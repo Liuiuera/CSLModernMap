@@ -31,7 +31,7 @@ const alternativeRouteColor: ExpressionSpecification = ['interpolate', ['linear'
 const text = (key: string, values: Record<string, number> = {}): string => i18n.t(`navigation_${key}`, values);
 const actionIcons: Record<string, ControlIcon> = {
   title: 'route', close: 'x', drivingMode: 'car', transit: 'bus', start: 'map-pin', end: 'flag',
-  swap: 'arrows-up-down', cancel: 'x', retry: 'refresh', useCoordinate: 'check', fit: 'zoom-scan',
+  transitOptions: 'adjustments', cancel: 'x', retry: 'refresh', useCoordinate: 'check', fit: 'zoom-scan',
   clearRoute: 'trash',
 };
 const lineIds = ['navigation-casing', 'navigation-road', 'navigation-access', 'navigation-building', 'navigation-building-outline', 'navigation-transit', 'navigation-walk', 'navigation-schematic', 'navigation-stops', 'navigation-turn-fill', 'navigation-turn-outline', 'navigation-alternative-casing', 'navigation-alternative-road'];
@@ -72,6 +72,9 @@ export class NavigationControl {
   private readonly steps = document.createElement('ol');
   private readonly coordinates = document.createElement('input');
   private readonly modes = document.createElement('div');
+  private readonly modeOptions = document.createElement('div');
+  private readonly modeOptionsButton: HTMLButtonElement;
+  private readonly excludedModes = new Set<string>();
   private profile: RoutingProfile = 'car-balanced';
   private readonly routes = new Map<RoutingProfile, RouteResult>();
   private transitRoutes: TransitCandidate[] = [];
@@ -83,6 +86,7 @@ export class NavigationControl {
   private readonly coordinateDetails = document.createElement('details');
   private readonly resultActions = document.createElement('div');
   private readonly cancelButton: HTMLButtonElement;
+  private readonly clearButton: HTMLButtonElement;
   private readonly retryButton: HTMLButtonElement;
   private readonly startButton: HTMLElement;
   private readonly endButton: HTMLElement;
@@ -124,6 +128,10 @@ export class NavigationControl {
   private readonly languageChanged = () => this.translate();
   private readonly keydown = (event: KeyboardEvent) => {
     if (event.key !== 'Escape' || event.defaultPrevented) return;
+    if (!this.modeOptions.hidden) {
+      this.setTransitOptionsOpen(false); this.modeOptionsButton.focus();
+      event.preventDefault(); return;
+    }
     if (this.simulation.active) this.simulation.stop();
     else if (!this.immersive || this.picking || this.busy || this.popup?.isOpen()) this.cancel();
     else if (this.detailsOpen) this.showTransitDetails(false);
@@ -141,34 +149,53 @@ export class NavigationControl {
     this.root.className = 'navigation-control'; this.root.hidden = true;
     const toggle = this.button('title', () => {
       if (this.simulation.active) { this.simulation.stop(); return; }
-      this.panel.hidden = !this.panel.hidden; this.popup?.remove();
-      if (!this.panel.hidden) { this.panelOpened(); this.onNavigationOpened(); }
-      if (this.panel.hidden) this.cancel(); else { this.planningStarted(); this.activateMissingEndpoint(); }
+      if (!this.panel.hidden) { this.hidePanel(); return; }
+      this.panel.hidden = false; this.popup?.remove();
+      this.panelOpened(); this.onNavigationOpened(); this.planningStarted(); this.activateMissingEndpoint();
+      this.syncTransitOptions();
     });
     toggle.setAttribute('aria-expanded', 'false');
     toggle.addEventListener('click', () => toggle.setAttribute('aria-expanded', String(!this.panel.hidden)));
     this.panel.className = 'navigation-panel'; this.panel.hidden = true;
     const heading = document.createElement('div'); heading.className = 'navigation-heading';
     const title = document.createElement('h2'); title.dataset.navigationKey = 'title';
-    const close = this.button('close', () => { this.cancel(); this.panel.hidden = true; toggle.setAttribute('aria-expanded', 'false'); toggle.focus(); });
+    const close = this.button('close', () => { this.hidePanel(); toggle.focus(); });
     close.className = 'navigation-close';
-    heading.append(title, close);
+    close.dataset.navigationLabel = 'close';
+    const headingActions = document.createElement('div');
+    headingActions.className = 'navigation-heading-actions'; headingActions.append(close);
+    heading.append(title, headingActions);
     this.modes.className = 'navigation-modes';
     for (const mode of ['drivingMode', 'transit'] as const) {
       const button = this.button(mode, () => void this.setMode(mode === 'transit'));
       button.dataset.mode = mode; this.modes.append(button);
     }
+    this.modeOptions.className = 'navigation-transit-options';
+    this.modeOptions.id = 'navigation-transit-options';
+    this.modeOptions.hidden = true;
+    this.modeOptionsButton = this.button('transitOptions', () => this.setTransitOptionsOpen(this.modeOptions.hidden));
+    this.modeOptionsButton.classList.add('navigation-transit-filter');
+    this.modeOptionsButton.dataset.navigationLabel = 'transitOptions';
+    this.modeOptionsButton.setAttribute('aria-controls', this.modeOptions.id);
+    this.modeOptionsButton.setAttribute('aria-expanded', 'false');
+    this.modes.append(this.modeOptionsButton);
     const endpointButtons = document.createElement('div'); endpointButtons.className = 'navigation-endpoints';
     this.startButton = this.endpointInput('origin');
     this.endButton = this.endpointInput('destination');
     const swap = this.button('swap', () => void this.rematchEndpoints(this.profile, [this.destination, this.origin]));
     swap.dataset.navigationLabel = 'swap'; swap.classList.add('navigation-swap');
+    const swapIcon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    swapIcon.setAttribute('viewBox', '0 0 24 24'); swapIcon.setAttribute('aria-hidden', 'true');
+    swapIcon.innerHTML = '<path d="M6 17V8a2 2 0 0 1 2-2h8m-3-3 3 3-3 3m5-2v9a2 2 0 0 1-2 2H8m3-3-3 3 3 3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>';
+    swap.replaceChildren(swapIcon); delete swap.dataset.navigationKey;
     endpointButtons.append(this.startButton, this.endButton, swap);
     this.cancelButton = this.button('cancel', () => this.cancel()); this.cancelButton.hidden = true;
+    this.cancelButton.classList.add('navigation-cancel'); this.cancelButton.dataset.navigationLabel = 'cancel';
     this.retryButton = this.button('retry', () => { this.cancel(); void this.query(); }); this.retryButton.hidden = true;
     this.coordinates.type = 'text'; this.coordinates.setAttribute('aria-label', text('coordinate'));
-    const form = document.createElement('form'); form.className = 'navigation-actions';
+    const form = document.createElement('form'); form.className = 'navigation-actions navigation-coordinate-form';
     const submit = this.button('useCoordinate', () => {}); submit.type = 'submit';
+    submit.className = 'navigation-coordinate-submit'; submit.dataset.navigationLabel = 'useCoordinate';
     form.append(this.coordinates, submit);
     form.addEventListener('submit', event => {
       event.preventDefault();
@@ -179,6 +206,7 @@ export class NavigationControl {
     });
     const coordinateTitle = document.createElement('summary');
     coordinateTitle.dataset.navigationKey = 'coordinateSelection'; this.coordinateDetails.append(coordinateTitle, form);
+    this.coordinateDetails.className = 'navigation-coordinate-entry';
     this.coordinateDetails.hidden = true;
     this.message.setAttribute('role', 'status'); this.message.setAttribute('aria-live', 'polite');
     this.message.className = 'navigation-status';
@@ -202,11 +230,12 @@ export class NavigationControl {
     this.resultActions.className = 'navigation-actions'; this.resultActions.hidden = true;
     this.simulation = new NavigationSimulation(map, this.root, meters => this.drawProgress(meters), preview3d);
     this.resultActions.append(this.button('fit', () => this.fitRoute()), this.simulation.startButton);
-    const statusActions = document.createElement('div'); statusActions.className = 'navigation-actions';
-    statusActions.append(this.cancelButton, this.retryButton);
-    const clear = this.button('clearRoute', () => this.clearRoute()); clear.className = 'navigation-clear';
-    this.panel.append(heading, this.modes, endpointButtons, this.placeResults, this.morePlaces, this.coordinateDetails, this.message, statusActions,
-      this.summary, this.transitDetails, this.resultActions, this.routeDetails, clear);
+    const setupActions = document.createElement('div'); setupActions.className = 'navigation-setup-actions';
+    this.clearButton = this.button('clearRoute', () => this.clearRoute());
+    this.clearButton.classList.add('navigation-clear'); this.clearButton.dataset.navigationLabel = 'clearRoute';
+    setupActions.append(this.cancelButton, this.retryButton, this.clearButton);
+    this.panel.append(heading, endpointButtons, this.modes, this.modeOptions, this.placeResults, this.morePlaces, this.message, this.coordinateDetails, setupActions,
+      this.summary, this.transitDetails, this.resultActions, this.routeDetails);
     for (const name of ['click', 'dblclick', 'pointerdown', 'touchstart'] as const)
       this.panel.addEventListener(name, event => event.stopPropagation());
     this.root.append(toggle, this.panel); document.body.append(this.root);
@@ -237,8 +266,10 @@ export class NavigationControl {
   private endpointInput(key: 'origin' | 'destination'): HTMLElement {
     const row = document.createElement('div'); row.className = 'navigation-endpoint';
     const label = document.createElement('label'); label.className = 'navigation-endpoint-label';
-    label.dataset.navigationKey = key; label.htmlFor = `navigation-${key}`;
+    label.dataset.navigationLabel = key; label.htmlFor = `navigation-${key}`;
+    label.append(controlIcon(key === 'origin' ? 'map-pin' : 'flag'));
     const input = this.placeInputs[key]; input.id = label.htmlFor; input.type = 'text'; input.autocomplete = 'off'; input.className = 'navigation-endpoint-name';
+    input.dataset.navigationLabel = key;
     input.setAttribute('role', 'combobox'); input.setAttribute('aria-autocomplete', 'list');
     input.setAttribute('aria-controls', 'navigation-place-results'); input.setAttribute('aria-expanded', 'false');
     input.addEventListener('focus', () => { if (this.picking !== key) this.begin(key); input.select(); });
@@ -345,8 +376,52 @@ export class NavigationControl {
   }
 
   hidePanel(): void {
-    this.cancel(); this.popup?.remove(); this.panel.hidden = true;
+    this.panel.hidden = true; this.cancel(); this.popup?.remove();
     this.root.querySelector('button')?.setAttribute('aria-expanded', 'false');
+  }
+
+  private setTransitOptions(edges: readonly Edge[]): void {
+    const modes = new Set<string>();
+    for (const edge of edges) if (edge.mode === 'RIDE' && edge.transitKind) modes.add(edge.transitKind);
+    const preferredOrder = ['METRO', 'TRAIN', 'MONORAIL', 'BUS'];
+    const ordered = preferredOrder.filter(mode => modes.has(mode));
+    ordered.push(...[...modes].filter(mode => !preferredOrder.includes(mode)).sort());
+    this.modeOptions.replaceChildren();
+    for (const mode of ordered) {
+      const label = document.createElement('label');
+      const input = document.createElement('input');
+      input.type = 'checkbox'; input.checked = true;
+      const caption = document.createElement('span');
+      const key = 'placeMode_' + mode.toLowerCase();
+      if (i18n.exists('navigation_' + key)) {
+        caption.dataset.navigationKey = key; caption.textContent = text(key);
+      } else caption.textContent = mode;
+      const check = controlIcon('check');
+      check.classList.add('navigation-transit-option-check');
+      label.append(input, caption, check);
+      this.modeOptions.append(label);
+      input.addEventListener('change', () => {
+        if (input.checked) this.excludedModes.delete(mode);
+        else this.excludedModes.add(mode);
+        this.syncTransitOptions();
+        if (this.origin && this.destination) {
+          this.client?.cancel();
+          void this.query();
+        }
+      });
+    }
+  }
+
+  private setTransitOptionsOpen(open: boolean): void {
+    this.modeOptions.hidden = !open;
+    this.modeOptionsButton.setAttribute('aria-expanded', String(open));
+  }
+
+  private syncTransitOptions(): void {
+    const visible = !this.panel.hidden && this.profile === 'transit' && !this.detailsOpen && this.modeOptions.childElementCount > 0;
+    this.modeOptionsButton.hidden = !visible;
+    this.modeOptionsButton.classList.toggle('is-filtered', this.excludedModes.size > 0);
+    if (!visible) this.setTransitOptionsOpen(false);
   }
 
   get selectingPoint(): boolean { return this.picking !== null; }
@@ -371,9 +446,10 @@ export class NavigationControl {
     }
     this.root.setAttribute('aria-label', text('title'));
     for (const element of this.root.querySelectorAll<HTMLElement>('[data-navigation-label]')) element.setAttribute('aria-label', text(element.dataset.navigationLabel!));
+    for (const button of this.panel.querySelectorAll<HTMLButtonElement>('button[data-navigation-label]')) button.title = button.getAttribute('aria-label')!;
     this.coordinates.placeholder = text('coordinate'); this.coordinates.setAttribute('aria-label', text('coordinate'));
     this.renderEndpoints(); this.renderCards(); this.displayResult();
-    if (!this.result) this.message.textContent = text(this.busy ? 'computing' : this.picking === 'origin' ? 'pickOrigin' : this.picking ? 'pickDestination' : 'ready');
+    if (!this.result && this.busy) this.message.textContent = text('computing');
     if (this.picking && document.activeElement === this.placeInputs[this.picking] && !this.composing) this.searchPlaces(this.picking);
   }
 
@@ -400,6 +476,8 @@ export class NavigationControl {
   clear(): void {
     this.panel.hidden = true; this.clearRoute(); this.client?.stop(); this.client = null; this.loading = null; this.loader = null; this.epoch++;
     this.searchCandidates = [];
+    this.excludedModes.clear();
+    this.modeOptions.replaceChildren();
     this.root.hidden = true; this.panel.hidden = true;
     this.root.querySelector('button')?.setAttribute('aria-expanded', 'false');
     this.profile = 'car-balanced';
@@ -432,7 +510,7 @@ export class NavigationControl {
       if (value) marker.setLngLat(geo(value.position));
     }
     this.map.getCanvas().style.cursor = ''; this.renderEndpoints(); this.renderCards(); this.displayResult();
-    if (!this.result) this.message.textContent = text('ready');
+    if (!this.result) this.message.replaceChildren();
   }
 
   private begin(endpoint: 'origin' | 'destination'): void {
@@ -445,8 +523,8 @@ export class NavigationControl {
     this.root.querySelector('button')?.setAttribute('aria-expanded', 'true');
     this.startButton.setAttribute('aria-pressed', String(endpoint === 'origin'));
     this.endButton.setAttribute('aria-pressed', String(endpoint === 'destination'));
-    this.message.textContent = text(endpoint === 'origin' ? 'pickOrigin' : 'pickDestination'); this.map.getCanvas().style.cursor = 'crosshair';
-    this.cancelButton.hidden = false; this.retryButton.hidden = true;
+    this.message.replaceChildren(); this.map.getCanvas().style.cursor = 'crosshair';
+    this.cancelButton.hidden = !this.origin && !this.destination; this.retryButton.hidden = true;
     this.coordinateDetails.hidden = false;
   }
 
@@ -489,6 +567,7 @@ export class NavigationControl {
     if (!this.loading) this.loading = loader().then(data => {
       if (epoch !== this.epoch) throw new RoutingError('CANCELLED');
       if (this.profile === 'car-balanced' && data.costModel?.id !== 'car-balanced-v1') this.profile = 'car-shortest';
+      this.setTransitOptions(data.transit?.edges ?? []);
       this.client = new RoutingClient(data, epoch); return this.client;
     }).finally(() => { if (epoch === this.epoch) this.loading = null; });
     return this.loading;
@@ -566,7 +645,7 @@ export class NavigationControl {
       for (const profile of this.activeProfiles()) {
         if (profile === 'car-balanced' && client.data.costModel?.id !== 'car-balanced-v1') continue;
         try {
-          if (profile === 'transit') transit = await client.candidates(origin, destination);
+          if (profile === 'transit') transit = await client.candidates(origin, destination, [...this.excludedModes]);
           else results.set(profile, await client.route(origin, destination, profile));
         }
         catch (error) {
@@ -600,16 +679,18 @@ export class NavigationControl {
     for (const [key, button] of [['origin', this.startButton], ['destination', this.endButton]] as const) {
       const endpoint = this[key];
       const name = endpoint ? endpoint.place?.name || endpoint.snap.name || text('unnamed') : '';
-      const input = this.placeInputs[key]; input.placeholder = text('placePlaceholder');
+      const input = this.placeInputs[key]; input.placeholder = text(key); input.title = text('placePlaceholder');
       if (this.picking !== key || document.activeElement !== input) input.value = name;
       button.setAttribute('aria-pressed', String(this.picking === key));
     }
   }
 
   private renderCards(): void {
+    this.syncTransitOptions();
+    this.clearButton.hidden = !this.origin && !this.destination;
     this.routeCard = null; this.routePopup?.remove();
     this.summary.setAttribute('aria-label', text(this.profile === 'transit' ? 'transit' : 'driving'));
-    for (const button of this.modes.querySelectorAll<HTMLButtonElement>('button'))
+    for (const button of this.modes.querySelectorAll<HTMLButtonElement>('button[data-mode]'))
       button.setAttribute('aria-pressed', String((button.dataset.mode === 'transit') === (this.profile === 'transit')));
     this.summary.replaceChildren();
     if (this.profile === 'transit' && !this.busy && !this.transitRoutes.length) return;
@@ -740,6 +821,7 @@ export class NavigationControl {
 
   private updateDetailView(): void {
     this.transitDetails.hidden = !this.detailsOpen || this.profile !== 'transit' || !this.result;
+    this.syncTransitOptions();
     this.summary.hidden = !this.transitDetails.hidden;
     this.panel.classList.toggle('navigation-details-open', !this.transitDetails.hidden);
   }

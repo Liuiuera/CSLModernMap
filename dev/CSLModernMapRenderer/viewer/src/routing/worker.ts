@@ -6,7 +6,8 @@ let router: Router | null = null;
 let epoch = -1;
 self.addEventListener('message', async (event: MessageEvent) => {
   const message = event.data as Identity & {type: string; data?: NavigationPackage;
-    position?: XYZ; origin?: Snap; destination?: Snap; knownRulesOnly?: boolean; profile?: RoutingProfile; costConfigId?: TransitPreference};
+    position?: XYZ; origin?: Snap; destination?: Snap; knownRulesOnly?: boolean; profile?: RoutingProfile;
+    costConfigId?: TransitPreference; excludedModes?: string[]};
   const identity: Identity = {requestId: message.requestId, documentEpoch: message.documentEpoch,
     snapshotId: message.snapshotId, graphRevision: message.graphRevision, costRevision: message.costRevision};
   try {
@@ -23,7 +24,7 @@ self.addEventListener('message', async (event: MessageEvent) => {
       else if (message.type === 'routeQuery' && message.origin && message.destination)
         result = router.route(message.origin, message.destination, message.knownRulesOnly, message.profile, message.costConfigId);
       else if (message.type === 'transitCandidatesQuery' && message.origin && message.destination)
-        result = await router.candidates(message.origin, message.destination);
+        result = await router.candidates(message.origin, message.destination, new Set(message.excludedModes));
       else throw new RoutingError('INVALID_QUERY');
     }
     self.postMessage({...identity, status: 'ok', result});

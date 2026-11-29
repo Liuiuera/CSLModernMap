@@ -420,6 +420,64 @@ def test_transit_mode_transfer_details_and_offline_html(tmp_path, navigation_pag
     assert last_route(page)['costProfile'] == 'car-balanced'
 
 
+@pytest.mark.parametrize("first,second", [("BUS", "METRO"), ("TRAIN", "MONORAIL"), ("FERRY", "TRAM")])
+def test_offline_transit_filter_replans_each_ride(tmp_path, navigation_page, navigation_bundle, first, second):
+    from csmodernmap.cmm import MapDocument
+    from test_navigation_transit import transit_document
+
+    source = transit_document().to_dict()
+    for line, kind in zip(source['transit_lines'], (first, second)):
+        line['kind'] = kind
+    navigation_bundle.navigation_session = DocumentSession(MapDocument.from_dict(source))
+    html = tmp_path / 'transit-filter.html'
+    html.write_text(render_export_html(payload_from_preview_bundle(navigation_bundle), VIEWER), encoding='utf-8')
+    page = navigation_page
+    page.context.set_offline(True)
+    page.goto(html.as_uri())
+    page.locator('.navigation-control > button').click()
+    filters = page.locator('.navigation-transit-filter')
+    expect(filters).to_be_hidden()
+    page.locator('button[data-mode="transit"]').click()
+    filters.click()
+    options = page.locator('.navigation-transit-options')
+    expect(options.get_by_role('checkbox')).to_have_count(2)
+    expect(options.get_by_role('checkbox', checked=True)).to_have_count(2)
+    endpoints = page.locator('.navigation-endpoints').bounding_box()
+    assert endpoints['y'] + endpoints['height'] <= page.locator('.navigation-modes').bounding_box()['y']
+    page.keyboard.press('Escape')
+    expect(filters).to_be_focused()
+    expect(options).to_be_hidden()
+    choose(page, 0, '20, 0', '')
+    choose(page, 1, '5980, 0', '')
+
+    def expect_rides(kinds):
+        expect(page.locator('[data-profile="transit"][aria-pressed="true"]:enabled')).to_have_count(1)
+        route = last_route(page)
+        assert [leg['transitKind'] for leg in route['legs'] if leg['mode'] == 'ride'] == kinds
+
+    def checkbox(kind):
+        return options.locator('label').filter(has=page.locator(
+            f'[data-navigation-key="placeMode_{kind.lower()}"]')).get_by_role('checkbox')
+
+    expect_rides([first, second])
+    filters.click()
+    checkbox(first).uncheck()
+    expect_rides([second])
+    checkbox(second).uncheck()
+    expect_rides([])
+    checkbox(first).check()
+    expect_rides([first])
+    page.locator('button[data-mode="drivingMode"]').click()
+    expect(filters).to_be_hidden()
+    expect(options).to_be_hidden()
+    page.locator('button[data-mode="transit"]').click()
+    expect_rides([first])
+    filters.click()
+    expect(checkbox(second)).not_to_be_checked()
+    checkbox(second).check()
+    expect_rides([first, second])
+
+
 def test_preview_controls_switch_to_each_shipped_language(navigation_page, navigation_server):
     page = navigation_page
     open_navigation(page, navigation_server)

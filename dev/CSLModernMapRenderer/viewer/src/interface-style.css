@@ -109,6 +109,7 @@ html[data-interface-style="winui"] .navigation-route-option[aria-pressed="true"]
   .preview-transit-details { width: min(340px, calc(100vw - 86px)); }
 }
 @media (max-width: 520px) {
+  .preview-search-row:has(.navigation-panel:not([hidden])) { z-index: 14; }
   .preview-search-row .navigation-panel { top: auto; }
   .preview-transit-details { max-height: min(45vh, calc(100vh - 110px)); }
 }
