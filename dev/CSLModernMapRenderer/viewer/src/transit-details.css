@@ -58,6 +58,8 @@
   display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .navigation-timeline-row.line-stop .navigation-event-info { margin: 0; text-align: end; white-space: nowrap; }
+.preview-line-summary { margin: 0 0 6px; color: var(--nav-secondary); font-size: 13px; }
+.preview-stop-elapsed { margin-inline-start: 6px; color: var(--nav-secondary); font-variant-numeric: tabular-nums; }
 .navigation-timeline-row.line-stop.via-stop .navigation-event-title { font-size: inherit; font-weight: 400; }
 .navigation-line-distance {
   position: relative; display: flex; align-items: center; height: 18px;

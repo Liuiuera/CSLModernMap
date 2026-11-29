@@ -222,6 +222,8 @@
   "navigation_placeMode_bus": "Bus",
   "controls_lineDirection": "Line direction",
   "controls_thisStation": "This stop",
+  "navigation_lineStopCount": "{{count}} stops",
+  "controls_noLineEstimate": "Ride time unavailable",
   "controls_noStopSequence": "Stop sequence unavailable",
   "controls_close": "Close",
   "controls_zoomIn": "Zoom in",

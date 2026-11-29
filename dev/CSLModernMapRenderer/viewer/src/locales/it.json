@@ -222,6 +222,8 @@
   "navigation_placeMode_bus": "Autobus",
   "controls_lineDirection": "Direzione della linea",
   "controls_thisStation": "Questa fermata",
+  "navigation_lineStopCount": "{{count}} fermate",
+  "controls_noLineEstimate": "Durata del viaggio non disponibile",
   "controls_noStopSequence": "Sequenza delle fermate non disponibile",
   "controls_close": "Chiudi",
   "controls_zoomIn": "Ingrandisci",

@@ -1,10 +1,11 @@
 // Direction and branch detection from AFObject/CSLModernMap, 7ea6115.
 // The current export keeps platform ownership on map stations. Expose all directions to the picker.
 import {cumulative, distance, geo, planarDistance, pointAt} from './geometry';
+import {lineElapsedSeconds} from './line-timing';
 import type {Edge, NavigationPackage} from './types';
 
 export type StationPlatforms = {stationId: string; memberStopIds: (number | string)[]};
-export type LineDirection = {edges: Edge[]; geometry: GeoJSON.LineString};
+export type LineDirection = {edges: Edge[]; geometry: GeoJSON.LineString; elapsedSeconds: number[] | null};
 
 function follows(before: Edge, after: Edge): boolean {
   return before.toStopIndex === after.fromStopIndex && before.toNode === after.fromNode;
@@ -83,7 +84,7 @@ export function inspectLineDirections(data: NonNullable<NavigationPackage['trans
     splitDirections(route.slice(start));
   }
   return directions.sort((a, b) => b.length - a.length).map(edges => ({
-    edges, geometry: {type: 'LineString', coordinates: edges.flatMap(edge => {
+    edges, elapsedSeconds: lineElapsedSeconds(edges), geometry: {type: 'LineString', coordinates: edges.flatMap(edge => {
       const points = data.geometries[edge.geometryRef];
       return edge.reverse ? [...points].reverse() : points;
     }).map(geo)},

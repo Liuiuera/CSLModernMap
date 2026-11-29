@@ -222,6 +222,8 @@
   "navigation_placeMode_bus": "버스",
   "controls_lineDirection": "노선 방향",
   "controls_thisStation": "이 정류장",
+  "navigation_lineStopCount": "정류장 {{count}}개",
+  "controls_noLineEstimate": "예상 소요 시간 없음",
   "controls_noStopSequence": "정차 순서 정보가 없습니다",
   "controls_close": "닫기",
   "controls_zoomIn": "확대",

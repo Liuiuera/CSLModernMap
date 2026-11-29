@@ -295,11 +295,13 @@ export class PreviewControls {
       feature = stations.find(station => String(station.properties.stationId) === String(props.stationId));
     else if (props?.sourceKind === 'stop')
       feature = stations.find(station => station.properties.memberStopIds?.some((id: unknown) => String(id) === String(props.sourceId)));
-    if (!feature) { this.transitDetails.close(); return; }
+    if (!feature) { this.closeInspection(); return; }
     this.closeSearch(); this.navigation.hidePanel();
     if (this.controlsCollapsed && this.openGroup !== 'search') this.setOpenGroup('search', false);
     this.transitDetails.open(feature, lines, stations);
   }
+
+  closeInspection(): void { this.transitDetails.close(); }
 
   resetSearch(): void { this.transitDetails.close(); this.closeSearch(); this.input.value = ''; this.sources = {}; this.candidates = []; this.navigation.setSearchCandidates([], this.locate); }
   setSearchIcons(icons: Map<string, ImageData>): void { this.icons = icons; }

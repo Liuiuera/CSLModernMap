@@ -1,5 +1,6 @@
 """Exercise the web settings on the built preview and a standalone HTML map."""
 import json
+import pytest
 
 from csmodernmap.cmm import DocumentSession, MapDocument
 from csmodernmap.preview_scene import world_to_geo
@@ -65,9 +66,11 @@ def test_offline_reader_platform_and_dark_style(tmp_path, navigation_page, navig
     expect(page.locator('html')).to_have_attribute('data-ui-appearance', 'dark')
 
 
-def test_station_to_line_keeps_stop_order_and_style(navigation_page, navigation_bundle, navigation_server):
+@pytest.mark.parametrize('kind,poi_on', [('BUS', True), ('FERRY', False)])
+def test_station_to_line_keeps_stop_order_and_style(navigation_page, navigation_bundle, navigation_server, kind, poi_on):
     page, bundle = navigation_page, navigation_bundle
     source = transit_document().to_dict()
+    source['transit_lines'][0]['kind'] = kind
     source['routes'][0].update(stop_ids=[21, 22, 23, 22, 21], is_closed=True)
     source['stops'][1]['name']['text'] = '站21'
     bundle.navigation_session = DocumentSession(MapDocument.from_dict(source))
@@ -75,7 +78,7 @@ def test_station_to_line_keeps_stop_order_and_style(navigation_page, navigation_
     station = {'type':'Feature', 'properties':{'featureId':'station:S', 'stationId':'S', 'geometryRole':'station',
         'memberStopIds':[21], 'servingLineIds':[1], 'name':'中央站'}, 'geometry':{'type':'Point','coordinates':point}}
     line = {'type':'Feature','properties':{'featureId':'route:1', 'lineId':1, 'routeId':1,
-        'geometryRole':'transit-line', 'kind':'bus', 'name':'一号线', 'color':'#ffdd22'},
+        'geometryRole':'transit-line', 'kind':kind.lower(), 'name':'一号线', 'color':'#ffdd22'},
         'geometry':{'type':'LineString','coordinates':[point,world_to_geo(240, 15)]}}
     for name, feature in [('transit',line), ('stations',station)]:
         filename = name + '.geojson'
@@ -86,11 +89,17 @@ def test_station_to_line_keeps_stop_order_and_style(navigation_page, navigation_
     (bundle.root / 'manifest.json').write_text(json.dumps(bundle.manifest),encoding='utf-8')
     expose_map(page)
     load(page, navigation_server, 1)
+    set_pois = "visible => window.cslPreview.dispatch({type:'setLayerVisibility', layer:'poi', visible})"
+    page.evaluate(set_pois, poi_on)
+    poi_filter = "() => window.__testMap.getFilter('pois')"
+    widths = "() => ['transit','tv-line','search-selection-line'].map(id => window.__testMap.getPaintProperty(id,'line-width'))"
+    before_pois = page.evaluate(poi_filter)
+    before_widths = page.evaluate(widths)
     pixel = page.evaluate('p => {const {x,y} = window.__testMap.project(p); return [x,y]}', point)
     page.mouse.click(*pixel)
     details = page.locator('.preview-transit-details')
     expect(details.get_by_role('heading', level=2)).to_have_text('中央站')
-    expect(details.get_by_role('heading', level=3)).to_have_text('公交')
+    expect(details.get_by_role('heading', level=3)).to_have_text('公交' if kind == 'BUS' else '公共交通')
     details.get_by_role('button', name='关闭').click()
     search = page.locator('.preview-search input')
     search.fill('中央站')
@@ -100,6 +109,18 @@ def test_station_to_line_keeps_stop_order_and_style(navigation_page, navigation_
     titles = details.locator('.navigation-event-title')
     current = details.get_by_text('本站', exact=True)
     expect(titles).to_have_text(['站 21', '站 21', '站 23'])
+    expect(details.locator('.preview-line-summary')).to_contain_text('3 站')
+    elapsed = details.locator('.preview-stop-elapsed')
+    if kind == 'BUS':
+        assert [int(s.split('分')[0].strip()) for s in elapsed.all_text_contents()] == [0, 7, 14]
+        expect(details.locator('.preview-line-summary')).to_contain_text('约 14 分钟')
+    else:
+        expect(elapsed).to_have_count(0)
+        expect(details.locator('.preview-line-summary')).to_contain_text('暂无预计用时')
+    assert page.evaluate(poi_filter) == ['==', ['get', 'featureId'], '']
+    assert page.evaluate(widths) == before_widths
+    assert page.evaluate("window.__testMap.getPaintProperty('transit','line-color')") == '#e1e3e5'
+    assert page.evaluate("window.__testMap.getSource('search-selection').getData().then(d=>d.features[0].properties.lineColor)") == '#ffdd22'
     expect(current).to_have_count(1)
     expect(details.locator('li').first).to_contain_text('本站')
     direction = details.get_by_role('combobox', name='线路方向')
@@ -117,6 +138,14 @@ def test_station_to_line_keeps_stop_order_and_style(navigation_page, navigation_
     assert scroll.evaluate('e => { e.scrollTop = e.scrollHeight; return e.scrollTop > 0; }')
     expect(details.get_by_role('button', name='返回')).to_be_in_viewport()
     details.get_by_role('button', name='返回').click()
+    assert page.evaluate(poi_filter) == before_pois
+    assert page.evaluate("window.__testMap.getPaintProperty('transit','line-color')") == ['get', 'color']
+    assert page.evaluate("window.__testMap.getLayoutProperty('pois','visibility')") == ('visible' if poi_on else 'none')
+    if poi_on:
+        details.get_by_role('button', name='一号线').click()
+        page.evaluate(set_pois, False)
+        details.get_by_role('button', name='返回').click()
+        assert page.evaluate("window.__testMap.getLayoutProperty('pois','visibility')") == 'none'
     expect(details.get_by_role('heading', level=2)).to_have_text('中央站')
     expect(details.get_by_role('button', name='一号线')).to_be_focused()
     details.get_by_role('button', name='选择起点').click()

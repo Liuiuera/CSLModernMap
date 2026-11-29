@@ -298,6 +298,7 @@ preview3d.onToggle = enabled => navigation.simulation.set3DEnabled(enabled);
 let quickLayersEnabled = EMBEDDED;
 let quickSymbolLayers: Record<string, boolean> | undefined;
 let immersive = false;
+let lineInspectionFocus = false;
 const previewControls = new PreviewControls(navigation, feature => {
   navigation.simulation.stop(); dismissHint(); locateGeometry(feature.geometry);
   setFeatureHighlight('search-selection', feature);
@@ -311,7 +312,14 @@ const previewControls = new PreviewControls(navigation, feature => {
   if (type === 'mapInteractionGuideOpened') { navigation.simulation.stop(); dismissHint(); }
   postEvent(type);
 }, () => map.getCanvas().focus(), EMBEDDED,
-  feature => setFeatureHighlight('search-selection', feature),
+  feature => {
+    const active = feature?.properties.geometryRole === 'transit-line';
+    setFeatureHighlight('search-selection', feature);
+    if (active === lineInspectionFocus) return;
+    lineInspectionFocus = active;
+    document.body.classList.toggle('line-inspection-focus', active);
+    if (currentManifest && map.getLayer('transit')) applyContextStyling();
+  },
   !EMBEDDED && new URLSearchParams(location.search).get('desktopUi') === '1'
     ? delta => postEvent('requestMapRotation', {delta}) : undefined);
 map.addControl(previewControls.viewControl, 'bottom-right');
@@ -571,6 +579,7 @@ function poiVisibilityFilter(): ExpressionSpecification {
     .map<ExpressionSpecification>(group => ['!', ['in', group, ['coalesce', ['get', 'visibilityGroups'], ['literal', []]]]])];
 }
 function poiFilter(): ExpressionSpecification {
+  if (lineInspectionFocus) return alwaysFalseFilter();
   const zoom: ExpressionSpecification = ['zoom'];
   return ['all', poiVisibilityFilter(), ['!=', ['get', 'owner'], 'transit'],
     ['<=', ['get', 'minZoom'], zoom], ['in', zoom, ['get', 'visibleZooms']]];
@@ -1102,7 +1111,8 @@ function addDomains(): void {
     add({ id: `${source}-line`, type: 'line', source,
       filter: ['==', ['geometry-type'], 'LineString'], layout: {
         'line-cap': 'round', 'line-join': 'round' }, paint: {
-        'line-color': '#2772E2', 'line-width': 6, 'line-opacity': .86 } });
+        'line-color': source === 'search-selection' ? ['coalesce', ['get', 'lineColor'], '#2772E2'] : '#2772E2',
+        'line-width': 6, 'line-opacity': source === 'search-selection' ? ['case', ['has', 'lineColor'], 1, .86] : .86 } });
     add({ id: `${source}-point`, type: 'circle', source,
       filter: ['==', ['geometry-type'], 'Point'], paint: {
         'circle-radius': 11, 'circle-color': '#2772E2', 'circle-opacity': .18,
@@ -1358,10 +1368,15 @@ function applyContextStyling(): void {
   set('pois', 'icon-opacity', active ? ordinaryPoiMode === 'visible' ? 1 : ordinaryPoiMode === 'dim' ? fade : 0 : 1);
   set('transit-pois', 'icon-opacity', overlay ? 0 : 1);
   set('transit', 'line-opacity', overlay ? 0 : 1);
+  // AFObject f9529fe: fade the network while inspecting a line, without changing the user's layer choices.
+  const networkColor = lineInspectionFocus ? '#e1e3e5' : ['get', 'color'];
+  set('transit', 'line-color', networkColor);
   set('stations', 'circle-opacity', overlay ? 0 : 1);
   set('tv-line', 'line-opacity', overlay ? 1 : 0);
   set('tv-line', 'line-width', transportLineWidth());
-  set('tv-line', 'line-color', ['get', 'color']);
+  set('tv-line', 'line-color', networkColor);
+  set('inspector-selection-line', 'line-opacity', lineInspectionFocus
+    ? ['case', ['has', 'lineColor'], 0, .86] : .86);
   set('tv-station', 'circle-opacity', overlay ? 1 : 0);
   updateStationSizes();
   for (const id of ['pois', 'transit-pois']) if (map.getLayer(id)) {
@@ -1487,7 +1502,8 @@ function setFeatureHighlight(sourceId: string, feature: any | null): void {
   if (!source) return;
   const data = feature ? {type: 'FeatureCollection', features: [{
     type: 'Feature', geometry: feature.geometry,
-    properties: {featureId: String(feature.properties?.featureId ?? feature.id ?? '')},
+    properties: {featureId: String(feature.properties?.featureId ?? feature.id ?? ''),
+      ...(feature.properties?.geometryRole === 'transit-line' ? {lineColor: feature.properties.color} : {})},
   }]} : {type: 'FeatureCollection', features: []};
   source.setData(data as any);
 }
@@ -2089,6 +2105,7 @@ function layoutLabels(): void {
   const labelIcons = sources.filter((f: any) => {
     if (f.geometry.type !== 'Point' || !bounds.contains(f.geometry.coordinates as [number, number])) return false;
     const properties = f.properties ?? {};
+    if (lineInspectionFocus && properties.owner !== 'transit') return false;
     if (properties.lineRelated === true
         && !(properties.servingLineIds ?? []).some((id: number) => selectedRoutes.has(Number(id)))) return false;
     if ((properties.visibilityGroups ?? []).some((required: string) => iconGroups[required] === false)) return false;
@@ -2578,6 +2595,7 @@ async function dispatch(command: PreviewCommand): Promise<void> {
         (command.sceneId !== currentSceneId || command.revision !== currentRevision)) return;
     if (command.type === 'beginArtwork') {
       if (!artworkView.request(command.documentEpoch!, command.artworkRevision!)) outcome = 'stale';
+      else previewControls.closeInspection();
       cancelLabelLayout();
     } else if (command.type === 'loadArtwork') {
       if (!command.artwork) throw new Error('Missing artwork payload');

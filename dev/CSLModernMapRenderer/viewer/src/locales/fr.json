@@ -222,6 +222,8 @@
   "navigation_placeMode_bus": "Bus",
   "controls_lineDirection": "Sens de la ligne",
   "controls_thisStation": "Cette station",
+  "navigation_lineStopCount": "{{count}} arrêts",
+  "controls_noLineEstimate": "Durée du trajet indisponible",
   "controls_noStopSequence": "Ordre des arrêts indisponible",
   "controls_close": "Fermer",
   "controls_zoomIn": "Zoom avant",

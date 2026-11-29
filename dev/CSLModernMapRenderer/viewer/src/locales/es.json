@@ -222,6 +222,8 @@
   "navigation_placeMode_bus": "Autobús",
   "controls_lineDirection": "Sentido de la línea",
   "controls_thisStation": "Esta estación",
+  "navigation_lineStopCount": "{{count}} paradas",
+  "controls_noLineEstimate": "Tiempo de viaje no disponible",
   "controls_noStopSequence": "Secuencia de paradas no disponible",
   "controls_close": "Cerrar",
   "controls_zoomIn": "Acercar",

@@ -222,6 +222,8 @@
   "navigation_placeMode_bus": "公交",
   "controls_lineDirection": "线路方向",
   "controls_thisStation": "本站",
+  "navigation_lineStopCount": "{{count}} 站",
+  "controls_noLineEstimate": "暂无预计用时",
   "controls_noStopSequence": "暂无停靠顺序",
   "controls_close": "关闭",
   "controls_zoomIn": "放大",

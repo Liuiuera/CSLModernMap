@@ -222,6 +222,8 @@
   "navigation_placeMode_bus": "バス",
   "controls_lineDirection": "路線の方面",
   "controls_thisStation": "この駅",
+  "navigation_lineStopCount": "{{count}} 駅",
+  "controls_noLineEstimate": "所要時間の推定なし",
   "controls_noStopSequence": "停車順の情報がありません",
   "controls_close": "閉じる",
   "controls_zoomIn": "拡大",

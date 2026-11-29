@@ -140,6 +140,8 @@ export class TransitDetails {
     if (!target.isConnected || this.line !== line) return;
     if (!directions.length) { target.textContent = i18n.t('controls_noStopSequence'); return; }
 
+    const summary = document.createElement('p');
+    summary.className = 'preview-line-summary';
     const list = document.createElement('ol');
     list.className = 'preview-line-stops'; list.setAttribute('role', 'list');
     if (directions.length > 1) {
@@ -149,19 +151,33 @@ export class TransitDetails {
         const label = stopName(edges[0].fromStop) + ' → ' + stopName(edges.at(-1)!.toStop);
         picker.add(new Option(`${index + 1}. ${label}`, String(index)));
       });
-      picker.onchange = () => this.renderDirection(directions[picker.selectedIndex], list);
+      picker.onchange = () => this.renderDirection(directions[picker.selectedIndex], summary, list);
       target.append(picker);
     }
-    target.append(list); this.renderDirection(directions[0], list);
+    target.append(summary, list); this.renderDirection(directions[0], summary, list);
   }
 
-  private renderDirection({edges, geometry}: LineDirection, list: HTMLOListElement): void {
+  private renderDirection({edges, geometry, elapsedSeconds}: LineDirection, summary: HTMLElement, list: HTMLOListElement): void {
     const line = this.line!;
     const color = line.properties.color || 'var(--nav-secondary)';
     this.highlight({...line, geometry});
     const members = new Set((this.station?.properties.memberStopIds ?? []).map((id: unknown) => 'stop:' + id));
     const stops = [{node: edges[0].fromNode, name: edges[0].fromStop},
       ...edges.map(edge => ({node: edge.toNode, name: edge.toStop}))];
+    const distanceM = edges.reduce((total, edge) => total + edge.lengthM, 0);
+    const distance = new Intl.NumberFormat(i18n.language, {style: 'unit',
+      unit: distanceM >= 1000 ? 'kilometer' : 'meter', maximumFractionDigits: distanceM >= 1000 ? 2 : 0});
+    const minutes = new Intl.NumberFormat(i18n.language, {style: 'unit', unit: 'minute', maximumFractionDigits: 0});
+    const rideTime = (seconds: number, total = false) => {
+      if (seconds === 0) return navText('durationZero');
+      if (seconds < 30) return navText('durationUnderMinute');
+      return total ? i18n.t('navigation_durationMinutes', {minutes: Math.round(seconds / 60)})
+        : spaceMixedText(minutes.format(seconds / 60));
+    };
+    summary.textContent = [i18n.t('navigation_lineStopCount', {count: stops.length}),
+      spaceMixedText(distance.format(distanceM >= 1000 ? distanceM / 1000 : distanceM)), elapsedSeconds
+        ? rideTime(elapsedSeconds.at(-1)!, true)
+        : i18n.t('controls_noLineEstimate')].join(' · ');
     list.replaceChildren();
     for (const [index, stop] of stops.entries()) {
       const first = index === 0, last = index === stops.length - 1;
@@ -174,7 +190,14 @@ export class TransitDetails {
       title.textContent = stopName(stop.name);
       title.title = title.textContent;
       info.className = 'navigation-event-info';
-      info.textContent = members.has(stop.node) ? i18n.t('controls_thisStation') : '';
+      if (members.has(stop.node)) {
+        const current = document.createElement('span'); current.textContent = i18n.t('controls_thisStation'); info.append(current);
+      }
+      if (elapsedSeconds) {
+        const elapsed = document.createElement('span');
+        elapsed.className = 'preview-stop-elapsed'; elapsed.textContent = rideTime(elapsedSeconds[index]);
+        info.append(elapsed);
+      }
       content.append(title, info);
       const item = document.createElement('li');
       item.append(row);

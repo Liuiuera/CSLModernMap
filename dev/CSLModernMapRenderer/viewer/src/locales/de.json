@@ -222,6 +222,8 @@
   "navigation_placeMode_bus": "Bus",
   "controls_lineDirection": "Linienrichtung",
   "controls_thisStation": "Diese Station",
+  "navigation_lineStopCount": "{{count}} Haltestellen",
+  "controls_noLineEstimate": "Keine Fahrzeitschätzung",
   "controls_noStopSequence": "Haltestellenfolge nicht verfügbar",
   "controls_close": "Schließen",
   "controls_zoomIn": "Vergrößern",

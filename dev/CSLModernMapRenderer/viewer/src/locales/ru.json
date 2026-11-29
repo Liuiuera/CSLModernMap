@@ -222,6 +222,8 @@
   "navigation_placeMode_bus": "Автобус",
   "controls_lineDirection": "Направление линии",
   "controls_thisStation": "Эта остановка",
+  "navigation_lineStopCount": "Остановок: {{count}}",
+  "controls_noLineEstimate": "Нет оценки времени в пути",
   "controls_noStopSequence": "Порядок остановок недоступен",
   "controls_close": "Закрыть",
   "controls_zoomIn": "Приблизить",
