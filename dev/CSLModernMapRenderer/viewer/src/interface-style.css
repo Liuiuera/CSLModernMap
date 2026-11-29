@@ -32,7 +32,7 @@ html[data-interface-style="macos"][data-ui-appearance="dark"] {
 }
 .preview-search-row { gap: 6px; }
 .preview-search { position: relative; }
-.preview-search > svg { position: absolute; left: 11px; top: 12px; color: var(--preview-secondary); }
+.preview-search > svg { position: absolute; z-index: 1; left: 11px; top: 12px; color: var(--preview-secondary); pointer-events: none; }
 .preview-search input { padding-inline-start: 35px; height: 40px; }
 .preview-search-row .navigation-panel { top: 40px; }
 .preview-transit-details {
