@@ -3,6 +3,7 @@ import type {ExpressionSpecification, GeoJSONSource, Map as MapLibreMap, MapMous
 import {i18n} from '../i18n';
 import {spaceMixedText} from '../text-spacing';
 import {timelineRow, walkingIcon} from '../transit-timeline';
+import {transitModeOptions} from '../transit-mode-options';
 import {WALK_SECONDS_PER_METER} from './journey-timing';
 import {waitSeconds} from './line-timing';
 import {lineCapsule} from '../transit-line-label';
@@ -427,33 +428,15 @@ export class NavigationControl {
   private setTransitOptions(edges: readonly Edge[]): void {
     const modes = new Set<string>();
     for (const edge of edges) if (edge.mode === 'RIDE' && edge.transitKind) modes.add(edge.transitKind);
-    const preferredOrder = ['METRO', 'TRAIN', 'MONORAIL', 'BUS'];
-    const ordered = preferredOrder.filter(mode => modes.has(mode));
-    ordered.push(...[...modes].filter(mode => !preferredOrder.includes(mode)).sort());
-    this.modeOptions.replaceChildren();
-    for (const mode of ordered) {
-      const label = document.createElement('label');
-      const input = document.createElement('input');
-      input.type = 'checkbox'; input.checked = true;
-      const caption = document.createElement('span');
-      const key = 'placeMode_' + mode.toLowerCase();
-      if (i18n.exists('navigation_' + key)) {
-        caption.dataset.navigationKey = key; caption.textContent = text(key);
-      } else caption.textContent = mode;
-      const check = controlIcon('check');
-      check.classList.add('navigation-transit-option-check');
-      label.append(input, caption, check);
-      this.modeOptions.append(label);
-      input.addEventListener('change', () => {
-        if (input.checked) this.excludedModes.delete(mode);
-        else this.excludedModes.add(mode);
-        this.syncTransitOptions();
-        if (this.origin && this.destination) {
-          this.client?.cancel();
-          void this.query();
-        }
-      });
-    }
+    this.modeOptions.replaceChildren(...transitModeOptions(modes, this.excludedModes, (mode, checked) => {
+      if (checked) this.excludedModes.delete(mode);
+      else this.excludedModes.add(mode);
+      this.syncTransitOptions();
+      if (this.origin && this.destination) {
+        this.client?.cancel();
+        void this.query();
+      }
+    }));
   }
 
   private setTransitOptionsOpen(open: boolean): void {

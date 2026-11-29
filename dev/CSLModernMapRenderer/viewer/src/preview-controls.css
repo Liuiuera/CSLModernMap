@@ -51,7 +51,7 @@ html[data-ui-appearance="dark"] :is(.preview-controls, .preview-guide, .preview-
 @media (min-width: 681px) {
   .preview-search-row .navigation-simulation-settings { position: absolute; top: 36px; left: 0; }
 }
-.preview-layers { position: absolute; bottom: 45px; left: 12px; z-index: 13; }
+.preview-layers { position: absolute; bottom: 45px; left: 12px; z-index: 15; }
 .preview-layer-panel { position: absolute; left: 0; bottom: calc(100% + 8px); width: min(300px, calc(100vw - 24px));
   max-height: min(500px, calc(100vh - 150px)); padding: 12px; overscroll-behavior: contain; scrollbar-width: thin; }
 .preview-layer-heading { position: sticky; top: -12px; z-index: 1; display: flex; align-items: center; justify-content: space-between;
@@ -63,6 +63,9 @@ html[data-ui-appearance="dark"] :is(.preview-controls, .preview-guide, .preview-
 .preview-layer-row { display: grid; grid-template-columns: 16px minmax(0, 1fr) 36px; align-items: center; gap: 10px;
   min-height: 38px; padding: 8px; border-radius: 4px; cursor: pointer; }
 .preview-layer-row > span { overflow-wrap: anywhere; }
+.preview-map-transit-modes { margin-inline-start: 24px; }
+.preview-map-transit-modes summary { padding: 4px 2px; cursor: pointer; color: var(--preview-secondary); }
+.preview-map-transit-modes > div { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px; }
 .preview-layer-row:hover { background: var(--preview-hover); }
 .preview-layer-row:has(input:disabled) { color: var(--preview-secondary); cursor: default; }
 .preview-layer-row .preview-layer-switch { appearance: none; position: relative; width: 36px; height: 20px; margin: 0;

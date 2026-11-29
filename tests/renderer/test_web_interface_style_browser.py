@@ -8,7 +8,7 @@ from csmodernmap.web_export_v2 import payload_from_preview_bundle, render_export
 from test_navigation_transit import transit_document
 from test_navigation_ui_browser import (VIEWER, choose, expect, load, make_route, navigation_bundle,
     navigation_page, navigation_server, open_navigation, pytestmark)
-from test_preview_3d_browser import expose_map
+from test_preview_3d_browser import expose_map, instrument
 
 
 def style_picker(page):
@@ -16,6 +16,51 @@ def style_picker(page):
     if not settings.evaluate('(el) => el.open'):
         settings.locator('summary').click()
     return settings.get_by_role('combobox')
+
+
+def test_map_transit_types_filter_lines_and_shared_stops_without_navigation(tmp_path, navigation_page, navigation_bundle):
+    bundle, page = navigation_bundle, navigation_page
+    lines = [{'type': 'Feature', 'properties': {'featureId': f'line:{i}', 'lineId': i, 'kind': kind, 'color': '#009955'},
+              'geometry': {'type': 'LineString', 'coordinates': [world_to_geo(x, i * 10) for x in (-40, 40)]}}
+             for i, kind in [(1, 'bus'), (2, 'metro')]]
+    stops = [{'type': 'Feature', 'properties': {'featureId': name, 'stationId': name, 'servingLineIds': serving},
+              'geometry': {'type': 'Point', 'coordinates': world_to_geo(x, 10)}}
+             for name, x, serving in [('shared', 0, [1, 2]), ('bus-only', 30, [1])]]
+    for name, features in [('transit', lines), ('stations', stops)]:
+        filename = name + '.geojson'
+        (bundle.root / filename).write_text(json.dumps({'type': 'FeatureCollection', 'features': features}))
+        bundle.manifest['sources'][name] = filename
+    bundle.manifest['layers']['metro'] = True
+    html = tmp_path / 'map-types.html'
+    html.write_text(instrument(render_export_html(payload_from_preview_bundle(bundle, navigation_enabled=False), VIEWER)), encoding='utf-8')
+    page.context.set_offline(True)
+    page.goto(html.as_uri())
+    page.locator('.preview-layers > button').click()
+    menu = page.locator('.preview-map-transit-modes')
+    menu.locator('summary').click()
+    bus, metro = [menu.get_by_role('checkbox', name=name, exact=True) for name in ('公交', '地铁')]
+
+    def visible(layer, field):
+        return set(page.evaluate("""async ([layer,field]) => {
+            if (!__testMap.loaded() || __testMap.isMoving()) await __testMap.once('idle');
+            return __testMap.queryRenderedFeatures({layers:[layer]}).map(f => f.properties[field]);
+        }""", [layer, field]))
+
+    assert visible('transit', 'kind') == {'bus', 'metro'}
+    bus.uncheck()
+    assert visible('transit', 'kind') == {'metro'}
+    assert visible('stations', 'stationId') == {'shared'}
+    metro.uncheck()
+    assert not visible('transit', 'kind') and not visible('stations', 'stationId')
+    master = page.locator('.preview-layer-panel input[data-layer=metro]')
+    master.uncheck()
+    expect(menu).to_be_hidden()
+    master.check()
+    expect(bus).not_to_be_checked()
+    expect(metro).not_to_be_checked()
+    bus.check()
+    assert visible('transit', 'kind') == {'bus'}
+    assert visible('stations', 'stationId') == {'shared', 'bus-only'}
 
 
 def test_hide_other_transit_lines_preserves_ridden_sections(navigation_page, navigation_server, navigation_bundle):

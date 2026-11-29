@@ -54,19 +54,19 @@
   justify-self: end; width: min(180px, 100%); padding: 3px; margin-top: 1px;
   background: var(--nav-hover); border-radius: var(--map-control-radius);
 }
-.navigation-transit-options label {
+.transit-mode-option {
   position: relative; display: flex; align-items: center; justify-content: space-between;
   min-height: 32px; padding: 4px 9px; border-radius: var(--map-control-radius); cursor: pointer;
 }
-.navigation-transit-options label:hover { background: var(--nav-selected); }
-.navigation-transit-options label:has(input:focus-visible) { outline: 2px solid var(--nav-accent); }
-.navigation-control .navigation-transit-options input[type="checkbox"] {
+.transit-mode-option:hover { background: var(--nav-selected, var(--preview-hover)); }
+.transit-mode-option:has(input:focus-visible) { outline: 2px solid var(--nav-accent, var(--preview-accent)); }
+.transit-mode-option input[type="checkbox"] {
   position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; margin: 0; cursor: pointer;
 }
 .navigation-transit-option-check {
-  width: 14px; height: 14px; color: var(--nav-accent); visibility: hidden;
+  width: 14px; height: 14px; color: var(--nav-accent, var(--preview-accent)); visibility: hidden;
 }
-.navigation-transit-options input:checked ~ .navigation-transit-option-check { visibility: visible; }
+.transit-mode-option input:checked ~ .navigation-transit-option-check { visibility: visible; }
 .navigation-ride-segments { display: flex; align-items: center; gap: 7px; padding: 4px; cursor: pointer; }
 .navigation-ride-segments input[type="checkbox"] {
   width: 16px; height: 16px; min-height: 0; margin: 0; padding: 0; accent-color: var(--nav-accent);

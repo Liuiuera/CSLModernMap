@@ -4,6 +4,7 @@ import {selectInterfaceStyle, type InterfaceStyle} from './ui-appearance';
 import {controlIcon, setButtonContent, type ControlIcon} from './control-icons';
 import type {NavigationControl} from './routing/ui';
 import {TransitDetails} from './transit-details';
+import {transitModeOptions} from './transit-mode-options';
 import {searchCandidates, searchGroups, type Candidate, type SearchFeature as Feature,
   type SearchSources as Sources, type SearchGroup} from './preview-search';
 import './preview-controls.css';
@@ -43,6 +44,9 @@ export class PreviewControls {
   private readonly layerToggle = document.createElement('button');
   private readonly layerClose = document.createElement('button');
   private readonly layerTitle = document.createElement('h2');
+  private readonly transitModes = document.createElement('details');
+  private readonly transitModesTitle = document.createElement('summary');
+  private readonly transitModeList = document.createElement('div');
   private readonly sections: Array<{section: HTMLElement; heading: HTMLElement; key: TextKey}> = [];
   private readonly abort = new AbortController();
   private readonly right = document.createElement('div');
@@ -83,6 +87,7 @@ export class PreviewControls {
   constructor(private readonly navigation: NavigationControl,
     private readonly locate: (feature: Feature) => void,
     private readonly requestLayer: (layer: string, visible: boolean) => void,
+    private readonly setMapTransitMode: (mode: string, visible: boolean) => void,
     fitMap: () => void,
     zoomMap: (delta: number) => void,
     private readonly guideEvent: (type: string) => void,
@@ -189,6 +194,10 @@ export class PreviewControls {
         input.setAttribute('role', 'switch'); input.className = 'preview-layer-switch';
         input.onchange = () => { this.pending.add(key); input.disabled = true; this.requestLayer(key, input.checked); };
         row.append(controlIcon(icon), label, input); section.append(row); this.checks.set(key, {label, input});
+        if (key === 'transit') {
+          this.transitModes.className = 'preview-map-transit-modes'; this.transitModes.hidden = true;
+          this.transitModes.append(this.transitModesTitle, this.transitModeList); section.append(this.transitModes);
+        }
       }
     }
     this.layers.append(this.layerPanel, this.layerToggle);
@@ -327,10 +336,17 @@ export class PreviewControls {
       input.parentElement!.hidden = !available.has(key) || !(key in layers);
       input.checked = layers[key] !== false; input.disabled = !enabled || this.pending.has(key);
     }
-    for (const {section} of this.sections) section.hidden = !section.querySelector('label:not([hidden])');
+    for (const {section} of this.sections) section.hidden = !section.querySelector(':scope > label:not([hidden])');
   }
 
   setGuideAvailable(available: boolean): void { this.help.disabled = !available; }
+  setMapTransitModes(modes: ReadonlySet<string>, excluded: ReadonlySet<string>, visible: boolean): void {
+    this.transitModes.hidden = !visible || !modes.size;
+    const inputs = this.transitModeList.querySelectorAll('input');
+    if (inputs.length === modes.size && [...inputs].every(input => modes.has(input.value))) {
+      for (const input of inputs) input.checked = !excluded.has(input.value);
+    } else this.transitModeList.replaceChildren(...transitModeOptions(modes, excluded, this.setMapTransitMode));
+  }
   setZoomAvailability(zoomIn: boolean, zoomOut: boolean): void {
     this.zoomIn.disabled = !zoomIn; this.zoomOut.disabled = !zoomOut;
   }
@@ -374,6 +390,9 @@ export class PreviewControls {
     this.results.setAttribute('aria-label', text('search'));
     this.root.querySelector('#preview-search-help')!.textContent = text('searchHelp');
     setButtonContent(this.layerToggle, text('layers'), 'stack-2'); this.layerTitle.textContent = text('layers');
+    this.transitModesTitle.textContent = i18n.t('navigation_transitOptions');
+    for (const caption of this.transitModeList.querySelectorAll<HTMLElement>('[data-navigation-key]'))
+      caption.textContent = i18n.t('navigation_' + caption.dataset.navigationKey);
     setButtonContent(this.layerClose, text('close'), 'x');
     setButtonContent(this.fit, text('fit'), 'zoom-scan'); setButtonContent(this.help, text('help'), 'help');
     setButtonContent(this.zoomIn, text('zoomIn'), 'zoom-in'); setButtonContent(this.zoomOut, text('zoomOut'), 'zoom-out');

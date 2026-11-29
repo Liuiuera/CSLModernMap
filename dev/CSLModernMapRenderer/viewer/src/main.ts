@@ -12,6 +12,7 @@ import { AreaSurfaceLayer } from './area-surface-layer';
 import { NavigationControl } from './routing/ui';
 import { Preview3D, BUILDINGS_3D, CAMERA_TRANSITION_MS } from './preview-3d';
 import { PreviewControls } from './preview-controls';
+import type {SearchFeature} from './preview-search';
 import {ArtworkView, type ArtworkDelivery, type ArtworkTool, type ArtworkObserveAction, type ArtworkPick} from './artwork-view';
 import { trafficColor as trafficColorExpression } from './traffic-paint';
 import {applyPreviewQuality, htmlPreviewQuality, previewTolerance, readPreviewQuality,
@@ -234,7 +235,8 @@ let selectionStart: { x: number; y: number } | null = null, selectionMode = fals
 let suppressNextClick = false;
 let hoverFrame = 0;
 let hoverPoint: {x: number; y: number} | null = null;
-let contextMode = 'map';
+let contextMode: 'map' | 'transit' = 'map';
+const hiddenMapTransitModes = {map: new Set<string>(), transit: new Set<string>()};
 let contextOptions: Record<string, any> = {};
 let builtSurfaceLayer: SurfaceDistanceLayer | null = null;
 const areaSources = {district: 'districts', zone: 'zones'} as const;
@@ -313,6 +315,11 @@ const previewControls = new PreviewControls(navigation, feature => {
   if (EMBEDDED) {
     void setLayerVisibility(layer, visible).catch(error => reportError(error, undefined, false)).finally(() => updateQuickLayers(true));
   } else postEvent('requestLayerVisibility', {layer, visible});
+}, (mode, visible) => {
+  const hidden = hiddenMapTransitModes[contextMode];
+  if (visible) hidden.delete(mode); else hidden.add(mode);
+  updateTransitNetworkFilters(); updateTransitViewLayout(); updatePoiFilters();
+  transitBadgeLayoutKey = ''; labelLayoutKey = ''; scheduleLabels();
 }, () => fitBounds(CAMERA_TRANSITION_MS), delta => {
   navigation.simulation.stop(); map.zoomTo(map.getZoom() + delta);
 }, type => {
@@ -356,6 +363,10 @@ function updateQuickLayers(settled = false, pending?: string[]): void {
   }
   const layers = {...currentManifest.layers, ...quickSymbolLayers};
   previewControls.setLayers(layers, available, quickLayersEnabled, settled, pending);
+  const parent = contextMode === 'transit' ? 'transit' : 'metro';
+  const modes = new Set(contextTransitLines().map(line => String(line.properties.kind ?? '').toUpperCase()).filter(Boolean));
+  previewControls.setMapTransitModes(modes, hiddenMapTransitModes[contextMode],
+    quickLayersEnabled && available.has(parent) && layers[parent] === true);
 }
 
 const token = (name: string): Record<string, any> => currentTheme?.[name] ?? {};
@@ -597,15 +608,20 @@ function transitPoiFilter(): ExpressionSpecification {
   return ['all', poiVisibilityFilter(), ['==', ['get', 'owner'], 'transit'],
     ['<=', ['get', 'minZoom'], zoom], ['in', zoom, ['get', 'visibleZooms']]];
 }
-function selectedTransitRouteIds(): number[] {
+function contextTransitLines(): SearchFeature[] {
+  const lines: SearchFeature[] = sourceData.transit?.features ?? [];
   const typeValues = contextOptions.types as unknown[] | undefined;
+  if (typeValues == null && contextOptions.line_ids == null) return lines;
   const requestedTypes = new Set((typeValues ?? []).map((value: unknown) => String(value).toLowerCase()));
   const requestedIds = contextOptions.line_ids == null
     ? null : new Set((contextOptions.line_ids as unknown[]).map(value => Number(value)));
-  return (sourceData.transit?.features ?? [])
-    .filter((feature: any) => (typeValues == null || requestedTypes.has(String(feature.properties?.kind ?? '').toLowerCase()))
-      && (requestedIds === null || requestedIds.has(Number(feature.properties?.lineId))))
-    .map((feature: any) => Number(feature.properties?.lineId));
+  return lines.filter(({properties}) => (typeValues == null || requestedTypes.has(String(properties.kind).toLowerCase()))
+    && (requestedIds === null || requestedIds.has(Number(properties.lineId))));
+}
+function selectedTransitRouteIds(): number[] {
+  const hidden = hiddenMapTransitModes[contextMode];
+  return contextTransitLines().filter(({properties}) => !hidden.has(String(properties.kind).toUpperCase()))
+    .map(({properties}) => Number(properties.lineId));
 }
 function poiLineSelectionFilter(): ExpressionSpecification {
   const ids = selectedTransitRouteIds();
@@ -615,7 +631,8 @@ function poiLineSelectionFilter(): ExpressionSpecification {
 function updateTransitNetworkFilters(): void {
   const ids = selectedTransitRouteIds();
   const lines: ExpressionSpecification = ['in', ['to-number', ['get', 'lineId']], ['literal', ids]];
-  const stations: ExpressionSpecification | null = contextOptions.line_ids == null && contextOptions.types == null
+  const hidden = hiddenMapTransitModes[contextMode];
+  const stations: ExpressionSpecification | null = !hidden.size && contextOptions.line_ids == null && contextOptions.types == null
     ? null : ids.length ? ['any', ...ids.map<ExpressionSpecification>(id => ['in', id, ['get', 'servingLineIds']])] : alwaysFalseFilter();
   // 导航图层已经按乘坐区间绘制线路与经停站，底图只提供整线。
   const network: [string, ExpressionSpecification | null][] = [
@@ -624,8 +641,9 @@ function updateTransitNetworkFilters(): void {
   ];
   for (const [id, filter] of network) if (map.getLayer(id)) map.setFilter(id, rideSegmentsOnly ? alwaysFalseFilter() : filter);
   const lineGeometry: ExpressionSpecification = ['==', ['geometry-type'], 'LineString'];
-  for (const id of ['inspector-selection-line', 'search-selection-line']) if (map.getLayer(id))
-    map.setFilter(id, rideSegmentsOnly ? ['all', lineGeometry, ['!', ['has', 'lineColor']]] : lineGeometry);
+  const highlight: ExpressionSpecification = rideSegmentsOnly ? ['all', lineGeometry, ['!', ['has', 'lineColor']]]
+    : hidden.size ? ['all', lineGeometry, ['!', ['in', ['get', 'lineKind'], ['literal', [...hidden]]]]] : lineGeometry;
+  for (const id of ['inspector-selection-line', 'search-selection-line']) if (map.getLayer(id)) map.setFilter(id, highlight);
 }
 /** 初始隐藏 / 无匹配项时的恒假 filter。
  *  不能再用 `['==', 1, 0]`：新版 MapLibre 会把它当成两个 number literal
@@ -652,7 +670,7 @@ function updateTransitViewLayout(): void {
   const mapSource = map.getSource('map-pois-displaced') as maplibregl.GeoJSONSource | undefined;
   const inputs = [sourceData.stations, sourceData.pois, sourceData.transitViewPois, sourceData.transit,
     JSON.stringify([contextOptions.line_ids, contextOptions.types, contextOptions.stations,
-      currentManifest?.layers.metro, contextMode])];
+      currentManifest?.layers.metro, contextMode, [...hiddenMapTransitModes[contextMode]]])];
   if (inputs.every((value, index) => value === poiAnchorInputs[index])) return;
   poiAnchorInputs = inputs;
   const visible = stationVisibility();
@@ -1514,7 +1532,8 @@ function setFeatureHighlight(sourceId: string, feature: any | null): void {
   const data = feature ? {type: 'FeatureCollection', features: [{
     type: 'Feature', geometry: feature.geometry,
     properties: {featureId: String(feature.properties?.featureId ?? feature.id ?? ''),
-      ...(feature.properties?.geometryRole === 'transit-line' ? {lineColor: feature.properties.color} : {})},
+      ...(feature.properties?.geometryRole === 'transit-line'
+        ? {lineColor: feature.properties.color, lineKind: String(feature.properties.kind).toUpperCase()} : {})},
   }]} : {type: 'FeatureCollection', features: []};
   source.setData(data as any);
 }
@@ -1712,7 +1731,7 @@ function stationVisibility(): (feature: any) => boolean {
   const requestedTypes = new Set((contextOptions.types ?? []).map((value: unknown) => String(value).toLowerCase()));
   return feature => {
     if ((feature.properties?.servingLineIds ?? []).some((id: unknown) => ids.has(Number(id)))) return true;
-    return contextOptions.line_ids == null && (contextOptions.types == null
+    return !hiddenMapTransitModes[contextMode].size && contextOptions.line_ids == null && (contextOptions.types == null
       || requestedTypes.has(String(feature.properties?.kind ?? '').toLowerCase()));
   };
 }
@@ -2424,6 +2443,7 @@ async function loadScene(provider: ResourceProvider, requestedRevision: number,
     previewControls.resetSearch(); setFeatureHighlight('search-selection', null);
   }
   if (changed) {
+    hiddenMapTransitModes.map.clear(); hiddenMapTransitModes.transit.clear();
     ++focusAnimationGeneration; map.stop(); navigation.simulation.stop();
     clearWorldSelection(false); clearInspectorSelection(false); clearScene(); sourceData = {};
     for (const id of registeredIcons) if (map.hasImage(id)) map.removeImage(id);
