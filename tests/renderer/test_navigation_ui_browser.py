@@ -162,7 +162,7 @@ def test_two_profiles_and_responsive_layout(navigation_page, navigation_server, 
     assert recommended['costProfile'] == 'car-balanced'
     assert recommended['durationSeconds'] == pytest.approx(((recommended['distanceM']-40) / 20 + 40/2) * 1.3)
     expect(page.locator('.navigation-map-card .navigation-duration')).to_have_text('不足 1 分钟')
-    assert page.locator('.navigation-duration').first.evaluate('(e) => parseFloat(getComputedStyle(e).fontSize)') == 28
+    assert page.locator('.navigation-panel .navigation-duration').first.evaluate('(e) => parseFloat(getComputedStyle(e).fontSize)') == 28
     expect(page.locator('.navigation-distance').first).to_contain_text('按限速与导出时路况估算')
     assert page.locator('.navigation-distance').first.evaluate('(e) => parseFloat(getComputedStyle(e).fontSize)') < 24
     expect(page.locator('.navigation-export, .navigation-information')).to_have_count(0)

@@ -1,6 +1,7 @@
 import maplibregl from 'maplibre-gl';
 import type {ExpressionSpecification, GeoJSONSource, Map as MapLibreMap, MapMouseEvent} from 'maplibre-gl';
 import {i18n} from '../i18n';
+import {lineLabel} from '../transit-line-label';
 import {controlIcon, setButtonContent, type ControlIcon} from '../control-icons';
 import {RoutingClient} from './client';
 import {cumulative, geo, slice} from './geometry';
@@ -348,6 +349,18 @@ export class NavigationControl {
   }
 
   get selectingPoint(): boolean { return this.picking !== null; }
+  get available(): boolean { return this.loader !== null; }
+
+  async lineStops(lineId: string): Promise<Edge[]> {
+    if (!this.loader) return [];
+    const {data} = await this.ensureClient();
+    return data.transit?.edges.filter(edge => edge.mode === 'RIDE' && edge.lineId === lineId
+      && edge.fromNode.startsWith('stop:') && edge.toNode.startsWith('stop:')) ?? [];
+  }
+
+  choosePlace(side: 'origin' | 'destination', position: XYZ, place: Endpoint['place']): void {
+    this.begin(side); void this.choose(position, place, true);
+  }
   setImmersive(immersive: boolean): void { this.immersive = immersive; }
 
   private translate(): void {
@@ -520,13 +533,14 @@ export class NavigationControl {
     this.message.textContent = text(error instanceof RoutingError ? error.code : 'WORKER_FAILED');
   }
 
-  private async choose(position: XYZ, place?: Endpoint['place']): Promise<void> {
+  private async choose(position: XYZ, place?: Endpoint['place'], fromStation = false): Promise<void> {
     const endpoint = this.picking ?? (this.origin ? 'destination' : 'origin');
     this.client?.cancel(); const operation = ++this.operation;
     this.closePlaces(); this.message.textContent = text('preparing'); this.cancelButton.hidden = false;
     try {
       const client = await this.ensureClient();
       if (operation !== this.operation) return;
+      if (fromStation && !this.origin && !this.destination && client.data.transit) this.profile = 'transit';
       const snaps = await client.snap(position, this.profile);
       if (operation !== this.operation) return;
       this[endpoint] = {position, snap: snaps[0], place};
@@ -652,10 +666,8 @@ export class NavigationControl {
           label.hidden = true; via.replaceChildren();
           for (const [index, leg] of (result.legs ?? []).entries()) {
             if (index) via.append(' → ');
-            const badge = document.createElement('span'); badge.className = 'navigation-line-badge';
-            badge.textContent = leg.mode === 'ride' ? `${leg.transitKind} · ${leg.name || text('transit')}` : text('walk');
-            if (leg.color) badge.style.borderColor = leg.color;
-            via.append(badge);
+            via.append(leg.mode === 'ride' ? lineLabel(`${leg.transitKind} · ${leg.name || text('transit')}`, leg.color)
+              : text('walk'));
           }
           const long = result.legs?.find(leg => leg.walkKind === 'transfer' && leg.distanceM > LONG_TRANSFER_METERS);
           if (long) {
