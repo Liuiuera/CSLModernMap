@@ -76,6 +76,7 @@
   "navigation_cancel": "キャンセル",
   "navigation_close": "閉じる",
   "navigation_transitOptions": "公共交通機関の設定",
+  "navigation_hideOtherTransitLines": "他の公共交通路線を非表示",
   "navigation_transit": "公共交通",
   "navigation_drivingMode": "自動車",
   "navigation_building": "建物",

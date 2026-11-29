@@ -76,6 +76,7 @@
   "navigation_cancel": "Cancel",
   "navigation_close": "Close",
   "navigation_transitOptions": "Transit options",
+  "navigation_hideOtherTransitLines": "Hide other transit lines",
   "navigation_transit": "Public transport",
   "navigation_drivingMode": "Driving",
   "navigation_building": "Building",

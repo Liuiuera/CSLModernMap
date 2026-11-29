@@ -67,6 +67,10 @@
   width: 14px; height: 14px; color: var(--nav-accent); visibility: hidden;
 }
 .navigation-transit-options input:checked ~ .navigation-transit-option-check { visibility: visible; }
+.navigation-ride-segments { display: flex; align-items: center; gap: 7px; padding: 4px; cursor: pointer; }
+.navigation-ride-segments input[type="checkbox"] {
+  width: 16px; height: 16px; min-height: 0; margin: 0; padding: 0; accent-color: var(--nav-accent);
+}
 .navigation-control .navigation-close { border-color: transparent; background: transparent; font-size: 12px; }
 .navigation-heading-actions { display: flex; flex: none; align-items: center; gap: 3px; }
 .navigation-control :is(.navigation-swap, .navigation-heading .navigation-close, .navigation-cancel, .navigation-clear) {

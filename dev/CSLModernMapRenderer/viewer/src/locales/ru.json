@@ -76,6 +76,7 @@
   "navigation_cancel": "Отмена",
   "navigation_close": "Закрыть",
   "navigation_transitOptions": "Настройки общественного транспорта",
+  "navigation_hideOtherTransitLines": "Скрыть другие маршруты общественного транспорта",
   "navigation_transit": "Общественный транспорт",
   "navigation_drivingMode": "Автомобиль",
   "navigation_building": "Здание",

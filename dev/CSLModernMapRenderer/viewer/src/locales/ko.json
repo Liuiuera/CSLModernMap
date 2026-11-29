@@ -76,6 +76,7 @@
   "navigation_cancel": "취소",
   "navigation_close": "닫기",
   "navigation_transitOptions": "대중교통 옵션",
+  "navigation_hideOtherTransitLines": "다른 대중교통 노선 숨기기",
   "navigation_transit": "대중교통",
   "navigation_drivingMode": "자동차",
   "navigation_building": "건물",

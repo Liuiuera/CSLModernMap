@@ -86,6 +86,7 @@ export class NavigationControl {
   private readonly panel = document.createElement('div');
   private panelOpened: () => void = () => {};
   onNavigationOpened: () => void = () => {};
+  onRideSegmentsOnlyChanged: (active: boolean) => void = () => {};
   private immersive = false;
   private readonly message = document.createElement('div');
   private readonly summary = document.createElement('div');
@@ -95,6 +96,8 @@ export class NavigationControl {
   private readonly modeOptions = document.createElement('div');
   private readonly modeOptionsButton: HTMLButtonElement;
   private readonly excludedModes = new Set<string>();
+  private readonly rideSegmentsOnly = document.createElement('input');
+  private readonly rideSegmentsLabel = document.createElement('label');
   private profile: RoutingProfile = 'car-balanced';
   private readonly routes = new Map<RoutingProfile, RouteResult>();
   private transitRoutes: TransitCandidate[] = [];
@@ -270,8 +273,13 @@ export class NavigationControl {
     this.clearButton = this.button('clearRoute', () => this.clearRoute());
     this.clearButton.classList.add('navigation-clear'); this.clearButton.dataset.navigationLabel = 'clearRoute';
     setupActions.append(this.message, this.cancelButton, this.retryButton, this.sortSelect, this.clearButton);
+    this.rideSegmentsOnly.type = 'checkbox';
+    this.rideSegmentsOnly.addEventListener('change', () => this.onRideSegmentsOnlyChanged(this.rideSegmentsOnly.checked));
+    const caption = document.createElement('span'); caption.dataset.navigationKey = 'hideOtherTransitLines';
+    this.rideSegmentsLabel.className = 'navigation-ride-segments';
+    this.rideSegmentsLabel.append(this.rideSegmentsOnly, caption);
     this.panel.append(heading, endpointButtons, this.modes, this.modeOptions, this.placeResults, this.morePlaces, this.coordinateDetails, setupActions,
-      this.summary, this.transitDetails, this.resultActions, this.routeDetails);
+      this.rideSegmentsLabel, this.summary, this.transitDetails, this.resultActions, this.routeDetails);
     for (const name of ['click', 'dblclick', 'pointerdown', 'touchstart'] as const)
       this.panel.addEventListener(name, event => event.stopPropagation());
     this.root.append(toggle, this.panel); document.body.append(this.root);
@@ -530,6 +538,7 @@ export class NavigationControl {
   }
 
   private clearRoute(): void {
+    this.rideSegmentsOnly.checked = false;
     this.cancel(); this.origin = this.destination = null; this.resetResults(); this.draw();
     if (!this.panel.hidden) this.activateMissingEndpoint();
   }
@@ -875,7 +884,8 @@ export class NavigationControl {
     this.summary.hidden = !this.transitDetails.hidden;
     this.sortSelect.hidden = !this.transitDetails.hidden || this.profile !== 'transit' || this.transitRoutes.length < 2;
     this.transitSummary.hidden = this.backButton.hidden = this.transitDetails.hidden;
-    this.fitButton.hidden = this.result?.costProfile !== 'transit';
+    this.rideSegmentsLabel.hidden = this.fitButton.hidden = this.result?.costProfile !== 'transit';
+    this.onRideSegmentsOnlyChanged(!this.rideSegmentsLabel.hidden && this.rideSegmentsOnly.checked);
     this.panel.classList.toggle('navigation-details-open', !this.transitDetails.hidden);
   }
 

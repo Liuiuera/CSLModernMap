@@ -6,7 +6,7 @@ from csmodernmap.cmm import DocumentSession, MapDocument
 from csmodernmap.preview_scene import world_to_geo
 from csmodernmap.web_export_v2 import payload_from_preview_bundle, render_export_html
 from test_navigation_transit import transit_document
-from test_navigation_ui_browser import (VIEWER, expect, load, make_route, navigation_bundle,
+from test_navigation_ui_browser import (VIEWER, choose, expect, load, make_route, navigation_bundle,
     navigation_page, navigation_server, open_navigation, pytestmark)
 from test_preview_3d_browser import expose_map
 
@@ -16,6 +16,56 @@ def style_picker(page):
     if not settings.evaluate('(el) => el.open'):
         settings.locator('summary').click()
     return settings.get_by_role('combobox')
+
+
+def test_hide_other_transit_lines_preserves_ridden_sections(navigation_page, navigation_server, navigation_bundle):
+    page, bundle = navigation_page, navigation_bundle
+    bundle.navigation_session = DocumentSession(transit_document())
+    # Line 1 continues past the transfer at x=3000. Line 3 is unrelated to the itinerary.
+    features = [{'type': 'Feature', 'properties': {'featureId': f'line:{i}', 'lineId': i, 'color': '#993333'},
+                 'geometry': {'type': 'LineString', 'coordinates': [world_to_geo(x, z) for x in (0, 6000)]}}
+                for i, z in [(1, 10), (3, 100)]]
+    (bundle.root / 'transit.geojson').write_text(json.dumps({'type': 'FeatureCollection', 'features': features}))
+    bundle.manifest['sources']['transit'] = 'transit.geojson'
+    bundle.manifest['sourceRevisions']['transit'] = 1
+    bundle.manifest['layers']['metro'] = True
+    (bundle.root / 'manifest.json').write_text(json.dumps(bundle.manifest), encoding='utf-8')
+    expose_map(page)
+    open_navigation(page, navigation_server)
+    focus = page.get_by_role('checkbox', name='隐藏其他公共交通线路')
+    expect(focus).to_be_hidden()
+    page.locator('button[data-mode="transit"]').click()
+    choose(page, 0, '20, 0', '')
+    choose(page, 1, '5980, 0', '')
+    expect(focus).to_be_visible()
+    expect(focus).not_to_be_checked()
+    page.locator('.navigation-fit').click()
+    network = "__testMap.queryRenderedFeatures({layers:['transit','tv-line']}).length"
+    rides = "__testMap.queryRenderedFeatures({layers:['navigation-transit','navigation-schematic']}).length"
+
+    def rendered(condition):
+        page.evaluate("async () => { if (!__testMap.loaded() || __testMap.isMoving()) await __testMap.once('idle'); }")
+        return page.evaluate(condition)
+
+    assert rendered(f'{network} > 0 && {rides} > 0')
+    queries = page.evaluate('window.transitBatchQueries')
+    focus.check()
+    assert rendered(f'{network} === 0 && {rides} > 0')
+    sections = page.evaluate("""async () => (await __testMap.getSource('navigation').getData()).features
+        .filter(f => f.properties.mode === 'RIDE').map(f => [f.geometry.coordinates[0], f.geometry.coordinates.at(-1)])""")
+    for section, (start, end) in zip(sections, [(100, 3000), (3000, 5900)], strict=True):
+        assert section[0] == pytest.approx(world_to_geo(start, 10))
+        assert section[1] == pytest.approx(world_to_geo(end, 10))
+    page.locator('.navigation-open-details').click()
+    expect(focus).to_be_checked()
+    focus.uncheck()
+    assert rendered(f'{network} > 0')
+    assert page.evaluate('window.transitBatchQueries') == queries
+    focus.check()
+    page.locator('.navigation-back').click()
+    page.locator('.navigation-clear').click()
+    expect(focus).to_be_hidden()
+    assert rendered(f'{network} > 0 && {rides} === 0')
 
 
 def platform(page, name):

@@ -294,6 +294,13 @@ const navigation: NavigationControl = new NavigationControl(map,
   () => selectionMode || selectionStart !== null, dismissHint,
   navigationPlaceAt, {properties: navigationRoadStyle, width: navigationWidth, widthMeters: navigationWidthMeters}, preview3d);
 navigation.onNavigationOpened = () => postEvent('navigationOpened');
+let rideSegmentsOnly = false;
+navigation.onRideSegmentsOnlyChanged = active => {
+  if (active === rideSegmentsOnly) return;
+  rideSegmentsOnly = active;
+  updateTransitNetworkFilters();
+  labelLayoutKey = ''; scheduleLabels();
+};
 preview3d.onToggle = enabled => navigation.simulation.set3DEnabled(enabled);
 let quickLayersEnabled = EMBEDDED;
 let quickSymbolLayers: Record<string, boolean> | undefined;
@@ -605,8 +612,20 @@ function poiLineSelectionFilter(): ExpressionSpecification {
   return ['any', ['!=', ['get', 'lineRelated'], true],
     ...ids.map<ExpressionSpecification>(id => ['in', id, ['get', 'servingLineIds']])];
 }
-function transitViewLineFilter(): ExpressionSpecification {
-  return ['in', ['to-number', ['get', 'lineId']], ['literal', selectedTransitRouteIds()]] as ExpressionSpecification;
+function updateTransitNetworkFilters(): void {
+  const ids = selectedTransitRouteIds();
+  const lines: ExpressionSpecification = ['in', ['to-number', ['get', 'lineId']], ['literal', ids]];
+  const stations: ExpressionSpecification | null = contextOptions.line_ids == null && contextOptions.types == null
+    ? null : ids.length ? ['any', ...ids.map<ExpressionSpecification>(id => ['in', id, ['get', 'servingLineIds']])] : alwaysFalseFilter();
+  // 导航图层已经按乘坐区间绘制线路与经停站，底图只提供整线。
+  const network: [string, ExpressionSpecification | null][] = [
+    ['transit', lines], ['tv-line', lines], ['stations', stations],
+    ['tv-station', ['!=', ['get', 'isInterchange'], true]], ['tv-station-interchange', ['==', ['get', 'isInterchange'], true]],
+  ];
+  for (const [id, filter] of network) if (map.getLayer(id)) map.setFilter(id, rideSegmentsOnly ? alwaysFalseFilter() : filter);
+  const lineGeometry: ExpressionSpecification = ['==', ['geometry-type'], 'LineString'];
+  for (const id of ['inspector-selection-line', 'search-selection-line']) if (map.getLayer(id))
+    map.setFilter(id, rideSegmentsOnly ? ['all', lineGeometry, ['!', ['has', 'lineColor']]] : lineGeometry);
 }
 /** 初始隐藏 / 无匹配项时的恒假 filter。
  *  不能再用 `['==', 1, 0]`：新版 MapLibre 会把它当成两个 number literal
@@ -1076,12 +1095,11 @@ function addDomains(): void {
     layout: { 'visibility': 'none', 'line-cap': 'round', 'line-join': 'round' },
     paint: { 'line-color': ['get', 'color'], 'line-width': transit.width ?? 3 } });
   add({ id: 'tv-station', type: 'circle', source: 'transit-view-stations',
-    filter: ['!=', ['get', 'isInterchange'], true],
     layout: { 'visibility': 'none' }, paint: {
       'circle-radius': stationStyle('radius'), 'circle-color': transit.stationFill ?? '#fff',
       'circle-stroke-color': transit.stationOutline ?? '#39424C', 'circle-stroke-width': stationStyle('stroke') } });
   add({ id: 'tv-station-interchange', type: 'symbol', source: 'transit-view-stations',
-    filter: ['==', ['get', 'isInterchange'], true], layout: {
+    layout: {
       'visibility': 'none', 'icon-image': 'cmm-station-interchange',
       'icon-size': stationStyle('iconSize'),
       'icon-allow-overlap': true, 'icon-ignore-placement': true, 'icon-padding': 0,
@@ -1391,7 +1409,7 @@ function applyContextStyling(): void {
     map.setLayoutProperty('tv-poi', 'icon-ignore-placement', allowOverlap);
     map.setLayoutProperty('tv-poi', 'icon-padding', 0);
   }
-  if (map.getLayer('tv-line')) map.setFilter('tv-line', transitViewLineFilter());
+  updateTransitNetworkFilters();
   updateTransitViewLayout();
   updatePoiSizes(); updatePoiFilters();
   if (overlay) {
@@ -1415,13 +1433,6 @@ function applyContextStyling(): void {
     map.setLayoutProperty('tv-station', 'visibility', 'none');
     map.setLayoutProperty('tv-station-interchange', 'visibility', 'none');
     map.setLayoutProperty('tv-poi', 'visibility', 'none');
-    // 类型白名单：没带（undefined）就保持不过滤，带了就按类型收敛。
-    if (map.getLayer('transit')) map.setFilter('transit', transitViewLineFilter());
-    if (map.getLayer('stations')) {
-      const clauses = selectedTransitRouteIds().map<ExpressionSpecification>(id => ['in', id, ['get', 'servingLineIds']]);
-      map.setFilter('stations', contextOptions.line_ids == null && contextOptions.types == null
-        ? null : clauses.length ? ['any', ...clauses] : alwaysFalseFilter());
-    }
   }
   labelLayoutKey = '';
   scheduleLabels();
@@ -2082,7 +2093,8 @@ function layoutLabels(): void {
     reserve([p.x-r, p.y-r, p.x+r, p.y+r]); }
   const stationRadiusPx = stationRadius();
   const stationPoints: Point[] = [];
-  if (overlay && contextOptions.stations !== false) {
+  const showNetworkStations = overlay && !rideSegmentsOnly && contextOptions.stations !== false;
+  if (showNetworkStations) {
     for (const feature of transitStationDisplayFeatures) {
       const p = map.project(feature.geometry.coordinates as [number, number]);
       stationPoints.push([p.x, p.y]);
@@ -2100,7 +2112,7 @@ function layoutLabels(): void {
   const iconGroups = effectivePoiIcons();
   const bounds = map.getBounds();
   const stationIcons = contextOptions.station_name_placement === 'station'
-    && contextOptions.stations !== false && overlay
+    && showNetworkStations
     ? transitStationDisplayFeatures : [];
   const labelIcons = sources.filter((f: any) => {
     if (f.geometry.type !== 'Point' || !bounds.contains(f.geometry.coordinates as [number, number])) return false;
@@ -2173,7 +2185,7 @@ function layoutLabels(): void {
     applyLabelHalo(el, labelType, fontSize / baseSize);
   }
   const badge = token('transit').label ?? {};
-  if (overlay && (contextOptions.line_label_enabled ?? badge.enabled) !== false
+  if (overlay && !rideSegmentsOnly && (contextOptions.line_label_enabled ?? badge.enabled) !== false
       && (contextOptions.layers ?? {}).lines !== false) {
     const metrics = transitBadgeMetrics();
     const {style: badgeStyle, size: badgeSize} = metrics;

@@ -76,6 +76,7 @@
   "navigation_cancel": "Anuluj",
   "navigation_close": "Zamknij",
   "navigation_transitOptions": "Opcje transportu publicznego",
+  "navigation_hideOtherTransitLines": "Ukryj pozostałe linie transportu publicznego",
   "navigation_transit": "Transport publiczny",
   "navigation_drivingMode": "Samochód",
   "navigation_building": "Budynek",

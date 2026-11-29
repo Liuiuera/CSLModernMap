@@ -76,6 +76,7 @@
   "navigation_cancel": "取消",
   "navigation_close": "關閉",
   "navigation_transitOptions": "交通方式",
+  "navigation_hideOtherTransitLines": "隱藏其他大眾運輸路線",
   "navigation_transit": "公共交通",
   "navigation_drivingMode": "開車",
   "navigation_building": "建築",
