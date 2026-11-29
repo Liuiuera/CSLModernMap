@@ -1,6 +1,10 @@
 import maplibregl from 'maplibre-gl';
 import type {ExpressionSpecification, GeoJSONSource, Map as MapLibreMap, MapMouseEvent} from 'maplibre-gl';
 import {i18n} from '../i18n';
+import {spaceMixedText} from '../text-spacing';
+import {timelineRow, walkingIcon} from '../transit-timeline';
+import {WALK_SECONDS_PER_METER} from './journey-timing';
+import {waitSeconds} from './line-timing';
 import {lineCapsule} from '../transit-line-label';
 import {inspectLineDirections, type StationPlatforms, type LineDirection} from './line-inspection';
 import {controlIcon, setButtonContent, type ControlIcon} from '../control-icons';
@@ -12,7 +16,7 @@ import {NavigationSimulation} from './simulation';
 import type {Preview3D} from '../preview-3d';
 import {renderRouteFeatures, routeStrokeFeatures, type RouteStroke} from './route-stroke';
 import {arrowOutlineWidth, turnArrowFeatures} from './turn-arrows';
-import type {Edge, Endpoint, NavigationPackage, RouteResult, RoutingProfile, XYZ} from './types';
+import type {Edge, Endpoint, NavigationPackage, RouteResult, RoutingProfile, TransitLeg, XYZ} from './types';
 import {searchGroups, type Candidate, type SearchFeature} from '../preview-search';
 import {pointAt} from './geometry';
 import {compareCandidates} from './candidates';
@@ -28,11 +32,11 @@ const currentRouteColor: ExpressionSpecification = ['case',
 const alternativeRouteColor: ExpressionSpecification = ['interpolate', ['linear'], .55,
   0, '#E5E9EE', 1, currentRouteColor];
 
-const text = (key: string, values: Record<string, number> = {}): string => i18n.t(`navigation_${key}`, values);
+const text = (key: string, values: Record<string, string | number> = {}): string => i18n.t(`navigation_${key}`, values);
 const actionIcons: Record<string, ControlIcon> = {
   title: 'route', close: 'x', drivingMode: 'car', transit: 'bus', start: 'map-pin', end: 'flag',
   transitOptions: 'adjustments', cancel: 'x', retry: 'refresh', useCoordinate: 'check', fit: 'zoom-scan',
-  clearRoute: 'trash',
+  clearRoute: 'trash', backRoutes: 'arrow-back-up',
 };
 const lineIds = ['navigation-casing', 'navigation-road', 'navigation-access', 'navigation-building', 'navigation-building-outline', 'navigation-transit', 'navigation-walk', 'navigation-schematic', 'navigation-stops', 'navigation-turn-fill', 'navigation-turn-outline', 'navigation-alternative-casing', 'navigation-alternative-road'];
 const profiles: RoutingProfile[] = ['car-balanced', 'car-shortest'];
@@ -46,6 +50,22 @@ const durationLabel = (seconds: number): string => {
   return minutes < 60 ? text('durationMinutes', {minutes})
     : text('durationHours', {hours: Math.floor(minutes/60), minutes: minutes%60});
 };
+
+const transitSubtitle = (result: RouteResult) => [
+  distanceLabel(result.distanceM), Math.max(0, result.boardings! - 1) + ' ' + text('transfers'),
+  text('walk') + ' ' + Math.round(result.walkingDistanceM!) + ' m',
+].join(' · ');
+const minuteLabel = (seconds: number) => seconds > 0 && seconds < 30 ? text('durationUnderMinute') : spaceMixedText(
+  new Intl.NumberFormat(i18n.language, {style:'unit',unit:'minute',unitDisplay:'long'}).format(Math.round(seconds/60)));
+const timelineMinutes = (seconds: number | null | undefined) => seconds == null ? i18n.t('controls_noLineEstimate') : minuteLabel(seconds);
+function walkCapsule(meters: number, transfer?: TransitLeg['transfer']): HTMLElement {
+  const chip = document.createElement('span'); chip.className = 'navigation-walk-capsule';
+  const time = minuteLabel(transfer?.walkingSeconds ?? meters * WALK_SECONDS_PER_METER);
+  chip.setAttribute('aria-label', text('walk')+' '+distanceLabel(meters)+' · '+time);
+  chip.title = chip.getAttribute('aria-label')!;
+  chip.append(walkingIcon(), time);
+  return chip;
+}
 
 export type NavigationRoadStyle = {
   properties: (edge: Edge) => Record<string, unknown>;
@@ -79,6 +99,7 @@ export class NavigationControl {
   private readonly routes = new Map<RoutingProfile, RouteResult>();
   private transitRoutes: TransitCandidate[] = [];
   private selectedCandidateId: string | null = null;
+  private readonly sortSelect = document.createElement('select');
   private transitSort: TransitPreference = 'balanced';
   private readonly routeErrors = new Map<RoutingProfile, string>();
   private busy = false;
@@ -101,7 +122,8 @@ export class NavigationControl {
   private locatePlace: (feature: SearchFeature) => void = () => {};
   private readonly transitDetails = document.createElement('section');
   private readonly transitSteps = document.createElement('ol');
-  private readonly transitSummary = document.createElement('p');
+  private readonly transitSummary = document.createElement('h2');
+  private readonly fitButton: HTMLButtonElement;
   private readonly backButton: HTMLButtonElement;
   private detailsOpen = false;
   private listScroll = 0;
@@ -133,8 +155,8 @@ export class NavigationControl {
       event.preventDefault(); return;
     }
     if (this.simulation.active) this.simulation.stop();
-    else if (!this.immersive || this.picking || this.busy || this.popup?.isOpen()) this.cancel();
     else if (this.detailsOpen) this.showTransitDetails(false);
+    else if (!this.immersive || this.picking || this.busy || this.popup?.isOpen()) this.cancel();
     else if (!this.panel.hidden) {
       this.hidePanel(); this.root.querySelector('button')?.focus();
     } else return;
@@ -163,8 +185,23 @@ export class NavigationControl {
     close.className = 'navigation-close';
     close.dataset.navigationLabel = 'close';
     const headingActions = document.createElement('div');
-    headingActions.className = 'navigation-heading-actions'; headingActions.append(close);
-    heading.append(title, headingActions);
+    this.fitButton = this.button('fit', () => this.fitRoute());
+    this.fitButton.classList.add('navigation-fit'); this.fitButton.dataset.navigationLabel = 'fit';
+    this.backButton = this.button('backRoutes', () => this.showTransitDetails(false));
+    this.backButton.classList.add('navigation-back'); this.backButton.dataset.navigationLabel = 'backRoutes';
+    this.transitSummary.className = 'navigation-transit-summary';
+    this.sortSelect.className = 'navigation-route-sorting'; this.sortSelect.dataset.navigationLabel = 'transitSort';
+    for (const [value, key] of [['balanced', 'transitBalanced'], ['less-walking', 'lessWalking'], ['fewer-transfers', 'fewerTransfers']]) {
+      const option = document.createElement('option'); option.value = value; option.dataset.navigationKey = key;
+      this.sortSelect.append(option);
+    }
+    this.sortSelect.addEventListener('change', () => {
+      this.transitSort = this.sortSelect.value as TransitPreference;
+      this.renderCards();
+    });
+    headingActions.className = 'navigation-heading-actions';
+    headingActions.append(this.fitButton, this.backButton, close);
+    heading.append(title, this.transitSummary, headingActions);
     this.modes.className = 'navigation-modes';
     for (const mode of ['drivingMode', 'transit'] as const) {
       const button = this.button(mode, () => void this.setMode(mode === 'transit'));
@@ -224,17 +261,16 @@ export class NavigationControl {
     this.routeDetails.className = 'navigation-steps'; this.routeDetails.append(stepsTitle, this.steps); this.routeDetails.hidden = true;
     this.transitDetails.className = 'navigation-transit-details'; this.transitDetails.hidden = true;
     this.transitDetails.tabIndex = -1;
-    this.backButton = this.button('backRoutes', () => this.showTransitDetails(false));
     this.transitSteps.className = 'navigation-itinerary';
-    this.transitDetails.append(this.backButton, this.transitSummary, this.transitSteps);
+    this.transitDetails.append(this.transitSteps);
     this.resultActions.className = 'navigation-actions'; this.resultActions.hidden = true;
     this.simulation = new NavigationSimulation(map, this.root, meters => this.drawProgress(meters), preview3d);
     this.resultActions.append(this.button('fit', () => this.fitRoute()), this.simulation.startButton);
     const setupActions = document.createElement('div'); setupActions.className = 'navigation-setup-actions';
     this.clearButton = this.button('clearRoute', () => this.clearRoute());
     this.clearButton.classList.add('navigation-clear'); this.clearButton.dataset.navigationLabel = 'clearRoute';
-    setupActions.append(this.cancelButton, this.retryButton, this.clearButton);
-    this.panel.append(heading, endpointButtons, this.modes, this.modeOptions, this.placeResults, this.morePlaces, this.message, this.coordinateDetails, setupActions,
+    setupActions.append(this.message, this.cancelButton, this.retryButton, this.sortSelect, this.clearButton);
+    this.panel.append(heading, endpointButtons, this.modes, this.modeOptions, this.placeResults, this.morePlaces, this.coordinateDetails, setupActions,
       this.summary, this.transitDetails, this.resultActions, this.routeDetails);
     for (const name of ['click', 'dblclick', 'pointerdown', 'touchstart'] as const)
       this.panel.addEventListener(name, event => event.stopPropagation());
@@ -568,6 +604,7 @@ export class NavigationControl {
       if (epoch !== this.epoch) throw new RoutingError('CANCELLED');
       if (this.profile === 'car-balanced' && data.costModel?.id !== 'car-balanced-v1') this.profile = 'car-shortest';
       this.setTransitOptions(data.transit?.edges ?? []);
+      this.syncTransitOptions();
       this.client = new RoutingClient(data, epoch); return this.client;
     }).finally(() => { if (epoch === this.epoch) this.loading = null; });
     return this.loading;
@@ -584,6 +621,7 @@ export class NavigationControl {
 
   private async rematchEndpoints(profile: RoutingProfile, endpoints: (Endpoint | null)[]): Promise<void> {
     this.cancel(); const operation = ++this.operation;
+    if (!this.origin && !this.destination) this.profile = profile;
     this.resetResults(); this.draw();
     try {
       const client = await this.ensureClient();
@@ -687,6 +725,8 @@ export class NavigationControl {
 
   private renderCards(): void {
     this.syncTransitOptions();
+    this.sortSelect.value = this.transitSort;
+    this.sortSelect.title = text('transitSort') + ' · ' + this.sortSelect.selectedOptions[0].textContent;
     this.clearButton.hidden = !this.origin && !this.destination;
     this.routeCard = null; this.routePopup?.remove();
     this.summary.setAttribute('aria-label', text(this.profile === 'transit' ? 'transit' : 'driving'));
@@ -698,18 +738,6 @@ export class NavigationControl {
     if (this.profile !== 'transit') {
       const heading = document.createElement('p'); heading.className = 'navigation-section-title'; heading.textContent = text('driving');
       this.summary.append(heading);
-    }
-    if (this.profile === 'transit' && this.transitRoutes.length > 1) {
-      const sorting = document.createElement('div'); sorting.className = 'navigation-route-sorting';
-      sorting.setAttribute('role', 'group'); sorting.setAttribute('aria-label', text('transitSort'));
-      for (const [preference, key] of [['balanced', 'transitBalanced'], ['less-walking', 'lessWalking'], ['fewer-transfers', 'fewerTransfers']] as const) {
-        const button = this.button(key, () => {
-          const scroll = this.panel.scrollTop; this.transitSort = preference; this.renderCards(); this.panel.scrollTop = scroll;
-          this.summary.querySelector<HTMLButtonElement>(`[data-sort="${preference}"]`)?.focus({preventScroll: true});
-        });
-        button.dataset.sort = preference; button.setAttribute('aria-pressed', String(this.transitSort === preference)); sorting.append(button);
-      }
-      this.summary.append(sorting);
     }
     const entries: Array<{profile: RoutingProfile; result?: RouteResult; candidate?: TransitCandidate}> = this.profile === 'transit'
       ? this.transitRoutes.length
@@ -730,25 +758,27 @@ export class NavigationControl {
       const duration = document.createElement('span'); duration.className = 'navigation-duration';
       duration.textContent = this.busy ? text('computing') : result && profile !== 'transit'
         ? durationLabel(result.durationSeconds!) : text(this.routeErrors.get(profile) ?? 'NO_PATH');
-      if (result && profile === 'transit') duration.textContent = result.boardings
-        ? `${Math.max(0, result.boardings-1)} ${text('transfers')} · ${text('walk')} ${distanceLabel(result.walkingDistanceM!)}` : text('walkingOnly');
+      if (result && profile === 'transit') {
+        duration.textContent = timelineMinutes(result.durationSeconds);
+        duration.title = text('transitNotice');
+      }
       duration.classList.toggle('has-estimate', result?.durationSeconds != null);
       if (result && profile !== 'transit') duration.title = text(result.durationModel === 'car-speed-traffic-v2' ? 'timeNotice' : 'speedLimitEstimate');
       card.append(label, duration);
       if (result) {
         const distance = document.createElement('span'); distance.className = 'navigation-distance';
-        distance.textContent = `${distanceLabel(result.distanceM)}${result.durationSeconds !== null ? ` · ${text(result.durationModel === 'car-speed-traffic-v2' ? 'trafficEstimate' : 'speedLimitEstimate')}` : ''}`;
-        if (profile === 'transit') distance.textContent = `${text(result.warningCodes.includes('TRANSIT_SCHEMATIC') ? 'transitDistance' : 'routeLength')} ${distanceLabel(result.distanceM)}`;
+        distance.textContent = profile === 'transit' ? transitSubtitle(result) : `${distanceLabel(result.distanceM)}${result.durationSeconds !== null ? ` · ${text(result.durationModel === 'car-speed-traffic-v2' ? 'trafficEstimate' : 'speedLimitEstimate')}` : ''}`;
         const roads = profile === 'transit' ? result.legs?.filter(leg => leg.mode === 'ride').map(leg => leg.name || text('transit')) ?? [] : result.roadNames;
         const via = document.createElement('span'); via.className = 'navigation-via';
         via.textContent = roads.length ? `${text('via')} ${roads.slice(0, 2).join(' · ')}${roads.length > 2 ? '…' : ''}` : text(profile === 'transit' ? 'walkingOnly' : 'unnamed');
         card.append(distance, via);
         if (profile === 'transit') {
           label.hidden = true; via.replaceChildren();
-          for (const [index, leg] of (result.legs ?? []).entries()) {
-            if (index) via.append(' → ');
-            via.append(leg.mode === 'ride' ? lineCapsule(`${leg.transitKind} · ${leg.name || text('transit')}`, leg.color)
-              : text('walk'));
+          const legs = result.legs!;
+          for (const [index, leg] of legs.entries()) {
+            if (index) via.append(this.transferArrow());
+            if (leg.mode === 'ride') via.append(lineCapsule(leg.name || text('transit'), leg.color));
+            else via.append(walkCapsule(leg.distanceM, leg.walkKind === 'transfer' ? legs[index + 1]?.transfer : undefined));
           }
           const long = result.legs?.find(leg => leg.walkKind === 'transfer' && leg.distanceM > LONG_TRANSFER_METERS);
           if (long) {
@@ -787,18 +817,38 @@ export class NavigationControl {
         this.selectDrivingProfile(profile);
         this.summary.querySelector<HTMLButtonElement>(`[data-profile="${profile}"]`)?.focus();
       });
-      this.summary.append(card);
-      if (profile === 'transit' && result) {
-        const details = this.button('routeDetails', () => {
-          this.selectTransitCandidate(candidate!.candidateId); this.showTransitDetails(true);
-        });
-        details.dataset.candidateId = candidate!.candidateId;
-        details.setAttribute('aria-label', `${text('routeDetails')} · ${duration.textContent} · ${result.legs!.filter(leg => leg.mode === 'ride').map(leg => leg.name).join(' → ') || text('walkingOnly')}`);
-        details.className = 'navigation-open-details'; this.summary.append(details);
+      if (profile !== 'transit' || !candidate) {
+        this.summary.append(card);
+        continue;
       }
+      const row = document.createElement('div'); row.className = 'navigation-choice';
+      row.append(card); this.summary.append(row);
+      const actions = document.createElement('div'); actions.className = 'navigation-choice-actions';
+      const details = this.button('routeDetails', () => {
+        this.selectTransitCandidate(candidate.candidateId); this.showTransitDetails(true);
+      });
+      details.dataset.candidateId = candidate.candidateId;
+      details.setAttribute('aria-label', [text('routeDetails'), duration.textContent,
+        candidate.legs!.filter(leg => leg.mode === 'ride').map(leg => leg.name).join(' → ') || text('walkingOnly')].join(' · '));
+      details.className = 'navigation-open-details';
+      delete details.dataset.navigationKey;
+      details.title = text('routeDetails');
+      const icon = document.createElementNS('http://www.w3.org/2000/svg','svg');
+      icon.setAttribute('viewBox','0 0 24 24'); icon.setAttribute('aria-hidden','true');
+      icon.innerHTML = '<path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>';
+      details.replaceChildren(icon);
+      actions.append(details); row.append(actions);
     }
     this.updateRoutePopup();
     this.updateDetailView();
+  }
+
+  private transferArrow(): HTMLSpanElement {
+    const arrow = document.createElement('span');
+    arrow.className = 'navigation-transfer-arrow';
+    arrow.setAttribute('aria-hidden', 'true');
+    arrow.textContent = '▸';
+    return arrow;
   }
 
   private updateRoutePopup(progress: number | null = this.progressMeters): void {
@@ -823,13 +873,16 @@ export class NavigationControl {
     this.transitDetails.hidden = !this.detailsOpen || this.profile !== 'transit' || !this.result;
     this.syncTransitOptions();
     this.summary.hidden = !this.transitDetails.hidden;
+    this.sortSelect.hidden = !this.transitDetails.hidden || this.profile !== 'transit' || this.transitRoutes.length < 2;
+    this.transitSummary.hidden = this.backButton.hidden = this.transitDetails.hidden;
+    this.fitButton.hidden = this.result?.costProfile !== 'transit';
     this.panel.classList.toggle('navigation-details-open', !this.transitDetails.hidden);
   }
 
   private showTransitDetails(open: boolean): void {
-    this.detailsOpen = open;
     if (open) this.listScroll = this.panel.scrollTop;
-    this.updateDetailView();
+    this.detailsOpen = open;
+    this.displayResult();
     if (open) { this.panel.scrollTop = 0; this.backButton.focus({preventScroll: true}); }
     else {
       this.panel.scrollTop = this.listScroll;
@@ -855,7 +908,7 @@ export class NavigationControl {
   private displayResult(): void {
     this.steps.replaceChildren();
     this.transitSteps.replaceChildren();
-    this.resultActions.hidden = this.routeDetails.hidden = !this.result;
+    this.resultActions.hidden = !this.result || this.profile === 'transit';
     const result = this.result;
     this.routeDetails.hidden = !result || result.costProfile === 'transit';
     this.updateDetailView();
@@ -865,64 +918,163 @@ export class NavigationControl {
       this.message.textContent = text(missing ?? 'snapshotNotice');
       if (result.costProfile === 'transit') {
         const notice = document.createElement('details'), title = document.createElement('summary'), detail = document.createElement('p');
-        title.textContent = text('shortTransitNotice'); detail.textContent = text('transitNotice'); notice.append(title, detail);
+        title.textContent = text('shortTransitNotice'); detail.textContent = text('transitNotice');
+        if (result.warningCodes.includes('TRANSIT_SCHEMATIC')) detail.append(' ', text('schematicNotice'));
+        notice.append(title, detail);
         this.message.replaceChildren(notice);
       }
     }
     if (result?.legs) {
-      this.transitSummary.textContent = `${result.boardings ? `${Math.max(0, result.boardings-1)} ${text('transfers')}` : text('walkingOnly')} · ${text('walk')} ${distanceLabel(result.walkingDistanceM!)} · ${text('routeLength')} ${distanceLabel(result.distanceM)}`;
-      const endpoint = (key: 'origin' | 'destination', mark: string) => {
-        const item = document.createElement('li'); item.className = 'navigation-itinerary-endpoint';
-        item.textContent = `${mark} · ${this[key]?.place?.name || this[key]?.snap.name || text(key)}`;
-        this.transitSteps.append(item);
-      };
-      endpoint('origin', 'A');
-      for (const [index, leg] of result.legs.entries()) {
-        const item = document.createElement('li'); item.className = `navigation-leg ${leg.mode}`;
-        const select = document.createElement('button'); select.type = 'button'; select.className = 'navigation-segment';
-        select.setAttribute('aria-pressed', String(this.selectedLeg === index));
-        select.textContent = leg.mode === 'walk' ? `${text(leg.walkKind === 'transfer' ? 'transferWalk' : 'walk')} · ${distanceLabel(leg.distanceM)}${leg.toStopRef ? ` · ${text('walkTo')} ${leg.toStopRef.name || text('unnamedStop')}` : ''}`
-          : `${text('ride')} ${leg.name || text('transit')} · ${leg.fromStop || text('unnamedStop')} → ${leg.toStop || text('unnamedStop')} · ${leg.stops} ${text('stops')}`;
-        select.addEventListener('click', () => {
-          this.selectedLeg = index;
-          this.transitSteps.querySelectorAll('.navigation-segment').forEach((button, i) => button.setAttribute('aria-pressed', String(i === index)));
-          const data = this.client!.data.transit!, edges = new Map(data.edges.map(edge => [edge.id, edge]));
-          const points = result.traversals.slice(leg.traversalStart, leg.traversalEnd).flatMap(part => {
-            const edge = edges.get(part.edgeId)!, geometry = data.geometries[edge.geometryRef];
-            return slice(geometry, cumulative(geometry), edge.reverse ? 1-part.fromFraction : part.fromFraction,
-              edge.reverse ? 1-part.toFraction : part.toFraction);
-          });
-          this.fitGeometry(points);
-        });
-        item.append(select);
-        if (leg.color) item.style.setProperty('--line-color', leg.color);
-        if (leg.schematic) {
-          const notice = document.createElement('p'); notice.textContent = text('schematicNotice'); item.append(notice);
-        }
-        if (leg.walkKind === 'transfer' && leg.distanceM > LONG_TRANSFER_METERS) {
-          const notice = document.createElement('p'); notice.className = 'navigation-transfer-notice';
-          notice.textContent = `${text('longTransfer')} ${distanceLabel(leg.distanceM)}`; item.append(notice);
-        }
-        if (leg.mode === 'walk' && leg.fromStopRef) {
-          const from = document.createElement('p'); from.textContent = `${leg.fromStopRef.name || text('unnamedStop')} → ${leg.toStopRef?.name || this.destination?.place?.name || text('destination')}`; item.append(from);
-        }
-        if (leg.stopSequence) {
-          const stops = document.createElement('details'), title = document.createElement('summary'), sequence = document.createElement('ol');
-          title.textContent = `${text('ride')} ${leg.stops} ${text('stops')}`;
-          for (const stop of leg.stopSequence.slice(1)) {
-            const row = document.createElement('li'); row.textContent = stop.name || text('unnamedStop'); sequence.append(row);
-          }
-          stops.append(title, sequence); item.append(stops);
-        }
-        this.transitSteps.append(item);
-      }
-      endpoint('destination', 'B');
+      if (this.detailsOpen) this.renderTransitItinerary(result);
       return;
     }
     for (const step of result?.maneuvers ?? []) {
       const item = document.createElement('li'); item.textContent = step.kind === 'arrive' ? text('arrive') : `${text(step.kind)} ${step.roadName || text('unnamed')} · ${Math.round(step.distanceM)} m`;
       this.steps.append(item);
     }
+  }
+
+  private renderTransitItinerary(result: RouteResult): void {
+    const legs = result.legs!;
+    const totalTime = document.createElement('span');
+    totalTime.className = 'navigation-transit-total';
+    totalTime.textContent = timelineMinutes(result.durationSeconds); totalTime.title = text('transitNotice');
+    const subtitle = document.createElement('span');
+    subtitle.className = 'navigation-transit-subtitle';
+    subtitle.textContent = transitSubtitle(result);
+    this.transitSummary.replaceChildren(totalTime, subtitle);
+
+    const endpointName = (key: 'origin' | 'destination', station?: string) => {
+      const endpoint = this[key];
+      return endpoint?.place?.name || (endpoint?.snap.mode === 'ACCESS' && station) || endpoint?.snap.name || text(key);
+    };
+    const rides = legs.filter(leg => leg.mode === 'ride');
+    const start = endpointName('origin', rides[0]?.fromStop);
+    const end = endpointName('destination', rides.at(-1)?.toStop);
+    const neutral = 'var(--nav-border)';
+    const mix = CSS.supports('color', 'color-mix(in srgb, red 12%, gray)');
+    const connector = (color?: string) => color && mix ? `color-mix(in srgb, ${color} 12%, ${neutral})` : neutral;
+    const event = (kind: string, before: string, after: string, heading: string, description: string) => {
+      const item = document.createElement('li');
+      const {row, content} = timelineRow(kind, before, after);
+      const title = document.createElement('div'), info = document.createElement('div');
+      title.className = 'navigation-event-title'; title.textContent = spaceMixedText(heading);
+      info.className = 'navigation-event-info'; info.textContent = spaceMixedText(description);
+      content.append(title, info);
+      item.append(row);
+      this.transitSteps.append(item);
+    };
+
+    const metersLabel = (meters: number) => distanceLabel(meters);
+    const stationName = (name?: string) => name ? spaceMixedText(name) : text('unnamedStop');
+    const data = this.client!.data.transit!;
+    event('endpoint', 'transparent', neutral, text('timelineDepart'), start);
+
+    for (const [index, leg] of legs.entries()) {
+      const previous = legs[index-1], next = legs[index+1];
+      if (leg.mode === 'walk') {
+        if (leg.walkKind === 'transfer' && next?.transfer) continue;
+        const destination = leg.toStopRef?.name ||
+          (leg.walkKind === 'access' && rides[0] ? stationName(rides[0].fromStop) : end);
+        event('walk', connector(previous?.color), connector(next?.color),
+          text('timelineWalkTo', {place: destination}), text('timelineWalkDuration', {
+            distance: metersLabel(leg.distanceM), time: timelineMinutes(leg.distanceM * WALK_SECONDS_PER_METER),
+          }));
+        continue;
+      }
+
+      const lineName = leg.name || text('transit');
+      const color = leg.color || 'var(--nav-secondary)';
+      const before = previous || leg.transfer ? connector(leg.color) : neutral;
+      const after = next ? connector(leg.color) : neutral;
+      if (leg.transfer) {
+        const transfer = leg.transfer;
+        const time = timelineMinutes(transfer.durationSeconds);
+        const description = transfer.sameStation ? text('timelineInsideTransfer', {time})
+          : text('timelineOutsideTransfer', {place: stationName(leg.fromStop),
+            distance: metersLabel(transfer.walkingDistanceM), time});
+        const incoming = previous?.mode === 'walk' ? legs[index-2] : previous;
+        event('walk', connector(incoming?.color), before, text('timelineTransferLine', {line: lineName}), description);
+      }
+
+      const item = document.createElement('li');
+      item.style.setProperty('--stop-color', color);
+      const boarding = timelineRow('ride-stop boarding', before, color);
+      const select = document.createElement('button');
+      select.type = 'button';
+      select.className = 'navigation-segment navigation-event-title';
+      select.append(lineCapsule(lineName, leg.color), stationName(leg.fromStop));
+      select.setAttribute('aria-pressed', String(this.selectedLeg === index));
+      select.addEventListener('click', () => {
+        this.selectedLeg = index;
+        this.transitSteps.querySelectorAll('button.navigation-segment').forEach(button =>
+          button.setAttribute('aria-pressed', String(button === select)));
+        const edges = new Map(data.edges.map(edge => [edge.id, edge]));
+        const points = result.traversals.slice(leg.traversalStart, leg.traversalEnd).flatMap(part => {
+          const edge = edges.get(part.edgeId)!;
+          const geometry = data.geometries[edge.geometryRef];
+          return slice(geometry, cumulative(geometry), edge.reverse ? 1-part.fromFraction : part.fromFraction,
+            edge.reverse ? 1-part.toFraction : part.toFraction);
+        });
+        if (points.length) this.fitGeometry(points);
+      });
+      boarding.content.append(select);
+      const initialWait = leg === rides[0] ? waitSeconds(leg.transitKind!) : null;
+      if (initialWait !== null) {
+        const wait = document.createElement('div'); wait.className = 'navigation-event-info';
+        wait.textContent = text('timelineWait', {time: timelineMinutes(initialWait)});
+        boarding.content.append(wait);
+      }
+      item.append(boarding.row);
+
+      const stops = leg.stopSequence ?? [];
+      const intermediate = stops.slice(1, -1);
+      const description = text('timelineRideDuration', {stops: leg.stops,
+        time: timelineMinutes(stops.at(-1)?.elapsedSeconds)});
+      if (intermediate.length) {
+        const toggle = document.createElement('button');
+        toggle.type = 'button';
+        toggle.className = 'navigation-event-info navigation-stops-toggle';
+        toggle.textContent = description;
+        const sequence = document.createElement('ol');
+        sequence.className = 'navigation-timeline-stops';
+        sequence.id = `navigation-stops-list-${index}`;
+        sequence.hidden = true;
+        toggle.setAttribute('aria-controls', sequence.id);
+        toggle.setAttribute('aria-expanded', 'false');
+        toggle.addEventListener('click', () => {
+          sequence.hidden = !sequence.hidden;
+          toggle.setAttribute('aria-expanded', String(!sequence.hidden));
+        });
+        boarding.content.append(toggle);
+        for (const stop of intermediate) {
+          const stopItem = document.createElement('li');
+          const passing = timelineRow('via-stop', color, color);
+          const name = document.createElement('span'), time = document.createElement('span');
+          name.textContent = stationName(stop.name);
+          time.className = 'navigation-event-info';
+          time.textContent = timelineMinutes(stop.elapsedSeconds);
+          passing.content.append(name, time);
+          stopItem.append(passing.row);
+          sequence.append(stopItem);
+        }
+        item.append(sequence);
+      } else {
+        const duration = document.createElement('div');
+        duration.className = 'navigation-event-info';
+        duration.textContent = description;
+        boarding.content.append(duration);
+      }
+
+      const alighting = timelineRow('ride-stop alighting', color, after);
+      const title = document.createElement('div');
+      title.className = 'navigation-event-title';
+      title.textContent = stationName(leg.toStop);
+      alighting.content.append(title);
+      item.append(alighting.row);
+      this.transitSteps.append(item);
+    }
+    event('endpoint arrival', neutral, 'transparent', text('timelineArrive'), end);
   }
 
   private renderCollection(features = this.routeFeatures): GeoJSON.FeatureCollection {

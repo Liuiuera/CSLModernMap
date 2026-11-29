@@ -1,3 +1,4 @@
+import {JourneyTiming} from './journey-timing';
 import RoutingWorker from './worker?worker&inline';
 import {RoutingError} from './types';
 import type {Identity, NavigationPackage, RouteResult, RoutingProfile, Snap, TransitCandidate, TransitPreference, XYZ} from './types';
@@ -5,6 +6,7 @@ import type {Identity, NavigationPackage, RouteResult, RoutingProfile, Snap, Tra
 type Pending = {resolve(value: unknown): void; reject(reason: Error): void; timer: number};
 
 export class RoutingClient {
+  private journeyTiming?: JourneyTiming;
   private worker: Worker | null = null;
   private readonly pending = new Map<number, Pending>();
   private requestId = 0;
@@ -63,7 +65,10 @@ export class RoutingClient {
 
   async candidates(origin: Snap, destination: Snap, excludedModes: readonly string[] = []): Promise<TransitCandidate[]> {
     await this.initialize();
-    return await this.send('transitCandidatesQuery', {origin, destination, excludedModes}, 20000) as TransitCandidate[];
+    const candidates = await this.send('transitCandidatesQuery', {origin, destination, excludedModes}, 20000) as TransitCandidate[];
+    this.journeyTiming ??= new JourneyTiming(this.data.transit!);
+    for (const candidate of candidates) this.journeyTiming.apply(candidate, origin, destination);
+    return candidates;
   }
 
   stop(error = new RoutingError('CANCELLED')): void {

@@ -97,8 +97,9 @@
 .navigation-endpoint:nth-child(2) .navigation-endpoint-label { color: #b34556; }
 .navigation-endpoint-label, .navigation-route-label { display: flex; align-items: center; gap: 8px; }
 .navigation-status { margin: 2px 4px; color: var(--nav-secondary); font-size: 12px; }
-.navigation-setup-actions { display: flex; flex-wrap: wrap; align-items: start; justify-content: space-between; gap: 4px; }
-.navigation-setup-actions:not(:has(> :not([hidden]))) { display: none; }
+.navigation-setup-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.navigation-setup-actions .navigation-status:not(:empty) { flex: 1 1 125px; min-width: 0; }
+.navigation-setup-actions:not(:has(> :not(.navigation-status, [hidden]), > .navigation-status:not(:empty))) { display: none; }
 .navigation-panel > .navigation-coordinate-entry { margin-top: 0; }
 .navigation-coordinate-entry > summary { min-height: 26px; padding: 4px; font-size: 12px; color: var(--nav-secondary); }
 .navigation-steps .navigation-leg { border-inline-start: 3px solid var(--nav-border); padding-inline-start: 10px; }
@@ -130,32 +131,53 @@
 .navigation-route-card.transit .navigation-duration { font-size: 15px; margin: 0 0 6px; }
 .navigation-route-card.transit .navigation-via { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
 .navigation-transfer-notice { display: block; font-size: 12px; color: var(--nav-text); margin-top: 6px; }
-.navigation-open-details { margin-bottom: 8px; }
-.navigation-route-sorting { display: flex; gap: 4px; margin: 12px 0; }
-.navigation-control .navigation-route-sorting button { flex: 1; min-width: 0; padding-inline: 6px; word-break: keep-all; overflow-wrap: normal; }
-.navigation-route-sorting button[aria-pressed="true"] { border-color: var(--nav-accent); color: var(--nav-accent); background: var(--nav-selected); }
+.navigation-choice { position: relative; }
+.navigation-control .navigation-choice .navigation-route-card {
+  width: 100%; display: block; text-align: start; padding: 9px 40px 9px 10px;
+  margin: 0; border: 0; border-radius: var(--map-control-radius); background: var(--nav-hover);
+}
+.navigation-choice-actions { position: absolute; inset-block-start: 5px; inset-inline-end: 5px; display: flex; gap: 2px; }
+.navigation-control .navigation-choice-actions button {
+  display: inline-grid; place-items: center; width: 30px; height: 30px; min-height: 0;
+  padding: 0; border: 0; border-radius: var(--map-control-radius); background: transparent; color: var(--nav-secondary);
+}
+.navigation-choice-actions .preview-button-label { display: none; }
+.navigation-choice-actions svg { width: 17px; height: 17px; }
+.navigation-control .navigation-choice .navigation-route-card[aria-pressed="true"],
+.navigation-control .navigation-choice .navigation-route-card[aria-pressed="true"]:hover:not(:disabled) { background: var(--nav-selected); }
+.navigation-routes:has(.navigation-choice) { display: grid; gap: 5px; }
+.navigation-control .navigation-choice .navigation-duration.has-estimate { font-size: 22px; font-weight: 650; line-height: 1.15; margin: 0 0 5px; }
+.navigation-walk-capsule { display: inline-flex; align-items: center; gap: 3px; padding: 1px 6px; border-radius: var(--map-control-radius); background: var(--nav-control); color: var(--nav-secondary); line-height: 1.5; }
+.navigation-walk-capsule svg { width: 14px; height: 14px; }
+.navigation-route-sorting {
+  max-width: 46%; min-height: 30px; padding: 2px 5px; font: inherit; font-size: 12px;
+  border: 1px solid var(--nav-border); border-radius: var(--map-control-radius); background: var(--nav-control); color: var(--nav-text);
+}
+.navigation-route-sorting:focus-visible { outline: 2px solid var(--nav-accent); }
 .navigation-route-advantages { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; font-size: 11px; color: var(--nav-secondary); }
 .navigation-route-advantages:empty { display: none; }
-.navigation-route-advantages > span { border: 1px solid var(--nav-border); border-radius: 3px; padding: 1px 4px; }
-.navigation-itinerary { list-style: none; padding: 8px 0 8px 10px; margin: 0; }
-.navigation-itinerary > li { position: relative; padding: 0 0 20px 16px; border-inline-start: 3px dotted var(--nav-secondary); overflow-wrap: anywhere; }
-.navigation-itinerary > .ride { border-inline-start: 3px solid var(--line-color, var(--nav-secondary)); }
-.navigation-itinerary > li::before { content: ''; position: absolute; width: 12px; height: 12px; border: 2px solid var(--nav-secondary); border-radius: 50%; background: var(--nav-control); left: -7px; top: 7px; }
-.navigation-itinerary > li:last-child { border-color: transparent; padding-bottom: 0; }
-.navigation-itinerary > li:last-child::before { border-style: double; border-width: 4px; width: 16px; height: 16px; left: -9px; }
-.navigation-itinerary .navigation-segment { width: 100%; text-align: start; border-color: transparent; background: transparent; padding: 3px 0; }
-.navigation-itinerary .navigation-segment[aria-pressed="true"] { color: var(--nav-accent); background: var(--nav-selected); }
-.navigation-itinerary ol { list-style: none; padding-inline-start: 12px; }
-.navigation-itinerary ol li { position: relative; border-inline-start: 1px solid var(--nav-border); padding: 5px 0 5px 14px; font-size: 12px; }
-.navigation-itinerary ol li::before { content: ''; position: absolute; width: 6px; height: 6px; left: -3px; top: 11px; background: var(--nav-secondary); border-radius: 50%; }
-.navigation-itinerary p { font-size: 12px; color: var(--nav-secondary); }
+.navigation-route-advantages > span + span::before { content: "·"; margin-inline-end: 4px; }
 .navigation-panel.navigation-details-open { display: flex; flex-direction: column; overflow: hidden; }
-.navigation-details-open > :is(.navigation-modes, .navigation-endpoints, .navigation-transit-options, .navigation-setup-actions) { display: none; }
-.navigation-transit-details { display: flex; flex-direction: column; min-height: 0; }
-.navigation-transit-details > button { align-self: start; flex: none; }
-.navigation-transit-details > p { font-size: 13px; font-weight: 600; flex: none; }
-.navigation-transit-details .navigation-itinerary { overflow-y: auto; min-height: 0; overscroll-behavior: contain; }
+.navigation-details-open > :is(.navigation-modes, .navigation-endpoints, .navigation-transit-options, .navigation-setup-actions, .navigation-status, .navigation-coordinate-entry),
+.navigation-details-open .navigation-heading :is(h2:not(.navigation-transit-summary), .navigation-close) { display: none; }
+.navigation-transit-details { display: flex; flex: 1 1 auto; min-height: 0; }
+.navigation-itinerary {
+  width: 100%; list-style: none; margin: 0; padding: 4px 2px;
+  overflow-y: auto; min-height: 0; overscroll-behavior: contain; scrollbar-width: thin;
+  font-size: 13px;
+}
 .navigation-details-open > :not(.navigation-transit-details) { flex-shrink: 0; }
+.navigation-details-open .navigation-heading { margin-bottom: 6px; }
+.navigation-heading .navigation-transit-summary { font-size: 13px; font-weight: 500; }
+.navigation-transit-summary > span { display: block; }
+.navigation-transit-total { font-size: 21px; font-weight: 600; }
+.navigation-transit-subtitle { margin-top: 2px; color: var(--nav-secondary); font-weight: 400; }
+.navigation-transfer-arrow { font-size: 1.25em; line-height: 1; color: var(--nav-secondary); }
+.navigation-control .navigation-heading-actions :is(.navigation-back, .navigation-fit) {
+  display: grid; place-items: center; min-width: 32px; padding: 0; border: 0; background: transparent;
+}
+.navigation-heading-actions :is(.navigation-back, .navigation-fit) .preview-button-label { display: none; }
+.navigation-heading .navigation-transit-summary { min-width: 0; }
 .navigation-route-card:disabled .navigation-duration { font-size: 14px; font-weight: 400; }
 .navigation-distance, .navigation-via { font-size: 12px; color: var(--nav-secondary); overflow-wrap: anywhere; }
 .navigation-via { margin-top: 3px; }
@@ -187,6 +209,8 @@ html[data-ui-appearance="dark"] :is(.navigation-control, .navigation-route-popup
   .navigation-control input:not([type="checkbox"]) { font-size: 16px; }
 }
 @media (pointer: coarse) {
+  .navigation-choice .navigation-choice-actions button { width: 44px; height: 44px; }
+  .navigation-control .navigation-choice .navigation-route-card { padding-inline-end: 52px; }
   .navigation-control button, .navigation-panel summary,
   .navigation-control .navigation-modes button, .navigation-control .navigation-transit-options label { min-height: 44px; }
 }

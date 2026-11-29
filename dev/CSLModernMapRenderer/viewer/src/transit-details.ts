@@ -4,29 +4,13 @@ import type {SearchFeature} from './preview-search';
 import type {NavigationControl} from './routing/ui';
 import type {LineDirection} from './routing/line-inspection';
 import {lineCapsule} from './transit-line-label';
+import {timelineRow} from './transit-timeline';
 import {spaceMixedText} from './text-spacing';
 import './transit-details.css';
 
 // Station groups and timeline markup ported from AFObject/CSLModernMap, d81a4eade3 (routing/ui.ts).
 const navText = (key: string) => i18n.t('navigation_' + key);
 const stopName = (name?: string) => name?.trim() ? spaceMixedText(name) : navText('unnamedStop');
-
-const timelineRow = (kind: string, before: string, after: string) => {
-  const row = document.createElement('div');
-  row.className = 'navigation-timeline-row ' + kind;
-  row.style.setProperty('--track-before', before);
-  row.style.setProperty('--track-after', after);
-  const rail = document.createElement('span');
-  rail.className = 'navigation-timeline-rail';
-  rail.setAttribute('aria-hidden', 'true');
-  const marker = document.createElement('span');
-  marker.className = 'navigation-timeline-marker';
-  rail.append(marker);
-  const content = document.createElement('div');
-  content.className = 'navigation-event-content';
-  row.append(rail, content);
-  return {row, content};
-};
 
 export class TransitDetails {
   readonly panel = document.createElement('section');

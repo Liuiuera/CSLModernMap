@@ -44,12 +44,36 @@
   background: var(--nav-surface); border: 3px solid var(--stop-color, var(--nav-secondary));
 }
 .navigation-timeline-row.via-stop .navigation-timeline-marker { width: 8px; height: 8px; border-width: 1.5px; }
+.navigation-timeline-row.endpoint .navigation-timeline-marker { border-width: 2px; }
+.navigation-timeline-row.walk .navigation-timeline-marker { width: 19px; height: 19px; border: none; color: var(--nav-secondary); }
+.navigation-timeline-marker svg { width: 16px; height: 16px; }
 .navigation-event-content { min-width: 0; padding-block: 6px; overflow-wrap: anywhere; }
 .navigation-timeline-row.ride-stop .navigation-event-content { padding-block: 5px; }
 .navigation-event-title {
   display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 6px;
   font-size: 1.15em; color: var(--nav-text); font-weight: 600; line-height: 1.38;
 }
+.navigation-event-title .navigation-line-capsule { font-size: 13px; }
+.navigation-timeline-row:is(.alighting, .arrival) .navigation-event-title { font-weight: 400; }
+.navigation-event-info { color: var(--nav-secondary); margin-top: 2px; }
+.navigation-itinerary :is(.navigation-segment, .navigation-stops-toggle) {
+  min-height: 0; text-align: start; border: 0; background: transparent; padding: 0;
+}
+.navigation-itinerary .navigation-segment[aria-pressed="true"] { color: var(--nav-accent); }
+.navigation-itinerary .navigation-stops-toggle {
+  display: flex; align-items: center; gap: 5px; font-size: inherit; color: var(--nav-secondary);
+}
+.navigation-stops-toggle::after {
+  content: ''; width: 6px; height: 6px; border-inline-end: 1px solid currentColor;
+  border-block-end: 1px solid currentColor; transform: rotate(45deg); margin-top: -3px;
+}
+.navigation-stops-toggle[aria-expanded="true"]::after { transform: rotate(225deg); margin-top: 3px; }
+.navigation-timeline-stops { list-style: none; padding: 0; margin: 0; }
+.navigation-timeline-row.via-stop .navigation-event-content {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 6px; align-items: center; padding-block: 3px;
+}
+.navigation-timeline-row.via-stop .navigation-event-info { margin: 0; white-space: nowrap; }
+
 .navigation-timeline-row.line-stop { --track-junction: 50%; min-height: 26px; }
 .navigation-timeline-row.line-stop .navigation-event-content {
   display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 0;

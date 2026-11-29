@@ -389,12 +389,22 @@ def test_transit_mode_transfer_details_and_offline_html(tmp_path, navigation_pag
     choose(page, 0, '20, 0', '道路11')
     choose(page, 1, '5980, 0', '道路12')
     expect(page.locator('[data-profile="transit"]:enabled')).to_have_count(1)
-    expect(page.locator('.navigation-duration')).to_have_text('1 次换乘 · 步行 180 m')
-    expect(page.locator('.navigation-leg.ride')).to_have_count(2)
+    expect(page.locator('.navigation-duration')).to_have_text('16 分钟')
+    expect(page.locator('.navigation-choice .navigation-distance')).to_have_text('5.98 km · 1 次换乘 · 步行 180 m')
+    expect(page.locator('.navigation-choice .navigation-open-details')).to_have_count(1)
+    expect(page.locator('.navigation-choice .navigation-line-capsule')).to_have_text(['一号线', '二号线'])
     selected = last_route(page)
     assert selected['costProfile'] == 'transit'
     page.get_by_role('button', name='查看整条路线', exact=True).click()
     page.locator('.navigation-open-details').click()
+    expect(page.locator('.navigation-transit-total')).to_have_text('16 分钟')
+    expect(page.locator('.navigation-timeline-row.boarding')).to_have_count(2)
+    expect(page.locator('.navigation-timeline-row.alighting')).to_have_count(2)
+    expect(page.locator('.navigation-itinerary')).to_contain_text('站内换乘，2 分钟')
+    expect(page.locator('.navigation-itinerary')).to_contain_text('预计候车 1 分钟')
+    page.keyboard.press('Escape')
+    expect(page.locator('.navigation-open-details')).to_be_focused()
+    page.locator('.navigation-open-details').press('Enter')
     page.wait_for_timeout(500)
     screenshot(page, 'navigation-transit-transfer')
     page.evaluate("window.cslPreview.dispatch({type:'setUiAppearance',appearance:'dark'})")
@@ -414,7 +424,8 @@ def test_transit_mode_transfer_details_and_offline_html(tmp_path, navigation_pag
     choose(page, 0, '20, 0', '道路11')
     choose(page, 1, '5980, 0', '道路12')
     expect(page.locator('[data-profile="transit"]:enabled')).to_have_count(1)
-    expect(page.locator('.navigation-duration')).to_have_text('1 次换乘 · 步行 180 m')
+    expect(page.locator('.navigation-duration')).to_have_text('16 分钟')
+    expect(page.locator('.navigation-choice .navigation-distance')).to_have_text('5.98 km · 1 次换乘 · 步行 180 m')
     page.get_by_role('button', name='驾车', exact=True).click()
     expect(page.locator('.navigation-route-option:enabled')).to_have_count(2)
     assert last_route(page)['costProfile'] == 'car-balanced'
@@ -428,6 +439,9 @@ def test_offline_transit_filter_replans_each_ride(tmp_path, navigation_page, nav
     source = transit_document().to_dict()
     for line, kind in zip(source['transit_lines'], (first, second)):
         line['kind'] = kind
+    source['stops'].append({**source['stops'][0], 'id': 24, 'network_node_id': 24,
+                            'name': {'text': '中间站'}, 'position': [1550, 0, 10]})
+    source['routes'][0]['stop_ids'] = [21, 24, 22]
     navigation_bundle.navigation_session = DocumentSession(MapDocument.from_dict(source))
     html = tmp_path / 'transit-filter.html'
     html.write_text(render_export_html(payload_from_preview_bundle(navigation_bundle), VIEWER), encoding='utf-8')
@@ -454,12 +468,31 @@ def test_offline_transit_filter_replans_each_ride(tmp_path, navigation_page, nav
         expect(page.locator('[data-profile="transit"][aria-pressed="true"]:enabled')).to_have_count(1)
         route = last_route(page)
         assert [leg['transitKind'] for leg in route['legs'] if leg['mode'] == 'ride'] == kinds
+        duration = page.locator('[data-profile="transit"][aria-pressed="true"] .navigation-duration')
+        if 'FERRY' in kinds or 'TRAM' in kinds:
+            expect(duration).to_have_text('暂无预计用时')
+        elif not kinds:
+            expect(duration).to_have_text('95 分钟')
 
     def checkbox(kind):
         return options.locator('label').filter(has=page.locator(
             f'[data-navigation-key="placeMode_{kind.lower()}"]')).get_by_role('checkbox')
 
     expect_rides([first, second])
+    details = page.locator('.navigation-choice:has([aria-pressed="true"]) .navigation-open-details')
+    details.click()
+    toggle = page.locator('.navigation-stops-toggle').first
+    toggle.press('Enter')
+    stop = page.locator('.navigation-timeline-stops:not([hidden]) .via-stop')
+    expect(stop).to_contain_text('中间站')
+    if first == 'BUS':
+        expect(stop.locator('.navigation-event-info')).to_have_text('4 分钟')
+    elif first == 'FERRY':
+        expect(stop.locator('.navigation-event-info')).to_have_text('暂无预计用时')
+    toggle.press('Enter')
+    expect(stop).to_have_count(0)
+    page.get_by_role('button', name='返回路线方案').click()
+    expect(details).to_be_focused()
     filters.click()
     checkbox(first).uncheck()
     expect_rides([second])
