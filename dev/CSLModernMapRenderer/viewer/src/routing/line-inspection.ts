@@ -1,5 +1,4 @@
 // Direction and branch detection from AFObject/CSLModernMap, 7ea6115.
-// The current export keeps platform ownership on map stations. Expose all directions to the picker.
 import {cumulative, distance, geo, planarDistance, pointAt} from './geometry';
 import {lineElapsedSeconds} from './line-timing';
 import type {Edge, NavigationPackage} from './types';

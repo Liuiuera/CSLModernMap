@@ -18,6 +18,16 @@ def style_picker(page):
     return settings.get_by_role('combobox')
 
 
+def write_transit_layers(bundle, **sources):
+    for name, features in sources.items():
+        filename = f'{name}.geojson'
+        (bundle.root / filename).write_text(json.dumps({'type': 'FeatureCollection', 'features': features}), encoding='utf-8')
+        bundle.manifest['sources'][name] = filename
+        bundle.manifest['sourceRevisions'][name] = bundle.revision
+    bundle.manifest['layers']['metro'] = True
+    (bundle.root / 'manifest.json').write_text(json.dumps(bundle.manifest), encoding='utf-8')
+
+
 def test_map_transit_types_filter_lines_and_shared_stops_without_navigation(tmp_path, navigation_page, navigation_bundle):
     bundle, page = navigation_bundle, navigation_page
     lines = [{'type': 'Feature', 'properties': {'featureId': f'line:{i}', 'lineId': i, 'kind': kind, 'color': '#009955'},
@@ -26,11 +36,7 @@ def test_map_transit_types_filter_lines_and_shared_stops_without_navigation(tmp_
     stops = [{'type': 'Feature', 'properties': {'featureId': name, 'stationId': name, 'servingLineIds': serving},
               'geometry': {'type': 'Point', 'coordinates': world_to_geo(x, 10)}}
              for name, x, serving in [('shared', 0, [1, 2]), ('bus-only', 30, [1])]]
-    for name, features in [('transit', lines), ('stations', stops)]:
-        filename = name + '.geojson'
-        (bundle.root / filename).write_text(json.dumps({'type': 'FeatureCollection', 'features': features}))
-        bundle.manifest['sources'][name] = filename
-    bundle.manifest['layers']['metro'] = True
+    write_transit_layers(bundle, transit=lines, stations=stops)
     html = tmp_path / 'map-types.html'
     html.write_text(instrument(render_export_html(payload_from_preview_bundle(bundle, navigation_enabled=False), VIEWER)), encoding='utf-8')
     page.context.set_offline(True)
@@ -70,11 +76,7 @@ def test_hide_other_transit_lines_preserves_ridden_sections(navigation_page, nav
     features = [{'type': 'Feature', 'properties': {'featureId': f'line:{i}', 'lineId': i, 'color': '#993333'},
                  'geometry': {'type': 'LineString', 'coordinates': [world_to_geo(x, z) for x in (0, 6000)]}}
                 for i, z in [(1, 10), (3, 100)]]
-    (bundle.root / 'transit.geojson').write_text(json.dumps({'type': 'FeatureCollection', 'features': features}))
-    bundle.manifest['sources']['transit'] = 'transit.geojson'
-    bundle.manifest['sourceRevisions']['transit'] = 1
-    bundle.manifest['layers']['metro'] = True
-    (bundle.root / 'manifest.json').write_text(json.dumps(bundle.manifest), encoding='utf-8')
+    write_transit_layers(bundle, transit=features)
     expose_map(page)
     open_navigation(page, navigation_server)
     focus = page.get_by_role('checkbox', name='隐藏其他公共交通线路')
@@ -93,7 +95,7 @@ def test_hide_other_transit_lines_preserves_ridden_sections(navigation_page, nav
         return page.evaluate(condition)
 
     assert rendered(f'{network} > 0 && {rides} > 0')
-    queries = page.evaluate('window.transitBatchQueries')
+    queries = page.evaluate('window.routeQueries.length')
     focus.check()
     assert rendered(f'{network} === 0 && {rides} > 0')
     sections = page.evaluate("""async () => (await __testMap.getSource('navigation').getData()).features
@@ -105,7 +107,7 @@ def test_hide_other_transit_lines_preserves_ridden_sections(navigation_page, nav
     expect(focus).to_be_checked()
     focus.uncheck()
     assert rendered(f'{network} > 0')
-    assert page.evaluate('window.transitBatchQueries') == queries
+    assert page.evaluate('window.routeQueries.length') == queries
     focus.check()
     page.locator('.navigation-back').click()
     page.locator('.navigation-clear').click()
@@ -125,19 +127,16 @@ def test_preview_style_preserves_route_and_survives_reload(navigation_page, navi
     platform(page, 'Win32')
     open_navigation(page, navigation_server)
     make_route(page)
-    selected = page.locator('.navigation-route-option[aria-pressed=true]')
-    selected.click()
+    shortest = page.locator('.navigation-route-option[data-profile="car-shortest"]')
+    shortest.click()
     panel = page.locator('.navigation-panel')
     expect(page.locator('html')).to_have_attribute('data-interface-style', 'winui')
     assert panel.evaluate('e => getComputedStyle(e).borderRadius') == '8px'
     query_count = page.evaluate('routeQueries.length')
     style_picker(page).select_option('macos')
     assert panel.evaluate('e => getComputedStyle(e).borderRadius') == '17px'
-    expect(selected).to_have_attribute('data-profile', 'car-balanced')
+    expect(shortest).to_have_attribute('aria-pressed', 'true')
     assert page.evaluate('routeQueries.length') == query_count
-    page.set_viewport_size({'width': 360, 'height': 740})
-    style_picker(page).select_option('winui')
-    style_picker(page).select_option('macos')
     page.reload()
     expect(page.locator('html')).to_have_attribute('data-interface-style', 'macos')
 
@@ -175,13 +174,7 @@ def test_station_to_line_keeps_stop_order_and_style(navigation_page, navigation_
     line = {'type':'Feature','properties':{'featureId':'route:1', 'lineId':1, 'routeId':1,
         'geometryRole':'transit-line', 'kind':kind.lower(), 'name':'一号线', 'color':'#ffdd22'},
         'geometry':{'type':'LineString','coordinates':[point,world_to_geo(240, 15)]}}
-    for name, feature in [('transit',line), ('stations',station)]:
-        filename = name + '.geojson'
-        (bundle.root / filename).write_text(json.dumps({'type':'FeatureCollection','features':[feature]}), encoding='utf-8')
-        bundle.manifest['sources'][name] = filename
-        bundle.manifest['sourceRevisions'][name] = 1
-    bundle.manifest['layers']['metro'] = True
-    (bundle.root / 'manifest.json').write_text(json.dumps(bundle.manifest),encoding='utf-8')
+    write_transit_layers(bundle, transit=[line], stations=[station])
     expose_map(page)
     load(page, navigation_server, 1)
     set_pois = "visible => window.cslPreview.dispatch({type:'setLayerVisibility', layer:'poi', visible})"

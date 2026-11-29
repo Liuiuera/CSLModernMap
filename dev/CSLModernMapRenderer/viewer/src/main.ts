@@ -1404,7 +1404,7 @@ function applyContextStyling(): void {
   set('pois', 'icon-opacity', active ? ordinaryPoiMode === 'visible' ? 1 : ordinaryPoiMode === 'dim' ? fade : 0 : 1);
   set('transit-pois', 'icon-opacity', overlay ? 0 : 1);
   set('transit', 'line-opacity', overlay ? 0 : 1);
-  // AFObject f9529fe: fade the network while inspecting a line, without changing the user's layer choices.
+  // AFObject/CSLModernMap f9529fe.
   const networkColor = lineInspectionFocus ? '#e1e3e5' : ['get', 'color'];
   set('transit', 'line-color', networkColor);
   set('stations', 'circle-opacity', overlay ? 0 : 1);
