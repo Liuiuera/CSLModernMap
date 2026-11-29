@@ -1,14 +1,12 @@
-// Line capsules from AFObject's offline map; preserve the exported colour in both skins.
-export function lineLabel(name: string, color?: string): HTMLSpanElement {
-  const label = document.createElement('span');
-  label.className = 'navigation-line-badge'; label.textContent = name;
-  if (color && /^#[\da-f]{6}$/i.test(color)) {
-    const [r, g, b] = [1, 3, 5].map(index => {
-      const channel = parseInt(color.slice(index, index + 2), 16) / 255;
-      return channel <= .04045 ? channel / 12.92 : ((channel + .055) / 1.055) ** 2.4;
-    });
-    label.style.backgroundColor = color;
-    label.style.color = .2126 * r + .7152 * g + .0722 * b > .179 ? '#000' : '#fff';
-  }
-  return label;
+// AFObject/CSLModernMap, d81a4eade3, routing/ui.ts (lineCapsule).
+import {spaceMixedText} from './text-spacing';
+import {transitContrastText} from './transit-colors';
+
+export function lineCapsule(name: string, color = '#526071'): HTMLSpanElement {
+  const badge = document.createElement('span');
+  badge.className = 'navigation-line-capsule';
+  badge.textContent = spaceMixedText(name);
+  badge.style.backgroundColor = color;
+  badge.style.color = transitContrastText(color);
+  return badge;
 }

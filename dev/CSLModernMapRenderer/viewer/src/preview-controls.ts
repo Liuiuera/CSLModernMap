@@ -32,7 +32,7 @@ const layerGroups: Array<{title: TextKey; items: Array<[TextKey, ControlIcon]>}>
 ];
 
 export class PreviewControls {
-  readonly transitDetails: TransitDetails;
+  private readonly transitDetails: TransitDetails;
   private readonly root = document.createElement('section');
   private readonly top = document.createElement('div');
   private readonly input = document.createElement('input');
@@ -68,6 +68,7 @@ export class PreviewControls {
   private readonly guideRows: Array<{title: HTMLElement; description: HTMLElement; key: TextKey; help: TextKey}> = [];
   private readonly checks = new Map<string, {label: HTMLElement; input: HTMLInputElement}>();
   private candidates: Candidate[] = [];
+  private sources: Sources = {};
   private groups: SearchGroup[] = [];
   private rows: Array<{element: HTMLElement; activate: () => void; parent?: HTMLElement}> = [];
   private collapsed = new Set<string>();
@@ -196,7 +197,11 @@ export class PreviewControls {
     this.fit.onclick = fitMap; this.help.onclick = () => this.showGuide(false);
     this.zoomIn.onclick = () => zoomMap(1); this.zoomOut.onclick = () => zoomMap(-1);
     this.right.append(this.fit);
-    if (new URLSearchParams(location.search).get('zoomButtons') !== '0') this.right.append(this.zoomIn, this.zoomOut);
+    if (new URLSearchParams(location.search).get('zoomButtons') !== '0') {
+      const zoom = document.createElement('div');
+      zoom.className = 'preview-map-pill preview-map-zoom';
+      zoom.append(this.zoomIn, this.zoomOut); this.right.append(zoom);
+    }
     this.styleSettings.className = 'preview-style-settings';
     this.styleToggle.append(controlIcon('adjustments'));
     const styleSelect = document.createElement('select');
@@ -271,6 +276,7 @@ export class PreviewControls {
   rebuild(sources: Sources, preserveSearch = false): void {
     if (!preserveSearch) { this.closeSearch(); this.input.value = ''; }
     this.pending.clear();
+    this.sources = sources;
     this.candidates = searchCandidates(sources); this.root.hidden = false;
     this.navigation.setSearchCandidates(this.candidates, this.locate);
     if (preserveSearch && (!this.results.hidden || !this.searchStatus.hidden)) {
@@ -279,13 +285,23 @@ export class PreviewControls {
     }
   }
 
-  inspectTransit(feature: Feature, lines: Feature[]): void {
+  inspectTransit(props?: Feature['properties']): void {
+    const lines = this.sources.transit?.features ?? [];
+    const stations = this.sources.stations?.features ?? [];
+    let feature: Feature | undefined;
+    if (props?.geometryRole === 'transit-line')
+      feature = lines.find(line => String(line.properties.lineId) === String(props.lineId));
+    else if (props?.stationId != null)
+      feature = stations.find(station => String(station.properties.stationId) === String(props.stationId));
+    else if (props?.sourceKind === 'stop')
+      feature = stations.find(station => station.properties.memberStopIds?.some((id: unknown) => String(id) === String(props.sourceId)));
+    if (!feature) { this.transitDetails.close(); return; }
     this.closeSearch(); this.navigation.hidePanel();
     if (this.controlsCollapsed && this.openGroup !== 'search') this.setOpenGroup('search', false);
-    this.transitDetails.open(feature, lines);
+    this.transitDetails.open(feature, lines, stations);
   }
 
-  resetSearch(): void { this.transitDetails.close(); this.closeSearch(); this.input.value = ''; this.candidates = []; this.navigation.setSearchCandidates([], this.locate); }
+  resetSearch(): void { this.transitDetails.close(); this.closeSearch(); this.input.value = ''; this.sources = {}; this.candidates = []; this.navigation.setSearchCandidates([], this.locate); }
   setSearchIcons(icons: Map<string, ImageData>): void { this.icons = icons; }
 
   setImmersive(immersive: boolean): void {
@@ -442,7 +458,10 @@ export class PreviewControls {
     }
   }
 
-  private choose(item: Candidate): void { this.locate(item.feature); this.input.value = item.name; this.closeSearch(); }
+  private choose(item: Candidate): void {
+    this.input.value = item.name; this.closeSearch();
+    this.locate(item.feature); this.inspectTransit(item.feature.properties);
+  }
   private closeLayers(focus = false): void {
     this.layerPanel.hidden = true; this.layerToggle.setAttribute('aria-expanded', 'false');
     if (focus) {

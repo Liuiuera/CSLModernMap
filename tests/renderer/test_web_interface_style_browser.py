@@ -1,7 +1,7 @@
 """Exercise the web settings on the built preview and a standalone HTML map."""
 import json
 
-from csmodernmap.cmm import DocumentSession
+from csmodernmap.cmm import DocumentSession, MapDocument
 from csmodernmap.preview_scene import world_to_geo
 from csmodernmap.web_export_v2 import payload_from_preview_bundle, render_export_html
 from test_navigation_transit import transit_document
@@ -67,7 +67,10 @@ def test_offline_reader_platform_and_dark_style(tmp_path, navigation_page, navig
 
 def test_station_to_line_keeps_stop_order_and_style(navigation_page, navigation_bundle, navigation_server):
     page, bundle = navigation_page, navigation_bundle
-    bundle.navigation_session = DocumentSession(transit_document())
+    source = transit_document().to_dict()
+    source['routes'][0].update(stop_ids=[21, 22, 23, 22, 21], is_closed=True)
+    source['stops'][1]['name']['text'] = '站21'
+    bundle.navigation_session = DocumentSession(MapDocument.from_dict(source))
     point = world_to_geo(120, 30)
     station = {'type':'Feature', 'properties':{'featureId':'station:S', 'stationId':'S', 'geometryRole':'station',
         'memberStopIds':[21], 'servingLineIds':[1], 'name':'中央站'}, 'geometry':{'type':'Point','coordinates':point}}
@@ -86,15 +89,36 @@ def test_station_to_line_keeps_stop_order_and_style(navigation_page, navigation_
     pixel = page.evaluate('p => {const {x,y} = window.__testMap.project(p); return [x,y]}', point)
     page.mouse.click(*pixel)
     details = page.locator('.preview-transit-details')
-    expect(details.get_by_role('heading')).to_have_text('中央站')
+    expect(details.get_by_role('heading', level=2)).to_have_text('中央站')
+    expect(details.get_by_role('heading', level=3)).to_have_text('公交')
+    details.get_by_role('button', name='关闭').click()
+    search = page.locator('.preview-search input')
+    search.fill('中央站')
+    search.press('Enter')
+    expect(details.get_by_role('heading', level=2)).to_have_text('中央站')
     details.get_by_role('button', name='一号线').click()
-    expect(details.locator('ol > li')).to_have_count(2)
-    expect(details.locator('li').first).to_have_text('站21')
-    expect(details.locator('li').last).to_contain_text('站22')
+    titles = details.locator('.navigation-event-title')
+    current = details.get_by_text('本站', exact=True)
+    expect(titles).to_have_text(['站 21', '站 21', '站 23'])
+    expect(current).to_have_count(1)
+    expect(details.locator('li').first).to_contain_text('本站')
+    direction = details.get_by_role('combobox', name='线路方向')
+    highlight = "() => window.__testMap.getSource('search-selection').getData().then(d => d.features[0].geometry.coordinates)"
+    outbound = page.evaluate(highlight)
+    direction.select_option('1')
+    expect(titles).to_have_text(['站 23', '站 21', '站 21'])
+    expect(details.locator('li').last).to_contain_text('本站')
+    assert page.evaluate(highlight) == list(reversed(outbound))
     style_picker(page).select_option('macos')
-    expect(details.get_by_role('heading')).to_have_text('一号线')
+    expect(details.get_by_role('heading', level=2)).to_have_text('一号线')
+    expect(direction).to_have_value('1')
+    page.set_viewport_size({'width': 360, 'height': 450})
+    scroll = details.locator('.navigation-station-lines')
+    assert scroll.evaluate('e => { e.scrollTop = e.scrollHeight; return e.scrollTop > 0; }')
+    expect(details.get_by_role('button', name='返回')).to_be_in_viewport()
     details.get_by_role('button', name='返回').click()
-    expect(details.get_by_role('heading')).to_have_text('中央站')
+    expect(details.get_by_role('heading', level=2)).to_have_text('中央站')
+    expect(details.get_by_role('button', name='一号线')).to_be_focused()
     details.get_by_role('button', name='选择起点').click()
     expect(page.locator('.navigation-endpoint-name').first).to_have_value('中央站')
     expect(page.locator('[data-mode="transit"]')).to_have_attribute('aria-pressed', 'true')

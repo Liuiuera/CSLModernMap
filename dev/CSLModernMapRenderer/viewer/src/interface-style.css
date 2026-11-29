@@ -37,21 +37,18 @@ html[data-interface-style="macos"][data-ui-appearance="dark"] {
 .preview-search-row .navigation-panel { top: 40px; }
 .preview-transit-details {
   position: absolute; left: 0; top: 48px; width: min(340px, calc(100vw - 24px)); max-height: calc(100vh - 122px);
-  overflow: auto; overscroll-behavior: contain; padding: 14px;
+  display: flex; flex-direction: column; overflow: hidden; padding: 14px; font-family: var(--map-ui-font);
 }
-.preview-detail-heading, .preview-place-actions { display: flex; align-items: center; gap: 8px; }
-.preview-detail-heading { justify-content: space-between; margin-bottom: 10px; }
+.preview-detail-heading { display: flex; flex: none; align-items: center; gap: 8px; justify-content: space-between; margin-bottom: 10px; }
 .preview-detail-heading h2 { font-size: 18px; line-height: 1.3; overflow-wrap: anywhere; margin: 0; }
 .preview-detail-heading button { flex: none; }
-.preview-place-actions { flex-wrap: wrap; margin-bottom: 8px; }
-.preview-controls .preview-serving-line { display: block; width: 100%; text-align: start; margin-top: 4px; }
-.preview-line-stops { margin: 0; padding-inline-start: 22px; }
-.preview-line-stops li { padding: 5px 8px; border-inline-start: 3px solid var(--line-color); overflow-wrap: anywhere; }
-.preview-line-stops small { color: var(--preview-secondary); margin-inline-start: 8px; white-space: nowrap; }
-.navigation-via .navigation-line-badge, .preview-serving-line .navigation-line-badge {
-  display: inline-block; border: 0; padding: 2px 6px; border-radius: 5px; font-size: 12px; font-weight: 600;
-  background: var(--map-control-bg); color: var(--map-ink); overflow-wrap: anywhere;
+.navigation-station-lines { min-height: 0; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.preview-line-stops { list-style: none; margin: 0; padding: 4px 2px; font-size: 13px; }
+.preview-line-direction {
+  width: 100%; padding: 5px; margin-bottom: 8px; font: inherit; color: var(--map-ink);
+  background: var(--map-control-bg); border: 1px solid var(--map-edge); border-radius: var(--map-control-radius);
 }
+.preview-controls .navigation-station-line:focus-visible { outline-offset: -3px; }
 .preview-search input, .preview-search-results, .preview-search-status, .preview-layer-panel,
 .navigation-control .navigation-panel, .preview-transit-details, .preview-guide, .preview-style-panel, .navigation-route-popup .maplibregl-popup-content {
   background: var(--map-panel); color: var(--map-ink); border: 1px solid var(--map-edge);
@@ -69,14 +66,22 @@ html[data-interface-style="macos"][data-ui-appearance="dark"] {
   box-shadow: var(--map-shadow); border-radius: var(--map-control-radius);
   width: 40px; height: 40px; min-width: 40px; padding: 0;
 }
-.preview-layers > button .preview-button-label, .preview-view-actions > button .preview-button-label,
+.preview-layers > button .preview-button-label, .preview-view-actions button .preview-button-label,
 .navigation-control > button:first-child .preview-button-label, .preview-3d-toggle .preview-button-label {
   position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
 }
 .preview-view-actions { gap: 5px; align-items: end; }
 .preview-3d.maplibregl-ctrl-group { border-radius: var(--map-control-radius); box-shadow: none; }
-.preview-view-actions > [data-preview-icon="zoom-in"] { margin-bottom: -5px; border-radius: var(--map-control-radius) var(--map-control-radius) 0 0; }
-.preview-view-actions > [data-preview-icon="zoom-out"] { border-radius: 0 0 var(--map-control-radius) var(--map-control-radius); border-top: 0; }
+.preview-map-pill {
+  display: grid; gap: 1px; padding: 2px; box-sizing: border-box;
+  background: var(--map-panel); border: 1px solid var(--map-edge); border-radius: var(--map-control-radius);
+  box-shadow: var(--map-shadow);
+}
+.preview-view-actions .preview-map-pill button {
+  display: grid; place-items: center; width: 34px; height: 34px; padding: 0; min-width: 0;
+  color: var(--map-ink); background: transparent; border: 0; border-radius: max(2px, calc(var(--map-control-radius) - 3px));
+}
+.preview-view-actions .preview-map-pill button:hover:not(:disabled) { background: var(--preview-hover); }
 .preview-style-settings { position: relative; width: max-content; }
 .preview-style-settings > summary { display: grid; place-items: center; cursor: pointer; box-sizing: border-box; list-style: none; }
 .preview-style-settings > summary::-webkit-details-marker { display: none; }
@@ -103,10 +108,14 @@ html[data-interface-style="winui"] .navigation-route-option[aria-pressed="true"]
   .preview-view-actions { margin-top: 0; }
   .preview-transit-details { width: min(340px, calc(100vw - 86px)); }
 }
-@media (max-width: 520px) { .preview-search-row .navigation-panel { top: auto; } }
+@media (max-width: 520px) {
+  .preview-search-row .navigation-panel { top: auto; }
+  .preview-transit-details { max-height: min(45vh, calc(100vh - 110px)); }
+}
 @media (pointer: coarse) {
   .preview-style-settings > summary, .preview-view-actions > button, .preview-layers > button,
   .navigation-control > button:first-child, .maplibregl-ctrl-group .preview-3d-toggle { width: 44px; height: 44px; }
+  .preview-view-actions .preview-map-pill button { width: 44px; height: 44px; }
 }
 @media (prefers-reduced-transparency: reduce) {
   html[data-interface-style="macos"] { --map-blur: none; --map-panel: #fbfcf9; }

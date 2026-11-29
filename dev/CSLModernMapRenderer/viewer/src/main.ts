@@ -1546,18 +1546,7 @@ function pickObjectAt(point: {x: number; y: number}, artwork?: ArtworkPick): voi
   const feature = featureAt(point);
   if (feature) inspectFeature(feature, artwork); else clearInspectorSelection();
   if (artwork || artworkView.active || navigation.simulation.active) return;
-  const props = feature?.properties;
-  const lines = sourceData.transit?.features ?? [];
-  const stations = sourceData.stations?.features ?? [];
-  let detail;
-  if (props?.geometryRole === 'transit-line')
-    detail = lines.find((line: any) => String(line.properties.lineId) === String(props.lineId));
-  else if (props?.geometryRole === 'station')
-    detail = stations.find((station: any) => String(station.properties.stationId) === String(props.stationId));
-  else if (props?.sourceKind === 'stop')
-    detail = stations.find((station: any) => station.properties.memberStopIds?.some((id: unknown) => String(id) === String(props.sourceId)));
-  if (detail) previewControls.inspectTransit(detail, lines);
-  else previewControls.transitDetails.close();
+  previewControls.inspectTransit(feature?.properties);
 }
 function inspectFeature(feature: any, artwork?: ArtworkPick): void {
   const descriptor = selectableObjects[feature.layer.id];

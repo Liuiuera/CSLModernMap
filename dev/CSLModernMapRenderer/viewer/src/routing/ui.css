@@ -1,4 +1,4 @@
-.navigation-control, .navigation-route-popup {
+.navigation-control, .navigation-route-popup, .preview-transit-details {
   --nav-surface: #fbfbfb; --nav-control: #fff; --nav-text: #202020; --nav-secondary: #666;
   --nav-border: #dedede; --nav-hover: #f3f3f3; --nav-selected: #edf3f8;
   --nav-accent: #0067c0; --nav-on-accent: #fff; --nav-shadow: #0002;
@@ -71,7 +71,6 @@
 .navigation-map-card .navigation-duration { font-size: 16px; margin: 0; white-space: nowrap; }
 .navigation-route-card.transit .navigation-duration { font-size: 15px; margin: 0 0 6px; }
 .navigation-route-card.transit .navigation-via { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
-.navigation-line-badge { border-inline-start: 4px solid var(--nav-border); padding-inline-start: 5px; color: var(--nav-text); }
 .navigation-transfer-notice { display: block; font-size: 12px; color: var(--nav-text); margin-top: 6px; }
 .navigation-open-details { margin-bottom: 8px; }
 .navigation-route-sorting { display: flex; gap: 4px; margin: 12px 0; }
@@ -113,7 +112,7 @@
 .navigation-pin { border-radius: 16px; min-width: 66px; min-height: 32px; padding: 4px 8px; border: 2px solid white;
   background: #0067c0; color: white; font: 600 12px/1.4 'Segoe UI', sans-serif; cursor: grab; box-shadow: 0 1px 5px #0007; }
 .navigation-pin.destination { background: #c52a3a; }
-html[data-ui-appearance="dark"] :is(.navigation-control, .navigation-route-popup) {
+html[data-ui-appearance="dark"] :is(.navigation-control, .navigation-route-popup, .preview-transit-details) {
   --nav-surface: #2c2c2c; --nav-control: #323232; --nav-text: #f5f5f5; --nav-secondary: #bcbcbc;
   --nav-border: #494949; --nav-hover: #3a3a3a; --nav-selected: #313e47;
   --nav-accent: #60cdff; --nav-on-accent: #17242c; --nav-shadow: #0005;

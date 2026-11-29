@@ -1,7 +1,8 @@
 import maplibregl from 'maplibre-gl';
 import type {ExpressionSpecification, GeoJSONSource, Map as MapLibreMap, MapMouseEvent} from 'maplibre-gl';
 import {i18n} from '../i18n';
-import {lineLabel} from '../transit-line-label';
+import {lineCapsule} from '../transit-line-label';
+import {inspectLineDirections, type StationPlatforms, type LineDirection} from './line-inspection';
 import {controlIcon, setButtonContent, type ControlIcon} from '../control-icons';
 import {RoutingClient} from './client';
 import {cumulative, geo, slice} from './geometry';
@@ -351,11 +352,10 @@ export class NavigationControl {
   get selectingPoint(): boolean { return this.picking !== null; }
   get available(): boolean { return this.loader !== null; }
 
-  async lineStops(lineId: string): Promise<Edge[]> {
+  async lineDirections(lineId: string, stations: StationPlatforms[]): Promise<LineDirection[]> {
     if (!this.loader) return [];
     const {data} = await this.ensureClient();
-    return data.transit?.edges.filter(edge => edge.mode === 'RIDE' && edge.lineId === lineId
-      && edge.fromNode.startsWith('stop:') && edge.toNode.startsWith('stop:')) ?? [];
+    return data.transit ? inspectLineDirections(data.transit, lineId, stations) : [];
   }
 
   choosePlace(side: 'origin' | 'destination', position: XYZ, place: Endpoint['place']): void {
@@ -666,7 +666,7 @@ export class NavigationControl {
           label.hidden = true; via.replaceChildren();
           for (const [index, leg] of (result.legs ?? []).entries()) {
             if (index) via.append(' → ');
-            via.append(leg.mode === 'ride' ? lineLabel(`${leg.transitKind} · ${leg.name || text('transit')}`, leg.color)
+            via.append(leg.mode === 'ride' ? lineCapsule(`${leg.transitKind} · ${leg.name || text('transit')}`, leg.color)
               : text('walk'));
           }
           const long = result.legs?.find(leg => leg.walkKind === 'transfer' && leg.distanceM > LONG_TRANSFER_METERS);

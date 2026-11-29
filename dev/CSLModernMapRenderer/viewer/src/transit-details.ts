@@ -2,20 +2,44 @@ import {i18n} from './i18n';
 import {setButtonContent} from './control-icons';
 import type {SearchFeature} from './preview-search';
 import type {NavigationControl} from './routing/ui';
-import type {Edge} from './routing/types';
-import {lineLabel} from './transit-line-label';
+import type {LineDirection} from './routing/line-inspection';
+import {lineCapsule} from './transit-line-label';
+import {spaceMixedText} from './text-spacing';
+import './transit-details.css';
 
-// AFObject's station → line → station interaction, using this scene's IDs and exported stop order.
+// Station groups and timeline markup ported from AFObject/CSLModernMap, d81a4eade3 (routing/ui.ts).
+const navText = (key: string) => i18n.t('navigation_' + key);
+const stopName = (name?: string) => name?.trim() ? spaceMixedText(name) : navText('unnamedStop');
+
+const timelineRow = (kind: string, before: string, after: string) => {
+  const row = document.createElement('div');
+  row.className = 'navigation-timeline-row ' + kind;
+  row.style.setProperty('--track-before', before);
+  row.style.setProperty('--track-after', after);
+  const rail = document.createElement('span');
+  rail.className = 'navigation-timeline-rail';
+  rail.setAttribute('aria-hidden', 'true');
+  const marker = document.createElement('span');
+  marker.className = 'navigation-timeline-marker';
+  rail.append(marker);
+  const content = document.createElement('div');
+  content.className = 'navigation-event-content';
+  row.append(rail, content);
+  return {row, content};
+};
+
 export class TransitDetails {
   readonly panel = document.createElement('section');
   private station?: SearchFeature;
   private line?: SearchFeature;
   private lines: SearchFeature[] = [];
+  private stations: SearchFeature[] = [];
   private readonly heading = document.createElement('h2');
   private readonly body = document.createElement('div');
 
   constructor(private navigation: NavigationControl, private highlight: (feature: SearchFeature | null) => void) {
     this.panel.className = 'preview-transit-details'; this.panel.hidden = true;
+    this.body.className = 'navigation-station-lines';
     this.heading.id = 'preview-transit-title'; this.heading.tabIndex = -1;
     this.panel.setAttribute('aria-labelledby', this.heading.id);
     this.panel.addEventListener('keydown', event => {
@@ -24,8 +48,8 @@ export class TransitDetails {
     });
   }
 
-  open(feature: SearchFeature, lines: SearchFeature[]): void {
-    this.lines = lines;
+  open(feature: SearchFeature, lines: SearchFeature[], stations: SearchFeature[]): void {
+    this.lines = lines; this.stations = stations;
     this.station = feature.properties.geometryRole === 'station' ? feature : undefined;
     this.line = this.station ? undefined : feature;
     this.panel.hidden = false; this.render();
@@ -33,12 +57,16 @@ export class TransitDetails {
 
   close(): void {
     if (this.panel.hidden) return;
-    this.panel.hidden = true; this.station = this.line = undefined; this.lines = [];
+    this.panel.hidden = true; this.station = this.line = undefined; this.lines = []; this.stations = [];
     this.highlight(null);
   }
 
   private back(): void {
-    if (this.line && this.station) { this.line = undefined; this.render(); }
+    if (this.line && this.station) {
+      const id = String(this.line.properties.lineId);
+      this.line = undefined; this.render(false);
+      this.body.querySelector<HTMLButtonElement>(`[data-line-id="${CSS.escape(id)}"]`)?.focus();
+    }
     else {
       this.close();
       document.querySelector<HTMLInputElement>('.preview-search input')?.focus();
@@ -48,14 +76,14 @@ export class TransitDetails {
   render(focus = true): void {
     const feature = this.line ?? this.station;
     if (!feature) return;
-    const navText = (key: string) => i18n.t('navigation_' + key);
     const bar = document.createElement('div'); bar.className = 'preview-detail-heading';
-    this.heading.textContent = feature.properties.name || (this.line ? '#' + feature.properties.lineId : navText('station'));
+    const name = feature.properties.name || (this.line ? '#' + feature.properties.lineId : navText('station'));
+    this.heading.replaceChildren(this.line ? lineCapsule(name, feature.properties.color) : spaceMixedText(name));
     const close = document.createElement('button'); close.type = 'button';
     const returns = !!this.line && !!this.station;
     setButtonContent(close, i18n.t(returns ? 'controls_back' : 'controls_close'), returns ? 'arrow-back-up' : 'x');
     close.onclick = () => this.back();
-    bar.append(this.heading, close); this.body.replaceChildren();
+    bar.append(this.heading, close); this.body.replaceChildren(); this.body.scrollTop = 0;
     this.panel.replaceChildren(bar, this.body); this.highlight(feature);
     if (focus) this.heading.focus({preventScroll: true});
     if (this.line) {
@@ -65,7 +93,7 @@ export class TransitDetails {
     }
     if (this.navigation.available && feature.geometry.type === 'Point') {
       const [lon, lat] = feature.geometry.coordinates;
-      const actions = document.createElement('div'); actions.className = 'preview-place-actions';
+      const actions = document.createElement('div'); actions.className = 'navigation-place-actions';
       for (const side of ['origin', 'destination'] as const) {
         const button = document.createElement('button'); button.type = 'button';
         setButtonContent(button, navText(side === 'origin' ? 'start' : 'end'), side === 'origin' ? 'map-pin' : 'flag');
@@ -76,44 +104,88 @@ export class TransitDetails {
       this.body.append(actions);
     }
     const served = new Set((feature.properties.servingLineIds ?? []).map(String));
-    for (const line of this.lines.filter(item => served.has(String(item.properties.lineId)))) {
-      const row = document.createElement('button'); row.type = 'button'; row.className = 'preview-serving-line';
-      row.append(lineLabel(line.properties.name || '#' + line.properties.lineId, line.properties.color));
-      row.onclick = () => { this.line = line; this.render(); };
-      this.body.append(row);
+    const preferred = ['metro', 'monorail', 'train', 'bus'];
+    const servedLines = this.lines.filter(line => served.has(String(line.properties.lineId)));
+    for (const kind of [...preferred, 'other']) {
+      const lines = servedLines.filter(({properties}) =>
+        kind === 'other' ? !preferred.includes(properties.kind) : properties.kind === kind);
+      if (!lines.length) continue;
+      const label = document.createElement('h3');
+      label.className = 'navigation-station-mode'; label.textContent = kind === 'other' ? navText('transit') : navText(`placeMode_${kind}`);
+      const list = document.createElement('div');
+      list.className = 'navigation-station-line-group';
+      for (const feature of lines) {
+        const line = feature.properties;
+        const button = document.createElement('button');
+        button.type = 'button'; button.className = 'navigation-station-line';
+        button.dataset.lineId = String(line.lineId);
+        button.append(lineCapsule(line.name || `#${line.lineId}`, line.color));
+        button.addEventListener('click', () => { this.line = feature; this.render(); });
+        list.append(button);
+      }
+      this.body.append(label, list);
     }
   }
 
   private async renderStops(line: SearchFeature, target: HTMLElement): Promise<void> {
-    let edges: Edge[];
-    try { edges = await this.navigation.lineStops(String(line.properties.lineId)); }
-    catch (error) {
-      if (this.line === line) target.textContent = String(error instanceof Error ? error.message : error);
+    let directions: LineDirection[];
+    try {
+      const stations = this.stations.flatMap(({properties: p}) => p.memberStopIds?.length
+        ? [{stationId: String(p.stationId), memberStopIds: p.memberStopIds}] : []);
+      directions = await this.navigation.lineDirections(String(line.properties.lineId), stations);
+    } catch (error) {
+      if (target.isConnected) target.textContent = error instanceof Error ? error.message : String(error);
       return;
     }
     if (!target.isConnected || this.line !== line) return;
-    if (!edges.length) { target.textContent = i18n.t('controls_noStopSequence'); return; }
-    const routes = new Map<string, Edge[]>();
-    for (const edge of edges) {
-      const route = routes.get(edge.routeId!);
-      if (route) route.push(edge); else routes.set(edge.routeId!, [edge]);
+    if (!directions.length) { target.textContent = i18n.t('controls_noStopSequence'); return; }
+
+    const list = document.createElement('ol');
+    list.className = 'preview-line-stops'; list.setAttribute('role', 'list');
+    if (directions.length > 1) {
+      const picker = document.createElement('select');
+      picker.className = 'preview-line-direction'; picker.setAttribute('aria-label', i18n.t('controls_lineDirection'));
+      directions.forEach(({edges}, index) => {
+        const label = stopName(edges[0].fromStop) + ' → ' + stopName(edges.at(-1)!.toStop);
+        picker.add(new Option(`${index + 1}. ${label}`, String(index)));
+      });
+      picker.onchange = () => this.renderDirection(directions[picker.selectedIndex], list);
+      target.append(picker);
     }
-    const stopName = (name?: string) => name || i18n.t('navigation_unnamedStop');
-    for (const route of routes.values()) {
-      route.sort((a, b) => a.fromStopIndex! - b.fromStopIndex!);
-      let list: HTMLOListElement, previous: Edge | undefined;
-      for (const edge of route) {
-        if (!previous || previous.toNode !== edge.fromNode || previous.toStopIndex !== edge.fromStopIndex) {
-          list = document.createElement('ol'); list.className = 'preview-line-stops';
-          list.style.setProperty('--line-color', line.properties.color);
-          const first = document.createElement('li'); first.textContent = stopName(edge.fromStop);
-          list.append(first); target.append(list);
-        }
-        const stop = document.createElement('li'), length = document.createElement('small');
-        stop.textContent = stopName(edge.toStop);
-        length.textContent = (edge.schematic ? '≈ ' : '') + Math.round(edge.lengthM).toLocaleString(i18n.language) + ' m';
-        stop.append(length); list!.append(stop); previous = edge;
+    target.append(list); this.renderDirection(directions[0], list);
+  }
+
+  private renderDirection({edges, geometry}: LineDirection, list: HTMLOListElement): void {
+    const line = this.line!;
+    const color = line.properties.color || 'var(--nav-secondary)';
+    this.highlight({...line, geometry});
+    const members = new Set((this.station?.properties.memberStopIds ?? []).map((id: unknown) => 'stop:' + id));
+    const stops = [{node: edges[0].fromNode, name: edges[0].fromStop},
+      ...edges.map(edge => ({node: edge.toNode, name: edge.toStop}))];
+    list.replaceChildren();
+    for (const [index, stop] of stops.entries()) {
+      const first = index === 0, last = index === stops.length - 1;
+      const kind = first ? 'boarding' : last ? 'alighting' : 'via-stop';
+      const {row, content} = timelineRow('ride-stop line-stop ' + kind,
+        first ? 'transparent' : color, last ? 'transparent' : color);
+      row.style.setProperty('--stop-color', color);
+      const title = document.createElement('div'), info = document.createElement('div');
+      title.className = 'navigation-event-title';
+      title.textContent = stopName(stop.name);
+      title.title = title.textContent;
+      info.className = 'navigation-event-info';
+      info.textContent = members.has(stop.node) ? i18n.t('controls_thisStation') : '';
+      content.append(title, info);
+      const item = document.createElement('li');
+      item.append(row);
+      if (!last) {
+        const segment = document.createElement('div');
+        segment.className = 'navigation-line-distance';
+        segment.style.setProperty('--segment-color', color);
+        segment.textContent = (edges[index].schematic ? '≈ ' : '') + `${Math.round(edges[index].lengthM).toLocaleString(i18n.language)} m`;
+        item.append(segment);
       }
+      list.append(item);
     }
   }
 }
