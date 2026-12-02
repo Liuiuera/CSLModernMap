@@ -7,6 +7,7 @@ namespace CSLModernMap.Exporter
     internal sealed class ExportSummary
     {
         internal string Path;
+        internal string SchemaVersion;
         internal DateTime Time;
         internal int Nodes, Networks, Buildings, Stops, Lines, Issues;
         internal string FirstIssue;
@@ -21,7 +22,7 @@ namespace CSLModernMap.Exporter
                 if (!IsWarning(issue)) continue;
                 if (warnings++ == 0) firstWarning = (string)issue["message"];
             }
-            return new ExportSummary { Path = path, Time = time,
+            return new ExportSummary { Path = path, SchemaVersion = (string)document["schema_version"], Time = time,
                 Nodes = ((JArray)document["nodes"]).Count, Networks = ((JArray)document["networks"]).Count,
                 Buildings = ((JArray)document["buildings"]).Count, Stops = ((JArray)document["stops"]).Count,
                 Lines = ((JArray)document["transit_lines"]).Count, Issues = warnings,

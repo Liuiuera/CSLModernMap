@@ -25,7 +25,9 @@ namespace CSLModernMap
             version = new Version(identity[1]);
         }
 
-        internal PackageStatus Status()
+        internal PackageStatus Status() => Status(version);
+
+        private PackageStatus Status(Version requiredVersion)
         {
             string family = appId.Substring(0, appId.IndexOf('!'));
             uint count = 0, length = 0;
@@ -44,7 +46,7 @@ namespace CSLModernMap
                         {
                             string[] parts = Marshal.PtrToStringUni(names[i]).Split('_');
                             if (parts.Length != 5 || parts[3].Length != 0) continue;
-                            if (new Version(parts[1]) >= version) return PackageStatus.Ready;
+                            if (new Version(parts[1]) >= requiredVersion) return PackageStatus.Ready;
                             status = PackageStatus.Update;
                         }
                         return status;
@@ -65,7 +67,14 @@ namespace CSLModernMap
 
         internal bool Open(string mapPath)
         {
-            if (Status() == PackageStatus.Missing) return false;
+            return Open(mapPath, null, out _);
+        }
+
+        internal bool Open(string mapPath, Version minimumVersion, out bool needsFormatUpdate)
+        {
+            PackageStatus status = Status(minimumVersion ?? version);
+            needsFormatUpdate = minimumVersion != null && status == PackageStatus.Update;
+            if (status == PackageStatus.Missing || needsFormatUpdate) return false;
             Activate(appId, string.IsNullOrEmpty(mapPath) ? "" : "\"" + Path.GetFullPath(mapPath) + "\"");
             return true;
         }

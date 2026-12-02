@@ -71,6 +71,8 @@
 "VIEWER_INSTALL_DONE","Is the viewer installed now? Either answer checks again and continues the export.",""
 "VIEWER_INSTALL_HINT","Complete installation in the installer or on the download page that opened.",""
 "VIEWER_EXPORT_WARNING","Viewer not found. The map was saved and can be opened after installation.",""
+"VIEWER_FORMAT_UPDATE_REQUIRED","Map saved. Update the viewer to open this map. There is no need to export it again.",""
+"VIEWER_UPDATE_LATER","Later",""
 "VIEWER_OPENING","Opening the viewer…",""
 "VIEWER_OPEN_FAILED","The viewer could not start.",""
 "MSIX_PERMISSION_NOTICE","Windows shows “Uses all system resources” for desktop apps. The viewer uses your Windows account permissions to open exported maps and save images.",""
