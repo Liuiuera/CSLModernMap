@@ -21,7 +21,7 @@ import aggdraw
 import numpy as np
 from PIL import Image, ImageDraw
 
-from ..built_area import WORLD_MIN, WORLD_SIZE
+from ..map_extent import grid_window, layer_grid_bounds
 from ..spatial import building_bbox, intersects
 from .base import Layer, RenderContext
 
@@ -137,9 +137,10 @@ class LandUseLayer(Layer):
         keys = list(cats.keys())
 
         # 2. 统一掩膜：像素值 = 类别序号 + 1（0 = 无建筑），后画类别覆盖先画
-        mask, ox, oz = self._build_mask(document, cats, keys, cell, ctx)
-        if mask is None:
+        result = self._build_mask(document, cats, keys, cell, ctx)
+        if result is None:
             return
+        mask, ox, oz = result
         arr = np.asarray(mask, dtype=np.int32)
 
         agg = aggdraw.Draw(ctx.image)
@@ -219,19 +220,12 @@ class LandUseLayer(Layer):
         只覆盖可见世界范围（对齐 built_area 的裁剪思路），
         返回 (mask_img, origin_x, origin_z) 或 None。
         """
-        grid_n = int(round(WORLD_SIZE / cell))
-        wx0 = max(ctx.world_x0, WORLD_MIN)
-        wz0 = max(ctx.world_z0, WORLD_MIN)
-        wx1 = min(ctx.world_x1, WORLD_MIN + WORLD_SIZE)
-        wz1 = min(ctx.world_z1, WORLD_MIN + WORLD_SIZE)
-        if wx1 <= wx0 or wz1 <= wz0:
+        bounds = layer_grid_bounds(document)
+        window = grid_window(bounds, (ctx.world_x0, ctx.world_z0, ctx.world_x1, ctx.world_z1), cell)
+        if window is None:
             return None
-        gx0 = max(0, min(grid_n - 1, int(np.floor((wx0 - WORLD_MIN) / cell))))
-        gz0 = max(0, min(grid_n - 1, int(np.floor((wz0 - WORLD_MIN) / cell))))
-        gx1 = max(0, min(grid_n - 1, int(np.ceil((wx1 - WORLD_MIN) / cell))))
-        gz1 = max(0, min(grid_n - 1, int(np.ceil((wz1 - WORLD_MIN) / cell))))
-        if gx1 <= gx0 or gz1 <= gz0:
-            return None
+        gx0, gz0, gx1, gz1 = window
+        x, z = bounds[:2]
         gw, gh = gx1 - gx0 + 1, gz1 - gz0 + 1
         mask = Image.new("I", (gw, gh), 0)
         d = ImageDraw.Draw(mask)
@@ -239,10 +233,10 @@ class LandUseLayer(Layer):
         for idx, key in enumerate(keys):
             for b in cats[key]:
                 pts = [
-                    ((p.x - WORLD_MIN) / cell - gx0,
-                     (p.z - WORLD_MIN) / cell - gz0)
+                    ((p.x - x) / cell - gx0,
+                     (p.z - z) / cell - gz0)
                     for p in b.footprint.points
                 ]
                 if len(pts) >= 3:
                     d.polygon(pts, fill=idx + 1)
-        return mask, WORLD_MIN + gx0 * cell, WORLD_MIN + gz0 * cell
+        return mask, x + gx0 * cell, z + gz0 * cell

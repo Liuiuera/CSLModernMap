@@ -1,4 +1,7 @@
+using System;
 using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
 using CSLModernMap.Export;
 
 namespace CSLModernMap.Exporter
@@ -7,9 +10,37 @@ namespace CSLModernMap.Exporter
     // native path. All Unity access finishes before CMM mapping and file writing.
     public sealed class MapSnapshot : CSLExportXML
     {
+        public MapSnapshot() : this(XMLMapTileGrid.ForCity(false, 81)) { }
+        internal MapSnapshot(XMLMapTileGrid tiles) { MapTileGrid = tiles; }
+
         public readonly Dictionary<int, NetworkFacts> Networks = new Dictionary<int, NetworkFacts>();
         public byte[] TerrainHeight;
         public byte[] TerrainWater;
+        internal void CaptureTerrain(ushort[] rawHeights, ushort[] blockHeights, WaterSimulation.Cell[] waterCells)
+        {
+            int side = MapTileGrid.TerrainResolution;
+            int total = side * side;
+            if (MapTileGrid.IsHundredTiles && (rawHeights.Length != total || blockHeights.Length != total || waterCells.Length != total))
+                throw new InvalidDataException(string.Format(CultureInfo.InvariantCulture,
+                    "Expected {0}x{0} terrain/water samples. RawHeights2={1}, BlockHeights={2}, water={3}.",
+                    side, rawHeights.Length, blockHeights.Length, waterCells.Length));
+            float[] heights = new float[total], depths = new float[total];
+            for (int i = 0; i < total; i++)
+            {
+                ushort land = rawHeights[i];
+                ushort water = waterCells[i].m_height;
+                ushort waterValue = water < 64
+                    ? water
+                    : (ushort)(blockHeights[i] - land + water);
+                heights[i] = land / 64f;
+                depths[i] = waterValue / 64f;
+            }
+            byte[] heightData = new byte[total * 4], waterData = new byte[total * 4];
+            Buffer.BlockCopy(heights, 0, heightData, 0, heightData.Length);
+            Buffer.BlockCopy(depths, 0, waterData, 0, waterData.Length);
+            TerrainHeight = heightData; TerrainWater = waterData;
+        }
+
         public string SatelliteWarning;
         public readonly List<string> Problems = new List<string>();
         public readonly List<string> Information = new List<string>();

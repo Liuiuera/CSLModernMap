@@ -455,6 +455,10 @@ class Renderer:
                 f"got {type(document).__name__}. Legacy MapData is no longer "
                 "accepted — load via csmodernmap.cmm.load_document()."
             )
+        from .map_extent import hundred_tiles_bounds
+        from .export_region import document_bounds
+        if region is None and hundred_tiles_bounds(document) is not None:
+            region = document_bounds(document)
         from .cmm.session import DocumentSession
         if session is None or session.document is not document:
             session = self._sessions.get(id(document))
