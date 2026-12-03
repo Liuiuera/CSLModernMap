@@ -59,6 +59,51 @@ def document_tile_grid(document) -> TileGrid | None:
     return TileGrid(default.game, size, grid, presets)
 
 
+def hundred_tiles_bounds(document):
+    """100 格 CS1 文档的城市边界独立于首末高度样点的半格外沿。"""
+    if document_game(document) != "cs1":
+        return None
+    extensions = getattr(document, "extensions", None)
+    raw = extensions.get("map_tile_grid") if isinstance(extensions, dict) else None
+    if not isinstance(raw, dict):
+        return None
+    if (raw.get("columns"), raw.get("rows"), raw.get("tile_size_m")) != (10, 10, 1920):
+        return None
+    origin = raw.get("origin")
+    if not isinstance(origin, (list, tuple)) or len(origin) != 2:
+        return None
+    if not all(type(v) in (int, float) and math.isfinite(v) for v in origin):
+        return None
+    x, z = origin
+    span = raw["columns"] * raw["tile_size_m"]
+    return x, z, x + span, z + span
+
+
+def layer_grid_bounds(document):
+    """用于地表与区划掩膜的固定格线，局部视图仍对齐同一原点。"""
+    from .export_region import DEFAULT_WORLD
+    return hundred_tiles_bounds(document) or DEFAULT_WORLD
+
+
+def grid_window(bounds, view, cell, *, centers=False):
+    """取可见范围的首末行列；区划的输入点位于格心。"""
+    x, z, east, north = bounds
+    x0, z0, x1, z1 = view
+    x0, z0, x1, z1 = max(x0, x), max(z0, z), min(x1, east), min(z1, north)
+    if x1 <= x0 or z1 <= z0:
+        return None
+    last_col = round((east - x) / cell) - 1
+    last_row = round((north - z) / cell) - 1
+    offset = 0.5 if centers else 0.0
+    col0 = max(0, min(last_col, math.floor((x0 - x) / cell - offset)))
+    row0 = max(0, min(last_row, math.floor((z0 - z) / cell - offset)))
+    col1 = max(0, min(last_col, math.ceil((x1 - x) / cell - offset)))
+    row1 = max(0, min(last_row, math.ceil((z1 - z) / cell - offset)))
+    if col1 <= col0 or row1 <= row0:
+        return None
+    return col0, row0, col1, row1
+
+
 def document_city_bounds(document):
     """城市地块范围不随 CS2 外围地形扩大。"""
     from .export_region import document_bounds

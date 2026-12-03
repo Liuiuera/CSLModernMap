@@ -56,9 +56,11 @@ def size_pair(size):
 
 
 def document_bounds(document):
+    from .map_extent import hundred_tiles_bounds
+    tiles = hundred_tiles_bounds(document)
     terrain = getattr(document, "terrain", None)
     if terrain is not None and terrain.rows > 0 and terrain.cols > 0 and terrain.cell > 0:
-        return (float(terrain.origin.x), float(terrain.origin.z),
-                float(terrain.origin.x + terrain.cols * terrain.cell),
-                float(terrain.origin.z + terrain.rows * terrain.cell))
-    return DEFAULT_WORLD
+        x, z = float(terrain.origin.x), float(terrain.origin.z)
+        bounds = (x, z, x + terrain.cols * terrain.cell, z + terrain.rows * terrain.cell)
+        return normalize_bounds(bounds, tiles) if tiles is not None else bounds
+    return tiles or DEFAULT_WORLD

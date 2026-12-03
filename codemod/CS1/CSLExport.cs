@@ -6,6 +6,22 @@ namespace CSLModernMap.Export
 {
     public class XMLMapTileGrid
     {
+        internal static XMLMapTileGrid ForCity(bool hundredTilesEnabled, int terrainPatches)
+        {
+            if (hundredTilesEnabled && terrainPatches != 81 && terrainPatches != 100)
+                throw new InvalidOperationException("Unsupported HundredTiles terrain patch count: " + terrainPatches);
+            int side = hundredTilesEnabled && terrainPatches == 100 ? 10 : 9;
+            return new XMLMapTileGrid { Columns = side, Rows = side, TileSize = 1920, OriginX = -8640, OriginZ = -8640 };
+        }
+
+        internal bool IsHundredTiles { get { return Columns == 10 && Rows == 10; } }
+        internal float WorldSize { get { return Columns * TileSize; } }
+        internal int TerrainResolution { get { return IsHundredTiles ? 1201 : CSLExportXML.TERRAIN_RESOLUTION; } }
+        internal double TerrainCell { get { return IsHundredTiles ? 16.0 : (double)WorldSize / TerrainResolution; } }
+        // CMM stores the outer edge of the first pixel. HundredTiles samples both map endpoints.
+        internal double TerrainOriginX { get { return IsHundredTiles ? OriginX - TerrainCell / 2 : OriginX; } }
+        internal double TerrainOriginZ { get { return IsHundredTiles ? OriginZ - TerrainCell / 2 : OriginZ; } }
+
         [XmlAttribute("columns")] public int Columns { get; set; }
         [XmlAttribute("rows")] public int Rows { get; set; }
         [XmlAttribute("tileSize")] public float TileSize { get; set; }
@@ -32,7 +48,7 @@ namespace CSLModernMap.Export
         [XmlElement("SeaLevel")]
         public float SeaLevel { get; set; }
 
-        // Full 81-tile grid, independent of purchased areas and unlock mods.
+        // Full city grid, independent of purchased areas and unlock mods.
         [XmlElement("MapTileGrid")]
         public XMLMapTileGrid MapTileGrid { get; set; }
 
