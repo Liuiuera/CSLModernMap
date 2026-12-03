@@ -50,6 +50,7 @@ namespace CSLModernMap.Systems
         private EntityQuery m_EdgeQuery;
         private EntityQuery m_BuildingQuery;
         private EntityQuery m_DistrictQuery;
+        private EntityQuery? m_LeisureDistrictQuery;
 
         private NativeHashMap<Entity, LotSizeEntry> m_LotSizeCache;
 
@@ -141,6 +142,12 @@ namespace CSLModernMap.Systems
                     ComponentType.ReadOnly<Game.Common.Deleted>()
                 }
             });
+
+            var leisureDistrict = typeof(Game.Areas.District).Assembly.GetType("Game.Areas.LeisureDistrict");
+            if (leisureDistrict != null)
+            {
+                m_LeisureDistrictQuery = CreateStableQuery(ComponentType.ReadOnly(leisureDistrict));
+            }
 
             m_PrefabSystem = World.GetOrCreateSystemManaged<Game.Prefabs.PrefabSystem>();
         }

@@ -57,6 +57,12 @@ namespace CSLModernMap.Systems
             var owners = new HashSet<int>();
             var nameSystem = World.GetOrCreateSystemManaged<Game.UI.NameSystem>();
 
+            if (m_LeisureDistrictQuery.HasValue)
+            {
+                CollectDistricts(m_LeisureDistrictQuery.Value, entries, seenAreas, nameSystem, result,
+                    isParkDistrict: true);
+            }
+
             var parentByChild = new Dictionary<int, int>();
             foreach (var pair in m_ExportedBuildingChildren)
                 foreach (var child in pair.Value) parentByChild[child] = pair.Key;
@@ -162,8 +168,8 @@ namespace CSLModernMap.Systems
                 }
             }
 
-            CollectAdministrativeDistricts(
-                entries, seenAreas, nameSystem, result);
+            CollectDistricts(m_DistrictQuery, entries, seenAreas, nameSystem, result,
+                isParkDistrict: false);
 
             AppendFacilityGroups(entries, result);
 
@@ -420,13 +426,15 @@ namespace CSLModernMap.Systems
             return Math.Abs(area) * 0.5;
         }
 
-        private void CollectAdministrativeDistricts(
+        private void CollectDistricts(
+            EntityQuery query,
             List<AreaEntry> entries,
             HashSet<int> seenAreas,
             Game.UI.NameSystem nameSystem,
-            AreaExportResult result)
+            AreaExportResult result,
+            bool isParkDistrict)
         {
-            using (var entities = m_DistrictQuery.ToEntityArray(Allocator.Temp))
+            using (var entities = query.ToEntityArray(Allocator.Temp))
             {
                 for (var i = 0; i < entities.Length; i++)
                 {
@@ -473,9 +481,9 @@ namespace CSLModernMap.Systems
                         OwnerBuildingId = null,
                         Name = districtName,
                         NameSource = nameSource,
-                        Kind = "DISTRICT",
-                        ZoneKind = "OTHER",
-                        SourceRaw = "",
+                        Kind = isParkDistrict ? "PARK_ZONE" : "DISTRICT",
+                        ZoneKind = isParkDistrict ? "park" : "OTHER",
+                        SourceRaw = isParkDistrict ? "park" : "",
                         Position = new float2(
                             geometry.m_CenterPosition.x,
                             geometry.m_CenterPosition.z),
@@ -483,7 +491,14 @@ namespace CSLModernMap.Systems
                         Max = PolygonMax(points),
                         Points = points
                     });
-                    result.AdministrativeDistrictCount++;
+                    if (isParkDistrict)
+                    {
+                        result.ParkZoneCount++;
+                    }
+                    else
+                    {
+                        result.AdministrativeDistrictCount++;
+                    }
                     result.NodeCount += points.Count;
                 }
             }
@@ -518,7 +533,7 @@ namespace CSLModernMap.Systems
             }
             catch (Exception e)
             {
-                Mod.log.Warn("[areas] 行政区名称解析失败: "
+                Mod.log.Warn("[areas] 区域名称解析失败: "
                     + e.GetType().Name + ": " + e.Message);
                 source = name.Length > 0 ? "game" : "empty";
             }

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Reflection;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using Unity.Entities;
@@ -10,6 +11,11 @@ namespace CSLModernMap.Systems
     /// <summary>独立采集汽车通行事实，不依赖路况横断面的绘制条件。</summary>
     internal sealed class CarNavigationExport
     {
+        private static readonly FieldInfo s_RestrictedCarTypes =
+            typeof(Game.Prefabs.CarLaneData).GetField("m_RestrictedCarTypes");
+        private static readonly int s_PersonalCarMask = s_RestrictedCarTypes == null ? 0
+            : Convert.ToInt32(Enum.Parse(s_RestrictedCarTypes.FieldType, "PersonalCar"));
+
         private bool? Forward;
         private bool? Backward;
         private float? ForwardSpeed;
@@ -62,8 +68,8 @@ namespace CSLModernMap.Systems
                     var prefab = em.GetComponentData<Game.Prefabs.PrefabRef>(lane).m_Prefab;
                     if (!em.HasComponent<Game.Prefabs.CarLaneData>(prefab))
                         throw new InvalidOperationException("Missing car lane road types");
-                    if ((em.GetComponentData<Game.Prefabs.CarLaneData>(prefab).m_RoadTypes
-                        & Game.Net.RoadTypes.Car) == 0) continue;
+                    if (!AllowsPersonalCar(em.GetComponentData<Game.Prefabs.CarLaneData>(prefab)))
+                        continue;
                     var delta = em.GetComponentData<Game.Net.EdgeLane>(lane).m_EdgeDelta;
                     if (!math.all(math.isfinite(delta)))
                         throw new InvalidOperationException("Invalid car lane edge direction");
@@ -85,6 +91,13 @@ namespace CSLModernMap.Systems
                 facts.CaptureSpeed(em, lane, forward, backward, road.Index, issues);
             }
             return facts.Complete(road.Index, issues);
+        }
+
+        private static bool AllowsPersonalCar(Game.Prefabs.CarLaneData lane)
+        {
+            return (lane.m_RoadTypes & Game.Net.RoadTypes.Car) != 0
+                && (s_RestrictedCarTypes == null
+                    || (Convert.ToInt32(s_RestrictedCarTypes.GetValue(lane)) & s_PersonalCarMask) == 0);
         }
 
         private void MarkDirectionUnknown()
