@@ -35,8 +35,7 @@ def navigation_page():
         page.on("pageerror", lambda error: errors.append(str(error)))
         page.add_init_script("""
           window.events = []; window.routeQueries = []; window.routeResults = [];
-          window.routeRequestsByProfile = {}; window.lastCandidateRequest = null;
-          window.holdQueries = false; window.transitBatchQueries = 0;
+          window.holdQueries = false;
           window.chrome = window.chrome || {};
           window.chrome.webview = {postMessage: s => window.events.push(JSON.parse(s)), addEventListener() {}};
           const NativeWorker = window.Worker;
@@ -44,28 +43,15 @@ def navigation_page():
             constructor(...args) {
               super(...args);
               this.addEventListener('message', event => {
-                const message = event.data;
-                if (message?.status !== 'ok') return;
-                const enrich = (route, request) => ({...route, snapshotId: message.snapshotId,
-                  graphRevision: message.graphRevision, costRevision: message.costRevision,
-                  origin: request?.origin, destination: request?.destination});
-                if (Array.isArray(message.result)) {
-                  for (const route of message.result)
-                    if (route?.costProfile === 'transit')
-                      window.routeResults.push(enrich(route, window.lastCandidateRequest));
-                } else if (message.result?.costProfile) {
-                  window.routeResults.push(enrich(message.result,
-                    window.routeRequestsByProfile[message.result.costProfile]));
-                }
+                if (event.data?.status !== 'ok') return;
+                const {result} = event.data;
+                for (const route of Array.isArray(result) ? result : [result])
+                  if (route?.costProfile) window.routeResults.push(route);
               });
             }
             postMessage(message, ...options) {
-              if (message.type === 'routingInit') window.activeRoutingWorker = this;
               if (message.type === 'routeQuery' || message.type === 'transitCandidatesQuery') {
-                if (message.type === 'routeQuery') window.routeRequestsByProfile[message.profile] = message;
-                else window.lastCandidateRequest = message;
                 window.routeQueries.push(message.profile || 'transit');
-                if (message.type === 'transitCandidatesQuery') { window.transitBatchQueries++; window.lastCandidateMessage = message; }
                 if (window.holdQueries) return;
               }
               super.postMessage(message, ...options);
@@ -143,13 +129,8 @@ def last_route(page):
         const card = document.querySelector('.navigation-route-option[aria-pressed="true"], .navigation-route-card[aria-pressed="true"]');
         if (!card || card.disabled) return null;
         const candidateId = card.dataset.candidateId, profile = card.dataset.profile;
-        const route = [...window.routeResults].reverse().find(candidate =>
-          candidateId ? candidate.candidateId === candidateId : candidate.costProfile === profile);
-        if (!route) return null;
-        const request = profile === 'transit' ? window.lastCandidateRequest
-          : window.routeRequestsByProfile[profile];
-        return {...route, origin: route.origin ?? request?.origin,
-          destination: route.destination ?? request?.destination};
+        return window.routeResults.findLast(route =>
+          candidateId ? route.candidateId === candidateId : route.costProfile === profile) ?? null;
     }""")
 
 
@@ -162,7 +143,7 @@ def test_two_profiles_and_responsive_layout(navigation_page, navigation_server, 
     assert recommended['costProfile'] == 'car-balanced'
     assert recommended['durationSeconds'] == pytest.approx(((recommended['distanceM']-40) / 20 + 40/2) * 1.3)
     expect(page.locator('.navigation-map-card .navigation-duration')).to_have_text('不足 1 分钟')
-    assert page.locator('.navigation-duration').first.evaluate('(e) => parseFloat(getComputedStyle(e).fontSize)') == 28
+    assert page.locator('.navigation-panel .navigation-duration').first.evaluate('(e) => parseFloat(getComputedStyle(e).fontSize)') == 28
     expect(page.locator('.navigation-distance').first).to_contain_text('按限速与导出时路况估算')
     assert page.locator('.navigation-distance').first.evaluate('(e) => parseFloat(getComputedStyle(e).fontSize)') < 24
     expect(page.locator('.navigation-export, .navigation-information')).to_have_count(0)
@@ -389,19 +370,24 @@ def test_transit_mode_transfer_details_and_offline_html(tmp_path, navigation_pag
     choose(page, 0, '20, 0', '道路11')
     choose(page, 1, '5980, 0', '道路12')
     expect(page.locator('[data-profile="transit"]:enabled')).to_have_count(1)
-    expect(page.locator('.navigation-duration')).to_have_text('1 次换乘 · 步行 180 m')
-    expect(page.locator('.navigation-leg.ride')).to_have_count(2)
-    selected = last_route(page)
-    assert selected['costProfile'] == 'transit'
+    expect(page.locator('.navigation-duration')).to_have_text('16 分钟')
+    expect(page.locator('.navigation-choice .navigation-distance')).to_have_text('5.98 km · 1 次换乘 · 步行 180 m')
+    expect(page.locator('.navigation-choice .navigation-line-capsule')).to_have_text(['一号线', '二号线'])
     page.get_by_role('button', name='查看整条路线', exact=True).click()
     page.locator('.navigation-open-details').click()
-    page.wait_for_timeout(500)
+    expect(page.locator('.navigation-transit-total')).to_have_text('16 分钟')
+    expect(page.locator('.navigation-timeline-row.boarding')).to_have_count(2)
+    expect(page.locator('.navigation-timeline-row.alighting')).to_have_count(2)
+    expect(page.locator('.navigation-itinerary')).to_contain_text('站内换乘，2 分钟')
+    expect(page.locator('.navigation-itinerary')).to_contain_text('预计候车 1 分钟')
     screenshot(page, 'navigation-transit-transfer')
     page.evaluate("window.cslPreview.dispatch({type:'setUiAppearance',appearance:'dark'})")
     screenshot(page, 'navigation-transit-dark')
     page.set_viewport_size({'width': 360, 'height': 740})
     assert page.locator('.navigation-panel').evaluate('(e) => e.scrollWidth <= e.clientWidth')
     screenshot(page, 'navigation-transit-narrow')
+    page.keyboard.press('Escape')
+    expect(page.locator('.navigation-open-details')).to_be_focused()
     page.set_viewport_size({'width': 1100, 'height': 900})
     payload = payload_from_preview_bundle(navigation_bundle)
     output = tmp_path / 'transit.html'
@@ -414,10 +400,90 @@ def test_transit_mode_transfer_details_and_offline_html(tmp_path, navigation_pag
     choose(page, 0, '20, 0', '道路11')
     choose(page, 1, '5980, 0', '道路12')
     expect(page.locator('[data-profile="transit"]:enabled')).to_have_count(1)
-    expect(page.locator('.navigation-duration')).to_have_text('1 次换乘 · 步行 180 m')
+    expect(page.locator('.navigation-duration')).to_have_text('16 分钟')
+    expect(page.locator('.navigation-choice .navigation-distance')).to_have_text('5.98 km · 1 次换乘 · 步行 180 m')
     page.get_by_role('button', name='驾车', exact=True).click()
     expect(page.locator('.navigation-route-option:enabled')).to_have_count(2)
     assert last_route(page)['costProfile'] == 'car-balanced'
+
+
+@pytest.mark.parametrize("first,second", [("BUS", "METRO"), ("TRAIN", "MONORAIL"), ("FERRY", "TRAM")])
+def test_offline_transit_filter_replans_each_ride(tmp_path, navigation_page, navigation_bundle, first, second):
+    from csmodernmap.cmm import MapDocument
+    from test_navigation_transit import transit_document
+
+    source = transit_document().to_dict()
+    for line, kind in zip(source['transit_lines'], (first, second)):
+        line['kind'] = kind
+    source['stops'].append({**source['stops'][0], 'id': 24, 'network_node_id': 24,
+                            'name': {'text': '中间站'}, 'position': [1550, 0, 10]})
+    source['routes'][0]['stop_ids'] = [21, 24, 22]
+    navigation_bundle.navigation_session = DocumentSession(MapDocument.from_dict(source))
+    html = tmp_path / 'transit-filter.html'
+    html.write_text(render_export_html(payload_from_preview_bundle(navigation_bundle), VIEWER), encoding='utf-8')
+    page = navigation_page
+    page.context.set_offline(True)
+    page.goto(html.as_uri())
+    page.locator('.navigation-control > button').click()
+    filters = page.locator('.navigation-transit-filter')
+    expect(filters).to_be_hidden()
+    page.locator('button[data-mode="transit"]').click()
+    filters.click()
+    options = page.locator('.navigation-transit-options')
+    expect(options.get_by_role('checkbox')).to_have_count(2)
+    expect(options.get_by_role('checkbox', checked=True)).to_have_count(2)
+    endpoints = page.locator('.navigation-endpoints').bounding_box()
+    assert endpoints['y'] + endpoints['height'] <= page.locator('.navigation-modes').bounding_box()['y']
+    page.keyboard.press('Escape')
+    expect(filters).to_be_focused()
+    expect(options).to_be_hidden()
+    choose(page, 0, '20, 0', '')
+    choose(page, 1, '5980, 0', '')
+
+    def expect_rides(kinds):
+        expect(page.locator('[data-profile="transit"][aria-pressed="true"]:enabled')).to_have_count(1)
+        route = last_route(page)
+        assert [leg['transitKind'] for leg in route['legs'] if leg['mode'] == 'ride'] == kinds
+        duration = page.locator('[data-profile="transit"][aria-pressed="true"] .navigation-duration')
+        if 'FERRY' in kinds or 'TRAM' in kinds:
+            expect(duration).to_have_text('暂无预计用时')
+        elif not kinds:
+            expect(duration).to_have_text('95 分钟')
+
+    first_mode = options.locator(f'input[value="{first}"]')
+    second_mode = options.locator(f'input[value="{second}"]')
+
+    expect_rides([first, second])
+    details = page.locator('.navigation-choice:has([aria-pressed="true"]) .navigation-open-details')
+    details.click()
+    toggle = page.locator('.navigation-stops-toggle').first
+    toggle.press('Enter')
+    stop = page.locator('.navigation-timeline-stops:not([hidden]) .via-stop')
+    expect(stop).to_contain_text('中间站')
+    if first == 'BUS':
+        expect(stop.locator('.navigation-event-info')).to_have_text('4 分钟')
+    elif first == 'FERRY':
+        expect(stop.locator('.navigation-event-info')).to_have_text('暂无预计用时')
+    toggle.press('Enter')
+    expect(stop).to_have_count(0)
+    page.get_by_role('button', name='返回路线方案').click()
+    expect(details).to_be_focused()
+    filters.click()
+    first_mode.uncheck()
+    expect_rides([second])
+    second_mode.uncheck()
+    expect_rides([])
+    first_mode.check()
+    expect_rides([first])
+    page.locator('button[data-mode="drivingMode"]').click()
+    expect(filters).to_be_hidden()
+    expect(options).to_be_hidden()
+    page.locator('button[data-mode="transit"]').click()
+    expect_rides([first])
+    filters.click()
+    expect(second_mode).not_to_be_checked()
+    second_mode.check()
+    expect_rides([first, second])
 
 
 def test_preview_controls_switch_to_each_shipped_language(navigation_page, navigation_server):

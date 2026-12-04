@@ -12,11 +12,13 @@ import { AreaSurfaceLayer } from './area-surface-layer';
 import { NavigationControl } from './routing/ui';
 import { Preview3D, BUILDINGS_3D, CAMERA_TRANSITION_MS } from './preview-3d';
 import { PreviewControls } from './preview-controls';
+import type {SearchFeature} from './preview-search';
 import {ArtworkView, type ArtworkDelivery, type ArtworkTool, type ArtworkObserveAction, type ArtworkPick} from './artwork-view';
 import { trafficColor as trafficColorExpression } from './traffic-paint';
 import {applyPreviewQuality, htmlPreviewQuality, previewTolerance, readPreviewQuality,
   type PreviewQuality} from './preview-quality';
 import type { Edge, Endpoint, NavigationPackage } from './routing/types';
+import './interface-style.css';
 
 // 单文件导出模式：整份场景（manifest + sources + 图片）已内联在
 // window.__CSL_SCENE__ 中，worker 源码由 __CSL_SCENE_WORKER_SRC__ 提供。
@@ -233,7 +235,8 @@ let selectionStart: { x: number; y: number } | null = null, selectionMode = fals
 let suppressNextClick = false;
 let hoverFrame = 0;
 let hoverPoint: {x: number; y: number} | null = null;
-let contextMode = 'map';
+let contextMode: 'map' | 'transit' = 'map';
+const hiddenMapTransitModes = {map: new Set<string>(), transit: new Set<string>()};
 let contextOptions: Record<string, any> = {};
 let builtSurfaceLayer: SurfaceDistanceLayer | null = null;
 const areaSources = {district: 'districts', zone: 'zones'} as const;
@@ -293,10 +296,18 @@ const navigation: NavigationControl = new NavigationControl(map,
   () => selectionMode || selectionStart !== null, dismissHint,
   navigationPlaceAt, {properties: navigationRoadStyle, width: navigationWidth, widthMeters: navigationWidthMeters}, preview3d);
 navigation.onNavigationOpened = () => postEvent('navigationOpened');
+let rideSegmentsOnly = false;
+navigation.onRideSegmentsOnlyChanged = active => {
+  if (active === rideSegmentsOnly) return;
+  rideSegmentsOnly = active;
+  updateTransitNetworkFilters();
+  labelLayoutKey = ''; scheduleLabels();
+};
 preview3d.onToggle = enabled => navigation.simulation.set3DEnabled(enabled);
 let quickLayersEnabled = EMBEDDED;
 let quickSymbolLayers: Record<string, boolean> | undefined;
 let immersive = false;
+let lineInspectionFocus = false;
 const previewControls = new PreviewControls(navigation, feature => {
   navigation.simulation.stop(); dismissHint(); locateGeometry(feature.geometry);
   setFeatureHighlight('search-selection', feature);
@@ -304,12 +315,25 @@ const previewControls = new PreviewControls(navigation, feature => {
   if (EMBEDDED) {
     void setLayerVisibility(layer, visible).catch(error => reportError(error, undefined, false)).finally(() => updateQuickLayers(true));
   } else postEvent('requestLayerVisibility', {layer, visible});
+}, (mode, visible) => {
+  const hidden = hiddenMapTransitModes[contextMode];
+  if (visible) hidden.delete(mode); else hidden.add(mode);
+  updateTransitNetworkFilters(); updateTransitViewLayout(); updatePoiFilters();
+  transitBadgeLayoutKey = ''; labelLayoutKey = ''; scheduleLabels();
 }, () => fitBounds(CAMERA_TRANSITION_MS), delta => {
   navigation.simulation.stop(); map.zoomTo(map.getZoom() + delta);
 }, type => {
   if (type === 'mapInteractionGuideOpened') { navigation.simulation.stop(); dismissHint(); }
   postEvent(type);
 }, () => map.getCanvas().focus(), EMBEDDED,
+  feature => {
+    const active = feature?.properties.geometryRole === 'transit-line';
+    setFeatureHighlight('search-selection', feature);
+    if (active === lineInspectionFocus) return;
+    lineInspectionFocus = active;
+    document.body.classList.toggle('line-inspection-focus', active);
+    if (currentManifest && map.getLayer('transit')) applyContextStyling();
+  },
   !EMBEDDED && new URLSearchParams(location.search).get('desktopUi') === '1'
     ? delta => postEvent('requestMapRotation', {delta}) : undefined);
 map.addControl(previewControls.viewControl, 'bottom-right');
@@ -339,6 +363,10 @@ function updateQuickLayers(settled = false, pending?: string[]): void {
   }
   const layers = {...currentManifest.layers, ...quickSymbolLayers};
   previewControls.setLayers(layers, available, quickLayersEnabled, settled, pending);
+  const parent = contextMode === 'transit' ? 'transit' : 'metro';
+  const modes = new Set(contextTransitLines().map(line => String(line.properties.kind ?? '').toUpperCase()).filter(Boolean));
+  previewControls.setMapTransitModes(modes, hiddenMapTransitModes[contextMode],
+    quickLayersEnabled && available.has(parent) && layers[parent] === true);
 }
 
 const token = (name: string): Record<string, any> => currentTheme?.[name] ?? {};
@@ -569,6 +597,7 @@ function poiVisibilityFilter(): ExpressionSpecification {
     .map<ExpressionSpecification>(group => ['!', ['in', group, ['coalesce', ['get', 'visibilityGroups'], ['literal', []]]]])];
 }
 function poiFilter(): ExpressionSpecification {
+  if (lineInspectionFocus) return alwaysFalseFilter();
   const zoom: ExpressionSpecification = ['zoom'];
   return ['all', poiVisibilityFilter(), ['!=', ['get', 'owner'], 'transit'],
     ['<=', ['get', 'minZoom'], zoom], ['in', zoom, ['get', 'visibleZooms']]];
@@ -579,23 +608,42 @@ function transitPoiFilter(): ExpressionSpecification {
   return ['all', poiVisibilityFilter(), ['==', ['get', 'owner'], 'transit'],
     ['<=', ['get', 'minZoom'], zoom], ['in', zoom, ['get', 'visibleZooms']]];
 }
-function selectedTransitRouteIds(): number[] {
+function contextTransitLines(): SearchFeature[] {
+  const lines: SearchFeature[] = sourceData.transit?.features ?? [];
   const typeValues = contextOptions.types as unknown[] | undefined;
+  if (typeValues == null && contextOptions.line_ids == null) return lines;
   const requestedTypes = new Set((typeValues ?? []).map((value: unknown) => String(value).toLowerCase()));
   const requestedIds = contextOptions.line_ids == null
     ? null : new Set((contextOptions.line_ids as unknown[]).map(value => Number(value)));
-  return (sourceData.transit?.features ?? [])
-    .filter((feature: any) => (typeValues == null || requestedTypes.has(String(feature.properties?.kind ?? '').toLowerCase()))
-      && (requestedIds === null || requestedIds.has(Number(feature.properties?.lineId))))
-    .map((feature: any) => Number(feature.properties?.lineId));
+  return lines.filter(({properties}) => (typeValues == null || requestedTypes.has(String(properties.kind).toLowerCase()))
+    && (requestedIds === null || requestedIds.has(Number(properties.lineId))));
+}
+function selectedTransitRouteIds(): number[] {
+  const hidden = hiddenMapTransitModes[contextMode];
+  return contextTransitLines().filter(({properties}) => !hidden.has(String(properties.kind).toUpperCase()))
+    .map(({properties}) => Number(properties.lineId));
 }
 function poiLineSelectionFilter(): ExpressionSpecification {
   const ids = selectedTransitRouteIds();
   return ['any', ['!=', ['get', 'lineRelated'], true],
     ...ids.map<ExpressionSpecification>(id => ['in', id, ['get', 'servingLineIds']])];
 }
-function transitViewLineFilter(): ExpressionSpecification {
-  return ['in', ['to-number', ['get', 'lineId']], ['literal', selectedTransitRouteIds()]] as ExpressionSpecification;
+function updateTransitNetworkFilters(): void {
+  const ids = selectedTransitRouteIds();
+  const lines: ExpressionSpecification = ['in', ['to-number', ['get', 'lineId']], ['literal', ids]];
+  const hidden = hiddenMapTransitModes[contextMode];
+  const stations: ExpressionSpecification | null = !hidden.size && contextOptions.line_ids == null && contextOptions.types == null
+    ? null : ids.length ? ['any', ...ids.map<ExpressionSpecification>(id => ['in', id, ['get', 'servingLineIds']])] : alwaysFalseFilter();
+  // 导航图层已经按乘坐区间绘制线路与经停站，底图只提供整线。
+  const network: [string, ExpressionSpecification | null][] = [
+    ['transit', lines], ['tv-line', lines], ['stations', stations],
+    ['tv-station', ['!=', ['get', 'isInterchange'], true]], ['tv-station-interchange', ['==', ['get', 'isInterchange'], true]],
+  ];
+  for (const [id, filter] of network) if (map.getLayer(id)) map.setFilter(id, rideSegmentsOnly ? alwaysFalseFilter() : filter);
+  const lineGeometry: ExpressionSpecification = ['==', ['geometry-type'], 'LineString'];
+  const highlight: ExpressionSpecification = rideSegmentsOnly ? ['all', lineGeometry, ['!', ['has', 'lineColor']]]
+    : hidden.size ? ['all', lineGeometry, ['!', ['in', ['get', 'lineKind'], ['literal', [...hidden]]]]] : lineGeometry;
+  for (const id of ['inspector-selection-line', 'search-selection-line']) if (map.getLayer(id)) map.setFilter(id, highlight);
 }
 /** 初始隐藏 / 无匹配项时的恒假 filter。
  *  不能再用 `['==', 1, 0]`：新版 MapLibre 会把它当成两个 number literal
@@ -622,7 +670,7 @@ function updateTransitViewLayout(): void {
   const mapSource = map.getSource('map-pois-displaced') as maplibregl.GeoJSONSource | undefined;
   const inputs = [sourceData.stations, sourceData.pois, sourceData.transitViewPois, sourceData.transit,
     JSON.stringify([contextOptions.line_ids, contextOptions.types, contextOptions.stations,
-      currentManifest?.layers.metro, contextMode])];
+      currentManifest?.layers.metro, contextMode, [...hiddenMapTransitModes[contextMode]]])];
   if (inputs.every((value, index) => value === poiAnchorInputs[index])) return;
   poiAnchorInputs = inputs;
   const visible = stationVisibility();
@@ -1065,12 +1113,11 @@ function addDomains(): void {
     layout: { 'visibility': 'none', 'line-cap': 'round', 'line-join': 'round' },
     paint: { 'line-color': ['get', 'color'], 'line-width': transit.width ?? 3 } });
   add({ id: 'tv-station', type: 'circle', source: 'transit-view-stations',
-    filter: ['!=', ['get', 'isInterchange'], true],
     layout: { 'visibility': 'none' }, paint: {
       'circle-radius': stationStyle('radius'), 'circle-color': transit.stationFill ?? '#fff',
       'circle-stroke-color': transit.stationOutline ?? '#39424C', 'circle-stroke-width': stationStyle('stroke') } });
   add({ id: 'tv-station-interchange', type: 'symbol', source: 'transit-view-stations',
-    filter: ['==', ['get', 'isInterchange'], true], layout: {
+    layout: {
       'visibility': 'none', 'icon-image': 'cmm-station-interchange',
       'icon-size': stationStyle('iconSize'),
       'icon-allow-overlap': true, 'icon-ignore-placement': true, 'icon-padding': 0,
@@ -1100,7 +1147,8 @@ function addDomains(): void {
     add({ id: `${source}-line`, type: 'line', source,
       filter: ['==', ['geometry-type'], 'LineString'], layout: {
         'line-cap': 'round', 'line-join': 'round' }, paint: {
-        'line-color': '#2772E2', 'line-width': 6, 'line-opacity': .86 } });
+        'line-color': source === 'search-selection' ? ['coalesce', ['get', 'lineColor'], '#2772E2'] : '#2772E2',
+        'line-width': 6, 'line-opacity': source === 'search-selection' ? ['case', ['has', 'lineColor'], 1, .86] : .86 } });
     add({ id: `${source}-point`, type: 'circle', source,
       filter: ['==', ['geometry-type'], 'Point'], paint: {
         'circle-radius': 11, 'circle-color': '#2772E2', 'circle-opacity': .18,
@@ -1356,10 +1404,15 @@ function applyContextStyling(): void {
   set('pois', 'icon-opacity', active ? ordinaryPoiMode === 'visible' ? 1 : ordinaryPoiMode === 'dim' ? fade : 0 : 1);
   set('transit-pois', 'icon-opacity', overlay ? 0 : 1);
   set('transit', 'line-opacity', overlay ? 0 : 1);
+  // AFObject/CSLModernMap f9529fe.
+  const networkColor = lineInspectionFocus ? '#e1e3e5' : ['get', 'color'];
+  set('transit', 'line-color', networkColor);
   set('stations', 'circle-opacity', overlay ? 0 : 1);
   set('tv-line', 'line-opacity', overlay ? 1 : 0);
   set('tv-line', 'line-width', transportLineWidth());
-  set('tv-line', 'line-color', ['get', 'color']);
+  set('tv-line', 'line-color', networkColor);
+  set('inspector-selection-line', 'line-opacity', lineInspectionFocus
+    ? ['case', ['has', 'lineColor'], 0, .86] : .86);
   set('tv-station', 'circle-opacity', overlay ? 1 : 0);
   updateStationSizes();
   for (const id of ['pois', 'transit-pois']) if (map.getLayer(id)) {
@@ -1374,7 +1427,7 @@ function applyContextStyling(): void {
     map.setLayoutProperty('tv-poi', 'icon-ignore-placement', allowOverlap);
     map.setLayoutProperty('tv-poi', 'icon-padding', 0);
   }
-  if (map.getLayer('tv-line')) map.setFilter('tv-line', transitViewLineFilter());
+  updateTransitNetworkFilters();
   updateTransitViewLayout();
   updatePoiSizes(); updatePoiFilters();
   if (overlay) {
@@ -1398,13 +1451,6 @@ function applyContextStyling(): void {
     map.setLayoutProperty('tv-station', 'visibility', 'none');
     map.setLayoutProperty('tv-station-interchange', 'visibility', 'none');
     map.setLayoutProperty('tv-poi', 'visibility', 'none');
-    // 类型白名单：没带（undefined）就保持不过滤，带了就按类型收敛。
-    if (map.getLayer('transit')) map.setFilter('transit', transitViewLineFilter());
-    if (map.getLayer('stations')) {
-      const clauses = selectedTransitRouteIds().map<ExpressionSpecification>(id => ['in', id, ['get', 'servingLineIds']]);
-      map.setFilter('stations', contextOptions.line_ids == null && contextOptions.types == null
-        ? null : clauses.length ? ['any', ...clauses] : alwaysFalseFilter());
-    }
   }
   labelLayoutKey = '';
   scheduleLabels();
@@ -1485,7 +1531,9 @@ function setFeatureHighlight(sourceId: string, feature: any | null): void {
   if (!source) return;
   const data = feature ? {type: 'FeatureCollection', features: [{
     type: 'Feature', geometry: feature.geometry,
-    properties: {featureId: String(feature.properties?.featureId ?? feature.id ?? '')},
+    properties: {featureId: String(feature.properties?.featureId ?? feature.id ?? ''),
+      ...(feature.properties?.geometryRole === 'transit-line'
+        ? {lineColor: feature.properties.color, lineKind: String(feature.properties.kind).toUpperCase()} : {})},
   }]} : {type: 'FeatureCollection', features: []};
   source.setData(data as any);
 }
@@ -1543,6 +1591,8 @@ function locateGeometry(geometry: GeoJSON.Geometry): void {
 function pickObjectAt(point: {x: number; y: number}, artwork?: ArtworkPick): void {
   const feature = featureAt(point);
   if (feature) inspectFeature(feature, artwork); else clearInspectorSelection();
+  if (artwork || artworkView.active || navigation.simulation.active) return;
+  previewControls.inspectTransit(feature?.properties);
 }
 function inspectFeature(feature: any, artwork?: ArtworkPick): void {
   const descriptor = selectableObjects[feature.layer.id];
@@ -1681,7 +1731,7 @@ function stationVisibility(): (feature: any) => boolean {
   const requestedTypes = new Set((contextOptions.types ?? []).map((value: unknown) => String(value).toLowerCase()));
   return feature => {
     if ((feature.properties?.servingLineIds ?? []).some((id: unknown) => ids.has(Number(id)))) return true;
-    return contextOptions.line_ids == null && (contextOptions.types == null
+    return !hiddenMapTransitModes[contextMode].size && contextOptions.line_ids == null && (contextOptions.types == null
       || requestedTypes.has(String(feature.properties?.kind ?? '').toLowerCase()));
   };
 }
@@ -2062,7 +2112,8 @@ function layoutLabels(): void {
     reserve([p.x-r, p.y-r, p.x+r, p.y+r]); }
   const stationRadiusPx = stationRadius();
   const stationPoints: Point[] = [];
-  if (overlay && contextOptions.stations !== false) {
+  const showNetworkStations = overlay && !rideSegmentsOnly && contextOptions.stations !== false;
+  if (showNetworkStations) {
     for (const feature of transitStationDisplayFeatures) {
       const p = map.project(feature.geometry.coordinates as [number, number]);
       stationPoints.push([p.x, p.y]);
@@ -2080,11 +2131,12 @@ function layoutLabels(): void {
   const iconGroups = effectivePoiIcons();
   const bounds = map.getBounds();
   const stationIcons = contextOptions.station_name_placement === 'station'
-    && contextOptions.stations !== false && overlay
+    && showNetworkStations
     ? transitStationDisplayFeatures : [];
   const labelIcons = sources.filter((f: any) => {
     if (f.geometry.type !== 'Point' || !bounds.contains(f.geometry.coordinates as [number, number])) return false;
     const properties = f.properties ?? {};
+    if (lineInspectionFocus && properties.owner !== 'transit') return false;
     if (properties.lineRelated === true
         && !(properties.servingLineIds ?? []).some((id: number) => selectedRoutes.has(Number(id)))) return false;
     if ((properties.visibilityGroups ?? []).some((required: string) => iconGroups[required] === false)) return false;
@@ -2152,7 +2204,7 @@ function layoutLabels(): void {
     applyLabelHalo(el, labelType, fontSize / baseSize);
   }
   const badge = token('transit').label ?? {};
-  if (overlay && (contextOptions.line_label_enabled ?? badge.enabled) !== false
+  if (overlay && !rideSegmentsOnly && (contextOptions.line_label_enabled ?? badge.enabled) !== false
       && (contextOptions.layers ?? {}).lines !== false) {
     const metrics = transitBadgeMetrics();
     const {style: badgeStyle, size: badgeSize} = metrics;
@@ -2391,6 +2443,7 @@ async function loadScene(provider: ResourceProvider, requestedRevision: number,
     previewControls.resetSearch(); setFeatureHighlight('search-selection', null);
   }
   if (changed) {
+    hiddenMapTransitModes.map.clear(); hiddenMapTransitModes.transit.clear();
     ++focusAnimationGeneration; map.stop(); navigation.simulation.stop();
     clearWorldSelection(false); clearInspectorSelection(false); clearScene(); sourceData = {};
     for (const id of registeredIcons) if (map.hasImage(id)) map.removeImage(id);
@@ -2574,6 +2627,7 @@ async function dispatch(command: PreviewCommand): Promise<void> {
         (command.sceneId !== currentSceneId || command.revision !== currentRevision)) return;
     if (command.type === 'beginArtwork') {
       if (!artworkView.request(command.documentEpoch!, command.artworkRevision!)) outcome = 'stale';
+      else previewControls.closeInspection();
       cancelLabelLayout();
     } else if (command.type === 'loadArtwork') {
       if (!command.artwork) throw new Error('Missing artwork payload');
