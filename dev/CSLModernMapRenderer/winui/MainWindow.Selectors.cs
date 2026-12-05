@@ -46,19 +46,8 @@ public sealed partial class MainWindow
                 metro ? UiLanguage.Text("MainWindow_Selectors_ShowTransitLinesAsync_DD96AB6C0D") : UiLanguage.Text("MainWindow_Selectors_ShowTransitLinesAsync_2418A38642"), metro ? 1 : 0);
             if (await dialog.ShowAsync() != ContentDialogResult.Primary || !Current()) return;
             var ids = selector.SelectedIds.Select(id => long.Parse(id, CultureInfo.InvariantCulture)).ToArray();
-            await _engine.RequestAsync("setTransitLines", new { metro, map = context == "map", draft = IsTransitDraft, documentEpoch = data.GetProperty("documentEpoch").GetInt32(),
-                lineIds = ids.Length == all.Length ? null : ids });
-            if (metro)
-            {
-                await RefreshSnapshotAsync();
-                MarkMetroGenerationChanged();
-            }
-            else
-            {
-                await RefreshLivePreviewAsync();
-                await RefreshSnapshotAsync();
-                await ApplyContextAsync();
-            }
+            await QueueContextWriteAsync("line_ids", ids.Length == all.Length ? null : ids);
+            await FlushContextWritesAsync();
         }
         finally { _selectorOpen = false; }
     }
