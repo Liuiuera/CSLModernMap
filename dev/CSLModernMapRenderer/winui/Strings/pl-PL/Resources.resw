@@ -4747,4 +4747,14 @@ Mapy miast, mapy transportu publicznego i schematy metra.
   <data name="OpenRecentExport_NoMaps" xml:space="preserve"><value>Nie znaleziono eksportów CMM.</value></data>
   <data name="OpenRecentExportHelp.Text" xml:space="preserve"><value>Mapa nie otworzyła się automatycznie? Wróć do gry i wybierz ponownie Eksportuj i otwórz lub wybierz tutaj wyeksportowany plik.</value></data>
   <data name="OpenRecentExportFile.Content" xml:space="preserve"><value>Wybierz wyeksportowany plik</value></data>
+  <data name="StartupGame_Title" xml:space="preserve"><value>Zalecenie</value></data>
+  <data name="StartupGame_Advice" xml:space="preserve"><value>Gra jest uruchomiona. Zapisz miasto i zamknij grę przed otwarciem mapy. Jednoczesne działanie obu aplikacji może wyczerpać pamięć i spowodować awarię.</value></data>
+  <data name="StartupGame_Continue" xml:space="preserve"><value>Otwórz mimo to</value></data>
+  <data name="StartupGame_Defer" xml:space="preserve"><value>Poczekaj na zamknięcie gry</value></data>
+  <data name="StartupGame_Waiting" xml:space="preserve"><value>Przeglądarka automatycznie wznowi działanie po zamknięciu gry.</value></data>
+  <data name="StartupGame_OpenNow" xml:space="preserve"><value>Otwórz teraz</value></data>
+  <data name="StartupGame_Cancel" xml:space="preserve"><value>Anuluj</value></data>
+  <data name="MapDisplay_Failed" xml:space="preserve"><value>Nie udało się wczytać mapy.</value></data>
+  <data name="MapDisplay_OutOfMemory" xml:space="preserve"><value>Za mało pamięci, aby wyświetlić mapę.</value></data>
+  <data name="MapDisplay_MemoryAdvice" xml:space="preserve"><value>Gra może nadal działać, zapis miasta może być duży lub komputer może mieć mało dostępnej pamięci. Zapisz i zamknij grę, zamknij inne aplikacje zużywające dużo pamięci i spróbuj ponownie.</value></data>
 </root>

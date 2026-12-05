@@ -72,6 +72,14 @@ internal static class UserData
         ? Path.GetFullPath(directory)
         : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "CSLModernMap", "UserData");
 
+    internal static string? ReadStartupLanguage()
+    {
+        var settings = ReadObject(Path.Combine(DirectoryPath, "settings.json"));
+        return settings.ValueKind == JsonValueKind.Object &&
+            settings.TryGetProperty("values", out var values) && values.ValueKind == JsonValueKind.Object
+            ? Field<string?>(values, "language", null) : null;
+    }
+
     internal static bool ReadAutoPreview(string directory) =>
         Field(ReadObject(Path.Combine(directory, "preview-startup.json")), "autoPreview", true);
 

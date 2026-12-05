@@ -21,7 +21,7 @@ internal sealed class EngineClient : IAsyncDisposable
 
 
     public event Action<string, JsonElement>? EventReceived;
-    public event Action<string>? Faulted;
+    public event Action<TaskError>? Faulted;
 
     public async Task StartAsync(string[] startupArguments)
     {
@@ -109,7 +109,7 @@ internal sealed class EngineClient : IAsyncDisposable
         {
             var failure = TaskError.FromException(error,
                 method is "prepareRmpProject" or "renderMetro" ? UiLanguage.Text("Failure_Metro") : UiLanguage.Text("Failure_Operation"), method);
-            throw new TaskError(failure.Message, failure.Details + $"\nRpcId: {id}");
+            throw failure.WithDetails(failure.Details + $"\nRpcId: {id}");
         }
         finally { _pending.TryRemove(id, out _); }
     }
@@ -148,17 +148,23 @@ internal sealed class EngineClient : IAsyncDisposable
                         source.TrySetResult(root.GetProperty("result").Clone());
                 }
             }
-            if (!_closing) FailAll(UiLanguage.Text("EngineClient_ReadLoopAsync_4A90E34339") + (_process?.HasExited == true ? $" ExitCode: {_process.ExitCode}" : " ExitCode: unavailable") + "\nTraceback: unavailable (engine disconnected)");
+            if (!_closing)
+            {
+                int? exitCode = _process?.HasExited == true ? _process.ExitCode : null;
+                FailAll(UiLanguage.Text("EngineClient_ReadLoopAsync_4A90E34339") +
+                    $" ExitCode: {exitCode?.ToString() ?? "unavailable"}\nTraceback: unavailable (engine disconnected)", exitCode);
+            }
         }
         catch (Exception error) { if (!_closing) FailAll(error.ToString()); }
     }
 
-    private void FailAll(string message)
+    private void FailAll(string message, int? exitCode = null)
     {
+        var failure = TaskError.EngineStopped(message, exitCode);
         foreach (var (_, source) in _pending)
-            source.TrySetException(TaskError.EngineStopped(message));
+            source.TrySetException(failure);
         StartupTrace.Write("Engine failure: " + message);
-        Faulted?.Invoke(message);
+        Faulted?.Invoke(failure);
     }
 
     public Task CloseAsync()

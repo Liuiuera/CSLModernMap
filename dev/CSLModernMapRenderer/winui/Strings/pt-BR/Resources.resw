@@ -4747,4 +4747,14 @@ Shaotang Shaoxiancao Codex</value>
   <data name="OpenRecentExport_NoMaps" xml:space="preserve"><value>Nenhuma exportação CMM encontrada.</value></data>
   <data name="OpenRecentExportHelp.Text" xml:space="preserve"><value>O mapa não abriu automaticamente? Volte ao jogo e escolha Exportar e abrir novamente ou selecione aqui o arquivo exportado.</value></data>
   <data name="OpenRecentExportFile.Content" xml:space="preserve"><value>Selecionar arquivo exportado</value></data>
+  <data name="StartupGame_Title" xml:space="preserve"><value>Recomendação</value></data>
+  <data name="StartupGame_Advice" xml:space="preserve"><value>O jogo está em execução. Salve sua cidade e feche o jogo antes de abrir o mapa. Executar os dois aplicativos ao mesmo tempo pode esgotar a memória e causar uma falha.</value></data>
+  <data name="StartupGame_Continue" xml:space="preserve"><value>Abrir mesmo assim</value></data>
+  <data name="StartupGame_Defer" xml:space="preserve"><value>Aguardar o jogo fechar</value></data>
+  <data name="StartupGame_Waiting" xml:space="preserve"><value>O visualizador continuará automaticamente quando você fechar o jogo.</value></data>
+  <data name="StartupGame_OpenNow" xml:space="preserve"><value>Abrir agora</value></data>
+  <data name="StartupGame_Cancel" xml:space="preserve"><value>Cancelar</value></data>
+  <data name="MapDisplay_Failed" xml:space="preserve"><value>Não foi possível carregar o mapa.</value></data>
+  <data name="MapDisplay_OutOfMemory" xml:space="preserve"><value>Não há memória suficiente para exibir o mapa.</value></data>
+  <data name="MapDisplay_MemoryAdvice" xml:space="preserve"><value>O jogo pode continuar aberto, o arquivo salvo da cidade pode ser grande ou o computador pode estar com pouca memória disponível. Salve e feche o jogo, feche outros aplicativos que usam muita memória e tente novamente.</value></data>
 </root>
