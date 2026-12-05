@@ -87,7 +87,7 @@ type PreviewCommand = { type: string; sceneId?: string; revision?: number; manif
   text?: string; language?: string; rotation?: number; worldBounds?: [number, number, number, number];
   featureId?: string; selection?: any; locate?: boolean; data?: GeoJSON.FeatureCollection;
   layers?: Record<string, boolean>; symbolLayers?: Record<string, boolean>;
-  enabled?: boolean; rotationEnabled?: boolean; guideAvailable?: boolean; pendingLayers?: string[];
+  enabled?: boolean; rotationEnabled?: boolean; guideAvailable?: boolean;
   immersive?: boolean };
 // 单文件导出：整份场景内联数据的结构（与 web_export_v2.py 的 payload 对应）
 type EmbeddedPayload = {
@@ -313,7 +313,7 @@ const previewControls = new PreviewControls(navigation, feature => {
   setFeatureHighlight('search-selection', feature);
 }, (layer, visible) => {
   if (EMBEDDED) {
-    void setLayerVisibility(layer, visible).catch(error => reportError(error, undefined, false)).finally(() => updateQuickLayers(true));
+    void setLayerVisibility(layer, visible).catch(error => reportError(error, undefined, false)).finally(() => updateQuickLayers());
   } else postEvent('requestLayerVisibility', {layer, visible});
 }, (mode, visible) => {
   const hidden = hiddenMapTransitModes[contextMode];
@@ -348,7 +348,7 @@ const sourceGroups: Record<string, string[]> = {
   metro: ['transit', 'stations'], transit: ['transit', 'stations'], poi_area: ['buildings'],
   label: ['labels'], poi: ['pois', 'transitViewPois'], district: ['districts'], zone: ['zones'], procedural_objects: ['proceduralObjects'],
 };
-function updateQuickLayers(settled = false, pending?: string[]): void {
+function updateQuickLayers(): void {
   if (!currentManifest) return;
   const sources = currentManifest.sources;
   const available = new Set<string>(['label', 'watermark']);
@@ -362,7 +362,7 @@ function updateQuickLayers(settled = false, pending?: string[]): void {
     for (const key of ['poi_text', 'road_text', 'district_text']) available.add(key);
   }
   const layers = {...currentManifest.layers, ...quickSymbolLayers};
-  previewControls.setLayers(layers, available, quickLayersEnabled, settled, pending);
+  previewControls.setLayers(layers, available, quickLayersEnabled);
   const parent = contextMode === 'transit' ? 'transit' : 'metro';
   const modes = new Set(contextTransitLines().map(line => String(line.properties.kind ?? '').toUpperCase()).filter(Boolean));
   previewControls.setMapTransitModes(modes, hiddenMapTransitModes[contextMode],
@@ -2490,7 +2490,7 @@ async function loadScene(provider: ResourceProvider, requestedRevision: number,
       if (!current()) return;
       try {
         applyContextStyling(); applyRenderStack();
-        previewControls.rebuild(sourceData, true); updateQuickLayers(true);
+        previewControls.rebuild(sourceData, true); updateQuickLayers();
         updateRoadWarning(); scheduleLabels();
         if (preserveArtwork && artworkView.active) artworkView.refreshBase();
       } catch (error) { warn(error); }
@@ -2761,7 +2761,7 @@ async function dispatch(command: PreviewCommand): Promise<void> {
       if (typeof command.enabled === 'boolean') quickLayersEnabled = command.enabled;
       const rotationEnabled = command.rotationEnabled ?? command.enabled;
       if (typeof rotationEnabled === 'boolean') previewControls.setRotationAvailability(rotationEnabled);
-      updateQuickLayers(true, command.pendingLayers);
+      updateQuickLayers();
       previewControls.setGuideAvailable(command.guideAvailable !== false); break;
     case 'showMapInteractionGuide': previewControls.showGuide(true); break;
     case 'dispose': ++loadGeneration; artworkView.dispose(); releaseTraffic(); previewControls.dispose(); navigation.dispose(); cancelLabelLayout(); map.remove(); break;

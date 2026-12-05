@@ -7,7 +7,6 @@ namespace CSLModernMapWinUI;
 
 public sealed partial class MainWindow
 {
-    private readonly Dictionary<string, (string Scene, int Revision)> _previewLayerWrites = new();
     private bool _mapInteractionGuideSeen, _mapGuideOpen, _mapGuideOffered;
     private bool _draftWelcomeSeen, _draftWelcomeOpen;
     private (string Scene, int Revision)? _presentedGuideScene, _appliedGuideScene;
@@ -15,16 +14,14 @@ public sealed partial class MainWindow
     private void SendPreviewUiState()
     {
         if (!_viewerReady || _snapshot.ValueKind != JsonValueKind.Object) return;
-        SendViewer(new { type = "setPreviewUiState", layers = _snapshot.GetProperty("layers"),
+        SendViewer(new { type = "setPreviewUiState", layers = _snapshot.GetProperty("layers").EnumerateObject().ToDictionary(item => item.Name, item => LayerVisible(item.Name)),
             immersive = _immersive,
             enabled = _documentEnabled && _context == "map", guideAvailable = !_draftWelcomeOpen && _simplifiedRibbonIntro?.IsOpen != true,
-            pendingLayers = _previewLayerWrites.Where(item => item.Value == (_sceneId, _revision)).Select(item => item.Key).ToArray(),
             sceneId = _sceneId, revision = _revision });
     }
 
     private async Task RequestPreviewLayerAsync(JsonElement frame)
     {
-        var instance = _previewInstance;
         var scene = frame.GetProperty("sceneId").GetString();
         var revision = frame.GetProperty("revision").GetInt32();
         if (scene != _sceneId || revision != _revision) return;
@@ -32,21 +29,7 @@ public sealed partial class MainWindow
         var visible = frame.GetProperty("visible").GetBoolean();
         if (!_layerButtons.ContainsKey(layer)) throw new InvalidDataException($"未知图层：{layer}");
         if (!_documentEnabled || _context != "map") { SendPreviewUiState(); return; }
-        var identity = (_sceneId, _revision);
-        if (_previewLayerWrites.TryGetValue(layer, out var pending) && pending == identity) return;
-        _previewLayerWrites[layer] = identity;
-        SendPreviewUiState();
-        var generation = _documentGeneration;
-        bool Current() => IsCurrentPreview(instance) && generation == _documentGeneration && scene == _sceneId && revision == _revision;
-        try { await QueueLayerActionAsync(() => SetLayerVisibleAsync(layer, visible, instance), Current, instance); }
-        finally
-        {
-            if (IsCurrentPreview(instance))
-            {
-                if (_previewLayerWrites.TryGetValue(layer, out pending) && pending == identity) _previewLayerWrites.Remove(layer);
-                SendPreviewUiState();
-            }
-        }
+        await QueueLayerVisibilityAsync(layer, visible);
     }
 
     private async Task ApplyPresentedSceneStateAsync(string scene, int revision)
