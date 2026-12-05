@@ -23,6 +23,18 @@ internal static class UiLanguage
 
     internal static void Configure(JsonElement metadata) => SetLanguage(metadata.GetProperty("language").GetString()!);
 
+    internal static void ConfigureStartup()
+    {
+        var language = UserData.ReadStartupLanguage();
+        var environmentLanguage = Environment.GetEnvironmentVariable("CSLMM_LANG");
+        var culture = CultureInfo.CurrentUICulture;
+        var option = Options.FirstOrDefault(option => option.code == language)
+            ?? Options.FirstOrDefault(option => option.code == environmentLanguage)
+            ?? Options.FirstOrDefault(option => option.resourceLanguage.Equals(culture.Name, StringComparison.OrdinalIgnoreCase))
+            ?? Options.FirstOrDefault(option => option.code == culture.TwoLetterISOLanguageName);
+        SetLanguage(option?.code ?? "en");
+    }
+
     private static void SetLanguage(string language)
     {
         var option = Options.FirstOrDefault(option => option.code == language) ?? Options.First(option => option.code == "zh-CN");

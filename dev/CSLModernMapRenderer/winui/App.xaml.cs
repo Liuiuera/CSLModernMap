@@ -13,8 +13,26 @@ public partial class App : Application
         InitializeComponent();
     }
 
-    protected override async void OnLaunched(LaunchActivatedEventArgs args) =>
-        ShowWindow(await CreateMainWindowAsync(Environment.GetCommandLineArgs().Skip(1).ToArray()));
+    protected override async void OnLaunched(LaunchActivatedEventArgs args)
+    {
+        var arguments = Environment.GetCommandLineArgs().Skip(1).ToArray();
+        StartupGamePrompt? prompt = null;
+        if (GameProcess.IsRunning())
+        {
+            UiLanguage.ConfigureStartup();
+            prompt = new StartupGamePrompt();
+            if (!await prompt.WaitAsync()) return;
+        }
+
+        var window = await CreateMainWindowAsync(arguments);
+        if (prompt?.IsClosed == true)
+        {
+            await window.DiscardBeforeActivationAsync();
+            return;
+        }
+        ShowWindow(window);
+        prompt?.Close();
+    }
 
     internal static async Task<MainWindow> CreateMainWindowAsync(string[] arguments, bool showLanguageNotice = false)
     {
