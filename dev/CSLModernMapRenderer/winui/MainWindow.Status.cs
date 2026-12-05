@@ -35,7 +35,13 @@ public sealed partial class MainWindow
         MapOverlayDetail.Text = detail;
         MapOverlayDetail.Visibility = string.IsNullOrWhiteSpace(detail) ? Visibility.Collapsed : Visibility.Visible;
         var step = string.IsNullOrWhiteSpace(detail) ? _mapTask.Title : detail;
-        StatusText.Text = cityLoading
+        var layerRefreshing = _layerRefreshes > 0 ||
+            _compatibilityPreview && _compatibilityLayerRefresh && _compatibilityRequestId is not null ||
+            _cityArtworkUpdating && _cityArtworkOperation?.LayerRefresh == true;
+        var layerWaiting = _layerDelay is not null;
+        StatusText.Text = layerRefreshing || layerWaiting
+            ? UiLanguage.Text(layerRefreshing ? "Layers_Refreshing" : "Layers_WaitingToRefresh")
+            : cityLoading
             ? cityTitle + " · " + detail
             : _cityArtworkExporting ? UiLanguage.Text("Artwork_Export") + "…"
             : _mapTask.Active
@@ -46,7 +52,7 @@ public sealed partial class MainWindow
                 : _buildingListLoading ? UiLanguage.Text("BuildingList_Open") + " · " + UiLanguage.Text("MapTaskState_Status_D04FCBDA73") : _mapTask.Status;
         PreviewLoadingNotice.Message = detail
             + (!cityLoading && _mapTask.Percent is { } loadingPercent ? $"（{loadingPercent:0}%）" : "");
-        StatusSpinner.IsActive = _mapTask.Active || _buildingListLoading || cityLoading || _cityArtworkExporting;
+        StatusSpinner.IsActive = layerRefreshing || _mapTask.Active || _buildingListLoading || cityLoading || _cityArtworkExporting;
         StatusSpinner.Visibility = StatusSpinner.IsActive ? Visibility.Visible : Visibility.Collapsed;
         PreviewLoadingNotice.IsOpen = cityLoading && !cityPreparing || _mapTask.Active && _mapTask.Background;
         PreviewLoadingNotice.Title = cityLoading ? cityTitle : UiLanguage.Text("MainWindow_Status_ApplyMapTaskState_75306678A9");

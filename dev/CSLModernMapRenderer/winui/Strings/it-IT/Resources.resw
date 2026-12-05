@@ -4761,4 +4761,10 @@ Codex di Shao Tang, dessert d'erba</value>
   <data name="Poi_PreviewScope" xml:space="preserve"><value>Si applica all’anteprima interattiva, all’anteprima immagine in modalità compatibilità e alle mappe HTML di questa vista. La visualizzazione dei luoghi nei PNG si imposta nella finestra di esportazione.</value></data>
   <data name="Poi_PngScope" xml:space="preserve"><value>Usato per le esportazioni PNG di questa vista e per inizializzare le nuove bozze.</value></data>
   <data name="Poi_DraftScope" xml:space="preserve"><value>Applica per ricalcolare il layout di questa bozza.</value></data>
+  <data name="Layers_WaitingToRefresh" xml:space="preserve">
+    <value>In attesa di aggiornare i livelli</value>
+  </data>
+  <data name="Layers_Refreshing" xml:space="preserve">
+    <value>Aggiornamento dei livelli</value>
+  </data>
 </root>

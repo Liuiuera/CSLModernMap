@@ -52,10 +52,7 @@ public sealed partial class MainWindow
 
     private bool LabelChildEnabled(string key) => key switch
     {
-        "facility_icon_text" => _snapshot.GetProperty("poiVisibility").GetProperty("icons").GetProperty("facility").GetBoolean(),
-        "ordinary_icon_text" => _snapshot.GetProperty("poiVisibility").GetProperty("icons").GetProperty("ordinary").GetBoolean(),
-        "transit_icon_text" => _snapshot.GetProperty("poiVisibility").GetProperty("icons").GetProperty("transit").GetBoolean(),
-        "area_icon_text" => _snapshot.GetProperty("poiVisibility").GetProperty("icons").GetProperty("area").GetBoolean(),
+        "facility_icon_text" or "ordinary_icon_text" or "transit_icon_text" or "area_icon_text" => LabelChildVisible(key[..^5]),
         "area_icon" or "facility_icon" or "ordinary_icon" or "transit_icon" => true,
         _ => LayerVisible("label"),
     };
@@ -115,14 +112,14 @@ public sealed partial class MainWindow
         foreach (var child in LabelChildren)
         {
             if (!_labelChildButtons.TryGetValue(child.Key, out var button)) continue;
-            button.IsChecked = _snapshot.GetProperty("labelChildren").GetProperty(child.Key).GetBoolean();
+            button.IsChecked = LabelChildVisible(child.Key);
             button.IsEnabled = _documentEnabled && _context == "map" && LabelChildEnabled(child.Key);
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, child.Title +
                 (button.IsChecked == true ? UiLanguage.Text("MainWindow_Layers_RefreshLayerBindings_645432A5BF") : UiLanguage.Text("MainWindow_Layers_RefreshLayerBindings_96E5815C15")));
         }
         foreach (var (key, button) in _gameNamesButtons)
         {
-            button.IsChecked = _snapshot.GetProperty("fields").GetProperty(key).GetBoolean();
+            button.IsChecked = key == "road.game_names" ? LabelChildVisible(key) : _snapshot.GetProperty("fields").GetProperty(key).GetBoolean();
             button.IsEnabled = _documentEnabled && _context == "map" && LayerVisible("label");
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button,
                 button.Label + (button.IsChecked == true ? UiLanguage.Text("MainWindow_Layers_RefreshLayerBindings_645432A5BF") : UiLanguage.Text("MainWindow_Layers_RefreshLayerBindings_96E5815C15")));
@@ -137,7 +134,7 @@ public sealed partial class MainWindow
         ApplyRibbonColors();
     }
 
-    private Task QueueLayerActionAsync(Func<Task> write, Func<bool> current, int? previewInstance = null)
+    private Task QueueLayerActionAsync(Func<Task> write, Func<bool> current)
     {
         var previous = _layerWriteTail;
         async Task Execute()
@@ -147,8 +144,8 @@ public sealed partial class MainWindow
             await RunAsync(async () =>
             {
                 try { await write(); }
-                finally { if (current()) await RefreshSnapshotCoreAsync(previewInstance); }
-            }, previewInstance);
+                finally { if (current()) await RefreshSnapshotAsync(); }
+            });
         }
         return _layerWriteTail = Execute();
     }
@@ -157,7 +154,7 @@ public sealed partial class MainWindow
     {
         if (!IsCurrent(binding) || binding.Syncing || !binding.Control.IsEnabled) return;
         binding.PendingWrites++;
-        try { await QueueLayerActionAsync(write, () => IsCurrent(binding)); }
+        try { await QueueLayerActionAsync(write, () => !_closing && binding.Generation == _documentGeneration); }
         finally
         {
             binding.PendingWrites--;
@@ -165,23 +162,139 @@ public sealed partial class MainWindow
         }
     }
 
-    private bool TerrainLayerLocked => _snapshot.GetProperty("layers").GetProperty("satellite").GetBoolean();
+    private sealed record LayerIntent(bool Visible);
+    private readonly Dictionary<string, LayerIntent> _layerIntents = new();
+    private readonly List<string> _pendingLayerKeys = new();
+    private CancellationTokenSource? _layerDelay;
+    private int _layerRefreshes;
 
-    private bool LayerVisible(string layer) => (layer != "terrain" || !TerrainLayerLocked) &&
-        _snapshot.GetProperty("layers").GetProperty(layer).GetBoolean();
+    private readonly Dictionary<string, LayerIntent> _labelIntents = new();
+    private static readonly string[] LabelPoiGroups = ["transit", "facility", "ordinary", "area"];
+
+    private bool LabelChildVisible(string key) => _labelIntents.TryGetValue(key, out var intent) ? intent.Visible
+        : _snapshot.GetProperty(key == "road.game_names" ? "fields" : "labelChildren").GetProperty(key).GetBoolean();
+
+    private bool CanUpdateLabelVisibility => !_cityArtwork && !_compatibilityPreview && _viewerReady;
+
+    private void SendLabelVisibility()
+    {
+        if (!CanUpdateLabelVisibility || string.IsNullOrEmpty(_sceneId) || _context != "map") return;
+        SendViewer(new { type = "setLabelVisibility", sceneId = _sceneId, revision = _revision,
+            road = LabelChildVisible("road_text"), district = LabelChildVisible("district_text"),
+            gameNames = LabelChildVisible("road.game_names"),
+            icons = LabelPoiGroups.ToDictionary(group => group, group => LabelChildVisible(group + "_icon")),
+            names = LabelPoiGroups.ToDictionary(group => group, group => LabelChildVisible(group + "_icon_text")),
+        });
+    }
+
+    private bool SatelliteVisible => _snapshot.GetProperty("layers").GetProperty("satellite").GetBoolean();
+    private bool TerrainLayerLocked => SatelliteVisible || _layerIntents.GetValueOrDefault("satellite")?.Visible == true;
+
+    private bool LayerVisible(string layer) => (layer != "terrain" || !SatelliteVisible) &&
+        (_layerIntents.TryGetValue(layer, out var intent) ? intent.Visible
+            : _snapshot.GetProperty("layers").GetProperty(layer).GetBoolean());
+
+    private bool CanPaintLayerImmediately(string layer) => !_cityArtwork && !_compatibilityPreview &&
+        layer is not ("satellite" or "label" or "poi" or "traffic");
+
+    private async Task QueueLayerVisibilityAsync(string layer, bool visible)
+    {
+        if (layer == "terrain" && TerrainLayerLocked) { SendPreviewUiState(); return; }
+        var generation = _documentGeneration;
+        _layerIntents[layer] = new LayerIntent(visible);
+        _layerButtons[layer].IsChecked = visible;
+        if (CanPaintLayerImmediately(layer) && !string.IsNullOrEmpty(_sceneId))
+            SendViewer(LayerVisibilityCommand.Create(layer, visible, _sceneId, _revision));
+        RefreshLayerBindings();
+        _pendingLayerKeys.Remove(layer);
+        _pendingLayerKeys.Add(layer);
+        _layerDelay?.Cancel();
+        using var delay = new CancellationTokenSource();
+        _layerDelay = delay;
+        SendPreviewUiState();
+        ApplyMapTaskState();
+        try
+        {
+            await Task.Delay(250, delay.Token);
+        }
+        catch (OperationCanceledException) when (delay.IsCancellationRequested) { return; }
+        if (!ReferenceEquals(_layerDelay, delay)) return;
+        _layerDelay = null;
+        await StartLayerRefreshAsync(generation);
+    }
+
+    private async Task StartLayerRefreshAsync(int generation)
+    {
+        bool Current() => !_closing && generation == _documentGeneration && _context == "map";
+        var batch = _pendingLayerKeys.Select(key => (Key: key, Intent: _layerIntents[key])).ToArray();
+        _pendingLayerKeys.Clear();
+        _layerRefreshes++;
+        ApplyMapTaskState();
+        try
+        {
+            await QueueLayerActionAsync(async () =>
+            {
+                var refresh = false;
+                foreach (var (key, intent) in batch)
+                {
+                    if (key == "terrain" && SatelliteVisible) continue;
+                    if (Current() && ReferenceEquals(_layerIntents.GetValueOrDefault(key), intent))
+                    {
+                        await SetLayerVisibleAsync(key, intent.Visible);
+                        // 卫星图层在切换时负责自己的图像更新。
+                        refresh = key != "satellite";
+                    }
+                }
+                if (Current() && refresh && (_cityArtwork || _compatibilityPreview))
+                    await RefreshLayerPreviewAsync();
+            }, Current);
+        }
+        finally
+        {
+            _layerRefreshes--;
+            foreach (var (key, intent) in batch)
+            {
+                if (!ReferenceEquals(_layerIntents.GetValueOrDefault(key), intent)) continue;
+                _layerIntents.Remove(key);
+                if (Current())
+                {
+                    var visible = LayerVisible(key);
+                    _layerButtons[key].IsChecked = visible;
+                    if (visible != intent.Visible && CanPaintLayerImmediately(key))
+                        SendViewer(LayerVisibilityCommand.Create(key, visible, _sceneId, _revision));
+                }
+            }
+            if (Current()) { SendPreviewUiState(); SendLabelVisibility(); RefreshLayerBindings(); }
+            if (!_closing) ApplyMapTaskState();
+        }
+    }
+
+    private Task RefreshLayerPreviewAsync() => RefreshLivePreviewAsync(layerRefresh: true);
+
+    private async Task FlushLayerWritesAsync()
+    {
+        do
+        {
+            if (_layerDelay is not null)
+            {
+                _layerDelay.Cancel();
+                _layerDelay = null;
+                await StartLayerRefreshAsync(_documentGeneration);
+            }
+            else await _layerWriteTail;
+        } while (_layerDelay is not null || !_layerWriteTail.IsCompleted);
+    }
     private bool FieldEnabled(string key)
     {
         if (!_snapshot.GetProperty("fieldDependencies").TryGetProperty(key, out var parents)) return true;
         return parents.EnumerateArray().All(parent => LayerVisible(parent.GetString()!));
     }
 
-    private async Task SetLayerVisibleAsync(string layer, bool enabled, int? previewInstance = null)
+    private async Task SetLayerVisibleAsync(string layer, bool enabled)
     {
         var generation = _documentGeneration;
-        bool Current() => !_closing && generation == _documentGeneration &&
-            (previewInstance is null || IsCurrentPreview(previewInstance.Value));
-        if (layer == "terrain" && TerrainLayerLocked) { SendPreviewUiState(); return; }
-        var showSatelliteGuidance = layer == "satellite" && enabled && !LayerVisible(layer);
+        bool Current() => !_closing && generation == _documentGeneration;
+        var showSatelliteGuidance = layer == "satellite" && enabled && !_snapshot.GetProperty("layers").GetProperty(layer).GetBoolean();
         if (layer == "satellite")
             BeginMapTask(MapTaskPhase.Loading, UiLanguage.Text("Satellite_Composing"), canCancel: false, waitForScene: false);
         try
@@ -204,11 +317,17 @@ public sealed partial class MainWindow
             if (!Current()) return;
             if (layer == "satellite")
             {
-                await RefreshSnapshotCoreAsync(previewInstance);
+                await RefreshSnapshotAsync();
                 if (!Current()) return;
-                foreach (var item in result.GetProperty("mapLayers").EnumerateObject())
-                    SendViewer(LayerVisibilityCommand.Create(item.Name, item.Value.GetBoolean(), _sceneId, _revision));
-                await RefreshLivePreviewAsync();
+                SendSatelliteLayerVisibility(result.GetProperty("mapLayers"));
+                await RefreshLayerPreviewAsync();
+            }
+            else if (!CanPaintLayerImmediately(layer))
+            {
+                var layers = result.GetProperty("mapLayers");
+                SendViewer(LayerVisibilityCommand.Create(layer, layers.GetProperty(layer).GetBoolean(), _sceneId, _revision));
+                if (layer == "label")
+                    SendViewer(LayerVisibilityCommand.Create("poi", layers.GetProperty("poi").GetBoolean(), _sceneId, _revision));
             }
         }
         finally
@@ -221,18 +340,7 @@ public sealed partial class MainWindow
                 ApplyMapTaskState();
             }
         }
-        if (layer == "satellite")
-        {
-            if (!Current()) return;
-            if (showSatelliteGuidance && Current()) await ShowSatelliteGuidanceAsync();
-            return;
-        }
-        SendViewer(LayerVisibilityCommand.Create(layer, enabled, _sceneId, _revision));
-        if (layer == "label")
-            SendViewer(LayerVisibilityCommand.Create("poi", enabled &&
-                _snapshot.GetProperty("poiVisibility").GetProperty("icons").EnumerateObject().Any(item => item.Value.GetBoolean()),
-                _sceneId, _revision));
-        if (_cityArtwork || _compatibilityPreview || layer is "label" or "poi") await RefreshLivePreviewAsync();
+        if (showSatelliteGuidance && Current()) await ShowSatelliteGuidanceAsync();
     }
 
     private void AddLayerVisibility(StackPanel panel, StackPanel scope, string layer)
@@ -243,8 +351,8 @@ public sealed partial class MainWindow
             () => layer != "terrain" || !TerrainLayerLocked);
         toggle.Toggled += async (_, _) =>
         {
-            var enabled = toggle.IsOn;
-            await CommitLayerBindingAsync(binding, () => SetLayerVisibleAsync(layer, enabled));
+            if (IsCurrent(binding) && !binding.Syncing && toggle.IsEnabled)
+                await QueueLayerVisibilityAsync(layer, toggle.IsOn);
         };
     }
 
@@ -265,13 +373,8 @@ public sealed partial class MainWindow
                 Size = RibbonItemSize.Medium };
             AddRibbonLabelCommand(button, async (_, _) =>
             {
-                var generation = _documentGeneration;
-                await QueueLayerActionAsync(async () =>
-                {
-                    if (!_documentEnabled || !LabelChildEnabled(child.Key)) return;
-                    var enabled = !_snapshot.GetProperty("labelChildren").GetProperty(child.Key).GetBoolean();
-                    await SetLabelChildAsync(child.Key, enabled);
-                }, () => !_closing && generation == _documentGeneration);
+                if (_documentEnabled && LabelChildEnabled(child.Key))
+                    await QueueLabelChildAsync(child.Key, !LabelChildVisible(child.Key));
             });
             group.Items.Add(button); _labelChildButtons[child.Key] = button;
             ToolTipService.SetToolTip(button, child.Key switch
@@ -280,7 +383,7 @@ public sealed partial class MainWindow
                 "transit_icon_text" => UiLanguage.Text("MainWindow_Layers_AddRibbonLabelChildren_530FC28542"),
                 _ => child.Title + UiLanguage.Text("MainWindow_Layers_AddRibbonLabelChildren_7D658F8419"),
             });
-            RegisterRibbonColors(button, button.Icon, "PRIMARY", selected: () => _snapshot.GetProperty("labelChildren").GetProperty(child.Key).GetBoolean());
+            RegisterRibbonColors(button, button.Icon, "PRIMARY", selected: () => LabelChildVisible(child.Key));
         }
         AddGameNamesButton(group, "road.game_names", UiLanguage.Text("TextIcons_RoadGameNames"));
         AddGameNamesButton(group, "poi.game_names", UiLanguage.Text("TextIcons_BuildingGameNames"));
@@ -325,7 +428,7 @@ public sealed partial class MainWindow
                     enabled = !_snapshot.GetProperty("showDecorativePois").GetBoolean(),
                     documentEpoch = _snapshot.GetProperty("documentEpoch").GetInt32(),
                 });
-                await RefreshLivePreviewAsync();
+                await RefreshLivePreviewAsync(layerRefresh: true);
             }, () => !_closing && generation == _documentGeneration);
         });
         RegisterRibbonColors(button, button.Icon, "PRIMARY", selected: () =>
@@ -341,6 +444,11 @@ public sealed partial class MainWindow
         ToolTipService.SetToolTip(button, title);
         AddRibbonLabelCommand(button, async (_, _) =>
         {
+            if (key == "road.game_names")
+            {
+                if (_documentEnabled) await QueueLabelChildAsync(key, !LabelChildVisible(key));
+                return;
+            }
             var generation = _documentGeneration;
             await QueueLayerActionAsync(async () =>
             {
@@ -349,15 +457,33 @@ public sealed partial class MainWindow
             }, () => !_closing && generation == _documentGeneration);
         });
         RegisterRibbonColors(button, button.Icon, "PRIMARY", selected: () =>
-            _snapshot.GetProperty("fields").GetProperty(key).GetBoolean());
+            key == "road.game_names" ? LabelChildVisible(key) : _snapshot.GetProperty("fields").GetProperty(key).GetBoolean());
     }
 
-    private async Task SetLabelChildAsync(string key, bool enabled)
+    private async Task QueueLabelChildAsync(string key, bool enabled)
     {
-        var result = await _engine.RequestAsync("setLabelChild", new { key, enabled,
-            documentEpoch = _snapshot.GetProperty("documentEpoch").GetInt32() });
-        SendViewer(LayerVisibilityCommand.Create("poi", result.GetProperty("poiVisible").GetBoolean(), _sceneId, _revision));
-        await RefreshLivePreviewAsync();
+        var generation = _documentGeneration;
+        bool Current() => !_closing && generation == _documentGeneration && _context == "map";
+        var intent = _labelIntents[key] = new LayerIntent(enabled);
+        RefreshLayerBindings();
+        SendLabelVisibility();
+        try
+        {
+            await QueueLayerActionAsync(async () =>
+            {
+                if (key == "road.game_names")
+                    await _engine.RequestAsync("setField", new { key, value = enabled });
+                else
+                    await _engine.RequestAsync("setLabelChild", new { key, enabled,
+                        documentEpoch = _snapshot.GetProperty("documentEpoch").GetInt32() });
+                if (Current() && !CanUpdateLabelVisibility) await RefreshLivePreviewAsync(layerRefresh: true);
+            }, Current);
+        }
+        finally
+        {
+            if (ReferenceEquals(_labelIntents.GetValueOrDefault(key), intent)) _labelIntents.Remove(key);
+            if (Current()) { SendLabelVisibility(); RefreshLayerBindings(); }
+        }
     }
 
     private void AddLabelChild(StackPanel panel, StackPanel scope, string key)
@@ -366,12 +492,12 @@ public sealed partial class MainWindow
         var toggle = AppearanceControls.Toggle(child.Title);
         panel.Children.Add(toggle);
         var binding = BindLayerControl("child:" + key, toggle, scope,
-            () => toggle.IsOn = _snapshot.GetProperty("labelChildren").GetProperty(key).GetBoolean(),
+            () => toggle.IsOn = LabelChildVisible(key),
             () => LabelChildEnabled(key));
         toggle.Toggled += async (_, _) =>
         {
-            var enabled = toggle.IsOn;
-            await CommitLayerBindingAsync(binding, () => SetLabelChildAsync(key, enabled));
+            if (IsCurrent(binding) && !binding.Syncing && toggle.IsEnabled)
+                await QueueLabelChildAsync(key, toggle.IsOn);
         };
     }
 
@@ -553,16 +679,11 @@ public sealed partial class MainWindow
             var toggle = AppearanceControls.Toggle(type.GetProperty("label").GetString()!);
             body.Children.Add(toggle);
             var binding = BindLayerControl("transit:" + key, toggle, scope,
-                () => toggle.IsOn = _snapshot.GetProperty("mapTransitTypes").EnumerateArray().Any(item => item.GetString() == key));
+                () => toggle.IsOn = ContextOptions(false).GetProperty("types").EnumerateArray().Any(item => item.GetString() == key));
             toggle.Toggled += async (_, _) =>
             {
-                var enabled = toggle.IsOn;
-                await CommitLayerBindingAsync(binding, async () =>
-                {
-                    await _engine.RequestAsync("setTransitType", new { key, enabled });
-                    if (_compatibilityPreview) QueueCompatibilityPreview();
-                    await ApplyContextAsync();
-                });
+                if (IsCurrent(binding) && !binding.Syncing && toggle.IsEnabled)
+                    await SetTransitTypeAsync(key, toggle.IsOn);
             };
         }
     }
@@ -595,22 +716,20 @@ public sealed partial class MainWindow
         }
         else if (kind == "number" && Value().ValueKind is JsonValueKind.Number or JsonValueKind.Object)
         {
-            double Baseline(JsonElement value) => value.GetDouble();
             var number = new NumberBox { Header = label, Minimum = field.GetProperty("low").GetDouble(),
                 Maximum = field.GetProperty("high").GetDouble(), SmallChange = .1,
                 SpinButtonPlacementMode = NumberBoxSpinButtonPlacementMode.Compact };
             panel.Children.Add(number);
             if (key.EndsWith(".footprint_scale", StringComparison.Ordinal))
                 panel.Children.Add(new TextBlock { Text = field.GetProperty("description").GetString(), TextWrapping = TextWrapping.Wrap, FontSize = 12 });
-            var saved = double.NaN;
             var binding = BindLayerControl(key, number, scope, () =>
             {
-                saved = Baseline(Value()); number.Minimum = Math.Min(field.GetProperty("low").GetDouble(), saved);
+                var saved = Value().GetDouble(); number.Minimum = Math.Min(field.GetProperty("low").GetDouble(), saved);
                 number.Maximum = Math.Max(field.GetProperty("high").GetDouble(), saved); number.Value = saved;
             }, () => FieldEnabled(key));
             number.LostFocus += async (_, _) =>
             {
-                if (number.Value == saved || !IsCurrent(binding)) return;
+                if (!IsCurrent(binding)) return;
                 if (!double.IsFinite(number.Value)) { SetError(label + UiLanguage.Text("MainWindow_Layers_AddLayerField_6A2DEA0DF7")); return; }
                 var value = number.Value;
                 await Commit(binding, value);
@@ -663,12 +782,12 @@ public sealed partial class MainWindow
         }
         else
         {
-            var box = new TextBox { Header = label }; panel.Children.Add(box); var saved = "";
-            var binding = BindLayerControl(key, box, scope, () => box.Text = saved =
+            var box = new TextBox { Header = label }; panel.Children.Add(box);
+            var binding = BindLayerControl(key, box, scope, () => box.Text =
                 Value().ValueKind == JsonValueKind.String ? Value().GetString() ?? "" : Value().GetRawText(), () => FieldEnabled(key));
             box.LostFocus += async (_, _) =>
             {
-                if (!IsCurrent(binding) || box.Text == saved) return;
+                if (!IsCurrent(binding)) return;
                 object value = box.Text;
                 if (Value().ValueKind is JsonValueKind.Object or JsonValueKind.Array)
                 {

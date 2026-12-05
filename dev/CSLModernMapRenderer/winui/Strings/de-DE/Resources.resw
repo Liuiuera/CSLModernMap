@@ -4761,4 +4761,10 @@ Stadtkarten, ÖPNV-Karten und Metropläne.
   <data name="Poi_PreviewScope" xml:space="preserve"><value>Gilt für die interaktive Vorschau, die Kompatibilitäts-Bildvorschau und HTML-Karten dieser Ansicht. Die Ortsanzeige für PNG wird im Exportfenster eingestellt.</value></data>
   <data name="Poi_PngScope" xml:space="preserve"><value>Gilt für PNG-Exporte dieser Ansicht und als Vorgabe für neue Entwürfe.</value></data>
   <data name="Poi_DraftScope" xml:space="preserve"><value>Anwenden, um diesen Entwurf neu anzuordnen.</value></data>
+  <data name="Layers_WaitingToRefresh" xml:space="preserve">
+    <value>Warten auf Ebenenaktualisierung</value>
+  </data>
+  <data name="Layers_Refreshing" xml:space="preserve">
+    <value>Ebenen werden aktualisiert</value>
+  </data>
 </root>

@@ -4761,4 +4761,10 @@ Shaotang Shaoxiancao Codex</value>
   <data name="Poi_PreviewScope" xml:space="preserve"><value>Применяется к интерактивному предпросмотру, предпросмотру изображения в режиме совместимости и HTML-картам этого вида. Отображение мест в PNG настраивается в окне экспорта.</value></data>
   <data name="Poi_PngScope" xml:space="preserve"><value>Используется для экспорта PNG в этом виде и как начальные настройки новых эскизов.</value></data>
   <data name="Poi_DraftScope" xml:space="preserve"><value>Примените изменения, чтобы обновить компоновку этого эскиза.</value></data>
+  <data name="Layers_WaitingToRefresh" xml:space="preserve">
+    <value>Ожидание обновления слоёв</value>
+  </data>
+  <data name="Layers_Refreshing" xml:space="preserve">
+    <value>Обновление слоёв</value>
+  </data>
 </root>

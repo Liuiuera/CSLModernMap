@@ -691,6 +691,63 @@ class EngineServer:
         # A pending revert also has to be visible before the next layout starts.
         self._city_draft['job']['opts'][key] = copy.deepcopy(value)
 
+    def _transit_line_ids(self, raw_ids, metro):
+        if raw_ids is None:
+            return None
+        if not isinstance(raw_ids, list):
+            raise ValueError("lineIds must be an array or null")
+        ids = {int(value) for value in raw_ids}
+        if metro and not ids:
+            raise ValueError(i18n.tr('ui.winui_engine.dispatch.9c2202a4e4'))
+        if ids and not ids <= {int(line["id"]) for line in self.backend.transit_line_catalog()}:
+            raise ValueError("unknown transit line id")
+        return sorted(ids)
+
+    @staticmethod
+    def _reset_metro_options(options):
+        from .view_settings import default_view_settings, view_options
+        defaults = view_options(default_view_settings()["metro"], True)
+        for key in ("merge_enabled", "merge_range", "spacing", "schematic_water",
+                    "water_smoothing", "facilities_enabled", "schematic_options"):
+            options[key] = defaults[key]
+
+    def _set_transit_settings(self, params):
+        self._require_document_epoch(params)
+        context = params["context"]
+        draft = params.get("draft", False)
+        if context not in {"map", "transit", "metro"} or (draft and context != "transit"):
+            raise ValueError("Invalid transit settings context")
+        metro = context == "metro"
+        options = (self._draft_transit_options() if draft else self.backend.map_transit_options()
+                   if context == "map" else self.metro_options() if metro else self.transit_options())
+        changes = {}
+        for edit in params["edits"]:
+            key, value = edit["key"], edit["value"]
+            if key == "reset" and metro:
+                self._reset_metro_options(options)
+                continue
+            if key == "types":
+                types = dict(TRANSIT_TYPES)
+                if not isinstance(value, list) or any(name not in types for name in value):
+                    raise ValueError("Unknown transit type selection")
+                value = [name for name in types if name in value]
+            elif key == "line_ids":
+                value = self._transit_line_ids(value, metro)
+            else:
+                if edit.get("child") is not None:
+                    value = {**options[key], edit["child"]: value}
+                validate_option(options, key, value)
+            changes[key] = options[key] = value
+
+        if draft:
+            for key, value in changes.items():
+                self._stage_transit_option(key, value)
+        elif context == "map":
+            self.backend.update_map_transit_options(changes)
+        else:
+            self.backend.update_transit_options(metro, options)
+        return self.snapshot()
+
     def metro_options(self) -> dict:
         return self.backend.transit_options(True)
 
@@ -2375,15 +2432,7 @@ class EngineServer:
             if "documentEpoch" in params:
                 self._require_document_epoch(params)
             metro = bool(params.get("metro", False))
-            known = {int(line["id"]) for line in backend.transit_line_catalog()}
-            raw_ids = params.get("lineIds")
-            if raw_ids is not None and not isinstance(raw_ids, list):
-                raise ValueError("lineIds must be an array or null")
-            ids = None if raw_ids is None else sorted({int(value) for value in raw_ids})
-            if metro and ids == []:
-                raise ValueError(i18n.tr('ui.winui_engine.dispatch.9c2202a4e4'))
-            if ids is not None and not set(ids) <= known:
-                raise ValueError("unknown transit line id")
+            ids = self._transit_line_ids(params.get("lineIds"), metro)
             if params.get("draft"):
                 self._draft_transit_options()
                 self._stage_transit_option("line_ids", ids)
@@ -2636,6 +2685,8 @@ class EngineServer:
             else:
                 backend.set_poi_category_enabled(target, enabled)
             return {"enabled": enabled, "poiVisible": backend.map_layer_visibility()["poi"]}
+        if method == "setTransitSettings":
+            return self._set_transit_settings(params)
         if method == "setTransitType":
             key = str(params["key"])
             enabled = bool(params["enabled"])
@@ -2667,12 +2718,8 @@ class EngineServer:
             metro = bool(params.get("metro", False))
             return option_schema(self.metro_options() if metro else backend.map_transit_options() if params.get("map") else self.transit_options())
         if method == "resetMetroGenerationOptions":
-            from .view_settings import default_view_settings, view_options
-            defaults = view_options(default_view_settings()["metro"], True)
             options = self.metro_options()
-            for key in ("merge_enabled", "merge_range", "spacing", "schematic_water",
-                        "water_smoothing", "facilities_enabled", "schematic_options"):
-                options[key] = defaults[key]
+            self._reset_metro_options(options)
             backend.update_transit_options(True, options)
             return {"options": self.metro_options()}
         if method == "setTransitOption":

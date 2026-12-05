@@ -4761,4 +4761,10 @@ Mapa de la ciudad, mapa de transporte público y esquema de metro.
   <data name="Poi_PreviewScope" xml:space="preserve"><value>Se aplica a la vista previa interactiva, la vista previa de imagen en modo de compatibilidad y los mapas HTML de esta vista. La visualización de lugares en PNG se configura en la ventana de exportación.</value></data>
   <data name="Poi_PngScope" xml:space="preserve"><value>Se usa en las exportaciones PNG de esta vista y como base para nuevos borradores.</value></data>
   <data name="Poi_DraftScope" xml:space="preserve"><value>Aplica los cambios para recalcular el diseño de este borrador.</value></data>
+  <data name="Layers_WaitingToRefresh" xml:space="preserve">
+    <value>Esperando para actualizar las capas</value>
+  </data>
+  <data name="Layers_Refreshing" xml:space="preserve">
+    <value>Actualizando capas</value>
+  </data>
 </root>

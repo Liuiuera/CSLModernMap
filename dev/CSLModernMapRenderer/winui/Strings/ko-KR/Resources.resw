@@ -4761,4 +4761,10 @@ Esc  현재 작업 취소</value>
   <data name="Poi_PreviewScope" xml:space="preserve"><value>현재 보기의 대화형 미리보기, 호환 모드 이미지 미리보기 및 HTML 지도에 적용됩니다. PNG의 장소 표시는 내보내기 창에서 설정하세요.</value></data>
   <data name="Poi_PngScope" xml:space="preserve"><value>이 보기의 PNG 내보내기와 새 초안의 초기 설정에 사용됩니다.</value></data>
   <data name="Poi_DraftScope" xml:space="preserve"><value>적용하면 현재 초안을 다시 배치합니다.</value></data>
+  <data name="Layers_WaitingToRefresh" xml:space="preserve">
+    <value>레이어 새로 고침 대기 중</value>
+  </data>
+  <data name="Layers_Refreshing" xml:space="preserve">
+    <value>레이어 새로 고치는 중</value>
+  </data>
 </root>

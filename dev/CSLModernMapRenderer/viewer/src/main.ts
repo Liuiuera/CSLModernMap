@@ -88,7 +88,8 @@ type PreviewCommand = { type: string; sceneId?: string; revision?: number; manif
   featureId?: string; selection?: any; locate?: boolean; data?: GeoJSON.FeatureCollection;
   layers?: Record<string, boolean>; symbolLayers?: Record<string, boolean>;
   enabled?: boolean; rotationEnabled?: boolean; guideAvailable?: boolean; pendingLayers?: string[]; lockedLayers?: string[];
-  immersive?: boolean };
+  immersive?: boolean; road?: boolean; district?: boolean; gameNames?: boolean;
+  icons?: Record<string, boolean>; names?: Record<string, boolean> };
 // 单文件导出：整份场景内联数据的结构（与 web_export_v2.py 的 payload 对应）
 type EmbeddedPayload = {
   manifest: SceneManifest;
@@ -313,8 +314,10 @@ navigation.onRideSegmentsOnlyChanged = (route, stations) => {
 };
 preview3d.onToggle = enabled => navigation.simulation.set3DEnabled(enabled);
 let quickLayersEnabled = EMBEDDED;
-let lockedQuickLayers: string[] = [];
 let quickSymbolLayers: Record<string, boolean> | undefined;
+let quickLayerState: Record<string, boolean> | undefined;
+let pendingQuickLayers = new Set<string>();
+let lockedQuickLayers: string[] = [];
 let immersive = false;
 let lineInspectionFocus = false;
 const previewControls = new PreviewControls(navigation, feature => {
@@ -322,8 +325,13 @@ const previewControls = new PreviewControls(navigation, feature => {
   setFeatureHighlight('search-selection', feature);
 }, (layer, visible) => {
   if (EMBEDDED) {
-    void setLayerVisibility(layer, visible).catch(error => reportError(error, undefined, false)).finally(() => updateQuickLayers(true));
-  } else postEvent('requestLayerVisibility', {layer, visible});
+    void setLayerVisibility(layer, visible).catch(error => reportError(error, undefined, false)).finally(() => updateQuickLayers());
+  } else {
+    quickLayerState = {...quickLayerState, [layer]: visible};
+    pendingQuickLayers.add(layer);
+    updateQuickLayers();
+    postEvent('requestLayerVisibility', {layer, visible});
+  }
 }, (mode, visible) => {
   const hidden = hiddenMapTransitModes[contextMode];
   if (visible) hidden.delete(mode); else hidden.add(mode);
@@ -357,7 +365,7 @@ const sourceGroups: Record<string, string[]> = {
   metro: ['transit', 'stations'], transit: ['transit', 'stations'], poi_area: ['buildings'],
   label: ['labels'], poi: ['pois', 'transitViewPois'], district: ['districts'], zone: ['zones'], procedural_objects: ['proceduralObjects'],
 };
-function updateQuickLayers(settled = false, pending?: string[]): void {
+function updateQuickLayers(): void {
   if (!currentManifest) return;
   const sources = currentManifest.sources;
   const available = new Set<string>(['label', 'watermark']);
@@ -370,8 +378,8 @@ function updateQuickLayers(settled = false, pending?: string[]): void {
     available.delete('label');
     for (const key of ['poi_text', 'road_text', 'district_text']) available.add(key);
   }
-  const layers = {...currentManifest.layers, ...quickSymbolLayers};
-  previewControls.setLayers(layers, available, quickLayersEnabled, settled, pending, lockedQuickLayers);
+  const layers = {...currentManifest.layers, ...quickLayerState, ...quickSymbolLayers};
+  previewControls.setLayers(layers, available, quickLayersEnabled, pendingQuickLayers, lockedQuickLayers);
   const parent = contextMode === 'transit' ? 'transit' : 'metro';
   const modes = new Set(contextTransitLines().map(line => String(line.properties.kind ?? '').toUpperCase()).filter(Boolean));
   previewControls.setMapTransitModes(modes, hiddenMapTransitModes[contextMode],
@@ -673,6 +681,30 @@ function transitViewPoiFilter(): ExpressionSpecification {
 function updatePoiFilters(): void {
   for (const [id, filter] of [['pois', poiFilter()], ['transit-pois', transitPoiFilter()],
     ['tv-poi', transitViewPoiFilter()]] as const) if (map.getLayer(id)) map.setFilter(id, filter);
+}
+
+function updateLabelVisibility({road, district, gameNames, icons, names}: PreviewCommand): void {
+  if (!currentTheme || !currentManifest || !icons || !names) return;
+  const label = token('label');
+  const previous = label.visibility ?? {};
+  if (previous.road !== road || previous.district !== district || previous.gameNames !== gameNames) {
+    label.visibility = {...previous, road, district, gameNames};
+    updateBaseTextVisibility();
+  }
+  const poi = token('poiVisibility');
+  const poiVisible = currentManifest.layers.label !== false && Object.values(icons).some(Boolean);
+  if (poiVisible === currentManifest.layers.poi && JSON.stringify(icons) === JSON.stringify(poi.icons)
+      && JSON.stringify(names) === JSON.stringify(poi.names)) return;
+  currentTheme.poiVisibility = {icons, names};
+  currentManifest.layers.poi = poiVisible;
+  for (const id of ['pois', 'transit-pois']) if (map.getLayer(id))
+    map.setLayoutProperty(id, 'visibility', poiVisible && (id === 'pois' || !showsTransportOverlay()) ? 'visible' : 'none');
+  updatePoiFilters();
+  labelLayoutKey = '';
+  window.clearTimeout(labelTimer);
+  labelTimer = 0;
+  labelDirty = true;
+  map.triggerRepaint();
 }
 function updateTransitViewLayout(): void {
   const stationSource = map.getSource('transit-view-stations') as maplibregl.GeoJSONSource | undefined;
@@ -1904,14 +1936,20 @@ function addBaseTextLayers(): void {
   }
   updateBaseTextLayers();
 }
-function updateBaseTextLayers(): void {
+function updateBaseTextVisibility(): void {
   const visibility = token('label').visibility ?? {};
-  for (const {id, scope, labelType} of baseTextLayers) {
+  for (const {id, scope} of baseTextLayers) {
     if (!map.getLayer(id)) continue;
     const enabled = contextMode === 'map' && currentManifest?.layers.label !== false
       && visibility[scope] !== false;
     map.setLayoutProperty(id, 'visibility', enabled ? 'visible' : 'none');
     map.setFilter(id, baseTextFilter(scope));
+  }
+}
+function updateBaseTextLayers(): void {
+  updateBaseTextVisibility();
+  for (const {id, labelType} of baseTextLayers) {
+    if (!map.getLayer(id)) continue;
     map.setLayoutProperty(id, 'text-font', nativeTextFont(labelType));
     map.setLayoutProperty(id, 'text-size', nativeTextSize(labelType));
     map.setLayoutProperty(id, 'symbol-spacing', Number(token('baseText').road_repeat ?? 320));
@@ -2474,7 +2512,7 @@ async function loadScene(provider: ResourceProvider, requestedRevision: number,
     hiddenMapTransitModes.map.clear(); hiddenMapTransitModes.transit.clear();
     ++focusAnimationGeneration; map.stop(); navigation.simulation.stop();
     clearWorldSelection(false); clearInspectorSelection(false); clearScene(); sourceData = {};
-    lockedQuickLayers = [];
+    quickLayerState = undefined; pendingQuickLayers.clear(); lockedQuickLayers = [];
     for (const id of registeredIcons) if (map.hasImage(id)) map.removeImage(id);
     registeredIcons.clear(); appliedSources.clear(); previewControls.setSearchIcons(new Map());
   }
@@ -2519,7 +2557,7 @@ async function loadScene(provider: ResourceProvider, requestedRevision: number,
       if (!current()) return;
       try {
         applyContextStyling(); applyRenderStack();
-        previewControls.rebuild(sourceData, true); updateQuickLayers(true);
+        previewControls.rebuild(sourceData, true); updateQuickLayers();
         updateRoadWarning(); scheduleLabels();
         if (preserveArtwork && artworkView.active) artworkView.refreshBase();
       } catch (error) { warn(error); }
@@ -2717,7 +2755,7 @@ async function dispatch(command: PreviewCommand): Promise<void> {
       (command.sceneId !== currentSceneId || command.revision !== currentRevision)) { outcome = 'stale'; return; }
   if (command.type !== 'loadScene' && artworkView.active &&
       !['setUiAppearance', 'setLanguage', 'setPreviewQuality', 'showHint', 'setPreviewUiState',
-        'applyTheme', 'applyRoadTheme', 'setLayerVisibility', 'setRoadVisibility', 'setOutputRotation', 'setContextMode',
+        'applyTheme', 'applyRoadTheme', 'setLayerVisibility', 'setLabelVisibility', 'setRoadVisibility', 'setOutputRotation', 'setContextMode',
         'beginSelection', 'clearSelection', 'setSelection', 'clearObjectSelection', 'restoreObjectSelection',
         'locateObject', 'selectCatalogBuilding', 'setBuildingHighlight', 'showMapInteractionGuide'].includes(command.type)) artworkView.leave();
   if (['setZoomPreset', 'fitBounds', 'fitGeoBounds',
@@ -2756,7 +2794,11 @@ async function dispatch(command: PreviewCommand): Promise<void> {
       applyTheme({ ...(currentTheme ?? {}), road: command.theme as RoadTheme } as FullTheme);
       artworkView.refreshBase();
     } break;
-    case 'setLayerVisibility': if (command.layer) await setLayerVisibility(command.layer, Boolean(command.visible)); break;
+    case 'setLayerVisibility': if (command.layer) {
+      if (quickLayerState) quickLayerState[command.layer] = Boolean(command.visible);
+      await setLayerVisibility(command.layer, Boolean(command.visible)); artworkView.keepOverlayLayersHidden();
+    } break;
+    case 'setLabelVisibility': updateLabelVisibility(command); break;
     case 'setContextMode':
       setContextMode(command.mode ?? 'map', command.options ?? {});
       artworkView.keepOverlayLayersHidden();
@@ -2787,13 +2829,14 @@ async function dispatch(command: PreviewCommand): Promise<void> {
         immersive = command.immersive;
         previewControls.setImmersive(immersive); navigation.setImmersive(immersive);
       }
-      if (currentManifest && command.layers) Object.assign(currentManifest.layers, command.layers);
+      if (command.layers) quickLayerState = {...quickLayerState, ...command.layers};
+      if (command.pendingLayers) pendingQuickLayers = new Set(command.pendingLayers);
       if (command.lockedLayers) lockedQuickLayers = command.lockedLayers;
       quickSymbolLayers = command.symbolLayers;
       if (typeof command.enabled === 'boolean') quickLayersEnabled = command.enabled;
       const rotationEnabled = command.rotationEnabled ?? command.enabled;
       if (typeof rotationEnabled === 'boolean') previewControls.setRotationAvailability(rotationEnabled);
-      updateQuickLayers(true, command.pendingLayers);
+      updateQuickLayers();
       previewControls.setGuideAvailable(command.guideAvailable !== false); break;
     case 'showMapInteractionGuide': previewControls.showGuide(true); break;
     case 'dispose': ++loadGeneration; artworkView.dispose(); releaseTraffic(); previewControls.dispose(); navigation.dispose(); cancelLabelLayout(); map.remove(); break;

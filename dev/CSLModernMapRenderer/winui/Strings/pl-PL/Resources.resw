@@ -4761,4 +4761,10 @@ Mapy miast, mapy transportu publicznego i schematy metra.
   <data name="Poi_PreviewScope" xml:space="preserve"><value>Dotyczy podglądu interaktywnego, podglądu obrazu w trybie zgodności i map HTML dla tego widoku. Wyświetlanie miejsc w PNG ustawia się w oknie eksportu.</value></data>
   <data name="Poi_PngScope" xml:space="preserve"><value>Ustawienia eksportu PNG w tym widoku i ustawienia początkowe nowych szkiców.</value></data>
   <data name="Poi_DraftScope" xml:space="preserve"><value>Zastosuj zmiany, aby przeliczyć układ tego szkicu.</value></data>
+  <data name="Layers_WaitingToRefresh" xml:space="preserve">
+    <value>Oczekiwanie na odświeżenie warstw</value>
+  </data>
+  <data name="Layers_Refreshing" xml:space="preserve">
+    <value>Odświeżanie warstw</value>
+  </data>
 </root>
