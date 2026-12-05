@@ -170,10 +170,11 @@ public sealed partial class MainWindow
     private bool LayerVisible(string layer) => _layerIntents.TryGetValue(layer, out var intent)
         ? intent.Visible : _snapshot.GetProperty("layers").GetProperty(layer).GetBoolean();
 
-    private async Task QueueLayerVisibilityAsync(string layer, bool visible)
+    private async Task QueueLayerVisibilityAsync(string layer, bool visible, int? previewInstance = null)
     {
         var generation = _documentGeneration;
-        bool Current() => !_closing && generation == _documentGeneration;
+        bool Current() => !_closing && generation == _documentGeneration &&
+            (previewInstance is null || IsCurrentPreview(previewInstance.Value));
         var direct = !_cityArtwork && !_compatibilityPreview && layer is not ("satellite" or "label" or "poi");
         var intent = _layerIntents[layer] = new LayerIntent(visible);
         if (direct) SendViewer(LayerVisibilityCommand.Create(layer, visible, _sceneId, _revision));
@@ -181,7 +182,7 @@ public sealed partial class MainWindow
         SendPreviewUiState();
         try
         {
-            await QueueLayerActionAsync(() => SetLayerVisibleAsync(layer, visible, direct), Current);
+            await QueueLayerActionAsync(() => SetLayerVisibleAsync(layer, visible, direct, Current), Current);
         }
         finally
         {
@@ -206,10 +207,9 @@ public sealed partial class MainWindow
         return parents.EnumerateArray().All(parent => LayerVisible(parent.GetString()!));
     }
 
-    private async Task SetLayerVisibleAsync(string layer, bool enabled, bool direct)
+    private async Task SetLayerVisibleAsync(string layer, bool enabled, bool direct, Func<bool> current)
     {
-        var generation = _documentGeneration;
-        bool Current() => generation == _documentGeneration && !_closing;
+        bool Current() => current();
         var showSatelliteGuidance = layer == "satellite" && enabled && !_snapshot.GetProperty("layers").GetProperty(layer).GetBoolean();
         if (layer == "satellite")
             BeginMapTask(MapTaskPhase.Loading, UiLanguage.Text("Satellite_Composing"), canCancel: false, waitForScene: false);
@@ -219,7 +219,17 @@ public sealed partial class MainWindow
             if (layer == "satellite" && enabled)
                 maxTextureSize = await SatelliteTextureLimitAsync();
             if (!Current()) return;
-            var result = await _engine.RequestAsync("setLayerVisibility", new { key = layer, enabled, maxTextureSize });
+            var documentEpoch = _snapshot.GetProperty("documentEpoch").GetInt32();
+            var result = await _engine.RequestAsync("setLayerVisibility", new
+            {
+                key = layer, enabled, maxTextureSize, documentEpoch, rememberSatelliteSettings = layer == "satellite" && enabled,
+            });
+            if (Current() && result.TryGetProperty("needsSatelliteExitChoice", out _))
+            {
+                var restore = await ConfirmSatelliteRestoreAsync();
+                if (!Current()) return;
+                result = await _engine.RequestAsync("setLayerVisibility", new { key = layer, enabled, documentEpoch, restoreSatellite = restore });
+            }
             if (!Current()) return;
             if (layer == "satellite")
             {

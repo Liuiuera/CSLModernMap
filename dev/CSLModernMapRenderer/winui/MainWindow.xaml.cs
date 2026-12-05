@@ -595,6 +595,7 @@ public sealed partial class MainWindow : Window
         bool webPreview = !_compatibilityPreview && (_viewerReady || _previewStarting || UserData.ReadAutoPreview(_ribbonLayoutDirectory));
         ++_documentGeneration;
         _layerIntents.Clear();
+        _satelliteGuidanceDialog?.Hide();
         _documentLoaded = false;
         OperationError.IsOpen = false;
         MapReadNotice.IsOpen = false;
@@ -855,13 +856,16 @@ public sealed partial class MainWindow : Window
             finally { _updatingOverview = false; }
             return;
         }
+        if (theme == "satellite" && previousTheme != theme &&
+            !_snapshot.GetProperty("layers").GetProperty("satellite").GetBoolean())
+        {
+            await ShowSatelliteGuidanceAsync(selectingTheme: true);
+            return;
+        }
         await _engine.RequestAsync("setTheme", new { theme });
         await RefreshLivePreviewAsync();
         await RefreshSnapshotAsync();
-        if (theme == "satellite" && previousTheme != "satellite" &&
-            _snapshot.GetProperty("theme").GetString() == "satellite")
-            await ShowSatelliteGuidanceAsync();
-        else if (theme != previousTheme)
+        if (theme != previousTheme && theme != "satellite")
             await ShowThemeUpdateAsync();
     }
 

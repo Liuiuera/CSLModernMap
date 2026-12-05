@@ -29,7 +29,7 @@ public sealed partial class MainWindow
         var visible = frame.GetProperty("visible").GetBoolean();
         if (!_layerButtons.ContainsKey(layer)) throw new InvalidDataException($"未知图层：{layer}");
         if (!_documentEnabled || _context != "map") { SendPreviewUiState(); return; }
-        await QueueLayerVisibilityAsync(layer, visible);
+        await QueueLayerVisibilityAsync(layer, visible, _previewInstance);
     }
 
     private async Task ApplyPresentedSceneStateAsync(string scene, int revision)
