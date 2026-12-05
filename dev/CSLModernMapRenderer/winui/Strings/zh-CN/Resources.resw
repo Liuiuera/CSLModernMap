@@ -4807,7 +4807,7 @@ Esc  取消当前任务</value>
   <data name="ExportChoice_EditHelp" xml:space="preserve"><value>先在草稿上调整地图，满意后再导出。</value></data>
   <data name="Workflow_Remember" xml:space="preserve"><value>记住我的选择</value></data>
   <data name="Workflow_Reset" xml:space="preserve"><value>重置主题编辑和导出方式</value></data>
-  <data name="Export_DraftSettingsHelp" xml:space="preserve"><value>如需调整范围、方向、元素大小或图标密度，请前往草稿页确认效果。</value></data>
+  <data name="Export_DraftSettingsHelp" xml:space="preserve"><value>范围、方向和元素大小可在草图页调整。</value></data>
   <data name="Export_GoToDraft" xml:space="preserve"><value>前往草稿</value></data>
   <data name="PreviewQuality_Far" xml:space="preserve"><value>远</value></data>
   <data name="PreviewQuality_Middle" xml:space="preserve"><value>中</value></data>
@@ -4822,4 +4822,12 @@ Esc  取消当前任务</value>
   <data name="OpenRecentExport_NoMaps" xml:space="preserve"><value>没有找到导出的 CMM 地图。</value></data>
   <data name="OpenRecentExportHelp.Text" xml:space="preserve"><value>没有自动打开地图？请重新回到游戏点击导出并打开，或者在这里选择导出的文件。</value></data>
   <data name="OpenRecentExportFile.Content" xml:space="preserve"><value>选择导出的文件</value></data>
+  <data name="Poi_PlaceDisplay" xml:space="preserve"><value>地点显示</value></data>
+  <data name="Poi_TransitMergeDistance" xml:space="preserve"><value>交通地点合并距离（米）</value></data>
+  <data name="Poi_StationCircleDistance" xml:space="preserve"><value>站点圆点合并距离（米）</value></data>
+  <data name="Poi_DistanceFilter" xml:space="preserve"><value>相近同类图标只显示一个</value></data>
+  <data name="Poi_FilterRadius" xml:space="preserve"><value>筛选半径（米）</value></data>
+  <data name="Poi_PreviewScope" xml:space="preserve"><value>用于当前视图的地图预览、兼容图片预览和 HTML。</value></data>
+  <data name="Poi_PngScope" xml:space="preserve"><value>用于此地图视图的 PNG 导出。新草图会继承这里的设置。</value></data>
+  <data name="Poi_DraftScope" xml:space="preserve"><value>应用后重新排版当前草图。</value></data>
 </root>

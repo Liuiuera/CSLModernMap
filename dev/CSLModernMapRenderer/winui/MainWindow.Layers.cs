@@ -303,12 +303,6 @@ public sealed partial class MainWindow
         AddGameNamesButton(group, "road.game_names", UiLanguage.Text("TextIcons_RoadGameNames"));
         AddGameNamesButton(group, "poi.game_names", UiLanguage.Text("TextIcons_BuildingGameNames"));
         AddDecorativePoiButton(group);
-        var details = new RibbonButton { Label = UiLanguage.Text("MainWindow_xaml_AddLayerGroup_4358ED3763"),
-            Icon = new SymbolIcon(Symbol.Setting), Size = RibbonItemSize.Medium };
-        details.Click += async (_, _) => await RunAsync(ShowMapPoiSettingsAsync);
-        group.Items.Add(details);
-        _mapLayerSettingsButtons.Add(details);
-        RegisterRibbonColors(details, details.Icon, "PRIMARY");
         // 按列填充三行，让同类图标与名称在同一行相邻。
         var controls = new FrameworkElement[]
         {
@@ -317,7 +311,7 @@ public sealed partial class MainWindow
             _labelChildButtons["district_text"], _labelChildButtons["transit_icon_text"], _labelChildButtons["facility_icon_text"],
             _labelChildButtons["ordinary_icon"], _labelChildButtons["area_icon"], _gameNamesButtons["road.game_names"],
             _labelChildButtons["ordinary_icon_text"], _labelChildButtons["area_icon_text"], _gameNamesButtons["poi.game_names"],
-            _decorativePoiButton!, details,
+            _decorativePoiButton!,
         };
         group.Items.Clear();
         foreach (var control in controls)
@@ -490,9 +484,6 @@ public sealed partial class MainWindow
         var icons = LayerSection(panel, UiLanguage.Text("MainWindow_Layers_BuildLabelSettings_72C2901572"));
         foreach (var key in new[] { "poi.set", "poi.size", "poi.font", "poi.name_size", "poi.name_stroke", "poi.name_stroke_width" })
             AddStyleLayerField(icons, scope, key);
-        var places = new Button { Content = UiLanguage.Text("MainWindow_Layers_BuildLabelSettings_6E51C695FB") };
-        places.Click += async (_, _) => await RunAsync(ShowMapPoiSettingsAsync);
-        panel.Children.Add(places);
     }
 
     private void AddPoiVisibilitySettings(StackPanel panel, StackPanel scope)

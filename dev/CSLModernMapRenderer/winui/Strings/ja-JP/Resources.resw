@@ -4640,7 +4640,7 @@ Esc  現在のタスクをキャンセル</value>
   <data name="ExportChoice_EditHelp" xml:space="preserve"><value>下書きで地図を調整してから書き出します。</value></data>
   <data name="Workflow_Remember" xml:space="preserve"><value>選択を記憶する</value></data>
   <data name="Workflow_Reset" xml:space="preserve"><value>テーマ編集と書き出し方法の選択をリセット</value></data>
-  <data name="Export_DraftSettingsHelp" xml:space="preserve"><value>範囲、向き、要素の大きさ、アイコン密度を変更するには、下書きタブを開いて結果を確認してください。</value></data>
+  <data name="Export_DraftSettingsHelp" xml:space="preserve"><value>範囲、回転、要素のサイズは下書きページで調整できます。</value></data>
   <data name="Export_GoToDraft" xml:space="preserve"><value>下書きを開く</value></data>
   <data name="MetroSettings_WaterSmoothing" xml:space="preserve"><value>海岸線の平滑化</value></data>
   <data name="MetroSettings_WaterSmoothingHelp" xml:space="preserve"><value>値を上げると海岸線の細部が減り、曲がり角が滑らかになります。0 で事前平滑化を無効にします。既定値は 8 です。細い川や島によって適用強度が制限される場合があります。</value></data>
@@ -4747,4 +4747,12 @@ Esc  現在のタスクをキャンセル</value>
   <data name="OpenRecentExport_NoMaps" xml:space="preserve"><value>CMM のエクスポートが見つかりません。</value></data>
   <data name="OpenRecentExportHelp.Text" xml:space="preserve"><value>マップが自動で開かない場合は、ゲームに戻って「エクスポートして開く」をもう一度選ぶか、ここでエクスポートしたファイルを選んでください。</value></data>
   <data name="OpenRecentExportFile.Content" xml:space="preserve"><value>エクスポートしたファイルを選択</value></data>
+  <data name="Poi_PlaceDisplay" xml:space="preserve"><value>地点の表示</value></data>
+  <data name="Poi_TransitMergeDistance" xml:space="preserve"><value>交通地点の統合距離（m）</value></data>
+  <data name="Poi_StationCircleDistance" xml:space="preserve"><value>停留所の丸印の統合距離（m）</value></data>
+  <data name="Poi_DistanceFilter" xml:space="preserve"><value>近接する同種の地点を1つのアイコンで表示</value></data>
+  <data name="Poi_FilterRadius" xml:space="preserve"><value>絞り込み半径（m）</value></data>
+  <data name="Poi_PreviewScope" xml:space="preserve"><value>このビューの地図プレビュー、画像プレビュー、HTML に適用します。</value></data>
+  <data name="Poi_PngScope" xml:space="preserve"><value>このビューの PNG 出力と、新規下書きの初期設定に使用します。</value></data>
+  <data name="Poi_DraftScope" xml:space="preserve"><value>適用すると現在の下書きを再配置します。</value></data>
 </root>

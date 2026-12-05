@@ -31,6 +31,7 @@ internal sealed partial class ThemeEditorDialog
     }
     private bool Hidden(string[] path)
     {
+        if (path is ["poi_icons", "grid_size"]) return true;
         if (path.Length > 1 && path[0] == "terrain" && path[1] == "ground") return true;
         if (Field(path) is { } field && field.TryGetProperty("hidden", out var hidden) && hidden.GetBoolean()) return true;
         if (path[0] == "canvas" && path[^1] is "width" or "height") return true;

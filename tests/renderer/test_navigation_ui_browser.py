@@ -500,3 +500,21 @@ def test_preview_controls_switch_to_each_shipped_language(navigation_page, navig
         expect(page.locator("button[data-preview-icon='3d-cube-sphere']").first).to_have_attribute(
             'aria-label', messages['preview3d_title'])
         expect(page.locator('.navigation-swap')).to_have_attribute('aria-label', messages['navigation_swap'])
+
+
+def test_open_empty_search_survives_same_city_refresh(navigation_page, navigation_server, navigation_bundle):
+    page = navigation_page
+    page.goto(navigation_server.start() + "?desktopUi=1")
+    page.wait_for_function("window.events.some(e => e.type === 'ready')")
+    load(page, navigation_server, 1)
+    search = page.locator(".preview-search input")
+    search.fill("no matching place")
+    expect(page.locator(".preview-search-status")).to_be_visible()
+
+    navigation_bundle.manifest["revision"] = 2
+    navigation_bundle.revision = 2
+    (navigation_bundle.root / "manifest.json").write_text(
+        json.dumps(navigation_bundle.manifest), encoding="utf-8")
+    load(page, navigation_server, 2)
+    expect(search).to_have_value("no matching place")
+    expect(page.locator(".preview-search-status")).to_be_visible()

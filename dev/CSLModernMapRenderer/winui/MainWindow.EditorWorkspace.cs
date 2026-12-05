@@ -24,7 +24,6 @@ public sealed partial class MainWindow
     private readonly TextBlock _artworkObservation = new() { Text = "100%", VerticalAlignment = VerticalAlignment.Center };
     private readonly Button _artworkReset = new() { Height = 32, MinHeight = 32, Padding = new Thickness(8, 3, 8, 3) };
     private DraftResolutionInput? _artworkResolution;
-    private DraftDensityInput? _artworkDensity;
     private bool _customResolutionAtEntry;
     private ElementScaleInput? _artworkElementScale;
     private ComboBox? _artworkRotation;
@@ -125,14 +124,13 @@ public sealed partial class MainWindow
             if (_mapPoiSettingsWindow is { } mapSettings && !await mapSettings.RequestCloseAsync()) return;
             await FlushContextWritesAsync();
             var profile = await _engine.RequestAsync("getRangeProfile");
-            var outputProfile = await _engine.RequestAsync("getExportProfile", new { context = _context });
             var create = _cityDraftWindow = new CityDraftWindow(_engine, profile, _selectedBounds,
-                _snapshot.GetProperty("output").GetProperty("rotation").GetInt32(), this, outputProfile.GetProperty("poiProfile"));
+                _snapshot.GetProperty("output").GetProperty("rotation").GetInt32(), this);
             var options = await create.ShowAsync();
             if (options is null) return;
             _artworkEntryPreparing = true; ApplyMapTaskState();
             var draft = await _engine.RequestAsync("getThemeDraft");
-            await BeginCityArtworkCoreAsync(options.LongEdge, options.Rotation, options.Region, options.ElementScale, options.PoiDensity);
+            await BeginCityArtworkCoreAsync(options.LongEdge, options.Rotation, options.Region, options.ElementScale);
             _customResolutionAtEntry = options.CustomResolution;
             await MountArtworkEditorAsync(draft);
         }
@@ -227,10 +225,6 @@ public sealed partial class MainWindow
                 resolution.SetGeometry(DraftBounds(config), (int)((ComboBoxItem)_artworkRotation.SelectedItem).Tag);
         };
         _artworkDraftPanel.Children.Add(_artworkRotation);
-        var densityGroup = ExportDesign.Group(EditorText("IconDensity"));
-        _artworkDensity = new DraftDensityInput(stacked: true);
-        densityGroup.Children.Add(_artworkDensity);
-        _artworkDraftPanel.Children.Add(densityGroup);
         void Action(string key, string id, Func<Task> action) {
             var button = new Button { Content = EditorText(key), HorizontalAlignment = HorizontalAlignment.Stretch };
             AutomationProperties.SetAutomationId(button, id);
@@ -374,7 +368,6 @@ public sealed partial class MainWindow
             _artworkResolution!.Load(bounds, rotation, config.GetProperty("longEdge").GetInt32(),
                 first ? _customResolutionAtEntry : _artworkResolution.Custom);
             _artworkElementScale!.Input.Value = scale * 100;
-            _artworkDensity!.Load(config.GetProperty("poiDensity"));
             _artworkDraftScroll.IsEnabled = true;
         }
         editor?.SetElementScale(scale);
@@ -396,7 +389,6 @@ public sealed partial class MainWindow
             throw new InvalidOperationException(UiLanguage.Text("Pixel_Scale") + " · " + UiLanguage.Text("Pixel_InvalidScale"));
         var edge = (int)_artworkResolution.Edge.Value;
         var scale = _artworkElementScale.ElementScale;
-        var density = _artworkDensity!.Snapshot();
         var rotation = (int)((ComboBoxItem)_artworkRotation!.SelectedItem).Tag;
         ++_artworkCloseupGeneration; _pendingArtworkCloseup = null;
         if (!await editor.FlushForExportAsync()) return;
@@ -405,7 +397,7 @@ public sealed partial class MainWindow
             var operation = StartCityArtworkOperation("update");
             var values = new Dictionary<string, object?> { ["documentEpoch"] = operation.Epoch, ["operationId"] = operation.Id,
                 ["expectedRevision"] = _cityArtworkRevision, ["longEdge"] = edge, ["rotation"] = rotation,
-                ["elementScale"] = scale, ["poiDensity"] = density, ["debounce"] = true };
+                ["elementScale"] = scale, ["debounce"] = true };
             if (changeRegion) values["region"] = region;
             try { await _engine.RequestAsync("updateCityArtwork", values); await RefreshArtworkConfigurationAsync(); }
             catch { _cityArtworkUpdating = false; ApplyMapTaskState(); throw; }
