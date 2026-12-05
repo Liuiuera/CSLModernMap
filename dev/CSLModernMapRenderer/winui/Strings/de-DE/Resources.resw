@@ -4696,13 +4696,15 @@ Stadtkarten, ÖPNV-Karten und Metropläne.
   <data name="PreviewQuality_OutsideHint" xml:space="preserve"><value>Diese Karte enthält Umgebungsgelände. Aktiviere es, um über die Stadtgrenzen hinauszusehen oder wenn du eine Mod zur Kartenerweiterung verwendest.</value></data>
   <data name="PreviewQuality_OutsideMemory" xml:space="preserve"><value>Das Anzeigen des Umgebungsgeländes benötigt mehr Arbeitsspeicher.</value></data>
   <data name="PreviewQuality_OutsideEnable" xml:space="preserve"><value>Umgebungsgelände aktivieren</value></data>
-  <data name="PreviewQuality_Title" xml:space="preserve"><value>Vorschauqualität</value></data>
+  <data name="PreviewQuality_Title" xml:space="preserve"><value>Vorschaueinstellungen</value></data>
+  <data name="PreviewQuality_PresetLabel" xml:space="preserve"><value>Qualitätsvoreinstellung</value></data>
+  <data name="PreviewQuality_Applying" xml:space="preserve"><value>Wird angewendet…</value></data>
   <data name="PreviewQuality_Preset" xml:space="preserve"><value>Vorschauqualität</value></data>
   <data name="PreviewQuality_Smooth" xml:space="preserve"><value>Flüssig</value></data>
   <data name="PreviewQuality_Standard" xml:space="preserve"><value>Standard</value></data>
   <data name="PreviewQuality_Fine" xml:space="preserve"><value>Fein</value></data>
   <data name="PreviewQuality_Custom" xml:space="preserve"><value>Benutzerdefiniert</value></data>
-  <data name="PreviewQuality_Open" xml:space="preserve"><value>Qualitätseinstellungen…</value></data>
+  <data name="PreviewQuality_Open" xml:space="preserve"><value>Vorschaueinstellungen…</value></data>
   <data name="PreviewQuality_Clarity" xml:space="preserve"><value>Schärfe</value></data>
   <data name="PreviewQuality_ClarityHelp" xml:space="preserve"><value>Auflösung der Kartenanzeige. Eine höhere Auflösung liefert ein schärferes Bild, benötigt aber mehr Rechenleistung.</value></data>
   <data name="PreviewQuality_Scale75" xml:space="preserve"><value>Flüssig</value></data>
@@ -4718,7 +4720,7 @@ Stadtkarten, ÖPNV-Karten und Metropläne.
   <data name="PreviewQuality_PolygonsFine" xml:space="preserve"><value>Fein</value></data>
   <data name="PreviewQuality_Details" xml:space="preserve"><value>Einzeln anpassen</value></data>
   <data name="PreviewQuality_Samples" xml:space="preserve"><value>Vergleichen</value></data>
-  <data name="PreviewQuality_Scope" xml:space="preserve"><value>Gilt nur für die Vorschau. Die endgültige Ausgabe bleibt unverändert.</value></data>
+  <data name="PreviewQuality_Scope" xml:space="preserve"><value>Die Qualitätseinstellungen gelten nur für die Kartenvorschau in der App.</value></data>
   <data name="PreviewQuality_Apply" xml:space="preserve"><value>Anwenden</value></data>
   <data name="PreviewQuality_Applied" xml:space="preserve"><value>Angewendet</value></data>
   <data name="PreviewQuality_Saved" xml:space="preserve"><value>Gespeichert</value></data>
@@ -4752,7 +4754,7 @@ Stadtkarten, ÖPNV-Karten und Metropläne.
   <data name="Poi_StationCircleDistance" xml:space="preserve"><value>Zusammenführungsabstand für Stationskreise (m)</value></data>
   <data name="Poi_DistanceFilter" xml:space="preserve"><value>Ein Symbol für nahe Orte gleicher Art anzeigen</value></data>
   <data name="Poi_FilterRadius" xml:space="preserve"><value>Filterradius (m)</value></data>
-  <data name="Poi_PreviewScope" xml:space="preserve"><value>Gilt für Kartenvorschau, Bildvorschau und HTML in dieser Ansicht.</value></data>
+  <data name="Poi_PreviewScope" xml:space="preserve"><value>Gilt für die interaktive Vorschau, die Kompatibilitäts-Bildvorschau und HTML-Karten dieser Ansicht. Die Ortsanzeige für PNG wird im Exportfenster eingestellt.</value></data>
   <data name="Poi_PngScope" xml:space="preserve"><value>Gilt für PNG-Exporte dieser Ansicht und als Vorgabe für neue Entwürfe.</value></data>
   <data name="Poi_DraftScope" xml:space="preserve"><value>Anwenden, um diesen Entwurf neu anzuordnen.</value></data>
 </root>

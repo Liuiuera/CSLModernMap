@@ -4696,13 +4696,15 @@ Esc  現在のタスクをキャンセル</value>
   <data name="PreviewQuality_OutsideHint" xml:space="preserve"><value>このマップには外周の地形が含まれています。タイルの外側を表示したい場合や、タイル拡張 MOD を使用している場合は有効にできます。</value></data>
   <data name="PreviewQuality_OutsideMemory" xml:space="preserve"><value>外周地形を表示するとメモリ使用量が増えます。</value></data>
   <data name="PreviewQuality_OutsideEnable" xml:space="preserve"><value>外周地形を有効にする</value></data>
-  <data name="PreviewQuality_Title" xml:space="preserve"><value>プレビュー画質</value></data>
+  <data name="PreviewQuality_Title" xml:space="preserve"><value>プレビュー設定</value></data>
+  <data name="PreviewQuality_PresetLabel" xml:space="preserve"><value>画質プリセット</value></data>
+  <data name="PreviewQuality_Applying" xml:space="preserve"><value>適用中…</value></data>
   <data name="PreviewQuality_Preset" xml:space="preserve"><value>プレビュー画質</value></data>
   <data name="PreviewQuality_Smooth" xml:space="preserve"><value>軽量</value></data>
   <data name="PreviewQuality_Standard" xml:space="preserve"><value>標準</value></data>
   <data name="PreviewQuality_Fine" xml:space="preserve"><value>高精細</value></data>
   <data name="PreviewQuality_Custom" xml:space="preserve"><value>カスタム</value></data>
-  <data name="PreviewQuality_Open" xml:space="preserve"><value>画質設定…</value></data>
+  <data name="PreviewQuality_Open" xml:space="preserve"><value>プレビュー設定…</value></data>
   <data name="PreviewQuality_Clarity" xml:space="preserve"><value>鮮明度</value></data>
   <data name="PreviewQuality_ClarityHelp" xml:space="preserve"><value>地図の表示解像度です。高くすると画像は鮮明になりますが、処理負荷も増えます。</value></data>
   <data name="PreviewQuality_Scale75" xml:space="preserve"><value>軽量</value></data>
@@ -4718,7 +4720,7 @@ Esc  現在のタスクをキャンセル</value>
   <data name="PreviewQuality_PolygonsFine" xml:space="preserve"><value>高精細</value></data>
   <data name="PreviewQuality_Details" xml:space="preserve"><value>個別に調整</value></data>
   <data name="PreviewQuality_Samples" xml:space="preserve"><value>比較</value></data>
-  <data name="PreviewQuality_Scope" xml:space="preserve"><value>プレビュー専用です。最終的な出力には影響しません。</value></data>
+  <data name="PreviewQuality_Scope" xml:space="preserve"><value>画質設定はアプリ内の地図プレビューにのみ適用されます。</value></data>
   <data name="PreviewQuality_Apply" xml:space="preserve"><value>適用</value></data>
   <data name="PreviewQuality_Applied" xml:space="preserve"><value>適用済み</value></data>
   <data name="PreviewQuality_Saved" xml:space="preserve"><value>保存済み</value></data>
@@ -4752,7 +4754,7 @@ Esc  現在のタスクをキャンセル</value>
   <data name="Poi_StationCircleDistance" xml:space="preserve"><value>停留所の丸印の統合距離（m）</value></data>
   <data name="Poi_DistanceFilter" xml:space="preserve"><value>近接する同種の地点を1つのアイコンで表示</value></data>
   <data name="Poi_FilterRadius" xml:space="preserve"><value>絞り込み半径（m）</value></data>
-  <data name="Poi_PreviewScope" xml:space="preserve"><value>このビューの地図プレビュー、画像プレビュー、HTML に適用します。</value></data>
+  <data name="Poi_PreviewScope" xml:space="preserve"><value>このビューのインタラクティブプレビュー、互換モードの画像プレビュー、HTML 地図に適用されます。PNG の地点表示はエクスポート画面で設定します。</value></data>
   <data name="Poi_PngScope" xml:space="preserve"><value>このビューの PNG 出力と、新規下書きの初期設定に使用します。</value></data>
   <data name="Poi_DraftScope" xml:space="preserve"><value>適用すると現在の下書きを再配置します。</value></data>
 </root>
