@@ -1,18 +1,4 @@
-"""铁路/轨道图层：渲染火车铁路、有轨电车、地铁轨道、缆车、单轨。
-
-对应 SPEC F102（铁路渲染），复刻 CSLMapView RailWayBuilder：
-- 分类：train（WayType.Rail）、tram、metro、monorail、cablecar
-- 轨道统一样式：主线（实线）+ 白色虚线 overlay（火车/电车/地铁），
-  不区分地面/高架/隧道（用户指定统一渲染）
-- 连续相位虚线：先把端点相连的轨道段贪心合并成链，再沿整条链
-  按弧长连续交替画虚线（复刻 CSLMapView GroupDirectRailway 合并 +
-  WPF DashStyle 连续相位行为），避免段间相位错位出现黑段不均/纯白段
-- 虚线间隔按「笔宽倍数」计算（WPF DashStyle 语义：dash 值 = 笔宽倍数）
-- 缆车/单轨：实线 + 沿线等距装饰横线
-- 站台（段名含 Station/Stop）：画加宽粗线，不参与链合并
-- 绘制顺序（自底向上）：metro → tram → cablecar → monorail → rail
-  （与 CSLMapView BuildRailShape 一致）
-"""
+"""按类型逐层绘制物理轨道。PNG 和 Viewer 共用轨道链和有序笔画。"""
 from __future__ import annotations
 
 import math
@@ -34,9 +20,6 @@ _KIND_BY_NETWORK = {
 _KINDS = ("train", "tram", "metro", "monorail", "cablecar")
 # 绘制顺序（自底向上，同 CSLMapView）
 _DRAW_ORDER = ("metro", "tram", "cablecar", "monorail", "train")
-
-# 链合并端点匹配容差（像素，round(x*2)/2 = 0.5 精度）
-_CHAIN_TOL = 0.5
 
 
 def _color_parts(value, default: str, inherited_alpha=None) -> tuple[str, float]:
@@ -65,37 +48,73 @@ def railway_kind_config(raw, kind: str) -> dict:
 def resolve_railway_style(raw) -> dict:
     """返回 PNG 和预览共享的铁路分类绘制参数。"""
     result = {}
-    for kind in _KINDS:
-        cfg = railway_kind_config(raw, kind)
+    strokes = []
+    for kind in _DRAW_ORDER:
+        cfg = raw[kind]
         base_color, base_opacity = _color_parts(
             cfg.get("line"), "#C36E69", cfg.get("alpha"))
         dash_color, dash_opacity = _color_parts(
             cfg.get("dash"), "#FFFFFF", cfg.get("alpha"))
-        result[kind] = {
+        paint = {
             "baseColor": base_color,
             "baseOpacity": base_opacity,
-            "width": float(cfg.get("width")),
+            "width": float(cfg["width"]),
             "stationWidth": float(
                 cfg.get("station_width") or cfg.get("width")),
             "dashEnabled": bool(cfg.get("dash")),
             "dashColor": dash_color,
             "dashOpacity": dash_opacity,
-            "dashWidth": float(cfg.get("dash_width")),
+            "dashWidth": float(cfg["dash_width"]),
             "dashPattern": [float(value) for value in
                             (cfg.get("pattern") or [2, 4])],
         }
-    return {"types": result, "drawOrder": list(_DRAW_ORDER)}
+        result[kind] = paint
+
+        def stroke(part, color, opacity, width, *, station=None, pattern=None, road_level=None):
+            item = dict(id=f"railway-{part}-{kind}", kind=kind, part=part,
+                        color=color, opacity=opacity, width=width, station=station, pattern=pattern)
+            if road_level:
+                item.update(id=f"{item['id']}-{road_level}", roadLevel=road_level)
+            strokes.append(item)
+
+        if kind == "tram" and cfg.get("road_casing"):
+            color, opacity = _color_parts(cfg["road_casing"], "#FFFFFF", cfg.get("alpha"))
+            stroke("casing", color, opacity, cfg["road_casing_width"])
+        stroke("base", paint["baseColor"], paint["baseOpacity"], paint["width"], station=False)
+        stroke("station", paint["baseColor"], paint["baseOpacity"], paint["stationWidth"], station=True)
+        if kind == "tram":
+            for level, value in cfg.get("road_line", {}).items():
+                color, opacity = _color_parts(value, base_color, cfg.get("alpha"))
+                stroke("road-line", color, opacity, paint["width"], road_level=level, station=False)
+                stroke("road-station", color, opacity, paint["stationWidth"], road_level=level, station=True)
+        if paint["dashEnabled"] and paint["dashWidth"] > 0:
+            stroke("core", paint["dashColor"], paint["dashOpacity"], paint["dashWidth"],
+                   station=None if cfg.get("station_core") else False,
+                   pattern=None if cfg.get("continuous_core") else paint["dashPattern"])
+        if cfg.get("decoration_span") and cfg["decoration_length"] and cfg["decoration_width"]:
+            # 横饰沿轨方向的厚度与间距转换为笔宽倍数。
+            across = 2 * cfg["decoration_length"]
+            span = cfg["decoration_span"]
+            thickness = min(cfg["decoration_width"], span)
+            stroke("decoration", paint["baseColor"], paint["baseOpacity"], across, station=False,
+                   pattern=[thickness / across, (span - thickness) / across])
+    return {"types": result, "drawOrder": list(_DRAW_ORDER),
+            "strokes": strokes if raw.get("enabled", True) else []}
 
 
-def _hex_to_rgba(color: str, alpha: float | None = None):
-    """解析 #RRGGBB/#RGB（可选 alpha 0-255）为 (r,g,b[,a])。"""
-    c = str(color).strip().lstrip("#")
-    if len(c) == 3:
-        c = "".join(ch * 2 for ch in c)
-    r, g, b = (int(c[0:2], 16), int(c[2:4], 16), int(c[4:6], 16))
-    if alpha is None:
-        return (r, g, b)
-    return (r, g, b, int(alpha))
+def _tram_parent_road(document, network):
+    key = str(network.id)
+    sources = document.extensions
+    cs1 = sources.get("cs1", {}).get("network_sources", {}).get(key, {})
+    cs2 = sources.get("cs2", {}).get("derived_networks", {}).get(key, {})
+    if cs1.get("derived_track") == "TRAM":
+        road_id = cs1.get("segment_id")
+    elif cs2.get("role") == "track_overlay":
+        road_id = cs2.get("source_entity")
+    else:
+        return None
+    road = document.network(road_id) if type(road_id) is int else None
+    return road if road is not None and road.kind == NetworkKind.ROAD else None
 
 
 def _chain_bbox(pts_world) -> tuple:
@@ -118,60 +137,48 @@ class RailwayLayer(Layer):
     def render(self, ctx: RenderContext, document) -> None:
         if not document.networks:
             return
-        self.ctx = ctx
-        # 主题已解析 E；这里只应用抗锯齿栅格倍率。
-        self._aa_k = ctx.zoom / ctx.final_zoom
-        # 抽象分级按最终输出尺寸
-        self._lvl = ctx.detail_policy.abstract_level
-        self.rail_cfg = ctx.style.get("railway", {})
-        if self.rail_cfg.get("enabled", True) is False:
+        rail_cfg = ctx.style.get("railway", {})
+        if rail_cfg.get("enabled", True) is False:
             return
+        aa = ctx.zoom / ctx.final_zoom
         self._agg = aggdraw.Draw(ctx.image)
+        if ctx.session is not None:
+            chains = ctx.session.service_cache.get_or_compute(
+                "railway_chains", {}, lambda: self._build_chains(document))
+        else:
+            if "railway_chains" not in ctx.shared:
+                ctx.shared["railway_chains"] = self._build_chains(document)
+            chains = ctx.shared["railway_chains"]
 
-        # 0. 全图轨道链合并（世界坐标，缓存一次）：
-        #    链合并必须在完整段集上做（跨瓦片相位连续），结果与区域无关。
-        #    瓦片渲染按区域只绘制相交的完整链 → 避免每瓦片重复全量遍历
-        #    与重复 O(N²) 链合并（"卡在道路下一层"），同时虚线相位不重置。
-        chains = self._chains_world(ctx, document)
-        wx0, wz0, wx1, wz1 = (ctx.world_x0, ctx.world_z0,
-                              ctx.world_x1, ctx.world_z1)
+        # 整链投影保留跨瓦片的虚线相位，路权衬边单独选择子段。
+        visible = {}
+        for kind, items in chains.items():
+            for points, station, road_level in items:
+                if intersects(_chain_bbox(points), ctx.world_x0, ctx.world_z0,
+                              ctx.world_x1, ctx.world_z1):
+                    coords = [ctx.transform(p.x, p.z) for p in points]
+                    role = "road-tram" if road_level is not None else "track"
+                    visible.setdefault((kind, role), []).append((coords, station))
+                    if road_level:
+                        visible.setdefault((kind, road_level), []).append((coords, station))
 
-        # 3. 按序绘制（不区分地面/高架/隧道，统一轨道样式）
-        for kind in _DRAW_ORDER:
-            items = chains.get(kind)
-            if not items:
+        for stroke in resolve_railway_style(rail_cfg)["strokes"]:
+            width = stroke["width"] * aa
+            if width <= 0:
                 continue
-            cfg = self._cfg(kind)
-            for pts_world, station in items:
-                if not intersects(_chain_bbox(pts_world), wx0, wz0, wx1, wz1):
+            pen = aggdraw.Pen(stroke["color"], width, round(stroke["opacity"] * 255))
+            group = stroke.get("roadLevel") or ("road-tram" if stroke["part"] == "casing" else "track")
+            for pts, station in visible.get((stroke["kind"], group), ()):
+                if stroke["station"] is not None and stroke["station"] != station:
                     continue
-                pts = [self.ctx.transform(p.x, p.z) for p in pts_world]
-                if len(pts) < 2:
-                    continue
-                self._draw_chain(pts, cfg, kind, station=station)
+                if stroke["pattern"] is None:
+                    self._agg.line(tuple(v for xy in pts for v in xy), pen)
+                else:
+                    self._draw_dashed_chain(pts, pen, [d * width for d in stroke["pattern"]],
+                                            centered=stroke["part"] == "decoration")
         self._agg.flush()
 
-    # ---- 全图链合并（世界坐标，会话级缓存） ----
-
-    def _chains_world(self, ctx, document) -> dict:
-        """全图轨道分类 + 端点链合并（世界坐标）。
-
-        返回 {kind: [(pts_world, is_station), ...]}，pts_world 为世界坐标
-        点列。结果与瓦片/区域无关，按 (文档会话, 抽象级) 缓存一次；
-        分块渲染每瓦片复用，虚线相位沿整条链连续。
-        """
-        if ctx.session is not None:
-            return ctx.session.service_cache.get_or_compute(
-                "railway_chains", {"lvl": self._lvl},
-                lambda: self._build_chains(document))
-        cached = ctx.shared.get(("railway_chains", self._lvl))
-        if cached is None:
-            cached = self._build_chains(document)
-            ctx.shared[("railway_chains", self._lvl)] = cached
-        return cached
-
     def _build_chains(self, document) -> dict:
-        # 1. 分类收集（世界坐标点列）
         buckets: dict = {k: [] for k in _KINDS}
         for network in document.networks:
             kind = _KIND_BY_NETWORK.get(network.kind)
@@ -186,34 +193,29 @@ class RailwayLayer(Layer):
                 continue
             buckets[kind].append((network, pts))
 
-        # 2. 小图抽象：最低档只保留火车/地铁轨道
-        if self._lvl >= 3:
-            for k in ("tram", "cablecar", "monorail"):
-                buckets[k] = []
-
-        # 3. 站台段单独宽线；其余段端点贪心合并成链（世界坐标）
-        result: dict = {k: [] for k in _KINDS}
-        for kind in _DRAW_ORDER:
-            items = buckets.get(kind)
-            if not items:
-                continue
-            stations = [(network, pts) for network, pts in items
-                        if self._is_station(network, kind)]
-            rails = [(network, pts) for network, pts in items
-                     if not self._is_station(network, kind)]
-            for _network, pts in stations:
-                result[kind].append((pts, True))
-            for pts in self._merge_chains_world(rails):
-                result[kind].append((pts, False))
+        result = {k: [] for k in _KINDS}
+        for kind, items in buckets.items():
+            rails = []
+            road_segments = {}
+            for network, pts in items:
+                station = self._is_station(network, kind)
+                if station:
+                    result[kind].append((pts, True, None))
+                else:
+                    rails.append(pts)
+                if kind == "tram" and (road := _tram_parent_road(document, network)) is not None:
+                    level = road.level.value.lower() if road.level else ""
+                    road_segments.setdefault((level, station), []).append(pts)
+            result[kind].extend((pts, False, None) for pts in self._merge_chains_world(rails))
+            for (level, station), segments in road_segments.items():
+                result[kind].extend((pts, station, level) for pts in self._merge_chains_world(segments))
         return result
 
     @staticmethod
     def _is_station(network, kind: str) -> bool:
         """站台段：缆车站段名含 Stop，其余含 Station（同 CSLMapView）。"""
         name = str(network.name or network.kind.value or "").lower()
-        return ("stop" in name) if kind == "cablecar" else ("station" in name)
-
-    # ---- 链合并（世界坐标） ----
+        return network.platform or ("stop" in name if kind == "cablecar" else "station" in name)
 
     @staticmethod
     def _merge_chains_world(items) -> list:
@@ -226,7 +228,7 @@ class RailwayLayer(Layer):
         if not items:
             return []
         segs = []
-        for _network, pts in items:
+        for pts in items:
             segs.append((_wkey(pts[0]), _wkey(pts[-1]), pts))
         remaining = list(range(len(segs)))
         chains: list = []
@@ -257,124 +259,26 @@ class RailwayLayer(Layer):
             chains.append(chain_pts)
         return chains
 
-    # ---- 样式辅助 ----
-
-    def _cfg(self, kind: str) -> dict:
-        return railway_kind_config(self.rail_cfg, kind)
-
-    def _size(self, val) -> float:
-        return float(val) * self._aa_k
-
-    def _color(self, cfg: dict, key: str, default: str):
-        val = cfg.get(key, default)
-        if isinstance(val, dict):
-            alpha = val.get("alpha")
-            color = val.get("color", default)
-        else:
-            color = val
-            alpha = cfg.get("alpha")
-        if not isinstance(color, str):
-            return color  # 已是 (r,g,b[,a]) 元组
-        return _hex_to_rgba(color, alpha)
-
-    # ---- 绘制 ----
-
-    def _draw_chain(self, pts: list, cfg: dict, kind: str,
-                    station: bool = False) -> None:
-        coords = tuple(v for xy in pts for v in xy)
-        # 主线（实线；站台用加宽粗线）
-        if station:
-            w = self._size(cfg.get("station_width") or cfg.get("width"))
-        else:
-            w = self._size(cfg.get("width"))
-        self._agg.line(coords, aggdraw.Pen(self._color(cfg, "line", "#C36E69"), w))
-
-        if station:
-            return
-        # 白色虚线 overlay（火车/电车/地铁）
-        if cfg.get("dash"):
-            dw = self._size(cfg["dash_width"])
-            pattern = cfg.get("pattern") or [2, 4]
-            self._draw_dashed_chain(
-                pts, self._color(cfg, "dash", "#FFFFFF"), dw,
-                [float(d) for d in pattern],
-            )
-        # 装饰横线（缆车/单轨）
-        if cfg.get("decoration_span"):
-            self._draw_decorations(pts, cfg)
-
-    def _draw_dashed_chain(self, pts: list, color, width: float, dash: list) -> None:
-        """沿整条折线按弧长连续交替画虚线（相位跨段连续）。
-
-        间隔 = dash 值 × 笔宽（WPF DashStyle 语义：dash 数组元素为笔宽倍数，
-        与 CSLMapView RailDashPen.DashStyle[2,4] 一致），随缩放等比变化。
-        """
-        dash_len = dash[0] * width
-        gap_len = dash[1] * width
-        pen = aggdraw.Pen(color, width)
-        on = True
-        remain = dash_len
-        px, py = pts[0]
-        for i in range(len(pts) - 1):
-            qx, qy = pts[i + 1]
-            dx, dy = qx - px, qy - py
+    def _draw_dashed_chain(self, pts, pen, pattern, *, centered=False):
+        # 横饰从半个间距起步，短虚芯由链端开始。两者跨折点持续推进。
+        index = len(pattern) - 1 if centered else 0
+        on = not centered
+        remain = pattern[index] / 2 if centered else pattern[index]
+        for (ax, ay), (bx, by) in zip(pts, pts[1:]):
+            dx, dy = bx - ax, by - ay
             dist = math.hypot(dx, dy)
             if dist < 1e-6:
-                px, py = qx, qy
                 continue
             ux, uy = dx / dist, dy / dist
             t = 0.0
             while t < dist - 1e-6:
                 step = min(remain, dist - t)
-                if on:
-                    self._agg.line(
-                        (px + ux * t, py + uy * t,
-                         px + ux * (t + step), py + uy * (t + step)),
-                        pen,
-                    )
+                if on and step > 0:
+                    self._agg.line((ax + ux * t, ay + uy * t,
+                                    ax + ux * (t + step), ay + uy * (t + step)), pen)
                 t += step
                 remain -= step
                 if remain <= 1e-6:
+                    index = (index + 1) % len(pattern)
                     on = not on
-                    remain = dash_len if on else gap_len
-            px, py = qx, qy
-
-    def _draw_decorations(self, pts: list, cfg: dict) -> None:
-        """沿折线每隔 span 像素画一条垂直横线（单轨/缆车装饰）。
-
-        算法复刻 CSLMapView BuildCableCars/BuildMonorails：
-        从线段起点按 span 步进采样，跨越线段时把剩余步长累积到下一段。
-
-        注意（6.5.x 卡死修复）：旧版在"绘制"分支只重置 offset=span 而不消耗
-        dist、不推进 idx，导致任何像素长度 >= span 的线段都在同一位置无限重绘
-        （高德风格单轨/缆车卡死 30 分钟+）。改为在段内循环推进 offset，
-        直到超过段长再扣减并前进到下一段。
-        """
-        span = self._size(cfg.get("decoration_span"))
-        length = self._size(cfg.get("decoration_length"))
-        w = self._size(cfg["decoration_width"])
-        pen = aggdraw.Pen(self._color(cfg, "line", "#C36E69"), w)
-        if len(pts) < 2:
-            return
-        idx = 0
-        offset = span / 2.0
-        while idx < len(pts) - 1:
-            ax, ay = pts[idx]
-            bx, by = pts[idx + 1]
-            dx, dy = bx - ax, by - ay
-            dist = math.hypot(dx, dy)
-            if dist < 1e-6:
-                idx += 1
-                continue
-            ux, uy = dx / dist, dy / dist
-            # 沿当前段按 span 步进绘制，直到剩余长度不足一个 span
-            while offset <= dist:
-                px, py = ax + ux * offset, ay + uy * offset
-                # 垂直横线（法向 ± length）
-                nx, ny = -uy, ux
-                sx, sy = px + nx * length, py + ny * length
-                ex, ey = px - nx * length, py - ny * length
-                self._agg.line((sx, sy, ex, ey), pen)
-                offset += span
-            offset -= dist
-            idx += 1
+                    remain = pattern[index]

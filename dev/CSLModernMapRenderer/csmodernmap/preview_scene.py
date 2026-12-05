@@ -1185,7 +1185,8 @@ def preview_source_signatures(style, options):
     dependencies["buildings"] = ["navigation-anchor-v1", "building-categories-v1", poi_icon_colors, options.get("poi_mapping_revision", 0),
                                  data.get("poi_icons", {}).get("use_game_names", False)]
     dependencies["traffic"] = "edge-bands-v3"
-    for key in ("forest", "railway", "proceduralObjects"):
+    dependencies["railway"] = "physical-track-road-tram-v2"
+    for key in ("forest", "proceduralObjects"):
         dependencies[key] = 1
     # labels.geojson 始终携带完整的道路 / 区划 / 区域文字。显示开关由
     # preview_theme 的轻量展示状态控制，不能让开关文字触发场景重编译。
@@ -1689,16 +1690,16 @@ class PreviewSceneCompiler:
             from .layers.railway_layer import RailwayLayer
             tracks = []
             compiler = RailwayLayer()
-            compiler._lvl = 0
             chains = compiler._build_chains(document)
             for kind, items in chains.items():
-                for index, (points, station) in enumerate(items):
+                for index, (points, station, road_level) in enumerate(items):
                     geometry = _line_geometry(points)
                     if geometry:
                         tracks.append(_feature(
                             f"track:{kind}:{index}", geometry,
                             railType=kind, station=bool(station),
-                            geometryRole="track"))
+                            geometryRole="road-tram" if road_level is not None else "track",
+                            **({"roadLevel": road_level} if road_level else {})))
             _write_geojson(root, "railway", tracks, revision, sources)
 
         if "transit" in options["changed"]:
