@@ -17,6 +17,52 @@ from typing import Optional
 import numpy as np
 
 
+def bounded_offset(pts, distance: float,
+                    miter_limit: float = 1.8) -> list:
+    """对复合色带做有 miter 上限的小幅法向偏移。
+
+    `_bezier_offset` 适合间距较大的平行线，但在发卡弯中交点可能
+    超出局部曲率半径。复合色带只需很小的横向分色，因此对角
+    平分偏移显式限幅，避免尖刺和自交。
+    """
+    if len(pts) < 2 or abs(distance) < 1e-9:
+        return list(pts)
+    normals = []
+    for a, b in zip(pts, pts[1:]):
+        dx, dy = b[0] - a[0], b[1] - a[1]
+        length = math.hypot(dx, dy)
+        if length < 1e-9:
+            normals.append((0.0, 1.0))
+        else:
+            ux, uy = dx / length, dy / length
+            normals.append((-uy, ux))
+
+    out = []
+    max_shift = abs(distance) * max(float(miter_limit), 1.0)
+    for index, point in enumerate(pts):
+        if index == 0:
+            nx, ny = normals[0]
+            shift = distance
+        elif index == len(pts) - 1:
+            nx, ny = normals[-1]
+            shift = distance
+        else:
+            n0, n1 = normals[index - 1], normals[index]
+            nx, ny = n0[0] + n1[0], n0[1] + n1[1]
+            magnitude = math.hypot(nx, ny)
+            if magnitude < 1e-6:
+                nx, ny = n1
+                shift = distance
+            else:
+                nx, ny = nx / magnitude, ny / magnitude
+                denominator = nx * n1[0] + ny * n1[1]
+                shift = (distance / denominator
+                         if abs(denominator) > 0.2 else distance)
+                shift = max(-max_shift, min(max_shift, shift))
+        out.append((point[0] + nx * shift, point[1] + ny * shift))
+    return out
+
+
 def move_towards(moving, target, amount):
     dx = target[0] - moving[0]
     dy = target[1] - moving[1]
