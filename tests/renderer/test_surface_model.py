@@ -334,10 +334,17 @@ def test_preview_built_area_geometry_and_paint_dependencies_are_separate() -> No
 
 
 def test_station_merge_options_only_invalidate_station_source() -> None:
-    base = preview_source_signatures(complete_style({}).data, {
+    style = complete_style({})
+    base = preview_source_signatures(style, {})
+    style.data["transports"]["station"].update(
+        merge_enabled=False, merge_range=80,
+        merge_overrides={"metro": {"enabled": False, "distance": 80}},
+    )
+    assert base["stations"] == preview_source_signatures(style, {})["stations"]
+    assert base["stations"] == preview_source_signatures(style, {
         "station_merge_enabled": True, "station_merge_range": 48,
-    })
-    changed = preview_source_signatures(complete_style({}).data, {
+    })["stations"]
+    changed = preview_source_signatures(style, {
         "station_merge_enabled": False, "station_merge_range": 80,
     })
 

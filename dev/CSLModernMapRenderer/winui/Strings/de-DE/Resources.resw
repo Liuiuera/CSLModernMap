@@ -4640,7 +4640,7 @@ Stadtkarten, ÖPNV-Karten und Metropläne.
   <data name="ExportChoice_EditHelp" xml:space="preserve"><value>Passen Sie die Karte im Entwurf an und exportieren Sie sie anschließend.</value></data>
   <data name="Workflow_Remember" xml:space="preserve"><value>Auswahl merken</value></data>
   <data name="Workflow_Reset" xml:space="preserve"><value>Auswahl für Themeneditor und Export zurücksetzen</value></data>
-  <data name="Export_DraftSettingsHelp" xml:space="preserve"><value>Öffne den Entwurf, um Ausschnitt, Drehung, Elementgröße oder Symboldichte anzupassen und das Ergebnis zu prüfen.</value></data>
+  <data name="Export_DraftSettingsHelp" xml:space="preserve"><value>Ausschnitt, Drehung und Elementgröße auf der Entwurfsseite ändern.</value></data>
   <data name="Export_GoToDraft" xml:space="preserve"><value>Zum Entwurf</value></data>
   <data name="MetroSettings_WaterSmoothing" xml:space="preserve"><value>Küstenglättung</value></data>
   <data name="MetroSettings_WaterSmoothingHelp" xml:space="preserve"><value>Höhere Werte reduzieren Küstendetails und glätten Kurven. 0 deaktiviert die Vorglättung; der Standardwert ist 8. Schmale Flüsse und Inseln können die angewendete Stärke begrenzen.</value></data>
@@ -4747,4 +4747,12 @@ Stadtkarten, ÖPNV-Karten und Metropläne.
   <data name="OpenRecentExport_NoMaps" xml:space="preserve"><value>Keine CMM-Exporte gefunden.</value></data>
   <data name="OpenRecentExportHelp.Text" xml:space="preserve"><value>Die Karte wurde nicht automatisch geöffnet? Wählen Sie im Spiel erneut „Exportieren und öffnen“ oder wählen Sie hier die exportierte Datei aus.</value></data>
   <data name="OpenRecentExportFile.Content" xml:space="preserve"><value>Exportierte Datei auswählen</value></data>
+  <data name="Poi_PlaceDisplay" xml:space="preserve"><value>Ortsanzeige</value></data>
+  <data name="Poi_TransitMergeDistance" xml:space="preserve"><value>Zusammenführungsabstand für Verkehrsorte (m)</value></data>
+  <data name="Poi_StationCircleDistance" xml:space="preserve"><value>Zusammenführungsabstand für Stationskreise (m)</value></data>
+  <data name="Poi_DistanceFilter" xml:space="preserve"><value>Ein Symbol für nahe Orte gleicher Art anzeigen</value></data>
+  <data name="Poi_FilterRadius" xml:space="preserve"><value>Filterradius (m)</value></data>
+  <data name="Poi_PreviewScope" xml:space="preserve"><value>Gilt für Kartenvorschau, Bildvorschau und HTML in dieser Ansicht.</value></data>
+  <data name="Poi_PngScope" xml:space="preserve"><value>Gilt für PNG-Exporte dieser Ansicht und als Vorgabe für neue Entwürfe.</value></data>
+  <data name="Poi_DraftScope" xml:space="preserve"><value>Anwenden, um diesen Entwurf neu anzuordnen.</value></data>
 </root>

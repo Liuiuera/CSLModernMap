@@ -205,16 +205,15 @@ def test_all_raw_data_is_preserved_and_english_labels_are_available(server):
         i18n.set_lang(previous)
 
 
-def test_preview_layout_controls_synchronize_shared_png_options(server):
+def test_inspector_cannot_edit_global_policy(server):
     obj = selection('poi', poiGroup='ordinary', visibilityGroup='ordinary')
-    png = deepcopy(server.backend.get_poi_profile('normal_png'))
-    model = write(server, obj, read(server, obj), 'preview.density_tier', 'dense')
-    model = write(server, obj, model, 'preview.merge_distance', 42)
-    assert server.backend.get_poi_profile('preview')['density_tier'] == 'dense'
-    assert server.backend.get_poi_profile('preview')['groups']['ordinary']['distance_m'] == 42
-    png['density_tier'] = 'dense'
-    png['groups']['ordinary']['distance_m'] = 42
-    assert server.backend.get_poi_profile('normal_png') == png
+    model = read(server, obj)
+    assert not any(key.startswith('preview.') for key in fields(model))
+    before = {target: server.backend.get_poi_profile(target) for target in ('preview', 'normal_png')}
+    for key in ('preview.density_tier', 'preview.merge_distance', 'preview.overlap'):
+        with pytest.raises(ValueError):
+            write(server, obj, model, key, False)
+    assert all(server.backend.get_poi_profile(key) == policy for key, policy in before.items())
 
 
 def test_open_theme_draft_cannot_overwrite_inspector_edits(server):
@@ -264,11 +263,10 @@ def test_undo_poi_visibility_and_profile_retains_png_state(server):
     obj = selection('poi', visibilityGroup='ordinary')
     before = server.backend.poi_visibility_snapshot()
     png = deepcopy(server.backend.get_poi_profile('normal_png'))
-    model = write(server, obj, read(server, obj), 'preview.density_tier', 'dense')
-    model = write(server, obj, model, 'visibility.icons', False)
+    model = write(server, obj, read(server, obj), 'visibility.icons', False)
     model = history(server, obj, model, 'undoInspector')
     assert server.backend.poi_visibility_snapshot() == before
-    model = history(server, obj, model, 'undoInspector')
+    assert not model['canUndo']
     assert server.backend.get_poi_profile('preview')['density_tier'] == 'standard'
     assert server.backend.get_poi_profile('normal_png') == png
 

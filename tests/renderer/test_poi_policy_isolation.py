@@ -1,0 +1,141 @@
+"""Exercise the same scene and raster job boundaries used by WinUI."""
+import json
+from copy import deepcopy
+
+import pytest
+
+from csmodernmap.gui_render_worker import run_render_task
+from csmodernmap.preview_scene import PreviewSceneCompiler, preview_source_signatures
+from csmodernmap.services.poi import POIJobParams
+from csmodernmap.ui_contracts import ContextMode
+from test_city_artwork import city_job
+
+
+def patch(engine, side, view, **changes):
+    return engine.dispatch("setPoiPolicy", {"documentEpoch": 0, "side": side, "view": view, "changes": changes})["profile"]
+
+
+def test_preview_and_raster_outputs_are_independent(city_job):
+    engine, _, _, session = city_job
+    backend = engine.backend
+    backend.set_layer_visibility("poi", True)
+    backend.set_layer_visibility("label", True)
+    options = backend._preview_source_options()
+
+    def preview_points():
+        bundle = PreviewSceneCompiler.compile_full(session, backend._preview_style(), 1, options=dict(options))
+        try:
+            features = json.loads((bundle.root / "pois.geojson").read_text(encoding="utf-8"))["features"]
+            assert features
+            return [(item["properties"]["poiId"], item["properties"]["visibleZooms"]) for item in features]
+        finally:
+            bundle.close()
+
+    def png_job():
+        job, _, _ = engine._capture_output_snapshot(ContextMode.NORMAL, "PNG", {"output": {"size": 512}})
+        job["layers"] = ["poi", "label"]
+        return job
+
+    def pixels(job):
+        image = run_render_task(job, session=session)["image"].convert("RGB")
+        assert image.size == (512, 512) and any(low != high for low, high in image.getextrema())
+        return image.tobytes()
+
+    points = preview_points()
+    style = backend._preview_style()
+    signatures = preview_source_signatures(style, options)
+    patch(engine, "png", "normal", density_enabled=False, png_internal_buildings=True)
+    assert preview_source_signatures(backend._preview_style(), options) == signatures
+    assert preview_points() == points
+    original = png_job()
+    before = pixels(deepcopy(original))
+    patch(engine, "preview", "normal", overlap_avoidance=False)
+    assert preview_source_signatures(backend._preview_style(), options) == signatures
+    assert not backend.preview_theme()["poi"]["overlapAvoidance"]
+    patch(engine, "preview", "normal", density_enabled=False, **{"groups.ordinary.distance_m": 200})
+    assert preview_source_signatures(backend._preview_style(), options)["pois"] != signatures["pois"]
+    assert original["ui"]["poi_profile"] == png_job()["ui"]["poi_profile"]
+    assert pixels(png_job()) == before
+
+
+def test_catalog_depends_on_entity_rules_and_not_layout(city_job):
+    engine = city_job[0]
+    backend = engine.backend
+    options = backend._preview_source_options()
+    original = backend._preview_style()
+    key = POIJobParams.from_style(original).fingerprint
+    original_sources = preview_source_signatures(original, options)
+    patch(engine, "preview", "normal", density_tier="dense", overlap_avoidance=False)
+    style = backend._preview_style()
+    assert POIJobParams.from_style(style).fingerprint == key
+    signatures = preview_source_signatures(style, options)
+    assert signatures["pois"] != original_sources["pois"]
+    assert signatures["transitViewPois"] == original_sources["transitViewPois"]
+    patch(engine, "preview", "normal", **{"groups.transit.distance_m": 300})
+    style = backend._preview_style()
+    assert POIJobParams.from_style(style).fingerprint != key
+    assert preview_source_signatures(style, options)["transitViewPois"] == original_sources["transitViewPois"]
+
+
+@pytest.mark.parametrize("context", ["normal", "selection", "random_spot", "transit"])
+def test_png_quick_png_and_html_choose_their_own_frozen_view(city_job, context):
+    engine = city_job[0]
+    view = "transit" if context == "transit" else "normal"
+    preview = patch(engine, "preview", view, density_tier="sparse")
+    png = patch(engine, "png", view, density_tier="dense")
+    for fmt, quick, expected in (("PNG", True, png), ("PNG", False, png), ("HTML", False, preview)):
+        job, _, _ = engine._capture_output_snapshot(ContextMode(context), fmt, {"quickPng": quick})
+        assert job["poi_profile"] == expected
+        assert job["ui"]["poi_profile"]["view"] == view
+        if fmt == "HTML":
+            patch(engine, "preview", view, density_enabled=False)
+            style = engine.backend._preview_style(profiles=job["preview_profiles"])
+            cfg = style["poi_icons"]["transit_profile" if view == "transit" else "active_profile"]
+            assert cfg["density_enabled"] and cfg["density_tier"] == "sparse"
+
+
+def test_png_distance_filter_runs_before_independent_pixel_density(city_job):
+    from PIL import Image, ImageDraw
+    from csmodernmap.gui_render_worker import _load_ui_style
+    from csmodernmap.layers.base import RenderContext
+    from csmodernmap.layers.poi_icon_layer import BuildingPOILayer
+    from test_poi_png_distance_filter import _item
+    engine = city_job[0]
+    items = [_item("hospital-a", "hospital", 2), _item("hospital-b", "hospital", 22)]
+    layer = BuildingPOILayer()
+    def selected():
+        job, _, _ = engine._capture_output_snapshot(ContextMode.NORMAL, "PNG", {})
+        style = _load_ui_style(job["ui"], job["style"])
+        image = Image.new("RGBA", (100, 100))
+        layer.ctx = RenderContext(image, ImageDraw.Draw(image), lambda x, z: (x, z), style, zoom=1, final_zoom=1)
+        return [p.poi_id for p in layer._visual_cluster(items, style.get("poi_icons", {}))]
+    patch(engine, "png", "normal", density_enabled=False)
+    assert selected() == ["hospital-a", "hospital-b"]
+    patch(engine, "png", "normal", **{"distance_filters.ordinary.distance_filter_enabled": True,
+                                      "distance_filters.ordinary.distance_m": 30})
+    assert selected() == ["hospital-a"]
+
+
+def test_legacy_macos_text_editor_writes_preview_policy(city_job):
+    engine = city_job[0]
+    engine.backend.split_map_symbols = True
+    png = patch(engine, "png", "normal", density_tier="dense")
+    response = engine.dispatch("getTextIconSettings", {"target": "normal"})
+    response["profile"]["density_tier"] = "sparse"
+    engine.dispatch("setTextIconSettings", {**response, "target": "normal",
+        "documentEpoch": 0, "fields": {}, "options": {}, "mapSymbolVisibility": {}})
+    assert engine.backend.get_poi_profile("preview")["density_tier"] == "sparse"
+    assert engine.backend.get_poi_profile("normal_png") == png
+
+
+def test_macos_draft_density_updates_only_the_draft(city_job):
+    engine = city_job[0]
+    engine.backend.split_map_symbols = True
+    png = patch(engine, "png", "normal", density_tier="dense")
+    density = {"density_enabled": False, "density_tier": "sparse"}
+    config, rotation, job, canvas = engine._city_draft_job({"longEdge": 512, "poiDensity": density})
+    engine._city_draft = {"params": config, "rotation": rotation, "job": job,
+                          "canvas": canvas, "waiting": True, "revision": 1}
+    assert job["poi_profile"] == {**png, **density}
+    assert engine._city_draft_state()["config"]["poiDensity"] == density
+    assert engine.backend.get_poi_profile("normal_png") == png

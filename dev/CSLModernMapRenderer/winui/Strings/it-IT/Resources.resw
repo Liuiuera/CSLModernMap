@@ -4640,7 +4640,7 @@ Codex di Shao Tang, dessert d'erba</value>
   <data name="ExportChoice_EditHelp" xml:space="preserve"><value>Modifica la mappa in una bozza, poi esportala quando è pronta.</value></data>
   <data name="Workflow_Remember" xml:space="preserve"><value>Ricorda la mia scelta</value></data>
   <data name="Workflow_Reset" xml:space="preserve"><value>Reimposta le scelte per editor di temi ed esportazione</value></data>
-  <data name="Export_DraftSettingsHelp" xml:space="preserve"><value>Apri la bozza per regolare area, rotazione, dimensione degli elementi o densità delle icone e verificare il risultato.</value></data>
+  <data name="Export_DraftSettingsHelp" xml:space="preserve"><value>Regola estensione, rotazione e dimensioni degli elementi nella pagina della bozza.</value></data>
   <data name="Export_GoToDraft" xml:space="preserve"><value>Vai alla bozza</value></data>
   <data name="MetroSettings_WaterSmoothing" xml:space="preserve"><value>Smussatura della costa</value></data>
   <data name="MetroSettings_WaterSmoothingHelp" xml:space="preserve"><value>Valori più alti riducono i dettagli della costa e ammorbidiscono le curve. 0 disattiva la smussatura preliminare; il valore predefinito è 8. Fiumi stretti e isole possono limitare l’intensità applicata.</value></data>
@@ -4747,4 +4747,12 @@ Codex di Shao Tang, dessert d'erba</value>
   <data name="OpenRecentExport_NoMaps" xml:space="preserve"><value>Nessuna esportazione CMM trovata.</value></data>
   <data name="OpenRecentExportHelp.Text" xml:space="preserve"><value>La mappa non si è aperta automaticamente? Torna al gioco e scegli di nuovo Esporta e apri, oppure seleziona qui il file esportato.</value></data>
   <data name="OpenRecentExportFile.Content" xml:space="preserve"><value>Seleziona il file esportato</value></data>
+  <data name="Poi_PlaceDisplay" xml:space="preserve"><value>Visualizzazione dei luoghi</value></data>
+  <data name="Poi_TransitMergeDistance" xml:space="preserve"><value>Distanza di unione dei luoghi di trasporto (m)</value></data>
+  <data name="Poi_StationCircleDistance" xml:space="preserve"><value>Distanza di unione dei cerchi delle fermate (m)</value></data>
+  <data name="Poi_DistanceFilter" xml:space="preserve"><value>Mostra una sola icona per luoghi vicini dello stesso tipo</value></data>
+  <data name="Poi_FilterRadius" xml:space="preserve"><value>Raggio del filtro (m)</value></data>
+  <data name="Poi_PreviewScope" xml:space="preserve"><value>Si applica alle anteprime della mappa e delle immagini e al formato HTML di questa vista.</value></data>
+  <data name="Poi_PngScope" xml:space="preserve"><value>Usato per le esportazioni PNG di questa vista e per inizializzare le nuove bozze.</value></data>
+  <data name="Poi_DraftScope" xml:space="preserve"><value>Applica per ricalcolare il layout di questa bozza.</value></data>
 </root>

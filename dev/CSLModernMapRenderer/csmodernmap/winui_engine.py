@@ -31,7 +31,10 @@ from typing import Any
 from .guir_backend import GuirBackend, STYLE_FIELD_PATHS, THEME_CHOICES
 from ._paths import resource_dir
 from .export_region import normalize_bounds
-from .poi_profiles import POI_GROUPS, default_poi_visibility, canonical_profile_target, default_poi_profile, normalize_poi_visibility_snapshot, validate_poi_profile
+from .poi_profiles import (
+    POI_GROUPS, canonical_profile_target, default_poi_profile, default_poi_visibility,
+    normalize_poi_visibility_snapshot, policy_target, validate_poi_profile,
+)
 from .output_profiles import (
     OUTPUT_PROFILE_TARGETS,
     default_output_profile,
@@ -378,12 +381,7 @@ class EngineServer:
         output = {"output": {"size": 2048}, "quickPng": True}
         if backend.preview_outside_terrain:
             output["region"] = {"bounds": backend.world_rect(), "source": "custom"}
-        job, _, _ = self._capture_output_snapshot(context, "PNG", output)
-        # 图片预览沿用预览的 POI 配置，正式 PNG 的独立配置保持不变。
-        backend._attach_poi_render_config(job, "preview", map_symbols=context == ContextMode.NORMAL)
-        if context == ContextMode.NORMAL and not job["ui"]["text_enabled"]:
-            job["ui"]["poi_visibility_snapshot"]["icons"] = {
-                group: False for group in job["ui"]["poi_visibility_snapshot"]["icons"]}
+        job, _, _ = self._capture_output_snapshot(context, "PNG", output, preview=True)
         job["final_png"] = True
         metadata = {"requestId": request_id, "documentEpoch": self._document_epoch}
         path = Path(self._preview_files.name) / f"map-{uuid.uuid4().hex}.png"
@@ -979,9 +977,14 @@ class EngineServer:
             return self.backend.poi_visibility_snapshot()
         return default_poi_visibility()
 
-    @staticmethod
-    def _leaf_profile_keys(profile: dict) -> set[str]:
-        return EngineServer._profile_paths(profile)
+    def _patch_poi_policy(self, target, current, changes):
+        allowed = self._profile_paths(default_poi_profile(target))
+        if not isinstance(changes, dict) or not set(changes) <= allowed:
+            raise ValueError("Unknown field for this POI policy")
+        updated = copy.deepcopy(current)
+        for path, value in changes.items():
+            self._set_profile_path(updated, path, value)
+        return updated
 
     def _reset_profile_fields(self, params: dict) -> dict:
         self._require_document_epoch(params)
@@ -990,26 +993,19 @@ class EngineServer:
         keys = params.get("keys")
         if not isinstance(keys, list) or any(not isinstance(key, str) for key in keys):
             raise ValueError("profile reset keys must be an array of field paths")
-        if kind == "poi":
-            target = canonical_profile_target(target)
-            current = self.backend.get_poi_profile(target)
-            defaults = default_poi_profile(target)
-            setter = self.backend.set_poi_profile
-        elif kind == "output":
-            if target not in OUTPUT_PROFILE_TARGETS:
-                raise ValueError(f"unknown output profile target: {target!r}")
-            current = self.backend.get_output_profile(target)
-            defaults = default_output_profile(target)
-            setter = self.backend.set_output_profile
-        else:
-            raise ValueError("profile reset kind must be 'poi' or 'output'")
-        allowed = self._leaf_profile_keys(defaults)
+        if kind != "output":
+            raise ValueError("profile reset kind must be 'output'")
+        if target not in OUTPUT_PROFILE_TARGETS:
+            raise ValueError(f"unknown output profile target: {target!r}")
+        current = self.backend.get_output_profile(target)
+        defaults = default_output_profile(target)
+        allowed = self._profile_paths(defaults)
         if not set(keys) <= allowed:
             raise ValueError("reset keys include fields outside the visible profile")
         updated = copy.deepcopy(current)
         for key in dict.fromkeys(keys):
             self._set_profile_path(updated, key, self._profile_value(defaults, key))
-        normalized = setter(target, updated)
+        normalized = self.backend.set_output_profile(target, updated)
         return {"kind": kind, "target": target, "profile": normalized}
 
     @staticmethod
@@ -1070,11 +1066,9 @@ class EngineServer:
             selected = {}
             visible_layers = self.backend.map_layer_visibility()
 
-        requested_target = params.get("profileTarget", output_target)
-        if requested_target == "preview":
-            poi_target = "preview"
-        else:
-            poi_target = canonical_profile_target(str(requested_target))
+        poi_target = output_target
+        if params.get("profileTarget", output_target) != output_target:
+            raise ValueError("Export profile target does not match the selected context")
         poi_profile = (self.backend.get_poi_profile(poi_target)
                        if self.backend.has_document else default_poi_profile(poi_target))
         poi_visibility = self._current_poi_visibility()
@@ -1176,7 +1170,7 @@ class EngineServer:
         return RenderRegion(bounds, source, region.output_size)
 
     def _capture_output_snapshot(self, context: ContextMode, output_format: str,
-                                 params: dict) -> tuple[dict, dict, dict]:
+                                 params: dict, *, preview=False, frozen_profile=None) -> tuple[dict, dict, dict]:
         """缩略图与正式地图导出共用同一校验和快照路径。"""
         backend = self.backend
         capability = self._format_capabilities(context)[output_format]
@@ -1209,8 +1203,9 @@ class EngineServer:
                 raise ValueError("quickPng requires a PNG export and a boolean value")
             # 导出窗口可能仍持有旧快照；任务方向只取当前地图，随后随任务冻结。
             output["rotation"] = backend.rotation
-            poi_target = "preview" if output_format == "HTML" else target
-            poi = backend.get_poi_profile(poi_target)
+            view = canonical_profile_target(target)
+            poi_target = policy_target("preview" if preview or output_format == "HTML" else "png", view)
+            poi = backend.get_poi_profile(poi_target) if frozen_profile is None else frozen_profile
             job = backend.capture_png_export_job(context, region,
                 transit_options=self.transit_options() if context == ContextMode.TRANSIT else None,
                 output_profile=output, poi_profile=poi,
@@ -1220,15 +1215,16 @@ class EngineServer:
                 output["aa"] = False
                 job["aa"] = 1 if context == ContextMode.TRANSIT else False
             job["output_profile"] = copy.deepcopy(output)
-            job["poi_profile"] = copy.deepcopy(poi)
             job["poi_visibility_snapshot"] = copy.deepcopy(visibility)
             job["profile_target"] = target
             job["poi_profile_target"] = poi_target
+            if output_format == "HTML":
+                job["preview_profiles"] = {v: (copy.deepcopy(poi) if v == view else
+                    backend.get_poi_profile(policy_target("preview", v))) for v in ("normal", "transit")}
         job["style"] = backend.theme_stem
         job["ui"].setdefault("style_overrides", {})[backend.theme_stem] = copy.deepcopy(theme_data)
         if 'previewSizing' in params:
             raise ValueError('previewSizing is retired; use elementScale')
-        # capture_png_export_job 已解析共享可见性和配置规则。
         job["document_epoch"] = self._document_epoch
         return job, theme_data, layers
 
@@ -1523,16 +1519,18 @@ class EngineServer:
         kind = previous['job'].get('kind', 'normal') if previous else params.get('kind', 'normal')
         if kind not in ('normal', 'transit'):
             raise ValueError('Invalid geographic draft kind')
-        job, _, _ = self._capture_output_snapshot(ContextMode(kind), 'PNG', config)
-        density = params.get('poiDensity', config.get('poiDensity'))
-        if density is not None:
+        profile = previous['job']['poi_profile'] if previous else None
+        if 'poiDensity' in params:
+            if not self.backend.split_map_symbols:
+                raise ValueError('Artwork POI policy is edited in PNG export settings')
+            # The macOS canvas editor still submits density as part of its settings.
+            density = params['poiDensity']
             if not isinstance(density, dict) or set(density) != {'density_enabled', 'density_tier'}:
                 raise ValueError('Invalid artwork POI density')
-            profile = validate_poi_profile({**job['poi_profile'], **density}, kind)
-            config['poiDensity'] = copy.deepcopy(density)
-            job['poi_profile'] = profile
-            self.backend._attach_poi_render_config(job, job['poi_profile_target'],
-                profile=profile, visibility_snapshot=job['poi_visibility_snapshot'])
+            if profile is None:
+                profile = self.backend.get_poi_profile(policy_target('png', kind))
+            profile = {**profile, **density}
+        job, _, _ = self._capture_output_snapshot(ContextMode(kind), 'PNG', config, frozen_profile=profile)
         job['ui']['rotation'] = rotation
         theme_id = params.get('theme', previous.get('themeId') if previous else None)
         if theme_id is not None:
@@ -1572,12 +1570,14 @@ class EngineServer:
         config = self._city_draft
         if config is None:
             return {'active': False, 'documentEpoch': self._document_epoch}
+        profile = config['job']['poi_profile']
+        legacy = {'poiDensity': {key: profile[key] for key in ('density_enabled', 'density_tier')}} if self.backend.split_map_symbols else {}
         return {'active': True, 'documentEpoch': self._document_epoch,
             'revision': config['revision'], 'status': 'preparing' if config['waiting'] else self.artwork_state.status,
             'config': {'kind': config['job'].get('kind', 'normal'), 'region': copy.deepcopy(config['params']['region']),
                 'longEdge': config['params']['output']['size'], 'rotation': config['rotation'],
                 'elementScale': config['params']['output']['elementScale'],
-                'poiDensity': {key: config['job']['poi_profile'][key] for key in ('density_enabled', 'density_tier')},
+                'poiProfile': copy.deepcopy(profile), **legacy,
                 **config['canvas']}}
 
     def _city_base_needs_rebuild(self, bundle, required, config=None):
@@ -1882,7 +1882,7 @@ class EngineServer:
                     snapshot.identity != (self._document_epoch, params['artworkRevision'])):
                 return None
             return snapshot.to_dict()
-        if method in {'beginCityArtwork', 'refreshCityArtwork', 'updateCityArtwork', 'previewCityArtworkTheme'}:
+        if method in {'beginCityArtwork', 'refreshCityArtwork', 'updateCityArtwork', 'previewCityArtworkTheme', 'setDraftPoiPolicy'}:
             self._require_document_epoch(params)
             operation_id = params.get('operationId')
             if operation_id is not None and (type(operation_id) is not int or operation_id <= 0):
@@ -1901,7 +1901,13 @@ class EngineServer:
                     raise RuntimeError('The city draft has changed; refresh its configuration')
                 if method == 'previewCityArtworkTheme' and 'data' not in params:
                     raise ValueError('Missing editor theme data')
-                config, rotation, job, canvas = self._city_draft_job(params, self._city_draft)
+                previous = self._city_draft
+                if method == 'setDraftPoiPolicy':
+                    old_job = previous['job']
+                    target = old_job['poi_profile_target']
+                    updated = self._patch_poi_policy(target, old_job['poi_profile'], params['changes'])
+                    previous = {**previous, 'job': {**old_job, 'poi_profile': updated}}
+                config, rotation, job, canvas = self._city_draft_job(params, previous)
                 self._city_draft = copy.deepcopy(self._city_draft)
                 self._city_draft.update(params=config, rotation=rotation, job=job, canvas=canvas)
                 if method == 'previewCityArtworkTheme':
@@ -1917,7 +1923,8 @@ class EngineServer:
             if method != 'beginCityArtwork' and params.get('debounce') is True:
                 return self._schedule_city_edit()
             try:
-                return self._start_city_draft()
+                result = self._start_city_draft()
+                return self._city_draft_state() if method == 'setDraftPoiPolicy' else result
             except Exception as exc:
                 self._city_draft['waiting'] = False
                 self.artwork_state.fail((self._document_epoch, self.artwork_state.revision), str(exc))
@@ -2374,34 +2381,30 @@ class EngineServer:
             current_style = backend.current_style_data()
             options = self.metro_options() if target == "metro" else self.transit_options()
             if target != "metro":
-                for key, value in backend._transport_sizes(theme_defaults).items():
+                for key, value in backend._transport_sizes(theme_defaults, city=target == "normal").items():
                     projected.setdefault(key, value)
             option_defaults = {key: projected[key] for key in TEXT_ICON_OPTIONS[target]}
             text_fields = EXTENDED_TEXT_ICON_FIELDS if backend.split_map_symbols else TEXT_ICON_FIELDS
+            # The existing macOS text/icon editor uses this projection of the preview policy.
+            legacy_target = policy_target("preview", target) if target != "metro" else None
             return {"theme": backend.theme_stem, "enabled": bool(backend.layer_visibility["label"]),
+                "profile": backend.get_poi_profile(legacy_target) if legacy_target else {},
+                "profileDefaults": default_poi_profile(legacy_target) if legacy_target else {},
                 **({"mapSymbolVisibility": backend.map_symbol_visibility()} if backend.split_map_symbols else {}),
                 "fields": {key: backend.field_value(key, FIELDS[key].default, style_data=current_style) for key in text_fields},
                 "defaults": {key: backend.theme_default_field_value(key, FIELDS[key].default, style_data=theme_defaults) for key in text_fields},
-                "profile": backend.get_poi_profile(target), "profileDefaults": default_poi_profile(target),
                 "visibility": backend.poi_visibility_snapshot(),
                 "visibilityDefaults": default_poi_visibility(),
                 "optionDefaults": option_defaults,
                 "optionSchema": option_schema(options),
                 "options": options}
-        if method in {"setPoiDensity", "setPoiProfileField"}:
+        if method in {"getPoiPolicy", "setPoiPolicy"}:
             self._require_document_epoch(params)
-            if not backend.has_document:
-                raise RuntimeError(i18n.tr('ui.winui_engine.dispatch.ae3f8c8a07'))
-            target = canonical_profile_target(str(params["target"]))
-            key = params["key"]
-            allowed_fields = {"density_enabled", "density_tier"}
-            if method == "setPoiProfileField":
-                allowed_fields.add("png_internal_buildings")
-            if key not in allowed_fields:
-                raise ValueError(f"unknown POI profile field: {key!r}")
+            target = policy_target(params["side"], params["view"])
             profile = backend.get_poi_profile(target)
-            profile[key] = params["value"]
-            return {"profile": backend.set_poi_profile(target, profile)}
+            if method == "setPoiPolicy":
+                profile = backend.set_poi_profile(target, self._patch_poi_policy(target, profile, params["changes"]))
+            return {"profile": profile, "defaults": default_poi_profile(target)}
         if method == "setTextIconSettings":
             self._require_document_epoch(params)
             if not backend.has_document:
@@ -2409,7 +2412,6 @@ class EngineServer:
             if params.get("theme") != backend.theme_stem:
                 raise ValueError(i18n.tr('ui.winui_engine.dispatch.7ddd21b8bf'))
             target = canonical_profile_target(str(params["target"]))
-            profile = validate_poi_profile(params["profile"], target)
             visibility = normalize_poi_visibility_snapshot(params["visibility"])
             if target == "normal" and "enabled" in params and not isinstance(params["enabled"], bool):
                 raise ValueError(i18n.tr('ui.winui_engine.dispatch.96b57316e5'))
@@ -2448,10 +2450,13 @@ class EngineServer:
                 for key, value in map_symbols.items()
             ):
                 raise ValueError("Invalid map symbol visibility")
+            legacy_target = policy_target("preview", target) if target != "metro" and "profile" in params else None
+            legacy_profile = validate_poi_profile(params["profile"], legacy_target) if legacy_target else None
             # 发布前先校验完整草稿。
             for key, value in fields.items():
                 backend.apply_style_override(key, value)
-            backend.set_poi_profile(target, profile)
+            if legacy_target:
+                backend.set_poi_profile(legacy_target, legacy_profile)
             backend.set_poi_visibility_snapshot(visibility)
             if target == "normal" and "enabled" in params:
                 backend.set_layer_visibility("label", params["enabled"])
