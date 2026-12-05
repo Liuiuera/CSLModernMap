@@ -4755,4 +4755,14 @@ Codex di Shao Tang, dessert d'erba</value>
   <data name="Poi_PreviewScope" xml:space="preserve"><value>Si applica alle anteprime della mappa e delle immagini e al formato HTML di questa vista.</value></data>
   <data name="Poi_PngScope" xml:space="preserve"><value>Usato per le esportazioni PNG di questa vista e per inizializzare le nuove bozze.</value></data>
   <data name="Poi_DraftScope" xml:space="preserve"><value>Applica per ricalcolare il layout di questa bozza.</value></data>
+  <data name="StartupGame_Title" xml:space="preserve"><value>Consiglio</value></data>
+  <data name="StartupGame_Advice" xml:space="preserve"><value>Il gioco è ancora in esecuzione. Salva la città e chiudi il gioco prima di aprire la mappa. Eseguire entrambe le app può esaurire la memoria e causare un arresto anomalo.</value></data>
+  <data name="StartupGame_Continue" xml:space="preserve"><value>Apri comunque</value></data>
+  <data name="StartupGame_Defer" xml:space="preserve"><value>Attendi la chiusura del gioco</value></data>
+  <data name="StartupGame_Waiting" xml:space="preserve"><value>Il visualizzatore continuerà automaticamente quando chiudi il gioco.</value></data>
+  <data name="StartupGame_OpenNow" xml:space="preserve"><value>Apri ora</value></data>
+  <data name="StartupGame_Cancel" xml:space="preserve"><value>Annulla</value></data>
+  <data name="MapDisplay_Failed" xml:space="preserve"><value>Impossibile caricare la mappa.</value></data>
+  <data name="MapDisplay_OutOfMemory" xml:space="preserve"><value>Memoria insufficiente per visualizzare la mappa.</value></data>
+  <data name="MapDisplay_MemoryAdvice" xml:space="preserve"><value>Il gioco potrebbe essere ancora aperto, il salvataggio potrebbe essere molto grande o la memoria disponibile potrebbe essere insufficiente. Salva e chiudi il gioco, chiudi le altre app che usano molta memoria e riprova.</value></data>
 </root>

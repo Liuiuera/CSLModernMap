@@ -363,13 +363,7 @@ internal sealed partial class ExportWindow
 
     private void UpdateGameRunningNotice()
     {
-        var running = false;
-        foreach (var name in new[] { "Cities", "Cities2" })
-        {
-            var processes = System.Diagnostics.Process.GetProcessesByName(name);
-            running |= processes.Length != 0;
-            foreach (var process in processes) process.Dispose();
-        }
+        var running = GameProcess.IsRunning();
         _gameRunningNotice.IsOpen = running;
         _gameRunningNotice.Visibility = running ? Visibility.Visible : Visibility.Collapsed;
     }

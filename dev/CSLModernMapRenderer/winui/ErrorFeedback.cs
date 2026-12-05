@@ -7,7 +7,7 @@ namespace CSLModernMapWinUI;
 
 internal static class ErrorFeedback
 {
-    internal static StackPanel Actions(TaskError error, FrameworkElement root)
+    internal static StackPanel Actions(TaskError error, FrameworkElement root, Func<Task>? retry = null)
     {
         var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
         var view = new Button { Content = UiLanguage.Text("Failure_ViewDetails") };
@@ -34,6 +34,17 @@ internal static class ErrorFeedback
             finally { view.IsEnabled = true; }
         };
         copy.Click += (_, _) => copy.Content = UiLanguage.Text(Copy(error) ? "Failure_Copied" : "Failure_CopyFailed");
+        if (retry is not null)
+        {
+            var button = new Button { Content = UiLanguage.Text("Preview_Retry.Content") };
+            button.Click += async (_, _) =>
+            {
+                button.IsEnabled = false;
+                try { await retry(); }
+                finally { button.IsEnabled = true; }
+            };
+            actions.Children.Add(button);
+        }
         actions.Children.Add(view); actions.Children.Add(copy);
         return actions;
     }

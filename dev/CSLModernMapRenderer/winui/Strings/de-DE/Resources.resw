@@ -4755,4 +4755,14 @@ Stadtkarten, ÖPNV-Karten und Metropläne.
   <data name="Poi_PreviewScope" xml:space="preserve"><value>Gilt für Kartenvorschau, Bildvorschau und HTML in dieser Ansicht.</value></data>
   <data name="Poi_PngScope" xml:space="preserve"><value>Gilt für PNG-Exporte dieser Ansicht und als Vorgabe für neue Entwürfe.</value></data>
   <data name="Poi_DraftScope" xml:space="preserve"><value>Anwenden, um diesen Entwurf neu anzuordnen.</value></data>
+  <data name="StartupGame_Title" xml:space="preserve"><value>Empfehlung</value></data>
+  <data name="StartupGame_Advice" xml:space="preserve"><value>Das Spiel läuft noch. Speichere deine Stadt und beende das Spiel, bevor du die Karte öffnest. Wenn beide Anwendungen laufen, kann der Speicher knapp werden und ein Absturz auftreten.</value></data>
+  <data name="StartupGame_Continue" xml:space="preserve"><value>Trotzdem öffnen</value></data>
+  <data name="StartupGame_Defer" xml:space="preserve"><value>Auf das Spiel warten</value></data>
+  <data name="StartupGame_Waiting" xml:space="preserve"><value>Der Viewer fährt automatisch fort, sobald du das Spiel beendest.</value></data>
+  <data name="StartupGame_OpenNow" xml:space="preserve"><value>Jetzt öffnen</value></data>
+  <data name="StartupGame_Cancel" xml:space="preserve"><value>Abbrechen</value></data>
+  <data name="MapDisplay_Failed" xml:space="preserve"><value>Die Karte konnte nicht geladen werden.</value></data>
+  <data name="MapDisplay_OutOfMemory" xml:space="preserve"><value>Zum Anzeigen der Karte war nicht genug Speicher verfügbar.</value></data>
+  <data name="MapDisplay_MemoryAdvice" xml:space="preserve"><value>Das Spiel läuft möglicherweise noch, der Spielstand ist groß oder der verfügbare Speicher ist knapp. Speichere und beende das Spiel, schließe andere speicherintensive Programme und versuche es erneut.</value></data>
 </root>
