@@ -136,7 +136,7 @@ public sealed partial class MainWindow
         ApplyRibbonColors();
     }
 
-    private Task QueueLayerActionAsync(Func<Task> write, Func<bool> current, int? previewInstance = null)
+    private Task QueueLayerActionAsync(Func<Task> write, Func<bool> current)
     {
         var previous = _layerWriteTail;
         async Task Execute()
@@ -146,8 +146,8 @@ public sealed partial class MainWindow
             await RunAsync(async () =>
             {
                 try { await write(); }
-                finally { if (current()) await RefreshSnapshotCoreAsync(previewInstance); }
-            }, previewInstance);
+                finally { if (current()) await RefreshSnapshotAsync(); }
+            });
         }
         return _layerWriteTail = Execute();
     }
@@ -156,7 +156,7 @@ public sealed partial class MainWindow
     {
         if (!IsCurrent(binding) || binding.Syncing || !binding.Control.IsEnabled) return;
         binding.PendingWrites++;
-        try { await QueueLayerActionAsync(write, () => IsCurrent(binding)); }
+        try { await QueueLayerActionAsync(write, () => !_closing && binding.Generation == _documentGeneration); }
         finally
         {
             binding.PendingWrites--;
@@ -164,17 +164,53 @@ public sealed partial class MainWindow
         }
     }
 
-    private bool LayerVisible(string layer) => _snapshot.GetProperty("layers").GetProperty(layer).GetBoolean();
+    private sealed record LayerIntent(bool Visible);
+    private readonly Dictionary<string, LayerIntent> _layerIntents = new();
+
+    private bool LayerVisible(string layer) => _layerIntents.TryGetValue(layer, out var intent)
+        ? intent.Visible : _snapshot.GetProperty("layers").GetProperty(layer).GetBoolean();
+
+    private async Task QueueLayerVisibilityAsync(string layer, bool visible)
+    {
+        var generation = _documentGeneration;
+        bool Current() => !_closing && generation == _documentGeneration;
+        var direct = !_cityArtwork && !_compatibilityPreview && layer is not ("satellite" or "label" or "poi");
+        var intent = _layerIntents[layer] = new LayerIntent(visible);
+        if (direct) SendViewer(LayerVisibilityCommand.Create(layer, visible, _sceneId, _revision));
+        _layerButtons[layer].IsChecked = visible;
+        SendPreviewUiState();
+        try
+        {
+            await QueueLayerActionAsync(() => SetLayerVisibleAsync(layer, visible, direct), Current);
+        }
+        finally
+        {
+            if (_layerIntents.TryGetValue(layer, out var latest) && ReferenceEquals(intent, latest))
+            {
+                _layerIntents.Remove(layer);
+                if (Current())
+                {
+                    var saved = LayerVisible(layer);
+                    _layerButtons[layer].IsChecked = saved;
+                    if (direct && visible != saved)
+                        SendViewer(LayerVisibilityCommand.Create(layer, saved, _sceneId, _revision));
+                    SendPreviewUiState();
+                    RefreshLayerBindings();
+                }
+            }
+        }
+    }
     private bool FieldEnabled(string key)
     {
         if (!_snapshot.GetProperty("fieldDependencies").TryGetProperty(key, out var parents)) return true;
         return parents.EnumerateArray().All(parent => LayerVisible(parent.GetString()!));
     }
 
-    private async Task SetLayerVisibleAsync(string layer, bool enabled, int? previewInstance = null)
+    private async Task SetLayerVisibleAsync(string layer, bool enabled, bool direct)
     {
-        bool Current() => previewInstance is null || IsCurrentPreview(previewInstance.Value);
-        var showSatelliteGuidance = layer == "satellite" && enabled && !LayerVisible(layer);
+        var generation = _documentGeneration;
+        bool Current() => generation == _documentGeneration && !_closing;
+        var showSatelliteGuidance = layer == "satellite" && enabled && !_snapshot.GetProperty("layers").GetProperty(layer).GetBoolean();
         if (layer == "satellite")
             BeginMapTask(MapTaskPhase.Loading, UiLanguage.Text("Satellite_Composing"), canCancel: false, waitForScene: false);
         try
@@ -205,10 +241,11 @@ public sealed partial class MainWindow
         if (layer == "satellite")
         {
             if (!Current()) return;
-            await RefreshSnapshotCoreAsync(previewInstance);
+            await RefreshSnapshotAsync();
             if (showSatelliteGuidance && Current()) await ShowSatelliteGuidanceAsync();
             return;
         }
+        if (direct) return;
         SendViewer(LayerVisibilityCommand.Create(layer, enabled, _sceneId, _revision));
         if (layer == "label")
             SendViewer(LayerVisibilityCommand.Create("poi", enabled &&
@@ -224,8 +261,8 @@ public sealed partial class MainWindow
         var binding = BindLayerControl("layer:" + layer, toggle, scope, () => toggle.IsOn = LayerVisible(layer));
         toggle.Toggled += async (_, _) =>
         {
-            var enabled = toggle.IsOn;
-            await CommitLayerBindingAsync(binding, () => SetLayerVisibleAsync(layer, enabled));
+            if (IsCurrent(binding) && !binding.Syncing && toggle.IsEnabled)
+                await QueueLayerVisibilityAsync(layer, toggle.IsOn);
         };
     }
 
@@ -543,16 +580,11 @@ public sealed partial class MainWindow
             var toggle = AppearanceControls.Toggle(type.GetProperty("label").GetString()!);
             body.Children.Add(toggle);
             var binding = BindLayerControl("transit:" + key, toggle, scope,
-                () => toggle.IsOn = _snapshot.GetProperty("mapTransitTypes").EnumerateArray().Any(item => item.GetString() == key));
+                () => toggle.IsOn = ContextOptions(false).GetProperty("types").EnumerateArray().Any(item => item.GetString() == key));
             toggle.Toggled += async (_, _) =>
             {
-                var enabled = toggle.IsOn;
-                await CommitLayerBindingAsync(binding, async () =>
-                {
-                    await _engine.RequestAsync("setTransitType", new { key, enabled });
-                    if (_compatibilityPreview) QueueCompatibilityPreview();
-                    await ApplyContextAsync();
-                });
+                if (IsCurrent(binding) && !binding.Syncing && toggle.IsEnabled)
+                    await SetTransitTypeAsync(key, toggle.IsOn);
             };
         }
     }
@@ -585,22 +617,20 @@ public sealed partial class MainWindow
         }
         else if (kind == "number" && Value().ValueKind is JsonValueKind.Number or JsonValueKind.Object)
         {
-            double Baseline(JsonElement value) => value.GetDouble();
             var number = new NumberBox { Header = label, Minimum = field.GetProperty("low").GetDouble(),
                 Maximum = field.GetProperty("high").GetDouble(), SmallChange = .1,
                 SpinButtonPlacementMode = NumberBoxSpinButtonPlacementMode.Compact };
             panel.Children.Add(number);
             if (key.EndsWith(".footprint_scale", StringComparison.Ordinal))
                 panel.Children.Add(new TextBlock { Text = field.GetProperty("description").GetString(), TextWrapping = TextWrapping.Wrap, FontSize = 12 });
-            var saved = double.NaN;
             var binding = BindLayerControl(key, number, scope, () =>
             {
-                saved = Baseline(Value()); number.Minimum = Math.Min(field.GetProperty("low").GetDouble(), saved);
+                var saved = Value().GetDouble(); number.Minimum = Math.Min(field.GetProperty("low").GetDouble(), saved);
                 number.Maximum = Math.Max(field.GetProperty("high").GetDouble(), saved); number.Value = saved;
             }, () => FieldEnabled(key));
             number.LostFocus += async (_, _) =>
             {
-                if (number.Value == saved || !IsCurrent(binding)) return;
+                if (!IsCurrent(binding)) return;
                 if (!double.IsFinite(number.Value)) { SetError(label + UiLanguage.Text("MainWindow_Layers_AddLayerField_6A2DEA0DF7")); return; }
                 var value = number.Value;
                 await Commit(binding, value);
@@ -653,12 +683,12 @@ public sealed partial class MainWindow
         }
         else
         {
-            var box = new TextBox { Header = label }; panel.Children.Add(box); var saved = "";
-            var binding = BindLayerControl(key, box, scope, () => box.Text = saved =
+            var box = new TextBox { Header = label }; panel.Children.Add(box);
+            var binding = BindLayerControl(key, box, scope, () => box.Text =
                 Value().ValueKind == JsonValueKind.String ? Value().GetString() ?? "" : Value().GetRawText(), () => FieldEnabled(key));
             box.LostFocus += async (_, _) =>
             {
-                if (!IsCurrent(binding) || box.Text == saved) return;
+                if (!IsCurrent(binding)) return;
                 object value = box.Text;
                 if (Value().ValueKind is JsonValueKind.Object or JsonValueKind.Array)
                 {

@@ -2116,12 +2116,23 @@ class GuirBackend:
         return options
 
     def set_map_transit_option(self, key, value):
+        self.update_map_transit_options({key: value})
+
+    def update_map_transit_options(self, changes):
         from .transit_ui_schema import STYLE_FIELDS
         section = self._view_settings.setdefault("map_transport", {})
-        target = (section.setdefault("themes", {}).setdefault(self.theme_stem, {})
-                  if key in STYLE_FIELDS else section.setdefault("options", {}))
-        target[key] = copy.deepcopy(value)
-        self._save_view_settings()
+        for key, value in changes.items():
+            if key == "types":
+                self.transit_types = list(value)
+                self._schedule_settings_save()
+            elif key == "line_ids":
+                self._map_line_ids = value
+            else:
+                target = (section.setdefault("themes", {}).setdefault(self.theme_stem, {})
+                          if key in STYLE_FIELDS else section.setdefault("options", {}))
+                target[key] = copy.deepcopy(value)
+        if changes.keys() - {"types", "line_ids"}:
+            self._save_view_settings()
 
     def _capture_ui_state(self) -> dict:
         return {
@@ -2321,22 +2332,24 @@ class GuirBackend:
         return data
 
     def _preview_source_options(self, style_data=None, *, transit_options=None) -> dict:
+        live_map = transit_options is None and self._preview_map_transport
         if transit_options is None:
             if self._preview_map_transport:
                 transit_options = self.map_transit_options()
             else:
                 transit_options = self.transit_options()
+        types = list(TYPE_REGISTRY) if live_map else transit_options.get("types")
         return {
             "bounds": self.world_rect() if self.preview_outside_terrain else document_city_bounds(self.document),
             "satelliteReady": bool(self.layer_visibility.get("satellite")
                                    or (getattr(self, "_preview_bundle_session", None) is self.session
                                        and getattr(self, "_preview_bundle", None)
                                        and self._preview_bundle.manifest["sources"].get("satellite"))),
-            "poi_transit_types": list(self.transit_types),
+            "poi_transit_types": types if live_map else list(self.transit_types),
             "poi_transit_line_ids": copy.deepcopy(self._map_line_ids),
-            "transit_types": transit_options.get("types"),
+            "transit_types": types,
             "transit_line_ids": transit_options.get("line_ids"),
-            "transit_view_types": copy.deepcopy(transit_options.get("types")),
+            "transit_view_types": types,
             "transit_color_mode": transit_options["line_color_mode"],
             "transit_view_line_ids": copy.deepcopy(transit_options.get("line_ids")),
             "terrain": (self.terrain if style_data is None else

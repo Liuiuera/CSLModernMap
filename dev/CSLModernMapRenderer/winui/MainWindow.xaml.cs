@@ -128,7 +128,7 @@ public sealed partial class MainWindow : Window
             args.Cancel = true;
             _ = RunAsync(CloseEditorsAndWindowAsync);
         };
-        Closed += (_, _) => { _closing = true; CloseBuildingList(); _previewInstance++; _previewWait?.Cancel(); _contextWriteDelay?.Cancel(); _contextWriteDelay?.Dispose(); MapView.Close(); _rmpView?.Dispose(); _ = _engine.CloseAsync(); };
+        Closed += (_, _) => { _closing = true; CloseBuildingList(); _previewInstance++; _previewWait?.Cancel(); _contextWriteDelay?.Cancel(); MapView.Close(); _rmpView?.Dispose(); _ = _engine.CloseAsync(); };
         Root.Loaded += async (_, _) =>
         {
             Root.XamlRoot.Changed += (_, _) => UpdateScaleAndLayout();
@@ -430,7 +430,11 @@ public sealed partial class MainWindow : Window
 
     private async Task RefreshSnapshotCoreAsync(int? previewInstance = null)
     {
-        var snapshot = await _engine.RequestAsync("getSnapshot");
+        await ApplySnapshotAsync(await _engine.RequestAsync("getSnapshot"), previewInstance);
+    }
+
+    private async Task ApplySnapshotAsync(JsonElement snapshot, int? previewInstance = null)
+    {
         if (previewInstance is int instance && !IsCurrentPreview(instance)) return;
         if (snapshot.GetProperty("documentEpoch").GetInt32() != _engineDocumentEpoch) return;
         _snapshot = snapshot;
@@ -454,7 +458,7 @@ public sealed partial class MainWindow : Window
         RefreshFileRecent();
         foreach (var (key, button) in _layerButtons)
         {
-            var enabled = _snapshot.GetProperty("layers").TryGetProperty(key, out var raw) && raw.GetBoolean();
+            var enabled = _snapshot.GetProperty("layers").TryGetProperty(key, out _) && LayerVisible(key);
             button.IsChecked = enabled;
             var label = button.Label ?? key;
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, label + (enabled ? UiLanguage.Text("MainWindow_xaml_RefreshSnapshotAsync_645432A5BF") : UiLanguage.Text("MainWindow_xaml_RefreshSnapshotAsync_96E5815C15")));
@@ -573,6 +577,7 @@ public sealed partial class MainWindow : Window
     {
         bool webPreview = !_compatibilityPreview && (_viewerReady || _previewStarting || UserData.ReadAutoPreview(_ribbonLayoutDirectory));
         ++_documentGeneration;
+        _layerIntents.Clear();
         _documentLoaded = false;
         OperationError.IsOpen = false;
         MapReadNotice.IsOpen = false;
@@ -599,12 +604,7 @@ public sealed partial class MainWindow : Window
         _selectedBounds = null; _selectedRegionSource = null;
     }
 
-    private Task ToggleLayerAsync(string key)
-    {
-        var generation = _documentGeneration;
-        return QueueLayerActionAsync(() => SetLayerVisibleAsync(key, !LayerVisible(key)),
-            () => !_closing && _documentEnabled && generation == _documentGeneration);
-    }
+    private Task ToggleLayerAsync(string key) => QueueLayerVisibilityAsync(key, !LayerVisible(key));
 
     private async Task EnterTransitAsync()
     {
@@ -1314,7 +1314,7 @@ public sealed partial class MainWindow : Window
         _snapshot = state;
         SendViewer(new { type = "applyTheme", theme, sceneId = _sceneId, revision = _revision });
         foreach (var item in state.GetProperty("layers").EnumerateObject())
-            SendViewer(LayerVisibilityCommand.Create(item.Name, item.Value.GetBoolean(), _sceneId, _revision));
+            SendViewer(LayerVisibilityCommand.Create(item.Name, LayerVisible(item.Name), _sceneId, _revision));
         await ApplyContextAsync(previewInstance: instance);
         if (!IsCurrentPreview(instance)) return;
         await RefreshBuildingCatalogAsync();

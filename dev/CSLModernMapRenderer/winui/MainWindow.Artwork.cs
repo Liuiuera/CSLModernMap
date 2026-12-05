@@ -114,7 +114,7 @@ public sealed partial class MainWindow
     private async Task RefreshCityArtworkAsync()
         => await RefreshCityArtworkCoreAsync(null);
 
-    private Task RefreshCityArtworkCoreAsync(long? started)
+    private Task RefreshCityArtworkCoreAsync(long? started, bool debounce = true)
     {
         var epoch = _engineDocumentEpoch;
         var editor = _artworkEditor;
@@ -122,7 +122,7 @@ public sealed partial class MainWindow
             if (!_cityArtwork || epoch != _engineDocumentEpoch || editor != _artworkEditor) return;
             var operation = StartCityArtworkOperation("update", started);
             try {
-                var result = await _engine.RequestAsync("refreshCityArtwork", new { documentEpoch = epoch, operationId = operation.Id, debounce = true });
+                var result = await _engine.RequestAsync("refreshCityArtwork", new { documentEpoch = epoch, operationId = operation.Id, debounce });
                 if (_cityArtworkOperation?.Id == operation.Id && result.TryGetProperty("artworkRevision", out var revision))
                     _cityArtworkRevision = revision.GetInt32();
             }

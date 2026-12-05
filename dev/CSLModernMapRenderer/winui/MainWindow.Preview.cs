@@ -103,7 +103,6 @@ public sealed partial class MainWindow
         _awaitingScene = false;
         _pendingViewerScene = null;
         _completeScene = null;
-        _previewLayerWrites.Clear();
         if (!_previewClosed) { MapView.Close(); _previewClosed = true; }
         if (!_loadingDocument) _mapTask.Reset(false);
         return instance;
