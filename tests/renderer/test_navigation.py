@@ -38,11 +38,11 @@ def node_router(tmp_path_factory):
 const fs = require('node:fs'), path = require('node:path'), {pathToFileURL} = require('node:url');
 const viewer = process.argv[1], output = process.argv[2];
 const ts = require(path.join(viewer, 'node_modules/typescript'));
-const modules = {'ngraph.graph': 'ngraph.graph/index.js', 'ngraph.path': 'ngraph.path/dist/ngraph.path.es.js', 'flatbush': 'flatbush/index.js'};
-for (const name of ['types', 'geometry', 'itinerary', 'candidates', 'router']) {
+const modules = {'ngraph.graph': 'ngraph.graph/index.js', 'ngraph.path': 'ngraph.path/dist/ngraph.path.es.js', 'flatbush': 'flatbush/index.js', 'flatqueue': 'flatqueue/index.js'};
+for (const name of ['types', 'geometry', 'itinerary', 'candidates', 'line-timing', 'journey-timing', 'time-planner', 'router']) {
   const source = fs.readFileSync(path.join(viewer, 'src/routing', name+'.ts'), 'utf8');
   let code = ts.transpileModule(source, {compilerOptions: {module: ts.ModuleKind.ES2022, target: ts.ScriptTarget.ES2022}}).outputText;
-  code = code.replace(/from ['"]\.\/(\w+)['"]/g, "from './$1.mjs'");
+  code = code.replace(/from ['"]\.\/([\w-]+)['"]/g, "from './$1.mjs'");
   for (const [key, value] of Object.entries(modules)) code = code.replaceAll("'"+key+"'", JSON.stringify(pathToFileURL(path.join(viewer, 'node_modules', value)).href));
   fs.writeFileSync(path.join(output, name+'.mjs'), code);
 }
@@ -62,7 +62,7 @@ for (const query of input.queries) {
     if (query.combine) return await transitCandidates(query.combine, input.package.graphRevision,
       new Map(input.package.transit.edges.map(edge=>[edge.id,edge])), input.package.transit.costModel.preferences.balanced);
     if (query.snap) return router.snap(query.snap, query.profile);
-    const snap = value => ({geometryRef: String(value[0]), fraction: value[1]});
+    const snap = value => Array.isArray(value) ? {geometryRef: String(value[0]), fraction: value[1], distanceM: 0} : value;
     if (query.candidates) return await router.candidates(snap(query.origin), snap(query.destination));
     return router.route(snap(query.origin), snap(query.destination), query.knownRulesOnly, query.profile, query.costConfigId);
   } catch(error) { return {status: 'error', code: error.code, detail: error.message}; }

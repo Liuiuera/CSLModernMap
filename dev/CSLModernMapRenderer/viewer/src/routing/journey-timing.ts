@@ -1,14 +1,28 @@
-import {lineElapsedSeconds, waitSeconds} from './line-timing';
-import type {Edge, NavigationPackage, Snap, TransitCandidate, TransitLeg} from './types';
+import {legacyTiming, lineElapsedSeconds, waitSeconds} from './line-timing';
+import type {Edge, NavigationPackage, Snap, RouteResult, TransitLeg, TransitPreference, TransitTimeModel} from './types';
 
 // AFObject/CSLModernMap d81a4eade3, time-planner.ts: walking, boarding and transfer estimates.
-export const WALK_SECONDS_PER_METER = 16 * 60 / 1000;
+export const WALK_SECONDS_PER_METER = legacyTiming.walkSecondsPerMeter;
+
+export function preferenceSeconds(route: RouteResult, preference: TransitPreference, model: TransitTimeModel): number {
+  let cost = route.durationSeconds!;
+  if (preference === 'fewer-transfers') cost += Math.max(0, route.boardings!-1) * model.extraTransferSeconds;
+  if (preference === 'less-walking') {
+    for (const leg of route.legs!) {
+      if (leg.mode === 'walk' && leg.walkKind !== 'transfer')
+        cost += leg.distanceM * model.walkSecondsPerMeter * (model.lessWalkingFactor-1);
+      if (leg.transfer && !leg.transfer.sameStation)
+        cost += leg.transfer.walkingSeconds * (model.lessWalkingFactor-1);
+    }
+  }
+  return cost;
+}
 
 export class JourneyTiming {
   private readonly rides = new Map<string, Edge>();
   private readonly owners = new Map<string, Set<string>>();
 
-  constructor(data: NonNullable<NavigationPackage['transit']>) {
+  constructor(data: NonNullable<NavigationPackage['transit']>, readonly model = data.costModel?.timeModel ?? legacyTiming) {
     for (const edge of data.edges) if (edge.mode === 'RIDE') this.rides.set(edge.id, edge);
     for (const [station, object] of Object.entries(data.stationObjects ?? {})) {
       for (const id of object.platforms) {
@@ -18,8 +32,8 @@ export class JourneyTiming {
     }
   }
 
-  // Annotate the Viewer's copy after the Worker has ranked the snapshot routes.
-  apply(route: TransitCandidate, origin: Snap, destination: Snap): void {
+  estimate<T extends RouteResult>(candidate: T, origin: Snap, destination: Snap): T {
+    const route = {...candidate, legs: structuredClone(candidate.legs), quality: {...candidate.quality}};
     const legs = route.legs = route.legs!.filter(leg => leg.mode === 'ride' || leg.distanceM > 0);
     for (const [side, snap] of [origin, destination].entries()) {
       if (!snap.distanceM) continue;
@@ -37,12 +51,12 @@ export class JourneyTiming {
     let lastStop: string | undefined;
     for (const [index, leg] of legs.entries()) {
       if (leg.mode === 'walk') {
-        if (leg.walkKind !== 'transfer') total += leg.distanceM * WALK_SECONDS_PER_METER;
+        if (leg.walkKind !== 'transfer') total += leg.distanceM * this.model.walkSecondsPerMeter;
         continue;
       }
       const edges = route.traversals.slice(leg.traversalStart, leg.traversalEnd).map(part => this.rides.get(part.edgeId)!);
-      const elapsed = lineElapsedSeconds(edges);
-      const wait = waitSeconds(leg.transitKind!);
+      const elapsed = lineElapsedSeconds(edges, this.model);
+      const wait = waitSeconds(leg.transitKind!, this.model);
       if (elapsed) {
         leg.stopSequence!.forEach((stop, i) => { stop.elapsedSeconds = elapsed[i]; });
         total += elapsed.at(-1)!;
@@ -53,8 +67,8 @@ export class JourneyTiming {
         const meters = previous.walkKind === 'transfer' ? previous.distanceM : 0;
         const sameStation = lastStop === firstStop ||
           [...(this.owners.get(lastStop) ?? [])].some(station => this.owners.get(firstStop)?.has(station));
-        // The 100 m minimum is a timing assumption. Keep measured walking distance in the UI.
-        const connection = sameStation ? 60 : Math.max(100, meters) * WALK_SECONDS_PER_METER;
+        // The transfer minimum applies only to time.
+        const connection = sameStation ? this.model.stationTransferSeconds : Math.max(this.model.minimumTransferMeters, meters) * this.model.walkSecondsPerMeter;
         leg.transfer = {sameStation, walkingDistanceM: meters, walkingSeconds: connection, durationSeconds: wait === null ? null : connection + wait};
         total += connection;
       }
@@ -62,7 +76,8 @@ export class JourneyTiming {
       lastStop = leg.stopSequence!.at(-1)!.stopId;
     }
     route.durationSeconds = complete ? total : null;
-    route.durationModel = complete ? 'cs1-transit-time-v1' : null;
+    route.durationModel = complete ? this.model.id : null;
     route.quality.duration = route.durationModel ?? 'unavailable';
+    return route;
   }
 }

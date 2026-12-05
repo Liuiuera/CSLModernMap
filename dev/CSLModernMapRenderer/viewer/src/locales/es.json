@@ -46,6 +46,7 @@
   "satellite_texture_limit": "La imagen de satélite ({{size}}) supera el tamaño máximo de textura del dispositivo ({{limit}}).",
   "roads_local_flat_fallback": "Algunos cruces se dibujan planos. La superposición de puentes y túneles puede ser inexacta en esos lugares.",
   "navigation_transitSort": "Ordenar rutas",
+  "navigation_fastest": "Menor tiempo",
   "navigation_transitBalanced": "General",
   "navigation_lessWalking": "Menos caminata",
   "navigation_fewerTransfers": "Menos transbordos",
