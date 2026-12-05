@@ -7,6 +7,16 @@
 <Grid x:Name="Root" Background="{ThemeResource WorkspaceWindowSurfaceBrush}">
     <Grid.Resources>
         <SolidColorBrush x:Key="PrimaryExportBackground" Color="{ThemeResource WorkspaceExportButtonColor}" />
+        <DataTemplate x:Key="PreviewSettingsPageTemplate" xmlns:local="using:CSLModernMapWinUI" x:DataType="local:PreviewSettingsPage">
+            <Grid ColumnSpacing="8">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <SymbolIcon Symbol="{x:Bind Icon}" AutomationProperties.AccessibilityView="Raw" VerticalAlignment="Center" />
+                <TextBlock Grid.Column="1" Text="{x:Bind Title}" TextWrapping="Wrap" VerticalAlignment="Center" />
+            </Grid>
+        </DataTemplate>
         <DataTemplate x:Key="ThemePreviewTemplate">
             <StackPanel HorizontalAlignment="Center" Spacing="2">
                 <Image Source="{Binding Preview}" Width="76" Height="38" />

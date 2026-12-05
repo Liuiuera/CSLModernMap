@@ -4696,13 +4696,15 @@ Shaotang Shaoxiancao Codex</value>
   <data name="PreviewQuality_OutsideHint" xml:space="preserve"><value>Este mapa inclui o terreno ao redor. Ative a opção para ver além dos lotes da cidade ou se você usa um mod de expansão do mapa.</value></data>
   <data name="PreviewQuality_OutsideMemory" xml:space="preserve"><value>Mostrar o terreno ao redor consome mais memória.</value></data>
   <data name="PreviewQuality_OutsideEnable" xml:space="preserve"><value>Ativar terreno ao redor</value></data>
-  <data name="PreviewQuality_Title" xml:space="preserve"><value>Qualidade da prévia</value></data>
+  <data name="PreviewQuality_Title" xml:space="preserve"><value>Configurações da prévia</value></data>
+  <data name="PreviewQuality_PresetLabel" xml:space="preserve"><value>Predefinição de qualidade</value></data>
+  <data name="PreviewQuality_Applying" xml:space="preserve"><value>Aplicando…</value></data>
   <data name="PreviewQuality_Preset" xml:space="preserve"><value>Qualidade da prévia</value></data>
   <data name="PreviewQuality_Smooth" xml:space="preserve"><value>Fluida</value></data>
   <data name="PreviewQuality_Standard" xml:space="preserve"><value>Padrão</value></data>
   <data name="PreviewQuality_Fine" xml:space="preserve"><value>Detalhada</value></data>
   <data name="PreviewQuality_Custom" xml:space="preserve"><value>Personalizado</value></data>
-  <data name="PreviewQuality_Open" xml:space="preserve"><value>Configurações de qualidade…</value></data>
+  <data name="PreviewQuality_Open" xml:space="preserve"><value>Configurações da prévia…</value></data>
   <data name="PreviewQuality_Clarity" xml:space="preserve"><value>Nitidez</value></data>
   <data name="PreviewQuality_ClarityHelp" xml:space="preserve"><value>Resolução usada para exibir o mapa. Uma resolução maior deixa a imagem mais nítida, mas exige mais processamento.</value></data>
   <data name="PreviewQuality_Scale75" xml:space="preserve"><value>Fluida</value></data>
@@ -4718,7 +4720,7 @@ Shaotang Shaoxiancao Codex</value>
   <data name="PreviewQuality_PolygonsFine" xml:space="preserve"><value>Detalhada</value></data>
   <data name="PreviewQuality_Details" xml:space="preserve"><value>Ajustar individualmente</value></data>
   <data name="PreviewQuality_Samples" xml:space="preserve"><value>Comparar</value></data>
-  <data name="PreviewQuality_Scope" xml:space="preserve"><value>Afeta apenas a prévia. A exportação final permanece igual.</value></data>
+  <data name="PreviewQuality_Scope" xml:space="preserve"><value>A qualidade se aplica apenas à prévia do mapa no aplicativo.</value></data>
   <data name="PreviewQuality_Apply" xml:space="preserve"><value>Aplicar</value></data>
   <data name="PreviewQuality_Applied" xml:space="preserve"><value>Aplicado</value></data>
   <data name="PreviewQuality_Saved" xml:space="preserve"><value>Salvo</value></data>
@@ -4752,7 +4754,7 @@ Shaotang Shaoxiancao Codex</value>
   <data name="Poi_StationCircleDistance" xml:space="preserve"><value>Distância de agrupamento dos círculos de parada (m)</value></data>
   <data name="Poi_DistanceFilter" xml:space="preserve"><value>Mostrar um ícone para locais próximos do mesmo tipo</value></data>
   <data name="Poi_FilterRadius" xml:space="preserve"><value>Raio do filtro (m)</value></data>
-  <data name="Poi_PreviewScope" xml:space="preserve"><value>Aplica-se às prévias de mapa e imagem e ao HTML desta visualização.</value></data>
+  <data name="Poi_PreviewScope" xml:space="preserve"><value>Aplica-se à prévia interativa, à prévia de imagem no modo de compatibilidade e aos mapas HTML desta visualização. Configure a exibição de locais em PNG na janela de exportação.</value></data>
   <data name="Poi_PngScope" xml:space="preserve"><value>Usado nas exportações PNG desta visualização e como padrão para novos rascunhos.</value></data>
   <data name="Poi_DraftScope" xml:space="preserve"><value>Aplique para recalcular o layout deste rascunho.</value></data>
 </root>

@@ -4565,8 +4565,10 @@ Esc  取消当前任务</value>
   <data name="PreviewQuality_OutsideMemory" xml:space="preserve"><value>开启后会占用较多内存。</value></data>
   <data name="PreviewQuality_OutsideEnable" xml:space="preserve"><value>开启外围地形</value></data>
   <data name="PreviewQuality_Title" xml:space="preserve">
-    <value>预览画质</value>
+    <value>预览设置</value>
   </data>
+  <data name="PreviewQuality_PresetLabel" xml:space="preserve"><value>画质预设</value></data>
+  <data name="PreviewQuality_Applying" xml:space="preserve"><value>正在应用…</value></data>
   <data name="PreviewQuality_Preset" xml:space="preserve">
     <value>预览画质</value>
   </data>
@@ -4583,7 +4585,7 @@ Esc  取消当前任务</value>
     <value>自定义</value>
   </data>
   <data name="PreviewQuality_Open" xml:space="preserve">
-    <value>质量设置…</value>
+    <value>预览设置…</value>
   </data>
   <data name="PreviewQuality_Clarity" xml:space="preserve">
     <value>清晰度</value>
@@ -4631,7 +4633,7 @@ Esc  取消当前任务</value>
     <value>效果对比</value>
   </data>
   <data name="PreviewQuality_Scope" xml:space="preserve">
-    <value>仅影响预览，不影响最终导出</value>
+    <value>画质设置仅影响内嵌地图预览。</value>
   </data>
   <data name="PreviewQuality_Apply" xml:space="preserve">
     <value>应用</value>
@@ -4827,7 +4829,7 @@ Esc  取消当前任务</value>
   <data name="Poi_StationCircleDistance" xml:space="preserve"><value>站点圆点合并距离（米）</value></data>
   <data name="Poi_DistanceFilter" xml:space="preserve"><value>相近同类图标只显示一个</value></data>
   <data name="Poi_FilterRadius" xml:space="preserve"><value>筛选半径（米）</value></data>
-  <data name="Poi_PreviewScope" xml:space="preserve"><value>用于当前视图的地图预览、兼容图片预览和 HTML。</value></data>
+  <data name="Poi_PreviewScope" xml:space="preserve"><value>用于当前视图的交互预览、兼容图片预览和 HTML 地图。PNG 的地点显示在导出窗口中设置。</value></data>
   <data name="Poi_PngScope" xml:space="preserve"><value>用于此地图视图的 PNG 导出。新草图会继承这里的设置。</value></data>
   <data name="Poi_DraftScope" xml:space="preserve"><value>应用后重新排版当前草图。</value></data>
 </root>
