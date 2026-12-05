@@ -46,6 +46,7 @@
   "search_count": "({{number}})",
   "satellite_texture_limit": "卫星影像尺寸 {{size}} 超过设备纹理限制 {{limit}}",
   "navigation_transitSort": "方案排序",
+  "navigation_fastest": "最快",
   "navigation_transitBalanced": "综合",
   "navigation_lessWalking": "少步行",
   "navigation_fewerTransfers": "少换乘",

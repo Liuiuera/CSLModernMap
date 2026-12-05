@@ -210,6 +210,16 @@ def clip_navigation(package: dict, bounds, *, selected_route=None) -> dict:
     region = box(bounds[0], bounds[1], bounds[2], bounds[3])
     result = {**package, "nodes": {}, "geometries": {}, "edges": [], "components": {},
               "exportRegion": list(bounds), "rangeLimited": True}
+    station_centers = {}
+    for owner, obj in package.get("stationObjects", {}).items():
+        center = package["nodes"]["facility:"+owner]
+        if region.covers(Point(center[0], center[2])):
+            station_centers[owner] = center
+        else:
+            positions = [package["nodes"]["stop:"+s] for s in obj["platforms"]]
+            inside = [p for p in positions if region.covers(Point(p[0], p[2]))]
+            if inside:
+                station_centers[owner] = [sum(p[i] for p in inside)/len(inside) for i in range(3)]
     parts_by_ref = {}
     edge_spans = {}
     for ref, xyz in package["geometries"].items():
@@ -240,9 +250,24 @@ def clip_navigation(package: dict, bounds, *, selected_route=None) -> dict:
     for edge in package["edges"]:
         ref = edge["geometryRef"]
         original = package["geometries"][ref]
+        if "stationObject" in edge:
+            owner = edge["stationObject"]
+            platform = original[-1]
+            if owner not in station_centers or not region.covers(Point(platform[0], platform[2])):
+                continue
+            center = station_centers[owner]
+            stop = edge["fromNode"] if edge["reverse"] else edge["toNode"]
+            result["nodes"].update({"facility:"+owner: center, stop: platform})
+            result["geometries"][ref] = [center, platform]
+            result["edges"].append(edge)
+            edge_spans.setdefault(edge["id"], []).append((edge["id"], 0, 1))
+            continue
         total = sum(dist(p, q) for p, q in zip(original, original[1:]))
         for index, (a, b, points) in enumerate(parts_by_ref[ref]):
             whole = a <= 1e-7 and b >= total - 1e-7
+            # 乘车区间的边界切点不能上下车。
+            if not whole and edge["mode"] == "RIDE":
+                continue
             part_ref = ref if whole else f"{ref}:clip:{index}"
             edge_id = edge["id"] if whole else f"{edge['id']}:clip:{index}"
             original_start = edge["toNode"] if edge["reverse"] else edge["fromNode"]
@@ -254,17 +279,23 @@ def clip_navigation(package: dict, bounds, *, selected_route=None) -> dict:
             result["edges"].append({**edge, "id": edge_id,
                 "geometryRef": part_ref, "fromNode": end if edge["reverse"] else start,
                 "toNode": start if edge["reverse"] else end,
-                "lengthM": sum(dist(p, q) for p, q in zip(points, points[1:]))})
+                "lengthM": edge["lengthM"] if whole else sum(dist(p, q) for p, q in zip(points, points[1:]))})
             low, high = ((1-b/total, 1-a/total) if edge["reverse"] else (a/total, b/total)) if total else (0, 1)
             edge_spans.setdefault(edge["id"], []).append((edge_id, low, high))
     result["graphRevision"] = _digest([package["graphRevision"], bounds])
     result["diagnostics"] = {**package["diagnostics"], "edgeCount": len(result["edges"]),
                               "nodeCount": len(result["nodes"]), "weakComponents": None}
+    if "stationObjects" in package:
+        result["stationObjects"] = {}
+        for owner, obj in package["stationObjects"].items():
+            members = [s for s in obj["platforms"] if f"inside:{owner}:{s}" in result["geometries"]]
+            if members:
+                result["stationObjects"][owner] = {**obj, "platforms": members}
     if "transit" in package:
         network = {**package, **package["transit"]}
         del network["transit"]
         clipped = clip_navigation(network, bounds)
-        result["transit"] = {key: clipped[key] for key in ("nodes", "geometries", "edges", "costModel")}
+        result["transit"] = {key: clipped[key] for key in ("nodes", "geometries", "edges", "costModel", "stationObjects") if key in clipped}
     if selected_route is not None:
         result["selectedRoute"] = _clip_selected_route(package, result, edge_spans, selected_route, bounds)
     return result
@@ -310,5 +341,8 @@ def _clip_selected_route(original, clipped, spans, route, bounds):
             region = box(-bounds[3]/111195, bounds[0]/111195, -bounds[1]/111195, bounds[2]/111195)
             result[key]["place"]["geometry"] = mapping(shape(result[key]["place"]["geometry"]).intersection(region))
     result["graphRevision"] = clipped["graphRevision"]
+    if "candidateId" in result:
+        from .transit import candidate_id
+        result["candidateId"] = candidate_id(result["graphRevision"], parts)
     result["warningCodes"] = list(dict.fromkeys([*result.get("warningCodes", []), "RANGE_LIMITED"]))
     return validate_route(clipped, result)

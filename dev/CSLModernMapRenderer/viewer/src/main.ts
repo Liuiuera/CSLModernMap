@@ -1493,7 +1493,8 @@ function navigationPlaceAt(point: {x: number; y: number}): Endpoint['place'] {
   const building = sourceData.buildings?.features?.find((f: any) =>
     String(f.properties?.buildingId) === String(feature.properties?.buildingId));
   const selected = building ?? feature;
-  return {name: String(selected.properties?.name || feature.properties?.name || i18n.t('navigation_building')), geometry: selected.geometry};
+  return {name: String(selected.properties?.name || feature.properties?.name || i18n.t('navigation_building')), geometry: selected.geometry,
+    target: {buildingId: selected.properties?.buildingId?.toString()}};
 }
 
 function selectableLayerIds(): string[] {

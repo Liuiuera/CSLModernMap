@@ -82,7 +82,8 @@ export class TransitDetails {
         const button = document.createElement('button'); button.type = 'button';
         setButtonContent(button, navText(side === 'origin' ? 'start' : 'end'), side === 'origin' ? 'map-pin' : 'flag');
         button.onclick = () => this.navigation.choosePlace(side, [lat*111195, 0, -lon*111195],
-          {name: feature.properties.name || navText('station'), geometry: feature.geometry});
+          {name: feature.properties.name || navText('station'), geometry: feature.geometry,
+            target: {stopIds: feature.properties.memberStopIds?.map(String)}});
         actions.append(button);
       }
       this.body.append(actions);

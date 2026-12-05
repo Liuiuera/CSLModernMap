@@ -5,8 +5,7 @@ export function isBoarding(from: Edge | undefined, to: Edge): boolean {
     && from.routeId === to.routeId && from.toStopIndex === to.fromStopIndex);
 }
 
-export function itinerary(data: NavigationPackage, traversals: RouteResult['traversals']) {
-  const edges = new Map(data.edges.map(edge => [edge.id, edge]));
+export function itinerary(data: NavigationPackage, traversals: RouteResult['traversals'], edges: ReadonlyMap<string, Edge>) {
   const legs: TransitLeg[] = [];
   let previous: Edge | undefined, boardings = 0, walkingDistanceM = 0;
   const stop = (edge: Edge, side: 'from' | 'to'): TransitStop => {

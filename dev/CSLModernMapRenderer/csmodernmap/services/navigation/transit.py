@@ -1,14 +1,23 @@
 """按源站序乘车，沿双向道路步行；不依赖班次或步行车道数据。"""
 from __future__ import annotations
 
+from copy import deepcopy
 from dataclasses import replace
 from math import dist, isfinite
 import hashlib
 import json
 import struct
 
-from shapely.geometry import LineString, Point
+from shapely.geometry import LineString, Point, Polygon
 from shapely.strtree import STRtree
+
+# AFObject/CSLModernMap bc7a7eb7b: km/h, acceleration, braking, dwell, wait, running factor.
+TIME_MODEL = {
+    "id": "cs1-transit-time-v1", "walkSecondsPerMeter": .96, "stationTransferSeconds": 60,
+    "minimumTransferMeters": 100, "lessWalkingFactor": 1.5, "extraTransferSeconds": 300,
+    "vehicles": {"TRAIN": [120, .8, .8, 45, 90, 1.1], "METRO": [80, 1, 1, 30, 60, 1.1],
+                 "MONORAIL": [50, 1, 1, 30, 60, 1.1], "BUS": [40, .8, 1, 20, 60, 1.5]},
+}
 
 WALK_FACTOR = 3
 BOARDING_COST = 500
@@ -24,7 +33,7 @@ def transit_cost_config(model, config_id):
         if config_id not in (None, "balanced"):
             raise ValueError("Unsupported legacy transit cost configuration")
         return {key: model[key] for key in ("walkFactor", "boardingCost")}
-    if model.get("id") != "transit-roads-v2":
+    if model.get("id") not in ("transit-roads-v2", "transit-roads-v3"):
         raise ValueError("Unsupported transit cost model")
     if not isinstance(config_id, str) or config_id not in TRANSIT_PREFERENCES:
         raise ValueError("Unsupported transit cost configuration")
@@ -36,6 +45,85 @@ def candidate_id(graph_revision, traversals):
         ">d", 0 if part[key] == 0 else part[key]).hex() for key in ("fromFraction", "toFraction")]]
         for part in traversals], ensure_ascii=False, separators=(",", ":"))
     return "transit:" + hashlib.sha256(f"{graph_revision}\n{signature}".encode("utf-8")).hexdigest()
+
+
+# Adapted from AFObject/CSLModernMap 0c3ecef959.
+def _path_projection(stop, points, limit=float("inf")):
+    """返回三维投影误差及沿有向折线的里程。"""
+    offset = 0.0
+    best = (float("inf"), 0.0)
+    for a, b in zip(points, points[1:]):
+        remaining = limit - offset
+        if remaining <= 0:
+            break
+        length = dist(a, b)
+        if not length:
+            continue
+        vector = [v - u for u, v in zip(a, b)]
+        projection = sum((s - u) * d for s, u, d in zip(stop, a, vector)) / length
+        along = max(0.0, min(length, remaining, projection))
+        point = [u + d * along / length for u, d in zip(a, vector)]
+        best = min(best, (dist(stop, point), offset + along))
+        offset += length
+    return best
+
+
+def _trim_ride(points, start, end):
+    from .route import _slice
+
+    length = sum(dist(a, b) for a, b in zip(points, points[1:]))
+    _, first = _path_projection(start, points, 200.0)
+    _, approach = _path_projection(end, points[::-1], 200.0)
+    last = length - approach
+    if first >= last:
+        # 重叠搜索窗无法确认裁剪次序时保留有来源的区间。
+        return [start, *points, end]
+    return [start, *_slice(points, first / length, last / length)[1:-1], end]
+
+
+def _station_objects(document, stops, nodes):
+    buildings = {b.id: b for b in document.buildings}
+    owners, members, outlines, footprint_owners = {}, {}, [], []
+    if not document.routes:
+        return {}
+    facility_ids = {b.id for b in buildings.values() if str(b.role) == "TRANSIT_STATION"}
+    facility_ids.update(s.station_group["entity_id"] for s in stops.values() if s.station_group)
+    for building in buildings.values():
+        parent = building
+        station_id = None
+        seen = set()
+        while parent is not None and parent.id not in seen:
+            seen.add(parent.id)
+            if parent.id in facility_ids:
+                station_id = parent.id
+            parent = buildings.get(parent.parent_id)
+        if parent is not None or station_id is None:
+            continue
+        owner = str(station_id)
+        owners[str(building.id)] = owner
+        members.setdefault(owner, []).append(str(building.id))
+        if building.base_elevation_m is not None and len(building.footprint.points) >= 3:
+            outlines.append(Polygon([(p.x, p.z) for p in building.footprint.points]))
+            footprint_owners.append((owner, building.base_elevation_m))
+
+    index = STRtree(outlines)
+    objects = {}
+    for node, position in nodes.items():
+        if not node.startswith("stop:"):
+            continue
+        ident = node[5:]
+        group = stops[ident].station_group
+        if group is not None:
+            building = str(group["entity_id"])
+            owner = owners.get(building, building)
+        else:
+            x, y, z = position
+            hits = {footprint_owners[i][0] for i in index.query(Point(x, z), predicate="covered_by")
+                    if abs(y - footprint_owners[i][1]) <= 2.0}
+            owner = hits.pop() if len(hits) == 1 else "platform:" + ident
+        obj = objects.setdefault(owner, {"platforms": [], "buildingIds": members.get(owner, [])})
+        obj["platforms"].append(ident)
+    return objects
 
 
 def compile_transit(document, roads):
@@ -62,8 +150,9 @@ def compile_transit(document, roads):
         nodes[start], nodes[end] = points[0], points[-1]
         geometries[ref] = points
         base = dict(sourceSegmentId=ref, geometryRef=ref,
-                    lengthM=sum(dist(a, b) for a, b in zip(points, points[1:])),
-                    modeAccess="allowed", directionEvidence="road-walking-assumption" if mode == "WALK" else "exported-stop-order",
+                    lengthM=0.0 if "stationObject" in facts else sum(dist(a, b) for a, b in zip(points, points[1:])),
+                    modeAccess="allowed", directionEvidence=("station-membership" if "stationObject" in facts else
+                        "road-walking-assumption" if mode == "WALK" else "exported-stop-order"),
                     name=name, mode=mode, level="", **facts)
         edges.append(dict(base, id=ref+":f", fromNode=start, toNode=end, reverse=False))
         if reverse:
@@ -87,19 +176,16 @@ def compile_transit(document, roads):
         # 站台到道路的短连接只表示出入口接驳；其余步行均走道路。
         if shape.distance(point) > 300:
             continue
-        planar_fraction = shape.project(point, normalized=True)
-        projected = shape.interpolate(planar_fraction, normalized=True)
+        error, offset = _path_projection(pos, roads[index]["points"])
+        # 平面交叠的上下层道路仍是独立路网。仅比较可能更近的三维投影。
+        best = (error, index, offset)
+        for candidate in tree.query(point, predicate="dwithin", distance=min(300.0, error)):
+            if candidate != index:
+                gap, along = _path_projection(pos, roads[candidate]["points"])
+                best = min(best, (gap, int(candidate), along))
+        _, index, offset = best
         points = roads[index]["points"]
-        offset = best = 0.0
-        error = float("inf")
-        total = sum(dist(a, b) for a, b in zip(points, points[1:]))
-        for a, b in zip(points, points[1:]):
-            segment = LineString([(a[0], a[2]), (b[0], b[2])])
-            if segment.length and segment.distance(projected) < error:
-                error = segment.distance(projected)
-                best = offset + segment.project(projected, normalized=True)*dist(a, b)
-            offset += dist(a, b)
-        fraction = best/total
+        fraction = offset / sum(dist(a, b) for a, b in zip(points, points[1:]))
         anchor = roads[index]["fromNode"] if fraction == 0 else roads[index]["toNode"] if fraction == 1 else "access:"+ident
         anchors[index].append((fraction, anchor))
         snapped = _slice(points, fraction, fraction)[0]
@@ -113,6 +199,15 @@ def compile_transit(document, roads):
             # 重合站台投影仍需连接，不能把相同坐标当作相同拓扑节点。
             add(f"walk:{road['id']}:{index}", start, end, _slice(road["points"], a, b),
                 name=road["name"], reverse=True, roadMode=road["mode"])
+
+    station_objects = _station_objects(document, stops, nodes)
+    for owner, obj in station_objects.items():
+        platforms = obj["platforms"]
+        center = [sum(nodes["stop:"+s][i] for s in platforms) / len(platforms) for i in range(3)]
+        for ident in platforms:
+            # 设施成员关系只证明站内连通，站台到中心的直线不是实测步行距离。
+            add(f"inside:{owner}:{ident}", "facility:"+owner, "stop:"+ident,
+                [center, nodes["stop:"+ident]], mode="ACCESS", reverse=True, stationObject=owner)
 
     for route in document.routes:
         line = lines.get(route.line_id)
@@ -158,7 +253,7 @@ def compile_transit(document, roads):
                     if all(sid in networks for sid in chain):
                         points = [[p.x, p.y, p.z] for p in track_chain_points(view, chain, first.position)]
             schematic = not points or not all(isfinite(v) for p in points for v in p)
-            points = [nodes[start], nodes[end]] if schematic else [nodes[start], *points, nodes[end]]
+            points = [nodes[start], nodes[end]] if schematic else _trim_ride(points, nodes[start], nodes[end])
             add(f"ride:{route.id}:{index}", start, end, points, mode="RIDE", name=line.name,
                 lineId=str(line.id), routeId=str(route.id), fromStopIndex=a,
                 toStopIndex=0 if b == len(route.stop_ids)-1 and route.stop_ids[b] == route.stop_ids[0] else b,
@@ -166,8 +261,8 @@ def compile_transit(document, roads):
                 toStop=stops[str(route.stop_ids[b])].name.text,
                 transitKind=str(line.kind), schematic=schematic,
                 color=("#%02x%02x%02x" % tuple(line.user_color[:3])) if line.user_color else "#7c3aed")
-    return {"nodes": nodes, "geometries": geometries, "edges": edges,
-            "costModel": {"id": "transit-roads-v2", "preferences": {
+    return {"nodes": nodes, "geometries": geometries, "edges": edges, "stationObjects": station_objects,
+            "costModel": {"id": "transit-roads-v3", "timeModel": deepcopy(TIME_MODEL), "preferences": {
                 key: dict(value) for key, value in TRANSIT_PREFERENCES.items()}}}
 
 

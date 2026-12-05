@@ -46,6 +46,7 @@
   "satellite_texture_limit": "La dimensione dell'immagine satellitare ({{size}}) supera il limite delle texture del dispositivo ({{limit}}).",
   "roads_local_flat_fallback": "Alcuni incroci sono disegnati in piano. La sovrapposizione di ponti e gallerie potrebbe essere imprecisa in quei punti.",
   "navigation_transitSort": "Ordina percorsi",
+  "navigation_fastest": "Minor tempo",
   "navigation_transitBalanced": "Complessivo",
   "navigation_lessWalking": "Meno cammino",
   "navigation_fewerTransfers": "Meno cambi",

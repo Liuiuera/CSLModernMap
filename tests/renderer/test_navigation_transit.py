@@ -65,8 +65,7 @@ def plan(node_router, package, start=(20, 0, 0), end=(5980, 0, 0), config=None):
     snaps = node_router(package, [{"snap": start, "profile": "transit"},
                                   {"snap": end, "profile": "transit"}])["results"]
     a, b = snaps[0][0], snaps[1][0]
-    result = node_router(package, [{"origin": [a["geometryRef"], a["fraction"]],
-                                   "destination": [b["geometryRef"], b["fraction"]],
+    result = node_router(package, [{"origin": a, "destination": b,
                                    "profile": "transit", **({'costConfigId': config} if config is not None else {})}])["results"][0]
     result.update({key: package[key] for key in ("snapshotId", "graphRevision", "costRevision")})
     result.update(origin={"position": list(start), "snap": a}, destination={"position": list(end), "snap": b})
@@ -80,7 +79,8 @@ def test_transit_transfer_and_host_validation(node_router):
     assert result["boardings"] == 2
     assert [leg["name"] for leg in result["legs"] if leg["mode"] == "ride"] == ["一号线", "二号线"]
     assert result["walkingDistanceM"] == pytest.approx(180)
-    assert result["durationSeconds"] is None
+    assert result["durationSeconds"] == pytest.approx(result["cost"])
+    assert result["costUnit"] == "seconds"
     assert "TRANSIT_SCHEMATIC" in result["warningCodes"]
     assert validate_route(package, result)["distanceM"] == pytest.approx(5980)
     invalid = copy.deepcopy(result)
@@ -265,6 +265,9 @@ def test_host_rejects_forged_itinerary(node_router, field):
 
 def test_legacy_itinerary_rebuild_and_invalid_summary(node_router):
     package = compile_navigation(transit_document())
+    model = package["transit"]["costModel"]
+    del model["timeModel"]
+    model["id"] = "transit-roads-v2"
     route = plan(node_router, package)
     expected = copy.deepcopy(route['legs'])
     del route['itineraryVersion']
