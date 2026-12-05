@@ -23,6 +23,8 @@ internal sealed class PoiProfileEditorPanel
     }
 
     public FrameworkElement Content => _root;
+    public event Action? Changed;
+    public bool IsDirty => _visibleKeys.Any(path => !JsonNode.DeepEquals(Read(path, _baseline), Read(path)));
 
     public JsonObject Changes()
     {
@@ -51,31 +53,19 @@ internal sealed class PoiProfileEditorPanel
         if (accepted) _baseline = (JsonObject)_profile.DeepClone();
         _root.Children.Clear(); _visibleKeys.Clear(); _checks.Clear();
         Build();
+        Changed?.Invoke();
     }
 
-    private void Build()
+    private static (string Group, string Title, string Description, Symbol Icon)[] MergeGroups() =>
+        [
+            ("transit", UiLanguage.Text("PoiProfileEditorPanel_Build_2480389050"), UiLanguage.Text("PoiProfileEditorPanel_Build_9FB9D886FD"), Symbol.Directions),
+            ("ordinary", UiLanguage.Text("PoiProfileEditorPanel_Build_9965945D5D"), UiLanguage.Text("PoiProfileEditorPanel_Build_2BDBD22B8E"), Symbol.MapPin),
+            ("facility", UiLanguage.Text("PoiProfileEditorPanel_Build_8A16E15823"), UiLanguage.Text("PoiProfileEditorPanel_Build_FFA0A4B20C"), Symbol.Home),
+            ("area", UiLanguage.Text("Poi_AreaMerge"), UiLanguage.Text("Poi_AreaMergeDescription"), Symbol.Map),
+        ];
+
+    private ComboBox Density()
     {
-        var master = AddToggle("merge_enabled", UiLanguage.Text("PoiProfileEditorPanel_Build_FBA7C62AC0"));
-        var advanced = new StackPanel { Spacing = 10 };
-        advanced.Children.Add(master);
-        var gated = new List<(CheckBox Toggle, NumberBox? Distance)>();
-        foreach (var (group, title, description) in new[]
-        {
-            ("transit", UiLanguage.Text("PoiProfileEditorPanel_Build_2480389050"), UiLanguage.Text("PoiProfileEditorPanel_Build_9FB9D886FD")),
-            ("ordinary", UiLanguage.Text("PoiProfileEditorPanel_Build_9965945D5D"), UiLanguage.Text("PoiProfileEditorPanel_Build_2BDBD22B8E")),
-            ("facility", UiLanguage.Text("PoiProfileEditorPanel_Build_8A16E15823"), UiLanguage.Text("PoiProfileEditorPanel_Build_FFA0A4B20C")),
-            ("area", UiLanguage.Text("Poi_AreaMerge"), UiLanguage.Text("Poi_AreaMergeDescription")),
-        })
-        {
-            var toggle = AddToggle($"groups.{group}.merge_enabled", title);
-            var copy = new StackPanel { Spacing = 4 };
-            copy.Children.Add(toggle); copy.Children.Add(Help(description));
-            NumberBox? distance = group == "facility" ? null
-                : AddNumber($"groups.{group}.distance_m", UiLanguage.Text(group == "transit" ? "Poi_TransitMergeDistance" : "PoiProfileEditorPanel_Build_8CC740C6CC"), 0, 500);
-            var row = distance is null ? (FrameworkElement)copy : new AppearanceFieldGrid(copy, distance);
-            advanced.Children.Add(ExportDesign.Divider(row));
-            gated.Add((toggle, distance));
-        }
         var density = new ComboBox { Name = "PoiDensityTier", Header = UiLanguage.Text("PoiProfileEditorPanel_Build_163850E3D5"),
             HorizontalAlignment = HorizontalAlignment.Stretch };
         _visibleKeys.AddRange(["density_enabled", "density_tier"]);
@@ -89,28 +79,48 @@ internal sealed class PoiProfileEditorPanel
             Set("density_enabled", value != "off");
             if (value != "off") Set("density_tier", value);
         };
+        return density;
+    }
+
+    private NumberBox? MergeDistance(string group) => group == "facility" ? null
+        : AddNumber($"groups.{group}.distance_m", UiLanguage.Text(group == "transit" ? "Poi_TransitMergeDistance" : "PoiProfileEditorPanel_Build_8CC740C6CC"), 0, 500);
+
+    private void Build()
+    {
+        if (!_png) { BuildPreview(); return; }
+        var master = AddToggle("merge_enabled", UiLanguage.Text("PoiProfileEditorPanel_Build_FBA7C62AC0"));
+        var advanced = new StackPanel { Spacing = 10 };
+        advanced.Children.Add(master);
+        var gated = new List<(CheckBox Toggle, NumberBox? Distance)>();
+        foreach (var (group, title, description, _) in MergeGroups())
+        {
+            var toggle = AddToggle($"groups.{group}.merge_enabled", title);
+            var copy = new StackPanel { Spacing = 4 };
+            copy.Children.Add(toggle); copy.Children.Add(ExportDesign.Description(description));
+            var distance = MergeDistance(group);
+            var row = distance is null ? (FrameworkElement)copy : new AppearanceFieldGrid(copy, distance);
+            advanced.Children.Add(ExportDesign.Divider(row));
+            gated.Add((toggle, distance));
+        }
+        var density = Density();
         _root.Children.Add(density);
         _root.Children.Add(AddToggle("overlap_avoidance", UiLanguage.Text("PoiProfileEditorPanel_Build_3C5D5EA4AB")));
-        if (_png) _root.Children.Add(AddToggle("png_internal_buildings", UiLanguage.Text("Poi_PngInternalBuildings")));
-        else _root.Children.Add(AddNumber("children_min_zoom", UiLanguage.Text("PoiProfileEditorPanel_Build_28D5C72226"), 0, 2, 0.1));
+        _root.Children.Add(AddToggle("png_internal_buildings", UiLanguage.Text("Poi_PngInternalBuildings")));
         var differentNames = AddToggle("allow_different_station_names", UiLanguage.Text("PoiProfileEditorPanel_Build_A2FBF72184"));
         advanced.Children.Add(differentNames);
         _root.Children.Add(WorkspaceSection.Create(UiLanguage.Text("PoiProfileEditorPanel_Build_FBA7C62AC0"), advanced, expanded: false));
-        if (_png)
-        {
-            var filters = new StackPanel { Spacing = 8 };
-            foreach (var (group, label) in new[] { ("transit", "MainWindow_Layers_AddPoiVisibilitySettings_F7CCD76BF8"),
+        var filters = new StackPanel { Spacing = 8 };
+        foreach (var (group, label) in new[] { ("transit", "MainWindow_Layers_AddPoiVisibilitySettings_F7CCD76BF8"),
                      ("ordinary", "MainWindow_Layers_AddPoiVisibilitySettings_85155A34A5"), ("facility", "ExportWindow_RefreshSnapshotSummary_22CD02F940") })
-            {
-                var enabled = AddToggle($"distance_filters.{group}.distance_filter_enabled", UiLanguage.Text(label));
-                var radius = AddNumber($"distance_filters.{group}.distance_m", UiLanguage.Text("Poi_FilterRadius"), 0, 500);
-                radius.IsEnabled = enabled.IsChecked == true;
-                enabled.Checked += (_, _) => radius.IsEnabled = true;
-                enabled.Unchecked += (_, _) => radius.IsEnabled = false;
-                filters.Children.Add(new AppearanceFieldGrid(enabled, radius));
-            }
-            _root.Children.Add(WorkspaceSection.Create(UiLanguage.Text("Poi_DistanceFilter"), filters, expanded: false));
+        {
+            var enabled = AddToggle($"distance_filters.{group}.distance_filter_enabled", UiLanguage.Text(label));
+            var radius = AddNumber($"distance_filters.{group}.distance_m", UiLanguage.Text("Poi_FilterRadius"), 0, 500);
+            radius.IsEnabled = enabled.IsChecked == true;
+            enabled.Checked += (_, _) => radius.IsEnabled = true;
+            enabled.Unchecked += (_, _) => radius.IsEnabled = false;
+            filters.Children.Add(new AppearanceFieldGrid(enabled, radius));
         }
+        _root.Children.Add(WorkspaceSection.Create(UiLanguage.Text("Poi_DistanceFilter"), filters, expanded: false));
 
         void ApplyGates()
         {
@@ -128,10 +138,58 @@ internal sealed class PoiProfileEditorPanel
         ApplyGates();
     }
 
-    private static TextBlock Help(string text)
+    private void BuildPreview()
     {
-        var copy = new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap };
-        ExportDesign.Secondary(copy); return copy;
+        ToggleSwitch Switch(string path)
+        {
+            _visibleKeys.Add(path);
+            var toggle = AppearanceControls.Toggle(null, Read(path).GetValue<bool>());
+            toggle.Toggled += (_, _) => Set(path, toggle.IsOn);
+            return toggle;
+        }
+        static Grid NumberRow(NumberBox number, Symbol icon, string? description = null)
+        {
+            var title = (string)number.Header;
+            number.Header = null;
+            number.Width = 112;
+            return ExportDesign.SettingsRow(title, number, description, icon);
+        }
+        var density = Density();
+        var densityTitle = (string)density.Header;
+        density.Header = null;
+        _root.Children.Add(ExportDesign.SettingsCard(densityTitle, density, icon: Symbol.Filter));
+        _root.Children.Add(ExportDesign.SettingsCard(UiLanguage.Text("PoiProfileEditorPanel_Build_3C5D5EA4AB"),
+            Switch("overlap_avoidance"), icon: Symbol.Copy));
+        _root.Children.Add(ExportDesign.Card(NumberRow(
+            AddNumber("children_min_zoom", UiLanguage.Text("PoiProfileEditorPanel_Build_28D5C72226"), 0, 2, 0.1),
+            Symbol.ZoomIn, UiLanguage.Text("PoiProfileEditorPanel_Build_00AB0A0BBD"))));
+        var master = Switch("merge_enabled");
+        _root.Children.Add(ExportDesign.SettingsCard(UiLanguage.Text("PoiProfileEditorPanel_Build_FBA7C62AC0"), master, icon: Symbol.Link));
+        foreach (var (group, title, description, icon) in MergeGroups())
+        {
+            var groupBody = new StackPanel { Spacing = 8 };
+            var toggle = Switch($"groups.{group}.merge_enabled");
+            groupBody.Children.Add(ExportDesign.SettingsRow(title, toggle, description, icon));
+            var distance = MergeDistance(group);
+            if (distance is not null) groupBody.Children.Add(ExportDesign.Divider(NumberRow(distance, Symbol.Zoom), 8));
+            ToggleSwitch? names = null;
+            if (group == "transit")
+            {
+                names = Switch("allow_different_station_names");
+                groupBody.Children.Add(ExportDesign.Divider(ExportDesign.SettingsRow(
+                    UiLanguage.Text("PoiProfileEditorPanel_Build_A2FBF72184"), names, icon: Symbol.Rename), 8));
+            }
+            _root.Children.Add(ExportDesign.Card(groupBody));
+            void Gate()
+            {
+                toggle.IsEnabled = master.IsOn;
+                if (distance is not null) distance.IsEnabled = master.IsOn && toggle.IsOn;
+                if (names is not null) names.IsEnabled = master.IsOn && toggle.IsOn;
+            }
+            master.Toggled += (_, _) => Gate();
+            toggle.Toggled += (_, _) => Gate();
+            Gate();
+        }
     }
 
     private CheckBox AddToggle(string path, string title)
@@ -161,6 +219,11 @@ internal sealed class PoiProfileEditorPanel
             Set(path, JsonValue.Create(number.Value));
         }
         _checks.Add(CommitNumber);
+        number.ValueChanged += (_, _) =>
+        {
+            if (!double.IsFinite(number.Value) || number.Value < minimum || number.Value > maximum) return;
+            CommitNumber();
+        };
         return number;
     }
 
@@ -177,5 +240,6 @@ internal sealed class PoiProfileEditorPanel
         JsonObject node = _profile;
         foreach (var part in parts[..^1]) node = node[part]!.AsObject();
         node[parts[^1]] = value;
+        Changed?.Invoke();
     }
 }

@@ -4696,13 +4696,15 @@ Mapa de la ciudad, mapa de transporte público y esquema de metro.
   <data name="PreviewQuality_OutsideHint" xml:space="preserve"><value>Este mapa incluye terreno exterior. Actívalo para ver más allá de las parcelas de la ciudad o si usas un mod que amplía el mapa.</value></data>
   <data name="PreviewQuality_OutsideMemory" xml:space="preserve"><value>Mostrar el terreno exterior consume más memoria.</value></data>
   <data name="PreviewQuality_OutsideEnable" xml:space="preserve"><value>Activar el terreno exterior</value></data>
-  <data name="PreviewQuality_Title" xml:space="preserve"><value>Calidad de la vista previa</value></data>
+  <data name="PreviewQuality_Title" xml:space="preserve"><value>Ajustes de vista previa</value></data>
+  <data name="PreviewQuality_PresetLabel" xml:space="preserve"><value>Calidad predefinida</value></data>
+  <data name="PreviewQuality_Applying" xml:space="preserve"><value>Aplicando…</value></data>
   <data name="PreviewQuality_Preset" xml:space="preserve"><value>Calidad de la vista previa</value></data>
   <data name="PreviewQuality_Smooth" xml:space="preserve"><value>Fluido</value></data>
   <data name="PreviewQuality_Standard" xml:space="preserve"><value>Estándar</value></data>
   <data name="PreviewQuality_Fine" xml:space="preserve"><value>Detallado</value></data>
   <data name="PreviewQuality_Custom" xml:space="preserve"><value>Personalizado</value></data>
-  <data name="PreviewQuality_Open" xml:space="preserve"><value>Ajustes de calidad…</value></data>
+  <data name="PreviewQuality_Open" xml:space="preserve"><value>Ajustes de vista previa…</value></data>
   <data name="PreviewQuality_Clarity" xml:space="preserve"><value>Nitidez</value></data>
   <data name="PreviewQuality_ClarityHelp" xml:space="preserve"><value>Resolución con la que se muestra el mapa. Una resolución mayor ofrece una imagen más nítida, pero consume más recursos.</value></data>
   <data name="PreviewQuality_Scale75" xml:space="preserve"><value>Fluido</value></data>
@@ -4718,7 +4720,7 @@ Mapa de la ciudad, mapa de transporte público y esquema de metro.
   <data name="PreviewQuality_PolygonsFine" xml:space="preserve"><value>Detallado</value></data>
   <data name="PreviewQuality_Details" xml:space="preserve"><value>Ajustar por separado</value></data>
   <data name="PreviewQuality_Samples" xml:space="preserve"><value>Comparar</value></data>
-  <data name="PreviewQuality_Scope" xml:space="preserve"><value>Solo afecta a la vista previa. La exportación final no cambia.</value></data>
+  <data name="PreviewQuality_Scope" xml:space="preserve"><value>La calidad solo afecta a la vista previa del mapa en la aplicación.</value></data>
   <data name="PreviewQuality_Apply" xml:space="preserve"><value>Aplicar</value></data>
   <data name="PreviewQuality_Applied" xml:space="preserve"><value>Aplicado</value></data>
   <data name="PreviewQuality_Saved" xml:space="preserve"><value>Guardado</value></data>
@@ -4752,7 +4754,7 @@ Mapa de la ciudad, mapa de transporte público y esquema de metro.
   <data name="Poi_StationCircleDistance" xml:space="preserve"><value>Distancia de fusión de círculos de parada (m)</value></data>
   <data name="Poi_DistanceFilter" xml:space="preserve"><value>Mostrar un icono para lugares próximos del mismo tipo</value></data>
   <data name="Poi_FilterRadius" xml:space="preserve"><value>Radio de filtrado (m)</value></data>
-  <data name="Poi_PreviewScope" xml:space="preserve"><value>Se aplica a las vistas previas de mapa e imagen y al HTML de esta vista.</value></data>
+  <data name="Poi_PreviewScope" xml:space="preserve"><value>Se aplica a la vista previa interactiva, la vista previa de imagen en modo de compatibilidad y los mapas HTML de esta vista. La visualización de lugares en PNG se configura en la ventana de exportación.</value></data>
   <data name="Poi_PngScope" xml:space="preserve"><value>Se usa en las exportaciones PNG de esta vista y como base para nuevos borradores.</value></data>
   <data name="Poi_DraftScope" xml:space="preserve"><value>Aplica los cambios para recalcular el diseño de este borrador.</value></data>
 </root>

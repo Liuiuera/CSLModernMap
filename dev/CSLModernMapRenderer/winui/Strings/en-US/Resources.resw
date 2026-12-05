@@ -4565,8 +4565,10 @@ Do you want to save your current changes?</value></data>
   <data name="PreviewQuality_OutsideMemory" xml:space="preserve"><value>Showing surrounding terrain uses more memory.</value></data>
   <data name="PreviewQuality_OutsideEnable" xml:space="preserve"><value>Enable surrounding terrain</value></data>
   <data name="PreviewQuality_Title" xml:space="preserve">
-    <value>Preview quality</value>
+    <value>Preview settings</value>
   </data>
+  <data name="PreviewQuality_PresetLabel" xml:space="preserve"><value>Quality preset</value></data>
+  <data name="PreviewQuality_Applying" xml:space="preserve"><value>Applying…</value></data>
   <data name="PreviewQuality_Preset" xml:space="preserve">
     <value>Preview quality</value>
   </data>
@@ -4583,7 +4585,7 @@ Do you want to save your current changes?</value></data>
     <value>Custom</value>
   </data>
   <data name="PreviewQuality_Open" xml:space="preserve">
-    <value>Quality settings…</value>
+    <value>Preview settings…</value>
   </data>
   <data name="PreviewQuality_Clarity" xml:space="preserve">
     <value>Sharpness</value>
@@ -4631,7 +4633,7 @@ Do you want to save your current changes?</value></data>
     <value>Compare</value>
   </data>
   <data name="PreviewQuality_Scope" xml:space="preserve">
-    <value>Preview only. Final exports are unaffected.</value>
+    <value>Quality settings apply only to the in-app map preview.</value>
   </data>
   <data name="PreviewQuality_Apply" xml:space="preserve">
     <value>Apply</value>
@@ -4827,7 +4829,7 @@ Do you want to save your current changes?</value></data>
   <data name="Poi_StationCircleDistance" xml:space="preserve"><value>Station circle merge distance (m)</value></data>
   <data name="Poi_DistanceFilter" xml:space="preserve"><value>Show one icon for nearby places of the same kind</value></data>
   <data name="Poi_FilterRadius" xml:space="preserve"><value>Filter radius (m)</value></data>
-  <data name="Poi_PreviewScope" xml:space="preserve"><value>Used for this view in map previews, image previews and HTML.</value></data>
+  <data name="Poi_PreviewScope" xml:space="preserve"><value>Applies to the interactive preview, compatibility image preview and HTML maps for this view. Set PNG place display in the export window.</value></data>
   <data name="Poi_PngScope" xml:space="preserve"><value>Used for PNG exports in this view and as the starting settings for new drafts.</value></data>
   <data name="Poi_DraftScope" xml:space="preserve"><value>Apply to lay out this draft again.</value></data>
 </root>
