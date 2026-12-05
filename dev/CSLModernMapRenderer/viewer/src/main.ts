@@ -1484,12 +1484,16 @@ const selectableObjects: Record<string, { objectType: string; styleLayer: string
   'district-fill': {objectType: 'district', styleLayer: 'district', priority: 40},
 };
 function navigationPlaceAt(point: {x: number; y: number}): Endpoint['place'] {
-  const layers = ['pois', 'transit-pois', BUILDINGS_3D, 'buildings', 'poi-area'].filter(id => map.getLayer(id));
+  const layers = ['pois', 'transit-pois', BUILDINGS_3D, 'buildings', 'poi-area', 'road-fill', 'road-surface-fill'].filter(id => map.getLayer(id));
   if (!layers.length) return undefined;
   const features = map.queryRenderedFeatures([point.x, point.y], {layers});
   const feature = features.find(f => f.properties?.buildingId != null && Number(f.properties.buildingId) > 0)
     ?? features.find(f => f.layer.id === 'buildings');
-  if (!feature) return undefined;
+  if (!feature) {
+    const road = features.find(f => f.properties?.roadId != null);
+    return road ? {name: String(road.properties.name || ''), geometry: road.geometry,
+      target: {roadId: String(road.properties.roadId)}} : undefined;
+  }
   const building = sourceData.buildings?.features?.find((f: any) =>
     String(f.properties?.buildingId) === String(feature.properties?.buildingId));
   const selected = building ?? feature;

@@ -78,6 +78,8 @@
   "navigation_transitOptions": "Transit options",
   "navigation_hideOtherTransitLines": "Hide other transit lines",
   "navigation_transit": "Public transport",
+  "navigation_avoidHighways": "Avoid highways",
+  "navigation_EXCLUDED_ROAD_ENDPOINT": "Choose an endpoint on a road allowed by your driving preference.",
   "navigation_drivingMode": "Driving",
   "navigation_building": "Building",
   "navigation_timelineDepart": "Depart",

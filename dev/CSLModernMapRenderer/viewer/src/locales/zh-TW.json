@@ -78,6 +78,8 @@
   "navigation_transitOptions": "交通方式",
   "navigation_hideOtherTransitLines": "隱藏其他大眾運輸路線",
   "navigation_transit": "公共交通",
+  "navigation_avoidHighways": "避開高速公路",
+  "navigation_EXCLUDED_ROAD_ENDPOINT": "此路段不符合目前的駕車偏好，請重新選擇起點或終點。",
   "navigation_drivingMode": "開車",
   "navigation_building": "建築",
   "navigation_timelineDepart": "出發",

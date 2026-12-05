@@ -15,7 +15,7 @@ export type Edge = {
 export type NavigationPackage = {
   routingSchemaVersion: number; cityId: string; snapshotId: string;
   graphRevision: string; costRevision: string; capturedAt: string;
-  costModel?: {id: string; walkFactor?: number; boardingCost?: number; preferences?: Record<TransitPreference, TransitCost>};
+  costModel?: {id: string; nonHighwayLevels?: string[]; walkFactor?: number; boardingCost?: number; preferences?: Record<TransitPreference, TransitCost>};
   durationModel?: string;
   stationObjects?: Record<string, {platforms: string[]}>;
   transit?: Pick<NavigationPackage, 'nodes' | 'geometries' | 'edges' | 'costModel' | 'stationObjects'>;
@@ -26,11 +26,12 @@ export type NavigationPackage = {
     trafficDirections?: number; speedLimitDirections?: number; legacySpeedDirections?: number };
   rangeLimited?: boolean; exportRegion?: [number, number, number, number];
 };
+export type SnapTarget = {roadId?: string};
 export type Snap = {
   geometryRef: string; fraction: number; position: XYZ; distanceM: number;
   name: string; mode: string; direction: 'forward' | 'backward' | 'both';
 };
-export type Endpoint = { position: XYZ; snap: Snap; place?: {name: string; geometry: GeoJSON.Geometry; key?: string; kind?: string; context?: string} };
+export type Endpoint = { position: XYZ; snap: Snap; place?: {name: string; geometry: GeoJSON.Geometry; key?: string; kind?: string; context?: string; target?: SnapTarget} };
 export type TransitStop = {stopId: string; stopIndex: number; name: string; position: XYZ; elapsedSeconds?: number};
 export type TransitLeg = {mode: 'walk' | 'ride'; name: string; fromStop?: string; toStop?: string;
   stops: number; distanceM: number; color?: string; schematic?: boolean;
@@ -43,7 +44,7 @@ export type Maneuver = { kind: 'depart' | 'continue' | 'left' | 'right' | 'arriv
 export type RouteResult = {
   status: 'ok'; edgeIds: string[]; roadNames: string[]; geometry: XYZ[]; distanceM: number;
   durationSeconds: number | null; durationModel: string | null;
-  costProfile: RoutingProfile; cost: number; costUnit: 'meter' | 'preference-meter';
+  avoidHighways?: boolean; costProfile: RoutingProfile; cost: number; costUnit: 'meter' | 'preference-meter';
   costConfigId?: TransitPreference;
   traversals: {edgeId: string; fromFraction: number; toFraction: number}[];
   quality: Record<string, string>; warningCodes: string[]; maneuvers: Maneuver[];

@@ -67,7 +67,7 @@
   width: 14px; height: 14px; color: var(--nav-accent, var(--preview-accent)); visibility: hidden;
 }
 .transit-mode-option input:checked ~ .navigation-transit-option-check { visibility: visible; }
-.navigation-ride-segments { display: flex; align-items: center; gap: 7px; padding: 4px; cursor: pointer; }
+.navigation-driving-preference, .navigation-ride-segments { display: flex; align-items: center; gap: 7px; padding: 4px; cursor: pointer; }
 .navigation-ride-segments input[type="checkbox"] {
   width: 16px; height: 16px; min-height: 0; margin: 0; padding: 0; accent-color: var(--nav-accent);
 }

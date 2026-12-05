@@ -78,6 +78,8 @@
   "navigation_transitOptions": "ÖPNV-Optionen",
   "navigation_hideOtherTransitLines": "Andere ÖPNV-Linien ausblenden",
   "navigation_transit": "Öffentlicher Verkehr",
+  "navigation_avoidHighways": "Autobahnen meiden",
+  "navigation_EXCLUDED_ROAD_ENDPOINT": "Wähle einen Endpunkt auf einer Straße, die mit deiner Routeneinstellung befahrbar ist.",
   "navigation_drivingMode": "Auto",
   "navigation_building": "Gebäude",
   "navigation_timelineDepart": "Abfahrt",
