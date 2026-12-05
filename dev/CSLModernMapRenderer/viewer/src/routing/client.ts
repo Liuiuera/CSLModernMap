@@ -1,7 +1,7 @@
 import {JourneyTiming} from './journey-timing';
 import RoutingWorker from './worker?worker&inline';
 import {RoutingError} from './types';
-import type {Identity, NavigationPackage, RouteResult, RoutingProfile, Snap, TransitCandidate, TransitPreference, XYZ} from './types';
+import type {Identity, NavigationPackage, RouteResult, RoutingProfile, Snap, SnapTarget, TransitCandidate, TransitPreference, XYZ} from './types';
 
 type Pending = {resolve(value: unknown): void; reject(reason: Error): void; timer: number};
 
@@ -49,14 +49,14 @@ export class RoutingClient {
     await this.ready;
   }
 
-  async snap(position: XYZ, profile: RoutingProfile = 'car-shortest'): Promise<Snap[]> {
+  async snap(position: XYZ, profile: RoutingProfile = 'car-shortest', target?: SnapTarget, avoidHighways = false): Promise<Snap[]> {
     await this.initialize();
-    return await this.send('snapQuery', {position, profile}) as Snap[];
+    return await this.send('snapQuery', {position, profile, target, avoidHighways}) as Snap[];
   }
 
-  async route(origin: Snap, destination: Snap, profile: RoutingProfile = 'car-shortest', costConfigId?: TransitPreference): Promise<RouteResult> {
+  async route(origin: Snap, destination: Snap, profile: RoutingProfile = 'car-shortest', costConfigId?: TransitPreference, avoidHighways = false): Promise<RouteResult> {
     await this.initialize();
-    return await this.send('routeQuery', {origin, destination, profile, costConfigId}) as RouteResult;
+    return await this.send('routeQuery', {origin, destination, profile, costConfigId, avoidHighways}) as RouteResult;
   }
 
   cancel(): void {

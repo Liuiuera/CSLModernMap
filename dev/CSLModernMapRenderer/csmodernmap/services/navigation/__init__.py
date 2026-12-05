@@ -12,7 +12,10 @@ SCHEMA_VERSION = 1
 DURATION_MODEL = "car-speed-traffic-v2"
 LEGACY_DURATION_MODEL = "car-speed-limit-v1"
 DURATION_WAIT_FACTOR = 1.3
+NON_HIGHWAY_LEVELS = {RoadLevel.MAIN.value, RoadLevel.BRANCH.value,
+                     RoadLevel.SPECIAL.value, RoadLevel.BEAUTIFICATION.value}
 COST_MODEL = {"id": "car-balanced-v1", "referenceSpeedMps": 50 / 3.6,
+              "nonHighwayLevels": sorted(NON_HIGHWAY_LEVELS),
               "congestionWeight": 4.0,
               "roadLevelFactors": {"HIGHWAY": 1.0, "MAIN": 1.05, "BRANCH": 1.15}}
 
@@ -156,7 +159,7 @@ def compile_navigation(document) -> dict:
                 "geometryRef": source_id, "reverse": bool(reverse), "lengthM": length,
                 "modeAccess": "allowed", "directionEvidence": access["source"],
                 "name": road.display_name or road.game_name,
-                "mode": str(road.mode), "level": str(road.level or ""),
+                "mode": str(road.mode), "level": road.source_level or "",
                 "widthM": float(road.width),
                 "congestion": jam, "speedLimitMps": speed, "speedSource": speed_source,
                 "recommendedCostPerMeter": factor,
@@ -178,6 +181,9 @@ def compile_navigation(document) -> dict:
     snapshot_id = _digest([graph_revision, cost_revision, [edge["name"] for edge in edges],
                            transit, document.metadata.exported_at, document.metadata.origin.to_dict()])
 
+    known_levels = NON_HIGHWAY_LEVELS | {RoadLevel.HIGHWAY.value}
+    has_road_levels = any(edge["level"] in known_levels for edge in edges)
+
     def coverage(count):
         return "missing" if count == 0 else "complete" if count == road_count else "partial"
 
@@ -190,7 +196,8 @@ def compile_navigation(document) -> dict:
         "coordinates": {"unit": "meter", "axes": "x,y,z;y-up", "projection": "csl-local-v1"},
         "nodes": nodes, "geometries": geometries, "edges": edges, "components": components,
         "transit": transit,
-        "capabilities": {"directedRoads": coverage(direction_known), "carAccess": coverage(access_known),
+        "capabilities": {"avoidHighways": "available" if has_road_levels else "missing",
+                         "directedRoads": coverage(direction_known), "carAccess": coverage(access_known),
                          "turnRules": "missing", "walkingGraph": "bidirectional-roads",
                          "speedModel": "available" if any(e["speedLimitMps"] is not None for e in edges) else "missing",
                          "transitOrder": "exported" if any(e["mode"] == "RIDE" for e in transit["edges"]) else "missing"},

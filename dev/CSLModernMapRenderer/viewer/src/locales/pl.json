@@ -78,6 +78,8 @@
   "navigation_transitOptions": "Opcje transportu publicznego",
   "navigation_hideOtherTransitLines": "Ukryj pozostałe linie transportu publicznego",
   "navigation_transit": "Transport publiczny",
+  "navigation_avoidHighways": "Omijaj autostrady",
+  "navigation_EXCLUDED_ROAD_ENDPOINT": "Wybierz punkt na drodze dozwolonej przy obecnych ustawieniach trasy.",
   "navigation_drivingMode": "Samochód",
   "navigation_building": "Budynek",
   "navigation_timelineDepart": "Początek",
