@@ -4492,7 +4492,11 @@ Esc  取消目前工作</value>
   <data name="ThemeUpdate_Off" xml:space="preserve"><value>關閉</value></data>
   <data name="ThemeUpdate_Custom" xml:space="preserve"><value>自訂設定</value></data>
   <data name="SatelliteGuidance_Title" xml:space="preserve"><value>衛星地圖顯示建議</value></data>
-  <data name="SatelliteGuidance_Body" xml:space="preserve"><value>建議搭配衛星暖色主題，突顯道路、圖示和文字。</value></data>
+  <data name="SatelliteGuidance_Body" xml:space="preserve"><value>開啟衛星影像時會自動關閉地形圖層。建議搭配衛星暖色主題，突顯道路、圖示和文字。</value></data>
+  <data name="SatelliteGuidance_ExitTitle" xml:space="preserve"><value>關閉衛星影像？</value></data>
+  <data name="SatelliteGuidance_ExitBody" xml:space="preserve"><value>要還原開啟影像時自動調整的圖層和主題嗎？你手動變更的設定會保留。</value></data>
+  <data name="SatelliteGuidance_RestoreLayers" xml:space="preserve"><value>還原開啟前的圖層</value></data>
+  <data name="SatelliteGuidance_KeepLayers" xml:space="preserve"><value>保留目前圖層</value></data>
   <data name="SatelliteGuidance_Apply" xml:space="preserve"><value>套用建議設定</value></data>
   <data name="SatelliteGuidance_Keep" xml:space="preserve"><value>保留目前設定</value></data>
   <data name="SatelliteGuidance_Unavailable" xml:space="preserve"><value>目前地圖沒有衛星影像</value></data>
