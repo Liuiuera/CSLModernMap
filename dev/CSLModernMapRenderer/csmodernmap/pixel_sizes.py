@@ -34,6 +34,7 @@ LENGTH_FIELDS = {
     'poi_icons.transit.name_max_size': 'world', 'poi_icons.transit.transit_name_size': 'world',
     'poi_icons.transit.name_offset': 'world', 'poi_icons.transit.grid_size': 'world',
     'railway.*.width': 'railway', 'railway.*.station_width': 'railway',
+    'railway.tram.road_casing_width': 'pixel',
     'railway.*.dash_width': 'railway', 'railway.*.decoration_span': 'world',
     'railway.*.decoration_length': 'world', 'railway.*.decoration_width': 'world',
     'transports.width': 'world', 'transports.types.*.width': 'world',
@@ -167,6 +168,28 @@ def validate(data):
             for field in ('line_width', 'footprint_scale', 'border_width'):
                 if field not in cfg:
                     raise ValueError(f'roads.{key}.{field}: missing pixel-v2 road setting')
+    if 'railway' in data:
+        if not isinstance(data['railway'], dict):
+            raise ValueError('railway: expected a pixel-v2 railway section')
+        for kind in ('train', 'tram', 'metro', 'monorail', 'cablecar'):
+            cfg = data['railway'].get(kind)
+            if not isinstance(cfg, dict):
+                raise ValueError(f'railway.{kind}.width: missing pixel-v2 railway setting')
+            required = ['width', 'dash_width']
+            if kind == 'tram' and 'road_line' in cfg and not isinstance(cfg['road_line'], dict):
+                raise ValueError('railway.tram.road_line: expected colors by road level')
+            if cfg.get('road_casing'):
+                required.append('road_casing_width')
+            if cfg.get('decoration_span'):
+                required.extend(('decoration_length', 'decoration_width'))
+            for field in required:
+                if field not in cfg:
+                    raise ValueError(f'railway.{kind}.{field}: missing pixel-v2 railway setting')
+            if cfg.get('pattern'):
+                pattern = cfg['pattern']
+                path = f'railway.{kind}.pattern'
+                if not isinstance(pattern, list) or sum(number(v, path) for v in pattern) == 0:
+                    raise ValueError(f'{path}: expected a nonzero dash cycle')
     station = data.get('transports', {}).get('station')
     if station is not None and 'diameter' not in station:
         raise ValueError('transports.station.diameter: missing pixel-v2 station diameter')
