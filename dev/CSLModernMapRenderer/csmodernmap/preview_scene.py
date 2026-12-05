@@ -1153,7 +1153,9 @@ def preview_source_signatures(style, options):
             options.get("poi_mapping_revision", 0),
             poi_resources,
         ],
-        "transit": [transit_selection.to_dict(), options.get("transit_color_mode"),
+        "transit": ["bus-corridors-v1", transit_selection.to_dict(), options.get("transit_color_mode"),
+                    (data.get("transports") or {}).get("abstract", False),
+                    ((data.get("transports") or {}).get("transit_view") or {}).get("composite_corridors", True),
                     {key: cfg.get("color") for key, cfg in data.get("transports", {}).get("types", {}).items()},
                     (data.get("transports") or {}).get("grouping", {})],
         "stations": [transit_selection.to_dict(),
@@ -1713,6 +1715,12 @@ class PreviewSceneCompiler:
             geometry_cache = {}
             model = _preview_transit_model(
                 mapdata, options["style"], options, session=session)
+            transport_cfg = options["style"].get("transports", {})
+            bus_geometry = {}
+            if (not transport_cfg.get("abstract", False)
+                    and (transport_cfg.get("transit_view") or {}).get("composite_corridors", True)):
+                from .carrier import build_bus_corridors
+                bus_geometry = build_bus_corridors(session.document, model).line_geometries()
             raw_by_id = model.source_lines
             stops_by_line = {}
             for route in model.routes:
@@ -1726,7 +1734,8 @@ class PreviewSceneCompiler:
                 resolved = resolve_route_geometry(
                     mapdata, source_line, kind, cache=geometry_cache)
                 parts = [part for part in resolved.parts or (resolved.points,) if len(part) >= 2]
-                coordinates = [[world_to_geo(point.x, point.z) for point in part] for part in parts]
+                display_parts = bus_geometry[line.id].parts if line.id in bus_geometry else parts
+                coordinates = [[world_to_geo(point.x, point.z) for point in part] for part in display_parts]
                 if not coordinates:
                     continue
                 line_id = int(line.id)
@@ -1739,7 +1748,7 @@ class PreviewSceneCompiler:
                     for part in parts for a, b in zip(part, part[1:]))
                 transit.append(_feature(
                     f"route:{line_id}",
-                    ({"type": "LineString", "coordinates": coordinates[0]} if len(parts) == 1
+                    ({"type": "LineString", "coordinates": coordinates[0]} if len(coordinates) == 1
                      else {"type": "MultiLineString", "coordinates": coordinates}),
                     routeId=line_id, lineId=line_id,
                     groupId=(model.group_of.get(line_id).id
