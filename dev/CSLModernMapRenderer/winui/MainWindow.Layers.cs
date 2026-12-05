@@ -186,7 +186,10 @@ public sealed partial class MainWindow
                 maxTextureSize = await SatelliteTextureLimitAsync();
             if (!Current()) return;
             var documentEpoch = _snapshot.GetProperty("documentEpoch").GetInt32();
-            var result = await _engine.RequestAsync("setLayerVisibility", new { key = layer, enabled, maxTextureSize, documentEpoch });
+            var result = await _engine.RequestAsync("setLayerVisibility", new
+            {
+                key = layer, enabled, maxTextureSize, documentEpoch, rememberSatelliteSettings = layer == "satellite" && enabled,
+            });
             if (Current() && result.TryGetProperty("needsSatelliteExitChoice", out _))
             {
                 var restore = await ConfirmSatelliteRestoreAsync();

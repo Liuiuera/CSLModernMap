@@ -71,7 +71,7 @@ public sealed partial class MainWindow
         if (!Current()) return;
         var result = await _engine.RequestAsync("applySatelliteRecommendations", new
         {
-            documentEpoch = epoch, maxTextureSize,
+            documentEpoch = epoch, maxTextureSize, rememberSatelliteSettings = true,
         });
         if (!Current()) return;
         foreach (var item in result.GetProperty("mapLayers").EnumerateObject())

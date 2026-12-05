@@ -321,12 +321,12 @@ class EngineServer:
                 if max(image.size) > limit:
                     raise ValueError(tr("satellite_texture_limit", size=max(image.size), limit=limit))
 
-    def _enter_satellite(self, texture_limit) -> None:
+    def _enter_satellite(self, texture_limit, remember_settings: bool) -> None:
         backend = self.backend
         self._check_satellite_texture(backend.current_style_data(), texture_limit)
-        session = _SatelliteSession(backend.satellite_display_settings())
+        session = _SatelliteSession(backend.satellite_display_settings()) if remember_settings else None
         backend.set_layer_visibility("satellite", True)
-        if session.before["terrain"]:
+        if session and session.before["terrain"]:
             backend.set_layer_visibility("terrain", False)
             session.expected["terrain"] = False
         self._satellite_session = session
@@ -2393,13 +2393,15 @@ class EngineServer:
             return {"changed": changed, "snapshot": self.snapshot()}
         if method == "applySatelliteRecommendations":
             self._require_document_epoch(params)
-            if self._export.request_id and self._export.format in {"RMG", "HTML"}:
+            remember = self._satellite_session is not None or params.get("rememberSatelliteSettings") is True
+            if remember and self._export.request_id and self._export.format in {"RMG", "HTML"}:
                 raise RuntimeError("An export is in progress")
             session = self._satellite_session or _SatelliteSession(backend.satellite_display_settings())
             theme = "satellite" if "theme" in session.expected else backend.theme_stem
             self._check_satellite_texture(backend.theme_data(theme), params.get("maxTextureSize"))
             session.expected.update(backend.apply_satellite_recommendations(session.expected))
-            self._satellite_session = session
+            if remember:
+                self._satellite_session = session
             return {"snapshot": self.snapshot(), "mapLayers": backend.map_layer_visibility()}
         if method == "getThemeUpdate":
             return {"notice": self.theme_update_notice(include_handled=True, identity=params.get("theme"))}
@@ -2555,7 +2557,7 @@ class EngineServer:
                 self._require_document_epoch(params)
             if key == "satellite":
                 if enabled and not backend.layer_visibility[key]:
-                    self._enter_satellite(params.get("maxTextureSize"))
+                    self._enter_satellite(params.get("maxTextureSize"), params.get("rememberSatelliteSettings") is True)
                 elif not enabled and not self._exit_satellite(params.get("restoreSatellite")):
                     return {"needsSatelliteExitChoice": True}
             elif key != "poi":
