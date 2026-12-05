@@ -3428,7 +3428,7 @@ Mapa de la ciudad, mapa de transporte público y esquema de metro.
     <comment>ThemeEditorDialog.Fields.cs:82</comment>
   </data>
   <data name="ThemeEditorDialog_Fields_PageDescription_7245F659EA" xml:space="preserve">
-    <value>Guardar cambios de un ajuste predefinido crea un tema personal; guardar un tema personal lo actualiza. Exportar guarda un archivo YAML separado.</value>
+    <value>Los cambios se guardan automáticamente. Al editar un ajuste predefinido se crea un tema personal. Puedes exportar el tema actual en formato YAML.</value>
     <comment>ThemeEditorDialog.Fields.cs:85</comment>
   </data>
   <data name="ThemeEditorDialog_Fields_PageDescription_8714276423" xml:space="preserve">
@@ -4767,4 +4767,11 @@ Mapa de la ciudad, mapa de transporte público y esquema de metro.
   <data name="Layers_Refreshing" xml:space="preserve">
     <value>Actualizando capas</value>
   </data>
+  <data name="InspectorObjectHeading.Text" xml:space="preserve"><value>Objeto seleccionado</value></data>
+  <data name="Inspector_Category" xml:space="preserve"><value>Objetos de este tipo</value></data>
+  <data name="Inspector_NoObject" xml:space="preserve"><value>Ningún objeto seleccionado</value></data>
+  <data name="Inspector_NoCategory" xml:space="preserve"><value>Ninguna categoría seleccionada</value></data>
+  <data name="Inspector_PersonalTheme" xml:space="preserve"><value>Tema personal</value></data>
+  <data name="Inspector_CityDraft" xml:space="preserve"><value>Borrador de ciudad</value></data>
+  <data name="Inspector_TransitDraft" xml:space="preserve"><value>Borrador de transporte</value></data>
 </root>

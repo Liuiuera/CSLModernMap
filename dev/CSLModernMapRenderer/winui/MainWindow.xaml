@@ -4,8 +4,16 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:local="using:CSLModernMapWinUI"
     xmlns:ribbon="using:RibbonSpace.Controls">
-<Grid x:Name="Root" Background="{ThemeResource WorkspaceWindowSurfaceBrush}">
+<Grid x:Name="Root" Background="{ThemeResource WorkspaceWindowSurfaceBrush}"
+      KeyboardAcceleratorPlacementMode="Hidden">
     <Grid.Resources>
+        <Style x:Key="InspectorCardStyle" TargetType="Border">
+            <Setter Property="Background" Value="{ThemeResource CardBackgroundFillColorDefaultBrush}"/>
+            <Setter Property="BorderBrush" Value="{ThemeResource CardStrokeColorDefaultBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="8"/>
+            <Setter Property="Padding" Value="12"/>
+        </Style>
         <SolidColorBrush x:Key="PrimaryExportBackground" Color="{ThemeResource WorkspaceExportButtonColor}" />
         <DataTemplate x:Key="PreviewSettingsPageTemplate" xmlns:local="using:CSLModernMapWinUI" x:DataType="local:PreviewSettingsPage">
             <Grid ColumnSpacing="8">
@@ -176,10 +184,46 @@
             </Grid>
             </Grid>
             <Border x:Name="InspectorBorder" Grid.Column="2" BorderThickness="1,0,0,0" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" Background="{ThemeResource WorkspaceSidebarSurfaceBrush}">
-                <Grid><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions><Button x:Uid="MainWindow_InspectorClose" x:Name="InspectorClose"  HorizontalAlignment="Right" Margin="8"/><ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch"><StackPanel x:Name="InspectorPanel" Padding="12" Spacing="10">
-                    <TextBlock x:Uid="MainWindow_7"  FontSize="16" FontWeight="SemiBold" />
-                    <TextBlock x:Uid="MainWindow_InspectorText" TextWrapping="Wrap" />
-                </StackPanel></ScrollViewer></Grid>
+                <Grid Margin="8" RowSpacing="10" SizeChanged="InspectorSizeChanged">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+                    <Border x:Name="InspectorObjectCard" Style="{StaticResource InspectorCardStyle}">
+                        <Grid RowSpacing="10">
+                            <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                            <Grid ColumnSpacing="8">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                <ContentPresenter x:Name="InspectorObjectIcon" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" VerticalAlignment="Center"/>
+                                <TextBlock x:Uid="InspectorObjectHeading" Grid.Column="1" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                                <Button x:Uid="MainWindow_InspectorClose" x:Name="InspectorClose" Grid.Column="2"/>
+                            </Grid>
+                            <ScrollViewer x:Name="InspectorFactsScroll" Grid.Row="1" HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch">
+                                <StackPanel x:Name="InspectorFacts" Spacing="6"/>
+                            </ScrollViewer>
+                        </Grid>
+                    </Border>
+                    <Border x:Name="InspectorCategoryCard" Grid.Row="1" Style="{StaticResource InspectorCardStyle}">
+                        <Grid RowSpacing="10">
+                            <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+                            <Grid ColumnSpacing="8" RowSpacing="3">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                                <ContentPresenter x:Name="InspectorCategoryIcon" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" VerticalAlignment="Center"/>
+                                <TextBlock x:Name="InspectorCategoryHeading" Grid.Column="1" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                                <Grid Grid.Row="1" Grid.Column="1" ColumnSpacing="8">
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                    <TextBlock x:Name="InspectorScope" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Top"/>
+                                    <TextBlock x:Name="InspectorTarget" Grid.Column="1" FontSize="13" FontWeight="SemiBold" TextWrapping="Wrap"
+                                               MaxLines="2" TextTrimming="CharacterEllipsis" ToolTipService.ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
+                                </Grid>
+                            </Grid>
+                            <ScrollViewer x:Name="InspectorCategoryScroll" Grid.Row="1" HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch">
+                                <StackPanel x:Name="InspectorPanel" Spacing="10"/>
+                            </ScrollViewer>
+                        </Grid>
+                    </Border>
+                </Grid>
             </Border>
         </Grid>
         <Grid x:Name="StatusBar" Grid.Row="3" Padding="12,6" Background="{ThemeResource WorkspaceSidebarSurfaceBrush}">

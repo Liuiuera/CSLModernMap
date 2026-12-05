@@ -3428,7 +3428,7 @@ Shaotang Shaoxiancao Codex</value>
     <comment>ThemeEditorDialog.Fields.cs:82</comment>
   </data>
   <data name="ThemeEditorDialog_Fields_PageDescription_7245F659EA" xml:space="preserve">
-    <value>Enregistrer un préréglage modifié crée un thème personnel ; enregistrer un thème personnel le met à jour. Exporter crée un fichier YAML séparé.</value>
+    <value>Les modifications sont enregistrées automatiquement. Modifier un thème prédéfini crée un thème personnel. Vous pouvez exporter le thème actuel au format YAML.</value>
     <comment>ThemeEditorDialog.Fields.cs:85</comment>
   </data>
   <data name="ThemeEditorDialog_Fields_PageDescription_8714276423" xml:space="preserve">
@@ -4767,4 +4767,11 @@ Shaotang Shaoxiancao Codex</value>
   <data name="Layers_Refreshing" xml:space="preserve">
     <value>Actualisation des calques</value>
   </data>
+  <data name="InspectorObjectHeading.Text" xml:space="preserve"><value>Objet sélectionné</value></data>
+  <data name="Inspector_Category" xml:space="preserve"><value>Objets de ce type</value></data>
+  <data name="Inspector_NoObject" xml:space="preserve"><value>Aucun objet sélectionné</value></data>
+  <data name="Inspector_NoCategory" xml:space="preserve"><value>Aucune catégorie sélectionnée</value></data>
+  <data name="Inspector_PersonalTheme" xml:space="preserve"><value>Thème personnel</value></data>
+  <data name="Inspector_CityDraft" xml:space="preserve"><value>Brouillon de ville</value></data>
+  <data name="Inspector_TransitDraft" xml:space="preserve"><value>Brouillon de transport</value></data>
 </root>

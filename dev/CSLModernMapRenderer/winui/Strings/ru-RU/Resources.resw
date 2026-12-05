@@ -3428,7 +3428,7 @@ Shaotang Shaoxiancao Codex</value>
     <comment>ThemeEditorDialog.Fields.cs:82</comment>
   </data>
   <data name="ThemeEditorDialog_Fields_PageDescription_7245F659EA" xml:space="preserve">
-    <value>Сохранение изменений предустановки создаёт личную тему; сохранение личной темы обновляет её. Экспорт сохраняет отдельный файл YAML.</value>
+    <value>Изменения темы сохраняются автоматически. При редактировании встроенной темы создаётся личная тема. Текущую тему можно экспортировать в формате YAML.</value>
     <comment>ThemeEditorDialog.Fields.cs:85</comment>
   </data>
   <data name="ThemeEditorDialog_Fields_PageDescription_8714276423" xml:space="preserve">
@@ -4767,4 +4767,11 @@ Shaotang Shaoxiancao Codex</value>
   <data name="Layers_Refreshing" xml:space="preserve">
     <value>Обновление слоёв</value>
   </data>
+  <data name="InspectorObjectHeading.Text" xml:space="preserve"><value>Выбранный объект</value></data>
+  <data name="Inspector_Category" xml:space="preserve"><value>Объекты этого типа</value></data>
+  <data name="Inspector_NoObject" xml:space="preserve"><value>Объект не выбран</value></data>
+  <data name="Inspector_NoCategory" xml:space="preserve"><value>Категория не выбрана</value></data>
+  <data name="Inspector_PersonalTheme" xml:space="preserve"><value>Личная тема</value></data>
+  <data name="Inspector_CityDraft" xml:space="preserve"><value>Черновик города</value></data>
+  <data name="Inspector_TransitDraft" xml:space="preserve"><value>Черновик транспортной карты</value></data>
 </root>

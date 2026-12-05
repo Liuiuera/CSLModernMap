@@ -100,6 +100,7 @@ public sealed partial class MainWindow
         if (_context == "metro" || !_viewerReady || string.IsNullOrEmpty(_sceneId) || _compatibilityPreview)
             throw new InvalidOperationException(UiLanguage.Text("Artwork_PreviewRequired"));
         _cityArtwork = true;
+        ChangeInspectorContext(retainObject: true);
         _cityArtworkRevision = 0;
         var operation = StartCityArtworkOperation("initial");
         try
@@ -138,10 +139,13 @@ public sealed partial class MainWindow
         _restoreCityArtworkPreview = false;
         _pendingCityArtwork = null; _cityArtworkOperation = null;
         UnmountArtworkEditor();
+        ChangeInspectorContext(retainObject: true);
         SendViewer(new { type = "leaveArtwork", sceneId = _sceneId, revision = _revision,
             documentEpoch = epoch, artworkRevision = _cityArtworkRevision });
         ApplyMapTaskState(); UpdateCommandStates();
         await _engine.RequestAsync("leaveCityArtwork", new { documentEpoch = epoch });
+        if (epoch != _engineDocumentEpoch || _cityArtwork) return;
+        if (_objectInspector is { } fields) await fields.RefreshThemeAsync();
         if (epoch == _engineDocumentEpoch && !_cityArtwork) await RefreshLivePreviewAsync();
     }
 

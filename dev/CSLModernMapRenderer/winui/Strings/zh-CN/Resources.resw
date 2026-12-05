@@ -3428,7 +3428,7 @@ Esc  取消当前任务</value>
     <comment>ThemeEditorDialog.Fields.cs:82</comment>
   </data>
   <data name="ThemeEditorDialog_Fields_PageDescription_7245F659EA" xml:space="preserve">
-    <value>保存预设的修改会创建个人主题；保存个人主题会更新原主题。导出可另存为 YAML 文件。</value>
+    <value>主题修改会自动保存。首次修改内置预设时，会创建个人主题。可以将当前主题导出为 YAML 文件。</value>
     <comment>ThemeEditorDialog.Fields.cs:85</comment>
   </data>
   <data name="ThemeEditorDialog_Fields_PageDescription_8714276423" xml:space="preserve">
@@ -4842,4 +4842,11 @@ Esc  取消当前任务</value>
   <data name="Layers_Refreshing" xml:space="preserve">
     <value>正在刷新图层</value>
   </data>
+  <data name="InspectorObjectHeading.Text" xml:space="preserve"><value>当前选中对象</value></data>
+  <data name="Inspector_Category" xml:space="preserve"><value>此类对象</value></data>
+  <data name="Inspector_NoObject" xml:space="preserve"><value>尚未选择对象</value></data>
+  <data name="Inspector_NoCategory" xml:space="preserve"><value>尚未选择分类</value></data>
+  <data name="Inspector_PersonalTheme" xml:space="preserve"><value>个人主题</value></data>
+  <data name="Inspector_CityDraft" xml:space="preserve"><value>城市草稿</value></data>
+  <data name="Inspector_TransitDraft" xml:space="preserve"><value>交通草稿</value></data>
 </root>

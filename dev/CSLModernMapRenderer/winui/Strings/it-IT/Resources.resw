@@ -3428,7 +3428,7 @@ Codex di Shao Tang, dessert d'erba</value>
     <comment>ThemeEditorDialog.Fields.cs:82</comment>
   </data>
   <data name="ThemeEditorDialog_Fields_PageDescription_7245F659EA" xml:space="preserve">
-    <value>Salvare le modifiche a un modello crea un tema personale; salvare un tema personale lo aggiorna. Esporta salva un file YAML separato.</value>
+    <value>Le modifiche vengono salvate automaticamente. Modificando un tema predefinito si crea un tema personale. Puoi esportare il tema corrente in formato YAML.</value>
     <comment>ThemeEditorDialog.Fields.cs:85</comment>
   </data>
   <data name="ThemeEditorDialog_Fields_PageDescription_8714276423" xml:space="preserve">
@@ -4767,4 +4767,11 @@ Codex di Shao Tang, dessert d'erba</value>
   <data name="Layers_Refreshing" xml:space="preserve">
     <value>Aggiornamento dei livelli</value>
   </data>
+  <data name="InspectorObjectHeading.Text" xml:space="preserve"><value>Oggetto selezionato</value></data>
+  <data name="Inspector_Category" xml:space="preserve"><value>Oggetti di questo tipo</value></data>
+  <data name="Inspector_NoObject" xml:space="preserve"><value>Nessun oggetto selezionato</value></data>
+  <data name="Inspector_NoCategory" xml:space="preserve"><value>Nessuna categoria selezionata</value></data>
+  <data name="Inspector_PersonalTheme" xml:space="preserve"><value>Tema personale</value></data>
+  <data name="Inspector_CityDraft" xml:space="preserve"><value>Bozza della città</value></data>
+  <data name="Inspector_TransitDraft" xml:space="preserve"><value>Bozza dei trasporti</value></data>
 </root>
