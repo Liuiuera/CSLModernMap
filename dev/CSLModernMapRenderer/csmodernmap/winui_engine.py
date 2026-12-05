@@ -168,6 +168,22 @@ class ExportState:
                 "context": self.context, "format": self.format, "target": self.requested_target}
 
 
+class _SatelliteSession:
+    def __init__(self, settings: dict):
+        self.before = settings
+        self.expected = settings.copy()
+
+    def observe(self, current: dict) -> None:
+        # 一旦用户接管，即使随后调回自动值，也不再恢复该项。
+        for key in list(self.expected):
+            if current[key] != self.expected[key]:
+                del self.expected[key]
+
+    def restore_values(self) -> dict:
+        return {key: self.before[key] for key, value in self.expected.items()
+                if value != self.before[key]}
+
+
 class EngineServer:
     def __init__(self, input_stream=None, output_stream=None, backend=None) -> None:
         self.input = input_stream or sys.stdin
@@ -182,6 +198,7 @@ class EngineServer:
         self._clear_export()
         self.workflows = WinuiWorkflows(self)
         self._document_epoch = 0
+        self._satellite_session: _SatelliteSession | None = None
         from .artwork import ArtworkState
         self.artwork_state = ArtworkState(self._document_epoch)
         self._artwork_jobs = []
@@ -263,6 +280,7 @@ class EngineServer:
         self.event("meta", payload)
 
     def _begin_document_replacement(self) -> None:
+        self._satellite_session = None
         self.backend.leave_document()
         self._external_stop.set()
         self._compatibility_stop.set()
@@ -305,6 +323,28 @@ class EngineServer:
             with Image.open(io.BytesIO(png)) as image:
                 if max(image.size) > limit:
                     raise ValueError(tr("satellite_texture_limit", size=max(image.size), limit=limit))
+
+    def _enter_satellite(self, texture_limit, remember_settings: bool) -> None:
+        backend = self.backend
+        self._check_satellite_texture(backend.current_style_data(), texture_limit)
+        session = _SatelliteSession(backend.satellite_display_settings()) if remember_settings else None
+        backend.set_layer_visibility("satellite", True)
+        if session and session.before["terrain"]:
+            backend.set_layer_visibility("terrain", False)
+            session.expected["terrain"] = False
+        self._satellite_session = session
+
+    def _exit_satellite(self, restore: bool | None) -> bool:
+        if restore is not None and not isinstance(restore, bool):
+            raise ValueError("restoreSatellite must be a boolean or null")
+        changes = self._satellite_session.restore_values() if self._satellite_session else {}
+        if changes and restore is None:
+            return False
+        if restore:
+            self.backend.apply_satellite_display_settings(changes)
+        self.backend.set_layer_visibility("satellite", False)
+        self._satellite_session = None
+        return True
 
     @staticmethod
     def _profile_paths(profile: dict, prefix: str = "") -> set[str]:
@@ -1804,6 +1844,9 @@ class EngineServer:
     def dispatch(self, method: str, params: dict) -> Any:
         """校验并分派 WinUI 协议命令，统一返回结果或边界错误。"""
         backend = self.backend
+        # 在相邻命令之间识别手动修改，涵盖图层快捷键、批量 POI 设置及个人主题编辑。
+        if self._satellite_session is not None:
+            self._satellite_session.observe(backend.satellite_display_settings())
         if method == 'getCityArtworkGeometry':
             self._require_document_epoch(params)
             from .artwork import MAX_EDGE
@@ -2357,8 +2400,15 @@ class EngineServer:
             return {"changed": changed, "snapshot": self.snapshot()}
         if method == "applySatelliteRecommendations":
             self._require_document_epoch(params)
-            self._check_satellite_texture(backend.theme_data("satellite"), params.get("maxTextureSize"))
-            backend.apply_satellite_recommendations()
+            remember = self._satellite_session is not None or params.get("rememberSatelliteSettings") is True
+            if remember and self._export.request_id and self._export.format in {"RMG", "HTML"}:
+                raise RuntimeError("An export is in progress")
+            session = self._satellite_session or _SatelliteSession(backend.satellite_display_settings())
+            theme = "satellite" if "theme" in session.expected else backend.theme_stem
+            self._check_satellite_texture(backend.theme_data(theme), params.get("maxTextureSize"))
+            session.expected.update(backend.apply_satellite_recommendations(session.expected))
+            if remember:
+                self._satellite_session = session
             return {"snapshot": self.snapshot(), "mapLayers": backend.map_layer_visibility()}
         if method == "getThemeUpdate":
             return {"notice": self.theme_update_notice(include_handled=True, identity=params.get("theme"))}
@@ -2508,17 +2558,19 @@ class EngineServer:
             if key not in backend.layer_visibility:
                 raise ValueError(f"unknown layer: {key}")
             enabled = bool(params["enabled"])
-            if key == "satellite" and enabled:
-                self._check_satellite_texture(backend.current_style_data(), params.get("maxTextureSize"))
+            if "documentEpoch" in params:
+                self._require_document_epoch(params)
+            if key == "satellite":
+                if enabled and not backend.layer_visibility[key]:
+                    self._enter_satellite(params.get("maxTextureSize"), params.get("rememberSatelliteSettings") is True)
+                elif not enabled and not self._exit_satellite(params.get("restoreSatellite")):
+                    return {"needsSatelliteExitChoice": True}
+            elif key != "poi":
+                backend.set_layer_visibility(key, enabled)
+            visibility = self._current_poi_visibility()
             if key == "poi":
-                if "documentEpoch" in params:
-                    self._require_document_epoch(params)
-                visibility = self._current_poi_visibility()
                 visibility["icons"] = {group: enabled for group in POI_GROUPS}
                 visibility = backend.set_poi_visibility_snapshot(visibility)
-            else:
-                backend.set_layer_visibility(key, enabled)
-                visibility = self._current_poi_visibility()
             layers = dict(backend.layer_visibility)
             layers["poi"] = any(visibility["icons"].values())
             return {"layers": layers, "mapLayers": backend.map_layer_visibility(), "poiVisibility": visibility}

@@ -15,7 +15,7 @@ public sealed partial class MainWindow
         return JsonSerializer.Deserialize<int>(limit);
     }
 
-    private async Task ShowSatelliteGuidanceAsync()
+    private async Task ShowSatelliteGuidanceAsync(bool selectingTheme = false)
     {
         if (_satelliteGuidanceDialog is not null || _closing) return;
         var generation = _documentGeneration;
@@ -53,18 +53,47 @@ public sealed partial class MainWindow
         try { choice = await dialog.ShowAsync(); }
         finally { _satelliteGuidanceDialog = null; }
         bool Current() => !_closing && generation == _documentGeneration && context == _context;
-        if (choice != ContentDialogResult.Primary || !Current()) return;
+        if (!Current()) return;
+        if (choice != ContentDialogResult.Primary)
+        {
+            if (selectingTheme)
+            {
+                await _engine.RequestAsync("setTheme", new { theme = "satellite" });
+                await RefreshLivePreviewAsync();
+                await RefreshSnapshotAsync();
+            }
+            return;
+        }
         if (_themeEditor is { } editor && !await editor.RequestCloseAsync()) return;
+        if (!Current()) return;
+        var epoch = _snapshot.GetProperty("documentEpoch").GetInt32();
+        var maxTextureSize = await SatelliteTextureLimitAsync();
         if (!Current()) return;
         var result = await _engine.RequestAsync("applySatelliteRecommendations", new
         {
-            documentEpoch = _snapshot.GetProperty("documentEpoch").GetInt32(),
-            maxTextureSize = await SatelliteTextureLimitAsync(),
+            documentEpoch = epoch, maxTextureSize, rememberSatelliteSettings = true,
         });
+        if (!Current()) return;
         foreach (var item in result.GetProperty("mapLayers").EnumerateObject())
             SendViewer(LayerVisibilityCommand.Create(item.Name, item.Value.GetBoolean(), _sceneId, _revision));
         await RefreshLivePreviewAsync();
         await RefreshSnapshotAsync();
+    }
+
+    private async Task<bool> ConfirmSatelliteRestoreAsync()
+    {
+        var dialog = new ContentDialog
+        {
+            XamlRoot = Root.XamlRoot,
+            Title = UiLanguage.Text("SatelliteGuidance_ExitTitle"),
+            Content = new TextBlock { Text = UiLanguage.Text("SatelliteGuidance_ExitBody"), TextWrapping = TextWrapping.Wrap },
+            PrimaryButtonText = UiLanguage.Text("SatelliteGuidance_RestoreLayers"),
+            CloseButtonText = UiLanguage.Text("SatelliteGuidance_KeepLayers"),
+            DefaultButton = ContentDialogButton.Primary,
+        };
+        _satelliteGuidanceDialog = dialog;
+        try { return await dialog.ShowAsync() == ContentDialogResult.Primary; }
+        finally { _satelliteGuidanceDialog = null; }
     }
 
     private static Grid SatelliteGuidanceRow(string icon, string title, string layers, string? note = null)

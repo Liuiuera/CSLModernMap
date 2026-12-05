@@ -173,7 +173,9 @@ public sealed partial class MainWindow
 
     private async Task SetLayerVisibleAsync(string layer, bool enabled, int? previewInstance = null)
     {
-        bool Current() => previewInstance is null || IsCurrentPreview(previewInstance.Value);
+        var generation = _documentGeneration;
+        bool Current() => !_closing && generation == _documentGeneration &&
+            (previewInstance is null || IsCurrentPreview(previewInstance.Value));
         var showSatelliteGuidance = layer == "satellite" && enabled && !LayerVisible(layer);
         if (layer == "satellite")
             BeginMapTask(MapTaskPhase.Loading, UiLanguage.Text("Satellite_Composing"), canCancel: false, waitForScene: false);
@@ -183,7 +185,17 @@ public sealed partial class MainWindow
             if (layer == "satellite" && enabled)
                 maxTextureSize = await SatelliteTextureLimitAsync();
             if (!Current()) return;
-            var result = await _engine.RequestAsync("setLayerVisibility", new { key = layer, enabled, maxTextureSize });
+            var documentEpoch = _snapshot.GetProperty("documentEpoch").GetInt32();
+            var result = await _engine.RequestAsync("setLayerVisibility", new
+            {
+                key = layer, enabled, maxTextureSize, documentEpoch, rememberSatelliteSettings = layer == "satellite" && enabled,
+            });
+            if (Current() && result.TryGetProperty("needsSatelliteExitChoice", out _))
+            {
+                var restore = await ConfirmSatelliteRestoreAsync();
+                if (!Current()) return;
+                result = await _engine.RequestAsync("setLayerVisibility", new { key = layer, enabled, documentEpoch, restoreSatellite = restore });
+            }
             if (!Current()) return;
             if (layer == "satellite")
             {
