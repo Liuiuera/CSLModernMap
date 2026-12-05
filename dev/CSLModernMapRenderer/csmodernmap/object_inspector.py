@@ -271,33 +271,6 @@ def describe(backend, frame, context='map', options=None, *, style_data=None):
             notice.append(i18n.tr('ui.object_inspector.describe.f7ec5c27de'))
         if props.get('iconStatus') in ('missing', 'orphan'):
             notice.append(i18n.tr('ui.object_inspector.describe.34cf4e5507'))
-        profile = backend.get_poi_profile('preview')
-        merge_group = str(props.get('poiGroup') or group_key)
-        if merge_group not in GROUPS:
-            merge_group = 'ordinary'
-        group = section('layout', i18n.tr('ui.object_inspector.describe.0af02ac692'),
-                        i18n.tr('ui.object_inspector.describe.1c786295e3') + i18n.tr(GROUPS[merge_group]) + i18n.tr('ui.object_inspector.describe.9fe74bef39'), False)
-        def profile_field(key, label, path, field_kind='toggle', unit='', low=0, high=500, choices=None):
-            bindings[key] = {'profile': path}
-            group['fields'].append({'key': key, 'label': label, 'kind': field_kind,
-                                    'value': read_path(profile, path), 'unit': unit,
-                                    'low': low, 'high': high, 'choices': choices or [], 'enabled': True})
-        profile_field('preview.density_enabled', i18n.tr('ui.object_inspector.describe.9035e1788e'), ('density_enabled',))
-        profile_field('preview.density_tier', i18n.tr('ui.object_inspector.describe.aa3955f916'), ('density_tier',), 'choice', choices=[
-            {'value': v, 'label': i18n.tr(label_key)} for v, label_key in [
-                ('extremely_sparse', 'ui.poi_density.extremely_sparse'),
-                ('very_sparse', 'ui.poi_density.very_sparse'),
-                ('sparse', 'ui.object_inspector.describe.395ee8e80b'),
-                ('standard', 'ui.object_inspector.describe.6bea77acef'),
-                ('dense', 'ui.object_inspector.describe.638668bac9'),
-                ('very_dense', 'ui.poi_density.very_dense'),
-                ('extremely_dense', 'ui.poi_density.extremely_dense')]])
-        profile_field('preview.overlap', i18n.tr('ui.object_inspector.describe.ead247ca08'), ('overlap_avoidance',))
-        profile_field('preview.merge_all', i18n.tr('ui.object_inspector.describe.3c18993515'), ('merge_enabled',))
-        if merge_group != 'area':
-            profile_field('preview.merge_group', i18n.tr(GROUPS[merge_group]) + ' · ' + i18n.tr('ui.object_inspector.describe.a9f595ad22'), ('groups', merge_group, 'merge_enabled'))
-        if 'distance_m' in profile['groups'].get(merge_group, {}):
-            profile_field('preview.merge_distance', i18n.tr('ui.object_inspector.describe.c2ced2decf'), ('groups', merge_group, 'distance_m'), 'number', 'm')
     elif kind in ('transit_line', 'transit_station'):
         fact('kind', i18n.tr('ui.object_inspector.describe.c122178ce4'), value=readable(props.get('kind')))
         if kind == 'transit_line':
@@ -382,7 +355,7 @@ def describe(backend, frame, context='map', options=None, *, style_data=None):
     for group in sections:
         group['canReset'] = any('field' in bindings[f['key']] or 'path' in bindings[f['key']] for f in group['fields'])
     revision = hashlib.sha256(json.dumps([backend.theme_stem, style, options,
-                              backend.poi_visibility_snapshot(), backend.get_poi_profile('preview')], sort_keys=True, default=str).encode()).hexdigest()
+                              backend.poi_visibility_snapshot()], sort_keys=True, default=str).encode()).hexdigest()
     return {'objectType': kind, 'title': title, 'typeLabel': type_label, 'summary': summary,
             'notices': notice, 'sections': sections, 'details': details, 'technical': technical,
             'themeSection': theme_section,
@@ -460,10 +433,6 @@ def apply(backend, frame, context, options, key=None, value=None, reset_group=No
                 backend.set_map_transit_option(binding['option'], value)
             else:
                 backend.update_transit_options(False, {**options, binding['option']: value})
-        elif 'profile' in binding:
-            profile = backend.get_poi_profile('preview')
-            write_path(profile, binding['profile'], value)
-            backend.set_poi_profile('preview', profile)
     return model
 
 
@@ -498,8 +467,6 @@ def capture(backend, frame, context, options, key=None, reset_group=None, target
         elif 'visibility' in binding:
             channel, group = binding['visibility']
             value, exists = backend.poi_visibility_snapshot()[channel][group], True
-        elif 'profile' in binding:
-            value, exists = read_path(backend.get_poi_profile('preview'), binding['profile']), True
         else:
             value, exists = options.get(binding['option']), binding['option'] in options
         changes.append({'key': k, 'binding': deepcopy(binding), 'value': value, 'exists': exists})
@@ -533,10 +500,6 @@ def restore(backend, changes, options):
             channel, group = binding['visibility']
             snapshot[channel][group] = value
             backend.set_poi_visibility_snapshot(snapshot)
-        elif 'profile' in binding:
-            profile = backend.get_poi_profile('preview')
-            write_path(profile, binding['profile'], value)
-            backend.set_poi_profile('preview', profile)
         else:
             if change['exists']:
                 options[binding['option']] = value

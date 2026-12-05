@@ -4640,7 +4640,7 @@ Shaotang Shaoxiancao Codex</value>
   <data name="ExportChoice_EditHelp" xml:space="preserve"><value>Ajustez la carte dans un brouillon, puis exportez-la quand elle vous convient.</value></data>
   <data name="Workflow_Remember" xml:space="preserve"><value>Mémoriser mon choix</value></data>
   <data name="Workflow_Reset" xml:space="preserve"><value>Réinitialiser les choix d’éditeur de thème et d’exportation</value></data>
-  <data name="Export_DraftSettingsHelp" xml:space="preserve"><value>Ouvrez le brouillon pour ajuster la zone, la rotation, la taille des éléments ou la densité des icônes et vérifier le résultat.</value></data>
+  <data name="Export_DraftSettingsHelp" xml:space="preserve"><value>Réglez l’étendue, la rotation et la taille des éléments dans le brouillon.</value></data>
   <data name="Export_GoToDraft" xml:space="preserve"><value>Ouvrir le brouillon</value></data>
   <data name="MetroSettings_WaterSmoothing" xml:space="preserve"><value>Lissage du rivage</value></data>
   <data name="MetroSettings_WaterSmoothingHelp" xml:space="preserve"><value>Les valeurs élevées réduisent les détails du rivage et adoucissent les courbes. 0 désactive le prélissage ; la valeur par défaut est 8. Les rivières étroites et les îles peuvent limiter l’intensité appliquée.</value></data>
@@ -4747,4 +4747,12 @@ Shaotang Shaoxiancao Codex</value>
   <data name="OpenRecentExport_NoMaps" xml:space="preserve"><value>Aucun export CMM trouvé.</value></data>
   <data name="OpenRecentExportHelp.Text" xml:space="preserve"><value>La carte ne s’est pas ouverte automatiquement ? Retournez dans le jeu et choisissez de nouveau Exporter et ouvrir, ou sélectionnez le fichier exporté ici.</value></data>
   <data name="OpenRecentExportFile.Content" xml:space="preserve"><value>Sélectionner le fichier exporté</value></data>
+  <data name="Poi_PlaceDisplay" xml:space="preserve"><value>Affichage des lieux</value></data>
+  <data name="Poi_TransitMergeDistance" xml:space="preserve"><value>Distance de fusion des lieux de transport (m)</value></data>
+  <data name="Poi_StationCircleDistance" xml:space="preserve"><value>Distance de fusion des cercles de station (m)</value></data>
+  <data name="Poi_DistanceFilter" xml:space="preserve"><value>Afficher une icône pour les lieux proches de même type</value></data>
+  <data name="Poi_FilterRadius" xml:space="preserve"><value>Rayon du filtre (m)</value></data>
+  <data name="Poi_PreviewScope" xml:space="preserve"><value>Utilisé pour les aperçus de carte et d’image et pour le HTML de cette vue.</value></data>
+  <data name="Poi_PngScope" xml:space="preserve"><value>Utilisé pour les exports PNG de cette vue et comme réglage initial des brouillons.</value></data>
+  <data name="Poi_DraftScope" xml:space="preserve"><value>Appliquez les changements pour recalculer la disposition de ce brouillon.</value></data>
 </root>

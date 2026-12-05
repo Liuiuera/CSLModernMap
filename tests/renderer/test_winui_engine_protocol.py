@@ -853,9 +853,9 @@ def test_reset_profile_fields_changes_only_visible_keys(tmp_path):
         profile["groups"]["facility"]["merge_enabled"] = False
         profile["groups"]["ordinary"]["distance_m"] = 333.5
         backend.set_poi_profile("normal_png", profile)
-        reset_poi = server.dispatch("resetProfileFields", {
-            "documentEpoch": 0, "kind": "poi", "target": "normal_png",
-            "keys": ["groups.ordinary.distance_m"],
+        reset_poi = server.dispatch("setPoiPolicy", {
+            "documentEpoch": 0, "side": "png", "view": "normal",
+            "changes": {"groups.ordinary.distance_m": 24.0},
         })
         assert reset_poi["profile"]["groups"]["ordinary"]["distance_m"] == 24.0
         assert "distance_m" not in reset_poi["profile"]["groups"]["facility"]

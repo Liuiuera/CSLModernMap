@@ -291,7 +291,18 @@ export class PreviewControls {
 
   closeInspection(): void { this.transitDetails.close(); }
 
-  resetSearch(): void { this.transitDetails.close(); this.closeSearch(); this.input.value = ''; this.sources = {}; this.candidates = []; this.navigation.setSearchCandidates([], this.locate); }
+  resetSearch(sceneChanged: boolean): void {
+    this.transitDetails.close();
+    if (sceneChanged || (this.results.hidden && this.searchStatus.hidden)) {
+      this.closeSearch();
+      this.input.value = '';
+    }
+    if (sceneChanged) {
+      this.sources = {};
+      this.candidates = [];
+      this.navigation.setSearchCandidates([], this.locate);
+    }
+  }
   setSearchIcons(icons: Map<string, ImageData>): void { this.icons = icons; }
 
   setImmersive(immersive: boolean): void {

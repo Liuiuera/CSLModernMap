@@ -4807,7 +4807,7 @@ Do you want to save your current changes?</value></data>
   <data name="ExportChoice_EditHelp" xml:space="preserve"><value>Adjust the map in a draft, then export when ready.</value></data>
   <data name="Workflow_Remember" xml:space="preserve"><value>Remember my choice</value></data>
   <data name="Workflow_Reset" xml:space="preserve"><value>Reset theme editor and export choices</value></data>
-  <data name="Export_DraftSettingsHelp" xml:space="preserve"><value>To adjust the extent, rotation, element size or icon density, open the Draft tab and check the result.</value></data>
+  <data name="Export_DraftSettingsHelp" xml:space="preserve"><value>Adjust the extent, rotation and element size on the draft page.</value></data>
   <data name="Export_GoToDraft" xml:space="preserve"><value>Go to draft</value></data>
   <data name="PreviewQuality_Far" xml:space="preserve"><value>Far</value></data>
   <data name="PreviewQuality_Middle" xml:space="preserve"><value>Mid</value></data>
@@ -4822,4 +4822,12 @@ Do you want to save your current changes?</value></data>
   <data name="OpenRecentExport_NoMaps" xml:space="preserve"><value>No CMM exports found.</value></data>
   <data name="OpenRecentExportHelp.Text" xml:space="preserve"><value>Did the map not open automatically? Return to the game and choose Export and Open again, or select the exported file here.</value></data>
   <data name="OpenRecentExportFile.Content" xml:space="preserve"><value>Select exported file</value></data>
+  <data name="Poi_PlaceDisplay" xml:space="preserve"><value>Place display</value></data>
+  <data name="Poi_TransitMergeDistance" xml:space="preserve"><value>Transit POI merge distance (m)</value></data>
+  <data name="Poi_StationCircleDistance" xml:space="preserve"><value>Station circle merge distance (m)</value></data>
+  <data name="Poi_DistanceFilter" xml:space="preserve"><value>Show one icon for nearby places of the same kind</value></data>
+  <data name="Poi_FilterRadius" xml:space="preserve"><value>Filter radius (m)</value></data>
+  <data name="Poi_PreviewScope" xml:space="preserve"><value>Used for this view in map previews, image previews and HTML.</value></data>
+  <data name="Poi_PngScope" xml:space="preserve"><value>Used for PNG exports in this view and as the starting settings for new drafts.</value></data>
+  <data name="Poi_DraftScope" xml:space="preserve"><value>Apply to lay out this draft again.</value></data>
 </root>

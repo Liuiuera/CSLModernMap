@@ -135,7 +135,11 @@ public sealed partial class MainWindow
         try
         {
             var generation = _documentGeneration;
-            var sampleServer = await _engine.RequestAsync("startPreview");
+            var view = _context == "transit" ? "transit" : "normal";
+            var epoch = _engineDocumentEpoch;
+            var policy = _context != "metro" && !_cityArtwork
+                ? await _engine.RequestAsync("getPoiPolicy", new { side = "preview", view, documentEpoch = epoch })
+                : default;
             if (_closing || generation != _documentGeneration) return;
             var window = _previewSettingsWindow = new EditorWindow(QualityText("Title"), "adjustments", 860, 760, translucent: true, owner: this);
             var draft = _previewQuality;
@@ -144,6 +148,17 @@ public sealed partial class MainWindow
             var presetButtons = new Dictionary<string, ToggleButton>();
             var status = new TextBlock { TextWrapping = TextWrapping.Wrap, Name = "PreviewQualityStatus" };
             var body = new StackPanel { Spacing = 16 };
+            PoiProfileEditorPanel? places = null;
+            if (policy.ValueKind == JsonValueKind.Object)
+            {
+                places = new PoiProfileEditorPanel(false, policy.GetProperty("profile"));
+                var sectionBody = new StackPanel { Spacing = 8 };
+                sectionBody.Children.Add(ExportDesign.Text(UiLanguage.Text("Poi_PreviewScope")));
+                sectionBody.Children.Add(places.Content);
+                var placeSection = WorkspaceSection.Create(UiLanguage.Text("Poi_PlaceDisplay"), sectionBody, expanded: false);
+                placeSection.Name = "PreviewPlaceSettings";
+                body.Children.Add(placeSection);
+            }
             body.Children.Add(new InfoBar { IsOpen = true, IsClosable = false, Severity = InfoBarSeverity.Informational,
                 Title = QualityText("Scope"), Message = QualityText("ExportHint"), Name = "PreviewQualityExportNotice" });
             var presets = new Grid { ColumnSpacing = 8 };
@@ -176,7 +191,7 @@ public sealed partial class MainWindow
                     FontSize = 12, Opacity = 0.75 });
                 fields.Children.Add(field);
             }
-            var details = new Expander { Header = QualityText("Details"), Content = fields,
+            var details = new Expander { Name = "PreviewQualityDetails", Header = QualityText("Details"), Content = fields,
                 HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch };
             body.Children.Add(details);
             var outsideLabel = new StackPanel { Spacing = 4 };
@@ -266,24 +281,34 @@ public sealed partial class MainWindow
             Sync();
 
             var samples = new StackPanel { Spacing = 10 };
-            samples.Children.Add(new TextBlock { Text = QualityText("Samples"), FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
-            using var demo = new PreviewQualityDemo(new Uri(sampleServer.GetProperty("viewerUrl").GetString()!),
-                Path.Combine(Path.GetDirectoryName(_ribbonLayoutDirectory)!, "WebView2-WinUI"));
-            samples.Children.Add(demo);
-            void UpdateSamples()
+
+            PreviewQualityDemo? demo = null;
+            var sampleSection = WorkspaceSection.Create(QualityText("Samples"), samples, expanded: false);
+            sampleSection.Name = "PreviewQualitySamples";
+            async void StartSamples(Expander sender, ExpanderExpandingEventArgs args)
             {
-                demo.Update(draft, QualityText("Standard"), QualityText("Current"), window.Root.ActualTheme);
+                sampleSection.Expanding -= StartSamples;
+                try
+                {
+                    var server = await _engine.RequestAsync("startPreview");
+                    if (_previewSettingsWindow != window) return;
+                    demo = new PreviewQualityDemo(new Uri(server.GetProperty("viewerUrl").GetString()!),
+                        Path.Combine(Path.GetDirectoryName(_ribbonLayoutDirectory)!, "WebView2-WinUI"));
+                    samples.Children.Add(demo);
+                    refreshSamples = () => demo.Update(draft, QualityText("Standard"), QualityText("Current"), window.Root.ActualTheme);
+                    refreshSamples();
+                    window.Root.ActualThemeChanged += (_, _) => refreshSamples();
+                }
+                catch (Exception error) { samples.Children.Add(ExportDesign.Text(error.Message)); }
             }
-            refreshSamples = UpdateSamples;
-            UpdateSamples();
-            window.Root.ActualThemeChanged += (_, _) => UpdateSamples();
-            body.Children.Add(samples);
+            sampleSection.Expanding += StartSamples;
+            body.Children.Add(sampleSection);
             body.Children.Add(status);
             var scroll = new ScrollViewer { Content = body, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
             window.SetBody(scroll);
             window.ActionsRightAligned = true;
             window.AddAction(UiLanguage.Text("MainWindow_PreviewSettings_ShowPreviewSettingsAsync_BA2E93E730"), () =>
-            { draft = new(); outside.IsChecked = false; Sync(); return Task.CompletedTask; });
+            { places?.Load(policy.GetProperty("defaults"), accepted: false); draft = new(); outside.IsChecked = false; Sync(); return Task.CompletedTask; });
             window.AddAction(UiLanguage.Text("MainWindow_PreviewSettings_ShowPreviewSettingsAsync_2CD0F3BE87"), () => window.RequestCloseAsync());
             var applying = false;
             window.CanCloseAsync = () => Task.FromResult(!applying);
@@ -294,6 +319,14 @@ public sealed partial class MainWindow
                 foreach (var action in window.Actions.Children.OfType<Control>()) action.IsEnabled = false;
                 try
                 {
+                    window.CommitFocusedInput();
+                    if (places?.Changes() is { Count: > 0 } changes)
+                    {
+                        var updated = await _engine.RequestAsync("setPoiPolicy", new { side = "preview", view, documentEpoch = epoch, changes });
+                        places.Load(updated.GetProperty("profile"));
+                        if (_compatibilityPreview) QueueCompatibilityPreview();
+                        else if (_viewerReady) await RefreshLivePreviewAsync();
+                    }
                     await ApplyPreviewQualityAsync(draft);
                     if (generation == _documentGeneration && outside.Visibility == Visibility.Visible)
                         await ApplyOutsideTerrainAsync(outside.IsChecked == true);
@@ -309,7 +342,7 @@ public sealed partial class MainWindow
             apply.Name = "PreviewQualityApply";
             apply.Style = (Style)Application.Current.Resources["AccentButtonStyle"];
             try { await window.ShowAsync(); }
-            finally { _outsideTerrainChoice = null; if (_previewSettingsWindow == window) _previewSettingsWindow = null; }
+            finally { demo?.Dispose(); _outsideTerrainChoice = null; if (_previewSettingsWindow == window) _previewSettingsWindow = null; }
         }
         finally { _openingEditors.Remove("preview-settings"); }
     }
