@@ -23,6 +23,12 @@ class WorldTransform:
     cols: int
     axis: str = "rows=north;columns=east"
 
+    @property
+    def bounds(self):
+        return (self.origin_x, self.origin_z,
+                self.origin_x + self.cols * self.cell_meters,
+                self.origin_z + self.rows * self.cell_meters)
+
     def world_at(self, row: int, col: int) -> tuple[float, float]:
         return (
             self.origin_x + (float(col) + 0.5) * self.cell_meters,

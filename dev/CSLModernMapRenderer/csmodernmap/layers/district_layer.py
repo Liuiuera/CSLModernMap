@@ -14,7 +14,7 @@
 """
 from __future__ import annotations
 
-from ..zone_geometry import grid_rings
+from ..zone_geometry import district_grid_mask, grid_rings
 from ..path_model import chaikin
 
 from ..style import hex_to_rgb
@@ -22,7 +22,7 @@ from ..style import hex_to_rgb
 import aggdraw
 import numpy as np
 
-from ..built_area import WORLD_MIN, WORLD_SIZE
+from ..map_extent import layer_grid_bounds
 from .base import Layer, RenderContext
 
 # Chaikin 平滑迭代次数（越大轮廓越圆润）
@@ -37,7 +37,7 @@ DEFAULT_FILL_COLORS = [
     "#F0F0E0", "#E0F0F0", "#F0E0E0", "#E8E0F0",
 ]
 
-def is_base_district(district, cell: float) -> bool:
+def is_base_district(district, cell: float, world_size=17280.0) -> bool:
     """判定是否为游戏自带的全图基础区划（如"贝尔蒙特 高地"）。
 
     CS1 每个存档都有一块划分区划前覆盖整图的基础区划，它没有真实边界，
@@ -50,7 +50,7 @@ def is_base_district(district, cell: float) -> bool:
         return True
     if cell <= 0 or not district.grid_points:
         return False
-    n_world = round(WORLD_SIZE / cell) ** 2
+    n_world = round(world_size / cell) ** 2
     return len(district.grid_points) >= 0.9 * n_world
 
 
@@ -60,8 +60,9 @@ def visible_administrative_districts(source) -> list:
     if districts is None:
         districts = getattr(source, "districts", ()) or ()
     cell = float(getattr(source, "district_cell", 0.0) or 0.0)
+    x0, _, x1, _ = layer_grid_bounds(source)
     return [district for district in districts
-            if not is_base_district(district, cell)]
+            if not is_base_district(district, cell, x1 - x0)]
 
 
 def renderable_administrative_districts(source, show_ids=None) -> list:
@@ -139,7 +140,9 @@ class DistrictLayer(Layer):
         fill_alpha = int(cfg.get("fill_alpha", 64))
         fill_colors = cfg.get("fill_colors") or DEFAULT_FILL_COLORS
         # 1. 统一掩膜：每格 = 区划序号 + 1（0 = 无区划）
-        mask_result = self._build_mask(districts, cell, ctx) if grid_districts and cell > 0 else None
+        mask_result = district_grid_mask(
+            districts, cell, layer_grid_bounds(document),
+            (ctx.world_x0, ctx.world_z0, ctx.world_x1, ctx.world_z1)) if grid_districts and cell > 0 else None
         if mask_result is not None:
             mask, ox, oz = mask_result
             arr = np.asarray(mask, dtype=np.int32)
@@ -198,51 +201,6 @@ class DistrictLayer(Layer):
         if len(ux) < 2:
             return 0.0
         return float((ux[-1] - ux[0]) / (len(ux) - 1))
-
-    def _build_mask(self, districts, cell: float, ctx):
-        """构建区划掩膜（int32 图像，像素值 = 区划序号 + 1）。
-
-        只覆盖可见世界范围（对齐 built_area 的裁剪思路），
-        返回 (mask_img, origin_x, origin_z) 或 None。
-
-        格点定位用**绝对格线索引**：采样格线位于 WORLD_MIN + (i+0.5)*cell
-        （见 Mod ExportZoneGrid），因此 idx = round((x-WORLD_MIN)/cell - 0.5)。
-        - 直接用 round((x-WORLD_MIN)/cell)：取整坐标（F0 格式）下相邻格线每
-          5 格出现像素重叠/空隙，掩膜碎成格点（"行政区图格点状"）；
-        - 改用"数据内唯一格线 → 索引"：局部数据会让掩膜整体偏移（功能区/
-          机场漂移），因为重建世界坐标时假设索引 0 = 世界原点。
-        绝对索引同时避免这两类问题，对 F0/F1 存档都成立。
-        """
-        grid_n = int(round(WORLD_SIZE / cell))
-        wx0 = max(ctx.world_x0, WORLD_MIN)
-        wz0 = max(ctx.world_z0, WORLD_MIN)
-        wx1 = min(ctx.world_x1, WORLD_MIN + WORLD_SIZE)
-        wz1 = min(ctx.world_z1, WORLD_MIN + WORLD_SIZE)
-        if wx1 <= wx0 or wz1 <= wz0:
-            return None
-        gx0 = max(0, min(grid_n - 1, int(np.floor((wx0 - WORLD_MIN) / cell - 0.5))))
-        gz0 = max(0, min(grid_n - 1, int(np.floor((wz0 - WORLD_MIN) / cell - 0.5))))
-        gx1 = max(0, min(grid_n - 1, int(np.ceil((wx1 - WORLD_MIN) / cell - 0.5))))
-        gz1 = max(0, min(grid_n - 1, int(np.ceil((wz1 - WORLD_MIN) / cell - 0.5))))
-        if gx1 <= gx0 or gz1 <= gz0:
-            return None
-        gw, gh = gx1 - gx0 + 1, gz1 - gz0 + 1
-        mask = np.zeros((gh, gw), dtype=np.int32)
-        # 逐区划写入：绝对格线索引，一次向量化写入
-        for idx, d in enumerate(districts):
-            if not d.grid_points:
-                continue
-            pts = np.asarray(d.grid_points_xz, dtype=np.float64)
-            gx = np.round((pts[:, 0] - WORLD_MIN) / cell - 0.5).astype(int)
-            gz = np.round((pts[:, 1] - WORLD_MIN) / cell - 0.5).astype(int)
-            vis = (gx >= gx0) & (gx <= gx1) & (gz >= gz0) & (gz <= gz1)
-            if not vis.any():
-                continue
-            mask[gz[vis] - gz0, gx[vis] - gx0] = idx + 1
-        return mask, WORLD_MIN + gx0 * cell, WORLD_MIN + gz0 * cell
-
-
-    # ---- 工具 ----
 
     def _border_px(self, val, raster_scale: float) -> float:
         return float(val) * raster_scale
