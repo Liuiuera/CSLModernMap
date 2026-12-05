@@ -4485,7 +4485,11 @@ Stadtkarten, ÖPNV-Karten und Metropläne.
   <data name="ThemeUpdate_Off" xml:space="preserve"><value>Aus</value></data>
   <data name="ThemeUpdate_Custom" xml:space="preserve"><value>Eigene Einstellungen</value></data>
   <data name="SatelliteGuidance_Title" xml:space="preserve"><value>Empfehlungen zur Satellitenkarte</value></data>
-  <data name="SatelliteGuidance_Body" xml:space="preserve"><value>Das Thema „Satellit Warm“ hebt Straßen, Symbole und Text hervor.</value></data>
+  <data name="SatelliteGuidance_Body" xml:space="preserve"><value>Beim Einschalten der Satellitenbilder wird die Geländeebene ausgeblendet. Das Thema „Satellit Warm“ hebt Straßen, Symbole und Text hervor.</value></data>
+  <data name="SatelliteGuidance_ExitTitle" xml:space="preserve"><value>Satellitenbilder ausschalten?</value></data>
+  <data name="SatelliteGuidance_ExitBody" xml:space="preserve"><value>Sollen die beim Einschalten automatisch geänderten Ebenen und das Design wiederhergestellt werden? Manuelle Änderungen bleiben erhalten.</value></data>
+  <data name="SatelliteGuidance_RestoreLayers" xml:space="preserve"><value>Vorherige Ebenen wiederherstellen</value></data>
+  <data name="SatelliteGuidance_KeepLayers" xml:space="preserve"><value>Aktuelle Ebenen behalten</value></data>
   <data name="SatelliteGuidance_Apply" xml:space="preserve"><value>Empfohlene Einstellungen anwenden</value></data>
   <data name="SatelliteGuidance_Keep" xml:space="preserve"><value>Aktuelle Einstellungen behalten</value></data>
   <data name="SatelliteGuidance_Unavailable" xml:space="preserve"><value>Diese Karte enthält keine Satellitenbilder</value></data>

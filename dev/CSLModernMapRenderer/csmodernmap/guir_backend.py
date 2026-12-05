@@ -1218,20 +1218,47 @@ class GuirBackend:
             self.layer_visibility[key] = bool(enabled)
             self._schedule_settings_save()
 
-    def apply_satellite_recommendations(self) -> None:
+    def satellite_display_settings(self) -> dict:
+        icons = self.poi_visibility_snapshot()["icons"]
+        # POI 总开关由图标分组推导，影像开关由会话入口和出口控制。
+        return {**{key: value for key, value in self.layer_visibility.items()
+                   if key not in {"satellite", "poi"}},
+                **{f"icon.{group}": value for group, value in icons.items()},
+                **({f"symbol.{key}": value for key, value in self.map_symbol_visibility().items()}
+                   if self.split_map_symbols else {}),
+                "theme": self.theme_stem}
+
+    def apply_satellite_display_settings(self, settings: dict) -> None:
+        if "theme" in settings and not self.set_theme(settings["theme"]):
+            raise ValueError(f"Unknown theme: {settings['theme']}")
+        icons = {key.removeprefix("icon."): value for key, value in settings.items()
+                 if key.startswith("icon.")}
+        if icons:
+            visibility = self.poi_visibility_snapshot()
+            visibility["icons"].update(icons)
+            self.set_poi_visibility_snapshot(visibility)
+        switches = {key.removeprefix("symbol."): value for key, value in settings.items()
+                    if key.startswith("symbol.")}
+        if switches:
+            self.set_map_symbol_visibility(switches)
+        for key in settings.keys() & self.layer_visibility.keys():
+            self.set_layer_visibility(key, settings[key])
+
+    def apply_satellite_recommendations(self, eligible: dict | None = None) -> dict:
         from .satellite_image import ensure_satellite, COVERING_LAYERS
         if self.document is None or self.document._satellite_info is None:
             raise ValueError(tr("gui.satellite.unavailable"))
-        self.theme_data("satellite")
         ensure_satellite(self.document)
-        self.set_theme("satellite")
-        self.layer_visibility.update({key: False for key in COVERING_LAYERS})
-        self.layer_visibility.update(satellite=True, road=True, label=True)
-        visibility = self.poi_visibility_snapshot()
-        visibility["icons"] = {group: True for group in visibility["icons"]}
-        self.set_poi_visibility_snapshot(visibility)
-        if self.split_map_symbols:
-            self.set_map_symbol_visibility({"poi": True, "poi_text": True})
+        if eligible is None:
+            eligible = self.satellite_display_settings()
+        recommended = {**dict.fromkeys(COVERING_LAYERS, False), "road": True,
+                       "label": True, "theme": "satellite",
+                       **{key: True for key in eligible if key.startswith(("icon.", "symbol."))}}
+        changes = {key: value for key, value in recommended.items()
+                   if key in eligible and value != eligible[key]}
+        self.apply_satellite_display_settings(changes)
+        self.layer_visibility["satellite"] = True
+        return changes
 
     def map_layer_visibility(self) -> dict:
         visibility = dict(self.layer_visibility)
