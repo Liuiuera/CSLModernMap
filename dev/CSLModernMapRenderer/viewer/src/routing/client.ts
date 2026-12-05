@@ -65,10 +65,13 @@ export class RoutingClient {
 
   async candidates(origin: Snap, destination: Snap, excludedModes: readonly string[] = []): Promise<TransitCandidate[]> {
     await this.initialize();
-    const candidates = await this.send('transitCandidatesQuery', {origin, destination, excludedModes}, 20000) as TransitCandidate[];
+    return await this.send('transitCandidatesQuery', {origin, destination, excludedModes}, 20000) as TransitCandidate[];
+  }
+
+  timedCandidate(candidate: TransitCandidate, origin: Snap, destination: Snap): TransitCandidate {
+    if (this.data.transit?.costModel?.id === 'transit-roads-v3') return candidate;
     this.journeyTiming ??= new JourneyTiming(this.data.transit!);
-    for (const candidate of candidates) this.journeyTiming.apply(candidate, origin, destination);
-    return candidates;
+    return this.journeyTiming.estimate(candidate, origin, destination);
   }
 
   stop(error = new RoutingError('CANCELLED')): void {

@@ -207,9 +207,8 @@ public sealed partial class MainWindow
         return parents.EnumerateArray().All(parent => LayerVisible(parent.GetString()!));
     }
 
-    private async Task SetLayerVisibleAsync(string layer, bool enabled, bool direct, Func<bool> current)
+    private async Task SetLayerVisibleAsync(string layer, bool enabled, bool direct, Func<bool> Current)
     {
-        bool Current() => current();
         var showSatelliteGuidance = layer == "satellite" && enabled && !_snapshot.GetProperty("layers").GetProperty(layer).GetBoolean();
         if (layer == "satellite")
             BeginMapTask(MapTaskPhase.Loading, UiLanguage.Text("Satellite_Composing"), canCancel: false, waitForScene: false);
