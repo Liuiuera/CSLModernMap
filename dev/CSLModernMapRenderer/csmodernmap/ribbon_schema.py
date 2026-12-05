@@ -84,9 +84,6 @@ FIELDS = {
  'water.color': color('water.color', '#8DDBF6'),
  'water.border': color('water.border', '#72C3E2'),
  'water.width': number('water.width', 1, 0, 1e300),
- 'road.color': color('road.color', '#FFFFFF'),
- 'road.highway': color('road.highway', '#F4C77A'),
- 'road.border': color('road.border', '#C6C5C0'),
  'road.tunnel': toggle('road.tunnel'),
  'road.bridge': toggle('road.bridge'),
  'road.names': toggle('road.names'),
@@ -95,9 +92,6 @@ FIELDS = {
  'building.color_mode': choice('building.color_mode', 'poi', 'category', 'uniform'),
  'building.default': color('building.default', '#D8D2C6'),
  'building.poi_tint.contrast': number('building.poi_tint.contrast', 30, 0, 100),
- # 旧别名仍可供旧客户端解析，但不显示在页面中。
- 'building.scheme': choice('building.scheme', 'original', 'light', 'dark'),
- 'building.color': color('building.color', '#D8D2C6'),
  'building.border': color('building.border', '#B9B2A5'),
  'building.shadow': toggle('building.shadow', False),
  'built_area.color': color('built_area.color', '#F1F0EB'),
@@ -222,62 +216,6 @@ for _lvl in ROAD_LEVELS:
     for _attr, _default, _low in (('line_width', 4, .000001), ('footprint_scale', 1, .000001), ('border_width', 1, 0)):
         _key = f'road.level.{_lvl}.{_attr}'
         FIELDS[_key] = number(_key, _default, _low, 1e300)
-
-LAYER_FIELDS = {
- 'satellite': ('satellite.quality', 'satellite.preset', 'satellite.intensity'),
- 'terrain':('terrain.mode','terrain.color','terrain.forest','terrain.shade','terrain.sun'),
- 'water':('water.color','water.border','water.width'),
- # 整体项在前，再按等级排（每级 填色 / 描边 / 宽度 挨在一起）。
- # 旧的 road.color / road.highway / road.border 已被等级分项取代、从面板撤下，
- # 但 FIELDS 与 handler 保留：老配置写进的就是各等级自己的键，仍然生效。
- 'road':('road.tunnel','road.bridge','road.names','road.accurate_intersections') + tuple(
-     f'road.level.{_lvl}.{_attr}'
-     for _lvl in ROAD_LEVELS
-     for _attr in ('fill', 'border', 'line_width', 'footprint_scale', 'border_width')
- ),
- 'building':('building.color_mode','building.default',
-             'building.poi_tint.contrast','building.border','building.shadow'),
- 'built_area':('built_area.color',),
- 'poi_area':(),
- 'railway':('railway.color','railway.sleepers'),
- 'traffic':('traffic.free','traffic.slow','traffic.busy'),
- 'metro':('transport.stations','transport.station_names','transport.width','transport.diameter','transport.merge','transport.distance'),
- 'poi':('poi.set','poi.size','poi.font','poi.name_size',
-        'poi.name_stroke','poi.name_stroke_width'),
- # 按文字类别排：每类 字体 / 字号 / 颜色 / 描边 四项挨在一起。
- 'label':tuple(
-     f'label.{_prefix}.{_kind}'
-     for _kind in LABEL_KINDS
-     for _prefix in ('font', 'size', 'color', 'outline')
- ),
- 'district':('district.color','district.width','district.opacity'),
- 'zone':('zone.color','zone.opacity'),
- # 共享图层操作已控制可见性，不再展示无法影响实时预览的重复开关。
- 'land_use':('land_use.opacity',),
- 'watermark':('watermark.text','watermark.position','watermark.opacity'),
- 'procedural_objects':('procedural_objects.color','procedural_objects.border'),
-}
-
-# 父图层可见性仅决定子控件是否可操作，不额外保存设置值。
-FIELD_DEPENDENCIES = {
-    "poi.names": ("label", "poi"),
-    "transport.names": ("label", "poi"),
-    "road.names": "label",
-    "label.districts": "label",
-    "poi.set": "poi",
-    "poi.size": "poi",
-    "poi.density": "poi",
-    "poi.merge": "poi",
-    "poi.distance": "poi",
-}
-for _kind in LABEL_KINDS:
-    for _prefix in ("font", "size", "color", "outline"):
-        FIELD_DEPENDENCIES[f"label.{_prefix}.{_kind}"] = "label"
-
-# 图层行保持声明式结构：主按钮切换图层，小型设置入口打开对应面板。
-LAYER_SETTINGS = {
-    key: f"layer:{key}" for key in LAYER_FIELDS
-}
 
 TRANSIT_TYPES: tuple = (
     ('Metro', 'gui.transit_type.Metro'),

@@ -20,7 +20,7 @@ public sealed partial class MainWindow
         _ = SafeRequestAsync("setPreviewEnabled", new { enabled = false });
         _selectedBounds = null;
         _selectedRegionSource = null;
-        ShowInspectorHome();
+        ChangeInspectorContext();
         ApplyMapTaskState();
         QueueCompatibilityPreview(immediate: true);
         return Task.CompletedTask;

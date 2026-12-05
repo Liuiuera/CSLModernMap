@@ -1,6 +1,5 @@
 // 管理主窗口的图层列表和可见性。
 using System.Text.Json;
-using System.Text.Json.Nodes;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
@@ -15,13 +14,12 @@ public sealed partial class MainWindow
     // 清空页面前注销绑定，避免延迟焦点或弹出事件写回。
     private sealed class LayerBinding
     {
-        public required string Key;
         public required Control Control;
         public required StackPanel Scope;
         public required int Generation;
         public required Action ReadSnapshot;
         public required Func<bool> Enabled;
-        public bool Syncing, Editing;
+        public bool Syncing;
         public int PendingWrites;
     }
     private readonly List<LayerBinding> _layerBindings = new();
@@ -35,7 +33,6 @@ public sealed partial class MainWindow
     private RibbonGroup? _layerContextGroup;
     private RibbonGroup? _facilitySelectionGroup;
     private RibbonButton? _returnToMapLayers;
-    private HashSet<string>? _stylePageVisibleFieldKeys;
     private readonly (string Key, string Title)[] LabelChildren =
     {
         ("road_text", UiLanguage.Text("MainWindow_Layers_LabelChildren_8C919EE4A4")),
@@ -66,7 +63,7 @@ public sealed partial class MainWindow
     {
         if (scope == SettingsPanel)
         {
-            _regionPageRequest++; _stylePageVisibleFieldKeys = null;
+            _regionPageRequest++;
             SettingsHeader.Children.Clear(); SettingsHeader.Visibility = Visibility.Collapsed;
             OverviewButton.Visibility = Visibility.Visible;
             _refreshPublicTransitSettings = null; _selectPublicTransitPage = null;
@@ -79,9 +76,9 @@ public sealed partial class MainWindow
     private bool IsCurrent(LayerBinding binding) => !_closing &&
         binding.Generation == _documentGeneration && _layerBindings.Contains(binding);
 
-    private LayerBinding BindLayerControl(string key, Control control, StackPanel scope, Action read, Func<bool>? enabled = null)
+    private LayerBinding BindLayerControl(Control control, StackPanel scope, Action read, Func<bool>? enabled = null)
     {
-        var binding = new LayerBinding { Key = key, Control = control, Scope = scope,
+        var binding = new LayerBinding { Control = control, Scope = scope,
             Generation = _documentGeneration, ReadSnapshot = read, Enabled = enabled ?? (() => true) };
         _layerBindings.Add(binding);
         RefreshLayerBinding(binding);
@@ -95,7 +92,7 @@ public sealed partial class MainWindow
         try
         {
             binding.Control.IsEnabled = _documentEnabled && _context == "map" && binding.Enabled();
-            if (binding.PendingWrites == 0 && !binding.Editing && !HasFocusedField(binding.Control)) binding.ReadSnapshot();
+            if (binding.PendingWrites == 0 && !HasFocusedField(binding.Control)) binding.ReadSnapshot();
         }
         catch (Exception error)
         {
@@ -136,7 +133,7 @@ public sealed partial class MainWindow
         ApplyRibbonColors();
     }
 
-    private Task QueueLayerActionAsync(Func<Task> write, Func<bool> current)
+    private Task QueueLayerActionAsync(Func<Task> write, Func<bool> current, int? previewInstance = null)
     {
         var previous = _layerWriteTail;
         async Task Execute()
@@ -146,8 +143,8 @@ public sealed partial class MainWindow
             await RunAsync(async () =>
             {
                 try { await write(); }
-                finally { if (current()) await RefreshSnapshotAsync(); }
-            });
+                finally { if (current()) await RefreshSnapshotCoreAsync(previewInstance); }
+            }, previewInstance);
         }
         return _layerWriteTail = Execute();
     }
@@ -156,7 +153,7 @@ public sealed partial class MainWindow
     {
         if (!IsCurrent(binding) || binding.Syncing || !binding.Control.IsEnabled) return;
         binding.PendingWrites++;
-        try { await QueueLayerActionAsync(write, () => !_closing && binding.Generation == _documentGeneration); }
+        try { await QueueLayerActionAsync(write, () => IsCurrent(binding)); }
         finally
         {
             binding.PendingWrites--;
@@ -267,11 +264,11 @@ public sealed partial class MainWindow
     {
         var toggle = AppearanceControls.Toggle(UiLanguage.Text("MainWindow_Layers_AddLayerVisibility_6A23362BFF"));
         panel.Children.Add(toggle);
-        var binding = BindLayerControl("layer:" + layer, toggle, scope, () => toggle.IsOn = LayerVisible(layer));
+        var binding = BindLayerControl(toggle, scope, () => toggle.IsOn = LayerVisible(layer));
         toggle.Toggled += async (_, _) =>
         {
-            if (IsCurrent(binding) && !binding.Syncing && toggle.IsEnabled)
-                await QueueLayerVisibilityAsync(layer, toggle.IsOn);
+            var enabled = toggle.IsOn;
+            if (IsCurrent(binding) && !binding.Syncing && toggle.IsEnabled) await QueueLayerVisibilityAsync(layer, enabled);
         };
     }
 
@@ -312,6 +309,12 @@ public sealed partial class MainWindow
         AddGameNamesButton(group, "road.game_names", UiLanguage.Text("TextIcons_RoadGameNames"));
         AddGameNamesButton(group, "poi.game_names", UiLanguage.Text("TextIcons_BuildingGameNames"));
         AddDecorativePoiButton(group);
+        var details = new RibbonButton { Label = UiLanguage.Text("MainWindow_xaml_AddLayerGroup_4358ED3763"),
+            Icon = new SymbolIcon(Symbol.Setting), Size = RibbonItemSize.Medium };
+        details.Click += async (_, _) => await RunAsync(ShowMapPoiSettingsAsync);
+        group.Items.Add(details);
+        _mapLayerSettingsButtons.Add(details);
+        RegisterRibbonColors(details, details.Icon, "PRIMARY");
         // 按列填充三行，让同类图标与名称在同一行相邻。
         var controls = new FrameworkElement[]
         {
@@ -320,7 +323,7 @@ public sealed partial class MainWindow
             _labelChildButtons["district_text"], _labelChildButtons["transit_icon_text"], _labelChildButtons["facility_icon_text"],
             _labelChildButtons["ordinary_icon"], _labelChildButtons["area_icon"], _gameNamesButtons["road.game_names"],
             _labelChildButtons["ordinary_icon_text"], _labelChildButtons["area_icon_text"], _gameNamesButtons["poi.game_names"],
-            _decorativePoiButton!,
+            _decorativePoiButton!, details,
         };
         group.Items.Clear();
         foreach (var control in controls)
@@ -392,7 +395,7 @@ public sealed partial class MainWindow
         var child = LabelChildren.Single(child => child.Key == key);
         var toggle = AppearanceControls.Toggle(child.Title);
         panel.Children.Add(toggle);
-        var binding = BindLayerControl("child:" + key, toggle, scope,
+        var binding = BindLayerControl(toggle, scope,
             () => toggle.IsOn = _snapshot.GetProperty("labelChildren").GetProperty(key).GetBoolean(),
             () => LabelChildEnabled(key));
         toggle.Toggled += async (_, _) =>
@@ -409,297 +412,51 @@ public sealed partial class MainWindow
         return body;
     }
 
-    private void ShowLayerSettings(string layer, StackPanel? target = null)
+    private void ShowLayerOptions(string layer)
     {
-        var panel = target ?? SettingsPanel;
-        var scope = target is null ? SettingsPanel : InspectorPanel;
-        if (target is null)
+        var panel = SettingsPanel;
+        ClearLayerPanel(panel);
+        panel.Children.Add(new TextBlock { Text = LayerTitle(layer), FontSize = 18,
+            FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
+        AddLayerVisibility(panel, panel, layer);
+        if (layer == "road")
         {
-            ClearLayerPanel(SettingsPanel);
-            _stylePageVisibleFieldKeys = new HashSet<string>(StringComparer.Ordinal);
+            var options = LayerSection(panel, UiLanguage.Text("MainWindow_Layers_ShowLayerSettings_0155C1B620"));
+            AddLabelChild(options, panel, "road_text");
+            AddViewPreference(options, "road.accurate_intersections", layer);
         }
-        else panel.Children.Clear();
-        var unifiedLabels = target is null && layer is "label" or "poi";
-        panel.Children.Add(new TextBlock { Text = unifiedLabels ? UiLanguage.Text("MainWindow_Layers_ShowLayerSettings_236E3F737A") : LayerTitle(layer) + UiLanguage.Text("MainWindow_Layers_ShowLayerSettings_DF3D58C7D8"),
-            FontSize = 18, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
-        if (_snapshot.ValueKind != JsonValueKind.Object) return;
-        if (target is null && !unifiedLabels) AddLayerVisibility(LayerSection(panel, UiLanguage.Text("MainWindow_Layers_ShowLayerSettings_77EDD4A8FC")), scope, layer);
-        if (unifiedLabels) BuildLabelSettings(panel, scope);
-        else if (layer == "road")
+        else if (layer == "watermark") AddViewPreference(panel, "watermark.text", layer);
+        if (layer is "building" or "road" or "railway")
         {
-            var overall = LayerSection(panel, UiLanguage.Text("MainWindow_Layers_ShowLayerSettings_0155C1B620"));
-            foreach (var key in new[] { "road.tunnel", "road.bridge", "road.names" }) AddStyleLayerField(overall, scope, key);
-            AddStyleLayerField(overall, scope, "road.accurate_intersections");
-            overall.Children.Add(new TextBlock
+            var prefix = layer switch { "building" => "buildings.", "road" => "roads.", _ => "railway." };
+            foreach (var group in _snapshot.GetProperty("styleCategories").EnumerateObject().Where(g => g.Name.StartsWith(prefix)))
             {
-                Text = UiLanguage.Text("MainWindow_Layers_ShowLayerSettings_7B451F077B"),
-                TextWrapping = TextWrapping.Wrap,
-            });
-            overall.Children.Add(new TextBlock { Text = UiLanguage.Text("Sidebar_RoadCommit"), TextWrapping = TextWrapping.Wrap });
-            foreach (var (level, name) in new[] { ("highway", UiLanguage.Text("MainWindow_Layers_ShowLayerSettings_534C553126")), ("main", UiLanguage.Text("MainWindow_Layers_ShowLayerSettings_85F71EC8DA")), ("branch", UiLanguage.Text("MainWindow_Layers_ShowLayerSettings_109688E695")),
-                         ("special", UiLanguage.Text("MainWindow_Layers_ShowLayerSettings_EDE0519A4C")), ("quay", UiLanguage.Text("RoadCategoryQuay")), ("beautification", UiLanguage.Text("MainWindow_Layers_ShowLayerSettings_35CDE54CEB")) })
-            {
-                var body = LayerSection(panel, name, expanded: false);
-                foreach (var attr in new[] { "fill", "border", "line_width", "footprint_scale", "border_width" }) AddStyleLayerField(body, scope, $"road.level.{level}.{attr}");
+                var button = new Button { Content = group.Value.GetProperty("label").GetString(),
+                    HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Left };
+                button.Click += (_, _) => SelectInspectorCategory(group.Name);
+                panel.Children.Add(button);
             }
         }
-        else
-        {
-            if (layer == "metro" && target is null) AddMapTransitTypes(panel, scope);
-            var fields = LayerSection(panel, UiLanguage.Text("MainWindow_Layers_ShowLayerSettings_B693F5603C"));
-            foreach (var field in _snapshot.GetProperty("layerFields").GetProperty(layer).EnumerateArray())
+    }
+
+    private void AddViewPreference(StackPanel parent, string key, string layer)
+    {
+        var field = _snapshot.GetProperty("fieldSchema").GetProperty(key);
+        JsonElement Value() => _snapshot.GetProperty("fields").GetProperty(key);
+        LayerBinding? binding = null;
+        var row = new ThemeFieldRow(field, Value(), key, field.GetProperty("label").GetString()!,
+            () => binding is not null && IsCurrent(binding) && !binding.Syncing,
+            value => CommitLayerBindingAsync(binding!, async () =>
             {
-                var key = field.GetString()!;
-                if (layer == "building" && key == "building.shadow") continue;
-                if (key is "poi.density" or "poi.merge" or "poi.distance") continue;
-                AddStyleLayerField(fields, scope, key);
-            }
-            if (layer == "poi")
-            {
-                var body = LayerSection(panel, UiLanguage.Text("MainWindow_Layers_ShowLayerSettings_C8FFBDF157"));
-                body.Children.Add(new TextBlock
-                {
-                    Text = UiLanguage.Text("MainWindow_Layers_ShowLayerSettings_FF45B08D51"),
-                    TextWrapping = TextWrapping.Wrap,
-                });
-            }
-        }
-        if (target is null) AddStylePageReset(panel);
+                await _engine.RequestAsync("setField", new { key, value });
+                await RefreshLivePreviewAsync(backgroundRoadUpdate: layer == "road");
+            }));
+        parent.Children.Add(row);
+        binding = BindLayerControl(row, SettingsPanel, () => row.Read(Value()), () => LayerVisible(layer));
     }
 
     private void ShowLayerStylePage(string layer)
-    {
-        if (_artworkEditor is { } editor)
-        {
-            editor.FocusStyle(layer switch { "road" => "roads", "building" => "buildings", "label" => "labels", "poi" => "poi_icons", "metro" => "transports", _ => layer });
-            ShowArtworkProperties(); return;
-        }
-        _settingsOpen = true;
-        UpdateScaleAndLayout();
-        ShowLayerSettings(layer);
-    }
+        => SelectInspectorCategory(layer switch { "road" => "roads", "building" => "buildings", "label" => "labels",
+            "poi" => "poi_icons", "metro" => "transports", _ => layer });
 
-    private void BuildLabelSettings(StackPanel panel, StackPanel scope)
-    {
-        AddPoiVisibilitySettings(panel, scope);
-        var text = LayerSection(panel, UiLanguage.Text("MainWindow_Layers_BuildLabelSettings_14B69BD6EE"));
-        foreach (var key in new[] { "road_text", "district_text" }) AddLabelChild(text, scope, key);
-        foreach (var (kind, title) in new[] { ("road", UiLanguage.Text("MainWindow_Layers_BuildLabelSettings_9CD48244BA")), ("district", UiLanguage.Text("MainWindow_Layers_BuildLabelSettings_6570FEB07C")), ("building", UiLanguage.Text("MainWindow_Layers_BuildLabelSettings_89B0B5C5FE")),
-                     ("stop", UiLanguage.Text("MainWindow_Layers_BuildLabelSettings_ACE021620F")) })
-        {
-            var body = LayerSection(text, title);
-            foreach (var attr in new[] { "font", "size", "color", "outline" }) AddStyleLayerField(body, scope, $"label.{attr}.{kind}");
-        }
-        var icons = LayerSection(panel, UiLanguage.Text("MainWindow_Layers_BuildLabelSettings_72C2901572"));
-        foreach (var key in new[] { "poi.set", "poi.size", "poi.font", "poi.name_size", "poi.name_stroke", "poi.name_stroke_width" })
-            AddStyleLayerField(icons, scope, key);
-    }
-
-    private void AddPoiVisibilitySettings(StackPanel panel, StackPanel scope)
-    {
-        var body = LayerSection(panel, UiLanguage.Text("MainWindow_Layers_AddPoiVisibilitySettings_BAB0CA718D"));
-        if (HasCs2Document)
-        {
-            var facilities = new Button { Content = UiLanguage.Text("MainWindow_Layers_AddPoiVisibilitySettings_1A6C5F368B") };
-            body.Children.Add(facilities);
-            BindLayerControl("facility-selector", facilities, scope, () => { }, () => HasCs2Document && !_engineBusy);
-            facilities.Click += async (_, _) => await RunAsync(ShowFacilitiesAsync);
-        }
-        body.Children.Add(new TextBlock
-        {
-            Text = UiLanguage.Text("MainWindow_Layers_AddPoiVisibilitySettings_478CCC95A5"),
-            TextWrapping = TextWrapping.Wrap,
-        });
-        foreach (var (group, title) in new[] { ("transit", UiLanguage.Text("MainWindow_Layers_AddPoiVisibilitySettings_F7CCD76BF8")), ("facility", UiLanguage.Text("MainWindow_Layers_AddPoiVisibilitySettings_666DD3886C")), ("ordinary", UiLanguage.Text("MainWindow_Layers_AddPoiVisibilitySettings_85155A34A5")), ("area", UiLanguage.Text("Poi_Area")) })
-        {
-            var icons = AppearanceControls.Toggle(title + UiLanguage.Text("MainWindow_Layers_AddPoiVisibilitySettings_0D720EEEA2"));
-            var names = AppearanceControls.Toggle(title + UiLanguage.Text("MainWindow_Layers_AddPoiVisibilitySettings_D44E9B3D3B"));
-            names.Margin = new Thickness(20, 0, 0, 0);
-            body.Children.Add(icons);
-            body.Children.Add(names);
-            BindPoiVisibilityControl(icons, scope, "icons", group);
-            BindPoiVisibilityControl(names, scope, "names", group);
-        }
-    }
-
-    private void BindPoiVisibilityControl(ToggleSwitch toggle, StackPanel scope, string channel, string group)
-    {
-        var binding = BindLayerControl($"poi:{channel}:{group}", toggle, scope,
-            () => toggle.IsOn = _snapshot.GetProperty("poiVisibility").GetProperty(channel).GetProperty(group).GetBoolean(),
-            () => channel == "icons" || _snapshot.GetProperty("poiVisibility").GetProperty("icons").GetProperty(group).GetBoolean());
-        toggle.Toggled += async (_, _) =>
-        {
-            var enabled = toggle.IsOn;
-            await CommitLayerBindingAsync(binding, async () =>
-            {
-                var visibility = JsonNode.Parse(_snapshot.GetProperty("poiVisibility").GetRawText())!.AsObject();
-                visibility[channel]![group] = enabled;
-                await _engine.RequestAsync("setPoiVisibility", new
-                {
-                    snapshot = visibility,
-                    documentEpoch = _snapshot.GetProperty("documentEpoch").GetInt32(),
-                });
-                await RefreshLivePreviewAsync();
-            });
-        };
-    }
-
-    private void AddStyleLayerField(StackPanel panel, StackPanel scope, string key)
-    {
-        if (!_snapshot.GetProperty("fieldSchema").TryGetProperty(key, out _) ||
-            !_snapshot.GetProperty("fields").TryGetProperty(key, out _)) return;
-        if (scope == SettingsPanel) _stylePageVisibleFieldKeys?.Add(key);
-        AddLayerField(panel, scope, key);
-    }
-
-    private void AddStylePageReset(StackPanel panel)
-    {
-        var keys = _stylePageVisibleFieldKeys?.ToArray() ?? [];
-        if (keys.Length == 0) return;
-        var reset = new Button { Content = UiLanguage.Text("MainWindow_Layers_AddStylePageReset_7F54C9658B"), HorizontalAlignment = HorizontalAlignment.Left };
-        reset.Click += async (_, _) => await RunAsync(async () =>
-        {
-            if (_snapshot.ValueKind != JsonValueKind.Object || !_snapshot.TryGetProperty("documentEpoch", out var epoch))
-            {
-                SetError(UiLanguage.Text("MainWindow_Layers_AddStylePageReset_47356E84FC"));
-                return;
-            }
-            await _engine.RequestAsync("resetFields", new { keys, documentEpoch = epoch.GetInt32() });
-            await RefreshLivePreviewAsync();
-            await RefreshSnapshotAsync();
-        });
-        panel.Children.Add(reset);
-    }
-
-    private void AddMapTransitTypes(StackPanel panel, StackPanel scope)
-    {
-        var body = LayerSection(panel, UiLanguage.Text("MainWindow_Layers_AddMapTransitTypes_8124770B3F"));
-        foreach (var type in _snapshot.GetProperty("transitTypes").EnumerateArray())
-        {
-            var key = type.GetProperty("key").GetString()!;
-            var toggle = AppearanceControls.Toggle(type.GetProperty("label").GetString()!);
-            body.Children.Add(toggle);
-            var binding = BindLayerControl("transit:" + key, toggle, scope,
-                () => toggle.IsOn = ContextOptions(false).GetProperty("types").EnumerateArray().Any(item => item.GetString() == key));
-            toggle.Toggled += async (_, _) =>
-            {
-                if (IsCurrent(binding) && !binding.Syncing && toggle.IsEnabled)
-                    await SetTransitTypeAsync(key, toggle.IsOn);
-            };
-        }
-    }
-
-    private void AddLayerField(StackPanel panel, StackPanel scope, string key)
-    {
-        var field = _snapshot.GetProperty("fieldSchema").GetProperty(key);
-        var label = field.GetProperty("label").GetString() ?? key;
-        var kind = field.GetProperty("kind").GetString();
-        JsonElement Value() => _snapshot.GetProperty("fields").GetProperty(key);
-        Task Commit(LayerBinding binding, object value)
-        {
-            var started = _cityArtwork ? System.Diagnostics.Stopwatch.GetTimestamp() : (long?)null;
-            return CommitLayerBindingAsync(binding, () => Write(value, started));
-        }
-        async Task Write(object value, long? started)
-        {
-            await _engine.RequestAsync("setField", new { key, value });
-            await RefreshLivePreviewAsync(backgroundRoadUpdate: key == "road.accurate_intersections", artworkStarted: started);
-        }
-        if (kind == "toggle")
-        {
-            var toggle = AppearanceControls.Toggle(label); panel.Children.Add(toggle);
-            var binding = BindLayerControl(key, toggle, scope, () => toggle.IsOn = Value().GetBoolean(), () => FieldEnabled(key));
-            toggle.Toggled += async (_, _) =>
-            {
-                var enabled = toggle.IsOn;
-                await Commit(binding, enabled);
-            };
-        }
-        else if (kind == "number" && Value().ValueKind is JsonValueKind.Number or JsonValueKind.Object)
-        {
-            var number = new NumberBox { Header = label, Minimum = field.GetProperty("low").GetDouble(),
-                Maximum = field.GetProperty("high").GetDouble(), SmallChange = .1,
-                SpinButtonPlacementMode = NumberBoxSpinButtonPlacementMode.Compact };
-            panel.Children.Add(number);
-            if (key.EndsWith(".footprint_scale", StringComparison.Ordinal))
-                panel.Children.Add(new TextBlock { Text = field.GetProperty("description").GetString(), TextWrapping = TextWrapping.Wrap, FontSize = 12 });
-            var binding = BindLayerControl(key, number, scope, () =>
-            {
-                var saved = Value().GetDouble(); number.Minimum = Math.Min(field.GetProperty("low").GetDouble(), saved);
-                number.Maximum = Math.Max(field.GetProperty("high").GetDouble(), saved); number.Value = saved;
-            }, () => FieldEnabled(key));
-            number.LostFocus += async (_, _) =>
-            {
-                if (!IsCurrent(binding)) return;
-                if (!double.IsFinite(number.Value)) { SetError(label + UiLanguage.Text("MainWindow_Layers_AddLayerField_6A2DEA0DF7")); return; }
-                var value = number.Value;
-                await Commit(binding, value);
-            };
-        }
-        else if (kind == "color")
-        {
-            panel.Children.Add(new TextBlock { Text = label });
-            var button = new Button(); var picker = new ColorPicker { IsAlphaEnabled = true, IsColorSliderVisible = true };
-            var flyout = new Flyout { Content = picker }; button.Flyout = flyout; panel.Children.Add(button);
-            var saved = AppearanceControls.ParseColor(Value().GetString()!);
-            var binding = BindLayerControl(key, button, scope, () =>
-            {
-                button.Content = AppearanceControls.ColorContent(Value().GetString()!); picker.Color = saved = AppearanceControls.ParseColor(Value().GetString()!);
-            }, () => FieldEnabled(key));
-            flyout.Opened += (_, _) => binding.Editing = true;
-            flyout.Closed += async (_, _) =>
-            {
-                binding.Editing = false;
-                var color = picker.Color;
-                if (!color.Equals(saved))
-                {
-                    var value = $"#{color.R:X2}{color.G:X2}{color.B:X2}" + (color.A == 255 ? "" : $"{color.A:X2}");
-                    await Commit(binding, value);
-                }
-                RefreshLayerBindings();
-            };
-        }
-        else if (kind is "choice" or "font")
-        {
-            var combo = new ComboBox { Header = label, HorizontalAlignment = HorizontalAlignment.Stretch };
-            foreach (var choice in (kind == "font" ? _snapshot.GetProperty("fonts") : field.GetProperty("choices")).EnumerateArray())
-                combo.Items.Add(new ComboBoxItem { Content = choice.GetProperty("label").GetString(), Tag = choice.GetProperty("value").Clone() });
-            panel.Children.Add(combo);
-            var binding = BindLayerControl(key, combo, scope, () =>
-            {
-                var value = Value();
-                var selected = combo.Items.Cast<ComboBoxItem>().FirstOrDefault(item => ((JsonElement)item.Tag).ToString() == value.ToString());
-                if (selected is null && kind == "font")
-                {
-                    selected = new ComboBoxItem { Content = value.GetString(), Tag = value.Clone() }; combo.Items.Add(selected);
-                }
-                combo.SelectedItem = selected;
-                if (kind == "font") combo.FontFamily = new FontFamily(value.GetString()!);
-            }, () => FieldEnabled(key));
-            combo.SelectionChanged += async (_, _) =>
-            {
-                if (combo.SelectedItem is ComboBoxItem item) await Commit(binding, (JsonElement)item.Tag);
-            };
-        }
-        else
-        {
-            var box = new TextBox { Header = label }; panel.Children.Add(box);
-            var binding = BindLayerControl(key, box, scope, () => box.Text =
-                Value().ValueKind == JsonValueKind.String ? Value().GetString() ?? "" : Value().GetRawText(), () => FieldEnabled(key));
-            box.LostFocus += async (_, _) =>
-            {
-                if (!IsCurrent(binding)) return;
-                object value = box.Text;
-                if (Value().ValueKind is JsonValueKind.Object or JsonValueKind.Array)
-                {
-                    try { using var parsed = JsonDocument.Parse(box.Text); value = parsed.RootElement.Clone(); }
-                    catch (JsonException) { SetError(label + UiLanguage.Text("MainWindow_Layers_AddLayerField_06A7DF7914")); return; }
-                }
-                await Commit(binding, value);
-            };
-        }
-        if (key == "satellite.quality")
-            panel.Children.Add(new TextBlock { Text = field.GetProperty("description").GetString(),
-                FontSize = 12, Opacity = .7, TextWrapping = TextWrapping.Wrap });
-    }
 }

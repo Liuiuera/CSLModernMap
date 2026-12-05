@@ -290,11 +290,13 @@ public sealed partial class MainWindow
         var expectedContext = _context;
         JsonElement? draftState = null;
         var editor = _artworkEditor;
+        if (!fromDraft && _themeEditor is { } standalone && !await standalone.FlushForExportAsync()) return;
         if (fromDraft)
         {
             if (_themeGalleries is { } galleries) await galleries.PendingSelection;
             if (!_cityArtwork || editor != _artworkEditor) return;
             if (editor is not null && !await editor.FlushForExportAsync()) return;
+            if (_artworkConfig is not null) await UpdateArtworkConfigurationAsync();
             await _artworkWriteTail;
             var state = await _engine.RequestAsync("getCityArtworkState", new { documentEpoch = _engineDocumentEpoch });
             if (!state.GetProperty("active").GetBoolean()) return;
@@ -496,6 +498,8 @@ public sealed partial class MainWindow
         ConfigureImmersiveMode();
         SettingsPanel.LostFocus += (_, _) => Root.DispatcherQueue.TryEnqueue(ApplyPendingSettingsSnapshot);
         InspectorPanel.LostFocus += (_, _) => Root.DispatcherQueue.TryEnqueue(ApplyPendingSettingsSnapshot);
+        InspectorObjectIcon.Content = RibbonIcons.Named("focus-2");
+        InspectorCategoryIcon.Content = RibbonIcons.Named("stack-2");
         InspectorClose.Click += (_, _) => { _inspectorOpen = false; UpdateScaleAndLayout(); };
         InspectorToggle.Click += (_, _) => { _inspectorOpen = !_inspectorOpen; UpdateScaleAndLayout(); };
         SettingsToggle.Click += (_, _) => { _settingsOpen = !_settingsOpen; UpdateScaleAndLayout(); };
