@@ -94,6 +94,8 @@ export class NavigationControl {
   private readonly steps = document.createElement('ol');
   private readonly coordinates = document.createElement('input');
   private readonly modes = document.createElement('div');
+  private readonly avoidHighways = document.createElement('input');
+  private readonly avoidHighwaysLabel = document.createElement('label');
   private readonly modeOptions = document.createElement('div');
   private readonly modeOptionsButton: HTMLButtonElement;
   private readonly excludedModes = new Set<string>();
@@ -178,6 +180,8 @@ export class NavigationControl {
       if (!this.panel.hidden) { this.hidePanel(); return; }
       this.panel.hidden = false; this.popup?.remove();
       this.panelOpened(); this.onNavigationOpened(); this.planningStarted(); this.activateMissingEndpoint();
+      const operation = this.operation;
+      void this.ensureClient().catch(error => this.fail(error, operation));
       this.syncTransitOptions();
     });
     toggle.setAttribute('aria-expanded', 'false');
@@ -279,7 +283,16 @@ export class NavigationControl {
     const caption = document.createElement('span'); caption.dataset.navigationKey = 'hideOtherTransitLines';
     this.rideSegmentsLabel.className = 'navigation-ride-segments';
     this.rideSegmentsLabel.append(this.rideSegmentsOnly, caption);
-    this.panel.append(heading, endpointButtons, this.modes, this.modeOptions, this.placeResults, this.morePlaces, this.coordinateDetails, setupActions,
+    this.avoidHighways.type = 'checkbox';
+    this.avoidHighways.disabled = true;
+    const preferenceCaption = document.createElement('span');
+    preferenceCaption.dataset.navigationKey = 'avoidHighways';
+    this.avoidHighwaysLabel.className = 'navigation-driving-preference';
+    this.avoidHighwaysLabel.append(this.avoidHighways, preferenceCaption);
+    this.avoidHighways.addEventListener('change', () => {
+      void this.rematchEndpoints(this.profile, [this.origin, this.destination]);
+    });
+    this.panel.append(heading, endpointButtons, this.modes, this.avoidHighwaysLabel, this.modeOptions, this.placeResults, this.morePlaces, this.coordinateDetails, setupActions,
       this.rideSegmentsLabel, this.summary, this.transitDetails, this.resultActions, this.routeDetails);
     for (const name of ['click', 'dblclick', 'pointerdown', 'touchstart'] as const)
       this.panel.addEventListener(name, event => event.stopPropagation());
@@ -411,7 +424,8 @@ export class NavigationControl {
     void this.choose([anchor[1]*111195, 0, -anchor[0]*111195], {name: candidate.name, geometry,
       key: candidate.key, kind: candidate.kind, context: context || undefined,
       target: {stopIds: feature.properties.memberStopIds?.map(String) ?? (feature.properties.sourceKind === 'stop' ? [String(feature.properties.sourceId)] : undefined),
-        buildingId: feature.properties.buildingId?.toString() ?? (feature.properties.sourceKind === 'building' ? String(feature.properties.sourceId) : undefined)}});
+        buildingId: feature.properties.buildingId?.toString() ?? (feature.properties.sourceKind === 'building' ? String(feature.properties.sourceId) : undefined),
+        roadId: feature.properties.roadId?.toString()}});
   }
 
   private activateMissingEndpoint(): void {
@@ -447,6 +461,7 @@ export class NavigationControl {
   }
 
   private syncTransitOptions(): void {
+    this.avoidHighwaysLabel.hidden = this.profile === 'transit' || this.detailsOpen;
     const visible = !this.panel.hidden && this.profile === 'transit' && !this.detailsOpen && this.modeOptions.childElementCount > 0;
     this.modeOptionsButton.hidden = !visible;
     this.modeOptionsButton.classList.toggle('is-filtered', this.excludedModes.size > 0);
@@ -497,6 +512,7 @@ export class NavigationControl {
       if (!origin?.snap || !destination?.snap || !Array.isArray(origin.position) || !Array.isArray(destination.position)) return;
       this.profile = value.costProfile === 'transit' && client.data.transit ? 'transit'
         : value.costProfile === 'car-balanced' && client.data.costModel?.id === 'car-balanced-v1' ? 'car-balanced' : 'car-shortest';
+      this.avoidHighways.checked = this.profile !== 'transit' && value.avoidHighways === true;
       this.origin = origin; this.destination = destination;
       this.panel.hidden = false; this.root.querySelector('button')?.setAttribute('aria-expanded', 'true');
       await this.query(typeof value.candidateId === 'string' ? value.candidateId : undefined);
@@ -507,6 +523,7 @@ export class NavigationControl {
     this.panel.hidden = true; this.clearRoute(); this.client?.stop(); this.client = null; this.loading = null; this.loader = null; this.epoch++;
     this.searchCandidates = [];
     this.excludedModes.clear();
+    this.avoidHighways.checked = false; this.avoidHighways.disabled = true;
     this.modeOptions.replaceChildren();
     this.root.hidden = true; this.panel.hidden = true;
     this.root.querySelector('button')?.setAttribute('aria-expanded', 'false');
@@ -598,6 +615,7 @@ export class NavigationControl {
     if (!this.loading) this.loading = loader().then(data => {
       if (epoch !== this.epoch) throw new RoutingError('CANCELLED');
       if (this.profile === 'car-balanced' && data.costModel?.id !== 'car-balanced-v1') this.profile = 'car-shortest';
+      this.avoidHighways.disabled = data.capabilities.avoidHighways !== 'available' || !data.costModel?.nonHighwayLevels?.length;
       this.setTransitOptions(data.transit?.edges ?? []);
       this.syncTransitOptions();
       this.client = new RoutingClient(data, epoch); return this.client;
@@ -624,7 +642,7 @@ export class NavigationControl {
       if (profile === 'car-balanced' && client.data.costModel?.id !== 'car-balanced-v1') profile = 'car-shortest';
       const snapped: (Endpoint | null)[] = [];
       for (const endpoint of endpoints) {
-        snapped.push(endpoint ? {...endpoint, snap: (await client.snap(endpoint.position, profile, endpoint.place?.target))[0]} : null);
+        snapped.push(endpoint ? {...endpoint, snap: (await client.snap(endpoint.position, profile, endpoint.place?.target, profile !== 'transit' && this.avoidHighways.checked))[0]} : null);
         if (operation !== this.operation) return;
       }
       this.profile = profile;
@@ -653,7 +671,7 @@ export class NavigationControl {
       const client = await this.ensureClient();
       if (operation !== this.operation) return;
       if (fromStation && !this.origin && !this.destination && client.data.transit) this.profile = 'transit';
-      const snaps = await client.snap(position, this.profile, place?.target);
+      const snaps = await client.snap(position, this.profile, place?.target, this.profile !== 'transit' && this.avoidHighways.checked);
       if (operation !== this.operation) return;
       this[endpoint] = {position, snap: snaps[0], place};
       this.placeInputs[endpoint].blur();
@@ -681,7 +699,7 @@ export class NavigationControl {
           if (profile === 'transit') {
             const candidates = await client.candidates(origin, destination, [...this.excludedModes]);
             transit = candidates.map(candidate => client.timedCandidate(candidate, origin, destination));
-          } else results.set(profile, await client.route(origin, destination, profile));
+          } else results.set(profile, await client.route(origin, destination, profile, undefined, this.avoidHighways.checked));
         }
         catch (error) {
           if (operation !== this.operation) return;
@@ -1130,7 +1148,7 @@ export class NavigationControl {
         const operation = this.operation;
         this.previewTimer = window.setTimeout(() => {
           const point = marker.getLngLat(), position: XYZ = [point.lat*111195, 0, -point.lng*111195];
-          void this.ensureClient().then(client => client.snap(position, this.profile)).then(snaps => {
+          void this.ensureClient().then(client => client.snap(position, this.profile, undefined, this.profile !== 'transit' && this.avoidHighways.checked)).then(snaps => {
             if (operation !== this.operation) return;
             const source = this.map.getSource('navigation') as GeoJSONSource | undefined;
             source?.setData(this.renderCollection([{type: 'Feature', properties: {mode: 'ACCESS'},

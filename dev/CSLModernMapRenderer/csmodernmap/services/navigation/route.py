@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import copy
 from math import dist, isclose, isfinite
-from . import DURATION_MODEL, LEGACY_DURATION_MODEL, DURATION_WAIT_FACTOR, duration_speed
+from . import NON_HIGHWAY_LEVELS, DURATION_MODEL, LEGACY_DURATION_MODEL, DURATION_WAIT_FACTOR, duration_speed
 
 
 def _point(value):
@@ -39,6 +39,11 @@ def validate_route(package, route):
     profile = route.get("costProfile")
     transit = profile == "transit"
     time_model = None
+    avoid_highways = route.get("avoidHighways", False)
+    if type(avoid_highways) is not bool or (avoid_highways and (
+            transit or package.get("capabilities", {}).get("avoidHighways") != "available"
+            or not package.get("costModel", {}).get("nonHighwayLevels"))):
+        raise ValueError("Unsupported highway exclusion")
     if transit:
         from .transit import is_boarding, transit_cost_config
         if any(key in route for key in ("walkFactor", "boardingCost")):
@@ -68,6 +73,8 @@ def validate_route(package, route):
         if not isinstance(part, dict) or part.get("edgeId") not in edges:
             raise ValueError("Route references an unknown road")
         edge = edges[part["edgeId"]]
+        if avoid_highways and edge["level"] not in NON_HIGHWAY_LEVELS:
+            raise ValueError("Route uses a road excluded by the highway preference")
         start, end = part.get("fromFraction"), part.get("toFraction")
         if any(not isinstance(v, (int, float)) or isinstance(v, bool) or not isfinite(v) for v in (start, end)) or not 0 <= start < end <= 1:
             raise ValueError("Invalid route fraction")
@@ -133,6 +140,15 @@ def validate_route(package, route):
             if type(offset) not in (float, int) or not isfinite(offset) or not isclose(meters, offset, abs_tol=.01):
                 raise ValueError("Invalid route endpoint walking distance")
             offsets.append(meters)
+        if avoid_highways:
+            place = endpoint.get("place") or {}
+            target = place.get("target", {}) if isinstance(place, dict) else None
+            if not isinstance(target, dict):
+                raise ValueError("Invalid driving endpoint target")
+            road_id = target.get("roadId")
+            if not any(e["geometryRef"] == ref and e["level"] in NON_HIGHWAY_LEVELS
+                       and (road_id is None or e["sourceSegmentId"] == road_id) for e in edges.values()):
+                raise ValueError("Route endpoint is on an excluded road or differs from the selected road")
         snapped = _slice(package["geometries"][ref], fraction, fraction)[0]
         if dist(snapped, endpoint["snap"]["position"]) > .01:
             raise ValueError("Route endpoint projection is invalid")

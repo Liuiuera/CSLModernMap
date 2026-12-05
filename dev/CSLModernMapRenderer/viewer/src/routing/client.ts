@@ -49,14 +49,14 @@ export class RoutingClient {
     await this.ready;
   }
 
-  async snap(position: XYZ, profile: RoutingProfile = 'car-shortest', target?: SnapTarget): Promise<Snap[]> {
+  async snap(position: XYZ, profile: RoutingProfile = 'car-shortest', target?: SnapTarget, avoidHighways = false): Promise<Snap[]> {
     await this.initialize();
-    return await this.send('snapQuery', {position, profile, target}) as Snap[];
+    return await this.send('snapQuery', {position, profile, target, avoidHighways}) as Snap[];
   }
 
-  async route(origin: Snap, destination: Snap, profile: RoutingProfile = 'car-shortest', costConfigId?: TransitPreference): Promise<RouteResult> {
+  async route(origin: Snap, destination: Snap, profile: RoutingProfile = 'car-shortest', costConfigId?: TransitPreference, avoidHighways = false): Promise<RouteResult> {
     await this.initialize();
-    return await this.send('routeQuery', {origin, destination, profile, costConfigId}) as RouteResult;
+    return await this.send('routeQuery', {origin, destination, profile, costConfigId, avoidHighways}) as RouteResult;
   }
 
   cancel(): void {
@@ -65,13 +65,10 @@ export class RoutingClient {
 
   async candidates(origin: Snap, destination: Snap, excludedModes: readonly string[] = []): Promise<TransitCandidate[]> {
     await this.initialize();
-    return await this.send('transitCandidatesQuery', {origin, destination, excludedModes}, 20000) as TransitCandidate[];
-  }
-
-  timedCandidate(candidate: TransitCandidate, origin: Snap, destination: Snap): TransitCandidate {
-    if (this.data.transit?.costModel?.id === 'transit-roads-v3') return candidate;
+    const candidates = await this.send('transitCandidatesQuery', {origin, destination, excludedModes}, 20000) as TransitCandidate[];
     this.journeyTiming ??= new JourneyTiming(this.data.transit!);
-    return this.journeyTiming.estimate(candidate, origin, destination);
+    for (const candidate of candidates) this.journeyTiming.apply(candidate, origin, destination);
+    return candidates;
   }
 
   stop(error = new RoutingError('CANCELLED')): void {

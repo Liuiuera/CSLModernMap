@@ -79,6 +79,8 @@
   "navigation_transitOptions": "交通方式",
   "navigation_hideOtherTransitLines": "隐藏其他公共交通线路",
   "navigation_transit": "公共交通",
+  "navigation_avoidHighways": "不走高速",
+  "navigation_EXCLUDED_ROAD_ENDPOINT": "该路段不符合当前驾车偏好，请重新选择起点或终点。",
   "navigation_drivingMode": "驾车",
   "navigation_building": "建筑",
   "navigation_timelineDepart": "出发",

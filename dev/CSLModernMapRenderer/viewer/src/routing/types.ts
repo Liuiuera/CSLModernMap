@@ -21,7 +21,7 @@ export type Edge = {
 export type NavigationPackage = {
   routingSchemaVersion: number; cityId: string; snapshotId: string;
   graphRevision: string; costRevision: string; capturedAt: string;
-  costModel?: {id: string; timeModel?: TransitTimeModel; walkFactor?: number; boardingCost?: number; preferences?: Record<TransitPreference, TransitCost>};
+  costModel?: {id: string; timeModel?: TransitTimeModel; nonHighwayLevels?: string[]; walkFactor?: number; boardingCost?: number; preferences?: Record<TransitPreference, TransitCost>};
   durationModel?: string;
   stationObjects?: Record<string, {platforms: string[]; buildingIds?: string[]}>;
   transit?: Pick<NavigationPackage, 'nodes' | 'geometries' | 'edges' | 'costModel' | 'stationObjects'>;
@@ -32,7 +32,7 @@ export type NavigationPackage = {
     trafficDirections?: number; speedLimitDirections?: number; legacySpeedDirections?: number };
   rangeLimited?: boolean; exportRegion?: [number, number, number, number];
 };
-export type SnapTarget = {stopIds?: string[]; buildingId?: string};
+export type SnapTarget = {stopIds?: string[]; buildingId?: string; roadId?: string};
 export type Snap = {
   stationObject?: string; platformId?: string;
   geometryRef: string; fraction: number; position: XYZ; distanceM: number;
@@ -51,7 +51,7 @@ export type Maneuver = { kind: 'depart' | 'continue' | 'left' | 'right' | 'arriv
 export type RouteResult = {
   status: 'ok'; edgeIds: string[]; roadNames: string[]; geometry: XYZ[]; distanceM: number;
   durationSeconds: number | null; durationModel: string | null;
-  costProfile: RoutingProfile; cost: number; costUnit: 'meter' | 'preference-meter' | 'seconds' | 'preference-seconds';
+  avoidHighways?: boolean; costProfile: RoutingProfile; cost: number; costUnit: 'meter' | 'preference-meter' | 'seconds' | 'preference-seconds';
   costConfigId?: TransitPreference;
   traversals: {edgeId: string; fromFraction: number; toFraction: number}[];
   quality: Record<string, string>; warningCodes: string[]; maneuvers: Maneuver[];

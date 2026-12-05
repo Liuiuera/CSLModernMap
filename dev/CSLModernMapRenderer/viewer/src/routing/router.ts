@@ -29,6 +29,7 @@ export class Router {
   private readonly segments: Segment[] = [];
   private readonly index: Flatbush | null;
   private readonly exactNodeGeometry: boolean;
+  private avoidHighways = false;
   private profile: RoutingProfile = 'car-shortest';
   private minimumCostPerMeter = 1;
   private transitRouter?: Router;
@@ -137,7 +138,7 @@ export class Router {
     this.graph.forEachLinkedNode = (id, visit, oriented) => {
       const edge = this.edges.get(String(id));
       if (edge) for (const next of this.outgoing.get(edge.toNode) ?? []) {
-        if (this.turnAllowed(edge, next) && this.permitsMode(next)) visit(this.graph.getNode(next.id)!, {
+        if (this.turnAllowed(edge, next) && this.permitsEdge(next)) visit(this.graph.getNode(next.id)!, {
           id: `${edge.id}>${next.id}`, fromId: edge.id, toId: next.id, data: {cost: this.edgeCost(next)+this.boardingCost(edge, next)},
         });
       }
@@ -167,7 +168,12 @@ export class Router {
     }
   }
 
-  private permitsMode(edge: Edge): boolean {
+  private get canAvoidHighways(): boolean {
+    return !this.transitNetwork && this.data.capabilities.avoidHighways === 'available' && !!this.data.costModel?.nonHighwayLevels?.length;
+  }
+
+  private permitsEdge(edge: Edge): boolean {
+    if (this.avoidHighways) return edge.level !== 'HIGHWAY' && this.data.costModel?.nonHighwayLevels?.includes(edge.level) === true;
     return edge.mode !== 'RIDE' || !this.excludedModes?.has(edge.transitKind!);
   }
 
@@ -191,7 +197,7 @@ export class Router {
     if (this.planner && [...this.planner.unknownModes].some(mode => !excludedModes?.has(mode))) {
       // Use distance preferences for services without timing data.
       for (const preference of preferences) {
-        const route = this.route(origin, destination, false, 'transit', preference, excludedModes, undefined, true);
+        const route = this.route(origin, destination, false, 'transit', preference, excludedModes, false, undefined, true);
         if (route.durationSeconds === null) results.push({preference, route});
       }
     }
@@ -211,7 +217,7 @@ export class Router {
           tried.add(key);
           let alternative: RouteResult;
           try {
-            alternative = this.route(origin, destination, false, 'transit', 'balanced', excludedModes, lines);
+            alternative = this.route(origin, destination, false, 'transit', 'balanced', excludedModes, false, lines);
           } catch (error) {
             if (error instanceof RoutingError && error.code === 'NO_PATH') continue;
             throw error;
@@ -234,9 +240,14 @@ export class Router {
     return ranked.filter(route => chosen.has(route));
   }
 
-  snap(position: XYZ, profile: RoutingProfile = 'car-shortest', target?: SnapTarget): Snap[] {
+  snap(position: XYZ, profile: RoutingProfile = 'car-shortest', target?: SnapTarget, avoidHighways = false): Snap[] {
+    if (profile === 'transit' && avoidHighways) throw new RoutingError('INVALID_QUERY');
     if (profile === 'transit' && !this.transitNetwork) return this.transit().snap(position, profile, target);
     if (!finitePoint(position)) throw new RoutingError('INVALID_ENDPOINT');
+    this.avoidHighways = avoidHighways;
+    if (avoidHighways && !this.canAvoidHighways) throw new RoutingError('INVALID_QUERY');
+    if (avoidHighways && target?.roadId && !this.data.edges.some(edge =>
+      edge.sourceSegmentId === target.roadId && this.permitsEdge(edge))) throw new RoutingError('EXCLUDED_ROAD_ENDPOINT');
     if (this.transitNetwork && target && this.data.stationObjects) {
       const ids = target.stopIds;
       const matches = Object.entries(this.data.stationObjects).filter(([, object]) =>
@@ -257,6 +268,8 @@ export class Router {
     for (const radius of [30, 100, 300]) {
       for (const id of this.index.search(position[0]-radius, position[2]-radius, position[0]+radius, position[2]+radius)) {
         const {ref, index} = this.segments[id];
+        const edge = this.byGeometry.get(ref)![0];
+        if (avoidHighways && (!this.permitsEdge(edge) || target?.roadId && edge.sourceSegmentId !== target.roadId)) continue;
         const points = this.data.geometries[ref], a = points[index-1], b = points[index];
         const dx = b[0]-a[0], dz = b[2]-a[2], squared = dx*dx+dz*dz;
         const t = squared > 0 ? Math.max(0, Math.min(1, ((position[0]-a[0])*dx+(position[2]-a[2])*dz)/squared)) : 0;
@@ -277,8 +290,9 @@ export class Router {
   }
 
   route(origin: Snap, destination: Snap, knownRulesOnly = false, profile: RoutingProfile = 'car-shortest',
-    costConfigId?: TransitPreference, excludedModes?: ReadonlySet<string>,
+    costConfigId?: TransitPreference, excludedModes?: ReadonlySet<string>, avoidHighways = false,
     avoidedLines?: ReadonlySet<string>, distanceSearch = false): RouteResult {
+    if (profile === 'transit' && avoidHighways) throw new RoutingError('INVALID_QUERY');
     if (profile === 'transit' && !this.transitNetwork)
       return this.transit().route(origin, destination, knownRulesOnly, profile, costConfigId, excludedModes);
     if (this.transitNetwork) {
@@ -291,9 +305,14 @@ export class Router {
         && (profile !== 'car-balanced' || this.data.costModel?.id !== 'car-balanced-v1'))
       throw new RoutingError('INVALID_QUERY');
     this.profile = profile;
+    this.avoidHighways = avoidHighways;
+    if (avoidHighways && !this.canAvoidHighways)
+      throw new RoutingError('INVALID_QUERY');
     for (const snap of [origin, destination]) {
       if (!this.byGeometry.has(snap.geometryRef) || !Number.isFinite(snap.fraction) || snap.fraction < 0 || snap.fraction > 1)
         throw new RoutingError('INVALID_ENDPOINT');
+      if (avoidHighways && !this.permitsEdge(this.byGeometry.get(snap.geometryRef)![0]))
+        throw new RoutingError('EXCLUDED_ROAD_ENDPOINT');
       if (this.timing && (!Number.isFinite(snap.distanceM) || snap.distanceM < 0 || snap.stationObject && snap.distanceM !== 0))
         throw new RoutingError('INVALID_ENDPOINT');
       if (this.transitNetwork && (this.byGeometry.get(snap.geometryRef)![0].mode !== 'WALK'
@@ -368,7 +387,7 @@ export class Router {
       for (const edge of startEdges) {
         if (initial.get(edge.id) !== 0) continue;
         for (const outgoing of this.outgoing.get(edge.fromNode) ?? []) {
-          if (!this.permitsMode(outgoing)) continue;
+          if (!this.permitsEdge(outgoing)) continue;
           this.graph.addLink(START, outgoing.id, {cost: this.edgeCost(outgoing)+this.boardingCost(undefined, outgoing)});
           initial.set(outgoing.id, 0);
         }
@@ -445,7 +464,7 @@ export class Router {
     maneuvers.push({kind: 'arrive', roadName: '', distanceM: 0});
     if (geometry.length === 1) geometry.push(geometry[0]);
     return {status: 'ok', costProfile: this.profile, cost, durationSeconds, durationModel, roadNames: [...roadNames],
-      ...trip,
+      ...trip, ...(this.avoidHighways ? {avoidHighways: true} : {}),
       ...(this.costConfigId ? {costConfigId: this.costConfigId} : {}),
       costUnit: this.profile === 'car-shortest' ? 'meter' : 'preference-meter',
       edgeIds: traversals.map(t => t.edgeId), traversals, geometry: geometry.length ? geometry : emptyGeometry,
