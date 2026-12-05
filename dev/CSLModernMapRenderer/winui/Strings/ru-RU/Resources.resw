@@ -4640,7 +4640,7 @@ Shaotang Shaoxiancao Codex</value>
   <data name="ExportChoice_EditHelp" xml:space="preserve"><value>Настройте карту в черновике, а затем экспортируйте её.</value></data>
   <data name="Workflow_Remember" xml:space="preserve"><value>Запомнить мой выбор</value></data>
   <data name="Workflow_Reset" xml:space="preserve"><value>Сбросить выбор редактора тем и способа экспорта</value></data>
-  <data name="Export_DraftSettingsHelp" xml:space="preserve"><value>Чтобы изменить область, поворот, размер элементов или плотность значков и проверить результат, откройте черновик.</value></data>
+  <data name="Export_DraftSettingsHelp" xml:space="preserve"><value>Область, поворот и размер элементов можно изменить на странице эскиза.</value></data>
   <data name="Export_GoToDraft" xml:space="preserve"><value>К черновику</value></data>
   <data name="MetroSettings_WaterSmoothing" xml:space="preserve"><value>Сглаживание береговой линии</value></data>
   <data name="MetroSettings_WaterSmoothingHelp" xml:space="preserve"><value>Чем выше значение, тем меньше деталей береговой линии и плавнее изгибы. 0 отключает предварительное сглаживание; значение по умолчанию — 8. Узкие реки и острова могут ограничивать применяемую силу.</value></data>
@@ -4747,4 +4747,12 @@ Shaotang Shaoxiancao Codex</value>
   <data name="OpenRecentExport_NoMaps" xml:space="preserve"><value>Экспортированные файлы CMM не найдены.</value></data>
   <data name="OpenRecentExportHelp.Text" xml:space="preserve"><value>Карта не открылась автоматически? Вернитесь в игру и снова выберите «Экспортировать и открыть» или выберите экспортированный файл здесь.</value></data>
   <data name="OpenRecentExportFile.Content" xml:space="preserve"><value>Выбрать экспортированный файл</value></data>
+  <data name="Poi_PlaceDisplay" xml:space="preserve"><value>Отображение мест</value></data>
+  <data name="Poi_TransitMergeDistance" xml:space="preserve"><value>Расстояние объединения транспортных объектов (м)</value></data>
+  <data name="Poi_StationCircleDistance" xml:space="preserve"><value>Расстояние объединения кружков остановок (м)</value></data>
+  <data name="Poi_DistanceFilter" xml:space="preserve"><value>Один значок для близких мест одного типа</value></data>
+  <data name="Poi_FilterRadius" xml:space="preserve"><value>Радиус фильтра (м)</value></data>
+  <data name="Poi_PreviewScope" xml:space="preserve"><value>Применяется к предпросмотру карты, изображения и HTML в этом виде.</value></data>
+  <data name="Poi_PngScope" xml:space="preserve"><value>Используется для экспорта PNG в этом виде и как начальные настройки новых эскизов.</value></data>
+  <data name="Poi_DraftScope" xml:space="preserve"><value>Примените изменения, чтобы обновить компоновку этого эскиза.</value></data>
 </root>

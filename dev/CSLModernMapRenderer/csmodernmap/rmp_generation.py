@@ -14,6 +14,7 @@ from .schematic_water import layout_and_water
 from .i18n import tr
 from .style import load_metro_style
 from .transit_context import build_transit_context
+from .view_settings import station_merge_options
 
 
 class RmpSelectionError(ValueError):
@@ -41,8 +42,7 @@ def generate_rmp(document, options, *, progress=None, cancelled=None):
     cfg["auto_color"] = False
     cfg.pop("palette", None)
     st_cfg = cfg["station"]
-    st_cfg["merge_enabled"] = bool(options.get("merge_enabled", True))
-    st_cfg["merge_range"] = float(options.get("merge_range", 48))
+    st_cfg.update(station_merge_options(options))
     st_cfg["facilities"]["enabled"] = bool(options.get("facilities_enabled", True))
     model, lines, _ = build_transit_context(mapdata, cfg, enabled, facilities=True)
     if not lines:

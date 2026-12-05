@@ -95,7 +95,7 @@ public sealed partial class MainWindow
         => await BeginCityArtworkCoreAsync(4096, _snapshot.GetProperty("output").GetProperty("rotation").GetInt32(),
             _selectedBounds is { } selected ? new { bounds = selected, source = "selection" } : null);
 
-    private async Task BeginCityArtworkCoreAsync(int longEdge, int rotation, object? region, double? elementScale = null, object? poiDensity = null)
+    private async Task BeginCityArtworkCoreAsync(int longEdge, int rotation, object? region, double? elementScale = null)
     {
         if (_context == "metro" || !_viewerReady || string.IsNullOrEmpty(_sceneId) || _compatibilityPreview)
             throw new InvalidOperationException(UiLanguage.Text("Artwork_PreviewRequired"));
@@ -106,7 +106,7 @@ public sealed partial class MainWindow
         {
             await _engine.RequestAsync("beginCityArtwork", new {
                 documentEpoch = operation.Epoch, operationId = operation.Id, kind = _context == "transit" ? "transit" : "normal", longEdge, rotation, region,
-                elementScale = elementScale ?? longEdge / 4096d, poiDensity, incremental = true });
+                elementScale = elementScale ?? longEdge / 4096d, incremental = true });
         }
         catch { if (_cityArtworkOperation?.Id == operation.Id) await LeaveCityArtworkAsync(); throw; }
     }

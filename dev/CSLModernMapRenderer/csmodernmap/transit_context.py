@@ -4,6 +4,7 @@ from .cmm import GroupingParams, JobParams, StationMergeParams
 from .data import MapData
 from .services.transit import build_transit_model, match_facilities, resolve_route_geometry
 from .services.transit.color import hex_palette
+from .view_settings import station_merge_options
 
 
 def build_transit_context(mapdata: MapData, cfg: dict, enabled: list, *, facilities=False, session=None):
@@ -11,11 +12,9 @@ def build_transit_context(mapdata: MapData, cfg: dict, enabled: list, *, facilit
     st_cfg = cfg.get("station") or {}
     gcfg = cfg.get("grouping") or {}
     station_params = StationMergeParams(
-        merge_enabled=bool(st_cfg.get("merge_enabled", True)),
-        merge_range=float(st_cfg.get("merge_range", 48.0)),
+        **station_merge_options(st_cfg),
         merge_bus_tram=bool(st_cfg.get("merge_bus_tram", True)),
         merge_train_metro=bool(st_cfg.get("merge_train_metro", False)),
-        overrides=st_cfg.get("merge_overrides") or {},
     )
     grouping_params = GroupingParams(
         by_name=bool(gcfg.get("by_name", True)),

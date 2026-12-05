@@ -4640,7 +4640,7 @@ Shaotang Shaoxiancao Codex</value>
   <data name="ExportChoice_EditHelp" xml:space="preserve"><value>Ajuste o mapa em um rascunho e exporte quando estiver pronto.</value></data>
   <data name="Workflow_Remember" xml:space="preserve"><value>Lembrar minha escolha</value></data>
   <data name="Workflow_Reset" xml:space="preserve"><value>Redefinir escolhas do editor de temas e de exportação</value></data>
-  <data name="Export_DraftSettingsHelp" xml:space="preserve"><value>Abra o rascunho para ajustar a área, a rotação, o tamanho dos elementos ou a densidade dos ícones e conferir o resultado.</value></data>
+  <data name="Export_DraftSettingsHelp" xml:space="preserve"><value>Ajuste a extensão, a rotação e o tamanho dos elementos na página do rascunho.</value></data>
   <data name="Export_GoToDraft" xml:space="preserve"><value>Ir para o rascunho</value></data>
   <data name="MetroSettings_WaterSmoothing" xml:space="preserve"><value>Suavização da costa</value></data>
   <data name="MetroSettings_WaterSmoothingHelp" xml:space="preserve"><value>Valores maiores reduzem os detalhes da costa e suavizam as curvas. 0 desativa a suavização prévia; o padrão é 8. Rios estreitos e ilhas podem limitar a intensidade aplicada.</value></data>
@@ -4747,4 +4747,12 @@ Shaotang Shaoxiancao Codex</value>
   <data name="OpenRecentExport_NoMaps" xml:space="preserve"><value>Nenhuma exportação CMM encontrada.</value></data>
   <data name="OpenRecentExportHelp.Text" xml:space="preserve"><value>O mapa não abriu automaticamente? Volte ao jogo e escolha Exportar e abrir novamente ou selecione aqui o arquivo exportado.</value></data>
   <data name="OpenRecentExportFile.Content" xml:space="preserve"><value>Selecionar arquivo exportado</value></data>
+  <data name="Poi_PlaceDisplay" xml:space="preserve"><value>Exibição de locais</value></data>
+  <data name="Poi_TransitMergeDistance" xml:space="preserve"><value>Distância de agrupamento de locais de transporte (m)</value></data>
+  <data name="Poi_StationCircleDistance" xml:space="preserve"><value>Distância de agrupamento dos círculos de parada (m)</value></data>
+  <data name="Poi_DistanceFilter" xml:space="preserve"><value>Mostrar um ícone para locais próximos do mesmo tipo</value></data>
+  <data name="Poi_FilterRadius" xml:space="preserve"><value>Raio do filtro (m)</value></data>
+  <data name="Poi_PreviewScope" xml:space="preserve"><value>Aplica-se às prévias de mapa e imagem e ao HTML desta visualização.</value></data>
+  <data name="Poi_PngScope" xml:space="preserve"><value>Usado nas exportações PNG desta visualização e como padrão para novos rascunhos.</value></data>
+  <data name="Poi_DraftScope" xml:space="preserve"><value>Aplique para recalcular o layout deste rascunho.</value></data>
 </root>

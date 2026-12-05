@@ -313,14 +313,27 @@ public sealed partial class MainWindow
             profile = JsonSerializer.SerializeToElement(sourceExport);
         }
         var window = _exportWindow = new ExportWindow(_engine, profile, regionOverride, format,
-            owner: this, editMapSettings: ShowMapPoiSettingsAsync, appearancePalettes: _appearancePalettes,
-            settingsChanged: ApplyEditorChangesAsync, rotationChanged: async () =>
+            owner: this, appearancePalettes: _appearancePalettes,
+            rotationChanged: async () =>
             {
                 await RefreshSnapshotAsync();
                 if (_compatibilityPreview) QueueCompatibilityPreview();
             },
             exportRmp: rmp ? _rmpView!.ExportFileAsync : null, quickPng: quickPng && !fromDraft,
-            draftState: draftState);
+            draftState: draftState, setDraftPolicy: async (expectedRevision, changes) =>
+            {
+                var operation = StartCityArtworkOperation("update");
+                try
+                {
+                    return await _engine.RequestAsync("setDraftPoiPolicy", new { documentEpoch = operation.Epoch,
+                        operationId = operation.Id, expectedRevision, changes });
+                }
+                catch
+                {
+                    if (_cityArtworkOperation?.Id == operation.Id) { _cityArtworkUpdating = false; ApplyMapTaskState(); }
+                    throw;
+                }
+            });
         if (fromDraft) window.BusyChanged += ApplyMapTaskState;
         try
         {

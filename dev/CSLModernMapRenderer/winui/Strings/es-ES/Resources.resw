@@ -4640,7 +4640,7 @@ Mapa de la ciudad, mapa de transporte público y esquema de metro.
   <data name="ExportChoice_EditHelp" xml:space="preserve"><value>Ajusta el mapa en un borrador y expórtalo cuando esté listo.</value></data>
   <data name="Workflow_Remember" xml:space="preserve"><value>Recordar mi elección</value></data>
   <data name="Workflow_Reset" xml:space="preserve"><value>Restablecer las preferencias del editor de temas y de exportación</value></data>
-  <data name="Export_DraftSettingsHelp" xml:space="preserve"><value>Abre el borrador para ajustar la extensión, la rotación, el tamaño de los elementos o la densidad de iconos y comprobar el resultado.</value></data>
+  <data name="Export_DraftSettingsHelp" xml:space="preserve"><value>Ajusta la extensión, la rotación y el tamaño de los elementos en la página del borrador.</value></data>
   <data name="Export_GoToDraft" xml:space="preserve"><value>Ir al borrador</value></data>
   <data name="MetroSettings_WaterSmoothing" xml:space="preserve"><value>Suavizado de la costa</value></data>
   <data name="MetroSettings_WaterSmoothingHelp" xml:space="preserve"><value>Los valores altos reducen el detalle de la costa y suavizan las curvas. 0 desactiva el suavizado previo; el valor predeterminado es 8. Los ríos estrechos y las islas pueden limitar la intensidad aplicada.</value></data>
@@ -4747,4 +4747,12 @@ Mapa de la ciudad, mapa de transporte público y esquema de metro.
   <data name="OpenRecentExport_NoMaps" xml:space="preserve"><value>No se encontraron exportaciones CMM.</value></data>
   <data name="OpenRecentExportHelp.Text" xml:space="preserve"><value>¿El mapa no se abrió automáticamente? Vuelve al juego y selecciona Exportar y abrir otra vez, o selecciona aquí el archivo exportado.</value></data>
   <data name="OpenRecentExportFile.Content" xml:space="preserve"><value>Seleccionar archivo exportado</value></data>
+  <data name="Poi_PlaceDisplay" xml:space="preserve"><value>Visualización de lugares</value></data>
+  <data name="Poi_TransitMergeDistance" xml:space="preserve"><value>Distancia de fusión de lugares de transporte (m)</value></data>
+  <data name="Poi_StationCircleDistance" xml:space="preserve"><value>Distancia de fusión de círculos de parada (m)</value></data>
+  <data name="Poi_DistanceFilter" xml:space="preserve"><value>Mostrar un icono para lugares próximos del mismo tipo</value></data>
+  <data name="Poi_FilterRadius" xml:space="preserve"><value>Radio de filtrado (m)</value></data>
+  <data name="Poi_PreviewScope" xml:space="preserve"><value>Se aplica a las vistas previas de mapa e imagen y al HTML de esta vista.</value></data>
+  <data name="Poi_PngScope" xml:space="preserve"><value>Se usa en las exportaciones PNG de esta vista y como base para nuevos borradores.</value></data>
+  <data name="Poi_DraftScope" xml:space="preserve"><value>Aplica los cambios para recalcular el diseño de este borrador.</value></data>
 </root>
