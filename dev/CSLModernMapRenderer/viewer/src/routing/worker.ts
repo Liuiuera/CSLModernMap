@@ -1,12 +1,12 @@
 import {Router} from './router';
 import {RoutingError} from './types';
-import type {Identity, NavigationPackage, RoutingProfile, Snap, TransitPreference, XYZ} from './types';
+import type {Identity, NavigationPackage, RoutingProfile, Snap, SnapTarget, TransitPreference, XYZ} from './types';
 
 let router: Router | null = null;
 let epoch = -1;
 self.addEventListener('message', async (event: MessageEvent) => {
   const message = event.data as Identity & {type: string; data?: NavigationPackage;
-    position?: XYZ; origin?: Snap; destination?: Snap; knownRulesOnly?: boolean; profile?: RoutingProfile;
+    position?: XYZ; target?: SnapTarget; origin?: Snap; destination?: Snap; knownRulesOnly?: boolean; profile?: RoutingProfile;
     costConfigId?: TransitPreference; excludedModes?: string[]};
   const identity: Identity = {requestId: message.requestId, documentEpoch: message.documentEpoch,
     snapshotId: message.snapshotId, graphRevision: message.graphRevision, costRevision: message.costRevision};
@@ -20,7 +20,7 @@ self.addEventListener('message', async (event: MessageEvent) => {
       if (!router || epoch !== message.documentEpoch || router.data.snapshotId !== message.snapshotId
           || router.data.graphRevision !== message.graphRevision || router.data.costRevision !== message.costRevision)
         throw new RoutingError('STALE_QUERY');
-      if (message.type === 'snapQuery' && message.position) result = router.snap(message.position, message.profile);
+      if (message.type === 'snapQuery' && message.position) result = router.snap(message.position, message.profile, message.target);
       else if (message.type === 'routeQuery' && message.origin && message.destination)
         result = router.route(message.origin, message.destination, message.knownRulesOnly, message.profile, message.costConfigId);
       else if (message.type === 'transitCandidatesQuery' && message.origin && message.destination)

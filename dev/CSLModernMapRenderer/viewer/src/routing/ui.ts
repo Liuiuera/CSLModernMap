@@ -59,9 +59,9 @@ const transitSubtitle = (result: RouteResult) => [
 const minuteLabel = (seconds: number) => seconds > 0 && seconds < 30 ? text('durationUnderMinute') : spaceMixedText(
   new Intl.NumberFormat(i18n.language, {style:'unit',unit:'minute',unitDisplay:'long'}).format(Math.round(seconds/60)));
 const timelineMinutes = (seconds: number | null | undefined) => seconds == null ? i18n.t('controls_noLineEstimate') : minuteLabel(seconds);
-function walkCapsule(meters: number, transfer?: TransitLeg['transfer']): HTMLElement {
+function walkCapsule(meters: number, secondsPerMeter: number, transfer?: TransitLeg['transfer']): HTMLElement {
   const chip = document.createElement('span'); chip.className = 'navigation-walk-capsule';
-  const time = minuteLabel(transfer?.walkingSeconds ?? meters * WALK_SECONDS_PER_METER);
+  const time = minuteLabel(transfer?.walkingSeconds ?? meters * secondsPerMeter);
   chip.setAttribute('aria-label', text('walk')+' '+distanceLabel(meters)+' · '+time);
   chip.title = chip.getAttribute('aria-label')!;
   chip.append(walkingIcon(), time);
@@ -409,7 +409,9 @@ export class NavigationControl {
     this.operation++; this.client?.cancel(); this.closePlaces();
     if (!anchor) { this.locatePlace(feature); this.message.textContent = text('mapPointRequired'); return; }
     void this.choose([anchor[1]*111195, 0, -anchor[0]*111195], {name: candidate.name, geometry,
-      key: candidate.key, kind: candidate.kind, context: context || undefined});
+      key: candidate.key, kind: candidate.kind, context: context || undefined,
+      target: {stopIds: feature.properties.memberStopIds?.map(String) ?? (feature.properties.sourceKind === 'stop' ? [String(feature.properties.sourceId)] : undefined),
+        buildingId: feature.properties.buildingId?.toString() ?? (feature.properties.sourceKind === 'building' ? String(feature.properties.sourceId) : undefined)}});
   }
 
   private activateMissingEndpoint(): void {
@@ -496,7 +498,8 @@ export class NavigationControl {
       this.profile = value.costProfile === 'transit' && client.data.transit ? 'transit'
         : value.costProfile === 'car-balanced' && client.data.costModel?.id === 'car-balanced-v1' ? 'car-balanced' : 'car-shortest';
       this.origin = origin; this.destination = destination;
-      this.panel.hidden = false; this.root.querySelector('button')?.setAttribute('aria-expanded', 'true'); await this.query();
+      this.panel.hidden = false; this.root.querySelector('button')?.setAttribute('aria-expanded', 'true');
+      await this.query(typeof value.candidateId === 'string' ? value.candidateId : undefined);
     } catch (error) { this.fail(error, operation); }
   }
 
@@ -621,7 +624,7 @@ export class NavigationControl {
       if (profile === 'car-balanced' && client.data.costModel?.id !== 'car-balanced-v1') profile = 'car-shortest';
       const snapped: (Endpoint | null)[] = [];
       for (const endpoint of endpoints) {
-        snapped.push(endpoint ? {...endpoint, snap: (await client.snap(endpoint.position, profile))[0]} : null);
+        snapped.push(endpoint ? {...endpoint, snap: (await client.snap(endpoint.position, profile, endpoint.place?.target))[0]} : null);
         if (operation !== this.operation) return;
       }
       this.profile = profile;
@@ -650,7 +653,7 @@ export class NavigationControl {
       const client = await this.ensureClient();
       if (operation !== this.operation) return;
       if (fromStation && !this.origin && !this.destination && client.data.transit) this.profile = 'transit';
-      const snaps = await client.snap(position, this.profile);
+      const snaps = await client.snap(position, this.profile, place?.target);
       if (operation !== this.operation) return;
       this[endpoint] = {position, snap: snaps[0], place};
       this.placeInputs[endpoint].blur();
@@ -659,7 +662,7 @@ export class NavigationControl {
     } catch (error) { this.fail(error, operation); }
   }
 
-  private async query(): Promise<void> {
+  private async query(selectedCandidateId?: string): Promise<void> {
     if (!this.origin || !this.destination) return;
     this.planningStarted();
     const origin = this.origin.snap, destination = this.destination.snap;
@@ -675,8 +678,10 @@ export class NavigationControl {
       for (const profile of this.activeProfiles()) {
         if (profile === 'car-balanced' && client.data.costModel?.id !== 'car-balanced-v1') continue;
         try {
-          if (profile === 'transit') transit = await client.candidates(origin, destination, [...this.excludedModes]);
-          else results.set(profile, await client.route(origin, destination, profile));
+          if (profile === 'transit') {
+            const candidates = await client.candidates(origin, destination, [...this.excludedModes]);
+            transit = candidates.map(candidate => client.timedCandidate(candidate, origin, destination));
+          } else results.set(profile, await client.route(origin, destination, profile));
         }
         catch (error) {
           if (operation !== this.operation) return;
@@ -689,7 +694,9 @@ export class NavigationControl {
       for (const [profile, result] of results) this.routes.set(profile, result);
       for (const [profile, error] of errors) this.routeErrors.set(profile, error);
       this.busy = false; this.cancelButton.hidden = true;
-      this.transitRoutes = transit; this.selectedCandidateId = transit[0]?.candidateId ?? null;
+      this.transitRoutes = transit;
+      this.selectedCandidateId = transit.find(candidate => candidate.candidateId === selectedCandidateId)?.candidateId
+        ?? transit[0]?.candidateId ?? null;
       this.retryButton.hidden = this.result !== null;
       this.renderCards(); this.draw(); this.displayResult();
       if (!this.result) this.message.textContent = text(this.routeErrors.get(this.profile) ?? 'NO_PATH');
@@ -717,6 +724,8 @@ export class NavigationControl {
 
   private renderCards(): void {
     this.syncTransitOptions();
+    this.sortSelect.options[0].textContent = text(this.client?.data.transit?.costModel?.id === 'transit-roads-v3'
+      ? 'fastest' : 'transitBalanced');
     this.sortSelect.value = this.transitSort;
     this.sortSelect.title = text('transitSort') + ' · ' + this.sortSelect.selectedOptions[0].textContent;
     this.clearButton.hidden = !this.origin && !this.destination;
@@ -770,7 +779,7 @@ export class NavigationControl {
           for (const [index, leg] of legs.entries()) {
             if (index) via.append(this.transferArrow());
             if (leg.mode === 'ride') via.append(lineCapsule(leg.name || text('transit'), leg.color));
-            else via.append(walkCapsule(leg.distanceM, leg.walkKind === 'transfer' ? legs[index + 1]?.transfer : undefined));
+            else via.append(walkCapsule(leg.distanceM, this.client?.data.transit?.costModel?.timeModel?.walkSecondsPerMeter ?? WALK_SECONDS_PER_METER, leg.walkKind === 'transfer' ? legs[index + 1]?.transfer : undefined));
           }
           const long = result.legs?.find(leg => leg.walkKind === 'transfer' && leg.distanceM > LONG_TRANSFER_METERS);
           if (long) {
@@ -971,7 +980,7 @@ export class NavigationControl {
           (leg.walkKind === 'access' && rides[0] ? stationName(rides[0].fromStop) : end);
         event('walk', connector(previous?.color), connector(next?.color),
           text('timelineWalkTo', {place: destination}), text('timelineWalkDuration', {
-            distance: metersLabel(leg.distanceM), time: timelineMinutes(leg.distanceM * WALK_SECONDS_PER_METER),
+            distance: metersLabel(leg.distanceM), time: timelineMinutes(leg.distanceM * (data.costModel?.timeModel?.walkSecondsPerMeter ?? WALK_SECONDS_PER_METER)),
           }));
         continue;
       }
@@ -1012,7 +1021,7 @@ export class NavigationControl {
         if (points.length) this.fitGeometry(points);
       });
       boarding.content.append(select);
-      const initialWait = leg === rides[0] ? waitSeconds(leg.transitKind!) : null;
+      const initialWait = leg === rides[0] ? waitSeconds(leg.transitKind!, this.client?.data.transit?.costModel?.timeModel) : null;
       if (initialWait !== null) {
         const wait = document.createElement('div'); wait.className = 'navigation-event-info';
         wait.textContent = text('timelineWait', {time: timelineMinutes(initialWait)});
