@@ -49,7 +49,7 @@ from .layers.poi_density import POI_DENSITY_PRESETS, poi_density_params
 from .layers.railway_layer import RailwayLayer
 from .layers.registry import gui_layer_registry, layer_directory
 from .layers.road_layer import RoadLayer
-from .road_hierarchy import RoadLevel, road_style_candidates
+from .road_hierarchy import RoadLevel, road_style_owner
 from .layers.terrain_layer import TerrainLayer
 from .layers.transport_layer import TransportLayer
 from .layers.water_layer import WaterLayer
@@ -199,7 +199,7 @@ def _range_from_legacy(value) -> tuple[int, str]:
 
 _MAP_STATION_FIELDS = {"transport.merge": "merge_enabled", "transport.distance": "merge_range"}
 
-# 字段键 → style.data 路径（部分字段需特殊映射，见 _UI_FIELD_HANDLERS）
+# 字段键 → style.data 路径（部分字段需特殊映射，见 _STYLE_FIELD_HANDLERS）
 _STYLE_FIELD_PATHS = {
     "terrain.mode": ("terrain", "mode"),
     "terrain.shade": ("terrain", "hillshade", "intensity"),
@@ -212,13 +212,10 @@ _STYLE_FIELD_PATHS = {
     "water.color": ("water", "color"),
     "water.border": ("water", "border"),
     "water.width": ("water", "border_width"),
-    "road.highway": ("roads", "highway", "fill"),
     "road.tunnel": ("roads", "tunnel", "enabled"),
     "road.bridge": ("roads", "bridge", "enabled"),
     "building.color_mode": ("buildings", "color_mode"),
     "building.default": ("buildings", "default"),
-    # 兼容别名；通过此键写入时使用统一填充色。
-    "building.color": ("buildings", "default"),
     "building.poi_tint.contrast": ("buildings", "poi_tint", "contrast"),
     "building.border": ("buildings", "border"),
     "building.shadow": ("buildings", "shadow", "enabled"),
@@ -303,11 +300,11 @@ def _outline_field_value(data, field_key):
 def _label_kind_outline_handler(kind: str):
     """生成"按文字类别开关描边"的字段处理器。
 
-    ``_UI_FIELD_HANDLERS`` 的约定是 ``handler(self, value)``，而类体里定义的
+    ``_STYLE_FIELD_HANDLERS`` 的约定是 ``handler(self, data, value)``，而类体里定义的
     lambda **捕获不到**体外的名字（类体不是闭包作用域），所以工厂要放在模块级。
     """
-    def handler(backend, value) -> None:
-        backend._handler_label_kind_outline(kind, value)
+    def handler(backend, data, value) -> None:
+        backend._handler_label_kind_outline(data, kind, value)
     return handler
 
 
@@ -322,34 +319,21 @@ _ROAD_LEVEL_ENUM = {
     "beautification": RoadLevel.BEAUTIFICATION,
 }
 
-def road_level_style_key(roads: dict, level_key: str) -> str:
-    """该等级在当前主题 ``roads`` 段里实际使用的键。
-
-    主题之间叫法不同：bright / warm_natural / dark / vintage 用 ``main`` / ``branch``，
-    modern 用 ``primary`` / ``secondary`` / ``tertiary``。一律以主题里真实
-    存在的那个键为准（顺序即 ``road_style_candidates`` 的别名表），这样写回去的
-    值渲染侧一定读得到；主题没配这个等级时回退到规范名，此时渲染侧的候选表也会
-    优先命中它。
-    """
-    candidates = road_style_candidates(_ROAD_LEVEL_ENUM[level_key], "ground")
-    for key in candidates:
-        cfg = roads.get(key)
-        if isinstance(cfg, dict) and cfg:
-            return key
-    return candidates[0]
+def road_level_style_key(roads: dict, level_key: str, attr=None) -> str:
+    return road_style_owner(roads, _ROAD_LEVEL_ENUM[level_key], "ground", attr)
 
 
 def road_level_read(roads: dict, level_key: str, attr: str, default=None):
-    return roads.get(road_level_style_key(roads, level_key), {}).get(attr, default)
+    return roads.get(road_level_style_key(roads, level_key, attr), {}).get(attr, default)
 
 
 def _road_level_handler(level_key: str, attr: str):
-    def handler(backend, value):
+    def handler(backend, data, value):
         from .pixel_sizes import number
         if attr in ('line_width', 'footprint_scale', 'border_width'):
             value = number(value, f'roads.{level_key}.{attr}', positive=attr != 'border_width')
-        roads = backend._style_data_mut().setdefault('roads', {})
-        roads.setdefault(road_level_style_key(roads, level_key), {})[attr] = value
+        roads = data.setdefault('roads', {})
+        roads.setdefault(road_level_style_key(roads, level_key, attr), {})[attr] = value
     return handler
 
 
@@ -1079,6 +1063,23 @@ class GuirBackend:
         if save_settings(values, self._settings_dir, self._settings["version"]):
             self._settings["values"] = values
 
+    def save_artwork_preferences(self, kind, preferences):
+        if self._theme_migration_aborted:
+            raise ValueError(self.theme_load_error or "\n".join(self.theme_migration_issues))
+        values = dict(self._settings['values'])
+        values['artwork_preferences'] = {**values.get('artwork_preferences', {}), kind: preferences}
+        if not save_settings(values, self._settings_dir, self._settings["version"]):
+            raise OSError(tr("gui.error.theme_save_failed", error=tr("gui.theme.error.write")))
+        self._settings["values"] = values
+
+    def artwork_preferences(self, kind):
+        preferences = copy.deepcopy(self._setting('artwork_preferences', {}).get(kind, {}))
+        if not self.source_file or preferences.get('sourceFile') != self.source_file:
+            if 'region' in preferences:
+                preferences['region'] = None
+            preferences.get('transitChanges', {}).pop('line_ids', None)
+        return preferences
+
     def set_setting(self, name: str, value) -> None:
         """立即写入任意持久化设置项。settings.json 无键白名单，未知键会原样保留。"""
         values = dict(self._settings.get("values", {}) or {})
@@ -1432,11 +1433,6 @@ class GuirBackend:
     def terrain(self) -> dict:
         """主窗口状态直接读取当前主题，不另外保存一套光照和模式。"""
         return terrain_ui_state(self.current_style_data().get("terrain", {}))
-
-    @terrain.setter
-    def terrain(self, state: dict) -> None:
-        data = self._style_data_mut()
-        data["terrain"] = resolve_terrain_config(data.get("terrain", {}), state)
 
     def _migrate_terrain_settings(self) -> None:
         state = self.terrain
@@ -3369,6 +3365,8 @@ class GuirBackend:
                         "presetUpdateVersion", "presetUpdateFromVersion"):
                 if key in existing:
                     record[key] = existing[key]
+            if not (record.get('legacyBase') or existing.get('base')) and source is None:
+                record['resetDefaults'] = existing.get('resetDefaults') or self.theme_data(identity)
         elif base_id:
             release = release_manifest()
             record["legacyBase"] = base_id
@@ -3433,39 +3431,63 @@ class GuirBackend:
         self.style_overrides[self.theme_stem] = Style(data).data
         return self.style_overrides[self.theme_stem]
 
+    def commit_current_theme(self, data: dict, name: str | None = None) -> bool:
+        current = self.current_style_data()
+        if name is None:
+            name = data['name']
+        if name == current.get('name') and data == current:
+            return False
+        identity = self.theme_stem if self.theme_stem in self.user_themes else None
+        if identity is None and name in (current.get('name'), self.theme_display()):
+            name = self.suggest_theme_name(name + " · " + tr("gui.theme.personal"))
+        self.save_personal_theme(data, identity=identity, base_id=None if identity else self.theme_stem, name=name)
+        return True
+
     def apply_style_override(self, field_key: str, value) -> None:
-        """把图层侧栏参数写入当前主题覆盖（供渲染与样式编辑器共用）。"""
+        if self.is_view_field(field_key):
+            self.apply_view_field(field_key, value)
+            return
+        data = self.current_style_data()
+        self.edit_style_field(data, field_key, value)
+        self.commit_current_theme(data)
+
+    def is_view_field(self, key):
+        return key in self._VIEW_FIELD_HANDLERS or key in _MAP_STATION_FIELDS
+
+    def apply_view_field(self, key, value):
+        if self.field_value(key) != value:
+            if key in _MAP_STATION_FIELDS:
+                from .transit_ui_schema import validate_option
+                option = _MAP_STATION_FIELDS[key]
+                self.set_map_transit_option(option, validate_option(station_merge_options({}), option, value))
+                return
+            self._VIEW_FIELD_HANDLERS[key](self, value)
+            self._schedule_settings_save()
+
+    def edit_style_field(self, data: dict, field_key: str, value) -> None:
+        """按控件单位更新尚未提交的主题副本。"""
         field_key = str(field_key or "").strip()
         if not field_key:
             return
         if field_key in {"satellite.quality", "satellite.preset", "satellite.intensity"}:
             from .satellite_filter import image_key
-            config = {**self.current_style_data().get("satellite", {}), field_key.split(".")[1]: value}
+            config = {**data.get("satellite", {}), field_key.split(".")[1]: value}
             image_key({"satellite": config})
-        current = self.field_value(field_key)
+        current = self.field_value(field_key, style_data=data)
         if current == value:
-            return
-        if field_key in _MAP_STATION_FIELDS:
-            from .transit_ui_schema import validate_option
-            option = _MAP_STATION_FIELDS[field_key]
-            self.set_map_transit_option(option, validate_option(station_merge_options({}), option, value))
             return
         if isinstance(current, str) and isinstance(value, str) and current.startswith("#") and value.startswith("#"):
             from .style import hex_to_rgba
             if hex_to_rgba(current) == hex_to_rgba(value):
                 return
-        handler = self._UI_FIELD_HANDLERS.get(field_key)
-        if handler is not None:
-            handler(self, value)
-            self._schedule_settings_save()
+        if handler := self._STYLE_FIELD_HANDLERS.get(field_key):
+            handler(self, data, value)
             return
-        data = self._style_data_mut()
         if field_key == "terrain.color":
             terrain = data.setdefault("terrain", {})
             colors = terrain.setdefault("elevation_colors", [{"threshold": 0, "color": value}])
             if colors:
                 min(colors, key=lambda stop: stop["threshold"])["color"] = value
-            self._schedule_settings_save()
             return
         path = _STYLE_FIELD_PATHS.get(field_key)
         if path is None:
@@ -3485,7 +3507,6 @@ class GuirBackend:
             except (TypeError, ValueError):
                 return
         node[path[-1]] = value
-        self._schedule_settings_save()
 
     def field_value(self, field_key: str, default=None, *, style_data=None):
         """返回功能区图层编辑器当前显示的实时值。"""
@@ -3508,12 +3529,6 @@ class GuirBackend:
             "terrain.sun": float(data.get("terrain", {}).get("hillshade", {}).get("azimuth", 315)),
             "road.names": self.road_names,
             "road.accurate_intersections": self.accurate_intersections,
-            # 旧的「普通道路 / 道路描边」已被等级分项取代、从面板撤下，这里只作
-            # 兼容保留：它们当初一把写进 main/primary/branch/... 各等级，读回就按
-            # 主干道取。（原先固定读 ``roads.secondary``，而 bright/warm_natural/dark/vintage
-            # 主题根本没有这个等级 → 面板显示的颜色和地图上画的长期对不上。）
-            "road.color": road_level_read(roads_now, "main", "fill", default),
-            "road.border": road_level_read(roads_now, "main", "border", default),
             "label.roads": self.road_names,
             "label.districts": self.district_names,
             "label.outline": bool(data.get(
@@ -3567,11 +3582,13 @@ class GuirBackend:
         identity = identity or self.theme_stem
         record = self.user_themes.get(identity)
         if record:
+            if 'resetDefaults' in record:
+                return copy.deepcopy(record['resetDefaults'])
             identity = record.get('legacyBase') or record.get('base') or identity
         return self.theme_defaults(identity)
 
     def theme_default_field_value(self, field_key: str, default=None, *, style_data=None):
-        """返回来源预设的默认值；独立主题使用其已保存内容。"""
+        """返回来源预设的默认值；独立主题使用首次编辑前的内容。"""
         if field_key in _MAP_STATION_FIELDS:
             return station_merge_options({})[_MAP_STATION_FIELDS[field_key]]
         node = self.theme_reset_defaults() if style_data is None else style_data
@@ -3760,16 +3777,13 @@ class GuirBackend:
 
     # 字段 → UI 状态的特殊处理器（不写入 style.data 的字段）
 
-    def _handler_terrain_mode(self, value) -> None:
-        data = self._style_data_mut()
+    def _handler_terrain_mode(self, data, value) -> None:
         data["terrain"] = resolve_terrain_config(data.get("terrain", {}), {"mode": value})
 
-    def _handler_terrain_shade(self, value) -> None:
-        data = self._style_data_mut()
+    def _handler_terrain_shade(self, data, value) -> None:
         data["terrain"] = resolve_terrain_config(data.get("terrain", {}), {"shade": value})
 
-    def _handler_terrain_sun(self, value) -> None:
-        data = self._style_data_mut()
+    def _handler_terrain_sun(self, data, value) -> None:
         data["terrain"] = resolve_terrain_config(data.get("terrain", {}), {"sun": value})
 
     def _handler_road_names(self, value) -> None:
@@ -3787,26 +3801,25 @@ class GuirBackend:
     def _handler_label_districts(self, value) -> None:
         self.district_names = bool(value)
 
-    def _handler_label_outline(self, value) -> None:
+    def _handler_label_outline(self, data, value) -> None:
         """兼容入口：``label.outline`` = 道路文字的描边开关。"""
-        self._handler_label_kind_outline("road", value)
+        self._handler_label_kind_outline(data, "road", value)
 
-    def _handler_procedural_border(self, value) -> None:
-        section = self._style_data_mut().setdefault("procedural_objects", {})
+    def _handler_procedural_border(self, data, value) -> None:
+        section = data.setdefault("procedural_objects", {})
         if not bool(value):
             section["border_width"] = 0
         elif not _width_enabled(section.get("border_width", 0)):
-            width = self.theme_defaults().get("procedural_objects", {}).get("border_width", 0.2)
+            width = self.theme_reset_defaults().get("procedural_objects", {}).get("border_width", 0.2)
             section["border_width"] = copy.deepcopy(width) if _width_enabled(width) else 0.2
 
-    def _handler_label_kind_outline(self, kind: str, value) -> None:
+    def _handler_label_kind_outline(self, data, kind: str, value) -> None:
         """按文字类别开关描边。
 
         描边在主题里不是一个 bool，而是 ``stroke_width``（0 = 关）；
         所以这里沿用原道路开关的写法：打开时补一个 2，关掉时置 0，
         已配过更粗的描边就原样留着。
         """
-        data = self._style_data_mut()
         section = data.setdefault("labels", {}).setdefault(str(kind), {})
         if bool(value):
             section["stroke_width"] = section.get("stroke_width") or 2
@@ -3822,16 +3835,16 @@ class GuirBackend:
     def _handler_road_game_names(self, value) -> None:
         self.road_game_names = bool(value)
 
-    def _handler_poi_density(self, value) -> None:
+    def _handler_poi_density(self, data, value) -> None:
         value = str(value)
         self.poi_density = value if value in POI_DENSITY_PRESETS else "auto"
         grid, count = poi_density_params(self.poi_density)
-        data = self._style_data_mut().setdefault("poi_icons", {})
+        data = data.setdefault("poi_icons", {})
         data["grid_size"] = grid
         data["max_per_cell"] = count
 
-    def _handler_poi_set(self, value) -> None:
-        cfg = self._style_data_mut().setdefault("poi_icons", {})
+    def _handler_poi_set(self, data, value) -> None:
+        cfg = data.setdefault("poi_icons", {})
         cfg["icons_dir"] = "cn_icons"
         cfg["appearance"] = "dark" if value == "modern-dark" else "light"
 
@@ -3847,96 +3860,60 @@ class GuirBackend:
     def _handler_watermark_text(self, value) -> None:
         self.watermark_text = str(value)
 
-    def _handler_watermark_position(self, value) -> None:
-        data = self._style_data_mut()
+    def _handler_watermark_position(self, data, value) -> None:
         wm = data.setdefault("watermark", {})
         wm["position"] = _WATERMARK_POS.get(str(value), str(value))
 
-    def _handler_watermark_opacity(self, value) -> None:
-        data = self._style_data_mut()
+    def _handler_watermark_opacity(self, data, value) -> None:
         wm = data.setdefault("watermark", {})
         try:
             wm["opacity"] = max(0.0, min(100.0, float(value))) / 100.0
         except (TypeError, ValueError):
             return
 
-    def _handler_transport_stations(self, value) -> None:
-        data = self._style_data_mut()
+    def _handler_transport_stations(self, data, value) -> None:
         st = data.setdefault("transports", {}).setdefault("station", {})
         st["enabled"] = bool(value)
 
     def _handler_transport_names(self, value) -> None:
         self.transport_names = bool(value)
 
-    def _handler_transport_width(self, value) -> None:
+    def _handler_transport_width(self, data, value) -> None:
         from .pixel_sizes import number
-        self._style_data_mut().setdefault("transports", {})["width"] = number(value, 'transports.width')
+        data.setdefault("transports", {})["width"] = number(value, 'transports.width')
 
-    def _handler_building_scheme(self, value) -> None:
-        mode = str(value)
-        data = self._style_data_mut()
-        b = data.setdefault("buildings", {})
-        if mode == "original":
-            b["color_mode"] = "poi"
-            return
-        color = {"light": "#D8D2C6", "dark": "#5A5F66"}.get(mode)
-        if color is not None:
-            b["color_mode"] = "uniform"
-            b["default"] = color
+    _VIEW_FIELD_HANDLERS = {
+        "road.names": _handler_road_names,
+        "road.accurate_intersections": _handler_accurate_intersections,
+        "label.roads": _handler_label_roads,
+        "label.districts": _handler_label_districts,
+        "poi.names": _handler_poi_names,
+        "poi.game_names": _handler_poi_game_names,
+        "road.game_names": _handler_road_game_names,
+        "poi.merge": _handler_poi_merge,
+        "poi.distance": _handler_poi_distance,
+        "watermark.text": _handler_watermark_text,
+        "transport.names": _handler_transport_names,
+    }
 
-    def _handler_building_color(self, value) -> None:
-        data = self._style_data_mut()
-        buildings = data.setdefault("buildings", {})
-        buildings["color_mode"] = "uniform"
-        buildings["default"] = str(value)
-
-    def _handler_road_color(self, value) -> None:
-        roads = self._style_data_mut().setdefault("roads", {})
-        for key in ("main", "primary", "road", "branch", "tertiary",
-                    "secondary", "special", "beautification", "pedestrian"):
-            if key in roads or key in ("primary", "tertiary", "secondary"):
-                roads.setdefault(key, {})["fill"] = str(value)
-
-    def _handler_road_border(self, value) -> None:
-        roads = self._style_data_mut().setdefault("roads", {})
-        for key, config in roads.items():
-            if isinstance(config, dict) and key not in ("tunnel", "bridge"):
-                config["border"] = str(value)
-
-    _UI_FIELD_HANDLERS = {
+    _STYLE_FIELD_HANDLERS = {
         "terrain.mode": _handler_terrain_mode,
         "terrain.shade": _handler_terrain_shade,
         "terrain.sun": _handler_terrain_sun,
-        "road.names": _handler_road_names,
-        "road.accurate_intersections": _handler_accurate_intersections,
-        "road.color": _handler_road_color,
-        "road.border": _handler_road_border,
         # 只能引用**模块级**名字：类体里的推导式看不到类体自己的作用域。
         **{f"road.level.{level}.{attr}": _road_level_handler(level, attr)
            for level in _ROAD_LEVEL_ENUM
            for attr in ("fill", "border", "line_width", "footprint_scale", "border_width")},
-        "label.roads": _handler_label_roads,
-        "label.districts": _handler_label_districts,
         "label.outline": _handler_label_outline,
         "procedural_objects.border": _handler_procedural_border,
         # 各类文字的描边开关（handler 优先于 _STYLE_FIELD_PATHS，见 apply_style_override）。
         # 注意这里**不能**写 lambda 捕获 self：类体作用域对嵌套函数不可见，
-        # 所以用模块级工厂生成 (self, value) 形态的处理器。
         **{f"label.outline.{kind}": _label_kind_outline_handler(kind)
            for kind in ("road", "district", "building", "park", "stop")},
-        "poi.names": _handler_poi_names,
-        "poi.game_names": _handler_poi_game_names,
-        "road.game_names": _handler_road_game_names,
         "poi.set": _handler_poi_set,
         "poi.density": _handler_poi_density,
-        "poi.merge": _handler_poi_merge,
-        "poi.distance": _handler_poi_distance,
-        "watermark.text": _handler_watermark_text,
         "watermark.position": _handler_watermark_position,
         "watermark.opacity": _handler_watermark_opacity,
         "transport.stations": _handler_transport_stations,
-        "transport.names": _handler_transport_names,
         "transport.width": _handler_transport_width,
-        "building.scheme": _handler_building_scheme,
-        "building.color": _handler_building_color,
     }

@@ -9,7 +9,16 @@ internal sealed class ElementScaleInput : StackPanel
 {
     internal NumberBox Input { get; }
     private double _edge;
-    internal double ElementScale => double.TryParse(Input.Text, out var value) ? value / 100 : double.NaN;
+    internal double ElementScale
+    {
+        get
+        {
+            // An unopened canvas tab has a value but no NumberBox text presenter yet.
+            if (string.IsNullOrEmpty(Input.Text) && Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChildrenCount(Input) == 0)
+                return Input.Value / 100;
+            return double.TryParse(Input.Text, out var value) ? value / 100 : double.NaN;
+        }
+    }
     internal bool IsValid => double.IsFinite(ElementScale) && ElementScale > 0;
 
     internal ElementScaleInput(NumberBox edge, double scale, bool compact = false)

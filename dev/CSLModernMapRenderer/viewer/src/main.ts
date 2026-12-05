@@ -76,7 +76,7 @@ type SceneManifest = { performanceDiagnostics?: boolean; schemaVersion: number; 
     builtArea?: SurfaceDistanceSpec & { url: string; color?: string; bufferMeters?: number; edgeMeters?: number };
   };
   layers: Record<string, boolean>; renderStack?: string[]; theme: FullTheme };
-type PreviewCommand = { type: string; sceneId?: string; revision?: number; manifestUrl?: string; preserveArtwork?: boolean;
+type PreviewCommand = { type: string; inspectorSession?: number; sceneId?: string; revision?: number; manifestUrl?: string; preserveArtwork?: boolean;
   artwork?: ArtworkDelivery; documentEpoch?: number; artworkRevision?: number;
   observation?: {scale?: number; x?: number; y?: number};
   tool?: ArtworkTool; action?: ArtworkObserveAction;
@@ -1516,12 +1516,13 @@ function setFeatureHighlight(sourceId: string, feature: any | null): void {
   }]} : {type: 'FeatureCollection', features: []};
   source.setData(data as any);
 }
-function clearInspectorSelection(report = true): void {
+let inspectorSession = 0;
+function clearInspectorSelection(report = true, artwork?: ArtworkPick): void {
   if (!inspectorSelectionId && !report) return;
   inspectorSelectionId = '';
   inspectorSelectedFeature = null;
   setInspectorHighlight(null);
-  if (report) postEvent('objectSelectionCleared');
+  if (report) postEvent('objectSelectionCleared', {origin: 'user', inspectorSession, ...artwork});
 }
 function restoreInspectorSelection(selection: any): void {
   if (!selection) return;
@@ -1569,7 +1570,7 @@ function locateGeometry(geometry: GeoJSON.Geometry): void {
 }
 function pickObjectAt(point: {x: number; y: number}, artwork?: ArtworkPick): void {
   const feature = featureAt(point);
-  if (feature) inspectFeature(feature, artwork); else clearInspectorSelection();
+  if (feature) inspectFeature(feature, artwork); else clearInspectorSelection(true, artwork);
   if (artwork || artworkView.active || navigation.simulation.active) return;
   previewControls.inspectTransit(feature?.properties);
 }
@@ -1584,6 +1585,7 @@ function inspectFeature(feature: any, artwork?: ArtworkPick): void {
   inspectorSelectedFeature = original;
   setInspectorHighlight(original);
   postEvent('objectSelected', {
+    inspectorSession,
     objectType: descriptor.objectType,
     styleLayer: descriptor.styleLayer,
     featureId,
@@ -2668,7 +2670,7 @@ async function dispatch(command: PreviewCommand): Promise<void> {
   if (command.type !== 'loadScene' && artworkView.active &&
       !['setUiAppearance', 'setLanguage', 'setPreviewQuality', 'showHint', 'setPreviewUiState',
         'applyTheme', 'applyRoadTheme', 'setLayerVisibility', 'setRoadVisibility', 'setOutputRotation', 'setContextMode',
-        'beginSelection', 'clearSelection', 'setSelection', 'clearObjectSelection', 'restoreObjectSelection',
+        'beginSelection', 'clearSelection', 'setSelection', 'setInspectorSession', 'clearObjectSelection', 'restoreObjectSelection',
         'locateObject', 'selectCatalogBuilding', 'setBuildingHighlight', 'showMapInteractionGuide'].includes(command.type)) artworkView.leave();
   if (['setZoomPreset', 'fitBounds', 'fitGeoBounds',
     'focusGeoBounds', 'beginSelection', 'locateObject', 'selectCatalogBuilding'].includes(command.type)) navigation.simulation.stop();
@@ -2720,7 +2722,8 @@ async function dispatch(command: PreviewCommand): Promise<void> {
     case 'beginSelection': artworkView.flushViewport(); preview3d.suspendSelection(); selectionMode = true; map.getCanvas().style.cursor = 'crosshair'; document.body.classList.add('selecting'); break;
     case 'clearSelection': clearWorldSelection(); break;
     case 'setSelection': selectedWorldBounds = command.worldBounds ?? null; drawWorldSelection(); break;
-    case 'clearObjectSelection': clearInspectorSelection(); break;
+    case 'setInspectorSession': inspectorSession = command.inspectorSession!; break;
+    case 'clearObjectSelection': clearInspectorSelection(false); break;
     case 'restoreObjectSelection': restoreInspectorSelection(command.selection); break;
     case 'selectCatalogBuilding':
       restoreInspectorSelection(command.selection);

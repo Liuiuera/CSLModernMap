@@ -48,7 +48,7 @@ public sealed partial class MainWindow
             panel.Selected = id =>
             {
                 if (id is { } value) _ = RunAsync(() => SelectBuildingAsync(value));
-                else { SendViewer(new { type = "clearObjectSelection" }); ShowInspectorHome(); }
+                else ClearInspectorObject();
             };
             panel.CategoryChanged = category => _ = RunAsync(() => HighlightBuildingsAsync(category));
             _buildingNamesDelay = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
@@ -70,7 +70,7 @@ public sealed partial class MainWindow
             if (_inspectorSelection is { } selection)
             {
                 SyncBuildingList(selection);
-                if (_objectInspector is { } inspector) panel.ShowDetails(inspector.Model, selection);
+                if (_inspectorModel is { } model) panel.ShowDetails(model, selection);
             }
         }
         finally

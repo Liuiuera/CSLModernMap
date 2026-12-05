@@ -3428,7 +3428,7 @@ Stadtkarten, ÖPNV-Karten und Metropläne.
     <comment>ThemeEditorDialog.Fields.cs:82</comment>
   </data>
   <data name="ThemeEditorDialog_Fields_PageDescription_7245F659EA" xml:space="preserve">
-    <value>Änderungen an einer Vorlage werden als persönliches Motiv gespeichert. Persönliche Motive werden aktualisiert. Export speichert eine separate YAML-Datei.</value>
+    <value>Änderungen am Thema werden automatisch gespeichert. Beim Bearbeiten einer integrierten Vorlage entsteht ein persönliches Thema. Das aktuelle Thema lässt sich als YAML exportieren.</value>
     <comment>ThemeEditorDialog.Fields.cs:85</comment>
   </data>
   <data name="ThemeEditorDialog_Fields_PageDescription_8714276423" xml:space="preserve">
@@ -4769,4 +4769,11 @@ Stadtkarten, ÖPNV-Karten und Metropläne.
   <data name="MapDisplay_Failed" xml:space="preserve"><value>Die Karte konnte nicht geladen werden.</value></data>
   <data name="MapDisplay_OutOfMemory" xml:space="preserve"><value>Zum Anzeigen der Karte war nicht genug Speicher verfügbar.</value></data>
   <data name="MapDisplay_MemoryAdvice" xml:space="preserve"><value>Das Spiel läuft möglicherweise noch, der Spielstand ist groß oder der verfügbare Speicher ist knapp. Speichere und beende das Spiel, schließe andere speicherintensive Programme und versuche es erneut.</value></data>
+  <data name="InspectorObjectHeading.Text" xml:space="preserve"><value>Ausgewähltes Objekt</value></data>
+  <data name="Inspector_Category" xml:space="preserve"><value>Objekte dieses Typs</value></data>
+  <data name="Inspector_NoObject" xml:space="preserve"><value>Kein Objekt ausgewählt</value></data>
+  <data name="Inspector_NoCategory" xml:space="preserve"><value>Keine Kategorie ausgewählt</value></data>
+  <data name="Inspector_PersonalTheme" xml:space="preserve"><value>Persönliches Design</value></data>
+  <data name="Inspector_CityDraft" xml:space="preserve"><value>Stadtentwurf</value></data>
+  <data name="Inspector_TransitDraft" xml:space="preserve"><value>Verkehrsentwurf</value></data>
 </root>

@@ -15,30 +15,16 @@ internal sealed partial class ThemeEditorDialog
         foreach (var (key, value) in buildings)
             if (key != "category_colors" && value is not null && !Hidden(["buildings", key]))
                 BuildNode(value, ["buildings", key], _fieldsPanel);
-        if (buildings["category_colors"] is not JsonObject colors) return;
         _fieldsPanel.Children.Add(new TextBlock { Text = Label(["buildings", "category_colors"]),
             FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
-        _fieldsPanel.Children.Add(new TextBlock { Text = UiLanguage.Text("BuildingCategory_Help"),
-            TextWrapping = TextWrapping.Wrap, FontSize = 12 });
-        var table = new Grid { ColumnSpacing = 12, RowSpacing = 8 };
-        table.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        table.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        table.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(2, GridUnitType.Star) });
-        foreach (var (category, value) in colors)
+        _fieldsPanel.Children.Add(new TextBlock { Text = UiLanguage.Text("BuildingCategory_Help"), TextWrapping = TextWrapping.Wrap, FontSize = 12 });
+        foreach (var group in Categories.EnumerateObject().Where(g => g.Name.StartsWith("buildings.")))
         {
-            if (value is not JsonObject row) continue;
-            string[] path = ["buildings", "category_colors", category];
-            int index = table.RowDefinitions.Count;
-            table.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-            var label = new TextBlock { Text = Label(path), TextWrapping = TextWrapping.Wrap,
-                VerticalAlignment = VerticalAlignment.Center };
-            var enabled = MakeField(row["enabled"]!, [.. path, "enabled"]);
-            var color = MakeField(row["color"]!, [.. path, "color"], showLabel: false);
-            Grid.SetRow(label, index); table.Children.Add(label);
-            Grid.SetRow(enabled, index); Grid.SetColumn(enabled, 1); table.Children.Add(enabled);
-            Grid.SetRow(color, index); Grid.SetColumn(color, 2); table.Children.Add(color);
+            var button = new Button { Content = group.Value.GetProperty("label").GetString(), HorizontalAlignment = HorizontalAlignment.Stretch,
+                HorizontalContentAlignment = HorizontalAlignment.Left };
+            button.Click += (_, _) => SelectCategoryPath(group.Name);
+            _fieldsPanel.Children.Add(button);
         }
-        _fieldsPanel.Children.Add(table);
     }
 
     private void BuildBasicPage()
@@ -54,96 +40,69 @@ internal sealed partial class ThemeEditorDialog
         if (roads["opacity"] is { } opacity)
             _fieldsPanel.Children.Add(SliderField(opacity, ["roads", "opacity"], Label(["roads", "opacity"])));
         _fieldsPanel.Children.Add(new TextBlock { Text = UiLanguage.Text("ThemeEditorDialog_Pages_BuildRoadsPage_3001DE3658"), FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
-        var table = new Grid { ColumnSpacing = 8, RowSpacing = 6 };
-        foreach (var width in new[] { new GridLength(76), new GridLength(1, GridUnitType.Star), new GridLength(1, GridUnitType.Star), new GridLength(95) })
-            table.ColumnDefinitions.Add(new ColumnDefinition { Width = width });
-        table.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        var headers = new[] { UiLanguage.Text("ThemeEditorDialog_Pages_BuildRoadsPage_FBE666F1E0"), UiLanguage.Text("ThemeEditorDialog_Pages_BuildRoadsPage_05FB7CBA47"), UiLanguage.Text("ThemeEditorDialog_Pages_BuildRoadsPage_ADCB808036"), UiLanguage.Text("ThemeEditorDialog_Pages_BuildRoadsPage_1D68EDF7EB") };
-        for (var c = 0; c < 4; c++) { var header = new TextBlock { Text = headers[c], FontSize = 12, TextWrapping = TextWrapping.Wrap }; Grid.SetColumn(header, c); table.Children.Add(header); }
-        var borderFields = new StackPanel { Spacing = 10 };
-        var rowIndex = 0;
-        foreach (var (key, title) in RoadLevels)
+        var shown = new HashSet<string>();
+        foreach (var group in Categories.EnumerateObject().Where(g => g.Name.StartsWith("roads.")))
         {
-            if (roads[key] is not JsonObject cfg) continue;
-            var row = ++rowIndex; table.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-            var name = new StackPanel { Spacing = 5 };
-            name.Children.Add(new TextBlock { Text = title, FontSize = 14 });
-            var line = RoadLine(key, 40); name.Children.Add(line);
-            var choose = new Button { Content = name, Padding = new Thickness(0, 7, 0, 7), HorizontalContentAlignment = HorizontalAlignment.Left,
-                Style = (Style)Application.Current.Resources["SubtleButtonStyle"] };
-            Name(choose, UiLanguage.Text("ThemeEditorDialog_Pages_BuildRoadsPage_13D61FEA9F") + title); choose.Click += (_, _) => { _selectedRoad = key; UpdateSamples(); };
-            Grid.SetRow(choose, row); table.Children.Add(choose);
-            for (var c = 1; c < 4; c++)
+            var title = group.Value.GetProperty("label").GetString()!;
+            var name = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+            name.Children.Add(RoadLine(group.Name.Split('.')[1], 34));
+            name.Children.Add(new TextBlock { Text = title, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
+            var choose = new Button { Content = name, Style = (Style)Application.Current.Resources["SubtleButtonStyle"] };
+            choose.Click += (_, _) => SelectCategoryPath(group.Name);
+            _fieldsPanel.Children.Add(choose);
+            var fields = group.Value.GetProperty("fields").EnumerateObject();
+            var commonScope = ThemeFieldRow.CommonScope(fields.Select(entry => entry.Value));
+            if (commonScope is not null && commonScope != title)
+                _fieldsPanel.Children.Add(new TextBlock { Text = commonScope, FontSize = 12, TextWrapping = TextWrapping.Wrap, Opacity = .72 });
+            foreach (var entry in fields)
             {
-                var attr = c == 1 ? "fill" : c == 2 ? "border" : "line_width";
-                FrameworkElement control = cfg[attr] is { } value ? MakeField(value, ["roads", key, attr], title + headers[c], showLabel: false)
-                    : new TextBlock { Text = UiLanguage.Text("ThemeEditorDialog_Pages_BuildRoadsPage_80A57E03F0"), FontSize = 12, TextWrapping = TextWrapping.Wrap };
-                control.VerticalAlignment = VerticalAlignment.Center; Grid.SetRow(control, row); Grid.SetColumn(control, c); table.Children.Add(control);
+                var field = entry.Value;
+                var key = field.GetProperty("path").GetString()!;
+                if (!shown.Add(key)) continue;
+                var path = key.Split('.');
+                var value = Node(path) ?? JsonNode.Parse(field.GetProperty("value").GetRawText())!;
+                _fieldsPanel.Children.Add(MakeField(value, path, metadata: field, showScope: commonScope is null));
             }
-            if (cfg["border_width"] is { } border) borderFields.Children.Add(MakeField(border, ["roads", key, "border_width"], title + UiLanguage.Text("ThemeEditorDialog_Pages_BuildRoadsPage_C0AA8919A8")));
-            foreach (var (extra, value) in cfg.Where(pair => pair.Key is not "fill" and not "border" and not "line_width" and not "border_width"))
-                if (value is not null)
-                    BuildNode(value, ["roads", key, extra], borderFields);
         }
-        _fieldsPanel.Children.Add(table);
-        _fieldsPanel.Children.Add(new TextBlock { Text = UiLanguage.Text("ThemeEditorDialog_Pages_BuildRoadsPage_512DF348F2"), FontSize = 12, TextWrapping = TextWrapping.Wrap, Opacity = .8 });
-        AddGroup(UiLanguage.Text("ThemeEditorDialog_Pages_BuildRoadsPage_593A6AFD98"), borderFields, _fieldsPanel, "roads.border_width");
-        var elevated = new StackPanel { Spacing = 10 }; var extras = new StackPanel { Spacing = 10 };
         foreach (var (key, value) in roads)
         {
-            if (value is null || key is "opacity" || RoadLevels.Any(level => level.Key == key)) continue;
-            var target = key.Contains("elevated") || key.Contains("tunnel") || key is "bridge" or "tunnel" ? elevated : extras;
-            if (value is JsonObject obj) { var content = new StackPanel { Spacing = 8 }; BuildNode(obj, ["roads", key], content); AddGroup(Label(["roads", key]), content, target, "roads." + key); }
-            else BuildNode(value, ["roads", key], target);
+            if (value is null || key == "opacity") continue;
+            if (value is not JsonObject group) { BuildNode(value, ["roads", key], _fieldsPanel); continue; }
+            var extras = new StackPanel { Spacing = 8 };
+            foreach (var (attr, child) in group)
+                if (child is not null && !shown.Contains($"roads.{key}.{attr}"))
+                    BuildNode(child, ["roads", key, attr], extras);
+            AddGroup(Label(["roads", key]), extras, _fieldsPanel, "roads." + key);
         }
-        AddGroup(UiLanguage.Text("ThemeEditorDialog_Pages_BuildRoadsPage_C2AE96D4A6"), elevated, _fieldsPanel, "roads.elevated"); AddGroup(UiLanguage.Text("ThemeEditorDialog_Pages_BuildRoadsPage_A646E3934A"), extras, _fieldsPanel, "roads.extras");
     }
     private FrameworkElement RoadLine(string level, double width)
     {
         var line = new Border { Width = width, CornerRadius = new CornerRadius(1), HorizontalAlignment = HorizontalAlignment.Left };
-        void Update()
-        {
-            if (_working["roads"]?[level] is not JsonObject cfg) return;
-            line.Opacity = Numeric(_working["roads"]!["opacity"]!);
-            if (cfg["fill"] is { } fill) line.Background = BrushFor(fill.GetValue<string>());
-            if (cfg["border"] is { } border) line.BorderBrush = BrushFor(border.GetValue<string>());
-            var borderWidth = cfg["border_width"] is { } bw ? SizeAt(bw, _elementScale) : 1;
-            line.Height = Numeric(cfg["line_width"]!) * _elementScale + borderWidth;
-            line.BorderThickness = new Thickness(borderWidth / 2);
-        }
+        void Update() => UpdateRoadSample(level, line);
         _sampleUpdates.Add(Update); Update(); return line;
     }
+
+    private double UpdateRoadSample(string level, Border line)
+    {
+        if (!Categories.TryGetProperty("roads." + level, out var category)) return 0;
+        JsonNode Value(string key)
+        {
+            var field = category.GetProperty("fields").GetProperty(key);
+            return Node(field.GetProperty("path").GetString()!.Split('.')) ?? JsonNode.Parse(field.GetProperty("value").GetRawText())!;
+        }
+        line.Opacity = Numeric(_working["roads"]!["opacity"]!);
+        line.Background = BrushFor(Value("fill").GetValue<string>());
+        line.BorderBrush = BrushFor(Value("border").GetValue<string>());
+        var borderWidth = SizeAt(Value("border_width"), _elementScale);
+        var width = SizeAt(Value("line_width"), _elementScale);
+        line.Height = width + borderWidth; line.BorderThickness = new Thickness(borderWidth / 2);
+        return width;
+    }
+
     private static double SizeAt(JsonNode value, double scale) => Numeric(value) * scale;
     private static double Numeric(JsonNode value) => value.AsValue().TryGetValue<double>(out var number) ? number : value.GetValue<long>();
     private FrameworkElement SliderField(JsonNode value, string[] path, string title)
-    {
-        var panel = new StackPanel { Spacing = 5 }; panel.Children.Add(new TextBlock { Text = title });
-        var field = Field(path);
-        var slider = new Slider { Minimum = field is { } f ? f.GetProperty("low").GetDouble() : 0,
-            Maximum = field is { } h ? h.GetProperty("high").GetDouble() : 5,
-            StepFrequency = field is { } s ? s.GetProperty("step").GetDouble() : .01, Value = Numeric(value), MinWidth = 0 };
-        var exact = MakeField(value, path, title, showLabel: false); exact.Width = 80;
-        Name(slider, title, string.Join('.', path) + ".slider");
-        var row = new Grid { ColumnSpacing = 12 }; row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) }); row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        row.Children.Add(slider); Grid.SetColumn(exact, 1); row.Children.Add(exact); panel.Children.Add(row);
-        var syncing = false;
-        var dragging = false; var recorded = false;
-        slider.AddHandler(UIElement.PointerPressedEvent, new Microsoft.UI.Xaml.Input.PointerEventHandler((_, _) =>
-        { dragging = true; recorded = false; }), true);
-        void EndDrag(object sender, Microsoft.UI.Xaml.Input.PointerRoutedEventArgs args) => dragging = false;
-        slider.AddHandler(UIElement.PointerReleasedEvent, new Microsoft.UI.Xaml.Input.PointerEventHandler(EndDrag), true);
-        slider.AddHandler(UIElement.PointerCanceledEvent, new Microsoft.UI.Xaml.Input.PointerEventHandler(EndDrag), true);
-        slider.AddHandler(UIElement.PointerCaptureLostEvent, new Microsoft.UI.Xaml.Input.PointerEventHandler(EndDrag), true);
-        slider.ValueChanged += (_, _) => {
-            if (syncing) return;
-            ChangeValue(path, JsonValue.Create(slider.Value), recordHistory: !dragging || !recorded);
-            recorded = true;
-        };
-        _sampleUpdates.Add(() => { syncing = true; slider.Value = Numeric(Node(path)!); syncing = false;
-            if (exact is StackPanel stack && stack.Children.OfType<NumberBox>().FirstOrDefault() is { } box && box.Value != slider.Value)
-            { var building = _building; _building = true; box.Value = slider.Value; _building = building; } });
-        return panel;
-    }
+        => MakeField(value, path, title, slider: true);
     private void BuildTerrainPage()
     {
         var terrain = _working["terrain"]!.AsObject();
@@ -212,7 +171,9 @@ internal sealed partial class ThemeEditorDialog
         add.Click += async (_, _) =>
         {
             if (!FlushInputs()) return;
-            var height = new TextBox { Header = UiLanguage.Text("ThemeEditorDialog_Pages_BuildRamp_81BE47F750") }; var hex = new TextBox { Header = UiLanguage.Text("ThemeEditorDialog_Pages_BuildRamp_AA2CA3DEE7") };
+            var height = new TextBox { Header = UiLanguage.Text("ThemeEditorDialog_Pages_BuildRamp_81BE47F750") }; string? color = null;
+            var generation = _fieldGeneration;
+            var hex = NewColorInput(path, value => color = value);
             var body = new StackPanel { Spacing = 8 }; var message = new TextBlock { TextWrapping = TextWrapping.Wrap }; body.Children.Add(height); body.Children.Add(hex); body.Children.Add(message);
             var dialog = new ContentDialog { XamlRoot = DialogRoot, Title = UiLanguage.Text("ThemeEditorDialog_Pages_BuildRamp_6F12F4E988"), Content = body, PrimaryButtonText = UiLanguage.Text("ThemeEditorDialog_Pages_BuildRamp_7A8A11EAD5"), CloseButtonText = UiLanguage.Text("ThemeEditorDialog_Pages_BuildRamp_2CD0F3BE87") };
             double threshold = 0;
@@ -220,10 +181,10 @@ internal sealed partial class ThemeEditorDialog
             var low = thresholdField is { } lo ? lo.GetProperty("low").GetDouble() : -12000;
             var high = thresholdField is { } hi ? hi.GetProperty("high").GetDouble() : 12000;
             dialog.PrimaryButtonClick += (_, args) =>
-            { if (!double.TryParse(height.Text, out threshold) || !double.IsFinite(threshold) || threshold < low || threshold > high || !HexColor.IsMatch(hex.Text))
+            { hex.Flush(); if (!double.TryParse(height.Text, out threshold) || !double.IsFinite(threshold) || threshold < low || threshold > high || !hex.IsValid)
                 { message.Text = UiLanguage.Format("ThemeEditorDialog_Pages_BuildRamp_C217CD91ED", low, high); args.Cancel = true; } };
-            if (await dialog.ShowAsync() == ContentDialogResult.Primary)
-            { var next = (JsonArray)Node(path)!.DeepClone(); next.Add(new JsonObject { ["threshold"] = threshold, ["color"] = hex.Text }); Change(path, next); RebuildFields(); }
+            if (await dialog.ShowAsync() == ContentDialogResult.Primary && generation == _fieldGeneration && !_invalidated)
+            { var next = (JsonArray)Node(path)!.DeepClone(); next.Add(new JsonObject { ["threshold"] = threshold, ["color"] = color }); Change(path, next); RebuildFields(); }
         };
         panel.Children.Add(add);
     }
@@ -241,7 +202,11 @@ internal sealed partial class ThemeEditorDialog
             button.Click += (_, _) => {
                 if (!FlushInputs()) { button.IsChecked = key == _labelType; return; }
                 _labelType = key; RebuildFields();
-                if (IsEmbedded) CloseupRequested?.Invoke(this, EventArgs.Empty);
+                if (IsEmbedded)
+                {
+                    CategorySelected?.Invoke(this, EventArgs.Empty);
+                    CloseupRequested?.Invoke(this, EventArgs.Empty);
+                }
             };
             Grid.SetColumn(button, i); objects.Children.Add(button);
         }
@@ -301,9 +266,7 @@ internal sealed partial class ThemeEditorDialog
                 _fieldsPanel.Children.Add(new TextBlock { Text = UiLanguage.Text("ThemeEditorDialog_Pages_BuildOtherPage_6A57028967") });
                 foreach (var (entry, enabled) in content)
                 {
-                    if (enabled is JsonValue v && v.TryGetValue<bool>(out var on))
-                    { var check = new CheckBox { Content = Label(["watermark", "content", entry]), IsChecked = on }; Name(check, check.Content.ToString()!, "watermark.content." + entry); check.Click += (_, _) => Change(["watermark", "content", entry], JsonValue.Create(check.IsChecked == true)); _fieldsPanel.Children.Add(check); }
-                    else if (enabled is not null) BuildNode(enabled, ["watermark", "content", entry], _fieldsPanel);
+                    if (enabled is not null) BuildNode(enabled, ["watermark", "content", entry], _fieldsPanel);
                 }
             }
             else if (value is JsonObject obj) BuildNode(obj, [_section, key], _fieldsPanel);

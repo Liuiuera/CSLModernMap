@@ -3428,7 +3428,7 @@ Shaoyao Shaoxian Cao Codex</value>
     <comment>ThemeEditorDialog.Fields.cs:82</comment>
   </data>
   <data name="ThemeEditorDialog_Fields_PageDescription_7245F659EA" xml:space="preserve">
-    <value>Saving preset edits creates a personal theme; saving a personal theme updates it. Export saves a separate YAML file.</value>
+    <value>Theme edits are saved automatically. Editing a built-in preset creates a personal theme. You can export the current theme as YAML.</value>
     <comment>ThemeEditorDialog.Fields.cs:85</comment>
   </data>
   <data name="ThemeEditorDialog_Fields_PageDescription_8714276423" xml:space="preserve">
@@ -4844,4 +4844,11 @@ Do you want to save your current changes?</value></data>
   <data name="MapDisplay_Failed" xml:space="preserve"><value>The map could not load.</value></data>
   <data name="MapDisplay_OutOfMemory" xml:space="preserve"><value>There was not enough memory to display the map.</value></data>
   <data name="MapDisplay_MemoryAdvice" xml:space="preserve"><value>The game may still be running, the city save may be large, or your computer may be low on available memory. Save and exit the game, close other apps that use a lot of memory, and try again.</value></data>
+  <data name="InspectorObjectHeading.Text" xml:space="preserve"><value>Selected object</value></data>
+  <data name="Inspector_Category" xml:space="preserve"><value>Objects of this type</value></data>
+  <data name="Inspector_NoObject" xml:space="preserve"><value>No object selected</value></data>
+  <data name="Inspector_NoCategory" xml:space="preserve"><value>No category selected</value></data>
+  <data name="Inspector_PersonalTheme" xml:space="preserve"><value>Personal theme</value></data>
+  <data name="Inspector_CityDraft" xml:space="preserve"><value>City draft</value></data>
+  <data name="Inspector_TransitDraft" xml:space="preserve"><value>Transit draft</value></data>
 </root>

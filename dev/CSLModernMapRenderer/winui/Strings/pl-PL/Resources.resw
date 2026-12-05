@@ -3428,7 +3428,7 @@ Mapy miast, mapy transportu publicznego i schematy metra.
     <comment>ThemeEditorDialog.Fields.cs:82</comment>
   </data>
   <data name="ThemeEditorDialog_Fields_PageDescription_7245F659EA" xml:space="preserve">
-    <value>Zapis zmian ustawienia wstępnego tworzy motyw osobisty; zapis motywu osobistego aktualizuje go. Eksport zapisuje osobny plik YAML.</value>
+    <value>Zmiany motywu są zapisywane automatycznie. Edycja wbudowanego motywu tworzy motyw osobisty. Bieżący motyw można wyeksportować do pliku YAML.</value>
     <comment>ThemeEditorDialog.Fields.cs:85</comment>
   </data>
   <data name="ThemeEditorDialog_Fields_PageDescription_8714276423" xml:space="preserve">
@@ -4769,4 +4769,11 @@ Mapy miast, mapy transportu publicznego i schematy metra.
   <data name="MapDisplay_Failed" xml:space="preserve"><value>Nie udało się wczytać mapy.</value></data>
   <data name="MapDisplay_OutOfMemory" xml:space="preserve"><value>Za mało pamięci, aby wyświetlić mapę.</value></data>
   <data name="MapDisplay_MemoryAdvice" xml:space="preserve"><value>Gra może nadal działać, zapis miasta może być duży lub komputer może mieć mało dostępnej pamięci. Zapisz i zamknij grę, zamknij inne aplikacje zużywające dużo pamięci i spróbuj ponownie.</value></data>
+  <data name="InspectorObjectHeading.Text" xml:space="preserve"><value>Wybrany obiekt</value></data>
+  <data name="Inspector_Category" xml:space="preserve"><value>Obiekty tego typu</value></data>
+  <data name="Inspector_NoObject" xml:space="preserve"><value>Nie wybrano obiektu</value></data>
+  <data name="Inspector_NoCategory" xml:space="preserve"><value>Nie wybrano kategorii</value></data>
+  <data name="Inspector_PersonalTheme" xml:space="preserve"><value>Motyw osobisty</value></data>
+  <data name="Inspector_CityDraft" xml:space="preserve"><value>Szkic miasta</value></data>
+  <data name="Inspector_TransitDraft" xml:space="preserve"><value>Szkic transportu</value></data>
 </root>

@@ -77,10 +77,11 @@ def city_artwork_closeup(session, job, section, *, road_level=None, label_type=N
     if not layers.intersection(_SECTION_LAYERS.get(section, ())):
         return None
     if section == 'roads':
-        if road_level is not None and road_level not in {level.value for level in RoadLevel}:
+        level, _, mode = (road_level or '').partition('_')
+        if road_level is not None and (level not in {item.value for item in RoadLevel} or mode not in ('', 'elevated', 'tunnel')):
             return None
         return _line_region((road.points for road in session.road_scene().roads
-                             if road_level is None or road.level == RoadLevel(road_level)), bounds, rng)
+                             if (not level or road.level == level) and (not mode or road.mode == mode)), bounds, rng)
     if section == 'railway':
         return _line_region((network.geometry.points for network in document.networks
                              if network.kind in _KIND_BY_NETWORK), bounds, rng)

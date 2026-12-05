@@ -3428,7 +3428,7 @@ Esc  取消目前工作</value>
     <comment>ThemeEditorDialog.Fields.cs:82</comment>
   </data>
   <data name="ThemeEditorDialog_Fields_PageDescription_7245F659EA" xml:space="preserve">
-    <value>儲存預設的修改會建立個人主題；儲存個人主題會更新原主題。匯出可另存為 YAML 檔案。</value>
+    <value>主題修改會自動儲存。首次修改內建預設時，會建立個人主題。可將目前的主題匯出為 YAML 檔案。</value>
     <comment>ThemeEditorDialog.Fields.cs:85</comment>
   </data>
   <data name="ThemeEditorDialog_Fields_PageDescription_8714276423" xml:space="preserve">
@@ -4787,4 +4787,11 @@ Esc  取消目前工作</value>
   <data name="MapDisplay_Failed" xml:space="preserve"><value>無法載入地圖。</value></data>
   <data name="MapDisplay_OutOfMemory" xml:space="preserve"><value>記憶體不足，無法顯示地圖。</value></data>
   <data name="MapDisplay_MemoryAdvice" xml:space="preserve"><value>遊戲仍在執行、城市存檔較大，或電腦可用記憶體不足，都可能導致地圖載入失敗。請先儲存並結束遊戲，關閉其他占用記憶體的程式，再試一次。</value></data>
+  <data name="InspectorObjectHeading.Text" xml:space="preserve"><value>目前選取的物件</value></data>
+  <data name="Inspector_Category" xml:space="preserve"><value>此類物件</value></data>
+  <data name="Inspector_NoObject" xml:space="preserve"><value>尚未選取物件</value></data>
+  <data name="Inspector_NoCategory" xml:space="preserve"><value>尚未選取分類</value></data>
+  <data name="Inspector_PersonalTheme" xml:space="preserve"><value>個人主題</value></data>
+  <data name="Inspector_CityDraft" xml:space="preserve"><value>城市草稿</value></data>
+  <data name="Inspector_TransitDraft" xml:space="preserve"><value>交通草稿</value></data>
 </root>

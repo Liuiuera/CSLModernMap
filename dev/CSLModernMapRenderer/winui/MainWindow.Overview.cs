@@ -135,15 +135,8 @@ public sealed partial class MainWindow
         finally { _updatingOverview = false; }
     }
 
-    private void ShowInspectorHome()
+    private void AddInspectorHome()
     {
-        if (_artworkEditor is not null) { ShowArtworkProperties(); return; }
-        _inspectorRequest++;
-        _inspectorSelection = null;
-        _buildingList?.SelectBuilding(null);
-        _buildingList?.ClearDetails();
-        _objectInspector = null;
-        ClearLayerPanel(InspectorPanel);
         if (_inspectorHome is null)
         {
             _inspectorHome = new StackPanel { Spacing = 12 };

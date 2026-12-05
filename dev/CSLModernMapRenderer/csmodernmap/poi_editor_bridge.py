@@ -7,7 +7,7 @@ from . import i18n
 from ._paths import icons_library_dir
 from .services.poi.direct_mapping import (
     LIBRARIES, bundled_path, clear_cache, entry_key, game_for,
-    icon_files, load_mapping, save_mapping, user_path,
+    icon_files, load_mapping, localized_entry_name, save_mapping, user_path,
     document_warnings,
 )
 
@@ -63,8 +63,7 @@ class PoiEditorBridge:
         language=i18n.LANG
         rows={}
         for key,entry in entries.items():
-            names=entry['names']
-            title=names.get(language) or (names.get('zh-CN') if language.startswith('zh') else names.get('en')) or entry['id']
+            title=localized_entry_name(entry, language) or entry['id']
             default=defaults.get(key)
             rows[key]={**entry,'name':title,'default':{'icons':dict(default['icons']) if default else {library:'' for library in LIBRARIES},'display':default['display'] if default else True}}
         return {'entries':rows,'libraries':libraries,'warnings':warnings,
