@@ -92,7 +92,7 @@ namespace CSLModernMap.Systems
             }
         }
 
-        internal void AppendNetworks(StringBuilder json, int existingCount)
+        internal void AppendNetworks(StringBuilder json, int existingCount, Dictionary<int, int> networkGrowth)
         {
             for (var i = 0; i < m_Networks.Count; i++)
             {
@@ -105,6 +105,8 @@ namespace CSLModernMap.Systems
                 json.Append("    {\"id\": ").Append(item.Id)
                     .Append(", \"kind\": ");
                 CmmJson.AppendString(json, item.Kind);
+                if (item.Role == "track_overlay")
+                    CmmJson.AppendGrowth(json, networkGrowth, item.SourceEntity);
                 json.Append(", \"start_id\": ").Append(item.StartId)
                     .Append(", \"end_id\": ").Append(item.EndId)
                     .Append(", \"geometry\": {\"points\": [");

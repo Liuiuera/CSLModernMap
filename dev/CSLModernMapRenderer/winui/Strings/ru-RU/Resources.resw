@@ -4747,4 +4747,18 @@ Shaotang Shaoxiancao Codex</value>
   <data name="OpenRecentExport_NoMaps" xml:space="preserve"><value>Экспортированные файлы CMM не найдены.</value></data>
   <data name="OpenRecentExportHelp.Text" xml:space="preserve"><value>Карта не открылась автоматически? Вернитесь в игру и снова выберите «Экспортировать и открыть» или выберите экспортированный файл здесь.</value></data>
   <data name="OpenRecentExportFile.Content" xml:space="preserve"><value>Выбрать экспортированный файл</value></data>
+  <data name="Growth_Title" xml:space="preserve"><value>Рост города</value></data>
+  <data name="Growth_Export" xml:space="preserve"><value>Экспорт этапа</value></data>
+  <data name="Growth_Present" xml:space="preserve"><value>Сейчас</value></data>
+  <data name="Growth_Play" xml:space="preserve"><value>Воспроизвести</value></data>
+  <data name="Growth_Pause" xml:space="preserve"><value>Пауза</value></data>
+  <data name="Growth_Help" xml:space="preserve"><value>Относительный порядок строительства сохранившихся зданий, дорог и путей</value></data>
+  <data name="Growth_Missing" xml:space="preserve"><value>В карте нет данных о порядке строительства. Экспортируйте город заново с обновлённым модом.</value></data>
+  <data name="Growth_Outside" xml:space="preserve"><value>Перед экспортом верните карту в границы города.</value></data>
+  <data name="GrowthSatelliteNote.Text" xml:space="preserve"><value>Спутниковый снимок виден только на этапе «Сегодня».</value></data>
+  <data name="Growth_Preparing" xml:space="preserve"><value>Подготовка истории роста города</value></data>
+  <data name="Growth_Approximate" xml:space="preserve"><value>Это приблизительная реконструкция. После перестройки некоторые здания и дороги могут появляться немного позже.</value></data>
+  <data name="Growth_ApproximateCs2" xml:space="preserve"><value>Здания появляются примерно в порядке строительства дорог, к которым они подключены.</value></data>
+  <data name="Growth_Roads" xml:space="preserve"><value>Подготовка дорожной сети</value></data>
+  <data name="Growth_Display" xml:space="preserve"><value>Загрузка карты</value></data>
 </root>

@@ -4747,4 +4747,18 @@ Esc  現在のタスクをキャンセル</value>
   <data name="OpenRecentExport_NoMaps" xml:space="preserve"><value>CMM のエクスポートが見つかりません。</value></data>
   <data name="OpenRecentExportHelp.Text" xml:space="preserve"><value>マップが自動で開かない場合は、ゲームに戻って「エクスポートして開く」をもう一度選ぶか、ここでエクスポートしたファイルを選んでください。</value></data>
   <data name="OpenRecentExportFile.Content" xml:space="preserve"><value>エクスポートしたファイルを選択</value></data>
+  <data name="Growth_Title" xml:space="preserve"><value>都市の成長</value></data>
+  <data name="Growth_Export" xml:space="preserve"><value>この段階を出力</value></data>
+  <data name="Growth_Present" xml:space="preserve"><value>現在</value></data>
+  <data name="Growth_Play" xml:space="preserve"><value>再生</value></data>
+  <data name="Growth_Pause" xml:space="preserve"><value>一時停止</value></data>
+  <data name="Growth_Help" xml:space="preserve"><value>現存する建物・道路・線路が造られた相対的な順序</value></data>
+  <data name="Growth_Missing" xml:space="preserve"><value>この地図には建設順の情報がありません。更新版の Mod で都市を再出力してください。</value></data>
+  <data name="Growth_Outside" xml:space="preserve"><value>地図を都市の範囲に戻してから出力してください。</value></data>
+  <data name="GrowthSatelliteNote.Text" xml:space="preserve"><value>衛星画像は現況でのみ表示されます。</value></data>
+  <data name="Growth_Preparing" xml:space="preserve"><value>都市の成長の再生を準備中</value></data>
+  <data name="Growth_Approximate" xml:space="preserve"><value>おおよその目安です。改修された建物や道路は、実際より少し遅れて表示される場合があります。</value></data>
+  <data name="Growth_ApproximateCs2" xml:space="preserve"><value>建物は接続先の道路が建設された順に、おおよその目安として表示されます。</value></data>
+  <data name="Growth_Roads" xml:space="preserve"><value>道路網を準備中</value></data>
+  <data name="Growth_Display" xml:space="preserve"><value>再生用の地図を読み込み中</value></data>
 </root>

@@ -160,6 +160,14 @@ class RailwayLayer(Layer):
         点列。结果与瓦片/区域无关，按 (文档会话, 抽象级) 缓存一次；
         分块渲染每瓦片复用，虚线相位沿整条链连续。
         """
+        if growth := ctx.shared.get("city_growth"):
+            index, stage = growth
+            key = ("growth_railway", self._lvl)
+            if key not in ctx.shared:
+                chains = self.dated_chains(document, index.segments)
+                ctx.shared[key] = {kind: [(pts, station) for first, pts, station in items if first <= stage]
+                                   for kind, items in chains.items()}
+            return ctx.shared[key]
         if ctx.session is not None:
             return ctx.session.service_cache.get_or_compute(
                 "railway_chains", {"lvl": self._lvl},
@@ -171,8 +179,12 @@ class RailwayLayer(Layer):
         return cached
 
     def _build_chains(self, document) -> dict:
-        # 1. 分类收集（世界坐标点列）
-        buckets: dict = {k: [] for k in _KINDS}
+        return {kind: [(pts, station) for _, pts, station in items]
+                for kind, items in self.dated_chains(document).items()}
+
+    def dated_chains(self, document, stages=None) -> dict:
+        # 只连接同一出现阶段的轨道，保留后建延伸段的独立性。
+        buckets: dict = {k: {} for k in _KINDS}
         for network in document.networks:
             kind = _KIND_BY_NETWORK.get(network.kind)
             if kind is None:
@@ -184,27 +196,26 @@ class RailwayLayer(Layer):
                 pts = [n.pos for n in (start, end) if n is not None]
             if len(pts) < 2:
                 continue
-            buckets[kind].append((network, pts))
+            first = stages.get(network.id, 100) if stages is not None else 100
+            buckets[kind].setdefault(first, []).append((network, pts))
 
         # 2. 小图抽象：最低档只保留火车/地铁轨道
         if self._lvl >= 3:
             for k in ("tram", "cablecar", "monorail"):
-                buckets[k] = []
+                buckets[k] = {}
 
         # 3. 站台段单独宽线；其余段端点贪心合并成链（世界坐标）
         result: dict = {k: [] for k in _KINDS}
         for kind in _DRAW_ORDER:
-            items = buckets.get(kind)
-            if not items:
-                continue
-            stations = [(network, pts) for network, pts in items
-                        if self._is_station(network, kind)]
-            rails = [(network, pts) for network, pts in items
-                     if not self._is_station(network, kind)]
-            for _network, pts in stations:
-                result[kind].append((pts, True))
-            for pts in self._merge_chains_world(rails):
-                result[kind].append((pts, False))
+            for first, items in buckets.get(kind, {}).items():
+                rails = []
+                for network, pts in items:
+                    if self._is_station(network, kind):
+                        result[kind].append((first, pts, True))
+                    else:
+                        rails.append((network, pts))
+                for pts in self._merge_chains_world(rails):
+                    result[kind].append((first, pts, False))
         return result
 
     @staticmethod

@@ -4747,4 +4747,18 @@ Shaotang Shaoxiancao Codex</value>
   <data name="OpenRecentExport_NoMaps" xml:space="preserve"><value>Nenhuma exportação CMM encontrada.</value></data>
   <data name="OpenRecentExportHelp.Text" xml:space="preserve"><value>O mapa não abriu automaticamente? Volte ao jogo e escolha Exportar e abrir novamente ou selecione aqui o arquivo exportado.</value></data>
   <data name="OpenRecentExportFile.Content" xml:space="preserve"><value>Selecionar arquivo exportado</value></data>
+  <data name="Growth_Title" xml:space="preserve"><value>Crescimento urbano</value></data>
+  <data name="Growth_Export" xml:space="preserve"><value>Exportar esta etapa</value></data>
+  <data name="Growth_Present" xml:space="preserve"><value>Atualidade</value></data>
+  <data name="Growth_Play" xml:space="preserve"><value>Reproduzir</value></data>
+  <data name="Growth_Pause" xml:space="preserve"><value>Pausar</value></data>
+  <data name="Growth_Help" xml:space="preserve"><value>Ordem relativa de construção dos edifícios, vias e trilhos ainda existentes</value></data>
+  <data name="Growth_Missing" xml:space="preserve"><value>Este mapa não contém a ordem de construção. Exporte a cidade novamente com o mod atualizado.</value></data>
+  <data name="Growth_Outside" xml:space="preserve"><value>Volte a posicionar o mapa sobre a cidade antes de exportar.</value></data>
+  <data name="GrowthSatelliteNote.Text" xml:space="preserve"><value>A imagem de satélite só aparece na etapa atual.</value></data>
+  <data name="Growth_Preparing" xml:space="preserve"><value>Preparando a reprodução do crescimento urbano</value></data>
+  <data name="Growth_Approximate" xml:space="preserve"><value>A reconstrução é aproximada. Alguns edifícios e vias podem aparecer um pouco mais tarde se tiverem passado por reformas.</value></data>
+  <data name="Growth_ApproximateCs2" xml:space="preserve"><value>Os edifícios aparecem aproximadamente na ordem de construção das vias que dão acesso a eles.</value></data>
+  <data name="Growth_Roads" xml:space="preserve"><value>Preparando a malha viária</value></data>
+  <data name="Growth_Display" xml:space="preserve"><value>Carregando o mapa da reprodução</value></data>
 </root>

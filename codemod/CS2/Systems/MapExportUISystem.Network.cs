@@ -61,7 +61,8 @@ namespace CSLModernMap.Systems
             HashSet<Entity> exportedNetworks,
             Cs2DerivedNetworkState derived,
             TrafficExport traffic,
-            CmmIssueCollector issues)
+            CmmIssueCollector issues,
+            out Dictionary<int, int> networkGrowth)
         {
             m_NetCompositionCache.Clear();
             m_RoadSizeClassCache.Clear();
@@ -78,6 +79,7 @@ namespace CSLModernMap.Systems
             var written = 0;
             try
             {
+                networkGrowth = ReadNetworkGrowth(entities);
                 var sorted = new List<Entity>(entities.Length);
                 for (var i = 0; i < entities.Length; i++)
                 {
@@ -194,6 +196,7 @@ namespace CSLModernMap.Systems
                     json.Append("    {\"id\": ").Append(entity.Index)
                         .Append(", \"kind\": ");
                     CmmJson.AppendString(json, kind);
+                    CmmJson.AppendGrowth(json, networkGrowth, entity.Index);
                     json.Append(", \"start_id\": ").Append(edge.m_Start.Index)
                         .Append(", \"end_id\": ").Append(edge.m_End.Index)
                         .Append(", \"geometry\": {\"points\": [");

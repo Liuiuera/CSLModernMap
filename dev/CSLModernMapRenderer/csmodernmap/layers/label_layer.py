@@ -131,7 +131,20 @@ class LabelLayer(Layer):
                 self._paint(replace(p, style=styles[p.label.style_ref]) for p in placements)
                 capture.diagnostics['baseLabels'] = summary
                 return
-        result = LabelPipeline().run(
+        if growth := ctx.shared.get("city_growth"):
+            from ..labeling.collectors import collect_road_names
+            from ..labeling.model import LabelKind
+            if "growth_street_chains" not in ctx.shared:
+                index, stage = growth
+                ctx.shared["growth_street_chains"] = {c.id: c for c in index.street_chains(ctx.session)
+                                                      if index.segments.get(c.id, 100) <= stage}
+            chains = ctx.shared["growth_street_chains"]
+            pipeline = LabelPipeline(collectors={
+                LabelKind.ROAD_NAME: lambda data, params: collect_road_names(data, params, chains=chains.values()),
+            })
+        else:
+            pipeline = LabelPipeline()
+        result = pipeline.run(
             mapdata,
             job,
             ctx.style,

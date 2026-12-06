@@ -515,9 +515,15 @@ def run_render_task(
     if document is None:
         document = _parse_for_render(file, p_parse)
         cache[file] = document
-    if job.get("satellite_composite_path"):
+    growth_frame = None
+    if job.get("growthStage", 100) < 100:
+        from .city_growth import GROWTH_LAYERS, GrowthIndex
+        session = session if session is not None else _session_for(document)
+        growth_frame = GrowthIndex.for_session(session), job["growthStage"]
+        job = {**job, "layers": [layer for layer in job["layers"] if layer in GROWTH_LAYERS]}
+    elif job.get("satellite_composite_path"):
         document._satellite_composite = Path(job["satellite_composite_path"]).read_bytes()
-    if job.get("satellite_filtered_path"):
+    if job.get("growthStage", 100) == 100 and job.get("satellite_filtered_path"):
         document._satellite_filtered = (tuple(job["satellite_filter_key"]),
                                         Path(job["satellite_filtered_path"]).read_bytes())
     timer.end("load.xml")
@@ -542,6 +548,7 @@ def run_render_task(
 
         job_kind=job.get("job_kind", "normal"),
     )
+    renderer.growth_frame = growth_frame
     aa_rate = 2 if job.get("aa") else 1
     renderer.preview_callback = None if job.get("final_png") else getattr(progress, "preview", None)
     renderer.cancel_check = check_cancel

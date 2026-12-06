@@ -432,7 +432,7 @@ internal sealed partial class ExportWindow
         _refreshingShared = true;
         try
         {
-            var profile = await _engine.RequestAsync("getExportProfile", new { context = _context, profileTarget = _profileTarget });
+            var profile = await _engine.RequestAsync("getExportProfile", new { context = _context, profileTarget = _profileTarget, growthStage = _growthStage });
             if (_closed || _busy || _engineFailed) return;
             if (_densitySection is not null) LoadDensityProfile(profile.GetProperty("poiProfile"));
             var output = ReadOutput(profile);

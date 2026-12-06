@@ -106,6 +106,9 @@ class BuildingLayer(Layer):
                               ctx.world_x1, ctx.world_z1)
         buildings = [b for b in document.buildings
                      if intersects(building_bbox(b), wx0, wz0, wx1, wz1)]
+        if growth := ctx.shared.get("city_growth"):
+            index, stage = growth
+            buildings = [b for b in buildings if index.buildings.get(b.id, 100) <= stage]
         if not buildings:
             return
         self.ctx = ctx

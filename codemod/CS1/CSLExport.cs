@@ -227,6 +227,8 @@ namespace CSLModernMap.Export
 
     public class XMLSegment
     {
+        [XmlIgnore] public uint? BuildIndex { get; set; }
+        [XmlIgnore] public bool GrowthInitial { get; set; }
         [XmlAttribute("id")]
         public int Id { get; set; }
 
@@ -266,6 +268,8 @@ namespace CSLModernMap.Export
 
     public class XMLBuilding
     {
+        [XmlIgnore] public uint? BuildIndex { get; set; }
+        [XmlIgnore] public bool GrowthInitial { get; set; }
         [XmlIgnore]
         public float? HeightMeters { get; set; }
 

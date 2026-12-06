@@ -303,9 +303,10 @@ namespace CSLModernMap.Systems
 
         private static void AppendBuildingStructure(StringBuilder json, BuildingStructure part,
             int parentId, string prefabName, (string Role, string Service, string SubService) classification,
-            (string Id, string Name, string Locale) category)
+            (string Id, string Name, string Locale) category, Dictionary<int, int> buildingGrowth)
         {
             json.Append("    {\"id\": ").Append(part.Id);
+            CmmJson.AppendGrowth(json, buildingGrowth, parentId);
             CmmJson.AppendProperty(json, "name", prefabName + " mesh " + part.MeshIndex);
             AppendBuildingCategory(json, category);
             CmmJson.AppendProperty(json, "role", classification.Role);

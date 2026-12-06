@@ -128,7 +128,7 @@ public sealed partial class MainWindow : Window
             args.Cancel = true;
             _ = RunAsync(CloseEditorsAndWindowAsync);
         };
-        Closed += (_, _) => { _closing = true; CloseBuildingList(); _previewInstance++; _previewWait?.Cancel(); _contextWriteDelay?.Cancel(); _contextWriteDelay?.Dispose(); MapView.Close(); _rmpView?.Dispose(); _ = _engine.CloseAsync(); };
+        Closed += (_, _) => { _closing = true; _growthPreparation?.Cancel(); _growthTimer?.Stop(); CloseBuildingList(); _previewInstance++; _previewWait?.Cancel(); _contextWriteDelay?.Cancel(); _contextWriteDelay?.Dispose(); MapView.Close(); _rmpView?.Dispose(); _ = _engine.CloseAsync(); };
         Root.Loaded += async (_, _) =>
         {
             Root.XamlRoot.Changed += (_, _) => UpdateScaleAndLayout();
@@ -219,6 +219,7 @@ public sealed partial class MainWindow : Window
         Group(start, UiLanguage.Text("MainWindow_xaml_BuildRibbon_8A0BB16307")).Items.Add(CreateThemeGallery());
         AddButton(Group(start, UiLanguage.Text("MainWindow_xaml_BuildRibbon_CA556628F1")), UiLanguage.Text("MainWindow_xaml_BuildRibbon_74F45217E6"), ChooseThemeEditorAsync, "style.edit_theme", true);
         var quickCreate = Group(start, UiLanguage.Text("MainWindow_xaml_BuildRibbon_A0709CF187"));
+        AddButton(quickCreate, UiLanguage.Text("Growth_Title"), OpenGrowthAsync, "create.city_growth", true);
         AddButton(quickCreate, UiLanguage.Text("MainWindow_xaml_BuildRibbon_5A85707DE5"), EnterTransitAsync, "view.transit", true);
         AddButton(quickCreate, UiLanguage.Text("MainWindow_xaml_BuildRibbon_FA5D23884E"), EnterMetroAsync, "view.metro", true);
         AddButton(quickCreate, UiLanguage.Text("MainWindow_xaml_BuildRibbon_485DDBB48A"), PickRandomRegionAsync, "create.random_spot", true);
@@ -434,6 +435,7 @@ public sealed partial class MainWindow : Window
         if (previewInstance is int instance && !IsCurrentPreview(instance)) return;
         if (snapshot.GetProperty("documentEpoch").GetInt32() != _engineDocumentEpoch) return;
         _snapshot = snapshot;
+        if (GrowthOpen) UpdateGrowthBar();
         RefreshOutsideTerrainControls();
         ApplySharedRotation();
         SetDocumentEnabled(_snapshot.GetProperty("hasDocument").GetBoolean());
@@ -572,6 +574,8 @@ public sealed partial class MainWindow : Window
     private void ReplaceCity()
     {
         bool webPreview = !_compatibilityPreview && (_viewerReady || _previewStarting || UserData.ReadAutoPreview(_ribbonLayoutDirectory));
+        ResetGrowth();
+        _growthJob = null;
         ++_documentGeneration;
         _documentLoaded = false;
         OperationError.IsOpen = false;
@@ -613,6 +617,7 @@ public sealed partial class MainWindow : Window
         _awaitingScene = false;
         _mapTask.Reset(!string.IsNullOrEmpty(_sceneId));
         await FlushContextWritesAsync();
+        await CloseGrowthAsync();
         _context = "transit";
         if (_metroTab is not null) Ribbon.Tabs.Remove(_metroTab);
         RmpWorkspace.Visibility = Visibility.Collapsed;
@@ -630,6 +635,7 @@ public sealed partial class MainWindow : Window
         if (RmpBlocked) return;
         if (_cityArtwork && !await TryLeaveArtworkEditorAsync()) return;
         await FlushContextWritesAsync();
+        await CloseGrowthAsync();
         _context = "metro";
         _selectedBounds = null;
         _selectedRegionSource = null;
@@ -859,6 +865,14 @@ public sealed partial class MainWindow : Window
         var background = backgroundRoadUpdate || !string.IsNullOrEmpty(previousScene);
         var result = await _engine.RequestAsync("refreshPreview", new { map = _context == "map" });
         if (!IsCurrentPreview(instance)) return;
+        if (GrowthOpen && _sceneId == previousScene && _revision == previousRevision &&
+            result.TryGetProperty("started", out var growthRefresh) && growthRefresh.GetBoolean())
+        {
+            _growthPlaying = false;
+            _growthPending = true;
+            _growthTimer?.Stop();
+            UpdateGrowthBar();
+        }
         if (result.TryGetProperty("started", out var started) && started.GetBoolean() && !_mapTask.Active &&
             _sceneId == previousScene && _revision == previousRevision)
         {
@@ -1224,6 +1238,19 @@ public sealed partial class MainWindow : Window
             }
             switch (name)
             {
+                case "growthReady":
+                case "growthPresented":
+                case "growthError":
+                    if (frame.GetProperty("sceneId").GetString() != _sceneId || frame.GetProperty("revision").GetInt32() != _revision ||
+                        frame.GetProperty("job").GetString() != _growthJob) break;
+                    if (name == "growthError")
+                        _growthReady?.TrySetException(new InvalidOperationException(frame.GetProperty("message").GetString()));
+                    else
+                    {
+                        GrowthPresented(frame.GetProperty("stage").GetInt32());
+                        if (name == "growthReady") _growthReady?.TrySetResult(true);
+                    }
+                    break;
                 case "sceneLoaded":
                     StartupTrace.Write($"Preview sceneLoaded: scene={_sceneId}, revision={_revision}, presentation={frame.GetProperty("performance").GetProperty("completion")}");
                     if (frame.TryGetProperty("bundleId", out var bundleId))
@@ -1233,7 +1260,12 @@ public sealed partial class MainWindow : Window
                     if (_revision < _cancelledBeforeRevision) break;
                     bool full = frame.GetProperty("completion").GetString() != "base";
                     if (!full && _completeScene == (_sceneId, _revision)) break;
-                    if (full) _completeScene = (_sceneId, _revision);
+                    if (full)
+                    {
+                        _completeScene = (_sceneId, _revision);
+                        if (_growthReady != null) _growthReady.TrySetResult(false);
+                        else if (GrowthOpen) _ = RunAsync(async () => { await PrepareGrowthAsync(); });
+                    }
                     _awaitingScene = false;
                     if (_context != "metro")
                     {

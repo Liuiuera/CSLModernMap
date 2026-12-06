@@ -121,6 +121,7 @@ public sealed partial class MainWindow
         _openingArtwork = true;
         try
         {
+            await CloseGrowthAsync();
             if (_themeEditor is { } standalone && !await standalone.RequestCloseAsync()) return;
             if (_mapPoiSettingsWindow is { } mapSettings && !await mapSettings.RequestCloseAsync()) return;
             await FlushContextWritesAsync();

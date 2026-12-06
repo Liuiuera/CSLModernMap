@@ -332,6 +332,7 @@ class EngineServer:
         warnings = self.backend.city_info.get("fileWarnings", []) + self._render_warnings(
             road_order=bundle.manifest.get("roadOrder", {}), include_read_info=False)
         self.event("sceneReady", {"manifestUrl": manifest_url, "documentEpoch": self._document_epoch,
+                                  "growthStage": bundle.manifest.get("growthStage", 100),
                                   "sceneId": bundle.scene_id, "revision": bundle.revision,
                                   "completion": bundle.manifest.get("completion", "complete"),
                                   "warnings": warnings,
@@ -1079,6 +1080,9 @@ class EngineServer:
                        if self.backend.has_document else default_poi_profile(poi_target))
         poi_visibility = self._current_poi_visibility()
         visible_layers["poi"] = any(poi_visibility["icons"].values())
+        if params.get("growthStage") is not None:
+            from .city_growth import stage_visibility, validate_stage
+            visible_layers = stage_visibility(visible_layers, validate_stage(params["growthStage"]))
         output = (self.backend.get_output_profile(output_target)
                   if self.backend.has_document else default_output_profile(output_target))
         bounds = list(document_city_bounds(self.backend.document))
@@ -1180,6 +1184,12 @@ class EngineServer:
         """缩略图与正式地图导出共用同一校验和快照路径。"""
         backend = self.backend
         capability = self._format_capabilities(context)[output_format]
+        stage = params.get("growthStage", 100)
+        if "growthStage" in params:
+            from .city_growth import GrowthIndex, validate_stage
+            validate_stage(stage)
+            if output_format != "PNG" or context != ContextMode.NORMAL or not GrowthIndex.for_session(backend.session).available:
+                raise ValueError("A growth stage requires a city map PNG with construction order data")
         region = self._normalize_output_region(params.get("region")) if capability["showsRange"] else None
         theme_data = sanitize_theme_data(backend.current_style_data())
         visibility = backend.poi_visibility_snapshot()
@@ -1215,7 +1225,7 @@ class EngineServer:
                 transit_options=self.transit_options() if context == ContextMode.TRANSIT else None,
                 output_profile=output, poi_profile=poi,
                 poi_visibility_snapshot=visibility, poi_profile_target=poi_target,
-                full_city_default=region is None)
+                full_city_default=region is None, include_satellite=stage == 100)
             if quick_png:
                 output["aa"] = False
                 job["aa"] = 1 if context == ContextMode.TRANSIT else False
@@ -1229,6 +1239,10 @@ class EngineServer:
         if 'previewSizing' in params:
             raise ValueError('previewSizing is retired; use elementScale')
         # capture_png_export_job 已解析共享可见性和配置规则。
+        if "growthStage" in params:
+            from .city_growth import stage_visibility
+            layers = stage_visibility(layers, stage)
+            job["growthStage"] = stage
         job["document_epoch"] = self._document_epoch
         return job, theme_data, layers
 
@@ -1804,6 +1818,25 @@ class EngineServer:
     def dispatch(self, method: str, params: dict) -> Any:
         """校验并分派 WinUI 协议命令，统一返回结果或边界错误。"""
         backend = self.backend
+        if method in {"getCityGrowth", "prepareCityGrowth", "cityGrowthProgress", "cancelCityGrowth"}:
+            from .city_growth import GrowthIndex
+            self._require_document_epoch(params)
+            if backend.session is None:
+                raise ValueError("No open city")
+            index = GrowthIndex.for_session(backend.session)
+            if method == "getCityGrowth":
+                return {"available": index.available}
+            server = backend._preview_server
+            replay = server.growth_replay
+            if method == "prepareCityGrowth":
+                if not index.available:
+                    raise ValueError("This city has no construction order")
+                job = replay.prepare(backend.session)
+                return {"job": job, **replay.status(job, server.base_url)}
+            if method == "cancelCityGrowth":
+                replay.cancel(params["job"])
+                return {}
+            return replay.status(params["job"], server.base_url)
         if method == 'getCityArtworkGeometry':
             self._require_document_epoch(params)
             from .artwork import MAX_EDGE

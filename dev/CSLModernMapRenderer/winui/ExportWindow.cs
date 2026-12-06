@@ -23,6 +23,7 @@ internal sealed partial class ExportWindow
     private readonly string _context;
     private readonly string _cityName;
     private readonly string _profileTarget;
+    private readonly int? _growthStage;
     private readonly bool _quickPng;
     private string _outputDirectory;
     private readonly JsonObject? _initialRegion;
@@ -84,9 +85,12 @@ internal sealed partial class ExportWindow
         Func<Task>? editMapSettings = null, Func<Uri, Task<bool>>? openUri = null,
         JsonElement? appearancePalettes = null, Func<Task>? settingsChanged = null,
         Func<string, string, RmpExportOptions, Task>? exportRmp = null, Func<Task>? rotationChanged = null, bool quickPng = false,
-        JsonElement? draftState = null)
+        JsonElement? draftState = null, int? growthStage = null)
     {
-        _window = new(UiLanguage.Text("ExportWindow_View_456F962F93"), "file-export",
+        _growthStage = growthStage;
+        var windowTitle = UiLanguage.Text("ExportWindow_View_456F962F93");
+        if (growthStage.HasValue) windowTitle += $" · {UiLanguage.Text("Growth_Title")} {growthStage}%";
+        _window = new(windowTitle, "file-export",
             draftState.HasValue ? 660 : 1000, draftState.HasValue ? 440 : 760,
             translucent: true, owner: owner, modal: owner is not null) { ActionsRightAligned = true };
         _window.Root.Padding = new Thickness(16, 12, 16, 12);
@@ -105,6 +109,7 @@ internal sealed partial class ExportWindow
         _formatCapabilities = profile.GetProperty("formatCapabilities").Clone();
         _context = profile.GetProperty("context").GetString()!;
         _cityName = profile.GetProperty("cityName").GetString() ?? throw new JsonException("Export profile requires cityName.");
+        if (growthStage.HasValue) _cityName += $"-{growthStage}%";
         _outputDirectory = profile.GetProperty("outputDir").GetString()!;
         _profileTarget = _context switch
         {
@@ -125,7 +130,8 @@ internal sealed partial class ExportWindow
         };
         var metro = _context == "metro";
 
-        foreach (var item in profile.GetProperty("formats").EnumerateArray()) _format.Items.Add(item.GetString()!);
+        foreach (var item in profile.GetProperty("formats").EnumerateArray())
+            if (!growthStage.HasValue || item.GetString() == "PNG") _format.Items.Add(item.GetString()!);
         var currentFormat = profile.TryGetProperty("output", out var outputNode) && outputNode.TryGetProperty("format", out var savedFormat)
             ? savedFormat.GetString() : "PNG";
         _format.SelectedItem = format is not null && _format.Items.Contains(format)
@@ -845,7 +851,7 @@ internal sealed partial class ExportWindow
             var latest = _draftState.HasValue ? _summaryProfile : await _engine.RequestAsync("getExportProfile", new
             {
                 context = _context,
-                profileTarget = _profileTarget,
+                profileTarget = _profileTarget, growthStage = _growthStage,
             });
             var currentEpoch = (_draftState ?? latest).GetProperty("documentEpoch").GetInt32();
             if (!_draftState.HasValue && _summaryPanel is not null) RefreshSnapshotSummary(latest, _summaryPanel);
@@ -918,6 +924,7 @@ internal sealed partial class ExportWindow
             }
             if (poiVisibility is not null) request["poiVisibility"] = poiVisibility;
             if (ShowsRange) request["region"] = region;
+            if (_growthStage.HasValue) request["growthStage"] = _growthStage.Value;
             var result = _draftState is { } draft
                 ? await _engine.RequestAsync("exportCityArtwork", new { requestId = _requestId, documentEpoch = currentEpoch,
                     expectedRevision = draft.GetProperty("revision").GetInt32(), target, longEdge = (int)_size.Value })

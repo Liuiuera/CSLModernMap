@@ -62,7 +62,7 @@
                 </Grid>
             </Border>
             <Grid Grid.Column="1" Background="{ThemeResource ApplicationPageBackgroundThemeBrush}">
-                <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+                <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
                 <StackPanel>
                     <local:CenteredInfoBar x:Name="OperationError" IsOpen="False" Severity="Error" IsClosable="True" />
                     <local:CenteredInfoBar x:Name="MapReadNotice" IsOpen="False" IsClosable="True">
@@ -158,6 +158,17 @@
                 </Border>
                 <Button x:Name="ExitImmersiveButton" Visibility="Collapsed" HorizontalAlignment="Right" VerticalAlignment="Top"
                         Margin="12" Padding="8,5" />
+            </Grid>
+            <Grid x:Name="GrowthBar" Grid.Row="3" Padding="8,4" ColumnSpacing="8" Visibility="Collapsed">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                <Button x:Name="GrowthPlay" Click="GrowthPlayClick"><SymbolIcon x:Name="GrowthPlayIcon" Symbol="Play"/></Button>
+                <Slider x:Name="GrowthSlider" Grid.Column="1" Minimum="0" Maximum="100" StepFrequency="1" Value="100" ValueChanged="GrowthSliderChanged"/>
+                <StackPanel Grid.Column="2" VerticalAlignment="Center">
+                    <TextBlock x:Name="GrowthProgress"/>
+                    <TextBlock x:Name="GrowthSatelliteNote" x:Uid="GrowthSatelliteNote" Style="{ThemeResource CaptionTextBlockStyle}" Visibility="Collapsed"/>
+                </StackPanel>
+                <Button x:Name="GrowthExport" Grid.Column="3" Click="GrowthExportClick"/>
+                <Button x:Name="GrowthClose" Grid.Column="4" Click="GrowthCloseClick"><SymbolIcon Symbol="Cancel"/></Button>
             </Grid>
             </Grid>
             <Border x:Name="InspectorBorder" Grid.Column="2" BorderThickness="1,0,0,0" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" Background="{ThemeResource WorkspaceSidebarSurfaceBrush}">

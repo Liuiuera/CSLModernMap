@@ -265,7 +265,7 @@ public sealed partial class MainWindow
         return true;
     }
     private ExportWindow? _exportWindow;
-    private async Task ShowExportAsync(string? format = null, string? contextOverride = null, object? regionOverride = null, bool quickPng = false)
+    private async Task ShowExportAsync(string? format = null, string? contextOverride = null, object? regionOverride = null, bool quickPng = false, int? growthStage = null)
     {
         await FlushContextWritesAsync();
         var fromDraft = _cityArtwork && contextOverride is null && format is null or "PNG";
@@ -303,7 +303,7 @@ public sealed partial class MainWindow
         var profileTarget = context == "transit" ? "transit_png" : context == "metro" ? null : "normal_png";
         var profile = profileTarget is null
             ? await _engine.RequestAsync("getExportProfile", new { context })
-            : await _engine.RequestAsync("getExportProfile", new { context, profileTarget });
+            : await _engine.RequestAsync("getExportProfile", new { context, profileTarget, growthStage });
         if (_closing || _allowMainClose || generation != _documentGeneration || _context != expectedContext ||
             (fromDraft && (!_cityArtwork || editor != _artworkEditor))) return;
         if (context == "metro" && !rmp)
@@ -320,7 +320,7 @@ public sealed partial class MainWindow
                 if (_compatibilityPreview) QueueCompatibilityPreview();
             },
             exportRmp: rmp ? _rmpView!.ExportFileAsync : null, quickPng: quickPng && !fromDraft,
-            draftState: draftState);
+            draftState: draftState, growthStage: growthStage);
         if (fromDraft) window.BusyChanged += ApplyMapTaskState;
         try
         {
@@ -389,6 +389,8 @@ public sealed partial class MainWindow
         if (id is "view.transit.lines" or "layer.poi.facilities")
             return !busy && (id != "layer.poi.facilities" || _context == "map" && HasCs2Document);
         if (id == "map.select_region") return _documentEnabled && PreviewInteractive && _context != "metro";
+        if (id == "create.city_growth") return _documentEnabled && _context == "map" && !_cityArtwork
+            && PreviewInteractive && _completeScene == (_sceneId, _revision) && !_compatibilityPreview && !busy;
         if (id == "create.web_map") return _documentEnabled && _context == "map";
         if (id is "map.render_selection" or "map.clear_selection") return _documentEnabled && _selectedBounds is not null && _context != "metro";
         return true;

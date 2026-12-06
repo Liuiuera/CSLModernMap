@@ -18,7 +18,7 @@ public sealed partial class MainWindow
         "tools.clear_cache" => "DANGER",
         "map.save_png" or "map.render_selection" or "view.transit.export" or "view.metro.export" or "view.metro.export_rmg" => "OUTPUT",
         "map.copy_image" or "create.web_map" => "SHARE",
-        "view.transit" or "view.metro" or "create.random_spot" or "create.interchange_collection" => "CREATE",
+        "view.transit" or "view.metro" or "create.random_spot" or "create.city_growth" or "create.interchange_collection" => "CREATE",
         _ when id.StartsWith("tools.") || id.StartsWith("style.") || id is "app.about" or "app.language" || id.EndsWith("settings") => "TOOL",
         _ => "PRIMARY",
     };

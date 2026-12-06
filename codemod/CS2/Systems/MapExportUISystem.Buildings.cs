@@ -19,7 +19,8 @@ namespace CSLModernMap.Systems
     /// <summary>采集建筑及其用途数据</summary>
     public sealed partial class MapExportUISystem
     {
-        private int AppendBuildings(StringBuilder json, CmmIssueCollector issues)
+        private int AppendBuildings(StringBuilder json, CmmIssueCollector issues,
+            Dictionary<int, int> networkGrowth, HashSet<Entity> exportedNetworks)
         {
             m_RoleCounts.Clear();
             m_ServiceCounts.Clear();
@@ -136,6 +137,8 @@ namespace CSLModernMap.Systems
 
                 var structures = CollectBuildingStructures(
                     entities, included, childrenByParent, parentByChild, issues);
+                var buildingGrowth = ReadBuildingGrowth(entities, included, parentByChild, childrenByParent,
+                    networkGrowth, exportedNetworks);
                 foreach (var children in childrenByParent.Values)
                 {
                     children.Sort();
@@ -216,7 +219,8 @@ namespace CSLModernMap.Systems
                     }
 
                     json.Append(']');
-                    json.Append(", \"station_id\": null, \"build_index\": null");
+                    json.Append(", \"station_id\": null");
+                    CmmJson.AppendGrowth(json, buildingGrowth, entity.Index);
                     json.Append(", \"source_raw\": ");
                     CmmJson.AppendString(json, prefabName);
                     json.Append(", \"service\": ");
@@ -238,7 +242,7 @@ namespace CSLModernMap.Systems
                         foreach (var part in parts)
                         {
                             json.AppendLine(",");
-                            AppendBuildingStructure(json, part, entity.Index, prefabName, classification, category);
+                            AppendBuildingStructure(json, part, entity.Index, prefabName, classification, category, buildingGrowth);
                             written++;
                         }
                     }

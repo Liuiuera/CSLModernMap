@@ -4747,4 +4747,18 @@ Esc  현재 작업 취소</value>
   <data name="OpenRecentExport_NoMaps" xml:space="preserve"><value>내보낸 CMM 파일이 없습니다.</value></data>
   <data name="OpenRecentExportHelp.Text" xml:space="preserve"><value>지도가 자동으로 열리지 않았나요? 게임으로 돌아가 ‘내보내기 및 열기’를 다시 선택하거나 여기에서 내보낸 파일을 선택하세요.</value></data>
   <data name="OpenRecentExportFile.Content" xml:space="preserve"><value>내보낸 파일 선택</value></data>
+  <data name="Growth_Title" xml:space="preserve"><value>도시 성장</value></data>
+  <data name="Growth_Export" xml:space="preserve"><value>이 단계 내보내기</value></data>
+  <data name="Growth_Present" xml:space="preserve"><value>현재</value></data>
+  <data name="Growth_Play" xml:space="preserve"><value>재생</value></data>
+  <data name="Growth_Pause" xml:space="preserve"><value>일시 정지</value></data>
+  <data name="Growth_Help" xml:space="preserve"><value>현존하는 건물, 도로, 선로의 상대적인 건설 순서</value></data>
+  <data name="Growth_Missing" xml:space="preserve"><value>이 지도에는 건설 순서 정보가 없습니다. 최신 모드로 도시를 다시 내보내세요.</value></data>
+  <data name="Growth_Outside" xml:space="preserve"><value>지도를 도시 범위로 이동한 후 내보내세요.</value></data>
+  <data name="GrowthSatelliteNote.Text" xml:space="preserve"><value>위성 영상은 현재 단계에서만 표시됩니다.</value></data>
+  <data name="Growth_Preparing" xml:space="preserve"><value>도시 성장 재생 준비 중</value></data>
+  <data name="Growth_Approximate" xml:space="preserve"><value>대략적인 참고용입니다. 개보수한 건물이나 도로는 실제보다 조금 늦게 나타날 수 있습니다.</value></data>
+  <data name="Growth_ApproximateCs2" xml:space="preserve"><value>건물은 연결된 도로가 건설된 순서에 따라 대략적으로 표시됩니다.</value></data>
+  <data name="Growth_Roads" xml:space="preserve"><value>도로망 준비 중</value></data>
+  <data name="Growth_Display" xml:space="preserve"><value>재생할 지도 불러오는 중</value></data>
 </root>

@@ -4765,4 +4765,18 @@ Esc  取消目前工作</value>
   <data name="OpenRecentExport_NoMaps" xml:space="preserve"><value>找不到匯出的 CMM 地圖。</value></data>
   <data name="OpenRecentExportHelp.Text" xml:space="preserve"><value>地圖沒有自動開啟？請回到遊戲再次點選「匯出並開啟」，或在此選擇匯出的檔案。</value></data>
   <data name="OpenRecentExportFile.Content" xml:space="preserve"><value>選擇匯出的檔案</value></data>
+  <data name="Growth_Title" xml:space="preserve"><value>城市生長</value></data>
+  <data name="Growth_Export" xml:space="preserve"><value>匯出此階段</value></data>
+  <data name="Growth_Present" xml:space="preserve"><value>現況</value></data>
+  <data name="Growth_Play" xml:space="preserve"><value>播放</value></data>
+  <data name="Growth_Pause" xml:space="preserve"><value>暫停</value></data>
+  <data name="Growth_Help" xml:space="preserve"><value>依現存建築、道路與軌道的相對建造順序播放</value></data>
+  <data name="Growth_Missing" xml:space="preserve"><value>此地圖缺少建造順序。請使用新版模組重新匯出城市。</value></data>
+  <data name="Growth_Outside" xml:space="preserve"><value>請將視野移回城市範圍再匯出。</value></data>
+  <data name="GrowthSatelliteNote.Text" xml:space="preserve"><value>衛星影像僅在現況顯示</value></data>
+  <data name="Growth_Preparing" xml:space="preserve"><value>正在準備城市生長回放</value></data>
+  <data name="Growth_Approximate" xml:space="preserve"><value>僅供大致參考。部分建築和道路若經過翻修，可能會稍晚出現。</value></data>
+  <data name="Growth_ApproximateCs2" xml:space="preserve"><value>建築會依連接道路的建造順序大致顯示。</value></data>
+  <data name="Growth_Roads" xml:space="preserve"><value>正在準備路網</value></data>
+  <data name="Growth_Display" xml:space="preserve"><value>正在載入回放地圖</value></data>
 </root>

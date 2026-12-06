@@ -4747,4 +4747,18 @@ Mapy miast, mapy transportu publicznego i schematy metra.
   <data name="OpenRecentExport_NoMaps" xml:space="preserve"><value>Nie znaleziono eksportów CMM.</value></data>
   <data name="OpenRecentExportHelp.Text" xml:space="preserve"><value>Mapa nie otworzyła się automatycznie? Wróć do gry i wybierz ponownie Eksportuj i otwórz lub wybierz tutaj wyeksportowany plik.</value></data>
   <data name="OpenRecentExportFile.Content" xml:space="preserve"><value>Wybierz wyeksportowany plik</value></data>
+  <data name="Growth_Title" xml:space="preserve"><value>Rozwój miasta</value></data>
+  <data name="Growth_Export" xml:space="preserve"><value>Eksportuj ten etap</value></data>
+  <data name="Growth_Present" xml:space="preserve"><value>Stan obecny</value></data>
+  <data name="Growth_Play" xml:space="preserve"><value>Odtwórz</value></data>
+  <data name="Growth_Pause" xml:space="preserve"><value>Wstrzymaj</value></data>
+  <data name="Growth_Help" xml:space="preserve"><value>Względna kolejność budowy istniejących budynków, dróg i torów</value></data>
+  <data name="Growth_Missing" xml:space="preserve"><value>Mapa nie zawiera kolejności budowy. Wyeksportuj miasto ponownie z aktualną wersją moda.</value></data>
+  <data name="Growth_Outside" xml:space="preserve"><value>Przed eksportem przesuń widok na miasto.</value></data>
+  <data name="GrowthSatelliteNote.Text" xml:space="preserve"><value>Zdjęcia satelitarne są widoczne tylko dla stanu obecnego.</value></data>
+  <data name="Growth_Preparing" xml:space="preserve"><value>Przygotowywanie odtwarzania rozwoju miasta</value></data>
+  <data name="Growth_Approximate" xml:space="preserve"><value>Rekonstrukcja jest przybliżona. Przebudowane budynki i drogi mogą pojawić się nieco później.</value></data>
+  <data name="Growth_ApproximateCs2" xml:space="preserve"><value>Budynki pojawiają się w przybliżeniu w kolejności budowy prowadzących do nich dróg.</value></data>
+  <data name="Growth_Roads" xml:space="preserve"><value>Przygotowywanie sieci drogowej</value></data>
+  <data name="Growth_Display" xml:space="preserve"><value>Wczytywanie mapy</value></data>
 </root>

@@ -4822,4 +4822,18 @@ Do you want to save your current changes?</value></data>
   <data name="OpenRecentExport_NoMaps" xml:space="preserve"><value>No CMM exports found.</value></data>
   <data name="OpenRecentExportHelp.Text" xml:space="preserve"><value>Did the map not open automatically? Return to the game and choose Export and Open again, or select the exported file here.</value></data>
   <data name="OpenRecentExportFile.Content" xml:space="preserve"><value>Select exported file</value></data>
+  <data name="Growth_Title" xml:space="preserve"><value>City growth</value></data>
+  <data name="Growth_Export" xml:space="preserve"><value>Export this stage</value></data>
+  <data name="Growth_Present" xml:space="preserve"><value>Present day</value></data>
+  <data name="Growth_Play" xml:space="preserve"><value>Play</value></data>
+  <data name="Growth_Pause" xml:space="preserve"><value>Pause</value></data>
+  <data name="Growth_Help" xml:space="preserve"><value>Relative construction progress of surviving buildings, roads and tracks</value></data>
+  <data name="Growth_Missing" xml:space="preserve"><value>This map has no construction order. Re-export the city with the updated mod.</value></data>
+  <data name="Growth_Outside" xml:space="preserve"><value>Move the map over the city before exporting.</value></data>
+  <data name="GrowthSatelliteNote.Text" xml:space="preserve"><value>Satellite imagery is available at the present stage only.</value></data>
+  <data name="Growth_Preparing" xml:space="preserve"><value>Preparing city growth replay</value></data>
+  <data name="Growth_Approximate" xml:space="preserve"><value>This replay is an approximate guide. Some buildings and roads may appear later if they were rebuilt.</value></data>
+  <data name="Growth_ApproximateCs2" xml:space="preserve"><value>Buildings appear roughly in the order their connected roads were built.</value></data>
+  <data name="Growth_Roads" xml:space="preserve"><value>Preparing the road network</value></data>
+  <data name="Growth_Display" xml:space="preserve"><value>Loading the replay map</value></data>
 </root>

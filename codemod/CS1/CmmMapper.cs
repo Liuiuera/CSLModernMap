@@ -9,7 +9,7 @@ using Newtonsoft.Json.Linq;
 
 namespace CSLModernMap.Exporter
 {
-    /// <summary>Pure mapping of a captured city to the shared cmm-v1 contract.</summary>
+    /// <summary>Pure mapping of a captured city to the CS1 CMM document.</summary>
     internal static class CmmMapper
     {
         public static JArray Vec(XMLVector3 p) { return new JArray(p.X, p.Y, p.Z); }
@@ -157,6 +157,8 @@ namespace CSLModernMap.Exporter
                     { "transit_for", facts.TransitFor }, { "path_segment_ids", new JArray() },
                     { "platform", (s.Name ?? "").ToLowerInvariant().Contains("platform") }, { "name", s.Name ?? "" },
                     { "display_name", s.CustomName ?? "" }, { "game_name", s.GameName ?? "" }, { "source_raw", s.ItemClass ?? "" } };
+                record["build_index"] = s.BuildIndex;
+                record["growth_initial"] = s.GrowthInitial;
                 if (facts.Footprint != null) record["footprint"] = Points(facts.Footprint, true);
                 if (!facts.CarSpeedReadFailed && assumedDirection)
                     issues.Add(Issue("CAR_DIRECTION_ASSUMED", "Segment " + s.Id + " missing car direction; unknown directions allowed.", s.Id, severity: "info"));
@@ -238,6 +240,7 @@ namespace CSLModernMap.Exporter
                         + " has no complete official category localization; category label omitted.", b.Id, "building", "info"));
                 buildings.Add(new JObject { { "id", b.Id }, { "name", b.Name ?? "" }, { "display_name", Name(display, string.IsNullOrEmpty(b.MyName) ? "game" : "custom") },
                     { "category_id", b.CategoryId ?? "" }, { "category_name", b.CategoryName ?? "" }, { "category_locale", b.CategoryLocale ?? "" },
+                    { "build_index", b.BuildIndex }, { "growth_initial", b.GrowthInitial },
                     { "growth_kind", b.GrowthKind ?? "unknown" }, { "growth_use", b.GrowthUse ?? "" },
                     { "height_m", b.HeightMeters.HasValue ? new JValue(b.HeightMeters.Value) : JValue.CreateNull() },
                     { "base_elevation_m", b.BaseElevationMeters.HasValue ? new JValue(b.BaseElevationMeters.Value) : JValue.CreateNull() },
@@ -306,7 +309,7 @@ namespace CSLModernMap.Exporter
             XMLMapTileGrid tiles = snapshot.MapTileGrid;
             if (tiles != null) extensions["map_tile_grid"] = new JObject { { "columns", tiles.Columns }, { "rows", tiles.Rows }, { "tile_size_m", tiles.TileSize }, { "origin", new JArray(tiles.OriginX, tiles.OriginZ) }, { "source", "game" } };
             ExportStages.Report(progress, 78, "EXPORT_PROGRESS_MAPPING");
-            JObject document = new JObject { { "schema_version", "cmm-v1" },
+            JObject document = new JObject { { "schema_version", "cmm1.2" },
                 { "metadata", new JObject { { "origin", new JObject { { "game", "cs1" }, { "exporter", "CSLModernMap" }, { "source_name", snapshot.City } } },
                     { "exported_at", snapshot.Generated }, { "crs", "world-meters-y-up; rows=north" },
                     { "counters", new JObject { { "nodes", nodes.Count }, { "networks", networks.Count }, { "buildings", buildings.Count }, { "footprints", CountFootprints(networks) } } } } },

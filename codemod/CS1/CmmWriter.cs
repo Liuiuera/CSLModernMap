@@ -51,7 +51,6 @@ namespace CSLModernMap.Exporter
 
         private static void WriteArchive(JObject document, Stream output, Dictionary<string, byte[]> satelliteLayers, int outputSize, ExportProgress progress)
         {
-            document["schema_version"] = "cmm1.1";
             if (satelliteLayers != null)
             {
                 JObject members = new JObject();

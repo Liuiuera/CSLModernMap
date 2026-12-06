@@ -120,7 +120,11 @@ class DocumentSession:
         from copy import copy
         document = copy(self.document)
         document.__dict__.pop("_session", None)
-        return DocumentSession(document)
+        background = DocumentSession(document)
+        growth = self.service_cache.get("city_growth", {})
+        if growth is not None:
+            background.service_cache.put("city_growth", {}, growth)
+        return background
 
     def navigation(self) -> dict:
         from ..services.navigation import compile_navigation

@@ -5,6 +5,9 @@ import re
 
 from ..i18n import tr
 
+CMM_ARCHIVE_VERSIONS = ("cmm1.1", "cmm1.2")
+CMM_VERSIONS = ("cmm-v1", *CMM_ARCHIVE_VERSIONS)
+
 
 class MapFileError(ValueError):
     def __init__(self, code: str, **values):
@@ -28,8 +31,8 @@ def check_version(value, *, format: str, supported: str, pattern: str) -> None:
 def check_cmm(raw, *, recover_records: bool = False) -> None:
     if not isinstance(raw, dict) or ("schema_version" not in raw and "metadata" not in raw):
         raise MapFileError("invalid_cmm")
-    if raw.get("schema_version") != "cmm-v1":
-        check_version(raw.get("schema_version"), format="CMM", supported="cmm1.1",
+    if raw.get("schema_version") not in CMM_VERSIONS:
+        check_version(raw.get("schema_version"), format="CMM", supported=CMM_ARCHIVE_VERSIONS[-1],
                       pattern=r"(?:cmm-v[0-9]+|cmm[0-9]+\.[0-9]+)")
     # 空城市允许空数组；配置文件或错误的顶层结构不能被默认值变成空地图。
     metadata = raw.get("metadata")

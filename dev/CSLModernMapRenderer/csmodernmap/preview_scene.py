@@ -42,6 +42,7 @@ from . import pixel_sizes
 from .traffic import DIRECTION_BACKWARD, DIRECTION_FORWARD
 from .i18n import tr
 from .building_categories import building_categories, category_palette
+from .city_growth import GROWTH_LAYERS, GrowthIndex, stage_visibility, validate_stage
 
 
 LOGGER = logging.getLogger(__name__)
@@ -814,7 +815,7 @@ def _road_navigation_anchor(points):
 
 
 @measured("preview.roads.order_features")
-def _ordered_road_features(scene, order=None, *, footprint_factors):
+def _ordered_road_features(scene, order=None, *, footprint_factors, growth=None):
     order = build_road_order(scene) if order is None else order
     display = (pixel_road_geometry(scene, order, footprint_factors)[0])
     flat_pieces = sorted((piece for pieces in order.pieces.values() for piece in pieces
@@ -878,11 +879,65 @@ def _ordered_road_features(scene, order=None, *, footprint_factors):
             feature_id = f"{feature['id']}:rank:{rank}"
             feature['id'] = feature_id
             feature['properties'].update(featureId=feature_id, rank=rank)
+            if growth and len({growth.segments.get(r.id, 100) for r in chain}) > 1:
+                parts = []
+                for record in chain:
+                    part = _road_chain_feature([record], record.points, 0)
+                    part["properties"]["rank"] = rank
+                    part["growthStart"] = growth.segments.get(record.id, 100)
+                    parts.append(part)
+                feature["growthParts"] = parts
             features.append(feature)
+    if growth:
+        for feature in features:
+            if "growthParts" not in feature:
+                feature["growthStart"] = growth.segments.get(feature["properties"]["roadId"], 100)
     return features, order.diagnostics
 
 
 
+
+
+def _street_label_features(chains):
+    for chain in chains:
+        coordinates = []
+        for point in chain.points:
+            coord = world_to_geo(point.x, point.z)
+            if not coordinates or coord != coordinates[-1]:
+                coordinates.append(coord)
+        if len(coordinates) >= 2:
+            yield _feature(f"label:road:{chain.id}", {"type": "LineString", "coordinates": coordinates},
+                           text=chain.text, labelType="road", priority=35 + _LEVEL_RANK[RoadLevel(chain.level)],
+                           labelScope="road", roadLevel=chain.level, roadId=chain.id,
+                           nameSource=chain.source.lower(), geometryRole="label")
+
+
+def _growth_street_features(session):
+    index = GrowthIndex.for_session(session)
+    for feature in _street_label_features(index.street_chains(session)):
+        feature["growthStart"] = index.segments.get(feature["properties"]["roadId"], 100)
+        yield feature
+
+
+def _rail_features(document, stages=None):
+    from .layers.railway_layer import RailwayLayer
+    layer = RailwayLayer()
+    layer._lvl = 0
+    prefix = "track" if stages is None else "growth-track"
+    for kind, chains in layer.dated_chains(document, stages).items():
+        for i, (first, points, station) in enumerate(chains):
+            geometry = _line_geometry(points)
+            if geometry:
+                feature = _feature(f"{prefix}:{kind}:{i}", geometry, railType=kind,
+                                   station=station, geometryRole="track")
+                if stages is not None:
+                    feature["growthStart"] = first
+                yield feature
+
+
+def _visible_growth_features(features, stage):
+    return [part for feature in features for part in feature.get("growthParts", (feature,))
+            if part.get("growthStart", 100) <= stage]
 
 
 def _region_geometry(region, rings):
@@ -1081,6 +1136,9 @@ def _preview_poi_params(style, options):
         transit_line_ids=options.get("transit_view_line_ids"))
 
 
+_PRESENT_ONLY_SOURCES = {"builtArea", "satellite", "transit", "stations", "traffic", "districts", "zones", "proceduralObjects"}
+
+
 def preview_source_signatures(style, options):
     """只把几何依赖计入数据身份，绘制和可见性变化不重新编译数据。"""
     data = getattr(style, "data", style)
@@ -1192,6 +1250,12 @@ def preview_source_signatures(style, options):
     dependencies["labels"] = {"schema": "native-street-lines-v5-owned-names"}
     dependencies["labelFonts"] = _preview_font_inputs(data)
     dependencies["water"] = [water_geometry, options.get("bounds")]
+    stage = options.get("growthStage", 100)
+    if stage < 100:
+        for key in ("roads", "buildings", "railway", "labels", "pois", "transitViewPois"):
+            dependencies[key] = [dependencies[key], stage]
+        for key in _PRESENT_ONLY_SOURCES:
+            dependencies[key] = "city-growth-hidden"
     return {key: hashlib.sha256(_json_bytes(value)).hexdigest() for key, value in dependencies.items()}
 
 
@@ -1311,11 +1375,18 @@ class PreviewSceneCompiler:
         report = options.get("progress", lambda _pct, _message: None)
         check_cancel = options.get("check_cancel", lambda: None)
         check_cancel()
+        stage = validate_stage(options.get("growthStage", 100))
+        index = GrowthIndex.for_session(session)
+        growth = index if index.available else None
+        if stage < 100:
+            if not growth:
+                raise ValueError("This document has no CS1 construction order")
+            visibility = stage_visibility(visibility or {}, stage)
         document = session.document
         if (visibility or {}).get("satellite", False):
             from .satellite_image import ensure_satellite
             ensure_satellite(document)
-        options["satelliteReady"] = bool((visibility or {}).get("satellite", False)
+        options["satelliteReady"] = stage == 100 and bool((visibility or {}).get("satellite", False)
                                          or (previous and previous.manifest["sources"].get("satellite")))
         # 这些字符串会原样出现在状态栏里 —— 只写用户看得懂的动作，
         # 不带 WebGL / 场景 / 编译 / 版本号这类内部词。
@@ -1324,7 +1395,7 @@ class PreviewSceneCompiler:
             scene = session.road_scene()
         report(12, tr("gui.progress.scene.data"))
         with perf_span(performance, "preview.identity"):
-            fingerprint = session.service_cache.get_or_compute("preview_identity", {}, lambda: _document_fingerprint(document))
+            fingerprint = session.service_cache.get_or_compute("preview_identity", {}, lambda: _document_fingerprint(session.document))
         check_cancel()
         scene_id = f"{fingerprint}-{id(session):x}"
         root = Path(tempfile.mkdtemp(prefix="csl-preview-scene-"))
@@ -1374,16 +1445,23 @@ class PreviewSceneCompiler:
                     (root / name).unlink(missing_ok=True)
             if "builtArea" in changed:
                 (root / "built-area-surface.png").unlink(missing_ok=True)
+            if stage < 100:
+                for key in _PRESENT_ONLY_SOURCES:
+                    sources.pop(key, None)
+                surface_fields.pop("builtArea", None)
+                options["changed"] = changed - _PRESENT_ONLY_SOURCES
             if "roads" in changed:
                 report(16, tr("gui.progress.scene.draw_roads"))
                 with perf_span(performance, "preview.sources.roads"):
                     accurate = bool(options["style"].get("roads", {}).get("accurate_intersections", True))
                     line_features, road_order = _ordered_road_features(
                         scene, session.road_order(accurate=accurate),
-                        footprint_factors=(pixel_sizes.footprint_factors(options['style']['roads'])))
+                        footprint_factors=pixel_sizes.footprint_factors(options['style']['roads']), growth=growth)
                 check_cancel()
                 options["roadOrder"] = road_order
 
+                if stage < 100:
+                    line_features = _visible_growth_features(line_features, stage)
                 _write_geojson(root, "roads", line_features, revision, sources)
             report(26, tr("gui.progress.scene.layers"))
             with perf_span(performance, "preview.sources.domains"), ExitStack() as domain_scope:
@@ -1404,6 +1482,8 @@ class PreviewSceneCompiler:
                 "schemaVersion": SCHEMA_VERSION,
                 "performanceDiagnostics": bool(performance and performance.enabled),
                 "sceneId": scene_id,
+                "growthStage": stage,
+                **({"growthLayers": sorted(GROWTH_LAYERS)} if stage < 100 else {}),
                 "revision": int(revision),
                 "phase": phase,
                 "completion": "base" if phase == "base" else "complete",
@@ -1469,8 +1549,7 @@ class PreviewSceneCompiler:
     @staticmethod
     def _compile_domain_sources(document, session, root: Path, revision: int,
                                 sources: dict, options: dict[str, Any],
-                                *, domain_scope: ExitStack
-                                ) -> list[list[float]] | None:
+                                *, domain_scope: ExitStack) -> list[list[float]] | None:
         terrain_corners = options.get("terrainCorners")
         from .preview_terrain import raster_session_for_bounds
         raster_session = raster_session_for_bounds(session, options.get("bounds"))
@@ -1583,6 +1662,12 @@ class PreviewSceneCompiler:
                     areaId=area_id, groupMemberCount=group_member_count,
                     groupRootCount=group_root_count,
                     geometryRole="building"))
+            index = GrowthIndex.for_session(session)
+            if index.available:
+                for feature in buildings:
+                    feature["growthStart"] = index.buildings.get(feature["properties"]["buildingId"], 100)
+            if options.get("growthStage", 100) < 100:
+                buildings = _visible_growth_features(buildings, options["growthStage"])
             _write_geojson(root, "buildings", buildings, revision, sources)
 
         if "builtArea" in options["changed"]:
@@ -1686,19 +1771,11 @@ class PreviewSceneCompiler:
 
         if "railway" in options["changed"]:
             start_domain("railway", "铁路")
-            from .layers.railway_layer import RailwayLayer
-            tracks = []
-            compiler = RailwayLayer()
-            compiler._lvl = 0
-            chains = compiler._build_chains(document)
-            for kind, items in chains.items():
-                for index, (points, station) in enumerate(items):
-                    geometry = _line_geometry(points)
-                    if geometry:
-                        tracks.append(_feature(
-                            f"track:{kind}:{index}", geometry,
-                            railType=kind, station=bool(station),
-                            geometryRole="track"))
+            if options.get("growthStage", 100) < 100:
+                stages = GrowthIndex.for_session(session).segments
+                tracks = _visible_growth_features(_rail_features(document, stages), options["growthStage"])
+            else:
+                tracks = list(_rail_features(document))
             _write_geojson(root, "railway", tracks, revision, sources)
 
         if "transit" in options["changed"]:
@@ -1885,7 +1962,7 @@ class PreviewSceneCompiler:
             # 两源共享图集；未变源保留原文件，但其图标仍须进入新图集。
             pois = [] if rebuild_pois else json.loads(
                 (root / sources["pois"].split("?")[0]).read_bytes())["features"]
-            transit_view_pois = [] if rebuild_transit else json.loads(
+            transit_view_pois = [] if rebuild_transit or "transitViewPois" not in sources else json.loads(
                 (root / sources["transitViewPois"].split("?")[0]).read_bytes())["features"]
             icon_diagnostics = {"hidden": [], "missing": [], "orphan": []}
             for item in poi_items:
@@ -2023,6 +2100,13 @@ class PreviewSceneCompiler:
                 feature["properties"]["labelColor"] = icon_colors.get(
                     feature["properties"]["iconKey"], "#505564")
             if rebuild_pois:
+                index = GrowthIndex.for_session(session)
+                if index.available:
+                    for feature in pois:
+                        p = feature["properties"]
+                        feature["growthStart"] = index.poi_stage(p["sourceKind"], p["sourceId"])
+                if options.get("growthStage", 100) < 100:
+                    pois = _visible_growth_features(pois, options["growthStage"])
                 _write_geojson(root, "pois", pois, revision, sources)
             if rebuild_transit:
                 _write_geojson(
@@ -2073,20 +2157,10 @@ class PreviewSceneCompiler:
                     label_keys.add(key)
             from .labeling.road_paths import street_chains
             road_ids = {item.id for item in document.networks if item.is_road}
-            for chain in street_chains(session._legacy_view(), road_ids=road_ids):
-                coordinates = []
-                for point in chain.points:
-                    coordinate = world_to_geo(point.x, point.z)
-                    if not coordinates or coordinate != coordinates[-1]:
-                        coordinates.append(coordinate)
-                if len(coordinates) < 2:
-                    continue
-                rank = _LEVEL_RANK[RoadLevel(chain.level)]
-                labels.append(_feature(
-                    f"label:road:{chain.id}", {"type": "LineString", "coordinates": coordinates},
-                    text=chain.text, labelType="road", priority=35 + rank,
-                    labelScope="road", roadLevel=chain.level,
-                    nameSource=chain.source.lower(), geometryRole="label"))
+            if options.get("growthStage", 100) < 100:
+                labels = _visible_growth_features(_growth_street_features(session), options["growthStage"])
+            else:
+                labels.extend(_street_label_features(street_chains(session._legacy_view(), road_ids=road_ids)))
             _write_geojson(root, "labels", labels, revision, sources)
 
         if "proceduralObjects" in options["changed"]:
@@ -2133,6 +2207,24 @@ class _PreviewRequestHandler(BaseHTTPRequestHandler):
             return
         if len(parts) == 1:
             parts.extend(("viewer", "index.html"))
+        if len(parts) == 3 and parts[1] == "growth":
+            asset = owner.growth_replay.asset(parts[2])
+            if asset is None:
+                self.send_error(404)
+                return
+            body, mime, encoding = asset
+            self.send_response(200)
+            self.send_header("Content-Type", mime)
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "no-store")
+            if encoding:
+                self.send_header("Content-Encoding", encoding)
+            self.end_headers()
+            try:
+                self.wfile.write(body)
+            except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
+                pass
+            return
         if parts[1] == "viewer":
             relative = parts[2:] or ["index.html"]
             root = owner.viewer_dir
@@ -2223,6 +2315,8 @@ class PreviewSceneServer:
     """在本地回环地址提供预览器资源和当前不可变场景包。"""
 
     def __init__(self, viewer_dir: str | os.PathLike[str]):
+        from .growth_replay import GrowthReplay
+        self.growth_replay = GrowthReplay()
         self.viewer_dir = Path(viewer_dir).resolve()
         self.token = secrets.token_urlsafe(24)
         self._bundle: PreviewSceneBundle | None = None
@@ -2280,6 +2374,7 @@ class PreviewSceneServer:
 
 
     def clear_bundles(self) -> None:
+        self.growth_replay.reset()
         with self._lock:
             self._bundle = None
             retired = list(self._bundles.values())

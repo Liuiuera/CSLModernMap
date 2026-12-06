@@ -2741,7 +2741,7 @@ class GuirBackend:
                                metro_options=None, output_profile=None,
                                poi_profile=None, poi_visibility_snapshot=None,
                                poi_profile_target=None,
-                               full_city_default=False) -> dict:
+                               full_city_default=False, include_satellite=True) -> dict:
         """冻结全部渲染输入，包括视图局部配置和 POI 配置。"""
         context = getattr(context, "value", context)
         if context == "metro":
@@ -2800,7 +2800,7 @@ class GuirBackend:
         if context != "transit" and not job["ui"]["text_enabled"]:
             job["ui"]["poi_visibility_snapshot"]["icons"] = {
                 group: False for group in job["ui"]["poi_visibility_snapshot"]["icons"]}
-        if self.layer_visibility.get("satellite") and context != "transit":
+        if include_satellite and self.layer_visibility.get("satellite") and context != "transit":
             from .satellite_image import ensure_satellite
             import tempfile
             def satellite_asset():

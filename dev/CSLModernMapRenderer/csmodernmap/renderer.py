@@ -300,6 +300,7 @@ class Renderer:
         # （透明时自动跳过 disk_backing，无 full_canvas 图层时 use_base=False）。
         self.transparent: bool = False
         self._render_shared: dict = {}
+        self.growth_frame = None
         # 文档会话缓存：同一文档的多次渲染（全图/特写/瓦片）共享派生服务。
         self._sessions: dict = {}
         self._active_session = None
@@ -538,7 +539,7 @@ class Renderer:
         t_total = time.time()
         self.last_stats = {"disk_backing_active": False}
         prepare_started = time.perf_counter()
-        self._render_shared = {}
+        self._render_shared = {"city_growth": self.growth_frame} if self.growth_frame else {}
         session = self._active_session
         if session is not None:
             # prepare 钩子需要样式参数：经会话临时字段传递（见 Layer.prepare）。
