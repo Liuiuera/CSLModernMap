@@ -204,6 +204,7 @@ def test_cancel_does_not_wait_for_dead_worker_queue_feeder():
     backend._result_reader_stop = threading.Event()
     backend._local_render_stop = threading.Event()
     backend._local_png_active = False
+    backend._rmp_future = None
     backend._web_export_active = False
     backend._preview_revision = 0
     backend._open_revision = 0
@@ -219,38 +220,67 @@ def test_cancel_does_not_wait_for_dead_worker_queue_feeder():
     assert backend._job_q is None and backend._result_q is None
 
 
-def test_in_process_metro_cancel_suppresses_stale_result(monkeypatch, tmp_path):
+def test_rmp_cancel_allows_immediate_retry_with_new_transit_type(monkeypatch, tmp_path):
     from csmodernmap import rmp_generation
+    from csmodernmap.cmm import DocumentSession, load_document
     from csmodernmap.winui_engine import LoopScheduler
 
     scheduler = LoopScheduler()
     backend = GuirBackend(scheduler, settings_dir=tmp_path)
-    backend.source_file = "city.cmm.gz"
-    backend.document = object()
-    completed = []
-    backend._callbacks = {"rmp_done": lambda: completed.append(backend.last_rmp_snapshot)}
+    source = Path(__file__).parent / "fixtures/basan_rings.mmap"
+    backend.source_file = str(source)
+    backend.document = load_document(source)
+    backend.session = DocumentSession(backend.document)
+    backend.update_transit_options(True, {**backend.transit_options(True), "types": ["Metro"]})
+    output = io.StringIO()
+    server = EngineServer(io.StringIO(), output, backend)
+    entered, release, retried = threading.Event(), threading.Event(), threading.Event()
+    generate = rmp_generation.generate_rmp
 
-    def render(document, options, *, progress, cancelled):
-        assert document is backend.document
-        while not backend._local_render_stop.wait(0.01):
-            pass
-        progress(0.5, "stopped")
+    def render(document, options, *, session=None, progress, cancelled):
+        if options["types"] == ["Metro"]:
+            entered.set()
+            assert release.wait(5)
+            assert cancelled()
+            progress(0.5, "stale progress")
+            return {"diagnostics": {}, "stations": []}
+        assert options["types"] == ["Train"]
+        retried.set()
+        return generate(document, options, session=session, progress=progress, cancelled=cancelled)
 
     monkeypatch.setattr(rmp_generation, "generate_rmp", render)
     try:
-        assert backend.generate_rmp_in_engine({"opts": {}})
-        assert backend.busy
-        backend.cancel()
-        deadline = time.monotonic() + 2
-        while backend.local_render_active and time.monotonic() < deadline:
+        assert server.dispatch("prepareRmpProject", {"requestId": "metro"})["started"]
+        assert entered.wait(5)
+        assert server.dispatch("cancel", {}) == {"cancelled": True}
+        assert not backend.busy
+        server.dispatch("setTransitType", {"metro": True, "key": "Metro", "enabled": False})
+        assert server.dispatch("setTransitType", {"metro": True, "key": "Train", "enabled": True}) == {"types": ["Train"]}
+        assert server.dispatch("prepareRmpProject", {"requestId": "train"})["started"]
+        assert backend.busy and not retried.is_set()
+        with pytest.raises(ValueError, match="当前正在生成地图"):
+            server.dispatch("prepareRmpProject", {"requestId": "duplicate"})
+        scheduler.pump()
+        release.set()
+        deadline = time.monotonic() + 5
+        while backend.busy and time.monotonic() < deadline:
             scheduler.pump()
             time.sleep(0.01)
         scheduler.pump()
-        assert not backend.busy
-        assert not backend.local_render_active
-        assert completed == []
+        assert retried.is_set() and not backend.busy and not backend.local_render_active
+        frames = [json.loads(line) for line in output.getvalue().splitlines()]
+        terminal = [f for f in frames if f["event"] in {"rmpProjectReady", "rmpProjectError"}]
+        assert [(f["event"], f["payload"]["requestId"]) for f in terminal] == [
+            ("rmpProjectError", "metro"), ("rmpProjectReady", "train")]
+        assert not any(f["payload"].get("message") == "stale progress" for f in frames)
+        assert [f["payload"]["value"] for f in frames if f["event"] == "busy"] == [True, False, True, False]
+        lines = terminal[-1]["payload"]["draft"]["project"]["cmmDraft"]["lines"]
+        train_ids = {line.id for line in backend.document.transit_lines if line.kind == "TRAIN"}
+        assert lines and {line["source_line_id"] for line in lines} <= train_ids
     finally:
+        release.set()
         backend.close()
+        server._preview_files.cleanup()
 
 
 def test_retired_metro_png_cannot_bypass_project_flow():
@@ -545,10 +575,14 @@ def test_theme_draft_exposes_editor_field_metadata() -> None:
 
 
 def test_theme_sanitizer_keeps_appearance_and_strips_processing_snapshots():
+    from csmodernmap.theme_contract import field_default
+
+    railway = field_default(("railway",))
+    railway["train"].update(line="#123456", dash="#FFFFFF")
     raw = {
         "size_contract": "pixel-v2",
         "roads": {"main": {"line_width": 9, "footprint_scale": 1.0, "border_width": 1}},
-        "railway": {"train": {"line": "#123456", "dash": "#FFFFFF"}},
+        "railway": railway,
         "built_area": {"buffer_meters": 60, "smooth_blur": 2,
                        "contour_upscale": 4},
         "buildings": {
@@ -963,15 +997,17 @@ def test_rmp_generation_failure_resolves_request_and_releases_backend(monkeypatc
     monkeypatch.setattr(rmp_generation, "generate_rmp", fail)
     try:
         assert server.dispatch("prepareRmpProject", {"requestId": "failed-generation"})["started"]
-        backend._local_render_thread.join(timeout=2)
-        assert not backend.local_render_active
+        deadline = time.monotonic() + 2
+        while backend.local_render_active and time.monotonic() < deadline:
+            scheduler.pump()
+            time.sleep(0.01)
         scheduler.pump()
         frames = [json.loads(line) for line in output.getvalue().splitlines()]
         failures = [frame["payload"] for frame in frames if frame.get("event") == "rmpProjectError"]
         assert len(failures) == 1
         assert failures[0]["requestId"] == "failed-generation"
         assert "invalid station topology" in str(failures[0])
-        assert not backend.busy and server._rmp_pending is None
+        assert not backend.busy and not backend.local_render_active and server._rmp_pending is None
         assert backend.last_rmp_snapshot is None
         assert not any(frame.get("event") == "rmpProjectReady" for frame in frames)
     finally:
