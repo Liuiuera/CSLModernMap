@@ -4769,4 +4769,13 @@ Codex di Shao Tang, dessert d'erba</value>
   <data name="MapDisplay_Failed" xml:space="preserve"><value>Impossibile caricare la mappa.</value></data>
   <data name="MapDisplay_OutOfMemory" xml:space="preserve"><value>Memoria insufficiente per visualizzare la mappa.</value></data>
   <data name="MapDisplay_MemoryAdvice" xml:space="preserve"><value>Il gioco potrebbe essere ancora aperto, il salvataggio potrebbe essere molto grande o la memoria disponibile potrebbe essere insufficiente. Salva e chiudi il gioco, chiudi le altre app che usano molta memoria e riprova.</value></data>
+  <data name="About_Version" xml:space="preserve"><value>Versione {0}</value></data>
+  <data name="About_BuildDate" xml:space="preserve"><value>Compilato il {0:g}</value></data>
+  <data name="About_BuildUnavailable" xml:space="preserve"><value>Data di compilazione non disponibile</value></data>
+  <data name="About_Description" xml:space="preserve"><value>Visualizza mappe di Cities: Skylines e Cities: Skylines II ed esporta immagini PNG, mappe HTML e schemi dei trasporti.</value></data>
+  <data name="About_Credits" xml:space="preserve"><value>Creato da Liuiuera e dai collaboratori del progetto</value></data>
+  <data name="About_License" xml:space="preserve"><value>Licenza open source · GPL-3.0-only</value></data>
+  <data name="About_CheckUpdates" xml:space="preserve"><value>Controlla aggiornamenti</value></data>
+  <data name="About_UpdateHelp" xml:space="preserve"><value>Consulta la pagina del mod del tuo gioco. Dopo aver aggiornato il mod, seleziona «Installa / aggiorna il visualizzatore» nel gioco.</value></data>
+  <data name="About_ReleaseNotes" xml:space="preserve"><value>Note di versione</value></data>
 </root>

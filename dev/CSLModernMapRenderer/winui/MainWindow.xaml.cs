@@ -914,13 +914,7 @@ public sealed partial class MainWindow : Window
 
     private async Task ShowAboutAsync()
     {
-        await new ContentDialog
-        {
-            XamlRoot = Root.XamlRoot,
-            Title = "CSLModernMap",
-            Content = UiLanguage.Text("MainWindow_xaml_ShowAboutAsync_F5BEA9F4E5"),
-            CloseButtonText = UiLanguage.Text("MainWindow_xaml_ShowAboutAsync_3FD47EDCE4"),
-        }.ShowAsync();
+        await new AboutDialog { XamlRoot = Root.XamlRoot }.ShowAsync();
     }
 
     private void HandleEngineEvent(string name, JsonElement payload)

@@ -4769,4 +4769,13 @@ Esc  現在のタスクをキャンセル</value>
   <data name="MapDisplay_Failed" xml:space="preserve"><value>マップを読み込めませんでした。</value></data>
   <data name="MapDisplay_OutOfMemory" xml:space="preserve"><value>メモリ不足のため、マップを表示できませんでした。</value></data>
   <data name="MapDisplay_MemoryAdvice" xml:space="preserve"><value>ゲームが実行中、都市のセーブデータが大きい、または利用可能なメモリが少ない可能性があります。都市を保存してゲームを終了し、メモリを多く使うアプリを閉じてから再試行してください。</value></data>
+  <data name="About_Version" xml:space="preserve"><value>バージョン {0}</value></data>
+  <data name="About_BuildDate" xml:space="preserve"><value>ビルド日時 {0:g}</value></data>
+  <data name="About_BuildUnavailable" xml:space="preserve"><value>ビルド日時を取得できません</value></data>
+  <data name="About_Description" xml:space="preserve"><value>Cities: Skylines と Cities: Skylines II の都市マップを表示し、PNG 画像、HTML マップ、交通路線図を書き出せます。</value></data>
+  <data name="About_Credits" xml:space="preserve"><value>作者：Liuiuera およびプロジェクトへの貢献者</value></data>
+  <data name="About_License" xml:space="preserve"><value>オープンソースライセンス · GPL-3.0-only</value></data>
+  <data name="About_CheckUpdates" xml:space="preserve"><value>更新を確認</value></data>
+  <data name="About_UpdateHelp" xml:space="preserve"><value>お使いのゲームの MOD ページを確認してください。MOD の更新後、ゲーム内の「ビューアーをインストール／更新」を選びます。</value></data>
+  <data name="About_ReleaseNotes" xml:space="preserve"><value>リリースノート</value></data>
 </root>

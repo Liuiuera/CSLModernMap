@@ -4844,4 +4844,13 @@ Do you want to save your current changes?</value></data>
   <data name="MapDisplay_Failed" xml:space="preserve"><value>The map could not load.</value></data>
   <data name="MapDisplay_OutOfMemory" xml:space="preserve"><value>There was not enough memory to display the map.</value></data>
   <data name="MapDisplay_MemoryAdvice" xml:space="preserve"><value>The game may still be running, the city save may be large, or your computer may be low on available memory. Save and exit the game, close other apps that use a lot of memory, and try again.</value></data>
+  <data name="About_Version" xml:space="preserve"><value>Version {0}</value></data>
+  <data name="About_BuildDate" xml:space="preserve"><value>Built {0:g}</value></data>
+  <data name="About_BuildUnavailable" xml:space="preserve"><value>Build time unavailable</value></data>
+  <data name="About_Description" xml:space="preserve"><value>View city maps from Cities: Skylines and Cities: Skylines II and export PNG images, HTML maps, and transit diagrams.</value></data>
+  <data name="About_Credits" xml:space="preserve"><value>Created by Liuiuera and project contributors</value></data>
+  <data name="About_License" xml:space="preserve"><value>Open-source license · GPL-3.0-only</value></data>
+  <data name="About_CheckUpdates" xml:space="preserve"><value>Check for updates</value></data>
+  <data name="About_UpdateHelp" xml:space="preserve"><value>Check the mod page for your game. After updating the mod, select Install / Update Viewer in-game.</value></data>
+  <data name="About_ReleaseNotes" xml:space="preserve"><value>Release notes</value></data>
 </root>

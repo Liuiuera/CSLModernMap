@@ -4844,4 +4844,13 @@ Esc  取消当前任务</value>
   <data name="MapDisplay_Failed" xml:space="preserve"><value>地图未能加载。</value></data>
   <data name="MapDisplay_OutOfMemory" xml:space="preserve"><value>内存不足，地图未能显示。</value></data>
   <data name="MapDisplay_MemoryAdvice" xml:space="preserve"><value>游戏仍在运行、城市存档较大，或电脑可用内存不足，都可能导致地图加载失败。请先保存并退出游戏，关闭其他占用内存的程序，然后重试。</value></data>
+  <data name="About_Version" xml:space="preserve"><value>版本 {0}</value></data>
+  <data name="About_BuildDate" xml:space="preserve"><value>构建时间 {0:g}</value></data>
+  <data name="About_BuildUnavailable" xml:space="preserve"><value>构建时间不可用</value></data>
+  <data name="About_Description" xml:space="preserve"><value>查看《城市：天际线》和《城市：天际线 II》的城市地图，导出 PNG、HTML 地图与公共交通图。</value></data>
+  <data name="About_Credits" xml:space="preserve"><value>作者：Liuiuera（少糖烧仙草）及项目贡献者</value></data>
+  <data name="About_License" xml:space="preserve"><value>开源协议 · GPL-3.0-only</value></data>
+  <data name="About_CheckUpdates" xml:space="preserve"><value>检查更新</value></data>
+  <data name="About_UpdateHelp" xml:space="preserve"><value>前往对应游戏的模组页面查看更新。更新模组后，在游戏内选择“安装 / 更新查看器”。</value></data>
+  <data name="About_ReleaseNotes" xml:space="preserve"><value>版本说明</value></data>
 </root>

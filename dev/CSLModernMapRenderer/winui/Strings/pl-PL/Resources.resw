@@ -4769,4 +4769,13 @@ Mapy miast, mapy transportu publicznego i schematy metra.
   <data name="MapDisplay_Failed" xml:space="preserve"><value>Nie udało się wczytać mapy.</value></data>
   <data name="MapDisplay_OutOfMemory" xml:space="preserve"><value>Za mało pamięci, aby wyświetlić mapę.</value></data>
   <data name="MapDisplay_MemoryAdvice" xml:space="preserve"><value>Gra może nadal działać, zapis miasta może być duży lub komputer może mieć mało dostępnej pamięci. Zapisz i zamknij grę, zamknij inne aplikacje zużywające dużo pamięci i spróbuj ponownie.</value></data>
+  <data name="About_Version" xml:space="preserve"><value>Wersja {0}</value></data>
+  <data name="About_BuildDate" xml:space="preserve"><value>Kompilacja z {0:g}</value></data>
+  <data name="About_BuildUnavailable" xml:space="preserve"><value>Czas kompilacji niedostępny</value></data>
+  <data name="About_Description" xml:space="preserve"><value>Przeglądaj mapy miast z Cities: Skylines i Cities: Skylines II oraz eksportuj obrazy PNG, mapy HTML i schematy transportu.</value></data>
+  <data name="About_Credits" xml:space="preserve"><value>Autorzy: Liuiuera i współtwórcy projektu</value></data>
+  <data name="About_License" xml:space="preserve"><value>Licencja open source · GPL-3.0-only</value></data>
+  <data name="About_CheckUpdates" xml:space="preserve"><value>Sprawdź aktualizacje</value></data>
+  <data name="About_UpdateHelp" xml:space="preserve"><value>Sprawdź stronę moda dla swojej gry. Po aktualizacji moda wybierz w grze „Zainstaluj / zaktualizuj przeglądarkę map”.</value></data>
+  <data name="About_ReleaseNotes" xml:space="preserve"><value>Informacje o wersji</value></data>
 </root>

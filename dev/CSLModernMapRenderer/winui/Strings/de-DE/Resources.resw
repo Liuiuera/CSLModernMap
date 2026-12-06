@@ -4769,4 +4769,13 @@ Stadtkarten, ÖPNV-Karten und Metropläne.
   <data name="MapDisplay_Failed" xml:space="preserve"><value>Die Karte konnte nicht geladen werden.</value></data>
   <data name="MapDisplay_OutOfMemory" xml:space="preserve"><value>Zum Anzeigen der Karte war nicht genug Speicher verfügbar.</value></data>
   <data name="MapDisplay_MemoryAdvice" xml:space="preserve"><value>Das Spiel läuft möglicherweise noch, der Spielstand ist groß oder der verfügbare Speicher ist knapp. Speichere und beende das Spiel, schließe andere speicherintensive Programme und versuche es erneut.</value></data>
+  <data name="About_Version" xml:space="preserve"><value>Version {0}</value></data>
+  <data name="About_BuildDate" xml:space="preserve"><value>Erstellt am {0:g}</value></data>
+  <data name="About_BuildUnavailable" xml:space="preserve"><value>Erstellungszeit nicht verfügbar</value></data>
+  <data name="About_Description" xml:space="preserve"><value>Zeige Stadtpläne aus Cities: Skylines und Cities: Skylines II an und exportiere PNG-Bilder, HTML-Karten und Linienpläne.</value></data>
+  <data name="About_Credits" xml:space="preserve"><value>Entwickelt von Liuiuera und den Mitwirkenden am Projekt</value></data>
+  <data name="About_License" xml:space="preserve"><value>Open-Source-Lizenz · GPL-3.0-only</value></data>
+  <data name="About_CheckUpdates" xml:space="preserve"><value>Nach Updates suchen</value></data>
+  <data name="About_UpdateHelp" xml:space="preserve"><value>Öffne die Mod-Seite deines Spiels. Wähle nach dem Mod-Update im Spiel „Kartenanzeige installieren / aktualisieren“.</value></data>
+  <data name="About_ReleaseNotes" xml:space="preserve"><value>Versionshinweise</value></data>
 </root>
