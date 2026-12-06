@@ -8,9 +8,10 @@ from .schematic_water_vector import _on_bounds, _split_at_bounds, same_water_top
 
 
 def round_water_shores(reference, surface, bounds, *, radius, minimum_radius, scale,
-                       minimum_area, protected=(), fixed_points=()):
+                       minimum_area, protected=(), fixed_points=(), check=lambda: None):
     """在八方向基准上构造圆弧，仅将其局部增减应用到当前水面。"""
     clip = box(*bounds)
+    visible_surface = surface.intersection(clip)
     tolerance = .1*scale
     protection = shapely.union_all(protected).buffer(tolerance) if protected else Polygon()
     result, operations = surface, []
@@ -32,15 +33,18 @@ def round_water_shores(reference, surface, bounds, *, radius, minimum_radius, sc
                 return removed, added
 
             def accept(candidate_line):
+                check()
                 removed, added = replace(candidate_line)
                 if not protection.is_empty and (removed.intersects(protection) or added.intersects(protection)):
                     return "protected_river_or_mouth"
                 candidate = baseline.difference(removed).union(added)
-                if (not same_water_topology(surface, candidate)
-                        or not same_water_topology(surface.intersection(clip), candidate.intersection(clip))):
+                if not same_water_topology(surface, candidate):
+                    return "shore_arc_changed_water_topology"
+                visible_candidate = candidate.intersection(clip)
+                if not same_water_topology(visible_surface, visible_candidate):
                     return "shore_arc_changed_water_topology"
                 if any(p.area < minimum_area or any(Polygon(h).area < minimum_area for h in p.interiors)
-                       for p in shapely.get_parts(candidate.intersection(clip)) if p.geom_type == "Polygon"):
+                       for p in shapely.get_parts(visible_candidate) if p.geom_type == "Polygon"):
                     return "shore_arc_below_minimum_area"
                 return None
 

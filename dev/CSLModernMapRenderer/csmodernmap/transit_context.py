@@ -7,7 +7,8 @@ from .services.transit.color import hex_palette
 from .view_settings import station_merge_options
 
 
-def build_transit_context(mapdata: MapData, cfg: dict, enabled: list, *, facilities=False, session=None):
+def build_transit_context(mapdata: MapData, cfg: dict, enabled: list, *,
+                          facilities=False, session=None, route_geometries=True):
     """构建当前渲染共用的交通视图；源 MapData 保持兼容输入，后续消费只读取 T02 派生模型。"""
     st_cfg = cfg.get("station") or {}
     gcfg = cfg.get("grouping") or {}
@@ -70,5 +71,5 @@ def build_transit_context(mapdata: MapData, cfg: dict, enabled: list, *, facilit
         line.id: resolve_route_geometry(
             mapdata, raw_by_id[line.id], line.kind, cache=geometry_cache)
         for line in model.lines if line.id in raw_by_id
-    }
+    } if route_geometries else {}
     return model, render_lines, geometries

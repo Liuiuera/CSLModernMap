@@ -244,6 +244,13 @@ def _cross(a, b):
     return float(a[0]*b[1]-a[1]*b[0])
 
 
+_FIT_DIRECTION_PAIRS = tuple(
+    (u, v, _cross(u, v))
+    for direction, u in enumerate(_DIRECTIONS)
+    for v in (_DIRECTIONS[(direction+1) % 8], _DIRECTIONS[(direction+2) % 8])
+)
+
+
 def _fit_chain(points):
     """固定端点和有符号面积，用最多三条八方向边拟合岸段。"""
     local = points-points[0]
@@ -252,27 +259,25 @@ def _fit_chain(points):
     candidates = []
     if len(_sector(end)) == 1 and abs(area) <= 1e-9:
         candidates.append(points[[0, -1]])
-    for direction in range(8):
-        for turn in (1, 2):
-            u, v = _DIRECTIONS[[direction, (direction+turn) % 8]]
-            det = _cross(u, v)
-            a, b = _cross(end, v)/det, _cross(u, end)/det
-            if a <= 1e-9 or b <= 1e-9:
+    for u, v, det in _FIT_DIRECTION_PAIRS:
+        a, b = _cross(end, v)/det, _cross(u, end)/det
+        if a <= 1e-9 or b <= 1e-9:
+            continue
+        # u,v,u 三段的两倍有符号面积为 b*(2*x-a)*det。
+        for first, middle, length, width, cross in ((u, v, a, b, det), (v, u, b, a, -det)):
+            x = (length+area/(width*cross))/2
+            if x < -1e-9 or x > length+1e-9:
                 continue
-            # u,v,u 三段的两倍有符号面积为 b*(2*x-a)*det。
-            for first, middle, length, width, cross in ((u, v, a, b, det), (v, u, b, a, -det)):
-                x = (length+area/(width*cross))/2
-                if x < -1e-9 or x > length+1e-9:
-                    continue
-                x = min(length, max(0.0, x))
-                candidate = np.array([local[0], x*first, x*first+width*middle, end])+points[0]
-                candidate[[0, -1]] = points[[0, -1]]
-                candidate = candidate[np.r_[True, np.linalg.norm(np.diff(candidate, axis=0), axis=1) > 1e-9]]
-                candidates.append(candidate)
+            x = min(length, max(0.0, x))
+            candidate = np.array([local[0], x*first, x*first+width*middle, end])+points[0]
+            candidate[[0, -1]] = points[[0, -1]]
+            candidate = candidate[np.r_[True, np.linalg.norm(np.diff(candidate, axis=0), axis=1) > 1e-9]]
+            candidates.append(candidate)
     return sorted(candidates, key=lambda path: (len(path), float(np.linalg.norm(np.diff(path, axis=0), axis=1).sum())))
 
 
-def fit_water_chains(surface, tolerance, *, bounds=None, origin=(0, 0), fixed_points=()):
+def fit_water_chains(surface, tolerance, *, bounds=None, origin=(0, 0), fixed_points=(),
+                     check=lambda: None):
     """先合并长岸段，保留细颈附近无法安全替换的短边；每环至多两轮。"""
     if surface.is_empty:
         return surface
@@ -301,6 +306,7 @@ def fit_water_chains(surface, tolerance, *, bounds=None, origin=(0, 0), fixed_po
                 pieces, swept_regions, batch = [], [], 0
                 index = 0
                 while index < n:
+                    check()
                     replacement, stop = None, index+1
                     for span in sorted({min(size, n-index) for size in (32, 16, 8, 4)}, reverse=True):
                         if span < 4 or np.any(pinned[index:index+span+1]):
