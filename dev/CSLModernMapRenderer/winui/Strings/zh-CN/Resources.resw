@@ -4456,7 +4456,9 @@ Esc  取消当前任务</value>
   <data name="Ribbon_IntroLater" xml:space="preserve"><value>暂不</value></data>
   <data name="RmpEditor_showNames" xml:space="preserve"><value>显示站名</value></data>
   <data name="RmpEditor_showDefaultNames" xml:space="preserve"><value>显示默认站名</value></data>
-  <data name="BuildingCategory_Help" xml:space="preserve"><value>选择“分类上色”后生效。开启“指定颜色”可统一设置该类别建筑的颜色；关闭后恢复自动 POI 取色。</value></data>
+  <data name="BuildingCategory_Help" xml:space="preserve"><value>选择“分类自定义上色”，再为要改色的类别开启“指定建筑类别上色”。</value></data>
+  <data name="BuildingCategory_Basis" xml:space="preserve"><value>建筑类别依据游戏导出的原始资产和服务用途判定。已关联的子建筑沿用主建筑类别。</value></data>
+  <data name="BuildingCategory_Priority" xml:space="preserve"><value>上色顺序：自定义颜色 → POI 自动取色 → 备用颜色。</value></data>
   <data name="Poi_ShowDecorative" xml:space="preserve"><value>显示装饰物 POI</value></data>
   <data name="Poi_ShowDecorativeHint" xml:space="preserve"><value>控制已收录装饰物的图标与名称，保留建筑和地物。</value></data>
   <data name="MetroSettings_Reset" xml:space="preserve"><value>恢复默认</value></data>

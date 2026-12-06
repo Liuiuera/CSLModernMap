@@ -4693,7 +4693,9 @@ Shaotang Shaoxiancao Codex</value>
   <data name="PoiDirect_ImageSearch" xml:space="preserve"><value>Buscar nomes de imagens ou arquivos</value></data>
   <data name="PoiDirect_NoImage" xml:space="preserve"><value>Sem ícone</value></data>
   <data name="PoiDirect_Count" xml:space="preserve"><value>{0} entradas, {1} alterações não salvas</value></data>
-  <data name="BuildingCategory_Help" xml:space="preserve"><value>Selecione Cores por categoria para aplicar estas configurações. Ative Substituir cor para todos os edifícios de uma categoria; desative para restaurar as cores automáticas de POI. Usos desconhecidos permanecem não classificados.</value></data>
+  <data name="BuildingCategory_Help" xml:space="preserve"><value>Escolha “Cores personalizadas por categoria” e ative “Definir cor da categoria” nas categorias que quiser personalizar.</value></data>
+  <data name="BuildingCategory_Basis" xml:space="preserve"><value>As categorias são determinadas pelos recursos e tipos de serviço exportados pelo jogo. Edifícios anexos vinculados herdam a categoria do edifício principal.</value></data>
+  <data name="BuildingCategory_Priority" xml:space="preserve"><value>Prioridade das cores: cor personalizada → cor automática do POI → cor de reserva.</value></data>
   <data name="Satellite_LayerTitle" xml:space="preserve"><value>Imagem de satélite</value></data>
   <data name="Satellite_Composing" xml:space="preserve"><value>Compondo a imagem de satélite…</value></data>
   <data name="PreviewQuality_OutsideLabel" xml:space="preserve"><value>Mostrar terreno ao redor (mapas expandidos)</value></data>

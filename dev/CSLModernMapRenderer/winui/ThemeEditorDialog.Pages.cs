@@ -17,7 +17,9 @@ internal sealed partial class ThemeEditorDialog
                 BuildNode(value, ["buildings", key], _fieldsPanel);
         _fieldsPanel.Children.Add(new TextBlock { Text = Label(["buildings", "category_colors"]),
             FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
-        _fieldsPanel.Children.Add(new TextBlock { Text = UiLanguage.Text("BuildingCategory_Help"), TextWrapping = TextWrapping.Wrap, FontSize = 12 });
+        foreach (var key in new[] { "BuildingCategory_Help", "BuildingCategory_Basis", "BuildingCategory_Priority" })
+            _fieldsPanel.Children.Add(new TextBlock { Text = UiLanguage.Text(key),
+                TextWrapping = TextWrapping.Wrap, FontSize = 12 });
         foreach (var group in Categories.EnumerateObject().Where(g => g.Name.StartsWith("buildings.")))
         {
             var button = new Button { Content = group.Value.GetProperty("label").GetString(), HorizontalAlignment = HorizontalAlignment.Stretch,

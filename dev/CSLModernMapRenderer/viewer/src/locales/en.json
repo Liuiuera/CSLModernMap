@@ -1,4 +1,6 @@
 {
+  "objectCard_edit": "Edit",
+  "objectCard_route": "Directions",
   "artwork_rendering_area": "Waiting for the current view to refresh",
   "main_ui_2bce5cc92a": "Could not initialize map worker",
   "main_reportError_8a023d6da8": "Preview error: {{p0}}",

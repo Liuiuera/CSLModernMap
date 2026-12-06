@@ -1,4 +1,6 @@
 {
+  "objectCard_edit": "Editar",
+  "objectCard_route": "Rota",
   "artwork_rendering_area": "Aguardando a atualização da visualização atual",
   "main_ui_2bce5cc92a": "Não foi possível inicializar o worker do mapa",
   "main_reportError_8a023d6da8": "Erro da prévia: {{p0}}",

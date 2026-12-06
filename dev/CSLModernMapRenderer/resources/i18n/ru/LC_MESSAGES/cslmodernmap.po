@@ -4756,7 +4756,7 @@ msgid "ui.object_inspector.describe.198dd9da2d"
 msgstr "Разрешить названия"
 
 msgid "ui.object_inspector.describe.1a1ef51c8d"
-msgstr "Назначение / категория объекта"
+msgstr "Автоматический цвет POI"
 
 msgid "ui.object_inspector.describe.1c786295e3"
 msgstr ""
@@ -4824,7 +4824,7 @@ msgid "ui.object_inspector.describe.4d99c976be"
 msgstr "Доступно"
 
 msgid "ui.object_inspector.describe.4ff1d894c3"
-msgstr "Цвет текущего назначения"
+msgstr "Текущая заливка здания"
 
 msgid "ui.object_inspector.describe.54f5431ad3"
 msgstr "Цвет заливки"
@@ -5773,31 +5773,34 @@ msgid "building.category.unclassified"
 msgstr "Без категории"
 
 msgid "building.category.label"
-msgstr "Категория назначения здания"
+msgstr "Категория окраски здания"
+
+msgid "building.category.selected"
+msgstr "Категория выбранного объекта"
 
 msgid "building.category.table"
-msgstr "Цвета категорий зданий"
+msgstr "Свои цвета категорий зданий"
 
 msgid "building.category.enabled"
-msgstr "Задать цвет"
+msgstr "Задать цвет категории"
 
 msgid "building.category.color"
-msgstr "Цвет заливки категории"
+msgstr "Заданный цвет"
 
 msgid "building.category.scope"
-msgstr "Применяется ко всем зданиям категории «{category}»."
+msgstr "Если включить параметр, для всех зданий категории «{category}» будет использован заданный ниже цвет."
 
 msgid "building.category.fallback"
-msgstr "Цвет зданий по умолчанию (без цвета POI)"
+msgstr "Резервный цвет"
 
 msgid "building.category.unknown_notice"
 msgstr "В экспорте не указано назначение зданий. Эти изменения затронут все здания без категории."
 
 msgid "style.building.color_mode.value.category"
-msgstr "Цвета категорий"
+msgstr "Свои цвета по категориям"
 
 msgid "gui.style_editor.value.category"
-msgstr "Цвета категорий"
+msgstr "Свои цвета по категориям"
 
 msgid "building.category.fallback_scope"
 msgstr "Используется, если нет ни цвета POI, ни заданного цвета категории."

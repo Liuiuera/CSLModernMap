@@ -79,6 +79,11 @@ internal sealed class ObjectInspectorPanel : StackPanel
                 var key = section.GetProperty("key").GetString()!;
                 var body = new StackPanel { Spacing = 8 };
                 body.Children.Add(Caption(section.GetProperty("scope").GetString()!));
+                if (key == "building_category")
+                {
+                    body.Children.Add(Caption(UiLanguage.Text("BuildingCategory_Basis")));
+                    body.Children.Add(Caption(UiLanguage.Text("BuildingCategory_Priority")));
+                }
                 var fields = section.GetProperty("fields").EnumerateArray();
                 var commonScope = ThemeFieldRow.CommonScope(fields);
                 if (commonScope is not null && key == "appearance") body.Children.Add(Caption(commonScope));
@@ -117,6 +122,7 @@ internal sealed class ObjectInspectorPanel : StackPanel
         };
         section.Header = SectionHeader(icon, label, secondary: qualifier);
         AutomationProperties.SetName(section, qualifier is null ? label : $"{label} {qualifier}");
+        if (key == "building_category") AutomationProperties.SetAutomationId(section, "inspector.buildingCategory");
         section.Expanding += (_, _) => _expanded[key] = true;
         section.Collapsed += (_, _) => _expanded[key] = false;
         Children.Add(section);
@@ -191,14 +197,15 @@ internal sealed class ObjectInspectorPanel : StackPanel
         {
             var value = fact.GetProperty("value").GetString()!;
             var label = fact.GetProperty("label").GetString()!;
-            if (fact.TryGetProperty("kind", out var factKind) && factKind.GetString() == "color" && value.StartsWith('#'))
+            var kind = fact.TryGetProperty("kind", out var factKind) ? factKind.GetString() : null;
+            if (kind == "category")
             {
-                var swatch = new Border { Width = 32, Height = 18, HorizontalAlignment = HorizontalAlignment.Left, CornerRadius = new CornerRadius(3),
-                    Background = new SolidColorBrush(AppearanceControls.ParseColor(value)), BorderThickness = new Thickness(1), BorderBrush = new SolidColorBrush(Microsoft.UI.Colors.Gray) };
-                ToolTipService.SetToolTip(swatch, value);
-                AutomationProperties.SetName(swatch, value);
-                summary.Children.Add(FactRow(label, swatch));
+                var category = Note(value);
+                category.FontWeight = Microsoft.UI.Text.FontWeights.SemiBold;
+                summary.Children.Add(FactRow(label, category));
             }
+            else if (kind == "color" && value.StartsWith('#'))
+                summary.Children.Add(FactRow(label, AppearanceControls.ColorContent(value)));
             else summary.Children.Add(FactRow(label, Note(value)));
         }
         if (summary.Children.Count > 0) panel.Children.Add(summary);

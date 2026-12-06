@@ -4693,7 +4693,9 @@ Codex di Shao Tang, dessert d'erba</value>
   <data name="PoiDirect_ImageSearch" xml:space="preserve"><value>Cerca nomi di immagini o file</value></data>
   <data name="PoiDirect_NoImage" xml:space="preserve"><value>Nessuna icona</value></data>
   <data name="PoiDirect_Count" xml:space="preserve"><value>{0} elementi, {1} modifiche non salvate</value></data>
-  <data name="BuildingCategory_Help" xml:space="preserve"><value>Seleziona Colori per categoria per applicare queste impostazioni. Attiva Sovrascrivi colore per tutti gli edifici di una categoria; disattivalo per ripristinare i colori POI automatici. Gli usi sconosciuti restano non classificati.</value></data>
+  <data name="BuildingCategory_Help" xml:space="preserve"><value>Scegli «Colori personalizzati per categoria», poi attiva «Imposta colore della categoria» per le categorie che vuoi personalizzare.</value></data>
+  <data name="BuildingCategory_Basis" xml:space="preserve"><value>Le categorie derivano dalle risorse e dai tipi di servizio esportati dal gioco. Gli edifici secondari collegati ereditano la categoria dell’edificio principale.</value></data>
+  <data name="BuildingCategory_Priority" xml:space="preserve"><value>Priorità: colore personalizzato → colore automatico del POI → colore di riserva.</value></data>
   <data name="Satellite_LayerTitle" xml:space="preserve"><value>Immagine satellitare</value></data>
   <data name="Satellite_Composing" xml:space="preserve"><value>Composizione dell’immagine satellitare…</value></data>
   <data name="PreviewQuality_OutsideLabel" xml:space="preserve"><value>Mostra il terreno circostante (mappe estese)</value></data>

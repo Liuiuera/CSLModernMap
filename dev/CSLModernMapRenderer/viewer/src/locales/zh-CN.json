@@ -1,4 +1,6 @@
 {
+  "objectCard_edit": "编辑",
+  "objectCard_route": "路线",
   "artwork_rendering_area": "等待当前位置图像刷新",
   "main_ui_2bce5cc92a": "无法初始化地图 Worker",
   "main_reportError_8a023d6da8": "预览错误：{{p0}}",

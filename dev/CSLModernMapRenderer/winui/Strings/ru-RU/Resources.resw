@@ -4693,7 +4693,9 @@ Shaotang Shaoxiancao Codex</value>
   <data name="PoiDirect_ImageSearch" xml:space="preserve"><value>Поиск названий изображений или файлов</value></data>
   <data name="PoiDirect_NoImage" xml:space="preserve"><value>Без значка</value></data>
   <data name="PoiDirect_Count" xml:space="preserve"><value>{0} объектов, {1} несохранённых изменений</value></data>
-  <data name="BuildingCategory_Help" xml:space="preserve"><value>Выберите «Цвета категорий», чтобы применить настройки. Включите «Задать цвет» для всех зданий категории; выключите, чтобы восстановить автоматические цвета POI. Неизвестные назначения остаются без категории.</value></data>
+  <data name="BuildingCategory_Help" xml:space="preserve"><value>Выберите «Свои цвета по категориям» и включите «Задать цвет категории» у нужных категорий.</value></data>
+  <data name="BuildingCategory_Basis" xml:space="preserve"><value>Категории определяются по объектам и типам служб, экспортированным из игры. Связанные пристройки наследуют категорию главного здания.</value></data>
+  <data name="BuildingCategory_Priority" xml:space="preserve"><value>Приоритет цветов: заданный цвет → автоматический цвет POI → резервный цвет.</value></data>
   <data name="Satellite_LayerTitle" xml:space="preserve"><value>Спутниковый снимок</value></data>
   <data name="Satellite_Composing" xml:space="preserve"><value>Создание спутникового снимка…</value></data>
   <data name="PreviewQuality_OutsideLabel" xml:space="preserve"><value>Показывать рельеф за пределами города (расширенные карты)</value></data>

@@ -1,4 +1,6 @@
 {
+  "objectCard_edit": "Editar",
+  "objectCard_route": "Ruta",
   "artwork_rendering_area": "Esperando que se actualice la vista actual",
   "main_ui_2bce5cc92a": "No se pudo inicializar el proceso de trabajo del mapa",
   "main_reportError_8a023d6da8": "Error de vista previa: {{p0}}",

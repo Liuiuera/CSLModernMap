@@ -12,6 +12,7 @@ import { AreaSurfaceLayer } from './area-surface-layer';
 import { NavigationControl, ROUTE_STOP_LAYER } from './routing/ui';
 import { Preview3D, BUILDINGS_3D, CAMERA_TRANSITION_MS } from './preview-3d';
 import { PreviewControls } from './preview-controls';
+import { showObjectCard } from './object-card';
 import type {SearchFeature} from './preview-search';
 import {ArtworkView, type ArtworkDelivery, type ArtworkTool, type ArtworkObserveAction, type ArtworkPick} from './artwork-view';
 import { trafficColor as trafficColorExpression } from './traffic-paint';
@@ -246,6 +247,7 @@ const areaSurfaces: Partial<Record<keyof typeof areaSources, AreaSurfaceLayer>> 
 function usesAreaSurfaces(manifest: SceneManifest | null): boolean {
   return !EMBEDDED && !QUALITY_SAMPLE && manifest?.areaSurfaces === true;
 }
+let objectCard: maplibregl.Popup | undefined;
 let inspectorSelectionId = '';
 let inspectorSelectedFeature: any | null = null;
 const watermark = document.createElement('div');
@@ -1499,7 +1501,10 @@ function applyContextStyling(): void {
 }
 function setContextMode(mode: string, options: Record<string, any> = {}): void {
   const nextMode = mode === 'transit' ? 'transit' : 'map';
-  if (nextMode !== contextMode) navigation.simulation.stop();
+  if (nextMode !== contextMode) {
+    navigation.simulation.stop();
+    objectCard?.remove();
+  }
   contextMode = nextMode;
   contextOptions = {...options};
   applyContextStyling();
@@ -1598,6 +1603,7 @@ function setFeatureHighlight(sourceId: string, feature: any | null): void {
 }
 let inspectorSession = 0;
 function clearInspectorSelection(report = true, artwork?: ArtworkPick): void {
+  objectCard?.remove();
   if (!inspectorSelectionId && !report) return;
   inspectorSelectionId = '';
   inspectorSelectedFeature = null;
@@ -1650,11 +1656,11 @@ function locateGeometry(geometry: GeoJSON.Geometry): void {
 }
 function pickObjectAt(point: {x: number; y: number}, artwork?: ArtworkPick): void {
   const feature = featureAt(point);
-  if (feature) inspectFeature(feature, artwork); else clearInspectorSelection(true, artwork);
+  if (feature) inspectFeature(feature, point, artwork); else clearInspectorSelection(true, artwork);
   if (artwork || artworkView.active || navigation.simulation.active) return;
   previewControls.inspectTransit(feature?.properties);
 }
-function inspectFeature(feature: any, artwork?: ArtworkPick): void {
+function inspectFeature(feature: any, point: {x: number; y: number}, artwork?: ArtworkPick): void {
   const descriptor = selectableObjects[feature.layer.id];
   if (!descriptor) return;
   const featureId = String(feature.properties?.featureId ?? feature.id ?? '');
@@ -1675,6 +1681,25 @@ function inspectFeature(feature: any, artwork?: ArtworkPick): void {
     properties: {...(feature.properties ?? {})},
     ...artwork,
   });
+  objectCard?.remove();
+  if (EMBEDDED || artwork || artworkView.active) return;
+  const pickedAt = map.unproject([point.x, point.y]);
+  const properties = original.properties ?? {};
+  const typeName = {
+    road: 'controls_road', building: 'controls_building', poi: 'controls_poi',
+    district: 'controls_district', zone: 'controls_zone', transit_station: 'navigation_station',
+    transit_line: 'controls_transit',
+  }[descriptor.objectType] ?? 'controls_poi';
+  const name = String(properties.name || properties.categoryName || '').trim();
+  const kind = i18n.t(typeName);
+  const title = name || kind;
+  const anchor = original.geometry.type === 'Point' ? original.geometry.coordinates : properties.navigationAnchor;
+  const destination = Array.isArray(anchor) ? new maplibregl.LngLat(anchor[0], anchor[1]) : pickedAt;
+  const target = Number(properties.buildingId) > 0 ? {buildingId: String(properties.buildingId)}
+    : properties.roadId != null ? {roadId: String(properties.roadId)} : undefined;
+  objectCard = showObjectCard(map, pickedAt, title, name ? String(properties.categoryName || kind) : '',
+    () => postEvent('editSelectedObject', {featureId, inspectorSession}),
+    navigation.available ? () => navigation.setDestination(destination, {name: title, geometry: original.geometry, target}) : undefined);
 }
 /**
  * 「输出旋转角度」与 MapLibre bearing 的换算。
@@ -2814,12 +2839,18 @@ async function dispatch(command: PreviewCommand): Promise<void> {
     case 'beginSelection': artworkView.flushViewport(); preview3d.suspendSelection(); selectionMode = true; map.getCanvas().style.cursor = 'crosshair'; document.body.classList.add('selecting'); break;
     case 'clearSelection': clearWorldSelection(); break;
     case 'setSelection': selectedWorldBounds = command.worldBounds ?? null; drawWorldSelection(); break;
-    case 'setInspectorSession': inspectorSession = command.inspectorSession!; break;
+    case 'setInspectorSession':
+      if (inspectorSession !== command.inspectorSession) objectCard?.remove();
+      inspectorSession = command.inspectorSession!;
+      break;
     case 'clearObjectSelection': clearInspectorSelection(false); break;
     case 'restoreObjectSelection': restoreInspectorSelection(command.selection); break;
     case 'selectCatalogBuilding':
       restoreInspectorSelection(command.selection);
-      if (command.locate) locateInspectorObject();
+      if (command.locate) {
+        objectCard?.remove();
+        locateInspectorObject();
+      }
       break;
     case 'setBuildingHighlight':
       (map.getSource('building-highlight') as maplibregl.GeoJSONSource | undefined)?.setData(

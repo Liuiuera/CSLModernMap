@@ -74,7 +74,7 @@
             <Grid.ColumnDefinitions>
                 <ColumnDefinition x:Name="SettingsColumn" Width="290" />
                 <ColumnDefinition Width="*" />
-                <ColumnDefinition x:Name="InspectorColumn" Width="290" />
+                <ColumnDefinition x:Name="InspectorColumn" Width="0" />
             </Grid.ColumnDefinitions>
             <Border x:Name="SettingsBorder" Grid.Column="0" BorderThickness="0,0,1,0" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" Background="{ThemeResource WorkspaceSidebarSurfaceBrush}">
                 <Grid>
@@ -183,7 +183,7 @@
                 </Border>
             </Grid>
             </Grid>
-            <Border x:Name="InspectorBorder" Grid.Column="2" BorderThickness="1,0,0,0" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" Background="{ThemeResource WorkspaceSidebarSurfaceBrush}">
+            <Border x:Name="InspectorBorder" Grid.Column="2" Visibility="Collapsed" BorderThickness="1,0,0,0" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" Background="{ThemeResource WorkspaceSidebarSurfaceBrush}">
                 <Grid Margin="8" RowSpacing="10" SizeChanged="InspectorSizeChanged">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>

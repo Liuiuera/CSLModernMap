@@ -4456,7 +4456,9 @@ Do you want to save your current changes?</value></data>
   <data name="Ribbon_IntroLater" xml:space="preserve"><value>Not now</value></data>
   <data name="RmpEditor_showNames" xml:space="preserve"><value>Show station names</value></data>
   <data name="RmpEditor_showDefaultNames" xml:space="preserve"><value>Show default station names</value></data>
-  <data name="BuildingCategory_Help" xml:space="preserve"><value>These settings apply when Category colors is selected. Enable Override color to set a color for all buildings in the category, or disable it to use automatic POI colors.</value></data>
+  <data name="BuildingCategory_Help" xml:space="preserve"><value>Choose Custom category coloring, then turn on Set category color for each category you want to customize.</value></data>
+  <data name="BuildingCategory_Basis" xml:space="preserve"><value>Categories come from the assets and service types exported by the game. Linked sub-buildings inherit the main building’s category.</value></data>
+  <data name="BuildingCategory_Priority" xml:space="preserve"><value>Color priority: custom color → automatic POI color → fallback color.</value></data>
   <data name="Poi_ShowDecorative" xml:space="preserve"><value>Show decorative POIs</value></data>
   <data name="Poi_ShowDecorativeHint" xml:space="preserve"><value>Show icons and names for listed decorations. Buildings and map features remain visible.</value></data>
   <data name="MetroSettings_Reset" xml:space="preserve"><value>Restore defaults</value></data>

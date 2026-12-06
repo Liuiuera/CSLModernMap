@@ -4693,7 +4693,9 @@ Esc  現在のタスクをキャンセル</value>
   <data name="PoiDirect_ImageSearch" xml:space="preserve"><value>画像名またはファイル名を検索</value></data>
   <data name="PoiDirect_NoImage" xml:space="preserve"><value>アイコンなし</value></data>
   <data name="PoiDirect_Count" xml:space="preserve"><value>{0} 項目、未保存の変更 {1} 件</value></data>
-  <data name="BuildingCategory_Help" xml:space="preserve"><value>「分類別の色」を選択すると適用されます。「色を指定」を有効にすると分類内のすべての建物に適用され、無効にすると POI の自動色に戻ります。用途不明の建物は未分類のままです。</value></data>
+  <data name="BuildingCategory_Help" xml:space="preserve"><value>「カテゴリ別のカスタム配色」を選び、色を変更するカテゴリで「カテゴリの色を指定」をオンにします。</value></data>
+  <data name="BuildingCategory_Basis" xml:space="preserve"><value>カテゴリはゲームが書き出したアセットとサービス種別に基づきます。関連付けられた付属施設はメインの建物のカテゴリを引き継ぎます。</value></data>
+  <data name="BuildingCategory_Priority" xml:space="preserve"><value>配色の優先順：カスタム色 → POI の自動色 → 予備色。</value></data>
   <data name="Satellite_LayerTitle" xml:space="preserve"><value>衛星画像</value></data>
   <data name="Satellite_Composing" xml:space="preserve"><value>衛星画像を合成しています…</value></data>
   <data name="PreviewQuality_OutsideLabel" xml:space="preserve"><value>外周地形を表示（拡張マップ）</value></data>

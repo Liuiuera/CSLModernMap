@@ -1243,7 +1243,7 @@ public sealed partial class MainWindow : Window
                 _ = FinishPreviewStartupAsync(instance);
                 return;
             }
-            if (name is "sceneLoaded" or "sceneDetailError" or "scenePresentationReady" or "selectionChanged" or "selectionCleared" or "objectSelected" or "objectSelectionCleared")
+            if (name is "sceneLoaded" or "sceneDetailError" or "scenePresentationReady" or "selectionChanged" or "selectionCleared" or "objectSelected" or "objectSelectionCleared" or "editSelectedObject")
             {
                 if (frame.GetProperty("sceneId").GetString() != _sceneId || frame.GetProperty("revision").GetInt32() != _revision)
                 {
@@ -1297,6 +1297,9 @@ public sealed partial class MainWindow : Window
                     break;
                 case "objectSelected":
                     if (AcceptInspectorEvent(frame)) _ = RunViewerAsync(() => ShowObjectInspectorAsync(frame));
+                    break;
+                case "editSelectedObject":
+                    EditSelectedMapObject(frame);
                     break;
                 case "objectSelectionCleared":
                     if (AcceptInspectorEvent(frame) && frame.TryGetProperty("origin", out var origin) && origin.GetString() == "user")

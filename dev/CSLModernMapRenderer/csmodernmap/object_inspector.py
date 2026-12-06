@@ -102,7 +102,7 @@ def describe(backend, frame, context='map', options=None, *, style_data=None):
     title = name or i18n.tr('ui.object_inspector.describe.67bee6acfc') + ' ' + type_label
     notice = []
 
-    def fact(key, label, unit='', value=None):
+    def fact(key, label, unit='', value=None, kind=None):
         used.add(key)
         value = props.get(key) if value is None else value
         if value is None or value == '':
@@ -112,7 +112,7 @@ def describe(backend, frame, context='map', options=None, *, style_data=None):
         elif isinstance(value, bool):
             value = i18n.tr('ui.object_inspector.fact.b5141d3d19') if value else i18n.tr('ui.object_inspector.fact.0c70665b6e')
         summary.append({'label': label, 'value': str(value) + (' ' + unit if unit else ''),
-                        'kind': 'color' if key in ('color', 'poiColor') else 'text'})
+                        'kind': kind or ('color' if key in ('color', 'poiColor') else 'text')})
 
     def section(key, label, scope, expanded=True):
         result = {'key': key, 'title': label, 'scope': scope, 'expanded': expanded, 'fields': []}
@@ -207,24 +207,35 @@ def describe(backend, frame, context='map', options=None, *, style_data=None):
         for key in ('road.bridge', 'road.tunnel'):
             field(group, key)
     elif kind == 'building':
+        from PIL import ImageColor
+        from .building_categories import CATEGORIES, category_palette
+        from .poi_color import mix_white, poi_tint_mix_white
+
+        color_category = props.get('colorCategory')
+        category_label = i18n.tr('building.category.' + color_category) if color_category in CATEGORIES else None
+        if category_label:
+            fact('colorCategory', i18n.tr('building.category.label'), value=category_label, kind='category')
+        buildings = style.get('buildings', {})
+        mode = backend.field_value('building.color_mode', 'poi', style_data=style)
+        override = category_palette(buildings).get(color_category) if mode == 'category' and category_label else None
+        default_color = backend.field_value('building.default', '#D8D2C6', style_data=style)
+        if override:
+            color, source = override, 'building.category.color'
+        elif mode == 'uniform':
+            color, source = default_color, 'ui.object_inspector.describe.9659c81207'
+        elif props.get('poiColor'):
+            rgb = ImageColor.getcolor(props['poiColor'], 'RGB')
+            color = '#%02X%02X%02X' % mix_white(rgb, poi_tint_mix_white(buildings))
+            source = 'ui.object_inspector.describe.1a1ef51c8d'
+        else:
+            color, source = default_color, 'building.category.fallback'
+        fact('colorSource', i18n.tr('ui.object_inspector.describe.dcbc3f5adb'), value=i18n.tr(source))
+        fact('poiColor', i18n.tr('ui.object_inspector.describe.4ff1d894c3'), value=display_color(color))
+        category_fact('ui.object_inspector.describe.72c55cb5e7')
         fact('height_m', i18n.tr('building.height'), 'm')
         fact('base_elevation_m', i18n.tr('building.base_elevation'), 'm')
-        from .building_categories import CATEGORIES, category_palette
-        color_category = props.get('colorCategory')
-        if color_category in CATEGORIES:
-            fact('colorCategory', i18n.tr('building.category.label'),
-                 value=i18n.tr('building.category.' + color_category))
-        category_fact('ui.object_inspector.describe.72c55cb5e7')
         if props.get('groupMemberCount'):
             fact('groupMemberCount', i18n.tr('ui.object_inspector.describe.1d4da9cc30'))
-        mode = backend.field_value('building.color_mode', 'poi', style_data=style)
-        override = category_palette(style.get('buildings', {})).get(color_category) if mode == 'category' else None
-        source = ('building.category.color' if override else
-                  'ui.object_inspector.describe.9659c81207' if mode == 'uniform' else
-                  'ui.object_inspector.describe.1a1ef51c8d' if props.get('poiColor') else 'building.category.fallback')
-        fact('colorSource', i18n.tr('ui.object_inspector.describe.dcbc3f5adb'), value=i18n.tr(source))
-        color = override or (props.get('poiColor') if mode != 'uniform' else None) or backend.field_value('building.default', '#D8D2C6', style_data=style)
-        fact('poiColor', i18n.tr('ui.object_inspector.describe.4ff1d894c3'), value=color)
         group = section('appearance', i18n.tr('ui.object_inspector.describe.2b42dd52ee'), i18n.tr('ui.object_inspector.describe.1712bbea62'))
         field(group, 'building.color_mode', i18n.tr('ui.object_inspector.describe.836cbed510'))
         field(group, 'building.default' if mode == 'uniform' else 'building.poi_tint.contrast',
@@ -233,14 +244,13 @@ def describe(backend, frame, context='map', options=None, *, style_data=None):
         if mode != 'uniform':
             group = section('fallback', i18n.tr('ui.object_inspector.describe.43f6aa3376'), i18n.tr('building.category.fallback_scope'), False)
             field(group, 'building.default', i18n.tr('ui.object_inspector.describe.fbe0108a42'))
-        if mode == 'category' and color_category in CATEGORIES:
-            group = section('building_category', i18n.tr('building.category.table'),
-                            i18n.tr('building.category.scope', category=i18n.tr('building.category.' + color_category)))
-            sections.remove(group)
-            sections.insert(0, group)
-            style_path = category_fields(group, f'buildings.category_colors.{color_category}', 'building.category.')
+        if mode == 'category' and category_label:
+            scope = i18n.tr('building.category.scope', category=category_label)
             if color_category == 'unclassified':
-                notice.append(i18n.tr('building.category.unknown_notice'))
+                scope += '\n' + i18n.tr('building.category.unknown_notice')
+            group = section('building_category', i18n.tr('building.category.selected'), scope)
+            sections.insert(0, sections.pop())
+            style_path = category_fields(group, f'buildings.category_colors.{color_category}', 'building.category.')
         names('building', None)
         if props.get('parentPoiId') or props.get('groupId'):
             notice.append(i18n.tr('ui.object_inspector.describe.c3cdf137f2'))

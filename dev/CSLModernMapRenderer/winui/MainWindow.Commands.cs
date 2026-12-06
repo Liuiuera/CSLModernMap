@@ -116,7 +116,7 @@ public sealed partial class MainWindow
         {
             var isSimplified = Ribbon.DisplayMode == RibbonDisplayMode.Simplified;
             WorkspaceModeButton.Content = UiLanguage.Text(isSimplified ? "Ribbon_Simplified" : "Ribbon_Classic");
-            _settingsOpen = _inspectorOpen = !isSimplified;
+            _settingsOpen = !isSimplified;
             UpdateScaleAndLayout();
         }
         Ribbon.RegisterPropertyChangedCallback(Ribbon.DisplayModeProperty, (_, _) => UpdateMode());

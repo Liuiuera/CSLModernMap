@@ -11,7 +11,7 @@ public sealed partial class MainWindow
     private InspectorWorkspace _inspectorWorkspace;
     private int _inspectorRequest, _inspectorSession;
     private JsonElement? _inspectorSelection, _inspectorModel;
-    private string? _inspectorCategory;
+    private string? _inspectorCategory, _mapInspectorFeatureId;
     private ObjectInspectorPanel? _objectInspector;
     private readonly Dictionary<string, Dictionary<string, bool>> _inspectorExpansion = new();
 
@@ -43,6 +43,7 @@ public sealed partial class MainWindow
     private void ChangeInspectorContext(bool retainObject = false)
     {
         ++_inspectorSession;
+        _mapInspectorFeatureId = null;
         _inspectorWorkspace = !_cityArtwork ? InspectorWorkspace.PersonalTheme :
             IsTransitDraft ? InspectorWorkspace.TransitDraft : InspectorWorkspace.CityDraft;
         SendInspectorSession();
@@ -73,6 +74,7 @@ public sealed partial class MainWindow
 
     private void ClearInspectorObject(bool clearHighlight = true)
     {
+        _mapInspectorFeatureId = null;
         ++_inspectorRequest;
         if (_artworkEditor is not null) CancelInspectorCloseup();
         _inspectorSelection = _inspectorModel = null;
@@ -237,8 +239,18 @@ public sealed partial class MainWindow
         panel.Children.Add(row);
     }
 
+    private void EditSelectedMapObject(JsonElement frame)
+    {
+        if (!AcceptInspectorEvent(frame) || _cityArtwork || _mapInspectorFeatureId is null ||
+            frame.GetProperty("featureId").GetString() != _mapInspectorFeatureId) return;
+        SetImmersiveMode(false);
+        _inspectorOpen = true;
+        UpdateScaleAndLayout();
+    }
+
     private async Task ShowObjectInspectorAsync(JsonElement frame, bool locate = false)
     {
+        _mapInspectorFeatureId = !locate && !_cityArtwork ? frame.GetProperty("featureId").GetString() : null;
         var request = ++_inspectorRequest;
         var generation = _documentGeneration;
         var session = _inspectorSession;
@@ -255,8 +267,11 @@ public sealed partial class MainWindow
         InspectorFacts.Children.Clear();
         InspectorFacts.Children.Add(InspectorNote("MainWindow_Inspector_ShowObjectInspectorAsync_49DC129433"));
         if (_artworkEditor is null) ClearLayerPanel(InspectorPanel);
-        _inspectorOpen = true;
-        UpdateScaleAndLayout();
+        if (locate || _cityArtwork)
+        {
+            _inspectorOpen = true;
+            UpdateScaleAndLayout();
+        }
         var selection = frame.Clone();
         var props = selection.GetProperty("properties");
         int? buildingId = props.TryGetProperty("buildingId", out var building) ? building.GetInt32() : null;

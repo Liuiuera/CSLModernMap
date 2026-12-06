@@ -1,4 +1,6 @@
 {
+  "objectCard_edit": "Bearbeiten",
+  "objectCard_route": "Route",
   "artwork_rendering_area": "Warten auf die Aktualisierung der aktuellen Ansicht",
   "main_ui_2bce5cc92a": "Karten-Worker konnte nicht initialisiert werden",
   "main_reportError_8a023d6da8": "Vorschaufehler: {{p0}}",

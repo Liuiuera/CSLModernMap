@@ -4788,7 +4788,7 @@ msgid "ui.object_inspector.describe.198dd9da2d"
 msgstr "Consenti il disegno dei nomi"
 
 msgid "ui.object_inspector.describe.1a1ef51c8d"
-msgstr "Uso / categoria struttura"
+msgstr "Colore automatico del POI"
 
 msgid "ui.object_inspector.describe.1c786295e3"
 msgstr ""
@@ -4856,7 +4856,7 @@ msgid "ui.object_inspector.describe.4d99c976be"
 msgstr "Disponibile"
 
 msgid "ui.object_inspector.describe.4ff1d894c3"
-msgstr "Colore d'uso corrente"
+msgstr "Riempimento attuale dell’edificio"
 
 msgid "ui.object_inspector.describe.54f5431ad3"
 msgstr "Colore di riempimento"
@@ -5811,31 +5811,34 @@ msgid "building.category.unclassified"
 msgstr "Non classificato"
 
 msgid "building.category.label"
-msgstr "Categoria d’uso dell’edificio"
+msgstr "Categoria cromatica dell’edificio"
+
+msgid "building.category.selected"
+msgstr "Categoria dell’oggetto selezionato"
 
 msgid "building.category.table"
-msgstr "Colori degli edifici per categoria"
+msgstr "Colori personalizzati degli edifici per categoria"
 
 msgid "building.category.enabled"
-msgstr "Sovrascrivi colore"
+msgstr "Imposta colore della categoria"
 
 msgid "building.category.color"
-msgstr "Colore di riempimento della categoria"
+msgstr "Colore personalizzato"
 
 msgid "building.category.scope"
-msgstr "Si applica a tutti gli edifici di «{category}»."
+msgstr "Con l’opzione attiva, tutti gli edifici della categoria «{category}» usano il colore personalizzato qui sotto."
 
 msgid "building.category.fallback"
-msgstr "Colore predefinito degli edifici (senza colore POI)"
+msgstr "Colore di riserva"
 
 msgid "building.category.unknown_notice"
 msgstr "L’esportazione non identifica l’uso degli edifici. Queste modifiche riguardano tutti gli edifici non classificati."
 
 msgid "style.building.color_mode.value.category"
-msgstr "Colori per categoria"
+msgstr "Colori personalizzati per categoria"
 
 msgid "gui.style_editor.value.category"
-msgstr "Colori per categoria"
+msgstr "Colori personalizzati per categoria"
 
 msgid "building.category.fallback_scope"
 msgstr "Usato se non sono disponibili né un colore POI né un colore assegnato alla categoria."

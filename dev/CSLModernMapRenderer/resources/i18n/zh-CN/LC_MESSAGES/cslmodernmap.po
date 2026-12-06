@@ -4688,7 +4688,7 @@ msgstr "允许绘制名称"
 
 #: dev/CSLModernMapRenderer/csmodernmap/object_inspector.py:221
 msgid "ui.object_inspector.describe.1a1ef51c8d"
-msgstr "按用途 / 设施类别"
+msgstr "POI 自动取色"
 
 #: dev/CSLModernMapRenderer/csmodernmap/object_inspector.py:267
 msgid "ui.object_inspector.describe.1c786295e3"
@@ -4776,7 +4776,7 @@ msgstr "可用"
 
 #: dev/CSLModernMapRenderer/csmodernmap/object_inspector.py:222
 msgid "ui.object_inspector.describe.4ff1d894c3"
-msgstr "当前用途色"
+msgstr "当前建筑填充色"
 
 #: dev/CSLModernMapRenderer/csmodernmap/object_inspector.py:204
 #: dev/CSLModernMapRenderer/csmodernmap/object_inspector.py:340
@@ -5553,31 +5553,34 @@ msgid "building.category.unclassified"
 msgstr "未分类"
 
 msgid "building.category.label"
-msgstr "建筑用途类别"
+msgstr "建筑着色类别"
+
+msgid "building.category.selected"
+msgstr "当前选中对象分类"
 
 msgid "building.category.table"
-msgstr "建筑分类上色表"
+msgstr "建筑分类自定义颜色"
 
 msgid "building.category.enabled"
-msgstr "指定颜色"
+msgstr "指定建筑类别上色"
 
 msgid "building.category.color"
-msgstr "类别填充色"
+msgstr "自定义颜色"
 
 msgid "building.category.scope"
-msgstr "作用于全部“{category}”建筑。"
+msgstr "开启后，全部“{category}”建筑使用下方设置的自定义颜色。"
 
 msgid "building.category.fallback"
-msgstr "默认建筑色（未取得 POI 颜色）"
+msgstr "备用颜色"
 
 msgid "building.category.unknown_notice"
 msgstr "现有导出数据不足以确定用途；此处修改会影响全部未分类建筑。"
 
 msgid "style.building.color_mode.value.category"
-msgstr "分类上色"
+msgstr "分类自定义上色"
 
 msgid "gui.style_editor.value.category"
-msgstr "分类上色"
+msgstr "分类自定义上色"
 
 msgid "building.category.fallback_scope"
 msgstr "只用于未取得 POI 颜色且未指定类别颜色的建筑。"

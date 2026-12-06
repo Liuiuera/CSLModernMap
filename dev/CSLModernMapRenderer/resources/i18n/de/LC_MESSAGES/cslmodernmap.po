@@ -4777,7 +4777,7 @@ msgid "ui.object_inspector.describe.198dd9da2d"
 msgstr "Namensanzeige zulässig"
 
 msgid "ui.object_inspector.describe.1a1ef51c8d"
-msgstr "Nach Nutzung / Einrichtungstyp"
+msgstr "Automatische POI-Farbe"
 
 msgid "ui.object_inspector.describe.1c786295e3"
 msgstr ""
@@ -4845,7 +4845,7 @@ msgid "ui.object_inspector.describe.4d99c976be"
 msgstr "Verfügbar"
 
 msgid "ui.object_inspector.describe.4ff1d894c3"
-msgstr "Aktuelle Nutzungsfarbe"
+msgstr "Aktuelle Gebäudefüllfarbe"
 
 msgid "ui.object_inspector.describe.54f5431ad3"
 msgstr "Füllfarbe"
@@ -5798,31 +5798,34 @@ msgid "building.category.unclassified"
 msgstr "Nicht klassifiziert"
 
 msgid "building.category.label"
-msgstr "Gebäudenutzung"
+msgstr "Gebäudefarbkategorie"
+
+msgid "building.category.selected"
+msgstr "Kategorie des ausgewählten Objekts"
 
 msgid "building.category.table"
-msgstr "Gebäudefarben nach Kategorie"
+msgstr "Eigene Farben für Gebäudekategorien"
 
 msgid "building.category.enabled"
-msgstr "Farbe überschreiben"
+msgstr "Kategoriefarbe festlegen"
 
 msgid "building.category.color"
-msgstr "Füllfarbe der Kategorie"
+msgstr "Eigene Farbe"
 
 msgid "building.category.scope"
-msgstr "Gilt für alle Gebäude der Kategorie „{category}“."
+msgstr "Ist die Option aktiv, verwenden alle Gebäude der Kategorie „{category}“ die unten gewählte Farbe."
 
 msgid "building.category.fallback"
-msgstr "Standardgebäudefarbe (ohne POI-Farbe)"
+msgstr "Ersatzfarbe"
 
 msgid "building.category.unknown_notice"
 msgstr "Der Export enthält keine Gebäudenutzung. Änderungen hier betreffen alle nicht klassifizierten Gebäude."
 
 msgid "style.building.color_mode.value.category"
-msgstr "Kategoriefarben"
+msgstr "Eigene Kategoriefarben"
 
 msgid "gui.style_editor.value.category"
-msgstr "Kategoriefarben"
+msgstr "Eigene Kategoriefarben"
 
 msgid "building.category.fallback_scope"
 msgstr "Wird verwendet, wenn weder eine POI-Farbe noch eine Kategoriefarbe verfügbar ist."

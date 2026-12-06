@@ -1,4 +1,6 @@
 {
+  "objectCard_edit": "Изменить",
+  "objectCard_route": "Маршрут",
   "artwork_rendering_area": "Ожидание обновления текущего вида",
   "main_ui_2bce5cc92a": "Не удалось запустить Worker карты",
   "main_reportError_8a023d6da8": "Ошибка предпросмотра: {{p0}}",

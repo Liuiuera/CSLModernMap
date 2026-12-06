@@ -1,4 +1,6 @@
 {
+  "objectCard_edit": "편집",
+  "objectCard_route": "경로",
   "artwork_rendering_area": "현재 보기 새로 고침 대기 중",
   "main_ui_2bce5cc92a": "지도 워커를 초기화하지 못했습니다",
   "main_reportError_8a023d6da8": "미리보기 오류: {{p0}}",

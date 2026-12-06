@@ -1,4 +1,6 @@
 {
+  "objectCard_edit": "Edytuj",
+  "objectCard_route": "Trasa",
   "artwork_rendering_area": "Oczekiwanie na odświeżenie bieżącego widoku",
   "main_ui_2bce5cc92a": "Nie można zainicjować procesu Worker mapy",
   "main_reportError_8a023d6da8": "Błąd podglądu: {{p0}}",

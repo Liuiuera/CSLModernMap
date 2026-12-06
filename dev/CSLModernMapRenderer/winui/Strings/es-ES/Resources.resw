@@ -4693,7 +4693,9 @@ Mapa de la ciudad, mapa de transporte público y esquema de metro.
   <data name="PoiDirect_ImageSearch" xml:space="preserve"><value>Buscar nombres de imágenes o archivos</value></data>
   <data name="PoiDirect_NoImage" xml:space="preserve"><value>Sin icono</value></data>
   <data name="PoiDirect_Count" xml:space="preserve"><value>{0} entradas, {1} cambios sin guardar</value></data>
-  <data name="BuildingCategory_Help" xml:space="preserve"><value>Selecciona Colores por categoría para aplicar estos ajustes. Activa Reemplazar color para todos los edificios de una categoría; desactívalo para restaurar los colores automáticos de POI. Los usos desconocidos permanecen sin clasificar.</value></data>
+  <data name="BuildingCategory_Help" xml:space="preserve"><value>Elige «Colores personalizados por categoría» y activa «Asignar color a la categoría» en las categorías que quieras personalizar.</value></data>
+  <data name="BuildingCategory_Basis" xml:space="preserve"><value>Las categorías se basan en los recursos y tipos de servicio exportados por el juego. Los edificios secundarios vinculados heredan la categoría del edificio principal.</value></data>
+  <data name="BuildingCategory_Priority" xml:space="preserve"><value>Prioridad: color personalizado → color automático del POI → color de reserva.</value></data>
   <data name="Satellite_LayerTitle" xml:space="preserve"><value>Imagen de satélite</value></data>
   <data name="Satellite_Composing" xml:space="preserve"><value>Componiendo la imagen de satélite…</value></data>
   <data name="PreviewQuality_OutsideLabel" xml:space="preserve"><value>Mostrar el terreno exterior (mapas ampliados)</value></data>
