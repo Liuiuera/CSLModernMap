@@ -13,6 +13,7 @@ import { NavigationControl } from './routing/ui';
 import { Preview3D, BUILDINGS_3D, CAMERA_TRANSITION_MS } from './preview-3d';
 import { PreviewControls } from './preview-controls';
 import type {SearchFeature} from './preview-search';
+import { queryRenderedFeatures } from './rendered-features';
 import {ArtworkView, type ArtworkDelivery, type ArtworkTool, type ArtworkObserveAction, type ArtworkPick} from './artwork-view';
 import { trafficColor as trafficColorExpression } from './traffic-paint';
 import {applyPreviewQuality, htmlPreviewQuality, previewTolerance, readPreviewQuality,
@@ -279,6 +280,7 @@ const artworkView = new ArtworkView(map,
     postEvent(type, data);
   }, () => {
     if (selectionMode || selectionStart) clearWorldSelection();
+    preview3d.setAvailable(currentManifest !== null && (EMBEDDED || !currentManifest.exportRegion));
     if (artworkBrowseTheme) { const theme = artworkBrowseTheme; artworkBrowseTheme = null; applyTheme(theme); }
     if (artworkBrowseLayers) {
       const layers = artworkBrowseLayers; artworkBrowseLayers = null;
@@ -1458,9 +1460,9 @@ const selectableObjects: Record<string, { objectType: string; styleLayer: string
   'district-fill': {objectType: 'district', styleLayer: 'district', priority: 40},
 };
 function navigationPlaceAt(point: {x: number; y: number}): Endpoint['place'] {
-  const layers = ['pois', 'transit-pois', BUILDINGS_3D, 'buildings', 'poi-area', 'road-fill', 'road-surface-fill'].filter(id => map.getLayer(id));
-  if (!layers.length) return undefined;
-  const features = map.queryRenderedFeatures([point.x, point.y], {layers});
+  const layers = ['pois', 'transit-pois', BUILDINGS_3D, 'buildings', 'poi-area', 'road-fill', 'road-surface-fill'];
+  const features = queryRenderedFeatures(map, layers, [point.x, point.y]);
+  if (!features) return undefined;
   const feature = features.find(f => f.properties?.buildingId != null && Number(f.properties.buildingId) > 0)
     ?? features.find(f => f.layer.id === 'buildings');
   if (!feature) {
@@ -1475,15 +1477,14 @@ function navigationPlaceAt(point: {x: number; y: number}): Endpoint['place'] {
     target: {buildingId: selected.properties?.buildingId?.toString()}};
 }
 
-function selectableLayerIds(): string[] {
-  return Object.keys(selectableObjects).filter(id => Boolean(map.getLayer(id)));
-}
-function featureAt(point: {x: number; y: number}): any | null {
-  const layers = selectableLayerIds();
+const selectableLayerIds = Object.keys(selectableObjects);
+type InspectableFeature = GeoJSON.Feature & {source: string; layer: {id: string}};
+function featureAt(point: {x: number; y: number}): InspectableFeature | null | undefined {
   const radius = 5;
   const left = point.x-radius, right = point.x+radius, top = point.y-radius, bottom = point.y+radius;
-  const features = layers.length ? map.queryRenderedFeatures([[left, top], [right, bottom]], {layers}) : [];
-  const unique = new Map<string, any>();
+  const features = queryRenderedFeatures(map, selectableLayerIds, [[left, top], [right, bottom]]);
+  if (!features) return undefined;
+  const unique = new Map<string, maplibregl.MapGeoJSONFeature>();
   for (const feature of features) {
     const featureId = String(feature.properties?.featureId ?? feature.id ?? '');
     const key = `${feature.layer.id}:${featureId}`;
@@ -1569,9 +1570,10 @@ function locateGeometry(geometry: GeoJSON.Geometry): void {
 }
 function pickObjectAt(point: {x: number; y: number}, artwork?: ArtworkPick): void {
   const feature = featureAt(point);
+  if (feature === undefined) return;
   if (feature) inspectFeature(feature, artwork); else clearInspectorSelection();
   if (artwork || artworkView.active || navigation.simulation.active) return;
-  previewControls.inspectTransit(feature?.properties);
+  previewControls.inspectTransit(feature?.properties ?? undefined);
 }
 function inspectFeature(feature: any, artwork?: ArtworkPick): void {
   const descriptor = selectableObjects[feature.layer.id];
@@ -2053,17 +2055,10 @@ function layoutLabels(): void {
     ? [contextOptions.facilities_enabled === false ? '' : 'tv-poi',
        ordinary ? 'pois' : '']
     : currentManifest.layers.poi === false ? [] : ['pois', 'transit-pois'];
-  const layers = renderedLayers.filter(id => id && map.getLayer(id));
-  let rendered: maplibregl.MapGeoJSONFeature[];
-  try {
-    rendered = layers.length ? map.queryRenderedFeatures({layers}) : [];
-  } catch (error) {
-    // 放置结果保留独立的要素索引；即使瓦片已加载，也可能在切换时读到失配的字典。
-    if (retryingSymbolQuery || !(error instanceof Error)
-      || !/^Out of bounds\. Index requested n=\d+ can't be >= this\._numberToString\.length \d+$/.test(error.message)
-      || !error.stack?.includes('lookupSymbolFeatures')) throw error;
-    retryingSymbolQuery = true;
-    scheduleLabels();
+  const rendered = queryRenderedFeatures(map, renderedLayers);
+  if (!rendered) {
+    retryingSymbolQuery = !retryingSymbolQuery;
+    if (retryingSymbolQuery) scheduleLabels();
     return;
   }
   retryingSymbolQuery = false;
@@ -2432,7 +2427,7 @@ async function loadScene(provider: ResourceProvider, requestedRevision: number,
   }
   currentSceneId = manifest.sceneId; currentRevision = manifest.revision;
   currentManifest = manifest; currentTheme = manifest.theme; sceneProvider = provider;
-  preview3d.setAvailable(EMBEDDED || !manifest.exportRegion);
+  preview3d.setAvailable(!preserveArtwork && (EMBEDDED || !manifest.exportRegion));
   labelLayoutKey = '';
   map.setMaxBounds(manifest.exportRegion ? manifest.world.geoBounds : null);
   const landUseChanged = !changed && Boolean(manifest.sources.landUse) !== Boolean(previous?.sources.landUse);
@@ -2608,8 +2603,12 @@ async function dispatch(command: PreviewCommand): Promise<void> {
         (command.sceneId !== currentSceneId || command.revision !== currentRevision)) return;
     if (command.type === 'beginArtwork') {
       if (!artworkView.request(command.documentEpoch!, command.artworkRevision!)) outcome = 'stale';
-      else previewControls.closeInspection();
-      cancelLabelLayout();
+      else {
+        previewControls.closeInspection();
+        navigation.simulation.stop();
+        preview3d.setAvailable(false);
+        cancelLabelLayout();
+      }
     } else if (command.type === 'loadArtwork') {
       if (!command.artwork) throw new Error('Missing artwork payload');
       const artwork = command.artwork;

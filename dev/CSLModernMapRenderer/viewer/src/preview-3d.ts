@@ -108,6 +108,7 @@ export class Preview3D implements IControl {
     this.notice.hidden = !this.enabled || !this.missing || this.noticeDismissed;
   };
   setAvailable(available: boolean): void {
+    if (this.available === available) return;
     this.available = available;
     if (!available) this.reset();
     this.translate();
@@ -136,7 +137,7 @@ export class Preview3D implements IControl {
     this.map.jumpTo({pitch: state.pitch, bearing: state.bearing});
   }
   suspendSelection(): void {
-    if (this.suspended) return;
+    if (!this.available || this.suspended) return;
     const state = this.snapshot(); this.setEnabled(false); this.suspended = state; this.translate();
   }
   restoreSelection(): void {

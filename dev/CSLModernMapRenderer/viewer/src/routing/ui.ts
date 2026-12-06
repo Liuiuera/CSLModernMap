@@ -21,6 +21,7 @@ import type {Edge, Endpoint, NavigationPackage, RouteResult, RoutingProfile, Tra
 import {searchGroups, type Candidate, type SearchFeature} from '../preview-search';
 import {pointAt} from './geometry';
 import {compareCandidates} from './candidates';
+import {queryRenderedFeatures} from '../rendered-features';
 import type {TransitCandidate, TransitPreference} from './types';
 import './ui.css';
 
@@ -583,9 +584,11 @@ export class NavigationControl {
     }
     if (this.profile === 'transit' || this.simulation.active || !this.result) return false;
     const layers = [lineIds[0], lineIds[1], lineIds[11], lineIds[12]];
-    const hit = this.map.queryRenderedFeatures([
+    const hits = queryRenderedFeatures(this.map, layers, [
       [event.point.x-5, event.point.y-5], [event.point.x+5, event.point.y+5],
-    ], {layers}).find(feature => feature.properties.routeProfile);
+    ]);
+    if (!hits) return true;
+    const hit = hits.find(feature => feature.properties.routeProfile);
     if (!hit) return false;
     this.selectDrivingProfile(hit.properties.routeProfile as RoutingProfile);
     return true;
