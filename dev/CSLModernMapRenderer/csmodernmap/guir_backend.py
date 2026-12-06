@@ -31,6 +31,7 @@ import threading
 import tempfile
 import time
 import traceback
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from PIL import Image
@@ -757,6 +758,9 @@ class GuirBackend:
         self._local_render_thread = None
         self._local_render_stop = threading.Event()
         self._local_png_active = False
+        self._rmp_executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="winui-rmp")
+        self._rmp_future = None
+        self._rmp_stop = None
         self._web_export_active = False
         self._web_export_thread = None
         self._pending_preview = None
@@ -1714,6 +1718,7 @@ class GuirBackend:
                 self._open_thread = None
                 if before_replace is not None:
                     before_replace()
+                self.cancel_rmp_generation()
                 try:
                     self._switch_settings_dir_for_city(path)
                     self._record_recent(path)
@@ -1756,6 +1761,7 @@ class GuirBackend:
         return True
 
     def leave_document(self) -> None:
+        self.cancel_rmp_generation()
         self._local_render_stop.set()
         self.cancel_export()
         self._serial += 1
@@ -2084,6 +2090,7 @@ class GuirBackend:
         if self._local_png_active:
             self._local_render_stop.set()
             return
+        self._cancel_rmp_generation()
         self._cancelled = True
         self.cancel_document_open()
         self.invalidate_preview_compile()
@@ -2672,65 +2679,64 @@ class GuirBackend:
 
     @property
     def local_render_active(self) -> bool:
-        return self._local_render_thread is not None and self._local_render_thread.is_alive()
+        return self._rmp_future is not None or (
+            self._local_render_thread is not None and self._local_render_thread.is_alive())
+
+    def _cancel_rmp_generation(self) -> bool:
+        future = self._rmp_future
+        if future is None:
+            return False
+        stop = self._rmp_stop
+        self._rmp_future = self._rmp_stop = None
+        self._busy = False
+        stop.set()
+        future.cancel()
+        return True
 
     def cancel_rmp_generation(self) -> None:
-        # Keep the engine busy until the generation worker has stopped.
-        self._local_render_stop.set()
+        if self._cancel_rmp_generation():
+            self._emit("busy", False)
 
     def generate_rmp_in_engine(self, job: dict,
-                                    callbacks: dict | None = None) -> bool:
+                               callbacks: dict | None = None) -> bool:
         if not self.source_file or self.document is None or self._busy or self.local_render_active:
             return False
+        from .rmp_generation import generate_rmp
+
         if callbacks is not None:
             self._callbacks = callbacks
-        self._serial += 1
-        serial = self._serial
-        self._local_render_stop = threading.Event()
-        stop = self._local_render_stop
-        document = self.document
+        stop = self._rmp_stop = threading.Event()
+        document, session = self.document, self.session
         options = copy.deepcopy(job["opts"])
+        on_progress = self._callbacks.get("progress")
         self._busy = True
         self._emit("busy", True)
 
-        def progress(fraction, message, _stage=None):
-            if stop.is_set():
-                raise RuntimeError(i18n.tr('ui.guir_backend.progress.ab09202a2b'))
-            self._emit("progress", float(fraction) * 100, message)
+        def progress(fraction, message):
+            if on_progress is not None:
+                self._post(lambda: on_progress(fraction * 100, message) if not stop.is_set() else None)
 
-        def run() -> None:
+        def finish(future) -> None:
+            if future is not self._rmp_future:
+                return
+            self._rmp_future = self._rmp_stop = None
             try:
-                from .rmp_generation import generate_rmp
-                result = generate_rmp(document, options, progress=progress, cancelled=stop.is_set)
-                error = None
-            except Exception as exc:  # noqa: BLE001 - 在工作线程内保存原始堆栈
+                result = future.result()
+            except Exception as exc:
                 from .task_error import TaskFailure, capture_error
-                result, error = None, TaskFailure(capture_error(exc, stage="metro",
-                    input_error=isinstance(exc, ValueError)))
+                self._on_worker_error(TaskFailure(capture_error(
+                    exc, stage="metro", input_error=isinstance(exc, ValueError))))
+                return
+            self.last_rmp_snapshot = result
+            self.last_diagnostics = {"stats": {"transit_layout": result["diagnostics"]}}
+            self._busy = self._cancelled = False
+            self._emit("rmp_done")
+            self._emit("busy", False)
 
-            def finish() -> None:
-                if self._local_render_stop is stop:
-                    self._local_render_thread = None
-                if serial == self._serial and not stop.is_set():
-                    if error is None:
-                        self.last_rmp_snapshot = result
-                        self.last_diagnostics = {"stats": {"transit_layout": result["diagnostics"]}}
-                        self._busy = False
-                        self._cancelled = False
-                        self._emit("rmp_done")
-                        self._emit("busy", False)
-                    else:
-                        self._on_worker_error(error)
-                else:
-                    if serial == self._serial:
-                        self._busy = False
-                    self._emit("busy", self._busy)
-
-            self._post(finish)
-
-        self._local_render_thread = threading.Thread(
-            target=run, name="winui-rmp-generation", daemon=True)
-        self._local_render_thread.start()
+        # 取消立即释放请求状态，下一份草稿仍在同一工作线程中串行生成。
+        future = self._rmp_future = self._rmp_executor.submit(
+            generate_rmp, document, options, session=session, progress=progress, cancelled=stop.is_set)
+        future.add_done_callback(lambda done: self._post(lambda: finish(done)))
         return True
 
     def _build_transit_job(self, metro=False, opts=None, png_poi_options=None) -> dict:
@@ -3737,6 +3743,8 @@ class GuirBackend:
 
     def close(self) -> None:
         """关闭：停止子进程、取消轮询、关闭预览控制器。"""
+        self._cancel_rmp_generation()
+        self._rmp_executor.shutdown(wait=False, cancel_futures=True)
         self._local_render_stop.set()
         self._serial += 1
         self._pending_preview = None
