@@ -54,6 +54,21 @@
 .navigation-control .navigation-tools button:is([aria-expanded="true"], .is-filtered, .is-active) {
   background: var(--nav-selected); color: var(--nav-accent);
 }
+.navigation-preferences-toggle > svg:last-child { width: 12px; height: 12px; flex-basis: 12px; }
+.navigation-preferences-toggle[aria-expanded="true"] > svg:last-child { transform: rotate(180deg); }
+.navigation-driving-preferences {
+  display: flex; flex-wrap: wrap; gap: 6px; padding: 7px;
+  background: var(--nav-hover); border-radius: var(--map-control-radius);
+}
+.navigation-control .navigation-preference-chip {
+  min-height: 32px; max-inline-size: 100%; padding: 4px 10px; gap: 6px; border-radius: 999px; font-size: 12px;
+}
+.navigation-preference-chip:disabled { opacity: .55; }
+.navigation-control .navigation-preference-chip[aria-pressed="true"] {
+  border-color: var(--nav-accent); color: var(--nav-accent); background: var(--nav-selected);
+}
+.navigation-preference-chip > svg { width: 14px; height: 14px; flex-basis: 14px; }
+.navigation-preference-chip[aria-pressed="false"] > svg { fill: transparent; border: 1px solid currentColor; border-radius: 50%; }
 .navigation-transit-options {
   width: min(210px, 100%); padding: 4px;
   background: var(--nav-hover); border-radius: var(--map-control-radius);
@@ -213,8 +228,8 @@ html[data-ui-appearance="dark"] :is(.navigation-control, .navigation-route-popup
   .navigation-control .navigation-choice .navigation-route-card { padding-inline-end: 52px; }
   .navigation-control button, .navigation-panel summary,
   .navigation-control .navigation-modes button, .navigation-control .navigation-transit-options label,
-  .navigation-control .navigation-route-sorting { min-height: 44px; }
+  .navigation-control .navigation-preference-chip, .navigation-control .navigation-route-sorting { min-height: 44px; }
 }
 @media (forced-colors: active) {
-  :is(.navigation-route-card, .navigation-modes button)[aria-pressed="true"] { outline: 2px solid Highlight; outline-offset: -2px; }
+  :is(.navigation-route-card, .navigation-preference-chip, .navigation-modes button)[aria-pressed="true"] { outline: 2px solid Highlight; outline-offset: -2px; }
 }

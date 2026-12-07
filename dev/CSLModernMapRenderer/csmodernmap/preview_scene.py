@@ -790,6 +790,8 @@ def _road_chain_feature(records, points, chain_index: int):
         lengthMeters=total_length, name=road_name,
         meanHeight=mean_y, sortKey=_road_sort_value(road, mean_y),
         geometryRole="road-edge", navigationAnchor=_road_navigation_anchor(points))
+    if len(records) > 1:
+        feature["properties"]["roadIds"] = [int(item.id) for item in records]
     if road.level is RoadLevel.QUAY:
         feature["properties"]["quayLine"] = True
     return feature
