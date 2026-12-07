@@ -4853,6 +4853,8 @@ Do you want to save your current changes?</value></data>
   <data name="Inspector_TransitDraft" xml:space="preserve"><value>Transit draft</value></data>
   <data name="BuildingInspector_CategoryStyle" xml:space="preserve"><value>Current category · {0}</value></data>
   <data name="BuildingInspector_GlobalStyle" xml:space="preserve"><value>Building style (global)</value></data>
+  <data name="InspectorEmptyHint.Text" xml:space="preserve"><value>Select a building, road, or stop on the map.</value></data>
+  <data name="InspectorOpenThemeLabel.Text" xml:space="preserve"><value>Open theme editor…</value></data>
   <data name="BuildingInspector_Outline" xml:space="preserve"><value>Building outline (global)</value></data>
   <data name="BuildingInspector_More" xml:space="preserve"><value>More building settings…</value></data>
   <data name="ObjectInspector_Style" xml:space="preserve"><value>{0} style</value></data>

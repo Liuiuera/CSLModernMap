@@ -195,34 +195,42 @@
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="*"/>
                     </Grid.RowDefinitions>
-                    <Border x:Name="InspectorObjectCard" Style="{StaticResource InspectorCardStyle}">
+                    <Grid x:Name="InspectorEmpty" Grid.RowSpan="2" Margin="8" RowSpacing="8">
+                        <Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                        <Grid ColumnSpacing="8" VerticalAlignment="Top">
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                            <TextBlock x:Uid="InspectorEmptyHint" TextWrapping="Wrap" Margin="0,4,0,0"
+                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                            <ContentPresenter x:Name="InspectorEmptyClose" Grid.Column="1" VerticalAlignment="Top" Visibility="Collapsed"/>
+                        </Grid>
+                        <Button x:Name="InspectorOpenTheme" Grid.Row="1" HorizontalAlignment="Left" IsEnabled="False"
+                                AutomationProperties.AutomationId="inspector.openTheme">
+                            <TextBlock x:Uid="InspectorOpenThemeLabel" TextWrapping="Wrap"/>
+                        </Button>
+                    </Grid>
+                    <Border x:Name="InspectorObjectCard" Style="{StaticResource InspectorCardStyle}" Visibility="Collapsed">
                         <Grid RowSpacing="10">
                             <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-                            <Grid ColumnSpacing="8">
-                                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                                <ContentPresenter x:Name="InspectorObjectIcon" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" VerticalAlignment="Center"/>
-                                <TextBlock x:Uid="InspectorObjectHeading" x:Name="InspectorObjectHeading" Grid.Column="1" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center" TextWrapping="Wrap"/>
-                                <ContentPresenter x:Name="InspectorSelectedHeader" Grid.Column="1" HorizontalContentAlignment="Stretch" Visibility="Collapsed"/>
-                                <Grid x:Name="InspectorCloseSlot" Grid.Column="2" VerticalAlignment="Top">
-                                    <Button x:Uid="MainWindow_InspectorClose" x:Name="InspectorClose"/>
-                                    <ContentPresenter x:Name="InspectorSelectedClose" Visibility="Collapsed"/>
-                                </Grid>
+                            <Grid ColumnSpacing="6">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                <ContentPresenter x:Name="InspectorSelectedHeader" HorizontalContentAlignment="Stretch"/>
+                                <ContentPresenter x:Name="InspectorCloseSlot" Grid.Column="1" VerticalAlignment="Top" Visibility="Collapsed"/>
                             </Grid>
                             <ScrollViewer x:Name="InspectorFactsScroll" Grid.Row="1" HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch">
                                 <StackPanel x:Name="InspectorFacts" Spacing="6"/>
                             </ScrollViewer>
                         </Grid>
                     </Border>
-                    <Border x:Name="InspectorCategoryCard" Grid.Row="1" Style="{StaticResource InspectorCardStyle}">
+                    <Border x:Name="InspectorCategoryCard" Grid.Row="1" Style="{StaticResource InspectorCardStyle}" Visibility="Collapsed">
                         <Grid RowSpacing="10">
                             <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
-                            <Grid RowSpacing="3">
-                                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                            <Grid x:Name="InspectorStyleHeader" RowSpacing="3">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                                 <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-                                <ContentPresenter x:Name="InspectorCategoryIcon" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                                <TextBlock x:Name="InspectorCategoryHeading" Grid.Column="1" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center"/>
-                                <ContentPresenter x:Name="InspectorSelectedHistory" Grid.Column="2" Margin="4,0,0,0" Visibility="Collapsed" VerticalAlignment="Top"/>
-                                <Grid Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" ColumnSpacing="8">
+                                <TextBlock x:Name="InspectorCategoryHeading" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap"
+                                           TextTrimming="CharacterEllipsis" MaxLines="2" VerticalAlignment="Center"/>
+                                <ContentPresenter x:Name="InspectorSelectedHistory" Grid.Column="1" Margin="4,0,0,0" VerticalAlignment="Top"/>
+                                <Grid Grid.Row="1" Grid.ColumnSpan="2" ColumnSpacing="8">
                                     <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
                                     <TextBlock x:Name="InspectorScope" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Top"/>
                                     <TextBlock x:Name="InspectorTarget" Grid.Column="1" FontSize="13" FontWeight="SemiBold" TextWrapping="Wrap"

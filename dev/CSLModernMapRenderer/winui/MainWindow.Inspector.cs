@@ -21,14 +21,19 @@ public sealed partial class MainWindow
 
     private void UpdateInspectorHeading()
     {
+        var showStyle = _artworkEditor is not null || _inspectorWorkspace == InspectorWorkspace.PersonalTheme &&
+            (_objectInspector is not null || _inspectorCategory is not null);
+        InspectorCategoryCard.Visibility = showStyle ? Visibility.Visible : Visibility.Collapsed;
+        InspectorEmpty.Visibility = !showStyle && InspectorObjectCard.Visibility == Visibility.Collapsed
+            ? Visibility.Visible : Visibility.Collapsed;
+
         var selected = _objectInspector is { HasQuickStyle: true } panel ? panel : null;
-        InspectorCategoryHeading.Text = selected?.StyleTitle ?? UiLanguage.Text("Inspector_Category");
-        InspectorCategoryHeading.TextTrimming = selected is null ? TextTrimming.None : TextTrimming.CharacterEllipsis;
-        InspectorCategoryHeading.MaxLines = selected is null ? 0 : 2;
-        ToolTipService.SetToolTip(InspectorCategoryHeading, selected?.StyleTitle);
-        InspectorCategoryIcon.Visibility = selected is null ? Visibility.Visible : Visibility.Collapsed;
+        InspectorStyleHeader.Visibility = selected is null ? Visibility.Collapsed : Visibility.Visible;
         InspectorSelectedHistory.Content = selected?.History;
-        InspectorSelectedHistory.Visibility = selected is null ? Visibility.Collapsed : Visibility.Visible;
+        if (selected is null) return;
+        var title = selected.StyleTitle;
+        InspectorCategoryHeading.Text = title;
+        ToolTipService.SetToolTip(InspectorCategoryHeading, title);
         InspectorScope.Text = "";
         InspectorTarget.Text = "";
         if (_snapshot.ValueKind == JsonValueKind.Object)
@@ -55,7 +60,6 @@ public sealed partial class MainWindow
         SendInspectorSession();
         if (!retainObject || _inspectorSelection is null)
         {
-            _inspectorCategory = null;
             ClearInspectorObject();
             return;
         }
@@ -78,18 +82,18 @@ public sealed partial class MainWindow
         (_cityArtwork ? _artworkEditor is not null && frame.TryGetProperty("artworkRevision", out _) && MatchesCityArtwork(frame)
                       : !frame.TryGetProperty("artworkRevision", out _));
 
-    private void ClearInspectorObject(bool clearHighlight = true)
+    private void ClearInspectorObject(bool clearHighlight = true, string? category = null)
     {
         _mapInspectorFeatureId = null;
         ++_inspectorRequest;
         if (_artworkEditor is not null) CancelInspectorCloseup();
         _inspectorSelection = _inspectorModel = null;
         _objectInspector = null;
+        _inspectorCategory = category;
         _buildingList?.SelectBuilding(null);
         _buildingList?.ClearDetails();
         SetSelectedInspectorHeader(null);
         InspectorFacts.Children.Clear();
-        InspectorFacts.Children.Add(InspectorNote("Inspector_NoObject"));
         if (clearHighlight) SendViewer(new { type = "clearObjectSelection", sceneId = _sceneId, revision = _revision });
         RenderInspectorCategory();
     }
@@ -105,8 +109,7 @@ public sealed partial class MainWindow
         }
         else
         {
-            _inspectorCategory = path;
-            ClearInspectorObject();
+            ClearInspectorObject(category: path);
         }
         _inspectorOpen = true;
         InspectorCategoryScroll.ChangeView(null, 0, null, true);
@@ -115,8 +118,7 @@ public sealed partial class MainWindow
 
     private void SelectEditorCategory(ThemeEditorDialog editor)
     {
-        _inspectorCategory = editor.CurrentStylePath;
-        ClearInspectorObject();
+        ClearInspectorObject(category: editor.CurrentStylePath);
     }
 
     private void RenderInspectorCategory()
@@ -145,8 +147,6 @@ public sealed partial class MainWindow
         else
         {
             ClearLayerPanel(InspectorPanel);
-            InspectorPanel.Children.Add(InspectorNote("Inspector_NoCategory"));
-            AddInspectorHome();
         }
     }
 
@@ -227,12 +227,11 @@ public sealed partial class MainWindow
     private void AddThemeHistory(StackPanel panel)
     {
         var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-        foreach (var (action, available, label) in new[] {
-            ("undoEdit", "canUndoTheme", "ObjectInspectorPanel_Render_926A50B98E"),
-            ("redoEdit", "canRedoTheme", "ObjectInspectorPanel_Render_03717B6F10") })
+        foreach (var (action, available, label, icon) in new[] {
+            ("undoEdit", "canUndoTheme", "ObjectInspectorPanel_Render_926A50B98E", "arrow-back-up"),
+            ("redoEdit", "canRedoTheme", "ObjectInspectorPanel_Render_03717B6F10", "arrow-forward-up") })
         {
-            var button = new Button { Content = UiLanguage.Text(label) };
-            Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(button, action);
+            var button = ObjectInspectorPanel.IconButton(icon, UiLanguage.Text(label), action);
             var binding = BindLayerControl(button, panel, () => { },
                 () => _snapshot.TryGetProperty(available, out var enabled) && enabled.GetBoolean());
             button.Click += async (_, _) => await CommitLayerBindingAsync(binding, async () => {
@@ -270,8 +269,9 @@ public sealed partial class MainWindow
         if (_artworkEditor is not null) CancelInspectorCloseup();
         _inspectorSelection = _inspectorModel = null;
         _objectInspector = null;
+        _inspectorCategory = null;
         _buildingList?.ClearDetails();
-        SetSelectedInspectorHeader(null);
+        SetSelectedInspectorHeader(null, loading: true);
         UpdateInspectorHeading();
         InspectorFacts.Children.Clear();
         InspectorFacts.Children.Add(InspectorNote("MainWindow_Inspector_ShowObjectInspectorAsync_49DC129433"));
@@ -308,8 +308,7 @@ public sealed partial class MainWindow
         {
             if (!editor.FocusObjectStyle(category))
             {
-                _inspectorCategory = editor.CurrentStylePath;
-                ClearInspectorObject();
+                ClearInspectorObject(category: editor.CurrentStylePath);
                 return;
             }
             _artworkPages!.SelectedItem = _artworkStylesTab;
@@ -341,15 +340,12 @@ public sealed partial class MainWindow
         if (facts.Children.Count == 0) InspectorFactsScroll.Visibility = Visibility.Collapsed;
     }
 
-    private void SetSelectedInspectorHeader(Grid? header)
+    private void SetSelectedInspectorHeader(Grid? header, bool loading = false)
     {
         var selected = header is not null;
         InspectorBorder.Style = (Style)Root.Resources[selected ? "BuildingInspectorSurfaceStyle" : "InspectorSurfaceStyle"];
         InspectorSelectedHeader.Content = header;
-        InspectorSelectedHeader.Visibility = selected ? Visibility.Visible : Visibility.Collapsed;
-        InspectorObjectHeading.Visibility = InspectorObjectIcon.Visibility = InspectorClose.Visibility =
-            selected ? Visibility.Collapsed : Visibility.Visible;
-        InspectorSelectedClose.Visibility = selected ? Visibility.Visible : Visibility.Collapsed;
+        InspectorObjectCard.Visibility = selected || loading ? Visibility.Visible : Visibility.Collapsed;
         InspectorFactsScroll.Visibility = Visibility.Visible;
     }
 

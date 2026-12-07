@@ -4778,6 +4778,8 @@ Codex di Shao Tang, dessert d'erba</value>
   <data name="Inspector_TransitDraft" xml:space="preserve"><value>Bozza dei trasporti</value></data>
   <data name="BuildingInspector_CategoryStyle" xml:space="preserve"><value>Categoria corrente · {0}</value></data>
   <data name="BuildingInspector_GlobalStyle" xml:space="preserve"><value>Stile degli edifici (globale)</value></data>
+  <data name="InspectorEmptyHint.Text" xml:space="preserve"><value>Seleziona un edificio, una strada o una fermata sulla mappa.</value></data>
+  <data name="InspectorOpenThemeLabel.Text" xml:space="preserve"><value>Apri l’editor dei temi…</value></data>
   <data name="BuildingInspector_Outline" xml:space="preserve"><value>Contorno degli edifici (globale)</value></data>
   <data name="BuildingInspector_More" xml:space="preserve"><value>Altre impostazioni degli edifici…</value></data>
   <data name="ObjectInspector_Style" xml:space="preserve"><value>Stile: {0}</value></data>

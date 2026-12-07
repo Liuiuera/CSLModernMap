@@ -4778,7 +4778,9 @@ Shaotang Shaoxiancao Codex</value>
   <data name="Inspector_TransitDraft" xml:space="preserve"><value>Черновик транспортной карты</value></data>
   <data name="BuildingInspector_CategoryStyle" xml:space="preserve"><value>Текущая категория · {0}</value></data>
   <data name="BuildingInspector_GlobalStyle" xml:space="preserve"><value>Стиль зданий (общий)</value></data>
-  <data name="BuildingInspector_Outline" xml:space="preserve"><value>?????? ?????? (?????)</value></data>
+  <data name="InspectorEmptyHint.Text" xml:space="preserve"><value>Выберите на карте здание, дорогу или остановку.</value></data>
+  <data name="InspectorOpenThemeLabel.Text" xml:space="preserve"><value>Открыть редактор тем…</value></data>
+  <data name="BuildingInspector_Outline" xml:space="preserve"><value>Контур зданий</value></data>
   <data name="BuildingInspector_More" xml:space="preserve"><value>Другие настройки зданий…</value></data>
   <data name="ObjectInspector_Style" xml:space="preserve"><value>Стиль: {0}</value></data>
   <data name="ObjectInspector_TrackStyle" xml:space="preserve"><value>Стиль путей: {0}</value></data>

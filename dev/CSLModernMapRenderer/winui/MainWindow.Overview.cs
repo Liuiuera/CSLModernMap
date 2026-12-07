@@ -8,38 +8,24 @@ namespace CSLModernMapWinUI;
 
 public sealed partial class MainWindow
 {
-    private StackPanel? _overview, _inspectorHome;
+    private StackPanel? _overview;
     private ComboBox? _overviewTheme;
     private readonly Dictionary<string, TextBlock> _overviewStats = new();
     private bool _updatingOverview;
 
-    private Button OverviewCommand(string id, string label, Func<Task>? run = null, string? iconId = null)
+    private Button OverviewCommand(string id, string label)
     {
         var button = new Button { Content = label, HorizontalAlignment = HorizontalAlignment.Stretch,
             HorizontalContentAlignment = HorizontalAlignment.Left };
-        if (iconId is not null)
-        {
-            button.Content = new StackPanel
-            {
-                Orientation = Orientation.Horizontal, Spacing = 8,
-                Children =
-                {
-                    new Viewbox { Width = 16, Height = 16, Child = RibbonIcons.Create(iconId) },
-                    new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center },
-                },
-            };
-            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, label);
-        }
         button.Click += async (_, _) => await ExecuteCommandAsync(id);
-        if (run is not null) RegisterCommand(id, run, true, button);
-        else _commands[id].Controls.Add(button);
+        _commands[id].Controls.Add(button);
         return button;
     }
 
-    private static StackPanel OverviewSection(StackPanel parent, string title, bool emphasizeHeader = false)
+    private static StackPanel OverviewSection(StackPanel parent, string title)
     {
         var content = new StackPanel { Spacing = 10 };
-        parent.Children.Add(WorkspaceSection.Create(title, content, emphasizeHeader: emphasizeHeader));
+        parent.Children.Add(WorkspaceSection.Create(title, content));
         return content;
     }
 
@@ -133,37 +119,5 @@ public sealed partial class MainWindow
             }
         }
         finally { _updatingOverview = false; }
-    }
-
-    private void AddInspectorHome()
-    {
-        if (_inspectorHome is null)
-        {
-            _inspectorHome = new StackPanel { Spacing = 12 };
-            _inspectorHome.Children.Add(new TextBlock { Text = UiLanguage.Text("MainWindow_Overview_ShowInspectorHome_1CDED5B3FD"), FontSize = 22,
-                FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
-            _inspectorHome.Children.Add(new TextBlock
-            {
-                Text = UiLanguage.Text("MainWindow_Overview_ShowInspectorHome_F3945D0F03"),
-                TextWrapping = TextWrapping.Wrap,
-            });
-            var explore = OverviewSection(_inspectorHome, UiLanguage.Text("MainWindow_Overview_ShowInspectorHome_98CEB57FD8"));
-            explore.Children.Add(OverviewCommand("view.transit", UiLanguage.Text("MainWindow_Overview_ShowInspectorHome_5A85707DE5"), iconId: "view.transit"));
-            explore.Children.Add(OverviewCommand("view.metro", UiLanguage.Text("MainWindow_Overview_ShowInspectorHome_FA5D23884E"), iconId: "view.metro"));
-            explore.Children.Add(OverviewCommand("map.layer_settings", UiLanguage.Text("MainWindow_Overview_ShowInspectorHome_F2926EB3BB"), () =>
-            {
-                Ribbon.SelectedTab = _layersTab;
-                return Task.CompletedTask;
-            }, iconId: "layer.built_area"));
-            explore.Children.Add(OverviewCommand("style.edit_theme", UiLanguage.Text("MainWindow_Overview_ShowInspectorHome_74F45217E6"), iconId: "style.edit_theme"));
-            _inspectorHome.Children.Add(WorkspaceSection.Create(QualityText("Title"), CreatePreviewQualitySection()));
-            var output = OverviewSection(_inspectorHome, UiLanguage.Text("MainWindow_Overview_ShowInspectorHome_FB04ADDB4C"), emphasizeHeader: true);
-            var export = OverviewCommand("map.export", UiLanguage.Text("MainWindow_Overview_ShowInspectorHome_76420433F2"));
-            export.Style = (Style)Application.Current.Resources["AccentButtonStyle"];
-            output.Children.Add(export);
-        }
-        InspectorPanel.Children.Add(_inspectorHome);
-        RefreshPreviewQualitySection();
-        UpdateCommandStates();
     }
 }

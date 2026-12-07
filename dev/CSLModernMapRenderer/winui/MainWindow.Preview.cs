@@ -211,7 +211,7 @@ public sealed partial class MainWindow
 
     private void ApplyPreviewStatus()
     {
-        RefreshPreviewQualitySection();
+        RefreshOutsideTerrainControls();
         var stopped = !_viewerReady;
         var show = _context != "metro" && !_compatibilityPreview && !_previewNoticeDismissed && (stopped || _previewSlow);
         PreviewActions.Visibility = show ? Visibility.Visible : Visibility.Collapsed;

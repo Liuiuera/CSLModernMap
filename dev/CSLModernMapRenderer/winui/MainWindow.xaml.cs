@@ -151,7 +151,7 @@ public sealed partial class MainWindow : Window
         InspectorBorder.Visibility = _immersive || _context == "metro" || !_inspectorOpen ? Visibility.Collapsed : Visibility.Visible;
         SettingsColumn.Width = new GridLength(!_immersive && _settingsOpen ? _cityArtwork ? 224 : Root.ActualWidth < 850 ? 240 : 290 : 0);
         SettingsBorder.Visibility = !_immersive && _settingsOpen ? Visibility.Visible : Visibility.Collapsed;
-        InspectorCloseSlot.Visibility = compact ? Visibility.Visible : Visibility.Collapsed;
+        InspectorCloseSlot.Visibility = InspectorEmptyClose.Visibility = compact ? Visibility.Visible : Visibility.Collapsed;
         InspectorToggle.Visibility = _context != "metro" ? Visibility.Visible : Visibility.Collapsed;
         UpdateSidebarToggle(SettingsToggle, _settingsOpen, "left", "Settings");
         UpdateSidebarToggle(InspectorToggle, _inspectorOpen, "right", "Inspector");

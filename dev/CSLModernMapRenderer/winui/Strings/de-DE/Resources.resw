@@ -4778,7 +4778,9 @@ Stadtkarten, ÖPNV-Karten und Metropläne.
   <data name="Inspector_TransitDraft" xml:space="preserve"><value>Verkehrsentwurf</value></data>
   <data name="BuildingInspector_CategoryStyle" xml:space="preserve"><value>Aktuelle Kategorie · {0}</value></data>
   <data name="BuildingInspector_GlobalStyle" xml:space="preserve"><value>Gebäudestil (global)</value></data>
-  <data name="BuildingInspector_Outline" xml:space="preserve"><value>Geb?udekontur (global)</value></data>
+  <data name="InspectorEmptyHint.Text" xml:space="preserve"><value>Wähle ein Gebäude, eine Straße oder eine Haltestelle auf der Karte aus.</value></data>
+  <data name="InspectorOpenThemeLabel.Text" xml:space="preserve"><value>Themeneditor öffnen…</value></data>
+  <data name="BuildingInspector_Outline" xml:space="preserve"><value>Gebäudekontur (global)</value></data>
   <data name="BuildingInspector_More" xml:space="preserve"><value>Weitere Gebäudeeinstellungen…</value></data>
   <data name="ObjectInspector_Style" xml:space="preserve"><value>Stil: {0}</value></data>
   <data name="ObjectInspector_TrackStyle" xml:space="preserve"><value>Gleisstil: {0}</value></data>

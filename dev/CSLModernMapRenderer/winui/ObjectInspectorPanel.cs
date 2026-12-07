@@ -110,17 +110,10 @@ internal sealed class ObjectInspectorPanel : StackPanel
         foreach (var field in styleFields)
             Children.Add(CreateField(field, showScope: false, compact: true));
 
-        var outline = new Grid { ColumnSpacing = 8 };
-        outline.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(5, GridUnitType.Star) });
-        outline.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(6, GridUnitType.Star) });
-        var outlineColor = CreateField(appearance["building.border"], showScope: false, compact: true);
-        var outlineWidth = CreateField(appearance["building.border_width"], showScope: false, compact: true);
-        outlineColor.VerticalAlignment = outlineWidth.VerticalAlignment = VerticalAlignment.Bottom;
-        outline.Children.Add(outlineColor);
-        Grid.SetColumn(outlineWidth, 1); outline.Children.Add(outlineWidth);
-        var outlineSettings = new StackPanel { Spacing = 4 };
+        var outlineSettings = new StackPanel { Spacing = 6 };
         outlineSettings.Children.Add(Caption(UiLanguage.Text("BuildingInspector_Outline")));
-        outlineSettings.Children.Add(outline);
+        outlineSettings.Children.Add(CreateField(appearance["building.border"], showScope: false, compact: true));
+        outlineSettings.Children.Add(CreateField(appearance["building.border_width"], showScope: false, compact: true));
         Children.Add(outlineSettings);
 
         AddMoreButton("building", UiLanguage.Text("BuildingInspector_More"),
@@ -140,21 +133,11 @@ internal sealed class ObjectInspectorPanel : StackPanel
         if (commonScope?.Contains(" / ", StringComparison.Ordinal) == true)
             Children.Add(Caption(commonScope));
 
-        for (var i = 0; i < rows.Length; i += 2)
+        foreach (var field in rows)
         {
-            var left = CreateQuickField(rows[i]);
-            if (i + 1 == rows.Length)
-            {
-                Children.Add(left);
-                break;
-            }
-            var pair = new Grid { ColumnSpacing = 8 };
-            pair.ColumnDefinitions.Add(new ColumnDefinition());
-            pair.ColumnDefinitions.Add(new ColumnDefinition());
-            pair.Children.Add(left);
-            var right = CreateQuickField(rows[i + 1]);
-            Grid.SetColumn(right, 1); pair.Children.Add(right);
-            Children.Add(pair);
+            var label = field.GetProperty("key").GetString() == "line.fallback_color"
+                ? UiLanguage.Text("ObjectInspector_LineFallbackColor") : null;
+            Children.Add(CreateField(field, showScope: kind == "road" && commonScope is null, compact: true, label: label));
         }
 
         var more = kind switch
@@ -170,14 +153,6 @@ internal sealed class ObjectInspectorPanel : StackPanel
             _ => null,
         };
         if (more is not null) AddMoreButton(kind, UiLanguage.Text(more), path);
-
-        ThemeFieldRow CreateQuickField(JsonElement field)
-        {
-            var scope = kind == "road" && commonScope is null;
-            var label = field.GetProperty("key").GetString() == "line.fallback_color"
-                ? UiLanguage.Text("ObjectInspector_LineFallbackColor") : null;
-            return CreateField(field, showScope: scope, compact: true, label: label);
-        }
     }
 
     private void AddMoreButton(string kind, string label, string path)

@@ -4796,7 +4796,9 @@ Esc  取消目前工作</value>
   <data name="Inspector_TransitDraft" xml:space="preserve"><value>交通草稿</value></data>
   <data name="BuildingInspector_CategoryStyle" xml:space="preserve"><value>目前分類 · {0}</value></data>
   <data name="BuildingInspector_GlobalStyle" xml:space="preserve"><value>建築樣式（全域）</value></data>
-  <data name="BuildingInspector_Outline" xml:space="preserve"><value>????????</value></data>
+  <data name="InspectorEmptyHint.Text" xml:space="preserve"><value>在地圖上點選建築、道路或站點等物件。</value></data>
+  <data name="InspectorOpenThemeLabel.Text" xml:space="preserve"><value>開啟主題編輯器…</value></data>
+  <data name="BuildingInspector_Outline" xml:space="preserve"><value>建築輪廓</value></data>
   <data name="BuildingInspector_More" xml:space="preserve"><value>更多建築設定…</value></data>
   <data name="ObjectInspector_Style" xml:space="preserve"><value>{0}樣式</value></data>
   <data name="ObjectInspector_TrackStyle" xml:space="preserve"><value>{0}軌道樣式</value></data>

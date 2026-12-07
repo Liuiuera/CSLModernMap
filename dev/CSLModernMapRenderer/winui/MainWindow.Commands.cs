@@ -498,13 +498,16 @@ public sealed partial class MainWindow
         ConfigureImmersiveMode();
         SettingsPanel.LostFocus += (_, _) => Root.DispatcherQueue.TryEnqueue(ApplyPendingSettingsSnapshot);
         InspectorPanel.LostFocus += (_, _) => Root.DispatcherQueue.TryEnqueue(ApplyPendingSettingsSnapshot);
-        InspectorObjectIcon.Content = RibbonIcons.Named("focus-2");
-        InspectorCategoryIcon.Content = RibbonIcons.Named("stack-2");
-        InspectorClose.Click += (_, _) => { _inspectorOpen = false; UpdateScaleAndLayout(); };
-        var inspectorClose = ObjectInspectorPanel.IconButton("layout-sidebar-right-collapse",
-            UiLanguage.Text("Sidebar_HideInspector"), "inspector.selected.hide");
-        inspectorClose.Click += (_, _) => { _inspectorOpen = false; UpdateScaleAndLayout(); };
-        InspectorSelectedClose.Content = inspectorClose;
+        Button InspectorCloseButton(string id)
+        {
+            var button = ObjectInspectorPanel.IconButton("layout-sidebar-right-collapse", UiLanguage.Text("Sidebar_HideInspector"), id);
+            button.Click += (_, _) => { _inspectorOpen = false; UpdateScaleAndLayout(); };
+            return button;
+        }
+        InspectorCloseSlot.Content = InspectorCloseButton("inspector.selected.hide");
+        InspectorEmptyClose.Content = InspectorCloseButton("inspector.empty.hide");
+        RegisterCommand("inspector.open_theme", EditThemeAsync, true, InspectorOpenTheme);
+        InspectorOpenTheme.Click += async (_, _) => await ExecuteCommandAsync("inspector.open_theme");
         InspectorToggle.Click += (_, _) => { _inspectorOpen = !_inspectorOpen; UpdateScaleAndLayout(); };
         SettingsToggle.Click += (_, _) => { _settingsOpen = !_settingsOpen; UpdateScaleAndLayout(); };
         var mapActions = new (string Id, string Label, IconElement Icon, Func<Task> Run, VirtualKey? Shortcut)[]

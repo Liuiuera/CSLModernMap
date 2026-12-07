@@ -4778,7 +4778,9 @@ Esc  현재 작업 취소</value>
   <data name="Inspector_TransitDraft" xml:space="preserve"><value>교통 지도 초안</value></data>
   <data name="BuildingInspector_CategoryStyle" xml:space="preserve"><value>현재 분류 · {0}</value></data>
   <data name="BuildingInspector_GlobalStyle" xml:space="preserve"><value>건물 스타일(전체)</value></data>
-  <data name="BuildingInspector_Outline" xml:space="preserve"><value>?? ???(??)</value></data>
+  <data name="InspectorEmptyHint.Text" xml:space="preserve"><value>지도에서 건물, 도로, 정류장 등을 선택하세요.</value></data>
+  <data name="InspectorOpenThemeLabel.Text" xml:space="preserve"><value>테마 편집기 열기…</value></data>
+  <data name="BuildingInspector_Outline" xml:space="preserve"><value>건물 윤곽선</value></data>
   <data name="BuildingInspector_More" xml:space="preserve"><value>건물 추가 설정…</value></data>
   <data name="ObjectInspector_Style" xml:space="preserve"><value>{0} 스타일</value></data>
   <data name="ObjectInspector_TrackStyle" xml:space="preserve"><value>{0} 선로 스타일</value></data>
