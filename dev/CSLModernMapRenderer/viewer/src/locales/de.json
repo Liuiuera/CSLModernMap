@@ -46,6 +46,7 @@
   "satellite_texture_limit": "Die Größe des Satellitenbilds ({{size}}) überschreitet das Texturlimit des Geräts ({{limit}}).",
   "roads_local_flat_fallback": "Einige Straßenkreuzungen werden flach dargestellt. Überlagerungen von Brücken und Tunneln können dort ungenau sein.",
   "navigation_transitSort": "Routen sortieren",
+  "navigation_fastest": "Kürzeste Fahrzeit",
   "navigation_transitBalanced": "Gesamt",
   "navigation_lessWalking": "Weniger Fußweg",
   "navigation_fewerTransfers": "Weniger Umstiege",

@@ -1,7 +1,8 @@
 import {JourneyTiming} from './journey-timing';
+import {legacyTiming} from './line-timing';
 import RoutingWorker from './worker?worker&inline';
 import {RoutingError} from './types';
-import type {Identity, NavigationPackage, RouteResult, RoutingProfile, Snap, TransitCandidate, TransitPreference, XYZ} from './types';
+import type {Identity, NavigationPackage, RouteResult, RoutingProfile, Snap, SnapTarget, TransitCandidate, TransitPreference, XYZ} from './types';
 
 type Pending = {type: string; resolve(value: unknown): void; reject(reason: Error): void; timer: number};
 
@@ -54,9 +55,9 @@ export class RoutingClient {
     }
   }
 
-  async snap(position: XYZ, profile: RoutingProfile = 'car-shortest'): Promise<Snap[]> {
+  async snap(position: XYZ, profile: RoutingProfile = 'car-shortest', target?: SnapTarget): Promise<Snap[]> {
     await this.initialize();
-    return await this.send('snapQuery', {position, profile}) as Snap[];
+    return await this.send('snapQuery', {position, profile, target}) as Snap[];
   }
 
   async route(origin: Snap, destination: Snap, profile: RoutingProfile = 'car-shortest', costConfigId?: TransitPreference): Promise<RouteResult> {
@@ -70,10 +71,15 @@ export class RoutingClient {
 
   async candidates(origin: Snap, destination: Snap, excludedModes: readonly string[] = []): Promise<TransitCandidate[]> {
     await this.initialize();
-    const candidates = await this.send('transitCandidatesQuery', {origin, destination, excludedModes}, 20000) as TransitCandidate[];
-    this.journeyTiming ??= new JourneyTiming(this.data.transit!);
-    for (const candidate of candidates) this.journeyTiming.apply(candidate, origin, destination);
-    return candidates;
+    return await this.send('transitCandidatesQuery', {origin, destination, excludedModes}, 20000) as TransitCandidate[];
+  }
+
+  timedCandidate(candidate: TransitCandidate, origin: Snap, destination: Snap): TransitCandidate {
+    const transit = this.data.transit!;
+    if (transit.costModel?.id === 'transit-roads-v3') return candidate;
+    this.journeyTiming ??= new JourneyTiming(transit, legacyTiming);
+    const estimated = this.journeyTiming.estimate(candidate, origin, destination);
+    return estimated.durationModel ? estimated : candidate;
   }
 
   stop(error = new RoutingError('CANCELLED')): void {

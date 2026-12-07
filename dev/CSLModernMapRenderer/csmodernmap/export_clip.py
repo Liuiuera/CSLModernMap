@@ -138,6 +138,7 @@ def clip_scene_payload(payload, bounds):
             selected_route = clipped_navigation.pop("selectedRoute", None)
             if selected_route is None:
                 manifest.pop("navigationRoute")
+                result.pop("navigationRoute", None)
                 manifest["navigationRouteOmitted"] = "outside-export-region"
             else:
                 manifest["navigationRoute"] = selected_route

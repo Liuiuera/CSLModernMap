@@ -73,7 +73,7 @@ export function inspectLineDirections(data: NonNullable<NavigationPackage['trans
     splitDirections(route.slice(start));
   }
   return directions.sort((a, b) => b.length - a.length).map(edges => ({
-    edges, elapsedSeconds: lineElapsedSeconds(edges), geometry: {type: 'LineString', coordinates: edges.flatMap(edge => {
+    edges, elapsedSeconds: lineElapsedSeconds(edges, data.costModel?.timeModel), geometry: {type: 'LineString', coordinates: edges.flatMap(edge => {
       const points = data.geometries[edge.geometryRef];
       return edge.reverse ? [...points].reverse() : points;
     }).map(geo)},

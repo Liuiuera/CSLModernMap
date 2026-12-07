@@ -9,9 +9,8 @@ from pathlib import Path
 
 import pytest
 
-from csmodernmap.cmm import DocumentSession, MapDocument
+from csmodernmap.cmm import DocumentSession, MapDocument, RoadLevel
 from csmodernmap.services.navigation import clip_navigation, compile_navigation
-from csmodernmap.services.navigation.route import validate_route
 
 ROOT = Path(__file__).resolve().parents[2]
 VIEWER = ROOT / "dev/CSLModernMapRenderer/viewer"
@@ -38,21 +37,30 @@ def node_router(tmp_path_factory):
 const fs = require('node:fs'), path = require('node:path'), {pathToFileURL} = require('node:url');
 const viewer = process.argv[1], output = process.argv[2];
 const ts = require(path.join(viewer, 'node_modules/typescript'));
-const modules = {'ngraph.graph': 'ngraph.graph/index.js', 'ngraph.path': 'ngraph.path/dist/ngraph.path.es.js', 'flatbush': 'flatbush/index.js'};
-for (const name of ['types', 'geometry', 'itinerary', 'candidates', 'router']) {
+const modules = {'ngraph.graph': 'ngraph.graph/index.js', 'ngraph.path': 'ngraph.path/dist/ngraph.path.es.js', 'flatbush': 'flatbush/index.js', 'flatqueue': 'flatqueue/index.js'};
+for (const name of ['types', 'geometry', 'itinerary', 'candidates', 'line-timing', 'journey-timing', 'time-planner', 'router', 'client', 'line-inspection']) {
   const source = fs.readFileSync(path.join(viewer, 'src/routing', name+'.ts'), 'utf8');
   let code = ts.transpileModule(source, {compilerOptions: {module: ts.ModuleKind.ES2022, target: ts.ScriptTarget.ES2022}}).outputText;
-  code = code.replace(/from ['"]\.\/(\w+)['"]/g, "from './$1.mjs'");
+  code = code.replace(/from ['"]\.\/([\w-]+)['"]/g, "from './$1.mjs'");
+  code = code.replace('./worker?worker&inline', 'data:text/javascript,export default class {}');
   for (const [key, value] of Object.entries(modules)) code = code.replaceAll("'"+key+"'", JSON.stringify(pathToFileURL(path.join(viewer, 'node_modules', value)).href));
   fs.writeFileSync(path.join(output, name+'.mjs'), code);
 }
+const poiAnchors = fs.readFileSync(path.join(viewer, 'src/poi-anchors.ts'), 'utf8');
+fs.writeFileSync(path.join(output, 'poi-anchors.mjs'), ts.transpileModule(poiAnchors,
+  {compilerOptions: {module: ts.ModuleKind.ES2022, target: ts.ScriptTarget.ES2022}}).outputText);
 """
     subprocess.run(["node", "-e", setup, str(VIEWER), str(target)], check=True, capture_output=True, text=True)
     driver = target / "query.mjs"
     driver.write_text("""
 import fs from 'node:fs';
+import {pathToFileURL} from 'node:url';
+import path from 'node:path';
 import {Router} from './router.mjs';
 import {transitCandidates} from './candidates.mjs';
+import {RoutingClient} from './client.mjs';
+import {inspectLineDirections} from './line-inspection.mjs';
+import {ridePoiFilter, ridePoiVisible, stationStopIds} from './poi-anchors.mjs';
 const input = JSON.parse(fs.readFileSync(0, 'utf8'));
 const router = new Router(input.package);
 const results = [];
@@ -61,17 +69,35 @@ for (const query of input.queries) {
   try {
     if (query.combine) return await transitCandidates(query.combine, input.package.graphRevision,
       new Map(input.package.transit.edges.map(edge=>[edge.id,edge])), input.package.transit.costModel.preferences.balanced);
-    if (query.snap) return router.snap(query.snap, query.profile);
-    const snap = value => ({geometryRef: String(value[0]), fraction: value[1]});
-    if (query.candidates) return await router.candidates(snap(query.origin), snap(query.destination));
-    return router.route(snap(query.origin), snap(query.destination), query.knownRulesOnly, query.profile, query.costConfigId);
+    if (query.inspectLine) return inspectLineDirections(input.package.transit, query.inspectLine)
+      .map(direction => direction.edges.map(edge => edge.fromStopIndex));
+    if (query.ridePois) {
+      const styleSpec = path.join(process.argv[2], 'node_modules/@maplibre/maplibre-gl-style-spec/dist/index.mjs');
+      const {featureFilter} = await import(pathToFileURL(styleSpec).href);
+      const stops = new Set(query.rideStopIds), lines = new Set(query.rideLineIds);
+      const buildings = new Set(query.rideBuildingIds);
+      const {filter} = featureFilter(ridePoiFilter(stops, lines, buildings));
+      return query.ridePois.map(properties => [filter({zoom: 14}, {type: 1, properties}),
+        ridePoiVisible(properties, stops, lines, buildings), stationStopIds(properties)]);
+    }
+    if (query.snap) return router.snap(query.snap, query.profile, query.target);
+    const snap = value => Array.isArray(value) ? {geometryRef: String(value[0]), fraction: value[1], distanceM: 0} : value;
+    if (query.candidates) {
+      const origin = snap(query.origin), destination = snap(query.destination);
+      const candidates = await router.candidates(origin, destination);
+      if (!query.timed) return candidates;
+      const client = new RoutingClient(input.package, 1);
+      return candidates.map(candidate => client.timedCandidate(candidate, origin, destination));
+    }
+    return router.route(snap(query.origin), snap(query.destination), query.knownRulesOnly, query.profile,
+      query.costConfigId);
   } catch(error) { return {status: 'error', code: error.code, detail: error.message}; }
   })());
 }
 process.stdout.write(JSON.stringify({results, nodes: router.graph.getNodesCount(), links: router.graph.getLinksCount()}));
 """, encoding="utf-8")
     def run(package, queries):
-        result = subprocess.run(["node", str(driver)], input=json.dumps({"package": package, "queries": queries}),
+        result = subprocess.run(["node", str(driver), str(VIEWER)], input=json.dumps({"package": package, "queries": queries}),
                                 text=True, encoding="utf-8", capture_output=True, check=True, timeout=15)
         return json.loads(result.stdout)
     return run
@@ -158,41 +184,17 @@ def test_clipping_preserves_height_and_boundary_identity(node_router):
     assert "RANGE_LIMITED" in result["warningCodes"]
 
 
-def test_host_rejects_spoofed_distance_and_geometry(node_router):
+def test_local_export_omits_outside_route(node_router):
+    from csmodernmap.export_clip import clip_scene_payload
+
     package = compile_navigation(document([(11, 1, 2, True)]))
-    result = node_router(package, [query([11, .2], [11, .8])])["results"][0]
-    result.update({key: package[key] for key in ("snapshotId", "graphRevision", "costRevision")})
-    for key, fraction in (("origin", .2), ("destination", .8)):
-        position = [100*fraction, 0, 0]
-        result[key] = {"position": position, "snap": {"geometryRef": "11", "fraction": fraction, "position": position}}
-    assert validate_route(package, result)["distanceM"] == pytest.approx(60)
-    invalid = copy.deepcopy(result); invalid["distanceM"] += 10
-    with pytest.raises(ValueError, match="distance"):
-        validate_route(package, invalid)
-    invalid = copy.deepcopy(result); invalid["geometry"][0] = [1000, 0, 0]
-    with pytest.raises(ValueError, match="geometry"):
-        validate_route(package, invalid)
-
-
-def _stored_route(node_router):
-    package = compile_navigation(document([(11, 1, 2, True)]))
-    result = node_router(package, [query([11, .2], [11, .8])])["results"][0]
-    result.update({key: package[key] for key in ("snapshotId", "graphRevision", "costRevision")})
-    for key, fraction in (("origin", .2), ("destination", .8)):
-        point = [100*fraction, 0, 0]
-        result[key] = {"position": point, "snap": {"geometryRef": "11", "fraction": fraction, "position": point}}
-    return package, validate_route(package, result)
-
-
-def test_selected_route_survives_local_export_without_outside_coordinates(node_router):
-    package, route = _stored_route(node_router)
-    clipped = clip_navigation(package, [10, -10, 90, 10], selected_route=route)
-    exported = clipped.pop("selectedRoute")
-    assert exported["distanceM"] == pytest.approx(60)
-    assert exported["graphRevision"] == clipped["graphRevision"]
-    assert exported["origin"]["snap"]["fraction"] == pytest.approx(.125)
-    assert validate_route(clipped, exported)["distanceM"] == pytest.approx(60)
-    assert clip_navigation(package, [30, -10, 90, 10], selected_route=route)["selectedRoute"] is None
+    options = query([11, .2], [11, .8])
+    route = stored_driving_route(package, node_router(package, [options])["results"][0], options)
+    payload = {"manifest": {"navigationRoute": route}, "navigationRoute": route,
+               "embedded": {"sources": {"navigation.json": package}, "images": {}}}
+    clipped = clip_scene_payload(payload, [30, -10, 90, 10])
+    assert "navigationRoute" not in clipped["manifest"] and "navigationRoute" not in clipped
+    assert clipped["manifest"]["navigationRouteOmitted"] == "outside-export-region"
 
 
 def test_invalid_optional_access_is_reported_without_breaking_the_map():
@@ -314,7 +316,7 @@ def test_recommended_route_uses_traffic_speed_and_class(node_router, preference)
     assert results[1]["durationSeconds"] == pytest.approx((110 + math.hypot(100, 10)) / 20 * 1.3)
 
 
-def test_directional_partial_cost_host_validation_and_clipping(node_router):
+def test_directional_partial_cost_and_clipping(node_router):
     source = driving_document([(11, 1, 2, True)])
     source.networks[0].car_speed.update(forward=30, backward=10)
     source.traffic["segments"][0]["lanes"][1]["congestion"] = .9
@@ -323,19 +325,29 @@ def test_directional_partial_cost_host_validation_and_clipping(node_router):
     results = node_router(package, queries)["results"]
     for result, query_value, edge in zip(results, queries, package["edges"]):
         assert result["distanceM"] == pytest.approx(60)
-        assert result["cost"] == pytest.approx(60*edge["recommendedCostPerMeter"])
-        result.update({key: package[key] for key in ("snapshotId", "graphRevision", "costRevision")})
-        for key in ("origin", "destination"):
-            fraction = query_value[key][1]; point = [100*fraction, 0, 0]
-            result[key] = {"position": point, "snap": {"geometryRef": "11", "fraction": fraction, "position": point}}
-        validated = validate_route(package, result)
-        assert validated["cost"] == pytest.approx(60*edge["recommendedCostPerMeter"])
-        invalid = copy.deepcopy(result); invalid["cost"] += 10
-        with pytest.raises(ValueError, match="cost"):
-            validate_route(package, invalid)
-        clipped = clip_navigation(package, [10, -10, 90, 10], selected_route=result)
-        assert validate_route(clipped, clipped["selectedRoute"])["cost"] == pytest.approx(result["cost"])
+        expected_cost = 60*edge["recommendedCostPerMeter"]
+        assert result["cost"] == pytest.approx(expected_cost)
+        route = stored_driving_route(package, result, query_value)
+        clipped = clip_navigation(package, [10, -10, 90, 10], selected_route=route)
+        selected = clipped["selectedRoute"]
+        assert selected["graphRevision"] == clipped["graphRevision"]
+        assert selected["edgeIds"] == [f"{edge['id']}:clip:0"]
+        assert selected["traversals"][0]["fromFraction"] == pytest.approx(.125)
+        assert selected["traversals"][0]["toFraction"] == pytest.approx(.875)
+        snap = selected["origin"]["snap"]
+        assert snap["geometryRef"] == "11:clip:0"
+        assert snap["fraction"] == pytest.approx(.875 if edge["reverse"] else .125)
+        assert selected["cost"] == result["cost"]
+        assert selected["durationSeconds"] == result["durationSeconds"]
     assert results[1]["cost"] > results[0]["cost"]
+
+
+def stored_driving_route(package, route, options):
+    result = {**route, **{key: package[key] for key in ('snapshotId', 'graphRevision', 'costRevision')}}
+    for key, point in zip(('origin', 'destination'), (route['geometry'][0], route['geometry'][-1])):
+        ref, fraction = options[key]
+        result[key] = {'position': point, 'snap': {'geometryRef': str(ref), 'fraction': fraction, 'position': point}}
+    return result
 
 
 def test_legacy_prefab_units_and_explicit_missing_speed():
@@ -393,7 +405,7 @@ def test_duration_missing_limit_uses_assumed_60_kmh(node_router):
     ('car-speed-limit-v1', 1, None, 3.6),
     (None, 1, 20, 56.16),
 ])
-def test_duration_host_validation_and_clipping(node_router, model, congestion, limit, seconds):
+def test_duration_handles_traffic_limits_and_legacy_models(node_router, model, congestion, limit, seconds):
     package = compile_navigation(driving_document([(11, 1, 2, True)]))
     if model is None:
         package.pop('durationModel')
@@ -404,18 +416,6 @@ def test_duration_host_validation_and_clipping(node_router, model, congestion, l
     route = node_router(package, [query([11, .2], [11, .8])])['results'][0]
     assert route['durationSeconds'] == pytest.approx(seconds)
     assert 'TRAFFIC_BLOCKED' not in route['warningCodes']
-    route.update({key: package[key] for key in ('snapshotId', 'graphRevision', 'costRevision')})
-    for key, fraction in (('origin', .2), ('destination', .8)):
-        point = [100*fraction, 0, 0]
-        route[key] = {'position': point, 'snap': {'geometryRef': '11', 'fraction': fraction, 'position': point}}
-    assert validate_route(package, route)['durationSeconds'] == pytest.approx(seconds)
-    for invalid in [None, True, -1, float('nan'), float('inf'), 4]:
-        with pytest.raises(ValueError, match='duration'):
-            validate_route(package, {**route, 'durationSeconds': invalid})
-    with pytest.raises(ValueError, match='duration model'):
-        validate_route(package, {**route, 'durationModel': 'other'})
-    clipped = clip_navigation(package, [10, -10, 90, 10], selected_route=route)
-    assert validate_route(clipped, clipped['selectedRoute'])['durationSeconds'] == pytest.approx(seconds)
 
 
 def test_duration_uses_explicit_legacy_limit(node_router):

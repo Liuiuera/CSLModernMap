@@ -6,6 +6,7 @@ import type {LineDirection} from './routing/line-inspection';
 import {lineCapsule} from './transit-line-label';
 import {timelineRow} from './transit-timeline';
 import {spaceMixedText} from './text-spacing';
+import {stationStopIds} from './poi-anchors';
 import './transit-details.css';
 
 // Station groups and timeline markup ported from AFObject/CSLModernMap, d81a4eade3 (routing/ui.ts).
@@ -81,7 +82,8 @@ export class TransitDetails {
         const button = document.createElement('button'); button.type = 'button';
         setButtonContent(button, navText(side === 'origin' ? 'start' : 'end'), side === 'origin' ? 'map-pin' : 'flag');
         button.onclick = () => this.navigation.choosePlace(side, [lat*111195, 0, -lon*111195],
-          {name: feature.properties.name || navText('station'), geometry: feature.geometry});
+          {name: feature.properties.name || navText('station'), geometry: feature.geometry,
+            target: {stopIds: stationStopIds(feature.properties)}});
         actions.append(button);
       }
       this.body.append(actions);

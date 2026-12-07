@@ -46,6 +46,7 @@
   "satellite_texture_limit": "Размер спутникового снимка ({{size}}) превышает предельный размер текстуры устройства ({{limit}}).",
   "roads_local_flat_fallback": "Некоторые пересечения дорог отображаются в одной плоскости. Наложение мостов и тоннелей в этих местах может быть неточным.",
   "navigation_transitSort": "Сортировка маршрутов",
+  "navigation_fastest": "Быстрее всего",
   "navigation_transitBalanced": "Общий",
   "navigation_lessWalking": "Меньше пешком",
   "navigation_fewerTransfers": "Меньше пересадок",

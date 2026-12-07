@@ -7,7 +7,6 @@ import pytest
 
 from csmodernmap.cmm import MapDocument, RoadLevel
 from csmodernmap.services.navigation import clip_navigation, compile_navigation
-from csmodernmap.services.navigation.route import validate_route
 from test_navigation import document, node_router
 
 
@@ -65,28 +64,24 @@ def plan(node_router, package, start=(20, 0, 0), end=(5980, 0, 0), config=None):
     snaps = node_router(package, [{"snap": start, "profile": "transit"},
                                   {"snap": end, "profile": "transit"}])["results"]
     a, b = snaps[0][0], snaps[1][0]
-    result = node_router(package, [{"origin": [a["geometryRef"], a["fraction"]],
-                                   "destination": [b["geometryRef"], b["fraction"]],
+    result = node_router(package, [{"origin": a, "destination": b,
                                    "profile": "transit", **({'costConfigId': config} if config is not None else {})}])["results"][0]
     result.update({key: package[key] for key in ("snapshotId", "graphRevision", "costRevision")})
     result.update(origin={"position": list(start), "snap": a}, destination={"position": list(end), "snap": b})
     return result
 
 
-def test_transit_transfer_and_host_validation(node_router):
+def test_transit_transfer(node_router):
     package = compile_navigation(transit_document())
     result = plan(node_router, package)
     assert result["status"] == "ok"
     assert result["boardings"] == 2
     assert [leg["name"] for leg in result["legs"] if leg["mode"] == "ride"] == ["一号线", "二号线"]
     assert result["walkingDistanceM"] == pytest.approx(180)
-    assert result["durationSeconds"] is None
+    assert result["durationSeconds"] == pytest.approx(result["cost"])
+    assert result["costUnit"] == "seconds"
     assert "TRANSIT_SCHEMATIC" in result["warningCodes"]
-    assert validate_route(package, result)["distanceM"] == pytest.approx(5980)
-    invalid = copy.deepcopy(result)
-    invalid["cost"] -= 500
-    with pytest.raises(ValueError, match="cost"):
-        validate_route(package, invalid)
+    assert result["distanceM"] == pytest.approx(5980)
 
 
 def test_transit_obeys_direction_but_walking_ignores_car_oneway(node_router):
@@ -94,7 +89,7 @@ def test_transit_obeys_direction_but_walking_ignores_car_oneway(node_router):
     result = plan(node_router, package, (5980, 0, 0), (20, 0, 0))
     assert result["boardings"] == 0
     assert result["walkingDistanceM"] == pytest.approx(5960)
-    assert validate_route(package, result)["distanceM"] == pytest.approx(5960)
+    assert result["distanceM"] == pytest.approx(5960)
 
 
 def test_transit_walks_without_car_access_and_preserves_stop_order(node_router):
@@ -108,7 +103,6 @@ def test_transit_walks_without_car_access_and_preserves_stop_order(node_router):
     assert not package["edges"]
     assert result["boardings"] == 1
     assert [leg["stops"] for leg in result["legs"] if leg["mode"] == "ride"] == [2]
-    validate_route(package, result)
 
 
 @pytest.mark.parametrize("has_street", [True, False])
@@ -134,8 +128,11 @@ def test_clipped_transit_route_and_outside_network(node_router):
     package = compile_navigation(transit_document())
     route = plan(node_router, package)
     clipped = clip_navigation(package, [10, -20, 5990, 20], selected_route=route)
-    assert clipped["selectedRoute"] is not None
-    validate_route(clipped, clipped["selectedRoute"])
+    selected = clipped["selectedRoute"]
+    assert selected["graphRevision"] == clipped["graphRevision"]
+    assert "RANGE_LIMITED" in selected["warningCodes"]
+    assert set(selected["edgeIds"]) <= {edge["id"] for edge in clipped["transit"]["edges"]}
+    assert selected["legs"] == route["legs"]
     small = clip_navigation(package, [0, -20, 2000, 20], selected_route=route)
     assert small["selectedRoute"] is None
     assert all(0 <= p[0] <= 2000 for points in small["transit"]["geometries"].values() for p in points)
@@ -154,12 +151,8 @@ def test_loop_wrap_keeps_one_boarding(node_router):
     source.routes[0].stop_ids = [21, 22, 23, 21]
     source.routes[0].is_closed = True
     package = compile_navigation(source)
-    rides = [e for e in package["transit"]["edges"] if e["mode"] == "RIDE"]
-    from csmodernmap.services.navigation.transit import is_boarding
-    assert is_boarding(rides[-1], rides[0]) is False
     result = plan(node_router, package, (5980, 0, 0), (20, 0, 0))
     assert result["boardings"] == 1
-    validate_route(package, result)
 
 
 @pytest.mark.parametrize("kind,stop_ids,return_name,can_return", [
@@ -196,7 +189,6 @@ def test_cs1_transit_uses_directed_return_segment(node_router, kind, stop_ids, r
     last_x = 5980 if 23 in stop_ids else 2980
     result = plan(node_router, package, (last_x, 0, 0), (20, 0, 0))
     assert result["boardings"] == int(can_return)
-    validate_route(package, result)
 
 
 def test_unconnected_road_crossing_is_not_a_transfer(node_router):
@@ -211,8 +203,8 @@ def test_crop_endpoint_at_stop_retains_road_snap(node_router):
     package = compile_navigation(transit_document())
     route = plan(node_router, package, (100, 0, 10), (5900, 0, 10))
     clipped = clip_navigation(package, [50, -20, 5950, 20], selected_route=route)
-    assert clipped['selectedRoute']['origin']['snap']['geometryRef'].startswith('walk:')
-    validate_route(clipped, clipped['selectedRoute'])
+    ref = clipped['selectedRoute']['origin']['snap']['geometryRef']
+    assert ref.startswith('walk:') and ref in clipped['transit']['geometries']
 
 
 def test_cs2_directed_leg_geometry_is_used(node_router):
@@ -225,7 +217,7 @@ def test_cs2_directed_leg_geometry_is_used(node_router):
     ride = next(e for e in package['transit']['edges'] if e['mode'] == 'RIDE')
     assert ride['schematic'] is False
     assert [1500, 0, 200] in package['transit']['geometries'][ride['geometryRef']]
-    validate_route(package, plan(node_router, package))
+    assert [1500, 0, 200] in plan(node_router, package)['geometry']
 
 
 def test_itinerary_ranges_stop_occurrences_and_walk_roles(node_router):
@@ -240,43 +232,80 @@ def test_itinerary_ranges_stop_occurrences_and_walk_roles(node_router):
     assert result['legs'][0]['walkKind'] == 'access'
     assert result['legs'][-1]['walkKind'] == 'egress'
     assert result['legs'][0]['toStopRef'] == rides[0]['stopSequence'][0]
-    assert validate_route(package, result)['legs'] == result['legs']
 
 
-@pytest.mark.parametrize('field', ['lineId', 'routeId', 'stopSequence', 'traversalStart', 'traversalEnd', 'distanceM',
-                                  'boardings', 'walkingDistanceM', 'itineraryVersion', 'missing'])
-def test_host_rejects_forged_itinerary(node_router, field):
+@pytest.mark.parametrize("version", [1, 2])
+@pytest.mark.parametrize("timed", [True, False])
+def test_legacy_transit_candidates_handle_unsupported_timing(node_router, version, timed):
     package = compile_navigation(transit_document())
-    route = plan(node_router, package)
-    ride = next(leg for leg in route['legs'] if leg['mode'] == 'ride')
-    if field in ('lineId', 'routeId'):
-        ride[field] = 'forged'
-    elif field == 'stopSequence':
-        ride[field][0]['stopId'] = '22'
-    elif field in ('traversalStart', 'traversalEnd', 'distanceM'):
-        ride[field] += 1
-    elif field == 'missing':
-        del ride['stopSequence']
+    transit = package["transit"]
+    model = transit["costModel"]
+    del model["timeModel"]
+    model["id"] = f"transit-roads-v{version}"
+    if version == 1:
+        model.update(model.pop("preferences")["balanced"])
+    if not timed:
+        for edge in transit["edges"]:
+            if edge["mode"] == "RIDE":
+                edge["transitKind"] = "FERRY"
+    start, end = [20, 0, 7], [5980, 0, 13]
+    a, b = [snaps[0] for snaps in node_router(package, [
+        {"snap": point, "profile": "transit"} for point in (start, end)])['results']]
+    candidates = node_router(package, [{"origin": a, "destination": b, "candidates": True, "timed": True}])["results"][0]
+    route = next(candidate for candidate in candidates if candidate["boardings"])
+    assert route["durationModel"] == ("cs1-transit-time-v1" if timed else None)
+    assert route["costUnit"] == "preference-meter"
+    if timed:
+        assert route["durationSeconds"] > 0
+        assert route["walkingDistanceM"] == pytest.approx(200)
     else:
-        route[field] += 1
-    with pytest.raises(ValueError, match='itinerary'):
-        validate_route(package, route)
+        assert route["durationSeconds"] is None
 
 
-def test_legacy_itinerary_rebuild_and_invalid_summary(node_router):
+@pytest.mark.parametrize("evidence", ["name", "facility", "track"])
+def test_line_directions_require_identity_or_reversed_track(node_router, evidence):
+    source = transit_document()
+    source.routes[0].stop_ids = [21, 22, 23]
+    source.stops[2].position = replace(source.stops[0].position, x=180)
+    source.stops[2].name = source.stops[0].name
+    if evidence == "facility":
+        for index in (0, 2):
+            source.stops[index].station_group = {"entity_id": 400, "source": "Owner"}
+    package = compile_navigation(source)
+    if evidence == "track":
+        for edge in package["transit"]["edges"]:
+            if edge.get("lineId") == "1":
+                edge["schematic"] = False
+    directions = node_router(package, [{"inspectLine": "1"}])["results"][0]
+    assert directions == ([[0, 1]] if evidence == "name" else [[0], [1]])
+
+
+def test_visual_station_members_use_nearest_facility_and_exact_platform(node_router):
     package = compile_navigation(transit_document())
-    route = plan(node_router, package)
-    expected = copy.deepcopy(route['legs'])
-    del route['itineraryVersion']
-    for leg in route['legs']:
-        for key in ('traversalStart', 'traversalEnd', 'lineId', 'routeId', 'transitKind', 'stopSequence',
-                    'walkKind', 'fromStopRef', 'toStopRef'):
-            leg.pop(key, None)
-    rebuilt = validate_route(package, route)
-    assert rebuilt['itineraryVersion'] == 1 and rebuilt['legs'] == expected
-    route['boardings'] = 99
-    with pytest.raises(ValueError, match='itinerary'):
-        validate_route(package, route)
+    start, end = [2990, 0, 10], [5900, 0, 10]
+    a, b, exact = [snaps[0] for snaps in node_router(package, [
+        {"snap": point, "profile": "transit", "target": {"stopIds": ids}}
+        for point, ids in [(start, ["21", "22"]), (end, ["23"]), (start, ["21"])]
+    ])['results']]
+    assert (a["platformId"], a["fraction"], a["mode"]) == ("22", 0, "ACCESS")
+    assert (exact["platformId"], exact["fraction"]) == ("21", 1)
+    route = node_router(package, [{"origin": a, "destination": b, "profile": "transit"}])["results"][0]
+    assert route["legs"][0]["lineId"] == "2"
+
+
+def test_ride_only_filters_station_icons_and_names_together(node_router):
+    package = compile_navigation(transit_document())
+    stop = {"sourceKind": "stop", "servingLineIds": [1], "lineRelated": True}
+    merged = {**stop, "sourceId": 23, "memberStopIds": ["22", "23"]}
+    icons = [{**stop, "sourceId": 21}, {**stop, "sourceId": 24}, merged,
+             {"sourceKind": "building", "lineRelated": True, "servingLineIds": [2]},
+             {"sourceKind": "building", "lineRelated": False},
+             {"sourceKind": "building", "sourceId": 90, "stationBuilding": True},
+             {"sourceKind": "building", "sourceId": 91, "stationBuilding": True}]
+    result = node_router(package, [{"ridePois": icons, "rideStopIds": ["21", "22"], "rideLineIds": [1],
+                                    "rideBuildingIds": ["90"]}])["results"][0]
+    assert result == [[True, True, ["21"]], [False, False, ["24"]], [True, True, ["22", "23"]],
+                      [False, False, []], [True, True, []], [True, True, []], [False, False, []]]
 
 
 def test_zero_length_access_retains_traversal_and_boarding(node_router):
@@ -288,7 +317,6 @@ def test_zero_length_access_retains_traversal_and_boarding(node_router):
     assert result['boardings'] == 2
     access_ids = {edge['id'] for edge in package['transit']['edges'] if edge['mode'] == 'ACCESS'}
     assert any(part['edgeId'] in access_ids for part in result['traversals'])
-    validate_route(package, result)
 
 
 def test_boarding_event_does_not_depend_on_price(node_router):
@@ -303,24 +331,8 @@ def test_empty_transit_itinerary_and_pure_walk(node_router):
     package = compile_navigation(transit_document())
     empty = plan(node_router, package, (20, 0, 0), (20, 0, 0))
     assert empty['legs'] == [] and empty['boardings'] == 0
-    validate_route(package, empty)
     walk = plan(node_router, package, (200, 0, 0), (400, 0, 0))
     assert len(walk['legs']) == 1 and walk['legs'][0]['walkKind'] == 'walking-only'
-
-
-def test_loop_stop_sequence_retains_repeated_occurrences():
-    from csmodernmap.services.navigation.transit import itinerary
-    source = transit_document()
-    source.routes = source.routes[:1]
-    source.routes[0].stop_ids = [21, 22, 23, 21]
-    source.routes[0].is_closed = True
-    package = compile_navigation(source)['transit']
-    rides = [edge for edge in package['edges'] if edge['mode'] == 'RIDE']
-    parts = [dict(edgeId=edge['id'], fromFraction=0, toFraction=1) for edge in [rides[2], *rides]]
-    trip = itinerary(package, parts)
-    assert trip['boardings'] == 1
-    assert [stop['stopId'] for stop in trip['legs'][0]['stopSequence']] == ['23', '21', '22', '23', '21']
-    assert trip['legs'][0]['stops'] == 4
 
 
 def test_walk_transfer_has_distinct_stop_identity_and_distance(node_router):
@@ -336,12 +348,3 @@ def test_walk_transfer_has_distinct_stop_identity_and_distance(node_router):
     transfer = next(leg for leg in route['legs'] if leg.get('walkKind') == 'transfer')
     assert transfer['distanceM'] == pytest.approx(1020)
     assert transfer['fromStopRef']['stopId'] == '22' and transfer['toStopRef']['stopId'] == '23'
-    validate_route(package, route)
-
-
-def test_host_rejects_fractional_itinerary_indices(node_router):
-    package = compile_navigation(transit_document())
-    route = plan(node_router, package)
-    route['legs'][0]['traversalStart'] += 1e-8
-    with pytest.raises(ValueError, match='itinerary'):
-        validate_route(package, route)

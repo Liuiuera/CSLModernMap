@@ -464,6 +464,59 @@ def test_building_click_selects_nearest_road_and_keeps_place(navigation_page, na
     expect(page.locator('.navigation-endpoint-name').first).to_have_value('中央图书馆')
 
 
+def test_transit_mode_transfer_details_and_offline_html(tmp_path, navigation_page, navigation_server, navigation_bundle):
+    from test_navigation_transit import transit_document
+    from test_preview_3d_browser import instrument
+    source = transit_document()
+    for road in source.networks:
+        road.display_name = f'道路{road.id}'
+    navigation_bundle.navigation_session = DocumentSession(source)
+    page = navigation_page
+    open_navigation(page, navigation_server)
+    page.get_by_role('button', name='公共交通', exact=True).click()
+    choose(page, 0, (20, 0), '道路11')
+    choose(page, 1, (5980, 0), '道路12')
+    expect(page.locator('[data-profile="transit"]:enabled')).to_have_count(1)
+    expect(page.locator('.navigation-duration')).to_have_text('16 分钟')
+    expect(page.locator('.navigation-choice .navigation-distance')).to_have_text('5.98 km · 1 次换乘 · 步行 180 m')
+    expect(page.locator('.navigation-choice .navigation-line-capsule')).to_have_text(['一号线', '二号线'])
+    expect(page.locator('.navigation-status')).to_be_empty()
+    expect(page.locator('.navigation-duration[title]')).to_have_count(0)
+    page.get_by_role('button', name='查看整条路线', exact=True).click()
+    page.locator('.navigation-open-details').click()
+    expect(page.locator('.navigation-transit-total')).to_have_text('16 分钟')
+    expect(page.locator('.navigation-transit-total[title]')).to_have_count(0)
+    expect(page.locator('.navigation-timeline-row.boarding')).to_have_count(2)
+    expect(page.locator('.navigation-timeline-row.alighting')).to_have_count(2)
+    expect(page.locator('.navigation-itinerary')).to_contain_text('站内换乘，2 分钟')
+    expect(page.locator('.navigation-itinerary')).to_contain_text('预计候车 1 分钟')
+    screenshot(page, 'navigation-transit-transfer')
+    page.evaluate("window.cslPreview.dispatch({type:'setUiAppearance',appearance:'dark'})")
+    screenshot(page, 'navigation-transit-dark')
+    page.set_viewport_size({'width': 360, 'height': 740})
+    assert page.locator('.navigation-panel').evaluate('(e) => e.scrollWidth <= e.clientWidth')
+    screenshot(page, 'navigation-transit-narrow')
+    page.keyboard.press('Escape')
+    expect(page.locator('.navigation-open-details')).to_be_focused()
+    page.set_viewport_size({'width': 1100, 'height': 900})
+    payload = payload_from_preview_bundle(navigation_bundle)
+    output = tmp_path / 'transit.html'
+    output.write_text(instrument(render_export_html(payload, VIEWER)), encoding='utf-8')
+    page.context.set_offline(True)
+    page.goto(output.as_uri())
+    expect(page.locator('.navigation-route-card')).to_have_count(0)
+    page.locator('.navigation-control > button').click()
+    page.get_by_role('button', name='公共交通', exact=True).click()
+    choose(page, 0, (20, 0), '道路11')
+    choose(page, 1, (5980, 0), '道路12')
+    expect(page.locator('[data-profile="transit"]:enabled')).to_have_count(1)
+    expect(page.locator('.navigation-duration')).to_have_text('16 分钟')
+    expect(page.locator('.navigation-choice .navigation-distance')).to_have_text('5.98 km · 1 次换乘 · 步行 180 m')
+    page.get_by_role('button', name='驾车', exact=True).click()
+    expect(page.locator('.navigation-route-option:enabled')).to_have_count(2)
+    assert last_route(page)['costProfile'] == 'car-balanced'
+
+
 def test_preview_controls_switch_to_each_shipped_language(navigation_page, navigation_server):
     page = navigation_page
     open_navigation(page, navigation_server)

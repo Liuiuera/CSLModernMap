@@ -46,6 +46,7 @@
   "satellite_texture_limit": "위성 이미지 크기({{size}})가 기기의 텍스처 한도({{limit}})를 초과합니다.",
   "roads_local_flat_fallback": "일부 도로 교차 지점은 평면으로 표시됩니다. 이 지점에서 교량과 터널의 겹침이 부정확할 수 있습니다.",
   "navigation_transitSort": "경로 정렬",
+  "navigation_fastest": "최단 시간",
   "navigation_transitBalanced": "종합",
   "navigation_lessWalking": "적게 걷기",
   "navigation_fewerTransfers": "적은 환승",

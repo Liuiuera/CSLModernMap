@@ -46,6 +46,7 @@
   "satellite_texture_limit": "L’image satellite ({{size}}) dépasse la taille maximale des textures de cet appareil ({{limit}}).",
   "roads_local_flat_fallback": "Certains croisements sont dessinés à plat. La superposition des ponts et tunnels peut y être inexacte.",
   "navigation_transitSort": "Trier les itinéraires",
+  "navigation_fastest": "Le plus rapide",
   "navigation_transitBalanced": "Global",
   "navigation_lessWalking": "Moins de marche",
   "navigation_fewerTransfers": "Moins de correspondances",

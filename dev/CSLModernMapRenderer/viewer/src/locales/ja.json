@@ -46,6 +46,7 @@
   "satellite_texture_limit": "衛星画像のサイズ（{{size}}）が端末のテクスチャ上限（{{limit}}）を超えています。",
   "roads_local_flat_fallback": "一部の道路交差部は平面で描画されます。これらの場所では橋やトンネルの重なりが不正確な場合があります。",
   "navigation_transitSort": "経路の並び順",
+  "navigation_fastest": "所要時間が短い順",
   "navigation_transitBalanced": "総合",
   "navigation_lessWalking": "徒歩を少なく",
   "navigation_fewerTransfers": "乗換を少なく",

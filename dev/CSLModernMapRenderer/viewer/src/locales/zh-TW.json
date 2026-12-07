@@ -46,6 +46,7 @@
   "satellite_texture_limit": "衛星影像尺寸 {{size}} 超過裝置紋理限制 {{limit}}",
   "roads_local_flat_fallback": "部分道路交會處以平面繪製，這些位置的橋梁及隧道重疊可能不準確。",
   "navigation_transitSort": "方案排序",
+  "navigation_fastest": "最快",
   "navigation_transitBalanced": "綜合",
   "navigation_lessWalking": "少步行",
   "navigation_fewerTransfers": "少轉乘",

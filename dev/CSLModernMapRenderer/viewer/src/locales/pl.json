@@ -46,6 +46,7 @@
   "satellite_texture_limit": "Rozmiar zdjęcia satelitarnego ({{size}}) przekracza limit tekstur urządzenia ({{limit}}).",
   "roads_local_flat_fallback": "Niektóre skrzyżowania są rysowane płasko. Nakładanie mostów i tuneli może być w tych miejscach niedokładne.",
   "navigation_transitSort": "Sortowanie tras",
+  "navigation_fastest": "Najkrótszy czas",
   "navigation_transitBalanced": "Ogólnie",
   "navigation_lessWalking": "Mniej chodzenia",
   "navigation_fewerTransfers": "Mniej przesiadek",
