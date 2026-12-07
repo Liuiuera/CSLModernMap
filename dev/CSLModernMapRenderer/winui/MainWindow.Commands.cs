@@ -506,8 +506,6 @@ public sealed partial class MainWindow
         }
         InspectorCloseSlot.Content = InspectorCloseButton("inspector.selected.hide");
         InspectorEmptyClose.Content = InspectorCloseButton("inspector.empty.hide");
-        RegisterCommand("inspector.open_theme", EditThemeAsync, true, InspectorOpenTheme);
-        InspectorOpenTheme.Click += async (_, _) => await ExecuteCommandAsync("inspector.open_theme");
         InspectorToggle.Click += (_, _) => { _inspectorOpen = !_inspectorOpen; UpdateScaleAndLayout(); };
         SettingsToggle.Click += (_, _) => { _settingsOpen = !_settingsOpen; UpdateScaleAndLayout(); };
         var mapActions = new (string Id, string Label, IconElement Icon, Func<Task> Run, VirtualKey? Shortcut)[]

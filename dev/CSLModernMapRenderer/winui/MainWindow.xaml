@@ -196,17 +196,14 @@
                         <RowDefinition Height="*"/>
                     </Grid.RowDefinitions>
                     <Grid x:Name="InspectorEmpty" Grid.RowSpan="2" Margin="8" RowSpacing="8">
-                        <Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
                         <Grid ColumnSpacing="8" VerticalAlignment="Top">
                             <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                            <TextBlock x:Uid="InspectorEmptyHint" TextWrapping="Wrap" Margin="0,4,0,0"
-                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                            <TextBlock x:Name="InspectorHomeTitle" FontSize="22" FontWeight="SemiBold" TextWrapping="Wrap"/>
                             <ContentPresenter x:Name="InspectorEmptyClose" Grid.Column="1" VerticalAlignment="Top" Visibility="Collapsed"/>
                         </Grid>
-                        <Button x:Name="InspectorOpenTheme" Grid.Row="1" HorizontalAlignment="Left" IsEnabled="False"
-                                AutomationProperties.AutomationId="inspector.openTheme">
-                            <TextBlock x:Uid="InspectorOpenThemeLabel" TextWrapping="Wrap"/>
-                        </Button>
+                        <ScrollViewer x:Name="InspectorEmptyScroll" Grid.Row="1" HorizontalScrollBarVisibility="Disabled"
+                                      VerticalScrollBarVisibility="Auto" HorizontalContentAlignment="Stretch"/>
                     </Grid>
                     <Border x:Name="InspectorObjectCard" Style="{StaticResource InspectorCardStyle}" Visibility="Collapsed">
                         <Grid RowSpacing="10">

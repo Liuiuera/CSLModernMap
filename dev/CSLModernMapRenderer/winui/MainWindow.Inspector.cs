@@ -147,6 +147,7 @@ public sealed partial class MainWindow
         else
         {
             ClearLayerPanel(InspectorPanel);
+            ShowInspectorHome();
         }
     }
 

@@ -13,19 +13,33 @@ public sealed partial class MainWindow
     private readonly Dictionary<string, TextBlock> _overviewStats = new();
     private bool _updatingOverview;
 
-    private Button OverviewCommand(string id, string label)
+    private Button OverviewCommand(string id, string label, Func<Task>? run = null, string? iconId = null)
     {
         var button = new Button { Content = label, HorizontalAlignment = HorizontalAlignment.Stretch,
             HorizontalContentAlignment = HorizontalAlignment.Left };
+        if (iconId is not null)
+        {
+            var content = new Grid { ColumnSpacing = 8 };
+            content.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            content.ColumnDefinitions.Add(new ColumnDefinition());
+            content.Children.Add(new Viewbox { Width = 16, Height = 16, Child = RibbonIcons.Create(iconId) });
+            var text = new TextBlock { Text = label, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
+            Grid.SetColumn(text, 1);
+            content.Children.Add(text);
+            button.Content = content;
+            button.HorizontalContentAlignment = HorizontalAlignment.Stretch;
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, label);
+        }
         button.Click += async (_, _) => await ExecuteCommandAsync(id);
-        _commands[id].Controls.Add(button);
+        if (run is not null) RegisterCommand(id, run, true, button);
+        else _commands[id].Controls.Add(button);
         return button;
     }
 
-    private static StackPanel OverviewSection(StackPanel parent, string title)
+    private static StackPanel OverviewSection(StackPanel parent, string title, bool emphasizeHeader = false)
     {
         var content = new StackPanel { Spacing = 10 };
-        parent.Children.Add(WorkspaceSection.Create(title, content));
+        parent.Children.Add(WorkspaceSection.Create(title, content, emphasizeHeader: emphasizeHeader));
         return content;
     }
 
@@ -119,5 +133,34 @@ public sealed partial class MainWindow
             }
         }
         finally { _updatingOverview = false; }
+    }
+
+    private void ShowInspectorHome()
+    {
+        if (InspectorEmptyScroll.Content is not null) return;
+        InspectorHomeTitle.Text = UiLanguage.Text("MainWindow_Overview_ShowInspectorHome_1CDED5B3FD");
+        var home = new StackPanel { Spacing = 12 };
+        home.Children.Add(new TextBlock
+        {
+            Text = UiLanguage.Text("MainWindow_Overview_ShowInspectorHome_F3945D0F03"),
+            TextWrapping = TextWrapping.Wrap,
+        });
+        var explore = OverviewSection(home, UiLanguage.Text("MainWindow_Overview_ShowInspectorHome_98CEB57FD8"));
+        explore.Children.Add(OverviewCommand("view.transit", UiLanguage.Text("MainWindow_Overview_ShowInspectorHome_5A85707DE5"), iconId: "view.transit"));
+        explore.Children.Add(OverviewCommand("view.metro", UiLanguage.Text("MainWindow_Overview_ShowInspectorHome_FA5D23884E"), iconId: "view.metro"));
+        explore.Children.Add(OverviewCommand("map.layer_settings", UiLanguage.Text("MainWindow_Overview_ShowInspectorHome_F2926EB3BB"), () =>
+        {
+            Ribbon.SelectedTab = _layersTab;
+            return Task.CompletedTask;
+        }, iconId: "layer.built_area"));
+        explore.Children.Add(OverviewCommand("style.edit_theme", UiLanguage.Text("MainWindow_Overview_ShowInspectorHome_74F45217E6"), iconId: "style.edit_theme"));
+        home.Children.Add(WorkspaceSection.Create(QualityText("Title"), CreatePreviewQualitySection()));
+        var output = OverviewSection(home, UiLanguage.Text("MainWindow_Overview_ShowInspectorHome_FB04ADDB4C"), emphasizeHeader: true);
+        var export = OverviewCommand("map.export", UiLanguage.Text("MainWindow_Overview_ShowInspectorHome_76420433F2"));
+        export.Style = (Style)Application.Current.Resources["AccentButtonStyle"];
+        output.Children.Add(export);
+        InspectorEmptyScroll.Content = home;
+        RefreshPreviewQualitySection();
+        UpdateCommandStates();
     }
 }

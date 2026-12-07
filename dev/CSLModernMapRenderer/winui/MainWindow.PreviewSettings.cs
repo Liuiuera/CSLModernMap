@@ -17,7 +17,8 @@ public sealed partial class MainWindow
 {
     private EditorWindow? _previewSettingsWindow;
     private PreviewQualitySettings _previewQuality = new();
-    private bool _applyingPreviewQuality;
+    private ComboBox? _previewQualityPreset;
+    private bool _syncingPreviewQuality, _applyingPreviewQuality;
     private string? _previewQualityRequestId;
     private TaskCompletionSource<JsonElement>? _previewQualityCompletion;
     private bool _outsideNoticeDismissed, _changingOutsideTerrain;
@@ -64,13 +65,51 @@ public sealed partial class MainWindow
 
     private static string QualityText(string key) => UiLanguage.Text("PreviewQuality_" + key);
 
+    private StackPanel CreatePreviewQualitySection()
+    {
+        var panel = new StackPanel { Spacing = 10 };
+        var presetPicker = _previewQualityPreset = new ComboBox
+        {
+            Header = QualityText("Preset"), HorizontalAlignment = HorizontalAlignment.Stretch,
+            Name = "PreviewQualityPreset",
+        };
+        foreach (var key in new[] { "Smooth", "Standard", "Fine", "Custom" })
+            presetPicker.Items.Add(new ComboBoxItem { Content = QualityText(key), Tag = key, IsEnabled = key != "Custom" });
+        presetPicker.SelectionChanged += async (_, _) =>
+        {
+            if (_syncingPreviewQuality || presetPicker.SelectedItem is not ComboBoxItem { Tag: string preset } || preset == "Custom") return;
+            try { await ApplyPreviewQualityAsync(_previewQuality.WithPreset(preset)); }
+            catch (Exception error) { SetError(error); }
+            finally { RefreshPreviewQualitySection(); }
+        };
+        panel.Children.Add(presetPicker);
+        panel.Children.Add(OverviewCommand("settings.preview", QualityText("Open")));
+        panel.Children.Add(ExportDesign.Description(QualityText("Scope")));
+        return panel;
+    }
+
+    private void RefreshPreviewQualitySection()
+    {
+        RefreshOutsideTerrainControls();
+        if (_previewQualityPreset is null) return;
+        _syncingPreviewQuality = true;
+        try
+        {
+            _previewQualityPreset.SelectedItem = _previewQualityPreset.Items.Cast<ComboBoxItem>()
+                .Single(item => (string)item.Tag == _previewQuality.Preset);
+            _previewQualityPreset.IsEnabled = _previewSettingsWindow is null &&
+                !_applyingPreviewQuality && !_previewStarting && !_mapTask.Active && !_engineBusy;
+        }
+        finally { _syncingPreviewQuality = false; }
+    }
+
     private async Task ApplyPreviewQualityAsync(PreviewQualitySettings next)
     {
         next.Validate();
         if (_applyingPreviewQuality || _previewStarting || _mapTask.Active || _engineBusy)
             throw new InvalidOperationException(QualityText("Busy"));
         _applyingPreviewQuality = true;
-        RefreshOutsideTerrainControls();
+        RefreshPreviewQualitySection();
         try
         {
             if (_viewerReady && next != _previewQuality)
@@ -91,7 +130,7 @@ public sealed partial class MainWindow
         {
             _previewQualityCompletion = null; _previewQualityRequestId = null;
             _applyingPreviewQuality = false;
-            RefreshOutsideTerrainControls();
+            RefreshPreviewQualitySection();
         }
     }
 
@@ -151,7 +190,7 @@ public sealed partial class MainWindow
                 if (acceptedTerrain != enabled) outside.IsOn = acceptedTerrain = enabled;
                 refreshActions?.Invoke();
             };
-            RefreshOutsideTerrainControls();
+            RefreshPreviewQualitySection();
 
             var distancePage = ExportDesign.Group(QualityText("Distance"));
             distancePage.Children.Add(ExportDesign.Description(QualityText("DistanceGuide")));
@@ -384,6 +423,7 @@ public sealed partial class MainWindow
                 demo?.Dispose();
                 _updateTerrainSetting = null;
                 _previewSettingsWindow = null;
+                RefreshPreviewQualitySection();
             }
         }
         finally { _openingEditors.Remove("preview-settings"); }
