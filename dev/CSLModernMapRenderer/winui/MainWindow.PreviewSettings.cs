@@ -42,7 +42,12 @@ public sealed partial class MainWindow
 
     private async Task ApplyOutsideTerrainAsync(bool enabled)
     {
-        if (!OutsideTerrainAvailable || enabled == OutsideTerrainEnabled) return;
+        if (await SetOutsideTerrainAsync(enabled)) await RefreshLivePreviewAsync();
+    }
+
+    private async Task<bool> SetOutsideTerrainAsync(bool enabled)
+    {
+        if (!OutsideTerrainAvailable || enabled == OutsideTerrainEnabled) return false;
         if (_engineBusy || _mapTask.Active || _previewStarting || _changingOutsideTerrain)
             throw new InvalidOperationException(QualityText("Busy"));
         var generation = _documentGeneration;
@@ -51,9 +56,9 @@ public sealed partial class MainWindow
         try
         {
             await _engine.RequestAsync("setPreviewOutsideTerrain", new { documentEpoch = _engineDocumentEpoch, enabled });
-            if (generation != _documentGeneration) return;
+            if (generation != _documentGeneration) return false;
             await RefreshSnapshotAsync();
-            if (generation == _documentGeneration) await RefreshLivePreviewAsync();
+            return generation == _documentGeneration;
         }
         finally { _changingOutsideTerrain = false; RefreshOutsideTerrainControls(); }
     }
@@ -375,20 +380,30 @@ public sealed partial class MainWindow
                 status.Text = QualityText("Applying");
                 try
                 {
-                    if (places?.Changes() is { Count: > 0 } changes)
-                    {
-                        var updated = await _engine.RequestAsync("setPoiPolicy", new { side = "preview", view, documentEpoch = epoch, changes });
-                        if (_compatibilityPreview) QueueCompatibilityPreview();
-                        else if (_viewerReady) await RefreshLivePreviewAsync();
-                        places.Load(updated.GetProperty("profile"));
-                    }
+                    var changes = places?.Changes();
                     if (draft != acceptedQuality)
                     {
                         await ApplyPreviewQualityAsync(draft);
                         acceptedQuality = draft;
                     }
-                    if (Current() && outsideRow.Visibility == Visibility.Visible)
-                        await ApplyOutsideTerrainAsync(outside.IsOn);
+                    if (!Current()) return;
+                    var refreshPreview = false;
+                    try
+                    {
+                        if (outsideRow.Visibility == Visibility.Visible)
+                            refreshPreview = await SetOutsideTerrainAsync(outside.IsOn);
+                        if (!Current()) return;
+                        if (changes is { Count: > 0 })
+                        {
+                            var updated = await _engine.RequestAsync("setPoiPolicy", new { side = "preview", view, documentEpoch = epoch, changes });
+                            refreshPreview = true;
+                            places!.Load(updated.GetProperty("profile"));
+                        }
+                    }
+                    finally
+                    {
+                        if (refreshPreview && Current()) await RefreshLivePreviewAsync();
+                    }
                     status.Text = QualityText(_viewerReady ? "Applied" : "Saved");
                 }
                 catch (Exception error) { status.Text = error.Message; SetError(error); }
