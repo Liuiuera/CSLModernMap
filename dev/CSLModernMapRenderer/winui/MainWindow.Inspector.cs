@@ -13,7 +13,6 @@ public sealed partial class MainWindow
     private JsonElement? _inspectorSelection, _inspectorModel;
     private string? _inspectorCategory, _mapInspectorFeatureId;
     private ObjectInspectorPanel? _objectInspector;
-    private readonly Dictionary<string, Dictionary<string, bool>> _inspectorExpansion = new();
 
     private void InspectorSizeChanged(object sender, SizeChangedEventArgs args)
     {
@@ -22,14 +21,14 @@ public sealed partial class MainWindow
 
     private void UpdateInspectorHeading()
     {
-        var building = _objectInspector is { } panel && ObjectInspectorPanel.IsBuildingModel(panel.Model) ? panel : null;
-        InspectorCategoryHeading.Text = building?.BuildingStyleTitle ?? UiLanguage.Text("Inspector_Category");
-        InspectorCategoryHeading.TextTrimming = building is null ? TextTrimming.None : TextTrimming.CharacterEllipsis;
-        InspectorCategoryHeading.MaxLines = building is null ? 0 : 2;
-        ToolTipService.SetToolTip(InspectorCategoryHeading, building?.BuildingStyleTitle);
-        InspectorCategoryIcon.Visibility = building is null ? Visibility.Visible : Visibility.Collapsed;
-        InspectorBuildingHistory.Content = building?.BuildingHistory;
-        InspectorBuildingHistory.Visibility = building is null ? Visibility.Collapsed : Visibility.Visible;
+        var selected = _objectInspector is { HasQuickStyle: true } panel ? panel : null;
+        InspectorCategoryHeading.Text = selected?.StyleTitle ?? UiLanguage.Text("Inspector_Category");
+        InspectorCategoryHeading.TextTrimming = selected is null ? TextTrimming.None : TextTrimming.CharacterEllipsis;
+        InspectorCategoryHeading.MaxLines = selected is null ? 0 : 2;
+        ToolTipService.SetToolTip(InspectorCategoryHeading, selected?.StyleTitle);
+        InspectorCategoryIcon.Visibility = selected is null ? Visibility.Visible : Visibility.Collapsed;
+        InspectorSelectedHistory.Content = selected?.History;
+        InspectorSelectedHistory.Visibility = selected is null ? Visibility.Collapsed : Visibility.Visible;
         InspectorScope.Text = "";
         InspectorTarget.Text = "";
         if (_snapshot.ValueKind == JsonValueKind.Object)
@@ -88,7 +87,7 @@ public sealed partial class MainWindow
         _objectInspector = null;
         _buildingList?.SelectBuilding(null);
         _buildingList?.ClearDetails();
-        SetBuildingInspectorHeader(null);
+        SetSelectedInspectorHeader(null);
         InspectorFacts.Children.Clear();
         InspectorFacts.Children.Add(InspectorNote("Inspector_NoObject"));
         if (clearHighlight) SendViewer(new { type = "clearObjectSelection", sceneId = _sceneId, revision = _revision });
@@ -272,7 +271,7 @@ public sealed partial class MainWindow
         _inspectorSelection = _inspectorModel = null;
         _objectInspector = null;
         _buildingList?.ClearDetails();
-        SetBuildingInspectorHeader(null);
+        SetSelectedInspectorHeader(null);
         UpdateInspectorHeading();
         InspectorFacts.Children.Clear();
         InspectorFacts.Children.Add(InspectorNote("MainWindow_Inspector_ShowObjectInspectorAsync_49DC129433"));
@@ -336,50 +335,26 @@ public sealed partial class MainWindow
         InspectorFacts.Children.Clear();
         void Clear() { if (selection.Equals(_inspectorSelection)) ClearInspectorObject(); }
         void Locate() { if (selection.Equals(_inspectorSelection)) SendViewer(new { type = "locateObject", sceneId = _sceneId, revision = _revision }); }
-        if (ObjectInspectorPanel.IsBuildingModel(model))
-        {
-            SetBuildingInspectorHeader(ObjectInspectorPanel.CreateBuildingHeader(model, Clear, Locate));
-            var facts = ObjectInspectorPanel.CreateBuildingFacts(model);
-            InspectorFacts.Children.Add(facts);
-            if (facts.Children.Count == 0) InspectorFactsScroll.Visibility = Visibility.Collapsed;
-            return;
-        }
-        SetBuildingInspectorHeader(null);
-        Expander? memberList = null;
-        if (selection.TryGetProperty("members", out var members) && members.GetArrayLength() > 0)
-        {
-            var children = new StackPanel { Spacing = 6 };
-            foreach (var member in members.EnumerateArray())
-            {
-                var id = member.GetProperty("id").GetInt32();
-                var name = member.GetProperty("name").GetString();
-                var row = new StackPanel();
-                row.Children.Add(ExportDesign.Text(string.IsNullOrWhiteSpace(name) ? UiLanguage.Text("BuildingList_Unnamed") : name));
-                row.Children.Add(ObjectInspectorPanel.FactRow(member.GetProperty("categoryName").GetString()!, ExportDesign.Text($"ID {id}")));
-                children.Children.Add(row);
-            }
-            memberList = ObjectInspectorPanel.Disclosure("building", UiLanguage.Text("BuildingList_Members"), children, members.GetArrayLength());
-        }
-        InspectorFacts.Children.Add(ObjectInspectorPanel.CreateFacts(model, Clear, Locate, memberList));
+        SetSelectedInspectorHeader(ObjectInspectorPanel.CreateObjectHeader(model, Clear, Locate));
+        var facts = ObjectInspectorPanel.CreateFacts(model);
+        InspectorFacts.Children.Add(facts);
+        if (facts.Children.Count == 0) InspectorFactsScroll.Visibility = Visibility.Collapsed;
     }
 
-    private void SetBuildingInspectorHeader(Grid? header)
+    private void SetSelectedInspectorHeader(Grid? header)
     {
-        var building = header is not null;
-        InspectorBorder.Style = (Style)Root.Resources[building ? "BuildingInspectorSurfaceStyle" : "InspectorSurfaceStyle"];
-        InspectorBuildingHeader.Content = header;
-        InspectorBuildingHeader.Visibility = building ? Visibility.Visible : Visibility.Collapsed;
+        var selected = header is not null;
+        InspectorBorder.Style = (Style)Root.Resources[selected ? "BuildingInspectorSurfaceStyle" : "InspectorSurfaceStyle"];
+        InspectorSelectedHeader.Content = header;
+        InspectorSelectedHeader.Visibility = selected ? Visibility.Visible : Visibility.Collapsed;
         InspectorObjectHeading.Visibility = InspectorObjectIcon.Visibility = InspectorClose.Visibility =
-            building ? Visibility.Collapsed : Visibility.Visible;
-        InspectorBuildingClose.Visibility = building ? Visibility.Visible : Visibility.Collapsed;
+            selected ? Visibility.Collapsed : Visibility.Visible;
+        InspectorSelectedClose.Visibility = selected ? Visibility.Visible : Visibility.Collapsed;
         InspectorFactsScroll.Visibility = Visibility.Visible;
     }
 
     private void BindInspectorFields(JsonElement selection, JsonElement model, Func<bool> Current)
     {
-        var kind = model.GetProperty("objectType").GetString()!;
-        if (!_inspectorExpansion.TryGetValue(kind, out var expansion))
-            _inspectorExpansion[kind] = expansion = new();
         var epoch = _engineDocumentEpoch;
         var context = _context;
         var panel = new ObjectInspectorPanel(model, async (action, key, value, revision) =>
@@ -410,13 +385,13 @@ public sealed partial class MainWindow
             _layerWriteTail = operation.ContinueWith(_ => { }, TaskScheduler.Default);
             await operation;
             return result;
-        }, Current, section => _ = RunAsync(() => EditThemeAsync(section, reveal: kind == "building")), expansion);
+        }, Current, section => _ = RunAsync(() => EditThemeAsync(section, reveal: true)));
         panel.ModelChanged += updated =>
         {
             _inspectorModel = updated;
             _inspectorCategory = updated.GetProperty("stylePath").GetString();
             ShowInspectorFacts(selection, updated);
-            if (kind == "building") UpdateInspectorHeading();
+            UpdateInspectorHeading();
         };
         panel.SetAvailable(_documentEnabled && context is "map" or "transit");
         _objectInspector = panel;

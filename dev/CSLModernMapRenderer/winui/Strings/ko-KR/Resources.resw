@@ -4780,4 +4780,19 @@ Esc  현재 작업 취소</value>
   <data name="BuildingInspector_GlobalStyle" xml:space="preserve"><value>건물 스타일(전체)</value></data>
   <data name="BuildingInspector_Outline" xml:space="preserve"><value>?? ???(??)</value></data>
   <data name="BuildingInspector_More" xml:space="preserve"><value>건물 추가 설정…</value></data>
+  <data name="ObjectInspector_Style" xml:space="preserve"><value>{0} 스타일</value></data>
+  <data name="ObjectInspector_TrackStyle" xml:space="preserve"><value>{0} 선로 스타일</value></data>
+  <data name="ObjectInspector_LineStyle" xml:space="preserve"><value>{0} 노선 스타일</value></data>
+  <data name="ObjectInspector_StationStyle" xml:space="preserve"><value>대중교통 정류장 스타일</value></data>
+  <data name="ObjectInspector_MoreRoad" xml:space="preserve"><value>도로 설정 더 보기…</value></data>
+  <data name="ObjectInspector_MoreTrack" xml:space="preserve"><value>선로 설정 더 보기…</value></data>
+  <data name="ObjectInspector_MoreLine" xml:space="preserve"><value>노선 설정 더 보기…</value></data>
+  <data name="ObjectInspector_MoreStation" xml:space="preserve"><value>정류장 설정 더 보기…</value></data>
+  <data name="ObjectInspector_MorePoi" xml:space="preserve"><value>관심 지점 설정 더 보기…</value></data>
+  <data name="ObjectInspector_MoreWater" xml:space="preserve"><value>수역 설정 더 보기…</value></data>
+  <data name="ObjectInspector_MoreDistrict" xml:space="preserve"><value>행정 구역 설정 더 보기…</value></data>
+  <data name="ObjectInspector_MoreZone" xml:space="preserve"><value>기능 구역 설정 더 보기…</value></data>
+  <data name="ObjectInspector_LineFallbackColor" xml:space="preserve"><value>노선 대체 색상</value></data>
+  <data name="ObjectInspector_Area" xml:space="preserve"><value>면적</value></data>
+  <data name="ObjectInspector_Shoreline" xml:space="preserve"><value>물가 길이</value></data>
 </root>

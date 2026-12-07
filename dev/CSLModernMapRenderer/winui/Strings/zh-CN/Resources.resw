@@ -4855,4 +4855,19 @@ Esc  取消当前任务</value>
   <data name="BuildingInspector_GlobalStyle" xml:space="preserve"><value>建筑样式（全局）</value></data>
   <data name="BuildingInspector_Outline" xml:space="preserve"><value>????????</value></data>
   <data name="BuildingInspector_More" xml:space="preserve"><value>更多建筑设置…</value></data>
+  <data name="ObjectInspector_Style" xml:space="preserve"><value>{0}样式</value></data>
+  <data name="ObjectInspector_TrackStyle" xml:space="preserve"><value>{0}轨道样式</value></data>
+  <data name="ObjectInspector_LineStyle" xml:space="preserve"><value>{0}线路样式</value></data>
+  <data name="ObjectInspector_StationStyle" xml:space="preserve"><value>公交站点样式</value></data>
+  <data name="ObjectInspector_MoreRoad" xml:space="preserve"><value>更多道路设置…</value></data>
+  <data name="ObjectInspector_MoreTrack" xml:space="preserve"><value>更多轨道设置…</value></data>
+  <data name="ObjectInspector_MoreLine" xml:space="preserve"><value>更多线路设置…</value></data>
+  <data name="ObjectInspector_MoreStation" xml:space="preserve"><value>更多站点设置…</value></data>
+  <data name="ObjectInspector_MorePoi" xml:space="preserve"><value>更多兴趣点设置…</value></data>
+  <data name="ObjectInspector_MoreWater" xml:space="preserve"><value>更多水体设置…</value></data>
+  <data name="ObjectInspector_MoreDistrict" xml:space="preserve"><value>更多行政区设置…</value></data>
+  <data name="ObjectInspector_MoreZone" xml:space="preserve"><value>更多功能区设置…</value></data>
+  <data name="ObjectInspector_LineFallbackColor" xml:space="preserve"><value>线路备用颜色</value></data>
+  <data name="ObjectInspector_Area" xml:space="preserve"><value>面积</value></data>
+  <data name="ObjectInspector_Shoreline" xml:space="preserve"><value>岸线长度</value></data>
 </root>

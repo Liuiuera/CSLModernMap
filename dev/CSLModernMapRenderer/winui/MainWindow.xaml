@@ -202,10 +202,10 @@
                                 <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                                 <ContentPresenter x:Name="InspectorObjectIcon" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" VerticalAlignment="Center"/>
                                 <TextBlock x:Uid="InspectorObjectHeading" x:Name="InspectorObjectHeading" Grid.Column="1" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center" TextWrapping="Wrap"/>
-                                <ContentPresenter x:Name="InspectorBuildingHeader" Grid.Column="1" HorizontalContentAlignment="Stretch" Visibility="Collapsed"/>
+                                <ContentPresenter x:Name="InspectorSelectedHeader" Grid.Column="1" HorizontalContentAlignment="Stretch" Visibility="Collapsed"/>
                                 <Grid x:Name="InspectorCloseSlot" Grid.Column="2" VerticalAlignment="Top">
                                     <Button x:Uid="MainWindow_InspectorClose" x:Name="InspectorClose"/>
-                                    <ContentPresenter x:Name="InspectorBuildingClose" Visibility="Collapsed"/>
+                                    <ContentPresenter x:Name="InspectorSelectedClose" Visibility="Collapsed"/>
                                 </Grid>
                             </Grid>
                             <ScrollViewer x:Name="InspectorFactsScroll" Grid.Row="1" HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch">
@@ -221,7 +221,7 @@
                                 <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
                                 <ContentPresenter x:Name="InspectorCategoryIcon" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" VerticalAlignment="Center" Margin="0,0,8,0"/>
                                 <TextBlock x:Name="InspectorCategoryHeading" Grid.Column="1" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center"/>
-                                <ContentPresenter x:Name="InspectorBuildingHistory" Grid.Column="2" Margin="4,0,0,0" Visibility="Collapsed" VerticalAlignment="Top"/>
+                                <ContentPresenter x:Name="InspectorSelectedHistory" Grid.Column="2" Margin="4,0,0,0" Visibility="Collapsed" VerticalAlignment="Top"/>
                                 <Grid Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" ColumnSpacing="8">
                                     <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
                                     <TextBlock x:Name="InspectorScope" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Top"/>

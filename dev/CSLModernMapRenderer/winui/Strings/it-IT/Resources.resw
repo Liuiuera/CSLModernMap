@@ -4780,4 +4780,19 @@ Codex di Shao Tang, dessert d'erba</value>
   <data name="BuildingInspector_GlobalStyle" xml:space="preserve"><value>Stile degli edifici (globale)</value></data>
   <data name="BuildingInspector_Outline" xml:space="preserve"><value>Contorno degli edifici (globale)</value></data>
   <data name="BuildingInspector_More" xml:space="preserve"><value>Altre impostazioni degli edifici…</value></data>
+  <data name="ObjectInspector_Style" xml:space="preserve"><value>Stile: {0}</value></data>
+  <data name="ObjectInspector_TrackStyle" xml:space="preserve"><value>Stile dei binari: {0}</value></data>
+  <data name="ObjectInspector_LineStyle" xml:space="preserve"><value>Stile delle linee: {0}</value></data>
+  <data name="ObjectInspector_StationStyle" xml:space="preserve"><value>Stile delle fermate</value></data>
+  <data name="ObjectInspector_MoreRoad" xml:space="preserve"><value>Altre impostazioni stradali…</value></data>
+  <data name="ObjectInspector_MoreTrack" xml:space="preserve"><value>Altre impostazioni dei binari…</value></data>
+  <data name="ObjectInspector_MoreLine" xml:space="preserve"><value>Altre impostazioni delle linee…</value></data>
+  <data name="ObjectInspector_MoreStation" xml:space="preserve"><value>Altre impostazioni delle fermate…</value></data>
+  <data name="ObjectInspector_MorePoi" xml:space="preserve"><value>Altre impostazioni dei luoghi…</value></data>
+  <data name="ObjectInspector_MoreWater" xml:space="preserve"><value>Altre impostazioni delle acque…</value></data>
+  <data name="ObjectInspector_MoreDistrict" xml:space="preserve"><value>Altre impostazioni dei distretti…</value></data>
+  <data name="ObjectInspector_MoreZone" xml:space="preserve"><value>Altre impostazioni delle zone funzionali…</value></data>
+  <data name="ObjectInspector_LineFallbackColor" xml:space="preserve"><value>Colore di riserva delle linee</value></data>
+  <data name="ObjectInspector_Area" xml:space="preserve"><value>Superficie</value></data>
+  <data name="ObjectInspector_Shoreline" xml:space="preserve"><value>Lunghezza delle rive</value></data>
 </root>

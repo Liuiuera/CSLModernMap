@@ -8,7 +8,7 @@ import pytest
 from csmodernmap import i18n
 from csmodernmap.guir_backend import GuirBackend
 from csmodernmap.winui_engine import EngineServer, LoopScheduler
-from csmodernmap.preview_scene import road_theme, preview_theme
+from csmodernmap.preview_scene import _preview_area_square_meters, road_theme, preview_theme, world_to_geo
 from csmodernmap.layers.railway_layer import resolve_railway_style
 
 
@@ -57,6 +57,57 @@ def test_every_selectable_type_has_summary_and_typed_controls(server, kind, prop
         assert field['kind'] in ('color', 'number', 'toggle', 'choice', 'font')
         assert not isinstance(field['value'], (dict, list))
     assert model['technical']
+
+
+@pytest.mark.parametrize('kind,props,path,quick', [
+    ('road', {'level': 'main', 'mode': 'ground'}, 'roads.main', ('road.fill', 'road.border', 'road.line_width')),
+    ('railway', {'railType': 'metro', 'station': True}, 'railway.metro', ('track.color', 'track.width')),
+    ('transit_line', {'kind': 'bus'}, 'transports.types.Bus', ('line.width', 'line.fallback_color')),
+    ('transit_station', {'kind': 'metro'}, 'transports.station', ('station.fill', 'station.outline', 'transport.diameter')),
+    ('poi', {'category': 'park'}, 'poi_icons', ('poi.size', 'poi.name_size')),
+    ('water', {'areaSquareMeters': 80, 'shorelineMeters': 40}, 'water', ('water.color', 'water.border', 'water.width')),
+    ('district', {'kind': 'DISTRICT', 'areaSquareMeters': 80}, 'district', ('district.color', 'area.width', 'district.opacity')),
+    ('zone', {'kind': 'PARK_ZONE', 'zoneKind': 'NATURE_RESERVE'}, 'zone', ('zone.fill', 'zone.color', 'area.width', 'zone.opacity')),
+])
+def test_compact_inspector_fields_have_a_focused_theme_destination(server, kind, props, path, quick):
+    model = read(server, selection(kind, **props))
+    assert model['stylePath'] == path
+    assert model['quickFields'] == quick
+    assert set(quick) <= fields(model).keys()
+    assert not set(str(value) for value in props.values() if isinstance(value, str)) & {
+        fact['value'] for fact in model['summary']
+    }
+    if kind == 'water':
+        assert (model['areaSquareMeters'], model['shorelineMeters']) == (80, 40)
+    if kind == 'zone':
+        assert model['subtitle'] == i18n.tr('ui.guir_backend.facility_poi_catalog.b2c3ea6ae5')
+
+
+def test_water_and_transit_quick_fields_update_theme_paint(server):
+    water = selection('water')
+    model = write(server, water, read(server, water), 'water.color', '#123456')
+    write(server, water, model, 'water.width', 2.5)
+    bus = selection('transit_line', kind='bus')
+    before = preview_theme(server.backend.current_style_data())['transit']['typeWidths']
+    model = write(server, bus, read(server, bus), 'line.width', 6.5)
+    write(server, bus, model, 'line.fallback_color', '#765432')
+    station = selection('transit_station', kind='metro')
+    model = write(server, station, read(server, station), 'station.outline', '#234567')
+    write(server, station, model, 'transport.diameter', 16)
+    style = server.backend.current_style_data()
+    paint = preview_theme(style)
+    assert (paint['water']['fill'], paint['water']['width']) == ('#123456', 2.5)
+    assert paint['transit']['typeWidths'] == {**before, 'bus': 6.5}
+    assert style['transports']['types']['Bus']['color'] == '#765432'
+    assert (paint['transit']['stationOutline'], paint['transit']['stationSize']) == ('#234567', 16)
+
+
+def test_preview_area_counts_holes_and_disconnected_parts():
+    def square(x, z, side):
+        return [world_to_geo(x + dx, z + dz) for dx, dz in ((0, 0), (side, 0), (side, side), (0, side), (0, 0))]
+
+    geometry = {'type': 'MultiPolygon', 'coordinates': [[square(0, 0, 10), square(1, 1, 4)], [square(20, 20, 2)]]}
+    assert _preview_area_square_meters(geometry) == 100 - 16 + 4
 
 
 @pytest.mark.parametrize('level', ['highway', 'main', 'branch', 'special', 'beautification'])

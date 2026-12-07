@@ -1533,6 +1533,7 @@ const selectableObjects: Record<string, { objectType: string; styleLayer: string
   'poi-area': {objectType: 'building', styleLayer: 'building', priority: 60},
   'zone-fill': {objectType: 'zone', styleLayer: 'zone', priority: 50},
   'district-fill': {objectType: 'district', styleLayer: 'district', priority: 40},
+  'water-fill': {objectType: 'water', styleLayer: 'water', priority: 30},
 };
 function navigationPlaceAt(point: {x: number; y: number}): Endpoint['place'] {
   const layers = ['pois', 'transit-pois', 'tv-poi', 'stations', 'tv-station', 'tv-station-interchange', ROUTE_STOP_LAYER,
@@ -1565,7 +1566,8 @@ function navigationPlaceAt(point: {x: number; y: number}): Endpoint['place'] {
 }
 
 function selectableLayerIds(): string[] {
-  return Object.keys(selectableObjects).filter(id => Boolean(map.getLayer(id)));
+  return Object.keys(selectableObjects).filter(id => map.getLayer(id)
+    && (id !== 'water-fill' || contextMode !== 'transit' || contextOptions.base_water !== false));
 }
 function featureAt(point: {x: number; y: number}): any | null {
   const layers = selectableLayerIds();
@@ -1582,14 +1584,14 @@ function featureAt(point: {x: number; y: number}): any | null {
     (selectableObjects[b.layer.id]?.priority ?? 0)
     - (selectableObjects[a.layer.id]?.priority ?? 0)
     || Number(b.properties?.rank ?? 0)-Number(a.properties?.rank ?? 0))[0] ?? null;
-  if (picked || !areaKinds.some(kind => areaSurfaces[kind]?.visible)) return picked;
+  if ((picked && picked.layer.id !== 'water-fill') || !areaKinds.some(kind => areaSurfaces[kind]?.visible)) return picked;
   const ring = [[left, top], [right, top], [right, bottom], [left, bottom], [left, top]]
     .map(([x, y]) => map.unproject([x, y]).toArray());
   for (const kind of ['zone', 'district'] as const) {
     const feature = areaSurfaces[kind]?.pick([ring]);
     if (feature) return {...feature, source: areaSources[kind], layer: {id: `${kind}-fill`}};
   }
-  return null;
+  return picked;
 }
 function setInspectorHighlight(feature: any | null): void {
   setFeatureHighlight('inspector-selection', feature);
@@ -1670,7 +1672,8 @@ function inspectFeature(feature: any, point: {x: number; y: number}, artwork?: A
   const featureId = String(feature.properties?.featureId ?? feature.id ?? '');
   inspectorSelectionId = featureId;
   const originalSource = feature.source === 'map-pois-displaced' ? sourceData.pois
-    : feature.source === 'transit-view-pois-displaced' ? sourceData.transitViewPois : undefined;
+    : feature.source === 'transit-view-pois-displaced' ? sourceData.transitViewPois
+    : descriptor.objectType === 'water' ? sourceData.water : undefined;
   const original = originalSource?.features.find((item: any) => String(item.properties?.featureId ?? item.id) === featureId) ?? feature;
   inspectorSelectedFeature = original;
   setInspectorHighlight(original);
@@ -1692,7 +1695,7 @@ function inspectFeature(feature: any, point: {x: number; y: number}, artwork?: A
   const typeName = {
     road: 'controls_road', building: 'controls_building', poi: 'controls_poi',
     district: 'controls_district', zone: 'controls_zone', transit_station: 'navigation_station',
-    transit_line: 'controls_transit',
+    transit_line: 'controls_transit', water: 'controls_water',
   }[descriptor.objectType] ?? 'controls_poi';
   const name = String(properties.name || properties.categoryName || '').trim();
   const kind = i18n.t(typeName);

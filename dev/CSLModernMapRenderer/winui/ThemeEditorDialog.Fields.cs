@@ -86,7 +86,19 @@ internal sealed partial class ThemeEditorDialog
             _restore.Content = FieldQuery.Length == 0 ? UiLanguage.Text("ThemeEditorDialog_Fields_RebuildFields_AC9EA45E9D") : UiLanguage.Text("ThemeEditorDialog_Fields_RebuildFields_3B5E729BF4");
             if (FocusedCategory is { } category) BuildCategoryPage(category);
             else if (_focusPath is not null && Node(_focusPath.Split('.')) is { } objectGroup)
-                BuildNode(objectGroup, _focusPath.Split('.'), _fieldsPanel);
+            {
+                var path = _focusPath.Split('.');
+                if (path is ["transports", "types", var type] && Field(["transports", "enabled"]) is { } modes)
+                {
+                    var match = modes.GetProperty("choices").EnumerateArray()
+                        .FirstOrDefault(item => item.GetProperty("value").GetString() == type);
+                    if (match.ValueKind == JsonValueKind.Object)
+                        _sectionTitle.Text = UiLanguage.Format("ObjectInspector_LineStyle", match.GetProperty("label").GetString());
+                }
+                else if (path is ["transports", "station"])
+                    _sectionTitle.Text = UiLanguage.Text("ObjectInspector_StationStyle");
+                BuildNode(objectGroup, path, _fieldsPanel);
+            }
             else if (_section == "__basic__") BuildBasicPage();
             else if (IsEmbedded && _section == "roads") BuildFocusedRoadsPage();
             else if (FieldQuery.Length > 0 && !SectionLabel(_section).Contains(FieldQuery, StringComparison.OrdinalIgnoreCase))

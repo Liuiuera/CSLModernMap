@@ -4780,4 +4780,19 @@ Stadtkarten, ÖPNV-Karten und Metropläne.
   <data name="BuildingInspector_GlobalStyle" xml:space="preserve"><value>Gebäudestil (global)</value></data>
   <data name="BuildingInspector_Outline" xml:space="preserve"><value>Geb?udekontur (global)</value></data>
   <data name="BuildingInspector_More" xml:space="preserve"><value>Weitere Gebäudeeinstellungen…</value></data>
+  <data name="ObjectInspector_Style" xml:space="preserve"><value>Stil: {0}</value></data>
+  <data name="ObjectInspector_TrackStyle" xml:space="preserve"><value>Gleisstil: {0}</value></data>
+  <data name="ObjectInspector_LineStyle" xml:space="preserve"><value>Linienstil: {0}</value></data>
+  <data name="ObjectInspector_StationStyle" xml:space="preserve"><value>Haltestellenstil</value></data>
+  <data name="ObjectInspector_MoreRoad" xml:space="preserve"><value>Weitere Straßeneinstellungen…</value></data>
+  <data name="ObjectInspector_MoreTrack" xml:space="preserve"><value>Weitere Gleiseinstellungen…</value></data>
+  <data name="ObjectInspector_MoreLine" xml:space="preserve"><value>Weitere Linieneinstellungen…</value></data>
+  <data name="ObjectInspector_MoreStation" xml:space="preserve"><value>Weitere Haltestelleneinstellungen…</value></data>
+  <data name="ObjectInspector_MorePoi" xml:space="preserve"><value>Weitere Orteinstellungen…</value></data>
+  <data name="ObjectInspector_MoreWater" xml:space="preserve"><value>Weitere Gewässereinstellungen…</value></data>
+  <data name="ObjectInspector_MoreDistrict" xml:space="preserve"><value>Weitere Bezirkseinstellungen…</value></data>
+  <data name="ObjectInspector_MoreZone" xml:space="preserve"><value>Weitere Funktionszoneneinstellungen…</value></data>
+  <data name="ObjectInspector_LineFallbackColor" xml:space="preserve"><value>Ersatzfarbe für Linien</value></data>
+  <data name="ObjectInspector_Area" xml:space="preserve"><value>Fläche</value></data>
+  <data name="ObjectInspector_Shoreline" xml:space="preserve"><value>Uferlänge</value></data>
 </root>

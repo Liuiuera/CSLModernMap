@@ -930,6 +930,15 @@ def _ring_geometries(rings):
     return [_region_geometry(reg, rings) for reg in regions.values()]
 
 
+def _preview_area_square_meters(geometry):
+    from .built_area import _poly_area
+
+    coordinates = geometry['coordinates']
+    polygons = (coordinates,) if geometry['type'] == 'Polygon' else coordinates
+    area = sum(_poly_area(outer) - sum(map(_poly_area, holes)) for outer, *holes in polygons)
+    return round(area * METERS_PER_DEGREE ** 2)
+
+
 @measured("preview.pois.atlas")
 def _compile_poi_atlas(root, cfg, keys, *, diagnostics=None):
     from PIL import Image, ImageOps
@@ -1692,8 +1701,13 @@ class PreviewSceneCompiler:
                          + (float(z) + .5) / water.upscale * water.cell)
                         for x, z in smooth
                     ])
-            water_features = [_feature(f"water:{i}", geometry, geometryRole="water")
-                              for i, geometry in enumerate(_ring_geometries(rings))]
+            for index, geometry in enumerate(_ring_geometries(rings)):
+                shore = sum(hypot(b[0] - a[0], b[1] - a[1])
+                            for ring in geometry['coordinates'] for a, b in zip(ring, ring[1:]))
+                water_features.append(_feature(
+                    f"water:{index}", geometry, geometryRole="water",
+                    areaSquareMeters=_preview_area_square_meters(geometry),
+                    shorelineMeters=round(shore * METERS_PER_DEGREE)))
             _write_geojson(root, "water", water_features, revision, sources)
 
         if "railway" in options["changed"]:
@@ -1710,6 +1724,7 @@ class PreviewSceneCompiler:
                         tracks.append(_feature(
                             f"track:{kind}:{index}", geometry,
                             railType=kind, station=bool(station),
+                            lengthMeters=sum(hypot(a.x - b.x, a.z - b.z) for a, b in zip(points, points[1:])),
                             geometryRole="track"))
             _write_geojson(root, "railway", tracks, revision, sources)
 
@@ -1834,7 +1849,8 @@ class PreviewSceneCompiler:
                 zone_features.append(_feature(
                     f"area:{item.id}", geometry, areaId=int(item.id),
                     sourceAreaIds=source_ids, name=item.name.text, kind=item.kind,
-                    zoneKind=_enum_text(item.zone_kind), geometryRole="area"))
+                    zoneKind=_enum_text(item.zone_kind), geometryRole="area",
+                    areaSquareMeters=_preview_area_square_meters(geometry)))
             for palette_index, item in enumerate((*administrative, *(item for item in functional if item.grid_points))):
                 target = zone_features if item.kind == "PARK_ZONE" else district_features
                 contours = zone_contours if item.kind == "PARK_ZONE" else district_contours
@@ -1852,6 +1868,7 @@ class PreviewSceneCompiler:
                         f"area:{item.id}", geometry, areaId=int(item.id),
                         name=item.name.text, kind=item.kind,
                         zoneKind=_enum_text(item.zone_kind), geometryRole="area",
+                        areaSquareMeters=_preview_area_square_meters(geometry),
                         **({"paletteIndex": palette_index} if item.kind != "PARK_ZONE" else {})))
             _write_geojson(root, "districts", district_features, revision, sources)
             _write_geojson(root, "zones", zone_features, revision, sources)

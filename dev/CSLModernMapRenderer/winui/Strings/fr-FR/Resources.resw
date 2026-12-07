@@ -4780,4 +4780,19 @@ Shaotang Shaoxiancao Codex</value>
   <data name="BuildingInspector_GlobalStyle" xml:space="preserve"><value>Style des bâtiments (global)</value></data>
   <data name="BuildingInspector_Outline" xml:space="preserve"><value>Contour des b?timents (global)</value></data>
   <data name="BuildingInspector_More" xml:space="preserve"><value>Autres réglages des bâtiments…</value></data>
+  <data name="ObjectInspector_Style" xml:space="preserve"><value>Style : {0}</value></data>
+  <data name="ObjectInspector_TrackStyle" xml:space="preserve"><value>Style de voie : {0}</value></data>
+  <data name="ObjectInspector_LineStyle" xml:space="preserve"><value>Style de ligne : {0}</value></data>
+  <data name="ObjectInspector_StationStyle" xml:space="preserve"><value>Style des arrêts</value></data>
+  <data name="ObjectInspector_MoreRoad" xml:space="preserve"><value>Autres réglages des routes…</value></data>
+  <data name="ObjectInspector_MoreTrack" xml:space="preserve"><value>Autres réglages des voies ferrées…</value></data>
+  <data name="ObjectInspector_MoreLine" xml:space="preserve"><value>Autres réglages des lignes…</value></data>
+  <data name="ObjectInspector_MoreStation" xml:space="preserve"><value>Autres réglages des arrêts…</value></data>
+  <data name="ObjectInspector_MorePoi" xml:space="preserve"><value>Autres réglages des lieux…</value></data>
+  <data name="ObjectInspector_MoreWater" xml:space="preserve"><value>Autres réglages des plans d’eau…</value></data>
+  <data name="ObjectInspector_MoreDistrict" xml:space="preserve"><value>Autres réglages des districts…</value></data>
+  <data name="ObjectInspector_MoreZone" xml:space="preserve"><value>Autres réglages des zones fonctionnelles…</value></data>
+  <data name="ObjectInspector_LineFallbackColor" xml:space="preserve"><value>Couleur de ligne de secours</value></data>
+  <data name="ObjectInspector_Area" xml:space="preserve"><value>Superficie</value></data>
+  <data name="ObjectInspector_Shoreline" xml:space="preserve"><value>Longueur des rives</value></data>
 </root>

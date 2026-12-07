@@ -24,6 +24,7 @@ TYPES = {
     'poi': 'ui.object_inspector.catalog.9fc7d0cf1d', 'transit_line': 'ui.object_inspector.catalog.3fb4ae5556',
     'transit_station': 'ui.object_inspector.catalog.ed867ccbf0', 'railway': 'ui.object_inspector.catalog.10b329e9a6',
     'district': 'ui.object_inspector.catalog.4f56683e73', 'zone': 'ui.object_inspector.catalog.06f15683dd',
+    'water': 'gui.layer.title.water',
 }
 GROUPS = {'transit': 'ui.object_inspector.catalog.f7ccd76bf8', 'facility': 'ui.object_inspector.catalog.666dd3886c',
           'ordinary': 'ui.object_inspector.catalog.85155a34a5', 'area': 'gui.style_editor.section.zone'}
@@ -41,13 +42,16 @@ CATEGORIES = {
     'trolleybus': 'ui.object_inspector.catalog.358023d968', 'helicopter': 'ui.object_inspector.catalog.341394deda',
     'station': 'ui.object_inspector.catalog.a59fe62777', 'other': 'ui.object_inspector.catalog.d2909f1647',
     'park_zone': 'ui.object_inspector.catalog.3cb53b9c23', 'district': 'ui.object_inspector.catalog.4f56683e73',
+    'campus': 'ui.guir_backend.facility_poi_catalog.cf3e1046a3', 'zoo': 'ui.guir_backend.facility_poi_catalog.0fd9e19000',
+    'amusement': 'ui.guir_backend.facility_poi_catalog.82be57d9af', 'nature_reserve': 'ui.guir_backend.facility_poi_catalog.b2c3ea6ae5',
+    'cargo_harbor': 'ui.guir_backend.facility_poi_catalog.163ee5a292',
 }
 
 
-def readable(value):
+def readable(value, *, unknown=''):
     value = str(value or '')
     entry = CATEGORIES.get(value.lower()) or MODES.get(value.lower()) or LEVELS.get(value.lower())
-    return i18n.tr(entry) if entry else value
+    return i18n.tr(entry) if entry else unknown
 
 
 def read_path(data, path, default=None):
@@ -99,6 +103,8 @@ def describe(backend, frame, context='map', options=None, *, style_data=None):
     sections, bindings, summary = [], {}, []
     used = {'name', 'featureId'}
     type_label = i18n.tr(TYPES[kind]) if kind in TYPES else i18n.tr('ui.object_inspector.describe.efc9ada2bd')
+    subtitle = style_label = type_label
+    quick_fields = ()
     name = str(props.get('name') or '').strip()
     title = name or i18n.tr('ui.object_inspector.describe.67bee6acfc') + ' ' + type_label
     notice = []
@@ -126,7 +132,7 @@ def describe(backend, frame, context='map', options=None, *, style_data=None):
             entry = load_mapping(backend.poi_mapping_override).get(category)
             value = localized_entry_name(entry, i18n.LANG) if entry else ''
         else:
-            value = readable(category)
+            value = readable(category, unknown=category if kind == 'building' else '')
         fact('category', i18n.tr(label), value=value)
 
     def path_field(group, key, label, path, default, field_kind='color', unit='', low=0, high=100):
@@ -188,19 +194,20 @@ def describe(backend, frame, context='map', options=None, *, style_data=None):
     if kind == 'road':
         level = str(props.get('level') or '').lower()
         mode = str(props.get('mode') or 'ground').lower()
+        subtitle = readable(level, unknown=type_label)
         fact('level', i18n.tr('ui.object_inspector.describe.fbe666f1e0'), value=readable(level))
         fact('mode', i18n.tr('ui.object_inspector.describe.44c9e48874'), value=readable(mode))
         chain = int(props.get('segmentCount') or 1) > 1
         fact('physicalWidth', (i18n.tr('ui.object_inspector.describe.c97044edbe') if chain else i18n.tr('ui.object_inspector.describe.81a3bdaa03')), 'm')
         fact('lengthMeters', (i18n.tr('ui.object_inspector.describe.b874b614a7') if chain else i18n.tr('ui.object_inspector.describe.29941bc99d')), 'm')
-        if chain:
-            fact('segmentCount', i18n.tr('ui.object_inspector.describe.23fb29e3a5'))
         if level in LEVELS:
             roads = style.get('roads', {})
             from .road_hierarchy import RoadLevel, road_category_key
             group = section('appearance', i18n.tr(LEVELS[level]), i18n.tr('ui.object_inspector.describe.ae299c3aef'))
             group['qualifier'] = readable(mode)
             style_path = category_fields(group, road_category_key(roads, RoadLevel(level), mode), 'road.')
+            style_label = f'{subtitle} · {readable(mode)}' if style_path.endswith(('_elevated', '_tunnel')) else subtitle
+            quick_fields = ('road.fill', 'road.border', 'road.line_width')
             used.add('styleKey')
         else:
             notice.append(i18n.tr('ui.object_inspector.describe.747c2ffdcb'))
@@ -267,11 +274,8 @@ def describe(backend, frame, context='map', options=None, *, style_data=None):
             group_key = 'ordinary'
         category_fact('ui.object_inspector.describe.f8febafe49')
         fact('visibilityGroup', i18n.tr('ui.object_inspector.describe.6efd17aac1'), value=i18n.tr(GROUPS[group_key]))
-        statuses = {'ready': 'ui.object_inspector.describe.4d99c976be', 'pending': 'ui.object_inspector.describe.e1cfcbb06d', 'missing': 'ui.object_inspector.describe.b842da00b0',
-                    'orphan': 'ui.object_inspector.describe.4317d9a490', 'hidden': 'ui.object_inspector.describe.145219e726'}
-        if props.get('iconStatus') in statuses:
-            fact('iconStatus', i18n.tr('ui.object_inspector.describe.ea3973e49b'), value=i18n.tr(statuses[props['iconStatus']]))
         fact('groupMemberCount', i18n.tr('ui.object_inspector.describe.c3b7111911'))
+        quick_fields = ('poi.size', 'poi.name_size')
         visibility = backend.poi_visibility_snapshot()
         group = section('appearance', i18n.tr('ui.object_inspector.describe.bc8600a16e'),
                         i18n.tr('ui.object_inspector.describe.a54fa2904e'))
@@ -289,6 +293,10 @@ def describe(backend, frame, context='map', options=None, *, style_data=None):
         if props.get('iconStatus') in ('missing', 'orphan'):
             notice.append(i18n.tr('ui.object_inspector.describe.34cf4e5507'))
     elif kind in ('transit_line', 'transit_station'):
+        from .transit import type_def
+        transit_type = type_def(str(props.get('kind') or ''))
+        if transit_type:
+            subtitle = readable(transit_type.key, unknown=type_label)
         fact('kind', i18n.tr('ui.object_inspector.describe.c122178ce4'), value=readable(props.get('kind')))
         if kind == 'transit_line':
             fact('stopCount', i18n.tr('ui.object_inspector.describe.0af2dc2f96'))
@@ -299,18 +307,41 @@ def describe(backend, frame, context='map', options=None, *, style_data=None):
             option_field(group, 'line_label_enabled', i18n.tr('ui.object_inspector.describe.a8a9631df4'), True, 'toggle')
             option_field(group, 'line_label_size', i18n.tr('ui.object_inspector.describe.8b301292a2'),
                          12, unit='px', high=1e300)
+            if transit_type:
+                from .services.transit.color import type_color
+                transport = style.get('transports', {})
+                path = ('transports', 'types', transit_type.key)
+                style_path = '.'.join(path)
+                style_label = subtitle
+                width = FIELDS['transport.width']
+                path_field(group, 'line.width', width.label, (*path, 'width'),
+                           transport.get('width', width.default), 'number', 'px', width.low, width.high)
+                path_field(group, 'line.fallback_color', i18n.tr('ui.object_inspector.describe.fbe0108a42'),
+                           (*path, 'color'), type_color({}, transit_type.style))
+                quick_fields = ('line.width', 'line.fallback_color')
         else:
             fact('servingLineCount', i18n.tr('ui.object_inspector.describe.57baf59886'))
             ids = _array(props.get('servingLineIds'))
             if ids:
                 catalog = {str(item['id']): item for item in backend.transit_line_catalog()}
-                fact('servingLineIds', i18n.tr('ui.object_inspector.describe.995f11ecdc'), value='\n'.join(str(catalog.get(str(n), {}).get('name') or i18n.tr('ui.object_inspector.describe.e4a79af431') + str(n)) for n in ids[:3]) + (' …' if len(ids) > 3 else ''))
+                names_in_service = [catalog.get(str(n), {}).get('name') for n in ids]
+                names_in_service = list(dict.fromkeys(name for name in names_in_service if name))
+                if names_in_service:
+                    fact('servingLineIds', i18n.tr('ui.object_inspector.describe.995f11ecdc'),
+                         value='\n'.join(names_in_service[:2]) + (' …' if len(names_in_service) > 2 else ''))
             group = section('appearance', i18n.tr('ui.object_inspector.describe.e5bd2eef37'), i18n.tr('ui.object_inspector.describe.b05f246ac9'))
             option_field(group, 'stations', i18n.tr('gui.metro.show_stations'), True, 'toggle')
             option_field(group, 'station_diameter', FIELDS['transport.diameter'].label, 8,
                          unit='px', low=.000001, high=1e300)
             option_field(group, 'station_name_size', i18n.tr('ui.object_inspector.describe.5910b70e80'),
                          12, unit='px', high=1e300)
+            style_path = 'transports.station'
+            field(group, 'transport.diameter', i18n.tr('ui.object_inspector.describe.d211657dd1'), 'px')
+            path_field(group, 'station.fill', i18n.tr('ui.object_inspector.describe.54f5431ad3'),
+                       ('transports', 'station', 'fill'), '#FFFFFF')
+            path_field(group, 'station.outline', i18n.tr('ui.object_inspector.describe.5e3f198ad9'),
+                       ('transports', 'station', 'outline'), '#3A3F4A')
+            quick_fields = ('station.fill', 'station.outline', 'transport.diameter')
             group = section('names', i18n.tr('ui.object_inspector.describe.ac41b1adda'), i18n.tr('ui.object_inspector.describe.f2c5395498'), False)
             for key in ('poi.font', 'poi.name_stroke', 'poi.name_stroke_width'):
                 field(group, key)
@@ -319,8 +350,11 @@ def describe(backend, frame, context='map', options=None, *, style_data=None):
     elif kind == 'railway':
         fact('railType', i18n.tr('ui.object_inspector.describe.18202c5a9d'), value=readable(props.get('railType')))
         fact('station', i18n.tr('ui.object_inspector.describe.eccafde326'))
+        fact('lengthMeters', i18n.tr('gui.tree.length'), 'm')
         rail_kind = str(props.get('railType') or '').lower()
         if rail_kind in ('train', 'tram', 'metro', 'monorail', 'cablecar'):
+            subtitle = style_label = readable(rail_kind)
+            quick_fields = ('track.color', 'track.width')
             group = section('appearance', i18n.tr('ui.object_inspector.describe.2cb3f5a066'), i18n.tr('ui.object_inspector.describe.f4017deede'))
             style_path = 'railway.' + rail_kind
             cfg = style.get('railway', {})
@@ -341,18 +375,29 @@ def describe(backend, frame, context='map', options=None, *, style_data=None):
                     path_field(group, key, i18n.tr(label_key), ('railway', rail_kind, attr),
                                effective.get(attr, fallback), 'number' if key == 'track.width' else 'color',
                                'px' if key == 'track.width' else '', high=1e300)
+    elif kind == 'water':
+        group = section('appearance', type_label, type_label)
+        field(group, 'water.color', i18n.tr('ui.object_inspector.describe.54f5431ad3'))
+        field(group, 'water.border', i18n.tr('ui.object_inspector.describe.5e3f198ad9'))
+        field(group, 'water.width', i18n.tr('ui.object_inspector.describe.a8e3637209'), 'px')
+        quick_fields = ('water.color', 'water.border', 'water.width')
     elif kind in ('district', 'zone'):
+        from .services.poi.classifier import functional_area_kind
+        zone_kind = props.get('zoneKind')
+        function = readable(zone_kind) or readable(functional_area_kind(zone_kind))
+        subtitle = (function or type_label) if kind == 'zone' else type_label
         fact('kind', i18n.tr('ui.object_inspector.describe.f8ddaae464'), value=readable(props.get('kind')))
-        fact('zoneKind', i18n.tr('ui.object_inspector.describe.492aa3d50c'), value=readable(props.get('zoneKind')))
-        ids = _array(props.get('sourceAreaIds'))
-        if ids:
-            fact('sourceAreaIds', i18n.tr('ui.object_inspector.describe.876c0c149d'), value=len(ids))
+        if function:
+            fact('zoneKind', i18n.tr('ui.object_inspector.describe.492aa3d50c'), value=function)
         group = section('appearance', i18n.tr('ui.object_inspector.describe.5d2232b103'), i18n.tr('ui.object_inspector.describe.fbd529d0c7') if kind == 'district' else i18n.tr('ui.object_inspector.describe.86a200764b'))
         if kind == 'zone':
             path_field(group, 'zone.fill', i18n.tr('ui.object_inspector.describe.54f5431ad3'), ('zone', 'fill'), '#C8C8C8')
         field(group, kind + '.color', i18n.tr('ui.object_inspector.describe.5e3f198ad9'))
         path_field(group, 'area.width', i18n.tr('ui.object_inspector.describe.a8e3637209'), (kind, 'border_width'), 1, 'number', 'px', 0, 1e300)
         field(group, kind + '.opacity', i18n.tr('ui.object_inspector.describe.6fb3f1e4e4'), '%')
+        quick_fields = (kind + '.color', 'area.width', kind + '.opacity')
+        if kind == 'zone':
+            quick_fields = ('zone.fill', *quick_fields)
         if kind == 'district':
             names('district', 'label.districts')
         else:
@@ -404,6 +449,12 @@ def describe(backend, frame, context='map', options=None, *, style_data=None):
              'themeSection': theme_section, 'stylePath': style_path, 'settingsRevision': revision}
     if kind == 'building':
         model['buildingCategory'] = building_category
+    else:
+        model.update(subtitle=subtitle, styleLabel=style_label, quickFields=quick_fields)
+        if kind in ('water', 'district', 'zone') and 'areaSquareMeters' in props:
+            model['areaSquareMeters'] = props['areaSquareMeters']
+        if kind == 'water' and 'shorelineMeters' in props:
+            model['shorelineMeters'] = props['shorelineMeters']
     return model, bindings
 
 

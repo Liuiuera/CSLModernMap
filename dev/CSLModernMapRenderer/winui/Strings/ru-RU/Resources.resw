@@ -4780,4 +4780,19 @@ Shaotang Shaoxiancao Codex</value>
   <data name="BuildingInspector_GlobalStyle" xml:space="preserve"><value>Стиль зданий (общий)</value></data>
   <data name="BuildingInspector_Outline" xml:space="preserve"><value>?????? ?????? (?????)</value></data>
   <data name="BuildingInspector_More" xml:space="preserve"><value>Другие настройки зданий…</value></data>
+  <data name="ObjectInspector_Style" xml:space="preserve"><value>Стиль: {0}</value></data>
+  <data name="ObjectInspector_TrackStyle" xml:space="preserve"><value>Стиль путей: {0}</value></data>
+  <data name="ObjectInspector_LineStyle" xml:space="preserve"><value>Стиль маршрутов: {0}</value></data>
+  <data name="ObjectInspector_StationStyle" xml:space="preserve"><value>Стиль остановок</value></data>
+  <data name="ObjectInspector_MoreRoad" xml:space="preserve"><value>Другие настройки дорог…</value></data>
+  <data name="ObjectInspector_MoreTrack" xml:space="preserve"><value>Другие настройки путей…</value></data>
+  <data name="ObjectInspector_MoreLine" xml:space="preserve"><value>Другие настройки маршрутов…</value></data>
+  <data name="ObjectInspector_MoreStation" xml:space="preserve"><value>Другие настройки остановок…</value></data>
+  <data name="ObjectInspector_MorePoi" xml:space="preserve"><value>Другие настройки мест…</value></data>
+  <data name="ObjectInspector_MoreWater" xml:space="preserve"><value>Другие настройки водоёмов…</value></data>
+  <data name="ObjectInspector_MoreDistrict" xml:space="preserve"><value>Другие настройки районов…</value></data>
+  <data name="ObjectInspector_MoreZone" xml:space="preserve"><value>Другие настройки функциональных зон…</value></data>
+  <data name="ObjectInspector_LineFallbackColor" xml:space="preserve"><value>Запасной цвет маршрута</value></data>
+  <data name="ObjectInspector_Area" xml:space="preserve"><value>Площадь</value></data>
+  <data name="ObjectInspector_Shoreline" xml:space="preserve"><value>Длина береговой линии</value></data>
 </root>

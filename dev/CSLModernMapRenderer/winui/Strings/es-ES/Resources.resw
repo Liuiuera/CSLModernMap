@@ -4780,4 +4780,19 @@ Mapa de la ciudad, mapa de transporte público y esquema de metro.
   <data name="BuildingInspector_GlobalStyle" xml:space="preserve"><value>Estilo de edificios (global)</value></data>
   <data name="BuildingInspector_Outline" xml:space="preserve"><value>Contorno de edificios (global)</value></data>
   <data name="BuildingInspector_More" xml:space="preserve"><value>Más ajustes de edificios…</value></data>
+  <data name="ObjectInspector_Style" xml:space="preserve"><value>Estilo de {0}</value></data>
+  <data name="ObjectInspector_TrackStyle" xml:space="preserve"><value>Estilo de vía: {0}</value></data>
+  <data name="ObjectInspector_LineStyle" xml:space="preserve"><value>Estilo de línea: {0}</value></data>
+  <data name="ObjectInspector_StationStyle" xml:space="preserve"><value>Estilo de paradas</value></data>
+  <data name="ObjectInspector_MoreRoad" xml:space="preserve"><value>Más ajustes de vías públicas…</value></data>
+  <data name="ObjectInspector_MoreTrack" xml:space="preserve"><value>Más ajustes de vías férreas…</value></data>
+  <data name="ObjectInspector_MoreLine" xml:space="preserve"><value>Más ajustes de líneas…</value></data>
+  <data name="ObjectInspector_MoreStation" xml:space="preserve"><value>Más ajustes de paradas…</value></data>
+  <data name="ObjectInspector_MorePoi" xml:space="preserve"><value>Más ajustes de lugares…</value></data>
+  <data name="ObjectInspector_MoreWater" xml:space="preserve"><value>Más ajustes de masas de agua…</value></data>
+  <data name="ObjectInspector_MoreDistrict" xml:space="preserve"><value>Más ajustes de distritos…</value></data>
+  <data name="ObjectInspector_MoreZone" xml:space="preserve"><value>Más ajustes de zonas funcionales…</value></data>
+  <data name="ObjectInspector_LineFallbackColor" xml:space="preserve"><value>Color de línea de reserva</value></data>
+  <data name="ObjectInspector_Area" xml:space="preserve"><value>Superficie</value></data>
+  <data name="ObjectInspector_Shoreline" xml:space="preserve"><value>Longitud de la orilla</value></data>
 </root>
