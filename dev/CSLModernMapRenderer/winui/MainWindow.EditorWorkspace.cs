@@ -420,7 +420,9 @@ public sealed partial class MainWindow
         {
             await FlushContextWritesAsync();
             if (_artworkEditor is { } editor && !await editor.ConfirmLeaveAsync()) return false;
-            if (_artworkConfig is not null) await UpdateArtworkConfigurationAsync();
+            ++_canvasEdit;
+            if (_artworkConfig is not null && _artworkResolution?.IsValid == true && _artworkElementScale?.IsValid == true)
+                await UpdateArtworkConfigurationAsync();
             await _artworkWriteTail; await LeaveCityArtworkAsync(); return true;
         }
         finally { _leavingArtwork = false; UpdateCommandStates(); }
