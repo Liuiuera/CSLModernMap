@@ -96,6 +96,7 @@ internal sealed class PoiProfileEditorPanel
         var differentNames = AddToggle("allow_different_station_names", UiLanguage.Text("PoiProfileEditorPanel_Build_A2FBF72184"));
         advanced.Children.Add(differentNames);
         _root.Children.Add(WorkspaceSection.Create(UiLanguage.Text("PoiProfileEditorPanel_Build_FBA7C62AC0"), advanced, expanded: false));
+        CheckBox? transitFilter = null;
         if (_png)
         {
             var filters = new StackPanel { Spacing = 8 };
@@ -103,6 +104,11 @@ internal sealed class PoiProfileEditorPanel
                      ("ordinary", "MainWindow_Layers_AddPoiVisibilitySettings_85155A34A5"), ("facility", "ExportWindow_RefreshSnapshotSummary_22CD02F940") })
             {
                 var enabled = AddToggle($"distance_filters.{group}.distance_filter_enabled", UiLanguage.Text(label));
+                if (group == "transit")
+                {
+                    transitFilter = enabled;
+                    enabled.Checked += (_, _) => ApplyGates(); enabled.Unchecked += (_, _) => ApplyGates();
+                }
                 var radius = AddNumber($"distance_filters.{group}.distance_m", UiLanguage.Text("Poi_FilterRadius"), 0, 500);
                 radius.IsEnabled = enabled.IsChecked == true;
                 enabled.Checked += (_, _) => radius.IsEnabled = true;
@@ -119,7 +125,8 @@ internal sealed class PoiProfileEditorPanel
                 toggle.IsEnabled = master.IsChecked == true;
                 if (distance is not null) distance.IsEnabled = master.IsChecked == true && toggle.IsChecked == true;
             }
-            differentNames.IsEnabled = master.IsChecked == true && gated[0].Toggle.IsChecked == true;
+            differentNames.IsEnabled = transitFilter?.IsChecked == true ||
+                (master.IsChecked == true && gated[0].Toggle.IsChecked == true);
         }
         foreach (var toggle in gated.Select(item => item.Toggle).Append(master))
         {
