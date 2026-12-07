@@ -319,6 +319,7 @@ def preview_theme(style: Any, options: dict[str, Any] | None = None) -> dict:
         "building": {
             "fill": buildings.get("default", "#D8D2C6"),
             "border": buildings.get("border", "#B9B2A5"),
+            "width": _preview_number(buildings.get("border_width"), 1.0),
             "colorMode": str(buildings.get("color_mode", "poi")),
             "poiTintMixWhite": poi_tint_mix,
             "categoryColors": category_palette(buildings),

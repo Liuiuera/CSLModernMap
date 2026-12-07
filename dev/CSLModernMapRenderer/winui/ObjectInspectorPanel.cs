@@ -105,7 +105,7 @@ internal sealed class ObjectInspectorPanel : StackPanel
                 var fields = section.GetProperty("fields").EnumerateArray();
                 var commonScope = ThemeFieldRow.CommonScope(fields);
                 if (commonScope is not null && key == "appearance") body.Children.Add(Caption(commonScope));
-                foreach (var field in fields) AddField(body, field, showScope: commonScope is null);
+                foreach (var field in fields) body.Children.Add(CreateField(field, showScope: commonScope is null));
                 if (section.TryGetProperty("canReset", out var canReset) && canReset.GetBoolean())
                 {
                     var reset = new Button { Content = UiLanguage.Text("ObjectInspectorPanel_Render_A4B438D7DA") };
@@ -130,10 +130,27 @@ internal sealed class ObjectInspectorPanel : StackPanel
 
     private void RenderBuildingStyle()
     {
-        var sectionKey = HasBuildingCategoryStyle ? "building_category" : "appearance";
-        var section = _model.GetProperty("sections").EnumerateArray().First(item => item.GetProperty("key").GetString() == sectionKey);
-        foreach (var field in section.GetProperty("fields").EnumerateArray())
-            AddField(this, field, showScope: false, compact: true);
+        var sections = _model.GetProperty("sections").EnumerateArray();
+        var appearance = sections.First(item => item.GetProperty("key").GetString() == "appearance")
+            .GetProperty("fields").EnumerateArray().ToDictionary(field => field.GetProperty("key").GetString()!);
+        IEnumerable<JsonElement> styleFields = HasBuildingCategoryStyle
+            ? sections.First(item => item.GetProperty("key").GetString() == "building_category").GetProperty("fields").EnumerateArray()
+            : appearance.Where(field => field.Key is not ("building.border" or "building.border_width")).Select(field => field.Value);
+        foreach (var field in styleFields)
+            Children.Add(CreateField(field, showScope: false, compact: true));
+
+        var outline = new Grid { ColumnSpacing = 8 };
+        outline.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(5, GridUnitType.Star) });
+        outline.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(6, GridUnitType.Star) });
+        var outlineColor = CreateField(appearance["building.border"], showScope: false, compact: true);
+        var outlineWidth = CreateField(appearance["building.border_width"], showScope: false, compact: true);
+        outlineColor.VerticalAlignment = outlineWidth.VerticalAlignment = VerticalAlignment.Bottom;
+        outline.Children.Add(outlineColor);
+        Grid.SetColumn(outlineWidth, 1); outline.Children.Add(outlineWidth);
+        var outlineSettings = new StackPanel { Spacing = 4 };
+        outlineSettings.Children.Add(Caption(UiLanguage.Text("BuildingInspector_Outline")));
+        outlineSettings.Children.Add(outline);
+        Children.Add(outlineSettings);
 
         var more = new Button
         {
@@ -240,9 +257,14 @@ internal sealed class ObjectInspectorPanel : StackPanel
 
     internal static Grid CreateBuildingHeader(JsonElement model, Action clearObject, Action locateObject)
     {
-        var header = new Grid { ColumnSpacing = 4 };
+        var header = new Grid { ColumnSpacing = 6 };
+        header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         header.ColumnDefinitions.Add(new ColumnDefinition());
         header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        var icon = BuildingCategoryIcons.Create(model.GetProperty("buildingCategory").GetString(), 19);
+        icon.VerticalAlignment = VerticalAlignment.Top;
+        icon.Margin = new Thickness(0, 2, 0, 0);
+        header.Children.Add(icon);
         var identity = new StackPanel { Spacing = 2 };
         var title = new TextBlock { Text = model.GetProperty("title").GetString(), FontSize = 17,
             FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap,
@@ -250,7 +272,7 @@ internal sealed class ObjectInspectorPanel : StackPanel
         ToolTipService.SetToolTip(title, title.Text);
         identity.Children.Add(title);
         identity.Children.Add(Caption(BuildingCategory(model) ?? model.GetProperty("typeLabel").GetString()!));
-        header.Children.Add(identity);
+        Grid.SetColumn(identity, 1); header.Children.Add(identity);
 
         var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2, VerticalAlignment = VerticalAlignment.Top };
         var locate = IconButton("focus-2", UiLanguage.Text("ObjectInspectorPanel_Render_EEF4D23EB3"), "inspector.building.locate");
@@ -258,7 +280,7 @@ internal sealed class ObjectInspectorPanel : StackPanel
         locate.Click += (_, _) => locateObject();
         clear.Click += (_, _) => clearObject();
         actions.Children.Add(locate); actions.Children.Add(clear);
-        Grid.SetColumn(actions, 1); header.Children.Add(actions);
+        Grid.SetColumn(actions, 2); header.Children.Add(actions);
         return header;
     }
 
@@ -356,7 +378,7 @@ internal sealed class ObjectInspectorPanel : StackPanel
         finally { _busy = false; if (_current()) SetAvailable(_available); }
     }
 
-    private void AddField(StackPanel body, JsonElement field, bool showScope, bool compact = false)
+    private ThemeFieldRow CreateField(JsonElement field, bool showScope, bool compact = false)
     {
         var generation = _renderGeneration;
         var key = field.GetProperty("key").GetString()!;
@@ -366,6 +388,7 @@ internal sealed class ObjectInspectorPanel : StackPanel
             slider: !compact && field.TryGetProperty("unit", out var unit) && unit.GetString() == "%", showScope: showScope);
         row.Tag = field.GetProperty("enabled").GetBoolean();
         row.IsEnabled = row.Tag is true;
-        _editors.Add(row); body.Children.Add(row);
+        _editors.Add(row);
+        return row;
     }
 }

@@ -4853,5 +4853,6 @@ Esc  取消当前任务</value>
   <data name="Inspector_TransitDraft" xml:space="preserve"><value>交通草稿</value></data>
   <data name="BuildingInspector_CategoryStyle" xml:space="preserve"><value>当前分类 · {0}</value></data>
   <data name="BuildingInspector_GlobalStyle" xml:space="preserve"><value>建筑样式（全局）</value></data>
+  <data name="BuildingInspector_Outline" xml:space="preserve"><value>????????</value></data>
   <data name="BuildingInspector_More" xml:space="preserve"><value>更多建筑设置…</value></data>
 </root>

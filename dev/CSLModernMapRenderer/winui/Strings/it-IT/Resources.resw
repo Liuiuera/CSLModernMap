@@ -4778,5 +4778,6 @@ Codex di Shao Tang, dessert d'erba</value>
   <data name="Inspector_TransitDraft" xml:space="preserve"><value>Bozza dei trasporti</value></data>
   <data name="BuildingInspector_CategoryStyle" xml:space="preserve"><value>Categoria corrente · {0}</value></data>
   <data name="BuildingInspector_GlobalStyle" xml:space="preserve"><value>Stile degli edifici (globale)</value></data>
+  <data name="BuildingInspector_Outline" xml:space="preserve"><value>Contorno degli edifici (globale)</value></data>
   <data name="BuildingInspector_More" xml:space="preserve"><value>Altre impostazioni degli edifici…</value></data>
 </root>

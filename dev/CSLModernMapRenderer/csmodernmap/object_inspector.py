@@ -11,6 +11,7 @@ import re
 
 from . import i18n
 from .ribbon_schema import FIELDS
+from .theme_contract import field_default
 from .theme_metadata import ROAD_LEVEL_NAMES as LEVELS, ROAD_MODE_NAMES as MODES, describe_theme, ribbon_field_metadata, style_categories
 from .services.poi.direct_mapping import load_mapping, localized_entry_name
 
@@ -174,6 +175,7 @@ def describe(backend, frame, context='map', options=None, *, style_data=None):
     layer = {'transit_line': 'metro', 'transit_station': 'metro'}.get(kind, kind)
     theme_section = {'road': 'roads', 'building': 'buildings', 'poi': 'poi_icons', 'metro': 'transports'}.get(layer, layer)
     style_path = theme_section
+    building_category = None
 
     def category_fields(group, category, prefix):
         category_model = style_categories(style, backend.theme_reset_defaults(), category)[category]
@@ -214,6 +216,7 @@ def describe(backend, frame, context='map', options=None, *, style_data=None):
         color_category = props.get('colorCategory')
         category_label = i18n.tr('building.category.' + color_category) if color_category in CATEGORIES else None
         if category_label:
+            building_category = color_category
             fact('colorCategory', i18n.tr('building.category.label'), value=category_label, kind='category')
         buildings = style.get('buildings', {})
         mode = backend.field_value('building.color_mode', 'poi', style_data=style)
@@ -241,6 +244,10 @@ def describe(backend, frame, context='map', options=None, *, style_data=None):
         field(group, 'building.default' if mode == 'uniform' else 'building.poi_tint.contrast',
               i18n.tr('ui.object_inspector.describe.711617512b') if mode == 'uniform' else i18n.tr('ui.object_inspector.describe.e55e6f2bac'), '' if mode == 'uniform' else '%')
         field(group, 'building.border', i18n.tr('ui.object_inspector.describe.5e3f198ad9'))
+        width_path = ('buildings', 'border_width')
+        default_width = field_default(width_path)
+        path_field(group, 'building.border_width', i18n.tr('ui.object_inspector.describe.a8e3637209'),
+                   width_path, default_width, 'number', 'px', 0, 1e300)
         if mode != 'uniform':
             group = section('fallback', i18n.tr('ui.object_inspector.describe.43f6aa3376'), i18n.tr('building.category.fallback_scope'), False)
             field(group, 'building.default', i18n.tr('ui.object_inspector.describe.fbe0108a42'))
@@ -392,11 +399,12 @@ def describe(backend, frame, context='map', options=None, *, style_data=None):
                     style_path = '.'.join(path[:-1])
     revision = hashlib.sha256(json.dumps([backend.theme_stem, style, options,
                               backend.poi_visibility_snapshot()], sort_keys=True, default=str).encode()).hexdigest()
-    return {'objectType': kind, 'title': title, 'typeLabel': type_label, 'summary': summary,
-            'notices': notice, 'sections': sections, 'details': details, 'technical': technical,
-            'themeSection': theme_section,
-            'stylePath': style_path,
-            'settingsRevision': revision}, bindings
+    model = {'objectType': kind, 'title': title, 'typeLabel': type_label, 'summary': summary,
+             'notices': notice, 'sections': sections, 'details': details, 'technical': technical,
+             'themeSection': theme_section, 'stylePath': style_path, 'settingsRevision': revision}
+    if kind == 'building':
+        model['buildingCategory'] = building_category
+    return model, bindings
 
 
 def validate(field, value):

@@ -172,7 +172,7 @@ let previewQuality = EMBEDDED ? htmlPreviewQuality(window.__CSL_SCENE__!.manifes
   : readPreviewQuality(window.__CSL_PREVIEW_QUALITY__);
 const groups: Record<string, string[]> = {
   satellite: ['satellite'], terrain: ['terrain', 'forest'], built_area: ['built-area', 'built-area-surface'], poi_area: ['poi-area'], land_use: ['land-use'],
-  water: ['water-fill', 'water-shore'], building: ['buildings'],
+  water: ['water-fill', 'water-shore'], building: ['buildings', 'buildings-outline'],
   road: [], railway: [
       'railway-base', 'railway-dash-metro', 'railway-dash-tram',
       'railway-dash-cablecar', 'railway-dash-monorail', 'railway-dash-train',
@@ -186,7 +186,7 @@ const groups: Record<string, string[]> = {
 const renderGroups: Record<string, string[]> = {
   satellite: ['satellite'], terrain: ['terrain', 'forest'], built_area: ['built-area', 'built-area-surface'],
   poi_area: ['poi-area'], land_use: ['land-use'],
-  water: ['water-fill', 'water-shore'], building: ['buildings'],
+  water: ['water-fill', 'water-shore'], building: ['buildings', 'buildings-outline'],
   road: [],
   railway: ['railway-base', 'railway-dash-metro', 'railway-dash-tram',
     'railway-dash-cablecar', 'railway-dash-monorail', 'railway-dash-train',
@@ -1142,7 +1142,9 @@ function addDomains(): void {
   }
   add({ id: 'buildings', type: 'fill', source: 'buildings', paint: {
     'fill-color': buildingColor(),
-    'fill-outline-color': building.border ?? '#B9B2A5' } });
+    'fill-outline-color': 'rgba(0,0,0,0)' } });
+  add({ id: 'buildings-outline', type: 'line', source: 'buildings', layout: { 'line-join': 'round' },
+    paint: { 'line-color': building.border ?? '#B9B2A5', 'line-width': building.width ?? 1 } });
   add({ id: 'procedural-objects', type: 'fill', source: 'procedural-objects', paint: {
     'fill-color': token('procedural_objects').fill ?? '#D8D2C6',
     'fill-outline-color': token('procedural_objects').border ?? '#8E877C' } });
@@ -1240,7 +1242,9 @@ function applyBaseColors(previous?: FullTheme): void {
   if (changed('building')) {
     const fill = buildingColor();
     set('buildings', 'fill-color', fill); set('poi-area', 'fill-color', fill);
-    set('buildings', 'fill-outline-color', token('building').border);
+    const building = token('building');
+    set('buildings-outline', 'line-color', building.border ?? '#B9B2A5');
+    set('buildings-outline', 'line-width', building.width ?? 1);
   }
   if (changed('water')) {
     set('water-fill', 'fill-color', token('water').fill); set('water-shore', 'line-color', token('water').border);
@@ -1432,7 +1436,7 @@ function applyContextStyling(): void {
         ? contextOptions.base_district !== false : true);
     set(id, 'fill-opacity', id === 'water-fill' ? painterOrderedOpacity(allowed ? opacity : 0) : allowed ? opacity : 0);
   }
-  for (const id of ['water-shore', 'district-border', 'zone-border',
+  for (const id of ['water-shore', 'district-border', 'zone-border', 'buildings-outline',
     'railway-base', 'railway-dash-metro', 'railway-dash-tram',
     'railway-dash-cablecar', 'railway-dash-monorail', 'railway-dash-train',
     'railway-station', ...groups.traffic]) {

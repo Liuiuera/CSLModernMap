@@ -32,7 +32,7 @@ def read(server, obj, context='map'):
 
 
 def write(server, obj, model, key, value, context='map'):
-    return server.dispatch('setInspectorField', {'object': obj, 'context': context, 'documentEpoch': 0,
+    return server.dispatch('setField', {'object': obj, 'context': context, 'documentEpoch': 0,
                                                'settingsRevision': model['settingsRevision'], 'key': key, 'value': value})
 
 
@@ -82,7 +82,7 @@ def test_independent_elevated_override_and_scoped_reset(server):
     assert road_theme(server.backend.current_style_data())['levels']['branch:ground']['fill'] != '#123456'
     server.backend.apply_style_override('label.size.road', 21)
     model = read(server, obj)
-    server.dispatch('resetInspectorGroup', {'object': obj, 'context': 'map', 'documentEpoch': 0,
+    server.dispatch('resetFields', {'object': obj, 'context': 'map', 'documentEpoch': 0,
                                           'settingsRevision': model['settingsRevision'], 'group': 'appearance'})
     assert road_theme(server.backend.current_style_data())['levels']['main:ground'] == before_main
     assert server.backend.field_value('label.size.road') == 21
@@ -100,6 +100,26 @@ def test_building_mode_reveals_relevant_controls(server):
         'settingsRevision': model['settingsRevision'], 'key': 'building.color_mode', 'value': 'uniform'})
     assert 'building.default' in fields(model, 'appearance')
     assert 'building.poi_tint.contrast' not in fields(model)
+
+
+@pytest.mark.parametrize('mode', ['poi', 'uniform', 'category'])
+def test_building_outline_is_global_in_each_coloring_mode(server, mode):
+    obj = selection('building', colorCategory='park')
+    model = write(server, obj, read(server, obj), 'building.color_mode', mode)
+    assert model['buildingCategory'] == 'park'
+    assert model['stylePath'] == ('buildings.category_colors.park' if mode == 'category' else 'buildings')
+    width = fields(model, 'appearance')['building.border_width']
+    assert (width['path'], width['unit'], width['low'], width['step']) == ('buildings.border_width', 'px', 0, .1)
+    before = deepcopy(server.backend.current_style_data()['buildings']['category_colors'])
+    model = write(server, obj, model, 'building.border', '#123456')
+    model = write(server, obj, model, 'building.border_width', 2.5)
+    assert preview_theme(server.backend.current_style_data())['building']['width'] == 2.5
+    model = write(server, obj, model, 'building.border_width', 0)
+    style = server.backend.current_style_data()
+    assert style['buildings']['border_width'] == 0
+    assert style['buildings']['category_colors'] == before
+    paint = preview_theme(style)['building']
+    assert (paint['border'], paint['width']) == ('#123456', 0)
 
 
 def test_poi_group_visibility_preserves_other_groups_and_can_reenable(server):
@@ -222,10 +242,12 @@ def test_inspector_cannot_edit_global_policy(server):
 
 def test_open_theme_draft_cannot_overwrite_inspector_edits(server):
     draft = server.dispatch('getThemeDraft', {})
+    edited = deepcopy(draft['data'])
+    edited['roads']['branch']['fill'] = '#778899'
     obj = selection('road', level='branch')
     write(server, obj, read(server, obj), 'road.fill', '#123456')
     with pytest.raises(RuntimeError, match='其他页面修改'):
-        server.dispatch('commitThemeDraft', {'theme': draft['theme'], 'data': draft['data'],
+        server.dispatch('commitThemeDraft', {'theme': draft['theme'], 'data': edited, 'baseline': draft['data'],
                        'documentEpoch': 0, 'settingsRevision': draft['settingsRevision']})
     assert road_theme(server.backend.current_style_data())['levels']['branch:ground']['fill'] == '#123456'
 
@@ -242,13 +264,13 @@ def test_undo_redo_restore_only_the_edited_style_path_and_pixel_width(server):
     before['name'] = server.backend.current_style_data()['name']  # Editing a preset creates a personal theme.
     model = write(server, obj, model, 'road.line_width', 2.5)
     assert model['canUndo']
-    model = history(server, obj, model, 'undoInspector')
+    model = history(server, obj, model, 'undoEdit')
     assert road_theme(server.backend.current_style_data())['levels']['branch:ground']['lineWidth'] == road_theme(before)['levels']['branch:ground']['lineWidth']
     assert fields(model)['road.fill']['value'] == '#123456'
-    model = history(server, obj, model, 'undoInspector')
+    model = history(server, obj, model, 'undoEdit')
     assert server.backend.current_style_data() == before
-    model = history(server, obj, model, 'redoInspector')
-    model = history(server, obj, model, 'redoInspector')
+    model = history(server, obj, model, 'redoEdit')
+    model = history(server, obj, model, 'redoEdit')
     assert fields(model)['road.line_width']['value'] == 2.5
     assert fields(model)['road.fill']['value'] == '#123456'
     assert not model['canRedo']
@@ -259,7 +281,7 @@ def test_history_cannot_overwrite_other_page_changes(server):
     write(server, obj, read(server, obj), 'road.fill', '#123456')
     server.backend.apply_style_override('road.level.main.fill', '#445566')
     with pytest.raises(RuntimeError, match='其他操作修改'):
-        history(server, obj, read(server, obj), 'undoInspector')
+        history(server, obj, read(server, obj), 'undoEdit')
     assert road_theme(server.backend.current_style_data())['levels']['main:ground']['fill'] == '#445566'
 
 
@@ -268,7 +290,7 @@ def test_undo_poi_visibility_and_profile_retains_png_state(server):
     before = server.backend.poi_visibility_snapshot()
     png = deepcopy(server.backend.get_poi_profile('normal_png'))
     model = write(server, obj, read(server, obj), 'visibility.icons', False)
-    model = history(server, obj, model, 'undoInspector')
+    model = history(server, obj, model, 'undoEdit')
     assert server.backend.poi_visibility_snapshot() == before
     assert not model['canUndo']
     assert server.backend.get_poi_profile('preview')['density_tier'] == 'standard'
@@ -281,11 +303,11 @@ def test_history_across_map_and_transit_contexts(server):
     before = server.transit_options()['line_label_size']
     write(server, road, read(server, road), 'road.fill', '#123456')
     write(server, line, read(server, line, 'transit'), 'view.line_label_size', 23, 'transit')
-    model = history(server, road, read(server, road), 'undoInspector')
+    model = history(server, road, read(server, road), 'undoEdit')
     assert server.transit_options()['line_label_size'] == before
-    model = history(server, road, model, 'undoInspector')
-    model = history(server, line, read(server, line, 'transit'), 'redoInspector', 'transit')
-    model = history(server, line, model, 'redoInspector', 'transit')
+    model = history(server, road, model, 'undoEdit')
+    model = history(server, line, read(server, line, 'transit'), 'redoEdit', 'transit')
+    model = history(server, line, model, 'redoEdit', 'transit')
     assert server.transit_options()['line_label_size'] == 23
 
 
@@ -294,14 +316,16 @@ def test_new_edit_after_external_change_invalidates_old_history(server):
     write(server, obj, read(server, obj), 'road.fill', '#123456')
     server.backend.apply_style_override('road.level.branch.fill', '#445566')
     model = write(server, obj, read(server, obj), 'road.border', '#778899')
-    model = history(server, obj, model, 'undoInspector')
+    model = history(server, obj, model, 'undoEdit')
     assert fields(model)['road.fill']['value'] == '#445566'
     assert not model['canUndo']
 
 
-def test_history_is_reset_when_the_document_epoch_changes(server):
-    obj = selection('road', level='branch')
-    write(server, obj, read(server, obj), 'road.fill', '#123456')
-    server._document_epoch = 1
-    model = server.dispatch('getObjectInspector', {'object': obj, 'context': 'map', 'documentEpoch': 1})
+def test_view_history_is_reset_when_the_document_epoch_changes(server):
+    obj = selection('transit_line', kind='metro')
+    model = write(server, obj, read(server, obj, 'transit'), 'view.line_label_size', 23, 'transit')
+    assert model['canUndo']
+    server._begin_document_replacement()
+    server.backend.document = object()
+    model = server.dispatch('getObjectInspector', {'object': obj, 'context': 'transit', 'documentEpoch': 1})
     assert not model['canUndo'] and not model['canRedo']

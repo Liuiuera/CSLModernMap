@@ -286,7 +286,8 @@ internal sealed partial class ThemeEditorDialog
             { if (!_building) _expanded["nav." + key] = item.IsExpanded; });
             void Child(string path, string title)
             {
-                var child = new NavigationViewItem { Content = title, Tag = path, Icon = SectionIcon(key), FontSize = 13 };
+                var icon = key == "buildings" ? BuildingCategoryIcons.Create(path[(path.LastIndexOf('.') + 1)..]) : SectionIcon(key);
+                var child = new NavigationViewItem { Content = title, Tag = path, Icon = icon, FontSize = 13 };
                 Name(child, title, "theme.nav." + path);
                 item.MenuItems.Add(child); _navItems[path] = child;
             }

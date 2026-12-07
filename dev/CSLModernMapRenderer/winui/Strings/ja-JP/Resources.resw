@@ -4778,5 +4778,6 @@ Esc  現在のタスクをキャンセル</value>
   <data name="Inspector_TransitDraft" xml:space="preserve"><value>交通図の下書き</value></data>
   <data name="BuildingInspector_CategoryStyle" xml:space="preserve"><value>選択中の分類 · {0}</value></data>
   <data name="BuildingInspector_GlobalStyle" xml:space="preserve"><value>建物のスタイル（全体）</value></data>
+  <data name="BuildingInspector_Outline" xml:space="preserve"><value>?????????</value></data>
   <data name="BuildingInspector_More" xml:space="preserve"><value>建物の詳細設定…</value></data>
 </root>
