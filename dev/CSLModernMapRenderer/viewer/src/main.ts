@@ -5,7 +5,7 @@ import './style.css';
 import {candidate_points, group_candidates, obstacle_score, placement_reason, rank_candidates,
   type Point, type Box, type Candidate, type Placed} from './transit-badge-layout.js';
 import { PreviewPerformance } from './performance';
-import {stationAnchors, stationFacilityOffset, stationIconOffset} from './poi-anchors';
+import {ridePoiFilter, ridePoiVisible, stationAnchors, stationFacilityOffset, stationIconOffset} from './poi-anchors';
 import { setUiAppearance } from './ui-appearance';
 import { SurfaceDistanceLayer, type SurfaceDistanceSpec } from './surface-distance-layer';
 import { AreaSurfaceLayer } from './area-surface-layer';
@@ -17,7 +17,7 @@ import {ArtworkView, type ArtworkDelivery, type ArtworkTool, type ArtworkObserve
 import { trafficColor as trafficColorExpression } from './traffic-paint';
 import {applyPreviewQuality, htmlPreviewQuality, previewTolerance, readPreviewQuality,
   type PreviewQuality} from './preview-quality';
-import type { Edge, Endpoint, NavigationPackage } from './routing/types';
+import type { Edge, Endpoint, NavigationPackage, RouteResult } from './routing/types';
 import './interface-style.css';
 
 // 单文件导出模式：整份场景（manifest + sources + 图片）已内联在
@@ -296,11 +296,19 @@ const navigation: NavigationControl = new NavigationControl(map,
   () => selectionMode || selectionStart !== null, dismissHint,
   navigationPlaceAt, {properties: navigationRoadStyle, width: navigationWidth, widthMeters: navigationWidthMeters}, preview3d);
 navigation.onNavigationOpened = () => postEvent('navigationOpened');
-let rideSegmentsOnly = false;
-navigation.onRideSegmentsOnlyChanged = active => {
-  if (active === rideSegmentsOnly) return;
-  rideSegmentsOnly = active;
+let rideRoute: RouteResult | null = null;
+let rideStopIds = new Set<string>(), rideLineIds = new Set<number>();
+let rideBuildingIds = new Set<string>();
+navigation.onRideSegmentsOnlyChanged = (route, stations) => {
+  if (route === rideRoute) return;
+  rideRoute = route;
+  const rides = route?.legs?.filter(leg => leg.mode === 'ride') ?? [];
+  rideStopIds = new Set(rides.flatMap(leg => leg.stopSequence!.map(stop => stop.stopId)));
+  rideLineIds = new Set(rides.map(leg => Number(leg.lineId)));
+  rideBuildingIds = new Set(Object.values(stations ?? {}).flatMap(station =>
+    station.platforms.some(id => rideStopIds.has(id)) ? station.buildingIds ?? [] : []));
   updateTransitNetworkFilters();
+  updatePoiFilters();
   labelLayoutKey = ''; scheduleLabels();
 };
 preview3d.onToggle = enabled => navigation.simulation.set3DEnabled(enabled);
@@ -592,7 +600,8 @@ function poiVisibilityFilter(): ExpressionSpecification {
   const ownGroup: ExpressionSpecification = ['in', ['coalesce', ['get', 'visibilityGroup'], ['get', 'poiGroup'],
     ['case', ['==', ['get', 'owner'], 'transit'], 'transit', 'ordinary']],
     ['literal', visibleGroups]];
-  return ['all', ownGroup, poiLineSelectionFilter(), ...['transit', 'facility', 'ordinary', 'area']
+  return ['all', ownGroup, poiLineSelectionFilter(), ...(rideRoute ? [ridePoiFilter(rideStopIds, rideLineIds, rideBuildingIds)] : []),
+    ...['transit', 'facility', 'ordinary', 'area']
     .filter(group => icons[group] === false)
     .map<ExpressionSpecification>(group => ['!', ['in', group, ['coalesce', ['get', 'visibilityGroups'], ['literal', []]]]])];
 }
@@ -639,9 +648,9 @@ function updateTransitNetworkFilters(): void {
     ['transit', lines], ['tv-line', lines], ['stations', stations],
     ['tv-station', ['!=', ['get', 'isInterchange'], true]], ['tv-station-interchange', ['==', ['get', 'isInterchange'], true]],
   ];
-  for (const [id, filter] of network) if (map.getLayer(id)) map.setFilter(id, rideSegmentsOnly ? alwaysFalseFilter() : filter);
+  for (const [id, filter] of network) if (map.getLayer(id)) map.setFilter(id, rideRoute ? alwaysFalseFilter() : filter);
   const lineGeometry: ExpressionSpecification = ['==', ['geometry-type'], 'LineString'];
-  const highlight: ExpressionSpecification = rideSegmentsOnly ? ['all', lineGeometry, ['!', ['has', 'lineColor']]]
+  const highlight: ExpressionSpecification = rideRoute ? ['all', lineGeometry, ['!', ['has', 'lineColor']]]
     : hidden.size ? ['all', lineGeometry, ['!', ['in', ['get', 'lineKind'], ['literal', [...hidden]]]]] : lineGeometry;
   for (const id of ['inspector-selection-line', 'search-selection-line']) if (map.getLayer(id)) map.setFilter(id, highlight);
 }
@@ -2112,7 +2121,7 @@ function layoutLabels(): void {
     reserve([p.x-r, p.y-r, p.x+r, p.y+r]); }
   const stationRadiusPx = stationRadius();
   const stationPoints: Point[] = [];
-  const showNetworkStations = overlay && !rideSegmentsOnly && contextOptions.stations !== false;
+  const showNetworkStations = overlay && !rideRoute && contextOptions.stations !== false;
   if (showNetworkStations) {
     for (const feature of transitStationDisplayFeatures) {
       const p = map.project(feature.geometry.coordinates as [number, number]);
@@ -2139,6 +2148,7 @@ function layoutLabels(): void {
     if (lineInspectionFocus && properties.owner !== 'transit') return false;
     if (properties.lineRelated === true
         && !(properties.servingLineIds ?? []).some((id: number) => selectedRoutes.has(Number(id)))) return false;
+    if (rideRoute && !ridePoiVisible(properties, rideStopIds, rideLineIds, rideBuildingIds)) return false;
     if ((properties.visibilityGroups ?? []).some((required: string) => iconGroups[required] === false)) return false;
     const id = String(properties.poiId ?? properties.featureId ?? f.id);
     if (labelSeen.has(id)) return false;
@@ -2204,7 +2214,7 @@ function layoutLabels(): void {
     applyLabelHalo(el, labelType, fontSize / baseSize);
   }
   const badge = token('transit').label ?? {};
-  if (overlay && !rideSegmentsOnly && (contextOptions.line_label_enabled ?? badge.enabled) !== false
+  if (overlay && !rideRoute && (contextOptions.line_label_enabled ?? badge.enabled) !== false
       && (contextOptions.layers ?? {}).lines !== false) {
     const metrics = transitBadgeMetrics();
     const {style: badgeStyle, size: badgeSize} = metrics;
@@ -2478,7 +2488,7 @@ async function loadScene(provider: ResourceProvider, requestedRevision: number,
     if (layer !== 'traffic') void setLayerVisibility(layer, visible).catch(warn);
   applyContextStyling();
   navigation.setScene(manifest.navigation?.schemaVersion === 1
-    ? () => provider.json(new URL(manifest.navigation!.url, manifestUrl)) as Promise<NavigationPackage> : null,
+    ? signal => provider.json(new URL(manifest.navigation!.url, manifestUrl), undefined, signal) as Promise<NavigationPackage> : null,
     Boolean(manifest.navigationRouteOmitted));
   if (changed && manifest.navigationRoute && !EMBEDDED) void navigation.restoreRoute(manifest.navigationRoute).catch(warn);
   if (changed && !artworkView.active) fitBounds();
@@ -2607,8 +2617,10 @@ async function loadScene(provider: ResourceProvider, requestedRevision: number,
   void Promise.allSettled(pending.values()).then(() => {
     if (!current()) return;
     presentationListener = () => {
-      if (current()) postEvent('scenePresentationReady', {...identity, performance: {
+      if (!current()) return;
+      postEvent('scenePresentationReady', {...identity, performance: {
         completion:'idle', presentationMs: performance.now() - applied, totalMs: performance.now() - trace.origin}});
+      window.setTimeout(() => { if (current()) navigation.prewarm(); }, 0);
     };
     map.once('idle', presentationListener); map.triggerRepaint();
   });

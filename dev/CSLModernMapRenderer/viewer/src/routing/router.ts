@@ -317,18 +317,21 @@ export class Router {
       const points = slice(this.data.geometries[edge.geometryRef], this.lengths.get(edge.geometryRef)!, from, to);
       const length = (traversal.toFraction-traversal.fromFraction)*edge.lengthM;
       const junction = previousEdge !== undefined && this.junctions.has(edge.fromNode);
+      const reversesEdge = previousEdge?.geometryRef === edge.geometryRef && previousEdge.reverse !== edge.reverse;
       let kind: Maneuver['kind'] = maneuvers.length ? 'continue' : 'depart';
-      if (junction && previousPoints.length > 1) {
+      if (reversesEdge) kind = 'uTurn';
+      else if (junction && previousPoints.length > 1) {
         const previousLengths = cumulative(previousPoints), previousLength = previousLengths.at(-1)!;
         const a = pointAt(previousPoints, previousLengths, Math.max(0, 1-15/Math.max(previousLength, 15)));
         const b = previousPoints.at(-1)!, c = pointAt(points, cumulative(points), Math.min(1, 15/Math.max(length, 15)));
         const cross = (b[0]-a[0])*(c[2]-b[2])-(b[2]-a[2])*(c[0]-b[0]);
         const dot = (b[0]-a[0])*(c[0]-b[0])+(b[2]-a[2])*(c[2]-b[2]);
         const angle = Math.atan2(cross, dot)*180/Math.PI;
-        if (Math.abs(angle) >= 30) kind = angle > 0 ? 'left' : 'right';
+        if (Math.abs(angle) >= 150) kind = 'uTurn';
+        else if (Math.abs(angle) >= 30) kind = angle > 0 ? 'left' : 'right';
       }
       const last = maneuvers.at(-1);
-      if (last && !junction) last.distanceM += length;
+      if (last && !junction && !reversesEdge) last.distanceM += length;
       else maneuvers.push({kind, roadName: edge.name, distanceM: length});
       for (const point of points) if (!geometry.length || distance(geometry.at(-1)!, point) > 1e-8) geometry.push(point);
       distanceM += length;

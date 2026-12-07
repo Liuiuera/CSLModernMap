@@ -538,6 +538,14 @@ def _feature(feature_id: str, geometry: dict, **properties: Any) -> dict:
             "geometry": geometry}
 
 
+def _poi_stop_members(item) -> dict:
+    if item.source.kind == "stop":
+        members = [ref[5:] for ref in item.derived_from if ref.startswith("stop:")]
+        if len(members) > 1:
+            return {"memberStopIds": members}
+    return {}
+
+
 def _polygon_geometry(points) -> dict | None:
     ring = [world_to_geo(point.x, point.z) for point in points]
     if len(ring) < 3:
@@ -1930,7 +1938,7 @@ class PreviewSceneCompiler:
                     nameSource=selected_name.source,
                     iconStatus=("orphan" if item.kind not in catalog_kinds
                                 else "pending"),
-                    geometryRole="poi"))
+                    geometryRole="poi", **_poi_stop_members(item)))
             # 交通视图标注沿用普通地图 POI 的名称和 drawName 协议，可见性由预览器单独控制。
             transit_view_kinds = set(getattr(transit_view_catalog, "kinds", ()))
             transit_visibility_cfg = {
@@ -1980,7 +1988,7 @@ class PreviewSceneCompiler:
                     owner="transit", nameSource=selected_name.source,
                     iconStatus=("orphan" if item.kind not in transit_view_kinds
                                 else "pending"),
-                    geometryRole="poi"))
+                    geometryRole="poi", **_poi_stop_members(item)))
             icon_colors, hidden_icon_keys = _compile_poi_atlas(
                 root, {**cfg, "_poi_mapping_override": options["style"].get("_poi_mapping_override")}, {p["properties"]["iconKey"] for p in (
                     pois + transit_view_pois)},
@@ -1989,14 +1997,19 @@ class PreviewSceneCompiler:
             suppressed = set(icon_diagnostics["hidden"])
             pois = [p for p in pois if p["properties"]["iconKey"] not in suppressed]
             transit_view_pois = [p for p in transit_view_pois if p["properties"]["iconKey"] not in suppressed]
+            station_buildings = {building.id for building in session.document.buildings
+                                 if str(building.role) == "TRANSIT_STATION"}
             for feature in pois + transit_view_pois:
                 props = feature["properties"]
                 # POI 独立携带游戏译名，离线裁剪或关闭建筑图层后仍可搜索分类。
                 if props["sourceKind"] == "building":
-                    building = building_names.buildings[int(props["sourceId"])]
+                    building_id = int(props["sourceId"])
+                    building = building_names.buildings[building_id]
                     props.update(categoryId=building.category_id,
                                  categoryName=building.category_name,
                                  categoryLocale=building.category_locale)
+                    if building_id in station_buildings:
+                        props["stationBuilding"] = True
                 if props.get("iconStatus") == "orphan":
                     icon_diagnostics["orphan"].append(props["poiId"])
                 else:
@@ -2171,12 +2184,15 @@ class _PreviewRequestHandler(BaseHTTPRequestHandler):
                 self.send_error(404)
                 return
             body = _json_bytes(payload)
-            self.send_response(200)
-            self.send_header("Content-Type", "application/json; charset=utf-8")
-            self.send_header("Content-Length", str(len(body)))
-            self.send_header("Cache-Control", "no-store")
-            self.end_headers()
-            self.wfile.write(body)
+            try:
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json; charset=utf-8")
+                self.send_header("Content-Length", str(len(body)))
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                self.wfile.write(body)
+            except ConnectionError:
+                pass  # 切换文档时 Viewer 会取消未完成的导航请求。
             return
         try:
             target = (Path(root) / Path(*relative)).resolve()

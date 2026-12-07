@@ -17,7 +17,7 @@ export type NavigationPackage = {
   graphRevision: string; costRevision: string; capturedAt: string;
   costModel?: {id: string; walkFactor?: number; boardingCost?: number; preferences?: Record<TransitPreference, TransitCost>};
   durationModel?: string;
-  stationObjects?: Record<string, {platforms: string[]}>;
+  stationObjects?: Record<string, {platforms: string[]; buildingIds?: string[]}>;
   transit?: Pick<NavigationPackage, 'nodes' | 'geometries' | 'edges' | 'costModel' | 'stationObjects'>;
   nodes: Record<string, XYZ>; geometries: Record<string, XYZ[]>; edges: Edge[];
   components: Record<string, string>; capabilities: Record<string, string>;
@@ -38,7 +38,7 @@ export type TransitLeg = {mode: 'walk' | 'ride'; name: string; fromStop?: string
   stopSequence?: TransitStop[]; walkKind?: 'access' | 'transfer' | 'egress' | 'walking-only';
   transfer?: {sameStation: boolean; walkingDistanceM: number; walkingSeconds: number; durationSeconds: number | null};
   fromStopRef?: TransitStop; toStopRef?: TransitStop};
-export type Maneuver = { kind: 'depart' | 'continue' | 'left' | 'right' | 'arrive';
+export type Maneuver = { kind: 'depart' | 'continue' | 'left' | 'right' | 'uTurn' | 'arrive';
   roadName: string; distanceM: number };
 export type RouteResult = {
   status: 'ok'; edgeIds: string[]; roadNames: string[]; geometry: XYZ[]; distanceM: number;

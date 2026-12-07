@@ -51,18 +51,18 @@ html[data-interface-style="macos"][data-ui-appearance="dark"] {
 }
 .preview-controls .navigation-station-line:focus-visible { outline-offset: -3px; }
 .preview-search input, .preview-search-results, .preview-search-status, .preview-layer-panel,
-.navigation-control .navigation-panel, .preview-transit-details, .preview-guide, .preview-style-panel, .navigation-route-popup .maplibregl-popup-content {
+.navigation-control .navigation-panel, .preview-transit-details, .preview-guide, .navigation-route-popup .maplibregl-popup-content {
   background: var(--map-panel); color: var(--map-ink); border: 1px solid var(--map-edge);
   border-radius: var(--map-panel-radius); box-shadow: var(--map-shadow);
   -webkit-backdrop-filter: var(--map-blur); backdrop-filter: var(--map-blur);
 }
 .preview-search input, .preview-search-option, .preview-layer-row,
 .preview-controls button, .preview-view-actions button, .preview-guide button,
-.navigation-control button, .navigation-endpoints, .navigation-place-results, .preview-style-settings select {
+.navigation-control button, .navigation-endpoints, .navigation-place-results {
   border-radius: var(--map-control-radius);
 }
 .preview-layers > button, .preview-view-actions > button, .navigation-control > button:first-child,
-.maplibregl-ctrl-group .preview-3d-toggle, .preview-style-settings > summary {
+.maplibregl-ctrl-group .preview-3d-toggle {
   background: var(--map-panel); border: 1px solid var(--map-edge); color: var(--map-ink);
   box-shadow: var(--map-shadow); border-radius: var(--map-control-radius);
   width: 40px; height: 40px; min-width: 40px; padding: 0;
@@ -83,13 +83,6 @@ html[data-interface-style="macos"][data-ui-appearance="dark"] {
   color: var(--map-ink); background: transparent; border: 0; border-radius: max(2px, calc(var(--map-control-radius) - 3px));
 }
 .preview-view-actions .preview-map-pill button:hover:not(:disabled) { background: var(--preview-hover); }
-.preview-style-settings { position: relative; width: max-content; }
-.preview-style-settings > summary { display: grid; place-items: center; cursor: pointer; box-sizing: border-box; list-style: none; }
-.preview-style-settings > summary::-webkit-details-marker { display: none; }
-.preview-style-settings > summary:hover { background: var(--preview-hover); }
-.preview-style-panel { position: absolute; right: calc(100% + 8px); bottom: 0; width: max-content; max-width: calc(100vw - 80px); padding: 12px; }
-.preview-style-panel label { display: block; margin-bottom: 6px; font-weight: 600; }
-.preview-style-panel select { font: inherit; width: 100%; min-width: 115px; min-height: 32px; background: var(--map-control-bg); color: var(--map-ink); border: 1px solid var(--map-edge); }
 .navigation-control .navigation-route-option { width: 100%; display: block; text-align: start; position: relative; padding: 10px 14px; }
 .navigation-control .navigation-route-card, .navigation-control .navigation-route-option { border-radius: var(--map-control-radius); }
 html[data-interface-style="macos"] :is(.navigation-route-option, .navigation-route-card) { border-color: transparent; background: var(--nav-hover); }
@@ -100,12 +93,9 @@ html[data-interface-style="winui"] .navigation-route-option[aria-pressed="true"]
 }
 @media (min-width: 681px) and (min-height: 450px) {
   .maplibregl-ctrl-bottom-right { top: 10px; bottom: auto; }
-  .preview-style-panel { top: 0; bottom: auto; }
 }
 @media (max-width: 680px) {
   .maplibregl-ctrl-bottom-right { top: 58px; bottom: auto; }
-  .preview-style-settings { order: -1; }
-  .preview-style-panel { top: 0; bottom: auto; }
   .preview-view-actions { margin-top: 0; }
   .preview-transit-details { width: min(340px, calc(100vw - 86px)); }
 }
@@ -114,14 +104,11 @@ html[data-interface-style="winui"] .navigation-route-option[aria-pressed="true"]
   .preview-transit-details { max-height: min(45vh, calc(100vh - 110px)); }
 }
 @media (pointer: coarse) {
-  .preview-style-settings > summary, .preview-view-actions > button, .preview-layers > button,
+  .preview-view-actions > button, .preview-layers > button,
   .navigation-control > button:first-child, .maplibregl-ctrl-group .preview-3d-toggle { width: 44px; height: 44px; }
   .preview-view-actions .preview-map-pill button { width: 44px; height: 44px; }
 }
 @media (prefers-reduced-transparency: reduce) {
   html[data-interface-style="macos"] { --map-blur: none; --map-panel: #fbfcf9; }
   html[data-interface-style="macos"][data-ui-appearance="dark"] { --map-panel: #282e38; }
-}
-@media (forced-colors: active) {
-  .preview-style-settings > summary, .preview-style-settings select { border-color: ButtonText; }
 }
