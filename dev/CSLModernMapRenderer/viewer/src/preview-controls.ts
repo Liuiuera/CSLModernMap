@@ -319,12 +319,12 @@ export class PreviewControls {
     if (restoreFocus) this.focusMap();
   }
 
-  setLayers(layers: Record<string, boolean>, available: Set<string>, enabled: boolean, settled = false, pending?: string[]): void {
+  setLayers(layers: Record<string, boolean>, available: Set<string>, enabled: boolean, settled = false, pending?: string[], locked: string[] = []): void {
     if (settled) this.pending.clear();
     if (pending) this.pending = new Set(pending);
     for (const [key, {input}] of this.checks) {
       input.parentElement!.hidden = !available.has(key) || !(key in layers);
-      input.checked = layers[key] !== false; input.disabled = !enabled || this.pending.has(key);
+      input.checked = layers[key] !== false; input.disabled = !enabled || this.pending.has(key) || locked.includes(key);
     }
     for (const {section} of this.sections) section.hidden = !section.querySelector(':scope > label:not([hidden])');
   }

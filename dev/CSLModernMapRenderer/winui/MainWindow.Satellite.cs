@@ -74,10 +74,11 @@ public sealed partial class MainWindow
             documentEpoch = epoch, maxTextureSize, rememberSatelliteSettings = true,
         });
         if (!Current()) return;
+        await RefreshSnapshotAsync();
+        if (!Current()) return;
         foreach (var item in result.GetProperty("mapLayers").EnumerateObject())
             SendViewer(LayerVisibilityCommand.Create(item.Name, item.Value.GetBoolean(), _sceneId, _revision));
         await RefreshLivePreviewAsync();
-        await RefreshSnapshotAsync();
     }
 
     private async Task<bool> ConfirmSatelliteRestoreAsync()

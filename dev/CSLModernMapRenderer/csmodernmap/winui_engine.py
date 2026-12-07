@@ -2566,6 +2566,8 @@ class EngineServer:
                 elif not enabled and not self._exit_satellite(params.get("restoreSatellite")):
                     return {"needsSatelliteExitChoice": True}
             elif key != "poi":
+                if key == "terrain" and enabled and backend.layer_visibility["satellite"]:
+                    raise ValueError("Terrain visibility is locked while satellite imagery is visible")
                 backend.set_layer_visibility(key, enabled)
             visibility = self._current_poi_visibility()
             if key == "poi":
