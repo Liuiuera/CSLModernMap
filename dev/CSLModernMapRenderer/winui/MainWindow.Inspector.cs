@@ -22,7 +22,14 @@ public sealed partial class MainWindow
 
     private void UpdateInspectorHeading()
     {
-        InspectorCategoryHeading.Text = UiLanguage.Text("Inspector_Category");
+        var building = _objectInspector is { } panel && ObjectInspectorPanel.IsBuildingModel(panel.Model) ? panel : null;
+        InspectorCategoryHeading.Text = building?.BuildingStyleTitle ?? UiLanguage.Text("Inspector_Category");
+        InspectorCategoryHeading.TextTrimming = building is null ? TextTrimming.None : TextTrimming.CharacterEllipsis;
+        InspectorCategoryHeading.MaxLines = building is null ? 0 : 2;
+        ToolTipService.SetToolTip(InspectorCategoryHeading, building?.BuildingStyleTitle);
+        InspectorCategoryIcon.Visibility = building is null ? Visibility.Visible : Visibility.Collapsed;
+        InspectorBuildingHistory.Content = building?.BuildingHistory;
+        InspectorBuildingHistory.Visibility = building is null ? Visibility.Collapsed : Visibility.Visible;
         InspectorScope.Text = "";
         InspectorTarget.Text = "";
         if (_snapshot.ValueKind == JsonValueKind.Object)
@@ -81,6 +88,7 @@ public sealed partial class MainWindow
         _objectInspector = null;
         _buildingList?.SelectBuilding(null);
         _buildingList?.ClearDetails();
+        SetBuildingInspectorHeader(null);
         InspectorFacts.Children.Clear();
         InspectorFacts.Children.Add(InspectorNote("Inspector_NoObject"));
         if (clearHighlight) SendViewer(new { type = "clearObjectSelection", sceneId = _sceneId, revision = _revision });
@@ -264,6 +272,8 @@ public sealed partial class MainWindow
         _inspectorSelection = _inspectorModel = null;
         _objectInspector = null;
         _buildingList?.ClearDetails();
+        SetBuildingInspectorHeader(null);
+        UpdateInspectorHeading();
         InspectorFacts.Children.Clear();
         InspectorFacts.Children.Add(InspectorNote("MainWindow_Inspector_ShowObjectInspectorAsync_49DC129433"));
         if (_artworkEditor is null) ClearLayerPanel(InspectorPanel);
@@ -324,6 +334,17 @@ public sealed partial class MainWindow
     {
         _buildingList?.ShowDetails(model, selection);
         InspectorFacts.Children.Clear();
+        void Clear() { if (selection.Equals(_inspectorSelection)) ClearInspectorObject(); }
+        void Locate() { if (selection.Equals(_inspectorSelection)) SendViewer(new { type = "locateObject", sceneId = _sceneId, revision = _revision }); }
+        if (ObjectInspectorPanel.IsBuildingModel(model))
+        {
+            SetBuildingInspectorHeader(ObjectInspectorPanel.CreateBuildingHeader(model, Clear, Locate));
+            var facts = ObjectInspectorPanel.CreateBuildingFacts(model);
+            InspectorFacts.Children.Add(facts);
+            if (facts.Children.Count == 0) InspectorFactsScroll.Visibility = Visibility.Collapsed;
+            return;
+        }
+        SetBuildingInspectorHeader(null);
         Expander? memberList = null;
         if (selection.TryGetProperty("members", out var members) && members.GetArrayLength() > 0)
         {
@@ -339,10 +360,19 @@ public sealed partial class MainWindow
             }
             memberList = ObjectInspectorPanel.Disclosure("building", UiLanguage.Text("BuildingList_Members"), children, members.GetArrayLength());
         }
-        InspectorFacts.Children.Add(ObjectInspectorPanel.CreateFacts(model,
-            () => { if (selection.Equals(_inspectorSelection)) ClearInspectorObject(); },
-            () => { if (selection.Equals(_inspectorSelection)) SendViewer(new { type = "locateObject", sceneId = _sceneId, revision = _revision }); },
-            memberList));
+        InspectorFacts.Children.Add(ObjectInspectorPanel.CreateFacts(model, Clear, Locate, memberList));
+    }
+
+    private void SetBuildingInspectorHeader(Grid? header)
+    {
+        var building = header is not null;
+        InspectorBorder.Style = (Style)Root.Resources[building ? "BuildingInspectorSurfaceStyle" : "InspectorSurfaceStyle"];
+        InspectorBuildingHeader.Content = header;
+        InspectorBuildingHeader.Visibility = building ? Visibility.Visible : Visibility.Collapsed;
+        InspectorObjectHeading.Visibility = InspectorObjectIcon.Visibility = InspectorClose.Visibility =
+            building ? Visibility.Collapsed : Visibility.Visible;
+        InspectorBuildingClose.Visibility = building ? Visibility.Visible : Visibility.Collapsed;
+        InspectorFactsScroll.Visibility = Visibility.Visible;
     }
 
     private void BindInspectorFields(JsonElement selection, JsonElement model, Func<bool> Current)
@@ -380,8 +410,14 @@ public sealed partial class MainWindow
             _layerWriteTail = operation.ContinueWith(_ => { }, TaskScheduler.Default);
             await operation;
             return result;
-        }, Current, section => _ = RunAsync(() => EditThemeAsync(section)), expansion);
-        panel.ModelChanged += updated => { _inspectorModel = updated; _inspectorCategory = updated.GetProperty("stylePath").GetString(); ShowInspectorFacts(selection, updated); };
+        }, Current, section => _ = RunAsync(() => EditThemeAsync(section, reveal: kind == "building")), expansion);
+        panel.ModelChanged += updated =>
+        {
+            _inspectorModel = updated;
+            _inspectorCategory = updated.GetProperty("stylePath").GetString();
+            ShowInspectorFacts(selection, updated);
+            if (kind == "building") UpdateInspectorHeading();
+        };
         panel.SetAvailable(_documentEnabled && context is "map" or "transit");
         _objectInspector = panel;
     }

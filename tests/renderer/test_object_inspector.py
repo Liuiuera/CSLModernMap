@@ -89,11 +89,15 @@ def test_independent_elevated_override_and_scoped_reset(server):
 
 
 def test_building_mode_reveals_relevant_controls(server):
-    obj = selection('building', category='hospital')
+    obj = selection('building', category='green', colorCategory='park', height_m=12.5, base_elevation_m=6.0)
     model = read(server, obj)
+    assert [(fact['kind'], fact['value']) for fact in model['summary']
+            if fact['kind'] in ('category', 'height', 'elevation')] == [
+        ('category', i18n.tr('building.category.park')), ('height', '12.5 m'), ('elevation', '6.0 m')]
     assert 'building.poi_tint.contrast' in fields(model, 'appearance')
     assert 'building.default' not in fields(model, 'appearance')
-    model = write(server, obj, model, 'building.color_mode', 'uniform')
+    model = server.dispatch('setField', {'object': obj, 'context': 'map', 'documentEpoch': 0,
+        'settingsRevision': model['settingsRevision'], 'key': 'building.color_mode', 'value': 'uniform'})
     assert 'building.default' in fields(model, 'appearance')
     assert 'building.poi_tint.contrast' not in fields(model)
 

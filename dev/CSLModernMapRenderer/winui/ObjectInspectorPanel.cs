@@ -21,6 +21,13 @@ internal sealed class ObjectInspectorPanel : StackPanel
     private int _renderGeneration;
     internal event Action<JsonElement>? ModelChanged;
     internal JsonElement Model => _model;
+    private bool IsBuilding => IsBuildingModel(_model);
+    private bool HasBuildingCategoryStyle => _model.GetProperty("stylePath").GetString() is { } path &&
+        path.StartsWith("buildings.category_colors.", StringComparison.Ordinal) && path != "buildings.category_colors.unclassified";
+    internal StackPanel BuildingHistory { get; } = new() { Orientation = Orientation.Horizontal, Spacing = 2 };
+    internal string BuildingStyleTitle => HasBuildingCategoryStyle
+        ? UiLanguage.Format("BuildingInspector_CategoryStyle", BuildingCategory(_model))
+        : UiLanguage.Text("BuildingInspector_GlobalStyle");
 
     internal ObjectInspectorPanel(JsonElement model,
         Func<string, string, object?, string, Task<JsonElement>> write,
@@ -63,17 +70,28 @@ internal sealed class ObjectInspectorPanel : StackPanel
         _syncing = true;
         try
         {
-            Children.Clear(); _editors.Clear();
-            var history = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-            foreach (var (key, label, property) in new[] { ("undoEdit", UiLanguage.Text("ObjectInspectorPanel_Render_926A50B98E"), "canUndo"), ("redoEdit", UiLanguage.Text("ObjectInspectorPanel_Render_03717B6F10"), "canRedo") })
+            Children.Clear(); _editors.Clear(); BuildingHistory.Children.Clear();
+            var history = IsBuilding ? BuildingHistory : new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+            foreach (var (key, label, property, icon) in new[]
+            {
+                ("undoEdit", UiLanguage.Text("ObjectInspectorPanel_Render_926A50B98E"), "canUndo", "arrow-back-up"),
+                ("redoEdit", UiLanguage.Text("ObjectInspectorPanel_Render_03717B6F10"), "canRedo", "arrow-forward-up"),
+            })
             {
                 var available = _model.TryGetProperty(property, out var can) && can.GetBoolean();
-                var button = new Button { Content = label, Tag = available, IsEnabled = available };
+                var button = IsBuilding ? IconButton(icon, label, "inspector.building." + key) : new Button { Content = label };
+                button.Tag = available;
+                button.IsEnabled = available;
                 button.Click += async (_, _) => await CommitAsync(key, "", null);
                 _editors.Add(button); history.Children.Add(button);
             }
-            Children.Add(history);
-            Status(""); Children.Add(_status);
+            Status("");
+            if (IsBuilding)
+            {
+                RenderBuildingStyle();
+                return;
+            }
+            Children.Add(history); Children.Add(_status);
             foreach (var section in _model.GetProperty("sections").EnumerateArray())
             {
                 var key = section.GetProperty("key").GetString()!;
@@ -108,6 +126,31 @@ internal sealed class ObjectInspectorPanel : StackPanel
             }
         }
         finally { _syncing = false; }
+    }
+
+    private void RenderBuildingStyle()
+    {
+        var sectionKey = HasBuildingCategoryStyle ? "building_category" : "appearance";
+        var section = _model.GetProperty("sections").EnumerateArray().First(item => item.GetProperty("key").GetString() == sectionKey);
+        foreach (var field in section.GetProperty("fields").EnumerateArray())
+            AddField(this, field, showScope: false, compact: true);
+
+        var more = new Button
+        {
+            Content = new TextBlock { Text = UiLanguage.Text("BuildingInspector_More"), TextWrapping = TextWrapping.Wrap },
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            HorizontalContentAlignment = HorizontalAlignment.Left,
+        };
+        AutomationProperties.SetName(more, UiLanguage.Text("BuildingInspector_More"));
+        AutomationProperties.SetAutomationId(more, "inspector.building.more");
+        ToolTipService.SetToolTip(more, UiLanguage.Text("ObjectInspectorPanel_Render_33A982C362"));
+        more.Click += (_, _) =>
+        {
+            if (_current()) _openTheme(HasBuildingCategoryStyle ? _model.GetProperty("stylePath").GetString()! : "buildings");
+        };
+        _editors.Add(more);
+        Children.Add(more);
+        Children.Add(_status);
     }
 
     private void AddSection(string key, string label, UIElement body, bool expanded, string? qualifier)
@@ -175,6 +218,57 @@ internal sealed class ObjectInspectorPanel : StackPanel
         Grid.SetColumn(value, 1);
         row.Children.Add(value);
         return row;
+    }
+
+    internal static bool IsBuildingModel(JsonElement model) => model.GetProperty("objectType").GetString() == "building";
+
+    private static string? BuildingCategory(JsonElement model) => model.GetProperty("summary").EnumerateArray()
+        .Where(fact => fact.GetProperty("kind").GetString() == "category")
+        .Select(fact => fact.GetProperty("value").GetString()).FirstOrDefault();
+
+    internal static Button IconButton(string icon, string label, string id)
+    {
+        var glyph = (FontIcon)RibbonIcons.Named(icon);
+        glyph.FontSize = 16;
+        var button = new Button { Content = glyph, Width = 28, Height = 28, MinWidth = 0, MinHeight = 0,
+            Padding = new Thickness(0), Style = (Style)Application.Current.Resources["SubtleButtonStyle"] };
+        ToolTipService.SetToolTip(button, label);
+        AutomationProperties.SetName(button, label);
+        AutomationProperties.SetAutomationId(button, id);
+        return button;
+    }
+
+    internal static Grid CreateBuildingHeader(JsonElement model, Action clearObject, Action locateObject)
+    {
+        var header = new Grid { ColumnSpacing = 4 };
+        header.ColumnDefinitions.Add(new ColumnDefinition());
+        header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        var identity = new StackPanel { Spacing = 2 };
+        var title = new TextBlock { Text = model.GetProperty("title").GetString(), FontSize = 17,
+            FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap,
+            MaxLines = 2, TextTrimming = TextTrimming.CharacterEllipsis, IsTextSelectionEnabled = true };
+        ToolTipService.SetToolTip(title, title.Text);
+        identity.Children.Add(title);
+        identity.Children.Add(Caption(BuildingCategory(model) ?? model.GetProperty("typeLabel").GetString()!));
+        header.Children.Add(identity);
+
+        var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2, VerticalAlignment = VerticalAlignment.Top };
+        var locate = IconButton("focus-2", UiLanguage.Text("ObjectInspectorPanel_Render_EEF4D23EB3"), "inspector.building.locate");
+        var clear = IconButton("x", UiLanguage.Text("ObjectInspectorPanel_Render_74966E20DF"), "inspector.building.clear");
+        locate.Click += (_, _) => locateObject();
+        clear.Click += (_, _) => clearObject();
+        actions.Children.Add(locate); actions.Children.Add(clear);
+        Grid.SetColumn(actions, 1); header.Children.Add(actions);
+        return header;
+    }
+
+    internal static StackPanel CreateBuildingFacts(JsonElement model)
+    {
+        var facts = new StackPanel { Spacing = 3 };
+        foreach (var fact in model.GetProperty("summary").EnumerateArray())
+            if (fact.GetProperty("kind").GetString() is "height" or "elevation")
+                facts.Children.Add(FactRow(fact.GetProperty("label").GetString()!, Note(fact.GetProperty("value").GetString()!)));
+        return facts;
     }
 
     internal static StackPanel CreateFacts(JsonElement model, Action clearObject, Action locateObject, Expander? members = null)
@@ -262,14 +356,14 @@ internal sealed class ObjectInspectorPanel : StackPanel
         finally { _busy = false; if (_current()) SetAvailable(_available); }
     }
 
-    private void AddField(StackPanel body, JsonElement field, bool showScope)
+    private void AddField(StackPanel body, JsonElement field, bool showScope, bool compact = false)
     {
         var generation = _renderGeneration;
         var key = field.GetProperty("key").GetString()!;
         var row = new ThemeFieldRow(field, field.GetProperty("value"), key, field.GetProperty("label").GetString()!,
             () => generation == _renderGeneration && _available && !_syncing && !_busy && _current(),
             value => CommitAsync("setField", key, value), fonts: _model.GetProperty("fonts"),
-            slider: field.TryGetProperty("unit", out var unit) && unit.GetString() == "%", showScope: showScope);
+            slider: !compact && field.TryGetProperty("unit", out var unit) && unit.GetString() == "%", showScope: showScope);
         row.Tag = field.GetProperty("enabled").GetBoolean();
         row.IsEnabled = row.Tag is true;
         _editors.Add(row); body.Children.Add(row);

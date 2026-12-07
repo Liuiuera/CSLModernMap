@@ -4776,4 +4776,7 @@ Shaotang Shaoxiancao Codex</value>
   <data name="Inspector_PersonalTheme" xml:space="preserve"><value>Thème personnel</value></data>
   <data name="Inspector_CityDraft" xml:space="preserve"><value>Brouillon de ville</value></data>
   <data name="Inspector_TransitDraft" xml:space="preserve"><value>Brouillon de transport</value></data>
+  <data name="BuildingInspector_CategoryStyle" xml:space="preserve"><value>Catégorie actuelle · {0}</value></data>
+  <data name="BuildingInspector_GlobalStyle" xml:space="preserve"><value>Style des bâtiments (global)</value></data>
+  <data name="BuildingInspector_More" xml:space="preserve"><value>Autres réglages des bâtiments…</value></data>
 </root>

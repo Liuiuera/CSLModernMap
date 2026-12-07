@@ -232,8 +232,8 @@ def describe(backend, frame, context='map', options=None, *, style_data=None):
         fact('colorSource', i18n.tr('ui.object_inspector.describe.dcbc3f5adb'), value=i18n.tr(source))
         fact('poiColor', i18n.tr('ui.object_inspector.describe.4ff1d894c3'), value=display_color(color))
         category_fact('ui.object_inspector.describe.72c55cb5e7')
-        fact('height_m', i18n.tr('building.height'), 'm')
-        fact('base_elevation_m', i18n.tr('building.base_elevation'), 'm')
+        fact('height_m', i18n.tr('building.height'), 'm', kind='height')
+        fact('base_elevation_m', i18n.tr('building.base_elevation'), 'm', kind='elevation')
         if props.get('groupMemberCount'):
             fact('groupMemberCount', i18n.tr('ui.object_inspector.describe.1d4da9cc30'))
         group = section('appearance', i18n.tr('ui.object_inspector.describe.2b42dd52ee'), i18n.tr('ui.object_inspector.describe.1712bbea62'))

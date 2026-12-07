@@ -4851,4 +4851,7 @@ Do you want to save your current changes?</value></data>
   <data name="Inspector_PersonalTheme" xml:space="preserve"><value>Personal theme</value></data>
   <data name="Inspector_CityDraft" xml:space="preserve"><value>City draft</value></data>
   <data name="Inspector_TransitDraft" xml:space="preserve"><value>Transit draft</value></data>
+  <data name="BuildingInspector_CategoryStyle" xml:space="preserve"><value>Current category · {0}</value></data>
+  <data name="BuildingInspector_GlobalStyle" xml:space="preserve"><value>Building style (global)</value></data>
+  <data name="BuildingInspector_More" xml:space="preserve"><value>More building settings…</value></data>
 </root>

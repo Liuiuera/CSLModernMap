@@ -4776,4 +4776,7 @@ Stadtkarten, ÖPNV-Karten und Metropläne.
   <data name="Inspector_PersonalTheme" xml:space="preserve"><value>Persönliches Design</value></data>
   <data name="Inspector_CityDraft" xml:space="preserve"><value>Stadtentwurf</value></data>
   <data name="Inspector_TransitDraft" xml:space="preserve"><value>Verkehrsentwurf</value></data>
+  <data name="BuildingInspector_CategoryStyle" xml:space="preserve"><value>Aktuelle Kategorie · {0}</value></data>
+  <data name="BuildingInspector_GlobalStyle" xml:space="preserve"><value>Gebäudestil (global)</value></data>
+  <data name="BuildingInspector_More" xml:space="preserve"><value>Weitere Gebäudeeinstellungen…</value></data>
 </root>

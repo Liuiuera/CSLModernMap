@@ -4776,4 +4776,7 @@ Mapy miast, mapy transportu publicznego i schematy metra.
   <data name="Inspector_PersonalTheme" xml:space="preserve"><value>Motyw osobisty</value></data>
   <data name="Inspector_CityDraft" xml:space="preserve"><value>Szkic miasta</value></data>
   <data name="Inspector_TransitDraft" xml:space="preserve"><value>Szkic transportu</value></data>
+  <data name="BuildingInspector_CategoryStyle" xml:space="preserve"><value>Bieżąca kategoria · {0}</value></data>
+  <data name="BuildingInspector_GlobalStyle" xml:space="preserve"><value>Styl budynków (globalny)</value></data>
+  <data name="BuildingInspector_More" xml:space="preserve"><value>Więcej ustawień budynków…</value></data>
 </root>

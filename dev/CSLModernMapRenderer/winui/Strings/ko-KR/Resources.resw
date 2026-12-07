@@ -4776,4 +4776,7 @@ Esc  현재 작업 취소</value>
   <data name="Inspector_PersonalTheme" xml:space="preserve"><value>개인 테마</value></data>
   <data name="Inspector_CityDraft" xml:space="preserve"><value>도시 초안</value></data>
   <data name="Inspector_TransitDraft" xml:space="preserve"><value>교통 지도 초안</value></data>
+  <data name="BuildingInspector_CategoryStyle" xml:space="preserve"><value>현재 분류 · {0}</value></data>
+  <data name="BuildingInspector_GlobalStyle" xml:space="preserve"><value>건물 스타일(전체)</value></data>
+  <data name="BuildingInspector_More" xml:space="preserve"><value>건물 추가 설정…</value></data>
 </root>

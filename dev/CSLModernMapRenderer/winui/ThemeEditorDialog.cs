@@ -80,7 +80,7 @@ internal sealed partial class ThemeEditorDialog : IDisposable
     }
 
     public void Activate() => _window?.Activate();
-    public void FocusSection(string section) => SelectSection(section);
+    public void FocusSection(string section, bool reveal = false) => SelectSection(section, reveal);
     public Task<bool> RequestCloseAsync() => _window is not null ? _window.RequestCloseAsync() : ConfirmLeaveAsync();
     public async Task<bool> ShowAsync()
     {
@@ -107,10 +107,12 @@ internal sealed partial class ThemeEditorDialog : IDisposable
         UpdateStatus();
         return _errors.Count == 0;
     }
-    private void SelectSection(string key)
+    private void SelectSection(string key, bool reveal = false)
     {
-        if (_invalidated || _busy || _building || key == CurrentStylePath) return;
-        if (SelectPath(key, objectPick: false, clearSearch: false)) SchedulePreview();
+        if (_invalidated || _busy || _building || (!reveal && key == CurrentStylePath)) return;
+        if (!SelectPath(key, objectPick: false, clearSearch: reveal)) return;
+        if (reveal) _fieldsScroll.ChangeView(null, 0, null, true);
+        SchedulePreview();
     }
     private void Change(string[] path, JsonNode? updated)
     {

@@ -4794,4 +4794,7 @@ Esc  取消目前工作</value>
   <data name="Inspector_PersonalTheme" xml:space="preserve"><value>個人主題</value></data>
   <data name="Inspector_CityDraft" xml:space="preserve"><value>城市草稿</value></data>
   <data name="Inspector_TransitDraft" xml:space="preserve"><value>交通草稿</value></data>
+  <data name="BuildingInspector_CategoryStyle" xml:space="preserve"><value>目前分類 · {0}</value></data>
+  <data name="BuildingInspector_GlobalStyle" xml:space="preserve"><value>建築樣式（全域）</value></data>
+  <data name="BuildingInspector_More" xml:space="preserve"><value>更多建築設定…</value></data>
 </root>

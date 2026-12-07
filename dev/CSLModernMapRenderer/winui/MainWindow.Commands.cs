@@ -501,6 +501,10 @@ public sealed partial class MainWindow
         InspectorObjectIcon.Content = RibbonIcons.Named("focus-2");
         InspectorCategoryIcon.Content = RibbonIcons.Named("stack-2");
         InspectorClose.Click += (_, _) => { _inspectorOpen = false; UpdateScaleAndLayout(); };
+        var buildingClose = ObjectInspectorPanel.IconButton("layout-sidebar-right-collapse",
+            UiLanguage.Text("Sidebar_HideInspector"), "inspector.building.hide");
+        buildingClose.Click += (_, _) => { _inspectorOpen = false; UpdateScaleAndLayout(); };
+        InspectorBuildingClose.Content = buildingClose;
         InspectorToggle.Click += (_, _) => { _inspectorOpen = !_inspectorOpen; UpdateScaleAndLayout(); };
         SettingsToggle.Click += (_, _) => { _settingsOpen = !_settingsOpen; UpdateScaleAndLayout(); };
         var mapActions = new (string Id, string Label, IconElement Icon, Func<Task> Run, VirtualKey? Shortcut)[]

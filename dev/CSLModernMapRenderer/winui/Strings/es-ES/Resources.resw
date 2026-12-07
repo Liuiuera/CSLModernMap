@@ -4776,4 +4776,7 @@ Mapa de la ciudad, mapa de transporte público y esquema de metro.
   <data name="Inspector_PersonalTheme" xml:space="preserve"><value>Tema personal</value></data>
   <data name="Inspector_CityDraft" xml:space="preserve"><value>Borrador de ciudad</value></data>
   <data name="Inspector_TransitDraft" xml:space="preserve"><value>Borrador de transporte</value></data>
+  <data name="BuildingInspector_CategoryStyle" xml:space="preserve"><value>Categoría actual · {0}</value></data>
+  <data name="BuildingInspector_GlobalStyle" xml:space="preserve"><value>Estilo de edificios (global)</value></data>
+  <data name="BuildingInspector_More" xml:space="preserve"><value>Más ajustes de edificios…</value></data>
 </root>

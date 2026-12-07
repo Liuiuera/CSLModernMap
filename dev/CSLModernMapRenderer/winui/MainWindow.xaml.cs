@@ -151,7 +151,7 @@ public sealed partial class MainWindow : Window
         InspectorBorder.Visibility = _immersive || _context == "metro" || !_inspectorOpen ? Visibility.Collapsed : Visibility.Visible;
         SettingsColumn.Width = new GridLength(!_immersive && _settingsOpen ? _cityArtwork ? 224 : Root.ActualWidth < 850 ? 240 : 290 : 0);
         SettingsBorder.Visibility = !_immersive && _settingsOpen ? Visibility.Visible : Visibility.Collapsed;
-        InspectorClose.Visibility = compact ? Visibility.Visible : Visibility.Collapsed;
+        InspectorCloseSlot.Visibility = compact ? Visibility.Visible : Visibility.Collapsed;
         InspectorToggle.Visibility = _context != "metro" ? Visibility.Visible : Visibility.Collapsed;
         UpdateSidebarToggle(SettingsToggle, _settingsOpen, "left", "Settings");
         UpdateSidebarToggle(InspectorToggle, _inspectorOpen, "right", "Inspector");
@@ -720,9 +720,9 @@ public sealed partial class MainWindow : Window
 
     private Task EditThemeAsync() => EditThemeAsync(null);
 
-    private Task EditThemeAsync(string? section) => OpenThemeEditorAsync(section, false);
+    private Task EditThemeAsync(string? section, bool reveal = false) => OpenThemeEditorAsync(section, false, reveal);
 
-    private async Task OpenThemeEditorAsync(string? section, bool create)
+    private async Task OpenThemeEditorAsync(string? section, bool create, bool reveal = false)
     {
         if (_artworkEditor is { } embedded)
         {
@@ -732,7 +732,7 @@ public sealed partial class MainWindow : Window
             _settingsOpen = _inspectorOpen = true;
             Ribbon.SelectedTab = _artworkTab; ShowArtworkProperties(); UpdateScaleAndLayout(); return;
         }
-        if (_themeEditor is { } existing) { if (section is not null) existing.FocusSection(section); existing.Activate(); if (create) await existing.NewAsync(); return; }
+        if (_themeEditor is { } existing) { if (section is not null) existing.FocusSection(section, reveal); existing.Activate(); if (create) await existing.NewAsync(); return; }
         if (!_openingEditors.Add("theme")) return;
         try
         {
@@ -745,7 +745,7 @@ public sealed partial class MainWindow : Window
         }
         if (_closing || _allowMainClose) return;
         var editor = new ThemeEditorDialog(this, _engine, Root.XamlRoot, draft);
-        if (section is not null) editor.FocusSection(section);
+        if (section is not null) editor.FocusSection(section, reveal);
         _themeEditor = editor;
         editor.StateChanged += (_, _) => UpdateThemeGalleryCommands();
         try
