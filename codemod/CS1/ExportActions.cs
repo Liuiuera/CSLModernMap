@@ -270,7 +270,7 @@ namespace CSLModernMap.UI
             {
                 if (!SameCity()) return;
                 string warning = null;
-                if (!status.HasValue || status == PackageStatus.Missing)
+                if (openViewer && (!status.HasValue || status == PackageStatus.Missing))
                 {
                     warning = Translations.Translate("VIEWER_EXPORT_WARNING");
                     if (!status.HasValue) warning += "\n" + _rendererStatusMessage;
@@ -297,6 +297,12 @@ namespace CSLModernMap.UI
 
                 if (!ShowChoice("VIEWER_INSTALL_UPDATE", "VIEWER_INSTALL_DONE", "YES", Recheck, "NO", Recheck))
                     Recheck();
+            }
+
+            if (!openViewer)
+            {
+                ContinueExport(null);
+                return;
             }
 
             PackageStatus? installed = RefreshRendererStatus();
