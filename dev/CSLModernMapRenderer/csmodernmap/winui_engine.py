@@ -337,14 +337,20 @@ class EngineServer:
             session.expected["terrain"] = False
         self._satellite_session = session
 
-    def _exit_satellite(self, restore: bool | None) -> bool:
+    def _exit_satellite(self, restore: bool | None, theme: str | None = None) -> bool:
         if restore is not None and not isinstance(restore, bool):
             raise ValueError("restoreSatellite must be a boolean or null")
+        if theme is not None and not isinstance(theme, str):
+            raise ValueError("exitTheme must be a theme name or null")
         changes = self._satellite_session.restore_values() if self._satellite_session else {}
+        if theme is not None:
+            changes.pop("theme", None)
         if changes and restore is None:
             return False
-        if restore:
-            self.backend.apply_satellite_display_settings(changes)
+        settings = changes if restore else {}
+        if theme is not None:
+            settings["theme"] = theme
+        self.backend.apply_satellite_display_settings(settings)
         self.backend.set_layer_visibility("satellite", False)
         self._satellite_session = None
         return True
@@ -2724,7 +2730,7 @@ class EngineServer:
             if key == "satellite":
                 if enabled and not backend.layer_visibility[key]:
                     self._enter_satellite(params.get("maxTextureSize"), params.get("rememberSatelliteSettings") is True)
-                elif not enabled and not self._exit_satellite(params.get("restoreSatellite")):
+                elif not enabled and not self._exit_satellite(params.get("restoreSatellite"), params.get("exitTheme")):
                     return {"needsSatelliteExitChoice": True}
             elif key != "poi":
                 if key == "terrain" and enabled and backend.layer_visibility["satellite"]:

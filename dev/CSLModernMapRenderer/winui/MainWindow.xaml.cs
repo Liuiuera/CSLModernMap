@@ -845,6 +845,7 @@ public sealed partial class MainWindow : Window
     private async Task SetMapThemeAsync(string theme)
     {
         if (_artworkEditor is { } embedded) { await embedded.SelectThemeByIdAsync(theme); return; }
+        var generation = _documentGeneration;
         var previousTheme = _snapshot.GetProperty("theme").GetString();
         if (_themeEditor is { } editor && !await editor.RequestCloseAsync())
         {
@@ -862,6 +863,22 @@ public sealed partial class MainWindow : Window
         {
             await ShowSatelliteGuidanceAsync(selectingTheme: true);
             return;
+        }
+        if (theme != previousTheme && theme != "satellite" && _context == "map" &&
+            (SatelliteVisible || _layerIntents.ContainsKey("satellite")))
+        {
+            bool Current() => !_closing && generation == _documentGeneration && _context == "map";
+            await FlushLayerWritesAsync();
+            if (!Current()) return;
+            if (SatelliteVisible)
+            {
+                await QueueLayerActionAsync(async () =>
+                {
+                    await SetLayerVisibleAsync("satellite", false, exitTheme: theme);
+                    if (Current()) await ShowThemeUpdateAsync();
+                }, Current);
+                return;
+            }
         }
         await _engine.RequestAsync("setTheme", new { theme });
         await RefreshLivePreviewAsync();

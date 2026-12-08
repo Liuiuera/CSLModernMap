@@ -165,7 +165,7 @@ public sealed partial class MainWindow
         async Task Write()
         {
             // 防抖只取消等待时间；已经提交的写入按顺序完成。
-            await previous.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+            await previous.ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext | ConfigureAwaitOptions.SuppressThrowing);
             var edits = _pendingContextWrites.ToArray();
             if (edits.Length == 0 || _closing) return;
             var generation = _documentGeneration;

@@ -4488,6 +4488,7 @@ Shaotang Shaoxiancao Codex</value>
   <data name="SatelliteGuidance_Body" xml:space="preserve"><value>При включении спутниковых снимков слой рельефа отключается. Тема «Спутник: тёплые тона» выделяет дороги, значки и текст.</value></data>
   <data name="SatelliteGuidance_ExitTitle" xml:space="preserve"><value>Отключить спутниковые снимки?</value></data>
   <data name="SatelliteGuidance_ExitBody" xml:space="preserve"><value>Восстановить слои и тему, которые изменились автоматически при включении снимков? Ручные изменения сохранятся.</value></data>
+  <data name="SatelliteGuidance_ExitThemeBody" xml:space="preserve"><value>Спутниковые снимки будут отключены, и будет применена выбранная тема. Восстановить слои, которые изменились автоматически при включении снимков? Изменения слоёв, внесённые вручную, сохранятся.</value></data>
   <data name="SatelliteGuidance_RestoreLayers" xml:space="preserve"><value>Восстановить прежние слои</value></data>
   <data name="SatelliteGuidance_KeepLayers" xml:space="preserve"><value>Оставить текущие слои</value></data>
   <data name="SatelliteGuidance_Apply" xml:space="preserve"><value>Применить рекомендации</value></data>

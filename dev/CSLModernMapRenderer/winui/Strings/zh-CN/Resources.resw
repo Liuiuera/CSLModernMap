@@ -4545,6 +4545,7 @@ Esc  取消当前任务</value>
   <data name="SatelliteGuidance_Body" xml:space="preserve"><value>开启卫星影像会自动关闭地形图层。推荐搭配卫星暖色主题，突出道路、图标和文字。</value></data>
   <data name="SatelliteGuidance_ExitTitle" xml:space="preserve"><value>关闭卫星影像？</value></data>
   <data name="SatelliteGuidance_ExitBody" xml:space="preserve"><value>要恢复开启影像时自动调整的图层和主题吗？你手动修改过的设置会保留。</value></data>
+  <data name="SatelliteGuidance_ExitThemeBody" xml:space="preserve"><value>将关闭卫星影像并切换到所选主题。要恢复开启影像时自动调整的图层吗？你手动修改过的图层会保留。</value></data>
   <data name="SatelliteGuidance_RestoreLayers" xml:space="preserve"><value>恢复进入前的图层</value></data>
   <data name="SatelliteGuidance_KeepLayers" xml:space="preserve"><value>保留当前图层</value></data>
   <data name="SatelliteGuidance_Apply" xml:space="preserve"><value>应用推荐设置</value></data>

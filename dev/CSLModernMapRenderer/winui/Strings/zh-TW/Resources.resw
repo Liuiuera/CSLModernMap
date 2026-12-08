@@ -4497,6 +4497,7 @@ Esc  取消目前工作</value>
   <data name="SatelliteGuidance_Body" xml:space="preserve"><value>開啟衛星影像時會自動關閉地形圖層。建議搭配衛星暖色主題，突顯道路、圖示和文字。</value></data>
   <data name="SatelliteGuidance_ExitTitle" xml:space="preserve"><value>關閉衛星影像？</value></data>
   <data name="SatelliteGuidance_ExitBody" xml:space="preserve"><value>要還原開啟影像時自動調整的圖層和主題嗎？你手動變更的設定會保留。</value></data>
+  <data name="SatelliteGuidance_ExitThemeBody" xml:space="preserve"><value>將關閉衛星影像並切換至所選主題。要還原開啟影像時自動調整的圖層嗎？你手動變更的圖層會保留。</value></data>
   <data name="SatelliteGuidance_RestoreLayers" xml:space="preserve"><value>還原開啟前的圖層</value></data>
   <data name="SatelliteGuidance_KeepLayers" xml:space="preserve"><value>保留目前圖層</value></data>
   <data name="SatelliteGuidance_Apply" xml:space="preserve"><value>套用建議設定</value></data>

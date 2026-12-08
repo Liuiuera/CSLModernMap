@@ -4488,6 +4488,7 @@ Stadtkarten, ÖPNV-Karten und Metropläne.
   <data name="SatelliteGuidance_Body" xml:space="preserve"><value>Beim Einschalten der Satellitenbilder wird die Geländeebene ausgeblendet. Das Thema „Satellit Warm“ hebt Straßen, Symbole und Text hervor.</value></data>
   <data name="SatelliteGuidance_ExitTitle" xml:space="preserve"><value>Satellitenbilder ausschalten?</value></data>
   <data name="SatelliteGuidance_ExitBody" xml:space="preserve"><value>Sollen die beim Einschalten automatisch geänderten Ebenen und das Design wiederhergestellt werden? Manuelle Änderungen bleiben erhalten.</value></data>
+  <data name="SatelliteGuidance_ExitThemeBody" xml:space="preserve"><value>Die Satellitenbilder werden deaktiviert und das gewählte Design wird angewendet. Sollen die beim Einschalten automatisch geänderten Ebenen wiederhergestellt werden? Manuelle Änderungen an Ebenen bleiben erhalten.</value></data>
   <data name="SatelliteGuidance_RestoreLayers" xml:space="preserve"><value>Vorherige Ebenen wiederherstellen</value></data>
   <data name="SatelliteGuidance_KeepLayers" xml:space="preserve"><value>Aktuelle Ebenen behalten</value></data>
   <data name="SatelliteGuidance_Apply" xml:space="preserve"><value>Empfohlene Einstellungen anwenden</value></data>

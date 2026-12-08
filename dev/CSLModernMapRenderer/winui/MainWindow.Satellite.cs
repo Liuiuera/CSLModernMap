@@ -87,13 +87,14 @@ public sealed partial class MainWindow
                 CanPaintLayerImmediately(item.Name) ? LayerVisible(item.Name) : item.Value.GetBoolean(), _sceneId, _revision));
     }
 
-    private async Task<bool> ConfirmSatelliteRestoreAsync()
+    private async Task<bool> ConfirmSatelliteRestoreAsync(bool switchingTheme)
     {
         var dialog = new ContentDialog
         {
             XamlRoot = Root.XamlRoot,
             Title = UiLanguage.Text("SatelliteGuidance_ExitTitle"),
-            Content = new TextBlock { Text = UiLanguage.Text("SatelliteGuidance_ExitBody"), TextWrapping = TextWrapping.Wrap },
+            Content = new TextBlock { Text = UiLanguage.Text(switchingTheme ? "SatelliteGuidance_ExitThemeBody" : "SatelliteGuidance_ExitBody"),
+                TextWrapping = TextWrapping.Wrap },
             PrimaryButtonText = UiLanguage.Text("SatelliteGuidance_RestoreLayers"),
             CloseButtonText = UiLanguage.Text("SatelliteGuidance_KeepLayers"),
             DefaultButton = ContentDialogButton.Primary,
