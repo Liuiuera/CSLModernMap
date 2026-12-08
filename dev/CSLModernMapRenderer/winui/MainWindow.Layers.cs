@@ -175,7 +175,7 @@ public sealed partial class MainWindow
         return parents.EnumerateArray().All(parent => LayerVisible(parent.GetString()!));
     }
 
-    private async Task SetLayerVisibleAsync(string layer, bool enabled, int? previewInstance = null)
+    private async Task SetLayerVisibleAsync(string layer, bool enabled, int? previewInstance = null, string? exitTheme = null)
     {
         var generation = _documentGeneration;
         bool Current() => !_closing && generation == _documentGeneration &&
@@ -193,13 +193,13 @@ public sealed partial class MainWindow
             var documentEpoch = _snapshot.GetProperty("documentEpoch").GetInt32();
             var result = await _engine.RequestAsync("setLayerVisibility", new
             {
-                key = layer, enabled, maxTextureSize, documentEpoch, rememberSatelliteSettings = layer == "satellite" && enabled,
+                key = layer, enabled, maxTextureSize, documentEpoch, exitTheme, rememberSatelliteSettings = layer == "satellite" && enabled,
             });
             if (Current() && result.TryGetProperty("needsSatelliteExitChoice", out _))
             {
-                var restore = await ConfirmSatelliteRestoreAsync();
+                var restore = await ConfirmSatelliteRestoreAsync(exitTheme is not null);
                 if (!Current()) return;
-                result = await _engine.RequestAsync("setLayerVisibility", new { key = layer, enabled, documentEpoch, restoreSatellite = restore });
+                result = await _engine.RequestAsync("setLayerVisibility", new { key = layer, enabled, documentEpoch, exitTheme, restoreSatellite = restore });
             }
             if (!Current()) return;
             if (layer == "satellite")

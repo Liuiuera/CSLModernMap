@@ -4488,6 +4488,7 @@ Shaotang Shaoxiancao Codex</value>
   <data name="SatelliteGuidance_Body" xml:space="preserve"><value>L’activation de l’imagerie satellite masque le calque du relief. Le thème Satellite chaud met en valeur les routes, les icônes et le texte.</value></data>
   <data name="SatelliteGuidance_ExitTitle" xml:space="preserve"><value>Désactiver l’imagerie satellite ?</value></data>
   <data name="SatelliteGuidance_ExitBody" xml:space="preserve"><value>Rétablir les calques et le thème modifiés automatiquement à l’activation de l’imagerie ? Vos modifications manuelles seront conservées.</value></data>
+  <data name="SatelliteGuidance_ExitThemeBody" xml:space="preserve"><value>L’imagerie satellite sera désactivée et le thème choisi sera appliqué. Rétablir les calques modifiés automatiquement à l’activation de l’imagerie ? Vos modifications manuelles des calques seront conservées.</value></data>
   <data name="SatelliteGuidance_RestoreLayers" xml:space="preserve"><value>Rétablir les calques précédents</value></data>
   <data name="SatelliteGuidance_KeepLayers" xml:space="preserve"><value>Conserver les calques actuels</value></data>
   <data name="SatelliteGuidance_Apply" xml:space="preserve"><value>Appliquer les réglages conseillés</value></data>
