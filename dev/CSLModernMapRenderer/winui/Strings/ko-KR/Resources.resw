@@ -4761,4 +4761,11 @@ Esc  현재 작업 취소</value>
   <data name="Growth_ApproximateCs2" xml:space="preserve"><value>건물은 연결된 도로가 건설된 순서에 따라 대략적으로 표시됩니다.</value></data>
   <data name="Growth_Roads" xml:space="preserve"><value>도로망 준비 중</value></data>
   <data name="Growth_Display" xml:space="preserve"><value>재생할 지도 불러오는 중</value></data>
+  <data name="Growth_PlaybackSettings" xml:space="preserve"><value>재생 설정</value></data>
+  <data name="Growth_StartProgress" xml:space="preserve"><value>시작 진행률 (%)</value></data>
+  <data name="Growth_EndProgress" xml:space="preserve"><value>종료 진행률 (%)</value></data>
+  <data name="Growth_Duration" xml:space="preserve"><value>재생 시간 (초)</value></data>
+  <data name="Growth_InvalidPlayback" xml:space="preserve"><value>진행률은 0~100 사이의 정수로 입력하세요. 시작 값은 종료 값보다 작아야 합니다. 재생 시간은 0.5~60초이며 소수점 첫째 자리까지 입력할 수 있습니다.</value></data>
+  <data name="Growth_GifDescription" xml:space="preserve"><value>선택한 진행 구간 내보내기</value></data>
+  <data name="Growth_Limits" xml:space="preserve"><value>현재 남아 있는 건물, 도로, 선로를 건설 순서대로 표시합니다. 개축된 도로, 지형, 수역은 내보낼 때의 상태로 표시됩니다. 철거, 개축 과정, 게임 내 날짜는 복원할 수 없습니다. Cities: Skylines II에서는 현재 연결된 도로를 기준으로 건물이 나타나는 순서를 추정합니다.</value></data>
 </root>

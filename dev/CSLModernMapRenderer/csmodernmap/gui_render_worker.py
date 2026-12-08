@@ -593,6 +593,56 @@ class TransitSelectionError(ValueError):
     """路线选择不满足渲染要求，可直接向用户展示。"""
 
 
+def write_growth_gif(job, target, *, session, progress, check_cancel):
+    from .city_growth import GROWTH_LAYERS
+
+    start, end, duration_ms = job["growthPlayback"]
+    stages = (*range(start, end, 5), end)
+    job = {**job, "layers": [layer for layer in job["layers"] if layer in GROWTH_LAYERS]}
+    frames = []
+
+    def render(stage, index):
+        progress(0.9 * index / len(stages), f"GIF · {index + 1}/{len(stages)}")
+        return run_render_task({**job, "growthStage": stage}, session=session, check_cancel=check_cancel)
+
+    try:
+        # Build one palette from both endpoints before accumulating indexed frames.
+        result = render(end, 0)
+        stats = result["stats"]
+        with result["image"] as final, render(start, 1)["image"] as initial:
+            scale = min(1, 256 / max(final.size))
+            width, height = (max(1, round(edge * scale)) for edge in final.size)
+            swatches = Image.new("RGB", (width, height * 2))
+            for index, image in enumerate((initial, final)):
+                with image.resize((width, height), Image.Resampling.LANCZOS) as sample:
+                    swatches.paste(sample, (0, index * height))
+            palette = swatches.quantize(colors=256)
+
+            def quantize(image):
+                check_cancel()
+                with image.convert("RGB") as rgb:
+                    return rgb.quantize(palette=palette, dither=Image.Dither.NONE)
+
+            frames.append(quantize(initial))
+            last = quantize(final)
+        frames.append(last)
+        for index, stage in enumerate(stages[1:-1], 2):
+            with render(stage, index)["image"] as image:
+                frames.insert(-1, quantize(image))
+        progress(0.9, f"GIF · {tr('gui.progress.scene.write')}")
+        # Distribute whole GIF centiseconds so the encoded delays sum to the requested time.
+        count = len(stages)
+        ticks = duration_ms // 10
+        durations = [10 * ((i + 1) * ticks // count - i * ticks // count) for i in range(count)]
+        frames[0].save(target, format="GIF", save_all=True, append_images=frames[1:],
+                       duration=durations, loop=0, optimize=True)
+        check_cancel()
+        return stats
+    finally:
+        for frame in frames:
+            frame.close()
+
+
 def _render_transit_base(job, document, session, canvas_size, region, *, progress=None):
     """普通交通导出与草稿共用底图及其弱化、普通地点设置。"""
     ui, style = job["ui"], job["style"]

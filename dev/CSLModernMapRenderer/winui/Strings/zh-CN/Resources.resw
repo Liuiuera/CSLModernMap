@@ -4836,4 +4836,11 @@ Esc  取消当前任务</value>
   <data name="Growth_ApproximateCs2" xml:space="preserve"><value>建筑按接入道路的建造顺序大致显示。</value></data>
   <data name="Growth_Roads" xml:space="preserve"><value>正在准备路网</value></data>
   <data name="Growth_Display" xml:space="preserve"><value>正在载入回放地图</value></data>
+  <data name="Growth_PlaybackSettings" xml:space="preserve"><value>播放设置</value></data>
+  <data name="Growth_StartProgress" xml:space="preserve"><value>开始进度（%）</value></data>
+  <data name="Growth_EndProgress" xml:space="preserve"><value>结束进度（%）</value></data>
+  <data name="Growth_Duration" xml:space="preserve"><value>时长（秒）</value></data>
+  <data name="Growth_InvalidPlayback" xml:space="preserve"><value>进度须为 0–100 的整数，且开始小于结束。时长须为 0.5–60 秒，最多一位小数。</value></data>
+  <data name="Growth_GifDescription" xml:space="preserve"><value>导出所选进度区间</value></data>
+  <data name="Growth_Limits" xml:space="preserve"><value>按建造顺序逐步显示现存建筑、道路和轨道。改建道路按导出时的样子显示，地形和水体始终使用导出时的状态。无法还原拆除、改建过程或游戏日期。二代建筑的出现顺序根据当前接入道路估算。</value></data>
 </root>

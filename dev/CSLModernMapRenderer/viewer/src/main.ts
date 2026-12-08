@@ -102,7 +102,6 @@ type EmbeddedPayload = {
 type ExportSizing = {viewport: number[]; radius: number; stroke: number; badge_size: number; fill: string; outline: string};
 declare global { interface Window { cslPreview: { dispatch: (command: PreviewCommand) => Promise<void>;
   artworkState: () => ReturnType<ArtworkView['snapshot']>;
-  growthBounds: () => number[] | null;
   exportSizing: () => ExportSizing | null };
   chrome?: { webview?: { postMessage: (message: string) => void;
     addEventListener: (name: string, listener: (event: MessageEvent) => void) => void } };
@@ -1369,8 +1368,7 @@ function applyContextStyling(): void {
   builtSurfaceLayer?.setFade(fade);
   const set = (id: string, prop: string, value: any) => {
     if (map.getLayer(id)) {
-      const geometry = id === 'buildings' || id === 'land-use' || id === 'poi-area'
-        || id.startsWith('railway-') || groups.road.includes(id);
+      const geometry = groups.building.includes(id) || id.startsWith('railway-') || groups.road.includes(id);
       const paint = replay && geometry && prop.endsWith('-opacity')
         ? ['case', ['boolean', ['feature-state', 'growthHidden'], false], 0, value] : value;
       map.setPaintProperty(id, prop, paint);
@@ -2925,15 +2923,7 @@ finally {
     });
   }
 } }
-function growthBounds(): number[] | null {
-  const world = currentManifest?.world.bounds;
-  if (!world) return null;
-  const box = map.getBounds();
-  const bounds = [Math.max(world[0], box.getSouth() * LOCAL_METERS_PER_DEGREE), Math.max(world[1], -box.getEast() * LOCAL_METERS_PER_DEGREE),
-    Math.min(world[2], box.getNorth() * LOCAL_METERS_PER_DEGREE), Math.min(world[3], -box.getWest() * LOCAL_METERS_PER_DEGREE)];
-  return bounds[2] > bounds[0] && bounds[3] > bounds[1] ? bounds : null;
-}
-window.cslPreview = { dispatch, growthBounds, artworkState: () => artworkView.snapshot(), exportSizing: () => {
+window.cslPreview = { dispatch, artworkState: () => artworkView.snapshot(), exportSizing: () => {
   if (artworkView.active) return null;
   if (!currentManifest || contextMode !== 'transit') return null;
   map.resize();

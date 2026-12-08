@@ -4761,4 +4761,11 @@ Mapy miast, mapy transportu publicznego i schematy metra.
   <data name="Growth_ApproximateCs2" xml:space="preserve"><value>Budynki pojawiają się w przybliżeniu w kolejności budowy prowadzących do nich dróg.</value></data>
   <data name="Growth_Roads" xml:space="preserve"><value>Przygotowywanie sieci drogowej</value></data>
   <data name="Growth_Display" xml:space="preserve"><value>Wczytywanie mapy</value></data>
+  <data name="Growth_PlaybackSettings" xml:space="preserve"><value>Ustawienia odtwarzania</value></data>
+  <data name="Growth_StartProgress" xml:space="preserve"><value>Początek (%)</value></data>
+  <data name="Growth_EndProgress" xml:space="preserve"><value>Koniec (%)</value></data>
+  <data name="Growth_Duration" xml:space="preserve"><value>Czas (s)</value></data>
+  <data name="Growth_InvalidPlayback" xml:space="preserve"><value>Wpisz całe wartości od 0 do 100. Początek musi być wcześniejszy niż koniec. Czas musi wynosić od 0,5 do 60 sekund, z najwyżej jedną cyfrą po przecinku.</value></data>
+  <data name="Growth_GifDescription" xml:space="preserve"><value>Eksportuj wybrany zakres</value></data>
+  <data name="Growth_Limits" xml:space="preserve"><value>Istniejące budynki, drogi i tory pojawiają się w kolejności budowy. Przebudowane drogi, teren i woda mają stan z chwili eksportu. Nie można odtworzyć wyburzeń, przebiegu przebudowy ani dat z gry. W Cities: Skylines II kolejność budynków jest szacowana na podstawie ich obecnych połączeń drogowych.</value></data>
 </root>

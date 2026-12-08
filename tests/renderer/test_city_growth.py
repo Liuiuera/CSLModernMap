@@ -7,7 +7,9 @@ from pathlib import Path
 from types import SimpleNamespace
 
 from browser_support import browser_page, load
+from PIL import Image, ImageChops, ImageSequence
 import pytest
+from test_preview_3d_browser import expose_map
 
 from csmodernmap.city_growth import GROWTH_LAYERS, GrowthIndex, validate_stage
 from csmodernmap.cmm import DocumentSession, MapDocument, dump_json, load_document
@@ -16,7 +18,7 @@ from csmodernmap.guir_backend import GuirBackend
 from csmodernmap.growth_replay import GrowthReplay
 from csmodernmap.preview_scene import PreviewSceneCompiler, PreviewSceneServer
 from csmodernmap.ui_contracts import ContextMode
-from csmodernmap.winui_engine import EngineServer
+from csmodernmap.winui_engine import EngineServer, LoopScheduler
 
 
 @pytest.fixture
@@ -25,6 +27,7 @@ def city(tmp_path):
     data["metadata"]["origin"]["game"] = "cs1"
     building = data["buildings"][0]
     building["build_index"] = 10
+    building["footprint"] = [[30, 30], [70, 30], [70, 65], [30, 65]]
     data["buildings"].extend([{**building, "id": 101, "parent_id": 100, "build_index": 30},
                               {**building, "id": 102, "build_index": None}])
     old, new = data["networks"]
@@ -256,26 +259,116 @@ def test_native_protocol_and_stage_png(city, tmp_path, monkeypatch, game):
         server._preview_files.cleanup()
 
 
+@pytest.mark.parametrize(("playback", "stages_expected", "duration_ms"), [
+    (None, list(range(0, 101, 5)), 3000),
+    ({"start": 17, "end": 63, "durationMs": 3700}, [*range(17, 63, 5), 63], 3700),
+])
+def test_growth_gif_exports_selected_region_and_can_retry_after_cancel(
+    city, tmp_path, monkeypatch, playback, stages_expected, duration_ms,
+):
+    path, session = city
+    scheduler = LoopScheduler()
+    backend = GuirBackend(scheduler, settings_dir=tmp_path)
+    backend.document, backend.session, backend.source_file = session.document, session, str(path)
+    output = io.StringIO()
+    server = EngineServer(io.StringIO(), output, backend)
+    backend.layer_visibility.update(building=True, road=True, railway=True)
+    target = tmp_path / "growth.gif"
+    request = {
+        "format": "GIF", "context": "normal", "growthStage": 40, "documentEpoch": 0,
+        "target": str(target), "output": {"size": 512},
+        "region": {"bounds": [-140, -70, 140, 70], "source": "custom"},
+    }
+    if playback is not None:
+        request["growthPlayback"] = playback
+    stages = []
+
+    def record_frame(job, **kwargs):
+        stages.append(job["growthStage"])
+        assert set(job["layers"]) <= GROWTH_LAYERS
+        return run_render_task(job, **kwargs)
+
+    monkeypatch.setattr("csmodernmap.gui_render_worker.run_render_task", record_frame)
+
+    def events_for(request_id):
+        deadline = time.monotonic() + 20
+        while backend.busy and time.monotonic() < deadline:
+            scheduler.pump()
+            time.sleep(.01)
+        scheduler.pump()
+        assert not backend.busy
+        events = map(json.loads, output.getvalue().splitlines())
+        return [event for event in events if event.get("payload", {}).get("requestId") == request_id]
+
+    try:
+        assert server.dispatch("getExportProfile", {"context": "normal"})["formats"] == ["PNG", "HTML"]
+        profile = server.dispatch("getExportProfile", {"context": "normal", "growthStage": 40})
+        assert profile["formats"] == ["PNG", "GIF"]
+        assert profile["formatCapabilities"]["GIF"]["defaultSize"] == 1024
+        with pytest.raises(ValueError, match="unsupported export format"):
+            server.dispatch("export", {key: value for key, value in request.items() if key != "growthStage"})
+        with pytest.raises(ValueError, match="GIF size"):
+            server.dispatch("export", {**request, "output": {"size": 4096}})
+        for invalid, message in [
+            ({"start": 60, "end": 60, "durationMs": 3000}, "start must be before end"),
+            ({"start": 10, "end": 60, "durationMs": 550}, "duration"),
+            ({"start": 10, "end": 101, "durationMs": 3000}, "between 0 and 100"),
+        ]:
+            with pytest.raises(ValueError, match=message):
+                server.dispatch("export", {**request, "growthPlayback": invalid})
+
+        target.write_bytes(b"previous export")
+        assert server.dispatch("export", {**request, "requestId": "cancel"})["started"]
+        assert server.dispatch("cancel", {"exportRequestId": "cancel"})["cancelRequested"]
+        assert events_for("cancel")[-1]["event"] == "exportCancelled"
+        assert target.read_bytes() == b"previous export"
+        assert not list(tmp_path.glob(".csl-gif-*"))
+
+        stages.clear()
+        assert server.dispatch("export", {**request, "requestId": "retry"})["started"]
+        events = events_for("retry")
+        assert events[-1]["event"] == "exportDone"
+        assert stages == [stages_expected[-1], *stages_expected[:-1]]
+        percentages = [event["payload"]["percent"] for event in events if event["event"] == "progress"]
+        assert percentages == sorted(percentages) and percentages[-1] == 90
+        with Image.open(target) as gif:
+            assert gif.format == "GIF" and gif.n_frames > 1 and gif.info["loop"] == 0
+            assert sorted(gif.size) == [256, 512]
+            first = gif.convert("RGB")
+            assert sum(frame.info["duration"] for frame in ImageSequence.Iterator(gif)) == duration_ms
+            assert ImageChops.difference(first, gif.convert("RGB")).getbbox()
+        assert not list(tmp_path.glob(".csl-gif-*"))
+    finally:
+        backend.close()
+        server._preview_files.cleanup()
+
+
 @pytest.mark.skipif(os.environ.get("CSL_PREVIEW_BROWSER_TEST") != "1", reason="opt-in Chromium WebGL integration")
 def test_stage_change_keeps_zoom_and_viewport(city, modern_style, browser_page):
     _, session = city
+    expose_map(browser_page)
     viewer = Path(__file__).parents[2] / "dev/CSLModernMapRenderer/viewer/dist"
     server = PreviewSceneServer(viewer)
     previous = None
+    camera = "() => [...__testMap.getCenter().toArray(), __testMap.getZoom(), __testMap.getBearing()]"
     try:
         for revision, stage in enumerate((100, 0, 34, 100), 1):
             previous = PreviewSceneCompiler.compile_full(session, modern_style, revision,
-                options={"growthStage": stage}, previous=previous)
+                options={"growthStage": stage}, previous=previous, visibility={"built_area": False})
             server.replace_bundle(previous)
             load(browser_page, server, revision)
             if revision == 1:
+                overview = browser_page.evaluate(camera)
                 browser_page.evaluate("""() => window.cslPreview.dispatch({type: 'focusGeoBounds',
                     bounds: [[-0.0012, -0.0012], [0.0012, 0.0012]]})""")
-                frame = browser_page.evaluate("() => window.cslPreview.growthBounds()")
-                assert frame[2] - frame[0] < 500
+                frame = browser_page.evaluate(camera)
+                assert frame[2] > overview[2]
             else:
-                assert browser_page.evaluate("() => window.cslPreview.growthBounds()") == pytest.approx(frame)
+                assert browser_page.evaluate(camera) == pytest.approx(frame)
         replay = server.growth_replay
+        building_states = """() => __testMap.querySourceFeatures('buildings')
+            .map(({id}) => __testMap.getFeatureState({source: 'buildings', id}).growthHidden)"""
+
         job = replay.prepare(session)
         for _ in range(200):
             state = replay.status(job, server.base_url)
@@ -286,11 +379,17 @@ def test_stage_change_keeps_zoom_and_viewport(city, modern_style, browser_page):
                    "growthLayers": sorted(GROWTH_LAYERS), "stage": 100}
         browser_page.evaluate("c => window.cslPreview.dispatch(c)", request)
         browser_page.wait_for_function("() => events.some(e => e.type === 'growthReady')")
+        assert False in browser_page.evaluate(building_states)
         for stage in (0, 34, 99, 100):
             browser_page.evaluate("c => window.cslPreview.dispatch(c)",
                                   {"type": "seekGrowth", "job": "test", "stage": stage})
             browser_page.wait_for_function("s => events.some(e => e.type === 'growthPresented' && e.stage === s)", arg=stage)
-            assert browser_page.evaluate("() => window.cslPreview.growthBounds()") == pytest.approx(frame)
+            assert browser_page.evaluate(camera) == pytest.approx(frame)
+            if stage == 0:
+                states = browser_page.evaluate(building_states)
+                assert states and all(state is True for state in states)
+            if stage == 100:
+                assert False in browser_page.evaluate(building_states)
         browser_page.evaluate("() => window.cslPreview.dispatch({type:'closeGrowth'})")
         downloads = "() => performance.getEntriesByType('resource').filter(e => new URL(e.name).pathname.includes('/growth/')).length"
         before = browser_page.evaluate(downloads)

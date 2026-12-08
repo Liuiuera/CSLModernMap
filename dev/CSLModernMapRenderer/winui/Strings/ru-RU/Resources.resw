@@ -4761,4 +4761,11 @@ Shaotang Shaoxiancao Codex</value>
   <data name="Growth_ApproximateCs2" xml:space="preserve"><value>Здания появляются примерно в порядке строительства дорог, к которым они подключены.</value></data>
   <data name="Growth_Roads" xml:space="preserve"><value>Подготовка дорожной сети</value></data>
   <data name="Growth_Display" xml:space="preserve"><value>Загрузка карты</value></data>
+  <data name="Growth_PlaybackSettings" xml:space="preserve"><value>Настройки воспроизведения</value></data>
+  <data name="Growth_StartProgress" xml:space="preserve"><value>Начало (%)</value></data>
+  <data name="Growth_EndProgress" xml:space="preserve"><value>Конец (%)</value></data>
+  <data name="Growth_Duration" xml:space="preserve"><value>Длительность (с)</value></data>
+  <data name="Growth_InvalidPlayback" xml:space="preserve"><value>Введите целые проценты от 0 до 100. Начало должно быть раньше конца. Длительность — от 0,5 до 60 секунд, не более одного знака после запятой.</value></data>
+  <data name="Growth_GifDescription" xml:space="preserve"><value>Экспорт выбранного диапазона</value></data>
+  <data name="Growth_Limits" xml:space="preserve"><value>Сохранившиеся здания, дороги и пути появляются в порядке строительства. Перестроенные дороги, рельеф и водоёмы показаны в состоянии на момент экспорта. Снос, ход перестройки и игровые даты восстановить нельзя. В Cities: Skylines II порядок зданий оценивается по их текущим дорожным соединениям.</value></data>
 </root>

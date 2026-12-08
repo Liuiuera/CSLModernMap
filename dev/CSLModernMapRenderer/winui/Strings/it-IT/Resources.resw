@@ -4761,4 +4761,11 @@ Codex di Shao Tang, dessert d'erba</value>
   <data name="Growth_ApproximateCs2" xml:space="preserve"><value>Gli edifici appaiono all’incirca nell’ordine di costruzione delle rispettive strade di accesso.</value></data>
   <data name="Growth_Roads" xml:space="preserve"><value>Preparazione della rete stradale</value></data>
   <data name="Growth_Display" xml:space="preserve"><value>Caricamento della mappa</value></data>
+  <data name="Growth_PlaybackSettings" xml:space="preserve"><value>Impostazioni di riproduzione</value></data>
+  <data name="Growth_StartProgress" xml:space="preserve"><value>Inizio (%)</value></data>
+  <data name="Growth_EndProgress" xml:space="preserve"><value>Fine (%)</value></data>
+  <data name="Growth_Duration" xml:space="preserve"><value>Durata (s)</value></data>
+  <data name="Growth_InvalidPlayback" xml:space="preserve"><value>Inserisci percentuali intere da 0 a 100. L’inizio deve precedere la fine. La durata deve essere tra 0,5 e 60 secondi, con al massimo una cifra decimale.</value></data>
+  <data name="Growth_GifDescription" xml:space="preserve"><value>Esporta l’intervallo selezionato</value></data>
+  <data name="Growth_Limits" xml:space="preserve"><value>Gli edifici, le strade e i binari ancora presenti appaiono in ordine di costruzione. Le strade modificate, il terreno e l’acqua sono mostrati nello stato al momento dell’esportazione. Non è possibile ricostruire demolizioni, lavori di modifica o date di gioco. In Cities: Skylines II l’ordine degli edifici è stimato in base ai collegamenti stradali attuali.</value></data>
 </root>

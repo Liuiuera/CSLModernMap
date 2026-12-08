@@ -4761,4 +4761,11 @@ Mapa de la ciudad, mapa de transporte público y esquema de metro.
   <data name="Growth_ApproximateCs2" xml:space="preserve"><value>Los edificios aparecen aproximadamente en el orden en que se construyeron las vías que les dan acceso.</value></data>
   <data name="Growth_Roads" xml:space="preserve"><value>Preparando la red viaria</value></data>
   <data name="Growth_Display" xml:space="preserve"><value>Cargando el mapa de reproducción</value></data>
+  <data name="Growth_PlaybackSettings" xml:space="preserve"><value>Ajustes de reproducción</value></data>
+  <data name="Growth_StartProgress" xml:space="preserve"><value>Inicio (%)</value></data>
+  <data name="Growth_EndProgress" xml:space="preserve"><value>Fin (%)</value></data>
+  <data name="Growth_Duration" xml:space="preserve"><value>Duración (s)</value></data>
+  <data name="Growth_InvalidPlayback" xml:space="preserve"><value>Introduce porcentajes enteros de 0 a 100. El inicio debe ser menor que el fin. La duración debe ser de 0,5 a 60 segundos, con un decimal como máximo.</value></data>
+  <data name="Growth_GifDescription" xml:space="preserve"><value>Exportar el intervalo seleccionado</value></data>
+  <data name="Growth_Limits" xml:space="preserve"><value>Los edificios, las carreteras y las vías que aún existen aparecen en orden de construcción. Las carreteras remodeladas, el terreno y el agua se muestran tal como estaban al exportar. No se pueden recuperar las demoliciones, los procesos de remodelación ni las fechas del juego. En Cities: Skylines II se estima el orden de los edificios según sus conexiones viales actuales.</value></data>
 </root>

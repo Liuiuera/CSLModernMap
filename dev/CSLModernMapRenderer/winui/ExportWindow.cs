@@ -85,11 +85,12 @@ internal sealed partial class ExportWindow
         Func<Task>? editMapSettings = null, Func<Uri, Task<bool>>? openUri = null,
         JsonElement? appearancePalettes = null, Func<Task>? settingsChanged = null,
         Func<string, string, RmpExportOptions, Task>? exportRmp = null, Func<Task>? rotationChanged = null, bool quickPng = false,
-        JsonElement? draftState = null, int? growthStage = null)
+        JsonElement? draftState = null, int? growthStage = null,
+        GrowthPlayback? growthPlayback = null)
     {
         _growthStage = growthStage;
         var windowTitle = UiLanguage.Text("ExportWindow_View_456F962F93");
-        if (growthStage.HasValue) windowTitle += $" · {UiLanguage.Text("Growth_Title")} {growthStage}%";
+        if (growthStage.HasValue) windowTitle += $" · {UiLanguage.Text("Growth_Title")}";
         _window = new(windowTitle, "file-export",
             draftState.HasValue ? 660 : 1000, draftState.HasValue ? 440 : 760,
             translucent: true, owner: owner, modal: owner is not null) { ActionsRightAligned = true };
@@ -109,7 +110,6 @@ internal sealed partial class ExportWindow
         _formatCapabilities = profile.GetProperty("formatCapabilities").Clone();
         _context = profile.GetProperty("context").GetString()!;
         _cityName = profile.GetProperty("cityName").GetString() ?? throw new JsonException("Export profile requires cityName.");
-        if (growthStage.HasValue) _cityName += $"-{growthStage}%";
         _outputDirectory = profile.GetProperty("outputDir").GetString()!;
         _profileTarget = _context switch
         {
@@ -130,8 +130,7 @@ internal sealed partial class ExportWindow
         };
         var metro = _context == "metro";
 
-        foreach (var item in profile.GetProperty("formats").EnumerateArray())
-            if (!growthStage.HasValue || item.GetString() == "PNG") _format.Items.Add(item.GetString()!);
+        foreach (var item in profile.GetProperty("formats").EnumerateArray()) _format.Items.Add(item.GetString()!);
         var currentFormat = profile.TryGetProperty("output", out var outputNode) && outputNode.TryGetProperty("format", out var savedFormat)
             ? savedFormat.GetString() : "PNG";
         _format.SelectedItem = format is not null && _format.Items.Contains(format)
@@ -189,7 +188,7 @@ internal sealed partial class ExportWindow
 
         var image = Section(settings, UiLanguage.Text("ExportWindow_View_349F3DEF65"));
         _imageSection = (Control)settings.Children.Last();
-        if (_exportRmp is null) BuildSizePresets(image, metro);
+        if (_exportRmp is null) BuildSizePresets(image, metro, growthPlayback ?? GrowthPlayback.Default);
         else BuildRmpExportControls(image);
         if (!metro && !draftState.HasValue)
         {
@@ -364,6 +363,9 @@ internal sealed partial class ExportWindow
     }
 
     private string SelectedFormat => (string?)_format.SelectedItem ?? "PNG";
+    private bool IsGrowthGif => SelectedFormat == "GIF";
+    private int OutputSize => IsGrowthGif ? (int)((ComboBoxItem)_gifSizePreset.SelectedItem).Tag
+        : double.IsFinite(_size.Value) ? (int)_size.Value : 0;
 
     private void SelectHtmlQuality(string value) => _htmlQuality.SelectedItem = _htmlQuality.Items.Cast<ComboBoxItem>()
         .Single(item => (string)item.Tag == value);
@@ -411,6 +413,12 @@ internal sealed partial class ExportWindow
         if (_draftState.HasValue)
         {
             _contextTitle.Text = UiLanguage.Text("Artwork_Export");
+            _contextDesc.Visibility = Visibility.Collapsed;
+            return;
+        }
+        if (_growthStage.HasValue)
+        {
+            _contextTitle.Text = UiLanguage.Text("Growth_Title");
             _contextDesc.Visibility = Visibility.Collapsed;
             return;
         }
@@ -481,7 +489,7 @@ internal sealed partial class ExportWindow
         var width = rotated ? spanX : spanZ;
         var height = rotated ? spanZ : spanX;
         var length = Math.Max(width, height);
-        var pixels = double.IsFinite(_size.Value) ? (int)_size.Value : 0;
+        var pixels = OutputSize;
         (int Width, int Height) dimensions = (0, 0);
         if (_draftState is { } state)
         {
@@ -514,9 +522,8 @@ internal sealed partial class ExportWindow
     private void UpdateFormat()
     {
         _autoOpen.Content = UiLanguage.Text(SelectedFormat == "HTML" ? "Preview_Html/Content" : "ExportWindow__autoOpen_4986B00E95");
-        var png = (string?)_format.SelectedItem == "PNG";
-        _pngSection.Visibility = png && ShowsPoiProfile ? Visibility.Visible : Visibility.Collapsed;
-        if (_densitySection is not null) _densitySection.Visibility = png && ShowsPoiProfile ? Visibility.Visible : Visibility.Collapsed;
+        _pngSection.Visibility = ShowsPoiProfile ? Visibility.Visible : Visibility.Collapsed;
+        if (_densitySection is not null) _densitySection.Visibility = _pngSection.Visibility;
         _extentSection.Visibility = ShowsRange ? Visibility.Visible : Visibility.Collapsed;
         _imageSection!.Visibility = _exportRmp is not null || ShowsOutputField("size") || ShowsOutputField("rotation")
             ? Visibility.Visible : Visibility.Collapsed;
@@ -530,13 +537,14 @@ internal sealed partial class ExportWindow
         _useActionRegion.Visibility = ShowsRange && _initialRegion is not null ? Visibility.Visible : Visibility.Collapsed;
         _layersSection!.Visibility = ShowsSharedLayers || ShowsTransitLines ? Visibility.Visible : Visibility.Collapsed;
         if (_resetOutputButton is not null)
-            _resetOutputButton.Visibility = OutputProfileTarget is null ? Visibility.Collapsed : Visibility.Visible;
+            _resetOutputButton.Visibility = OutputProfileTarget is null || IsGrowthGif ? Visibility.Collapsed : Visibility.Visible;
         _output["format"] = (string?)_format.SelectedItem ?? "PNG";
         foreach (var (format, radio) in _formatChoices) radio.IsChecked = format == SelectedFormat;
         _rangePreview.Visibility = ShowsRange && _rangeCanvas.HasMap ? Visibility.Visible : Visibility.Collapsed;
         RefreshSnapshotSummary(_summaryProfile, _summaryPanel!);
         if (_exportRmp is null) SyncSizePreset();
         else UpdateRmpExportControls();
+        RefreshExportStart();
         UpdateResultActions();
     }
 
@@ -573,6 +581,8 @@ internal sealed partial class ExportWindow
         var output = profile.TryGetProperty("output", out var outputNode) ? outputNode : default;
         var layers = output.ValueKind == JsonValueKind.Object && output.TryGetProperty("layers", out var outputLayers)
             ? outputLayers : profile.TryGetProperty("layers", out var oldLayers) ? oldLayers : default;
+        if (IsGrowthGif && profile.TryGetProperty("growthLayers", out var growthLayers))
+            layers = growthLayers;
         if (ShowsSharedLayers && layers.ValueKind == JsonValueKind.Object)
         {
             var rows = new List<FrameworkElement>();
@@ -657,7 +667,8 @@ internal sealed partial class ExportWindow
         var savePicker = new Microsoft.Windows.Storage.Pickers.FileSavePicker(_window.AppWindow.Id)
         {
             SuggestedFolder = _outputDirectory,
-            SuggestedFileName = Path.GetFileNameWithoutExtension(SuggestedFileNameFor(_cityName, _context, format, DateTime.Now)),
+            SuggestedFileName = Path.GetFileNameWithoutExtension(SuggestedFileNameFor(
+                _growthStage is { } stage && format == "PNG" ? $"{_cityName}-{stage}%" : _cityName, _context, format, DateTime.Now)),
             DefaultFileExtension = FileExtension(format),
         };
         savePicker.FileTypeChoices.Add(format, new List<string> { FileExtension(format) });
@@ -667,6 +678,7 @@ internal sealed partial class ExportWindow
     private static string FileExtension(string format) => format switch
     {
         "PNG" => ".png",
+        "GIF" => ".gif",
         "HTML" => ".html",
         "SVG" => ".svg",
         "RMP" => ".rmp.json",
@@ -783,12 +795,17 @@ internal sealed partial class ExportWindow
         RefreshControlStates();
     }
 
+    private bool CanEditExport => !_busy && !_choosing && !_engineFailed && !_savingDensity;
+
+    private void RefreshExportStart() =>
+        _start.IsEnabled = CanEditExport && (!IsGrowthGif || _gifPlayback?.Value is not null);
+
     private void RefreshControlStates()
     {
-        var canEdit = !_busy && !_choosing && !_engineFailed && !_savingDensity;
+        var canEdit = CanEditExport;
         _cancel.Content = _busy ? UiLanguage.Text("ExportWindow_RefreshControlStates_537D17F1C5") : UiLanguage.Text("ExportWindow_RefreshControlStates_2CD0F3BE87");
         _cancel.IsEnabled = _busy ? !_draftState.HasValue && _exportRmp is null && !_engineFailed && !TargetIsDirectory : !_choosing;
-        _start.IsEnabled = canEdit;
+        RefreshExportStart();
         UpdateResultActions();
         foreach (var control in _editable)
             control.IsEnabled = canEdit && (control != _useActionRegion || _initialRegion is not null);
@@ -840,9 +857,12 @@ internal sealed partial class ExportWindow
                 await ExportRmpFileAsync(target);
                 return;
             }
-            if (ShowsOutputField("size") && (!double.IsFinite(_size.Value) || _size.Value != Math.Truncate(_size.Value)))
+            if (!IsGrowthGif && ShowsOutputField("size") && (!double.IsFinite(_size.Value) || _size.Value != Math.Truncate(_size.Value)))
                 throw new ArgumentException(UiLanguage.Text("ExportWindow_StartAsync_71F2754B3A"));
             var format = SelectedFormat;
+            GrowthPlayback? playback = format == "GIF"
+                ? _gifPlayback!.Value ?? throw new ArgumentException(UiLanguage.Text("Growth_InvalidPlayback"))
+                : null;
             _outputDirectory = TargetIsDirectory ? target : Path.GetDirectoryName(target)!;
             clearedPreviousView = _latestResultPath is not null && PathsEqual(_latestResultPath, target);
             if (clearedPreviousView) _latestResultPath = null;
@@ -862,7 +882,7 @@ internal sealed partial class ExportWindow
             {
                 latestOutput = JsonNode.Parse(outputSnapshot.GetRawText())!.AsObject();
                 latestOutput["format"] = format;
-                if (ShowsOutputField("size")) latestOutput["size"] = (int)_size.Value;
+                if (ShowsOutputField("size")) latestOutput["size"] = OutputSize;
                 if (ShowsOutputField("htmlQuality")) latestOutput["htmlQuality"] = (string)((ComboBoxItem)_htmlQuality.SelectedItem).Tag;
                 if (ShowsOutputField("rotation")) SetSharedRotation(latestOutput["rotation"]!.GetValue<int>());
                 _output = (JsonObject)latestOutput.DeepClone();
@@ -925,6 +945,8 @@ internal sealed partial class ExportWindow
             if (poiVisibility is not null) request["poiVisibility"] = poiVisibility;
             if (ShowsRange) request["region"] = region;
             if (_growthStage.HasValue) request["growthStage"] = _growthStage.Value;
+            if (playback is { } animation)
+                request["growthPlayback"] = new { start = animation.Start, end = animation.End, durationMs = animation.DurationMs };
             var result = _draftState is { } draft
                 ? await _engine.RequestAsync("exportCityArtwork", new { requestId = _requestId, documentEpoch = currentEpoch,
                     expectedRevision = draft.GetProperty("revision").GetInt32(), target, longEdge = (int)_size.Value })
@@ -1073,7 +1095,7 @@ internal sealed partial class ExportWindow
 
     private static bool ValidResultPath(string? path, string? requestedTarget, string? format)
     {
-        if (path is null || requestedTarget is null || format is not ("PNG" or "HTML")) return false;
+        if (path is null || requestedTarget is null || format is not ("PNG" or "GIF" or "HTML")) return false;
         try
         {
             var actual = Path.GetFullPath(path);

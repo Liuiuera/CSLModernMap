@@ -865,20 +865,19 @@ public sealed partial class MainWindow : Window
         var background = backgroundRoadUpdate || !string.IsNullOrEmpty(previousScene);
         var result = await _engine.RequestAsync("refreshPreview", new { map = _context == "map" });
         if (!IsCurrentPreview(instance)) return;
-        if (GrowthOpen && _sceneId == previousScene && _revision == previousRevision &&
-            result.TryGetProperty("started", out var growthRefresh) && growthRefresh.GetBoolean())
+        if (result.GetProperty("started").GetBoolean() && _sceneId == previousScene && _revision == previousRevision)
         {
-            _growthPlaying = false;
-            _growthPending = true;
-            _growthTimer?.Stop();
-            UpdateGrowthBar();
-        }
-        if (result.TryGetProperty("started", out var started) && started.GetBoolean() && !_mapTask.Active &&
-            _sceneId == previousScene && _revision == previousRevision)
-        {
-            BeginMapTask(MapTaskPhase.Generating,
-                backgroundRoadUpdate ? UiLanguage.Text("MainWindow_xaml_RefreshLivePreviewAsync_8CDBE2C406") : _context == "transit" ? UiLanguage.Text("MainWindow_xaml_RefreshLivePreviewAsync_058E698B71") : UiLanguage.Text("MainWindow_xaml_RefreshLivePreviewAsync_A8A3F1C48A"),
-                canCancel: !background, background: background);
+            if (GrowthOpen)
+            {
+                ResetGrowthPlayback();
+                _growthPending = true;
+                _growthTimer?.Stop();
+                UpdateGrowthBar();
+            }
+            if (!_mapTask.Active)
+                BeginMapTask(MapTaskPhase.Generating,
+                    backgroundRoadUpdate ? UiLanguage.Text("MainWindow_xaml_RefreshLivePreviewAsync_8CDBE2C406") : _context == "transit" ? UiLanguage.Text("MainWindow_xaml_RefreshLivePreviewAsync_058E698B71") : UiLanguage.Text("MainWindow_xaml_RefreshLivePreviewAsync_A8A3F1C48A"),
+                    canCancel: !background, background: background);
         }
         if (result.TryGetProperty("theme", out var theme))
             SendViewer(new { type = "applyTheme", theme, sceneId = _sceneId, revision = _revision });

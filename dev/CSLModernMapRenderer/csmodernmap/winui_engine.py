@@ -1024,7 +1024,8 @@ class EngineServer:
 
     def _export_profile(self, params: dict) -> dict:
         context = ContextMode(params.get("context", "normal"))
-        capabilities = self._format_capabilities(context)
+        growth_stage = params.get("growthStage")
+        capabilities = self._format_capabilities(context, growth=growth_stage is not None)
         shared_fingerprint = hashlib.sha256(json.dumps(
             self.backend.current_style_data(), sort_keys=True, ensure_ascii=False
         ).encode("utf-8")).hexdigest() if self.backend.has_document else ""
@@ -1080,9 +1081,10 @@ class EngineServer:
                        if self.backend.has_document else default_poi_profile(poi_target))
         poi_visibility = self._current_poi_visibility()
         visible_layers["poi"] = any(poi_visibility["icons"].values())
-        if params.get("growthStage") is not None:
+        if growth_stage is not None:
             from .city_growth import stage_visibility, validate_stage
-            visible_layers = stage_visibility(visible_layers, validate_stage(params["growthStage"]))
+            growth_layers = stage_visibility(visible_layers, 0)
+            visible_layers = stage_visibility(visible_layers, validate_stage(growth_stage))
         output = (self.backend.get_output_profile(output_target)
                   if self.backend.has_document else default_output_profile(output_target))
         bounds = list(document_city_bounds(self.backend.document))
@@ -1101,6 +1103,7 @@ class EngineServer:
             **export_capabilities(context),
             "formats": list(capabilities),
             "formatCapabilities": capabilities,
+            **({"growthLayers": growth_layers} if growth_stage is not None else {}),
             "context": context.value,
             "cityName": self.backend.city_info.get("name", "map"),
             "documentEpoch": self._document_epoch,
@@ -1122,17 +1125,17 @@ class EngineServer:
         }
 
     @staticmethod
-    def _format_capabilities(context: ContextMode) -> dict[str, dict]:
+    def _format_capabilities(context: ContextMode, *, growth=False) -> dict[str, dict]:
         context_name = context.value
         if context == ContextMode.METRO:
             formats = ("PNG", "RMG", "RMP")
-        elif context == ContextMode.TRANSIT:
-            formats = ("PNG", "HTML")
+        elif context == ContextMode.NORMAL and growth:
+            formats = ("PNG", "GIF")
         else:
             formats = ("PNG", "HTML")
         result = {}
         for output_format in formats:
-            if output_format == "PNG":
+            if output_format in {"PNG", "GIF"}:
                 transit = context == ContextMode.TRANSIT
                 metro = context == ContextMode.METRO
                 target = ("transit_png" if transit else "normal_png")
@@ -1147,6 +1150,11 @@ class EngineServer:
                     "showsTransitLines": transit or metro,
                     "resultImage": True,
                 }
+                if output_format == "GIF":
+                    from .city_growth import GROWTH_GIF_DEFAULT_SIZE, GROWTH_GIF_SIZES
+                    result[output_format].update(
+                        outputFields=["size", "rotation"], sizePresets=GROWTH_GIF_SIZES,
+                        defaultSize=GROWTH_GIF_DEFAULT_SIZE, resultImage=False)
             elif output_format == "HTML":
                 result[output_format] = {
                     "targetKind": "file", "context": context_name,
@@ -1183,13 +1191,18 @@ class EngineServer:
                                  params: dict) -> tuple[dict, dict, dict]:
         """缩略图与正式地图导出共用同一校验和快照路径。"""
         backend = self.backend
-        capability = self._format_capabilities(context)[output_format]
-        stage = params.get("growthStage", 100)
-        if "growthStage" in params:
+        growth_stage = params.get("growthStage")
+        stage = 100 if growth_stage is None else growth_stage
+        if growth_stage is not None:
             from .city_growth import GrowthIndex, validate_stage
             validate_stage(stage)
-            if output_format != "PNG" or context != ContextMode.NORMAL or not GrowthIndex.for_session(backend.session).available:
-                raise ValueError("A growth stage requires a city map PNG with construction order data")
+            if output_format not in {"PNG", "GIF"} or context != ContextMode.NORMAL or not GrowthIndex.for_session(backend.session).available:
+                raise ValueError("City growth export requires a city map with construction order data")
+        capability = self._format_capabilities(context, growth=growth_stage is not None)[output_format]
+        if output_format == "GIF":
+            from .city_growth import validate_playback
+            playback = validate_playback(params.get("growthPlayback"))
+            stage = playback[0]
         region = self._normalize_output_region(params.get("region")) if capability["showsRange"] else None
         theme_data = sanitize_theme_data(backend.current_style_data())
         visibility = backend.poi_visibility_snapshot()
@@ -1212,6 +1225,11 @@ class EngineServer:
             if params.get("profileTarget", target) != target:
                 raise ValueError("export profile target does not match the selected context")
             from .output_profiles import update_output_profile
+            if output_format == "GIF":
+                size = raw_output.get("size", capability["defaultSize"])
+                if type(size) is not int or size not in capability["sizePresets"]:
+                    raise ValueError("GIF size must match a supported preset")
+                raw_output = {**raw_output, "size": size}
             output = update_output_profile(backend.get_output_profile(target),
                 {key: raw_output[key] for key in capability["outputFields"] if key in raw_output}, target)
             quick_png = params.get("quickPng", False)
@@ -1243,6 +1261,8 @@ class EngineServer:
             from .city_growth import stage_visibility
             layers = stage_visibility(layers, stage)
             job["growthStage"] = stage
+        if output_format == "GIF":
+            job["growthPlayback"] = playback
         job["document_epoch"] = self._document_epoch
         return job, theme_data, layers
 
@@ -2786,7 +2806,7 @@ class EngineServer:
                           "context": params.get("context", "normal"), "format": "HTML",
                           "target": str(Path(self._preview_files.name) / f"map-{uuid.uuid4().hex}.html")}
             request = ExportRequest.from_dict(params)
-            capabilities = self._format_capabilities(request.context)
+            capabilities = self._format_capabilities(request.context, growth=params.get("growthStage") is not None)
             if request.format not in capabilities:
                 raise ValueError("unsupported export format")
             if request.context == ContextMode.METRO and request.format != "RMG":
@@ -2800,9 +2820,11 @@ class EngineServer:
             if not requested_target:
                 if output_format in {"RMG", "RMP"}:
                     raise ValueError(i18n.tr('ui.winui_engine.dispatch.fd1e2dca12'))
-                extension = ".html" if output_format == "HTML" else ".png"
+                extension = "." + output_format.lower()
                 requested_target = str(Path(backend.output_dir) / f"map{extension}")
             output_path = Path(requested_target).resolve()
+            if output_format == "GIF" and output_path.suffix.lower() != ".gif":
+                raise ValueError("GIF export requires a .gif target")
             if method == "export":
                 backend.output_dir = str(output_path if output_format in {"RMG", "RMP"}
                                          else output_path.parent)

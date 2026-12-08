@@ -1,4 +1,4 @@
-using System.Text.Json;
+using System.Diagnostics;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
@@ -9,6 +9,8 @@ namespace CSLModernMapWinUI;
 public sealed partial class MainWindow
 {
     private DispatcherTimer? _growthTimer;
+    private readonly Stopwatch _growthClock = new();
+    private GrowthPlayback _growthPlayback = GrowthPlayback.Default;
     private bool _growthPlaying, _growthPending, _growthProgrammatic;
     private int _growthShown = 100, _growthSent = 100;
     private string? _growthJob;
@@ -16,6 +18,7 @@ public sealed partial class MainWindow
     private TaskCompletionSource<bool>? _growthReady;
     private bool GrowthOpen => GrowthBar?.Visibility == Visibility.Visible;
     private int GrowthTarget => (int)GrowthSlider.Value;
+    private bool CanExportGrowthFrame => !_growthPlaying && !_growthPending && GrowthTarget == _growthShown;
 
     private async Task OpenGrowthAsync()
     {
@@ -36,7 +39,9 @@ public sealed partial class MainWindow
             };
         }
         GrowthBar.Visibility = Visibility.Visible;
-        GrowthExport.Content = UiLanguage.Text("Growth_Export");
+        GrowthExport.Content = UiLanguage.Text("ContextRibbon_Export");
+        GrowthLimits.Text = UiLanguage.Text("Growth_Limits");
+        SetGrowthLabel(GrowthSettings, UiLanguage.Text("Growth_PlaybackSettings"));
         SetGrowthLabel(GrowthClose, UiLanguage.Text("ContextRibbon_Close"));
         SetGrowthLabel(GrowthSlider, UiLanguage.Text("Growth_Help"));
         UpdateGrowthBar();
@@ -50,7 +55,7 @@ public sealed partial class MainWindow
         var epoch = _engineDocumentEpoch;
         using var cancel = new CancellationTokenSource();
         _growthPreparation = cancel;
-        _growthPlaying = false;
+        ResetGrowthPlayback();
         _growthTimer?.Stop();
         ContentDialog? dialog = null;
         bool ready = false, dismissing = false;
@@ -129,7 +134,7 @@ public sealed partial class MainWindow
     {
         var present = GrowthTarget == 100 ? UiLanguage.Text("Growth_Present") : $"{GrowthTarget}%";
         GrowthProgress.Text = GrowthTarget == _growthShown && !_growthPending ? present : present + " …";
-        GrowthExport.IsEnabled = GrowthTarget == _growthShown && !_growthPending;
+        GrowthExport.IsEnabled = CanExportGrowthFrame;
         GrowthSatelliteNote.Visibility = LayerVisible("satellite") ? Visibility.Visible : Visibility.Collapsed;
         GrowthPlayIcon.Symbol = _growthPlaying ? Symbol.Pause : Symbol.Play;
         SetGrowthLabel(GrowthPlay, UiLanguage.Text(_growthPlaying ? "Growth_Pause" : "Growth_Play"));
@@ -145,7 +150,7 @@ public sealed partial class MainWindow
     private void GrowthSliderChanged(object sender, RangeBaseValueChangedEventArgs args)
     {
         if (!GrowthOpen || _growthProgrammatic) return;
-        _growthPlaying = false;
+        ResetGrowthPlayback();
         UpdateGrowthBar();
         ScheduleGrowth(1);
     }
@@ -160,10 +165,37 @@ public sealed partial class MainWindow
     private void GrowthPlayClick(object sender, RoutedEventArgs args)
     {
         _growthPlaying = !_growthPlaying;
-        if (_growthPlaying && GrowthTarget == 100) SetGrowthTarget(0);
+        if (!_growthPlaying) _growthClock.Stop();
+        else if (_growthClock.Elapsed == TimeSpan.Zero) SetGrowthTarget(_growthPlayback.Start);
         UpdateGrowthBar();
         ScheduleGrowth(1);
     }
+
+    private async void GrowthSettingsClick(object sender, RoutedEventArgs args) =>
+        await RunAsync(async () =>
+        {
+            var generation = _documentGeneration;
+            _growthPlaying = false;
+            _growthClock.Stop();
+            UpdateGrowthBar();
+            var fields = new GrowthPlaybackFields(_growthPlayback);
+            var dialog = new ContentDialog
+            {
+                XamlRoot = Root.XamlRoot,
+                Title = UiLanguage.Text("Growth_PlaybackSettings"),
+                Content = fields,
+                PrimaryButtonText = UiLanguage.Text("ThemeEditor_Save"),
+                CloseButtonText = UiLanguage.Text("Artwork_Cancel"),
+                DefaultButton = ContentDialogButton.Primary,
+            };
+            fields.Changed += () => dialog.IsPrimaryButtonEnabled = fields.Value.HasValue;
+            if (await dialog.ShowAsync() == ContentDialogResult.Primary && generation == _documentGeneration &&
+                GrowthOpen && fields.Value is { } playback)
+            {
+                _growthPlayback = playback;
+                ResetGrowthPlayback();
+            }
+        });
 
     private Task AdvanceGrowthAsync()
     {
@@ -172,7 +204,13 @@ public sealed partial class MainWindow
         if (GrowthTarget == _growthShown && !_growthPending)
         {
             if (!_growthPlaying) return Task.CompletedTask;
-            SetGrowthTarget(Math.Min(100, _growthShown + 1));
+            _growthClock.Start();
+            SetGrowthTarget(_growthPlayback.StageAt(_growthClock.Elapsed));
+            if (GrowthTarget == _growthShown)
+            {
+                ScheduleGrowth(20);
+                return Task.CompletedTask;
+            }
         }
         _growthSent = GrowthTarget;
         _growthPending = true;
@@ -187,9 +225,15 @@ public sealed partial class MainWindow
         if (_growthPending && stage != _growthSent) return;
         _growthPending = false;
         if (!GrowthOpen) return;
-        if (stage == 100 && GrowthTarget == 100) _growthPlaying = false;
+        if (stage == _growthPlayback.End && GrowthTarget == stage) ResetGrowthPlayback();
         UpdateGrowthBar();
-        if (GrowthTarget != stage || _growthPlaying) ScheduleGrowth(_growthPlaying ? 150 : 1);
+        if (GrowthTarget != stage || _growthPlaying) ScheduleGrowth(1);
+    }
+
+    private void ResetGrowthPlayback()
+    {
+        _growthPlaying = false;
+        _growthClock.Reset();
     }
 
     private void ResetGrowth()
@@ -197,7 +241,8 @@ public sealed partial class MainWindow
         _growthPreparation?.Cancel();
         _growthTimer?.Stop();
         GrowthBar.Visibility = Visibility.Collapsed;
-        _growthPending = _growthPlaying = false;
+        _growthPending = false;
+        ResetGrowthPlayback();
         _growthShown = _growthSent = 100;
         SetGrowthTarget(100);
     }
@@ -216,20 +261,7 @@ public sealed partial class MainWindow
 
     private async void GrowthExportClick(object sender, RoutedEventArgs args)
     {
-        _growthPlaying = false;
-        _growthTimer?.Stop();
-        UpdateGrowthBar();
-        var stage = _growthShown;
-        var generation = _documentGeneration;
-        await RunAsync(async () =>
-        {
-            var raw = await MapView.ExecuteScriptAsync("window.cslPreview.growthBounds()");
-            if (!GrowthOpen || generation != _documentGeneration || stage != _growthShown || stage != GrowthTarget) return;
-            using var viewport = JsonDocument.Parse(raw);
-            var bounds = viewport.RootElement;
-            if (bounds.ValueKind != JsonValueKind.Array || bounds.GetArrayLength() != 4)
-                throw new InvalidOperationException(UiLanguage.Text("Growth_Outside"));
-            await ShowExportAsync("PNG", "normal", new { bounds, source = "custom" }, growthStage: stage);
-        });
+        if (!CanExportGrowthFrame) return;
+        await RunAsync(() => ShowExportAsync("PNG", "normal", growthStage: _growthShown));
     }
 }

@@ -28,6 +28,8 @@ internal sealed partial class ExportWindow
     private RadioButton _rangeEntry => _rangeControls.Entry;
     private RadioButton _rangeCustom => _rangeControls.Custom;
     private readonly ComboBox _sizePreset = new() { Header = UiLanguage.Text("ExportWindow_Preview__sizePreset_C08C3589C7"), HorizontalAlignment = HorizontalAlignment.Stretch };
+    private readonly ComboBox _gifSizePreset = new() { Header = UiLanguage.Text("ExportWindow_Preview__sizePreset_C08C3589C7"), HorizontalAlignment = HorizontalAlignment.Stretch };
+    private GrowthPlaybackFields? _gifPlayback;
     private readonly StackPanel _sizeFields = new() { Spacing = 4 };
     private readonly StackPanel _rotationFields = new() { Spacing = 4 };
     private readonly Dictionary<string, RadioButton> _formatChoices = new();
@@ -46,7 +48,7 @@ internal sealed partial class ExportWindow
         {
             var symbol = format switch
             {
-                "PNG" => Symbol.Pictures, "HTML" => Symbol.World,
+                "PNG" => Symbol.Pictures, "GIF" => Symbol.Play, "HTML" => Symbol.World,
                 "RMG" => Symbol.Edit, _ => Symbol.Map,
             };
             var tile = new StackPanel { Spacing = 2 };
@@ -85,9 +87,11 @@ internal sealed partial class ExportWindow
         return cards;
     }
 
-    private static string FormatDescription(string format) => format switch
+    private string FormatDescription(string format) => format switch
     {
         "SVG" => UiLanguage.Text("ExportWindow_RmpSvgDescription"),
+        "PNG" when _growthStage is { } stage => $"{stage}%",
+        "GIF" => UiLanguage.Text("Growth_GifDescription"),
         "PNG" => UiLanguage.Text("ExportWindow_Preview_FormatDescription_9962B1348A"),
         "HTML" => UiLanguage.Text("ExportWindow_Preview_FormatDescription_95E163193C"),
         "RMG" => UiLanguage.Text("ExportWindow_Preview_FormatDescription_C04E46FB03"),
@@ -257,7 +261,7 @@ internal sealed partial class ExportWindow
         finally { _savingDensity = false; RefreshControlStates(); }
     }
 
-    private void BuildSizePresets(StackPanel image, bool metro)
+    private void BuildSizePresets(StackPanel image, bool metro, GrowthPlayback playback)
     {
         if (metro) _sizePreset.Items.Add(new ComboBoxItem { Content = UiLanguage.Text("ExportWindow_Preview_BuildSizePresets_ED705D3508"), Tag = 0 });
         foreach (var n in new[] { 2048, 4096, 8192 })
@@ -278,6 +282,19 @@ internal sealed partial class ExportWindow
             await CommitOutputOptionAsync("size", n);
         };
         _editable.Add(_sizePreset);
+        if (_formatCapabilities.TryGetProperty("GIF", out var gif))
+        {
+            foreach (var item in gif.GetProperty("sizePresets").EnumerateArray())
+            {
+                var size = item.GetInt32();
+                _gifSizePreset.Items.Add(new ComboBoxItem { Content = $"{size:N0} px", Tag = size });
+            }
+            var defaultSize = gif.GetProperty("defaultSize").GetInt32();
+            _gifSizePreset.SelectedItem = _gifSizePreset.Items.OfType<ComboBoxItem>().Single(item => (int)item.Tag == defaultSize);
+            _gifSizePreset.SelectionChanged += (_, _) => UpdateDimensions();
+            _editable.Add(_gifSizePreset);
+            _sizeFields.Children.Add(_gifSizePreset);
+        }
         ExportDesign.Secondary(_sizeHelp); ExportDesign.Secondary(_rotationHelp);
         _sizeFields.Children.Add(_sizePreset);
         _sizeFields.Children.Add(_size);
@@ -286,6 +303,16 @@ internal sealed partial class ExportWindow
         _rotationFields.Children.Add(_rotation);
         _rotationFields.Children.Add(_rotationHelp);
         image.Children.Add(new ResponsiveFieldGrid(OutputFieldColumnBreakpoint, _sizeFields, _rotationFields));
+        if (_formatCapabilities.TryGetProperty("GIF", out _))
+        {
+            _gifPlayback = new GrowthPlaybackFields(playback);
+            _gifPlayback.Changed += RefreshExportStart;
+            _editable.AddRange([_gifPlayback.Start, _gifPlayback.End, _gifPlayback.Seconds]);
+            var note = ExportDesign.Text(UiLanguage.Text("Growth_Limits"));
+            ExportDesign.Secondary(note);
+            _gifPlayback.Children.Add(note);
+            image.Children.Add(_gifPlayback);
+        }
         SyncSizePreset();
     }
 
@@ -298,7 +325,11 @@ internal sealed partial class ExportWindow
                 ?? _sizePreset.Items.OfType<ComboBoxItem>().Last();
         _syncingSize = false;
         _sizeFields.Visibility = ShowsOutputField("size") ? Visibility.Visible : Visibility.Collapsed;
-        _size.Visibility = ShowsOutputField("size") && _sizePreset.SelectedItem is ComboBoxItem { Tag: -1 }
+        _gifSizePreset.Visibility = IsGrowthGif ? Visibility.Visible : Visibility.Collapsed;
+        if (_gifPlayback is not null)
+            _gifPlayback.Visibility = _gifSizePreset.Visibility;
+        _sizePreset.Visibility = IsGrowthGif ? Visibility.Collapsed : Visibility.Visible;
+        _size.Visibility = !IsGrowthGif && ShowsOutputField("size") && _sizePreset.SelectedItem is ComboBoxItem { Tag: -1 }
             ? Visibility.Visible : Visibility.Collapsed;
         _rotationFields.Visibility = _rotation.Visibility;
     }
@@ -446,6 +477,8 @@ internal sealed partial class ExportWindow
             }
             if (profile.TryGetProperty("poiVisibility", out var visibility))
                 shared["poiVisibility"] = JsonNode.Parse(visibility.GetRawText());
+            if (profile.TryGetProperty("growthLayers", out var growthLayers))
+                shared["growthLayers"] = JsonNode.Parse(growthLayers.GetRawText());
             var signature = shared.ToJsonString();
             if (signature == _sharedSignature) return;
             _sharedSignature = signature;

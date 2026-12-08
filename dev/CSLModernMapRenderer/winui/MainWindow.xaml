@@ -160,15 +160,18 @@
                         Margin="12" Padding="8,5" />
             </Grid>
             <Grid x:Name="GrowthBar" Grid.Row="3" Padding="8,4" ColumnSpacing="8" Visibility="Collapsed">
-                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                 <Button x:Name="GrowthPlay" Click="GrowthPlayClick"><SymbolIcon x:Name="GrowthPlayIcon" Symbol="Play"/></Button>
                 <Slider x:Name="GrowthSlider" Grid.Column="1" Minimum="0" Maximum="100" StepFrequency="1" Value="100" ValueChanged="GrowthSliderChanged"/>
                 <StackPanel Grid.Column="2" VerticalAlignment="Center">
                     <TextBlock x:Name="GrowthProgress"/>
                     <TextBlock x:Name="GrowthSatelliteNote" x:Uid="GrowthSatelliteNote" Style="{ThemeResource CaptionTextBlockStyle}" Visibility="Collapsed"/>
                 </StackPanel>
-                <Button x:Name="GrowthExport" Grid.Column="3" Click="GrowthExportClick"/>
-                <Button x:Name="GrowthClose" Grid.Column="4" Click="GrowthCloseClick"><SymbolIcon Symbol="Cancel"/></Button>
+                <Button x:Name="GrowthSettings" Grid.Column="3" Click="GrowthSettingsClick"><SymbolIcon Symbol="Setting"/></Button>
+                <Button x:Name="GrowthExport" Grid.Column="4" Click="GrowthExportClick"/>
+                <Button x:Name="GrowthClose" Grid.Column="5" Click="GrowthCloseClick"><SymbolIcon Symbol="Cancel"/></Button>
+                <TextBlock x:Name="GrowthLimits" Grid.Row="1" Grid.ColumnSpan="6" Margin="0,4,0,0" TextWrapping="Wrap" Style="{ThemeResource CaptionTextBlockStyle}"/>
             </Grid>
             </Grid>
             <Border x:Name="InspectorBorder" Grid.Column="2" BorderThickness="1,0,0,0" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" Background="{ThemeResource WorkspaceSidebarSurfaceBrush}">

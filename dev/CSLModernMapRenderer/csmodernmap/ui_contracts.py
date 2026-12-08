@@ -212,7 +212,7 @@ class ExportRequest:
     def __post_init__(self) -> None:
         fmt = str(self.format or "").strip().lower().lstrip(".")
         formats = {
-            "png": "PNG", "svg": "SVG", "html": "HTML",
+            "png": "PNG", "gif": "GIF", "svg": "SVG", "html": "HTML",
             "rmg": "RMG", "rmp": "RMP",
         }
         if fmt not in formats:

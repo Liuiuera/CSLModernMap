@@ -6,6 +6,9 @@ from dataclasses import dataclass, field
 from .cmm.model import NetworkKind
 
 GROWTH_LAYERS = {"terrain", "water", "road", "building", "railway", "label", "poi", "watermark"}
+GROWTH_GIF_SIZES = (512, 1024, 2048)
+GROWTH_GIF_DEFAULT_SIZE = 1024
+DEFAULT_PLAYBACK = (0, 100, 3000)
 
 
 def stage_visibility(layers, stage):
@@ -18,6 +21,21 @@ def validate_stage(value):
     if type(value) is not int or not 0 <= value <= 100:
         raise ValueError("City growth stage must be an integer between 0 and 100")
     return value
+
+
+def validate_playback(value):
+    if value is None:
+        return DEFAULT_PLAYBACK
+    if not isinstance(value, dict):
+        raise ValueError("City growth playback must be an object")
+    start = validate_stage(value.get("start"))
+    end = validate_stage(value.get("end"))
+    if start >= end:
+        raise ValueError("City growth start must be before end")
+    duration = value.get("durationMs")
+    if type(duration) is not int or not 500 <= duration <= 60000 or duration % 100:
+        raise ValueError("City growth duration must be 0.5 to 60 seconds in 0.1 second steps")
+    return start, end, duration
 
 
 def _sequence(item):

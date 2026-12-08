@@ -4836,4 +4836,11 @@ Do you want to save your current changes?</value></data>
   <data name="Growth_ApproximateCs2" xml:space="preserve"><value>Buildings appear roughly in the order their connected roads were built.</value></data>
   <data name="Growth_Roads" xml:space="preserve"><value>Preparing the road network</value></data>
   <data name="Growth_Display" xml:space="preserve"><value>Loading the replay map</value></data>
+  <data name="Growth_PlaybackSettings" xml:space="preserve"><value>Playback settings</value></data>
+  <data name="Growth_StartProgress" xml:space="preserve"><value>Start (%)</value></data>
+  <data name="Growth_EndProgress" xml:space="preserve"><value>End (%)</value></data>
+  <data name="Growth_Duration" xml:space="preserve"><value>Duration (s)</value></data>
+  <data name="Growth_InvalidPlayback" xml:space="preserve"><value>Enter whole percentages from 0 to 100. Start must be below end. Duration must be 0.5 to 60 seconds with up to one decimal place.</value></data>
+  <data name="Growth_GifDescription" xml:space="preserve"><value>Export the selected progress range</value></data>
+  <data name="Growth_Limits" xml:space="preserve"><value>See surviving buildings, roads, and tracks appear in construction order. Rebuilt roads, terrain, and water use their state at export. Demolitions, rebuilding, and in-game dates cannot be recovered. In Cities: Skylines II, building order is estimated from current road connections.</value></data>
 </root>

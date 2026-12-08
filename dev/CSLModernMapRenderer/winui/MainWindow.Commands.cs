@@ -320,7 +320,7 @@ public sealed partial class MainWindow
                 if (_compatibilityPreview) QueueCompatibilityPreview();
             },
             exportRmp: rmp ? _rmpView!.ExportFileAsync : null, quickPng: quickPng && !fromDraft,
-            draftState: draftState, growthStage: growthStage);
+            draftState: draftState, growthStage: growthStage, growthPlayback: growthStage.HasValue ? _growthPlayback : null);
         if (fromDraft) window.BusyChanged += ApplyMapTaskState;
         try
         {

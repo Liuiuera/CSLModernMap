@@ -4779,4 +4779,11 @@ Esc  取消目前工作</value>
   <data name="Growth_ApproximateCs2" xml:space="preserve"><value>建築會依連接道路的建造順序大致顯示。</value></data>
   <data name="Growth_Roads" xml:space="preserve"><value>正在準備路網</value></data>
   <data name="Growth_Display" xml:space="preserve"><value>正在載入回放地圖</value></data>
+  <data name="Growth_PlaybackSettings" xml:space="preserve"><value>播放設定</value></data>
+  <data name="Growth_StartProgress" xml:space="preserve"><value>開始進度（%）</value></data>
+  <data name="Growth_EndProgress" xml:space="preserve"><value>結束進度（%）</value></data>
+  <data name="Growth_Duration" xml:space="preserve"><value>長度（秒）</value></data>
+  <data name="Growth_InvalidPlayback" xml:space="preserve"><value>進度須為 0–100 的整數，且開始小於結束。長度須為 0.5–60 秒，最多一位小數。</value></data>
+  <data name="Growth_GifDescription" xml:space="preserve"><value>匯出所選進度區間</value></data>
+  <data name="Growth_Limits" xml:space="preserve"><value>依建造順序逐步顯示現存建築、道路及軌道。改建道路顯示匯出時的樣貌，地形與水體一律採用匯出時的狀態。無法還原拆除、改建過程或遊戲日期。二代建築的出現順序依目前連接的道路估算。</value></data>
 </root>
