@@ -4543,6 +4543,7 @@ Do you want to save your current changes?</value></data>
   <data name="SatelliteGuidance_Body" xml:space="preserve"><value>Turning on satellite imagery turns off the terrain layer. Use the Satellite Warm theme to highlight roads, icons, and text.</value></data>
   <data name="SatelliteGuidance_ExitTitle" xml:space="preserve"><value>Turn off satellite imagery?</value></data>
   <data name="SatelliteGuidance_ExitBody" xml:space="preserve"><value>Restore the layers and theme changed automatically when imagery was turned on? Your manual changes will be kept.</value></data>
+  <data name="SatelliteGuidance_ExitThemeBody" xml:space="preserve"><value>Satellite imagery will turn off and the selected theme will be applied. Restore the layers changed automatically when imagery was turned on? Your manual layer changes will be kept.</value></data>
   <data name="SatelliteGuidance_RestoreLayers" xml:space="preserve"><value>Restore pre-satellite layers</value></data>
   <data name="SatelliteGuidance_KeepLayers" xml:space="preserve"><value>Keep current layers</value></data>
   <data name="SatelliteGuidance_Apply" xml:space="preserve"><value>Apply suggested settings</value></data>

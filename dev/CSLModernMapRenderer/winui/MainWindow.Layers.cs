@@ -290,10 +290,10 @@ public sealed partial class MainWindow
         return parents.EnumerateArray().All(parent => LayerVisible(parent.GetString()!));
     }
 
-    private async Task SetLayerVisibleAsync(string layer, bool enabled)
+    private async Task SetLayerVisibleAsync(string layer, bool enabled, string? exitTheme = null)
     {
         var generation = _documentGeneration;
-        bool Current() => !_closing && generation == _documentGeneration;
+        bool Current() => !_closing && generation == _documentGeneration && _context == "map";
         var showSatelliteGuidance = layer == "satellite" && enabled && !_snapshot.GetProperty("layers").GetProperty(layer).GetBoolean();
         if (layer == "satellite")
             BeginMapTask(MapTaskPhase.Loading, UiLanguage.Text("Satellite_Composing"), canCancel: false, waitForScene: false);
@@ -306,13 +306,13 @@ public sealed partial class MainWindow
             var documentEpoch = _snapshot.GetProperty("documentEpoch").GetInt32();
             var result = await _engine.RequestAsync("setLayerVisibility", new
             {
-                key = layer, enabled, maxTextureSize, documentEpoch, rememberSatelliteSettings = layer == "satellite" && enabled,
+                key = layer, enabled, maxTextureSize, documentEpoch, exitTheme, rememberSatelliteSettings = layer == "satellite" && enabled,
             });
             if (Current() && result.TryGetProperty("needsSatelliteExitChoice", out _))
             {
-                var restore = await ConfirmSatelliteRestoreAsync();
+                var restore = await ConfirmSatelliteRestoreAsync(exitTheme is not null);
                 if (!Current()) return;
-                result = await _engine.RequestAsync("setLayerVisibility", new { key = layer, enabled, documentEpoch, restoreSatellite = restore });
+                result = await _engine.RequestAsync("setLayerVisibility", new { key = layer, enabled, documentEpoch, exitTheme, restoreSatellite = restore });
             }
             if (!Current()) return;
             if (layer == "satellite")
@@ -332,7 +332,7 @@ public sealed partial class MainWindow
         }
         finally
         {
-            if (layer == "satellite" && Current())
+            if (layer == "satellite" && !_closing && generation == _documentGeneration)
             {
                 _mapTask.Reset(!string.IsNullOrEmpty(_sceneId));
                 SetDocumentEnabled(_snapshot.ValueKind == JsonValueKind.Object &&

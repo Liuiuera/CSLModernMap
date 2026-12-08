@@ -4488,6 +4488,7 @@ Shaotang Shaoxiancao Codex</value>
   <data name="SatelliteGuidance_Body" xml:space="preserve"><value>Ao ativar as imagens de satélite, a camada de terreno é desativada. Use o tema Satélite quente para destacar vias, ícones e texto.</value></data>
   <data name="SatelliteGuidance_ExitTitle" xml:space="preserve"><value>Desativar as imagens de satélite?</value></data>
   <data name="SatelliteGuidance_ExitBody" xml:space="preserve"><value>Restaurar as camadas e o tema que foram ajustados automaticamente ao ativar as imagens? As alterações manuais serão mantidas.</value></data>
+  <data name="SatelliteGuidance_ExitThemeBody" xml:space="preserve"><value>As imagens de satélite serão desativadas e o tema selecionado será aplicado. Restaurar as camadas ajustadas automaticamente ao ativar as imagens? As alterações manuais nas camadas serão mantidas.</value></data>
   <data name="SatelliteGuidance_RestoreLayers" xml:space="preserve"><value>Restaurar camadas anteriores</value></data>
   <data name="SatelliteGuidance_KeepLayers" xml:space="preserve"><value>Manter camadas atuais</value></data>
   <data name="SatelliteGuidance_Apply" xml:space="preserve"><value>Aplicar configurações sugeridas</value></data>
