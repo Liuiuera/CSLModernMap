@@ -380,3 +380,138 @@ def test_view_history_is_reset_when_the_document_epoch_changes(server):
     server.backend.document = object()
     model = server.dispatch('getObjectInspector', {'object': obj, 'context': 'transit', 'documentEpoch': 1})
     assert not model['canUndo'] and not model['canRedo']
+
+
+def test_theme_history_follows_the_active_theme_across_documents(server):
+    obj = selection('road', level='branch')
+    write(server, obj, read(server, obj), 'road.fill', '#123456')
+    server._document_epoch = 1
+    model = server.dispatch('getObjectInspector', {'object': obj, 'context': 'map', 'documentEpoch': 1})
+    assert model['canUndo'] and not model['canRedo']
+    undone = server.dispatch('undoEdit', {'documentEpoch': 1, 'settingsRevision': server.theme_revision()})
+    assert undone['canRedo'] and not undone['canUndo']
+
+def test_shared_autosave_rebases_disjoint_edits_and_undo_persists(server, tmp_path):
+    obj = selection('road', level='branch')
+    editor = server.dispatch('getThemeDraft', {})
+    data = deepcopy(editor['data'])
+    data['canvas']['background'] = '#061234'
+    write(server, obj, read(server, obj), 'road.fill', '#123456')
+    personal = server.backend.theme_stem
+    request = {'theme': editor['theme'], 'baseline': editor['data'], 'settingsRevision': editor['settingsRevision'],
+               'documentEpoch': 0, 'data': data}
+    result = server.dispatch('commitThemeDraft', request)['draft']
+    assert result['theme'] == personal and len(server.backend.user_themes) == 1
+    assert fields(read(server, obj))['road.fill']['value'] == '#123456'
+    assert result['savedData']['canvas']['background'] == '#061234'
+    conflict = deepcopy(editor['data'])
+    conflict['roads']['branch']['fill'] = '#987654'
+    with pytest.raises(RuntimeError, match='其他页面修改'):
+        server.dispatch('commitThemeDraft', {**request, 'data': conflict})
+    after_undo = history(server, obj, read(server, obj), 'undoEdit')
+    assert after_undo['canRedo'] and server.backend.current_style_data()['canvas'] == editor['data']['canvas']
+    server.dispatch('redoEdit', {'documentEpoch': 0, 'settingsRevision': server.theme_revision()})
+    reopened = GuirBackend(LoopScheduler(), settings_dir=tmp_path)
+    try:
+        assert reopened.theme_stem == personal
+        assert reopened.current_style_data() == server.backend.current_style_data()
+    finally:
+        reopened.close()
+
+
+def test_failed_theme_autosave_keeps_the_previous_state_and_history(server, monkeypatch):
+    previous = server.dispatch('getThemeDraft', {})
+    monkeypatch.setattr('csmodernmap.guir_backend.save_settings', lambda *args: False)
+    with pytest.raises(OSError):
+        server.dispatch('setField', {'key': 'road.level.branch.fill', 'value': '#123456'})
+    restored = server.dispatch('getThemeDraft', {})
+    assert restored['theme'] == previous['theme'] and restored['data'] == previous['data']
+    assert restored['canUndo'] == previous['canUndo']
+
+
+@pytest.mark.parametrize('variant, expected', [
+    ('school', 'buildings.category_colors.education.color'),
+    ('independent', 'roads.branch_elevated.fill'),
+    ('inherited', 'roads.branch.fill'),
+    ('partial_quay', 'roads.beautification.fill'),
+])
+def test_category_targets_match_theme_and_renderer_across_entries(server, variant, expected):
+    style = server.backend._style_data_mut()
+    roads = style['roads']
+    if variant == 'school':
+        style['buildings']['color_mode'] = 'category'
+        obj = selection('building', colorCategory='education')
+        key, attr = 'building.category.color', 'color'
+    else:
+        level, mode = ('quay', 'ground') if variant == 'partial_quay' else ('branch', 'elevated')
+        obj = selection('road', level=level, mode=mode)
+        key, attr = 'road.fill', 'fill'
+        if variant == 'partial_quay':
+            roads['quay'] = {'footprint_scale': .73}
+        elif variant == 'independent':
+            roads['branch_elevated'] = {**roads['branch'], 'fill': '#314259'}
+        else:
+            roads.pop('branch_elevated', None)
+
+    model = read(server, obj)
+    category = model['stylePath']
+    picked = fields(model)[key]
+    draft = server.dispatch('getThemeDraft', {})
+    field = draft['styleCategories'][category]['fields'][attr]
+    for prop in ('path', 'label', 'scope', 'value', 'resetValue', 'allowAlpha'):
+        assert field[prop] == picked[prop]
+    assert field['path'] == expected
+    if variant == 'school':
+        assert not field['allowAlpha']
+        with pytest.raises(ValueError, match='#RRGGBB'):
+            write(server, obj, model, key, '#31425980')
+    else:
+        assert field['value'] == road_theme(style)['levels'][f'{level}:{mode}']['fill']
+    if variant == 'partial_quay':
+        assert fields(model)['road.footprint_scale']['path'] == 'roads.quay.footprint_scale'
+        assert ' / ' in field['scope']
+
+    def change(method, **kwargs):
+        return server.dispatch(method, dict(documentEpoch=0, settingsRevision=server.theme_revision(), **kwargs))
+    if variant == 'school':
+        with pytest.raises(ValueError, match='#RRGGBB'):
+            change('setField', category=category, key=attr, value='#31425980')
+    change('setField', category=category, key=attr, value='#8A72B6')
+    assert fields(read(server, obj))[key]['value'] == '#8A72B6'
+    change('undoEdit')
+    assert fields(read(server, obj))[key]['value'] == field['value']
+    change('redoEdit')
+    assert fields(read(server, obj))[key]['value'] == '#8A72B6'
+    change('resetFields', category=category)
+    assert fields(read(server, obj))[key]['value'] == field['resetValue']
+
+
+def test_quay_paint_and_samples_use_inherited_pixel_lengths(server):
+    from csmodernmap.pixel_sizes import resolve
+    style = server.backend._style_data_mut()
+    style['roads']['beautification'].update(line_width=8.25, border_width=.625)
+    style['roads']['quay'] = {'fill': '#123456', 'footprint_scale': .75}
+    model = read(server, selection('road', level='quay'))
+    draft = server.theme_draft()
+    group = draft['styleCategories'][model['stylePath']]['fields']
+    pixels, _ = resolve(style, 2)
+    preview = road_theme(pixels)['levels']['quay:ground']
+    assert group['fill']['path'] == 'roads.quay.fill'
+    assert group['line_width']['path'] == 'roads.beautification.line_width'
+    assert fields(model)['road.line_width']['value'] * 2 == preview['lineWidth'] == 16.5
+    assert fields(model)['road.border_width']['value'] * 2 == preview['borderPx'] == 1.25
+
+
+def test_resetting_name_style_preserves_visibility_and_theme_redo(server):
+    road = selection('road', level='branch')
+    model = write(server, road, read(server, road), 'label.color.road', '#123456')
+    model = write(server, road, model, 'road.names', False)
+    model = server.dispatch('resetFields', {'object': road, 'documentEpoch': 0, 'group': 'names',
+                                            'settingsRevision': model['settingsRevision']})
+    assert fields(model)['road.names']['value'] is False
+    server.dispatch('undoEdit', {'documentEpoch': 0, 'settingsRevision': server.theme_revision()})
+    assert fields(read(server, road))['label.color.road']['value'] == '#123456'
+    write(server, road, read(server, road), 'road.names', True)
+    server.dispatch('redoEdit', {'documentEpoch': 0, 'settingsRevision': server.theme_revision()})
+    assert fields(read(server, road))['road.names']['value'] is True
+    assert fields(read(server, road))['label.color.road']['value'] != '#123456'

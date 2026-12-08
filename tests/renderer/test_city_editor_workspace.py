@@ -210,3 +210,49 @@ def test_transit_draft_stages_discards_and_saves_its_own_options(tmp_path, trans
     finally:
         backend.close()
         engine._preview_files.cleanup()
+
+
+@pytest.mark.parametrize('encoding', ['archive', 'text', 'gzip'])
+def test_open_map_remains_read_only_through_theme_and_output_edits(city_job, tmp_path, encoding):
+    import gzip
+    from csmodernmap.cmm import DocumentSession, MapDocument
+    from csmodernmap.cmm.archive import write_archive
+    from csmodernmap.guir_backend import GuirBackend
+    from csmodernmap.winui_engine import LoopScheduler
+
+    engine, _, _, _ = city_job
+    backend = engine.backend
+    path = tmp_path / ('city.cmm.gz' if encoding == 'gzip' else 'city.cmm')
+    if encoding == 'archive':
+        write_archive(backend.document, path)
+    else:
+        raw = backend.document.to_json().encode('utf-8')
+        path.write_bytes(gzip.compress(raw) if encoding == 'gzip' else raw)
+    source = path.read_bytes()
+    backend.document = MapDocument.from_json(path)
+    backend.session = DocumentSession(backend.document)
+    backend.source_file = str(path)
+    before = backend.field_value('building.default')
+    params = {'documentEpoch': 0}
+    engine.dispatch('setField', {'key': 'building.default', 'value': '#386294'})
+    theme = backend.theme_stem
+    for action, expected in [('undoEdit', before), ('redoEdit', '#386294')]:
+        engine.dispatch(action, dict(params, settingsRevision=engine.theme_revision()))
+        assert backend.field_value('building.default') == expected
+    for kind, edge in [('normal', 1024), ('transit', 2048)]:
+        backend.save_artwork_preferences(kind, {'sourceFile': str(path), 'longEdge': edge})
+    for fmt in ('PNG', 'HTML'):
+        with pytest.raises(ValueError, match='read-only'):
+            engine.dispatch('export', dict(params, context='normal', format=fmt, target=str(path)))
+    with pytest.raises(ValueError, match='read-only'):
+        engine.export_artwork(path)
+    with pytest.raises(ValueError, match='read-only'):
+        engine.dispatch('exportThemeDraft', {'path': str(path), 'data': backend.current_style_data()})
+    assert path.read_bytes() == source
+    reopened = GuirBackend(LoopScheduler(), settings_dir=backend._settings_dir)
+    try:
+        reopened.source_file = str(path)
+        assert reopened.theme_stem == theme and reopened.field_value('building.default') == '#386294'
+        assert [reopened.artwork_preferences(kind)['longEdge'] for kind in ('normal', 'transit')] == [1024, 2048]
+    finally:
+        reopened.close()

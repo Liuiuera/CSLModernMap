@@ -1667,6 +1667,8 @@ class EngineServer:
         if previous is None:
             kind = params.get('kind', 'normal')
             prefs = self.backend.artwork_preferences(kind)
+            if not self.backend.split_map_symbols:
+                prefs.pop('poiDensity', None)
             params = {**prefs, **params}
             config['transitChanges'] = prefs.get('transitChanges', {})
         old_edge = config['output']['size']
@@ -1702,9 +1704,34 @@ class EngineServer:
             profile = {**profile, **density}
         job, _, _ = self._capture_output_snapshot(ContextMode(kind), 'PNG', config, frozen_profile=profile)
         job['ui']['rotation'] = rotation
+        theme_id = params.get('theme', previous.get('themeId') if previous else None)
+        if theme_id is not None:
+            if theme_id not in {choice['id'] for choice in self.backend.theme_choices()}:
+                raise ValueError('Unknown editor theme')
+            job['style'] = theme_id
+            job['ui']['style_overrides'][theme_id] = self.backend.theme_data(theme_id)
+        if previous is not None and previous.get('themeData') is not None:
+            job['ui']['style_overrides'][job['style']] = copy.deepcopy(previous['themeData'])
+        if 'data' in params:
+            job['ui']['style_overrides'][job['style']] = self.validate_theme_draft(
+                params['data'], self.backend.theme_data(job['style']))
         if kind == 'transit':
+            theme_data = job['ui']['style_overrides'][job['style']]
+            saved = self.backend.theme_data(job['style'])
+            sizes = self.backend._transport_sizes(theme_data)
+            base_sizes = self.backend._transport_sizes(saved)
+            scoped_sizes = self.backend._view_section(False).get('themes', {}).get(job['style'], {})
+            job['opts'].update({key: scoped_sizes.get(key, value) if value == base_sizes[key] else value
+                                for key, value in sizes.items()})
             job['opts'].update(config.get('transitChanges', {}))
             job['types'] = list(job['opts']['types'])
+        elif 'data' in params or (previous and previous.get('themeData') is not None):
+            # Use unsaved city theme sizes when they differ from the stored theme.
+            data = job['ui']['style_overrides'][job['style']]
+            saved_sizes = self.backend._transport_sizes(self.backend.theme_data(job['style']), city=True)
+            for key, value in self.backend._transport_sizes(data, city=True).items():
+                if value != saved_sizes[key]:
+                    job['ui']['map_transport'][key] = value
         checked = build_artwork_job(kind, job['region'], long_edge=job['size'], rotation=rotation,
                                     element_scale=config['output']['elementScale'])
         # 固定已解析范围，不让后续浏览范围设置改变活动草稿。
@@ -1716,9 +1743,10 @@ class EngineServer:
         kind = job.get('kind', 'normal')
         preferences = {'longEdge': config['output']['size'], 'rotation': rotation,
                        'elementScale': config['output']['elementScale'],
-                       'poiDensity': {key: job['poi_profile'][key] for key in ('density_enabled', 'density_tier')},
                        'sourceFile': self.backend.source_file,
                        'region': None if config['region']['source'] == 'city' else config['region']}
+        if self.backend.split_map_symbols:
+            preferences['poiDensity'] = {key: job['poi_profile'][key] for key in ('density_enabled', 'density_tier')}
         if kind == 'transit':
             preferences['transitChanges'] = config.get('transitChanges', {})
         if preferences != self.backend.artwork_preferences(kind):
@@ -2193,6 +2221,9 @@ class EngineServer:
                     self._save_artwork_config(config, rotation, job)
                 self._city_draft = copy.deepcopy(self._city_draft)
                 self._city_draft.update(params=config, rotation=rotation, job=job, canvas=canvas)
+                if method == 'previewCityArtworkTheme':
+                    self._city_draft['themeData'] = copy.deepcopy(job['ui']['style_overrides'][job['style']])
+                    self._city_draft['themeId'] = job['style']
                 self._city_draft['started'] = time.perf_counter()
                 self._city_draft['kind'] = 'update'
                 if self._city_draft['waiting']:
@@ -2443,9 +2474,12 @@ class EngineServer:
             if (not params.get('new') and isinstance(params.get('baseline'), dict) and
                     self._preset_edit == (selected_theme, params.get('settingsRevision'), backend.theme_stem)):
                 selected_theme = backend.theme_stem
-            if selected_theme != backend.theme_stem:
+            alternate_artwork_theme = (params.get('artwork') is True and self._city_draft is not None
+                                       and selected_theme != backend.theme_stem)
+            if selected_theme != backend.theme_stem and not (
+                    alternate_artwork_theme and selected_theme in {choice['id'] for choice in backend.theme_choices()}):
                 raise RuntimeError(i18n.tr('ui.winui_engine.dispatch.43f245906a'))
-            current = backend.current_style_data()
+            current = backend.theme_data(selected_theme) if alternate_artwork_theme else backend.current_style_data()
             data = params['data']
             if params.get("settingsRevision") is not None and params["settingsRevision"] != self.theme_revision():
                 if params.get('new') or not isinstance(params.get('baseline'), dict) or not isinstance(data, dict):
@@ -2472,19 +2506,21 @@ class EngineServer:
                     identity = imported["theme"]
                 source = (origin, digest)
                 base_id = None
-            if not creating and record is None:
-                current = backend.current_style_data()
+            if not creating and record is None and not alternate_artwork_theme:
                 if name == current.get("name") and normalize_theme(current) == normalize_theme(data):
                     return {"applied": False, "saved": False, "theme": backend.theme_stem,
                             "settingsRevision": self.theme_revision(), "draft": self.theme_draft(theme_id=selected_theme)}
             with self._theme_preview_lock:
-                if creating:
+                if creating or alternate_artwork_theme:
                     backend.save_personal_theme(data, identity=identity, base_id=base_id, name=name, source=source)
                 else:
                     backend.commit_current_theme(data, name)
             self.queue_theme_thumbnail(backend.theme_stem)
             if source is not None:
                 self._theme_import = None
+            if self._city_draft is not None:
+                self._city_draft.pop('themeData', None)
+                self._city_draft.pop('themeId', None)
             return {"applied": True, "saved": True, "theme": backend.theme_stem,
                     "settingsRevision": self.theme_revision(), "draft": self.theme_draft()}
         if method == 'deleteTheme':
