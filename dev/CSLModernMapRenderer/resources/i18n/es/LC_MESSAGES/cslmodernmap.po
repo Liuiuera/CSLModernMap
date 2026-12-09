@@ -5917,3 +5917,6 @@ msgstr "Señal con borde fino"
 
 msgid "gui.transit_view.label_style.underline-sign"
 msgstr "Franja de color inferior"
+
+msgid "gui.artwork.preferences_not_saved"
+msgstr "Puede seguir editando, pero no se pudieron guardar estas preferencias del editor. La próxima vez podrían volver los ajustes anteriores."

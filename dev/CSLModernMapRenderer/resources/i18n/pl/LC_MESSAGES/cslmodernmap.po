@@ -5873,3 +5873,6 @@ msgstr "Tabliczka z cienką ramką"
 
 msgid "gui.transit_view.label_style.underline-sign"
 msgstr "Dolny pasek koloru"
+
+msgid "gui.artwork.preferences_not_saved"
+msgstr "Możesz kontynuować edycję, ale nie udało się zapisać tych preferencji edytora. Przy następnym otwarciu mogą powrócić poprzednie ustawienia."

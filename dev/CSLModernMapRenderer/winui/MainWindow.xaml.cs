@@ -977,6 +977,7 @@ public sealed partial class MainWindow : Window
         if (name == "artworkReady") {
             if (MatchesCityArtwork(payload.GetProperty("artwork")) &&
                 payload.GetProperty("operationId").GetInt64() == _cityArtworkOperation!.Id) {
+                if (payload.TryGetProperty("warnings", out var artworkWarnings)) UpdateMapReadNotice(artworkWarnings);
                 _pendingCityArtwork = payload.Clone(); UpdateCityArtworkProgress("delivering"); TryPresentCityArtwork(); }
             return;
         }

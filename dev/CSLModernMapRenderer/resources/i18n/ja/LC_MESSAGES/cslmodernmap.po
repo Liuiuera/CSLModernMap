@@ -5707,3 +5707,6 @@ msgstr "細枠の標識"
 
 msgid "gui.transit_view.label_style.underline-sign"
 msgstr "下部カラーバンド"
+
+msgid "gui.artwork.preferences_not_saved"
+msgstr "編集は続けられますが、今回の編集設定を保存できませんでした。次回は以前の設定に戻る可能性があります。"

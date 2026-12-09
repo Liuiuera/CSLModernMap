@@ -657,6 +657,7 @@ class GuirBackend:
         self.poi_mapping_override = poi_mapping_override_path(self._settings_dir)
         self.split_map_symbols = os.environ.get("CSLMM_SPLIT_MAP_SYMBOLS") == "1"
         self._settings_save_job = None
+        self.artwork_preferences_warning = ""
         self._output_dir = str(writable_dir())
         self.performance_diagnostics_enabled = debug_performance_enabled()
 
@@ -1060,17 +1061,33 @@ class GuirBackend:
         if self._theme_migration_aborted:
             return
         values = self._collect_settings_values()
-        if save_settings(values, self._settings_dir, self._settings["version"]):
+        try:
+            saved = save_settings(values, self._settings_dir, self._settings["version"])
+        except OSError:
+            saved = False
+        if saved:
             self._settings["values"] = values
+            self.artwork_preferences_warning = ""
 
     def save_artwork_preferences(self, kind, preferences):
-        if self._theme_migration_aborted:
-            raise ValueError(self.theme_load_error or "\n".join(self.theme_migration_issues))
         values = dict(self._settings['values'])
-        values['artwork_preferences'] = {**values.get('artwork_preferences', {}), kind: preferences}
-        if not save_settings(values, self._settings_dir, self._settings["version"]):
-            raise OSError(tr("gui.error.theme_save_failed", error=tr("gui.theme.error.write")))
+        values['artwork_preferences'] = {**values.get('artwork_preferences', {}), kind: copy.deepcopy(preferences)}
+        # Preferences are optional persistence, not a prerequisite for an editable draft.
         self._settings["values"] = values
+        error = None
+        try:
+            saved = not self._theme_migration_aborted and save_settings(
+                values, self._settings_dir, self._settings["version"])
+        except OSError as exc:
+            saved, error = False, exc
+        if saved:
+            self.artwork_preferences_warning = ""
+        else:
+            message = tr("gui.artwork.preferences_not_saved")
+            if self.artwork_preferences_warning != message:
+                logging.getLogger(__name__).warning("%s%s", message, f" ({error})" if error else "")
+            self.artwork_preferences_warning = message
+        return bool(saved)
 
     def artwork_preferences(self, kind):
         preferences = copy.deepcopy(self._setting('artwork_preferences', {}).get(kind, {}))

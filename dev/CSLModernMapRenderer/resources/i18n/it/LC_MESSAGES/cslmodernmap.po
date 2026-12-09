@@ -5905,3 +5905,6 @@ msgstr "Targa con bordo sottile"
 
 msgid "gui.transit_view.label_style.underline-sign"
 msgstr "Fascia colorata in basso"
+
+msgid "gui.artwork.preferences_not_saved"
+msgstr "Puoi continuare a modificare, ma non è stato possibile salvare queste preferenze dell’editor. Alla prossima apertura potrebbero tornare le impostazioni precedenti."

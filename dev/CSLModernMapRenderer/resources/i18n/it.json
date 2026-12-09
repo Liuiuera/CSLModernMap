@@ -1875,5 +1875,6 @@
   "gui.transit_view.label_style.split-sign": "Targa con icona separata",
   "gui.transit_view.label_style.solid-sign": "Targa compatta a tinta unita",
   "gui.transit_view.label_style.frame-sign": "Targa con bordo sottile",
-  "gui.transit_view.label_style.underline-sign": "Fascia colorata in basso"
+  "gui.transit_view.label_style.underline-sign": "Fascia colorata in basso",
+  "gui.artwork.preferences_not_saved": "Puoi continuare a modificare, ma non è stato possibile salvare queste preferenze dell’editor. Alla prossima apertura potrebbero tornare le impostazioni precedenti."
 }

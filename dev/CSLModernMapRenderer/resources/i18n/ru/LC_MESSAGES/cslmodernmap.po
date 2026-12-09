@@ -5867,3 +5867,6 @@ msgstr "Табличка с тонкой рамкой"
 
 msgid "gui.transit_view.label_style.underline-sign"
 msgstr "Цветная полоса снизу"
+
+msgid "gui.artwork.preferences_not_saved"
+msgstr "Редактирование можно продолжить, но сохранить эти настройки редактора не удалось. При следующем открытии могут вернуться прежние настройки."

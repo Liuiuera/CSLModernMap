@@ -20,6 +20,60 @@ def ready_scene(engine, monkeypatch):
     return bundle
 
 
+@pytest.mark.parametrize('kind', ['normal', 'transit'])
+@pytest.mark.parametrize('failure', ['false', 'oserror'])
+def test_editor_preferences_write_failure_keeps_a_working_draft(city_job, transit_job, monkeypatch, kind, failure):
+    from csmodernmap import guir_backend
+    engine = city_job[0]
+    backend = engine.backend
+    if kind == 'transit':
+        _, backend.document, backend.session = transit_job
+    ready_scene(engine, monkeypatch)
+    events = []
+    engine.event = lambda name, data: events.append((name, data))
+    save = guir_backend.save_settings
+
+    def fail(*args):
+        if failure == 'oserror':
+            raise OSError('preferences directory is read-only')
+        return False
+
+    monkeypatch.setattr(guir_backend, 'save_settings', fail)
+    answer = engine.dispatch('beginCityArtwork', {'documentEpoch': 0, 'operationId': 7,
+        'kind': kind, 'longEdge': 512})
+    assert answer['started']
+    pump(engine, lambda: not engine._artwork_active)
+    state = engine.dispatch('getCityArtworkState', {'documentEpoch': 0})
+    assert state['active'] and engine.artwork_state.snapshot is not None
+    assert backend.artwork_preferences(kind)['longEdge'] == 512
+    assert backend.artwork_preferences_warning
+    ready = [data for name, data in events if name == 'artworkReady']
+    assert ready and backend.artwork_preferences_warning in ready[-1]['warnings']
+    assert state['warnings'].count(backend.artwork_preferences_warning) == 1
+    assert not any(name == 'artworkFailed' for name, _ in events)
+    if kind == 'transit':
+        engine.dispatch('setTransitOption', {'draft': True, 'key': 'line_label_size', 'value': 17})
+        assert engine._draft_transit_options()['line_label_size'] == 17
+        assert backend.artwork_preferences(kind)['transitChanges']['line_label_size'] == 17
+
+    monkeypatch.setattr(guir_backend, 'save_settings', save)
+    backend.save_settings_now()
+    assert not backend.artwork_preferences_warning
+    from csmodernmap.settings_store import load_settings
+    saved = load_settings(backend._settings_dir)
+    assert saved['values']['artwork_preferences'][kind]['longEdge'] == 512
+
+
+def test_theme_migration_protection_keeps_editor_preferences_in_memory(city_job, monkeypatch):
+    from csmodernmap import guir_backend
+    backend = city_job[0].backend
+    monkeypatch.setattr(backend, '_theme_migration_aborted', True)
+    monkeypatch.setattr(guir_backend, 'save_settings', lambda *args: pytest.fail('Protected settings were overwritten'))
+    assert not backend.save_artwork_preferences('normal', {'longEdge': 512})
+    assert backend.artwork_preferences('normal')['longEdge'] == 512
+    assert backend.artwork_preferences_warning
+
+
 def test_temporary_theme_exports_without_persisting(city_job, monkeypatch, tmp_path):
     engine = city_job[0]
     ready_scene(engine, monkeypatch)

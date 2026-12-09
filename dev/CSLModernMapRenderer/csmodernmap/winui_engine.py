@@ -522,8 +522,10 @@ class EngineServer:
         road_message = road_warning(road_order)
         if document is None:
             document = getattr(self.backend, "document", None)
+        preference_warning = getattr(self.backend, "artwork_preferences_warning", "")
         return (([warning] if warning else [])
                 + ([road_message] if road_message else [])
+                + ([preference_warning] if preference_warning else [])
                 + document_warnings(document)
                 + (read_information(document) if include_read_info and document is not None else []))
 
@@ -1749,7 +1751,7 @@ class EngineServer:
             preferences['poiDensity'] = {key: job['poi_profile'][key] for key in ('density_enabled', 'density_tier')}
         if kind == 'transit':
             preferences['transitChanges'] = config.get('transitChanges', {})
-        if preferences != self.backend.artwork_preferences(kind):
+        if preferences != self.backend.artwork_preferences(kind) or self.backend.artwork_preferences_warning:
             self.backend.save_artwork_preferences(kind, preferences)
 
     def _city_draft_state(self):
@@ -1759,6 +1761,7 @@ class EngineServer:
         profile = config['job']['poi_profile']
         legacy = {'poiDensity': {key: profile[key] for key in ('density_enabled', 'density_tier')}} if self.backend.split_map_symbols else {}
         return {'active': True, 'documentEpoch': self._document_epoch,
+            'warnings': self._render_warnings(),
             'revision': config['revision'], 'status': 'preparing' if config['waiting'] else self.artwork_state.status,
             'config': {'kind': config['job'].get('kind', 'normal'), 'region': copy.deepcopy(config['params']['region']),
                 'longEdge': config['params']['output']['size'], 'rotation': config['rotation'],
@@ -1965,6 +1968,7 @@ class EngineServer:
                                 emitting = time.perf_counter()
                                 self._artwork_progress(task[1], task[6].get('operationId'), 'delivering', 100)
                                 self.event('artworkReady', {'artwork': payload,
+                                    'warnings': self._render_warnings(),
                                     'operationId': task[6].get('operationId'),
                                     'diagnostics': {key: diagnostics[key] for key in
                                         ('timings', 'request', 'payload', 'delivery', 'reusedLayout') if key in diagnostics},

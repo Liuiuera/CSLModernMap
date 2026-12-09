@@ -5841,3 +5841,6 @@ msgstr "Preparing editable stops, lines and facilities"
 
 msgid "gui.rmp.progress.ready"
 msgstr "Project draft ready"
+
+msgid "gui.artwork.preferences_not_saved"
+msgstr "You can keep editing, but these editor preferences could not be saved. The previous settings may return next time."

@@ -1875,5 +1875,6 @@
   "gui.transit_view.label_style.split-sign": "アイコン分割型バッジ",
   "gui.transit_view.label_style.solid-sign": "コンパクトな単色標識",
   "gui.transit_view.label_style.frame-sign": "細枠の標識",
-  "gui.transit_view.label_style.underline-sign": "下部カラーバンド"
+  "gui.transit_view.label_style.underline-sign": "下部カラーバンド",
+  "gui.artwork.preferences_not_saved": "編集は続けられますが、今回の編集設定を保存できませんでした。次回は以前の設定に戻る可能性があります。"
 }

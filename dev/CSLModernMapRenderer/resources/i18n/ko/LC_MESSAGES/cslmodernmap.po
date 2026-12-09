@@ -5713,3 +5713,6 @@ msgstr "가는 테두리 표지"
 
 msgid "gui.transit_view.label_style.underline-sign"
 msgstr "하단 색 띠"
+
+msgid "gui.artwork.preferences_not_saved"
+msgstr "편집을 계속할 수 있지만 이번 편집 환경설정을 저장하지 못했습니다. 다음에 열면 이전 설정으로 돌아갈 수 있습니다."
