@@ -4768,4 +4768,5 @@ Shaotang Shaoxiancao Codex</value>
   <data name="Growth_InvalidPlayback" xml:space="preserve"><value>Введите целые проценты от 0 до 100. Начало должно быть раньше конца. Длительность — от 0,5 до 60 секунд, не более одного знака после запятой.</value></data>
   <data name="Growth_GifDescription" xml:space="preserve"><value>Экспорт выбранного диапазона</value></data>
   <data name="Growth_Limits" xml:space="preserve"><value>Сохранившиеся здания, дороги и пути появляются в порядке строительства. Перестроенные дороги, рельеф и водоёмы показаны в состоянии на момент экспорта. Снос, ход перестройки и игровые даты восстановить нельзя. В Cities: Skylines II порядок зданий оценивается по их текущим дорожным соединениям.</value></data>
+  <data name="Growth_DisplayFailed" xml:space="preserve"><value>Не удалось отобразить карту воспроизведения. Обычная карта снова доступна.</value></data>
 </root>

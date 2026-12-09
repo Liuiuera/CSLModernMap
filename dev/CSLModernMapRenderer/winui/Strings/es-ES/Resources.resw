@@ -4768,4 +4768,5 @@ Mapa de la ciudad, mapa de transporte público y esquema de metro.
   <data name="Growth_InvalidPlayback" xml:space="preserve"><value>Introduce porcentajes enteros de 0 a 100. El inicio debe ser menor que el fin. La duración debe ser de 0,5 a 60 segundos, con un decimal como máximo.</value></data>
   <data name="Growth_GifDescription" xml:space="preserve"><value>Exportar el intervalo seleccionado</value></data>
   <data name="Growth_Limits" xml:space="preserve"><value>Los edificios, las carreteras y las vías que aún existen aparecen en orden de construcción. Las carreteras remodeladas, el terreno y el agua se muestran tal como estaban al exportar. No se pueden recuperar las demoliciones, los procesos de remodelación ni las fechas del juego. En Cities: Skylines II se estima el orden de los edificios según sus conexiones viales actuales.</value></data>
+  <data name="Growth_DisplayFailed" xml:space="preserve"><value>No se pudo mostrar el mapa de la reproducción. El mapa normal vuelve a estar disponible.</value></data>
 </root>

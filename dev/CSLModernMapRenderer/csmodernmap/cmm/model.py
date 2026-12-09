@@ -226,14 +226,20 @@ def _dataclass_dict(value: Any) -> dict:
     }
 
 
-def _growth_fields(value: Mapping[str, Any]) -> dict:
+def _growth_field_error(value: Mapping[str, Any]) -> str | None:
     index = value.get("build_index")
-    initial = value.get("growth_initial", False)
     if index is not None and (type(index) is not int or not 0 <= index <= 0xffffffff):
-        raise ValueError(f"object {value.get('id')}: build_index must be a uint32 or null")
-    if not isinstance(initial, bool):
-        raise ValueError(f"object {value.get('id')}: growth_initial must be a boolean")
-    return {"build_index": index, "growth_initial": initial}
+        return "build_index must be a uint32 or null"
+    if not isinstance(value.get("growth_initial", False), bool):
+        return "growth_initial must be a boolean"
+    return None
+
+
+def _growth_fields(value: Mapping[str, Any]) -> dict:
+    error = _growth_field_error(value)
+    if error:
+        raise ValueError(f"object {value.get('id')}: {error}")
+    return {"build_index": value.get("build_index"), "growth_initial": value.get("growth_initial", False)}
 
 
 class _Serializable:

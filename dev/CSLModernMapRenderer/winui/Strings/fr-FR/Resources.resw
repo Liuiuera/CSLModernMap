@@ -4768,4 +4768,5 @@ Shaotang Shaoxiancao Codex</value>
   <data name="Growth_InvalidPlayback" xml:space="preserve"><value>Saisissez des pourcentages entiers de 0 à 100. Le début doit précéder la fin. La durée doit être comprise entre 0,5 et 60 secondes, avec une décimale au maximum.</value></data>
   <data name="Growth_GifDescription" xml:space="preserve"><value>Exporter la plage sélectionnée</value></data>
   <data name="Growth_Limits" xml:space="preserve"><value>Les bâtiments, routes et voies ferrées encore présents apparaissent dans leur ordre de construction. Les routes remaniées, le relief et les plans d’eau sont affichés tels qu’à l’exportation. Les démolitions, les étapes des travaux et les dates en jeu ne peuvent pas être reconstituées. Dans Cities: Skylines II, l’ordre des bâtiments est estimé à partir de leurs raccordements routiers actuels.</value></data>
+  <data name="Growth_DisplayFailed" xml:space="preserve"><value>La carte de la relecture n’a pas pu s’afficher. La carte normale est de nouveau disponible.</value></data>
 </root>

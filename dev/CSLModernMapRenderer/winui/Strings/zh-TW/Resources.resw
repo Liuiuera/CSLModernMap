@@ -4786,4 +4786,5 @@ Esc  取消目前工作</value>
   <data name="Growth_InvalidPlayback" xml:space="preserve"><value>進度須為 0–100 的整數，且開始小於結束。長度須為 0.5–60 秒，最多一位小數。</value></data>
   <data name="Growth_GifDescription" xml:space="preserve"><value>匯出所選進度區間</value></data>
   <data name="Growth_Limits" xml:space="preserve"><value>依建造順序逐步顯示現存建築、道路及軌道。改建道路顯示匯出時的樣貌，地形與水體一律採用匯出時的狀態。無法還原拆除、改建過程或遊戲日期。二代建築的出現順序依目前連接的道路估算。</value></data>
+  <data name="Growth_DisplayFailed" xml:space="preserve"><value>無法顯示城市生長回放，已返回一般地圖。</value></data>
 </root>

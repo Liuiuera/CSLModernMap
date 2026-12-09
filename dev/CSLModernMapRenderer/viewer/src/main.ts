@@ -207,7 +207,7 @@ type Replay = {manifest: SceneManifest; job: string; stage: number; userLayers: 
   bounds?: GrowthBounds; symbolStage?: number; roadLabels?: GrowthFeature[]; poiSymbols?: GrowthFeature[]};
 let replay: Replay | null = null;
 let replayGeneration = 0;
-let replayFrame = 0;
+let cancelGrowthPaint: (() => void) | undefined;
 let scheduledSeek = 0;
 let replayLines: {url: string; data: Record<string, GrowthFeature[]>} | undefined;
 let mapPoiDisplayFeatures: any[] = [];
@@ -2623,23 +2623,33 @@ async function loadScene(provider: ResourceProvider, requestedRevision: number,
     map.once('idle', presentationListener); map.triggerRepaint();
   });
 }
-function growthPainted(generation: number, notify: () => void) {
-  const check = () => {
-    if (generation !== replayFrame) { map.off('render', check); return; }
-    if (!map.areTilesLoaded() || ['labels', 'map-pois-displaced'].some(id =>
-      map.getSource(id) && !map.isSourceLoaded(id))) return;
+function growthPainted(job: string, stage: number, event: string) {
+  cancelGrowthPaint?.();
+  const identity = {sceneId: currentSceneId, revision: currentRevision, job};
+  const cleanup = () => {
+    window.clearTimeout(timeout);
     map.off('render', check);
-    notify();
+    cancelGrowthPaint = undefined;
   };
+  const check = () => {
+    if (growthGeometry.some(key => !map.isSourceLoaded(sourceIds[key]))) return;
+    cleanup();
+    postEvent(event, {...identity, stage});
+  };
+  const timeout = window.setTimeout(() => {
+    cleanup();
+    postEvent('growthError', {...identity, message: 'Timed out waiting for city growth geometry'});
+  }, 30_000);
+  cancelGrowthPaint = cleanup;
   map.on('render', check);
   map.triggerRepaint();
 }
 
 function detachGrowth() {
   cancelAnimationFrame(scheduledSeek);
+  cancelGrowthPaint?.();
   const previous = replay;
   if (!previous) return;
-  ++replayFrame;
   replay = null;
   for (const key of growthSources) {
     if (growthGeometry.some(id => id === key)) map.removeFeatureState({source: sourceIds[key]});
@@ -2689,13 +2699,13 @@ async function installGrowth(job: string, assets: Record<string, string>, allowe
   seekGrowth(stage, 'growthReady');
 }
 
-function seekGrowth(stage: number, event = 'growthPresented') {
+function seekGrowth(stage: number, event: string | null = 'growthPresented') {
   const active = replay;
   if (!active || !Number.isInteger(stage) || stage < 0 || stage > 100) return;
   const {manifest, present, tracks, job} = active;
   const previous = active.stage;
   if (previous === stage) {
-    growthPainted(++replayFrame, () => postEvent(event, {sceneId: currentSceneId, revision: currentRevision, job, stage}));
+    if (event) growthPainted(job, stage, event);
     return;
   }
   active.stage = stage;
@@ -2733,7 +2743,7 @@ function seekGrowth(stage: number, event = 'growthPresented') {
   else previewControls.deferSearch(() => ({roads: sourceData.roads, buildings: sourceData.buildings,
     pois: sourceData.pois, labels: sourceData.labels, railway: sourceData.railway}));
   labelLayoutKey = ''; scheduleLabels();
-  growthPainted(++replayFrame, () => postEvent(event, {sceneId: currentSceneId, revision: currentRevision, job, stage}));
+  if (event) growthPainted(job, stage, event);
 }
 
 async function dispatch(command: PreviewCommand): Promise<void> {
@@ -2825,13 +2835,19 @@ async function dispatch(command: PreviewCommand): Promise<void> {
     case 'seekGrowth':
       if (replay?.job === command.job) {
         cancelAnimationFrame(scheduledSeek);
-        scheduledSeek = requestAnimationFrame(() => seekGrowth(command.stage!));
+        cancelGrowthPaint?.();
+        const identity = {job: command.job, sceneId: currentSceneId, revision: currentRevision};
+        scheduledSeek = requestAnimationFrame(() => {
+          try { seekGrowth(command.stage!); }
+          catch (error) { postEvent('growthError', {...identity, message: String(error)}); }
+        });
       }
       break;
     case 'closeGrowth':
       cancelAnimationFrame(scheduledSeek);
+      cancelGrowthPaint?.();
       ++replayGeneration;
-      if (replay && replay.stage !== 100) seekGrowth(100);
+      if (replay && replay.stage !== 100) seekGrowth(100, null);
       break;
     case 'setPreviewQuality': {
       try {

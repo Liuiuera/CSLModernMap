@@ -4768,4 +4768,5 @@ Shaotang Shaoxiancao Codex</value>
   <data name="Growth_InvalidPlayback" xml:space="preserve"><value>Insira porcentagens inteiras de 0 a 100. O início deve ser menor que o fim. A duração deve ser de 0,5 a 60 segundos, com até uma casa decimal.</value></data>
   <data name="Growth_GifDescription" xml:space="preserve"><value>Exportar o intervalo selecionado</value></data>
   <data name="Growth_Limits" xml:space="preserve"><value>Os edifícios, as vias e os trilhos que ainda existem aparecem em ordem de construção. Vias reformadas, terreno e água são exibidos no estado em que estavam na exportação. Não é possível recuperar demolições, etapas das reformas ou datas do jogo. Em Cities: Skylines II, a ordem dos edifícios é estimada pelas conexões viárias atuais.</value></data>
+  <data name="Growth_DisplayFailed" xml:space="preserve"><value>Não foi possível mostrar o mapa da reprodução. O mapa normal está disponível novamente.</value></data>
 </root>

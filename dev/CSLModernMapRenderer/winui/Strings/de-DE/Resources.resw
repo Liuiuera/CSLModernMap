@@ -4768,4 +4768,5 @@ Stadtkarten, ÖPNV-Karten und Metropläne.
   <data name="Growth_InvalidPlayback" xml:space="preserve"><value>Gib ganze Prozentwerte von 0 bis 100 ein. Der Beginn muss vor dem Ende liegen. Die Dauer muss 0,5 bis 60 Sekunden betragen, mit höchstens einer Nachkommastelle.</value></data>
   <data name="Growth_GifDescription" xml:space="preserve"><value>Gewählten Fortschrittsbereich exportieren</value></data>
   <data name="Growth_Limits" xml:space="preserve"><value>Bestehende Gebäude, Straßen und Gleise erscheinen in Baureihenfolge. Umgebaute Straßen, Gelände und Gewässer werden im Zustand beim Export gezeigt. Abrisse, Umbauten und Spieldaten lassen sich nicht rekonstruieren. In Cities: Skylines II wird die Gebäudereihenfolge anhand der aktuellen Zufahrtsstraßen geschätzt.</value></data>
+  <data name="Growth_DisplayFailed" xml:space="preserve"><value>Die Wiedergabekarte konnte nicht angezeigt werden. Die normale Karte ist wieder verfügbar.</value></data>
 </root>

@@ -4843,4 +4843,5 @@ Do you want to save your current changes?</value></data>
   <data name="Growth_InvalidPlayback" xml:space="preserve"><value>Enter whole percentages from 0 to 100. Start must be below end. Duration must be 0.5 to 60 seconds with up to one decimal place.</value></data>
   <data name="Growth_GifDescription" xml:space="preserve"><value>Export the selected progress range</value></data>
   <data name="Growth_Limits" xml:space="preserve"><value>See surviving buildings, roads, and tracks appear in construction order. Rebuilt roads, terrain, and water use their state at export. Demolitions, rebuilding, and in-game dates cannot be recovered. In Cities: Skylines II, building order is estimated from current road connections.</value></data>
+  <data name="Growth_DisplayFailed" xml:space="preserve"><value>The replay map could not be displayed. The normal map is available again.</value></data>
 </root>

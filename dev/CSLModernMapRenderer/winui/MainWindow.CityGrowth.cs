@@ -100,7 +100,15 @@ public sealed partial class MainWindow
                 _growthReady = new(TaskCreationOptions.RunContinuationsAsynchronously);
                 SendViewer(new { type = "prepareGrowth", sceneId = _sceneId, revision = _revision, job,
                     assets = state.GetProperty("assets"), growthLayers = state.GetProperty("layers"), stage = _growthSent });
-                ready = await _growthReady.Task.WaitAsync(cancel.Token);
+                try
+                {
+                    ready = await _growthReady.Task.WaitAsync(TimeSpan.FromSeconds(45), cancel.Token);
+                }
+                catch (Exception error) when (error is TimeoutException or InvalidOperationException)
+                {
+                    ReportGrowthDisplayFailure(error.Message);
+                    return false;
+                }
                 _growthReady = null;
             }
             return true;
@@ -228,6 +236,22 @@ public sealed partial class MainWindow
         if (stage == _growthPlayback.End && GrowthTarget == stage) ResetGrowthPlayback();
         UpdateGrowthBar();
         if (GrowthTarget != stage || _growthPlaying) ScheduleGrowth(1);
+    }
+
+    private async Task GrowthDisplayFailedAsync(string? message)
+    {
+        if (_growthReady != null) _growthReady.TrySetException(new InvalidOperationException(message));
+        else if (GrowthOpen)
+        {
+            await CloseGrowthAsync();
+            ReportGrowthDisplayFailure(message);
+        }
+    }
+
+    private void ReportGrowthDisplayFailure(string? message)
+    {
+        StartupTrace.Write("City growth display failed: " + message);
+        ShowNotice(UiLanguage.Text("Growth_DisplayFailed"));
     }
 
     private void ResetGrowthPlayback()

@@ -3,6 +3,7 @@ import json
 import os
 import time
 import gzip
+from zipfile import ZipFile
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -92,6 +93,29 @@ def test_legacy_has_no_growth(city, game):
     raw["networks"][0]["build_index"] = -1
     with pytest.raises(ValueError, match="build_index"):
         MapDocument.from_dict(raw)
+
+
+def test_archive_keeps_geometry_with_invalid_growth_fields(city, tmp_path):
+    _, session = city
+    raw = session.document.to_dict()
+    raw["schema_version"] = "cmm1.2"
+    road = raw["networks"][1]
+    building = raw["buildings"][0]
+    road["build_index"] = -1
+    building["growth_initial"] = "unknown"
+    path = tmp_path / "invalid-growth.cmm"
+    with ZipFile(path, "w") as archive:
+        archive.writestr("city.json", json.dumps(raw))
+
+    document = load_document(path)
+    assert document.segment(road["id"]).geometry == session.document.segment(road["id"]).geometry
+    assert document.building(building["id"]).footprint == session.document.building(building["id"]).footprint
+    index = GrowthIndex.build(document)
+    assert road["id"] not in index.segments and building["id"] not in index.buildings
+    assert index.segments[21] > 0
+    issues = [issue for issue in document.issues if issue.code == "READ_GROWTH_UNKNOWN"]
+    assert {(issue.refs[0].kind, issue.refs[0].id) for issue in issues} == {
+        ("network", road["id"]), ("building", building["id"])}
 
 
 def test_preparation_cancel_retry_and_session_reuse(city, monkeypatch):
@@ -377,6 +401,10 @@ def test_stage_change_keeps_zoom_and_viewport(city, modern_style, browser_page):
             time.sleep(.02)
         request = {"type": "prepareGrowth", "job": "test", "assets": state["assets"],
                    "growthLayers": sorted(GROWTH_LAYERS), "stage": 100}
+        browser_page.evaluate("""() => {
+            const loaded = __testMap.isSourceLoaded.bind(__testMap);
+            __testMap.isSourceLoaded = id => !['labels', 'map-pois-displaced'].includes(id) && loaded(id);
+        }""")
         browser_page.evaluate("c => window.cslPreview.dispatch(c)", request)
         browser_page.wait_for_function("() => events.some(e => e.type === 'growthReady')")
         assert False in browser_page.evaluate(building_states)
@@ -398,5 +426,28 @@ def test_stage_change_keeps_zoom_and_viewport(city, modern_style, browser_page):
         browser_page.wait_for_function("() => events.filter(e => e.type === 'growthReady').length === 2")
         assert browser_page.evaluate(downloads) == before
         assert not browser_page.evaluate("events.filter(e => ['renderError','growthError'].includes(e.type))")
+
+        browser_page.evaluate("""() => {
+            const loaded = __testMap.isSourceLoaded.bind(__testMap);
+            const timeout = window.setTimeout.bind(window);
+            window.restoreGrowthReadiness = () => {
+                __testMap.isSourceLoaded = loaded;
+                window.setTimeout = timeout;
+            };
+            __testMap.isSourceLoaded = id => id !== 'roads' && loaded(id);
+            window.setTimeout = (callback, delay, ...args) =>
+                timeout(callback, delay === 30000 ? 50 : delay, ...args);
+        }""")
+        browser_page.evaluate("() => window.cslPreview.dispatch({type:'seekGrowth', job:'test', stage:25})")
+        browser_page.wait_for_function("() => events.some(e => e.type === 'growthError' && e.job === 'test')")
+        assert not browser_page.evaluate("events.some(e => e.type === 'growthPresented' && e.stage === 25)")
+
+        browser_page.evaluate("""async () => {
+            restoreGrowthReadiness();
+            await window.cslPreview.dispatch({type:'closeGrowth'});
+        }""")
+        assert False in browser_page.evaluate(building_states)
+        browser_page.evaluate("c => window.cslPreview.dispatch(c)", request)
+        browser_page.wait_for_function("() => events.filter(e => e.type === 'growthReady').length === 3")
     finally:
         server.close()

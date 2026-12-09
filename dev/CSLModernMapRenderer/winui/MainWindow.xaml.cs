@@ -1243,7 +1243,7 @@ public sealed partial class MainWindow : Window
                     if (frame.GetProperty("sceneId").GetString() != _sceneId || frame.GetProperty("revision").GetInt32() != _revision ||
                         frame.GetProperty("job").GetString() != _growthJob) break;
                     if (name == "growthError")
-                        _growthReady?.TrySetException(new InvalidOperationException(frame.GetProperty("message").GetString()));
+                        _ = RunViewerAsync(() => GrowthDisplayFailedAsync(frame.GetProperty("message").GetString()));
                     else
                     {
                         GrowthPresented(frame.GetProperty("stage").GetInt32());
