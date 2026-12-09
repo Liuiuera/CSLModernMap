@@ -1,10 +1,12 @@
+import {JourneyTiming} from './journey-timing';
 import RoutingWorker from './worker?worker&inline';
 import {RoutingError} from './types';
 import type {Identity, NavigationPackage, RouteResult, RoutingProfile, Snap, TransitCandidate, TransitPreference, XYZ} from './types';
 
-type Pending = {resolve(value: unknown): void; reject(reason: Error): void; timer: number};
+type Pending = {type: string; resolve(value: unknown): void; reject(reason: Error): void; timer: number};
 
 export class RoutingClient {
+  private journeyTiming?: JourneyTiming;
   private worker: Worker | null = null;
   private readonly pending = new Map<number, Pending>();
   private requestId = 0;
@@ -18,7 +20,7 @@ export class RoutingClient {
       graphRevision: this.data.graphRevision, costRevision: this.data.costRevision};
     return new Promise((resolve, reject) => {
       const timer = window.setTimeout(() => this.stop(new RoutingError('QUERY_TIMEOUT')), timeout);
-      this.pending.set(requestId, {resolve, reject, timer});
+      this.pending.set(requestId, {type, resolve, reject, timer});
       try { this.worker!.postMessage({...identity, type, ...payload}); }
       catch (error) { this.stop(new RoutingError('WORKER_FAILED', String(error))); }
     });
@@ -44,7 +46,12 @@ export class RoutingClient {
       };
       this.ready = this.send('routingInit', {data: this.data}, 15000);
     }
-    await this.ready;
+    const ready = this.ready;
+    try { await ready; }
+    catch (error) {
+      if (this.ready === ready) this.stop();
+      throw error;
+    }
   }
 
   async snap(position: XYZ, profile: RoutingProfile = 'car-shortest'): Promise<Snap[]> {
@@ -58,13 +65,15 @@ export class RoutingClient {
   }
 
   cancel(): void {
-    if (this.pending.size) this.stop();
+    if ([...this.pending.values()].some(request => request.type !== 'routingInit')) this.stop();
   }
 
-  async candidates(origin: Snap, destination: Snap): Promise<TransitCandidate[]> {
+  async candidates(origin: Snap, destination: Snap, excludedModes: readonly string[] = []): Promise<TransitCandidate[]> {
     await this.initialize();
-    // 一次请求覆盖整组三次查询，沿用 send 的 5 秒总预算。
-    return await this.send('transitCandidatesQuery', {origin, destination}) as TransitCandidate[];
+    const candidates = await this.send('transitCandidatesQuery', {origin, destination, excludedModes}, 20000) as TransitCandidate[];
+    this.journeyTiming ??= new JourneyTiming(this.data.transit!);
+    for (const candidate of candidates) this.journeyTiming.apply(candidate, origin, destination);
+    return candidates;
   }
 
   stop(error = new RoutingError('CANCELLED')): void {

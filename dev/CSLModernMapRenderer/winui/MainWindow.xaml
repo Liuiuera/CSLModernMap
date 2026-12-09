@@ -33,12 +33,19 @@
                     <BitmapIconSource UriSource="ms-appx:///Assets/app-icon.png" ShowAsMonochrome="False" />
                 </TitleBar.IconSource>
                 <TitleBar.RightHeader>
-                    <Button x:Name="LanguageButton" Background="Transparent" BorderThickness="0" Padding="8,4">
-                        <StackPanel Orientation="Horizontal" Spacing="6">
-                            <SymbolIcon Symbol="World" />
-                            <TextBlock x:Name="LanguageName" VerticalAlignment="Center" MaxWidth="160" TextTrimming="CharacterEllipsis" />
-                        </StackPanel>
-                    </Button>
+                    <Grid>
+                        <Button x:Name="LanguageButton" Background="Transparent" BorderThickness="0" Padding="8,4">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <SymbolIcon Symbol="World" />
+                                <TextBlock x:Name="LanguageName" VerticalAlignment="Center" MaxWidth="160" TextTrimming="CharacterEllipsis" />
+                            </StackPanel>
+                        </Button>
+                        <Button x:Name="ExitImmersiveButton" Visibility="Collapsed" Width="36" Height="32"
+                                Padding="8" VerticalAlignment="Center">
+                            <PathIcon Data="M2,6 H6 V2 H8 V8 H2 Z M12,2 H14 V6 H18 V8 H12 Z M2,12 H8 V18 H6 V14 H2 Z M12,12 H18 V14 H14 V18 H12 Z"
+                                      Width="16" Height="16" />
+                        </Button>
+                    </Grid>
                 </TitleBar.RightHeader>
             </TitleBar>
         </Border>
@@ -156,8 +163,6 @@
                         </StackPanel>
                     </StackPanel>
                 </Border>
-                <Button x:Name="ExitImmersiveButton" Visibility="Collapsed" HorizontalAlignment="Right" VerticalAlignment="Top"
-                        Margin="12" Padding="8,5" />
             </Grid>
             </Grid>
             <Border x:Name="InspectorBorder" Grid.Column="2" BorderThickness="1,0,0,0" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" Background="{ThemeResource WorkspaceSidebarSurfaceBrush}">

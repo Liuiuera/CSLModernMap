@@ -8,4 +8,13 @@ export function setUiAppearance(appearance: unknown): void {
   document.documentElement.dataset.uiAppearance = appearance === 'dark' ? 'dark' : 'light';
 }
 
-setUiAppearance(query.get('uiAppearance'));
+const platform = (navigator as Navigator & {userAgentData?: {platform: string}}).userAgentData?.platform
+  || navigator.platform;
+document.documentElement.dataset.interfaceStyle = /^(mac|iphone|ipad|ipod)/i.test(platform) ? 'macos' : 'winui';
+if (desktop) setUiAppearance(query.get('uiAppearance'));
+else {
+  const scheme = matchMedia('(prefers-color-scheme: dark)');
+  const syncScheme = () => { document.documentElement.dataset.uiAppearance = scheme.matches ? 'dark' : 'light'; };
+  syncScheme();
+  scheme.addEventListener('change', syncScheme);
+}

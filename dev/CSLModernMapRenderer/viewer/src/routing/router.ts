@@ -30,6 +30,7 @@ export class Router {
   private minimumCostPerMeter = 1;
   private transitRouter?: Router;
   private transitCost!: TransitCost;
+  private excludedModes?: ReadonlySet<string>;
   private costConfigId?: TransitPreference;
 
   private setTransitCost(config: TransitPreference = 'balanced'): void {
@@ -128,7 +129,7 @@ export class Router {
     this.graph.forEachLinkedNode = (id, visit, oriented) => {
       const edge = this.edges.get(String(id));
       if (edge) for (const next of this.outgoing.get(edge.toNode) ?? []) {
-        if (this.turnAllowed(edge, next)) visit(this.graph.getNode(next.id)!, {
+        if (this.turnAllowed(edge, next) && this.permitsMode(next)) visit(this.graph.getNode(next.id)!, {
           id: `${edge.id}>${next.id}`, fromId: edge.id, toId: next.id, data: {cost: this.edgeCost(next)+this.boardingCost(edge, next)},
         });
       }
@@ -154,6 +155,10 @@ export class Router {
     this.index?.finish();
   }
 
+  private permitsMode(edge: Edge): boolean {
+    return edge.mode !== 'RIDE' || !this.excludedModes?.has(edge.transitKind!);
+  }
+
   private turnAllowed(from: Edge, to: Edge): boolean {
     return from.toNode === to.fromNode
       && (this.transitNetwork || from.sourceSegmentId !== to.sourceSegmentId || from.reverse === to.reverse);
@@ -164,11 +169,13 @@ export class Router {
     return this.transitRouter ??= new Router({...this.data, ...this.data.transit, durationModel: undefined, transit: undefined}, true);
   }
 
-  async candidates(origin: Snap, destination: Snap): Promise<TransitCandidate[]> {
-    if (!this.transitNetwork) return this.transit().candidates(origin, destination);
+  async candidates(origin: Snap, destination: Snap, excludedModes?: ReadonlySet<string>): Promise<TransitCandidate[]> {
+    if (!this.transitNetwork) return this.transit().candidates(origin, destination, excludedModes);
     const preferences: TransitPreference[] = this.data.costModel!.id === 'transit-roads-v2'
       ? ['balanced', 'less-walking', 'fewer-transfers'] : ['balanced'];
-    const results = preferences.map(preference => ({preference, route: this.route(origin, destination, false, 'transit', preference)}));
+    const results = preferences.map(preference => ({
+      preference, route: this.route(origin, destination, false, 'transit', preference, excludedModes),
+    }));
     this.setTransitCost('balanced');
     return transitCandidates(results, this.data.graphRevision, this.edges, this.transitCost);
   }
@@ -200,9 +207,14 @@ export class Router {
     return [...candidates.values()].sort((a, b) => a.distanceM-b.distanceM || a.geometryRef.localeCompare(b.geometryRef)).slice(0, 8);
   }
 
-  route(origin: Snap, destination: Snap, knownRulesOnly = false, profile: RoutingProfile = 'car-shortest', costConfigId?: TransitPreference): RouteResult {
-    if (profile === 'transit' && !this.transitNetwork) return this.transit().route(origin, destination, knownRulesOnly, profile, costConfigId);
-    if (this.transitNetwork) this.setTransitCost(costConfigId);
+  route(origin: Snap, destination: Snap, knownRulesOnly = false, profile: RoutingProfile = 'car-shortest',
+    costConfigId?: TransitPreference, excludedModes?: ReadonlySet<string>): RouteResult {
+    if (profile === 'transit' && !this.transitNetwork)
+      return this.transit().route(origin, destination, knownRulesOnly, profile, costConfigId, excludedModes);
+    if (this.transitNetwork) {
+      this.setTransitCost(costConfigId);
+      this.excludedModes = excludedModes;
+    }
     else if (costConfigId !== undefined) throw new RoutingError('INVALID_QUERY');
     if (knownRulesOnly) throw new RoutingError('RULE_COVERAGE_INCOMPLETE');
     if (profile !== 'car-shortest' && !(profile === 'transit' && this.transitNetwork)
@@ -262,6 +274,7 @@ export class Router {
       for (const edge of startEdges) {
         if (initial.get(edge.id) !== 0) continue;
         for (const outgoing of this.outgoing.get(edge.fromNode) ?? []) {
+          if (!this.permitsMode(outgoing)) continue;
           this.graph.addLink(START, outgoing.id, {cost: this.edgeCost(outgoing)+this.boardingCost(undefined, outgoing)});
           initial.set(outgoing.id, 0);
         }
@@ -304,18 +317,21 @@ export class Router {
       const points = slice(this.data.geometries[edge.geometryRef], this.lengths.get(edge.geometryRef)!, from, to);
       const length = (traversal.toFraction-traversal.fromFraction)*edge.lengthM;
       const junction = previousEdge !== undefined && this.junctions.has(edge.fromNode);
+      const reversesEdge = previousEdge?.geometryRef === edge.geometryRef && previousEdge.reverse !== edge.reverse;
       let kind: Maneuver['kind'] = maneuvers.length ? 'continue' : 'depart';
-      if (junction && previousPoints.length > 1) {
+      if (reversesEdge) kind = 'uTurn';
+      else if (junction && previousPoints.length > 1) {
         const previousLengths = cumulative(previousPoints), previousLength = previousLengths.at(-1)!;
         const a = pointAt(previousPoints, previousLengths, Math.max(0, 1-15/Math.max(previousLength, 15)));
         const b = previousPoints.at(-1)!, c = pointAt(points, cumulative(points), Math.min(1, 15/Math.max(length, 15)));
         const cross = (b[0]-a[0])*(c[2]-b[2])-(b[2]-a[2])*(c[0]-b[0]);
         const dot = (b[0]-a[0])*(c[0]-b[0])+(b[2]-a[2])*(c[2]-b[2]);
         const angle = Math.atan2(cross, dot)*180/Math.PI;
-        if (Math.abs(angle) >= 30) kind = angle > 0 ? 'left' : 'right';
+        if (Math.abs(angle) >= 150) kind = 'uTurn';
+        else if (Math.abs(angle) >= 30) kind = angle > 0 ? 'left' : 'right';
       }
       const last = maneuvers.at(-1);
-      if (last && !junction) last.distanceM += length;
+      if (last && !junction && !reversesEdge) last.distanceM += length;
       else maneuvers.push({kind, roadName: edge.name, distanceM: length});
       for (const point of points) if (!geometry.length || distance(geometry.at(-1)!, point) > 1e-8) geometry.push(point);
       distanceM += length;

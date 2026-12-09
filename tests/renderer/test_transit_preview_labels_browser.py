@@ -69,3 +69,39 @@ def test_transit_labels_cover_selected_routes_without_relayout_on_pan(
     expect(page.locator('.map-transit-badge')).to_have_count(1)
     expect(remote).to_have_count(1)
     assert not page.evaluate("window.events.some(e=>e.type==='renderError')")
+
+
+def test_drag_keeps_transit_line_inspection_open(navigation_page, navigation_bundle, navigation_server):
+    page = navigation_page
+    manifest = navigation_bundle.manifest
+    manifest['sources']['transit'] = 'transit.geojson?revision=1'
+    manifest['sourceRevisions']['transit'] = 1
+    manifest['layers']['transit'] = True
+    manifest['renderStack'].append('transit')
+    (navigation_bundle.root / 'transit.geojson').write_text(json.dumps({
+        'type': 'FeatureCollection', 'features': [{
+            'type': 'Feature',
+            'geometry': {'type': 'LineString', 'coordinates': [[-.0015, 0], [.0015, 0]]},
+            'properties': {'lineId': 1, 'geometryRole': 'transit-line', 'kind': 'Bus',
+                           'name': '市内线', 'color': '#4285A0'},
+        }],
+    }), encoding='utf-8')
+    (navigation_bundle.root / 'manifest.json').write_text(json.dumps(manifest), encoding='utf-8')
+    expose_map(page)
+    load(page, navigation_server, 1)
+    page.locator('.preview-collapse-toggle').click()
+    page.evaluate("""() => { __testMap.jumpTo({center: [0, 0], zoom: 16}); }""")
+    page.wait_for_function("""() => __testMap.queryRenderedFeatures(
+        __testMap.project([0, 0]), {layers: ['transit']}).length > 0""")
+    page.locator('.maplibregl-canvas').click(position={'x': 550, 'y': 450})
+    panel = page.locator('.preview-transit-details')
+    expect(panel).to_be_visible()
+    expect(panel.get_by_role('heading')).to_have_text('市内线')
+
+    page.mouse.move(820, 680)
+    page.mouse.down()
+    page.mouse.move(895, 685, steps=6)
+    page.mouse.up()
+    page.wait_for_function('() => !__testMap.isMoving() && __testMap.getCenter().lng !== 0')
+    expect(panel).to_be_visible()
+    expect(panel.get_by_role('heading')).to_have_text('市内线')
