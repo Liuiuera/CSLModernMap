@@ -4798,4 +4798,9 @@ Stadtkarten, ÖPNV-Karten und Metropläne.
   <data name="ObjectInspector_LineFallbackColor" xml:space="preserve"><value>Ersatzfarbe für Linien</value></data>
   <data name="ObjectInspector_Area" xml:space="preserve"><value>Fläche</value></data>
   <data name="ObjectInspector_Shoreline" xml:space="preserve"><value>Uferlänge</value></data>
+  <data name="ThemeEditor_ApplyCurrent" xml:space="preserve"><value>Auf aktuelles Design anwenden</value></data>
+  <data name="ThemeEditor_CreateBeforeApply" xml:space="preserve"><value>Änderungen an dieser Vorlage werden als neues persönliches Design gespeichert.</value></data>
+  <data name="ThemeEditor_CreateAndApply" xml:space="preserve"><value>Erstellen und anwenden</value></data>
+  <data name="ThemeEditor_InputRestored" xml:space="preserve"><value>Ungültiger Wert für {0}. Auf {1} zurückgesetzt.</value></data>
+  <data name="ThemeEditor_InputRestoredPrevious" xml:space="preserve"><value>Ungültige Eingabe für {0}. Der letzte gültige Wert wurde wiederhergestellt.</value></data>
 </root>

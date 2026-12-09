@@ -4798,4 +4798,9 @@ Esc  現在のタスクをキャンセル</value>
   <data name="ObjectInspector_LineFallbackColor" xml:space="preserve"><value>路線色の予備色</value></data>
   <data name="ObjectInspector_Area" xml:space="preserve"><value>面積</value></data>
   <data name="ObjectInspector_Shoreline" xml:space="preserve"><value>岸線の長さ</value></data>
+  <data name="ThemeEditor_ApplyCurrent" xml:space="preserve"><value>現在のテーマに適用</value></data>
+  <data name="ThemeEditor_CreateBeforeApply" xml:space="preserve"><value>このプリセットの変更は、新しい個人テーマとして保存されます。</value></data>
+  <data name="ThemeEditor_CreateAndApply" xml:space="preserve"><value>作成して適用</value></data>
+  <data name="ThemeEditor_InputRestored" xml:space="preserve"><value>{0}の値が無効なため、{1}に戻しました。</value></data>
+  <data name="ThemeEditor_InputRestoredPrevious" xml:space="preserve"><value>{0}の入力が無効なため、直前の有効な値に戻しました。</value></data>
 </root>

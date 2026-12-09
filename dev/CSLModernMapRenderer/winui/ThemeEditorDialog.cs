@@ -40,6 +40,7 @@ internal sealed partial class ThemeEditorDialog : IDisposable
     private bool _applied, _invalidated, _building, _busy, _flushingPreviewInputs;
     private string _section = "__basic__", _labelType = "road", _selectedRoad = "highway";
     private bool _canUndo, _canRedo, _needsPreview, _writeRejected;
+    private readonly Stack<string> _undoStack = new(), _redoStack = new();
     private readonly Dictionary<string, Action> _checks = new();
     private readonly HashSet<string> _errors = new();
     private readonly List<Action> _sampleUpdates = new();
@@ -52,6 +53,7 @@ internal sealed partial class ThemeEditorDialog : IDisposable
     private readonly StackPanel _samplePanel = new() { Spacing = 8 };
     private readonly Button _undo = new() { Content = CommandIcon(Symbol.Undo) }, _redo = new() { Content = CommandIcon(Symbol.Redo) };
     private readonly Button _restore = new() { Content = UiLanguage.Text("ThemeEditorDialog__restore_AC9EA45E9D") };
+    private Button? _applyButton;
     private CancellationTokenSource? _previewDelay, _sampleCancellation;
     private string? _previewRequestId;
     private string _operationStatus = "";
@@ -87,6 +89,7 @@ internal sealed partial class ThemeEditorDialog : IDisposable
         if (_window is null) throw new InvalidOperationException("Attach the embedded editor content to its owner.");
         SchedulePreview(immediate: true);
         await _window.ShowAsync();
+        _invalidated = true;
         _noticeTimer.Stop(); CancelPreview(); _sampleCancellation?.Cancel();
         try { await _engine.RequestAsync("cancelThemePreview"); }
         catch (InvalidOperationException error) { StartupTrace.Write("Theme preview close: " + error.Message); }
@@ -98,7 +101,13 @@ internal sealed partial class ThemeEditorDialog : IDisposable
         _invalidated = true; _noticeTimer.Stop(); CancelPreview(); _sampleCancellation?.Cancel(); _window?.ForceClose();
         SetBusy(_busy);
     }
-    private Task<bool> ConfirmCloseAsync() => _invalidated ? Task.FromResult(true) : FlushForExportAsync();
+    private async Task<bool> ConfirmCloseAsync()
+    {
+        if (_invalidated) return true;
+        if (IsEmbedded) return await FlushForExportAsync();
+        while (_currentAction is { } action) await action.Task;
+        return true;
+    }
 
     private bool FlushInputs()
     {
@@ -114,9 +123,12 @@ internal sealed partial class ThemeEditorDialog : IDisposable
         if (reveal) _fieldsScroll.ChangeView(null, 0, null, true);
         SchedulePreview();
     }
-    private void Change(string[] path, JsonNode? updated)
+    private void Change(string[] path, JsonNode? updated) => ChangeValue(path, updated, recordHistory: true);
+
+    private void ChangeValue(string[] path, JsonNode? updated, bool recordHistory)
     {
         if (_invalidated || _building) return;
+        var before = !IsEmbedded && recordHistory ? Snapshot() : null;
         JsonNode parent = _working;
         foreach (var part in path.SkipLast(1))
         {
@@ -126,8 +138,10 @@ internal sealed partial class ThemeEditorDialog : IDisposable
         var key = path[^1];
         var old = parent is JsonArray values ? values[int.Parse(key)] : parent[key];
         if (JsonNode.DeepEquals(old, updated)) return;
+        if (before is not null) RecordLocalHistory(before);
         if (parent is JsonArray list) list[int.Parse(key)] = updated?.DeepClone();
         else parent[key] = updated?.DeepClone();
+        _inputRecoveryNotice = null;
         _operationStatus = "";
         UpdateHistoryButtons(); UpdateStatus(); UpdateSamples(); SchedulePreview();
     }
@@ -137,8 +151,28 @@ internal sealed partial class ThemeEditorDialog : IDisposable
         _canRedo = draft.GetProperty("canRedo").GetBoolean();
     }
 
+    private void RecordLocalHistory(string before)
+    {
+        if (IsEmbedded) return;
+        _undoStack.Push(before);
+        _redoStack.Clear();
+    }
+
+    private void RestoreLocalHistory(bool redo)
+    {
+        if (_invalidated || _busy || !FlushInputs()) return;
+        var source = redo ? _redoStack : _undoStack;
+        var target = redo ? _undoStack : _redoStack;
+        if (source.Count == 0) return;
+        target.Push(Snapshot());
+        _working = JsonNode.Parse(source.Pop())!.AsObject();
+        _operationStatus = "";
+        RebuildNavigation(); RebuildFields(); UpdateHistoryButtons(); UpdateStatus(); UpdateSamples(); SchedulePreview();
+    }
+
     private async Task RestoreHistoryAsync(bool redo)
     {
+        if (!IsEmbedded) { RestoreLocalHistory(redo); return; }
         if (!redo && _writeRejected && !_busy && !_invalidated && FlushInputs())
         {
             SetBusy(true);
@@ -214,7 +248,7 @@ internal sealed partial class ThemeEditorDialog : IDisposable
             {
                 var path = field.Value.GetProperty("path").GetString()!.Split('.');
                 if (FieldQuery.Length == 0 || MatchesField(path))
-                    Change(path, JsonNode.Parse(field.Value.GetProperty("resetValue").GetRawText()));
+                    ChangeValue(path, JsonNode.Parse(field.Value.GetProperty("resetValue").GetRawText()), recordHistory: false);
             }
         }
         else if (_section == "__basic__")
@@ -228,6 +262,7 @@ internal sealed partial class ThemeEditorDialog : IDisposable
         }
         else if (_working[_section] is JsonObject section) Restore(section, defaults[_section] as JsonObject ?? new JsonObject(), [_section]);
         if (before == Snapshot()) return;
+        RecordLocalHistory(before);
         _operationStatus = "";
         RebuildFields(); UpdateHistoryButtons(); UpdateStatus(); SchedulePreview();
     }
@@ -238,6 +273,7 @@ internal sealed partial class ThemeEditorDialog : IDisposable
         if (_invalidated) return;
         var next = JsonNode.Parse(result.GetProperty("data").GetRawText())!.AsObject();
         if (JsonNode.DeepEquals(next, _working)) return;
+        RecordLocalHistory(Snapshot());
         _working = next;
         var metadata = JsonNode.Parse(_metadata.GetRawText())!.AsObject();
         metadata["styleCategories"] = JsonNode.Parse(result.GetProperty("styleCategories").GetRawText());
@@ -255,6 +291,7 @@ internal sealed partial class ThemeEditorDialog : IDisposable
         _status.Text = _errors.Count > 0 ? UiLanguage.Text("ThemeEditorDialog_UpdateStatus_94B3E39B5C") : _operationStatus;
         _status.Visibility = _status.Text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
         _dirtyMark.Text = HasUnsavedChanges ? "●" : "";
+        if (_applyButton is not null) _applyButton.IsEnabled = !_invalidated && !_busy;
         foreach (var button in _commands.Children.OfType<Button>())
             if (Microsoft.UI.Xaml.Automation.AutomationProperties.GetAutomationId(button) == "theme.delete") button.IsEnabled = CanDelete;
         if (IsEmbedded) UpdateNavigationDirtyMarks();

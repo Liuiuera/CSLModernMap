@@ -4798,4 +4798,9 @@ Shaotang Shaoxiancao Codex</value>
   <data name="ObjectInspector_LineFallbackColor" xml:space="preserve"><value>Cor alternativa da linha</value></data>
   <data name="ObjectInspector_Area" xml:space="preserve"><value>Área</value></data>
   <data name="ObjectInspector_Shoreline" xml:space="preserve"><value>Comprimento da margem</value></data>
+  <data name="ThemeEditor_ApplyCurrent" xml:space="preserve"><value>Aplicar ao tema atual</value></data>
+  <data name="ThemeEditor_CreateBeforeApply" xml:space="preserve"><value>As alterações neste tema predefinido serão salvas como um novo tema pessoal.</value></data>
+  <data name="ThemeEditor_CreateAndApply" xml:space="preserve"><value>Criar e aplicar</value></data>
+  <data name="ThemeEditor_InputRestored" xml:space="preserve"><value>Valor inválido para {0}. Restaurado para {1}.</value></data>
+  <data name="ThemeEditor_InputRestoredPrevious" xml:space="preserve"><value>Entrada inválida para {0}. O último valor válido foi restaurado.</value></data>
 </root>

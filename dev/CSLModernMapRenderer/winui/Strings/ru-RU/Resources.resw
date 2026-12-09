@@ -4798,4 +4798,9 @@ Shaotang Shaoxiancao Codex</value>
   <data name="ObjectInspector_LineFallbackColor" xml:space="preserve"><value>Запасной цвет маршрута</value></data>
   <data name="ObjectInspector_Area" xml:space="preserve"><value>Площадь</value></data>
   <data name="ObjectInspector_Shoreline" xml:space="preserve"><value>Длина береговой линии</value></data>
+  <data name="ThemeEditor_ApplyCurrent" xml:space="preserve"><value>Применить к текущей теме</value></data>
+  <data name="ThemeEditor_CreateBeforeApply" xml:space="preserve"><value>Изменения этого шаблона будут сохранены как новая личная тема.</value></data>
+  <data name="ThemeEditor_CreateAndApply" xml:space="preserve"><value>Создать и применить</value></data>
+  <data name="ThemeEditor_InputRestored" xml:space="preserve"><value>Недопустимое значение {0}. Восстановлено значение {1}.</value></data>
+  <data name="ThemeEditor_InputRestoredPrevious" xml:space="preserve"><value>Недопустимое значение {0}. Восстановлено последнее допустимое значение.</value></data>
 </root>

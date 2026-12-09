@@ -4798,4 +4798,9 @@ Codex di Shao Tang, dessert d'erba</value>
   <data name="ObjectInspector_LineFallbackColor" xml:space="preserve"><value>Colore di riserva delle linee</value></data>
   <data name="ObjectInspector_Area" xml:space="preserve"><value>Superficie</value></data>
   <data name="ObjectInspector_Shoreline" xml:space="preserve"><value>Lunghezza delle rive</value></data>
+  <data name="ThemeEditor_ApplyCurrent" xml:space="preserve"><value>Applica al tema attuale</value></data>
+  <data name="ThemeEditor_CreateBeforeApply" xml:space="preserve"><value>Le modifiche a questo tema predefinito saranno salvate come un nuovo tema personale.</value></data>
+  <data name="ThemeEditor_CreateAndApply" xml:space="preserve"><value>Crea e applica</value></data>
+  <data name="ThemeEditor_InputRestored" xml:space="preserve"><value>Valore non valido per {0}. Ripristinato a {1}.</value></data>
+  <data name="ThemeEditor_InputRestoredPrevious" xml:space="preserve"><value>Valore non valido per {0}. È stato ripristinato l’ultimo valore valido.</value></data>
 </root>

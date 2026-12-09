@@ -4873,4 +4873,9 @@ Esc  取消当前任务</value>
   <data name="ObjectInspector_LineFallbackColor" xml:space="preserve"><value>线路备用颜色</value></data>
   <data name="ObjectInspector_Area" xml:space="preserve"><value>面积</value></data>
   <data name="ObjectInspector_Shoreline" xml:space="preserve"><value>岸线长度</value></data>
+  <data name="ThemeEditor_ApplyCurrent" xml:space="preserve"><value>应用到当前主题</value></data>
+  <data name="ThemeEditor_CreateBeforeApply" xml:space="preserve"><value>预设主题的修改将保存为新的个人主题。</value></data>
+  <data name="ThemeEditor_CreateAndApply" xml:space="preserve"><value>创建并应用</value></data>
+  <data name="ThemeEditor_InputRestored" xml:space="preserve"><value>{0}无效，已恢复为 {1}。</value></data>
+  <data name="ThemeEditor_InputRestoredPrevious" xml:space="preserve"><value>{0}输入无效，已恢复为上次有效值。</value></data>
 </root>

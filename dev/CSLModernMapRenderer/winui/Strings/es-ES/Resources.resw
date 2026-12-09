@@ -4798,4 +4798,9 @@ Mapa de la ciudad, mapa de transporte público y esquema de metro.
   <data name="ObjectInspector_LineFallbackColor" xml:space="preserve"><value>Color de línea de reserva</value></data>
   <data name="ObjectInspector_Area" xml:space="preserve"><value>Superficie</value></data>
   <data name="ObjectInspector_Shoreline" xml:space="preserve"><value>Longitud de la orilla</value></data>
+  <data name="ThemeEditor_ApplyCurrent" xml:space="preserve"><value>Aplicar al tema actual</value></data>
+  <data name="ThemeEditor_CreateBeforeApply" xml:space="preserve"><value>Los cambios en este tema predefinido se guardarán como un nuevo tema personal.</value></data>
+  <data name="ThemeEditor_CreateAndApply" xml:space="preserve"><value>Crear y aplicar</value></data>
+  <data name="ThemeEditor_InputRestored" xml:space="preserve"><value>Valor no válido para {0}. Se ha restaurado a {1}.</value></data>
+  <data name="ThemeEditor_InputRestoredPrevious" xml:space="preserve"><value>Entrada no válida para {0}. Se ha restaurado el último valor válido.</value></data>
 </root>

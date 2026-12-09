@@ -17,6 +17,8 @@ internal sealed class ThemeFieldRow : ContentControl
     private readonly Func<bool> _current;
     private readonly Func<JsonElement, Task> _commit;
     private readonly Action<string?>? _validation;
+    private readonly Action<JsonElement>? _recoverInvalidInput;
+    private readonly Action? _inputCommitted;
     private readonly TextBlock _error = new() { FontSize = 12, TextWrapping = TextWrapping.Wrap, Visibility = Visibility.Collapsed };
     private JsonElement _value;
     private Action _read = () => { }, _flush = () => { };
@@ -33,9 +35,12 @@ internal sealed class ThemeFieldRow : ContentControl
 
     internal ThemeFieldRow(JsonElement field, JsonElement value, string id, string label,
         Func<bool> current, Func<JsonElement, Task> commit, bool showLabel = true, JsonElement fonts = default,
-        Action? inputChanged = null, Action<string?>? validation = null, bool slider = false, Func<Task>? confirmColor = null, bool showScope = true)
+        Action? inputChanged = null, Action<string?>? validation = null, bool slider = false, Func<Task>? confirmColor = null, bool showScope = true,
+        Action<JsonElement>? recoverInvalidInput = null, Action? inputCommitted = null)
     {
         _value = value; _current = current; _commit = commit; _validation = validation;
+        _recoverInvalidInput = recoverInvalidInput;
+        _inputCommitted = inputCommitted;
         Content = _body; HorizontalContentAlignment = HorizontalAlignment.Stretch; IsTabStop = false;
         string? Property(string name) => field.TryGetProperty(name, out var p) ? p.ToString() : null;
         var unit = Property("unitLabel") ?? Property("unit");
@@ -95,7 +100,12 @@ internal sealed class ThemeFieldRow : ContentControl
     }
 
     private bool Active => !_syncing && IsEnabled && _current();
-    internal void Flush() { if (Active) _flush(); }
+    internal void Flush()
+    {
+        if (!Active) return;
+        _flush();
+        if (IsValid) _inputCommitted?.Invoke();
+    }
     internal void Read(JsonElement value)
     {
         _syncing = true;
@@ -115,6 +125,14 @@ internal sealed class ThemeFieldRow : ContentControl
 
     private void Error(string? message)
     {
+        if (message is not null && _recoverInvalidInput is not null)
+        {
+            Read(_value);
+            _error.Text = ""; _error.Visibility = Visibility.Collapsed;
+            _validation?.Invoke(null);
+            _recoverInvalidInput(_value);
+            return;
+        }
         if (_error.Text == (message ?? "")) return;
         _error.Text = message ?? ""; _error.Visibility = message is null ? Visibility.Collapsed : Visibility.Visible;
         _validation?.Invoke(message);
@@ -193,6 +211,7 @@ internal sealed class ThemeFieldRow : ContentControl
             SpinButtonPlacementMode = NumberBoxSpinButtonPlacementMode.Compact, HorizontalAlignment = HorizontalAlignment.Stretch };
         Identify(number, label, id);
         var edited = false;
+        TextBox? input = null;
         var range = slider ? new Slider { Minimum = low, Maximum = high, StepFrequency = step, MinWidth = 0 } : null;
         void Accept(double next)
         {
@@ -208,21 +227,37 @@ internal sealed class ThemeFieldRow : ContentControl
         _read = () =>
         {
             var n = _value.GetDouble(); number.Minimum = Math.Min(low, n); number.Maximum = Math.Max(high, n);
-            number.Value = n; if (range is not null) range.Value = n; edited = false;
+            number.Value = n; number.Text = n.ToString(CultureInfo.CurrentCulture);
+            if (input is not null) input.Text = number.Text;
+            if (range is not null) range.Value = n; edited = false;
         };
         _flush = () =>
         {
-            if (!edited) return;
-            if (double.TryParse(number.Text, NumberStyles.Float, CultureInfo.CurrentCulture, out var n)) Accept(n);
+            if (!edited && _recoverInvalidInput is null) return;
+            input ??= FindNumberInput(number);
+            if (double.TryParse(input?.Text ?? number.Text, NumberStyles.Float, CultureInfo.CurrentCulture, out var n)) Accept(n);
             else Error(label + UiLanguage.Text("ThemeEditorDialog_Fields_MakeField_6A2DEA0DF7"));
         };
-        number.RegisterPropertyChangedCallback(NumberBox.TextProperty, (_, _) =>
+        void InputChanged(object sender, TextChangedEventArgs args)
         {
-            if (!Active || number.FocusState == FocusState.Unfocused) return;
+            if (!Active || input?.FocusState == FocusState.Unfocused) return;
             edited = true; changed?.Invoke();
-        });
+        }
+        number.Loaded += (_, _) =>
+        {
+            if (input is not null) input.TextChanged -= InputChanged;
+            input = FindNumberInput(number);
+            if (input is not null) input.TextChanged += InputChanged;
+        };
+        number.Unloaded += (_, _) =>
+        {
+            if (input is not null) input.TextChanged -= InputChanged;
+            input = null;
+        };
         number.ValueChanged += (_, args) => { if (Active && double.IsFinite(args.NewValue) && args.NewValue != _value.GetDouble()) Accept(args.NewValue); };
         number.LostFocus += (_, _) => Flush();
+        number.AddHandler(UIElement.KeyDownEvent,
+            new KeyEventHandler((_, args) => { if (args.Key == VirtualKey.Enter) Flush(); }), true);
         _body.Children.Add(number);
         if (range is null) return;
         Identify(range, label, id + ".slider"); _body.Children.Add(range);
@@ -232,5 +267,13 @@ internal sealed class ThemeFieldRow : ContentControl
         range.AddHandler(UIElement.PointerReleasedEvent, new PointerEventHandler((_, _) => Finish()), true);
         range.PointerCaptureLost += (_, _) => Finish();
         range.ValueChanged += (_, args) => { if (Active && !dragging) Accept(args.NewValue); };
+    }
+
+    private static TextBox? FindNumberInput(DependencyObject root)
+    {
+        if (root is TextBox { Name: "InputBox" } input) return input;
+        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
+            if (FindNumberInput(VisualTreeHelper.GetChild(root, i)) is { } child) return child;
+        return null;
     }
 }

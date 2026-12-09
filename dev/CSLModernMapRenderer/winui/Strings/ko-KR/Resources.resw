@@ -4798,4 +4798,9 @@ Esc  현재 작업 취소</value>
   <data name="ObjectInspector_LineFallbackColor" xml:space="preserve"><value>노선 대체 색상</value></data>
   <data name="ObjectInspector_Area" xml:space="preserve"><value>면적</value></data>
   <data name="ObjectInspector_Shoreline" xml:space="preserve"><value>물가 길이</value></data>
+  <data name="ThemeEditor_ApplyCurrent" xml:space="preserve"><value>현재 테마에 적용</value></data>
+  <data name="ThemeEditor_CreateBeforeApply" xml:space="preserve"><value>이 기본 테마의 변경 사항은 새 개인 테마로 저장됩니다.</value></data>
+  <data name="ThemeEditor_CreateAndApply" xml:space="preserve"><value>만들고 적용</value></data>
+  <data name="ThemeEditor_InputRestored" xml:space="preserve"><value>{0} 값이 잘못되어 {1}(으)로 복원했습니다.</value></data>
+  <data name="ThemeEditor_InputRestoredPrevious" xml:space="preserve"><value>{0} 입력이 잘못되어 마지막 유효한 값으로 복원했습니다.</value></data>
 </root>

@@ -4816,4 +4816,9 @@ Esc  取消目前工作</value>
   <data name="ObjectInspector_LineFallbackColor" xml:space="preserve"><value>路線備用顏色</value></data>
   <data name="ObjectInspector_Area" xml:space="preserve"><value>面積</value></data>
   <data name="ObjectInspector_Shoreline" xml:space="preserve"><value>岸線長度</value></data>
+  <data name="ThemeEditor_ApplyCurrent" xml:space="preserve"><value>套用至目前主題</value></data>
+  <data name="ThemeEditor_CreateBeforeApply" xml:space="preserve"><value>預設主題的變更將儲存為新的個人主題。</value></data>
+  <data name="ThemeEditor_CreateAndApply" xml:space="preserve"><value>建立並套用</value></data>
+  <data name="ThemeEditor_InputRestored" xml:space="preserve"><value>{0}無效，已還原為 {1}。</value></data>
+  <data name="ThemeEditor_InputRestoredPrevious" xml:space="preserve"><value>{0}輸入無效，已還原為上次有效值。</value></data>
 </root>
