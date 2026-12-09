@@ -5707,3 +5707,9 @@ msgstr "下部カラーバンド"
 
 msgid "gui.transit.bus_corridor_recovery"
 msgstr "欠落した交差点 {nodes} 件をスキップし、バス路線 {lines} 本を利用可能な元の形状で描画しました。"
+
+msgid "gui.poi.settings_recovered"
+msgstr "無効な地点設定を既定値に戻しました：{fields}。元の値は設定のバックアップに保存されています。"
+
+msgid "gui.poi.settings_future"
+msgstr "地点設定は新しいバージョンのものです。このセッションでは既定値を使用し、変更も今回のみ有効です。元の設定は保持されます。"

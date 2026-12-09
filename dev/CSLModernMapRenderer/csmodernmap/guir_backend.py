@@ -67,7 +67,11 @@ from .renderer import Renderer
 from .ribbon_schema import normalize_terrain_mode
 from .terrain import resolve_terrain_config, terrain_ui_state
 from .settings_store import SETTINGS_VERSION, load_settings, read_settings, save_settings
-from .poi_profiles import PROFILE_SETTING_KEY, canonical_profile_target, normalize_poi_profiles, normalize_poi_visibility_snapshot, validate_poi_profile
+from .poi_profiles import (
+    PROFILE_SETTING_KEY, PoiProfileVersionError, canonical_profile_target, default_poi_profiles,
+    normalize_poi_profile, normalize_poi_profiles,
+    normalize_poi_visibility_snapshot, overlay_profile, profile_side, validate_poi_profile,
+)
 from .system_info import automatic_antialias
 from .output_profiles import (
     OUTPUT_PROFILE_SETTING_KEY,
@@ -79,8 +83,8 @@ from .style import (Style, load_style, canonical_theme_id,
 from . import theme_library
 from .transit import TYPE_REGISTRY
 from .view_settings import (default_view_settings, load_view_settings,
-                             migrate_legacy_settings, save_view_settings,
-                             views_path)
+                            migrate_legacy_settings, save_view_settings,
+                            station_merge_options, view_options, views_path)
 
 # --------------------------------------------------------------------------
 # 常量
@@ -193,6 +197,9 @@ def _range_from_legacy(value) -> tuple[int, str]:
         return _LEGACY_RANGE_PRESETS[text]
     return _LEGACY_RANGE_MODES.get(text.casefold(), (1, "center"))
 
+
+_MAP_STATION_FIELDS = {"transport.merge": "merge_enabled", "transport.distance": "merge_range"}
+
 # 字段键 → style.data 路径（部分字段需特殊映射，见 _UI_FIELD_HANDLERS）
 _STYLE_FIELD_PATHS = {
     "terrain.mode": ("terrain", "mode"),
@@ -228,8 +235,6 @@ _STYLE_FIELD_PATHS = {
     "transport.diameter": ("transports", "station", "diameter"),
     "transport.station_name_size": ("transports", "station", "names", "size"),
     "transport.station_names": ("transports", "station", "names", "enabled"),
-    "transport.merge": ("transports", "station", "merge_enabled"),
-    "transport.distance": ("transports", "station", "merge_range"),
     "transport.mask": ("transports", "transit_view", "mask_intensity"),
     "transport.label.enabled": ("transports", "label", "enabled"),
     "transport.label.size": ("transports", "label", "size"),
@@ -669,6 +674,9 @@ class GuirBackend:
         self.poi_mapping_override = poi_mapping_override_path(self._settings_dir)
         self.split_map_symbols = os.environ.get("CSLMM_SPLIT_MAP_SYMBOLS") == "1"
         self._settings_save_job = None
+        self._poi_recovered_fields: set[str] = set()
+        self._poi_future_source = None
+        self._poi_runtime_profiles = None
         self._output_dir = str(writable_dir())
         self.performance_diagnostics_enabled = debug_performance_enabled()
 
@@ -986,7 +994,7 @@ class GuirBackend:
     def _collect_settings_values(self) -> dict:
         if self._theme_migration_aborted and self.theme_load_error:
             return copy.deepcopy(self._settings['values'])
-        values = dict(self._settings.get("values", {}) or {})
+        values = self._normalized_poi_values()
         # POI 来源可见性由 poi_visibility.icons 推导，不另设持久化图层开关。
         values.pop("layer_poi", None)
         for key in [k for k in values if str(k).startswith("recent_")]:
@@ -1057,9 +1065,11 @@ class GuirBackend:
             values["transit_normal_" + key] = key in selected
         for i, path in enumerate(self._recent_files):
             values[f"recent_{i}"] = path
-        values = normalize_poi_profiles(values)
         values = normalize_output_profiles(values)
         values["poi_visibility"] = self.poi_visibility_snapshot()
+        # A future schema is read-only: session defaults/edits must never replace it on disk.
+        if self._poi_future_source is not None:
+            values[PROFILE_SETTING_KEY] = copy.deepcopy(self._poi_future_source)
         return values
 
     def _schedule_settings_save(self) -> None:
@@ -1083,22 +1093,52 @@ class GuirBackend:
         self._settings["values"] = values
         self.save_settings_now()
 
+    def _normalized_poi_values(self) -> dict:
+        values = dict(self._settings.get("values", {}) or {})
+        recovered = {}
+        try:
+            normalized = normalize_poi_profiles(values, recovered=recovered)
+        except PoiProfileVersionError:
+            source = values[PROFILE_SETTING_KEY]
+            if self._poi_future_source != source:
+                self._poi_future_source = copy.deepcopy(source)
+                self._poi_runtime_profiles = default_poi_profiles()
+                logging.getLogger(__name__).warning(tr("gui.poi.settings_future"))
+            return {**values, PROFILE_SETTING_KEY: copy.deepcopy(self._poi_runtime_profiles)}
+        self._poi_future_source = self._poi_runtime_profiles = None
+        new_fields = set(recovered) - self._poi_recovered_fields
+        self._poi_recovered_fields.update(recovered)
+        if new_fields:
+            logging.getLogger(__name__).warning(tr("gui.poi.settings_recovered", fields=", ".join(sorted(new_fields))))
+        return normalized
+
+    def poi_profile_warnings(self) -> list[str]:
+        warnings = ([tr("gui.poi.settings_recovered", fields=", ".join(sorted(self._poi_recovered_fields)))]
+                    if self._poi_recovered_fields else [])
+        if self._poi_future_source is not None:
+            warnings.append(tr("gui.poi.settings_future"))
+        return warnings
+
     def get_poi_profile(self, target: str) -> dict:
         values = dict(self._settings.get("values", {}) or {})
-        normalized = normalize_poi_profiles(values)
-        if values.get(PROFILE_SETTING_KEY) != normalized.get(PROFILE_SETTING_KEY):
+        normalized = self._normalized_poi_values()
+        if self._poi_future_source is None and values.get(PROFILE_SETTING_KEY) != normalized.get(PROFILE_SETTING_KEY):
             self._settings["values"] = normalized
             self._schedule_settings_save()
-        return copy.deepcopy(normalized[PROFILE_SETTING_KEY][
-            canonical_profile_target(target)])
+        return normalize_poi_profile(normalized[PROFILE_SETTING_KEY][profile_side(target)][
+            canonical_profile_target(target)], target)
 
     def set_poi_profile(self, target: str, profile) -> dict:
-        values = normalize_poi_profiles(self._settings.get("values", {}) or {})
+        values = self._normalized_poi_values()
         canonical = canonical_profile_target(target)
-        normalized = validate_poi_profile(profile, canonical)
-        values[PROFILE_SETTING_KEY][canonical] = normalized
-        self._settings["values"] = values
-        self._schedule_settings_save()
+        normalized = validate_poi_profile(profile, target)
+        entry = values[PROFILE_SETTING_KEY][profile_side(target)][canonical]
+        values[PROFILE_SETTING_KEY][profile_side(target)][canonical] = overlay_profile(entry, normalized)
+        if self._poi_future_source is not None:
+            self._poi_runtime_profiles = copy.deepcopy(values[PROFILE_SETTING_KEY])
+        else:
+            self._settings["values"] = values
+            self._schedule_settings_save()
         return copy.deepcopy(normalized)
 
     def get_output_profile(self, target: str) -> dict:
@@ -1149,20 +1189,19 @@ class GuirBackend:
     def _attach_poi_render_config(self, job: dict, target: str,
                                   profile=None,
                                   visibility_snapshot=None, *, map_symbols=False) -> dict:
-        ui = job.setdefault("ui", {})
+        ui = job["ui"]
         normalized = (self.get_poi_profile(target) if profile is None
                       else validate_poi_profile(profile, target))
         visibility = (self.poi_visibility_snapshot()
                       if visibility_snapshot is None
                       else normalize_poi_visibility_snapshot(visibility_snapshot))
         view = canonical_profile_target(target)
-        render_target = "preview" if target == "preview" else {
-            "normal": "normal_png", "transit": "transit_png", "metro": "metro"}[view]
+        render_target = "preview" if profile_side(target) == "preview" else view + "_png"
         ui["poi_profile"] = {**copy.deepcopy(normalized), "target": render_target, "view": view}
         ui["poi_visibility_snapshot"] = copy.deepcopy(visibility)
         if map_symbols or target in {"normal", "normal_png"}:
             self.apply_map_symbol_visibility(ui["poi_visibility_snapshot"])
-        return job
+        return normalized
 
     def map_symbol_visibility(self) -> dict[str, bool]:
         saved = self._setting("map_symbol_visibility", {}) if self.split_map_symbols else {}
@@ -2085,8 +2124,11 @@ class GuirBackend:
                     facility_icon_size=data.get("poi_icons", {}).get("transit", {}).get("icon_size",
                         data.get("poi_icons", {}).get("icon_size", 24)))
 
+    def _saved_map_transit_options(self) -> dict:
+        saved = self._view_settings.get("map_transport", {})
+        return {**saved.get("options", {}), **saved.get("themes", {}).get(self.theme_stem, {})}
+
     def map_transit_options(self, *, render=False) -> dict:
-        from .view_settings import default_view_settings, view_options
         options = view_options(default_view_settings()["transit"], False)
         for key in ("transit_mask", "base_water", "base_road", "base_district", "ordinary_pois"):
             del options[key]
@@ -2100,12 +2142,7 @@ class GuirBackend:
         options["station_name_placement"] = ("station" if station.get("names", {}).get("enabled")
                                              else "icon" if self.transport_names else "hidden")
         options["facilities_enabled"] = self.poi_visibility_snapshot()["icons"]["transit"]
-        merge = self.merge_overrides.get("metro", {})
-        options.update(merge_enabled=merge.get("enabled", self.merge_enabled),
-                       merge_range=merge.get("distance", self.merge_distance))
-        saved = self._view_settings.get("map_transport", {})
-        options.update(copy.deepcopy(saved.get("options", {})))
-        options.update(saved.get("themes", {}).get(self.theme_stem, {}))
+        options.update(copy.deepcopy(self._saved_map_transit_options()))
         options.update(types=list(self.transit_types), line_ids=copy.deepcopy(self._map_line_ids))
         if render:
             switches = self.map_symbol_visibility()
@@ -2237,7 +2274,6 @@ class GuirBackend:
         }
         if auto_size:
             job["auto_size"] = True
-        self._attach_poi_render_config(job, "preview" if preview else "normal_png", map_symbols=True)
         return job
 
     def quick_preview(self, callbacks: dict | None = None) -> bool:
@@ -2249,9 +2285,9 @@ class GuirBackend:
         return self._preview_server.start()
 
 
-    def preview_theme(self, style_data: dict | None = None, *, map_symbols=None) -> dict:
+    def preview_theme(self, style_data: dict | None = None, *, map_symbols=None, profiles=None, visibility=None) -> dict:
         result = preview_theme(
-            self._preview_style(style_data), self._preview_source_options(style_data))
+            self._preview_style(style_data, profiles=profiles, visibility=visibility), self._preview_source_options(style_data))
         if map_symbols is None:
             map_symbols = self._preview_map_transport
         if map_symbols:
@@ -2262,16 +2298,17 @@ class GuirBackend:
             result["watermark"]["text"] = self.watermark_text.strip()
         return result
 
-    def _preview_style(self, style_data=None):
+    def _preview_style(self, style_data=None, *, profiles=None, visibility=None):
         data = copy.deepcopy(style_data or self.current_style_data())
         data.setdefault("roads", {})["accurate_intersections"] = self.accurate_intersections
         data["roads"]["use_game_names"] = self.road_game_names
         ui = self._capture_ui_state()
         cfg = data.setdefault("poi_icons", {})
         self._attach_poi_render_config(
-            {"ui": ui}, "preview")
+            {"ui": ui}, "preview", profile=profiles["normal"] if profiles else None,
+            visibility_snapshot=visibility)
         cfg["active_profile"] = copy.deepcopy(ui["poi_profile"])
-        cfg["transit_profile"] = {**self.get_poi_profile("transit"), "view": "transit"}
+        cfg["transit_profile"] = {**(profiles["transit"] if profiles else self.get_poi_profile("transit_preview")), "view": "transit", "target": "preview"}
         cfg["facility_selection"] = copy.deepcopy(self.facility_poi_overrides)
         cfg["visibility_snapshot"] = copy.deepcopy(
             ui["poi_visibility_snapshot"])
@@ -2597,13 +2634,13 @@ class GuirBackend:
         if not self.source_file:
             return False
         job = self._build_job(self.size, preview=False)
+        self._attach_poi_render_config(job, "normal_png")
         if png_poi_options:
             job["ui"]["png_poi_options"] = copy.deepcopy(png_poi_options)
         return self.submit(job, callbacks)
 
     def transit_options(self, metro: bool = False, *, theme=None) -> dict:
         """根据已保存的界面值构造既有工作进程选项协议。"""
-        from .view_settings import view_options
         opts = view_options(self._view_section(metro), metro)
         if not metro:
             if self._transit_line_ids is not None:
@@ -2625,7 +2662,9 @@ class GuirBackend:
         """按旧界面协议提交交通或地铁工作进程作业。"""
         if not self.source_file:
             return False
-        return self.submit(self._build_transit_job(metro, opts, png_poi_options), callbacks)
+        job = self._build_transit_job(metro, opts, png_poi_options)
+        self._attach_poi_render_config(job, "transit_png")
+        return self.submit(job, callbacks)
 
     @property
     def local_render_active(self) -> bool:
@@ -2693,7 +2732,11 @@ class GuirBackend:
     def _build_transit_job(self, metro=False, opts=None, png_poi_options=None) -> dict:
         if metro:
             raise ValueError("原生地铁 PNG 已退役，请使用 RMP 工程编辑器")
-        options = dict(opts or self.transit_options(False))
+        if opts:
+            stations = self._view_section(False)["stations"]
+            options = {"merge_enabled": stations["merge"], "merge_range": stations["merge_range"], **opts}
+        else:
+            options = self.transit_options(False)
         region, _auto_size, policy = self._resolve_range()
         job = {
             "kind": "transit",
@@ -2712,7 +2755,6 @@ class GuirBackend:
         }
         if png_poi_options:
             job["ui"]["png_poi_options"] = copy.deepcopy(png_poi_options)
-        self._attach_poi_render_config(job, "transit_png")
         return job
 
     def capture_png_export_job(self, context, region=None, *, transit_options=None,
@@ -2772,7 +2814,7 @@ class GuirBackend:
             job["output_size"] = output_dimensions(job["region"], size, rotation)
 
         render_profile_target = profile_target if poi_profile_target is None else poi_profile_target
-        self._attach_poi_render_config(
+        job["poi_profile"] = self._attach_poi_render_config(
             job, render_profile_target, profile=poi_profile,
             visibility_snapshot=poi_visibility_snapshot, map_symbols=context != "transit")
         if context != "transit" and not job["ui"]["text_enabled"]:
@@ -3033,11 +3075,11 @@ class GuirBackend:
         target_dir = out_dir or self._output_dir
         # 这几项都可能在场景编译完成后被实时修改，必须与屏幕当前状态对齐
         # （旋转角度只在「导出成什么方向」上生效，所以跟着导出走，不重编译场景）。
-        if self.split_map_symbols:
-            theme = self.preview_theme(request.theme_snapshot.get("data") if request else None,
-                                       map_symbols=not request or request.context.value != "transit")
-        else:
-            theme = self.preview_theme(request.theme_snapshot.get("data")) if request else self.preview_theme()
+        frozen = request.render_snapshot if request else {}
+        policy = {"profiles": frozen.get("preview_profiles"), "visibility": frozen.get("poi_visibility_snapshot")}
+        theme = self.preview_theme(request.theme_snapshot.get("data") if request else None,
+                                   map_symbols=(not request or request.context.value != "transit")
+                                   if self.split_map_symbols else None, **policy)
         visibility = dict(request.layer_snapshot) if request and request.layer_snapshot else self.map_layer_visibility()
         rotation = int(request.render_snapshot.get("ui", {}).get("rotation", self.rotation) if request else getattr(self, "rotation", 0) or 0)
         html_quality = request.render_snapshot["output_profile"]["htmlQuality"] if request else "standard"
@@ -3061,7 +3103,7 @@ class GuirBackend:
         needs_complete = bundle is None or getattr(bundle, "manifest", {}).get("completion") == "base"
         source_style = source_options = None
         if bundle is None or isinstance(bundle, PreviewSceneBundle):
-            source_style = self._preview_style(request.theme_snapshot.get("data") if request else None)
+            source_style = self._preview_style(request.theme_snapshot.get("data") if request else None, **policy)
             source_options = self._preview_source_options(source_style, transit_options=view["options"] if view else None)
             source_options["bounds"] = (export_region or
                 (range_snapshot or {}).get("region") or self.world_rect())
@@ -3399,6 +3441,11 @@ class GuirBackend:
         current = self.field_value(field_key)
         if current == value:
             return
+        if field_key in _MAP_STATION_FIELDS:
+            from .transit_ui_schema import validate_option
+            option = _MAP_STATION_FIELDS[field_key]
+            self.set_map_transit_option(option, validate_option(station_merge_options({}), option, value))
+            return
         if isinstance(current, str) and isinstance(value, str) and current.startswith("#") and value.startswith("#"):
             from .style import hex_to_rgba
             if hex_to_rgba(current) == hex_to_rgba(value):
@@ -3438,6 +3485,8 @@ class GuirBackend:
 
     def field_value(self, field_key: str, default=None, *, style_data=None):
         """返回功能区图层编辑器当前显示的实时值。"""
+        if field_key in _MAP_STATION_FIELDS:
+            return station_merge_options(self._saved_map_transit_options())[_MAP_STATION_FIELDS[field_key]]
         data = self.current_style_data() if style_data is None else style_data
         if field_key == "terrain.color":
             colors = data.get("terrain", {}).get("elevation_colors", [])
@@ -3519,6 +3568,8 @@ class GuirBackend:
 
     def theme_default_field_value(self, field_key: str, default=None, *, style_data=None):
         """返回来源预设的默认值；独立主题使用其已保存内容。"""
+        if field_key in _MAP_STATION_FIELDS:
+            return station_merge_options({})[_MAP_STATION_FIELDS[field_key]]
         node = self.theme_reset_defaults() if style_data is None else style_data
         if field_key in {"terrain.color", "terrain.mode", "terrain.shade", "terrain.sun"}:
             return self.field_value(field_key, default, style_data=node)
@@ -3789,20 +3840,6 @@ class GuirBackend:
         except (TypeError, ValueError):
             pass
 
-    def _handler_transport_merge(self, value) -> None:
-        self.transit_merge_enabled = bool(value)
-        metro = self.merge_overrides.setdefault("metro", {})
-        metro["enabled"] = bool(value)
-
-    def _handler_transport_distance(self, value) -> None:
-        try:
-            distance = float(value)
-        except (TypeError, ValueError):
-            return
-        self.hub_core_m = distance
-        metro = self.merge_overrides.setdefault("metro", {})
-        metro["distance"] = distance
-
     def _handler_watermark_text(self, value) -> None:
         self.watermark_text = str(value)
 
@@ -3890,8 +3927,6 @@ class GuirBackend:
         "poi.density": _handler_poi_density,
         "poi.merge": _handler_poi_merge,
         "poi.distance": _handler_poi_distance,
-        "transport.merge": _handler_transport_merge,
-        "transport.distance": _handler_transport_distance,
         "watermark.text": _handler_watermark_text,
         "watermark.position": _handler_watermark_position,
         "watermark.opacity": _handler_watermark_opacity,

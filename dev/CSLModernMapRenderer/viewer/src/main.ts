@@ -2468,7 +2468,7 @@ async function loadScene(provider: ResourceProvider, requestedRevision: number,
   else artworkView.leave();
   trafficRequest?.abort();
   if (changed || currentRevision !== requestedRevision) {
-    previewControls.resetSearch(); setFeatureHighlight('search-selection', null);
+    previewControls.resetSearch(changed); setFeatureHighlight('search-selection', null);
   }
   if (changed) {
     hiddenMapTransitModes.map.clear(); hiddenMapTransitModes.transit.clear();

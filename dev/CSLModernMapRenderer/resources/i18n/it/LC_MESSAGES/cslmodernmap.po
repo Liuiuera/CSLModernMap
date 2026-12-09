@@ -5905,3 +5905,9 @@ msgstr "Fascia colorata in basso"
 
 msgid "gui.transit.bus_corridor_recovery"
 msgstr "Ignorati {nodes} incroci mancanti; {lines} linee di autobus usano la geometria originale disponibile."
+
+msgid "gui.poi.settings_recovered"
+msgstr "Le impostazioni dei luoghi non valide sono state ripristinate ai valori predefiniti: {fields}. I valori originali sono conservati nel backup."
+
+msgid "gui.poi.settings_future"
+msgstr "Le impostazioni dei luoghi provengono da una versione più recente. Valori predefiniti e modifiche valgono solo per questa sessione; le impostazioni originali sono conservate."

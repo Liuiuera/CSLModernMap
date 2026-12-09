@@ -261,15 +261,9 @@ public sealed partial class MainWindow
         names.Children.Add(Help(UiLanguage.Text("MainWindow_PublicTransitSettings_ShowPublicTransitSettings_528766B879")));
         var merge = new StackPanel { Spacing = 6 };
         merge.Children.Add(Check("merge_enabled", UiLanguage.Text("MainWindow_PublicTransitSettings_ShowPublicTransitSettings_C5F015E8F7")));
-        merge.Children.Add(Number("merge_range", UiLanguage.Text("MainWindow_PublicTransitSettings_ShowPublicTransitSettings_8CC740C6CC"), () => ReadContextToggle(false, "merge_enabled")));
+        merge.Children.Add(Number("merge_range", UiLanguage.Text("Poi_StationCircleDistance"), () => ReadContextToggle(false, "merge_enabled")));
         merge.Children.Add(Help(UiLanguage.Text("MainWindow_PublicTransitSettings_ShowPublicTransitSettings_AB6B7CE9E1")));
         stations.Children.Add(WorkspaceSection.Create(UiLanguage.Text("MainWindow_PublicTransitSettings_ShowPublicTransitSettings_DC263CCCA0"), merge, expanded: false));
-        var appearance = new Button { Content = new TextBlock { Text = UiLanguage.Text("MainWindow_PublicTransitSettings_ShowPublicTransitSettings_3D44BCC3EC"), TextWrapping = TextWrapping.Wrap },
-            HorizontalAlignment = HorizontalAlignment.Stretch };
-        appearance.Click += async (_, _) => await RunAsync(ShowMapPoiSettingsAsync);
-        Bind(appearance, () => { }, () => ContextOptions(false).GetProperty("station_name_placement").GetString() == "icon");
-        if (!draft) stations.Children.Add(appearance);
-
         if (!map)
         {
             var basis = sections["base"];
@@ -279,9 +273,6 @@ public sealed partial class MainWindow
             places.Children.Add(Choice("ordinary_pois", UiLanguage.Text("MainWindow_PublicTransitSettings_ShowPublicTransitSettings_9FC7D0CF1D"), new[] { ("hidden", UiLanguage.Text("MainWindow_PublicTransitSettings_ShowPublicTransitSettings_145219E726")), ("dim", UiLanguage.Text("MainWindow_PublicTransitSettings_ShowPublicTransitSettings_61F8F663B0")), ("visible", UiLanguage.Text("MainWindow_PublicTransitSettings_ShowPublicTransitSettings_55F4EFF3C2")) },
                 () => ContextOptions(false).GetProperty("ordinary_pois").GetString()!, value => Write("ordinary_pois", value)));
             places.Children.Add(Help(UiLanguage.Text("MainWindow_PublicTransitSettings_ShowPublicTransitSettings_A0B055E1E7")));
-            var poiSettings = new Button { Content = UiLanguage.Text("MainWindow_PublicTransitSettings_ShowPublicTransitSettings_6A58CC1963"), HorizontalAlignment = HorizontalAlignment.Stretch };
-            poiSettings.Click += async (_, _) => await RunAsync(ShowMapPoiSettingsAsync); if (!draft) places.Children.Add(poiSettings);
-
         }
 
         _refreshPublicTransitSettings = () =>

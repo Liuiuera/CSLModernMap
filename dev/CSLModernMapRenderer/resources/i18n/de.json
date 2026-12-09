@@ -1875,5 +1875,7 @@
   "gui.transit_view.label_style.solid-sign": "Kompakte Farbfläche",
   "gui.transit_view.label_style.frame-sign": "Schild mit feinem Rahmen",
   "gui.transit_view.label_style.underline-sign": "Farbstreifen unten",
-  "gui.transit.bus_corridor_recovery": "{nodes} fehlende Knoten übersprungen; {lines} Buslinien verwenden ihre ursprüngliche verfügbare Geometrie."
+  "gui.transit.bus_corridor_recovery": "{nodes} fehlende Knoten übersprungen; {lines} Buslinien verwenden ihre ursprüngliche verfügbare Geometrie.",
+  "gui.poi.settings_recovered": "Ungültige Orteinstellungen wurden auf Standardwerte zurückgesetzt: {fields}. Die ursprünglichen Werte bleiben in der Einstellungssicherung erhalten.",
+  "gui.poi.settings_future": "Die Orteinstellungen stammen aus einer neueren Version. Für diese Sitzung gelten Standardwerte und Änderungen; die ursprünglichen Einstellungen bleiben erhalten."
 }

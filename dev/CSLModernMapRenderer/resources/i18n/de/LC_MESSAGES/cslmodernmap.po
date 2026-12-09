@@ -5892,3 +5892,9 @@ msgstr "Farbstreifen unten"
 
 msgid "gui.transit.bus_corridor_recovery"
 msgstr "{nodes} fehlende Knoten übersprungen; {lines} Buslinien verwenden ihre ursprüngliche verfügbare Geometrie."
+
+msgid "gui.poi.settings_recovered"
+msgstr "Ungültige Orteinstellungen wurden auf Standardwerte zurückgesetzt: {fields}. Die ursprünglichen Werte bleiben in der Einstellungssicherung erhalten."
+
+msgid "gui.poi.settings_future"
+msgstr "Die Orteinstellungen stammen aus einer neueren Version. Für diese Sitzung gelten Standardwerte und Änderungen; die ursprünglichen Einstellungen bleiben erhalten."

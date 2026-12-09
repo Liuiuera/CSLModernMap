@@ -1875,5 +1875,7 @@
   "gui.transit_view.label_style.solid-sign": "Targa compatta a tinta unita",
   "gui.transit_view.label_style.frame-sign": "Targa con bordo sottile",
   "gui.transit_view.label_style.underline-sign": "Fascia colorata in basso",
-  "gui.transit.bus_corridor_recovery": "Ignorati {nodes} incroci mancanti; {lines} linee di autobus usano la geometria originale disponibile."
+  "gui.transit.bus_corridor_recovery": "Ignorati {nodes} incroci mancanti; {lines} linee di autobus usano la geometria originale disponibile.",
+  "gui.poi.settings_recovered": "Le impostazioni dei luoghi non valide sono state ripristinate ai valori predefiniti: {fields}. I valori originali sono conservati nel backup.",
+  "gui.poi.settings_future": "Le impostazioni dei luoghi provengono da una versione più recente. Valori predefiniti e modifiche valgono solo per questa sessione; le impostazioni originali sono conservate."
 }

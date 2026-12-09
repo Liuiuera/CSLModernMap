@@ -5713,3 +5713,9 @@ msgstr "하단 색 띠"
 
 msgid "gui.transit.bus_corridor_recovery"
 msgstr "누락된 교차점 {nodes}개를 건너뛰고 버스 노선 {lines}개에 사용 가능한 기존 경로를 적용했습니다."
+
+msgid "gui.poi.settings_recovered"
+msgstr "잘못된 장소 설정을 기본값으로 복원했습니다: {fields}. 원래 값은 설정 백업에 보존됩니다."
+
+msgid "gui.poi.settings_future"
+msgstr "장소 설정이 더 최신 버전에서 생성되었습니다. 이번 세션에는 기본값을 사용하며 변경 사항도 이번 세션에만 적용됩니다. 원래 설정은 보존됩니다."

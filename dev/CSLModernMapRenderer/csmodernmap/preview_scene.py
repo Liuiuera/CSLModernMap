@@ -43,6 +43,7 @@ from . import pixel_sizes
 from .traffic import DIRECTION_BACKWARD, DIRECTION_FORWARD
 from .i18n import tr
 from .building_categories import building_categories, category_palette
+from .view_settings import DEFAULT_STATION_MERGE_ENABLED, DEFAULT_STATION_MERGE_RANGE
 
 
 LOGGER = logging.getLogger(__name__)
@@ -482,6 +483,15 @@ def _preview_transit_selection(style: Any, options: dict[str, Any]):
     )
 
 
+def _preview_station_merge(station_cfg, options):
+    return {
+        "merge_enabled": bool(options.get("station_merge_enabled", DEFAULT_STATION_MERGE_ENABLED)),
+        "merge_range": float(options.get("station_merge_range", DEFAULT_STATION_MERGE_RANGE)),
+        "merge_bus_tram": bool(station_cfg.get("merge_bus_tram", True)),
+        "merge_train_metro": bool(station_cfg.get("merge_train_metro", False)),
+    }
+
+
 def _preview_transit_model(mapdata, style: Any, options: dict[str, Any], *, session=None):
     """构建线路、站点和 POI 共用的已筛选 CMM 模型。"""
     from .cmm import GroupingParams, StationMergeParams
@@ -492,19 +502,9 @@ def _preview_transit_model(mapdata, style: Any, options: dict[str, Any], *, sess
     station_cfg = transport_cfg.get("station", {}) or {}
     grouping_cfg = transport_cfg.get("grouping", {}) or {}
     selection = _preview_transit_selection(style, options)
-    merge_enabled = bool(options.get(
-        "station_merge_enabled", station_cfg.get("merge_enabled", True)))
-    merge_range = float(options.get(
-        "station_merge_range", station_cfg.get("merge_range", 48.0)))
     from .services.transit.color import hex_palette
     params = selection.to_job_params(
-        station_merge=StationMergeParams(
-            merge_enabled=merge_enabled,
-            merge_range=merge_range,
-            merge_bus_tram=bool(station_cfg.get("merge_bus_tram", True)),
-            merge_train_metro=bool(station_cfg.get("merge_train_metro", False)),
-            overrides=station_cfg.get("merge_overrides") or {},
-        ),
+        station_merge=StationMergeParams(**_preview_station_merge(station_cfg, options)),
         grouping=GroupingParams(
             by_name=bool(grouping_cfg.get("by_name", True)),
             sequence_fallback=bool(grouping_cfg.get("sequence_fallback", True)),
@@ -1078,9 +1078,10 @@ def _preview_poi_params(style, options):
     params = replace(params,
         transit_types=options.get("poi_transit_types", selection.types),
         transit_line_ids=options.get("poi_transit_line_ids", selection.line_ids))
-    return params, replace(params,
-        scope="transit", min_priority=0, categories=(),
-        active_profile=cfg.get("transit_profile", cfg.get("active_profile", {})),
+    transit_cfg = {**cfg, "active_profile": cfg.get("transit_profile", cfg.get("active_profile"))}
+    transit_params = POIJobParams.from_style({**data, "poi_icons": transit_cfg}, scope="transit")
+    return params, replace(transit_params,
+        min_priority=0, categories=(),
         transit_types=options.get("transit_view_types"),
         transit_line_ids=options.get("transit_view_line_ids"))
 
@@ -1113,8 +1114,12 @@ def preview_source_signatures(style, options):
         "visual_merge_enabled", "grid_size", "max_per_cell",
         "visual_merge_distance", "merge_distance")}
     # 目录、密度和图集依赖数据；文字样式、显示尺寸和显隐由 Viewer 即时应用。
+    def density_signature(params):
+        profile = params.active_profile
+        return [profile.get(key) for key in ("view", "density_enabled", "density_tier")]
+
     poi = {
-        "catalog": params.fingerprint,
+        "catalog": params.fingerprint, "profileDensity": density_signature(params),
         **poi_resources, **poi_density,
         **{key: cfg.get(key) for key in (
             "use_game_names", "hidden_categories", "facility_selection",
@@ -1148,7 +1153,7 @@ def preview_source_signatures(style, options):
         # 公共交通视图的图标只来自线路站点；普通地图的 POI 设置不能裁剪或使其失效。
         "transitViewPois": [
             # 只来自线路站点，不受普通地图装饰筛选影响。
-            replace(transit_params, show_decorative_pois=True).fingerprint,
+            replace(transit_params, show_decorative_pois=True).fingerprint, density_signature(transit_params),
             cfg.get("use_game_names", False),
             cfg.get("facility_selection", {}),
             cfg.get("facility_hierarchy", {}),
@@ -1162,11 +1167,7 @@ def preview_source_signatures(style, options):
                     ((data.get("transports") or {}).get("transit_view") or {}).get("composite_corridors", True),
                     {key: cfg.get("color") for key, cfg in data.get("transports", {}).get("types", {}).items()},
                     (data.get("transports") or {}).get("grouping", {})],
-        "stations": [transit_selection.to_dict(),
-                     options.get("station_merge_enabled", station_cfg.get("merge_enabled", True)),
-                     options.get("station_merge_range", station_cfg.get("merge_range", 48.0)),
-                     {key: station_cfg.get(key, default)
-                      for key, default in (("merge_bus_tram", True), ("merge_train_metro", False), ("merge_overrides", {}))}],
+        "stations": [transit_selection.to_dict(), _preview_station_merge(station_cfg, options)],
         "districts": [
             "navigation-anchor-v1",
             "district-palette-index-v1",
