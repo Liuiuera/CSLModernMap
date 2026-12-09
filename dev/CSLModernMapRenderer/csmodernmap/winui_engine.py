@@ -566,6 +566,11 @@ class EngineServer:
                 channel = "icons" if kind == "poi_icons" else "names"
                 groups = ("facility", "ordinary") if target == "building" else (target,)
                 label_children[key] = all(poi_visibility[channel][group] for group in groups)
+        try:
+            theme_update = self.theme_update_notice()
+        except (OSError, ValueError, TypeError, LookupError, AttributeError) as error:
+            print(f"Theme preset update check failed for {backend.theme_stem}: {error}", file=sys.stderr)
+            theme_update = None
         return {
             "fonts": [{"value": value, "label": label} for value, label in available_font_options()],
             "hasDocument": backend.has_document,
@@ -580,7 +585,7 @@ class EngineServer:
             "themes": backend.theme_choices(),
             "themeMigrationIssues": list(backend.theme_migration_issues),
             "themeLoadError": backend.theme_load_error,
-            "themeUpdate": self.theme_update_notice(),
+            "themeUpdate": theme_update,
             "layers": visible_layers,
             "poiVisibility": poi_visibility,
             "showDecorativePois": self.backend.show_decorative_pois,
