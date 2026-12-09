@@ -1,0 +1,81 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.IO.Compression;
+using CSLModernMap.Export;
+using CSLModernMap.Exporter;
+using Newtonsoft.Json.Linq;
+
+internal static class Program
+{
+    private static void Require(bool value, string message)
+    {
+        if (!value) throw new InvalidOperationException(message);
+    }
+
+    private static XMLVector3 P(float x, float z) { return new XMLVector3(x, 0, z); }
+
+    private static void Main(string[] args)
+    {
+        if (args.Length != 1) throw new ArgumentException("Expected fixture output directory");
+        Directory.CreateDirectory(args[0]);
+        Require(XMLMapTileGrid.ForCity(false, 100).Columns == 9, "Disabled mod retains ordinary layout");
+        foreach (int patches in new[] { 81, 100 })
+        {
+            var snapshot = MapSnapshot.ForCity(true, patches);
+            int side = patches == 81 ? 1081 : 1201;
+            int count = side * side;
+            Require(snapshot.MapTileGrid.TerrainResolution == side, "Known resolution");
+            var heights = new ushort[count];
+            var blocks = new ushort[count];
+            var water = new WaterSimulation.Cell[count];
+            heights[side] = 128;
+            heights[count - 1] = 192;
+            blocks[count - 1] = 256;
+            water[count - 1].m_height = 128;
+            snapshot.CaptureTerrain(heights, blocks, water);
+            Require(BitConverter.ToSingle(snapshot.TerrainHeight, side * 4) == 2, "Row stride preserved");
+            Require(BitConverter.ToSingle(snapshot.TerrainHeight, (count - 1) * 4) == 3, "Last height retained");
+            Require(BitConverter.ToSingle(snapshot.TerrainWater, (count - 1) * 4) == 3, "Last water retained");
+            JObject mapped = CmmMapper.Map(snapshot);
+            Require((int)mapped["terrain"]["height"]["rows"] == side, "Mapped grid retained");
+            Require((int)mapped["extensions"]["map_tile_grid"]["columns"] == (patches == 81 ? 9 : 10), "Known extent retained");
+            Require(snapshot.Problems.Count == 0, "Valid grid has no recovery warning");
+        }
+        foreach (int patches in new[] { 0, 99, 144 })
+        {
+            var snapshot = MapSnapshot.ForCity(true, patches);
+            snapshot.City = "Unknown grid";
+            snapshot.Generated = "2026-12-09T00:00:00Z";
+            Require(snapshot.MapTileGrid == null, "Unknown layout must not become an 81-tile layout");
+            Require(snapshot.Problems.Count == 1 && snapshot.Problems[0].Contains("patches=" + patches), "Recovery is reported");
+            snapshot.NodeList.Add(new XMLNode { Id = 1, OnGround = true, Position = P(9500, 9300) });
+            snapshot.NodeList.Add(new XMLNode { Id = 2, OnGround = true, Position = P(11000, 9500) });
+            snapshot.SegmentList.Add(new XMLSegment { Id = 7, StartNodeId = 1, EndNodeId = 2,
+                Name = "Outer Road", Width = 16, Points = new List<XMLVector3> { P(9500, 9300), P(11000, 9500) } });
+            snapshot.Networks.Add(7, new NetworkFacts { Kind = "ROAD", Mode = "GROUND", CarLaneCount = 2,
+                CarForward = true, CarBackward = true });
+            snapshot.BuildingList.Add(new XMLBuilding { Id = 8, Name = "Outer School", Service = "Education",
+                Points = new List<XMLVector3> { P(10900, 9700), P(11100, 9700), P(11100, 9900), P(10900, 9900) } });
+            JObject document = CmmMapper.Map(snapshot);
+            Require(((JArray)document["networks"]).Count == 1 && ((JArray)document["buildings"]).Count == 1, "City objects survive");
+            Require(document["terrain"] == null && document["sea_level"] == null, "No invented terrain");
+            Require(document["extensions"]["map_tile_grid"]["columns"] == null, "No invented tile count");
+            Require((string)document["extensions"]["map_tile_grid"]["source"] == "unavailable", "Unknown extent is explicit");
+            Require(((JArray)document["issues"]).Count > 0, "Archive keeps recovery information");
+            string path = Path.Combine(args[0], "unknown-grid-" + patches + ".cmm");
+            CmmWriter.Write(document, path, true);
+            var summary = ExportSummary.FromDocument(document, path, DateTime.UtcNow);
+            Require(summary.Issues == 1 && summary.FirstIssue.Contains("district/park grids omitted"),
+                "Export result visibly reports skipped layers");
+            using (var archive = ZipFile.OpenRead(path))
+            using (var reader = new StreamReader(archive.GetEntry("city.json").Open()))
+            {
+                var restored = JObject.Parse(reader.ReadToEnd());
+                Require((int)restored["networks"][0]["id"] == 7 && (int)restored["buildings"][0]["id"] == 8,
+                    "Written archive preserves road and building");
+            }
+        }
+        Console.WriteLine("Known 81/100 grids and unknown 0/99/144 grids passed production capture, mapping and archive checks.");
+    }
+}

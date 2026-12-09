@@ -1,4 +1,5 @@
 {
+  "navigation_incompleteExport": "Se omitieron algunos datos de navegación en esta exportación HTML. El mapa y las demás rutas siguen disponibles.",
   "artwork_rendering_area": "Esperando que se actualice la vista actual",
   "main_ui_2bce5cc92a": "No se pudo inicializar el proceso de trabajo del mapa",
   "main_reportError_8a023d6da8": "Error de vista previa: {{p0}}",

@@ -5865,6 +5865,9 @@ msgstr "Табличка с тонкой рамкой"
 msgid "gui.transit_view.label_style.underline-sign"
 msgstr "Цветная полоса снизу"
 
+msgid "gui.transit.bus_corridor_recovery"
+msgstr "Пропущено отсутствующих перекрёстков: {nodes}; автобусных линий с исходной доступной геометрией: {lines}."
+
 msgid "gui.poi.settings_recovered"
 msgstr "Недопустимые настройки мест восстановлены по умолчанию: {fields}. Исходные значения сохранены в резервной копии настроек."
 

@@ -208,6 +208,9 @@ def _world_bounds(mapdata: MapData):
     完整存档覆盖 -8640~8640；裁剪小存档按自身地形网格范围，保证特写窗口
     始终落在有效数据内。
     """
+    expanded = getattr(mapdata, "expanded_city_bounds", None)
+    if expanded is not None:
+        return expanded
     t = mapdata.terrain
     if t.width > 0 and t.height > 0 and t.cell > 0:
         return (t.origin_x, t.origin_z,

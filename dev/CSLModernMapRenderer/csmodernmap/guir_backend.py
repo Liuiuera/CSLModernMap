@@ -59,7 +59,7 @@ from .performance import (PerformanceRecorder, debug_performance_enabled,
                           default_log_path, perf_span)
 from .preview_scene import (PreviewSceneCompiler, PreviewSceneServer,
                             preview_theme)
-from .export_region import normalize_bounds, output_dimensions
+from .export_region import document_bounds, normalize_bounds, output_dimensions
 from .map_extent import document_city_bounds, document_tile_grid, square_region
 from .regions import closeup_region
 from .render_jobs import RegionPolicy
@@ -2224,29 +2224,7 @@ class GuirBackend:
             self.quick_preview()
 
     def world_rect(self) -> tuple[float, float, float, float]:
-        """当前文档的实测世界范围 ``(x0, z0, x1, z1)``，取不到时回落 CS1 全图。
-
-        幅面必须读导出文件里的 terrain 网格（``origin`` / ``cell`` / ``rows``
-        / ``cols``），不能按代数硬编码：CS1 是 17.28 km、CS2 只有 14.336 km，
-        写死常量会让「整个城市」在 CS2 上多出一圈黑边，也会让范围 n 的边长
-        算错。CS1 的旧 XML 里没有 terrain 块，那时才回落到 17280 常量。
-        """
-        terrain = getattr(getattr(self, "document", None), "terrain", None)
-        if terrain is not None:
-            try:
-                rows = int(getattr(terrain, "rows", 0) or 0)
-                cols = int(getattr(terrain, "cols", 0) or 0)
-                cell = float(getattr(terrain, "cell", 0.0) or 0.0)
-                origin = getattr(terrain, "origin", None)
-                origin_x = float(origin.x)
-                origin_z = float(origin.z)
-            except (TypeError, ValueError, AttributeError):
-                pass
-            else:
-                if rows > 0 and cols > 0 and cell > 0:
-                    return (origin_x, origin_z,
-                            origin_x + cols * cell, origin_z + rows * cell)
-        return (-WORLD_HALF, -WORLD_HALF, WORLD_HALF, WORLD_HALF)
+        return document_bounds(self.document)
 
     def _resolve_range(self) -> tuple:
         """按当前范围设置解析 ``(region, auto_size, region_policy)``。

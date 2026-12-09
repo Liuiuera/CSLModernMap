@@ -4,6 +4,7 @@ from __future__ import annotations
 import base64
 import copy
 import io
+import logging
 import math
 from urllib.parse import urlsplit
 
@@ -134,12 +135,16 @@ def clip_scene_payload(payload, bounds):
         from .services.navigation import clip_navigation
         clipped_navigation = clip_navigation(navigation, region, selected_route=manifest.get("navigationRoute"))
         result["embedded"]["sources"]["navigation.json"] = clipped_navigation
+        missing_edges = clipped_navigation["diagnostics"].get("missingClipEdges", 0)
+        if missing_edges:
+            manifest["navigationIncomplete"] = True
+            logging.getLogger(__name__).info("Skipped %d navigation edges with missing data during HTML export", missing_edges)
         if "navigationRoute" in manifest:
             selected_route = clipped_navigation.pop("selectedRoute", None)
             if selected_route is None:
                 manifest.pop("navigationRoute")
                 result.pop("navigationRoute", None)
-                manifest["navigationRouteOmitted"] = "outside-export-region"
+                manifest["navigationRouteOmitted"] = "incomplete-navigation" if missing_edges else "outside-export-region"
             else:
                 manifest["navigationRoute"] = selected_route
         result.update(manifest)

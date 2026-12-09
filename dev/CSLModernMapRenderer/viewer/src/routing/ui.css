@@ -121,7 +121,7 @@
 .navigation-endpoint:first-child .navigation-endpoint-label { color: var(--nav-accent); }
 .navigation-endpoint:nth-child(2) .navigation-endpoint-label { color: var(--nav-destination, #b34556); }
 .navigation-endpoint-label, .navigation-route-label { display: flex; align-items: center; gap: 8px; }
-.navigation-status { margin: 2px 4px; color: var(--nav-secondary); font-size: 12px; }
+.navigation-status, .navigation-export-notice { margin: 2px 4px; color: var(--nav-secondary); font-size: 12px; }
 .navigation-setup-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
 .navigation-setup-actions .navigation-status:not(:empty) { flex: 1 1 125px; min-width: 0; }
 .navigation-setup-actions:not(:has(> :not(.navigation-status, [hidden]), > .navigation-status:not(:empty))) { display: none; }
