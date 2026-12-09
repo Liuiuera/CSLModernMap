@@ -4770,6 +4770,12 @@ Shaotang Shaoxiancao Codex</value>
   <data name="Layers_Refreshing" xml:space="preserve">
     <value>Обновление слоёв</value>
   </data>
+  <data name="TransitSettings_InvalidRestored" xml:space="preserve">
+    <value>Для неверных настроек транспорта сохранены прежние значения: {0}.</value>
+  </data>
+  <data name="TransitSettings_WriteRecovered" xml:space="preserve">
+    <value>Не удалось применить некоторые настройки транспорта. Восстановлены действующие настройки.</value>
+  </data>
   <data name="InspectorObjectHeading.Text" xml:space="preserve"><value>Выбранный объект</value></data>
   <data name="Inspector_Category" xml:space="preserve"><value>Объекты этого типа</value></data>
   <data name="Inspector_NoObject" xml:space="preserve"><value>Объект не выбран</value></data>

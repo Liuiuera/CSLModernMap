@@ -4770,6 +4770,12 @@ Esc  현재 작업 취소</value>
   <data name="Layers_Refreshing" xml:space="preserve">
     <value>레이어 새로 고치는 중</value>
   </data>
+  <data name="TransitSettings_InvalidRestored" xml:space="preserve">
+    <value>잘못된 교통 설정은 이전 값을 유지했습니다: {0}.</value>
+  </data>
+  <data name="TransitSettings_WriteRecovered" xml:space="preserve">
+    <value>일부 교통 설정을 적용하지 못했습니다. 실제 적용 중인 설정으로 복원했습니다.</value>
+  </data>
   <data name="InspectorObjectHeading.Text" xml:space="preserve"><value>선택한 객체</value></data>
   <data name="Inspector_Category" xml:space="preserve"><value>이 유형의 객체</value></data>
   <data name="Inspector_NoObject" xml:space="preserve"><value>선택한 객체 없음</value></data>

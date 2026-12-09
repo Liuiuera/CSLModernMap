@@ -4770,6 +4770,12 @@ Mapy miast, mapy transportu publicznego i schematy metra.
   <data name="Layers_Refreshing" xml:space="preserve">
     <value>Odświeżanie warstw</value>
   </data>
+  <data name="TransitSettings_InvalidRestored" xml:space="preserve">
+    <value>Nieprawidłowe ustawienia transportu zachowały poprzednie wartości: {0}.</value>
+  </data>
+  <data name="TransitSettings_WriteRecovered" xml:space="preserve">
+    <value>Nie udało się zastosować części ustawień transportu. Przywrócono aktywne ustawienia.</value>
+  </data>
   <data name="InspectorObjectHeading.Text" xml:space="preserve"><value>Wybrany obiekt</value></data>
   <data name="Inspector_Category" xml:space="preserve"><value>Obiekty tego typu</value></data>
   <data name="Inspector_NoObject" xml:space="preserve"><value>Nie wybrano obiektu</value></data>

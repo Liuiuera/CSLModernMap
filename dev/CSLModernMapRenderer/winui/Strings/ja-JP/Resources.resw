@@ -4770,6 +4770,12 @@ Esc  現在のタスクをキャンセル</value>
   <data name="Layers_Refreshing" xml:space="preserve">
     <value>レイヤーを更新中</value>
   </data>
+  <data name="TransitSettings_InvalidRestored" xml:space="preserve">
+    <value>無効な交通設定は以前の値を維持しました：{0}。</value>
+  </data>
+  <data name="TransitSettings_WriteRecovered" xml:space="preserve">
+    <value>一部の交通設定を適用できませんでした。実際に有効な設定に戻しました。</value>
+  </data>
   <data name="InspectorObjectHeading.Text" xml:space="preserve"><value>選択中のオブジェクト</value></data>
   <data name="Inspector_Category" xml:space="preserve"><value>この種類のオブジェクト</value></data>
   <data name="Inspector_NoObject" xml:space="preserve"><value>オブジェクトが選択されていません</value></data>

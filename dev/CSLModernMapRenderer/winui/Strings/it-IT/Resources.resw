@@ -4770,6 +4770,12 @@ Codex di Shao Tang, dessert d'erba</value>
   <data name="Layers_Refreshing" xml:space="preserve">
     <value>Aggiornamento dei livelli</value>
   </data>
+  <data name="TransitSettings_InvalidRestored" xml:space="preserve">
+    <value>Le impostazioni di trasporto non valide hanno mantenuto i valori precedenti: {0}.</value>
+  </data>
+  <data name="TransitSettings_WriteRecovered" xml:space="preserve">
+    <value>Alcune impostazioni di trasporto non sono state applicate. Le impostazioni attive sono state ripristinate.</value>
+  </data>
   <data name="InspectorObjectHeading.Text" xml:space="preserve"><value>Oggetto selezionato</value></data>
   <data name="Inspector_Category" xml:space="preserve"><value>Oggetti di questo tipo</value></data>
   <data name="Inspector_NoObject" xml:space="preserve"><value>Nessun oggetto selezionato</value></data>

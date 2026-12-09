@@ -724,23 +724,33 @@ class EngineServer:
         metro = context == "metro"
         options = (self._draft_transit_options() if draft else self.backend.map_transit_options()
                    if context == "map" else self.metro_options() if metro else self.transit_options())
+        options = copy.deepcopy(options)
+        schema = option_schema(options)
+        warnings = []
         changes = {}
         for edit in params["edits"]:
             key, value = edit["key"], edit["value"]
-            if key == "reset" and metro:
-                self._reset_metro_options(options)
+            try:
+                if key == "reset" and metro:
+                    self._reset_metro_options(options)
+                    continue
+                if key == "types":
+                    types = dict(TRANSIT_TYPES)
+                    if not isinstance(value, list) or any(name not in types for name in value):
+                        raise ValueError("Unknown transit type selection")
+                    value = [name for name in types if name in value]
+                elif key == "line_ids":
+                    value = self._transit_line_ids(value, metro)
+                else:
+                    if edit.get("child") is not None:
+                        value = {**options[key], edit["child"]: value}
+                    validate_option(options, key, value)
+            except (ValueError, TypeError, KeyError, OverflowError) as error:
+                label = (tr("gui.sidebar.transit_types_title") if key == "types" else
+                         tr("gui.transit.line_select_title") if key == "line_ids" else
+                         schema.get(key, {}).get("label", key))
+                warnings.append({"key": key, "label": label, "reason": str(error)})
                 continue
-            if key == "types":
-                types = dict(TRANSIT_TYPES)
-                if not isinstance(value, list) or any(name not in types for name in value):
-                    raise ValueError("Unknown transit type selection")
-                value = [name for name in types if name in value]
-            elif key == "line_ids":
-                value = self._transit_line_ids(value, metro)
-            else:
-                if edit.get("child") is not None:
-                    value = {**options[key], edit["child"]: value}
-                validate_option(options, key, value)
             changes[key] = options[key] = value
 
         if draft:
@@ -750,7 +760,9 @@ class EngineServer:
             self.backend.update_map_transit_options(changes)
         else:
             self.backend.update_transit_options(metro, options)
-        return self.snapshot()
+        snapshot = self.snapshot()
+        snapshot["contextWriteWarnings"] = warnings
+        return snapshot
 
     def metro_options(self) -> dict:
         return self.backend.transit_options(True)
