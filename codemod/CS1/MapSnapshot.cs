@@ -13,11 +13,22 @@ namespace CSLModernMap.Exporter
         public MapSnapshot() : this(XMLMapTileGrid.ForCity(false, 81)) { }
         internal MapSnapshot(XMLMapTileGrid tiles) { MapTileGrid = tiles; }
 
+        internal static MapSnapshot ForCity(bool hundredTilesEnabled, int terrainPatches)
+        {
+            MapSnapshot snapshot = new MapSnapshot(XMLMapTileGrid.ForCity(hundredTilesEnabled, terrainPatches));
+            if (snapshot.MapTileGrid == null)
+                snapshot.Problems.Add("Unrecognized HundredTiles terrain layout (patches=" + terrainPatches
+                    + "). Terrain, water and district/park grids omitted; roads, buildings and other city objects retained.");
+            return snapshot;
+        }
+
         public readonly Dictionary<int, NetworkFacts> Networks = new Dictionary<int, NetworkFacts>();
         public byte[] TerrainHeight;
         public byte[] TerrainWater;
         internal void CaptureTerrain(ushort[] rawHeights, ushort[] blockHeights, WaterSimulation.Cell[] waterCells)
         {
+            if (MapTileGrid == null)
+                throw new InvalidDataException("Terrain omitted: map tile layout is unavailable");
             int side = MapTileGrid.TerrainResolution;
             int total = side * side;
             if (MapTileGrid.IsHundredTiles && (rawHeights.Length != total || blockHeights.Length != total || waterCells.Length != total))
