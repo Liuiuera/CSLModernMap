@@ -529,6 +529,7 @@ public sealed partial class MainWindow : Window
     private Task<bool>? _openPreparation;
     private JsonElement? _pendingViewerScene;
     private (string Scene, int Revision)? _completeScene;
+    private (string Scene, int Revision)? _sceneWithFailedDetails;
     private int _cancelledBeforeRevision;
 
     private async Task OpenPathAsync(string path)
@@ -586,7 +587,7 @@ public sealed partial class MainWindow : Window
         _mapTask.Reset(false);
         BeginMapTask(MapTaskPhase.Loading, UiLanguage.Text("MainWindow_xaml_OpenPathAsync_3AD0FA9F8D"));
         if (webPreview) _ = InitializePreviewAsync();
-        _pendingViewerScene = null; _completeScene = null;
+        _pendingViewerScene = null; _completeScene = null; _sceneWithFailedDetails = null;
         _outsideNoticeDismissed = _previewNoticeDismissed = false;
         _sceneId = ""; _revision = 0;
         _context = "map"; _generationSettingsChanged = false;
@@ -1018,6 +1019,7 @@ public sealed partial class MainWindow : Window
             case "sceneDetailError":
                 if (payload.GetProperty("documentEpoch").GetInt32() != _engineDocumentEpoch ||
                     payload.GetProperty("sceneId").GetString() != _sceneId || payload.GetProperty("revision").GetInt32() != _revision) break;
+                _sceneWithFailedDetails = (_sceneId, _revision);
                 if (_mapTask.HasMap) CompleteMapTask(_mapTask.Generation);
                 OperationError.Severity = InfoBarSeverity.Warning;
                 OperationError.Message = payload.GetProperty("notice").GetString();
@@ -1237,7 +1239,14 @@ public sealed partial class MainWindow : Window
                     _awaitingScene = false;
                     if (_context != "metro")
                     {
-                        if (_mapTask.Active) CompleteMapTask(_mapTask.Generation);
+                        if (!full && _mapTask.Active && _sceneWithFailedDetails != (_sceneId, _revision))
+                        {
+                            _awaitingScene = true;
+                            _mapTask.PresentBase(UiLanguage.Text("MainWindow_xaml_HandleViewerEvent_4C810816D7"));
+                            SetDocumentEnabled(CurrentDocumentAvailable && !_engineBusy);
+                            ApplyMapTaskState();
+                        }
+                        else if (_mapTask.Active) CompleteMapTask(_mapTask.Generation);
                         else { _mapTask.Reset(true); ApplyMapTaskState(); }
                     }
                     var presentedScene = _sceneId;
@@ -1273,6 +1282,7 @@ public sealed partial class MainWindow : Window
                     ShowInspectorHome();
                     break;
                 case "sceneDetailError":
+                    _sceneWithFailedDetails = (_sceneId, _revision);
                     if (_awaitingScene && _mapTask.HasMap) CompleteMapTask(_mapTask.Generation);
                     ShowNotice(frame.GetProperty("message").GetString()!);
                     break;
