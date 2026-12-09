@@ -140,7 +140,7 @@ public sealed partial class MainWindow
             }
             workspace.SizeChanged += (_, _) => ArrangeWorkspace();
 
-            TextIconSample Sample(string kind, Func<(bool Symbol, bool Name)> display, string? name = null)
+            TextIconSample Sample(string kind, Func<(bool Symbol, bool Name)> display, string? name = null, bool useStationNameSize = false)
             {
                 var label = kind is "road" or "district";
                 var sample = new TextIconSample(kind, name ?? UiLanguage.Text(kind switch
@@ -155,7 +155,7 @@ public sealed partial class MainWindow
                     var (symbol, showName) = display();
                     sample.Update(symbol, showName,
                         fields[label ? $"label.font.{kind}" : "poi.font"]!.GetValue<string>(),
-                        kind == "station" && target == "transit" ? OptionValue("station_name_size").GetValue<double>() :
+                        target == "transit" && (kind == "station" || useStationNameSize) ? OptionValue("station_name_size").GetValue<double>() :
                             fields[label ? $"label.size.{kind}" : "poi.name_size"]!.GetValue<double>(),
                         label ? fields[$"label.color.{kind}"]!.GetValue<string>() : "#344054",
                         fields[label ? $"label.stroke_width.{kind}" : "poi.name_stroke_width"]!.GetValue<double>(),
@@ -320,7 +320,7 @@ public sealed partial class MainWindow
                     var stationName = UiLanguage.Text("MainWindow_MapSettings_ShowMapPoiSettingsAsync_53E88DD68F");
                     string Placement() => OptionValue("station_name_placement").GetValue<string>();
                     var stationSample = Sample("station", () => (true, Placement() == "station"), stationName);
-                    var facilitySample = Sample("transit", () => (true, Placement() == "icon"), stationName);
+                    var facilitySample = Sample("transit", () => (true, Placement() == "icon"), stationName, useStationNameSize: true);
                     var placementSample = new Grid();
                     placementSample.Children.Add(stationSample); placementSample.Children.Add(facilitySample);
                     samples.Add(() =>

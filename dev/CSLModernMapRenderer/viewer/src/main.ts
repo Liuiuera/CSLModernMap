@@ -210,7 +210,6 @@ const registeredIcons = new Set<string>();
 let labelLayoutKey = '';
 let transitBadgeLayoutKey = '';
 let labelLayoutTime = -Infinity, labelTimer = 0, labelDirty = false;
-let retryingSymbolQuery = false;
 const symbolFadeDuration = 300;
 let poiAnchorInputs: unknown[] = [];
 const labelMeasure = document.createElement('canvas').getContext('2d')!;
@@ -1462,7 +1461,6 @@ const selectableObjects: Record<string, { objectType: string; styleLayer: string
 function navigationPlaceAt(point: {x: number; y: number}): Endpoint['place'] {
   const layers = ['pois', 'transit-pois', BUILDINGS_3D, 'buildings', 'poi-area', 'road-fill', 'road-surface-fill'];
   const features = queryRenderedFeatures(map, layers, [point.x, point.y]);
-  if (!features) return undefined;
   const feature = features.find(f => f.properties?.buildingId != null && Number(f.properties.buildingId) > 0)
     ?? features.find(f => f.layer.id === 'buildings');
   if (!feature) {
@@ -1479,11 +1477,10 @@ function navigationPlaceAt(point: {x: number; y: number}): Endpoint['place'] {
 
 const selectableLayerIds = Object.keys(selectableObjects);
 type InspectableFeature = GeoJSON.Feature & {source: string; layer: {id: string}};
-function featureAt(point: {x: number; y: number}): InspectableFeature | null | undefined {
+function featureAt(point: {x: number; y: number}): InspectableFeature | null {
   const radius = 5;
   const left = point.x-radius, right = point.x+radius, top = point.y-radius, bottom = point.y+radius;
   const features = queryRenderedFeatures(map, selectableLayerIds, [[left, top], [right, bottom]]);
-  if (!features) return undefined;
   const unique = new Map<string, maplibregl.MapGeoJSONFeature>();
   for (const feature of features) {
     const featureId = String(feature.properties?.featureId ?? feature.id ?? '');
@@ -1570,7 +1567,6 @@ function locateGeometry(geometry: GeoJSON.Geometry): void {
 }
 function pickObjectAt(point: {x: number; y: number}, artwork?: ArtworkPick): void {
   const feature = featureAt(point);
-  if (feature === undefined) return;
   if (feature) inspectFeature(feature, artwork); else clearInspectorSelection();
   if (artwork || artworkView.active || navigation.simulation.active) return;
   previewControls.inspectTransit(feature?.properties ?? undefined);
@@ -1896,13 +1892,11 @@ async function loadSceneFonts(manifest: SceneManifest, base: string, current: ()
 }
 function cancelLabelLayout(): void {
   window.clearTimeout(labelTimer); labelTimer = 0; labelDirty = false; labelLayoutTime = -Infinity;
-  retryingSymbolQuery = false;
 }
 function scheduleLabels(): void {
   if (artworkView.active || !currentManifest || labelDirty) return;
   labelDirty = true;
-  const interval = retryingSymbolQuery ? symbolFadeDuration : 250;
-  const delay = Math.max(0, interval - (performance.now() - labelLayoutTime));
+  const delay = Math.max(0, 250 - (performance.now() - labelLayoutTime));
   labelTimer = window.setTimeout(() => {
     labelTimer = 0;
     map.triggerRepaint();
@@ -2056,12 +2050,6 @@ function layoutLabels(): void {
        ordinary ? 'pois' : '']
     : currentManifest.layers.poi === false ? [] : ['pois', 'transit-pois'];
   const rendered = queryRenderedFeatures(map, renderedLayers);
-  if (!rendered) {
-    retryingSymbolQuery = !retryingSymbolQuery;
-    if (retryingSymbolQuery) scheduleLabels();
-    return;
-  }
-  retryingSymbolQuery = false;
   const seen = new Set<string>();
   const icons = rendered.filter(f => { const id = String(f.properties?.featureId ?? f.id); if (seen.has(id)) return false; seen.add(id); return true; });
   const labelVisibility = (token('label').visibility ?? {}) as Record<string, boolean>;

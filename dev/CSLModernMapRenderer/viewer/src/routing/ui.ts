@@ -587,7 +587,6 @@ export class NavigationControl {
     const hits = queryRenderedFeatures(this.map, layers, [
       [event.point.x-5, event.point.y-5], [event.point.x+5, event.point.y+5],
     ]);
-    if (!hits) return true;
     const hit = hits.find(feature => feature.properties.routeProfile);
     if (!hit) return false;
     this.selectDrivingProfile(hit.properties.routeProfile as RoutingProfile);
