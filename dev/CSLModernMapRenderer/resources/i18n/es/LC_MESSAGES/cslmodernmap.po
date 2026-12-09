@@ -5914,3 +5914,6 @@ msgstr "Señal con borde fino"
 
 msgid "gui.transit_view.label_style.underline-sign"
 msgstr "Franja de color inferior"
+
+msgid "gui.transit.bus_corridor_recovery"
+msgstr "Se omitieron {nodes} cruces ausentes; {lines} líneas de autobús usan su geometría original disponible."

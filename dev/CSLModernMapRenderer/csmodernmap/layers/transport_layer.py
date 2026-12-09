@@ -996,6 +996,7 @@ class TransportLayer(Layer):
             if bus_key not in ctx.shared:
                 layout = build_bus_corridors(ctx.session.document, self._transit_model)
                 ctx.shared[bus_key] = layout.line_geometries()
+                ctx.shared["bus_corridor_report"] = layout.recovery_report()
             self._geometry_by_line_id = {**self._geometry_by_line_id, **ctx.shared[bus_key]}
         self._station_fixes_active = bool(
             getattr(self._transit_model, "station_fix_applied", False))

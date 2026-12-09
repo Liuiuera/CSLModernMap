@@ -1874,5 +1874,6 @@
   "gui.transit_view.label_style.split-sign": "Badge à icône séparée",
   "gui.transit_view.label_style.solid-sign": "Aplat compact",
   "gui.transit_view.label_style.frame-sign": "Panneau à contour fin",
-  "gui.transit_view.label_style.underline-sign": "Bande de couleur en bas"
+  "gui.transit_view.label_style.underline-sign": "Bande de couleur en bas",
+  "gui.transit.bus_corridor_recovery": "{nodes} intersections manquantes ignorées ; {lines} lignes de bus utilisent leur géométrie d’origine disponible."
 }

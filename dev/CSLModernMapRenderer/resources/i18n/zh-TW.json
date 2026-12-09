@@ -1874,5 +1874,6 @@
   "gui.file.invalid_gzip": "壓縮地圖無效或不完整。請重新複製檔案或在遊戲中重新匯出。",
   "gui.file.invalid_encoding": "地圖檔案的文字編碼無效。請選擇模組匯出的地圖或重新匯出。",
   "gui.file.legacy_xml": "CSLMAP 為相容格式，可能不支援部分新功能。建議使用 CMM 格式匯出地圖。",
-  "gui.file.unversioned_xml": "此 CSLMAP 檔案沒有版本號，已以相容格式開啟。部分新功能可能無法使用，建議使用 CMM 格式匯出地圖。"
+  "gui.file.unversioned_xml": "此 CSLMAP 檔案沒有版本號，已以相容格式開啟。部分新功能可能無法使用，建議使用 CMM 格式匯出地圖。",
+  "gui.transit.bus_corridor_recovery": "已略過 {nodes} 個缺失路口，{lines} 條公車路線改用原有可用路線繪製。"
 }

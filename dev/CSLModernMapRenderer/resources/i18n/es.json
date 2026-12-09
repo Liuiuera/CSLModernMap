@@ -1874,5 +1874,6 @@
   "gui.transit_view.label_style.split-sign": "Insignia con icono separado",
   "gui.transit_view.label_style.solid-sign": "Rótulo compacto de color",
   "gui.transit_view.label_style.frame-sign": "Señal con borde fino",
-  "gui.transit_view.label_style.underline-sign": "Franja de color inferior"
+  "gui.transit_view.label_style.underline-sign": "Franja de color inferior",
+  "gui.transit.bus_corridor_recovery": "Se omitieron {nodes} cruces ausentes; {lines} líneas de autobús usan su geometría original disponible."
 }

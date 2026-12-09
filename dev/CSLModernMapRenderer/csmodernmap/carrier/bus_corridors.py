@@ -119,6 +119,14 @@ class BusLayout:
     routes: list[BusRoute]
     before: tuple
     after: tuple
+    missing_junctions: tuple = ()
+
+    def recovery_report(self):
+        return {
+            "missingJunctions": list(self.missing_junctions),
+            "originalLines": sorted({route.line_id for route in self.routes
+                                     if any(leg.reason or not leg.path for leg in route.legs)}),
+        }
 
     def line_paths(self, gap=None):
         """以米为单位沿规范方向偏移。只在原路线的连续通过处连接槽位。"""
@@ -160,7 +168,12 @@ class BusLayout:
     def line_geometries(self, gap=None):
         """平面显示几何，与渲染器现有裁剪、多部件和标注接口共用。"""
         geometries = {}
+        # An incomplete override would erase original geometry still available to
+        # the normal renderer. Both preview and PNG keep that complete line.
+        original_lines = set(self.recovery_report()["originalLines"])
         for line, paths in self.line_paths(gap).items():
+            if line in original_lines:
+                continue
             parts = tuple(tuple(WorldPoint(x, 0., z) for x, z in path) for path in paths)
             geometries[line] = GeometryResult(GeomKind.PATH_CHAIN, points=parts[0], parts=parts)
         return geometries
@@ -295,7 +308,7 @@ def _trace_cuts(trace, start, end, names, points, tree):
     return [(0., start), *sorted(chosen), (trace.length, end)]
 
 
-def _native_parts(document, model, routes, nodes):
+def _native_parts(document, model, routes, nodes, missing_junctions):
     stations = {key: station for station in model.stations for key in station.member_stop_keys}
     stop_nodes = {}
     for ident in sorted({i for route in routes for i in route.stop_ids}):
@@ -314,7 +327,11 @@ def _native_parts(document, model, routes, nodes):
                      for n in (edge.start_id, edge.end_id))
     for ident, count in degree.items():
         if count >= 3:
-            nodes[f"j{ident}"] = xyz(document.node(ident).pos)
+            node = document.node(ident)
+            if node is None:
+                missing_junctions.append(ident)
+                continue
+            nodes[f"j{ident}"] = xyz(node.pos)
     names = list(nodes)
     points = sh.points(list(nodes.values()))
     tree = sh.STRtree(points)
@@ -368,7 +385,9 @@ def build_bus_corridors(document, model):
     native = document.metadata.origin.game.casefold() == "cs2"
     routes = _read_routes(document, model, native)
     nodes = {}
-    parts = _native_parts(document, model, routes, nodes) if native else _road_parts(document, routes, nodes)
+    missing_junctions = []
+    parts = (_native_parts(document, model, routes, nodes, missing_junctions)
+             if native else _road_parts(document, routes, nodes))
     buckets = defaultdict(list)
     walks = defaultdict(list)
     edges, members, owners = [], [], []
@@ -405,4 +424,14 @@ def build_bus_corridors(document, model):
             for index, forward in walks[id(leg)]:
                 order = edges[index].order
                 leg.path.append(BusTraversal(index, forward, order.index(route.line_id), len(order)))
-    return BusLayout(edges, routes, before, after)
+    return BusLayout(edges, routes, before, after, tuple(missing_junctions))
+
+
+def bus_warning(report):
+    """One nonfatal summary shared by preview and completed PNG exports."""
+    from ..i18n import tr
+    nodes = len(report.get("missingJunctions", ()))
+    lines = len(report.get("originalLines", ()))
+    if nodes or lines:
+        return tr("gui.transit.bus_corridor_recovery", nodes=nodes, lines=lines)
+    return None

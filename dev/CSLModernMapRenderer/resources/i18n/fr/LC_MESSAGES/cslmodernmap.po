@@ -5918,3 +5918,6 @@ msgstr "Panneau à contour fin"
 
 msgid "gui.transit_view.label_style.underline-sign"
 msgstr "Bande de couleur en bas"
+
+msgid "gui.transit.bus_corridor_recovery"
+msgstr "{nodes} intersections manquantes ignorées ; {lines} lignes de bus utilisent leur géométrie d’origine disponible."

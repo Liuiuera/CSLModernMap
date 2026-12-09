@@ -1,5 +1,8 @@
 """公交地理走廊聚类与 LOOM 平行分道的单元测试。"""
 import json
+from io import BytesIO
+
+from PIL import Image
 from types import SimpleNamespace
 
 from csmodernmap._paths import resource_dir
@@ -138,3 +141,65 @@ def test_preview_keeps_original_line_when_a_bus_leg_is_unresolved(modern_style, 
     composite = preview_lines(True)
     assert composite[102] == original[102]
     assert composite[101] != original[101]
+
+
+def _render_bus_png(document, style):
+    from csmodernmap.layers.transport_layer import TransportLayer
+    from csmodernmap.renderer import Renderer
+    layer = TransportLayer(transit_view=True)
+    renderer = Renderer(style, width=512, height=512)
+    renderer.add_layer(layer)
+    image = renderer.render(document, region=(-50, -150, 450, 350))
+    result = BytesIO()
+    image.save(result, format="PNG")
+    result.seek(0)
+    with Image.open(result) as png:
+        assert png.size == (512, 512)
+        assert len(png.getcolors(512 * 512)) > 1
+    return layer._geometry_by_line_id, renderer.last_stats
+
+
+def test_missing_road_junction_does_not_block_preview_or_png(modern_style):
+    raw = _make_bus_document().to_dict()
+    for ident, end in ((20, 1), (21, 2), (22, 3)):
+        raw["networks"].append({"id": ident, "kind": "ROAD", "level": "BRANCH",
+            "mode": "GROUND", "start_id": 999, "end_id": end,
+            "geometry": {"points": [[100, 0, 60], [end * 100, 0, 0]]}})
+    document = MapDocument.from_json(json.dumps(raw), recover_records=True)
+    assert document.node(999) is None
+    assert sum(edge.start_id == 999 for edge in document.networks) == 3
+    bundle = PreviewSceneCompiler.compile_full(DocumentSession(document), modern_style, 1)
+    try:
+        data = json.loads((bundle.root / "transit.geojson").read_text())
+        assert {item["properties"]["lineId"] for item in data["features"]} == {101, 102}
+        assert bundle.manifest["busCorridors"] == {"missingJunctions": [999], "originalLines": []}
+    finally:
+        bundle.close()
+    geometries, stats = _render_bus_png(document, modern_style)
+    assert set(geometries) == {101, 102}
+    assert stats["bus_corridors"] == {"missingJunctions": [999], "originalLines": []}
+    from csmodernmap.winui_engine import EngineServer
+    engine = EngineServer.__new__(EngineServer)
+    engine.backend = SimpleNamespace(document=document)
+    warnings = engine._render_warnings(stats=stats, include_read_info=False)
+    assert any("1 个缺失路口" in warning for warning in warnings)
+
+
+def test_png_preserves_original_line_when_corridor_leg_is_unresolved(modern_style, monkeypatch):
+    document = _make_bus_document()
+    modern_style.data["transports"]["transit_view"]["composite_corridors"] = False
+    original, _ = _render_bus_png(document, modern_style)
+    trace_of = bus_corridors.trace_of
+
+    def unresolved_leg(document, refs, kind):
+        if refs == (-5,):
+            raise bus_corridors.Unresolved("gap_in_source_trace")
+        return trace_of(document, refs, kind)
+
+    monkeypatch.setattr(bus_corridors, "trace_of", unresolved_leg)
+    modern_style.data["transports"]["transit_view"]["composite_corridors"] = True
+    composite, stats = _render_bus_png(document, modern_style)
+    assert composite[102] == original[102]
+    assert composite[101] != original[101]
+    assert stats["bus_corridors"]["originalLines"] == [102]
+    assert "1 条公交线路" in bus_corridors.bus_warning(stats["bus_corridors"])

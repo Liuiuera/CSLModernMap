@@ -5889,3 +5889,6 @@ msgstr "Schild mit feinem Rahmen"
 
 msgid "gui.transit_view.label_style.underline-sign"
 msgstr "Farbstreifen unten"
+
+msgid "gui.transit.bus_corridor_recovery"
+msgstr "{nodes} fehlende Knoten übersprungen; {lines} Buslinien verwenden ihre ursprüngliche verfügbare Geometrie."

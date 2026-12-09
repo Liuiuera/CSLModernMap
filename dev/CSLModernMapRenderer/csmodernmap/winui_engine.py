@@ -330,7 +330,8 @@ class EngineServer:
     def _scene_ready(self, bundle, manifest_url: str) -> None:
         self._artwork_scene = (self._document_epoch, bundle)
         warnings = self.backend.city_info.get("fileWarnings", []) + self._render_warnings(
-            road_order=bundle.manifest.get("roadOrder", {}), include_read_info=False)
+            road_order=bundle.manifest.get("roadOrder", {}),
+            bus_corridors=bundle.manifest.get("busCorridors", {}), include_read_info=False)
         self.event("sceneReady", {"manifestUrl": manifest_url, "documentEpoch": self._document_epoch,
                                   "sceneId": bundle.scene_id, "revision": bundle.revision,
                                   "completion": bundle.manifest.get("completion", "complete"),
@@ -462,10 +463,12 @@ class EngineServer:
         self.event("exportDone", {"path": str(path), "warnings": warnings, **metadata})
         self._finish_export(request)
 
-    def _render_warnings(self, *, road_order=None, include_read_info=True, document=None, stats=None):
+    def _render_warnings(self, *, road_order=None, bus_corridors=None,
+                         include_read_info=True, document=None, stats=None):
         from .cmm.file_format import read_information
         from .schematic_water import water_warning
         from .preview_road_order import road_warning
+        from .carrier.bus_corridors import bus_warning
         if stats is None:
             stats = self.backend.last_diagnostics.get("stats", {})
         water = stats.get("transit_layout", {}).get("water", {})
@@ -473,10 +476,12 @@ class EngineServer:
         if road_order is None:
             road_order = stats.get("road_order", {})
         road_message = road_warning(road_order)
+        bus_message = bus_warning(bus_corridors if bus_corridors is not None else stats.get("bus_corridors", {}))
         if document is None:
             document = getattr(self.backend, "document", None)
         return (([warning] if warning else [])
                 + ([road_message] if road_message else [])
+                + ([bus_message] if bus_message else [])
                 + document_warnings(document)
                 + (read_information(document) if include_read_info and document is not None else []))
 

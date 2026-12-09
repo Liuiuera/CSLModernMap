@@ -1338,8 +1338,11 @@ class Renderer:
                     self._active_performance,
                     f"render.late_layer.{layer.name}"):
                     layer.render(f_ctx, document)
-                if layer.name == "transport" and "transit_layout_report" in f_ctx.shared:
-                    self.last_stats["transit_layout"] = f_ctx.shared["transit_layout_report"]
+                if layer.name == "transport":
+                    if "transit_layout_report" in f_ctx.shared:
+                        self.last_stats["transit_layout"] = f_ctx.shared["transit_layout_report"]
+                    if "bus_corridor_report" in f_ctx.shared:
+                        self.last_stats["bus_corridors"] = f_ctx.shared["bus_corridor_report"]
                 self.last_stats[layer.name] = time.time() - t0
                 self._publish_preview(result, layer.name)
                 done += 1

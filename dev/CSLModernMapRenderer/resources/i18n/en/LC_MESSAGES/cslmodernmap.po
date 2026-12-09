@@ -5838,3 +5838,6 @@ msgstr "Preparing editable stops, lines and facilities"
 
 msgid "gui.rmp.progress.ready"
 msgstr "Project draft ready"
+
+msgid "gui.transit.bus_corridor_recovery"
+msgstr "Skipped {nodes} missing junctions; {lines} bus lines use their original available geometry."
