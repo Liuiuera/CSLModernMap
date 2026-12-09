@@ -12,6 +12,26 @@ import numpy as np
 from PIL import Image, ImageFilter
 
 
+def district_grid_mask(items, cell, bounds, view):
+    from .map_extent import grid_window
+    window = grid_window(bounds, view, cell, centers=True)
+    if window is None:
+        return None
+    col0, row0, col1, row1 = window
+    x, z = bounds[:2]
+    mask = np.zeros((row1 - row0 + 1, col1 - col0 + 1), dtype=np.int32)
+    # 按绝对格心索引定位，局部范围和坐标取整过的旧文件仍使用同一格线。
+    for index, item in enumerate(items):
+        if not item.grid_points:
+            continue
+        points = np.asarray(item.grid_points_xz, dtype=np.float64)
+        cols = np.rint((points[:, 0] - x) / cell - 0.5).astype(int)
+        rows = np.rint((points[:, 1] - z) / cell - 0.5).astype(int)
+        visible = (cols >= col0) & (cols <= col1) & (rows >= row0) & (rows <= row1)
+        mask[rows[visible] - row0, cols[visible] - col0] = index + 1
+    return mask, x + col0 * cell, z + row0 * cell
+
+
 def grid_rings(arr, val: int, cell: float, ox: float, oz: float, upscale: int, smooth_blur: float):
     """按掩膜值提取世界坐标轮廓，保留外环、孔洞和半格偏移。"""
     m = (arr == val).astype(np.uint8) * 255

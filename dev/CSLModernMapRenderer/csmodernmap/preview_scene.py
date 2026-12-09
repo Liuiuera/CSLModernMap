@@ -3,7 +3,8 @@
 预览直接使用 DocumentSession，不重复解析存档；地形图像复用正式地形图层。资源按场景版本固定，路况首次请求时才生成。"""
 from __future__ import annotations
 
-from .zone_geometry import grid_rings
+from .zone_geometry import district_grid_mask, grid_rings
+from .map_extent import layer_grid_bounds
 from .path_model import chaikin
 
 import hashlib
@@ -51,7 +52,6 @@ _TRAFFIC_BANDS = ((DIRECTION_FORWARD, "forward"), (DIRECTION_BACKWARD, "backward
 
 
 SCHEMA_VERSION = 1
-WORLD_HALF = 8640.0
 METERS_PER_DEGREE = 111_195.0
 _LEVEL_RANK = {
     RoadLevel.QUAY: 0,
@@ -555,7 +555,7 @@ def _polygon_geometry(points) -> dict | None:
     return {"type": "Polygon", "coordinates": [ring]}
 
 
-def _grid_contour_geometries(items, cell: float, layer, cfg: dict) -> dict[int, list]:
+def _grid_contour_geometries(items, cell: float, layer, cfg: dict, bounds) -> dict[int, list]:
     """复用行政区和功能区 PNG 图层的平滑轮廓规则，避免预览暴露每个原始网格方块。"""
     items = [item for item in items if item.grid_points]
     if not items:
@@ -568,13 +568,7 @@ def _grid_contour_geometries(items, cell: float, layer, cfg: dict) -> dict[int, 
     if cell <= 0:
         return {}
 
-    class _FullWorld:
-        world_x0 = -WORLD_HALF
-        world_z0 = -WORLD_HALF
-        world_x1 = WORLD_HALF
-        world_z1 = WORLD_HALF
-
-    result = layer._build_mask(items, cell, _FullWorld())
+    result = district_grid_mask(items, cell, bounds, bounds)
     if result is None:
         return {}
     mask, ox, oz = result
@@ -1618,8 +1612,7 @@ class PreviewSceneCompiler:
                     descriptor.update({
                         "cacheKey": model.cache_key,
                         "schemaVersion": model.schema_version,
-                        "worldBounds": [-WORLD_HALF, -WORLD_HALF,
-                                        WORLD_HALF, WORLD_HALF],
+                        "worldBounds": list(model.world_transform.bounds),
                     })
                     options["surfaceFields"]["builtArea"] = descriptor
                     sources.pop("builtArea", None)
@@ -1816,11 +1809,11 @@ class PreviewSceneCompiler:
             district_contours = _grid_contour_geometries(
                 administrative,
                 float(getattr(document, "district_cell", 0.0) or 0.0),
-                DistrictLayer(), style.get("district", {}))
+                DistrictLayer(), style.get("district", {}), layer_grid_bounds(document))
             zone_contours = _grid_contour_geometries(
                 functional,
                 float(getattr(document, "park_cell", 0.0) or 0.0),
-                ZoneLayer(), style.get("zone", {}))
+                ZoneLayer(), style.get("zone", {}), layer_grid_bounds(document))
             from .zone_geometry import functional_zone_geometries
             for item, polygons, source_ids in functional_zone_geometries(functional):
                 coordinates = [[
