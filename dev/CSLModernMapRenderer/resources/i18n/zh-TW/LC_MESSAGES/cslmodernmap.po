@@ -5704,3 +5704,9 @@ msgstr "CSLMAP 為相容格式，可能不支援部分新功能。建議使用 C
 
 msgid "gui.file.unversioned_xml"
 msgstr "此 CSLMAP 檔案沒有版本號，已以相容格式開啟。部分新功能可能無法使用，建議使用 CMM 格式匯出地圖。"
+
+msgid "gui.poi.settings_recovered"
+msgstr "地點設定中的無效項目已恢復預設值：{fields}。原值已保留在設定備份中。"
+
+msgid "gui.poi.settings_future"
+msgstr "地點設定來自較新版本，本次使用預設值，原設定保持不變；修改僅在本次工作階段有效。"

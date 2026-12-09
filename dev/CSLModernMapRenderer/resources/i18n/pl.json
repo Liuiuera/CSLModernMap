@@ -1874,5 +1874,7 @@
   "gui.transit_view.label_style.split-sign": "Etykieta z osobnym polem na ikonę",
   "gui.transit_view.label_style.solid-sign": "Zwarta etykieta z pełnym tłem",
   "gui.transit_view.label_style.frame-sign": "Tabliczka z cienką ramką",
-  "gui.transit_view.label_style.underline-sign": "Dolny pasek koloru"
+  "gui.transit_view.label_style.underline-sign": "Dolny pasek koloru",
+  "gui.poi.settings_recovered": "Nieprawidłowe ustawienia miejsc przywrócono do wartości domyślnych: {fields}. Oryginalne wartości zachowano w kopii zapasowej ustawień.",
+  "gui.poi.settings_future": "Ustawienia miejsc pochodzą z nowszej wersji. Wartości domyślne i zmiany obowiązują tylko w tej sesji; oryginalne ustawienia są zachowane."
 }

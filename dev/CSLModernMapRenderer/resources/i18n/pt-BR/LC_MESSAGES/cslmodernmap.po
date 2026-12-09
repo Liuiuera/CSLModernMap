@@ -5881,3 +5881,9 @@ msgstr "Placa com contorno fino"
 
 msgid "gui.transit_view.label_style.underline-sign"
 msgstr "Faixa de cor inferior"
+
+msgid "gui.poi.settings_recovered"
+msgstr "Configurações de locais inválidas foram restauradas para os padrões: {fields}. Os valores originais foram preservados no backup das configurações."
+
+msgid "gui.poi.settings_future"
+msgstr "As configurações de locais são de uma versão mais recente. Os padrões e as alterações valem apenas nesta sessão; as configurações originais são preservadas."

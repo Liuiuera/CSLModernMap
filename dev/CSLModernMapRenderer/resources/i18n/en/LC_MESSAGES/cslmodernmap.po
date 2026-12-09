@@ -5838,3 +5838,9 @@ msgstr "Preparing editable stops, lines and facilities"
 
 msgid "gui.rmp.progress.ready"
 msgstr "Project draft ready"
+
+msgid "gui.poi.settings_recovered"
+msgstr "Invalid place settings were restored to defaults: {fields}. The original values are kept in the settings backup."
+
+msgid "gui.poi.settings_future"
+msgstr "Place settings are from a newer version. Defaults are used for this session, the original settings are preserved, and edits apply only to this session."

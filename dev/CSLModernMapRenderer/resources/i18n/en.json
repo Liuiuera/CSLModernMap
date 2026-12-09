@@ -1874,5 +1874,7 @@
   "gui.rmp.progress.model": "Preparing the transit model",
   "gui.rmp.progress.layout": "Generating the schematic layout and water areas",
   "gui.rmp.progress.facilities": "Preparing editable stops, lines and facilities",
-  "gui.rmp.progress.ready": "Project draft ready"
+  "gui.rmp.progress.ready": "Project draft ready",
+  "gui.poi.settings_recovered": "Invalid place settings were restored to defaults: {fields}. The original values are kept in the settings backup.",
+  "gui.poi.settings_future": "Place settings are from a newer version. Defaults are used for this session, the original settings are preserved, and edits apply only to this session."
 }

@@ -5870,3 +5870,9 @@ msgstr "Tabliczka z cienką ramką"
 
 msgid "gui.transit_view.label_style.underline-sign"
 msgstr "Dolny pasek koloru"
+
+msgid "gui.poi.settings_recovered"
+msgstr "Nieprawidłowe ustawienia miejsc przywrócono do wartości domyślnych: {fields}. Oryginalne wartości zachowano w kopii zapasowej ustawień."
+
+msgid "gui.poi.settings_future"
+msgstr "Ustawienia miejsc pochodzą z nowszej wersji. Wartości domyślne i zmiany obowiązują tylko w tej sesji; oryginalne ustawienia są zachowane."

@@ -1874,5 +1874,7 @@
   "gui.transit_view.label_style.split-sign": "Badge à icône séparée",
   "gui.transit_view.label_style.solid-sign": "Aplat compact",
   "gui.transit_view.label_style.frame-sign": "Panneau à contour fin",
-  "gui.transit_view.label_style.underline-sign": "Bande de couleur en bas"
+  "gui.transit_view.label_style.underline-sign": "Bande de couleur en bas",
+  "gui.poi.settings_recovered": "Les paramètres de lieux non valides ont été rétablis par défaut : {fields}. Les valeurs originales sont conservées dans la sauvegarde des paramètres.",
+  "gui.poi.settings_future": "Les paramètres de lieux proviennent d’une version plus récente. Les valeurs par défaut et les modifications s’appliquent uniquement à cette session ; les paramètres originaux sont conservés."
 }

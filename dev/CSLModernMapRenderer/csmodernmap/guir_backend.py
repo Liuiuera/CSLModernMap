@@ -68,7 +68,8 @@ from .ribbon_schema import normalize_terrain_mode
 from .terrain import resolve_terrain_config, terrain_ui_state
 from .settings_store import SETTINGS_VERSION, load_settings, read_settings, save_settings
 from .poi_profiles import (
-    PROFILE_SETTING_KEY, canonical_profile_target, normalize_poi_profile, normalize_poi_profiles,
+    PROFILE_SETTING_KEY, PoiProfileVersionError, canonical_profile_target, default_poi_profiles,
+    normalize_poi_profile, normalize_poi_profiles,
     normalize_poi_visibility_snapshot, overlay_profile, profile_side, validate_poi_profile,
 )
 from .system_info import automatic_antialias
@@ -673,6 +674,9 @@ class GuirBackend:
         self.poi_mapping_override = poi_mapping_override_path(self._settings_dir)
         self.split_map_symbols = os.environ.get("CSLMM_SPLIT_MAP_SYMBOLS") == "1"
         self._settings_save_job = None
+        self._poi_recovered_fields: set[str] = set()
+        self._poi_future_source = None
+        self._poi_runtime_profiles = None
         self._output_dir = str(writable_dir())
         self.performance_diagnostics_enabled = debug_performance_enabled()
 
@@ -990,7 +994,7 @@ class GuirBackend:
     def _collect_settings_values(self) -> dict:
         if self._theme_migration_aborted and self.theme_load_error:
             return copy.deepcopy(self._settings['values'])
-        values = normalize_poi_profiles(self._settings.get("values", {}) or {})
+        values = self._normalized_poi_values()
         # POI 来源可见性由 poi_visibility.icons 推导，不另设持久化图层开关。
         values.pop("layer_poi", None)
         for key in [k for k in values if str(k).startswith("recent_")]:
@@ -1063,6 +1067,9 @@ class GuirBackend:
             values[f"recent_{i}"] = path
         values = normalize_output_profiles(values)
         values["poi_visibility"] = self.poi_visibility_snapshot()
+        # A future schema is read-only: session defaults/edits must never replace it on disk.
+        if self._poi_future_source is not None:
+            values[PROFILE_SETTING_KEY] = copy.deepcopy(self._poi_future_source)
         return values
 
     def _schedule_settings_save(self) -> None:
@@ -1086,23 +1093,52 @@ class GuirBackend:
         self._settings["values"] = values
         self.save_settings_now()
 
+    def _normalized_poi_values(self) -> dict:
+        values = dict(self._settings.get("values", {}) or {})
+        recovered = {}
+        try:
+            normalized = normalize_poi_profiles(values, recovered=recovered)
+        except PoiProfileVersionError:
+            source = values[PROFILE_SETTING_KEY]
+            if self._poi_future_source != source:
+                self._poi_future_source = copy.deepcopy(source)
+                self._poi_runtime_profiles = default_poi_profiles()
+                logging.getLogger(__name__).warning(tr("gui.poi.settings_future"))
+            return {**values, PROFILE_SETTING_KEY: copy.deepcopy(self._poi_runtime_profiles)}
+        self._poi_future_source = self._poi_runtime_profiles = None
+        new_fields = set(recovered) - self._poi_recovered_fields
+        self._poi_recovered_fields.update(recovered)
+        if new_fields:
+            logging.getLogger(__name__).warning(tr("gui.poi.settings_recovered", fields=", ".join(sorted(new_fields))))
+        return normalized
+
+    def poi_profile_warnings(self) -> list[str]:
+        warnings = ([tr("gui.poi.settings_recovered", fields=", ".join(sorted(self._poi_recovered_fields)))]
+                    if self._poi_recovered_fields else [])
+        if self._poi_future_source is not None:
+            warnings.append(tr("gui.poi.settings_future"))
+        return warnings
+
     def get_poi_profile(self, target: str) -> dict:
         values = dict(self._settings.get("values", {}) or {})
-        normalized = normalize_poi_profiles(values)
-        if values.get(PROFILE_SETTING_KEY) != normalized.get(PROFILE_SETTING_KEY):
+        normalized = self._normalized_poi_values()
+        if self._poi_future_source is None and values.get(PROFILE_SETTING_KEY) != normalized.get(PROFILE_SETTING_KEY):
             self._settings["values"] = normalized
             self._schedule_settings_save()
         return normalize_poi_profile(normalized[PROFILE_SETTING_KEY][profile_side(target)][
             canonical_profile_target(target)], target)
 
     def set_poi_profile(self, target: str, profile) -> dict:
-        values = normalize_poi_profiles(self._settings.get("values", {}) or {})
+        values = self._normalized_poi_values()
         canonical = canonical_profile_target(target)
         normalized = validate_poi_profile(profile, target)
         entry = values[PROFILE_SETTING_KEY][profile_side(target)][canonical]
         values[PROFILE_SETTING_KEY][profile_side(target)][canonical] = overlay_profile(entry, normalized)
-        self._settings["values"] = values
-        self._schedule_settings_save()
+        if self._poi_future_source is not None:
+            self._poi_runtime_profiles = copy.deepcopy(values[PROFILE_SETTING_KEY])
+        else:
+            self._settings["values"] = values
+            self._schedule_settings_save()
         return copy.deepcopy(normalized)
 
     def get_output_profile(self, target: str) -> dict:

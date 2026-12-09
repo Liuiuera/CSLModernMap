@@ -5704,3 +5704,9 @@ msgstr "細枠の標識"
 
 msgid "gui.transit_view.label_style.underline-sign"
 msgstr "下部カラーバンド"
+
+msgid "gui.poi.settings_recovered"
+msgstr "無効な地点設定を既定値に戻しました：{fields}。元の値は設定のバックアップに保存されています。"
+
+msgid "gui.poi.settings_future"
+msgstr "地点設定は新しいバージョンのものです。このセッションでは既定値を使用し、変更も今回のみ有効です。元の設定は保持されます。"

@@ -1874,5 +1874,7 @@
   "gui.rmp.progress.model": "准备交通模型",
   "gui.rmp.progress.layout": "生成示意布局与水域",
   "gui.rmp.progress.facilities": "整理可编辑站线与设施",
-  "gui.rmp.progress.ready": "工程草稿已生成"
+  "gui.rmp.progress.ready": "工程草稿已生成",
+  "gui.poi.settings_recovered": "地点设置中的无效项目已恢复默认值：{fields}。原值已保留在设置备份中。",
+  "gui.poi.settings_future": "地点设置来自较新版本，本次使用默认值，原设置保持不变；修改仅在本次会话有效。"
 }

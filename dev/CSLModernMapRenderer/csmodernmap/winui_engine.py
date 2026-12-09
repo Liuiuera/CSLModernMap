@@ -475,6 +475,7 @@ class EngineServer:
             document = getattr(self.backend, "document", None)
         return (([warning] if warning else [])
                 + ([road_message] if road_message else [])
+                + getattr(self.backend, "poi_profile_warnings", lambda: [])()
                 + document_warnings(document)
                 + (read_information(document) if include_read_info and document is not None else []))
 
