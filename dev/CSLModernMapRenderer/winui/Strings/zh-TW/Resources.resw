@@ -4780,4 +4780,16 @@ Esc  取消目前工作</value>
   <data name="Poi_PreviewScope" xml:space="preserve"><value>適用於目前檢視的互動預覽、相容模式圖片預覽及 HTML 地圖。PNG 的地點顯示可在匯出視窗設定。</value></data>
   <data name="Poi_PngScope" xml:space="preserve"><value>套用至此檢視的 PNG 匯出。新草圖會沿用這些設定。</value></data>
   <data name="Poi_DraftScope" xml:space="preserve"><value>套用後重新排版目前的草圖。</value></data>
+  <data name="Layers_WaitingToRefresh" xml:space="preserve">
+    <value>等待重新整理圖層</value>
+  </data>
+  <data name="Layers_Refreshing" xml:space="preserve">
+    <value>正在重新整理圖層</value>
+  </data>
+  <data name="TransitSettings_InvalidRestored" xml:space="preserve">
+    <value>部分公共運輸設定無效，已保留原值：{0}。</value>
+  </data>
+  <data name="TransitSettings_WriteRecovered" xml:space="preserve">
+    <value>部分公共運輸設定未能提交，已恢復實際生效的設定。</value>
+  </data>
 </root>

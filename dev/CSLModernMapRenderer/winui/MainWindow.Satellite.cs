@@ -76,9 +76,15 @@ public sealed partial class MainWindow
         if (!Current()) return;
         await RefreshSnapshotAsync();
         if (!Current()) return;
-        foreach (var item in result.GetProperty("mapLayers").EnumerateObject())
-            SendViewer(LayerVisibilityCommand.Create(item.Name, item.Value.GetBoolean(), _sceneId, _revision));
+        SendSatelliteLayerVisibility(result.GetProperty("mapLayers"));
         await RefreshLivePreviewAsync();
+    }
+
+    private void SendSatelliteLayerVisibility(JsonElement layers)
+    {
+        foreach (var item in layers.EnumerateObject())
+            SendViewer(LayerVisibilityCommand.Create(item.Name,
+                CanPaintLayerImmediately(item.Name) ? LayerVisible(item.Name) : item.Value.GetBoolean(), _sceneId, _revision));
     }
 
     private async Task<bool> ConfirmSatelliteRestoreAsync(bool switchingTheme)

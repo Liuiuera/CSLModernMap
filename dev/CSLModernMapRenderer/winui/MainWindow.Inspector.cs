@@ -77,7 +77,7 @@ public sealed partial class MainWindow
                 if (!Current()) return;
                 await ApplyContextAsync(refresh: false);
                 foreach (var item in _snapshot.GetProperty("layers").EnumerateObject())
-                    SendViewer(LayerVisibilityCommand.Create(item.Name, item.Value.GetBoolean(), _sceneId, _revision));
+                    SendViewer(LayerVisibilityCommand.Create(item.Name, LayerVisible(item.Name), _sceneId, _revision));
             }
             _layerWriteTail = Write();
             // 即使当前请求失败，也保持共享队列可用。

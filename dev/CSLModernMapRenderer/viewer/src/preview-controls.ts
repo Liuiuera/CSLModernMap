@@ -75,7 +75,6 @@ export class PreviewControls {
   private limits = new Map<string, number>();
   private icons = new Map<string, ImageData>();
   private selected = -1;
-  private pending = new Set<string>();
   private guideAutomatic = false;
   private acknowledged = false;
   private readonly languageChanged = () => this.translate();
@@ -187,7 +186,7 @@ export class PreviewControls {
         const row = document.createElement('label'), label = document.createElement('span'), input = document.createElement('input');
         row.className = 'preview-layer-row'; input.type = 'checkbox'; input.dataset.layer = key;
         input.setAttribute('role', 'switch'); input.className = 'preview-layer-switch';
-        input.onchange = () => { this.pending.add(key); input.disabled = true; this.requestLayer(key, input.checked); };
+        input.onchange = () => this.requestLayer(key, input.checked);
         row.append(controlIcon(icon), label, input); section.append(row); this.checks.set(key, {label, input});
         if (key === 'transit') {
           this.transitModes.className = 'preview-map-transit-modes'; this.transitModes.hidden = true;
@@ -263,7 +262,6 @@ export class PreviewControls {
 
   rebuild(sources: Sources, preserveSearch = false): void {
     if (!preserveSearch) { this.closeSearch(); this.input.value = ''; }
-    this.pending.clear();
     this.sources = sources;
     this.candidates = searchCandidates(sources); this.root.hidden = false;
     this.navigation.setSearchCandidates(this.candidates, this.locate);
@@ -319,12 +317,10 @@ export class PreviewControls {
     if (restoreFocus) this.focusMap();
   }
 
-  setLayers(layers: Record<string, boolean>, available: Set<string>, enabled: boolean, settled = false, pending?: string[], locked: string[] = []): void {
-    if (settled) this.pending.clear();
-    if (pending) this.pending = new Set(pending);
+  setLayers(layers: Record<string, boolean>, available: Set<string>, enabled: boolean, pending: Set<string>, locked: string[]): void {
     for (const [key, {input}] of this.checks) {
       input.parentElement!.hidden = !available.has(key) || !(key in layers);
-      input.checked = layers[key] !== false; input.disabled = !enabled || this.pending.has(key) || locked.includes(key);
+      input.checked = layers[key] !== false; input.disabled = !enabled || pending.has(key) || locked.includes(key);
     }
     for (const {section} of this.sections) section.hidden = !section.querySelector(':scope > label:not([hidden])');
   }
