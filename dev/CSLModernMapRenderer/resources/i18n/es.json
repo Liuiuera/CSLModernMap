@@ -1876,5 +1876,8 @@
   "gui.transit_view.label_style.solid-sign": "Rótulo compacto de color",
   "gui.transit_view.label_style.frame-sign": "Señal con borde fino",
   "gui.transit_view.label_style.underline-sign": "Franja de color inferior",
+  "gui.transit.bus_corridor_recovery": "Se omitieron {nodes} cruces ausentes; {lines} líneas de autobús usan su geometría original disponible.",
+  "gui.poi.settings_recovered": "Se restauraron los valores predeterminados de los ajustes de lugares no válidos: {fields}. Los valores originales se conservan en la copia de seguridad.",
+  "gui.poi.settings_future": "Los ajustes de lugares son de una versión más reciente. Se usan valores predeterminados y cambios solo para esta sesión; los ajustes originales se conservan.",
   "gui.artwork.preferences_not_saved": "Puede seguir editando, pero no se pudieron guardar estas preferencias del editor. La próxima vez podrían volver los ajustes anteriores."
 }

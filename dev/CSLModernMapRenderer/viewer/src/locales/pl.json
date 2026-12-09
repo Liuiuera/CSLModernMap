@@ -1,6 +1,5 @@
 {
-  "objectCard_edit": "Edytuj",
-  "objectCard_route": "Trasa",
+  "navigation_incompleteExport": "W tym eksporcie HTML pominięto część danych nawigacyjnych. Mapa i pozostałe trasy są dostępne.",
   "artwork_rendering_area": "Oczekiwanie na odświeżenie bieżącego widoku",
   "main_ui_2bce5cc92a": "Nie można zainicjować procesu Worker mapy",
   "main_reportError_8a023d6da8": "Błąd podglądu: {{p0}}",
@@ -256,5 +255,8 @@
   "controls_road_text": "Nazwy dróg",
   "controls_district_text": "Nazwy dzielnic",
   "controls_rotateCounterclockwise": "90° przeciwnie do wskazówek zegara",
-  "controls_rotateClockwise": "90° zgodnie ze wskazówkami zegara"
+  "controls_rotateClockwise": "90° zgodnie ze wskazówkami zegara",
+  "preview_quality_restored": "Niektóre ustawienia jakości podglądu były nieprawidłowe i zostały przywrócone do prawidłowych wartości. Pozostałe ustawienia zachowano.",
+  "objectCard_edit": "Edytuj",
+  "objectCard_route": "Trasa"
 }

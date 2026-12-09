@@ -5842,5 +5842,14 @@ msgstr "Preparing editable stops, lines and facilities"
 msgid "gui.rmp.progress.ready"
 msgstr "Project draft ready"
 
+msgid "gui.transit.bus_corridor_recovery"
+msgstr "Skipped {nodes} missing junctions; {lines} bus lines use their original available geometry."
+
+msgid "gui.poi.settings_recovered"
+msgstr "Invalid place settings were restored to defaults: {fields}. The original values are kept in the settings backup."
+
+msgid "gui.poi.settings_future"
+msgstr "Place settings are from a newer version. Defaults are used for this session, the original settings are preserved, and edits apply only to this session."
+
 msgid "gui.artwork.preferences_not_saved"
 msgstr "You can keep editing, but these editor preferences could not be saved. The previous settings may return next time."

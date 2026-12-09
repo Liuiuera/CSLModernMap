@@ -5922,5 +5922,14 @@ msgstr "Panneau à contour fin"
 msgid "gui.transit_view.label_style.underline-sign"
 msgstr "Bande de couleur en bas"
 
+msgid "gui.transit.bus_corridor_recovery"
+msgstr "{nodes} intersections manquantes ignorées ; {lines} lignes de bus utilisent leur géométrie d’origine disponible."
+
+msgid "gui.poi.settings_recovered"
+msgstr "Les paramètres de lieux non valides ont été rétablis par défaut : {fields}. Les valeurs originales sont conservées dans la sauvegarde des paramètres."
+
+msgid "gui.poi.settings_future"
+msgstr "Les paramètres de lieux proviennent d’une version plus récente. Les valeurs par défaut et les modifications s’appliquent uniquement à cette session ; les paramètres originaux sont conservés."
+
 msgid "gui.artwork.preferences_not_saved"
 msgstr "Vous pouvez continuer à modifier, mais ces préférences de l’éditeur n’ont pas pu être enregistrées. Les anciens paramètres pourraient être rétablis à la prochaine ouverture."

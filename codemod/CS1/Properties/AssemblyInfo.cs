@@ -11,3 +11,5 @@ using System.Runtime.InteropServices;
 [assembly: ComVisible(false)]
 [assembly: AssemblyVersion("6.7.4.0")]
 [assembly: AssemblyFileVersion("6.7.4.0")]
+
+[assembly: System.Runtime.CompilerServices.InternalsVisibleTo("CSLModernMap.HundredTiles.Tests")]

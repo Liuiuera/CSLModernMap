@@ -1,6 +1,5 @@
 {
-  "objectCard_edit": "Edit",
-  "objectCard_route": "Directions",
+  "navigation_incompleteExport": "Some navigation data was skipped in this HTML export. The map and remaining routes are available.",
   "artwork_rendering_area": "Waiting for the current view to refresh",
   "main_ui_2bce5cc92a": "Could not initialize map worker",
   "main_reportError_8a023d6da8": "Preview error: {{p0}}",
@@ -256,5 +255,8 @@
   "controls_road_text": "Road Labels",
   "controls_district_text": "District Labels",
   "controls_rotateCounterclockwise": "Counterclockwise 90°",
-  "controls_rotateClockwise": "Clockwise 90°"
+  "controls_rotateClockwise": "Clockwise 90°",
+  "preview_quality_restored": "Some preview quality settings were invalid and have been restored to valid values. Other settings were kept.",
+  "objectCard_edit": "Edit",
+  "objectCard_route": "Directions"
 }

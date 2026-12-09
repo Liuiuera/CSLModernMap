@@ -207,6 +207,23 @@ def test_crop_endpoint_at_stop_retains_road_snap(node_router):
     assert ref.startswith('walk:') and ref in clipped['transit']['geometries']
 
 
+def test_crop_missing_station_center_keeps_other_navigation(node_router):
+    package = compile_navigation(transit_document())
+    transit = package["transit"]
+    owner = next(iter(transit["stationObjects"]))
+    del transit["nodes"]["facility:" + owner]
+
+    clipped = clip_navigation(package, [10, -20, 5990, 20])
+    remaining = clipped["transit"]
+    assert clipped["diagnostics"]["missingClipEdges"] > 0
+    assert clipped["edges"]
+    assert owner not in remaining["stationObjects"]
+    assert not any(edge.get("stationObject") == owner for edge in remaining["edges"])
+    assert {edge["id"] for edge in remaining["edges"] if edge["mode"] == "RIDE"} == {
+        edge["id"] for edge in transit["edges"] if edge["mode"] == "RIDE"}
+    assert plan(node_router, clipped)["boardings"] == 2
+
+
 def test_cs2_directed_leg_geometry_is_used(node_router):
     source = transit_document().to_dict()
     source['metadata']['origin']['game'] = 'cs2'

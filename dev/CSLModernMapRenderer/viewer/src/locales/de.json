@@ -1,6 +1,5 @@
 {
-  "objectCard_edit": "Bearbeiten",
-  "objectCard_route": "Route",
+  "navigation_incompleteExport": "Ein Teil der Navigationsdaten fehlt in diesem HTML-Export. Die Karte und die übrigen Routen bleiben verfügbar.",
   "artwork_rendering_area": "Warten auf die Aktualisierung der aktuellen Ansicht",
   "main_ui_2bce5cc92a": "Karten-Worker konnte nicht initialisiert werden",
   "main_reportError_8a023d6da8": "Vorschaufehler: {{p0}}",
@@ -256,5 +255,8 @@
   "controls_road_text": "Straßennamen",
   "controls_district_text": "Bezirksnamen",
   "controls_rotateCounterclockwise": "90° gegen den Uhrzeigersinn",
-  "controls_rotateClockwise": "90° im Uhrzeigersinn"
+  "controls_rotateClockwise": "90° im Uhrzeigersinn",
+  "preview_quality_restored": "Einige Einstellungen der Vorschauqualität waren ungültig und wurden auf gültige Werte zurückgesetzt. Andere Einstellungen wurden beibehalten.",
+  "objectCard_edit": "Bearbeiten",
+  "objectCard_route": "Route"
 }

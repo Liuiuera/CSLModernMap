@@ -369,3 +369,35 @@ def test_preview_bundle_uses_smoothed_built_area_geojson() -> None:
                    for feature in payload["features"])
     finally:
         bundle.close()
+
+
+def test_hundred_tiles_outer_masks_and_surface_alignment():
+    from csmodernmap.map_extent import layer_grid_bounds
+    from csmodernmap.layers.land_use_layer import LandUseLayer
+    from csmodernmap.zone_geometry import district_grid_mask
+
+    doc = _document()
+    doc.extensions["map_tile_grid"] = {"columns": 10, "rows": 10, "tile_size_m": 1920,
+                                       "origin": [-8640, -8640]}
+    doc.buildings[0].footprint = Polygon(tuple(Vec2(p.x + 9600, p.z + 9600)
+                                              for p in doc.buildings[0].footprint.points))
+    doc.districts.append(District(7, DisplayName("Outer"), "DISTRICT", "OTHER",
+                                  [Vec2(9609.6, 9609.6)], grid_cell=19.2))
+    # A sloping water grid exposes half-cell sampling errors.
+    water = np.broadcast_to(np.arange(1201, dtype=np.float32), (1201, 1201))
+    origin = Vec2(-8648, -8648)
+    doc.terrain = Terrain(rows=1201, cols=1201, cell=16, origin=origin,
+                          water_depth=Grid(1201, 1201, origin, 16, _values=water))
+    grid = layer_grid_bounds(doc)
+    ne = (8640, 8640, 10560, 10560)
+    model = SurfaceCompiler().compile(doc, SurfaceCompileOptions(cell_meters=64))
+    assert model.world_transform.bounds == grid
+    assert model.building_occupancy.data[285, 285]
+    assert model.district_labels.data[285, 285]
+    assert model.water_field.data[285, 285] == 1142
+
+    mask, x, z = district_grid_mask(doc.districts, 19.2, grid, ne)
+    assert mask[round((9609.6-z)/19.2-.5), round((9609.6-x)/19.2-.5)] == 1
+    ctx = SimpleNamespace(world_x0=ne[0], world_z0=ne[1], world_x1=ne[2], world_z1=ne[3])
+    mask, x, z = LandUseLayer()._build_mask(doc, {"residential": doc.buildings}, ["residential"], 16, ctx)
+    assert mask.getpixel((round((9600-x)/16), round((9600-z)/16))) == 1

@@ -3,7 +3,8 @@
 预览直接使用 DocumentSession，不重复解析存档；地形图像复用正式地形图层。资源按场景版本固定，路况首次请求时才生成。"""
 from __future__ import annotations
 
-from .zone_geometry import grid_rings
+from .zone_geometry import district_grid_mask, grid_rings
+from .map_extent import layer_grid_bounds
 from .path_model import chaikin
 
 import hashlib
@@ -52,7 +53,6 @@ _TRAFFIC_BANDS = ((DIRECTION_FORWARD, "forward"), (DIRECTION_BACKWARD, "backward
 
 
 SCHEMA_VERSION = 1
-WORLD_HALF = 8640.0
 METERS_PER_DEGREE = 111_195.0
 _LEVEL_RANK = {
     RoadLevel.QUAY: 0,
@@ -556,7 +556,7 @@ def _polygon_geometry(points) -> dict | None:
     return {"type": "Polygon", "coordinates": [ring]}
 
 
-def _grid_contour_geometries(items, cell: float, layer, cfg: dict) -> dict[int, list]:
+def _grid_contour_geometries(items, cell: float, layer, cfg: dict, bounds) -> dict[int, list]:
     """复用行政区和功能区 PNG 图层的平滑轮廓规则，避免预览暴露每个原始网格方块。"""
     items = [item for item in items if item.grid_points]
     if not items:
@@ -569,13 +569,7 @@ def _grid_contour_geometries(items, cell: float, layer, cfg: dict) -> dict[int, 
     if cell <= 0:
         return {}
 
-    class _FullWorld:
-        world_x0 = -WORLD_HALF
-        world_z0 = -WORLD_HALF
-        world_x1 = WORLD_HALF
-        world_z1 = WORLD_HALF
-
-    result = layer._build_mask(items, cell, _FullWorld())
+    result = district_grid_mask(items, cell, bounds, bounds)
     if result is None:
         return {}
     mask, ox, oz = result
@@ -1178,7 +1172,9 @@ def preview_source_signatures(style, options):
             options.get("poi_mapping_revision", 0),
             poi_resources,
         ],
-        "transit": [transit_selection.to_dict(), options.get("transit_color_mode"),
+        "transit": ["bus-corridors-v3", transit_selection.to_dict(), options.get("transit_color_mode"),
+                    (data.get("transports") or {}).get("abstract", False),
+                    ((data.get("transports") or {}).get("transit_view") or {}).get("composite_corridors", True),
                     {key: cfg.get("color") for key, cfg in data.get("transports", {}).get("types", {}).items()},
                     (data.get("transports") or {}).get("grouping", {})],
         "stations": [transit_selection.to_dict(), _preview_station_merge(station_cfg, options)],
@@ -1441,6 +1437,7 @@ class PreviewSceneCompiler:
                 },
                 "sources": sources,
                 "roadOrder": options.get("roadOrder", previous_manifest.get("roadOrder", {})),
+                "busCorridors": options.get("busCorridors", previous_manifest.get("busCorridors", {})),
                 "sourceSignatures": signatures,
                 "sourceRevisions": {key: (int(revision) * 2 + (phase == "full") if "phase" in options else int(revision)) if key in changed else
                     previous_manifest.get("sourceRevisions", {}).get(key, int(revision)) for key in signatures},
@@ -1629,8 +1626,7 @@ class PreviewSceneCompiler:
                     descriptor.update({
                         "cacheKey": model.cache_key,
                         "schemaVersion": model.schema_version,
-                        "worldBounds": [-WORLD_HALF, -WORLD_HALF,
-                                        WORLD_HALF, WORLD_HALF],
+                        "worldBounds": list(model.world_transform.bounds),
                     })
                     options["surfaceFields"]["builtArea"] = descriptor
                     sources.pop("builtArea", None)
@@ -1740,6 +1736,15 @@ class PreviewSceneCompiler:
             geometry_cache = {}
             model = _preview_transit_model(
                 mapdata, options["style"], options, session=session)
+            transport_cfg = options["style"].get("transports", {})
+            bus_geometry = {}
+            options["busCorridors"] = {}
+            if (not transport_cfg.get("abstract", False)
+                    and (transport_cfg.get("transit_view") or {}).get("composite_corridors", True)):
+                from .carrier import build_bus_corridors
+                layout = build_bus_corridors(session.document, model)
+                bus_geometry = layout.line_geometries()
+                options["busCorridors"] = layout.recovery_report()
             raw_by_id = model.source_lines
             stops_by_line = {}
             for route in model.routes:
@@ -1753,7 +1758,8 @@ class PreviewSceneCompiler:
                 resolved = resolve_route_geometry(
                     mapdata, source_line, kind, cache=geometry_cache)
                 parts = [part for part in resolved.parts or (resolved.points,) if len(part) >= 2]
-                coordinates = [[world_to_geo(point.x, point.z) for point in part] for part in parts]
+                display_parts = bus_geometry[line.id].parts if line.id in bus_geometry else parts
+                coordinates = [[world_to_geo(point.x, point.z) for point in part] for part in display_parts]
                 if not coordinates:
                     continue
                 line_id = int(line.id)
@@ -1766,7 +1772,7 @@ class PreviewSceneCompiler:
                     for part in parts for a, b in zip(part, part[1:]))
                 transit.append(_feature(
                     f"route:{line_id}",
-                    ({"type": "LineString", "coordinates": coordinates[0]} if len(parts) == 1
+                    ({"type": "LineString", "coordinates": coordinates[0]} if len(coordinates) == 1
                      else {"type": "MultiLineString", "coordinates": coordinates}),
                     routeId=line_id, lineId=line_id,
                     groupId=(model.group_of.get(line_id).id
@@ -1833,11 +1839,11 @@ class PreviewSceneCompiler:
             district_contours = _grid_contour_geometries(
                 administrative,
                 float(getattr(document, "district_cell", 0.0) or 0.0),
-                DistrictLayer(), style.get("district", {}))
+                DistrictLayer(), style.get("district", {}), layer_grid_bounds(document))
             zone_contours = _grid_contour_geometries(
                 functional,
                 float(getattr(document, "park_cell", 0.0) or 0.0),
-                ZoneLayer(), style.get("zone", {}))
+                ZoneLayer(), style.get("zone", {}), layer_grid_bounds(document))
             from .zone_geometry import functional_zone_geometries
             for item, polygons, source_ids in functional_zone_geometries(functional):
                 coordinates = [[

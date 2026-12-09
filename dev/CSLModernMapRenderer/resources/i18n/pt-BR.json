@@ -1876,5 +1876,8 @@
   "gui.transit_view.label_style.solid-sign": "Etiqueta compacta de cor sólida",
   "gui.transit_view.label_style.frame-sign": "Placa com contorno fino",
   "gui.transit_view.label_style.underline-sign": "Faixa de cor inferior",
+  "gui.transit.bus_corridor_recovery": "Ignoradas {nodes} interseções ausentes; {lines} linhas de ônibus usam a geometria original disponível.",
+  "gui.poi.settings_recovered": "Configurações de locais inválidas foram restauradas para os padrões: {fields}. Os valores originais foram preservados no backup das configurações.",
+  "gui.poi.settings_future": "As configurações de locais são de uma versão mais recente. Os padrões e as alterações valem apenas nesta sessão; as configurações originais são preservadas.",
   "gui.artwork.preferences_not_saved": "Você pode continuar editando, mas estas preferências do editor não puderam ser salvas. As configurações anteriores podem voltar na próxima abertura."
 }

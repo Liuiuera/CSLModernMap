@@ -987,6 +987,17 @@ class TransportLayer(Layer):
                 shared[context_key] = cached_context
         (self._transit_model, self._render_lines,
          self._geometry_by_line_id) = cached_context
+        if (ctx.session is not None and not abstract and cfg.get("lines_visible", True)
+                and (cfg.get("transit_view") or {}).get("composite_corridors", True)
+                and any(line.kind == TransitKind.BUS for line in self._transit_model.lines)):
+            from ..carrier import build_bus_corridors
+
+            bus_key = ("transport.bus_corridors", context_key)
+            if bus_key not in ctx.shared:
+                layout = build_bus_corridors(ctx.session.document, self._transit_model)
+                ctx.shared[bus_key] = layout.line_geometries()
+                ctx.shared["bus_corridor_report"] = layout.recovery_report()
+            self._geometry_by_line_id = {**self._geometry_by_line_id, **ctx.shared[bus_key]}
         self._station_fixes_active = bool(
             getattr(self._transit_model, "station_fix_applied", False))
         from ..services.transit.color import view_line_colors
