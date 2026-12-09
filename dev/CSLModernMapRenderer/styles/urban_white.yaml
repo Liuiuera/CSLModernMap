@@ -204,35 +204,53 @@ procedural_objects:
   custom_color_alpha: 0.0
 railway:
   train:
-    line: '#747A7E'
+    line: '#414549'
     dash: '#FFFFFF'
-    width: 3.2
-    station_width: 7.2
-    dash_width: 2.0
+    width: 2.7
+    station_width: 4.4
+    dash_width: 1.2
+    pattern:
+    - 3
+    - 4
+    station_core: true
   tram:
-    line: '#ADB2B6'
-    dash: '#FFFFFF'
-    width: 3.2
-    station_width: 7.2
-    dash_width: 2.0
+    line: '#16191C'
+    dash: '#DBDFE3'
+    width: 1.1
+    station_width: 2.0
+    dash_width: 0.65
+    pattern:
+    - 3
+    - 7
+    road_casing: '#454D54'
+    road_line:
+      highway: '#FFFFFF'
+    road_casing_width: 2.3
   metro:
-    line: '#ADB2B6'
-    dash: '#FFFFFF'
-    width: 3.2
-    station_width: 7.2
-    dash_width: 2.0
+    line: '#555D66'
+    dash: '#ECEFF2'
+    width: 1.9
+    station_width: 3.4
+    dash_width: 0.85
+    pattern:
+    - 2.5
+    - 3
   monorail:
-    line: '#ADB2B6'
-    dash: '#FFFFFF'
-    width: 3.2
-    station_width: 7.2
-    dash_width: 2.0
+    line: '#41474B'
+    dash: '#DFE4E4'
+    width: 2.5
+    station_width: 3.8
+    dash_width: 0.85
+    continuous_core: true
+    station_core: true
   cablecar:
-    line: '#ADB2B6'
-    dash: '#FFFFFF'
-    width: 3.2
-    station_width: 7.2
+    line: '#192226'
+    width: 1.0
+    station_width: 2.2
     dash_width: 2.0
+    decoration_span: 14.0
+    decoration_length: 2.2
+    decoration_width: 1.0
 transports:
   enabled:
   - Metro

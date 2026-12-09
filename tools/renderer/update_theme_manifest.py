@@ -11,9 +11,11 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--from-ref', help='Git commit for an older release; omit to verify the shipped upgrade manifest')
     parser.add_argument('--from-version', default='6.7.3')
-    parser.add_argument('--to-version', default='6.7.4')
-    parser.add_argument('--history', action='append', default=[], metavar='VERSION=REF',
+    parser.add_argument('--to-version', default='6.7.5')
+    parser.add_argument('--history', action='append', metavar='VERSION=REF',
                         help='include an additional verified release as an upgrade source')
+    parser.add_argument('--working-tree', action='store_true',
+                        help='compare the current working tree when generating upgrade history')
     args = parser.parse_args()
     styles = Path(__file__).resolve().parents[2] / "dev/CSLModernMapRenderer/styles"
     repository = styles.parents[2]
@@ -52,26 +54,32 @@ def main():
 
     revision_digest = hashlib.sha256(json.dumps({'version': args.to_version, 'themes': baseline}, sort_keys=True).encode()).hexdigest()
     if not args.from_ref:
-        if args.history:
-            parser.error('--history requires --from-ref')
+        if args.history or args.working_tree:
+            parser.error('--history and --working-tree require --from-ref')
         update = json.loads((styles / 'presets.updates.json').read_text(encoding='utf-8'))
         if update['revision'] != revision_digest or update['toVersion'] != args.to_version or update['fromVersion'] != args.from_version:
             raise ValueError('Shipped preset history differs from the current release; regenerate with --from-ref')
         return
 
     target_revision = git('rev-parse', 'HEAD').decode().strip()
-    for identity in baseline:
-        path = prefix + identity + '.yaml'
-        if yaml.safe_load(git('show', target_revision + ':' + path)) != yaml.safe_load((styles / (identity + '.yaml')).read_bytes()):
-            raise ValueError(f'Commit the target release theme first: {path}')
+    if not args.working_tree:
+        for identity in baseline:
+            path = prefix + identity + '.yaml'
+            if yaml.safe_load(git('show', target_revision + ':' + path)) != yaml.safe_load((styles / (identity + '.yaml')).read_bytes()):
+                raise ValueError(f'Commit the target release theme first: {path}')
     history = {}
-    for argument in args.history:
+    sources = args.history
+    if sources is None:
+        sources = ['6.7.4=v6.7.4'] if (args.from_version, args.to_version) == ('6.7.3', '6.7.5') else []
+    for argument in sources:
         version, separator, ref = argument.partition('=')
         if not separator or not version or not ref or version in {*history, args.from_version, args.to_version}:
             parser.error(f'invalid or duplicate upgrade source: {argument}')
         history[version] = compare(ref)
     update = {'schemaVersion': 1, 'fromVersion': args.from_version, 'toVersion': args.to_version,
-              'targetRevision': target_revision, **compare(args.from_ref)}
+              **compare(args.from_ref)}
+    if not args.working_tree:
+        update['targetRevision'] = target_revision
     if history:
         update['history'] = history
     update['revision'] = revision_digest
