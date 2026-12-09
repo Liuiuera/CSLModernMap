@@ -1,6 +1,5 @@
 {
-  "objectCard_edit": "Editar",
-  "objectCard_route": "Ruta",
+  "navigation_incompleteExport": "Se omitieron algunos datos de navegación en esta exportación HTML. El mapa y las demás rutas siguen disponibles.",
   "artwork_rendering_area": "Esperando que se actualice la vista actual",
   "main_ui_2bce5cc92a": "No se pudo inicializar el proceso de trabajo del mapa",
   "main_reportError_8a023d6da8": "Error de vista previa: {{p0}}",
@@ -256,5 +255,8 @@
   "controls_road_text": "Nombres de vías",
   "controls_district_text": "Nombres de distritos",
   "controls_rotateCounterclockwise": "90° en sentido antihorario",
-  "controls_rotateClockwise": "90° en sentido horario"
+  "controls_rotateClockwise": "90° en sentido horario",
+  "preview_quality_restored": "Algunos ajustes de calidad de vista previa no eran válidos y se restauraron a valores válidos. Se conservaron los demás ajustes.",
+  "objectCard_edit": "Editar",
+  "objectCard_route": "Ruta"
 }

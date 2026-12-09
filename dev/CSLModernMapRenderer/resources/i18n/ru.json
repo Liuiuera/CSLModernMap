@@ -1875,5 +1875,9 @@
   "gui.transit_view.label_style.split-sign": "Табличка с отдельным полем для значка",
   "gui.transit_view.label_style.solid-sign": "Компактная цветная плашка",
   "gui.transit_view.label_style.frame-sign": "Табличка с тонкой рамкой",
-  "gui.transit_view.label_style.underline-sign": "Цветная полоса снизу"
+  "gui.transit_view.label_style.underline-sign": "Цветная полоса снизу",
+  "gui.transit.bus_corridor_recovery": "Пропущено отсутствующих перекрёстков: {nodes}; автобусных линий с исходной доступной геометрией: {lines}.",
+  "gui.poi.settings_recovered": "Недопустимые настройки мест восстановлены по умолчанию: {fields}. Исходные значения сохранены в резервной копии настроек.",
+  "gui.poi.settings_future": "Настройки мест созданы в более новой версии. Значения по умолчанию и изменения действуют только в этом сеансе; исходные настройки сохранены.",
+  "gui.artwork.preferences_not_saved": "Редактирование можно продолжить, но сохранить эти настройки редактора не удалось. При следующем открытии могут вернуться прежние настройки."
 }

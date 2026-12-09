@@ -16,7 +16,7 @@ import { showObjectCard } from './object-card';
 import type {SearchFeature} from './preview-search';
 import {ArtworkView, type ArtworkDelivery, type ArtworkTool, type ArtworkObserveAction, type ArtworkPick} from './artwork-view';
 import { trafficColor as trafficColorExpression } from './traffic-paint';
-import {applyPreviewQuality, htmlPreviewQuality, previewTolerance, readPreviewQuality,
+import {applyPreviewQuality, htmlPreviewQuality, previewTolerance, readPreviewQuality, DEFAULT_PREVIEW_QUALITY,
   type PreviewQuality} from './preview-quality';
 import type { Edge, Endpoint, NavigationPackage, RouteResult } from './routing/types';
 import './interface-style.css';
@@ -64,6 +64,7 @@ type SceneManifest = { performanceDiagnostics?: boolean; schemaVersion: number; 
   navigation?: {schemaVersion: number; url: string};
   navigationRoute?: Record<string, unknown>;
   navigationRouteOmitted?: string;
+  navigationIncomplete?: boolean;
   initialRegion?: [number, number, number, number];
   exportRegion?: [number, number, number, number];
   rotation?: number;
@@ -168,15 +169,15 @@ const sourceIds: Record<string, string> = { roads: 'roads',
   transitViewPois: 'transit-view-pois', labels: 'labels',
   proceduralObjects: 'procedural-objects', inspectorSelection: 'inspector-selection', searchSelection: 'search-selection',
   buildingHighlight: 'building-highlight' };
+let initialQualityRecovery: string[] = [];
 let previewQuality = EMBEDDED ? htmlPreviewQuality(window.__CSL_SCENE__!.manifest.htmlQuality ?? 'standard')
-  : readPreviewQuality(window.__CSL_PREVIEW_QUALITY__);
+  : readPreviewQuality(window.__CSL_PREVIEW_QUALITY__ ?? DEFAULT_PREVIEW_QUALITY,
+      DEFAULT_PREVIEW_QUALITY, fields => { initialQualityRecovery = fields; });
+const railwayLayers: string[] = [];
 const groups: Record<string, string[]> = {
   satellite: ['satellite'], terrain: ['terrain', 'forest'], built_area: ['built-area', 'built-area-surface'], poi_area: ['poi-area'], land_use: ['land-use'],
   water: ['water-fill', 'water-shore'], building: ['buildings', 'buildings-outline'],
-  road: [], railway: [
-      'railway-base', 'railway-dash-metro', 'railway-dash-tram',
-      'railway-dash-cablecar', 'railway-dash-monorail', 'railway-dash-train',
-      'railway-station'], traffic: ['traffic-base', 'traffic-forward-casing', 'traffic-backward-casing',
+  road: [], railway: railwayLayers, traffic: ['traffic-base', 'traffic-forward-casing', 'traffic-backward-casing',
       'traffic-forward-fill', 'traffic-backward-fill'],
   transit: ['tv-line', 'tv-station', 'tv-station-interchange', 'tv-poi'],
   metro: ['transit', 'stations'],
@@ -188,9 +189,7 @@ const renderGroups: Record<string, string[]> = {
   poi_area: ['poi-area'], land_use: ['land-use'],
   water: ['water-fill', 'water-shore'], building: ['buildings', 'buildings-outline'],
   road: [],
-  railway: ['railway-base', 'railway-dash-metro', 'railway-dash-tram',
-    'railway-dash-cablecar', 'railway-dash-monorail', 'railway-dash-train',
-    'railway-station'], traffic: ['traffic-base', 'traffic-forward-casing', 'traffic-backward-casing',
+  railway: railwayLayers, traffic: ['traffic-base', 'traffic-forward-casing', 'traffic-backward-casing',
       'traffic-forward-fill', 'traffic-backward-fill'],
   procedural_objects: ['procedural-objects'], district: ['district-fill', 'district-border', 'district-surface'],
   zone: ['zone-fill', 'zone-border', 'zone-surface'],
@@ -1049,39 +1048,44 @@ async function syncTraffic(): Promise<void> {
     if (trafficRequest === request) trafficRequest = null;
   }
 }
-const RAIL_TYPES = ['metro', 'tram', 'cablecar', 'monorail', 'train'] as const;
-function railTypePaint(field: string, fallback: string | number): ExpressionSpecification {
-  const value: unknown[] = ['match', ['get', 'railType']];
-  for (const kind of RAIL_TYPES) value.push(kind, token('railway').types?.[kind]?.[field] ?? fallback);
-  value.push(fallback);
-  return value as ExpressionSpecification;
+interface RailStroke {
+  id: string; kind: string; part: string; color: string; opacity: number;
+  width: number; station: boolean | null; pattern: number[] | null; roadLevel?: string;
 }
-function railWidth(field: 'width' | 'stationWidth' | 'dashWidth'): NumericStyle { return scaledLine(railTypePaint(field, 0)); }
-function railFilter(station: boolean): ExpressionSpecification {
-  return ['all', ['==', ['get', 'geometryRole'], 'track'],
-    ['==', ['get', 'station'], station]];
-}
-function addRailways(): void {
-  add({id: 'railway-base', type: 'line', source: 'railway', filter: railFilter(false),
-    layout: {'line-cap': 'round', 'line-join': 'round'}, paint: {
-      'line-color': railTypePaint('baseColor', '#C36E69'),
-      'line-opacity': railTypePaint('baseOpacity', 1), 'line-width': railWidth('width')}});
-  for (const kind of RAIL_TYPES) {
-    const paint = token('railway').types?.[kind] ?? {};
-    add({id: `railway-dash-${kind}`, type: 'line', source: 'railway',
-      filter: ['all', ...railFilter(false).slice(1), ['==', ['get', 'railType'], kind]],
-      layout: {'visibility': paint.dashEnabled ? 'visible' : 'none',
-        'line-cap': 'butt', 'line-join': 'round'}, paint: {
-        'line-color': paint.dashColor ?? '#FFFFFF',
-        'line-opacity': Number(paint.dashOpacity ?? 1),
-        'line-width': railWidth('dashWidth'),
-        'line-dasharray': paint.dashPattern ?? [2, 4]}});
+function railStrokes(): RailStroke[] { return token('railway').strokes ?? []; }
+
+function syncRailways(): void {
+  const strokes = railStrokes();
+  const ids = strokes.map(s => s.id);
+  const orderChanged = ids.join() !== railwayLayers.join();
+  for (const id of railwayLayers) {
+    if (ids.includes(id)) continue;
+    if (map.getLayer(id)) map.removeLayer(id);
+    const index = customLayers.indexOf(id);
+    if (index >= 0) customLayers.splice(index, 1);
+    delete selectableObjects[id];
   }
-  add({id: 'railway-station', type: 'line', source: 'railway', filter: railFilter(true),
-    layout: {'line-cap': 'round', 'line-join': 'round'}, paint: {
-      'line-color': railTypePaint('baseColor', '#C36E69'),
-      'line-opacity': railTypePaint('baseOpacity', 1),
-      'line-width': railWidth('stationWidth')}});
+  railwayLayers.splice(0, railwayLayers.length, ...ids);
+  for (const s of strokes) {
+    const filter: ExpressionSpecification = ['all', ['==', ['get', 'railType'], s.kind],
+      ['==', ['get', 'geometryRole'], s.part === 'casing' || s.roadLevel ? 'road-tram' : 'track']];
+    if (s.roadLevel) filter.push(['==', ['get', 'roadLevel'], s.roadLevel]);
+    if (s.station !== null) filter.push(['==', ['get', 'station'], s.station]);
+    if (map.getLayer(s.id)) {
+      map.setFilter(s.id, filter);
+      map.setPaintProperty(s.id, 'line-width', scaledLine(s.width));
+      map.setPaintProperty(s.id, 'line-dasharray', s.pattern ?? undefined);
+    } else {
+      add({id: s.id, type: 'line', source: 'railway', filter,
+        layout: {'line-cap': 'butt', 'line-join': 'round',
+          visibility: currentManifest?.layers.railway === false ? 'none' : 'visible'},
+        paint: {'line-color': s.color, 'line-opacity': s.opacity * contextFade(),
+          'line-width': scaledLine(s.width), ...(s.pattern ? {'line-dasharray': s.pattern} : {})}});
+      if (s.part === 'base' || s.part === 'station') selectableObjects[s.id] = {
+        objectType: 'railway', styleLayer: 'railway', priority: s.station ? 82 : 80};
+    }
+  }
+  if (orderChanged) applyRenderStack();
 }
 function addLandUseLayer(): void {
   const use = token('land_use');
@@ -1148,7 +1152,6 @@ function addDomains(): void {
   add({ id: 'procedural-objects', type: 'fill', source: 'procedural-objects', paint: {
     'fill-color': token('procedural_objects').fill ?? '#D8D2C6',
     'fill-outline-color': token('procedural_objects').border ?? '#8E877C' } });
-  addRailways();
   addRoads();
   add({ id: 'transit', type: 'line', source: 'transit', layout: { 'line-cap': 'round', 'line-join': 'round' },
     paint: { 'line-color': ['get', 'color'], 'line-width': transit.width ?? 3 } });
@@ -1208,10 +1211,7 @@ function basePaintOptions(theme: FullTheme) {
   return {
     road: {...road, levels: Object.fromEntries(Object.entries(levels).map(([id, {fill, border, ...rest}]) => [id, rest]))},
     waterWidth: theme.water?.width,
-    railway: RAIL_TYPES.map(kind => {
-      const {baseColor, baseOpacity, dashColor, dashOpacity, ...options} = theme.railway?.types?.[kind] ?? {};
-      return options;
-    }),
+    railway: (theme.railway?.strokes ?? []).map(({color, opacity, ...stroke}: RailStroke) => stroke),
     districtWidth: theme.district?.width, zoneWidth: theme.zone?.width,
     trafficWidth: theme.traffic?.widthScale, trafficMinLane: theme.traffic?.minLanePx,
   };
@@ -1250,14 +1250,9 @@ function applyBaseColors(previous?: FullTheme): void {
     set('water-fill', 'fill-color', token('water').fill); set('water-shore', 'line-color', token('water').border);
   }
   if (changed('railway')) {
-    for (const id of ['railway-base', 'railway-station']) {
-      set(id, 'line-color', railTypePaint('baseColor', '#C36E69'));
-      set(id, 'line-opacity', railTypePaint('baseOpacity', 1));
-    }
-    for (const kind of RAIL_TYPES) {
-      const paint = token('railway').types?.[kind] ?? {};
-      set(`railway-dash-${kind}`, 'line-color', paint.dashColor ?? '#FFFFFF');
-      set(`railway-dash-${kind}`, 'line-opacity', Number(paint.dashOpacity ?? 1));
+    for (const s of railStrokes()) {
+      set(s.id, 'line-color', s.color);
+      set(s.id, 'line-opacity', s.opacity * contextFade());
     }
   }
   if (previous && changed('traffic')) updateTrafficColors();
@@ -1312,16 +1307,7 @@ function applyTheme(theme: FullTheme): void {
       roadLineWidth(layer.width));
   }
   set('water-shore', 'line-width', token('water').width);
-  set('railway-base', 'line-width', railWidth('width'));
-  set('railway-station', 'line-width', railWidth('stationWidth'));
-  for (const kind of RAIL_TYPES) {
-    const paint = token('railway').types?.[kind] ?? {};
-    const id = `railway-dash-${kind}`;
-    set(id, 'line-width', railWidth('dashWidth'));
-    set(id, 'line-dasharray', paint.dashPattern ?? [2, 4]);
-    if (map.getLayer(id)) map.setLayoutProperty(
-      id, 'visibility', paint.dashEnabled ? 'visible' : 'none');
-  }
+  syncRailways();
   set('district-border', 'line-width', Number(token('district').width ?? 1));
   set('zone-border', 'line-width', Number(token('zone').width ?? 1));
   updateTrafficPaint();
@@ -1380,12 +1366,7 @@ async function setLayerVisibility(layer: string, visible: boolean): Promise<void
     }
   }
   for (const id of groups[layer] ?? []) if (map.getLayer(id)) {
-    let layerVisible = visible;
-    if (layerVisible && layer === 'railway' && id.startsWith('railway-dash-')) {
-      const kind = id.slice('railway-dash-'.length);
-      layerVisible = Boolean(token('railway').types?.[kind]?.dashEnabled);
-    }
-    map.setLayoutProperty(id, 'visibility', layerVisible ? 'visible' : 'none');
+    map.setLayoutProperty(id, 'visibility', visible ? 'visible' : 'none');
   }
   if (layer === 'district' || layer === 'zone') {
     const surface = areaSurfaces[layer];
@@ -1436,10 +1417,8 @@ function applyContextStyling(): void {
         ? contextOptions.base_district !== false : true);
     set(id, 'fill-opacity', id === 'water-fill' ? painterOrderedOpacity(allowed ? opacity : 0) : allowed ? opacity : 0);
   }
-  for (const id of ['water-shore', 'district-border', 'zone-border', 'buildings-outline',
-    'railway-base', 'railway-dash-metro', 'railway-dash-tram',
-    'railway-dash-cablecar', 'railway-dash-monorail', 'railway-dash-train',
-    'railway-station', ...groups.traffic]) {
+  for (const s of railStrokes()) set(s.id, 'line-opacity', s.opacity * fade);
+  for (const id of ['water-shore', 'district-border', 'zone-border', 'buildings-outline', ...groups.traffic]) {
     const allowed = !active || (id === 'water-shore'
       ? contextOptions.base_water !== false
       : id === 'district-border' || id === 'zone-border'
@@ -1524,8 +1503,6 @@ const selectableObjects: Record<string, { objectType: string; styleLayer: string
   pois: {objectType: 'poi', styleLayer: 'poi', priority: 100},
   stations: {objectType: 'transit_station', styleLayer: 'metro', priority: 95},
   transit: {objectType: 'transit_line', styleLayer: 'metro', priority: 90},
-  'railway-station': {objectType: 'railway', styleLayer: 'railway', priority: 82},
-  'railway-base': {objectType: 'railway', styleLayer: 'railway', priority: 80},
   'road-surface-fill': {objectType: 'road', styleLayer: 'road', priority: 75},
   'road-transition-fill': {objectType: 'road', styleLayer: 'road', priority: 75},
   'road-fill': {objectType: 'road', styleLayer: 'road', priority: 74},
@@ -1813,6 +1790,8 @@ function clearScene(): void {
   if (map.getSource('transit-view-stations')) map.removeSource('transit-view-stations');
   if (map.getSource('transit-view-pois-displaced')) map.removeSource('transit-view-pois-displaced');
   if (map.getSource('map-pois-displaced')) map.removeSource('map-pois-displaced');
+  for (const id of railwayLayers) delete selectableObjects[id];
+  railwayLayers.length = 0;
   transitStationDisplayFeatures = []; mapPoiDisplayFeatures = []; transitPoiDisplayFeatures = [];
   for (const layer of roadLayers) delete selectableObjects[layer.id];
   roadLayers = [];
@@ -2580,7 +2559,7 @@ async function loadScene(provider: ResourceProvider, requestedRevision: number,
   applyContextStyling();
   navigation.setScene(manifest.navigation?.schemaVersion === 1
     ? signal => provider.json(new URL(manifest.navigation!.url, manifestUrl), undefined, signal) as Promise<NavigationPackage> : null,
-    Boolean(manifest.navigationRouteOmitted));
+    Boolean(manifest.navigationRouteOmitted), manifest.navigationIncomplete);
   if (changed && manifest.navigationRoute && !EMBEDDED) void navigation.restoreRoute(manifest.navigationRoute).catch(warn);
   if (changed && !artworkView.active) fitBounds();
   let refresh = 0;
@@ -2800,13 +2779,15 @@ async function dispatch(command: PreviewCommand): Promise<void> {
       break;
     case 'setPreviewQuality': {
       try {
-        const next = readPreviewQuality(command.quality);
+        let recoveredFields: string[] = [];
+        const next = readPreviewQuality(command.quality, previewQuality, fields => { recoveredFields = fields; });
         const sizesChanged = next.textPercent !== previewQuality.textPercent || next.linePercent !== previewQuality.linePercent ||
           next.iconPercent !== previewQuality.iconPercent;
         applyPreviewQuality(map, previewQuality, next);
         previewQuality = next;
         if (sizesChanged && usesDistanceSizing() && currentTheme) applyTheme(currentTheme);
-        postEvent('previewQualityApplied', {requestId: command.requestId, outcome: 'applied'});
+        postEvent('previewQualityApplied', {requestId: command.requestId, outcome: 'applied', quality: next, recoveredFields});
+        if (recoveredFields.length) reportQualityRecovery(recoveredFields);
       } catch (error) {
         postEvent('previewQualityApplied', {requestId: command.requestId, outcome: 'error',
           message: error instanceof Error ? error.message : String(error)});
@@ -3031,6 +3012,10 @@ async function loadEmbeddedScene(payload: EmbeddedPayload): Promise<void> {
   fitBounds();
   if (payload.manifest.navigationRoute) await navigation.restoreRoute(payload.manifest.navigationRoute);
 }
+function reportQualityRecovery(fields: string[]): void {
+  postEvent('renderError', {stage: 'previewQuality', fatal: false, severity: 'info',
+    message: i18n.t('preview_quality_restored'), details: JSON.stringify({fields, quality: previewQuality})});
+}
 map.once('load', () => {
   mapStarted = true;
   if (EMBEDDED && window.__CSL_SCENE__) {
@@ -3038,5 +3023,7 @@ map.once('load', () => {
   } else {
     setError('');
     postEvent('ready');
+    if (initialQualityRecovery.length) reportQualityRecovery(initialQualityRecovery);
+    initialQualityRecovery = [];
   }
 });

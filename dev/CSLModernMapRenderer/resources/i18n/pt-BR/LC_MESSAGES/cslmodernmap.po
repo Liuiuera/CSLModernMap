@@ -5884,3 +5884,15 @@ msgstr "Placa com contorno fino"
 
 msgid "gui.transit_view.label_style.underline-sign"
 msgstr "Faixa de cor inferior"
+
+msgid "gui.transit.bus_corridor_recovery"
+msgstr "Ignoradas {nodes} interseções ausentes; {lines} linhas de ônibus usam a geometria original disponível."
+
+msgid "gui.poi.settings_recovered"
+msgstr "Configurações de locais inválidas foram restauradas para os padrões: {fields}. Os valores originais foram preservados no backup das configurações."
+
+msgid "gui.poi.settings_future"
+msgstr "As configurações de locais são de uma versão mais recente. Os padrões e as alterações valem apenas nesta sessão; as configurações originais são preservadas."
+
+msgid "gui.artwork.preferences_not_saved"
+msgstr "Você pode continuar editando, mas estas preferências do editor não puderam ser salvas. As configurações anteriores podem voltar na próxima abertura."

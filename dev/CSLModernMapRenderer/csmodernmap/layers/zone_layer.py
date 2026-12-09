@@ -14,7 +14,7 @@ SubArea 边界。前者经掩膜平滑，后者按游戏提供的精确多边形
 """
 from __future__ import annotations
 
-from ..zone_geometry import grid_rings
+from ..zone_geometry import district_grid_mask, grid_rings
 from ..path_model import chaikin
 
 from ..style import hex_to_rgb
@@ -22,7 +22,7 @@ from ..style import hex_to_rgb
 import aggdraw
 import numpy as np
 
-from ..built_area import WORLD_MIN, WORLD_SIZE
+from ..map_extent import layer_grid_bounds
 from .base import Layer, RenderContext
 
 # Chaikin 平滑迭代次数（越大轮廓越圆润）
@@ -109,11 +109,13 @@ class ZoneLayer(Layer):
             return
 
         # 1. 统一掩膜：每格 = 功能区序号 + 1（0 = 无功能区）
-        mask, ox, oz = self._build_mask(grid_parks, cell, ctx)
-        if mask is None:
+        result = district_grid_mask(
+            grid_parks, cell, layer_grid_bounds(document),
+            (ctx.world_x0, ctx.world_z0, ctx.world_x1, ctx.world_z1))
+        if result is None:
             agg.flush()
             return
-        arr = np.asarray(mask, dtype=np.int32)
+        arr, ox, oz = result
 
         # 2. 先画全部填充（所有功能区共用基础色）
         if fill_alpha > 0:
@@ -169,50 +171,6 @@ class ZoneLayer(Layer):
         if len(ux) < 2:
             return 0.0
         return float((ux[-1] - ux[0]) / (len(ux) - 1))
-
-    def _build_mask(self, parks, cell: float, ctx):
-        """构建功能区掩膜（int32 图像，像素值 = 功能区序号 + 1）。
-
-        只覆盖可见世界范围，返回 (mask_img, origin_x, origin_z) 或 None。
-
-        格点定位用**绝对格线索引**：采样格线位于 WORLD_MIN + (i+0.5)*cell
-        （见 Mod ExportZoneGrid），因此 idx = round((x-WORLD_MIN)/cell - 0.5)。
-        - 直接用 round((x-WORLD_MIN)/cell)：取整坐标（F0 格式）下相邻格线每
-          5 格出现像素重叠/空隙，掩膜碎成格点（"行政区图格点状"）；
-        - 改用"数据内唯一格线 → 索引"：局部数据会让掩膜整体偏移（功能区/
-          机场漂移），因为重建世界坐标时假设索引 0 = 世界原点。
-        绝对索引同时避免这两类问题，对 F0/F1 存档都成立。
-        """
-        grid_n = int(round(WORLD_SIZE / cell))
-        wx0 = max(ctx.world_x0, WORLD_MIN)
-        wz0 = max(ctx.world_z0, WORLD_MIN)
-        wx1 = min(ctx.world_x1, WORLD_MIN + WORLD_SIZE)
-        wz1 = min(ctx.world_z1, WORLD_MIN + WORLD_SIZE)
-        if wx1 <= wx0 or wz1 <= wz0:
-            return None
-        gx0 = max(0, min(grid_n - 1, int(np.floor((wx0 - WORLD_MIN) / cell - 0.5))))
-        gz0 = max(0, min(grid_n - 1, int(np.floor((wz0 - WORLD_MIN) / cell - 0.5))))
-        gx1 = max(0, min(grid_n - 1, int(np.ceil((wx1 - WORLD_MIN) / cell - 0.5))))
-        gz1 = max(0, min(grid_n - 1, int(np.ceil((wz1 - WORLD_MIN) / cell - 0.5))))
-        if gx1 <= gx0 or gz1 <= gz0:
-            return None
-        gw, gh = gx1 - gx0 + 1, gz1 - gz0 + 1
-        mask = np.zeros((gh, gw), dtype=np.int32)
-        # 逐功能区写入：绝对格线索引，一次向量化写入
-        for idx, p in enumerate(parks):
-            if not p.grid_points:
-                continue
-            pts = np.asarray(p.grid_points_xz, dtype=np.float64)
-            gx = np.round((pts[:, 0] - WORLD_MIN) / cell - 0.5).astype(int)
-            gz = np.round((pts[:, 1] - WORLD_MIN) / cell - 0.5).astype(int)
-            vis = (gx >= gx0) & (gx <= gx1) & (gz >= gz0) & (gz <= gz1)
-            if not vis.any():
-                continue
-            mask[gz[vis] - gz0, gx[vis] - gx0] = idx + 1
-        return mask, WORLD_MIN + gx0 * cell, WORLD_MIN + gz0 * cell
-
-
-    # ---- 工具 ----
 
     def _border_px(self, val, raster_scale: float) -> float:
         return float(val) * raster_scale

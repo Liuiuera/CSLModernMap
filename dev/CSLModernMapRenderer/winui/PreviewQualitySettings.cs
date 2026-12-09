@@ -28,6 +28,16 @@ internal sealed record PreviewQualitySettings([property: JsonRequired] double Pi
         _ => throw new ArgumentException("Unknown preview quality preset", nameof(preset)),
     };
 
+    internal PreviewQualitySettings Applied(JsonElement acknowledgement)
+    {
+        var applied = acknowledgement.TryGetProperty("quality", out var raw)
+            ? raw.Deserialize<PreviewQualitySettings>(JsonOptions)
+                ?? throw new InvalidDataException("Invalid preview quality acknowledgement")
+            : this;
+        applied.Validate();
+        return applied;
+    }
+
     internal void Validate()
     {
         if (PixelScale is not (.75 or 1 or 1.25) || LineDetail is not ("standard" or "fine") ||

@@ -127,6 +127,17 @@ def test_release_patch_handles_deletion_null_and_arrays_without_touching_other_v
 def test_current_shipped_release_manifest_only_contains_actual_published_theme_origins():
     data = json.loads((resource_dir('styles') / 'presets.updates.json').read_text(encoding='utf-8'))
     assert set(data['themes']) == {'modern', 'bright', 'dark', 'warm_natural', 'vintage'}
-    assert data['fromVersion'] == '6.7.3' and data['toVersion'] == '6.7.4'
+    assert data['fromVersion'] == '6.7.3' and data['toVersion'] == '6.7.5'
     assert data['sourceRevision'].startswith('e0d7044')
     assert all(change['path'][0] != 'size_contract' for changes in data['themes'].values() for change in changes)
+
+    previous = data['history']['6.7.4']
+    assert previous['sourceRevision'].startswith('a92179a')
+    for stem in ('modern', 'dark', 'urban_white'):
+        changes = previous['themes'][stem]
+        changed_paths = {tuple(c['path']) for c in changes}
+        assert {('railway', 'train', 'width'), ('railway', 'metro', 'pattern'),
+                ('railway', 'metro', 'dash_width')} <= changed_paths
+        current = load_style(str(resource_dir('styles') / (stem + '.yaml'))).data
+        assert all(updates.value_at(current, c['path']) == (c['after'] if c['afterExists'] else updates.MISSING)
+                   for c in changes if c['path'][0] == 'railway')

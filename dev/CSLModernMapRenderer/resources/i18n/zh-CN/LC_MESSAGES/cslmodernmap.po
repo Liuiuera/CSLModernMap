@@ -5954,3 +5954,15 @@ msgstr "整理可编辑站线与设施"
 
 msgid "gui.rmp.progress.ready"
 msgstr "工程草稿已生成"
+
+msgid "gui.transit.bus_corridor_recovery"
+msgstr "已略过 {nodes} 个缺失路口，{lines} 条公交线路改用原有可用线路绘制。"
+
+msgid "gui.poi.settings_recovered"
+msgstr "地点设置中的无效项目已恢复默认值：{fields}。原值已保留在设置备份中。"
+
+msgid "gui.poi.settings_future"
+msgstr "地点设置来自较新版本，本次使用默认值，原设置保持不变；修改仅在本次会话有效。"
+
+msgid "gui.artwork.preferences_not_saved"
+msgstr "可以继续编辑，但本次编辑偏好未能保存，下次打开可能恢复原设置。"

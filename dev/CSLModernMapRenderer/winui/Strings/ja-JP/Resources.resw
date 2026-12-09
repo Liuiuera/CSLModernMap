@@ -4770,6 +4770,12 @@ Esc  現在のタスクをキャンセル</value>
   <data name="Layers_Refreshing" xml:space="preserve">
     <value>レイヤーを更新中</value>
   </data>
+  <data name="TransitSettings_InvalidRestored" xml:space="preserve">
+    <value>無効な交通設定は以前の値を維持しました：{0}。</value>
+  </data>
+  <data name="TransitSettings_WriteRecovered" xml:space="preserve">
+    <value>一部の交通設定を適用できませんでした。実際に有効な設定に戻しました。</value>
+  </data>
   <data name="InspectorObjectHeading.Text" xml:space="preserve"><value>選択中のオブジェクト</value></data>
   <data name="Inspector_Category" xml:space="preserve"><value>この種類のオブジェクト</value></data>
   <data name="Inspector_NoObject" xml:space="preserve"><value>オブジェクトが選択されていません</value></data>
@@ -4798,6 +4804,16 @@ Esc  現在のタスクをキャンセル</value>
   <data name="ObjectInspector_LineFallbackColor" xml:space="preserve"><value>路線色の予備色</value></data>
   <data name="ObjectInspector_Area" xml:space="preserve"><value>面積</value></data>
   <data name="ObjectInspector_Shoreline" xml:space="preserve"><value>岸線の長さ</value></data>
+  <data name="StartupGame_Title" xml:space="preserve"><value>おすすめ</value></data>
+  <data name="StartupGame_Advice" xml:space="preserve"><value>ゲームが実行中です。マップを開く前に都市を保存し、ゲームを終了してください。同時に起動すると、メモリ不足でクラッシュすることがあります。</value></data>
+  <data name="StartupGame_Continue" xml:space="preserve"><value>そのまま開く</value></data>
+  <data name="StartupGame_Defer" xml:space="preserve"><value>ゲームの終了を待つ</value></data>
+  <data name="StartupGame_Waiting" xml:space="preserve"><value>ゲームが終了すると、ビューアーが自動的に起動を続けます。</value></data>
+  <data name="StartupGame_OpenNow" xml:space="preserve"><value>今すぐ開く</value></data>
+  <data name="StartupGame_Cancel" xml:space="preserve"><value>キャンセル</value></data>
+  <data name="MapDisplay_Failed" xml:space="preserve"><value>マップを読み込めませんでした。</value></data>
+  <data name="MapDisplay_OutOfMemory" xml:space="preserve"><value>メモリ不足のため、マップを表示できませんでした。</value></data>
+  <data name="MapDisplay_MemoryAdvice" xml:space="preserve"><value>ゲームが実行中、都市のセーブデータが大きい、または利用可能なメモリが少ない可能性があります。都市を保存してゲームを終了し、メモリを多く使うアプリを閉じてから再試行してください。</value></data>
   <data name="ThemeEditor_ApplyCurrent" xml:space="preserve"><value>現在のテーマに適用</value></data>
   <data name="ThemeEditor_CreateBeforeApply" xml:space="preserve"><value>このプリセットの変更は、新しい個人テーマとして保存されます。</value></data>
   <data name="ThemeEditor_CreateAndApply" xml:space="preserve"><value>作成して適用</value></data>

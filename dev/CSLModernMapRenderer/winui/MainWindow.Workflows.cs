@@ -95,6 +95,13 @@ public sealed partial class MainWindow
         await ReplaceWindowAsync(_arguments, showLanguageNotice);
     }
 
+    internal async Task DiscardBeforeActivationAsync()
+    {
+        _allowMainClose = true;
+        Close();
+        await _engine.CloseAsync();
+    }
+
     private async Task ReplaceWindowAsync(string[] arguments, bool showLanguageNotice = false, int? intent = null)
     {
         var replacement = await App.CreateMainWindowAsync(arguments, showLanguageNotice);

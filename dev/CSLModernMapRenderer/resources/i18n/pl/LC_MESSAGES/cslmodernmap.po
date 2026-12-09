@@ -5873,3 +5873,15 @@ msgstr "Tabliczka z cienką ramką"
 
 msgid "gui.transit_view.label_style.underline-sign"
 msgstr "Dolny pasek koloru"
+
+msgid "gui.transit.bus_corridor_recovery"
+msgstr "Pominięto brakujące skrzyżowania: {nodes}. Linie autobusowe ({lines}) używają dostępnej oryginalnej geometrii."
+
+msgid "gui.poi.settings_recovered"
+msgstr "Nieprawidłowe ustawienia miejsc przywrócono do wartości domyślnych: {fields}. Oryginalne wartości zachowano w kopii zapasowej ustawień."
+
+msgid "gui.poi.settings_future"
+msgstr "Ustawienia miejsc pochodzą z nowszej wersji. Wartości domyślne i zmiany obowiązują tylko w tej sesji; oryginalne ustawienia są zachowane."
+
+msgid "gui.artwork.preferences_not_saved"
+msgstr "Możesz kontynuować edycję, ale nie udało się zapisać tych preferencji edytora. Przy następnym otwarciu mogą powrócić poprzednie ustawienia."

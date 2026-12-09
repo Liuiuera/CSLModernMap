@@ -1,8 +1,7 @@
 {
   "schemaVersion": 1,
   "fromVersion": "6.7.3",
-  "toVersion": "6.7.4",
-  "targetRevision": "b63da2a926bbf393e3aead29064f842bdf6d64bf",
+  "toVersion": "6.7.5",
   "sourceRevision": "e0d7044c55331fa17f5c886bd862c7c888b25d0d",
   "themes": {
     "bright": [
@@ -58,6 +57,389 @@
         "afterExists": true,
         "before": "#EBF0CF",
         "after": "#F2F0E6"
+      },
+      {
+        "path": [
+          "railway",
+          "cablecar",
+          "decoration_length"
+        ],
+        "beforeExists": false,
+        "afterExists": true,
+        "before": null,
+        "after": 2.2
+      },
+      {
+        "path": [
+          "railway",
+          "cablecar",
+          "decoration_span"
+        ],
+        "beforeExists": false,
+        "afterExists": true,
+        "before": null,
+        "after": 14.0
+      },
+      {
+        "path": [
+          "railway",
+          "cablecar",
+          "decoration_width"
+        ],
+        "beforeExists": false,
+        "afterExists": true,
+        "before": null,
+        "after": 1.0
+      },
+      {
+        "path": [
+          "railway",
+          "cablecar",
+          "line"
+        ],
+        "beforeExists": false,
+        "afterExists": true,
+        "before": null,
+        "after": "#182023"
+      },
+      {
+        "path": [
+          "railway",
+          "cablecar",
+          "station_width"
+        ],
+        "beforeExists": true,
+        "afterExists": true,
+        "before": 7.2,
+        "after": 2.2
+      },
+      {
+        "path": [
+          "railway",
+          "cablecar",
+          "width"
+        ],
+        "beforeExists": true,
+        "afterExists": true,
+        "before": 3.2,
+        "after": 1.0
+      },
+      {
+        "path": [
+          "railway",
+          "metro",
+          "dash"
+        ],
+        "beforeExists": false,
+        "afterExists": true,
+        "before": null,
+        "after": "#F4DCEA"
+      },
+      {
+        "path": [
+          "railway",
+          "metro",
+          "dash_width"
+        ],
+        "beforeExists": true,
+        "afterExists": true,
+        "before": 2.0,
+        "after": 0.85
+      },
+      {
+        "path": [
+          "railway",
+          "metro",
+          "line"
+        ],
+        "beforeExists": false,
+        "afterExists": true,
+        "before": null,
+        "after": "#714269"
+      },
+      {
+        "path": [
+          "railway",
+          "metro",
+          "pattern"
+        ],
+        "beforeExists": false,
+        "afterExists": true,
+        "before": null,
+        "after": [
+          2.5,
+          3
+        ]
+      },
+      {
+        "path": [
+          "railway",
+          "metro",
+          "station_width"
+        ],
+        "beforeExists": true,
+        "afterExists": true,
+        "before": 7.2,
+        "after": 3.4
+      },
+      {
+        "path": [
+          "railway",
+          "metro",
+          "width"
+        ],
+        "beforeExists": true,
+        "afterExists": true,
+        "before": 3.2,
+        "after": 1.9
+      },
+      {
+        "path": [
+          "railway",
+          "monorail",
+          "continuous_core"
+        ],
+        "beforeExists": false,
+        "afterExists": true,
+        "before": null,
+        "after": true
+      },
+      {
+        "path": [
+          "railway",
+          "monorail",
+          "dash"
+        ],
+        "beforeExists": false,
+        "afterExists": true,
+        "before": null,
+        "after": "#ADC4C2"
+      },
+      {
+        "path": [
+          "railway",
+          "monorail",
+          "dash_width"
+        ],
+        "beforeExists": true,
+        "afterExists": true,
+        "before": 2.0,
+        "after": 0.85
+      },
+      {
+        "path": [
+          "railway",
+          "monorail",
+          "line"
+        ],
+        "beforeExists": false,
+        "afterExists": true,
+        "before": null,
+        "after": "#263F4A"
+      },
+      {
+        "path": [
+          "railway",
+          "monorail",
+          "station_core"
+        ],
+        "beforeExists": false,
+        "afterExists": true,
+        "before": null,
+        "after": true
+      },
+      {
+        "path": [
+          "railway",
+          "monorail",
+          "station_width"
+        ],
+        "beforeExists": true,
+        "afterExists": true,
+        "before": 7.2,
+        "after": 3.8
+      },
+      {
+        "path": [
+          "railway",
+          "monorail",
+          "width"
+        ],
+        "beforeExists": true,
+        "afterExists": true,
+        "before": 3.2,
+        "after": 2.5
+      },
+      {
+        "path": [
+          "railway",
+          "train",
+          "dash"
+        ],
+        "beforeExists": true,
+        "afterExists": true,
+        "before": "#87878C",
+        "after": "#FFFDF3"
+      },
+      {
+        "path": [
+          "railway",
+          "train",
+          "dash_width"
+        ],
+        "beforeExists": true,
+        "afterExists": true,
+        "before": 2.0,
+        "after": 1.2
+      },
+      {
+        "path": [
+          "railway",
+          "train",
+          "line"
+        ],
+        "beforeExists": true,
+        "afterExists": true,
+        "before": "#E1E1DE",
+        "after": "#495963"
+      },
+      {
+        "path": [
+          "railway",
+          "train",
+          "pattern"
+        ],
+        "beforeExists": false,
+        "afterExists": true,
+        "before": null,
+        "after": [
+          3,
+          4
+        ]
+      },
+      {
+        "path": [
+          "railway",
+          "train",
+          "station_core"
+        ],
+        "beforeExists": false,
+        "afterExists": true,
+        "before": null,
+        "after": true
+      },
+      {
+        "path": [
+          "railway",
+          "train",
+          "station_width"
+        ],
+        "beforeExists": true,
+        "afterExists": true,
+        "before": 7.2,
+        "after": 4.4
+      },
+      {
+        "path": [
+          "railway",
+          "train",
+          "width"
+        ],
+        "beforeExists": true,
+        "afterExists": true,
+        "before": 3.2,
+        "after": 2.7
+      },
+      {
+        "path": [
+          "railway",
+          "tram",
+          "dash"
+        ],
+        "beforeExists": false,
+        "afterExists": true,
+        "before": null,
+        "after": "#F2D0A2"
+      },
+      {
+        "path": [
+          "railway",
+          "tram",
+          "dash_width"
+        ],
+        "beforeExists": true,
+        "afterExists": true,
+        "before": 2.0,
+        "after": 0.65
+      },
+      {
+        "path": [
+          "railway",
+          "tram",
+          "line"
+        ],
+        "beforeExists": false,
+        "afterExists": true,
+        "before": null,
+        "after": "#31200F"
+      },
+      {
+        "path": [
+          "railway",
+          "tram",
+          "pattern"
+        ],
+        "beforeExists": false,
+        "afterExists": true,
+        "before": null,
+        "after": [
+          3,
+          7
+        ]
+      },
+      {
+        "path": [
+          "railway",
+          "tram",
+          "road_casing"
+        ],
+        "beforeExists": false,
+        "afterExists": true,
+        "before": null,
+        "after": "#392A21"
+      },
+      {
+        "path": [
+          "railway",
+          "tram",
+          "road_casing_width"
+        ],
+        "beforeExists": false,
+        "afterExists": true,
+        "before": null,
+        "after": 2.1
+      },
+      {
+        "path": [
+          "railway",
+          "tram",
+          "station_width"
+        ],
+        "beforeExists": true,
+        "afterExists": true,
+        "before": 7.2,
+        "after": 2.0
+      },
+      {
+        "path": [
+          "railway",
+          "tram",
+          "width"
+        ],
+        "beforeExists": true,
+        "afterExists": true,
+        "before": 3.2,
+        "after": 1.1
       },
       {
         "path": [
@@ -149,6 +531,405 @@
       }
     ],
     "dark": [
+      {
+        "path": [
+          "railway",
+          "cablecar",
+          "decoration_length"
+        ],
+        "beforeExists": false,
+        "afterExists": true,
+        "before": null,
+        "after": 2.2
+      },
+      {
+        "path": [
+          "railway",
+          "cablecar",
+          "decoration_span"
+        ],
+        "beforeExists": false,
+        "afterExists": true,
+        "before": null,
+        "after": 14.0
+      },
+      {
+        "path": [
+          "railway",
+          "cablecar",
+          "decoration_width"
+        ],
+        "beforeExists": false,
+        "afterExists": true,
+        "before": null,
+        "after": 1.0
+      },
+      {
+        "path": [
+          "railway",
+          "cablecar",
+          "line"
+        ],
+        "beforeExists": true,
+        "afterExists": true,
+        "before": "#8E93A0",
+        "after": "#C6D5D9"
+      },
+      {
+        "path": [
+          "railway",
+          "cablecar",
+          "station_width"
+        ],
+        "beforeExists": true,
+        "afterExists": true,
+        "before": 7.2,
+        "after": 2.2
+      },
+      {
+        "path": [
+          "railway",
+          "cablecar",
+          "width"
+        ],
+        "beforeExists": true,
+        "afterExists": true,
+        "before": 3.2,
+        "after": 1.0
+      },
+      {
+        "path": [
+          "railway",
+          "metro",
+          "dash"
+        ],
+        "beforeExists": true,
+        "afterExists": true,
+        "before": "#F0F0F0",
+        "after": "#50325E"
+      },
+      {
+        "path": [
+          "railway",
+          "metro",
+          "dash_width"
+        ],
+        "beforeExists": true,
+        "afterExists": true,
+        "before": 2.0,
+        "after": 0.85
+      },
+      {
+        "path": [
+          "railway",
+          "metro",
+          "line",
+          "alpha"
+        ],
+        "beforeExists": true,
+        "afterExists": true,
+        "before": 200,
+        "after": 255
+      },
+      {
+        "path": [
+          "railway",
+          "metro",
+          "line",
+          "color"
+        ],
+        "beforeExists": true,
+        "afterExists": true,
+        "before": "#C39BCB",
+        "after": "#D4B5F3"
+      },
+      {
+        "path": [
+          "railway",
+          "metro",
+          "pattern"
+        ],
+        "beforeExists": false,
+        "afterExists": true,
+        "before": null,
+        "after": [
+          2.5,
+          3
+        ]
+      },
+      {
+        "path": [
+          "railway",
+          "metro",
+          "station_width"
+        ],
+        "beforeExists": true,
+        "afterExists": true,
+        "before": 7.2,
+        "after": 3.4
+      },
+      {
+        "path": [
+          "railway",
+          "metro",
+          "width"
+        ],
+        "beforeExists": true,
+        "afterExists": true,
+        "before": 3.2,
+        "after": 1.9
+      },
+      {
+        "path": [
+          "railway",
+          "monorail",
+          "continuous_core"
+        ],
+        "beforeExists": false,
+        "afterExists": true,
+        "before": null,
+        "after": true
+      },
+      {
+        "path": [
+          "railway",
+          "monorail",
+          "dash"
+        ],
+        "beforeExists": false,
+        "afterExists": true,
+        "before": null,
+        "after": "#283B48"
+      },
+      {
+        "path": [
+          "railway",
+          "monorail",
+          "dash_width"
+        ],
+        "beforeExists": true,
+        "afterExists": true,
+        "before": 2.0,
+        "after": 0.85
+      },
+      {
+        "path": [
+          "railway",
+          "monorail",
+          "line"
+        ],
+        "beforeExists": true,
+        "afterExists": true,
+        "before": "#B9A3C4",
+        "after": "#C3DCE5"
+      },
+      {
+        "path": [
+          "railway",
+          "monorail",
+          "station_core"
+        ],
+        "beforeExists": false,
+        "afterExists": true,
+        "before": null,
+        "after": true
+      },
+      {
+        "path": [
+          "railway",
+          "monorail",
+          "station_width"
+        ],
+        "beforeExists": true,
+        "afterExists": true,
+        "before": 7.2,
+        "after": 3.8
+      },
+      {
+        "path": [
+          "railway",
+          "monorail",
+          "width"
+        ],
+        "beforeExists": true,
+        "afterExists": true,
+        "before": 3.2,
+        "after": 2.5
+      },
+      {
+        "path": [
+          "railway",
+          "train",
+          "dash"
+        ],
+        "beforeExists": true,
+        "afterExists": true,
+        "before": "#454545",
+        "after": "#3C322E"
+      },
+      {
+        "path": [
+          "railway",
+          "train",
+          "dash_width"
+        ],
+        "beforeExists": true,
+        "afterExists": true,
+        "before": 2.0,
+        "after": 1.2
+      },
+      {
+        "path": [
+          "railway",
+          "train",
+          "line"
+        ],
+        "beforeExists": true,
+        "afterExists": true,
+        "before": "#C8C8C8",
+        "after": "#DECBB1"
+      },
+      {
+        "path": [
+          "railway",
+          "train",
+          "pattern"
+        ],
+        "beforeExists": true,
+        "afterExists": true,
+        "before": [
+          2,
+          4
+        ],
+        "after": [
+          3,
+          4
+        ]
+      },
+      {
+        "path": [
+          "railway",
+          "train",
+          "station_core"
+        ],
+        "beforeExists": false,
+        "afterExists": true,
+        "before": null,
+        "after": true
+      },
+      {
+        "path": [
+          "railway",
+          "train",
+          "station_width"
+        ],
+        "beforeExists": true,
+        "afterExists": true,
+        "before": 7.2,
+        "after": 4.4
+      },
+      {
+        "path": [
+          "railway",
+          "train",
+          "width"
+        ],
+        "beforeExists": true,
+        "afterExists": true,
+        "before": 3.2,
+        "after": 2.7
+      },
+      {
+        "path": [
+          "railway",
+          "tram",
+          "dash"
+        ],
+        "beforeExists": true,
+        "afterExists": true,
+        "before": "#F0F0F0",
+        "after": "#402D20"
+      },
+      {
+        "path": [
+          "railway",
+          "tram",
+          "dash_width"
+        ],
+        "beforeExists": true,
+        "afterExists": true,
+        "before": 2.0,
+        "after": 0.65
+      },
+      {
+        "path": [
+          "railway",
+          "tram",
+          "line"
+        ],
+        "beforeExists": true,
+        "afterExists": true,
+        "before": "#B9A3C4",
+        "after": "#FFEBC9"
+      },
+      {
+        "path": [
+          "railway",
+          "tram",
+          "pattern"
+        ],
+        "beforeExists": false,
+        "afterExists": true,
+        "before": null,
+        "after": [
+          3,
+          7
+        ]
+      },
+      {
+        "path": [
+          "railway",
+          "tram",
+          "road_casing"
+        ],
+        "beforeExists": false,
+        "afterExists": true,
+        "before": null,
+        "after": "#9B8264"
+      },
+      {
+        "path": [
+          "railway",
+          "tram",
+          "road_casing_width"
+        ],
+        "beforeExists": false,
+        "afterExists": true,
+        "before": null,
+        "after": 2.1
+      },
+      {
+        "path": [
+          "railway",
+          "tram",
+          "station_width"
+        ],
+        "beforeExists": true,
+        "afterExists": true,
+        "before": 7.2,
+        "after": 2.0
+      },
+      {
+        "path": [
+          "railway",
+          "tram",
+          "width"
+        ],
+        "beforeExists": true,
+        "afterExists": true,
+        "before": 3.2,
+        "after": 1.1
+      },
       {
         "path": [
           "terrain",
@@ -248,5 +1029,1200 @@
       }
     ]
   },
-  "revision": "044a140b76f4ff5d18014048f844df164edc9df0022e5aca3feb3c4afb17364b"
+  "history": {
+    "6.7.4": {
+      "sourceRevision": "a92179a48438ab5d71c0d4eac73edbf97bfa0ec8",
+      "themes": {
+        "bright": [],
+        "dark": [
+          {
+            "path": [
+              "railway",
+              "cablecar",
+              "decoration_length"
+            ],
+            "beforeExists": false,
+            "afterExists": true,
+            "before": null,
+            "after": 2.2
+          },
+          {
+            "path": [
+              "railway",
+              "cablecar",
+              "decoration_span"
+            ],
+            "beforeExists": false,
+            "afterExists": true,
+            "before": null,
+            "after": 14.0
+          },
+          {
+            "path": [
+              "railway",
+              "cablecar",
+              "decoration_width"
+            ],
+            "beforeExists": false,
+            "afterExists": true,
+            "before": null,
+            "after": 1.0
+          },
+          {
+            "path": [
+              "railway",
+              "cablecar",
+              "line"
+            ],
+            "beforeExists": true,
+            "afterExists": true,
+            "before": "#8E93A0",
+            "after": "#C6D5D9"
+          },
+          {
+            "path": [
+              "railway",
+              "cablecar",
+              "station_width"
+            ],
+            "beforeExists": true,
+            "afterExists": true,
+            "before": 7.2,
+            "after": 2.2
+          },
+          {
+            "path": [
+              "railway",
+              "cablecar",
+              "width"
+            ],
+            "beforeExists": true,
+            "afterExists": true,
+            "before": 3.2,
+            "after": 1.0
+          },
+          {
+            "path": [
+              "railway",
+              "metro",
+              "dash"
+            ],
+            "beforeExists": true,
+            "afterExists": true,
+            "before": "#F0F0F0",
+            "after": "#50325E"
+          },
+          {
+            "path": [
+              "railway",
+              "metro",
+              "dash_width"
+            ],
+            "beforeExists": true,
+            "afterExists": true,
+            "before": 2.0,
+            "after": 0.85
+          },
+          {
+            "path": [
+              "railway",
+              "metro",
+              "line",
+              "alpha"
+            ],
+            "beforeExists": true,
+            "afterExists": true,
+            "before": 200,
+            "after": 255
+          },
+          {
+            "path": [
+              "railway",
+              "metro",
+              "line",
+              "color"
+            ],
+            "beforeExists": true,
+            "afterExists": true,
+            "before": "#C39BCB",
+            "after": "#D4B5F3"
+          },
+          {
+            "path": [
+              "railway",
+              "metro",
+              "pattern"
+            ],
+            "beforeExists": false,
+            "afterExists": true,
+            "before": null,
+            "after": [
+              2.5,
+              3
+            ]
+          },
+          {
+            "path": [
+              "railway",
+              "metro",
+              "station_width"
+            ],
+            "beforeExists": true,
+            "afterExists": true,
+            "before": 7.2,
+            "after": 3.4
+          },
+          {
+            "path": [
+              "railway",
+              "metro",
+              "width"
+            ],
+            "beforeExists": true,
+            "afterExists": true,
+            "before": 3.2,
+            "after": 1.9
+          },
+          {
+            "path": [
+              "railway",
+              "monorail",
+              "continuous_core"
+            ],
+            "beforeExists": false,
+            "afterExists": true,
+            "before": null,
+            "after": true
+          },
+          {
+            "path": [
+              "railway",
+              "monorail",
+              "dash"
+            ],
+            "beforeExists": false,
+            "afterExists": true,
+            "before": null,
+            "after": "#283B48"
+          },
+          {
+            "path": [
+              "railway",
+              "monorail",
+              "dash_width"
+            ],
+            "beforeExists": true,
+            "afterExists": true,
+            "before": 2.0,
+            "after": 0.85
+          },
+          {
+            "path": [
+              "railway",
+              "monorail",
+              "line"
+            ],
+            "beforeExists": true,
+            "afterExists": true,
+            "before": "#B9A3C4",
+            "after": "#C3DCE5"
+          },
+          {
+            "path": [
+              "railway",
+              "monorail",
+              "station_core"
+            ],
+            "beforeExists": false,
+            "afterExists": true,
+            "before": null,
+            "after": true
+          },
+          {
+            "path": [
+              "railway",
+              "monorail",
+              "station_width"
+            ],
+            "beforeExists": true,
+            "afterExists": true,
+            "before": 7.2,
+            "after": 3.8
+          },
+          {
+            "path": [
+              "railway",
+              "monorail",
+              "width"
+            ],
+            "beforeExists": true,
+            "afterExists": true,
+            "before": 3.2,
+            "after": 2.5
+          },
+          {
+            "path": [
+              "railway",
+              "train",
+              "dash"
+            ],
+            "beforeExists": true,
+            "afterExists": true,
+            "before": "#454545",
+            "after": "#3C322E"
+          },
+          {
+            "path": [
+              "railway",
+              "train",
+              "dash_width"
+            ],
+            "beforeExists": true,
+            "afterExists": true,
+            "before": 2.0,
+            "after": 1.2
+          },
+          {
+            "path": [
+              "railway",
+              "train",
+              "line"
+            ],
+            "beforeExists": true,
+            "afterExists": true,
+            "before": "#C8C8C8",
+            "after": "#DECBB1"
+          },
+          {
+            "path": [
+              "railway",
+              "train",
+              "pattern"
+            ],
+            "beforeExists": true,
+            "afterExists": true,
+            "before": [
+              2,
+              4
+            ],
+            "after": [
+              3,
+              4
+            ]
+          },
+          {
+            "path": [
+              "railway",
+              "train",
+              "station_core"
+            ],
+            "beforeExists": false,
+            "afterExists": true,
+            "before": null,
+            "after": true
+          },
+          {
+            "path": [
+              "railway",
+              "train",
+              "station_width"
+            ],
+            "beforeExists": true,
+            "afterExists": true,
+            "before": 7.2,
+            "after": 4.4
+          },
+          {
+            "path": [
+              "railway",
+              "train",
+              "width"
+            ],
+            "beforeExists": true,
+            "afterExists": true,
+            "before": 3.2,
+            "after": 2.7
+          },
+          {
+            "path": [
+              "railway",
+              "tram",
+              "dash"
+            ],
+            "beforeExists": true,
+            "afterExists": true,
+            "before": "#F0F0F0",
+            "after": "#402D20"
+          },
+          {
+            "path": [
+              "railway",
+              "tram",
+              "dash_width"
+            ],
+            "beforeExists": true,
+            "afterExists": true,
+            "before": 2.0,
+            "after": 0.65
+          },
+          {
+            "path": [
+              "railway",
+              "tram",
+              "line"
+            ],
+            "beforeExists": true,
+            "afterExists": true,
+            "before": "#B9A3C4",
+            "after": "#FFEBC9"
+          },
+          {
+            "path": [
+              "railway",
+              "tram",
+              "pattern"
+            ],
+            "beforeExists": false,
+            "afterExists": true,
+            "before": null,
+            "after": [
+              3,
+              7
+            ]
+          },
+          {
+            "path": [
+              "railway",
+              "tram",
+              "road_casing"
+            ],
+            "beforeExists": false,
+            "afterExists": true,
+            "before": null,
+            "after": "#9B8264"
+          },
+          {
+            "path": [
+              "railway",
+              "tram",
+              "road_casing_width"
+            ],
+            "beforeExists": false,
+            "afterExists": true,
+            "before": null,
+            "after": 2.1
+          },
+          {
+            "path": [
+              "railway",
+              "tram",
+              "station_width"
+            ],
+            "beforeExists": true,
+            "afterExists": true,
+            "before": 7.2,
+            "after": 2.0
+          },
+          {
+            "path": [
+              "railway",
+              "tram",
+              "width"
+            ],
+            "beforeExists": true,
+            "afterExists": true,
+            "before": 3.2,
+            "after": 1.1
+          }
+        ],
+        "modern": [
+          {
+            "path": [
+              "railway",
+              "cablecar",
+              "decoration_length"
+            ],
+            "beforeExists": false,
+            "afterExists": true,
+            "before": null,
+            "after": 2.2
+          },
+          {
+            "path": [
+              "railway",
+              "cablecar",
+              "decoration_span"
+            ],
+            "beforeExists": false,
+            "afterExists": true,
+            "before": null,
+            "after": 14.0
+          },
+          {
+            "path": [
+              "railway",
+              "cablecar",
+              "decoration_width"
+            ],
+            "beforeExists": false,
+            "afterExists": true,
+            "before": null,
+            "after": 1.0
+          },
+          {
+            "path": [
+              "railway",
+              "cablecar",
+              "line"
+            ],
+            "beforeExists": false,
+            "afterExists": true,
+            "before": null,
+            "after": "#182023"
+          },
+          {
+            "path": [
+              "railway",
+              "cablecar",
+              "station_width"
+            ],
+            "beforeExists": true,
+            "afterExists": true,
+            "before": 7.2,
+            "after": 2.2
+          },
+          {
+            "path": [
+              "railway",
+              "cablecar",
+              "width"
+            ],
+            "beforeExists": true,
+            "afterExists": true,
+            "before": 3.2,
+            "after": 1.0
+          },
+          {
+            "path": [
+              "railway",
+              "metro",
+              "dash"
+            ],
+            "beforeExists": false,
+            "afterExists": true,
+            "before": null,
+            "after": "#F4DCEA"
+          },
+          {
+            "path": [
+              "railway",
+              "metro",
+              "dash_width"
+            ],
+            "beforeExists": true,
+            "afterExists": true,
+            "before": 2.0,
+            "after": 0.85
+          },
+          {
+            "path": [
+              "railway",
+              "metro",
+              "line"
+            ],
+            "beforeExists": false,
+            "afterExists": true,
+            "before": null,
+            "after": "#714269"
+          },
+          {
+            "path": [
+              "railway",
+              "metro",
+              "pattern"
+            ],
+            "beforeExists": false,
+            "afterExists": true,
+            "before": null,
+            "after": [
+              2.5,
+              3
+            ]
+          },
+          {
+            "path": [
+              "railway",
+              "metro",
+              "station_width"
+            ],
+            "beforeExists": true,
+            "afterExists": true,
+            "before": 7.2,
+            "after": 3.4
+          },
+          {
+            "path": [
+              "railway",
+              "metro",
+              "width"
+            ],
+            "beforeExists": true,
+            "afterExists": true,
+            "before": 3.2,
+            "after": 1.9
+          },
+          {
+            "path": [
+              "railway",
+              "monorail",
+              "continuous_core"
+            ],
+            "beforeExists": false,
+            "afterExists": true,
+            "before": null,
+            "after": true
+          },
+          {
+            "path": [
+              "railway",
+              "monorail",
+              "dash"
+            ],
+            "beforeExists": false,
+            "afterExists": true,
+            "before": null,
+            "after": "#ADC4C2"
+          },
+          {
+            "path": [
+              "railway",
+              "monorail",
+              "dash_width"
+            ],
+            "beforeExists": true,
+            "afterExists": true,
+            "before": 2.0,
+            "after": 0.85
+          },
+          {
+            "path": [
+              "railway",
+              "monorail",
+              "line"
+            ],
+            "beforeExists": false,
+            "afterExists": true,
+            "before": null,
+            "after": "#263F4A"
+          },
+          {
+            "path": [
+              "railway",
+              "monorail",
+              "station_core"
+            ],
+            "beforeExists": false,
+            "afterExists": true,
+            "before": null,
+            "after": true
+          },
+          {
+            "path": [
+              "railway",
+              "monorail",
+              "station_width"
+            ],
+            "beforeExists": true,
+            "afterExists": true,
+            "before": 7.2,
+            "after": 3.8
+          },
+          {
+            "path": [
+              "railway",
+              "monorail",
+              "width"
+            ],
+            "beforeExists": true,
+            "afterExists": true,
+            "before": 3.2,
+            "after": 2.5
+          },
+          {
+            "path": [
+              "railway",
+              "train",
+              "dash"
+            ],
+            "beforeExists": true,
+            "afterExists": true,
+            "before": "#87878C",
+            "after": "#FFFDF3"
+          },
+          {
+            "path": [
+              "railway",
+              "train",
+              "dash_width"
+            ],
+            "beforeExists": true,
+            "afterExists": true,
+            "before": 2.0,
+            "after": 1.2
+          },
+          {
+            "path": [
+              "railway",
+              "train",
+              "line"
+            ],
+            "beforeExists": true,
+            "afterExists": true,
+            "before": "#E1E1DE",
+            "after": "#495963"
+          },
+          {
+            "path": [
+              "railway",
+              "train",
+              "pattern"
+            ],
+            "beforeExists": false,
+            "afterExists": true,
+            "before": null,
+            "after": [
+              3,
+              4
+            ]
+          },
+          {
+            "path": [
+              "railway",
+              "train",
+              "station_core"
+            ],
+            "beforeExists": false,
+            "afterExists": true,
+            "before": null,
+            "after": true
+          },
+          {
+            "path": [
+              "railway",
+              "train",
+              "station_width"
+            ],
+            "beforeExists": true,
+            "afterExists": true,
+            "before": 7.2,
+            "after": 4.4
+          },
+          {
+            "path": [
+              "railway",
+              "train",
+              "width"
+            ],
+            "beforeExists": true,
+            "afterExists": true,
+            "before": 3.2,
+            "after": 2.7
+          },
+          {
+            "path": [
+              "railway",
+              "tram",
+              "dash"
+            ],
+            "beforeExists": false,
+            "afterExists": true,
+            "before": null,
+            "after": "#F2D0A2"
+          },
+          {
+            "path": [
+              "railway",
+              "tram",
+              "dash_width"
+            ],
+            "beforeExists": true,
+            "afterExists": true,
+            "before": 2.0,
+            "after": 0.65
+          },
+          {
+            "path": [
+              "railway",
+              "tram",
+              "line"
+            ],
+            "beforeExists": false,
+            "afterExists": true,
+            "before": null,
+            "after": "#31200F"
+          },
+          {
+            "path": [
+              "railway",
+              "tram",
+              "pattern"
+            ],
+            "beforeExists": false,
+            "afterExists": true,
+            "before": null,
+            "after": [
+              3,
+              7
+            ]
+          },
+          {
+            "path": [
+              "railway",
+              "tram",
+              "road_casing"
+            ],
+            "beforeExists": false,
+            "afterExists": true,
+            "before": null,
+            "after": "#392A21"
+          },
+          {
+            "path": [
+              "railway",
+              "tram",
+              "road_casing_width"
+            ],
+            "beforeExists": false,
+            "afterExists": true,
+            "before": null,
+            "after": 2.1
+          },
+          {
+            "path": [
+              "railway",
+              "tram",
+              "station_width"
+            ],
+            "beforeExists": true,
+            "afterExists": true,
+            "before": 7.2,
+            "after": 2.0
+          },
+          {
+            "path": [
+              "railway",
+              "tram",
+              "width"
+            ],
+            "beforeExists": true,
+            "afterExists": true,
+            "before": 3.2,
+            "after": 1.1
+          }
+        ],
+        "satellite": [],
+        "urban_white": [
+          {
+            "path": [
+              "railway",
+              "cablecar",
+              "dash"
+            ],
+            "beforeExists": true,
+            "afterExists": false,
+            "before": "#FFFFFF",
+            "after": null
+          },
+          {
+            "path": [
+              "railway",
+              "cablecar",
+              "decoration_length"
+            ],
+            "beforeExists": false,
+            "afterExists": true,
+            "before": null,
+            "after": 2.2
+          },
+          {
+            "path": [
+              "railway",
+              "cablecar",
+              "decoration_span"
+            ],
+            "beforeExists": false,
+            "afterExists": true,
+            "before": null,
+            "after": 14.0
+          },
+          {
+            "path": [
+              "railway",
+              "cablecar",
+              "decoration_width"
+            ],
+            "beforeExists": false,
+            "afterExists": true,
+            "before": null,
+            "after": 1.0
+          },
+          {
+            "path": [
+              "railway",
+              "cablecar",
+              "line"
+            ],
+            "beforeExists": true,
+            "afterExists": true,
+            "before": "#ADB2B6",
+            "after": "#192226"
+          },
+          {
+            "path": [
+              "railway",
+              "cablecar",
+              "station_width"
+            ],
+            "beforeExists": true,
+            "afterExists": true,
+            "before": 7.2,
+            "after": 2.2
+          },
+          {
+            "path": [
+              "railway",
+              "cablecar",
+              "width"
+            ],
+            "beforeExists": true,
+            "afterExists": true,
+            "before": 3.2,
+            "after": 1.0
+          },
+          {
+            "path": [
+              "railway",
+              "metro",
+              "dash"
+            ],
+            "beforeExists": true,
+            "afterExists": true,
+            "before": "#FFFFFF",
+            "after": "#ECEFF2"
+          },
+          {
+            "path": [
+              "railway",
+              "metro",
+              "dash_width"
+            ],
+            "beforeExists": true,
+            "afterExists": true,
+            "before": 2.0,
+            "after": 0.85
+          },
+          {
+            "path": [
+              "railway",
+              "metro",
+              "line"
+            ],
+            "beforeExists": true,
+            "afterExists": true,
+            "before": "#ADB2B6",
+            "after": "#555D66"
+          },
+          {
+            "path": [
+              "railway",
+              "metro",
+              "pattern"
+            ],
+            "beforeExists": false,
+            "afterExists": true,
+            "before": null,
+            "after": [
+              2.5,
+              3
+            ]
+          },
+          {
+            "path": [
+              "railway",
+              "metro",
+              "station_width"
+            ],
+            "beforeExists": true,
+            "afterExists": true,
+            "before": 7.2,
+            "after": 3.4
+          },
+          {
+            "path": [
+              "railway",
+              "metro",
+              "width"
+            ],
+            "beforeExists": true,
+            "afterExists": true,
+            "before": 3.2,
+            "after": 1.9
+          },
+          {
+            "path": [
+              "railway",
+              "monorail",
+              "continuous_core"
+            ],
+            "beforeExists": false,
+            "afterExists": true,
+            "before": null,
+            "after": true
+          },
+          {
+            "path": [
+              "railway",
+              "monorail",
+              "dash"
+            ],
+            "beforeExists": true,
+            "afterExists": true,
+            "before": "#FFFFFF",
+            "after": "#DFE4E4"
+          },
+          {
+            "path": [
+              "railway",
+              "monorail",
+              "dash_width"
+            ],
+            "beforeExists": true,
+            "afterExists": true,
+            "before": 2.0,
+            "after": 0.85
+          },
+          {
+            "path": [
+              "railway",
+              "monorail",
+              "line"
+            ],
+            "beforeExists": true,
+            "afterExists": true,
+            "before": "#ADB2B6",
+            "after": "#41474B"
+          },
+          {
+            "path": [
+              "railway",
+              "monorail",
+              "station_core"
+            ],
+            "beforeExists": false,
+            "afterExists": true,
+            "before": null,
+            "after": true
+          },
+          {
+            "path": [
+              "railway",
+              "monorail",
+              "station_width"
+            ],
+            "beforeExists": true,
+            "afterExists": true,
+            "before": 7.2,
+            "after": 3.8
+          },
+          {
+            "path": [
+              "railway",
+              "monorail",
+              "width"
+            ],
+            "beforeExists": true,
+            "afterExists": true,
+            "before": 3.2,
+            "after": 2.5
+          },
+          {
+            "path": [
+              "railway",
+              "train",
+              "dash_width"
+            ],
+            "beforeExists": true,
+            "afterExists": true,
+            "before": 2.0,
+            "after": 1.2
+          },
+          {
+            "path": [
+              "railway",
+              "train",
+              "line"
+            ],
+            "beforeExists": true,
+            "afterExists": true,
+            "before": "#747A7E",
+            "after": "#414549"
+          },
+          {
+            "path": [
+              "railway",
+              "train",
+              "pattern"
+            ],
+            "beforeExists": false,
+            "afterExists": true,
+            "before": null,
+            "after": [
+              3,
+              4
+            ]
+          },
+          {
+            "path": [
+              "railway",
+              "train",
+              "station_core"
+            ],
+            "beforeExists": false,
+            "afterExists": true,
+            "before": null,
+            "after": true
+          },
+          {
+            "path": [
+              "railway",
+              "train",
+              "station_width"
+            ],
+            "beforeExists": true,
+            "afterExists": true,
+            "before": 7.2,
+            "after": 4.4
+          },
+          {
+            "path": [
+              "railway",
+              "train",
+              "width"
+            ],
+            "beforeExists": true,
+            "afterExists": true,
+            "before": 3.2,
+            "after": 2.7
+          },
+          {
+            "path": [
+              "railway",
+              "tram",
+              "dash"
+            ],
+            "beforeExists": true,
+            "afterExists": true,
+            "before": "#FFFFFF",
+            "after": "#DBDFE3"
+          },
+          {
+            "path": [
+              "railway",
+              "tram",
+              "dash_width"
+            ],
+            "beforeExists": true,
+            "afterExists": true,
+            "before": 2.0,
+            "after": 0.65
+          },
+          {
+            "path": [
+              "railway",
+              "tram",
+              "line"
+            ],
+            "beforeExists": true,
+            "afterExists": true,
+            "before": "#ADB2B6",
+            "after": "#16191C"
+          },
+          {
+            "path": [
+              "railway",
+              "tram",
+              "pattern"
+            ],
+            "beforeExists": false,
+            "afterExists": true,
+            "before": null,
+            "after": [
+              3,
+              7
+            ]
+          },
+          {
+            "path": [
+              "railway",
+              "tram",
+              "road_casing"
+            ],
+            "beforeExists": false,
+            "afterExists": true,
+            "before": null,
+            "after": "#454D54"
+          },
+          {
+            "path": [
+              "railway",
+              "tram",
+              "road_casing_width"
+            ],
+            "beforeExists": false,
+            "afterExists": true,
+            "before": null,
+            "after": 2.3
+          },
+          {
+            "path": [
+              "railway",
+              "tram",
+              "road_line"
+            ],
+            "beforeExists": false,
+            "afterExists": true,
+            "before": null,
+            "after": {
+              "highway": "#FFFFFF"
+            }
+          },
+          {
+            "path": [
+              "railway",
+              "tram",
+              "station_width"
+            ],
+            "beforeExists": true,
+            "afterExists": true,
+            "before": 7.2,
+            "after": 2.0
+          },
+          {
+            "path": [
+              "railway",
+              "tram",
+              "width"
+            ],
+            "beforeExists": true,
+            "afterExists": true,
+            "before": 3.2,
+            "after": 1.1
+          }
+        ],
+        "vintage": [],
+        "warm_natural": []
+      }
+    }
+  },
+  "revision": "bdc97dc94179d53b5b5eee7c6e74b78d3064d9a7f43962d2a32903ceaac735a1"
 }

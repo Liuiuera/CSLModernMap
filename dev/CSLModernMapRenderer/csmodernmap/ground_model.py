@@ -15,7 +15,8 @@ import math
 
 import numpy as np
 
-from .built_area import DEFAULT_EXCLUDE_SERVICES, WORLD_MIN, WORLD_SIZE, _build_mask
+from .built_area import DEFAULT_EXCLUDE_SERVICES, _build_mask
+from .map_extent import layer_grid_bounds
 
 # 距离场在渲染共享缓存中的键（与山影缓存 "terrain.hillshade" 同机制）
 GROUND_DIST_KEY = "terrain.ground_dist"
@@ -144,7 +145,7 @@ def builtup_distance_field(
     cell_meters = max(float(cell_meters), 4.0)
     got = _build_mask(
         source, cell_meters, DEFAULT_EXCLUDE_SERVICES,
-        WORLD_MIN, WORLD_MIN, WORLD_MIN + WORLD_SIZE, WORLD_MIN + WORLD_SIZE,
+        *layer_grid_bounds(source),
     )
     if got is None:
         return None

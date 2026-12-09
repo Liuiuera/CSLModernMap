@@ -949,14 +949,14 @@ internal sealed partial class ExportWindow
         StartupTrace.Write(failure.Details);
     }
 
-    public void HandleEngineFailure(string message)
+    internal void HandleEngineFailure(TaskError failure)
     {
         _choosing = false;
         _engineFailed = true;
         _latestSuccessfulPng = null;
         _latestResultPath = null;
         SetBusy(false);
-        ShowFailure(TaskError.EngineStopped(message));
+        ShowFailure(failure);
     }
 
     public async Task HandleEventAsync(string name, JsonElement payload)

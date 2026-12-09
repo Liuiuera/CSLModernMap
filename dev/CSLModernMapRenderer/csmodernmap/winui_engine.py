@@ -382,7 +382,8 @@ class EngineServer:
     def _scene_ready(self, bundle, manifest_url: str) -> None:
         self._artwork_scene = (self._document_epoch, bundle)
         warnings = self.backend.city_info.get("fileWarnings", []) + self._render_warnings(
-            road_order=bundle.manifest.get("roadOrder", {}), include_read_info=False)
+            road_order=bundle.manifest.get("roadOrder", {}),
+            bus_corridors=bundle.manifest.get("busCorridors", {}), include_read_info=False)
         self.event("sceneReady", {"manifestUrl": manifest_url, "documentEpoch": self._document_epoch,
                                   "sceneId": bundle.scene_id, "revision": bundle.revision,
                                   "completion": bundle.manifest.get("completion", "complete"),
@@ -509,10 +510,12 @@ class EngineServer:
         self.event("exportDone", {"path": str(path), "warnings": warnings, **metadata})
         self._finish_export(request)
 
-    def _render_warnings(self, *, road_order=None, include_read_info=True, document=None, stats=None):
+    def _render_warnings(self, *, road_order=None, bus_corridors=None,
+                         include_read_info=True, document=None, stats=None):
         from .cmm.file_format import read_information
         from .schematic_water import water_warning
         from .preview_road_order import road_warning
+        from .carrier.bus_corridors import bus_warning
         if stats is None:
             stats = self.backend.last_diagnostics.get("stats", {})
         water = stats.get("transit_layout", {}).get("water", {})
@@ -520,10 +523,15 @@ class EngineServer:
         if road_order is None:
             road_order = stats.get("road_order", {})
         road_message = road_warning(road_order)
+        bus_message = bus_warning(bus_corridors if bus_corridors is not None else stats.get("bus_corridors", {}))
         if document is None:
             document = getattr(self.backend, "document", None)
+        preference_warning = getattr(self.backend, "artwork_preferences_warning", "")
         return (([warning] if warning else [])
                 + ([road_message] if road_message else [])
+                + ([bus_message] if bus_message else [])
+                + getattr(self.backend, "poi_profile_warnings", lambda: [])()
+                + ([preference_warning] if preference_warning else [])
                 + document_warnings(document)
                 + (read_information(document) if include_read_info and document is not None else []))
 
@@ -722,23 +730,33 @@ class EngineServer:
         metro = context == "metro"
         options = (self._draft_transit_options() if draft else self.backend.map_transit_options()
                    if context == "map" else self.metro_options() if metro else self.transit_options())
+        options = copy.deepcopy(options)
+        schema = option_schema(options)
+        warnings = []
         changes = {}
         for edit in params["edits"]:
             key, value = edit["key"], edit["value"]
-            if key == "reset" and metro:
-                self._reset_metro_options(options)
+            try:
+                if key == "reset" and metro:
+                    self._reset_metro_options(options)
+                    continue
+                if key == "types":
+                    types = dict(TRANSIT_TYPES)
+                    if not isinstance(value, list) or any(name not in types for name in value):
+                        raise ValueError("Unknown transit type selection")
+                    value = [name for name in types if name in value]
+                elif key == "line_ids":
+                    value = self._transit_line_ids(value, metro)
+                else:
+                    if edit.get("child") is not None:
+                        value = {**options[key], edit["child"]: value}
+                    validate_option(options, key, value)
+            except (ValueError, TypeError, KeyError, OverflowError) as error:
+                label = (tr("gui.sidebar.transit_types_title") if key == "types" else
+                         tr("gui.transit.line_select_title") if key == "line_ids" else
+                         schema.get(key, {}).get("label", key))
+                warnings.append({"key": key, "label": label, "reason": str(error)})
                 continue
-            if key == "types":
-                types = dict(TRANSIT_TYPES)
-                if not isinstance(value, list) or any(name not in types for name in value):
-                    raise ValueError("Unknown transit type selection")
-                value = [name for name in types if name in value]
-            elif key == "line_ids":
-                value = self._transit_line_ids(value, metro)
-            else:
-                if edit.get("child") is not None:
-                    value = {**options[key], edit["child"]: value}
-                validate_option(options, key, value)
             changes[key] = options[key] = value
 
         if draft:
@@ -748,7 +766,9 @@ class EngineServer:
             self.backend.update_map_transit_options(changes)
         else:
             self.backend.update_transit_options(metro, options)
-        return self.snapshot()
+        snapshot = self.snapshot()
+        snapshot["contextWriteWarnings"] = warnings
+        return snapshot
 
     def metro_options(self) -> dict:
         return self.backend.transit_options(True)
@@ -1749,7 +1769,7 @@ class EngineServer:
             preferences['poiDensity'] = {key: job['poi_profile'][key] for key in ('density_enabled', 'density_tier')}
         if kind == 'transit':
             preferences['transitChanges'] = config.get('transitChanges', {})
-        if preferences != self.backend.artwork_preferences(kind):
+        if preferences != self.backend.artwork_preferences(kind) or self.backend.artwork_preferences_warning:
             self.backend.save_artwork_preferences(kind, preferences)
 
     def _city_draft_state(self):
@@ -1759,6 +1779,7 @@ class EngineServer:
         profile = config['job']['poi_profile']
         legacy = {'poiDensity': {key: profile[key] for key in ('density_enabled', 'density_tier')}} if self.backend.split_map_symbols else {}
         return {'active': True, 'documentEpoch': self._document_epoch,
+            'warnings': self._render_warnings(),
             'revision': config['revision'], 'status': 'preparing' if config['waiting'] else self.artwork_state.status,
             'config': {'kind': config['job'].get('kind', 'normal'), 'region': copy.deepcopy(config['params']['region']),
                 'longEdge': config['params']['output']['size'], 'rotation': config['rotation'],
@@ -1965,6 +1986,7 @@ class EngineServer:
                                 emitting = time.perf_counter()
                                 self._artwork_progress(task[1], task[6].get('operationId'), 'delivering', 100)
                                 self.event('artworkReady', {'artwork': payload,
+                                    'warnings': self._render_warnings(),
                                     'operationId': task[6].get('operationId'),
                                     'diagnostics': {key: diagnostics[key] for key in
                                         ('timings', 'request', 'payload', 'delivery', 'reusedLayout') if key in diagnostics},

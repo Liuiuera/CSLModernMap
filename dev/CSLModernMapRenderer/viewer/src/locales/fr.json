@@ -1,6 +1,5 @@
 {
-  "objectCard_edit": "Modifier",
-  "objectCard_route": "Itinéraire",
+  "navigation_incompleteExport": "Certaines données de navigation ont été ignorées dans cet export HTML. La carte et les autres itinéraires restent disponibles.",
   "artwork_rendering_area": "En attente de l’actualisation de la vue actuelle",
   "main_ui_2bce5cc92a": "Impossible d’initialiser le processus Worker de la carte",
   "main_reportError_8a023d6da8": "Erreur d’aperçu : {{p0}}",
@@ -256,5 +255,8 @@
   "controls_road_text": "Noms des voies",
   "controls_district_text": "Noms des quartiers",
   "controls_rotateCounterclockwise": "90° antihoraire",
-  "controls_rotateClockwise": "90° horaire"
+  "controls_rotateClockwise": "90° horaire",
+  "preview_quality_restored": "Certains réglages de qualité de l’aperçu étaient invalides et ont été rétablis. Les autres réglages ont été conservés.",
+  "objectCard_edit": "Modifier",
+  "objectCard_route": "Itinéraire"
 }

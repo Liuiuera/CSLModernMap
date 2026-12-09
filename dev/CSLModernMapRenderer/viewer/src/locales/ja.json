@@ -1,6 +1,5 @@
 {
-  "objectCard_edit": "編集",
-  "objectCard_route": "ルート",
+  "navigation_incompleteExport": "この HTML 出力では一部のナビゲーションデータを省略しました。地図と残りの経路は利用できます。",
   "artwork_rendering_area": "現在の表示範囲の更新を待っています",
   "main_ui_2bce5cc92a": "地図ワーカーを初期化できませんでした",
   "main_reportError_8a023d6da8": "プレビューエラー：{{p0}}",
@@ -256,5 +255,8 @@
   "controls_road_text": "道路名",
   "controls_district_text": "地区名",
   "controls_rotateCounterclockwise": "反時計回りに90°",
-  "controls_rotateClockwise": "時計回りに90°"
+  "controls_rotateClockwise": "時計回りに90°",
+  "preview_quality_restored": "一部のプレビュー品質設定が無効なため、有効な値に戻しました。他の設定は保持されています。",
+  "objectCard_edit": "編集",
+  "objectCard_route": "ルート"
 }

@@ -1875,5 +1875,9 @@
   "gui.transit_view.label_style.split-sign": "アイコン分割型バッジ",
   "gui.transit_view.label_style.solid-sign": "コンパクトな単色標識",
   "gui.transit_view.label_style.frame-sign": "細枠の標識",
-  "gui.transit_view.label_style.underline-sign": "下部カラーバンド"
+  "gui.transit_view.label_style.underline-sign": "下部カラーバンド",
+  "gui.transit.bus_corridor_recovery": "欠落した交差点 {nodes} 件をスキップし、バス路線 {lines} 本を利用可能な元の形状で描画しました。",
+  "gui.poi.settings_recovered": "無効な地点設定を既定値に戻しました：{fields}。元の値は設定のバックアップに保存されています。",
+  "gui.poi.settings_future": "地点設定は新しいバージョンのものです。このセッションでは既定値を使用し、変更も今回のみ有効です。元の設定は保持されます。",
+  "gui.artwork.preferences_not_saved": "編集は続けられますが、今回の編集設定を保存できませんでした。次回は以前の設定に戻る可能性があります。"
 }

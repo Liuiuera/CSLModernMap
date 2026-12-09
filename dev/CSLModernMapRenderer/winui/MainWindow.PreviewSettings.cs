@@ -121,6 +121,7 @@ public sealed partial class MainWindow
                 var result = await _previewQualityCompletion.Task.WaitAsync(TimeSpan.FromSeconds(30));
                 if (result.GetProperty("outcome").GetString() != "applied")
                     throw new InvalidOperationException(result.GetProperty("message").GetString());
+                next = next.Applied(result);
             }
             // Keep the displayed state accurate even if saving the preference fails.
             _previewQuality = next;
@@ -385,7 +386,8 @@ public sealed partial class MainWindow
                     if (draft != acceptedQuality)
                     {
                         await ApplyPreviewQualityAsync(draft);
-                        acceptedQuality = draft;
+                        acceptedQuality = draft = _previewQuality;
+                        Sync();
                     }
                     if (!Current()) return;
                     var refreshPreview = false;

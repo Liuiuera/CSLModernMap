@@ -4788,6 +4788,12 @@ Esc  取消目前工作</value>
   <data name="Layers_Refreshing" xml:space="preserve">
     <value>正在重新整理圖層</value>
   </data>
+  <data name="TransitSettings_InvalidRestored" xml:space="preserve">
+    <value>部分公共運輸設定無效，已保留原值：{0}。</value>
+  </data>
+  <data name="TransitSettings_WriteRecovered" xml:space="preserve">
+    <value>部分公共運輸設定未能提交，已恢復實際生效的設定。</value>
+  </data>
   <data name="InspectorObjectHeading.Text" xml:space="preserve"><value>目前選取的物件</value></data>
   <data name="Inspector_Category" xml:space="preserve"><value>此類物件</value></data>
   <data name="Inspector_NoObject" xml:space="preserve"><value>尚未選取物件</value></data>
@@ -4816,6 +4822,16 @@ Esc  取消目前工作</value>
   <data name="ObjectInspector_LineFallbackColor" xml:space="preserve"><value>路線備用顏色</value></data>
   <data name="ObjectInspector_Area" xml:space="preserve"><value>面積</value></data>
   <data name="ObjectInspector_Shoreline" xml:space="preserve"><value>岸線長度</value></data>
+  <data name="StartupGame_Title" xml:space="preserve"><value>建議</value></data>
+  <data name="StartupGame_Advice" xml:space="preserve"><value>遊戲正在執行。建議先儲存城市並關閉遊戲，再繼續開啟地圖。遊戲和檢視器同時執行可能耗盡記憶體，導致當機。</value></data>
+  <data name="StartupGame_Continue" xml:space="preserve"><value>繼續開啟</value></data>
+  <data name="StartupGame_Defer" xml:space="preserve"><value>暫不開啟</value></data>
+  <data name="StartupGame_Waiting" xml:space="preserve"><value>正在等待遊戲關閉。遊戲結束後會自動繼續。</value></data>
+  <data name="StartupGame_OpenNow" xml:space="preserve"><value>立即開啟</value></data>
+  <data name="StartupGame_Cancel" xml:space="preserve"><value>取消</value></data>
+  <data name="MapDisplay_Failed" xml:space="preserve"><value>無法載入地圖。</value></data>
+  <data name="MapDisplay_OutOfMemory" xml:space="preserve"><value>記憶體不足，無法顯示地圖。</value></data>
+  <data name="MapDisplay_MemoryAdvice" xml:space="preserve"><value>遊戲仍在執行、城市存檔較大，或電腦可用記憶體不足，都可能導致地圖載入失敗。請先儲存並結束遊戲，關閉其他占用記憶體的程式，再試一次。</value></data>
   <data name="ThemeEditor_ApplyCurrent" xml:space="preserve"><value>套用至目前主題</value></data>
   <data name="ThemeEditor_CreateBeforeApply" xml:space="preserve"><value>預設主題的變更將儲存為新的個人主題。</value></data>
   <data name="ThemeEditor_CreateAndApply" xml:space="preserve"><value>建立並套用</value></data>

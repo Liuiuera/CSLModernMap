@@ -4770,6 +4770,12 @@ Mapy miast, mapy transportu publicznego i schematy metra.
   <data name="Layers_Refreshing" xml:space="preserve">
     <value>Odświeżanie warstw</value>
   </data>
+  <data name="TransitSettings_InvalidRestored" xml:space="preserve">
+    <value>Nieprawidłowe ustawienia transportu zachowały poprzednie wartości: {0}.</value>
+  </data>
+  <data name="TransitSettings_WriteRecovered" xml:space="preserve">
+    <value>Nie udało się zastosować części ustawień transportu. Przywrócono aktywne ustawienia.</value>
+  </data>
   <data name="InspectorObjectHeading.Text" xml:space="preserve"><value>Wybrany obiekt</value></data>
   <data name="Inspector_Category" xml:space="preserve"><value>Obiekty tego typu</value></data>
   <data name="Inspector_NoObject" xml:space="preserve"><value>Nie wybrano obiektu</value></data>
@@ -4798,6 +4804,16 @@ Mapy miast, mapy transportu publicznego i schematy metra.
   <data name="ObjectInspector_LineFallbackColor" xml:space="preserve"><value>Zastępczy kolor linii</value></data>
   <data name="ObjectInspector_Area" xml:space="preserve"><value>Powierzchnia</value></data>
   <data name="ObjectInspector_Shoreline" xml:space="preserve"><value>Długość linii brzegowej</value></data>
+  <data name="StartupGame_Title" xml:space="preserve"><value>Zalecenie</value></data>
+  <data name="StartupGame_Advice" xml:space="preserve"><value>Gra jest uruchomiona. Zapisz miasto i zamknij grę przed otwarciem mapy. Jednoczesne działanie obu aplikacji może wyczerpać pamięć i spowodować awarię.</value></data>
+  <data name="StartupGame_Continue" xml:space="preserve"><value>Otwórz mimo to</value></data>
+  <data name="StartupGame_Defer" xml:space="preserve"><value>Poczekaj na zamknięcie gry</value></data>
+  <data name="StartupGame_Waiting" xml:space="preserve"><value>Przeglądarka automatycznie wznowi działanie po zamknięciu gry.</value></data>
+  <data name="StartupGame_OpenNow" xml:space="preserve"><value>Otwórz teraz</value></data>
+  <data name="StartupGame_Cancel" xml:space="preserve"><value>Anuluj</value></data>
+  <data name="MapDisplay_Failed" xml:space="preserve"><value>Nie udało się wczytać mapy.</value></data>
+  <data name="MapDisplay_OutOfMemory" xml:space="preserve"><value>Za mało pamięci, aby wyświetlić mapę.</value></data>
+  <data name="MapDisplay_MemoryAdvice" xml:space="preserve"><value>Gra może nadal działać, zapis miasta może być duży lub komputer może mieć mało dostępnej pamięci. Zapisz i zamknij grę, zamknij inne aplikacje zużywające dużo pamięci i spróbuj ponownie.</value></data>
   <data name="ThemeEditor_ApplyCurrent" xml:space="preserve"><value>Zastosuj do bieżącego motywu</value></data>
   <data name="ThemeEditor_CreateBeforeApply" xml:space="preserve"><value>Zmiany w tym motywie predefiniowanym zostaną zapisane jako nowy motyw osobisty.</value></data>
   <data name="ThemeEditor_CreateAndApply" xml:space="preserve"><value>Utwórz i zastosuj</value></data>
