@@ -4819,4 +4819,13 @@ Shaotang Shaoxiancao Codex</value>
   <data name="ThemeEditor_CreateAndApply" xml:space="preserve"><value>Créer et appliquer</value></data>
   <data name="ThemeEditor_InputRestored" xml:space="preserve"><value>Valeur incorrecte pour {0}. Valeur rétablie à {1}.</value></data>
   <data name="ThemeEditor_InputRestoredPrevious" xml:space="preserve"><value>Saisie incorrecte pour {0}. La dernière valeur valide a été rétablie.</value></data>
+  <data name="About_Version" xml:space="preserve"><value>Version {0}</value></data>
+  <data name="About_BuildDate" xml:space="preserve"><value>Compilé le {0:g}</value></data>
+  <data name="About_BuildUnavailable" xml:space="preserve"><value>Date de compilation indisponible</value></data>
+  <data name="About_Description" xml:space="preserve"><value>Consultez les cartes de Cities: Skylines et Cities: Skylines II et exportez des images PNG, des cartes HTML et des plans de transport.</value></data>
+  <data name="About_Credits" xml:space="preserve"><value>Créé par Liuiuera et les contributeurs du projet</value></data>
+  <data name="About_License" xml:space="preserve"><value>Licence libre · GPL-3.0-only</value></data>
+  <data name="About_CheckUpdates" xml:space="preserve"><value>Rechercher des mises à jour</value></data>
+  <data name="About_UpdateHelp" xml:space="preserve"><value>Consultez la page du mod de votre jeu. Après la mise à jour du mod, choisissez « Installer / mettre à jour la visionneuse » dans le jeu.</value></data>
+  <data name="About_ReleaseNotes" xml:space="preserve"><value>Notes de version</value></data>
 </root>

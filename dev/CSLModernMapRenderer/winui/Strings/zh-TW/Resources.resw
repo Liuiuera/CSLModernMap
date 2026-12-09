@@ -4837,4 +4837,13 @@ Esc  取消目前工作</value>
   <data name="ThemeEditor_CreateAndApply" xml:space="preserve"><value>建立並套用</value></data>
   <data name="ThemeEditor_InputRestored" xml:space="preserve"><value>{0}無效，已還原為 {1}。</value></data>
   <data name="ThemeEditor_InputRestoredPrevious" xml:space="preserve"><value>{0}輸入無效，已還原為上次有效值。</value></data>
+  <data name="About_Version" xml:space="preserve"><value>版本 {0}</value></data>
+  <data name="About_BuildDate" xml:space="preserve"><value>建置時間 {0:g}</value></data>
+  <data name="About_BuildUnavailable" xml:space="preserve"><value>無法取得建置時間</value></data>
+  <data name="About_Description" xml:space="preserve"><value>檢視 Cities: Skylines 與 Cities: Skylines II 的城市地圖，匯出 PNG、HTML 地圖與大眾運輸圖。</value></data>
+  <data name="About_Credits" xml:space="preserve"><value>作者：Liuiuera（少糖燒仙草）及專案貢獻者</value></data>
+  <data name="About_License" xml:space="preserve"><value>開放原始碼授權 · GPL-3.0-only</value></data>
+  <data name="About_CheckUpdates" xml:space="preserve"><value>檢查更新</value></data>
+  <data name="About_UpdateHelp" xml:space="preserve"><value>前往對應遊戲的模組頁面查看更新。更新模組後，在遊戲內選擇「安裝／更新檢視器」。</value></data>
+  <data name="About_ReleaseNotes" xml:space="preserve"><value>版本說明</value></data>
 </root>

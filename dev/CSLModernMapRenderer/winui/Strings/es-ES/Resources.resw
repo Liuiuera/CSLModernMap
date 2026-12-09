@@ -4819,4 +4819,13 @@ Mapa de la ciudad, mapa de transporte público y esquema de metro.
   <data name="ThemeEditor_CreateAndApply" xml:space="preserve"><value>Crear y aplicar</value></data>
   <data name="ThemeEditor_InputRestored" xml:space="preserve"><value>Valor no válido para {0}. Se ha restaurado a {1}.</value></data>
   <data name="ThemeEditor_InputRestoredPrevious" xml:space="preserve"><value>Entrada no válida para {0}. Se ha restaurado el último valor válido.</value></data>
+  <data name="About_Version" xml:space="preserve"><value>Versión {0}</value></data>
+  <data name="About_BuildDate" xml:space="preserve"><value>Compilación del {0:g}</value></data>
+  <data name="About_BuildUnavailable" xml:space="preserve"><value>Fecha de compilación no disponible</value></data>
+  <data name="About_Description" xml:space="preserve"><value>Consulta mapas de Cities: Skylines y Cities: Skylines II y exporta imágenes PNG, mapas HTML y planos de transporte.</value></data>
+  <data name="About_Credits" xml:space="preserve"><value>Creado por Liuiuera y los colaboradores del proyecto</value></data>
+  <data name="About_License" xml:space="preserve"><value>Licencia de código abierto · GPL-3.0-only</value></data>
+  <data name="About_CheckUpdates" xml:space="preserve"><value>Buscar actualizaciones</value></data>
+  <data name="About_UpdateHelp" xml:space="preserve"><value>Consulta la página del mod de tu juego. Después de actualizar el mod, selecciona «Instalar / actualizar visor» en el juego.</value></data>
+  <data name="About_ReleaseNotes" xml:space="preserve"><value>Notas de la versión</value></data>
 </root>

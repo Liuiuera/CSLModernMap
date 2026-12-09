@@ -4819,4 +4819,13 @@ Esc  現在のタスクをキャンセル</value>
   <data name="ThemeEditor_CreateAndApply" xml:space="preserve"><value>作成して適用</value></data>
   <data name="ThemeEditor_InputRestored" xml:space="preserve"><value>{0}の値が無効なため、{1}に戻しました。</value></data>
   <data name="ThemeEditor_InputRestoredPrevious" xml:space="preserve"><value>{0}の入力が無効なため、直前の有効な値に戻しました。</value></data>
+  <data name="About_Version" xml:space="preserve"><value>バージョン {0}</value></data>
+  <data name="About_BuildDate" xml:space="preserve"><value>ビルド日時 {0:g}</value></data>
+  <data name="About_BuildUnavailable" xml:space="preserve"><value>ビルド日時を取得できません</value></data>
+  <data name="About_Description" xml:space="preserve"><value>Cities: Skylines と Cities: Skylines II の都市マップを表示し、PNG 画像、HTML マップ、交通路線図を書き出せます。</value></data>
+  <data name="About_Credits" xml:space="preserve"><value>作者：Liuiuera およびプロジェクトへの貢献者</value></data>
+  <data name="About_License" xml:space="preserve"><value>オープンソースライセンス · GPL-3.0-only</value></data>
+  <data name="About_CheckUpdates" xml:space="preserve"><value>更新を確認</value></data>
+  <data name="About_UpdateHelp" xml:space="preserve"><value>お使いのゲームの MOD ページを確認してください。MOD の更新後、ゲーム内の「ビューアーをインストール／更新」を選びます。</value></data>
+  <data name="About_ReleaseNotes" xml:space="preserve"><value>リリースノート</value></data>
 </root>

@@ -4819,4 +4819,13 @@ Esc  현재 작업 취소</value>
   <data name="ThemeEditor_CreateAndApply" xml:space="preserve"><value>만들고 적용</value></data>
   <data name="ThemeEditor_InputRestored" xml:space="preserve"><value>{0} 값이 잘못되어 {1}(으)로 복원했습니다.</value></data>
   <data name="ThemeEditor_InputRestoredPrevious" xml:space="preserve"><value>{0} 입력이 잘못되어 마지막 유효한 값으로 복원했습니다.</value></data>
+  <data name="About_Version" xml:space="preserve"><value>버전 {0}</value></data>
+  <data name="About_BuildDate" xml:space="preserve"><value>빌드 시간 {0:g}</value></data>
+  <data name="About_BuildUnavailable" xml:space="preserve"><value>빌드 시간 정보 없음</value></data>
+  <data name="About_Description" xml:space="preserve"><value>Cities: Skylines와 Cities: Skylines II의 도시 지도를 보고 PNG 이미지, HTML 지도 및 대중교통 노선도를 내보냅니다.</value></data>
+  <data name="About_Credits" xml:space="preserve"><value>제작: Liuiuera 및 프로젝트 기여자</value></data>
+  <data name="About_License" xml:space="preserve"><value>오픈 소스 라이선스 · GPL-3.0-only</value></data>
+  <data name="About_CheckUpdates" xml:space="preserve"><value>업데이트 확인</value></data>
+  <data name="About_UpdateHelp" xml:space="preserve"><value>게임에 맞는 모드 페이지에서 업데이트를 확인하세요. 모드를 업데이트한 후 게임에서 ‘뷰어 설치 / 업데이트’를 선택하세요.</value></data>
+  <data name="About_ReleaseNotes" xml:space="preserve"><value>릴리스 노트</value></data>
 </root>

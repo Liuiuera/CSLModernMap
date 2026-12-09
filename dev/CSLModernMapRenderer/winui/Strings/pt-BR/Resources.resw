@@ -4819,4 +4819,13 @@ Shaotang Shaoxiancao Codex</value>
   <data name="ThemeEditor_CreateAndApply" xml:space="preserve"><value>Criar e aplicar</value></data>
   <data name="ThemeEditor_InputRestored" xml:space="preserve"><value>Valor inválido para {0}. Restaurado para {1}.</value></data>
   <data name="ThemeEditor_InputRestoredPrevious" xml:space="preserve"><value>Entrada inválida para {0}. O último valor válido foi restaurado.</value></data>
+  <data name="About_Version" xml:space="preserve"><value>Versão {0}</value></data>
+  <data name="About_BuildDate" xml:space="preserve"><value>Compilado em {0:g}</value></data>
+  <data name="About_BuildUnavailable" xml:space="preserve"><value>Hora da compilação indisponível</value></data>
+  <data name="About_Description" xml:space="preserve"><value>Veja mapas de cidades do Cities: Skylines e do Cities: Skylines II e exporte imagens PNG, mapas HTML e diagramas de transporte.</value></data>
+  <data name="About_Credits" xml:space="preserve"><value>Criado por Liuiuera e colaboradores do projeto</value></data>
+  <data name="About_License" xml:space="preserve"><value>Licença de código aberto · GPL-3.0-only</value></data>
+  <data name="About_CheckUpdates" xml:space="preserve"><value>Verificar atualizações</value></data>
+  <data name="About_UpdateHelp" xml:space="preserve"><value>Consulte a página do mod do seu jogo. Após atualizar o mod, selecione “Instalar / atualizar visualizador” no jogo.</value></data>
+  <data name="About_ReleaseNotes" xml:space="preserve"><value>Notas da versão</value></data>
 </root>

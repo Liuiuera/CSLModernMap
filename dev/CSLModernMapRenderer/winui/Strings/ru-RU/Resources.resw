@@ -4819,4 +4819,13 @@ Shaotang Shaoxiancao Codex</value>
   <data name="ThemeEditor_CreateAndApply" xml:space="preserve"><value>Создать и применить</value></data>
   <data name="ThemeEditor_InputRestored" xml:space="preserve"><value>Недопустимое значение {0}. Восстановлено значение {1}.</value></data>
   <data name="ThemeEditor_InputRestoredPrevious" xml:space="preserve"><value>Недопустимое значение {0}. Восстановлено последнее допустимое значение.</value></data>
+  <data name="About_Version" xml:space="preserve"><value>Версия {0}</value></data>
+  <data name="About_BuildDate" xml:space="preserve"><value>Время сборки {0:g}</value></data>
+  <data name="About_BuildUnavailable" xml:space="preserve"><value>Время сборки недоступно</value></data>
+  <data name="About_Description" xml:space="preserve"><value>Просматривайте карты городов из Cities: Skylines и Cities: Skylines II и экспортируйте изображения PNG, карты HTML и транспортные схемы.</value></data>
+  <data name="About_Credits" xml:space="preserve"><value>Авторы: Liuiuera и участники проекта</value></data>
+  <data name="About_License" xml:space="preserve"><value>Лицензия открытого ПО · GPL-3.0-only</value></data>
+  <data name="About_CheckUpdates" xml:space="preserve"><value>Проверить обновления</value></data>
+  <data name="About_UpdateHelp" xml:space="preserve"><value>Откройте страницу мода для вашей игры. После обновления мода выберите в игре «Установить / обновить программу просмотра».</value></data>
+  <data name="About_ReleaseNotes" xml:space="preserve"><value>Примечания к версии</value></data>
 </root>

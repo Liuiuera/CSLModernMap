@@ -4894,4 +4894,13 @@ Esc  取消当前任务</value>
   <data name="ThemeEditor_CreateAndApply" xml:space="preserve"><value>创建并应用</value></data>
   <data name="ThemeEditor_InputRestored" xml:space="preserve"><value>{0}无效，已恢复为 {1}。</value></data>
   <data name="ThemeEditor_InputRestoredPrevious" xml:space="preserve"><value>{0}输入无效，已恢复为上次有效值。</value></data>
+  <data name="About_Version" xml:space="preserve"><value>版本 {0}</value></data>
+  <data name="About_BuildDate" xml:space="preserve"><value>构建时间 {0:g}</value></data>
+  <data name="About_BuildUnavailable" xml:space="preserve"><value>构建时间不可用</value></data>
+  <data name="About_Description" xml:space="preserve"><value>查看《城市：天际线》和《城市：天际线 II》的城市地图，导出 PNG、HTML 地图与公共交通图。</value></data>
+  <data name="About_Credits" xml:space="preserve"><value>作者：Liuiuera（少糖烧仙草）及项目贡献者</value></data>
+  <data name="About_License" xml:space="preserve"><value>开源协议 · GPL-3.0-only</value></data>
+  <data name="About_CheckUpdates" xml:space="preserve"><value>检查更新</value></data>
+  <data name="About_UpdateHelp" xml:space="preserve"><value>前往对应游戏的模组页面查看更新。更新模组后，在游戏内选择“安装 / 更新查看器”。</value></data>
+  <data name="About_ReleaseNotes" xml:space="preserve"><value>版本说明</value></data>
 </root>

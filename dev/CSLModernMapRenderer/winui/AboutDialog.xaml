@@ -1,0 +1,49 @@
+<ContentDialog
+    x:Class="CSLModernMapWinUI.AboutDialog"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <ScrollViewer MaxHeight="460" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel MaxWidth="460" Spacing="18">
+            <Border Padding="16" CornerRadius="8" BorderThickness="1"
+                    Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}">
+                <Grid ColumnSpacing="14">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition />
+                    </Grid.ColumnDefinitions>
+                    <Image Source="ms-appx:///Assets/app-icon.png" Width="52" Height="52" VerticalAlignment="Top"/>
+                    <StackPanel Grid.Column="1" Spacing="4">
+                        <TextBlock Text="CSLModernMap" FontSize="23" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                        <TextBlock x:Name="ReleaseVersion" FontWeight="SemiBold" IsTextSelectionEnabled="True" TextWrapping="Wrap"/>
+                        <TextBlock x:Name="BuildDate" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                   IsTextSelectionEnabled="True" TextWrapping="Wrap"/>
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <StackPanel Spacing="4">
+                <TextBlock x:Name="Description" TextWrapping="Wrap"/>
+                <TextBlock x:Name="Credits" TextWrapping="Wrap"/>
+                <HyperlinkButton Padding="0,4" NavigateUri="https://github.com/Liuiuera/CSLModernMap">
+                    <TextBlock Text="github.com/Liuiuera/CSLModernMap" TextWrapping="Wrap"/>
+                </HyperlinkButton>
+                <HyperlinkButton x:Name="LicenseLink" Padding="0,4"
+                                 NavigateUri="https://github.com/Liuiuera/CSLModernMap/blob/main/LICENSE"/>
+            </StackPanel>
+
+            <StackPanel Spacing="4">
+                <TextBlock x:Name="UpdateHeading" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                <TextBlock x:Name="UpdateHelp" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap"/>
+                <HyperlinkButton Content="Steam Workshop (Cities: Skylines)" Padding="0,4"
+                                 NavigateUri="https://steamcommunity.com/sharedfiles/filedetails/?id=3781187198"/>
+                <HyperlinkButton Content="Paradox Mods (Cities: Skylines II)" Padding="0,4"
+                                 NavigateUri="https://mods.paradoxplaza.com/mods/159550/Windows"/>
+            </StackPanel>
+
+            <Expander x:Name="ReleaseNotes" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
+                <TextBlock x:Name="NotesText" TextWrapping="Wrap" IsTextSelectionEnabled="True"/>
+            </Expander>
+        </StackPanel>
+    </ScrollViewer>
+</ContentDialog>

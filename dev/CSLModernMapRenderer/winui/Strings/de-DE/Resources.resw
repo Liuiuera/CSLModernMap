@@ -4819,4 +4819,13 @@ Stadtkarten, ÖPNV-Karten und Metropläne.
   <data name="ThemeEditor_CreateAndApply" xml:space="preserve"><value>Erstellen und anwenden</value></data>
   <data name="ThemeEditor_InputRestored" xml:space="preserve"><value>Ungültiger Wert für {0}. Auf {1} zurückgesetzt.</value></data>
   <data name="ThemeEditor_InputRestoredPrevious" xml:space="preserve"><value>Ungültige Eingabe für {0}. Der letzte gültige Wert wurde wiederhergestellt.</value></data>
+  <data name="About_Version" xml:space="preserve"><value>Version {0}</value></data>
+  <data name="About_BuildDate" xml:space="preserve"><value>Erstellt am {0:g}</value></data>
+  <data name="About_BuildUnavailable" xml:space="preserve"><value>Erstellungszeit nicht verfügbar</value></data>
+  <data name="About_Description" xml:space="preserve"><value>Zeige Stadtpläne aus Cities: Skylines und Cities: Skylines II an und exportiere PNG-Bilder, HTML-Karten und Linienpläne.</value></data>
+  <data name="About_Credits" xml:space="preserve"><value>Entwickelt von Liuiuera und den Mitwirkenden am Projekt</value></data>
+  <data name="About_License" xml:space="preserve"><value>Open-Source-Lizenz · GPL-3.0-only</value></data>
+  <data name="About_CheckUpdates" xml:space="preserve"><value>Nach Updates suchen</value></data>
+  <data name="About_UpdateHelp" xml:space="preserve"><value>Öffne die Mod-Seite deines Spiels. Wähle nach dem Mod-Update im Spiel „Kartenanzeige installieren / aktualisieren“.</value></data>
+  <data name="About_ReleaseNotes" xml:space="preserve"><value>Versionshinweise</value></data>
 </root>
