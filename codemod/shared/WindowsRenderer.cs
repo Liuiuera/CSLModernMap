@@ -97,9 +97,18 @@ namespace CSLModernMap
         internal static bool SupportsExport(string productVersion, Version minimumVersion)
         {
             // Store packaging can raise FileVersion and the package identity independently of the app release.
+            if (string.IsNullOrEmpty(productVersion)) return false;
             int suffix = productVersion.IndexOfAny(new[] { 'f', '+' });
-            var release = new Version(suffix < 0 ? productVersion : productVersion.Substring(0, suffix));
-            return new Version(release.Major, release.Minor, release.Build, Math.Max(release.Revision, 0)) >= minimumVersion;
+            try
+            {
+                var release = new Version(suffix < 0 ? productVersion : productVersion.Substring(0, suffix));
+                return release.Build >= 0 &&
+                    new Version(release.Major, release.Minor, release.Build, Math.Max(release.Revision, 0)) >= minimumVersion;
+            }
+            catch (Exception error) when (error is ArgumentException || error is FormatException || error is OverflowException)
+            {
+                return false;
+            }
         }
 
         [DllImport("kernel32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
