@@ -1,6 +1,7 @@
 // 初始化 MapLibre 预览器并处理地图交互命令。
 import { i18n, setLanguage } from './i18n';
-import maplibregl, { type ExpressionSpecification, type Map as MapLibreMap, type Marker } from 'maplibre-gl';
+import * as maplibregl from 'maplibre-gl';
+import { type ExpressionSpecification, type Map as MapLibreMap, type Marker } from 'maplibre-gl';
 import './style.css';
 import {candidate_points, group_candidates, obstacle_score, placement_reason, rank_candidates,
   type Point, type Box, type Candidate, type Placed} from './transit-badge-layout.js';
@@ -165,6 +166,8 @@ function dismissHint(): void {
   }, HINT_FADE_MS);
 }
 const selection = document.querySelector<HTMLDivElement>('#selection')!;
+type PaintProperty = Parameters<MapLibreMap['setPaintProperty']>[1];
+
 const sourceIds: Record<string, string> = { roads: 'roads',
   buildings: 'buildings', builtArea: 'built-area', forest: 'forest', landUse: 'land-use',
   water: 'water', railway: 'railway', transit: 'transit', stations: 'stations', traffic: 'traffic',
@@ -1284,7 +1287,7 @@ function updateAreaSurfacePaint(kind: 'district' | 'zone') {
 
 function applyBaseColors(previous?: FullTheme): void {
   const changed = (key: string) => !previous || JSON.stringify(previous[key]) !== JSON.stringify(currentTheme![key]);
-  const set = (id: string, prop: string, value: any) => {
+  const set = (id: string, prop: PaintProperty, value: any) => {
     if (map.getLayer(id) && value !== undefined) map.setPaintProperty(id, prop, value);
   };
   if (!previous || previous.road.background !== currentTheme!.road.background)
@@ -1356,7 +1359,7 @@ function applyArtworkTheme(theme: FullTheme, entering = false): boolean {
 
 function applyTheme(theme: FullTheme): void {
   currentTheme = theme; applyBaseColors();
-  const set = (id: string, prop: string, value: any) => { if (map.getLayer(id) && value !== undefined) map.setPaintProperty(id, prop, value); };
+  const set = (id: string, prop: PaintProperty, value: any) => { if (map.getLayer(id) && value !== undefined) map.setPaintProperty(id, prop, value); };
   const filter = (id: string, value: any) => { if (map.getLayer(id)) map.setFilter(id, value); };
   for (const layer of roadLayers) {
     filter(layer.id, roadFilter(layer));
@@ -1462,7 +1465,7 @@ function applyContextStyling(): void {
   const transitLayerVisible = (key: string, fallback = true): boolean =>
     transitLayers[key] == null ? fallback : transitLayers[key] !== false;
   builtSurfaceLayer?.setFade(fade);
-  const set = (id: string, prop: string, value: any) => {
+  const set = (id: string, prop: PaintProperty, value: any) => {
     if (map.getLayer(id)) {
       const geometry = groups.building.includes(id) || id.startsWith('railway-') || groups.road.includes(id);
       const paint = replay && geometry && prop.endsWith('-opacity')

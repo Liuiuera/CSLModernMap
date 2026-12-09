@@ -1,4 +1,4 @@
-import maplibregl from 'maplibre-gl';
+import * as maplibregl from 'maplibre-gl';
 import type {JumpToOptions, Map as MapLibreMap} from 'maplibre-gl';
 import {i18n} from '../i18n';
 import {controlIcon, setButtonContent, type ControlIcon} from '../control-icons';
