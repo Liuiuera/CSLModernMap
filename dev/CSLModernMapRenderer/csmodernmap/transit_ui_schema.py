@@ -59,12 +59,16 @@ STYLE_FIELDS = {'line_width': 'transport.width',
  'line_label_interval': 'transport.label.interval'}
 
 
+def _is_editable_option(key, value):
+    if isinstance(value, dict):
+        return key in {"schematic_options", "layers"}
+    return key not in RESERVED and isinstance(value, (str, int, float))
+
+
 def option_schema(options):
     result = {}
     for key, value in options.items():
-        if key in RESERVED or not isinstance(value, (str, int, float, bool, dict)):
-            continue
-        if isinstance(value, dict) and key not in {"schematic_options", "layers"}:
+        if not _is_editable_option(key, value):
             continue
         label = tr(LABELS[key]) if key in LABELS else FALLBACK_LABELS.get(key, tr("gui.transit.ann." + key[4:]) if key.startswith("ann_") else key.replace("_", " "))
         result[key] = {"label": label, "value": value,
@@ -76,12 +80,11 @@ def option_schema(options):
 
 
 def validate_option(options, key, value):
-    schema = option_schema(options)
-    if key not in schema:
+    old = options.get(key)
+    if not _is_editable_option(key, old):
         raise ValueError(f"unknown transit option: {key}")
     if key in CHOICES and value not in CHOICES[key]:
         raise ValueError(f"invalid transit option: {key}")
-    old = options[key]
     if isinstance(old, bool):
         if not isinstance(value, bool):
             raise ValueError(f"{key} needs a boolean")

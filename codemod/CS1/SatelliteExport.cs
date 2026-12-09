@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.IO;
 using AlgernonCommons.Translation;
 using ColossalFramework;
+using CSLModernMap.Export;
 using CSLModernMap.Exporter;
 using UnityEngine;
 
@@ -14,7 +15,6 @@ namespace CSLModernMap.UI
     {
         private const int Size = 4096;
         private const int WarmupFrames = 8;
-        private const float HalfWorld = 8640f;
         private static Operation current;
         private static IEnumerator running;
         private static ExportTaskRunner host;
@@ -157,7 +157,7 @@ namespace CSLModernMap.UI
                 }
                 finally { ((IDisposable)mapCapture).Dispose(); }
 
-                IEnumerator images = CaptureImages();
+                IEnumerator images = CaptureImages(mapExporter.CapturedSnapshot.MapTileGrid);
                 try
                 {
                     while (true)
@@ -199,8 +199,10 @@ namespace CSLModernMap.UI
                 Finished = true;
             }
 
-            private IEnumerator CaptureImages()
+            private IEnumerator CaptureImages(XMLMapTileGrid tiles)
             {
+                if (tiles == null)
+                    throw new InvalidDataException("Satellite image omitted: map tile layout is unavailable");
                 if (SystemInfo.maxTextureSize < Size)
                     throw new NotSupportedException(Size + " capture exceeds GPU maxTextureSize=" + SystemInfo.maxTextureSize);
 
@@ -260,7 +262,7 @@ namespace CSLModernMap.UI
                     CaptureLayer layer = captureLayers[layerIndex];
                     for (int effect = 0; effect < effects.Count; effect++) effects[effect].enabled = false;
                     ExportStages.Report(progress, 30 + layerIndex * 40 / captureLayers.Count, "EXPORT_PROGRESS_SATELLITE_CAPTURE");
-                    ApplyLayer(layer, minHeight, maxHeight);
+                    ApplyLayer(layer, minHeight, maxHeight, tiles);
                     Matrix4x4 requested = camera.projectionMatrix;
                     IEnumerator capture = CaptureSample(layer.Name, layer.Alpha, requested, camera.cullingMask, 30 + (layerIndex + 1) * 40 / captureLayers.Count - 1);
                     try { while (capture.MoveNext()) yield return capture.Current; }
@@ -271,7 +273,7 @@ namespace CSLModernMap.UI
                 }
             }
 
-            private void ApplyLayer(CaptureLayer layer, float minHeight, float maxHeight)
+            private void ApplyLayer(CaptureLayer layer, float minHeight, float maxHeight, XMLMapTileGrid tiles)
             {
                 camera.ResetProjectionMatrix();
                 camera.renderingPath = RenderingPath.DeferredLighting;
@@ -280,17 +282,18 @@ namespace CSLModernMap.UI
                 camera.cullingMask = layer.WaterOnly ? 1 << waterLayer : layer.HideWater ? cullingMask & ~(1 << waterLayer) : cullingMask;
                 camera.depthTextureMode = depthTextureMode;
                 Singleton<TerrainManager>.instance.TransparentWater = transparentWater;
-                float altitude = maxHeight + HalfWorld + 64f;
-                camera.transform.position = new Vector3(0f, altitude, 0f);
+                float halfWorld = tiles.WorldSize / 2;
+                float altitude = maxHeight + halfWorld + 64f;
+                camera.transform.position = new Vector3(tiles.OriginX + halfWorld, altitude, tiles.OriginZ + halfWorld);
                 camera.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
                 // Keep deferred lighting: Unity's native orthographic flag switches to Forward.
                 camera.orthographic = false;
-                camera.orthographicSize = HalfWorld;
+                camera.orthographicSize = halfWorld;
                 camera.fieldOfView = 90f;
                 camera.nearClipPlane = 1f;
                 camera.farClipPlane = altitude - minHeight + 1024f;
                 Singleton<RenderManager>.instance.CameraHeight = altitude - minHeight;
-                camera.projectionMatrix = Matrix4x4.Ortho(-HalfWorld, HalfWorld, -HalfWorld, HalfWorld,
+                camera.projectionMatrix = Matrix4x4.Ortho(-halfWorld, halfWorld, -halfWorld, halfWorld,
                     camera.nearClipPlane, camera.farClipPlane);
             }
 

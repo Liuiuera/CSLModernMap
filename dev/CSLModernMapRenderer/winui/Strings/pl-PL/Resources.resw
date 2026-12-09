@@ -3428,7 +3428,7 @@ Mapy miast, mapy transportu publicznego i schematy metra.
     <comment>ThemeEditorDialog.Fields.cs:82</comment>
   </data>
   <data name="ThemeEditorDialog_Fields_PageDescription_7245F659EA" xml:space="preserve">
-    <value>Zapis zmian ustawienia wstępnego tworzy motyw osobisty; zapis motywu osobistego aktualizuje go. Eksport zapisuje osobny plik YAML.</value>
+    <value>Zmiany motywu są zapisywane automatycznie. Edycja wbudowanego motywu tworzy motyw osobisty. Bieżący motyw można wyeksportować do pliku YAML.</value>
     <comment>ThemeEditorDialog.Fields.cs:85</comment>
   </data>
   <data name="ThemeEditorDialog_Fields_PageDescription_8714276423" xml:space="preserve">
@@ -4485,7 +4485,12 @@ Mapy miast, mapy transportu publicznego i schematy metra.
   <data name="ThemeUpdate_Off" xml:space="preserve"><value>Wyłączone</value></data>
   <data name="ThemeUpdate_Custom" xml:space="preserve"><value>Własne ustawienia</value></data>
   <data name="SatelliteGuidance_Title" xml:space="preserve"><value>Zalecenia wyświetlania mapy satelitarnej</value></data>
-  <data name="SatelliteGuidance_Body" xml:space="preserve"><value>Motyw Satelita ciepły wyróżnia drogi, ikony i tekst.</value></data>
+  <data name="SatelliteGuidance_Body" xml:space="preserve"><value>Włączenie zdjęć satelitarnych wyłącza warstwę terenu. Motyw Satelita ciepły wyróżnia drogi, ikony i tekst.</value></data>
+  <data name="SatelliteGuidance_ExitTitle" xml:space="preserve"><value>Wyłączyć zdjęcia satelitarne?</value></data>
+  <data name="SatelliteGuidance_ExitBody" xml:space="preserve"><value>Czy przywrócić warstwy i motyw zmienione automatycznie po włączeniu zdjęć? Ręczne zmiany zostaną zachowane.</value></data>
+  <data name="SatelliteGuidance_ExitThemeBody" xml:space="preserve"><value>Zdjęcia satelitarne zostaną wyłączone, a wybrany motyw zostanie zastosowany. Czy przywrócić warstwy zmienione automatycznie po włączeniu zdjęć? Ręczne zmiany warstw zostaną zachowane.</value></data>
+  <data name="SatelliteGuidance_RestoreLayers" xml:space="preserve"><value>Przywróć poprzednie warstwy</value></data>
+  <data name="SatelliteGuidance_KeepLayers" xml:space="preserve"><value>Zachowaj obecne warstwy</value></data>
   <data name="SatelliteGuidance_Apply" xml:space="preserve"><value>Zastosuj zalecane ustawienia</value></data>
   <data name="SatelliteGuidance_Keep" xml:space="preserve"><value>Zachowaj bieżące ustawienia</value></data>
   <data name="SatelliteGuidance_Unavailable" xml:space="preserve"><value>Ta mapa nie zawiera zdjęć satelitarnych</value></data>
@@ -4640,7 +4645,7 @@ Mapy miast, mapy transportu publicznego i schematy metra.
   <data name="ExportChoice_EditHelp" xml:space="preserve"><value>Dostosuj mapę w szkicu, a następnie ją wyeksportuj.</value></data>
   <data name="Workflow_Remember" xml:space="preserve"><value>Zapamiętaj mój wybór</value></data>
   <data name="Workflow_Reset" xml:space="preserve"><value>Zresetuj wybór edytora motywów i sposobu eksportu</value></data>
-  <data name="Export_DraftSettingsHelp" xml:space="preserve"><value>Otwórz szkic, aby dostosować obszar, obrót, rozmiar elementów lub gęstość ikon i sprawdzić wynik.</value></data>
+  <data name="Export_DraftSettingsHelp" xml:space="preserve"><value>Zasięg, obrót i rozmiar elementów można zmienić na stronie szkicu.</value></data>
   <data name="Export_GoToDraft" xml:space="preserve"><value>Przejdź do szkicu</value></data>
   <data name="MetroSettings_WaterSmoothing" xml:space="preserve"><value>Wygładzanie linii brzegowej</value></data>
   <data name="MetroSettings_WaterSmoothingHelp" xml:space="preserve"><value>Wyższe wartości zmniejszają szczegółowość linii brzegowej i łagodzą zakręty. 0 wyłącza wstępne wygładzanie; wartość domyślna to 8. Wąskie rzeki i wyspy mogą ograniczyć zastosowaną siłę.</value></data>
@@ -4689,20 +4694,24 @@ Mapy miast, mapy transportu publicznego i schematy metra.
   <data name="PoiDirect_ImageSearch" xml:space="preserve"><value>Szukaj nazw obrazów lub plików</value></data>
   <data name="PoiDirect_NoImage" xml:space="preserve"><value>Bez ikony</value></data>
   <data name="PoiDirect_Count" xml:space="preserve"><value>{0} elementów, {1} niezapisanych zmian</value></data>
-  <data name="BuildingCategory_Help" xml:space="preserve"><value>Wybierz Kolory kategorii, aby zastosować te ustawienia. Włącz Zastąp kolor dla wszystkich budynków kategorii; wyłącz, aby przywrócić automatyczne kolory POI. Nieznane zastosowania pozostają niesklasyfikowane.</value></data>
+  <data name="BuildingCategory_Help" xml:space="preserve"><value>Wybierz „Własne kolory kategorii”, a następnie włącz „Ustaw kolor kategorii” dla wybranych kategorii.</value></data>
+  <data name="BuildingCategory_Basis" xml:space="preserve"><value>Kategorie wynikają z zasobów i typów usług wyeksportowanych z gry. Powiązane budynki podrzędne dziedziczą kategorię budynku głównego.</value></data>
+  <data name="BuildingCategory_Priority" xml:space="preserve"><value>Kolejność kolorów: kolor własny → automatyczny kolor POI → kolor zapasowy.</value></data>
   <data name="Satellite_LayerTitle" xml:space="preserve"><value>Zdjęcia satelitarne</value></data>
   <data name="Satellite_Composing" xml:space="preserve"><value>Łączenie zdjęć satelitarnych…</value></data>
   <data name="PreviewQuality_OutsideLabel" xml:space="preserve"><value>Pokaż teren wokół miasta (rozszerzone mapy)</value></data>
   <data name="PreviewQuality_OutsideHint" xml:space="preserve"><value>Ta mapa zawiera teren wokół miasta. Włącz go, aby zobaczyć obszar poza granicami miasta lub jeśli używasz moda rozszerzającego mapę.</value></data>
   <data name="PreviewQuality_OutsideMemory" xml:space="preserve"><value>Wyświetlanie terenu wokół miasta zwiększa zużycie pamięci.</value></data>
   <data name="PreviewQuality_OutsideEnable" xml:space="preserve"><value>Włącz teren wokół miasta</value></data>
-  <data name="PreviewQuality_Title" xml:space="preserve"><value>Jakość podglądu</value></data>
+  <data name="PreviewQuality_Title" xml:space="preserve"><value>Ustawienia podglądu</value></data>
+  <data name="PreviewQuality_PresetLabel" xml:space="preserve"><value>Profil jakości</value></data>
+  <data name="PreviewQuality_Applying" xml:space="preserve"><value>Stosowanie…</value></data>
   <data name="PreviewQuality_Preset" xml:space="preserve"><value>Jakość podglądu</value></data>
   <data name="PreviewQuality_Smooth" xml:space="preserve"><value>Płynny</value></data>
   <data name="PreviewQuality_Standard" xml:space="preserve"><value>Standardowy</value></data>
   <data name="PreviewQuality_Fine" xml:space="preserve"><value>Szczegółowy</value></data>
   <data name="PreviewQuality_Custom" xml:space="preserve"><value>Niestandardowe</value></data>
-  <data name="PreviewQuality_Open" xml:space="preserve"><value>Ustawienia jakości…</value></data>
+  <data name="PreviewQuality_Open" xml:space="preserve"><value>Ustawienia podglądu…</value></data>
   <data name="PreviewQuality_Clarity" xml:space="preserve"><value>Ostrość</value></data>
   <data name="PreviewQuality_ClarityHelp" xml:space="preserve"><value>Rozdzielczość wyświetlanej mapy. Wyższa rozdzielczość daje ostrzejszy obraz, ale wymaga więcej mocy obliczeniowej.</value></data>
   <data name="PreviewQuality_Scale75" xml:space="preserve"><value>Płynny</value></data>
@@ -4718,7 +4727,7 @@ Mapy miast, mapy transportu publicznego i schematy metra.
   <data name="PreviewQuality_PolygonsFine" xml:space="preserve"><value>Szczegółowy</value></data>
   <data name="PreviewQuality_Details" xml:space="preserve"><value>Dostosuj osobno</value></data>
   <data name="PreviewQuality_Samples" xml:space="preserve"><value>Porównaj</value></data>
-  <data name="PreviewQuality_Scope" xml:space="preserve"><value>Dotyczy tylko podglądu. Nie wpływa na wynik eksportu.</value></data>
+  <data name="PreviewQuality_Scope" xml:space="preserve"><value>Ustawienia jakości dotyczą tylko podglądu mapy w aplikacji.</value></data>
   <data name="PreviewQuality_Apply" xml:space="preserve"><value>Zastosuj</value></data>
   <data name="PreviewQuality_Applied" xml:space="preserve"><value>Zastosowano</value></data>
   <data name="PreviewQuality_Saved" xml:space="preserve"><value>Zapisano</value></data>
@@ -4747,4 +4756,52 @@ Mapy miast, mapy transportu publicznego i schematy metra.
   <data name="OpenRecentExport_NoMaps" xml:space="preserve"><value>Nie znaleziono eksportów CMM.</value></data>
   <data name="OpenRecentExportHelp.Text" xml:space="preserve"><value>Mapa nie otworzyła się automatycznie? Wróć do gry i wybierz ponownie Eksportuj i otwórz lub wybierz tutaj wyeksportowany plik.</value></data>
   <data name="OpenRecentExportFile.Content" xml:space="preserve"><value>Wybierz wyeksportowany plik</value></data>
+  <data name="Poi_PlaceDisplay" xml:space="preserve"><value>Wyświetlanie miejsc</value></data>
+  <data name="Poi_TransitMergeDistance" xml:space="preserve"><value>Odległość scalania punktów transportu (m)</value></data>
+  <data name="Poi_StationCircleDistance" xml:space="preserve"><value>Odległość scalania kół przystanków (m)</value></data>
+  <data name="Poi_DistanceFilter" xml:space="preserve"><value>Pokaż jedną ikonę dla pobliskich miejsc tego samego typu</value></data>
+  <data name="Poi_FilterRadius" xml:space="preserve"><value>Promień filtrowania (m)</value></data>
+  <data name="Poi_PreviewScope" xml:space="preserve"><value>Dotyczy podglądu interaktywnego, podglądu obrazu w trybie zgodności i map HTML dla tego widoku. Wyświetlanie miejsc w PNG ustawia się w oknie eksportu.</value></data>
+  <data name="Poi_PngScope" xml:space="preserve"><value>Ustawienia eksportu PNG w tym widoku i ustawienia początkowe nowych szkiców.</value></data>
+  <data name="Poi_DraftScope" xml:space="preserve"><value>Zastosuj zmiany, aby przeliczyć układ tego szkicu.</value></data>
+  <data name="Layers_WaitingToRefresh" xml:space="preserve">
+    <value>Oczekiwanie na odświeżenie warstw</value>
+  </data>
+  <data name="Layers_Refreshing" xml:space="preserve">
+    <value>Odświeżanie warstw</value>
+  </data>
+  <data name="TransitSettings_InvalidRestored" xml:space="preserve">
+    <value>Nieprawidłowe ustawienia transportu zachowały poprzednie wartości: {0}.</value>
+  </data>
+  <data name="TransitSettings_WriteRecovered" xml:space="preserve">
+    <value>Nie udało się zastosować części ustawień transportu. Przywrócono aktywne ustawienia.</value>
+  </data>
+  <data name="InspectorObjectHeading.Text" xml:space="preserve"><value>Wybrany obiekt</value></data>
+  <data name="Inspector_Category" xml:space="preserve"><value>Obiekty tego typu</value></data>
+  <data name="Inspector_NoObject" xml:space="preserve"><value>Nie wybrano obiektu</value></data>
+  <data name="Inspector_NoCategory" xml:space="preserve"><value>Nie wybrano kategorii</value></data>
+  <data name="Inspector_PersonalTheme" xml:space="preserve"><value>Motyw osobisty</value></data>
+  <data name="Inspector_CityDraft" xml:space="preserve"><value>Szkic miasta</value></data>
+  <data name="Inspector_TransitDraft" xml:space="preserve"><value>Szkic transportu</value></data>
+  <data name="BuildingInspector_CategoryStyle" xml:space="preserve"><value>Bieżąca kategoria · {0}</value></data>
+  <data name="BuildingInspector_GlobalStyle" xml:space="preserve"><value>Styl budynków (globalny)</value></data>
+  <data name="InspectorEmptyHint.Text" xml:space="preserve"><value>Wybierz na mapie budynek, drogę lub przystanek.</value></data>
+  <data name="InspectorOpenThemeLabel.Text" xml:space="preserve"><value>Otwórz edytor motywów…</value></data>
+  <data name="BuildingInspector_Outline" xml:space="preserve"><value>Obrys budynków (globalny)</value></data>
+  <data name="BuildingInspector_More" xml:space="preserve"><value>Więcej ustawień budynków…</value></data>
+  <data name="ObjectInspector_Style" xml:space="preserve"><value>Styl: {0}</value></data>
+  <data name="ObjectInspector_TrackStyle" xml:space="preserve"><value>Styl torów: {0}</value></data>
+  <data name="ObjectInspector_LineStyle" xml:space="preserve"><value>Styl linii: {0}</value></data>
+  <data name="ObjectInspector_StationStyle" xml:space="preserve"><value>Styl przystanków</value></data>
+  <data name="ObjectInspector_MoreRoad" xml:space="preserve"><value>Więcej ustawień dróg…</value></data>
+  <data name="ObjectInspector_MoreTrack" xml:space="preserve"><value>Więcej ustawień torów…</value></data>
+  <data name="ObjectInspector_MoreLine" xml:space="preserve"><value>Więcej ustawień linii…</value></data>
+  <data name="ObjectInspector_MoreStation" xml:space="preserve"><value>Więcej ustawień przystanków…</value></data>
+  <data name="ObjectInspector_MorePoi" xml:space="preserve"><value>Więcej ustawień miejsc…</value></data>
+  <data name="ObjectInspector_MoreWater" xml:space="preserve"><value>Więcej ustawień wód…</value></data>
+  <data name="ObjectInspector_MoreDistrict" xml:space="preserve"><value>Więcej ustawień dzielnic…</value></data>
+  <data name="ObjectInspector_MoreZone" xml:space="preserve"><value>Więcej ustawień stref funkcjonalnych…</value></data>
+  <data name="ObjectInspector_LineFallbackColor" xml:space="preserve"><value>Zastępczy kolor linii</value></data>
+  <data name="ObjectInspector_Area" xml:space="preserve"><value>Powierzchnia</value></data>
+  <data name="ObjectInspector_Shoreline" xml:space="preserve"><value>Długość linii brzegowej</value></data>
 </root>

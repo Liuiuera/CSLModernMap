@@ -19,6 +19,10 @@ namespace CSLModernMap.UI
 {
     internal static class ExportActions
     {
+        // The released 6.7.3f1 viewer reported a text-encoding error on the ZIP format.
+        // The 6.7.4 viewer reads cmm1.1 archives, including maps without satellite data.
+        private static readonly Version Cmm11MinimumRendererVersion = new Version(6, 7, 4, 0);
+
         private static void LogExportFailure(Exception error)
         {
             Assembly mod = typeof(ExportActions).Assembly;
@@ -194,14 +198,16 @@ namespace CSLModernMap.UI
             }
         }
 
-        public static void InstallRenderer()
+        public static void InstallRenderer() => InstallRenderer("");
+
+        private static void InstallRenderer(string saved)
         {
             try
             {
                 StartViewerInstaller();
-                SetStatusNeutral(Translations.Translate("VIEWER_INSTALL_HINT"));
+                SetStatusNeutral(saved + Translations.Translate("VIEWER_INSTALL_HINT"));
             }
-            catch (Exception error) { SetStatus(error.Message, true); }
+            catch (Exception error) { SetStatus(saved + error.Message, true); }
         }
 
         private static void StartViewerInstaller()
@@ -216,7 +222,8 @@ namespace CSLModernMap.UI
 
         public static void OpenRenderer()
         {
-            if (!_isExporting) OpenViewer(_rendererRetryMapPath);
+            if (!_isExporting)
+                OpenViewer(_rendererRetryMapPath, _rendererRetryMapPath == null ? null : MinimumRendererVersion(_lastExport));
         }
 
         public static void OpenMacApplications() { OpenFolder("/Applications"); }
@@ -263,7 +270,7 @@ namespace CSLModernMap.UI
             {
                 if (!SameCity()) return;
                 string warning = null;
-                if (!status.HasValue || status == PackageStatus.Missing)
+                if (openViewer && (!status.HasValue || status == PackageStatus.Missing))
                 {
                     warning = Translations.Translate("VIEWER_EXPORT_WARNING");
                     if (!status.HasValue) warning += "\n" + _rendererStatusMessage;
@@ -290,6 +297,12 @@ namespace CSLModernMap.UI
 
                 if (!ShowChoice("VIEWER_INSTALL_UPDATE", "VIEWER_INSTALL_DONE", "YES", Recheck, "NO", Recheck))
                     Recheck();
+            }
+
+            if (!openViewer)
+            {
+                ContinueExport(null);
+                return;
             }
 
             PackageStatus? installed = RefreshRendererStatus();
@@ -370,7 +383,8 @@ namespace CSLModernMap.UI
                     message += "\n" + summary.Path + ExportWarningText();
                     if (viewerWarning == null) SetStatus(message, false);
                     else SetStatusNeutral(message);
-                    if (openViewer && viewerWarning == null) OpenViewer(summary.Path);
+                    if (openViewer && viewerWarning == null)
+                        OpenViewer(summary.Path, MinimumRendererVersion(summary));
                 };
                 if (withSatellite)
                     SatelliteExport.Begin(exporter.TargetDirectory, onCompleted, ReportExportProgress);
@@ -423,7 +437,11 @@ namespace CSLModernMap.UI
             return status;
         }
 
-        private static void OpenViewer(string mapPath)
+        private static Version MinimumRendererVersion(ExportSummary summary) =>
+            Application.platform == RuntimePlatform.WindowsPlayer && summary.SchemaVersion == "cmm1.1"
+                ? Cmm11MinimumRendererVersion : null;
+
+        private static void OpenViewer(string mapPath, Version minimumVersion)
         {
             string key = mapPath ?? string.Empty;
             if (_openingViewerPath == key) return;
@@ -439,11 +457,12 @@ namespace CSLModernMap.UI
                 ThreadPool.QueueUserWorkItem(delegate
                 {
                     bool opened = false;
+                    bool needsFormatUpdate = false;
                     Exception failure = null;
                     try
                     {
                         opened = mac ? OpenMacViewer(directory, mapPath)
-                            : new WindowsRenderer(directory).Open(mapPath);
+                            : new WindowsRenderer(directory).Open(mapPath, minimumVersion, out needsFormatUpdate);
                     }
                     catch (Exception error) { failure = error; }
 
@@ -455,6 +474,13 @@ namespace CSLModernMap.UI
                         {
                             AlgernonCommons.Logging.Error("[renderer]", failure.ToString());
                             SetStatus(saved + Translations.Translate("VIEWER_OPEN_FAILED") + "\n" + failure.Message + ExportWarningText(), true);
+                        }
+                        else if (needsFormatUpdate)
+                        {
+                            string warning = Translations.Translate("VIEWER_FORMAT_UPDATE_REQUIRED");
+                            SetStatusNeutral(warning + "\n" + mapPath + ExportWarningText());
+                            ShowChoice("VIEWER_INSTALL_UPDATE", "VIEWER_FORMAT_UPDATE_REQUIRED", "VIEWER_INSTALL_UPDATE",
+                                () => InstallRenderer(warning + "\n" + mapPath + "\n"), "VIEWER_UPDATE_LATER", null);
                         }
                         else if (!opened)
                             SetStatusNeutral(saved + Translations.Translate(mapPath == null ? "RENDERER_NOT_INSTALLED" : "VIEWER_EXPORT_WARNING") + ExportWarningText());

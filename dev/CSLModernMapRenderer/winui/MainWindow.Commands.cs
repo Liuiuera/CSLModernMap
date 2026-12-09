@@ -116,7 +116,7 @@ public sealed partial class MainWindow
         {
             var isSimplified = Ribbon.DisplayMode == RibbonDisplayMode.Simplified;
             WorkspaceModeButton.Content = UiLanguage.Text(isSimplified ? "Ribbon_Simplified" : "Ribbon_Classic");
-            _settingsOpen = _inspectorOpen = !isSimplified;
+            _settingsOpen = !isSimplified;
             UpdateScaleAndLayout();
         }
         Ribbon.RegisterPropertyChangedCallback(Ribbon.DisplayModeProperty, (_, _) => UpdateMode());
@@ -290,11 +290,13 @@ public sealed partial class MainWindow
         var expectedContext = _context;
         JsonElement? draftState = null;
         var editor = _artworkEditor;
+        if (!fromDraft && _themeEditor is { } standalone && !await standalone.FlushForExportAsync()) return;
         if (fromDraft)
         {
             if (_themeGalleries is { } galleries) await galleries.PendingSelection;
             if (!_cityArtwork || editor != _artworkEditor) return;
             if (editor is not null && !await editor.FlushForExportAsync()) return;
+            if (_artworkConfig is not null) await UpdateArtworkConfigurationAsync();
             await _artworkWriteTail;
             var state = await _engine.RequestAsync("getCityArtworkState", new { documentEpoch = _engineDocumentEpoch });
             if (!state.GetProperty("active").GetBoolean()) return;
@@ -313,14 +315,27 @@ public sealed partial class MainWindow
             profile = JsonSerializer.SerializeToElement(sourceExport);
         }
         var window = _exportWindow = new ExportWindow(_engine, profile, regionOverride, format,
-            owner: this, editMapSettings: ShowMapPoiSettingsAsync, appearancePalettes: _appearancePalettes,
-            settingsChanged: ApplyEditorChangesAsync, rotationChanged: async () =>
+            owner: this, appearancePalettes: _appearancePalettes,
+            rotationChanged: async () =>
             {
                 await RefreshSnapshotAsync();
                 if (_compatibilityPreview) QueueCompatibilityPreview();
             },
             exportRmp: rmp ? _rmpView!.ExportFileAsync : null, quickPng: quickPng && !fromDraft,
-            draftState: draftState);
+            draftState: draftState, setDraftPolicy: async (expectedRevision, changes) =>
+            {
+                var operation = StartCityArtworkOperation("update");
+                try
+                {
+                    return await _engine.RequestAsync("setDraftPoiPolicy", new { documentEpoch = operation.Epoch,
+                        operationId = operation.Id, expectedRevision, changes });
+                }
+                catch
+                {
+                    if (_cityArtworkOperation?.Id == operation.Id) { _cityArtworkUpdating = false; ApplyMapTaskState(); }
+                    throw;
+                }
+            });
         if (fromDraft) window.BusyChanged += ApplyMapTaskState;
         try
         {
@@ -483,7 +498,14 @@ public sealed partial class MainWindow
         ConfigureImmersiveMode();
         SettingsPanel.LostFocus += (_, _) => Root.DispatcherQueue.TryEnqueue(ApplyPendingSettingsSnapshot);
         InspectorPanel.LostFocus += (_, _) => Root.DispatcherQueue.TryEnqueue(ApplyPendingSettingsSnapshot);
-        InspectorClose.Click += (_, _) => { _inspectorOpen = false; UpdateScaleAndLayout(); };
+        Button InspectorCloseButton(string id)
+        {
+            var button = ObjectInspectorPanel.IconButton("layout-sidebar-right-collapse", UiLanguage.Text("Sidebar_HideInspector"), id);
+            button.Click += (_, _) => { _inspectorOpen = false; UpdateScaleAndLayout(); };
+            return button;
+        }
+        InspectorCloseSlot.Content = InspectorCloseButton("inspector.selected.hide");
+        InspectorEmptyClose.Content = InspectorCloseButton("inspector.empty.hide");
         InspectorToggle.Click += (_, _) => { _inspectorOpen = !_inspectorOpen; UpdateScaleAndLayout(); };
         SettingsToggle.Click += (_, _) => { _settingsOpen = !_settingsOpen; UpdateScaleAndLayout(); };
         var mapActions = new (string Id, string Label, IconElement Icon, Func<Task> Run, VirtualKey? Shortcut)[]

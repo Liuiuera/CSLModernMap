@@ -52,7 +52,6 @@ public sealed partial class MainWindow
             var samples = new List<Action>();
             var pages = new List<(string Key, string Title, StackPanel Body)>();
             var selectedPage = "display";
-            PoiProfileEditorPanel? editor = null;
             var status = new TextBlock { TextWrapping = TextWrapping.Wrap };
             var navigation = new ListView { SelectionMode = ListViewSelectionMode.Single };
             var compactNavigation = new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch,
@@ -192,7 +191,7 @@ public sealed partial class MainWindow
                 samples.Add(Update);
             }
 
-            void Build(bool defaults)
+            void Build()
             {
                 var previousPage = selectedPage;
                 scroll.Content = null; navigation.Items.Clear(); compactNavigation.Items.Clear();
@@ -244,18 +243,13 @@ public sealed partial class MainWindow
                         var style = new Button { Content = UiLanguage.Text("MainWindow_MapSettings_ShowMapPoiSettingsAsync_C8FFBDF157"), MinWidth = 0, Padding = new Thickness(4, 6, 4, 6),
                             HorizontalAlignment = HorizontalAlignment.Center };
                         AutomationProperties.SetName(style, label + " · " + UiLanguage.Text("MainWindow_MapSettings_ShowMapPoiSettingsAsync_C8FFBDF157"));
-                        style.Click += async (_, _) =>
+                        style.Click += (_, _) =>
                         {
-                            if (artworkEditor is null) { SelectPage(stylePage); return; }
-                            style.IsEnabled = false;
-                            try
-                            {
-                                if (!await ApplySettingsAsync() || !Current()) return;
-                                if (stylePage is "road" or "district") artworkEditor.FocusStyle("labels", labelType: stylePage);
-                                else artworkEditor.FocusStyle(stylePage == "poi" ? "poi_icons" : "transports");
-                                ShowArtworkProperties(); Activate();
-                            }
-                            finally { style.IsEnabled = true; }
+                            if (!Current()) return;
+                            SelectInspectorCategory(stylePage is "road" or "district" ? "labels." + stylePage :
+                                stylePage == "poi" ? "poi_icons" : "transports");
+                            if (artworkEditor is null) SelectPage(stylePage);
+                            else Activate();
                         };
                         Grid.SetRow(style, row); Grid.SetColumn(style, 3); table.Children.Add(style);
                     }
@@ -364,10 +358,6 @@ public sealed partial class MainWindow
                     if (target == "transit")
                         poiPage.Children.Add(Help(UiLanguage.Text("MainWindow_MapSettings_ShowMapPoiSettingsAsync_5B818B9F10")));
                 }
-                var merge = Page("merge", UiLanguage.Text("MainWindow_MapSettings_ShowMapPoiSettingsAsync_4E318B9011"), UiLanguage.Text("MainWindow_MapSettings_ShowMapPoiSettingsAsync_58D54FC2B1"), UiLanguage.Text("MainWindow_MapSettings_ShowMapPoiSettingsAsync_7F4BF2E908"));
-                editor = new PoiProfileEditorPanel(target, defaults ? data.GetProperty("profileDefaults") : data.GetProperty("profile"),
-                    _ => Task.CompletedTask, message => status.Text = message);
-                merge.Children.Add(editor.Content);
                 foreach (var page in pages)
                 {
                     navigation.Items.Add(new ListViewItem { Content = page.Title, Tag = page.Key });
@@ -378,14 +368,14 @@ public sealed partial class MainWindow
                 ArrangeWorkspace();
             }
 
-            Build(false); window.SetBody(body);
+            Build(); window.SetBody(body);
             window.AddAction(UiLanguage.Text("MainWindow_MapSettings_ShowMapPoiSettingsAsync_BA2E93E730"), () =>
             {
                 foreach (var key in editableFields) fields[key] = JsonNode.Parse(data.GetProperty("defaults").GetProperty(key).GetRawText());
                 foreach (var key in editableOptions) options[key] = JsonNode.Parse(data.GetProperty("optionDefaults").GetProperty(key).GetRawText());
                 visibility = JsonNode.Parse(data.GetProperty("visibilityDefaults").GetRawText())!.AsObject();
                 if (target == "normal") textIconsEnabled = true;
-                Build(true); return Task.CompletedTask;
+                Build(); return Task.CompletedTask;
             });
             window.AddAction(UiLanguage.Text("MainWindow_MapSettings_ShowMapPoiSettingsAsync_2CD0F3BE87"), () => window.RequestCloseAsync());
             async Task<bool> ApplySettingsAsync()
@@ -395,12 +385,11 @@ public sealed partial class MainWindow
                 {
                     window.CommitFocusedInput();
                     foreach (var check in checks) check();
-                    editor?.Commit();
                     var edits = new JsonObject();
                     foreach (var key in editableFields)
                         if (!JsonNode.DeepEquals(fields[key], original[key])) edits[key] = fields[key]?.DeepClone();
                     await _engine.RequestAsync("setTextIconSettings", new { target, enabled = textIconsEnabled, theme = data.GetProperty("theme").GetString(),
-                        fields = edits, profile = editor?.Snapshot ?? JsonNode.Parse(data.GetProperty("profile").GetRawText())!.AsObject(),
+                        fields = edits,
                         visibility, options, documentEpoch = epoch });
                     await RefreshLivePreviewAsync(); await ApplyContextAsync();
                     await RefreshSnapshotAsync();

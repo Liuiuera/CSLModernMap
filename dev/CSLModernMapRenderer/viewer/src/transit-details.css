@@ -1,0 +1,95 @@
+/* AFObject/CSLModernMap, d81a4eade3: station cards and line timeline from routing/ui.css. */
+.navigation-line-capsule {
+  display: inline-block; border-radius: 7px; padding: 1px 8px; font-weight: 600;
+  line-height: 1.5; vertical-align: baseline;
+}
+.navigation-place-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.preview-transit-details .navigation-place-actions button {
+  justify-content: center; min-height: 38px; border: 0; border-radius: var(--map-control-radius);
+  background: var(--nav-selected); color: var(--nav-accent); font-weight: 600;
+}
+.navigation-station-mode { margin: 13px 5px 4px; color: var(--nav-secondary); font-size: 12px; font-weight: 500; }
+.navigation-station-line-group { background: var(--nav-control); border-radius: var(--map-control-radius); overflow: hidden; }
+.preview-transit-details .navigation-station-line {
+  display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 12px;
+  border: 0; border-radius: 0; padding: 9px 12px; min-height: 41px; text-align: start;
+}
+.preview-transit-details .navigation-station-line + .navigation-station-line { border-top: 1px solid var(--nav-border); }
+.navigation-station-line::after {
+  content: ''; flex: none; width: 6px; height: 6px; color: var(--nav-secondary);
+  border-block-start: 1.5px solid; border-inline-end: 1.5px solid; transform: rotate(45deg);
+}
+.navigation-station-line .navigation-line-capsule { overflow-wrap: anywhere; }
+.navigation-timeline-row {
+  --track-junction: 50%; --track-before-width: 2px; --track-after-width: 2px;
+  display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 10px;
+}
+.navigation-timeline-row.boarding { --track-junction: 16px; --track-after-width: 3.2px; }
+.navigation-timeline-row.alighting { --track-before-width: 3.2px; }
+.navigation-timeline-row.via-stop { --track-before-width: 3.2px; --track-after-width: 3.2px; }
+.navigation-timeline-rail { position: relative; display: grid; place-items: center; }
+.navigation-timeline-rail::before, .navigation-timeline-rail::after {
+  content: ''; position: absolute; inset-inline-start: 50%; transform: translateX(-50%);
+}
+.navigation-timeline-rail::before {
+  inset-block: 0 calc(100% - var(--track-junction)); width: var(--track-before-width); background: var(--track-before);
+}
+.navigation-timeline-rail::after {
+  inset-block: var(--track-junction) 0; width: var(--track-after-width); background: var(--track-after);
+}
+.navigation-timeline-marker {
+  position: absolute; z-index: 1; inset-block-start: var(--track-junction); inset-inline-start: 50%;
+  transform: translate(-50%, -50%); display: grid; place-items: center;
+  width: 12px; height: 12px; border-radius: 50%;
+  background: var(--nav-surface); border: 3px solid var(--stop-color, var(--nav-secondary));
+}
+.navigation-timeline-row.via-stop .navigation-timeline-marker { width: 8px; height: 8px; border-width: 1.5px; }
+.navigation-timeline-row.endpoint .navigation-timeline-marker { border-width: 2px; }
+.navigation-timeline-row.walk .navigation-timeline-marker { width: 19px; height: 19px; border: none; color: var(--nav-secondary); }
+.navigation-timeline-marker svg { width: 16px; height: 16px; }
+.navigation-event-content { min-width: 0; padding-block: 6px; overflow-wrap: anywhere; }
+.navigation-timeline-row.ride-stop .navigation-event-content { padding-block: 5px; }
+.navigation-event-title {
+  display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 6px;
+  font-size: 1.15em; color: var(--nav-text); font-weight: 600; line-height: 1.38;
+}
+.navigation-event-title .navigation-line-capsule { font-size: 13px; }
+.navigation-timeline-row:is(.alighting, .arrival) .navigation-event-title { font-weight: 400; }
+.navigation-event-info { color: var(--nav-secondary); margin-top: 2px; }
+.navigation-itinerary :is(.navigation-segment, .navigation-stops-toggle) {
+  min-height: 0; text-align: start; border: 0; background: transparent; padding: 0;
+}
+.navigation-itinerary .navigation-segment[aria-pressed="true"] { color: var(--nav-accent); }
+.navigation-itinerary .navigation-stops-toggle {
+  display: flex; align-items: center; gap: 5px; font-size: inherit; color: var(--nav-secondary);
+}
+.navigation-stops-toggle::after {
+  content: ''; width: 6px; height: 6px; border-inline-end: 1px solid currentColor;
+  border-block-end: 1px solid currentColor; transform: rotate(45deg); margin-top: -3px;
+}
+.navigation-stops-toggle[aria-expanded="true"]::after { transform: rotate(225deg); margin-top: 3px; }
+.navigation-timeline-stops { list-style: none; padding: 0; margin: 0; }
+.navigation-timeline-row.via-stop .navigation-event-content {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 6px; align-items: center; padding-block: 3px;
+}
+.navigation-timeline-row.via-stop .navigation-event-info { margin: 0; white-space: nowrap; }
+
+.navigation-timeline-row.line-stop { --track-junction: 50%; min-height: 26px; }
+.navigation-timeline-row.line-stop .navigation-event-content {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 0;
+}
+.navigation-timeline-row.line-stop .navigation-event-title {
+  display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.navigation-timeline-row.line-stop .navigation-event-info { margin: 0; text-align: end; white-space: nowrap; }
+.preview-line-summary { margin: 0 0 6px; color: var(--nav-secondary); font-size: 13px; }
+.preview-stop-elapsed { margin-inline-start: 6px; color: var(--nav-secondary); font-variant-numeric: tabular-nums; }
+.navigation-timeline-row.line-stop.via-stop .navigation-event-title { font-size: inherit; font-weight: 400; }
+.navigation-line-distance {
+  position: relative; display: flex; align-items: center; height: 18px;
+  padding-inline-start: 30px; color: var(--nav-secondary); font-size: 12px;
+}
+.navigation-line-distance::before {
+  content: ''; position: absolute; inset-block: 0; inset-inline-start: 10px;
+  transform: translateX(-50%); width: 3.2px; background: var(--segment-color);
+}

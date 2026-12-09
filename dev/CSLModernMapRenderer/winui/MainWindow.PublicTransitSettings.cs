@@ -38,9 +38,6 @@ public sealed partial class MainWindow
         var controls = new List<(Control Control, Action Read, Func<bool> Enabled)>();
         var sections = new Dictionary<string, StackPanel>();
         var tabs = new Dictionary<string, ToggleButton>();
-        Task Write(string key, object value) => _engine.RequestAsync("setTransitOption",
-            new { metro = false, map, draft, key, value });
-
         void Bind(Control control, Action read, Func<bool>? enabled = null)
         {
             controls.Add((control, read, enabled ?? (() => true)));
@@ -75,8 +72,7 @@ public sealed partial class MainWindow
             {
                 if (syncing || !Current()) return;
                 var value = box.IsChecked == true;
-                await QueueContextWriteAsync(false, child is null ? () => Write(key, value)
-                    : () => WriteContextChildAsync(false, key, child, value), Current, debounceKey: key + ":" + child);
+                await QueueContextWriteAsync(key, value, child);
             }
             return box;
         }
@@ -118,7 +114,7 @@ public sealed partial class MainWindow
                 if (OperationError.Message == validationMessage) OperationError.IsOpen = false;
                 if (amount == saved) return;
                 input.Value = saved = amount;
-                await QueueContextWriteAsync(false, () => Write(key, amount), Current, debounceKey: key);
+                await QueueContextWriteAsync(key, amount);
             }
             input.LostFocus += async (_, args) => await Commit(args.OriginalSource as TextBox);
             // NumberBox 在按键抬起时确认回车并标记事件已处理。
@@ -160,7 +156,7 @@ public sealed partial class MainWindow
             field.Children.Add(row); return field;
         }
         ComboBox Choice(string key, string label, (string Value, string Label)[] choices, Func<string> read,
-            Func<string, Task> write, Func<bool>? enabled = null,
+            Func<bool>? enabled = null,
             Func<string, string, UIElement>? content = null)
         {
             var choice = new ComboBox { Header = label.Length == 0 ? null : label, MinWidth = 0,
@@ -182,7 +178,7 @@ public sealed partial class MainWindow
             {
                 if (syncing || !Current() || choice.SelectedItem is not ComboBoxItem item) return;
                 var value = (string)item.Tag;
-                await QueueContextWriteAsync(false, () => write(value), Current, debounceKey: key);
+                await QueueContextWriteAsync(key, value);
             };
             return choice;
         }
@@ -224,7 +220,7 @@ public sealed partial class MainWindow
         Pair(routes, Check("layers", UiLanguage.Text("MainWindow_PublicTransitSettings_ShowPublicTransitSettings_223B24B821"), "lines"), Check("line_label_enabled", UiLanguage.Text("MainWindow_PublicTransitSettings_ShowPublicTransitSettings_2035432E8A")));
         routes.Children.Add(Number("line_width", UiLanguage.Text("MainWindow_PublicTransitSettings_ShowPublicTransitSettings_9127985776"), () => ReadContextToggle(false, "layers", "lines"), sliderMaximum: 128, step: .1));
         routes.Children.Add(Choice("line_color_mode", UiLanguage.Text("MainWindow_PublicTransitSettings_ShowPublicTransitSettings_8FB38E6289"), new[] { ("game", UiLanguage.Text("MainWindow_PublicTransitSettings_ShowPublicTransitSettings_F6FDD989E6")), ("classic", UiLanguage.Text("MainWindow_PublicTransitSettings_ShowPublicTransitSettings_AE7AD41B8A")), ("soft", UiLanguage.Text("MainWindow_PublicTransitSettings_ShowPublicTransitSettings_B26912E11B")) },
-            () => ContextOptions(false).GetProperty("line_color_mode").GetString()!, value => Write("line_color_mode", value)));
+            () => ContextOptions(false).GetProperty("line_color_mode").GetString()!));
         var lineNames = Section(lines, UiLanguage.Text("MainWindow_PublicTransitSettings_ShowPublicTransitSettings_2035432E8A"));
         lineNames.Children.Add(Choice("line_label_style", UiLanguage.Text("TransitLabelStyle_Label"),
             new[] { ("solid-sign", UiLanguage.Text("TransitLabelStyle_SolidSign")),
@@ -232,8 +228,7 @@ public sealed partial class MainWindow
                 ("side-sign", UiLanguage.Text("TransitLabelStyle_SideSign")),
                 ("split-sign", UiLanguage.Text("TransitLabelStyle_SplitSign")),
                 ("frame-sign", UiLanguage.Text("TransitLabelStyle_FrameSign")) },
-            () => ContextOptions(false).GetProperty("line_label_style").GetString()!,
-            value => Write("line_label_style", value), () => ReadContextToggle(false, "line_label_enabled"),
+            () => ContextOptions(false).GetProperty("line_label_style").GetString()!, () => ReadContextToggle(false, "line_label_enabled"),
             content: TransitLabelPresetContent));
         Pair(lineNames, Number("line_label_size", UiLanguage.Text("MainWindow_PublicTransitSettings_ShowPublicTransitSettings_E8A2BF34A8"), () => ReadContextToggle(false, "line_label_enabled"), step: .1),
             Number("line_label_interval", UiLanguage.Text("MainWindow_PublicTransitSettings_ShowPublicTransitSettings_07C030A101"), () => ReadContextToggle(false, "line_label_enabled"), step: 100));
@@ -253,7 +248,7 @@ public sealed partial class MainWindow
             Number("station_diameter", UiLanguage.Text("MainWindow_PublicTransitSettings_ShowPublicTransitSettings_CF587BF248"), () => ReadContextToggle(false, "stations"), step: .1));
         var names = Section(stations, UiLanguage.Text("MainWindow_PublicTransitSettings_ShowPublicTransitSettings_CF2382056B"));
         var placement = Choice("station_name_placement", "", new[] { ("hidden", UiLanguage.Text("MainWindow_PublicTransitSettings_ShowPublicTransitSettings_145219E726")), ("station", UiLanguage.Text("MainWindow_PublicTransitSettings_ShowPublicTransitSettings_66E80E45EF")), ("icon", UiLanguage.Text("MainWindow_PublicTransitSettings_ShowPublicTransitSettings_0A6C1B2384")) },
-            () => ContextOptions(false).GetProperty("station_name_placement").GetString()!, value => Write("station_name_placement", value));
+            () => ContextOptions(false).GetProperty("station_name_placement").GetString()!);
         AutomationProperties.SetName(placement, UiLanguage.Text("MainWindow_PublicTransitSettings_ShowPublicTransitSettings_CF2382056B")); names.Children.Add(placement);
         names.Children.Add(Number("station_name_size", UiLanguage.Text("MainWindow_PublicTransitSettings_ShowPublicTransitSettings_C31627B8E1"),
             () => ContextOptions(false).GetProperty("station_name_placement").GetString() != "hidden", step: .1));
@@ -261,15 +256,9 @@ public sealed partial class MainWindow
         names.Children.Add(Help(UiLanguage.Text("MainWindow_PublicTransitSettings_ShowPublicTransitSettings_528766B879")));
         var merge = new StackPanel { Spacing = 6 };
         merge.Children.Add(Check("merge_enabled", UiLanguage.Text("MainWindow_PublicTransitSettings_ShowPublicTransitSettings_C5F015E8F7")));
-        merge.Children.Add(Number("merge_range", UiLanguage.Text("MainWindow_PublicTransitSettings_ShowPublicTransitSettings_8CC740C6CC"), () => ReadContextToggle(false, "merge_enabled")));
+        merge.Children.Add(Number("merge_range", UiLanguage.Text("Poi_StationCircleDistance"), () => ReadContextToggle(false, "merge_enabled")));
         merge.Children.Add(Help(UiLanguage.Text("MainWindow_PublicTransitSettings_ShowPublicTransitSettings_AB6B7CE9E1")));
         stations.Children.Add(WorkspaceSection.Create(UiLanguage.Text("MainWindow_PublicTransitSettings_ShowPublicTransitSettings_DC263CCCA0"), merge, expanded: false));
-        var appearance = new Button { Content = new TextBlock { Text = UiLanguage.Text("MainWindow_PublicTransitSettings_ShowPublicTransitSettings_3D44BCC3EC"), TextWrapping = TextWrapping.Wrap },
-            HorizontalAlignment = HorizontalAlignment.Stretch };
-        appearance.Click += async (_, _) => await RunAsync(ShowMapPoiSettingsAsync);
-        Bind(appearance, () => { }, () => ContextOptions(false).GetProperty("station_name_placement").GetString() == "icon");
-        if (!draft) stations.Children.Add(appearance);
-
         if (!map)
         {
             var basis = sections["base"];
@@ -277,11 +266,8 @@ public sealed partial class MainWindow
             background.Children.Add(Check("base_road", UiLanguage.Text("MainWindow_PublicTransitSettings_ShowPublicTransitSettings_A44C7BA211")));
             var places = Section(basis, UiLanguage.Text("MainWindow_PublicTransitSettings_ShowPublicTransitSettings_2E934D4999"));
             places.Children.Add(Choice("ordinary_pois", UiLanguage.Text("MainWindow_PublicTransitSettings_ShowPublicTransitSettings_9FC7D0CF1D"), new[] { ("hidden", UiLanguage.Text("MainWindow_PublicTransitSettings_ShowPublicTransitSettings_145219E726")), ("dim", UiLanguage.Text("MainWindow_PublicTransitSettings_ShowPublicTransitSettings_61F8F663B0")), ("visible", UiLanguage.Text("MainWindow_PublicTransitSettings_ShowPublicTransitSettings_55F4EFF3C2")) },
-                () => ContextOptions(false).GetProperty("ordinary_pois").GetString()!, value => Write("ordinary_pois", value)));
+                () => ContextOptions(false).GetProperty("ordinary_pois").GetString()!));
             places.Children.Add(Help(UiLanguage.Text("MainWindow_PublicTransitSettings_ShowPublicTransitSettings_A0B055E1E7")));
-            var poiSettings = new Button { Content = UiLanguage.Text("MainWindow_PublicTransitSettings_ShowPublicTransitSettings_6A58CC1963"), HorizontalAlignment = HorizontalAlignment.Stretch };
-            poiSettings.Click += async (_, _) => await RunAsync(ShowMapPoiSettingsAsync); if (!draft) places.Children.Add(poiSettings);
-
         }
 
         _refreshPublicTransitSettings = () =>
@@ -293,7 +279,7 @@ public sealed partial class MainWindow
                 foreach (var (control, read, enabled) in controls)
                 {
                     control.IsEnabled = _documentEnabled && enabled();
-                    if (!ContextWritesPending && !HasFocusedField(control)) read();
+                    if (!HasFocusedField(control)) read();
                 }
             }
             finally { syncing = false; }

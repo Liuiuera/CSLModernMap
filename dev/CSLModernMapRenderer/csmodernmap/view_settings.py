@@ -18,6 +18,8 @@ from ._paths import user_data_dir
 
 VIEWS_FILE = "views.json"
 VIEWS_VERSION = 3
+DEFAULT_STATION_MERGE_ENABLED = True
+DEFAULT_STATION_MERGE_RANGE = 48.0
 
 DEFAULT_TRANSIT_TYPES = (
     "Metro",
@@ -35,6 +37,13 @@ DEFAULT_TRANSIT_TYPES = (
 DEFAULT_METRO_TYPES = ("Metro", "Train", "Monorail")
 
 
+def station_merge_options(options: Mapping[str, Any]) -> dict:
+    return {
+        "merge_enabled": bool(options.get("merge_enabled", DEFAULT_STATION_MERGE_ENABLED)),
+        "merge_range": float(options.get("merge_range", DEFAULT_STATION_MERGE_RANGE)),
+    }
+
+
 def _default_transit() -> dict[str, Any]:
     return {
         "mask": 0.6,
@@ -46,8 +55,8 @@ def _default_transit() -> dict[str, Any]:
         "line_label": {"enabled": True, "style": DEFAULT_PRESET},
         "stations": {
             "enabled": True,
-            "merge": True,
-            "merge_range": 48.0,
+            "merge": DEFAULT_STATION_MERGE_ENABLED,
+            "merge_range": DEFAULT_STATION_MERGE_RANGE,
         },
         "station_names": {},
         "facilities": {
@@ -60,7 +69,7 @@ def _default_transit() -> dict[str, Any]:
 def _default_metro() -> dict[str, Any]:
     return {
         "types": list(DEFAULT_METRO_TYPES), "line_ids": None,
-        "stations": {"merge": True, "merge_range": 48.0},
+        "stations": {"merge": DEFAULT_STATION_MERGE_ENABLED, "merge_range": DEFAULT_STATION_MERGE_RANGE},
         "diagram": {"adaptive_scale": True, "adaptive_strength": .85, "spacing": 281},
         "schematic_water": True, "water_smoothing": 8.0,
         "facilities": {"enabled": True},
@@ -336,22 +345,6 @@ def _legacy_keys(values: Mapping[str, Any]) -> dict[str, Any]:
     }
 
 
-def _legacy_metro_merge(values: Mapping[str, Any]) -> dict[str, Any]:
-    overrides = values.get("poi_merge_overrides_var")
-    if not isinstance(overrides, Mapping):
-        return {}
-    metro = overrides.get("metro")
-    if not isinstance(metro, Mapping):
-        return {}
-    result = {}
-    if isinstance(metro.get("enabled"), bool):
-        result["enabled"] = metro["enabled"]
-    distance = metro.get("distance")
-    if isinstance(distance, (int, float)) and not isinstance(distance, bool) and 0 <= distance <= 500:
-        result["distance"] = distance
-    return result
-
-
 def migrate_legacy_settings(
     settings: Mapping[str, Any],
     *,
@@ -366,11 +359,6 @@ def migrate_legacy_settings(
     result = default_view_settings()
     result["transit"].pop("line_color_mode")
     result["transit"].pop("station_name_placement")
-    overrides = _legacy_metro_merge(values)
-    if overrides:
-        result["metro"]["stations"].update({key: overrides[source] for source, key in
-            (("enabled", "merge"), ("distance", "merge_range")) if source in overrides})
-
     transit = result["transit"]
     metro = result["metro"]
 
@@ -431,7 +419,7 @@ def migrate_legacy_settings(
     _put(metro, ("water_smoothing",), values, "metro_view_water_smoothing")
     _put(metro, ("facilities", "enabled"), values, "metro_view_facilities_enabled")
 
-    result["migrated"] = bool(legacy or overrides)
+    result["migrated"] = bool(legacy)
     if legacy:
         result.setdefault('migration', {}).setdefault('theme_sizes', {})['legacyDefaults'] = True
     if base is not None:
@@ -459,16 +447,8 @@ def load_view_settings(directory: str | Path | None = None) -> dict[str, Any]:
                 legacy = _read_legacy_values(directory)
                 legacy.update(raw.get("legacy", {}))
                 legacy.update(_legacy_keys(raw))
-                normalized = migrate_legacy_settings(legacy, base=raw)
-                return normalized
-            stations = raw.setdefault("metro", {}).setdefault("stations", {})
-            if "merge" not in stations or "merge_range" not in stations:
-                overrides = _legacy_metro_merge(_read_legacy_values(directory))
-                stations.update({key: overrides[source]
-                    for source, key in (("enabled", "merge"), ("distance", "merge_range"))
-                    if source in overrides and key not in stations})
-            normalized = _normalize_document(raw)
-            return normalized
+                return migrate_legacy_settings(legacy, base=raw)
+            return _normalize_document(raw)
         except (TypeError, ValueError):
             # 损坏或较新版本的视图文件不能被覆盖；回退默认值，待显式保存时修复。
             return default_view_settings()

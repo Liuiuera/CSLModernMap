@@ -3428,7 +3428,7 @@ Codex di Shao Tang, dessert d'erba</value>
     <comment>ThemeEditorDialog.Fields.cs:82</comment>
   </data>
   <data name="ThemeEditorDialog_Fields_PageDescription_7245F659EA" xml:space="preserve">
-    <value>Salvare le modifiche a un modello crea un tema personale; salvare un tema personale lo aggiorna. Esporta salva un file YAML separato.</value>
+    <value>Le modifiche vengono salvate automaticamente. Modificando un tema predefinito si crea un tema personale. Puoi esportare il tema corrente in formato YAML.</value>
     <comment>ThemeEditorDialog.Fields.cs:85</comment>
   </data>
   <data name="ThemeEditorDialog_Fields_PageDescription_8714276423" xml:space="preserve">
@@ -4485,7 +4485,12 @@ Codex di Shao Tang, dessert d'erba</value>
   <data name="ThemeUpdate_Off" xml:space="preserve"><value>Disattivo</value></data>
   <data name="ThemeUpdate_Custom" xml:space="preserve"><value>Impostazioni personalizzate</value></data>
   <data name="SatelliteGuidance_Title" xml:space="preserve"><value>Suggerimenti per la mappa satellitare</value></data>
-  <data name="SatelliteGuidance_Body" xml:space="preserve"><value>Usa il tema Satellite caldo per evidenziare strade, icone e testo.</value></data>
+  <data name="SatelliteGuidance_Body" xml:space="preserve"><value>Attivando le immagini satellitari si disattiva il livello del terreno. Usa il tema Satellite caldo per evidenziare strade, icone e testo.</value></data>
+  <data name="SatelliteGuidance_ExitTitle" xml:space="preserve"><value>Disattivare le immagini satellitari?</value></data>
+  <data name="SatelliteGuidance_ExitBody" xml:space="preserve"><value>Ripristinare i livelli e il tema modificati automaticamente all’attivazione delle immagini? Le modifiche manuali verranno mantenute.</value></data>
+  <data name="SatelliteGuidance_ExitThemeBody" xml:space="preserve"><value>Le immagini satellitari verranno disattivate e verrà applicato il tema selezionato. Ripristinare i livelli modificati automaticamente all’attivazione delle immagini? Le modifiche manuali ai livelli verranno mantenute.</value></data>
+  <data name="SatelliteGuidance_RestoreLayers" xml:space="preserve"><value>Ripristina i livelli precedenti</value></data>
+  <data name="SatelliteGuidance_KeepLayers" xml:space="preserve"><value>Mantieni i livelli attuali</value></data>
   <data name="SatelliteGuidance_Apply" xml:space="preserve"><value>Applica impostazioni suggerite</value></data>
   <data name="SatelliteGuidance_Keep" xml:space="preserve"><value>Mantieni impostazioni attuali</value></data>
   <data name="SatelliteGuidance_Unavailable" xml:space="preserve"><value>Questa mappa non contiene immagini satellitari</value></data>
@@ -4640,7 +4645,7 @@ Codex di Shao Tang, dessert d'erba</value>
   <data name="ExportChoice_EditHelp" xml:space="preserve"><value>Modifica la mappa in una bozza, poi esportala quando è pronta.</value></data>
   <data name="Workflow_Remember" xml:space="preserve"><value>Ricorda la mia scelta</value></data>
   <data name="Workflow_Reset" xml:space="preserve"><value>Reimposta le scelte per editor di temi ed esportazione</value></data>
-  <data name="Export_DraftSettingsHelp" xml:space="preserve"><value>Apri la bozza per regolare area, rotazione, dimensione degli elementi o densità delle icone e verificare il risultato.</value></data>
+  <data name="Export_DraftSettingsHelp" xml:space="preserve"><value>Regola estensione, rotazione e dimensioni degli elementi nella pagina della bozza.</value></data>
   <data name="Export_GoToDraft" xml:space="preserve"><value>Vai alla bozza</value></data>
   <data name="MetroSettings_WaterSmoothing" xml:space="preserve"><value>Smussatura della costa</value></data>
   <data name="MetroSettings_WaterSmoothingHelp" xml:space="preserve"><value>Valori più alti riducono i dettagli della costa e ammorbidiscono le curve. 0 disattiva la smussatura preliminare; il valore predefinito è 8. Fiumi stretti e isole possono limitare l’intensità applicata.</value></data>
@@ -4689,20 +4694,24 @@ Codex di Shao Tang, dessert d'erba</value>
   <data name="PoiDirect_ImageSearch" xml:space="preserve"><value>Cerca nomi di immagini o file</value></data>
   <data name="PoiDirect_NoImage" xml:space="preserve"><value>Nessuna icona</value></data>
   <data name="PoiDirect_Count" xml:space="preserve"><value>{0} elementi, {1} modifiche non salvate</value></data>
-  <data name="BuildingCategory_Help" xml:space="preserve"><value>Seleziona Colori per categoria per applicare queste impostazioni. Attiva Sovrascrivi colore per tutti gli edifici di una categoria; disattivalo per ripristinare i colori POI automatici. Gli usi sconosciuti restano non classificati.</value></data>
+  <data name="BuildingCategory_Help" xml:space="preserve"><value>Scegli «Colori personalizzati per categoria», poi attiva «Imposta colore della categoria» per le categorie che vuoi personalizzare.</value></data>
+  <data name="BuildingCategory_Basis" xml:space="preserve"><value>Le categorie derivano dalle risorse e dai tipi di servizio esportati dal gioco. Gli edifici secondari collegati ereditano la categoria dell’edificio principale.</value></data>
+  <data name="BuildingCategory_Priority" xml:space="preserve"><value>Priorità: colore personalizzato → colore automatico del POI → colore di riserva.</value></data>
   <data name="Satellite_LayerTitle" xml:space="preserve"><value>Immagine satellitare</value></data>
   <data name="Satellite_Composing" xml:space="preserve"><value>Composizione dell’immagine satellitare…</value></data>
   <data name="PreviewQuality_OutsideLabel" xml:space="preserve"><value>Mostra il terreno circostante (mappe estese)</value></data>
   <data name="PreviewQuality_OutsideHint" xml:space="preserve"><value>Questa mappa include il terreno circostante. Attivalo per vedere oltre i lotti della città o se usi una mod che estende la mappa.</value></data>
   <data name="PreviewQuality_OutsideMemory" xml:space="preserve"><value>Visualizzare il terreno circostante richiede più memoria.</value></data>
   <data name="PreviewQuality_OutsideEnable" xml:space="preserve"><value>Attiva il terreno circostante</value></data>
-  <data name="PreviewQuality_Title" xml:space="preserve"><value>Qualità dell'anteprima</value></data>
+  <data name="PreviewQuality_Title" xml:space="preserve"><value>Impostazioni anteprima</value></data>
+  <data name="PreviewQuality_PresetLabel" xml:space="preserve"><value>Qualità predefinita</value></data>
+  <data name="PreviewQuality_Applying" xml:space="preserve"><value>Applicazione in corso…</value></data>
   <data name="PreviewQuality_Preset" xml:space="preserve"><value>Qualità dell'anteprima</value></data>
   <data name="PreviewQuality_Smooth" xml:space="preserve"><value>Fluida</value></data>
   <data name="PreviewQuality_Standard" xml:space="preserve"><value>Standard</value></data>
   <data name="PreviewQuality_Fine" xml:space="preserve"><value>Dettagliata</value></data>
   <data name="PreviewQuality_Custom" xml:space="preserve"><value>Personalizzato</value></data>
-  <data name="PreviewQuality_Open" xml:space="preserve"><value>Impostazioni qualità…</value></data>
+  <data name="PreviewQuality_Open" xml:space="preserve"><value>Impostazioni anteprima…</value></data>
   <data name="PreviewQuality_Clarity" xml:space="preserve"><value>Nitidezza</value></data>
   <data name="PreviewQuality_ClarityHelp" xml:space="preserve"><value>Risoluzione usata per visualizzare la mappa. Una risoluzione maggiore offre un'immagine più nitida ma richiede più risorse.</value></data>
   <data name="PreviewQuality_Scale75" xml:space="preserve"><value>Fluida</value></data>
@@ -4718,7 +4727,7 @@ Codex di Shao Tang, dessert d'erba</value>
   <data name="PreviewQuality_PolygonsFine" xml:space="preserve"><value>Dettagliata</value></data>
   <data name="PreviewQuality_Details" xml:space="preserve"><value>Regola singolarmente</value></data>
   <data name="PreviewQuality_Samples" xml:space="preserve"><value>Confronta</value></data>
-  <data name="PreviewQuality_Scope" xml:space="preserve"><value>Vale solo per l'anteprima. L'esportazione finale resta invariata.</value></data>
+  <data name="PreviewQuality_Scope" xml:space="preserve"><value>La qualità si applica solo all’anteprima della mappa nell’app.</value></data>
   <data name="PreviewQuality_Apply" xml:space="preserve"><value>Applica</value></data>
   <data name="PreviewQuality_Applied" xml:space="preserve"><value>Applicato</value></data>
   <data name="PreviewQuality_Saved" xml:space="preserve"><value>Salvato</value></data>
@@ -4747,4 +4756,52 @@ Codex di Shao Tang, dessert d'erba</value>
   <data name="OpenRecentExport_NoMaps" xml:space="preserve"><value>Nessuna esportazione CMM trovata.</value></data>
   <data name="OpenRecentExportHelp.Text" xml:space="preserve"><value>La mappa non si è aperta automaticamente? Torna al gioco e scegli di nuovo Esporta e apri, oppure seleziona qui il file esportato.</value></data>
   <data name="OpenRecentExportFile.Content" xml:space="preserve"><value>Seleziona il file esportato</value></data>
+  <data name="Poi_PlaceDisplay" xml:space="preserve"><value>Visualizzazione dei luoghi</value></data>
+  <data name="Poi_TransitMergeDistance" xml:space="preserve"><value>Distanza di unione dei luoghi di trasporto (m)</value></data>
+  <data name="Poi_StationCircleDistance" xml:space="preserve"><value>Distanza di unione dei cerchi delle fermate (m)</value></data>
+  <data name="Poi_DistanceFilter" xml:space="preserve"><value>Mostra una sola icona per luoghi vicini dello stesso tipo</value></data>
+  <data name="Poi_FilterRadius" xml:space="preserve"><value>Raggio del filtro (m)</value></data>
+  <data name="Poi_PreviewScope" xml:space="preserve"><value>Si applica all’anteprima interattiva, all’anteprima immagine in modalità compatibilità e alle mappe HTML di questa vista. La visualizzazione dei luoghi nei PNG si imposta nella finestra di esportazione.</value></data>
+  <data name="Poi_PngScope" xml:space="preserve"><value>Usato per le esportazioni PNG di questa vista e per inizializzare le nuove bozze.</value></data>
+  <data name="Poi_DraftScope" xml:space="preserve"><value>Applica per ricalcolare il layout di questa bozza.</value></data>
+  <data name="Layers_WaitingToRefresh" xml:space="preserve">
+    <value>In attesa di aggiornare i livelli</value>
+  </data>
+  <data name="Layers_Refreshing" xml:space="preserve">
+    <value>Aggiornamento dei livelli</value>
+  </data>
+  <data name="TransitSettings_InvalidRestored" xml:space="preserve">
+    <value>Le impostazioni di trasporto non valide hanno mantenuto i valori precedenti: {0}.</value>
+  </data>
+  <data name="TransitSettings_WriteRecovered" xml:space="preserve">
+    <value>Alcune impostazioni di trasporto non sono state applicate. Le impostazioni attive sono state ripristinate.</value>
+  </data>
+  <data name="InspectorObjectHeading.Text" xml:space="preserve"><value>Oggetto selezionato</value></data>
+  <data name="Inspector_Category" xml:space="preserve"><value>Oggetti di questo tipo</value></data>
+  <data name="Inspector_NoObject" xml:space="preserve"><value>Nessun oggetto selezionato</value></data>
+  <data name="Inspector_NoCategory" xml:space="preserve"><value>Nessuna categoria selezionata</value></data>
+  <data name="Inspector_PersonalTheme" xml:space="preserve"><value>Tema personale</value></data>
+  <data name="Inspector_CityDraft" xml:space="preserve"><value>Bozza della città</value></data>
+  <data name="Inspector_TransitDraft" xml:space="preserve"><value>Bozza dei trasporti</value></data>
+  <data name="BuildingInspector_CategoryStyle" xml:space="preserve"><value>Categoria corrente · {0}</value></data>
+  <data name="BuildingInspector_GlobalStyle" xml:space="preserve"><value>Stile degli edifici (globale)</value></data>
+  <data name="InspectorEmptyHint.Text" xml:space="preserve"><value>Seleziona un edificio, una strada o una fermata sulla mappa.</value></data>
+  <data name="InspectorOpenThemeLabel.Text" xml:space="preserve"><value>Apri l’editor dei temi…</value></data>
+  <data name="BuildingInspector_Outline" xml:space="preserve"><value>Contorno degli edifici (globale)</value></data>
+  <data name="BuildingInspector_More" xml:space="preserve"><value>Altre impostazioni degli edifici…</value></data>
+  <data name="ObjectInspector_Style" xml:space="preserve"><value>Stile: {0}</value></data>
+  <data name="ObjectInspector_TrackStyle" xml:space="preserve"><value>Stile dei binari: {0}</value></data>
+  <data name="ObjectInspector_LineStyle" xml:space="preserve"><value>Stile delle linee: {0}</value></data>
+  <data name="ObjectInspector_StationStyle" xml:space="preserve"><value>Stile delle fermate</value></data>
+  <data name="ObjectInspector_MoreRoad" xml:space="preserve"><value>Altre impostazioni stradali…</value></data>
+  <data name="ObjectInspector_MoreTrack" xml:space="preserve"><value>Altre impostazioni dei binari…</value></data>
+  <data name="ObjectInspector_MoreLine" xml:space="preserve"><value>Altre impostazioni delle linee…</value></data>
+  <data name="ObjectInspector_MoreStation" xml:space="preserve"><value>Altre impostazioni delle fermate…</value></data>
+  <data name="ObjectInspector_MorePoi" xml:space="preserve"><value>Altre impostazioni dei luoghi…</value></data>
+  <data name="ObjectInspector_MoreWater" xml:space="preserve"><value>Altre impostazioni delle acque…</value></data>
+  <data name="ObjectInspector_MoreDistrict" xml:space="preserve"><value>Altre impostazioni dei distretti…</value></data>
+  <data name="ObjectInspector_MoreZone" xml:space="preserve"><value>Altre impostazioni delle zone funzionali…</value></data>
+  <data name="ObjectInspector_LineFallbackColor" xml:space="preserve"><value>Colore di riserva delle linee</value></data>
+  <data name="ObjectInspector_Area" xml:space="preserve"><value>Superficie</value></data>
+  <data name="ObjectInspector_Shoreline" xml:space="preserve"><value>Lunghezza delle rive</value></data>
 </root>

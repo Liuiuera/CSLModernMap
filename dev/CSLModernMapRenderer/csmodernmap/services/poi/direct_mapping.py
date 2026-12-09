@@ -29,6 +29,10 @@ def user_path() -> Path:
 def entry_key(game: str, native_id: str) -> str:
     return f'{game}::{native_id}'
 
+def localized_entry_name(entry: dict, language: str) -> str:
+    names = entry['names']
+    return names.get(language) or names.get('zh-CN' if language.startswith('zh') else 'en', '')
+
 def game_for(source) -> str:
     document = getattr(source, '_document', source)
     metadata = getattr(document, 'metadata', None)

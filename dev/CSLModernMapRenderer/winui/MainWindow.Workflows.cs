@@ -162,9 +162,11 @@ public sealed partial class MainWindow
         var body = LayerSection(SettingsPanel, UiLanguage.Text("MainWindow_Workflows_ShowRegionsAsync_AD75C5DFE5"));
         var choose = new Button { Content = group == "districts" ? UiLanguage.Text("MainWindow_Workflows_ShowRegionsAsync_DB722F226E") : UiLanguage.Text("MainWindow_Workflows_ShowRegionsAsync_382B8E281A") };
         body.Children.Add(choose);
-        BindLayerControl("region-selector:" + group, choose, SettingsPanel, () => { });
+        BindLayerControl(choose, SettingsPanel, () => { });
         choose.Click += async (_, _) => await RunAsync(() => SelectRegionsAsync(group));
-        AddLayerField(LayerSection(SettingsPanel, UiLanguage.Text("MainWindow_Workflows_ShowRegionsAsync_E55E6F2BAC")), SettingsPanel, layer + ".opacity");
+        var style = new Button { Content = UiLanguage.Text("ObjectInspectorPanel_Render_33A982C362") };
+        style.Click += async (_, _) => await RunAsync(() => EditThemeAsync(layer));
+        SettingsPanel.Children.Add(style);
     }
     private void ShowInterchanges()
     {

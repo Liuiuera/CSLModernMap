@@ -1,20 +1,23 @@
 import maplibregl from 'maplibre-gl';
 import type {JumpToOptions, Map as MapLibreMap} from 'maplibre-gl';
 import {i18n} from '../i18n';
-import {setButtonContent, type ControlIcon} from '../control-icons';
+import {controlIcon, setButtonContent, type ControlIcon} from '../control-icons';
 import {completedRouteColor, missingRouteTrafficColor, mixedTrafficColor} from '../traffic-paint';
 import {geo} from './geometry';
-import {advance, angularDelta, approachZoom, nextManeuver, routeTrack, turnToward} from './simulation-motion';
-import type {RouteResult} from './types';
+import {advance, angularDelta, approachZoom, guidanceDistance, nextManeuver, routeTrack, turnToward} from './simulation-motion';
+import {maneuverIcons} from './maneuver-icons';
+import type {Maneuver, RouteResult} from './types';
 import './simulation.css';
 import type {Preview3D} from '../preview-3d';
 
 const text = (key: string, values: Record<string, number> = {}): string => i18n.t(`simulation_${key}`, values);
-const distance = (m: number): string => m >= 1000 ? `${(m/1000).toFixed(1)} km` : `${Math.round(m)} m`;
 const speedPresets = {slow: 150, standard: 300, fast: 600, fastest: 1200};
 const simulationIcons: Record<string, ControlIcon> = {
   start: 'navigation', exit: 'logout', settings: 'adjustments', pause: 'player-pause', follow: 'navigation',
   restart: 'player-skip-back', overview: 'zoom-scan', play: 'player-play', resume: 'player-play', replay: 'arrow-back-up',
+};
+const updateText = (element: HTMLElement, value: string): void => {
+  if (element.textContent !== value) element.textContent = value;
 };
 
 export class NavigationSimulation {
@@ -32,6 +35,7 @@ export class NavigationSimulation {
   private readonly progress = document.createElement('input');
   private readonly speedValue = document.createElement('output');
   private readonly turn = document.createElement('span');
+  private displayedTurn: Maneuver['kind'] | null = null;
   private readonly nextDistance = document.createElement('strong');
   private readonly nextRoad = document.createElement('span');
   private readonly remainingTime = document.createElement('strong');
@@ -325,20 +329,27 @@ export class NavigationSimulation {
   }
   private updateUI(): void {
     const key = this.playing ? 'pause' : this.track && this.meters >= this.track.total ? 'replay' : this.meters > 0 ? 'resume' : 'play';
-    this.play.dataset.simulationKey = key; setButtonContent(this.play, text(key), simulationIcons[key]);
+    if (this.play.dataset.simulationKey !== key) {
+      this.play.dataset.simulationKey = key;
+      setButtonContent(this.play, text(key), simulationIcons[key]);
+    }
     this.followButton.hidden = this.following;
     if (!this.track || !this.route) return;
     const next = nextManeuver(this.route, this.meters);
     this.turnDistance = Math.min(next.remainingM, this.track.straightAhead(this.meters));
     const remaining = Math.max(0, this.track.total-this.meters), seconds = Math.ceil(remaining/(this.speedKmh/3.6));
-    this.remainingDistance.textContent = distance(remaining);
-    this.remainingTime.textContent = seconds < 60 ? text('seconds', {seconds})
-      : text('minutes', {minutes: Math.floor(seconds/60), seconds: seconds%60});
+    updateText(this.remainingDistance, guidanceDistance(remaining));
+    updateText(this.remainingTime, seconds < 60 ? text('seconds', {seconds})
+      : text('minutes', {minutes: Math.floor(seconds/60), seconds: seconds%60}));
     this.updateProgress();
     this.progress.setAttribute('aria-valuetext', `${Math.round(this.meters/this.track.total*100)}%`);
-    this.turn.textContent = next.kind === 'left' ? '↰' : next.kind === 'right' ? '↱' : '⚑';
-    this.nextDistance.textContent = remaining < .1 ? text('arrived') : distance(next.remainingM);
-    this.nextRoad.textContent = text(next.kind)+(next.kind === 'arrive' ? '' : ` · ${next.roadName || text('unnamed')}`);
+    if (this.displayedTurn !== next.kind) {
+      this.turn.replaceChildren(controlIcon(maneuverIcons[next.kind]));
+      this.displayedTurn = next.kind;
+    }
+    updateText(this.nextDistance, remaining < .1 ? text('arrived') : guidanceDistance(next.remainingM));
+    const instruction = next.kind === 'uTurn' ? i18n.t('navigation_uTurn') : text(next.kind);
+    updateText(this.nextRoad, instruction+(next.kind === 'arrive' ? '' : ` · ${next.roadName || text('unnamed')}`));
   }
   private wake(): void {
     if (!this.active || this.frame || document.hidden) return;
@@ -347,10 +358,11 @@ export class NavigationSimulation {
   private readonly tick = (now: number): void => {
     this.frame = 0;
     if (!this.active || document.hidden) return;
-    const dt = this.advanceClock(now);
-    if (now-this.uiTime >= 150 || !this.playing) { this.updateUI(); this.uiTime = now; }
+    const wasPlaying = this.playing, dt = this.advanceClock(now);
+    if (wasPlaying && !this.entering && (!this.playing || now-this.uiTime >= 250)) {
+      this.updateUI(); this.uiTime = now;
+    } else this.updateProgress();
     const settling = this.render(dt);
-    this.updateProgress();
     if (this.playing || this.entering || settling) this.frame = requestAnimationFrame(this.tick);
   };
   private updateProgress(): void {

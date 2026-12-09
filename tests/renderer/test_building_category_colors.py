@@ -11,11 +11,19 @@ from csmodernmap.cmm import (Building, BuildingRole, DisplayName, Polygon, Vec2,
     MapDocument, Metadata, Origin, Terrain, DocumentSession)
 from csmodernmap.layers.base import RenderContext
 from csmodernmap.layers.building_layer import BuildingLayer
+from csmodernmap import i18n
 from csmodernmap.preview_scene import PreviewSceneCompiler, preview_theme, preview_source_signatures
 from csmodernmap.style import Style
 from csmodernmap.theme_contract import normalize_theme, validate_theme_values
 from csmodernmap.theme_metadata import describe_theme
-from test_object_inspector import server, selection, read, write, fields, history
+from test_object_inspector import server, selection, read, fields, history
+
+
+def write(server, obj, model, key, value):
+    return server.dispatch('setField', {
+        'object': obj, 'context': 'map', 'documentEpoch': 0,
+        'settingsRevision': model['settingsRevision'], 'key': key, 'value': value,
+    })
 
 
 def building(ident, service, native='', *, game='cs1', icls='', sub='', parent=None):
@@ -132,16 +140,40 @@ def test_inspector_targets_category_and_undo_reset_preserve_other_categories(ser
     cfg['color_mode']='category'
     cfg['category_colors']={'amusement':{'enabled':True,'color':'#00FF00'}}
     model=write(server,obj,read(server,obj),'building.category.enabled',True)
-    model=history(server,obj,model,'undoInspector')
+    model=history(server,obj,model,'undoEdit')
     validate_theme_values(server.backend.current_style_data())
-    model=history(server,obj,model,'redoInspector')
+    model=history(server,obj,model,'redoEdit')
     model=write(server,obj,model,'building.category.color','#FF0000')
     assert category_palette(server.backend.current_style_data()['buildings'])=={'police':'#FF0000','amusement':'#00FF00'}
-    model=history(server,obj,model,'undoInspector')
+    model=history(server,obj,model,'undoEdit')
     assert fields(model)['building.category.color']['value']!='#FF0000'
-    model=history(server,obj,model,'redoInspector')
+    model=history(server,obj,model,'redoEdit')
     assert fields(model)['building.category.color']['value']=='#FF0000'
-    server.dispatch('resetInspectorGroup',{'object':obj,'context':'map','documentEpoch':0,
+    server.dispatch('resetFields',{'object':obj,'context':'map','documentEpoch':0,
         'settingsRevision':model['settingsRevision'],'group':'building_category'})
     assert category_palette(server.backend.current_style_data()['buildings'])=={'amusement':'#00FF00'}
     assert 'building.category.color' not in fields(read(server,selection('building',colorCategory='../roads')))
+
+
+def test_inspector_shows_category_and_effective_color_priority(server):
+    cfg = server.backend._style_data_mut()['buildings']
+    cfg.update(color_mode='category', default='#123456', poi_tint={'contrast': .5},
+               category_colors={'police': {'enabled': False, 'color': '#FF0000'}})
+    obj = selection('building', colorCategory='police', poiColor='#010305')
+
+    def appearance(model):
+        summary = [fact['value'] for fact in model['summary'][:3]]
+        assert model['summary'][0]['kind'] == 'category'
+        assert summary[0] == i18n.tr('building.category.police')
+        return summary[1:]
+
+    model = read(server, obj)
+    category = next(group for group in model['sections'] if group['key'] == 'building_category')
+    assert category['title'] == i18n.tr('building.category.selected')
+    assert appearance(model) == [i18n.tr('ui.object_inspector.describe.1a1ef51c8d'), '#808182']
+    model = write(server, obj, model, 'building.category.enabled', True)
+    assert appearance(model) == [i18n.tr('building.category.color'), '#FF0000']
+    model = write(server, obj, model, 'building.category.enabled', False)
+    assert appearance(model) == [i18n.tr('ui.object_inspector.describe.1a1ef51c8d'), '#808182']
+    assert appearance(read(server, selection('building', colorCategory='police'))) == [
+        i18n.tr('building.category.fallback'), '#123456']

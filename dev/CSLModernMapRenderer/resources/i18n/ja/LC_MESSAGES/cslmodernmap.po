@@ -4614,7 +4614,7 @@ msgid "ui.object_inspector.describe.198dd9da2d"
 msgstr "名称の表示対象"
 
 msgid "ui.object_inspector.describe.1a1ef51c8d"
-msgstr "用途／施設カテゴリ"
+msgstr "POI の自動色"
 
 msgid "ui.object_inspector.describe.1c786295e3"
 msgstr "密度と重なり回避はプレビュー内のすべての施設に適用されます。グループ統合は次に適用されます："
@@ -4680,7 +4680,7 @@ msgid "ui.object_inspector.describe.4d99c976be"
 msgstr "利用可能"
 
 msgid "ui.object_inspector.describe.4ff1d894c3"
-msgstr "現在の用途色"
+msgstr "現在の建物の塗りつぶし色"
 
 msgid "ui.object_inspector.describe.54f5431ad3"
 msgstr "塗りつぶし色"
@@ -5613,31 +5613,34 @@ msgid "building.category.unclassified"
 msgstr "未分類"
 
 msgid "building.category.label"
-msgstr "建物の用途分類"
+msgstr "建物の配色カテゴリ"
+
+msgid "building.category.selected"
+msgstr "選択中のオブジェクトのカテゴリ"
 
 msgid "building.category.table"
-msgstr "建物分類ごとの色"
+msgstr "建物カテゴリ別のカスタム色"
 
 msgid "building.category.enabled"
-msgstr "色を指定"
+msgstr "カテゴリの色を指定"
 
 msgid "building.category.color"
-msgstr "分類の塗りつぶし色"
+msgstr "カスタム色"
 
 msgid "building.category.scope"
-msgstr "「{category}」のすべての建物に適用します。"
+msgstr "オンにすると、「{category}」のすべての建物に下のカスタム色が適用されます。"
 
 msgid "building.category.fallback"
-msgstr "建物の既定色（POI の色なし）"
+msgstr "予備色"
 
 msgid "building.category.unknown_notice"
 msgstr "エクスポートデータに建物の用途がありません。ここでの変更は未分類の建物すべてに適用されます。"
 
 msgid "style.building.color_mode.value.category"
-msgstr "分類別の色"
+msgstr "カテゴリ別のカスタム配色"
 
 msgid "gui.style_editor.value.category"
-msgstr "分類別の色"
+msgstr "カテゴリ別のカスタム配色"
 
 msgid "building.category.fallback_scope"
 msgstr "POI の色と分類の指定色のどちらもない場合に使用します。"
@@ -5704,3 +5707,15 @@ msgstr "細枠の標識"
 
 msgid "gui.transit_view.label_style.underline-sign"
 msgstr "下部カラーバンド"
+
+msgid "gui.transit.bus_corridor_recovery"
+msgstr "欠落した交差点 {nodes} 件をスキップし、バス路線 {lines} 本を利用可能な元の形状で描画しました。"
+
+msgid "gui.poi.settings_recovered"
+msgstr "無効な地点設定を既定値に戻しました：{fields}。元の値は設定のバックアップに保存されています。"
+
+msgid "gui.poi.settings_future"
+msgstr "地点設定は新しいバージョンのものです。このセッションでは既定値を使用し、変更も今回のみ有効です。元の設定は保持されます。"
+
+msgid "gui.artwork.preferences_not_saved"
+msgstr "編集は続けられますが、今回の編集設定を保存できませんでした。次回は以前の設定に戻る可能性があります。"
