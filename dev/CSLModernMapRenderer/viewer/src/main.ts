@@ -5,7 +5,7 @@ import './style.css';
 import {candidate_points, group_candidates, obstacle_score, placement_reason, rank_candidates,
   type Point, type Box, type Candidate, type Placed} from './transit-badge-layout.js';
 import { PreviewPerformance } from './performance';
-import {ridePoiFilter, ridePoiVisible, stationAnchors, stationFacilityOffset, stationIconOffset, stationStopIds} from './poi-anchors';
+import {featureIds, ridePoiFilter, ridePoiVisible, stationAnchors, stationFacilityOffset, stationIconOffset, stationStopIds} from './poi-anchors';
 import { setUiAppearance } from './ui-appearance';
 import { SurfaceDistanceLayer, type SurfaceDistanceSpec } from './surface-distance-layer';
 import { AreaSurfaceLayer } from './area-surface-layer';
@@ -1495,7 +1495,7 @@ const selectableObjects: Record<string, { objectType: string; styleLayer: string
 };
 function navigationPlaceAt(point: {x: number; y: number}): Endpoint['place'] {
   const layers = ['pois', 'transit-pois', 'tv-poi', 'stations', 'tv-station', 'tv-station-interchange', ROUTE_STOP_LAYER,
-    BUILDINGS_3D, 'buildings', 'poi-area', 'road-fill', 'road-surface-fill']
+    BUILDINGS_3D, 'buildings', 'poi-area', ...roadLayers.map(layer => layer.id)]
     .filter(id => map.getLayer(id));
   if (!layers.length) return undefined;
   const features = map.queryRenderedFeatures([point.x, point.y], {layers});
@@ -1511,7 +1511,10 @@ function navigationPlaceAt(point: {x: number; y: number}): Endpoint['place'] {
     ?? features.find(f => f.layer.id === 'buildings');
   if (!feature) {
     const road = features.find(f => f.properties?.roadId != null);
-    return road ? {name: String(road.properties.name || ''), geometry: road.geometry} : undefined;
+    if (!road) return undefined;
+    const roadIds = featureIds(road.properties.roadIds);
+    return {name: String(road.properties.name || ''), geometry: road.geometry,
+      target: roadIds.length ? {roadIds} : {roadId: String(road.properties.roadId)}};
   }
   const building = sourceData.buildings?.features?.find((f: any) =>
     String(f.properties?.buildingId) === String(feature.properties?.buildingId));

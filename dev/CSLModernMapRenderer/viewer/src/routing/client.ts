@@ -2,7 +2,10 @@ import {JourneyTiming} from './journey-timing';
 import {legacyTiming} from './line-timing';
 import RoutingWorker from './worker?worker&inline';
 import {RoutingError} from './types';
-import type {Identity, NavigationPackage, RouteResult, RoutingProfile, Snap, SnapTarget, TransitCandidate, TransitPreference, XYZ} from './types';
+import type {DrivingCandidate, DrivingPreferences, Identity, NavigationPackage, RoutingProfile, Snap, SnapTarget, TransitCandidate, XYZ} from './types';
+
+const drivingOptions = (preferences: DrivingPreferences | boolean): DrivingPreferences =>
+  typeof preferences === 'boolean' ? {avoidHighways: preferences} : preferences;
 
 type Pending = {type: string; resolve(value: unknown): void; reject(reason: Error): void; timer: number};
 
@@ -55,14 +58,14 @@ export class RoutingClient {
     }
   }
 
-  async snap(position: XYZ, profile: RoutingProfile = 'car-shortest', target?: SnapTarget): Promise<Snap[]> {
+  async snap(position: XYZ, profile: RoutingProfile = 'car-shortest', target?: SnapTarget, preferences: DrivingPreferences | boolean = {}): Promise<Snap[]> {
     await this.initialize();
-    return await this.send('snapQuery', {position, profile, target}) as Snap[];
+    return await this.send('snapQuery', {...drivingOptions(preferences), position, profile, target}) as Snap[];
   }
 
-  async route(origin: Snap, destination: Snap, profile: RoutingProfile = 'car-shortest', costConfigId?: TransitPreference): Promise<RouteResult> {
+  async drivingCandidates(origin: Snap, destination: Snap, preferences: DrivingPreferences | boolean = {}): Promise<DrivingCandidate[]> {
     await this.initialize();
-    return await this.send('routeQuery', {origin, destination, profile, costConfigId}) as RouteResult;
+    return await this.send('drivingCandidatesQuery', {...drivingOptions(preferences), origin, destination}, 20000) as DrivingCandidate[];
   }
 
   cancel(): void {

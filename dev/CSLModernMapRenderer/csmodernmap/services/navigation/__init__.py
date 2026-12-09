@@ -11,9 +11,33 @@ from ...cmm import RoadLevel
 
 SCHEMA_VERSION = 1
 DURATION_MODEL = "car-speed-traffic-v2"
+NON_HIGHWAY_LEVELS = {RoadLevel.MAIN.value, RoadLevel.BRANCH.value,
+                     RoadLevel.SPECIAL.value, RoadLevel.BEAUTIFICATION.value}
+KNOWN_ROAD_LEVELS = NON_HIGHWAY_LEVELS | {RoadLevel.HIGHWAY.value}
+SOFT_PREFERENCE_CAPABILITIES = {"preferHighways": "roadLevels", "preferMainRoads": "roadLevels",
+                                "avoidCongestion": "directionalTraffic"}
 COST_MODEL = {"id": "car-balanced-v1", "referenceSpeedMps": 50 / 3.6,
+              "nonHighwayLevels": sorted(NON_HIGHWAY_LEVELS),
               "congestionWeight": 4.0,
-              "roadLevelFactors": {"HIGHWAY": 1.0, "MAIN": 1.05, "BRANCH": 1.15}}
+              "roadLevelFactors": {"HIGHWAY": 1.0, "MAIN": 1.05, "BRANCH": 1.15},
+              "drivingPreferences": {"highwayFactor": .9, "mainRoadFactor": .88, "congestionWeight": 10.0}}
+
+
+def _driving_coverage(edges):
+    has_road_levels = False
+    traffic = speed = legacy_speed = 0
+    for edge in edges:
+        if not edge["id"].startswith("road:") or edge["modeAccess"] != "allowed":
+            continue
+        has_road_levels |= edge.get("level") in KNOWN_ROAD_LEVELS
+        traffic += edge.get("congestion") is not None
+        speed += edge.get("speedLimitMps") is not None
+        legacy_speed += edge.get("speedSource") == "cs1-prefab-legacy"
+    levels = "available" if has_road_levels else "missing"
+    return ({"roadLevels": levels, "avoidHighways": levels,
+             "directionalTraffic": "available" if traffic else "missing",
+             "speedModel": "available" if speed else "missing"},
+            {"trafficDirections": traffic, "speedLimitDirections": speed, "legacySpeedDirections": legacy_speed})
 
 
 def _positive_speed(value):
@@ -147,7 +171,7 @@ def compile_navigation(document) -> dict:
                 "geometryRef": source_id, "reverse": bool(reverse), "lengthM": length,
                 "modeAccess": "allowed", "directionEvidence": access["source"],
                 "name": road.display_name or road.game_name,
-                "mode": str(road.mode), "level": str(road.level or ""),
+                "mode": str(road.mode), "level": road.source_level or "",
                 "widthM": float(road.width),
                 "congestion": jam, "speedLimitMps": speed, "speedSource": speed_source,
                 "recommendedCostPerMeter": factor,
@@ -165,9 +189,11 @@ def compile_navigation(document) -> dict:
                         if k not in {"name", "fromStop", "toStop", "color"}} for edge in transit["edges"]]}
     graph_revision = _digest([nodes, geometries, topology, transit_topology])
     cost_revision = _digest([COST_MODEL, DURATION_MODEL, transit["costModel"],
-        [{key: edge[key] for key in ("id", *sorted(cost_keys))} for edge in edges]])
+        [{key: edge[key] for key in ("id", "level", *sorted(cost_keys))} for edge in edges]])
     snapshot_id = _digest([graph_revision, cost_revision, [edge["name"] for edge in edges],
                            transit, document.metadata.exported_at, document.metadata.origin.to_dict()])
+
+    driving_capabilities, driving_diagnostics = _driving_coverage(edges)
 
     def coverage(count):
         return "missing" if count == 0 else "complete" if count == road_count else "partial"
@@ -181,15 +207,13 @@ def compile_navigation(document) -> dict:
         "coordinates": {"unit": "meter", "axes": "x,y,z;y-up", "projection": "csl-local-v1"},
         "nodes": nodes, "geometries": geometries, "edges": edges, "components": components,
         "transit": transit,
-        "capabilities": {"directedRoads": coverage(direction_known), "carAccess": coverage(access_known),
+        "capabilities": {**driving_capabilities,
+                         "directedRoads": coverage(direction_known), "carAccess": coverage(access_known),
                          "turnRules": "missing", "walkingGraph": "bidirectional-roads",
-                         "speedModel": "available" if any(e["speedLimitMps"] is not None for e in edges) else "missing",
                          "transitOrder": "exported" if any(e["mode"] == "RIDE" for e in transit["edges"]) else "missing"},
         "diagnostics": {"roadCount": road_count, "nodeCount": len(nodes), "edgeCount": len(edges),
                         "weakComponents": len(set(components.values())), "excluded": dict(excluded),
-                        "trafficDirections": sum(e["congestion"] is not None for e in edges),
-                        "speedLimitDirections": sum(e["speedLimitMps"] is not None for e in edges),
-                        "legacySpeedDirections": sum(e["speedSource"] == "cs1-prefab-legacy" for e in edges),
+                        **driving_diagnostics,
                         "ruleScope": "native-car-lanes;turns-and-third-party-overrides-unverified"},
     }
 
@@ -283,7 +307,9 @@ def clip_navigation(package: dict, bounds, *, selected_route=None) -> dict:
             low, high = ((1-b/total, 1-a/total) if edge["reverse"] else (a/total, b/total)) if total else (0, 1)
             edge_spans.setdefault(edge["id"], []).append((edge_id, low, high))
     result["graphRevision"] = _digest([package["graphRevision"], bounds])
-    result["diagnostics"] = {**package["diagnostics"], "edgeCount": len(result["edges"]),
+    driving_capabilities, driving_diagnostics = _driving_coverage(result["edges"])
+    result["capabilities"] = {**package["capabilities"], **driving_capabilities}
+    result["diagnostics"] = {**package["diagnostics"], **driving_diagnostics, "edgeCount": len(result["edges"]),
                               "nodeCount": len(result["nodes"]), "weakComponents": None}
     if "stationObjects" in package:
         result["stationObjects"] = {}
@@ -367,6 +393,9 @@ def _clip_selected_route(original, clipped, spans, route, bounds):
             region = box(-bounds[3]/111195, bounds[0]/111195, -bounds[1]/111195, bounds[2]/111195)
             place["geometry"] = mapping(shape(place["geometry"]).intersection(region))
     result["graphRevision"] = clipped["graphRevision"]
+    for preference, capability in SOFT_PREFERENCE_CAPABILITIES.items():
+        if clipped["capabilities"][capability] == "missing":
+            result.pop(preference, None)
     if "candidateId" in result:
         from .transit import candidate_id
         result["candidateId"] = candidate_id(result["graphRevision"], parts)
