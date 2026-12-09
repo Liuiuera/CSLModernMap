@@ -21,14 +21,25 @@ export function htmlPreviewQuality(preset: string): PreviewQuality {
   }
 }
 
-export function readPreviewQuality(value: unknown): PreviewQuality {
-  if (!value || typeof value !== 'object') throw new Error('Invalid preview quality settings');
-  const {pixelScale, lineDetail, polygonDetail, textPercent = 100, linePercent = 100, iconPercent = 100} = value as PreviewQuality;
-  if (![.75, 1, 1.25].includes(pixelScale) ||
-      !['standard', 'fine'].includes(lineDetail) || !['standard', 'fine'].includes(polygonDetail) ||
-      ![textPercent, linePercent, iconPercent].every(n => Number.isInteger(n) && n >= 50 && n <= 200))
-    throw new Error('Invalid preview quality settings');
-  return {pixelScale, lineDetail, polygonDetail, textPercent, linePercent, iconPercent};
+export function readPreviewQuality(value: unknown, previous = DEFAULT_PREVIEW_QUALITY,
+  recovered?: (fields: string[]) => void): PreviewQuality {
+  const result = {...previous};
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    recovered?.(Object.keys(result));
+    return result;
+  }
+  const fields: string[] = [];
+  for (const key of Object.keys(result) as (keyof PreviewQuality)[]) {
+    const candidate = (value as Record<string, unknown>)[key];
+    if (candidate === undefined) continue;
+    const valid = key === 'pixelScale' ? [.75, 1, 1.25].includes(candidate as number)
+      : key === 'lineDetail' || key === 'polygonDetail' ? ['standard', 'fine'].includes(candidate as string)
+      : typeof candidate === 'number' && Number.isInteger(candidate) && candidate >= 50 && candidate <= 200;
+    if (valid) Object.assign(result, {[key]: candidate});
+    else fields.push(key);
+  }
+  if (fields.length) recovered?.(fields);
+  return result;
 }
 
 export function previewTolerance(key: string, quality: PreviewQuality): number {

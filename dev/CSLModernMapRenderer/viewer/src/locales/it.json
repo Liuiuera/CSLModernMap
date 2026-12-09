@@ -254,5 +254,6 @@
   "controls_road_text": "Nomi delle strade",
   "controls_district_text": "Nomi dei distretti",
   "controls_rotateCounterclockwise": "90° in senso antiorario",
-  "controls_rotateClockwise": "90° in senso orario"
+  "controls_rotateClockwise": "90° in senso orario",
+  "preview_quality_restored": "Alcune impostazioni di qualità dell’anteprima non erano valide e sono state ripristinate. Le altre impostazioni sono state mantenute."
 }

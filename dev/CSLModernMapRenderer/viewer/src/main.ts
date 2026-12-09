@@ -166,8 +166,10 @@ const sourceIds: Record<string, string> = { roads: 'roads',
   transitViewPois: 'transit-view-pois', labels: 'labels',
   proceduralObjects: 'procedural-objects', inspectorSelection: 'inspector-selection', searchSelection: 'search-selection',
   buildingHighlight: 'building-highlight' };
+let initialQualityRecovery: string[] = [];
 let previewQuality = EMBEDDED ? htmlPreviewQuality(window.__CSL_SCENE__!.manifest.htmlQuality ?? 'standard')
-  : readPreviewQuality(window.__CSL_PREVIEW_QUALITY__ ?? DEFAULT_PREVIEW_QUALITY);
+  : readPreviewQuality(window.__CSL_PREVIEW_QUALITY__ ?? DEFAULT_PREVIEW_QUALITY,
+      DEFAULT_PREVIEW_QUALITY, fields => { initialQualityRecovery = fields; });
 const groups: Record<string, string[]> = {
   satellite: ['satellite'], terrain: ['terrain', 'forest'], built_area: ['built-area', 'built-area-surface'], poi_area: ['poi-area'], land_use: ['land-use'],
   water: ['water-fill', 'water-shore'], building: ['buildings'],
@@ -2726,13 +2728,15 @@ async function dispatch(command: PreviewCommand): Promise<void> {
       break;
     case 'setPreviewQuality': {
       try {
-        const next = readPreviewQuality(command.quality);
+        let recoveredFields: string[] = [];
+        const next = readPreviewQuality(command.quality, previewQuality, fields => { recoveredFields = fields; });
         const sizesChanged = next.textPercent !== previewQuality.textPercent || next.linePercent !== previewQuality.linePercent ||
           next.iconPercent !== previewQuality.iconPercent;
         applyPreviewQuality(map, previewQuality, next);
         previewQuality = next;
         if (sizesChanged && usesDistanceSizing() && currentTheme) applyTheme(currentTheme);
-        postEvent('previewQualityApplied', {requestId: command.requestId, outcome: 'applied'});
+        postEvent('previewQualityApplied', {requestId: command.requestId, outcome: 'applied', quality: next, recoveredFields});
+        if (recoveredFields.length) reportQualityRecovery(recoveredFields);
       } catch (error) {
         postEvent('previewQualityApplied', {requestId: command.requestId, outcome: 'error',
           message: error instanceof Error ? error.message : String(error)});
@@ -2944,6 +2948,10 @@ async function loadEmbeddedScene(payload: EmbeddedPayload): Promise<void> {
   fitBounds();
   if (payload.manifest.navigationRoute) await navigation.restoreRoute(payload.manifest.navigationRoute);
 }
+function reportQualityRecovery(fields: string[]): void {
+  postEvent('renderError', {stage: 'previewQuality', fatal: false, severity: 'info',
+    message: i18n.t('preview_quality_restored'), details: JSON.stringify({fields, quality: previewQuality})});
+}
 map.once('load', () => {
   mapStarted = true;
   if (EMBEDDED && window.__CSL_SCENE__) {
@@ -2951,5 +2959,7 @@ map.once('load', () => {
   } else {
     setError('');
     postEvent('ready');
+    if (initialQualityRecovery.length) reportQualityRecovery(initialQualityRecovery);
+    initialQualityRecovery = [];
   }
 });

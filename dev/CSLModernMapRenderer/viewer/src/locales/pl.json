@@ -254,5 +254,6 @@
   "controls_road_text": "Nazwy dróg",
   "controls_district_text": "Nazwy dzielnic",
   "controls_rotateCounterclockwise": "90° przeciwnie do wskazówek zegara",
-  "controls_rotateClockwise": "90° zgodnie ze wskazówkami zegara"
+  "controls_rotateClockwise": "90° zgodnie ze wskazówkami zegara",
+  "preview_quality_restored": "Niektóre ustawienia jakości podglądu były nieprawidłowe i zostały przywrócone do prawidłowych wartości. Pozostałe ustawienia zachowano."
 }

@@ -254,5 +254,6 @@
   "controls_road_text": "道路文字",
   "controls_district_text": "區劃文字",
   "controls_rotateCounterclockwise": "逆時針 90°",
-  "controls_rotateClockwise": "順時針 90°"
+  "controls_rotateClockwise": "順時針 90°",
+  "preview_quality_restored": "部分預覽品質參數無效，已恢復為有效值，其他設定已保留。"
 }

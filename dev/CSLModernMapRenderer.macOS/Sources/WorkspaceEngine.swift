@@ -226,7 +226,7 @@ extension InterfaceController {
         case "previewQualityApplied":
             guard let (id, quality) = pendingQuality, id == frame["requestId"] as? String else { return }
             pendingQuality = nil
-            if frame["outcome"] as? String == "applied" { run { try quality.save() } }
+            if frame["outcome"] as? String == "applied" { run { try quality.applied(from: frame).save() } }
             else { showError(AppFailure(message:textValue(frame["message"]))) }
         case "requestLeaveArtwork": if frame["documentEpoch"] as? Int == epoch { cityDraft?.leave() }
         case "artworkSnapshotNeeded": cityDraft?.supplySnapshot(frame)
