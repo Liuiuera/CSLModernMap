@@ -1,5 +1,5 @@
 import {isBoarding} from './itinerary';
-import type {Edge, RouteResult, TransitCandidate, TransitCost, TransitPreference} from './types';
+import type {Edge, RouteResult, TransitCandidate, TransitCost, TransitGenerator, TransitPreference} from './types';
 
 // IEEE-754 位序列避免 JS 与 Python 对小数指数和尾零的 JSON 表达不同。
 function fractionKey(value: number): string {
@@ -17,7 +17,7 @@ export async function candidateId(graphRevision: string, signature: string): Pro
   return 'transit:' + [...new Uint8Array(digest)].map(byte => byte.toString(16).padStart(2, '0')).join('');
 }
 
-function itinerarySignature(route: RouteResult): string {
+export function itinerarySignature(route: RouteResult): string {
   if (!route.boardings) return 'walking-only';
   return JSON.stringify(route.legs!.map(leg => leg.mode === 'ride'
     ? ['ride', leg.lineId, leg.routeId, leg.stopSequence!.map(stop => [stop.stopId, stop.stopIndex])]
@@ -40,6 +40,9 @@ export function compareCandidates(a: TransitCandidate, b: TransitCandidate, pref
   const first = preference === 'less-walking' ? a.walkingDistanceM!-b.walkingDistanceM!
     : preference === 'fewer-transfers' ? a.boardings!-b.boardings! : 0;
   if (first) return first;
+  const timedA = a.costUnit === 'seconds' || a.costUnit === 'preference-seconds';
+  const timedB = b.costUnit === 'seconds' || b.costUnit === 'preference-seconds';
+  if (timedA !== timedB) return timedA ? -1 : 1;
   const metrics = a.balancedCost-b.balancedCost || a.walkingDistanceM!-b.walkingDistanceM!
     || a.boardings!-b.boardings! || a.distanceM-b.distanceM;
   if (metrics) return metrics;
@@ -47,14 +50,17 @@ export function compareCandidates(a: TransitCandidate, b: TransitCandidate, pref
   return left < right ? -1 : left > right ? 1 : 0;
 }
 
-export async function transitCandidates(results: Array<{route: RouteResult; preference: TransitPreference}>,
+export async function transitCandidates(results: Array<{route: RouteResult; preference: TransitGenerator}>,
   graphRevision: string, edges: Map<string, Edge>, balanced: TransitCost): Promise<TransitCandidate[]> {
   const exact = new Map<string, TransitCandidate>();
   for (const {route, preference} of results) {
     const signature = trajectorySignature(route), previous = exact.get(signature);
-    if (previous) { previous.generatedBy.push(preference); continue; }
+    if (previous) {
+      if (!previous.generatedBy.includes(preference)) previous.generatedBy.push(preference);
+      continue;
+    }
     exact.set(signature, {...route, candidateId: await candidateId(graphRevision, signature),
-      generatedBy: [preference], balancedCost: transitScore(route, edges, balanced)});
+      generatedBy: [preference], balancedCost: route.durationSeconds ?? transitScore(route, edges, balanced)});
   }
   const itineraries = new Set<string>();
   return [...exact.values()].sort(compareCandidates).filter(route => {

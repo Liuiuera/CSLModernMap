@@ -5,11 +5,11 @@ import './style.css';
 import {candidate_points, group_candidates, obstacle_score, placement_reason, rank_candidates,
   type Point, type Box, type Candidate, type Placed} from './transit-badge-layout.js';
 import { PreviewPerformance } from './performance';
-import {ridePoiFilter, ridePoiVisible, stationAnchors, stationFacilityOffset, stationIconOffset} from './poi-anchors';
+import {ridePoiFilter, ridePoiVisible, stationAnchors, stationFacilityOffset, stationIconOffset, stationStopIds} from './poi-anchors';
 import { setUiAppearance } from './ui-appearance';
 import { SurfaceDistanceLayer, type SurfaceDistanceSpec } from './surface-distance-layer';
 import { AreaSurfaceLayer } from './area-surface-layer';
-import { NavigationControl } from './routing/ui';
+import { NavigationControl, ROUTE_STOP_LAYER } from './routing/ui';
 import { Preview3D, BUILDINGS_3D, CAMERA_TRANSITION_MS } from './preview-3d';
 import { PreviewControls } from './preview-controls';
 import type {SearchFeature} from './preview-search';
@@ -63,6 +63,7 @@ type SceneManifest = { performanceDiagnostics?: boolean; schemaVersion: number; 
   navigation?: {schemaVersion: number; url: string};
   navigationRoute?: Record<string, unknown>;
   navigationRouteOmitted?: string;
+  navigationIncomplete?: boolean;
   initialRegion?: [number, number, number, number];
   exportRegion?: [number, number, number, number];
   rotation?: number;
@@ -1493,16 +1494,30 @@ const selectableObjects: Record<string, { objectType: string; styleLayer: string
   'district-fill': {objectType: 'district', styleLayer: 'district', priority: 40},
 };
 function navigationPlaceAt(point: {x: number; y: number}): Endpoint['place'] {
-  const layers = ['pois', 'transit-pois', BUILDINGS_3D, 'buildings', 'poi-area'].filter(id => map.getLayer(id));
+  const layers = ['pois', 'transit-pois', 'tv-poi', 'stations', 'tv-station', 'tv-station-interchange', ROUTE_STOP_LAYER,
+    BUILDINGS_3D, 'buildings', 'poi-area', 'road-fill', 'road-surface-fill']
+    .filter(id => map.getLayer(id));
   if (!layers.length) return undefined;
   const features = map.queryRenderedFeatures([point.x, point.y], {layers});
+  for (const station of features) {
+    const stopIds = stationStopIds(station.properties);
+    if (stopIds.length) return {name: String(station.properties.name || i18n.t('navigation_station')),
+      geometry: station.geometry, target: {stopIds}};
+  }
+  const stationBuilding = features.find(f => f.properties.stationBuilding === true);
+  if (stationBuilding) return {name: String(stationBuilding.properties.name || i18n.t('navigation_station')),
+    geometry: stationBuilding.geometry, target: {buildingId: String(stationBuilding.properties.sourceId)}};
   const feature = features.find(f => f.properties?.buildingId != null && Number(f.properties.buildingId) > 0)
     ?? features.find(f => f.layer.id === 'buildings');
-  if (!feature) return undefined;
+  if (!feature) {
+    const road = features.find(f => f.properties?.roadId != null);
+    return road ? {name: String(road.properties.name || ''), geometry: road.geometry} : undefined;
+  }
   const building = sourceData.buildings?.features?.find((f: any) =>
     String(f.properties?.buildingId) === String(feature.properties?.buildingId));
   const selected = building ?? feature;
-  return {name: String(selected.properties?.name || feature.properties?.name || i18n.t('navigation_building')), geometry: selected.geometry};
+  return {name: String(selected.properties?.name || feature.properties?.name || i18n.t('navigation_building')), geometry: selected.geometry,
+    target: {buildingId: selected.properties?.buildingId?.toString()}};
 }
 
 function selectableLayerIds(): string[] {
@@ -2489,7 +2504,7 @@ async function loadScene(provider: ResourceProvider, requestedRevision: number,
   applyContextStyling();
   navigation.setScene(manifest.navigation?.schemaVersion === 1
     ? signal => provider.json(new URL(manifest.navigation!.url, manifestUrl), undefined, signal) as Promise<NavigationPackage> : null,
-    Boolean(manifest.navigationRouteOmitted));
+    Boolean(manifest.navigationRouteOmitted), manifest.navigationIncomplete);
   if (changed && manifest.navigationRoute && !EMBEDDED) void navigation.restoreRoute(manifest.navigationRoute).catch(warn);
   if (changed && !artworkView.active) fitBounds();
   let refresh = 0;

@@ -1,4 +1,5 @@
 {
+  "navigation_incompleteExport": "W tym eksporcie HTML pominięto część danych nawigacyjnych. Mapa i pozostałe trasy są dostępne.",
   "artwork_rendering_area": "Oczekiwanie na odświeżenie bieżącego widoku",
   "main_ui_2bce5cc92a": "Nie można zainicjować procesu Worker mapy",
   "main_reportError_8a023d6da8": "Błąd podglądu: {{p0}}",
@@ -46,6 +47,7 @@
   "satellite_texture_limit": "Rozmiar zdjęcia satelitarnego ({{size}}) przekracza limit tekstur urządzenia ({{limit}}).",
   "roads_local_flat_fallback": "Niektóre skrzyżowania są rysowane płasko. Nakładanie mostów i tuneli może być w tych miejscach niedokładne.",
   "navigation_transitSort": "Sortowanie tras",
+  "navigation_fastest": "Najkrótszy czas",
   "navigation_transitBalanced": "Ogólnie",
   "navigation_lessWalking": "Mniej chodzenia",
   "navigation_fewerTransfers": "Mniej przesiadek",

@@ -1,4 +1,5 @@
 {
+  "navigation_incompleteExport": "이 HTML 내보내기에서 일부 길찾기 데이터를 건너뛰었습니다. 지도와 나머지 경로는 사용할 수 있습니다.",
   "artwork_rendering_area": "현재 보기 새로 고침 대기 중",
   "main_ui_2bce5cc92a": "지도 워커를 초기화하지 못했습니다",
   "main_reportError_8a023d6da8": "미리보기 오류: {{p0}}",
@@ -46,6 +47,7 @@
   "satellite_texture_limit": "위성 이미지 크기({{size}})가 기기의 텍스처 한도({{limit}})를 초과합니다.",
   "roads_local_flat_fallback": "일부 도로 교차 지점은 평면으로 표시됩니다. 이 지점에서 교량과 터널의 겹침이 부정확할 수 있습니다.",
   "navigation_transitSort": "경로 정렬",
+  "navigation_fastest": "최단 시간",
   "navigation_transitBalanced": "종합",
   "navigation_lessWalking": "적게 걷기",
   "navigation_fewerTransfers": "적은 환승",

@@ -1,4 +1,5 @@
 {
+  "navigation_incompleteExport": "Ein Teil der Navigationsdaten fehlt in diesem HTML-Export. Die Karte und die übrigen Routen bleiben verfügbar.",
   "artwork_rendering_area": "Warten auf die Aktualisierung der aktuellen Ansicht",
   "main_ui_2bce5cc92a": "Karten-Worker konnte nicht initialisiert werden",
   "main_reportError_8a023d6da8": "Vorschaufehler: {{p0}}",
@@ -46,6 +47,7 @@
   "satellite_texture_limit": "Die Größe des Satellitenbilds ({{size}}) überschreitet das Texturlimit des Geräts ({{limit}}).",
   "roads_local_flat_fallback": "Einige Straßenkreuzungen werden flach dargestellt. Überlagerungen von Brücken und Tunneln können dort ungenau sein.",
   "navigation_transitSort": "Routen sortieren",
+  "navigation_fastest": "Kürzeste Fahrzeit",
   "navigation_transitBalanced": "Gesamt",
   "navigation_lessWalking": "Weniger Fußweg",
   "navigation_fewerTransfers": "Weniger Umstiege",

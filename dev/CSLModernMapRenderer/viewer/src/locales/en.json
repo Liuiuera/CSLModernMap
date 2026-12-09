@@ -1,4 +1,5 @@
 {
+  "navigation_incompleteExport": "Some navigation data was skipped in this HTML export. The map and remaining routes are available.",
   "artwork_rendering_area": "Waiting for the current view to refresh",
   "main_ui_2bce5cc92a": "Could not initialize map worker",
   "main_reportError_8a023d6da8": "Preview error: {{p0}}",
@@ -46,6 +47,7 @@
   "search_count": "({{number}})",
   "satellite_texture_limit": "Satellite image size {{size}} exceeds the device texture limit {{limit}}",
   "navigation_transitSort": "Sort routes",
+  "navigation_fastest": "Fastest",
   "navigation_transitBalanced": "Overall",
   "navigation_lessWalking": "Less walking",
   "navigation_fewerTransfers": "Fewer transfers",

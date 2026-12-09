@@ -1,4 +1,5 @@
 {
+  "navigation_incompleteExport": "Alguns dados de navegação foram omitidos nesta exportação HTML. O mapa e as demais rotas estão disponíveis.",
   "artwork_rendering_area": "Aguardando a atualização da visualização atual",
   "main_ui_2bce5cc92a": "Não foi possível inicializar o worker do mapa",
   "main_reportError_8a023d6da8": "Erro da prévia: {{p0}}",
@@ -46,6 +47,7 @@
   "satellite_texture_limit": "O tamanho da imagem de satélite ({{size}}) excede o limite de textura do dispositivo ({{limit}}).",
   "roads_local_flat_fallback": "Alguns cruzamentos são desenhados no mesmo plano. A sobreposição de pontes e túneis pode ser imprecisa nesses locais.",
   "navigation_transitSort": "Ordenar rotas",
+  "navigation_fastest": "Menor tempo",
   "navigation_transitBalanced": "Geral",
   "navigation_lessWalking": "Menos caminhada",
   "navigation_fewerTransfers": "Menos baldeações",
