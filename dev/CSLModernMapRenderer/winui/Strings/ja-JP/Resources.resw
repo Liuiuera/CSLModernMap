@@ -4814,4 +4814,9 @@ Esc  現在のタスクをキャンセル</value>
   <data name="MapDisplay_Failed" xml:space="preserve"><value>マップを読み込めませんでした。</value></data>
   <data name="MapDisplay_OutOfMemory" xml:space="preserve"><value>メモリ不足のため、マップを表示できませんでした。</value></data>
   <data name="MapDisplay_MemoryAdvice" xml:space="preserve"><value>ゲームが実行中、都市のセーブデータが大きい、または利用可能なメモリが少ない可能性があります。都市を保存してゲームを終了し、メモリを多く使うアプリを閉じてから再試行してください。</value></data>
+  <data name="ThemeEditor_ApplyCurrent" xml:space="preserve"><value>現在のテーマに適用</value></data>
+  <data name="ThemeEditor_CreateBeforeApply" xml:space="preserve"><value>このプリセットの変更は、新しい個人テーマとして保存されます。</value></data>
+  <data name="ThemeEditor_CreateAndApply" xml:space="preserve"><value>作成して適用</value></data>
+  <data name="ThemeEditor_InputRestored" xml:space="preserve"><value>{0}の値が無効なため、{1}に戻しました。</value></data>
+  <data name="ThemeEditor_InputRestoredPrevious" xml:space="preserve"><value>{0}の入力が無効なため、直前の有効な値に戻しました。</value></data>
 </root>

@@ -4814,4 +4814,9 @@ Stadtkarten, ÖPNV-Karten und Metropläne.
   <data name="MapDisplay_Failed" xml:space="preserve"><value>Die Karte konnte nicht geladen werden.</value></data>
   <data name="MapDisplay_OutOfMemory" xml:space="preserve"><value>Zum Anzeigen der Karte war nicht genug Speicher verfügbar.</value></data>
   <data name="MapDisplay_MemoryAdvice" xml:space="preserve"><value>Das Spiel läuft möglicherweise noch, der Spielstand ist groß oder der verfügbare Speicher ist knapp. Speichere und beende das Spiel, schließe andere speicherintensive Programme und versuche es erneut.</value></data>
+  <data name="ThemeEditor_ApplyCurrent" xml:space="preserve"><value>Auf aktuelles Design anwenden</value></data>
+  <data name="ThemeEditor_CreateBeforeApply" xml:space="preserve"><value>Änderungen an dieser Vorlage werden als neues persönliches Design gespeichert.</value></data>
+  <data name="ThemeEditor_CreateAndApply" xml:space="preserve"><value>Erstellen und anwenden</value></data>
+  <data name="ThemeEditor_InputRestored" xml:space="preserve"><value>Ungültiger Wert für {0}. Auf {1} zurückgesetzt.</value></data>
+  <data name="ThemeEditor_InputRestoredPrevious" xml:space="preserve"><value>Ungültige Eingabe für {0}. Der letzte gültige Wert wurde wiederhergestellt.</value></data>
 </root>

@@ -4832,4 +4832,9 @@ Esc  取消目前工作</value>
   <data name="MapDisplay_Failed" xml:space="preserve"><value>無法載入地圖。</value></data>
   <data name="MapDisplay_OutOfMemory" xml:space="preserve"><value>記憶體不足，無法顯示地圖。</value></data>
   <data name="MapDisplay_MemoryAdvice" xml:space="preserve"><value>遊戲仍在執行、城市存檔較大，或電腦可用記憶體不足，都可能導致地圖載入失敗。請先儲存並結束遊戲，關閉其他占用記憶體的程式，再試一次。</value></data>
+  <data name="ThemeEditor_ApplyCurrent" xml:space="preserve"><value>套用至目前主題</value></data>
+  <data name="ThemeEditor_CreateBeforeApply" xml:space="preserve"><value>預設主題的變更將儲存為新的個人主題。</value></data>
+  <data name="ThemeEditor_CreateAndApply" xml:space="preserve"><value>建立並套用</value></data>
+  <data name="ThemeEditor_InputRestored" xml:space="preserve"><value>{0}無效，已還原為 {1}。</value></data>
+  <data name="ThemeEditor_InputRestoredPrevious" xml:space="preserve"><value>{0}輸入無效，已還原為上次有效值。</value></data>
 </root>

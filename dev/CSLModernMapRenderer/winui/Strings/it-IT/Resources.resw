@@ -4814,4 +4814,9 @@ Codex di Shao Tang, dessert d'erba</value>
   <data name="MapDisplay_Failed" xml:space="preserve"><value>Impossibile caricare la mappa.</value></data>
   <data name="MapDisplay_OutOfMemory" xml:space="preserve"><value>Memoria insufficiente per visualizzare la mappa.</value></data>
   <data name="MapDisplay_MemoryAdvice" xml:space="preserve"><value>Il gioco potrebbe essere ancora aperto, il salvataggio potrebbe essere molto grande o la memoria disponibile potrebbe essere insufficiente. Salva e chiudi il gioco, chiudi le altre app che usano molta memoria e riprova.</value></data>
+  <data name="ThemeEditor_ApplyCurrent" xml:space="preserve"><value>Applica al tema attuale</value></data>
+  <data name="ThemeEditor_CreateBeforeApply" xml:space="preserve"><value>Le modifiche a questo tema predefinito saranno salvate come un nuovo tema personale.</value></data>
+  <data name="ThemeEditor_CreateAndApply" xml:space="preserve"><value>Crea e applica</value></data>
+  <data name="ThemeEditor_InputRestored" xml:space="preserve"><value>Valore non valido per {0}. Ripristinato a {1}.</value></data>
+  <data name="ThemeEditor_InputRestoredPrevious" xml:space="preserve"><value>Valore non valido per {0}. È stato ripristinato l’ultimo valore valido.</value></data>
 </root>

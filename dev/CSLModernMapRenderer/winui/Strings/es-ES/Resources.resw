@@ -4814,4 +4814,9 @@ Mapa de la ciudad, mapa de transporte público y esquema de metro.
   <data name="MapDisplay_Failed" xml:space="preserve"><value>No se pudo cargar el mapa.</value></data>
   <data name="MapDisplay_OutOfMemory" xml:space="preserve"><value>No hay suficiente memoria para mostrar el mapa.</value></data>
   <data name="MapDisplay_MemoryAdvice" xml:space="preserve"><value>Es posible que el juego siga abierto, que la partida sea grande o que el equipo tenga poca memoria disponible. Guarda y cierra el juego, cierra otras aplicaciones que consuman mucha memoria y vuelve a intentarlo.</value></data>
+  <data name="ThemeEditor_ApplyCurrent" xml:space="preserve"><value>Aplicar al tema actual</value></data>
+  <data name="ThemeEditor_CreateBeforeApply" xml:space="preserve"><value>Los cambios en este tema predefinido se guardarán como un nuevo tema personal.</value></data>
+  <data name="ThemeEditor_CreateAndApply" xml:space="preserve"><value>Crear y aplicar</value></data>
+  <data name="ThemeEditor_InputRestored" xml:space="preserve"><value>Valor no válido para {0}. Se ha restaurado a {1}.</value></data>
+  <data name="ThemeEditor_InputRestoredPrevious" xml:space="preserve"><value>Entrada no válida para {0}. Se ha restaurado el último valor válido.</value></data>
 </root>

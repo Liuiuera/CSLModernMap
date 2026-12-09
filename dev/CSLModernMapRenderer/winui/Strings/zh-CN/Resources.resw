@@ -4889,4 +4889,9 @@ Esc  取消当前任务</value>
   <data name="MapDisplay_Failed" xml:space="preserve"><value>地图未能加载。</value></data>
   <data name="MapDisplay_OutOfMemory" xml:space="preserve"><value>内存不足，地图未能显示。</value></data>
   <data name="MapDisplay_MemoryAdvice" xml:space="preserve"><value>游戏仍在运行、城市存档较大，或电脑可用内存不足，都可能导致地图加载失败。请先保存并退出游戏，关闭其他占用内存的程序，然后重试。</value></data>
+  <data name="ThemeEditor_ApplyCurrent" xml:space="preserve"><value>应用到当前主题</value></data>
+  <data name="ThemeEditor_CreateBeforeApply" xml:space="preserve"><value>预设主题的修改将保存为新的个人主题。</value></data>
+  <data name="ThemeEditor_CreateAndApply" xml:space="preserve"><value>创建并应用</value></data>
+  <data name="ThemeEditor_InputRestored" xml:space="preserve"><value>{0}无效，已恢复为 {1}。</value></data>
+  <data name="ThemeEditor_InputRestoredPrevious" xml:space="preserve"><value>{0}输入无效，已恢复为上次有效值。</value></data>
 </root>

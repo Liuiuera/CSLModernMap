@@ -4889,4 +4889,9 @@ Do you want to save your current changes?</value></data>
   <data name="MapDisplay_Failed" xml:space="preserve"><value>The map could not load.</value></data>
   <data name="MapDisplay_OutOfMemory" xml:space="preserve"><value>There was not enough memory to display the map.</value></data>
   <data name="MapDisplay_MemoryAdvice" xml:space="preserve"><value>The game may still be running, the city save may be large, or your computer may be low on available memory. Save and exit the game, close other apps that use a lot of memory, and try again.</value></data>
+  <data name="ThemeEditor_ApplyCurrent" xml:space="preserve"><value>Apply to current theme</value></data>
+  <data name="ThemeEditor_CreateBeforeApply" xml:space="preserve"><value>Changes to this preset will be saved as a new personal theme.</value></data>
+  <data name="ThemeEditor_CreateAndApply" xml:space="preserve"><value>Create and apply</value></data>
+  <data name="ThemeEditor_InputRestored" xml:space="preserve"><value>Invalid {0}. Restored to {1}.</value></data>
+  <data name="ThemeEditor_InputRestoredPrevious" xml:space="preserve"><value>Invalid input for {0}. Restored the last valid value.</value></data>
 </root>

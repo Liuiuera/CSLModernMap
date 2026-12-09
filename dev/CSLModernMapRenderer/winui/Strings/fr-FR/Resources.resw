@@ -4814,4 +4814,9 @@ Shaotang Shaoxiancao Codex</value>
   <data name="MapDisplay_Failed" xml:space="preserve"><value>Impossible de charger la carte.</value></data>
   <data name="MapDisplay_OutOfMemory" xml:space="preserve"><value>La mémoire disponible est insuffisante pour afficher la carte.</value></data>
   <data name="MapDisplay_MemoryAdvice" xml:space="preserve"><value>Le jeu est peut-être encore ouvert, la sauvegarde est volumineuse ou la mémoire disponible est faible. Enregistrez et quittez le jeu, fermez les autres applications gourmandes en mémoire, puis réessayez.</value></data>
+  <data name="ThemeEditor_ApplyCurrent" xml:space="preserve"><value>Appliquer au thème actuel</value></data>
+  <data name="ThemeEditor_CreateBeforeApply" xml:space="preserve"><value>Les modifications de ce thème prédéfini seront enregistrées dans un nouveau thème personnel.</value></data>
+  <data name="ThemeEditor_CreateAndApply" xml:space="preserve"><value>Créer et appliquer</value></data>
+  <data name="ThemeEditor_InputRestored" xml:space="preserve"><value>Valeur incorrecte pour {0}. Valeur rétablie à {1}.</value></data>
+  <data name="ThemeEditor_InputRestoredPrevious" xml:space="preserve"><value>Saisie incorrecte pour {0}. La dernière valeur valide a été rétablie.</value></data>
 </root>

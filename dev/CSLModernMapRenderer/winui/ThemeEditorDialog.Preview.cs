@@ -92,14 +92,18 @@ internal sealed partial class ThemeEditorDialog
             // 内嵌编辑还有引擎的 350 ms 草稿合并窗口，普通输入总等待约半秒。
             if (!immediate) await Task.Delay(IsEmbedded ? 150 : 350, token);
             if (_invalidated || token.IsCancellationRequested) return;
-            _flushingPreviewInputs = true;
-            try
+            if (IsEmbedded)
             {
-                if (!FlushInputs()) { _previewStatus.Text = UiLanguage.Text("ThemeEditorDialog_Preview_PreviewAfterDelayAsync_E04BCC3467"); UpdateStatus(); return; }
+                _flushingPreviewInputs = true;
+                try
+                {
+                    if (!FlushInputs()) { _previewStatus.Text = UiLanguage.Text("ThemeEditorDialog_Preview_PreviewAfterDelayAsync_E04BCC3467"); UpdateStatus(); return; }
+                }
+                finally { _flushingPreviewInputs = false; }
+                if (await PersistThemeAsync() && !token.IsCancellationRequested && !_invalidated)
+                { _previewStatus.Text = ""; UpdateStatus(); }
+                return;
             }
-            finally { _flushingPreviewInputs = false; }
-            if (!await PersistThemeAsync() || token.IsCancellationRequested || _invalidated) return;
-            if (IsEmbedded) { _previewStatus.Text = ""; UpdateStatus(); return; }
             var requestId = _previewRequestId = Guid.NewGuid().ToString("N");
             var scene = _metadata.GetProperty("scenes").TryGetProperty(_section, out var mapped) ? mapped.GetString() : "overall";
             var data = JsonNode.Parse(Snapshot());

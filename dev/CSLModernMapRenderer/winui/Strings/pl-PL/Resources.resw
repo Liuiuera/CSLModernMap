@@ -4814,4 +4814,9 @@ Mapy miast, mapy transportu publicznego i schematy metra.
   <data name="MapDisplay_Failed" xml:space="preserve"><value>Nie udało się wczytać mapy.</value></data>
   <data name="MapDisplay_OutOfMemory" xml:space="preserve"><value>Za mało pamięci, aby wyświetlić mapę.</value></data>
   <data name="MapDisplay_MemoryAdvice" xml:space="preserve"><value>Gra może nadal działać, zapis miasta może być duży lub komputer może mieć mało dostępnej pamięci. Zapisz i zamknij grę, zamknij inne aplikacje zużywające dużo pamięci i spróbuj ponownie.</value></data>
+  <data name="ThemeEditor_ApplyCurrent" xml:space="preserve"><value>Zastosuj do bieżącego motywu</value></data>
+  <data name="ThemeEditor_CreateBeforeApply" xml:space="preserve"><value>Zmiany w tym motywie predefiniowanym zostaną zapisane jako nowy motyw osobisty.</value></data>
+  <data name="ThemeEditor_CreateAndApply" xml:space="preserve"><value>Utwórz i zastosuj</value></data>
+  <data name="ThemeEditor_InputRestored" xml:space="preserve"><value>Nieprawidłowa wartość dla {0}. Przywrócono {1}.</value></data>
+  <data name="ThemeEditor_InputRestoredPrevious" xml:space="preserve"><value>Nieprawidłowa wartość dla {0}. Przywrócono ostatnią poprawną wartość.</value></data>
 </root>

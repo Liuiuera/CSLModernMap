@@ -290,7 +290,6 @@ public sealed partial class MainWindow
         var expectedContext = _context;
         JsonElement? draftState = null;
         var editor = _artworkEditor;
-        if (!fromDraft && _themeEditor is { } standalone && !await standalone.FlushForExportAsync()) return;
         if (fromDraft)
         {
             if (_themeGalleries is { } galleries) await galleries.PendingSelection;

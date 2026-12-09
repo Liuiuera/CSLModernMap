@@ -4814,4 +4814,9 @@ Shaotang Shaoxiancao Codex</value>
   <data name="MapDisplay_Failed" xml:space="preserve"><value>Не удалось загрузить карту.</value></data>
   <data name="MapDisplay_OutOfMemory" xml:space="preserve"><value>Для отображения карты не хватило памяти.</value></data>
   <data name="MapDisplay_MemoryAdvice" xml:space="preserve"><value>Возможно, игра ещё запущена, файл сохранения города слишком велик или компьютеру не хватает доступной памяти. Сохраните город и выйдите из игры, закройте другие программы, потребляющие много памяти, и повторите попытку.</value></data>
+  <data name="ThemeEditor_ApplyCurrent" xml:space="preserve"><value>Применить к текущей теме</value></data>
+  <data name="ThemeEditor_CreateBeforeApply" xml:space="preserve"><value>Изменения этого шаблона будут сохранены как новая личная тема.</value></data>
+  <data name="ThemeEditor_CreateAndApply" xml:space="preserve"><value>Создать и применить</value></data>
+  <data name="ThemeEditor_InputRestored" xml:space="preserve"><value>Недопустимое значение {0}. Восстановлено значение {1}.</value></data>
+  <data name="ThemeEditor_InputRestoredPrevious" xml:space="preserve"><value>Недопустимое значение {0}. Восстановлено последнее допустимое значение.</value></data>
 </root>

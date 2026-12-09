@@ -47,8 +47,8 @@ internal sealed partial class ThemeEditorDialog
     public string CurrentStylePath => _focusPath ?? (_section == "roads" && _roadLevel is not null ? "roads." + _roadLevel :
         _section == "labels" ? "labels." + _labelType : _section);
     public event EventHandler? CloseupRequested;
-    public bool CanUndo => !_invalidated && !_busy && (_canUndo || HasChanges);
-    public bool CanRedo => !_invalidated && !_busy && _canRedo && !HasChanges;
+    public bool CanUndo => !_invalidated && !_busy && (IsEmbedded ? _canUndo || HasChanges : _undoStack.Count > 0);
+    public bool CanRedo => !_invalidated && !_busy && (IsEmbedded ? _canRedo && !HasChanges : _redoStack.Count > 0);
     public bool HasUnsavedChanges => HasChanges || _pendingInput || _errors.Count > 0;
     public bool CanDelete => !_invalidated && !_busy && !_isNew && !_isBuiltin;
 
@@ -113,6 +113,7 @@ internal sealed partial class ThemeEditorDialog
         _flushingPreviewInputs = true;
         try { if (!FlushInputs()) return false; }
         finally { _flushingPreviewInputs = false; }
+        if (!IsEmbedded) return true;
         if (!HasChanges && !_needsPreview && _themeWriteGate.CurrentCount != 0) return true;
         _flushingEmbeddedPreview = true; SetBusy(true);
         try { return await PersistThemeAsync(); }

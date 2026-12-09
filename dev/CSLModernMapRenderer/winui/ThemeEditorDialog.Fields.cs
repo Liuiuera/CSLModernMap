@@ -13,6 +13,12 @@ internal sealed partial class ThemeEditorDialog
     private readonly List<Action> _responsiveUpdates = new();
     private int _fieldGeneration;
     private double _elementScale = 1;
+    private string? _inputRecoveryNotice;
+    private void NoticeInputRecovery(string message)
+    {
+        _inputRecoveryNotice = message;
+        Notice(message);
+    }
     internal void SetElementScale(double value)
     {
         if (_elementScale == value) return;
@@ -174,12 +180,34 @@ internal sealed partial class ThemeEditorDialog
             else
             {
                 var input = new TextBox { Text = array.ToJsonString(new JsonSerializerOptions { WriteIndented = true }), AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 100 };
+                var generation = _fieldGeneration;
+                var restoring = false;
                 Name(input, label + UiLanguage.Text("ThemeEditorDialog_Fields_MakeField_E381B63F7F"), key);
                 void Commit()
-                { try { if (JsonNode.Parse(input.Text) is not JsonArray next) throw new JsonException(UiLanguage.Text("ThemeEditorDialog_Fields_MakeField_870D5FE5D4")); Error(null); Change(path, next); }
-                    catch (JsonException exception) { Error(exception.Message); } }
+                {
+                    if (_invalidated || _building || generation != _fieldGeneration) return;
+                    try
+                    {
+                        if (JsonNode.Parse(input.Text) is not JsonArray next)
+                            throw new JsonException(UiLanguage.Text("ThemeEditorDialog_Fields_MakeField_870D5FE5D4"));
+                        Error(null);
+                        Change(path, next);
+                        if (!IsEmbedded) { _pendingInput = false; UpdateStatus(); }
+                    }
+                    catch (JsonException exception)
+                    {
+                        if (IsEmbedded) { Error(exception.Message); return; }
+                        restoring = true;
+                        try { input.Text = Node(path)!.ToJsonString(new JsonSerializerOptions { WriteIndented = true }); }
+                        finally { restoring = false; }
+                        Error(null);
+                        _pendingInput = false;
+                        NoticeInputRecovery(UiLanguage.Format("ThemeEditor_InputRestoredPrevious", label));
+                        SchedulePreview();
+                    }
+                }
                 input.LostFocus += (_, _) => Commit(); _checks[key] = Commit; panel.Children.Add(input);
-                input.TextChanged += (_, _) => InvalidateInputPreview();
+                input.TextChanged += (_, _) => { if (!restoring) InvalidateInputPreview(); };
             }
         }
         else
@@ -194,7 +222,12 @@ internal sealed partial class ThemeEditorDialog
                 {
                     if (message is null) _errors.Remove(key); else _errors.Add(key);
                     UpdateStatus();
-                }, slider: slider, confirmColor: PersistThemeAsync, showScope: showScope);
+                }, slider: slider, confirmColor: IsEmbedded ? PersistThemeAsync : null, showScope: showScope,
+                recoverInvalidInput: IsEmbedded ? null : restored =>
+                {
+                    NoticeInputRecovery(UiLanguage.Format("ThemeEditor_InputRestored", label, restored.ToString()));
+                    SchedulePreview();
+                }, inputCommitted: IsEmbedded ? null : () => { _pendingInput = false; UpdateStatus(); });
             panel.Children.Add(row); _checks[key] = row.Flush;
             if (definition.TryGetProperty("pixelLength", out var pixel) && pixel.GetBoolean())
             {

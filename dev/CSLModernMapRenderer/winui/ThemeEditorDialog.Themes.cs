@@ -56,6 +56,7 @@ internal sealed partial class ThemeEditorDialog
         _isBuiltin = draft.GetProperty("isBuiltin").GetBoolean();
         _working = JsonNode.Parse(draft.GetProperty("data").GetRawText())!.AsObject();
         _saved = JsonNode.Parse(draft.GetProperty("savedData").GetRawText())!.ToJsonString();
+        _undoStack.Clear(); _redoStack.Clear(); _inputRecoveryNotice = null;
         ReadHistory(draft); _operationStatus = ""; _pendingInput = _writeRejected = false;
         if (_focusPath is not null && !Categories.TryGetProperty(_focusPath, out _) && Node(_focusPath.Split('.')) is null)
             _focusPath = _roadLevel = null;
@@ -119,7 +120,11 @@ internal sealed partial class ThemeEditorDialog
         finally { SetBusy(false); }
         if (_invalidated || selected is null) return;
         SetBusy(true);
-        try { LoadDraft(await _engine.RequestAsync("newThemeDraft", new { baseTheme = selected })); await PersistThemeAsync(); }
+        try
+        {
+            LoadDraft(await _engine.RequestAsync("newThemeDraft", new { baseTheme = selected }));
+            if (IsEmbedded) await PersistThemeAsync();
+        }
         catch (InvalidOperationException error) { Notice(error.Message); }
         finally { SetBusy(false); }
     }
@@ -172,18 +177,24 @@ internal sealed partial class ThemeEditorDialog
         if (!await FlushForExportAsync()) return;
         var data = JsonNode.Parse(Snapshot());
         SetBusy(true);
-        try { LoadDraft(await _engine.RequestAsync("copyThemeDraft", new { data, baseTheme = _baseTheme })); await PersistThemeAsync(); }
+        try
+        {
+            LoadDraft(await _engine.RequestAsync("copyThemeDraft", new { data, baseTheme = _baseTheme }));
+            if (IsEmbedded) await PersistThemeAsync();
+        }
         catch (InvalidOperationException error) { Notice(error.Message); }
         finally { SetBusy(false); }
     }
 
-    private async Task<string?> PromptNameAsync(string suggested)
+    private async Task<string?> PromptNameAsync(string suggested, bool creating = false)
     {
         var input = new TextBox { Text = suggested, MaxLength = 64, Header = UiLanguage.Text("ThemeEditor_Name") };
         var errorText = new TextBlock { TextWrapping = TextWrapping.Wrap };
-        var content = new StackPanel { Spacing = 8 }; content.Children.Add(input); content.Children.Add(errorText);
-        var dialog = new ContentDialog { XamlRoot = DialogRoot, Title = UiLanguage.Text("ThemeEditor_Name"), Content = content,
-            PrimaryButtonText = UiLanguage.Text("ThemeEditor_Save"), CloseButtonText = UiLanguage.Text("ThemeEditor_Cancel") };
+        var content = new StackPanel { Spacing = 8 };
+        if (creating) content.Children.Add(new TextBlock { Text = UiLanguage.Text("ThemeEditor_CreateBeforeApply"), TextWrapping = TextWrapping.Wrap });
+        content.Children.Add(input); content.Children.Add(errorText);
+        var dialog = new ContentDialog { XamlRoot = DialogRoot, Title = UiLanguage.Text(creating ? "ThemeEditor_New" : "ThemeEditor_Name"), Content = content,
+            PrimaryButtonText = UiLanguage.Text(creating ? "ThemeEditor_CreateAndApply" : "ThemeEditor_Save"), CloseButtonText = UiLanguage.Text("ThemeEditor_Cancel") };
         dialog.PrimaryButtonClick += async (_, args) =>
         {
             var deferral = args.GetDeferral();
@@ -203,6 +214,38 @@ internal sealed partial class ThemeEditorDialog
         if (_invalidated || name is null) return;
         Change(["name"], JsonValue.Create(name)); RebuildFields();
         await FlushForExportAsync();
+    }
+
+    private async Task<bool> ApplyCurrentThemeAsync()
+    {
+        if (IsEmbedded || _invalidated || _busy) return false;
+        _window!.CommitFocusedInput();
+        if (!FlushInputs()) return false;
+        var recoveryNotice = _inputRecoveryNotice;
+        if (_isBuiltin)
+        {
+            var current = _working["name"]!.GetValue<string>();
+            var original = JsonNode.Parse(_saved)!["name"]!.GetValue<string>();
+            var suggested = current == original ? _metadata.GetProperty("suggestedName").GetString()! : current;
+            var name = await PromptNameAsync(suggested, creating: true);
+            if (_invalidated || name is null) return false;
+            Change(["name"], JsonValue.Create(name)); RebuildFields();
+        }
+        CancelPreview();
+        SetBusy(true);
+        try
+        {
+            if (!await PersistThemeAsync()) return false;
+            _undoStack.Clear(); _redoStack.Clear(); UpdateHistoryButtons();
+            if (!_needsPreview)
+            {
+                _inputRecoveryNotice = recoveryNotice;
+                Notice(recoveryNotice ?? UiLanguage.Text("ThemeEditorDialog_CommitAsync_61D9FC644D"), temporary: recoveryNotice is null);
+            }
+            SchedulePreview(immediate: true);
+            return true;
+        }
+        finally { SetBusy(false); }
     }
 
     private async Task NotifyThemeChangedAsync()
@@ -247,7 +290,9 @@ internal sealed partial class ThemeEditorDialog
             ReadHistory(draft); UpdateThemeChoices(); UpdateHistoryButtons();
             if (redraw && !_pendingInput) RebuildFields();
             _applied = true; _writeRejected = false; _operationStatus = ""; UpdateStatus();
-            await NotifyThemeChangedAsync();
+            try { await NotifyThemeChangedAsync(); }
+            catch (InvalidOperationException error) when (!IsEmbedded)
+            { Notice(UiLanguage.Text("ThemeEditorDialog_CommitAsync_0C8CCBB74C") + error.Message); }
             return true;
         }
         catch (InvalidOperationException error)
@@ -282,7 +327,11 @@ internal sealed partial class ThemeEditorDialog
         var file = await picker.PickSingleFileAsync();
         if (_invalidated || file is null) return;
         SetBusy(true);
-        try { LoadDraft(await _engine.RequestAsync("importThemeDraft", new { path = file.Path })); await PersistThemeAsync(); }
+        try
+        {
+            LoadDraft(await _engine.RequestAsync("importThemeDraft", new { path = file.Path }));
+            if (IsEmbedded) await PersistThemeAsync();
+        }
         catch (InvalidOperationException error) { Notice(error.Message); }
         finally { SetBusy(false); }
     }

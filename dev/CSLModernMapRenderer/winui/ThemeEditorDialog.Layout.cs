@@ -136,8 +136,21 @@ internal sealed partial class ThemeEditorDialog
             HorizontalContentAlignment = HorizontalAlignment.Stretch }, "ApplicationPageBackgroundThemeBrush", new Thickness(12, 16, 12, 12));
         Grid.SetRow(_workspace, 1); body.Children.Add(_workspace);
         _window.SetBody(body);
-        _window.InputCommitTarget = _search;
+        _applyButton = new Button { Content = UiLanguage.Text("ThemeEditor_ApplyCurrent"),
+            Style = (Style)Application.Current.Resources["AccentButtonStyle"] };
+        Name(_applyButton, UiLanguage.Text("ThemeEditor_ApplyCurrent"), "theme.apply");
+        _applyButton.Click += async (_, _) => await ApplyCurrentThemeAsync();
+        var cancel = new Button { Content = UiLanguage.Text("ThemeEditor_Cancel") };
+        Name(cancel, UiLanguage.Text("ThemeEditor_Cancel"), "theme.cancel");
+        cancel.Click += async (_, _) => await _window.RequestCloseAsync();
+        _window.InputCommitTarget = _applyButton;
+        var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8,
+            HorizontalAlignment = HorizontalAlignment.Right };
+        actions.Children.Add(_applyButton); actions.Children.Add(cancel);
+        _footer.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        _footer.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         _status.VerticalAlignment = VerticalAlignment.Center; _footer.Children.Add(_status);
+        Grid.SetColumn(actions, 1); _footer.Children.Add(actions);
         _window.Root.Children.Remove(_window.Actions);
         var footerSurface = Surface(_footer, "WorkspaceOutputHeaderBrush"); Grid.SetRow(footerSurface, 1);
         _window.Root.Children.Add(footerSurface);
