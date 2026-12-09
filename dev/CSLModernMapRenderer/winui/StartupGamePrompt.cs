@@ -56,37 +56,45 @@ internal sealed class StartupGamePrompt
         async void ShowAdvice(object sender, RoutedEventArgs args)
         {
             root.Loaded -= ShowAdvice;
-            var scale = root.XamlRoot.RasterizationScale;
-            var appWindow = _window.AppWindow;
-            var workArea = DisplayArea.GetFromWindowId(appWindow.Id, DisplayAreaFallback.Primary).WorkArea;
-            appWindow.Resize(new SizeInt32(
-                (int)Math.Min(540 * scale, workArea.Width), (int)Math.Min(320 * scale, workArea.Height)));
-            var advice = new ContentDialog
+            try
             {
-                XamlRoot = root.XamlRoot,
-                Title = UiLanguage.Text("StartupGame_Title"),
-                Content = new TextBlock { Text = UiLanguage.Text("StartupGame_Advice"), TextWrapping = TextWrapping.Wrap },
-                PrimaryButtonText = UiLanguage.Text("StartupGame_Continue"),
-                CloseButtonText = UiLanguage.Text("StartupGame_Defer"),
-                DefaultButton = ContentDialogButton.Close,
-            };
-            void DeferOnClose(AppWindow sender, AppWindowClosingEventArgs closing)
-            {
-                closing.Cancel = true;
-                advice.Hide();
+                var scale = root.XamlRoot.RasterizationScale;
+                var appWindow = _window.AppWindow;
+                var workArea = DisplayArea.GetFromWindowId(appWindow.Id, DisplayAreaFallback.Primary).WorkArea;
+                appWindow.Resize(new SizeInt32(
+                    (int)Math.Min(540 * scale, workArea.Width), (int)Math.Min(320 * scale, workArea.Height)));
+                var advice = new ContentDialog
+                {
+                    XamlRoot = root.XamlRoot,
+                    Title = UiLanguage.Text("StartupGame_Title"),
+                    Content = new TextBlock { Text = UiLanguage.Text("StartupGame_Advice"), TextWrapping = TextWrapping.Wrap },
+                    PrimaryButtonText = UiLanguage.Text("StartupGame_Continue"),
+                    CloseButtonText = UiLanguage.Text("StartupGame_Defer"),
+                    DefaultButton = ContentDialogButton.Close,
+                };
+                void DeferOnClose(AppWindow sender, AppWindowClosingEventArgs closing)
+                {
+                    closing.Cancel = true;
+                    advice.Hide();
+                }
+
+                appWindow.Closing += DeferOnClose;
+                ContentDialogResult choice;
+                try { choice = await advice.ShowAsync(); }
+                finally { appWindow.Closing -= DeferOnClose; }
+
+                if (IsClosed || _decision.Task.IsCompleted) return;
+                if (choice == ContentDialogResult.Primary) Finish(true);
+                else
+                {
+                    _timer.Start();
+                    CheckGame();
+                }
             }
-
-            appWindow.Closing += DeferOnClose;
-            ContentDialogResult choice;
-            try { choice = await advice.ShowAsync(); }
-            finally { appWindow.Closing -= DeferOnClose; }
-
-            if (IsClosed || _decision.Task.IsCompleted) return;
-            if (choice == ContentDialogResult.Primary) Finish(true);
-            else
+            catch (Exception error)
             {
-                _timer.Start();
-                CheckGame();
+                StartupTrace.Write("Startup game advice skipped: " + error);
+                if (!IsClosed) Finish(true);
             }
         }
 
