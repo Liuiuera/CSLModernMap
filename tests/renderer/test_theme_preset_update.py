@@ -1,5 +1,6 @@
 """Release patches are reviewed before changing a personal theme."""
 from copy import deepcopy
+import io
 import json
 
 import pytest
@@ -8,6 +9,7 @@ from csmodernmap import guir_backend as backend_module
 from csmodernmap import theme_preset_update as updates
 from csmodernmap.style import load_style
 from csmodernmap._paths import resource_dir
+from csmodernmap.winui_engine import EngineServer
 from test_theme_library_v31 import backend_at, write_settings
 
 
@@ -38,6 +40,27 @@ def test_restart_does_not_apply_preset_or_create_archived_choice(pending):
             assert backend.current_style_data()['water']['color'] == original['water']['color']
             assert len(backend.user_themes) == 1
             assert backend.pending_preset_update()['changes'][0]['conflict']
+
+
+def test_invalid_preset_metadata_does_not_block_snapshot(pending, capsys):
+    directory, _, _ = pending
+    path = directory / 'settings.json'
+    settings = json.loads(path.read_text(encoding='utf-8'))
+    settings['values']['user_themes']['user_personal']['legacyBase'] = ['modern']
+    path.write_text(json.dumps(settings), encoding='utf-8')
+
+    with backend_at(directory) as backend:
+        server = EngineServer(io.StringIO(), io.StringIO(), backend)
+        try:
+            snapshot = server.dispatch('getSnapshot', {})
+            assert snapshot['theme'] == 'user_personal'
+            assert {'user_personal', 'modern'} <= {theme['id'] for theme in snapshot['themes']}
+            assert snapshot['themeUpdate'] is None
+            assert 'Theme preset update check failed for user_personal' in capsys.readouterr().err
+            with pytest.raises(TypeError):
+                server.dispatch('getThemeUpdate', {'theme': 'user_personal'})
+        finally:
+            server._preview_files.cleanup()
 
 
 @pytest.mark.parametrize('apply', [True, False])
