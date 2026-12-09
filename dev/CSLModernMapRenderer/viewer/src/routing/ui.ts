@@ -94,6 +94,7 @@ export class NavigationControl {
   onRideSegmentsOnlyChanged: (route: RouteResult | null, stations: NavigationPackage['stationObjects']) => void = () => {};
   private immersive = false;
   private readonly message = document.createElement('div');
+  private readonly incompleteNotice = document.createElement('div');
   private readonly summary = document.createElement('div');
   private readonly steps = document.createElement('ol');
   private readonly modes = document.createElement('div');
@@ -238,6 +239,10 @@ export class NavigationControl {
     this.retryButton = this.button('retry', () => { this.cancel(); void this.query(); }); this.retryButton.hidden = true;
     this.message.setAttribute('role', 'status'); this.message.setAttribute('aria-live', 'polite');
     this.message.className = 'navigation-status';
+    this.incompleteNotice.className = 'navigation-export-notice';
+    this.incompleteNotice.setAttribute('role', 'status');
+    this.incompleteNotice.dataset.navigationKey = 'incompleteExport';
+    this.incompleteNotice.hidden = true;
     this.placeResults.id = 'navigation-place-results'; this.placeResults.className = 'navigation-place-results';
     this.placeResults.setAttribute('role', 'listbox'); this.placeResults.hidden = true;
     this.morePlaces = this.button('morePlaces', () => {
@@ -269,6 +274,7 @@ export class NavigationControl {
     for (const name of ['click', 'dblclick', 'pointerdown', 'touchstart'] as const)
       this.panel.addEventListener(name, event => event.stopPropagation());
     this.root.prepend(toggle);
+    heading.after(this.incompleteNotice);
     this.root.append(this.panel); document.body.append(this.root);
     this.translate(); i18n.on('languageChanged', this.languageChanged);
     window.addEventListener('keydown', this.keydown);
@@ -468,9 +474,15 @@ export class NavigationControl {
     if (this.picking && document.activeElement === this.placeInputs[this.picking] && !this.composing) this.searchPlaces(this.picking);
   }
 
-  setScene(loader: ((signal: AbortSignal) => Promise<NavigationPackage>) | null, routeOmitted = false): void {
+  setScene(loader: ((signal: AbortSignal) => Promise<NavigationPackage>) | null, routeOmitted = false, incomplete = false): void {
     this.loader = loader; this.root.hidden = loader === null;
-    if (routeOmitted) { this.panel.hidden = false; this.root.querySelector('button')?.setAttribute('aria-expanded', 'true'); this.message.textContent = text('outsideRoute'); this.planningStarted(); }
+    this.incompleteNotice.hidden = !incomplete;
+    if (routeOmitted) {
+      this.panel.hidden = false;
+      this.root.querySelector('button')?.setAttribute('aria-expanded', 'true');
+      if (!incomplete) this.message.textContent = text('outsideRoute');
+      this.planningStarted();
+    }
   }
 
   prewarm(): void {

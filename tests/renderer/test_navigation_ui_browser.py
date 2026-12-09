@@ -338,6 +338,28 @@ def test_cancel_retry_and_city_switch_discard_pending_results(navigation_page, n
     expect(page.locator('.navigation-endpoint-name').last).to_have_value('')
 
 
+def test_local_offline_html_keeps_routes_after_missing_navigation_geometry(tmp_path, navigation_page, navigation_bundle):
+    from csmodernmap.export_clip import clip_scene_payload
+    from test_preview_3d_browser import instrument
+
+    payload = payload_from_preview_bundle(navigation_bundle)
+    navigation = payload["embedded"]["sources"]["navigation.json"]
+    road = next(edge for edge in navigation["edges"] if edge["sourceSegmentId"] == "15")
+    del navigation["geometries"][road["geometryRef"]]
+    clipped = clip_scene_payload(payload, [-10, -10, 320, 120])
+    assert clipped["manifest"]["navigationIncomplete"]
+
+    output = tmp_path / "local-navigation.html"
+    output.write_text(instrument(render_export_html(clipped, VIEWER)), encoding="utf-8")
+    navigation_page.context.set_offline(True)
+    navigation_page.goto(output.as_uri())
+    navigation_page.locator(".navigation-control > button").click()
+    expect(navigation_page.locator(".navigation-export-notice")).to_be_visible()
+    make_route(navigation_page)
+    expect(navigation_page.locator(".navigation-map-card")).to_be_visible()
+    assert last_route(navigation_page)["distanceM"] > 0
+
+
 def test_offline_html_omits_selection_and_recomputes_choices(tmp_path, navigation_page, navigation_server, navigation_bundle):
     from test_preview_3d_browser import instrument
     page = navigation_page

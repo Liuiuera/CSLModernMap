@@ -1,4 +1,5 @@
 {
+  "navigation_incompleteExport": "Alcuni dati di navigazione sono stati omessi da questa esportazione HTML. La mappa e gli altri percorsi sono disponibili.",
   "artwork_rendering_area": "In attesa dell’aggiornamento della vista corrente",
   "main_ui_2bce5cc92a": "Impossibile inizializzare il worker della mappa",
   "main_reportError_8a023d6da8": "Errore anteprima: {{p0}}",

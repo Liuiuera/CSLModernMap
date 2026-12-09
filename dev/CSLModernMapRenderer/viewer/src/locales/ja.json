@@ -1,4 +1,5 @@
 {
+  "navigation_incompleteExport": "この HTML 出力では一部のナビゲーションデータを省略しました。地図と残りの経路は利用できます。",
   "artwork_rendering_area": "現在の表示範囲の更新を待っています",
   "main_ui_2bce5cc92a": "地図ワーカーを初期化できませんでした",
   "main_reportError_8a023d6da8": "プレビューエラー：{{p0}}",

@@ -201,19 +201,24 @@ def clip_navigation(package: dict, bounds, *, selected_route=None) -> dict:
     region = box(bounds[0], bounds[1], bounds[2], bounds[3])
     result = {**package, "nodes": {}, "geometries": {}, "edges": [], "components": {},
               "exportRegion": list(bounds), "rangeLimited": True}
+    nodes = package["nodes"]
+    geometries = package["geometries"]
+    missing_edges = 0
     station_centers = {}
     for owner, obj in package.get("stationObjects", {}).items():
-        center = package["nodes"]["facility:"+owner]
+        center = nodes.get("facility:" + owner)
+        if center is None:
+            continue
         if region.covers(Point(center[0], center[2])):
             station_centers[owner] = center
         else:
-            positions = [package["nodes"]["stop:"+s] for s in obj["platforms"]]
+            positions = [nodes["stop:" + s] for s in obj["platforms"] if "stop:" + s in nodes]
             inside = [p for p in positions if region.covers(Point(p[0], p[2]))]
             if inside:
                 station_centers[owner] = [sum(p[i] for p in inside)/len(inside) for i in range(3)]
     parts_by_ref = {}
     edge_spans = {}
-    for ref, xyz in package["geometries"].items():
+    for ref, xyz in geometries.items():
         spans = []
         traversed = 0.0
         for p, q in zip(xyz, xyz[1:]):
@@ -240,7 +245,11 @@ def clip_navigation(package: dict, bounds, *, selected_route=None) -> dict:
         parts_by_ref[ref] = spans
     for edge in package["edges"]:
         ref = edge["geometryRef"]
-        original = package["geometries"][ref]
+        original = geometries.get(ref)
+        if (original is None or len(original) < 2
+                or edge["fromNode"] not in nodes or edge["toNode"] not in nodes):
+            missing_edges += 1
+            continue
         if "stationObject" in edge:
             owner = edge["stationObject"]
             platform = original[-1]
@@ -288,9 +297,12 @@ def clip_navigation(package: dict, bounds, *, selected_route=None) -> dict:
         transit_route = isinstance(selected_route, dict) and selected_route.get("costProfile") == "transit"
         clipped = clip_navigation(network, bounds, selected_route=selected_route if transit_route else None)
         result["transit"] = {key: clipped[key] for key in ("nodes", "geometries", "edges", "costModel", "stationObjects") if key in clipped}
+        missing_edges += clipped["diagnostics"].get("missingClipEdges", 0)
         if transit_route:
             result["selectedRoute"] = clipped["selectedRoute"]
-            return result
+            selected_route = None
+    if missing_edges:
+        result["diagnostics"]["missingClipEdges"] = missing_edges
     if selected_route is not None:
         result["selectedRoute"] = _clip_selected_route(package, result, edge_spans, selected_route, bounds)
     return result
@@ -338,7 +350,8 @@ def _clip_selected_route(original, clipped, spans, route, bounds):
         ref, fraction = snap.get("geometryRef"), snap.get("fraction")
         if type(fraction) not in (int, float) or not 0 <= fraction <= 1:
             return None
-        old_edge = next((edge for edge in original["edges"] if edge["geometryRef"] == ref), None)
+        old_edge = next((edge for edge in original["edges"]
+                         if edge["geometryRef"] == ref and edge["id"] in spans), None)
         if old_edge is None:
             return None
         old_fraction = 1-fraction if old_edge["reverse"] else fraction

@@ -1,4 +1,5 @@
 {
+  "navigation_incompleteExport": "Ein Teil der Navigationsdaten fehlt in diesem HTML-Export. Die Karte und die übrigen Routen bleiben verfügbar.",
   "artwork_rendering_area": "Warten auf die Aktualisierung der aktuellen Ansicht",
   "main_ui_2bce5cc92a": "Karten-Worker konnte nicht initialisiert werden",
   "main_reportError_8a023d6da8": "Vorschaufehler: {{p0}}",

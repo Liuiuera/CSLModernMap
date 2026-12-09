@@ -1,4 +1,5 @@
 {
+  "navigation_incompleteExport": "Certaines données de navigation ont été ignorées dans cet export HTML. La carte et les autres itinéraires restent disponibles.",
   "artwork_rendering_area": "En attente de l’actualisation de la vue actuelle",
   "main_ui_2bce5cc92a": "Impossible d’initialiser le processus Worker de la carte",
   "main_reportError_8a023d6da8": "Erreur d’aperçu : {{p0}}",

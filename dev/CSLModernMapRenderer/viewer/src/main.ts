@@ -63,6 +63,7 @@ type SceneManifest = { performanceDiagnostics?: boolean; schemaVersion: number; 
   navigation?: {schemaVersion: number; url: string};
   navigationRoute?: Record<string, unknown>;
   navigationRouteOmitted?: string;
+  navigationIncomplete?: boolean;
   initialRegion?: [number, number, number, number];
   exportRegion?: [number, number, number, number];
   rotation?: number;
@@ -2503,7 +2504,7 @@ async function loadScene(provider: ResourceProvider, requestedRevision: number,
   applyContextStyling();
   navigation.setScene(manifest.navigation?.schemaVersion === 1
     ? signal => provider.json(new URL(manifest.navigation!.url, manifestUrl), undefined, signal) as Promise<NavigationPackage> : null,
-    Boolean(manifest.navigationRouteOmitted));
+    Boolean(manifest.navigationRouteOmitted), manifest.navigationIncomplete);
   if (changed && manifest.navigationRoute && !EMBEDDED) void navigation.restoreRoute(manifest.navigationRoute).catch(warn);
   if (changed && !artworkView.active) fitBounds();
   let refresh = 0;
