@@ -4843,4 +4843,10 @@ Esc  取消当前任务</value>
   <data name="Layers_Refreshing" xml:space="preserve">
     <value>正在刷新图层</value>
   </data>
+  <data name="TransitSettings_InvalidRestored" xml:space="preserve">
+    <value>部分公共交通设置无效，已保留原值：{0}。</value>
+  </data>
+  <data name="TransitSettings_WriteRecovered" xml:space="preserve">
+    <value>部分公共交通设置未能提交，已恢复实际生效的设置。</value>
+  </data>
 </root>

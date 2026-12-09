@@ -4768,4 +4768,10 @@ Mapa de la ciudad, mapa de transporte público y esquema de metro.
   <data name="Layers_Refreshing" xml:space="preserve">
     <value>Actualizando capas</value>
   </data>
+  <data name="TransitSettings_InvalidRestored" xml:space="preserve">
+    <value>Se conservaron los valores anteriores de estos ajustes de transporte no válidos: {0}.</value>
+  </data>
+  <data name="TransitSettings_WriteRecovered" xml:space="preserve">
+    <value>No se pudieron aplicar algunos ajustes de transporte. Se restauraron los ajustes activos.</value>
+  </data>
 </root>

@@ -4843,4 +4843,10 @@ Do you want to save your current changes?</value></data>
   <data name="Layers_Refreshing" xml:space="preserve">
     <value>Refreshing layers</value>
   </data>
+  <data name="TransitSettings_InvalidRestored" xml:space="preserve">
+    <value>Invalid transit settings kept their previous values: {0}.</value>
+  </data>
+  <data name="TransitSettings_WriteRecovered" xml:space="preserve">
+    <value>Some transit settings could not be submitted. The active settings have been restored.</value>
+  </data>
 </root>

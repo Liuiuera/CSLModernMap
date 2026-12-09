@@ -172,17 +172,47 @@ public sealed partial class MainWindow
             var context = _context;
             var draft = IsTransitDraft;
             bool Current() => !_closing && generation == _documentGeneration && context == _context;
-            var snapshot = await _engine.RequestAsync("setTransitSettings", new {
-                context, draft, documentEpoch = _engineDocumentEpoch, edits
-            });
-            _pendingContextWrites.RemoveAll(edit => edits.Any(sent => ReferenceEquals(sent, edit)));
-            if (!Current() || _leavingContextWrites) return;
-            if (context == "metro") MarkMetroGenerationChanged();
-            else if (draft) await RefreshCityArtworkCoreAsync(null, debounce: false);
-            else await RefreshLivePreviewAsync();
-            if (!Current() || _leavingContextWrites) return;
+            JsonElement snapshot;
+            Exception? writeError = null;
+            try
+            {
+                snapshot = await _engine.RequestAsync("setTransitSettings", new {
+                    context, draft, documentEpoch = _engineDocumentEpoch, edits
+                });
+            }
+            catch (Exception error) when (error is not OperationCanceledException)
+            {
+                writeError = error;
+                // A failed response may follow a partial write. Read back what actually took effect.
+                snapshot = await _engine.RequestAsync("getSnapshot");
+            }
+            finally
+            {
+                // Only retire this batch. A newer edit to the same field must remain queued.
+                _pendingContextWrites.RemoveAll(edit => edits.Any(sent => ReferenceEquals(sent, edit)));
+            }
+            if (!Current()) return;
             await ApplySnapshotAsync(snapshot);
-            if (Current() && context != "metro") await ApplyContextAsync(refresh: false);
+            if (!Current()) return;
+            if (!_leavingContextWrites)
+            {
+                if (context == "metro") MarkMetroGenerationChanged();
+                else if (draft) await RefreshCityArtworkCoreAsync(null, debounce: false);
+                else await RefreshLivePreviewAsync();
+                if (Current() && context != "metro") await ApplyContextAsync(refresh: false);
+            }
+            if (!Current()) return;
+            if (writeError is not null)
+            {
+                StartupTrace.Write("Transit settings recovered: " + writeError);
+                ShowNotice(UiLanguage.Text("TransitSettings_WriteRecovered"));
+            }
+            else if (snapshot.TryGetProperty("contextWriteWarnings", out var warnings) && warnings.GetArrayLength() > 0)
+            {
+                StartupTrace.Write("Transit settings restored: " + warnings.GetRawText());
+                ShowNotice(string.Format(UiLanguage.Text("TransitSettings_InvalidRestored"),
+                    string.Join(", ", warnings.EnumerateArray().Select(item => item.GetProperty("label").GetString()).Distinct())));
+            }
         }
         return _contextWriteTail = Write();
     }

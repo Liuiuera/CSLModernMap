@@ -4768,4 +4768,10 @@ Shaotang Shaoxiancao Codex</value>
   <data name="Layers_Refreshing" xml:space="preserve">
     <value>Atualizando camadas</value>
   </data>
+  <data name="TransitSettings_InvalidRestored" xml:space="preserve">
+    <value>As configurações de transporte inválidas mantiveram os valores anteriores: {0}.</value>
+  </data>
+  <data name="TransitSettings_WriteRecovered" xml:space="preserve">
+    <value>Não foi possível aplicar algumas configurações de transporte. As configurações ativas foram restauradas.</value>
+  </data>
 </root>

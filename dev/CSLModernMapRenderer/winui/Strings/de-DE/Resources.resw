@@ -4768,4 +4768,10 @@ Stadtkarten, ÖPNV-Karten und Metropläne.
   <data name="Layers_Refreshing" xml:space="preserve">
     <value>Ebenen werden aktualisiert</value>
   </data>
+  <data name="TransitSettings_InvalidRestored" xml:space="preserve">
+    <value>Ungültige Verkehrseinstellungen behalten ihre bisherigen Werte: {0}.</value>
+  </data>
+  <data name="TransitSettings_WriteRecovered" xml:space="preserve">
+    <value>Einige Verkehrseinstellungen konnten nicht übernommen werden. Die aktiven Einstellungen wurden wiederhergestellt.</value>
+  </data>
 </root>

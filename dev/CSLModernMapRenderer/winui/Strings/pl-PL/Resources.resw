@@ -4768,4 +4768,10 @@ Mapy miast, mapy transportu publicznego i schematy metra.
   <data name="Layers_Refreshing" xml:space="preserve">
     <value>Odświeżanie warstw</value>
   </data>
+  <data name="TransitSettings_InvalidRestored" xml:space="preserve">
+    <value>Nieprawidłowe ustawienia transportu zachowały poprzednie wartości: {0}.</value>
+  </data>
+  <data name="TransitSettings_WriteRecovered" xml:space="preserve">
+    <value>Nie udało się zastosować części ustawień transportu. Przywrócono aktywne ustawienia.</value>
+  </data>
 </root>

@@ -4768,4 +4768,10 @@ Shaotang Shaoxiancao Codex</value>
   <data name="Layers_Refreshing" xml:space="preserve">
     <value>Actualisation des calques</value>
   </data>
+  <data name="TransitSettings_InvalidRestored" xml:space="preserve">
+    <value>Ces paramètres de transport non valides ont conservé leurs valeurs précédentes : {0}.</value>
+  </data>
+  <data name="TransitSettings_WriteRecovered" xml:space="preserve">
+    <value>Certains paramètres de transport n’ont pas pu être appliqués. Les paramètres actifs ont été rétablis.</value>
+  </data>
 </root>

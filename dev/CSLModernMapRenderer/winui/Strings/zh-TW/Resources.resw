@@ -4786,4 +4786,10 @@ Esc  取消目前工作</value>
   <data name="Layers_Refreshing" xml:space="preserve">
     <value>正在重新整理圖層</value>
   </data>
+  <data name="TransitSettings_InvalidRestored" xml:space="preserve">
+    <value>部分公共運輸設定無效，已保留原值：{0}。</value>
+  </data>
+  <data name="TransitSettings_WriteRecovered" xml:space="preserve">
+    <value>部分公共運輸設定未能提交，已恢復實際生效的設定。</value>
+  </data>
 </root>
