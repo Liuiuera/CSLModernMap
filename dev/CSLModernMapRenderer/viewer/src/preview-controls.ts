@@ -1,6 +1,5 @@
 // 桌面与离线地图共用的搜索、快捷图层和操作说明。
 import {i18n} from './i18n';
-import {selectInterfaceStyle, type InterfaceStyle} from './ui-appearance';
 import {controlIcon, setButtonContent, type ControlIcon} from './control-icons';
 import type {NavigationControl} from './routing/ui';
 import {TransitDetails} from './transit-details';
@@ -59,9 +58,6 @@ export class PreviewControls {
     document.documentElement.style.setProperty('--preview-controls-right', `${Math.ceil(entry.contentRect.width) + 24}px`);
   });
   private readonly help = document.createElement('button');
-  private readonly styleSettings = document.createElement('details');
-  private readonly styleToggle = document.createElement('summary');
-  private readonly styleLabel = document.createElement('label');
   private readonly fit = document.createElement('button');
   private readonly zoomIn = document.createElement('button');
   private readonly zoomOut = document.createElement('button');
@@ -175,11 +171,10 @@ export class PreviewControls {
       if (event.key === 'Escape') { event.stopPropagation(); this.closeLayers(true); }
     });
     document.addEventListener('pointerdown', event => {
-      if (!this.styleSettings.contains(event.target as Node)) this.styleSettings.open = false;
       if (!this.layerPanel.hidden && !this.layers.contains(event.target as Node)) this.closeLayers();
       if (!search.contains(event.target as Node)) this.closeSearch();
-      // 选取路线端点时，地图点击仍由导航处理，不能提前取消选点。
-      if (this.controlsCollapsed && this.openGroup && !navigation.selectingPoint
+      // 按下地图可能开始平移，保持正在查看的线路或路线可见。
+      if (this.controlsCollapsed && this.openGroup && !navigation.isOpen && this.transitDetails.panel.hidden
         && (event.target as Element).classList.contains('maplibregl-canvas')) this.setOpenGroup(null);
     }, {signal: this.abort.signal});
     for (const group of layerGroups) {
@@ -210,23 +205,7 @@ export class PreviewControls {
       zoom.className = 'preview-map-pill preview-map-zoom';
       zoom.append(this.zoomIn, this.zoomOut); this.right.append(zoom);
     }
-    this.styleSettings.className = 'preview-style-settings';
-    this.styleToggle.append(controlIcon('adjustments'));
-    const styleSelect = document.createElement('select');
-    styleSelect.id = 'preview-interface-style';
-    styleSelect.add(new Option('macOS', 'macos')); styleSelect.add(new Option('WinUI', 'winui'));
-    styleSelect.value = document.documentElement.dataset.interfaceStyle!;
-    styleSelect.onchange = () => selectInterfaceStyle(styleSelect.value as InterfaceStyle);
-    this.styleLabel.htmlFor = styleSelect.id;
-    const stylePanel = document.createElement('div'); stylePanel.className = 'preview-style-panel';
-    stylePanel.append(this.styleLabel, styleSelect);
-    this.styleSettings.append(this.styleToggle, stylePanel);
-    this.styleSettings.addEventListener('keydown', event => {
-      if (event.key === 'Escape' && this.styleSettings.open) {
-        event.preventDefault(); event.stopPropagation(); this.styleSettings.open = false; this.styleToggle.focus();
-      }
-    });
-    this.right.append(this.styleSettings, this.help);
+    this.right.append(this.help);
     this.top.id = 'preview-search-row'; this.layers.id = 'preview-layers'; this.right.id = 'preview-view-actions';
     for (const [group, target] of [['search', this.top], ['layers', this.layers], ['view', this.right]] as const) {
       const tab = document.createElement('button'); tab.type = 'button';
@@ -305,18 +284,18 @@ export class PreviewControls {
     if (!feature) { this.closeInspection(); return; }
     this.closeSearch(); this.navigation.hidePanel();
     if (this.controlsCollapsed && this.openGroup !== 'search') this.setOpenGroup('search', false);
-    this.transitDetails.open(feature, lines, stations);
+    this.transitDetails.open(feature, lines);
   }
 
   closeInspection(): void { this.transitDetails.close(); }
 
   resetSearch(sceneChanged: boolean): void {
+    this.transitDetails.close();
     if (sceneChanged || (this.results.hidden && this.searchStatus.hidden)) {
       this.closeSearch();
       this.input.value = '';
     }
     if (sceneChanged) {
-      this.closeInspection();
       this.sources = {};
       this.candidates = [];
       this.navigation.setSearchCandidates([], this.locate);
@@ -338,10 +317,10 @@ export class PreviewControls {
     if (restoreFocus) this.focusMap();
   }
 
-  setLayers(layers: Record<string, boolean>, available: Set<string>, enabled: boolean): void {
+  setLayers(layers: Record<string, boolean>, available: Set<string>, enabled: boolean, pending: Set<string>, locked: string[]): void {
     for (const [key, {input}] of this.checks) {
       input.parentElement!.hidden = !available.has(key) || !(key in layers);
-      input.checked = layers[key] !== false; input.disabled = !enabled;
+      input.checked = layers[key] !== false; input.disabled = !enabled || pending.has(key) || locked.includes(key);
     }
     for (const {section} of this.sections) section.hidden = !section.querySelector(':scope > label:not([hidden])');
   }
@@ -368,7 +347,6 @@ export class PreviewControls {
   }
 
   private setOpenGroup(group: EdgeGroup | null, closeNavigation = true): void {
-    this.styleSettings.open = false;
     if (group !== 'search') this.transitDetails.close();
     const active = document.activeElement;
     this.closeSearch(); this.closeLayers();
@@ -390,9 +368,6 @@ export class PreviewControls {
 
   private translate(): void {
     this.transitDetails.render(false);
-    const styleTitle = i18n.t('controls_interfaceStyle');
-    this.styleLabel.textContent = styleTitle; this.styleToggle.title = styleTitle;
-    this.styleToggle.setAttribute('aria-label', styleTitle);
     this.input.placeholder = text('search'); this.input.setAttribute('aria-label', text('search'));
     this.results.setAttribute('aria-label', text('search'));
     this.root.querySelector('#preview-search-help')!.textContent = text('searchHelp');

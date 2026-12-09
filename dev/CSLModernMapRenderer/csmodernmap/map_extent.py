@@ -46,6 +46,8 @@ def document_tile_grid(document) -> TileGrid | None:
     raw = extensions.get("map_tile_grid") if isinstance(extensions, dict) else None
     if not isinstance(raw, dict):
         return default
+    if raw.get("source") == "unavailable":
+        return None
     try:
         cols, rows, size = raw["columns"], raw["rows"], float(raw["tile_size_m"])
         if (type(cols) is not int or type(rows) is not int
@@ -57,6 +59,12 @@ def document_tile_grid(document) -> TileGrid | None:
     grid = min(cols, rows)
     presets = tuple(sorted({n for n in default.presets if n <= grid} | {grid}))
     return TileGrid(default.game, size, grid, presets)
+
+
+def map_grid_unavailable(document):
+    extensions = getattr(document, "extensions", {})
+    raw = extensions.get("map_tile_grid") if isinstance(extensions, dict) else None
+    return isinstance(raw, dict) and raw.get("source") == "unavailable"
 
 
 def hundred_tiles_bounds(document):
@@ -81,7 +89,9 @@ def hundred_tiles_bounds(document):
 
 def layer_grid_bounds(document):
     """用于地表与区划掩膜的固定格线，局部视图仍对齐同一原点。"""
-    from .export_region import DEFAULT_WORLD
+    from .export_region import DEFAULT_WORLD, document_bounds
+    if map_grid_unavailable(document):
+        return document_bounds(document)
     return hundred_tiles_bounds(document) or DEFAULT_WORLD
 
 

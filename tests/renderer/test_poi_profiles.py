@@ -98,6 +98,37 @@ def test_future_schema_rejected_without_mutating_input():
     assert values == original
 
 
+def test_broken_policy_recovers_independently_and_preserves_original_values():
+    profiles = default_poi_profiles()
+    profiles["png"]["transit"] = False
+    profiles["preview"]["normal"]["groups"]["ordinary"]["distance_m"] = "broken"
+    profiles["preview"]["normal"]["density_tier"] = "dense"
+    profiles["preview"]["normal"]["extension"] = {"keep": 1}
+    values = {PROFILE_SETTING_KEY: profiles}
+    original = deepcopy(values)
+    recovered = {}
+
+    normalized = normalize_poi_profiles(values, recovered=recovered)
+
+    assert normalized[PROFILE_SETTING_KEY]["png"]["transit"] == default_poi_profile("transit_png")
+    normal = normalized[PROFILE_SETTING_KEY]["preview"]["normal"]
+    assert normal["groups"]["ordinary"]["distance_m"] == 24
+    assert normal["density_tier"] == "dense" and normal["extension"] == {"keep": 1}
+    assert recovered == {"poi_profiles.png.transit": False,
+                         "poi_profiles.preview.normal.groups.ordinary.distance_m": "broken"}
+    assert normalized["poi_profiles_recovery"] == recovered
+    assert values == original
+    assert normalize_poi_profiles(normalized) == normalized
+
+
+@pytest.mark.parametrize("raw", [False, None, [], {"schema_version": "broken", "png": False}])
+def test_malformed_store_recovers_with_a_backup(raw):
+    recovered = {}
+    normalized = normalize_poi_profiles({PROFILE_SETTING_KEY: raw}, recovered=recovered)
+    assert normalized[PROFILE_SETTING_KEY] == default_poi_profiles()
+    assert recovered and normalized["poi_profiles_recovery"] == recovered
+
+
 def test_aliases_resolve_to_the_same_view():
     for alias in ("preview", "normal_png", "selection", "random_spot", "map"):
         assert canonical_profile_target(alias) == "normal"

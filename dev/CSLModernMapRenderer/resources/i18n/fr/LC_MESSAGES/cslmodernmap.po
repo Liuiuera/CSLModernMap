@@ -4807,7 +4807,7 @@ msgid "ui.object_inspector.describe.198dd9da2d"
 msgstr "Noms pouvant être affichés"
 
 msgid "ui.object_inspector.describe.1a1ef51c8d"
-msgstr "Usage / catégorie d’installation"
+msgstr "Couleur automatique du POI"
 
 msgid "ui.object_inspector.describe.1c786295e3"
 msgstr ""
@@ -4875,7 +4875,7 @@ msgid "ui.object_inspector.describe.4d99c976be"
 msgstr "Disponible"
 
 msgid "ui.object_inspector.describe.4ff1d894c3"
-msgstr "Couleur d’usage actuelle"
+msgstr "Remplissage actuel du bâtiment"
 
 msgid "ui.object_inspector.describe.54f5431ad3"
 msgstr "Couleur de remplissage"
@@ -5827,31 +5827,34 @@ msgid "building.category.unclassified"
 msgstr "Non classé"
 
 msgid "building.category.label"
-msgstr "Catégorie d’usage du bâtiment"
+msgstr "Catégorie de couleur du bâtiment"
+
+msgid "building.category.selected"
+msgstr "Catégorie de l’objet sélectionné"
 
 msgid "building.category.table"
-msgstr "Couleurs par catégorie de bâtiments"
+msgstr "Couleurs personnalisées des bâtiments par catégorie"
 
 msgid "building.category.enabled"
-msgstr "Remplacer la couleur"
+msgstr "Définir la couleur de la catégorie"
 
 msgid "building.category.color"
-msgstr "Couleur de remplissage de la catégorie"
+msgstr "Couleur personnalisée"
 
 msgid "building.category.scope"
-msgstr "S’applique à tous les bâtiments de « {category} »."
+msgstr "Une fois l’option activée, tous les bâtiments de la catégorie « {category} » utilisent la couleur personnalisée ci-dessous."
 
 msgid "building.category.fallback"
-msgstr "Couleur par défaut des bâtiments (sans couleur de POI)"
+msgstr "Couleur de secours"
 
 msgid "building.category.unknown_notice"
 msgstr "L’export n’identifie pas l’usage des bâtiments. Ces modifications affectent tous les bâtiments non classés."
 
 msgid "style.building.color_mode.value.category"
-msgstr "Couleurs par catégorie"
+msgstr "Couleurs personnalisées par catégorie"
 
 msgid "gui.style_editor.value.category"
-msgstr "Couleurs par catégorie"
+msgstr "Couleurs personnalisées par catégorie"
 
 msgid "building.category.fallback_scope"
 msgstr "Utilisée lorsqu’aucune couleur de POI ni couleur de catégorie n’est disponible."
@@ -5918,3 +5921,15 @@ msgstr "Panneau à contour fin"
 
 msgid "gui.transit_view.label_style.underline-sign"
 msgstr "Bande de couleur en bas"
+
+msgid "gui.transit.bus_corridor_recovery"
+msgstr "{nodes} intersections manquantes ignorées ; {lines} lignes de bus utilisent leur géométrie d’origine disponible."
+
+msgid "gui.poi.settings_recovered"
+msgstr "Les paramètres de lieux non valides ont été rétablis par défaut : {fields}. Les valeurs originales sont conservées dans la sauvegarde des paramètres."
+
+msgid "gui.poi.settings_future"
+msgstr "Les paramètres de lieux proviennent d’une version plus récente. Les valeurs par défaut et les modifications s’appliquent uniquement à cette session ; les paramètres originaux sont conservés."
+
+msgid "gui.artwork.preferences_not_saved"
+msgstr "Vous pouvez continuer à modifier, mais ces préférences de l’éditeur n’ont pas pu être enregistrées. Les anciens paramètres pourraient être rétablis à la prochaine ouverture."

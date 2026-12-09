@@ -133,6 +133,26 @@ def road_style_candidates(level: RoadLevel, mode: str = "ground") -> tuple[str, 
     return tuple(dict.fromkeys(candidates))
 
 
+STYLE_ATTRIBUTES = ('fill', 'border', 'line_width', 'footprint_scale', 'border_width')
+
+
+def road_style_owner(roads, level, mode, attr=None):
+    """Return the actual YAML group consumed by the renderer for this field."""
+    candidates = road_style_candidates(level, mode)
+    if level is RoadLevel.QUAY and attr is not None:
+        for key in candidates:
+            if attr in roads.get(key, {}):
+                return key
+    return next((key for key in candidates if roads.get(key)), candidates[0])
+
+
+def road_category_key(roads, level, mode):
+    if mode != 'ground' and any(road_style_owner(roads, level, mode, attr) !=
+                                road_style_owner(roads, level, 'ground', attr) for attr in STYLE_ATTRIBUTES):
+        return f'roads.{level.value}_{mode}'
+    return f'roads.{level.value}'
+
+
 def road_style_config(roads, level, mode="ground"):
     candidates = road_style_candidates(level, mode)
     if level is RoadLevel.QUAY:

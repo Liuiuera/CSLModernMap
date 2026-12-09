@@ -67,6 +67,7 @@ class WinuiWorkflows:
             if "documentEpoch" in params:
                 self.server._require_document_epoch(params)
             target = str(params["target"])
+            self.server._check_export_target(target)
             export = self.server._export
             export.request_id = str(params.get("requestId") or uuid.uuid4().hex)
             export.document_epoch = self.server._document_epoch

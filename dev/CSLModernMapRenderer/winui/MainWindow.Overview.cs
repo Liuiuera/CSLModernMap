@@ -8,7 +8,7 @@ namespace CSLModernMapWinUI;
 
 public sealed partial class MainWindow
 {
-    private StackPanel? _overview, _inspectorHome;
+    private StackPanel? _overview;
     private ComboBox? _overviewTheme;
     private readonly Dictionary<string, TextBlock> _overviewStats = new();
     private bool _updatingOverview;
@@ -19,15 +19,15 @@ public sealed partial class MainWindow
             HorizontalContentAlignment = HorizontalAlignment.Left };
         if (iconId is not null)
         {
-            button.Content = new StackPanel
-            {
-                Orientation = Orientation.Horizontal, Spacing = 8,
-                Children =
-                {
-                    new Viewbox { Width = 16, Height = 16, Child = RibbonIcons.Create(iconId) },
-                    new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center },
-                },
-            };
+            var content = new Grid { ColumnSpacing = 8 };
+            content.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            content.ColumnDefinitions.Add(new ColumnDefinition());
+            content.Children.Add(new Viewbox { Width = 16, Height = 16, Child = RibbonIcons.Create(iconId) });
+            var text = new TextBlock { Text = label, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
+            Grid.SetColumn(text, 1);
+            content.Children.Add(text);
+            button.Content = content;
+            button.HorizontalContentAlignment = HorizontalAlignment.Stretch;
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, label);
         }
         button.Click += async (_, _) => await ExecuteCommandAsync(id);
@@ -137,39 +137,29 @@ public sealed partial class MainWindow
 
     private void ShowInspectorHome()
     {
-        if (_artworkEditor is not null) { ShowArtworkProperties(); return; }
-        _inspectorRequest++;
-        _inspectorSelection = null;
-        _buildingList?.SelectBuilding(null);
-        _buildingList?.ClearDetails();
-        _objectInspector = null;
-        ClearLayerPanel(InspectorPanel);
-        if (_inspectorHome is null)
+        if (InspectorEmptyScroll.Content is not null) return;
+        InspectorHomeTitle.Text = UiLanguage.Text("MainWindow_Overview_ShowInspectorHome_1CDED5B3FD");
+        var home = new StackPanel { Spacing = 12 };
+        home.Children.Add(new TextBlock
         {
-            _inspectorHome = new StackPanel { Spacing = 12 };
-            _inspectorHome.Children.Add(new TextBlock { Text = UiLanguage.Text("MainWindow_Overview_ShowInspectorHome_1CDED5B3FD"), FontSize = 22,
-                FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
-            _inspectorHome.Children.Add(new TextBlock
-            {
-                Text = UiLanguage.Text("MainWindow_Overview_ShowInspectorHome_F3945D0F03"),
-                TextWrapping = TextWrapping.Wrap,
-            });
-            var explore = OverviewSection(_inspectorHome, UiLanguage.Text("MainWindow_Overview_ShowInspectorHome_98CEB57FD8"));
-            explore.Children.Add(OverviewCommand("view.transit", UiLanguage.Text("MainWindow_Overview_ShowInspectorHome_5A85707DE5"), iconId: "view.transit"));
-            explore.Children.Add(OverviewCommand("view.metro", UiLanguage.Text("MainWindow_Overview_ShowInspectorHome_FA5D23884E"), iconId: "view.metro"));
-            explore.Children.Add(OverviewCommand("map.layer_settings", UiLanguage.Text("MainWindow_Overview_ShowInspectorHome_F2926EB3BB"), () =>
-            {
-                Ribbon.SelectedTab = _layersTab;
-                return Task.CompletedTask;
-            }, iconId: "layer.built_area"));
-            explore.Children.Add(OverviewCommand("style.edit_theme", UiLanguage.Text("MainWindow_Overview_ShowInspectorHome_74F45217E6"), iconId: "style.edit_theme"));
-            _inspectorHome.Children.Add(WorkspaceSection.Create(QualityText("Title"), CreatePreviewQualitySection()));
-            var output = OverviewSection(_inspectorHome, UiLanguage.Text("MainWindow_Overview_ShowInspectorHome_FB04ADDB4C"), emphasizeHeader: true);
-            var export = OverviewCommand("map.export", UiLanguage.Text("MainWindow_Overview_ShowInspectorHome_76420433F2"));
-            export.Style = (Style)Application.Current.Resources["AccentButtonStyle"];
-            output.Children.Add(export);
-        }
-        InspectorPanel.Children.Add(_inspectorHome);
+            Text = UiLanguage.Text("MainWindow_Overview_ShowInspectorHome_F3945D0F03"),
+            TextWrapping = TextWrapping.Wrap,
+        });
+        var explore = OverviewSection(home, UiLanguage.Text("MainWindow_Overview_ShowInspectorHome_98CEB57FD8"));
+        explore.Children.Add(OverviewCommand("view.transit", UiLanguage.Text("MainWindow_Overview_ShowInspectorHome_5A85707DE5"), iconId: "view.transit"));
+        explore.Children.Add(OverviewCommand("view.metro", UiLanguage.Text("MainWindow_Overview_ShowInspectorHome_FA5D23884E"), iconId: "view.metro"));
+        explore.Children.Add(OverviewCommand("map.layer_settings", UiLanguage.Text("MainWindow_Overview_ShowInspectorHome_F2926EB3BB"), () =>
+        {
+            Ribbon.SelectedTab = _layersTab;
+            return Task.CompletedTask;
+        }, iconId: "layer.built_area"));
+        explore.Children.Add(OverviewCommand("style.edit_theme", UiLanguage.Text("MainWindow_Overview_ShowInspectorHome_74F45217E6"), iconId: "style.edit_theme"));
+        home.Children.Add(WorkspaceSection.Create(QualityText("Title"), CreatePreviewQualitySection()));
+        var output = OverviewSection(home, UiLanguage.Text("MainWindow_Overview_ShowInspectorHome_FB04ADDB4C"), emphasizeHeader: true);
+        var export = OverviewCommand("map.export", UiLanguage.Text("MainWindow_Overview_ShowInspectorHome_76420433F2"));
+        export.Style = (Style)Application.Current.Resources["AccentButtonStyle"];
+        output.Children.Add(export);
+        InspectorEmptyScroll.Content = home;
         RefreshPreviewQualitySection();
         UpdateCommandStates();
     }

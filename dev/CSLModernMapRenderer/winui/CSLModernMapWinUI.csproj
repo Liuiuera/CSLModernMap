@@ -45,6 +45,7 @@
     <Content Include="Assets\WindowIcons\*.ico" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="Assets\TransitLabels\*.png" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="Assets\Themes\*.png" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="Assets\BuildingCategories\*.png" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="Assets\ribbon-icons.json" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="Assets\Ribbon\**\*.png" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\resources\fonts\tabler-icons.css" Link="Assets\Fonts\tabler-icons.css" CopyToOutputDirectory="PreserveNewest" />

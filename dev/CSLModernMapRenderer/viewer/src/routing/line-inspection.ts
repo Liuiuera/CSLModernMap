@@ -1,17 +1,15 @@
 // Direction and branch detection from AFObject/CSLModernMap, 7ea6115.
-import {cumulative, distance, geo, planarDistance, pointAt} from './geometry';
+import {cumulative, distance, geo, pointAt} from './geometry';
 import {lineElapsedSeconds} from './line-timing';
 import type {Edge, NavigationPackage} from './types';
 
-export type StationPlatforms = {stationId: string; memberStopIds: (number | string)[]};
 export type LineDirection = {edges: Edge[]; geometry: GeoJSON.LineString; elapsedSeconds: number[] | null};
 
 function follows(before: Edge, after: Edge): boolean {
   return before.toStopIndex === after.fromStopIndex && before.toNode === after.fromNode;
 }
 
-export function inspectLineDirections(data: NonNullable<NavigationPackage['transit']>, lineId: string,
-  stations: StationPlatforms[]): LineDirection[] {
+export function inspectLineDirections(data: NonNullable<NavigationPackage['transit']>, lineId: string): LineDirection[] {
   const routes = new Map<string, Edge[]>();
   for (const edge of data.edges) {
     if (edge.mode !== 'RIDE' || edge.lineId !== lineId || !edge.routeId) continue;
@@ -21,21 +19,13 @@ export function inspectLineDirections(data: NonNullable<NavigationPackage['trans
   }
   if (!routes.size) return [];
 
-  const stationOwners = new Map<string, Set<string>>();
-  for (const {stationId: id, memberStopIds} of stations) {
-    for (const platform of memberStopIds) {
-      const node = 'stop:' + platform;
-      let owners = stationOwners.get(node);
-      if (!owners) stationOwners.set(node, owners = new Set());
-      owners.add(id);
-    }
-  }
+  const stationOwners = new Map<string, string>();
+  for (const [id, {platforms}] of Object.entries(data.stationObjects ?? {}))
+    for (const platform of platforms) stationOwners.set('stop:' + platform, id);
   const returnsToPreviousStation = (incoming: Edge, outgoing: Edge): boolean => {
     const a = incoming.fromNode, b = outgoing.toNode;
-    if (a === b) return true;
-    if ([...(stationOwners.get(a) ?? [])].some(owner => stationOwners.get(b)?.has(owner))) return true;
-    const name = incoming.fromStop?.trim().toLowerCase();
-    return Boolean(name && name === outgoing.toStop?.trim().toLowerCase() && distance(data.nodes[a], data.nodes[b]) < 200);
+    const owner = stationOwners.get(a);
+    return a === b || (owner !== undefined && owner === stationOwners.get(b));
   };
   const retracesApproach = (incoming: Edge, outgoing: Edge): boolean => {
     if (incoming.schematic || outgoing.schematic) return false;
@@ -47,7 +37,7 @@ export function inspectLineDirections(data: NonNullable<NavigationPackage['trans
     return probe >= 20 && [probe / 2, probe].every(offset => {
       const arrival = pointAt(before, beforeOffsets, incoming.reverse ? offset / beforeLength : 1 - offset / beforeLength);
       const departure = pointAt(after, afterOffsets, outgoing.reverse ? 1 - offset / afterLength : offset / afterLength);
-      return planarDistance(arrival, departure) <= Math.min(15, offset / 3);
+      return distance(arrival, departure) <= Math.min(15, offset / 3);
     });
   };
   const directions: Edge[][] = [];

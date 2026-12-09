@@ -3428,7 +3428,7 @@ Shaotang Shaoxiancao Codex</value>
     <comment>ThemeEditorDialog.Fields.cs:82</comment>
   </data>
   <data name="ThemeEditorDialog_Fields_PageDescription_7245F659EA" xml:space="preserve">
-    <value>Сохранение изменений предустановки создаёт личную тему; сохранение личной темы обновляет её. Экспорт сохраняет отдельный файл YAML.</value>
+    <value>Изменения темы сохраняются автоматически. При редактировании встроенной темы создаётся личная тема. Текущую тему можно экспортировать в формате YAML.</value>
     <comment>ThemeEditorDialog.Fields.cs:85</comment>
   </data>
   <data name="ThemeEditorDialog_Fields_PageDescription_8714276423" xml:space="preserve">
@@ -4488,6 +4488,7 @@ Shaotang Shaoxiancao Codex</value>
   <data name="SatelliteGuidance_Body" xml:space="preserve"><value>При включении спутниковых снимков слой рельефа отключается. Тема «Спутник: тёплые тона» выделяет дороги, значки и текст.</value></data>
   <data name="SatelliteGuidance_ExitTitle" xml:space="preserve"><value>Отключить спутниковые снимки?</value></data>
   <data name="SatelliteGuidance_ExitBody" xml:space="preserve"><value>Восстановить слои и тему, которые изменились автоматически при включении снимков? Ручные изменения сохранятся.</value></data>
+  <data name="SatelliteGuidance_ExitThemeBody" xml:space="preserve"><value>Спутниковые снимки будут отключены, и будет применена выбранная тема. Восстановить слои, которые изменились автоматически при включении снимков? Изменения слоёв, внесённые вручную, сохранятся.</value></data>
   <data name="SatelliteGuidance_RestoreLayers" xml:space="preserve"><value>Восстановить прежние слои</value></data>
   <data name="SatelliteGuidance_KeepLayers" xml:space="preserve"><value>Оставить текущие слои</value></data>
   <data name="SatelliteGuidance_Apply" xml:space="preserve"><value>Применить рекомендации</value></data>
@@ -4693,20 +4694,24 @@ Shaotang Shaoxiancao Codex</value>
   <data name="PoiDirect_ImageSearch" xml:space="preserve"><value>Поиск названий изображений или файлов</value></data>
   <data name="PoiDirect_NoImage" xml:space="preserve"><value>Без значка</value></data>
   <data name="PoiDirect_Count" xml:space="preserve"><value>{0} объектов, {1} несохранённых изменений</value></data>
-  <data name="BuildingCategory_Help" xml:space="preserve"><value>Выберите «Цвета категорий», чтобы применить настройки. Включите «Задать цвет» для всех зданий категории; выключите, чтобы восстановить автоматические цвета POI. Неизвестные назначения остаются без категории.</value></data>
+  <data name="BuildingCategory_Help" xml:space="preserve"><value>Выберите «Свои цвета по категориям» и включите «Задать цвет категории» у нужных категорий.</value></data>
+  <data name="BuildingCategory_Basis" xml:space="preserve"><value>Категории определяются по объектам и типам служб, экспортированным из игры. Связанные пристройки наследуют категорию главного здания.</value></data>
+  <data name="BuildingCategory_Priority" xml:space="preserve"><value>Приоритет цветов: заданный цвет → автоматический цвет POI → резервный цвет.</value></data>
   <data name="Satellite_LayerTitle" xml:space="preserve"><value>Спутниковый снимок</value></data>
   <data name="Satellite_Composing" xml:space="preserve"><value>Создание спутникового снимка…</value></data>
   <data name="PreviewQuality_OutsideLabel" xml:space="preserve"><value>Показывать рельеф за пределами города (расширенные карты)</value></data>
   <data name="PreviewQuality_OutsideHint" xml:space="preserve"><value>Карта содержит рельеф за пределами города. Включите его, если хотите видеть местность за границами участков или используете мод для расширения карты.</value></data>
   <data name="PreviewQuality_OutsideMemory" xml:space="preserve"><value>Отображение этой местности увеличивает расход оперативной памяти.</value></data>
   <data name="PreviewQuality_OutsideEnable" xml:space="preserve"><value>Показать рельеф за городом</value></data>
-  <data name="PreviewQuality_Title" xml:space="preserve"><value>Качество предпросмотра</value></data>
+  <data name="PreviewQuality_Title" xml:space="preserve"><value>Параметры предпросмотра</value></data>
+  <data name="PreviewQuality_PresetLabel" xml:space="preserve"><value>Профиль качества</value></data>
+  <data name="PreviewQuality_Applying" xml:space="preserve"><value>Применение…</value></data>
   <data name="PreviewQuality_Preset" xml:space="preserve"><value>Качество предпросмотра</value></data>
   <data name="PreviewQuality_Smooth" xml:space="preserve"><value>Плавно</value></data>
   <data name="PreviewQuality_Standard" xml:space="preserve"><value>Стандартно</value></data>
   <data name="PreviewQuality_Fine" xml:space="preserve"><value>Детально</value></data>
   <data name="PreviewQuality_Custom" xml:space="preserve"><value>Пользовательский</value></data>
-  <data name="PreviewQuality_Open" xml:space="preserve"><value>Настройки качества…</value></data>
+  <data name="PreviewQuality_Open" xml:space="preserve"><value>Настройки предпросмотра…</value></data>
   <data name="PreviewQuality_Clarity" xml:space="preserve"><value>Чёткость</value></data>
   <data name="PreviewQuality_ClarityHelp" xml:space="preserve"><value>Разрешение отображения карты. При повышении разрешения изображение становится чётче, но требуется больше вычислительных ресурсов.</value></data>
   <data name="PreviewQuality_Scale75" xml:space="preserve"><value>Плавно</value></data>
@@ -4722,7 +4727,7 @@ Shaotang Shaoxiancao Codex</value>
   <data name="PreviewQuality_PolygonsFine" xml:space="preserve"><value>Детально</value></data>
   <data name="PreviewQuality_Details" xml:space="preserve"><value>Настроить по отдельности</value></data>
   <data name="PreviewQuality_Samples" xml:space="preserve"><value>Сравнить</value></data>
-  <data name="PreviewQuality_Scope" xml:space="preserve"><value>Настройки действуют только для предпросмотра и не влияют на экспорт.</value></data>
+  <data name="PreviewQuality_Scope" xml:space="preserve"><value>Настройки качества действуют только для предпросмотра карты в приложении.</value></data>
   <data name="PreviewQuality_Apply" xml:space="preserve"><value>Применить</value></data>
   <data name="PreviewQuality_Applied" xml:space="preserve"><value>Применено</value></data>
   <data name="PreviewQuality_Saved" xml:space="preserve"><value>Сохранено</value></data>
@@ -4756,9 +4761,49 @@ Shaotang Shaoxiancao Codex</value>
   <data name="Poi_StationCircleDistance" xml:space="preserve"><value>Расстояние объединения кружков остановок (м)</value></data>
   <data name="Poi_DistanceFilter" xml:space="preserve"><value>Один значок для близких мест одного типа</value></data>
   <data name="Poi_FilterRadius" xml:space="preserve"><value>Радиус фильтра (м)</value></data>
-  <data name="Poi_PreviewScope" xml:space="preserve"><value>Применяется к предпросмотру карты, изображения и HTML в этом виде.</value></data>
+  <data name="Poi_PreviewScope" xml:space="preserve"><value>Применяется к интерактивному предпросмотру, предпросмотру изображения в режиме совместимости и HTML-картам этого вида. Отображение мест в PNG настраивается в окне экспорта.</value></data>
   <data name="Poi_PngScope" xml:space="preserve"><value>Используется для экспорта PNG в этом виде и как начальные настройки новых эскизов.</value></data>
   <data name="Poi_DraftScope" xml:space="preserve"><value>Примените изменения, чтобы обновить компоновку этого эскиза.</value></data>
+  <data name="Layers_WaitingToRefresh" xml:space="preserve">
+    <value>Ожидание обновления слоёв</value>
+  </data>
+  <data name="Layers_Refreshing" xml:space="preserve">
+    <value>Обновление слоёв</value>
+  </data>
+  <data name="TransitSettings_InvalidRestored" xml:space="preserve">
+    <value>Для неверных настроек транспорта сохранены прежние значения: {0}.</value>
+  </data>
+  <data name="TransitSettings_WriteRecovered" xml:space="preserve">
+    <value>Не удалось применить некоторые настройки транспорта. Восстановлены действующие настройки.</value>
+  </data>
+  <data name="InspectorObjectHeading.Text" xml:space="preserve"><value>Выбранный объект</value></data>
+  <data name="Inspector_Category" xml:space="preserve"><value>Объекты этого типа</value></data>
+  <data name="Inspector_NoObject" xml:space="preserve"><value>Объект не выбран</value></data>
+  <data name="Inspector_NoCategory" xml:space="preserve"><value>Категория не выбрана</value></data>
+  <data name="Inspector_PersonalTheme" xml:space="preserve"><value>Личная тема</value></data>
+  <data name="Inspector_CityDraft" xml:space="preserve"><value>Черновик города</value></data>
+  <data name="Inspector_TransitDraft" xml:space="preserve"><value>Черновик транспортной карты</value></data>
+  <data name="BuildingInspector_CategoryStyle" xml:space="preserve"><value>Текущая категория · {0}</value></data>
+  <data name="BuildingInspector_GlobalStyle" xml:space="preserve"><value>Стиль зданий (общий)</value></data>
+  <data name="InspectorEmptyHint.Text" xml:space="preserve"><value>Выберите на карте здание, дорогу или остановку.</value></data>
+  <data name="InspectorOpenThemeLabel.Text" xml:space="preserve"><value>Открыть редактор тем…</value></data>
+  <data name="BuildingInspector_Outline" xml:space="preserve"><value>Контур зданий</value></data>
+  <data name="BuildingInspector_More" xml:space="preserve"><value>Другие настройки зданий…</value></data>
+  <data name="ObjectInspector_Style" xml:space="preserve"><value>Стиль: {0}</value></data>
+  <data name="ObjectInspector_TrackStyle" xml:space="preserve"><value>Стиль путей: {0}</value></data>
+  <data name="ObjectInspector_LineStyle" xml:space="preserve"><value>Стиль маршрутов: {0}</value></data>
+  <data name="ObjectInspector_StationStyle" xml:space="preserve"><value>Стиль остановок</value></data>
+  <data name="ObjectInspector_MoreRoad" xml:space="preserve"><value>Другие настройки дорог…</value></data>
+  <data name="ObjectInspector_MoreTrack" xml:space="preserve"><value>Другие настройки путей…</value></data>
+  <data name="ObjectInspector_MoreLine" xml:space="preserve"><value>Другие настройки маршрутов…</value></data>
+  <data name="ObjectInspector_MoreStation" xml:space="preserve"><value>Другие настройки остановок…</value></data>
+  <data name="ObjectInspector_MorePoi" xml:space="preserve"><value>Другие настройки мест…</value></data>
+  <data name="ObjectInspector_MoreWater" xml:space="preserve"><value>Другие настройки водоёмов…</value></data>
+  <data name="ObjectInspector_MoreDistrict" xml:space="preserve"><value>Другие настройки районов…</value></data>
+  <data name="ObjectInspector_MoreZone" xml:space="preserve"><value>Другие настройки функциональных зон…</value></data>
+  <data name="ObjectInspector_LineFallbackColor" xml:space="preserve"><value>Запасной цвет маршрута</value></data>
+  <data name="ObjectInspector_Area" xml:space="preserve"><value>Площадь</value></data>
+  <data name="ObjectInspector_Shoreline" xml:space="preserve"><value>Длина береговой линии</value></data>
   <data name="StartupGame_Title" xml:space="preserve"><value>Рекомендация</value></data>
   <data name="StartupGame_Advice" xml:space="preserve"><value>Игра запущена. Сохраните город и закройте игру перед открытием карты. Одновременная работа обеих программ может привести к нехватке памяти и сбою.</value></data>
   <data name="StartupGame_Continue" xml:space="preserve"><value>Всё равно открыть</value></data>
@@ -4769,6 +4814,11 @@ Shaotang Shaoxiancao Codex</value>
   <data name="MapDisplay_Failed" xml:space="preserve"><value>Не удалось загрузить карту.</value></data>
   <data name="MapDisplay_OutOfMemory" xml:space="preserve"><value>Для отображения карты не хватило памяти.</value></data>
   <data name="MapDisplay_MemoryAdvice" xml:space="preserve"><value>Возможно, игра ещё запущена, файл сохранения города слишком велик или компьютеру не хватает доступной памяти. Сохраните город и выйдите из игры, закройте другие программы, потребляющие много памяти, и повторите попытку.</value></data>
+  <data name="ThemeEditor_ApplyCurrent" xml:space="preserve"><value>Применить к текущей теме</value></data>
+  <data name="ThemeEditor_CreateBeforeApply" xml:space="preserve"><value>Изменения этого шаблона будут сохранены как новая личная тема.</value></data>
+  <data name="ThemeEditor_CreateAndApply" xml:space="preserve"><value>Создать и применить</value></data>
+  <data name="ThemeEditor_InputRestored" xml:space="preserve"><value>Недопустимое значение {0}. Восстановлено значение {1}.</value></data>
+  <data name="ThemeEditor_InputRestoredPrevious" xml:space="preserve"><value>Недопустимое значение {0}. Восстановлено последнее допустимое значение.</value></data>
   <data name="About_Version" xml:space="preserve"><value>Версия {0}</value></data>
   <data name="About_BuildDate" xml:space="preserve"><value>Время сборки {0:g}</value></data>
   <data name="About_BuildUnavailable" xml:space="preserve"><value>Время сборки недоступно</value></data>

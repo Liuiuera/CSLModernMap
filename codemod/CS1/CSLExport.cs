@@ -9,7 +9,7 @@ namespace CSLModernMap.Export
         internal static XMLMapTileGrid ForCity(bool hundredTilesEnabled, int terrainPatches)
         {
             if (hundredTilesEnabled && terrainPatches != 81 && terrainPatches != 100)
-                throw new InvalidOperationException("Unsupported HundredTiles terrain patch count: " + terrainPatches);
+                return null; // Unknown layout: retain city objects without inventing a terrain grid.
             int side = hundredTilesEnabled && terrainPatches == 100 ? 10 : 9;
             return new XMLMapTileGrid { Columns = side, Rows = side, TileSize = 1920, OriginX = -8640, OriginZ = -8640 };
         }

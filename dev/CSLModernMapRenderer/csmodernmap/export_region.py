@@ -56,7 +56,9 @@ def size_pair(size):
 
 
 def document_bounds(document):
-    from .map_extent import hundred_tiles_bounds
+    from .map_extent import hundred_tiles_bounds, map_grid_unavailable
+    if map_grid_unavailable(document):
+        return _object_bounds(document)
     tiles = hundred_tiles_bounds(document)
     terrain = getattr(document, "terrain", None)
     if terrain is not None and terrain.rows > 0 and terrain.cols > 0 and terrain.cell > 0:
@@ -64,3 +66,27 @@ def document_bounds(document):
         bounds = (x, z, x + terrain.cols * terrain.cell, z + terrain.rows * terrain.cell)
         return normalize_bounds(bounds, tiles) if tiles is not None else bounds
     return tiles or DEFAULT_WORLD
+
+
+def _object_bounds(document):
+    """Fit available city objects when the exporter cannot identify the tile grid."""
+    def points():
+        for node in getattr(document, "nodes", ()):
+            yield node.pos
+        for network in getattr(document, "networks", ()):
+            yield from network.geometry.points
+        for building in getattr(document, "buildings", ()):
+            yield from building.footprint.points
+        for stop in getattr(document, "stops", ()):
+            yield stop.position
+
+    x0 = z0 = math.inf
+    x1 = z1 = -math.inf
+    for point in points():
+        if math.isfinite(point.x) and math.isfinite(point.z):
+            x0, z0 = min(x0, point.x), min(z0, point.z)
+            x1, z1 = max(x1, point.x), max(z1, point.z)
+    if x0 == math.inf:
+        return DEFAULT_WORLD
+    padding = max(10.0, (x1 - x0) * .02, (z1 - z0) * .02)
+    return x0-padding, z0-padding, x1+padding, z1+padding

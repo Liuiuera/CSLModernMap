@@ -97,3 +97,53 @@ def test_native_hundred_tiles_render(region, tmp_path):
     assert any(feature["properties"]["roadId"] == 28154 for feature in roads)
     for name in ("buildings", "districts", "zones"):
         assert payload["embedded"]["sources"][name + ".geojson"]["features"], name
+
+
+def test_unknown_grid_fits_available_objects_without_claiming_81_tiles():
+    from csmodernmap.cmm import MapDocument
+    from csmodernmap.export_region import document_bounds
+    from csmodernmap.map_extent import document_tile_grid, layer_grid_bounds
+    doc = MapDocument.from_dict({
+        "schema_version": "cmm-v1", "metadata": {"origin": {"game": "cs1"}},
+        "extensions": {"map_tile_grid": {"source": "unavailable"}},
+        "nodes": [{"id": 1, "pos": [9500, 0, 9300]}],
+        "buildings": [{"id": 8, "footprint": [[10900, 9700], [11100, 9700], [11100, 9900], [10900, 9900]]}],
+    })
+    assert document_tile_grid(doc) is None
+    bounds = document_bounds(doc)
+    assert bounds[0] < 9500 and bounds[1] < 9300
+    assert bounds[2] > 11100 and bounds[3] > 9900
+    assert layer_grid_bounds(doc) == bounds
+
+
+def test_unknown_grid_archive_keeps_roads_and_buildings_visible(modern_style, tmp_path):
+    import json
+    from csmodernmap.cmm import DocumentSession
+    from csmodernmap.export_region import document_bounds
+    from csmodernmap.layers.building_layer import BuildingLayer
+    from csmodernmap.layers.road_layer import RoadLayer
+    from csmodernmap.preview_scene import PreviewSceneCompiler
+    from csmodernmap.renderer import Renderer
+    path = os.environ.get("CS1_UNKNOWN_GRID_FIXTURE")
+    if not path:
+        pytest.skip("Set CS1_UNKNOWN_GRID_FIXTURE to the production C# map-grid recovery archive")
+    doc = load_document(path, validate=True)
+    assert [road.id for road in doc.networks] == [7]
+    assert [building.id for building in doc.buildings] == [8]
+    assert any("terrain layout" in issue.message for issue in doc.issues)
+    bounds = document_bounds(doc)
+    session = DocumentSession(doc)
+    bundle = PreviewSceneCompiler.compile_full(session, modern_style, 1)
+    try:
+        assert tuple(bundle.manifest["world"]["bounds"]) == bounds
+        roads = json.loads((bundle.root / "roads.geojson").read_text())["features"]
+        buildings = json.loads((bundle.root / "buildings.geojson").read_text())["features"]
+        assert roads and buildings
+    finally:
+        bundle.close()
+    renderer = Renderer(modern_style, 512, 512)
+    renderer.add_layer(RoadLayer())
+    renderer.add_layer(BuildingLayer())
+    image = renderer.render(doc, region=bounds, session=session)
+    image.save(tmp_path / "unknown-grid.png")
+    assert len(image.getcolors(512 * 512)) > 1

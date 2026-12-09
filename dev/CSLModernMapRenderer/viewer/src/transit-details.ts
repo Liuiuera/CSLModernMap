@@ -6,6 +6,7 @@ import type {LineDirection} from './routing/line-inspection';
 import {lineCapsule} from './transit-line-label';
 import {timelineRow} from './transit-timeline';
 import {spaceMixedText} from './text-spacing';
+import {stationStopIds} from './poi-anchors';
 import './transit-details.css';
 
 // Station groups and timeline markup ported from AFObject/CSLModernMap, d81a4eade3 (routing/ui.ts).
@@ -17,7 +18,6 @@ export class TransitDetails {
   private station?: SearchFeature;
   private line?: SearchFeature;
   private lines: SearchFeature[] = [];
-  private stations: SearchFeature[] = [];
   private readonly heading = document.createElement('h2');
   private readonly body = document.createElement('div');
 
@@ -32,8 +32,8 @@ export class TransitDetails {
     });
   }
 
-  open(feature: SearchFeature, lines: SearchFeature[], stations: SearchFeature[]): void {
-    this.lines = lines; this.stations = stations;
+  open(feature: SearchFeature, lines: SearchFeature[]): void {
+    this.lines = lines;
     this.station = feature.properties.geometryRole === 'station' ? feature : undefined;
     this.line = this.station ? undefined : feature;
     this.panel.hidden = false; this.render();
@@ -41,7 +41,7 @@ export class TransitDetails {
 
   close(): void {
     if (this.panel.hidden) return;
-    this.panel.hidden = true; this.station = this.line = undefined; this.lines = []; this.stations = [];
+    this.panel.hidden = true; this.station = this.line = undefined; this.lines = [];
     this.highlight(null);
   }
 
@@ -83,7 +83,7 @@ export class TransitDetails {
         setButtonContent(button, navText(side === 'origin' ? 'start' : 'end'), side === 'origin' ? 'map-pin' : 'flag');
         button.onclick = () => this.navigation.choosePlace(side, [lat*111195, 0, -lon*111195],
           {name: feature.properties.name || navText('station'), geometry: feature.geometry,
-            target: {stopIds: feature.properties.memberStopIds?.map(String)}});
+            target: {stopIds: stationStopIds(feature.properties)}});
         actions.append(button);
       }
       this.body.append(actions);
@@ -115,9 +115,7 @@ export class TransitDetails {
   private async renderStops(line: SearchFeature, target: HTMLElement): Promise<void> {
     let directions: LineDirection[];
     try {
-      const stations = this.stations.flatMap(({properties: p}) => p.memberStopIds?.length
-        ? [{stationId: String(p.stationId), memberStopIds: p.memberStopIds}] : []);
-      directions = await this.navigation.lineDirections(String(line.properties.lineId), stations);
+      directions = await this.navigation.lineDirections(String(line.properties.lineId));
     } catch (error) {
       if (target.isConnected) target.textContent = error instanceof Error ? error.message : String(error);
       return;

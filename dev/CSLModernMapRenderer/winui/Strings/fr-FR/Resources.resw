@@ -3428,7 +3428,7 @@ Shaotang Shaoxiancao Codex</value>
     <comment>ThemeEditorDialog.Fields.cs:82</comment>
   </data>
   <data name="ThemeEditorDialog_Fields_PageDescription_7245F659EA" xml:space="preserve">
-    <value>Enregistrer un préréglage modifié crée un thème personnel ; enregistrer un thème personnel le met à jour. Exporter crée un fichier YAML séparé.</value>
+    <value>Les modifications sont enregistrées automatiquement. Modifier un thème prédéfini crée un thème personnel. Vous pouvez exporter le thème actuel au format YAML.</value>
     <comment>ThemeEditorDialog.Fields.cs:85</comment>
   </data>
   <data name="ThemeEditorDialog_Fields_PageDescription_8714276423" xml:space="preserve">
@@ -4488,6 +4488,7 @@ Shaotang Shaoxiancao Codex</value>
   <data name="SatelliteGuidance_Body" xml:space="preserve"><value>L’activation de l’imagerie satellite masque le calque du relief. Le thème Satellite chaud met en valeur les routes, les icônes et le texte.</value></data>
   <data name="SatelliteGuidance_ExitTitle" xml:space="preserve"><value>Désactiver l’imagerie satellite ?</value></data>
   <data name="SatelliteGuidance_ExitBody" xml:space="preserve"><value>Rétablir les calques et le thème modifiés automatiquement à l’activation de l’imagerie ? Vos modifications manuelles seront conservées.</value></data>
+  <data name="SatelliteGuidance_ExitThemeBody" xml:space="preserve"><value>L’imagerie satellite sera désactivée et le thème choisi sera appliqué. Rétablir les calques modifiés automatiquement à l’activation de l’imagerie ? Vos modifications manuelles des calques seront conservées.</value></data>
   <data name="SatelliteGuidance_RestoreLayers" xml:space="preserve"><value>Rétablir les calques précédents</value></data>
   <data name="SatelliteGuidance_KeepLayers" xml:space="preserve"><value>Conserver les calques actuels</value></data>
   <data name="SatelliteGuidance_Apply" xml:space="preserve"><value>Appliquer les réglages conseillés</value></data>
@@ -4693,20 +4694,24 @@ Shaotang Shaoxiancao Codex</value>
   <data name="PoiDirect_ImageSearch" xml:space="preserve"><value>Rechercher des noms d’images ou de fichiers</value></data>
   <data name="PoiDirect_NoImage" xml:space="preserve"><value>Aucune icône</value></data>
   <data name="PoiDirect_Count" xml:space="preserve"><value>{0} éléments, {1} modifications non enregistrées</value></data>
-  <data name="BuildingCategory_Help" xml:space="preserve"><value>Sélectionnez Couleurs par catégorie pour appliquer ces réglages. Activez Remplacer la couleur pour tous les bâtiments d’une catégorie ; désactivez-le pour rétablir les couleurs automatiques des POI. Les usages inconnus restent non classés.</value></data>
+  <data name="BuildingCategory_Help" xml:space="preserve"><value>Choisissez « Couleurs personnalisées par catégorie », puis activez « Définir la couleur de la catégorie » pour chaque catégorie à personnaliser.</value></data>
+  <data name="BuildingCategory_Basis" xml:space="preserve"><value>Les catégories reposent sur les ressources et types de services exportés par le jeu. Les bâtiments annexes liés héritent de la catégorie du bâtiment principal.</value></data>
+  <data name="BuildingCategory_Priority" xml:space="preserve"><value>Priorité des couleurs : couleur personnalisée → couleur automatique du POI → couleur de secours.</value></data>
   <data name="Satellite_LayerTitle" xml:space="preserve"><value>Imagerie satellite</value></data>
   <data name="Satellite_Composing" xml:space="preserve"><value>Composition de l’image satellite…</value></data>
   <data name="PreviewQuality_OutsideLabel" xml:space="preserve"><value>Afficher le terrain environnant (cartes étendues)</value></data>
   <data name="PreviewQuality_OutsideHint" xml:space="preserve"><value>Cette carte inclut le terrain environnant. Activez-le pour voir au-delà des parcelles de la ville ou si vous utilisez un mod qui étend la carte.</value></data>
   <data name="PreviewQuality_OutsideMemory" xml:space="preserve"><value>L’affichage du terrain environnant utilise davantage de mémoire.</value></data>
   <data name="PreviewQuality_OutsideEnable" xml:space="preserve"><value>Activer le terrain environnant</value></data>
-  <data name="PreviewQuality_Title" xml:space="preserve"><value>Qualité de l’aperçu</value></data>
+  <data name="PreviewQuality_Title" xml:space="preserve"><value>Paramètres d’aperçu</value></data>
+  <data name="PreviewQuality_PresetLabel" xml:space="preserve"><value>Préréglage de qualité</value></data>
+  <data name="PreviewQuality_Applying" xml:space="preserve"><value>Application en cours…</value></data>
   <data name="PreviewQuality_Preset" xml:space="preserve"><value>Qualité de l’aperçu</value></data>
   <data name="PreviewQuality_Smooth" xml:space="preserve"><value>Fluide</value></data>
   <data name="PreviewQuality_Standard" xml:space="preserve"><value>Standard</value></data>
   <data name="PreviewQuality_Fine" xml:space="preserve"><value>Détaillé</value></data>
   <data name="PreviewQuality_Custom" xml:space="preserve"><value>Personnalisé</value></data>
-  <data name="PreviewQuality_Open" xml:space="preserve"><value>Réglages de qualité…</value></data>
+  <data name="PreviewQuality_Open" xml:space="preserve"><value>Paramètres de l’aperçu…</value></data>
   <data name="PreviewQuality_Clarity" xml:space="preserve"><value>Netteté</value></data>
   <data name="PreviewQuality_ClarityHelp" xml:space="preserve"><value>Résolution d’affichage de la carte. Une résolution plus élevée donne une image plus nette, mais demande plus de ressources.</value></data>
   <data name="PreviewQuality_Scale75" xml:space="preserve"><value>Fluide</value></data>
@@ -4722,7 +4727,7 @@ Shaotang Shaoxiancao Codex</value>
   <data name="PreviewQuality_PolygonsFine" xml:space="preserve"><value>Détaillé</value></data>
   <data name="PreviewQuality_Details" xml:space="preserve"><value>Régler séparément</value></data>
   <data name="PreviewQuality_Samples" xml:space="preserve"><value>Comparer</value></data>
-  <data name="PreviewQuality_Scope" xml:space="preserve"><value>Ces réglages concernent uniquement l’aperçu. Les exportations finales restent inchangées.</value></data>
+  <data name="PreviewQuality_Scope" xml:space="preserve"><value>La qualité s’applique uniquement à l’aperçu de la carte dans l’application.</value></data>
   <data name="PreviewQuality_Apply" xml:space="preserve"><value>Appliquer</value></data>
   <data name="PreviewQuality_Applied" xml:space="preserve"><value>Appliqué</value></data>
   <data name="PreviewQuality_Saved" xml:space="preserve"><value>Enregistré</value></data>
@@ -4756,9 +4761,49 @@ Shaotang Shaoxiancao Codex</value>
   <data name="Poi_StationCircleDistance" xml:space="preserve"><value>Distance de fusion des cercles de station (m)</value></data>
   <data name="Poi_DistanceFilter" xml:space="preserve"><value>Afficher une icône pour les lieux proches de même type</value></data>
   <data name="Poi_FilterRadius" xml:space="preserve"><value>Rayon du filtre (m)</value></data>
-  <data name="Poi_PreviewScope" xml:space="preserve"><value>Utilisé pour les aperçus de carte et d’image et pour le HTML de cette vue.</value></data>
+  <data name="Poi_PreviewScope" xml:space="preserve"><value>S’applique à l’aperçu interactif, à l’aperçu en image en mode de compatibilité et aux cartes HTML de cette vue. Réglez l’affichage des lieux en PNG dans la fenêtre d’exportation.</value></data>
   <data name="Poi_PngScope" xml:space="preserve"><value>Utilisé pour les exports PNG de cette vue et comme réglage initial des brouillons.</value></data>
   <data name="Poi_DraftScope" xml:space="preserve"><value>Appliquez les changements pour recalculer la disposition de ce brouillon.</value></data>
+  <data name="Layers_WaitingToRefresh" xml:space="preserve">
+    <value>En attente de l’actualisation des calques</value>
+  </data>
+  <data name="Layers_Refreshing" xml:space="preserve">
+    <value>Actualisation des calques</value>
+  </data>
+  <data name="TransitSettings_InvalidRestored" xml:space="preserve">
+    <value>Ces paramètres de transport non valides ont conservé leurs valeurs précédentes : {0}.</value>
+  </data>
+  <data name="TransitSettings_WriteRecovered" xml:space="preserve">
+    <value>Certains paramètres de transport n’ont pas pu être appliqués. Les paramètres actifs ont été rétablis.</value>
+  </data>
+  <data name="InspectorObjectHeading.Text" xml:space="preserve"><value>Objet sélectionné</value></data>
+  <data name="Inspector_Category" xml:space="preserve"><value>Objets de ce type</value></data>
+  <data name="Inspector_NoObject" xml:space="preserve"><value>Aucun objet sélectionné</value></data>
+  <data name="Inspector_NoCategory" xml:space="preserve"><value>Aucune catégorie sélectionnée</value></data>
+  <data name="Inspector_PersonalTheme" xml:space="preserve"><value>Thème personnel</value></data>
+  <data name="Inspector_CityDraft" xml:space="preserve"><value>Brouillon de ville</value></data>
+  <data name="Inspector_TransitDraft" xml:space="preserve"><value>Brouillon de transport</value></data>
+  <data name="BuildingInspector_CategoryStyle" xml:space="preserve"><value>Catégorie actuelle · {0}</value></data>
+  <data name="BuildingInspector_GlobalStyle" xml:space="preserve"><value>Style des bâtiments (global)</value></data>
+  <data name="InspectorEmptyHint.Text" xml:space="preserve"><value>Sélectionnez un bâtiment, une route ou un arrêt sur la carte.</value></data>
+  <data name="InspectorOpenThemeLabel.Text" xml:space="preserve"><value>Ouvrir l’éditeur de thèmes…</value></data>
+  <data name="BuildingInspector_Outline" xml:space="preserve"><value>Contour des bâtiments (global)</value></data>
+  <data name="BuildingInspector_More" xml:space="preserve"><value>Autres réglages des bâtiments…</value></data>
+  <data name="ObjectInspector_Style" xml:space="preserve"><value>Style : {0}</value></data>
+  <data name="ObjectInspector_TrackStyle" xml:space="preserve"><value>Style de voie : {0}</value></data>
+  <data name="ObjectInspector_LineStyle" xml:space="preserve"><value>Style de ligne : {0}</value></data>
+  <data name="ObjectInspector_StationStyle" xml:space="preserve"><value>Style des arrêts</value></data>
+  <data name="ObjectInspector_MoreRoad" xml:space="preserve"><value>Autres réglages des routes…</value></data>
+  <data name="ObjectInspector_MoreTrack" xml:space="preserve"><value>Autres réglages des voies ferrées…</value></data>
+  <data name="ObjectInspector_MoreLine" xml:space="preserve"><value>Autres réglages des lignes…</value></data>
+  <data name="ObjectInspector_MoreStation" xml:space="preserve"><value>Autres réglages des arrêts…</value></data>
+  <data name="ObjectInspector_MorePoi" xml:space="preserve"><value>Autres réglages des lieux…</value></data>
+  <data name="ObjectInspector_MoreWater" xml:space="preserve"><value>Autres réglages des plans d’eau…</value></data>
+  <data name="ObjectInspector_MoreDistrict" xml:space="preserve"><value>Autres réglages des districts…</value></data>
+  <data name="ObjectInspector_MoreZone" xml:space="preserve"><value>Autres réglages des zones fonctionnelles…</value></data>
+  <data name="ObjectInspector_LineFallbackColor" xml:space="preserve"><value>Couleur de ligne de secours</value></data>
+  <data name="ObjectInspector_Area" xml:space="preserve"><value>Superficie</value></data>
+  <data name="ObjectInspector_Shoreline" xml:space="preserve"><value>Longueur des rives</value></data>
   <data name="StartupGame_Title" xml:space="preserve"><value>Recommandation</value></data>
   <data name="StartupGame_Advice" xml:space="preserve"><value>Le jeu est en cours d’exécution. Enregistrez votre ville et quittez le jeu avant d’ouvrir la carte. Exécuter les deux applications en même temps peut épuiser la mémoire et provoquer un plantage.</value></data>
   <data name="StartupGame_Continue" xml:space="preserve"><value>Ouvrir quand même</value></data>
@@ -4769,6 +4814,11 @@ Shaotang Shaoxiancao Codex</value>
   <data name="MapDisplay_Failed" xml:space="preserve"><value>Impossible de charger la carte.</value></data>
   <data name="MapDisplay_OutOfMemory" xml:space="preserve"><value>La mémoire disponible est insuffisante pour afficher la carte.</value></data>
   <data name="MapDisplay_MemoryAdvice" xml:space="preserve"><value>Le jeu est peut-être encore ouvert, la sauvegarde est volumineuse ou la mémoire disponible est faible. Enregistrez et quittez le jeu, fermez les autres applications gourmandes en mémoire, puis réessayez.</value></data>
+  <data name="ThemeEditor_ApplyCurrent" xml:space="preserve"><value>Appliquer au thème actuel</value></data>
+  <data name="ThemeEditor_CreateBeforeApply" xml:space="preserve"><value>Les modifications de ce thème prédéfini seront enregistrées dans un nouveau thème personnel.</value></data>
+  <data name="ThemeEditor_CreateAndApply" xml:space="preserve"><value>Créer et appliquer</value></data>
+  <data name="ThemeEditor_InputRestored" xml:space="preserve"><value>Valeur incorrecte pour {0}. Valeur rétablie à {1}.</value></data>
+  <data name="ThemeEditor_InputRestoredPrevious" xml:space="preserve"><value>Saisie incorrecte pour {0}. La dernière valeur valide a été rétablie.</value></data>
   <data name="About_Version" xml:space="preserve"><value>Version {0}</value></data>
   <data name="About_BuildDate" xml:space="preserve"><value>Compilé le {0:g}</value></data>
   <data name="About_BuildUnavailable" xml:space="preserve"><value>Date de compilation indisponible</value></data>

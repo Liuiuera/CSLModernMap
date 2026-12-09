@@ -86,7 +86,7 @@ internal sealed class SatelliteChecks : App
         UserData.WriteRibbonLayout(directory, new("Classic", "AlwaysShow", true));
         var engine = new EngineClient();
         await engine.StartAsync("python", "main.py engine", Environment.GetCommandLineArgs()[2]);
-        UiLanguage.Configure(await engine.RequestAsync("hello", new { protocolVersion = 1 }));
+        UiLanguage.Configure(await engine.RequestAsync("getUiMetadata"));
         var window = new MainWindow(new[] { source }, engine, null);
         object? Get(string name) => type.GetField(name, flags)!.GetValue(window);
         JsonElement Snapshot() => (JsonElement)Get("_snapshot")!;
@@ -224,6 +224,41 @@ internal sealed class SatelliteChecks : App
             await exit;
             Require(!Layer("satellite") && !Layer("terrain") && Snapshot().GetProperty("theme").GetString() == "satellite",
                 "Keep closes imagery and retains the recommended settings");
+
+            var nextTheme = originalTheme == "dark" ? "modern" : "dark";
+            foreach (var restoreLayers in new[] { true, false })
+            {
+                await SetLayer("terrain", true);
+                entry = SetLayer("satellite", true);
+                await Wait(() => Guidance() is { IsLoaded: true }, "Enable imagery for theme exit");
+                PressGuidance(false);
+                await entry;
+                var selectedTheme = Snapshot().GetProperty("theme").GetString() == nextTheme ? originalTheme! : nextTheme;
+                var themeExit = SetTheme(selectedTheme);
+                await Wait(() => Guidance() is { IsLoaded: true }, "Theme switch offers to restore layers");
+                Require(Layer("satellite") && !Layer("terrain"), "Theme exit waits for the restore choice");
+                Require(((TextBlock)Guidance()!.Content).Text == UiLanguage.Text("SatelliteGuidance_ExitThemeBody"),
+                    "Theme exit explains that the selected theme will be applied");
+                PressGuidance(restoreLayers);
+                await themeExit;
+                Require(!Layer("satellite") && Layer("terrain") == restoreLayers &&
+                    Snapshot().GetProperty("theme").GetString() == selectedTheme, "Theme exit applies the selected theme and layer choice");
+            }
+
+            entry = SetLayer("satellite", true);
+            await Wait(() => Guidance() is { IsLoaded: true }, "Enable imagery with no automatic layer changes");
+            PressGuidance(false);
+            await entry;
+            var beforeDirectExit = (int)Get("_revision")!;
+            var directExit = SetTheme(nextTheme);
+            await Wait(() => directExit.IsCompleted || Guidance() is { IsLoaded: true }, "Theme exit without layer changes");
+            Require(Guidance() is null, "Theme exit skips the prompt when there is nothing to restore");
+            await directExit;
+            Require(!Layer("satellite") && !Layer("terrain") && Snapshot().GetProperty("theme").GetString() == nextTheme,
+                "Direct theme exit turns off imagery and applies the selected theme");
+            await Wait(() => (int)Get("_revision")! > beforeDirectExit && Presented() &&
+                (bool)Get("_documentEnabled")!, "Selected theme presentation before opening the next map");
+
             var paletteMap = Path.Combine(directory, "palette-only.cmm.json");
             using (var archive = ZipFile.OpenRead(source))
             using (var city = archive.GetEntry("city.json")!.Open())

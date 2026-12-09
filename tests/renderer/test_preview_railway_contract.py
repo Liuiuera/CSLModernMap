@@ -48,11 +48,40 @@ def test_legacy_flat_style_applies_to_train_without_inventing_other_dashes():
     assert [s['kind'] for s in style['strokes'] if s['part'] == 'core'] == ['train']
 
 
-@pytest.mark.parametrize('field', ['width', 'dash_width', 'road_casing_width'])
+@pytest.mark.parametrize('field', ['width', 'road_casing_width'])
 def test_required_pixel_width_names_missing_field(field):
     data = load_style(str(resource_dir('styles') / 'modern.yaml')).data
     del data['railway']['tram'][field]
     with pytest.raises(ValueError, match=rf'railway\.tram\.{field}'):
+        validate(data)
+
+
+def test_older_custom_tram_theme_uses_the_same_default_in_preview_and_png(tmp_path):
+    from copy import deepcopy
+    import yaml
+    from csmodernmap.pixel_sizes import resolve
+    from csmodernmap.theme_contract import field_default
+    data = load_style(str(resource_dir('styles') / 'modern.yaml')).data
+    del data['railway']['tram']['dash_width']
+    original = deepcopy(data)
+    path = tmp_path / 'personal.yaml'
+    path.write_text(yaml.safe_dump(data), encoding='utf-8')
+
+    theme = load_style(str(path))
+    default = field_default(('railway', 'tram', 'dash_width'))
+    preview = resolve_railway_style(theme.data['railway'])
+    resolved, _ = resolve(theme.data, 2)
+    png = resolve_railway_style(resolved['railway'])
+    assert preview['types']['tram']['dashWidth'] == default
+    assert png['types']['tram']['dashWidth'] == default * 2
+    assert data == original and yaml.safe_load(path.read_text()) == original
+
+
+@pytest.mark.parametrize('value', [None, 'bad', -1, float('nan')])
+def test_explicit_invalid_tram_overlay_width_still_reports_its_field(value):
+    data = load_style(str(resource_dir('styles') / 'modern.yaml')).data
+    data['railway']['tram']['dash_width'] = value
+    with pytest.raises(ValueError, match=r'railway\.tram\.dash_width'):
         validate(data)
 
 

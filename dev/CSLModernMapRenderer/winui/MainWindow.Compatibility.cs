@@ -7,6 +7,7 @@ namespace CSLModernMapWinUI;
 public sealed partial class MainWindow
 {
     private bool _compatibilityPreview;
+    private bool _compatibilityLayerRefresh;
     private string? _compatibilityRequestId, _compatibilityContext;
 
     private bool CurrentDocumentAvailable => _snapshot.ValueKind == JsonValueKind.Object &&
@@ -20,7 +21,7 @@ public sealed partial class MainWindow
         _ = SafeRequestAsync("setPreviewEnabled", new { enabled = false });
         _selectedBounds = null;
         _selectedRegionSource = null;
-        ShowInspectorHome();
+        ChangeInspectorContext();
         ApplyMapTaskState();
         QueueCompatibilityPreview(immediate: true);
         return Task.CompletedTask;
@@ -34,12 +35,13 @@ public sealed partial class MainWindow
         CompatibilitySurface.ChangeView(0, 0, 1);
     }
 
-    private void QueueCompatibilityPreview(bool immediate = false)
+    private void QueueCompatibilityPreview(bool immediate = false, bool layerRefresh = false)
     {
         if (!_compatibilityPreview || _closing || _engineUnavailable || _context == "metro" || _documentLoaded != true) return;
         _compatibilityContext = _context;
         var request = _compatibilityRequestId = Guid.NewGuid().ToString("N");
-        ApplyPreviewStatus();
+        _compatibilityLayerRefresh = layerRefresh;
+        ApplyMapTaskState();
         _ = RenderCompatibilityPreviewAsync(request, immediate);
     }
 
@@ -66,7 +68,7 @@ public sealed partial class MainWindow
             _compatibilityRequestId = null;
             ShowCompatibilityError(TaskError.FromException(error, stage: "compatibilityPreview"));
         }
-        ApplyPreviewStatus();
+        ApplyMapTaskState();
     }
 
     private async Task HandleCompatibilityPreviewAsync(string name, JsonElement payload)

@@ -46,14 +46,14 @@ public sealed partial class MainWindow
     private sealed record CityArtworkOperation(long Id, int Epoch, string Kind, long Started,
         int Revision = 0, string? SceneId = null, int SceneRevision = 0,
         long Sent = 0, double SerializeMs = 0, int JsonChars = 0,
-        string Stage = "preparing", double? Percent = null);
+        string Stage = "preparing", double? Percent = null, bool LayerRefresh = false);
     private long _cityArtworkSerial;
     private CityArtworkOperation? _cityArtworkOperation;
 
-    private CityArtworkOperation StartCityArtworkOperation(string kind, long? started = null)
+    private CityArtworkOperation StartCityArtworkOperation(string kind, long? started = null, bool layerRefresh = false)
     {
         var operation = new CityArtworkOperation(++_cityArtworkSerial, _engineDocumentEpoch,
-            kind, started ?? Stopwatch.GetTimestamp());
+            kind, started ?? Stopwatch.GetTimestamp(), LayerRefresh: layerRefresh);
         _cityArtworkOperation = operation;
         _pendingCityArtwork = null;
         _cityArtworkUpdating = true; ApplyMapTaskState(); UpdateCommandStates();
@@ -100,6 +100,7 @@ public sealed partial class MainWindow
         if (_context == "metro" || !_viewerReady || string.IsNullOrEmpty(_sceneId) || _compatibilityPreview)
             throw new InvalidOperationException(UiLanguage.Text("Artwork_PreviewRequired"));
         _cityArtwork = true;
+        ChangeInspectorContext(retainObject: true);
         _cityArtworkRevision = 0;
         var operation = StartCityArtworkOperation("initial");
         try
@@ -114,13 +115,13 @@ public sealed partial class MainWindow
     private async Task RefreshCityArtworkAsync()
         => await RefreshCityArtworkCoreAsync(null);
 
-    private Task RefreshCityArtworkCoreAsync(long? started, bool debounce = true)
+    private Task RefreshCityArtworkCoreAsync(long? started, bool debounce = true, bool layerRefresh = false)
     {
         var epoch = _engineDocumentEpoch;
         var editor = _artworkEditor;
         return QueueArtworkWriteAsync(async () => {
             if (!_cityArtwork || epoch != _engineDocumentEpoch || editor != _artworkEditor) return;
-            var operation = StartCityArtworkOperation("update", started);
+            var operation = StartCityArtworkOperation("update", started, layerRefresh);
             try {
                 var result = await _engine.RequestAsync("refreshCityArtwork", new { documentEpoch = epoch, operationId = operation.Id, debounce });
                 if (_cityArtworkOperation?.Id == operation.Id && result.TryGetProperty("artworkRevision", out var revision))
@@ -138,10 +139,13 @@ public sealed partial class MainWindow
         _restoreCityArtworkPreview = false;
         _pendingCityArtwork = null; _cityArtworkOperation = null;
         UnmountArtworkEditor();
+        ChangeInspectorContext(retainObject: true);
         SendViewer(new { type = "leaveArtwork", sceneId = _sceneId, revision = _revision,
             documentEpoch = epoch, artworkRevision = _cityArtworkRevision });
         ApplyMapTaskState(); UpdateCommandStates();
         await _engine.RequestAsync("leaveCityArtwork", new { documentEpoch = epoch });
+        if (epoch != _engineDocumentEpoch || _cityArtwork) return;
+        if (_objectInspector is { } fields) await fields.RefreshThemeAsync();
         if (epoch == _engineDocumentEpoch && !_cityArtwork) await RefreshLivePreviewAsync();
     }
 
