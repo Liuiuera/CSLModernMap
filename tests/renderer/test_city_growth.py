@@ -7,7 +7,7 @@ from zipfile import ZipFile
 from pathlib import Path
 from types import SimpleNamespace
 
-from browser_support import browser_page, load
+from browser_support import browser_page, load, screenshot
 from PIL import Image, ImageChops, ImageSequence
 import pytest
 from test_preview_3d_browser import expose_map
@@ -371,6 +371,7 @@ def test_growth_gif_exports_selected_region_and_can_retry_after_cancel(
 def test_stage_change_keeps_zoom_and_viewport(city, modern_style, browser_page):
     _, session = city
     expose_map(browser_page)
+    modern_style.data["buildings"]["border"] = "#ff00ff"
     viewer = Path(__file__).parents[2] / "dev/CSLModernMapRenderer/viewer/dist"
     server = PreviewSceneServer(viewer)
     previous = None
@@ -393,6 +394,12 @@ def test_stage_change_keeps_zoom_and_viewport(city, modern_style, browser_page):
         building_states = """() => __testMap.querySourceFeatures('buildings')
             .map(({id}) => __testMap.getFeatureState({source: 'buildings', id}).growthHidden)"""
 
+        def building_outline_pixels(stage):
+            image = screenshot(browser_page, f"growth-outline-{stage}")
+            colors = image.getcolors(image.width * image.height)
+            return sum(count for count, (r, g, b) in colors
+                       if min(r, b) > 200 and min(r, b) - g > 25 and abs(r - b) < 25)
+
         job = replay.prepare(session)
         for _ in range(200):
             state = replay.status(job, server.base_url)
@@ -408,6 +415,7 @@ def test_stage_change_keeps_zoom_and_viewport(city, modern_style, browser_page):
         browser_page.evaluate("c => window.cslPreview.dispatch(c)", request)
         browser_page.wait_for_function("() => events.some(e => e.type === 'growthReady')")
         assert False in browser_page.evaluate(building_states)
+        assert building_outline_pixels("start") > 0
         for stage in (0, 34, 99, 100):
             browser_page.evaluate("c => window.cslPreview.dispatch(c)",
                                   {"type": "seekGrowth", "job": "test", "stage": stage})
@@ -416,8 +424,10 @@ def test_stage_change_keeps_zoom_and_viewport(city, modern_style, browser_page):
             if stage == 0:
                 states = browser_page.evaluate(building_states)
                 assert states and all(state is True for state in states)
+                assert building_outline_pixels(stage) == 0
             if stage == 100:
                 assert False in browser_page.evaluate(building_states)
+                assert building_outline_pixels(stage) > 0
         browser_page.evaluate("() => window.cslPreview.dispatch({type:'closeGrowth'})")
         downloads = "() => performance.getEntriesByType('resource').filter(e => new URL(e.name).pathname.includes('/growth/')).length"
         before = browser_page.evaluate(downloads)
