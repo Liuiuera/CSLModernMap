@@ -4485,7 +4485,12 @@ Mapy miast, mapy transportu publicznego i schematy metra.
   <data name="ThemeUpdate_Off" xml:space="preserve"><value>Wyłączone</value></data>
   <data name="ThemeUpdate_Custom" xml:space="preserve"><value>Własne ustawienia</value></data>
   <data name="SatelliteGuidance_Title" xml:space="preserve"><value>Zalecenia wyświetlania mapy satelitarnej</value></data>
-  <data name="SatelliteGuidance_Body" xml:space="preserve"><value>Motyw Satelita ciepły wyróżnia drogi, ikony i tekst.</value></data>
+  <data name="SatelliteGuidance_Body" xml:space="preserve"><value>Włączenie zdjęć satelitarnych wyłącza warstwę terenu. Motyw Satelita ciepły wyróżnia drogi, ikony i tekst.</value></data>
+  <data name="SatelliteGuidance_ExitTitle" xml:space="preserve"><value>Wyłączyć zdjęcia satelitarne?</value></data>
+  <data name="SatelliteGuidance_ExitBody" xml:space="preserve"><value>Czy przywrócić warstwy i motyw zmienione automatycznie po włączeniu zdjęć? Ręczne zmiany zostaną zachowane.</value></data>
+  <data name="SatelliteGuidance_ExitThemeBody" xml:space="preserve"><value>Zdjęcia satelitarne zostaną wyłączone, a wybrany motyw zostanie zastosowany. Czy przywrócić warstwy zmienione automatycznie po włączeniu zdjęć? Ręczne zmiany warstw zostaną zachowane.</value></data>
+  <data name="SatelliteGuidance_RestoreLayers" xml:space="preserve"><value>Przywróć poprzednie warstwy</value></data>
+  <data name="SatelliteGuidance_KeepLayers" xml:space="preserve"><value>Zachowaj obecne warstwy</value></data>
   <data name="SatelliteGuidance_Apply" xml:space="preserve"><value>Zastosuj zalecane ustawienia</value></data>
   <data name="SatelliteGuidance_Keep" xml:space="preserve"><value>Zachowaj bieżące ustawienia</value></data>
   <data name="SatelliteGuidance_Unavailable" xml:space="preserve"><value>Ta mapa nie zawiera zdjęć satelitarnych</value></data>

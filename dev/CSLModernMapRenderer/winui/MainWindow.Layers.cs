@@ -110,6 +110,7 @@ public sealed partial class MainWindow
     private void RefreshLayerBindings()
     {
         if (_snapshot.ValueKind != JsonValueKind.Object) return;
+        _layerButtons["terrain"].IsEnabled = _documentEnabled && _context == "map" && !TerrainLayerLocked;
         foreach (var binding in _layerBindings.ToArray()) RefreshLayerBinding(binding);
         foreach (var child in LabelChildren)
         {
@@ -164,16 +165,22 @@ public sealed partial class MainWindow
         }
     }
 
-    private bool LayerVisible(string layer) => _snapshot.GetProperty("layers").GetProperty(layer).GetBoolean();
+    private bool TerrainLayerLocked => _snapshot.GetProperty("layers").GetProperty("satellite").GetBoolean();
+
+    private bool LayerVisible(string layer) => (layer != "terrain" || !TerrainLayerLocked) &&
+        _snapshot.GetProperty("layers").GetProperty(layer).GetBoolean();
     private bool FieldEnabled(string key)
     {
         if (!_snapshot.GetProperty("fieldDependencies").TryGetProperty(key, out var parents)) return true;
         return parents.EnumerateArray().All(parent => LayerVisible(parent.GetString()!));
     }
 
-    private async Task SetLayerVisibleAsync(string layer, bool enabled, int? previewInstance = null)
+    private async Task SetLayerVisibleAsync(string layer, bool enabled, int? previewInstance = null, string? exitTheme = null)
     {
-        bool Current() => previewInstance is null || IsCurrentPreview(previewInstance.Value);
+        var generation = _documentGeneration;
+        bool Current() => !_closing && generation == _documentGeneration &&
+            (previewInstance is null || IsCurrentPreview(previewInstance.Value));
+        if (layer == "terrain" && TerrainLayerLocked) { SendPreviewUiState(); return; }
         var showSatelliteGuidance = layer == "satellite" && enabled && !LayerVisible(layer);
         if (layer == "satellite")
             BeginMapTask(MapTaskPhase.Loading, UiLanguage.Text("Satellite_Composing"), canCancel: false, waitForScene: false);
@@ -183,10 +190,22 @@ public sealed partial class MainWindow
             if (layer == "satellite" && enabled)
                 maxTextureSize = await SatelliteTextureLimitAsync();
             if (!Current()) return;
-            var result = await _engine.RequestAsync("setLayerVisibility", new { key = layer, enabled, maxTextureSize });
+            var documentEpoch = _snapshot.GetProperty("documentEpoch").GetInt32();
+            var result = await _engine.RequestAsync("setLayerVisibility", new
+            {
+                key = layer, enabled, maxTextureSize, documentEpoch, exitTheme, rememberSatelliteSettings = layer == "satellite" && enabled,
+            });
+            if (Current() && result.TryGetProperty("needsSatelliteExitChoice", out _))
+            {
+                var restore = await ConfirmSatelliteRestoreAsync(exitTheme is not null);
+                if (!Current()) return;
+                result = await _engine.RequestAsync("setLayerVisibility", new { key = layer, enabled, documentEpoch, exitTheme, restoreSatellite = restore });
+            }
             if (!Current()) return;
             if (layer == "satellite")
             {
+                await RefreshSnapshotCoreAsync(previewInstance);
+                if (!Current()) return;
                 foreach (var item in result.GetProperty("mapLayers").EnumerateObject())
                     SendViewer(LayerVisibilityCommand.Create(item.Name, item.Value.GetBoolean(), _sceneId, _revision));
                 await RefreshLivePreviewAsync();
@@ -205,7 +224,6 @@ public sealed partial class MainWindow
         if (layer == "satellite")
         {
             if (!Current()) return;
-            await RefreshSnapshotCoreAsync(previewInstance);
             if (showSatelliteGuidance && Current()) await ShowSatelliteGuidanceAsync();
             return;
         }
@@ -221,7 +239,8 @@ public sealed partial class MainWindow
     {
         var toggle = AppearanceControls.Toggle(UiLanguage.Text("MainWindow_Layers_AddLayerVisibility_6A23362BFF"));
         panel.Children.Add(toggle);
-        var binding = BindLayerControl("layer:" + layer, toggle, scope, () => toggle.IsOn = LayerVisible(layer));
+        var binding = BindLayerControl("layer:" + layer, toggle, scope, () => toggle.IsOn = LayerVisible(layer),
+            () => layer != "terrain" || !TerrainLayerLocked);
         toggle.Toggled += async (_, _) =>
         {
             var enabled = toggle.IsOn;

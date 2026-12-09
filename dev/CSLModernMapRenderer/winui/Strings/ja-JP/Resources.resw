@@ -4485,7 +4485,12 @@ Esc  現在のタスクをキャンセル</value>
   <data name="ThemeUpdate_Off" xml:space="preserve"><value>オフ</value></data>
   <data name="ThemeUpdate_Custom" xml:space="preserve"><value>カスタム設定</value></data>
   <data name="SatelliteGuidance_Title" xml:space="preserve"><value>衛星地図の表示設定</value></data>
-  <data name="SatelliteGuidance_Body" xml:space="preserve"><value>衛星ウォームテーマで道路・アイコン・文字を見やすくします。</value></data>
+  <data name="SatelliteGuidance_Body" xml:space="preserve"><value>衛星画像をオンにすると、地形レイヤーがオフになります。衛星ウォームテーマで道路・アイコン・文字を見やすくします。</value></data>
+  <data name="SatelliteGuidance_ExitTitle" xml:space="preserve"><value>衛星画像をオフにしますか？</value></data>
+  <data name="SatelliteGuidance_ExitBody" xml:space="preserve"><value>衛星画像をオンにしたときに自動で変更されたレイヤーとテーマを元に戻しますか？ 手動で変更した設定は保持されます。</value></data>
+  <data name="SatelliteGuidance_ExitThemeBody" xml:space="preserve"><value>衛星画像をオフにし、選択したテーマに切り替えます。衛星画像をオンにしたときに自動で変更されたレイヤーを元に戻しますか？ 手動で変更したレイヤーはそのままです。</value></data>
+  <data name="SatelliteGuidance_RestoreLayers" xml:space="preserve"><value>表示前のレイヤーに戻す</value></data>
+  <data name="SatelliteGuidance_KeepLayers" xml:space="preserve"><value>現在のレイヤーを保持</value></data>
   <data name="SatelliteGuidance_Apply" xml:space="preserve"><value>推奨設定を適用</value></data>
   <data name="SatelliteGuidance_Keep" xml:space="preserve"><value>現在の設定を維持</value></data>
   <data name="SatelliteGuidance_Unavailable" xml:space="preserve"><value>この地図には衛星画像がありません</value></data>

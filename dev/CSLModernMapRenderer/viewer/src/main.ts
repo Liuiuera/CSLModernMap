@@ -88,7 +88,7 @@ type PreviewCommand = { type: string; sceneId?: string; revision?: number; manif
   text?: string; language?: string; rotation?: number; worldBounds?: [number, number, number, number];
   featureId?: string; selection?: any; locate?: boolean; data?: GeoJSON.FeatureCollection;
   layers?: Record<string, boolean>; symbolLayers?: Record<string, boolean>;
-  enabled?: boolean; rotationEnabled?: boolean; guideAvailable?: boolean; pendingLayers?: string[];
+  enabled?: boolean; rotationEnabled?: boolean; guideAvailable?: boolean; pendingLayers?: string[]; lockedLayers?: string[];
   immersive?: boolean };
 // 单文件导出：整份场景内联数据的结构（与 web_export_v2.py 的 payload 对应）
 type EmbeddedPayload = {
@@ -316,6 +316,7 @@ navigation.onRideSegmentsOnlyChanged = (route, stations) => {
 };
 preview3d.onToggle = enabled => navigation.simulation.set3DEnabled(enabled);
 let quickLayersEnabled = EMBEDDED;
+let lockedQuickLayers: string[] = [];
 let quickSymbolLayers: Record<string, boolean> | undefined;
 let immersive = false;
 let lineInspectionFocus = false;
@@ -373,7 +374,7 @@ function updateQuickLayers(settled = false, pending?: string[]): void {
     for (const key of ['poi_text', 'road_text', 'district_text']) available.add(key);
   }
   const layers = {...currentManifest.layers, ...quickSymbolLayers};
-  previewControls.setLayers(layers, available, quickLayersEnabled, settled, pending);
+  previewControls.setLayers(layers, available, quickLayersEnabled, settled, pending, lockedQuickLayers);
   const parent = contextMode === 'transit' ? 'transit' : 'metro';
   const modes = new Set(contextTransitLines().map(line => String(line.properties.kind ?? '').toUpperCase()).filter(Boolean));
   previewControls.setMapTransitModes(modes, hiddenMapTransitModes[contextMode],
@@ -2476,6 +2477,7 @@ async function loadScene(provider: ResourceProvider, requestedRevision: number,
     hiddenMapTransitModes.map.clear(); hiddenMapTransitModes.transit.clear();
     ++focusAnimationGeneration; map.stop(); navigation.simulation.stop();
     clearWorldSelection(false); clearInspectorSelection(false); clearScene(); sourceData = {};
+    lockedQuickLayers = [];
     for (const id of registeredIcons) if (map.hasImage(id)) map.removeImage(id);
     registeredIcons.clear(); appliedSources.clear(); previewControls.setSearchIcons(new Map());
   }
@@ -2791,6 +2793,7 @@ async function dispatch(command: PreviewCommand): Promise<void> {
         previewControls.setImmersive(immersive); navigation.setImmersive(immersive);
       }
       if (currentManifest && command.layers) Object.assign(currentManifest.layers, command.layers);
+      if (command.lockedLayers) lockedQuickLayers = command.lockedLayers;
       quickSymbolLayers = command.symbolLayers;
       if (typeof command.enabled === 'boolean') quickLayersEnabled = command.enabled;
       const rotationEnabled = command.rotationEnabled ?? command.enabled;

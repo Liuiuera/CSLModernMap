@@ -573,6 +573,7 @@ public sealed partial class MainWindow : Window
     {
         bool webPreview = !_compatibilityPreview && (_viewerReady || _previewStarting || UserData.ReadAutoPreview(_ribbonLayoutDirectory));
         ++_documentGeneration;
+        _satelliteGuidanceDialog?.Hide();
         _documentLoaded = false;
         OperationError.IsOpen = false;
         MapReadNotice.IsOpen = false;
@@ -826,6 +827,7 @@ public sealed partial class MainWindow : Window
     private async Task SetMapThemeAsync(string theme)
     {
         if (_artworkEditor is { } embedded) { await embedded.SelectThemeByIdAsync(theme); return; }
+        var generation = _documentGeneration;
         var previousTheme = _snapshot.GetProperty("theme").GetString();
         if (_themeEditor is { } editor && !await editor.RequestCloseAsync())
         {
@@ -838,13 +840,33 @@ public sealed partial class MainWindow : Window
             finally { _updatingOverview = false; }
             return;
         }
+        if (theme == "satellite" && previousTheme != theme &&
+            !_snapshot.GetProperty("layers").GetProperty("satellite").GetBoolean())
+        {
+            await ShowSatelliteGuidanceAsync(selectingTheme: true);
+            return;
+        }
+        if (theme != previousTheme && theme != "satellite" && _context == "map" &&
+            (LayerVisible("satellite") || !_layerWriteTail.IsCompleted))
+        {
+            var instance = _previewInstance;
+            bool Current() => !_closing && generation == _documentGeneration && _context == "map" && IsCurrentPreview(instance);
+            await _layerWriteTail;
+            if (!Current()) return;
+            if (LayerVisible("satellite"))
+            {
+                await QueueLayerActionAsync(async () =>
+                {
+                    await SetLayerVisibleAsync("satellite", false, instance, exitTheme: theme);
+                    if (Current()) await ShowThemeUpdateAsync();
+                }, Current, instance);
+                return;
+            }
+        }
         await _engine.RequestAsync("setTheme", new { theme });
         await RefreshLivePreviewAsync();
         await RefreshSnapshotAsync();
-        if (theme == "satellite" && previousTheme != "satellite" &&
-            _snapshot.GetProperty("theme").GetString() == "satellite")
-            await ShowSatelliteGuidanceAsync();
-        else if (theme != previousTheme)
+        if (theme != previousTheme && theme != "satellite")
             await ShowThemeUpdateAsync();
     }
 

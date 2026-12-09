@@ -15,7 +15,8 @@ public sealed partial class MainWindow
     private void SendPreviewUiState()
     {
         if (!_viewerReady || _snapshot.ValueKind != JsonValueKind.Object) return;
-        SendViewer(new { type = "setPreviewUiState", layers = _snapshot.GetProperty("layers"),
+        SendViewer(new { type = "setPreviewUiState", layers = _snapshot.GetProperty("layers").EnumerateObject().ToDictionary(item => item.Name, item => LayerVisible(item.Name)),
+            lockedLayers = TerrainLayerLocked ? new[] { "terrain" } : Array.Empty<string>(),
             immersive = _immersive,
             enabled = _documentEnabled && _context == "map", guideAvailable = !_draftWelcomeOpen && _simplifiedRibbonIntro?.IsOpen != true,
             pendingLayers = _previewLayerWrites.Where(item => item.Value == (_sceneId, _revision)).Select(item => item.Key).ToArray(),
@@ -31,7 +32,8 @@ public sealed partial class MainWindow
         var layer = frame.GetProperty("layer").GetString()!;
         var visible = frame.GetProperty("visible").GetBoolean();
         if (!_layerButtons.ContainsKey(layer)) throw new InvalidDataException($"未知图层：{layer}");
-        if (!_documentEnabled || _context != "map") { SendPreviewUiState(); return; }
+        if (!_documentEnabled || _context != "map" || (layer == "terrain" && TerrainLayerLocked))
+        { SendPreviewUiState(); return; }
         var identity = (_sceneId, _revision);
         if (_previewLayerWrites.TryGetValue(layer, out var pending) && pending == identity) return;
         _previewLayerWrites[layer] = identity;

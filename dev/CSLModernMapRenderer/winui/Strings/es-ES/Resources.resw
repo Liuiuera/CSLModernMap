@@ -4485,7 +4485,12 @@ Mapa de la ciudad, mapa de transporte público y esquema de metro.
   <data name="ThemeUpdate_Off" xml:space="preserve"><value>Desactivado</value></data>
   <data name="ThemeUpdate_Custom" xml:space="preserve"><value>Ajustes personalizados</value></data>
   <data name="SatelliteGuidance_Title" xml:space="preserve"><value>Sugerencias para el mapa satelital</value></data>
-  <data name="SatelliteGuidance_Body" xml:space="preserve"><value>Usa el tema Satélite cálido para destacar carreteras, iconos y texto.</value></data>
+  <data name="SatelliteGuidance_Body" xml:space="preserve"><value>Al activar las imágenes de satélite, se desactiva la capa de terreno. Usa el tema Satélite cálido para destacar carreteras, iconos y texto.</value></data>
+  <data name="SatelliteGuidance_ExitTitle" xml:space="preserve"><value>¿Desactivar las imágenes de satélite?</value></data>
+  <data name="SatelliteGuidance_ExitBody" xml:space="preserve"><value>¿Restaurar las capas y el tema que se ajustaron automáticamente al activar las imágenes? Se conservarán los cambios manuales.</value></data>
+  <data name="SatelliteGuidance_ExitThemeBody" xml:space="preserve"><value>Se desactivarán las imágenes de satélite y se aplicará el tema seleccionado. ¿Quieres restaurar las capas que se ajustaron automáticamente al activar las imágenes? Se conservarán los cambios manuales en las capas.</value></data>
+  <data name="SatelliteGuidance_RestoreLayers" xml:space="preserve"><value>Restaurar las capas anteriores</value></data>
+  <data name="SatelliteGuidance_KeepLayers" xml:space="preserve"><value>Mantener las capas actuales</value></data>
   <data name="SatelliteGuidance_Apply" xml:space="preserve"><value>Aplicar ajustes sugeridos</value></data>
   <data name="SatelliteGuidance_Keep" xml:space="preserve"><value>Mantener ajustes actuales</value></data>
   <data name="SatelliteGuidance_Unavailable" xml:space="preserve"><value>Este mapa no contiene imágenes de satélite</value></data>
