@@ -258,5 +258,6 @@
   "controls_rotateClockwise": "90° horaire",
   "preview_quality_restored": "Certains réglages de qualité de l’aperçu étaient invalides et ont été rétablis. Les autres réglages ont été conservés.",
   "objectCard_edit": "Modifier",
-  "objectCard_route": "Itinéraire"
+  "objectCard_route": "Itinéraire",
+  "viewer_query_skipped": "Certains détails de la carte restent indisponibles après une nouvelle tentative. Cette mise à jour a été ignorée ; la carte actuelle reste utilisable."
 }

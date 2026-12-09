@@ -43,6 +43,9 @@
     <Content Include="..\resources\fonts\tabler-icons.ttf" Link="Assets\Fonts\tabler-icons.ttf" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\resources\app-icon-windows-1024.png" Link="Assets\app-icon.png" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="Assets\WindowIcons\*.ico" CopyToOutputDirectory="PreserveNewest" />
+    <TextIconSampleAsset Include="mi-bus-station;mi-hospital;mi-book-store;mi-park" />
+    <Content Include="@(TextIconSampleAsset->'..\..\..\assets\cn_icons\%(Identity).png')" Link="Assets\TextIconSamples\modern\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="@(TextIconSampleAsset->'..\..\..\assets\cn_icons\dark\%(Identity).png')" Link="Assets\TextIconSamples\modern-dark\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="Assets\TransitLabels\*.png" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="Assets\Themes\*.png" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="Assets\BuildingCategories\*.png" CopyToOutputDirectory="PreserveNewest" />

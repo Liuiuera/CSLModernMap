@@ -258,5 +258,6 @@
   "controls_rotateClockwise": "Clockwise 90°",
   "preview_quality_restored": "Some preview quality settings were invalid and have been restored to valid values. Other settings were kept.",
   "objectCard_edit": "Edit",
-  "objectCard_route": "Directions"
+  "objectCard_route": "Directions",
+  "viewer_query_skipped": "Some map details could not be queried after retrying. This update was skipped; the current map remains available."
 }

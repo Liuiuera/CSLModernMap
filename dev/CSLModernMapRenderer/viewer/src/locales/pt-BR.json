@@ -258,5 +258,6 @@
   "controls_rotateClockwise": "90° no sentido horário",
   "preview_quality_restored": "Algumas configurações de qualidade da prévia eram inválidas e foram restauradas. As demais configurações foram mantidas.",
   "objectCard_edit": "Editar",
-  "objectCard_route": "Rota"
+  "objectCard_route": "Rota",
+  "viewer_query_skipped": "Não foi possível consultar alguns detalhes do mapa após tentar novamente. Esta atualização foi ignorada; o mapa atual continua disponível."
 }

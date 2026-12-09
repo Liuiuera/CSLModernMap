@@ -258,5 +258,6 @@
   "controls_rotateClockwise": "90° zgodnie ze wskazówkami zegara",
   "preview_quality_restored": "Niektóre ustawienia jakości podglądu były nieprawidłowe i zostały przywrócone do prawidłowych wartości. Pozostałe ustawienia zachowano.",
   "objectCard_edit": "Edytuj",
-  "objectCard_route": "Trasa"
+  "objectCard_route": "Trasa",
+  "viewer_query_skipped": "Nie udało się pobrać niektórych szczegółów mapy mimo ponowienia próby. Pominięto tę aktualizację; bieżąca mapa jest nadal dostępna."
 }

@@ -14,6 +14,7 @@ import { Preview3D, BUILDINGS_3D, CAMERA_TRANSITION_MS } from './preview-3d';
 import { PreviewControls } from './preview-controls';
 import { showObjectCard } from './object-card';
 import type {SearchFeature} from './preview-search';
+import { queryRenderedFeatures, queryRenderedFeaturesOnce, setFeatureQueryErrorHandler } from './rendered-features';
 import {ArtworkView, type ArtworkDelivery, type ArtworkTool, type ArtworkObserveAction, type ArtworkPick} from './artwork-view';
 import { trafficColor as trafficColorExpression } from './traffic-paint';
 import {applyPreviewQuality, htmlPreviewQuality, previewTolerance, readPreviewQuality, DEFAULT_PREVIEW_QUALITY,
@@ -214,7 +215,7 @@ const registeredIcons = new Set<string>();
 let labelLayoutKey = '';
 let transitBadgeLayoutKey = '';
 let labelLayoutTime = -Infinity, labelTimer = 0, labelDirty = false;
-let retryingSymbolQuery = false;
+let labelQueryRetry = false;
 const symbolFadeDuration = 300;
 let poiAnchorInputs: unknown[] = [];
 const labelMeasure = document.createElement('canvas').getContext('2d')!;
@@ -265,6 +266,22 @@ function reportError(error: unknown, identity?: {sceneId?: string; revision?: nu
   if (fatal) setError(i18n.t("main_reportError_8a023d6da8", { p0: message }));
   postEvent('renderError', { message, fatal, details: error instanceof Error ? error.stack : message, ...identity });
 }
+const queryNotice = document.createElement('div');
+queryNotice.className = 'query-notice'; queryNotice.hidden = true;
+queryNotice.setAttribute('role', 'status'); document.body.appendChild(queryNotice);
+let queryNoticeScene = '', reportedQueryErrors = new Set<string>();
+function reportQueryFailure(error: unknown): void {
+  const scene = `${currentSceneId}:${currentRevision}`;
+  if (queryNoticeScene !== scene) { queryNoticeScene = scene; reportedQueryErrors.clear(); }
+  const details = error instanceof Error ? error.message : String(error);
+  if (reportedQueryErrors.has(details)) return;
+  reportedQueryErrors.add(details);
+  const message = i18n.t('viewer_query_skipped');
+  if (EMBEDDED) { queryNotice.textContent = message; queryNotice.hidden = false; }
+  postEvent('renderError', {stage: 'featureQuery', message, details, fatal: false, severity: 'info'});
+}
+setFeatureQueryErrorHandler(reportQueryFailure);
+i18n.on('languageChanged', () => { queryNotice.textContent = i18n.t('viewer_query_skipped'); });
 const map: MapLibreMap = new maplibregl.Map({ container: 'map', style: { version: 8, sources: {},
   layers: [{ id: 'background', type: 'background', paint: { 'background-color': '#eef1f4' } }] },
   center: [0, 0], zoom: 12, minZoom: 8, maxZoom: 24, attributionControl: false,
@@ -285,6 +302,7 @@ const artworkView = new ArtworkView(map,
     postEvent(type, data);
   }, () => {
     if (selectionMode || selectionStart) clearWorldSelection();
+    preview3d.setAvailable(currentManifest !== null && (EMBEDDED || !currentManifest.exportRegion));
     if (artworkBrowseTheme) { const theme = artworkBrowseTheme; artworkBrowseTheme = null; applyTheme(theme); }
     if (artworkBrowseLayers) {
       const layers = artworkBrowseLayers; artworkBrowseLayers = null;
@@ -1514,10 +1532,9 @@ const selectableObjects: Record<string, { objectType: string; styleLayer: string
 };
 function navigationPlaceAt(point: {x: number; y: number}): Endpoint['place'] {
   const layers = ['pois', 'transit-pois', 'tv-poi', 'stations', 'tv-station', 'tv-station-interchange', ROUTE_STOP_LAYER,
-    BUILDINGS_3D, 'buildings', 'poi-area', ...roadLayers.map(layer => layer.id)]
-    .filter(id => map.getLayer(id));
-  if (!layers.length) return undefined;
-  const features = map.queryRenderedFeatures([point.x, point.y], {layers});
+    BUILDINGS_3D, 'buildings', 'poi-area', ...roadLayers.map(layer => layer.id)];
+  const features = queryRenderedFeatures(map, layers, [point.x, point.y]);
+  if (features === null) return undefined;
   for (const station of features) {
     const stopIds = stationStopIds(station.properties);
     if (stopIds.length) return {name: String(station.properties.name || i18n.t('navigation_station')),
@@ -1546,12 +1563,14 @@ function selectableLayerIds(): string[] {
   return Object.keys(selectableObjects).filter(id => map.getLayer(id)
     && (id !== 'water-fill' || contextMode !== 'transit' || contextOptions.base_water !== false));
 }
-function featureAt(point: {x: number; y: number}): any | null {
+type InspectableFeature = GeoJSON.Feature & {source: string; layer: {id: string}};
+function featureAt(point: {x: number; y: number}): InspectableFeature | null | undefined {
   const layers = selectableLayerIds();
   const radius = 5;
   const left = point.x-radius, right = point.x+radius, top = point.y-radius, bottom = point.y+radius;
-  const features = layers.length ? map.queryRenderedFeatures([[left, top], [right, bottom]], {layers}) : [];
-  const unique = new Map<string, any>();
+  const features = queryRenderedFeatures(map, layers, [[left, top], [right, bottom]]);
+  if (features === null) return undefined;
+  const unique = new Map<string, maplibregl.MapGeoJSONFeature>();
   for (const feature of features) {
     const featureId = String(feature.properties?.featureId ?? feature.id ?? '');
     const key = `${feature.layer.id}:${featureId}`;
@@ -1639,9 +1658,10 @@ function locateGeometry(geometry: GeoJSON.Geometry): void {
 }
 function pickObjectAt(point: {x: number; y: number}, artwork?: ArtworkPick): void {
   const feature = featureAt(point);
+  if (feature === undefined) return;
   if (feature) inspectFeature(feature, point, artwork); else clearInspectorSelection(true, artwork);
   if (artwork || artworkView.active || navigation.simulation.active) return;
-  previewControls.inspectTransit(feature?.properties);
+  previewControls.inspectTransit(feature?.properties ?? undefined);
 }
 function inspectFeature(feature: any, point: {x: number; y: number}, artwork?: ArtworkPick): void {
   const descriptor = selectableObjects[feature.layer.id];
@@ -1991,13 +2011,13 @@ async function loadSceneFonts(manifest: SceneManifest, base: string, current: ()
 }
 function cancelLabelLayout(): void {
   window.clearTimeout(labelTimer); labelTimer = 0; labelDirty = false; labelLayoutTime = -Infinity;
-  retryingSymbolQuery = false;
+  labelQueryRetry = false;
+  queryNotice.hidden = true;
 }
 function scheduleLabels(): void {
   if (artworkView.active || !currentManifest || labelDirty) return;
   labelDirty = true;
-  const interval = retryingSymbolQuery ? symbolFadeDuration : 250;
-  const delay = Math.max(0, interval - (performance.now() - labelLayoutTime));
+  const delay = Math.max(0, 250 - (performance.now() - labelLayoutTime));
   labelTimer = window.setTimeout(() => {
     labelTimer = 0;
     map.triggerRepaint();
@@ -2150,20 +2170,16 @@ function layoutLabels(): void {
     ? [contextOptions.facilities_enabled === false ? '' : 'tv-poi',
        ordinary ? 'pois' : '']
     : currentManifest.layers.poi === false ? [] : ['pois', 'transit-pois'];
-  const layers = renderedLayers.filter(id => id && map.getLayer(id));
   let rendered: maplibregl.MapGeoJSONFeature[];
   try {
-    rendered = layers.length ? map.queryRenderedFeatures({layers}) : [];
+    rendered = queryRenderedFeaturesOnce(map, renderedLayers);
+    labelQueryRetry = false;
   } catch (error) {
-    // 放置结果保留独立的要素索引；即使瓦片已加载，也可能在切换时读到失配的字典。
-    if (retryingSymbolQuery || !(error instanceof Error)
-      || !/^Out of bounds\. Index requested n=\d+ can't be >= this\._numberToString\.length \d+$/.test(error.message)
-      || !error.stack?.includes('lookupSymbolFeatures')) throw error;
-    retryingSymbolQuery = true;
-    scheduleLabels();
+    // Keep the existing labels and key intact. Retry after another render, once.
+    if (!labelQueryRetry) { labelQueryRetry = true; scheduleLabels(); }
+    else { labelQueryRetry = false; reportQueryFailure(error); }
     return;
   }
-  retryingSymbolQuery = false;
   const seen = new Set<string>();
   const icons = rendered.filter(f => { const id = String(f.properties?.featureId ?? f.id); if (seen.has(id)) return false; seen.add(id); return true; });
   const labelVisibility = (token('label').visibility ?? {}) as Record<string, boolean>;
@@ -2531,7 +2547,7 @@ async function loadScene(provider: ResourceProvider, requestedRevision: number,
   }
   currentSceneId = manifest.sceneId; currentRevision = manifest.revision;
   currentManifest = manifest; currentTheme = manifest.theme; sceneProvider = provider;
-  preview3d.setAvailable(EMBEDDED || !manifest.exportRegion);
+  preview3d.setAvailable(!preserveArtwork && (EMBEDDED || !manifest.exportRegion));
   labelLayoutKey = '';
   map.setMaxBounds(manifest.exportRegion ? manifest.world.geoBounds : null);
   const landUseChanged = !changed && Boolean(manifest.sources.landUse) !== Boolean(previous?.sources.landUse);
@@ -2709,8 +2725,12 @@ async function dispatch(command: PreviewCommand): Promise<void> {
         (command.sceneId !== currentSceneId || command.revision !== currentRevision)) return;
     if (command.type === 'beginArtwork') {
       if (!artworkView.request(command.documentEpoch!, command.artworkRevision!)) outcome = 'stale';
-      else previewControls.closeInspection();
-      cancelLabelLayout();
+      else {
+        previewControls.closeInspection();
+        navigation.simulation.stop();
+        preview3d.setAvailable(false);
+        cancelLabelLayout();
+      }
     } else if (command.type === 'loadArtwork') {
       if (!command.artwork) throw new Error('Missing artwork payload');
       const artwork = command.artwork;
@@ -2976,8 +2996,10 @@ map.on('mousemove', event => {
   if (hoverFrame) return;
   hoverFrame = requestAnimationFrame(() => {
     hoverFrame = 0;
-    if (!selectionMode && !preview3d.dragging && !navigation.selectingPoint && hoverPoint)
-      map.getCanvas().style.cursor = featureAt(hoverPoint) ? 'pointer' : '';
+    if (!selectionMode && !preview3d.dragging && !navigation.selectingPoint && hoverPoint) {
+      const feature = featureAt(hoverPoint);
+      if (feature !== undefined) map.getCanvas().style.cursor = feature ? 'pointer' : '';
+    }
   });
 });
 map.getCanvas().addEventListener('pointerup', () => {

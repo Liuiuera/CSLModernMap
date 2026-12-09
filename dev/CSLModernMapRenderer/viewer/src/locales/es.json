@@ -258,5 +258,6 @@
   "controls_rotateClockwise": "90° en sentido horario",
   "preview_quality_restored": "Algunos ajustes de calidad de vista previa no eran válidos y se restauraron a valores válidos. Se conservaron los demás ajustes.",
   "objectCard_edit": "Editar",
-  "objectCard_route": "Ruta"
+  "objectCard_route": "Ruta",
+  "viewer_query_skipped": "No se pudieron consultar algunos detalles del mapa tras reintentarlo. Se omitió esta actualización; el mapa actual sigue disponible."
 }

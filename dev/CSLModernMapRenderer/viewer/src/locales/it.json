@@ -258,5 +258,6 @@
   "controls_rotateClockwise": "90° in senso orario",
   "preview_quality_restored": "Alcune impostazioni di qualità dell’anteprima non erano valide e sono state ripristinate. Le altre impostazioni sono state mantenute.",
   "objectCard_edit": "Modifica",
-  "objectCard_route": "Percorso"
+  "objectCard_route": "Percorso",
+  "viewer_query_skipped": "Non è stato possibile ottenere alcuni dettagli della mappa dopo un nuovo tentativo. Questo aggiornamento è stato saltato; la mappa attuale resta disponibile."
 }

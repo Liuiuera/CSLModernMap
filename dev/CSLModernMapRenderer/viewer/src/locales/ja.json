@@ -258,5 +258,6 @@
   "controls_rotateClockwise": "時計回りに90°",
   "preview_quality_restored": "一部のプレビュー品質設定が無効なため、有効な値に戻しました。他の設定は保持されています。",
   "objectCard_edit": "編集",
-  "objectCard_route": "ルート"
+  "objectCard_route": "ルート",
+  "viewer_query_skipped": "再試行しても一部の地図情報を取得できなかったため、今回の更新をスキップしました。現在の地図は引き続き使用できます。"
 }

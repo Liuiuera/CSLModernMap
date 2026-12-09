@@ -258,5 +258,6 @@
   "controls_rotateClockwise": "顺时针 90°",
   "preview_quality_restored": "部分预览质量参数无效，已恢复为有效值，其他设置已保留。",
   "objectCard_edit": "编辑",
-  "objectCard_route": "路线"
+  "objectCard_route": "路线",
+  "viewer_query_skipped": "部分地图细节查询重试后仍未成功，已跳过本次更新，当前地图仍可使用。"
 }
