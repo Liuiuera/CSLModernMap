@@ -175,7 +175,9 @@ def validate(data):
             cfg = data['railway'].get(kind)
             if not isinstance(cfg, dict):
                 raise ValueError(f'railway.{kind}.width: missing pixel-v2 railway setting')
-            required = ['width', 'dash_width']
+            # Tram's optional overlay was added after pixel-v2 themes shipped.
+            # Its absent width uses the same field default as resolve().
+            required = ['width'] if kind == 'tram' else ['width', 'dash_width']
             if kind == 'tram' and 'road_line' in cfg and not isinstance(cfg['road_line'], dict):
                 raise ValueError('railway.tram.road_line: expected colors by road level')
             if cfg.get('road_casing'):

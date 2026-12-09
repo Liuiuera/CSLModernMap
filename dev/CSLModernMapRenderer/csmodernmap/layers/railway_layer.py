@@ -7,6 +7,7 @@ import aggdraw
 
 from ..cmm.model import NetworkKind
 from ..spatial import intersects
+from ..theme_contract import field_default
 from .base import Layer, RenderContext
 
 # 轨道类型 → CMM NetworkKind（绘制语义对应旧 SegmentType 轨道标志位）
@@ -64,7 +65,8 @@ def resolve_railway_style(raw) -> dict:
             "dashEnabled": bool(cfg.get("dash")),
             "dashColor": dash_color,
             "dashOpacity": dash_opacity,
-            "dashWidth": float(cfg["dash_width"]),
+            "dashWidth": float(cfg["dash_width"] if "dash_width" in cfg
+                               else field_default(("railway", kind, "dash_width"))),
             "dashPattern": [float(value) for value in
                             (cfg.get("pattern") or [2, 4])],
         }
