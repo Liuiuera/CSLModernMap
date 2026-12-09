@@ -61,7 +61,7 @@ export function arrowPolygons(input: Point[], width: number): Point[][][] {
   if (points.length < 2) return [];
   const lengths = [0];
   for (let i = 1; i < points.length; i++) lengths.push(lengths[i-1]+gap(points[i-1], points[i]));
-  const total = lengths.at(-1)!, neckDistance = total-width*1.25;
+  const headLength = width*1.35, total = lengths.at(-1)!, neckDistance = total-headLength;
   if (total < width*3) return [];
   let neckIndex = 1;
   while (lengths[neckIndex] < neckDistance) neckIndex++;
@@ -85,12 +85,12 @@ export function arrowPolygons(input: Point[], width: number): Point[][][] {
   const tip = points.at(-1)!, beforeTip = points.at(-2)!, finalSpan = gap(beforeTip, tip);
   const forward: Point = [(tip[0]-beforeTip[0])/finalSpan, (tip[1]-beforeTip[1])/finalSpan];
   const normal: Point = [-forward[1], forward[0]];
-  const headBase: Point = [tip[0]-forward[0]*width*1.25, tip[1]-forward[1]*width*1.25];
+  const headBase: Point = [tip[0]-forward[0]*headLength, tip[1]-forward[1]*headLength];
   left.push([headBase[0]+normal[0]*width/2, headBase[1]+normal[1]*width/2]);
   right.push([headBase[0]-normal[0]*width/2, headBase[1]-normal[1]*width/2]);
   const vertices: Point[] = [...left,
-    [headBase[0]+normal[0]*width*.75, headBase[1]+normal[1]*width*.75], tip,
-    [headBase[0]-normal[0]*width*.75, headBase[1]-normal[1]*width*.75], ...right.reverse()];
+    [headBase[0]+normal[0]*width*.9, headBase[1]+normal[1]*width*.9], tip,
+    [headBase[0]-normal[0]*width*.9, headBase[1]-normal[1]*width*.9], ...right.reverse()];
   const ring: Point[] = [];
   const outline = vertices.filter((p, i) => !i || gap(p, vertices[i-1]) > 1e-6);
   for (let i = 0; i < outline.length; i++) {

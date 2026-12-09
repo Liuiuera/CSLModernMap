@@ -14,8 +14,6 @@ internal sealed partial class ExportWindow
     private const double OutputFieldColumnBreakpoint = 500;
     private readonly EditorWindow _window;
     private readonly EngineClient _engine;
-    private readonly Func<Task>? _editMapSettings;
-    private readonly Func<Task>? _settingsChanged;
     private readonly Func<Task>? _rotationChanged;
     private readonly Func<Uri, Task<bool>> _openUri;
     private readonly JsonElement _formatCapabilities;
@@ -36,13 +34,8 @@ internal sealed partial class ExportWindow
         ItemsSource = new[] { 0, 90, 180, 270 }, HorizontalAlignment = HorizontalAlignment.Stretch };
     private readonly ComboBox _htmlQuality = new() { Header = UiLanguage.Text("Export_HtmlQuality"),
         Name = "ExportHtmlQuality", HorizontalAlignment = HorizontalAlignment.Stretch };
-    private readonly CheckBox _pngInternalBuildings = new() { Content = UiLanguage.Text("Poi_PngInternalBuildings") };
-    private readonly CheckBox _densityEnabled = new() { Content = UiLanguage.Text("PoiProfileEditorPanel_Build_C563296C44") };
-    private readonly ComboBox _densityTier = new() { Header = UiLanguage.Text("PoiProfileEditorPanel_Build_163850E3D5"),
-        HorizontalAlignment = HorizontalAlignment.Stretch };
-    private Control? _densitySection;
-    private JsonElement _poiProfile;
-    private bool _loadingDensity, _savingDensity;
+    private PoiProfileEditorPanel? _places;
+    private bool _savingPolicy;
     private readonly CheckBox _useActionRegion = new() { Content = UiLanguage.Text("ExportWindow__useActionRegion_061399F78D") };
     private readonly CheckBox _autoOpen = new() { Content = UiLanguage.Text("ExportWindow__autoOpen_4986B00E95"), IsChecked = true };
     private readonly TextBlock _dimensions = new() { TextWrapping = TextWrapping.Wrap };
@@ -57,7 +50,7 @@ internal sealed partial class ExportWindow
     private readonly Button _copyResult = new() { Content = UiLanguage.Text("ExportWindow__copyResult_189B772103"), IsEnabled = false };
     private readonly Button _openResultFolder = new() { Content = UiLanguage.Text("ExportWindow__openResultFolder_4A45AD491A"), IsEnabled = false };
     private Button? _resetOutputButton;
-    private readonly Control _pngSection;
+    private readonly ContentControl _pngSection;
     private readonly Control _extentSection;
     private Control? _layersSection;
     private Control? _imageSection;
@@ -73,7 +66,8 @@ internal sealed partial class ExportWindow
     private double _savedSize;
     private int _savedRotation;
     private Task _outputSaveTail = Task.CompletedTask;
-    private readonly JsonElement? _draftState;
+    private JsonElement? _draftState;
+    private readonly Func<int, JsonObject, Task<JsonElement>>? _setDraftPolicy;
     internal bool GoToDraft { get; private set; }
     internal bool IsDraftExportBusy => _draftState.HasValue && _busy;
     internal event Action? BusyChanged;
@@ -82,11 +76,11 @@ internal sealed partial class ExportWindow
 
     public ExportWindow(EngineClient engine, JsonElement profile, object? region, string? format,
         Window? owner = null,
-        Func<Task>? editMapSettings = null, Func<Uri, Task<bool>>? openUri = null,
-        JsonElement? appearancePalettes = null, Func<Task>? settingsChanged = null,
+        Func<Uri, Task<bool>>? openUri = null,
+        JsonElement? appearancePalettes = null,
         Func<string, string, RmpExportOptions, Task>? exportRmp = null, Func<Task>? rotationChanged = null, bool quickPng = false,
-        JsonElement? draftState = null, int? growthStage = null,
-        GrowthPlayback? growthPlayback = null)
+        JsonElement? draftState = null, Func<int, JsonObject, Task<JsonElement>>? setDraftPolicy = null,
+        int? growthStage = null, GrowthPlayback? growthPlayback = null)
     {
         _growthStage = growthStage;
         var windowTitle = UiLanguage.Text("ExportWindow_View_456F962F93");
@@ -100,10 +94,9 @@ internal sealed partial class ExportWindow
         _exportRmp = exportRmp;
         _quickPng = quickPng;
         _draftState = draftState;
+        _setDraftPolicy = setDraftPolicy;
         if (draftState.HasValue) profile = DraftExportProfile(profile, draftState.Value.GetProperty("config"));
         if (exportRmp is not null) profile = RmpExportProfile(profile);
-        _editMapSettings = editMapSettings;
-        _settingsChanged = settingsChanged;
         _rotationChanged = rotationChanged;
         _openUri = openUri ?? (async uri => await Windows.System.Launcher.LaunchUriAsync(uri));
         _appearancePalettes = appearancePalettes;
@@ -179,7 +172,7 @@ internal sealed partial class ExportWindow
         var header = new StackPanel { Spacing = draftState.HasValue ? 6 : 8 };
         header.Children.Add(title);
         header.Children.Add(_gameRunningNotice);
-        if (!draftState.HasValue) header.Children.Add(BuildFormatChoices());
+        if (_format.Items.Count > 1) header.Children.Add(BuildFormatChoices());
         var settings = new StackPanel { Spacing = 6 };
 
         var extent = Section(settings, UiLanguage.Text("ExportWindow_View_000E18C870"));
@@ -195,8 +188,7 @@ internal sealed partial class ExportWindow
             _elementScale = new ElementScaleInput(_size, _output["elementScale"]?.GetValue<double>() ?? _size.Value / 4096);
             _elementScale.Input.Header = UiLanguage.Text("CityEditor_ElementSize") + " (%)";
             _editable.Add(_elementScale.Input);
-            image.Children.Add(new ResponsiveFieldGrid(OutputFieldColumnBreakpoint,
-                _elementScale, BuildDensityControls(profile.GetProperty("poiProfile"))));
+            image.Children.Add(_elementScale);
             _elementScale.Input.LostFocus += async (_, _) =>
             {
                 if (_elementScale.IsValid) await CommitOutputOptionAsync("elementScale", _elementScale.ElementScale);
@@ -215,22 +207,24 @@ internal sealed partial class ExportWindow
         Grid.SetColumn(_resetOutputButton, 1); imageHeader.Children.Add(_resetOutputButton);
         image.Children.Insert(0, imageHeader);
 
-        var poiContent = new StackPanel { Spacing = 8 };
-        _pngSection = new ContentControl { Content = ExportDesign.Divider(poiContent),
-            HorizontalContentAlignment = HorizontalAlignment.Stretch, IsTabStop = false };
-        if (!metro && !draftState.HasValue && profile.TryGetProperty("poiProfile", out _))
+        _pngSection = new ContentControl { HorizontalContentAlignment = HorizontalAlignment.Stretch, IsTabStop = false };
+        if (!metro && profile.TryGetProperty("poiProfile", out var poiProfile))
         {
-            var edit = new Button { Content = UiLanguage.Text("ExportWindow_View_95170F6894"), IsEnabled = _editMapSettings is not null };
-            edit.Click += async (_, _) =>
+            _places = new PoiProfileEditorPanel(true, poiProfile);
+            var contentPanel = new StackPanel { Spacing = 8 };
+            contentPanel.Children.Add(ExportDesign.Text(UiLanguage.Text(draftState.HasValue ? "Poi_DraftScope" : "Poi_PngScope")));
+            contentPanel.Children.Add(_places.Content);
+            var apply = new Button { Content = UiLanguage.Text("PreviewQuality_Apply") };
+            apply.Click += async (_, _) =>
             {
-                if (_editMapSettings is not null) await _editMapSettings();
-                await RefreshSharedSnapshotAsync();
+                _savingPolicy = true; RefreshControlStates();
+                try { await SavePoiPolicyAsync(); }
+                catch (Exception error) { ShowFailure(error); }
+                finally { _savingPolicy = false; RefreshControlStates(); }
             };
-            poiContent.Children.Add(edit);
-        }
-        else
-        {
-            _pngSection.Visibility = Visibility.Collapsed;
+            contentPanel.Children.Add(apply);
+            _pngSection.Content = WorkspaceSection.Create(UiLanguage.Text("Poi_PlaceDisplay"), contentPanel, expanded: false);
+            settings.Children.Add(_pngSection);
         }
 
         var layers = new StackPanel { Spacing = 8 };
@@ -242,7 +236,7 @@ internal sealed partial class ExportWindow
 
         var content = new StackPanel { Spacing = 8 };
         content.Children.Add(header);
-        content.Children.Add(BuildWorkspace(settings, resultPane));
+        content.Children.Add(BuildWorkspace(settings, resultPane, draftState.HasValue));
         _window.SetBody(new ScrollViewer { Content = content, HorizontalContentAlignment = HorizontalAlignment.Stretch,
             HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
         _editable.AddRange([_format, _size, _rotation, _htmlQuality, _autoOpen,
@@ -320,8 +314,9 @@ internal sealed partial class ExportWindow
         var png = profile["formatCapabilities"]!["PNG"]!;
         png["outputFields"] = new JsonArray("size");
         png["outputProfileTarget"] = null;
-        foreach (var key in new[] { "showsRange", "showsPoiProfile", "showsSharedLayers", "showsTransitLines" })
+        foreach (var key in new[] { "showsRange", "showsSharedLayers", "showsTransitLines" })
             png[key] = false;
+        profile["poiProfile"] = JsonNode.Parse(config.GetProperty("poiProfile").GetRawText());
         var region = config.GetProperty("region");
         var output = profile["output"]!;
         output["size"] = config.GetProperty("longEdge").GetInt32();
@@ -333,7 +328,7 @@ internal sealed partial class ExportWindow
 
     private static string DraftSummary(JsonElement config, string range)
     {
-        var density = config.GetProperty("poiDensity");
+        var density = config.GetProperty("poiProfile");
         var tier = density.GetProperty("density_enabled").GetBoolean()
             ? PoiProfileEditorPanel.DensityChoices.Single(choice => choice.Value == density.GetProperty("density_tier").GetString()).Label
             : UiLanguage.Text("ThemeUpdate_Off");
@@ -522,8 +517,8 @@ internal sealed partial class ExportWindow
     private void UpdateFormat()
     {
         _autoOpen.Content = UiLanguage.Text(SelectedFormat == "HTML" ? "Preview_Html/Content" : "ExportWindow__autoOpen_4986B00E95");
-        _pngSection.Visibility = ShowsPoiProfile ? Visibility.Visible : Visibility.Collapsed;
-        if (_densitySection is not null) _densitySection.Visibility = _pngSection.Visibility;
+        var png = (string?)_format.SelectedItem == "PNG";
+        _pngSection.Visibility = png && ShowsPoiProfile ? Visibility.Visible : Visibility.Collapsed;
         _extentSection.Visibility = ShowsRange ? Visibility.Visible : Visibility.Collapsed;
         _imageSection!.Visibility = _exportRmp is not null || ShowsOutputField("size") || ShowsOutputField("rotation")
             ? Visibility.Visible : Visibility.Collapsed;
@@ -795,7 +790,7 @@ internal sealed partial class ExportWindow
         RefreshControlStates();
     }
 
-    private bool CanEditExport => !_busy && !_choosing && !_engineFailed && !_savingDensity;
+    private bool CanEditExport => !_busy && !_choosing && !_engineFailed && !_savingPolicy;
 
     private void RefreshExportStart() =>
         _start.IsEnabled = CanEditExport && (!IsGrowthGif || _gifPlayback?.Value is not null);
@@ -810,7 +805,6 @@ internal sealed partial class ExportWindow
         foreach (var control in _editable)
             control.IsEnabled = canEdit && (control != _useActionRegion || _initialRegion is not null);
         _pngSection.IsEnabled = canEdit;
-        if (_densitySection is not null) _densitySection.IsEnabled = canEdit;
         SyncRangeControls();
     }
 
@@ -828,7 +822,7 @@ internal sealed partial class ExportWindow
 
     private async Task StartAsync()
     {
-        if (_busy || _choosing || _savingDensity) return;
+        if (_busy || _choosing || _savingPolicy) return;
         UpdateGameRunningNotice();
         _choosing = true;
         RefreshControlStates();
@@ -842,7 +836,7 @@ internal sealed partial class ExportWindow
     // 冻结当前导出选项并启动所选格式的输出作业。
     private async Task StartExportAsync(string target)
     {
-        if (_busy || _choosing || _savingDensity) return;
+        if (_busy || _choosing || _savingPolicy) return;
         UpdateGameRunningNotice();
         _choosing = true;
         RefreshControlStates();
@@ -860,6 +854,7 @@ internal sealed partial class ExportWindow
             if (!IsGrowthGif && ShowsOutputField("size") && (!double.IsFinite(_size.Value) || _size.Value != Math.Truncate(_size.Value)))
                 throw new ArgumentException(UiLanguage.Text("ExportWindow_StartAsync_71F2754B3A"));
             var format = SelectedFormat;
+            if (format == "PNG" && ShowsPoiProfile) await SavePoiPolicyAsync();
             GrowthPlayback? playback = format == "GIF"
                 ? _gifPlayback!.Value ?? throw new ArgumentException(UiLanguage.Text("Growth_InvalidPlayback"))
                 : null;
@@ -984,14 +979,14 @@ internal sealed partial class ExportWindow
         StartupTrace.Write(failure.Details);
     }
 
-    public void HandleEngineFailure(string message)
+    internal void HandleEngineFailure(TaskError failure)
     {
         _choosing = false;
         _engineFailed = true;
         _latestSuccessfulPng = null;
         _latestResultPath = null;
         SetBusy(false);
-        ShowFailure(TaskError.EngineStopped(message));
+        ShowFailure(failure);
     }
 
     public async Task HandleEventAsync(string name, JsonElement payload)

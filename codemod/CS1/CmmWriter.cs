@@ -55,7 +55,10 @@ namespace CSLModernMap.Exporter
             {
                 JObject members = new JObject();
                 foreach (string name in satelliteLayers.Keys) members[name] = "satellite/" + name + ".png";
-                document["satellite"] = new JObject { { "world_bounds_xz", new JArray(-8640, -8640, 8640, 8640) },
+                JToken tiles = document["extensions"]["map_tile_grid"];
+                double x = (double)tiles["origin"][0], z = (double)tiles["origin"][1], size = (double)tiles["tile_size_m"];
+                JArray bounds = new JArray(x, z, x + (int)tiles["columns"] * size, z + (int)tiles["rows"] * size);
+                document["satellite"] = new JObject { { "world_bounds_xz", bounds },
                     { "output_size", outputSize }, { "layers", members } };
             }
             using (ZipOutputStream archive = new ZipOutputStream(output))

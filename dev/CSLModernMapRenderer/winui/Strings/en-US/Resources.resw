@@ -3428,7 +3428,7 @@ Shaoyao Shaoxian Cao Codex</value>
     <comment>ThemeEditorDialog.Fields.cs:82</comment>
   </data>
   <data name="ThemeEditorDialog_Fields_PageDescription_7245F659EA" xml:space="preserve">
-    <value>Saving preset edits creates a personal theme; saving a personal theme updates it. Export saves a separate YAML file.</value>
+    <value>Theme edits are saved automatically. Editing a built-in preset creates a personal theme. You can export the current theme as YAML.</value>
     <comment>ThemeEditorDialog.Fields.cs:85</comment>
   </data>
   <data name="ThemeEditorDialog_Fields_PageDescription_8714276423" xml:space="preserve">
@@ -4456,7 +4456,9 @@ Do you want to save your current changes?</value></data>
   <data name="Ribbon_IntroLater" xml:space="preserve"><value>Not now</value></data>
   <data name="RmpEditor_showNames" xml:space="preserve"><value>Show station names</value></data>
   <data name="RmpEditor_showDefaultNames" xml:space="preserve"><value>Show default station names</value></data>
-  <data name="BuildingCategory_Help" xml:space="preserve"><value>These settings apply when Category colors is selected. Enable Override color to set a color for all buildings in the category, or disable it to use automatic POI colors.</value></data>
+  <data name="BuildingCategory_Help" xml:space="preserve"><value>Choose Custom category coloring, then turn on Set category color for each category you want to customize.</value></data>
+  <data name="BuildingCategory_Basis" xml:space="preserve"><value>Categories come from the assets and service types exported by the game. Linked sub-buildings inherit the main building’s category.</value></data>
+  <data name="BuildingCategory_Priority" xml:space="preserve"><value>Color priority: custom color → automatic POI color → fallback color.</value></data>
   <data name="Poi_ShowDecorative" xml:space="preserve"><value>Show decorative POIs</value></data>
   <data name="Poi_ShowDecorativeHint" xml:space="preserve"><value>Show icons and names for listed decorations. Buildings and map features remain visible.</value></data>
   <data name="MetroSettings_Reset" xml:space="preserve"><value>Restore defaults</value></data>
@@ -4540,7 +4542,12 @@ Do you want to save your current changes?</value></data>
   <data name="ThemeUpdate_Off" xml:space="preserve"><value>Off</value></data>
   <data name="ThemeUpdate_Custom" xml:space="preserve"><value>Custom settings</value></data>
   <data name="SatelliteGuidance_Title" xml:space="preserve"><value>Satellite map display suggestions</value></data>
-  <data name="SatelliteGuidance_Body" xml:space="preserve"><value>Use the Satellite Warm theme to highlight roads, icons, and text.</value></data>
+  <data name="SatelliteGuidance_Body" xml:space="preserve"><value>Turning on satellite imagery turns off the terrain layer. Use the Satellite Warm theme to highlight roads, icons, and text.</value></data>
+  <data name="SatelliteGuidance_ExitTitle" xml:space="preserve"><value>Turn off satellite imagery?</value></data>
+  <data name="SatelliteGuidance_ExitBody" xml:space="preserve"><value>Restore the layers and theme changed automatically when imagery was turned on? Your manual changes will be kept.</value></data>
+  <data name="SatelliteGuidance_ExitThemeBody" xml:space="preserve"><value>Satellite imagery will turn off and the selected theme will be applied. Restore the layers changed automatically when imagery was turned on? Your manual layer changes will be kept.</value></data>
+  <data name="SatelliteGuidance_RestoreLayers" xml:space="preserve"><value>Restore pre-satellite layers</value></data>
+  <data name="SatelliteGuidance_KeepLayers" xml:space="preserve"><value>Keep current layers</value></data>
   <data name="SatelliteGuidance_Apply" xml:space="preserve"><value>Apply suggested settings</value></data>
   <data name="SatelliteGuidance_Keep" xml:space="preserve"><value>Keep current settings</value></data>
   <data name="SatelliteGuidance_Unavailable" xml:space="preserve"><value>This map has no satellite imagery</value></data>
@@ -4565,8 +4572,10 @@ Do you want to save your current changes?</value></data>
   <data name="PreviewQuality_OutsideMemory" xml:space="preserve"><value>Showing surrounding terrain uses more memory.</value></data>
   <data name="PreviewQuality_OutsideEnable" xml:space="preserve"><value>Enable surrounding terrain</value></data>
   <data name="PreviewQuality_Title" xml:space="preserve">
-    <value>Preview quality</value>
+    <value>Preview settings</value>
   </data>
+  <data name="PreviewQuality_PresetLabel" xml:space="preserve"><value>Quality preset</value></data>
+  <data name="PreviewQuality_Applying" xml:space="preserve"><value>Applying…</value></data>
   <data name="PreviewQuality_Preset" xml:space="preserve">
     <value>Preview quality</value>
   </data>
@@ -4583,7 +4592,7 @@ Do you want to save your current changes?</value></data>
     <value>Custom</value>
   </data>
   <data name="PreviewQuality_Open" xml:space="preserve">
-    <value>Quality settings…</value>
+    <value>Preview settings…</value>
   </data>
   <data name="PreviewQuality_Clarity" xml:space="preserve">
     <value>Sharpness</value>
@@ -4631,7 +4640,7 @@ Do you want to save your current changes?</value></data>
     <value>Compare</value>
   </data>
   <data name="PreviewQuality_Scope" xml:space="preserve">
-    <value>Preview only. Final exports are unaffected.</value>
+    <value>Quality settings apply only to the in-app map preview.</value>
   </data>
   <data name="PreviewQuality_Apply" xml:space="preserve">
     <value>Apply</value>
@@ -4807,7 +4816,7 @@ Do you want to save your current changes?</value></data>
   <data name="ExportChoice_EditHelp" xml:space="preserve"><value>Adjust the map in a draft, then export when ready.</value></data>
   <data name="Workflow_Remember" xml:space="preserve"><value>Remember my choice</value></data>
   <data name="Workflow_Reset" xml:space="preserve"><value>Reset theme editor and export choices</value></data>
-  <data name="Export_DraftSettingsHelp" xml:space="preserve"><value>To adjust the extent, rotation, element size or icon density, open the Draft tab and check the result.</value></data>
+  <data name="Export_DraftSettingsHelp" xml:space="preserve"><value>Adjust the extent, rotation and element size on the draft page.</value></data>
   <data name="Export_GoToDraft" xml:space="preserve"><value>Go to draft</value></data>
   <data name="PreviewQuality_Far" xml:space="preserve"><value>Far</value></data>
   <data name="PreviewQuality_Middle" xml:space="preserve"><value>Mid</value></data>
@@ -4822,6 +4831,78 @@ Do you want to save your current changes?</value></data>
   <data name="OpenRecentExport_NoMaps" xml:space="preserve"><value>No CMM exports found.</value></data>
   <data name="OpenRecentExportHelp.Text" xml:space="preserve"><value>Did the map not open automatically? Return to the game and choose Export and Open again, or select the exported file here.</value></data>
   <data name="OpenRecentExportFile.Content" xml:space="preserve"><value>Select exported file</value></data>
+  <data name="Poi_PlaceDisplay" xml:space="preserve"><value>Place display</value></data>
+  <data name="Poi_TransitMergeDistance" xml:space="preserve"><value>Transit POI merge distance (m)</value></data>
+  <data name="Poi_StationCircleDistance" xml:space="preserve"><value>Station circle merge distance (m)</value></data>
+  <data name="Poi_DistanceFilter" xml:space="preserve"><value>Show one icon for nearby places of the same kind</value></data>
+  <data name="Poi_FilterRadius" xml:space="preserve"><value>Filter radius (m)</value></data>
+  <data name="Poi_PreviewScope" xml:space="preserve"><value>Applies to the interactive preview, compatibility image preview and HTML maps for this view. Set PNG place display in the export window.</value></data>
+  <data name="Poi_PngScope" xml:space="preserve"><value>Used for PNG exports in this view and as the starting settings for new drafts.</value></data>
+  <data name="Poi_DraftScope" xml:space="preserve"><value>Apply to lay out this draft again.</value></data>
+  <data name="Layers_WaitingToRefresh" xml:space="preserve">
+    <value>Waiting to refresh layers</value>
+  </data>
+  <data name="Layers_Refreshing" xml:space="preserve">
+    <value>Refreshing layers</value>
+  </data>
+  <data name="TransitSettings_InvalidRestored" xml:space="preserve">
+    <value>Invalid transit settings kept their previous values: {0}.</value>
+  </data>
+  <data name="TransitSettings_WriteRecovered" xml:space="preserve">
+    <value>Some transit settings could not be submitted. The active settings have been restored.</value>
+  </data>
+  <data name="InspectorObjectHeading.Text" xml:space="preserve"><value>Selected object</value></data>
+  <data name="Inspector_Category" xml:space="preserve"><value>Objects of this type</value></data>
+  <data name="Inspector_NoObject" xml:space="preserve"><value>No object selected</value></data>
+  <data name="Inspector_NoCategory" xml:space="preserve"><value>No category selected</value></data>
+  <data name="Inspector_PersonalTheme" xml:space="preserve"><value>Personal theme</value></data>
+  <data name="Inspector_CityDraft" xml:space="preserve"><value>City draft</value></data>
+  <data name="Inspector_TransitDraft" xml:space="preserve"><value>Transit draft</value></data>
+  <data name="BuildingInspector_CategoryStyle" xml:space="preserve"><value>Current category · {0}</value></data>
+  <data name="BuildingInspector_GlobalStyle" xml:space="preserve"><value>Building style (global)</value></data>
+  <data name="InspectorEmptyHint.Text" xml:space="preserve"><value>Select a building, road, or stop on the map.</value></data>
+  <data name="InspectorOpenThemeLabel.Text" xml:space="preserve"><value>Open theme editor…</value></data>
+  <data name="BuildingInspector_Outline" xml:space="preserve"><value>Building outline (global)</value></data>
+  <data name="BuildingInspector_More" xml:space="preserve"><value>More building settings…</value></data>
+  <data name="ObjectInspector_Style" xml:space="preserve"><value>{0} style</value></data>
+  <data name="ObjectInspector_TrackStyle" xml:space="preserve"><value>{0} track style</value></data>
+  <data name="ObjectInspector_LineStyle" xml:space="preserve"><value>{0} line style</value></data>
+  <data name="ObjectInspector_StationStyle" xml:space="preserve"><value>Transit station style</value></data>
+  <data name="ObjectInspector_MoreRoad" xml:space="preserve"><value>More road settings…</value></data>
+  <data name="ObjectInspector_MoreTrack" xml:space="preserve"><value>More track settings…</value></data>
+  <data name="ObjectInspector_MoreLine" xml:space="preserve"><value>More line settings…</value></data>
+  <data name="ObjectInspector_MoreStation" xml:space="preserve"><value>More station settings…</value></data>
+  <data name="ObjectInspector_MorePoi" xml:space="preserve"><value>More place settings…</value></data>
+  <data name="ObjectInspector_MoreWater" xml:space="preserve"><value>More water settings…</value></data>
+  <data name="ObjectInspector_MoreDistrict" xml:space="preserve"><value>More district settings…</value></data>
+  <data name="ObjectInspector_MoreZone" xml:space="preserve"><value>More functional area settings…</value></data>
+  <data name="ObjectInspector_LineFallbackColor" xml:space="preserve"><value>Fallback line color</value></data>
+  <data name="ObjectInspector_Area" xml:space="preserve"><value>Area</value></data>
+  <data name="ObjectInspector_Shoreline" xml:space="preserve"><value>Shoreline length</value></data>
+  <data name="StartupGame_Title" xml:space="preserve"><value>Recommendation</value></data>
+  <data name="StartupGame_Advice" xml:space="preserve"><value>The game is running. Save your city and close the game before opening the map. Running both apps at once can exhaust memory and cause a crash.</value></data>
+  <data name="StartupGame_Continue" xml:space="preserve"><value>Open anyway</value></data>
+  <data name="StartupGame_Defer" xml:space="preserve"><value>Wait for the game</value></data>
+  <data name="StartupGame_Waiting" xml:space="preserve"><value>Waiting for the game to close. The viewer will continue automatically when you exit the game.</value></data>
+  <data name="StartupGame_OpenNow" xml:space="preserve"><value>Open now</value></data>
+  <data name="StartupGame_Cancel" xml:space="preserve"><value>Cancel</value></data>
+  <data name="MapDisplay_Failed" xml:space="preserve"><value>The map could not load.</value></data>
+  <data name="MapDisplay_OutOfMemory" xml:space="preserve"><value>There was not enough memory to display the map.</value></data>
+  <data name="MapDisplay_MemoryAdvice" xml:space="preserve"><value>The game may still be running, the city save may be large, or your computer may be low on available memory. Save and exit the game, close other apps that use a lot of memory, and try again.</value></data>
+  <data name="ThemeEditor_ApplyCurrent" xml:space="preserve"><value>Apply to current theme</value></data>
+  <data name="ThemeEditor_CreateBeforeApply" xml:space="preserve"><value>Changes to this preset will be saved as a new personal theme.</value></data>
+  <data name="ThemeEditor_CreateAndApply" xml:space="preserve"><value>Create and apply</value></data>
+  <data name="ThemeEditor_InputRestored" xml:space="preserve"><value>Invalid {0}. Restored to {1}.</value></data>
+  <data name="ThemeEditor_InputRestoredPrevious" xml:space="preserve"><value>Invalid input for {0}. Restored the last valid value.</value></data>
+  <data name="About_Version" xml:space="preserve"><value>Version {0}</value></data>
+  <data name="About_BuildDate" xml:space="preserve"><value>Built {0:g}</value></data>
+  <data name="About_BuildUnavailable" xml:space="preserve"><value>Build time unavailable</value></data>
+  <data name="About_Description" xml:space="preserve"><value>View city maps from Cities: Skylines and Cities: Skylines II and export PNG images, HTML maps, and transit diagrams.</value></data>
+  <data name="About_Credits" xml:space="preserve"><value>Created by Liuiuera and project contributors</value></data>
+  <data name="About_License" xml:space="preserve"><value>Open-source license · GPL-3.0-only</value></data>
+  <data name="About_CheckUpdates" xml:space="preserve"><value>Check for updates</value></data>
+  <data name="About_UpdateHelp" xml:space="preserve"><value>Check the mod page for your game. After updating the mod, select Install / Update Viewer in-game.</value></data>
+  <data name="About_ReleaseNotes" xml:space="preserve"><value>Release notes</value></data>
   <data name="Growth_Title" xml:space="preserve"><value>City growth</value></data>
   <data name="Growth_Export" xml:space="preserve"><value>Export this stage</value></data>
   <data name="Growth_Present" xml:space="preserve"><value>Present day</value></data>

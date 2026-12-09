@@ -2,9 +2,16 @@
 using System.Text.Json;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls.Primitives;
+using Microsoft.UI.Xaml.Media;
 
 namespace CSLModernMapWinUI;
+
+internal sealed record PreviewSettingsPage(string Title, Symbol Icon, StackPanel Body)
+{
+    public override string ToString() => Title;
+}
 
 public sealed partial class MainWindow
 {
@@ -15,8 +22,7 @@ public sealed partial class MainWindow
     private string? _previewQualityRequestId;
     private TaskCompletionSource<JsonElement>? _previewQualityCompletion;
     private bool _outsideNoticeDismissed, _changingOutsideTerrain;
-    private CheckBox? _outsideTerrainChoice;
-    private bool _outsideChoiceBaseline;
+    private Action<bool, bool, bool>? _updateTerrainSetting;
 
     private bool OutsideTerrainAvailable => !_loadingDocument && !_engineUnavailable &&
         _snapshot.ValueKind == JsonValueKind.Object &&
@@ -31,18 +37,17 @@ public sealed partial class MainWindow
         var canChange = !_engineBusy && !_mapTask.Active && !_previewStarting && !_changingOutsideTerrain && !_applyingPreviewQuality;
         OutsideTerrainNotice.IsOpen = available && !enabled && !_outsideNoticeDismissed;
         EnableOutsideTerrain.IsEnabled = canChange;
-        if (_outsideTerrainChoice is { } choice)
-        {
-            choice.Visibility = available ? Visibility.Visible : Visibility.Collapsed;
-            choice.IsEnabled = canChange;
-            if (_outsideChoiceBaseline != enabled)
-                choice.IsChecked = _outsideChoiceBaseline = enabled;
-        }
+        _updateTerrainSetting?.Invoke(available, enabled, canChange);
     }
 
     private async Task ApplyOutsideTerrainAsync(bool enabled)
     {
-        if (!OutsideTerrainAvailable || enabled == OutsideTerrainEnabled) return;
+        if (await SetOutsideTerrainAsync(enabled)) await RefreshLivePreviewAsync();
+    }
+
+    private async Task<bool> SetOutsideTerrainAsync(bool enabled)
+    {
+        if (!OutsideTerrainAvailable || enabled == OutsideTerrainEnabled) return false;
         if (_engineBusy || _mapTask.Active || _previewStarting || _changingOutsideTerrain)
             throw new InvalidOperationException(QualityText("Busy"));
         var generation = _documentGeneration;
@@ -51,35 +56,35 @@ public sealed partial class MainWindow
         try
         {
             await _engine.RequestAsync("setPreviewOutsideTerrain", new { documentEpoch = _engineDocumentEpoch, enabled });
-            if (generation != _documentGeneration) return;
+            if (generation != _documentGeneration) return false;
             await RefreshSnapshotAsync();
-            if (generation == _documentGeneration) await RefreshLivePreviewAsync();
+            return generation == _documentGeneration;
         }
         finally { _changingOutsideTerrain = false; RefreshOutsideTerrainControls(); }
     }
 
     private static string QualityText(string key) => UiLanguage.Text("PreviewQuality_" + key);
+
     private StackPanel CreatePreviewQualitySection()
     {
         var panel = new StackPanel { Spacing = 10 };
-        _previewQualityPreset = new ComboBox
+        var presetPicker = _previewQualityPreset = new ComboBox
         {
             Header = QualityText("Preset"), HorizontalAlignment = HorizontalAlignment.Stretch,
             Name = "PreviewQualityPreset",
         };
         foreach (var key in new[] { "Smooth", "Standard", "Fine", "Custom" })
-            _previewQualityPreset.Items.Add(new ComboBoxItem { Content = QualityText(key), Tag = key, IsEnabled = key != "Custom" });
-        _previewQualityPreset.SelectionChanged += async (_, _) =>
+            presetPicker.Items.Add(new ComboBoxItem { Content = QualityText(key), Tag = key, IsEnabled = key != "Custom" });
+        presetPicker.SelectionChanged += async (_, _) =>
         {
-            if (_syncingPreviewQuality || _previewQualityPreset.SelectedItem is not ComboBoxItem { Tag: string preset } || preset == "Custom") return;
+            if (_syncingPreviewQuality || presetPicker.SelectedItem is not ComboBoxItem { Tag: string preset } || preset == "Custom") return;
             try { await ApplyPreviewQualityAsync(_previewQuality.WithPreset(preset)); }
             catch (Exception error) { SetError(error); }
             finally { RefreshPreviewQualitySection(); }
         };
-        panel.Children.Add(_previewQualityPreset);
+        panel.Children.Add(presetPicker);
         panel.Children.Add(OverviewCommand("settings.preview", QualityText("Open")));
-        panel.Children.Add(new TextBlock { Text = QualityText("Scope"), TextWrapping = TextWrapping.Wrap });
-        RefreshPreviewQualitySection();
+        panel.Children.Add(ExportDesign.Description(QualityText("Scope")));
         return panel;
     }
 
@@ -92,7 +97,8 @@ public sealed partial class MainWindow
         {
             _previewQualityPreset.SelectedItem = _previewQualityPreset.Items.Cast<ComboBoxItem>()
                 .Single(item => (string)item.Tag == _previewQuality.Preset);
-            _previewQualityPreset.IsEnabled = !_applyingPreviewQuality && !_previewStarting && !_mapTask.Active && !_engineBusy;
+            _previewQualityPreset.IsEnabled = _previewSettingsWindow is null &&
+                !_applyingPreviewQuality && !_previewStarting && !_mapTask.Active && !_engineBusy;
         }
         finally { _syncingPreviewQuality = false; }
     }
@@ -115,6 +121,7 @@ public sealed partial class MainWindow
                 var result = await _previewQualityCompletion.Task.WaitAsync(TimeSpan.FromSeconds(30));
                 if (result.GetProperty("outcome").GetString() != "applied")
                     throw new InvalidOperationException(result.GetProperty("message").GetString());
+                next = next.Applied(result);
             }
             // Keep the displayed state accurate even if saving the preference fails.
             _previewQuality = next;
@@ -135,62 +142,59 @@ public sealed partial class MainWindow
         try
         {
             var generation = _documentGeneration;
-            var sampleServer = await _engine.RequestAsync("startPreview");
-            if (_closing || generation != _documentGeneration) return;
+            var context = _context;
+            var artwork = _cityArtwork;
+            bool Current() => !_closing && generation == _documentGeneration && context == _context && artwork == _cityArtwork;
+            var view = context == "transit" ? "transit" : "normal";
+            var epoch = _engineDocumentEpoch;
+            var policy = _context != "metro" && !_cityArtwork
+                ? await _engine.RequestAsync("getPoiPolicy", new { side = "preview", view, documentEpoch = epoch })
+                : default;
+            if (!Current()) return;
             var window = _previewSettingsWindow = new EditorWindow(QualityText("Title"), "adjustments", 860, 760, translucent: true, owner: this);
-            var draft = _previewQuality;
+            var acceptedQuality = _previewQuality;
+            var draft = acceptedQuality;
             var syncing = false;
+            var applying = false;
             Action? refreshSamples = null;
-            var presetButtons = new Dictionary<string, ToggleButton>();
-            var status = new TextBlock { TextWrapping = TextWrapping.Wrap, Name = "PreviewQualityStatus" };
-            var body = new StackPanel { Spacing = 16 };
-            body.Children.Add(new InfoBar { IsOpen = true, IsClosable = false, Severity = InfoBarSeverity.Informational,
-                Title = QualityText("Scope"), Message = QualityText("ExportHint"), Name = "PreviewQualityExportNotice" });
-            var presets = new Grid { ColumnSpacing = 8 };
-            foreach (var key in new[] { "Smooth", "Standard", "Fine" })
-            {
-                presets.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-                var button = new ToggleButton { Content = QualityText(key), HorizontalAlignment = HorizontalAlignment.Stretch,
-                    Name = "PreviewQuality" + key };
-                Grid.SetColumn(button, presetButtons.Count);
-                presets.Children.Add(button); presetButtons[key] = button;
-            }
-            body.Children.Add(presets);
+            Action? refreshActions = null;
+            var status = new TextBlock { TextWrapping = TextWrapping.Wrap, Name = "PreviewQualityStatus", VerticalAlignment = VerticalAlignment.Center };
+            AutomationProperties.SetLiveSetting(status, Microsoft.UI.Xaml.Automation.Peers.AutomationLiveSetting.Polite);
+            var qualityPage = ExportDesign.Group(QualityText("Preset"));
+            qualityPage.Children.Add(ExportDesign.Description(QualityText("Scope") + " " + QualityText("ExportHint")));
 
             ComboBox Choice(string name, params (string Key, object Value)[] choices)
             {
-                var combo = new ComboBox { Header = QualityText(name), Name = "PreviewQuality" + name,
-                    HorizontalAlignment = HorizontalAlignment.Stretch };
-                foreach (var (key, value) in choices) combo.Items.Add(new ComboBoxItem { Content = QualityText(key), Tag = value });
+                var combo = new ComboBox { Name = "PreviewQuality" + name, MinWidth = 112 };
+                foreach (var (key, value) in choices)
+                    combo.Items.Add(new ComboBoxItem { Content = QualityText(key), Tag = value, IsEnabled = key != "Custom" });
                 return combo;
             }
+            var preset = Choice("DraftPreset", ("Smooth", "Smooth"), ("Standard", "Standard"), ("Fine", "Fine"), ("Custom", "Custom"));
+            qualityPage.Children.Add(ExportDesign.SettingsCard(QualityText("PresetLabel"), preset, icon: Symbol.Setting));
             var clarity = Choice("Clarity", ("Scale75", .75), ("Scale100", 1d), ("Scale125", 1.25));
             var lines = Choice("Lines", ("LinesStandard", "standard"), ("LinesFine", "fine"));
             var polygons = Choice("Polygons", ("PolygonsStandard", "standard"), ("PolygonsFine", "fine"));
-            var fields = new StackPanel { Spacing = 10 };
-            foreach (var (control, help) in new[] { (clarity, "ClarityHelp"), (lines, "LinesHelp"), (polygons, "PolygonsHelp") })
+            foreach (var (name, control, icon) in new[] { ("Clarity", clarity, Symbol.View),
+                         ("Lines", lines, Symbol.Street), ("Polygons", polygons, Symbol.Home) })
+                qualityPage.Children.Add(ExportDesign.SettingsCard(QualityText(name), control, QualityText(name + "Help"), icon));
+            var outside = AppearanceControls.Toggle(null, OutsideTerrainEnabled);
+            outside.Name = "PreviewQualityOutsideTerrain";
+            var acceptedTerrain = outside.IsOn;
+            var outsideRow = ExportDesign.SettingsCard(QualityText("OutsideLabel"), outside, QualityText("OutsideMemory"), Symbol.Map);
+            outsideRow.Name = "PreviewQualityTerrainRow";
+            qualityPage.Children.Add(outsideRow);
+            _updateTerrainSetting = (available, enabled, canChange) =>
             {
-                var field = new StackPanel { Spacing = 4 };
-                field.Children.Add(control);
-                field.Children.Add(new TextBlock { Text = QualityText(help), TextWrapping = TextWrapping.Wrap,
-                    FontSize = 12, Opacity = 0.75 });
-                fields.Children.Add(field);
-            }
-            var details = new Expander { Header = QualityText("Details"), Content = fields,
-                HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch };
-            body.Children.Add(details);
-            var outsideLabel = new StackPanel { Spacing = 4 };
-            outsideLabel.Children.Add(new TextBlock { Text = QualityText("OutsideLabel"), TextWrapping = TextWrapping.Wrap });
-            outsideLabel.Children.Add(new TextBlock { Text = QualityText("OutsideMemory"), FontSize = 12,
-                Opacity = 0.75, TextWrapping = TextWrapping.Wrap });
-            var outside = _outsideTerrainChoice = new CheckBox { Name = "PreviewQualityOutsideTerrain",
-                Content = outsideLabel, IsChecked = _outsideChoiceBaseline = OutsideTerrainEnabled };
-            fields.Children.Add(outside);
-            RefreshOutsideTerrainControls();
-            var section = ExportDesign.Group(QualityText("Distance"));
-            var guidance = ExportDesign.Text(QualityText("DistanceGuide"));
-            ExportDesign.Secondary(guidance);
-            section.Children.Add(guidance);
+                outsideRow.Visibility = available ? Visibility.Visible : Visibility.Collapsed;
+                outside.IsEnabled = canChange;
+                if (acceptedTerrain != enabled) outside.IsOn = acceptedTerrain = enabled;
+                refreshActions?.Invoke();
+            };
+            RefreshPreviewQualitySection();
+
+            var distancePage = ExportDesign.Group(QualityText("Distance"));
+            distancePage.Children.Add(ExportDesign.Description(QualityText("DistanceGuide")));
             var distance = new Grid { ColumnSpacing = 6, RowSpacing = 6 };
             foreach (var weight in new[] { 1.2, 1, 1.2, 1 })
                 distance.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(weight, GridUnitType.Star) });
@@ -233,13 +237,8 @@ public sealed partial class MainWindow
             ScaleRow("TextPercent", 1, .5, () => draft.TextPercent, value => draft = draft with { TextPercent = value });
             ScaleRow("LinePercent", 2, .75, () => draft.LinePercent, value => draft = draft with { LinePercent = value });
             ScaleRow("IconPercent", 3, .5, () => draft.IconPercent, value => draft = draft with { IconPercent = value });
-            section.Children.Add(distance);
-            var caps = ExportDesign.Text(QualityText("DistanceHelp"));
-            ExportDesign.Secondary(caps);
-            section.Children.Add(caps);
-            var distanceCard = ExportDesign.Card(section);
-            distanceCard.Name = "PreviewQualityDistance";
-            body.Children.Add(distanceCard);
+            distancePage.Children.Add(ExportDesign.Card(distance));
+            distancePage.Children.Add(ExportDesign.Description(QualityText("DistanceHelp")));
             void Select(ComboBox combo, object value) => combo.SelectedItem = combo.Items.Cast<ComboBoxItem>().Single(item => item.Tag.Equals(value));
             void Sync()
             {
@@ -248,7 +247,8 @@ public sealed partial class MainWindow
                 {
                     Select(clarity, draft.PixelScale); Select(lines, draft.LineDetail); Select(polygons, draft.PolygonDetail);
                     refreshScale?.Invoke();
-                    foreach (var (key, button) in presetButtons) button.IsChecked = key == draft.Preset;
+                    Select(preset, draft.Preset);
+                    DraftChanged();
                     refreshSamples?.Invoke();
                 }
                 finally { syncing = false; }
@@ -261,56 +261,215 @@ public sealed partial class MainWindow
                 Sync();
             }
             clarity.SelectionChanged += Changed; lines.SelectionChanged += Changed; polygons.SelectionChanged += Changed;
-            foreach (var (key, button) in presetButtons)
-                button.Click += (_, _) => { draft = draft.WithPreset(key); Sync(); };
-            Sync();
+            preset.SelectionChanged += (_, _) =>
+            {
+                if (syncing || preset.SelectedItem is not ComboBoxItem { Tag: string key } || key == "Custom") return;
+                draft = draft.WithPreset(key);
+                Sync();
+            };
 
-            var samples = new StackPanel { Spacing = 10 };
-            samples.Children.Add(new TextBlock { Text = QualityText("Samples"), FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
-            using var demo = new PreviewQualityDemo(new Uri(sampleServer.GetProperty("viewerUrl").GetString()!),
-                Path.Combine(Path.GetDirectoryName(_ribbonLayoutDirectory)!, "WebView2-WinUI"));
-            samples.Children.Add(demo);
-            void UpdateSamples()
+            var samples = new StackPanel { Visibility = Visibility.Collapsed };
+            var compare = new ToggleButton { Name = "PreviewQualitySamples", Content = QualityText("Samples") };
+            qualityPage.Children.Add(compare);
+            qualityPage.Children.Add(samples);
+            PreviewQualityDemo? demo = null;
+            compare.Unchecked += (_, _) => samples.Visibility = Visibility.Collapsed;
+            compare.Checked += async (_, _) =>
             {
-                demo.Update(draft, QualityText("Standard"), QualityText("Current"), window.Root.ActualTheme);
-            }
-            refreshSamples = UpdateSamples;
-            UpdateSamples();
-            window.Root.ActualThemeChanged += (_, _) => UpdateSamples();
-            body.Children.Add(samples);
-            body.Children.Add(status);
-            var scroll = new ScrollViewer { Content = body, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
-            window.SetBody(scroll);
-            window.ActionsRightAligned = true;
-            window.AddAction(UiLanguage.Text("MainWindow_PreviewSettings_ShowPreviewSettingsAsync_BA2E93E730"), () =>
-            { draft = new(); outside.IsChecked = false; Sync(); return Task.CompletedTask; });
-            window.AddAction(UiLanguage.Text("MainWindow_PreviewSettings_ShowPreviewSettingsAsync_2CD0F3BE87"), () => window.RequestCloseAsync());
-            var applying = false;
-            window.CanCloseAsync = () => Task.FromResult(!applying);
-            var apply = window.AddAction(QualityText("Apply"), async () =>
-            {
-                if (_closing || generation != _documentGeneration) { status.Text = UiLanguage.Text("MainWindow_PreviewSettings_ShowPreviewSettingsAsync_8B710BEF56"); return; }
-                applying = true; scroll.IsEnabled = false;
-                foreach (var action in window.Actions.Children.OfType<Control>()) action.IsEnabled = false;
+                samples.Visibility = Visibility.Visible;
+                if (demo is not null) return;
+                compare.IsEnabled = false;
                 try
                 {
-                    await ApplyPreviewQualityAsync(draft);
-                    if (generation == _documentGeneration && outside.Visibility == Visibility.Visible)
-                        await ApplyOutsideTerrainAsync(outside.IsChecked == true);
+                    var server = await _engine.RequestAsync("startPreview");
+                    if (_previewSettingsWindow != window) return;
+                    demo = new PreviewQualityDemo(new Uri(server.GetProperty("viewerUrl").GetString()!),
+                        Path.Combine(Path.GetDirectoryName(_ribbonLayoutDirectory)!, "WebView2-WinUI"));
+                    samples.Children.Add(demo);
+                    refreshSamples = () => demo.Update(draft, QualityText("Standard"), QualityText("Current"), window.Root.ActualTheme);
+                    refreshSamples();
+                    window.Root.ActualThemeChanged += (_, _) => refreshSamples();
+                }
+                catch (Exception error)
+                {
+                    if (_previewSettingsWindow != window) return;
+                    status.Text = error.Message;
+                    compare.IsChecked = false;
+                }
+                finally { compare.IsEnabled = true; }
+            };
+
+            var pages = new List<PreviewSettingsPage>
+            {
+                new(QualityText("Preset"), Symbol.View, qualityPage),
+                new(QualityText("Distance"), Symbol.Zoom, distancePage)
+            };
+            PoiProfileEditorPanel? places = null;
+            if (policy.ValueKind == JsonValueKind.Object)
+            {
+                var page = ExportDesign.Group(UiLanguage.Text("Poi_PlaceDisplay"));
+                page.Children.Add(ExportDesign.Description(UiLanguage.Text("Poi_PreviewScope")));
+                places = new PoiProfileEditorPanel(false, policy.GetProperty("profile"));
+                page.Children.Add(places.Content);
+                pages.Add(new(UiLanguage.Text("Poi_PlaceDisplay"), Symbol.MapPin, page));
+            }
+            var workspace = new ContentControl { Content = CreatePreviewSettingsPages(window, pages),
+                HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Stretch };
+            var body = new Grid { RowSpacing = 8 };
+            body.RowDefinitions.Add(new RowDefinition());
+            body.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            body.Children.Add(workspace);
+            var feedback = new Grid { ColumnSpacing = 8 };
+            feedback.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            feedback.ColumnDefinitions.Add(new ColumnDefinition());
+            var progress = new ProgressRing { Width = 20, Height = 20, Visibility = Visibility.Collapsed, IsActive = false };
+            AutomationProperties.SetName(progress, QualityText("Applying"));
+            feedback.Children.Add(progress);
+            Grid.SetColumn(status, 1); feedback.Children.Add(status);
+            Grid.SetRow(feedback, 1); body.Children.Add(feedback);
+            window.SetBody(body);
+            window.ActionsRightAligned = true;
+            var reset = window.AddAction(UiLanguage.Text("MainWindow_PreviewSettings_ShowPreviewSettingsAsync_BA2E93E730"), () =>
+            {
+                places?.Load(policy.GetProperty("defaults"), accepted: false);
+                draft = new(); outside.IsOn = false; Sync();
+                return Task.CompletedTask;
+            });
+            reset.Name = "PreviewSettingsReset";
+            var cancel = window.AddAction(UiLanguage.Text("MainWindow_PreviewSettings_ShowPreviewSettingsAsync_2CD0F3BE87"), () => window.RequestCloseAsync());
+            window.CanCloseAsync = () => Task.FromResult(!applying);
+            TextBox? edit = null;
+            NumberBox? number = null;
+            var apply = window.AddAction(QualityText("Apply"), ApplyAsync, manageEnabled: false);
+            apply.Name = "PreviewQualityApply";
+            apply.Style = (Style)Application.Current.Resources["AccentButtonStyle"];
+
+            // NumberBox commits on focus loss. Enable Apply while a new value is still being typed.
+            void EditChanged(object sender, TextChangedEventArgs args) => DraftChanged();
+            workspace.GotFocus += (_, args) =>
+            {
+                if (edit is not null) edit.TextChanged -= EditChanged;
+                edit = args.OriginalSource as TextBox;
+                number = null;
+                for (DependencyObject? parent = edit; parent is not null; parent = VisualTreeHelper.GetParent(parent))
+                    if (parent is NumberBox box) { number = box; break; }
+                if (edit is not null && number is not null) edit.TextChanged += EditChanged;
+            };
+            bool IsDirty() => draft != acceptedQuality || places?.IsDirty == true ||
+                (outsideRow.Visibility == Visibility.Visible && outside.IsOn != acceptedTerrain) ||
+                (number is not null && edit?.FocusState != FocusState.Unfocused &&
+                    double.TryParse(edit?.Text, out var typed) && typed != number.Value);
+            void RefreshActions() => apply.IsEnabled = !applying && IsDirty();
+            void DraftChanged()
+            {
+                if (!applying) status.Text = "";
+                refreshActions?.Invoke();
+            }
+            refreshActions = RefreshActions;
+            if (places is not null) places.Changed += DraftChanged;
+            outside.Toggled += (_, _) => DraftChanged();
+            Sync();
+
+            async Task ApplyAsync()
+            {
+                if (!Current()) { status.Text = UiLanguage.Text("MainWindow_PreviewSettings_ShowPreviewSettingsAsync_8B710BEF56"); return; }
+                window.CommitFocusedInput();
+                applying = true;
+                workspace.IsEnabled = reset.IsEnabled = cancel.IsEnabled = false;
+                refreshActions?.Invoke();
+                progress.IsActive = true;
+                progress.Visibility = Visibility.Visible;
+                status.Text = QualityText("Applying");
+                try
+                {
+                    var changes = places?.Changes();
+                    if (draft != acceptedQuality)
+                    {
+                        await ApplyPreviewQualityAsync(draft);
+                        acceptedQuality = draft = _previewQuality;
+                        Sync();
+                    }
+                    if (!Current()) return;
+                    var refreshPreview = false;
+                    try
+                    {
+                        if (outsideRow.Visibility == Visibility.Visible)
+                            refreshPreview = await SetOutsideTerrainAsync(outside.IsOn);
+                        if (!Current()) return;
+                        if (changes is { Count: > 0 })
+                        {
+                            var updated = await _engine.RequestAsync("setPoiPolicy", new { side = "preview", view, documentEpoch = epoch, changes });
+                            refreshPreview = true;
+                            places!.Load(updated.GetProperty("profile"));
+                        }
+                    }
+                    finally
+                    {
+                        if (refreshPreview && Current()) await RefreshLivePreviewAsync();
+                    }
                     status.Text = QualityText(_viewerReady ? "Applied" : "Saved");
                 }
                 catch (Exception error) { status.Text = error.Message; SetError(error); }
                 finally
                 {
-                    applying = false; scroll.IsEnabled = true;
-                    foreach (var action in window.Actions.Children.OfType<Control>()) action.IsEnabled = true;
+                    applying = false;
+                    progress.IsActive = false;
+                    progress.Visibility = Visibility.Collapsed;
+                    workspace.IsEnabled = reset.IsEnabled = cancel.IsEnabled = true;
+                    refreshActions?.Invoke();
                 }
-            });
-            apply.Name = "PreviewQualityApply";
-            apply.Style = (Style)Application.Current.Resources["AccentButtonStyle"];
+            }
             try { await window.ShowAsync(); }
-            finally { _outsideTerrainChoice = null; if (_previewSettingsWindow == window) _previewSettingsWindow = null; }
+            finally
+            {
+                demo?.Dispose();
+                _updateTerrainSetting = null;
+                _previewSettingsWindow = null;
+                RefreshPreviewQualitySection();
+            }
         }
         finally { _openingEditors.Remove("preview-settings"); }
+    }
+
+    private Grid CreatePreviewSettingsPages(EditorWindow window, List<PreviewSettingsPage> pages)
+    {
+        var template = (DataTemplate)Root.Resources["PreviewSettingsPageTemplate"];
+        var navigation = new ListView { Name = "PreviewSettingsNavigation", ItemsSource = pages, ItemTemplate = template,
+            SelectionMode = ListViewSelectionMode.Single };
+        var compact = new ComboBox { Name = "PreviewSettingsCompactNavigation", ItemsSource = pages, ItemTemplate = template,
+            HorizontalAlignment = HorizontalAlignment.Stretch, Margin = new Thickness(0, 0, 0, 8) };
+        var label = UiLanguage.Text("MainWindow_MapSettings_ShowMapPoiSettingsAsync_4D8D19C70F");
+        AutomationProperties.SetName(navigation, label);
+        AutomationProperties.SetName(compact, label);
+        var scroll = new ScrollViewer { HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+        var workspace = new Grid();
+        workspace.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        workspace.ColumnDefinitions.Add(new ColumnDefinition());
+        workspace.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        workspace.RowDefinitions.Add(new RowDefinition());
+        Grid.SetColumnSpan(compact, 2); workspace.Children.Add(compact);
+        Grid.SetRow(navigation, 1); workspace.Children.Add(navigation);
+        Grid.SetRow(scroll, 1); Grid.SetColumn(scroll, 1); workspace.Children.Add(scroll);
+        void Select(int index)
+        {
+            if (index < 0 || ReferenceEquals(scroll.Content, pages[index].Body)) return;
+            scroll.Content = pages[index].Body;
+            navigation.SelectedIndex = compact.SelectedIndex = index;
+            scroll.ChangeView(null, 0, null, true);
+        }
+        navigation.SelectionChanged += (_, _) => Select(navigation.SelectedIndex);
+        compact.SelectionChanged += (_, _) => Select(compact.SelectedIndex);
+        navigation.Width = 172;
+        void Arrange()
+        {
+            var wide = window.Root.ActualWidth >= 720;
+            navigation.Visibility = wide ? Visibility.Visible : Visibility.Collapsed;
+            compact.Visibility = wide ? Visibility.Collapsed : Visibility.Visible;
+            workspace.ColumnSpacing = wide ? 16 : 0;
+        }
+        window.Root.SizeChanged += (_, _) => Arrange();
+        Arrange();
+        Select(0);
+        return workspace;
     }
 }

@@ -13,8 +13,6 @@ from PIL import Image, ImageDraw
 
 from ..built_area import (
     DEFAULT_EXCLUDE_SERVICES,
-    WORLD_MIN,
-    WORLD_SIZE,
     _build_mask,
 )
 from ..cmm.model import MapDocument
@@ -24,6 +22,7 @@ from ..cmm.surface_model import (
     SurfaceModel,
     WorldTransform,
 )
+from ..map_extent import hundred_tiles_bounds, layer_grid_bounds
 from ..ground_model import _chamfer_distance
 from .surface_cache import SurfaceCache
 
@@ -79,6 +78,7 @@ def document_surface_fingerprint(document: MapDocument) -> str:
     digest.update(document.schema_version.encode("utf-8"))
     digest.update(str(document.metadata.origin.source_name).encode("utf-8"))
     digest.update(str(document.metadata.exported_at).encode("utf-8"))
+    digest.update(np.asarray(layer_grid_bounds(document), dtype="<f8").tobytes())
     _update_array(digest, document.terrain.water_depth.values)
     for building in document.buildings:
         digest.update(str(building.id).encode("ascii"))
@@ -132,6 +132,9 @@ def _resample_scalar(document: MapDocument, transform: WorldTransform) -> np.nda
     z = transform.origin_z + (np.arange(transform.rows) + 0.5) * transform.cell_meters
     sx = (x - grid.origin.x) / grid.cell
     sz = (z - grid.origin.z) / grid.cell
+    if hundred_tiles_bounds(document) is not None:
+        sx -= 0.5
+        sz -= 0.5
     x0 = np.clip(np.floor(sx).astype(np.int32), 0, source.shape[1] - 1)
     z0 = np.clip(np.floor(sz).astype(np.int32), 0, source.shape[0] - 1)
     x1 = np.minimum(x0 + 1, source.shape[1] - 1)
@@ -150,7 +153,7 @@ def _building_fields(document: MapDocument, transform: WorldTransform,
                      options: SurfaceCompileOptions) -> tuple[np.ndarray, np.ndarray]:
     got = _build_mask(
         document, transform.cell_meters, options.exclude_services,
-        WORLD_MIN, WORLD_MIN, WORLD_MIN + WORLD_SIZE, WORLD_MIN + WORLD_SIZE,
+        *transform.bounds,
     )
     occupancy = np.zeros((transform.rows, transform.cols), dtype=np.uint8)
     if got is not None:
@@ -252,9 +255,10 @@ class SurfaceCompiler:
         cached = self.cache.get(key) if self.cache is not None else None
         if cached is not None:
             return cached
-        side = int(round(WORLD_SIZE / options.cell_meters))
-        transform = WorldTransform(
-            WORLD_MIN, WORLD_MIN, options.cell_meters, side, side)
+        x, z, east, north = layer_grid_bounds(document)
+        transform = WorldTransform(x, z, options.cell_meters,
+                                   round((north - z) / options.cell_meters),
+                                   round((east - x) / options.cell_meters))
         water = _resample_scalar(document, transform) if options.include_water else None
         occupancy = distance = None
         if options.include_buildings:

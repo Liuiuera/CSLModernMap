@@ -366,6 +366,14 @@ class MapDocumentView:
     def segment(self, seg_id: int):
         return self._segment_by_id.get(int(seg_id))
 
+    @property
+    def expanded_city_bounds(self):
+        from ..map_extent import hundred_tiles_bounds
+        from ..export_region import document_bounds
+        if hundred_tiles_bounds(self._document) is not None:
+            return document_bounds(self._document)
+        return None
+
     def bounds_2d(self) -> tuple[float, float, float, float]:
         return MapData.bounds_2d(self)
 

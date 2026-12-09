@@ -5,12 +5,13 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Automation;
+using Windows.Globalization.NumberFormatting;
 
 namespace CSLModernMapWinUI;
 
 internal static class AppearanceControls
 {
-    internal static ToggleSwitch Toggle(string title, bool isOn = false) => new()
+    internal static ToggleSwitch Toggle(string? title, bool isOn = false) => new()
     {
         Header = title, IsOn = isOn,
         OnContent = UiLanguage.Text("AppearanceControls_Toggle_On"),
@@ -121,23 +122,35 @@ internal static class AppearanceControls
             Minimum = low * displayMultiplier, Maximum = high * displayMultiplier, SmallChange = .1,
             ValidationMode = NumberBoxValidationMode.Disabled,
             SpinButtonPlacementMode = NumberBoxSpinButtonPlacementMode.Compact };
-        double Read()
-        {
-            if (!double.TryParse(number.Text, out var entered) || !double.IsFinite(entered))
-                throw new InvalidOperationException(UiLanguage.Text("Pixel_InvalidScale"));
-            var result = entered / displayMultiplier;
-            if (result < low || result > high)
-                throw new InvalidOperationException(UiLanguage.Format("AppearanceControls_Number_0BB1EFDA65", title, low, high));
-            return result;
-        }
+        TextBox? input = null;
+        number.Loaded += (_, _) => input = FindNumberInput(number);
         number.ValueChanged += (_, _) => {
             var next = number.Value / displayMultiplier;
             if (double.IsFinite(next) && next >= low && next <= high) changed(JsonValue.Create(next)!);
         };
-        checks.Add(() => changed(JsonValue.Create(Read())!));
+        checks.Add(() =>
+        {
+            var entered = number.Value;
+            // 未打开的设置页没有输入框；已打开的输入框可保留尚未提交的无效文本。
+            if (input?.Text is { } text && text != number.Text)
+                entered = ((INumberParser)number.NumberFormatter).ParseDouble(text.Trim()) ?? double.NaN;
+            var result = entered / displayMultiplier;
+            if (!double.IsFinite(result) || result < low || result > high)
+                throw new InvalidOperationException(UiLanguage.Format("AppearanceControls_Number_0BB1EFDA65", title, low, high));
+            changed(result == initial ? value.DeepClone() : JsonValue.Create(result)!);
+        });
         return number;
     }
 
+    private static TextBox? FindNumberInput(DependencyObject root)
+    {
+        if (root is TextBox { Name: "InputBox" } input) return input;
+        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
+        {
+            if (FindNumberInput(VisualTreeHelper.GetChild(root, i)) is { } child) return child;
+        }
+        return null;
+    }
 }
 
 internal sealed class AppearanceFieldGrid : Grid

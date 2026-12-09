@@ -53,7 +53,7 @@ namespace CSLModernMap.Exporter
                 new[] { "FARMING", "FORESTRY", "ORE", "OIL", "HIGH_DENSITY", "RESIDENTIAL", "COMMERCIAL", "INDUSTRIAL", "OFFICE", "CAMPUS", "AIRPORT", "INDUSTRY", "ZOO", "AMUSEMENT", "NATURE_RESERVE", "PARK" },
                 new[] { "farm", "forest", "ore", "oil", "highdensity|high density", "residential", "commercial", "industrial", "office|hightech|financial", "campus|university|liberalarts|tradeschool", "airport", "industry", "zoo", "amusement", "nature|reserve", "park|generic" });
         }
-        private static JObject Grid(byte[] data)
+        private static JObject Grid(byte[] data, XMLMapTileGrid tiles)
         {
             string encoded = null;
             if (data != null)
@@ -63,8 +63,9 @@ namespace CSLModernMap.Exporter
                     { compressor.IsStreamOwner = false; compressor.Write(data, 0, data.Length); compressor.Finish(); }
                     encoded = Convert.ToBase64String(buffer.ToArray());
                 }
-            return new JObject { { "rows", 1081 }, { "cols", 1081 }, { "origin", new JArray(-8640, -8640) },
-                { "cell", 17280.0 / 1081 }, { "axis", "rows=north;columns=east" },
+            return new JObject { { "rows", tiles.TerrainResolution }, { "cols", tiles.TerrainResolution },
+                { "origin", new JArray(tiles.TerrainOriginX, tiles.TerrainOriginZ) },
+                { "cell", tiles.TerrainCell }, { "axis", "rows=north;columns=east" },
                 { "encoding", encoded == null ? null : "base64+zlib+float32-row-major" }, { "data", encoded } };
         }
         private static Dictionary<int, JArray> ZoneGrid(string text, out double cell)
@@ -307,18 +308,24 @@ namespace CSLModernMap.Exporter
                 { "simulation_paused", snapshot.SimulationPaused },
                 { "centerline_tolerance_xz_m", 0.5 }, { "centerline_tolerance_y_m", 0.25 } } } };
             XMLMapTileGrid tiles = snapshot.MapTileGrid;
-            if (tiles != null) extensions["map_tile_grid"] = new JObject { { "columns", tiles.Columns }, { "rows", tiles.Rows }, { "tile_size_m", tiles.TileSize }, { "origin", new JArray(tiles.OriginX, tiles.OriginZ) }, { "source", "game" } };
+            extensions["map_tile_grid"] = tiles == null
+                ? new JObject { { "source", "unavailable" } }
+                : new JObject { { "columns", tiles.Columns }, { "rows", tiles.Rows }, { "tile_size_m", tiles.TileSize }, { "origin", new JArray(tiles.OriginX, tiles.OriginZ) }, { "source", "game" } };
+            JObject terrain = new JObject();
+            if (tiles != null && (snapshot.TerrainHeight != null || snapshot.TerrainWater != null))
+                terrain = new JObject { { "height", Grid(snapshot.TerrainHeight, tiles) }, { "water_depth", Grid(snapshot.TerrainWater, tiles) },
+                    { "origin", new JArray(tiles.TerrainOriginX, tiles.TerrainOriginZ) }, { "cell", tiles.TerrainCell },
+                    { "rows", tiles.TerrainResolution }, { "cols", tiles.TerrainResolution } };
             ExportStages.Report(progress, 78, "EXPORT_PROGRESS_MAPPING");
             JObject document = new JObject { { "schema_version", "cmm1.2" },
                 { "metadata", new JObject { { "origin", new JObject { { "game", "cs1" }, { "exporter", "CSLModernMap" }, { "source_name", snapshot.City } } },
                     { "exported_at", snapshot.Generated }, { "crs", "world-meters-y-up; rows=north" },
                     { "counters", new JObject { { "nodes", nodes.Count }, { "networks", networks.Count }, { "buildings", buildings.Count }, { "footprints", CountFootprints(networks) } } } } },
-                { "sea_level", snapshot.SeaLevel }, { "terrain", new JObject { { "height", Grid(snapshot.TerrainHeight) }, { "water_depth", Grid(snapshot.TerrainWater) },
-                    { "origin", new JArray(-8640, -8640) }, { "cell", 17280.0 / 1081 }, { "rows", 1081 }, { "cols", 1081 } } },
+                { "sea_level", snapshot.SeaLevel }, { "terrain", terrain },
                 { "nodes", nodes }, { "networks", networks }, { "buildings", buildings }, { "districts", districts },
                 { "transit_lines", lines }, { "stops", stops }, { "routes", routes }, { "forests", new JArray() }, { "procedural_objects", objects },
                 { "derived", new JObject() }, { "issues", issues }, { "extensions", extensions } };
-            if (snapshot.TerrainHeight == null && snapshot.TerrainWater == null)
+            if (terrain.Count == 0)
             { document.Remove("terrain"); document.Remove("sea_level"); }
             if (!string.IsNullOrEmpty(snapshot.TrafficSnapshotJson))
             {

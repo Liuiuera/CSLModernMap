@@ -498,6 +498,10 @@ class POIIconLayer(Layer):
         active_profile = _active_profile(cfg)
         target = active_profile.get("target")
         if active_profile.get("view") in {"normal", "transit", "metro"}:
+            filters = active_profile.get("distance_filters", {})
+            if any(group["distance_filter_enabled"] for group in filters.values()):
+                pois = filter_pois_by_distance(pois, {"groups": filters},
+                    allow_different_station_names=active_profile.get("allow_different_station_names", False))
             if not active_profile["density_enabled"]:
                 return list(pois)
             grid, limit = poi_density_params(active_profile["density_tier"])

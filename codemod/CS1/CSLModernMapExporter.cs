@@ -54,7 +54,7 @@ namespace CSLModernMap.Exporter
             "^Cable Car Pylon.*"
         };
 
-        public const int TERRAIN_RESOLUTION = 1081;
+        public const int TERRAIN_RESOLUTION = CSLExportXML.TERRAIN_RESOLUTION;
 
         // 状态标志位常量（对应游戏枚举位值）
         private const int FLAG_CREATED = 1;               // NetNode/NetSegment/Building/District Created
@@ -118,17 +118,13 @@ namespace CSLModernMap.Exporter
             DateTime sharedTs = SharedTimestamp ?? DateTime.Now;
             SharedTimestamp = sharedTs;
 
-            MapSnapshot xml = new MapSnapshot();
+            bool hundredTilesEnabled = AlgernonCommons.AssemblyUtils.GetEnabledAssembly("HundredTiles.Runtime") != null;
+            int terrainPatches = terrainManager.m_patches == null ? 0 : terrainManager.m_patches.Length;
+            MapSnapshot xml = MapSnapshot.ForCity(hundredTilesEnabled, terrainPatches);
             xml.SimulationPaused = simulationPaused;
             xml.FileVersion = CSLExportXML.CURRENT_VERSION;
             xml.City = string.IsNullOrEmpty(cityName) ? "Unknown" : cityName;
             xml.Generated = sharedTs.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture);
-            xml.MapTileGrid = new XMLMapTileGrid
-            {
-                Columns = 9, Rows = 9, TileSize = 1920f,
-                OriginX = -8640f, OriginZ = -8640f
-            };
-
             ExportStages.Report(progress, 2, "EXPORT_PROGRESS_NODES"); yield return null;
             IEnumerator nodes = ExportNodes(xml, netManager, progress);
             while (AdvanceLayer(xml, "Nodes", nodes)) yield return null;
@@ -138,16 +134,19 @@ namespace CSLModernMap.Exporter
             ExportStages.Report(progress, 17, "EXPORT_PROGRESS_CORNERS"); yield return null;
             CaptureLayer(xml, "Road surfaces", delegate { xml.Surfaces = RoadGeometry.CaptureSurfaces(xml, netManager); });
             ExportStages.Report(progress, 20, "EXPORT_PROGRESS_TERRAIN"); yield return null;
-            CaptureLayer(xml, "Terrain and water", delegate { ExportTerrain(xml, terrainManager); });
+            if (xml.MapTileGrid != null)
+                CaptureLayer(xml, "Terrain and water", delegate { ExportTerrain(xml, terrainManager); });
             ExportStages.Report(progress, 24, "EXPORT_PROGRESS_BUILDINGS"); yield return null;
             CaptureLayer(xml, "Buildings", delegate { ExportBuildings(xml, buildingManager); });
             ExportStages.Report(progress, 28, "EXPORT_PROGRESS_AREAS"); yield return null;
             CaptureLayer(xml, "Districts", delegate { ExportDistricts(xml, districtManager); });
-            CaptureLayer(xml, "District grid", delegate { ExportDistrictGrid(xml, districtManager); });
+            if (xml.MapTileGrid != null)
+                CaptureLayer(xml, "District grid", delegate { ExportDistrictGrid(xml, districtManager); });
             if (SteamHelper.IsDLCOwned((SteamHelper.DLC)715191))
             {
                 CaptureLayer(xml, "Parks", delegate { ExportParks(xml, districtManager); });
-                CaptureLayer(xml, "Park grid", delegate { ExportParkGrid(xml, districtManager); });
+                if (xml.MapTileGrid != null)
+                    CaptureLayer(xml, "Park grid", delegate { ExportParkGrid(xml, districtManager); });
             }
             ExportStages.Report(progress, 32, "EXPORT_PROGRESS_TRANSIT"); yield return null;
             CaptureLayer(xml, "Transport lines", delegate { ExportTransports(xml, transportManager); });
@@ -386,23 +385,7 @@ namespace CSLModernMap.Exporter
             var waterCells = terrainManager.WaterSimulation.BeginRead();
             try
             {
-
-                int total = TERRAIN_RESOLUTION * TERRAIN_RESOLUTION;
-                float[] heights = new float[total], depths = new float[total];
-                for (int i = 0; i < total; i++)
-                {
-                    ushort land = rawHeights[i];
-                    ushort water = waterCells[i].m_height;
-                    ushort waterValue = water < 64
-                        ? water
-                        : (ushort)(blockHeights[i] - land + water);
-                    heights[i] = land / 64f;
-                    depths[i] = waterValue / 64f;
-                }
-                byte[] heightData = new byte[total * 4], waterData = new byte[total * 4];
-                Buffer.BlockCopy(heights, 0, heightData, 0, heightData.Length);
-                Buffer.BlockCopy(depths, 0, waterData, 0, waterData.Length);
-                xml.TerrainHeight = heightData; xml.TerrainWater = waterData;
+                xml.CaptureTerrain(rawHeights, blockHeights, waterCells);
             }
             finally
             {
@@ -648,7 +631,7 @@ namespace CSLModernMap.Exporter
         {
             ExportZoneGrid(
                 xml, "park",
-                districtManager.m_districtGrid,
+                xml.MapTileGrid != null && xml.MapTileGrid.IsHundredTiles ? districtManager.m_parkGrid : districtManager.m_districtGrid,
                 pos => districtManager.SamplePark(pos),
                 id => IsCreatedPark(districtManager, id),
                 s => xml.ParkGrid = s);
@@ -670,6 +653,8 @@ namespace CSLModernMap.Exporter
         {
             try
             {
+                if (xml.MapTileGrid == null)
+                    throw new InvalidDataException("Map tile layout is unavailable");
                 if (grid == null || grid.Length == 0)
                 {
                     throw new InvalidOperationException("grid is empty");
@@ -679,16 +664,18 @@ namespace CSLModernMap.Exporter
                 {
                     throw new InvalidOperationException("invalid grid length: " + grid.Length);
                 }
-                float cell = 17280f / n;
+                if (xml.MapTileGrid.IsHundredTiles && n != 1000)
+                    throw new InvalidDataException("HundredTiles expected a 1000x1000 " + context + " grid, got " + n + "x" + n);
+                float cell = xml.MapTileGrid.WorldSize / n;
                 StringBuilder sb = new StringBuilder();
                 sb.Append("cell=").Append(cell.ToString("F1", CultureInfo.InvariantCulture)).Append(';');
                 int count = 0;
                 for (int row = 0; row < n; row++)
                 {
-                    float z = -8640f + (row + 0.5f) * cell;
+                    float z = xml.MapTileGrid.OriginZ + (row + 0.5f) * cell;
                     for (int col = 0; col < n; col++)
                     {
-                        float x = -8640f + (col + 0.5f) * cell;
+                        float x = xml.MapTileGrid.OriginX + (col + 0.5f) * cell;
                         byte zoneId = sampler(new Vector3(x, 0f, z));
                         if (!isValid(zoneId))
                         {

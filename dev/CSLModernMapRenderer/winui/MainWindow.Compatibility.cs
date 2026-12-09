@@ -7,6 +7,7 @@ namespace CSLModernMapWinUI;
 public sealed partial class MainWindow
 {
     private bool _compatibilityPreview;
+    private bool _compatibilityLayerRefresh;
     private string? _compatibilityRequestId, _compatibilityContext;
 
     private bool CurrentDocumentAvailable => _snapshot.ValueKind == JsonValueKind.Object &&
@@ -21,7 +22,7 @@ public sealed partial class MainWindow
         _ = SafeRequestAsync("setPreviewEnabled", new { enabled = false });
         _selectedBounds = null;
         _selectedRegionSource = null;
-        ShowInspectorHome();
+        ChangeInspectorContext();
         ApplyMapTaskState();
         QueueCompatibilityPreview(immediate: true);
     }
@@ -34,12 +35,13 @@ public sealed partial class MainWindow
         CompatibilitySurface.ChangeView(0, 0, 1);
     }
 
-    private void QueueCompatibilityPreview(bool immediate = false)
+    private void QueueCompatibilityPreview(bool immediate = false, bool layerRefresh = false)
     {
         if (!_compatibilityPreview || _closing || _engineUnavailable || _context == "metro" || _documentLoaded != true) return;
         _compatibilityContext = _context;
         var request = _compatibilityRequestId = Guid.NewGuid().ToString("N");
-        ApplyPreviewStatus();
+        _compatibilityLayerRefresh = layerRefresh;
+        ApplyMapTaskState();
         _ = RenderCompatibilityPreviewAsync(request, immediate);
     }
 
@@ -57,16 +59,16 @@ public sealed partial class MainWindow
             if (request == _compatibilityRequestId && !result.GetProperty("started").GetBoolean())
             {
                 _compatibilityRequestId = null;
-                ShowCompatibilityError(UiLanguage.Text("Preview_ImageFailed"));
+                ShowCompatibilityError(TaskError.FromException(new InvalidOperationException("Compatibility preview did not start."), stage: "compatibilityPreview"));
             }
         }
         catch (Exception error)
         {
             if (request != _compatibilityRequestId) return;
             _compatibilityRequestId = null;
-            ShowCompatibilityError(error.Message);
+            ShowCompatibilityError(TaskError.FromException(error, stage: "compatibilityPreview"));
         }
-        ApplyPreviewStatus();
+        ApplyMapTaskState();
     }
 
     private async Task HandleCompatibilityPreviewAsync(string name, JsonElement payload)
@@ -96,9 +98,9 @@ public sealed partial class MainWindow
                 }
             }
             else if (name == "compatibilityPreviewFailed" && Current())
-                ShowCompatibilityError(payload.GetProperty("message").GetString()!);
+                ShowCompatibilityError(TaskError.FromPayload(payload));
         }
-        catch (Exception error) { if (Current()) ShowCompatibilityError(error.Message); }
+        catch (Exception error) { if (Current()) ShowCompatibilityError(TaskError.FromException(error, stage: "compatibilityPreview")); }
         finally
         {
             if (request == _compatibilityRequestId) _compatibilityRequestId = null;
@@ -108,14 +110,12 @@ public sealed partial class MainWindow
         ApplyMapTaskState();
     }
 
-    private void ShowCompatibilityError(string message)
+    private void ShowCompatibilityError(TaskError error)
     {
-        OperationError.Severity = InfoBarSeverity.Error;
-        OperationError.Message = UiLanguage.Text("Preview_ImageFailed") + " " + message;
-        OperationError.IsOpen = true;
+        var message = SetMapDisplayError(error, "Preview_ImageFailed", RetryPreviewAsync);
         if (_mapTask.Active)
         {
-            _mapTask.Fail(OperationError.Message, _mapTask.Generation);
+            _mapTask.Fail(message, _mapTask.Generation);
             ApplyMapTaskState();
         }
     }

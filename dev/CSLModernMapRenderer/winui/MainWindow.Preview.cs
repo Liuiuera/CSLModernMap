@@ -83,7 +83,11 @@ public sealed partial class MainWindow
                     if (_fullSceneCompiled && !_previewWaitDismissed) { _previewSlow = true; ApplyMapTaskState(); }
                 }
                 else if (args.ProcessFailedKind is CoreWebView2ProcessFailedKind.BrowserProcessExited or CoreWebView2ProcessFailedKind.RenderProcessExited)
-                    _ = FailPreviewAsync(new IOException(details), "browserProcess");
+                {
+                    Exception error = args.Reason == CoreWebView2ProcessFailedReason.OutOfMemory || TaskError.IsMemoryExit(args.ExitCode)
+                        ? new OutOfMemoryException(details) : new IOException(details);
+                    _ = FailPreviewAsync(error, "browserProcess");
+                }
             };
             MapView.Source = new Uri(preview.GetProperty("viewerUrl").GetString()!);
         }
@@ -96,6 +100,7 @@ public sealed partial class MainWindow
     private int ResetPreview()
     {
         var instance = ++_previewInstance;
+        _sceneWithFailedDetails = null;
         _previewQualityCompletion?.TrySetException(new InvalidOperationException(UiLanguage.Text("PreviewQuality_Restarted")));
         _viewerReady = _previewStarting = _previewRecovering = _previewSlow = false;
         _previewWait?.Cancel();
@@ -103,7 +108,6 @@ public sealed partial class MainWindow
         _awaitingScene = false;
         _pendingViewerScene = null;
         _completeScene = null;
-        _previewLayerWrites.Clear();
         if (!_previewClosed) { MapView.Close(); _previewClosed = true; }
         if (!_loadingDocument) _mapTask.Reset(false);
         return instance;
@@ -127,13 +131,9 @@ public sealed partial class MainWindow
     private async Task FailPreviewAsync(Exception error, string stage)
     {
         if (_closing || _previewFailure is not null) return;
-        _previewFailure = UiLanguage.Text("Preview_Failed");
         var failure = TaskError.FromException(error, UiLanguage.Text("Preview_Failed"), stage);
         StartupTrace.Write($"Preview failed: instance={_previewInstance}, scene={_sceneId}, revision={_revision}, documentEpoch={_engineDocumentEpoch}\n{failure.Details}");
-        OperationError.Severity = InfoBarSeverity.Error;
-        OperationError.Message = _previewFailure;
-        OperationError.Content = ErrorFeedback.Actions(failure, Root);
-        OperationError.IsOpen = true;
+        _previewFailure = SetMapDisplayError(failure, "Preview_Failed", RetryPreviewAsync);
         await EnableCompatibilityPreviewAsync();
     }
 
@@ -223,7 +223,8 @@ public sealed partial class MainWindow
         {
             if (!CanOpenRecentExport) MapOverlay.Visibility = Visibility.Collapsed;
             PreviewNoticeTitle.Text = UiLanguage.Text(_previewSlow ? "Preview_Slow" : "Preview_Stopped");
-            PreviewNoticeDetail.Text = UiLanguage.Text("Preview_NotRunningDetail");
+            var detail = UiLanguage.Text("Preview_NotRunningDetail");
+            PreviewNoticeDetail.Text = _previewSlow ? detail + " " + UiLanguage.Text("MapDisplay_MemoryAdvice") : detail;
         }
         if (_fullSceneCompiled && !_loadingDocument && !_artworkEntryPreparing && !(_cityArtworkUpdating && _cityArtworkOperation?.Kind == "initial"))
             MapOverlay.Visibility = Visibility.Collapsed;

@@ -34,6 +34,7 @@ LENGTH_FIELDS = {
     'poi_icons.transit.name_max_size': 'world', 'poi_icons.transit.transit_name_size': 'world',
     'poi_icons.transit.name_offset': 'world', 'poi_icons.transit.grid_size': 'world',
     'railway.*.width': 'railway', 'railway.*.station_width': 'railway',
+    'railway.tram.road_casing_width': 'pixel',
     'railway.*.dash_width': 'railway', 'railway.*.decoration_span': 'world',
     'railway.*.decoration_length': 'world', 'railway.*.decoration_width': 'world',
     'transports.width': 'world', 'transports.types.*.width': 'world',
@@ -139,6 +140,9 @@ def retired(path):
                for end in range(1, len(parts)+1) for pattern in RETIRED_FIELDS)
 
 
+_QUAY_MODES = {'quay': 'ground', 'quay_elevated': 'elevated', 'quay_tunnel': 'tunnel'}
+
+
 def validate(data):
     if not isinstance(data, dict) or not is_pixel_theme(data):
         raise ValueError('Theme requires an explicit pixel-v2 size contract; update the old theme first')
@@ -162,11 +166,39 @@ def validate(data):
                    signed=any(fnmatchcase(path, pattern) for pattern in SIGNED_FIELDS))
         elif fnmatchcase(path, 'roads.*.footprint_scale'):
             number(value, path, positive=True)
-    for key, cfg in data.get('roads', {}).items():
+    roads = data.get('roads', {})
+    for key, cfg in roads.items():
+        if key in _QUAY_MODES and isinstance(cfg, dict) and cfg:
+            from .road_hierarchy import RoadLevel, road_style_config
+            cfg = road_style_config(roads, RoadLevel.QUAY, _QUAY_MODES[key])
         if isinstance(cfg, dict) and ('fill' in cfg or 'line_width' in cfg):
             for field in ('line_width', 'footprint_scale', 'border_width'):
                 if field not in cfg:
                     raise ValueError(f'roads.{key}.{field}: missing pixel-v2 road setting')
+    if 'railway' in data:
+        if not isinstance(data['railway'], dict):
+            raise ValueError('railway: expected a pixel-v2 railway section')
+        for kind in ('train', 'tram', 'metro', 'monorail', 'cablecar'):
+            cfg = data['railway'].get(kind)
+            if not isinstance(cfg, dict):
+                raise ValueError(f'railway.{kind}.width: missing pixel-v2 railway setting')
+            # Tram's optional overlay was added after pixel-v2 themes shipped.
+            # Its absent width uses the same field default as resolve().
+            required = ['width'] if kind == 'tram' else ['width', 'dash_width']
+            if kind == 'tram' and 'road_line' in cfg and not isinstance(cfg['road_line'], dict):
+                raise ValueError('railway.tram.road_line: expected colors by road level')
+            if cfg.get('road_casing'):
+                required.append('road_casing_width')
+            if cfg.get('decoration_span'):
+                required.extend(('decoration_length', 'decoration_width'))
+            for field in required:
+                if field not in cfg:
+                    raise ValueError(f'railway.{kind}.{field}: missing pixel-v2 railway setting')
+            if cfg.get('pattern'):
+                pattern = cfg['pattern']
+                path = f'railway.{kind}.pattern'
+                if not isinstance(pattern, list) or sum(number(v, path) for v in pattern) == 0:
+                    raise ValueError(f'{path}: expected a nonzero dash cycle')
     station = data.get('transports', {}).get('station')
     if station is not None and 'diameter' not in station:
         raise ValueError('transports.station.diameter: missing pixel-v2 station diameter')
@@ -181,6 +213,9 @@ def resolve(data, element_scale, *, output_scale=1.0):
     # Optional scalar defaults join the same resolution pass as explicit lengths.
     from .theme_contract import _defaults
     def defaults(target, template, prefix=''):
+        # A missing quay length is inherited from the landscape road, including its scale.
+        if prefix.startswith('roads.') and prefix[6:] in _QUAY_MODES:
+            return
         for key, value in template.items():
             path = f'{prefix}.{key}' if prefix else key
             if isinstance(value, dict):

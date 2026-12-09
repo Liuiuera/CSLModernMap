@@ -3,12 +3,61 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Markup;
 using Microsoft.UI.Xaml.Automation;
+using Microsoft.UI.Xaml.Automation.Peers;
 
 namespace CSLModernMapWinUI;
 
 internal static class ExportDesign
 {
     internal static Border Card(UIElement content) => Surface(content, "CardBackgroundFillColorDefaultBrush");
+
+    internal static TextBlock Description(string text)
+    {
+        var copy = Text(text);
+        Secondary(copy);
+        return copy;
+    }
+
+    internal static Border SettingsCard(string title, Control input, string? description = null, Symbol? icon = null) =>
+        Card(SettingsRow(title, input, description, icon));
+
+    internal static Grid SettingsRow(string title, Control input, string? description = null, Symbol? icon = null)
+    {
+        var copy = new StackPanel { Spacing = 3, VerticalAlignment = VerticalAlignment.Center };
+        copy.Children.Add(Text(title));
+        if (description is not null) copy.Children.Add(Description(description));
+        AutomationProperties.SetName(input, title);
+        if (description is not null) AutomationProperties.SetHelpText(input, description);
+        var row = new Grid { ColumnSpacing = 16, RowSpacing = 6 };
+        if (icon is { } symbol)
+        {
+            var leading = new SymbolIcon(symbol) { VerticalAlignment = VerticalAlignment.Center };
+            AutomationProperties.SetAccessibilityView(leading, AccessibilityView.Raw);
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            row.Children.Add(leading);
+        }
+        var textColumn = row.ColumnDefinitions.Count;
+        row.ColumnDefinitions.Add(new ColumnDefinition());
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        row.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        row.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        Grid.SetColumn(copy, textColumn);
+        row.Children.Add(copy);
+        row.Children.Add(input);
+        input.VerticalAlignment = VerticalAlignment.Center;
+        void Arrange(bool stacked)
+        {
+            Grid.SetColumnSpan(copy, stacked ? 2 : 1);
+            Grid.SetColumn(input, stacked ? textColumn : textColumn + 1);
+            Grid.SetRow(input, stacked ? 1 : 0);
+            Grid.SetColumnSpan(input, stacked ? 2 : 1);
+            input.HorizontalAlignment = stacked ? HorizontalAlignment.Left : HorizontalAlignment.Right;
+            row.RowSpacing = stacked ? 6 : 0;
+        }
+        Arrange(false);
+        row.SizeChanged += (_, args) => Arrange(args.NewSize.Width < 360);
+        return row;
+    }
 
     internal static Border Divider(UIElement content, double topPadding = 12)
     {

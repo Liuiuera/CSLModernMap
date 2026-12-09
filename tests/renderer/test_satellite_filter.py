@@ -8,7 +8,6 @@ from PIL import Image
 from csmodernmap.satellite_filter import PRESETS, apply_filter, filter_key, image_key, satellite_image
 from csmodernmap.theme_contract import normalize_theme, validate_theme_values
 from csmodernmap.theme_metadata import describe_theme
-from csmodernmap.ribbon_schema import LAYER_FIELDS
 from test_cmm11_archive import members, package
 from csmodernmap.cmm.loader import load_document
 from style_fixtures import complete_style
@@ -30,7 +29,7 @@ def test_shared_settings_and_validation(modern_style):
     theme = normalize_theme(modern_style.data)
     fields = describe_theme(theme)
     assert theme['satellite'] == {'preset': 'original', 'intensity': 100, 'quality': 'original'}
-    assert LAYER_FIELDS['satellite'] == ('satellite.quality', 'satellite.preset', 'satellite.intensity')
+    assert {key for key in fields if key.startswith('satellite.')} == {'satellite.quality', 'satellite.preset', 'satellite.intensity'}
     assert {c['value'] for c in fields['satellite.quality']['choices']} == {'smooth', 'standard', 'original'}
     assert fields['satellite.preset']['kind'] == 'choice'
     assert {c['value'] for c in fields['satellite.preset']['choices']} == set(PRESETS)

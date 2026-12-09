@@ -27,10 +27,6 @@ public sealed partial class MainWindow
         var controls = new List<(Control Control, Action Read, Func<bool> Enabled)>();
         JsonElement Value(string key, string? child = null) => child is null
             ? ContextOptions(true).GetProperty(key) : ContextOptions(true).GetProperty(key).GetProperty(child);
-        Task Write(string key, object value, string? child = null) => child is null
-            ? _engine.RequestAsync("setTransitOption", new { metro = true, key, value })
-            : WriteContextChildAsync(true, key, child, value);
-        Task Queue(Func<Task> write, string? key = null) => QueueContextWriteAsync(true, write, Current, debounceKey: key);
         bool Editable(Control control)
         {
             if (syncing || !Current() || !control.IsEnabled) return false;
@@ -61,7 +57,7 @@ public sealed partial class MainWindow
             {
                 if (!Editable(box)) return;
                 var value = box.IsChecked == true;
-                await Queue(() => Write(key, value, child), key + ":" + child);
+                await QueueContextWriteAsync(key, value, child);
             }
             return box;
         }
@@ -99,7 +95,7 @@ public sealed partial class MainWindow
                 if (OperationError.Message == message) OperationError.IsOpen = false;
                 if (amount == saved) return;
                 input.Value = saved = amount;
-                await Queue(() => Write(key, amount / multiplier, child), key + ":" + child);
+                await QueueContextWriteAsync(key, amount / multiplier, child);
             }
             input.LostFocus += async (_, args) => await Commit(args.OriginalSource as TextBox);
             // NumberBox 在按键抬起时处理回车。
@@ -156,7 +152,7 @@ public sealed partial class MainWindow
         Bind(reset, "reset", () => { });
         reset.Click += async (_, _) =>
         {
-            if (Editable(reset)) await Queue(() => _engine.RequestAsync("resetMetroGenerationOptions"));
+            if (Editable(reset)) await QueueContextWriteAsync("reset", null);
         };
         page.Children.Add(reset);
         page.Children.Add(new TextBlock { Text = RmpText("ApplyWarning"), TextWrapping = TextWrapping.Wrap });
@@ -179,7 +175,7 @@ public sealed partial class MainWindow
                 foreach (var (control, read, enabled) in controls)
                 {
                     control.IsEnabled = _documentEnabled && !RmpBlocked && enabled();
-                    if (!ContextWritesPending && !HasFocusedField(control)) read();
+                    if (!HasFocusedField(control)) read();
                 }
             }
             finally { syncing = false; }

@@ -2,6 +2,8 @@
 import {i18n} from './i18n';
 import {controlIcon, setButtonContent, type ControlIcon} from './control-icons';
 import type {NavigationControl} from './routing/ui';
+import {TransitDetails} from './transit-details';
+import {transitModeOptions} from './transit-mode-options';
 import {searchCandidates, searchGroups, type Candidate, type SearchFeature as Feature,
   type SearchSources as Sources, type SearchGroup} from './preview-search';
 import './preview-controls.css';
@@ -30,6 +32,7 @@ const layerGroups: Array<{title: TextKey; items: Array<[TextKey, ControlIcon]>}>
 ];
 
 export class PreviewControls {
+  private readonly transitDetails: TransitDetails;
   private readonly root = document.createElement('section');
   private readonly top = document.createElement('div');
   private readonly input = document.createElement('input');
@@ -40,6 +43,9 @@ export class PreviewControls {
   private readonly layerToggle = document.createElement('button');
   private readonly layerClose = document.createElement('button');
   private readonly layerTitle = document.createElement('h2');
+  private readonly transitModes = document.createElement('details');
+  private readonly transitModesTitle = document.createElement('summary');
+  private readonly transitModeList = document.createElement('div');
   private readonly sections: Array<{section: HTMLElement; heading: HTMLElement; key: TextKey}> = [];
   private readonly abort = new AbortController();
   private readonly right = document.createElement('div');
@@ -62,13 +68,13 @@ export class PreviewControls {
   private readonly guideRows: Array<{title: HTMLElement; description: HTMLElement; key: TextKey; help: TextKey}> = [];
   private readonly checks = new Map<string, {label: HTMLElement; input: HTMLInputElement}>();
   private candidates: Candidate[] = [];
+  private sources: Sources = {};
   private groups: SearchGroup[] = [];
   private rows: Array<{element: HTMLElement; activate: () => void; parent?: HTMLElement}> = [];
   private collapsed = new Set<string>();
   private limits = new Map<string, number>();
   private icons = new Map<string, ImageData>();
   private selected = -1;
-  private pending = new Set<string>();
   private guideAutomatic = false;
   private acknowledged = false;
   private readonly languageChanged = () => this.translate();
@@ -76,11 +82,13 @@ export class PreviewControls {
   constructor(private readonly navigation: NavigationControl,
     private readonly locate: (feature: Feature) => void,
     private readonly requestLayer: (layer: string, visible: boolean) => void,
+    private readonly setMapTransitMode: (mode: string, visible: boolean) => void,
     fitMap: () => void,
     zoomMap: (delta: number) => void,
     private readonly guideEvent: (type: string) => void,
     private readonly focusMap: () => void,
     private readonly showLayers: boolean,
+    highlightTransit: (feature: Feature | null) => void,
     rotateMap?: (delta: number) => void) {
     this.root.className = 'preview-controls'; this.root.hidden = true;
     this.top.className = 'preview-search-row';
@@ -94,9 +102,11 @@ export class PreviewControls {
     this.searchStatus.className = 'preview-search-status'; this.searchStatus.setAttribute('role', 'status');
     this.searchStatus.hidden = true;
     const hint = document.createElement('span'); hint.id = 'preview-search-help'; hint.className = 'preview-sr-only';
-    search.append(this.input, hint, this.results, this.searchStatus); this.top.append(search);
+    this.transitDetails = new TransitDetails(navigation, highlightTransit);
+    search.append(controlIcon('search'), this.input, hint, this.results, this.searchStatus);
+    this.top.append(search, this.transitDetails.panel);
     navigation.mount(this.top, () => {
-      this.closeSearch();
+      this.closeSearch(); this.transitDetails.close();
       if (this.controlsCollapsed && this.openGroup !== 'search') this.setOpenGroup('search', false);
     });
     if (rotateMap) {
@@ -114,7 +124,7 @@ export class PreviewControls {
       this.root.append(rotation);
     }
     this.input.addEventListener('input', () => { navigation.hidePanel(); this.search(); });
-    this.input.addEventListener('focus', () => { navigation.hidePanel(); this.search(); });
+    this.input.addEventListener('focus', () => { this.transitDetails.close(); navigation.hidePanel(); this.search(); });
     this.results.onmousedown = event => event.preventDefault();
     this.input.addEventListener('keydown', event => {
       if (event.key === 'Escape') { event.stopPropagation(); this.closeSearch(); }
@@ -163,8 +173,8 @@ export class PreviewControls {
     document.addEventListener('pointerdown', event => {
       if (!this.layerPanel.hidden && !this.layers.contains(event.target as Node)) this.closeLayers();
       if (!search.contains(event.target as Node)) this.closeSearch();
-      // 选取路线端点时，地图点击仍由导航处理，不能提前取消选点。
-      if (this.controlsCollapsed && this.openGroup && !navigation.selectingPoint
+      // 按下地图可能开始平移，保持正在查看的线路或路线可见。
+      if (this.controlsCollapsed && this.openGroup && !navigation.isOpen && this.transitDetails.panel.hidden
         && (event.target as Element).classList.contains('maplibregl-canvas')) this.setOpenGroup(null);
     }, {signal: this.abort.signal});
     for (const group of layerGroups) {
@@ -176,8 +186,12 @@ export class PreviewControls {
         const row = document.createElement('label'), label = document.createElement('span'), input = document.createElement('input');
         row.className = 'preview-layer-row'; input.type = 'checkbox'; input.dataset.layer = key;
         input.setAttribute('role', 'switch'); input.className = 'preview-layer-switch';
-        input.onchange = () => { this.pending.add(key); input.disabled = true; this.requestLayer(key, input.checked); };
+        input.onchange = () => this.requestLayer(key, input.checked);
         row.append(controlIcon(icon), label, input); section.append(row); this.checks.set(key, {label, input});
+        if (key === 'transit') {
+          this.transitModes.className = 'preview-map-transit-modes'; this.transitModes.hidden = true;
+          this.transitModes.append(this.transitModesTitle, this.transitModeList); section.append(this.transitModes);
+        }
       }
     }
     this.layers.append(this.layerPanel, this.layerToggle);
@@ -186,7 +200,11 @@ export class PreviewControls {
     this.fit.onclick = fitMap; this.help.onclick = () => this.showGuide(false);
     this.zoomIn.onclick = () => zoomMap(1); this.zoomOut.onclick = () => zoomMap(-1);
     this.right.append(this.fit);
-    if (new URLSearchParams(location.search).get('zoomButtons') !== '0') this.right.append(this.zoomIn, this.zoomOut);
+    if (new URLSearchParams(location.search).get('zoomButtons') !== '0') {
+      const zoom = document.createElement('div');
+      zoom.className = 'preview-map-pill preview-map-zoom';
+      zoom.append(this.zoomIn, this.zoomOut); this.right.append(zoom);
+    }
     this.right.append(this.help);
     this.top.id = 'preview-search-row'; this.layers.id = 'preview-layers'; this.right.id = 'preview-view-actions';
     for (const [group, target] of [['search', this.top], ['layers', this.layers], ['view', this.right]] as const) {
@@ -252,7 +270,7 @@ export class PreviewControls {
   rebuild(sources: Sources, preserveSearch = false): void {
     this.deferredSearch = undefined;
     if (!preserveSearch) { this.closeSearch(); this.input.value = ''; }
-    this.pending.clear();
+    this.sources = sources;
     this.candidates = searchCandidates(sources); this.root.hidden = false;
     this.navigation.setSearchCandidates(this.candidates, this.locate);
     if (preserveSearch && (!this.results.hidden || !this.searchStatus.hidden)) {
@@ -261,9 +279,36 @@ export class PreviewControls {
     }
   }
 
-  resetSearch(): void {
+  inspectTransit(props?: Feature['properties']): void {
+    const lines = this.sources.transit?.features ?? [];
+    const stations = this.sources.stations?.features ?? [];
+    let feature: Feature | undefined;
+    if (props?.geometryRole === 'transit-line')
+      feature = lines.find(line => String(line.properties.lineId) === String(props.lineId));
+    else if (props?.stationId != null)
+      feature = stations.find(station => String(station.properties.stationId) === String(props.stationId));
+    else if (props?.sourceKind === 'stop')
+      feature = stations.find(station => station.properties.memberStopIds?.some((id: unknown) => String(id) === String(props.sourceId)));
+    if (!feature) { this.closeInspection(); return; }
+    this.closeSearch(); this.navigation.hidePanel();
+    if (this.controlsCollapsed && this.openGroup !== 'search') this.setOpenGroup('search', false);
+    this.transitDetails.open(feature, lines);
+  }
+
+  closeInspection(): void { this.transitDetails.close(); }
+
+  resetSearch(sceneChanged: boolean): void {
     this.deferredSearch = undefined;
-    this.closeSearch(); this.input.value = ''; this.candidates = []; this.navigation.setSearchCandidates([], this.locate);
+    this.transitDetails.close();
+    if (sceneChanged || (this.results.hidden && this.searchStatus.hidden)) {
+      this.closeSearch();
+      this.input.value = '';
+    }
+    if (sceneChanged) {
+      this.sources = {};
+      this.candidates = [];
+      this.navigation.setSearchCandidates([], this.locate);
+    }
   }
   setSearchIcons(icons: Map<string, ImageData>): void { this.icons = icons; }
 
@@ -281,17 +326,22 @@ export class PreviewControls {
     if (restoreFocus) this.focusMap();
   }
 
-  setLayers(layers: Record<string, boolean>, available: Set<string>, enabled: boolean, settled = false, pending?: string[]): void {
-    if (settled) this.pending.clear();
-    if (pending) this.pending = new Set(pending);
+  setLayers(layers: Record<string, boolean>, available: Set<string>, enabled: boolean, pending: Set<string>, locked: string[]): void {
     for (const [key, {input}] of this.checks) {
       input.parentElement!.hidden = !available.has(key) || !(key in layers);
-      input.checked = layers[key] !== false; input.disabled = !enabled || this.pending.has(key);
+      input.checked = layers[key] !== false; input.disabled = !enabled || pending.has(key) || locked.includes(key);
     }
-    for (const {section} of this.sections) section.hidden = !section.querySelector('label:not([hidden])');
+    for (const {section} of this.sections) section.hidden = !section.querySelector(':scope > label:not([hidden])');
   }
 
   setGuideAvailable(available: boolean): void { this.help.disabled = !available; }
+  setMapTransitModes(modes: ReadonlySet<string>, excluded: ReadonlySet<string>, visible: boolean): void {
+    this.transitModes.hidden = !visible || !modes.size;
+    const inputs = this.transitModeList.querySelectorAll('input');
+    if (inputs.length === modes.size && [...inputs].every(input => modes.has(input.value))) {
+      for (const input of inputs) input.checked = !excluded.has(input.value);
+    } else this.transitModeList.replaceChildren(...transitModeOptions(modes, excluded, this.setMapTransitMode));
+  }
   setZoomAvailability(zoomIn: boolean, zoomOut: boolean): void {
     this.zoomIn.disabled = !zoomIn; this.zoomOut.disabled = !zoomOut;
   }
@@ -306,6 +356,7 @@ export class PreviewControls {
   }
 
   private setOpenGroup(group: EdgeGroup | null, closeNavigation = true): void {
+    if (group !== 'search') this.transitDetails.close();
     const active = document.activeElement;
     this.closeSearch(); this.closeLayers();
     if (closeNavigation) this.navigation.hidePanel();
@@ -325,13 +376,19 @@ export class PreviewControls {
   }
 
   private translate(): void {
+    this.transitDetails.render(false);
     this.input.placeholder = text('search'); this.input.setAttribute('aria-label', text('search'));
     this.results.setAttribute('aria-label', text('search'));
     this.root.querySelector('#preview-search-help')!.textContent = text('searchHelp');
     setButtonContent(this.layerToggle, text('layers'), 'stack-2'); this.layerTitle.textContent = text('layers');
+    this.transitModesTitle.textContent = i18n.t('navigation_transitOptions');
+    for (const caption of this.transitModeList.querySelectorAll<HTMLElement>('[data-navigation-key]'))
+      caption.textContent = i18n.t('navigation_' + caption.dataset.navigationKey);
     setButtonContent(this.layerClose, text('close'), 'x');
     setButtonContent(this.fit, text('fit'), 'zoom-scan'); setButtonContent(this.help, text('help'), 'help');
     setButtonContent(this.zoomIn, text('zoomIn'), 'zoom-in'); setButtonContent(this.zoomOut, text('zoomOut'), 'zoom-out');
+    for (const button of [this.fit, this.help, this.layerToggle, this.zoomIn, this.zoomOut])
+      button.title = button.textContent ?? '';
     for (const {caption, key} of this.rotationButtons) caption.textContent = text(key);
     this.translateCollapse();
     for (const [group, tab] of this.edgeTabs) setButtonContent(tab,
@@ -418,7 +475,10 @@ export class PreviewControls {
     }
   }
 
-  private choose(item: Candidate): void { this.locate(item.feature); this.input.value = item.name; this.closeSearch(); }
+  private choose(item: Candidate): void {
+    this.input.value = item.name; this.closeSearch();
+    this.locate(item.feature); this.inspectTransit(item.feature.properties);
+  }
   private closeLayers(focus = false): void {
     this.layerPanel.hidden = true; this.layerToggle.setAttribute('aria-expanded', 'false');
     if (focus) {

@@ -9,6 +9,12 @@ body { background: #eef1f4; }
   color: #6d4700; background: rgba(255,247,224,.96); font-size: 12px;
   pointer-events: none;
 }
+.query-notice {
+  position: absolute; bottom: 42px; left: 12px; z-index: 11;
+  max-width: min(420px, 70%); padding: 6px 10px; border-radius: 5px;
+  color: #263c50; background: rgba(235,244,252,.96); font-size: 12px;
+  pointer-events: none;
+}
 /* Only the desktop shell opts in. Embedded exports retain their own colors. */
 html[data-ui-appearance="dark"] { color-scheme: dark; }
 html[data-ui-appearance="dark"] body { background: #171c22; }
@@ -95,6 +101,7 @@ body.selecting #map { cursor: crosshair; }
   display: block; width: var(--badge-icon-size); height: var(--badge-icon-size);
   background: currentColor; mask-position: center; mask-size: contain; mask-repeat: no-repeat;
 }
+.line-inspection-focus .map-transit-badge { filter: grayscale(1); opacity: .4; }
 .map-transit-badge[data-preset="split-sign"] { padding-left: 0; }
 .map-transit-badge[data-preset="split-sign"] .transit-badge-mode {
   width: var(--badge-icon-width); align-self: stretch; background: var(--badge-color);

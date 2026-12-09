@@ -9,7 +9,7 @@ using Microsoft.UI.Xaml.Markup;
 
 namespace CSLModernMapWinUI;
 
-internal sealed record CityDraftOptions(int LongEdge, int Rotation, JsonObject? Region, double ElementScale, JsonObject PoiDensity, bool CustomResolution);
+internal sealed record CityDraftOptions(int LongEdge, int Rotation, JsonObject? Region, double ElementScale, bool CustomResolution);
 
 internal sealed class CityDraftWindow
 {
@@ -24,7 +24,6 @@ internal sealed class CityDraftWindow
     private readonly DraftResolutionInput _canvasSize = new();
     private readonly ComboBox _rotation = new() { MinWidth = 108, HorizontalAlignment = HorizontalAlignment.Left };
     private readonly ElementScaleInput _scale;
-    private readonly DraftDensityInput _density = new();
     private readonly TextBlock _error = new() { TextWrapping = TextWrapping.Wrap };
     private readonly Button _create;
     private bool _syncing;
@@ -36,7 +35,7 @@ internal sealed class CityDraftWindow
     private JsonObject? Region => _range.Entry.IsChecked == true ? _initialRegion : _range.Custom.IsChecked == true ? _customRegion : null;
     private double[] Bounds => Region is { } region ? region["bounds"]!.AsArray().Select(item => item!.GetValue<double>()).ToArray() : _fullBounds;
 
-    internal CityDraftWindow(EngineClient engine, JsonElement profile, JsonElement? selection, int rotation, Window owner, JsonElement poiProfile)
+    internal CityDraftWindow(EngineClient engine, JsonElement profile, JsonElement? selection, int rotation, Window owner)
     {
         _engine = engine; _profile = profile.Clone();
         _range = new(_rangePreview);
@@ -64,7 +63,6 @@ internal sealed class CityDraftWindow
             if (angle == rotation) _rotation.SelectedItem = item;
         }
         _scale = new ElementScaleInput(_canvasSize.Edge, 1, compact: true);
-        _density.Load(poiProfile);
         var canvas = new StackPanel { Spacing = 6 };
         canvas.Children.Add(_canvasSize);
         var sizing = ExportDesign.Group(Text("ElementSize"));
@@ -77,7 +75,6 @@ internal sealed class CityDraftWindow
         area.Children.Add(Section("Rotation", "rotate-clockwise", direction));
         var output = new StackPanel { Spacing = 10 };
         output.Children.Add(Section("Resolution", "dimensions", canvas, primary: true));
-        output.Children.Add(Section("IconDensity", "grid-dots", _density));
         var panels = new ResponsiveFieldGrid(700, area, output);
         AutomationProperties.SetAutomationId(panels, "editor.draftPanels");
         var content = new StackPanel { Spacing = 12 };
@@ -180,7 +177,7 @@ internal sealed class CityDraftWindow
         _window.CommitFocusedInput(); Validate();
         if (!_create.IsEnabled) return Task.CompletedTask;
         var region = Region?.DeepClone().AsObject() ?? JsonSerializer.SerializeToNode(new { bounds = _fullBounds, source = "city" })!.AsObject();
-        _result = new((int)_canvasSize.Edge.Value, Rotation, region, _scale.ElementScale, _density.Snapshot(), _canvasSize.Custom);
+        _result = new((int)_canvasSize.Edge.Value, Rotation, region, _scale.ElementScale, _canvasSize.Custom);
         _window.ForceClose();
         return Task.CompletedTask;
     }

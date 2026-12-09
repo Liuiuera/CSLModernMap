@@ -48,6 +48,7 @@ from csmodernmap.style import (
 from csmodernmap.system_info import available_memory_gb
 
 from .export_region import output_dimensions, size_pair
+from .view_settings import station_merge_options
 
 
 _CLASS_BY_KEY = {item.settings_key: item.layer_cls for item in layer_directory()}
@@ -145,14 +146,11 @@ def _build_normal_renderer(
     transports_cfg = s.data.setdefault("transports", {})
     transports_cfg["enabled"] = list(ui["transit_types"])
     transports_cfg["enabled_line_ids"] = ui.get("transit_line_ids")
-    station_cfg = transports_cfg.setdefault("station", {})
-    metro = ui["merge_overrides"].get("metro", {})
-    station_cfg["merge_enabled"] = bool(metro.get("enabled", ui["merge_enabled"]))
-    station_cfg["merge_range"] = float(metro.get("distance", ui["merge_distance"]))
-    station_cfg["merge_overrides"] = ui["merge_overrides"]
     map_options = ui.get("map_transport") if job_kind != "transit" and "metro" in layers else None
     if map_options is not None:
-        _configure_transport(s, ui, map_options["types"], map_options, map_options["stations"])
+        _configure_transport(s, map_options["types"], map_options, map_options["stations"])
+    else:
+        transports_cfg.setdefault("station", {}).update(station_merge_options({}))
     decision = _auto_memory_decision(edge)
     renderer.memory_friendly = decision["memory_friendly"]
     renderer.disk_backing = decision["disk_backing"]
@@ -237,7 +235,6 @@ def _apply_poi_display_settings(cfg: dict, ui: dict, *, legacy: bool = True) -> 
         cfg.setdefault("grid_size", grid)
         cfg.setdefault("max_per_cell", count)
         return
-    # 配置负责语义合并与可见性；PNG 布局仍使用主题显示网格，停用的界面合并字段不能充当门槛。
     cfg["hidden_categories"] = list(ui.get("poi_hidden_categories", ()))
     for key in ("visual_merge_enabled",
                 "visual_merge_distance",
@@ -252,7 +249,7 @@ def _add_transport_overlay(renderer):
     renderer.add_layer(POIIconLayer(transit_only=True, force_detail=True))
 
 
-def _configure_transport(style, ui, types, opts, stations, abstract=False):
+def _configure_transport(style, types, opts, stations, abstract=False):
     cfg = style.data.setdefault("transports", {})
     cfg["enabled"] = list(types)
     if "line_width" in opts:
@@ -283,12 +280,7 @@ def _configure_transport(style, ui, types, opts, stations, abstract=False):
     station_cfg["min_zoom"] = 0.0
     if "station_diameter" in opts:
         station_cfg["diameter"] = opts["station_diameter"]
-    metro = ui["merge_overrides"].get("metro", {})
-    st_enabled = bool(metro.get("enabled", ui["merge_enabled"]))
-    st_range = float(metro.get("distance", ui["merge_distance"]))
-    station_cfg["merge_enabled"] = bool(opts.get("merge_enabled", st_enabled))
-    station_cfg["merge_range"] = float(opts.get("merge_range", st_range))
-    station_cfg["merge_overrides"] = ui["merge_overrides"]
+    station_cfg.update(station_merge_options(opts))
     if "station_size" in opts:
         raise ValueError('station_size is retired; update the theme settings')
     names_cfg = dict(station_cfg.get("names") or {})
@@ -332,7 +324,7 @@ def _build_transit_renderer(
     s = _load_ui_style(ui, style)
     from . import pixel_sizes
     pixel_sizes.validate(s.data)
-    _configure_transport(s, ui, types, opts, stations, abstract)
+    _configure_transport(s, types, opts, stations, abstract)
     poi_cfg = copy.deepcopy(s.data.setdefault("poi_icons", {}))
     # POI 图标及名称可见性来自共享图层快照；旧交通视图开关不得再增加第二道门槛。
     poi_cfg["show_name"] = True

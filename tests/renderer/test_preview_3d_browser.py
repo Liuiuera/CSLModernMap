@@ -9,7 +9,9 @@ from PIL import ImageChops
 from test_navigation_ui_browser import (navigation_page, navigation_bundle, navigation_server,
     open_navigation, make_route, VIEWER, expect)
 from browser_support import load, screenshot
+from csmodernmap.artwork import ArtworkSnapshot
 from csmodernmap.preview_scene import world_to_geo
+from csmodernmap.render_jobs import build_artwork_job
 from csmodernmap.web_export_v2 import payload_from_preview_bundle, render_export_html
 
 pytestmark = [pytest.mark.browser, pytest.mark.skipif(os.environ.get('CSL_PREVIEW_BROWSER_TEST') != '1', reason='opt-in WebGL test')]
@@ -58,6 +60,49 @@ def drag(page, dx=0, dy=0):
     page.mouse.move(650,450); page.mouse.down(button='middle')
     page.mouse.move(650+dx,450+dy,steps=6); page.mouse.up(button='middle')
     page.wait_for_timeout(100)
+
+
+def test_city_draft_discards_3d_camera_and_restores_availability(navigation_page, navigation_bundle, navigation_server):
+    page = navigation_page
+    buildings(navigation_bundle)
+    expose_map(page)
+    load(page, navigation_server, 1)
+    toggle = page.locator('.preview-3d-toggle')
+    toggle.click()
+    settle_camera(page, 52)
+    drag(page, 40, 15)
+    assert camera(page)['bearing'] == pytest.approx(20)
+
+    binding = {'sceneId': navigation_bundle.scene_id, 'revision': 1}
+
+    def dispatch(kind, **params):
+        page.evaluate('command => window.cslPreview.dispatch(command)', {'type': kind, **binding, **params})
+
+    for revision in (1, 2):
+        dispatch('beginArtwork', documentEpoch=1, artworkRevision=revision)
+        expect(toggle).to_be_disabled()
+        expect(toggle).to_have_attribute('aria-pressed', 'false')
+        assert camera(page)['pitch'] == camera(page)['bearing'] == 0
+        assert not page.evaluate('!!__testMap.getLayer("buildings-3d")')
+        if revision == 1:
+            dispatch('leaveArtwork', documentEpoch=1, artworkRevision=revision)
+            expect(toggle).to_be_enabled()
+            toggle.click()
+            settle_camera(page, 52)
+
+    job = build_artwork_job('normal', (-100, -100, 100, 100), long_edge=512)
+    draft = ArtworkSnapshot.create(job, document_epoch=1, revision=2, style_id='proof', objects=[])
+    dispatch('loadArtwork', artwork=draft.to_dict())
+    assert page.evaluate('window.cslPreview.artworkState().active')
+    drag(page, 30, -100)
+    assert camera(page)['pitch'] == camera(page)['bearing'] == 0
+    dispatch('leaveArtwork', documentEpoch=1, artworkRevision=2)
+    expect(toggle).to_be_enabled()
+    expect(toggle).to_have_attribute('aria-pressed', 'false')
+    assert camera(page)['pitch'] == camera(page)['bearing'] == 0
+    toggle.click()
+    settle_camera(page, 52)
+    assert page.evaluate('!!__testMap.getLayer("buildings-3d")')
 
 
 @pytest.mark.parametrize('game',['cs1','cs2'])

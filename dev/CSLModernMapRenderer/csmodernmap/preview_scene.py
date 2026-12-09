@@ -3,7 +3,8 @@
 预览直接使用 DocumentSession，不重复解析存档；地形图像复用正式地形图层。资源按场景版本固定，路况首次请求时才生成。"""
 from __future__ import annotations
 
-from .zone_geometry import grid_rings
+from .zone_geometry import district_grid_mask, grid_rings
+from .map_extent import layer_grid_bounds
 from .path_model import chaikin
 
 import hashlib
@@ -42,6 +43,7 @@ from . import pixel_sizes
 from .traffic import DIRECTION_BACKWARD, DIRECTION_FORWARD
 from .i18n import tr
 from .building_categories import building_categories, category_palette
+from .view_settings import DEFAULT_STATION_MERGE_ENABLED, DEFAULT_STATION_MERGE_RANGE
 from .city_growth import GROWTH_LAYERS, GrowthIndex, stage_visibility, validate_stage
 
 
@@ -52,7 +54,6 @@ _TRAFFIC_BANDS = ((DIRECTION_FORWARD, "forward"), (DIRECTION_BACKWARD, "backward
 
 
 SCHEMA_VERSION = 1
-WORLD_HALF = 8640.0
 METERS_PER_DEGREE = 111_195.0
 _LEVEL_RANK = {
     RoadLevel.QUAY: 0,
@@ -319,6 +320,7 @@ def preview_theme(style: Any, options: dict[str, Any] | None = None) -> dict:
         "building": {
             "fill": buildings.get("default", "#D8D2C6"),
             "border": buildings.get("border", "#B9B2A5"),
+            "width": _preview_number(buildings.get("border_width"), 1.0),
             "colorMode": str(buildings.get("color_mode", "poi")),
             "poiTintMixWhite": poi_tint_mix,
             "categoryColors": category_palette(buildings),
@@ -483,6 +485,15 @@ def _preview_transit_selection(style: Any, options: dict[str, Any]):
     )
 
 
+def _preview_station_merge(station_cfg, options):
+    return {
+        "merge_enabled": bool(options.get("station_merge_enabled", DEFAULT_STATION_MERGE_ENABLED)),
+        "merge_range": float(options.get("station_merge_range", DEFAULT_STATION_MERGE_RANGE)),
+        "merge_bus_tram": bool(station_cfg.get("merge_bus_tram", True)),
+        "merge_train_metro": bool(station_cfg.get("merge_train_metro", False)),
+    }
+
+
 def _preview_transit_model(mapdata, style: Any, options: dict[str, Any], *, session=None):
     """构建线路、站点和 POI 共用的已筛选 CMM 模型。"""
     from .cmm import GroupingParams, StationMergeParams
@@ -493,19 +504,9 @@ def _preview_transit_model(mapdata, style: Any, options: dict[str, Any], *, sess
     station_cfg = transport_cfg.get("station", {}) or {}
     grouping_cfg = transport_cfg.get("grouping", {}) or {}
     selection = _preview_transit_selection(style, options)
-    merge_enabled = bool(options.get(
-        "station_merge_enabled", station_cfg.get("merge_enabled", True)))
-    merge_range = float(options.get(
-        "station_merge_range", station_cfg.get("merge_range", 48.0)))
     from .services.transit.color import hex_palette
     params = selection.to_job_params(
-        station_merge=StationMergeParams(
-            merge_enabled=merge_enabled,
-            merge_range=merge_range,
-            merge_bus_tram=bool(station_cfg.get("merge_bus_tram", True)),
-            merge_train_metro=bool(station_cfg.get("merge_train_metro", False)),
-            overrides=station_cfg.get("merge_overrides") or {},
-        ),
+        station_merge=StationMergeParams(**_preview_station_merge(station_cfg, options)),
         grouping=GroupingParams(
             by_name=bool(grouping_cfg.get("by_name", True)),
             sequence_fallback=bool(grouping_cfg.get("sequence_fallback", True)),
@@ -539,6 +540,14 @@ def _feature(feature_id: str, geometry: dict, **properties: Any) -> dict:
             "geometry": geometry}
 
 
+def _poi_stop_members(item) -> dict:
+    if item.source.kind == "stop":
+        members = [ref[5:] for ref in item.derived_from if ref.startswith("stop:")]
+        if len(members) > 1:
+            return {"memberStopIds": members}
+    return {}
+
+
 def _polygon_geometry(points) -> dict | None:
     ring = [world_to_geo(point.x, point.z) for point in points]
     if len(ring) < 3:
@@ -548,7 +557,7 @@ def _polygon_geometry(points) -> dict | None:
     return {"type": "Polygon", "coordinates": [ring]}
 
 
-def _grid_contour_geometries(items, cell: float, layer, cfg: dict) -> dict[int, list]:
+def _grid_contour_geometries(items, cell: float, layer, cfg: dict, bounds) -> dict[int, list]:
     """复用行政区和功能区 PNG 图层的平滑轮廓规则，避免预览暴露每个原始网格方块。"""
     items = [item for item in items if item.grid_points]
     if not items:
@@ -561,13 +570,7 @@ def _grid_contour_geometries(items, cell: float, layer, cfg: dict) -> dict[int, 
     if cell <= 0:
         return {}
 
-    class _FullWorld:
-        world_x0 = -WORLD_HALF
-        world_z0 = -WORLD_HALF
-        world_x1 = WORLD_HALF
-        world_z1 = WORLD_HALF
-
-    result = layer._build_mask(items, cell, _FullWorld())
+    result = district_grid_mask(items, cell, bounds, bounds)
     if result is None:
         return {}
     mask, ox, oz = result
@@ -783,6 +786,8 @@ def _road_chain_feature(records, points, chain_index: int):
         lengthMeters=total_length, name=road_name,
         meanHeight=mean_y, sortKey=_road_sort_value(road, mean_y),
         geometryRole="road-edge", navigationAnchor=_road_navigation_anchor(points))
+    if len(records) > 1:
+        feature["properties"]["roadIds"] = [int(item.id) for item in records]
     if road.level is RoadLevel.QUAY:
         feature["properties"]["quayLine"] = True
     return feature
@@ -922,14 +927,16 @@ def _growth_street_features(session):
 def _rail_features(document, stages=None):
     from .layers.railway_layer import RailwayLayer
     layer = RailwayLayer()
-    layer._lvl = 0
     prefix = "track" if stages is None else "growth-track"
     for kind, chains in layer.dated_chains(document, stages).items():
-        for i, (first, points, station) in enumerate(chains):
+        for i, (first, points, station, road_level) in enumerate(chains):
             geometry = _line_geometry(points)
             if geometry:
                 feature = _feature(f"{prefix}:{kind}:{i}", geometry, railType=kind,
-                                   station=station, geometryRole="track")
+                                   station=station,
+                                   lengthMeters=sum(hypot(a.x - b.x, a.z - b.z) for a, b in zip(points, points[1:])),
+                                   geometryRole="road-tram" if road_level is not None else "track",
+                                   **({"roadLevel": road_level} if road_level else {}))
                 if stages is not None:
                     feature["growthStart"] = first
                 yield feature
@@ -972,6 +979,15 @@ def _ring_geometries(rings):
         else:
             regions[parent]["holes"].append(i)
     return [_region_geometry(reg, rings) for reg in regions.values()]
+
+
+def _preview_area_square_meters(geometry):
+    from .built_area import _poly_area
+
+    coordinates = geometry['coordinates']
+    polygons = (coordinates,) if geometry['type'] == 'Polygon' else coordinates
+    area = sum(_poly_area(outer) - sum(map(_poly_area, holes)) for outer, *holes in polygons)
+    return round(area * METERS_PER_DEGREE ** 2)
 
 
 @measured("preview.pois.atlas")
@@ -1129,9 +1145,10 @@ def _preview_poi_params(style, options):
     params = replace(params,
         transit_types=options.get("poi_transit_types", selection.types),
         transit_line_ids=options.get("poi_transit_line_ids", selection.line_ids))
-    return params, replace(params,
-        scope="transit", min_priority=0, categories=(),
-        active_profile=cfg.get("transit_profile", cfg.get("active_profile", {})),
+    transit_cfg = {**cfg, "active_profile": cfg.get("transit_profile", cfg.get("active_profile"))}
+    transit_params = POIJobParams.from_style({**data, "poi_icons": transit_cfg}, scope="transit")
+    return params, replace(transit_params,
+        min_priority=0, categories=(),
         transit_types=options.get("transit_view_types"),
         transit_line_ids=options.get("transit_view_line_ids"))
 
@@ -1167,8 +1184,12 @@ def preview_source_signatures(style, options):
         "visual_merge_enabled", "grid_size", "max_per_cell",
         "visual_merge_distance", "merge_distance")}
     # 目录、密度和图集依赖数据；文字样式、显示尺寸和显隐由 Viewer 即时应用。
+    def density_signature(params):
+        profile = params.active_profile
+        return [profile.get(key) for key in ("view", "density_enabled", "density_tier")]
+
     poi = {
-        "catalog": params.fingerprint,
+        "catalog": params.fingerprint, "profileDensity": density_signature(params),
         **poi_resources, **poi_density,
         **{key: cfg.get(key) for key in (
             "use_game_names", "hidden_categories", "facility_selection",
@@ -1202,7 +1223,7 @@ def preview_source_signatures(style, options):
         # 公共交通视图的图标只来自线路站点；普通地图的 POI 设置不能裁剪或使其失效。
         "transitViewPois": [
             # 只来自线路站点，不受普通地图装饰筛选影响。
-            replace(transit_params, show_decorative_pois=True).fingerprint,
+            replace(transit_params, show_decorative_pois=True).fingerprint, density_signature(transit_params),
             cfg.get("use_game_names", False),
             cfg.get("facility_selection", {}),
             cfg.get("facility_hierarchy", {}),
@@ -1211,14 +1232,12 @@ def preview_source_signatures(style, options):
             options.get("poi_mapping_revision", 0),
             poi_resources,
         ],
-        "transit": [transit_selection.to_dict(), options.get("transit_color_mode"),
+        "transit": ["bus-corridors-v3", transit_selection.to_dict(), options.get("transit_color_mode"),
+                    (data.get("transports") or {}).get("abstract", False),
+                    ((data.get("transports") or {}).get("transit_view") or {}).get("composite_corridors", True),
                     {key: cfg.get("color") for key, cfg in data.get("transports", {}).get("types", {}).items()},
                     (data.get("transports") or {}).get("grouping", {})],
-        "stations": [transit_selection.to_dict(),
-                     options.get("station_merge_enabled", station_cfg.get("merge_enabled", True)),
-                     options.get("station_merge_range", station_cfg.get("merge_range", 48.0)),
-                     {key: station_cfg.get(key, default)
-                      for key, default in (("merge_bus_tram", True), ("merge_train_metro", False), ("merge_overrides", {}))}],
+        "stations": [transit_selection.to_dict(), _preview_station_merge(station_cfg, options)],
         "districts": [
             "navigation-anchor-v1",
             "district-palette-index-v1",
@@ -1243,7 +1262,8 @@ def preview_source_signatures(style, options):
     dependencies["buildings"] = ["navigation-anchor-v1", "building-categories-v1", poi_icon_colors, options.get("poi_mapping_revision", 0),
                                  data.get("poi_icons", {}).get("use_game_names", False)]
     dependencies["traffic"] = "edge-bands-v3"
-    for key in ("forest", "railway", "proceduralObjects"):
+    dependencies["railway"] = "physical-track-road-tram-v2"
+    for key in ("forest", "proceduralObjects"):
         dependencies[key] = 1
     # labels.geojson 始终携带完整的道路 / 区划 / 区域文字。显示开关由
     # preview_theme 的轻量展示状态控制，不能让开关文字触发场景重编译。
@@ -1500,6 +1520,7 @@ class PreviewSceneCompiler:
                 },
                 "sources": sources,
                 "roadOrder": options.get("roadOrder", previous_manifest.get("roadOrder", {})),
+                "busCorridors": options.get("busCorridors", previous_manifest.get("busCorridors", {})),
                 "sourceSignatures": signatures,
                 "sourceRevisions": {key: (int(revision) * 2 + (phase == "full") if "phase" in options else int(revision)) if key in changed else
                     previous_manifest.get("sourceRevisions", {}).get(key, int(revision)) for key in signatures},
@@ -1693,8 +1714,7 @@ class PreviewSceneCompiler:
                     descriptor.update({
                         "cacheKey": model.cache_key,
                         "schemaVersion": model.schema_version,
-                        "worldBounds": [-WORLD_HALF, -WORLD_HALF,
-                                        WORLD_HALF, WORLD_HALF],
+                        "worldBounds": list(model.world_transform.bounds),
                     })
                     options["surfaceFields"]["builtArea"] = descriptor
                     sources.pop("builtArea", None)
@@ -1765,8 +1785,13 @@ class PreviewSceneCompiler:
                          + (float(z) + .5) / water.upscale * water.cell)
                         for x, z in smooth
                     ])
-            water_features = [_feature(f"water:{i}", geometry, geometryRole="water")
-                              for i, geometry in enumerate(_ring_geometries(rings))]
+            for index, geometry in enumerate(_ring_geometries(rings)):
+                shore = sum(hypot(b[0] - a[0], b[1] - a[1])
+                            for ring in geometry['coordinates'] for a, b in zip(ring, ring[1:]))
+                water_features.append(_feature(
+                    f"water:{index}", geometry, geometryRole="water",
+                    areaSquareMeters=_preview_area_square_meters(geometry),
+                    shorelineMeters=round(shore * METERS_PER_DEGREE)))
             _write_geojson(root, "water", water_features, revision, sources)
 
         if "railway" in options["changed"]:
@@ -1790,6 +1815,15 @@ class PreviewSceneCompiler:
             geometry_cache = {}
             model = _preview_transit_model(
                 mapdata, options["style"], options, session=session)
+            transport_cfg = options["style"].get("transports", {})
+            bus_geometry = {}
+            options["busCorridors"] = {}
+            if (not transport_cfg.get("abstract", False)
+                    and (transport_cfg.get("transit_view") or {}).get("composite_corridors", True)):
+                from .carrier import build_bus_corridors
+                layout = build_bus_corridors(session.document, model)
+                bus_geometry = layout.line_geometries()
+                options["busCorridors"] = layout.recovery_report()
             raw_by_id = model.source_lines
             stops_by_line = {}
             for route in model.routes:
@@ -1803,7 +1837,8 @@ class PreviewSceneCompiler:
                 resolved = resolve_route_geometry(
                     mapdata, source_line, kind, cache=geometry_cache)
                 parts = [part for part in resolved.parts or (resolved.points,) if len(part) >= 2]
-                coordinates = [[world_to_geo(point.x, point.z) for point in part] for part in parts]
+                display_parts = bus_geometry[line.id].parts if line.id in bus_geometry else parts
+                coordinates = [[world_to_geo(point.x, point.z) for point in part] for part in display_parts]
                 if not coordinates:
                     continue
                 line_id = int(line.id)
@@ -1816,7 +1851,7 @@ class PreviewSceneCompiler:
                     for part in parts for a, b in zip(part, part[1:]))
                 transit.append(_feature(
                     f"route:{line_id}",
-                    ({"type": "LineString", "coordinates": coordinates[0]} if len(parts) == 1
+                    ({"type": "LineString", "coordinates": coordinates[0]} if len(coordinates) == 1
                      else {"type": "MultiLineString", "coordinates": coordinates}),
                     routeId=line_id, lineId=line_id,
                     groupId=(model.group_of.get(line_id).id
@@ -1883,11 +1918,11 @@ class PreviewSceneCompiler:
             district_contours = _grid_contour_geometries(
                 administrative,
                 float(getattr(document, "district_cell", 0.0) or 0.0),
-                DistrictLayer(), style.get("district", {}))
+                DistrictLayer(), style.get("district", {}), layer_grid_bounds(document))
             zone_contours = _grid_contour_geometries(
                 functional,
                 float(getattr(document, "park_cell", 0.0) or 0.0),
-                ZoneLayer(), style.get("zone", {}))
+                ZoneLayer(), style.get("zone", {}), layer_grid_bounds(document))
             from .zone_geometry import functional_zone_geometries
             for item, polygons, source_ids in functional_zone_geometries(functional):
                 coordinates = [[
@@ -1899,7 +1934,8 @@ class PreviewSceneCompiler:
                 zone_features.append(_feature(
                     f"area:{item.id}", geometry, areaId=int(item.id),
                     sourceAreaIds=source_ids, name=item.name.text, kind=item.kind,
-                    zoneKind=_enum_text(item.zone_kind), geometryRole="area"))
+                    zoneKind=_enum_text(item.zone_kind), geometryRole="area",
+                    areaSquareMeters=_preview_area_square_meters(geometry)))
             for palette_index, item in enumerate((*administrative, *(item for item in functional if item.grid_points))):
                 target = zone_features if item.kind == "PARK_ZONE" else district_features
                 contours = zone_contours if item.kind == "PARK_ZONE" else district_contours
@@ -1917,6 +1953,7 @@ class PreviewSceneCompiler:
                         f"area:{item.id}", geometry, areaId=int(item.id),
                         name=item.name.text, kind=item.kind,
                         zoneKind=_enum_text(item.zone_kind), geometryRole="area",
+                        areaSquareMeters=_preview_area_square_meters(geometry),
                         **({"paletteIndex": palette_index} if item.kind != "PARK_ZONE" else {})))
             _write_geojson(root, "districts", district_features, revision, sources)
             _write_geojson(root, "zones", zone_features, revision, sources)
@@ -2007,7 +2044,7 @@ class PreviewSceneCompiler:
                     nameSource=selected_name.source,
                     iconStatus=("orphan" if item.kind not in catalog_kinds
                                 else "pending"),
-                    geometryRole="poi"))
+                    geometryRole="poi", **_poi_stop_members(item)))
             # 交通视图标注沿用普通地图 POI 的名称和 drawName 协议，可见性由预览器单独控制。
             transit_view_kinds = set(getattr(transit_view_catalog, "kinds", ()))
             transit_visibility_cfg = {
@@ -2057,7 +2094,7 @@ class PreviewSceneCompiler:
                     owner="transit", nameSource=selected_name.source,
                     iconStatus=("orphan" if item.kind not in transit_view_kinds
                                 else "pending"),
-                    geometryRole="poi"))
+                    geometryRole="poi", **_poi_stop_members(item)))
             icon_colors, hidden_icon_keys = _compile_poi_atlas(
                 root, {**cfg, "_poi_mapping_override": options["style"].get("_poi_mapping_override")}, {p["properties"]["iconKey"] for p in (
                     pois + transit_view_pois)},
@@ -2066,14 +2103,19 @@ class PreviewSceneCompiler:
             suppressed = set(icon_diagnostics["hidden"])
             pois = [p for p in pois if p["properties"]["iconKey"] not in suppressed]
             transit_view_pois = [p for p in transit_view_pois if p["properties"]["iconKey"] not in suppressed]
+            station_buildings = {building.id for building in session.document.buildings
+                                 if str(building.role) == "TRANSIT_STATION"}
             for feature in pois + transit_view_pois:
                 props = feature["properties"]
                 # POI 独立携带游戏译名，离线裁剪或关闭建筑图层后仍可搜索分类。
                 if props["sourceKind"] == "building":
-                    building = building_names.buildings[int(props["sourceId"])]
+                    building_id = int(props["sourceId"])
+                    building = building_names.buildings[building_id]
                     props.update(categoryId=building.category_id,
                                  categoryName=building.category_name,
                                  categoryLocale=building.category_locale)
+                    if building_id in station_buildings:
+                        props["stationBuilding"] = True
                 if props.get("iconStatus") == "orphan":
                     icon_diagnostics["orphan"].append(props["poiId"])
                 else:
@@ -2263,12 +2305,15 @@ class _PreviewRequestHandler(BaseHTTPRequestHandler):
                 self.send_error(404)
                 return
             body = _json_bytes(payload)
-            self.send_response(200)
-            self.send_header("Content-Type", "application/json; charset=utf-8")
-            self.send_header("Content-Length", str(len(body)))
-            self.send_header("Cache-Control", "no-store")
-            self.end_headers()
-            self.wfile.write(body)
+            try:
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json; charset=utf-8")
+                self.send_header("Content-Length", str(len(body)))
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                self.wfile.write(body)
+            except ConnectionError:
+                pass  # 切换文档时 Viewer 会取消未完成的导航请求。
             return
         try:
             target = (Path(root) / Path(*relative)).resolve()

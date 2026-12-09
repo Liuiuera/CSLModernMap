@@ -591,6 +591,7 @@ class NetworkSegment(_Serializable):
     car_speed: dict[str, Any] | None = None
     build_index: int | None = None
     growth_initial: bool = False
+    _unknown_level: str | None = field(default=None, init=False, repr=False)
 
     def __post_init__(self) -> None:
         self.id = int(self.id)
@@ -601,7 +602,10 @@ class NetworkSegment(_Serializable):
         raw_mode = self.mode
         self.mode = _enum_value(SegmentMode, raw_mode, SegmentMode.GROUND)
         if self.level is not None:
-            self.level = _enum_value(RoadLevel, self.level, RoadLevel.SPECIAL)
+            raw_level = str(self.level)
+            self.level = _enum_value(RoadLevel, raw_level, RoadLevel.SPECIAL)
+            if self.level == RoadLevel.SPECIAL and raw_level.casefold() != RoadLevel.SPECIAL.value.casefold():
+                self._unknown_level = raw_level
         if self.transit_for is not None:
             raw_transit = self.transit_for
             self.transit_for = _enum_value(TransitKind, raw_transit, TransitKind.OTHER)
@@ -620,6 +624,17 @@ class NetworkSegment(_Serializable):
         if (self.kind is NetworkKind.OTHER and not self.source_raw and raw_kind
                 and not isinstance(raw_kind, NetworkKind)):
             self.source_raw = str(raw_kind)
+
+    @property
+    def source_level(self) -> str | None:
+        if self.level == RoadLevel.SPECIAL and self._unknown_level is not None:
+            return self._unknown_level
+        return str(self.level) if self.level is not None else None
+
+    def to_dict(self):
+        result = super().to_dict()
+        result["level"] = self.source_level
+        return result
 
     @property
     def is_road(self) -> bool:

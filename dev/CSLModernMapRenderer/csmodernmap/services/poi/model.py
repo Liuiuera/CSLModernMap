@@ -186,7 +186,8 @@ class POIJobParams:
             "hub_core_m": self.hub_core_m,
             "facility_hierarchy_enabled": self.facility_hierarchy_enabled,
             "children_min_zoom": self.children_min_zoom,
-            "active_profile": self.active_profile,
+            "merge_profile": {key: self.active_profile.get(key) for key in ("merge_enabled", "groups")}
+                             if self.active_profile else None,
             "allow_different_station_names": self.allow_different_station_names,
             "transit_types": self.transit_types,
             "transit_line_ids": self.transit_line_ids,
