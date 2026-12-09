@@ -30,18 +30,6 @@ struct PreviewQuality: Codable, Equatable {
         [textPercent,linePercent,iconPercent].allSatisfy { (50...200).contains($0) }
     }
 
-    func applied(from acknowledgement: JSON) throws -> Self {
-        let applied: Self
-        if let raw = acknowledgement["quality"] {
-            let data = try JSONSerialization.data(withJSONObject: raw, options: [.fragmentsAllowed])
-            applied = try JSONDecoder().decode(Self.self, from: data)
-        } else {
-            applied = self
-        }
-        guard applied.isValid else { throw AppFailure(message: "地图未确认预览质量设置。") }
-        return applied
-    }
-
     var message: [String: Any] {
         ["pixelScale":pixelScale,"lineDetail":lineDetail,"polygonDetail":polygonDetail,
          "textPercent":textPercent,"linePercent":linePercent,"iconPercent":iconPercent]
