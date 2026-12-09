@@ -1874,5 +1874,6 @@
   "gui.transit_view.label_style.split-sign": "アイコン分割型バッジ",
   "gui.transit_view.label_style.solid-sign": "コンパクトな単色標識",
   "gui.transit_view.label_style.frame-sign": "細枠の標識",
-  "gui.transit_view.label_style.underline-sign": "下部カラーバンド"
+  "gui.transit_view.label_style.underline-sign": "下部カラーバンド",
+  "gui.transit.bus_corridor_recovery": "欠落した交差点 {nodes} 件をスキップし、バス路線 {lines} 本を利用可能な元の形状で描画しました。"
 }

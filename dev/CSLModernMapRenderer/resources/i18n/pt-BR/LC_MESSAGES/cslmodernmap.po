@@ -5881,3 +5881,6 @@ msgstr "Placa com contorno fino"
 
 msgid "gui.transit_view.label_style.underline-sign"
 msgstr "Faixa de cor inferior"
+
+msgid "gui.transit.bus_corridor_recovery"
+msgstr "Ignoradas {nodes} interseções ausentes; {lines} linhas de ônibus usam a geometria original disponível."

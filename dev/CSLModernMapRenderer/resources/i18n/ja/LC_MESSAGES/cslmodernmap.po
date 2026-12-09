@@ -5704,3 +5704,6 @@ msgstr "細枠の標識"
 
 msgid "gui.transit_view.label_style.underline-sign"
 msgstr "下部カラーバンド"
+
+msgid "gui.transit.bus_corridor_recovery"
+msgstr "欠落した交差点 {nodes} 件をスキップし、バス路線 {lines} 本を利用可能な元の形状で描画しました。"

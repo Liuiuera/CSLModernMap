@@ -1874,5 +1874,6 @@
   "gui.rmp.progress.model": "Preparing the transit model",
   "gui.rmp.progress.layout": "Generating the schematic layout and water areas",
   "gui.rmp.progress.facilities": "Preparing editable stops, lines and facilities",
-  "gui.rmp.progress.ready": "Project draft ready"
+  "gui.rmp.progress.ready": "Project draft ready",
+  "gui.transit.bus_corridor_recovery": "Skipped {nodes} missing junctions; {lines} bus lines use their original available geometry."
 }

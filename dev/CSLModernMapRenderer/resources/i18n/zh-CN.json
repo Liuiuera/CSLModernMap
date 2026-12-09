@@ -1874,5 +1874,6 @@
   "gui.rmp.progress.model": "准备交通模型",
   "gui.rmp.progress.layout": "生成示意布局与水域",
   "gui.rmp.progress.facilities": "整理可编辑站线与设施",
-  "gui.rmp.progress.ready": "工程草稿已生成"
+  "gui.rmp.progress.ready": "工程草稿已生成",
+  "gui.transit.bus_corridor_recovery": "已略过 {nodes} 个缺失路口，{lines} 条公交线路改用原有可用线路绘制。"
 }

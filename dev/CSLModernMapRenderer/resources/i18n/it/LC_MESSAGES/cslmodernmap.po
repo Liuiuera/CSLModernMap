@@ -5902,3 +5902,6 @@ msgstr "Targa con bordo sottile"
 
 msgid "gui.transit_view.label_style.underline-sign"
 msgstr "Fascia colorata in basso"
+
+msgid "gui.transit.bus_corridor_recovery"
+msgstr "Ignorati {nodes} incroci mancanti; {lines} linee di autobus usano la geometria originale disponibile."

@@ -1874,5 +1874,6 @@
   "gui.transit_view.label_style.split-sign": "Табличка с отдельным полем для значка",
   "gui.transit_view.label_style.solid-sign": "Компактная цветная плашка",
   "gui.transit_view.label_style.frame-sign": "Табличка с тонкой рамкой",
-  "gui.transit_view.label_style.underline-sign": "Цветная полоса снизу"
+  "gui.transit_view.label_style.underline-sign": "Цветная полоса снизу",
+  "gui.transit.bus_corridor_recovery": "Пропущено отсутствующих перекрёстков: {nodes}; автобусных линий с исходной доступной геометрией: {lines}."
 }

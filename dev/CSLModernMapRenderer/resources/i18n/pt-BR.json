@@ -1874,5 +1874,6 @@
   "gui.transit_view.label_style.split-sign": "Etiqueta com ícone separado",
   "gui.transit_view.label_style.solid-sign": "Etiqueta compacta de cor sólida",
   "gui.transit_view.label_style.frame-sign": "Placa com contorno fino",
-  "gui.transit_view.label_style.underline-sign": "Faixa de cor inferior"
+  "gui.transit_view.label_style.underline-sign": "Faixa de cor inferior",
+  "gui.transit.bus_corridor_recovery": "Ignoradas {nodes} interseções ausentes; {lines} linhas de ônibus usam a geometria original disponível."
 }

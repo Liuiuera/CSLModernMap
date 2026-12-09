@@ -5704,3 +5704,6 @@ msgstr "CSLMAP 為相容格式，可能不支援部分新功能。建議使用 C
 
 msgid "gui.file.unversioned_xml"
 msgstr "此 CSLMAP 檔案沒有版本號，已以相容格式開啟。部分新功能可能無法使用，建議使用 CMM 格式匯出地圖。"
+
+msgid "gui.transit.bus_corridor_recovery"
+msgstr "已略過 {nodes} 個缺失路口，{lines} 條公車路線改用原有可用路線繪製。"

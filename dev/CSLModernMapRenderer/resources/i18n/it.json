@@ -1874,5 +1874,6 @@
   "gui.transit_view.label_style.split-sign": "Targa con icona separata",
   "gui.transit_view.label_style.solid-sign": "Targa compatta a tinta unita",
   "gui.transit_view.label_style.frame-sign": "Targa con bordo sottile",
-  "gui.transit_view.label_style.underline-sign": "Fascia colorata in basso"
+  "gui.transit_view.label_style.underline-sign": "Fascia colorata in basso",
+  "gui.transit.bus_corridor_recovery": "Ignorati {nodes} incroci mancanti; {lines} linee di autobus usano la geometria originale disponibile."
 }
