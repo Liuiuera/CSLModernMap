@@ -5,7 +5,7 @@ from collections import defaultdict
 from contextlib import contextmanager
 from math import isfinite
 
-from .model import MapIssue, NetworkSegment, ObjectRef
+from .model import MapIssue, NetworkSegment, ObjectRef, _growth_field_error
 
 
 COLLECTION_KINDS = {
@@ -122,12 +122,20 @@ class ReadRecovery:
         kind = COLLECTION_KINDS[name]
         for index, raw in enumerate(values):
             object_id = raw.get("id") if isinstance(raw, dict) else None
-            with self.record(kind, object_id, f"{name}[{index}]"):
+            location = f"{name}[{index}]"
+            with self.record(kind, object_id, location):
                 _record_shape(kind, raw)
+                growth_error = _growth_field_error(raw) if kind in {"network", "building"} else None
+                if growth_error:
+                    raw = {**raw, "build_index": None, "growth_initial": False}
                 item = model.from_dict(raw)
                 if isinstance(item, NetworkSegment) and item.is_road and item.level is None:
                     raise ValueError("road has no valid road level")
                 result.append(item)
+                if growth_error:
+                    self.issues.append(MapIssue("info", "READ_GROWTH_UNKNOWN",
+                        f"{location} (id={object_id!r}): {growth_error}; construction order unknown",
+                        [ObjectRef(kind, item.id)]))
         return result
 
     def finish(self, document):

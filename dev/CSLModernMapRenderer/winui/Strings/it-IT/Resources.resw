@@ -4828,4 +4828,26 @@ Codex di Shao Tang, dessert d'erba</value>
   <data name="About_CheckUpdates" xml:space="preserve"><value>Controlla aggiornamenti</value></data>
   <data name="About_UpdateHelp" xml:space="preserve"><value>Consulta la pagina del mod del tuo gioco. Dopo aver aggiornato il mod, seleziona «Installa / aggiorna il visualizzatore» nel gioco.</value></data>
   <data name="About_ReleaseNotes" xml:space="preserve"><value>Note di versione</value></data>
+  <data name="Growth_Title" xml:space="preserve"><value>Crescita urbana</value></data>
+  <data name="Growth_Export" xml:space="preserve"><value>Esporta questa fase</value></data>
+  <data name="Growth_Present" xml:space="preserve"><value>Oggi</value></data>
+  <data name="Growth_Play" xml:space="preserve"><value>Riproduci</value></data>
+  <data name="Growth_Pause" xml:space="preserve"><value>Pausa</value></data>
+  <data name="Growth_Help" xml:space="preserve"><value>Ordine di costruzione relativo degli edifici, delle strade e dei binari ancora presenti</value></data>
+  <data name="Growth_Missing" xml:space="preserve"><value>Questa mappa non contiene l’ordine di costruzione. Esporta di nuovo la città con la mod aggiornata.</value></data>
+  <data name="Growth_Outside" xml:space="preserve"><value>Riporta la vista sulla città prima di esportare.</value></data>
+  <data name="GrowthSatelliteNote.Text" xml:space="preserve"><value>Le immagini satellitari sono visibili solo nella fase attuale.</value></data>
+  <data name="Growth_Preparing" xml:space="preserve"><value>Preparazione della crescita urbana</value></data>
+  <data name="Growth_Approximate" xml:space="preserve"><value>La ricostruzione è indicativa. Alcuni edifici e strade potrebbero apparire più tardi se sono stati ristrutturati.</value></data>
+  <data name="Growth_ApproximateCs2" xml:space="preserve"><value>Gli edifici appaiono all’incirca nell’ordine di costruzione delle rispettive strade di accesso.</value></data>
+  <data name="Growth_Roads" xml:space="preserve"><value>Preparazione della rete stradale</value></data>
+  <data name="Growth_Display" xml:space="preserve"><value>Caricamento della mappa</value></data>
+  <data name="Growth_PlaybackSettings" xml:space="preserve"><value>Impostazioni di riproduzione</value></data>
+  <data name="Growth_StartProgress" xml:space="preserve"><value>Inizio (%)</value></data>
+  <data name="Growth_EndProgress" xml:space="preserve"><value>Fine (%)</value></data>
+  <data name="Growth_Duration" xml:space="preserve"><value>Durata (s)</value></data>
+  <data name="Growth_InvalidPlayback" xml:space="preserve"><value>Inserisci percentuali intere da 0 a 100. L’inizio deve precedere la fine. La durata deve essere tra 0,5 e 60 secondi, con al massimo una cifra decimale.</value></data>
+  <data name="Growth_GifDescription" xml:space="preserve"><value>Esporta l’intervallo selezionato</value></data>
+  <data name="Growth_Limits" xml:space="preserve"><value>Gli edifici, le strade e i binari ancora presenti appaiono in ordine di costruzione. Le strade modificate, il terreno e l’acqua sono mostrati nello stato al momento dell’esportazione. Non è possibile ricostruire demolizioni, lavori di modifica o date di gioco. In Cities: Skylines II l’ordine degli edifici è stimato in base ai collegamenti stradali attuali.</value></data>
+  <data name="Growth_DisplayFailed" xml:space="preserve"><value>Impossibile visualizzare la mappa della riproduzione. La mappa normale è di nuovo disponibile.</value></data>
 </root>

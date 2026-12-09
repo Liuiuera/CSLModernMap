@@ -17,7 +17,7 @@ class RoadChain:
     members: tuple[int, ...]
 
 
-def street_chains(mapdata, *, road_ids=None):
+def street_chains(mapdata, *, road_ids=None, stages=None):
     """将同名同类道路连接为可沿线排布文字的稳定链。"""
     segments = {}
     point_sets = {}
@@ -38,12 +38,13 @@ def street_chains(mapdata, *, road_ids=None):
         if len(points) < 2:
             continue
         level = classify_segment(segment, definition).value
-        key = (text, "CUSTOM" if custom else "GAME", level)
+        first = stages.get(segment.id, 100) if stages is not None else 100
+        key = (text, "CUSTOM" if custom else "GAME", level, first)
         groups.setdefault(key, []).append(segment.id)
         segments[segment.id] = segment
         point_sets[segment.id] = points
     result = []
-    for (text, source, level), ids in sorted(groups.items()):
+    for (text, source, level, _stage), ids in sorted(groups.items()):
         links = {}
         for id_ in ids:
             segment = segments[id_]

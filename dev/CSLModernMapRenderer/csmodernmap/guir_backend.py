@@ -2814,7 +2814,7 @@ class GuirBackend:
                                metro_options=None, output_profile=None,
                                poi_profile=None, poi_visibility_snapshot=None,
                                poi_profile_target=None,
-                               full_city_default=False) -> dict:
+                               full_city_default=False, include_satellite=True) -> dict:
         """冻结全部渲染输入，包括视图局部配置和 POI 配置。"""
         context = getattr(context, "value", context)
         if context == "metro":
@@ -2873,7 +2873,7 @@ class GuirBackend:
         if context != "transit" and not job["ui"]["text_enabled"]:
             job["ui"]["poi_visibility_snapshot"]["icons"] = {
                 group: False for group in job["ui"]["poi_visibility_snapshot"]["icons"]}
-        if self.layer_visibility.get("satellite") and context != "transit":
+        if include_satellite and self.layer_visibility.get("satellite") and context != "transit":
             from .satellite_image import ensure_satellite
             import tempfile
             def satellite_asset():
@@ -2922,10 +2922,10 @@ class GuirBackend:
             job["ui"]["png_poi_options"] = dict(request.png_poi_options)
         job["final_png"] = True
         if file_result:
-            return self._submit_png_job_in_engine(job, request.target, callbacks, preview_stop)
+            return self._submit_image_file_job(job, request.target, callbacks, preview_stop)
         return self.submit(job, callbacks)
 
-    def _submit_png_job_in_engine(self, job, target, callbacks, preview_stop=None):
+    def _submit_image_file_job(self, job, target, callbacks, preview_stop=None):
         export = preview_stop is None
         if self.session is None or (export and (self._busy or self.local_render_active)):
             return False
@@ -2933,8 +2933,10 @@ class GuirBackend:
         callbacks = dict(callbacks or {})
         target = Path(target)
         target.parent.mkdir(parents=True, exist_ok=True)
-        temporary = tempfile.TemporaryDirectory(prefix=".csl-png-", dir=target.parent)
-        output = Path(temporary.name) / "result.png"
+        gif = job.get("export_format") == "GIF"
+        extension = "gif" if gif else "png"
+        temporary = tempfile.TemporaryDirectory(prefix=f".csl-{extension}-", dir=target.parent)
+        output = Path(temporary.name) / f"result.{extension}"
         stop = threading.Event() if export else preview_stop
 
         def check_cancel():
@@ -2949,16 +2951,20 @@ class GuirBackend:
         def run():
             stats, error = {}, None
             try:
-                if job.get("kind") == "interchanges":
+                if gif:
+                    stats = _render_worker.write_growth_gif(job, output, session=session, progress=progress,
+                                                          check_cancel=check_cancel)
+                elif job.get("kind") == "interchanges":
                     result = _render_worker.run_interchanges_task(job, session=session, progress=progress, check_cancel=check_cancel)
                 elif job.get("kind") == "transit":
                     result = _render_worker.run_transit_task(job, session=session, progress=progress)
                 else:
                     result = _render_worker.run_render_task(
                         job, session=session, progress=progress, check_cancel=check_cancel)
-                check_cancel()
-                export_png(result["image"], str(output))
-                stats = result.get("stats") or {}
+                if not gif:
+                    check_cancel()
+                    export_png(result["image"], str(output))
+                    stats = result.get("stats") or {}
             except Exception as exc:
                 error = exc
 
@@ -2984,7 +2990,7 @@ class GuirBackend:
                         self._emit("busy", False)
             self._post(finish)
 
-        thread = threading.Thread(target=run, name="winui-png-render", daemon=True)
+        thread = threading.Thread(target=run, name=f"winui-{extension}-render", daemon=True)
         if export:
             self._local_render_stop = stop
             self._local_render_thread = thread
@@ -3008,7 +3014,7 @@ class GuirBackend:
         job = {"kind": "interchanges", "ui": ui, "style": self.theme_stem, "aa": automatic_antialias(),
                "layers": [key for key in request.get("layers", self._enabled_layers()) if key != "watermark"],
                "request": copy.deepcopy(request)}
-        return self._submit_png_job_in_engine(job, target, callbacks)
+        return self._submit_image_file_job(job, target, callbacks)
 
     def update_transit_options(self, metro: bool, opts: dict, *, theme=None) -> None:
         """持久化共用的交通对话框选项协议。"""

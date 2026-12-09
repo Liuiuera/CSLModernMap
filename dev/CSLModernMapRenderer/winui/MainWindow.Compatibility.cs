@@ -14,8 +14,9 @@ public sealed partial class MainWindow
         _snapshot.GetProperty("documentEpoch").GetInt32() == _engineDocumentEpoch &&
         _snapshot.GetProperty("hasDocument").GetBoolean();
 
-    private Task EnableCompatibilityPreviewAsync()
+    private async Task EnableCompatibilityPreviewAsync()
     {
+        await CloseGrowthAsync();
         _compatibilityPreview = true;
         ResetPreview();
         _ = SafeRequestAsync("setPreviewEnabled", new { enabled = false });
@@ -24,7 +25,6 @@ public sealed partial class MainWindow
         ChangeInspectorContext();
         ApplyMapTaskState();
         QueueCompatibilityPreview(immediate: true);
-        return Task.CompletedTask;
     }
 
     private void ResetCompatibilityImage()

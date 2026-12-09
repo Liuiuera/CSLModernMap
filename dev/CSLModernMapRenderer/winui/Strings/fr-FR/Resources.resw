@@ -4828,4 +4828,26 @@ Shaotang Shaoxiancao Codex</value>
   <data name="About_CheckUpdates" xml:space="preserve"><value>Rechercher des mises à jour</value></data>
   <data name="About_UpdateHelp" xml:space="preserve"><value>Consultez la page du mod de votre jeu. Après la mise à jour du mod, choisissez « Installer / mettre à jour la visionneuse » dans le jeu.</value></data>
   <data name="About_ReleaseNotes" xml:space="preserve"><value>Notes de version</value></data>
+  <data name="Growth_Title" xml:space="preserve"><value>Croissance urbaine</value></data>
+  <data name="Growth_Export" xml:space="preserve"><value>Exporter cette étape</value></data>
+  <data name="Growth_Present" xml:space="preserve"><value>Aujourd’hui</value></data>
+  <data name="Growth_Play" xml:space="preserve"><value>Lire</value></data>
+  <data name="Growth_Pause" xml:space="preserve"><value>Pause</value></data>
+  <data name="Growth_Help" xml:space="preserve"><value>Ordre de construction relatif des bâtiments, routes et voies encore en place</value></data>
+  <data name="Growth_Missing" xml:space="preserve"><value>Cette carte ne contient pas l’ordre de construction. Exportez à nouveau la ville avec le mod à jour.</value></data>
+  <data name="Growth_Outside" xml:space="preserve"><value>Ramenez la vue sur la ville avant l’exportation.</value></data>
+  <data name="GrowthSatelliteNote.Text" xml:space="preserve"><value>L’image satellite est visible uniquement à l’étape actuelle.</value></data>
+  <data name="Growth_Preparing" xml:space="preserve"><value>Préparation de la croissance urbaine</value></data>
+  <data name="Growth_Approximate" xml:space="preserve"><value>Cette reconstitution est approximative. Les bâtiments et les routes qui ont été rénovés peuvent apparaître un peu plus tard.</value></data>
+  <data name="Growth_ApproximateCs2" xml:space="preserve"><value>Les bâtiments apparaissent approximativement dans l’ordre de construction de leurs voies d’accès.</value></data>
+  <data name="Growth_Roads" xml:space="preserve"><value>Préparation du réseau routier</value></data>
+  <data name="Growth_Display" xml:space="preserve"><value>Chargement de la carte</value></data>
+  <data name="Growth_PlaybackSettings" xml:space="preserve"><value>Paramètres de lecture</value></data>
+  <data name="Growth_StartProgress" xml:space="preserve"><value>Début (%)</value></data>
+  <data name="Growth_EndProgress" xml:space="preserve"><value>Fin (%)</value></data>
+  <data name="Growth_Duration" xml:space="preserve"><value>Durée (s)</value></data>
+  <data name="Growth_InvalidPlayback" xml:space="preserve"><value>Saisissez des pourcentages entiers de 0 à 100. Le début doit précéder la fin. La durée doit être comprise entre 0,5 et 60 secondes, avec une décimale au maximum.</value></data>
+  <data name="Growth_GifDescription" xml:space="preserve"><value>Exporter la plage sélectionnée</value></data>
+  <data name="Growth_Limits" xml:space="preserve"><value>Les bâtiments, routes et voies ferrées encore présents apparaissent dans leur ordre de construction. Les routes remaniées, le relief et les plans d’eau sont affichés tels qu’à l’exportation. Les démolitions, les étapes des travaux et les dates en jeu ne peuvent pas être reconstituées. Dans Cities: Skylines II, l’ordre des bâtiments est estimé à partir de leurs raccordements routiers actuels.</value></data>
+  <data name="Growth_DisplayFailed" xml:space="preserve"><value>La carte de la relecture n’a pas pu s’afficher. La carte normale est de nouveau disponible.</value></data>
 </root>

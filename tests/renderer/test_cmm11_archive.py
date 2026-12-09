@@ -1,4 +1,4 @@
-"""CMM 1.1 archive compatibility, integrity and satellite placement."""
+"""CMM archive compatibility, integrity and satellite placement."""
 import gzip
 import io
 import json
@@ -16,9 +16,9 @@ from csmodernmap.preview_terrain import PreviewTerrainCompiler
 from csmodernmap.satellite_image import render_satellite, compile_satellite
 
 
-def members():
+def members(version='cmm1.1'):
     doc = MapDocument.from_dict({}).to_dict()
-    doc['schema_version'] = 'cmm1.1'
+    doc['schema_version'] = version
     doc['satellite'] = {'world_bounds_xz': [0, 0, 4, 4]}
     pixels = np.zeros((4, 4, 3), dtype=np.uint8)
     pixels[:2,:2] = [255,0,0]
@@ -47,17 +47,19 @@ def test_old_gzip_and_plain_cmm_remain_readable(tmp_path):
     assert load_document(plain).schema_version == 'cmm-v1'
 
 
-def test_archive_roundtrip_preserves_image_coordinates_and_edits(tmp_path):
-    entries = members()
+@pytest.mark.parametrize('version', ['cmm1.1', 'cmm1.2'])
+def test_archive_roundtrip_preserves_image_coordinates_and_edits(tmp_path, version):
+    entries = members(version)
     entries['edits.json'] = '{"building_names":{"7":"学校"}}'
     path = package(tmp_path/'city.cmm', entries)
     doc = load_document(path)
-    assert doc.schema_version == 'cmm1.1'
+    assert doc.schema_version == version
     assert doc._satellite_png == entries['satellite.png']
     assert not any(i.code == 'SCHEMA_VERSION' for i in doc.validate())
     saved = tmp_path/'saved.cmm'
     dump_json(doc, saved)
     reread = load_document(saved)
+    assert reread.schema_version == version
     assert reread._satellite_info == doc._satellite_info
     assert reread._archive_edits == doc._archive_edits
     assert reread._satellite_png == doc._satellite_png

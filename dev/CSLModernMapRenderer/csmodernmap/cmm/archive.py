@@ -1,4 +1,4 @@
-"""CMM 1.1 ZIP 容器；成员只在内存读取，不解包到磁盘。"""
+"""CMM ZIP 容器；成员只在内存读取，不解包到磁盘。"""
 from __future__ import annotations
 
 import io
@@ -7,6 +7,8 @@ import math
 import zipfile
 import zlib
 from PIL import Image
+
+from .file_format import CMM_ARCHIVE_VERSIONS
 
 
 def read_archive(path, *, on_warning=None):
@@ -49,8 +51,8 @@ def read_archive(path, *, on_warning=None):
         raise ValueError("CMM archive is missing city.json")
     text = entries["city.json"].decode("utf-8-sig")
     raw = json.loads(text)
-    if not isinstance(raw, dict) or raw.get("schema_version") != "cmm1.1":
-        raise ValueError("CMM ZIP requires schema_version cmm1.1")
+    if not isinstance(raw, dict) or raw.get("schema_version") not in CMM_ARCHIVE_VERSIONS:
+        raise ValueError("CMM ZIP requires schema_version " + " or ".join(CMM_ARCHIVE_VERSIONS))
     try:
         if satellite_error is not None:
             raise ValueError(satellite_error)
@@ -120,7 +122,10 @@ def write_archive(document, path):
     from pathlib import Path
     path = Path(path)
     raw = document.to_dict()
-    raw["schema_version"] = "cmm1.1"
+    if document.metadata.origin.game.lower() == "cs1":
+        raw["schema_version"] = "cmm1.2"
+    elif raw["schema_version"] == "cmm-v1":
+        raw["schema_version"] = "cmm1.1"
     with tempfile.NamedTemporaryFile(dir=path.parent, suffix=".tmp", delete=False) as temporary:
         temp = Path(temporary.name)
     try:

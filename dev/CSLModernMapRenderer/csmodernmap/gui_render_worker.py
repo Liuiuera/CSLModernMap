@@ -507,9 +507,15 @@ def run_render_task(
     if document is None:
         document = _parse_for_render(file, p_parse)
         cache[file] = document
-    if job.get("satellite_composite_path"):
+    growth_frame = None
+    if job.get("growthStage", 100) < 100:
+        from .city_growth import GROWTH_LAYERS, GrowthIndex
+        session = session if session is not None else _session_for(document)
+        growth_frame = GrowthIndex.for_session(session), job["growthStage"]
+        job = {**job, "layers": [layer for layer in job["layers"] if layer in GROWTH_LAYERS]}
+    elif job.get("satellite_composite_path"):
         document._satellite_composite = Path(job["satellite_composite_path"]).read_bytes()
-    if job.get("satellite_filtered_path"):
+    if job.get("growthStage", 100) == 100 and job.get("satellite_filtered_path"):
         document._satellite_filtered = (tuple(job["satellite_filter_key"]),
                                         Path(job["satellite_filtered_path"]).read_bytes())
     timer.end("load.xml")
@@ -534,6 +540,7 @@ def run_render_task(
 
         job_kind=job.get("job_kind", "normal"),
     )
+    renderer.growth_frame = growth_frame
     aa_rate = 2 if job.get("aa") else 1
     renderer.preview_callback = None if job.get("final_png") else getattr(progress, "preview", None)
     renderer.cancel_check = check_cancel
@@ -576,6 +583,56 @@ def run_render_task(
 
 class TransitSelectionError(ValueError):
     """路线选择不满足渲染要求，可直接向用户展示。"""
+
+
+def write_growth_gif(job, target, *, session, progress, check_cancel):
+    from .city_growth import GROWTH_LAYERS
+
+    start, end, duration_ms = job["growthPlayback"]
+    stages = (*range(start, end, 5), end)
+    job = {**job, "layers": [layer for layer in job["layers"] if layer in GROWTH_LAYERS]}
+    frames = []
+
+    def render(stage, index):
+        progress(0.9 * index / len(stages), f"GIF · {index + 1}/{len(stages)}")
+        return run_render_task({**job, "growthStage": stage}, session=session, check_cancel=check_cancel)
+
+    try:
+        # Build one palette from both endpoints before accumulating indexed frames.
+        result = render(end, 0)
+        stats = result["stats"]
+        with result["image"] as final, render(start, 1)["image"] as initial:
+            scale = min(1, 256 / max(final.size))
+            width, height = (max(1, round(edge * scale)) for edge in final.size)
+            swatches = Image.new("RGB", (width, height * 2))
+            for index, image in enumerate((initial, final)):
+                with image.resize((width, height), Image.Resampling.LANCZOS) as sample:
+                    swatches.paste(sample, (0, index * height))
+            palette = swatches.quantize(colors=256)
+
+            def quantize(image):
+                check_cancel()
+                with image.convert("RGB") as rgb:
+                    return rgb.quantize(palette=palette, dither=Image.Dither.NONE)
+
+            frames.append(quantize(initial))
+            last = quantize(final)
+        frames.append(last)
+        for index, stage in enumerate(stages[1:-1], 2):
+            with render(stage, index)["image"] as image:
+                frames.insert(-1, quantize(image))
+        progress(0.9, f"GIF · {tr('gui.progress.scene.write')}")
+        # Distribute whole GIF centiseconds so the encoded delays sum to the requested time.
+        count = len(stages)
+        ticks = duration_ms // 10
+        durations = [10 * ((i + 1) * ticks // count - i * ticks // count) for i in range(count)]
+        frames[0].save(target, format="GIF", save_all=True, append_images=frames[1:],
+                       duration=durations, loop=0, optimize=True)
+        check_cancel()
+        return stats
+    finally:
+        for frame in frames:
+            frame.close()
 
 
 def _render_transit_base(job, document, session, canvas_size, region, *, progress=None):

@@ -4903,4 +4903,26 @@ Do you want to save your current changes?</value></data>
   <data name="About_CheckUpdates" xml:space="preserve"><value>Check for updates</value></data>
   <data name="About_UpdateHelp" xml:space="preserve"><value>Check the mod page for your game. After updating the mod, select Install / Update Viewer in-game.</value></data>
   <data name="About_ReleaseNotes" xml:space="preserve"><value>Release notes</value></data>
+  <data name="Growth_Title" xml:space="preserve"><value>City growth</value></data>
+  <data name="Growth_Export" xml:space="preserve"><value>Export this stage</value></data>
+  <data name="Growth_Present" xml:space="preserve"><value>Present day</value></data>
+  <data name="Growth_Play" xml:space="preserve"><value>Play</value></data>
+  <data name="Growth_Pause" xml:space="preserve"><value>Pause</value></data>
+  <data name="Growth_Help" xml:space="preserve"><value>Relative construction progress of surviving buildings, roads and tracks</value></data>
+  <data name="Growth_Missing" xml:space="preserve"><value>This map has no construction order. Re-export the city with the updated mod.</value></data>
+  <data name="Growth_Outside" xml:space="preserve"><value>Move the map over the city before exporting.</value></data>
+  <data name="GrowthSatelliteNote.Text" xml:space="preserve"><value>Satellite imagery is available at the present stage only.</value></data>
+  <data name="Growth_Preparing" xml:space="preserve"><value>Preparing city growth replay</value></data>
+  <data name="Growth_Approximate" xml:space="preserve"><value>This replay is an approximate guide. Some buildings and roads may appear later if they were rebuilt.</value></data>
+  <data name="Growth_ApproximateCs2" xml:space="preserve"><value>Buildings appear roughly in the order their connected roads were built.</value></data>
+  <data name="Growth_Roads" xml:space="preserve"><value>Preparing the road network</value></data>
+  <data name="Growth_Display" xml:space="preserve"><value>Loading the replay map</value></data>
+  <data name="Growth_PlaybackSettings" xml:space="preserve"><value>Playback settings</value></data>
+  <data name="Growth_StartProgress" xml:space="preserve"><value>Start (%)</value></data>
+  <data name="Growth_EndProgress" xml:space="preserve"><value>End (%)</value></data>
+  <data name="Growth_Duration" xml:space="preserve"><value>Duration (s)</value></data>
+  <data name="Growth_InvalidPlayback" xml:space="preserve"><value>Enter whole percentages from 0 to 100. Start must be below end. Duration must be 0.5 to 60 seconds with up to one decimal place.</value></data>
+  <data name="Growth_GifDescription" xml:space="preserve"><value>Export the selected progress range</value></data>
+  <data name="Growth_Limits" xml:space="preserve"><value>See surviving buildings, roads, and tracks appear in construction order. Rebuilt roads, terrain, and water use their state at export. Demolitions, rebuilding, and in-game dates cannot be recovered. In Cities: Skylines II, building order is estimated from current road connections.</value></data>
+  <data name="Growth_DisplayFailed" xml:space="preserve"><value>The replay map could not be displayed. The normal map is available again.</value></data>
 </root>

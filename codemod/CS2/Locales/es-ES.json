@@ -72,6 +72,7 @@
   "CSLModernMap.UI.Msix.InstallHint": "Completa la instalación en Windows. Vuelve a pulsar el botón de instalación para reinstalar el visor.",
   "CSLModernMap.UI.Msix.InstallPrompt": "No se ha encontrado el visor. ¿Quieres instalarlo primero o continuar con la exportación?",
   "CSLModernMap.UI.Msix.InstallDone": "¿Ya está instalado el visor? Se comprobará de nuevo y la exportación continuará con cualquiera de las dos respuestas.",
+  "CSLModernMap.UI.Msix.Cmm12UpdateRequired": "Actualiza el visor a la versión 6.7.5 o posterior para abrir este mapa. Aún puedes exportarlo.",
   "CSLModernMap.UI.Msix.ExportWarning": "No se ha encontrado el visor. El mapa se ha guardado y podrás abrirlo después de instalarlo.",
   "CSLModernMap.UI.Msix.Opening": "Abriendo el visor…",
   "CSLModernMap.UI.Msix.Yes": "Sí",

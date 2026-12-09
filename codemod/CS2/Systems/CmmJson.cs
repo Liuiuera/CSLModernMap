@@ -102,6 +102,15 @@ namespace CSLModernMap.Systems
             json.Append(": ");
             AppendString(json, value);
         }
+        internal static void AppendGrowth(StringBuilder json, Dictionary<int, int> growth, int id)
+        {
+            var known = growth.TryGetValue(id, out var order);
+            json.Append(", \"build_index\": ");
+            AppendOptionalInt(json, known && order > 0, order);
+            if (known && order == 0)
+                json.Append(", \"growth_initial\": true");
+        }
+
         internal static void AppendOptionalInt(
             StringBuilder json,
             bool hasValue,

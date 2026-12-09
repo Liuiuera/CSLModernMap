@@ -214,7 +214,8 @@ class LegacyBaseTextPlacer:
         spacing = max(scale_step, text_width * repeat_ratio)
         from .road_paths import street_chains, text_path
         if not hasattr(self, "_street_chains"):
-            self._street_chains = {chain.id: chain for chain in street_chains(self.mapdata)}
+            self._street_chains = (self.ctx.shared["growth_street_chains"] if "growth_street_chains" in self.ctx.shared
+                                   else {chain.id: chain for chain in street_chains(self.mapdata)})
         chain = self._street_chains[label.ref_id]
         pixel_points = [self.ctx.transform(point.x, point.z) for point in chain.points]
         result: list[PlacedLabel] = []

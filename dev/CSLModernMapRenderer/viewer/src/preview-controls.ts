@@ -260,7 +260,15 @@ export class PreviewControls {
     onRemove: (): void => this.right.remove(),
   };
 
+  private deferredSearch?: () => Sources;
+
+  deferSearch(sources: () => Sources): void {
+    this.deferredSearch = sources;
+    if (this.input === document.activeElement && this.input.value) this.search();
+  }
+
   rebuild(sources: Sources, preserveSearch = false): void {
+    this.deferredSearch = undefined;
     if (!preserveSearch) { this.closeSearch(); this.input.value = ''; }
     this.sources = sources;
     this.candidates = searchCandidates(sources); this.root.hidden = false;
@@ -290,6 +298,7 @@ export class PreviewControls {
   closeInspection(): void { this.transitDetails.close(); }
 
   resetSearch(sceneChanged: boolean): void {
+    this.deferredSearch = undefined;
     this.transitDetails.close();
     if (sceneChanged || (this.results.hidden && this.searchStatus.hidden)) {
       this.closeSearch();
@@ -393,6 +402,11 @@ export class PreviewControls {
   }
 
   private search(): void {
+    if (this.deferredSearch) {
+      this.candidates = searchCandidates(this.deferredSearch());
+      this.deferredSearch = undefined;
+      this.navigation.setSearchCandidates(this.candidates, this.locate);
+    }
     this.groups = searchGroups(this.candidates, this.input.value);
     this.collapsed.clear(); this.limits.clear(); this.renderResults();
   }

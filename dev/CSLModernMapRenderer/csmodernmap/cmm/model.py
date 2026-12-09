@@ -17,6 +17,8 @@ from typing import Any, Mapping, Sequence
 
 import numpy as np
 
+from .file_format import CMM_VERSIONS, check_cmm
+
 
 class _StringEnum(str, Enum):
     """定义在诊断和 JSON 中可读的字符串枚举。"""
@@ -222,6 +224,22 @@ def _dataclass_dict(value: Any) -> dict:
         for item in fields(value)
         if not item.name.startswith("_")
     }
+
+
+def _growth_field_error(value: Mapping[str, Any]) -> str | None:
+    index = value.get("build_index")
+    if index is not None and (type(index) is not int or not 0 <= index <= 0xffffffff):
+        return "build_index must be a uint32 or null"
+    if not isinstance(value.get("growth_initial", False), bool):
+        return "growth_initial must be a boolean"
+    return None
+
+
+def _growth_fields(value: Mapping[str, Any]) -> dict:
+    error = _growth_field_error(value)
+    if error:
+        raise ValueError(f"object {value.get('id')}: {error}")
+    return {"build_index": value.get("build_index"), "growth_initial": value.get("growth_initial", False)}
 
 
 class _Serializable:
@@ -571,6 +589,8 @@ class NetworkSegment(_Serializable):
     footprint: Polygon | None = None
     car_access: dict[str, str] | None = None
     car_speed: dict[str, Any] | None = None
+    build_index: int | None = None
+    growth_initial: bool = False
     _unknown_level: str | None = field(default=None, init=False, repr=False)
 
     def __post_init__(self) -> None:
@@ -654,6 +674,7 @@ class NetworkSegment(_Serializable):
                        if value.get("footprint") is not None else None),
             car_access=value.get("car_access"),
             car_speed=value.get("car_speed"),
+            **_growth_fields(value),
         )
 
 
@@ -921,6 +942,7 @@ class Building(_Serializable):
     height_m: float | None = None
     base_elevation_m: float | None = None
     height_source: str = ""
+    growth_initial: bool = False
 
     def __post_init__(self) -> None:
         self.id = int(self.id)
@@ -964,7 +986,7 @@ class Building(_Serializable):
             child_ids=value.get("child_ids", []),
             area_id=value.get("area_id"),
             station_id=value.get("station_id"),
-            build_index=value.get("build_index"),
+            **_growth_fields(value),
             source_raw=value.get("source_raw", ""),
             service=value.get("service", ""),
             sub_service=value.get("sub_service", ""),
@@ -1916,7 +1938,7 @@ class MapDocument(_Serializable):
 
     def validate(self) -> list[MapIssue]:
         """校验核心引用并返回完整问题列表；可选引用缺失不构成错误。"""
-        if self.schema_version not in ("cmm-v1", "cmm1.1"):
+        if self.schema_version not in CMM_VERSIONS:
             self._append_issue(MapIssue("error", "SCHEMA_VERSION", f"unsupported schema: {self.schema_version}"))
 
         collections = (
@@ -2118,7 +2140,6 @@ class MapDocument(_Serializable):
             text = value
         with perf_span(None, "load.json_parse"):
             raw = json.loads(text)
-        from .file_format import check_cmm
         check_cmm(raw, recover_records=recover_records)
         from .read_recovery import ReadRecovery
         recovery = ReadRecovery() if recover_records else None

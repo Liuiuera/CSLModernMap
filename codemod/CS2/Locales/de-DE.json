@@ -72,6 +72,7 @@
   "CSLModernMap.UI.Msix.InstallHint": "Schließe die Installation in Windows ab. Wähle die Schaltfläche für Installation und Updates erneut, um den Viewer neu zu installieren.",
   "CSLModernMap.UI.Msix.InstallPrompt": "Der Viewer wurde nicht gefunden. Jetzt installieren oder die Karte direkt exportieren?",
   "CSLModernMap.UI.Msix.InstallDone": "Ist der Viewer jetzt installiert? Nach Ihrer Antwort wird die Installation erneut geprüft und der Export fortgesetzt.",
+  "CSLModernMap.UI.Msix.Cmm12UpdateRequired": "Aktualisiere den Betrachter auf Version 6.7.5 oder höher, um diese Karte zu öffnen. Der Export ist weiterhin möglich.",
   "CSLModernMap.UI.Msix.ExportWarning": "Viewer nicht gefunden. Die Karte wurde gespeichert und kann nach der Installation geöffnet werden.",
   "CSLModernMap.UI.Msix.Opening": "Viewer wird geöffnet…",
   "CSLModernMap.UI.Msix.Yes": "Ja",

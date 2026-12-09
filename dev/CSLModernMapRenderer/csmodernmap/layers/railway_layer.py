@@ -144,7 +144,15 @@ class RailwayLayer(Layer):
             return
         aa = ctx.zoom / ctx.final_zoom
         self._agg = aggdraw.Draw(ctx.image)
-        if ctx.session is not None:
+        if growth := ctx.shared.get("city_growth"):
+            index, stage = growth
+            if "growth_railway_chains" not in ctx.shared:
+                ctx.shared["growth_railway_chains"] = {
+                    kind: [(pts, station, road_level) for first, pts, station, road_level in items if first <= stage]
+                    for kind, items in self.dated_chains(document, index.segments).items()
+                }
+            chains = ctx.shared["growth_railway_chains"]
+        elif ctx.session is not None:
             chains = ctx.session.service_cache.get_or_compute(
                 "railway_chains", {}, lambda: self._build_chains(document))
         else:
@@ -181,7 +189,11 @@ class RailwayLayer(Layer):
         self._agg.flush()
 
     def _build_chains(self, document) -> dict:
-        buckets: dict = {k: [] for k in _KINDS}
+        return {kind: [(pts, station, road_level) for _, pts, station, road_level in items]
+                for kind, items in self.dated_chains(document).items()}
+
+    def dated_chains(self, document, stages=None) -> dict:
+        buckets: dict = {kind: {} for kind in _KINDS}
         for network in document.networks:
             kind = _KIND_BY_NETWORK.get(network.kind)
             if kind is None:
@@ -193,24 +205,27 @@ class RailwayLayer(Layer):
                 pts = [n.pos for n in (start, end) if n is not None]
             if len(pts) < 2:
                 continue
-            buckets[kind].append((network, pts))
+            first = stages.get(network.id, 100) if stages is not None else 100
+            buckets[kind].setdefault(first, []).append((network, pts))
 
-        result = {k: [] for k in _KINDS}
-        for kind, items in buckets.items():
-            rails = []
+        result = {kind: [] for kind in _KINDS}
+        for kind, by_stage in buckets.items():
             road_segments = {}
-            for network, pts in items:
-                station = self._is_station(network, kind)
-                if station:
-                    result[kind].append((pts, True, None))
-                else:
-                    rails.append(pts)
-                if kind == "tram" and (road := _tram_parent_road(document, network)) is not None:
-                    level = road.level.value.lower() if road.level else ""
-                    road_segments.setdefault((level, station), []).append(pts)
-            result[kind].extend((pts, False, None) for pts in self._merge_chains_world(rails))
-            for (level, station), segments in road_segments.items():
-                result[kind].extend((pts, station, level) for pts in self._merge_chains_world(segments))
+            for first, items in by_stage.items():
+                rails = []
+                for network, pts in items:
+                    station = self._is_station(network, kind)
+                    if station:
+                        result[kind].append((first, pts, True, None))
+                    else:
+                        rails.append(pts)
+                    if kind == "tram" and (road := _tram_parent_road(document, network)) is not None:
+                        level = road.level.value.lower() if road.level else ""
+                        road_stage = max(first, stages.get(road.id, 100)) if stages is not None else first
+                        road_segments.setdefault((road_stage, level, station), []).append(pts)
+                result[kind].extend((first, pts, False, None) for pts in self._merge_chains_world(rails))
+            for (first, level, station), segments in road_segments.items():
+                result[kind].extend((first, pts, station, level) for pts in self._merge_chains_world(segments))
         return result
 
     @staticmethod

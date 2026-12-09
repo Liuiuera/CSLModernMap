@@ -76,12 +76,12 @@ def collect_district_names(mapdata: Any, params: Mapping[str, Any] | None = None
     return labels
 
 
-def collect_road_names(mapdata: Any, params: Mapping[str, Any] | None = None) -> list[Label]:
+def collect_road_names(mapdata: Any, params: Mapping[str, Any] | None = None, *, chains=None) -> list[Label]:
     labels: list[Label] = []
     params = params or {}
     show_player = bool(params.get("road_player_names", True))
     from .road_paths import street_chains
-    for chain in street_chains(mapdata):
+    for chain in (street_chains(mapdata) if chains is None else chains):
         if (chain.source == "CUSTOM" and not show_player) or (
                 chain.source == "GAME" and not params.get("use_game_names", False)):
             continue

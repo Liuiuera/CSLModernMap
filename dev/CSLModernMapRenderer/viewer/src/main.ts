@@ -5,6 +5,7 @@ import './style.css';
 import {candidate_points, group_candidates, obstacle_score, placement_reason, rank_candidates,
   type Point, type Box, type Candidate, type Placed} from './transit-badge-layout.js';
 import { PreviewPerformance } from './performance';
+import {GrowthTrack, growthGeometry, growthSources, type GrowthSource, type GrowthBounds, type GrowthFeature} from './growth-replay';
 import {featureIds, ridePoiFilter, ridePoiVisible, stationAnchors, stationFacilityOffset, stationIconOffset, stationStopIds} from './poi-anchors';
 import { setUiAppearance } from './ui-appearance';
 import { SurfaceDistanceLayer, type SurfaceDistanceSpec } from './surface-distance-layer';
@@ -56,7 +57,7 @@ if (EMBEDDED) {
 type RoadPaint = { fill: string; border: string; lineWidth: number; borderPx: number; dash?: number[] | null; enabled: boolean };
 type RoadTheme = { background: string; sizeContract: 'pixel-v2'; opacity?: number; levels: Record<string, RoadPaint> };
 type FullTheme = Record<string, any> & { road: RoadTheme };
-type SceneManifest = { performanceDiagnostics?: boolean; schemaVersion: number; sceneId: string; revision: number;
+type SceneManifest = { growthStage?: number; growthLayers?: string[]; performanceDiagnostics?: boolean; schemaVersion: number; sceneId: string; revision: number;
   htmlQuality?: string; completion?: 'base' | 'complete';
   roadOrder?: {flatGroups?: unknown[]};
   world: { bounds?: [number, number, number, number]; geoBounds: [[number, number], [number, number]] }; sources: Record<string, string>;
@@ -89,6 +90,7 @@ type PreviewCommand = { type: string; inspectorSession?: number; sceneId?: strin
   options?: Record<string, any>; performanceRequestId?: string; appearance?: 'light' | 'dark';
   text?: string; language?: string; rotation?: number; worldBounds?: [number, number, number, number];
   featureId?: string; selection?: any; locate?: boolean; data?: GeoJSON.FeatureCollection;
+  job?: string; stage?: number; assets?: Record<string, string>; growthLayers?: string[];
   layers?: Record<string, boolean>; symbolLayers?: Record<string, boolean>;
   enabled?: boolean; rotationEnabled?: boolean; guideAvailable?: boolean; pendingLayers?: string[]; lockedLayers?: string[];
   immersive?: boolean; road?: boolean; district?: boolean; gameNames?: boolean;
@@ -204,6 +206,14 @@ let currentSceneId = '', currentRevision = -1, loadGeneration = 0;
 let presentedRevision = -1;
 let focusAnimationGeneration = 0;
 let sourceData: Record<string, any> = {};
+type Replay = {manifest: SceneManifest; job: string; stage: number; userLayers: Record<string, boolean>;
+  present: Record<string, any>; tracks: Map<GrowthSource, GrowthTrack>; allowed: Set<string>;
+  bounds?: GrowthBounds; symbolStage?: number; roadLabels?: GrowthFeature[]; poiSymbols?: GrowthFeature[]};
+let replay: Replay | null = null;
+let replayGeneration = 0;
+let cancelGrowthPaint: (() => void) | undefined;
+let scheduledSeek = 0;
+let replayLines: {url: string; data: Record<string, GrowthFeature[]>} | undefined;
 let mapPoiDisplayFeatures: any[] = [];
 let transitPoiDisplayFeatures: any[] = [];
 const navigationRoadProperties = new Map<string, Record<string, any>>();
@@ -532,7 +542,7 @@ function roadFilter(layer: RoadLayer): ExpressionSpecification {
 function addRoads(): void {
   const rolesByRank = new Map<number, Set<string>>();
   const flatRolesByRank = new Map<number, Map<number, Set<string>>>();
-  for (const feature of sourceData.roads?.features ?? []) {
+  for (const feature of replay?.tracks.get('roads')?.geometry ?? sourceData.roads?.features ?? []) {
     const rank = Number(feature.properties?.rank ?? 0);
     if (!rolesByRank.has(rank)) rolesByRank.set(rank, new Set());
     rolesByRank.get(rank)!.add(String(feature.properties?.geometryRole));
@@ -725,7 +735,36 @@ function updateLabelVisibility({road, district, gameNames, icons, names}: Previe
   labelDirty = true;
   map.triggerRepaint();
 }
+
+// Historical POIs have no transit anchors. Only send symbols near the camera to the tile workers.
+function updateGrowthSymbols(): void {
+  const active = replay;
+  if (!active || active.stage < 0 || active.stage === 100) return;
+  const view = map.getBounds();
+  const west = view.getWest(), east = view.getEast(), south = view.getSouth(), north = view.getNorth();
+  let bounds = active.bounds;
+  if (!bounds || west < bounds[0] || south < bounds[1] || east > bounds[2] || north > bounds[3]
+      || bounds[2] - bounds[0] > 4 * (east - west) || bounds[3] - bounds[1] > 4 * (north - south)) {
+    const dx = (east - west) / 2, dy = (north - south) / 2;
+    active.bounds = bounds = [west - dx, south - dy, east + dx, north + dy];
+  } else if (active.symbolStage === active.stage) return;
+  active.symbolStage = active.stage;
+  for (const [key, field, sourceId] of [['labels', 'roadLabels', 'labels'], ['pois', 'poiSymbols', 'map-pois-displaced']] as const) {
+    const symbols = active.tracks.get(key)!.symbols(active.stage, bounds);
+    const prior = active[field];
+    if (prior?.length === symbols.length && symbols.every((f, i) => f === prior[i])) continue;
+    active[field] = symbols;
+    if (key === 'pois') mapPoiDisplayFeatures = symbols;
+    (map.getSource(sourceId) as maplibregl.GeoJSONSource | undefined)?.setData({type: 'FeatureCollection', features: symbols});
+  }
+  labelLayoutKey = '';
+}
+
 function updateTransitViewLayout(): void {
+  if (replay && replay.stage >= 0 && replay.stage < 100) {
+    updateGrowthSymbols();
+    return;
+  }
   const stationSource = map.getSource('transit-view-stations') as maplibregl.GeoJSONSource | undefined;
   const poiSource = map.getSource('transit-view-pois-displaced') as maplibregl.GeoJSONSource | undefined;
   const mapSource = map.getSource('map-pois-displaced') as maplibregl.GeoJSONSource | undefined;
@@ -1360,7 +1399,12 @@ function applyTheme(theme: FullTheme): void {
   scheduleLabels();
 }
 let satellitePreviousLayers: Record<string, boolean> | null = null;
-async function setLayerVisibility(layer: string, visible: boolean): Promise<void> {
+async function setLayerVisibility(layer: string, visible: boolean, userChange = true): Promise<void> {
+  if (replay) {
+    if (userChange) replay.userLayers[layer] = visible;
+    if (replay.stage < 100 && !replay.allowed.has(layer)) visible = false;
+  }
+  if (currentManifest?.growthLayers && !currentManifest.growthLayers.includes(layer)) visible = false;
   if (layer === 'satellite' && visible && currentManifest?.satelliteSize) {
     const gl = map.getCanvas().getContext('webgl2');
     if (gl) {
@@ -1419,7 +1463,12 @@ function applyContextStyling(): void {
     transitLayers[key] == null ? fallback : transitLayers[key] !== false;
   builtSurfaceLayer?.setFade(fade);
   const set = (id: string, prop: string, value: any) => {
-    if (map.getLayer(id)) map.setPaintProperty(id, prop, value);
+    if (map.getLayer(id)) {
+      const geometry = groups.building.includes(id) || id.startsWith('railway-') || groups.road.includes(id);
+      const paint = replay && geometry && prop.endsWith('-opacity')
+        ? ['case', ['boolean', ['feature-state', 'growthHidden'], false], 0, value] : value;
+      map.setPaintProperty(id, prop, paint);
+    }
   };
   set('terrain', 'raster-opacity', Number(token('terrain').opacity ?? 1) * fade);
   set('forest', 'circle-opacity', .58 * fade);
@@ -1502,6 +1551,7 @@ function applyContextStyling(): void {
 }
 function setContextMode(mode: string, options: Record<string, any> = {}): void {
   const nextMode = mode === 'transit' ? 'transit' : 'map';
+  if (replay && nextMode !== 'map') detachGrowth();
   if (nextMode !== contextMode) {
     navigation.simulation.stop();
     objectCard?.remove();
@@ -1572,6 +1622,11 @@ function featureAt(point: {x: number; y: number}): InspectableFeature | null | u
   if (features === null) return undefined;
   const unique = new Map<string, maplibregl.MapGeoJSONFeature>();
   for (const feature of features) {
+    const props = feature.properties;
+    if (replay && props.growthId !== undefined) {
+      if (replay.stage < props.growthFirst || replay.stage >= props.growthEnd) continue;
+      props.featureId = props.growthId;
+    }
     const featureId = String(feature.properties?.featureId ?? feature.id ?? '');
     const key = `${feature.layer.id}:${featureId}`;
     if (!unique.has(key)) unique.set(key, feature);
@@ -2339,6 +2394,7 @@ map.on('zoom', () => {
     }
   }
 });
+map.on('move', updateGrowthSymbols);
 map.on('move', scheduleLabels);
 map.on('moveend', scheduleLabels);
 if (QUALITY_SAMPLE) map.on('moveend', event => {
@@ -2355,6 +2411,7 @@ map.on('idle', () => {
 map.on('sourcedata', event => {
   if (event.isSourceLoaded && ['map-pois-displaced', 'transit-view-pois-displaced'].includes(event.sourceId)) scheduleLabels();
 });
+map.on('resize', updateGrowthSymbols);
 map.on('resize', scheduleLabels);
 
 // 内嵌场景资源解析：把相对 URL（含 ?query）规整为纯文件名，再从内联数据取用
@@ -2522,6 +2579,9 @@ async function loadScene(provider: ResourceProvider, requestedRevision: number,
     appliedSources.get(key) !== sourceVersion(key);
   const changed = currentSceneId !== manifest.sceneId;
   const previous = currentManifest;
+  ++replayGeneration;
+  if (replay) detachGrowth();
+  if (changed) replayLines = undefined;
   if (changed) presentedRevision = -1;
   const hasMap = presentedRevision >= 0;
   const current = () => currentManifest === manifest && generation === loadGeneration;
@@ -2547,7 +2607,11 @@ async function loadScene(provider: ResourceProvider, requestedRevision: number,
   }
   currentSceneId = manifest.sceneId; currentRevision = manifest.revision;
   currentManifest = manifest; currentTheme = manifest.theme; sceneProvider = provider;
-  preview3d.setAvailable(!preserveArtwork && (EMBEDDED || !manifest.exportRegion));
+  const growthChanged = previous && (previous.growthStage ?? 100) !== (manifest.growthStage ?? 100);
+  if (growthChanged) {
+    clearInspectorSelection(); navigation.clear();
+  }
+  preview3d.setAvailable(!preserveArtwork && (manifest.growthStage ?? 100) === 100 && (EMBEDDED || !manifest.exportRegion));
   labelLayoutKey = '';
   map.setMaxBounds(manifest.exportRegion ? manifest.world.geoBounds : null);
   const landUseChanged = !changed && Boolean(manifest.sources.landUse) !== Boolean(previous?.sources.landUse);
@@ -2560,7 +2624,7 @@ async function loadScene(provider: ResourceProvider, requestedRevision: number,
   const mark = (key: string) => appliedSources.set(key, sourceVersion(key));
   for (const key of Object.keys(sourceIds)) {
     if (key === 'traffic' || key === 'landUse' && !manifest.sources.landUse) continue;
-    if (changed || previous?.sources[key] && !manifest.sources[key]) {
+    if (changed || previous?.sources[key] && !manifest.sources[key] || growthChanged && needs(key)) {
       applySceneSource(manifest, key, {type:'FeatureCollection', features:[]});
       appliedSources.delete(key);
     }
@@ -2573,7 +2637,7 @@ async function loadScene(provider: ResourceProvider, requestedRevision: number,
   for (const [layer, visible] of Object.entries(manifest.layers))
     if (layer !== 'traffic') void setLayerVisibility(layer, visible).catch(warn);
   applyContextStyling();
-  navigation.setScene(manifest.navigation?.schemaVersion === 1
+  navigation.setScene((manifest.growthStage ?? 100) === 100 && manifest.navigation?.schemaVersion === 1
     ? signal => provider.json(new URL(manifest.navigation!.url, manifestUrl), undefined, signal) as Promise<NavigationPackage> : null,
     Boolean(manifest.navigationRouteOmitted), manifest.navigationIncomplete);
   if (changed && manifest.navigationRoute && !EMBEDDED) void navigation.restoreRoute(manifest.navigationRoute).catch(warn);
@@ -2608,7 +2672,7 @@ async function loadScene(provider: ResourceProvider, requestedRevision: number,
   };
   const loadSource = (key: string) => schedule(key, async () => {
     const data = await provider.json(new URL(manifest.sources[key], manifestUrl), trace);
-    if (!current()) return;
+    if (!current() || replay?.manifest === manifest && growthSources.includes(key as GrowthSource)) return;
     applySceneSource(manifest, key, data); mark(key);
     if (key === 'roads') {
       rebuildRoadLayers();
@@ -2711,6 +2775,131 @@ async function loadScene(provider: ResourceProvider, requestedRevision: number,
     map.once('idle', presentationListener); map.triggerRepaint();
   });
 }
+function growthPainted(job: string, stage: number, event: string) {
+  cancelGrowthPaint?.();
+  const identity = {sceneId: currentSceneId, revision: currentRevision, job};
+  const cleanup = () => {
+    window.clearTimeout(timeout);
+    map.off('render', check);
+    cancelGrowthPaint = undefined;
+  };
+  const check = () => {
+    if (growthGeometry.some(key => !map.isSourceLoaded(sourceIds[key]))) return;
+    cleanup();
+    postEvent(event, {...identity, stage});
+  };
+  const timeout = window.setTimeout(() => {
+    cleanup();
+    postEvent('growthError', {...identity, message: 'Timed out waiting for city growth geometry'});
+  }, 30_000);
+  cancelGrowthPaint = cleanup;
+  map.on('render', check);
+  map.triggerRepaint();
+}
+
+function detachGrowth() {
+  cancelAnimationFrame(scheduledSeek);
+  cancelGrowthPaint?.();
+  const previous = replay;
+  if (!previous) return;
+  replay = null;
+  for (const key of growthSources) {
+    if (growthGeometry.some(id => id === key)) map.removeFeatureState({source: sourceIds[key]});
+    applySceneSource(previous.manifest, key, previous.present[key]);
+  }
+  rebuildRoadLayers();
+  applyRenderStack();
+  for (const [key, visible] of Object.entries(previous.userLayers)) void setLayerVisibility(key, visible);
+  preview3d.setAvailable(true);
+  const manifest = previous.manifest, provider = sceneProvider;
+  navigation.setScene(manifest.navigation?.schemaVersion === 1 && provider
+    ? signal => provider.json(new URL(manifest.navigation!.url, provider.base), undefined, signal) : null,
+    Boolean(manifest.navigationRouteOmitted), manifest.navigationIncomplete);
+  applyContextStyling();
+  previewControls.rebuild(sourceData);
+}
+
+async function installGrowth(job: string, assets: Record<string, string>, allowed: string[], stage: number) {
+  const manifest = currentManifest, provider = sceneProvider;
+  if (!manifest || !provider) throw new Error('City preview is unavailable');
+  const generation = ++replayGeneration;
+  const current = () => generation === replayGeneration && currentManifest === manifest;
+  cancelAnimationFrame(scheduledSeek);
+  if (replay?.job === job && replay.manifest === manifest) {
+    seekGrowth(stage, 'growthReady'); return;
+  }
+  if (replay) detachGrowth();
+  const present: Record<string, any> = {};
+  const tracks = new Map<GrowthSource, GrowthTrack>();
+  const url = assets.lines;
+  const lines = replayLines?.url === url ? replayLines.data : await provider.json(new URL(url));
+  if (!current()) return;
+  replayLines = {url, data: lines};
+  await Promise.all(growthSources.map(async key => {
+    const full = sourceData[key] && appliedSources.get(key) === manifest.sourceRevisions[key]
+      ? sourceData[key] : await provider.json(new URL(manifest.sources[key], provider.base));
+    if (!current()) return;
+    tracks.set(key, new GrowthTrack(full.features, lines[key], growthGeometry.some(id => id === key)));
+    present[key] = full;
+  }));
+  if (!current()) return;
+  replay = {manifest, job, tracks, present, allowed: new Set(allowed), userLayers: {...manifest.layers}, stage: -1};
+  for (const key of growthGeometry) {
+    applySceneSource(manifest, key, {type: 'FeatureCollection', features: tracks.get(key)!.geometry});
+  }
+  rebuildRoadLayers();
+  applyRenderStack();
+  seekGrowth(stage, 'growthReady');
+}
+
+function seekGrowth(stage: number, event: string | null = 'growthPresented') {
+  const active = replay;
+  if (!active || !Number.isInteger(stage) || stage < 0 || stage > 100) return;
+  const {manifest, present, tracks, job} = active;
+  const previous = active.stage;
+  if (previous === stage) {
+    if (event) growthPainted(job, stage, event);
+    return;
+  }
+  active.stage = stage;
+  if (stage === 100) {
+    active.bounds = undefined;
+    active.roadLabels = active.poiSymbols = undefined;
+    poiAnchorInputs = [];
+  }
+  for (const key of growthSources) {
+    const track = tracks.get(key)!;
+    const data = stage === 100 ? present[key] : {type: 'FeatureCollection', features: track.at(stage)};
+    if (growthGeometry.some(id => id === key)) {
+      for (const [id, [first, end]] of track.groups) {
+        const visible = first <= stage && stage < end;
+        if (previous < 0 || visible !== (first <= previous && previous < end)) {
+          map.setFeatureState({source: sourceIds[key], id}, {growthHidden: !visible});
+        }
+      }
+      sourceData[key] = data;
+    } else if (stage === 100) {
+      applySceneSource(manifest, key, data);
+    } else sourceData[key] = data;
+  }
+  if (previous < 0 || (previous === 100) !== (stage === 100)) {
+    for (const [key, visible] of Object.entries(active.userLayers)) void setLayerVisibility(key, visible, false);
+    preview3d.setAvailable(stage === 100);
+    const provider = sceneProvider;
+    navigation.setScene(stage === 100 && manifest.navigation?.schemaVersion === 1 && provider
+      ? signal => provider.json(new URL(manifest.navigation!.url, provider.base), undefined, signal) : null,
+      Boolean(manifest.navigationRouteOmitted), manifest.navigationIncomplete);
+    applyContextStyling();
+  } else updateTransitViewLayout();
+  if (inspectorSelectionId) clearInspectorSelection();
+  setFeatureHighlight('search-selection', null);
+  if (stage === 100) previewControls.rebuild(sourceData, true);
+  else previewControls.deferSearch(() => ({roads: sourceData.roads, buildings: sourceData.buildings,
+    pois: sourceData.pois, labels: sourceData.labels, railway: sourceData.railway}));
+  labelLayoutKey = ''; scheduleLabels();
+  if (event) growthPainted(job, stage, event);
+}
+
 async function dispatch(command: PreviewCommand): Promise<void> {
   const commandStarted = performance.now(); let outcome = 'applied';
   const loadTrace = command.type === 'loadScene' ? new PreviewPerformance() : undefined;
@@ -2724,6 +2913,7 @@ async function dispatch(command: PreviewCommand): Promise<void> {
     if (presentedRevision < 0 || presentedRevision !== currentRevision || currentSceneId &&
         (command.sceneId !== currentSceneId || command.revision !== currentRevision)) return;
     if (command.type === 'beginArtwork') {
+      if (replay) detachGrowth();
       if (!artworkView.request(command.documentEpoch!, command.artworkRevision!)) outcome = 'stale';
       else {
         previewControls.closeInspection();
@@ -2796,6 +2986,27 @@ async function dispatch(command: PreviewCommand): Promise<void> {
   switch (command.type) {
     case 'setSampleCamera':
       if (QUALITY_SAMPLE && command.options) map.jumpTo(command.options);
+      break;
+    case 'prepareGrowth':
+      try { await installGrowth(command.job!, command.assets!, command.growthLayers!, command.stage!); }
+      catch (error) { postEvent('growthError', {job: command.job, sceneId: currentSceneId, revision: currentRevision, message: String(error)}); }
+      break;
+    case 'seekGrowth':
+      if (replay?.job === command.job) {
+        cancelAnimationFrame(scheduledSeek);
+        cancelGrowthPaint?.();
+        const identity = {job: command.job, sceneId: currentSceneId, revision: currentRevision};
+        scheduledSeek = requestAnimationFrame(() => {
+          try { seekGrowth(command.stage!); }
+          catch (error) { postEvent('growthError', {...identity, message: String(error)}); }
+        });
+      }
+      break;
+    case 'closeGrowth':
+      cancelAnimationFrame(scheduledSeek);
+      cancelGrowthPaint?.();
+      ++replayGeneration;
+      if (replay && replay.stage !== 100) seekGrowth(100, null);
       break;
     case 'setPreviewQuality': {
       try {

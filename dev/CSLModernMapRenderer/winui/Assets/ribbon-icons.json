@@ -67,6 +67,7 @@
   "tools.help": ["help", "TOOL"],
   "create.web_map": ["world", "SHARE"],
   "create.random_spot": ["dice", "CREATE"],
+  "create.city_growth": ["timeline", "CREATE"],
   "create.interchange_collection": ["git-merge", "CREATE"],
   "view.transit": ["bus", "CREATE"],
   "view.metro": ["train", "CREATE"],

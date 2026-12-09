@@ -73,6 +73,9 @@ class RoadLayer(Layer):
         candidates = [r for r in scene.roads if bounds[r.id][0] <= query[2]
                       and bounds[r.id][2] >= query[0] and bounds[r.id][1] <= query[3]
                       and bounds[r.id][3] >= query[1]]
+        if growth := ctx.shared.get("city_growth"):
+            index, stage = growth
+            candidates = [r for r in candidates if index.segments.get(r.id, 100) <= stage]
         bbox = query
         records = sorted((r for r in candidates if self._visible(r)),
                          key=lambda r: road_sort_key(r, False))
@@ -161,7 +164,11 @@ class RoadLayer(Layer):
         fallback_ids = {r.id for r in records if not self._has_footprint(r)}
         result = defaultdict(list)
         scale = max(float(self.ctx.transform.scale), 1e-9)
+        growth = self.ctx.shared.get("city_growth")
         for junction in self.scene.junctions_in(bbox):
+            # 中心线路口只在其道路齐全后绘制，保留现状的连接形状。
+            if growth and any(growth[0].segments.get(sid, 100) > growth[1] for sid in junction.segment_ids):
+                continue
             groups = defaultdict(list)
             for sid in junction.segment_ids:
                 if sid in fallback_ids:

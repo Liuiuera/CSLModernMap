@@ -4846,4 +4846,26 @@ Esc  取消目前工作</value>
   <data name="About_CheckUpdates" xml:space="preserve"><value>檢查更新</value></data>
   <data name="About_UpdateHelp" xml:space="preserve"><value>前往對應遊戲的模組頁面查看更新。更新模組後，在遊戲內選擇「安裝／更新檢視器」。</value></data>
   <data name="About_ReleaseNotes" xml:space="preserve"><value>版本說明</value></data>
+  <data name="Growth_Title" xml:space="preserve"><value>城市生長</value></data>
+  <data name="Growth_Export" xml:space="preserve"><value>匯出此階段</value></data>
+  <data name="Growth_Present" xml:space="preserve"><value>現況</value></data>
+  <data name="Growth_Play" xml:space="preserve"><value>播放</value></data>
+  <data name="Growth_Pause" xml:space="preserve"><value>暫停</value></data>
+  <data name="Growth_Help" xml:space="preserve"><value>依現存建築、道路與軌道的相對建造順序播放</value></data>
+  <data name="Growth_Missing" xml:space="preserve"><value>此地圖缺少建造順序。請使用新版模組重新匯出城市。</value></data>
+  <data name="Growth_Outside" xml:space="preserve"><value>請將視野移回城市範圍再匯出。</value></data>
+  <data name="GrowthSatelliteNote.Text" xml:space="preserve"><value>衛星影像僅在現況顯示</value></data>
+  <data name="Growth_Preparing" xml:space="preserve"><value>正在準備城市生長回放</value></data>
+  <data name="Growth_Approximate" xml:space="preserve"><value>僅供大致參考。部分建築和道路若經過翻修，可能會稍晚出現。</value></data>
+  <data name="Growth_ApproximateCs2" xml:space="preserve"><value>建築會依連接道路的建造順序大致顯示。</value></data>
+  <data name="Growth_Roads" xml:space="preserve"><value>正在準備路網</value></data>
+  <data name="Growth_Display" xml:space="preserve"><value>正在載入回放地圖</value></data>
+  <data name="Growth_PlaybackSettings" xml:space="preserve"><value>播放設定</value></data>
+  <data name="Growth_StartProgress" xml:space="preserve"><value>開始進度（%）</value></data>
+  <data name="Growth_EndProgress" xml:space="preserve"><value>結束進度（%）</value></data>
+  <data name="Growth_Duration" xml:space="preserve"><value>長度（秒）</value></data>
+  <data name="Growth_InvalidPlayback" xml:space="preserve"><value>進度須為 0–100 的整數，且開始小於結束。長度須為 0.5–60 秒，最多一位小數。</value></data>
+  <data name="Growth_GifDescription" xml:space="preserve"><value>匯出所選進度區間</value></data>
+  <data name="Growth_Limits" xml:space="preserve"><value>依建造順序逐步顯示現存建築、道路及軌道。改建道路顯示匯出時的樣貌，地形與水體一律採用匯出時的狀態。無法還原拆除、改建過程或遊戲日期。二代建築的出現順序依目前連接的道路估算。</value></data>
+  <data name="Growth_DisplayFailed" xml:space="preserve"><value>無法顯示城市生長回放，已返回一般地圖。</value></data>
 </root>

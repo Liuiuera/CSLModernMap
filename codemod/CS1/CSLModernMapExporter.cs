@@ -20,7 +20,7 @@ using TrafficNs = global::CSLModernMap.Traffic;
 namespace CSLModernMap.Exporter
 {
     /// <summary>
-    /// 地图导出器：从游戏各管理器采集完整快照，映射并写入原生 cmm1.1。
+    /// 地图导出器：从游戏各管理器采集完整快照，映射并写入原生 CMM。
     ///
     /// 本模块改编自 CSLMapView 4.4.7（Cities: Skylines 社区模组，原作者 kkshoko）。
     /// 沿用内容采集 DTO，生产导出不经过 XML 序列化。
@@ -296,6 +296,9 @@ namespace CSLModernMap.Exporter
 
                     XMLSegment xs = new XMLSegment();
                     xs.Id = i;
+                    xs.BuildIndex = seg.m_buildIndex;
+                    xs.GrowthInitial = (seg.m_flags & NetSegment.Flags.Original) != 0 ||
+                        ((nodes[seg.m_startNode].m_flags | nodes[seg.m_endNode].m_flags) & NetNode.Flags.Outside) != 0;
                     xs.StartNodeId = seg.m_startNode;
                     xs.EndNodeId = seg.m_endNode;
                     xs.Name = info.name;
@@ -418,6 +421,8 @@ namespace CSLModernMap.Exporter
 
                     XMLBuilding xb = new XMLBuilding();
                     xb.Id = i;
+                    xb.BuildIndex = building.m_buildIndex;
+                    xb.GrowthInitial = (building.m_flags & Building.Flags.Original) != 0;
                     xb.ParkId = GetBuildingArea((ushort)i, ref building, info.m_buildingAI);
                     xb.Name = info.name;
                     var generated = info.m_generatedInfo;

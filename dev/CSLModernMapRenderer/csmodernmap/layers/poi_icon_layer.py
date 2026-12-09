@@ -248,8 +248,11 @@ class POIIconLayer(Layer):
         name_visibility = (visibility.get("names", {})
                            if has_visibility_snapshot else {})
         from ..services.poi.visibility import visible_pois
+        growth = self.ctx.shared.get("city_growth")
         for poi in visible_pois(catalog, cfg,
                                 visibility_snapshot=visibility):
+            if growth and growth[0].poi_stage(poi.source.kind, poi.source.id) > growth[1]:
+                continue
             category = str(getattr(poi, "kind", getattr(poi, "category", "")))
             poi_group = poi_group_for(poi)
             owner = sublayer_for(poi)

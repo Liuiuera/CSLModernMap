@@ -39,7 +39,8 @@ internal sealed record RecentCmmExport(FileInfo MapFile, string Version)
             using var archive = new ZipArchive(source, ZipArchiveMode.Read);
             using var city = (archive.GetEntry("city.json") ?? throw new InvalidDataException("Missing city.json.")).Open();
             var version = ReadHeader(city);
-            if (version != "CMM 1.1") throw new InvalidDataException("CMM ZIP requires schema_version cmm1.1.");
+            if (version is not ("CMM 1.1" or "CMM 1.2"))
+                throw new InvalidDataException("CMM ZIP requires schema_version cmm1.1 or cmm1.2.");
             return version;
         }
         if (signature[0] == 0x1f && signature[1] == 0x8b)
@@ -62,7 +63,7 @@ internal sealed record RecentCmmExport(FileInfo MapFile, string Version)
         {
             if (reader.TokenType == JsonTokenType.PropertyName && reader.CurrentDepth == 1 &&
                 reader.ValueTextEquals("schema_version"u8) && reader.Read() && reader.TokenType == JsonTokenType.String)
-                return reader.GetString() switch { "cmm-v1" => "CMM v1", "cmm1.1" => "CMM 1.1", _ => "" };
+                return reader.GetString() switch { "cmm-v1" => "CMM v1", "cmm1.1" => "CMM 1.1", "cmm1.2" => "CMM 1.2", _ => "" };
         }
         throw new InvalidDataException("Missing CMM version.");
     }

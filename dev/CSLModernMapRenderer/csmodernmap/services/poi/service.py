@@ -239,6 +239,8 @@ def _make_poi(
 def _transport_stops(mapdata: Any, params: POIJobParams, *, session=None) -> tuple[Any, ...]:
     """读取 MapData 对应的 T02 标准化且已解析名称的站点结果。"""
     if hasattr(mapdata, "transports"):
+        if not mapdata.transports and not getattr(mapdata, "stops", ()):
+            return ()
         transit_params = TransitJobParams(
             view_all=True,
             enabled_types=params.transit_types,

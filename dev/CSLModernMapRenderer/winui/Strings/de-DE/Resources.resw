@@ -4828,4 +4828,26 @@ Stadtkarten, ÖPNV-Karten und Metropläne.
   <data name="About_CheckUpdates" xml:space="preserve"><value>Nach Updates suchen</value></data>
   <data name="About_UpdateHelp" xml:space="preserve"><value>Öffne die Mod-Seite deines Spiels. Wähle nach dem Mod-Update im Spiel „Kartenanzeige installieren / aktualisieren“.</value></data>
   <data name="About_ReleaseNotes" xml:space="preserve"><value>Versionshinweise</value></data>
+  <data name="Growth_Title" xml:space="preserve"><value>Stadtentwicklung</value></data>
+  <data name="Growth_Export" xml:space="preserve"><value>Phase exportieren</value></data>
+  <data name="Growth_Present" xml:space="preserve"><value>Gegenwart</value></data>
+  <data name="Growth_Play" xml:space="preserve"><value>Abspielen</value></data>
+  <data name="Growth_Pause" xml:space="preserve"><value>Pausieren</value></data>
+  <data name="Growth_Help" xml:space="preserve"><value>Relative Baureihenfolge der heutigen Gebäude, Straßen und Gleise</value></data>
+  <data name="Growth_Missing" xml:space="preserve"><value>Diese Karte enthält keine Baureihenfolge. Exportiere die Stadt erneut mit der aktualisierten Mod.</value></data>
+  <data name="Growth_Outside" xml:space="preserve"><value>Verschiebe die Karte vor dem Export zurück zur Stadt.</value></data>
+  <data name="GrowthSatelliteNote.Text" xml:space="preserve"><value>Satellitenbilder sind nur im aktuellen Zustand sichtbar.</value></data>
+  <data name="Growth_Preparing" xml:space="preserve"><value>Stadtwachstum wird vorbereitet</value></data>
+  <data name="Growth_Approximate" xml:space="preserve"><value>Die Wiedergabe dient der groben Orientierung. Umgebaute Gebäude und Straßen können etwas später erscheinen.</value></data>
+  <data name="Growth_ApproximateCs2" xml:space="preserve"><value>Gebäude erscheinen ungefähr in der Baureihenfolge ihrer Zufahrtsstraßen.</value></data>
+  <data name="Growth_Roads" xml:space="preserve"><value>Straßennetz wird vorbereitet</value></data>
+  <data name="Growth_Display" xml:space="preserve"><value>Wiedergabekarte wird geladen</value></data>
+  <data name="Growth_PlaybackSettings" xml:space="preserve"><value>Wiedergabeeinstellungen</value></data>
+  <data name="Growth_StartProgress" xml:space="preserve"><value>Beginn (%)</value></data>
+  <data name="Growth_EndProgress" xml:space="preserve"><value>Ende (%)</value></data>
+  <data name="Growth_Duration" xml:space="preserve"><value>Dauer (s)</value></data>
+  <data name="Growth_InvalidPlayback" xml:space="preserve"><value>Gib ganze Prozentwerte von 0 bis 100 ein. Der Beginn muss vor dem Ende liegen. Die Dauer muss 0,5 bis 60 Sekunden betragen, mit höchstens einer Nachkommastelle.</value></data>
+  <data name="Growth_GifDescription" xml:space="preserve"><value>Gewählten Fortschrittsbereich exportieren</value></data>
+  <data name="Growth_Limits" xml:space="preserve"><value>Bestehende Gebäude, Straßen und Gleise erscheinen in Baureihenfolge. Umgebaute Straßen, Gelände und Gewässer werden im Zustand beim Export gezeigt. Abrisse, Umbauten und Spieldaten lassen sich nicht rekonstruieren. In Cities: Skylines II wird die Gebäudereihenfolge anhand der aktuellen Zufahrtsstraßen geschätzt.</value></data>
+  <data name="Growth_DisplayFailed" xml:space="preserve"><value>Die Wiedergabekarte konnte nicht angezeigt werden. Die normale Karte ist wieder verfügbar.</value></data>
 </root>

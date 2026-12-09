@@ -72,6 +72,7 @@
   "CSLModernMap.UI.Msix.InstallHint": "Completa l’installazione in Windows. Premi di nuovo il pulsante di installazione per reinstallare il visualizzatore.",
   "CSLModernMap.UI.Msix.InstallPrompt": "Visualizzatore non trovato. Vuoi installarlo prima o continuare con l’esportazione?",
   "CSLModernMap.UI.Msix.InstallDone": "Hai completato l’installazione del visualizzatore? Con entrambe le risposte il gioco ricontrolla e poi esporta la mappa.",
+  "CSLModernMap.UI.Msix.Cmm12UpdateRequired": "Aggiorna il visualizzatore alla versione 6.7.5 o successiva per aprire questa mappa. Puoi comunque esportarla.",
   "CSLModernMap.UI.Msix.ExportWarning": "Visualizzatore non trovato. La mappa è stata salvata e potrà essere aperta dopo l’installazione.",
   "CSLModernMap.UI.Msix.Opening": "Apertura del visualizzatore…",
   "CSLModernMap.UI.Msix.Yes": "Sì",

@@ -72,6 +72,7 @@
   "CSLModernMap.UI.Msix.InstallHint": "Windows の画面でインストールを完了してください。インストールボタンをもう一度押すと再インストールできます。",
   "CSLModernMap.UI.Msix.InstallPrompt": "ビューアーが見つかりません。先にインストールしますか？ そのまま地図を書き出すこともできます。",
   "CSLModernMap.UI.Msix.InstallDone": "インストールは完了しましたか？ どちらを選んでも、インストール状態を再確認して地図を書き出します。",
+  "CSLModernMap.UI.Msix.Cmm12UpdateRequired": "このマップを開くには、ビューアーを 6.7.5 以降に更新してください。マップのエクスポートは引き続き可能です。",
   "CSLModernMap.UI.Msix.ExportWarning": "ビューアーが見つかりません。地図は保存されました。インストール後に開けます。",
   "CSLModernMap.UI.Msix.Opening": "ビューアーを開いています…",
   "CSLModernMap.UI.Msix.Yes": "はい",

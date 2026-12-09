@@ -35,9 +35,9 @@ namespace CSLModernMap.Systems
             var areaJson = new StringBuilder(1024 * 1024);
             var nodeCount = AppendNodes(nodeJson, exportedNodes);
             var networkCount = AppendNetworks(
-                networkJson, exportedNodes, exportedNetworks, derived, traffic, optionalIssues);
+                networkJson, exportedNodes, exportedNetworks, derived, traffic, optionalIssues, out var networkGrowth);
             traffic.AddLights(EntityManager, exportedNodes);
-            var buildingCount = AppendBuildings(buildingJson, optionalIssues);
+            var buildingCount = AppendBuildings(buildingJson, optionalIssues, networkGrowth, exportedNetworks);
             var areas = AppendAreas(areaJson);
 
             var terrain = TerrainExport.Build(World, includeOutsideTerrain);
@@ -54,7 +54,7 @@ namespace CSLModernMap.Systems
                 derived);
 
             derived.AppendNodes(nodeJson, nodeCount);
-            derived.AppendNetworks(networkJson, networkCount);
+            derived.AppendNetworks(networkJson, networkCount, networkGrowth);
             nodeCount += derived.NodeCount;
             networkCount += derived.NetworkCount;
 
@@ -62,7 +62,7 @@ namespace CSLModernMap.Systems
                 nodeJson.Length + networkJson.Length + buildingJson.Length + areaJson.Length
                 + terrain.Json.Length + 4096);
             json.AppendLine("{");
-            json.AppendLine("  \"schema_version\": \"cmm1.1\",");
+            json.AppendLine("  \"schema_version\": \"cmm1.2\",");
             json.AppendLine("  \"metadata\": {");
             json.Append("    \"origin\": {\"game\": \"cs2\", \"exporter\": \"CSLModernMapCs2\"");
             CmmJson.AppendProperty(json, "source_name", cityName);
