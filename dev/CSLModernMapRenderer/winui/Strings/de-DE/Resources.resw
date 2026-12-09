@@ -3428,7 +3428,7 @@ Stadtkarten, ÖPNV-Karten und Metropläne.
     <comment>ThemeEditorDialog.Fields.cs:82</comment>
   </data>
   <data name="ThemeEditorDialog_Fields_PageDescription_7245F659EA" xml:space="preserve">
-    <value>Änderungen an einer Vorlage werden als persönliches Motiv gespeichert. Persönliche Motive werden aktualisiert. Export speichert eine separate YAML-Datei.</value>
+    <value>Änderungen am Thema werden automatisch gespeichert. Beim Bearbeiten einer integrierten Vorlage entsteht ein persönliches Thema. Das aktuelle Thema lässt sich als YAML exportieren.</value>
     <comment>ThemeEditorDialog.Fields.cs:85</comment>
   </data>
   <data name="ThemeEditorDialog_Fields_PageDescription_8714276423" xml:space="preserve">
@@ -4488,6 +4488,7 @@ Stadtkarten, ÖPNV-Karten und Metropläne.
   <data name="SatelliteGuidance_Body" xml:space="preserve"><value>Beim Einschalten der Satellitenbilder wird die Geländeebene ausgeblendet. Das Thema „Satellit Warm“ hebt Straßen, Symbole und Text hervor.</value></data>
   <data name="SatelliteGuidance_ExitTitle" xml:space="preserve"><value>Satellitenbilder ausschalten?</value></data>
   <data name="SatelliteGuidance_ExitBody" xml:space="preserve"><value>Sollen die beim Einschalten automatisch geänderten Ebenen und das Design wiederhergestellt werden? Manuelle Änderungen bleiben erhalten.</value></data>
+  <data name="SatelliteGuidance_ExitThemeBody" xml:space="preserve"><value>Die Satellitenbilder werden deaktiviert und das gewählte Design wird angewendet. Sollen die beim Einschalten automatisch geänderten Ebenen wiederhergestellt werden? Manuelle Änderungen an Ebenen bleiben erhalten.</value></data>
   <data name="SatelliteGuidance_RestoreLayers" xml:space="preserve"><value>Vorherige Ebenen wiederherstellen</value></data>
   <data name="SatelliteGuidance_KeepLayers" xml:space="preserve"><value>Aktuelle Ebenen behalten</value></data>
   <data name="SatelliteGuidance_Apply" xml:space="preserve"><value>Empfohlene Einstellungen anwenden</value></data>
@@ -4693,20 +4694,24 @@ Stadtkarten, ÖPNV-Karten und Metropläne.
   <data name="PoiDirect_ImageSearch" xml:space="preserve"><value>Bild- oder Dateinamen suchen</value></data>
   <data name="PoiDirect_NoImage" xml:space="preserve"><value>Kein Symbol</value></data>
   <data name="PoiDirect_Count" xml:space="preserve"><value>{0} Einträge, {1} ungespeicherte Änderungen</value></data>
-  <data name="BuildingCategory_Help" xml:space="preserve"><value>Wählen Sie Kategoriefarben, um diese Einstellungen anzuwenden. Aktivieren Sie Farbe überschreiben für alle Gebäude einer Kategorie; deaktivieren Sie es, um automatische POI-Farben wiederherzustellen. Unbekannte Nutzungen bleiben nicht klassifiziert.</value></data>
+  <data name="BuildingCategory_Help" xml:space="preserve"><value>Wähle „Eigene Kategoriefarben“ und aktiviere „Kategoriefarbe festlegen“ für jede gewünschte Kategorie.</value></data>
+  <data name="BuildingCategory_Basis" xml:space="preserve"><value>Die Kategorien richten sich nach den vom Spiel exportierten Assets und Diensten. Verknüpfte Nebengebäude übernehmen die Kategorie des Hauptgebäudes.</value></data>
+  <data name="BuildingCategory_Priority" xml:space="preserve"><value>Farbreihenfolge: eigene Farbe → automatische POI-Farbe → Ersatzfarbe.</value></data>
   <data name="Satellite_LayerTitle" xml:space="preserve"><value>Satellitenbild</value></data>
   <data name="Satellite_Composing" xml:space="preserve"><value>Satellitenbild wird zusammengesetzt…</value></data>
   <data name="PreviewQuality_OutsideLabel" xml:space="preserve"><value>Umgebungsgelände anzeigen (erweiterte Karten)</value></data>
   <data name="PreviewQuality_OutsideHint" xml:space="preserve"><value>Diese Karte enthält Umgebungsgelände. Aktiviere es, um über die Stadtgrenzen hinauszusehen oder wenn du eine Mod zur Kartenerweiterung verwendest.</value></data>
   <data name="PreviewQuality_OutsideMemory" xml:space="preserve"><value>Das Anzeigen des Umgebungsgeländes benötigt mehr Arbeitsspeicher.</value></data>
   <data name="PreviewQuality_OutsideEnable" xml:space="preserve"><value>Umgebungsgelände aktivieren</value></data>
-  <data name="PreviewQuality_Title" xml:space="preserve"><value>Vorschauqualität</value></data>
+  <data name="PreviewQuality_Title" xml:space="preserve"><value>Vorschaueinstellungen</value></data>
+  <data name="PreviewQuality_PresetLabel" xml:space="preserve"><value>Qualitätsvoreinstellung</value></data>
+  <data name="PreviewQuality_Applying" xml:space="preserve"><value>Wird angewendet…</value></data>
   <data name="PreviewQuality_Preset" xml:space="preserve"><value>Vorschauqualität</value></data>
   <data name="PreviewQuality_Smooth" xml:space="preserve"><value>Flüssig</value></data>
   <data name="PreviewQuality_Standard" xml:space="preserve"><value>Standard</value></data>
   <data name="PreviewQuality_Fine" xml:space="preserve"><value>Fein</value></data>
   <data name="PreviewQuality_Custom" xml:space="preserve"><value>Benutzerdefiniert</value></data>
-  <data name="PreviewQuality_Open" xml:space="preserve"><value>Qualitätseinstellungen…</value></data>
+  <data name="PreviewQuality_Open" xml:space="preserve"><value>Vorschaueinstellungen…</value></data>
   <data name="PreviewQuality_Clarity" xml:space="preserve"><value>Schärfe</value></data>
   <data name="PreviewQuality_ClarityHelp" xml:space="preserve"><value>Auflösung der Kartenanzeige. Eine höhere Auflösung liefert ein schärferes Bild, benötigt aber mehr Rechenleistung.</value></data>
   <data name="PreviewQuality_Scale75" xml:space="preserve"><value>Flüssig</value></data>
@@ -4722,7 +4727,7 @@ Stadtkarten, ÖPNV-Karten und Metropläne.
   <data name="PreviewQuality_PolygonsFine" xml:space="preserve"><value>Fein</value></data>
   <data name="PreviewQuality_Details" xml:space="preserve"><value>Einzeln anpassen</value></data>
   <data name="PreviewQuality_Samples" xml:space="preserve"><value>Vergleichen</value></data>
-  <data name="PreviewQuality_Scope" xml:space="preserve"><value>Gilt nur für die Vorschau. Die endgültige Ausgabe bleibt unverändert.</value></data>
+  <data name="PreviewQuality_Scope" xml:space="preserve"><value>Die Qualitätseinstellungen gelten nur für die Kartenvorschau in der App.</value></data>
   <data name="PreviewQuality_Apply" xml:space="preserve"><value>Anwenden</value></data>
   <data name="PreviewQuality_Applied" xml:space="preserve"><value>Angewendet</value></data>
   <data name="PreviewQuality_Saved" xml:space="preserve"><value>Gespeichert</value></data>
@@ -4756,9 +4761,49 @@ Stadtkarten, ÖPNV-Karten und Metropläne.
   <data name="Poi_StationCircleDistance" xml:space="preserve"><value>Zusammenführungsabstand für Stationskreise (m)</value></data>
   <data name="Poi_DistanceFilter" xml:space="preserve"><value>Ein Symbol für nahe Orte gleicher Art anzeigen</value></data>
   <data name="Poi_FilterRadius" xml:space="preserve"><value>Filterradius (m)</value></data>
-  <data name="Poi_PreviewScope" xml:space="preserve"><value>Gilt für Kartenvorschau, Bildvorschau und HTML in dieser Ansicht.</value></data>
+  <data name="Poi_PreviewScope" xml:space="preserve"><value>Gilt für die interaktive Vorschau, die Kompatibilitäts-Bildvorschau und HTML-Karten dieser Ansicht. Die Ortsanzeige für PNG wird im Exportfenster eingestellt.</value></data>
   <data name="Poi_PngScope" xml:space="preserve"><value>Gilt für PNG-Exporte dieser Ansicht und als Vorgabe für neue Entwürfe.</value></data>
   <data name="Poi_DraftScope" xml:space="preserve"><value>Anwenden, um diesen Entwurf neu anzuordnen.</value></data>
+  <data name="Layers_WaitingToRefresh" xml:space="preserve">
+    <value>Warten auf Ebenenaktualisierung</value>
+  </data>
+  <data name="Layers_Refreshing" xml:space="preserve">
+    <value>Ebenen werden aktualisiert</value>
+  </data>
+  <data name="TransitSettings_InvalidRestored" xml:space="preserve">
+    <value>Ungültige Verkehrseinstellungen behalten ihre bisherigen Werte: {0}.</value>
+  </data>
+  <data name="TransitSettings_WriteRecovered" xml:space="preserve">
+    <value>Einige Verkehrseinstellungen konnten nicht übernommen werden. Die aktiven Einstellungen wurden wiederhergestellt.</value>
+  </data>
+  <data name="InspectorObjectHeading.Text" xml:space="preserve"><value>Ausgewähltes Objekt</value></data>
+  <data name="Inspector_Category" xml:space="preserve"><value>Objekte dieses Typs</value></data>
+  <data name="Inspector_NoObject" xml:space="preserve"><value>Kein Objekt ausgewählt</value></data>
+  <data name="Inspector_NoCategory" xml:space="preserve"><value>Keine Kategorie ausgewählt</value></data>
+  <data name="Inspector_PersonalTheme" xml:space="preserve"><value>Persönliches Design</value></data>
+  <data name="Inspector_CityDraft" xml:space="preserve"><value>Stadtentwurf</value></data>
+  <data name="Inspector_TransitDraft" xml:space="preserve"><value>Verkehrsentwurf</value></data>
+  <data name="BuildingInspector_CategoryStyle" xml:space="preserve"><value>Aktuelle Kategorie · {0}</value></data>
+  <data name="BuildingInspector_GlobalStyle" xml:space="preserve"><value>Gebäudestil (global)</value></data>
+  <data name="InspectorEmptyHint.Text" xml:space="preserve"><value>Wähle ein Gebäude, eine Straße oder eine Haltestelle auf der Karte aus.</value></data>
+  <data name="InspectorOpenThemeLabel.Text" xml:space="preserve"><value>Themeneditor öffnen…</value></data>
+  <data name="BuildingInspector_Outline" xml:space="preserve"><value>Gebäudekontur (global)</value></data>
+  <data name="BuildingInspector_More" xml:space="preserve"><value>Weitere Gebäudeeinstellungen…</value></data>
+  <data name="ObjectInspector_Style" xml:space="preserve"><value>Stil: {0}</value></data>
+  <data name="ObjectInspector_TrackStyle" xml:space="preserve"><value>Gleisstil: {0}</value></data>
+  <data name="ObjectInspector_LineStyle" xml:space="preserve"><value>Linienstil: {0}</value></data>
+  <data name="ObjectInspector_StationStyle" xml:space="preserve"><value>Haltestellenstil</value></data>
+  <data name="ObjectInspector_MoreRoad" xml:space="preserve"><value>Weitere Straßeneinstellungen…</value></data>
+  <data name="ObjectInspector_MoreTrack" xml:space="preserve"><value>Weitere Gleiseinstellungen…</value></data>
+  <data name="ObjectInspector_MoreLine" xml:space="preserve"><value>Weitere Linieneinstellungen…</value></data>
+  <data name="ObjectInspector_MoreStation" xml:space="preserve"><value>Weitere Haltestelleneinstellungen…</value></data>
+  <data name="ObjectInspector_MorePoi" xml:space="preserve"><value>Weitere Orteinstellungen…</value></data>
+  <data name="ObjectInspector_MoreWater" xml:space="preserve"><value>Weitere Gewässereinstellungen…</value></data>
+  <data name="ObjectInspector_MoreDistrict" xml:space="preserve"><value>Weitere Bezirkseinstellungen…</value></data>
+  <data name="ObjectInspector_MoreZone" xml:space="preserve"><value>Weitere Funktionszoneneinstellungen…</value></data>
+  <data name="ObjectInspector_LineFallbackColor" xml:space="preserve"><value>Ersatzfarbe für Linien</value></data>
+  <data name="ObjectInspector_Area" xml:space="preserve"><value>Fläche</value></data>
+  <data name="ObjectInspector_Shoreline" xml:space="preserve"><value>Uferlänge</value></data>
   <data name="StartupGame_Title" xml:space="preserve"><value>Empfehlung</value></data>
   <data name="StartupGame_Advice" xml:space="preserve"><value>Das Spiel läuft noch. Speichere deine Stadt und beende das Spiel, bevor du die Karte öffnest. Wenn beide Anwendungen laufen, kann der Speicher knapp werden und ein Absturz auftreten.</value></data>
   <data name="StartupGame_Continue" xml:space="preserve"><value>Trotzdem öffnen</value></data>
@@ -4769,4 +4814,18 @@ Stadtkarten, ÖPNV-Karten und Metropläne.
   <data name="MapDisplay_Failed" xml:space="preserve"><value>Die Karte konnte nicht geladen werden.</value></data>
   <data name="MapDisplay_OutOfMemory" xml:space="preserve"><value>Zum Anzeigen der Karte war nicht genug Speicher verfügbar.</value></data>
   <data name="MapDisplay_MemoryAdvice" xml:space="preserve"><value>Das Spiel läuft möglicherweise noch, der Spielstand ist groß oder der verfügbare Speicher ist knapp. Speichere und beende das Spiel, schließe andere speicherintensive Programme und versuche es erneut.</value></data>
+  <data name="ThemeEditor_ApplyCurrent" xml:space="preserve"><value>Auf aktuelles Design anwenden</value></data>
+  <data name="ThemeEditor_CreateBeforeApply" xml:space="preserve"><value>Änderungen an dieser Vorlage werden als neues persönliches Design gespeichert.</value></data>
+  <data name="ThemeEditor_CreateAndApply" xml:space="preserve"><value>Erstellen und anwenden</value></data>
+  <data name="ThemeEditor_InputRestored" xml:space="preserve"><value>Ungültiger Wert für {0}. Auf {1} zurückgesetzt.</value></data>
+  <data name="ThemeEditor_InputRestoredPrevious" xml:space="preserve"><value>Ungültige Eingabe für {0}. Der letzte gültige Wert wurde wiederhergestellt.</value></data>
+  <data name="About_Version" xml:space="preserve"><value>Version {0}</value></data>
+  <data name="About_BuildDate" xml:space="preserve"><value>Erstellt am {0:g}</value></data>
+  <data name="About_BuildUnavailable" xml:space="preserve"><value>Erstellungszeit nicht verfügbar</value></data>
+  <data name="About_Description" xml:space="preserve"><value>Zeige Stadtpläne aus Cities: Skylines und Cities: Skylines II an und exportiere PNG-Bilder, HTML-Karten und Linienpläne.</value></data>
+  <data name="About_Credits" xml:space="preserve"><value>Entwickelt von Liuiuera und den Mitwirkenden am Projekt</value></data>
+  <data name="About_License" xml:space="preserve"><value>Open-Source-Lizenz · GPL-3.0-only</value></data>
+  <data name="About_CheckUpdates" xml:space="preserve"><value>Nach Updates suchen</value></data>
+  <data name="About_UpdateHelp" xml:space="preserve"><value>Öffne die Mod-Seite deines Spiels. Wähle nach dem Mod-Update im Spiel „Kartenanzeige installieren / aktualisieren“.</value></data>
+  <data name="About_ReleaseNotes" xml:space="preserve"><value>Versionshinweise</value></data>
 </root>

@@ -319,6 +319,7 @@ def preview_theme(style: Any, options: dict[str, Any] | None = None) -> dict:
         "building": {
             "fill": buildings.get("default", "#D8D2C6"),
             "border": buildings.get("border", "#B9B2A5"),
+            "width": _preview_number(buildings.get("border_width"), 1.0),
             "colorMode": str(buildings.get("color_mode", "poi")),
             "poiTintMixWhite": poi_tint_mix,
             "categoryColors": category_palette(buildings),
@@ -536,6 +537,14 @@ def _feature(feature_id: str, geometry: dict, **properties: Any) -> dict:
     return {"type": "Feature", "id": feature_id,
             "properties": {"featureId": feature_id, **properties},
             "geometry": geometry}
+
+
+def _poi_stop_members(item) -> dict:
+    if item.source.kind == "stop":
+        members = [ref[5:] for ref in item.derived_from if ref.startswith("stop:")]
+        if len(members) > 1:
+            return {"memberStopIds": members}
+    return {}
 
 
 def _polygon_geometry(points) -> dict | None:
@@ -776,6 +785,8 @@ def _road_chain_feature(records, points, chain_index: int):
         lengthMeters=total_length, name=road_name,
         meanHeight=mean_y, sortKey=_road_sort_value(road, mean_y),
         geometryRole="road-edge", navigationAnchor=_road_navigation_anchor(points))
+    if len(records) > 1:
+        feature["properties"]["roadIds"] = [int(item.id) for item in records]
     if road.level is RoadLevel.QUAY:
         feature["properties"]["quayLine"] = True
     return feature
@@ -911,6 +922,15 @@ def _ring_geometries(rings):
         else:
             regions[parent]["holes"].append(i)
     return [_region_geometry(reg, rings) for reg in regions.values()]
+
+
+def _preview_area_square_meters(geometry):
+    from .built_area import _poly_area
+
+    coordinates = geometry['coordinates']
+    polygons = (coordinates,) if geometry['type'] == 'Polygon' else coordinates
+    area = sum(_poly_area(outer) - sum(map(_poly_area, holes)) for outer, *holes in polygons)
+    return round(area * METERS_PER_DEGREE ** 2)
 
 
 @measured("preview.pois.atlas")
@@ -1152,7 +1172,9 @@ def preview_source_signatures(style, options):
             options.get("poi_mapping_revision", 0),
             poi_resources,
         ],
-        "transit": [transit_selection.to_dict(), options.get("transit_color_mode"),
+        "transit": ["bus-corridors-v3", transit_selection.to_dict(), options.get("transit_color_mode"),
+                    (data.get("transports") or {}).get("abstract", False),
+                    ((data.get("transports") or {}).get("transit_view") or {}).get("composite_corridors", True),
                     {key: cfg.get("color") for key, cfg in data.get("transports", {}).get("types", {}).items()},
                     (data.get("transports") or {}).get("grouping", {})],
         "stations": [transit_selection.to_dict(), _preview_station_merge(station_cfg, options)],
@@ -1416,6 +1438,7 @@ class PreviewSceneCompiler:
                 },
                 "sources": sources,
                 "roadOrder": options.get("roadOrder", previous_manifest.get("roadOrder", {})),
+                "busCorridors": options.get("busCorridors", previous_manifest.get("busCorridors", {})),
                 "sourceSignatures": signatures,
                 "sourceRevisions": {key: (int(revision) * 2 + (phase == "full") if "phase" in options else int(revision)) if key in changed else
                     previous_manifest.get("sourceRevisions", {}).get(key, int(revision)) for key in signatures},
@@ -1675,8 +1698,13 @@ class PreviewSceneCompiler:
                          + (float(z) + .5) / water.upscale * water.cell)
                         for x, z in smooth
                     ])
-            water_features = [_feature(f"water:{i}", geometry, geometryRole="water")
-                              for i, geometry in enumerate(_ring_geometries(rings))]
+            for index, geometry in enumerate(_ring_geometries(rings)):
+                shore = sum(hypot(b[0] - a[0], b[1] - a[1])
+                            for ring in geometry['coordinates'] for a, b in zip(ring, ring[1:]))
+                water_features.append(_feature(
+                    f"water:{index}", geometry, geometryRole="water",
+                    areaSquareMeters=_preview_area_square_meters(geometry),
+                    shorelineMeters=round(shore * METERS_PER_DEGREE)))
             _write_geojson(root, "water", water_features, revision, sources)
 
         if "railway" in options["changed"]:
@@ -1692,6 +1720,7 @@ class PreviewSceneCompiler:
                         tracks.append(_feature(
                             f"track:{kind}:{index}", geometry,
                             railType=kind, station=bool(station),
+                            lengthMeters=sum(hypot(a.x - b.x, a.z - b.z) for a, b in zip(points, points[1:])),
                             geometryRole="road-tram" if road_level is not None else "track",
                             **({"roadLevel": road_level} if road_level else {})))
             _write_geojson(root, "railway", tracks, revision, sources)
@@ -1708,6 +1737,15 @@ class PreviewSceneCompiler:
             geometry_cache = {}
             model = _preview_transit_model(
                 mapdata, options["style"], options, session=session)
+            transport_cfg = options["style"].get("transports", {})
+            bus_geometry = {}
+            options["busCorridors"] = {}
+            if (not transport_cfg.get("abstract", False)
+                    and (transport_cfg.get("transit_view") or {}).get("composite_corridors", True)):
+                from .carrier import build_bus_corridors
+                layout = build_bus_corridors(session.document, model)
+                bus_geometry = layout.line_geometries()
+                options["busCorridors"] = layout.recovery_report()
             raw_by_id = model.source_lines
             stops_by_line = {}
             for route in model.routes:
@@ -1721,7 +1759,8 @@ class PreviewSceneCompiler:
                 resolved = resolve_route_geometry(
                     mapdata, source_line, kind, cache=geometry_cache)
                 parts = [part for part in resolved.parts or (resolved.points,) if len(part) >= 2]
-                coordinates = [[world_to_geo(point.x, point.z) for point in part] for part in parts]
+                display_parts = bus_geometry[line.id].parts if line.id in bus_geometry else parts
+                coordinates = [[world_to_geo(point.x, point.z) for point in part] for part in display_parts]
                 if not coordinates:
                     continue
                 line_id = int(line.id)
@@ -1734,7 +1773,7 @@ class PreviewSceneCompiler:
                     for part in parts for a, b in zip(part, part[1:]))
                 transit.append(_feature(
                     f"route:{line_id}",
-                    ({"type": "LineString", "coordinates": coordinates[0]} if len(parts) == 1
+                    ({"type": "LineString", "coordinates": coordinates[0]} if len(coordinates) == 1
                      else {"type": "MultiLineString", "coordinates": coordinates}),
                     routeId=line_id, lineId=line_id,
                     groupId=(model.group_of.get(line_id).id
@@ -1817,7 +1856,8 @@ class PreviewSceneCompiler:
                 zone_features.append(_feature(
                     f"area:{item.id}", geometry, areaId=int(item.id),
                     sourceAreaIds=source_ids, name=item.name.text, kind=item.kind,
-                    zoneKind=_enum_text(item.zone_kind), geometryRole="area"))
+                    zoneKind=_enum_text(item.zone_kind), geometryRole="area",
+                    areaSquareMeters=_preview_area_square_meters(geometry)))
             for palette_index, item in enumerate((*administrative, *(item for item in functional if item.grid_points))):
                 target = zone_features if item.kind == "PARK_ZONE" else district_features
                 contours = zone_contours if item.kind == "PARK_ZONE" else district_contours
@@ -1835,6 +1875,7 @@ class PreviewSceneCompiler:
                         f"area:{item.id}", geometry, areaId=int(item.id),
                         name=item.name.text, kind=item.kind,
                         zoneKind=_enum_text(item.zone_kind), geometryRole="area",
+                        areaSquareMeters=_preview_area_square_meters(geometry),
                         **({"paletteIndex": palette_index} if item.kind != "PARK_ZONE" else {})))
             _write_geojson(root, "districts", district_features, revision, sources)
             _write_geojson(root, "zones", zone_features, revision, sources)
@@ -1925,7 +1966,7 @@ class PreviewSceneCompiler:
                     nameSource=selected_name.source,
                     iconStatus=("orphan" if item.kind not in catalog_kinds
                                 else "pending"),
-                    geometryRole="poi"))
+                    geometryRole="poi", **_poi_stop_members(item)))
             # 交通视图标注沿用普通地图 POI 的名称和 drawName 协议，可见性由预览器单独控制。
             transit_view_kinds = set(getattr(transit_view_catalog, "kinds", ()))
             transit_visibility_cfg = {
@@ -1975,7 +2016,7 @@ class PreviewSceneCompiler:
                     owner="transit", nameSource=selected_name.source,
                     iconStatus=("orphan" if item.kind not in transit_view_kinds
                                 else "pending"),
-                    geometryRole="poi"))
+                    geometryRole="poi", **_poi_stop_members(item)))
             icon_colors, hidden_icon_keys = _compile_poi_atlas(
                 root, {**cfg, "_poi_mapping_override": options["style"].get("_poi_mapping_override")}, {p["properties"]["iconKey"] for p in (
                     pois + transit_view_pois)},
@@ -1984,14 +2025,19 @@ class PreviewSceneCompiler:
             suppressed = set(icon_diagnostics["hidden"])
             pois = [p for p in pois if p["properties"]["iconKey"] not in suppressed]
             transit_view_pois = [p for p in transit_view_pois if p["properties"]["iconKey"] not in suppressed]
+            station_buildings = {building.id for building in session.document.buildings
+                                 if str(building.role) == "TRANSIT_STATION"}
             for feature in pois + transit_view_pois:
                 props = feature["properties"]
                 # POI 独立携带游戏译名，离线裁剪或关闭建筑图层后仍可搜索分类。
                 if props["sourceKind"] == "building":
-                    building = building_names.buildings[int(props["sourceId"])]
+                    building_id = int(props["sourceId"])
+                    building = building_names.buildings[building_id]
                     props.update(categoryId=building.category_id,
                                  categoryName=building.category_name,
                                  categoryLocale=building.category_locale)
+                    if building_id in station_buildings:
+                        props["stationBuilding"] = True
                 if props.get("iconStatus") == "orphan":
                     icon_diagnostics["orphan"].append(props["poiId"])
                 else:
@@ -2166,12 +2212,15 @@ class _PreviewRequestHandler(BaseHTTPRequestHandler):
                 self.send_error(404)
                 return
             body = _json_bytes(payload)
-            self.send_response(200)
-            self.send_header("Content-Type", "application/json; charset=utf-8")
-            self.send_header("Content-Length", str(len(body)))
-            self.send_header("Cache-Control", "no-store")
-            self.end_headers()
-            self.wfile.write(body)
+            try:
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json; charset=utf-8")
+                self.send_header("Content-Length", str(len(body)))
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                self.wfile.write(body)
+            except ConnectionError:
+                pass  # 切换文档时 Viewer 会取消未完成的导航请求。
             return
         try:
             target = (Path(root) / Path(*relative)).resolve()

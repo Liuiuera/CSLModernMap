@@ -2,6 +2,42 @@ import type {ExpressionSpecification} from 'maplibre-gl';
 
 type PointFeature = GeoJSON.Feature<GeoJSON.Point, Record<string, any>>;
 
+export function featureIds(value: unknown): string[] {
+  // MapLibre can return GeoJSON array properties as JSON strings in rendered hits.
+  if (typeof value === 'string' && value.startsWith('[')) {
+    try { value = JSON.parse(value); } catch (error) {
+      if (!(error instanceof SyntaxError)) throw error;
+      return [];
+    }
+  }
+  return Array.isArray(value) ? value.filter(id => typeof id === 'number' || typeof id === 'string').map(String) : [];
+}
+
+export function stationStopIds(properties: Record<string, unknown>): string[] {
+  const members = featureIds(properties.memberStopIds);
+  return members.length ? members : properties.sourceKind === 'stop' && properties.sourceId != null
+    ? [String(properties.sourceId)] : [];
+}
+
+export function ridePoiFilter(stopIds: ReadonlySet<string>, lineIds: ReadonlySet<number>,
+  buildingIds: ReadonlySet<string>): ExpressionSpecification {
+  const members: ExpressionSpecification = ['coalesce', ['get', 'memberStopIds'], ['literal', []]];
+  const stops: ExpressionSpecification = ['any',
+    ['in', ['to-string', ['get', 'sourceId']], ['literal', [...stopIds]]],
+    ...[...stopIds].map<ExpressionSpecification>(id => ['in', id, members])];
+  const lines: ExpressionSpecification = ['any', ['!=', ['get', 'lineRelated'], true],
+    ...[...lineIds].map<ExpressionSpecification>(id => ['in', id, ['get', 'servingLineIds']])];
+  return ['case', ['==', ['get', 'sourceKind'], 'stop'], stops,
+    ['==', ['get', 'stationBuilding'], true], ['in', ['to-string', ['get', 'sourceId']], ['literal', [...buildingIds]]], lines];
+}
+
+export function ridePoiVisible(properties: Record<string, any>, stopIds: ReadonlySet<string>, lineIds: ReadonlySet<number>,
+  buildingIds: ReadonlySet<string>): boolean {
+  if (properties.sourceKind === 'stop') return stationStopIds(properties).some(id => stopIds.has(id));
+  if (properties.stationBuilding === true) return buildingIds.has(String(properties.sourceId));
+  return properties.lineRelated !== true || (properties.servingLineIds ?? []).some((id: number) => lineIds.has(id));
+}
+
 export function stationAnchors(features: PointFeature[], stations: PointFeature[], visible: boolean): PointFeature[] {
   const byStop = new Map<number, PointFeature>();
   if (visible) for (const station of stations)

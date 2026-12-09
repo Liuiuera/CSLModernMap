@@ -62,7 +62,7 @@ def test_labels_retry_once_and_keep_the_existing_map(
       };
       map.fire('moveend'); map.triggerRepaint();
     }""", failures)
-    page.wait_for_function('window.queryCalls >= 2')
+    page.wait_for_function('() => window.queryCalls >= 2')
     page.wait_for_timeout(600)
     assert page.evaluate('window.queryCalls') == 2
     assert page.evaluate('window.previousLabel.isConnected')
@@ -78,7 +78,7 @@ def test_labels_retry_once_and_keep_the_existing_map(
       window.queryFailures = 0;
       __testMap.fire('moveend'); __testMap.triggerRepaint();
     }""")
-    page.wait_for_function('window.queryCalls >= 3')
+    page.wait_for_function('() => window.queryCalls >= 3')
     expect(label).to_be_visible()
     assert not page.evaluate("events.some(event => event.type === 'renderError' && event.fatal)")
 
@@ -92,7 +92,7 @@ def test_failed_picking_keeps_selection_and_reports_once(
       const point = __testMap.project([0, 0]);
       __testMap.fire('click', {point, lngLat: __testMap.unproject(point)});
     }""")
-    page.wait_for_function("events.some(event => event.type === 'objectSelected')")
+    page.wait_for_function("() => events.some(event => event.type === 'objectSelected')")
     page.evaluate("""() => {
       window.events = []; window.queryCalls = 0;
       __testMap.queryRenderedFeatures = () => {

@@ -19,9 +19,19 @@ public partial class App : Application
         StartupGamePrompt? prompt = null;
         if (GameProcess.IsRunning())
         {
-            UiLanguage.ConfigureStartup();
-            prompt = new StartupGamePrompt();
-            if (!await prompt.WaitAsync()) return;
+            try
+            {
+                UiLanguage.ConfigureStartup();
+                prompt = new StartupGamePrompt();
+                if (!await prompt.WaitAsync()) return;
+            }
+            catch (Exception error)
+            {
+                StartupTrace.Write("Startup game prompt skipped: " + error);
+                try { prompt?.Close(); }
+                catch (Exception closeError) { StartupTrace.Write("Startup prompt close: " + closeError); }
+                prompt = null;
+            }
         }
 
         var window = await CreateMainWindowAsync(arguments);

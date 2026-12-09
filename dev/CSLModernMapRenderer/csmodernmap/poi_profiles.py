@@ -25,6 +25,10 @@ class PoiProfileValidationError(ValueError):
     """表示设置边界上的无效显式修改。"""
 
 
+class PoiProfileVersionError(ValueError):
+    """A newer settings schema must remain intact when used by an older app."""
+
+
 def canonical_profile_target(target: str) -> str:
     try:
         return _TARGET_ALIASES[str(target).strip().casefold()]
@@ -142,30 +146,67 @@ def _flat_profile(values):
     tier = values.get("guir_poi_density")
     if isinstance(tier, str):
         tier = tier.strip().casefold()
-    return {"groups": groups, "density_tier": {"auto": "standard", "full": "dense"}.get(str(tier), tier),
-            "children_min_zoom": values.get("facility_child_min_zoom_var")}
+    profile = {"groups": {group: {key: value for key, value in data.items() if value is not None}
+                          for group, data in groups.items()},
+               "density_tier": {"auto": "standard", "full": "dense"}.get(str(tier), tier),
+               "children_min_zoom": values.get("facility_child_min_zoom_var")}
+    return {key: value for key, value in profile.items() if value is not None}
 
 
-def normalize_poi_profiles(settings_values: Mapping[str, Any] | None) -> dict[str, Any]:
+def _recover_profile(raw, target, path, recovered):
+    result = normalize_poi_profile(raw, target)
+    if not isinstance(raw, Mapping):
+        recovered[path] = deepcopy(raw)
+        return result
+
+    def inspect(source, defaults, prefix):
+        for key, default in defaults.items():
+            if key not in source:
+                continue
+            value, field = source[key], prefix + "." + key
+            if isinstance(default, Mapping):
+                if isinstance(value, Mapping):
+                    inspect(value, default, field)
+                else:
+                    recovered[field] = deepcopy(value)
+            elif isinstance(default, bool):
+                if not isinstance(value, bool):
+                    recovered[field] = deepcopy(value)
+            elif isinstance(default, (int, float)):
+                if _valid_number(value, low=0, high=2 if key == "children_min_zoom" else 500) is None:
+                    recovered[field] = deepcopy(value)
+            elif key == "density_tier" and value not in DENSITY_TIERS:
+                recovered[field] = deepcopy(value)
+
+    inspect(raw, result, path)
+    return overlay_profile(raw, result)
+
+
+def normalize_poi_profiles(settings_values: Mapping[str, Any] | None, *,
+                           recovered: dict[str, Any] | None = None) -> dict[str, Any]:
+    recovered = {} if recovered is None else recovered
     values = deepcopy(dict(settings_values or {}))
     raw = values.get(PROFILE_SETTING_KEY, {})
     if not isinstance(raw, Mapping):
-        raise ValueError("poi_profiles must be an object")
+        recovered[PROFILE_SETTING_KEY] = deepcopy(raw)
+        raw = {"schema_version": PROFILE_SCHEMA_VERSION}
     version = raw.get("schema_version", 1)
     if type(version) is not int or version < 1:
-        raise ValueError("成图设置版本必须是正整数")
+        recovered[PROFILE_SETTING_KEY + ".schema_version"] = deepcopy(version)
+        version = PROFILE_SCHEMA_VERSION
     if version > PROFILE_SCHEMA_VERSION:
-        raise ValueError(f"POI profile schema version {version} is newer than supported version {PROFILE_SCHEMA_VERSION}")
+        raise PoiProfileVersionError(f"POI profile schema version {version} is newer than supported version {PROFILE_SCHEMA_VERSION}")
     if version == PROFILE_SCHEMA_VERSION:
         result = overlay_profile(default_poi_profiles(), raw)
+        result["schema_version"] = PROFILE_SCHEMA_VERSION
         for side in ("preview", "png"):
             if not isinstance(result[side], Mapping):
-                raise ValueError(f"poi_profiles.{side} must be an object")
+                recovered[f"{PROFILE_SETTING_KEY}.{side}"] = deepcopy(result[side])
+                result[side] = default_poi_profiles()[side]
             for view in PROFILE_VIEWS:
                 entry = result[side][view]
-                if not isinstance(entry, Mapping):
-                    raise ValueError(f"poi_profiles.{side}.{view} must be an object")
-                result[side][view] = overlay_profile(entry, normalize_poi_profile(entry, policy_target(side, view)))
+                result[side][view] = _recover_profile(entry, policy_target(side, view),
+                    f"{PROFILE_SETTING_KEY}.{side}.{view}", recovered)
     else:
         result = default_poi_profiles()
         retired = {"schema_version", "preview", "normal", "transit", "metro", "normal_png", "transit_png", "migration"}
@@ -181,9 +222,10 @@ def normalize_poi_profiles(settings_values: Mapping[str, Any] | None) -> dict[st
         for side in ("preview", "png"):
             for view in PROFILE_VIEWS:
                 target = policy_target(side, view)
-                historical = legacy.get("preview" if side == "preview" else target) or {}
+                historical = legacy.get("preview" if side == "preview" else target, {})
                 if not isinstance(historical, Mapping):
-                    raise ValueError(f"Invalid legacy POI profile for {target}")
+                    recovered[f"{PROFILE_SETTING_KEY}.legacy.{target}"] = deepcopy(historical)
+                    historical = {}
                 source = overlay_profile(seed, historical)
                 if version >= 2:
                     source = overlay_profile(source, raw.get(view))
@@ -191,13 +233,18 @@ def normalize_poi_profiles(settings_values: Mapping[str, Any] | None) -> dict[st
                     if "png_internal_buildings" not in source and "facility_children_enabled" in source:
                         source["png_internal_buildings"] = source["facility_children_enabled"]
                     source["distance_filters"] = historical.get("groups", {})
-                result[side][view] = normalize_poi_profile(source, target)
+                result[side][view] = _recover_profile(source, target,
+                    f"{PROFILE_SETTING_KEY}.{side}.{view}", recovered)
         flat = {k: deepcopy(v) for k, v in values.items() if k == "guir_poi_density"
                 or k.endswith("_var") and ("merge" in k or "facility" in k)}
         if raw or flat:
             result["migration"] = {"from_schema": version, "backup": {
                 "poi_profiles": deepcopy(raw), "flat_values": flat}}
     values[PROFILE_SETTING_KEY] = result
+    if recovered:
+        previous = values.get("poi_profiles_recovery", {})
+        values["poi_profiles_recovery"] = {
+            **(previous if isinstance(previous, Mapping) else {}), **deepcopy(recovered)}
     return values
 
 

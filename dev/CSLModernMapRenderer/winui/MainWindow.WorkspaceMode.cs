@@ -1,5 +1,6 @@
 // 管理工作区沉浸显示，地图场景和功能区布局保持原状态。
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Windows.System;
 
@@ -13,8 +14,9 @@ public sealed partial class MainWindow
 
     private void ConfigureImmersiveMode()
     {
-        ExitImmersiveButton.Content = UiLanguage.Text("Workspace_ExitImmersive");
-        ToolTipService.SetToolTip(ExitImmersiveButton, UiLanguage.Text("Workspace_ExitImmersive") + " (Esc)");
+        var exitLabel = UiLanguage.Text("Workspace_ExitImmersive");
+        AutomationProperties.SetName(ExitImmersiveButton, exitLabel);
+        ToolTipService.SetToolTip(ExitImmersiveButton, exitLabel + " (Esc)");
         ExitImmersiveButton.Click += (_, _) => SetImmersiveMode(false);
         Root.KeyDown += (_, args) =>
         {

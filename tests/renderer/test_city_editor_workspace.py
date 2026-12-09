@@ -20,6 +20,60 @@ def ready_scene(engine, monkeypatch):
     return bundle
 
 
+@pytest.mark.parametrize('kind', ['normal', 'transit'])
+@pytest.mark.parametrize('failure', ['false', 'oserror'])
+def test_editor_preferences_write_failure_keeps_a_working_draft(city_job, transit_job, monkeypatch, kind, failure):
+    from csmodernmap import guir_backend
+    engine = city_job[0]
+    backend = engine.backend
+    if kind == 'transit':
+        _, backend.document, backend.session = transit_job
+    ready_scene(engine, monkeypatch)
+    events = []
+    engine.event = lambda name, data: events.append((name, data))
+    save = guir_backend.save_settings
+
+    def fail(*args):
+        if failure == 'oserror':
+            raise OSError('preferences directory is read-only')
+        return False
+
+    monkeypatch.setattr(guir_backend, 'save_settings', fail)
+    answer = engine.dispatch('beginCityArtwork', {'documentEpoch': 0, 'operationId': 7,
+        'kind': kind, 'longEdge': 512})
+    assert answer['started']
+    pump(engine, lambda: not engine._artwork_active)
+    state = engine.dispatch('getCityArtworkState', {'documentEpoch': 0})
+    assert state['active'] and engine.artwork_state.snapshot is not None
+    assert backend.artwork_preferences(kind)['longEdge'] == 512
+    assert backend.artwork_preferences_warning
+    ready = [data for name, data in events if name == 'artworkReady']
+    assert ready and backend.artwork_preferences_warning in ready[-1]['warnings']
+    assert state['warnings'].count(backend.artwork_preferences_warning) == 1
+    assert not any(name == 'artworkFailed' for name, _ in events)
+    if kind == 'transit':
+        engine.dispatch('setTransitOption', {'draft': True, 'key': 'line_label_size', 'value': 17})
+        assert engine._draft_transit_options()['line_label_size'] == 17
+        assert backend.artwork_preferences(kind)['transitChanges']['line_label_size'] == 17
+
+    monkeypatch.setattr(guir_backend, 'save_settings', save)
+    backend.save_settings_now()
+    assert not backend.artwork_preferences_warning
+    from csmodernmap.settings_store import load_settings
+    saved = load_settings(backend._settings_dir)
+    assert saved['values']['artwork_preferences'][kind]['longEdge'] == 512
+
+
+def test_theme_migration_protection_keeps_editor_preferences_in_memory(city_job, monkeypatch):
+    from csmodernmap import guir_backend
+    backend = city_job[0].backend
+    monkeypatch.setattr(backend, '_theme_migration_aborted', True)
+    monkeypatch.setattr(guir_backend, 'save_settings', lambda *args: pytest.fail('Protected settings were overwritten'))
+    assert not backend.save_artwork_preferences('normal', {'longEdge': 512})
+    assert backend.artwork_preferences('normal')['longEdge'] == 512
+    assert backend.artwork_preferences_warning
+
+
 def test_temporary_theme_exports_without_persisting(city_job, monkeypatch, tmp_path):
     engine = city_job[0]
     ready_scene(engine, monkeypatch)
@@ -210,3 +264,49 @@ def test_transit_draft_stages_discards_and_saves_its_own_options(tmp_path, trans
     finally:
         backend.close()
         engine._preview_files.cleanup()
+
+
+@pytest.mark.parametrize('encoding', ['archive', 'text', 'gzip'])
+def test_open_map_remains_read_only_through_theme_and_output_edits(city_job, tmp_path, encoding):
+    import gzip
+    from csmodernmap.cmm import DocumentSession, MapDocument
+    from csmodernmap.cmm.archive import write_archive
+    from csmodernmap.guir_backend import GuirBackend
+    from csmodernmap.winui_engine import LoopScheduler
+
+    engine, _, _, _ = city_job
+    backend = engine.backend
+    path = tmp_path / ('city.cmm.gz' if encoding == 'gzip' else 'city.cmm')
+    if encoding == 'archive':
+        write_archive(backend.document, path)
+    else:
+        raw = backend.document.to_json().encode('utf-8')
+        path.write_bytes(gzip.compress(raw) if encoding == 'gzip' else raw)
+    source = path.read_bytes()
+    backend.document = MapDocument.from_json(path)
+    backend.session = DocumentSession(backend.document)
+    backend.source_file = str(path)
+    before = backend.field_value('building.default')
+    params = {'documentEpoch': 0}
+    engine.dispatch('setField', {'key': 'building.default', 'value': '#386294'})
+    theme = backend.theme_stem
+    for action, expected in [('undoEdit', before), ('redoEdit', '#386294')]:
+        engine.dispatch(action, dict(params, settingsRevision=engine.theme_revision()))
+        assert backend.field_value('building.default') == expected
+    for kind, edge in [('normal', 1024), ('transit', 2048)]:
+        backend.save_artwork_preferences(kind, {'sourceFile': str(path), 'longEdge': edge})
+    for fmt in ('PNG', 'HTML'):
+        with pytest.raises(ValueError, match='read-only'):
+            engine.dispatch('export', dict(params, context='normal', format=fmt, target=str(path)))
+    with pytest.raises(ValueError, match='read-only'):
+        engine.export_artwork(path)
+    with pytest.raises(ValueError, match='read-only'):
+        engine.dispatch('exportThemeDraft', {'path': str(path), 'data': backend.current_style_data()})
+    assert path.read_bytes() == source
+    reopened = GuirBackend(LoopScheduler(), settings_dir=backend._settings_dir)
+    try:
+        reopened.source_file = str(path)
+        assert reopened.theme_stem == theme and reopened.field_value('building.default') == '#386294'
+        assert [reopened.artwork_preferences(kind)['longEdge'] for kind in ('normal', 'transit')] == [1024, 2048]
+    finally:
+        reopened.close()

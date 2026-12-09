@@ -139,3 +139,43 @@ def test_macos_draft_density_updates_only_the_draft(city_job):
     assert job["poi_profile"] == {**png, **density}
     assert engine._city_draft_state()["config"]["poiDensity"] == density
     assert engine.backend.get_poi_profile("normal_png") == png
+
+
+@pytest.mark.parametrize("broken", [False, {"groups": {"transit": {"distance_m": "broken"}}}])
+def test_broken_transit_png_policy_does_not_block_preview_or_raster(city_job, broken):
+    engine, _, _, session = city_job
+    backend = engine.backend
+    backend._settings["values"]["poi_profiles"]["png"]["transit"] = broken
+    bundle = PreviewSceneCompiler.compile_full(session, backend._preview_style(), 1,
+        options=backend._preview_source_options())
+    try:
+        assert bundle.manifest["sources"]
+    finally:
+        bundle.close()
+    job, _, _ = engine._capture_output_snapshot(ContextMode.NORMAL, "PNG", {"output": {"size": 512}})
+    image = run_render_task(job, session=session)["image"].convert("RGB")
+    assert image.size == (512, 512) and any(low != high for low, high in image.getextrema())
+    assert backend.get_poi_profile("transit_png")["groups"]["transit"]["distance_m"] == 80
+    warnings = engine._render_warnings()
+    assert any("poi_profiles.png.transit" in warning for warning in warnings)
+    assert len(backend.poi_profile_warnings()) == 1
+    assert backend._collect_settings_values()["poi_profiles_recovery"]
+
+
+def test_future_policy_uses_session_defaults_without_overwriting_newer_settings(city_job):
+    from csmodernmap.poi_profiles import default_poi_profile, PROFILE_SCHEMA_VERSION
+    engine = city_job[0]
+    backend = engine.backend
+    future = {"schema_version": PROFILE_SCHEMA_VERSION + 1, "futureData": {"preserve": [1, 2]}}
+    backend._settings["values"]["poi_profiles"] = deepcopy(future)
+
+    assert backend.get_poi_profile("preview") == default_poi_profile("preview")
+    assert backend._preview_style()
+    assert engine._capture_output_snapshot(ContextMode.NORMAL, "PNG", {})[0]
+    changed = backend.get_poi_profile("normal_png")
+    changed["density_tier"] = "dense"
+    backend.set_poi_profile("normal_png", changed)
+    assert backend.get_poi_profile("normal_png")["density_tier"] == "dense"
+    assert backend._settings["values"]["poi_profiles"] == future
+    assert backend._collect_settings_values()["poi_profiles"] == future
+    assert len(backend.poi_profile_warnings()) == 1

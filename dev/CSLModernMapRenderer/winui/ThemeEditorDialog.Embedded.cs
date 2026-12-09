@@ -8,16 +8,19 @@ namespace CSLModernMapWinUI;
 
 internal sealed partial class ThemeEditorDialog
 {
-    private sealed record StyleFocus(string Section, string? RoadLevel = null, string? LabelType = null);
-    private readonly SemaphoreSlim _embeddedPreviewGate = new(1, 1);
+    private string? _focusPath;
+    private JsonElement Categories => _metadata.GetProperty("styleCategories");
+    private JsonElement? FocusedCategory => _focusPath is not null && Categories.TryGetProperty(_focusPath, out var group) ? group : null;
+
+    private readonly SemaphoreSlim _themeWriteGate = new(1, 1);
     private readonly ContentControl _embeddedProperties = new() { HorizontalContentAlignment = HorizontalAlignment.Stretch };
-    private string? _roadLevel, _lastPublishedTheme;
+    private string? _roadLevel;
     private bool _pendingInput, _flushingEmbeddedPreview;
     private XamlRoot DialogRoot => _window?.Root.XamlRoot ?? _hostRoot;
     private Window PickerOwner => _window is not null ? _window : _owner;
 
     public static ThemeEditorDialog CreateEmbedded(MainWindow owner, EngineClient engine, XamlRoot root,
-        JsonElement draft, Func<JsonElement, Task> workingThemeChanged)
+        JsonElement draft, Func<Task> workingThemeChanged)
     {
         ArgumentNullException.ThrowIfNull(workingThemeChanged);
         return new ThemeEditorDialog(owner, engine, root, draft, workingThemeChanged);
@@ -38,12 +41,15 @@ internal sealed partial class ThemeEditorDialog
         }
     }
     public event EventHandler? StateChanged;
-    public event EventHandler? NavigationChanged;
+    public event EventHandler? CategorySelected;
+    private bool _objectStyle, _buildingNavigation;
+    private string FieldQuery => _objectStyle && !_buildingNavigation ? "" : _search.Text.Trim();
+    public string CurrentStylePath => _focusPath ?? (_section == "roads" && _roadLevel is not null ? "roads." + _roadLevel :
+        _section == "labels" ? "labels." + _labelType : _section);
     public event EventHandler? CloseupRequested;
-    public bool CanUndo => !_invalidated && !_busy && _undoStack.Count > 0;
-    public bool CanRedo => !_invalidated && !_busy && _redoStack.Count > 0;
-    public bool HasUnsavedChanges => HasChanges || (IsEmbedded && _owner.TransitDraftChanged) || _pendingInput || _errors.Count > 0;
-    public bool CanSave => !_invalidated && !_busy && HasUnsavedChanges;
+    public bool CanUndo => !_invalidated && !_busy && (IsEmbedded ? _canUndo || HasChanges : _undoStack.Count > 0);
+    public bool CanRedo => !_invalidated && !_busy && (IsEmbedded ? _canRedo && !HasChanges : _redoStack.Count > 0);
+    public bool HasUnsavedChanges => HasChanges || _pendingInput || _errors.Count > 0;
     public bool CanDelete => !_invalidated && !_busy && !_isNew && !_isBuiltin;
 
     public void UpdateGalleryPreviews(JsonElement themes)
@@ -76,7 +82,6 @@ internal sealed partial class ThemeEditorDialog
     }
 
     public bool Flush() => !_invalidated && FlushInputs();
-    public Task<bool> SaveAsync() => CommitAsync();
     public Task<bool> ConfirmLeaveAsync() => ConfirmCloseAsync();
     public Task CopyAsync() => CopyThemeAsync();
     public Task NewAsync() => NewThemeAsync();
@@ -85,14 +90,21 @@ internal sealed partial class ThemeEditorDialog
     public Task ExportAsync() => ExportThemeAsync();
     public Task<bool> SelectThemeByIdAsync(string themeId) => LoadThemeAsync(themeId);
     public void Dispose() => Invalidate();
-    public void Undo() => RestoreHistory(_undoStack, _redoStack);
-    public void Redo() => RestoreHistory(_redoStack, _undoStack);
+    public Task Undo() => RestoreHistoryAsync(false);
+    public Task Redo() => RestoreHistoryAsync(true);
 
-    public void FocusStyle(string stylePath)
+    public void FocusStyle(string stylePath) => SelectCategoryPath(stylePath);
+
+    public bool SelectCategoryPath(string stylePath) => SelectPath(stylePath, objectPick: false);
+
+    public bool FocusObjectStyle(string stylePath) => SelectPath(stylePath, objectPick: true);
+
+    private bool SelectPath(string stylePath, bool objectPick, bool clearSearch = true)
     {
         var parts = stylePath.Split('.');
-        FocusStyle(parts[0], parts[0] == "roads" && parts.Length > 1 && _working["roads"]?[parts[1]] is JsonObject
-            ? parts[1] : null, parts[0] == "labels" && parts.Length > 1 ? parts[1] : null);
+        return SelectStyle(parts[0], parts[0] == "roads" && parts.Length > 1 ? parts[1] : null,
+            parts[0] == "labels" && parts.Length > 1 ? parts[1] : null, clearSearch && !objectPick, objectPick,
+            parts.Length > 1 && parts[0] != "labels" && stylePath != "roads.all" ? stylePath : null);
     }
 
     public async Task<bool> FlushForExportAsync()
@@ -102,69 +114,62 @@ internal sealed partial class ThemeEditorDialog
         try { if (!FlushInputs()) return false; }
         finally { _flushingPreviewInputs = false; }
         if (!IsEmbedded) return true;
-        if (_lastPublishedTheme == Snapshot() && _embeddedPreviewGate.CurrentCount != 0) return true;
-        CancelPreview(); _flushingEmbeddedPreview = true; SetBusy(true);
-        _previewDelay = new CancellationTokenSource();
-        var token = _previewDelay.Token;
-        try
-        {
-            await PublishEmbeddedPreviewAsync(token);
-            return !_invalidated && !token.IsCancellationRequested && _lastPublishedTheme == Snapshot();
-        }
-        catch (OperationCanceledException) { return false; }
-        catch (InvalidOperationException error)
-        { Notice(UiLanguage.Text("ThemeEditorDialog_Preview_PreviewAfterDelayAsync_DE72B02080") + error.Message); return false; }
-        finally { SetBusy(false); _flushingEmbeddedPreview = false; }
+        if (!HasChanges && !_needsPreview && _themeWriteGate.CurrentCount != 0) return true;
+        _flushingEmbeddedPreview = true; SetBusy(true);
+        try { return await PersistThemeAsync(); }
+        finally { _flushingEmbeddedPreview = false; SetBusy(false); }
     }
 
-    public async Task<bool> RefreshExternalSettingsRevisionAsync()
+    internal async Task SynchronizeThemeAsync(string revision)
     {
-        if (_invalidated || _busy) return false;
-        SetBusy(true);
-        try
-        {
-            var draft = await _engine.RequestAsync("getThemeDraft", new { theme = _theme, documentEpoch = _documentEpoch });
-            if (_invalidated || draft.GetProperty("documentEpoch").GetInt32() != _documentEpoch) return false;
-            if (draft.GetProperty("theme").GetString() != _theme)
-                throw new InvalidOperationException(UiLanguage.Text("ThemeEditor_ThemeSwitchUnavailable"));
-            if (!JsonNode.DeepEquals(JsonNode.Parse(draft.GetProperty("savedData").GetRawText()), JsonNode.Parse(_saved)))
-                throw new InvalidOperationException(UiLanguage.Text("ThemeEditor_ExternalThemeChanged"));
-            _settingsRevision = draft.GetProperty("settingsRevision").GetString();
-            var metadata = JsonNode.Parse(_metadata.GetRawText())!.AsObject();
-            metadata["settingsRevision"] = _settingsRevision;
-            metadata["themes"] = JsonNode.Parse(draft.GetProperty("themes").GetRawText());
-            _metadata = JsonSerializer.SerializeToElement(metadata);
-            UpdateThemeChoices(); UpdateStatus();
-            return true;
-        }
-        catch (InvalidOperationException error) { Notice(error.Message); return false; }
-        finally { SetBusy(false); }
+        if (_invalidated || _busy || _themeWriteGate.CurrentCount == 0 || revision == _settingsRevision) return;
+        var previous = _settingsRevision;
+        var draft = await _engine.RequestAsync("getThemeDraft", new { documentEpoch = _documentEpoch });
+        if (_invalidated || _busy || _themeWriteGate.CurrentCount == 0 || HasUnsavedChanges || previous != _settingsRevision ||
+            revision != draft.GetProperty("settingsRevision").GetString()) return;
+        LoadDraft(draft);
     }
 
     public bool FocusStyle(string section, string? roadLevel = null, string? labelType = null)
         => SelectStyle(section, roadLevel, labelType, clearSearch: true);
 
-    private bool SelectStyle(string section, string? roadLevel, string? labelType, bool clearSearch)
+    private bool SelectStyle(string section, string? roadLevel, string? labelType, bool clearSearch, bool objectPick = false, string? focusPath = null)
     {
         if (_invalidated || _busy || _building || !FlushInputs()) { UpdateNavigationSelection(); return false; }
         if (section != "__basic__" && _working[section] is not JsonObject) return false;
         if (roadLevel == "all") roadLevel = null;
-        if (section == "roads" && roadLevel is not null && _working["roads"]?[roadLevel] is not JsonObject) return false;
+        if (section == "roads" && roadLevel is not null) focusPath = "roads." + roadLevel;
+        if (focusPath is not null && !Categories.TryGetProperty(focusPath, out _) && Node(focusPath.Split('.')) is not JsonObject)
+            focusPath = null;
         if (section == "labels" && labelType is not null && _working["labels"]?[labelType] is not JsonObject) return false;
+        _focusPath = focusPath;
         _section = section; _roadLevel = section == "roads" ? roadLevel : null;
         if (roadLevel is not null) _selectedRoad = roadLevel;
         if (labelType is not null) _labelType = labelType;
-        var building = _building; _building = true;
-        if (clearSearch) _search.Text = "";
-        _building = building;
-        RebuildNavigation(); RebuildFields();
+        _objectStyle = objectPick;
+        if (objectPick)
+        {
+            // 保留左树的搜索、展开和滚动位置，让下一次主动选中同一项也能触发选择。
+            _building = true;
+            _navigation.SelectedItem = null;
+            _building = false;
+        }
+        else if (clearSearch && _search.Text.Length > 0)
+        {
+            _building = true;
+            _search.Text = "";
+            _building = false;
+            RebuildNavigation();
+        }
+        else UpdateNavigationSelection();
+        RebuildFields();
+        if (!objectPick) CategorySelected?.Invoke(this, EventArgs.Empty);
         return true;
     }
 
     private void BuildEmbeddedWorkbench()
     {
         _commands = new Grid();
-        _saveButton = new Button();
         _embeddedProperties.Content = _fieldsPanel;
         Name(_themeChoice, UiLanguage.Text("ThemeEditor_Select"), "theme.choice");
         _themeChoice.SelectionChanged += async (_, _) => await SelectThemeAsync();
@@ -184,11 +189,7 @@ internal sealed partial class ThemeEditorDialog
         _navigation.SelectionChanged += (_, args) =>
         {
             if (_building) return;
-            if (args.SelectedItem is NavigationViewItem { Tag: StyleFocus focus })
-            {
-                if (SelectStyle(focus.Section, focus.RoadLevel, focus.LabelType, clearSearch: false)) CloseupRequested?.Invoke(this, EventArgs.Empty);
-            }
-            else if (args.SelectedItem is NavigationViewItem { Tag: string section } && SelectStyle(section, null, null, clearSearch: false))
+            if (args.SelectedItem is NavigationViewItem { Tag: string path } && SelectPath(path, objectPick: false, clearSearch: false))
                 CloseupRequested?.Invoke(this, EventArgs.Empty);
         };
         Grid.SetRow(_navigation, 1); _navigationArea.Children.Add(_navigation);
@@ -196,7 +197,7 @@ internal sealed partial class ThemeEditorDialog
         _pageHeader.Children.Add(_sectionTitle);
         _sectionTitle.FontSize = 18;
         Name(_restore, UiLanguage.Text("ThemeEditorDialog_Layout_BuildWorkbench_AC9EA45E9D"), "theme.restore");
-        _restore.Click += (_, _) => RestoreSection();
+        _restore.Click += async (_, _) => await RestoreSectionAsync();
         _sampleSurface = Surface(_samplePanel, "LayerFillColorDefaultBrush", new Thickness(12));
         _sampleSurface.CornerRadius = new CornerRadius(5);
         _navigationArea.Loaded += (_, _) => SchedulePreview();
@@ -204,8 +205,15 @@ internal sealed partial class ThemeEditorDialog
 
     private bool InFocusedStyle(string[] path)
     {
+        if (_section == "labels" && path.Length > 1 && _working["labels"]?[path[1]] is JsonObject)
+            return path[1] == _labelType;
+        if (_focusPath is not null)
+        {
+            var prefix = string.Join('.', path);
+            return prefix == _focusPath || _focusPath.StartsWith(prefix + ".") || prefix.StartsWith(_focusPath + ".");
+        }
         if (!IsEmbedded || path.Length < 2 || path[0] != "roads") return true;
-        return _roadLevel is null ? !RoadLevels.Any(level => level.Key == path[1]) : path[1] == _roadLevel;
+        return _roadLevel is null ? !IsCategoryRoadGroup(path[1]) : path[1] == _roadLevel;
     }
 
     private void UpdateNavigationDirtyMarks()
@@ -219,8 +227,16 @@ internal sealed partial class ThemeEditorDialog
                 changed = _working.Where(pair => pair.Value is not JsonObject)
                     .Any(pair => !JsonNode.DeepEquals(pair.Value, saved[pair.Key]));
             else if (key == "roads.all")
-                changed = _working["roads"]!.AsObject().Where(pair => !RoadLevels.Any(level => level.Key == pair.Key))
+                changed = _working["roads"]!.AsObject().Where(pair => !IsCategoryRoadGroup(pair.Key))
                     .Any(pair => !JsonNode.DeepEquals(pair.Value, saved["roads"]?[pair.Key]));
+            else if (Categories.TryGetProperty(key, out var category))
+                changed = category.GetProperty("fields").EnumerateObject().Any(f =>
+                {
+                    var path = f.Value.GetProperty("path").GetString()!.Split('.');
+                    JsonNode? original = saved;
+                    foreach (var part in path) original = original?[part];
+                    return !JsonNode.DeepEquals(Node(path), original);
+                });
             else if (parts.Length == 2)
                 changed = !JsonNode.DeepEquals(_working[parts[0]]?[parts[1]], saved[parts[0]]?[parts[1]]);
             else changed = !JsonNode.DeepEquals(_working[key], saved[key]);
@@ -234,43 +250,40 @@ internal sealed partial class ThemeEditorDialog
         }
     }
 
+    private bool IsCategoryRoadGroup(string key) => Categories.EnumerateObject()
+        .Where(g => g.Name.StartsWith("roads.")).Any(g => g.Value.GetProperty("fields").EnumerateObject()
+            .Any(f => f.Value.GetProperty("path").GetString()!.StartsWith("roads." + key + ".")));
+
+    private void BuildCategoryPage(JsonElement category)
+    {
+        var back = new Button { Content = _section == "roads" ? UiLanguage.Text("ThemeEditor_AllRoads") : SectionLabel(_section),
+            Style = (Style)Application.Current.Resources["SubtleButtonStyle"] };
+        back.Click += (_, _) => SelectCategoryPath(_section);
+        _fieldsPanel.Children.Add(back);
+        if (_section == "buildings") _fieldsPanel.Children.Add(new TextBlock { Text = UiLanguage.Text("BuildingCategory_Help"),
+            FontSize = 12, TextWrapping = TextWrapping.Wrap });
+        var fields = category.GetProperty("fields").EnumerateObject();
+        var commonScope = ThemeFieldRow.CommonScope(fields.Select(entry => entry.Value));
+        if (commonScope is not null && commonScope != category.GetProperty("label").GetString())
+            _fieldsPanel.Children.Add(new TextBlock { Text = commonScope, TextWrapping = TextWrapping.Wrap, FontSize = 12, Opacity = .72 });
+        foreach (var field in fields)
+        {
+            var meta = field.Value;
+            var path = meta.GetProperty("path").GetString()!.Split('.');
+            var value = Node(path) ?? JsonNode.Parse(meta.GetProperty("value").GetRawText())!;
+            if (Matches(value, path)) _fieldsPanel.Children.Add(MakeField(value, path, metadata: meta, showScope: commonScope is null));
+        }
+    }
+
     private void BuildFocusedRoadsPage()
     {
         var roads = _working["roads"]!.AsObject();
-        if (_roadLevel is not null && roads[_roadLevel] is JsonObject road)
-        {
-            foreach (var (key, value) in road)
-                if (value is not null) BuildNode(value, ["roads", _roadLevel, key], _fieldsPanel);
-            var all = new Button { Content = UiLanguage.Text("ThemeEditor_AllRoads") };
-            Name(all, UiLanguage.Text("ThemeEditor_AllRoads"), "theme.roads.all");
-            all.Click += (_, _) => FocusStyle("roads"); _fieldsPanel.Children.Add(all);
-            return;
-        }
         foreach (var (key, value) in roads)
         {
-            if (value is null || RoadLevels.Any(level => level.Key == key) || !Matches(value, ["roads", key])) continue;
+            if (value is null || IsCategoryRoadGroup(key) || !Matches(value, ["roads", key])) continue;
             if (key is "opacity") _fieldsPanel.Children.Add(SliderField(value, ["roads", key], Label(["roads", key])));
             else BuildNode(value, ["roads", key], _fieldsPanel);
         }
     }
 
-    private async Task PublishEmbeddedPreviewAsync(CancellationToken token)
-    {
-        await _embeddedPreviewGate.WaitAsync(token);
-        try
-        {
-            if (_invalidated || token.IsCancellationRequested) return;
-            var snapshot = Snapshot();
-            if (snapshot != _lastPublishedTheme)
-            {
-                var theme = _theme;
-                await _workingThemeChanged!(JsonSerializer.SerializeToElement(_working));
-                // 已接受的写入不会随等待它的界面任务取消。撤销必须以引擎最后收到的状态为准。
-                _lastPublishedTheme = theme == _theme ? snapshot : null;
-                if (_invalidated || token.IsCancellationRequested) return;
-            }
-            _previewStatus.Text = ""; UpdateStatus();
-        }
-        finally { _embeddedPreviewGate.Release(); }
-    }
 }

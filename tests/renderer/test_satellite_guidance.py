@@ -87,10 +87,10 @@ def test_recommendations_fail_before_changing_theme_or_layers(satellite_engine, 
     assert server._satellite_session is None
 
 
-def satellite_switch(server, enabled, restore=None, epoch=0):
+def satellite_switch(server, enabled, restore=None, epoch=0, *, exit_theme=None):
     return server.dispatch('setLayerVisibility', {
         'key': 'satellite', 'enabled': enabled, 'rememberSatelliteSettings': True,
-        'restoreSatellite': restore, 'documentEpoch': epoch})
+        'restoreSatellite': restore, 'documentEpoch': epoch, 'exitTheme': exit_theme})
 
 
 @pytest.mark.parametrize('terrain', [False, True])
@@ -158,14 +158,49 @@ def test_keep_and_new_session(satellite_engine):
     assert not satellite_switch(server, False)['layers']['satellite']
 
 
-def test_all_changes_taken_over_skips_exit_question(satellite_engine):
+def test_terrain_stays_locked_when_satellite_theme_is_changed(satellite_engine):
     backend, server = satellite_engine
     backend.layer_visibility['terrain'] = True
-    satellite_switch(server, True)
-    for enabled in (True, False):
-        server.dispatch('setLayerVisibility', {'key': 'terrain', 'enabled': enabled})
-    assert not satellite_switch(server, False)['layers']['satellite']
+    server.dispatch('applySatelliteRecommendations', {'documentEpoch': 0, 'rememberSatelliteSettings': True})
+    switched = server.dispatch('setTheme', {'theme': 'modern'})['snapshot']
+    assert switched['theme'] == 'modern' and switched['layers']['satellite']
+    with pytest.raises(ValueError, match="Terrain visibility is locked"):
+        server.dispatch('setLayerVisibility', {'key': 'terrain', 'enabled': True})
     assert not backend.layer_visibility['terrain']
+    assert satellite_switch(server, False) == {'needsSatelliteExitChoice': True}
+    satellite_switch(server, False, restore=True)
+    assert backend.layer_visibility['terrain']
+    for enabled in (False, True):
+        assert server.dispatch('setLayerVisibility', {'key': 'terrain', 'enabled': enabled})['layers']['terrain'] is enabled
+
+
+@pytest.mark.parametrize('restore', [False, True])
+def test_exit_to_selected_theme_preserves_manual_layers(satellite_engine, restore):
+    backend, server = satellite_engine
+    backend.layer_visibility.update(terrain=True, water=True)
+    server.dispatch('applySatelliteRecommendations', {'documentEpoch': 0, 'rememberSatelliteSettings': True})
+    for enabled in (True, False):
+        server.dispatch('setLayerVisibility', {'key': 'water', 'enabled': enabled})
+
+    assert satellite_switch(server, False, exit_theme='dark') == {'needsSatelliteExitChoice': True}
+    assert backend.theme_stem == 'satellite' and backend.layer_visibility['satellite']
+    result = satellite_switch(server, False, restore, exit_theme='dark')
+    assert backend.theme_stem == 'dark'
+    assert not result['layers']['satellite'] and not result['layers']['water']
+    assert result['layers']['terrain'] is restore
+    assert server._satellite_session is None
+
+
+def test_exit_to_selected_theme_needs_no_choice_for_theme_alone(satellite_engine):
+    backend, server = satellite_engine
+    params = {'documentEpoch': 0, 'rememberSatelliteSettings': True}
+    server.dispatch('applySatelliteRecommendations', params)
+    satellite_switch(server, False, restore=False, exit_theme='modern')
+    server.dispatch('applySatelliteRecommendations', params)
+    assert server._satellite_session.restore_values() == {'theme': 'modern'}
+
+    result = satellite_switch(server, False, exit_theme='dark')
+    assert not result['layers']['satellite'] and backend.theme_stem == 'dark'
 
 
 def test_poi_master_and_pending_manual_edits_survive_recommendations(satellite_engine):
@@ -175,9 +210,8 @@ def test_poi_master_and_pending_manual_edits_survive_recommendations(satellite_e
     icons['icons'] = dict.fromkeys(icons['icons'], False)
     backend.set_poi_visibility_snapshot(icons)
     satellite_switch(server, True)
-    server.dispatch('setLayerVisibility', {'key': 'terrain', 'enabled': True})
     server.dispatch('applySatelliteRecommendations', {'documentEpoch': 0, 'rememberSatelliteSettings': True})
-    assert backend.layer_visibility['terrain']
+    assert not backend.layer_visibility['terrain']
     for enabled in (False, True):
         server.dispatch('setLayerVisibility', {'key': 'poi', 'enabled': enabled})
     satellite_switch(server, False, restore=True)

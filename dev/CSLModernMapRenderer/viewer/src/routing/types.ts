@@ -1,5 +1,8 @@
 export type XYZ = [number, number, number];
-export type RoutingProfile = 'car-shortest' | 'car-balanced' | 'transit';
+export type DrivingProfile = 'car-shortest' | 'car-balanced' | 'car-fastest';
+export type DrivingPreferences = {avoidHighways?: boolean; preferHighways?: boolean; preferMainRoads?: boolean; avoidCongestion?: boolean};
+export type DrivingPreferenceModel = {highwayFactor: number; mainRoadFactor: number; congestionWeight: number};
+export type RoutingProfile = DrivingProfile | 'transit';
 export type TransitPreference = 'balanced' | 'less-walking' | 'fewer-transfers';
 export type TransitGenerator = TransitPreference | 'avoid-line';
 export type TransitCost = {walkFactor: number; boardingCost: number};
@@ -21,7 +24,9 @@ export type Edge = {
 export type NavigationPackage = {
   routingSchemaVersion: number; cityId: string; snapshotId: string;
   graphRevision: string; costRevision: string; capturedAt: string;
-  costModel?: {id: string; timeModel?: TransitTimeModel; nonHighwayLevels?: string[]; walkFactor?: number; boardingCost?: number; preferences?: Record<TransitPreference, TransitCost>};
+  costModel?: {id: string; timeModel?: TransitTimeModel; nonHighwayLevels?: string[];
+    congestionWeight?: number; drivingPreferences?: DrivingPreferenceModel;
+    walkFactor?: number; boardingCost?: number; preferences?: Record<TransitPreference, TransitCost>};
   durationModel?: string;
   stationObjects?: Record<string, {platforms: string[]; buildingIds?: string[]}>;
   transit?: Pick<NavigationPackage, 'nodes' | 'geometries' | 'edges' | 'costModel' | 'stationObjects'>;
@@ -32,7 +37,7 @@ export type NavigationPackage = {
     trafficDirections?: number; speedLimitDirections?: number; legacySpeedDirections?: number };
   rangeLimited?: boolean; exportRegion?: [number, number, number, number];
 };
-export type SnapTarget = {stopIds?: string[]; buildingId?: string; roadId?: string};
+export type SnapTarget = {roadId?: string; roadIds?: string[]; stopIds?: string[]; buildingId?: string};
 export type Snap = {
   stationObject?: string; platformId?: string;
   geometryRef: string; fraction: number; position: XYZ; distanceM: number;
@@ -46,12 +51,12 @@ export type TransitLeg = {mode: 'walk' | 'ride'; name: string; fromStop?: string
   stopSequence?: TransitStop[]; walkKind?: 'access' | 'transfer' | 'egress' | 'walking-only';
   transfer?: {sameStation: boolean; walkingDistanceM: number; walkingSeconds: number; durationSeconds: number | null};
   fromStopRef?: TransitStop; toStopRef?: TransitStop};
-export type Maneuver = { kind: 'depart' | 'continue' | 'left' | 'right' | 'arrive';
+export type Maneuver = { kind: 'depart' | 'continue' | 'left' | 'right' | 'uTurn' | 'arrive';
   roadName: string; distanceM: number };
-export type RouteResult = {
+export type RouteResult = DrivingPreferences & {
   status: 'ok'; edgeIds: string[]; roadNames: string[]; geometry: XYZ[]; distanceM: number;
   durationSeconds: number | null; durationModel: string | null;
-  avoidHighways?: boolean; costProfile: RoutingProfile; cost: number; costUnit: 'meter' | 'preference-meter' | 'seconds' | 'preference-seconds';
+  costProfile: RoutingProfile; cost: number; costUnit: 'meter' | 'preference-meter' | 'seconds' | 'preference-seconds';
   costConfigId?: TransitPreference;
   traversals: {edgeId: string; fromFraction: number; toFraction: number}[];
   quality: Record<string, string>; warningCodes: string[]; maneuvers: Maneuver[];
@@ -60,6 +65,7 @@ export type RouteResult = {
 export type TransitCandidate = RouteResult & {
   candidateId: string; generatedBy: TransitGenerator[]; balancedCost: number;
 };
+export type DrivingCandidate = {route: RouteResult & {costProfile: DrivingProfile; durationSeconds: number}; profiles: DrivingProfile[]};
 export type Identity = { requestId: number; documentEpoch: number; snapshotId: string;
   graphRevision: string; costRevision: string };
 export class RoutingError extends Error {

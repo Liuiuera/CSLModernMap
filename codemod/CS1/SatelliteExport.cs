@@ -201,6 +201,8 @@ namespace CSLModernMap.UI
 
             private IEnumerator CaptureImages(XMLMapTileGrid tiles)
             {
+                if (tiles == null)
+                    throw new InvalidDataException("Satellite image omitted: map tile layout is unavailable");
                 if (SystemInfo.maxTextureSize < Size)
                     throw new NotSupportedException(Size + " capture exceeds GPU maxTextureSize=" + SystemInfo.maxTextureSize);
 

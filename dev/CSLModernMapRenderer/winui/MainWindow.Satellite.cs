@@ -74,19 +74,27 @@ public sealed partial class MainWindow
             documentEpoch = epoch, maxTextureSize, rememberSatelliteSettings = true,
         });
         if (!Current()) return;
-        foreach (var item in result.GetProperty("mapLayers").EnumerateObject())
-            SendViewer(LayerVisibilityCommand.Create(item.Name, item.Value.GetBoolean(), _sceneId, _revision));
-        await RefreshLivePreviewAsync();
         await RefreshSnapshotAsync();
+        if (!Current()) return;
+        SendSatelliteLayerVisibility(result.GetProperty("mapLayers"));
+        await RefreshLivePreviewAsync();
     }
 
-    private async Task<bool> ConfirmSatelliteRestoreAsync()
+    private void SendSatelliteLayerVisibility(JsonElement layers)
+    {
+        foreach (var item in layers.EnumerateObject())
+            SendViewer(LayerVisibilityCommand.Create(item.Name,
+                CanPaintLayerImmediately(item.Name) ? LayerVisible(item.Name) : item.Value.GetBoolean(), _sceneId, _revision));
+    }
+
+    private async Task<bool> ConfirmSatelliteRestoreAsync(bool switchingTheme)
     {
         var dialog = new ContentDialog
         {
             XamlRoot = Root.XamlRoot,
             Title = UiLanguage.Text("SatelliteGuidance_ExitTitle"),
-            Content = new TextBlock { Text = UiLanguage.Text("SatelliteGuidance_ExitBody"), TextWrapping = TextWrapping.Wrap },
+            Content = new TextBlock { Text = UiLanguage.Text(switchingTheme ? "SatelliteGuidance_ExitThemeBody" : "SatelliteGuidance_ExitBody"),
+                TextWrapping = TextWrapping.Wrap },
             PrimaryButtonText = UiLanguage.Text("SatelliteGuidance_RestoreLayers"),
             CloseButtonText = UiLanguage.Text("SatelliteGuidance_KeepLayers"),
             DefaultButton = ContentDialogButton.Primary,

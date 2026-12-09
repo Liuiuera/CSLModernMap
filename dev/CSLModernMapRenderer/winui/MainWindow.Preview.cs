@@ -100,6 +100,7 @@ public sealed partial class MainWindow
     private int ResetPreview()
     {
         var instance = ++_previewInstance;
+        _sceneWithFailedDetails = null;
         _previewQualityCompletion?.TrySetException(new InvalidOperationException(UiLanguage.Text("PreviewQuality_Restarted")));
         _viewerReady = _previewStarting = _previewRecovering = _previewSlow = false;
         _previewWait?.Cancel();

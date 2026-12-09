@@ -19,7 +19,7 @@ from fnmatch import fnmatchcase
 
 from csmodernmap.guir_backend import STYLE_FIELD_PATHS
 from csmodernmap.i18n import catalog_keys, tr
-from csmodernmap.ribbon_schema import FIELDS, LAYER_TITLE_KEYS, layer_title
+from csmodernmap.ribbon_schema import FIELDS, LAYER_TITLE_KEYS, TRANSIT_TYPES, layer_title
 
 HEX_RE = re.compile(r"^#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?$")
 
@@ -711,10 +711,9 @@ def set_path(data: dict, path: tuple, value) -> None:
     cur[path[-1]] = value
 
 
-def describe_theme(data: dict) -> dict:
+def describe_theme(data: dict, *, values=None, font_choices=True) -> dict:
     """为每条实际主题路径提供类型化编辑元数据，包括数组元素。"""
     from .fonts import available_font_options
-    from .ribbon_schema import TRANSIT_TYPES
     from .theme_contract import field_default
 
     fields = {}
@@ -756,6 +755,8 @@ def describe_theme(data: dict) -> dict:
             if pixel_length:
                 details.update(unit='px', unitLabel='px', low=-1e300 if 'offset' in dotted else 0,
                                high=1e300, step=.1, pixelLength=True, hint='', description='', supported=True)
+            if (path[0] == 'roads' and key in ('line_width', 'footprint_scale')) or (pixel_length and key == 'diameter'):
+                details['low'] = .000001
         elif isinstance(value, dict):
             details['kind'] = 'object'
         elif isinstance(value, list):
@@ -776,9 +777,11 @@ def describe_theme(data: dict) -> dict:
             if HEX_RE.fullmatch(value) or declared_kind == "color":
                 details["kind"] = "color"
                 details["alpha"] = len(value) == 9
+                details["allowAlpha"] = path[:2] != ("buildings", "category_colors")
             elif key == "font":
-                details.update(kind="font", choices=[{"value": v, "label": label}
-                                                      for v, label in available_font_options(value)])
+                details['kind'] = 'font'
+                if font_choices:
+                    details['choices'] = [{"value": v, "label": label} for v, label in available_font_options(value)]
             elif dotted in options:
                 details.update(kind="choice", choices=[{"value": v, "label": tr(f"gui.style_editor.value.{v}")}
                                                         for v in options[dotted]])
@@ -803,9 +806,133 @@ def describe_theme(data: dict) -> dict:
                 describe({"threshold": 0, "color": "#FFFFFF"}, path + ("*",))
             elif details["kind"] in {"colors", "numbers", "strings"}:
                 describe("#FFFFFF" if details["kind"] == "colors" else 0.0 if details["kind"] == "numbers" else "", path + ("*",))
-    for key, value in data.items():
-        describe(value, (key,))
+    for path, value in (values.items() if values is not None else (((key,), value) for key, value in data.items())):
+        describe(value, path)
     return fields
+
+
+ROAD_LEVEL_NAMES = {'highway': 'ui.object_inspector.catalog.534c553126', 'main': 'ui.object_inspector.catalog.85f71ec8da',
+          'branch': 'ui.object_inspector.catalog.109688e695', 'special': 'ui.object_inspector.catalog.ede0519a4c',
+          'quay': 'gui.style_editor.field.quay',
+          'beautification': 'ui.object_inspector.catalog.35cde54ceb'}
+ROAD_MODE_NAMES = {'ground': 'ui.object_inspector.catalog.c9a0955518', 'elevated': 'ui.object_inspector.catalog.f543a15123', 'tunnel': 'ui.object_inspector.catalog.55d2d31f2a'}
+
+
+def ribbon_field_metadata(data, key):
+    """Describe the quick control in its displayed units, retaining the actual storage path."""
+    from .guir_backend import road_level_style_key
+    field = FIELDS[key]
+    path = STYLE_FIELD_PATHS.get(key)
+    if key.startswith('road.level.'):
+        _, _, level, attr = key.split('.')
+        path = ('roads', road_level_style_key(data.get('roads', {}), level, attr), attr)
+    elif key == 'label.outline' or key.startswith('label.outline.'):
+        path = ('labels', key.split('.')[2] if key.count('.') == 2 else 'road', 'stroke_width')
+    elif key == 'procedural_objects.border':
+        path = ('procedural_objects', 'border_width')
+    elif key in ('poi.merge', 'poi.distance', 'transport.merge', 'transport.distance'):
+        path = None
+    elif key in ('watermark.position', 'watermark.opacity'):
+        path = tuple(key.split('.'))
+    elif key == 'poi.set':
+        path = ('poi_icons', 'appearance')
+    elif key == 'terrain.color':
+        stops = data.get('terrain', {}).get('elevation_colors', [])
+        if stops:
+            index = min(range(len(stops)), key=lambda i: stops[i]['threshold'])
+            path = ('terrain', 'elevation_colors', str(index), 'color')
+    return {'label': field.label, 'kind': field.kind, 'path': '.'.join(path) if path else None,
+            'description': tr("gui.style_editor.desc.road_footprint" if key.startswith("road.level.") and
+                              key.endswith(".footprint_scale") else f"style.{key}.desc"),
+            'choices': [{'value': v, 'label': field.option_label(v)} for v in field.choices],
+            'low': field.low, 'high': field.high}
+
+
+def style_categories(data, defaults, selected=None):
+    """可点选的主题分类。路径、展示和重置在各宿主之间共享。"""
+    from .building_categories import CATEGORIES
+    from .road_hierarchy import RoadLevel, STYLE_ATTRIBUTES, road_category_key, road_style_owner
+
+    groups, values, consumers, resets = {}, {}, {}, {}
+    roads = data.get('roads', {})
+    base_roads = defaults.get('roads', {})
+    for level in RoadLevel if roads else ():
+        level_label = tr(ROAD_LEVEL_NAMES[level.value])
+        for mode in ROAD_MODE_NAMES:
+            category = road_category_key(roads, level, mode)
+            name = level_label if mode == 'ground' else f'{level_label} ({tr(ROAD_MODE_NAMES[mode])})'
+            include = selected is None or selected == category
+            if include:
+                group = groups.setdefault(category, {'label': name, 'fields': {}})
+            for attr in STYLE_ATTRIBUTES:
+                owner = road_style_owner(roads, level, mode, attr)
+                path = ('roads', owner, attr)
+                consumers.setdefault(path, {}).setdefault(level_label, []).append(tr(ROAD_MODE_NAMES[mode]))
+                fallback = {'fill': '#FFFFFF', 'border': '#C3C8D2'}.get(attr, FIELDS[f'road.level.{level.value}.{attr}'].default)
+                if path not in resets:
+                    base_owner = road_style_owner(base_roads, level, mode, attr)
+                    resets[path] = base_roads.get(owner, {}).get(attr, base_roads.get(base_owner, {}).get(attr, fallback))
+                if not include:
+                    continue
+                values[path] = roads.get(owner, {}).get(attr, fallback)
+                group['fields'][attr] = path
+    buildings = data.get('buildings', {})
+    base_buildings = defaults.get('buildings', {})
+    for key in CATEGORIES if buildings else ():
+        prefix = ('buildings', 'category_colors', key)
+        if selected is not None and selected != '.'.join(prefix):
+            continue
+        name = tr('building.category.' + key)
+        group = groups['.'.join(prefix)] = {'label': name, 'fields': {}}
+        row = buildings.get('category_colors', {}).get(key, {})
+        for attr, fallback in [('enabled', False), ('color', buildings.get('default', '#D8D2C6')[:7])]:
+            path = prefix + (attr,)
+            group['fields'][attr] = path
+            values[path] = row.get(attr, fallback)
+            default = False if attr == 'enabled' else base_buildings.get('default', fallback)[:7]
+            resets[path] = base_buildings.get('category_colors', {}).get(key, {}).get(attr, default)
+    track_names = {key.lower(): label for key, label in TRANSIT_TYPES}
+    # Existing label and track groups also remain addressable after clearing a pick.
+    for section, types, attrs in (
+        ('labels', ('road', 'district', 'building', 'park', 'stop'), ('font', 'size', 'color', 'stroke', 'stroke_width', 'bold', 'stroke_blur')),
+        ('railway', ('train', 'tram', 'metro', 'monorail', 'cablecar'), ('line', 'dash', 'width', 'station_width', 'dash_width')),
+    ):
+        for kind in types:
+            category = f'{section}.{kind}'
+            row = data.get(section, {}).get(kind)
+            if (selected is not None and selected != category) or not isinstance(row, dict):
+                continue
+            base = defaults.get(section, {}).get(kind, {})
+            title = tr(track_names[kind]) if section == 'railway' else field_label(kind, (section, kind))
+            group = groups[category] = {'label': title, 'fields': {}}
+            for attr in attrs:
+                value = row.get(attr)
+                default = base.get(attr)
+                if section == 'railway' and attr in ('line', 'dash'):
+                    fallback = '#C36E69' if attr == 'line' else '#FFFFFF'
+                    value = row.get(attr) or fallback
+                    default = base.get(attr) or fallback
+                if value is None:
+                    continue
+                path = (section, kind, attr)
+                if isinstance(value, dict):
+                    if 'color' not in value:
+                        continue
+                    path += ('color',)
+                    value = value['color']
+                if isinstance(default, dict):
+                    default = default.get('color')
+                group['fields'][attr] = path
+                values[path] = value
+                resets[path] = default if default is not None else value
+    meta = describe_theme(data, values=values, font_choices=False)
+    for group in groups.values():
+        for attr, path in group['fields'].items():
+            key = '.'.join(path)
+            scope = ' / '.join(f'{level} ({", ".join(modes)})' for level, modes in consumers.get(path, {}).items()) or group['label']
+            field = dict(meta[key], path=key, value=values[path], resetValue=resets[path], scope=scope)
+            group['fields'][attr] = field
+    return groups
 
 
 def validate_theme_fields(data: dict, baseline: dict | None = None) -> None:

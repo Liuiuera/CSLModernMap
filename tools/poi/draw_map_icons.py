@@ -105,7 +105,7 @@ class Artwork:
         if key == 'traffic-light':
             image = Image.new('RGBA', (768, 768))
             svg = f'<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 96 96"><title>{html.escape(name)}</title></svg>\n'
-            return image, svg, None, None
+            return image, svg, None, None, None
         image = Image.new('RGBA', (768, 768))
         ImageDraw.Draw(image).ellipse((16, 22, 752, 758), fill=(15, 23, 42, 40))
         image = image.filter(ImageFilter.GaussianBlur(10))
@@ -129,6 +129,7 @@ class Artwork:
         if key == 'default-gray':
             ImageDraw.Draw(image).ellipse((288, 288, 480, 480), fill='white')
             path = '<circle cx="48" cy="48" r="12" fill="#fff"/>'
+            glyph_mask = None
         elif key in CUSTOM_GLYPHS:
             mask = Image.new('L', image.size)
             pen = ImageDraw.Draw(mask)
@@ -147,6 +148,7 @@ class Artwork:
                     pen.rectangle((x0*8, y0*8, x1*8-1, y1*8-1), fill=fill)
                     shapes.append(f'<rect x="{x0}" y="{y0}" width="{x1-x0}" height="{y1-y0}" fill="rgb({fill},{fill},{fill})"/>')
             image.paste('white', (0, 0), mask)
+            glyph_mask = mask.crop(mask.getbbox())
             path = '<defs><mask id="glyph">'+''.join(shapes)+'</mask></defs><rect width="96" height="96" fill="#fff" mask="url(#glyph)"/>'
         else:
             code = int(self.codes[key], 16)
@@ -165,10 +167,11 @@ class Artwork:
             mask = mask.crop(mask.getbbox())
             mask.thumbnail((416, 416), Image.Resampling.LANCZOS)
             image.paste('white', ((768-mask.width)//2, (768-mask.height)//2), mask)
+            glyph_mask = mask
         top_hex, bottom_hex = ('#'+''.join(f'{c:02x}' for c in rgb) for rgb in (top, bottom))
         ring = DARK_RING if appearance == 'dark' else '#fff'
         svg = f'''<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 96 96"><title>{html.escape(name)}</title><defs><linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="{top_hex}"/><stop offset="1" stop-color="{bottom_hex}"/></linearGradient><filter id="shadow" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="0.75" stdDeviation="1.25" flood-color="#0f172a" flood-opacity="0.16"/></filter></defs><circle cx="48" cy="48" r="46" fill="{ring}" filter="url(#shadow)"/><circle cx="48" cy="48" r="42" fill="url(#bg)"/>{path}</svg>\n'''
-        return image, svg, top_hex, bottom_hex
+        return image, svg, top_hex, bottom_hex, glyph_mask
 
 
 def check_catalog(catalog, codes):
@@ -244,6 +247,7 @@ def main():
     parser.add_argument('--label-font', type=Path, required=True)
     parser.add_argument('--appearance', choices=('light', 'dark'), default='light')
     parser.add_argument('--install', action='store_true', help='Install the shared POI library without changing POI mappings')
+    parser.add_argument('--center-glyphs', action='store_true', help='Also export transparent monochrome POI centers')
     args = parser.parse_args()
     if args.appearance == 'dark' and args.install:
         parser.error('--install is only supported for light artwork')
@@ -256,15 +260,24 @@ def main():
     output = args.output.resolve()
     for directory in ('svg', 'png-96', 'png-48', 'png-32', 'png-24'):
         (output / directory).mkdir(parents=True, exist_ok=True)
+    if args.center_glyphs:
+        (output / 'center-glyphs').mkdir(exist_ok=True)
     records = []
     for batch in catalog['batches']:
         batch_records = []
         for item in batch['icons']:
             key, name = item[:2]
             color = item[2] if len(item) == 3 else batch['color']
-            image, svg, top, bottom = artwork.render(key, color, name, args.appearance)
+            image, svg, top, bottom, glyph_mask = artwork.render(key, color, name, args.appearance)
             filename = f'mi-{key}.png'
             (output / 'svg' / f'{key}.svg').write_text(svg, encoding='utf-8')
+            if args.center_glyphs and glyph_mask is not None:
+                glyph_mask.thumbnail((88, 88), Image.Resampling.LANCZOS)
+                alpha = Image.new('L', (96, 96))
+                alpha.paste(glyph_mask, ((96-glyph_mask.width)//2, (96-glyph_mask.height)//2))
+                glyph = Image.new('RGBA', alpha.size, 'white')
+                glyph.putalpha(alpha)
+                glyph.save(output / 'center-glyphs' / filename)
             for size in (24, 32, 48, 96):
                 image.resize((size, size), Image.Resampling.LANCZOS).save(output / f'png-{size}' / filename)
             record = {'id': 'mi_'+key.replace('-', '_'), 'name': name+('（自绘）' if key in CUSTOM_GLYPHS else '（Map Icons）'),

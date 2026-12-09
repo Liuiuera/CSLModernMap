@@ -119,7 +119,8 @@ namespace CSLModernMap.Exporter
             SharedTimestamp = sharedTs;
 
             bool hundredTilesEnabled = AlgernonCommons.AssemblyUtils.GetEnabledAssembly("HundredTiles.Runtime") != null;
-            MapSnapshot xml = new MapSnapshot(XMLMapTileGrid.ForCity(hundredTilesEnabled, terrainManager.m_patches.Length));
+            int terrainPatches = terrainManager.m_patches == null ? 0 : terrainManager.m_patches.Length;
+            MapSnapshot xml = MapSnapshot.ForCity(hundredTilesEnabled, terrainPatches);
             xml.SimulationPaused = simulationPaused;
             xml.FileVersion = CSLExportXML.CURRENT_VERSION;
             xml.City = string.IsNullOrEmpty(cityName) ? "Unknown" : cityName;
@@ -133,16 +134,19 @@ namespace CSLModernMap.Exporter
             ExportStages.Report(progress, 17, "EXPORT_PROGRESS_CORNERS"); yield return null;
             CaptureLayer(xml, "Road surfaces", delegate { xml.Surfaces = RoadGeometry.CaptureSurfaces(xml, netManager); });
             ExportStages.Report(progress, 20, "EXPORT_PROGRESS_TERRAIN"); yield return null;
-            CaptureLayer(xml, "Terrain and water", delegate { ExportTerrain(xml, terrainManager); });
+            if (xml.MapTileGrid != null)
+                CaptureLayer(xml, "Terrain and water", delegate { ExportTerrain(xml, terrainManager); });
             ExportStages.Report(progress, 24, "EXPORT_PROGRESS_BUILDINGS"); yield return null;
             CaptureLayer(xml, "Buildings", delegate { ExportBuildings(xml, buildingManager); });
             ExportStages.Report(progress, 28, "EXPORT_PROGRESS_AREAS"); yield return null;
             CaptureLayer(xml, "Districts", delegate { ExportDistricts(xml, districtManager); });
-            CaptureLayer(xml, "District grid", delegate { ExportDistrictGrid(xml, districtManager); });
+            if (xml.MapTileGrid != null)
+                CaptureLayer(xml, "District grid", delegate { ExportDistrictGrid(xml, districtManager); });
             if (SteamHelper.IsDLCOwned((SteamHelper.DLC)715191))
             {
                 CaptureLayer(xml, "Parks", delegate { ExportParks(xml, districtManager); });
-                CaptureLayer(xml, "Park grid", delegate { ExportParkGrid(xml, districtManager); });
+                if (xml.MapTileGrid != null)
+                    CaptureLayer(xml, "Park grid", delegate { ExportParkGrid(xml, districtManager); });
             }
             ExportStages.Report(progress, 32, "EXPORT_PROGRESS_TRANSIT"); yield return null;
             CaptureLayer(xml, "Transport lines", delegate { ExportTransports(xml, transportManager); });
@@ -622,7 +626,7 @@ namespace CSLModernMap.Exporter
         {
             ExportZoneGrid(
                 xml, "park",
-                xml.MapTileGrid.IsHundredTiles ? districtManager.m_parkGrid : districtManager.m_districtGrid,
+                xml.MapTileGrid != null && xml.MapTileGrid.IsHundredTiles ? districtManager.m_parkGrid : districtManager.m_districtGrid,
                 pos => districtManager.SamplePark(pos),
                 id => IsCreatedPark(districtManager, id),
                 s => xml.ParkGrid = s);
@@ -644,6 +648,8 @@ namespace CSLModernMap.Exporter
         {
             try
             {
+                if (xml.MapTileGrid == null)
+                    throw new InvalidDataException("Map tile layout is unavailable");
                 if (grid == null || grid.Length == 0)
                 {
                     throw new InvalidOperationException("grid is empty");

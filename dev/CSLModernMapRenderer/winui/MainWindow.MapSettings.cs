@@ -245,18 +245,13 @@ public sealed partial class MainWindow
                         var style = new Button { Content = UiLanguage.Text("MainWindow_MapSettings_ShowMapPoiSettingsAsync_C8FFBDF157"), MinWidth = 0, Padding = new Thickness(4, 6, 4, 6),
                             HorizontalAlignment = HorizontalAlignment.Center };
                         AutomationProperties.SetName(style, label + " · " + UiLanguage.Text("MainWindow_MapSettings_ShowMapPoiSettingsAsync_C8FFBDF157"));
-                        style.Click += async (_, _) =>
+                        style.Click += (_, _) =>
                         {
-                            if (artworkEditor is null) { SelectPage(stylePage); return; }
-                            style.IsEnabled = false;
-                            try
-                            {
-                                if (!await ApplySettingsAsync() || !Current()) return;
-                                if (stylePage is "road" or "district") artworkEditor.FocusStyle("labels", labelType: stylePage);
-                                else artworkEditor.FocusStyle(stylePage == "poi" ? "poi_icons" : "transports");
-                                ShowArtworkProperties(); Activate();
-                            }
-                            finally { style.IsEnabled = true; }
+                            if (!Current()) return;
+                            SelectInspectorCategory(stylePage is "road" or "district" ? "labels." + stylePage :
+                                stylePage == "poi" ? "poi_icons" : "transports");
+                            if (artworkEditor is null) SelectPage(stylePage);
+                            else Activate();
                         };
                         Grid.SetRow(style, row); Grid.SetColumn(style, 3); table.Children.Add(style);
                     }

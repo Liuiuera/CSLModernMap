@@ -35,8 +35,14 @@ export function nextManeuver(route: RouteResult, meters: number) {
   for (let i = 0; i < route.maneuvers.length-1; i++) {
     boundary += route.maneuvers[i].distanceM;
     const next = route.maneuvers[i+1];
-    if (boundary > meters+.2 && ['left', 'right', 'arrive'].includes(next.kind))
+    if (boundary > meters+.2 && next.kind !== 'continue' && next.kind !== 'depart')
       return {...next, remainingM: boundary-meters};
   }
-  return {kind: 'arrive', roadName: '', remainingM: Math.max(0, route.distanceM-meters)};
+  return {kind: 'arrive' as const, roadName: '', remainingM: Math.max(0, route.distanceM-meters)};
+}
+
+export function guidanceDistance(meters: number): string {
+  const interval = meters <= 50 ? 5 : meters <= 100 ? 10 : meters <= 500 ? 25 : meters <= 1000 ? 50 : 100;
+  const rounded = Math.ceil(meters/interval)*interval;
+  return rounded < 1000 ? `${rounded} m` : `${(rounded/1000).toFixed(1)} km`;
 }

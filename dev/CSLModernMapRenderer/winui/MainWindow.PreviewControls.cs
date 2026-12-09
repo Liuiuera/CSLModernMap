@@ -15,6 +15,8 @@ public sealed partial class MainWindow
     {
         if (!_viewerReady || _snapshot.ValueKind != JsonValueKind.Object) return;
         SendViewer(new { type = "setPreviewUiState", layers = _snapshot.GetProperty("layers").EnumerateObject().ToDictionary(item => item.Name, item => LayerVisible(item.Name)),
+            pendingLayers = _layerIntents.Keys.Where(layer => !CanPaintLayerImmediately(layer)).ToArray(),
+            lockedLayers = TerrainLayerLocked ? new[] { "terrain" } : Array.Empty<string>(),
             immersive = _immersive,
             enabled = _documentEnabled && _context == "map", guideAvailable = !_draftWelcomeOpen && _simplifiedRibbonIntro?.IsOpen != true,
             sceneId = _sceneId, revision = _revision });
@@ -29,7 +31,7 @@ public sealed partial class MainWindow
         var visible = frame.GetProperty("visible").GetBoolean();
         if (!_layerButtons.ContainsKey(layer)) throw new InvalidDataException($"未知图层：{layer}");
         if (!_documentEnabled || _context != "map") { SendPreviewUiState(); return; }
-        await QueueLayerVisibilityAsync(layer, visible, _previewInstance);
+        await QueueLayerVisibilityAsync(layer, visible);
     }
 
     private async Task ApplyPresentedSceneStateAsync(string scene, int revision)
@@ -39,6 +41,7 @@ public sealed partial class MainWindow
         if (!IsCurrentPreview(instance) || scene != _sceneId || revision != _revision) return;
         _appliedGuideScene = (scene, revision);
         SendPreviewUiState();
+        SendLabelVisibility();
         TryShowMapInteractionGuide();
     }
 

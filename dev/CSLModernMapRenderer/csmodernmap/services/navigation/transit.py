@@ -28,18 +28,6 @@ TRANSIT_PREFERENCES = {
 }
 
 
-def transit_cost_config(model, config_id):
-    if model.get("id") == "transit-roads-v1":
-        if config_id not in (None, "balanced"):
-            raise ValueError("Unsupported legacy transit cost configuration")
-        return {key: model[key] for key in ("walkFactor", "boardingCost")}
-    if model.get("id") not in ("transit-roads-v2", "transit-roads-v3"):
-        raise ValueError("Unsupported transit cost model")
-    if not isinstance(config_id, str) or config_id not in TRANSIT_PREFERENCES:
-        raise ValueError("Unsupported transit cost configuration")
-    return model["preferences"][config_id]
-
-
 def candidate_id(graph_revision, traversals):
     signature = json.dumps([[part["edgeId"], *[struct.pack(
         ">d", 0 if part[key] == 0 else part[key]).hex() for key in ("fromFraction", "toFraction")]]
@@ -68,9 +56,25 @@ def _path_projection(stop, points, limit=float("inf")):
     return best
 
 
-def _trim_ride(points, start, end):
-    from .route import _slice
+def _slice(points, start, end):
+    cumulative = [0.0]
+    for p, q in zip(points, points[1:]):
+        cumulative.append(cumulative[-1] + dist(p, q))
 
+    def sample(fraction):
+        target = fraction * cumulative[-1]
+        for index in range(1, len(points)):
+            span = cumulative[index] - cumulative[index-1]
+            if target <= cumulative[index] and span > 0:
+                t = (target - cumulative[index-1]) / span
+                return [points[index-1][k] + t*(points[index][k]-points[index-1][k]) for k in range(3)]
+        return points[-1][:]
+
+    return [sample(start), *[p for offset, p in zip(cumulative, points)
+                             if start*cumulative[-1] < offset < end*cumulative[-1]], sample(end)]
+
+
+def _trim_ride(points, start, end):
     length = sum(dist(a, b) for a, b in zip(points, points[1:]))
     _, first = _path_projection(start, points, 200.0)
     _, approach = _path_projection(end, points[::-1], 200.0)
@@ -127,7 +131,6 @@ def _station_objects(document, stops, nodes):
 
 
 def compile_transit(document, roads):
-    from .route import _slice
     from ...cmm.document_view import MapDocumentView
     from ..transit.name import resolve_stop_names
     from ..transit.geometry import track_path_index, track_chain_points
@@ -264,61 +267,3 @@ def compile_transit(document, roads):
     return {"nodes": nodes, "geometries": geometries, "edges": edges, "stationObjects": station_objects,
             "costModel": {"id": "transit-roads-v3", "timeModel": deepcopy(TIME_MODEL), "preferences": {
                 key: dict(value) for key, value in TRANSIT_PREFERENCES.items()}}}
-
-
-def is_boarding(previous, edge):
-    return edge["mode"] == "RIDE" and not (
-        previous and previous["mode"] == "RIDE"
-        and previous.get("lineId") == edge.get("lineId")
-        and previous.get("routeId") == edge.get("routeId")
-        and previous.get("toStopIndex") == edge.get("fromStopIndex"))
-
-
-def itinerary(package, traversals):
-    """分段范围和停站出现位置均来自可信边，不按站名或距离合并。"""
-    edges = {edge["id"]: edge for edge in package["edges"]}
-    legs, previous = [], None
-    boardings, walking = 0, 0.0
-
-    def stop(edge, side):
-        node = edge["fromNode" if side == "from" else "toNode"]
-        return dict(stopId=node.removeprefix("stop:"), stopIndex=edge[side+"StopIndex"],
-                    name=edge[side+"Stop"], position=package["nodes"][node])
-
-    for index, part in enumerate(traversals):
-        edge = edges[part["edgeId"]]
-        boarding = is_boarding(previous, edge)
-        boardings += int(boarding)
-        mode = "ride" if edge["mode"] == "RIDE" else "walk"
-        length = (part["toFraction"]-part["fromFraction"])*edge["lengthM"]
-        if mode == "walk":
-            walking += length
-        if legs and legs[-1]["mode"] == mode and not boarding:
-            leg = legs[-1]
-            leg["distanceM"] += length
-            leg["traversalEnd"] = index+1
-        else:
-            leg = dict(mode=mode, name=edge["name"] if mode == "ride" else "",
-                       stops=0, distanceM=length, traversalStart=index, traversalEnd=index+1)
-            if mode == "ride":
-                leg.update(lineId=edge["lineId"], routeId=edge["routeId"], transitKind=edge["transitKind"],
-                           fromStop=edge["fromStop"], color=edge["color"], schematic=False,
-                           stopSequence=[stop(edge, "from")])
-            legs.append(leg)
-        if mode == "ride":
-            leg["toStop"] = edge["toStop"]
-            leg["stops"] += 1
-            leg["schematic"] |= edge["schematic"]
-            leg["stopSequence"].append(stop(edge, "to"))
-        previous = edge
-    for index, leg in enumerate(legs):
-        if leg["mode"] != "walk":
-            continue
-        before = legs[index-1] if index else None
-        after = legs[index+1] if index+1 < len(legs) else None
-        leg["walkKind"] = "transfer" if before and after else "egress" if before else "access" if after else "walking-only"
-        if before:
-            leg["fromStopRef"] = before["stopSequence"][-1]
-        if after:
-            leg["toStopRef"] = after["stopSequence"][0]
-    return dict(itineraryVersion=1, legs=legs, boardings=boardings, walkingDistanceM=walking)

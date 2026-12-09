@@ -116,7 +116,7 @@ public sealed partial class MainWindow
         {
             var isSimplified = Ribbon.DisplayMode == RibbonDisplayMode.Simplified;
             WorkspaceModeButton.Content = UiLanguage.Text(isSimplified ? "Ribbon_Simplified" : "Ribbon_Classic");
-            _settingsOpen = _inspectorOpen = !isSimplified;
+            _settingsOpen = !isSimplified;
             UpdateScaleAndLayout();
         }
         Ribbon.RegisterPropertyChangedCallback(Ribbon.DisplayModeProperty, (_, _) => UpdateMode());
@@ -295,6 +295,7 @@ public sealed partial class MainWindow
             if (_themeGalleries is { } galleries) await galleries.PendingSelection;
             if (!_cityArtwork || editor != _artworkEditor) return;
             if (editor is not null && !await editor.FlushForExportAsync()) return;
+            if (_artworkConfig is not null) await UpdateArtworkConfigurationAsync();
             await _artworkWriteTail;
             var state = await _engine.RequestAsync("getCityArtworkState", new { documentEpoch = _engineDocumentEpoch });
             if (!state.GetProperty("active").GetBoolean()) return;
@@ -496,7 +497,14 @@ public sealed partial class MainWindow
         ConfigureImmersiveMode();
         SettingsPanel.LostFocus += (_, _) => Root.DispatcherQueue.TryEnqueue(ApplyPendingSettingsSnapshot);
         InspectorPanel.LostFocus += (_, _) => Root.DispatcherQueue.TryEnqueue(ApplyPendingSettingsSnapshot);
-        InspectorClose.Click += (_, _) => { _inspectorOpen = false; UpdateScaleAndLayout(); };
+        Button InspectorCloseButton(string id)
+        {
+            var button = ObjectInspectorPanel.IconButton("layout-sidebar-right-collapse", UiLanguage.Text("Sidebar_HideInspector"), id);
+            button.Click += (_, _) => { _inspectorOpen = false; UpdateScaleAndLayout(); };
+            return button;
+        }
+        InspectorCloseSlot.Content = InspectorCloseButton("inspector.selected.hide");
+        InspectorEmptyClose.Content = InspectorCloseButton("inspector.empty.hide");
         InspectorToggle.Click += (_, _) => { _inspectorOpen = !_inspectorOpen; UpdateScaleAndLayout(); };
         SettingsToggle.Click += (_, _) => { _settingsOpen = !_settingsOpen; UpdateScaleAndLayout(); };
         var mapActions = new (string Id, string Label, IconElement Icon, Func<Task> Run, VirtualKey? Shortcut)[]

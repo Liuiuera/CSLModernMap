@@ -1,5 +1,6 @@
 // 城市作品工作区复用主题字段和对象检查器，统一承载导航、命令及草稿配置。
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Automation.Peers;
@@ -66,13 +67,12 @@ public sealed partial class MainWindow
         Add(themes, UiLanguage.Text("ThemeEditor_Export"), "editor.exportTheme", () => _artworkEditor!.ExportAsync());
         Add(themes, UiLanguage.Text("ThemeUpdate_Review"), "editor.presetUpdate", () => _artworkEditor!.ReviewPresetUpdateAsync());
         var edit = Group(tab, EditorText("Edit"));
-        Add(edit, EditorText("Undo"), "editor.undo", () => { _artworkEditor!.Undo(); return Task.CompletedTask; });
-        Add(edit, EditorText("Redo"), "editor.redo", () => { _artworkEditor!.Redo(); return Task.CompletedTask; });
+        Add(edit, EditorText("Undo"), "editor.undo", () => _artworkEditor!.Undo());
+        Add(edit, EditorText("Redo"), "editor.redo", () => _artworkEditor!.Redo());
         var view = Group(tab, EditorText("View"));
         Add(view, EditorText("Fit"), "editor.fit", () => ObserveArtworkAsync("fit"));
         Add(view, EditorText("Actual"), "editor.actual", () => ObserveArtworkAsync("actual"));
         var output = Group(tab, EditorText("Output"));
-        Add(output, EditorText("Save"), "editor.save", async () => { await _artworkEditor!.SaveAsync(); }, true);
         Add(output, EditorText("Export"), "editor.export", () => ShowExportAsync("PNG"), true);
         Add(Group(tab, EditorText("Close")), EditorText("Leave"), "editor.leave", async () => { await TryLeaveArtworkEditorAsync(); }, true);
         foreach (var (label, action) in new[] { ("−", "zoom-out"), ("+", "zoom-in"), (EditorText("Fit"), "fit"), ("100%", "actual") }) {
@@ -93,7 +93,6 @@ public sealed partial class MainWindow
         if (!_cityArtwork || _artworkEditor is not { } editor || _leavingArtwork) return false;
         return id switch {
             "editor.leave" => !editor.IsBusy,
-            "editor.save" => editor.CanSave,
             "editor.undo" => editor.CanUndo,
             "editor.redo" => editor.CanRedo,
             "editor.export" => !editor.IsBusy && !_cityArtworkExporting && !editor.HasValidationErrors,
@@ -102,16 +101,6 @@ public sealed partial class MainWindow
     }
 
     internal bool IsTransitDraft => _cityArtwork && _context == "transit";
-    internal bool TransitDraftChanged => IsTransitDraft && _snapshot.TryGetProperty("transitDraftChanged", out var dirty) && dirty.GetBoolean();
-
-    internal async Task SaveTransitDraftOptionsAsync()
-    {
-        await FlushContextWritesAsync();
-        if (!TransitDraftChanged) return;
-        await _engine.RequestAsync("saveDraftTransitOptions", new { documentEpoch = _engineDocumentEpoch });
-        await RefreshSnapshotAsync();
-    }
-
     private CityDraftWindow? _cityDraftWindow;
 
     private async Task CreateCityArtworkAsync()
@@ -157,20 +146,13 @@ public sealed partial class MainWindow
         if (!_cityArtwork) return;
         _panelsBeforeArtwork = (_settingsOpen, _inspectorOpen);
         _tabBeforeArtwork = Ribbon.SelectedTab;
-        _artworkEditor = ThemeEditorDialog.CreateEmbedded(this, _engine, Root.XamlRoot, draft, PreviewEditorThemeAsync);
+        _artworkEditor = ThemeEditorDialog.CreateEmbedded(this, _engine, Root.XamlRoot, draft, ApplyEditorChangesAsync);
         var editor = _artworkEditor;
         editor.StateChanged += (_, _) => { UpdateThemeGalleries(); UpdateArtworkSaveState(); UpdateCommandStates(); };
-        if (IsTransitDraft) editor.FocusStyle("transports");
-        var focusedStyle = (editor.CurrentSection, editor.CurrentRoadLevel, editor.CurrentLabelType);
-        editor.NavigationChanged += (_, _) => {
-            var current = (editor.CurrentSection, editor.CurrentRoadLevel, editor.CurrentLabelType);
-            if (focusedStyle != current) {
-                focusedStyle = current;
-                ++_artworkCloseupGeneration; _pendingArtworkCloseup = null;
-                SendArtworkCommand("cancelArtworkLocate", new { });
-            }
-            ShowArtworkProperties();
-        };
+        if (_inspectorModel is { } model) editor.FocusObjectStyle(model.GetProperty("stylePath").GetString()!);
+        else if (IsTransitDraft) editor.FocusStyle("transports");
+        _inspectorCategory ??= editor.CurrentStylePath;
+        editor.CategorySelected += (_, _) => SelectEditorCategory(editor);
         editor.CloseupRequested += (_, _) => _ = RunAsync(() => FocusArtworkStyleAsync(editor));
         UpdateThemeGalleries();
         _artworkNavigationHost.Content = editor.NavigationContent;
@@ -236,7 +218,8 @@ public sealed partial class MainWindow
             };
             _artworkDraftPanel.Children.Add(button);
         }
-        Action("ApplyCanvas", "editor.applyCanvas", () => UpdateArtworkConfigurationAsync());
+        resolution.Changed += ScheduleCanvasUpdate;
+        _artworkElementScale.Input.ValueChanged += (_, _) => ScheduleCanvasUpdate();
         Action("SelectRange", "editor.selectRange", ChooseArtworkRangeAsync);
         var scroll = _artworkDraftScroll;
         if (IsTransitDraft)
@@ -273,21 +256,26 @@ public sealed partial class MainWindow
         await UpdateArtworkConfigurationAsync(bounds.SequenceEqual(city) ? null : region, true);
     }
 
-    private void ShowArtworkProperties(ObjectInspectorPanel? facts = null)
+    private void CancelInspectorCloseup()
+    {
+        ++_artworkCloseupGeneration;
+        _pendingArtworkCloseup = null;
+        SendArtworkCommand("cancelArtworkLocate", new { });
+    }
+
+    private void ShowArtworkProperties()
     {
         if (_artworkEditor is not { } editor) return;
-        ClearLayerPanel(InspectorPanel);
-        if (facts is not null) InspectorPanel.Children.Add(WorkspaceSection.Create(EditorText("ObjectFacts"), facts, false));
-        if (IsTransitDraft && _artworkNavigationHost.Visibility != Visibility.Visible)
+        UpdateInspectorHeading();
+        if (!InspectorPanel.Children.Contains(editor.PropertiesContent))
         {
-            _inspectorOpen = facts is not null;
-            UpdateScaleAndLayout();
-            return;
+            ClearLayerPanel(InspectorPanel);
+            InspectorPanel.Children.Add(editor.PropertiesContent);
+            InspectorPanel.Children.Add(_artworkSaveState);
         }
-        InspectorPanel.Children.Add(new TextBlock { Text = EditorText("Scope"), TextWrapping = TextWrapping.Wrap, FontSize = 12 });
-        InspectorPanel.Children.Add(editor.PropertiesContent);
-        InspectorPanel.Children.Add(_artworkSaveState);
-        _inspectorOpen = true; UpdateArtworkSaveState(); UpdateScaleAndLayout();
+        _inspectorOpen = true;
+        UpdateArtworkSaveState();
+        UpdateScaleAndLayout();
     }
 
     private async Task FocusArtworkStyleAsync(ThemeEditorDialog editor)
@@ -318,26 +306,9 @@ public sealed partial class MainWindow
     private void UpdateArtworkSaveState()
     {
         if (_artworkEditor is not { } editor) return;
-        _artworkSaveState.Text = editor.HasUnsavedChanges ? EditorText("Unsaved") : EditorText("Saved");
-        if (!string.IsNullOrEmpty(editor.StatusText)) _artworkSaveState.Text += " · " + editor.StatusText;
-        if (_cityArtworkUpdating) _artworkSaveState.Text += " · " + EditorText("Updating");
-    }
-
-    internal Task PreviewEditorThemeAsync(JsonElement data)
-    {
-        var epoch = _engineDocumentEpoch;
-        var editor = _artworkEditor;
-        var frozen = data.Clone();
-        var theme = editor?.WorkingThemeId;
-        return QueueArtworkWriteAsync(async () => {
-            if (!_cityArtwork || epoch != _engineDocumentEpoch || editor != _artworkEditor) return;
-            var operation = StartCityArtworkOperation("update");
-            try {
-                await _engine.RequestAsync("previewCityArtworkTheme", new { documentEpoch = epoch, operationId = operation.Id, data = frozen, theme, debounce = true });
-                await RefreshArtworkConfigurationAsync(loadInputs: false);
-            }
-            catch { if (_cityArtworkOperation?.Id == operation.Id) { _cityArtworkUpdating = false; ApplyMapTaskState(); } throw; }
-        });
+        _artworkSaveState.Text = !string.IsNullOrEmpty(editor.StatusText) ? editor.StatusText :
+            _cityArtworkUpdating ? EditorText("Updating") : "";
+        _artworkSaveState.Visibility = _artworkSaveState.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private Task QueueArtworkWriteAsync(Func<Task> write)
@@ -364,11 +335,16 @@ public sealed partial class MainWindow
         var scale = config.GetProperty("elementScale").GetDouble();
         if (first || loadInputs)
         {
-            _artworkRotation!.SelectedItem = _artworkRotation.Items.OfType<ComboBoxItem>().Single(item => (int)item.Tag == rotation);
-            _artworkResolution!.Load(bounds, rotation, config.GetProperty("longEdge").GetInt32(),
-                first ? _customResolutionAtEntry : _artworkResolution.Custom);
-            _artworkElementScale!.Input.Value = scale * 100;
-            _artworkDraftScroll.IsEnabled = true;
+            _loadingCanvas = true;
+            try
+            {
+                _artworkRotation!.SelectedItem = _artworkRotation.Items.OfType<ComboBoxItem>().Single(item => (int)item.Tag == rotation);
+                _artworkResolution!.Load(bounds, rotation, config.GetProperty("longEdge").GetInt32(),
+                    first ? _customResolutionAtEntry : _artworkResolution.Custom);
+                _artworkElementScale!.Input.Value = scale * 100;
+                _artworkDraftScroll.IsEnabled = true;
+            }
+            finally { _loadingCanvas = false; }
         }
         editor?.SetElementScale(scale);
         var source = config.GetProperty("region").GetProperty("source").GetString();
@@ -381,6 +357,18 @@ public sealed partial class MainWindow
             $"{config.GetProperty("width").GetInt32()} × {config.GetProperty("height").GetInt32()} px · {rotation}°";
     }
 
+    private bool _loadingCanvas;
+    private long _canvasEdit;
+
+    private async void ScheduleCanvasUpdate()
+    {
+        if (_loadingCanvas || _artworkConfig is null || !_cityArtwork) return;
+        var edit = ++_canvasEdit;
+        await Task.Delay(300);
+        if (edit == _canvasEdit && _cityArtwork && _artworkResolution?.IsValid == true && _artworkElementScale?.IsValid == true)
+            await RunAsync(() => UpdateArtworkConfigurationAsync());
+    }
+
     private async Task UpdateArtworkConfigurationAsync(object? region = null, bool changeRegion = false)
     {
         if (!_cityArtwork || _artworkEditor is not { } editor || _artworkResolution?.IsValid != true)
@@ -390,16 +378,19 @@ public sealed partial class MainWindow
         var edge = (int)_artworkResolution.Edge.Value;
         var scale = _artworkElementScale.ElementScale;
         var rotation = (int)((ComboBoxItem)_artworkRotation!.SelectedItem).Tag;
-        ++_artworkCloseupGeneration; _pendingArtworkCloseup = null;
-        if (!await editor.FlushForExportAsync()) return;
+        var edit = _canvasEdit;
         await QueueArtworkWriteAsync(async () => {
             if (!_cityArtwork || editor != _artworkEditor) return;
+            if (!changeRegion && _artworkConfig is { } current &&
+                current.GetProperty("longEdge").GetInt32() == edge && current.GetProperty("rotation").GetInt32() == rotation &&
+                current.GetProperty("elementScale").GetDouble() == scale) return;
+            ++_artworkCloseupGeneration; _pendingArtworkCloseup = null;
             var operation = StartCityArtworkOperation("update");
             var values = new Dictionary<string, object?> { ["documentEpoch"] = operation.Epoch, ["operationId"] = operation.Id,
                 ["expectedRevision"] = _cityArtworkRevision, ["longEdge"] = edge, ["rotation"] = rotation,
                 ["elementScale"] = scale, ["debounce"] = true };
             if (changeRegion) values["region"] = region;
-            try { await _engine.RequestAsync("updateCityArtwork", values); await RefreshArtworkConfigurationAsync(); }
+            try { await _engine.RequestAsync("updateCityArtwork", values); await RefreshArtworkConfigurationAsync(loadInputs: changeRegion && edit == _canvasEdit); }
             catch { _cityArtworkUpdating = false; ApplyMapTaskState(); throw; }
         });
     }
@@ -429,6 +420,9 @@ public sealed partial class MainWindow
         {
             await FlushContextWritesAsync();
             if (_artworkEditor is { } editor && !await editor.ConfirmLeaveAsync()) return false;
+            ++_canvasEdit;
+            if (_artworkConfig is not null && _artworkResolution?.IsValid == true && _artworkElementScale?.IsValid == true)
+                await UpdateArtworkConfigurationAsync();
             await _artworkWriteTail; await LeaveCityArtworkAsync(); return true;
         }
         finally { _leavingArtwork = false; UpdateCommandStates(); }
@@ -449,7 +443,7 @@ public sealed partial class MainWindow
         if (_artworkTab is not null) Ribbon.Tabs.Remove(_artworkTab);
         if (_tabBeforeArtwork is { } tab && Ribbon.Tabs.Contains(tab)) Ribbon.SelectedTab = tab;
         (_settingsOpen, _inspectorOpen) = _panelsBeforeArtwork;
-        _artworkConfig = null; _artworkTool = "select";
-        ShowInspectorHome(); UpdateScaleAndLayout();
+        ++_canvasEdit; _artworkConfig = null; _artworkTool = "select";
+        UpdateScaleAndLayout();
     }
 }
