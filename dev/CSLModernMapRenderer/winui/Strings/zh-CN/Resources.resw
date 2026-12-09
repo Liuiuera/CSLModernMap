@@ -4879,4 +4879,14 @@ Esc  取消当前任务</value>
   <data name="ObjectInspector_LineFallbackColor" xml:space="preserve"><value>线路备用颜色</value></data>
   <data name="ObjectInspector_Area" xml:space="preserve"><value>面积</value></data>
   <data name="ObjectInspector_Shoreline" xml:space="preserve"><value>岸线长度</value></data>
+  <data name="StartupGame_Title" xml:space="preserve"><value>建议</value></data>
+  <data name="StartupGame_Advice" xml:space="preserve"><value>游戏正在运行。建议先保存城市并关闭游戏，再继续打开地图。游戏和查看器同时运行可能耗尽内存，导致崩溃。</value></data>
+  <data name="StartupGame_Continue" xml:space="preserve"><value>继续打开</value></data>
+  <data name="StartupGame_Defer" xml:space="preserve"><value>暂不打开</value></data>
+  <data name="StartupGame_Waiting" xml:space="preserve"><value>正在等待游戏关闭。游戏退出后将自动继续。</value></data>
+  <data name="StartupGame_OpenNow" xml:space="preserve"><value>立即打开</value></data>
+  <data name="StartupGame_Cancel" xml:space="preserve"><value>取消</value></data>
+  <data name="MapDisplay_Failed" xml:space="preserve"><value>地图未能加载。</value></data>
+  <data name="MapDisplay_OutOfMemory" xml:space="preserve"><value>内存不足，地图未能显示。</value></data>
+  <data name="MapDisplay_MemoryAdvice" xml:space="preserve"><value>游戏仍在运行、城市存档较大，或电脑可用内存不足，都可能导致地图加载失败。请先保存并退出游戏，关闭其他占用内存的程序，然后重试。</value></data>
 </root>

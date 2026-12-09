@@ -114,13 +114,14 @@ public sealed partial class MainWindow : Window
             if (OperationError.Severity != InfoBarSeverity.Error) OperationError.Content = null;
         });
         _engine.EventReceived += (name, payload) => Root.DispatcherQueue.TryEnqueue(() => HandleEngineEvent(name, payload));
-        _engine.Faulted += message => Root.DispatcherQueue.TryEnqueue(() =>
+        _engine.Faulted += failure => Root.DispatcherQueue.TryEnqueue(() =>
         {
-            _rmpGeneration?.TrySetException(new IOException(message));
-            _exportWindow?.HandleEngineFailure(message);
+            if (_closing) return;
+            _rmpGeneration?.TrySetException(failure);
+            _exportWindow?.HandleEngineFailure(failure);
             _engineBusy = false;
             _engineUnavailable = true;
-            SetError(TaskError.EngineStopped(message));
+            FinishOpenError(failure);
         });
         AppWindow.Closing += (sender, args) =>
         {
@@ -426,7 +427,7 @@ public sealed partial class MainWindow : Window
         catch (Exception error)
         {
             StartupTrace.Write("Workspace initialization failed: " + error);
-            SetError(error);
+            SetMapDisplayError(TaskError.FromException(error, "startup", "workspace"), "MapDisplay_Failed", RetryMapDisplayAsync);
         }
     }
 
@@ -584,9 +585,25 @@ public sealed partial class MainWindow : Window
     private void FinishOpenError(TaskError error)
     {
         _documentLoaded = null;
-        if (!_mapTask.HasMap) _mapTask.Fail(error.Message, _mapTask.Generation);
-        SetError(error);
+        var message = SetMapDisplayError(error, "MapDisplay_Failed", RetryMapDisplayAsync);
+        if (!_mapTask.HasMap) _mapTask.Fail(message, _mapTask.Generation);
         ApplyMapTaskState();
+    }
+
+    private Task RetryMapDisplayAsync()
+    {
+        var path = _arguments.FirstOrDefault(arg => !arg.Equals("gui", StringComparison.OrdinalIgnoreCase));
+        if (path is not null) return OpenPathAsync(path);
+        return ReplaceWindowAsync(_arguments);
+    }
+
+    private string SetMapDisplayError(TaskError error, string title, Func<Task> retry)
+    {
+        var message = error.HasFileFailure ? error.Message :
+            UiLanguage.Text(error.IsMemoryFailure ? "MapDisplay_OutOfMemory" : title) + " " + UiLanguage.Text("MapDisplay_MemoryAdvice");
+        SetError(message, error.Details);
+        OperationError.Content = ErrorFeedback.Actions(error, Root, () => RunAsync(retry));
+        return message;
     }
 
     private void ReplaceCity()
@@ -1399,7 +1416,7 @@ public sealed partial class MainWindow : Window
         var failure = TaskError.FromException(error,
             _context == "metro" ? UiLanguage.Text("Failure_Metro") : UiLanguage.Text("Failure_Operation"), _mapTask.Phase.ToString());
         if (error is not TaskError)
-            failure = new TaskError(failure.Message, failure.Details + $"\nRequestId: {_mapTask.RequestId}\nDocumentGeneration: {_documentGeneration}");
+            failure = failure.WithDetails(failure.Details + $"\nRequestId: {_mapTask.RequestId}\nDocumentGeneration: {_documentGeneration}");
         SetError(failure);
     }
 

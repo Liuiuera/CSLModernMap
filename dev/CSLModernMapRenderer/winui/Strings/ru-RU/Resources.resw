@@ -4804,4 +4804,14 @@ Shaotang Shaoxiancao Codex</value>
   <data name="ObjectInspector_LineFallbackColor" xml:space="preserve"><value>Запасной цвет маршрута</value></data>
   <data name="ObjectInspector_Area" xml:space="preserve"><value>Площадь</value></data>
   <data name="ObjectInspector_Shoreline" xml:space="preserve"><value>Длина береговой линии</value></data>
+  <data name="StartupGame_Title" xml:space="preserve"><value>Рекомендация</value></data>
+  <data name="StartupGame_Advice" xml:space="preserve"><value>Игра запущена. Сохраните город и закройте игру перед открытием карты. Одновременная работа обеих программ может привести к нехватке памяти и сбою.</value></data>
+  <data name="StartupGame_Continue" xml:space="preserve"><value>Всё равно открыть</value></data>
+  <data name="StartupGame_Defer" xml:space="preserve"><value>Дождаться закрытия игры</value></data>
+  <data name="StartupGame_Waiting" xml:space="preserve"><value>Просмотрщик автоматически продолжит работу после выхода из игры.</value></data>
+  <data name="StartupGame_OpenNow" xml:space="preserve"><value>Открыть сейчас</value></data>
+  <data name="StartupGame_Cancel" xml:space="preserve"><value>Отмена</value></data>
+  <data name="MapDisplay_Failed" xml:space="preserve"><value>Не удалось загрузить карту.</value></data>
+  <data name="MapDisplay_OutOfMemory" xml:space="preserve"><value>Для отображения карты не хватило памяти.</value></data>
+  <data name="MapDisplay_MemoryAdvice" xml:space="preserve"><value>Возможно, игра ещё запущена, файл сохранения города слишком велик или компьютеру не хватает доступной памяти. Сохраните город и выйдите из игры, закройте другие программы, потребляющие много памяти, и повторите попытку.</value></data>
 </root>

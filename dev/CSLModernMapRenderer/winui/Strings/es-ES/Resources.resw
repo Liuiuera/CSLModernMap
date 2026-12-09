@@ -4804,4 +4804,14 @@ Mapa de la ciudad, mapa de transporte público y esquema de metro.
   <data name="ObjectInspector_LineFallbackColor" xml:space="preserve"><value>Color de línea de reserva</value></data>
   <data name="ObjectInspector_Area" xml:space="preserve"><value>Superficie</value></data>
   <data name="ObjectInspector_Shoreline" xml:space="preserve"><value>Longitud de la orilla</value></data>
+  <data name="StartupGame_Title" xml:space="preserve"><value>Recomendación</value></data>
+  <data name="StartupGame_Advice" xml:space="preserve"><value>El juego sigue abierto. Guarda tu ciudad y cierra el juego antes de abrir el mapa. Si ambas aplicaciones se ejecutan a la vez, pueden agotar la memoria y provocar un cierre inesperado.</value></data>
+  <data name="StartupGame_Continue" xml:space="preserve"><value>Abrir de todos modos</value></data>
+  <data name="StartupGame_Defer" xml:space="preserve"><value>Esperar a que se cierre</value></data>
+  <data name="StartupGame_Waiting" xml:space="preserve"><value>El visor continuará automáticamente cuando cierres el juego.</value></data>
+  <data name="StartupGame_OpenNow" xml:space="preserve"><value>Abrir ahora</value></data>
+  <data name="StartupGame_Cancel" xml:space="preserve"><value>Cancelar</value></data>
+  <data name="MapDisplay_Failed" xml:space="preserve"><value>No se pudo cargar el mapa.</value></data>
+  <data name="MapDisplay_OutOfMemory" xml:space="preserve"><value>No hay suficiente memoria para mostrar el mapa.</value></data>
+  <data name="MapDisplay_MemoryAdvice" xml:space="preserve"><value>Es posible que el juego siga abierto, que la partida sea grande o que el equipo tenga poca memoria disponible. Guarda y cierra el juego, cierra otras aplicaciones que consuman mucha memoria y vuelve a intentarlo.</value></data>
 </root>
