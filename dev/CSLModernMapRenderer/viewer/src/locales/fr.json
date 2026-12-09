@@ -261,5 +261,6 @@
   "controls_road_text": "Noms des voies",
   "controls_district_text": "Noms des quartiers",
   "controls_rotateCounterclockwise": "90° antihoraire",
-  "controls_rotateClockwise": "90° horaire"
+  "controls_rotateClockwise": "90° horaire",
+  "viewer_query_skipped": "Certains détails de la carte restent indisponibles après une nouvelle tentative. Cette mise à jour a été ignorée ; la carte actuelle reste utilisable."
 }

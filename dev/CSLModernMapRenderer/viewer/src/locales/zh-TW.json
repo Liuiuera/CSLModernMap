@@ -261,5 +261,6 @@
   "controls_road_text": "道路文字",
   "controls_district_text": "區劃文字",
   "controls_rotateCounterclockwise": "逆時針 90°",
-  "controls_rotateClockwise": "順時針 90°"
+  "controls_rotateClockwise": "順時針 90°",
+  "viewer_query_skipped": "部分地圖細節查詢重試後仍未成功，已略過本次更新，目前地圖仍可使用。"
 }

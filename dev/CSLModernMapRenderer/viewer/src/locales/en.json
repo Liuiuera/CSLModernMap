@@ -261,5 +261,6 @@
   "controls_road_text": "Road Labels",
   "controls_district_text": "District Labels",
   "controls_rotateCounterclockwise": "Counterclockwise 90°",
-  "controls_rotateClockwise": "Clockwise 90°"
+  "controls_rotateClockwise": "Clockwise 90°",
+  "viewer_query_skipped": "Some map details could not be queried after retrying. This update was skipped; the current map remains available."
 }

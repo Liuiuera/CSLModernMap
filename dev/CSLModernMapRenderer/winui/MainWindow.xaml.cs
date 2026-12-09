@@ -1303,7 +1303,8 @@ public sealed partial class MainWindow : Window
                     if (name == "sceneDiscarded" && frame.GetProperty("outcome").GetString() == "stale") break;
                     if (frame.TryGetProperty("fatal", out var fatal) && !fatal.GetBoolean())
                     {
-                        OperationError.Severity = InfoBarSeverity.Warning;
+                        OperationError.Severity = frame.TryGetProperty("severity", out var severity) && severity.GetString() == "info"
+                            ? InfoBarSeverity.Informational : InfoBarSeverity.Warning;
                         OperationError.Message = frame.GetProperty("message").GetString();
                         OperationError.IsOpen = true;
                         break;

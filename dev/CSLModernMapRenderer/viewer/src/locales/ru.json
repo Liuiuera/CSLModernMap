@@ -261,5 +261,6 @@
   "controls_road_text": "Названия дорог",
   "controls_district_text": "Названия районов",
   "controls_rotateCounterclockwise": "90° против часовой стрелки",
-  "controls_rotateClockwise": "90° по часовой стрелке"
+  "controls_rotateClockwise": "90° по часовой стрелке",
+  "viewer_query_skipped": "Некоторые сведения о карте не удалось получить после повторной попытки. Это обновление пропущено; текущей картой по-прежнему можно пользоваться."
 }

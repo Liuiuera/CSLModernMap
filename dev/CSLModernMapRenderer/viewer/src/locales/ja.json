@@ -261,5 +261,6 @@
   "controls_road_text": "道路名",
   "controls_district_text": "地区名",
   "controls_rotateCounterclockwise": "反時計回りに90°",
-  "controls_rotateClockwise": "時計回りに90°"
+  "controls_rotateClockwise": "時計回りに90°",
+  "viewer_query_skipped": "再試行しても一部の地図情報を取得できなかったため、今回の更新をスキップしました。現在の地図は引き続き使用できます。"
 }

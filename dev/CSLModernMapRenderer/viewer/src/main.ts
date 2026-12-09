@@ -13,7 +13,7 @@ import { NavigationControl } from './routing/ui';
 import { Preview3D, BUILDINGS_3D, CAMERA_TRANSITION_MS } from './preview-3d';
 import { PreviewControls } from './preview-controls';
 import type {SearchFeature} from './preview-search';
-import { queryRenderedFeatures } from './rendered-features';
+import { queryRenderedFeatures, queryRenderedFeaturesOnce, setFeatureQueryErrorHandler } from './rendered-features';
 import {ArtworkView, type ArtworkDelivery, type ArtworkTool, type ArtworkObserveAction, type ArtworkPick} from './artwork-view';
 import { trafficColor as trafficColorExpression } from './traffic-paint';
 import {applyPreviewQuality, htmlPreviewQuality, previewTolerance, readPreviewQuality,
@@ -210,6 +210,7 @@ const registeredIcons = new Set<string>();
 let labelLayoutKey = '';
 let transitBadgeLayoutKey = '';
 let labelLayoutTime = -Infinity, labelTimer = 0, labelDirty = false;
+let labelQueryRetry = false;
 const symbolFadeDuration = 300;
 let poiAnchorInputs: unknown[] = [];
 const labelMeasure = document.createElement('canvas').getContext('2d')!;
@@ -259,6 +260,22 @@ function reportError(error: unknown, identity?: {sceneId?: string; revision?: nu
   if (fatal) setError(i18n.t("main_reportError_8a023d6da8", { p0: message }));
   postEvent('renderError', { message, fatal, details: error instanceof Error ? error.stack : message, ...identity });
 }
+const queryNotice = document.createElement('div');
+queryNotice.className = 'query-notice'; queryNotice.hidden = true;
+queryNotice.setAttribute('role', 'status'); document.body.appendChild(queryNotice);
+let queryNoticeScene = '', reportedQueryErrors = new Set<string>();
+function reportQueryFailure(error: unknown): void {
+  const scene = `${currentSceneId}:${currentRevision}`;
+  if (queryNoticeScene !== scene) { queryNoticeScene = scene; reportedQueryErrors.clear(); }
+  const details = error instanceof Error ? error.message : String(error);
+  if (reportedQueryErrors.has(details)) return;
+  reportedQueryErrors.add(details);
+  const message = i18n.t('viewer_query_skipped');
+  if (EMBEDDED) { queryNotice.textContent = message; queryNotice.hidden = false; }
+  postEvent('renderError', {stage: 'featureQuery', message, details, fatal: false, severity: 'info'});
+}
+setFeatureQueryErrorHandler(reportQueryFailure);
+i18n.on('languageChanged', () => { queryNotice.textContent = i18n.t('viewer_query_skipped'); });
 const map: MapLibreMap = new maplibregl.Map({ container: 'map', style: { version: 8, sources: {},
   layers: [{ id: 'background', type: 'background', paint: { 'background-color': '#eef1f4' } }] },
   center: [0, 0], zoom: 12, minZoom: 8, maxZoom: 24, attributionControl: false,
@@ -1461,6 +1478,7 @@ const selectableObjects: Record<string, { objectType: string; styleLayer: string
 function navigationPlaceAt(point: {x: number; y: number}): Endpoint['place'] {
   const layers = ['pois', 'transit-pois', BUILDINGS_3D, 'buildings', 'poi-area', 'road-fill', 'road-surface-fill'];
   const features = queryRenderedFeatures(map, layers, [point.x, point.y]);
+  if (features === null) return undefined;
   const feature = features.find(f => f.properties?.buildingId != null && Number(f.properties.buildingId) > 0)
     ?? features.find(f => f.layer.id === 'buildings');
   if (!feature) {
@@ -1477,10 +1495,11 @@ function navigationPlaceAt(point: {x: number; y: number}): Endpoint['place'] {
 
 const selectableLayerIds = Object.keys(selectableObjects);
 type InspectableFeature = GeoJSON.Feature & {source: string; layer: {id: string}};
-function featureAt(point: {x: number; y: number}): InspectableFeature | null {
+function featureAt(point: {x: number; y: number}): InspectableFeature | null | undefined {
   const radius = 5;
   const left = point.x-radius, right = point.x+radius, top = point.y-radius, bottom = point.y+radius;
   const features = queryRenderedFeatures(map, selectableLayerIds, [[left, top], [right, bottom]]);
+  if (features === null) return undefined;
   const unique = new Map<string, maplibregl.MapGeoJSONFeature>();
   for (const feature of features) {
     const featureId = String(feature.properties?.featureId ?? feature.id ?? '');
@@ -1567,6 +1586,7 @@ function locateGeometry(geometry: GeoJSON.Geometry): void {
 }
 function pickObjectAt(point: {x: number; y: number}, artwork?: ArtworkPick): void {
   const feature = featureAt(point);
+  if (feature === undefined) return;
   if (feature) inspectFeature(feature, artwork); else clearInspectorSelection();
   if (artwork || artworkView.active || navigation.simulation.active) return;
   previewControls.inspectTransit(feature?.properties ?? undefined);
@@ -1892,6 +1912,8 @@ async function loadSceneFonts(manifest: SceneManifest, base: string, current: ()
 }
 function cancelLabelLayout(): void {
   window.clearTimeout(labelTimer); labelTimer = 0; labelDirty = false; labelLayoutTime = -Infinity;
+  labelQueryRetry = false;
+  queryNotice.hidden = true;
 }
 function scheduleLabels(): void {
   if (artworkView.active || !currentManifest || labelDirty) return;
@@ -2049,7 +2071,16 @@ function layoutLabels(): void {
     ? [contextOptions.facilities_enabled === false ? '' : 'tv-poi',
        ordinary ? 'pois' : '']
     : currentManifest.layers.poi === false ? [] : ['pois', 'transit-pois'];
-  const rendered = queryRenderedFeatures(map, renderedLayers);
+  let rendered: maplibregl.MapGeoJSONFeature[];
+  try {
+    rendered = queryRenderedFeaturesOnce(map, renderedLayers);
+    labelQueryRetry = false;
+  } catch (error) {
+    // Keep the existing labels and key intact. Retry after another render, once.
+    if (!labelQueryRetry) { labelQueryRetry = true; scheduleLabels(); }
+    else { labelQueryRetry = false; reportQueryFailure(error); }
+    return;
+  }
   const seen = new Set<string>();
   const icons = rendered.filter(f => { const id = String(f.properties?.featureId ?? f.id); if (seen.has(id)) return false; seen.add(id); return true; });
   const labelVisibility = (token('label').visibility ?? {}) as Record<string, boolean>;
@@ -2847,8 +2878,10 @@ map.on('mousemove', event => {
   if (hoverFrame) return;
   hoverFrame = requestAnimationFrame(() => {
     hoverFrame = 0;
-    if (!selectionMode && !preview3d.dragging && !navigation.selectingPoint && hoverPoint)
-      map.getCanvas().style.cursor = featureAt(hoverPoint) ? 'pointer' : '';
+    if (!selectionMode && !preview3d.dragging && !navigation.selectingPoint && hoverPoint) {
+      const feature = featureAt(hoverPoint);
+      if (feature !== undefined) map.getCanvas().style.cursor = feature ? 'pointer' : '';
+    }
   });
 });
 map.getCanvas().addEventListener('pointerup', () => {

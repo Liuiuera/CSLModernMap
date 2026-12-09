@@ -261,5 +261,6 @@
   "controls_road_text": "Nazwy dróg",
   "controls_district_text": "Nazwy dzielnic",
   "controls_rotateCounterclockwise": "90° przeciwnie do wskazówek zegara",
-  "controls_rotateClockwise": "90° zgodnie ze wskazówkami zegara"
+  "controls_rotateClockwise": "90° zgodnie ze wskazówkami zegara",
+  "viewer_query_skipped": "Nie udało się pobrać niektórych szczegółów mapy mimo ponowienia próby. Pominięto tę aktualizację; bieżąca mapa jest nadal dostępna."
 }

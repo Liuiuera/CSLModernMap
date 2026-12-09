@@ -261,5 +261,6 @@
   "controls_road_text": "Nomes de vias",
   "controls_district_text": "Nomes de distritos",
   "controls_rotateCounterclockwise": "90° no sentido anti-horário",
-  "controls_rotateClockwise": "90° no sentido horário"
+  "controls_rotateClockwise": "90° no sentido horário",
+  "viewer_query_skipped": "Não foi possível consultar alguns detalhes do mapa após tentar novamente. Esta atualização foi ignorada; o mapa atual continua disponível."
 }

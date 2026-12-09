@@ -261,5 +261,6 @@
   "controls_road_text": "Nomi delle strade",
   "controls_district_text": "Nomi dei distretti",
   "controls_rotateCounterclockwise": "90° in senso antiorario",
-  "controls_rotateClockwise": "90° in senso orario"
+  "controls_rotateClockwise": "90° in senso orario",
+  "viewer_query_skipped": "Non è stato possibile ottenere alcuni dettagli della mappa dopo un nuovo tentativo. Questo aggiornamento è stato saltato; la mappa attuale resta disponibile."
 }
