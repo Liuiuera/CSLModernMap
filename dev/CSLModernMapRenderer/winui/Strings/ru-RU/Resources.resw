@@ -3428,7 +3428,7 @@ Shaotang Shaoxiancao Codex</value>
     <comment>ThemeEditorDialog.Fields.cs:82</comment>
   </data>
   <data name="ThemeEditorDialog_Fields_PageDescription_7245F659EA" xml:space="preserve">
-    <value>Сохранение изменений предустановки создаёт личную тему; сохранение личной темы обновляет её. Экспорт сохраняет отдельный файл YAML.</value>
+    <value>Изменения темы сохраняются автоматически. При редактировании встроенной темы создаётся личная тема. Текущую тему можно экспортировать в формате YAML.</value>
     <comment>ThemeEditorDialog.Fields.cs:85</comment>
   </data>
   <data name="ThemeEditorDialog_Fields_PageDescription_8714276423" xml:space="preserve">
@@ -4694,7 +4694,9 @@ Shaotang Shaoxiancao Codex</value>
   <data name="PoiDirect_ImageSearch" xml:space="preserve"><value>Поиск названий изображений или файлов</value></data>
   <data name="PoiDirect_NoImage" xml:space="preserve"><value>Без значка</value></data>
   <data name="PoiDirect_Count" xml:space="preserve"><value>{0} объектов, {1} несохранённых изменений</value></data>
-  <data name="BuildingCategory_Help" xml:space="preserve"><value>Выберите «Цвета категорий», чтобы применить настройки. Включите «Задать цвет» для всех зданий категории; выключите, чтобы восстановить автоматические цвета POI. Неизвестные назначения остаются без категории.</value></data>
+  <data name="BuildingCategory_Help" xml:space="preserve"><value>Выберите «Свои цвета по категориям» и включите «Задать цвет категории» у нужных категорий.</value></data>
+  <data name="BuildingCategory_Basis" xml:space="preserve"><value>Категории определяются по объектам и типам служб, экспортированным из игры. Связанные пристройки наследуют категорию главного здания.</value></data>
+  <data name="BuildingCategory_Priority" xml:space="preserve"><value>Приоритет цветов: заданный цвет → автоматический цвет POI → резервный цвет.</value></data>
   <data name="Satellite_LayerTitle" xml:space="preserve"><value>Спутниковый снимок</value></data>
   <data name="Satellite_Composing" xml:space="preserve"><value>Создание спутникового снимка…</value></data>
   <data name="PreviewQuality_OutsideLabel" xml:space="preserve"><value>Показывать рельеф за пределами города (расширенные карты)</value></data>
@@ -4774,4 +4776,32 @@ Shaotang Shaoxiancao Codex</value>
   <data name="TransitSettings_WriteRecovered" xml:space="preserve">
     <value>Не удалось применить некоторые настройки транспорта. Восстановлены действующие настройки.</value>
   </data>
+  <data name="InspectorObjectHeading.Text" xml:space="preserve"><value>Выбранный объект</value></data>
+  <data name="Inspector_Category" xml:space="preserve"><value>Объекты этого типа</value></data>
+  <data name="Inspector_NoObject" xml:space="preserve"><value>Объект не выбран</value></data>
+  <data name="Inspector_NoCategory" xml:space="preserve"><value>Категория не выбрана</value></data>
+  <data name="Inspector_PersonalTheme" xml:space="preserve"><value>Личная тема</value></data>
+  <data name="Inspector_CityDraft" xml:space="preserve"><value>Черновик города</value></data>
+  <data name="Inspector_TransitDraft" xml:space="preserve"><value>Черновик транспортной карты</value></data>
+  <data name="BuildingInspector_CategoryStyle" xml:space="preserve"><value>Текущая категория · {0}</value></data>
+  <data name="BuildingInspector_GlobalStyle" xml:space="preserve"><value>Стиль зданий (общий)</value></data>
+  <data name="InspectorEmptyHint.Text" xml:space="preserve"><value>Выберите на карте здание, дорогу или остановку.</value></data>
+  <data name="InspectorOpenThemeLabel.Text" xml:space="preserve"><value>Открыть редактор тем…</value></data>
+  <data name="BuildingInspector_Outline" xml:space="preserve"><value>Контур зданий</value></data>
+  <data name="BuildingInspector_More" xml:space="preserve"><value>Другие настройки зданий…</value></data>
+  <data name="ObjectInspector_Style" xml:space="preserve"><value>Стиль: {0}</value></data>
+  <data name="ObjectInspector_TrackStyle" xml:space="preserve"><value>Стиль путей: {0}</value></data>
+  <data name="ObjectInspector_LineStyle" xml:space="preserve"><value>Стиль маршрутов: {0}</value></data>
+  <data name="ObjectInspector_StationStyle" xml:space="preserve"><value>Стиль остановок</value></data>
+  <data name="ObjectInspector_MoreRoad" xml:space="preserve"><value>Другие настройки дорог…</value></data>
+  <data name="ObjectInspector_MoreTrack" xml:space="preserve"><value>Другие настройки путей…</value></data>
+  <data name="ObjectInspector_MoreLine" xml:space="preserve"><value>Другие настройки маршрутов…</value></data>
+  <data name="ObjectInspector_MoreStation" xml:space="preserve"><value>Другие настройки остановок…</value></data>
+  <data name="ObjectInspector_MorePoi" xml:space="preserve"><value>Другие настройки мест…</value></data>
+  <data name="ObjectInspector_MoreWater" xml:space="preserve"><value>Другие настройки водоёмов…</value></data>
+  <data name="ObjectInspector_MoreDistrict" xml:space="preserve"><value>Другие настройки районов…</value></data>
+  <data name="ObjectInspector_MoreZone" xml:space="preserve"><value>Другие настройки функциональных зон…</value></data>
+  <data name="ObjectInspector_LineFallbackColor" xml:space="preserve"><value>Запасной цвет маршрута</value></data>
+  <data name="ObjectInspector_Area" xml:space="preserve"><value>Площадь</value></data>
+  <data name="ObjectInspector_Shoreline" xml:space="preserve"><value>Длина береговой линии</value></data>
 </root>

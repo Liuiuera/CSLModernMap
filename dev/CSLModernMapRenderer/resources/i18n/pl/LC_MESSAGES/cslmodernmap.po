@@ -4766,7 +4766,7 @@ msgid "ui.object_inspector.describe.198dd9da2d"
 msgstr "Dozwolone nazwy"
 
 msgid "ui.object_inspector.describe.1a1ef51c8d"
-msgstr "Według przeznaczenia / kategorii obiektu"
+msgstr "Automatyczny kolor POI"
 
 msgid "ui.object_inspector.describe.1c786295e3"
 msgstr "Gęstość i unikanie nakładania dotyczą wszystkich miejsc w podglądzie; scalanie grup dotyczy"
@@ -4832,7 +4832,7 @@ msgid "ui.object_inspector.describe.4d99c976be"
 msgstr "Dostępne"
 
 msgid "ui.object_inspector.describe.4ff1d894c3"
-msgstr "Bieżący kolor przeznaczenia"
+msgstr "Aktualne wypełnienie budynku"
 
 msgid "ui.object_inspector.describe.54f5431ad3"
 msgstr "Kolor wypełnienia"
@@ -5779,31 +5779,34 @@ msgid "building.category.unclassified"
 msgstr "Niesklasyfikowane"
 
 msgid "building.category.label"
-msgstr "Kategoria użytkowania budynku"
+msgstr "Kategoria kolorowania budynku"
+
+msgid "building.category.selected"
+msgstr "Kategoria zaznaczonego obiektu"
 
 msgid "building.category.table"
-msgstr "Kolory kategorii budynków"
+msgstr "Własne kolory kategorii budynków"
 
 msgid "building.category.enabled"
-msgstr "Zastąp kolor"
+msgstr "Ustaw kolor kategorii"
 
 msgid "building.category.color"
-msgstr "Kolor wypełnienia kategorii"
+msgstr "Kolor własny"
 
 msgid "building.category.scope"
-msgstr "Dotyczy wszystkich budynków w kategorii „{category}”."
+msgstr "Po włączeniu wszystkie budynki kategorii „{category}” mają ustawiony poniżej kolor."
 
 msgid "building.category.fallback"
-msgstr "Domyślny kolor budynku (bez koloru POI)"
+msgstr "Kolor zapasowy"
 
 msgid "building.category.unknown_notice"
 msgstr "Eksport nie określa przeznaczenia budynków. Zmiany tutaj dotyczą wszystkich niesklasyfikowanych budynków."
 
 msgid "style.building.color_mode.value.category"
-msgstr "Kolory kategorii"
+msgstr "Własne kolory kategorii"
 
 msgid "gui.style_editor.value.category"
-msgstr "Kolory kategorii"
+msgstr "Własne kolory kategorii"
 
 msgid "building.category.fallback_scope"
 msgstr "Używany, gdy nie ma koloru POI ani koloru przypisanego do kategorii."
@@ -5879,3 +5882,6 @@ msgstr "Nieprawidłowe ustawienia miejsc przywrócono do wartości domyślnych: 
 
 msgid "gui.poi.settings_future"
 msgstr "Ustawienia miejsc pochodzą z nowszej wersji. Wartości domyślne i zmiany obowiązują tylko w tej sesji; oryginalne ustawienia są zachowane."
+
+msgid "gui.artwork.preferences_not_saved"
+msgstr "Możesz kontynuować edycję, ale nie udało się zapisać tych preferencji edytora. Przy następnym otwarciu mogą powrócić poprzednie ustawienia."

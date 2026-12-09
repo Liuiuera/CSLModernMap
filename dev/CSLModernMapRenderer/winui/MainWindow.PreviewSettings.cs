@@ -64,27 +64,27 @@ public sealed partial class MainWindow
     }
 
     private static string QualityText(string key) => UiLanguage.Text("PreviewQuality_" + key);
+
     private StackPanel CreatePreviewQualitySection()
     {
         var panel = new StackPanel { Spacing = 10 };
-        _previewQualityPreset = new ComboBox
+        var presetPicker = _previewQualityPreset = new ComboBox
         {
             Header = QualityText("Preset"), HorizontalAlignment = HorizontalAlignment.Stretch,
             Name = "PreviewQualityPreset",
         };
         foreach (var key in new[] { "Smooth", "Standard", "Fine", "Custom" })
-            _previewQualityPreset.Items.Add(new ComboBoxItem { Content = QualityText(key), Tag = key, IsEnabled = key != "Custom" });
-        _previewQualityPreset.SelectionChanged += async (_, _) =>
+            presetPicker.Items.Add(new ComboBoxItem { Content = QualityText(key), Tag = key, IsEnabled = key != "Custom" });
+        presetPicker.SelectionChanged += async (_, _) =>
         {
-            if (_syncingPreviewQuality || _previewQualityPreset.SelectedItem is not ComboBoxItem { Tag: string preset } || preset == "Custom") return;
+            if (_syncingPreviewQuality || presetPicker.SelectedItem is not ComboBoxItem { Tag: string preset } || preset == "Custom") return;
             try { await ApplyPreviewQualityAsync(_previewQuality.WithPreset(preset)); }
             catch (Exception error) { SetError(error); }
             finally { RefreshPreviewQualitySection(); }
         };
-        panel.Children.Add(_previewQualityPreset);
+        panel.Children.Add(presetPicker);
         panel.Children.Add(OverviewCommand("settings.preview", QualityText("Open")));
         panel.Children.Add(ExportDesign.Description(QualityText("Scope")));
-        RefreshPreviewQualitySection();
         return panel;
     }
 
@@ -97,7 +97,8 @@ public sealed partial class MainWindow
         {
             _previewQualityPreset.SelectedItem = _previewQualityPreset.Items.Cast<ComboBoxItem>()
                 .Single(item => (string)item.Tag == _previewQuality.Preset);
-            _previewQualityPreset.IsEnabled = !_applyingPreviewQuality && !_previewStarting && !_mapTask.Active && !_engineBusy;
+            _previewQualityPreset.IsEnabled = _previewSettingsWindow is null &&
+                !_applyingPreviewQuality && !_previewStarting && !_mapTask.Active && !_engineBusy;
         }
         finally { _syncingPreviewQuality = false; }
     }
@@ -190,7 +191,7 @@ public sealed partial class MainWindow
                 if (acceptedTerrain != enabled) outside.IsOn = acceptedTerrain = enabled;
                 refreshActions?.Invoke();
             };
-            RefreshOutsideTerrainControls();
+            RefreshPreviewQualitySection();
 
             var distancePage = ExportDesign.Group(QualityText("Distance"));
             distancePage.Children.Add(ExportDesign.Description(QualityText("DistanceGuide")));
@@ -424,6 +425,7 @@ public sealed partial class MainWindow
                 demo?.Dispose();
                 _updateTerrainSetting = null;
                 _previewSettingsWindow = null;
+                RefreshPreviewQualitySection();
             }
         }
         finally { _openingEditors.Remove("preview-settings"); }

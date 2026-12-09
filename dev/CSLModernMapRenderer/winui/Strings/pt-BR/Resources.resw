@@ -3428,7 +3428,7 @@ Shaotang Shaoxiancao Codex</value>
     <comment>ThemeEditorDialog.Fields.cs:82</comment>
   </data>
   <data name="ThemeEditorDialog_Fields_PageDescription_7245F659EA" xml:space="preserve">
-    <value>Salvar alterações de uma predefinição cria um tema pessoal; salvar um tema pessoal o atualiza. Exportar salva um arquivo YAML separado.</value>
+    <value>As alterações são salvas automaticamente. Editar um tema predefinido cria um tema pessoal. Você pode exportar o tema atual no formato YAML.</value>
     <comment>ThemeEditorDialog.Fields.cs:85</comment>
   </data>
   <data name="ThemeEditorDialog_Fields_PageDescription_8714276423" xml:space="preserve">
@@ -4694,7 +4694,9 @@ Shaotang Shaoxiancao Codex</value>
   <data name="PoiDirect_ImageSearch" xml:space="preserve"><value>Buscar nomes de imagens ou arquivos</value></data>
   <data name="PoiDirect_NoImage" xml:space="preserve"><value>Sem ícone</value></data>
   <data name="PoiDirect_Count" xml:space="preserve"><value>{0} entradas, {1} alterações não salvas</value></data>
-  <data name="BuildingCategory_Help" xml:space="preserve"><value>Selecione Cores por categoria para aplicar estas configurações. Ative Substituir cor para todos os edifícios de uma categoria; desative para restaurar as cores automáticas de POI. Usos desconhecidos permanecem não classificados.</value></data>
+  <data name="BuildingCategory_Help" xml:space="preserve"><value>Escolha “Cores personalizadas por categoria” e ative “Definir cor da categoria” nas categorias que quiser personalizar.</value></data>
+  <data name="BuildingCategory_Basis" xml:space="preserve"><value>As categorias são determinadas pelos recursos e tipos de serviço exportados pelo jogo. Edifícios anexos vinculados herdam a categoria do edifício principal.</value></data>
+  <data name="BuildingCategory_Priority" xml:space="preserve"><value>Prioridade das cores: cor personalizada → cor automática do POI → cor de reserva.</value></data>
   <data name="Satellite_LayerTitle" xml:space="preserve"><value>Imagem de satélite</value></data>
   <data name="Satellite_Composing" xml:space="preserve"><value>Compondo a imagem de satélite…</value></data>
   <data name="PreviewQuality_OutsideLabel" xml:space="preserve"><value>Mostrar terreno ao redor (mapas expandidos)</value></data>
@@ -4774,4 +4776,32 @@ Shaotang Shaoxiancao Codex</value>
   <data name="TransitSettings_WriteRecovered" xml:space="preserve">
     <value>Não foi possível aplicar algumas configurações de transporte. As configurações ativas foram restauradas.</value>
   </data>
+  <data name="InspectorObjectHeading.Text" xml:space="preserve"><value>Objeto selecionado</value></data>
+  <data name="Inspector_Category" xml:space="preserve"><value>Objetos deste tipo</value></data>
+  <data name="Inspector_NoObject" xml:space="preserve"><value>Nenhum objeto selecionado</value></data>
+  <data name="Inspector_NoCategory" xml:space="preserve"><value>Nenhuma categoria selecionada</value></data>
+  <data name="Inspector_PersonalTheme" xml:space="preserve"><value>Tema pessoal</value></data>
+  <data name="Inspector_CityDraft" xml:space="preserve"><value>Rascunho da cidade</value></data>
+  <data name="Inspector_TransitDraft" xml:space="preserve"><value>Rascunho de transporte</value></data>
+  <data name="BuildingInspector_CategoryStyle" xml:space="preserve"><value>Categoria atual · {0}</value></data>
+  <data name="BuildingInspector_GlobalStyle" xml:space="preserve"><value>Estilo dos edifícios (global)</value></data>
+  <data name="InspectorEmptyHint.Text" xml:space="preserve"><value>Selecione um edifício, uma via ou uma parada no mapa.</value></data>
+  <data name="InspectorOpenThemeLabel.Text" xml:space="preserve"><value>Abrir o editor de temas…</value></data>
+  <data name="BuildingInspector_Outline" xml:space="preserve"><value>Contorno dos edifícios (global)</value></data>
+  <data name="BuildingInspector_More" xml:space="preserve"><value>Mais configurações de edifícios…</value></data>
+  <data name="ObjectInspector_Style" xml:space="preserve"><value>Estilo: {0}</value></data>
+  <data name="ObjectInspector_TrackStyle" xml:space="preserve"><value>Estilo dos trilhos: {0}</value></data>
+  <data name="ObjectInspector_LineStyle" xml:space="preserve"><value>Estilo das linhas: {0}</value></data>
+  <data name="ObjectInspector_StationStyle" xml:space="preserve"><value>Estilo das paradas</value></data>
+  <data name="ObjectInspector_MoreRoad" xml:space="preserve"><value>Mais configurações de vias…</value></data>
+  <data name="ObjectInspector_MoreTrack" xml:space="preserve"><value>Mais configurações de trilhos…</value></data>
+  <data name="ObjectInspector_MoreLine" xml:space="preserve"><value>Mais configurações de linhas…</value></data>
+  <data name="ObjectInspector_MoreStation" xml:space="preserve"><value>Mais configurações de paradas…</value></data>
+  <data name="ObjectInspector_MorePoi" xml:space="preserve"><value>Mais configurações de locais…</value></data>
+  <data name="ObjectInspector_MoreWater" xml:space="preserve"><value>Mais configurações de corpos d’água…</value></data>
+  <data name="ObjectInspector_MoreDistrict" xml:space="preserve"><value>Mais configurações de distritos…</value></data>
+  <data name="ObjectInspector_MoreZone" xml:space="preserve"><value>Mais configurações de áreas funcionais…</value></data>
+  <data name="ObjectInspector_LineFallbackColor" xml:space="preserve"><value>Cor alternativa da linha</value></data>
+  <data name="ObjectInspector_Area" xml:space="preserve"><value>Área</value></data>
+  <data name="ObjectInspector_Shoreline" xml:space="preserve"><value>Comprimento da margem</value></data>
 </root>

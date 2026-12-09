@@ -10,6 +10,8 @@ import AppKit
     var viewerRevision = 0
     var presented = 0
     var pending: JSON?
+    private var draftWarnings: [String] = []
+    private var shownWarnings: Set<String> = []
     var displayedTheme = ""
     var exportID = ""
     private static let categorySymbols = [
@@ -248,6 +250,7 @@ import AppKit
         pending = nil
         let artwork = object(frame["artwork"])
         guard frame["operationId"] as? Int == operation, let next = artwork["revision"] as? Int else { return }
+        draftWarnings = frame["warnings"] as? [String] ?? []
         revision = next; viewerRevision = next
         send("beginArtwork")
         send("loadArtwork", ["artwork": artwork])
@@ -370,6 +373,8 @@ import AppKit
                 starting = false; owner.updateCommands()
                 presentCloseup()
                 owner.showStatus(localized(wasCreating ? "草稿已创建" : "草稿已更新"), kind: .ready)
+                let notices = draftWarnings.filter { shownWarnings.insert($0).inserted }
+                if !notices.isEmpty { owner.showStatus(notices.joined(separator: "\n")) }
             }
         }
     }

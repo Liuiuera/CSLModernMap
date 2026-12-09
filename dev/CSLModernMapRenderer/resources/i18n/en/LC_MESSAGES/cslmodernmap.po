@@ -4738,7 +4738,7 @@ msgid "ui.object_inspector.describe.198dd9da2d"
 msgstr "Name eligible"
 
 msgid "ui.object_inspector.describe.1a1ef51c8d"
-msgstr "Use / facility category"
+msgstr "Automatic POI color"
 
 msgid "ui.object_inspector.describe.1c786295e3"
 msgstr "Density and overlap apply to all preview places; group merging applies to "
@@ -4804,7 +4804,7 @@ msgid "ui.object_inspector.describe.4d99c976be"
 msgstr "Available"
 
 msgid "ui.object_inspector.describe.4ff1d894c3"
-msgstr "Current use color"
+msgstr "Current building fill"
 
 msgid "ui.object_inspector.describe.54f5431ad3"
 msgstr "Fill color"
@@ -5440,31 +5440,34 @@ msgid "building.category.unclassified"
 msgstr "Unclassified"
 
 msgid "building.category.label"
-msgstr "Building use category"
+msgstr "Building color category"
+
+msgid "building.category.selected"
+msgstr "Selected object category"
 
 msgid "building.category.table"
-msgstr "Building category colors"
+msgstr "Custom building category colors"
 
 msgid "building.category.enabled"
-msgstr "Override color"
+msgstr "Set category color"
 
 msgid "building.category.color"
-msgstr "Category fill color"
+msgstr "Custom color"
 
 msgid "building.category.scope"
-msgstr "Applies to all buildings in “{category}”."
+msgstr "When enabled, all {category} buildings use the custom color below."
 
 msgid "building.category.fallback"
-msgstr "Default building color (no POI color)"
+msgstr "Fallback color"
 
 msgid "building.category.unknown_notice"
 msgstr "The export does not identify the building use. Changes here affect all unclassified buildings."
 
 msgid "style.building.color_mode.value.category"
-msgstr "Category colors"
+msgstr "Custom category coloring"
 
 msgid "gui.style_editor.value.category"
-msgstr "Category colors"
+msgstr "Custom category coloring"
 
 msgid "building.category.fallback_scope"
 msgstr "Used when neither a POI color nor a category override is available."
@@ -5847,3 +5850,6 @@ msgstr "Invalid place settings were restored to defaults: {fields}. The original
 
 msgid "gui.poi.settings_future"
 msgstr "Place settings are from a newer version. Defaults are used for this session, the original settings are preserved, and edits apply only to this session."
+
+msgid "gui.artwork.preferences_not_saved"
+msgstr "You can keep editing, but these editor preferences could not be saved. The previous settings may return next time."

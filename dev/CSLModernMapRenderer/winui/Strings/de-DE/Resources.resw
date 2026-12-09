@@ -3428,7 +3428,7 @@ Stadtkarten, ÖPNV-Karten und Metropläne.
     <comment>ThemeEditorDialog.Fields.cs:82</comment>
   </data>
   <data name="ThemeEditorDialog_Fields_PageDescription_7245F659EA" xml:space="preserve">
-    <value>Änderungen an einer Vorlage werden als persönliches Motiv gespeichert. Persönliche Motive werden aktualisiert. Export speichert eine separate YAML-Datei.</value>
+    <value>Änderungen am Thema werden automatisch gespeichert. Beim Bearbeiten einer integrierten Vorlage entsteht ein persönliches Thema. Das aktuelle Thema lässt sich als YAML exportieren.</value>
     <comment>ThemeEditorDialog.Fields.cs:85</comment>
   </data>
   <data name="ThemeEditorDialog_Fields_PageDescription_8714276423" xml:space="preserve">
@@ -4694,7 +4694,9 @@ Stadtkarten, ÖPNV-Karten und Metropläne.
   <data name="PoiDirect_ImageSearch" xml:space="preserve"><value>Bild- oder Dateinamen suchen</value></data>
   <data name="PoiDirect_NoImage" xml:space="preserve"><value>Kein Symbol</value></data>
   <data name="PoiDirect_Count" xml:space="preserve"><value>{0} Einträge, {1} ungespeicherte Änderungen</value></data>
-  <data name="BuildingCategory_Help" xml:space="preserve"><value>Wählen Sie Kategoriefarben, um diese Einstellungen anzuwenden. Aktivieren Sie Farbe überschreiben für alle Gebäude einer Kategorie; deaktivieren Sie es, um automatische POI-Farben wiederherzustellen. Unbekannte Nutzungen bleiben nicht klassifiziert.</value></data>
+  <data name="BuildingCategory_Help" xml:space="preserve"><value>Wähle „Eigene Kategoriefarben“ und aktiviere „Kategoriefarbe festlegen“ für jede gewünschte Kategorie.</value></data>
+  <data name="BuildingCategory_Basis" xml:space="preserve"><value>Die Kategorien richten sich nach den vom Spiel exportierten Assets und Diensten. Verknüpfte Nebengebäude übernehmen die Kategorie des Hauptgebäudes.</value></data>
+  <data name="BuildingCategory_Priority" xml:space="preserve"><value>Farbreihenfolge: eigene Farbe → automatische POI-Farbe → Ersatzfarbe.</value></data>
   <data name="Satellite_LayerTitle" xml:space="preserve"><value>Satellitenbild</value></data>
   <data name="Satellite_Composing" xml:space="preserve"><value>Satellitenbild wird zusammengesetzt…</value></data>
   <data name="PreviewQuality_OutsideLabel" xml:space="preserve"><value>Umgebungsgelände anzeigen (erweiterte Karten)</value></data>
@@ -4774,4 +4776,32 @@ Stadtkarten, ÖPNV-Karten und Metropläne.
   <data name="TransitSettings_WriteRecovered" xml:space="preserve">
     <value>Einige Verkehrseinstellungen konnten nicht übernommen werden. Die aktiven Einstellungen wurden wiederhergestellt.</value>
   </data>
+  <data name="InspectorObjectHeading.Text" xml:space="preserve"><value>Ausgewähltes Objekt</value></data>
+  <data name="Inspector_Category" xml:space="preserve"><value>Objekte dieses Typs</value></data>
+  <data name="Inspector_NoObject" xml:space="preserve"><value>Kein Objekt ausgewählt</value></data>
+  <data name="Inspector_NoCategory" xml:space="preserve"><value>Keine Kategorie ausgewählt</value></data>
+  <data name="Inspector_PersonalTheme" xml:space="preserve"><value>Persönliches Design</value></data>
+  <data name="Inspector_CityDraft" xml:space="preserve"><value>Stadtentwurf</value></data>
+  <data name="Inspector_TransitDraft" xml:space="preserve"><value>Verkehrsentwurf</value></data>
+  <data name="BuildingInspector_CategoryStyle" xml:space="preserve"><value>Aktuelle Kategorie · {0}</value></data>
+  <data name="BuildingInspector_GlobalStyle" xml:space="preserve"><value>Gebäudestil (global)</value></data>
+  <data name="InspectorEmptyHint.Text" xml:space="preserve"><value>Wähle ein Gebäude, eine Straße oder eine Haltestelle auf der Karte aus.</value></data>
+  <data name="InspectorOpenThemeLabel.Text" xml:space="preserve"><value>Themeneditor öffnen…</value></data>
+  <data name="BuildingInspector_Outline" xml:space="preserve"><value>Gebäudekontur (global)</value></data>
+  <data name="BuildingInspector_More" xml:space="preserve"><value>Weitere Gebäudeeinstellungen…</value></data>
+  <data name="ObjectInspector_Style" xml:space="preserve"><value>Stil: {0}</value></data>
+  <data name="ObjectInspector_TrackStyle" xml:space="preserve"><value>Gleisstil: {0}</value></data>
+  <data name="ObjectInspector_LineStyle" xml:space="preserve"><value>Linienstil: {0}</value></data>
+  <data name="ObjectInspector_StationStyle" xml:space="preserve"><value>Haltestellenstil</value></data>
+  <data name="ObjectInspector_MoreRoad" xml:space="preserve"><value>Weitere Straßeneinstellungen…</value></data>
+  <data name="ObjectInspector_MoreTrack" xml:space="preserve"><value>Weitere Gleiseinstellungen…</value></data>
+  <data name="ObjectInspector_MoreLine" xml:space="preserve"><value>Weitere Linieneinstellungen…</value></data>
+  <data name="ObjectInspector_MoreStation" xml:space="preserve"><value>Weitere Haltestelleneinstellungen…</value></data>
+  <data name="ObjectInspector_MorePoi" xml:space="preserve"><value>Weitere Orteinstellungen…</value></data>
+  <data name="ObjectInspector_MoreWater" xml:space="preserve"><value>Weitere Gewässereinstellungen…</value></data>
+  <data name="ObjectInspector_MoreDistrict" xml:space="preserve"><value>Weitere Bezirkseinstellungen…</value></data>
+  <data name="ObjectInspector_MoreZone" xml:space="preserve"><value>Weitere Funktionszoneneinstellungen…</value></data>
+  <data name="ObjectInspector_LineFallbackColor" xml:space="preserve"><value>Ersatzfarbe für Linien</value></data>
+  <data name="ObjectInspector_Area" xml:space="preserve"><value>Fläche</value></data>
+  <data name="ObjectInspector_Shoreline" xml:space="preserve"><value>Uferlänge</value></data>
 </root>

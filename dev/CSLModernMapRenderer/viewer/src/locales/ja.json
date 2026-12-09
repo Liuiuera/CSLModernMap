@@ -256,5 +256,7 @@
   "controls_district_text": "地区名",
   "controls_rotateCounterclockwise": "反時計回りに90°",
   "controls_rotateClockwise": "時計回りに90°",
-  "preview_quality_restored": "一部のプレビュー品質設定が無効なため、有効な値に戻しました。他の設定は保持されています。"
+  "preview_quality_restored": "一部のプレビュー品質設定が無効なため、有効な値に戻しました。他の設定は保持されています。",
+  "objectCard_edit": "編集",
+  "objectCard_route": "ルート"
 }

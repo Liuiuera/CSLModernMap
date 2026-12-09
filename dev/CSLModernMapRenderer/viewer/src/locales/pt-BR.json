@@ -256,5 +256,7 @@
   "controls_district_text": "Nomes de distritos",
   "controls_rotateCounterclockwise": "90° no sentido anti-horário",
   "controls_rotateClockwise": "90° no sentido horário",
-  "preview_quality_restored": "Algumas configurações de qualidade da prévia eram inválidas e foram restauradas. As demais configurações foram mantidas."
+  "preview_quality_restored": "Algumas configurações de qualidade da prévia eram inválidas e foram restauradas. As demais configurações foram mantidas.",
+  "objectCard_edit": "Editar",
+  "objectCard_route": "Rota"
 }

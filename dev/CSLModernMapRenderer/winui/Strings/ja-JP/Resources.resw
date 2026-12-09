@@ -3428,7 +3428,7 @@ Esc  現在のタスクをキャンセル</value>
     <comment>ThemeEditorDialog.Fields.cs:82</comment>
   </data>
   <data name="ThemeEditorDialog_Fields_PageDescription_7245F659EA" xml:space="preserve">
-    <value>プリセットの変更を保存すると個人テーマを作成します。個人テーマの保存は上書きです。エクスポートは別の YAML ファイルに保存します。</value>
+    <value>テーマの変更は自動保存されます。組み込みのプリセットを編集すると個人用テーマが作成されます。現在のテーマは YAML 形式でエクスポートできます。</value>
     <comment>ThemeEditorDialog.Fields.cs:85</comment>
   </data>
   <data name="ThemeEditorDialog_Fields_PageDescription_8714276423" xml:space="preserve">
@@ -4694,7 +4694,9 @@ Esc  現在のタスクをキャンセル</value>
   <data name="PoiDirect_ImageSearch" xml:space="preserve"><value>画像名またはファイル名を検索</value></data>
   <data name="PoiDirect_NoImage" xml:space="preserve"><value>アイコンなし</value></data>
   <data name="PoiDirect_Count" xml:space="preserve"><value>{0} 項目、未保存の変更 {1} 件</value></data>
-  <data name="BuildingCategory_Help" xml:space="preserve"><value>「分類別の色」を選択すると適用されます。「色を指定」を有効にすると分類内のすべての建物に適用され、無効にすると POI の自動色に戻ります。用途不明の建物は未分類のままです。</value></data>
+  <data name="BuildingCategory_Help" xml:space="preserve"><value>「カテゴリ別のカスタム配色」を選び、色を変更するカテゴリで「カテゴリの色を指定」をオンにします。</value></data>
+  <data name="BuildingCategory_Basis" xml:space="preserve"><value>カテゴリはゲームが書き出したアセットとサービス種別に基づきます。関連付けられた付属施設はメインの建物のカテゴリを引き継ぎます。</value></data>
+  <data name="BuildingCategory_Priority" xml:space="preserve"><value>配色の優先順：カスタム色 → POI の自動色 → 予備色。</value></data>
   <data name="Satellite_LayerTitle" xml:space="preserve"><value>衛星画像</value></data>
   <data name="Satellite_Composing" xml:space="preserve"><value>衛星画像を合成しています…</value></data>
   <data name="PreviewQuality_OutsideLabel" xml:space="preserve"><value>外周地形を表示（拡張マップ）</value></data>
@@ -4774,4 +4776,32 @@ Esc  現在のタスクをキャンセル</value>
   <data name="TransitSettings_WriteRecovered" xml:space="preserve">
     <value>一部の交通設定を適用できませんでした。実際に有効な設定に戻しました。</value>
   </data>
+  <data name="InspectorObjectHeading.Text" xml:space="preserve"><value>選択中のオブジェクト</value></data>
+  <data name="Inspector_Category" xml:space="preserve"><value>この種類のオブジェクト</value></data>
+  <data name="Inspector_NoObject" xml:space="preserve"><value>オブジェクトが選択されていません</value></data>
+  <data name="Inspector_NoCategory" xml:space="preserve"><value>カテゴリが選択されていません</value></data>
+  <data name="Inspector_PersonalTheme" xml:space="preserve"><value>個人テーマ</value></data>
+  <data name="Inspector_CityDraft" xml:space="preserve"><value>都市の下書き</value></data>
+  <data name="Inspector_TransitDraft" xml:space="preserve"><value>交通図の下書き</value></data>
+  <data name="BuildingInspector_CategoryStyle" xml:space="preserve"><value>選択中の分類 · {0}</value></data>
+  <data name="BuildingInspector_GlobalStyle" xml:space="preserve"><value>建物のスタイル（全体）</value></data>
+  <data name="InspectorEmptyHint.Text" xml:space="preserve"><value>地図上の建物、道路、停留所などを選択してください。</value></data>
+  <data name="InspectorOpenThemeLabel.Text" xml:space="preserve"><value>テーマエディターを開く…</value></data>
+  <data name="BuildingInspector_Outline" xml:space="preserve"><value>建物の輪郭</value></data>
+  <data name="BuildingInspector_More" xml:space="preserve"><value>建物の詳細設定…</value></data>
+  <data name="ObjectInspector_Style" xml:space="preserve"><value>{0}のスタイル</value></data>
+  <data name="ObjectInspector_TrackStyle" xml:space="preserve"><value>{0}軌道のスタイル</value></data>
+  <data name="ObjectInspector_LineStyle" xml:space="preserve"><value>{0}路線のスタイル</value></data>
+  <data name="ObjectInspector_StationStyle" xml:space="preserve"><value>停留所・駅のスタイル</value></data>
+  <data name="ObjectInspector_MoreRoad" xml:space="preserve"><value>道路の詳細設定…</value></data>
+  <data name="ObjectInspector_MoreTrack" xml:space="preserve"><value>軌道の詳細設定…</value></data>
+  <data name="ObjectInspector_MoreLine" xml:space="preserve"><value>路線の詳細設定…</value></data>
+  <data name="ObjectInspector_MoreStation" xml:space="preserve"><value>停留所・駅の詳細設定…</value></data>
+  <data name="ObjectInspector_MorePoi" xml:space="preserve"><value>施設の詳細設定…</value></data>
+  <data name="ObjectInspector_MoreWater" xml:space="preserve"><value>水域の詳細設定…</value></data>
+  <data name="ObjectInspector_MoreDistrict" xml:space="preserve"><value>行政区の詳細設定…</value></data>
+  <data name="ObjectInspector_MoreZone" xml:space="preserve"><value>機能区域の詳細設定…</value></data>
+  <data name="ObjectInspector_LineFallbackColor" xml:space="preserve"><value>路線色の予備色</value></data>
+  <data name="ObjectInspector_Area" xml:space="preserve"><value>面積</value></data>
+  <data name="ObjectInspector_Shoreline" xml:space="preserve"><value>岸線の長さ</value></data>
 </root>

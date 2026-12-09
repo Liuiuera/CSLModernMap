@@ -99,9 +99,9 @@ internal sealed partial class ThemeEditorDialog
         _pageHeader.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         _pageHeader.Children.Add(_sectionTitle);
         Grid.SetColumn(_restore, 1); _pageHeader.Children.Add(_restore);
-        _undo.Click += (_, _) => RestoreHistory(_undoStack, _redoStack);
-        _redo.Click += (_, _) => RestoreHistory(_redoStack, _undoStack);
-        _restore.Click += (_, _) => RestoreSection();
+        _undo.Click += async (_, _) => await Undo();
+        _redo.Click += async (_, _) => await Redo();
+        _restore.Click += async (_, _) => await RestoreSectionAsync();
         _commands.SizeChanged += (_, _) => ArrangeCommands();
         _compactNavigation.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         _compactNavigation.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
@@ -136,17 +136,8 @@ internal sealed partial class ThemeEditorDialog
             HorizontalContentAlignment = HorizontalAlignment.Stretch }, "ApplicationPageBackgroundThemeBrush", new Thickness(12, 16, 12, 12));
         Grid.SetRow(_workspace, 1); body.Children.Add(_workspace);
         _window.SetBody(body);
-        _saveButton = new Button { Content = UiLanguage.Text("ThemeEditor_Save"), Style = (Style)Application.Current.Resources["AccentButtonStyle"] };
-        Name(_saveButton, UiLanguage.Text("ThemeEditor_Save"), "theme.save");
-        _saveButton.Click += async (_, _) => await CommitAsync();
-        _window.InputCommitTarget = _saveButton;
-        var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Right };
-        actions.Children.Add(_saveButton);
-        _footer.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        _footer.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        _footer.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        _window.InputCommitTarget = _search;
         _status.VerticalAlignment = VerticalAlignment.Center; _footer.Children.Add(_status);
-        Grid.SetColumn(actions, 1); _footer.Children.Add(actions);
         _window.Root.Children.Remove(_window.Actions);
         var footerSurface = Surface(_footer, "WorkspaceOutputHeaderBrush"); Grid.SetRow(footerSurface, 1);
         _window.Root.Children.Add(footerSurface);
@@ -207,16 +198,11 @@ internal sealed partial class ThemeEditorDialog
         _navigation.OpenPaneLength = mode == 2 ? 164 : 150;
         _workspace.Children.Clear(); _workspace.ColumnDefinitions.Clear(); _workspace.RowDefinitions.Clear();
         _previewLayout.ColumnDefinitions.Clear();
-        _footer.RowDefinitions.Clear(); _footer.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        var actions = (FrameworkElement)_footer.Children[1];
-        Grid.SetRow(actions, 0); Grid.SetColumn(actions, 1); Grid.SetColumnSpan(actions, 1);
         _compactNavigation.Visibility = mode == 0 ? Visibility.Visible : Visibility.Collapsed;
         _navigationArea.Children.Remove(_search); _compactNavigation.Children.Remove(_search);
         if (mode == 0)
         {
             _search.Margin = new Thickness(0, 0, 0, 6); _compactNavigation.Children.Add(_search);
-            _footer.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-            Grid.SetRow(actions, 1); Grid.SetColumn(actions, 0); Grid.SetColumnSpan(actions, 2);
         }
         else { _search.Margin = new Thickness(12, 14, 12, 4); _navigationArea.Children.Add(_search); }
         _workspace.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
@@ -250,7 +236,7 @@ internal sealed partial class ThemeEditorDialog
     }
     private void RebuildNavigation()
     {
-        _building = true;
+        _building = _buildingNavigation = true;
         try
         {
             _navigation.MenuItems.Clear(); _navItems.Clear(); _navSections.Clear(); _pageChoice.Items.Clear();
@@ -258,7 +244,7 @@ internal sealed partial class ThemeEditorDialog
             sections.AddRange(SectionNames.Keys.Where(key => key != "__basic__" && _working[key] is not null));
             sections.AddRange(_working.Where(pair => pair.Value is JsonObject && !SectionNames.ContainsKey(pair.Key)).Select(pair => pair.Key));
             sections = sections.Where(key => _search.Text.Trim().Length == 0 || SectionMatches(key)).ToList();
-            if (!sections.Contains(_section) && sections.Count > 0) _section = sections[0];
+            if (!IsEmbedded && !sections.Contains(_section) && sections.Count > 0) _section = sections[0];
             foreach (var key in sections)
                 _pageChoice.Items.Add(new ComboBoxItem { Content = SectionLabel(key), Tag = key });
             if (sections.Contains("__basic__")) _navigation.MenuItems.Add(NavItem("__basic__"));
@@ -282,40 +268,39 @@ internal sealed partial class ThemeEditorDialog
                 _navigation.MenuItems.Add(group);
             }
             if (sections.Count == 0) _navigation.MenuItems.Add(new NavigationViewItem { Content = UiLanguage.Text("ThemeEditorDialog_Layout_RebuildNavigation_9CB6C68C5F"), IsEnabled = false });
-            UpdateNavigationSelection();
+            if (!_objectStyle) UpdateNavigationSelection();
             if (IsEmbedded) UpdateNavigationDirtyMarks();
         }
-        finally { _building = false; }
+        finally { _building = _buildingNavigation = false; }
     }
     private NavigationViewItem NavItem(string key)
     {
         var item = new NavigationViewItem { Content = SectionLabel(key), Tag = key, Icon = SectionIcon(key) };
         Name(item, SectionLabel(key), "theme.nav." + key);
-        if (IsEmbedded && key == "roads" && _working["roads"] is JsonObject roads)
+        if (key is "roads" or "buildings" or "railway" or "labels")
         {
             item.FontWeight = Microsoft.UI.Text.FontWeights.SemiBold;
-            var searching = _search.Text.Trim().Length > 0;
-            item.IsExpanded = _section == "roads" || searching;
-            foreach (var (level, title) in RoadLevels)
+            var query = _search.Text.Trim();
+            item.IsExpanded = _section == key || query.Length > 0 || _expanded.GetValueOrDefault("nav." + key);
+            item.RegisterPropertyChangedCallback(NavigationViewItem.IsExpandedProperty, (_, _) =>
+            { if (!_building) _expanded["nav." + key] = item.IsExpanded; });
+            void Child(string path, string title)
             {
-                if (roads[level] is not JsonObject road || (searching && !Matches(road, ["roads", level]))) continue;
-                var child = new NavigationViewItem { Content = title, Tag = new StyleFocus("roads", level), Icon = RibbonIcons.Create("layer.road"), FontSize = 13 };
-                Name(child, title, "theme.nav.roads." + level);
-                item.MenuItems.Add(child); _navItems["roads." + level] = child;
+                var icon = key == "buildings" ? BuildingCategoryIcons.Create(path[(path.LastIndexOf('.') + 1)..]) : SectionIcon(key);
+                var child = new NavigationViewItem { Content = title, Tag = path, Icon = icon, FontSize = 13 };
+                Name(child, title, "theme.nav." + path);
+                item.MenuItems.Add(child); _navItems[path] = child;
             }
-            var all = new NavigationViewItem { Content = UiLanguage.Text("ThemeEditor_AllRoads"), Tag = new StyleFocus("roads"), Icon = RibbonIcons.Create("view.context.advanced"), FontSize = 13 };
-            Name(all, UiLanguage.Text("ThemeEditor_AllRoads"), "theme.nav.roads.all");
-            if (!searching || roads.Any(pair => !RoadLevels.Any(level => level.Key == pair.Key) &&
-                pair.Value is { } value && Matches(value, ["roads", pair.Key])))
+            foreach (var category in Categories.EnumerateObject().Where(g => g.Name.StartsWith(key + ".")))
             {
-                item.MenuItems.Add(all); _navItems["roads.all"] = all;
+                var title = category.Value.GetProperty("label").GetString()!;
+                if (query.Length > 0 && !title.Contains(query, StringComparison.OrdinalIgnoreCase) &&
+                    !category.Value.GetProperty("fields").EnumerateObject().Any(f =>
+                        f.Value.GetProperty("path").GetString()!.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                        f.Value.GetProperty("label").GetString()!.Contains(query, StringComparison.OrdinalIgnoreCase))) continue;
+                Child(category.Name, title);
             }
-            if (_section == "roads" && !_navItems.ContainsKey("roads." + (_roadLevel ?? "all")) &&
-                item.MenuItems.OfType<NavigationViewItem>().FirstOrDefault()?.Tag is StyleFocus match)
-            {
-                _roadLevel = match.RoadLevel;
-                if (_roadLevel is not null) _selectedRoad = _roadLevel;
-            }
+            if (IsEmbedded && key == "roads") Child("roads.all", UiLanguage.Text("ThemeEditor_AllRoads"));
         }
         _navItems[key] = item; return item;
     }
@@ -338,8 +323,8 @@ internal sealed partial class ThemeEditorDialog
         var building = _building;
         _building = true;
         if (_navSections.TryGetValue(_section, out var group)) group.IsExpanded = true;
-        var key = IsEmbedded && _section == "roads" ? "roads." + (_roadLevel ?? "all") : _section;
-        if (IsEmbedded && _section == "roads" && _navItems.TryGetValue("roads", out var roads)) roads.IsExpanded = true;
+        var key = _focusPath ?? (_section == "labels" ? CurrentStylePath : IsEmbedded && _section == "roads" ? "roads.all" : _section);
+        if (_focusPath is not null && _navItems.TryGetValue(_section, out var parent)) parent.IsExpanded = true;
         _navigation.SelectedItem = _navItems.GetValueOrDefault(key) ?? _navItems.GetValueOrDefault(_section);
         _pageChoice.SelectedItem = _pageChoice.Items.OfType<ComboBoxItem>().FirstOrDefault(item => (string)item.Tag == _section);
         _building = building;

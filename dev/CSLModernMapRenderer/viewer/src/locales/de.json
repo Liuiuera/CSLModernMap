@@ -256,5 +256,7 @@
   "controls_district_text": "Bezirksnamen",
   "controls_rotateCounterclockwise": "90° gegen den Uhrzeigersinn",
   "controls_rotateClockwise": "90° im Uhrzeigersinn",
-  "preview_quality_restored": "Einige Einstellungen der Vorschauqualität waren ungültig und wurden auf gültige Werte zurückgesetzt. Andere Einstellungen wurden beibehalten."
+  "preview_quality_restored": "Einige Einstellungen der Vorschauqualität waren ungültig und wurden auf gültige Werte zurückgesetzt. Andere Einstellungen wurden beibehalten.",
+  "objectCard_edit": "Bearbeiten",
+  "objectCard_route": "Route"
 }

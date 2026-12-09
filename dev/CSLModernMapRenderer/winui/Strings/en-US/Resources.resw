@@ -3428,7 +3428,7 @@ Shaoyao Shaoxian Cao Codex</value>
     <comment>ThemeEditorDialog.Fields.cs:82</comment>
   </data>
   <data name="ThemeEditorDialog_Fields_PageDescription_7245F659EA" xml:space="preserve">
-    <value>Saving preset edits creates a personal theme; saving a personal theme updates it. Export saves a separate YAML file.</value>
+    <value>Theme edits are saved automatically. Editing a built-in preset creates a personal theme. You can export the current theme as YAML.</value>
     <comment>ThemeEditorDialog.Fields.cs:85</comment>
   </data>
   <data name="ThemeEditorDialog_Fields_PageDescription_8714276423" xml:space="preserve">
@@ -4456,7 +4456,9 @@ Do you want to save your current changes?</value></data>
   <data name="Ribbon_IntroLater" xml:space="preserve"><value>Not now</value></data>
   <data name="RmpEditor_showNames" xml:space="preserve"><value>Show station names</value></data>
   <data name="RmpEditor_showDefaultNames" xml:space="preserve"><value>Show default station names</value></data>
-  <data name="BuildingCategory_Help" xml:space="preserve"><value>These settings apply when Category colors is selected. Enable Override color to set a color for all buildings in the category, or disable it to use automatic POI colors.</value></data>
+  <data name="BuildingCategory_Help" xml:space="preserve"><value>Choose Custom category coloring, then turn on Set category color for each category you want to customize.</value></data>
+  <data name="BuildingCategory_Basis" xml:space="preserve"><value>Categories come from the assets and service types exported by the game. Linked sub-buildings inherit the main building’s category.</value></data>
+  <data name="BuildingCategory_Priority" xml:space="preserve"><value>Color priority: custom color → automatic POI color → fallback color.</value></data>
   <data name="Poi_ShowDecorative" xml:space="preserve"><value>Show decorative POIs</value></data>
   <data name="Poi_ShowDecorativeHint" xml:space="preserve"><value>Show icons and names for listed decorations. Buildings and map features remain visible.</value></data>
   <data name="MetroSettings_Reset" xml:space="preserve"><value>Restore defaults</value></data>
@@ -4849,4 +4851,32 @@ Do you want to save your current changes?</value></data>
   <data name="TransitSettings_WriteRecovered" xml:space="preserve">
     <value>Some transit settings could not be submitted. The active settings have been restored.</value>
   </data>
+  <data name="InspectorObjectHeading.Text" xml:space="preserve"><value>Selected object</value></data>
+  <data name="Inspector_Category" xml:space="preserve"><value>Objects of this type</value></data>
+  <data name="Inspector_NoObject" xml:space="preserve"><value>No object selected</value></data>
+  <data name="Inspector_NoCategory" xml:space="preserve"><value>No category selected</value></data>
+  <data name="Inspector_PersonalTheme" xml:space="preserve"><value>Personal theme</value></data>
+  <data name="Inspector_CityDraft" xml:space="preserve"><value>City draft</value></data>
+  <data name="Inspector_TransitDraft" xml:space="preserve"><value>Transit draft</value></data>
+  <data name="BuildingInspector_CategoryStyle" xml:space="preserve"><value>Current category · {0}</value></data>
+  <data name="BuildingInspector_GlobalStyle" xml:space="preserve"><value>Building style (global)</value></data>
+  <data name="InspectorEmptyHint.Text" xml:space="preserve"><value>Select a building, road, or stop on the map.</value></data>
+  <data name="InspectorOpenThemeLabel.Text" xml:space="preserve"><value>Open theme editor…</value></data>
+  <data name="BuildingInspector_Outline" xml:space="preserve"><value>Building outline (global)</value></data>
+  <data name="BuildingInspector_More" xml:space="preserve"><value>More building settings…</value></data>
+  <data name="ObjectInspector_Style" xml:space="preserve"><value>{0} style</value></data>
+  <data name="ObjectInspector_TrackStyle" xml:space="preserve"><value>{0} track style</value></data>
+  <data name="ObjectInspector_LineStyle" xml:space="preserve"><value>{0} line style</value></data>
+  <data name="ObjectInspector_StationStyle" xml:space="preserve"><value>Transit station style</value></data>
+  <data name="ObjectInspector_MoreRoad" xml:space="preserve"><value>More road settings…</value></data>
+  <data name="ObjectInspector_MoreTrack" xml:space="preserve"><value>More track settings…</value></data>
+  <data name="ObjectInspector_MoreLine" xml:space="preserve"><value>More line settings…</value></data>
+  <data name="ObjectInspector_MoreStation" xml:space="preserve"><value>More station settings…</value></data>
+  <data name="ObjectInspector_MorePoi" xml:space="preserve"><value>More place settings…</value></data>
+  <data name="ObjectInspector_MoreWater" xml:space="preserve"><value>More water settings…</value></data>
+  <data name="ObjectInspector_MoreDistrict" xml:space="preserve"><value>More district settings…</value></data>
+  <data name="ObjectInspector_MoreZone" xml:space="preserve"><value>More functional area settings…</value></data>
+  <data name="ObjectInspector_LineFallbackColor" xml:space="preserve"><value>Fallback line color</value></data>
+  <data name="ObjectInspector_Area" xml:space="preserve"><value>Area</value></data>
+  <data name="ObjectInspector_Shoreline" xml:space="preserve"><value>Shoreline length</value></data>
 </root>

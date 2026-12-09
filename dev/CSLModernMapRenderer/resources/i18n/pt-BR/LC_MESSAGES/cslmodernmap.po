@@ -4771,7 +4771,7 @@ msgid "ui.object_inspector.describe.198dd9da2d"
 msgstr "Permitir nomes"
 
 msgid "ui.object_inspector.describe.1a1ef51c8d"
-msgstr "Uso / categoria da instalação"
+msgstr "Cor automática do POI"
 
 msgid "ui.object_inspector.describe.1c786295e3"
 msgstr ""
@@ -4839,7 +4839,7 @@ msgid "ui.object_inspector.describe.4d99c976be"
 msgstr "Disponível"
 
 msgid "ui.object_inspector.describe.4ff1d894c3"
-msgstr "Cor do uso atual"
+msgstr "Preenchimento atual do edifício"
 
 msgid "ui.object_inspector.describe.54f5431ad3"
 msgstr "Cor de preenchimento"
@@ -5790,31 +5790,34 @@ msgid "building.category.unclassified"
 msgstr "Não classificado"
 
 msgid "building.category.label"
-msgstr "Categoria de uso do edifício"
+msgstr "Categoria de cor do edifício"
+
+msgid "building.category.selected"
+msgstr "Categoria do objeto selecionado"
 
 msgid "building.category.table"
-msgstr "Cores dos edifícios por categoria"
+msgstr "Cores personalizadas de edifícios por categoria"
 
 msgid "building.category.enabled"
-msgstr "Substituir cor"
+msgstr "Definir cor da categoria"
 
 msgid "building.category.color"
-msgstr "Cor de preenchimento da categoria"
+msgstr "Cor personalizada"
 
 msgid "building.category.scope"
-msgstr "Aplica-se a todos os edifícios de “{category}”."
+msgstr "Quando ativado, todos os edifícios da categoria “{category}” usam a cor personalizada abaixo."
 
 msgid "building.category.fallback"
-msgstr "Cor padrão dos edifícios (sem cor de POI)"
+msgstr "Cor de reserva"
 
 msgid "building.category.unknown_notice"
 msgstr "A exportação não identifica o uso dos edifícios. As alterações aqui afetam todos os edifícios não classificados."
 
 msgid "style.building.color_mode.value.category"
-msgstr "Cores por categoria"
+msgstr "Cores personalizadas por categoria"
 
 msgid "gui.style_editor.value.category"
-msgstr "Cores por categoria"
+msgstr "Cores personalizadas por categoria"
 
 msgid "building.category.fallback_scope"
 msgstr "Usada quando não há cor de POI nem cor definida para a categoria."
@@ -5890,3 +5893,6 @@ msgstr "Configurações de locais inválidas foram restauradas para os padrões:
 
 msgid "gui.poi.settings_future"
 msgstr "As configurações de locais são de uma versão mais recente. Os padrões e as alterações valem apenas nesta sessão; as configurações originais são preservadas."
+
+msgid "gui.artwork.preferences_not_saved"
+msgstr "Você pode continuar editando, mas estas preferências do editor não puderam ser salvas. As configurações anteriores podem voltar na próxima abertura."

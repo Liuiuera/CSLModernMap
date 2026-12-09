@@ -526,6 +526,12 @@ export class NavigationControl {
   choosePlace(side: 'origin' | 'destination', position: XYZ, place: Endpoint['place']): void {
     this.begin(side); void this.choose(position, place, true);
   }
+  setDestination(location: maplibregl.LngLat, place: Endpoint['place']): void {
+    this.begin('destination');
+    this.onNavigationOpened();
+    void this.choose([location.lat * 111195, 0, -location.lng * 111195], place);
+  }
+
   setImmersive(immersive: boolean): void { this.immersive = immersive; }
 
   private translate(): void {

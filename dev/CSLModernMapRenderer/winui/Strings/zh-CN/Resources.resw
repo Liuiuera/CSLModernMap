@@ -3428,7 +3428,7 @@ Esc  取消当前任务</value>
     <comment>ThemeEditorDialog.Fields.cs:82</comment>
   </data>
   <data name="ThemeEditorDialog_Fields_PageDescription_7245F659EA" xml:space="preserve">
-    <value>保存预设的修改会创建个人主题；保存个人主题会更新原主题。导出可另存为 YAML 文件。</value>
+    <value>主题修改会自动保存。首次修改内置预设时，会创建个人主题。可以将当前主题导出为 YAML 文件。</value>
     <comment>ThemeEditorDialog.Fields.cs:85</comment>
   </data>
   <data name="ThemeEditorDialog_Fields_PageDescription_8714276423" xml:space="preserve">
@@ -4456,7 +4456,9 @@ Esc  取消当前任务</value>
   <data name="Ribbon_IntroLater" xml:space="preserve"><value>暂不</value></data>
   <data name="RmpEditor_showNames" xml:space="preserve"><value>显示站名</value></data>
   <data name="RmpEditor_showDefaultNames" xml:space="preserve"><value>显示默认站名</value></data>
-  <data name="BuildingCategory_Help" xml:space="preserve"><value>选择“分类上色”后生效。开启“指定颜色”可统一设置该类别建筑的颜色；关闭后恢复自动 POI 取色。</value></data>
+  <data name="BuildingCategory_Help" xml:space="preserve"><value>选择“分类自定义上色”，再为要改色的类别开启“指定建筑类别上色”。</value></data>
+  <data name="BuildingCategory_Basis" xml:space="preserve"><value>建筑类别依据游戏导出的原始资产和服务用途判定。已关联的子建筑沿用主建筑类别。</value></data>
+  <data name="BuildingCategory_Priority" xml:space="preserve"><value>上色顺序：自定义颜色 → POI 自动取色 → 备用颜色。</value></data>
   <data name="Poi_ShowDecorative" xml:space="preserve"><value>显示装饰物 POI</value></data>
   <data name="Poi_ShowDecorativeHint" xml:space="preserve"><value>控制已收录装饰物的图标与名称，保留建筑和地物。</value></data>
   <data name="MetroSettings_Reset" xml:space="preserve"><value>恢复默认</value></data>
@@ -4849,4 +4851,32 @@ Esc  取消当前任务</value>
   <data name="TransitSettings_WriteRecovered" xml:space="preserve">
     <value>部分公共交通设置未能提交，已恢复实际生效的设置。</value>
   </data>
+  <data name="InspectorObjectHeading.Text" xml:space="preserve"><value>当前选中对象</value></data>
+  <data name="Inspector_Category" xml:space="preserve"><value>此类对象</value></data>
+  <data name="Inspector_NoObject" xml:space="preserve"><value>尚未选择对象</value></data>
+  <data name="Inspector_NoCategory" xml:space="preserve"><value>尚未选择分类</value></data>
+  <data name="Inspector_PersonalTheme" xml:space="preserve"><value>个人主题</value></data>
+  <data name="Inspector_CityDraft" xml:space="preserve"><value>城市草稿</value></data>
+  <data name="Inspector_TransitDraft" xml:space="preserve"><value>交通草稿</value></data>
+  <data name="BuildingInspector_CategoryStyle" xml:space="preserve"><value>当前分类 · {0}</value></data>
+  <data name="BuildingInspector_GlobalStyle" xml:space="preserve"><value>建筑样式（全局）</value></data>
+  <data name="InspectorEmptyHint.Text" xml:space="preserve"><value>在地图上点选建筑、道路或站点等对象。</value></data>
+  <data name="InspectorOpenThemeLabel.Text" xml:space="preserve"><value>打开主题编辑器…</value></data>
+  <data name="BuildingInspector_Outline" xml:space="preserve"><value>建筑轮廓</value></data>
+  <data name="BuildingInspector_More" xml:space="preserve"><value>更多建筑设置…</value></data>
+  <data name="ObjectInspector_Style" xml:space="preserve"><value>{0}样式</value></data>
+  <data name="ObjectInspector_TrackStyle" xml:space="preserve"><value>{0}轨道样式</value></data>
+  <data name="ObjectInspector_LineStyle" xml:space="preserve"><value>{0}线路样式</value></data>
+  <data name="ObjectInspector_StationStyle" xml:space="preserve"><value>公交站点样式</value></data>
+  <data name="ObjectInspector_MoreRoad" xml:space="preserve"><value>更多道路设置…</value></data>
+  <data name="ObjectInspector_MoreTrack" xml:space="preserve"><value>更多轨道设置…</value></data>
+  <data name="ObjectInspector_MoreLine" xml:space="preserve"><value>更多线路设置…</value></data>
+  <data name="ObjectInspector_MoreStation" xml:space="preserve"><value>更多站点设置…</value></data>
+  <data name="ObjectInspector_MorePoi" xml:space="preserve"><value>更多兴趣点设置…</value></data>
+  <data name="ObjectInspector_MoreWater" xml:space="preserve"><value>更多水体设置…</value></data>
+  <data name="ObjectInspector_MoreDistrict" xml:space="preserve"><value>更多行政区设置…</value></data>
+  <data name="ObjectInspector_MoreZone" xml:space="preserve"><value>更多功能区设置…</value></data>
+  <data name="ObjectInspector_LineFallbackColor" xml:space="preserve"><value>线路备用颜色</value></data>
+  <data name="ObjectInspector_Area" xml:space="preserve"><value>面积</value></data>
+  <data name="ObjectInspector_Shoreline" xml:space="preserve"><value>岸线长度</value></data>
 </root>

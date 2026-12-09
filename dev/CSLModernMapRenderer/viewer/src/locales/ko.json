@@ -256,5 +256,7 @@
   "controls_district_text": "구역 이름",
   "controls_rotateCounterclockwise": "반시계 방향 90°",
   "controls_rotateClockwise": "시계 방향 90°",
-  "preview_quality_restored": "일부 미리 보기 품질 설정이 잘못되어 유효한 값으로 복원했습니다. 다른 설정은 유지됩니다."
+  "preview_quality_restored": "일부 미리 보기 품질 설정이 잘못되어 유효한 값으로 복원했습니다. 다른 설정은 유지됩니다.",
+  "objectCard_edit": "편집",
+  "objectCard_route": "경로"
 }

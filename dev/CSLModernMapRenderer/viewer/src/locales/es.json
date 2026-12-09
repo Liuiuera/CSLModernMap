@@ -256,5 +256,7 @@
   "controls_district_text": "Nombres de distritos",
   "controls_rotateCounterclockwise": "90° en sentido antihorario",
   "controls_rotateClockwise": "90° en sentido horario",
-  "preview_quality_restored": "Algunos ajustes de calidad de vista previa no eran válidos y se restauraron a valores válidos. Se conservaron los demás ajustes."
+  "preview_quality_restored": "Algunos ajustes de calidad de vista previa no eran válidos y se restauraron a valores válidos. Se conservaron los demás ajustes.",
+  "objectCard_edit": "Editar",
+  "objectCard_route": "Ruta"
 }

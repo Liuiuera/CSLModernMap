@@ -256,5 +256,7 @@
   "controls_district_text": "区划文字",
   "controls_rotateCounterclockwise": "逆时针 90°",
   "controls_rotateClockwise": "顺时针 90°",
-  "preview_quality_restored": "部分预览质量参数无效，已恢复为有效值，其他设置已保留。"
+  "preview_quality_restored": "部分预览质量参数无效，已恢复为有效值，其他设置已保留。",
+  "objectCard_edit": "编辑",
+  "objectCard_route": "路线"
 }

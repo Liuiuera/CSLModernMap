@@ -4804,7 +4804,7 @@ msgid "ui.object_inspector.describe.198dd9da2d"
 msgstr "Se puede mostrar el nombre"
 
 msgid "ui.object_inspector.describe.1a1ef51c8d"
-msgstr "Por uso / categoría de instalación"
+msgstr "Color automático del POI"
 
 msgid "ui.object_inspector.describe.1c786295e3"
 msgstr ""
@@ -4872,7 +4872,7 @@ msgid "ui.object_inspector.describe.4d99c976be"
 msgstr "Disponible"
 
 msgid "ui.object_inspector.describe.4ff1d894c3"
-msgstr "Color de uso actual"
+msgstr "Relleno actual del edificio"
 
 msgid "ui.object_inspector.describe.54f5431ad3"
 msgstr "Color de relleno"
@@ -5823,31 +5823,34 @@ msgid "building.category.unclassified"
 msgstr "Sin clasificar"
 
 msgid "building.category.label"
-msgstr "Categoría de uso del edificio"
+msgstr "Categoría de color del edificio"
+
+msgid "building.category.selected"
+msgstr "Categoría del objeto seleccionado"
 
 msgid "building.category.table"
-msgstr "Colores por categoría de edificios"
+msgstr "Colores personalizados de edificios por categoría"
 
 msgid "building.category.enabled"
-msgstr "Reemplazar color"
+msgstr "Asignar color a la categoría"
 
 msgid "building.category.color"
-msgstr "Color de relleno de la categoría"
+msgstr "Color personalizado"
 
 msgid "building.category.scope"
-msgstr "Se aplica a todos los edificios de «{category}»."
+msgstr "Al activarlo, todos los edificios de la categoría «{category}» usan el color personalizado de abajo."
 
 msgid "building.category.fallback"
-msgstr "Color predeterminado del edificio (sin color de POI)"
+msgstr "Color de reserva"
 
 msgid "building.category.unknown_notice"
 msgstr "La exportación no identifica el uso de los edificios. Estos cambios afectan a todos los edificios sin clasificar."
 
 msgid "style.building.color_mode.value.category"
-msgstr "Colores por categoría"
+msgstr "Colores personalizados por categoría"
 
 msgid "gui.style_editor.value.category"
-msgstr "Colores por categoría"
+msgstr "Colores personalizados por categoría"
 
 msgid "building.category.fallback_scope"
 msgstr "Se usa cuando no hay un color de POI ni un color asignado a la categoría."
@@ -5923,3 +5926,6 @@ msgstr "Se restauraron los valores predeterminados de los ajustes de lugares no 
 
 msgid "gui.poi.settings_future"
 msgstr "Los ajustes de lugares son de una versión más reciente. Se usan valores predeterminados y cambios solo para esta sesión; los ajustes originales se conservan."
+
+msgid "gui.artwork.preferences_not_saved"
+msgstr "Puede seguir editando, pero no se pudieron guardar estas preferencias del editor. La próxima vez podrían volver los ajustes anteriores."

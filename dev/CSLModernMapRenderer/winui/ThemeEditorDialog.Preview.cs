@@ -17,20 +17,14 @@ internal sealed partial class ThemeEditorDialog
         _samplePanel.Children.Clear(); _textSideSample = null;
         if (_section == "roads" && (!IsEmbedded || _roadLevel is not null) && _working["roads"] is JsonObject roads)
         {
-            if (roads[_selectedRoad] is not JsonObject) _selectedRoad = RoadLevels.FirstOrDefault(level => roads[level.Key] is JsonObject).Key ?? "highway";
+            if (!Categories.TryGetProperty("roads." + _selectedRoad, out _)) _selectedRoad = "highway";
             var line = new Border { HorizontalAlignment = HorizontalAlignment.Stretch, Margin = new Thickness(10, 12, 10, 8) };
             var caption = new TextBlock { FontSize = 12, TextWrapping = TextWrapping.Wrap };
             _samplePanel.Children.Add(line); _samplePanel.Children.Add(caption);
             _sampleUpdates.Add(() =>
             {
-                if (_working["roads"]?[_selectedRoad] is not JsonObject cfg) return;
-                line.Opacity = Numeric(_working["roads"]!["opacity"]!);
-                if (cfg["fill"] is { } fill) line.Background = BrushFor(fill.GetValue<string>());
-                if (cfg["border"] is { } border) line.BorderBrush = BrushFor(border.GetValue<string>());
-                var borderWidth = Numeric(cfg["border_width"]!) * _elementScale;
-                line.BorderThickness = new Thickness(borderWidth / 2);
-                line.Height = Numeric(cfg["line_width"]!) * _elementScale + borderWidth;
-                caption.Text = UiLanguage.Format("Pixel_Actual", (Numeric(cfg["line_width"]!) * _elementScale).ToString("F2"));
+                var width = UpdateRoadSample(_selectedRoad, line);
+                caption.Text = UiLanguage.Format("Pixel_Actual", width.ToString("F2"));
             });
         }
         else if (_section == "terrain" && _working["terrain"]?["elevation_colors"] is JsonArray)
@@ -104,7 +98,8 @@ internal sealed partial class ThemeEditorDialog
                 if (!FlushInputs()) { _previewStatus.Text = UiLanguage.Text("ThemeEditorDialog_Preview_PreviewAfterDelayAsync_E04BCC3467"); UpdateStatus(); return; }
             }
             finally { _flushingPreviewInputs = false; }
-            if (IsEmbedded) { await PublishEmbeddedPreviewAsync(token); return; }
+            if (!await PersistThemeAsync() || token.IsCancellationRequested || _invalidated) return;
+            if (IsEmbedded) { _previewStatus.Text = ""; UpdateStatus(); return; }
             var requestId = _previewRequestId = Guid.NewGuid().ToString("N");
             var scene = _metadata.GetProperty("scenes").TryGetProperty(_section, out var mapped) ? mapped.GetString() : "overall";
             var data = JsonNode.Parse(Snapshot());

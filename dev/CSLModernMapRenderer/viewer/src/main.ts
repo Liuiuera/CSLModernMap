@@ -12,6 +12,7 @@ import { AreaSurfaceLayer } from './area-surface-layer';
 import { NavigationControl, ROUTE_STOP_LAYER } from './routing/ui';
 import { Preview3D, BUILDINGS_3D, CAMERA_TRANSITION_MS } from './preview-3d';
 import { PreviewControls } from './preview-controls';
+import { showObjectCard } from './object-card';
 import type {SearchFeature} from './preview-search';
 import {ArtworkView, type ArtworkDelivery, type ArtworkTool, type ArtworkObserveAction, type ArtworkPick} from './artwork-view';
 import { trafficColor as trafficColorExpression } from './traffic-paint';
@@ -77,7 +78,7 @@ type SceneManifest = { performanceDiagnostics?: boolean; schemaVersion: number; 
     builtArea?: SurfaceDistanceSpec & { url: string; color?: string; bufferMeters?: number; edgeMeters?: number };
   };
   layers: Record<string, boolean>; renderStack?: string[]; theme: FullTheme };
-type PreviewCommand = { type: string; sceneId?: string; revision?: number; manifestUrl?: string; preserveArtwork?: boolean;
+type PreviewCommand = { type: string; inspectorSession?: number; sceneId?: string; revision?: number; manifestUrl?: string; preserveArtwork?: boolean;
   artwork?: ArtworkDelivery; documentEpoch?: number; artworkRevision?: number;
   observation?: {scale?: number; x?: number; y?: number};
   tool?: ArtworkTool; action?: ArtworkObserveAction;
@@ -174,7 +175,7 @@ let previewQuality = EMBEDDED ? htmlPreviewQuality(window.__CSL_SCENE__!.manifes
       DEFAULT_PREVIEW_QUALITY, fields => { initialQualityRecovery = fields; });
 const groups: Record<string, string[]> = {
   satellite: ['satellite'], terrain: ['terrain', 'forest'], built_area: ['built-area', 'built-area-surface'], poi_area: ['poi-area'], land_use: ['land-use'],
-  water: ['water-fill', 'water-shore'], building: ['buildings'],
+  water: ['water-fill', 'water-shore'], building: ['buildings', 'buildings-outline'],
   road: [], railway: [
       'railway-base', 'railway-dash-metro', 'railway-dash-tram',
       'railway-dash-cablecar', 'railway-dash-monorail', 'railway-dash-train',
@@ -188,7 +189,7 @@ const groups: Record<string, string[]> = {
 const renderGroups: Record<string, string[]> = {
   satellite: ['satellite'], terrain: ['terrain', 'forest'], built_area: ['built-area', 'built-area-surface'],
   poi_area: ['poi-area'], land_use: ['land-use'],
-  water: ['water-fill', 'water-shore'], building: ['buildings'],
+  water: ['water-fill', 'water-shore'], building: ['buildings', 'buildings-outline'],
   road: [],
   railway: ['railway-base', 'railway-dash-metro', 'railway-dash-tram',
     'railway-dash-cablecar', 'railway-dash-monorail', 'railway-dash-train',
@@ -249,6 +250,7 @@ const areaSurfaces: Partial<Record<keyof typeof areaSources, AreaSurfaceLayer>> 
 function usesAreaSurfaces(manifest: SceneManifest | null): boolean {
   return !EMBEDDED && !QUALITY_SAMPLE && manifest?.areaSurfaces === true;
 }
+let objectCard: maplibregl.Popup | undefined;
 let inspectorSelectionId = '';
 let inspectorSelectedFeature: any | null = null;
 const watermark = document.createElement('div');
@@ -1143,7 +1145,9 @@ function addDomains(): void {
   }
   add({ id: 'buildings', type: 'fill', source: 'buildings', paint: {
     'fill-color': buildingColor(),
-    'fill-outline-color': building.border ?? '#B9B2A5' } });
+    'fill-outline-color': 'rgba(0,0,0,0)' } });
+  add({ id: 'buildings-outline', type: 'line', source: 'buildings', layout: { 'line-join': 'round' },
+    paint: { 'line-color': building.border ?? '#B9B2A5', 'line-width': building.width ?? 1 } });
   add({ id: 'procedural-objects', type: 'fill', source: 'procedural-objects', paint: {
     'fill-color': token('procedural_objects').fill ?? '#D8D2C6',
     'fill-outline-color': token('procedural_objects').border ?? '#8E877C' } });
@@ -1241,7 +1245,9 @@ function applyBaseColors(previous?: FullTheme): void {
   if (changed('building')) {
     const fill = buildingColor();
     set('buildings', 'fill-color', fill); set('poi-area', 'fill-color', fill);
-    set('buildings', 'fill-outline-color', token('building').border);
+    const building = token('building');
+    set('buildings-outline', 'line-color', building.border ?? '#B9B2A5');
+    set('buildings-outline', 'line-width', building.width ?? 1);
   }
   if (changed('water')) {
     set('water-fill', 'fill-color', token('water').fill); set('water-shore', 'line-color', token('water').border);
@@ -1433,7 +1439,7 @@ function applyContextStyling(): void {
         ? contextOptions.base_district !== false : true);
     set(id, 'fill-opacity', id === 'water-fill' ? painterOrderedOpacity(allowed ? opacity : 0) : allowed ? opacity : 0);
   }
-  for (const id of ['water-shore', 'district-border', 'zone-border',
+  for (const id of ['water-shore', 'district-border', 'zone-border', 'buildings-outline',
     'railway-base', 'railway-dash-metro', 'railway-dash-tram',
     'railway-dash-cablecar', 'railway-dash-monorail', 'railway-dash-train',
     'railway-station', ...groups.traffic]) {
@@ -1502,7 +1508,10 @@ function applyContextStyling(): void {
 }
 function setContextMode(mode: string, options: Record<string, any> = {}): void {
   const nextMode = mode === 'transit' ? 'transit' : 'map';
-  if (nextMode !== contextMode) navigation.simulation.stop();
+  if (nextMode !== contextMode) {
+    navigation.simulation.stop();
+    objectCard?.remove();
+  }
   contextMode = nextMode;
   contextOptions = {...options};
   applyContextStyling();
@@ -1527,6 +1536,7 @@ const selectableObjects: Record<string, { objectType: string; styleLayer: string
   'poi-area': {objectType: 'building', styleLayer: 'building', priority: 60},
   'zone-fill': {objectType: 'zone', styleLayer: 'zone', priority: 50},
   'district-fill': {objectType: 'district', styleLayer: 'district', priority: 40},
+  'water-fill': {objectType: 'water', styleLayer: 'water', priority: 30},
 };
 function navigationPlaceAt(point: {x: number; y: number}): Endpoint['place'] {
   const layers = ['pois', 'transit-pois', 'tv-poi', 'stations', 'tv-station', 'tv-station-interchange', ROUTE_STOP_LAYER,
@@ -1559,7 +1569,8 @@ function navigationPlaceAt(point: {x: number; y: number}): Endpoint['place'] {
 }
 
 function selectableLayerIds(): string[] {
-  return Object.keys(selectableObjects).filter(id => Boolean(map.getLayer(id)));
+  return Object.keys(selectableObjects).filter(id => map.getLayer(id)
+    && (id !== 'water-fill' || contextMode !== 'transit' || contextOptions.base_water !== false));
 }
 function featureAt(point: {x: number; y: number}): any | null {
   const layers = selectableLayerIds();
@@ -1576,14 +1587,14 @@ function featureAt(point: {x: number; y: number}): any | null {
     (selectableObjects[b.layer.id]?.priority ?? 0)
     - (selectableObjects[a.layer.id]?.priority ?? 0)
     || Number(b.properties?.rank ?? 0)-Number(a.properties?.rank ?? 0))[0] ?? null;
-  if (picked || !areaKinds.some(kind => areaSurfaces[kind]?.visible)) return picked;
+  if ((picked && picked.layer.id !== 'water-fill') || !areaKinds.some(kind => areaSurfaces[kind]?.visible)) return picked;
   const ring = [[left, top], [right, top], [right, bottom], [left, bottom], [left, top]]
     .map(([x, y]) => map.unproject([x, y]).toArray());
   for (const kind of ['zone', 'district'] as const) {
     const feature = areaSurfaces[kind]?.pick([ring]);
     if (feature) return {...feature, source: areaSources[kind], layer: {id: `${kind}-fill`}};
   }
-  return null;
+  return picked;
 }
 function setInspectorHighlight(feature: any | null): void {
   setFeatureHighlight('inspector-selection', feature);
@@ -1599,12 +1610,14 @@ function setFeatureHighlight(sourceId: string, feature: any | null): void {
   }]} : {type: 'FeatureCollection', features: []};
   source.setData(data as any);
 }
-function clearInspectorSelection(report = true): void {
+let inspectorSession = 0;
+function clearInspectorSelection(report = true, artwork?: ArtworkPick): void {
+  objectCard?.remove();
   if (!inspectorSelectionId && !report) return;
   inspectorSelectionId = '';
   inspectorSelectedFeature = null;
   setInspectorHighlight(null);
-  if (report) postEvent('objectSelectionCleared');
+  if (report) postEvent('objectSelectionCleared', {origin: 'user', inspectorSession, ...artwork});
 }
 function restoreInspectorSelection(selection: any): void {
   if (!selection) return;
@@ -1652,21 +1665,23 @@ function locateGeometry(geometry: GeoJSON.Geometry): void {
 }
 function pickObjectAt(point: {x: number; y: number}, artwork?: ArtworkPick): void {
   const feature = featureAt(point);
-  if (feature) inspectFeature(feature, artwork); else clearInspectorSelection();
+  if (feature) inspectFeature(feature, point, artwork); else clearInspectorSelection(true, artwork);
   if (artwork || artworkView.active || navigation.simulation.active) return;
   previewControls.inspectTransit(feature?.properties);
 }
-function inspectFeature(feature: any, artwork?: ArtworkPick): void {
+function inspectFeature(feature: any, point: {x: number; y: number}, artwork?: ArtworkPick): void {
   const descriptor = selectableObjects[feature.layer.id];
   if (!descriptor) return;
   const featureId = String(feature.properties?.featureId ?? feature.id ?? '');
   inspectorSelectionId = featureId;
   const originalSource = feature.source === 'map-pois-displaced' ? sourceData.pois
-    : feature.source === 'transit-view-pois-displaced' ? sourceData.transitViewPois : undefined;
+    : feature.source === 'transit-view-pois-displaced' ? sourceData.transitViewPois
+    : descriptor.objectType === 'water' ? sourceData.water : undefined;
   const original = originalSource?.features.find((item: any) => String(item.properties?.featureId ?? item.id) === featureId) ?? feature;
   inspectorSelectedFeature = original;
   setInspectorHighlight(original);
   postEvent('objectSelected', {
+    inspectorSession,
     objectType: descriptor.objectType,
     styleLayer: descriptor.styleLayer,
     featureId,
@@ -1676,6 +1691,25 @@ function inspectFeature(feature: any, artwork?: ArtworkPick): void {
     properties: {...(feature.properties ?? {})},
     ...artwork,
   });
+  objectCard?.remove();
+  if (EMBEDDED || artwork || artworkView.active) return;
+  const pickedAt = map.unproject([point.x, point.y]);
+  const properties = original.properties ?? {};
+  const typeName = {
+    road: 'controls_road', building: 'controls_building', poi: 'controls_poi',
+    district: 'controls_district', zone: 'controls_zone', transit_station: 'navigation_station',
+    transit_line: 'controls_transit', water: 'controls_water',
+  }[descriptor.objectType] ?? 'controls_poi';
+  const name = String(properties.name || properties.categoryName || '').trim();
+  const kind = i18n.t(typeName);
+  const title = name || kind;
+  const anchor = original.geometry.type === 'Point' ? original.geometry.coordinates : properties.navigationAnchor;
+  const destination = Array.isArray(anchor) ? new maplibregl.LngLat(anchor[0], anchor[1]) : pickedAt;
+  const target = Number(properties.buildingId) > 0 ? {buildingId: String(properties.buildingId)}
+    : properties.roadId != null ? {roadId: String(properties.roadId)} : undefined;
+  objectCard = showObjectCard(map, pickedAt, title, name ? String(properties.categoryName || kind) : '',
+    () => postEvent('editSelectedObject', {featureId, inspectorSession}),
+    navigation.available ? () => navigation.setDestination(destination, {name: title, geometry: original.geometry, target}) : undefined);
 }
 /**
  * 「输出旋转角度」与 MapLibre bearing 的换算。
@@ -2759,7 +2793,7 @@ async function dispatch(command: PreviewCommand): Promise<void> {
   if (command.type !== 'loadScene' && artworkView.active &&
       !['setUiAppearance', 'setLanguage', 'setPreviewQuality', 'showHint', 'setPreviewUiState',
         'applyTheme', 'applyRoadTheme', 'setLayerVisibility', 'setLabelVisibility', 'setRoadVisibility', 'setOutputRotation', 'setContextMode',
-        'beginSelection', 'clearSelection', 'setSelection', 'clearObjectSelection', 'restoreObjectSelection',
+        'beginSelection', 'clearSelection', 'setSelection', 'setInspectorSession', 'clearObjectSelection', 'restoreObjectSelection',
         'locateObject', 'selectCatalogBuilding', 'setBuildingHighlight', 'showMapInteractionGuide'].includes(command.type)) artworkView.leave();
   if (['setZoomPreset', 'fitBounds', 'fitGeoBounds',
     'focusGeoBounds', 'beginSelection', 'locateObject', 'selectCatalogBuilding'].includes(command.type)) navigation.simulation.stop();
@@ -2817,11 +2851,18 @@ async function dispatch(command: PreviewCommand): Promise<void> {
     case 'beginSelection': artworkView.flushViewport(); preview3d.suspendSelection(); selectionMode = true; map.getCanvas().style.cursor = 'crosshair'; document.body.classList.add('selecting'); break;
     case 'clearSelection': clearWorldSelection(); break;
     case 'setSelection': selectedWorldBounds = command.worldBounds ?? null; drawWorldSelection(); break;
-    case 'clearObjectSelection': clearInspectorSelection(); break;
+    case 'setInspectorSession':
+      if (inspectorSession !== command.inspectorSession) objectCard?.remove();
+      inspectorSession = command.inspectorSession!;
+      break;
+    case 'clearObjectSelection': clearInspectorSelection(false); break;
     case 'restoreObjectSelection': restoreInspectorSelection(command.selection); break;
     case 'selectCatalogBuilding':
       restoreInspectorSelection(command.selection);
-      if (command.locate) locateInspectorObject();
+      if (command.locate) {
+        objectCard?.remove();
+        locateInspectorObject();
+      }
       break;
     case 'setBuildingHighlight':
       (map.getSource('building-highlight') as maplibregl.GeoJSONSource | undefined)?.setData(

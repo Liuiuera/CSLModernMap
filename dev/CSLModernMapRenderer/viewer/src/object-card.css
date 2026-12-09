@@ -1,0 +1,69 @@
+.map-object-card {
+  --card-bg: #fff;
+  --card-text: #202b3a;
+  --card-detail: #546275;
+  --card-action: #eaf0f8;
+  --card-route: #145ccd;
+  z-index: 3;
+}
+html[data-ui-appearance="dark"] .map-object-card {
+  --card-bg: #252c37;
+  --card-text: #f1f5fb;
+  --card-detail: #bbc7d9;
+  --card-action: #394456;
+  --card-route: #2864c4;
+}
+.map-object-card .maplibregl-popup-content {
+  min-width: min(185px, calc(100vw - 64px));
+  padding: 14px;
+  border-radius: 14px;
+  background: var(--card-bg);
+  color: var(--card-text);
+  box-shadow: 0 4px 20px #0c18283b;
+}
+.map-object-card[class*="anchor-top"] .maplibregl-popup-tip { border-bottom-color: var(--card-bg); }
+.map-object-card[class*="anchor-bottom"] .maplibregl-popup-tip { border-top-color: var(--card-bg); }
+.map-object-card.maplibregl-popup-anchor-left .maplibregl-popup-tip { border-right-color: var(--card-bg); }
+.map-object-card.maplibregl-popup-anchor-right .maplibregl-popup-tip { border-left-color: var(--card-bg); }
+.map-object-card h2 {
+  margin: 0;
+  padding-inline-end: 23px;
+  font: 650 16px/1.3 system-ui, sans-serif;
+  overflow-wrap: anywhere;
+}
+.map-object-card p {
+  margin: 4px 0 0;
+  color: var(--card-detail);
+  font: 13px/1.35 system-ui, sans-serif;
+}
+.map-object-card button {
+  cursor: pointer;
+  border: 0;
+  background: var(--card-action);
+  color: var(--card-text);
+  font: 600 13px/1.25 system-ui, sans-serif;
+}
+.map-object-card button:hover:not(:disabled) { filter: brightness(.9); }
+.map-object-card button:focus-visible { outline: 2px solid var(--card-route); outline-offset: 2px; }
+.map-object-card .map-object-card-close {
+  position: absolute;
+  top: 8px;
+  inset-inline-end: 8px;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--card-detail);
+  font-size: 20px;
+}
+.map-object-card-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.map-object-card-actions button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 6px 13px;
+  border-radius: 18px;
+}
+.map-object-card-actions button:disabled { opacity: .55; cursor: default; }
+.map-object-card-actions .map-object-card-route { background: var(--card-route); color: #fff; }
