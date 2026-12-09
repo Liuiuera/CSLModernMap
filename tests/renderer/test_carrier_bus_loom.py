@@ -1,10 +1,12 @@
 """公交地理走廊聚类与 LOOM 平行分道的单元测试。"""
+import json
 from types import SimpleNamespace
 
 from csmodernmap._paths import resource_dir
-from csmodernmap.carrier import build_bus_corridors, order_corridors
+from csmodernmap.carrier import build_bus_corridors, bus_corridors, order_corridors
 from csmodernmap.carrier.bus_corridors import BusCorridor
 from csmodernmap.cmm import DocumentSession, GeomKind, MapDocument
+from csmodernmap.preview_scene import PreviewSceneCompiler
 from csmodernmap.style import load_metro_style
 from csmodernmap.transit_context import build_transit_context
 
@@ -20,13 +22,13 @@ def _make_bus_document():
             {"id": 4, "pos": [200, 0, 120]},
         ],
         "networks": [
-            {"id": 10, "kind": "ROAD", "mode": "GROUND", "start_id": 1, "end_id": 2,
+            {"id": 10, "kind": "ROAD", "level": "BRANCH", "mode": "GROUND", "start_id": 1, "end_id": 2,
              "geometry": {"points": [[0, 0, 0], [200, 0, 0]]}},
-            {"id": 11, "kind": "ROAD", "mode": "GROUND", "start_id": 2, "end_id": 3,
+            {"id": 11, "kind": "ROAD", "level": "BRANCH", "mode": "GROUND", "start_id": 2, "end_id": 3,
              "geometry": {"points": [[200, 0, 0], [400, 0, 0]]}},
-            {"id": 12, "kind": "ROAD", "mode": "GROUND", "start_id": 3, "end_id": 4,
+            {"id": 12, "kind": "ROAD", "level": "BRANCH", "mode": "GROUND", "start_id": 3, "end_id": 4,
              "geometry": {"points": [[400, 0, 0], [200, 0, 120]]}},
-            {"id": 13, "kind": "ROAD", "mode": "GROUND", "start_id": 4, "end_id": 1,
+            {"id": 13, "kind": "ROAD", "level": "BRANCH", "mode": "GROUND", "start_id": 4, "end_id": 1,
              "geometry": {"points": [[200, 0, 120], [0, 0, 0]]}},
             {"id": -1, "kind": "STOP_LINE", "transit_for": "Bus", "start_id": 1, "end_id": 2,
              "geometry": {"points": [[0, 0, 0], [200, 0, 0]]}},
@@ -55,6 +57,7 @@ def _make_bus_document():
             {
                 "id": 1001, "line_id": 101, "stop_ids": [1, 2, 3, 2], "is_closed": True,
                 "geometry_kind": "path_chain",
+                "path_segment_ids": [-1, -2, -3, -4],
                 "legs": [
                     {"from_stop_index": 0, "to_stop_index": 1, "path_segment_ids": [-1]},
                     {"from_stop_index": 1, "to_stop_index": 2, "path_segment_ids": [-2]},
@@ -65,6 +68,7 @@ def _make_bus_document():
             {
                 "id": 1002, "line_id": 102, "stop_ids": [1, 2, 3, 4], "is_closed": True,
                 "geometry_kind": "path_chain",
+                "path_segment_ids": [-1, -2, -5, -6],
                 "legs": [
                     {"from_stop_index": 0, "to_stop_index": 1, "path_segment_ids": [-1]},
                     {"from_stop_index": 1, "to_stop_index": 2, "path_segment_ids": [-2]},
@@ -108,3 +112,29 @@ def test_build_bus_corridors_returns_empty_when_no_bus_enabled():
     layout = build_bus_corridors(_make_bus_document(), model)
     assert layout.corridors == []
     assert layout.line_geometries() == {}
+
+
+def test_preview_keeps_original_line_when_a_bus_leg_is_unresolved(modern_style, monkeypatch):
+    session = DocumentSession(_make_bus_document())
+    trace_of = bus_corridors.trace_of
+
+    def trace_with_unresolved_leg(document, refs, kind):
+        if refs == (-5,):
+            raise bus_corridors.Unresolved("gap_in_source_trace")
+        return trace_of(document, refs, kind)
+
+    monkeypatch.setattr(bus_corridors, "trace_of", trace_with_unresolved_leg)
+
+    def preview_lines(composite):
+        modern_style.data["transports"]["transit_view"]["composite_corridors"] = composite
+        bundle = PreviewSceneCompiler.compile_full(session, modern_style, 1)
+        try:
+            data = json.loads((bundle.root / "transit.geojson").read_text(encoding="utf-8"))
+            return {feature["properties"]["lineId"]: feature["geometry"] for feature in data["features"]}
+        finally:
+            bundle.close()
+
+    original = preview_lines(False)
+    composite = preview_lines(True)
+    assert composite[102] == original[102]
+    assert composite[101] != original[101]

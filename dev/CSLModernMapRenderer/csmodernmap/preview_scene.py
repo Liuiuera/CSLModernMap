@@ -1153,7 +1153,7 @@ def preview_source_signatures(style, options):
             options.get("poi_mapping_revision", 0),
             poi_resources,
         ],
-        "transit": ["bus-corridors-v1", transit_selection.to_dict(), options.get("transit_color_mode"),
+        "transit": ["bus-corridors-v2", transit_selection.to_dict(), options.get("transit_color_mode"),
                     (data.get("transports") or {}).get("abstract", False),
                     ((data.get("transports") or {}).get("transit_view") or {}).get("composite_corridors", True),
                     {key: cfg.get("color") for key, cfg in data.get("transports", {}).get("types", {}).items()},
@@ -1720,7 +1720,11 @@ class PreviewSceneCompiler:
             if (not transport_cfg.get("abstract", False)
                     and (transport_cfg.get("transit_view") or {}).get("composite_corridors", True)):
                 from .carrier import build_bus_corridors
-                bus_geometry = build_bus_corridors(session.document, model).line_geometries()
+                layout = build_bus_corridors(session.document, model)
+                bus_geometry = layout.line_geometries()
+                for route in layout.routes:
+                    if any(leg.reason or not leg.path for leg in route.legs):
+                        bus_geometry.pop(route.line_id, None)
             raw_by_id = model.source_lines
             stops_by_line = {}
             for route in model.routes:
