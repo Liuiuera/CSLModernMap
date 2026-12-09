@@ -10,7 +10,7 @@ namespace CSLModernMapWinUI;
 
 internal static class AppearanceControls
 {
-    internal static ToggleSwitch Toggle(string title, bool isOn = false) => new()
+    internal static ToggleSwitch Toggle(string? title, bool isOn = false) => new()
     {
         Header = title, IsOn = isOn,
         OnContent = UiLanguage.Text("AppearanceControls_Toggle_On"),

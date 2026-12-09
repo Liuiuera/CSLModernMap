@@ -84,8 +84,10 @@ def test_map_and_transport_icon_sizes_follow_zoom_and_middle_preference(navigati
     assert sizes(14) == [27, 27, 48]
     assert sizes(11) == [12, 12, 12]
     assert sizes(17) == [33.75, 33.75, 60]
-    apply(page, {**STANDARD, 'iconPercent': 0}, 'invalid-icons', 'error')
+    apply(page, {**STANDARD, 'iconPercent': 0}, 'invalid-icons')
     assert sizes(17) == [33.75, 33.75, 60]
+    assert page.evaluate("events.findLast(e=>e.type==='previewQualityApplied').quality.iconPercent") == 150
+    assert page.evaluate("events.findLast(e=>e.stage==='previewQuality').fatal") is False
 
 
 def test_quality_preserves_sources_camera_layers_navigation_and_updates(navigation_page, navigation_bundle, navigation_server):
@@ -116,8 +118,12 @@ def test_quality_preserves_sources_camera_layers_navigation_and_updates(navigati
     assert page.evaluate("__testMap.getSource('navigation')===originalNavigationSource")
     expect(page.locator('.navigation-map-card')).to_have_count(1)
     assert page.evaluate('__testMap.queryRenderedFeatures({layers:["buildings-3d"]}).length') > 0
-    apply(page, dict(pixelScale=.5, lineDetail='standard', polygonDetail='fine'), 'invalid', 'error')
-    assert snapshot(page) == after
+    apply(page, dict(pixelScale=.5, lineDetail='standard', polygonDetail='fine'), 'invalid')
+    recovered = snapshot(page)
+    assert recovered['ratio'] == after['ratio']
+    assert recovered['sources']['roads']['tolerance'] == 1
+    assert recovered['sources']['buildings']['tolerance'] == .125
+    assert page.evaluate("events.findLast(e=>e.type==='previewQualityApplied').recoveredFields") == ['pixelScale']
     apply(page, STANDARD, 'standard')
     restored = snapshot(page)
     assert restored['sources'] == before['sources']
@@ -129,9 +135,33 @@ def test_quality_preserves_sources_camera_layers_navigation_and_updates(navigati
     source['features'][0]['properties']['name'] = 'updated after quality switch'
     (navigation_bundle.root/'buildings.geojson').write_text(json.dumps(source))
     (navigation_bundle.root/'manifest.json').write_text(json.dumps(navigation_bundle.manifest))
+    assert page.evaluate("events.filter(e=>e.stage==='previewQuality').length") == 1
+    page.evaluate("window.events = events.filter(e=>e.stage!=='previewQuality')")
     load(page, navigation_server, 2)
     assert page.evaluate('__testMap.getStyle().sources.buildings.data.features[0].properties.name') == 'updated after quality switch'
     assert not page.evaluate('events.filter(e=>e.type==="renderError")')
+
+
+@pytest.mark.parametrize('quality', [False, dict(pixelScale=.9, lineDetail='fine', polygonDetail='standard',
+                                               iconPercent=49, textPercent=120)])
+def test_invalid_startup_quality_keeps_viewer_and_map_available(
+        navigation_page, navigation_bundle, navigation_server, quality):
+    page = navigation_page
+    prepare(navigation_bundle)
+    page.add_init_script(f'window.__CSL_PREVIEW_QUALITY__={json.dumps(quality)}')
+    expose_map(page)
+    page.goto(navigation_server.start())
+    page.wait_for_function("events.some(e=>e.type==='ready')")
+    errors = page.evaluate("events.filter(e=>e.type==='renderError')")
+    assert len(errors) == 1 and errors[0]['fatal'] is False
+    assert errors[0]['stage'] == 'previewQuality'
+    restored = json.loads(errors[0]['details'])['quality']
+    assert restored['pixelScale'] == 1 and restored['iconPercent'] == 100
+    assert restored['lineDetail'] == ('fine' if isinstance(quality, dict) else 'standard')
+    assert restored['textPercent'] == (120 if isinstance(quality, dict) else 100)
+    page.evaluate("window.events = events.filter(e=>e.stage!=='previewQuality')")
+    load(page, navigation_server, 1)
+    assert snapshot(page)['sources']['roads']['tolerance'] == (.375 if isinstance(quality, dict) else 1)
 
 
 @pytest.mark.parametrize('preset,ratio,line,polygon', [

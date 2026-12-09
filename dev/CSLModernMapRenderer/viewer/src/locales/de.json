@@ -255,5 +255,6 @@
   "controls_road_text": "Straßennamen",
   "controls_district_text": "Bezirksnamen",
   "controls_rotateCounterclockwise": "90° gegen den Uhrzeigersinn",
-  "controls_rotateClockwise": "90° im Uhrzeigersinn"
+  "controls_rotateClockwise": "90° im Uhrzeigersinn",
+  "preview_quality_restored": "Einige Einstellungen der Vorschauqualität waren ungültig und wurden auf gültige Werte zurückgesetzt. Andere Einstellungen wurden beibehalten."
 }

@@ -255,5 +255,6 @@
   "controls_road_text": "Noms des voies",
   "controls_district_text": "Noms des quartiers",
   "controls_rotateCounterclockwise": "90° antihoraire",
-  "controls_rotateClockwise": "90° horaire"
+  "controls_rotateClockwise": "90° horaire",
+  "preview_quality_restored": "Certains réglages de qualité de l’aperçu étaient invalides et ont été rétablis. Les autres réglages ont été conservés."
 }

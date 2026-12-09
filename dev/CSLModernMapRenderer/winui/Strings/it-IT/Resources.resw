@@ -4696,13 +4696,15 @@ Codex di Shao Tang, dessert d'erba</value>
   <data name="PreviewQuality_OutsideHint" xml:space="preserve"><value>Questa mappa include il terreno circostante. Attivalo per vedere oltre i lotti della città o se usi una mod che estende la mappa.</value></data>
   <data name="PreviewQuality_OutsideMemory" xml:space="preserve"><value>Visualizzare il terreno circostante richiede più memoria.</value></data>
   <data name="PreviewQuality_OutsideEnable" xml:space="preserve"><value>Attiva il terreno circostante</value></data>
-  <data name="PreviewQuality_Title" xml:space="preserve"><value>Qualità dell'anteprima</value></data>
+  <data name="PreviewQuality_Title" xml:space="preserve"><value>Impostazioni anteprima</value></data>
+  <data name="PreviewQuality_PresetLabel" xml:space="preserve"><value>Qualità predefinita</value></data>
+  <data name="PreviewQuality_Applying" xml:space="preserve"><value>Applicazione in corso…</value></data>
   <data name="PreviewQuality_Preset" xml:space="preserve"><value>Qualità dell'anteprima</value></data>
   <data name="PreviewQuality_Smooth" xml:space="preserve"><value>Fluida</value></data>
   <data name="PreviewQuality_Standard" xml:space="preserve"><value>Standard</value></data>
   <data name="PreviewQuality_Fine" xml:space="preserve"><value>Dettagliata</value></data>
   <data name="PreviewQuality_Custom" xml:space="preserve"><value>Personalizzato</value></data>
-  <data name="PreviewQuality_Open" xml:space="preserve"><value>Impostazioni qualità…</value></data>
+  <data name="PreviewQuality_Open" xml:space="preserve"><value>Impostazioni anteprima…</value></data>
   <data name="PreviewQuality_Clarity" xml:space="preserve"><value>Nitidezza</value></data>
   <data name="PreviewQuality_ClarityHelp" xml:space="preserve"><value>Risoluzione usata per visualizzare la mappa. Una risoluzione maggiore offre un'immagine più nitida ma richiede più risorse.</value></data>
   <data name="PreviewQuality_Scale75" xml:space="preserve"><value>Fluida</value></data>
@@ -4718,7 +4720,7 @@ Codex di Shao Tang, dessert d'erba</value>
   <data name="PreviewQuality_PolygonsFine" xml:space="preserve"><value>Dettagliata</value></data>
   <data name="PreviewQuality_Details" xml:space="preserve"><value>Regola singolarmente</value></data>
   <data name="PreviewQuality_Samples" xml:space="preserve"><value>Confronta</value></data>
-  <data name="PreviewQuality_Scope" xml:space="preserve"><value>Vale solo per l'anteprima. L'esportazione finale resta invariata.</value></data>
+  <data name="PreviewQuality_Scope" xml:space="preserve"><value>La qualità si applica solo all’anteprima della mappa nell’app.</value></data>
   <data name="PreviewQuality_Apply" xml:space="preserve"><value>Applica</value></data>
   <data name="PreviewQuality_Applied" xml:space="preserve"><value>Applicato</value></data>
   <data name="PreviewQuality_Saved" xml:space="preserve"><value>Salvato</value></data>
@@ -4752,7 +4754,7 @@ Codex di Shao Tang, dessert d'erba</value>
   <data name="Poi_StationCircleDistance" xml:space="preserve"><value>Distanza di unione dei cerchi delle fermate (m)</value></data>
   <data name="Poi_DistanceFilter" xml:space="preserve"><value>Mostra una sola icona per luoghi vicini dello stesso tipo</value></data>
   <data name="Poi_FilterRadius" xml:space="preserve"><value>Raggio del filtro (m)</value></data>
-  <data name="Poi_PreviewScope" xml:space="preserve"><value>Si applica alle anteprime della mappa e delle immagini e al formato HTML di questa vista.</value></data>
+  <data name="Poi_PreviewScope" xml:space="preserve"><value>Si applica all’anteprima interattiva, all’anteprima immagine in modalità compatibilità e alle mappe HTML di questa vista. La visualizzazione dei luoghi nei PNG si imposta nella finestra di esportazione.</value></data>
   <data name="Poi_PngScope" xml:space="preserve"><value>Usato per le esportazioni PNG di questa vista e per inizializzare le nuove bozze.</value></data>
   <data name="Poi_DraftScope" xml:space="preserve"><value>Applica per ricalcolare il layout di questa bozza.</value></data>
 </root>

@@ -255,5 +255,6 @@
   "controls_road_text": "Road Labels",
   "controls_district_text": "District Labels",
   "controls_rotateCounterclockwise": "Counterclockwise 90°",
-  "controls_rotateClockwise": "Clockwise 90°"
+  "controls_rotateClockwise": "Clockwise 90°",
+  "preview_quality_restored": "Some preview quality settings were invalid and have been restored to valid values. Other settings were kept."
 }
