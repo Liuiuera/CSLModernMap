@@ -174,7 +174,7 @@ internal sealed partial class ExportWindow
         var header = new StackPanel { Spacing = draftState.HasValue ? 6 : 8 };
         header.Children.Add(title);
         header.Children.Add(_gameRunningNotice);
-        if (!draftState.HasValue) header.Children.Add(BuildFormatChoices());
+        if (_format.Items.Count > 1) header.Children.Add(BuildFormatChoices());
         var settings = new StackPanel { Spacing = 6 };
 
         var extent = Section(settings, UiLanguage.Text("ExportWindow_View_000E18C870"));
@@ -237,7 +237,7 @@ internal sealed partial class ExportWindow
 
         var content = new StackPanel { Spacing = 8 };
         content.Children.Add(header);
-        content.Children.Add(BuildWorkspace(settings, resultPane));
+        content.Children.Add(BuildWorkspace(settings, resultPane, draftState.HasValue));
         _window.SetBody(new ScrollViewer { Content = content, HorizontalContentAlignment = HorizontalAlignment.Stretch,
             HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
         _editable.AddRange([_format, _size, _rotation, _htmlQuality, _autoOpen,

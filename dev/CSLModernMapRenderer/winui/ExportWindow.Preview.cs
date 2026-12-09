@@ -355,8 +355,10 @@ internal sealed partial class ExportWindow
         _themeImage.Visibility = _themeImage.Source is null ? Visibility.Collapsed : Visibility.Visible;
     }
 
-    private Grid BuildWorkspace(StackPanel settings, StackPanel state)
+    private static Grid BuildWorkspace(StackPanel settings, StackPanel state, bool draft)
     {
+        const double columnSpacing = 16;
+        var breakpoint = draft ? 560 : 720;
         var grid = new Grid { RowSpacing = 8 };
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(0) });
@@ -367,10 +369,11 @@ internal sealed partial class ExportWindow
         Grid.SetRow(state, 1);
         grid.SizeChanged += (_, args) =>
         {
-            var wide = args.NewSize.Width >= (_draftState.HasValue ? 560 : 760);
+            var wide = args.NewSize.Width >= breakpoint;
+            var stateWidth = draft ? 260 : Math.Min(260, args.NewSize.Width - OutputFieldColumnBreakpoint - columnSpacing);
+            grid.ColumnDefinitions[1].Width = wide ? new GridLength(stateWidth) : new GridLength(0);
             if (wide == (Grid.GetColumn(state) == 1)) return;
-            grid.ColumnDefinitions[1].Width = wide ? new GridLength(260) : new GridLength(0);
-            grid.ColumnSpacing = wide ? 16 : 0;
+            grid.ColumnSpacing = wide ? columnSpacing : 0;
             grid.RowSpacing = wide ? 0 : 8;
             Grid.SetColumn(state, wide ? 1 : 0);
             Grid.SetRow(state, wide ? 0 : 1);
