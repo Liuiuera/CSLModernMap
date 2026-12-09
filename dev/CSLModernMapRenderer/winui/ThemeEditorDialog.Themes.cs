@@ -56,8 +56,9 @@ internal sealed partial class ThemeEditorDialog
         _isBuiltin = draft.GetProperty("isBuiltin").GetBoolean();
         _working = JsonNode.Parse(draft.GetProperty("data").GetRawText())!.AsObject();
         _saved = JsonNode.Parse(draft.GetProperty("savedData").GetRawText())!.ToJsonString();
-        _undoStack.Clear(); _redoStack.Clear(); _operationStatus = ""; _pendingInput = false; _lastPublishedTheme = null;
-        if (_roadLevel is not null && _working["roads"]?[_roadLevel] is not JsonObject) _roadLevel = null;
+        ReadHistory(draft); _operationStatus = ""; _pendingInput = _writeRejected = false;
+        if (_focusPath is not null && !Categories.TryGetProperty(_focusPath, out _) && Node(_focusPath.Split('.')) is null)
+            _focusPath = _roadLevel = null;
         UpdateThemeChoices(); RebuildNavigation(); RebuildFields(); UpdateHistoryButtons(); UpdateStatus();
         if (publishPreview || !IsEmbedded) SchedulePreview(immediate: !IsEmbedded);
     }
@@ -99,20 +100,10 @@ internal sealed partial class ThemeEditorDialog
         SetBusy(true);
         try
         {
-            if (IsEmbedded)
-            {
-                CancelPreview();
-                var draft = await _engine.RequestAsync("getThemeDraft", new { theme = themeId, documentEpoch = _documentEpoch });
-                if (_invalidated || draft.GetProperty("documentEpoch").GetInt32() != _documentEpoch) return false;
-                if (draft.GetProperty("theme").GetString() != themeId)
-                    throw new InvalidOperationException(UiLanguage.Text("ThemeEditor_ThemeSwitchUnavailable"));
-                LoadDraft(draft);
-                return true;
-            }
             await _engine.RequestAsync("setTheme", new { theme = themeId });
             LoadDraft(await _engine.RequestAsync("getThemeDraft"));
             _applied = true;
-            await _owner.ApplyEditorChangesAsync();
+            await NotifyThemeChangedAsync();
             return true;
         }
         catch (InvalidOperationException error) { UpdateThemeChoices(); Notice(error.Message); return false; }
@@ -128,7 +119,7 @@ internal sealed partial class ThemeEditorDialog
         finally { SetBusy(false); }
         if (_invalidated || selected is null) return;
         SetBusy(true);
-        try { LoadDraft(await _engine.RequestAsync("newThemeDraft", new { baseTheme = selected })); }
+        try { LoadDraft(await _engine.RequestAsync("newThemeDraft", new { baseTheme = selected })); await PersistThemeAsync(); }
         catch (InvalidOperationException error) { Notice(error.Message); }
         finally { SetBusy(false); }
     }
@@ -162,7 +153,7 @@ internal sealed partial class ThemeEditorDialog
     {
         if (!CanDelete || !await ConfirmCloseAsync() || !CanDelete) return;
         SetBusy(true); CancelPreview();
-        if (IsEmbedded) await _embeddedPreviewGate.WaitAsync();
+        await _themeWriteGate.WaitAsync();
         try
         {
             if (await ConfirmDeleteAsync(DialogRoot, _metadata) != ContentDialogResult.Primary || _invalidated) return;
@@ -170,18 +161,18 @@ internal sealed partial class ThemeEditorDialog
                 documentEpoch = _documentEpoch, settingsRevision = _settingsRevision });
             _applied = true;
             LoadDraft(result.GetProperty("draft"));
-            await _owner.ApplyEditorChangesAsync();
+            await NotifyThemeChangedAsync();
         }
         catch (InvalidOperationException error) { Notice(error.Message); }
-        finally { if (IsEmbedded) _embeddedPreviewGate.Release(); SetBusy(false); }
+        finally { _themeWriteGate.Release(); SetBusy(false); }
     }
 
     private async Task CopyThemeAsync()
     {
-        if (_invalidated || _busy || !FlushInputs()) return;
+        if (!await FlushForExportAsync()) return;
         var data = JsonNode.Parse(Snapshot());
         SetBusy(true);
-        try { LoadDraft(await _engine.RequestAsync("copyThemeDraft", new { data, baseTheme = _baseTheme })); }
+        try { LoadDraft(await _engine.RequestAsync("copyThemeDraft", new { data, baseTheme = _baseTheme })); await PersistThemeAsync(); }
         catch (InvalidOperationException error) { Notice(error.Message); }
         finally { SetBusy(false); }
     }
@@ -211,52 +202,75 @@ internal sealed partial class ThemeEditorDialog
         var name = await PromptNameAsync(_working["name"]!.GetValue<string>());
         if (_invalidated || name is null) return;
         Change(["name"], JsonValue.Create(name)); RebuildFields();
-        await CommitAsync(nameConfirmed: true);
+        await FlushForExportAsync();
     }
 
-    private async Task<bool> CommitAsync(bool nameConfirmed = false)
+    private async Task NotifyThemeChangedAsync()
     {
-        if (_invalidated || _busy || !FlushInputs()) return false;
-        if (IsEmbedded && _owner.TransitDraftChanged && !HasChanges)
-        {
-            await _owner.SaveTransitDraftOptionsAsync();
-            UpdateStatus();
-            return true;
-        }
-        if (_isBuiltin && !nameConfirmed)
-        {
-            var current = _working["name"]!.GetValue<string>();
-            var original = JsonNode.Parse(_saved)!["name"]!.GetValue<string>();
-            var name = await PromptNameAsync(current == original ? _metadata.GetProperty("suggestedName").GetString()! : current);
-            if (_invalidated || name is null) return false;
-            Change(["name"], JsonValue.Create(name)); RebuildFields();
-        }
-        var artworkStarted = System.Diagnostics.Stopwatch.GetTimestamp();
-        CancelPreview();
-        SetBusy(true);
-        if (IsEmbedded) await _embeddedPreviewGate.WaitAsync();
+        _needsPreview = false;
+        try { await (_workingThemeChanged?.Invoke() ?? _owner.ApplyEditorChangesAsync()); }
+        catch (InvalidOperationException) { _needsPreview = true; throw; }
+    }
+
+    private async Task<bool> PersistThemeAsync()
+    {
+        await _themeWriteGate.WaitAsync();
         try
         {
             if (_invalidated) return false;
+            if (!HasChanges)
+            {
+                if (_needsPreview) await NotifyThemeChangedAsync();
+                return true;
+            }
+            var sent = (JsonObject)_working.DeepClone();
             var result = await _engine.RequestAsync("commitThemeDraft", new
-            { theme = _theme, data = JsonNode.Parse(Snapshot()), @new = _isNew, baseTheme = _baseTheme,
-                documentEpoch = _documentEpoch, settingsRevision = _settingsRevision, artwork = IsEmbedded,
-                importToken = _metadata.TryGetProperty("importToken", out var token) ? token.GetString() : null });
-            if (_invalidated || result.GetProperty("draft").GetProperty("documentEpoch").GetInt32() != _documentEpoch) return false;
-            if (IsEmbedded && _owner.IsTransitDraft) await _owner.SaveTransitDraftOptionsAsync();
-            _applied = true; LoadDraft(result.GetProperty("draft"), publishPreview: false);
-            if (IsEmbedded) { _lastPublishedTheme = Snapshot(); _previewStatus.Text = ""; }
-            Notice(UiLanguage.Text("ThemeEditorDialog_CommitAsync_61D9FC644D"), temporary: true);
-            try { await _owner.ApplyEditorChangesAsync(artworkStarted); }
-            catch (InvalidOperationException error) { Notice(UiLanguage.Text("ThemeEditorDialog_CommitAsync_0C8CCBB74C") + error.Message); }
+            {
+                theme = _theme, data = sent, baseline = JsonNode.Parse(_saved), @new = _isNew, baseTheme = _baseTheme,
+                documentEpoch = _documentEpoch, settingsRevision = _settingsRevision,
+                importToken = _metadata.TryGetProperty("importToken", out var token) ? token.GetString() : null
+            });
+            if (_invalidated) return false;
+            var draft = result.GetProperty("draft");
+            _metadata = draft.Clone();
+            _theme = draft.GetProperty("theme").GetString()!;
+            _baseTheme = draft.GetProperty("baseTheme").GetString();
+            _isNew = draft.GetProperty("isNew").GetBoolean();
+            _isBuiltin = draft.GetProperty("isBuiltin").GetBoolean();
+            _settingsRevision = draft.GetProperty("settingsRevision").GetString();
+            var accepted = JsonNode.Parse(draft.GetProperty("data").GetRawText())!.AsObject();
+            _saved = accepted.ToJsonString();
+            // Preserve inputs typed while the accepted edit was on its way back.
+            var rebased = MergeInput(sent, _working, accepted);
+            var redraw = !JsonNode.DeepEquals(rebased, _working);
+            _working = rebased;
+            ReadHistory(draft); UpdateThemeChoices(); UpdateHistoryButtons();
+            if (redraw && !_pendingInput) RebuildFields();
+            _applied = true; _writeRejected = false; _operationStatus = ""; UpdateStatus();
+            await NotifyThemeChangedAsync();
             return true;
         }
-        catch (InvalidOperationException error) { Notice(UiLanguage.Text("ThemeEditorDialog_CommitAsync_D40E2AA10B") + error.Message); return false; }
-        finally
+        catch (InvalidOperationException error)
         {
-            if (IsEmbedded) _embeddedPreviewGate.Release();
-            SetBusy(false);
+            _writeRejected = !_needsPreview && HasChanges;
+            Notice(UiLanguage.Text(_needsPreview ? "ThemeEditorDialog_Preview_PreviewAfterDelayAsync_DE72B02080"
+                : "ThemeEditorDialog_CommitAsync_D40E2AA10B") + error.Message);
+            return false;
         }
+        finally { _themeWriteGate.Release(); }
+    }
+
+    private static JsonObject MergeInput(JsonObject sent, JsonObject input, JsonObject accepted)
+    {
+        foreach (var key in sent.Select(pair => pair.Key).Union(input.Select(pair => pair.Key)))
+        {
+            if (JsonNode.DeepEquals(sent[key], input[key])) continue;
+            if (!input.ContainsKey(key)) accepted.Remove(key);
+            else if (sent[key] is JsonObject before && input[key] is JsonObject after && accepted[key] is JsonObject current)
+                MergeInput(before, after, current);
+            else accepted[key] = input[key]?.DeepClone();
+        }
+        return accepted;
     }
 
     private async Task ImportThemeAsync()
@@ -268,7 +282,7 @@ internal sealed partial class ThemeEditorDialog
         var file = await picker.PickSingleFileAsync();
         if (_invalidated || file is null) return;
         SetBusy(true);
-        try { LoadDraft(await _engine.RequestAsync("importThemeDraft", new { path = file.Path })); }
+        try { LoadDraft(await _engine.RequestAsync("importThemeDraft", new { path = file.Path })); await PersistThemeAsync(); }
         catch (InvalidOperationException error) { Notice(error.Message); }
         finally { SetBusy(false); }
     }
@@ -288,7 +302,7 @@ internal sealed partial class ThemeEditorDialog
 
     private async Task ExportThemeAsync()
     {
-        if (_invalidated || _busy || !FlushInputs()) return;
+        if (!await FlushForExportAsync()) return;
         var picker = new FileSavePicker();
         WinRT.Interop.InitializeWithWindow.Initialize(picker, WinRT.Interop.WindowNative.GetWindowHandle(PickerOwner));
         picker.FileTypeChoices.Add(UiLanguage.Text("ThemeEditorDialog_SaveAsAsync_E8B51EFA46"), new List<string> { ".yaml" });

@@ -32,7 +32,8 @@
 }
 .navigation-simulation-instruction strong { display: block; font-size: 24px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .navigation-simulation-instruction div > span { display: block; overflow-wrap: anywhere; color: var(--nav-secondary); }
-.navigation-simulation-turn { font: 36px/1 'Segoe UI Symbol', sans-serif; color: var(--nav-accent); }
+.navigation-simulation-turn { color: var(--nav-accent); }
+.navigation-simulation-turn .preview-icon { display: block; width: 36px; height: 36px; }
 .navigation-simulation-footer { position: fixed; left: 324px; right: var(--preview-controls-right, 128px); bottom: 36px; max-width: 520px; }
 .navigation-simulation-metrics { display: flex; gap: 28px; flex-wrap: wrap; }
 .navigation-simulation-metrics strong { display: block; font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }

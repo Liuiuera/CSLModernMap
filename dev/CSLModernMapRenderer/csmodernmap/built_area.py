@@ -24,9 +24,9 @@ import numpy as np
 import contourpy
 from PIL import Image, ImageDraw, ImageFilter
 
-# CSL 标准 9 格地图尺寸（单位：游戏内米）
+from .map_extent import grid_window, layer_grid_bounds
+
 WORLD_MIN = -8640.0
-WORLD_SIZE = 17280.0
 
 # 忽略面积小于该值的多边形（平方米，过滤孤立小碎片）
 MIN_POLY_AREA = 400.0
@@ -145,19 +145,12 @@ def _build_area_mask(
     - mask_img: L 模式图像，尺寸 (gw, gh)，像素 (col=gx, row=gz)，
       255=建成区；原点 (0,0) 对应世界坐标 (origin_x, origin_z)。
     """
-    grid_n = int(round(WORLD_SIZE / cell_meters))
-    wx0 = max(world_x0, WORLD_MIN)
-    wz0 = max(world_z0, WORLD_MIN)
-    wx1 = min(world_x1, WORLD_MIN + WORLD_SIZE)
-    wz1 = min(world_z1, WORLD_MIN + WORLD_SIZE)
-    if wx1 <= wx0 or wz1 <= wz0:
+    bounds = layer_grid_bounds(source)
+    window = grid_window(bounds, (world_x0, world_z0, world_x1, world_z1), cell_meters)
+    if window is None:
         return None
-    gx0 = max(0, min(grid_n - 1, int(np.floor((wx0 - WORLD_MIN) / cell_meters))))
-    gz0 = max(0, min(grid_n - 1, int(np.floor((wz0 - WORLD_MIN) / cell_meters))))
-    gx1 = max(0, min(grid_n - 1, int(np.ceil((wx1 - WORLD_MIN) / cell_meters))))
-    gz1 = max(0, min(grid_n - 1, int(np.ceil((wz1 - WORLD_MIN) / cell_meters))))
-    if gx1 <= gx0 or gz1 <= gz0:
-        return None
+    gx0, gz0, gx1, gz1 = window
+    ox, oz = bounds[:2]
     gw = gx1 - gx0 + 1
     gh = gz1 - gz0 + 1
 
@@ -168,8 +161,8 @@ def _build_area_mask(
         if service in exclude_services or len(pts_world) < 3:
             continue
         pts = [
-            ((x - WORLD_MIN) / cell_meters - gx0,
-             (z - WORLD_MIN) / cell_meters - gz0)
+            ((x - ox) / cell_meters - gx0,
+             (z - oz) / cell_meters - gz0)
             for x, z in pts_world
         ]
         if len(pts) >= 3:
@@ -190,8 +183,8 @@ def _build_area_mask(
             if len(pts_world) < 3:
                 continue
             pts = [
-                ((x - WORLD_MIN) / cell_meters - gx0,
-                 (z - WORLD_MIN) / cell_meters - gz0)
+                ((x - ox) / cell_meters - gx0,
+                 (z - oz) / cell_meters - gz0)
                 for x, z in pts_world
             ]
             if len(pts) >= 3:
@@ -201,13 +194,13 @@ def _build_area_mask(
                 continue
             radius = max(float(district.grid_cell or cell_meters) * 0.5, 0.5)
             for point in district.grid_points:
-                x0 = (point.x - radius - WORLD_MIN) / cell_meters - gx0
-                z0 = (point.z - radius - WORLD_MIN) / cell_meters - gz0
-                x1 = (point.x + radius - WORLD_MIN) / cell_meters - gx0
-                z1 = (point.z + radius - WORLD_MIN) / cell_meters - gz0
+                x0 = (point.x - radius - ox) / cell_meters - gx0
+                z0 = (point.z - radius - oz) / cell_meters - gz0
+                x1 = (point.x + radius - ox) / cell_meters - gx0
+                z1 = (point.z + radius - oz) / cell_meters - gz0
                 d2.rectangle((x0, z0, x1, z1), fill=255)
 
-    return mask, WORLD_MIN + gx0 * cell_meters, WORLD_MIN + gz0 * cell_meters
+    return mask, ox + gx0 * cell_meters, oz + gz0 * cell_meters
 
 
 def _extract_rings(arr: np.ndarray, cell: float, origin_x: float,
@@ -299,10 +292,10 @@ def compute_built_area_rings(
     include_parks: bool = False,
     contour_upscale: int = CONTOUR_UPSCALE,
     smooth_blur: float = 1.0,
-    world_x0: float = WORLD_MIN,
-    world_z0: float = WORLD_MIN,
-    world_x1: float = WORLD_MIN + WORLD_SIZE,
-    world_z1: float = WORLD_MIN + WORLD_SIZE,
+    world_x0: float = -float("inf"),
+    world_z0: float = -float("inf"),
+    world_x1: float = float("inf"),
+    world_z1: float = float("inf"),
 ) -> tuple[list[dict], list[np.ndarray]]:
     """计算建成区底色环（世界坐标）。
 
@@ -356,40 +349,5 @@ def _build_mask(
     exclude_services: tuple[str, ...],
     world_x0: float, world_z0: float, world_x1: float, world_z1: float,
 ):
-    """构建掩膜（可裁剪到可见世界范围）。
-
-    返回 (mask_img, origin_x, origin_z) 或 None：
-    - mask_img: L 模式图像，尺寸 (gw, gh)，像素 (col=gx, row=gz)，
-      255=建成区；原点 (0,0) 对应世界坐标 (origin_x, origin_z)。
-    """
-    grid_n = int(round(WORLD_SIZE / cell_meters))
-    wx0 = max(world_x0, WORLD_MIN)
-    wz0 = max(world_z0, WORLD_MIN)
-    wx1 = min(world_x1, WORLD_MIN + WORLD_SIZE)
-    wz1 = min(world_z1, WORLD_MIN + WORLD_SIZE)
-    if wx1 <= wx0 or wz1 <= wz0:
-        return None
-    gx0 = max(0, min(grid_n - 1, int(np.floor((wx0 - WORLD_MIN) / cell_meters))))
-    gz0 = max(0, min(grid_n - 1, int(np.floor((wz0 - WORLD_MIN) / cell_meters))))
-    gx1 = max(0, min(grid_n - 1, int(np.ceil((wx1 - WORLD_MIN) / cell_meters))))
-    gz1 = max(0, min(grid_n - 1, int(np.ceil((wz1 - WORLD_MIN) / cell_meters))))
-    if gx1 <= gx0 or gz1 <= gz0:
-        return None
-    gw = gx1 - gx0 + 1
-    gh = gz1 - gz0 + 1
-
-    building_polys, _park_polys = _source_polys(source)
-    mask = Image.new("L", (gw, gh), 0)
-    d = ImageDraw.Draw(mask)
-    for service, pts_world in building_polys:
-        if service in exclude_services or len(pts_world) < 3:
-            continue
-        pts = [
-            ((x - WORLD_MIN) / cell_meters - gx0,
-             (z - WORLD_MIN) / cell_meters - gz0)
-            for x, z in pts_world
-        ]
-        if len(pts) >= 3:
-            d.polygon(pts, fill=255)
-
-    return mask, WORLD_MIN + gx0 * cell_meters, WORLD_MIN + gz0 * cell_meters
+    return _build_area_mask(source, cell_meters, 0, exclude_services, False,
+                            world_x0, world_z0, world_x1, world_z1)

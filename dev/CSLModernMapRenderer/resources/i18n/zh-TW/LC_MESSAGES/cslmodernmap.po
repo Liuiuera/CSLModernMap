@@ -4614,7 +4614,7 @@ msgid "ui.object_inspector.describe.198dd9da2d"
 msgstr "允許顯示名稱"
 
 msgid "ui.object_inspector.describe.1a1ef51c8d"
-msgstr "依用途／設施類別"
+msgstr "POI 自動取色"
 
 msgid "ui.object_inspector.describe.1c786295e3"
 msgstr "密度與避讓套用於預覽中的所有地點；群組合併僅套用於"
@@ -4680,7 +4680,7 @@ msgid "ui.object_inspector.describe.4d99c976be"
 msgstr "可用"
 
 msgid "ui.object_inspector.describe.4ff1d894c3"
-msgstr "目前用途顏色"
+msgstr "目前建築填色"
 
 msgid "ui.object_inspector.describe.54f5431ad3"
 msgstr "填滿顏色"
@@ -5234,31 +5234,34 @@ msgid "building.category.unclassified"
 msgstr "未分類"
 
 msgid "building.category.label"
-msgstr "建築用途類別"
+msgstr "建築上色類別"
+
+msgid "building.category.selected"
+msgstr "目前選取物件分類"
 
 msgid "building.category.table"
-msgstr "建築分類上色表"
+msgstr "建築分類自訂顏色"
 
 msgid "building.category.enabled"
-msgstr "指定顏色"
+msgstr "指定建築類別上色"
 
 msgid "building.category.color"
-msgstr "類別填充色"
+msgstr "自訂顏色"
 
 msgid "building.category.scope"
-msgstr "作用於全部「{category}」建築。"
+msgstr "開啟後，所有「{category}」建築都會套用下方設定的自訂顏色。"
 
 msgid "building.category.fallback"
-msgstr "預設建築色（未取得 POI 顏色）"
+msgstr "備用顏色"
 
 msgid "building.category.unknown_notice"
 msgstr "現有匯出資料不足以確定用途；此處修改會影響全部未分類建築。"
 
 msgid "style.building.color_mode.value.category"
-msgstr "分類上色"
+msgstr "分類自訂上色"
 
 msgid "gui.style_editor.value.category"
-msgstr "分類上色"
+msgstr "分類自訂上色"
 
 msgid "building.category.fallback_scope"
 msgstr "只用於未取得 POI 顏色且未指定類別顏色的建築。"
@@ -5704,3 +5707,15 @@ msgstr "CSLMAP 為相容格式，可能不支援部分新功能。建議使用 C
 
 msgid "gui.file.unversioned_xml"
 msgstr "此 CSLMAP 檔案沒有版本號，已以相容格式開啟。部分新功能可能無法使用，建議使用 CMM 格式匯出地圖。"
+
+msgid "gui.transit.bus_corridor_recovery"
+msgstr "已略過 {nodes} 個缺失路口，{lines} 條公車路線改用原有可用路線繪製。"
+
+msgid "gui.poi.settings_recovered"
+msgstr "地點設定中的無效項目已恢復預設值：{fields}。原值已保留在設定備份中。"
+
+msgid "gui.poi.settings_future"
+msgstr "地點設定來自較新版本，本次使用預設值，原設定保持不變；修改僅在本次工作階段有效。"
+
+msgid "gui.artwork.preferences_not_saved"
+msgstr "可以繼續編輯，但本次編輯偏好未能儲存，下次開啟可能恢復原設定。"

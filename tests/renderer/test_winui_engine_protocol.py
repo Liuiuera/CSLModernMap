@@ -464,19 +464,15 @@ class _ThemeBackend:
     def _saved_theme_records(self):
         return self.user_themes
 
-    def save_personal_theme(self, data, *, identity, base_id, name, source=None):
-        self.applied = (data, source)
-        return "user_test"
+    def commit_current_theme(self, data, name):
+        self.applied = (data, None)
+        return True
 
     def current_style_data(self) -> dict:
         return {"size_contract": "pixel-v2", "canvas": {"background": "#FFFFFF"}, "name": "Test"}
 
     def reset_style_preview_regions(self) -> None:
         pass
-
-    def on_style_applied(self, data, save_path=None) -> bool:
-        self.applied = (data, save_path)
-        return True
 
     def set_aa(self, enabled: bool) -> None:
         self.aa = enabled
@@ -634,16 +630,15 @@ def test_get_theme_draft_defaults_and_reset_fields_use_builtin_theme_only(tmp_pa
         before_font = backend.field_value("poi.font")
         before_layers = dict(backend.layer_visibility)
 
-        result = server.dispatch("resetFields", {
-            "documentEpoch": 7, "keys": ["building.default"],
-        })
-        assert result["fields"]["building.default"] == builtin["buildings"]["default"]
+        data = {**draft["data"], "buildings": dict(draft["data"]["buildings"])}
+        data["buildings"]["default"] = draft["defaults"]["buildings"]["default"]
+        server.dispatch("commitThemeDraft", {"documentEpoch": 7, "theme": draft["theme"],
+                                          "settingsRevision": draft["settingsRevision"], "data": data})
+        assert backend.field_value("building.default") == builtin["buildings"]["default"]
         assert backend.field_value("poi.font") == before_font
         assert backend.layer_visibility == before_layers
-        with pytest.raises(ValueError, match="outside the visible pages"):
-            server.dispatch("resetFields", {
-                "documentEpoch": 7, "keys": ["poi.merge"],
-            })
+        with pytest.raises(ValueError, match="reset target"):
+            server.dispatch("resetFields", {"documentEpoch": 7, "keys": ["poi.merge"]})
     finally:
         backend.close()
         server._preview_files.cleanup()
@@ -853,9 +848,9 @@ def test_reset_profile_fields_changes_only_visible_keys(tmp_path):
         profile["groups"]["facility"]["merge_enabled"] = False
         profile["groups"]["ordinary"]["distance_m"] = 333.5
         backend.set_poi_profile("normal_png", profile)
-        reset_poi = server.dispatch("resetProfileFields", {
-            "documentEpoch": 0, "kind": "poi", "target": "normal_png",
-            "keys": ["groups.ordinary.distance_m"],
+        reset_poi = server.dispatch("setPoiPolicy", {
+            "documentEpoch": 0, "side": "png", "view": "normal",
+            "changes": {"groups.ordinary.distance_m": 24.0},
         })
         assert reset_poi["profile"]["groups"]["ordinary"]["distance_m"] == 24.0
         assert "distance_m" not in reset_poi["profile"]["groups"]["facility"]

@@ -29,9 +29,13 @@ from types import SimpleNamespace
 from typing import Any
 
 from .guir_backend import GuirBackend, STYLE_FIELD_PATHS, THEME_CHOICES
+from .theme_metadata import ribbon_field_metadata, style_categories
 from ._paths import resource_dir
 from .export_region import normalize_bounds
-from .poi_profiles import POI_GROUPS, default_poi_visibility, canonical_profile_target, default_poi_profile, normalize_poi_visibility_snapshot, validate_poi_profile
+from .poi_profiles import (
+    POI_GROUPS, canonical_profile_target, default_poi_profile, default_poi_visibility,
+    normalize_poi_visibility_snapshot, policy_target, validate_poi_profile,
+)
 from .output_profiles import (
     OUTPUT_PROFILE_TARGETS,
     default_output_profile,
@@ -47,7 +51,7 @@ from .transit_ui_schema import option_schema, validate_option, STYLE_FIELDS, LAY
 from .winui_workflows import WinuiWorkflows, METHODS as WORKFLOW_METHODS
 from csmodernmap.ui_contracts import (ExportRequest, ContextMode, RenderRegion,
                             export_capabilities)
-from .ribbon_schema import FIELDS, FIELD_DEPENDENCIES, LABEL_KINDS, LAYER_FIELDS, TRANSIT_TYPES
+from .ribbon_schema import FIELDS, LABEL_KINDS, TRANSIT_TYPES
 from .theme_contract import normalize_theme, sanitize_theme_data, validate_theme_values
 
 PROTOCOL_VERSION = 1
@@ -165,6 +169,22 @@ class ExportState:
                 "context": self.context, "format": self.format, "target": self.requested_target}
 
 
+class _SatelliteSession:
+    def __init__(self, settings: dict):
+        self.before = settings
+        self.expected = settings.copy()
+
+    def observe(self, current: dict) -> None:
+        # 一旦用户接管，即使随后调回自动值，也不再恢复该项。
+        for key in list(self.expected):
+            if current[key] != self.expected[key]:
+                del self.expected[key]
+
+    def restore_values(self) -> dict:
+        return {key: self.before[key] for key, value in self.expected.items()
+                if value != self.before[key]}
+
+
 class EngineServer:
     def __init__(self, input_stream=None, output_stream=None, backend=None) -> None:
         self.input = input_stream or sys.stdin
@@ -178,7 +198,10 @@ class EngineServer:
         self.running = True
         self._clear_export()
         self.workflows = WinuiWorkflows(self)
+        self._undo, self._redo = [], []
+        self._preset_edit = None
         self._document_epoch = 0
+        self._satellite_session: _SatelliteSession | None = None
         from .artwork import ArtworkState
         self.artwork_state = ArtworkState(self._document_epoch)
         self._artwork_jobs = []
@@ -260,6 +283,7 @@ class EngineServer:
         self.event("meta", payload)
 
     def _begin_document_replacement(self) -> None:
+        self._satellite_session = None
         self.backend.leave_document()
         self._external_stop.set()
         self._compatibility_stop.set()
@@ -303,6 +327,34 @@ class EngineServer:
                 if max(image.size) > limit:
                     raise ValueError(tr("satellite_texture_limit", size=max(image.size), limit=limit))
 
+    def _enter_satellite(self, texture_limit, remember_settings: bool) -> None:
+        backend = self.backend
+        self._check_satellite_texture(backend.current_style_data(), texture_limit)
+        session = _SatelliteSession(backend.satellite_display_settings()) if remember_settings else None
+        backend.set_layer_visibility("satellite", True)
+        if session and session.before["terrain"]:
+            backend.set_layer_visibility("terrain", False)
+            session.expected["terrain"] = False
+        self._satellite_session = session
+
+    def _exit_satellite(self, restore: bool | None, theme: str | None = None) -> bool:
+        if restore is not None and not isinstance(restore, bool):
+            raise ValueError("restoreSatellite must be a boolean or null")
+        if theme is not None and not isinstance(theme, str):
+            raise ValueError("exitTheme must be a theme name or null")
+        changes = self._satellite_session.restore_values() if self._satellite_session else {}
+        if theme is not None:
+            changes.pop("theme", None)
+        if changes and restore is None:
+            return False
+        settings = changes if restore else {}
+        if theme is not None:
+            settings["theme"] = theme
+        self.backend.apply_satellite_display_settings(settings)
+        self.backend.set_layer_visibility("satellite", False)
+        self._satellite_session = None
+        return True
+
     @staticmethod
     def _profile_paths(profile: dict, prefix: str = "") -> set[str]:
         paths = set()
@@ -330,7 +382,8 @@ class EngineServer:
     def _scene_ready(self, bundle, manifest_url: str) -> None:
         self._artwork_scene = (self._document_epoch, bundle)
         warnings = self.backend.city_info.get("fileWarnings", []) + self._render_warnings(
-            road_order=bundle.manifest.get("roadOrder", {}), include_read_info=False)
+            road_order=bundle.manifest.get("roadOrder", {}),
+            bus_corridors=bundle.manifest.get("busCorridors", {}), include_read_info=False)
         self.event("sceneReady", {"manifestUrl": manifest_url, "documentEpoch": self._document_epoch,
                                   "sceneId": bundle.scene_id, "revision": bundle.revision,
                                   "completion": bundle.manifest.get("completion", "complete"),
@@ -378,12 +431,7 @@ class EngineServer:
         output = {"output": {"size": 2048}, "quickPng": True}
         if backend.preview_outside_terrain:
             output["region"] = {"bounds": backend.world_rect(), "source": "custom"}
-        job, _, _ = self._capture_output_snapshot(context, "PNG", output)
-        # 图片预览沿用预览的 POI 配置，正式 PNG 的独立配置保持不变。
-        backend._attach_poi_render_config(job, "preview", map_symbols=context == ContextMode.NORMAL)
-        if context == ContextMode.NORMAL and not job["ui"]["text_enabled"]:
-            job["ui"]["poi_visibility_snapshot"]["icons"] = {
-                group: False for group in job["ui"]["poi_visibility_snapshot"]["icons"]}
+        job, _, _ = self._capture_output_snapshot(context, "PNG", output, preview=True)
         job["final_png"] = True
         metadata = {"requestId": request_id, "documentEpoch": self._document_epoch}
         path = Path(self._preview_files.name) / f"map-{uuid.uuid4().hex}.png"
@@ -462,10 +510,12 @@ class EngineServer:
         self.event("exportDone", {"path": str(path), "warnings": warnings, **metadata})
         self._finish_export(request)
 
-    def _render_warnings(self, *, road_order=None, include_read_info=True, document=None, stats=None):
+    def _render_warnings(self, *, road_order=None, bus_corridors=None,
+                         include_read_info=True, document=None, stats=None):
         from .cmm.file_format import read_information
         from .schematic_water import water_warning
         from .preview_road_order import road_warning
+        from .carrier.bus_corridors import bus_warning
         if stats is None:
             stats = self.backend.last_diagnostics.get("stats", {})
         water = stats.get("transit_layout", {}).get("water", {})
@@ -473,10 +523,15 @@ class EngineServer:
         if road_order is None:
             road_order = stats.get("road_order", {})
         road_message = road_warning(road_order)
+        bus_message = bus_warning(bus_corridors if bus_corridors is not None else stats.get("bus_corridors", {}))
         if document is None:
             document = getattr(self.backend, "document", None)
+        preference_warning = getattr(self.backend, "artwork_preferences_warning", "")
         return (([warning] if warning else [])
                 + ([road_message] if road_message else [])
+                + ([bus_message] if bus_message else [])
+                + getattr(self.backend, "poi_profile_warnings", lambda: [])()
+                + ([preference_warning] if preference_warning else [])
                 + document_warnings(document)
                 + (read_information(document) if include_read_info and document is not None else []))
 
@@ -578,6 +633,9 @@ class EngineServer:
             "stats": self._stats_cache or {"available": False},
             "theme": backend.theme_stem,
             "themes": backend.theme_choices(),
+            "themeRevision": self.theme_revision(),
+            "canUndoTheme": bool(self._history(self._undo, True)),
+            "canRedoTheme": bool(self._history(self._redo, True)),
             "themeMigrationIssues": list(backend.theme_migration_issues),
             "themeLoadError": backend.theme_load_error,
             "themeUpdate": self.theme_update_notice(),
@@ -586,16 +644,8 @@ class EngineServer:
             "showDecorativePois": self.backend.show_decorative_pois,
             "documentEpoch": self._document_epoch,
             "fields": fields,
-            "fieldSchema": {key: {"label": field.label, "kind": field.kind,
-                                   "description": tr("gui.style_editor.desc.road_footprint" if key.startswith("road.level.") and
-                                                     key.endswith(".footprint_scale") else f"style.{key}.desc"),
-                                   "choices": [{"value": value, "label": field.option_label(value)}
-                                               for value in field.choices],
-                                   "low": field.low, "high": field.high}
-                            for key, field in FIELDS.items()},
-            "layerFields": {key: list(fields) for key, fields in LAYER_FIELDS.items()},
-            "fieldDependencies": {key: [parents] if isinstance(parents, str) else list(parents)
-                                  for key, parents in FIELD_DEPENDENCIES.items()},
+            "styleCategories": style_categories(style_data, backend.theme_reset_defaults()) if style_data else {},
+            "fieldSchema": {key: ribbon_field_metadata(style_data, key) for key in FIELDS},
             "labelChildren": label_children,
             "transitTypes": [{"key": key, "label": tr(label)} for key, label in TRANSIT_TYPES],
             "mapTransitTypes": list(backend.transit_types),
@@ -610,9 +660,6 @@ class EngineServer:
             "lineSelection": {"map": self.line_selection_summary(map_options),
                               "transit": self.line_selection_summary(transit_options),
                               "metro": self.line_selection_summary(metro_options)},
-            "metroOutline": bool((style_data.get("transports", {})
-                                  .get("line", {}).get("light_outline", {})
-                                  .get("enabled", True))),
             "merge": {
                 "global": bool(backend.merge_enabled),
                 "building": bool(backend.building_merge_enabled),
@@ -644,14 +691,84 @@ class EngineServer:
         return copy.deepcopy(draft['job']['opts'])
 
     def _stage_transit_option(self, key, value):
-        changes = self._city_draft['params'].setdefault('transitChanges', {})
-        saved = self.backend.transit_options(theme=self._city_draft.get('themeId'))
-        if saved.get(key) == value:
-            changes.pop(key, None)
+        draft = self._city_draft
+        if draft['job']['opts'].get(key) == value:
+            return
+        changes = {**draft['params'].get('transitChanges', {}), key: copy.deepcopy(value)}
+        prefs = self.backend.artwork_preferences('transit')
+        self.backend.save_artwork_preferences('transit', {**prefs, 'sourceFile': self.backend.source_file,
+                                                         'transitChanges': changes})
+        draft['params']['transitChanges'] = changes
+        draft['job']['opts'][key] = copy.deepcopy(value)
+
+    def _transit_line_ids(self, raw_ids, metro):
+        if raw_ids is None:
+            return None
+        if not isinstance(raw_ids, list):
+            raise ValueError("lineIds must be an array or null")
+        ids = {int(value) for value in raw_ids}
+        if metro and not ids:
+            raise ValueError(i18n.tr('ui.winui_engine.dispatch.9c2202a4e4'))
+        if ids and not ids <= {int(line["id"]) for line in self.backend.transit_line_catalog()}:
+            raise ValueError("unknown transit line id")
+        return sorted(ids)
+
+    @staticmethod
+    def _reset_metro_options(options):
+        from .view_settings import default_view_settings, view_options
+        defaults = view_options(default_view_settings()["metro"], True)
+        for key in ("merge_enabled", "merge_range", "spacing", "schematic_water",
+                    "water_smoothing", "facilities_enabled", "schematic_options"):
+            options[key] = defaults[key]
+
+    def _set_transit_settings(self, params):
+        self._require_document_epoch(params)
+        context = params["context"]
+        draft = params.get("draft", False)
+        if context not in {"map", "transit", "metro"} or (draft and context != "transit"):
+            raise ValueError("Invalid transit settings context")
+        metro = context == "metro"
+        options = (self._draft_transit_options() if draft else self.backend.map_transit_options()
+                   if context == "map" else self.metro_options() if metro else self.transit_options())
+        options = copy.deepcopy(options)
+        schema = option_schema(options)
+        warnings = []
+        changes = {}
+        for edit in params["edits"]:
+            key, value = edit["key"], edit["value"]
+            try:
+                if key == "reset" and metro:
+                    self._reset_metro_options(options)
+                    continue
+                if key == "types":
+                    types = dict(TRANSIT_TYPES)
+                    if not isinstance(value, list) or any(name not in types for name in value):
+                        raise ValueError("Unknown transit type selection")
+                    value = [name for name in types if name in value]
+                elif key == "line_ids":
+                    value = self._transit_line_ids(value, metro)
+                else:
+                    if edit.get("child") is not None:
+                        value = {**options[key], edit["child"]: value}
+                    validate_option(options, key, value)
+            except (ValueError, TypeError, KeyError, OverflowError) as error:
+                label = (tr("gui.sidebar.transit_types_title") if key == "types" else
+                         tr("gui.transit.line_select_title") if key == "line_ids" else
+                         schema.get(key, {}).get("label", key))
+                warnings.append({"key": key, "label": label, "reason": str(error)})
+                continue
+            changes[key] = options[key] = value
+
+        if draft:
+            for key, value in changes.items():
+                self._stage_transit_option(key, value)
+        elif context == "map":
+            self.backend.update_map_transit_options(changes)
         else:
-            changes[key] = copy.deepcopy(value)
-        # A pending revert also has to be visible before the next layout starts.
-        self._city_draft['job']['opts'][key] = copy.deepcopy(value)
+            self.backend.update_transit_options(metro, options)
+        snapshot = self.snapshot()
+        snapshot["contextWriteWarnings"] = warnings
+        return snapshot
 
     def metro_options(self) -> dict:
         return self.backend.transit_options(True)
@@ -696,6 +813,67 @@ class EngineServer:
                 "fromVersion": notice["fromVersion"], "toVersion": notice["toVersion"],
                 "changes": [row(change) for change in changes]}
 
+    def _history(self, stack, theme_only=False):
+        return next((entry for entry in reversed(stack)
+                     if (entry['kind'] == 'theme' and entry['theme'] == self.backend.theme_stem or
+                         entry['kind'] == 'view' and not theme_only and entry['epoch'] == self._document_epoch)), None)
+
+    def _record_theme(self, before, after):
+        if before == after:
+            return
+        previous = self._history(self._undo, theme_only=True)
+        if previous and previous['after'] != before:
+            self._undo = [entry for entry in self._undo if entry['kind'] != 'theme' or entry['theme'] != self.backend.theme_stem]
+        self._record_edit({'kind': 'theme', 'before': before, 'after': after})
+
+    def _record_edit(self, entry):
+        entry.update(theme=self.backend.theme_stem, epoch=self._document_epoch)
+        self._undo.append(entry)
+        del self._undo[:-50]
+        owner = 'theme' if entry['kind'] == 'theme' else 'epoch'
+        self._redo = [record for record in self._redo
+                      if record['kind'] != entry['kind'] or record[owner] != entry[owner]]
+
+    def _replay_edit(self, redo, theme_only=False):
+        from .object_inspector import preference_value, set_preference
+        source, target = (self._redo, self._undo) if redo else (self._undo, self._redo)
+        record = self._history(source, theme_only)
+        if not record:
+            raise ValueError(i18n.tr('ui.winui_engine.dispatch.5f67276ac1'))
+        expected, data = (record['before'], record['after']) if redo else (record['after'], record['before'])
+        backend = self.backend
+        if record['kind'] == 'theme':
+            if backend.current_style_data() != expected:
+                raise RuntimeError(i18n.tr('ui.winui_engine.dispatch.8d612deac2'))
+            backend.commit_current_theme(data)
+            self.queue_theme_thumbnail(backend.theme_stem)
+        else:
+            context = record['context']
+            options = self.transit_options() if context == 'transit' else backend.map_transit_options()
+            if preference_value(backend, record['binding'], options) != expected:
+                raise RuntimeError(i18n.tr('ui.winui_engine.dispatch.8d612deac2'))
+            set_preference(backend, record['binding'], data, options)
+        source[:] = [entry for entry in source if entry is not record]
+        target.append(record)
+
+    @staticmethod
+    def _merge_theme_input(baseline, edited, current):
+        missing = object()
+        result = dict(current)
+        for key in baseline.keys() | edited.keys():
+            old, new, latest = baseline.get(key, missing), edited.get(key, missing), current.get(key, missing)
+            if old == new or latest == new:
+                continue
+            if all(isinstance(item, dict) for item in (old, new, latest)):
+                result[key] = EngineServer._merge_theme_input(old, new, latest)
+            elif latest != old:
+                raise RuntimeError(i18n.tr('ui.winui_engine.dispatch.69d8708938'))
+            elif new is missing:
+                result.pop(key, None)
+            else:
+                result[key] = new
+        return result
+
     def theme_revision(self) -> str:
         return hashlib.sha256(json.dumps({"theme": self.backend.theme_stem,
             "data": self.backend.current_style_data(), "themes": self.backend._saved_theme_records()},
@@ -710,7 +888,11 @@ class EngineServer:
         record = backend.user_themes.get(theme_id)
         if not new:
             base_id = (record.get("legacyBase") or record["base"]) if record else theme_id
-        defaults = normalize_theme(sanitize_theme_data(backend.theme_defaults(base_id))) if base_id else copy.deepcopy(data)
+        if record and not new:
+            defaults = backend.theme_reset_defaults(theme_id)
+        else:
+            defaults = backend.theme_defaults(base_id) if base_id else data
+        defaults = normalize_theme(sanitize_theme_data(defaults))
         saved = backend.theme_data(theme_id)
         fields = theme_meta.describe_theme(data)
         return {"theme": theme_id, "data": data,
@@ -719,13 +901,14 @@ class EngineServer:
                 "suggestedName": backend.suggest_theme_name(backend.theme_display() + " · " + tr("gui.theme.personal")),
                 "themes": backend.theme_choices(),
                 "migrationIssues": list(backend.theme_migration_issues),
-                "savedData": normalize_theme(sanitize_theme_data(saved)),
-                "savePath": "", "documentEpoch": self._document_epoch,
+                "savedData": data if not new and theme_id == backend.theme_stem else normalize_theme(sanitize_theme_data(saved)),
+                "canUndo": bool(self._history(self._undo, True)), "canRedo": bool(self._history(self._redo, True)),
+                "documentEpoch": self._document_epoch,
                 "settingsRevision": self.theme_revision(),
                 "sections": ["__basic__"] + [key for key in THEME_SECTIONS if key in data]
                             + [key for key, value in data.items()
                                if key not in THEME_SECTIONS and isinstance(value, dict)],
-                "fields": fields,
+                "fields": fields, "styleCategories": style_categories(data, defaults),
                 "sectionNames": {key: theme_meta.section_title(key) for key in data
                                  if isinstance(data[key], dict)},
                 "scenes": {"__basic__": "overall", "canvas": "overall",
@@ -979,9 +1162,14 @@ class EngineServer:
             return self.backend.poi_visibility_snapshot()
         return default_poi_visibility()
 
-    @staticmethod
-    def _leaf_profile_keys(profile: dict) -> set[str]:
-        return EngineServer._profile_paths(profile)
+    def _patch_poi_policy(self, target, current, changes):
+        allowed = self._profile_paths(default_poi_profile(target))
+        if not isinstance(changes, dict) or not set(changes) <= allowed:
+            raise ValueError("Unknown field for this POI policy")
+        updated = copy.deepcopy(current)
+        for path, value in changes.items():
+            self._set_profile_path(updated, path, value)
+        return updated
 
     def _reset_profile_fields(self, params: dict) -> dict:
         self._require_document_epoch(params)
@@ -990,26 +1178,19 @@ class EngineServer:
         keys = params.get("keys")
         if not isinstance(keys, list) or any(not isinstance(key, str) for key in keys):
             raise ValueError("profile reset keys must be an array of field paths")
-        if kind == "poi":
-            target = canonical_profile_target(target)
-            current = self.backend.get_poi_profile(target)
-            defaults = default_poi_profile(target)
-            setter = self.backend.set_poi_profile
-        elif kind == "output":
-            if target not in OUTPUT_PROFILE_TARGETS:
-                raise ValueError(f"unknown output profile target: {target!r}")
-            current = self.backend.get_output_profile(target)
-            defaults = default_output_profile(target)
-            setter = self.backend.set_output_profile
-        else:
-            raise ValueError("profile reset kind must be 'poi' or 'output'")
-        allowed = self._leaf_profile_keys(defaults)
+        if kind != "output":
+            raise ValueError("profile reset kind must be 'output'")
+        if target not in OUTPUT_PROFILE_TARGETS:
+            raise ValueError(f"unknown output profile target: {target!r}")
+        current = self.backend.get_output_profile(target)
+        defaults = default_output_profile(target)
+        allowed = self._profile_paths(defaults)
         if not set(keys) <= allowed:
             raise ValueError("reset keys include fields outside the visible profile")
         updated = copy.deepcopy(current)
         for key in dict.fromkeys(keys):
             self._set_profile_path(updated, key, self._profile_value(defaults, key))
-        normalized = setter(target, updated)
+        normalized = self.backend.set_output_profile(target, updated)
         return {"kind": kind, "target": target, "profile": normalized}
 
     @staticmethod
@@ -1070,11 +1251,9 @@ class EngineServer:
             selected = {}
             visible_layers = self.backend.map_layer_visibility()
 
-        requested_target = params.get("profileTarget", output_target)
-        if requested_target == "preview":
-            poi_target = "preview"
-        else:
-            poi_target = canonical_profile_target(str(requested_target))
+        poi_target = output_target
+        if params.get("profileTarget", output_target) != output_target:
+            raise ValueError("Export profile target does not match the selected context")
         poi_profile = (self.backend.get_poi_profile(poi_target)
                        if self.backend.has_document else default_poi_profile(poi_target))
         poi_visibility = self._current_poi_visibility()
@@ -1176,7 +1355,7 @@ class EngineServer:
         return RenderRegion(bounds, source, region.output_size)
 
     def _capture_output_snapshot(self, context: ContextMode, output_format: str,
-                                 params: dict) -> tuple[dict, dict, dict]:
+                                 params: dict, *, preview=False, frozen_profile=None) -> tuple[dict, dict, dict]:
         """缩略图与正式地图导出共用同一校验和快照路径。"""
         backend = self.backend
         capability = self._format_capabilities(context)[output_format]
@@ -1209,8 +1388,9 @@ class EngineServer:
                 raise ValueError("quickPng requires a PNG export and a boolean value")
             # 导出窗口可能仍持有旧快照；任务方向只取当前地图，随后随任务冻结。
             output["rotation"] = backend.rotation
-            poi_target = "preview" if output_format == "HTML" else target
-            poi = backend.get_poi_profile(poi_target)
+            view = canonical_profile_target(target)
+            poi_target = policy_target("preview" if preview or output_format == "HTML" else "png", view)
+            poi = backend.get_poi_profile(poi_target) if frozen_profile is None else frozen_profile
             job = backend.capture_png_export_job(context, region,
                 transit_options=self.transit_options() if context == ContextMode.TRANSIT else None,
                 output_profile=output, poi_profile=poi,
@@ -1220,15 +1400,16 @@ class EngineServer:
                 output["aa"] = False
                 job["aa"] = 1 if context == ContextMode.TRANSIT else False
             job["output_profile"] = copy.deepcopy(output)
-            job["poi_profile"] = copy.deepcopy(poi)
             job["poi_visibility_snapshot"] = copy.deepcopy(visibility)
             job["profile_target"] = target
             job["poi_profile_target"] = poi_target
+            if output_format == "HTML":
+                job["preview_profiles"] = {v: (copy.deepcopy(poi) if v == view else
+                    backend.get_poi_profile(policy_target("preview", v))) for v in ("normal", "transit")}
         job["style"] = backend.theme_stem
         job["ui"].setdefault("style_overrides", {})[backend.theme_stem] = copy.deepcopy(theme_data)
         if 'previewSizing' in params:
             raise ValueError('previewSizing is retired; use elementScale')
-        # capture_png_export_job 已解析共享可见性和配置规则。
         job["document_epoch"] = self._document_epoch
         return job, theme_data, layers
 
@@ -1503,6 +1684,13 @@ class EngineServer:
         from .render_jobs import build_artwork_job
         config = copy.deepcopy(previous['params']) if previous is not None else {
             'output': {'size': 4096}, 'region': None}
+        if previous is None:
+            kind = params.get('kind', 'normal')
+            prefs = self.backend.artwork_preferences(kind)
+            if not self.backend.split_map_symbols:
+                prefs.pop('poiDensity', None)
+            params = {**prefs, **params}
+            config['transitChanges'] = prefs.get('transitChanges', {})
         old_edge = config['output']['size']
         if 'longEdge' in params:
             edge = params['longEdge']
@@ -1523,22 +1711,25 @@ class EngineServer:
         kind = previous['job'].get('kind', 'normal') if previous else params.get('kind', 'normal')
         if kind not in ('normal', 'transit'):
             raise ValueError('Invalid geographic draft kind')
-        job, _, _ = self._capture_output_snapshot(ContextMode(kind), 'PNG', config)
-        density = params.get('poiDensity', config.get('poiDensity'))
-        if density is not None:
+        profile = previous['job']['poi_profile'] if previous else None
+        if 'poiDensity' in params:
+            if not self.backend.split_map_symbols:
+                raise ValueError('Artwork POI policy is edited in PNG export settings')
+            # The macOS canvas editor still submits density as part of its settings.
+            density = params['poiDensity']
             if not isinstance(density, dict) or set(density) != {'density_enabled', 'density_tier'}:
                 raise ValueError('Invalid artwork POI density')
-            profile = validate_poi_profile({**job['poi_profile'], **density}, kind)
-            config['poiDensity'] = copy.deepcopy(density)
-            job['poi_profile'] = profile
-            self.backend._attach_poi_render_config(job, job['poi_profile_target'],
-                profile=profile, visibility_snapshot=job['poi_visibility_snapshot'])
+            if profile is None:
+                profile = self.backend.get_poi_profile(policy_target('png', kind))
+            profile = {**profile, **density}
+        job, _, _ = self._capture_output_snapshot(ContextMode(kind), 'PNG', config, frozen_profile=profile)
         job['ui']['rotation'] = rotation
         theme_id = params.get('theme', previous.get('themeId') if previous else None)
         if theme_id is not None:
             if theme_id not in {choice['id'] for choice in self.backend.theme_choices()}:
                 raise ValueError('Unknown editor theme')
             job['style'] = theme_id
+            job['ui']['style_overrides'][theme_id] = self.backend.theme_data(theme_id)
         if previous is not None and previous.get('themeData') is not None:
             job['ui']['style_overrides'][job['style']] = copy.deepcopy(previous['themeData'])
         if 'data' in params:
@@ -1568,16 +1759,32 @@ class EngineServer:
         config['region'] = {'bounds': list(checked.derive_params['world_bounds']), 'source': source}
         return config, rotation, job, checked.canvas
 
+    def _save_artwork_config(self, config, rotation, job):
+        kind = job.get('kind', 'normal')
+        preferences = {'longEdge': config['output']['size'], 'rotation': rotation,
+                       'elementScale': config['output']['elementScale'],
+                       'sourceFile': self.backend.source_file,
+                       'region': None if config['region']['source'] == 'city' else config['region']}
+        if self.backend.split_map_symbols:
+            preferences['poiDensity'] = {key: job['poi_profile'][key] for key in ('density_enabled', 'density_tier')}
+        if kind == 'transit':
+            preferences['transitChanges'] = config.get('transitChanges', {})
+        if preferences != self.backend.artwork_preferences(kind) or self.backend.artwork_preferences_warning:
+            self.backend.save_artwork_preferences(kind, preferences)
+
     def _city_draft_state(self):
         config = self._city_draft
         if config is None:
             return {'active': False, 'documentEpoch': self._document_epoch}
+        profile = config['job']['poi_profile']
+        legacy = {'poiDensity': {key: profile[key] for key in ('density_enabled', 'density_tier')}} if self.backend.split_map_symbols else {}
         return {'active': True, 'documentEpoch': self._document_epoch,
+            'warnings': self._render_warnings(),
             'revision': config['revision'], 'status': 'preparing' if config['waiting'] else self.artwork_state.status,
             'config': {'kind': config['job'].get('kind', 'normal'), 'region': copy.deepcopy(config['params']['region']),
                 'longEdge': config['params']['output']['size'], 'rotation': config['rotation'],
                 'elementScale': config['params']['output']['elementScale'],
-                'poiDensity': {key: config['job']['poi_profile'][key] for key in ('density_enabled', 'density_tier')},
+                'poiProfile': copy.deepcopy(profile), **legacy,
                 **config['canvas']}}
 
     def _city_base_needs_rebuild(self, bundle, required, config=None):
@@ -1596,8 +1803,16 @@ class EngineServer:
             data = self.backend.theme_data(job['style'])
         return resolve(data, job['elementScale'])[0] if is_pixel_theme(data) else data
 
+    def _check_export_target(self, target):
+        source = self.backend.source_file
+        if source:
+            path, source_path = Path(target).resolve(), Path(source).resolve()
+            if path == source_path or (path.is_file() and source_path.is_file() and path.samefile(source_path)):
+                raise ValueError(f'The open map is read-only. Choose another export file: {source_path}')
+
     def export_artwork(self, target, *, long_edge=None, aa=1):
         """固定接受时的最新修订；等待其布局，不依赖网页呈现。"""
+        self._check_export_target(target)
         from concurrent.futures import Future
         from .artwork import MAX_EDGE
         if long_edge is not None and (type(long_edge) is not int or not 1 <= long_edge <= MAX_EDGE):
@@ -1771,6 +1986,7 @@ class EngineServer:
                                 emitting = time.perf_counter()
                                 self._artwork_progress(task[1], task[6].get('operationId'), 'delivering', 100)
                                 self.event('artworkReady', {'artwork': payload,
+                                    'warnings': self._render_warnings(),
                                     'operationId': task[6].get('operationId'),
                                     'diagnostics': {key: diagnostics[key] for key in
                                         ('timings', 'request', 'payload', 'delivery', 'reusedLayout') if key in diagnostics},
@@ -1801,9 +2017,120 @@ class EngineServer:
         backend._local_render_thread = threading.Thread(target=worker, name='winui-artwork', daemon=True)
         backend._local_render_thread.start()
 
+    def _describe_selection(self, params):
+        from .object_inspector import describe
+        self._require_document_epoch(params)
+        if not self.backend.has_document:
+            raise RuntimeError(i18n.tr('ui.winui_engine.dispatch.ae3f8c8a07'))
+        frame = params['object']
+        if not isinstance(frame, dict):
+            raise ValueError('Object selection is required')
+        context = params.get('context', 'map')
+        options = self.transit_options() if context == 'transit' else self.backend.map_transit_options()
+        model, bindings = describe(self.backend, frame, context, options)
+        return model, bindings, options
+
+    def _inspector_response(self, params):
+        from .fonts import available_font_options
+        model, _, _ = self._describe_selection(params)
+        return dict(model, fonts=[{'value': v, 'label': label} for v, label in available_font_options()],
+                    documentEpoch=self._document_epoch, canUndo=bool(self._history(self._undo)),
+                    canRedo=bool(self._history(self._redo)))
+
+    def _edit_fields(self, params, *, reset):
+        from .object_inspector import selected_fields, preference_value, set_preference, validate, write_path
+        backend = self.backend
+        key = params.get('key')
+        if 'object' in params:
+            model, bindings, options = self._describe_selection(params)
+            if params.get('settingsRevision') != model['settingsRevision']:
+                raise RuntimeError(i18n.tr('ui.winui_engine.dispatch.80bd243ed5'))
+            targets = selected_fields(model, bindings, params, reset)
+        elif 'category' in params:
+            self._require_document_epoch(params)
+            if params.get('settingsRevision') != self.theme_revision():
+                raise RuntimeError(i18n.tr('ui.winui_engine.dispatch.80bd243ed5'))
+            category = params['category']
+            if not isinstance(category, str):
+                raise ValueError('Expected a theme category')
+            groups = style_categories(backend.current_style_data(), backend.theme_reset_defaults(), category)
+            if category not in groups:
+                raise ValueError('Unknown theme category')
+            fields = groups[category]['fields']
+            if not reset and (not isinstance(key, str) or key not in fields):
+                raise ValueError('Unknown category field')
+            selected = fields.values() if reset else [fields[key]]
+            targets = [(field, {'path': field['path'].split('.'), 'default': field['resetValue']}) for field in selected]
+            if not reset:
+                validate(fields[key], params['value'])
+        else:
+            if reset or not isinstance(key, str) or key not in FIELDS:
+                raise ValueError('Unknown field or reset target')
+            backend.apply_style_override(key, params['value'])
+            return {'value': backend.field_value(key)}
+
+        data = backend.current_style_data()
+        for field, binding in targets:
+            if 'field' in binding:
+                k = binding['field']
+                value = backend.theme_default_field_value(k, FIELDS[k].default) if reset else params['value']
+                backend.edit_style_field(data, k, value)
+            elif 'path' in binding:
+                path = binding['path']
+                value = binding['default'] if reset else params['value']
+                if reset and 'resetValue' not in field:
+                    from .object_inspector import read_path
+                    value = read_path(backend.theme_reset_defaults(), path, value)
+                if field['value'] == value:
+                    continue
+                if path[0] == 'railway' and not data['railway'].get(path[1]):
+                    from .layers.railway_layer import railway_kind_config
+                    data['railway'][path[1]] = copy.deepcopy(railway_kind_config(data['railway'], path[1]))
+                write_path(data, path, value)
+            else:
+                before = preference_value(backend, binding, options)
+                value = params['value']
+                if before != value:
+                    set_preference(backend, binding, value, options)
+                    self._record_edit({'kind': 'view', 'context': params.get('context', 'map'),
+                                       'binding': binding, 'before': before, 'after': value})
+                return {}
+        backend.commit_current_theme(data)
+        return {}
+
     def dispatch(self, method: str, params: dict) -> Any:
+        # All theme entry points use the same durable change and history boundary.
+        if method == 'commitThemeDraft':
+            self._require_document_epoch(params)
+            if params.get('savePath') is not None:
+                raise ValueError('Use exportThemeDraft to write a theme file')
+        if method not in {'commitThemeDraft', 'setField', 'resetFields', 'setTextIconSettings', 'acknowledgeThemeUpdate'}:
+            return self._dispatch(method, params)
+        backend = self.backend
+        identity = backend.theme_stem
+        before = backend.current_style_data()
+        preset_revision = self.theme_revision() if identity not in backend.user_themes else None
+        result = self._dispatch(method, params)
+        after = backend.current_style_data()
+        if before != after and not (method == 'commitThemeDraft' and params.get('new')):
+            if identity != backend.theme_stem:
+                self._preset_edit = (identity, preset_revision, backend.theme_stem)
+                before['name'] = after['name']
+            self._record_theme(before, after)
+        if method == 'commitThemeDraft' and 'draft' in result:
+            result['draft'].update(canUndo=bool(self._history(self._undo, True)), canRedo=bool(self._history(self._redo, True)))
+        if before != after and method in {'setField', 'resetFields', 'setTextIconSettings'}:
+            self.queue_theme_thumbnail(backend.theme_stem)
+        if method in {'setField', 'resetFields'} and 'object' in params:
+            return self._inspector_response(params)
+        return result
+
+    def _dispatch(self, method: str, params: dict) -> Any:
         """校验并分派 WinUI 协议命令，统一返回结果或边界错误。"""
         backend = self.backend
+        # 在相邻命令之间识别手动修改，涵盖图层快捷键、批量 POI 设置及个人主题编辑。
+        if self._satellite_session is not None:
+            self._satellite_session.observe(backend.satellite_display_settings())
         if method == 'getCityArtworkGeometry':
             self._require_document_epoch(params)
             from .artwork import MAX_EDGE
@@ -1872,6 +2199,9 @@ class EngineServer:
                 road_level=params.get('roadLevel'), label_type=params.get('labelType'))
             return {'documentEpoch': self._document_epoch,
                     'bounds': list(bounds) if bounds is not None else None}
+        if method == 'getArtworkPreferences':
+            self._require_document_epoch(params)
+            return backend.artwork_preferences(params['kind'])
         if method == 'getCityArtworkState':
             self._require_document_epoch(params)
             return self._city_draft_state()
@@ -1882,7 +2212,7 @@ class EngineServer:
                     snapshot.identity != (self._document_epoch, params['artworkRevision'])):
                 return None
             return snapshot.to_dict()
-        if method in {'beginCityArtwork', 'refreshCityArtwork', 'updateCityArtwork', 'previewCityArtworkTheme'}:
+        if method in {'beginCityArtwork', 'refreshCityArtwork', 'updateCityArtwork', 'previewCityArtworkTheme', 'setDraftPoiPolicy'}:
             self._require_document_epoch(params)
             operation_id = params.get('operationId')
             if operation_id is not None and (type(operation_id) is not int or operation_id <= 0):
@@ -1891,6 +2221,7 @@ class EngineServer:
                 if self._artwork_scene is None:
                     raise RuntimeError('Start the map preview before entering the editor')
                 config, rotation, job, canvas = self._city_draft_job(params)
+                self._save_artwork_config(config, rotation, job)
                 self._city_draft = {'epoch': self._document_epoch, 'started': time.perf_counter(),
                     'params': config, 'rotation': rotation, 'job': job, 'canvas': canvas,
                     'waiting': False, 'kind': 'initial', 'incremental': params.get('incremental') is True}
@@ -1901,7 +2232,15 @@ class EngineServer:
                     raise RuntimeError('The city draft has changed; refresh its configuration')
                 if method == 'previewCityArtworkTheme' and 'data' not in params:
                     raise ValueError('Missing editor theme data')
-                config, rotation, job, canvas = self._city_draft_job(params, self._city_draft)
+                previous = self._city_draft
+                if method == 'setDraftPoiPolicy':
+                    old_job = previous['job']
+                    target = old_job['poi_profile_target']
+                    updated = self._patch_poi_policy(target, old_job['poi_profile'], params['changes'])
+                    previous = {**previous, 'job': {**old_job, 'poi_profile': updated}}
+                config, rotation, job, canvas = self._city_draft_job(params, previous)
+                if method in {'beginCityArtwork', 'updateCityArtwork'}:
+                    self._save_artwork_config(config, rotation, job)
                 self._city_draft = copy.deepcopy(self._city_draft)
                 self._city_draft.update(params=config, rotation=rotation, job=job, canvas=canvas)
                 if method == 'previewCityArtworkTheme':
@@ -1917,7 +2256,8 @@ class EngineServer:
             if method != 'beginCityArtwork' and params.get('debounce') is True:
                 return self._schedule_city_edit()
             try:
-                return self._start_city_draft()
+                result = self._start_city_draft()
+                return self._city_draft_state() if method == 'setDraftPoiPolicy' else result
             except Exception as exc:
                 self._city_draft['waiting'] = False
                 self.artwork_state.fail((self._document_epoch, self.artwork_state.revision), str(exc))
@@ -2040,75 +2380,8 @@ class EngineServer:
             if method == "getBuildingSelection":
                 return catalog.selection(params.get("buildingId"), backend.current_style_data())
             return catalog.highlight(params.get("category"))
-        if method in {"getObjectInspector", "setInspectorField", "resetInspectorGroup", "undoInspector", "redoInspector"}:
-            from .object_inspector import describe, apply, capture, restore
-            self._require_document_epoch(params)
-            if not backend.has_document:
-                raise RuntimeError(i18n.tr('ui.winui_engine.dispatch.ae3f8c8a07'))
-            frame = params.get("object")
-            if not isinstance(frame, dict):
-                raise ValueError("Object selection is required")
-            context = str(params.get("context", "map"))
-            options = self.transit_options() if context == "transit" else backend.map_transit_options()
-            if getattr(self, "_inspector_history_epoch", None) != self._document_epoch:
-                self._inspector_history_epoch = self._document_epoch
-                self._inspector_undo, self._inspector_redo = [], []
-            style_data = self._city_draft.get('themeData') if method == 'getObjectInspector' and self._city_draft is not None else None
-            model, _ = describe(backend, frame, context, options, style_data=style_data)
-            if method != "getObjectInspector":
-                if params.get("settingsRevision") != model["settingsRevision"]:
-                    raise RuntimeError(i18n.tr('ui.winui_engine.dispatch.80bd243ed5'))
-                if method in {"undoInspector", "redoInspector"}:
-                    source = self._inspector_undo if method == "undoInspector" else self._inspector_redo
-                    destination = self._inspector_redo if method == "undoInspector" else self._inspector_undo
-                    if not source:
-                        raise ValueError(i18n.tr('ui.winui_engine.dispatch.5f67276ac1'))
-                    record = source[-1]
-                    record_options = self.transit_options() if record["context"] == "transit" else backend.map_transit_options()
-                    current, _ = describe(backend, record["object"], record["context"], record_options)
-                    if current["settingsRevision"] != record["revision"]:
-                        raise RuntimeError(i18n.tr('ui.winui_engine.dispatch.8d612deac2'))
-                    updated_options = restore(backend, record["before"] if method == "undoInspector" else record["after"], record_options)
-                    current, _ = describe(backend, record["object"], record["context"], updated_options)
-                    source.pop()
-                    record["revision"] = current["settingsRevision"]
-                    destination.append(record)
-                    for stack in (source, destination):
-                        if stack:
-                            top = stack[-1]
-                            top_options = self.transit_options() if top["context"] == "transit" else backend.map_transit_options()
-                            top_model, _ = describe(backend, top["object"], top["context"], top_options)
-                            top["revision"] = top_model["settingsRevision"]
-                else:
-                    if self._inspector_undo:
-                        top = self._inspector_undo[-1]
-                        top_options = self.transit_options() if top["context"] == "transit" else backend.map_transit_options()
-                        top_model, _ = describe(backend, top["object"], top["context"], top_options)
-                        if top["revision"] != top_model["settingsRevision"]:
-                            # 新编辑不能使旧记录覆盖其间发生的外部修改。
-                            self._inspector_undo.clear()
-                            self._inspector_redo.clear()
-                    group = params.get("group") if method == "resetInspectorGroup" else None
-                    before = capture(backend, frame, context, options, params.get("key"), group)
-                    previous_revision = model["settingsRevision"]
-                    apply(backend, frame, context, options,
-                          key=params.get("key"), value=params.get("value"), reset_group=group)
-                    options = self.transit_options() if context == "transit" else backend.map_transit_options()
-                    after = capture(backend, frame, context, options, targets=before)
-                    current, _ = describe(backend, frame, context, options)
-                    if current["settingsRevision"] != previous_revision:
-                        self._inspector_undo.append({"object": copy.deepcopy(frame), "context": context,
-                            "before": before, "after": after, "revision": current["settingsRevision"]})
-                        self._inspector_undo = self._inspector_undo[-50:]
-                        self._inspector_redo.clear()
-                options = self.transit_options() if context == "transit" else backend.map_transit_options()
-                model, _ = describe(backend, frame, context, options)
-            from .fonts import available_font_options
-            model["fonts"] = [{"value": v, "label": label} for v, label in available_font_options()]
-            model["documentEpoch"] = self._document_epoch
-            model["canUndo"] = bool(self._inspector_undo)
-            model["canRedo"] = bool(self._inspector_redo)
-            return model
+        if method == "getObjectInspector":
+            return self._inspector_response(params)
         if method == "getRangeProfile":
             return self.range_profile()
         if method == "getRangePreset":
@@ -2141,6 +2414,14 @@ class EngineServer:
             self._poi_editor_token = None
             self._poi_editor_mtime = None
             return {"saved": count}
+        if method in {"undoEdit", "redoEdit"}:
+            self._require_document_epoch(params)
+            inspector = 'object' in params
+            revision = self._describe_selection(params)[0]['settingsRevision'] if inspector else self.theme_revision()
+            if params['settingsRevision'] != revision:
+                raise RuntimeError(i18n.tr('ui.winui_engine.dispatch.69d8708938'))
+            self._replay_edit(method == "redoEdit", theme_only=not inspector)
+            return self._inspector_response(params) if inspector else self.theme_draft()
         if method == "getThemeDraft":
             self.backend.reset_style_preview_regions()
             theme_id = params.get('theme', backend.theme_stem)
@@ -2193,12 +2474,13 @@ class EngineServer:
             from .theme_library import export_file, validate_name
             data = self.validate_theme_draft(params["data"], backend.current_style_data())
             data["name"] = validate_name(data.get("name"))
+            self._check_export_target(params["path"])
             export_file(str(params["path"]), data)
             return {"exported": True}
         if method == "describeThemeDraft":
             from .theme_metadata import describe_theme
             data = normalize_theme(self.validate_theme_draft(params["data"], backend.current_style_data()))
-            return {"data": data, "fields": describe_theme(data)}
+            return {"data": data, "fields": describe_theme(data), "styleCategories": style_categories(data, backend.theme_reset_defaults())}
         if method == "renderThemeTextSample":
             self._require_document_epoch(params)
             return self.theme_text_sample(params)
@@ -2210,24 +2492,22 @@ class EngineServer:
                 self._theme_preview_pending = None
             return {"cancelled": True}
         if method == "commitThemeDraft":
-            self._require_document_epoch(params)
-            if params.get("settingsRevision") is not None and params["settingsRevision"] != self.theme_revision():
-                raise RuntimeError(i18n.tr('ui.winui_engine.dispatch.69d8708938'))
             selected_theme = str(params['theme'])
-            embedded = params.get('artwork') is True and self._city_draft is not None
-            if selected_theme != backend.theme_stem and not (embedded and selected_theme in {choice['id'] for choice in backend.theme_choices()}):
+            if (not params.get('new') and isinstance(params.get('baseline'), dict) and
+                    self._preset_edit == (selected_theme, params.get('settingsRevision'), backend.theme_stem)):
+                selected_theme = backend.theme_stem
+            alternate_artwork_theme = (params.get('artwork') is True and self._city_draft is not None
+                                       and selected_theme != backend.theme_stem)
+            if selected_theme != backend.theme_stem and not (
+                    alternate_artwork_theme and selected_theme in {choice['id'] for choice in backend.theme_choices()}):
                 raise RuntimeError(i18n.tr('ui.winui_engine.dispatch.43f245906a'))
-            data = self.validate_theme_draft(params["data"], backend.theme_data(selected_theme) if embedded else backend.current_style_data())
-            if params.get("savePath") is not None:
-                from .theme_library import export_file
-                export_file(str(params["savePath"]), data)
-                return {"applied": False, "saved": False, "exported": True,
-                        "theme": backend.theme_stem, "settingsRevision": self.theme_revision()}
-            if params.get("persist") is False and not embedded:
-                backend.on_style_applied(data)
-                backend.invalidate_preview_compile()
-                return {"applied": True, "saved": False, "theme": selected_theme,
-                        "settingsRevision": self.theme_revision(), "draft": self.theme_draft()}
+            current = backend.theme_data(selected_theme) if alternate_artwork_theme else backend.current_style_data()
+            data = params['data']
+            if params.get("settingsRevision") is not None and params["settingsRevision"] != self.theme_revision():
+                if params.get('new') or not isinstance(params.get('baseline'), dict) or not isinstance(data, dict):
+                    raise RuntimeError(i18n.tr('ui.winui_engine.dispatch.69d8708938'))
+                data = self._merge_theme_input(params['baseline'], data, normalize_theme(sanitize_theme_data(current)))
+            data = self.validate_theme_draft(data, current)
             record = backend.user_themes.get(selected_theme)
             creating = params.get("new", False)
             if not isinstance(creating, bool):
@@ -2248,15 +2528,15 @@ class EngineServer:
                     identity = imported["theme"]
                 source = (origin, digest)
                 base_id = None
-            if not creating and record is None:
-                current = backend.theme_data(selected_theme)
+            if not creating and record is None and not alternate_artwork_theme:
                 if name == current.get("name") and normalize_theme(current) == normalize_theme(data):
                     return {"applied": False, "saved": False, "theme": backend.theme_stem,
                             "settingsRevision": self.theme_revision(), "draft": self.theme_draft(theme_id=selected_theme)}
-            if record is None and name == backend.theme_display():
-                name = backend.suggest_theme_name(name + " · " + tr("gui.theme.personal"))
             with self._theme_preview_lock:
-                backend.save_personal_theme(data, identity=identity, base_id=base_id, name=name, source=source)
+                if creating or alternate_artwork_theme:
+                    backend.save_personal_theme(data, identity=identity, base_id=base_id, name=name, source=source)
+                else:
+                    backend.commit_current_theme(data, name)
             self.queue_theme_thumbnail(backend.theme_stem)
             if source is not None:
                 self._theme_import = None
@@ -2279,9 +2559,6 @@ class EngineServer:
                         path.unlink()
                 except OSError as error:
                     self.event('themeThumbnailFailed', {'theme': identity, 'message': str(error)})
-            if self._city_draft is not None:
-                self._city_draft.pop('themeData', None)
-                self._city_draft.pop('themeId', None)
             return {'deleted': identity, 'draft': self.theme_draft()}
         if method == "getPreviewTheme":
             return backend.preview_theme(map_symbols=params.get("map"))
@@ -2325,15 +2602,7 @@ class EngineServer:
             if "documentEpoch" in params:
                 self._require_document_epoch(params)
             metro = bool(params.get("metro", False))
-            known = {int(line["id"]) for line in backend.transit_line_catalog()}
-            raw_ids = params.get("lineIds")
-            if raw_ids is not None and not isinstance(raw_ids, list):
-                raise ValueError("lineIds must be an array or null")
-            ids = None if raw_ids is None else sorted({int(value) for value in raw_ids})
-            if metro and ids == []:
-                raise ValueError(i18n.tr('ui.winui_engine.dispatch.9c2202a4e4'))
-            if ids is not None and not set(ids) <= known:
-                raise ValueError("unknown transit line id")
+            ids = self._transit_line_ids(params.get("lineIds"), metro)
             if params.get("draft"):
                 self._draft_transit_options()
                 self._stage_transit_option("line_ids", ids)
@@ -2347,11 +2616,20 @@ class EngineServer:
             return {"lineIds": ids}
         if method == "setTheme":
             changed = backend.set_theme(str(params["theme"]))
+            if changed:
+                self._preset_edit = None
             return {"changed": changed, "snapshot": self.snapshot()}
         if method == "applySatelliteRecommendations":
             self._require_document_epoch(params)
-            self._check_satellite_texture(backend.theme_data("satellite"), params.get("maxTextureSize"))
-            backend.apply_satellite_recommendations()
+            remember = self._satellite_session is not None or params.get("rememberSatelliteSettings") is True
+            if remember and self._export.request_id and self._export.format in {"RMG", "HTML"}:
+                raise RuntimeError("An export is in progress")
+            session = self._satellite_session or _SatelliteSession(backend.satellite_display_settings())
+            theme = "satellite" if "theme" in session.expected else backend.theme_stem
+            self._check_satellite_texture(backend.theme_data(theme), params.get("maxTextureSize"))
+            session.expected.update(backend.apply_satellite_recommendations(session.expected))
+            if remember:
+                self._satellite_session = session
             return {"snapshot": self.snapshot(), "mapLayers": backend.map_layer_visibility()}
         if method == "getThemeUpdate":
             return {"notice": self.theme_update_notice(include_handled=True, identity=params.get("theme"))}
@@ -2362,8 +2640,6 @@ class EngineServer:
                 raise ValueError("apply must be a boolean")
             identity = str(params["theme"])
             backend.acknowledge_theme_update(apply, identity, str(params["revision"]), str(params["sourceDigest"]))
-            if apply and self._city_draft is not None and self._city_draft.get('themeId') == identity:
-                self._city_draft['themeData'] = backend.theme_data(identity)
             return {"snapshot": self.snapshot()}
         if method == "getTextIconSettings":
             target = canonical_profile_target(str(params["target"]))
@@ -2374,34 +2650,30 @@ class EngineServer:
             current_style = backend.current_style_data()
             options = self.metro_options() if target == "metro" else self.transit_options()
             if target != "metro":
-                for key, value in backend._transport_sizes(theme_defaults).items():
+                for key, value in backend._transport_sizes(theme_defaults, city=target == "normal").items():
                     projected.setdefault(key, value)
             option_defaults = {key: projected[key] for key in TEXT_ICON_OPTIONS[target]}
             text_fields = EXTENDED_TEXT_ICON_FIELDS if backend.split_map_symbols else TEXT_ICON_FIELDS
+            # The existing macOS text/icon editor uses this projection of the preview policy.
+            legacy_target = policy_target("preview", target) if target != "metro" else None
             return {"theme": backend.theme_stem, "enabled": bool(backend.layer_visibility["label"]),
+                "profile": backend.get_poi_profile(legacy_target) if legacy_target else {},
+                "profileDefaults": default_poi_profile(legacy_target) if legacy_target else {},
                 **({"mapSymbolVisibility": backend.map_symbol_visibility()} if backend.split_map_symbols else {}),
                 "fields": {key: backend.field_value(key, FIELDS[key].default, style_data=current_style) for key in text_fields},
                 "defaults": {key: backend.theme_default_field_value(key, FIELDS[key].default, style_data=theme_defaults) for key in text_fields},
-                "profile": backend.get_poi_profile(target), "profileDefaults": default_poi_profile(target),
                 "visibility": backend.poi_visibility_snapshot(),
                 "visibilityDefaults": default_poi_visibility(),
                 "optionDefaults": option_defaults,
                 "optionSchema": option_schema(options),
                 "options": options}
-        if method in {"setPoiDensity", "setPoiProfileField"}:
+        if method in {"getPoiPolicy", "setPoiPolicy"}:
             self._require_document_epoch(params)
-            if not backend.has_document:
-                raise RuntimeError(i18n.tr('ui.winui_engine.dispatch.ae3f8c8a07'))
-            target = canonical_profile_target(str(params["target"]))
-            key = params["key"]
-            allowed_fields = {"density_enabled", "density_tier"}
-            if method == "setPoiProfileField":
-                allowed_fields.add("png_internal_buildings")
-            if key not in allowed_fields:
-                raise ValueError(f"unknown POI profile field: {key!r}")
+            target = policy_target(params["side"], params["view"])
             profile = backend.get_poi_profile(target)
-            profile[key] = params["value"]
-            return {"profile": backend.set_poi_profile(target, profile)}
+            if method == "setPoiPolicy":
+                profile = backend.set_poi_profile(target, self._patch_poi_policy(target, profile, params["changes"]))
+            return {"profile": profile, "defaults": default_poi_profile(target)}
         if method == "setTextIconSettings":
             self._require_document_epoch(params)
             if not backend.has_document:
@@ -2409,7 +2681,6 @@ class EngineServer:
             if params.get("theme") != backend.theme_stem:
                 raise ValueError(i18n.tr('ui.winui_engine.dispatch.7ddd21b8bf'))
             target = canonical_profile_target(str(params["target"]))
-            profile = validate_poi_profile(params["profile"], target)
             visibility = normalize_poi_visibility_snapshot(params["visibility"])
             if target == "normal" and "enabled" in params and not isinstance(params["enabled"], bool):
                 raise ValueError(i18n.tr('ui.winui_engine.dispatch.96b57316e5'))
@@ -2448,10 +2719,19 @@ class EngineServer:
                 for key, value in map_symbols.items()
             ):
                 raise ValueError("Invalid map symbol visibility")
+            legacy_target = policy_target("preview", target) if target != "metro" and "profile" in params else None
+            legacy_profile = validate_poi_profile(params["profile"], legacy_target) if legacy_target else None
             # 发布前先校验完整草稿。
+            data = backend.current_style_data()
             for key, value in fields.items():
-                backend.apply_style_override(key, value)
-            backend.set_poi_profile(target, profile)
+                if not backend.is_view_field(key):
+                    backend.edit_style_field(data, key, value)
+            backend.commit_current_theme(data)
+            for key, value in fields.items():
+                if backend.is_view_field(key):
+                    backend.apply_view_field(key, value)
+            if legacy_target:
+                backend.set_poi_profile(legacy_target, legacy_profile)
             backend.set_poi_visibility_snapshot(visibility)
             if target == "normal" and "enabled" in params:
                 backend.set_layer_visibility("label", params["enabled"])
@@ -2503,51 +2783,26 @@ class EngineServer:
             if key not in backend.layer_visibility:
                 raise ValueError(f"unknown layer: {key}")
             enabled = bool(params["enabled"])
-            if key == "satellite" and enabled:
-                self._check_satellite_texture(backend.current_style_data(), params.get("maxTextureSize"))
+            if "documentEpoch" in params:
+                self._require_document_epoch(params)
+            if key == "satellite":
+                if enabled and not backend.layer_visibility[key]:
+                    self._enter_satellite(params.get("maxTextureSize"), params.get("rememberSatelliteSettings") is True)
+                elif not enabled and not self._exit_satellite(params.get("restoreSatellite"), params.get("exitTheme")):
+                    return {"needsSatelliteExitChoice": True}
+            elif key != "poi":
+                if key == "terrain" and enabled and backend.layer_visibility["satellite"]:
+                    raise ValueError("Terrain visibility is locked while satellite imagery is visible")
+                backend.set_layer_visibility(key, enabled)
+            visibility = self._current_poi_visibility()
             if key == "poi":
-                if "documentEpoch" in params:
-                    self._require_document_epoch(params)
-                visibility = self._current_poi_visibility()
                 visibility["icons"] = {group: enabled for group in POI_GROUPS}
                 visibility = backend.set_poi_visibility_snapshot(visibility)
-            else:
-                backend.set_layer_visibility(key, enabled)
-                visibility = self._current_poi_visibility()
             layers = dict(backend.layer_visibility)
             layers["poi"] = any(visibility["icons"].values())
             return {"layers": layers, "mapLayers": backend.map_layer_visibility(), "poiVisibility": visibility}
-        if method == "setField":
-            key = str(params["key"])
-            if key not in FIELDS:
-                raise ValueError(f"unknown field: {key}")
-            backend.apply_style_override(key, params["value"])
-            return {"value": backend.field_value(key)}
-        if method == "resetLayer":
-            layer = str(params["layer"])
-            if layer not in LAYER_FIELDS:
-                raise ValueError(f"unknown layer: {layer}")
-            for key in LAYER_FIELDS[layer]:
-                field = FIELDS[key]
-                backend.apply_style_override(
-                    key, backend.theme_default_field_value(key, field.default))
-            return {"fields": {key: backend.field_value(key, FIELDS[key].default)
-                               for key in LAYER_FIELDS[layer]}}
-        if method == "resetFields":
-            self._require_document_epoch(params)
-            keys = params.get("keys")
-            if not isinstance(keys, list) or any(not isinstance(key, str) for key in keys):
-                raise ValueError("reset keys must be an array of visible field keys")
-            text_fields = EXTENDED_TEXT_ICON_FIELDS if backend.split_map_symbols else TEXT_ICON_FIELDS
-            visible = {key for group in LAYER_FIELDS.values() for key in group} | set(text_fields)
-            if not set(keys) <= visible:
-                raise ValueError("reset keys include fields outside the visible pages")
-            for key in dict.fromkeys(keys):
-                field = FIELDS[key]
-                value = backend.theme_default_field_value(key, field.default)
-                backend.apply_style_override(key, value)
-            return {"fields": {key: backend.field_value(key, FIELDS[key].default)
-                               for key in dict.fromkeys(keys)}}
+        if method in {"setField", "resetFields"}:
+            return self._edit_fields(params, reset=method == "resetFields")
         if method == "resetProfileFields":
             return self._reset_profile_fields(params)
         if method == "setLabelChild":
@@ -2577,6 +2832,8 @@ class EngineServer:
             else:
                 backend.set_poi_category_enabled(target, enabled)
             return {"enabled": enabled, "poiVisible": backend.map_layer_visibility()["poi"]}
+        if method == "setTransitSettings":
+            return self._set_transit_settings(params)
         if method == "setTransitType":
             key = str(params["key"])
             enabled = bool(params["enabled"])
@@ -2608,12 +2865,8 @@ class EngineServer:
             metro = bool(params.get("metro", False))
             return option_schema(self.metro_options() if metro else backend.map_transit_options() if params.get("map") else self.transit_options())
         if method == "resetMetroGenerationOptions":
-            from .view_settings import default_view_settings, view_options
-            defaults = view_options(default_view_settings()["metro"], True)
             options = self.metro_options()
-            for key in ("merge_enabled", "merge_range", "spacing", "schematic_water",
-                        "water_smoothing", "facilities_enabled", "schematic_options"):
-                options[key] = defaults[key]
+            self._reset_metro_options(options)
             backend.update_transit_options(True, options)
             return {"options": self.metro_options()}
         if method == "setTransitOption":
@@ -2769,6 +3022,7 @@ class EngineServer:
                     raise ValueError(i18n.tr('ui.winui_engine.dispatch.fd1e2dca12'))
                 extension = ".html" if output_format == "HTML" else ".png"
                 requested_target = str(Path(backend.output_dir) / f"map{extension}")
+            self._check_export_target(requested_target)
             output_path = Path(requested_target).resolve()
             if method == "export":
                 backend.output_dir = str(output_path if output_format in {"RMG", "RMP"}

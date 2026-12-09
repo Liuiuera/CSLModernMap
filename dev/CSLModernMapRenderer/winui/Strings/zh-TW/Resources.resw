@@ -3428,7 +3428,7 @@ Esc  取消目前工作</value>
     <comment>ThemeEditorDialog.Fields.cs:82</comment>
   </data>
   <data name="ThemeEditorDialog_Fields_PageDescription_7245F659EA" xml:space="preserve">
-    <value>儲存預設的修改會建立個人主題；儲存個人主題會更新原主題。匯出可另存為 YAML 檔案。</value>
+    <value>主題修改會自動儲存。首次修改內建預設時，會建立個人主題。可將目前的主題匯出為 YAML 檔案。</value>
     <comment>ThemeEditorDialog.Fields.cs:85</comment>
   </data>
   <data name="ThemeEditorDialog_Fields_PageDescription_8714276423" xml:space="preserve">
@@ -4410,7 +4410,9 @@ Esc  取消目前工作</value>
   <data name="Ribbon_IntroLater" xml:space="preserve"><value>暫不</value></data>
   <data name="RmpEditor_showNames" xml:space="preserve"><value>顯示站名</value></data>
   <data name="RmpEditor_showDefaultNames" xml:space="preserve"><value>顯示預設站名</value></data>
-  <data name="BuildingCategory_Help" xml:space="preserve"><value>選擇「分類上色」後生效。開啟「指定顏色」影響該類別的全部建築；關閉可恢復自動 POI 取色。分類依據現有遊戲欄位，未分類物件不會按名稱猜測。</value></data>
+  <data name="BuildingCategory_Help" xml:space="preserve"><value>選擇「分類自訂上色」，再為要改色的類別開啟「指定建築類別上色」。</value></data>
+  <data name="BuildingCategory_Basis" xml:space="preserve"><value>建築類別依據遊戲匯出的原始資產和服務用途判定。已連結的子建築沿用主建築類別。</value></data>
+  <data name="BuildingCategory_Priority" xml:space="preserve"><value>上色順序：自訂顏色 → POI 自動取色 → 備用顏色。</value></data>
   <data name="Poi_ShowDecorative" xml:space="preserve"><value>顯示裝飾物 POI</value></data>
   <data name="Poi_ShowDecorativeHint" xml:space="preserve"><value>控制已收錄裝飾物的圖示與名稱，保留建築和地物。</value></data>
   <data name="MetroSettings_Reset" xml:space="preserve"><value>還原預設值</value></data>
@@ -4492,7 +4494,12 @@ Esc  取消目前工作</value>
   <data name="ThemeUpdate_Off" xml:space="preserve"><value>關閉</value></data>
   <data name="ThemeUpdate_Custom" xml:space="preserve"><value>自訂設定</value></data>
   <data name="SatelliteGuidance_Title" xml:space="preserve"><value>衛星地圖顯示建議</value></data>
-  <data name="SatelliteGuidance_Body" xml:space="preserve"><value>建議搭配衛星暖色主題，突顯道路、圖示和文字。</value></data>
+  <data name="SatelliteGuidance_Body" xml:space="preserve"><value>開啟衛星影像時會自動關閉地形圖層。建議搭配衛星暖色主題，突顯道路、圖示和文字。</value></data>
+  <data name="SatelliteGuidance_ExitTitle" xml:space="preserve"><value>關閉衛星影像？</value></data>
+  <data name="SatelliteGuidance_ExitBody" xml:space="preserve"><value>要還原開啟影像時自動調整的圖層和主題嗎？你手動變更的設定會保留。</value></data>
+  <data name="SatelliteGuidance_ExitThemeBody" xml:space="preserve"><value>將關閉衛星影像並切換至所選主題。要還原開啟影像時自動調整的圖層嗎？你手動變更的圖層會保留。</value></data>
+  <data name="SatelliteGuidance_RestoreLayers" xml:space="preserve"><value>還原開啟前的圖層</value></data>
+  <data name="SatelliteGuidance_KeepLayers" xml:space="preserve"><value>保留目前圖層</value></data>
   <data name="SatelliteGuidance_Apply" xml:space="preserve"><value>套用建議設定</value></data>
   <data name="SatelliteGuidance_Keep" xml:space="preserve"><value>保留目前設定</value></data>
   <data name="SatelliteGuidance_Unavailable" xml:space="preserve"><value>目前地圖沒有衛星影像</value></data>
@@ -4668,7 +4675,7 @@ Esc  取消目前工作</value>
   <data name="ExportChoice_EditHelp" xml:space="preserve"><value>先在草稿上調整地圖，滿意後再匯出。</value></data>
   <data name="Workflow_Remember" xml:space="preserve"><value>記住我的選擇</value></data>
   <data name="Workflow_Reset" xml:space="preserve"><value>重設主題編輯和匯出方式</value></data>
-  <data name="Export_DraftSettingsHelp" xml:space="preserve"><value>如需調整範圍、方向、元素大小或圖示密度，請前往草稿頁確認效果。</value></data>
+  <data name="Export_DraftSettingsHelp" xml:space="preserve"><value>可在草圖頁調整範圍、方向及元素大小。</value></data>
   <data name="Export_GoToDraft" xml:space="preserve"><value>前往草稿</value></data>
   <data name="RmpEditor_AddTitle" xml:space="preserve"><value>新增標題</value></data>
   <data name="RmpEditor_AddLegend" xml:space="preserve"><value>新增圖例</value></data>
@@ -4721,13 +4728,15 @@ Esc  取消目前工作</value>
   <data name="PreviewQuality_OutsideHint" xml:space="preserve"><value>這張地圖包含外圍地形。如需查看外圍地形，或使用了地塊擴充模組，可以開啟此選項。</value></data>
   <data name="PreviewQuality_OutsideMemory" xml:space="preserve"><value>開啟後會占用較多記憶體。</value></data>
   <data name="PreviewQuality_OutsideEnable" xml:space="preserve"><value>開啟外圍地形</value></data>
-  <data name="PreviewQuality_Title" xml:space="preserve"><value>預覽畫質</value></data>
+  <data name="PreviewQuality_Title" xml:space="preserve"><value>預覽設定</value></data>
+  <data name="PreviewQuality_PresetLabel" xml:space="preserve"><value>畫質預設</value></data>
+  <data name="PreviewQuality_Applying" xml:space="preserve"><value>正在套用…</value></data>
   <data name="PreviewQuality_Preset" xml:space="preserve"><value>預覽畫質</value></data>
   <data name="PreviewQuality_Smooth" xml:space="preserve"><value>流暢</value></data>
   <data name="PreviewQuality_Standard" xml:space="preserve"><value>標準</value></data>
   <data name="PreviewQuality_Fine" xml:space="preserve"><value>精細</value></data>
   <data name="PreviewQuality_Custom" xml:space="preserve"><value>自訂</value></data>
-  <data name="PreviewQuality_Open" xml:space="preserve"><value>畫質設定…</value></data>
+  <data name="PreviewQuality_Open" xml:space="preserve"><value>預覽設定…</value></data>
   <data name="PreviewQuality_Clarity" xml:space="preserve"><value>清晰度</value></data>
   <data name="PreviewQuality_ClarityHelp" xml:space="preserve"><value>地圖顯示的解析度。提高解析度能讓影像更清晰，但會增加運算負擔。</value></data>
   <data name="PreviewQuality_Scale75" xml:space="preserve"><value>流暢</value></data>
@@ -4743,7 +4752,7 @@ Esc  取消目前工作</value>
   <data name="PreviewQuality_PolygonsFine" xml:space="preserve"><value>精細</value></data>
   <data name="PreviewQuality_Details" xml:space="preserve"><value>個別調整</value></data>
   <data name="PreviewQuality_Samples" xml:space="preserve"><value>比較效果</value></data>
-  <data name="PreviewQuality_Scope" xml:space="preserve"><value>僅套用於預覽，不影響最終匯出。</value></data>
+  <data name="PreviewQuality_Scope" xml:space="preserve"><value>畫質設定僅影響應用程式內的地圖預覽。</value></data>
   <data name="PreviewQuality_Apply" xml:space="preserve"><value>套用</value></data>
   <data name="PreviewQuality_Applied" xml:space="preserve"><value>已套用</value></data>
   <data name="PreviewQuality_Saved" xml:space="preserve"><value>已儲存</value></data>
@@ -4765,6 +4774,54 @@ Esc  取消目前工作</value>
   <data name="OpenRecentExport_NoMaps" xml:space="preserve"><value>找不到匯出的 CMM 地圖。</value></data>
   <data name="OpenRecentExportHelp.Text" xml:space="preserve"><value>地圖沒有自動開啟？請回到遊戲再次點選「匯出並開啟」，或在此選擇匯出的檔案。</value></data>
   <data name="OpenRecentExportFile.Content" xml:space="preserve"><value>選擇匯出的檔案</value></data>
+  <data name="Poi_PlaceDisplay" xml:space="preserve"><value>地點顯示</value></data>
+  <data name="Poi_TransitMergeDistance" xml:space="preserve"><value>交通地點合併距離（公尺）</value></data>
+  <data name="Poi_StationCircleDistance" xml:space="preserve"><value>站點圓點合併距離（公尺）</value></data>
+  <data name="Poi_DistanceFilter" xml:space="preserve"><value>相近同類圖示只顯示一個</value></data>
+  <data name="Poi_FilterRadius" xml:space="preserve"><value>篩選半徑（公尺）</value></data>
+  <data name="Poi_PreviewScope" xml:space="preserve"><value>適用於目前檢視的互動預覽、相容模式圖片預覽及 HTML 地圖。PNG 的地點顯示可在匯出視窗設定。</value></data>
+  <data name="Poi_PngScope" xml:space="preserve"><value>套用至此檢視的 PNG 匯出。新草圖會沿用這些設定。</value></data>
+  <data name="Poi_DraftScope" xml:space="preserve"><value>套用後重新排版目前的草圖。</value></data>
+  <data name="Layers_WaitingToRefresh" xml:space="preserve">
+    <value>等待重新整理圖層</value>
+  </data>
+  <data name="Layers_Refreshing" xml:space="preserve">
+    <value>正在重新整理圖層</value>
+  </data>
+  <data name="TransitSettings_InvalidRestored" xml:space="preserve">
+    <value>部分公共運輸設定無效，已保留原值：{0}。</value>
+  </data>
+  <data name="TransitSettings_WriteRecovered" xml:space="preserve">
+    <value>部分公共運輸設定未能提交，已恢復實際生效的設定。</value>
+  </data>
+  <data name="InspectorObjectHeading.Text" xml:space="preserve"><value>目前選取的物件</value></data>
+  <data name="Inspector_Category" xml:space="preserve"><value>此類物件</value></data>
+  <data name="Inspector_NoObject" xml:space="preserve"><value>尚未選取物件</value></data>
+  <data name="Inspector_NoCategory" xml:space="preserve"><value>尚未選取分類</value></data>
+  <data name="Inspector_PersonalTheme" xml:space="preserve"><value>個人主題</value></data>
+  <data name="Inspector_CityDraft" xml:space="preserve"><value>城市草稿</value></data>
+  <data name="Inspector_TransitDraft" xml:space="preserve"><value>交通草稿</value></data>
+  <data name="BuildingInspector_CategoryStyle" xml:space="preserve"><value>目前分類 · {0}</value></data>
+  <data name="BuildingInspector_GlobalStyle" xml:space="preserve"><value>建築樣式（全域）</value></data>
+  <data name="InspectorEmptyHint.Text" xml:space="preserve"><value>在地圖上點選建築、道路或站點等物件。</value></data>
+  <data name="InspectorOpenThemeLabel.Text" xml:space="preserve"><value>開啟主題編輯器…</value></data>
+  <data name="BuildingInspector_Outline" xml:space="preserve"><value>建築輪廓</value></data>
+  <data name="BuildingInspector_More" xml:space="preserve"><value>更多建築設定…</value></data>
+  <data name="ObjectInspector_Style" xml:space="preserve"><value>{0}樣式</value></data>
+  <data name="ObjectInspector_TrackStyle" xml:space="preserve"><value>{0}軌道樣式</value></data>
+  <data name="ObjectInspector_LineStyle" xml:space="preserve"><value>{0}路線樣式</value></data>
+  <data name="ObjectInspector_StationStyle" xml:space="preserve"><value>大眾運輸站點樣式</value></data>
+  <data name="ObjectInspector_MoreRoad" xml:space="preserve"><value>更多道路設定…</value></data>
+  <data name="ObjectInspector_MoreTrack" xml:space="preserve"><value>更多軌道設定…</value></data>
+  <data name="ObjectInspector_MoreLine" xml:space="preserve"><value>更多路線設定…</value></data>
+  <data name="ObjectInspector_MoreStation" xml:space="preserve"><value>更多站點設定…</value></data>
+  <data name="ObjectInspector_MorePoi" xml:space="preserve"><value>更多興趣點設定…</value></data>
+  <data name="ObjectInspector_MoreWater" xml:space="preserve"><value>更多水體設定…</value></data>
+  <data name="ObjectInspector_MoreDistrict" xml:space="preserve"><value>更多行政區設定…</value></data>
+  <data name="ObjectInspector_MoreZone" xml:space="preserve"><value>更多功能區設定…</value></data>
+  <data name="ObjectInspector_LineFallbackColor" xml:space="preserve"><value>路線備用顏色</value></data>
+  <data name="ObjectInspector_Area" xml:space="preserve"><value>面積</value></data>
+  <data name="ObjectInspector_Shoreline" xml:space="preserve"><value>岸線長度</value></data>
   <data name="StartupGame_Title" xml:space="preserve"><value>建議</value></data>
   <data name="StartupGame_Advice" xml:space="preserve"><value>遊戲正在執行。建議先儲存城市並關閉遊戲，再繼續開啟地圖。遊戲和檢視器同時執行可能耗盡記憶體，導致當機。</value></data>
   <data name="StartupGame_Continue" xml:space="preserve"><value>繼續開啟</value></data>

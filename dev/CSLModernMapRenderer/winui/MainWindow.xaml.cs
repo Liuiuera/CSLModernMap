@@ -82,7 +82,7 @@ public sealed partial class MainWindow : Window
         BuildFileMenu();
         BuildWorkspaceCommands();
         ShowMapOverview();
-        ShowInspectorHome();
+        ChangeInspectorContext();
         OpenRecentExport.Click += async (_, _) => await RunAsync(OpenRecentExportAsync);
         OpenRecentExportFile.Click += async (_, _) => await RunAsync(OpenCityAsync);
         Activated += (_, args) =>
@@ -129,7 +129,7 @@ public sealed partial class MainWindow : Window
             args.Cancel = true;
             _ = RunAsync(CloseEditorsAndWindowAsync);
         };
-        Closed += (_, _) => { _closing = true; CloseBuildingList(); _previewInstance++; _previewWait?.Cancel(); _contextWriteDelay?.Cancel(); _contextWriteDelay?.Dispose(); MapView.Close(); _rmpView?.Dispose(); _ = _engine.CloseAsync(); };
+        Closed += (_, _) => { _closing = true; CloseBuildingList(); _previewInstance++; _previewWait?.Cancel(); _contextWriteDelay?.Cancel(); MapView.Close(); _rmpView?.Dispose(); _ = _engine.CloseAsync(); };
         Root.Loaded += async (_, _) =>
         {
             Root.XamlRoot.Changed += (_, _) => UpdateScaleAndLayout();
@@ -152,7 +152,7 @@ public sealed partial class MainWindow : Window
         InspectorBorder.Visibility = _immersive || _context == "metro" || !_inspectorOpen ? Visibility.Collapsed : Visibility.Visible;
         SettingsColumn.Width = new GridLength(!_immersive && _settingsOpen ? _cityArtwork ? 224 : Root.ActualWidth < 850 ? 240 : 290 : 0);
         SettingsBorder.Visibility = !_immersive && _settingsOpen ? Visibility.Visible : Visibility.Collapsed;
-        InspectorClose.Visibility = compact ? Visibility.Visible : Visibility.Collapsed;
+        InspectorCloseSlot.Visibility = InspectorEmptyClose.Visibility = compact ? Visibility.Visible : Visibility.Collapsed;
         InspectorToggle.Visibility = _context != "metro" ? Visibility.Visible : Visibility.Collapsed;
         UpdateSidebarToggle(SettingsToggle, _settingsOpen, "left", "Settings");
         UpdateSidebarToggle(InspectorToggle, _inspectorOpen, "right", "Inspector");
@@ -358,10 +358,14 @@ public sealed partial class MainWindow : Window
             var details = new MenuFlyoutItem { Text = UiLanguage.Text("MainWindow_xaml_AddLayerGroup_4358ED3763"), Icon = new SymbolIcon(Symbol.Setting) };
             details.Click += async (_, _) => await RunAsync(async () =>
             {
+                ShowLayerStylePage(key);
+                if (_cityArtwork) return;
+                _settingsOpen = true;
+                UpdateScaleAndLayout();
                 if (key is "district" or "zone") await ShowRegionsAsync(key == "district" ? "districts" : "parks");
-                else if (key == "label") await ShowMapPoiSettingsAsync();
-                else if (key == "metro" && !_cityArtwork) { _settingsOpen = true; UpdateScaleAndLayout(); await ShowTransitSettingsAsync(); }
-                else ShowLayerStylePage(key);
+                else if (key is "label" or "poi") await ShowMapPoiSettingsAsync();
+                else if (key == "metro") await ShowTransitSettingsAsync();
+                else ShowLayerOptions(key);
             });
             flyout.Items.Add(details);
             button.Flyout = flyout;
@@ -431,10 +435,19 @@ public sealed partial class MainWindow : Window
 
     private async Task RefreshSnapshotCoreAsync(int? previewInstance = null)
     {
-        var snapshot = await _engine.RequestAsync("getSnapshot");
+        await ApplySnapshotAsync(await _engine.RequestAsync("getSnapshot"), previewInstance);
+    }
+
+    private async Task ApplySnapshotAsync(JsonElement snapshot, int? previewInstance = null)
+    {
         if (previewInstance is int instance && !IsCurrentPreview(instance)) return;
         if (snapshot.GetProperty("documentEpoch").GetInt32() != _engineDocumentEpoch) return;
+        var themeChanged = snapshot.TryGetProperty("themeRevision", out var revision) &&
+            _snapshot.ValueKind == JsonValueKind.Object && _snapshot.TryGetProperty("themeRevision", out var previous) &&
+            revision.GetString() != previous.GetString();
+        var previousSnapshot = _snapshot;
         _snapshot = snapshot;
+        UpdateInspectorHeading();
         RefreshOutsideTerrainControls();
         ApplySharedRotation();
         SetDocumentEnabled(_snapshot.GetProperty("hasDocument").GetBoolean());
@@ -455,7 +468,7 @@ public sealed partial class MainWindow : Window
         RefreshFileRecent();
         foreach (var (key, button) in _layerButtons)
         {
-            var enabled = _snapshot.GetProperty("layers").TryGetProperty(key, out var raw) && raw.GetBoolean();
+            var enabled = _snapshot.GetProperty("layers").TryGetProperty(key, out _) && LayerVisible(key);
             button.IsChecked = enabled;
             var label = button.Label ?? key;
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, label + (enabled ? UiLanguage.Text("MainWindow_xaml_RefreshSnapshotAsync_645432A5BF") : UiLanguage.Text("MainWindow_xaml_RefreshSnapshotAsync_96E5815C15")));
@@ -479,6 +492,13 @@ public sealed partial class MainWindow : Window
             try { _poiGallery.SelectedItem = _poiChoices.FirstOrDefault(item => item.Id == _snapshot.GetProperty("fields").GetProperty("poi.set").GetString()); }
             finally { _syncingPoiGallery = false; }
         }
+        if (themeChanged && _objectInspector is { } fields) await fields.RefreshThemeAsync();
+        else if (themeChanged && _inspectorSelection is null && _inspectorCategory is { } path && _artworkEditor is null &&
+            (previousSnapshot.GetProperty("theme").GetString() != snapshot.GetProperty("theme").GetString() ||
+             !CategoryBindings(previousSnapshot, path).SequenceEqual(CategoryBindings(snapshot, path))))
+            RenderInspectorCategory();
+        if ((_artworkEditor ?? _themeEditor) is { } editor && revision.ValueKind == JsonValueKind.String)
+            await editor.SynchronizeThemeAsync(revision.GetString()!);
         RefreshMapOverview();
         ApplyPendingSettingsSnapshot();
         await RefreshBuildingCatalogAsync();
@@ -590,6 +610,12 @@ public sealed partial class MainWindow : Window
     {
         bool webPreview = !_compatibilityPreview && (_viewerReady || _previewStarting || UserData.ReadAutoPreview(_ribbonLayoutDirectory));
         ++_documentGeneration;
+        _satelliteGuidanceDialog?.Hide();
+        _layerDelay?.Cancel();
+        _layerDelay = null;
+        _pendingLayerKeys.Clear();
+        _layerIntents.Clear();
+        _labelIntents.Clear();
         _documentLoaded = false;
         OperationError.IsOpen = false;
         MapReadNotice.IsOpen = false;
@@ -612,16 +638,11 @@ public sealed partial class MainWindow : Window
         if (_transitTab is not null) Ribbon.Tabs.Remove(_transitTab);
         if (_metroTab is not null) Ribbon.Tabs.Remove(_metroTab);
         RmpWorkspace.Visibility = Visibility.Collapsed; Ribbon.SelectedTab = Ribbon.Tabs[0];
-        ShowMapOverview(); ShowInspectorHome();
+        ShowMapOverview(); ChangeInspectorContext();
         _selectedBounds = null; _selectedRegionSource = null;
     }
 
-    private Task ToggleLayerAsync(string key)
-    {
-        var generation = _documentGeneration;
-        return QueueLayerActionAsync(() => SetLayerVisibleAsync(key, !LayerVisible(key)),
-            () => !_closing && _documentEnabled && generation == _documentGeneration);
-    }
+    private Task ToggleLayerAsync(string key) => QueueLayerVisibilityAsync(key, !LayerVisible(key));
 
     private async Task EnterTransitAsync()
     {
@@ -631,6 +652,7 @@ public sealed partial class MainWindow : Window
         _mapTask.Reset(!string.IsNullOrEmpty(_sceneId));
         await FlushContextWritesAsync();
         _context = "transit";
+        ChangeInspectorContext();
         if (_metroTab is not null) Ribbon.Tabs.Remove(_metroTab);
         RmpWorkspace.Visibility = Visibility.Collapsed;
         if (_transitTab is not null && !Ribbon.Tabs.Contains(_transitTab)) Ribbon.Tabs.Add(_transitTab);
@@ -648,6 +670,7 @@ public sealed partial class MainWindow : Window
         if (_cityArtwork && !await TryLeaveArtworkEditorAsync()) return;
         await FlushContextWritesAsync();
         _context = "metro";
+        ChangeInspectorContext();
         _selectedBounds = null;
         _selectedRegionSource = null;
         SendViewer(new { type = "clearSelection" });
@@ -670,6 +693,7 @@ public sealed partial class MainWindow : Window
         if (_cityArtwork && !await TryLeaveArtworkEditorAsync()) return;
         await FlushContextWritesAsync();
         _context = "map";
+        ChangeInspectorContext();
         if (_transitTab is not null) Ribbon.Tabs.Remove(_transitTab);
         if (_metroTab is not null) Ribbon.Tabs.Remove(_metroTab);
         RmpWorkspace.Visibility = Visibility.Collapsed;
@@ -703,11 +727,6 @@ public sealed partial class MainWindow : Window
             (_context != "map" || state.GetProperty("layers").GetProperty("label").GetBoolean()) &&
             state.GetProperty("poiVisibility").GetProperty("icons").EnumerateObject().Any(item => item.Value.GetBoolean()),
             _sceneId, _revision));
-        if (_inspectorSelection is { } selected && _inspectorContext != _context)
-        {
-            if (_context == "metro") ShowInspectorHome();
-            else await ShowObjectInspectorAsync(selected);
-        }
         if (_compatibilityPreview && _compatibilityContext != _context) QueueCompatibilityPreview();
         ApplyPreviewStatus();
     }
@@ -718,19 +737,19 @@ public sealed partial class MainWindow : Window
 
     private Task EditThemeAsync() => EditThemeAsync(null);
 
-    private Task EditThemeAsync(string? section) => OpenThemeEditorAsync(section, false);
+    private Task EditThemeAsync(string? section, bool reveal = false) => OpenThemeEditorAsync(section, false, reveal);
 
-    private async Task OpenThemeEditorAsync(string? section, bool create)
+    private async Task OpenThemeEditorAsync(string? section, bool create, bool reveal = false)
     {
         if (_artworkEditor is { } embedded)
         {
             if (create) await embedded.NewAsync();
-            if (section is not null) embedded.FocusStyle(section);
+            if (section is not null) SelectInspectorCategory(section);
             _artworkPages!.SelectedItem = _artworkStylesTab;
             _settingsOpen = _inspectorOpen = true;
             Ribbon.SelectedTab = _artworkTab; ShowArtworkProperties(); UpdateScaleAndLayout(); return;
         }
-        if (_themeEditor is { } existing) { if (section is not null) existing.FocusSection(section); existing.Activate(); if (create) await existing.NewAsync(); return; }
+        if (_themeEditor is { } existing) { if (section is not null) existing.FocusSection(section, reveal); existing.Activate(); if (create) await existing.NewAsync(); return; }
         if (!_openingEditors.Add("theme")) return;
         try
         {
@@ -743,7 +762,7 @@ public sealed partial class MainWindow : Window
         }
         if (_closing || _allowMainClose) return;
         var editor = new ThemeEditorDialog(this, _engine, Root.XamlRoot, draft);
-        if (section is not null) editor.FocusSection(section);
+        if (section is not null) editor.FocusSection(section, reveal);
         _themeEditor = editor;
         editor.StateChanged += (_, _) => UpdateThemeGalleryCommands();
         try
@@ -843,6 +862,7 @@ public sealed partial class MainWindow : Window
     private async Task SetMapThemeAsync(string theme)
     {
         if (_artworkEditor is { } embedded) { await embedded.SelectThemeByIdAsync(theme); return; }
+        var generation = _documentGeneration;
         var previousTheme = _snapshot.GetProperty("theme").GetString();
         if (_themeEditor is { } editor && !await editor.RequestCloseAsync())
         {
@@ -855,20 +875,44 @@ public sealed partial class MainWindow : Window
             finally { _updatingOverview = false; }
             return;
         }
+        if (theme == "satellite" && previousTheme != theme &&
+            !_snapshot.GetProperty("layers").GetProperty("satellite").GetBoolean())
+        {
+            await ShowSatelliteGuidanceAsync(selectingTheme: true);
+            return;
+        }
+        if (theme != previousTheme && theme != "satellite" && _context == "map" &&
+            (SatelliteVisible || _layerIntents.ContainsKey("satellite")))
+        {
+            bool Current() => !_closing && generation == _documentGeneration && _context == "map";
+            await FlushLayerWritesAsync();
+            if (!Current()) return;
+            if (SatelliteVisible)
+            {
+                await QueueLayerActionAsync(async () =>
+                {
+                    await SetLayerVisibleAsync("satellite", false, exitTheme: theme);
+                    if (Current()) await ShowThemeUpdateAsync();
+                }, Current);
+                return;
+            }
+        }
         await _engine.RequestAsync("setTheme", new { theme });
         await RefreshLivePreviewAsync();
         await RefreshSnapshotAsync();
-        if (theme == "satellite" && previousTheme != "satellite" &&
-            _snapshot.GetProperty("theme").GetString() == "satellite")
-            await ShowSatelliteGuidanceAsync();
-        else if (theme != previousTheme)
+        if (theme != previousTheme && theme != "satellite")
             await ShowThemeUpdateAsync();
     }
 
-    private async Task RefreshLivePreviewAsync(bool backgroundRoadUpdate = false, long? artworkStarted = null)
+    private async Task RefreshLivePreviewAsync(bool backgroundRoadUpdate = false, long? artworkStarted = null,
+        bool layerRefresh = false)
     {
-        if (_cityArtwork) { await RefreshCityArtworkCoreAsync(artworkStarted); return; }
-        if (_compatibilityPreview) { QueueCompatibilityPreview(); return; }
+        if (_cityArtwork)
+        {
+            await RefreshCityArtworkCoreAsync(artworkStarted, debounce: !layerRefresh, layerRefresh: layerRefresh);
+            return;
+        }
+        if (_compatibilityPreview) { QueueCompatibilityPreview(immediate: layerRefresh, layerRefresh: layerRefresh); return; }
         if (!_viewerReady) return;
         var previousScene = _sceneId;
         var previousRevision = _revision;
@@ -880,7 +924,7 @@ public sealed partial class MainWindow : Window
             _sceneId == previousScene && _revision == previousRevision)
         {
             BeginMapTask(MapTaskPhase.Generating,
-                backgroundRoadUpdate ? UiLanguage.Text("MainWindow_xaml_RefreshLivePreviewAsync_8CDBE2C406") : _context == "transit" ? UiLanguage.Text("MainWindow_xaml_RefreshLivePreviewAsync_058E698B71") : UiLanguage.Text("MainWindow_xaml_RefreshLivePreviewAsync_A8A3F1C48A"),
+                layerRefresh ? UiLanguage.Text("Layers_Refreshing") : backgroundRoadUpdate ? UiLanguage.Text("MainWindow_xaml_RefreshLivePreviewAsync_8CDBE2C406") : _context == "transit" ? UiLanguage.Text("MainWindow_xaml_RefreshLivePreviewAsync_058E698B71") : UiLanguage.Text("MainWindow_xaml_RefreshLivePreviewAsync_A8A3F1C48A"),
                 canCancel: !background, background: background);
         }
         if (result.TryGetProperty("theme", out var theme))
@@ -950,6 +994,7 @@ public sealed partial class MainWindow : Window
         if (name == "artworkReady") {
             if (MatchesCityArtwork(payload.GetProperty("artwork")) &&
                 payload.GetProperty("operationId").GetInt64() == _cityArtworkOperation!.Id) {
+                if (payload.TryGetProperty("warnings", out var artworkWarnings)) UpdateMapReadNotice(artworkWarnings);
                 _pendingCityArtwork = payload.Clone(); UpdateCityArtworkProgress("delivering"); TryPresentCityArtwork(); }
             return;
         }
@@ -984,6 +1029,7 @@ public sealed partial class MainWindow : Window
                 UnmountArtworkEditor();
                 _cityArtwork = _cityArtworkUpdating = false; _pendingCityArtwork = null;
                 _cityArtworkOperation = null;
+                ChangeInspectorContext();
                 break;
             case "progress":
                 UpdateMapProgress(payload);
@@ -1225,13 +1271,14 @@ public sealed partial class MainWindow : Window
             {
                 if (_viewerReady) return;
                 _viewerReady = true;
+                SendInspectorSession();
                 SendViewer(new { type = "setLanguage", language = UiLanguage.Language });
                 SendViewer(new { type = "setPreviewQuality",
                     quality = JsonSerializer.SerializeToElement(_previewQuality, PreviewQualitySettings.JsonOptions) });
                 _ = FinishPreviewStartupAsync(instance);
                 return;
             }
-            if (name is "sceneLoaded" or "sceneDetailError" or "scenePresentationReady" or "selectionChanged" or "selectionCleared" or "objectSelected" or "objectSelectionCleared")
+            if (name is "sceneLoaded" or "sceneDetailError" or "scenePresentationReady" or "selectionChanged" or "selectionCleared" or "objectSelected" or "objectSelectionCleared" or "editSelectedObject")
             {
                 if (frame.GetProperty("sceneId").GetString() != _sceneId || frame.GetProperty("revision").GetInt32() != _revision)
                 {
@@ -1284,10 +1331,14 @@ public sealed partial class MainWindow : Window
                     UpdateCommandStates();
                     break;
                 case "objectSelected":
-                    _ = RunViewerAsync(() => ShowObjectInspectorAsync(frame));
+                    if (AcceptInspectorEvent(frame)) _ = RunViewerAsync(() => ShowObjectInspectorAsync(frame));
+                    break;
+                case "editSelectedObject":
+                    EditSelectedMapObject(frame);
                     break;
                 case "objectSelectionCleared":
-                    ShowInspectorHome();
+                    if (AcceptInspectorEvent(frame) && frame.TryGetProperty("origin", out var origin) && origin.GetString() == "user")
+                        ClearInspectorObject(clearHighlight: false);
                     break;
                 case "sceneDetailError":
                     if (_awaitingScene && _mapTask.HasMap) CompleteMapTask(_mapTask.Generation);
@@ -1299,7 +1350,8 @@ public sealed partial class MainWindow : Window
                     if (name == "sceneDiscarded" && frame.GetProperty("outcome").GetString() == "stale") break;
                     if (frame.TryGetProperty("fatal", out var fatal) && !fatal.GetBoolean())
                     {
-                        OperationError.Severity = InfoBarSeverity.Warning;
+                        OperationError.Severity = frame.TryGetProperty("severity", out var severity) && severity.GetString() == "info"
+                            ? InfoBarSeverity.Informational : InfoBarSeverity.Warning;
                         OperationError.Message = frame.GetProperty("message").GetString();
                         OperationError.IsOpen = true;
                         break;
@@ -1331,7 +1383,7 @@ public sealed partial class MainWindow : Window
         _snapshot = state;
         SendViewer(new { type = "applyTheme", theme, sceneId = _sceneId, revision = _revision });
         foreach (var item in state.GetProperty("layers").EnumerateObject())
-            SendViewer(LayerVisibilityCommand.Create(item.Name, item.Value.GetBoolean(), _sceneId, _revision));
+            SendViewer(LayerVisibilityCommand.Create(item.Name, LayerVisible(item.Name), _sceneId, _revision));
         await ApplyContextAsync(previewInstance: instance);
         if (!IsCurrentPreview(instance)) return;
         await RefreshBuildingCatalogAsync();

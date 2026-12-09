@@ -54,12 +54,13 @@ def make_bundle(root, scene, revision=1, *, colorize=True, region=None, accurate
 
 
 @pytest.fixture
-def browser_page():
+def browser_page(request):
     from playwright.sync_api import sync_playwright
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch(headless=True, args=[
             '--use-angle=swiftshader', '--enable-unsafe-swiftshader'])
-        page = browser.new_page(viewport={'width': 640, 'height': 640}, device_scale_factor=1)
+        page = browser.new_page(viewport={'width': 640, 'height': 640},
+                                device_scale_factor=getattr(request, 'param', 1))
         page.add_init_script("""window.events = []; window.chrome = window.chrome || {};
           window.chrome.webview = {postMessage: s => window.events.push(JSON.parse(s)),
                                    addEventListener: () => {}};""")

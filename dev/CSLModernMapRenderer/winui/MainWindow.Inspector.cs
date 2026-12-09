@@ -1,67 +1,364 @@
-// 管理主窗口的对象检查面板。
+// 主窗口拥有对象、分类以及编辑会话的选择顺序。
 using System.Text.Json;
+using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 
 namespace CSLModernMapWinUI;
 
 public sealed partial class MainWindow
 {
-    private int _inspectorRequest;
-    private JsonElement? _inspectorSelection;
+    private enum InspectorWorkspace { PersonalTheme, CityDraft, TransitDraft }
+    private InspectorWorkspace _inspectorWorkspace;
+    private int _inspectorRequest, _inspectorSession;
+    private JsonElement? _inspectorSelection, _inspectorModel;
+    private string? _inspectorCategory, _mapInspectorFeatureId;
     private ObjectInspectorPanel? _objectInspector;
-    private string? _inspectorContext;
-    private readonly Dictionary<string, Dictionary<string, bool>> _inspectorExpansion = new();
+
+    private void InspectorSizeChanged(object sender, SizeChangedEventArgs args)
+    {
+        InspectorFactsScroll.MaxHeight = args.NewSize.Height * 0.40;
+    }
+
+    private void UpdateInspectorHeading()
+    {
+        var showStyle = _artworkEditor is not null || _inspectorWorkspace == InspectorWorkspace.PersonalTheme &&
+            (_objectInspector is not null || _inspectorCategory is not null);
+        InspectorCategoryCard.Visibility = showStyle ? Visibility.Visible : Visibility.Collapsed;
+        InspectorEmpty.Visibility = !showStyle && InspectorObjectCard.Visibility == Visibility.Collapsed
+            ? Visibility.Visible : Visibility.Collapsed;
+
+        var selected = _objectInspector is { HasQuickStyle: true } panel ? panel : null;
+        InspectorStyleHeader.Visibility = selected is null ? Visibility.Collapsed : Visibility.Visible;
+        InspectorSelectedHistory.Content = selected?.History;
+        if (selected is null) return;
+        var title = selected.StyleTitle;
+        InspectorCategoryHeading.Text = title;
+        ToolTipService.SetToolTip(InspectorCategoryHeading, title);
+        InspectorScope.Text = "";
+        InspectorTarget.Text = "";
+        if (_snapshot.ValueKind == JsonValueKind.Object)
+        {
+            if (_snapshot.TryGetProperty("theme", out var theme) && _snapshot.TryGetProperty("themes", out var themes))
+            {
+                foreach (var item in themes.EnumerateArray())
+                    if (item.GetProperty("id").GetString() == theme.GetString())
+                    {
+                        InspectorScope.Text = UiLanguage.Text("Inspector_PersonalTheme");
+                        InspectorTarget.Text = item.GetProperty("name").GetString();
+                        break;
+                    }
+            }
+        }
+    }
+
+    private void ChangeInspectorContext(bool retainObject = false)
+    {
+        ++_inspectorSession;
+        _mapInspectorFeatureId = null;
+        _inspectorWorkspace = !_cityArtwork ? InspectorWorkspace.PersonalTheme :
+            IsTransitDraft ? InspectorWorkspace.TransitDraft : InspectorWorkspace.CityDraft;
+        SendInspectorSession();
+        if (!retainObject || _inspectorSelection is null)
+        {
+            ClearInspectorObject();
+            return;
+        }
+        ++_inspectorRequest;
+        _objectInspector = null;
+        if (_inspectorWorkspace == InspectorWorkspace.PersonalTheme && _inspectorModel is { } model)
+        {
+            var request = _inspectorRequest;
+            _inspectorCategory = model.GetProperty("stylePath").GetString();
+            BindInspectorFields(_inspectorSelection.Value, model, () => !_closing && request == _inspectorRequest);
+        }
+        RenderInspectorCategory();
+    }
+
+    private void SendInspectorSession() => SendViewer(new { type = "setInspectorSession", inspectorSession = _inspectorSession });
+
+    private bool AcceptInspectorEvent(JsonElement frame) =>
+        _context != "metro" && !_loadingDocument && !_compatibilityPreview &&
+        frame.TryGetProperty("inspectorSession", out var session) && session.GetInt32() == _inspectorSession &&
+        (_cityArtwork ? _artworkEditor is not null && frame.TryGetProperty("artworkRevision", out _) && MatchesCityArtwork(frame)
+                      : !frame.TryGetProperty("artworkRevision", out _));
+
+    private void ClearInspectorObject(bool clearHighlight = true, string? category = null)
+    {
+        _mapInspectorFeatureId = null;
+        ++_inspectorRequest;
+        if (_artworkEditor is not null) CancelInspectorCloseup();
+        _inspectorSelection = _inspectorModel = null;
+        _objectInspector = null;
+        _inspectorCategory = category;
+        _buildingList?.SelectBuilding(null);
+        _buildingList?.ClearDetails();
+        SetSelectedInspectorHeader(null);
+        InspectorFacts.Children.Clear();
+        if (clearHighlight) SendViewer(new { type = "clearObjectSelection", sceneId = _sceneId, revision = _revision });
+        RenderInspectorCategory();
+    }
+
+    private static TextBlock InspectorNote(string key) => new() { Text = UiLanguage.Text(key), TextWrapping = TextWrapping.Wrap };
+
+    private void SelectInspectorCategory(string path)
+    {
+        if (_artworkEditor is { } editor)
+        {
+            if (!editor.SelectCategoryPath(path)) return;
+            _artworkPages!.SelectedItem = _artworkStylesTab;
+        }
+        else
+        {
+            ClearInspectorObject(category: path);
+        }
+        _inspectorOpen = true;
+        InspectorCategoryScroll.ChangeView(null, 0, null, true);
+        UpdateScaleAndLayout();
+    }
+
+    private void SelectEditorCategory(ThemeEditorDialog editor)
+    {
+        ClearInspectorObject(category: editor.CurrentStylePath);
+    }
+
+    private void RenderInspectorCategory()
+    {
+        UpdateInspectorHeading();
+        if (_artworkEditor is not null) { ShowArtworkProperties(); return; }
+        if (_inspectorWorkspace != InspectorWorkspace.PersonalTheme) { ClearLayerPanel(InspectorPanel); return; }
+        if (_objectInspector is { } fields)
+        {
+            ClearLayerPanel(InspectorPanel);
+            InspectorPanel.Children.Add(fields);
+        }
+        else if (_inspectorCategory is { } path)
+        {
+            if (_snapshot.GetProperty("styleCategories").TryGetProperty(path, out var category))
+            {
+                ShowThemeCategory(path, category);
+                return;
+            }
+            var layer = path.Split('.')[0] switch {
+                "roads" => "road", "buildings" => "building", "labels" => "label",
+                "poi_icons" => "poi", "transports" => "metro", var section => section
+            };
+            ShowThemeSection(layer, path);
+        }
+        else
+        {
+            ClearLayerPanel(InspectorPanel);
+            ShowInspectorHome();
+        }
+    }
+
+    private static IEnumerable<string> CategoryBindings(JsonElement snapshot, string path)
+    {
+        foreach (var group in snapshot.GetProperty("styleCategories").EnumerateObject())
+        {
+            if (group.Name.StartsWith(path + ".")) yield return group.Name;
+            if (group.Name != path) continue;
+            foreach (var field in group.Value.GetProperty("fields").EnumerateObject())
+            {
+                yield return field.Value.GetProperty("path").GetString()!;
+                yield return field.Value.GetProperty("scope").GetString()!;
+            }
+        }
+    }
+
+    private void ShowThemeSection(string layer, string path)
+    {
+        var panel = InspectorPanel;
+        ClearLayerPanel(panel);
+        panel.Children.Add(new TextBlock { Text = LayerTitle(layer), FontSize = 18,
+            FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
+        if (_snapshot.ValueKind != JsonValueKind.Object) return;
+        if (layer != "poi_area")
+        {
+            AddThemeHistory(panel);
+            var edit = new Button { Content = UiLanguage.Text("ObjectInspectorPanel_Render_33A982C362") };
+            edit.Click += async (_, _) => await RunAsync(() => EditThemeAsync(path));
+            panel.Children.Add(edit);
+        }
+    }
+
+    private void ShowThemeCategory(string categoryPath, JsonElement category)
+    {
+        var panel = InspectorPanel;
+        ClearLayerPanel(panel); AddThemeHistory(panel);
+        panel.Children.Add(new TextBlock { Text = category.GetProperty("label").GetString(), FontSize = 18,
+            FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
+        if (categoryPath.StartsWith("buildings.")) panel.Children.Add(new TextBlock { Text = UiLanguage.Text("BuildingCategory_Help"),
+            FontSize = 12, TextWrapping = TextWrapping.Wrap });
+        var epoch = _engineDocumentEpoch;
+        var fields = category.GetProperty("fields").EnumerateObject();
+        var commonScope = ThemeFieldRow.CommonScope(fields.Select(entry => entry.Value));
+        if (commonScope is not null && commonScope != category.GetProperty("label").GetString())
+            panel.Children.Add(new TextBlock { Text = commonScope, TextWrapping = TextWrapping.Wrap, FontSize = 12, Opacity = .72 });
+        foreach (var entry in fields)
+        {
+            LayerBinding? binding = null;
+            var meta = entry.Value;
+            var revision = _snapshot.GetProperty("themeRevision").GetString();
+            var row = new ThemeFieldRow(meta, meta.GetProperty("value"), meta.GetProperty("path").GetString()!,
+                meta.GetProperty("label").GetString()!, () => binding is not null && IsCurrent(binding),
+                value => CommitLayerBindingAsync(binding!, async () =>
+                {
+                    await _engine.RequestAsync("setField", new { category = categoryPath, key = entry.Name, value,
+                        documentEpoch = epoch, settingsRevision = revision });
+                    await RefreshLivePreviewAsync();
+                }), fonts: _snapshot.GetProperty("fonts"), showScope: commonScope is null);
+            panel.Children.Add(row);
+            binding = BindLayerControl(row, panel, () =>
+            {
+                if (row.PickerOpen || !_snapshot.GetProperty("styleCategories").TryGetProperty(categoryPath, out var fresh)) return;
+                revision = _snapshot.GetProperty("themeRevision").GetString();
+                row.Read(fresh.GetProperty("fields").GetProperty(entry.Name).GetProperty("value"));
+            });
+        }
+        var reset = new Button { Content = UiLanguage.Text("ObjectInspectorPanel_Render_A4B438D7DA") };
+        var resetBinding = BindLayerControl(reset, panel, () => { });
+        reset.Click += async (_, _) => await CommitLayerBindingAsync(resetBinding, async () =>
+        {
+            await _engine.RequestAsync("resetFields", new { category = categoryPath, documentEpoch = epoch, settingsRevision = _snapshot.GetProperty("themeRevision").GetString() });
+            await RefreshLivePreviewAsync();
+        });
+        panel.Children.Add(reset);
+    }
+
+    private void AddThemeHistory(StackPanel panel)
+    {
+        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        foreach (var (action, available, label, icon) in new[] {
+            ("undoEdit", "canUndoTheme", "ObjectInspectorPanel_Render_926A50B98E", "arrow-back-up"),
+            ("redoEdit", "canRedoTheme", "ObjectInspectorPanel_Render_03717B6F10", "arrow-forward-up") })
+        {
+            var button = ObjectInspectorPanel.IconButton(icon, UiLanguage.Text(label), action);
+            var binding = BindLayerControl(button, panel, () => { },
+                () => _snapshot.TryGetProperty(available, out var enabled) && enabled.GetBoolean());
+            button.Click += async (_, _) => await CommitLayerBindingAsync(binding, async () => {
+                if (_themeEditor is { } editor && !await editor.FlushForExportAsync()) return;
+                await _engine.RequestAsync(action, new { documentEpoch = _engineDocumentEpoch,
+                    settingsRevision = _snapshot.GetProperty("themeRevision").GetString() });
+                await RefreshLivePreviewAsync();
+            });
+            row.Children.Add(button);
+        }
+        panel.Children.Add(row);
+    }
+
+    private void EditSelectedMapObject(JsonElement frame)
+    {
+        if (!AcceptInspectorEvent(frame) || _cityArtwork || _mapInspectorFeatureId is null ||
+            frame.GetProperty("featureId").GetString() != _mapInspectorFeatureId) return;
+        SetImmersiveMode(false);
+        _inspectorOpen = true;
+        UpdateScaleAndLayout();
+    }
 
     private async Task ShowObjectInspectorAsync(JsonElement frame, bool locate = false)
     {
+        _mapInspectorFeatureId = !locate && !_cityArtwork ? frame.GetProperty("featureId").GetString() : null;
         var request = ++_inspectorRequest;
         var generation = _documentGeneration;
+        var session = _inspectorSession;
+        var scene = (_sceneId, _revision);
         var context = _context;
-        _inspectorContext = context;
         var epoch = _snapshot.GetProperty("documentEpoch").GetInt32();
+        bool Current() => !_closing && request == _inspectorRequest && generation == _documentGeneration &&
+            epoch == _engineDocumentEpoch && session == _inspectorSession && context == _context;
+
+        if (_artworkEditor is not null) CancelInspectorCloseup();
+        _inspectorSelection = _inspectorModel = null;
+        _objectInspector = null;
+        _inspectorCategory = null;
+        _buildingList?.ClearDetails();
+        SetSelectedInspectorHeader(null, loading: true);
+        UpdateInspectorHeading();
+        InspectorFacts.Children.Clear();
+        InspectorFacts.Children.Add(InspectorNote("MainWindow_Inspector_ShowObjectInspectorAsync_49DC129433"));
+        if (_artworkEditor is null) ClearLayerPanel(InspectorPanel);
+        if (locate || _cityArtwork)
+        {
+            _inspectorOpen = true;
+            UpdateScaleAndLayout();
+        }
         var selection = frame.Clone();
-        var props = frame.GetProperty("properties");
+        var props = selection.GetProperty("properties");
         int? buildingId = props.TryGetProperty("buildingId", out var building) ? building.GetInt32() : null;
         if (buildingId is null && props.TryGetProperty("sourceKind", out var sourceKind) && sourceKind.GetString() == "building"
             && props.TryGetProperty("sourceId", out var source) && int.TryParse(source.ToString(), out var sourceId)) buildingId = sourceId;
-        if (buildingId is > 0)
+        JsonElement model;
+        try
         {
-            selection = await _engine.RequestAsync("getBuildingSelection", new { buildingId, documentEpoch = epoch });
-            if (_closing || request != _inspectorRequest || generation != _documentGeneration || context != _context) return;
-            SendViewer(new { type = "selectCatalogBuilding", selection, locate, sceneId = _sceneId, revision = _revision });
+            if (buildingId is > 0)
+            {
+                selection = await _engine.RequestAsync("getBuildingSelection", new { buildingId, documentEpoch = epoch });
+                if (!Current()) return;
+            }
+            model = await _engine.RequestAsync("getObjectInspector", new { @object = selection, context, documentEpoch = epoch });
         }
-        SyncBuildingList(selection);
-        _inspectorSelection = selection;
-        _objectInspector = null;
-        ClearLayerPanel(InspectorPanel);
-        InspectorPanel.Children.Add(new TextBlock { Text = UiLanguage.Text("MainWindow_Inspector_ShowObjectInspectorAsync_49DC129433") });
-        _inspectorOpen = true; UpdateScaleAndLayout();
-        bool Current() => !_closing && request == _inspectorRequest && generation == _documentGeneration && context == _context;
-        async Task<JsonElement> Read() => await _engine.RequestAsync("getObjectInspector",
-            new { @object = selection, context, documentEpoch = epoch });
-        var model = await Read();
+        catch (InvalidOperationException) when (!Current()) { return; }
+        catch
+        {
+            if (Current()) ClearInspectorObject();
+            throw;
+        }
         if (!Current()) return;
-        _buildingList?.ShowDetails(model, selection);
+        var category = model.GetProperty("stylePath").GetString()!;
         if (_artworkEditor is { } editor)
         {
-            var path = model.TryGetProperty("stylePath", out var stylePath) ? stylePath.GetString()! : model.GetProperty("themeSection").GetString()!;
-            editor.FocusStyle(path);
-            var facts = new ObjectInspectorPanel(model,
-                (_, _, _, _) => throw new InvalidOperationException("Read-only object facts"), Current,
-                section => editor.FocusStyle(section),
-                () => { SendViewer(new { type = "clearObjectSelection" }); ShowArtworkProperties(); },
-                () => SendViewer(new { type = "locateObject", featureId = selection.TryGetProperty("featureId", out var selectedId) ? selectedId.GetString() : "" }),
-                factsOnly: true);
-            ShowArtworkProperties(facts);
-            return;
+            if (!editor.FocusObjectStyle(category))
+            {
+                ClearInspectorObject(category: editor.CurrentStylePath);
+                return;
+            }
+            _artworkPages!.SelectedItem = _artworkStylesTab;
         }
-        var kind = model.GetProperty("objectType").GetString()!;
-        if (!_inspectorExpansion.TryGetValue(kind, out var expansion))
-            _inspectorExpansion[kind] = expansion = new();
+        _inspectorSelection = selection;
+        _inspectorModel = model;
+        _inspectorCategory = category;
+        if (buildingId is > 0)
+            SendViewer(new { type = "selectCatalogBuilding", selection, locate, sceneId = _sceneId, revision = _revision });
+        else if (scene != (_sceneId, _revision)) RestoreInspectorSelection();
+        SyncBuildingList(selection);
+        ShowInspectorFacts(selection, model);
+        InspectorFactsScroll.ChangeView(null, 0, null, true);
+        InspectorCategoryScroll.ChangeView(null, 0, null, true);
+        if (_inspectorWorkspace == InspectorWorkspace.PersonalTheme)
+            BindInspectorFields(selection, model, Current);
+        RenderInspectorCategory();
+    }
+
+    private void ShowInspectorFacts(JsonElement selection, JsonElement model)
+    {
+        _buildingList?.ShowDetails(model, selection);
+        InspectorFacts.Children.Clear();
+        void Clear() { if (selection.Equals(_inspectorSelection)) ClearInspectorObject(); }
+        void Locate() { if (selection.Equals(_inspectorSelection)) SendViewer(new { type = "locateObject", sceneId = _sceneId, revision = _revision }); }
+        SetSelectedInspectorHeader(ObjectInspectorPanel.CreateObjectHeader(model, Clear, Locate));
+        var facts = ObjectInspectorPanel.CreateFacts(model);
+        InspectorFacts.Children.Add(facts);
+        if (facts.Children.Count == 0) InspectorFactsScroll.Visibility = Visibility.Collapsed;
+    }
+
+    private void SetSelectedInspectorHeader(Grid? header, bool loading = false)
+    {
+        var selected = header is not null;
+        InspectorBorder.Style = (Style)Root.Resources[selected ? "BuildingInspectorSurfaceStyle" : "InspectorSurfaceStyle"];
+        InspectorSelectedHeader.Content = header;
+        InspectorObjectCard.Visibility = selected || loading ? Visibility.Visible : Visibility.Collapsed;
+        InspectorFactsScroll.Visibility = Visibility.Visible;
+    }
+
+    private void BindInspectorFields(JsonElement selection, JsonElement model, Func<bool> Current)
+    {
+        var epoch = _engineDocumentEpoch;
+        var context = _context;
         var panel = new ObjectInspectorPanel(model, async (action, key, value, revision) =>
         {
             if (!Current()) throw new InvalidOperationException(UiLanguage.Text("MainWindow_Inspector_ShowObjectInspectorAsync_2175C1B4DC"));
-            if (action == "getObjectInspector") return await Read();
+            if (action == "getObjectInspector") return await _engine.RequestAsync(action,
+                new { @object = selection, context, documentEpoch = epoch });
             JsonElement result = default;
             var previous = _layerWriteTail;
             async Task Write()
@@ -77,7 +374,7 @@ public sealed partial class MainWindow
                 if (!Current()) return;
                 await ApplyContextAsync(refresh: false);
                 foreach (var item in _snapshot.GetProperty("layers").EnumerateObject())
-                    SendViewer(LayerVisibilityCommand.Create(item.Name, item.Value.GetBoolean(), _sceneId, _revision));
+                    SendViewer(LayerVisibilityCommand.Create(item.Name, LayerVisible(item.Name), _sceneId, _revision));
             }
             _layerWriteTail = Write();
             // 即使当前请求失败，也保持共享队列可用。
@@ -85,31 +382,21 @@ public sealed partial class MainWindow
             _layerWriteTail = operation.ContinueWith(_ => { }, TaskScheduler.Default);
             await operation;
             return result;
-        }, Current, section => _ = RunAsync(() => EditThemeAsync(section)),
-        () => { SendViewer(new { type = "clearObjectSelection" }); ShowInspectorHome(); },
-        () => SendViewer(new { type = "locateObject", featureId = selection.TryGetProperty("featureId", out var id) ? id.GetString() : "" }), expansion);
-        if (!Current()) return;
-        ClearLayerPanel(InspectorPanel);
-        _objectInspector = panel;
-        InspectorPanel.Children.Add(panel);
-        if (selection.TryGetProperty("members", out var members) && members.GetArrayLength() > 0)
+        }, Current, section => _ = RunAsync(() => EditThemeAsync(section, reveal: true)));
+        panel.ModelChanged += updated =>
         {
-            var children = new StackPanel { Spacing = 6 };
-            foreach (var member in members.EnumerateArray())
-            {
-                var id = member.GetProperty("id").GetInt32();
-                children.Children.Add(new TextBlock { Text = $"{BuildingListPanel.DisplayName(member.GetProperty("name").GetString()!, id)} · {id}\n{member.GetProperty("categoryName").GetString()}",
-                    TextWrapping = Microsoft.UI.Xaml.TextWrapping.Wrap });
-            }
-            InspectorPanel.Children.Add(new Expander { Header = UiLanguage.Text("BuildingList_Members"), Content = children,
-                HorizontalAlignment = Microsoft.UI.Xaml.HorizontalAlignment.Stretch, HorizontalContentAlignment = Microsoft.UI.Xaml.HorizontalAlignment.Stretch });
-        }
+            _inspectorModel = updated;
+            _inspectorCategory = updated.GetProperty("stylePath").GetString();
+            ShowInspectorFacts(selection, updated);
+            UpdateInspectorHeading();
+        };
         panel.SetAvailable(_documentEnabled && context is "map" or "transit");
+        _objectInspector = panel;
     }
 
     private void RestoreInspectorSelection()
     {
-        if (_inspectorSelection is not { } frame) return;
-        SendViewer(new { type = "restoreObjectSelection", selection = frame });
+        if (_inspectorSelection is { } selection)
+            SendViewer(new { type = "restoreObjectSelection", selection, sceneId = _sceneId, revision = _revision });
     }
 }

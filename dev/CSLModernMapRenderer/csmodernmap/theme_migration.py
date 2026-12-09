@@ -128,7 +128,7 @@ def migrate(backend):
         else:
             data = resolve(record, baseline)
         updated = make_record(record['name'], data, None, None)
-        for key in ('sourceFile', 'sourceSetting', 'legacyBase', 'presetUpdateRevision', 'presetUpdateDecision',
+        for key in ('sourceFile', 'sourceSetting', 'resetDefaults', 'legacyBase', 'presetUpdateRevision', 'presetUpdateDecision',
                     'presetUpdateVersion', 'presetUpdateFromVersion'):
             if key in record:
                 updated[key] = record[key]

@@ -188,73 +188,23 @@ internal sealed partial class ExportWindow
 
     private void DrawRangeOutline() => _rangeCanvas.Select(EffectiveBounds());
 
-    private Control BuildDensityControls(JsonElement profile)
+    private async Task SavePoiPolicyAsync()
     {
-        foreach (var (value, label) in PoiProfileEditorPanel.DensityChoices)
-            _densityTier.Items.Add(new ComboBoxItem { Content = label, Tag = value });
-        LoadDensityProfile(profile);
-        _densityEnabled.Checked += async (_, _) => await SavePoiProfileFieldAsync("density_enabled", true);
-        _densityEnabled.Unchecked += async (_, _) => await SavePoiProfileFieldAsync("density_enabled", false);
-        _densityTier.SelectionChanged += async (_, _) =>
+        _window.CommitFocusedInput();
+        if (_places?.Changes() is not { Count: > 0 } changes) return;
+        if (_draftState is { } draft)
         {
-            if (_densityTier.SelectedItem is ComboBoxItem item)
-                await SavePoiProfileFieldAsync("density_tier", (string)item.Tag);
-        };
-        var content = new StackPanel { Spacing = 4 };
-        content.Children.Add(_densityTier);
-        content.Children.Add(_densityEnabled);
-        content.Children.Add(_pngInternalBuildings);
-        _pngInternalBuildings.Checked += async (_, _) => await SavePoiProfileFieldAsync("png_internal_buildings", true);
-        _pngInternalBuildings.Unchecked += async (_, _) => await SavePoiProfileFieldAsync("png_internal_buildings", false);
-        var help = ExportDesign.Text(UiLanguage.Text("ExportWindow_DensityHelp"));
-        ExportDesign.Secondary(help);
-        content.Children.Add(help);
-        _densitySection = new ContentControl { Content = content,
-            HorizontalContentAlignment = HorizontalAlignment.Stretch, IsTabStop = false };
-        return _densitySection;
-    }
-
-    private void LoadDensityProfile(JsonElement profile)
-    {
-        _poiProfile = profile.Clone();
-        _loadingDensity = true;
-        try
-        {
-            _densityEnabled.IsChecked = profile.GetProperty("density_enabled").GetBoolean();
-            _pngInternalBuildings.IsChecked = profile.GetProperty("png_internal_buildings").GetBoolean();
-            _densityTier.SelectedItem = _densityTier.Items.Cast<ComboBoxItem>()
-                .Single(item => (string)item.Tag == profile.GetProperty("density_tier").GetString());
-            _densityTier.IsEnabled = _densityEnabled.IsChecked == true;
+            var state = await _setDraftPolicy!(draft.GetProperty("revision").GetInt32(), changes);
+            _draftState = state;
+            _places.Load(state.GetProperty("config").GetProperty("poiProfile"));
+            UpdateDimensions();
         }
-        finally { _loadingDensity = false; }
-    }
-
-    private async Task SavePoiProfileFieldAsync(string key, object value)
-    {
-        if (_loadingDensity || !_ready || _savingDensity) return;
-        _savingDensity = true;
-        _densityTier.IsEnabled = _densityEnabled.IsChecked == true;
-        RefreshControlStates();
-        try
+        else
         {
-            var result = await _engine.RequestAsync("setPoiProfileField", new
-            {
-                target = _context,
-                key,
-                value,
-                documentEpoch = _documentEpoch,
-            });
-            LoadDensityProfile(result.GetProperty("profile"));
-            if (_settingsChanged is not null) await _settingsChanged();
-            await RefreshSharedSnapshotAsync();
-            _status.Text = "";
+            var result = await _engine.RequestAsync("setPoiPolicy", new { side = "png",
+                view = _context == "transit" ? "transit" : "normal", changes, documentEpoch = _documentEpoch });
+            _places.Load(result.GetProperty("profile"));
         }
-        catch (Exception error)
-        {
-            LoadDensityProfile(_poiProfile);
-            ShowFailure(error);
-        }
-        finally { _savingDensity = false; RefreshControlStates(); }
     }
 
     private void BuildSizePresets(StackPanel image, bool metro)
@@ -336,7 +286,6 @@ internal sealed partial class ExportWindow
         pane.Children.Add(_contentSummary);
         var details = new StackPanel { Spacing = 12 };
         details.Children.Add(_layersSection!);
-        details.Children.Add(_pngSection);
         pane.Children.Add(new Expander { Header = UiLanguage.Text("ExportWindow_Preview_BuildStatePane_A41EB6B5A2"), Content = details,
             HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch });
         UpdateTheme(profile);
@@ -428,7 +377,6 @@ internal sealed partial class ExportWindow
         {
             var profile = await _engine.RequestAsync("getExportProfile", new { context = _context, profileTarget = _profileTarget });
             if (_closed || _busy || _engineFailed) return;
-            if (_densitySection is not null) LoadDensityProfile(profile.GetProperty("poiProfile"));
             var output = ReadOutput(profile);
             var shared = new JsonObject();
             if (profile.TryGetProperty("sharedFingerprint", out var fingerprint)) shared["style"] = fingerprint.GetString();

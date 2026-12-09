@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <PlatformTarget>x64</PlatformTarget>
+    <AssemblyName>CSLModernMap.HundredTiles.Tests</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../codemod/CS1/CSLModernMap.csproj" />
+    <Reference Include="System.Drawing" />
+    <Reference Include="Assembly-CSharp" HintPath="$(CS1ManagedPath)/Assembly-CSharp.dll" />
+    <Reference Include="ColossalManaged" HintPath="$(CS1ManagedPath)/ColossalManaged.dll" />
+    <Reference Include="UnityEngine" HintPath="$(CS1ManagedPath)/UnityEngine.dll" />
+    <Reference Include="ICities" HintPath="$(CS1ManagedPath)/ICities.dll" />
+    <Reference Include="ICSharpCode.SharpZipLib" HintPath="$(CS1ManagedPath)/ICSharpCode.SharpZipLib.dll" />
+  </ItemGroup>
+</Project>
