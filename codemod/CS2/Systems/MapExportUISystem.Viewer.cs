@@ -8,6 +8,7 @@ using Game;
 using Game.SceneFlow;
 using Game.UI;
 using Game.UI.Localization;
+using Version = System.Version;
 
 namespace CSLModernMap.Systems
 {
@@ -19,7 +20,7 @@ namespace CSLModernMap.Systems
         private static string s_RendererRetryMapPath;
         private static string s_RendererStatusKey;
         private static string s_RendererError;
-        private static Task<bool> s_OpeningRenderer;
+        private static Task<(bool Opened, PackageStatus Status)> s_OpeningRenderer;
         private static string s_OpeningMapPath;
 
         internal static bool RendererSupported => RuntimeInformation.IsOSPlatform(OSPlatform.Windows);
@@ -48,7 +49,7 @@ namespace CSLModernMap.Systems
             m_ExportPrompt = null;
         }
 
-        private static PackageStatus? RefreshRendererStatus()
+        private static PackageStatus? RefreshRendererStatus(Version minimumVersion = null)
         {
             s_RendererError = null;
             if (!RendererSupported)
@@ -58,7 +59,7 @@ namespace CSLModernMap.Systems
             }
             try
             {
-                var status = new WindowsRenderer(s_ModDirectory).Status();
+                var status = new WindowsRenderer(s_ModDirectory).Status(minimumVersion);
                 s_RendererStatusKey = status == PackageStatus.Ready ? "CSLModernMap.UI.Msix.Ready"
                     : status == PackageStatus.Update ? "CSLModernMap.UI.Msix.Update" : "CSLModernMap.UI.Msix.Missing";
                 return status;
@@ -86,10 +87,14 @@ namespace CSLModernMap.Systems
             try
             {
                 string warning = null;
-                if (RendererSupported && !IsInstalled(RefreshRendererStatus()))
+                bool checkViewer = openAfterwards && RendererSupported;
+                var status = checkViewer ? RefreshRendererStatus(WindowsRenderer.Cmm12MinimumVersion) : null;
+                if (checkViewer && status != PackageStatus.Ready)
                 {
                     var installLabel = Mod.Settings.GetOptionLabelLocaleID(nameof(CSLModernMapSettings.InstallRenderer));
-                    int choice = await Confirm(game, installLabel, "CSLModernMap.UI.Msix.InstallPrompt",
+                    const string updateRequired = "CSLModernMap.UI.Msix.Cmm12UpdateRequired";
+                    int choice = await Confirm(game, installLabel,
+                        status == PackageStatus.Update ? updateRequired : "CSLModernMap.UI.Msix.InstallPrompt",
                         installLabel, "CSLModernMap.UI.SatelliteSave.Continue");
                     if (!Current()) return;
                     string installError = null;
@@ -104,9 +109,10 @@ namespace CSLModernMap.Systems
                         }
                     }
 
-                    if (!IsInstalled(RefreshRendererStatus()))
+                    status = RefreshRendererStatus(WindowsRenderer.Cmm12MinimumVersion);
+                    if (status != PackageStatus.Ready)
                     {
-                        warning = ModText.Get("CSLModernMap.UI.Msix.ExportWarning");
+                        warning = ModText.Get(status == PackageStatus.Update ? updateRequired : "CSLModernMap.UI.Msix.ExportWarning");
                         if (installError != null) warning += "\n" + installError;
                         if (s_RendererError != null && s_RendererError != installError) warning += "\n" + s_RendererError;
                     }
@@ -132,9 +138,6 @@ namespace CSLModernMap.Systems
                 if (m_ExportPrompt == prompt) m_ExportPrompt = null;
             }
         }
-
-        private static bool IsInstalled(PackageStatus? status) =>
-            status == PackageStatus.Ready || status == PackageStatus.Update;
 
         private static async Task<int> Confirm(GameManager game, string title, string message, string confirm, string cancel)
         {
@@ -170,16 +173,22 @@ namespace CSLModernMap.Systems
             string mapPath = s_RendererRetryMapPath;
             if (s_OpeningRenderer != null && s_OpeningMapPath == mapPath) return;
             string directory = s_ModDirectory;
-            var opening = Task.Run(() => new WindowsRenderer(directory).Open(mapPath));
+            var opening = Task.Run(() =>
+            {
+                Version minimumVersion = mapPath == null ? null : WindowsRenderer.Cmm12MinimumVersion;
+                bool opened = new WindowsRenderer(directory).Open(mapPath, minimumVersion, out bool needsFormatUpdate);
+                return (Opened: opened, Status: needsFormatUpdate ? PackageStatus.Update : PackageStatus.Missing);
+            });
             s_OpeningRenderer = opening;
             s_OpeningMapPath = mapPath;
             s_RendererError = null;
             s_RendererStatusKey = "CSLModernMap.UI.Msix.Opening";
             try
             {
-                bool opened = await opening;
+                var (opened, status) = await opening;
                 if (s_OpeningRenderer != opening) return;
-                s_RendererStatusKey = opened ? "CSLModernMap.UI.Msix.Opened" : "CSLModernMap.UI.Msix.Missing";
+                s_RendererStatusKey = opened ? "CSLModernMap.UI.Msix.Opened" :
+                    status == PackageStatus.Update ? "CSLModernMap.UI.Msix.Cmm12UpdateRequired" : "CSLModernMap.UI.Msix.Missing";
                 if (opened && s_RendererRetryMapPath == mapPath) s_RendererRetryMapPath = null;
             }
             catch (Exception error)

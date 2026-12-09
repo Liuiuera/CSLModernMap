@@ -72,6 +72,7 @@
   "CSLModernMap.UI.Msix.InstallHint": "Complete the installation in Windows. Use Install / Update Viewer again to reinstall.",
   "CSLModernMap.UI.Msix.InstallPrompt": "The viewer was not found. Install it first, or continue exporting the map.",
   "CSLModernMap.UI.Msix.InstallDone": "Is the viewer installed now? Either answer checks again and continues the export.",
+  "CSLModernMap.UI.Msix.Cmm12UpdateRequired": "Update the viewer to 6.7.5 or later to open this map. You can still export it.",
   "CSLModernMap.UI.Msix.ExportWarning": "Viewer not found. The map was saved and can be opened after installation.",
   "CSLModernMap.UI.Msix.Opening": "Opening the viewer…",
   "CSLModernMap.UI.Msix.Yes": "Yes",

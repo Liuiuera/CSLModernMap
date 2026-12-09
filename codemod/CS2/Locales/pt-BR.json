@@ -72,6 +72,7 @@
   "CSLModernMap.UI.Msix.InstallHint": "Conclua a instalação no Windows. Para reinstalar o visualizador, clique novamente no botão de instalação.",
   "CSLModernMap.UI.Msix.InstallPrompt": "O visualizador não foi encontrado. Deseja instalá-lo primeiro ou exportar o mapa agora?",
   "CSLModernMap.UI.Msix.InstallDone": "A instalação foi concluída? Qualquer resposta verifica novamente a instalação e continua a exportação.",
+  "CSLModernMap.UI.Msix.Cmm12UpdateRequired": "Atualize o visualizador para a versão 6.7.5 ou posterior para abrir este mapa. Você ainda pode exportá-lo.",
   "CSLModernMap.UI.Msix.ExportWarning": "Visualizador não encontrado. O mapa foi salvo e poderá ser aberto após a instalação.",
   "CSLModernMap.UI.Msix.Opening": "Abrindo o visualizador…",
   "CSLModernMap.UI.Msix.Yes": "Sim",

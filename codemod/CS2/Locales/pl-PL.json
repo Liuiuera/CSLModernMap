@@ -72,6 +72,7 @@
   "CSLModernMap.UI.Msix.InstallHint": "Dokończ instalację w systemie Windows. Aby ponownie zainstalować przeglądarkę, ponownie wybierz przycisk instalacji.",
   "CSLModernMap.UI.Msix.InstallPrompt": "Nie znaleziono przeglądarki. Zainstalować ją teraz czy od razu wyeksportować mapę?",
   "CSLModernMap.UI.Msix.InstallDone": "Czy instalacja jest zakończona? Po każdej odpowiedzi instalacja zostanie sprawdzona ponownie, a eksport będzie kontynuowany.",
+  "CSLModernMap.UI.Msix.Cmm12UpdateRequired": "Zaktualizuj przeglądarkę map do wersji 6.7.5 lub nowszej, aby otworzyć tę mapę. Nadal możesz ją wyeksportować.",
   "CSLModernMap.UI.Msix.ExportWarning": "Nie znaleziono przeglądarki. Mapa została zapisana i można ją otworzyć po instalacji.",
   "CSLModernMap.UI.Msix.Opening": "Otwieranie przeglądarki…",
   "CSLModernMap.UI.Msix.Yes": "Potwierdź",

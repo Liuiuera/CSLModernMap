@@ -437,9 +437,16 @@ namespace CSLModernMap.UI
             return status;
         }
 
-        private static Version MinimumRendererVersion(ExportSummary summary) =>
-            Application.platform == RuntimePlatform.WindowsPlayer && summary.SchemaVersion == "cmm1.1"
-                ? Cmm11MinimumRendererVersion : null;
+        private static Version MinimumRendererVersion(ExportSummary summary)
+        {
+            if (Application.platform != RuntimePlatform.WindowsPlayer) return null;
+            switch (summary.SchemaVersion)
+            {
+                case "cmm1.1": return Cmm11MinimumRendererVersion;
+                case "cmm1.2": return WindowsRenderer.Cmm12MinimumVersion;
+                default: return null;
+            }
+        }
 
         private static void OpenViewer(string mapPath, Version minimumVersion)
         {
