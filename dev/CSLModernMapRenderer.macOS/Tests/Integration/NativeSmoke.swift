@@ -9,6 +9,7 @@ import AppKit
     var checks:[String]=[] { didSet { FileHandle.standardError.write(Data(("check: " + (checks.last ?? "") + "\n").utf8)) } }
     var exportContinuation:CheckedContinuation<JSON,Error>?
     var exportID=""
+    var satelliteAlert: NSAlert?
     init?(owner: InterfaceController, arguments: [String]) {
         guard let i = arguments.firstIndex(of: "--smoke"), arguments.count > i + 2 else { return nil }
         self.owner = owner
@@ -37,7 +38,13 @@ import AppKit
             self.fail(AppFailure(message: "Native smoke timed out"))
         }
     }
-    func sceneLoaded(_ frame:JSON){guard !testing,frame["completion"] as? String=="complete" else{return};testing=true;owner.run{[self] in
+    func sceneLoaded(_ frame:JSON){guard !testing,frame["completion"] as? String=="complete" else{return};testing=true
+        if CommandLine.arguments.contains("--png-satellite-probe") || CommandLine.arguments.contains("--draft-png-poi-probe") {
+            checks.append("engine-open-and-webkit-scene")
+            startPngAndSatelliteChecks(draft: CommandLine.arguments.contains("--draft-png-poi-probe"))
+            return
+        }
+        owner.run{[self] in
         checks.append("engine-open-and-webkit-scene")
         if CommandLine.arguments.contains("--open-probe") {
             finish(true, nil)

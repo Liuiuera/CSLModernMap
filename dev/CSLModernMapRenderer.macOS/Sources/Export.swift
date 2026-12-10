@@ -22,6 +22,8 @@ enum ExportNaming {
     let form=FormView()
     let draft: CityDraft?
     private let growth: GrowthExport?
+    private var loadingPngPoiSettings = false
+    private var pngPoiSettings: PngPoiSettings?
     private var gifSize: Int?
     private var pngSize: Any?
     private var draftEdge: FieldControl?
@@ -46,7 +48,7 @@ enum ExportNaming {
     private var effectiveBounds: MapRangeBounds? {
         MapRangeBounds(effectiveRegion?["bounds"] ?? output["bounds"])
     }
-    let draftState: JSON
+    private var draftState: JSON
     private lazy var choose = ActionButton("选择保存位置…") { [weak self] in self?.chooseTarget() }
     let progress=NSTextField(labelWithString:"")
     private let destination = label("", 12, .regular, .secondaryLabelColor)
@@ -110,7 +112,10 @@ enum ExportNaming {
         for view in [body, progress, divider, footer] { view.widthAnchor.constraint(equalTo: layout.widthAnchor).isActive = true }
         pin(layout, in: host, inset: 18)
         exporting = false
-        window.closeDecision = { [weak self] in self?.choosingRange != true }
+        window.closeDecision = { [weak self] in
+            guard let self else { return true }
+            return !self.choosingRange && self.window.attachedSheet == nil
+        }
         window.onClose = { [weak self] in
             guard let self else { return }
             self.owner.panels.removeAll { $0 === self.window }
@@ -221,7 +226,12 @@ enum ExportNaming {
                 let levels = [("smooth","流畅"),("standard","标准"),("fine","精细")]
                 form.field("网页地图质量", ["kind":"choice","choices":levels.map { ["value":$0.0,"label":$0.1] }], output["htmlQuality"] ?? "standard") { [weak self] in self?.output["htmlQuality"] = $0 }
             }
-            if caps["showsPoiProfile"] as? Bool==true{form.add(owner.textIconButtons())}
+        }
+        if format == "PNG", draft != nil || caps["poiProfileTarget"] is String {
+            form.add(ActionButton("地点显示") { [weak self] in
+                guard let self else { return }
+                self.owner.run { try await self.showPngPoiSettings() }
+            })
         }
         destination.stringValue = target?.path ?? localized("尚未选择保存位置")
         destination.toolTip = target?.path
@@ -243,6 +253,42 @@ enum ExportNaming {
     }
     private var rangeIsCurrent: Bool {
         owner.activeExport === self && owner.epoch == profile["documentEpoch"] as? Int
+    }
+
+    private func showPngPoiSettings() async throws {
+        let capabilities = object(object(profile["formatCapabilities"])[format])
+        guard format == "PNG", let epoch = profile["documentEpoch"] as? Int, rangeIsCurrent,
+              !exporting, !choosingRange, !loadingPngPoiSettings, window.attachedSheet == nil else { return }
+        let target = capabilities["poiProfileTarget"] as? String
+        guard draft != nil || target != nil else { return }
+        let view = target == "transit_png" ? "transit" : "normal"
+        let request: JSON = ["side": "png", "view": view, "documentEpoch": epoch]
+        loadingPngPoiSettings = true
+        defer { loadingPngPoiSettings = false }
+        let state = try await owner.engine.request("getPoiPolicy", request)
+        if let draft {
+            guard owner.cityDraft === draft else { return }
+            draftState = try await owner.engine.request("getCityArtworkState", ["documentEpoch": epoch])
+        }
+        guard rangeIsCurrent, format == "PNG", !exporting, !choosingRange, window.attachedSheet == nil else { return }
+        let policy = draft == nil ? state["profile"] : object(draftState["config"])["poiProfile"]
+        let settings = PngPoiSettings(profile: object(policy), defaults: object(state["defaults"]), draft: draft != nil) { [weak self] changes in
+            guard let self, self.rangeIsCurrent else { throw CancellationError() }
+            if let draft = self.draft {
+                guard self.owner.cityDraft === draft, let revision = self.draftState["revision"] as? Int else {
+                    throw AppFailure(message: localized("请重新打开草稿导出窗口。"))
+                }
+                try await draft.request("setDraftPoiPolicy", ["expectedRevision": revision, "changes": changes])
+                self.draftState = try await self.owner.engine.request("getCityArtworkState", ["documentEpoch": epoch])
+            } else {
+                var params = request
+                params["changes"] = changes
+                let result = try await self.owner.engine.request("setPoiPolicy", params)
+                self.profile["poiProfile"] = result["profile"]
+            }
+        }
+        pngPoiSettings = settings
+        settings.show(in: window) { [weak self] in self?.pngPoiSettings = nil }
     }
 
     private func loadRangeProfile() async throws {

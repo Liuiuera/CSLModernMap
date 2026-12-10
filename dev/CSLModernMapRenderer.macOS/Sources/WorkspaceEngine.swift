@@ -352,7 +352,9 @@ extension InterfaceController {
             let generation = epoch
             var needsPreview = false
             var updatedLayer: String?
-            var satelliteGuidance = false
+            var satelliteChanged = false
+            var satelliteVisible = object(snapshot["layers"])["satellite"] as? Bool == true
+            var selectedTheme = textValue(snapshot["theme"])
             var viewerLayerCommands: [JSON] = []
             while !fieldQueue.isEmpty {
                 let write = fieldQueue.removeFirst()
@@ -372,7 +374,6 @@ extension InterfaceController {
                     }
                     let key = textValue(request["key"])
                     let visibility = write.method == "setLayerVisibility"
-                    let enablingSatellite = visibility && key == "satellite" && request["enabled"] as? Bool == true
                     if transitRefresh == nil, context == "transit", write.refresh, request["draft"] as? Bool == true,
                        let draft = cityDraft {
                         transitRefresh = (draft, draft.reserveTransitRefresh())
@@ -385,27 +386,32 @@ extension InterfaceController {
                         updatedLayer = name
                         showStatus(localized(operation) + " · " + name, kind: .progress)
                     }
-                    if enablingSatellite || write.method == "applySatelliteRecommendations" {
-                        request["maxTextureSize"] = try await satelliteTextureLimit()
-                    }
-                    let wasSatellite = snapshot["theme"] as? String == "satellite"
-                    let layerWasOn = object(snapshot["layers"])["satellite"] as? Bool == true
-                    let result = try await engine.request(write.method, request)
-                    guard write.epoch == epoch else { continue }
+                    guard let (method, result, updatedTheme) = try await dispatchDisplayWrite(write.method, request,
+                            in: write.context, selectedTheme: selectedTheme, imageryVisible: satelliteVisible),
+                          write.epoch == epoch else { continue }
                     if rotationDelta != nil, let angle = result["rotation"] as? Int {
                         viewer.send(["type": "setOutputRotation", "rotation": angle])
                     }
-                    if visibility {
+                    if method == "setLayerVisibility" {
+                        let layerKey = visibility ? key : "satellite"
+                        if !visibility { updatedLayer = localized("卫星影像") }
                         let layers = object(result["mapLayers"])
-                        for (layer, value) in layers where key == "satellite" || layer == key || (key == "label" && layer == "poi") {
+                        for (layer, value) in layers where layerKey == "satellite" || layer == layerKey || (layerKey == "label" && layer == "poi") {
                             viewerLayerCommands.append(["type":"setLayerVisibility", "layer":layer, "visible":value, "sceneId":sceneID, "revision":revision])
                         }
-                        needsPreview = needsPreview || cityDraft != nil || staticMode || ["satellite", "label", "poi"].contains(key)
-                        if key == "satellite" { satelliteGuidance = enablingSatellite && !layerWasOn }
+                        needsPreview = needsPreview || cityDraft != nil || staticMode || ["satellite", "label", "poi"].contains(layerKey)
+                        if layerKey == "satellite" {
+                            satelliteChanged = true
+                            satelliteVisible = layers["satellite"] as? Bool ?? satelliteVisible
+                            if let updatedTheme { selectedTheme = updatedTheme }
+                        }
                     } else {
                         needsPreview = needsPreview || write.refresh
-                        if write.method == "setTheme" {
-                            satelliteGuidance = !wasSatellite && object(result["snapshot"])["theme"] as? String == "satellite"
+                        if method == "setTheme" || method == "applySatelliteRecommendations" {
+                            let resultSnapshot = object(result["snapshot"])
+                            selectedTheme = resultSnapshot["theme"] as? String ?? selectedTheme
+                            satelliteVisible = object(resultSnapshot["layers"])["satellite"] as? Bool ?? satelliteVisible
+                            if method == "applySatelliteRecommendations" { satelliteChanged = true }
                         }
                     }
                 } catch {
@@ -417,12 +423,17 @@ extension InterfaceController {
             }
             try await refreshSnapshot()
             guard generation == epoch else { return }
-            if !staticMode { try await viewer.applyAndPresent(viewerLayerCommands) }
+            if !staticMode {
+                if satelliteChanged {
+                    for command in viewerLayerCommands { viewer.send(command) }
+                } else {
+                    try await viewer.applyAndPresent(viewerLayerCommands)
+                }
+            }
             guard generation == epoch else { return }
-            let waitingForScene = needsPreview ? try await refreshMapPreview(waitForPaint: updatedLayer != nil) : false
+            let waitingForScene = needsPreview ? try await refreshMapPreview(waitForPaint: updatedLayer != nil && !satelliteChanged) : false
             guard generation == epoch else { return }
             if let updatedLayer, !waitingForScene { showStatus(localized("已更新") + " · " + updatedLayer, kind: .ready) }
-            if satelliteGuidance { recommendSatellite() }
         }
         fieldWriteTask = task
         run { try await task.value }

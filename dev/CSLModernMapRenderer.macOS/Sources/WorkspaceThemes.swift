@@ -154,15 +154,87 @@ extension InterfaceController {
         }
     }
 
-    func satelliteTextureLimit() async throws -> NSNumber? {
+    private func satelliteTextureLimit() async throws -> NSNumber? {
         guard viewer.ready, !staticMode else { return nil }
         let script = "(() => {const gl = document.querySelector('.maplibregl-canvas')?.getContext('webgl2'); return gl ? gl.getParameter(gl.MAX_TEXTURE_SIZE) : null})()"
         return try await viewer.view.evaluateJavaScript(script) as? NSNumber
     }
 
+    private func satelliteThemeRequest(_ request: JSON, selectedTheme: String, imageryVisible: Bool) async -> (String, JSON) {
+        let theme = textValue(request["theme"])
+        guard theme != selectedTheme else { return ("setTheme", request) }
+        if imageryVisible && theme != "satellite" {
+            var exit: JSON = ["key": "satellite", "enabled": false, "exitTheme": theme]
+            exit["documentEpoch"] = request["documentEpoch"]
+            return ("setLayerVisibility", exit)
+        }
+        if theme == "satellite", !imageryVisible, await satelliteRecommendationChoice() {
+            var recommendations: JSON = [:]
+            recommendations["documentEpoch"] = request["documentEpoch"]
+            return ("applySatelliteRecommendations", recommendations)
+        }
+        return ("setTheme", request)
+    }
+
+    func dispatchDisplayWrite(_ originalMethod: String, _ params: JSON, in context: String,
+                              selectedTheme: String, imageryVisible: Bool) async throws -> (String, JSON, String?)? {
+        let generation = epoch
+        var method = originalMethod
+        var request = params
+        if method == "setTheme", context == "map", self.context == "map" {
+            (method, request) = await satelliteThemeRequest(request, selectedTheme: selectedTheme,
+                                                            imageryVisible: imageryVisible)
+            guard generation == epoch, context == self.context else { return nil }
+        }
+        let satellite = method == "setLayerVisibility" && textValue(request["key"]) == "satellite"
+        let enabling = request["enabled"] as? Bool == true
+        if (satellite && enabling) || method == "applySatelliteRecommendations" {
+            request["rememberSatelliteSettings"] = true
+            request["maxTextureSize"] = try await satelliteTextureLimit()
+        }
+        var result = try await engine.request(method, request)
+        guard generation == epoch else { return nil }
+        guard satellite else { return (method, result, nil) }
+        if enabling {
+            guard !imageryVisible, await satelliteRecommendationChoice(),
+                  generation == epoch, context == self.context, closeThemeEditorForSatellite() else {
+                return (method, result, nil)
+            }
+            var recommendations: JSON = ["documentEpoch": generation, "rememberSatelliteSettings": true]
+            recommendations["maxTextureSize"] = request["maxTextureSize"]
+            let applied = try await engine.request("applySatelliteRecommendations", recommendations)
+            result["mapLayers"] = applied["mapLayers"]
+            return (method, result, object(applied["snapshot"])["theme"] as? String)
+        }
+        if result["needsSatelliteExitChoice"] as? Bool == true {
+            let restore = await satelliteRestoreChoice(switchingTheme: request["exitTheme"] != nil)
+            guard generation == epoch, context == self.context else { return nil }
+            request["restoreSatellite"] = restore
+            result = try await engine.request(method, request)
+            guard generation == epoch else { return nil }
+        }
+        let state = try await engine.request("getSnapshot")
+        return (method, result, state["theme"] as? String)
+    }
+
     func recommendSatellite() {
         let generation = epoch
-        guard context == "map", !showingSatelliteGuidance else { return }
+        run { [self] in
+            guard await satelliteRecommendationChoice(), epoch == generation, context == "map" else { return }
+            guard closeThemeEditorForSatellite() else { return }
+            update("applySatelliteRecommendations", [:])
+        }
+    }
+
+    private func closeThemeEditorForSatellite() -> Bool {
+        guard let editor = themeEditor else { return true }
+        guard editor.window.permitClose() else { return false }
+        editor.window.close()
+        return true
+    }
+
+    private func satelliteRecommendationChoice() async -> Bool {
+        guard context == "map", !showingSatelliteGuidance else { return false }
         showingSatelliteGuidance = true
         defer { showingSatelliteGuidance = false }
         let available = snapshot["satelliteAvailable"] as? Bool == true
@@ -174,11 +246,29 @@ extension InterfaceController {
         alert.informativeText = lines.map(localized).joined(separator: "\n\n")
         alert.addButton(withTitle: localized("应用推荐设置")).isEnabled = available
         alert.addButton(withTitle: localized("保持当前设置"))
-        guard alert.runModal() == .alertFirstButtonReturn, available, epoch == generation, context == "map" else { return }
-        if let editor = themeEditor {
-            guard editor.window.permitClose() else { return }
-            editor.window.close()
+        let apply = await satelliteAlertChoice(alert)
+        return available && apply
+    }
+
+    private func satelliteRestoreChoice(switchingTheme: Bool) async -> Bool {
+        let alert = NSAlert()
+        alert.messageText = localized("关闭卫星影像？")
+        alert.informativeText = localized(switchingTheme
+            ? "将关闭卫星影像并切换到所选主题。要恢复开启影像时自动调整的图层吗？你手动修改过的图层会保留。"
+            : "要恢复开启影像时自动调整的图层和主题吗？你手动修改过的设置会保留。")
+        alert.addButton(withTitle: localized("恢复进入前的图层"))
+        alert.addButton(withTitle: localized("保留当前图层"))
+        return await satelliteAlertChoice(alert)
+    }
+
+    private func satelliteAlertChoice(_ alert: NSAlert) async -> Bool {
+        await withCheckedContinuation { continuation in
+            alert.beginSheetModal(for: window) { response in
+                continuation.resume(returning: response == .alertFirstButtonReturn)
+            }
+            #if CMM_INTEGRATION_CHECKS
+            smoke?.satelliteAlert = alert
+            #endif
         }
-        update("applySatelliteRecommendations", [:])
     }
 }
