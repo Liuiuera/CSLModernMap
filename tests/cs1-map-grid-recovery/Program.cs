@@ -52,13 +52,15 @@ internal static class Program
             snapshot.NodeList.Add(new XMLNode { Id = 1, OnGround = true, Position = P(9500, 9300) });
             snapshot.NodeList.Add(new XMLNode { Id = 2, OnGround = true, Position = P(11000, 9500) });
             snapshot.SegmentList.Add(new XMLSegment { Id = 7, StartNodeId = 1, EndNodeId = 2,
-                Name = "Outer Road", Width = 16, Points = new List<XMLVector3> { P(9500, 9300), P(11000, 9500) } });
+                Name = "Outer Road", Width = 16, GrowthInitial = true, BuildIndex = 0,
+                Points = new List<XMLVector3> { P(9500, 9300), P(11000, 9500) } });
             snapshot.Networks.Add(7, new NetworkFacts { Kind = "ROAD", Mode = "GROUND", CarLaneCount = 2,
-                CarForward = true, CarBackward = true });
+                CarForward = true, CarBackward = true, Tracks = { "TRAM" }, TrackWidth = { { "TRAM", 3 } },
+                TrackGeometry = { { "TRAM", snapshot.SegmentList[0].Points } } });
             snapshot.BuildingList.Add(new XMLBuilding { Id = 8, Name = "Outer School", Service = "Education",
                 Points = new List<XMLVector3> { P(10900, 9700), P(11100, 9700), P(11100, 9900), P(10900, 9900) } });
             JObject document = CmmMapper.Map(snapshot);
-            Require(((JArray)document["networks"]).Count == 1 && ((JArray)document["buildings"]).Count == 1, "City objects survive");
+            Require(((JArray)document["networks"]).Count == 2 && ((JArray)document["buildings"]).Count == 1, "City objects survive");
             Require(document["terrain"] == null && document["sea_level"] == null, "No invented terrain");
             Require(document["extensions"]["map_tile_grid"]["columns"] == null, "No invented tile count");
             Require((string)document["extensions"]["map_tile_grid"]["source"] == "unavailable", "Unknown extent is explicit");
@@ -74,6 +76,10 @@ internal static class Program
                 var restored = JObject.Parse(reader.ReadToEnd());
                 Require((int)restored["networks"][0]["id"] == 7 && (int)restored["buildings"][0]["id"] == 8,
                     "Written archive preserves road and building");
+                Require((string)restored["networks"][1]["kind"] == "TRAM", "Derived tram track is present");
+                foreach (var network in restored["networks"])
+                    Require((bool)network["growth_initial"] && (uint)network["build_index"] == 0,
+                        "Road and derived track retain their initial construction order");
             }
         }
         Console.WriteLine("Known 81/100 grids and unknown 0/99/144 grids passed production capture, mapping and archive checks.");

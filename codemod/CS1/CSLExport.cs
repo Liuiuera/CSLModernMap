@@ -225,6 +225,8 @@ namespace CSLModernMap.Export
 
     public class XMLNode
     {
+        internal bool Outside { get; set; }
+
         [XmlAttribute("id")]
         public int Id { get; set; }
 
