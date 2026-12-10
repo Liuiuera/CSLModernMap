@@ -72,12 +72,15 @@ let layerGroups: [(String, [(String, String)])] = [
     let engine = EngineClient()
     let viewer = WebHost(channel: "cslPreview")
     lazy var rmp = RmpController(owner: self)
+    lazy var cityGrowth = CityGrowthController(owner: self)
     var snapshot: JSON = [:]
     var metadata: JSON = [:]
     var epoch = 0
     var sceneID = ""
     var revision = 0
-    var context = "map"
+    var context = "map" {
+        didSet { if context != oldValue { cityGrowth.close() } }
+    }
     var engineReady = false
     var engineBusy = false
     var pendingCityEditors: [EditorWindow]?
@@ -100,10 +103,13 @@ let layerGroups: [(String, [(String, String)])] = [
     var browserPreviewID: String?
     let staticPreview = NSImageView()
     var buildingList: BuildingList?
-    var cityDraft: CityDraft?
+    var cityDraft: CityDraft? {
+        didSet { if cityDraft != nil { cityGrowth.close() } }
+    }
     var draftSettingsOpen = false
     var draftWorkflowOpen = false
     var presentedScene: PreviewSceneIdentity?
+    var completePreviewScene: PreviewSceneIdentity?
     var themeEditor: ThemeEditor?
     var openingThemeEditor = false
     var showingSatelliteGuidance = false
@@ -292,7 +298,18 @@ let layerGroups: [(String, [(String, String)])] = [
         ])
         installPanel(left, header: leftHeader, content: leftContent, top: safeTop)
         installPanel(right, header: rightHeader, content: rightContent, top: right.topAnchor)
-        pin(viewer.view, in: center)
+        center.addSubview(viewer.view)
+        center.addSubview(cityGrowth.view)
+        viewer.view.translatesAutoresizingMaskIntoConstraints = false
+        NSLayoutConstraint.activate([
+            viewer.view.topAnchor.constraint(equalTo: center.topAnchor),
+            viewer.view.leadingAnchor.constraint(equalTo: center.leadingAnchor),
+            viewer.view.trailingAnchor.constraint(equalTo: center.trailingAnchor),
+            viewer.view.bottomAnchor.constraint(equalTo: cityGrowth.view.topAnchor),
+            cityGrowth.view.leadingAnchor.constraint(equalTo: center.leadingAnchor),
+            cityGrowth.view.trailingAnchor.constraint(equalTo: center.trailingAnchor),
+            cityGrowth.view.bottomAnchor.constraint(equalTo: center.bottomAnchor)
+        ])
         viewer.view.wantsLayer = true
         pin(mapPlaceholder, in: center)
         restoreSidebar.image = symbol("sidebar.left", size: 16)
@@ -392,7 +409,8 @@ let layerGroups: [(String, [(String, String)])] = [
         if context == "metro" { rebuildRmpBand(); return }
         if context == "transit" { rebuildTransitBand(); return }
         var groups: [NSView] = []
-        let createButtons = { [self] in [largeButton("公共交通图", "bus"), largeButton("地铁示意图", "tram"), largeButton("随机特写", "viewfinder")] }
+        let createButtons = { [self] in [largeButton("公共交通图", "bus"), largeButton("地铁示意图", "tram"),
+            largeButton("城市生长", "clock.arrow.circlepath"), largeButton("随机特写", "viewfinder")] }
         if page == 0 {
             groups = [
                 group("城市", [largeButton("打开城市…", "folder"), menuButton(localized("城市"), entries: [("最近打开", nil), ("城市概览与建筑列表", nil)])]),
@@ -553,7 +571,7 @@ let layerGroups: [(String, [(String, String)])] = [
         center.addSubview(tools)
         NSLayoutConstraint.activate([
             tools.centerXAnchor.constraint(equalTo: center.centerXAnchor),
-            tools.bottomAnchor.constraint(equalTo: center.bottomAnchor, constant: -20),
+            tools.bottomAnchor.constraint(equalTo: viewer.view.bottomAnchor, constant: -20),
             tools.widthAnchor.constraint(lessThanOrEqualTo: center.widthAnchor, constant: -32),
             tools.heightAnchor.constraint(greaterThanOrEqualToConstant: 44)
         ])

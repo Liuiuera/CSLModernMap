@@ -43,6 +43,10 @@ import AppKit
             finish(true, nil)
             return
         }
+        if CommandLine.arguments.contains("--growth-probe") || CommandLine.arguments.contains("--growth-unavailable-probe") {
+            startGrowthChecks(unavailable: CommandLine.arguments.contains("--growth-unavailable-probe"))
+            return
+        }
         if CommandLine.arguments.contains("--camera-probe") {
             try await inspectCamera()
             finish(true, nil)

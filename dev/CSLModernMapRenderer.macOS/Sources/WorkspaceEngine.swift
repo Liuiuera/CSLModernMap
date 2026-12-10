@@ -15,6 +15,7 @@ extension InterfaceController {
         engine.failed = { [weak self] error in
             guard let self = self else { return }
             self.engineReady = false; self.engineBusy = false; self.pendingCityEditors = nil
+            self.cityGrowth.close()
             self.fieldQueue.removeAll(); self.toolTasks.removeAll()
             self.previewLayerWrites.removeAll()
             self.dismissStatus()
@@ -57,6 +58,7 @@ extension InterfaceController {
         Task { @MainActor in do { try await action() } catch is CancellationError {} catch { showError(error) } }
     }
     func showPreviewError(_ error: Error, forceUnavailable: Bool = false) {
+        cityGrowth.close()
         let command = "重新启动交互预览"
         let wasLoading: Bool
         if case .loading = mapPlaceholder.state { wasLoading = true } else { wasLoading = false }
@@ -142,6 +144,7 @@ extension InterfaceController {
         themeEditor?.event(name, payload)
         switch name {
         case "documentOpening":
+            cityGrowth.close()
             closeApprovedEditors(pendingCityEditors ?? [])
             pendingCityEditors = []
             if !staticMode, let url = viewer.view.url { viewer.load(url) }
@@ -184,8 +187,10 @@ extension InterfaceController {
         case "sceneReady":
             let incoming = payload["revision"] as? Int ?? 0
             if textValue(payload["sceneId"]) == sceneID && incoming < revision { return }
+            cityGrowth.close()
             if !staticMode, case .loading = mapPlaceholder.state { showMapState(.loading("正在绘制地图…")) }
             presentedScene = nil
+            completePreviewScene = nil
             sceneID = textValue(payload["sceneId"]); revision = incoming
             previewLayerWrites = previewLayerWrites.filter { $0.value == previewIdentity }
             viewer.send(["type":"loadScene", "manifestUrl":payload["manifestUrl"] ?? "", "sceneId":sceneID,
@@ -210,8 +215,15 @@ extension InterfaceController {
     }
     func viewerEvent(_ frame: JSON) {
         let type = textValue(frame["type"])
+        if ["growthReady", "growthPresented", "growthError"].contains(type) {
+            cityGrowth.receive(type, frame)
+            return
+        }
         if ["sceneLoaded","selectionChanged","selectionCleared","objectSelected","objectSelectionCleared"].contains(type) {
             guard textValue(frame["sceneId"]) == sceneID, frame["revision"] as? Int == revision else { return }
+        }
+        if type == "sceneLoaded", frame["completion"] as? String == "complete" {
+            completePreviewScene = previewIdentity
         }
         if previewIdentity.isPresented(by: frame) {
             if !staticMode, cityDraft == nil, case .loading = mapPlaceholder.state { showMapState(.ready) }
@@ -220,6 +232,7 @@ extension InterfaceController {
             }
             presentedScene = previewIdentity
             cityDraft?.deliver()
+            updateCommands()
         }
         switch type {
         case "ready": viewer.send(["type":"setLanguage","language":metadata["language"] ?? "zh-CN"]);updateViewerAppearance();sendPreviewUiState()
