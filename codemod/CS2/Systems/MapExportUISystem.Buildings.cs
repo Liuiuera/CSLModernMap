@@ -137,8 +137,8 @@ namespace CSLModernMap.Systems
 
                 var structures = CollectBuildingStructures(
                     entities, included, childrenByParent, parentByChild, issues);
-                var buildingGrowth = ReadBuildingGrowth(entities, included, parentByChild, childrenByParent,
-                    networkGrowth, exportedNetworks);
+                var buildingGrowth = ReadGrowthLayer("Building", issues, () =>
+                    ReadBuildingGrowth(entities, included, parentByChild, childrenByParent, networkGrowth, exportedNetworks, issues));
                 foreach (var children in childrenByParent.Values)
                 {
                     children.Sort();

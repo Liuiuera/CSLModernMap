@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <GameManagedPath Condition="'$(GameManagedPath)' == ''">$(CSII_MANAGEDPATH)</GameManagedPath>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../codemod/CS2/Systems/MapExportUISystem.Growth.cs" />
+    <Compile Include="../../codemod/CS2/Systems/CmmIssueCollector.cs" />
+    <Compile Include="../../codemod/CS2/Systems/CmmJson.cs" />
+    <Compile Include="../../codemod/CS2/Systems/Cs2DerivedNetworkState.cs" />
+    <Reference Include="Game"><HintPath>$(GameManagedPath)/Game.dll</HintPath></Reference>
+    <Reference Include="Unity.Entities"><HintPath>$(GameManagedPath)/Unity.Entities.dll</HintPath></Reference>
+    <Reference Include="Unity.Mathematics"><HintPath>$(GameManagedPath)/Unity.Mathematics.dll</HintPath></Reference>
+    <Reference Include="Newtonsoft.Json"><HintPath>$(GameManagedPath)/Newtonsoft.Json.dll</HintPath></Reference>
+  </ItemGroup>
+</Project>
