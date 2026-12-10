@@ -162,6 +162,7 @@ let layerGroups: [(String, [(String, String)])] = [
     }
     private let statusIcon = NSImageView()
     let statusSpinner = NSProgressIndicator()
+    let statusNotice = NSTextField(labelWithString: "")
     private lazy var statusCancel = ActionButton("取消任务") { [weak self] in self?.cancelTask() }
     private var statusExpiry: Task<Void, Never>?
     enum CanvasStatusKind { case message, progress, ready }
@@ -559,12 +560,18 @@ let layerGroups: [(String, [(String, String)])] = [
             statusSpinner.heightAnchor.constraint(equalToConstant: 18)
         ])
         let message = row([statusSpinner, statusIcon, status, statusDetails, statusCancel], gap: 9)
+        statusNotice.font = .systemFont(ofSize: 12)
+        statusNotice.textColor = .secondaryLabelColor
+        statusNotice.lineBreakMode = .byTruncatingTail
+        statusNotice.maximumNumberOfLines = 1
+        statusNotice.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        statusNotice.isHidden = true
         let cancelPlacement = ActionButton(RmpNativeCommand.cancel.rawValue) { [weak self] in self?.runRmpTool(.cancel) }
         rmpPlacementLabel.font = .systemFont(ofSize: 12)
         rmpPlacementLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         let placement = row([rmpPlacementLabel, cancelPlacement])
         placement.isHidden = true
-        let contents = column([message, placement], gap: 5)
+        let contents = column([message, statusNotice, placement], gap: 5)
         contents.edgeInsets = NSEdgeInsets(top: 10, left: 20, bottom: 10, right: 20)
         pin(contents, in: tools)
         tools.translatesAutoresizingMaskIntoConstraints = false
@@ -577,14 +584,16 @@ let layerGroups: [(String, [(String, String)])] = [
         ])
     }
 
-    func showStatus(_ message: String, kind: CanvasStatusKind = .message) {
+    func showStatus(_ message: String, kind: CanvasStatusKind = .message, notice: String? = nil) {
         statusExpiry?.cancel()
         statusDismissed = false
         status.stringValue = message
+        statusNotice.stringValue = notice?.replacingOccurrences(of: "\n", with: " · ") ?? ""
+        statusNotice.toolTip = notice
         statusKind = kind
         statusIcon.isHidden = kind != .ready
         refreshStatusVisibility()
-        guard kind == .ready else { return }
+        guard kind == .ready, notice == nil else { return }
         statusExpiry = Task { @MainActor [weak self] in
             try? await Task.sleep(nanoseconds: 2_000_000_000)
             guard !Task.isCancelled, let self else { return }
@@ -608,6 +617,7 @@ let layerGroups: [(String, [(String, String)])] = [
         rmpPlacementLabel.superview?.isHidden = !placementActive
         if placementActive { rmpPlacementLabel.stringValue = rmp.placementHint }
         status.superview?.isHidden = statusDismissed
+        statusNotice.isHidden = statusDismissed || statusNotice.stringValue.isEmpty
         let canvasHidden = context == "metro" ? statusDismissed && !placementActive : statusDismissed
             || (mapPlaceholder.state != .ready && statusDetails.isHidden && pendingCityEditors == nil && cityDraft?.working != true)
         canvasTools?.isHidden = canvasHidden

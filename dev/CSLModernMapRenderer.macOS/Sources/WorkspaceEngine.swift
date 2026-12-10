@@ -227,7 +227,7 @@ extension InterfaceController {
         }
         if previewIdentity.isPresented(by: frame) {
             if !staticMode, cityDraft == nil, case .loading = mapPlaceholder.state { showMapState(.ready) }
-            if type == "sceneLoaded" && mapPlaceholder.state == .ready && !staticMode && context != "metro" && cityDraft?.working != true {
+            if type == "sceneLoaded" && cityDraft == nil && mapPlaceholder.state == .ready && !staticMode && context != "metro" {
                 showStatus(localized("就绪"), kind: .ready)
             }
             presentedScene = previewIdentity

@@ -372,9 +372,9 @@ import AppKit
                 if case .loading = owner.mapPlaceholder.state { owner.showMapState(.ready) }
                 starting = false; owner.updateCommands()
                 presentCloseup()
-                owner.showStatus(localized(wasCreating ? "草稿已创建" : "草稿已更新"), kind: .ready)
                 let notices = draftWarnings.filter { shownWarnings.insert($0).inserted }
-                if !notices.isEmpty { owner.showStatus(notices.joined(separator: "\n")) }
+                owner.showStatus(localized(wasCreating ? "草稿已创建" : "草稿已更新"), kind: .ready,
+                                 notice: notices.isEmpty ? nil : notices.joined(separator: "\n"))
             }
         }
     }

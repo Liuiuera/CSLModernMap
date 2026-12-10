@@ -59,8 +59,9 @@ import AppKit
             finish(true, nil)
             return
         }
-        if CommandLine.arguments.contains("--draft-probe") {
-            try await inspectCityDrafts()
+        let normalDraftOnly = CommandLine.arguments.contains("--normal-draft-probe")
+        if normalDraftOnly || CommandLine.arguments.contains("--draft-probe") {
+            try await inspectCityDrafts(normalOnly: normalDraftOnly)
             finish(true, nil)
             return
         }
