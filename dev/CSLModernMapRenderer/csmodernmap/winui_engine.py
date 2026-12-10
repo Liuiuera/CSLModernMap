@@ -893,7 +893,7 @@ class EngineServer:
         data = normalize_theme(self.validate_theme_draft(raw, raw))
         record = backend.user_themes.get(theme_id)
         if not new:
-            base_id = (record.get("legacyBase") or record["base"]) if record else theme_id
+            base_id = backend.theme_preset_origin(theme_id) if record else theme_id
         if record and not new:
             defaults = backend.theme_reset_defaults(theme_id)
         else:
@@ -2573,7 +2573,7 @@ class EngineServer:
                 raise ValueError("new must be a boolean")
             name = params.get("name", data.get("name"))
             identity = None if creating or record is None else selected_theme
-            base_id = params.get("baseTheme", record.get("legacyBase") if record else selected_theme)
+            base_id = params.get("baseTheme", backend.theme_preset_origin(selected_theme) if record else selected_theme)
             source = None
             if (token := params.get("importToken")) is not None:
                 pending = self._theme_import

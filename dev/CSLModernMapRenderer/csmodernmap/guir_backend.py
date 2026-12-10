@@ -106,6 +106,7 @@ THEME_CHOICES = (
     ("gui.theme.choice.dark", "dark"),
     ("gui.theme.choice.vintage", "vintage"),
 )
+_BUILTIN_THEME_IDS = frozenset(stem for _, stem in THEME_CHOICES)
 
 # 旧配置可能保存任一语言的显示名，读取时不能依赖当前界面语言。
 _LEGACY_THEME_NAMES = {
@@ -3353,6 +3354,17 @@ class GuirBackend:
     def suggest_theme_name(self, value: str) -> str:
         return theme_library.unique_name(value, [item["name"] for item in self.theme_choices()])
 
+    def theme_preset_origin(self, identity: str) -> str | None:
+        """返回个人主题可用的内置预设来源，保留设置中的原始记录。"""
+        record = self.user_themes.get(identity, {})
+        for key in ('legacyBase', 'base'):
+            origin = record.get(key)
+            if isinstance(origin, str):
+                origin = canonical_theme_id(origin)
+                if origin in _BUILTIN_THEME_IDS:
+                    return origin
+        return None
+
     def theme_defaults(self, identity: str | None = None) -> dict:
         identity = identity or self.theme_stem
         record = self.user_themes.get(identity)
@@ -3424,8 +3436,10 @@ class GuirBackend:
                         "presetUpdateVersion", "presetUpdateFromVersion"):
                 if key in existing:
                     record[key] = existing[key]
-            if not (record.get('legacyBase') or existing.get('base')) and source is None:
-                record['resetDefaults'] = existing.get('resetDefaults') or self.theme_data(identity)
+            if source is None and self.theme_preset_origin(identity) is None:
+                reset_defaults = existing.get('resetDefaults')
+                record['resetDefaults'] = (copy.deepcopy(reset_defaults) if isinstance(reset_defaults, dict)
+                                           else self.theme_data(identity))
         elif base_id:
             release = release_manifest()
             record["legacyBase"] = base_id
@@ -3455,7 +3469,7 @@ class GuirBackend:
             raise ValueError(f"Unknown personal theme: {identity}")
         record = self.user_themes[identity]
         next_theme = record.get('legacyBase')
-        if next_theme not in {stem for _, stem in THEME_CHOICES}:
+        if not isinstance(next_theme, str) or next_theme not in _BUILTIN_THEME_IDS:
             next_theme = 'modern'
         previous = (self.user_themes, self.style_overrides, self._style_dirty, self.theme_stem, self._theme_file_imports)
         self.user_themes = {key: value for key, value in self._saved_theme_records().items() if key != identity}
@@ -3641,9 +3655,10 @@ class GuirBackend:
         identity = identity or self.theme_stem
         record = self.user_themes.get(identity)
         if record:
-            if 'resetDefaults' in record:
-                return copy.deepcopy(record['resetDefaults'])
-            identity = record.get('legacyBase') or record.get('base') or identity
+            reset_defaults = record.get('resetDefaults')
+            if isinstance(reset_defaults, dict):
+                return copy.deepcopy(reset_defaults)
+            identity = self.theme_preset_origin(identity) or identity
         return self.theme_defaults(identity)
 
     def theme_default_field_value(self, field_key: str, default=None, *, style_data=None):
