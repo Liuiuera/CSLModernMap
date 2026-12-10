@@ -18,6 +18,8 @@ import WebKit
     }
 
     private func inspectGrowth(unavailable: Bool) async throws {
+        owner.window.makeKeyAndOrderFront(nil)
+        NSApp.activate(ignoringOtherApps: true)
         let growth = owner.cityGrowth
         try await waitForGrowth("Map is unavailable for growth") { growth.canOpen }
         guard let command = owner.commandButtons.first(where: { $0.identifier?.rawValue == "城市生长" }) else {

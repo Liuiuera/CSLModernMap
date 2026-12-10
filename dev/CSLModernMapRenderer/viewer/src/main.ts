@@ -2778,19 +2778,31 @@ async function loadScene(provider: ResourceProvider, requestedRevision: number,
 function growthPainted(job: string, stage: number, event: string) {
   cancelGrowthPaint?.();
   const identity = {sceneId: currentSceneId, revision: currentRevision, job};
+  const layerGroups = {roads: ['road'], buildings: ['building', 'poi_area', 'land_use'], railway: ['railway']};
+  // A disabled layer can have no tiles to draw even though its source is still preparing.
+  const pending = () => growthGeometry.filter(key => {
+    const source = sourceIds[key];
+    const zoom = map.getZoom();
+    return layerGroups[key].some(group => groups[group].some(id => {
+      const layer = map.getLayer(id);
+      return layer?.source === source && !layer.isHidden(zoom);
+    })) && !map.isSourceLoaded(source);
+  });
   const cleanup = () => {
     window.clearTimeout(timeout);
     map.off('render', check);
     cancelGrowthPaint = undefined;
   };
   const check = () => {
-    if (growthGeometry.some(key => !map.isSourceLoaded(sourceIds[key]))) return;
+    if (pending().length) return;
     cleanup();
     postEvent(event, {...identity, stage});
   };
   const timeout = window.setTimeout(() => {
+    const unresolved = pending();
+    if (!unresolved.length) { check(); return; }
     cleanup();
-    postEvent('growthError', {...identity, message: 'Timed out waiting for city growth geometry'});
+    postEvent('growthError', {...identity, message: `Timed out waiting for city growth geometry: ${unresolved.join(', ')}`});
   }, 30_000);
   cancelGrowthPaint = cleanup;
   map.on('render', check);
@@ -2798,7 +2810,7 @@ function growthPainted(job: string, stage: number, event: string) {
 }
 
 function detachGrowth() {
-  cancelAnimationFrame(scheduledSeek);
+  window.clearTimeout(scheduledSeek);
   cancelGrowthPaint?.();
   const previous = replay;
   if (!previous) return;
@@ -2824,7 +2836,7 @@ async function installGrowth(job: string, assets: Record<string, string>, allowe
   if (!manifest || !provider) throw new Error('City preview is unavailable');
   const generation = ++replayGeneration;
   const current = () => generation === replayGeneration && currentManifest === manifest;
-  cancelAnimationFrame(scheduledSeek);
+  window.clearTimeout(scheduledSeek);
   if (replay?.job === job && replay.manifest === manifest) {
     seekGrowth(stage, 'growthReady'); return;
   }
@@ -2993,17 +3005,20 @@ async function dispatch(command: PreviewCommand): Promise<void> {
       break;
     case 'seekGrowth':
       if (replay?.job === command.job) {
-        cancelAnimationFrame(scheduledSeek);
+        window.clearTimeout(scheduledSeek);
         cancelGrowthPaint?.();
         const identity = {job: command.job, sceneId: currentSceneId, revision: currentRevision};
-        scheduledSeek = requestAnimationFrame(() => {
+        // AppKit can request a stage while the WKWebView is occluded by another window.
+        // Coalesce seeks without waiting for a display animation frame to begin the update.
+        scheduledSeek = window.setTimeout(() => {
           try { seekGrowth(command.stage!); }
           catch (error) { postEvent('growthError', {...identity, message: String(error)}); }
-        });
-      }
+        }, 0);
+      } else postEvent('growthError', {job: command.job, sceneId: currentSceneId,
+        revision: currentRevision, message: 'City growth is no longer prepared'});
       break;
     case 'closeGrowth':
-      cancelAnimationFrame(scheduledSeek);
+      window.clearTimeout(scheduledSeek);
       cancelGrowthPaint?.();
       ++replayGeneration;
       if (replay && replay.stage !== 100) seekGrowth(100, null);

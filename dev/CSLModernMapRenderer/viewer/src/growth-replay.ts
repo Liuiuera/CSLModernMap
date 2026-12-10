@@ -23,7 +23,7 @@ export class GrowthTrack {
       if (!geometry) return;
       const id = `growth-${first}-${end}`;
       this.groups.set(id, [first, end]);
-      this.geometry.push({...feature, properties: {...feature.properties,
+      this.geometry.push({type: 'Feature', geometry: feature.geometry, properties: {...feature.properties,
         featureId: id, growthId: feature.properties.featureId, growthFirst: first, growthEnd: end}});
     };
     // Ordinary surfaces live through the present. Only merged lines need a historical alternative.
