@@ -33,7 +33,9 @@ import AppKit
         let lighting = object(terrain["hillshade"])
         try requireLayout(textValue(terrain["mode"]) == "shade" && textValue(terrain["elevation_mode"]) == "continuous", "theme receives continuous shaded terrain")
         try requireLayout(abs((lighting["intensity"] as? Double ?? 0) - 0.67) < 0.000001 && lighting["azimuth"] as? Double == 123, "theme receives lighting units")
-        let editor = ThemeEditor(owner: owner, draft: draft); editor.show()
+        let editor = ThemeEditor(owner: owner, draft: draft)
+        owner.themeEditor = editor
+        editor.show()
         guard let index = editor.sections.firstIndex(of: "terrain") else { throw AppFailure(message: "Missing terrain theme section") }
         editor.section.selectItem(at: index); editor.rebuild()
         guard let choice = editor.form.fields.first(where: { $0.values.map { textValue($0) } == modes }) else { throw AppFailure(message: "Missing three-state terrain theme field") }
@@ -52,14 +54,18 @@ import AppKit
         editor.change("terrain.elevation_colors", stops); editor.rebuild()
         let updatedColor = try setting(editor.form, "terrain.elevation_colors.0.color")
         try requireLayout((updatedColor.view as! NSColorWell).color == FieldControl.color("#654321"), "whole ramp updates color stop")
-        editor.commit(save: false)
-        for _ in 0..<200 {
-            if textValue(object(owner.snapshot["fields"])["terrain.mode"]) == "continuous" { break }
-            try await Task.sleep(nanoseconds: 50_000_000)
+        editor.applyButton.performClick(nil)
+        if editor.isBuiltin {
+            let sheet = try await themeNameSheet(editor)
+            let confirm: NSButton = try themeSheetControl(sheet, "创建并应用")
+            confirm.performClick(nil)
         }
+        try await waitForThemeCommit(editor)
         try requireLayout(textValue(object(owner.snapshot["fields"])["terrain.mode"]) == "continuous", "theme apply updates sidebar mode")
         try requireLayout(textValue(object(owner.snapshot["fields"])["terrain.color"]) == "#654321", "theme apply updates sidebar color")
-        editor.window.dirty = false; editor.window.close()
+        editor.window.close()
+        _ = try await owner.engine.request("setTheme", ["theme": draft["theme"] ?? "modern", "documentEpoch": owner.epoch])
+        try await owner.refreshSnapshot()
         for key in ["terrain.mode", "terrain.shade", "terrain.sun", "terrain.color"] {
             owner.update("setField", ["key": key, "value": original[key]!])
         }

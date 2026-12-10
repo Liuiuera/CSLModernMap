@@ -447,6 +447,7 @@ extension InterfaceController {
     }
     func openCity(_ url: URL) async throws {
         if fieldWriting || !fieldQueue.isEmpty { try await flushFieldWrites() }
+        await themeEditor?.waitForAction()
         guard let editors = editorsPermittingReplacement() else { return }
         pendingCityEditors = editors
         var started = false
@@ -465,7 +466,8 @@ extension InterfaceController {
         updateCommands()
         drainFieldQueue()
     }
-    func closeEditors() -> Bool {
+    func closeEditors() async -> Bool {
+        await themeEditor?.waitForAction()
         guard let editors = editorsPermittingReplacement() else { return false }
         closeApprovedEditors(editors)
         return true
@@ -507,6 +509,7 @@ extension InterfaceController {
             defer { terminationPending = false }
             guard !draftSettingsOpen, !draftWorkflowOpen else { return }
             if let draft = cityDraft, try await !draft.finish(leaving: true) { return }
+            await themeEditor?.waitForAction()
             guard pendingCityEditors == nil, !rmp.busy, !rmp.placing,
                   let editors = editorsPermittingReplacement(), try await rmp.permitReplacement() else { return }
             closeApprovedEditors(editors)

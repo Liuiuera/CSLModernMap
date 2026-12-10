@@ -275,7 +275,7 @@ extension InterfaceController {
         let languages = metadata["languages"] as? [String] ?? []
         let menu=NSMenu()
         for code in languages { menu.addItem(ActionMenuItem(NativePresentation.languages[code] ?? code) { [weak self] in self?.run { [self] in
-            guard let self=self, self.closeEditors() else{return}
+            guard let self=self, await self.closeEditors() else{return}
             self.metadata=try await self.engine.request("setLanguage",["language":code]);self.viewer.send(["type":"setLanguage","language":code]);try await self.refreshSnapshot();self.applyLanguage();try await self.rmp.setLanguage();if let layer=self.selectedLayer{self.showLayer(layer)}
         } }) }
         menu.popUp(positioning:nil,at:NSPoint(x:100,y:window.contentView!.bounds.height-40),in:window.contentView)
@@ -283,8 +283,12 @@ extension InterfaceController {
     @objc func selectTheme(_ sender:NSButton) {
         guard let key = sender.identifier?.rawValue, key.hasPrefix("theme:"),
               let theme = themes.first(where: { $0.id == String(key.dropFirst(6)) }) else { return }
-        guard closeEditors() else{return}; gallery?.close()
-        update("setTheme",["theme":theme.id])
+        let generation = epoch
+        run { [self] in
+            guard await closeEditors(), generation == epoch else { return }
+            gallery?.close()
+            update("setTheme", ["theme": theme.id])
+        }
     }
     @objc func showPoiStyles(_ sender:NSButton) {
         let menu=NSMenu();let schema=object(object(snapshot["fieldSchema"])["poi.set"])

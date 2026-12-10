@@ -441,7 +441,7 @@ import AppKit
                     guard let name = editor.promptThemeName(initial) else { return false }
                     editor.change("name", name)
                 }
-                guard let commit = editor.commit(save: true, refreshArtwork: !leaving), await commit.value else { return false }
+                guard let commit = editor.commitArtworkTheme(refreshArtwork: !leaving), await commit.value else { return false }
             } else {
                 _ = try await owner.engine.request("commitCityArtwork", ["documentEpoch": epoch])
                 try await owner.refreshSnapshot()
@@ -541,11 +541,12 @@ extension InterfaceController {
     }
 
     func beginDraft() {
-        guard commandEnabled("创建地图草稿"), closeEditors() else { return }
+        guard commandEnabled("创建地图草稿") else { return }
         let generation = epoch, mode = context
         draftSettingsOpen = true; updateCommands()
         run { [self] in
             defer { draftSettingsOpen = false; updateCommands() }
+            guard await closeEditors(), epoch == generation, context == mode else { return }
             try await flushFieldWrites()
             let theme = try await engine.request("getThemeDraft")
             let profile = try await engine.request("getExportProfile", ["context":mode == "transit" ? "transit":"normal"])

@@ -61,64 +61,227 @@ extension InterfaceController {
 }
 
 extension ThemeEditor {
+    func updateThemeChoices() {
+        themeChoice.removeAllItems()
+        let choices = array(draft["themes"])
+        for builtin in [false, true] {
+            let group = choices.filter { $0["builtin"] as? Bool == builtin }
+            guard !group.isEmpty || (!builtin && isNew) else { continue }
+            let heading = NSMenuItem(title: localized(builtin ? "预设" : "我的主题"), action: nil, keyEquivalent: "")
+            heading.isEnabled = false
+            themeChoice.menu?.addItem(heading)
+            for choice in group {
+                let item = NSMenuItem(title: textValue(choice["name"]), action: nil, keyEquivalent: "")
+                item.representedObject = choice["id"]
+                item.indentationLevel = 1
+                themeChoice.menu?.addItem(item)
+                if !isNew, textValue(choice["id"]) == textValue(draft["theme"]) { themeChoice.select(item) }
+            }
+            if !builtin && isNew {
+                let item = NSMenuItem(title: textValue(data["name"]), action: nil, keyEquivalent: "")
+                item.indentationLevel = 1
+                themeChoice.menu?.addItem(item)
+                themeChoice.select(item)
+            }
+        }
+    }
+
+    @objc func selectedThemeChanged() {
+        guard let identity = themeChoice.selectedItem?.representedObject as? String else { return }
+        selectSavedTheme(identity)
+    }
+
+    @discardableResult func selectSavedTheme(_ identity: String) -> Task<Bool, Never>? {
+        guard editable, isNew || identity != textValue(draft["theme"]),
+              array(draft["themes"]).contains(where: { textValue($0["id"]) == identity }) else { return nil }
+        return runThemeAction { [self] in
+            defer { updateThemeChoices() }
+            let generation = owner.epoch
+            let result = try await owner.engine.request("setTheme", ["theme": identity, "documentEpoch": generation])
+            guard !closed, !invalidated, generation == owner.epoch else { return false }
+            let state = object(result["snapshot"])
+            guard textValue(state["theme"]) == identity else { throw AppFailure(message: localized("主题未能应用，请重试。")) }
+            let next = try await owner.engine.request("getThemeDraft")
+            guard !closed, !invalidated, generation == owner.epoch, next["documentEpoch"] as? Int == generation else { return false }
+            loadStandaloneDraft(next)
+            owner.applySnapshot(state)
+            needsMapRefresh = true
+            await refreshCommittedTheme()
+            return true
+        }
+    }
+
     func libraryMenu() -> NSPopUpButton {
-        let menu = NSPopUpButton(frame:.zero,pullsDown:true)
-        menu.addItem(withTitle:localized("个人主题"))
+        let menu = NSPopUpButton(frame: .zero, pullsDown: true)
+        menu.addItem(withTitle: localized("个人主题"))
         let bases = NSMenu()
         for item in array(draft["themes"]) where item["builtin"] as? Bool == true {
             bases.addItem(ActionMenuItem(textValue(item["name"])) { [weak self] in
-                self?.replaceTheme("newThemeDraft", ["baseTheme":item["id"] ?? "modern"])
+                self?.replaceTheme("newThemeDraft", ["baseTheme": item["id"] ?? "modern"])
             })
         }
-        let create = NSMenuItem(title:localized("新建个人主题"),action:nil,keyEquivalent:"")
-        create.submenu = bases; menu.menu?.addItem(create)
+        let create = NSMenuItem(title: localized("新建个人主题"), action: nil, keyEquivalent: "")
+        create.submenu = bases
+        menu.menu?.addItem(create)
         menu.menu?.addItem(ActionMenuItem(localized("复制主题")) { [weak self] in
-            guard let self = self, self.flushInputs() else { return }
-            self.replaceTheme("copyThemeDraft", ["data":self.data,"baseTheme":self.draft["baseTheme"] ?? NSNull()])
+            guard let self, flushInputs() else { return }
+            replaceTheme("copyThemeDraft", ["data": data, "baseTheme": draft["baseTheme"] ?? NSNull()])
         })
         menu.menu?.addItem(ActionMenuItem(localized("重命名")) { [weak self] in
-            guard let self = self, self.editable else { return }
-            if let name = self.promptThemeName(textValue(self.data["name"])) { self.change("name", name); self.rebuild() }
+            guard let self, editable else { return }
+            if isEmbedded {
+                if let name = promptThemeName(textValue(data["name"])) { change("name", name); rebuild() }
+                return
+            }
+            guard flushInputs() else { return }
+            runThemeAction {
+                guard let name = await self.promptValidatedThemeName(textValue(self.data["name"])), self.documentCurrent else { return false }
+                self.change("name", name)
+                self.updateThemeChoices()
+                self.rebuild()
+                return true
+            }
         })
         menu.menu?.addItem(ActionMenuItem(localized("导入主题…")) { [weak self] in
-            let chooser = NSOpenPanel(); chooser.allowedFileTypes = ["yml","yaml"]
-            if chooser.runModal() == .OK, let url = chooser.url { self?.replaceTheme("importThemeDraft", ["path":url.path]) }
+            guard let self, editable else { return }
+            let chooser = NSOpenPanel()
+            chooser.allowedFileTypes = ["yml", "yaml"]
+            if isEmbedded {
+                if chooser.runModal() == .OK, let url = chooser.url { replaceTheme("importThemeDraft", ["path": url.path]) }
+                return
+            }
+            chooser.beginSheetModal(for: window) { [weak self] response in
+                if response == .OK, let url = chooser.url { self?.replaceTheme("importThemeDraft", ["path": url.path]) }
+            }
         })
         menu.menu?.addItem(ActionMenuItem(localized("导出主题…")) { [weak self] in self?.saveAs() })
         return menu
     }
 
+    func promptValidatedThemeName(_ suggested: String, creating: Bool = false) async -> String? {
+        let sheet = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 420, height: creating ? 174 : 140),
+                            styleMask: [.titled], backing: .buffered, defer: false)
+        sheet.title = localized(creating ? "新建主题" : "主题名称")
+        let field = NSTextField(string: suggested)
+        field.identifier = NSUserInterfaceItemIdentifier("theme.name")
+        field.setAccessibilityLabel(localized("主题名称"))
+        let errorText = NSTextField(wrappingLabelWithString: "")
+        errorText.identifier = NSUserInterfaceItemIdentifier("theme.name.error")
+        errorText.textColor = .systemRed
+        let cancel = ActionButton("取消") { [weak sheet] in
+            if let sheet { sheet.sheetParent?.endSheet(sheet, returnCode: .cancel) }
+        }
+        let confirm = ActionButton(creating ? "创建并应用" : "保存") {}
+        confirm.bezelColor = .controlAccentColor
+        confirm.keyEquivalent = "\r"
+        cancel.keyEquivalent = "\u{1b}"
+        var validatedName: String?
+        confirm.perform = { [weak self, weak sheet, weak confirm] in
+            guard let self, let sheet, let confirm, let parent = sheet.sheetParent else { return }
+            let name = field.currentEditor()?.string ?? field.stringValue
+            var params: JSON = ["name": name]
+            if !isNew && !isBuiltin { params["theme"] = draft["theme"] }
+            confirm.isEnabled = false
+            Task {
+                defer { confirm.isEnabled = true }
+                do {
+                    let result = try await self.owner.engine.request("validateThemeName", params)
+                    guard sheet.sheetParent === parent else { return }
+                    validatedName = result["name"] as? String
+                    parent.endSheet(sheet, returnCode: .OK)
+                } catch {
+                    guard sheet.sheetParent === parent else { return }
+                    errorText.stringValue = NativePresentation.errorMessage(error.localizedDescription)
+                    field.selectText(nil)
+                }
+            }
+        }
+        var views: [NSView] = [label("主题名称", 12), field, errorText, row([NSView(), cancel, confirm])]
+        if creating { views.insert(label("预设主题的修改将保存为新的个人主题。", 13), at: 0) }
+        let layout = column(views, gap: 8)
+        for view in views { view.widthAnchor.constraint(equalTo: layout.widthAnchor).isActive = true }
+        if let surface = sheet.contentView { pin(layout, in: surface, inset: 16) }
+        sheet.initialFirstResponder = field
+        return await withCheckedContinuation { continuation in
+            window.beginSheet(sheet) { response in
+                sheet.orderOut(nil)
+                continuation.resume(returning: response == .OK ? validatedName : nil)
+            }
+        }
+    }
+
+    @discardableResult func replaceTheme(_ method: String, _ params: JSON) -> Task<Bool, Never>? {
+        guard editable else { return nil }
+        if let session = owner.cityDraft, session.editor === self {
+            replaceArtworkTheme(method, params, session: session)
+            return nil
+        }
+        return runThemeAction { [self] in
+            let next = try await owner.engine.request(method, params)
+            guard documentCurrent, next["documentEpoch"] as? Int == owner.epoch else { return false }
+            loadStandaloneDraft(next)
+            return true
+        }
+    }
+
     func promptThemeName(_ initial: String) -> String? {
-        let alert = NSAlert(); alert.messageText = localized("主题名称")
-        let field = NSTextField(string: initial); field.frame.size.width = 260
+        let alert = NSAlert()
+        alert.messageText = localized("主题名称")
+        let field = NSTextField(string: initial)
+        field.frame.size.width = 260
         alert.accessoryView = field
-        alert.addButton(withTitle: localized("确定")); alert.addButton(withTitle: localized("取消"))
+        alert.addButton(withTitle: localized("确定"))
+        alert.addButton(withTitle: localized("取消"))
         guard alert.runModal() == .alertFirstButtonReturn else { return nil }
         let name = field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
         return name.isEmpty ? nil : name
     }
 
-    func replaceTheme(_ method: String, _ params: JSON) {
-        guard editable, flushInputs() else { return }
+    private func replaceArtworkTheme(_ method: String, _ params: JSON, session: CityDraft) {
+        guard flushInputs() else { return }
         if window.dirty {
             let alert = NSAlert()
             alert.messageText = localized("替换未保存的主题修改？")
-            alert.addButton(withTitle:localized("取消")); alert.addButton(withTitle:localized("替换"))
+            alert.addButton(withTitle: localized("取消"))
+            alert.addButton(withTitle: localized("替换"))
             guard alert.runModal() == .alertSecondButtonReturn else { return }
         }
         window.saving = true
         owner.run { [self] in
             defer { window.saving = false; refreshAvailability() }
             let next = try await owner.engine.request(method, params)
-            guard documentCurrent, next["documentEpoch"] as? Int == owner.epoch else { return }
-            cancelPreview(); draft = next; undoStack.removeAll(); redoStack.removeAll()
+            guard documentCurrent, owner.cityDraft === session, next["documentEpoch"] as? Int == owner.epoch else { return }
+            cancelPreview()
+            draft = next
+            undoStack.removeAll(); redoStack.removeAll()
             savedData = ""; inputDirty = false
             sections = next["sections"] as? [String] ?? []
-            section.removeAllItems(); section.addItems(withTitles:sections.map(sectionTitle))
+            section.removeAllItems(); section.addItems(withTitles: sections.map(sectionTitle))
             selectedSection = sections.first ?? ""; selectedStyleDetail = nil; window.saving = false
-            if let session = owner.cityDraft, session.editor === self { session.show() } else { rebuild() }
-            schedulePreview(immediate:true)
+            session.show()
+            schedulePreview(immediate: true)
         }
+    }
+
+    func loadStandaloneDraft(_ next: JSON) {
+        draft = next
+        savedData = (try? jsonString(next["savedData"] ?? data)) ?? ""
+        undoStack.removeAll()
+        redoStack.removeAll()
+        inputDirty = false
+        inputError = false
+        inputRecoveryNotice = nil
+        operationStatus.stringValue = ""
+        sections = next["sections"] as? [String] ?? []
+        section.removeAllItems()
+        section.addItems(withTitles: sections.map(sectionTitle))
+        if !sections.contains(selectedSection) {
+            selectedSection = sections.first ?? ""
+            selectedStyleDetail = nil
+        }
+        if let index = sections.firstIndex(of: selectedSection) { section.selectItem(at: index) }
+        updateThemeChoices()
+        rebuild()
     }
 }
 
@@ -197,7 +360,7 @@ extension InterfaceController {
         guard satellite else { return (method, result, nil) }
         if enabling {
             guard !imageryVisible, await satelliteRecommendationChoice(),
-                  generation == epoch, context == self.context, closeThemeEditorForSatellite() else {
+                  generation == epoch, context == self.context, await closeThemeEditorForSatellite() else {
                 return (method, result, nil)
             }
             var recommendations: JSON = ["documentEpoch": generation, "rememberSatelliteSettings": true]
@@ -221,13 +384,15 @@ extension InterfaceController {
         let generation = epoch
         run { [self] in
             guard await satelliteRecommendationChoice(), epoch == generation, context == "map" else { return }
-            guard closeThemeEditorForSatellite() else { return }
+            guard await closeThemeEditorForSatellite() else { return }
             update("applySatelliteRecommendations", [:])
         }
     }
 
-    private func closeThemeEditorForSatellite() -> Bool {
+    private func closeThemeEditorForSatellite() async -> Bool {
         guard let editor = themeEditor else { return true }
+        await editor.waitForAction()
+        if editor.closed { return true }
         guard editor.window.permitClose() else { return false }
         editor.window.close()
         return true
