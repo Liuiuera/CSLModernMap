@@ -13,6 +13,7 @@
 import json
 import math
 import os
+import tempfile
 from pathlib import Path
 
 from csmodernmap._paths import user_data_dir
@@ -77,16 +78,34 @@ def settings_bytes(values: dict, version: int | float) -> bytes:
                       ensure_ascii=False, indent=2).encode("utf-8")
 
 
-def save_settings(values: dict, directory=None, version=None) -> bool:
-    """原子写 settings.json（先写临时文件再 os.replace），失败返回 False。"""
+def write_atomic(path: Path, data: bytes) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = None
     try:
-        p = settings_path(directory)
-        if version is None:
-            version = read_settings(directory)["version"]
-        p.parent.mkdir(parents=True, exist_ok=True)
-        tmp = p.with_name(p.name + ".tmp")
-        tmp.write_bytes(settings_bytes(values, version))
-        os.replace(tmp, p)
+        with tempfile.NamedTemporaryFile(dir=path.parent, prefix=path.name + ".",
+                                         suffix=".tmp", delete=False) as stream:
+            temporary = Path(stream.name)
+            stream.write(data)
+        os.replace(temporary, path)
+    except OSError as error:
+        if temporary is not None:
+            try:
+                temporary.unlink(missing_ok=True)
+            except OSError as cleanup_error:
+                error.add_note(str(cleanup_error))
+        raise
+
+
+def write_settings(values: dict, directory=None, version=None) -> None:
+    if version is None:
+        version = read_settings(directory)["version"]
+    write_atomic(settings_path(directory), settings_bytes(values, version))
+
+
+def save_settings(values: dict, directory=None, version=None) -> bool:
+    """供后台自动保存使用，文件写入失败返回 False。"""
+    try:
+        write_settings(values, directory, version)
         return True
     except OSError:
         return False

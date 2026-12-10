@@ -66,7 +66,7 @@ from .render_jobs import RegionPolicy
 from .renderer import Renderer
 from .ribbon_schema import normalize_terrain_mode
 from .terrain import resolve_terrain_config, terrain_ui_state
-from .settings_store import SETTINGS_VERSION, load_settings, read_settings, save_settings
+from .settings_store import SETTINGS_VERSION, load_settings, read_settings, save_settings, write_atomic, write_settings
 from .poi_profiles import (
     PROFILE_SETTING_KEY, PoiProfileVersionError, canonical_profile_target, default_poi_profiles,
     normalize_poi_profile, normalize_poi_profiles,
@@ -3313,8 +3313,7 @@ class GuirBackend:
         record["presetUpdateVersion"] = notice["toVersion"]
         record["presetUpdateFromVersion"] = notice["fromVersion"]
         values["user_themes"] = records
-        if not save_settings(values, self._settings_dir, self._settings["version"]):
-            raise OSError(tr("gui.error.theme_save_failed", error=tr("gui.theme.error.write")))
+        write_settings(values, self._settings_dir, self._settings["version"])
         self.user_themes = records
         self.style_overrides.pop(identity, None)
         self._style_dirty.discard(identity)
@@ -3331,13 +3330,7 @@ class GuirBackend:
             if backup.read_bytes() != raw:
                 raise OSError(f"Theme backup has different contents: {backup}")
             return
-        backup.parent.mkdir(parents=True, exist_ok=True)
-        temporary = backup.with_suffix(backup.suffix + ".tmp")
-        try:
-            temporary.write_bytes(raw)
-            os.replace(temporary, backup)
-        finally:
-            temporary.unlink(missing_ok=True)
+        write_atomic(backup, raw)
 
     def theme_choices(self) -> list[dict]:
         from .pixel_sizes import is_pixel_theme
@@ -3643,7 +3636,10 @@ class GuirBackend:
         if record:
             if 'resetDefaults' in record:
                 return copy.deepcopy(record['resetDefaults'])
-            identity = record.get('legacyBase') or record.get('base') or identity
+            source = record.get('legacyBase')
+            if source in (stem for _, stem in THEME_CHOICES):
+                return self.theme_defaults(source)
+            identity = record.get('base') or identity
         return self.theme_defaults(identity)
 
     def theme_default_field_value(self, field_key: str, default=None, *, style_data=None):

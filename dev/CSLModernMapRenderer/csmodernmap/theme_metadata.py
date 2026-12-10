@@ -21,6 +21,9 @@ from csmodernmap.guir_backend import STYLE_FIELD_PATHS
 from csmodernmap.i18n import catalog_keys, tr
 from csmodernmap.ribbon_schema import FIELDS, LAYER_TITLE_KEYS, TRANSIT_TYPES, layer_title
 
+TRACK_TYPE_KEYS = {key.lower(): label for key, label in TRANSIT_TYPES
+                   if key in ("Train", "Metro", "Tram", "Monorail", "CableCar")}
+
 HEX_RE = re.compile(r"^#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?$")
 
 # YAML 顶层键 → 侧栏图层键。主题 YAML 的段名与界面图层名个别不同（复数 / 别名），
@@ -543,6 +546,11 @@ def section_title(key: str) -> str:
     return tr(f"gui.style_editor.section.{key}")
 
 
+def railway_type_title(key: str) -> str | None:
+    label = TRACK_TYPE_KEYS.get(key)
+    return tr(label) if label else None
+
+
 def field_key_for(path: tuple) -> str | None:
     return _PATH_TO_FIELD.get(".".join(path))
 
@@ -557,6 +565,8 @@ def field_label(key: str, path: tuple = ()) -> str:
         road_field = FIELDS.get(f"road.level.{path[1]}.{key}")
         if road_field is not None:
             return road_field.label
+    if len(path) == 3 and path[0] == "railway" and key == "dash":
+        return tr(LABELS["color"])
     field_key = field_key_for(path)
     if field_key and field_key in FIELDS:
         return FIELDS[field_key].label
@@ -891,7 +901,6 @@ def style_categories(data, defaults, selected=None):
             values[path] = row.get(attr, fallback)
             default = False if attr == 'enabled' else base_buildings.get('default', fallback)[:7]
             resets[path] = base_buildings.get('category_colors', {}).get(key, {}).get(attr, default)
-    track_names = {key.lower(): label for key, label in TRANSIT_TYPES}
     # Existing label and track groups also remain addressable after clearing a pick.
     for section, types, attrs in (
         ('labels', ('road', 'district', 'building', 'park', 'stop'), ('font', 'size', 'color', 'stroke', 'stroke_width', 'bold', 'stroke_blur')),
@@ -903,7 +912,7 @@ def style_categories(data, defaults, selected=None):
             if (selected is not None and selected != category) or not isinstance(row, dict):
                 continue
             base = defaults.get(section, {}).get(kind, {})
-            title = tr(track_names[kind]) if section == 'railway' else field_label(kind, (section, kind))
+            title = railway_type_title(kind) if section == 'railway' else field_label(kind, (section, kind))
             group = groups[category] = {'label': title, 'fields': {}}
             for attr in attrs:
                 value = row.get(attr)
