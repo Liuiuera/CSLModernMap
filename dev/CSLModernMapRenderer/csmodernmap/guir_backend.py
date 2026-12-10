@@ -949,8 +949,10 @@ class GuirBackend:
             # The old switch hid all map labels and POI icons. Preserve what was
             # visible while moving that state to the individual controls.
             self.layer_visibility["label"] = True
-            self.road_names = self.district_names = False
-            self._settings["values"]["map_symbol_visibility"] = {"poi_text": False, "poi": False}
+            values = self._settings["values"]
+            if "map_symbol_visibility" not in values:
+                self.road_names = self.district_names = False
+                values["map_symbol_visibility"] = {"poi_text": False, "poi": False}
         self.transit_types = [
             key for key in TYPE_REGISTRY
             if bool(self._setting("transit_normal_" + key, key in self.transit_types))
@@ -1219,7 +1221,7 @@ class GuirBackend:
         ui["poi_profile"] = {**copy.deepcopy(normalized), "target": render_target, "view": view}
         ui["poi_visibility_snapshot"] = copy.deepcopy(visibility)
         if map_symbols or target in {"normal", "normal_png"}:
-            self.apply_map_symbol_visibility(ui["poi_visibility_snapshot"])
+            ui["poi_text_only"] = self.apply_map_symbol_visibility(ui["poi_visibility_snapshot"])
         return normalized
 
     def map_symbol_visibility(self) -> dict[str, bool]:
@@ -1232,11 +1234,15 @@ class GuirBackend:
         self._settings["values"]["map_symbol_visibility"] = {**self.map_symbol_visibility(), **changes}
         self._schedule_settings_save()
 
-    def apply_map_symbol_visibility(self, visibility: dict) -> None:
+    def apply_map_symbol_visibility(self, visibility: dict) -> bool:
         switches = self.map_symbol_visibility()
-        for key, channel in (("poi_text", "names"), ("poi", "icons")):
-            if not switches[key]:
-                visibility[channel] = dict.fromkeys(visibility[channel], False)
+        text_only = switches["poi_text"] and not switches["poi"] and self.layer_visibility["label"]
+        if not switches["poi_text"]:
+            visibility["names"] = dict.fromkeys(visibility["names"], False)
+        if not switches["poi"] and not text_only:
+            visibility["icons"] = dict.fromkeys(visibility["icons"], False)
+        # In text-only mode the saved icon categories still decide which names are eligible.
+        return text_only
 
     @property
     def output_dir(self) -> str:
@@ -2182,7 +2188,8 @@ class GuirBackend:
                        stations=station.get("enabled", False))
         options["station_name_placement"] = ("station" if station.get("names", {}).get("enabled")
                                              else "icon" if self.transport_names else "hidden")
-        options["facilities_enabled"] = self.poi_visibility_snapshot()["icons"]["transit"]
+        visibility = self.poi_visibility_snapshot()
+        options["facilities_enabled"] = visibility["icons"]["transit"]
         options.update(copy.deepcopy(self._saved_map_transit_options()))
         options.update(types=list(self.transit_types), line_ids=copy.deepcopy(self._map_line_ids))
         if render:
@@ -2191,6 +2198,10 @@ class GuirBackend:
                 options["station_name_placement"] = "hidden"
             if not switches["poi"]:
                 options["facilities_enabled"] = False
+            if self.split_map_symbols:
+                options["facilities_enabled"] = options["facilities_enabled"] and visibility["icons"]["transit"]
+                if options["station_name_placement"] == "icon" and not visibility["names"]["transit"]:
+                    options["station_name_placement"] = "hidden"
         return options
 
     def set_map_transit_option(self, key, value):
@@ -2343,9 +2354,10 @@ class GuirBackend:
         if map_symbols is None:
             map_symbols = self._preview_map_transport
         if map_symbols:
-            self.apply_map_symbol_visibility(result["poiVisibility"])
-            if not self.map_symbol_visibility()["poi_text"]:
-                result["label"]["visibility"]["zone"] = False
+            text_only = self.apply_map_symbol_visibility(result["poiVisibility"])
+            if self.split_map_symbols:
+                result["poiVisibility"]["textOnly"] = text_only
+                result["label"]["visibility"]["zone"] = self.map_symbol_visibility()["poi_text"]
         if self.watermark_text.strip():
             result["watermark"]["text"] = self.watermark_text.strip()
         return result

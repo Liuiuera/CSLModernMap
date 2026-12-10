@@ -132,3 +132,39 @@ def test_text_icon_contract_keeps_legacy_fields_without_opt_in(tmp_path, monkeyp
         finally:
             backend.close()
             server._preview_files.cleanup()
+
+
+def test_split_map_display_retains_name_preferences_for_preview_and_png(tmp_path, monkeypatch):
+    from csmodernmap.gui_render_worker import _load_ui_style
+    from csmodernmap.winui_engine import EngineServer, LoopScheduler
+
+    monkeypatch.setenv("CSLMM_SPLIT_MAP_SYMBOLS", "1")
+    backend = GuirBackend(LoopScheduler(), settings_dir=tmp_path)
+    server = EngineServer(io.StringIO(), io.StringIO(), backend)
+    try:
+        saved = backend.poi_visibility_snapshot()
+        saved["icons"]["facility"] = False
+        saved["names"]["facility"] = True
+        backend.set_poi_visibility_snapshot(saved)
+        server.dispatch("setLabelChild", {"key": "poi", "enabled": False, "documentEpoch": 0})
+        server.dispatch("setLabelChild", {"key": "poi_text", "enabled": True, "documentEpoch": 0})
+        theme = backend.preview_theme(map_symbols=True)
+        assert theme["poiVisibility"] == {**saved, "textOnly": True}
+        assert not backend.map_layer_visibility()["poi"]
+        assert backend.preview_theme(map_symbols=False)["poiVisibility"] == saved
+
+        job = backend._build_job(2048, preview=False)
+        backend._attach_poi_render_config(job, "normal_png")
+        cfg = _load_ui_style(job["ui"], job["style"]).data["poi_icons"]
+        assert cfg["text_only"] is True
+        assert cfg["visibility_snapshot"] == saved
+
+        server.dispatch("setLabelChild", {"key": "poi_text", "enabled": False, "documentEpoch": 0})
+        server.dispatch("setLabelChild", {"key": "poi", "enabled": True, "documentEpoch": 0})
+        icons_only = backend.preview_theme(map_symbols=True)["poiVisibility"]
+        assert icons_only["icons"] == saved["icons"]
+        assert not any(icons_only["names"].values()) and not icons_only["textOnly"]
+        assert backend.poi_visibility_snapshot() == saved
+    finally:
+        backend.close()
+        server._preview_files.cleanup()

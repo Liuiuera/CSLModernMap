@@ -351,6 +351,7 @@ extension InterfaceController {
             }
             let generation = epoch
             var needsPreview = false
+            var labelVisibilityChanged = false
             var updatedLayer: String?
             var satelliteChanged = false
             var satelliteVisible = object(snapshot["layers"])["satellite"] as? Bool == true
@@ -405,6 +406,10 @@ extension InterfaceController {
                             satelliteVisible = layers["satellite"] as? Bool ?? satelliteVisible
                             if let updatedTheme { selectedTheme = updatedTheme }
                         }
+                    } else if write.context == "map", context == "map", !staticMode, cityDraft == nil,
+                              viewer.ready, !sceneID.isEmpty,
+                              method == "setLabelChild" || (method == "setField" && key == "road.game_names") {
+                        labelVisibilityChanged = true
                     } else {
                         needsPreview = needsPreview || write.refresh
                         if method == "setTheme" || method == "applySatelliteRecommendations" {
@@ -418,6 +423,7 @@ extension InterfaceController {
                     fieldQueue.removeAll()
                     previewLayerWrites.removeAll()
                     try await refreshSnapshot()
+                    if generation == epoch && labelVisibilityChanged { sendMapLabelVisibility() }
                     throw error
                 }
             }
@@ -431,6 +437,7 @@ extension InterfaceController {
                 }
             }
             guard generation == epoch else { return }
+            if labelVisibilityChanged { sendMapLabelVisibility() }
             let waitingForScene = needsPreview ? try await refreshMapPreview(waitForPaint: updatedLayer != nil && !satelliteChanged) : false
             guard generation == epoch else { return }
             if let updatedLayer, !waitingForScene { showStatus(localized("已更新") + " · " + updatedLayer, kind: .ready) }

@@ -219,9 +219,7 @@ func replacingPath(_ root:Any,_ path:[String],_ value:Any) -> Any {
                 control.enabledWhen = { [weak self] in
                     guard let self, self.target != "normal" || self.mapCategoryVisible else { return false }
                     if self.icons { return true }
-                    let correspondingIcon = object(object(self.model["visibility"])["icons"])[group] as? Bool == true
-                    let iconsVisible = object(self.model["mapSymbolVisibility"])["poi"] as? Bool != false
-                    return correspondingIcon && (self.target != "normal" || iconsVisible)
+                    return object(object(self.model["visibility"])["icons"])[group] as? Bool == true
                 }
                 control.refresh(enabled: true)
             }
