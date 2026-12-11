@@ -8,6 +8,7 @@ from shapely.geometry import mapping
 from . import transit
 from ._paths import resource_dir
 from .cmm import DocumentSession
+from .carrier import build_rail_layout, supports_rail_layout
 from .metro_edit import CompiledEdits, EditIssue, MetroEditDocument, build_editor_scene
 from .metro_features import recommended_metro_output_size, metro_content_canvas_size
 from .schematic_water import layout_and_water
@@ -77,11 +78,17 @@ def generate_rmp(document, options, *, session=None, progress=None, cancelled=No
     widths = [max(size((cfg.get("types", {}).get(transit.type_def(line.type).key) or {}).get(
         "width", cfg["width"])) * cfg.get("transit_view", {}).get("width_scale", 1.7),
         2 if transit.type_def(line.type).track_flag else 1.5) for line in lines]
+    spacing = float(options.get("spacing", schematic["spacing"]))
+    rail_layout, corridors = None, None
+    if supports_rail_layout(lines):
+        rail_layout, corridors = build_rail_layout(
+            document, model, lines, canvas=canvas, spacing=spacing, check=check, edits=edits,
+            bend_mode=scale_options.get("bend_mode", "standard"))
     layout, water, water_report = layout_and_water(
-        mapdata, list(lines), model.stations, enabled, session=session, check=check,
+        mapdata, list(lines), model.stations, enabled, session=session, layout=rail_layout, check=check,
         water_smoothing=float(options.get("water_smoothing", cfg["schematic_water"]["smoothing"])),
         line_width_pixels=median(widths), canvas=canvas, rotation=0,
-        spacing=float(options.get("spacing", schematic["spacing"])), alias=aliases,
+        spacing=spacing, alias=aliases,
         share_corridors=cfg["grouping"]["share_corridors"],
         station_merge_distance=st_cfg["merge_range"], merge_nearby_stations=st_cfg["merge_enabled"],
         adaptive_scale=bool(scale_options.get("adaptive_scale", True)),
@@ -128,5 +135,8 @@ def generate_rmp(document, options, *, session=None, progress=None, cancelled=No
             "water": {**water_report, "displayed": display_water},
         },
     }
+    if corridors is not None:
+        result["corridors"] = corridors
+        result["diagnostics"]["corridor_layout"] = "shared"
     report(1, tr("gui.rmp.progress.ready"))
     return result

@@ -70,7 +70,7 @@ def _default_metro() -> dict[str, Any]:
     return {
         "types": list(DEFAULT_METRO_TYPES), "line_ids": None,
         "stations": {"merge": DEFAULT_STATION_MERGE_ENABLED, "merge_range": DEFAULT_STATION_MERGE_RANGE},
-        "diagram": {"adaptive_scale": True, "adaptive_strength": .85, "spacing": 281},
+        "diagram": {"bend_mode": "standard", "adaptive_scale": True, "adaptive_strength": .85, "spacing": 281},
         "schematic_water": True, "water_smoothing": 8.0,
         "facilities": {"enabled": True},
     }
@@ -123,7 +123,7 @@ def view_options(section: Mapping[str, Any], metro: bool) -> dict:
     if metro:
         result.update(metro_edits=deepcopy(section.get("metro_edits")),
                       schematic_options={key: section["diagram"][key] for key in
-                          ("adaptive_scale", "adaptive_strength")})
+                          ("adaptive_scale", "adaptive_strength", "bend_mode")})
     return result
 
 

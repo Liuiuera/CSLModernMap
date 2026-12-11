@@ -1553,7 +1553,7 @@ class EngineServer:
         ) if key in saved}
         options["schematic_options"] = {
             key: saved.get("schematic_options", {}).get(key, defaults["diagram"][key])
-            for key in ("adaptive_scale", "adaptive_strength")}
+            for key in ("adaptive_scale", "adaptive_strength", "bend_mode")}
         job = {"file": self.backend.source_file, "opts": options}
         inputs = {"rmpGraphVersion": RMP_GRAPH_VERSION, "job": job}
         key = hashlib.sha256(json.dumps(inputs, sort_keys=True, ensure_ascii=False).encode()).hexdigest()

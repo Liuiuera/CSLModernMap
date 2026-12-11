@@ -14,7 +14,8 @@ export default function ProjectSettings() {
     const graph = useRootSelector(state => state.param.present);
     const [lineId, setLineId] = React.useState('');
     const settings = graph.attributes?.cmmNameDisplay ?? { showNames: true, showDefaultNames: true };
-    const lines = new Map<number, string>();
+    const routes = graph.attributes?.cmmRoutes ?? [];
+    const lines = new Map(routes.map(route => [route.id, route.name]));
     graph.edges.forEach(({ attributes: attrs }) => {
         if (attrs?.cmmSourceLineId !== undefined)
             lines.set(attrs.cmmSourceLineId, attrs.cmmSourceLineName || String(attrs.cmmSourceLineId));
@@ -25,11 +26,14 @@ export default function ProjectSettings() {
         dispatch(refreshNodesThunk());
     };
     const choose = (stations: boolean) => {
-        const edges = window.graph.filterEdges((_, attrs) => attrs.cmmSourceLineId === currentLine);
+        const source = routes.find(route => route.id === currentLine);
+        const edges = window.graph.filterEdges((_, attrs) => attrs.cmmSourceLineId === currentLine ||
+            (currentLine !== undefined && attrs.cmmSourceLineIds?.includes(currentLine) === true));
         const ids = stations
-            ? [...new Set(edges.flatMap(id => window.graph.extremities(id)))].filter(id =>
+            ? (source ? [...new Set(source.stops.flat().map(id => 'stn_cmm_' + id))].filter(id => window.graph.hasNode(id)) :
+              [...new Set(edges.flatMap(id => window.graph.extremities(id)))].filter(id =>
                   STATION_TYPE_VALUES.has(window.graph.getNodeAttribute(id, 'type') as StationType)
-              )
+              ))
             : edges;
         dispatch(setSelected(new Set(ids as Id[])));
         dispatch(showDetailsPanel());

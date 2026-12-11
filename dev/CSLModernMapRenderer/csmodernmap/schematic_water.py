@@ -8,6 +8,7 @@ from shapely.ops import unary_union
 from shapely.strtree import STRtree
 from shapely.errors import GEOSException
 
+from .schematic_types import orient_world
 from .schematic_water_vector import (fit_water_chains, restrict_water_directions,
     same_water_topology, simplify_water_edges, WaterGeometryError)
 from .schematic_water_rivers import schematize_rivers
@@ -112,7 +113,6 @@ def _pixel_inverse(value, axis, scale, offset):
 
 def project_native_water(water, layout, bounds):
     """单调坐标轴在每个网格矩形内仿射映射，不产生翻折。"""
-    from .schematic import orient_world
     if water.is_empty:
         return water
     spacing = layout.spacing_m
@@ -505,11 +505,12 @@ def generalize_water(water, layout, bounds, *, line_width_pixels=None, water_smo
     return result, report
 
 
-def layout_and_water(mapdata, lines, stations, enabled, *, session=None, water=None,
+def layout_and_water(mapdata, lines, stations, enabled, *, session=None, water=None, layout=None,
                      line_width_pixels=None, water_smoothing=0, check=lambda: None, **options):
     """先完成无水域布局；美化失败保留合法水面，没有可用投影才隐藏水面。"""
-    from .schematic import schematic_layout_with_fallback
-    layout = schematic_layout_with_fallback(mapdata, lines, stations, enabled, check=check, **options)
+    if layout is None:
+        from .schematic import schematic_layout_with_fallback
+        layout = schematic_layout_with_fallback(mapdata, lines, stations, enabled, check=check, **options)
     check()
     if not stations or not lines:
         return layout, None, {"status": "not_applicable", "displayed": False}

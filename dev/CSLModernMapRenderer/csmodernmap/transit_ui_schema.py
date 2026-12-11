@@ -11,7 +11,8 @@ LABELS = {'station_diameter': 'style.transport.diameter.label',
  'merge_range': 'gui.style_editor.field.merge_distance',
  'facility_icon_size': 'style.poi.size.label',
  'transit_mask': 'style.transport.mask.label'}
-CHOICES = {'station_name_placement': ('hidden', 'station', 'icon'), 'line_color_mode': ('game', 'classic', 'soft')}
+CHOICES = {'bend_mode': ('standard', 'aggressive'),
+           'station_name_placement': ('hidden', 'station', 'icon'), 'line_color_mode': ('game', 'classic', 'soft')}
 CHOICES['line_label_style'] = PRESET_IDS
 BOUNDS = {'station_name_size': (0, 1e300),
  'station_diameter': (.000001, 1e300),

@@ -33,7 +33,7 @@ const Generic = (props: LineStyleComponentProps<GenericAttributes>) => {
             cursor="pointer"
             pointerEvents={newLine ? 'none' : undefined}
         >
-            {layers.map(({ id, color, width, opacity, linecap, dash, gap }) => (
+            {layers.map(({ id, color, width, opacity, linecap, dash, gap, dashOffset }) => (
                 <path
                     key={id}
                     d={path.d}
@@ -43,6 +43,7 @@ const Generic = (props: LineStyleComponentProps<GenericAttributes>) => {
                     strokeOpacity={opacity}
                     strokeLinecap={linecap}
                     strokeDasharray={dash > 0 || gap > 0 ? `${dash} ${gap}` : undefined}
+                    strokeDashoffset={dashOffset}
                 />
             ))}
         </g>
@@ -59,6 +60,7 @@ export interface GenericLayer {
     linecap: GenericLineCap;
     dash: number;
     gap: number;
+    dashOffset?: number;
 }
 
 /**
