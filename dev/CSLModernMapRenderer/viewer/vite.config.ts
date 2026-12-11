@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 import { dirname, resolve } from 'node:path';
 
 const workerSource = resolve(
-  'node_modules/maplibre-gl/dist/maplibre-gl-csp-worker.js');
+  'node_modules/maplibre-gl/dist/maplibre-gl-worker.mjs');
 const workerTarget = resolve('dist/assets/maplibre-gl-csp-worker.js');
 
 export default defineConfig({
