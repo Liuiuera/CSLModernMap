@@ -517,8 +517,7 @@ internal sealed partial class ExportWindow
     private void UpdateFormat()
     {
         _autoOpen.Content = UiLanguage.Text(SelectedFormat == "HTML" ? "Preview_Html/Content" : "ExportWindow__autoOpen_4986B00E95");
-        var png = (string?)_format.SelectedItem == "PNG";
-        _pngSection.Visibility = png && ShowsPoiProfile ? Visibility.Visible : Visibility.Collapsed;
+        _pngSection.Visibility = ShowsPoiProfile ? Visibility.Visible : Visibility.Collapsed;
         _extentSection.Visibility = ShowsRange ? Visibility.Visible : Visibility.Collapsed;
         _imageSection!.Visibility = _exportRmp is not null || ShowsOutputField("size") || ShowsOutputField("rotation")
             ? Visibility.Visible : Visibility.Collapsed;
@@ -854,7 +853,7 @@ internal sealed partial class ExportWindow
             if (!IsGrowthGif && ShowsOutputField("size") && (!double.IsFinite(_size.Value) || _size.Value != Math.Truncate(_size.Value)))
                 throw new ArgumentException(UiLanguage.Text("ExportWindow_StartAsync_71F2754B3A"));
             var format = SelectedFormat;
-            if (format == "PNG" && ShowsPoiProfile) await SavePoiPolicyAsync();
+            if (ShowsPoiProfile) await SavePoiPolicyAsync();
             GrowthPlayback? playback = format == "GIF"
                 ? _gifPlayback!.Value ?? throw new ArgumentException(UiLanguage.Text("Growth_InvalidPlayback"))
                 : null;
