@@ -183,7 +183,16 @@ def test_native_cs1_archive_cross_language():
     assert sat.schema_version == city.schema_version == 'cmm1.1'
     assert legacy.schema_version == 'cmm-v1'
     assert sat.networks[0].to_dict() == legacy.networks[0].to_dict()
-    assert len(sat._satellite_png) > 0 and city._satellite_png is None
+    if sat._satellite_png is not None:
+        images = (sat._satellite_png,)
+    else:
+        assert set(sat._satellite_layers) == {"land", "water"}
+        images = sat._satellite_layers.values()
+    for png in images:
+        with Image.open(io.BytesIO(png)) as image:
+            image.load()
+            assert image.size == (4096, 4096)
+    assert city._satellite_png is None and not city._satellite_layers
 
 
 def test_full_preview_satellite_is_independent_and_disabled_by_default(tmp_path, modern_style):

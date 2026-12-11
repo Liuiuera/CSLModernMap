@@ -128,7 +128,7 @@ def test_unknown_grid_archive_keeps_roads_and_buildings_visible(modern_style, tm
     if not path:
         pytest.skip("Set CS1_UNKNOWN_GRID_FIXTURE to the production C# map-grid recovery archive")
     doc = load_document(path, validate=True)
-    assert [road.id for road in doc.networks] == [7]
+    assert [(segment.id, segment.kind.value) for segment in doc.networks] == [(7, "ROAD"), (-57, "TRAM")]
     assert [building.id for building in doc.buildings] == [8]
     assert any("terrain layout" in issue.message for issue in doc.issues)
     bounds = document_bounds(doc)
