@@ -798,25 +798,38 @@ class EngineServer:
         notice = self.backend.pending_preset_update(identity, include_handled=include_handled)
         if not notice:
             return None
-        from .theme_metadata import field_label, field_kind, section_title, field_key_for, SECTION_ORDER, format_number
+        from .theme_metadata import (SECTION_ORDER, field_key_for, field_kind, field_label,
+                                     format_number, railway_type_title, section_title)
         from .ribbon_schema import FIELDS
         def row(change):
-            path = change["path"]
+            path = tuple(change["path"])
+            section = section_title(path[0]) if path[0] in SECTION_ORDER else path[0]
+            track = railway_type_title(path[1]) if len(path) > 2 and path[0] == "railway" else None
+            if track:
+                section = f"{section} · {track}"
+            spec = FIELDS.get(field_key_for(path))
+            kind = field_kind(path)
+            if track and path[-1] in ("line", "dash", "color") and isinstance(change["after"], str):
+                kind = "color"
+            elif track and path[-1] == "pattern":
+                kind = "numbers"
+
             def display(item):
-                spec = FIELDS.get(field_key_for(tuple(path)))
                 if spec and spec.choices and item in spec.choices:
                     return spec.option_label(item)
-                if path == ["terrain", "elevation_mode"] and isinstance(item, str):
+                if path == ("terrain", "elevation_mode") and isinstance(item, str):
                     return tr("gui.style_editor.value." + item)
                 if type(item) in (int, float):
                     suffix = " m" if path[-1].endswith("_meters") else ""
                     return format_number(item) + suffix
+                if track and path[-1] == "pattern" and item:
+                    return " / ".join(format_number(length) for length in item)
                 return None
-            return {"section": section_title(path[0]) if path[0] in SECTION_ORDER else path[0],
-                    "label": field_label(path[-1], tuple(path)),
+
+            return {"section": section, "path": path, "label": field_label(path[-1], path),
                     "before": change["before"], "after": change["after"],
                     "beforeLabel": display(change["before"]), "afterLabel": display(change["after"]),
-                    "kind": field_kind(tuple(path)), "conflict": change["conflict"]}
+                    "kind": kind, "conflict": change["conflict"]}
 
         order = {section: index for index, section in enumerate(SECTION_ORDER)}
         changes = sorted(notice["changes"], key=lambda change: order.get(change["path"][0], len(order)))

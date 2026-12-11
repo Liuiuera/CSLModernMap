@@ -1,11 +1,15 @@
 """Release patches are reviewed before changing a personal theme."""
 from copy import deepcopy
+import hashlib
 import io
 import json
+from types import SimpleNamespace
 
 import pytest
 
-from csmodernmap import guir_backend as backend_module
+import yaml
+
+from csmodernmap import settings_store
 from csmodernmap import theme_preset_update as updates
 from csmodernmap.style import load_style
 from csmodernmap._paths import resource_dir
@@ -122,12 +126,66 @@ def test_save_failure_preserves_original_settings_and_pending_notice(pending, mo
     with backend_at(directory) as backend:
         backend.save_settings_now()
         raw = (directory / 'settings.json').read_bytes()
-        monkeypatch.setattr(backend_module, 'save_settings', lambda *_: False)
-        with pytest.raises(OSError):
+        target = directory / 'settings.json'
+        original_replace = settings_store.os.replace
+
+        def reject_settings(source, destination):
+            if destination == target:
+                raise PermissionError(13, 'test access denied', str(destination))
+            original_replace(source, destination)
+
+        monkeypatch.setattr(settings_store.os, 'replace', reject_settings)
+        with pytest.raises(PermissionError) as error:
             decide(backend, True)
+        assert error.value.filename == str(target)
+        assert not list(directory.glob('settings.json.*.tmp'))
         assert backend.pending_preset_update()
         assert backend.current_style_data()['water']['color'] == original['water']['color']
         assert (directory / 'settings.json').read_bytes() == raw
+
+
+def test_apply_uses_private_temporary_files_for_settings_and_backup(pending):
+    directory, _, _ = pending
+    with backend_at(directory) as backend:
+        theme = backend.current_style_data()
+        raw = yaml.safe_dump(theme, allow_unicode=True, sort_keys=False).encode('utf-8')
+        backup = directory / 'theme-backups' / f'preset-{hashlib.sha256(raw).hexdigest()}.yaml'
+        for stale in (backup.with_suffix('.yaml.tmp'), directory / 'settings.json.tmp'):
+            stale.mkdir(parents=True)
+            (stale / 'unrelated').write_text('preserve', encoding='utf-8')
+
+        decide(backend, True)
+
+        assert backup.read_bytes() == raw
+        assert backend.current_style_data()['water']['color'] == '#224466'
+        assert (backup.with_suffix('.yaml.tmp') / 'unrelated').is_file()
+        assert (directory / 'settings.json.tmp' / 'unrelated').is_file()
+
+
+def test_railway_update_rows_use_track_groups_and_field_types(tmp_path):
+    data = load_style(str(resource_dir('styles') / 'modern.yaml')).data
+    changes = updates.release_manifest()['history']['6.7.4']['themes']['modern']
+    for change in changes:
+        if change['path'][0] != 'railway':
+            continue
+        _, track, field = change['path']
+        if change['beforeExists']:
+            data['railway'][track][field] = change['before']
+        else:
+            data['railway'][track].pop(field, None)
+    write_settings(tmp_path, {'style_var': 'user_personal', 'user_themes': {
+        'user_personal': {'name': 'Personal', 'base': None, 'data': data,
+                          'legacyBase': 'modern', 'presetUpdateVersion': '6.7.4'}}}, 3.1)
+    with backend_at(tmp_path) as backend:
+        notice = EngineServer.theme_update_notice(SimpleNamespace(backend=backend))
+    rows = {row['path']: row for row in notice['changes']}
+    color = rows['railway', 'metro', 'dash']
+    pattern = rows['railway', 'metro', 'pattern']
+    assert color['section'] == pattern['section'] == '轨道 · 地铁'
+    assert (color['kind'], color['label'], color['after']) == ('color', '颜色', '#F4DCEA')
+    assert (pattern['kind'], pattern['label'], pattern['afterLabel']) == ('numbers', '虚线间隔', '2.5 / 3')
+    assert len({rows['railway', track, 'width']['section']
+                for track in ('train', 'metro', 'tram', 'monorail', 'cablecar')}) == 5
 
 
 def test_inactive_theme_can_be_reviewed_without_changing_current_theme(pending):

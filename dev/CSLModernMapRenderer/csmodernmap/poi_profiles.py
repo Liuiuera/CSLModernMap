@@ -233,8 +233,8 @@ def normalize_poi_profiles(settings_values: Mapping[str, Any] | None, *,
                     if "png_internal_buildings" not in source and "facility_children_enabled" in source:
                         source["png_internal_buildings"] = source["facility_children_enabled"]
                     source["distance_filters"] = historical.get("groups", {})
-                result[side][view] = _recover_profile(source, target,
-                    f"{PROFILE_SETTING_KEY}.{side}.{view}", recovered)
+                migrated = _recover_profile(source, target, f"{PROFILE_SETTING_KEY}.{side}.{view}", recovered)
+                result[side][view] = overlay_profile(result[side][view], migrated)
         flat = {k: deepcopy(v) for k, v in values.items() if k == "guir_poi_density"
                 or k.endswith("_var") and ("merge" in k or "facility" in k)}
         if raw or flat:
