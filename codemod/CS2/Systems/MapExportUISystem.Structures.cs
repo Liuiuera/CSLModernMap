@@ -306,7 +306,7 @@ namespace CSLModernMap.Systems
             (string Id, string Name, string Locale) category, Dictionary<int, int> buildingGrowth)
         {
             json.Append("    {\"id\": ").Append(part.Id);
-            CmmJson.AppendGrowth(json, buildingGrowth, parentId);
+            CmmJson.AppendGrowth(json, buildingGrowth, part.Id);
             CmmJson.AppendProperty(json, "name", prefabName + " mesh " + part.MeshIndex);
             AppendBuildingCategory(json, category);
             CmmJson.AppendProperty(json, "role", classification.Role);

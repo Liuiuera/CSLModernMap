@@ -79,13 +79,13 @@ namespace CSLModernMap.Systems
             var written = 0;
             try
             {
-                networkGrowth = ReadNetworkGrowth(entities);
                 var sorted = new List<Entity>(entities.Length);
                 for (var i = 0; i < entities.Length; i++)
                 {
                     sorted.Add(entities[i]);
                 }
 
+                networkGrowth = ReadGrowthLayer("Network", issues, () => ReadNetworkGrowth(sorted, issues));
                 sorted.Sort((a, b) => a.Index.CompareTo(b.Index));
                 for (var i = 0; i < sorted.Count; i++)
                 {

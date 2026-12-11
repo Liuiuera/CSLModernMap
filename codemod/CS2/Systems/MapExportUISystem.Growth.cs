@@ -1,24 +1,51 @@
 using System;
 using System.Collections.Generic;
-using Unity.Collections;
 using Unity.Entities;
 
 namespace CSLModernMap.Systems
 {
     public sealed partial class MapExportUISystem
     {
-        private Dictionary<int, int> ReadNetworkGrowth(NativeArray<Entity> edges)
+        private static bool IsGrowthReadError(Exception error)
+        {
+            return error is ArgumentException || error is IndexOutOfRangeException
+                || error is InvalidOperationException && !(error is ObjectDisposedException);
+        }
+
+        private static Dictionary<int, int> ReadGrowthLayer(string layer, CmmIssueCollector issues,
+            Func<Dictionary<int, int>> collect)
+        {
+            try
+            {
+                return collect();
+            }
+            catch (Exception error) when (IsGrowthReadError(error))
+            {
+                issues.Warn("GROWTH_LAYER_UNAVAILABLE", layer + " construction order omitted: " + error.Message);
+                return new Dictionary<int, int>();
+            }
+        }
+
+        private Dictionary<int, int> ReadNetworkGrowth(List<Entity> edges, CmmIssueCollector issues)
         {
             var growth = new Dictionary<int, int>();
             var ordered = new List<(uint Order, int Id)>();
             foreach (var edge in edges)
             {
-                if (EntityManager.HasComponent<Game.Common.Native>(edge))
-                    growth.Add(edge.Index, 0);
-                else if (EntityManager.HasComponent<Game.Net.BuildOrder>(edge))
+                try
                 {
-                    var order = EntityManager.GetComponentData<Game.Net.BuildOrder>(edge);
-                    ordered.Add((Math.Min(order.m_Start, order.m_End), edge.Index));
+                    if (EntityManager.HasComponent<Game.Common.Native>(edge))
+                        growth.Add(edge.Index, 0);
+                    else if (EntityManager.HasComponent<Game.Net.BuildOrder>(edge))
+                    {
+                        var order = EntityManager.GetComponentData<Game.Net.BuildOrder>(edge);
+                        ordered.Add((Math.Min(order.m_Start, order.m_End), edge.Index));
+                    }
+                }
+                catch (Exception error) when (IsGrowthReadError(error))
+                {
+                    issues.WarnGrouped("GROWTH_NETWORK_UNAVAILABLE", "Network construction order omitted",
+                        "Network " + edge.Index + ": " + error.Message);
                 }
             }
 
@@ -36,7 +63,7 @@ namespace CSLModernMap.Systems
 
         private Dictionary<int, int> ReadBuildingGrowth(Entity[] entities, HashSet<int> included,
             Dictionary<int, int> parents, Dictionary<int, List<int>> children,
-            Dictionary<int, int> networkGrowth, HashSet<Entity> exportedNetworks)
+            Dictionary<int, int> networkGrowth, HashSet<Entity> exportedNetworks, CmmIssueCollector issues)
         {
             var growth = new Dictionary<int, int>();
             var pending = new Stack<int>();
@@ -46,14 +73,23 @@ namespace CSLModernMap.Systems
                     continue;
 
                 var order = 0;
-                if (!EntityManager.HasComponent<Game.Common.Native>(entity))
+                try
                 {
-                    if (!EntityManager.HasComponent<Game.Buildings.Building>(entity))
-                        continue;
-                    var road = EntityManager.GetComponentData<Game.Buildings.Building>(entity).m_RoadEdge;
-                    if (!exportedNetworks.Contains(road) || !EntityManager.HasComponent<Game.Net.Road>(road)
-                        || !networkGrowth.TryGetValue(road.Index, out order) || order == 0)
-                        continue;
+                    if (!EntityManager.HasComponent<Game.Common.Native>(entity))
+                    {
+                        if (!EntityManager.HasComponent<Game.Buildings.Building>(entity))
+                            continue;
+                        var road = EntityManager.GetComponentData<Game.Buildings.Building>(entity).m_RoadEdge;
+                        if (!exportedNetworks.Contains(road) || !networkGrowth.TryGetValue(road.Index, out order)
+                            || order == 0 || !EntityManager.HasComponent<Game.Net.Road>(road))
+                            continue;
+                    }
+                }
+                catch (Exception error) when (IsGrowthReadError(error))
+                {
+                    issues.WarnGrouped("GROWTH_BUILDING_UNAVAILABLE", "Building construction order omitted",
+                        "Building " + entity.Index + ": " + error.Message);
+                    continue;
                 }
                 growth.Add(entity.Index, order);
                 pending.Push(entity.Index);
@@ -67,6 +103,12 @@ namespace CSLModernMap.Systems
                     continue;
                 foreach (var child in parts)
                 {
+                    if (!parents.TryGetValue(child, out var owner) || owner != parent || growth.ContainsKey(child))
+                    {
+                        issues.WarnGrouped("GROWTH_LINK_UNAVAILABLE", "Inconsistent construction order link skipped",
+                            "Building " + parent + ", child " + child);
+                        continue;
+                    }
                     growth.Add(child, growth[parent]);
                     pending.Push(child);
                 }
