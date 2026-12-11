@@ -37,4 +37,18 @@ v6.7.3
 4. 优化地铁视图编辑器，新增站点预览和地图旋转功能，修复自适应布局有时无法启动的问题。
 5. 修复若干导致地图无法渲染的问题。</value>
   </data>
+  <data name="Changes674" xml:space="preserve">
+    <value>Added adjustable preview quality, satellite basemaps, and map draft editing. Improved exports and public transport navigation.
+See the Steam Workshop change notes for details.
+
+新增预览画质设置、卫星底图和地图草稿编辑。改善地图导出和公共交通导航。
+详细内容见 Steam 创意工坊更新日志。</value>
+  </data>
+  <data name="Changes675" xml:space="preserve">
+    <value>Replay your city's growth in the Windows viewer, export HundredTiles cities in full, and explore improved navigation and map editing.
+See the Steam Workshop change notes for the full update.
+
+Windows 查看器新增城市成长回放，一代支持完整导出 HundredTiles 城市，地图导航和编辑也有改进。
+完整版见 Steam 创意工坊更新日志。</value>
+  </data>
 </root>
