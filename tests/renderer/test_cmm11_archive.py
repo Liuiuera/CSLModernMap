@@ -67,6 +67,25 @@ def test_archive_roundtrip_preserves_image_coordinates_and_edits(tmp_path, versi
         dump_json(doc, tmp_path/'lossy.json')
 
 
+@pytest.mark.parametrize(('initial', 'build_index', 'expected'), [
+    (False, None, 'cmm1.1'), (True, None, 'cmm1.2'), (False, 0, 'cmm1.2'),
+])
+def test_cs2_resave_uses_growth_archive_version(tmp_path, initial, build_index, expected):
+    from csmodernmap.cmm import NetworkKind, NetworkNode, NetworkSegment, Polyline, RoadLevel, SegmentMode, Vec3
+
+    doc = MapDocument.from_dict({'schema_version': 'cmm1.1', 'metadata': {'origin': {'game': 'cs2'}}})
+    doc.nodes.extend((NetworkNode(1, Vec3(0, 0, 0)), NetworkNode(2, Vec3(10, 0, 10))))
+    doc.networks.append(NetworkSegment(
+        1, NetworkKind.ROAD, 1, 2, Polyline(points=[(0, 0, 0), (10, 0, 10)]),
+        SegmentMode.GROUND, 10, level=RoadLevel.BRANCH, build_index=build_index, growth_initial=initial))
+    path = tmp_path / 'resaved.cmm'
+    dump_json(doc, path)
+    reread = load_document(path)
+    assert reread.schema_version == expected
+    assert reread.networks[0].growth_initial is initial
+    assert reread.networks[0].build_index == build_index
+
+
 def test_city_only_archive_and_optional_unknown_member(tmp_path):
     entries = members()
     raw = json.loads(entries['city.json']); raw.pop('satellite')

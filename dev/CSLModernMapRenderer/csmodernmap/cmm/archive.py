@@ -6,6 +6,7 @@ import json
 import math
 import zipfile
 import zlib
+from itertools import chain
 from PIL import Image
 
 from .file_format import CMM_ARCHIVE_VERSIONS
@@ -122,7 +123,10 @@ def write_archive(document, path):
     from pathlib import Path
     path = Path(path)
     raw = document.to_dict()
-    if document.metadata.origin.game.lower() == "cs1":
+    if document.metadata.origin.game.lower() == "cs1" or (raw["schema_version"] != "cmm1.2" and any(
+        item.build_index is not None or item.growth_initial
+        for item in chain(document.networks, document.buildings)
+    )):
         raw["schema_version"] = "cmm1.2"
     elif raw["schema_version"] == "cmm-v1":
         raw["schema_version"] = "cmm1.1"
