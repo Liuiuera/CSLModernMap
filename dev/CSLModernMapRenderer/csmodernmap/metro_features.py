@@ -10,8 +10,8 @@ import math
 import re
 from typing import Iterable
 
-
 from .data import MapData
+from .schematic_types import orient_world
 
 
 @dataclass(frozen=True)
@@ -78,8 +78,6 @@ def metro_content_canvas_size(mapdata: MapData, enabled_types,
                               long_edge: int,
                               rotation: int = 0) -> tuple[int, int]:
     """按旋转后的站点包围盒选择横/竖版，长边保持用户选择的分辨率。"""
-    from .schematic import orient_world
-
     long_edge = max(int(long_edge), 128)
     station_ids = metro_station_ids(mapdata, enabled_types)
     nodes = {node.id: node for node in getattr(mapdata, "nodes", ())}

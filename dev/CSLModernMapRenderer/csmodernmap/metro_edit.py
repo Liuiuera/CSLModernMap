@@ -359,6 +359,10 @@ def build_editor_scene(layout: Any, merged_stations: Iterable[Any],
         for chain in layout.source_chains.get(int(line.id), ()):
             chains.append([group_keys[group] for group in chain
                            if group in group_keys])
+        anchor_chains = chains
+        if line_object_id in getattr(layout, "part_station_ids", {}):
+            anchor_chains = [[group_keys[group] for group in part]
+                             for part in layout.part_station_ids[line_object_id]]
         color = getattr(line, "color", None)
         if isinstance(color, (tuple, list)):
             color = list(color)
@@ -382,8 +386,7 @@ def build_editor_scene(layout: Any, merged_stations: Iterable[Any],
                     ],
                 }
                 for part_number, part in enumerate(parts)
-                for chain in [chains[part_number]
-                              if part_number < len(chains) else []]
+                for chain in [anchor_chains[part_number] if part_number < len(anchor_chains) else []]
                 if part
             ],
         })

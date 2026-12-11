@@ -101,6 +101,7 @@ export function buildInsertion(request: InsertRequest): Insertion {
             findShortestClosedPath(source, id as NodeId)?.edges.forEach(edge => excluded.add(edge));
     });
     const seen = new Set<string>();
+    const routeById = new Map((source.getAttribute('cmmRoutes') ?? []).map(route => [route.id, route]));
     source.forEachEdge((id, raw, from, to) => {
         const attrs = raw as LegendEdge;
         if (
@@ -113,39 +114,48 @@ export function buildInsertion(request: InsertRequest): Insertion {
             !source.getNodeAttribute(to, 'visible')
         )
             return;
-        const styleAttrs = structuredClone(attrs[attrs.style] ?? lineStyles[attrs.style].defaultAttrs);
-        const comparable =
-            attrs.style === LineStyleType.Generic
-                ? {
-                      ...styleAttrs,
-                      layers: (styleAttrs as NonNullable<EdgeAttributes['generic']>).layers.map(
-                          ({ id: _id, ...layer }) => layer
-                      ),
-                  }
-                : styleAttrs;
-        const key = signature([attrs.cmmSourceLineId ?? null, attrs.style, comparable]);
-        if (seen.has(key)) return;
-        seen.add(key);
-        const left = node(MiscNodeType.Virtual, {});
-        const right = node(MiscNodeType.Virtual, {}, 80);
-        const edge = `line_${nanoid(10)}`;
-        graph.addDirectedEdgeWithKey(edge, left, right, {
-            type: attrs.type,
-            [attrs.type]: structuredClone(linePaths[attrs.type].defaultAttrs),
-            style: attrs.style,
-            [attrs.style]: styleAttrs,
-            visible: true,
-            zIndex: 6,
-            reconcileId: '',
-            parallelIndex: -1,
-            ...decoration,
-        });
-        const label = text(attrs.cmmSourceLineName?.trim() || i18n.t('embed.unnamedLine'), {}, 100);
-        const stroke =
-            attrs.style === LineStyleType.Generic
-                ? Math.max(...(styleAttrs as NonNullable<EdgeAttributes['generic']>).layers.map(layer => layer.width))
-                : LINE_WIDTH;
-        rows.push({ nodes: [left, right, label], samples: [edge], label, stroke });
+        const owners = attrs.cmmSourceLineIds ?? [attrs.cmmSourceLineId];
+        for (const owner of owners) {
+            const route = owner === undefined ? undefined : routeById.get(owner);
+            const styleAttrs = structuredClone(attrs[attrs.style] ?? lineStyles[attrs.style].defaultAttrs);
+            if (route && attrs.style === LineStyleType.Generic) {
+                const style = styleAttrs as NonNullable<EdgeAttributes['generic']>;
+                const layer = style.layers.find(item => item.id === route.color[2].toLowerCase()) ?? style.layers[0];
+                style.layers = [{ ...layer, dash: 0, gap: 0, dashOffset: 0 }];
+            }
+            const comparable =
+                attrs.style === LineStyleType.Generic
+                    ? {
+                          ...styleAttrs,
+                          layers: (styleAttrs as NonNullable<EdgeAttributes['generic']>).layers.map(
+                              ({ id: _id, ...layer }) => layer
+                          ),
+                      }
+                    : styleAttrs;
+            const key = signature([owner ?? null, attrs.style, comparable]);
+            if (seen.has(key)) continue;
+            seen.add(key);
+            const left = node(MiscNodeType.Virtual, {});
+            const right = node(MiscNodeType.Virtual, {}, 80);
+            const edge = `line_${nanoid(10)}`;
+            graph.addDirectedEdgeWithKey(edge, left, right, {
+                type: attrs.type,
+                [attrs.type]: structuredClone(linePaths[attrs.type].defaultAttrs),
+                style: attrs.style,
+                [attrs.style]: styleAttrs,
+                visible: true,
+                zIndex: 6,
+                reconcileId: '',
+                parallelIndex: -1,
+                ...decoration,
+            });
+            const label = text(route?.name || attrs.cmmSourceLineName?.trim() || i18n.t('embed.unnamedLine'), {}, 100);
+            const stroke =
+                attrs.style === LineStyleType.Generic
+                    ? Math.max(...(styleAttrs as NonNullable<EdgeAttributes['generic']>).layers.map(layer => layer.width))
+                    : LINE_WIDTH;
+            rows.push({ nodes: [left, right, label], samples: [edge], label, stroke });
+        }
     });
     const collator = new Intl.Collator(i18n.language, { numeric: true, sensitivity: 'base' });
     rows.sort((a, b) => collator.compare(

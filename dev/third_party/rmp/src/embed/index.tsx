@@ -191,6 +191,12 @@ const validate = (save: RMPSave) => {
     for (const node of save.graph.nodes) if ([MiscNodeType.Image, MiscNodeType.Master].includes(node.attributes!.type as MiscNodeType)) throw new Error('Images and Master nodes are not supported in the embedded editor');
 };
 const validateCurrent = (save: RMPSave) => {
+    const routes = save.graph.attributes?.cmmRoutes;
+    if (routes !== undefined && (!Array.isArray(routes) || routes.some(r => !r ||
+        !Number.isSafeInteger(r.id) || typeof r.name !== 'string' || !Array.isArray(r.color) ||
+        !/^#[0-9a-f]{6}$/i.test(r.color[2]) || !Array.isArray(r.stops) ||
+        r.stops.some(chain => !Array.isArray(chain) || chain.some(s => typeof s !== 'string')))))
+        throw new Error('Invalid source routes');
     validateMapRotation(save.graph.attributes?.cmmRotation);
     validateNameDisplay(save.graph.attributes?.cmmNameDisplay);
     if (!Number.isFinite(save.svgViewBoxZoom) || save.svgViewBoxZoom <= 0 ||
@@ -205,7 +211,8 @@ const validateCurrent = (save: RMPSave) => {
     }
     for (const edge of save.graph.edges) {
         const attrs = edge.attributes!;
-        if ((attrs.cmmSourceLineId !== undefined && !Number.isSafeInteger(attrs.cmmSourceLineId)) ||
+        if ((attrs.cmmSourceLineIds !== undefined && (!Array.isArray(attrs.cmmSourceLineIds) || !attrs.cmmSourceLineIds.every(Number.isSafeInteger))) ||
+            (attrs.cmmSourceLineId !== undefined && !Number.isSafeInteger(attrs.cmmSourceLineId)) ||
             (attrs.cmmSourceLineName !== undefined && typeof attrs.cmmSourceLineName !== 'string')) throw new Error(`Invalid source line: ${edge.key}`);
         if (!(attrs.type in linePaths) || !(attrs.style in lineStyles) ||
             !Number.isInteger(attrs.zIndex) || attrs.zIndex < -10 || attrs.zIndex > 10) throw new Error(`Invalid edge: ${edge.key}`);

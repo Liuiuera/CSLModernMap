@@ -328,13 +328,15 @@ def test_real_city_geometry_survives_native_render_and_serialization(editor, tmp
     project = saved["project"]
     assert command(editor, "loadProject", project=project)["type"] == "loaded"
     assert command(editor, "saveProject")["project"] == project
-    # RMP generates its own bends; topology and native renderability remain the contract.
-    lengths = editor.evaluate("""() => [...document.querySelectorAll('[id^=line_route_] path')]
-        .map(p=>p.getTotalLength())""")
-    assert lengths and all(0 < length < float("inf") for length in lengths)
-    routes = [edge for edge in project["graph"]["edges"] if edge["key"].startswith("line_route_")]
-    assert all(edge["source"].startswith("stn_cmm_") and edge["target"].startswith("stn_cmm_")
-               for edge in routes)
+    graph = project["graph"]
+    corridors = {edge["key"]: edge for edge in graph["edges"] if edge["key"].startswith("line_corridor_")}
+    lengths = editor.locator("[id^=line_corridor_] path").evaluate_all(
+        "(paths) => Object.fromEntries(paths.map(p => [p.parentElement.id, p.getTotalLength()]))")
+    assert corridors and lengths.keys() == corridors.keys()
+    assert all(0 < length < float("inf") for length in lengths.values())
+    routes = {route["id"] for route in graph["attributes"]["cmmRoutes"]}
+    assert all(edge["attributes"]["cmmSourceLineIds"]
+               and set(edge["attributes"]["cmmSourceLineIds"]) <= routes for edge in corridors.values())
     editor.screenshot(path=tmp_path / "basan-editor.png")
     svg = command(editor, "export", format="svg")
     assert svg["type"] == "exported", svg.get("message")

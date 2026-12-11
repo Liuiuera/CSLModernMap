@@ -1,6 +1,8 @@
 """局部细长水域的 Voronoi 中心线和八方向等宽河带。"""
 from collections import Counter
-from math import ceil, floor
+from heapq import heappop, heappush
+from itertools import count
+from math import ceil, floor, sqrt
 
 import numpy as np
 import shapely
@@ -8,7 +10,7 @@ from shapely.geometry import LineString, Point, Polygon, box
 from shapely.errors import GEOSException
 from shapely.ops import nearest_points, substring
 
-from .schematic import SchematicLayoutError, _astar
+from .schematic_types import SchematicLayoutError
 from .schematic_water_corners import round_river_centerlines
 from .schematic_water_vector import same_water_topology, WaterGeometryError
 
@@ -61,8 +63,65 @@ def _attach_mouths(lines, core, distance):
     return result
 
 
+_DIRECTIONS = ((1, 0), (1, 1), (0, 1), (-1, 1), (-1, 0), (-1, -1), (0, -1), (1, -1))
+_BEND_COST = (0.0, 1.0, 2.5, 4.0, 8.0)
+_SQRT2 = sqrt(2.0)
+_SEARCH_LIMIT = 60_000
+
+
+def _river_grid_path(start, goal, start_dir, bounds, blocked):
+    """在中心线走廊内按步长和转角代价寻路，保留段间的入射方向。"""
+    x0, y0, x1, y1 = bounds
+
+    def distance(x, y):
+        dx, dy = abs(goal[0] - x), abs(goal[1] - y)
+        return max(dx, dy) + (_SQRT2 - 1.0) * min(dx, dy)
+
+    initial = (*start, -1 if start_dir is None else start_dir)
+    # 同代价按八方向的入堆顺序取点，保证等价路线的选择稳定。
+    order = count()
+    queue = [(distance(*start), 0.0, next(order), initial)]
+    best = {initial: 0.0}
+    parent = {}
+    expanded = 0
+    while queue:
+        _, cost, _, state = heappop(queue)
+        if cost > best[state]:
+            continue
+        x, y, direction = state
+        if (x, y) == goal:
+            path = [goal]
+            while state in parent:
+                state = parent[state]
+                path.append(state[:2])
+                if len(path) > _SEARCH_LIMIT:
+                    raise SchematicLayoutError("A* backtrack chain cycle detected")
+            path.reverse()
+            return path, direction
+        expanded += 1
+        if expanded > _SEARCH_LIMIT:
+            raise SchematicLayoutError(f"A* search exceeded limit ({_SEARCH_LIMIT} cells)")
+        for heading, (dx, dy) in enumerate(_DIRECTIONS):
+            nx, ny = x + dx, y + dy
+            if not (x0 <= nx <= x1 and y0 <= ny <= y1):
+                continue
+            if (nx, ny) in blocked and (nx, ny) != goal:
+                continue
+            step = _SQRT2 if dx and dy else 1.0
+            if direction >= 0:
+                turn = abs(heading - direction)
+                step += _BEND_COST[min(turn, 8 - turn)]
+            candidate = (nx, ny, heading)
+            new_cost = cost + step
+            if new_cost < best.get(candidate, float("inf")) - 1e-9:
+                parent[candidate] = state
+                best[candidate] = new_cost
+                heappush(queue, (new_cost + distance(nx, ny), new_cost, next(order), candidate))
+    raise SchematicLayoutError("A* failed: goal unreachable on grid")
+
+
 def route_river_centerline(line, grid):
-    """复用线网 A*，仅以该中心线走廊为硬边界，不传站点或线路占用。"""
+    """沿中心线分段构造走廊并连接八方向网格路径。"""
     if line.is_ring:
         first = route_river_centerline(substring(line, 0, line.length/2), grid)
         last = route_river_centerline(substring(line, line.length/2, line.length), grid)
@@ -86,7 +145,7 @@ def route_river_centerline(line, grid):
         xs, ys = np.meshgrid(np.arange(bounds[0], bounds[2]+1), np.arange(bounds[1], bounds[3]+1))
         inside = shapely.intersects_xy(corridor, xs*grid, ys*grid)
         blocked = set(zip(xs[~inside].tolist(), ys[~inside].tolist()))
-        path, direction = _astar(first, {last}, direction, set(), {}, bounds, hard_block_cells=blocked)
+        path, direction = _river_grid_path(first, last, direction, bounds, blocked)
         routed.extend(path[1:])
     compact = [routed[0]]
     for index in range(1, len(routed)-1):

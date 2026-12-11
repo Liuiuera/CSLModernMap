@@ -11,7 +11,7 @@ from shapely.errors import GEOSException
 from .. import i18n
 
 RMP_COMMIT = "401ddafeb869255d10a5b51e3fae1acb34322d57"
-RMP_GRAPH_VERSION = 12
+RMP_GRAPH_VERSION = 13
 
 
 class RmpWaterError(ValueError):
@@ -57,6 +57,8 @@ def build_editor_draft(scene, *, warnings=None):
         "facilities": [{key: row[key] for key in ("kind", "x", "y", "name")}
                        for row in scene.get("facilities", [])],
     }
+    if "corridors" in scene:
+        project["cmmDraft"]["corridors"] = scene["corridors"]
     return project
 
 

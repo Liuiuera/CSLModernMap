@@ -40,11 +40,13 @@ export type EdgeAttributes = BaseAttributes & {
     parallelIndex: number;
     cmmSourceLineId?: number;
     cmmSourceLineName?: string;
+    cmmSourceLineIds?: number[];
 } & Partial<ExternalLinePathAttributes> &
     Partial<ExternalLineStyleAttributes>;
 
 export type GraphAttributes = {
     name?: string;
+    cmmRoutes?: { id: number; name: string; stops: string[][]; color: Theme }[];
     cmmRotation?: import('../util/map-rotation').MapRotation;
     cmmNameDisplay?: { showNames: boolean; showDefaultNames: boolean };
 };

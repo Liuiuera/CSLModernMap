@@ -51,7 +51,7 @@ _TYPE_KIND_TO_KEY: dict[TransitKind, str] = {
     TransitKind.HELICOPTER: "Helicopter",
 }
 from ..i18n import tr as i18n_tr
-from ..schematic import edge_key
+from ..schematic_types import edge_key
 from ..path_model import OpenPath, from_point_list
 from ..performance import perf_span
 from .base import Layer, RenderContext
@@ -1053,7 +1053,7 @@ class TransportLayer(Layer):
             int(getattr(ctx, "tile_offset_y", 0)),
         )
         if abstract and self._octilinear:
-            from ..schematic import schematic_layout_with_fallback
+            from ..carrier import build_rail_layout, supports_rail_layout
             lay_cfg = cfg.get("schematic", {})
             spacing = float(lay_cfg.get("spacing", 400.0))
             adaptive_cfg = lay_cfg.get("adaptive") or {}
@@ -1118,9 +1118,16 @@ class TransportLayer(Layer):
                 line_loop_overrides=compiled_edits.line_loops,
                 shared_corridor_overrides=compiled_edits.shared_segments,
             )
-            projected, water_report = None, {}
-            self._schematic = schematic_layout_with_fallback(
-                mapdata, list(self._render_lines), self._merged, enabled, **layout_kwargs)
+            if ctx.session is not None and supports_rail_layout(self._render_lines):
+                self._schematic, _ = build_rail_layout(
+                    ctx.session.document, self._transit_model, self._render_lines,
+                    canvas=layout_kwargs["canvas"], rotation=layout_kwargs["rotation"], spacing=spacing, edits=compiled_edits,
+                    bend_mode=lay_cfg.get("bend_mode", "standard"),
+                    show_unused_tracks=lay_cfg.get("show_unused_tracks", False))
+            else:
+                from ..schematic import schematic_layout_with_fallback
+                self._schematic = schematic_layout_with_fallback(
+                    mapdata, list(self._render_lines), self._merged, enabled, **layout_kwargs)
             ctx.shared["transit_layout_report"] = {
                 "mode": self._schematic.fallback_strategy,
                 "failures": list(self._schematic.layout_failures),
@@ -1174,7 +1181,10 @@ class TransportLayer(Layer):
             bundle_plans = self._prepare_nonabstract_bundle_plans(
                 line_list, mapdata, samples)
             self._draw_nonabstract_bundles(agg, bundle_plans)
-        for idx, tr in enumerate(line_list):
+        carrier_paths = use_grid and self._schematic.carrier_paths is not None
+        if line_list and carrier_paths:
+            self._draw_carrier_paths(agg)
+        for idx, tr in enumerate(() if carrier_paths else line_list):
             if self._artwork is not None:
                 self._artwork.prefix = f"line:{tr.id}"
             td = transit.type_def(tr.type)
@@ -1775,6 +1785,32 @@ class TransportLayer(Layer):
             self._draw_stroked_line(agg, connector, color, width)
 
     # ---- 网格布局绘制（抽象地铁图） ----
+
+    def _draw_carrier_paths(self, agg):
+        corridors = self._schematic.carrier_paths
+        for path, owners, _ in corridors:
+            if not owners:
+                points = [self._schematic_to_px(*p) for p in path]
+                self._agg_line(agg, points, "#BFC3C6", max(1, self._pixel_aa))
+        for path, owners, evidence in corridors:
+            if not owners:
+                continue
+            points = [self._schematic_to_px(*p) for p in path]
+            keys = [id(self._raw_line_by_id[lid]) for lid in owners]
+            def color(line):
+                return self._resolve_color(line, transit.type_def(line.type))
+            count, slots = _visual_corridor_slots(keys, self._tr_by_id, self._group_of, color)
+            for lid in owners:
+                line = self._raw_line_by_id[lid]
+                if self._artwork is not None:
+                    self._artwork.prefix = f"line:{lid}"
+                width = self._resolve_width(transit.type_def(line.type))
+                offset = (slots[id(line)] - (count - 1) / 2) * width * self._parallel_gap
+                stroke = _bezier_offset(points, offset) if offset else points
+                if evidence == "track":
+                    self._draw_stroked_line(agg, stroke, color(line), width)
+                else:
+                    self._draw_dashed(agg, stroke, color(line), width, (3 * width, 2 * width))
 
     def _draw_line_grid(self, agg, tr, td, overlay: bool = False,
                         route_override=None, station_idx_override=None,
