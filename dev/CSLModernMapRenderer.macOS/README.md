@@ -32,7 +32,9 @@ python3 dev/CSLModernMapRenderer.macOS/scripts/generate-native-localization.py -
 
 `macOS CI` 只编译 Intel 客户端，并执行基础引擎和原生逻辑检查，不影响 Windows 的构建任务。完整打包仍按下面的步骤进行。
 
-`build-dev.sh --with-checks` 生成可执行 `--smoke <城市文件> <结果目录>` 的测试应用。测试时用 `CSLMM_NATIVE_DATA_DIR` 指定独立配置目录。
+`build-dev.sh --with-checks` 生成可执行 `--smoke <城市文件> <结果目录>` 的测试应用。追加 `--open-probe` 可单独验证引擎打开文件及 WKWebView 显示场景。测试时用 `CSLMM_NATIVE_DATA_DIR` 指定独立配置目录。
+
+对带建造顺序的 CMM 1.2 地图，追加 `--growth-probe` 可验证城市生长时间轴、阶段 PNG 和区间 GIF。对没有建造顺序的地图，追加 `--growth-unavailable-probe` 检查提示和普通地图的状态。
 
 3D 原生专项检查需要先构建带只读相机调试接口的 Viewer：
 

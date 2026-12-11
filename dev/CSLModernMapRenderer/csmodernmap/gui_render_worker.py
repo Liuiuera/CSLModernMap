@@ -84,6 +84,8 @@ def _attach_poi_runtime_state(style: Style, ui: dict) -> None:
     cfg = style.data.setdefault("poi_icons", {})
     cfg["active_profile"] = copy.deepcopy(profile)
     cfg["visibility_snapshot"] = normalize_poi_visibility_snapshot(visibility)
+    if ui.get("poi_text_only"):
+        cfg["text_only"] = True
 
 
 def _auto_memory_decision(
@@ -261,7 +263,8 @@ def _configure_transport(style, types, opts, stations, abstract=False):
     poi_cfg = style.data.setdefault("poi_icons", {})
     visibility = poi_cfg.get("visibility_snapshot")
     if visibility:
-        visibility["icons"]["transit"] = bool(opts.get("facilities_enabled", True))
+        if not poi_cfg.get("text_only"):
+            visibility["icons"]["transit"] = bool(opts.get("facilities_enabled", True))
         visibility["names"]["transit"] = opts.get("station_name_placement", "icon") == "icon"
     facility = poi_cfg.setdefault("transit", {})
     if "facility_icon_size" in opts:

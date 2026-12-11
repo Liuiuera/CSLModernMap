@@ -72,6 +72,7 @@
 "VIEWER_INSTALL_HINT","Complete installation in the installer or on the download page that opened.",""
 "VIEWER_EXPORT_WARNING","Viewer not found. The map was saved and can be opened after installation.",""
 "VIEWER_FORMAT_UPDATE_REQUIRED","Map saved. Update the viewer to open this map. There is no need to export it again.",""
+"VIEWER_MAC_FORMAT_UPDATE_REQUIRED","Map saved. Update the Mac viewer to {0} or later to open it. There is no need to export it again.",""
 "VIEWER_UPDATE_LATER","Later",""
 "VIEWER_OPENING","Opening the viewer…",""
 "VIEWER_OPEN_FAILED","The viewer could not start.",""

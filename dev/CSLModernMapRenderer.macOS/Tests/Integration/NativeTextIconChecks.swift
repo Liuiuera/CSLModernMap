@@ -72,7 +72,7 @@ import AppKit
         try requireLayout(try jsonString(normalAfter["profile"]!) == jsonString(reopened["profile"]!) && jsonString(metroAfter["profile"]!) == jsonString(metroBefore["profile"]!) && jsonString(metroAfter["options"]!) == jsonString(metroBefore["options"]!), "transit save leaves normal profile and metro settings unchanged")
         transitEditor.window.dirty = false; transitEditor.window.close()
         owner.buildSidebar()
-        try requireLayout(owner.layerNodes.first { $0.id == "labels" }?.children.map(\.title) == ["图标文字", "道路文字", "区划文字", "图标"], "map list shows four symbol settings")
+        try requireLayout(owner.layerNodes.first { $0.id == "labels" }?.children.map(\.title) == ["道路文字", "区划文字", "图标", "图标文字"], "map list follows the WinUI symbol order")
         for category in [MapSymbolCategory.roadText, .districtText] {
             owner.execute(category.title)
             for _ in 0..<200 where owner.textEditor == nil { try await Task.sleep(nanoseconds: 50_000_000) }
@@ -105,6 +105,11 @@ import AppKit
         try requireLayout(!(ordinaryName.view as! NSControl).isEnabled && currentBoolean(ordinaryName) == savedName, "hiding an icon disables its name and preserves the name preference")
         owner.update("setLabelChild", ["key": "ordinary_icon", "enabled": true]); try await settleSettingsWrites()
         try requireLayout((ordinaryName.view as! NSControl).isEnabled && currentBoolean(ordinaryName) == savedName, "restoring an icon restores access to its name preference")
+        let scene = owner.previewIdentity
+        owner.changeLayerVisibility("poi", enabled: false); try await settleSettingsWrites()
+        try requireLayout((ordinaryName.view as! NSControl).isEnabled, "text-only mode keeps enabled icon categories configurable")
+        try requireLayout(object(owner.snapshot["mapPoiDisplay"])["textOnly"] as? Bool == true
+                          && owner.previewIdentity == scene, "text-only mode applies without a scene replacement")
         owner.update("setLabelChild", ["key": "ordinary_icon", "enabled": previousIcon])
         owner.changeLayerVisibility("poi", enabled: switchWasOn)
         owner.changeLayerVisibility("poi_text", enabled: oldIconText)

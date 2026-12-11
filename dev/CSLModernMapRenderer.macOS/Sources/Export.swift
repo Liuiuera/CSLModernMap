@@ -21,6 +21,11 @@ enum ExportNaming {
     let window: EditorWindow
     let form=FormView()
     let draft: CityDraft?
+    private let growth: GrowthExport?
+    private var loadingPngPoiSettings = false
+    private var pngPoiSettings: PngPoiSettings?
+    private var gifSize: Int?
+    private var pngSize: Any?
     private var draftEdge: FieldControl?
     private let isCityRMG: Bool
     private var rmgCompletion: JSON?
@@ -43,7 +48,7 @@ enum ExportNaming {
     private var effectiveBounds: MapRangeBounds? {
         MapRangeBounds(effectiveRegion?["bounds"] ?? output["bounds"])
     }
-    let draftState: JSON
+    private var draftState: JSON
     private lazy var choose = ActionButton("选择保存位置…") { [weak self] in self?.chooseTarget() }
     let progress=NSTextField(labelWithString:"")
     private let destination = label("", 12, .regular, .secondaryLabelColor)
@@ -70,13 +75,14 @@ enum ExportNaming {
     var rmpOptions:JSON=["scale":100,"transparent":false,"svgVersion":2]
     var rmpExport:Bool
     init(owner: InterfaceController, profile: JSON, format: String, rmp: Bool,
-         draft: CityDraft? = nil, draftState: JSON = [:], entryBounds: [Double]? = nil) {
+         draft: CityDraft? = nil, draftState: JSON = [:], entryBounds: [Double]? = nil, growth: GrowthExport? = nil) {
         self.owner = owner
         self.profile = profile
         self.format = draft == nil ? format : "PNG"
         self.rmpExport = rmp
+        self.growth = growth
         self.isCityRMG = draft == nil && format == "RMG" && !rmp
-        self.window = EditorWindow("导出", width: 520, height: draft == nil ? 580 : 400)
+        self.window = EditorWindow(growth == nil ? "导出" : "城市生长", width: 520, height: draft == nil ? 580 : 400)
         // Freeze the entry selection instead of following the main map.
         self.entryRegion = (entryBounds ?? owner.selectedBounds).map {
             ["bounds": $0, "source": entryBounds != nil ? "random_spot" : "selection"]
@@ -87,6 +93,7 @@ enum ExportNaming {
         super.init()
         rangeMode = entryBounds != nil ? "entry" : "city"
         if let size = object(draftState["config"])["longEdge"] { output["size"] = size }
+        if format == "GIF" { applyFormatSize() }
     }
     func show(){
         let host = window.surface
@@ -105,7 +112,10 @@ enum ExportNaming {
         for view in [body, progress, divider, footer] { view.widthAnchor.constraint(equalTo: layout.widthAnchor).isActive = true }
         pin(layout, in: host, inset: 18)
         exporting = false
-        window.closeDecision = { [weak self] in self?.choosingRange != true }
+        window.closeDecision = { [weak self] in
+            guard let self else { return true }
+            return !self.choosingRange && self.window.attachedSheet == nil
+        }
         window.onClose = { [weak self] in
             guard let self else { return }
             self.owner.panels.removeAll { $0 === self.window }
@@ -118,11 +128,33 @@ enum ExportNaming {
     }
     func changeSize(_ value: Any) {
         guard let size = (value as? NSNumber)?.intValue, size > 0 else { return }
+        if format == "GIF" {
+            output["size"] = size
+            gifSize = size
+            refreshRange()
+            return
+        }
         let old = (output["size"] as? NSNumber)?.doubleValue ?? 4096
         let scale = (output["elementScale"] as? NSNumber)?.doubleValue ?? old / 4096
         output["size"] = size
         output["elementScale"] = scale * Double(size) / max(1, old)
         if old != Double(size) { rebuild() }
+    }
+    func changeFormat(_ selection: String) {
+        guard format != selection else { return }
+        if format == "PNG", growth != nil { pngSize = output["size"] }
+        format = selection
+        applyFormatSize()
+        target = nil
+        rebuild()
+    }
+    private func applyFormatSize() {
+        if format == "GIF" {
+            let capabilities = object(object(profile["formatCapabilities"])[format])
+            output["size"] = gifSize ?? capabilities["defaultSize"] as? Int ?? 1024
+        } else if format == "PNG", growth != nil {
+            output["size"] = pngSize ?? object(profile["output"])["size"]
+        }
     }
     func rebuild(){
         form.reset()
@@ -133,13 +165,17 @@ enum ExportNaming {
         } else if draft == nil {
             let formats = rmpExport ? ["PNG", "SVG"] : profile["formats"] as? [String] ?? []
             form.field("格式", ["kind": "choice", "choices": formats.map { ["value": $0, "label": $0] }], format) { [weak self] value in
-                guard let self else { return }
-                self.format = textValue(value)
-                self.target = nil
-                self.rebuild()
+                self?.changeFormat(textValue(value))
             }
         }
         let caps=object(object(profile["formatCapabilities"])[format])
+        if let growth {
+            if format == "GIF" {
+                form.add(label(localized("导出所选进度区间") + " · \(growth.playback.start)%–\(growth.playback.end)%"))
+            } else {
+                form.add(label(localized("导出此阶段") + " · " + (growth.stage == 100 ? localized("现状") : "\(growth.stage)%")))
+            }
+        }
         if draft != nil {
             let config = object(draftState["config"])
             form.add(label(localized("地图旋转") + " · " + textValue(config["rotation"]) + "°"))
@@ -177,9 +213,9 @@ enum ExportNaming {
                 form.add(rangeButton)
             }
             if (caps["outputFields"] as? [String] ?? []).contains("size"){
-                let sizes=profile["sizes"] as? [Int] ?? []
+                let sizes = caps["sizePresets"] as? [Int] ?? profile["sizes"] as? [Int] ?? []
                 form.field("图片尺寸",["kind":"choice","choices":sizes.map{["value":$0,"label":"\($0) px"]}],output["size"] ?? profile["size"] ?? 4096){[weak self] value in self?.changeSize(value)}
-                if profile["customSize"] as? Bool==true{form.field("自定义边长（px）",["kind":"number","low":512,"high":32768],output["size"] ?? 4096){[weak self] value in self?.changeSize(value)}}
+                if caps["sizePresets"] == nil, profile["customSize"] as? Bool==true{form.field("自定义边长（px）",["kind":"number","low":512,"high":32768],output["size"] ?? 4096){[weak self] value in self?.changeSize(value)}}
             }
             if (caps["outputFields"] as? [String] ?? []).contains("rotation"){form.field("地图旋转",["kind":"choice","choices":[0,90,180,270].map{["value":$0,"label":"\($0)°"]}],output["rotation"] ?? 0){[weak self] value in self?.output["rotation"]=value; self?.refreshRange()}}
             let fields = caps["outputFields"] as? [String] ?? []
@@ -190,7 +226,12 @@ enum ExportNaming {
                 let levels = [("smooth","流畅"),("standard","标准"),("fine","精细")]
                 form.field("网页地图质量", ["kind":"choice","choices":levels.map { ["value":$0.0,"label":$0.1] }], output["htmlQuality"] ?? "standard") { [weak self] in self?.output["htmlQuality"] = $0 }
             }
-            if caps["showsPoiProfile"] as? Bool==true{form.add(owner.textIconButtons())}
+        }
+        if format == "PNG", draft != nil || caps["poiProfileTarget"] is String {
+            form.add(ActionButton("地点显示") { [weak self] in
+                guard let self else { return }
+                self.owner.run { try await self.showPngPoiSettings() }
+            })
         }
         destination.stringValue = target?.path ?? localized("尚未选择保存位置")
         destination.toolTip = target?.path
@@ -212,6 +253,42 @@ enum ExportNaming {
     }
     private var rangeIsCurrent: Bool {
         owner.activeExport === self && owner.epoch == profile["documentEpoch"] as? Int
+    }
+
+    private func showPngPoiSettings() async throws {
+        let capabilities = object(object(profile["formatCapabilities"])[format])
+        guard format == "PNG", let epoch = profile["documentEpoch"] as? Int, rangeIsCurrent,
+              !exporting, !choosingRange, !loadingPngPoiSettings, window.attachedSheet == nil else { return }
+        let target = capabilities["poiProfileTarget"] as? String
+        guard draft != nil || target != nil else { return }
+        let view = target == "transit_png" ? "transit" : "normal"
+        let request: JSON = ["side": "png", "view": view, "documentEpoch": epoch]
+        loadingPngPoiSettings = true
+        defer { loadingPngPoiSettings = false }
+        let state = try await owner.engine.request("getPoiPolicy", request)
+        if let draft {
+            guard owner.cityDraft === draft else { return }
+            draftState = try await owner.engine.request("getCityArtworkState", ["documentEpoch": epoch])
+        }
+        guard rangeIsCurrent, format == "PNG", !exporting, !choosingRange, window.attachedSheet == nil else { return }
+        let policy = draft == nil ? state["profile"] : object(draftState["config"])["poiProfile"]
+        let settings = PngPoiSettings(profile: object(policy), defaults: object(state["defaults"]), draft: draft != nil) { [weak self] changes in
+            guard let self, self.rangeIsCurrent else { throw CancellationError() }
+            if let draft = self.draft {
+                guard self.owner.cityDraft === draft, let revision = self.draftState["revision"] as? Int else {
+                    throw AppFailure(message: localized("请重新打开草稿导出窗口。"))
+                }
+                try await draft.request("setDraftPoiPolicy", ["expectedRevision": revision, "changes": changes])
+                self.draftState = try await self.owner.engine.request("getCityArtworkState", ["documentEpoch": epoch])
+            } else {
+                var params = request
+                params["changes"] = changes
+                let result = try await self.owner.engine.request("setPoiPolicy", params)
+                self.profile["poiProfile"] = result["profile"]
+            }
+        }
+        pngPoiSettings = settings
+        settings.show(in: window) { [weak self] in self?.pngPoiSettings = nil }
     }
 
     private func loadRangeProfile() async throws {
@@ -298,14 +375,20 @@ enum ExportNaming {
             }
             if rmpExport{try await owner.rmp.export(target,format:format.lowercased(),options:rmpOptions);complete(target.path);return}
             let context=textValue(profile["context"])
-            let latest=try await owner.engine.request("getExportProfile",["context":context])
+            var profileRequest: JSON = ["context": context]
+            if let growth { profileRequest["growthStage"] = growth.stage }
+            let latest=try await owner.engine.request("getExportProfile",profileRequest)
             guard textValue(latest["sharedFingerprint"])==textValue(profile["sharedFingerprint"]) else{throw AppFailure(message:"地图样式已改变，请关闭并重新打开导出窗口")}
             let caps=object(object(profile["formatCapabilities"])[format])
-            if let outputTarget=caps["outputProfileTarget"] as? String{
+            if growth == nil, let outputTarget=caps["outputProfileTarget"] as? String{
                 for key in caps["outputFields"] as? [String] ?? []{if let value=output[key]{_=try await owner.engine.request("setOutputOption",["documentEpoch":owner.epoch,"profileTarget":outputTarget,"key":key,"value":value])}}
             }
             var request:JSON=["format":format,"context":context,"target":target.path,"documentEpoch":owner.epoch,"requestId":requestID,"output":output,"auto_open":false]
             if caps["showsRange"] as? Bool == true, let region { request["region"] = region }
+            if let growth {
+                request["growthStage"] = growth.stage
+                if format == "GIF" { request["growthPlayback"] = growth.playback.parameters }
+            }
             if (caps["outputFields"] as? [String] ?? []).contains("rotation"), let rotation=output["rotation"] { _=try await owner.engine.request("setOutputOption",["key":"rotation","value":rotation]) }
             let result=try await owner.engine.request("export",request)
             if result["started"] as? Bool != true{throw AppFailure(message:"当前不能开始导出，请等待其他任务完成")}
@@ -334,7 +417,7 @@ enum ExportNaming {
 extension InterfaceController {
     @objc func showExport(){presentExport(format:"PNG",exportContext:context=="map" ? "normal":context)}
     @objc func showWebExport(){presentExport(format:"HTML",exportContext:context=="map" ? "normal":context)}
-    func presentExport(format: String, exportContext: String, entryBounds: [Double]? = nil) {
+    func presentExport(format: String, exportContext: String, entryBounds: [Double]? = nil, growth: GrowthExport? = nil) {
         if let existing=activeExport{existing.window.makeKeyAndOrderFront(nil);return}
         let draft = cityDraft, generation = epoch, mode = context
         run{[self] in
@@ -345,11 +428,13 @@ extension InterfaceController {
                 try await draft.updateTheme()
                 state = try await engine.request("getCityArtworkState", ["documentEpoch": generation])
             }
-            let profile=try await engine.request("getExportProfile",["context":exportContext])
+            var params: JSON = ["context": exportContext]
+            if let growth { params["growthStage"] = growth.stage }
+            let profile=try await engine.request("getExportProfile",params)
             guard activeExport == nil, cityDraft === draft, epoch == generation, context == mode else { return }
             let editor = ExportController(owner: self, profile: profile, format: format,
                                           rmp: exportContext == "metro" && format != "RMG",
-                                          draft: draft, draftState: state, entryBounds: entryBounds)
+                                          draft: draft, draftState: state, entryBounds: entryBounds, growth: growth)
             activeExport = editor
             editor.show()
         }

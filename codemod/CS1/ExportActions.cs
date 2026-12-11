@@ -279,7 +279,7 @@ namespace CSLModernMap.UI
 
                 if (!CSLModernMapConfig.LoadOrDefault().SatelliteEnabled)
                     StartExport(openViewer, false, warning);
-                else if (!ShowChoice("SATELLITE_SAVE_TITLE", "SATELLITE_SAVE_MESSAGE", "SATELLITE_SAVE_CONTINUE",
+                else if (!ShowChoice("SATELLITE_SAVE_TITLE", Translations.Translate("SATELLITE_SAVE_MESSAGE"), "SATELLITE_SAVE_CONTINUE",
                     () => { if (SameCity()) StartExport(openViewer, true, warning); }, "SATELLITE_SAVE_BACK", null))
                     SetStatus(Translations.Translate("SATELLITE_SAVE_MESSAGE"), true);
             }
@@ -295,7 +295,7 @@ namespace CSLModernMap.UI
                 try { StartViewerInstaller(); }
                 catch (Exception error) { ContinueExport(RefreshRendererStatus(), error.Message); return; }
 
-                if (!ShowChoice("VIEWER_INSTALL_UPDATE", "VIEWER_INSTALL_DONE", "YES", Recheck, "NO", Recheck))
+                if (!ShowChoice("VIEWER_INSTALL_UPDATE", Translations.Translate("VIEWER_INSTALL_DONE"), "YES", Recheck, "NO", Recheck))
                     Recheck();
             }
 
@@ -308,7 +308,7 @@ namespace CSLModernMap.UI
             PackageStatus? installed = RefreshRendererStatus();
             if (installed.HasValue && installed != PackageStatus.Missing)
                 ContinueExport(installed);
-            else if (!ShowChoice("VIEWER_INSTALL_UPDATE", "VIEWER_INSTALL_PROMPT", "VIEWER_INSTALL_UPDATE",
+            else if (!ShowChoice("VIEWER_INSTALL_UPDATE", Translations.Translate("VIEWER_INSTALL_PROMPT"), "VIEWER_INSTALL_UPDATE",
                 InstallFirst, "SATELLITE_SAVE_CONTINUE", Recheck))
                 Recheck();
         }
@@ -318,7 +318,7 @@ namespace CSLModernMap.UI
             return NotificationBase.ShowNotification<YesNoNotification>(dialog =>
             {
                 dialog.Title = Translations.Translate(title);
-                dialog.AddParas(Translations.Translate(message));
+                dialog.AddParas(message);
                 dialog.YesButton.text = Translations.Translate(yes);
                 dialog.NoButton.text = Translations.Translate(no);
                 dialog.YesButton.eventClick += (component, click) => onYes();
@@ -425,7 +425,7 @@ namespace CSLModernMap.UI
                 {
                     var app = MacRenderer.Find(CSLModernMapConfig.LoadOrDefault().GetOutputDirPath());
                     status = app == null ? PackageStatus.Missing :
-                        app.NeedsUpdate(CSLModernMap.MOD_VERSION) ? PackageStatus.Update : PackageStatus.Ready;
+                        app.NeedsUpdate(WindowsRenderer.Cmm12MinimumVersion) ? PackageStatus.Update : PackageStatus.Ready;
                 }
                 else status = new WindowsRenderer(GetModDirPath()).Status();
 
@@ -439,10 +439,9 @@ namespace CSLModernMap.UI
 
         private static Version MinimumRendererVersion(ExportSummary summary)
         {
-            if (Application.platform != RuntimePlatform.WindowsPlayer) return null;
             switch (summary.SchemaVersion)
             {
-                case "cmm1.1": return Cmm11MinimumRendererVersion;
+                case "cmm1.1" when Application.platform == RuntimePlatform.WindowsPlayer: return Cmm11MinimumRendererVersion;
                 case "cmm1.2": return WindowsRenderer.Cmm12MinimumVersion;
                 default: return null;
             }
@@ -468,7 +467,7 @@ namespace CSLModernMap.UI
                     Exception failure = null;
                     try
                     {
-                        opened = mac ? OpenMacViewer(directory, mapPath)
+                        opened = mac ? OpenMacViewer(directory, mapPath, minimumVersion, out needsFormatUpdate)
                             : new WindowsRenderer(directory).Open(mapPath, minimumVersion, out needsFormatUpdate);
                     }
                     catch (Exception error) { failure = error; }
@@ -484,9 +483,11 @@ namespace CSLModernMap.UI
                         }
                         else if (needsFormatUpdate)
                         {
-                            string warning = Translations.Translate("VIEWER_FORMAT_UPDATE_REQUIRED");
+                            string warning = mac
+                                ? string.Format(Translations.Translate("VIEWER_MAC_FORMAT_UPDATE_REQUIRED"), minimumVersion.ToString(3) + "m")
+                                : Translations.Translate("VIEWER_FORMAT_UPDATE_REQUIRED");
                             SetStatusNeutral(warning + "\n" + mapPath + ExportWarningText());
-                            ShowChoice("VIEWER_INSTALL_UPDATE", "VIEWER_FORMAT_UPDATE_REQUIRED", "VIEWER_INSTALL_UPDATE",
+                            ShowChoice("VIEWER_INSTALL_UPDATE", warning, "VIEWER_INSTALL_UPDATE",
                                 () => InstallRenderer(warning + "\n" + mapPath + "\n"), "VIEWER_UPDATE_LATER", null);
                         }
                         else if (!opened)
@@ -507,10 +508,11 @@ namespace CSLModernMap.UI
             }
         }
 
-        private static bool OpenMacViewer(string directory, string mapPath)
+        private static bool OpenMacViewer(string directory, string mapPath, Version minimumVersion, out bool needsFormatUpdate)
         {
             var app = MacRenderer.Find(directory);
-            if (app == null) return false;
+            needsFormatUpdate = app != null && minimumVersion != null && app.NeedsUpdate(minimumVersion);
+            if (app == null || needsFormatUpdate) return false;
             string arguments = "-n " + QuoteArgument(app.PathName);
             if (mapPath != null) arguments += " --args gui " + QuoteArgument(mapPath);
             using (Process.Start(new ProcessStartInfo("/usr/bin/open", arguments) { UseShellExecute = false })) { }

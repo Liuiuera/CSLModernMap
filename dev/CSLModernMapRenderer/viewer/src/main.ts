@@ -93,7 +93,7 @@ type PreviewCommand = { type: string; inspectorSession?: number; sceneId?: strin
   job?: string; stage?: number; assets?: Record<string, string>; growthLayers?: string[];
   layers?: Record<string, boolean>; symbolLayers?: Record<string, boolean>;
   enabled?: boolean; rotationEnabled?: boolean; guideAvailable?: boolean; pendingLayers?: string[]; lockedLayers?: string[];
-  immersive?: boolean; road?: boolean; district?: boolean; gameNames?: boolean;
+  immersive?: boolean; road?: boolean; district?: boolean; gameNames?: boolean; zone?: boolean; textOnly?: boolean;
   icons?: Record<string, boolean>; names?: Record<string, boolean> };
 // 单文件导出：整份场景内联数据的结构（与 web_export_v2.py 的 payload 对应）
 type EmbeddedPayload = {
@@ -627,9 +627,12 @@ function buildingColor(): ExpressionSpecification {
 function showsTransportOverlay(): boolean {
   return contextMode === 'transit' || (currentManifest?.layers.metro === true && !!contextOptions.layers);
 }
+function showsPoiTextOnly(): boolean {
+  return contextMode === 'map' && currentManifest?.layers.label !== false && token('poiVisibility').textOnly === true;
+}
 function effectivePoiIcons(): Record<string, boolean> {
   const icons = {...(token('poiVisibility').icons ?? {})} as Record<string, boolean>;
-  if (showsTransportOverlay()) icons.transit = contextOptions.facilities_enabled !== false;
+  if (showsTransportOverlay() && !showsPoiTextOnly()) icons.transit = contextOptions.facilities_enabled !== false;
   return icons;
 }
 function poiVisibilityFilter(): ExpressionSpecification {
@@ -712,22 +715,40 @@ function updatePoiFilters(): void {
     ['tv-poi', transitViewPoiFilter()]] as const) if (map.getLayer(id)) map.setFilter(id, filter);
 }
 
-function updateLabelVisibility({road, district, gameNames, icons, names}: PreviewCommand): void {
+function syncPoiLayerVisibility(): void {
+  const overlay = showsTransportOverlay(), textOnly = showsPoiTextOnly();
+  const visible = currentManifest?.layers.poi !== false && !textOnly;
+  const layers: [string, boolean][] = [
+    ['pois', visible], ['transit-pois', visible && !overlay],
+    ['tv-poi', overlay && !textOnly && contextOptions.facilities_enabled !== false],
+  ];
+  for (const [id, enabled] of layers) if (map.getLayer(id))
+    map.setLayoutProperty(id, 'visibility', enabled ? 'visible' : 'none');
+}
+
+function updateLabelVisibility({road, district, gameNames, zone, icons, names, textOnly, options}: PreviewCommand): void {
   if (!currentTheme || !currentManifest || !icons || !names) return;
   const label = token('label');
   const previous = label.visibility ?? {};
-  if (previous.road !== road || previous.district !== district || previous.gameNames !== gameNames) {
-    label.visibility = {...previous, road, district, gameNames};
+  const visibility = {...previous, road, district, gameNames, ...(zone === undefined ? {} : {zone})};
+  if (previous.road !== road || previous.district !== district || previous.gameNames !== gameNames
+      || previous.zone !== visibility.zone) {
+    label.visibility = visibility;
     updateBaseTextVisibility();
   }
-  const poi = token('poiVisibility');
-  const poiVisible = currentManifest.layers.label !== false && Object.values(icons).some(Boolean);
-  if (poiVisible === currentManifest.layers.poi && JSON.stringify(icons) === JSON.stringify(poi.icons)
-      && JSON.stringify(names) === JSON.stringify(poi.names)) return;
-  currentTheme.poiVisibility = {icons, names};
+  const poi = {icons, names, ...(textOnly === undefined ? {} : {textOnly})};
+  const allowed = !replay || replay.stage === 100 || replay.allowed.has('poi');
+  const wantsIcons = currentManifest.layers.label !== false && !textOnly && Object.values(icons).some(Boolean);
+  if (replay) replay.userLayers.poi = wantsIcons;
+  const poiVisible = allowed && wantsIcons;
+  const optionsChanged = options && Object.entries(options).some(([key, value]) => contextOptions[key] !== value);
+  if (poiVisible === currentManifest.layers.poi && !optionsChanged
+      && JSON.stringify(poi) === JSON.stringify(token('poiVisibility'))) return;
+  currentTheme.poiVisibility = poi;
+  if (optionsChanged) contextOptions = {...contextOptions, ...options};
   currentManifest.layers.poi = poiVisible;
-  for (const id of ['pois', 'transit-pois']) if (map.getLayer(id))
-    map.setLayoutProperty(id, 'visibility', poiVisible && (id === 'pois' || !showsTransportOverlay()) ? 'visible' : 'none');
+  if (allowed && (poiVisible || showsPoiTextOnly())) requestLayerSources?.('poi');
+  syncPoiLayerVisibility();
   updatePoiFilters();
   labelLayoutKey = '';
   window.clearTimeout(labelTimer);
@@ -1356,6 +1377,7 @@ function applyArtworkTheme(theme: FullTheme, entering = false): boolean {
 
 function applyTheme(theme: FullTheme): void {
   currentTheme = theme; applyBaseColors();
+  if (showsPoiTextOnly()) requestLayerSources?.('poi');
   const set = (id: string, prop: string, value: any) => { if (map.getLayer(id) && value !== undefined) map.setPaintProperty(id, prop, value); };
   const filter = (id: string, value: any) => { if (map.getLayer(id)) map.setFilter(id, value); };
   for (const layer of roadLayers) {
@@ -1524,27 +1546,23 @@ function applyContextStyling(): void {
   updateTransitNetworkFilters();
   updateTransitViewLayout();
   updatePoiSizes(); updatePoiFilters();
+  syncPoiLayerVisibility();
   if (overlay) {
     map.setLayoutProperty('transit', 'visibility', 'none');
     map.setLayoutProperty('stations', 'visibility', 'none');
-    map.setLayoutProperty('transit-pois', 'visibility', 'none');
     map.setLayoutProperty('tv-line', 'visibility',
       transitLayerVisible('lines') ? 'visible' : 'none');
     map.setLayoutProperty('tv-station', 'visibility',
       contextOptions.stations === false ? 'none' : 'visible');
     map.setLayoutProperty('tv-station-interchange', 'visibility',
       contextOptions.stations === false ? 'none' : 'visible');
-    map.setLayoutProperty('tv-poi', 'visibility',
-      contextOptions.facilities_enabled === false ? 'none' : 'visible');
   } else if (currentManifest) {
     const visible = currentManifest.layers.metro !== false;
     map.setLayoutProperty('transit', 'visibility', visible ? 'visible' : 'none');
     map.setLayoutProperty('stations', 'visibility', visible && contextOptions.stations !== false ? 'visible' : 'none');
-    map.setLayoutProperty('transit-pois', 'visibility', currentManifest.layers.poi === false ? 'none' : 'visible');
     map.setLayoutProperty('tv-line', 'visibility', 'none');
     map.setLayoutProperty('tv-station', 'visibility', 'none');
     map.setLayoutProperty('tv-station-interchange', 'visibility', 'none');
-    map.setLayoutProperty('tv-poi', 'visibility', 'none');
   }
   labelLayoutKey = '';
   scheduleLabels();
@@ -2220,8 +2238,11 @@ function layoutLabels(): void {
   if (!currentManifest || map.isMoving()) return;
   labelLayoutTime = performance.now();
   const overlay = showsTransportOverlay();
-  const ordinary = contextMode === 'transit' ? contextOptions.ordinary_pois !== 'hidden' && contextOptions.ordinary_pois != null : currentManifest.layers.poi !== false;
-  const renderedLayers = overlay
+  const textOnly = showsPoiTextOnly() && (!replay || replay.stage === 100 || replay.allowed.has('poi'));
+  const ordinary = contextMode === 'transit'
+    ? contextOptions.ordinary_pois !== 'hidden' && contextOptions.ordinary_pois != null
+    : textOnly || currentManifest.layers.poi !== false;
+  const renderedLayers = textOnly ? [] : overlay
     ? [contextOptions.facilities_enabled === false ? '' : 'tv-poi',
        ordinary ? 'pois' : '']
     : currentManifest.layers.poi === false ? [] : ['pois', 'transit-pois'];
@@ -2243,7 +2264,7 @@ function layoutLabels(): void {
     map.getCanvas().clientHeight, icons.map(f => [f.id, f.geometry, f.properties?.stationAnchor, f.layer.id]).sort((a, b) => String(a[0]).localeCompare(String(b[0]))), currentManifest.layers,
     map.getBearing(), map.getPitch(), contextMode, contextOptions, token('transit').label,
     token('transit').labelStyle, labelVisibility, token('baseText'),
-    poiNameVisibility, effectivePoiIcons()]);
+    poiNameVisibility, effectivePoiIcons(), textOnly]);
   if (key === labelLayoutKey) return;
   labelLayoutKey = key;
   const kept = new Set<string>();
@@ -2269,12 +2290,12 @@ function layoutLabels(): void {
       reserve([p.x-stationRadiusPx, p.y-stationRadiusPx, p.x+stationRadiusPx, p.y+stationRadiusPx]);
     }
   }
-  // 附属名称只跟随已显示图标；显式空图标保留纯文字。
+  // 图标模式下名称随碰撞后实际显示的图标。纯文字沿用相同的分类和密度阈值。
   const iconById = new Map(icons.map(f => [String(f.properties?.poiId ?? f.properties?.featureId ?? f.id), f]));
   const width = map.getCanvas().clientWidth, height = map.getCanvas().clientHeight;
   const sources = overlay
     ? [...transitPoiDisplayFeatures, ...(ordinary ? mapPoiDisplayFeatures.filter((f: any) => f.properties?.owner !== 'transit') : [])]
-    : currentManifest.layers.poi === false ? [] : mapPoiDisplayFeatures;
+    : ordinary ? mapPoiDisplayFeatures : [];
   const labelSeen = new Set<string>();
   const selectedRoutes = new Set(selectedTransitRouteIds());
   const iconGroups = effectivePoiIcons();
@@ -2295,9 +2316,10 @@ function layoutLabels(): void {
     labelSeen.add(id);
     const group = String(properties.visibilityGroup ?? properties.poiGroup ?? 'ordinary');
     if (iconGroups[group] === false) return false;
-    if (properties.iconStatus !== 'empty' && !iconById.has(id)) return false;
+    if (properties.iconStatus !== 'empty' && (textOnly
+      ? !properties.visibleZooms?.includes(Math.floor(map.getZoom())) : !iconById.has(id))) return false;
     if (map.getZoom() < Number(properties.minZoom ?? 0)) return false;
-    if (overlay && properties.owner === 'transit' && contextOptions.facilities_enabled === false) return false;
+    if (overlay && !textOnly && properties.owner === 'transit' && contextOptions.facilities_enabled === false) return false;
     const point = poiScreenPoint(f);
     if (point.x < 0 || point.y < 0 || point.x > width || point.y > height) return false;
     return Boolean(properties.drawName) && (overlay && group === 'transit'
@@ -2315,8 +2337,7 @@ function layoutLabels(): void {
   });
   for (const {f, group, field} of candidates) {
     const stationSymbol = f.properties?.symbolKind === 'station';
-    const contextVisible = stationSymbol || overlay || currentManifest.layers.poi !== false;
-    if (!contextVisible || f.geometry.type !== 'Point' || !f.properties?.[field]) continue;
+    if (f.geometry.type !== 'Point' || !f.properties?.[field]) continue;
     const p = poiScreenPoint(f);
     const labelType = stationSymbol ? 'stop' : resolvedLabelType(f, group);
     const transitStationName = overlay
@@ -2327,7 +2348,8 @@ function layoutLabels(): void {
     const font = `${fontSize}px ${labelFontFamily(labelType)}`;
     const text = String(f.properties[field]);
     const width = measuredLabelWidth(text, font)+10, height = fontSize+8;
-    const gap = (stationSymbol ? stationRadiusPx : poiSize(overlay && f.properties?.owner === 'transit', map.getZoom()) / 2) + 5;
+    const iconRadius = textOnly ? 0 : poiSize(overlay && f.properties?.owner === 'transit', map.getZoom()) / 2;
+    const gap = (stationSymbol ? stationRadiusPx : iconRadius) + 5;
     const offsets: [number, number][] = [
       [gap + width/2, 0], [-gap - width/2, 0],
       [0, -gap - height/2], [0, gap + height/2],
@@ -2657,7 +2679,8 @@ async function loadScene(provider: ResourceProvider, requestedRevision: number,
     }, 0);
   };
   const visible = Object.entries(sourceGroups)
-    .filter(([layer]) => manifest.layers[layer] ?? !['land_use', 'poi_area', 'transit'].includes(layer))
+    .filter(([layer]) => layer === 'poi' && showsPoiTextOnly()
+      || (manifest.layers[layer] ?? !['land_use', 'poi_area', 'transit'].includes(layer)))
     .flatMap(([, keys]) => keys);
   const geometry = hasMap ? ['roads', 'buildings'] :
     visible.filter(key => !['labels', 'pois', 'transitViewPois', 'traffic'].includes(key));
@@ -2778,19 +2801,31 @@ async function loadScene(provider: ResourceProvider, requestedRevision: number,
 function growthPainted(job: string, stage: number, event: string) {
   cancelGrowthPaint?.();
   const identity = {sceneId: currentSceneId, revision: currentRevision, job};
+  const layerGroups = {roads: ['road'], buildings: ['building', 'poi_area', 'land_use'], railway: ['railway']};
+  // A disabled layer can have no tiles to draw even though its source is still preparing.
+  const pending = () => growthGeometry.filter(key => {
+    const source = sourceIds[key];
+    const zoom = map.getZoom();
+    return layerGroups[key].some(group => groups[group].some(id => {
+      const layer = map.getLayer(id);
+      return layer?.source === source && !layer.isHidden(zoom);
+    })) && !map.isSourceLoaded(source);
+  });
   const cleanup = () => {
     window.clearTimeout(timeout);
     map.off('render', check);
     cancelGrowthPaint = undefined;
   };
   const check = () => {
-    if (growthGeometry.some(key => !map.isSourceLoaded(sourceIds[key]))) return;
+    if (pending().length) return;
     cleanup();
     postEvent(event, {...identity, stage});
   };
   const timeout = window.setTimeout(() => {
+    const unresolved = pending();
+    if (!unresolved.length) { check(); return; }
     cleanup();
-    postEvent('growthError', {...identity, message: 'Timed out waiting for city growth geometry'});
+    postEvent('growthError', {...identity, message: `Timed out waiting for city growth geometry: ${unresolved.join(', ')}`});
   }, 30_000);
   cancelGrowthPaint = cleanup;
   map.on('render', check);
@@ -2798,7 +2833,7 @@ function growthPainted(job: string, stage: number, event: string) {
 }
 
 function detachGrowth() {
-  cancelAnimationFrame(scheduledSeek);
+  window.clearTimeout(scheduledSeek);
   cancelGrowthPaint?.();
   const previous = replay;
   if (!previous) return;
@@ -2824,7 +2859,7 @@ async function installGrowth(job: string, assets: Record<string, string>, allowe
   if (!manifest || !provider) throw new Error('City preview is unavailable');
   const generation = ++replayGeneration;
   const current = () => generation === replayGeneration && currentManifest === manifest;
-  cancelAnimationFrame(scheduledSeek);
+  window.clearTimeout(scheduledSeek);
   if (replay?.job === job && replay.manifest === manifest) {
     seekGrowth(stage, 'growthReady'); return;
   }
@@ -2993,17 +3028,20 @@ async function dispatch(command: PreviewCommand): Promise<void> {
       break;
     case 'seekGrowth':
       if (replay?.job === command.job) {
-        cancelAnimationFrame(scheduledSeek);
+        window.clearTimeout(scheduledSeek);
         cancelGrowthPaint?.();
         const identity = {job: command.job, sceneId: currentSceneId, revision: currentRevision};
-        scheduledSeek = requestAnimationFrame(() => {
+        // AppKit can request a stage while the WKWebView is occluded by another window.
+        // Coalesce seeks without waiting for a display animation frame to begin the update.
+        scheduledSeek = window.setTimeout(() => {
           try { seekGrowth(command.stage!); }
           catch (error) { postEvent('growthError', {...identity, message: String(error)}); }
-        });
-      }
+        }, 0);
+      } else postEvent('growthError', {job: command.job, sceneId: currentSceneId,
+        revision: currentRevision, message: 'City growth is no longer prepared'});
       break;
     case 'closeGrowth':
-      cancelAnimationFrame(scheduledSeek);
+      window.clearTimeout(scheduledSeek);
       cancelGrowthPaint?.();
       ++replayGeneration;
       if (replay && replay.stage !== 100) seekGrowth(100, null);

@@ -72,6 +72,7 @@
 "VIEWER_INSTALL_HINT","请在打开的安装窗口或下载页面中完成安装。",""
 "VIEWER_EXPORT_WARNING","未检测到查看器。地图已保存，可在安装后打开。",""
 "VIEWER_FORMAT_UPDATE_REQUIRED","地图已保存，更新渲染器后可打开，无需重新导出。",""
+"VIEWER_MAC_FORMAT_UPDATE_REQUIRED","地图已保存。更新 Mac 查看器到 {0} 或更高版本即可打开，无需重新导出。",""
 "VIEWER_UPDATE_LATER","稍后",""
 "VIEWER_OPENING","正在打开查看器…",""
 "VIEWER_OPEN_FAILED","查看器启动失败。",""

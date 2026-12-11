@@ -92,8 +92,10 @@ import AppKit
         restoreButton.title = localized(search.stringValue.isEmpty ? "恢复本分类默认设置" : "恢复筛选参数默认值")
         form.restoreScroll(offset); updateDirty()
     }
-    func makeField(_ key: String, _ value: Any, title: String? = nil) -> FieldControl {
+    func makeField(_ key: String, _ value: Any, title: String? = nil, hexInput: Bool = false) -> FieldControl {
         var fieldSpec = spec(key)
+        let allowsAlpha = fieldSpec["allowAlpha"] as? Bool ?? true
+        if hexInput { fieldSpec["kind"] = "string" }
         if textValue(fieldSpec["kind"]) == "font" { fieldSpec["choices"] = owner.snapshot["fonts"] }
         let fields = object(draft["fields"])
         let name = title ?? NativePresentation.themeTitle(key, fields: fields)
@@ -106,14 +108,30 @@ import AppKit
                 DispatchQueue.main.async { [weak self] in guard let self = self, !self.closed else { return }; self.rebuild() }
             }
         }
-        control.view.identifier = NSUserInterfaceItemIdentifier(key)
+        control.view.identifier = NSUserInterfaceItemIdentifier(hexInput ? key + ".hex" : key)
+        if hexInput {
+            control.themeHexWithAlpha = allowsAlpha
+            control.view.setAccessibilityLabel(name + " HEX")
+        }
         let description = textValue(fieldSpec["description"])
         control.view.toolTip = name + (description.isEmpty ? "" : "\n" + localized(description))
         control.readValue = { [weak self] in pathValue(self?.data ?? [:], key.components(separatedBy: ".")) }
         control.enabledWhen = { [weak self] in self?.conditionAllows(key) ?? false }
         control.onTextEdit = { [weak self] in
             guard let self = self, !self.flushing, !self.rebuilding else { return }
-            self.inputDirty = true; self.updateDirty(); self.schedulePreview()
+            self.inputDirty = true
+            self.updateDirty()
+            if self.isEmbedded { self.schedulePreview() }
+            else {
+                self.cancelPreview()
+                self.setPreviewStatus("输入正在编辑，提交有效值后更新预览")
+            }
+        }
+        if !isEmbedded {
+            control.commitTextInput = { [weak self, weak control] in
+                guard let self, let control, editable, !flushing, !rebuilding else { return }
+                commitStandaloneInput(control)
+            }
         }
         form.fields.append(control)
         return control
@@ -126,12 +144,20 @@ import AppKit
         if control.view is NSButton && !(control.view is NSPopUpButton) { form.add(control.view) }
         else {
             let title = label(NativePresentation.themeTitle(key, fields: object(draft["fields"])), 12)
-            let content = column([title, control.view], gap: 5)
+            let field = colorEntry(control, key: key, value: value)
+            let content = column([title, field], gap: 5)
             title.widthAnchor.constraint(equalTo: content.widthAnchor).isActive = true
-            if control.view is NSTextField || control.view is NSPopUpButton { control.view.widthAnchor.constraint(equalTo: content.widthAnchor).isActive = true }
+            if field is NSTextField || field is NSPopUpButton || field is NSStackView {
+                field.widthAnchor.constraint(equalTo: content.widthAnchor).isActive = true
+            }
             form.add(content)
         }
     }
+    private func colorEntry(_ control: FieldControl, key: String, value: Any) -> NSView {
+        guard !isEmbedded, control.view is NSColorWell else { return control.view }
+        return row([control.view, makeField(key, value, hexInput: true).view], gap: 6)
+    }
+
     func appendTypes(_ key: String, _ selected: [String]) {
         form.add(label(NativePresentation.themeTitle(key, fields: object(draft["fields"])), 12))
         let choices = array(spec(key)["choices"])
@@ -158,7 +184,9 @@ import AppKit
         for (index, stop) in stops.enumerated() {
             let prefix = key + "." + String(index)
             let threshold = makeField(prefix + ".threshold", stop["threshold"] ?? 0, title: localized("海拔（米）"))
-            let color = makeField(prefix + ".color", stop["color"] ?? "#FFFFFF", title: localized("颜色"))
+            let colorKey = prefix + ".color"
+            let colorValue = stop["color"] ?? "#FFFFFF"
+            let color = makeField(colorKey, colorValue, title: localized("颜色"))
             threshold.view.widthAnchor.constraint(equalToConstant: 100).isActive = true
             let remove = ActionButton("移除") { [weak self] in
                 guard let self = self, self.editable, self.flushInputs() else { return }
@@ -166,7 +194,7 @@ import AppKit
                 current.remove(at: index); self.change(key, current); self.rebuild()
             }
             remove.toolTip = localized("移除此色阶"); extraControls.append((remove, key))
-            form.add(row([threshold.view, color.view, remove], gap: 8))
+            form.add(row([threshold.view, colorEntry(color, key: colorKey, value: colorValue), remove], gap: 8))
         }
         let add = ActionButton("添加色阶") { [weak self] in
             guard let self = self, self.editable, self.flushInputs() else { return }
@@ -191,14 +219,27 @@ import AppKit
         guard (try? jsonString(pathValue(data, path) ?? NSNull())) != (try? jsonString(value)) else { return }
         undoStack.append(data); redoStack.removeAll()
         draft["data"] = replacingPath(data, path, value)
-        inputError = false; operationStatus.stringValue = ""; updateDirty(); refreshBands()
-        for field in form.fields { field.refresh(enabled: editable, synchronize: false) }
+        inputError = false; inputRecoveryNotice = nil; operationStatus.stringValue = ""; updateDirty(); refreshBands()
+        for field in form.fields {
+            let identifier = field.view.identifier?.rawValue
+            let syncColor = !isEmbedded && ((field.view is NSColorWell && identifier == key) || identifier == key + ".hex")
+            field.refresh(enabled: editable, synchronize: syncColor)
+        }
         schedulePreview()
     }
     @discardableResult func flushInputs() -> Bool {
         guard !flushing else { return true }
         guard editable else { return !inputDirty }
-        flushing = true; defer { flushing = false }
+        flushing = true
+        if !isEmbedded {
+            for field in form.fields where (field.view as? NSControl)?.isEnabled == true {
+                commitStandaloneInput(field)
+            }
+            flushing = false
+            schedulePreview()
+            return true
+        }
+        defer { flushing = false }
         do {
             // Validate all fields before updating the draft.
             var updates: [(String, Any)] = []
@@ -220,6 +261,33 @@ import AppKit
             return false
         }
     }
+    private func commitStandaloneInput(_ field: FieldControl) {
+        guard let input = field.view as? NSTextField, let identifier = input.identifier?.rawValue else { return }
+        let key = field.themeHexWithAlpha == nil ? identifier : String(identifier.dropLast(4))
+        let hadPendingInput = inputDirty
+        do {
+            if let value = try field.pendingInputValue() { change(key, value) }
+        } catch {
+            guard let previous = field.readValue?() else { return }
+            let restored = field.structured ? (try? jsonString(previous)) ?? "[]" : textValue(previous)
+            let wasFlushing = flushing
+            flushing = true
+            input.currentEditor()?.string = restored
+            input.stringValue = restored
+            flushing = wasFlushing
+            let title = NativePresentation.themeTitle(key, fields: object(draft["fields"]))
+            let message = localized(field.structured ? "{0}输入无效，已恢复为上次有效值。" : "{0}无效，已恢复为 {1}。")
+                .replacingOccurrences(of: "{1}", with: restored)
+                .replacingOccurrences(of: "{0}", with: title)
+            inputRecoveryNotice = message
+            operationStatus.stringValue = message
+            schedulePreview()
+        }
+        inputDirty = false
+        updateDirty()
+        if hadPendingInput { schedulePreview() }
+    }
+
     func restore(all: Bool) {
         guard editable, flushInputs() else { return }
         let keys = entries().filter { key in
@@ -233,7 +301,7 @@ import AppKit
         }
         guard (try? jsonString(next)) != (try? jsonString(data)) else { return }
         undoStack.append(data); redoStack.removeAll(); draft["data"] = next
-        inputError = false; operationStatus.stringValue = ""
+        inputError = false; inputRecoveryNotice = nil; operationStatus.stringValue = ""
         rebuild(); schedulePreview()
     }
     func restoreHistory(undo: Bool) {

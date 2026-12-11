@@ -72,12 +72,15 @@ let layerGroups: [(String, [(String, String)])] = [
     let engine = EngineClient()
     let viewer = WebHost(channel: "cslPreview")
     lazy var rmp = RmpController(owner: self)
+    lazy var cityGrowth = CityGrowthController(owner: self)
     var snapshot: JSON = [:]
     var metadata: JSON = [:]
     var epoch = 0
     var sceneID = ""
     var revision = 0
-    var context = "map"
+    var context = "map" {
+        didSet { if context != oldValue { cityGrowth.close() } }
+    }
     var engineReady = false
     var engineBusy = false
     var pendingCityEditors: [EditorWindow]?
@@ -100,10 +103,13 @@ let layerGroups: [(String, [(String, String)])] = [
     var browserPreviewID: String?
     let staticPreview = NSImageView()
     var buildingList: BuildingList?
-    var cityDraft: CityDraft?
+    var cityDraft: CityDraft? {
+        didSet { if cityDraft != nil { cityGrowth.close() } }
+    }
     var draftSettingsOpen = false
     var draftWorkflowOpen = false
     var presentedScene: PreviewSceneIdentity?
+    var completePreviewScene: PreviewSceneIdentity?
     var themeEditor: ThemeEditor?
     var openingThemeEditor = false
     var showingSatelliteGuidance = false
@@ -156,6 +162,7 @@ let layerGroups: [(String, [(String, String)])] = [
     }
     private let statusIcon = NSImageView()
     let statusSpinner = NSProgressIndicator()
+    let statusNotice = NSTextField(labelWithString: "")
     private lazy var statusCancel = ActionButton("取消任务") { [weak self] in self?.cancelTask() }
     private var statusExpiry: Task<Void, Never>?
     enum CanvasStatusKind { case message, progress, ready }
@@ -292,7 +299,18 @@ let layerGroups: [(String, [(String, String)])] = [
         ])
         installPanel(left, header: leftHeader, content: leftContent, top: safeTop)
         installPanel(right, header: rightHeader, content: rightContent, top: right.topAnchor)
-        pin(viewer.view, in: center)
+        center.addSubview(viewer.view)
+        center.addSubview(cityGrowth.view)
+        viewer.view.translatesAutoresizingMaskIntoConstraints = false
+        NSLayoutConstraint.activate([
+            viewer.view.topAnchor.constraint(equalTo: center.topAnchor),
+            viewer.view.leadingAnchor.constraint(equalTo: center.leadingAnchor),
+            viewer.view.trailingAnchor.constraint(equalTo: center.trailingAnchor),
+            viewer.view.bottomAnchor.constraint(equalTo: cityGrowth.view.topAnchor),
+            cityGrowth.view.leadingAnchor.constraint(equalTo: center.leadingAnchor),
+            cityGrowth.view.trailingAnchor.constraint(equalTo: center.trailingAnchor),
+            cityGrowth.view.bottomAnchor.constraint(equalTo: center.bottomAnchor)
+        ])
         viewer.view.wantsLayer = true
         pin(mapPlaceholder, in: center)
         restoreSidebar.image = symbol("sidebar.left", size: 16)
@@ -392,7 +410,8 @@ let layerGroups: [(String, [(String, String)])] = [
         if context == "metro" { rebuildRmpBand(); return }
         if context == "transit" { rebuildTransitBand(); return }
         var groups: [NSView] = []
-        let createButtons = { [self] in [largeButton("公共交通图", "bus"), largeButton("地铁示意图", "tram"), largeButton("随机特写", "viewfinder")] }
+        let createButtons = { [self] in [largeButton("公共交通图", "bus"), largeButton("地铁示意图", "tram"),
+            largeButton("城市生长", "clock.arrow.circlepath"), largeButton("随机特写", "viewfinder")] }
         if page == 0 {
             groups = [
                 group("城市", [largeButton("打开城市…", "folder"), menuButton(localized("城市"), entries: [("最近打开", nil), ("城市概览与建筑列表", nil)])]),
@@ -541,32 +560,40 @@ let layerGroups: [(String, [(String, String)])] = [
             statusSpinner.heightAnchor.constraint(equalToConstant: 18)
         ])
         let message = row([statusSpinner, statusIcon, status, statusDetails, statusCancel], gap: 9)
+        statusNotice.font = .systemFont(ofSize: 12)
+        statusNotice.textColor = .secondaryLabelColor
+        statusNotice.lineBreakMode = .byTruncatingTail
+        statusNotice.maximumNumberOfLines = 1
+        statusNotice.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        statusNotice.isHidden = true
         let cancelPlacement = ActionButton(RmpNativeCommand.cancel.rawValue) { [weak self] in self?.runRmpTool(.cancel) }
         rmpPlacementLabel.font = .systemFont(ofSize: 12)
         rmpPlacementLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         let placement = row([rmpPlacementLabel, cancelPlacement])
         placement.isHidden = true
-        let contents = column([message, placement], gap: 5)
+        let contents = column([message, statusNotice, placement], gap: 5)
         contents.edgeInsets = NSEdgeInsets(top: 10, left: 20, bottom: 10, right: 20)
         pin(contents, in: tools)
         tools.translatesAutoresizingMaskIntoConstraints = false
         center.addSubview(tools)
         NSLayoutConstraint.activate([
             tools.centerXAnchor.constraint(equalTo: center.centerXAnchor),
-            tools.bottomAnchor.constraint(equalTo: center.bottomAnchor, constant: -20),
+            tools.bottomAnchor.constraint(equalTo: viewer.view.bottomAnchor, constant: -20),
             tools.widthAnchor.constraint(lessThanOrEqualTo: center.widthAnchor, constant: -32),
             tools.heightAnchor.constraint(greaterThanOrEqualToConstant: 44)
         ])
     }
 
-    func showStatus(_ message: String, kind: CanvasStatusKind = .message) {
+    func showStatus(_ message: String, kind: CanvasStatusKind = .message, notice: String? = nil) {
         statusExpiry?.cancel()
         statusDismissed = false
         status.stringValue = message
+        statusNotice.stringValue = notice?.replacingOccurrences(of: "\n", with: " · ") ?? ""
+        statusNotice.toolTip = notice
         statusKind = kind
         statusIcon.isHidden = kind != .ready
         refreshStatusVisibility()
-        guard kind == .ready else { return }
+        guard kind == .ready, notice == nil else { return }
         statusExpiry = Task { @MainActor [weak self] in
             try? await Task.sleep(nanoseconds: 2_000_000_000)
             guard !Task.isCancelled, let self else { return }
@@ -590,6 +617,7 @@ let layerGroups: [(String, [(String, String)])] = [
         rmpPlacementLabel.superview?.isHidden = !placementActive
         if placementActive { rmpPlacementLabel.stringValue = rmp.placementHint }
         status.superview?.isHidden = statusDismissed
+        statusNotice.isHidden = statusDismissed || statusNotice.stringValue.isEmpty
         let canvasHidden = context == "metro" ? statusDismissed && !placementActive : statusDismissed
             || (mapPlaceholder.state != .ready && statusDetails.isHidden && pendingCityEditors == nil && cityDraft?.working != true)
         canvasTools?.isHidden = canvasHidden

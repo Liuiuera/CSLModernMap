@@ -22,6 +22,11 @@ extension InterfaceController {
             default: return false
             }
         }
+        if title == "城市生长" { return cityGrowth.canOpen }
+        if cityGrowth.isActive {
+            if title == "导出…" || title == "导出" { return cityGrowth.canExport }
+            if title == "导出网页…" { return false }
+        }
         if ["预览质量…","重新启动交互预览"].contains(title) { return engineReady && pendingQuality == nil && context != "metro" }
         if ["兼容图像预览","在浏览器预览"].contains(title) { return engineReady && !busy && context != "metro" && snapshot["hasDocument"] as? Bool == true }
         if title == "创建地图草稿" { return engineReady && !staticMode && viewer.ready && !sceneID.isEmpty && !busy && context != "metro" }
@@ -116,7 +121,8 @@ extension InterfaceController {
         case "撤销": performWorkspaceHistory(undo: true)
         case "重做": performWorkspaceHistory(undo: false)
         case "导出…", "导出":
-            if cityDraft != nil || context == "metro" || activeExport != nil { showExport() }
+            if cityGrowth.isActive { cityGrowth.export() }
+            else if cityDraft != nil || context == "metro" || activeExport != nil { showExport() }
             else { chooseDraftWorkflow("export") { [weak self] in self?.showExport() } }
         case "导出网页…": showWebExport()
         case "从城市数据生成 RMG…": presentExport(format: "RMG", exportContext: "metro")
@@ -134,6 +140,7 @@ extension InterfaceController {
         case "区划文字": showTextIconEditor(category: .districtText)
         case "图标": showTextIconEditor(category: .icons)
         case "公共交通图": enterTransit()
+        case "城市生长": cityGrowth.open()
         case "地铁示意图": enterMetro()
         case "返回地图": returnToMap()
         case "随机特写": showRandomSpot()
@@ -268,7 +275,7 @@ extension InterfaceController {
         let languages = metadata["languages"] as? [String] ?? []
         let menu=NSMenu()
         for code in languages { menu.addItem(ActionMenuItem(NativePresentation.languages[code] ?? code) { [weak self] in self?.run { [self] in
-            guard let self=self, self.closeEditors() else{return}
+            guard let self=self, await self.closeEditors() else{return}
             self.metadata=try await self.engine.request("setLanguage",["language":code]);self.viewer.send(["type":"setLanguage","language":code]);try await self.refreshSnapshot();self.applyLanguage();try await self.rmp.setLanguage();if let layer=self.selectedLayer{self.showLayer(layer)}
         } }) }
         menu.popUp(positioning:nil,at:NSPoint(x:100,y:window.contentView!.bounds.height-40),in:window.contentView)
@@ -276,8 +283,12 @@ extension InterfaceController {
     @objc func selectTheme(_ sender:NSButton) {
         guard let key = sender.identifier?.rawValue, key.hasPrefix("theme:"),
               let theme = themes.first(where: { $0.id == String(key.dropFirst(6)) }) else { return }
-        guard closeEditors() else{return}; gallery?.close()
-        update("setTheme",["theme":theme.id])
+        let generation = epoch
+        run { [self] in
+            guard await closeEditors(), generation == epoch else { return }
+            gallery?.close()
+            update("setTheme", ["theme": theme.id])
+        }
     }
     @objc func showPoiStyles(_ sender:NSButton) {
         let menu=NSMenu();let schema=object(object(snapshot["fieldSchema"])["poi.set"])
