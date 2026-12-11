@@ -111,7 +111,7 @@ public sealed partial class MainWindow
             _recentExport = file;
             RecentExportDetails.Text = file is null
                 ? UiLanguage.Text("OpenRecentExport_NoMaps")
-                : string.IsNullOrEmpty(file.Version) ? file.MapFile.Name : $"{file.MapFile.Name} · {file.Version}";
+                : $"{file.MapFile.Name} · {file.Version}";
             OpenRecentExport.Visibility = file is null ? Visibility.Collapsed : Visibility.Visible;
         }
         finally
@@ -121,8 +121,16 @@ public sealed partial class MainWindow
         }
     }
 
-    private Task OpenRecentExportAsync() =>
-        _recentExport is { } export ? OpenPathAsync(export.MapFile.FullName) : Task.CompletedTask;
+    private async Task OpenRecentExportAsync()
+    {
+        if (_recentExport is not { } export || !CanOpenRecentExport) return;
+        if (!File.Exists(export.MapFile.FullName))
+        {
+            await RefreshRecentExportAsync();
+            return;
+        }
+        await OpenPathAsync(export.MapFile.FullName);
+    }
 
     private void RefreshFileRecent()
     {
