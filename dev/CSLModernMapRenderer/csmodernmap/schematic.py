@@ -552,6 +552,7 @@ def _astar(start: Tuple[int, int], goals: Set[Tuple[int, int]],
            allowed_leg_crossings: Optional[Set[Tuple[int, int]]] = None,
            hard_block_cells: Optional[Set[Tuple[int, int]]] = None,
            forbidden_edges: Optional[Set[Tuple[int, int, int, int]]] = None,
+           check=lambda: None,
            ) -> Tuple[List[Tuple[int, int]], int]:
     """八方向网格 A*：start → goals 中任一点。
 
@@ -564,7 +565,7 @@ def _astar(start: Tuple[int, int], goals: Set[Tuple[int, int]],
     返回 (路径格点列, 末段方向)；不可达 / 超限抛 SchematicLayoutError。
 
     current_line_cells/current_line_edges 是当前 Transport 已经确认的
-    几何，只允许从起点进入目标格，不允许本线折返复用。hard_block_cells
+    格点与八方向单位边，只允许从起点进入目标格，不允许本线折返复用。hard_block_cells
     用于把其它站点和当前线路尚未到达的未来站点变成硬障碍；目标格例外。
     """
     bx0, by0, bx1, by1 = bounds
@@ -579,6 +580,8 @@ def _astar(start: Tuple[int, int], goals: Set[Tuple[int, int]],
     best = {(start[0], start[1], sd): 0.0}
     came: Dict[Tuple[int, int, int], Tuple[Tuple[int, int, int], Tuple[int, int]]] = {}
     expanded = 0
+    old_endpoints = {point for a, b, c, d in current_line_edges or ()
+                     for point in ((a, b), (c, d))}
 
     while open_heap:
         f, g, _, x, y, d = heapq.heappop(open_heap)
@@ -598,9 +601,13 @@ def _astar(start: Tuple[int, int], goals: Set[Tuple[int, int]],
             path.reverse()
             return path, d
         expanded += 1
+        if expanded % 256 == 0:
+            check()
         if expanded > _ASTAR_LIMIT:
             raise SchematicLayoutError(
                 f"A* search exceeded limit ({_ASTAR_LIMIT} cells)")
+        if (x, y) != start and (x, y) in old_endpoints:
+            continue
         for nd in range(8):
             dx, dy = _DIRS[nd]
             nx, ny = x + dx, y + dy
@@ -610,9 +617,10 @@ def _astar(start: Tuple[int, int], goals: Set[Tuple[int, int]],
             next_cell = (nx, ny)
             # 当前线路不重复经过自己的格点/边。目标站可以是已布局的
             # 换乘锚点，允许作为终点进入，但不能复用同一条边。
-            if (current_line_cells is not None
-                    and next_cell in current_line_cells
-                    and next_cell not in goals):
+            if next_cell not in goals and (next_cell in old_endpoints
+                    or (current_line_cells is not None and next_cell in current_line_cells)):
+                continue
+            if hard_block_cells is not None and next_cell in hard_block_cells and next_cell not in goals:
                 continue
             step = _SQRT2 if nd in _DIAG else 1.0
             cost = step
@@ -623,35 +631,14 @@ def _astar(start: Tuple[int, int], goals: Set[Tuple[int, int]],
                 continue
             if forbidden_edges is not None and ek in forbidden_edges:
                 continue
-            # 已有本线边的交叉也禁止。允许从当前段起点离开、或进入
-            # 当前目标站时与旧线段共享端点；其余相交均是自交。
-            if current_line_edges:
-                crosses_own_edge = False
-                for old_edge in current_line_edges:
-                    oa = (old_edge[0], old_edge[1])
-                    ob = (old_edge[2], old_edge[3])
-                    if not _segments_intersect((x, y), next_cell, oa, ob):
+            # 除了已检查的端点和重边，单位格边只可能在同一格的两条对角线间相交。
+            if current_line_edges and nd in _DIAG:
+                opposite = _edge_key((x, ny), (nx, y))
+                if opposite in current_line_edges:
+                    old_leg = (current_line_edge_owners or {}).get(opposite)
+                    if (not allowed_leg_crossings or current_leg is None or old_leg is None
+                            or _leg_pair(current_leg, old_leg) not in allowed_leg_crossings):
                         continue
-                    old_leg = ((current_line_edge_owners or {}).get(old_edge))
-                    if (allowed_leg_crossings and current_leg is not None
-                            and old_leg is not None
-                            and _leg_pair(current_leg, old_leg)
-                            in allowed_leg_crossings
-                            and _segments_properly_cross(
-                                (x, y), next_cell, oa, ob)):
-                        continue
-                    shared = { (x, y), next_cell } & {oa, ob}
-                    if ((x, y) == start and (x, y) in shared) \
-                            or (next_cell in goals and next_cell in shared):
-                        continue
-                    crosses_own_edge = True
-                    break
-                if crosses_own_edge:
-                    continue
-            if (hard_block_cells is not None
-                    and next_cell in hard_block_cells
-                    and next_cell not in goals):
-                continue
             occ = edge_use.get(ek)
             bonus = 0.0
             if occ:
@@ -1041,6 +1028,8 @@ def _build_skeleton(waypoints: List[Tuple[int, int]],
                     placed_cells: Set[Tuple[int, int]],
                     edge_use: Dict[Tuple[int, int, int, int],
                                    List[Tuple[int, int]]],
+                    *,
+                    check=lambda: None,
                     ) -> List[Tuple[int, int]]:
     """宏观骨架：按完整有序站点锚点串联 A*。
 
@@ -1049,12 +1038,13 @@ def _build_skeleton(waypoints: List[Tuple[int, int]],
     """
     skel: List[Tuple[int, int]] = []
     for a, b in zip(waypoints, waypoints[1:]):
+        check()
         if a == b:
             continue
         bounds = (min(a[0], b[0]) - 8, min(a[1], b[1]) - 8,
                   max(a[0], b[0]) + 8, max(a[1], b[1]) + 8)
         path, _end_dir = _astar(a, {b}, None, placed_cells,
-                                edge_use, bounds)
+                                edge_use, bounds, check=check)
         skel.extend(path if not skel else path[1:])
     return skel
 
@@ -1125,6 +1115,8 @@ def _route_line_with_constraints(
     corridor: Optional[Dict[Tuple[int, int], int]],
     skel_box: Optional[Tuple[int, int, int, int]],
     allowed_leg_crossings: Optional[Set[Tuple[int, int]]] = None,
+    *,
+    check=lambda: None,
 ) -> Tuple[List[Tuple[int, int]], List[int]]:
     """按整条线路回滚重试的普通线路路由器。
 
@@ -1160,6 +1152,7 @@ def _route_line_with_constraints(
         fail_i: Optional[int] = None
 
         for i in range(1, len(core)):
+            check()
             u, v = core[i - 1], core[i]
             su = work_placed[u]
             goals = {work_placed[v]} if v in work_placed else {grid[v]}
@@ -1190,6 +1183,7 @@ def _route_line_with_constraints(
                     allowed_leg_crossings=allowed_leg_crossings,
                     hard_block_cells=hard_block,
                     forbidden_edges=banned_edges.get(i - 1),
+                    check=check,
                 )
             except SchematicLayoutError as exc:
                 last_error = exc
@@ -1232,6 +1226,7 @@ def _route_line_with_constraints(
                     allowed_leg_crossings=allowed_leg_crossings,
                     hard_block_cells=set(placed_cells),
                     forbidden_edges=banned_edges.get(len(core) - 1),
+                    check=check,
                 )
             except SchematicLayoutError as exc:
                 last_error = exc
@@ -1559,6 +1554,8 @@ def schematic_layout(
     shared_corridor_overrides: Optional[
         List[Tuple[object, object, Tuple[int, ...]]]
     ] = None,
+    *,
+    check=lambda: None,
 ) -> SchematicResult:
     """网格 A* 布局主入口。
 
@@ -1578,6 +1575,7 @@ def schematic_layout(
     rotation：与主图相同的顺时针输出角度。站点在 snap/A* 之前先经
     ``orient_world`` 定向，保证四个角度下示意图与地理底图方位一致。
     """
+    check()
     enabled = {str(value) for value in enabled_types}
     station_grid_overrides = {
         group: (int(cell[0]), int(cell[1]))
@@ -1953,6 +1951,7 @@ def schematic_layout(
     ys = [c[1] for c in all_cells]
 
     for tr, gseq in usable:
+        check()
         if id(tr) in alias:
             continue          # 对向线：主线路由完成后复制（不独立跑 A*）
         input_closed = len(gseq) >= 2 and gseq[0] == gseq[-1]
@@ -2024,7 +2023,7 @@ def schematic_layout(
         corridor: Optional[Dict[Tuple[int, int], int]] = None
         skel_box: Optional[Tuple[int, int, int, int]] = None
         if len(waypoints) >= 2:
-            skel = _build_skeleton(waypoints, placed_cells, edge_use)
+            skel = _build_skeleton(waypoints, placed_cells, edge_use, check=check)
             if skel:
                 corridor = _skeleton_corridor(skel)
                 sxs = [c[0] for c in skel]
@@ -2035,6 +2034,7 @@ def schematic_layout(
         path_full, s_idx = _route_line_with_constraints(
             tr, core, is_loop, grid, placed, placed_cells, edge_use,
             corridor, skel_box, source_crossings,
+            check=check,
         )
         routes[id(tr)] = path_full
         station_idx[id(tr)] = s_idx
@@ -2287,6 +2287,7 @@ def schematic_layout(
             p_idx = [0]
             prev_dir: Optional[int] = None
             for chain_i, (u, v) in enumerate(zip(chain, chain[1:])):
+                check()
                 start = placed[u]
                 goal = placed.get(v, grid[v])
                 # 布局域近距合并可能把支链上的两个逻辑站聚到同一视觉
@@ -2323,6 +2324,7 @@ def schematic_layout(
                         current_line_cells=line_cells,
                         current_line_edges=line_edges,
                         hard_block_cells=hard_block,
+                        check=check,
                         )
                     raw_segment = list(segment)
                     # 未来分支站点可能尚未放置；简化时仍须像寻路阶段一样保留其占位。
