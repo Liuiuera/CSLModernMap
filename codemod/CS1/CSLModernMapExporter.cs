@@ -250,6 +250,7 @@ namespace CSLModernMap.Exporter
                         xn.Position = ToXML(node.m_position);
                         xn.UnderGround = HasFlag((int)node.m_flags, FLAG_UNDERGROUND);
                         xn.OnGround = HasFlag((int)node.m_flags, FLAG_ON_GROUND);
+                        xn.Outside = (node.m_flags & NetNode.Flags.Outside) != 0;
                         NetInfo info = node.Info;
                         if (info == null) xml.Information.Add("Node " + i + " service omitted: network prefab missing; position and connectivity retained.");
                         else xn.SubService = info.GetSubService().ToString();
@@ -298,7 +299,7 @@ namespace CSLModernMap.Exporter
                     xs.Id = i;
                     xs.BuildIndex = seg.m_buildIndex;
                     xs.GrowthInitial = (seg.m_flags & NetSegment.Flags.Original) != 0 ||
-                        ((nodes[seg.m_startNode].m_flags | nodes[seg.m_endNode].m_flags) & NetNode.Flags.Outside) != 0;
+                        startNode.Outside || endNode.Outside;
                     xs.StartNodeId = seg.m_startNode;
                     xs.EndNodeId = seg.m_endNode;
                     xs.Name = info.name;
