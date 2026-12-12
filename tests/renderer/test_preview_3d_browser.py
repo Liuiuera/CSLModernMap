@@ -276,7 +276,7 @@ def test_cropped_offline_3d_zoom(navigation_page, navigation_bundle, tmp_path):
     toggle.click()
     settle_camera(page, 52)
     for zoom in (19, 20, 21):
-        page.evaluate('({center,zoom})=>__testMap.jumpTo({center,zoom,pitch:52})',
+        page.evaluate('({center,zoom})=>void __testMap.jumpTo({center,zoom,pitch:52})',
                       {'center': world_to_geo(65, 0), 'zoom': zoom})
         page.wait_for_function('()=>__testMap.loaded() && !__testMap.isMoving()')
         assert camera(page)['pitch'] == pytest.approx(52)
@@ -329,7 +329,7 @@ def test_camera_buttons_animate_without_snapping_and_allow_interrupts(navigation
     assert not page.evaluate('__testMap.isMoving()')
     page.clock.run_for(500)
     assert camera(page) == stopped
-    page.evaluate('__testMap.jumpTo({center:[.0005,.0007],zoom:17,pitch:45,bearing:25})')
+    page.evaluate('void __testMap.jumpTo({center:[.0005,.0007],zoom:17,pitch:45,bearing:25})')
     click(fit)
     assert camera(page)['pitch'] == pytest.approx(45)
     page.clock.run_for(160)

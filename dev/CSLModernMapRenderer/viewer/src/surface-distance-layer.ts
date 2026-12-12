@@ -3,6 +3,7 @@ import { i18n } from './i18n';
 import maplibregl, {
   type CustomLayerInterface,
   type CustomRenderMethodInput,
+  type CustomTerrainRenderInput,
   type Map as MapLibreMap,
 } from 'maplibre-gl';
 
@@ -58,10 +59,19 @@ export function rgb(value: string): [number, number, number] {
   ];
 }
 
+// 自定义地表与相邻的矢量层一起绘入地形瓦片。瓦片西南角为 (-1,-1)，东北角为 (1,1)。
+export function terrainTileMatrix({tileID}: CustomTerrainRenderInput, origin = 0): Float32Array {
+  const {x, y, z} = tileID.canonical;
+  const n = 2**z;
+  return new Float32Array([2*n, 0, 0, 0, 0, -2*n, 0, 0, 0, 0, 1, 0,
+    2*((origin-(tileID.wrap ?? 0))*n-x)-1, 1-2*(origin*n-y), 0, 1]);
+}
+
 /* MapLibre 自定义图层使用与 CPU 相同的有符号距离平滑规则。 */
 export class SurfaceDistanceLayer implements CustomLayerInterface {
   readonly type = 'custom' as const;
   readonly renderingMode = '2d' as const;
+  terrainTileRevision = 0;
   private map?: MapLibreMap;
   private glProgram?: WebGLProgram;
   private buffer?: WebGLBuffer;
@@ -87,10 +97,13 @@ export class SurfaceDistanceLayer implements CustomLayerInterface {
   }
 
   updatePaint(paint: Partial<SurfacePaint>): void {
+    this.terrainTileRevision++;
     this.paint = {...this.paint, ...paint}; this.map?.triggerRepaint();
   }
 
   setFade(value: number): void {
+    if (value === this.fade) return;
+    this.terrainTileRevision++;
     this.fade = Math.max(0, Math.min(1, value)); this.map?.triggerRepaint();
   }
 
@@ -160,6 +173,14 @@ export class SurfaceDistanceLayer implements CustomLayerInterface {
 
   render(gl: WebGLRenderingContext | WebGL2RenderingContext,
          options: CustomRenderMethodInput): void {
+    this.draw(gl, options.defaultProjectionData.mainMatrix as Float32Array);
+  }
+
+  renderToTerrainTile(gl: WebGL2RenderingContext, options: CustomTerrainRenderInput): void {
+    this.draw(gl, terrainTileMatrix(options));
+  }
+
+  private draw(gl: WebGLRenderingContext | WebGL2RenderingContext, matrix: Float32Array): void {
     if (!this.glProgram || !this.buffer || !this.texture) return;
     // 二维地表按绘制顺序合成；显式图形状态避免 WebView2 残留深度或裁剪状态抑制整屏矩形。
     gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); gl.enable(gl.BLEND);
@@ -171,8 +192,7 @@ export class SurfaceDistanceLayer implements CustomLayerInterface {
     gl.enableVertexAttribArray(position); gl.enableVertexAttribArray(uv);
     gl.vertexAttribPointer(position, 2, gl.FLOAT, false, 16, 0);
     gl.vertexAttribPointer(uv, 2, gl.FLOAT, false, 16, 8);
-    gl.uniformMatrix4fv(gl.getUniformLocation(this.glProgram, 'u_matrix'), false,
-      options.defaultProjectionData.mainMatrix as Float32Array);
+    gl.uniformMatrix4fv(gl.getUniformLocation(this.glProgram, 'u_matrix'), false, matrix);
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.texture);
     gl.uniform1i(gl.getUniformLocation(this.glProgram, 'u_field'), 0);
     gl.uniform3fv(gl.getUniformLocation(this.glProgram, 'u_color'), rgb(this.paint.color));
