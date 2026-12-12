@@ -161,15 +161,21 @@ def build_transit_jobs(
 def build_artwork_job(kind: str, bounds, *, long_edge: int = 4096,
                       rotation: int = 0, element_scale: float = 1.0) -> RenderJob:
     """建立与观察窗口无关的二维作品作业。"""
-    from .export_region import normalize_bounds, output_dimensions, output_rotation
-    from .renderer import _build_transform
+    from .export_region import dimensions_from_spans, normalize_bounds, oriented_spans, output_rotation
 
     if kind not in {"normal", "transit"}:
         raise ValueError("Artwork requires a normal or transit map")
     region = normalize_bounds(bounds)
     rotation = output_rotation(rotation)
-    width, height = output_dimensions(region, long_edge, rotation)
-    zoom = _build_transform(width, height, region, rotation).zoom
+    spans = oriented_spans(region, rotation)
+    return artwork_from_canvas(kind, region, rotation, element_scale, dimensions_from_spans(spans, long_edge), spans)
+
+
+def artwork_from_canvas(kind, region, rotation, element_scale, size, spans=None):
+    """复用出图快照的已解析选区和取整尺寸。"""
+    from .export_region import canvas_scale, oriented_spans
+    width, height = size
+    _, zoom = canvas_scale(width, height, spans or oriented_spans(region, rotation))
     return build_render_job(kind, width=width, height=height, zoom=zoom, detail_mode="detailed",
                             element_scale=element_scale,
                             derive_params={"world_bounds": list(region), "rotation": rotation})

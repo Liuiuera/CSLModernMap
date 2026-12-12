@@ -301,20 +301,11 @@ public sealed partial class MainWindow
             if (!state.GetProperty("active").GetBoolean()) return;
             draftState = state;
         }
-        var profileTarget = context == "transit" ? "transit_png" : context == "metro" ? null : "normal_png";
-        var profile = profileTarget is null
-            ? await _engine.RequestAsync("getExportProfile", new { context })
-            : await _engine.RequestAsync("getExportProfile", new { context, profileTarget, growthStage });
+        var profile = await _engine.RequestAsync("getExportProfile", new { context, growthStage });
         if (_closing || _allowMainClose || generation != _documentGeneration || _context != expectedContext ||
             (fromDraft && (!_cityArtwork || editor != _artworkEditor))) return;
-        if (context == "metro" && !rmp)
-        {
-            var sourceExport = JsonNode.Parse(profile.GetRawText())!.AsObject();
-            sourceExport["formats"] = new JsonArray("RMG");
-            profile = JsonSerializer.SerializeToElement(sourceExport);
-        }
         var window = _exportWindow = new ExportWindow(_engine, profile, regionOverride, format,
-            owner: this, appearancePalettes: _appearancePalettes,
+            owner: this,
             rotationChanged: async () =>
             {
                 await RefreshSnapshotAsync();

@@ -23,17 +23,18 @@ _keys_by_lang: dict[str, frozenset[str]] = {}
 def _load() -> None:
     if _translations:
         return
-    from ._paths import resource_dir
-
     directory = resource_dir("resources") / "i18n"
     manifest = json.loads((directory / "catalogs.json").read_text(encoding="utf-8"))
+    # 两个读图线程可同时首次访问翻译。回退链构建完毕后才能发布目录。
+    catalogs = {}
     for language in AVAILABLE_LANGS:
         with (directory / language / "LC_MESSAGES/cslmodernmap.mo").open("rb") as stream:
-            _translations[language] = gettext.GNUTranslations(stream)
-        _keys_by_lang[language] = frozenset(manifest[language])
-    for language in AVAILABLE_LANGS:
+            catalogs[language] = gettext.GNUTranslations(stream)
+    for language, catalog in catalogs.items():
         if language != DEFAULT_LANG:
-            _translations[language].add_fallback(_translations[DEFAULT_LANG])
+            catalog.add_fallback(catalogs[DEFAULT_LANG])
+    _keys_by_lang.update({lang: frozenset(manifest[lang]) for lang in AVAILABLE_LANGS})
+    _translations.update(catalogs)
 
 
 def normalize_lang(language: str | None) -> str | None:
@@ -117,16 +118,8 @@ def _system_locale_lang() -> str | None:
     return normalize_lang(os.environ.get("LANGUAGE", "").split(":")[0] or locale.getlocale()[0])
 
 
-def detect_lang(cli_lang: str | None = None, settings_dir=None) -> str:
-    """CLI choice > application preference > game environment > legacy choice > system.
-
-    ``settings_dir`` 供 GUIR 的按存档目录设置文件使用；省略时保持原有
-    writable-dir 行为。
-
-    调用方（main.py / guir.app）在启动时执行 set_lang(detect_lang(...))。
-    """
-    if cli_lang:
-        return normalize_lang(cli_lang) or DEFAULT_LANG
+def detect_lang(settings_dir=None) -> str:
+    """依次读取应用偏好、游戏环境、旧版设置和系统语言。"""
     from ._paths import application_settings_dir
     from .settings_store import load_settings
 

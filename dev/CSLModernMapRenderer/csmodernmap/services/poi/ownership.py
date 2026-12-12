@@ -12,22 +12,16 @@ POI_GROUPS = ("transit", "facility", "ordinary", "area")
 
 def poi_group_for(poi) -> str:
     """返回候选对象的稳定语义分组；只有实际站点记录属于交通分组，设施归属由身份图确定。"""
-    source = getattr(getattr(poi, "source", None), "kind", "")
-    if str(getattr(poi, "semantic_level", "")).upper() == "AREA":
+    semantic_level = str(getattr(poi, "semantic_level", "")).upper()
+    if semantic_level == "AREA":
         return "area"
-    if str(source).casefold() == "stop":
+    source = str(getattr(getattr(poi, "source", None), "kind", "")).casefold()
+    if source == "stop":
         return "transit"
-
-    semantic_level = str(getattr(poi, "semantic_level", "") or "").upper()
-    group_id = str(getattr(poi, "group_id", "") or "")
-    parent_id = str(getattr(poi, "parent_poi_id", "") or "")
     if (semantic_level == "FACILITY"
-            or group_id.startswith("facility:")
-            or parent_id.startswith("facility:")):
-        return "facility"
-
-    kind = str(getattr(poi, "kind", "") or "").casefold()
-    if kind == "airport" and str(source).casefold() in {"building", "park"}:
+            or str(getattr(poi, "group_id", "")).startswith("facility:")
+            or str(getattr(poi, "parent_poi_id", "")).startswith("facility:")
+            or source in {"building", "park"} and str(getattr(poi, "kind", "")).casefold() == "airport"):
         return "facility"
     return "ordinary"
 
@@ -37,11 +31,9 @@ def sublayer_for(poi) -> str:
     return "transit" if poi_visibility_group_for(poi) == "transit" else "building"
 
 
-def poi_visibility_group_for(poi) -> str:
+def poi_visibility_group_for(poi, group=None) -> str:
     """按显示图标类别分类，独立于实体合并和归属分组。"""
-    if poi_group_for(poi) == "area":
-        return "area"
-    kind = str(getattr(poi, "kind", "") or "").casefold()
-    if kind in TRANSIT_POI_KINDS or poi_group_for(poi) == "transit":
-        return "transit"
-    return poi_group_for(poi)
+    group = group or poi_group_for(poi)
+    if group in {"area", "transit"}:
+        return group
+    return "transit" if str(getattr(poi, "kind", "")).casefold() in TRANSIT_POI_KINDS else group

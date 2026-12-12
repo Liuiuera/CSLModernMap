@@ -112,7 +112,7 @@ def _pixel_inverse(value, axis, scale, offset):
 
 def project_native_water(water, layout, bounds):
     """单调坐标轴在每个网格矩形内仿射映射，不产生翻折。"""
-    from .schematic import orient_world
+    from .schematic_types import orient_world
     if water.is_empty:
         return water
     spacing = layout.spacing_m
@@ -494,8 +494,8 @@ def generalize_water(water, layout, bounds, *, line_width_pixels=None, water_smo
 def layout_and_water(mapdata, lines, stations, enabled, *, session=None, water=None,
                      line_width_pixels=None, water_smoothing=0, **options):
     """先完成无水域布局；美化失败保留合法水面，没有可用投影才隐藏水面。"""
-    from .schematic import schematic_layout_with_fallback
-    layout = schematic_layout_with_fallback(mapdata, lines, stations, enabled, **options)
+    from .schematic import schematic_layout
+    layout = schematic_layout(mapdata, lines, stations, enabled, **options)
     if not stations or not lines:
         return layout, None, {"status": "not_applicable", "displayed": False}
     try:

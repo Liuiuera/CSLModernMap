@@ -504,8 +504,6 @@ public sealed partial class MainWindow : Window
         RefreshMapOverview();
         ApplyPendingSettingsSnapshot();
         await RefreshBuildingCatalogAsync();
-        if ((previewInstance is null || IsCurrentPreview(previewInstance.Value)) && _exportWindow is { } export)
-            await export.RefreshSharedSnapshotAsync();
     }
 
     private void SetDocumentEnabled(bool enabled)
@@ -1011,9 +1009,8 @@ public sealed partial class MainWindow : Window
                 payload.GetProperty("documentEpoch").GetInt32() == pending.Epoch &&
                 payload.TryGetProperty("operationId", out var failedId) && failedId.ValueKind == JsonValueKind.Number &&
                 failedId.GetInt64() == pending.Id)) return;
-            _cityArtworkUpdating = false; ApplyMapTaskState();
-            if (_cityArtworkOperation?.Kind == "initial") _ = RunAsync(LeaveCityArtworkAsync);
-            SetError(payload.GetProperty("message").GetString()!); return;
+            HandleCityArtworkFailure(payload);
+            return;
         }
         if (name is "artworkExported" or "artworkExportFailed")
         {
@@ -1200,9 +1197,7 @@ public sealed partial class MainWindow : Window
             if (name == "artworkFailed")
             {
                 if (!MatchesCityArtwork(frame)) return;
-                _cityArtworkUpdating = false; ApplyMapTaskState();
-                if (_cityArtworkOperation?.Kind == "initial") _ = RunViewerAsync(LeaveCityArtworkAsync);
-                SetError(frame.GetProperty("message").GetString()!);
+                HandleCityArtworkFailure(frame, instance);
                 return;
             }
             if (name == "artworkPresented")

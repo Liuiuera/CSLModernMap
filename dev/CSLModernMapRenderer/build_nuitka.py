@@ -70,7 +70,7 @@ def _build_command(mode: str, console: bool = False,
         f"--file-description=CSLModernMap Engine {_version()}+{BUILD_TIMESTAMP}",
         "--remove-output",
         f"--report={REPORT_ROOT / (mode + '-compilation.xml')}",
-        # main.py 通过延迟导入和 CLI 子命令访问这些模块，显式收集避免漏包。
+        # 显式收集引擎延迟加载的模块。
         "--include-package=csmodernmap",
         "--include-package=shapely",
         "--nofollow-import-to=shapely.tests,shapely.conftest,shapely.testing,numpy.testing,numpy.f2py",

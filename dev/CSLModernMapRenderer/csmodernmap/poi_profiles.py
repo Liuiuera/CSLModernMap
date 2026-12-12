@@ -91,42 +91,61 @@ def _valid_number(value, *, low, high):
     return number if math.isfinite(number) and low <= number <= high else None
 
 
-def normalize_poi_profile(profile: Mapping[str, Any] | None,
-                          target: str) -> dict[str, Any]:
-    result = default_poi_profile(target)
-    raw = profile if isinstance(profile, Mapping) else {}
-    for key, default in result.items():
-        value = raw.get(key)
-        if isinstance(default, bool):
-            if isinstance(value, bool):
-                result[key] = value
-        elif key == "density_tier" and value in DENSITY_TIERS:
-            result[key] = value
-        elif key == "children_min_zoom":
-            number = _valid_number(value, low=0, high=2)
-            if number is not None:
-                result[key] = number
-    for section in ("groups", "distance_filters"):
-        groups = raw.get(section)
-        if not isinstance(groups, Mapping) or section not in result:
-            continue
-        for group, defaults in result[section].items():
-            data = groups.get(group)
-            if not isinstance(data, Mapping):
+def _field_value(key, value, default):
+    if isinstance(default, bool):
+        return value if isinstance(value, bool) else None
+    if key == "density_tier":
+        return value if value in DENSITY_TIERS else None
+    return _valid_number(value, low=0, high=2 if key == "children_min_zoom" else 500)
+
+
+def patch_poi_profile(profile, changes):
+    """只在独立的编辑副本上处理提交的叶字段。"""
+    if not isinstance(changes, dict):
+        raise PoiProfileValidationError("Expected POI changes")
+    for path, value in changes.items():
+        *parents, key = path.split(".")
+        node = profile
+        for part in parents:
+            node = node.get(part)
+            if not isinstance(node, dict):
+                raise PoiProfileValidationError(f"Unknown POI field: {path}")
+        if key not in node or isinstance(node[key], dict):
+            raise PoiProfileValidationError(f"Unknown POI field: {path}")
+        result = _field_value(key, value, node[key])
+        if result is None:
+            raise PoiProfileValidationError(f"Invalid POI field: {path}")
+        node[key] = result
+    return profile
+
+
+def normalize_poi_profile(profile: Mapping[str, Any] | None, target: str, *,
+                          recovered=None, path="") -> dict[str, Any]:
+    """载入时填充缺失字段，并将异常值留在恢复记录中。"""
+    def fill(source, result, prefix):
+        if not isinstance(source, Mapping):
+            if recovered is not None:
+                recovered[prefix] = deepcopy(source)
+            return
+        for key, default in result.items():
+            if key not in source:
                 continue
-            for key in defaults:
-                value = data.get(key)
-                if key == "distance_m":
-                    number = _valid_number(value, low=0, high=500)
-                    if number is not None:
-                        defaults[key] = number
-                elif isinstance(value, bool):
-                    defaults[key] = value
+            if isinstance(default, dict):
+                fill(source[key], default, f"{prefix}.{key}")
+                continue
+            value = _field_value(key, source[key], default)
+            if value is not None:
+                result[key] = value
+            elif recovered is not None:
+                recovered[f"{prefix}.{key}"] = deepcopy(source[key])
+
+    result = default_poi_profile(target)
+    fill(profile, result, path)
     return result
 
 
 def overlay_profile(base, overrides):
-    result = deepcopy(base)
+    result = dict(base)
     if isinstance(overrides, Mapping):
         for key, value in overrides.items():
             if isinstance(result.get(key), dict) and isinstance(value, Mapping):
@@ -153,39 +172,22 @@ def _flat_profile(values):
     return {key: value for key, value in profile.items() if value is not None}
 
 
-def _recover_profile(raw, target, path, recovered):
-    result = normalize_poi_profile(raw, target)
-    if not isinstance(raw, Mapping):
-        recovered[path] = deepcopy(raw)
-        return result
-
-    def inspect(source, defaults, prefix):
-        for key, default in defaults.items():
-            if key not in source:
-                continue
-            value, field = source[key], prefix + "." + key
-            if isinstance(default, Mapping):
-                if isinstance(value, Mapping):
-                    inspect(value, default, field)
-                else:
-                    recovered[field] = deepcopy(value)
-            elif isinstance(default, bool):
-                if not isinstance(value, bool):
-                    recovered[field] = deepcopy(value)
-            elif isinstance(default, (int, float)):
-                if _valid_number(value, low=0, high=2 if key == "children_min_zoom" else 500) is None:
-                    recovered[field] = deepcopy(value)
-            elif key == "density_tier" and value not in DENSITY_TIERS:
-                recovered[field] = deepcopy(value)
-
-    inspect(raw, result, path)
-    return overlay_profile(raw, result)
-
-
 def normalize_poi_profiles(settings_values: Mapping[str, Any] | None, *,
-                           recovered: dict[str, Any] | None = None) -> dict[str, Any]:
+                           recovered: dict[str, Any] | None = None, runtime=None) -> dict[str, Any]:
+    """加载四份配置。扩展字段留在存档，编辑和渲染只使用已知字段。"""
     recovered = {} if recovered is None else recovered
-    values = deepcopy(dict(settings_values or {}))
+    values = dict(settings_values or {})
+
+    def recover(source, side, view):
+        clean = normalize_poi_profile(source, policy_target(side, view),
+            recovered=recovered, path=f"{PROFILE_SETTING_KEY}.{side}.{view}")
+        if runtime is not None:
+            runtime[side][view] = clean
+        if not isinstance(source, Mapping) or source == clean:
+            return clean
+        saved = overlay_profile(source, clean)
+        return clean if saved == clean else saved
+
     raw = values.get(PROFILE_SETTING_KEY, {})
     if not isinstance(raw, Mapping):
         recovered[PROFILE_SETTING_KEY] = deepcopy(raw)
@@ -197,18 +199,18 @@ def normalize_poi_profiles(settings_values: Mapping[str, Any] | None, *,
     if version > PROFILE_SCHEMA_VERSION:
         raise PoiProfileVersionError(f"POI profile schema version {version} is newer than supported version {PROFILE_SCHEMA_VERSION}")
     if version == PROFILE_SCHEMA_VERSION:
-        result = overlay_profile(default_poi_profiles(), raw)
+        result = dict(raw)
         result["schema_version"] = PROFILE_SCHEMA_VERSION
         for side in ("preview", "png"):
-            if not isinstance(result[side], Mapping):
-                recovered[f"{PROFILE_SETTING_KEY}.{side}"] = deepcopy(result[side])
-                result[side] = default_poi_profiles()[side]
+            entries = raw.get(side, {})
+            if not isinstance(entries, Mapping):
+                recovered[f"{PROFILE_SETTING_KEY}.{side}"] = deepcopy(entries)
+                entries = {}
+            result[side] = dict(entries)
             for view in PROFILE_VIEWS:
-                entry = result[side][view]
-                result[side][view] = _recover_profile(entry, policy_target(side, view),
-                    f"{PROFILE_SETTING_KEY}.{side}.{view}", recovered)
+                result[side][view] = recover(entries.get(view, {}), side, view)
     else:
-        result = default_poi_profiles()
+        result = {"schema_version": PROFILE_SCHEMA_VERSION, "preview": {}, "png": {}}
         retired = {"schema_version", "preview", "normal", "transit", "metro", "normal_png", "transit_png", "migration"}
         result.update({key: deepcopy(value) for key, value in raw.items() if key not in retired and key not in result})
         legacy = raw
@@ -221,10 +223,10 @@ def normalize_poi_profiles(settings_values: Mapping[str, Any] | None, *,
         seed = _flat_profile(values)
         for side in ("preview", "png"):
             for view in PROFILE_VIEWS:
-                target = policy_target(side, view)
-                historical = legacy.get("preview" if side == "preview" else target, {})
+                legacy_target = "preview" if side == "preview" else policy_target(side, view)
+                historical = legacy.get(legacy_target, {})
                 if not isinstance(historical, Mapping):
-                    recovered[f"{PROFILE_SETTING_KEY}.legacy.{target}"] = deepcopy(historical)
+                    recovered[f"{PROFILE_SETTING_KEY}.legacy.{policy_target(side, view)}"] = deepcopy(historical)
                     historical = {}
                 source = overlay_profile(seed, historical)
                 if version >= 2:
@@ -233,8 +235,7 @@ def normalize_poi_profiles(settings_values: Mapping[str, Any] | None, *,
                     if "png_internal_buildings" not in source and "facility_children_enabled" in source:
                         source["png_internal_buildings"] = source["facility_children_enabled"]
                     source["distance_filters"] = historical.get("groups", {})
-                migrated = _recover_profile(source, target, f"{PROFILE_SETTING_KEY}.{side}.{view}", recovered)
-                result[side][view] = overlay_profile(result[side][view], migrated)
+                result[side][view] = recover(source, side, view)
         flat = {k: deepcopy(v) for k, v in values.items() if k == "guir_poi_density"
                 or k.endswith("_var") and ("merge" in k or "facility" in k)}
         if raw or flat:
@@ -249,37 +250,15 @@ def normalize_poi_profiles(settings_values: Mapping[str, Any] | None, *,
 
 
 def validate_poi_profile(profile: Mapping[str, Any], target: str) -> dict[str, Any]:
-    if not isinstance(profile, Mapping):
-        raise PoiProfileValidationError("成图设置必须是对象")
-    defaults = default_poi_profile(target)
-    for key, default in defaults.items():
-        if isinstance(default, bool) and key in profile and not isinstance(profile[key], bool):
-            raise PoiProfileValidationError(f"{key} 必须是布尔值")
-    groups = profile.get("groups", {})
-    if not isinstance(groups, Mapping):
-        raise PoiProfileValidationError("成图设置的 groups 必须是对象")
-    for group in POI_GROUPS:
-        raw = groups.get(group, {})
-        if not isinstance(raw, Mapping):
-            raise PoiProfileValidationError(f"{group} 设置必须是对象")
-        if "merge_enabled" in raw and not isinstance(raw["merge_enabled"], bool):
-            raise PoiProfileValidationError(f"{group}.merge_enabled 必须是布尔值")
-        if "distance_m" in raw and _valid_number(raw["distance_m"], low=0, high=500) is None:
+    """旧编辑器提交整份配置时，一次读取同时完成字段转换。"""
+    invalid = {}
+    result = normalize_poi_profile(profile, target, recovered=invalid)
+    if invalid:
+        field = next(iter(invalid))
+        if field.endswith(".distance_m"):
             raise PoiProfileValidationError("合并距离必须为 0–500 米")
-    if "distance_filters" in profile:
-        filters = profile["distance_filters"]
-        if not isinstance(filters, Mapping) or not set(filters) <= set(defaults.get("distance_filters", {})):
-            raise PoiProfileValidationError("Invalid PNG distance filters")
-        for group in filters.values():
-            if (not isinstance(group, Mapping)
-                    or not isinstance(group.get("distance_filter_enabled", False), bool)
-                    or _valid_number(group.get("distance_m", 150), low=0, high=500) is None):
-                raise PoiProfileValidationError("Invalid PNG distance filter")
-    if "children_min_zoom" in profile and _valid_number(profile["children_min_zoom"], low=0, high=2) is None:
-        raise PoiProfileValidationError("设施子项最小缩放必须为 0–2")
-    if "density_tier" in profile and profile["density_tier"] not in DENSITY_TIERS:
-        raise PoiProfileValidationError("未知的密度档位")
-    return normalize_poi_profile(profile, target)
+        raise PoiProfileValidationError(f"Invalid POI profile field: {field.lstrip('.')}")
+    return result
 
 
 def default_poi_visibility() -> dict[str, dict[str, bool]]:
@@ -295,17 +274,13 @@ def normalize_poi_visibility_snapshot(
     """校验共享的只读图标与名称可见性快照，不将其写入各输出目标配置。"""
     if not isinstance(raw, Mapping):
         raise ValueError("地点可见性快照必须是对象")
-    defaults = default_poi_visibility()
-    result: dict[str, dict[str, bool]] = {}
-    for channel in ("icons", "names"):
-        channel_values = raw.get(channel, defaults[channel])
-        if not isinstance(channel_values, Mapping):
+    result = default_poi_visibility()
+    for channel, groups in result.items():
+        supplied = raw.get(channel, {})
+        if not isinstance(supplied, Mapping):
             raise ValueError(f"地点可见性快照缺少 {channel} 对象")
-        result[channel] = {}
-        for group in POI_GROUPS:
-            value = channel_values.get(group, defaults[channel][group])
-            if not isinstance(value, bool):
-                raise ValueError(
-                    f"地点可见性快照 {channel}.{group} 必须是布尔值")
-            result[channel][group] = value
+        for group in groups.keys() & supplied.keys():
+            if not isinstance(supplied[group], bool):
+                raise ValueError(f"地点可见性快照 {channel}.{group} 必须是布尔值")
+            groups[group] = supplied[group]
     return result

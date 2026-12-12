@@ -165,17 +165,9 @@ Could not open webpage: </value>
     <value>Fit automatically</value>
     <comment>ExportWindow.Preview.cs:225</comment>
   </data>
-  <data name="ExportWindow_Preview_BuildStatePane_2584921CF7" xml:space="preserve">
-    <value>Export contents</value>
-    <comment>ExportWindow.Preview.cs:280</comment>
-  </data>
   <data name="ExportWindow_Preview_BuildStatePane_6FB4C5C8E4" xml:space="preserve">
     <value>Range reference</value>
     <comment>ExportWindow.Preview.cs:273</comment>
-  </data>
-  <data name="ExportWindow_Preview_BuildStatePane_A41EB6B5A2" xml:space="preserve">
-    <value>View all contents</value>
-    <comment>ExportWindow.Preview.cs:285</comment>
   </data>
   <data name="ExportWindow_Preview_FormatDescription_95E163193C" xml:space="preserve">
     <value>Web page · interactive, zoomable map</value>
@@ -200,78 +192,6 @@ Could not open webpage: </value>
   <data name="ExportWindow_Preview_InitializeResults_0A07FEF6ED" xml:space="preserve">
     <value>Retry export</value>
     <comment>ExportWindow.Preview.cs:375</comment>
-  </data>
-  <data name="ExportWindow_Preview_InitializeResults_1559A0A78F" xml:space="preserve">
-    <value>Invalidated</value>
-    <comment>ExportWindow.Preview.cs:372</comment>
-  </data>
-  <data name="ExportWindow_Preview_InitializeResults_28384D7AFD" xml:space="preserve">
-    <value>Failed</value>
-    <comment>ExportWindow.Preview.cs:372</comment>
-  </data>
-  <data name="ExportWindow_Preview_InitializeResults_3E6886D17A" xml:space="preserve">
-    <value>Export complete</value>
-    <comment>ExportWindow.Preview.cs:373</comment>
-  </data>
-  <data name="ExportWindow_Preview_InitializeResults_402590868F" xml:space="preserve">
-    <value>Unavailable</value>
-    <comment>ExportWindow.Preview.cs:372</comment>
-  </data>
-  <data name="ExportWindow_Preview_InitializeResults_60120FF05F" xml:space="preserve">
-    <value>Enter a value</value>
-    <comment>ExportWindow.Preview.cs:372</comment>
-  </data>
-  <data name="ExportWindow_Preview_InitializeResults_B7D961B0C1" xml:space="preserve">
-    <value>No match</value>
-    <comment>ExportWindow.Preview.cs:372</comment>
-  </data>
-  <data name="ExportWindow_Preview_InitializeResults_F9D19345A0" xml:space="preserve">
-    <value>Cancel</value>
-    <comment>ExportWindow.Preview.cs:372</comment>
-  </data>
-  <data name="ExportWindow_Preview_InitializeResults_FA7DE3D933" xml:space="preserve">
-    <value>Project export complete</value>
-    <comment>ExportWindow.Preview.cs:373</comment>
-  </data>
-  <data name="ExportWindow_Preview_LayerPresentation_2035432E8A" xml:space="preserve">
-    <value>Route names</value>
-    <comment>ExportWindow.Preview.cs:101</comment>
-  </data>
-  <data name="ExportWindow_Preview_LayerPresentation_223B24B821" xml:space="preserve">
-    <value>Lines</value>
-    <comment>ExportWindow.Preview.cs:98</comment>
-  </data>
-  <data name="ExportWindow_Preview_LayerPresentation_22CD02F940" xml:space="preserve">
-    <value>Facility places</value>
-    <comment>ExportWindow.Preview.cs:102</comment>
-  </data>
-  <data name="ExportWindow_Preview_LayerPresentation_4AA668A329" xml:space="preserve">
-    <value>Facility names</value>
-    <comment>ExportWindow.Preview.cs:100</comment>
-  </data>
-  <data name="ExportWindow_Preview_LayerPresentation_4C2772DFEA" xml:space="preserve">
-    <value>Transit icons</value>
-    <comment>ExportWindow.Preview.cs:102</comment>
-  </data>
-  <data name="ExportWindow_Preview_LayerPresentation_53E88DD68F" xml:space="preserve">
-    <value>Station circles</value>
-    <comment>ExportWindow.Preview.cs:99</comment>
-  </data>
-  <data name="ExportWindow_Preview_LayerPresentation_784E7FAA7F" xml:space="preserve">
-    <value>Water base map</value>
-    <comment>ExportWindow.Preview.cs:104</comment>
-  </data>
-  <data name="ExportWindow_Preview_LayerPresentation_A3883FE83C" xml:space="preserve">
-    <value>District base map</value>
-    <comment>ExportWindow.Preview.cs:106</comment>
-  </data>
-  <data name="ExportWindow_Preview_LayerPresentation_BB06598E0D" xml:space="preserve">
-    <value>Road base map</value>
-    <comment>ExportWindow.Preview.cs:105</comment>
-  </data>
-  <data name="ExportWindow_Preview_LayerPresentation_CF2382056B" xml:space="preserve">
-    <value>Station name placement</value>
-    <comment>ExportWindow.Preview.cs:100</comment>
   </data>
   <data name="ExportWindow_Preview_LoadRangeOverviewAsync_0109D8D4CE" xml:space="preserve">
     <value>Could not load export area preview: </value>
@@ -321,64 +241,8 @@ Could not open webpage: </value>
     <value>Cancel task</value>
     <comment>ExportWindow.cs:771</comment>
   </data>
-  <data name="ExportWindow_RefreshSnapshotSummary_0A6C1B2384" xml:space="preserve">
-    <value>Follow icons</value>
-    <comment>ExportWindow.cs:507</comment>
-  </data>
-  <data name="ExportWindow_RefreshSnapshotSummary_145219E726" xml:space="preserve">
-    <value>Hidden</value>
-    <comment>ExportWindow.cs:501; ExportWindow.cs:506; ExportWindow.cs:526; ExportWindow.cs:527</comment>
-  </data>
-  <data name="ExportWindow_RefreshSnapshotSummary_223B24B821" xml:space="preserve">
-    <value>Lines</value>
-    <comment>ExportWindow.cs:540; ExportWindow.cs:541</comment>
-  </data>
   <data name="ExportWindow_RefreshSnapshotSummary_22CD02F940" xml:space="preserve">
     <value>Facility places</value>
-    <comment>ExportWindow.cs:521</comment>
-  </data>
-  <data name="ExportWindow_RefreshSnapshotSummary_3E1BD838DD" xml:space="preserve">
-    <value>Uses main window settings. Edit layers and routes in the main window.</value>
-    <comment>ExportWindow.cs:487</comment>
-  </data>
-  <data name="ExportWindow_RefreshSnapshotSummary_484D556139" xml:space="preserve">
-    <value>None</value>
-    <comment>ExportWindow.cs:513</comment>
-  </data>
-  <data name="ExportWindow_RefreshSnapshotSummary_4E1449E7D5" xml:space="preserve">
-    <value>Visible</value>
-    <comment>ExportWindow.cs:501; ExportWindow.cs:506; ExportWindow.cs:526; ExportWindow.cs:527</comment>
-  </data>
-  <data name="ExportWindow_RefreshSnapshotSummary_5BA40AB50B" xml:space="preserve">
-    <value> · Name </value>
-    <comment>ExportWindow.cs:527</comment>
-  </data>
-  <data name="ExportWindow_RefreshSnapshotSummary_66E80E45EF" xml:space="preserve">
-    <value>Beside stations</value>
-    <comment>ExportWindow.cs:507</comment>
-  </data>
-  <data name="ExportWindow_RefreshSnapshotSummary_8499E380DF" xml:space="preserve">
-    <value>Visible layers</value>
-    <comment>ExportWindow.cs:513</comment>
-  </data>
-  <data name="ExportWindow_RefreshSnapshotSummary_85155A34A5" xml:space="preserve">
-    <value>Ordinary places</value>
-    <comment>ExportWindow.cs:521</comment>
-  </data>
-  <data name="ExportWindow_RefreshSnapshotSummary_9DDE733D10" xml:space="preserve">
-    <value>{0} / {1} routes selected</value>
-    <comment>ExportWindow.cs:538</comment>
-  </data>
-  <data name="ExportWindow_RefreshSnapshotSummary_D929FD1353" xml:space="preserve">
-    <value>All {0} routes</value>
-    <comment>ExportWindow.cs:539</comment>
-  </data>
-  <data name="ExportWindow_RefreshSnapshotSummary_EA3DB27869" xml:space="preserve">
-    <value>Icon </value>
-    <comment>ExportWindow.cs:526</comment>
-  </data>
-  <data name="ExportWindow_RefreshSnapshotSummary_ED867CCBF0" xml:space="preserve">
-    <value>Transit stops</value>
     <comment>ExportWindow.cs:521</comment>
   </data>
   <data name="ExportWindow_ResetOutputProfileAsync_23EE320097" xml:space="preserve">
@@ -617,10 +481,6 @@ Could not open webpage: </value>
     <value>Enter a file name</value>
     <comment>ExportWindow.cs:38</comment>
   </data>
-  <data name="ExportWindow__format_7A1260E05E" xml:space="preserve">
-    <value>Export format</value>
-    <comment>ExportWindow.cs:27</comment>
-  </data>
   <data name="ExportWindow__openResultFolder_4A45AD491A" xml:space="preserve">
     <value>Open output folder</value>
     <comment>ExportWindow.cs:45</comment>
@@ -632,10 +492,6 @@ Could not open webpage: </value>
   <data name="ExportWindow__size_0FE38504DD" xml:space="preserve">
     <value>Custom long edge (px)</value>
     <comment>ExportWindow.cs:28</comment>
-  </data>
-  <data name="ExportWindow__useActionRegion_061399F78D" xml:space="preserve">
-    <value>Use the range specified by the entry point</value>
-    <comment>ExportWindow.cs:31</comment>
   </data>
   <data name="ExportWindow__viewResult_D06BC6EFDD" xml:space="preserve">
     <value>View results</value>

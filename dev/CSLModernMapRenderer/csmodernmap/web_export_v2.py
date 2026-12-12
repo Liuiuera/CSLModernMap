@@ -7,7 +7,7 @@
 产物为单文件，全部数据（场景 GeoJSON、地形与表面贴图、POI 雪碧图与
 索引）内嵌，大图通常十几到几十 MB，属于已确认接受的高体积 trade-off。
 
-用法（由 GUI/CLI 复用）::
+用法::
 
     from csmodernmap.web_export_v2 import export_web
     export_web(session_or_document, style, city, out_path,
@@ -55,7 +55,7 @@ def _data_uri(path: Path) -> str:
 
 
 def _output_rotation(value: Any) -> int:
-    """从界面或命令行输出选项读取顺时针旋转的四分之一圈数。"""
+    """从输出选项读取顺时针旋转的四分之一圈数。"""
     if value is None:
         return 0
     try:
@@ -160,6 +160,13 @@ def _payload_from_bundle(bundle, progress=None, *, include_navigation=True, visi
         progress(91, i18n.tr('ui.web_export_v2._payload_from_bundle.cea7853717'))
     manifest = dict(bundle.manifest)
     manifest["layers"] = effective_layers
+    if appearance := manifest.get("poiAtlas", {}).get("appearance"):
+        from .preview_server import poi_atlas_dir
+        directory = poi_atlas_dir(appearance)
+        manifest["poiAtlas"] = {"image": "poi-sprite.png", "index": "poi-sprite.json"}
+        if "pois" in manifest["sources"] or "transitViewPois" in manifest["sources"]:
+            images["poi-sprite.png"] = _data_uri(directory / "poi-sprite.png")
+            poi_atlas_index["poi-sprite.json"] = json.loads((directory / "poi-sprite.json").read_bytes())
     if not manifest.get("layers", {}).get("satellite", False):
         manifest["sources"] = {k: v for k, v in manifest["sources"].items() if k != "satellite"}
         manifest.pop("satelliteCorners", None)
@@ -308,7 +315,7 @@ def export_preview_bundle(bundle, city: str, out_path, *,
 def export_web(mapdata_or_session, style: Any, city: str, out_path,
                options: Optional[dict[str, Any]] = None,
                callbacks: Optional[dict[str, Callable]] = None) -> str:
-    """单文件 MapLibre HTML 导出的编排器（GUI 与 CLI 共用，同步执行）。
+    """单文件 MapLibre HTML 导出的编排器（同步执行）。
 
     mapdata_or_session：DocumentSession 或 MapDocument（自动包成会话）。
     style：Style 或主题 data dict（与实时预览一致，注意 POI 密度/合并设置）。

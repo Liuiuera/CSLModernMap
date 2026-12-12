@@ -1,6 +1,6 @@
-"""统一登记 GUI、命令行、渲染器和网页输出使用的图层。
+"""统一登记 GUI、渲染器和网页输出使用的图层。
 
-图层类延迟导入，便于不同入口安全使用；metro 保留为界面和设置名称，transit 是协议与命令行的标准键。"""
+图层类延迟导入，便于不同入口安全使用；metro 保留为界面和设置名称，transit 是协议的标准键。"""
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -65,7 +65,7 @@ def _directory() -> tuple[LayerRegistration, ...]:
         ("watermark", "gui.layer.watermark", "watermark", True, False, WatermarkLayer, ("水印",)),
     )
     result: list[LayerRegistration] = []
-    for z, (key, title, content, cli_default, gui_default, cls, aliases) in enumerate(rows):
+    for z, (key, title, content, default_on, gui_default, cls, aliases) in enumerate(rows):
         result.append(LayerRegistration(
             key=key,
             title=title,
@@ -73,7 +73,7 @@ def _directory() -> tuple[LayerRegistration, ...]:
             z=z,
             modes=("normal", "svg", "web_tile", "transit", "metro"),
             layer_cls=cls,
-            default_on=cli_default,
+            default_on=default_on,
             gui_default_on=gui_default,
             aliases=tuple(aliases),
             gui_key=("metro" if key == "transit" else key),
@@ -95,13 +95,6 @@ def painter_order_keys() -> tuple[str, ...]:
     late = tuple(item.key for item in LAYER_DIRECTORY
                  if getattr(item.layer_cls, "late", False))
     return early + late
-
-
-def legacy_layer_registry() -> list[tuple[str, str, type, bool]]:
-    """为迁移中的调用方返回旧版命令行元组结构。"""
-    return [(_LEGACY_CN.get(item.key, item.key), item.key,
-             item.layer_cls, item.default_on)
-            for item in LAYER_DIRECTORY]
 
 
 def gui_layer_registry() -> list[tuple[str, type, bool, str]]:
@@ -131,7 +124,7 @@ def layer_class(key: str) -> type | None:
 
 
 def canonical_layer_key(value: Any) -> str:
-    """将命令行、设置或图层实例名称规范化为协议键。"""
+    """将设置或图层实例名称规范化为协议键。"""
     text = str(value or "").strip()
     return layer_aliases().get(text, layer_aliases().get(text.lower(), text))
 
@@ -140,16 +133,6 @@ _WEB_TILE_KEYS = (
     "terrain", "water", "road", "building", "procedural_objects",
     "transit", "poi", "label",
 )
-
-
-_LEGACY_CN = {
-    "terrain": "地形", "built_area": "建成区", "poi_area": "POI足迹",
-    "land_use": "用地类型", "water": "水域", "building": "建筑",
-    "road": "道路", "railway": "铁路", "traffic": "交通",
-    "procedural_objects": "PO魔物", "transit": "公共交通",
-    "district": "区划", "zone": "功能区", "poi": "POI图标",
-    "label": "文字", "watermark": "水印",
-}
 
 
 def default_layer_keys(mode: str = "normal") -> tuple[str, ...]:

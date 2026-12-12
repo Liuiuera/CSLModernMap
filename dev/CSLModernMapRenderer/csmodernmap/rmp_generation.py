@@ -61,10 +61,6 @@ def generate_rmp(document, options, *, progress=None, cancelled=None):
         except (KeyError, TypeError, ValueError) as exc:
             # 可选编辑覆盖失效时保留基础布局，并将原始问题交给编辑器。
             edits.issues.append(EditIssue("edit_document_invalid", str(exc), severity="error"))
-    raw_by_id = {line.id: line for line in lines}
-    aliases = {id(raw_by_id[alias.id]): id(raw_by_id[group.primary.id])
-               for group in model.groups for alias in group.aliases
-               if alias.id in raw_by_id and group.primary.id in raw_by_id}
     schematic = cfg["schematic"]
     adaptive = schematic["adaptive"]
     scale_options = options.get("schematic_options") or {}
@@ -75,15 +71,13 @@ def generate_rmp(document, options, *, progress=None, cancelled=None):
         mapdata, list(lines), model.stations, enabled, session=session,
         water_smoothing=float(options.get("water_smoothing", cfg["schematic_water"]["smoothing"])),
         line_width_pixels=median(widths), canvas=canvas, rotation=0,
-        spacing=float(options.get("spacing", schematic["spacing"])), alias=aliases,
-        share_corridors=cfg["grouping"]["share_corridors"],
-        station_merge_distance=st_cfg["merge_range"], merge_nearby_stations=st_cfg["merge_enabled"],
+        spacing=float(options.get("spacing", schematic["spacing"])),
         adaptive_scale=bool(scale_options.get("adaptive_scale", True)),
         adaptive_strength=float(scale_options.get("adaptive_strength", .85)),
-        adaptive_max_compress=adaptive["max_compress"], adaptive_max_expand=adaptive["max_expand"],
-        adaptive_dense_gap=adaptive["dense_gap"], adaptive_dense_threshold=adaptive["dense_threshold"],
+        adaptive_max_expand=adaptive["max_expand"],
+        adaptive_dense_threshold=adaptive["dense_threshold"],
         transit_model=model, station_grid_overrides=edits.station_cells,
-        line_loop_overrides=edits.line_loops, shared_corridor_overrides=edits.shared_segments)
+        line_loop_overrides=edits.line_loops)
     report(.85, tr("gui.rmp.progress.facilities"))
     stations, facilities = [], []
     facility_cfg = st_cfg["facilities"]

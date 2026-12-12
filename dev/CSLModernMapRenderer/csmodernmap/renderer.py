@@ -1,22 +1,12 @@
-"""渲染器：组合所有图层，按序渲染到画布上。
-
-渲染顺序（自下而上）：
-    地形底色 → 地形晕渲 → 水域 → 森林 → 区划 → 道路(低到高)
-    → 铁路 → 交通 → 建筑 → 地铁 → 公交站 → 各类标注
-
-每个图层是一个独立模块（layers/），本模块只负责编排。
-
-对超大分辨率（> TILE_SIZE）默认启用"分块渲染 + 合并"机制，
-将画布切成 N×N 瓦片各自独立渲染，再拼合回全图，
-峰值内存从 W×H×3 降低到 (TILE_SIZE+2×BLEED)²×3 级别。
-"""
+"""按注册顺序编排地图绘制。分块时先画连续底图，再合并矢量瓦片，最后绘制标注。"""
 from __future__ import annotations
 
 import math
 import copy
 import os
 import time
-from typing import Callable, List, Optional
+from dataclasses import dataclass
+from typing import Any, Callable, List, Literal, Optional
 
 import numpy as np
 from PIL import Image, ImageDraw
@@ -25,7 +15,6 @@ from ._paths import writable_dir
 from .i18n import tr
 from .layers.base import RenderContext
 from .performance import PerformanceRecorder, perf_span
-from .progress import ProgressEvent
 from .style import Style
 from .system_info import total_memory_gb
 
@@ -33,10 +22,7 @@ from .system_info import total_memory_gb
 # 第三个参数仅供支持双进度条的调用方使用，旧的两参数回调仍然有效。
 ProgressCallback = Optional[Callable[..., None]]
 
-# 分块渲染参数
-# - TILE_SIZE：每块目标边长（不抗锯齿时实际像素；抗锯齿时 2× 该值后下采样到此值）
-# - BLEED：每块向外扩展重叠像素数，防止跨块的道路/建筑在接缝处断裂
-# - AUTO_THRESHOLD：超过该尺寸自动启用分块（小于等于时直接整体渲染，更快）
+# 瓦片边长和扩边均按最终输出像素计，绘制时再按抗锯齿倍率放大。
 TILE_SIZE = 4096
 TILE_BLEED = 64
 AUTO_THRESHOLD = 6144  # <= 6K 图整体渲染，内存仍可控
@@ -89,31 +75,18 @@ def _layer_progress_cb(
     """把图层内部进度 (frac 0~1, 阶段说明) 映射到整体进度区间。"""
 
     def cb(frac: float, msg: str) -> None:
-        p = progress_start + (
-            (idx + min(max(frac, 0.0), 1.0)) / max(total, 1)
-        ) * progress_total
+        frac = min(max(frac, 0.0), 1.0)
+        p = progress_start + (idx + frac) / max(total, 1) * progress_total
         _report_progress(progress, min(p, 1.0), tr(
-                         "gui.progress.layer_detail", layer=_cn(layer_name),
-                         msg=msg),
-                         (layer_name, min(max(frac, 0.0), 1.0)))
+            "gui.progress.layer_detail", layer=_cn(layer_name), msg=msg),
+            (layer_name, frac))
 
     return cb
 
 
 def _report_progress(progress, pct: float, message: str, stage=None) -> None:
-    """向接收端报告进度；支持时发送 ProgressEvent，否则兼容旧版回调协议。"""
+    """兼容两参数回调和支持阶段进度的接收端（含 ProgressEmitter）。"""
     if progress is None:
-        return
-    if hasattr(progress, "_sink"):
-        phase_frac = None
-        if stage is not None:
-            phase_frac = max(0.0, min(1.0, float(stage[1])))
-        progress._sink(ProgressEvent(
-            phase=getattr(progress, "phase", "render"),
-            phase_fraction=phase_frac,
-            overall_fraction=max(0.0, min(1.0, float(pct))),
-            message=message,
-        ))
         return
     if stage is not None and getattr(progress, "supports_stage_progress", False):
         progress(pct, message, stage)
@@ -148,7 +121,17 @@ def _close_memmap(mm) -> None:
         pass
 
 
-def _tile_worker_init(state: dict, base_shm_name: str | None,
+@dataclass(frozen=True)
+class _TileGrid:
+    columns: int
+    size: int
+    bleed: int
+    aa: int
+    internal_w: int
+    internal_h: int
+
+
+def _tile_worker_init(state: dict | tuple[str, int], base_shm_name: str | None,
                       base_shape: tuple | None) -> None:
     """初始化常驻分块工作进程，每个进程只接收一次地图、预处理几何和图层实例。"""
     global _TILE_WORKER_RENDERER, _TILE_WORKER_STATE
@@ -175,6 +158,9 @@ def _tile_worker_init(state: dict, base_shm_name: str | None,
     renderer._render_shared = state["shared"]
     renderer.transparent = state["transparent"]
     renderer._active_session = state.get("session")
+    grid = state["grid"]
+    state["transform"] = _build_transform(
+        grid.internal_w, grid.internal_h, state["region"], rotation=renderer.rotation)
     _TILE_WORKER_RENDERER = renderer
     _TILE_WORKER_STATE = state
     if base_shm_name and base_shape:
@@ -191,66 +177,15 @@ def _tile_worker_render(idx: int) -> tuple:
     """渲染一个分块并返回原始像素和轻量耗时信息。"""
     renderer = _TILE_WORKER_RENDERER
     state = _TILE_WORKER_STATE
-    W, H = state["width"], state["height"]
-    tile_size = state["tile_size"]
-    cols = math.ceil(W / tile_size)
-    ci, ri = idx % cols, idx // cols
-    px0, py0 = ci * tile_size, ri * tile_size
-    px1, py1 = min(px0 + tile_size, W), min(py0 + tile_size, H)
-    tw, th = px1 - px0, py1 - py0
-    scale_aa = state["scale_aa"]
-    ipx0, ipy0 = px0 * scale_aa, py0 * scale_aa
-    ipx1, ipy1 = px1 * scale_aa, py1 * scale_aa
-    bleed_scaled = state["bleed"] * scale_aa
-    bpx0 = max(0, ipx0 - bleed_scaled)
-    bpy0 = max(0, ipy0 - bleed_scaled)
-    bpx1 = min(state["internal_w"], ipx1 + bleed_scaled)
-    bpy1 = min(state["internal_h"], ipy1 + bleed_scaled)
-    btw, bth = bpx1 - bpx0, bpy1 - bpy0
-
-    full_transform = _build_transform(
-        state["internal_w"], state["internal_h"],
-        state["region"], rotation=state["rotation"],
-    )
-    tile_transform = _build_tile_transform(
-        full_transform, full_w=state["internal_w"],
-        full_h=state["internal_h"], offset_x=bpx0, offset_y=bpy0,
-        tile_w=btw, tile_h=bth,
-    )
-    base_patch = None
-    if _TILE_WORKER_BASE_ARRAY is not None:
-        # 只从共享内存复制当前分块的底图像素，随后工作进程可安全地用 PIL 绘制。
-        aa = scale_aa
-        fx0, fy0 = bpx0 // aa, bpy0 // aa
-        fx1 = min((bpx1 + aa - 1) // aa, W)
-        fy1 = min((bpy1 + aa - 1) // aa, H)
-        patch_array = np.array(
-            _TILE_WORKER_BASE_ARRAY[fy0:fy1, fx0:fx1], copy=True,
-        )
-        if aa > 1:
-            patch_array = np.repeat(
-                np.repeat(patch_array, aa, axis=0), aa, axis=1,
-            )
-            patch_array = patch_array[:bth, :btw]
-        base_patch = Image.fromarray(patch_array, "RGB")
-
     renderer.last_stats = {}
     started = time.perf_counter()
-    tile_img = renderer._render_early_onto(
-        document=state["document"], img_w=btw, img_h=bth,
-        region=state["region"], final_size=state["final_size"],
-        layers=state["layers"], progress=None, progress_start=0.0,
-        progress_total=1.0, stats_prefix=f"tile{idx}_",
-        aa_downsample=scale_aa, preset_transform=tile_transform,
-        preset_background=base_patch,
+    bounds, crop = renderer._render_tile(
+        idx, state["grid"], state["transform"], _TILE_WORKER_BASE_ARRAY,
+        document=state["document"], layers=state["layers"],
+        region=state["region"], final_size=state["final_size"], progress=None,
     )
-    left = (ipx0 - bpx0) // scale_aa
-    top = (ipy0 - bpy0) // scale_aa
-    crop = tile_img.crop((left, top, left + tw, top + th))
-    if crop.size != (tw, th):
-        crop = crop.resize((tw, th), Image.LANCZOS)
     return (
-        idx, px0, py0, px1, py1, crop.mode, crop.size, crop.tobytes(),
+        idx, *bounds, crop.mode, crop.size, crop.tobytes(),
         time.perf_counter() - started, dict(renderer.last_stats),
     )
 
@@ -281,8 +216,7 @@ class Renderer:
         # 串行，避免嵌入方未使用 __main__ guard 时在 Windows 意外递归 spawn；
         # GUI/CLI 正式入口会显式启用自动并行。
         self.parallel_workers: int = 1
-        # 内存友好：默认关闭（关闭时即便尺寸很大也不分块，行为与旧版一致）
-        # 开启后：超大图自动分块，或按显式 tile_size 分块
+        # 关闭时仍允许显式分块、并行分块和超出整图内存预算时的自动分块。
         self.memory_friendly: bool = False
         # 磁盘画布（渲染降内存）：开启后超大图合并画布落到磁盘映射，
         # 峰值内存从整图 W×H×3 降到瓦片级；输出有少量磁盘 IO。
@@ -338,24 +272,12 @@ class Renderer:
         self._layers.append(layer)
 
     def _resolve_tile(self) -> int:
-        """确定实际瓦片边长：显式指定优先；否则按输出尺寸与可用内存自适应。
-
-        关键约束（低配专项实测教训）：瓦片必须足够小——大瓦片会让单块内部
-        画布（tile×AA）与各图层中间 buffer 再次变大，分块失去意义。
-        上限 = min(4096, 输出边长//4)，保证至少 4×4 分块；内存 < 8GB 再压到 2K。
-        """
+        """瓦片过大会增加超采样峰值内存，过小会反复支付每个图层的固定开销。"""
         if self.tile_size > 0:
             return self.tile_size
-        # 瓦片上限 = min(4096, 输出边长//4)：16K→4K、32K→4K；
-        # 实测 2K 瓦片峰值几乎无下降但耗时大幅增加（图层固定开销每块重复），
-        # 4K 是速度/内存的平衡点（单块内部画布 tile×AA ≈ 200MB 级）
-        cap = max(1024, min(4096, max(self.width, self.height) // 4))
+        cap = max(1024, min(TILE_SIZE, max(self.width, self.height) // 4))
         mem_gb = total_memory_gb()
-        if mem_gb is None or mem_gb >= 16:
-            return cap
-        if mem_gb >= 8:
-            return min(cap, 4096)
-        return min(cap, 2048)
+        return min(cap, 2048) if mem_gb is not None and mem_gb < 8 else cap
 
     def _resolve_parallel_workers(self, n_tiles: int | None = None) -> int:
         """按 CPU/内存选择保守的渲染进程数，并为 GUI 留出一个核心。"""
@@ -491,53 +413,35 @@ class Renderer:
         final_size: int | None = None,
         aa_downsample: int = 1,
     ) -> Image.Image:
-        """执行渲染，返回 PIL Image。
-
-        region 为 None 时渲染整个 17280×17280 世界；
-        否则渲染游戏坐标区域 (x0, z0, x1, z1)（自动扩展为正方形，保持无畸变）。
-        final_size：传统"全图 AA 后下采样"时的最终边长；
-                   若使用 aa_downsample 参数，建议令 final_size == None。
-        aa_downsample：超采样倍率（1 = 不超采样，2 = 2×AA，推荐）。
-                       会让内部每块按 aa_downsample× 尺寸渲染再下采样，
-                       在分块渲染下峰值内存仅 (tile×aa_downsample)²。
-
-        分块规则（必须两个条件之一才会真正分块）：
-          1. 显式指定了 tile_size (> 0)
-          2. self.memory_friendly=True 且尺寸 > AUTO_THRESHOLD（瓦片按可用内存自适应）
-        默认 memory_friendly=False：始终整图渲染，简单稳定。
-        """
-        tile = self._resolve_tile()
+        """按选区绘制整图或瓦片，合并、下采样后再绘制标注。"""
+        aa = aa_downsample if aa_downsample and aa_downsample > 1 else 1
+        workers = self._resolve_parallel_workers()
         performance = self._active_performance
         if performance is not None:
             performance.set_counter("render.width", int(self.width))
             performance.set_counter("render.height", int(self.height))
             performance.set_counter("render.layer_count", len(self._layers))
-            performance.set_counter(
-                "render.parallel_workers_requested",
-                self._resolve_parallel_workers(),
-            )
-        # 分块条件：显式 tile_size OR（（内存友好 或 磁盘画布）AND 超大图）
-        use_tiled = self.tile_size > 0 or (
-            self._resolve_parallel_workers() > 1
-        ) or (
+            performance.set_counter("render.parallel_workers_requested", workers)
+        use_tiled = self.tile_size > 0 or workers > 1 or (
             (self.memory_friendly or self.disk_backing)
             and max(self.width, self.height) > AUTO_THRESHOLD
         )
 
-        # 规范化：如果 aa_downsample > 1 且未传 final_size，
-        # 则把自身宽高视为"目标输出尺寸"，内部按 self.width/height × aa 渲染。
-        internal_w = self.width
-        internal_h = self.height
-        if aa_downsample and aa_downsample > 1 and final_size is None:
-            internal_w = self.width * aa_downsample
-            internal_h = self.height * aa_downsample
+        # 旧版 final_size 路径已按超采样尺寸构造画布。
+        scale = aa if final_size is None else 1
+        internal_w, internal_h = self.width * scale, self.height * scale
 
         # 后期图层（late=True）：如果有 AA（final_size != width
         # 或 aa_downsample > 1），最终在下采样后的尺寸画布上绘制。
         station_pois = bool(self.style.get("transports.station.enabled", False))
-        late = [layer for layer in self._layers if getattr(layer, "late", False)
-                or (station_pois and layer.name in {"poi", "poi_transit", "poi_building"})]
-        early = [layer for layer in self._layers if layer not in late]
+        early, late = [], []
+        for layer in self._layers:
+            if getattr(layer, "late", False) or (
+                station_pois and layer.name in {"poi", "poi_transit", "poi_building"}
+            ):
+                late.append(layer)
+            else:
+                early.append(layer)
 
         # 全图预处理只执行一次；后续整图/瓦片/late 上下文共享结果。
         t_total = time.time()
@@ -550,10 +454,7 @@ class Renderer:
             session._prepare_style = self.style
             from .detail import resolve_detail_policy
 
-            prepare_zoom = _build_transform(
-                self.width, self.height, region, rotation=self.rotation).zoom
-            if final_size:
-                prepare_zoom *= final_size / self.width
+            prepare_zoom = self._output_zoom(region, final_size)
             session._prepare_detail_policy = resolve_detail_policy(self.detail_mode, prepare_zoom)
         for layer in self._layers:
             self.cancel_check()
@@ -564,17 +465,13 @@ class Renderer:
 
         self.last_stats["prepare"] = time.perf_counter() - prepare_started
 
-        # 内存兜底：即使未开内存友好，若整图渲染的估算峰值超过安全上限，
-        # 也自动切换分块渲染（结果逐像素一致，仅内存更省），并标记统计。
+        # 即使关闭内存友好，整图峰值超过安全上限时仍自动分块。
         if not use_tiled:
-            aa = aa_downsample if aa_downsample and aa_downsample > 1 else 1
             est = (self.width * aa) * (self.height * aa) * EST_BYTES_PER_PIXEL
             if est > SAFE_FULL_IMAGE_PEAK:
                 use_tiled = True
                 self.last_stats["auto_tiled_fallback"] = True
 
-        # 两种 AA 路径同时存在时，优先走 aa_downsample 内部路径
-        using_aa = aa_downsample and aa_downsample > 1
         if not use_tiled:
             # 常规路径：一张整图渲染全部 early 图层
             image = self._render_early_onto(
@@ -588,13 +485,12 @@ class Renderer:
                 progress_start=0.0,
                 progress_total=len(early) / max(len(self._layers), 1),
                 stats_prefix="",
-                aa_downsample=aa_downsample if using_aa else 1,
+                aa_downsample=aa,
             )
-            if using_aa:
-                # 整图 2× 渲染后整体下采样
+            # 常规 AA 已在 _render_early_onto 内完成。兼容同时指定 final_size 的旧调用。
+            if aa > 1 and image.size != (self.width, self.height):
                 with perf_span(performance, "render.antialias_downsample"):
-                    image = (image.reduce(2) if image.size == (self.width * 2, self.height * 2)
-                             else image.resize((self.width, self.height), Image.LANCZOS))
+                    image = image.resize((self.width, self.height), Image.LANCZOS)
         else:
             image = self._render_tiled(
                 document=document,
@@ -602,9 +498,9 @@ class Renderer:
                 progress=progress,
                 region=region,
                 final_size=final_size,
-                tile_size=tile,
+                tile_size=self._resolve_tile(),
                 bleed=self.tile_bleed,
-                aa_downsample=aa_downsample if using_aa else 1,
+                aa_downsample=aa,
                 internal_w=internal_w,
                 internal_h=internal_h,
             )
@@ -617,7 +513,6 @@ class Renderer:
             final_size=final_size,
             layers=late,
             progress=progress,
-            total_layers=len(self._layers),
             done_layers=len(early),
         )
         # 成品后处理钩子：在所有图层完成后，允许独立版式组件改变最终画布尺寸。
@@ -629,9 +524,70 @@ class Renderer:
         self.last_stats["total"] = time.time() - t_total
         return result
 
-    # ------------------------------------------------------------------
-    # 单张画布渲染 early 图层（可用于整图或单瓦片）
-    # ------------------------------------------------------------------
+    def _output_zoom(self, region, final_size) -> float:
+        """线宽和细节等级以最终整图的像素密度为准，与瓦片尺寸无关。"""
+        zoom = _build_transform(self.width, self.height, region, rotation=self.rotation).zoom
+        return zoom * (final_size / self.width) if final_size else zoom
+
+    def _render_context(self, image, transform, *, final_zoom, canvas_size=(0, 0)) -> RenderContext:
+        x0, z0, x1, z1 = getattr(transform, "region_tile", transform.region)
+        return RenderContext(
+            image=image, draw=ImageDraw.Draw(image), transform=transform, style=self.style,
+            world_x0=x0, world_z0=z0, world_x1=x1, world_z1=z1,
+            zoom=transform.zoom, final_zoom=final_zoom,
+            detail_mode=self.detail_mode, rotation=self.rotation,
+            canvas_width=int(getattr(transform, "full_width", canvas_size[0])),
+            canvas_height=int(getattr(transform, "full_height", canvas_size[1])),
+            tile_offset_x=int(getattr(transform, "offset_x", 0)),
+            tile_offset_y=int(getattr(transform, "offset_y", 0)),
+            performance=self._active_performance, shared=self._render_shared,
+            session=self._active_session, render_job=self.render_job,
+        )
+
+    def _render_layers(
+        self, ctx: RenderContext, document, layers: list, progress: ProgressCallback,
+        *, phase: Literal["base_layer", "layer", "late_layer"], stats_prefix: str = "",
+        progress_start: float = 0.0, progress_total: float = 1.0, done_layers: int = 0,
+        publish_preview: bool = True,
+    ) -> None:
+        late = phase == "late_layer"
+        total = max(len(self._layers) if late else len(layers), 1)
+        message_key = "gui.progress.render_base_layer" if phase == "base_layer" else "gui.progress.render_layer"
+
+        def fraction(index: int) -> float:
+            if phase == "base_layer":
+                return progress_total * index / total
+            return min(progress_start + index / total * progress_total, 1.0)
+
+        for index, layer in enumerate(layers):
+            self.cancel_check()
+            if not layer.supports(document):
+                continue
+            started = time.time()
+            # 后期进度沿用整图的已绘制层数；底图和瓦片按各自组内的原始下标计数。
+            idx = done_layers if late else index
+            if progress is not None:
+                ctx.progress = _layer_progress_cb(
+                    layer.name, idx, total, progress_start, progress_total, progress)
+                message = tr(message_key, layer=_cn(layer.name))
+                _report_progress(progress, fraction(idx), message, (layer.name, 0.0))
+            with perf_span(self._active_performance, f"render.{phase}.{layer.name}"):
+                layer.render(ctx, document)
+            if phase == "layer" and layer.name == "road" and "road_order_report" in ctx.shared:
+                self.last_stats["road_order"] = ctx.shared["road_order_report"]
+            if late and layer.name == "transport":
+                if "transit_layout_report" in ctx.shared:
+                    self.last_stats["transit_layout"] = ctx.shared["transit_layout_report"]
+                if "bus_corridor_report" in ctx.shared:
+                    self.last_stats["bus_corridors"] = ctx.shared["bus_corridor_report"]
+            self.last_stats[f"{stats_prefix}{layer.name}"] = time.time() - started
+            if publish_preview:
+                self._publish_preview(ctx.image, layer.name)
+            if late:
+                done_layers += 1
+            if progress is not None:
+                _report_progress(progress, fraction(idx + 1), message, (layer.name, 1.0))
+
     def _render_early_onto(
         self,
         *,
@@ -647,20 +603,9 @@ class Renderer:
         stats_prefix: str,
         aa_downsample: int = 1,
         preset_transform=None,
-        preset_background=None,  # 底图模式：瓦片画布的预填底色（final 尺寸底图区域）
+        preset_background=None,
     ) -> Image.Image:
-        """在一张 (img_w, img_h) 画布上渲染所有 early 图层并返回。
-
-        aa_downsample: 1 = 原图返回；>1 = 在完成绘制后整体下采样 aa_downsample 倍，
-                       返回 (img_w // aa_downsample, img_h // aa_downsample) 的图像。
-                       分块渲染时每块完成自己的 AA 下采样，再合并。
-        preset_transform: 可选，一个预先构造好的 world→pixel 变换（含 scale/region/zoom 属性）。
-                          传 None 时按 (img_w, img_h, region) 构建。
-                          分块模式下每块瓦片应传入预先构造的 transform，
-                          确保每块 scale 与整图一致，避免拼合出现像素错位。
-        progress_start/progress_total: 把本部分的进度投影到整体的
-        [progress_start, progress_start+progress_total] 区间。
-        """
+        """绘制整图或带扩边的瓦片，在当前画布内完成抗锯齿下采样。"""
         if (preset_transform is not None
                 and any(getattr(layer, "full_canvas", False)
                         for layer in layers)):
@@ -668,15 +613,9 @@ class Renderer:
                 "连续底图图层不得在瓦片画布中渲染；"
                 "请先通过 _render_base_onto 完成整图底图。"
             )
-        # preset_background：分块渲染底图模式传入的底图区域（final 尺寸），
-        # 放大到瓦片 internal 尺寸作为画布底色——地形/水面整图渲染一次，
-        # 瓦片只画矢量图层，保证底图无缝。
+        # 底图裁片由当前瓦片独占，可直接绘制，避免复制整块。
         if preset_background is not None:
-            if preset_background.size != (img_w, img_h):
-                image = preset_background.resize(
-                    (img_w, img_h), Image.BILINEAR)
-            else:
-                image = preset_background.copy()
+            image = preset_background
         elif self.transparent:
             image = Image.new("RGBA", (img_w, img_h), (0, 0, 0, 0))
         else:
@@ -685,93 +624,17 @@ class Renderer:
                 (img_w, img_h),
                 self.style.get("canvas.background", "#F6F7F9"),
             )
-        draw = ImageDraw.Draw(image)
-        if preset_transform is not None:
-            transform = preset_transform
-            # 瓦片模式：用瓦片真实世界区域（含 bleed）；整图模式退回 region
-            x0, z0, x1, z1 = getattr(transform, "region_tile", transform.region)
-        else:
-            transform = _build_transform(
-                img_w, img_h, region, rotation=self.rotation
-            )
-            x0, z0, x1, z1 = transform.region
-        if final_size and self.width > 0:
-            # final_zoom 始终以"最终整图的密度"为基准，
-            # 与最终画布尺寸和 world 范围有关，与当前瓦片无关。
-            f_transform = _build_transform(
-                self.width, self.height, region, rotation=self.rotation
-            )
-            final_zoom = (
-                f_transform.zoom * (final_size / self.width)
-                if final_size and self.width != final_size
-                else f_transform.zoom
-            )
-        elif aa_downsample and aa_downsample > 1:
-            # LOD 和线宽使用最终画布尺度，避免随瓦片尺寸变化。
-            out_transform = _build_transform(
-                self.width, self.height, region, rotation=self.rotation
-            )
-            final_zoom = out_transform.zoom
-        else:
-            final_zoom = transform.zoom
-        ctx = RenderContext(
-            image=image,
-            draw=draw,
-            transform=transform,
-            style=self.style,
-            world_x0=x0,
-            world_z0=z0,
-            world_x1=x1,
-            world_z1=z1,
-            zoom=transform.zoom,
-            final_zoom=final_zoom,
-            detail_mode=self.detail_mode,
-            rotation=self.rotation,
-            performance=self._active_performance,
-            canvas_width=int(getattr(transform, "full_width", image.width)),
-            canvas_height=int(getattr(transform, "full_height", image.height)),
-            tile_offset_x=int(getattr(transform, "offset_x", 0)),
-            tile_offset_y=int(getattr(transform, "offset_y", 0)),
-            shared=self._render_shared,
-            session=self._active_session,
-            render_job=self.render_job,
+        transform = preset_transform
+        if transform is None:
+            transform = _build_transform(img_w, img_h, region, rotation=self.rotation)
+        final_zoom = self._output_zoom(region, final_size) if final_size or aa_downsample > 1 else transform.zoom
+        ctx = self._render_context(image, transform, final_zoom=final_zoom, canvas_size=image.size)
+        self._render_layers(
+            ctx, document, layers, progress, phase="layer", stats_prefix=stats_prefix,
+            progress_start=progress_start, progress_total=progress_total,
+            publish_preview=preset_transform is None,
         )
-        for idx, layer in enumerate(layers):
-            self.cancel_check()
-            if layer.supports(document):
-                t0 = time.time()
-                # 注入图层内部进度通道（映射到本图层整体进度区间）
-                if progress is not None:
-                    ctx.progress = _layer_progress_cb(
-                        layer.name, idx, len(layers),
-                        progress_start, progress_total, progress)
-                else:
-                    ctx.progress = None
-                start = progress_start + (
-                    idx / max(len(layers), 1)
-                ) * progress_total
-                _report_progress(
-                    progress, min(start, 1.0),
-                    tr("gui.progress.render_layer", layer=_cn(layer.name)),
-                    (layer.name, 0.0),
-                )
-                with perf_span(
-                    self._active_performance, f"render.layer.{layer.name}"):
-                    layer.render(ctx, document)
-                if layer.name == 'road' and 'road_order_report' in ctx.shared:
-                    self.last_stats['road_order'] = ctx.shared['road_order_report']
-                self.last_stats[f"{stats_prefix}{layer.name}"] = time.time() - t0
-                if preset_transform is None:
-                    self._publish_preview(image, layer.name)
-                if progress:
-                    p = progress_start + (
-                        (idx + 1) / max(len(layers), 1)
-                    ) * progress_total
-                    _report_progress(progress, min(p, 1.0),
-                                     tr("gui.progress.render_layer",
-                                        layer=_cn(layer.name)),
-                                     (layer.name, 1.0))
-        if aa_downsample and aa_downsample > 1:
+        if aa_downsample > 1:
             out_w = img_w // aa_downsample
             out_h = img_h // aa_downsample
             with perf_span(
@@ -798,105 +661,68 @@ class Renderer:
             raise RuntimeError(
                 "_render_base_onto 只能接收 full_canvas 连续底图图层。"
             )
-        draw = ImageDraw.Draw(canvas)
-        transform = _build_transform(
-            canvas.width, canvas.height, region,
-            rotation=self.rotation,
+        transform = _build_transform(canvas.width, canvas.height, region, rotation=self.rotation)
+        final_zoom = transform.zoom * (final_size / self.width) if final_size else transform.zoom
+        ctx = self._render_context(canvas, transform, final_zoom=final_zoom)
+        self._render_layers(
+            ctx, document, base_layers, progress, phase="base_layer",
+            stats_prefix="base_", progress_total=early_share,
         )
-        x0, z0, x1, z1 = transform.region
-        if final_size and self.width > 0:
-            f_transform = _build_transform(
-                self.width, self.height, region,
-                rotation=self.rotation,
-            )
-            final_zoom = (
-                f_transform.zoom * (final_size / self.width)
-                if final_size and self.width != final_size
-                else f_transform.zoom
-            )
-        else:
-            final_zoom = transform.zoom
-        ctx = RenderContext(
-            image=canvas,
-            draw=draw,
-            transform=transform,
-            style=self.style,
-            world_x0=x0,
-            world_z0=z0,
-            world_x1=x1,
-            world_z1=z1,
-            zoom=transform.zoom,
-            final_zoom=final_zoom,
-            detail_mode=self.detail_mode,
-            rotation=self.rotation,
-            performance=self._active_performance,
-            shared=self._render_shared,
-            session=self._active_session,
-            render_job=self.render_job,
-        )
-        total = max(len(base_layers), 1)
-        for idx, layer in enumerate(base_layers):
-            self.cancel_check()
-            if layer.supports(document):
-                t0 = time.time()
-                if progress is not None:
-                    ctx.progress = _layer_progress_cb(
-                        layer.name, idx, total,
-                        0.0, early_share, progress)
-                else:
-                    ctx.progress = None
-                _report_progress(
-                    progress,
-                    early_share * idx / total,
-                    tr("gui.progress.render_base_layer",
-                       layer=_cn(layer.name)),
-                    (layer.name, 0.0),
-                )
-                with perf_span(
-                    self._active_performance, f"render.base_layer.{layer.name}"):
-                    layer.render(ctx, document)
-                self.last_stats[f"base_{layer.name}"] = time.time() - t0
-                self._publish_preview(canvas, layer.name)
-                _report_progress(
-                    progress,
-                    early_share * (idx + 1) / total,
-                    tr("gui.progress.render_base_layer",
-                       layer=_cn(layer.name)),
-                    (layer.name, 1.0),
-                )
 
     @staticmethod
-    def _tile_base_patch(
-        canvas: Image.Image,
-        bpx0_in: int, bpy0_in: int, bpx1_in: int, bpy1_in: int,
-        btw_in: int, bth_in: int, scale_aa: int,
-    ) -> Image.Image | None:
-        """从底图裁切瓦片（含 bleed）对应区域，放大到瓦片 internal 尺寸。
+    def _tile_base_patch(base: Image.Image | np.ndarray, bounds: tuple, aa: int) -> Image.Image:
+        """仅读取含扩边的底图区域。按整数倍复制像素，保证相邻瓦片的采样相位一致。"""
+        x0, y0, x1, y1 = bounds
+        box = (x0 // aa, y0 // aa, (x1 + aa - 1) // aa, (y1 + aa - 1) // aa)
+        if isinstance(base, Image.Image):
+            patch = base.crop(box)
+            if aa == 1:
+                return patch
+            pixels = np.asarray(patch)
+        else:
+            # 工作进程中的底图位于只读共享区域。
+            left, top, right, bottom = box
+            pixels = base[top:bottom, left:right]
+        if aa > 1:
+            pixels = np.repeat(np.repeat(pixels, aa, axis=0), aa, axis=1)
+            pixels = pixels[:y1-y0, :x1-x0]
+        return Image.fromarray(pixels)
 
-        用最近邻放大（每 aa×aa 块同色）而非 BILINEAR：瓦片 internal 像素
-        (px,py) 严格对应底图 final 像素 (px0 + px//aa)——相邻瓦片在重叠区
-        取到完全相同的底图颜色，消除瓦片边界接缝（BILINEAR 放大让相邻
-        瓦片的重采样相位不同，边界会出现色带/错位）。
-        """
-        aa = scale_aa if scale_aa and scale_aa > 1 else 1
-        fx0 = bpx0_in // aa
-        fy0 = bpy0_in // aa
-        fx1 = (bpx1_in + aa - 1) // aa
-        fy1 = (bpy1_in + aa - 1) // aa
-        fx0 = max(fx0, 0)
-        fy0 = max(fy0, 0)
-        fx1 = min(fx1, canvas.width)
-        fy1 = min(fy1, canvas.height)
-        if fx1 <= fx0 or fy1 <= fy0:
-            return None
-        patch = canvas.crop((fx0, fy0, fx1, fy1))
-        if aa > 1 and patch.size != (btw_in, bth_in):
-            arr = np.asarray(patch, dtype=np.uint8)
-            arr = np.repeat(np.repeat(arr, aa, axis=0), aa, axis=1)
-            patch = Image.fromarray(arr, "RGB")
-            if patch.size != (btw_in, bth_in):
-                patch = patch.crop((0, 0, btw_in, bth_in))
-        return patch
+    def _render_tile(
+        self, idx: int, grid: _TileGrid, full_transform, base: Image.Image | np.ndarray | None,
+        *, document, layers, region, final_size, progress: ProgressCallback,
+    ) -> tuple[tuple[int, int, int, int], Image.Image]:
+        """串行与并行共用同一套瓦片边界、超采样和裁切规则。"""
+        col, row = idx % grid.columns, idx // grid.columns
+        x0, y0 = col * grid.size, row * grid.size
+        x1, y1 = min(x0 + grid.size, self.width), min(y0 + grid.size, self.height)
+
+        # 在整图超采样坐标中扩边，只平移变换，保持整图的比例和缩放级别。
+        aa, bleed = grid.aa, grid.bleed
+        left, top = max(0, x0 - bleed) * aa, max(0, y0 - bleed) * aa
+        right = min(grid.internal_w, (x1 + bleed) * aa)
+        bottom = min(grid.internal_h, (y1 + bleed) * aa)
+        width, height = right - left, bottom - top
+        transform = _build_tile_transform(
+            full_transform, grid.internal_w, grid.internal_h, left, top, width, height)
+        patch = self._tile_base_patch(base, (left, top, right, bottom), aa) if base is not None else None
+        image = self._render_early_onto(
+            document=document, img_w=width, img_h=height, region=region,
+            final_size=final_size, layers=layers, progress=progress,
+            progress_start=0.0, progress_total=1.0, stats_prefix=f"tile{idx}_",
+            aa_downsample=aa, preset_transform=transform,
+            preset_background=patch,
+        )
+        # 已在瓦片内部下采样，按最终像素裁去扩边。
+        dx, dy = left // aa, top // aa
+        return (x0, y0, x1, y1), image.crop((x0 - dx, y0 - dy, x1 - dx, y1 - dy))
+
+    def _paste_tile(self, canvas: Image.Image, bounds: tuple, tile: Image.Image) -> None:
+        if self._disk_mm is None:
+            canvas.paste(tile, bounds)
+        else:
+            x0, y0, x1, y1 = bounds
+            self._disk_mm[y0:y1, x0:x1] = np.asarray(tile)
 
     def _tile_session(self):
         from .cmm.session import DocumentSession
@@ -919,8 +745,7 @@ class Renderer:
 
     def _render_tiles_parallel(
         self, *, canvas: Image.Image, document, layers: list,
-        region, final_size, tile_size: int, bleed: int,
-        aa_downsample: int, internal_w: int, internal_h: int,
+        region, final_size, grid: _TileGrid,
         n_tiles: int, early_share: float, base_frac: float,
         use_base: bool, progress: ProgressCallback,
     ) -> bool:
@@ -930,6 +755,7 @@ class Renderer:
             return False
 
         import multiprocessing as mp
+        from multiprocessing.shared_memory import SharedMemory
 
         # 外部守护进程调用方不能再启动子进程；保持现有分块计划并串行执行。
         if mp.current_process().daemon:
@@ -950,12 +776,7 @@ class Renderer:
             "session": tile_session,
             "region": region,
             "final_size": final_size,
-            "tile_size": tile_size,
-            "bleed": bleed,
-            "scale_aa": (aa_downsample
-                         if aa_downsample and aa_downsample > 1 else 1),
-            "internal_w": internal_w,
-            "internal_h": internal_h,
+            "grid": grid,
         }
         # 启动子进程前识别无法序列化的自定义图层，不为探测重复序列化大型地图。
         try:
@@ -974,15 +795,14 @@ class Renderer:
         base_shape = None
         try:
             if use_base:
-                from multiprocessing.shared_memory import SharedMemory
-
-                base = np.asarray(canvas.convert("RGB"), dtype=np.uint8)
+                base = np.asarray(canvas, dtype=np.uint8)
                 shm = SharedMemory(create=True, size=base.nbytes)
                 shared_base = np.ndarray(
                     base.shape, dtype=np.uint8, buffer=shm.buf,
                 )
                 shared_base[:] = base
                 shm_name, base_shape = shm.name, base.shape
+                del shared_base, base
 
             from concurrent.futures import ProcessPoolExecutor, wait, FIRST_COMPLETED
 
@@ -994,8 +814,6 @@ class Renderer:
                 ("tiles", 0.0),
             )
             context = mp.get_context("spawn")
-            from multiprocessing.shared_memory import SharedMemory
-
             setup_started = time.perf_counter()
             self.cancel_check()
             payload = pickle.dumps(state, protocol=pickle.HIGHEST_PROTOCOL)
@@ -1011,26 +829,23 @@ class Renderer:
                 initializer=_tile_worker_init,
                 initargs=(state_descriptor, shm_name, base_shape),
             ) as pool:
-                futures = []
+                # 完成的任务持有整块原始像素，合并后立即释放引用。
+                pending = set()
                 completed = 0
                 try:
                     for idx in range(n_tiles):
                         self.cancel_check()
-                        futures.append(pool.submit(_tile_worker_render, idx))
-                    pending = set(futures)
+                        pending.add(pool.submit(_tile_worker_render, idx))
                     while pending:
                         self.cancel_check()
                         done, pending = wait(pending, timeout=0.1, return_when=FIRST_COMPLETED)
-                        for future in done:
+                        while done:
                             self.cancel_check()
                             (idx, px0, py0, px1, py1, mode, size, raw,
-                             _worker_elapsed, tile_stats) = future.result()
+                             _worker_elapsed, tile_stats) = done.pop().result()
                             merge_started = time.perf_counter()
-                            crop = Image.frombytes(mode, size, raw)
-                            if self._disk_mm is not None:
-                                self._disk_mm[py0:py1, px0:px1] = np.asarray(crop)
-                            else:
-                                canvas.paste(crop, (px0, py0))
+                            self._paste_tile(canvas, (px0, py0, px1, py1), Image.frombytes(mode, size, raw))
+                            del raw
                             merge_seconds += time.perf_counter() - merge_started
                             self.last_stats.update(tile_stats)
                             completed += 1
@@ -1042,14 +857,12 @@ class Renderer:
                             _report_progress(
                                 progress, pct,
                                 tr("gui.progress.merge_tile", i=idx + 1,
-                                   n=n_tiles, col=(idx % math.ceil(
-                                       self.width / tile_size)) + 1,
-                                   row=(idx // math.ceil(
-                                       self.width / tile_size)) + 1),
+                                   n=n_tiles, col=idx % grid.columns + 1,
+                                   row=idx // grid.columns + 1),
                                 ("tiles", completed / n_tiles),
                             )
                 except BaseException:
-                    for future in futures:
+                    for future in pending:
                         future.cancel()
                     raise
             self.last_stats["parallel_tiles"] = time.perf_counter() - started
@@ -1083,31 +896,15 @@ class Renderer:
         final_size: int | None,
         tile_size: int,
         bleed: int,
-        aa_downsample: int = 1,
-        internal_w: int | None = None,
-        internal_h: int | None = None,
+        aa_downsample: int,
+        internal_w: int,
+        internal_h: int,
     ) -> Image.Image:
-        """将整张 W×H 画布切成若干 tile_size × tile_size 瓦片，每块独立渲染后合并。
-
-        瓦片带 bleed 重叠边：每块实际渲染 (tile + 2*bleed) 像素，
-        paste 时裁切掉 bleed，避免跨块的线段/多边形出现接缝断裂。
-
-        关键精度约束：每块瓦片使用与整图完全一致的 scale / world region / zoom
-        （通过 `_build_tile_transform` 基于整图变换平移构造），
-        因此合并结果与"不分块整图渲染"逐像素一致。
-
-        aa_downsample > 1 时，每块像素瓦片 (tile*aa) 渲染，
-        然后每块内部完成下采样，再拼合。
-        峰值内存 ≈ (tile*aa + 2*bleed)² × 3 bytes，而不是 (W*aa)²×3。
-        """
+        """连续底图整图绘制一次，矢量图层按带重叠边的瓦片绘制。"""
         W, H = self.width, self.height
-        if internal_w is None:
-            internal_w = W
-        if internal_h is None:
-            internal_h = H
-        cols = math.ceil(W / tile_size)
-        rows = math.ceil(H / tile_size)
+        cols, rows = math.ceil(W / tile_size), math.ceil(H / tile_size)
         n_tiles = cols * rows
+        grid = _TileGrid(cols, tile_size, bleed, aa_downsample, internal_w, internal_h)
         if self._active_performance is not None:
             self._active_performance.add_counter("render.tiles", n_tiles)
             self._active_performance.add_counter("render.tile_columns", cols)
@@ -1116,12 +913,10 @@ class Renderer:
         early_share = max(len(layers), 1) / max(len(self._layers), 1)
         # full_canvas 图层（地形/建成区/水面等连续场）与矢量图层分组：
         # 底图整图渲染一次（无缝），瓦片只画矢量图层并以底图区域为底色。
-        base_layers = [l for l in layers if getattr(l, "full_canvas", False)]
-        tile_layers = [l for l in layers if not getattr(l, "full_canvas", False)]
-        if any(getattr(layer, "full_canvas", False) for layer in tile_layers):
-            raise RuntimeError(
-                "连续底图图层被错误分配到瓦片渲染组。"
-            )
+        base_layers, tile_layers = [], []
+        for layer in layers:
+            group = base_layers if getattr(layer, "full_canvas", False) else tile_layers
+            group.append(layer)
         use_base = bool(base_layers)
         if self._active_performance is not None:
             self._active_performance.set_counter(
@@ -1154,58 +949,19 @@ class Renderer:
 
         self.last_stats["disk_backing_active"] = self._disk_mm is not None
 
-        # 整张 internal 画布的变换（若 aa，为 super 尺寸；否则等于 full 尺寸）
-        full_transform = _build_transform(
-            internal_w, internal_h, region, rotation=self.rotation
-        )
-
-        scale_aa = aa_downsample if aa_downsample and aa_downsample > 1 else 1
-        bleed_scaled = bleed * scale_aa
-
         if self._render_tiles_parallel(
             canvas=canvas, document=document, layers=tile_layers,
-            region=region, final_size=final_size, tile_size=tile_size,
-            bleed=bleed, aa_downsample=aa_downsample,
-            internal_w=internal_w, internal_h=internal_h,
+            region=region, final_size=final_size, grid=grid,
             n_tiles=n_tiles, early_share=early_share,
             base_frac=base_frac, use_base=use_base, progress=progress,
         ):
             return canvas
 
+        full_transform = _build_transform(internal_w, internal_h, region, rotation=self.rotation)
         # 连续底图保持不可变；从部分合成结果裁剪会使后续分块边缘带入已绘制的道路或图标。
         base_canvas = canvas.copy() if use_base else None
         for idx in range(n_tiles):
             self.cancel_check()
-            ci, ri = idx % cols, idx // cols
-            # 瓦片在 **最终画布** 上的矩形（不含 bleed，也非超采样）
-            px0 = ci * tile_size
-            py0 = ri * tile_size
-            px1 = min(px0 + tile_size, W)
-            py1 = min(py0 + tile_size, H)
-            tw, th = px1 - px0, py1 - py0
-
-            # 转到 internal（超采样）坐标：瓦片在 internal 画布上的范围
-            ipx0, ipy0 = px0 * scale_aa, py0 * scale_aa
-            ipx1, ipy1 = px1 * scale_aa, py1 * scale_aa
-            # 扩展 bleed（internal 像素为单位）
-            bpx0_in = max(0, ipx0 - bleed_scaled)
-            bpy0_in = max(0, ipy0 - bleed_scaled)
-            bpx1_in = min(internal_w, ipx1 + bleed_scaled)
-            bpy1_in = min(internal_h, ipy1 + bleed_scaled)
-            btw_in, bth_in = bpx1_in - bpx0_in, bpy1_in - bpy0_in
-
-            # 构造瓦片的 transform：scale 与整图 internal 完全一致，
-            # 仅做像素平移（world 映射到瓦片局部坐标）
-            tile_transform = _build_tile_transform(
-                full_transform,
-                full_w=internal_w,
-                full_h=internal_h,
-                offset_x=bpx0_in,
-                offset_y=bpy0_in,
-                tile_w=btw_in,
-                tile_h=bth_in,
-            )
-
             tile_start = early_share * (base_frac + (1 - base_frac) * idx / n_tiles)
             tile_end = early_share * (base_frac + (1 - base_frac) * (idx + 1) / n_tiles)
             tile_progress = None
@@ -1220,43 +976,13 @@ class Renderer:
                 tile_progress = _cb
 
             with perf_span(self._active_performance, "render.tile"):
-                tile_img = self._render_early_onto(
-                    document=document,
-                    img_w=btw_in,
-                    img_h=bth_in,
-                    region=region,
-                    final_size=final_size,
-                    layers=tile_layers,  # 底图图层已整图渲染，瓦片只画矢量层
+                bounds, crop = self._render_tile(
+                    idx, grid, full_transform, base_canvas, document=document,
+                    layers=tile_layers, region=region, final_size=final_size,
                     progress=tile_progress,
-                    progress_start=0.0,
-                    progress_total=1.0,
-                    stats_prefix=f"tile{idx}_",
-                    aa_downsample=aa_downsample if aa_downsample and aa_downsample > 1 else 1,
-                    preset_transform=tile_transform,
-                    preset_background=(
-                        self._tile_base_patch(
-                            base_canvas, bpx0_in, bpy0_in, bpx1_in, bpy1_in,
-                            btw_in, bth_in, scale_aa,
-                        ) if use_base else None),
                 )
-
-            # tile_img 已经是下采样后尺寸 (btw_in // scale_aa, bth_in // scale_aa)
-            # 从中裁切"对应 tile (tw, th) 的准确子矩形"：
-            #   瓦片 (px0, py0) 在 tile_img 内的偏移 = (ipx0 - bpx0_in) // scale_aa
-            left_off = (ipx0 - bpx0_in) // scale_aa
-            top_off = (ipy0 - bpy0_in) // scale_aa
-            right_off = left_off + tw
-            bottom_off = top_off + th
-            crop_box = (left_off, top_off, right_off, bottom_off)
-            crop_tile = tile_img.crop(crop_box)
-            # 大小校验：应该正好 (tw, th)，否则兜底 resize
-            if crop_tile.size != (tw, th):
-                crop_tile = crop_tile.resize((tw, th), Image.LANCZOS)
-            if self._disk_mm is not None:
-                # 磁盘画布：numpy 切片直写映射（落盘由 OS 分页管理）
-                self._disk_mm[py0:py1, px0:px1] = np.asarray(crop_tile)
-            else:
-                canvas.paste(crop_tile, (px0, py0))
+            self._paste_tile(canvas, bounds, crop)
+            del crop
 
             self._publish_preview(canvas, "tiles")
 
@@ -1264,7 +990,7 @@ class Renderer:
                 progress(
                     tile_end,
                     tr("gui.progress.merge_tile", i=idx + 1, n=n_tiles,
-                       col=ci + 1, row=ri + 1),
+                       col=idx % cols + 1, row=idx // cols + 1),
                 )
 
         return canvas
@@ -1281,7 +1007,6 @@ class Renderer:
         final_size: int | None,
         layers: list,
         progress: ProgressCallback,
-        total_layers: int,
         done_layers: int,
     ) -> Image.Image:
         # 磁盘画布：无条件先物化到内存一次（必须放在"无后期图层"早退之前）。
@@ -1304,58 +1029,8 @@ class Renderer:
         f_transform = _build_transform(
             result.width, result.height, region, rotation=self.rotation
         )
-        x0, z0, x1, z1 = f_transform.region
-        f_ctx = RenderContext(
-            image=result,
-            draw=ImageDraw.Draw(result),
-            transform=f_transform,
-            style=self.style,
-            world_x0=x0,
-            world_z0=z0,
-            world_x1=x1,
-            world_z1=z1,
-            zoom=f_transform.zoom,
-            final_zoom=f_transform.zoom,
-            detail_mode=self.detail_mode,
-            rotation=self.rotation,
-            performance=self._active_performance,
-            shared=self._render_shared,
-            session=self._active_session,
-            render_job=self.render_job,
-        )
-        total = max(total_layers, 1)
-        done = done_layers
-        for idx, layer in enumerate(layers):
-            self.cancel_check()
-            if layer.supports(document):
-                t0 = time.time()
-                if progress is not None:
-                    f_ctx.progress = _layer_progress_cb(
-                        layer.name, done, total, 0.0, 1.0, progress)
-                else:
-                    f_ctx.progress = None
-                _report_progress(
-                    progress, done / total,
-                    tr("gui.progress.render_layer", layer=_cn(layer.name)),
-                    (layer.name, 0.0),
-                )
-                with perf_span(
-                    self._active_performance,
-                    f"render.late_layer.{layer.name}"):
-                    layer.render(f_ctx, document)
-                if layer.name == "transport":
-                    if "transit_layout_report" in f_ctx.shared:
-                        self.last_stats["transit_layout"] = f_ctx.shared["transit_layout_report"]
-                    if "bus_corridor_report" in f_ctx.shared:
-                        self.last_stats["bus_corridors"] = f_ctx.shared["bus_corridor_report"]
-                self.last_stats[layer.name] = time.time() - t0
-                self._publish_preview(result, layer.name)
-                done += 1
-                _report_progress(
-                    progress, done / total,
-                    tr("gui.progress.render_layer", layer=_cn(layer.name)),
-                    (layer.name, 1.0),
-                )
+        ctx = self._render_context(result, f_transform, final_zoom=f_transform.zoom)
+        self._render_layers(ctx, document, layers, progress, phase="late_layer", done_layers=done_layers)
         return result
 
 

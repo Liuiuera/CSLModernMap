@@ -35,7 +35,7 @@ _POI_ICON_PROCESSING_KEYS = {
     "enabled", "merge_enabled", "merge_distance", "facility_hierarchy",
     "max_per_cell", "min_priority", "categories",
     "hidden_categories", "show_name", "name_filters", "visual_merge_enabled",
-    "visual_merge_distance", "active_profile", "visibility_snapshot",
+    "visual_merge_distance", "active_profile", "visibility_snapshot", "png_export",
     "target", "use_game_names",
 }
 

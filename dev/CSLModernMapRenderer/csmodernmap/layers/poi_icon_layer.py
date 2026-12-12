@@ -31,7 +31,8 @@ from ..data import MapData
 from .._paths import cn_icons_dir, icons_library_dir
 from ..fonts import load_pillow_font, resolve_text_font
 from ..poi_color import dominant_icon_rgb
-from ..services.poi import POIJobParams, produce as produce_poi_catalog
+from ..services.poi import POIJobParams
+from ..services.poi.service import produce as produce_poi_catalog
 from ..services.poi.ownership import poi_group_for, poi_visibility_group_for, sublayer_for
 from ..services.poi.merge import strong_name_key
 from .base import Layer, RenderContext
@@ -176,7 +177,7 @@ class POIIconLayer(Layer):
         policy = getattr(session, "_prepare_detail_policy", None)
         base = style.get("poi_icons", {}) or {}
         has_snapshot = isinstance(base.get("visibility_snapshot"), dict)
-        if (not base.get("png_export") and not _is_static_png(base)
+        if (not _is_static_png(base)
                 and not self.force_detail
                 and policy is not None and policy.poi_max_per_cell == 0):
             return
@@ -240,7 +241,6 @@ class POIIconLayer(Layer):
         name_filters = cfg.get("name_filters", {}) or {}
         show_player_names = bool(name_filters.get("player", True))
         show_important_names = bool(name_filters.get("important", True))
-        png_policy = cfg.get("png_export")
         active_profile = _active_profile(cfg)
         static_profile = _is_static_png(cfg)
         visibility = cfg.get("visibility_snapshot")
@@ -265,11 +265,6 @@ class POIIconLayer(Layer):
                 if (getattr(poi, "parent_poi_id", "")
                         and not bool(active_profile.get(
                             "png_internal_buildings", False))):
-                    continue
-            elif png_policy:
-                if ((owner == "building" or getattr(poi.source, "kind", "") == "building")
-                        and getattr(poi, "parent_poi_id", "")
-                        and not png_policy["internal_buildings"]):
                     continue
             elif float(getattr(self.ctx, "final_zoom", 1.0)) < float(getattr(poi, "min_zoom", 0.0)):
                 continue
@@ -403,9 +398,7 @@ class POIIconLayer(Layer):
             return
         policy = ctx.detail_policy
         # 内部强简化档完全关闭 POI；公共交通专用叠加层强制保留。
-        png_policy = cfg.get("png_export")
-        if (not png_policy and not static_profile
-                and active_profile.get("target") != "preview"
+        if (not static_profile and active_profile.get("target") != "preview"
                 and not self.force_detail and policy.poi_max_per_cell == 0):
             return
 
@@ -418,8 +411,7 @@ class POIIconLayer(Layer):
         self._poi_cfg = cfg
         self._active_profile = active_profile
         self._static_png_profile = static_profile
-        self._overlap_avoidance = bool(active_profile.get(
-            "overlap_avoidance", bool(png_policy)))
+        self._overlap_avoidance = bool(active_profile.get("overlap_avoidance", False))
         self._raster_scale = ctx.zoom / max(float(ctx.final_zoom), 1e-9)
         self._collision_scale = self._raster_scale if static_profile else 1.0
         defer_to_parent = getattr(self, "_defer_names", False)
@@ -445,8 +437,6 @@ class POIIconLayer(Layer):
         min_priority = int(cfg.get("min_priority", 15))
         if static_profile:
             min_priority = 0
-        elif png_policy:
-            min_priority = 35 if png_policy["mode"] == "major" else 0
         elif not self.force_detail and policy.poi_min_priority is not None:
             min_priority = max(min_priority, policy.poi_min_priority)
         show_categories = set(cfg.get("categories", []))
@@ -476,7 +466,7 @@ class POIIconLayer(Layer):
             self._load_sprite(cfg)
 
         # 4. 渲染图标（按优先级从低到高，保证高优先级在上层）
-        if png_policy or static_profile:
+        if static_profile:
             selected.sort(key=lambda p: (bool(p.parent_poi_id),
                                         p.name_source != "custom", -p.priority,
                                         p.category, p.px, p.py, p.label))
@@ -495,89 +485,41 @@ class POIIconLayer(Layer):
                 self._draw_icon_name(*args)
         self._defer_names = defer_to_parent
 
-    # ---- 初始化 ----
-
     def _visual_cluster(self, pois, cfg):
-        png_policy = cfg.get("png_export")
-        active_profile = _active_profile(cfg)
-        target = active_profile.get("target")
-        if active_profile.get("view") in {"normal", "transit", "metro"}:
-            filters = active_profile.get("distance_filters", {})
-            if any(group["distance_filter_enabled"] for group in filters.values()):
-                pois = filter_pois_by_distance(pois, {"groups": filters},
-                    allow_different_station_names=active_profile.get("allow_different_station_names", False))
-            if not active_profile["density_enabled"]:
-                return list(pois)
-            grid, limit = poi_density_params(active_profile["density_tier"])
-            aa = self.ctx.zoom / self.ctx.final_zoom
-            return select_pois(pois, grid_size=grid, max_per_cell=limit,
-                               origin=self.ctx.transform(0, 0), pixel_scale=aa)
-        if target in {"normal_png", "transit_png"}:
-            selected = filter_pois_by_distance(
-                pois, active_profile,
-                allow_different_station_names=bool(
-                    active_profile.get("allow_different_station_names", False)),
-            )
-            aa = self.ctx.zoom / self.ctx.final_zoom
-            grid = float(cfg.get('grid_size', 90))
-            limit = int(cfg.get("max_per_cell", 2))
-            return select_pois(
-                selected, grid_size=grid, max_per_cell=limit,
-                origin=self.ctx.transform(0, 0), pixel_scale=aa,
-            )
-        if target == "preview":
-            if not bool(active_profile.get("density_enabled", True)):
-                return list(pois)
-            grid, limit = poi_density_params(
-                active_profile.get("density_tier", "standard"))
-            final_zoom = float(self.ctx.final_zoom)
-            aa = self.ctx.zoom / final_zoom if final_zoom > 0 else 1.0
-            if not self.force_detail:
-                grid *= self.ctx.detail_policy.poi_grid_multiplier
-                cap = self.ctx.detail_policy.poi_max_per_cell
-                if cap is not None:
-                    limit = min(limit, cap)
-            return select_pois(
-                pois, grid_size=grid, max_per_cell=limit,
-                origin=self.ctx.transform(0, 0), pixel_scale=aa,
-                # 预览密度统一作用于候选对象；设施子对象的可见性独立，但不免除同格配额。
-            )
-        if png_policy:
-            if self.sublayer == "building" and not png_policy["merge_same_kind"]:
-                return list(pois)
-            final_zoom = float(self.ctx.final_zoom)
-            aa = self.ctx.zoom / final_zoom if final_zoom > 0 else 1.0
-            # 使用完整输出画布，而非当前分块或抗锯齿尺寸；仅提高分辨率不应增加 POI 数量。
-            width = getattr(self.ctx, "canvas_width", 0) or self.ctx.image.width
-            height = getattr(self.ctx, "canvas_height", 0) or self.ctx.image.height
-            layout_scale = max(width, height) / aa / 4096.0
-            major = png_policy["mode"] == "major"
-            grid = (110.0 if major else 70.0) * layout_scale
-            return select_pois(
-                pois, grid_size=grid, max_per_cell=2 if major else 4,
-                origin=self.ctx.transform(0, 0), pixel_scale=aa,
-            )
-        owner_key = "transit_merge_enabled" if self.sublayer == "transit" else "building_merge_enabled"
-        if not cfg.get("visual_merge_enabled", cfg.get(owner_key, cfg.get("merge_enabled", True))):
-            return list(pois)
-        final_zoom = float(self.ctx.final_zoom)
-        aa = self.ctx.zoom / final_zoom if final_zoom > 0 else 1.0
-        grid = float(cfg.get("grid_size", 90))
-        limit = int(cfg.get("max_per_cell", 2))
-        if not self.force_detail:
-            grid *= self.ctx.detail_policy.poi_grid_multiplier
-            cap = self.ctx.detail_policy.poi_max_per_cell
-            if cap is not None:
-                limit = min(limit, cap)
+        """按最终像素筛选一次，所有分块共用地图原点。"""
+        profile = _active_profile(cfg)
         origin = self.ctx.transform(0, 0)
-        unit = self.ctx.transform(1, 0)
-        ppm = math.hypot(unit[0]-origin[0], unit[1]-origin[1]) / aa
-        distance_key = "hub_core_m" if self.sublayer == "transit" else "block_gap_m"
-        distance = float(cfg.get("visual_merge_distance", cfg.get(distance_key, cfg.get("merge_distance", 0))))
+        aa = self.ctx.zoom / self.ctx.final_zoom
+        distance, ppm, overrides = 0, 1, None
+        if profile:
+            filters = profile.get("distance_filters", {})
+            if any(group["distance_filter_enabled"] for group in filters.values()):
+                pois = filter_pois_by_distance(
+                    pois, {"groups": filters},
+                    allow_different_station_names=profile["allow_different_station_names"])
+            if not profile["density_enabled"]:
+                return list(pois)
+            grid, limit = poi_density_params(profile["density_tier"])
+        else:
+            # 主题样图和直接使用样式的绘制没有作业配置。
+            owner = "transit" if self.sublayer == "transit" else "building"
+            if not cfg.get("visual_merge_enabled", cfg.get(owner + "_merge_enabled", cfg.get("merge_enabled", True))):
+                return list(pois)
+            grid, limit = float(cfg.get("grid_size", 90)), int(cfg.get("max_per_cell", 2))
+            if not self.force_detail:
+                policy = self.ctx.detail_policy
+                grid *= policy.poi_grid_multiplier
+                if policy.poi_max_per_cell is not None:
+                    limit = min(limit, policy.poi_max_per_cell)
+            distance_key = "hub_core_m" if self.sublayer == "transit" else "block_gap_m"
+            distance = float(cfg.get("visual_merge_distance", cfg.get(distance_key, cfg.get("merge_distance", 0))))
+            overrides = cfg.get("visual_merge_overrides", cfg.get("merge_overrides"))
+            if distance or overrides:
+                ppm = math.dist(origin, self.ctx.transform(1, 0)) / aa
+
         return select_pois(pois, grid_size=grid, max_per_cell=limit,
-                           origin=origin, pixel_scale=aa, distance_px=max(0, distance)*ppm,
-                           pixels_per_world=ppm,
-                           overrides=cfg.get("visual_merge_overrides", cfg.get("merge_overrides", {})))
+                           origin=origin, pixel_scale=aa, distance_px=max(0, distance) * ppm,
+                           pixels_per_world=ppm, overrides=overrides)
 
     @staticmethod
     def _resolve_icons_dir(icons_dir) -> str:
@@ -675,22 +617,14 @@ class POIIconLayer(Layer):
             ox = poi.station_box[2] - poi.px + half_w + gap
             oy = poi.station_box[1] - poi.py - half_h - gap
 
-        x = int(round(poi.px + ox - icon_img.width / 2))
-        y = int(round(poi.py + oy - icon_img.height / 2))
-        visible = icon_img.getbbox() or (0, 0, icon_img.width, icon_img.height)
-        png_policy = self._poi_cfg.get("png_export")
-        png_output = bool(png_policy) or bool(
-            getattr(self, "_static_png_profile", False))
-        pad = self._poi_cfg.get('symbol_padding', 2) * self._raster_scale
+        center_x, center_y = poi.px + ox, poi.py + oy
+        x = round(center_x - icon_img.width / 2)
+        y = round(center_y - icon_img.height / 2)
+        padding = self._poi_cfg.get('symbol_padding', 2)
+        pad = padding * self._raster_scale
         box = (x + visible[0] - pad, y + visible[1] - pad,
                x + visible[2] + pad, y + visible[3] + pad)
         icon_occupancy = getattr(self, "_icon_occupancy", None)
-        if png_output and bg_circle:
-            radius = bg_circle_size / 2
-            box = (min(box[0], poi.px + ox - radius - pad),
-                   min(box[1], poi.py + oy - radius - pad),
-                   max(box[2], poi.px + ox + radius + pad),
-                   max(box[3], poi.py + oy + radius + pad))
         static_layout_box = None
         if (getattr(self, "_static_png_profile", False)
                 and source_img is not None):
@@ -732,10 +666,9 @@ class POIIconLayer(Layer):
                 "preview", "normal_png", "transit_png"}:
             declutter = bool(getattr(self, "_overlap_avoidance", True))
         else:
-            declutter = (bool(png_policy) or (
-                self._poi_cfg.get("declutter", True)
+            declutter = (self._poi_cfg.get("declutter", True)
                 and poi.category in {"residential", "commercial", "office", "industry"}
-                and poi.name_source == "fallback"))
+                and poi.name_source == "fallback")
         collision_box = (static_layout_box if static_layout_box is not None
                          else self._collision_box(box))
         if (declutter and icon_occupancy is not None

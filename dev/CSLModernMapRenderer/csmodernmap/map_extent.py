@@ -38,53 +38,49 @@ def document_game(document) -> str:
     return str(getattr(origin, "game", "")).strip().lower()
 
 
-def document_tile_grid(document) -> TileGrid | None:
-    default = TILE_GRIDS.get(document_game(document))
-    if default is None:
-        return None
-    extensions = getattr(document, "extensions", {})
-    raw = extensions.get("map_tile_grid") if isinstance(extensions, dict) else None
-    if not isinstance(raw, dict):
-        return default
-    if raw.get("source") == "unavailable":
-        return None
-    try:
-        cols, rows, size = raw["columns"], raw["rows"], float(raw["tile_size_m"])
-        if (type(cols) is not int or type(rows) is not int
-                or not 1 <= cols <= 256 or not 1 <= rows <= 256
-                or not math.isfinite(size) or size <= 0):
-            return default
-    except (KeyError, TypeError, ValueError):
-        return default
-    grid = min(cols, rows)
-    presets = tuple(sorted({n for n in default.presets if n <= grid} | {grid}))
-    return TileGrid(default.game, size, grid, presets)
+def _tile_info(document):
+    raw = getattr(document, "extensions", {}).get("map_tile_grid")
+    return raw if isinstance(raw, dict) else {}
 
 
 def map_grid_unavailable(document):
-    extensions = getattr(document, "extensions", {})
-    raw = extensions.get("map_tile_grid") if isinstance(extensions, dict) else None
-    return isinstance(raw, dict) and raw.get("source") == "unavailable"
+    return _tile_info(document).get("source") == "unavailable"
+
+
+def document_tile_grid(document) -> TileGrid | None:
+    default = TILE_GRIDS.get(document_game(document))
+    raw = _tile_info(document)
+    if raw.get("source") == "unavailable":
+        return None
+    if not raw:
+        return default
+    try:
+        cols, rows, size = raw["columns"], raw["rows"], float(raw["tile_size_m"])
+        grid = min(cols, rows)
+        if type(cols) is not int or type(rows) is not int or grid <= 0 or not (0 < size < math.inf):
+            return default
+    except (KeyError, TypeError, ValueError, OverflowError):
+        return default
+    presets = default.presets if default else ()
+    return TileGrid(document_game(document), size, grid, tuple(sorted({n for n in presets if n < grid} | {grid})))
+
+
+def _tile_bounds(raw):
+    try:
+        x, z = map(float, raw["origin"])
+        size = float(raw["tile_size_m"])
+        east, north = x + raw["columns"] * size, z + raw["rows"] * size
+        if -math.inf < x < east < math.inf and -math.inf < z < north < math.inf:
+            return x, z, east, north
+    except (KeyError, TypeError, ValueError, OverflowError):
+        return None
 
 
 def hundred_tiles_bounds(document):
-    """100 格 CS1 文档的城市边界独立于首末高度样点的半格外沿。"""
-    if document_game(document) != "cs1":
-        return None
-    extensions = getattr(document, "extensions", None)
-    raw = extensions.get("map_tile_grid") if isinstance(extensions, dict) else None
-    if not isinstance(raw, dict):
-        return None
-    if (raw.get("columns"), raw.get("rows"), raw.get("tile_size_m")) != (10, 10, 1920):
-        return None
-    origin = raw.get("origin")
-    if not isinstance(origin, (list, tuple)) or len(origin) != 2:
-        return None
-    if not all(type(v) in (int, float) and math.isfinite(v) for v in origin):
-        return None
-    x, z = origin
-    span = raw["columns"] * raw["tile_size_m"]
-    return x, z, x + span, z + span
+    """CS1 百格地图以地块边缘为界，忽略高度样点多出的半格。"""
+    raw = _tile_info(document)
+    if document_game(document) == "cs1" and raw.get("columns") == raw.get("rows") == 10:
+        return _tile_bounds(raw)
 
 
 def layer_grid_bounds(document):
@@ -119,9 +115,14 @@ def document_city_bounds(document):
     from .export_region import document_bounds
     bounds = document_bounds(document)
     grid = document_tile_grid(document)
-    if grid is not None and grid.game == "cs2":
-        x0, z0, x1, z1 = bounds
+    if grid is None or grid.game != "cs2":
+        return bounds
+    x0, z0, x1, z1 = bounds
+    city = _tile_bounds(_tile_info(document))
+    if city is None:
         cx, cz = (x0 + x1) / 2, (z0 + z1) / 2
         half = grid.grid * grid.tile_m / 2
-        return max(x0, cx-half), max(z0, cz-half), min(x1, cx+half), min(z1, cz+half)
-    return bounds
+        city = cx - half, cz - half, cx + half, cz + half
+    a, b, c, d = city
+    left, bottom, right, top = max(x0, a), max(z0, b), min(x1, c), min(z1, d)
+    return (left, bottom, right, top) if left < right and bottom < top else bounds

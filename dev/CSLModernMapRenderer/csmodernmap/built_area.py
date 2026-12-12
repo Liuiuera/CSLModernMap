@@ -1,23 +1,4 @@
-"""城市建成区底色：由建筑轮廓推导建成区范围。
-
-用途：在地形层之上、水域层之下铺设统一底色，让城市无论位于平原还是
-高原都有一致底座（对齐高德「建成区与周边地形区分」的观感，避免建筑
-直接落在山区绿色地形上显得突兀）。
-
-「房子」判定：只把真正的房屋类建筑纳入建成区。默认排除基础设施类
-service（电力/供水/道路设施、景观道具等，如风力发电机、抽水站、
-岩石装饰），避免把非建筑设施误判为建成区。
-
-算法（对齐 water_layer 的平滑水体思路）：
-1. 世界 [-8640,8640]² 栅格化为 cell_meters 精度的整数掩膜图像
-2. 逐建筑多边形用 PIL 填充到掩膜（跳过 exclude_services）
-3. 掩膜做形态学膨胀（MaxFilter）实现 buffer_meters 外扩，弥合建筑间隙
-4. 可选把公园多边形本体填入掩膜
-5. contourpy 提取掩膜等值面轮廓（含外环与内部孔洞环）
-6. 按包含关系分组：外环 + 其内部孔洞环（偶数层=填充区，奇数层=孔洞）
-   → 渲染端对外环做 Chaikin 平滑 + aggdraw 抗锯齿填充，孔洞填质心
-   地形色（与水体图层处理岛屿的方式一致）
-"""
+"""把建筑和可选公园栅格化为建成区掩膜，提供预览轮廓和 PNG 孔洞分组。"""
 from __future__ import annotations
 
 import numpy as np
@@ -165,8 +146,7 @@ def _build_area_mask(
              (z - oz) / cell_meters - gz0)
             for x, z in pts_world
         ]
-        if len(pts) >= 3:
-            d.polygon(pts, fill=255)
+        d.polygon(pts, fill=255)
 
     # 形态学膨胀：外扩 buffer_meters 弥合建筑间隙。
     # 用 numpy 迭代 3×3 膨胀（等价一次 MaxFilter(2r+1)，但快一个数量级）。
@@ -177,7 +157,7 @@ def _build_area_mask(
         mask = Image.fromarray(arr, "L")
 
     # 可选：公园本体在建筑膨胀之后独立并入，不受建成区 buffer 影响。
-    if include_parks and (park_polys or getattr(source, "park_zones", None)):
+    if include_parks:
         d2 = ImageDraw.Draw(mask)
         for pts_world in park_polys:
             if len(pts_world) < 3:
@@ -187,8 +167,7 @@ def _build_area_mask(
                  (z - oz) / cell_meters - gz0)
                 for x, z in pts_world
             ]
-            if len(pts) >= 3:
-                d2.polygon(pts, fill=255)
+            d2.polygon(pts, fill=255)
         for district in getattr(source, "park_zones", ()):
             if district.is_background or district.boundary is not None:
                 continue
@@ -214,25 +193,15 @@ def _extract_rings(arr: np.ndarray, cell: float, origin_x: float,
     """
     # 归一化 0..1，filled 提取 50% 过渡带等值线（几何位置与硬边一致）
     z = arr.astype(np.float32) / 255.0
-    res = contourpy.contour_generator(z=z).filled(0.5, 1.5)
-    lines = res[0] if isinstance(res[0], (list, tuple)) else (res[0],)
-    pointss = res[1] if isinstance(res[1], (list, tuple)) else (res[1],)
-    rings: list[np.ndarray] = []
-    for ln, offs in zip(lines, pointss):
-        offs = np.asarray(offs)
-        for i in range(len(offs) - 1):
-            ring = ln[offs[i]:offs[i + 1]]
-            if len(ring) >= 3:
-                rings.append(ring)
-    step = cell / upscale  # 放大后每格的世界边长
-    out: list[np.ndarray] = []
-    for ring in rings:
-        # numpy 向量化坐标转换（原逐点 Python 循环，大环点数上万时耗时明显）
-        pts = np.empty((len(ring), 2), dtype=np.float64)
-        pts[:, 0] = origin_x + (ring[:, 0] + 0.5) * step
-        pts[:, 1] = origin_z + (ring[:, 1] + 0.5) * step
-        out.append(pts)
-    return out
+    lines, offsets = contourpy.contour_generator(z=z).filled(0.5, 1.5)
+    step = cell / upscale
+    rings = []
+    for line, stops in zip(lines, offsets):
+        for start, end in zip(stops, stops[1:]):
+            points = (line[start:end] + 0.5) * step + (origin_x, origin_z)
+            if _poly_area(points) >= MIN_POLY_AREA:
+                rings.append(points)
+    return rings
 
 
 def _group_regions(rings: list[np.ndarray]) -> list[dict]:
@@ -284,7 +253,7 @@ def _group_regions(rings: list[np.ndarray]) -> list[dict]:
     return regions
 
 
-def compute_built_area_rings(
+def built_area_outlines(
     source,
     cell_meters: float = 8.0,
     buffer_meters: float = 60.0,
@@ -296,30 +265,17 @@ def compute_built_area_rings(
     world_z0: float = -float("inf"),
     world_x1: float = float("inf"),
     world_z1: float = float("inf"),
-) -> tuple[list[dict], list[np.ndarray]]:
-    """计算建成区底色环（世界坐标）。
-
-    source: :class:`MapDocument`（首选）或 legacy ``MapData``（过渡）。
-    exclude_services: 不参与底色的建筑 service 列表（PascalCase，缺省用
-                      DEFAULT_EXCLUDE_SERVICES）。
-    contour_upscale: 掩膜 BILINEAR 放大倍数（1=不放大；放大只加密采样点，
-                     不改变形状，越大计算越慢）。
-    smooth_blur: 掩膜高斯模糊半径（格）。二值掩膜直接提等值线是"格子阶梯"；
-                 先模糊成连续场，50% 等值线才成为平滑曲线——这是决定轮廓
-                 圆滑度的关键参数（0 = 不平滑，保持阶梯）。
-    返回 (regions, rings)：
-    - rings: 全部环（含外环与孔洞环），按面积降序
-    - regions: 区域分组，["outer"] 为填充区环下标，["holes"] 为其孔洞环
-    """
+) -> list[np.ndarray]:
+    """提取世界坐标轮廓。预览在平滑后才判断外环和孔洞。"""
     if not getattr(source, "buildings", None) and not include_parks:
-        return [], []
+        return []
     excl = DEFAULT_EXCLUDE_SERVICES if exclude_services is None else tuple(exclude_services)
     got = _build_area_mask(
         source, cell_meters, buffer_meters, excl, include_parks,
         world_x0, world_z0, world_x1, world_z1,
     )
     if got is None:
-        return [], []
+        return []
     mask, ox, oz = got
     up = max(1, int(contour_upscale or 1))
     # 高斯模糊：把二值阶梯转成连续场，50% 等值线平滑（核心平滑手段）
@@ -331,15 +287,15 @@ def compute_built_area_rings(
         mask = mask.resize((gw * up, gh * up), Image.BILINEAR)
     arr = np.asarray(mask, dtype=np.uint8)
     if not (arr > 0).any():
-        return [], []
+        return []
 
-    rings = _extract_rings(arr, cell_meters, ox, oz, up)
-    rings = [r for r in rings if _poly_area(r) >= MIN_POLY_AREA]
-    if not rings:
-        return [], []
-    # 轮廓身份契约：regions 的索引和返回的 rings 必须来自同一个已排序列表。
-    # 不要把排序藏在 _group_regions() 内部，否则渲染层拿到的环顺序会错位。
-    rings = sorted(rings, key=_poly_area, reverse=True)
+    return _extract_rings(arr, cell_meters, ox, oz, up)
+
+
+def compute_built_area_rings(source, *args, **kwargs) -> tuple[list[dict], list[np.ndarray]]:
+    """PNG 使用同一份按面积排序的轮廓和孔洞下标。"""
+    rings = built_area_outlines(source, *args, **kwargs)
+    rings.sort(key=_poly_area, reverse=True)
     return _group_regions(rings), rings
 
 

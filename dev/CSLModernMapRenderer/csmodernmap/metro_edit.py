@@ -308,12 +308,10 @@ def build_editor_scene(layout: Any, merged_stations: Iterable[Any],
     stations = list(merged_stations)
     lines = list(transports)
     source_mode = getattr(layout, "fallback_strategy", "requested")
-    coordinate_scale = (max(float(getattr(layout, "spacing_m", 1.0)), 1.0)
-                        if source_mode == "geographic" else 1.0)
 
     def editor_point(point: Iterable[float]) -> list[float]:
         x, y = point
-        return [float(x) / coordinate_scale, float(y) / coordinate_scale]
+        return [float(x), float(y)]
     group_keys: dict[Any, str] = {}
     station_rows = []
     for station in stations:

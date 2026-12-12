@@ -1,90 +1,39 @@
-// 处理导出窗口中的预览生成与展示。
+// 导出范围、格式与画布参数。
 using System.Text.Json;
-using System.Text.Json.Nodes;
 using Microsoft.UI.Xaml;
-using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Automation;
-using Microsoft.UI.Xaml.Media;
-using Microsoft.UI.Xaml.Media.Imaging;
-using Path = System.IO.Path;
+using Microsoft.UI.Xaml.Controls;
 
 namespace CSLModernMapWinUI;
 
 internal sealed partial class ExportWindow
 {
-    private readonly MapRangePreview _rangeCanvas = new(128);
-    private readonly StackPanel _rangePreview = new() { Spacing = 4, Visibility = Visibility.Collapsed };
-    private readonly TextBlock _contentSummary = ExportDesign.Text("");
-    private readonly StackPanel _resultActions = new() { Orientation = Orientation.Horizontal, Spacing = 8,
-        Visibility = Visibility.Collapsed };
-    private readonly TextBlock _themeTitle = ExportDesign.Text("");
-    private readonly Image _themeImage = new() { Width = 44, Height = 34, Stretch = Stretch.UniformToFill };
-    private readonly InfoBar _feedback = new() { IsOpen = false, IsClosable = true, Visibility = Visibility.Collapsed };
-    private readonly InfoBar _gameRunningNotice = new() { IsOpen = false, IsClosable = false,
-        Severity = InfoBarSeverity.Warning, Visibility = Visibility.Collapsed,
-        Message = UiLanguage.Text("ExportWindow_GameRunningNotice") };
+    private readonly MapRangePreview _rangeCanvas = new(104) { Visibility = Visibility.Collapsed };
     private readonly MapRangeControls _rangeControls = new() { Spacing = 4 };
-    private RadioButton _rangeFull => _rangeControls.Full;
-    private RadioButton _rangeEntry => _rangeControls.Entry;
-    private RadioButton _rangeCustom => _rangeControls.Custom;
-    private readonly ComboBox _sizePreset = new() { Header = UiLanguage.Text("ExportWindow_Preview__sizePreset_C08C3589C7"), HorizontalAlignment = HorizontalAlignment.Stretch };
-    private readonly ComboBox _gifSizePreset = new() { Header = UiLanguage.Text("ExportWindow_Preview__sizePreset_C08C3589C7"), HorizontalAlignment = HorizontalAlignment.Stretch };
     private GrowthPlaybackFields? _gifPlayback;
-    private readonly StackPanel _sizeFields = new() { Spacing = 4 };
-    private readonly StackPanel _rotationFields = new() { Spacing = 4 };
-    private readonly Dictionary<string, RadioButton> _formatChoices = new();
     private string? _latestResultPath, _latestResultFormat;
-    private string _sharedSignature = "";
-    private bool _ready, _closed, _syncingRange, _syncingSize, _refreshingShared, _refreshSharedAgain;
-    private bool _customSizeSelected;
-    private readonly TextBlock _sizeHelp = ExportDesign.Text(UiLanguage.Text("ExportWindow_Preview__sizeHelp_A073C771CC"));
-    private readonly TextBlock _rotationHelp = ExportDesign.Text(UiLanguage.Text("ExportWindow_Preview__rotationHelp_4787583E64"));
+    private bool _closed;
 
-    private FrameworkElement BuildFormatChoices()
+    private void ConfigureFormats(JsonElement profile, string? requested)
     {
-        var cards = new Grid { ColumnSpacing = 8, RowSpacing = 8 };
-        var group = Guid.NewGuid().ToString("N");
-        foreach (string format in _format.Items)
+        string[] formats = _draftState.HasValue ? ["PNG"] : _exportRmp is not null ? ["PNG", "SVG"]
+            : _context == "metro" ? ["RMG"] : profile.GetProperty("formats").Deserialize<string[]>()!;
+        var saved = profile.TryGetProperty("output", out var output) && output.TryGetProperty("format", out var current)
+            ? current.GetString() : null;
+        foreach (var format in formats)
         {
-            var symbol = format switch
-            {
-                "PNG" => Symbol.Pictures, "GIF" => Symbol.Play, "HTML" => Symbol.World,
-                "RMG" => Symbol.Edit, _ => Symbol.Map,
+            var description = FormatDescription(format);
+            var option = new RadioButton { Tag = format, MinWidth = 0,
+                Content = new StackPanel { Spacing = 2, Children = {
+                    ExportDesign.Text(format, true), ExportDesign.Description(description)
+                }}
             };
-            var tile = new StackPanel { Spacing = 2 };
-            var heading = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-            heading.Children.Add(new SymbolIcon(symbol));
-            heading.Children.Add(ExportDesign.Text(format, true));
-            tile.Children.Add(heading);
-            var description = ExportDesign.Text(FormatDescription(format));
-            ExportDesign.Secondary(description);
-            tile.Children.Add(description);
-            var radio = new RadioButton { GroupName = group, Content = tile,
-                HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch,
-                IsChecked = SelectedFormat == format, MinWidth = 0 };
-            AutomationProperties.SetName(radio, UiLanguage.Text("ExportWindow_Preview_BuildFormatChoices_7A1260E05E") + " · " + format + " · " + FormatDescription(format));
-            radio.Checked += (_, _) => { if (_format.SelectedItem as string != format) _format.SelectedItem = format; };
-            _formatChoices.Add(format, radio);
-            _editable.Add(radio);
-            var card = ExportDesign.Card(radio);
-            card.Padding = new Thickness(10, 5, 10, 5);
-            cards.Children.Add(card);
+            AutomationProperties.SetName(option, UiLanguage.Text("ExportWindow_Preview_BuildFormatChoices_7A1260E05E") + " · " + format + " · " + description);
+            _format.Items.Add(option);
         }
-        void Arrange()
-        {
-            var tiles = cards.Children.OfType<FrameworkElement>().ToArray();
-            var columns = Math.Max(1, Math.Min(tiles.Length, (int)((cards.ActualWidth + 8) / 220)));
-            cards.ColumnDefinitions.Clear(); cards.RowDefinitions.Clear();
-            for (var n = 0; n < columns; n++) cards.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            for (var n = 0; n < tiles.Length; n++)
-            {
-                if (n % columns == 0) cards.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-                Grid.SetColumn(tiles[n], n % columns); Grid.SetRow(tiles[n], n / columns);
-            }
-        }
-        cards.SizeChanged += (_, _) => Arrange();
-        Arrange();
-        return cards;
+        _format.Visibility = Visible(formats.Length > 1);
+        _format.SelectedIndex = Math.Max(0, Array.IndexOf(formats, formats.Contains(requested) ? requested : saved));
+        _format.SelectionChanged += (_, _) => UpdateFormat();
     }
 
     private string FormatDescription(string format) => format switch
@@ -98,99 +47,157 @@ internal sealed partial class ExportWindow
         _ => UiLanguage.Text("ExportWindow_Preview_FormatDescription_D1B9C29526"),
     };
 
-    private (string Title, string Icon) LayerPresentation(string key) => key switch
+    private void ConfigureRange()
     {
-        "satellite" => (UiLanguage.Text("Satellite_LayerTitle"), "layer.terrain"),
-        "lines" => (UiLanguage.Text("ExportWindow_Preview_LayerPresentation_223B24B821"), "context.lines"),
-        "stations" => (UiLanguage.Text("ExportWindow_Preview_LayerPresentation_53E88DD68F"), "context.stations"),
-        "facility_names" => (_context == "transit" ? UiLanguage.Text("ExportWindow_Preview_LayerPresentation_CF2382056B") : UiLanguage.Text("ExportWindow_Preview_LayerPresentation_4AA668A329"), "context.names"),
-        "line_labels" => (UiLanguage.Text("ExportWindow_Preview_LayerPresentation_2035432E8A"), "context.names"),
-        "facilities" => (_context == "transit" ? UiLanguage.Text("ExportWindow_Preview_LayerPresentation_4C2772DFEA") : UiLanguage.Text("ExportWindow_Preview_LayerPresentation_22CD02F940"),
-            _context == "transit" ? "label.transit_icon" : "context.facilities"),
-        "base_water" => (UiLanguage.Text("ExportWindow_Preview_LayerPresentation_784E7FAA7F"), "context.water"),
-        "base_road" => (UiLanguage.Text("ExportWindow_Preview_LayerPresentation_BB06598E0D"), "layer.road"),
-        "base_district" => (UiLanguage.Text("ExportWindow_Preview_LayerPresentation_A3883FE83C"), "layer.district"),
-        _ => (RibbonIcons.LayerTitle(key), "layer." + key),
-    };
+        _rangePanel.Children.Add(_rangeControls);
+        _map.Content = _rangeCanvas;
+        AutomationProperties.SetName(_map, UiLanguage.Text("ExportWindow_Preview_BuildStatePane_6FB4C5C8E4"));
+        _rangeControls.Entry.Visibility = Visible(_initialRegion.HasValue);
+        (_initialRegion.HasValue ? _rangeControls.Entry : _rangeControls.Full).IsChecked = true;
+        _rangeControls.Choose.Visibility = Visibility.Collapsed;
+        _rangeControls.Full.Checked += (_, _) => SelectRegion(null);
+        _rangeControls.Entry.Checked += (_, _) => SelectRegion(_initialRegion);
+        _rangeControls.Custom.Checked += async (_, _) => await ChooseRangeAsync();
+        _rangeControls.Choose.Click += async (_, _) => await ChooseRangeAsync();
+        Loaded += async (_, _) => await LoadRangeOverviewAsync();
+    }
 
-    private Border CreateLayerState(string title, string iconId, bool enabled, string state)
+    private void SelectRegion(JsonElement? region)
     {
-        var row = new Grid { ColumnSpacing = 8 };
-        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        var icon = RibbonIcons.Create(iconId);
-        icon.Width = icon.Height = 20;
-        row.Children.Add(icon);
-        var text = ExportDesign.Text(title + " · " + state);
-        Grid.SetColumn(text, 1); row.Children.Add(text);
-        var border = ExportDesign.Card(row);
-        border.Padding = new Thickness(8, 6, 8, 6);
-        border.CornerRadius = new CornerRadius(4);
-        AutomationProperties.SetName(border, text.Text);
-        void ApplyColors()
+        _region = region;
+        var choice = !_region.HasValue ? _rangeControls.Full
+            : _region.Equals(_initialRegion) ? _rangeControls.Entry : _rangeControls.Custom;
+        choice.IsChecked = true;
+        _rangeControls.Choose.Visibility = Visible(choice == _rangeControls.Custom);
+        UpdateDimensions();
+        UpdateContextCopy();
+    }
+
+    private double[] EffectiveBounds() => _region?.GetProperty("bounds").Deserialize<double[]>() ?? _cityBounds!;
+
+    private async Task ChooseRangeAsync()
+    {
+        if (_busy || _choosing) return;
+        _choosing = true;
+        RefreshControlStates();
+        try
         {
-            if (_appearancePalettes is not { } palettes) return;
-            var transparent = new SolidColorBrush(Microsoft.UI.Colors.Transparent);
-            if (new Windows.UI.ViewManagement.AccessibilitySettings().HighContrast)
+            var range = await _engine.RequestAsync("getRangeProfile");
+            var window = new MapRangeWindow(_engine, range, EffectiveBounds(), owner: _window);
+            if (await window.ShowAsync() && window.AppliedRegion is { } region) _region = region;
+        }
+        catch (Exception error) { ShowFailure(error); }
+        finally
+        {
+            SelectRegion(_region);
+            _choosing = false;
+            RefreshControlStates();
+        }
+    }
+
+    private async Task LoadRangeOverviewAsync()
+    {
+        try
+        {
+            var range = await _engine.RequestAsync("getRangeProfile");
+            if (_closed || !range.GetProperty("available").GetBoolean()) return;
+            await _rangeCanvas.LoadAsync(range, () => !_closed && !_engineFailed, () => _rangeCanvas.Visibility = Visibility.Visible);
+        }
+        catch (Exception error) { if (!_closed) ShowFailure(error); }
+    }
+
+    private bool ValidSize => double.IsFinite(_size.Value) && _size.Value == Math.Truncate(_size.Value)
+        && _size.Value >= _size.Minimum && _size.Value <= _size.Maximum;
+
+    private void ConfigureSizes(GrowthPlayback playback)
+    {
+        _size.Header = UiLanguage.Text("ExportWindow__size_0FE38504DD");
+        _sizeHelp.Text = UiLanguage.Text("ExportWindow_Preview__sizeHelp_A073C771CC");
+        _sizePreset.Header = _gifSizePreset.Header = UiLanguage.Text("ExportWindow_Preview__sizePreset_C08C3589C7");
+        foreach (var n in new[] { 2048, 4096, 8192 })
+            _sizePreset.Items.Add(new ComboBoxItem { Content = $"{n:N0} px", Tag = n });
+        _sizePreset.Items.Add(new ComboBoxItem { Content = UiLanguage.Text("ExportWindow_Preview_BuildSizePresets_4EAFA9E925"), Tag = -1 });
+        SelectSizePreset();
+        _sizePreset.SelectionChanged += async (_, _) =>
+        {
+            if (_applyingOptions || _sizePreset.SelectedItem is not ComboBoxItem { Tag: int n }) return;
+            if (n < 0)
             {
-                var foreground = (Brush)Application.Current.Resources["SystemControlForegroundBaseHighBrush"];
-                text.Foreground = icon.Foreground = foreground;
-                border.Background = transparent;
-                border.BorderBrush = enabled ? foreground : transparent;
+                _size.Visibility = Visibility.Visible;
+                _size.DispatcherQueue.TryEnqueue(() => _size.Focus(FocusState.Programmatic));
                 return;
             }
-            var palette = palettes.GetProperty(border.ActualTheme == ElementTheme.Dark ? "dark" : "light");
-            SolidColorBrush Color(string token) => new(AppearanceControls.ParseColor(palette.GetProperty(token).GetString()!));
-            icon.Foreground = Color(enabled ? "PRIMARY" : "DISABLED");
-            text.Foreground = Color(enabled ? "TOGGLE_TEXT" : "TEXT_MUTED");
-            border.Background = enabled ? Color("TOGGLE_BG") : transparent;
-            border.BorderBrush = enabled ? Color("TOGGLE_BORDER") : transparent;
+            _size.Visibility = Visibility.Collapsed;
+            _size.Value = _savedSize = n;
+            await CommitOutputOptionAsync("size", n);
+        };
+        _size.ValueChanged += (_, _) => UpdateDimensions();
+        _size.LostFocus += async (_, _) =>
+        {
+            if (_size.Value == _savedSize) return;
+            if (!ValidSize)
+            {
+                SetFeedback(UiLanguage.Text("ExportWindow_View_9E411D9C27"), InfoBarSeverity.Error);
+                _size.Value = _savedSize;
+                return;
+            }
+            _savedSize = _size.Value;
+            await CommitOutputOptionAsync("size", (int)_savedSize);
+        };
+        if (!_formatCapabilities.TryGetProperty("GIF", out var gif)) return;
+        var presets = gif.GetProperty("sizePresets").Deserialize<int[]>()!;
+        foreach (var size in presets) _gifSizePreset.Items.Add(new ComboBoxItem { Content = $"{size:N0} px", Tag = size });
+        _gifSizePreset.SelectedIndex = Array.IndexOf(presets, gif.GetProperty("defaultSize").GetInt32());
+        _gifSizePreset.SelectionChanged += (_, _) => UpdateDimensions();
+        _gifPlayback = new GrowthPlaybackFields(playback);
+        _gifPlayback.Changed += RefreshExportStart;
+        _gifPlayback.Children.Add(ExportDesign.Description(UiLanguage.Text("Growth_Limits")));
+        _image.Children.Add(_gifPlayback);
+    }
+
+    private void SelectSizePreset()
+    {
+        var items = _sizePreset.Items.Cast<ComboBoxItem>();
+        _sizePreset.SelectedItem = items.FirstOrDefault(item => (int)item.Tag == _size.Value) ?? items.Last();
+    }
+
+    private void UpdateDimensions()
+    {
+        if (_context == "metro") return;
+        _size.Visibility = Visible(!IsGrowthGif && _sizePreset.SelectedItem is ComboBoxItem { Tag: -1 });
+        var pixels = OutputSize;
+        (int Width, int Height) dimensions = (0, 0);
+        if (_draftState is { } state)
+        {
+            var config = state.GetProperty("config");
+            var edge = config.GetProperty("longEdge").GetInt32();
+            var scale = (double)pixels / edge;
+            dimensions = ((int)Math.Round(config.GetProperty("width").GetInt32() * scale),
+                          (int)Math.Round(config.GetProperty("height").GetInt32() * scale));
+            _sizeHelp.Text = $"{UiLanguage.Text("CityEditor_ExportScale")} {edge} → {pixels} px";
         }
-        border.Loaded += (_, _) => ApplyColors();
-        border.ActualThemeChanged += (_, _) => ApplyColors();
-        return border;
-    }
-
-    private void BuildRangeControls(StackPanel extent)
-    {
-        foreach (var radio in new[] { _rangeFull, _rangeEntry, _rangeCustom }) _editable.Add(radio);
-        extent.Children.Add(_rangeControls);
-        _rangeFull.Checked += (_, _) =>
+        else
         {
-            if (_syncingRange) return;
-            _customRegion = null; _useActionRegion.IsChecked = false;
-            UpdateDimensions(); UpdateContextCopy();
-        };
-        _rangeEntry.Checked += (_, _) =>
-        {
-            if (_syncingRange) return;
-            _customRegion = null; _useActionRegion.IsChecked = true;
-            UpdateDimensions(); UpdateContextCopy();
-        };
-        _rangeCustom.Checked += async (_, _) =>
-        {
-            if (_syncingRange) return;
-            if (_customRegion is null) await ChooseRangeAsync();
-            else { _useActionRegion.IsChecked = false; UpdateDimensions(); }
-            SyncRangeControls();
-        };
-        SyncRangeControls();
+            var bounds = EffectiveBounds();
+            var rotation = (int)_rotation.SelectedItem;
+            var (width, height) = CanvasDimensions.Spans(bounds, rotation);
+            if (Math.Max(width, height) > 0 && pixels > 0)
+                dimensions = CanvasDimensions.Calculate(bounds, pixels, rotation);
+            var source = _region?.GetProperty("source").GetString() ?? _rangeSource;
+            var rangeName = source switch
+            {
+                "selection" => UiLanguage.Text("ExportWindow_UpdateDimensions_149E2A7ED9"),
+                "random_spot" => UiLanguage.Text("ExportWindow_UpdateDimensions_B4AD227A3F"),
+                "custom" => UiLanguage.Text("ExportWindow_UpdateDimensions_AEFAC3869B"),
+                _ => UiLanguage.Text("ExportWindow_UpdateDimensions_653AEA4D67"),
+            };
+            _rangeControls.Summary.Text = UiLanguage.Format("ExportWindow_UpdateDimensions_49C485EFFB", rangeName, height / 1000, width / 1000);
+            _rangeCanvas.Select(bounds);
+        }
+        _dimensions.Text = dimensions.Width > 0 && dimensions.Height > 0
+            ? UiLanguage.Format("ExportWindow_UpdateDimensions_DAC5591541", dimensions.Width, dimensions.Height)
+            : UiLanguage.Text("ExportWindow_UpdateDimensions_5C5EC61CE8");
     }
-
-    private void SyncRangeControls()
-    {
-        _syncingRange = true;
-        _rangeEntry.Visibility = _initialRegion is null ? Visibility.Collapsed : Visibility.Visible;
-        _rangeEntry.IsEnabled = !_busy && !_choosing && !_engineFailed && _initialRegion is not null;
-        var chosen = _useActionRegion.IsChecked == true && _initialRegion is not null
-            ? _rangeEntry : _customRegion is not null ? _rangeCustom : _rangeFull;
-        chosen.IsChecked = true;
-        _chooseRange.Visibility = ShowsRange && chosen == _rangeCustom ? Visibility.Visible : Visibility.Collapsed;
-        _syncingRange = false;
-        DrawRangeOutline();
-    }
-
-    private void DrawRangeOutline() => _rangeCanvas.Select(EffectiveBounds());
 
     private async Task SavePoiPolicyAsync()
     {
@@ -211,158 +218,14 @@ internal sealed partial class ExportWindow
         }
     }
 
-    private void BuildSizePresets(StackPanel image, bool metro, GrowthPlayback playback)
-    {
-        if (metro) _sizePreset.Items.Add(new ComboBoxItem { Content = UiLanguage.Text("ExportWindow_Preview_BuildSizePresets_ED705D3508"), Tag = 0 });
-        foreach (var n in new[] { 2048, 4096, 8192 })
-            _sizePreset.Items.Add(new ComboBoxItem { Content = $"{n:N0} px", Tag = n });
-        _sizePreset.Items.Add(new ComboBoxItem { Content = UiLanguage.Text("ExportWindow_Preview_BuildSizePresets_4EAFA9E925"), Tag = -1 });
-        _sizePreset.SelectionChanged += async (_, _) =>
-        {
-            if (_syncingSize || _sizePreset.SelectedItem is not ComboBoxItem { Tag: int n }) return;
-            _customSizeSelected = n < 0;
-            if (n < 0)
-            {
-                SyncSizePreset();
-                _size.DispatcherQueue.TryEnqueue(() => _size.Focus(FocusState.Programmatic));
-                return;
-            }
-            _size.Value = _savedSize = n;
-            SyncSizePreset();
-            await CommitOutputOptionAsync("size", n);
-        };
-        _editable.Add(_sizePreset);
-        if (_formatCapabilities.TryGetProperty("GIF", out var gif))
-        {
-            foreach (var item in gif.GetProperty("sizePresets").EnumerateArray())
-            {
-                var size = item.GetInt32();
-                _gifSizePreset.Items.Add(new ComboBoxItem { Content = $"{size:N0} px", Tag = size });
-            }
-            var defaultSize = gif.GetProperty("defaultSize").GetInt32();
-            _gifSizePreset.SelectedItem = _gifSizePreset.Items.OfType<ComboBoxItem>().Single(item => (int)item.Tag == defaultSize);
-            _gifSizePreset.SelectionChanged += (_, _) => UpdateDimensions();
-            _editable.Add(_gifSizePreset);
-            _sizeFields.Children.Add(_gifSizePreset);
-        }
-        ExportDesign.Secondary(_sizeHelp); ExportDesign.Secondary(_rotationHelp);
-        _sizeFields.Children.Add(_sizePreset);
-        _sizeFields.Children.Add(_size);
-        _sizeFields.Children.Add(_dimensions);
-        _sizeFields.Children.Add(_sizeHelp);
-        _rotationFields.Children.Add(_rotation);
-        _rotationFields.Children.Add(_rotationHelp);
-        image.Children.Add(new ResponsiveFieldGrid(OutputFieldColumnBreakpoint, _sizeFields, _rotationFields));
-        if (_formatCapabilities.TryGetProperty("GIF", out _))
-        {
-            _gifPlayback = new GrowthPlaybackFields(playback);
-            _gifPlayback.Changed += RefreshExportStart;
-            _editable.AddRange([_gifPlayback.Start, _gifPlayback.End, _gifPlayback.Seconds]);
-            var note = ExportDesign.Text(UiLanguage.Text("Growth_Limits"));
-            ExportDesign.Secondary(note);
-            _gifPlayback.Children.Add(note);
-            image.Children.Add(_gifPlayback);
-        }
-        SyncSizePreset();
-    }
-
-    private void SyncSizePreset()
-    {
-        if (_exportRmp is not null) return;
-        _syncingSize = true;
-        _sizePreset.SelectedItem = _customSizeSelected ? _sizePreset.Items.OfType<ComboBoxItem>().Last()
-            : _sizePreset.Items.OfType<ComboBoxItem>().FirstOrDefault(item => item.Tag is int n && n == _size.Value)
-                ?? _sizePreset.Items.OfType<ComboBoxItem>().Last();
-        _syncingSize = false;
-        _sizeFields.Visibility = ShowsOutputField("size") ? Visibility.Visible : Visibility.Collapsed;
-        _gifSizePreset.Visibility = IsGrowthGif ? Visibility.Visible : Visibility.Collapsed;
-        if (_gifPlayback is not null)
-            _gifPlayback.Visibility = _gifSizePreset.Visibility;
-        _sizePreset.Visibility = IsGrowthGif ? Visibility.Collapsed : Visibility.Visible;
-        _size.Visibility = !IsGrowthGif && ShowsOutputField("size") && _sizePreset.SelectedItem is ComboBoxItem { Tag: -1 }
-            ? Visibility.Visible : Visibility.Collapsed;
-        _rotationFields.Visibility = _rotation.Visibility;
-    }
-
-    private StackPanel BuildStatePane(JsonElement profile)
-    {
-        var pane = new StackPanel { Spacing = 6 };
-        if (_draftState.HasValue)
-        {
-            pane.Children.Add(ExportDesign.Text(UiLanguage.Text("CityEditor_Draft"), true));
-            pane.Children.Add(_contentSummary);
-            pane.Children.Add(ExportDesign.Text(UiLanguage.Text("Export_DraftSettingsHelp")));
-            var go = new Button { Content = UiLanguage.Text("Export_GoToDraft") };
-            AutomationProperties.SetAutomationId(go, "export.goToDraft");
-            go.Click += async (_, _) => { GoToDraft = true; await _window.RequestCloseAsync(); };
-            _editable.Add(go);
-            pane.Children.Add(go);
-            return pane;
-        }
-        if (_exportRmp is not null)
-        {
-            pane.Children.Add(ExportDesign.Text(UiLanguage.Text("ExportWindow_Preview_BuildStatePane_2584921CF7"), true));
-            pane.Children.Add(_contentSummary);
-            return pane;
-        }
-        _rangePreview.Children.Add(ExportDesign.Text(UiLanguage.Text("ExportWindow_Preview_BuildStatePane_6FB4C5C8E4"), true));
-        _rangePreview.Children.Add(_rangeCanvas);
-        pane.Children.Add(_rangePreview);
-        var theme = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-        _themeTitle.VerticalAlignment = VerticalAlignment.Center;
-        theme.Children.Add(_themeImage);
-        theme.Children.Add(_themeTitle);
-        pane.Children.Add(theme);
-        pane.Children.Add(ExportDesign.Text(UiLanguage.Text("ExportWindow_Preview_BuildStatePane_2584921CF7"), true));
-        pane.Children.Add(_contentSummary);
-        var details = new StackPanel { Spacing = 12 };
-        details.Children.Add(_layersSection!);
-        pane.Children.Add(new Expander { Header = UiLanguage.Text("ExportWindow_Preview_BuildStatePane_A41EB6B5A2"), Content = details,
-            HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch });
-        UpdateTheme(profile);
-        return pane;
-    }
-
-    private void UpdateTheme(JsonElement profile)
-    {
-        var name = ReadTheme(profile);
-        _themeTitle.Text = name;
-        if (profile.TryGetProperty("themeName", out var displayName)) _themeTitle.Text = displayName.GetString();
-        // 只使用随程序提供的主题缩略图。
-        var safe = Path.GetFileName(name);
-        _themeImage.Source = safe == name && File.Exists(Path.Combine(AppContext.BaseDirectory, "Assets", "Themes", name + ".png"))
-            ? new BitmapImage(new Uri($"ms-appx:///Assets/Themes/{name}.png")) : null;
-        _themeImage.Visibility = _themeImage.Source is null ? Visibility.Collapsed : Visibility.Visible;
-    }
-
-    private static Grid BuildWorkspace(StackPanel settings, StackPanel state, bool draft)
-    {
-        const double columnSpacing = 16;
-        var breakpoint = draft ? 560 : 720;
-        var grid = new Grid { RowSpacing = 8 };
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(0) });
-        grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        grid.Children.Add(settings);
-        grid.Children.Add(state);
-        Grid.SetRow(state, 1);
-        grid.SizeChanged += (_, args) =>
-        {
-            var wide = args.NewSize.Width >= breakpoint;
-            var stateWidth = draft ? 260 : Math.Min(260, args.NewSize.Width - OutputFieldColumnBreakpoint - columnSpacing);
-            grid.ColumnDefinitions[1].Width = wide ? new GridLength(stateWidth) : new GridLength(0);
-            if (wide == (Grid.GetColumn(state) == 1)) return;
-            grid.ColumnSpacing = wide ? columnSpacing : 0;
-            grid.RowSpacing = wide ? 0 : 8;
-            Grid.SetColumn(state, wide ? 1 : 0);
-            Grid.SetRow(state, wide ? 0 : 1);
-        };
-        return grid;
-    }
-
     private void InitializeResults()
     {
+        _gameRunningNotice.Message = UiLanguage.Text("ExportWindow_GameRunningNotice");
+        _copyResult.Content = UiLanguage.Text("ExportWindow__copyResult_189B772103");
+        _openResultFolder.Content = UiLanguage.Text("ExportWindow__openResultFolder_4A45AD491A");
+        _viewResult.Click += async (_, _) => await ViewResultAsync();
+        _copyResult.Click += async (_, _) => await CopyResultAsync();
+        _openResultFolder.Click += async (_, _) => await OpenResultFolderAsync();
         _window.Activated += (_, args) =>
         {
             if (args.WindowActivationState != WindowActivationState.Deactivated) UpdateGameRunningNotice();
@@ -370,29 +233,20 @@ internal sealed partial class ExportWindow
         _feedback.RegisterPropertyChangedCallback(InfoBar.IsOpenProperty, (_, _) =>
             _feedback.Visibility = _feedback.IsOpen ? Visibility.Visible : Visibility.Collapsed);
         _window.Closed += (_, _) => _closed = true;
-        _window.Root.Loaded += async (_, _) =>
-        {
-            await LoadRangeOverviewAsync();
-        };
-        _status.RegisterPropertyChangedCallback(TextBlock.TextProperty, (_, _) =>
-        {
-            _feedback.Content = null;
-            var text = _status.Text ?? "";
-            _feedback.Message = text;
-            _feedback.IsOpen = text.Length != 0;
-            _feedback.Visibility = text.Length != 0 ? Visibility.Visible : Visibility.Collapsed;
-            _feedback.Severity = new[] { UiLanguage.Text("ExportWindow_Preview_InitializeResults_28384D7AFD"), UiLanguage.Text("ExportWindow_Preview_InitializeResults_402590868F"), UiLanguage.Text("ExportWindow_Preview_InitializeResults_60120FF05F"), UiLanguage.Text("ExportWindow_Preview_InitializeResults_1559A0A78F"), UiLanguage.Text("ExportWindow_Preview_InitializeResults_B7D961B0C1"), UiLanguage.Text("ExportWindow_Preview_InitializeResults_F9D19345A0") }.Any(text.Contains)
-                ? InfoBarSeverity.Error : text.StartsWith(UiLanguage.Text("ExportWindow_Preview_InitializeResults_3E6886D17A")) || text.StartsWith(UiLanguage.Text("ExportWindow_Preview_InitializeResults_FA7DE3D933")) ? InfoBarSeverity.Success : InfoBarSeverity.Informational;
-        });
-        var retry = new Button { Content = UiLanguage.Text("ExportWindow_Preview_InitializeResults_0A07FEF6ED") };
-        retry.Click += async (_, _) => await StartAsync();
+        var retry = new Button { Content = UiLanguage.Text("ExportWindow_Preview_InitializeResults_0A07FEF6ED"), Visibility = Visibility.Collapsed };
+        retry.Click += async (_, _) => await StartExportAsync(null);
         _feedback.ActionButton = retry;
-        _feedback.RegisterPropertyChangedCallback(InfoBar.SeverityProperty, (_, _) =>
-            retry.Visibility = _feedback.Severity == InfoBarSeverity.Error ? Visibility.Visible : Visibility.Collapsed);
-        retry.Visibility = Visibility.Collapsed;
-        _editable.Add(retry);
-        _ready = true;
         UpdateGameRunningNotice();
+    }
+
+    private void SetFeedback(string? message, InfoBarSeverity severity = InfoBarSeverity.Informational, TaskError? failure = null)
+    {
+        _feedback.Message = message ?? "";
+        _feedback.Severity = severity;
+        _feedback.ActionButton.Visibility = severity == InfoBarSeverity.Error ? Visibility.Visible : Visibility.Collapsed;
+        _feedback.Content = failure is null ? null : ErrorFeedback.Actions(failure, _window.Root);
+        _feedback.IsOpen = !string.IsNullOrEmpty(message);
+        if (failure is not null) StartupTrace.Write(failure.Details);
     }
 
     private void UpdateGameRunningNotice()
@@ -400,62 +254,5 @@ internal sealed partial class ExportWindow
         var running = GameProcess.IsRunning();
         _gameRunningNotice.IsOpen = running;
         _gameRunningNotice.Visibility = running ? Visibility.Visible : Visibility.Collapsed;
-    }
-
-    internal async Task RefreshSharedSnapshotAsync()
-    {
-        if (_draftState.HasValue || _exportRmp is not null || !_ready || _closed || _engineFailed || _busy || _choosing) return;
-        if (_refreshingShared) { _refreshSharedAgain = true; return; }
-        _refreshingShared = true;
-        try
-        {
-            var profile = await _engine.RequestAsync("getExportProfile", new { context = _context, profileTarget = _profileTarget, growthStage = _growthStage });
-            if (_closed || _busy || _engineFailed) return;
-            var output = ReadOutput(profile);
-            var shared = new JsonObject();
-            if (profile.TryGetProperty("sharedFingerprint", out var fingerprint)) shared["style"] = fingerprint.GetString();
-            if (profile.TryGetProperty("metroOptions", out var diagram)) shared["diagram"] = JsonNode.Parse(diagram.GetRawText());
-            foreach (var key in new[] { "theme", "layers", "bounds", "lineIds", "lineCount", "transitOptions" })
-            {
-                if (output[key] is not { } value) continue;
-                _output[key] = value.DeepClone(); shared[key] = value.DeepClone();
-            }
-            if (profile.TryGetProperty("poiVisibility", out var visibility))
-                shared["poiVisibility"] = JsonNode.Parse(visibility.GetRawText());
-            if (profile.TryGetProperty("growthLayers", out var growthLayers))
-                shared["growthLayers"] = JsonNode.Parse(growthLayers.GetRawText());
-            var signature = shared.ToJsonString();
-            if (signature == _sharedSignature) return;
-            _sharedSignature = signature;
-            if (_summaryPanel is not null) RefreshSnapshotSummary(profile, _summaryPanel);
-            UpdateTheme(profile); UpdateDimensions();
-        }
-        catch (Exception error) { if (!_closed) ShowFailure(error); }
-        finally
-        {
-            _refreshingShared = false;
-            if (_refreshSharedAgain) { _refreshSharedAgain = false; await RefreshSharedSnapshotAsync(); }
-        }
-    }
-
-    private async Task LoadRangeOverviewAsync()
-    {
-        if (_draftState.HasValue || _context == "metro" || _closed || _engineFailed) return;
-        try
-        {
-            var range = await _engine.RequestAsync("getRangeProfile");
-            if (_closed || !range.GetProperty("available").GetBoolean()) return;
-            await _rangeCanvas.LoadAsync(range, () => !_closed && !_engineFailed,
-                loaded: () =>
-                {
-                    _rangePreview.Visibility = ShowsRange ? Visibility.Visible : Visibility.Collapsed;
-                    DrawRangeOutline();
-                });
-        }
-        catch (Exception error)
-        {
-            _rangePreview.Visibility = Visibility.Collapsed;
-            if (!_closed) ShowFailure(error);
-        }
     }
 }

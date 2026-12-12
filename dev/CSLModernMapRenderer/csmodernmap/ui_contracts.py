@@ -12,10 +12,6 @@ from pathlib import Path
 from typing import Any
 
 
-# 旧请求仍可识别 SVG 格式，但产品暂不开放该输出。
-AVAILABLE_EXPORT_FORMATS = ("PNG", "HTML")
-
-
 class ContextMode(str, Enum):
     """表示界面当前显示的地图视图上下文。"""
 
@@ -44,15 +40,6 @@ class ContextMode(str, Enum):
 
 
 MAP_OUTPUT_SIZES = (1024, 1536, 2048, 3072, 4096, 6144, 7680, 12288, 16384, 32768)
-METRO_OUTPUT_SIZES = (0, 1024, 2048, 4096, 8192, 16384, 32768)
-
-
-def export_capabilities(context: ContextMode | str) -> dict:
-    mode = ContextMode(context)
-    metro = mode == ContextMode.METRO
-    return {"formats": list(("PNG",) if mode in (ContextMode.TRANSIT, ContextMode.METRO) else AVAILABLE_EXPORT_FORMATS),
-            "sizes": list(METRO_OUTPUT_SIZES if metro else MAP_OUTPUT_SIZES),
-            "customSize": not metro, "region": not metro, "pngPoi": not metro}
 
 
 class PreviewState(str, Enum):
@@ -206,7 +193,6 @@ class ExportRequest:
     theme_snapshot: Mapping[str, Any] = field(default_factory=dict)
     layer_snapshot: Mapping[str, Any] = field(default_factory=dict)
     auto_open: bool = True
-    png_poi_options: Mapping[str, Any] = field(default_factory=dict)
     render_snapshot: Mapping[str, Any] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
@@ -238,8 +224,6 @@ class ExportRequest:
                            _as_mapping(self.layer_snapshot,
                                        name="layer_snapshot"))
         object.__setattr__(self, "auto_open", bool(self.auto_open))
-        object.__setattr__(self, "png_poi_options", _as_mapping(
-            self.png_poi_options, name="png_poi_options"))
         object.__setattr__(self, "render_snapshot", _as_mapping(
             self.render_snapshot, name="render_snapshot"))
 
@@ -257,7 +241,6 @@ class ExportRequest:
             "theme_snapshot": _copy_value(self.theme_snapshot),
             "layer_snapshot": _copy_value(self.layer_snapshot),
             "auto_open": self.auto_open,
-            "png_poi_options": _copy_value(self.png_poi_options),
             "render_snapshot": _copy_value(self.render_snapshot),
         }
 
@@ -276,7 +259,6 @@ class ExportRequest:
             theme_snapshot=value.get("theme_snapshot") or {},
             layer_snapshot=value.get("layer_snapshot") or {},
             auto_open=value.get("auto_open", True),
-            png_poi_options=value.get("png_poi_options") or {},
             render_snapshot=value.get("render_snapshot") or {},
         )
 

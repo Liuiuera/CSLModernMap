@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import json
 from collections import defaultdict, deque
+from concurrent.futures import CancelledError
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -33,49 +34,30 @@ def _station_info(name: str, number: int = 0) -> dict:
     }
 
 
-def _route_graph(snapshot: ExportSnapshot, line_id: int) -> tuple[dict[str, set[str]], bool, list[str]]:
-    topology = snapshot.transit.physical_topologies[line_id]
-    graph: dict[str, set[str]] = defaultdict(set)
+def _oriented_route(topology):
+    sequence = topology.simple_sequence
+    if sequence is not None:
+        if len(sequence) < 2:
+            raise ValueError("线路无有效站点或存在不支持的复杂分支")
+        # RMG 用 loop_pivot 表示闭环，末站仍接 lineend。
+        loop = topology.kind == "cycle"
+        if loop:
+            sequence = sequence[:-1]
+        return sequence, zip(sequence, sequence[1:]), sequence[0], loop
+
+    graph = defaultdict(set)
     for left, right in topology.edges:
         graph[left].add(right)
         graph[right].add(left)
-    sequence = list(topology.simple_sequence or topology.sequence)
-    if len(sequence) > 1 and sequence[0] == sequence[-1]:
-        sequence.pop()
-    return dict(graph), topology.kind == "cycle", sequence
-
-
-def _orient_graph(graph: dict[str, set[str]], closed: bool,
-                  preferred: list[str] | None = None) -> tuple[list[tuple[str, str]], str, bool]:
-    if len(graph) < 2 or any(len(neighbors) > 3 for neighbors in graph.values()):
+    if any(len(neighbors) > 3 for neighbors in graph.values()):
         raise ValueError("线路无有效站点或存在不支持的复杂分支")
-    edges = sum(map(len, graph.values())) // 2
-    loop = closed or (edges == len(graph) and all(len(v) == 2 for v in graph.values()))
-    if loop:
-        if edges != len(graph) or not all(len(v) == 2 for v in graph.values()):
-            raise ValueError("无法确定环线拓扑")
-        pivot = preferred[0] if preferred and preferred[0] in graph else min(graph)
-        current, previous = pivot, None
-        ordered = []
-        while True:
-            choices = sorted(graph[current] - ({previous} if previous else set()))
-            if previous is None and preferred and len(preferred) > 1 and preferred[1] in choices:
-                choices.remove(preferred[1])
-                choices.insert(0, preferred[1])
-            following = choices[0] if choices else pivot
-            ordered.append((current, following))
-            if following == pivot:
-                break
-            previous, current = current, following
-            if len(ordered) > len(graph):
-                raise ValueError("无法确定环线拓扑")
-        return ordered, pivot, True
-    if edges != len(graph) - 1:
+    if len(topology.edges) != len(graph) - 1:
         raise ValueError("无法确定线路拓扑")
-    endpoints = sorted(key for key, neighbors in graph.items() if len(neighbors) == 1)
+    endpoints = [key for key, neighbors in graph.items() if len(neighbors) == 1]
     if not endpoints:
         raise ValueError("无法确定线路端点")
-    root = preferred[0] if preferred and preferred[0] in endpoints else endpoints[0]
+    first = topology.sequence[0]
+    root = first if first in endpoints else min(endpoints)
     result: list[tuple[str, str]] = []
     seen = {root}
     queue = deque([root])
@@ -90,17 +72,20 @@ def _orient_graph(graph: dict[str, set[str]], closed: bool,
             queue.append(child)
     if len(seen) != len(graph):
         raise ValueError("线路拓扑不连通")
-    return result, root, False
+    return graph, result, root, False
 
 
-def build_rmg_param(snapshot: ExportSnapshot, line) -> dict:
+def _indexes(snapshot):
+    return ({str(station.id): station for station in snapshot.stations},
+            {line.id: line for line in snapshot.document.transit_lines})
+
+
+def build_rmg_param(snapshot: ExportSnapshot, line, *, indexes=None) -> dict:
     """把线路和站点转换为 RMG 工程参数。"""
-    graph, closed, sequence = _route_graph(snapshot, line.id)
-    edges, root, loop = _orient_graph(graph, closed, sequence)
-    station_by_id = {str(station.id): station for station in snapshot.stations}
-    lines_by_id = {other.id: other for other in snapshot.document.transit_lines}
+    ids, edges, root, loop = _oriented_route(snapshot.transit.physical_topologies[line.id])
+    station_by_id, lines_by_id = indexes or _indexes(snapshot)
     stations = {}
-    for index, station_id in enumerate(sorted(graph), 1):
+    for index, station_id in enumerate(sorted(ids), 1):
         source = station_by_id[station_id]
         info = _station_info(source.name.text or f"Station {index}", index)
         other_lines = [lines_by_id[value] for value in source.serving_line_ids
@@ -111,9 +96,6 @@ def build_rmg_param(snapshot: ExportSnapshot, line) -> dict:
                  "name": [other.name or str(other.id), other.name or str(other.id)]}
                 for other in other_lines]}]
         stations[station_id] = info
-    # RMG 的图遍历总从线路起点开始并在线路终点结束，环线也如此。
-    if loop:
-        edges = edges[:-1]
     for parent, child in edges:
         stations[parent]["children"].append(child)
         stations[child]["parents"].append(parent)
@@ -162,15 +144,20 @@ def export_rmg(snapshot: ExportSnapshot, request: ExternalExportRequest, *, chec
     files: list[Path] = []
     warnings: list[str] = []
     records: list[dict] = []
+    skipped = 0
     allowed = set(request.line_ids) if request.line_ids is not None else None
-    for line in sorted(snapshot.document.transit_lines, key=lambda item: item.id):
-        if check_cancel is not None and check_cancel():
-            raise InterruptedError("RMG export cancelled")
+    indexes = _indexes(snapshot)
+    _, lines_by_id = indexes
+    for line_id in sorted(lines_by_id):
+        if check_cancel and check_cancel():
+            raise CancelledError()
+        line = lines_by_id[line_id]
         if line.kind.value not in RAIL_KINDS or (allowed is not None and line.id not in allowed):
             continue
         try:
-            param = build_rmg_param(snapshot, line)
+            param = build_rmg_param(snapshot, line, indexes=indexes)
         except ValueError as exc:
+            skipped += 1
             warnings.append(f"{line.name or line.id}: {exc}")
             continue
         filename = f"{safe_name(line.name or str(line.id))}-{line.id}.rmg.json"
@@ -178,7 +165,6 @@ def export_rmg(snapshot: ExportSnapshot, request: ExternalExportRequest, *, chec
         path.write_text(json.dumps(param, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
         files.append(path)
         records.append({"line_id": line.id, "name": line.name, "file": filename})
-    skipped_line_count = len(warnings)
     if not records:
         warnings.append("没有可导出的轨道线路；查看 manifest.json 中的逐线原因")
     manifest = {
@@ -193,5 +179,4 @@ def export_rmg(snapshot: ExportSnapshot, request: ExternalExportRequest, *, chec
     manifest_path = directory / "manifest.json"
     manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     files.append(manifest_path)
-    return ExternalExportResult(directory, tuple(files), tuple(warnings),
-                                skipped_line_count=skipped_line_count)
+    return ExternalExportResult(directory, tuple(files), tuple(warnings), skipped)

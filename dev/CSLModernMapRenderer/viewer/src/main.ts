@@ -2,13 +2,14 @@
 import { i18n, setLanguage } from './i18n';
 import maplibregl, { type ExpressionSpecification, type Map as MapLibreMap, type Marker } from 'maplibre-gl';
 import './style.css';
-import {candidate_points, group_candidates, obstacle_score, placement_reason, rank_candidates,
-  type Point, type Box, type Candidate, type Placed} from './transit-badge-layout.js';
+import type {Point} from './transit-badge-layout.js';
+import {createLabelLayout} from './label-layout';
+import {badgeMetrics, badgeStyle, paintTransitBadge, sizeTransitBadge, placeTransitBadges} from './transit-badges';
 import { PreviewPerformance } from './performance';
 import {GrowthTrack, growthGeometry, growthSources, type GrowthSource, type GrowthBounds, type GrowthFeature} from './growth-replay';
 import {featureIds, ridePoiFilter, ridePoiVisible, stationAnchors, stationFacilityOffset, stationIconOffset, stationStopIds} from './poi-anchors';
 import { setUiAppearance } from './ui-appearance';
-import { SurfaceDistanceLayer, type SurfaceDistanceSpec } from './surface-distance-layer';
+import { SurfaceDistanceLayer } from './surface-distance-layer';
 import { AreaSurfaceLayer } from './area-surface-layer';
 import { NavigationControl, ROUTE_STOP_LAYER } from './routing/ui';
 import { Preview3D, BUILDINGS_3D, CAMERA_TRANSITION_MS } from './preview-3d';
@@ -17,10 +18,14 @@ import { showObjectCard } from './object-card';
 import type {SearchFeature} from './preview-search';
 import { queryRenderedFeatures, queryRenderedFeaturesOnce, setFeatureQueryErrorHandler } from './rendered-features';
 import {ArtworkView, type ArtworkDelivery, type ArtworkTool, type ArtworkObserveAction, type ArtworkPick} from './artwork-view';
-import { trafficColor as trafficColorExpression } from './traffic-paint';
+import {embeddedProvider, httpProvider, loadSceneFonts, type ResourceProvider,
+  type FullTheme, type SceneManifest, type EmbeddedPayload} from './scene-resources';
+import {LOCAL_METERS_PER_DEGREE, buildRoadLayers, roadFilter, roadColor, roadWidth,
+  navigationWidth, navigationWidthMeters, trafficLayers, trafficStyles, trafficColor,
+  type RoadLayer, type RoadTheme} from './road-paint';
 import {applyPreviewQuality, htmlPreviewQuality, previewTolerance, readPreviewQuality, DEFAULT_PREVIEW_QUALITY,
   type PreviewQuality} from './preview-quality';
-import type { Edge, Endpoint, NavigationPackage, RouteResult } from './routing/types';
+import type { Edge, Endpoint, RouteResult } from './routing/types';
 import './interface-style.css';
 
 // 单文件导出模式：整份场景（manifest + sources + 图片）已内联在
@@ -54,32 +59,7 @@ if (EMBEDDED) {
   maplibregl.setWorkerUrl(new URL('./assets/maplibre-gl-csp-worker.js', window.location.href).href);
 }
 
-type RoadPaint = { fill: string; border: string; lineWidth: number; borderPx: number; dash?: number[] | null; enabled: boolean };
-type RoadTheme = { background: string; sizeContract: 'pixel-v2'; opacity?: number; levels: Record<string, RoadPaint> };
-type FullTheme = Record<string, any> & { road: RoadTheme };
-type SceneManifest = { growthStage?: number; growthLayers?: string[]; performanceDiagnostics?: boolean; schemaVersion: number; sceneId: string; revision: number;
-  htmlQuality?: string; completion?: 'base' | 'complete';
-  roadOrder?: {flatGroups?: unknown[]};
-  world: { bounds?: [number, number, number, number]; geoBounds: [[number, number], [number, number]] }; sources: Record<string, string>;
-  sourceRevisions: Record<string, number>; poiAtlas: { image: string; index: string };
-  fonts?: Record<string, {family: string; url: string}>;
-  navigation?: {schemaVersion: number; url: string};
-  navigationRoute?: Record<string, unknown>;
-  navigationRouteOmitted?: string;
-  navigationIncomplete?: boolean;
-  initialRegion?: [number, number, number, number];
-  exportRegion?: [number, number, number, number];
-  rotation?: number;
-  view?: { mode: string; options: Record<string, any> };
-  terrainCorners?: [number, number][] | null;
-  satelliteCorners?: [number, number][] | null;
-  satelliteAvailable?: boolean;
-  satelliteSize?: number[];
-  areaSurfaces?: boolean;
-  surfaceFields?: {
-    builtArea?: SurfaceDistanceSpec & { url: string; color?: string; bufferMeters?: number; edgeMeters?: number };
-  };
-  layers: Record<string, boolean>; renderStack?: string[]; theme: FullTheme };
+
 type PreviewCommand = { type: string; inspectorSession?: number; sceneId?: string; revision?: number; manifestUrl?: string; preserveArtwork?: boolean;
   artwork?: ArtworkDelivery; documentEpoch?: number; artworkRevision?: number;
   observation?: {scale?: number; x?: number; y?: number};
@@ -95,16 +75,6 @@ type PreviewCommand = { type: string; inspectorSession?: number; sceneId?: strin
   enabled?: boolean; rotationEnabled?: boolean; guideAvailable?: boolean; pendingLayers?: string[]; lockedLayers?: string[];
   immersive?: boolean; road?: boolean; district?: boolean; gameNames?: boolean; zone?: boolean; textOnly?: boolean;
   icons?: Record<string, boolean>; names?: Record<string, boolean> };
-// 单文件导出：整份场景内联数据的结构（与 web_export_v2.py 的 payload 对应）
-type EmbeddedPayload = {
-  manifest: SceneManifest;
-  embedded: {
-    sources: Record<string, any>;          // 文件名(无查询串) -> FeatureCollection
-    images: Record<string, string>;        // 文件名 -> data URI
-    fonts?: Record<string, string>;        // 文件名 -> data URI
-    poiAtlasIndex: Record<string, any>;    // 文件名 -> 解析后的 atlas 索引
-  };
-};
 type ExportSizing = {viewport: number[]; radius: number; stroke: number; badge_size: number; fill: string; outline: string};
 declare global { interface Window { cslPreview: { dispatch: (command: PreviewCommand) => Promise<void>;
   artworkState: () => ReturnType<ArtworkView['snapshot']>;
@@ -116,37 +86,17 @@ declare global { interface Window { cslPreview: { dispatch: (command: PreviewCom
   __CSL_PREVIEW_QUALITY__?: PreviewQuality;
   __CSL_NATIVE_CAMERA__?: () => {enabled: boolean; pitch: number; bearing: number; moving: boolean; extrusion: boolean} } }
 
-const MPP0 = 156543.03392804097;
-const LOCAL_METERS_PER_DEGREE = 111195;
-const WEB_MERCATOR_METERS_PER_DEGREE = 2 * Math.PI * 6378137 / 360;
 const status = document.querySelector<HTMLDivElement>('#status')!;
 
-/**
- * 预览器只在**出错**时说话。
- *
- * 加载中 / 正在更新 / 视图切换这类过程状态一律不显示：它们会盖住左下角的
- * 比例尺，而且宿主 GUI 的标题栏已经在表达同一件事。空文本 = 隐藏整条。
- */
 function setError(text: string): void {
   status.textContent = text;
   status.hidden = text === '';
 }
-// 操作提示。用 querySelector 而非 `!` 断言：导出页的历史模板未必带这个 div，
-// 缺了就是「没有提示可用」，不该让整份脚本在加载期炸掉。
+// 旧导出模板可能没有操作提示。
 const hint = document.querySelector<HTMLDivElement>('#hint');
 /** 淡出时长，与 style.css 里 #hint 的 transition 保持一致。 */
 const HINT_FADE_MS = 320;
 
-/**
- * 地图**画出来之后**才有意义的一句操作提示，由宿主翻好文案传进来
- * （前端没有 i18n 设施，也不该为一句提示长出第二套）。
- *
- * 为什么不在加载前就显示：那时屏上还没有地图，讲「拖动、缩放」没有对象可指，
- * 而且用户一选存档这句就会被「正在生成地图…」整段顶掉，实际根本读不到。
- *
- * 停留时间交给用户而不是计时器：他不自己消失，一直挂到用户真的动手操作地图
- * 为止（见下面的 dismissHint 绑定）。提示本身 `pointer-events: none`，不挡交互。
- */
 function showHint(text: string): void {
   if (!hint || !text) return;
   hint.textContent = text;
@@ -192,8 +142,7 @@ const renderGroups: Record<string, string[]> = {
   poi_area: ['poi-area'], land_use: ['land-use'],
   water: ['water-fill', 'water-shore'], building: ['buildings', 'buildings-outline'],
   road: [],
-  railway: railwayLayers, traffic: ['traffic-base', 'traffic-forward-casing', 'traffic-backward-casing',
-      'traffic-forward-fill', 'traffic-backward-fill'],
+  railway: railwayLayers, traffic: trafficLayers.map(layer => layer.id),
   procedural_objects: ['procedural-objects'], district: ['district-fill', 'district-border', 'district-surface'],
   zone: ['zone-fill', 'zone-border', 'zone-surface'],
   transit: ['transit', 'stations', 'tv-line', 'tv-station', 'tv-station-interchange'],
@@ -221,7 +170,8 @@ let sceneProvider: ResourceProvider | null = null;
 let trafficRequest: AbortController | null = null;
 let trafficSourceRevision: number | null = null;
 let transitStationDisplayFeatures: any[] = [];
-const registeredIcons = new Set<string>();
+let registeredIcons = new Map<string, ImageData>();
+let sharedAtlasUrl: string | undefined;
 let labelLayoutKey = '';
 let transitBadgeLayoutKey = '';
 let labelLayoutTime = -Infinity, labelTimer = 0, labelDirty = false;
@@ -230,7 +180,6 @@ const symbolFadeDuration = 300;
 let poiAnchorInputs: unknown[] = [];
 const labelMeasure = document.createElement('canvas').getContext('2d')!;
 const labelWidths = new Map<string, {font: string; width: number}>();
-const loadedFonts = new Set<string>();
 let currentManifest: SceneManifest | null = null, currentTheme: FullTheme | null = null;
 let artworkBrowseTheme: FullTheme | null = null;
 let artworkBrowseLayers: Record<string, boolean> | null = null;
@@ -271,10 +220,14 @@ function postEvent(type: string, payload: Record<string, unknown> = {}): void {
   if (window.chrome?.webview) window.chrome.webview.postMessage(JSON.stringify(event));
   else window.webkit?.messageHandlers?.cslPreview?.postMessage(event);
 }
-function reportError(error: unknown, identity?: {sceneId?: string; revision?: number; stage?: string}, fatal = true): void {
+function errorDetails(error: unknown) {
   const message = error instanceof Error ? error.message : String(error);
-  if (fatal) setError(i18n.t("main_reportError_8a023d6da8", { p0: message }));
-  postEvent('renderError', { message, fatal, details: error instanceof Error ? error.stack : message, ...identity });
+  return {message, details: error instanceof Error ? error.stack : message};
+}
+function reportError(error: unknown, identity?: {sceneId?: string; revision?: number; stage?: string}, fatal = true): void {
+  const failure = errorDetails(error);
+  if (fatal) setError(i18n.t("main_reportError_8a023d6da8", { p0: failure.message }));
+  postEvent('renderError', {...failure, fatal, ...identity});
 }
 const queryNotice = document.createElement('div');
 queryNotice.className = 'query-notice'; queryNotice.hidden = true;
@@ -324,7 +277,9 @@ const preview3d = new Preview3D(() => outputBearing(outputRotation), dismissHint
 map.addControl(preview3d, 'bottom-right');
 const navigation: NavigationControl = new NavigationControl(map,
   () => selectionMode || selectionStart !== null, dismissHint,
-  navigationPlaceAt, {properties: navigationRoadStyle, width: navigationWidth, widthMeters: navigationWidthMeters}, preview3d);
+  navigationPlaceAt, {properties: navigationRoadStyle,
+    width: casing => navigationWidth(currentTheme?.road, casing),
+    widthMeters: edge => navigationWidthMeters(currentTheme?.road, navigationRoadStyle(edge))}, preview3d);
 navigation.onNavigationOpened = () => postEvent('navigationOpened');
 let rideRoute: RouteResult | null = null;
 let rideStopIds = new Set<string>(), rideLineIds = new Set<number>();
@@ -337,8 +292,7 @@ navigation.onRideSegmentsOnlyChanged = (route, stations) => {
   rideLineIds = new Set(rides.map(leg => Number(leg.lineId)));
   rideBuildingIds = new Set(Object.values(stations ?? {}).flatMap(station =>
     station.platforms.some(id => rideStopIds.has(id)) ? station.buildingIds ?? [] : []));
-  updateTransitNetworkFilters();
-  updatePoiFilters();
+  updateTransitFilters(selectedTransitRouteIds());
   labelLayoutKey = ''; scheduleLabels();
 };
 preview3d.onToggle = enabled => navigation.simulation.set3DEnabled(enabled);
@@ -364,7 +318,7 @@ const previewControls = new PreviewControls(navigation, feature => {
 }, (mode, visible) => {
   const hidden = hiddenMapTransitModes[contextMode];
   if (visible) hidden.delete(mode); else hidden.add(mode);
-  updateTransitNetworkFilters(); updateTransitViewLayout(); updatePoiFilters();
+  updateTransitViewLayout();
   transitBadgeLayoutKey = ''; labelLayoutKey = ''; scheduleLabels();
 }, () => fitBounds(CAMERA_TRANSITION_MS), delta => {
   navigation.simulation.stop(); map.zoomTo(map.getZoom() + delta);
@@ -417,6 +371,12 @@ function updateQuickLayers(): void {
 
 const token = (name: string): Record<string, any> => currentTheme?.[name] ?? {};
 function add(layer: any): void { map.addLayer(layer); customLayers.push(layer.id); }
+function removeCustomLayer(id: string): void {
+  if (map.getLayer(id)) map.removeLayer(id);
+  const index = customLayers.indexOf(id);
+  if (index >= 0) customLayers.splice(index, 1);
+  delete selectableObjects[id];
+}
 function applyRenderStack(): void {
   const stack = currentManifest?.renderStack;
   if (!stack?.length) return;
@@ -453,11 +413,6 @@ function painterOrderedOpacity(value: number): ExpressionSpecification {
   return ['*', value, ['coalesce',
     ['number', ['get', '__csl_preview_water_opacity']], 1]] as ExpressionSpecification;
 }
-function roadToken(field: keyof RoadPaint, fallback: string | number): ExpressionSpecification {
-  const value: unknown[] = ['match', ['get', 'styleKey']];
-  for (const [key, paint] of Object.entries(currentTheme?.road.levels ?? {})) value.push(key, paint[field]);
-  value.push(fallback); return value as ExpressionSpecification;
-}
 // 草稿按画布比例绘制，单文件地图沿用导出样式。
 function usesDistanceSizing(): boolean { return (!EMBEDDED || QUALITY_SAMPLE) && artworkBrowseTheme === null; }
 const distanceZooms = [11, 13, 15, 17] as const;
@@ -482,47 +437,11 @@ function previewFontSize(base: number, zoom: number): number {
   const middle = base * previewQuality.textPercent / 100;
   return usesDistanceSizing() ? distanceSize(middle, zoom, Math.min(middle * .5, 10)) : base;
 }
-function widthAt(_z: number, casing = false): ExpressionSpecification {
-  const fill = roadToken('lineWidth', 0);
-  return casing ? ['+', fill, roadToken('borderPx', 0)] : fill;
-}
-function fillWidth(): ExpressionSpecification { return widthAt(0); }
-function casingWidth(): ExpressionSpecification { return widthAt(0, true); }
 function navigationRoadStyle(edge: Edge): Record<string, unknown> {
   const properties = navigationRoadProperties.get(edge.sourceSegmentId);
   return {physicalWidth: properties?.physicalWidth ?? edge.widthM ?? 0,
     styleKey: properties?.styleKey ?? `${edge.level}:${edge.mode.toLowerCase()}`,
     surfaceWidth: properties?.geometryRole === 'road-surface' ? properties.physicalWidth : 0};
-}
-function navigationWidth(casing: boolean): ExpressionSpecification {
-  const alternative = ['==', ['get', 'alternative'], true];
-  return ['interpolate', ['exponential', 2], ['zoom'], ...Array.from({length: 25}, (_, z) => [z,
-    ['case', ['==', ['get', 'mode'], 'RIDE'], casing ? 10 : 6,
-      ['+', casing ? 6 : 0, ['max', ['case', alternative, 5, 8],
-        ['*', ['case', alternative, 1.3, 1.6], ['case', ['>', ['get', 'surfaceWidth'], 0],
-          ['*', ['get', 'surfaceWidth'], Math.pow(2, z)/MPP0*WEB_MERCATOR_METERS_PER_DEGREE/LOCAL_METERS_PER_DEGREE],
-          widthAt(z)]]]]]
-  ]).flat()] as ExpressionSpecification;
-}
-function navigationWidthMeters(edge: Edge): number {
-  const properties = navigationRoadStyle(edge);
-  // MapLibre 的地面投影使用 512px 瓦片；既有路线宽度表达式沿用 256px 基准。
-  if (Number(properties.surfaceWidth) > 0) return Number(properties.surfaceWidth)/2;
-  const paint = currentTheme?.road.levels?.[String(properties.styleKey)];
-  const ppm = 2**18/MPP0*WEB_MERCATOR_METERS_PER_DEGREE/LOCAL_METERS_PER_DEGREE;
-  return Number(paint?.lineWidth ?? 0)/(ppm*2);
-}
-// 表面多边形已包含道路宽度，边界只绘制外沿，同时保留固定像素和缩放宽度。
-function borderWidth(): ExpressionSpecification { return roadToken('borderPx', 0); }
-function enabledFilter(): ExpressionSpecification { const value: unknown[] = ['match', ['coalesce', ['get', 'sourceStyleKey'], ['get', 'styleKey']]];
-  for (const [key, paint] of Object.entries(currentTheme?.road.levels ?? {})) value.push(key, paint.enabled);
-  value.push(true); return ['==', value as ExpressionSpecification, true]; }
-const role = (name: string): ExpressionSpecification => ['all', enabledFilter(), ['==', ['get', 'geometryRole'], name]];
-
-type RoadLayer = {id: string; role: string; rank: number; type: 'line' | 'fill';
-  paint: 'border' | 'fill'; width?: 'border' | 'casing' | 'fill'; flatOrder?: number};
-function roadLineWidth(width: RoadLayer['width']): NumericStyle {
-  return scaledLine(width === 'border' ? borderWidth() : width === 'casing' ? casingWidth() : fillWidth());
 }
 let roadLayers: RoadLayer[] = [];
 function contextFade(): number {
@@ -534,79 +453,25 @@ function roadOpacity(): number {
   return contextMode === 'transit' && contextOptions.base_road === false ? 0
     : (currentTheme?.road.opacity ?? 1) * contextFade();
 }
-function roadFilter(layer: RoadLayer): ExpressionSpecification {
-  return ['all', role(layer.role), ['==', ['coalesce', ['get', 'rank'], 0], layer.rank],
-    layer.flatOrder === undefined ? ['!', ['has', 'flatGroup']]
-      : ['all', ['has', 'flatGroup'], ['==', ['get', 'sortKey'], layer.flatOrder]]];
-}
 function addRoads(): void {
-  const rolesByRank = new Map<number, Set<string>>();
-  const flatRolesByRank = new Map<number, Map<number, Set<string>>>();
-  for (const feature of replay?.tracks.get('roads')?.geometry ?? sourceData.roads?.features ?? []) {
-    const rank = Number(feature.properties?.rank ?? 0);
-    if (!rolesByRank.has(rank)) rolesByRank.set(rank, new Set());
-    rolesByRank.get(rank)!.add(String(feature.properties?.geometryRole));
-    const p = feature.properties;
-    if (p?.flatGroup !== undefined) {
-      if (!flatRolesByRank.has(rank)) flatRolesByRank.set(rank, new Map());
-      const orders = flatRolesByRank.get(rank)!;
-      if (!orders.has(p.sortKey)) orders.set(p.sortKey, new Set());
-      orders.get(p.sortKey)!.add(p.geometryRole);
-    }
+  const road = currentTheme?.road;
+  roadLayers = buildRoadLayers(replay?.tracks.get('roads')?.geometry ?? sourceData.roads?.features ?? []);
+  for (const layer of roadLayers) {
+    const {id, role, type, paint} = layer;
+    const color = roadColor(road, paint);
+    add({id, type, source: 'roads', filter: roadFilter(road, layer),
+      layout: type === 'fill' ? {'fill-sort-key': ['get', 'sortKey']} : {
+        'line-cap': role === 'road-edge' ? 'round' : 'butt',
+        'line-join': 'round', 'line-sort-key': ['get', 'sortKey']},
+      // 人为多边形切口不能获得 MapLibre 隐式轮廓。
+      paint: type === 'fill' ? {'fill-color': color, 'fill-opacity': roadOpacity(), 'fill-antialias': false}
+        : {'line-color': color, 'line-opacity': roadOpacity(), 'line-width': scaledLine(roadWidth(road, layer))}});
+    if (paint === 'fill') selectableObjects[id] = {objectType: 'road', styleLayer: 'road', priority: 75};
   }
-  const ranks = [...rolesByRank.keys()].sort((a, b) => a-b);
-  roadLayers = [];
-  for (const rank of ranks) {
-    const suffix = rank === 0 ? '' : `-rank-${rank}`;
-    // 同一等级先绘制全部外沿，再绘制全部路面；高等级完整覆盖低等级表面。
-    const definitions = [
-      ['road-surface-casing', 'road-boundary', 'line', 'border', 'border'],
-      ['road-casing', 'road-edge', 'line', 'border', 'casing'],
-      ['road-piece-casing', 'road-piece', 'line', 'border', 'casing'],
-      ['road-transition-casing', 'road-transition', 'line', 'border', 'casing'],
-      ['road-surface-fill', 'road-surface', 'fill', 'fill', undefined],
-      ['road-fill', 'road-edge', 'line', 'fill', 'fill'],
-      ['road-piece-fill', 'road-piece', 'line', 'fill', 'fill'],
-      ['road-transition-fill', 'road-transition', 'line', 'fill', 'fill'],
-    ] as const;
-    const flatRoles = flatRolesByRank.get(rank) ?? new Map<number, Set<string>>();
-    const variants: Array<{definition: typeof definitions[number]; flatOrder?: number}> =
-      definitions.map(definition => ({definition}));
-    for (const [flatOrder, roles] of [...flatRoles].sort((a, b) => a[0]-b[0]))
-      for (const definition of definitions)
-        if (roles.has(definition[1])) variants.push({definition, flatOrder});
-    // 回退组内的原生路面与中心线必须共用样式顺序，不能由图元类型决定覆盖。
-    variants.sort((a, b) => Number(a.definition[3] === 'fill')-Number(b.definition[3] === 'fill'));
-    for (const {definition: [base, geometryRole, type, paint, width], flatOrder} of variants) {
-      if (!rolesByRank.get(rank)?.has(geometryRole)) continue;
-      const layer: RoadLayer = {id: base+suffix+(flatOrder === undefined ? '' : `-flat-${flatOrder}`),
-        role: geometryRole, rank, type, paint, width, flatOrder};
-      roadLayers.push(layer);
-      add({id: layer.id, type, source: 'roads', filter: roadFilter(layer),
-        layout: type === 'fill' ? {'fill-sort-key': ['get', 'sortKey']} : {
-          'line-cap': geometryRole === 'road-edge' ? 'round' : 'butt',
-          'line-join': 'round', 'line-sort-key': ['get', 'sortKey']},
-        paint: type === 'fill' ? {'fill-color': roadToken('fill', '#fff'),
-          'fill-opacity': roadOpacity(),
-          // 人为多边形切口不能获得 MapLibre 隐式轮廓。
-          'fill-antialias': false} : {
-          'line-color': roadToken(paint, paint === 'border' ? '#c3c8d2' : '#fff'),
-          'line-opacity': roadOpacity(),
-          'line-width': roadLineWidth(width)}});
-      if (paint === 'fill') selectableObjects[layer.id] = {
-        objectType: 'road', styleLayer: 'road', priority: 75};
-    }
-  }
-  groups.road = roadLayers.map(layer => layer.id);
-  renderGroups.road = [...groups.road];
+  groups.road = renderGroups.road = roadLayers.map(layer => layer.id);
 }
 function rebuildRoadLayers(): void {
-  for (const layer of roadLayers) {
-    if (map.getLayer(layer.id)) map.removeLayer(layer.id);
-    const index = customLayers.indexOf(layer.id);
-    if (index >= 0) customLayers.splice(index, 1);
-    delete selectableObjects[layer.id];
-  }
+  for (const {id} of roadLayers) removeCustomLayer(id);
   addRoads();
 }
 
@@ -635,28 +500,27 @@ function effectivePoiIcons(): Record<string, boolean> {
   if (showsTransportOverlay() && !showsPoiTextOnly()) icons.transit = contextOptions.facilities_enabled !== false;
   return icons;
 }
-function poiVisibilityFilter(): ExpressionSpecification {
+function poiLayers(serving: ExpressionSpecification[]): {id: string; source: string; filter: ExpressionSpecification}[] {
   const icons = effectivePoiIcons();
-  const visibleGroups = ['transit', 'facility', 'ordinary', 'area'].filter(group => icons[group] !== false);
+  const groups = ['transit', 'facility', 'ordinary', 'area'];
+  const visibleGroups = groups.filter(group => icons[group] !== false);
   const ownGroup: ExpressionSpecification = ['in', ['coalesce', ['get', 'visibilityGroup'], ['get', 'poiGroup'],
     ['case', ['==', ['get', 'owner'], 'transit'], 'transit', 'ordinary']],
     ['literal', visibleGroups]];
-  return ['all', ownGroup, poiLineSelectionFilter(), ...(rideRoute ? [ridePoiFilter(rideStopIds, rideLineIds, rideBuildingIds)] : []),
-    ...['transit', 'facility', 'ordinary', 'area']
-    .filter(group => icons[group] === false)
-    .map<ExpressionSpecification>(group => ['!', ['in', group, ['coalesce', ['get', 'visibilityGroups'], ['literal', []]]]])];
-}
-function poiFilter(): ExpressionSpecification {
-  if (lineInspectionFocus) return alwaysFalseFilter();
+  const lines: ExpressionSpecification = ['any', ['!=', ['get', 'lineRelated'], true], ...serving];
+  const visible: ExpressionSpecification = ['all', ownGroup, lines,
+    ...(rideRoute ? [ridePoiFilter(rideStopIds, rideLineIds, rideBuildingIds)] : []),
+    ...groups.filter(group => icons[group] === false)
+      .map<ExpressionSpecification>(group => ['!', ['in', group, ['coalesce', ['get', 'visibilityGroups'], ['literal', []]]]])];
   const zoom: ExpressionSpecification = ['zoom'];
-  return ['all', poiVisibilityFilter(), ['!=', ['get', 'owner'], 'transit'],
+  const mapFilter = (owner: '==' | '!='): ExpressionSpecification => ['all', visible, [owner, ['get', 'owner'], 'transit'],
     ['<=', ['get', 'minZoom'], zoom], ['in', zoom, ['get', 'visibleZooms']]];
-}
-function transitPoiFilter(): ExpressionSpecification {
-  if (showsTransportOverlay()) return alwaysFalseFilter();
-  const zoom: ExpressionSpecification = ['zoom'];
-  return ['all', poiVisibilityFilter(), ['==', ['get', 'owner'], 'transit'],
-    ['<=', ['get', 'minZoom'], zoom], ['in', zoom, ['get', 'visibleZooms']]];
+  return [
+    {id: 'pois', source: 'map-pois-displaced', filter: lineInspectionFocus ? alwaysFalseFilter() : mapFilter('!=')},
+    {id: 'transit-pois', source: 'map-pois-displaced', filter: showsTransportOverlay() ? alwaysFalseFilter() : mapFilter('==')},
+    {id: 'tv-poi', source: 'transit-view-pois-displaced', filter: ['all', visible, ['<=', ['coalesce', ['get', 'minZoom'], 0], zoom],
+      ['any', ['==', ['get', 'iconStatus'], 'empty'], ['in', zoom, ['get', 'visibleZooms']]]]},
+  ];
 }
 function contextTransitLines(): SearchFeature[] {
   const lines: SearchFeature[] = sourceData.transit?.features ?? [];
@@ -673,19 +537,17 @@ function selectedTransitRouteIds(): number[] {
   return contextTransitLines().filter(({properties}) => !hidden.has(String(properties.kind).toUpperCase()))
     .map(({properties}) => Number(properties.lineId));
 }
-function poiLineSelectionFilter(): ExpressionSpecification {
-  const ids = selectedTransitRouteIds();
-  return ['any', ['!=', ['get', 'lineRelated'], true],
-    ...ids.map<ExpressionSpecification>(id => ['in', id, ['get', 'servingLineIds']])];
+function servingLineFilters(ids: number[]): ExpressionSpecification[] {
+  return ids.map(id => ['in', id, ['get', 'servingLineIds']]);
 }
-function updateTransitNetworkFilters(): void {
-  const ids = selectedTransitRouteIds();
+function updateTransitFilters(ids: number[]): void {
+  const serving = servingLineFilters(ids);
   const lines: ExpressionSpecification = ['in', ['to-number', ['get', 'lineId']], ['literal', ids]];
   const hidden = hiddenMapTransitModes[contextMode];
-  const stations: ExpressionSpecification | null = !hidden.size && contextOptions.line_ids == null && contextOptions.types == null
-    ? null : ids.length ? ['any', ...ids.map<ExpressionSpecification>(id => ['in', id, ['get', 'servingLineIds']])] : alwaysFalseFilter();
+  const stations: ExpressionSpecification | undefined = !hidden.size && contextOptions.line_ids == null && contextOptions.types == null
+    ? undefined : ids.length ? ['any', ...serving] : alwaysFalseFilter();
   // 导航图层已经按乘坐区间绘制线路与经停站，底图只提供整线。
-  const network: [string, ExpressionSpecification | null][] = [
+  const network: [string, ExpressionSpecification | undefined][] = [
     ['transit', lines], ['tv-line', lines], ['stations', stations],
     ['tv-station', ['!=', ['get', 'isInterchange'], true]], ['tv-station-interchange', ['==', ['get', 'isInterchange'], true]],
   ];
@@ -694,25 +556,14 @@ function updateTransitNetworkFilters(): void {
   const highlight: ExpressionSpecification = rideRoute ? ['all', lineGeometry, ['!', ['has', 'lineColor']]]
     : hidden.size ? ['all', lineGeometry, ['!', ['in', ['get', 'lineKind'], ['literal', [...hidden]]]]] : lineGeometry;
   for (const id of ['inspector-selection-line', 'search-selection-line']) if (map.getLayer(id)) map.setFilter(id, highlight);
+  updatePoiFilters(serving);
 }
-/** 初始隐藏 / 无匹配项时的恒假 filter。
- *  不能再用 `['==', 1, 0]`：新版 MapLibre 会把它当成两个 number literal
- *  的常数比较，对 symbol 等图层直接抛 "string expected, number found"，
- *  导致 addDomains 中断，tv-line/tv-station/tv-poi 根本没加到地图上。
- *  用 `['==', ['get', 'featureId'], '']` 依赖 featureId 属性（preview_scene
- *  给每个 feature 都写了非空 featureId），永远为 false，且符合 filter 语法。
- */
+// featureId 必为非空字符串。常数比较会被 MapLibre 误判为旧式 filter。
 function alwaysFalseFilter(): ExpressionSpecification {
   return ['==', ['get', 'featureId'], ''] as unknown as ExpressionSpecification;
 }
-function transitViewPoiFilter(): ExpressionSpecification {
-  const zoom: ExpressionSpecification = ['zoom'];
-  return ['all', poiVisibilityFilter(), ['<=', ['coalesce', ['get', 'minZoom'], 0], zoom],
-    ['any', ['==', ['get', 'iconStatus'], 'empty'], ['in', zoom, ['get', 'visibleZooms']]]];
-}
-function updatePoiFilters(): void {
-  for (const [id, filter] of [['pois', poiFilter()], ['transit-pois', transitPoiFilter()],
-    ['tv-poi', transitViewPoiFilter()]] as const) if (map.getLayer(id)) map.setFilter(id, filter);
+function updatePoiFilters(serving: ExpressionSpecification[]): void {
+  for (const {id, filter} of poiLayers(serving)) if (map.getLayer(id)) map.setFilter(id, filter);
 }
 
 function syncPoiLayerVisibility(): void {
@@ -749,7 +600,7 @@ function updateLabelVisibility({road, district, gameNames, zone, icons, names, t
   currentManifest.layers.poi = poiVisible;
   if (allowed && (poiVisible || showsPoiTextOnly())) requestLayerSources?.('poi');
   syncPoiLayerVisibility();
-  updatePoiFilters();
+  updatePoiFilters(servingLineFilters(selectedTransitRouteIds()));
   labelLayoutKey = '';
   window.clearTimeout(labelTimer);
   labelTimer = 0;
@@ -782,6 +633,12 @@ function updateGrowthSymbols(): void {
 }
 
 function updateTransitViewLayout(): void {
+  const ids = selectedTransitRouteIds();
+  updateTransitFilters(ids);
+  updateStationAnchors(ids);
+}
+
+function updateStationAnchors(ids: number[]): void {
   if (replay && replay.stage >= 0 && replay.stage < 100) {
     updateGrowthSymbols();
     return;
@@ -794,8 +651,8 @@ function updateTransitViewLayout(): void {
       currentManifest?.layers.metro, contextMode, [...hiddenMapTransitModes[contextMode]]])];
   if (inputs.every((value, index) => value === poiAnchorInputs[index])) return;
   poiAnchorInputs = inputs;
-  const visible = stationVisibility();
-  const selected = new Set(selectedTransitRouteIds());
+  const selected = new Set(ids);
+  const visible = stationVisibility(selected);
   const groupOfLine = new Map<number, number>((sourceData.transit?.features ?? []).map((feature: any) =>
     [Number(feature.properties.lineId), Number(feature.properties.groupId ?? feature.properties.lineId)]));
   const stations = (sourceData.stations?.features ?? []).filter(visible)
@@ -885,223 +742,39 @@ function transportLineWidth(overlay = true): NumericStyle {
     ...entries.flatMap(([kind, value]) => [kind, !overlay ? Number(value) : width ? Number(value) * selected / width : selected]),
     selected] as ExpressionSpecification);
 }
-/** 公共交通视图线路标签的视觉规范。
- *
- * 与导出侧 ``transport_layer._make_view_badge`` 共用主题 ``transit_view`` 段，
- * 由 ``preview_scene._transit_label_style`` 下发。尺寸已经应用元素倍率，单位为像素。
- * 规范全文：docs/tasks/公共交通视图-整改-20260910/01-线路标签视觉统一-20260914.md
- */
-type TransitLabelStyle = {
-  preset: string;
-  presets: Record<string, {padding: number; border: number; radius: number; height: number; accent: string; icon: boolean;
-    icon_size?: number; icon_gap?: number; icon_width?: number}>;
-  palette: {surface: string; text: string; border: string};
-  icons: Record<string, string>;
-  fontSizeBase: number;
-  fontWeight: number;
-  font: string;
-  mergeDistance: number;
-};
-
-const TRANSIT_LABEL_FALLBACK: TransitLabelStyle = {
-  preset: 'split-sign', presets: {}, palette: {surface: '#FFFFFF', text: '#26352F', border: '#D4DDD7'}, icons: {},
-  fontSizeBase: 15,
-  fontWeight: 700, font: 'Microsoft YaHei', mergeDistance: 40,
-};
-
-function transitLabelStyle(): TransitLabelStyle {
-  const raw = (token('transit').labelStyle ?? {}) as Record<string, any>;
-  const merged: Record<string, any> = {...TRANSIT_LABEL_FALLBACK};
-  for (const key of Object.keys(merged)) {
-    const value = raw[key];
-    if (value === undefined || value === null || value === '') continue;
-    if (typeof value === 'number' && !Number.isFinite(value)) continue;
-    merged[key] = value;
-  }
-
-  if (showsTransportOverlay()) merged.preset = String(contextOptions.line_label_style ?? merged.preset);
-  if (merged.preset === 'classic') merged.preset = 'split-sign';
-  return merged as TransitLabelStyle;
+function transitLabelStyle() {
+  return badgeStyle(token('transit').labelStyle ?? {}, showsTransportOverlay() ? contextOptions.line_label_style : undefined);
 }
-
-function hexToRgb(hex: string): [number, number, number] {
-  const normalized = hex.startsWith('#') ? hex.slice(1) : hex;
-  if (normalized.length !== 6) return [0, 0, 0];
-  return [parseInt(normalized.slice(0, 2), 16),
-    parseInt(normalized.slice(2, 4), 16), parseInt(normalized.slice(4, 6), 16)];
-}
-
-function baseBadgeSize(style: TransitLabelStyle): number {
+function baseBadgeSize(style = transitLabelStyle()): number {
   return Math.max(1, Number(contextOptions.line_label_size ?? style.fontSizeBase));
 }
-/** 线路标签几何（已解析字号、内边距和轮廓宽度）。 */
 function transitBadgeMetrics() {
   const style = transitLabelStyle();
-  // 小字号也按设置缩小，避免预览另设下限使 1～6 的输入失效。
-  const size = previewFontSize(baseBadgeSize(style), map.getZoom());
-  const preset = style.presets[style.preset];
-  const outline = preset.border * size;
-  const padX = preset.padding * size;
-  const iconSize = preset.icon ? size * preset.icon_size! : 0;
-  const iconGap = preset.icon ? size * preset.icon_gap! : 0;
-  const iconWidth = preset.accent === 'split' ? size * preset.icon_width! : 0;
-  const extraWidth = preset.accent === 'split'
-    ? iconWidth + iconGap + padX + outline * 2
-    : (padX + outline) * 2 + iconSize + iconGap;
-  return {
-    style, preset, extraWidth, iconSize, iconGap, iconWidth,
-    size,
-    padX,
-    outline,
-    height: size * preset.height,
-    radius: size * preset.radius,
-  };
+  return badgeMetrics(style, previewFontSize(baseBadgeSize(style), map.getZoom()));
 }
 
-function transitContrastText(hex: string): string {
-  const luminance = (rgb: number[]) => rgb.map(v => v / 255)
-    .map(v => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4)
-    .reduce((sum, v, i) => sum + v * [.2126, .7152, .0722][i], 0);
-  const value = luminance(hexToRgb(hex)), dark = luminance(hexToRgb('#26352F'));
-  return (Math.max(value, dark) + .05) / (Math.min(value, dark) + .05) >= 1.05 / (value + .05)
-    ? '#26352F' : '#FFFFFF';
-}
-
-/** 创建和主题更新共用线路徽章样式。 */
-function paintTransitBadge(el: HTMLElement, color: string,
-                           metrics = transitBadgeMetrics()): void {
-  const {style, preset} = metrics;
-  const name = el.dataset.routeName ?? el.textContent ?? '';
-  el.dataset.preset = style.preset;
-  // MapLibre 在同一元素上维护定位 transform，只清理标签自身的样式。
-  for (const key of ['height', 'max-width', 'box-sizing', 'display', 'padding', 'box-shadow', 'overflow'])
-    el.style.removeProperty(key);
-  if (el.dataset.paintedPreset !== style.preset) {
-    const title = document.createElement('span'); title.className = 'transit-badge-name';
-    el.replaceChildren(title);
-    if (preset.icon) {
-      const tile = document.createElement('span'); tile.className = 'transit-badge-mode';
-      tile.setAttribute('aria-hidden', 'true');
-      const icon = document.createElement('span'); icon.className = 'transit-badge-icon';
-      tile.append(icon); el.prepend(tile);
+function updateTrafficPaint(creating = false): void {
+  if (!map.getSource('traffic')) return;
+  const hideRoads = currentManifest?.layers.road === false;
+  const styles = trafficStyles(currentTheme?.road, hideRoads, lineScaleAt);
+  for (const {layer, filter, width, offset} of styles) {
+    const {id, direction} = layer;
+    const visibility = direction || hideRoads ? 'visible' : 'none';
+    if (creating) {
+      add({id, type: 'line', source: 'traffic', filter,
+        layout: {'line-cap': 'round', 'line-join': 'round', visibility},
+        paint: {'line-color': trafficColor(layer, token('traffic')), 'line-width': width, 'line-offset': offset}});
+    } else {
+      if (!direction) map.setLayoutProperty(id, 'visibility', visibility);
+      map.setFilter(id, filter);
+      map.setPaintProperty(id, 'line-width', width);
+      if (direction) map.setPaintProperty(id, 'line-offset', offset);
     }
-    el.dataset.paintedPreset = style.preset;
-  }
-  el.querySelector('.transit-badge-name')!.textContent = name;
-  el.style.setProperty('--badge-color', color);
-  el.style.setProperty('--badge-surface', style.palette.surface);
-  el.style.setProperty('--badge-text', preset.accent === 'fill' ? transitContrastText(color) : style.palette.text);
-  el.style.setProperty('--badge-border', preset.accent === 'frame' ? color : style.palette.border);
-  sizeTransitBadge(el, metrics);
-  if (preset.icon) {
-    const icon = el.querySelector('.transit-badge-icon') as HTMLElement;
-    icon.style.maskImage = `url("${style.icons[el.dataset.routeKind ?? '']}")`;
-    const tile = el.querySelector('.transit-badge-mode') as HTMLElement;
-    tile.style.color = preset.accent === 'split' ? transitContrastText(color) : style.palette.text;
-  }
-  el.style.fontWeight = String(style.fontWeight);
-  el.style.fontFamily = `"${style.font}", "Microsoft YaHei", sans-serif`;
-  el.style.background = preset.accent === 'fill' ? color : style.palette.surface;
-  el.style.color = preset.accent === 'fill' ? transitContrastText(color) : style.palette.text;
-  el.style.borderColor = preset.accent === 'frame' ? color : style.palette.border;
-}
-function sizeTransitBadge(el: HTMLElement, metrics: ReturnType<typeof transitBadgeMetrics>): void {
-  el.style.setProperty('--badge-pad', `${metrics.padX}px`);
-  el.style.setProperty('--badge-outline', `${metrics.outline}px`);
-  el.style.setProperty('--badge-radius', `${metrics.radius}px`);
-  el.style.setProperty('--badge-size', `${metrics.size}px`);
-  el.style.setProperty('--badge-icon-size', `${metrics.iconSize}px`);
-  el.style.setProperty('--badge-icon-gap', `${metrics.iconGap}px`);
-  el.style.setProperty('--badge-icon-width', `${metrics.iconWidth}px`);
-  el.style.boxSizing = 'border-box'; el.style.display = 'flex';
-  el.style.height = `${metrics.height}px`;
-  el.style.maxWidth = `${180 + metrics.extraWidth}px`;
-  el.style.overflow = 'hidden';
-  el.style.fontSize = `${metrics.size}px`;
-  el.style.borderWidth = `${metrics.outline}px`;
-  el.style.borderRadius = `${metrics.radius}px`;
-}
-type TrafficDirection = 'forward' | 'backward';
-type TrafficLayer = {id: string; direction?: TrafficDirection; casing: boolean};
-const trafficLayers: TrafficLayer[] = [
-  {id: 'traffic-base', casing: false},
-  ...[true, false].flatMap(casing => (['forward', 'backward'] as const).map(direction => ({
-    id: `traffic-${direction}-${casing ? 'casing' : 'fill'}`, direction, casing,
-  }))),
-];
-const TRAFFIC_OUTLINE = .65;
-function trafficFilter(direction?: TrafficDirection): ExpressionSpecification {
-  return ['all', enabledFilter(), ['==', ['get', 'geometryRole'], 'traffic'],
-    ...(direction ? [['>=', ['get', `${direction}Congestion`], 0] as ExpressionSpecification] : [])
-  ] as ExpressionSpecification;
-}
-function trafficRoadWidthAt(z: number): ExpressionSpecification {
-  // 原生路面按米投影，普通线道路沿用现有制图宽度。MapLibre 的世界瓦片为 512 px。
-  const width: ExpressionSpecification = ['case', ['==', ['get', 'surface'], true],
-    ['*', ['get', 'physicalWidth'], 2 ** z / MPP0 * 2
-      * WEB_MERCATOR_METERS_PER_DEGREE / LOCAL_METERS_PER_DEGREE], ['*', lineScaleAt(z), widthAt(z)]];
-  return currentManifest?.layers.road === false ? ['min', 14 * lineScaleAt(z), width] : width;
-}
-function trafficBandWidthAt(z: number): ExpressionSpecification {
-  const road = trafficRoadWidthAt(z);
-  const scale = lineScaleAt(z);
-  return ['case', ['==', ['get', 'splitDirections'], true],
-    ['min', 6 * scale, ['max', .5 * scale, ['*', .34, road]]],
-    ['min', 10 * scale, ['max', .8 * scale, ['*', .8, road]]]];
-}
-function trafficMetric(direction?: TrafficDirection, casing = false, offset = false): ExpressionSpecification {
-  return ['interpolate', ['exponential', 2], ['zoom'],
-    ...Array.from({length: 25}, (_, z) => {
-      const road = trafficRoadWidthAt(z), band = trafficBandWidthAt(z);
-      const outline: ExpressionSpecification = ['min', TRAFFIC_OUTLINE * lineScaleAt(z), ['*', .2, band]];
-      const outer: ExpressionSpecification = ['+', band, ['*', 2, outline]];
-      const side: ExpressionSpecification = ['*', direction === 'forward' ? -1 : 1,
-        ['coalesce', ['get', 'forwardSide'], 1]];
-      const shift: ExpressionSpecification = ['case', ['==', ['get', 'splitDirections'], true],
-        ['*', side, ['max', 0, ['/', ['-', road, outer], 2]]], 0];
-      return [z, offset ? shift : direction ? (casing ? outer : band) : road];
-    }).flat()] as ExpressionSpecification;
-}
-function trafficColor(direction: TrafficDirection): ExpressionSpecification {
-  return trafficColorExpression(['get', `${direction}Congestion`],
-    token('traffic').noDataColor, token('traffic').ramp);
-}
-function addTrafficLayers(): void {
-  // 描边统一先于色带，不为路况构建独立高低层级。
-  for (const layer of trafficLayers) {
-    add({id: layer.id, type: 'line', source: 'traffic', filter: trafficFilter(layer.direction),
-      layout: {'line-cap': 'round', 'line-join': 'round'},
-      paint: {'line-color': layer.direction ? (layer.casing ? '#52635B' : trafficColor(layer.direction)) : token('traffic').noDataColor,
-        'line-width': trafficMetric(layer.direction, layer.casing),
-        'line-offset': layer.direction ? trafficMetric(layer.direction, false, true) : 0}});
-  }
-  updateTrafficPaint();
-}
-function updateTrafficColors(): void {
-  if (!map.getSource('traffic')) return;
-  for (const layer of trafficLayers) {
-    map.setPaintProperty(layer.id, 'line-color', layer.direction
-      ? (layer.casing ? '#52635B' : trafficColor(layer.direction)) : token('traffic').noDataColor);
-  }
-}
-function updateTrafficPaint(): void {
-  if (!map.getSource('traffic')) return;
-  updateTrafficColors();
-  for (const layer of trafficLayers) {
-    map.setLayoutProperty(layer.id, 'visibility', layer.direction || currentManifest?.layers.road === false
-      ? 'visible' : 'none');
-    map.setFilter(layer.id, trafficFilter(layer.direction));
-    map.setPaintProperty(layer.id, 'line-width', trafficMetric(layer.direction, layer.casing));
-    if (layer.direction) map.setPaintProperty(layer.id, 'line-offset', trafficMetric(layer.direction, false, true));
   }
 }
 function releaseTraffic(): void {
   trafficRequest?.abort(); trafficRequest = null; trafficSourceRevision = null;
-  for (const id of groups.traffic) {
-    if (map.getLayer(id)) map.removeLayer(id);
-    const index = customLayers.indexOf(id);
-    if (index >= 0) customLayers.splice(index, 1);
-  }
+  for (const {id} of trafficLayers) removeCustomLayer(id);
   if (map.getSource('traffic')) map.removeSource('traffic');
 }
 async function syncTraffic(): Promise<void> {
@@ -1119,7 +792,7 @@ async function syncTraffic(): Promise<void> {
     map.addSource('traffic', {type: 'geojson', data, maxzoom: 18, buffer: 32,
       tolerance: .375, promoteId: 'featureId'});
     trafficSourceRevision = manifest.sourceRevisions.traffic;
-    addTrafficLayers(); applyRenderStack(); applyContextStyling();
+    updateTrafficPaint(true); applyRenderStack(); applyContextStyling();
   } catch (error) {
     if (!request.signal.aborted) reportError(error, {sceneId: manifest.sceneId, revision: manifest.revision, stage: 'traffic'}, false);
   } finally {
@@ -1136,13 +809,7 @@ function syncRailways(): void {
   const strokes = railStrokes();
   const ids = strokes.map(s => s.id);
   const orderChanged = ids.join() !== railwayLayers.join();
-  for (const id of railwayLayers) {
-    if (ids.includes(id)) continue;
-    if (map.getLayer(id)) map.removeLayer(id);
-    const index = customLayers.indexOf(id);
-    if (index >= 0) customLayers.splice(index, 1);
-    delete selectableObjects[id];
-  }
+  for (const id of railwayLayers) if (!ids.includes(id)) removeCustomLayer(id);
   railwayLayers.splice(0, railwayLayers.length, ...ids);
   for (const s of strokes) {
     const filter: ExpressionSpecification = ['all', ['==', ['get', 'railType'], s.kind],
@@ -1175,7 +842,8 @@ function addDomains(): void {
   const land = token('terrain'), water = token('water'), building = token('building');
   const district = token('district'), zone = token('zone');
   const transit = token('transit');
-  updateTransitViewLayout();
+  const ids = selectedTransitRouteIds();
+  updateStationAnchors(ids);
   if (!map.getSource('transit-view-stations')) map.addSource('transit-view-stations', {
     type: 'geojson', data: {type: 'FeatureCollection', features: showsTransportOverlay() ? transitStationDisplayFeatures : []},
     maxzoom: 24, buffer: 256, tolerance: 0, promoteId: 'featureId',
@@ -1249,22 +917,15 @@ function addDomains(): void {
       'icon-size': stationStyle('iconSize'),
       'icon-allow-overlap': true, 'icon-ignore-placement': true, 'icon-padding': 0,
       'icon-pitch-alignment': 'viewport', 'icon-rotation-alignment': 'viewport' } });
-  add({ id: 'pois', type: 'symbol', source: 'map-pois-displaced',
-    filter: poiFilter(),
-    layout: { 'icon-image': ['get', 'iconKey'], 'icon-size': poiStyle(false),
-      'symbol-sort-key': ['*', -1, ['get', 'priority']], 'symbol-z-order': 'source',
-      'icon-allow-overlap': false, 'icon-ignore-placement': false, 'icon-padding': 4, 'icon-offset': stationIconOffset(...poiDimensions(false)), 'icon-rotation-alignment': 'viewport', 'icon-pitch-alignment': 'viewport' } });
-  // 普通地图使用此图层；交通视图通过 tv-poi 管理图标。
-  add({ id: 'transit-pois', type: 'symbol', source: 'map-pois-displaced',
-    filter: transitPoiFilter(),
-    layout: { 'icon-image': ['get', 'iconKey'], 'icon-size': poiStyle(false),
-      'symbol-sort-key': ['*', -1, ['get', 'priority']], 'symbol-z-order': 'source',
-      'icon-allow-overlap': true, 'icon-ignore-placement': true, 'icon-padding': 0, 'icon-offset': stationIconOffset(...poiDimensions(false)), 'icon-rotation-alignment': 'viewport', 'icon-pitch-alignment': 'viewport' } });
-  add({ id: 'tv-poi', type: 'symbol', source: 'transit-view-pois-displaced', filter: transitViewPoiFilter(),
-    layout: { 'visibility': 'none', 'icon-image': ['get', 'iconKey'],
-      'icon-size': poiStyle(true),
-      'symbol-sort-key': ['*', -1, ['get', 'transitPriority']], 'symbol-z-order': 'source',
-      'icon-allow-overlap': true, 'icon-ignore-placement': true, 'icon-padding': 0, 'icon-offset': stationIconOffset(...poiDimensions(true)), 'icon-rotation-alignment': 'viewport', 'icon-pitch-alignment': 'viewport' } });
+  for (const {id, source, filter} of poiLayers(servingLineFilters(ids))) {
+    const overlay = id === 'tv-poi', transit = id !== 'pois';
+    add({id, source, type: 'symbol', filter, layout: {
+      visibility: overlay ? 'none' : 'visible', 'icon-image': ['coalesce', ['get', 'iconImage'], ['get', 'iconKey']], 'icon-size': poiStyle(overlay),
+      'symbol-sort-key': ['*', -1, ['get', overlay ? 'transitPriority' : 'priority']], 'symbol-z-order': 'source',
+      'icon-allow-overlap': transit, 'icon-ignore-placement': transit, 'icon-padding': transit ? 0 : 4,
+      'icon-offset': stationIconOffset(...poiDimensions(overlay)),
+      'icon-rotation-alignment': 'viewport', 'icon-pitch-alignment': 'viewport'}});
+  }
   addBaseTextLayers();
   for (const source of ['building-highlight', 'inspector-selection', 'search-selection']) {
     add({ id: `${source}-fill`, type: 'fill', source,
@@ -1314,7 +975,7 @@ function applyBaseColors(previous?: FullTheme): void {
       JSON.stringify(previous.road.levels) !== JSON.stringify(currentTheme!.road.levels)) {
     for (const layer of roadLayers) {
       set(layer.id, `${layer.type}-opacity`, roadOpacity());
-      set(layer.id, `${layer.type}-color`, roadToken(layer.paint, layer.paint === 'border' ? '#c3c8d2' : '#fff'));
+      set(layer.id, `${layer.type}-color`, roadColor(currentTheme!.road, layer.paint));
     }
   }
   if (changed('building')) {
@@ -1333,7 +994,8 @@ function applyBaseColors(previous?: FullTheme): void {
       set(s.id, 'line-opacity', s.opacity * contextFade());
     }
   }
-  if (previous && changed('traffic')) updateTrafficColors();
+  if (changed('traffic') && map.getSource('traffic'))
+    for (const layer of trafficLayers) map.setPaintProperty(layer.id, 'line-color', trafficColor(layer, token('traffic')));
   if (changed('terrain')) {
     set('forest', 'circle-color', token('terrain').forest);
     set('terrain', 'raster-opacity', Number(token('terrain').opacity ?? 1) * contextFade());
@@ -1375,15 +1037,15 @@ function applyArtworkTheme(theme: FullTheme, entering = false): boolean {
   return true;
 }
 
-function applyTheme(theme: FullTheme): void {
+function applyTheme(theme: FullTheme, {deferContext = false} = {}): void {
   currentTheme = theme; applyBaseColors();
   if (showsPoiTextOnly()) requestLayerSources?.('poi');
   const set = (id: string, prop: string, value: any) => { if (map.getLayer(id) && value !== undefined) map.setPaintProperty(id, prop, value); };
   const filter = (id: string, value: any) => { if (map.getLayer(id)) map.setFilter(id, value); };
   for (const layer of roadLayers) {
-    filter(layer.id, roadFilter(layer));
+    filter(layer.id, roadFilter(theme.road, layer));
     if (layer.type === 'line') set(layer.id, 'line-width',
-      roadLineWidth(layer.width));
+      scaledLine(roadWidth(theme.road, layer)));
   }
   set('water-shore', 'line-width', token('water').width);
   syncRailways();
@@ -1396,32 +1058,19 @@ function applyTheme(theme: FullTheme): void {
     set(id, 'circle-stroke-color', token('transit').stationOutline ?? '#39424C');
   }
   set('tv-line', 'line-width', transportLineWidth());
-  if (map.getLayer('pois')) map.setFilter('pois', poiFilter());
   set('built-area', 'fill-opacity', token('built_area').opacity ?? 1);
   labelLayoutKey = '';
   const wm = token('watermark'); watermark.textContent = String(wm.text ?? 'CSLModernMap');
   watermark.style.opacity = String(wm.opacity ?? .4);
   watermark.classList.toggle('preview-watermark-left', wm.position === 'bl');
-  for (const item of markers.values()) { const el = item.marker.getElement();
-    if (item.group === 'transit-line') {
-      if (el.classList.contains('map-transit-badge')) paintTransitBadge(el, el.dataset.color!);
-      else for (const part of el.querySelectorAll<HTMLElement>('.map-transit-badge')) {
-        paintTransitBadge(part, part.dataset.color!);
-      }
-    } else {
-      el.style.color = labelColor(item.labelType, item.featureColor);
-      const base = baseFontSize(item.labelType, item.transitStationName);
-      const size = previewFontSize(base, map.getZoom());
-      el.style.fontSize = `${size}px`;
-      el.style.fontFamily = labelFontFamily(item.labelType);
-      applyLabelHalo(el, item.labelType, base > 0 ? size / base : 0);
-    } }
-  applyContextStyling();
+  updateMarkers(true);
+  if (!deferContext) applyContextStyling();
   navigation.refreshStyle();
   scheduleLabels();
 }
 let satellitePreviousLayers: Record<string, boolean> | null = null;
-async function setLayerVisibility(layer: string, visible: boolean, userChange = true): Promise<void> {
+async function setLayerVisibility(layer: string, visible: boolean,
+  {userChange = true, deferContext = false} = {}): Promise<void> {
   if (replay) {
     if (userChange) replay.userLayers[layer] = visible;
     if (replay.stage < 100 && !replay.allowed.has(layer)) visible = false;
@@ -1464,8 +1113,8 @@ async function setLayerVisibility(layer: string, visible: boolean, userChange = 
     for (const checkbox of document.querySelectorAll<HTMLInputElement>('input[data-layer="traffic"]')) checkbox.checked = visible;
     await syncTraffic();
   }
-  if (layer === 'road' || layer === 'traffic') updateTrafficPaint();
-  if (layer === 'poi' || layer === 'metro') applyContextStyling();
+  if (layer === 'road') updateTrafficPaint();
+  if (!deferContext && (layer === 'poi' || layer === 'metro')) applyContextStyling();
   if (layer === 'label') updateBaseTextLayers();
   if (layer === 'building') preview3d.refresh();
   artworkView.keepOverlayLayersHidden();
@@ -1480,9 +1129,6 @@ function applyContextStyling(): void {
   const fade = contextFade();
   for (const kind of areaKinds) updateAreaSurfacePaint(kind);
   if (!map.getLayer('transit')) return;
-  const transitLayers = (contextOptions.layers ?? {}) as Record<string, unknown>;
-  const transitLayerVisible = (key: string, fallback = true): boolean =>
-    transitLayers[key] == null ? fallback : transitLayers[key] !== false;
   builtSurfaceLayer?.setFade(fade);
   const set = (id: string, prop: string, value: any) => {
     if (map.getLayer(id)) {
@@ -1497,24 +1143,19 @@ function applyContextStyling(): void {
   set('built-area', 'fill-opacity', Number(token('built_area').opacity ?? 1) * fade);
   set('land-use', 'fill-opacity', Number(token('land_use').opacity ?? .35) * fade);
   set('poi-area', 'fill-opacity', fade);
-  for (const id of ['water-fill', 'district-fill', 'zone-fill', 'buildings', 'procedural-objects']) {
-    const opacity = (id === 'district-fill' ? Number(token('district').opacity ?? .3)
-      : id === 'zone-fill' ? Number(token('zone').opacity ?? .35) : 1) * fade;
-    const allowed = !active || (id === 'water-fill'
-      ? contextOptions.base_water !== false
-      : id === 'district-fill' || id === 'zone-fill'
-        ? contextOptions.base_district !== false : true);
-    set(id, 'fill-opacity', id === 'water-fill' ? painterOrderedOpacity(allowed ? opacity : 0) : allowed ? opacity : 0);
+  const waterFade = active && contextOptions.base_water === false ? 0 : fade;
+  const districtFade = active && contextOptions.base_district === false ? 0 : fade;
+  set('water-fill', 'fill-opacity', painterOrderedOpacity(waterFade));
+  set('water-shore', 'line-opacity', waterFade);
+  for (const kind of areaKinds) {
+    set(kind+'-fill', 'fill-opacity', Number(token(kind).opacity ?? (kind === 'district' ? .3 : .35)) * districtFade);
+    set(kind+'-border', 'line-opacity', districtFade);
   }
-  for (const s of railStrokes()) set(s.id, 'line-opacity', s.opacity * fade);
-  for (const id of ['water-shore', 'district-border', 'zone-border', 'buildings-outline', ...groups.traffic]) {
-    const allowed = !active || (id === 'water-shore'
-      ? contextOptions.base_water !== false
-      : id === 'district-border' || id === 'zone-border'
-        ? contextOptions.base_district !== false
-      : true);
-    set(id, 'line-opacity', allowed ? fade : 0);
-  }
+  set('buildings', 'fill-opacity', fade);
+  set('buildings-outline', 'line-opacity', fade);
+  set('procedural-objects', 'fill-opacity', fade);
+  for (const stroke of railStrokes()) set(stroke.id, 'line-opacity', stroke.opacity * fade);
+  for (const layer of trafficLayers) set(layer.id, 'line-opacity', fade);
   for (const layer of roadLayers) set(layer.id, `${layer.type}-opacity`, roadOpacity());
   const ordinaryPoiMode = String(contextOptions.ordinary_pois ?? 'hidden');
   set('pois', 'icon-opacity', active ? ordinaryPoiMode === 'visible' ? 1 : ordinaryPoiMode === 'dim' ? fade : 0 : 1);
@@ -1531,27 +1172,20 @@ function applyContextStyling(): void {
     ? ['case', ['has', 'lineColor'], 0, .86] : .86);
   set('tv-station', 'circle-opacity', overlay ? 1 : 0);
   updateStationSizes();
-  for (const id of ['pois', 'transit-pois']) if (map.getLayer(id)) {
-    const allowOverlap = token('poi').overlapAvoidance === false;
+  const poi = token('poi');
+  for (const id of ['pois', 'transit-pois', 'tv-poi']) if (map.getLayer(id)) {
+    const allowOverlap = (id === 'tv-poi' ? poi.transitOverlapAvoidance : poi.overlapAvoidance) === false;
     map.setLayoutProperty(id, 'icon-allow-overlap', allowOverlap);
     map.setLayoutProperty(id, 'icon-ignore-placement', allowOverlap);
   }
-  if (map.getLayer('tv-poi')) {
-    // POI 与站点开关互相独立，同时启用时两个类别都必须可见，图标围绕精确站点锚点偏移。
-    const allowOverlap = token('poi').transitOverlapAvoidance === false;
-    map.setLayoutProperty('tv-poi', 'icon-allow-overlap', allowOverlap);
-    map.setLayoutProperty('tv-poi', 'icon-ignore-placement', allowOverlap);
-    map.setLayoutProperty('tv-poi', 'icon-padding', 0);
-  }
-  updateTransitNetworkFilters();
   updateTransitViewLayout();
-  updatePoiSizes(); updatePoiFilters();
+  updatePoiSizes();
   syncPoiLayerVisibility();
   if (overlay) {
     map.setLayoutProperty('transit', 'visibility', 'none');
     map.setLayoutProperty('stations', 'visibility', 'none');
     map.setLayoutProperty('tv-line', 'visibility',
-      transitLayerVisible('lines') ? 'visible' : 'none');
+      contextOptions.layers?.lines !== false ? 'visible' : 'none');
     map.setLayoutProperty('tv-station', 'visibility',
       contextOptions.stations === false ? 'none' : 'visible');
     map.setLayoutProperty('tv-station-interchange', 'visibility',
@@ -1778,29 +1412,12 @@ function inspectFeature(feature: any, point: {x: number; y: number}, artwork?: A
     () => postEvent('editSelectedObject', {featureId, inspectorSession}),
     navigation.available ? () => navigation.setDestination(destination, {name: title, geometry: original.geometry, target}) : undefined);
 }
-/**
- * 「输出旋转角度」与 MapLibre bearing 的换算。
- *
- * 界面上的「旋转」是把地图**内容**顺时针转 θ（与位图导出同一套语义）；
- * 而 MapLibre 的 bearing 表示「屏幕上方指向哪个罗盘方向」，两者方向相反，
- * 所以 bearing = 360 − θ。θ=90（内容顺时针转 90°、北跑到屏幕右侧）
- * 等价于 bearing=270（西朝上）—— 两句话描述的是同一个画面。
- *
- * 值记在模块级：场景重建（`loadScene`）后要按回去，否则重编译一次朝向就跑了。
- * 用户随后自己转由 MapLibre 接管，只有宿主再次下发角度才会覆盖。
- */
+// 内容顺时针旋转与相机 bearing 方向相反。每次适配都要传入 bearing，否则会回到正北。
 let outputRotation = 0;
 function outputBearing(rotation: number): number {
   const value = ((Number(rotation) || 0) % 360 + 360) % 360;
   return (360 - value) % 360;
 }
-/*
- * ⚠️ 所有取景调用都必须显式带上 bearing。
- * MapLibre 的 `cameraForBounds` 里写的是 `options?.bearing || 0`，
- * `fitBounds` 又是「cameraForBounds → easeTo/flyTo」，所以**不带 bearing 的
- * 适配一律按正北计算**：刚设好的朝向会被当场拧回去（导出页打开时那次
- * fitBounds 就是这么把 90° 抹平的）。改这里之前先想清楚这一点。
- */
 function fitWorldBounds(bounds: [number, number, number, number], padding = 28, duration = 0): void {
   const [x0, z0, x1, z1] = bounds;
   map.fitBounds([
@@ -1877,12 +1494,10 @@ function clearScene(): void {
   for (const item of markers.values()) item.marker.remove();
   markers.clear(); transitBadgeLayoutKey = ''; poiAnchorInputs = []; labelWidths.clear();
   for (const id of [...customLayers].reverse()) if (map.getLayer(id)) map.removeLayer(id); customLayers.length = 0;
-  if (map.getSource('terrain-image')) map.removeSource('terrain-image');
-  if (map.getSource('satellite-image')) map.removeSource('satellite-image');
-  for (const id of Object.values(sourceIds)) if (map.getSource(id)) map.removeSource(id);
-  if (map.getSource('transit-view-stations')) map.removeSource('transit-view-stations');
-  if (map.getSource('transit-view-pois-displaced')) map.removeSource('transit-view-pois-displaced');
-  if (map.getSource('map-pois-displaced')) map.removeSource('map-pois-displaced');
+  for (const id of ['terrain-image', 'satellite-image', ...Object.values(sourceIds),
+    'transit-view-stations', 'transit-view-pois-displaced', 'map-pois-displaced']) {
+    if (map.getSource(id)) map.removeSource(id);
+  }
   for (const id of railwayLayers) delete selectableObjects[id];
   railwayLayers.length = 0;
   transitStationDisplayFeatures = []; mapPoiDisplayFeatures = []; transitPoiDisplayFeatures = [];
@@ -1891,19 +1506,13 @@ function clearScene(): void {
   builtSurfaceLayer = null;
   for (const kind of areaKinds) delete areaSurfaces[kind];
 }
-function stationVisibility(): (feature: any) => boolean {
-  const ids = new Set(selectedTransitRouteIds());
+function stationVisibility(ids: ReadonlySet<number>): (feature: any) => boolean {
   const requestedTypes = new Set((contextOptions.types ?? []).map((value: unknown) => String(value).toLowerCase()));
   return feature => {
     if ((feature.properties?.servingLineIds ?? []).some((id: unknown) => ids.has(Number(id)))) return true;
     return !hiddenMapTransitModes[contextMode].size && contextOptions.line_ids == null && (contextOptions.types == null
       || requestedTypes.has(String(feature.properties?.kind ?? '').toLowerCase()));
   };
-}
-function resolvedLabelType(feature: any, group: string): string {
-  if (group === 'transit') return 'stop';
-  if (group === 'poi') return 'poi';
-  return String(feature.properties?.labelType ?? 'default').toLowerCase();
 }
 function baseFontSize(labelType: string, transitStationName = false): number {
   const label = token('label');
@@ -2065,23 +1674,6 @@ function updateBaseTextLayers(): void {
     map.setPaintProperty(id, 'text-halo-blur', labelHalo(labelType) ? nativeTextSize(labelType, 'blur') : 0);
   }
 }
-async function loadSceneFonts(manifest: SceneManifest, base: string, current: () => boolean, warn: (error: unknown) => void): Promise<void> {
-  const assets = new Map(Object.values(manifest.fonts ?? {}).map(asset => [asset.family, asset]));
-  await Promise.all([...assets.values()].map(async asset => {
-    if (loadedFonts.has(asset.family)) return;
-    const filename = asset.url.split('?')[0];
-    const url = EMBEDDED ? window.__CSL_SCENE__?.embedded.fonts?.[filename]
-      : new URL(asset.url, base).href;
-    if (!url) throw new Error(i18n.t("main_loadSceneFonts_1bbe594fcf", { p0: filename }));
-    const font = await new FontFace(asset.family, `url("${url}")`, {
-      weight: asset.family.endsWith('-Bold') ? '700' : '400',
-    }).load();
-    if (!current()) return;
-    document.fonts.add(font);
-    loadedFonts.add(asset.family);
-    labelLayoutKey = ''; scheduleLabels();
-  }).map(task => task.catch(warn)));
-}
 function cancelLabelLayout(): void {
   window.clearTimeout(labelTimer); labelTimer = 0; labelDirty = false; labelLayoutTime = -Infinity;
   labelQueryRetry = false;
@@ -2119,120 +1711,6 @@ function placeLabel(id: string, coordinates: [number, number], offset: [number, 
   const element = item.marker.getElement(); element.style.display = '';
   return element;
 }
-function placeTransitBadges(metrics: ReturnType<typeof transitBadgeMetrics>, badge: Record<string, any>,
-  selectedRoutes: Set<number>, stationPoints: Point[], width: number, height: number,
-  reserve: (box: Box) => void, overlaps: (box: Box) => boolean, overlapArea: (box: Box) => number,
-  kept: Set<string>): void {
-  const {style, size} = metrics;
-  const options = token('transit').labelStyle?.layout ?? {};
-  const interval = Number(contextOptions.line_label_interval ?? options.repeat_interval ?? badge.repeatInterval ?? 600);
-  const maximum = Math.max(1, Number(options.max_per_line ?? badge.maxPerLine ?? 4));
-  const step = options.candidate_interval ?? 110;
-  const limit = Math.max(maximum, options.candidate_limit ?? 72);
-  const padding = Number(options.clearance_padding ?? 14);
-  const font = `${style.fontWeight} ${size}px "${style.font}", "Microsoft YaHei", sans-serif`;
-  type Member = {id: string; name: string; color: string; kind: string; width: number};
-  const samples: Candidate<Member>[] = [];
-  for (const feature of sourceData.transit?.features ?? []) {
-    const props = feature.properties;
-    if (!selectedRoutes.has(Number(props.lineId))) continue;
-    const name = String(props.name ?? '').trim();
-    if (!name) continue;
-    const id = String(Number(props.lineId));
-    const member = {id, name, color: String(props.color), kind: String(props.kind ?? '').toLowerCase(),
-      width: Math.min(180, measuredLabelWidth(name, font)) + metrics.extraWidth};
-    const paths: Point[][] = feature.geometry.type === 'MultiLineString'
-      ? feature.geometry.coordinates : [feature.geometry.coordinates];
-    // 视野外也保留候选点，平移后已有经纬度锚点可随地图进入屏幕。
-    for (const path of paths) {
-      let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity, length = 0;
-      const projected = path.map(coordinate => {
-        const {x, y} = map.project(coordinate);
-        left = Math.min(left, x); top = Math.min(top, y);
-        right = Math.max(right, x); bottom = Math.max(bottom, y);
-        return [x, y] as Point;
-      });
-      for (let i = 1; i < projected.length; i++)
-        length += Math.hypot(projected[i][0] - projected[i-1][0], projected[i][1] - projected[i-1][1]);
-      const points = projected.map(([x, y]): Point => [x - left, y - top]);
-      for (const [x, y] of candidate_points(points, Math.max(step, length / limit), limit, right - left, bottom - top))
-        samples.push([x + left, y + top, id, member]);
-    }
-  }
-  const seam = Math.max(1, Math.round(size * .4)) / 2;
-  const groups = group_candidates(samples, options.merge_dist ?? style.mergeDistance);
-  const badgeBox = (x: number, y: number, members: Member[]): Box => {
-    const w = members.reduce((sum, m) => sum + m.width, seam * (members.length - 1));
-    return [x - w/2, y - metrics.height/2, x + w/2, y + metrics.height/2];
-  };
-  const ranked: [number, number, number, number, {index: number; box: Box}][] = [];
-  const pad = Math.max(2, Math.round(padding));
-  groups.forEach(([x, y, , members], index) => {
-    const box = badgeBox(x, y, members);
-    const [outside, cost, clearance] = obstacle_score(box, stationPoints, [width, height], padding);
-    const area = overlapArea([box[0]-pad, box[1]-pad, box[2]+pad, box[3]+pad]);
-    const occupancy = area / ((box[2]-box[0] + 2*pad) * (metrics.height + 2*pad));
-    ranked.push([outside, cost, occupancy, -clearance, {index, box}]);
-  });
-  rank_candidates(ranked);
-  const placed: Placed[] = [], counts: Record<string, number> = {};
-  const used = new Set<number>();
-  const add = (index: number, x: number, y: number, box: Box, members: Member[]) => {
-    reserve(box);
-    const id = `badge:${index}:${JSON.stringify(members.map(member => member.id))}`;
-    kept.add(id);
-    const el = placeLabel(id, map.unproject([x, y]).toArray(), [0, 0], {group: 'transit-line', labelType: 'transit-line'});
-    if (members.length > 1) {
-      el.classList.add('map-transit-badge-group');
-      el.style.gap = `${seam}px`;
-      while (el.childElementCount < members.length) el.append(document.createElement('span'));
-    }
-    members.forEach((member, i) => {
-      const part = members.length === 1 ? el : el.children[i] as HTMLElement;
-      part.classList.add('map-transit-badge');
-      part.dataset.routeId = member.id;
-      part.dataset.routeName = member.name;
-      part.dataset.routeKind = member.kind;
-      part.dataset.color = member.color;
-      paintTransitBadge(part, member.color, metrics);
-    });
-  };
-
-  // 先保证线路覆盖；配置的间隔和配额用于后续重复标签。
-  for (const [, , , , {index}] of ranked) {
-    const [x, y, , candidates] = groups[index];
-    const members = candidates.filter(member => !counts[member.id]);
-    if (!members.length) continue;
-    const box = badgeBox(x, y, members);
-    if (placement_reason(x, y, box, members.map(member => member.id), 0, 0,
-      maximum, placed, counts, overlaps) !== 'placed') continue;
-    used.add(index);
-    add(index, x, y, box, members);
-  }
-  // 候选全部被遮挡时，首个标签可压住普通标注，但不能叠在已放置的线路标签上。
-  for (const [, , , , {index}] of ranked) {
-    const [x, y, , candidates] = groups[index];
-    const members = candidates.filter(member => !counts[member.id]);
-    if (!members.length) continue;
-    let labelY = y;
-    let box = badgeBox(x, labelY, members);
-    while (placement_reason(x, labelY, box, members.map(member => member.id), 0, 0,
-      maximum, placed, counts, () => false) !== 'placed') {
-      const step = metrics.height + 5;
-      labelY = labelY <= y ? y + (y - labelY) + step : y - (labelY - y);
-      box = badgeBox(x, labelY, members);
-    }
-    used.add(index);
-    add(index, x, labelY, box, members);
-  }
-  for (const [, , , , {index, box}] of ranked) {
-    if (used.has(index)) continue;
-    const [x, y, keys, members] = groups[index];
-    if (placement_reason(x, y, box, keys, options.min_gap ?? 350, interval,
-      maximum, placed, counts, overlaps) === 'placed') add(index, x, y, box, members);
-  }
-}
-
 function layoutLabels(): void {
   if (artworkView.active) return;
   if (!currentManifest || map.isMoving()) return;
@@ -2260,23 +1738,17 @@ function layoutLabels(): void {
   const icons = rendered.filter(f => { const id = String(f.properties?.featureId ?? f.id); if (seen.has(id)) return false; seen.add(id); return true; });
   const labelVisibility = (token('label').visibility ?? {}) as Record<string, boolean>;
   const poiNameVisibility = (token('poiVisibility').names ?? {}) as Record<string, boolean>;
-  const key = JSON.stringify([currentRevision, map.getZoom(), map.getCenter(), map.getCanvas().clientWidth,
+  const iconGroups = effectivePoiIcons();
+  const zoom = map.getZoom();
+  const key = JSON.stringify([currentRevision, zoom, map.getCenter(), map.getCanvas().clientWidth,
     map.getCanvas().clientHeight, icons.map(f => [f.id, f.geometry, f.properties?.stationAnchor, f.layer.id]).sort((a, b) => String(a[0]).localeCompare(String(b[0]))), currentManifest.layers,
     map.getBearing(), map.getPitch(), contextMode, contextOptions, token('transit').label,
     token('transit').labelStyle, labelVisibility, token('baseText'),
-    poiNameVisibility, effectivePoiIcons(), textOnly]);
+    poiNameVisibility, iconGroups, textOnly]);
   if (key === labelLayoutKey) return;
   labelLayoutKey = key;
   const kept = new Set<string>();
-  const cells = new Map<string, Box[]>();
-  const keys = (b: Box): string[] => { const result: string[] = [];
-    for (let x = Math.floor(b[0]/64); x <= Math.floor(b[2]/64); x++)
-      for (let y = Math.floor(b[1]/64); y <= Math.floor(b[3]/64); y++) result.push(`${x}:${y}`); return result; };
-  const reserve = (b: Box) => { for (const k of keys(b)) cells.set(k, [...(cells.get(k) ?? []), b]); };
-  const overlaps = (b: Box) => keys(b).some(k => (cells.get(k) ?? []).some(a => b[0]<a[2] && a[0]<b[2] && b[1]<a[3] && a[1]<b[3]));
-  const overlapArea = (b: Box): number => [...new Set(keys(b).flatMap(k => cells.get(k) ?? []))]
-    .reduce((sum, a) => sum + Math.max(0, Math.min(b[2], a[2])-Math.max(b[0], a[0]))
-      * Math.max(0, Math.min(b[3], a[3])-Math.max(b[1], a[1])), 0);
+  const {reserve, overlaps, overlapArea, placeName} = createLabelLayout();
   for (const f of icons) { if (f.geometry.type !== 'Point') continue;
     const p = poiScreenPoint(f), r = poiDimensions(f.layer.id === 'tv-poi')[0] / 2;
     reserve([p.x-r, p.y-r, p.x+r, p.y+r]); }
@@ -2290,15 +1762,14 @@ function layoutLabels(): void {
       reserve([p.x-stationRadiusPx, p.y-stationRadiusPx, p.x+stationRadiusPx, p.y+stationRadiusPx]);
     }
   }
-  // 图标模式下名称随碰撞后实际显示的图标。纯文字沿用相同的分类和密度阈值。
-  const iconById = new Map(icons.map(f => [String(f.properties?.poiId ?? f.properties?.featureId ?? f.id), f]));
+  // 附属名称只跟随已显示图标；显式空图标保留纯文字。
+  const iconById = new Set(icons.map(f => String(f.properties?.poiId ?? f.properties?.featureId ?? f.id)));
   const width = map.getCanvas().clientWidth, height = map.getCanvas().clientHeight;
   const sources = overlay
     ? [...transitPoiDisplayFeatures, ...(ordinary ? mapPoiDisplayFeatures.filter((f: any) => f.properties?.owner !== 'transit') : [])]
     : ordinary ? mapPoiDisplayFeatures : [];
   const labelSeen = new Set<string>();
   const selectedRoutes = new Set(selectedTransitRouteIds());
-  const iconGroups = effectivePoiIcons();
   const bounds = map.getBounds();
   const stationIcons = contextOptions.station_name_placement === 'station'
     && showNetworkStations
@@ -2325,51 +1796,38 @@ function layoutLabels(): void {
     return Boolean(properties.drawName) && (overlay && group === 'transit'
       ? contextOptions.station_name_placement === 'icon' : poiNameVisibility[group] !== false);
   });
-  const candidates = [...labelIcons, ...stationIcons]
-    .map((f: any) => ({f, group: 'poi', field: 'name'}))
-    .sort((a, b) => {
-    // 图标密度筛选时，符合条件的玩家名称优先于生成名称，缩放与密度阈值保持不变。
-    // 同组内仍以数值优先级打破并列。
-    const aCustom = String(a.f.properties?.nameSource ?? '').toLowerCase() === 'custom';
-    const bCustom = String(b.f.properties?.nameSource ?? '').toLowerCase() === 'custom';
+  const candidates = [...labelIcons, ...stationIcons].sort((a, b) => {
+    // 符合显示条件的玩家名称优先于生成名称，同组内再按数值优先级排序。
+    const aCustom = String(a.properties?.nameSource ?? '').toLowerCase() === 'custom';
+    const bCustom = String(b.properties?.nameSource ?? '').toLowerCase() === 'custom';
     if (aCustom !== bCustom) return aCustom ? -1 : 1;
-    return Number(b.f.properties?.priority ?? 0)-Number(a.f.properties?.priority ?? 0);
+    return Number(b.properties?.priority ?? 0)-Number(a.properties?.priority ?? 0);
   });
-  for (const {f, group, field} of candidates) {
-    const stationSymbol = f.properties?.symbolKind === 'station';
-    if (f.geometry.type !== 'Point' || !f.properties?.[field]) continue;
+  const avoid = token('poi')[overlay ? 'transitOverlapAvoidance' : 'overlapAvoidance'] !== false;
+  const hideCrowdedStations = usesDistanceSizing() && zoom < distanceZooms[1];
+  for (const f of candidates) {
+    if (f.geometry.type !== 'Point' || !f.properties?.name) continue;
+    const stationSymbol = f.properties.symbolKind === 'station';
     const p = poiScreenPoint(f);
-    const labelType = stationSymbol ? 'stop' : resolvedLabelType(f, group);
-    const transitStationName = overlay
-      && (stationSymbol || f.properties?.owner === 'transit');
+    const labelType = stationSymbol ? 'stop' : 'poi';
+    const transitStationName = overlay && (stationSymbol || f.properties.owner === 'transit');
     const baseSize = baseFontSize(labelType, transitStationName);
-    const fontSize = previewFontSize(baseSize, map.getZoom());
     if (baseSize < (transitStationName ? 1 : 6)) continue;
+    const fontSize = previewFontSize(baseSize, zoom);
     const font = `${fontSize}px ${labelFontFamily(labelType)}`;
-    const text = String(f.properties[field]);
+    const text = String(f.properties.name);
     const width = measuredLabelWidth(text, font)+10, height = fontSize+8;
-    const iconRadius = textOnly ? 0 : poiSize(overlay && f.properties?.owner === 'transit', map.getZoom()) / 2;
-    const gap = (stationSymbol ? stationRadiusPx : iconRadius) + 5;
-    const offsets: [number, number][] = [
-      [gap + width/2, 0], [-gap - width/2, 0],
-      [0, -gap - height/2], [0, gap + height/2],
-    ];
-    const score = ([x, y]: [number, number]): number => overlapArea(
-      [p.x+x-width/2, p.y+y-height/2, p.x+x+width/2, p.y+y+height/2]);
-    const avoid = token('poi')[overlay ? 'transitOverlapAvoidance' : 'overlapAvoidance'] !== false;
-    const position = !avoid ? offsets[0]
-      : offsets.reduce((best, candidate) => score(candidate) < score(best) ? candidate : best);
+    const gap = (stationSymbol ? stationRadiusPx : textOnly ? 0 : poiSize(transitStationName, zoom) / 2) + 5;
+    const position = placeName(p, width, height, gap,
+      !avoid ? 'fixed' : transitStationName && hideCrowdedStations ? 'hide' : 'avoid');
+    if (!position) continue;
     const [offsetX, offsetY] = position;
-    const box: Box = [p.x+offsetX-width/2, p.y+offsetY-height/2,
-      p.x+offsetX+width/2, p.y+offsetY+height/2];
-    if (transitStationName && avoid && usesDistanceSizing() && map.getZoom() < distanceZooms[1] && overlaps(box)) continue;
-    const featureColor = group === 'poi' ? String(f.properties?.labelColor ?? '') : undefined;
-    reserve(box);
+    const featureColor = String(f.properties.labelColor ?? '');
     const id = `poi:${f.properties.featureId ?? f.properties.poiId ?? f.id}`, iconOffset = poiScreenOffset(f);
     kept.add(id);
     const el = placeLabel(id, f.geometry.coordinates as [number, number],
-      [offsetX + iconOffset[0], offsetY + iconOffset[1]], {group, labelType, featureColor, transitStationName});
-    el.classList.add('map-label', `map-label-${group}`);
+      [offsetX + iconOffset[0], offsetY + iconOffset[1]], {group: 'poi', labelType, featureColor, transitStationName});
+    el.classList.add('map-label', 'map-label-poi');
     if (el.textContent !== text) el.textContent = text;
     el.style.color = labelColor(labelType, featureColor);
     el.style.fontSize = `${fontSize}px`; el.style.fontFamily = labelFontFamily(labelType);
@@ -2380,12 +1838,19 @@ function layoutLabels(): void {
       && (contextOptions.layers ?? {}).lines !== false) {
     const metrics = transitBadgeMetrics();
     const {style: badgeStyle, size: badgeSize} = metrics;
-    const key = JSON.stringify([currentSceneId, currentRevision, map.getZoom(), map.getBearing(),
+    const key = JSON.stringify([currentSceneId, currentRevision, zoom, map.getBearing(),
       map.getPitch(), width, height, contextMode, contextOptions, badge, badgeStyle, badgeSize,
       stationRadiusPx, token('label'), token('baseText'), token('poi'), token('poiVisibility')]);
     if (key !== transitBadgeLayoutKey) {
-      placeTransitBadges(metrics, badge, selectedRoutes, stationPoints, width, height,
-        reserve, overlaps, overlapArea, kept);
+      placeTransitBadges(map, metrics, {
+        features: sourceData.transit?.features ?? [], badge, options: token('transit').labelStyle?.layout ?? {},
+        repeatInterval: contextOptions.line_label_interval, selectedRoutes, stationPoints, viewport: [width, height],
+        reserve, overlaps, overlapArea, measuredLabelWidth,
+        marker(id, point) {
+          kept.add(id);
+          return placeLabel(id, point, [0, 0], {group: 'transit-line', labelType: 'transit-line'});
+        },
+      });
       transitBadgeLayoutKey = key;
     } else {
       for (const [id, item] of markers) if (item.group === 'transit-line') kept.add(id);
@@ -2398,24 +1863,33 @@ function layoutLabels(): void {
 // 手势期间只更新已有标注的尺寸，停止后再做测量和避让。
 map.on('zoom', () => {
   if (!usesDistanceSizing() || !markers.size || artworkView.active) return;
+  updateMarkers(false);
+});
+
+function updateMarkers(repaint: boolean): void {
   let badge: ReturnType<typeof transitBadgeMetrics> | undefined;
   for (const item of markers.values()) {
     const el = item.marker.getElement();
     if (item.group === 'transit-line') {
-      badge ??= transitBadgeMetrics();
-      if (el.classList.contains('map-transit-badge')) sizeTransitBadge(el, badge);
+      const metrics = badge ??= transitBadgeMetrics();
+      const paint = repaint ? paintTransitBadge : sizeTransitBadge;
+      if (el.classList.contains('map-transit-badge')) paint(el, metrics);
       else {
-        el.style.gap = `${Math.max(1, Math.round(badge.size * .4)) / 2}px`;
-        for (const child of el.children) sizeTransitBadge(child as HTMLElement, badge);
+        el.style.gap = `${metrics.seam}px`;
+        for (const child of el.children) paint(child as HTMLElement, metrics);
       }
     } else {
+      if (repaint) {
+        el.style.color = labelColor(item.labelType, item.featureColor);
+        el.style.fontFamily = labelFontFamily(item.labelType);
+      }
       const base = baseFontSize(item.labelType, item.transitStationName);
       const size = previewFontSize(base, map.getZoom());
       el.style.fontSize = `${size}px`;
       applyLabelHalo(el, item.labelType, base > 0 ? size / base : 0);
     }
   }
-});
+}
 map.on('move', updateGrowthSymbols);
 map.on('move', scheduleLabels);
 map.on('moveend', scheduleLabels);
@@ -2436,75 +1910,6 @@ map.on('sourcedata', event => {
 map.on('resize', updateGrowthSymbols);
 map.on('resize', scheduleLabels);
 
-// 内嵌场景资源解析：把相对 URL（含 ?query）规整为纯文件名，再从内联数据取用
-function embeddedBaseName(relativeUrl: string): string {
-  return String(relativeUrl).split('?')[0].split('/').pop() ?? '';
-}
-function embeddedJson(relativeUrl: string): any {
-  const payload = window.__CSL_SCENE__;
-  if (!payload) return undefined;
-  const base = embeddedBaseName(relativeUrl);
-  if (base === 'manifest.json') return payload.manifest;
-  const value = payload.embedded.sources[base] ?? payload.embedded.poiAtlasIndex[base];
-  return typeof value === 'string' ? JSON.parse(value) : value;
-}
-function embeddedImage(relativeUrl: string): string | undefined {
-  return window.__CSL_SCENE__?.embedded.images[embeddedBaseName(relativeUrl)];
-}
-// 资源提供器：http（桌面实时预览）与 embedded（单文件导出）两种实现，
-// 均按同款相对 URL 规约取数，applyScene 的加载逻辑因此完全复用。
-type ResourceProvider = {
-  base: string;
-  json(url: URL, trace?: PreviewPerformance, signal?: AbortSignal): Promise<any>;
-  image(url: string, trace?: PreviewPerformance): Promise<ImageBitmap>;
-  imageUrlFor(url: string): string;
-};
-function httpProvider(base: string): ResourceProvider {
-  return {
-    base,
-    async json(url: URL, trace?: PreviewPerformance, signal?: AbortSignal) {
-      const response = await fetch(url, {signal});
-      if (!response.ok) throw new Error(`${url.pathname}: HTTP ${response.status}`);
-      if (!trace?.enabled) return response.json();
-      const key = url.pathname.split('/').pop()!;
-      const text = await trace.async(`resource.${key}.body`, () => response.text());
-      return trace.sync(`resource.${key}.parse`, () => JSON.parse(text));
-    },
-    async image(url: string, trace?: PreviewPerformance) {
-      const response = await fetch(new URL(url, base));
-      if (!response.ok) throw new Error(`image HTTP ${response.status}`);
-      if (!trace?.enabled) return createImageBitmap(await response.blob());
-      const key = url.split('?')[0];
-      const blob = await trace.async(`resource.${key}.body`, () => response.blob());
-      return trace.async(`resource.${key}.decode`, () => createImageBitmap(blob));
-    },
-    imageUrlFor(url: string) { return new URL(url, base).href; },
-  };
-}
-function embeddedProvider(): ResourceProvider {
-  return {
-    // 先解析清单本身，再相对其文件地址解析各资源；目录式基址会让单文件 HTML 查找错误。
-    base: 'embedded://scene/manifest.json',
-    async json(url: URL) {
-      const value = embeddedJson(url.href);
-      if (value !== undefined) return value;
-      throw new Error(i18n.t("main_embeddedProvider_efba963919", { p0: url.pathname }));
-    },
-    async image(url: string) {
-      const dataUri = embeddedImage(url);
-      if (dataUri === undefined) throw new Error(i18n.t("main_embeddedProvider_9985ab4875", { p0: url }));
-      const image = new Image();
-      image.src = dataUri;
-      await image.decode();
-      return createImageBitmap(image);
-    },
-    imageUrlFor(url: string) {
-      const dataUri = embeddedImage(url);
-      if (dataUri === undefined) throw new Error(i18n.t("main_embeddedProvider_9985ab4875", { p0: url }));
-      return dataUri;
-    },
-  };
-}
 const appliedSources = new Map<string, number>();
 let requestedScene = '', requestedSceneRevision = -1;
 let requestLayerSources: ((layer: string) => void) | undefined;
@@ -2533,22 +1938,27 @@ function applySceneSource(manifest: SceneManifest, key: string, data: any): void
 }
 
 async function applySceneIcons(provider: ResourceProvider, manifest: SceneManifest, current: () => boolean): Promise<void> {
-  const atlasIndex = await provider.json(new URL(manifest.poiAtlas.index, provider.base));
+  const url = new URL(manifest.poiAtlas.index, provider.base);
+  if (manifest.poiAtlas.appearance && sharedAtlasUrl === url.href) return;
+  const atlasIndex = await provider.json(url);
   if (!current()) return;
   const atlas = await provider.image(manifest.poiAtlas.image);
   try {
     if (!current()) return;
-    const canvas = document.createElement('canvas'); const ctx = canvas.getContext('2d', {willReadFrequently: true})!;
-    const searchIcons = new Map<string, ImageData>();
+    const canvas = document.createElement('canvas');
+    canvas.width = atlas.width; canvas.height = atlas.height;
+    const ctx = canvas.getContext('2d', {willReadFrequently: true})!;
+    ctx.drawImage(atlas, 0, 0);
+    const icons = new Map<string, ImageData>();
     for (const [id, entry] of Object.entries(atlasIndex as Record<string, any>)) {
-      canvas.width = entry.width; canvas.height = entry.height;
-      ctx.drawImage(atlas, entry.x, entry.y, entry.width, entry.height, 0, 0, entry.width, entry.height);
-      const pixels = ctx.getImageData(0, 0, entry.width, entry.height);
-      searchIcons.set(id, pixels);
+      const pixels = ctx.getImageData(entry.x, entry.y, entry.width, entry.height);
+      icons.set(id, pixels);
       if (map.hasImage(id)) map.updateImage(id, pixels); else map.addImage(id, pixels, {pixelRatio: entry.pixelRatio});
-      registeredIcons.add(id);
     }
-    previewControls.setSearchIcons(searchIcons);
+    for (const id of registeredIcons.keys()) if (!icons.has(id) && map.hasImage(id)) map.removeImage(id);
+    registeredIcons = icons;
+    sharedAtlasUrl = manifest.poiAtlas.appearance ? url.href : undefined;
+    previewControls.setSearchIcons(icons);
   } finally { atlas.close(); }
 }
 async function applyInterchangeIcon(manifest: SceneManifest, current: () => boolean): Promise<void> {
@@ -2624,8 +2034,7 @@ async function loadScene(provider: ResourceProvider, requestedRevision: number,
     ++focusAnimationGeneration; map.stop(); navigation.simulation.stop();
     clearWorldSelection(false); clearInspectorSelection(false); clearScene(); sourceData = {};
     quickLayerState = undefined; pendingQuickLayers.clear(); lockedQuickLayers = [];
-    for (const id of registeredIcons) if (map.hasImage(id)) map.removeImage(id);
-    registeredIcons.clear(); appliedSources.clear(); previewControls.setSearchIcons(new Map());
+    appliedSources.clear();
   }
   currentSceneId = manifest.sceneId; currentRevision = manifest.revision;
   currentManifest = manifest; currentTheme = manifest.theme; sceneProvider = provider;
@@ -2655,13 +2064,14 @@ async function loadScene(provider: ResourceProvider, requestedRevision: number,
   if (landUseChanged) addLandUseLayer();
   if (changed) preview3d.setBuildings([], manifest.sceneId);
   if (preserveArtwork) artworkView.restorePaint();
-  applyRenderStack(); applyTheme(manifest.theme);
+  applyRenderStack();
+  // 逐层显隐会覆盖交通子层，全部写完后再按当前视图统一设置。
+  const batch = {deferContext: true};
+  applyTheme(manifest.theme, batch);
   for (const [layer, visible] of Object.entries(manifest.layers))
-    if (layer !== 'traffic') void setLayerVisibility(layer, visible).catch(warn);
+    if (layer !== 'traffic') void setLayerVisibility(layer, visible, batch).catch(warn);
   applyContextStyling();
-  navigation.setScene((manifest.growthStage ?? 100) === 100 && manifest.navigation?.schemaVersion === 1
-    ? signal => provider.json(new URL(manifest.navigation!.url, manifestUrl), undefined, signal) as Promise<NavigationPackage> : null,
-    Boolean(manifest.navigationRouteOmitted), manifest.navigationIncomplete);
+  setNavigationScene(manifest, manifest.growthStage ?? 100);
   if (changed && manifest.navigationRoute && !EMBEDDED) void navigation.restoreRoute(manifest.navigationRoute).catch(warn);
   if (changed && !artworkView.active) fitBounds();
   let refresh = 0;
@@ -2687,11 +2097,12 @@ async function loadScene(provider: ResourceProvider, requestedRevision: number,
   let showGeometry!: () => void;
   const firstGeometry = new Promise<void>(resolve => { showGeometry = resolve; });
   const pending = new Map<string, Promise<void>>();
+  const waiting = new Set<Promise<void>>();
   const schedule = (key: string, action: () => Promise<void>) => {
     if (pending.has(key)) return;
     const task = action();
     pending.set(key, task);
-    void task.catch(warn);
+    void task.catch(error => { if (!waiting.has(task)) warn(error); });
   };
   const loadSource = (key: string) => schedule(key, async () => {
     const data = await provider.json(new URL(manifest.sources[key], manifestUrl), trace);
@@ -2764,22 +2175,28 @@ async function loadScene(provider: ResourceProvider, requestedRevision: number,
   loadLayer();
   if (manifest.poiAtlas && (manifest.sources.pois || manifest.sources.transitViewPois)) schedule('poi-atlas', () => applySceneIcons(provider, manifest, current).then(refreshDetails));
   schedule('interchange-icon', () => applyInterchangeIcon(manifest, current));
-  schedule('fonts', () => loadSceneFonts(manifest, manifestUrl, current, warn));
+  schedule('fonts', () => loadSceneFonts(manifest, provider, current, warn, () => {
+    labelLayoutKey = ''; scheduleLabels();
+  }));
   schedule('traffic', syncTraffic);
-  const waitFor = geometry.filter(key => key !== 'districts' && key !== 'zones' && pending.has(key));
-  const settled = Promise.allSettled(waitFor.map(key => pending.get(key)!)).then(results => {
-    const failed = results.find(result => result.status === 'rejected');
-    if (failed?.status === 'rejected') throw failed.reason;
-  });
-  try {
-    await Promise.race([firstGeometry, settled]);
-  } catch (error) {
-    if (!current()) return;
-    if (!hasMap) throw error;
-    postEvent('sceneDetailError', {...identity, message: error instanceof Error ? error.message : String(error)});
-    return;
+  // 多个图层可共用一份几何。首屏结果决定该任务的失败是局部警告还是加载失败。
+  for (const key of geometry) {
+    const task = pending.get(key);
+    if (task && key !== 'districts' && key !== 'zones') waiting.add(task);
   }
+  const results = await Promise.race([firstGeometry, Promise.allSettled(waiting)]);
   if (!current()) return;
+  if (!results) {
+    for (const task of waiting) void task.catch(warn);
+  } else {
+    const [failed, ...others] = results.filter(result => result.status === 'rejected');
+    for (const other of others) warn(other.reason);
+    if (failed) {
+      if (!hasMap) throw failed.reason;
+      postEvent('sceneDetailError', {...identity, ...errorDetails(failed.reason)});
+      return;
+    }
+  }
   presentedRevision = requestedRevision;
   const applied = performance.now();
   postEvent('sceneLoaded', {...identity, performance: {steps: trace.steps, completion: 'applied',
@@ -2832,6 +2249,12 @@ function growthPainted(job: string, stage: number, event: string) {
   map.triggerRepaint();
 }
 
+function setNavigationScene(manifest: SceneManifest, stage: number): void {
+  const provider = sceneProvider, source = manifest.navigation;
+  navigation.setScene(stage === 100 && source?.schemaVersion === 1 && provider
+    ? signal => provider.json(new URL(source.url, provider.base), undefined, signal) : null,
+    Boolean(manifest.navigationRouteOmitted), manifest.navigationIncomplete);
+}
 function detachGrowth() {
   window.clearTimeout(scheduledSeek);
   cancelGrowthPaint?.();
@@ -2846,10 +2269,7 @@ function detachGrowth() {
   applyRenderStack();
   for (const [key, visible] of Object.entries(previous.userLayers)) void setLayerVisibility(key, visible);
   preview3d.setAvailable(true);
-  const manifest = previous.manifest, provider = sceneProvider;
-  navigation.setScene(manifest.navigation?.schemaVersion === 1 && provider
-    ? signal => provider.json(new URL(manifest.navigation!.url, provider.base), undefined, signal) : null,
-    Boolean(manifest.navigationRouteOmitted), manifest.navigationIncomplete);
+  setNavigationScene(previous.manifest, 100);
   applyContextStyling();
   previewControls.rebuild(sourceData);
 }
@@ -2918,14 +2338,11 @@ function seekGrowth(stage: number, event: string | null = 'growthPresented') {
     } else sourceData[key] = data;
   }
   if (previous < 0 || (previous === 100) !== (stage === 100)) {
-    for (const [key, visible] of Object.entries(active.userLayers)) void setLayerVisibility(key, visible, false);
+    for (const [key, visible] of Object.entries(active.userLayers)) void setLayerVisibility(key, visible, {userChange: false});
     preview3d.setAvailable(stage === 100);
-    const provider = sceneProvider;
-    navigation.setScene(stage === 100 && manifest.navigation?.schemaVersion === 1 && provider
-      ? signal => provider.json(new URL(manifest.navigation!.url, provider.base), undefined, signal) : null,
-      Boolean(manifest.navigationRouteOmitted), manifest.navigationIncomplete);
+    setNavigationScene(manifest, stage);
     applyContextStyling();
-  } else updateTransitViewLayout();
+  } else updateGrowthSymbols();
   if (inspectorSelectionId) clearInspectorSelection();
   setFeatureHighlight('search-selection', null);
   if (stage === 100) previewControls.rebuild(sourceData, true);
@@ -3132,14 +2549,14 @@ async function dispatch(command: PreviewCommand): Promise<void> {
     case 'showMapInteractionGuide': previewControls.showGuide(true); break;
     case 'dispose': ++loadGeneration; artworkView.dispose(); releaseTraffic(); previewControls.dispose(); navigation.dispose(); cancelLabelLayout(); map.remove(); break;
   }
-} catch (error) { outcome = 'error'; reportError(error, {sceneId: command.sceneId,
-    revision: command.revision, stage: command.type}, command.type === 'loadScene');
-  if (command.type === 'loadArtwork') postEvent('artworkFailed', {
-    documentEpoch: command.artwork?.documentEpoch, artworkRevision: command.artwork?.revision,
-    message: error instanceof Error ? error.message : String(error)});
-
-}
-finally {
+} catch (error) {
+  outcome = 'error';
+  const identity = {sceneId: command.sceneId, revision: command.revision, stage: command.type};
+  if (command.type === 'loadArtwork' && command.artwork) {
+    postEvent('artworkFailed', {...identity, documentEpoch: command.artwork.documentEpoch,
+      artworkRevision: command.artwork.revision, ...errorDetails(error)});
+  } else reportError(error, identity, command.type === 'loadScene');
+} finally {
   if (command.performanceRequestId) {
     await new Promise<void>(resolve => requestAnimationFrame(
       () => requestAnimationFrame(() => resolve())));
@@ -3161,7 +2578,7 @@ window.cslPreview = { dispatch, artworkState: () => artworkView.snapshot(), expo
     stroke: baseStationMetrics().stroke,
     fill: String(map.getPaintProperty('tv-station', 'circle-color')),
     outline: String(map.getPaintProperty('tv-station', 'circle-stroke-color')),
-    badge_size: baseBadgeSize(transitLabelStyle())};
+    badge_size: baseBadgeSize()};
 } };
 if (import.meta.env.VITE_CSLMM_NATIVE_CHECKS === '1') {
   window.__CSL_NATIVE_CAMERA__ = () => ({...preview3d.snapshot(), moving: map.isMoving(), extrusion: !!map.getLayer(BUILDINGS_3D)});
@@ -3223,11 +2640,7 @@ window.addEventListener('keydown', event => {
   }
 });
 window.addEventListener('blur', () => { if (selectionStart) clearWorldSelection(); });
-// 用户真的动手了就把操作提示收掉 —— 他已经会了，这句不该再压在画面上。
-// 这也是提示**唯一**的退场路径：它不设自动消失计时，不懂怎么操作的人可以一直
-// 看着它。这里刻意**不**复用上面的 movestart / zoomstart：那两个在宿主下发
-// fitBounds / setZoomPreset 这类程序化移动时也会触发，地图刚出来时宿主往往
-// 正好要定位一次，提示会在用户看清之前就被自己收掉。
+// 宿主定位也会触发 movestart 和 zoomstart，因此只在真实手势后收起提示。
 map.on('dragstart', dismissHint);
 map.on('rotatestart', dismissHint);
 map.getCanvas().addEventListener('wheel', dismissHint, { passive: true });
@@ -3275,7 +2688,7 @@ window.addEventListener('keydown', event => {
 async function loadEmbeddedScene(payload: EmbeddedPayload): Promise<void> {
   const revision = payload.manifest.revision;
   currentRevision = Math.max(currentRevision, revision);
-  await loadScene(embeddedProvider(), revision);
+  await loadScene(embeddedProvider(payload), revision);
   // 单文件导出：角度随 manifest 一起来（导出页没有宿主在旁边发命令）。
   // 下面这次适配也带上朝向，否则刚设好的角度会被 fitBounds 按正北抹掉。
   if (payload.manifest.view) setContextMode(payload.manifest.view.mode, payload.manifest.view.options);

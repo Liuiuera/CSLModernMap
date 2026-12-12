@@ -73,7 +73,7 @@ class CityRenderPlan:
 
     def _render_base(self, size, sizing, request):
         renderer = _build_normal_renderer(request['ui'], request['style'], request['layers'],
-                                          size, False, 'normal')
+                                          size, 'normal')
         from .pixel_sizes import prepare_style as resolve_pixels
         resolve_pixels(renderer.style, sizing['elementScale'],
                        output_scale=max(size) / sizing['longEdge'])
@@ -140,7 +140,7 @@ def build_city_artwork(job, document, *, document_epoch, revision,
     elif session.document is not document:
         raise ValueError('Artwork session belongs to another document')
     renderer = _build_normal_renderer(request['ui'], request['style'],
-        request['layers'], size, False, 'normal')
+        request['layers'], size, 'normal')
     # 保留原分片计划，避免多进程各自持有全城数据导致内存峰值随并发放大。
     if renderer._resolve_parallel_workers() > 1 and renderer.tile_size == 0:
         renderer.tile_size = renderer._resolve_tile()

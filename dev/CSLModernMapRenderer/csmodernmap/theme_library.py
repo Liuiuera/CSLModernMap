@@ -18,6 +18,62 @@ class ThemeReadError(ValueError):
     """当前主题不可用；不能用其他外观代替它进行预览或导出。"""
 
 
+def read_records(values: dict) -> tuple[dict, dict]:
+    records = values.get("user_themes", {})
+    imports = values.get("theme_file_imports", {})
+    if not isinstance(records, dict) or not isinstance(imports, dict):
+        raise ValueError("user_themes and theme_file_imports must be objects")
+    for identity, record in records.items():
+        if not isinstance(record, dict) or not identity.startswith("user_"):
+            raise ValueError(f"Invalid theme record: {identity}")
+        validate_name(record.get("name"))
+    return dict(records), dict(imports)
+
+
+def choices(records, presets, directory, *, migration_aborted):
+    from .pixel_sizes import is_pixel_theme
+    from .theme_thumbnail import preview_url
+
+    options = []
+    for identity, record in records.items():
+        data = record.get("data", {})
+        if migration_aborted and not is_pixel_theme(data):
+            continue
+        options.append({"id": identity, "name": record["name"], "builtin": False,
+                        "preview": preview_url(directory, identity, data), "legacy": bool(record.get("sourceFile"))})
+    options.extend({"id": stem, "name": tr(label), "builtin": True, "preview": stem} for label, stem in presets)
+    return options
+
+
+def defaults(identity: str, record: dict | None, load_preset) -> dict:
+    import yaml
+    from ._paths import resource_dir
+
+    if record is not None:
+        if record["base"] is None:
+            if "data" in record:
+                return Style(copy.deepcopy(record["data"])).data
+            # 未迁移的源文件保留原始字段，不补入当前预设的默认值。
+            path = record["sourceFile"]
+            try:
+                data = yaml.safe_load(Path(path).read_text(encoding="utf-8-sig"))
+                if not isinstance(data, dict):
+                    raise ValueError("Expected a theme object")
+                return data
+            except (OSError, UnicodeError, yaml.YAMLError, ValueError, TypeError) as error:
+                raise ThemeReadError(f"{path}: {error}") from error
+        if "presetData" in record:
+            return copy.deepcopy(record["presetData"])
+        if record.get("size_contract") != "pixel-v2":
+            raise ThemeReadError("Old preset changes require their original presetData baseline before Update Theme")
+        identity = record["base"]
+    path = resource_dir("styles") / f"{identity}.yaml"
+    try:
+        return load_preset(str(path)).data
+    except (OSError, UnicodeError, yaml.YAMLError, ValueError, TypeError) as error:
+        raise ThemeReadError(f"{path}: {error}") from error
+
+
 def comparison_value(value, path=()):
     from .theme_metadata import field_kind
     from .style import hex_to_rgba

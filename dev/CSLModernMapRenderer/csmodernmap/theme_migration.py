@@ -81,7 +81,7 @@ def _sources(backend):
 
 
 def migrate(backend):
-    from .guir_backend import _theme_stem_for
+    from .engine.theme_catalog import _theme_stem_for
     directory = backend._settings_dir
     source_settings = directory / 'settings.json'
     paths = list(_sources(backend)) if backend._settings['version'] < SETTINGS_VERSION or not source_settings.exists() else []

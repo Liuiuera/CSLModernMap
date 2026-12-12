@@ -33,9 +33,7 @@ WORLD_MAX = WORLD_MIN + WORLD_SIZE
 # 相邻取景中心的最近间距（游戏单位），避免拼图格子内容重复
 MIN_SEP = 300.0
 
-# 中文字体候选（按优先级，同 label_layer）
-
-# 取景主题中文名（GUI / CLI 共用）
+# 取景主题中文名
 MODE_LABELS = {
     "random": "随机城市特写",
     "congestion": "堵车特写",
@@ -45,7 +43,7 @@ MODE_LABELS = {
 
 @dataclass(frozen=True)
 class SpotRequest:
-    """保存可序列化的局部地图选择请求，便于界面跨工作进程传递并复用原命令行采样函数。"""
+    """在界面和渲染进程之间传递局部地图取景参数。"""
 
     mode: str = "random"
     count: int = 1

@@ -9,7 +9,6 @@ from typing import Any, Mapping
 
 STYLE_REFERENCES = {
     "TITLE": "transports.title",
-    "LEGEND": "transports.legend",
     "ANNOTATION": "transports.annotation",
     "STATION_NAME": "transports.station.names",
     "LINE_NAME": "transports.label",
