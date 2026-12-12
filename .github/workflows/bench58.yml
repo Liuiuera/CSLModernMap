@@ -1,0 +1,51 @@
+name: Temporary Windows comparison 58
+on:
+  push:
+    branches: [bench/tmp-pr58-winui-20261213]
+    paths: ['tools/bench58/**']
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: windows-2025
+    timeout-minutes: 150
+    env:
+      PYTHONUTF8: '1'
+      PYTHONHASHSEED: '0'
+      OPENBLAS_NUM_THREADS: '1'
+      OMP_NUM_THREADS: '1'
+      QT_QPA_PLATFORM: offscreen
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 77166b19b6224f7ae85f035c741cb0a2198ed0e8
+          path: ref-main
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: c89182c2131f8041c126954d0223a5b5060055a9
+          path: ref-pr58
+          persist-credentials: false
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
+        with:
+          python-version: '3.13'
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: '24'
+      - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68
+        with:
+          global-json-file: global.json
+      - name: Install shared dependencies
+        run: python -m pip install -r dev/CSLModernMapRenderer/requirements-build.txt psutil nuitka ordered-set zstandard
+      - name: Generate maps, build both clients and benchmark
+        run: python -u tools/bench58/run.py
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: performance-58
+          path: bench-results/
+          retention-days: 7
+          if-no-files-found: warn
