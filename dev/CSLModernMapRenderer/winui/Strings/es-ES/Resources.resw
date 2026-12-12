@@ -165,17 +165,9 @@ No se puede abrir la página web:</value>
     <value>Ajuste automático</value>
     <comment>ExportWindow.Preview.cs:225</comment>
   </data>
-  <data name="ExportWindow_Preview_BuildStatePane_2584921CF7" xml:space="preserve">
-    <value>Contenido de la exportación</value>
-    <comment>ExportWindow.Preview.cs:280</comment>
-  </data>
   <data name="ExportWindow_Preview_BuildStatePane_6FB4C5C8E4" xml:space="preserve">
     <value>Referencia de área</value>
     <comment>ExportWindow.Preview.cs:273</comment>
-  </data>
-  <data name="ExportWindow_Preview_BuildStatePane_A41EB6B5A2" xml:space="preserve">
-    <value>Ver contenido completo</value>
-    <comment>ExportWindow.Preview.cs:285</comment>
   </data>
   <data name="ExportWindow_Preview_FormatDescription_95E163193C" xml:space="preserve">
     <value>Página web · mapa interactivo con zoom y desplazamiento</value>
@@ -200,78 +192,6 @@ No se puede abrir la página web:</value>
   <data name="ExportWindow_Preview_InitializeResults_0A07FEF6ED" xml:space="preserve">
     <value>Reintentar exportación</value>
     <comment>ExportWindow.Preview.cs:375</comment>
-  </data>
-  <data name="ExportWindow_Preview_InitializeResults_1559A0A78F" xml:space="preserve">
-    <value>No válido</value>
-    <comment>ExportWindow.Preview.cs:372</comment>
-  </data>
-  <data name="ExportWindow_Preview_InitializeResults_28384D7AFD" xml:space="preserve">
-    <value>Error</value>
-    <comment>ExportWindow.Preview.cs:372</comment>
-  </data>
-  <data name="ExportWindow_Preview_InitializeResults_3E6886D17A" xml:space="preserve">
-    <value>Exportación completada</value>
-    <comment>ExportWindow.Preview.cs:373</comment>
-  </data>
-  <data name="ExportWindow_Preview_InitializeResults_402590868F" xml:space="preserve">
-    <value>No se pudo</value>
-    <comment>ExportWindow.Preview.cs:372</comment>
-  </data>
-  <data name="ExportWindow_Preview_InitializeResults_60120FF05F" xml:space="preserve">
-    <value>Introduce</value>
-    <comment>ExportWindow.Preview.cs:372</comment>
-  </data>
-  <data name="ExportWindow_Preview_InitializeResults_B7D961B0C1" xml:space="preserve">
-    <value>No coincide</value>
-    <comment>ExportWindow.Preview.cs:372</comment>
-  </data>
-  <data name="ExportWindow_Preview_InitializeResults_F9D19345A0" xml:space="preserve">
-    <value>Interrumpir</value>
-    <comment>ExportWindow.Preview.cs:372</comment>
-  </data>
-  <data name="ExportWindow_Preview_InitializeResults_FA7DE3D933" xml:space="preserve">
-    <value>Exportación del proyecto completada</value>
-    <comment>ExportWindow.Preview.cs:373</comment>
-  </data>
-  <data name="ExportWindow_Preview_LayerPresentation_2035432E8A" xml:space="preserve">
-    <value>Nombres de las líneas</value>
-    <comment>ExportWindow.Preview.cs:101</comment>
-  </data>
-  <data name="ExportWindow_Preview_LayerPresentation_223B24B821" xml:space="preserve">
-    <value>Líneas</value>
-    <comment>ExportWindow.Preview.cs:98</comment>
-  </data>
-  <data name="ExportWindow_Preview_LayerPresentation_22CD02F940" xml:space="preserve">
-    <value>Lugares de las instalaciones</value>
-    <comment>ExportWindow.Preview.cs:102</comment>
-  </data>
-  <data name="ExportWindow_Preview_LayerPresentation_4AA668A329" xml:space="preserve">
-    <value>Nombres de instalaciones</value>
-    <comment>ExportWindow.Preview.cs:100</comment>
-  </data>
-  <data name="ExportWindow_Preview_LayerPresentation_4C2772DFEA" xml:space="preserve">
-    <value>Iconos de transporte</value>
-    <comment>ExportWindow.Preview.cs:102</comment>
-  </data>
-  <data name="ExportWindow_Preview_LayerPresentation_53E88DD68F" xml:space="preserve">
-    <value>Círculos de las estaciones</value>
-    <comment>ExportWindow.Preview.cs:99</comment>
-  </data>
-  <data name="ExportWindow_Preview_LayerPresentation_784E7FAA7F" xml:space="preserve">
-    <value>Mapa base del agua</value>
-    <comment>ExportWindow.Preview.cs:104</comment>
-  </data>
-  <data name="ExportWindow_Preview_LayerPresentation_A3883FE83C" xml:space="preserve">
-    <value>Mapa base de distritos</value>
-    <comment>ExportWindow.Preview.cs:106</comment>
-  </data>
-  <data name="ExportWindow_Preview_LayerPresentation_BB06598E0D" xml:space="preserve">
-    <value>Mapa base de carreteras</value>
-    <comment>ExportWindow.Preview.cs:105</comment>
-  </data>
-  <data name="ExportWindow_Preview_LayerPresentation_CF2382056B" xml:space="preserve">
-    <value>Ubicación del nombre de la estación</value>
-    <comment>ExportWindow.Preview.cs:100</comment>
   </data>
   <data name="ExportWindow_Preview_LoadRangeOverviewAsync_0109D8D4CE" xml:space="preserve">
     <value>No se pudo cargar la vista previa del área de exportación:</value>
@@ -321,64 +241,8 @@ No se puede abrir la página web:</value>
     <value>Cancelar tarea</value>
     <comment>ExportWindow.cs:771</comment>
   </data>
-  <data name="ExportWindow_RefreshSnapshotSummary_0A6C1B2384" xml:space="preserve">
-    <value>Seguir los iconos</value>
-    <comment>ExportWindow.cs:507</comment>
-  </data>
-  <data name="ExportWindow_RefreshSnapshotSummary_145219E726" xml:space="preserve">
-    <value>Oculto</value>
-    <comment>ExportWindow.cs:501; ExportWindow.cs:506; ExportWindow.cs:526; ExportWindow.cs:527</comment>
-  </data>
-  <data name="ExportWindow_RefreshSnapshotSummary_223B24B821" xml:space="preserve">
-    <value>Líneas</value>
-    <comment>ExportWindow.cs:540; ExportWindow.cs:541</comment>
-  </data>
   <data name="ExportWindow_RefreshSnapshotSummary_22CD02F940" xml:space="preserve">
     <value>Lugares de las instalaciones</value>
-    <comment>ExportWindow.cs:521</comment>
-  </data>
-  <data name="ExportWindow_RefreshSnapshotSummary_3E1BD838DD" xml:space="preserve">
-    <value>Usa la configuración de la ventana principal. Modifica las capas y las líneas en la ventana principal.</value>
-    <comment>ExportWindow.cs:487</comment>
-  </data>
-  <data name="ExportWindow_RefreshSnapshotSummary_484D556139" xml:space="preserve">
-    <value>Ninguno</value>
-    <comment>ExportWindow.cs:513</comment>
-  </data>
-  <data name="ExportWindow_RefreshSnapshotSummary_4E1449E7D5" xml:space="preserve">
-    <value>Visible</value>
-    <comment>ExportWindow.cs:501; ExportWindow.cs:506; ExportWindow.cs:526; ExportWindow.cs:527</comment>
-  </data>
-  <data name="ExportWindow_RefreshSnapshotSummary_5BA40AB50B" xml:space="preserve">
-    <value> · Nombre </value>
-    <comment>ExportWindow.cs:527</comment>
-  </data>
-  <data name="ExportWindow_RefreshSnapshotSummary_66E80E45EF" xml:space="preserve">
-    <value>Junto a las estaciones</value>
-    <comment>ExportWindow.cs:507</comment>
-  </data>
-  <data name="ExportWindow_RefreshSnapshotSummary_8499E380DF" xml:space="preserve">
-    <value>Capas visibles</value>
-    <comment>ExportWindow.cs:513</comment>
-  </data>
-  <data name="ExportWindow_RefreshSnapshotSummary_85155A34A5" xml:space="preserve">
-    <value>Lugares comunes</value>
-    <comment>ExportWindow.cs:521</comment>
-  </data>
-  <data name="ExportWindow_RefreshSnapshotSummary_9DDE733D10" xml:space="preserve">
-    <value>{0} / {1} líneas seleccionadas</value>
-    <comment>ExportWindow.cs:538</comment>
-  </data>
-  <data name="ExportWindow_RefreshSnapshotSummary_D929FD1353" xml:space="preserve">
-    <value>Todos: {0}</value>
-    <comment>ExportWindow.cs:539</comment>
-  </data>
-  <data name="ExportWindow_RefreshSnapshotSummary_EA3DB27869" xml:space="preserve">
-    <value>Iconos </value>
-    <comment>ExportWindow.cs:526</comment>
-  </data>
-  <data name="ExportWindow_RefreshSnapshotSummary_ED867CCBF0" xml:space="preserve">
-    <value>Paradas de transporte público</value>
     <comment>ExportWindow.cs:521</comment>
   </data>
   <data name="ExportWindow_ResetOutputProfileAsync_23EE320097" xml:space="preserve">
@@ -617,10 +481,6 @@ No se puede abrir la página web:</value>
     <value>Introduce un nombre de archivo</value>
     <comment>ExportWindow.cs:38</comment>
   </data>
-  <data name="ExportWindow__format_7A1260E05E" xml:space="preserve">
-    <value>Formato de exportación</value>
-    <comment>ExportWindow.cs:27</comment>
-  </data>
   <data name="ExportWindow__openResultFolder_4A45AD491A" xml:space="preserve">
     <value>Abrir carpeta de salida</value>
     <comment>ExportWindow.cs:45</comment>
@@ -632,10 +492,6 @@ No se puede abrir la página web:</value>
   <data name="ExportWindow__size_0FE38504DD" xml:space="preserve">
     <value>Lado largo personalizado (px)</value>
     <comment>ExportWindow.cs:28</comment>
-  </data>
-  <data name="ExportWindow__useActionRegion_061399F78D" xml:space="preserve">
-    <value>Usar el área especificada</value>
-    <comment>ExportWindow.cs:31</comment>
   </data>
   <data name="ExportWindow__viewResult_D06BC6EFDD" xml:space="preserve">
     <value>Ver resultado</value>

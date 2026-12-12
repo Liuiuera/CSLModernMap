@@ -246,14 +246,17 @@ def test_native_protocol_and_stage_png(city, tmp_path, monkeypatch, game):
         assert set(lines) == {"railway", "labels"}
         assert any(f["growthStart"] == 34 for f in lines["railway"])
         historical = server.dispatch("getExportProfile", {"context": "normal", "growthStage": 0})
-        assert not historical["layers"]["built_area"] and historical["layers"]["road"]
-        assert historical["output"]["layers"] == historical["layers"]
+        assert historical["formats"] == ["PNG", "GIF"]
+        with pytest.raises(ValueError, match="growth stage"):
+            server.dispatch("getExportProfile", {"context": "normal", "growthStage": -1})
 
         def render(stage):
             params = {"output": {"size": 512}, "region": {"bounds": [-150, -150, 150, 150], "source": "custom"}}
             if stage is not None:
                 params["growthStage"] = stage
-            job, _, _ = server._capture_output_snapshot(ContextMode.NORMAL, "PNG", params)
+            job, _, layers = server._capture_output_snapshot(ContextMode.NORMAL, "PNG", params)
+            if stage == 0:
+                assert not layers["built_area"] and layers["road"]
             return run_render_task(job, session=session.for_background_render())["image"]
         from csmodernmap.layers.road_layer import RoadLayer
         visible_roads = []

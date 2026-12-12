@@ -6,8 +6,7 @@ renderer.py 按注册顺序调用。
 接口契约（CMM 直读）：
 - supports(document: MapDocument) —— 图层是否适用于该文档；
 - prepare(session: DocumentSession, job: RenderJob) —— 整次渲染预处理；
-- render(ctx: RenderContext, document: MapDocument) —— 绘制；
-- finalize_output(image, document, session=None) —— 成品后处理（可选）。
+- render(ctx: RenderContext, document: MapDocument) —— 绘制。
 图层只消费 MapDocument 与 DocumentSession 派生服务，不再接收旧模型。
 """
 from __future__ import annotations

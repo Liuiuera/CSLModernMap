@@ -17,7 +17,7 @@ from __future__ import annotations
 import re
 from fnmatch import fnmatchcase
 
-from csmodernmap.guir_backend import STYLE_FIELD_PATHS
+from csmodernmap.engine.appearance import STYLE_FIELD_PATHS, road_level_style_key
 from csmodernmap.i18n import catalog_keys, tr
 from csmodernmap.ribbon_schema import FIELDS, LAYER_TITLE_KEYS, TRANSIT_TYPES, layer_title
 
@@ -127,7 +127,6 @@ LABELS = {
     "repeat_interval": "gui.style_editor.field.repeat_interval",
     "min_gap": "gui.style_editor.field.min_gap",
     "max_per_line": "gui.style_editor.field.max_per_line",
-    "column_gap": "gui.style_editor.field.column_gap",
     "gap": "gui.style_editor.field.gap",
     "residential": "gui.style_editor.field.residential",
     "commercial": "gui.style_editor.field.commercial",
@@ -172,8 +171,6 @@ LABELS = {
     "fill_alpha": "gui.style_editor.field.fill_alpha",
     "fill_colors": "gui.style_editor.field.fill_colors",
     "auto_color": "gui.style_editor.field.auto_color",
-    "octilinear": "gui.style_editor.field.octilinear",
-    "schematic": "gui.style_editor.field.schematic",
     "spacing": "gui.style_editor.field.spacing",
     "parallel_gap": "gui.style_editor.field.parallel_gap",
     "transit_view": "gui.style_editor.field.transit_view",
@@ -237,7 +234,6 @@ LABELS = {
     "names": "gui.style_editor.field.names",
     "font_size": "gui.style_editor.field.font_size",
     "adaptive": "gui.style_editor.field.adaptive",
-    "dense_gap": "gui.style_editor.field.dense_gap",
     "debug": "gui.style_editor.field.debug",
     "max_cells": "gui.style_editor.field.max_cells",
     "corridor": "gui.style_editor.field.corridor",
@@ -334,12 +330,7 @@ NUMERIC_FIELD_SPECS = {
     "roads.*.dash.*": ((0.0, 2000.0, 0.1), "px"),
     "transports.types.*.dash.*": ((0.0, 2000.0, 0.1), "px"),
     "terrain.*colors.*.threshold": ((-12000, 12000, 1), "meter"),
-    "transports.schematic.parallel_gap": ((1.05, 3.0, 0.05), "ratio"),
-    "transports.schematic.adaptive.dense_gap": ((0, 2, 1), "count"),
-    "transports.schematic.debug.max_cells": ((256, 200000, 256), "count"),
     "transports.station.names.gap": ((0.0, 2000.0, 0.5), "px"),
-    "transports.label.gap": ((0.0, 2000.0, 0.5), "px"),
-    "transports.label.column_gap": ((0.0, 2000.0, 0.5), "px"),
     "shop_area.mix_white": ((0.0, 1.0, 0.02), "ratio"),
     "transports.transit_view.mask_intensity": ((0.0, 1.0, 0.05), "ratio"),
 }
@@ -455,9 +446,6 @@ FIELD_DESC_FALLBACK = {
     "roads.highway.fill": "gui.style_editor.desc.roads.highway.fill",
     "transports.auto_color": "gui.style_editor.desc.transports.auto_color",
     "transports.smooth": "gui.style_editor.desc.transports.smooth",
-    "transports.octilinear": "gui.style_editor.desc.transports.octilinear",
-    "transports.schematic.spacing": "gui.style_editor.desc.transports.schematic.spacing",
-    "transports.schematic.parallel_gap": "gui.style_editor.desc.transports.schematic.parallel_gap",
     "transports.transit_view.mask_intensity": "gui.style_editor.desc.transports.transit_view.mask_intensity",
     "transports.label.enabled": "gui.style_editor.desc.transports.label.enabled",
     "transports.label.size": "gui.style_editor.desc.transports.label.size",
@@ -830,7 +818,6 @@ ROAD_MODE_NAMES = {'ground': 'ui.object_inspector.catalog.c9a0955518', 'elevated
 
 def ribbon_field_metadata(data, key):
     """Describe the quick control in its displayed units, retaining the actual storage path."""
-    from .guir_backend import road_level_style_key
     field = FIELDS[key]
     path = STYLE_FIELD_PATHS.get(key)
     if key.startswith('road.level.'):

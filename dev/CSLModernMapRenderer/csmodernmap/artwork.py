@@ -2,13 +2,16 @@
 from __future__ import annotations
 
 import base64
-from dataclasses import dataclass
 import hashlib
 import io
 import json
 import math
+import tempfile
 from concurrent.futures import Future
+from contextlib import contextmanager
+from dataclasses import dataclass
 from functools import cached_property
+from pathlib import Path
 
 import aggdraw
 from PIL import Image, ImageColor
@@ -24,6 +27,54 @@ MAX_EDGE = 32768
 def _json(value) -> bytes:
     return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"),
                       allow_nan=False).encode("utf-8")
+
+
+def freeze_mapping(job):
+    """只冻结相对内置表有变化的条目，后续用户修改不影响已提交版本。"""
+    from .services.poi.direct_mapping import bundled_path, load_mapping, SCHEMA_VERSION
+    ui = job['ui']
+    entries = load_mapping(ui.get('poi_mapping_override') or None)
+    defaults = load_mapping(defaults=True)
+    ui['poi_mapping_override'] = str(bundled_path())
+    if entries is not defaults:
+        changes = [entry for key, entry in entries.items() if entry != defaults.get(key)]
+        if changes:
+            job['_poi_mapping_snapshot'] = _json({'schema_version': SCHEMA_VERSION, 'entries': changes}).decode('utf-8')
+
+
+@contextmanager
+def artwork_mapping(job):
+    snapshot = job.get('_poi_mapping_snapshot')
+    if snapshot is None:
+        yield job
+        return
+    with tempfile.TemporaryDirectory(prefix='csl-artwork-mapping-') as directory:
+        path = Path(directory) / 'poi_direct_mapping.json'
+        path.write_text(snapshot, encoding='utf-8')
+        yield {**job, 'ui': {**job['ui'], 'poi_mapping_override': str(path)}}
+
+
+def artwork_identity_ui(job):
+    ui = job['ui']
+    if '_poi_mapping_snapshot' not in job:
+        return ui
+    return {**ui, 'poi_mapping_override': hashlib.sha256(job['_poi_mapping_snapshot'].encode()).hexdigest()}
+
+
+def artwork_layout(job, kind):
+    """直接提交的作业在此确定画布。编辑器草稿沿用创建时的画布。"""
+    from .render_jobs import build_artwork_job
+    if job.get('kind', 'normal') != kind or kind not in ('normal', 'transit') or (
+            kind == 'transit' and (job['opts'].get('abstract') or job['opts'].get('pure'))):
+        raise ValueError('Artwork requires a geographic normal or transit job')
+    if job.get('region') is None or job.get('region_policy'):
+        raise ValueError('Resolve the draft region before building artwork')
+    if type(job['size']) is not int or not 1 <= job['size'] <= MAX_EDGE:
+        raise ValueError('Invalid artwork base long edge')
+    if 'preview_sizing' in job['ui']:
+        raise ValueError('preview_sizing is retired; use elementScale')
+    return build_artwork_job(kind, job['region'], long_edge=job['size'], rotation=job['ui']['rotation'],
+                             element_scale=job.get('elementScale', job['size'] / 4096))
 
 
 def _numbers(values, count, name):
@@ -291,12 +342,14 @@ class ArtworkState:
         return self.snapshot
 
 
-def render_artwork(snapshot: ArtworkSnapshot, *, scale: float = 1, aa: int = 1) -> Image.Image:
+def render_artwork(snapshot: ArtworkSnapshot, *, scale: float = 1, aa: int = 1, long_edge=None) -> Image.Image:
     """对完成布局等比栅格化；不读取窗口、重新选择或测量文字。"""
     if type(scale) not in (int, float) or not math.isfinite(scale) or scale <= 0 or type(aa) is not int or aa not in (1, 2, 4):
         raise ValueError("Invalid artwork raster scale or AA")
     payload = snapshot.to_dict()
     w, h = payload["canvas"]["width"], payload["canvas"]["height"]
+    if long_edge is not None:
+        scale = long_edge / max(w, h)
     output = (round(w*scale), round(h*scale))
     if min(output) < 1 or max(output) > MAX_EDGE:
         raise ValueError("Invalid artwork output dimensions")

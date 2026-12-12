@@ -1,0 +1,489 @@
+"""预览几何、道路绘制片段和 GeoJSON 编码。"""
+from __future__ import annotations
+
+import json
+from math import hypot, isfinite
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+
+from .city_growth import GrowthIndex
+from .cmm.model import NetworkKind
+from .path_model import chaikin
+from .performance import perf_span, measured, current_recorder
+from .preview_road_order import build_road_order, flat_piece_key, pixel_road_geometry
+from .road_hierarchy import RoadLevel
+from .traffic import DIRECTION_BACKWARD, DIRECTION_FORWARD
+from .zone_geometry import district_grid_mask, grid_rings
+
+
+# 路况方向统计的属性前缀。
+_TRAFFIC_BANDS = ((DIRECTION_FORWARD, "forward"), (DIRECTION_BACKWARD, "backward"))
+
+METERS_PER_DEGREE = 111_195.0
+_LEVEL_RANK = {
+    RoadLevel.QUAY: 0,
+    RoadLevel.BEAUTIFICATION: 1,
+    RoadLevel.SPECIAL: 2,
+    RoadLevel.BRANCH: 3,
+    RoadLevel.MAIN: 4,
+    RoadLevel.HIGHWAY: 5,
+}
+_ROAD_WIDTH_EPSILON = 0.1
+
+
+def world_to_geo(x: float, z: float) -> list[float]:
+    """与正式渲染器一致：屏幕向右是负 Z，向上是正 X。"""
+    return [-float(z) / METERS_PER_DEGREE, float(x) / METERS_PER_DEGREE]
+
+
+def _json_bytes(value: Any) -> bytes:
+    return json.dumps(
+        value, ensure_ascii=False, separators=(",", ":"), allow_nan=False,
+    ).encode("utf-8")
+
+
+def _feature(feature_id: str, geometry: dict, **properties: Any) -> dict:
+    if properties.get("geometryRole") in ("building", "area"):
+        from shapely.geometry import shape
+        anchor = shape(geometry).representative_point()
+        properties["navigationAnchor"] = [anchor.x, anchor.y]
+    return {"type": "Feature", "id": feature_id,
+            "properties": {"featureId": feature_id, **properties},
+            "geometry": geometry}
+
+
+def _polygons(coordinates):
+    if len(coordinates) == 1:
+        return {"type": "Polygon", "coordinates": coordinates[0]}
+    return {"type": "MultiPolygon", "coordinates": coordinates}
+
+
+def _polygon_geometry(points) -> dict | None:
+    ring = [world_to_geo(point.x, point.z) for point in points]
+    if len(ring) < 3:
+        return None
+    if ring[0] != ring[-1]:
+        ring.append(ring[0])
+    return {"type": "Polygon", "coordinates": [ring]}
+
+
+def _grid_contour_geometries(items, cell: float, layer, cfg: dict, bounds) -> dict[int, list]:
+    """复用行政区和功能区 PNG 图层的平滑轮廓规则，避免预览暴露每个原始网格方块。"""
+    items = [item for item in items if item.grid_points]
+    if not items:
+        return {}
+    if cell <= 0:
+        cell = max((float(getattr(item, "grid_cell", 0.0) or 0.0)
+                    for item in items), default=0.0)
+    if cell <= 0:
+        cell = float(layer._infer_cell(items))
+    if cell <= 0:
+        return {}
+
+    result = district_grid_mask(items, cell, bounds, bounds)
+    if result is None:
+        return {}
+    mask, ox, oz = result
+    array = np.asarray(mask, dtype=np.int32)
+    blur = float(cfg.get("smooth_blur", 1.0) or 0.0)
+    upscale = max(1, int(cfg.get("contour_upscale", 2) or 1))
+    iterations = max(0, int(cfg.get("smooth_iters", 3) or 0))
+    output: dict[int, list] = {}
+    for index, item in enumerate(items):
+        polygons = []
+        for ring in grid_rings(
+                array, index + 1, cell, ox, oz, upscale, blur):
+            points = chaikin(ring, iterations)
+            geo_ring = [world_to_geo(x, z) for x, z in points]
+            if len(geo_ring) < 3:
+                continue
+            if geo_ring[0] != geo_ring[-1]:
+                geo_ring.append(geo_ring[0])
+            polygons.append([geo_ring])
+        if polygons:
+            output[int(item.id)] = polygons
+    return output
+
+
+def _line_geometry(points) -> dict | None:
+    coordinates = [world_to_geo(point.x, point.z) for point in points]
+    if len(coordinates) < 2:
+        return None
+    return {"type": "LineString", "coordinates": coordinates}
+
+
+def _traffic_features(segment, road=None) -> list[dict]:
+    """共享一份中心线；方向统计和横向位置由查看器绘制。"""
+    from shapely.geometry import LineString
+    from .road_hierarchy import classify_traffic_segment
+
+    points = segment.world_points()
+    if len(points) < 2:
+        return []
+    road_width = float(segment.width if segment.width > 0 else sum(
+        max(float(lane.width), 0.0) for lane in segment.lanes))
+    level = road.level if road is not None else classify_traffic_segment(segment)
+    properties = dict(
+        segmentId=int(segment.segment_id), physicalWidth=float(road.width) if road is not None else road_width,
+        styleKey=_road_style_key(road) if road is not None else f"{level.value}:ground",
+        level=level.value,
+        surface=road is not None and road.footprint is not None and len(road.footprint.points) >= 3,
+        geometryRole="traffic", forwardCongestion=-1.0, backwardCongestion=-1.0,
+        forwardWidth=0.0, backwardWidth=0.0, forwardOffset=0.0, backwardOffset=0.0)
+    directional = {direction: [lane for lane in segment.lanes
+        if lane.is_vehicle and lane.width > 0 and lane.direction == direction]
+        for direction, _ in _TRAFFIC_BANDS}
+    properties["splitDirections"] = all(directional.values())
+    properties["forwardSide"] = 1 if (
+        segment.direction_offset(DIRECTION_FORWARD, directional[DIRECTION_FORWARD]) >=
+        segment.direction_offset(DIRECTION_BACKWARD, directional[DIRECTION_BACKWARD])) else -1
+    buckets = segment.directional_lanes()
+    congestion_by_direction = segment.directional_congestion(buckets)
+    if not buckets:
+        properties["splitDirections"] = False
+        congestion = float(segment.seg_stats.weighted_avg_congestion)
+        if isfinite(congestion) and 0.0 <= congestion <= 1.0:
+            properties.update(forwardCongestion=congestion, forwardWidth=road_width)
+    for direction, label in _TRAFFIC_BANDS:
+        lanes = buckets.get(direction, ())
+        total_width = sum(max(float(lane.width), 0.0) for lane in lanes)
+        if total_width <= 0.0:
+            continue
+        properties[label + "Congestion"] = congestion_by_direction[direction]
+        properties[label + "Width"] = total_width
+        properties[label + "Offset"] = segment.direction_offset(direction, lanes)
+    # 保留一份简化中心线，不为路况重新求交或按高度切段。
+    line = LineString([(p.x, p.z) for p in points]).simplify(0.25, preserve_topology=False)
+    geometry = {"type": "LineString", "coordinates": [
+        world_to_geo(x, z) for x, z in line.coords]}
+    return [_feature(f"traffic:{segment.segment_id}", geometry, **properties)]
+
+
+def _traffic_collection(session) -> dict:
+    features = []
+    snapshot = session.traffic_snapshot()
+    if snapshot is not None:
+        roads = session.road_scene().roads_by_id
+        for segment in snapshot.segments:
+            features.extend(_traffic_features(segment, roads.get(segment.segment_id)))
+    return {"type": "FeatureCollection", "features": features}
+
+
+def _road_style_key(road) -> str:
+    return f"{road.level.value}:{road.mode}"
+
+
+def _road_sort_value(road, mean_y: float | None = None) -> float:
+    """按实际高度确定道路绘制顺序；道路所属地面、高架或隧道模式不能单独决定交叉处上下关系。"""
+    height = float(road.mean_y if mean_y is None else mean_y)
+    mode_tie = {"tunnel": -1.0, "elevated": 1.0}.get(road.mode, 0.0)
+    return height * 1000.0 + _LEVEL_RANK.get(road.level, 0) + mode_tie
+
+
+def _points_from_node(road, node_id):
+    if road.start_node_id == node_id:
+        return tuple(road.points)
+    if road.end_node_id == node_id:
+        return tuple(reversed(road.points))
+    return ()
+
+
+def _compatible_chain_nodes(scene, road_ids: set[int]) -> dict[int, tuple[int, int]]:
+    """查找可合并成一条 MapLibre 描边的二度节点。"""
+    result = {}
+    for junction in scene.junctions:
+        if len(junction.segment_ids) != 2:
+            continue
+        first = scene.roads_by_id.get(junction.segment_ids[0])
+        second = scene.roads_by_id.get(junction.segment_ids[1])
+        if first is None or second is None:
+            continue
+        if first.id not in road_ids or second.id not in road_ids:
+            continue
+        if (_road_style_key(first) == _road_style_key(second)
+                and abs(float(first.width) - float(second.width))
+                <= _ROAD_WIDTH_EPSILON):
+            result[junction.node_id] = (first.id, second.id)
+    return result
+
+
+def _road_chains(scene, roads=None):
+    """跨普通二度节点拼接兼容的源路段。"""
+    roads = tuple(scene.roads if roads is None else roads)
+    road_ids = {road.id for road in roads}
+    connections = _compatible_chain_nodes(scene, road_ids)
+    visited: set[int] = set()
+    chains = []
+
+    def follow(first_id: int, start_node: int):
+        records = []
+        points = []
+        road_id = first_id
+        node_id = start_node
+        while road_id not in visited:
+            road = scene.roads_by_id.get(road_id)
+            if road is None:
+                break
+            oriented = _points_from_node(road, node_id)
+            if len(oriented) < 2:
+                break
+            visited.add(road_id)
+            records.append(road)
+            if points and (abs(float(points[-1].x) - float(oriented[0].x))
+                  + abs(float(points[-1].z) - float(oriented[0].z)) <= 1e-6):
+                points.extend(oriented[1:])
+            else:
+                points.extend(oriented)
+            exit_node = (road.end_node_id if road.start_node_id == node_id
+                         else road.start_node_id)
+            pair = connections.get(exit_node)
+            if pair is None:
+                break
+            next_id = pair[1] if pair[0] == road_id else pair[0]
+            road_id, node_id = next_id, exit_node
+        if records and len(points) >= 2:
+            chains.append((records, tuple(points)))
+
+    # 开放链从不兼容连接的端点开始。
+    for road in roads:
+        if road.id in visited:
+            continue
+        start = next((node for node in (road.start_node_id, road.end_node_id)
+                      if node not in connections), None)
+        if start is not None:
+            follow(road.id, start)
+
+    # 余下记录是闭合的兼容环。
+    for road in roads:
+        if road.id not in visited:
+            follow(road.id, road.start_node_id)
+    return chains
+
+
+def _road_name(road):
+    segment = road.segment
+    return str(getattr(segment, "display_name", "") or getattr(segment, "custom_name", "") or "").strip()
+
+
+def _road_chain_feature(records, points, chain_index: int):
+    road = records[0]
+    total_length = sum(max(float(item.length), 0.0) for item in records)
+    if total_length > 0:
+        physical_width = sum(item.width * item.length for item in records) / total_length
+        mean_y = sum(item.mean_y * item.length for item in records) / total_length
+    else:
+        physical_width, mean_y = float(road.width), float(road.mean_y)
+    road_name = next(filter(None, map(_road_name, records)), "")
+    feature_id = f"road-chain:{chain_index}:{min(item.id for item in records)}"
+    feature = _feature(
+        feature_id, _line_geometry(points), roadId=int(road.id),
+        segmentCount=len(records), level=road.level.value, mode=road.mode,
+        styleKey=_road_style_key(road), physicalWidth=physical_width,
+        lengthMeters=total_length, name=road_name,
+        meanHeight=mean_y, sortKey=_road_sort_value(road, mean_y),
+        geometryRole="road-edge", navigationAnchor=_road_navigation_anchor(points))
+    if len(records) > 1:
+        feature["properties"]["roadIds"] = [int(item.id) for item in records]
+    if road.level is RoadLevel.QUAY:
+        feature["properties"]["quayLine"] = True
+    return feature
+
+
+def _road_surface_feature(road, navigation_anchor=None, *, geometry=None):
+    if geometry is None:
+        geometry = _polygon_geometry(road.footprint.points)
+        if geometry is None:
+            return None
+    return _feature(
+        f"road-surface:{road.id}", geometry, roadId=int(road.id),
+        level=road.level.value, mode=road.mode,
+        styleKey=_road_style_key(road), physicalWidth=float(road.width),
+        lengthMeters=float(road.length), name=_road_name(road),
+        meanHeight=float(road.mean_y),
+        sortKey=_road_sort_value(road), geometryRole="road-surface",
+        navigationAnchor=navigation_anchor if navigation_anchor is not None else _road_navigation_anchor(road.points))
+
+
+def _road_navigation_anchor(points):
+    from shapely.geometry import LineString
+    line = LineString([(point.x, point.z) for point in points])
+    point = line.interpolate(.5, normalized=True)
+    return world_to_geo(point.x, point.y)
+
+
+@measured("preview.roads.order_features")
+def _ordered_road_features(scene, order=None, *, footprint_factors, growth=None):
+    order = build_road_order(scene) if order is None else order
+    display = pixel_road_geometry(scene, order, footprint_factors)[0]
+    flat_pieces = sorted((piece for pieces in order.pieces.values() for piece in pieces
+                          if piece.flat_group is not None), key=flat_piece_key)
+    flat_order = {(piece.road.id, piece.index): index for index, piece in enumerate(flat_pieces)}
+    features = []
+    fallback_by_rank = {}
+    for road in scene.roads:
+        pieces = order.pieces[road.id]
+        surface = (road.footprint is not None
+                   and len(road.footprint.points) >= 3)
+        navigation_anchor = _road_navigation_anchor(road.points) if surface else None
+        if not surface and len(pieces) == 1 and pieces[0].flat_group is None:
+            fallback_by_rank.setdefault(pieces[0].rank, []).append(road)
+            continue
+        for piece in pieces:
+            paints = display[road.id, piece.index]
+            for paint_index, region in enumerate(paints):
+                if surface:
+                    if not region.rings:
+                        continue
+                    polygons = region.polygons or tuple((ring,) for ring in region.rings)
+                    coordinates = [[[world_to_geo(x, z) for x, z in ring]
+                                    for ring in polygon] for polygon in polygons]
+                    feature = _road_surface_feature(road, navigation_anchor, geometry=_polygons(coordinates))
+                    feature['properties'].update(styleKey=_road_style_key(region.road),
+                        styleOwnerId=region.road.id)
+                    if piece.paints:
+                        feature['properties']['sourceStyleKey'] = _road_style_key(road)
+                else:
+                    feature = _road_chain_feature([road], piece.points, piece.index)
+                    feature['properties']['geometryRole'] = 'road-piece'
+                feature_id = f'road-fragment:{road.id}:{piece.index}'
+                if piece.paints:
+                    feature_id += f':paint:{paint_index}'
+                feature['id'] = feature_id
+                feature['properties'].update(featureId=feature_id, rank=piece.rank,
+                                             fragmentIndex=piece.index)
+                if piece.flat_group is not None:
+                    feature['properties'].update(flatGroup=piece.flat_group,
+                        sortKey=flat_order[road.id, piece.index])
+                features.append(feature)
+                if surface and region.boundaries:
+                    features.append(_feature(
+                        feature_id + ':boundary', {
+                            'type': 'MultiLineString',
+                            'coordinates': [[world_to_geo(x, z) for x, z in line]
+                                            for line in region.boundaries],
+                        }, **{**feature['properties'],
+                              'featureId': feature_id + ':boundary',
+                              'geometryRole': 'road-boundary'}))
+    for rank, records in sorted(fallback_by_rank.items()):
+        for index, (chain, points) in enumerate(_road_chains(scene, records)):
+            feature = _road_chain_feature(chain, points, index)
+            # 索引只在单个绘制等级内有效，稳定标识必须包含等级。
+            feature_id = f"{feature['id']}:rank:{rank}"
+            feature['id'] = feature_id
+            feature['properties'].update(featureId=feature_id, rank=rank)
+            if growth and len({growth.segments.get(r.id, 100) for r in chain}) > 1:
+                parts = []
+                for record in chain:
+                    part = _road_chain_feature([record], record.points, 0)
+                    part["properties"]["rank"] = rank
+                    part["growthStart"] = growth.segments.get(record.id, 100)
+                    parts.append(part)
+                feature["growthParts"] = parts
+            features.append(feature)
+    if growth:
+        for feature in features:
+            if "growthParts" not in feature:
+                feature["growthStart"] = growth.segments.get(feature["properties"]["roadId"], 100)
+    return features, order.diagnostics
+
+
+def _street_label_features(chains):
+    for chain in chains:
+        coordinates = []
+        for point in chain.points:
+            coord = world_to_geo(point.x, point.z)
+            if not coordinates or coord != coordinates[-1]:
+                coordinates.append(coord)
+        if len(coordinates) >= 2:
+            yield _feature(f"label:road:{chain.id}", {"type": "LineString", "coordinates": coordinates},
+                           text=chain.text, labelType="road", priority=35 + _LEVEL_RANK[RoadLevel(chain.level)],
+                           labelScope="road", roadLevel=chain.level, roadId=chain.id,
+                           nameSource=chain.source.lower(), geometryRole="label")
+
+
+def _growth_street_features(session):
+    index = GrowthIndex.for_session(session)
+    for feature in _street_label_features(index.street_chains(session)):
+        feature["growthStart"] = index.segments.get(feature["properties"]["roadId"], 100)
+        yield feature
+
+
+def _rail_features(document, stages=None):
+    from .layers.railway_layer import RailwayLayer
+    layer = RailwayLayer()
+    prefix = "track" if stages is None else "growth-track"
+    for kind, chains in layer.dated_chains(document, stages).items():
+        for i, (first, points, station, road_level) in enumerate(chains):
+            geometry = _line_geometry(points)
+            if geometry:
+                feature = _feature(f"{prefix}:{kind}:{i}", geometry, railType=kind,
+                                   station=station,
+                                   lengthMeters=sum(hypot(a.x - b.x, a.z - b.z) for a, b in zip(points, points[1:])),
+                                   geometryRole="road-tram" if road_level is not None else "track",
+                                   **({"roadLevel": road_level} if road_level else {}))
+                if stages is not None:
+                    feature["growthStart"] = first
+                yield feature
+
+
+def _visible_growth_features(features, stage):
+    return [part for feature in features for part in feature.get("growthParts", (feature,))
+            if part.get("growthStart", 100) <= stage]
+
+
+def _region_geometry(region, rings):
+    coordinates = []
+    for index in [region["outer"], *region["holes"]]:
+        ring = [world_to_geo(x, z) for x, z in rings[index]]
+        if ring[0] != ring[-1]:
+            ring.append(ring[0])
+        signed = sum(a[0]*b[1] - b[0]*a[1] for a, b in zip(ring, ring[1:]))
+        if (signed > 0) != (index == region["outer"]):
+            ring.reverse()
+        coordinates.append(ring)
+    return {"type": "Polygon", "coordinates": coordinates}
+
+
+def _ring_geometries(rings):
+    """复用建成区环判断；凹多边形质心可能落在相邻区域或区域外，用边界顶点判断父环。"""
+    from .built_area import _poly_area, _point_in_poly
+    rings = sorted((np.asarray(r) for r in rings if len(r) >= 3),
+                   key=_poly_area, reverse=True)
+    depths, regions = [], {}
+    for i, ring in enumerate(rings):
+        x, z = ring[0]
+        parent = next((j for j in range(i-1, -1, -1)
+                       if _point_in_poly(x, z, rings[j])), -1)
+        depth = depths[parent] + 1 if parent >= 0 else 0
+        depths.append(depth)
+        if depth % 2 == 0:
+            regions[i] = {"outer": i, "holes": []}
+        else:
+            regions[parent]["holes"].append(i)
+    return [_region_geometry(reg, rings) for reg in regions.values()]
+
+
+def _preview_area_square_meters(geometry):
+    from .built_area import _poly_area
+
+    coordinates = geometry['coordinates']
+    polygons = (coordinates,) if geometry['type'] == 'Polygon' else coordinates
+    area = sum(_poly_area(outer) - sum(map(_poly_area, holes)) for outer, *holes in polygons)
+    return round(area * METERS_PER_DEGREE ** 2)
+
+
+@measured("preview.pois.atlas")
+def _write_geojson(root: Path, name: str, features: list[dict],
+                   revision: int, sources: dict) -> None:
+    filename = f"{name}.geojson"
+    recorder = current_recorder()
+    with perf_span(recorder, f"preview.serialize.{name}"):
+        payload = _json_bytes({"type": "FeatureCollection", "features": features})
+    with perf_span(recorder, f"preview.write.{name}"):
+        (root / filename).write_bytes(payload)
+    if recorder is not None:
+        recorder.set_counter(f"source.{name}.features", len(features))
+        recorder.set_counter(f"source.{name}.bytes", len(payload))
+    sources[name] = f"{filename}?revision={revision}"

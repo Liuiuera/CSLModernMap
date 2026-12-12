@@ -780,7 +780,7 @@ def load_document(
     *,
     validate: bool = True,
 ) -> MapDocument:
-    """统一解析入口：所有 GUI/CLI/SVG/Web 前端都调用此函数。"""
+    """将支持的地图文件加载为 MapDocument。"""
     try:
         return _load_document(path, progress, validate=validate)
     except (gzip.BadGzipFile, EOFError, zlib.error) as error:

@@ -19,7 +19,7 @@ export function searchCandidates(sources: SearchSources): Candidate[] {
     const item: Candidate = {
       key, kind: existing?.kind ?? kind, name: name || existing?.name || '',
       names: [...new Set([...(existing?.names ?? []), name].filter(Boolean))],
-      feature: existing?.feature ?? feature, iconKey: poi ? props.iconKey : existing?.iconKey,
+      feature: existing?.feature ?? feature, iconKey: poi ? (props.iconImage ?? props.iconKey) : existing?.iconKey,
       categoryId: category?.categoryId ?? '', categoryName: category?.categoryName ?? '',
       categoryLocale: category?.categoryLocale ?? '',
       context: String(props.context || props.roadName || props.districtName || existing?.context || ''),

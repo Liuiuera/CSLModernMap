@@ -108,7 +108,6 @@ FIELDS = {
  'transport.merge': toggle('transport.merge'),
  'transport.distance': number('transport.distance', 48, 0, 200),
  'transport.mask': number('transport.mask', 70, 0, 100),
- 'transport.legend': choice('transport.legend', 'br', 'bl', 'none'),
  'transport.font': number('transport.font', 12, 0, 1e300),
  'metro.names': choice('metro.names', 'all', 'custom', 'none'),
  'metro.language': choice('metro.language', 'zh', 'bilingual'),

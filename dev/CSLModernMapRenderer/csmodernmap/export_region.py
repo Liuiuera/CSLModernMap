@@ -19,30 +19,49 @@ def normalize_bounds(bounds, world=None):
     if len(values) != 4 or not all(math.isfinite(v) for v in values):
         raise ValueError("Selection must contain four finite coordinates")
     a, b, c, d = values
-    x0, z0, x1, z1 = min(a, c), min(b, d), max(a, c), max(b, d)
+    ordered = min(a, c), min(b, d), max(a, c), max(b, d)
+    return clip_bounds(ordered, normalize_bounds(world) if world is not None else None)
+
+
+def clip_bounds(bounds, world):
+    """将已排序的选区限在地图内。"""
+    x0, z0, x1, z1 = bounds
     if world is not None:
-        wx0, wz0, wx1, wz1 = normalize_bounds(world)
+        wx0, wz0, wx1, wz1 = world
         x0, z0, x1, z1 = max(x0, wx0), max(z0, wz0), min(x1, wx1), min(z1, wz1)
     if x1 - x0 <= 1e-6 or z1 - z0 <= 1e-6:
         raise ValueError("Selection has no area inside this map")
     return x0, z0, x1, z1
 
 
+def oriented_spans(bounds, rotation):
+    """已规范化的世界选区按画布方向取跨度。零度时宽沿 Z 轴，高沿 X 轴。"""
+    x0, z0, x1, z1 = bounds
+    dx, dz = x1 - x0, z1 - z0
+    return (dx, dz) if rotation in (90, 270) else (dz, dx)
+
+
 def output_spans(bounds, rotation=0):
-    x0, z0, x1, z1 = normalize_bounds(bounds or DEFAULT_WORLD)
-    width, height = z1-z0, x1-x0
-    if output_rotation(rotation) in (90, 270):
-        width, height = height, width
-    return width, height
+    return oriented_spans(normalize_bounds(bounds or DEFAULT_WORLD), output_rotation(rotation))
 
 
-def output_dimensions(bounds, long_edge, rotation=0):
-    width, height = output_spans(bounds, rotation)
+def dimensions_from_spans(spans, long_edge):
+    width, height = spans
     edge = int(long_edge)
     if edge < 1:
         raise ValueError("Output long edge must be positive")
     scale = edge / max(width, height)
     return max(1, round(width*scale)), max(1, round(height*scale))
+
+
+def canvas_scale(width, height, spans):
+    """按取整后的画布计算每米像素数和相对 4096 全图的倍率。"""
+    scale = min(width / spans[0], height / spans[1])
+    return scale, scale / (4096.0 / 17280.0)
+
+
+def output_dimensions(bounds, long_edge, rotation=0):
+    return dimensions_from_spans(output_spans(bounds, rotation), long_edge)
 
 
 def size_pair(size):
@@ -56,7 +75,7 @@ def size_pair(size):
 
 
 def document_bounds(document):
-    from .map_extent import hundred_tiles_bounds, map_grid_unavailable
+    from .map_extent import _tile_bounds, _tile_info, hundred_tiles_bounds, map_grid_unavailable
     if map_grid_unavailable(document):
         return _object_bounds(document)
     tiles = hundred_tiles_bounds(document)
@@ -65,7 +84,7 @@ def document_bounds(document):
         x, z = float(terrain.origin.x), float(terrain.origin.z)
         bounds = (x, z, x + terrain.cols * terrain.cell, z + terrain.rows * terrain.cell)
         return normalize_bounds(bounds, tiles) if tiles is not None else bounds
-    return tiles or DEFAULT_WORLD
+    return _tile_bounds(_tile_info(document)) or DEFAULT_WORLD
 
 
 def _object_bounds(document):

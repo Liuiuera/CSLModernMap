@@ -1,8 +1,10 @@
-import type {XYZ} from './types';
+import type {Edge, NavigationPackage, RouteResult, XYZ} from './types';
 
 export const distance = (a: XYZ, b: XYZ): number => Math.hypot(a[0]-b[0], a[1]-b[1], a[2]-b[2]);
 export const planarDistance = (a: XYZ, b: XYZ): number => Math.hypot(a[0]-b[0], a[2]-b[2]);
-export const geo = (p: XYZ): [number, number] => [-p[2]/111195, p[0]/111195];
+const metersPerDegree = 111195;
+export const geo = (p: XYZ): [number, number] => [-p[2]/metersPerDegree, p[0]/metersPerDegree];
+export const fromGeo = ([lng, lat]: readonly number[]): XYZ => [lat*metersPerDegree, 0, -lng*metersPerDegree];
 
 export function cumulative(points: XYZ[]): number[] {
   const result = [0];
@@ -11,15 +13,17 @@ export function cumulative(points: XYZ[]): number[] {
 }
 
 export function pointAt(points: XYZ[], lengths: number[], fraction: number): XYZ {
-  const target = Math.max(0, Math.min(1, fraction)) * lengths.at(-1)!;
-  for (let i = 1; i < points.length; i++) {
-    const span = lengths[i] - lengths[i-1];
-    if (target <= lengths[i] && span > 0) {
-      const t = (target - lengths[i-1])/span;
-      return points[i-1].map((v, k) => v + t*(points[i][k]-v)) as XYZ;
-    }
+  let lo = 0, hi = points.length-1;
+  const target = Math.max(0, fraction)*lengths[hi];
+  if (target >= lengths[hi]) return [...points[hi]];
+  // 首个严格超过目标里程的点作为右端，跳过连续零长度段。
+  while (hi-lo > 1) {
+    const mid = Math.floor((lo+hi)/2);
+    if (lengths[mid] <= target) lo = mid;
+    else hi = mid;
   }
-  return [...points.at(-1)!];
+  const t = (target-lengths[lo])/(lengths[hi]-lengths[lo]);
+  return points[lo].map((v, k) => v + t*(points[hi][k]-v)) as XYZ;
 }
 
 export function slice(points: XYZ[], lengths: number[], from: number, to: number): XYZ[] {
@@ -29,4 +33,11 @@ export function slice(points: XYZ[], lengths: number[], from: number, to: number
     ...points.filter((_, i) => lengths[i] > a*total && lengths[i] < b*total),
     pointAt(points, lengths, b)];
   return reverse ? result.reverse() : result;
+}
+
+export function traversalPoints(data: Pick<NavigationPackage, 'geometries'>, edge: Edge,
+                                part: RouteResult['traversals'][number]): XYZ[] {
+  const points = data.geometries[edge.geometryRef];
+  const fraction = (value: number) => edge.reverse ? 1 - value : value;
+  return slice(points, cumulative(points), fraction(part.fromFraction), fraction(part.toFraction));
 }

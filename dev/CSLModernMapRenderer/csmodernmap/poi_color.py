@@ -16,7 +16,8 @@ _RESOLVER_KEY = "poi_color_resolver"
 def mix_white(rgb, amount: float):
     """将 RGB 颜色按指定比例与白色混合。"""
     amount = min(max(float(amount), 0.0), 1.0)
-    return tuple(int(round(c * (1.0 - amount) + 255 * amount)) for c in rgb)
+    factor, white = 1.0 - amount, 255 * amount
+    return tuple(round(c * factor + white) for c in rgb)
 
 
 def poi_contrast(buildings_cfg: dict) -> float:
@@ -36,9 +37,10 @@ def poi_tint_mix_white(buildings_cfg: dict) -> float:
 
 def dominant_icon_rgb(image: Image.Image) -> tuple[int, int, int]:
     """从 POI 图标提取可见且饱和的前景色。"""
-    rgba = image.convert("RGBA")
-    if max(rgba.size) > 24:
-        scale = 24.0 / max(rgba.size)
+    rgba = image if image.mode == "RGBA" else image.convert("RGBA")
+    longest = max(rgba.size)
+    if longest > 24:
+        scale = 24.0 / longest
         rgba = rgba.resize(
             (max(1, int(round(rgba.width * scale))),
              max(1, int(round(rgba.height * scale)))),
@@ -51,20 +53,19 @@ def dominant_icon_rgb(image: Image.Image) -> tuple[int, int, int]:
     for r, g, b, a in pixels:
         if a < 40:
             continue
-        fallback.append((r, g, b, a))
-        if r > 225 and g > 225 and b > 225:
+        lo = min(r, g, b)
+        if lo > 225:
+            if not weighted:
+                fallback.append((r, g, b, a / 255.0))
             continue
-        hi, lo = max(r, g, b), min(r, g, b)
-        saturation = hi - lo
+        saturation = max(r, g, b) - lo
         # 饱和像素确定徽标颜色，透明度防止抗锯齿边缘偏向透明背景。
         weight = (a / 255.0) * (0.35 + saturation / 255.0)
         weighted.append((r, g, b, weight))
-    if not weighted:
-        weighted = [(r, g, b, max(a / 255.0, 0.1))
-                    for r, g, b, a in fallback]
+    weighted = weighted or fallback
     if not weighted:
         return (80, 85, 100)
-    total = sum(p[3] for p in weighted) or 1.0
+    total = sum(p[3] for p in weighted)
     return tuple(int(round(sum(p[i] * p[3] for p in weighted) / total))
                  for i in range(3))
 
@@ -72,21 +73,19 @@ def dominant_icon_rgb(image: Image.Image) -> tuple[int, int, int]:
 class POIColorResolver:
     """解析映射的图标标识及提取出的前景色。"""
 
-    def __init__(self, cfg: dict):
+    def __init__(self, cfg: dict, *, colors: dict[str, tuple[int, int, int]] | None = None):
         icon_utils_dir = os.path.normpath(cn_icons_dir())
         if icon_utils_dir not in sys.path:
             sys.path.insert(0, icon_utils_dir)
         from poi_icon_utils import POIIconMap
 
-        default_dir = os.path.normpath(str(icons_library_dir("cn_icons")))
-        icons_dir = default_dir
-
-        self.icons_dir = icons_dir
-        self.icon_map = POIIconMap(os.path.join(icons_dir, "icons_map.json"),
+        self.icons_dir = os.path.normpath(str(icons_library_dir("cn_icons")))
+        self.icon_map = POIIconMap(os.path.join(self.icons_dir, "icons_map.json"),
+                                   mapping_path=cfg.get("_poi_mapping_override"),
                                    appearance=cfg.get("appearance", "light"))
         self.mapping = load_mapping(cfg.get("_poi_mapping_override"))
         self.sprite = self.icon_map.load_sprite(cfg.get("sprite"))
-        self._colors: dict[str, tuple[int, int, int]] = {}
+        self._colors = colors if colors is not None else {}
 
     def icon_rgb(self, icon_id: str) -> tuple[int, int, int]:
         cached = self._colors.get(icon_id)

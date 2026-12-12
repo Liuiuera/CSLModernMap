@@ -1,0 +1,203 @@
+"""导出入口和任务回执。回调绑定提交时的请求，迟到的回执不能结束后续任务。"""
+from dataclasses import dataclass, replace
+from pathlib import Path
+from uuid import uuid4
+
+from ..i18n import tr
+from ..task_error import error_payload
+from ..ui_contracts import ContextMode, ExportRequest
+from .output import format_capabilities
+
+
+def settings_warnings(backend):
+    messages = list(getattr(backend, "poi_profile_warnings", lambda: [])())
+    if preference := getattr(backend, "artwork_preferences_warning", ""):
+        messages.append(preference)
+    return messages
+
+
+def source_warnings(document, include_read_info=True):
+    from ..cmm.file_format import read_information
+    from ..services.poi.direct_mapping import document_warnings
+
+    messages = document_warnings(document)
+    if include_read_info and document is not None:
+        messages.extend(read_information(document))
+    return messages
+
+
+def result_warnings(stats, road_order=None, bus_corridors=None):
+    from ..schematic_water import water_warning
+    from ..preview_road_order import road_warning
+    from ..carrier.bus_corridors import bus_warning
+
+    water = water_warning(stats.get("transit_layout", {}).get("water", {}))
+    roads = road_warning(stats.get("road_order", {}) if road_order is None else road_order)
+    bus = bus_warning(stats.get("bus_corridors", {}) if bus_corridors is None else bus_corridors)
+    return [message for message in (water, roads, bus) if message]
+
+
+@dataclass(slots=True)
+class ExportState:
+    request_id: str | None = None
+    document_epoch: int | None = None
+    context: str | None = None
+    format: str | None = None
+    requested_target: str | None = None
+    document: object = None
+    warnings: tuple = ()
+    finished: bool = False
+
+    def metadata(self):
+        return {"requestId": self.request_id, "documentEpoch": self.document_epoch,
+                "context": self.context, "format": self.format, "target": self.requested_target}
+
+
+class Exports:
+    def __init__(self, backend, epoch, folder, output, external, event, check_target):
+        self.backend = backend
+        self.epoch = epoch
+        self.folder = folder
+        self.output = output
+        self.external = external
+        self.event = event
+        self.check_target = check_target
+        self.active = ExportState()
+
+    def commands(self):
+        return {
+            "export": self.submit,
+            "openBrowserPreview": self.browser,
+            "renderInterchanges": self.interchanges,
+        }
+
+    def _available(self):
+        return self.backend.has_document and not self.backend.busy and not self.active.request_id
+
+    def _begin(self, params, context, kind, target):
+        warnings = () if kind == "RMG" else tuple(settings_warnings(self.backend))
+        self.active = ExportState(str(params.get("requestId") or uuid4().hex), self.epoch(),
+                                  context, kind, str(target), self.backend.document, warnings)
+        return self.active
+
+    def finish(self, state):
+        state.finished = True
+        if state is self.active:
+            self.active = ExportState()
+            self.event("busy", {"value": bool(self.backend.busy)})
+
+    def callbacks(self):
+        state = self.active
+        metadata = state.metadata()
+
+        def progress(percent, message):
+            if state is self.active:
+                self.event("progress", {**metadata, "percent": percent, "message": str(message)})
+
+        def terminal(name, payload):
+            if state.finished:
+                return
+            try:
+                self.event(name, payload)
+            finally:
+                self.finish(state)
+
+        def completed(path, stats=None, road_order=None):
+            if state.finished:
+                return
+            try:
+                warnings = result_warnings(stats or {}, road_order) + list(state.warnings)
+                warnings.extend(source_warnings(state.document))
+                self.event("exportDone", {**metadata, "path": str(path), "warnings": warnings})
+            finally:
+                self.finish(state)
+
+        return {
+            "progress": progress,
+            "cancelled": lambda: terminal("exportCancelled", metadata),
+            "error": lambda exc: terminal("error", error_payload(exc, operation="export", stage="export", **metadata)),
+            "file_done": completed,
+            "web_done": completed,
+            "web_result": lambda path, report: completed(path, road_order=report),
+        }
+
+    def cancel(self, request_id):
+        if not self.active.request_id or request_id != self.active.request_id:
+            return False
+        if self.active.format == "RMG":
+            self.external.cancel_rmg()
+        else:
+            self.backend.cancel_export()
+        return True
+
+    def interchanges(self, params):
+        from ..interchanges import InterchangeRequest
+        if not self._available():
+            return {"started": False}
+        options = dict(params.get("request") or {})
+        count = int(options.get("top_count", options.get("max_count", InterchangeRequest.top_count)))
+        size = int(options.get("tile_size", options.get("size", InterchangeRequest.tile_size)))
+        cols = options.get("cols")
+        if not (1 <= count <= 24 and 256 <= size <= 4096 and (cols is None or 1 <= int(cols) <= 24)):
+            raise ValueError(tr("ui.winui_workflows.dispatch.155590bba2"))
+        target = str(params["target"])
+        self.check_target(target)
+        state = self._begin(params, "normal", "PNG", target)
+        return self._start(state, lambda callbacks: self.backend.render_interchanges(
+            callbacks, request=options, target=target))
+
+    def browser(self, params):
+        context = params.get("context", "normal")
+        if context not in {"normal", "transit"}:
+            raise ValueError("Browser preview supports normal and transit maps")
+        return self.submit({"context": context, "format": "HTML", "requestId": params.get("requestId"),
+                            "target": str(self.folder / f"map-{uuid4().hex}.html")}, preview=True)
+
+    def submit(self, params, *, preview=False):
+        request = ExportRequest.from_dict(params)
+        if request.context == ContextMode.METRO and request.format in {"PNG", "RMP"}:
+            raise ValueError("请在 RMP 工程编辑器中输出已编辑工程")
+        formats = format_capabilities(request.context, growth=params.get("growthStage") is not None)
+        if request.format not in formats:
+            raise ValueError("unsupported export format")
+        if not self._available():
+            return {"started": False}
+        target = request.target or request.output_dir
+        if not target:
+            if request.format == "RMG":
+                raise ValueError(tr("ui.winui_engine.dispatch.fd1e2dca12"))
+            target = str(Path(self.backend.output_dir) / f"map.{request.format.lower()}")
+        self.check_target(target)
+        path = Path(target).resolve()
+        if request.format == "GIF" and path.suffix.lower() != ".gif":
+            raise ValueError("GIF export requires a .gif target")
+        if not preview:
+            self.backend.output_dir = str(path if request.format == "RMG" else path.parent)
+        request = replace(request, target=str(target))
+        state = self._begin(params, request.context.value, request.format, target)
+        if request.format == "RMG":
+            return self._start(state, lambda callbacks: self.external.start(request, state, callbacks, self.finish))
+        return self._start(state, lambda callbacks: self._render(request, params, formats[request.format], callbacks))
+
+    def _start(self, state, launch):
+        started = False
+        try:
+            started = launch(self.callbacks())
+            return {"started": started}
+        finally:
+            if not started and state is self.active:
+                state.finished = True
+                self.active = ExportState()
+
+    def _render(self, request, params, capability, callbacks):
+        region = self.output.normalize_region(request.region)
+        job, theme, layers = self.output.capture(request.context, request.format, {**params, "region": region},
+                                                 capability=capability)
+        job.update(export_context=request.context.value, export_format=request.format,
+                   export_target=request.target, request_id=self.active.request_id)
+        request = replace(request, region=region, layer_snapshot=layers, render_snapshot=job,
+                          theme_snapshot={"name": self.backend.theme_stem, "data": theme})
+        if request.format == "HTML":
+            return self.backend.export_web(request.output_dir or self.backend.output_dir, callbacks,
+                                           region=region, target=request.target, request=request)
+        return self.backend.render_png_export(request, callbacks, file_result=True)

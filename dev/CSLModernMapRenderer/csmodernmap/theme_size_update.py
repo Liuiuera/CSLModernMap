@@ -1,4 +1,4 @@
-"""显式更新旧主题；旧单位仅在此读取，提交采用完整目录原子发布。"""
+"""旧主题尺寸换算、更新预检与原子写入。"""
 from __future__ import annotations
 
 import copy
@@ -100,24 +100,13 @@ def _legacy_defaults(data):
         names.setdefault(key, value)
     badge = transport.setdefault('label', {})
     for key, value in {'size': 9, 'padding': 6, 'border_width': 1.2,
-                       'repeat_interval': 600, 'min_gap': 350, 'capture_padding': 3,
-                       'title_size': {'fixed': 16, 'scaled': 12},
-                       'gap': {'fixed': 6, 'scaled': 4},
-                       'column_gap': {'fixed': 18, 'scaled': 12},
-                       'swatch_width': {'fixed': 28, 'scaled': 20},
-                       'swatch_height': {'fixed': 10, 'scaled': 8},
-                       'border_radius': {'fixed': 6, 'scaled': 3},
-                       'margin': {'fixed': 14, 'scaled': 14},
-                       'shadow_blur': {'fixed': 4, 'scaled': 5},
-                       'shadow_offset': {'fixed': 2, 'scaled': 2}}.items():
+                       'repeat_interval': 600, 'min_gap': 350, 'capture_padding': 3}.items():
         badge.setdefault(key, value)
     view = transport.setdefault('transit_view', {})
     for key, value in {'label_size': {'fixed': 0, 'scaled': 60},
                        'label_merge_dist': 40, 'label_candidate_interval': 110,
                        'label_clearance_padding': 14}.items():
         view.setdefault(key, value)
-    transport.setdefault('line', {}).setdefault('light_outline', {}).setdefault(
-        'width', {'fixed': 1.2, 'scaled': 1.2})
     water = out['watermark']
     for group, values in (('margin', (20, 20)), ('padding', (12, 6))):
         cfg = water.setdefault(group, {})
@@ -235,12 +224,10 @@ def plan_update(source, calibration, *, source_id, overrides=None):
             continue
         if path.endswith('.line_width') or path == 'transports.station.diameter':
             continue
-        at = min(dims)/4096 if rule == 'watermark' else .25 if rule in ('decoration', 'badge') else zoom
+        at = short_edge/4096 if rule == 'watermark' else .25 if rule == 'badge' else zoom
         value = _resolve_size(raw, at)
         if rule == 'world-distance':
             value *= zoom
-        elif rule == 'decoration':
-            value *= min(dims)/1024
         elif rule == 'badge':
             value *= 4 if transit_kind else 1
         if path.startswith('transports.types.') and path.endswith('.width'):
@@ -335,12 +322,7 @@ def include_view_sizes(plan, source, calibration, view_sizes):
     presentation = view_sizes.get('presentation', {})
     def scale(key):
         return max(.5, min(pixels.number(presentation.get(key, 1), key, positive=True), 2))
-    icon, label, legend = scale('icon_scale'), scale('label_scale'), scale('legend_scale')
-    def assign(path, value, origin):
-        pixels.number(value, path)
-        pixels.put(data, path, value)
-        record['fields'].append({'source': origin, 'target': path, 'value': value,
-                                 'rule': 'legacy-transit-view', 'origin': 'view-settings'})
+    icon, label = scale('icon_scale'), scale('label_scale')
     transport, poi = data['transports'], data['poi_icons']
     line_ratio = pixels.number(source.get('transports', {}).get('transit_view', {}).get('width_scale', 1.7),
                                'transports.transit_view.width_scale')
@@ -369,14 +351,8 @@ def include_view_sizes(plan, source, calibration, view_sizes):
             assign('poi_icons.'+key, value*icon*ratio, 'facilities.icon_size')
     else:
         for key in ('icon_size', 'bg_circle_size'):
-            assign('poi_icons.'+key, poi[key]*icon, 'presentation.icon_scale')
-    assign('poi_icons.name_size', poi['name_size']*label, 'presentation.label_scale')
-    for key in ('size', 'title_size'):
-        assign('transports.label.'+key, transport['label'][key]*legend, 'presentation.legend_scale')
-    record['changes'].append('Saved transit view sizes are folded into this personal copy; their separate controls are retired.')
-    pixels.validate(data)
-    record['targetDigest'] = digest(data)
-    return result
+            poi[key] *= icon
+    poi['name_size'] *= label
 
 
 def commit_update(source_path, target_directory, plan):
@@ -413,24 +389,3 @@ def commit_update(source_path, target_directory, plan):
         if temporary.exists():
             shutil.rmtree(temporary)
     return target/'theme.yaml'
-
-
-def main():
-    import argparse
-    import yaml
-    parser = argparse.ArgumentParser(description='Preflight or explicitly update legacy theme dimensions to pixel-v2.')
-    parser.add_argument('source', type=Path)
-    parser.add_argument('--calibration', type=Path, required=True)
-    parser.add_argument('--overrides', type=Path)
-    parser.add_argument('--output-directory', type=Path)
-    args = parser.parse_args()
-    plan = plan_update(yaml.safe_load(args.source.read_text(encoding='utf-8')),
-        json.loads(args.calibration.read_text(encoding='utf-8')), source_id=args.source.stem,
-        overrides=yaml.safe_load(args.overrides.read_text(encoding='utf-8')) if args.overrides else None)
-    if args.output_directory:
-        commit_update(args.source, args.output_directory, plan)
-    print(json.dumps(plan, ensure_ascii=False, indent=2, allow_nan=False))
-
-
-if __name__ == '__main__':
-    main()

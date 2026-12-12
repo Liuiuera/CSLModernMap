@@ -6,7 +6,7 @@ from fnmatch import fnmatchcase
 import math
 
 CONTRACT = 'pixel-v2'
-SIGNED_FIELDS = ('buildings.shadow.offset.*', 'transports.label.shadow_offset')
+SIGNED_FIELDS = ('buildings.shadow.offset.*',)
 
 # 路径、旧单位解析方式。通配符只展开同一契约中的类别或数组索引。
 LENGTH_FIELDS = {
@@ -48,12 +48,6 @@ LENGTH_FIELDS = {
     'transports.label.border_width': 'world',
     'transports.label.capture_padding': 'pixel',
     'transports.label.repeat_interval': 'world-distance', 'transports.label.min_gap': 'world-distance',
-    'transports.label.title_size': 'decoration', 'transports.label.gap': 'decoration',
-    'transports.label.column_gap': 'decoration', 'transports.label.swatch_width': 'decoration',
-    'transports.label.swatch_height': 'decoration', 'transports.label.border_radius': 'decoration',
-    'transports.label.radius': 'decoration',
-    'transports.label.margin': 'decoration', 'transports.label.shadow_blur': 'decoration',
-    'transports.label.shadow_offset': 'decoration',
     'transports.transit_view.label_size': 'badge',
     'transports.transit_view.label_repeat_interval': 'world-distance',
     'transports.transit_view.label_padding': 'world',
@@ -64,7 +58,6 @@ LENGTH_FIELDS = {
     'transports.transit_view.label_candidate_interval': 'pixel',
     'transports.transit_view.label_clearance_padding': 'pixel',
     'transports.transit_view.composite_min_stripe': 'pixel',
-    'transports.line.light_outline.width': 'world',
     'watermark.font_size': 'watermark', 'watermark.margin.*': 'watermark',
     'watermark.padding.*': 'watermark', 'watermark.border_radius': 'watermark',
 }

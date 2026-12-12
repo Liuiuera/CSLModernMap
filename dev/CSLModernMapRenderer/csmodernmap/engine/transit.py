@@ -1,0 +1,229 @@
+"""交通视图、线路选择与制图草稿的设置命令。"""
+from copy import deepcopy
+
+from ..i18n import tr
+from ..ribbon_schema import TRANSIT_TYPES
+from ..transit_ui_schema import option_schema, validate_option
+from ..view_settings import default_view_settings, view_options
+
+
+def reset_metro_options(options):
+    defaults = view_options(default_view_settings()["metro"], True)
+    for key in ("merge_enabled", "merge_range", "spacing", "schematic_water",
+                "water_smoothing", "facilities_enabled", "schematic_options"):
+        options[key] = defaults[key]
+
+
+def _view(params, *, include_draft=True):
+    if params.get("metro"):
+        return "metro"
+    if include_draft and params.get("draft"):
+        return "draft"
+    return "map" if params.get("map") else "transit"
+
+
+def _option(options, edit):
+    key, value = edit["key"], edit["value"]
+    if edit.get("child") is not None:
+        value = {**options[key], edit["child"]: value}
+    return validate_option(options, key, value)
+
+
+class Transit:
+    def __init__(self, backend, draft, snapshot, epoch):
+        self.backend = backend
+        self.draft = draft
+        self.snapshot = snapshot
+        self.epoch = epoch
+
+    def commands(self):
+        return {
+            "getTransitSchema": lambda p: option_schema(self._read(_view(p, include_draft=False))),
+            "getTransitLines": self.lines,
+            "setTransitLines": self.set_lines,
+            "setTransitType": self.set_type,
+            "setTransitOption": self.set_option,
+            "setTransitSettings": self.settings,
+            "resetMetroGenerationOptions": self.reset_metro,
+            "saveDraftTransitOptions": self.save_draft,
+        }
+
+    def snapshot_fields(self, fields, style):
+
+        draft = self.draft()
+        editing = draft is not None and draft.get("job", {}).get("kind") == "transit"
+        views = {
+            "map": self.backend.map_transit_options(render=True, style=style),
+            "transit": self.draft_options() if editing else self.backend.transit_options(style=style),
+            "metro": self._read("metro"),
+        }
+        lines = self.backend.transit_line_headers()
+        selection = {key: self._summary(lines, opts) for key, opts in views.items()}
+        return {
+            "transitTypes": [{"key": key, "label": tr(label)} for key, label in TRANSIT_TYPES],
+            "mapTransitTypes": list(self.backend.transit_types),
+            "mapTransitLineIds": views["map"].get("line_ids"),
+            "mapTransitOptions": views["map"],
+            "transitDraftChanged": bool(editing and draft["params"].get("transitChanges")),
+            "mapStations": bool(fields["transport.stations"]),
+            "mapStationNames": bool(fields["transport.station_names"]),
+            "transitOptions": views["transit"], "metroOptions": views["metro"],
+            "lineSelection": selection,
+        }
+
+    @staticmethod
+    def _summary(lines, options):
+        types = set(options["types"])
+        ids = options.get("line_ids")
+        selected = None if ids is None else set(ids)
+        total = count = 0
+        kinds = set()
+        for line in lines:
+            if line["type"] in types:
+                total += 1
+                if selected is None or line["id"] in selected:
+                    count += 1
+                    kinds.add(line["type"])
+        return {"selected": count, "total": total,
+                "types": [kind for kind, _ in TRANSIT_TYPES if kind in kinds]}
+
+    def _active_draft(self):
+        draft = self.draft()
+        if draft is None or draft["job"].get("kind") != "transit":
+            raise RuntimeError("No public transit draft is active")
+        return draft
+
+    def draft_options(self):
+        return deepcopy(self._active_draft()["job"]["opts"])
+
+    def _read(self, view):
+        if view == "draft":
+            return self.draft_options()
+        if view == "map":
+            return self.backend.map_transit_options()
+        return self.backend.transit_options(view == "metro")
+
+    def _write(self, view, changes, options=None):
+        if view == "map":
+            self.backend.update_map_transit_options(changes)
+        elif view == "draft":
+            draft = self._active_draft()
+            current = draft["job"]["opts"]
+            edits = {k: deepcopy(v) for k, v in changes.items() if current.get(k) != v}
+            if not edits:
+                return
+            pending = {**draft["params"].get("transitChanges", {}), **edits}
+            prefs = self.backend.artwork_preferences("transit")
+            prefs.update(sourceFile=self.backend.source_file, transitChanges=pending)
+            self.backend.save_artwork_preferences("transit", prefs)
+            draft["params"]["transitChanges"] = pending
+            current.update(edits)
+        else:
+            if options is None:
+                options = self._read(view)
+            self.backend.update_transit_options(view == "metro", {**options, **changes})
+
+    def save_draft(self, params):
+        draft = self._active_draft()
+        changes = draft["params"].get("transitChanges")
+        if changes:
+            theme = draft.get("themeId")
+            options = self.backend.transit_options(theme=theme)
+            self.backend.update_transit_options(False, {**options, **changes}, theme=theme)
+            changes.clear()
+            prefs = self.backend.artwork_preferences("transit")
+            prefs["transitChanges"] = {}
+            self.backend.save_artwork_preferences("transit", prefs)
+        return {"saved": True}
+
+    def lines(self, params):
+        view = _view(params)
+        options = self._read(view)
+        style = None
+        if view == "draft":
+            job = self.draft()["job"]
+            style = job["ui"]["style_overrides"][job["style"]]
+        lines = self.backend.transit_line_catalog(color_mode=options.get("line_color_mode"), style=style)
+        return {"lines": lines, "documentEpoch": self.epoch(), "lineIds": options.get("line_ids")}
+
+    def _line_ids(self, values, metro):
+        if values is None:
+            return None
+        if not isinstance(values, list):
+            raise ValueError("lineIds must be an array or null")
+        ids = {int(value) for value in values}
+        if metro and not ids:
+            raise ValueError(tr("ui.winui_engine.dispatch.9c2202a4e4"))
+        if ids and not ids <= {int(line["id"]) for line in self.backend.transit_line_catalog()}:
+            raise ValueError("unknown transit line id")
+        return sorted(ids)
+
+    def set_lines(self, params):
+        # 老宿主可能同时送来 metro 和 draft。写入对象仍是活动草稿。
+        view = "draft" if params.get("draft") else _view(params)
+        ids = self._line_ids(params.get("lineIds"), bool(params.get("metro")))
+        self._write(view, {"line_ids": ids})
+        return {"lineIds": ids}
+
+    def set_type(self, params):
+        key, enabled = str(params["key"]), bool(params["enabled"])
+        if key not in dict(TRANSIT_TYPES):
+            raise ValueError(f"unknown transit type: {key}")
+        # 单项类型命令沿用布尔 context，未指定时修改普通地图。
+        view = _view({**params, "map": not params.get("context")})
+        if view == "map":
+            self.backend.set_transit_type_enabled(key, enabled)
+            return {"types": list(self.backend.transit_types)}
+        options = self._read(view)
+        selected = set(options["types"])
+        (selected.add if enabled else selected.discard)(key)
+        changes = {"types": [name for name, _ in TRANSIT_TYPES if name in selected]}
+        self._write(view, changes, options)
+        return changes
+
+    def set_option(self, params):
+        view = "draft" if params.get("draft") else _view(params)
+        options = self._read(view)
+        self._write(view, {params["key"]: _option(options, params)}, options)
+        return {"options": self._read(view)}
+
+    def settings(self, params):
+        context, draft = params["context"], params.get("draft", False)
+        if context not in ("map", "transit", "metro") or (draft and context != "transit"):
+            raise ValueError("Invalid transit settings context")
+        view = "draft" if draft else context
+        options = deepcopy(self._read(view))
+        schema = option_schema(options)
+        changes, warnings = {}, []
+        for edit in params["edits"]:
+            key = edit["key"]
+            try:
+                if key == "reset" and view == "metro":
+                    reset_metro_options(options)
+                    continue
+                if key == "types":
+                    values = edit["value"]
+                    if not isinstance(values, list) or not set(values) <= dict(TRANSIT_TYPES).keys():
+                        raise ValueError("Unknown transit type selection")
+                    value = [name for name, _ in TRANSIT_TYPES if name in values]
+                elif key == "line_ids":
+                    value = self._line_ids(edit["value"], view == "metro")
+                else:
+                    value = _option(options, edit)
+            except (ValueError, TypeError, KeyError, OverflowError) as error:
+                label = (tr("gui.sidebar.transit_types_title") if key == "types" else
+                         tr("gui.transit.line_select_title") if key == "line_ids" else
+                         schema.get(key, {}).get("label", key))
+                warnings.append({"key": key, "label": label, "reason": str(error)})
+                continue
+            options[key] = value
+            if view in ("map", "draft"):
+                changes[key] = value
+        self._write(view, changes, options)
+        return {**self.snapshot(), "contextWriteWarnings": warnings}
+
+    def reset_metro(self, params):
+        options = self._read("metro")
+        reset_metro_options(options)
+        self.backend.update_transit_options(True, options)
+        return {"options": self._read("metro")}

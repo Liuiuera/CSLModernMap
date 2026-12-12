@@ -131,6 +131,14 @@ public sealed partial class MainWindow
         });
     }
 
+    private void HandleCityArtworkFailure(JsonElement frame, int? previewInstance = null)
+    {
+        _cityArtworkUpdating = false;
+        ApplyMapTaskState();
+        if (_cityArtworkOperation?.Kind == "initial") _ = RunAsync(LeaveCityArtworkAsync, previewInstance);
+        SetError(frame.GetProperty("message").GetString()!);
+    }
+
     private async Task LeaveCityArtworkAsync()
     {
         var epoch = _engineDocumentEpoch;

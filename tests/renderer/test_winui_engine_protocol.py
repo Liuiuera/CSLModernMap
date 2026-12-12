@@ -866,26 +866,26 @@ def test_format_capabilities_match_context_and_visible_controls():
     assert normal["PNG"]["outputProfileTarget"] == "normal_png"
     assert normal["HTML"]["outputFields"] == ["rotation", "htmlQuality"]
     assert normal["HTML"]["outputProfileTarget"] == "normal_png"
-    assert normal["HTML"]["poiProfileTarget"] is None
+    assert normal["PNG"]["showsPoiProfile"] and not normal["HTML"]["showsPoiProfile"]
+    assert normal["PNG"]["resultImage"] and not normal["HTML"]["resultImage"]
     for context in (ContextMode.SELECTION, ContextMode.RANDOM_SPOT):
-        capabilities = EngineServer._format_capabilities(context)
-        assert list(capabilities) == list(normal)
-        assert all({**value, "context": "normal"} == normal[format_name]
-                   for format_name, value in capabilities.items())
+        assert EngineServer._format_capabilities(context) == normal
 
     transit = EngineServer._format_capabilities(ContextMode.TRANSIT)
     assert list(transit) == ["PNG", "HTML"]
     assert transit["HTML"]["outputFields"] == ["rotation", "htmlQuality"]
     assert transit["HTML"]["outputProfileTarget"] == "transit_png"
     assert transit["PNG"]["outputProfileTarget"] == "transit_png"
-    assert transit["PNG"]["poiProfileTarget"] == "transit_png"
+    assert transit["PNG"]["showsPoiProfile"] and not transit["HTML"]["showsPoiProfile"]
 
     metro = EngineServer._format_capabilities(ContextMode.METRO)
-    assert list(metro) == ["PNG", "RMG", "RMP"]
-    assert metro["PNG"]["outputFields"] == ["size"]
-    assert metro["PNG"]["outputProfileTarget"] is None
-    assert metro["RMG"]["targetKind"] == metro["RMP"]["targetKind"] == "directory"
-    assert metro["RMG"]["context"] == "metro"
+    assert list(metro) == ["RMG"]
+    assert metro["RMG"]["outputFields"] == []
+    assert metro["RMG"]["outputProfileTarget"] is None
+    assert metro["RMG"]["targetKind"] == "directory"
+    assert not metro["RMG"]["showsRange"]
+    assert not metro["RMG"]["showsPoiProfile"]
+    assert not metro["RMG"]["resultImage"]
 
 
 def test_merge_override_can_return_to_global_inheritance() -> None:
