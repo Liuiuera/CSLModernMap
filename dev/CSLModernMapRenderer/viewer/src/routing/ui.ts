@@ -514,6 +514,7 @@ export class NavigationControl {
     if (!visible) this.setTransitOptionsOpen(false);
   }
 
+  get hasRoute(): boolean { return this.result !== null; }
   get selectingPoint(): boolean { return this.picking !== null; }
   get isOpen(): boolean { return !this.panel.hidden; }
   get available(): boolean { return this.loader !== null; }

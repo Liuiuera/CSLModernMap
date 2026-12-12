@@ -2,7 +2,9 @@
 import earcut, {flatten} from 'earcut';
 import maplibregl, {type CustomLayerInterface, type CustomRenderMethodInput, type Map as MapLibreMap} from 'maplibre-gl';
 import polygonClipping, {type MultiPolygon, type Pair, type Polygon} from 'polygon-clipping';
-import {program, rgb} from './surface-distance-layer';
+import {program, rgb, terrainTileMatrix} from './surface-distance-layer';
+
+import type {CustomTerrainRenderInput} from 'maplibre-gl';
 
 type GL = WebGLRenderingContext | WebGL2RenderingContext;
 type AreaFeature = GeoJSON.Feature<GeoJSON.Polygon | GeoJSON.MultiPolygon, Record<string, unknown>>;
@@ -84,7 +86,13 @@ function prepare(features: AreaFeature[]) {
 export class AreaSurfaceLayer implements CustomLayerInterface {
   readonly type = 'custom';
   readonly renderingMode = '2d';
-  visible = true;
+  terrainTileRevision = 0;
+  private shown = true;
+  get visible(): boolean { return this.shown; }
+  set visible(value: boolean) {
+    if (value !== this.shown) this.terrainTileRevision++;
+    this.shown = value;
+  }
   private data: ReturnType<typeof prepare>;
   private map?: MapLibreMap;
   private gl?: GL;
@@ -106,12 +114,14 @@ export class AreaSurfaceLayer implements CustomLayerInterface {
   }
 
   setFeatures(features: AreaFeature[]): void {
+    this.terrainTileRevision++;
     this.data = prepare(features);
     this.upload();
     this.map?.triggerRepaint();
   }
 
   updatePaint(paint: AreaPaint): void {
+    this.terrainTileRevision++;
     this.fillColors = paint.colors.map(rgba);
     this.borderColor = rgba(paint.border);
     this.opacity = paint.opacity;
@@ -164,6 +174,18 @@ export class AreaSurfaceLayer implements CustomLayerInterface {
   }
 
   render(gl: GL, options: CustomRenderMethodInput): void {
+    // 先用双精度移到城市原点，再转为 GPU 矩阵，避免高倍缩放抖动。
+    const projection = options.defaultProjectionData.mainMatrix;
+    const local = new Float32Array(projection);
+    for (let i = 0; i < 4; ++i) local[12+i] = projection[12+i] + .5*(projection[i]+projection[4+i]);
+    this.drawSurface(gl, local);
+  }
+
+  renderToTerrainTile(gl: WebGL2RenderingContext, options: CustomTerrainRenderInput): void {
+    this.drawSurface(gl, terrainTileMatrix(options, .5));
+  }
+
+  private drawSurface(gl: GL, local: Float32Array): void {
     if (!this.visible || !this.fade || !this.data.areas.length || !this.draw || !this.buffer) return;
     gl.disable(gl.CULL_FACE); gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
@@ -174,10 +196,6 @@ export class AreaSurfaceLayer implements CustomLayerInterface {
     gl.vertexAttribPointer(this.position, 2, gl.FLOAT, false, 16, 0);
     gl.vertexAttribPointer(this.offset, 2, gl.FLOAT, false, 16, 8);
 
-    // 先用双精度移到城市原点，再转为 GPU 矩阵，避免高倍缩放抖动。
-    const projection = options.defaultProjectionData.mainMatrix;
-    const local = new Float32Array(projection);
-    for (let i = 0; i < 4; ++i) local[12+i] = projection[12+i] + .5*(projection[i]+projection[4+i]);
     gl.uniformMatrix4fv(this.matrix ?? null, false, local);
 
     gl.uniform1f(this.halfWidth ?? null, 0);
