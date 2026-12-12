@@ -7,23 +7,26 @@ import type {Edge, NavigationPackage, RouteResult, Snap, TransitPreference, Tran
 
 type Step = RouteResult['traversals'][number];
 type Tree = {dist: Float64Array; prev: Int32Array; seeds: Map<number, Step>};
-type Connections = {stops: Int32Array; meters: Float64Array};
+const EPSILON_SECONDS = 1e-7;
 const full = (edge: Edge): Step => ({edgeId: edge.id, fromFraction: 0, toFraction: 1});
 
 export class TimePlanner {
   private readonly nodes = new Map<string, number>();
   private readonly feet: Edge[] = [];
   private readonly to: number[] = [];
+  private readonly lengths: number[] = [];
   private readonly adjacent: number[][];
   private readonly refs = new Map<string, number[]>();
   private readonly reverse = new Map<string, Edge>();
   private readonly rides: Edge[] = [];
   private readonly running: number[] = [];
+  private readonly scanOrder: number[];
+  private readonly arrivals = new Map<number, number[]>();
+  private readonly rideFrom: number[] = [];
+  private readonly rideTo: number[] = [];
   private readonly departures = new Map<number, number[]>();
   private readonly owners = new Map<string, string>();
-  private readonly connections = new Map<number, Connections>();
-  private readonly connectionLimit: number;
-  private endpoints?: {a: Snap; b: Snap; start: Tree; end: Tree};
+  private endpoints?: {a: Snap; b: Snap; start: Tree; end: Tree; lower?: Float64Array};
   readonly unknownModes = new Set<string>();
 
   constructor(data: NavigationPackage, private readonly model: TransitTimeModel) {
@@ -37,28 +40,38 @@ export class TimePlanner {
         const kind = edge.transitKind!;
         if (!Object.hasOwn(model.vehicles, kind)) { this.unknownModes.add(kind); continue; }
         const index = this.rides.push(edge) - 1;
+        const to = this.nodes.get(edge.toNode)!;
+        this.rideFrom.push(from);
+        this.rideTo.push(to);
+        const arrivals = this.arrivals.get(to) ?? [];
+        arrivals.push(index);
+        this.arrivals.set(to, arrivals);
         this.running.push(runningSeconds(edge, model.vehicles[kind]));
         const list = this.departures.get(from) ?? [];
         list.push(index); this.departures.set(from, list);
       } else {
         const index = this.feet.push(edge) - 1;
+        this.lengths.push(edge.lengthM);
         this.to.push(this.nodes.get(edge.toNode)!);
         this.adjacent[from].push(index);
         const list = this.refs.get(edge.geometryRef) ?? [];
         list.push(index); this.refs.set(edge.geometryRef, list);
       }
     }
+    this.scanOrder = this.rides.map((_, i) => i).sort((a, b) => {
+      const x = this.rides[a], y = this.rides[b];
+      return x.lineId!.localeCompare(y.lineId!) || x.routeId!.localeCompare(y.routeId!)
+        || x.fromStopIndex! - y.fromStopIndex!;
+    });
     for (const pair of this.refs.values()) {
       if (pair.length !== 2 || this.feet[pair[0]].reverse === this.feet[pair[1]].reverse)
         throw new RoutingError('DATA_INCOMPLETE', 'Transit walking edges must be bidirectional');
       const [a, b] = pair.map(i => this.feet[i]);
       this.reverse.set(a.id, b); this.reverse.set(b.id, a);
     }
-    // Cache only platform distances. Street predecessors are rebuilt for the winning transfers.
-    this.connectionLimit = Math.max(1, Math.floor(16 * 1024 * 1024 / Math.max(1, 12 * this.departures.size)));
   }
 
-  private tree(start: number | Snap): Tree {
+  private tree(start: number | Snap, target?: number): Tree {
     const dist = new Float64Array(this.nodes.size).fill(Infinity);
     const prev = new Int32Array(this.nodes.size).fill(-1);
     const seeds = new Map<number, Step>(), queue = new FlatQueue();
@@ -74,31 +87,26 @@ export class TimePlanner {
         }
       }
     }
-    while (queue.length) {
-      const meters = queue.peekValue()!, node = queue.pop()!;
-      if (meters !== dist[node]) continue;
-      for (const i of this.adjacent[node]) {
-        const next = this.to[i], total = meters + this.feet[i].lengthM;
-        if (total < dist[next]) {
-          dist[next] = total; prev[next] = i; queue.push(next, total);
-        }
-      }
-    }
+    this.walk(queue, dist, {prev, target});
     return {dist, prev, seeds};
   }
 
-  private fromStop(node: number): Connections {
-    let entry = this.connections.get(node);
-    if (entry) this.connections.delete(node);
-    else {
-      const {dist} = this.tree(node);
-      const stops = [...this.departures.keys()].filter(stop => Number.isFinite(dist[stop]))
-        .sort((a, b) => dist[a] - dist[b]);
-      entry = {stops: Int32Array.from(stops), meters: Float64Array.from(stops, stop => dist[stop])};
-      if (this.connections.size >= this.connectionLimit) this.connections.delete(this.connections.keys().next().value!);
+  private walk(queue: FlatQueue, dist: Float64Array, {prev, target, visit}: {
+    prev?: Int32Array; target?: number; visit?: (node: number, meters: number) => boolean;
+  }): void {
+    while (queue.length) {
+      const meters = queue.peekValue()!, node = queue.pop()!;
+      if (node === target) break;
+      if (meters !== dist[node] || (visit && !visit(node, meters))) continue;
+      for (const i of this.adjacent[node]) {
+        const next = this.to[i], total = meters + this.lengths[i];
+        if (total < dist[next]) {
+          dist[next] = total;
+          if (prev) prev[next] = i;
+          queue.push(next, total);
+        }
+      }
     }
-    this.connections.set(node, entry);
-    return entry;
   }
 
   private path(tree: Tree, node: number): Step[] {
@@ -116,6 +124,79 @@ export class TimePlanner {
     return this.path(end, node).reverse().map(step => ({
       edgeId: this.reverse.get(step.edgeId)!.id, fromFraction: 1-step.toFraction, toFraction: 1-step.fromFraction,
     }));
+  }
+
+  private transfer(from: Edge, to: Edge, meters: number, walking: number, penalty: number): number {
+    const samePlatform = from.toNode === to.fromNode;
+    if (samePlatform && !isBoarding(from, to)) return this.model.vehicles[from.transitKind!][3];
+    const owner = this.owners.get(from.toNode);
+    const sameStation = samePlatform || (owner !== undefined && owner === this.owners.get(to.fromNode));
+    const seconds = sameStation ? this.model.stationTransferSeconds : Math.max(this.model.minimumTransferMeters, meters) * walking;
+    return seconds + this.model.vehicles[to.transitKind!][4] + penalty;
+  }
+
+  // Two RAPTOR-style scans separated by one multi-source walk give a feasible
+  // upper bound. The final search can use any number of transfers.
+  private rideBound(initial: Float64Array, end: Tree, walking: number, allowed: boolean[], penalty: number): number {
+    const arrival = initial.slice();
+    const changes = new Float64Array(this.nodes.size).fill(Infinity);
+    const queue = new FlatQueue();
+    const floor = Math.max(this.model.minimumTransferMeters * walking, this.model.stationTransferSeconds);
+    let best = Infinity;
+    for (let pass = 0; pass < 2; pass++) {
+      let previous = -1;
+      for (const i of this.scanOrder) {
+        if (!allowed[i]) {
+          previous = -1;
+          continue;
+        }
+        const from = this.rideFrom[i], to = this.rideTo[i], edge = this.rides[i];
+        const vehicle = this.model.vehicles[edge.transitKind!];
+        if (pass === 1) {
+          const ready = changes[from] * walking + vehicle[4];
+          arrival[i] = Math.min(arrival[i], ready + this.running[i]);
+        }
+        if (previous >= 0 && this.rideTo[previous] === from && !isBoarding(this.rides[previous], edge)) {
+          const dwell = this.model.vehicles[this.rides[previous].transitKind!][3];
+          arrival[i] = Math.min(arrival[i], arrival[previous] + dwell + this.running[i]);
+        }
+        previous = i;
+        best = Math.min(best, arrival[i] + end.dist[to] * walking);
+        if (pass === 0) {
+          // Charge the whole transfer allowance before walking so the estimate
+          // stays feasible. The shared walking queue measures costs in meters.
+          const seed = (arrival[i] + penalty + Math.max(floor, vehicle[3])) / walking;
+          if (seed < changes[to]) {
+            changes[to] = seed;
+            queue.push(to, seed);
+          }
+        }
+      }
+      if (pass === 0) this.walk(queue, changes, {visit: (_, meters) => meters * walking < best});
+    }
+    return best;
+  }
+
+  // All lines are available here, with free boarding and a minimum stop delay.
+  // This lower bound applies across all preferences and avoided lines.
+  private lowerBound(end: Tree): Float64Array {
+    const walking = this.model.walkSecondsPerMeter;
+    const delay = Math.min(...Object.values(this.model.vehicles).map(v => Math.min(v[3], v[4])));
+    const dist = end.dist.slice(), queue = new FlatQueue();
+    for (const node of this.arrivals.keys()) if (Number.isFinite(dist[node])) queue.push(node, dist[node]);
+    this.walk(queue, dist, {visit: (node, meters) => {
+      // Convert ride times to walking-equivalent meters for the shared queue.
+      const rest = Math.min(end.dist[node], meters + delay / walking);
+      for (const i of this.arrivals.get(node) ?? []) {
+        const from = this.rideFrom[i], total = rest + this.running[i] / walking;
+        if (total < dist[from]) {
+          dist[from] = total;
+          queue.push(from, total);
+        }
+      }
+      return true;
+    }});
+    return dist.map(meters => meters * walking);
   }
 
   solve(a: Snap, b: Snap, preference: TransitPreference, excludedModes?: ReadonlySet<string>,
@@ -141,40 +222,64 @@ export class TimePlanner {
       const score = (start.dist[node]+end.dist[node])*walking;
       if (score < best) { best = score; join = node; }
     }
-    if (!Number.isFinite(best) && !this.rides.some((edge, i) =>
-      allowed[i] && Number.isFinite(end.dist[this.nodes.get(edge.toNode)!]))) return undefined;
+    // A* prioritizes each ride by its cost so far plus the remaining time bound.
+    const lower = this.endpoints.lower ??= this.lowerBound(end);
+    const relax = (i: number, score: number, via: number) => {
+      const estimate = score + lower[this.rideTo[i]];
+      if (score >= cost[i] || estimate > best + EPSILON_SECONDS || !Number.isFinite(estimate)) return;
+      cost[i] = score;
+      parent[i] = via;
+      queue.push(i, estimate);
+    };
+    const walkBound = start.dist.map(meters => meters * walking);
     for (const [node, departures] of this.departures) {
-      const access = start.dist[node] * walking;
+      const access = walkBound[node];
       if (access >= best) continue;
       for (const i of departures) {
         const score = access + this.model.vehicles[this.rides[i].transitKind!][4] + this.running[i];
-        if (allowed[i] && score < best) { cost[i] = score; queue.push(i, score); }
+        if (allowed[i]) relax(i, score, -1);
       }
     }
-    while (queue.length && queue.peekValue()! < best) {
-      const score = queue.peekValue()!, i = queue.pop()!;
-      if (score !== cost[i]) continue;
-      const edge = this.rides[i], node = this.nodes.get(edge.toNode)!;
+    const upper = queue.length ? this.rideBound(cost, end, walking, allowed, transferPenalty) : Infinity;
+
+    const dist = new Float64Array(this.nodes.size), streets = new FlatQueue();
+    const expanded = new Set<number>();
+    const floor = Math.max(this.model.minimumTransferMeters * walking, this.model.stationTransferSeconds);
+    while (queue.length && queue.peekValue()! <= Math.min(best, upper) + EPSILON_SECONDS) {
+      const estimate = queue.peekValue()!, i = queue.pop()!;
+      const score = cost[i];
+      const edge = this.rides[i], node = this.rideTo[i];
+      if (estimate !== score + lower[node]) continue;
       const exit = score + end.dist[node]*walking;
       if (exit < best) { best = exit; winner = i; }
-      const connections = this.fromStop(node);
-      for (let k = 0; k < connections.stops.length; k++) {
-        const stop = connections.stops[k], meters = connections.meters[k];
-        // Members of one facility have a zero-length walking path in the snapshot.
-        if (score + meters*walking >= best) break;
-        for (const j of this.departures.get(stop)!) {
+      if (score >= best) continue;
+      const board = (stop: number, meters: number) => {
+        for (const j of this.departures.get(stop) ?? []) {
           if (!allowed[j]) continue;
-          const next = this.rides[j];
-          const stay = node === stop && !isBoarding(edge, next);
-          const sameStation = node === stop || (this.owners.has(edge.toNode)
-            && this.owners.get(edge.toNode) === this.owners.get(next.fromNode));
-          const connection = sameStation ? this.model.stationTransferSeconds : Math.max(this.model.minimumTransferMeters, meters)*walking;
-          const overhead = stay ? this.model.vehicles[edge.transitKind!][3]
-            : connection + this.model.vehicles[next.transitKind!][4] + transferPenalty;
-          const total = score + overhead + this.running[j];
-          if (total < cost[j] && total < best) { cost[j] = total; parent[j] = i; queue.push(j, total); }
+          const total = score + this.transfer(edge, this.rides[j], meters, walking, transferPenalty) + this.running[j];
+          relax(j, total, i);
         }
+      };
+      // Later arrivals can stay on their own vehicle, but cannot improve a walk.
+      if (expanded.has(node)) {
+        board(node, 0);
+        continue;
       }
+      expanded.add(node);
+      const dwell = this.model.vehicles[edge.transitKind!][3];
+      const cutoff = Math.min(best, upper) + EPSILON_SECONDS;
+      dist.fill(Infinity);
+      dist[node] = 0;
+      streets.push(node, 0);
+      this.walk(streets, dist, {visit: (stop, meters) => {
+        const arrival = score + meters * walking;
+        if (arrival + lower[stop] > cutoff) return false;
+        // An earlier walk can follow the same streets. Keep zero-length station links.
+        if (meters > 0 && arrival > walkBound[stop] + EPSILON_SECONDS) return false;
+        walkBound[stop] = Math.min(walkBound[stop], score + Math.max(meters * walking, floor, dwell));
+        board(stop, meters);
+        return true;
+      }});
     }
     if (!Number.isFinite(best)) return undefined;
     if (winner < 0) return join < 0 ? direct : [...this.path(start, join), ...this.exitPath(end, join)];
@@ -184,8 +289,8 @@ export class TimePlanner {
     const steps = this.path(start, this.nodes.get(sequence[0].fromNode)!);
     for (const [i, edge] of sequence.entries()) {
       if (i && sequence[i-1].toNode !== edge.fromNode) {
-        const tree = this.tree(this.nodes.get(sequence[i-1].toNode)!);
-        steps.push(...this.path(tree, this.nodes.get(edge.fromNode)!));
+        const target = this.nodes.get(edge.fromNode)!;
+        steps.push(...this.path(this.tree(this.nodes.get(sequence[i-1].toNode)!, target), target));
       }
       steps.push(full(edge));
     }
