@@ -116,7 +116,7 @@ def compile_navigation(document) -> dict:
             continue
         if road.level != RoadLevel.HIGHWAY:
             walking_roads.append({"id": str(road.id), "fromNode": start, "toNode": end,
-                                  "points": points, "name": road.display_name or road.game_name,
+                                  "points": points, "lengthM": length, "name": road.display_name or road.game_name,
                                   "mode": str(road.mode)})
         access = road.car_access
         if not isinstance(access, dict) or not isinstance(access.get("source"), str) or not access["source"]:

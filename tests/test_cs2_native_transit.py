@@ -104,6 +104,47 @@ def test_native_directed_geometry_does_not_search_other_lines(mode):
     assert geometry.path_segment_ids == (-1, -2)
 
 
+@pytest.mark.parametrize("flat_path", [[-1, -3], []])
+@pytest.mark.parametrize("repeat_first", [True, False])
+def test_missing_middle_leg_keeps_both_sides_and_the_closing_curve(flat_path, repeat_first):
+    document = native_document(((101, 102, 103, 101),))
+    route = document.routes[0]
+    if not repeat_first:
+        route.stop_ids.pop()
+        route.legs[-1].to_stop_index = 0
+    route.legs[1].path_segment_ids.clear()
+    route.path_segment_ids = flat_path
+    view = MapDocumentView(document)
+    geometry = resolve_route_geometry(view, view.transports[0])
+    assert geometry.path_segment_ids == (-1, -3)
+    assert [[p.x for p in part] for part in geometry.parts] == [[0, 1000], [2000, 0]]
+
+
+def test_old_route_without_legs_uses_the_flat_path():
+    document = native_document(((101, 102, 103),))
+    document.routes[0].legs = None
+    view = MapDocumentView(document)
+    geometry = resolve_route_geometry(view, view.transports[0])
+    assert geometry.path_segment_ids == (-1, -2)
+    assert [p.x for p in geometry.points] == [0, 1000, 1000, 2000]
+
+
+def test_navigation_keeps_native_curves_and_marks_only_the_missing_leg():
+    from csmodernmap.services.navigation.transit import compile_transit
+
+    raw = native_document(((101, 102, 103, 101),)).to_dict()
+    raw["networks"][0]["geometry"]["points"] = [[0, 0, 0], [500, 0, 30]]
+    raw["networks"][1]["geometry"]["points"] = [[505, 0, 30], [1000, 0, 0]]
+    route = raw["routes"][0]
+    route["legs"][0]["path_segment_ids"] = [-1, -2]
+    route["legs"][1]["path_segment_ids"] = []
+    graph = compile_transit(MapDocument.from_dict(raw), [])
+    rides = [edge for edge in graph["edges"] if edge["mode"] == "RIDE"]
+    assert [edge["schematic"] for edge in rides] == [False, True, False]
+    assert [505, 0, 30] in graph["geometries"][rides[0]["geometryRef"]]
+    assert rides[-1]["toStopIndex"] == 0
+
+
 @pytest.mark.parametrize("version", [None, 1, 2, 99])
 @pytest.mark.parametrize("status", [None, "partial", "verified"])
 def test_version_and_status_are_not_generation_requirements(version, status):
@@ -208,7 +249,6 @@ def test_native_stops_without_road_anchors_roundtrip_and_generate_pois(omit):
         images.append(image.convert("RGB"))
     assert ImageChops.difference(images[0], images[1]).getbbox() is None
     assert ImageChops.difference(images[1], Image.new("RGB", images[1].size, "white")).getbbox()
-    assert ImageChops.difference(images[1], Image.new("RGB", images[1].size, "white")).getbbox()
 
 
 def test_roundtrip_and_selection_preserve_native_identity():
@@ -231,6 +271,17 @@ def test_template_name_is_not_used_but_custom_text_is_preserved():
     by_id = {stop.id: stop for stop in model.stops}
     assert by_id[101].name.text == "101"
     assert not by_id[102].name.text
+
+
+def test_station_edit_roundtrips_a_native_platform_without_prefab_type():
+    document = native_document()
+    document.stops[0] = replace(document.stops[0], kind="OTHER", network_node_id=None)
+    stop = normalize_transit(MapDocumentView(document)).stops[0]
+    assert stop.stop_key == "cs2-stop:101:Other"
+    edit = parse_station_sidecar({"schema_version": "station-fix/v1", "scope": "stop-anchored",
+        "source_map": "city.cmm.gz", "edits": [{"id": "rename", "kind": "rename_stop",
+            "stop_key": stop.stop_key, "name": "新站"}]})
+    assert parse_station_sidecar(edit.to_dict()).edits[0].stop_keys == (stop.stop_key,)
 
 
 def test_old_sidecar_ambiguous_mapping_is_retained_and_rejected():
@@ -268,6 +319,7 @@ def test_native_station_constraints_honor_disabled_kind_and_transitive_user_rule
 
 def test_native_station_group_uses_entity_identity_across_evidence_sources():
     from csmodernmap.cmm import StationMergeParams
+    from csmodernmap.services.navigation.transit import compile_transit
     from csmodernmap.services.transit.native import station_constraints
     from csmodernmap.services.station import group_stations
 
@@ -276,6 +328,8 @@ def test_native_station_group_uses_entity_identity_across_evidence_sources():
     document.stops[1].station_group = {"entity_id": 400, "source": "AccessRestriction"}
     stops = normalize_transit(MapDocumentView(document)).stops
     assert len(group_stations(stops, params=station_constraints(stops, StationMergeParams()))) == 1
+    station = compile_transit(document, [])["stationObjects"]["400"]
+    assert station == {"platforms": ["101", "102"], "buildingIds": []}
 
 
 def test_old_metro_edits_require_same_file_and_unique_platform_mapping():

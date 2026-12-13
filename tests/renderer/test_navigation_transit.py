@@ -162,6 +162,29 @@ def test_same_road_multiple_stops_do_not_require_walk_detour(node_router):
     assert result["distanceM"] == pytest.approx(200)
 
 
+def test_walk_reuses_projection_and_preserves_coincident_platforms():
+    source = transit_document()
+    point = type(source.stops[0].position)
+    # 两个站台投影到同一处，另一个恰好落在道路起点。
+    for stop, x in zip(source.stops, (100, 100, 0)):
+        stop.position = point(x, 0, 10)
+    transit = compile_navigation(source)["transit"]
+    paths = transit["geometries"]
+    assert paths["access:21"][0] == paths["access:22"][0] == [100, 0, 0]
+    assert paths["walk:11:1"] == [[0, 0, 0], [100, 0, 0]]
+    link = next(e for e in transit["edges"] if e["id"] == "walk:11:2:f")
+    assert (link["fromNode"], link["toNode"], link["lengthM"]) == ("access:21", "access:22", 0)
+    assert paths["walk:11:3"] == [[100, 0, 0], [3000, 0, 0]]
+
+
+def test_ride_trim_keeps_interior_points_and_caps_endpoint_search():
+    from csmodernmap.services.navigation.transit import _trim_ride
+    path = [[x, 0, 0] for x in (0, 100, 200, 250, 500, 750, 800, 900, 1000)]
+    start, end = [300, 0, 10], [700, 0, 10]
+    assert _trim_ride(path, start, end) == [start, *path[3:6], end]
+    assert _trim_ride(path[:3], end, start) == [end, *path[:3], start]
+
+
 def test_loop_wrap_keeps_one_boarding(node_router):
     source = transit_document()
     source.routes = source.routes[:1]
