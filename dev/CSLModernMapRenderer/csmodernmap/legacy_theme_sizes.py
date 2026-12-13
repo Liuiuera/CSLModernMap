@@ -1,9 +1,7 @@
-"""Frozen 2026-11-17 size rules, used only by explicit theme updates."""
+"""旧主题导入和独立更新共用的 2026-11-17 尺寸规则。"""
 from __future__ import annotations
 
 import copy
-
-import math
 
 from .road_hierarchy import RoadLevel, road_style_candidates, road_style_config
 
@@ -40,7 +38,6 @@ HILLSHADE_DEFAULTS = {
 }
 
 SECTION_DEFAULTS = {
-    "satellite": SATELLITE_DEFAULTS,
     "water": {"color": "#80D4FE"},
     "canvas": {"background": "#F6F7F9"},
     "district": {"border": "#B0B0B0", "border_width": 1, "fill_alpha": 64,
@@ -55,7 +52,6 @@ SECTION_DEFAULTS = {
                    "smooth_blur": 1.0},
     "buildings": {"border": "#D7DAE1", "border_width": {"fixed": 0.25, "scaled": 0.1}},
     "poi_icons": {"font": "SimHei"},
-    "transports": {"fit_preview": True},
     "procedural_objects": {"border": "#C6CAD3", "border_width": {"fixed": 0.20, "scaled": 0.08},
                            "custom_color_alpha": 1.0},
     "watermark": {"font_size": {"fixed": 11, "scaled": 1.5},
@@ -77,21 +73,9 @@ LABEL_DEFAULTS = {
     "park": {"size": 12, "color": "#328246", "stroke": "#FFFFFF", "stroke_width": 1.5},
 }
 
-_POI_ICON_PROCESSING_KEYS = {
-    "show_decorative_pois",
-    "enabled", "merge_enabled", "merge_distance", "facility_hierarchy",
-    "grid_size", "max_per_cell", "min_priority", "categories",
-    "hidden_categories", "show_name", "name_filters", "visual_merge_enabled",
-    "visual_merge_distance", "active_profile", "visibility_snapshot",
-    "target", "building", "transit", "use_game_names",
-}
 
-def cleanup_theme(data: dict) -> dict:
-    """Return an independent theme with retired fields removed and aliases resolved."""
-    from .pixel_sizes import is_pixel_theme, validate
-    if is_pixel_theme(data):
-        validate(data)
-        return copy.deepcopy(data)
+def normalize_theme(data: dict) -> dict:
+    """按旧版字段和别名补齐换算所需的默认值。"""
     out = copy.deepcopy(data)
     out.pop("poi_area", None)
     buildings = out.get("buildings")
@@ -174,35 +158,9 @@ def cleanup_theme(data: dict) -> dict:
                 }
         railway.pop("line", None)
         railway.pop("dash", None)
-    terrain = out.get("terrain")
-    if isinstance(terrain, dict):
-        from .terrain import resolve_terrain_config
-        out["terrain"] = resolve_terrain_config(migrate_terrain_colors(terrain))
-    return out
-
-def migrate_terrain_colors(terrain: dict) -> dict:
-    """将旧版仅含地表设置的主题复制到统一高程配置；显式高程渐变优先，旧数据保持原样。"""
-    out = copy.deepcopy(terrain)
-    ground = terrain.get("ground")
-    if "elevation_colors" not in terrain and isinstance(ground, dict) and ground.get("enabled"):
-        from .ground_model import effective_elevation_colors, parse_ground_cfg
-        parsed = parse_ground_cfg(ground)
-        if parsed is not None:
-            by_height = {node["threshold"]: node for node in effective_elevation_colors(parsed)}
-            out["elevation_colors"] = sorted(by_height.values(), key=lambda node: node["threshold"])
-            out.setdefault("elevation_mode", "continuous")
-    return out
-
-def normalize_theme(data: dict) -> dict:
-    """返回独立的标准化编辑副本，并保留额外字段。"""
-    out = cleanup_theme(data)
-    from .pixel_sizes import is_pixel_theme
-    if is_pixel_theme(out):
-        return out
     transports = out.setdefault("transports", {})
     if not isinstance(transports, dict):
         raise ValueError("transports must be an object")
-    transports.setdefault("fit_preview", True)
     satellite = out.setdefault("satellite", {})
     if isinstance(satellite, dict):
         for key, value in SATELLITE_DEFAULTS.items():
@@ -221,30 +179,21 @@ def normalize_theme(data: dict) -> dict:
             entry = colors.setdefault(category, {})
             entry.setdefault('enabled', False)
             entry.setdefault('color', buildings.get('default', '#D8D2C6'))
-    roads = out.get("roads")
     if isinstance(roads, dict):
-        target = out["roads"]
-        target.setdefault("width_scale", ROAD_WIDTH_SCALE)
-        target.setdefault("opacity", 1.0)
-        # 始终依据原字典解析，避免填充新章节改变旧版特殊道路的回退外观。
+        roads.setdefault("opacity", 1.0)
         for level in RoadLevel:
-            candidates = road_style_candidates(level)
-            canonical = candidates[0]
-            source = roads.get(canonical, {})
-            cfg = copy.deepcopy(source)
+            canonical = road_style_candidates(level)[0]
+            cfg = roads[canonical] = roads.get(canonical, {}).copy()
             for key, value in ROAD_DEFAULTS.items():
                 cfg.setdefault(key, value)
             if level is RoadLevel.QUAY:
                 cfg.pop("min_fill_px", None)
                 cfg.setdefault("footprint_scale", QUAY_FOOTPRINT_SCALE)
-            else:
-                cfg.setdefault("min_fill_px", ROAD_MIN_FILL[level])
-            target[canonical] = cfg
     terrain = out.get("terrain")
     if isinstance(terrain, dict):
-        terrain = out["terrain"] = migrate_terrain_colors(terrain)
+        from .theme_contract import migrate_terrain_colors
         from .terrain import resolve_terrain_config
-        terrain = out["terrain"] = resolve_terrain_config(terrain)
+        terrain = out["terrain"] = resolve_terrain_config(migrate_terrain_colors(terrain))
         for key, value in TERRAIN_DEFAULTS.items():
             terrain.setdefault(key, copy.deepcopy(value))
         shade = terrain.setdefault("hillshade", {})
@@ -253,8 +202,11 @@ def normalize_theme(data: dict) -> dict:
                 shade.setdefault(key, value)
     for section, defaults in SECTION_DEFAULTS.items():
         current = out.get(section)
-        # 部分绘图器将空缺章节视为关闭。
-        if isinstance(current, dict) and current:
+        if section in ('buildings', 'procedural_objects', 'district', 'zone', 'watermark'):
+            current = out.setdefault(section, {})
+        elif not current:
+            continue
+        if isinstance(current, dict):
             for key, value in defaults.items():
                 current.setdefault(key, copy.deepcopy(value))
     labels = out.get("labels", {})
