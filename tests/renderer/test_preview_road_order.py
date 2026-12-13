@@ -24,12 +24,12 @@ def test_consecutive_short_surface_cuts_preserve_ownership_and_perimeter(reverse
     cuts = [0, 49.981415, 50.011735, 50.042055, 100]
     for index, (start, end) in enumerate(zip(cuts, cuts[1:])):
         if index < len(cuts)-2:
-            piece, remainder = _split_surface(remainder, road, start, end)
+            piece, remainder = _split_surface(remainder, road, start, end, {})
             assert not remainder.contains(QPointF((start+end)*.5, 0))
         else:
             piece = remainder
         assert piece.contains(QPointF((start+end)*.5, 0))
-        for line in _clip_lines((tuple(perimeter + [perimeter[0]]),), piece):
+        for line in _clip_lines((tuple(perimeter + [perimeter[0]]),), piece, _rings(piece)):
             for a, b in zip(line, line[1:]):
                 x, z = (a[0]+b[0])*.5, (a[1]+b[1])*.5
                 assert abs(z) >= 2.99 or x <= 0 or x >= 100

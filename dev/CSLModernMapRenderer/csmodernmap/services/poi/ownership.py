@@ -26,9 +26,13 @@ def poi_group_for(poi) -> str:
     return "ordinary"
 
 
+def sublayer_for_group(group: str) -> str:
+    return "transit" if group == "transit" else "building"
+
+
 def sublayer_for(poi) -> str:
     """返回旧版双子图层主题控件使用的兼容归属。"""
-    return "transit" if poi_visibility_group_for(poi) == "transit" else "building"
+    return sublayer_for_group(poi_visibility_group_for(poi))
 
 
 def poi_visibility_group_for(poi, group=None) -> str:

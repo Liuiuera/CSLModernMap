@@ -13,7 +13,7 @@ import numpy as np
 import aggdraw
 
 from ..built_area import CONTOUR_UPSCALE, DEFAULT_EXCLUDE_SERVICES, compute_built_area_rings
-from ..terrain import elevation_rgb
+from ..terrain import elevation_rgb, elevation_table
 from ..services.surface_renderer import composite_distance_fill
 from .base import Layer, RenderContext
 from ..i18n import tr
@@ -85,8 +85,7 @@ class BuiltAreaLayer(Layer):
                     "canvas.background", "#F6F7F9")
                 # 旧版轮廓路径使用 smooth_blur 平滑几何，表面图层不得将其变成透明度羽化。
                 edge_meters = float(cfg.get("edge_meters", 0.0) or 0.0)
-                elevation_mode = str(ctx.style.get("terrain.elevation_mode", "stepped")).strip().lower()
-                if elevation_mode not in {"continuous", "gradient", "linear"}:
+                if ctx.style.get("terrain.elevation_mode") != "continuous":
                     edge_meters = 0.0
                 composite_distance_fill(
                     ctx.image,
@@ -132,9 +131,11 @@ class BuiltAreaLayer(Layer):
         for reg in regions:
             hole_idx.update(reg["holes"])
 
-        # 预取地形色表（孔洞填质心地形色，露出下方地形）
-        self._hm = None
-        lut, thresholds, gh, gw, sea_level = self._terrain_lut(ctx, document)
+        terrain = document.terrain
+        heights = terrain.height.values
+        table = elevation_table(ctx) if hole_idx and heights is not None else None
+        if table is not None:
+            gh, gw = heights.shape
 
         agg = aggdraw.Draw(ctx.image)
         _n_ring = max(len(rings), 1)
@@ -142,13 +143,13 @@ class BuiltAreaLayer(Layer):
             if i % 4 == 0 or i == _n_ring - 1:
                 ctx.report(0.3 + 0.65 * (i + 1) / _n_ring,
                            tr("gui.progress.built_area.fill", i=i + 1, n=_n_ring))
-            if i in hole_idx:
+            color = fill
+            if table is not None and len(table[0]) and i in hole_idx:
                 cx, cz = _poly_centroid(ring)
-                color = self._terrain_color_at(
-                    cx, cz, lut, thresholds, gh, gw, sea_level, fallback=fill
-                )
-            else:
-                color = fill
+                col = min(max(int((cx - terrain.origin.x) / terrain.cell), 0), gw - 1)
+                row = min(max(int((cz - terrain.origin.z) / terrain.cell), 0), gh - 1)
+                h = np.float32(float(heights[row, col]) - document.sea_level)
+                color = tuple(map(int, elevation_rgb(np.asarray(h), *table)))
             pts = [ctx.transform(float(p[0]), float(p[1])) for p in ring]
             pts = _chaikin(pts, iterations=smooth_iters)
             if len(pts) < 3:
@@ -157,35 +158,3 @@ class BuiltAreaLayer(Layer):
             agg.polygon(coords, None, aggdraw.Brush(color))
         agg.flush()
         ctx.report(1.0, tr("gui.progress.built_area.done"))
-
-    def _terrain_lut(self, ctx, document):
-        """预取地形色表，供孔洞取质心地形色。"""
-        colors = ctx.style.get("terrain.elevation_colors", [])
-        colors = sorted(colors, key=lambda node: node["threshold"])
-        self._terrain_continuous = str(ctx.style.get("terrain.elevation_mode", "stepped")).strip().lower() in {"continuous", "gradient", "linear"}
-        thresholds = np.array([c["threshold"] for c in colors], dtype=np.float32)
-        lut = np.array([hex_to_rgb(c["color"]) for c in colors], dtype=np.uint8)
-        hm = document.terrain.height.values
-        if hm is None:
-            return lut, thresholds, 0, 0, document.sea_level
-        self._hm = np.asarray(hm)
-        gh, gw = self._hm.shape
-        self._hm_ox = document.terrain.origin.x
-        self._hm_oz = document.terrain.origin.z
-        self._hm_cell = document.terrain.cell
-        return lut, thresholds, gh, gw, document.sea_level
-
-    def _terrain_color_at(self, wx, wz, lut, thresholds, gh, gw, sea_level,
-                          fallback):
-        """取世界坐标处的海拔色，供建成区孔洞填色。"""
-        if gh == 0 or gw == 0 or len(lut) == 0:
-            return fallback
-        hm = self._hm
-        col = int((wx - getattr(self, "_hm_ox", -8640.0)) / getattr(self, "_hm_cell", 17280.0 / 1081.0))
-        row = int((wz - getattr(self, "_hm_oz", -8640.0)) / getattr(self, "_hm_cell", 17280.0 / 1081.0))
-        col = min(max(col, 0), gw - 1)
-        row = min(max(row, 0), gh - 1)
-        h = float(hm[row, col]) - sea_level
-        color = elevation_rgb(np.asarray(h, dtype=np.float32), thresholds, lut,
-                              self._terrain_continuous)
-        return tuple(int(v) for v in color)

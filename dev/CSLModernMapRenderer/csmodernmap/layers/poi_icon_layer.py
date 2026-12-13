@@ -33,8 +33,9 @@ from ..fonts import load_pillow_font, resolve_text_font
 from ..poi_color import dominant_icon_rgb
 from ..services.poi import POIJobParams
 from ..services.poi.service import produce as produce_poi_catalog
-from ..services.poi.ownership import poi_group_for, poi_visibility_group_for, sublayer_for
+from ..services.poi.ownership import POI_GROUPS, poi_group_for, poi_visibility_group_for, sublayer_for_group
 from ..services.poi.merge import strong_name_key
+from ..services.poi.visibility import visible_pois
 from .base import Layer, RenderContext
 from .poi_density import filter_pois_by_distance, poi_density_params, select_pois
 
@@ -124,13 +125,38 @@ def _resolve_size(val, raster_scale=1.0) -> float:
     return float(val) * raster_scale
 
 
+def _sublayer_config(base, owner, policy, force_detail):
+    """一次解析子层配置。快照优先于旧开关，纯文字模式仍需要候选。"""
+    cfg = {**base, **base.get(owner, {})}
+    snapshot = cfg.get("visibility_snapshot")
+    if snapshot is None:
+        if not base.get("enabled", True) or not cfg.get("enabled", True):
+            return None
+    elif not cfg.get("text_only"):
+        icons = snapshot.get("icons", {})
+        if not any(icons.get(group, True) for group in POI_GROUPS
+                   if sublayer_for_group(group) == owner):
+            return None
+    if (policy is not None and policy.poi_max_per_cell == 0 and not force_detail
+            and _active_profile(cfg).get("target") not in {"normal_png", "transit_png", "preview"}):
+        return None
+    return cfg
+
+
 def _active_profile(cfg: dict) -> dict:
-    value = cfg.get("active_profile", {}) if isinstance(cfg, dict) else {}
-    return value if isinstance(value, dict) else {}
+    return cfg.get("active_profile") or {}
 
 
-def _is_static_png(cfg: dict) -> bool:
-    return _active_profile(cfg).get("target") in {"normal_png", "transit_png"}
+def _candidates(catalog, cfg, owner):
+    """按作业筛选世界坐标候选。分块只处理生长阶段、像素布局和密度。"""
+    groups = {str(group.id): group for group in catalog.facility_groups}
+    items = []
+    for poi in visible_pois(catalog, cfg):
+        semantic = poi_group_for(poi)
+        group = poi_visibility_group_for(poi, semantic)
+        if sublayer_for_group(group) == owner:
+            items.append((poi, semantic, group))
+    return groups, items
 
 
 class POIIconLayer(Layer):
@@ -159,73 +185,39 @@ class POIIconLayer(Layer):
         self._icon_sources = {}
         self._color_cache = {}         # icon_id -> 主色 #RRGGBB
         self._font_cache = {}          # 字体尺寸到 ImageFont 的缓存。
-        self._prepared_catalogs = {}
+        self._prepared = None
 
     def supports(self, document) -> bool:
         return True
 
-    def _poi_scope(self) -> str:
-        """返回位图图层使用的 POI 目录范围。"""
-        return "transit" if self.transit_only else "normal"
-
     def prepare(self, session, job) -> None:
-        """启动分块工作进程前只推导一次有效目录。"""
-        self._prepared_catalogs = {}
+        """在分块前为每个可见子层解析配置、获取目录。"""
+        self._prepared = None
         style = getattr(session, "_prepare_style", None)
         if style is None:
             return
         policy = getattr(session, "_prepare_detail_policy", None)
-        base = style.get("poi_icons", {}) or {}
-        has_snapshot = isinstance(base.get("visibility_snapshot"), dict)
-        if (not _is_static_png(base)
-                and not self.force_detail
-                and policy is not None and policy.poi_max_per_cell == 0):
-            return
-        override_path = style.get("_poi_mapping_override") or None
-        if not has_snapshot and not base.get("enabled", True):
-            return
-        owners = ([self.sublayer] if self.sublayer else
-                  (["transit"] if self.transit_only else ["transit", "building"]))
+        base = style.get("poi_icons", {})
+        owners = (self.sublayer,) if self.sublayer else (
+            ("transit",) if self.transit_only else ("transit", "building"))
+        self._prepared = {}
+        catalogs = {}
         for owner in owners:
-            cfg = {**base, **base.get(owner, {})}
-            if not has_snapshot and not cfg.get("enabled", True):
-                continue
-            params = POIJobParams.from_style(
-                {"poi_icons": cfg, "transports": style.get("transports", {})},
-                scope=self._poi_scope())
-            key = ("poi.t05.catalog", self._poi_scope(), params.fingerprint,
-                   str(override_path or ""))
-            if key not in self._prepared_catalogs:
-                def build_catalog():
-                    return session.poi_catalog(params, override_path=override_path)
-                self._prepared_catalogs[key] = session.service_cache.get_or_compute(
-                    "poi.bitmap_catalog", {"params": params.fingerprint, "override": override_path},
-                    build_catalog)
+            cfg = _sublayer_config(base, owner, policy, self.force_detail)
+            if cfg is not None:
+                catalog = self._catalog(style, cfg, catalogs, session)
+                self._prepared[owner] = cfg, _candidates(catalog, cfg, owner)
 
-    def _poi_catalog(self, mapdata, cfg: dict):
-        """为本次渲染构建或读取世界坐标 POI 目录；每个分块单独执行像素变换和密度筛选。"""
-        shared = getattr(self.ctx, "shared", None)
-        config = {"poi_icons": cfg, "transports": self.ctx.style.get("transports", {})}
-        override_path = self.ctx.style.get("_poi_mapping_override") or None
-        params = POIJobParams.from_style(config, scope=self._poi_scope())
-        key = ("poi.t05.catalog", self._poi_scope(), params.fingerprint,
-               str(override_path or ""))
-        catalog = self._prepared_catalogs.get(key)
-        if catalog is None:
-            catalog = (shared or {}).get(key)
-        if catalog is None:
-            session = getattr(self.ctx, 'session', None)
-            if session is not None:
-                catalog = session.poi_catalog(params, override_path=override_path)
-            elif override_path:
-                catalog = produce_poi_catalog(
-                    mapdata, params, override_path=override_path)
-            else:
-                catalog = produce_poi_catalog(mapdata, params)
-            if shared is not None:
-                shared[key] = catalog
-        return catalog
-
+    def _catalog(self, style, cfg, cache, session, mapdata=None):
+        scope = "transit" if self.transit_only else "normal"
+        override = style.get("_poi_mapping_override") or None
+        params = POIJobParams.from_style(
+            {"poi_icons": cfg, "transports": style.get("transports", {})}, scope=scope)
+        key = ("poi.t05.catalog", scope, params.fingerprint, str(override or ""))
+        if key not in cache:
+            cache[key] = (session.poi_catalog(params, override_path=override) if session is not None
+                          else produce_poi_catalog(mapdata, params, override_path=override))
+        return cache[key]
 
     def _service_poi_items(
         self, mapdata: MapData, cfg: dict, min_priority: int,
@@ -233,42 +225,33 @@ class POIIconLayer(Layer):
     ) -> List[POIItem]:
         """把世界坐标 POI 适配为图层使用的像素域对象。"""
         result: List[POIItem] = []
-        catalog = self._poi_catalog(mapdata, cfg)
+        if self._prepared is None:
+            catalog = self._catalog(self.ctx.style, cfg, self.ctx.shared, self.ctx.session, mapdata)
+            groups, items = _candidates(catalog, cfg, self.sublayer)
+        else:
+            groups, items = self._prepared[self.sublayer][1]
         from ..building_names import BuildingNames
         names = BuildingNames(mapdata.buildings, cfg.get("use_game_names", False))
-        groups = {str(group.id): group for group in catalog.facility_groups}
-        hidden_categories = set(cfg.get("hidden_categories", ()))
         name_filters = cfg.get("name_filters", {}) or {}
         show_player_names = bool(name_filters.get("player", True))
         show_important_names = bool(name_filters.get("important", True))
         active_profile = _active_profile(cfg)
-        static_profile = _is_static_png(cfg)
+        static_profile = active_profile.get("target") in {"normal_png", "transit_png"}
         visibility = cfg.get("visibility_snapshot")
-        has_visibility_snapshot = isinstance(visibility, dict)
+        has_visibility_snapshot = visibility is not None
         name_visibility = (visibility.get("names", {})
                            if has_visibility_snapshot else {})
-        from ..services.poi.visibility import visible_pois
         growth = self.ctx.shared.get("city_growth")
-        for poi in visible_pois(catalog, cfg,
-                                visibility_snapshot=visibility):
+        for poi, poi_group, group in items:
             if growth and growth[0].poi_stage(poi.source.kind, poi.source.id) > growth[1]:
                 continue
             category = str(getattr(poi, "kind", getattr(poi, "category", "")))
-            poi_group = poi_group_for(poi)
-            owner = sublayer_for(poi)
-            if self.sublayer is not None and owner != self.sublayer:
-                continue
-            if (not has_visibility_snapshot
-                    and not cfg.get(owner, {}).get("enabled", True)):
-                continue
             if static_profile:
                 if (getattr(poi, "parent_poi_id", "")
                         and not bool(active_profile.get(
                             "png_internal_buildings", False))):
                     continue
             elif float(getattr(self.ctx, "final_zoom", 1.0)) < float(getattr(poi, "min_zoom", 0.0)):
-                continue
-            if not (has_visibility_snapshot or static_profile) and category in hidden_categories:
                 continue
             if not (has_visibility_snapshot or static_profile) and int(getattr(poi, "priority", 0)) < min_priority:
                 continue
@@ -279,7 +262,7 @@ class POIIconLayer(Layer):
             name_source = str(getattr(name_obj, "source", "") or "").casefold()
             label = str(getattr(name_obj, "text", "") or "").strip()
             if has_visibility_snapshot:
-                if not bool(name_visibility.get(poi_visibility_group_for(poi), True)):
+                if not bool(name_visibility.get(group, True)):
                     label = ""
             elif not static_profile:
                 is_player_name = name_source in {
@@ -365,7 +348,7 @@ class POIIconLayer(Layer):
             icon_occupancy = _Occupancy()
             # 子图层先预留图标位置，再共享标注占位空间；交通标注优先。
             for child in self._children:
-                child._prepared_catalogs = self._prepared_catalogs
+                child._prepared = self._prepared
                 child._occupancy = occupancy
                 child._icon_occupancy = icon_occupancy
                 child._defer_names = True
@@ -383,24 +366,18 @@ class POIIconLayer(Layer):
                 for args in child._pending_names:
                     child._draw_icon_name(*args)
             return
-        # POI 目录服务经 MapDocumentView 从 CMM 惰性取数。
-        mapdata = (ctx.session._legacy_view() if ctx.session is not None
-                   else document)
-        base_cfg = ctx.style.get("poi_icons", {})
-        cfg = {**base_cfg, **base_cfg.get(self.sublayer, {})}
-        active_profile = _active_profile(cfg)
-        static_profile = _is_static_png(cfg)
-        has_visibility_snapshot = isinstance(
-            cfg.get("visibility_snapshot"), dict)
-        if not has_visibility_snapshot and not base_cfg.get("enabled", True):
-            return
-        if not has_visibility_snapshot and not cfg.get("enabled", True):
-            return
         policy = ctx.detail_policy
-        # 内部强简化档完全关闭 POI；公共交通专用叠加层强制保留。
-        if (not static_profile and active_profile.get("target") != "preview"
-                and not self.force_detail and policy.poi_max_per_cell == 0):
-            return
+        if self._prepared is not None:
+            if self.sublayer not in self._prepared:
+                return
+            cfg, _ = self._prepared[self.sublayer]
+        else:
+            cfg = _sublayer_config(ctx.style.get("poi_icons", {}), self.sublayer, policy, self.force_detail)
+            if cfg is None:
+                return
+        mapdata = ctx.session._legacy_view() if ctx.session is not None else document
+        active_profile = _active_profile(cfg)
+        static_profile = active_profile.get("target") in {"normal_png", "transit_png"}
 
         # 懒加载图标工具
         if (self.icon_map is None
@@ -423,7 +400,6 @@ class POIIconLayer(Layer):
         # 放大倍数（相对 4096 全图基准），图标/簇网格随特写等比放大
         self.render_scale = ctx.zoom
 
-        transit_only = self.transit_only
         size_zoom = 1.0 if static_profile else self._raster_scale
         raster_scale = self._raster_scale if static_profile else 1.0
         icon_size_value = _resolve_size(cfg['icon_size'], size_zoom)
@@ -793,7 +769,7 @@ class POIIconLayer(Layer):
         """
         cfg = {**getattr(self, "_poi_cfg", self.ctx.style.get("poi_icons", {})),
                **(poi.name_style or {})}
-        has_snapshot = isinstance(cfg.get("visibility_snapshot"), dict)
+        has_snapshot = cfg.get("visibility_snapshot") is not None
         if not has_snapshot and not cfg.get("show_name", True):
             return
         static_layout = bool(getattr(self, "_static_png_profile", False))

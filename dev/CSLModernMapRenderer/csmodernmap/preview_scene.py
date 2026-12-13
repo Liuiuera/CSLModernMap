@@ -207,7 +207,7 @@ def _write_distance_texture(root: Path, field, revision: int) -> dict:
     encoded[..., 1] = (packed & 255).astype(np.uint8)
     filename = "built-area-surface.png"
     Image.fromarray(encoded, mode="RGB").save(
-        root / filename, format="PNG", optimize=True)
+        root / filename, format="PNG", compress_level=3)
     return {
         "url": f"{filename}?revision={revision}",
         "encoding": "signed-distance-rg16",

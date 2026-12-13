@@ -365,8 +365,9 @@ class GuirBackend:
     def clear_cache(self):
         """释放当前地图可重建的几何和布局，不删除正在使用的卫星图文件。"""
         if self.session is not None:
+            self.session.clear_road_cache()
             cache = self.session.service_cache
-            for service in ("road_scene", "road_order", "water_geometry", "ground_distance",
+            for service in ("water_geometry", "ground_distance",
                             "hillshade", "preview.raster_session"):
                 cache.invalidate(service)
             artwork_queue.invalidate_artwork_cache(self.session)

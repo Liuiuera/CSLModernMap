@@ -30,6 +30,11 @@ def _fingerprint(params: dict[str, Any] | Any) -> str:
     return hashlib.sha256(text.encode("utf-8")).hexdigest()[:16]
 
 
+def _road_order_params(accurate: bool):
+    from ..preview_road_order import VERSION
+    return {"version": VERSION, "accurate": accurate}
+
+
 class ServiceCache:
     """按服务名和参数指纹缓存派生结果；会话对应单个文档，切换文档时整体释放。"""
 
@@ -122,7 +127,9 @@ class DocumentSession:
     document: MapDocument
     service_cache: ServiceCache = field(default_factory=ServiceCache)
     preview_id: str = field(default_factory=lambda: uuid4().hex, init=False, repr=False, compare=False)
+    _pending_road_geometry: Any = field(default=None, init=False, repr=False, compare=False)
     _surface_cache: Any = field(default=None, init=False, repr=False)
+    _surface_fingerprint: str | None = field(default=None, init=False, repr=False)
 
     # 常用派生服务的便捷访问入口。
 
@@ -132,9 +139,21 @@ class DocumentSession:
         document = copy(self.document)
         document.__dict__.pop("_session", None)
         background = DocumentSession(document)
+        # 只读取已发布的文档级几何，像素变换、可见性和生长阶段由任务单独处理。
         growth = self.service_cache.get("city_growth", {})
         if growth is not None:
             background.service_cache.put("city_growth", {}, growth)
+        scene = self.service_cache.get("road_scene", {})
+        if scene is not None:
+            background.service_cache.put("road_scene", {}, scene)
+            for accurate in (False, True):
+                params = _road_order_params(accurate)
+                order = self.service_cache.get("road_order", params)
+                if order is not None:
+                    background.service_cache.put("road_order", params, order)
+        if self._surface_cache is not None:
+            background._surface_cache = self._surface_cache.snapshot()
+            background._surface_fingerprint = self._surface_fingerprint or self.preview_id
         return background
 
     def navigation(self) -> dict:
@@ -149,12 +168,28 @@ class DocumentSession:
             "road_scene", params or {},
             lambda: build_road_scene(self.document))
 
+    def clear_road_cache(self):
+        self._pending_road_geometry = None
+        self.service_cache.invalidate("road_order")
+        self.service_cache.invalidate("road_scene")
+
     def road_order(self, *, accurate: bool = True) -> Any:
         """在预览和 PNG 之间共享特定模式的道路等级和边界。"""
-        from ..preview_road_order import VERSION, build_road_order
-        return self.service_cache.get_or_compute(
-            "road_order", {"version": VERSION, "accurate": accurate},
-            lambda: build_road_order(self.road_scene(), accurate=accurate))
+        from ..preview_road_order import build_road_order, prepare_road_geometry
+
+        @measured("roads.build_order")
+        def compute():
+            scene = self.road_scene()
+            # Qt 几何仅从基础预览移交给同一会话的精确阶段，不传入后台或瓦片进程。
+            geometry, self._pending_road_geometry = self._pending_road_geometry, None
+            if geometry is None or geometry.scene is not scene:
+                geometry = prepare_road_geometry(scene)
+            order = build_road_order(scene, accurate=accurate, geometry=geometry)
+            if not accurate and self.service_cache.get("road_order", _road_order_params(True)) is None:
+                self._pending_road_geometry = geometry
+            return order
+
+        return self.service_cache.get_or_compute("road_order", _road_order_params(accurate), compute)
 
     def water_geometry(self, params: dict[str, Any] | None = None) -> Any:
         """返回文档原生的缓存水域轮廓几何。"""
@@ -183,7 +218,8 @@ class DocumentSession:
             self._surface_cache = SurfaceCache()
         # 缓存只属于当前文档。独立编译器跨文档复用时仍需内容指纹。
         return SurfaceCompiler(self._surface_cache).compile(
-            self.document, options, fingerprint=self.preview_id, keep_occupancy=False)
+            self.document, options, fingerprint=self._surface_fingerprint or self.preview_id,
+            keep_occupancy=False)
 
     def facility_catalog(self, *, legacy: bool = False) -> Any:
         from ..services.poi.facility import build_facility_groups
@@ -268,6 +304,7 @@ class DocumentSession:
 
     def release(self) -> None:
         """清除所有缓存的派生结果。"""
+        self._pending_road_geometry = None
         self.service_cache.invalidate()
         if self._surface_cache is not None:
             self._surface_cache.clear()
@@ -275,6 +312,7 @@ class DocumentSession:
     def __getstate__(self) -> dict[str, Any]:
         """从分块工作进程载荷中排除进程局部表面缓存及其锁，避免无效且昂贵的序列化。"""
         state = dict(self.__dict__)
+        state["_pending_road_geometry"] = None
         state["_surface_cache"] = None
         return state
 
