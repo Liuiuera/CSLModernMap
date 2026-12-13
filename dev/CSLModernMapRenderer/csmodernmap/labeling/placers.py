@@ -192,7 +192,9 @@ class LegacyBaseTextPlacer:
         from .road_paths import text_path
         pixel_points = [self.ctx.transform(point.x, point.z) for point in chain.points]
         result: list[PlacedLabel] = []
-        for middle, strips, box in text_path(pixel_points, text_width, spacing, stroke, height, padding=padding):
+        straight = metrics is None and self.ctx.shared.get("artwork_capture") is None
+        for middle, strips, box in text_path(pixel_points, text_width, spacing, stroke, height,
+                                            padding=padding, straight=straight):
             x, y, angle = middle
             if box[0] < 0 or box[1] < 0 or box[2] > self.ctx.image.width or box[3] > self.ctx.image.height:
                 continue

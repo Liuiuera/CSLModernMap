@@ -14,8 +14,58 @@ from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
 from ..fonts import load_pillow_font, resolve_text_font
 from ..cmm.model import RenderJob
 from ..labeling import LabelPipeline, visibility_overrides
+from ..labeling.road_paths import STRAIGHT_RATIO, StraightRun
 from ..style import hex_to_rgba
 from .base import Layer, RenderContext
+
+
+def _straight_transform(strips, th):
+    """返回弦中点、对应的文字 u 和弦的单位向量，或回退到逐条带采样。"""
+    ratio = STRAIGHT_RATIO
+    eps = 1e-8
+    if (len(strips) < 3 or not math.isfinite(th) or th <= 0
+            or not math.isfinite(ratio) or ratio < 0):
+        return None
+    x0, y0, _, offset0, span0 = strips[0]
+    x1, y1, _, offset1, span1 = strips[-1]
+    u0, u1 = offset0 + span0/2, offset1 + span1/2
+    arc = u1 - u0
+    dx, dy = x1 - x0, y1 - y0
+    chord = math.hypot(dx, dy)
+    if not (math.isfinite(chord) and math.isfinite(arc) and chord > eps and arc > eps):
+        return None
+    # 不拉伸文字去补偿弧弦差。即使文字较高，也拒绝明显转弯或折返。
+    # 按当前渲染像素限制条带中心到弦的垂距，最多允许接近 1 px。
+    limit = min(th * ratio, 1.0)
+    if not -eps <= arc - chord <= (eps if ratio == 0 else min(limit, 0.02 * arc)):
+        return None
+    c, s = dx / chord, dy / chord
+    min_cos = math.cos(math.radians(15))
+    last_projection = -math.inf
+    expected = offset0
+    for x, y, angle, offset, span in strips:
+        if (not all(map(math.isfinite, (x, y, angle, offset, span)))
+                or span <= 0 or abs(offset - expected) > eps):
+            return None
+        expected = offset + span
+        px, py = x - x0, y - y0
+        projection = px*c + py*s
+        distance = abs(py*c - px*s)
+        if not projection > last_projection:
+            return None
+        last_projection = projection
+        a = math.radians(angle)
+        ca, sa = math.cos(a), math.sin(a)
+        if ca*c + sa*s < min_cos:
+            return None
+        if ratio == 0:
+            if (distance > eps or abs(projection - (offset + span/2 - u0)) > eps
+                    or abs(ca*s - sa*c) > eps):
+                return None
+        elif not distance < limit:
+            return None
+    # 末条带可能只有一个像素宽，不能假定 u 中点等于整段文字宽度的一半。
+    return x0 + dx/2, y0 + dy/2, u0 + arc/2, c, s
 
 
 def _text_image(font, text, bbox, stroke, fill, stroke_fill, pad, blur):
@@ -246,18 +296,27 @@ class LabelLayer(Layer):
             patch.close()
             return
         yy, xx = np.mgrid[top:bottom, left:right].astype(float)
-        best = np.full(xx.shape, np.inf)
-        u = np.zeros(xx.shape)
-        v = np.zeros(xx.shape)
-        # 逆向采样保留已经排版的文字和字距；单张栅格可避免旋转条带之间的接缝。
-        for x, y, angle, offset, span in strips:
+        transform = strips if isinstance(strips, StraightRun) else None
+        if transform is None and capture is None:
+            transform = _straight_transform(strips, th)
+        if transform is not None:
+            x, y, u_mid, c, s = transform
             dx, dy = xx-x, yy-y
-            distance = dx*dx+dy*dy
-            chosen = distance < best
-            a = np.radians(angle)
-            u[chosen] = offset+span/2 + dx[chosen]*np.cos(a)+dy[chosen]*np.sin(a)
-            v[chosen] = th/2 - dx[chosen]*np.sin(a)+dy[chosen]*np.cos(a)
-            best[chosen] = distance[chosen]
+            u = u_mid + dx*c + dy*s
+            v = th/2 - dx*s + dy*c
+        else:
+            best = np.full(xx.shape, np.inf)
+            u = np.zeros(xx.shape)
+            v = np.zeros(xx.shape)
+            # 逆向采样保留已经排版的文字和字距；单张栅格可避免旋转条带之间的接缝。
+            for x, y, angle, offset, span in strips:
+                dx, dy = xx-x, yy-y
+                distance = dx*dx+dy*dy
+                chosen = distance < best
+                a = np.radians(angle)
+                u[chosen] = offset+span/2 + dx[chosen]*np.cos(a)+dy[chosen]*np.sin(a)
+                v[chosen] = th/2 - dx[chosen]*np.sin(a)+dy[chosen]*np.cos(a)
+                best[chosen] = distance[chosen]
         u += pad
         v += pad
         tw, th = run.size
