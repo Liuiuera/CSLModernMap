@@ -96,9 +96,7 @@ class ReadRecovery:
         result = []
         kind = COLLECTION_KINDS[name]
         for index, raw in enumerate(values):
-            object_id = raw.get("id") if isinstance(raw, dict) else None
-            location = f"{name}[{index}]"
-            with self.record(kind, object_id, location):
+            try:
                 _record_shape(kind, raw)
                 growth_error = _growth_field_error(raw) if kind in {"network", "building"} else None
                 if growth_error:
@@ -109,8 +107,11 @@ class ReadRecovery:
                 result.append(item)
                 if growth_error:
                     self.issues.append(MapIssue("info", "READ_GROWTH_UNKNOWN",
-                        f"{location} (id={object_id!r}): {growth_error}; construction order unknown",
+                        f"{name}[{index}] (id={raw.get('id')!r}): {growth_error}; construction order unknown",
                         [ObjectRef(kind, item.id)]))
+            except (ValueError, TypeError, OverflowError) as error:
+                object_id = raw.get("id") if isinstance(raw, dict) else None
+                self.skip(kind, object_id, f"{name}[{index}]", str(error))
         return result
 
     def finish(self, document):

@@ -11,7 +11,7 @@ import json
 import zlib
 from dataclasses import dataclass, field, fields, is_dataclass
 from enum import Enum
-from functools import cached_property
+from functools import cache, cached_property
 from math import isfinite
 from pathlib import Path
 from typing import Any, Mapping, Sequence
@@ -187,14 +187,20 @@ def _read_document_text(path: Path) -> str:
     return path.read_text(encoding="utf-8")
 
 
+@cache
+def _enum_lookup(enum_type: type[Enum]) -> dict[str, Enum]:
+    """名称和值折叠大小写后若有冲突，保留枚举顺序中的首个匹配项。"""
+    lookup: dict[str, Enum] = {}
+    for member in enum_type:
+        lookup.setdefault(member.value.casefold(), member)
+        lookup.setdefault(member.name.casefold(), member)
+    return lookup
+
+
 def _enum_value(enum_type: type[Enum], raw: Any, default: Enum) -> Enum:
     if isinstance(raw, enum_type):
         return raw
-    text = str(raw or "")
-    for member in enum_type:
-        if text.casefold() in (member.value.casefold(), member.name.casefold()):
-            return member
-    return default
+    return _enum_lookup(enum_type).get(str(raw or "").casefold(), default)
 
 
 def _q3(value: Any) -> float:
@@ -251,18 +257,25 @@ class _Serializable:
         return _dataclass_dict(self)
 
 
+def _is_vector_mapping(value: Any) -> bool:
+    # CS1 导出数组，CS2 导出对象。仅其他输入需要通用 Mapping 判定。
+    if type(value) is list:
+        return False
+    return type(value) is dict or isinstance(value, Mapping)
+
+
 @dataclass(frozen=True)
 class Vec2(_Serializable):
     x: float
     z: float
 
-    def __post_init__(self) -> None:
-        object.__setattr__(self, "x", _q3(self.x))
-        object.__setattr__(self, "z", _q3(self.z))
+    def __init__(self, x: float, z: float) -> None:
+        object.__setattr__(self, "x", _q3(x))
+        object.__setattr__(self, "z", _q3(z))
 
     @classmethod
     def from_dict(cls, value: Mapping[str, Any] | Sequence[Any]) -> "Vec2":
-        if isinstance(value, Mapping):
+        if _is_vector_mapping(value):
             return cls(value.get("x", 0), value.get("z", value.get("y", 0)))
         if not isinstance(value, (list, tuple)) or len(value) < 2:
             raise ValueError("expected a 2D coordinate")
@@ -275,17 +288,17 @@ class Vec3(_Serializable):
     y: float
     z: float
 
-    def __post_init__(self) -> None:
-        object.__setattr__(self, "x", _q3(self.x))
-        object.__setattr__(self, "y", _q3(self.y))
-        object.__setattr__(self, "z", _q3(self.z))
+    def __init__(self, x: float, y: float, z: float) -> None:
+        object.__setattr__(self, "x", _q3(x))
+        object.__setattr__(self, "y", _q3(y))
+        object.__setattr__(self, "z", _q3(z))
 
     def as_2d(self) -> Vec2:
         return Vec2(self.x, self.z)
 
     @classmethod
     def from_dict(cls, value: Mapping[str, Any] | Sequence[Any]) -> "Vec3":
-        if isinstance(value, Mapping):
+        if _is_vector_mapping(value):
             return cls(value.get("x", 0), value.get("y", 0), value.get("z", 0))
         if not isinstance(value, (list, tuple)) or len(value) < 3:
             raise ValueError("expected a 3D coordinate")
@@ -1590,7 +1603,8 @@ class Forest(_Serializable):
     @classmethod
     def from_dict(cls, value: Mapping[str, Any] | None) -> "Forest":
         value = value or {}
-        return cls(data=list(value.get("data", [])))
+        data = value.get("data", [])
+        return cls(data=data if type(data) is list else list(data))
 
 
 @dataclass
