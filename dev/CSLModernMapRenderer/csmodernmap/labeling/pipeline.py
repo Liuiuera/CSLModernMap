@@ -45,10 +45,6 @@ def _count_by_kind(labels: Iterable[Label]) -> dict[str, int]:
     return dict(Counter(label.type for label in labels))
 
 
-def _style_for(label: Label, style: Any, job: RenderJob) -> dict | None:
-    return resolve_with_override(label.style_ref, style, job.style_override)
-
-
 class LabelPipeline:
     """提供带显式登记表和诊断输出的可复用标注流程。"""
 
@@ -71,6 +67,8 @@ class LabelPipeline:
                                                    float(job.canvas.get("zoom", 1.0)))
         level = int(getattr(detail_policy, "abstract_level", 0))
         policy_source = _policy_source(job.detail_mode)
+        render_scale = float(job.derive_params.get("render_scale", job.canvas.get("zoom", 1.0)))
+        styles = {}
         filtered: list[FilteredLabel] = []
         dropped = Counter()
         issues: list[MapIssue] = []
@@ -98,7 +96,10 @@ class LabelPipeline:
             if not label.detail_min <= level <= label.detail_max:
                 dropped["detail_level"] += 1
                 continue
-            resolved = _style_for(label, style, job)
+            ref = label.style_ref
+            if ref not in styles:
+                styles[ref] = resolve_with_override(ref, style, job.style_override)
+            resolved = styles[ref]
             if resolved is None:
                 dropped["missing_style"] += 1
                 issues.append(MapIssue(
@@ -111,8 +112,6 @@ class LabelPipeline:
                 if resolved.get("enabled", True) is False:
                     dropped["style_disabled"] += 1
                     continue
-                render_scale = float(job.derive_params.get(
-                    "render_scale", job.canvas.get("zoom", 1.0)))
                 if render_scale < float(resolved.get("min_zoom", 0.0) or 0.0):
                     dropped["style_min_zoom"] += 1
                     continue
@@ -127,33 +126,25 @@ class LabelPipeline:
     def place(self, labels: Iterable[FilteredLabel], *, job: RenderJob,
               context: Any = None, mapdata: Any = None,
               measure_text: Callable | None = None) -> tuple[list[PlacedLabel], dict]:
-        items = list(labels)
         space = PlaceSpace()
         placements: list[PlacedLabel] = []
         dropped: Counter = Counter()
-        base = [item for item in items if item.label.collision_group == "base_text"]
-        rest = [item for item in items if item.label.collision_group != "base_text"]
-        if base:
-            if context is not None and mapdata is not None and measure_text is not None:
-                placer = LegacyBaseTextPlacer(context, mapdata, measure_text)
-                placements.extend(placer.place_all(base, space))
-                dropped.update(placer.dropped_by_reason)
+        base, rest = [], []
+        for item in labels:
+            (base if item.label.collision_group == "base_text" else rest).append(item)
+        if base and context is not None and mapdata is not None and measure_text is not None:
+            placer = LegacyBaseTextPlacer(context, mapdata, measure_text)
+            placements.extend(placer.place_all(base, space))
+            dropped.update(placer.dropped_by_reason)
+        else:
+            rest = base + rest
+        anchor = AnchorPlacer()
+        for item in rest:
+            placed = anchor.place(item.label, space, style=item.style, context=context)
+            if placed is not None:
+                placements.append(placed)
             else:
-                placer = AnchorPlacer()
-                for item in base:
-                    placed = placer.place(item.label, space, style=item.style, context=context)
-                    if placed is not None:
-                        placements.append(placed)
-                    else:
-                        dropped["no_placement_strategy"] += 1
-        if rest:
-            placer = AnchorPlacer()
-            for item in rest:
-                placed = placer.place(item.label, space, style=item.style, context=context)
-                if placed is not None:
-                    placements.append(placed)
-                else:
-                    dropped["no_placement_strategy"] += 1
+                dropped["no_placement_strategy"] += 1
         return placements, dict(dropped)
 
     @staticmethod
@@ -186,11 +177,11 @@ class LabelPipeline:
         placed_by_kind = _count_by_kind(item.label for item in placed)
         kind_summary = {
             kind: {
-                "collected": int(collected_by_kind.get(kind, 0)),
-                "filtered": int(filtered_by_kind.get(kind, 0)),
-                "placed": int(placed_by_kind.get(kind, 0)),
+                "collected": collected_by_kind[kind],
+                "filtered": filtered_by_kind.get(kind, 0),
+                "placed": placed_by_kind.get(kind, 0),
             }
-            for kind in sorted(set(collected_by_kind) | set(filtered_by_kind) | set(placed_by_kind))
+            for kind in sorted(collected_by_kind)
         }
         dropped_by_reason = dict(Counter(filter_dropped) + Counter(placement_dropped))
         summary = {

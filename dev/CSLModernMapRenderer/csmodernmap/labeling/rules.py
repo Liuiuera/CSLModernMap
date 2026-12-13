@@ -49,21 +49,6 @@ def _policy_source(detail_mode: Any) -> str:
     return "auto" if raw == "auto" else "manual"
 
 
-def _merge_style(base: Any, override: Mapping[str, Any] | None) -> Any:
-    """深度合并作业样式覆盖，不修改原主题。"""
-    if not override:
-        return base
-    if not isinstance(base, Mapping):
-        return copy.deepcopy(override)
-    result = copy.deepcopy(dict(base))
-    for key, value in override.items():
-        if isinstance(result.get(key), Mapping) and isinstance(value, Mapping):
-            result[key] = _merge_style(result[key], value)
-        else:
-            result[key] = copy.deepcopy(value)
-    return result
-
-
 class RuleTable:
     """保存经校验且可序列化的模式规则表，供筛选阶段使用。"""
 
@@ -184,7 +169,7 @@ class RuleTable:
                 return RuleDecision("OFF", "invalid_override", matched=False,
                                     legacy_source=str(item.get("legacy_source", "")))
             value = requested
-            reason = "override" if requested != _norm(item.get("value", "AUTO")) else "rule"
+            reason = "override" if requested != table_value else "rule"
         else:
             reason = "rule"
         return RuleDecision(
