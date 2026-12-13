@@ -2,7 +2,7 @@
 from copy import deepcopy
 
 from ..map_extent import document_city_bounds
-from ..preview_scene import preview_theme, preview_source_signatures
+from ..preview_scene import preview_theme, prepare_source_signatures
 from ..terrain import terrain_ui_state
 from ..transit import TYPE_REGISTRY
 
@@ -48,15 +48,28 @@ def style(backend, style_data=None, *, profiles=None, visibility=None):
     return data
 
 
-def source_options(backend, style_data=None, *, transit_options=None, bounds=None):
+def display_options(backend, data):
+    return {
+        "terrain": terrain_ui_state(data.get("terrain", {})),
+        "road_names": backend.road_names,
+        "district_names": backend.district_names,
+        "road_player_names": backend.road_player_names,
+    }
+
+
+def source_options(backend, style_data=None, *, transit_options=None, bounds=None, current=None):
     live_map = transit_options is None and backend._preview_map_transport
     if transit_options is None:
-        transit_options = backend.map_transit_options() if live_map else backend.transit_options()
+        if current is None:
+            current = backend.current_style_data()
+        transit_options = backend.map_transit_options(style=current) if live_map else backend.transit_options(style=current)
+    if style_data is None:
+        style_data = current if current is not None else backend.current_style_data()
     kinds = list(TYPE_REGISTRY) if live_map else deepcopy(transit_options.get("types"))
     lines = deepcopy(transit_options.get("line_ids"))
-    bundle = getattr(backend, "_preview_bundle", None)
+    bundle = backend._preview_bundle
     has_satellite = backend.layer_visibility.get("satellite")
-    if not has_satellite and bundle is not None and getattr(backend, "_preview_bundle_session", None) is backend.session:
+    if not has_satellite and bundle is not None and backend._preview_bundle_session is backend.session:
         has_satellite = bundle.manifest["sources"].get("satellite")
     if not bounds:
         bounds = backend.world_rect() if backend.preview_outside_terrain else document_city_bounds(backend.document)
@@ -70,34 +83,20 @@ def source_options(backend, style_data=None, *, transit_options=None, bounds=Non
         "transit_view_types": kinds,
         "transit_view_line_ids": deepcopy(lines),
         "transit_color_mode": transit_options["line_color_mode"],
-        "terrain": backend.terrain if style_data is None else terrain_ui_state(style_data.get("terrain", {})),
-        "poi_mapping_revision": getattr(backend, "_poi_mapping_revision", 0),
+        **display_options(backend, style_data),
         "poi_hidden_categories": sorted(backend.poi_hidden_categories),
-        "show_decorative_pois": backend.show_decorative_pois,
-        "poi_player_names": bool(backend.poi_player_names),
-        "poi_important_names": bool(backend.poi_important_names),
-        "road_names": bool(backend.road_names),
-        "district_names": bool(backend.district_names),
-        "poi_building_names": bool(backend.poi_names),
-        "poi_transit_names": bool(backend.transport_names),
-        "road_player_names": bool(backend.road_player_names),
-        "road_asset_names": False,
         "station_merge_enabled": bool(transit_options["merge_enabled"]),
         "station_merge_range": float(transit_options["merge_range"]),
-        "facility_poi_overrides": deepcopy(backend.facility_poi_overrides),
-        "facility_hierarchy_enabled": bool(backend.facility_hierarchy_enabled),
-        "facility_child_min_zoom": float(backend.facility_child_min_zoom),
         "district_ids": None if backend.district_ids is None else sorted(backend.district_ids),
         "park_ids": None if backend.park_ids is None else sorted(backend.park_ids),
     }
 
 
-def needs_rebuild(backend, style_data=None):
-    if backend.session is None:
-        return False
-    previous = getattr(backend, "_preview_bundle", None)
-    if previous is None or getattr(backend, "_preview_bundle_session", None) is not backend.session:
-        return True
-    signatures = preview_source_signatures(backend._preview_style(style_data),
-                                           backend._preview_source_options(style_data))
-    return previous.manifest.get("sourceSignatures") != signatures
+def prepare(backend, style_data=None):
+    """一次取出当前设置，供重建决策、场景编译和即时回复共用。"""
+    current = backend.current_style_data()
+    data = current if style_data is None else style_data
+    style = backend._preview_style(data)
+    options = backend._preview_source_options(data, current=current)
+    prepare_source_signatures(style, options)
+    return style, options

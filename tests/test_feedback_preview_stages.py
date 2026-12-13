@@ -325,3 +325,85 @@ def test_catalog_feedback_preserves_lines_and_honors_cancellation():
     with pytest.raises(Cancelled):
         _build_transit_line_catalog(session, progress=lambda *args: events.append(args), check_cancel=cancel)
     assert events[-1][0] == 50
+
+
+def test_incremental_export_reuses_roads_and_buildings(monkeypatch, tmp_path):
+    """Changing the file used to read a frozen mapping doesn't change its identity."""
+    session = DocumentSession(facility_document())
+    style = load_style(str(resource_dir("styles") / "modern.yaml"))
+    style = {**style.data, "_poi_mapping_override": str(tmp_path / "original.json")}
+    original = PreviewSceneCompiler.compile_full(session, style, 1)
+    background = session.for_background_render()
+    monkeypatch.setattr(background, "road_scene", lambda: pytest.fail("rebuilt unchanged road scene"))
+    try:
+        frozen = {**style, "_poi_mapping_override": str(tmp_path / "frozen.json")}
+        updated = PreviewSceneCompiler.compile_full(background, frozen, 2, previous=original,
+            options={"district_ids": []})
+        try:
+            revisions = updated.manifest["sourceRevisions"]
+            assert revisions["districts"] == 2
+            for key in ("roads", "buildings", "pois", "transitViewPois"):
+                assert revisions[key] == 1
+            assert updated.scene_id != original.scene_id
+        finally:
+            updated.close()
+    finally:
+        original.close()
+
+
+def test_scene_files_serve_without_prescanning_content(monkeypatch, tmp_path):
+    import hashlib
+    from http.client import HTTPConnection
+
+    (tmp_path / "index.html").write_text("test")
+    server = PreviewSceneServer(tmp_path)
+    root = tmp_path / "bundle"
+    root.mkdir()
+    (root / "manifest.json").write_text("{}")
+    (root / "roads.geojson").write_bytes(b"roads")
+    server.replace_bundle(PreviewSceneBundle(root, "same", 1, {}))
+    server.start()
+    conn = HTTPConnection(*server._server.server_address)
+    monkeypatch.setattr(hashlib, "file_digest", lambda *_: pytest.fail("read the scene twice"))
+    try:
+        path = f"/{server.token}/scene/bundle/"
+        conn.request("GET", path + "manifest.json")
+        manifest = conn.getresponse()
+        assert manifest.read() == b"{}"
+        assert manifest.getheader("Cache-Control") == "no-store"
+        conn.request("GET", path + "roads.geojson")
+        roads = conn.getresponse()
+        assert roads.read() == b"roads"
+        conn.request("GET", path + "roads.geojson", headers={"If-None-Match": roads.getheader("ETag")})
+        assert conn.getresponse().status == 304
+    finally:
+        conn.close()
+        server.close()
+
+
+def test_html_clip_uses_original_images_without_mutating_bundle(monkeypatch, tmp_path):
+    from copy import deepcopy
+    from PIL import Image
+    from csmodernmap import web_export_v2
+    from csmodernmap.export_clip import clip_scene_payload
+
+    manifest = {
+        "world": {"bounds": [0, 0, 111195, 111195]},
+        "layers": {"satellite": True},
+        "sources": {"satellite": "satellite.png", "terrain": "terrain.png"},
+        "satelliteCorners": [[-1, 1], [0, 1], [0, 0], [-1, 0]],
+        "terrainCorners": [[-1, 1], [0, 1], [0, .9], [-1, .9]],
+        "surfaceFields": {"builtArea": {"worldBounds": [0, 0, 111195, 111195], "url": "distance.png"}},
+    }
+    original = deepcopy(manifest)
+    bundle = PreviewSceneBundle(tmp_path, "scene", 1, manifest)
+    for name in ("terrain.png", "satellite.png", "distance.png"):
+        Image.new("RGB", (6, 6), (129, 5, 8)).save(tmp_path / name)
+    bounds = [0, 0, 55597.5, 55597.5]
+    payload = web_export_v2.payload_from_preview_bundle(bundle)
+    expected = clip_scene_payload(payload, bounds)
+    monkeypatch.setattr(web_export_v2, "_data_uri", lambda path: pytest.fail(f"encoded original {path}"))
+    actual = web_export_v2.payload_from_preview_bundle(bundle, region=bounds)
+    assert actual == expected
+    assert manifest == original
+    assert payload["manifest"]["world"] == original["world"]

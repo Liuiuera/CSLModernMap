@@ -47,8 +47,6 @@ def _load_ui_style(ui: dict, stem: str) -> Style:
         style = load_style(str(style_path))
     style.data["_poi_mapping_override"] = ui.get("poi_mapping_override", "")
     _attach_poi_runtime_state(style, ui)
-    from .pixel_sizes import validate
-    validate(style.data)
     return style
 
 
@@ -374,8 +372,7 @@ def write_growth_gif(job, target, *, session, progress, check_cancel):
 
             def quantize(image):
                 check_cancel()
-                with image.convert("RGB") as rgb:
-                    return rgb.quantize(palette=palette, dither=Image.Dither.NONE)
+                return image.quantize(palette=palette, dither=Image.Dither.NONE)
 
             frames.append(quantize(initial))
             last = quantize(final)

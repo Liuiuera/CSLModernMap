@@ -58,9 +58,10 @@ public sealed partial class MainWindow
         {
             if (selectingTheme)
             {
-                await _engine.RequestAsync("setTheme", new { theme = "satellite" });
-                await RefreshLivePreviewAsync();
-                await RefreshSnapshotAsync();
+                var selected = await _engine.RequestAsync("setTheme", new { theme = "satellite" });
+                if (!Current()) return;
+                await ApplySnapshotAsync(selected.GetProperty("snapshot"));
+                if (Current()) await RefreshLivePreviewAsync();
             }
             return;
         }
@@ -74,7 +75,7 @@ public sealed partial class MainWindow
             documentEpoch = epoch, maxTextureSize, rememberSatelliteSettings = true,
         });
         if (!Current()) return;
-        await RefreshSnapshotAsync();
+        await ApplySnapshotAsync(result.GetProperty("snapshot"));
         if (!Current()) return;
         SendSatelliteLayerVisibility(result.GetProperty("mapLayers"));
         await RefreshLivePreviewAsync();

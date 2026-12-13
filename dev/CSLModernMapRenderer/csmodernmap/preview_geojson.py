@@ -12,7 +12,7 @@ from .city_growth import GrowthIndex
 from .cmm.model import NetworkKind
 from .path_model import chaikin
 from .performance import perf_span, measured, current_recorder
-from .preview_road_order import build_road_order, flat_piece_key, pixel_road_geometry
+from .preview_road_order import build_road_order, flat_piece_key, display_road_regions
 from .road_hierarchy import RoadLevel
 from .traffic import DIRECTION_BACKWARD, DIRECTION_FORWARD
 from .zone_geometry import district_grid_mask, grid_rings
@@ -316,7 +316,7 @@ def _road_navigation_anchor(points):
 @measured("preview.roads.order_features")
 def _ordered_road_features(scene, order=None, *, footprint_factors, growth=None):
     order = build_road_order(scene) if order is None else order
-    display = pixel_road_geometry(scene, order, footprint_factors)[0]
+    display = display_road_regions(scene, order, footprint_factors)
     flat_pieces = sorted((piece for pieces in order.pieces.values() for piece in pieces
                           if piece.flat_group is not None), key=flat_piece_key)
     flat_order = {(piece.road.id, piece.index): index for index, piece in enumerate(flat_pieces)}

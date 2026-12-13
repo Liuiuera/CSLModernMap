@@ -35,6 +35,17 @@ export function slice(points: XYZ[], lengths: number[], from: number, to: number
   return reverse ? result.reverse() : result;
 }
 
+// 已加载的路网在一次导航会话中固定。驾车、公共交通和新场景各自持有独立边数组。
+const edgeIndexes = new WeakMap<Edge[], ReadonlyMap<string, Edge>>();
+export function edgesById(edges: Edge[]): ReadonlyMap<string, Edge> {
+  const existing = edgeIndexes.get(edges);
+  if (existing) return existing;
+  const index = new Map<string, Edge>();
+  for (const edge of edges) index.set(edge.id, edge);
+  edgeIndexes.set(edges, index);
+  return index;
+}
+
 export function traversalPoints(data: Pick<NavigationPackage, 'geometries'>, edge: Edge,
                                 part: RouteResult['traversals'][number]): XYZ[] {
   const points = data.geometries[edge.geometryRef];

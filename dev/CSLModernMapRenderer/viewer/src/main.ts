@@ -2082,7 +2082,8 @@ async function loadScene(provider: ResourceProvider, requestedRevision: number,
       if (!current()) return;
       try {
         applyContextStyling(); applyRenderStack();
-        previewControls.rebuild(sourceData, true); updateQuickLayers();
+        if (!replay || replay.stage === 100) previewControls.rebuild(sourceData, true);
+        updateQuickLayers();
         updateRoadWarning(); scheduleLabels();
         if (preserveArtwork && artworkView.active) artworkView.refreshBase();
       } catch (error) { warn(error); }
@@ -2324,7 +2325,7 @@ function seekGrowth(stage: number, event: string | null = 'growthPresented') {
   }
   for (const key of growthSources) {
     const track = tracks.get(key)!;
-    const data = stage === 100 ? present[key] : {type: 'FeatureCollection', features: track.at(stage)};
+    const data = stage === 100 ? present[key] : track.collectionAt(stage);
     if (growthGeometry.some(id => id === key)) {
       for (const [id, [first, end]] of track.groups) {
         const visible = first <= stage && stage < end;
@@ -2347,7 +2348,7 @@ function seekGrowth(stage: number, event: string | null = 'growthPresented') {
   setFeatureHighlight('search-selection', null);
   if (stage === 100) previewControls.rebuild(sourceData, true);
   else previewControls.deferSearch(() => ({roads: sourceData.roads, buildings: sourceData.buildings,
-    pois: sourceData.pois, labels: sourceData.labels, railway: sourceData.railway}));
+    pois: sourceData.pois}));
   labelLayoutKey = ''; scheduleLabels();
   if (event) growthPainted(job, stage, event);
 }

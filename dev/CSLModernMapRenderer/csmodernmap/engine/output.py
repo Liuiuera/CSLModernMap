@@ -197,7 +197,7 @@ class Output:
         job = backend.build_png_export_job(
             target, region, output,
             poi_profile=frozen_profile, poi_visibility_snapshot=visibility, poi_profile_target=poi_target,
-            full_city_default=region is None, include_satellite=stage == 100)
+            full_city_default=region is None, include_satellite=stage == 100 and output_format != "HTML")
         job.update(output_profile=output, poi_visibility_snapshot=visibility,
                    profile_target=target, poi_profile_target=poi_target)
         if output_format == "HTML":

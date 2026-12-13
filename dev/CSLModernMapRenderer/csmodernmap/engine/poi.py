@@ -21,7 +21,6 @@ def mapping_saved(backend):
     from ..services.poi.catalog import clear_catalog_cache
     from ..services.poi.mapping_registry import clear_cache as clear_mapping_cache
 
-    backend._poi_mapping_revision = getattr(backend, "_poi_mapping_revision", 0) + 1
     clear_mapping_cache()
     clear_cache()
     clear_catalog_cache()

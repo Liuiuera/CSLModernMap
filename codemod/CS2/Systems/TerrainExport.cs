@@ -338,7 +338,7 @@ namespace CSLModernMap.Systems
                 output.WriteByte((byte)(adler >> 16));
                 output.WriteByte((byte)(adler >> 8));
                 output.WriteByte((byte)adler);
-                return Convert.ToBase64String(output.ToArray());
+                return Convert.ToBase64String(output.GetBuffer(), 0, (int)output.Length);
             }
         }
 

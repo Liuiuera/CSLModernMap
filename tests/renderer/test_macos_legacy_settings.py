@@ -135,7 +135,7 @@ def test_text_icon_contract_keeps_legacy_fields_without_opt_in(tmp_path, monkeyp
 
 
 def test_split_map_display_retains_name_preferences_for_preview_and_png(tmp_path, monkeypatch):
-    from csmodernmap.gui_render_worker import _load_ui_style
+    from csmodernmap.gui_render_worker import _build_normal_renderer
     from csmodernmap.winui_engine import EngineServer, LoopScheduler
 
     monkeypatch.setenv("CSLMM_SPLIT_MAP_SYMBOLS", "1")
@@ -153,9 +153,10 @@ def test_split_map_display_retains_name_preferences_for_preview_and_png(tmp_path
         assert not backend.map_layer_visibility()["poi"]
         assert backend.preview_theme(map_symbols=False)["poiVisibility"] == saved
 
-        job = backend._build_job(2048, preview=False)
+        job = backend._build_job(2048)
         backend._attach_poi_render_config(job, "normal_png")
-        cfg = _load_ui_style(job["ui"], job["style"]).data["poi_icons"]
+        renderer = _build_normal_renderer(job["ui"], job["style"], job["layers"], job["size"], "normal")
+        cfg = renderer.style.data["poi_icons"]
         assert cfg["text_only"] is True
         assert cfg["visibility_snapshot"] == saved
 
@@ -166,5 +167,48 @@ def test_split_map_display_retains_name_preferences_for_preview_and_png(tmp_path
         assert not any(icons_only["names"].values()) and not icons_only["textOnly"]
         assert backend.poi_visibility_snapshot() == saved
     finally:
+        backend.close()
+        server._preview_files.cleanup()
+
+
+def test_macos_sidebar_resets_only_requested_fields_with_current_revision(tmp_path):
+    from csmodernmap.winui_engine import EngineServer, LoopScheduler
+
+    backend = GuirBackend(LoopScheduler(), settings_dir=tmp_path)
+    server = EngineServer(io.StringIO(), io.StringIO(), backend)
+    try:
+        state = server.dispatch("getSnapshot", {})
+        initial = state["fields"]
+        server.dispatch("resetFields", {"documentEpoch": 0, "settingsRevision": state["themeRevision"],
+                        "keys": ["label.stroke_width.stop", "label.stroke_color.stop", "watermark.position",
+                                 "watermark.text", "watermark.opacity", "transport.stations", "road.names"]})
+        assert server.themes.revision() == state["themeRevision"]
+        server.dispatch("setField", {"key": "road.names", "value": not initial["road.names"]})
+        server.dispatch("setField", {"key": "road.tunnel", "value": not initial["road.tunnel"]})
+        server.dispatch("setField", {"key": "label.color.road", "value": "#010203"})
+        state = server.dispatch("getSnapshot", {})
+        request = {"documentEpoch": state["documentEpoch"], "settingsRevision": state["themeRevision"],
+                   "keys": ["road.names", "road.tunnel"]}
+        with pytest.raises(RuntimeError):
+            server.dispatch("resetFields", {**request, "documentEpoch": -1})
+        server.dispatch("resetFields", request)
+        after = server.dispatch("getSnapshot", {})
+        assert after["fields"]["road.names"] == initial["road.names"]
+        assert after["fields"]["road.tunnel"] == initial["road.tunnel"]
+        assert after["fields"]["label.color.road"] == "#010203"
+        with pytest.raises(RuntimeError):
+            server.dispatch("resetFields", {**request, "keys": ["label.color.road"]})
+        server.dispatch("resetFields", {**request, "settingsRevision": after["themeRevision"],
+                                        "keys": ["label.color.road", "label.size.road"]})
+        assert backend.field_value("label.color.road") == initial["label.color.road"]
+        for key, value in (("transport.stations", False), ("watermark.position", "br"), ("watermark.opacity", 70)):
+            server.dispatch("setField", {"key": key, "value": value})
+            assert backend.field_value(key) == value
+        server.dispatch("resetFields", {**request, "settingsRevision": server.themes.revision(),
+                                        "keys": ["transport.stations", "watermark.position", "watermark.opacity"]})
+        for key in ("transport.stations", "watermark.position", "watermark.opacity"):
+            assert backend.field_value(key) == initial[key]
+    finally:
+        server.samples.close()
         backend.close()
         server._preview_files.cleanup()

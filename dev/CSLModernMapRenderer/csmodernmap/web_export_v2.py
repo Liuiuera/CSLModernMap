@@ -104,34 +104,22 @@ def build_scene_payload(session, style: Any, options: dict[str, Any],
         session, style, revision,
         visibility=dict(visibility or {}), options=compile_options)
     try:
-        payload = _payload_from_bundle(bundle, progress, include_navigation=options.get("navigation_enabled", True))
-        raw_region = options.get("region")
-        if raw_region is not None:
-            try:
-                region = tuple(float(value) for value in raw_region)
-            except (TypeError, ValueError):
-                region = None
-            if region is not None and len(region) == 4:
-                payload["manifest"]["initialRegion"] = list(region)
-                # 同步旧版集成直接读取的清单镜像字段。
-                payload["initialRegion"] = list(region)
+        payload = _payload_from_bundle(bundle, progress, include_navigation=options.get("navigation_enabled", True),
+                                       region=options.get("region"))
         rotation = _output_rotation(options.get("rotation"))
-        payload["manifest"]["rotation"] = rotation
-        # 扁平镜像同上：老集成直接从顶层读字段。
-        payload["rotation"] = rotation
-        if raw_region is not None:
-            from .export_clip import clip_scene_payload
-            payload = clip_scene_payload(payload, raw_region)
+        payload["manifest"]["rotation"] = payload["rotation"] = rotation
         return payload
     finally:
         bundle.close()
 
 
-def _payload_from_bundle(bundle, progress=None, *, include_navigation=True, visibility=None) -> dict:
+def _payload_from_bundle(bundle, progress=None, *, include_navigation=True, visibility=None, region=None) -> dict:
     """把 bundle 目录内容读入内存并构造成内嵌 payload。"""
     effective_layers = {**bundle.manifest.get("layers", {}), **(visibility or {})}
     sources: dict[str, Any] = {}
     images: dict[str, str] = {}
+    # 在裁剪前只记录原始文件。裁掉的图无需读取，其余图只编码最终输出。
+    rasters: dict[str, Path] = {}
     fonts: dict[str, str] = {}
     poi_atlas_index: dict[str, Any] = {}
     source_files = {url.split("?")[0] for url in bundle.manifest.get("sources", {}).values()}
@@ -146,7 +134,7 @@ def _payload_from_bundle(bundle, progress=None, *, include_navigation=True, visi
         if name.endswith(".png"):
             if name == "satellite.png" and not effective_layers.get("satellite", False):
                 continue
-            images[name] = _data_uri(path)
+            rasters[name] = path
         elif name.startswith("label-font-") and name.endswith((".ttf", ".otf")):
             fonts[name] = "data:font/" + path.suffix[1:] + ";base64," + base64.b64encode(
                 path.read_bytes()).decode("ascii")
@@ -184,8 +172,17 @@ def _payload_from_bundle(bundle, progress=None, *, include_navigation=True, visi
         "sources": sources, "images": images, "fonts": fonts,
         "poiAtlasIndex": poi_atlas_index,
     }
-    # 预览器读取稳定的清单封装；平铺镜像字段保留旧版 Python 接口兼容。
-    return {"manifest": manifest, **manifest, "embedded": embedded}
+    payload = {"manifest": manifest, "embedded": embedded}
+    if region is not None:
+        from .export_clip import clip_export_payload
+        manifest["sources"] = dict(manifest["sources"])
+        if "surfaceFields" in manifest:
+            manifest["surfaceFields"] = {key: dict(field) for key, field in manifest["surfaceFields"].items()}
+        clip_export_payload(payload, region, rasters, lambda path: path)
+    images.update((name, _data_uri(path)) for name, path in rasters.items())
+    # Python 调用方仍可直接读取平铺清单。
+    payload.update(manifest)
+    return payload
 
 
 def payload_from_preview_bundle(bundle, *, theme: dict[str, Any] | None = None,
@@ -193,30 +190,17 @@ def payload_from_preview_bundle(bundle, *, theme: dict[str, Any] | None = None,
                                 region=None, rotation: Any = None, view: dict | None = None,
                                 navigation_enabled=True, html_quality="standard") -> dict:
     """将已发布的中央预览打包为单文件 HTML；几何资源复用原包，实时主题和旋转写入清单副本。"""
-    payload = _payload_from_bundle(bundle, include_navigation=navigation_enabled, visibility=visibility)
-    manifest = dict(payload["manifest"])
+    payload = _payload_from_bundle(bundle, include_navigation=navigation_enabled, visibility=visibility, region=region)
+    manifest = payload["manifest"]
     from .output_profiles import validate_html_quality
     manifest["htmlQuality"] = validate_html_quality(html_quality)
     if theme is not None:
         manifest["theme"] = theme
-    if visibility is not None:
-        manifest["layers"] = {
-            **dict(manifest.get("layers") or {}), **dict(visibility),
-        }
-    if region is not None:
-        values = tuple(float(value) for value in region)
-        if len(values) != 4:
-            raise ValueError("region must contain four coordinates")
-        manifest["initialRegion"] = list(values)
     manifest["rotation"] = _output_rotation(rotation)
     if view is not None:
         manifest["view"] = copy.deepcopy(view)
-    payload["manifest"] = manifest
     # 保持旧版集成读取的平铺镜像与标准清单一致。
     payload.update(manifest)
-    if region is not None:
-        from .export_clip import clip_scene_payload
-        payload = clip_scene_payload(payload, region)
     return payload
 
 

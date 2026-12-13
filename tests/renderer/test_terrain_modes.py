@@ -53,7 +53,7 @@ def test_editor_mode_drives_ribbon_preview_png_and_saved_theme(tmp_path, monkeyp
         assert backend.field_value("terrain.mode") == mode
 
         ui = backend._capture_ui_state()
-        renderer = gui_render_worker._build_normal_renderer(ui, identity, ["terrain"], 128, False, "normal")
+        renderer = gui_render_worker._build_normal_renderer(ui, identity, ["terrain"], 128, "normal")
         assert renderer.style.data["terrain"]["hillshade"] == cfg["hillshade"]
         assert renderer.style.data["terrain"]["elevation_mode"] == cfg["elevation_mode"]
         document = theme_editor_document()

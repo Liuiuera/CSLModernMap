@@ -151,3 +151,22 @@ def test_road_tram_casing_splits_without_breaking_core(game):
     assert chains == [(points, False, None), (points[:2], False, 'highway'), (points[1:4], False, 'branch')]
     segments[0].platform = True
     assert (points[:2], True, 'highway') in RailwayLayer()._build_chains(document)['tram']
+
+
+def test_draft_validates_pixel_sizes_once_without_building_editor_fields(monkeypatch):
+    from csmodernmap import pixel_sizes, theme_metadata
+    from csmodernmap.engine.themes import validate_theme_draft
+    from csmodernmap.style import Style
+
+    data = load_style(str(resource_dir('styles') / 'modern.yaml')).data
+    calls = []
+
+    def check(theme):
+        calls.append(theme)
+        validate(theme)
+
+    monkeypatch.setattr(pixel_sizes, 'validate', check)
+    monkeypatch.setattr(theme_metadata, 'describe_theme', lambda *_: pytest.fail('built editor fields'))
+    draft = validate_theme_draft(data)
+    pixel_sizes.resolve(Style(draft).data, 2)
+    assert calls == [draft]

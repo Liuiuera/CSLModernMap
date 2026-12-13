@@ -6,6 +6,7 @@ import pytest
 from PIL import Image, ImageDraw
 
 from csmodernmap.layers.base import RenderContext
+from csmodernmap.preview_road_order import build_road_order
 from csmodernmap.layers.label_layer import LabelLayer
 from csmodernmap.layers.road_layer import RoadLayer
 from csmodernmap.style import hex_to_rgba
@@ -40,9 +41,12 @@ class ColoredRoads(RoadLayer):
 
 def draw_roads(image, scene, opacity=None):
     ctx = context(image, {"roads": {} if opacity is None else {"opacity": opacity}})
-    ctx.shared["road_scene"] = scene
+    layer = ColoredRoads()
+    layer.prepare(SimpleNamespace(_prepare_style=ctx.style, _prepare_detail_policy=ctx.detail_policy,
+                                  road_scene=lambda: scene,
+                                  road_order=lambda **kw: build_road_order(scene, **kw)), None)
     original_draw = ctx.draw
-    ColoredRoads().render(ctx, None)
+    layer.render(ctx, None)
     assert ctx.image is image and ctx.draw is original_draw
     # Subsequent layers still draw into the original canvas.
     ctx.draw.point((0, 0), fill="white")
@@ -91,7 +95,8 @@ def test_roads_on_transparent_canvas_keep_straight_color_and_layer_alpha():
 @pytest.mark.parametrize("opacity", [-.1, 1.1, float("nan"), float("inf"), "invalid", None])
 def test_invalid_road_opacity_reports_field(opacity):
     with pytest.raises(ValueError, match="roads.opacity"):
-        ColoredRoads().render(context(background(), {"roads": {"opacity": opacity}}), None)
+        ctx = context(background(), {"roads": {"opacity": opacity}})
+        ColoredRoads().prepare(SimpleNamespace(_prepare_style=ctx.style), None)
 
 
 @pytest.mark.parametrize("color,expected", [("#abc", (170, 187, 204, 255)),

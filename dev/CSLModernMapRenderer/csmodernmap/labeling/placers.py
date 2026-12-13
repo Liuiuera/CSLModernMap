@@ -9,7 +9,7 @@ import math
 from collections import defaultdict
 from typing import Any, Callable, Iterable
 
-from ..road_hierarchy import classify_segment, visible_at_abstract_level
+from ..road_hierarchy import visible_at_abstract_level
 from .model import FilteredLabel, Label, LabelKind, PlacedLabel
 
 
@@ -92,17 +92,6 @@ def _resolve_size(value, raster_scale: float) -> float:
     return float(value) * raster_scale
 
 
-def _segment(mapdata: Any, segment_id: int) -> Any | None:
-    try:
-        value = mapdata.segment(segment_id)
-    except (AttributeError, KeyError):
-        value = None
-    if value is not None:
-        return value
-    return next((item for item in getattr(mapdata, "segments", ()) or ()
-                 if item.id == segment_id), None)
-
-
 class AnchorPlacer:
     """为协议和预览候选对象提供确定性放置策略。"""
 
@@ -123,7 +112,9 @@ class LegacyBaseTextPlacer:
     def __init__(self, context: Any, mapdata: Any,
                  measure_text: Callable[[str, float, str | None], float]):
         self.ctx = context
-        self.mapdata = mapdata
+        self.abstract_level = context.detail_policy.abstract_level
+        self.has_highways = self.abstract_level > 2 and any(
+            value.highway for value in mapdata.segment_types.values())
         self.measure_text = measure_text
         self.dropped_by_reason: dict[str, int] = defaultdict(int)
 
@@ -173,26 +164,11 @@ class LegacyBaseTextPlacer:
         space.add_point("base_text", *point)
         return PlacedLabel(item.label, point[0], point[1], style=self._style(item))
 
-    def _road_level(self, segment: Any, segment_type: Any) -> str:
-        return classify_segment(segment, segment_type).value
-
     def _place_road(self, item: FilteredLabel, space: PlaceSpace) -> list[PlacedLabel]:
         label = item.label
-        segment = _segment(self.mapdata, label.ref_id)
-        if segment is None:
-            self.dropped_by_reason["missing_reference"] += 1
-            return []
-        segment_types = getattr(self.mapdata, "segment_types", {}) or {}
-        segment_type = (segment_types.get(getattr(segment, "name", ""))
-                        or segment_types.get(getattr(segment, "icls", "")))
-        if segment_type is None:
-            self.dropped_by_reason["missing_reference"] += 1
-            return []
-        level = self._road_level(segment, segment_type)
-        has_highways = any(bool(getattr(value, "highway", False))
-                           for value in segment_types.values())
-        abstract_level = int(getattr(self.ctx.detail_policy, "abstract_level", 0))
-        if not visible_at_abstract_level(level, abstract_level, has_highways=has_highways):
+        chain = self.ctx.shared["street_chains"][label.ref_id]
+        level = chain.level
+        if not visible_at_abstract_level(level, self.abstract_level, has_highways=self.has_highways):
             self.dropped_by_reason["road_hierarchy"] += 1
             return []
 
@@ -205,18 +181,15 @@ class LegacyBaseTextPlacer:
         scale_step = float(labels_cfg('labels.road_repeat', 400)) * aa
         repeat_ratio = float(labels_cfg('labels.road_repeat_ratio', 3))
         padding_px = labels_cfg('labels.padding', 4) * aa
-        text_width = self.measure_text(label.text, size, cfg.get("font")) + 2 * round(stroke)
-        height, padding = size*1.5, 4
-        metrics = getattr(self.ctx, 'shared', {}).get('base_text_metrics')
+        metrics = self.ctx.shared.get('base_text_metrics')
         if metrics is not None:
             text_width, height = metrics(label.text, size, cfg, stroke)
             padding = padding_px + math.ceil(12*float(cfg.get('stroke_blur', 0)))/4
+        else:
+            text_width = self.measure_text(label.text, size, cfg.get("font")) + 2 * round(stroke)
+            height, padding = size*1.5, 4
         spacing = max(scale_step, text_width * repeat_ratio)
-        from .road_paths import street_chains, text_path
-        if not hasattr(self, "_street_chains"):
-            self._street_chains = (self.ctx.shared["growth_street_chains"] if "growth_street_chains" in self.ctx.shared
-                                   else {chain.id: chain for chain in street_chains(self.mapdata)})
-        chain = self._street_chains[label.ref_id]
+        from .road_paths import text_path
         pixel_points = [self.ctx.transform(point.x, point.z) for point in chain.points]
         result: list[PlacedLabel] = []
         for middle, strips, box in text_path(pixel_points, text_width, spacing, stroke, height, padding=padding):

@@ -24,12 +24,13 @@ def range_from_legacy(value) -> tuple[int, str]:
     return 1, "center"
 
 
-def regions(document):
-    if document is None:
-        return (), ()
-    parks = (zone for zone in getattr(document, "park_zones", ())
-             if str(zone.type_label or "").strip().lower() not in {"", "none", "0"})
-    return visible_administrative_districts(document), parks
+def districts(document):
+    return visible_administrative_districts(document) if document is not None else ()
+
+
+def parks(document):
+    return (zone for zone in getattr(document, "park_zones", ())
+            if str(zone.type_label or "").strip().lower() not in {"", "none", "0"})
 
 
 def region_renderable(item):
@@ -51,9 +52,8 @@ def region_catalog(document):
                            "available": region_renderable(item)})
         return sorted(result, key=lambda row: (row["name"].casefold(), row["id"]))
 
-    districts, parks = regions(document)
-    district_rows = rows(districts, tr("ui.guir_backend.region_catalog.4f56683e73"))
-    park_rows = rows(parks, tr("ui.guir_backend.region_catalog.06f15683dd"))
+    district_rows = rows(districts(document), tr("ui.guir_backend.region_catalog.4f56683e73"))
+    park_rows = rows(parks(document), tr("ui.guir_backend.region_catalog.06f15683dd"))
     return {"districts": district_rows, "parks": park_rows,
             "district_available": any(row["available"] for row in district_rows),
             "park_available": any(row["available"] for row in park_rows)}
@@ -61,16 +61,15 @@ def region_catalog(document):
 
 def reset_region_selection(backend):
     backend.facility_poi_overrides = {}
-    districts, parks = regions(backend.document)
-    backend.district_ids = {item.id for item in districts}
-    backend.park_ids = {item.id for item in parks}
+    backend.district_ids = {item.id for item in districts(backend.document)}
+    backend.park_ids = {item.id for item in parks(backend.document)}
 
 
 def set_region_selection(backend, group, ids):
     if group not in ("districts", "parks"):
         return False
-    valid = {row["id"] for row in backend.region_catalog()[group]}
-    selected = valid.intersection(map(int, ids))
+    items = districts if group == "districts" else parks
+    selected = set(ids).intersection(item.id for item in items(backend.document))
     if group == "districts":
         backend.district_ids = selected
     else:
@@ -219,19 +218,15 @@ class Selection:
         if grid is None:
             return result
         limit = grid.limit(world)
-        selection = backend.tile_range_selection()
-        resolved, _, policy = backend.resolved_range()
-        if resolved is None and policy:
-            resolved = busiest(backend.document, world, policy["side_m"])
+        style = backend.current_style_data()
         previews = {}
         for key, area in (("city", city), ("world", world)):
             if key == "world" and city == world:
                 previews[key] = previews["city"]
                 continue
             path = self.folder / f"range-{uuid.uuid4().hex}.png"
-            build_map_overview(backend.document, area, backend.current_style_data()).save(path)
+            build_map_overview(backend.document, area, style).save(path)
             previews[key] = path.as_uri()
-        return {**result, "grid": grid.grid, "game": grid.game, "tileMeters": grid.tile_m,
-                "limit": limit, "presets": [n for n in grid.presets if n <= limit],
-                "hasOutside": backend.has_outside_terrain(), "selection": selection, "previews": previews,
-                "resolvedBounds": resolved or world, "legacy": selection is None and backend.range_n > 1}
+        return {**result, "game": grid.game, "limit": limit,
+                "presets": [n for n in grid.presets if n <= limit],
+                "hasOutside": backend.has_outside_terrain(), "previews": previews}

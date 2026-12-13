@@ -163,20 +163,44 @@ def test_font_candidates_reused_only_within_render(monkeypatch, tmp_path):
     assert len(calls) == 2
 
 
-def test_poi_mapping_cache_follows_content_not_temporary_filename(city_job, monkeypatch):
+def test_bundled_poi_mapping_is_read_once(monkeypatch):
+    from csmodernmap.services.poi import direct_mapping
+    reads = []
+    read = direct_mapping._read
+
+    def track(path, *args):
+        reads.append(path)
+        return read(path, *args)
+
+    direct_mapping.clear_cache()
+    monkeypatch.setattr(direct_mapping, "_read", track)
+    path = direct_mapping.bundled_path()
+    snapshot = direct_mapping.load_mapping_snapshot(path)
+    assert snapshot is direct_mapping.load_mapping_snapshot(defaults=True)
+    assert reads == [path]
+
+
+def test_poi_mapping_cache_follows_content_not_temporary_filename(city_job, monkeypatch, tmp_path):
+    from csmodernmap.services.poi.direct_mapping import save_mapping
     _, _, _, session = city_job
-    mapping = {'entry': {'display': True}}
+    entry = {"game": "cs1", "id": "test", "display": True, "icons": {"cn_icons": ""}}
+    mapping = {"cs1::test": entry}
+    paths = [tmp_path / "first.json", tmp_path / "second.json"]
+    for path in paths:
+        save_mapping(mapping, path)
     calls = []
-    monkeypatch.setattr('csmodernmap.services.poi.direct_mapping.load_mapping', lambda path: deepcopy(mapping))
-    def produce(*a, **k):
-        calls.append(k['override_path'])
-        return deepcopy(mapping)
-    monkeypatch.setattr('csmodernmap.services.poi.service.produce', produce)
-    first = session.poi_catalog(override_path='first.json')
-    assert session.poi_catalog(override_path='second.json') is first
-    mapping['entry']['display'] = False
-    changed = session.poi_catalog(override_path='second.json')
-    assert changed != first and calls == ['first.json', 'second.json']
+
+    def produce(*args, direct, **kwargs):
+        calls.append(direct["cs1::test"]["display"])
+        return direct
+
+    monkeypatch.setattr("csmodernmap.services.poi.service.produce", produce)
+    first = session.poi_catalog(override_path=paths[0])
+    assert session.poi_catalog(override_path=paths[1]) is first
+    entry["display"] = False
+    save_mapping(mapping, paths[1])
+    changed = session.poi_catalog(override_path=paths[1])
+    assert changed != first and calls == [True, False]
 
 
 def test_transit_session_reuse_preserves_selection_and_station_identity(transit_job):

@@ -4,7 +4,7 @@ import {timelineRow, walkingIcon} from '../transit-timeline';
 import {lineCapsule} from '../transit-line-label';
 import {WALK_SECONDS_PER_METER} from './journey-timing';
 import {waitSeconds} from './line-timing';
-import {traversalPoints} from './geometry';
+import {edgesById, traversalPoints} from './geometry';
 import type {Endpoint, NavigationPackage, RouteResult, TransitCandidate, TransitLeg, XYZ} from './types';
 
 type TransitData = NonNullable<NavigationPackage['transit']>;
@@ -165,7 +165,7 @@ export function renderTransitItinerary(result: RouteResult, data: TransitData,
     select.addEventListener('click', () => {
       steps.querySelectorAll('button.navigation-segment').forEach(button =>
         button.setAttribute('aria-pressed', String(button === select)));
-      const edges = new Map(data.edges.map(edge => [edge.id, edge]));
+      const edges = edgesById(data.edges);
       const points = result.traversals.slice(leg.traversalStart, leg.traversalEnd)
         .flatMap(part => traversalPoints(data, edges.get(part.edgeId)!, part));
       selectLeg(index, points);

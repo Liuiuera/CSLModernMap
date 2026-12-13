@@ -3,6 +3,7 @@ from pathlib import Path
 from threading import Event
 from uuid import uuid4
 
+from . import preview_inputs
 from ..i18n import tr
 from ..task_error import error_payload
 from ..ui_contracts import ContextMode, ExportRequest
@@ -74,15 +75,12 @@ class Preview:
             backend._preview_map_transport = bool(params["map"])
         if not backend.has_document:
             return {"started": False}
-        if params.get("force") or backend.preview_needs_rebuild():
-            return {**self.compile(params), "theme": backend.preview_theme()}
-        # 撤回设置后，已发布场景可能已经匹配，但后台仍在构建撤回前的版本。
-        bundle = getattr(backend, "_preview_bundle", None)
-        pending = getattr(backend, "_preview_compile_signatures", None)
-        if bundle is not None and pending is not None and pending != bundle.manifest.get("sourceSignatures"):
-            backend.invalidate_preview_compile()
-            backend._preview_compile_signatures = None
-        return {"started": False, "theme": backend.preview_theme()}
+        if not backend.preview_enabled or backend.session is None:
+            return {"started": False, "theme": backend.preview_theme()}
+        style, options = preview_inputs.prepare(backend)
+        started = backend.compile_preview_scene(self.callbacks(), force=params.get("force", False),
+                                                _refresh=(style, options))
+        return {"started": started, "theme": backend._preview_theme(style, options, None)}
 
     def presented(self, params):
         backend = self.backend

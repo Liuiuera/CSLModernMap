@@ -3,7 +3,6 @@ from __future__ import annotations
 
 from collections import defaultdict
 from contextlib import contextmanager
-from math import isfinite
 
 from .model import MapIssue, NetworkSegment, ObjectRef, _growth_field_error
 
@@ -16,11 +15,6 @@ COLLECTION_KINDS = {
     "facility_groups": "facility_group", "labels": "label", "water_bodies": "water_body",
 }
 _STRING_IDS = {"station", "poi", "facility_group"}
-_POINT_FIELDS = {
-    "node": ("pos",), "procedural_object": ("pos",), "stop": ("position",),
-    "station": ("position",), "poi": ("anchor",), "facility_group": ("anchor",),
-    "district": ("position",), "label": ("position",),
-}
 _GEOMETRY_FIELDS = {
     "network": ("geometry", "footprint"), "building": ("footprint",),
     "district": ("boundary", "grid_points"), "facility_group": ("boundary",),
@@ -32,28 +26,11 @@ _CHILD_FIELDS = {"issue": (("refs", "ref"),), "station": (("facilities", "facili
                  "route": (("legs", "leg"),)}
 
 
-def _point(value, dimensions):
-    if isinstance(value, dict):
-        components = [value.get(key, 0) for key in (("x", "z") if dimensions == 2 else ("x", "y", "z"))]
-    elif isinstance(value, list) and len(value) >= dimensions:
-        components = value[:dimensions]
-    else:
-        raise ValueError(f"expected a {dimensions}D coordinate")
-    if not all(isfinite(float(component)) for component in components):
-        raise ValueError("coordinates must be finite")
-
-
 def _record_shape(kind, value):
     if not isinstance(value, dict):
         raise ValueError("record must be an object")
-    for key in _POINT_FIELDS.get(kind, ()):
-        if key not in value or value[key] is None:
-            continue
-        if kind == "label" and key == "position":
-            if not isinstance(value[key], (dict, str)):
-                raise ValueError("label position must be an object or anchor kind")
-        else:
-            _point(value[key], 2 if kind == "district" and key == "position" else 3)
+    if kind == "label" and value.get("position") is not None and not isinstance(value["position"], (dict, str)):
+        raise ValueError("label position must be an object or anchor kind")
     for key in _GEOMETRY_FIELDS.get(kind, ()):
         if key not in value or value[key] is None:
             continue
@@ -62,8 +39,6 @@ def _record_shape(kind, value):
             points = points.get("points", [])
         if not isinstance(points, list):
             raise ValueError(f"{key} must contain an array of coordinates")
-        for point in points:
-            _point(point, 3 if key == "geometry" else 2)
     for key in _OBJECT_FIELDS.get(kind, ()):
         if key in value and value[key] is None and key in {"primary_ref", "ref"}:
             raise ValueError(f"{key} must be an object")

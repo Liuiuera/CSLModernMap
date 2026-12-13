@@ -171,7 +171,9 @@ def test_shared_text_resource_keeps_font_and_missing_character_results():
 
 def test_bold_run_uses_an_actual_bold_font_face():
     regular, normal_asset = text_primitive('regular', '字体 AV', (30, 50), size=20, font_name='Microsoft YaHei')
-    bold, bold_asset = text_primitive('bold', '字体 AV', (30, 50), size=20, font_name='msyhbd.ttc', bold=True)
+    # Linux 的测试字体目录提供 Noto CJK，显式指定与常规体配对的粗体。
+    bold_face = 'NotoSansCJK-Bold.ttc' if regular['textRun']['fontFile'] == 'NotoSansCJK-Regular.ttc' else 'msyhbd.ttc'
+    bold, bold_asset = text_primitive('bold', '字体 AV', (30, 50), size=20, font_name=bold_face, bold=True)
     assert regular['textRun']['fontWeight'] == 400
     assert bold['textRun']['fontWeight'] == 700
     assert normal_asset['id'] != bold_asset['id']
@@ -189,3 +191,34 @@ def test_page_clips_images_without_repositioning_or_allocating_their_full_outsid
     assert image.getpixel((0, 0))[:3] == (255, 0, 0)
     assert image.getpixel((80, 80))[:3] == (255, 255, 255)
     assert work.to_dict()['objects'][0]['bbox'] == [-1e8, -1e8, 64, 64]
+
+
+@pytest.mark.parametrize('side, count', [(48, 1), (96, 2)])
+def test_draft_encodes_only_distinct_resolutions(monkeypatch, side, count):
+    from csmodernmap import artwork_capture
+    calls = []
+    def record(image, **kwargs):
+        calls.append(image.size)
+        return image_resource(image, **kwargs)
+
+    monkeypatch.setattr(artwork_capture, "image_resource", record)
+    capture = artwork_capture.ArtworkCapture(draft=True)
+    with Image.new('RGBA', (side, side), 'red') as image:
+        capture.image('watermark', image, (0, 0, 48, 48))
+    assert len(calls) == count
+    assert next(iter(capture.export_resources.values()))['width'] == side
+    assert next(iter(capture.resources.values()))['width'] == 48
+
+
+def test_accepting_internal_artwork_does_not_decode_the_payload(monkeypatch):
+    import json
+    from unittest.mock import Mock
+    loads = Mock(wraps=json.loads)
+    monkeypatch.setattr(json, 'loads', loads)
+    state = ArtworkState(1)
+    state.request()
+    snapshot = sample()
+    assert state.accept(snapshot)
+    assert snapshot.identity == (1, 1)
+    assert not any(args[0] == snapshot._encoded for args, _ in loads.call_args_list)
+    assert ArtworkSnapshot.from_dict(snapshot.to_dict()).identity == snapshot.identity

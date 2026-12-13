@@ -3,6 +3,7 @@
 修改对应语言的 PO 目录后，运行 tools/renderer/compile_locales.py 编译；JSON 目录仅供审查。新文本在译文获批前回退到中文目录。"""
 from __future__ import annotations
 
+from functools import cache
 import gettext
 import json
 import os
@@ -72,6 +73,7 @@ def tr_or(key: str, fallback: str, **fmt) -> str:
     return fallback if text == key else text
 
 
+@cache
 def catalog_keys() -> frozenset[str]:
     _load()
     return frozenset().union(*_keys_by_lang.values())

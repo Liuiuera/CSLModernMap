@@ -9,7 +9,6 @@ using System.Text.RegularExpressions;
 using ColossalFramework;
 using ColossalFramework.Math;
 using CSLModernMap.Export;
-using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using ProceduralObjects;
 using ProceduralObjects.Classes;
@@ -180,11 +179,10 @@ namespace CSLModernMap.Exporter
                     tExp.SharedTimestamp = sharedTs;
                     tExp.SimulationPausedOverride = simulationPaused;
                     string err;
-                    bool paused;
-                    string json = tExp.ExportToJson(out err, out paused);
-                    if (!string.IsNullOrEmpty(json))
+                    var traffic = tExp.BuildSnapshot(out err);
+                    if (traffic != null)
                     {
-                        xml.TrafficSnapshotJson = json;
+                        xml.Traffic = TrafficNs.JsonHelper.ToObject(traffic);
                     }
                     else if (!string.IsNullOrEmpty(err))
                     {
@@ -590,20 +588,6 @@ namespace CSLModernMap.Exporter
             }
         }
 
-        /// <summary>
-        /// 区划网格导出：采样游戏区划归属网格，输出各区划的格点列表。
-        ///
-        /// 背景：CSLMapView 原版只导出区划名称定位点（m_nameLocation），
-        /// XML 中没有区划边界，Python 端无法绘制行政区划边界。
-        /// 本方法通过游戏官方 API DistrictManager.SampleDistrict 逐格采样
-        /// 世界坐标，输出 "cell=96;x,z,id;x,z,id;..." 文本，Python 端据此
-        /// 重建每个区划的边界多边形。
-        ///
-        /// 说明：网格分辨率取 m_districtGrid.Length 的开方（游戏内部区划
-        /// 网格边长），采样点为每格中心世界坐标；值为 0 的格子（无区划）
-        /// 跳过。单次导出约 n² 次采样调用，游戏暂停时执行，耗时可忽略。
-        /// </summary>
-
         // 注意：通用网格导出的回调**不能用 System.Func<,>/Action<>**——
         // 它们是 .NET 4.0 API（在 .NET 4 里位于 mscorlib 4.0.0.0），而 CS1 运行在
         // .NET 3.5（mscorlib 2.0.0.0，Func<>/Action<> 在 System.Core.dll）。
@@ -612,30 +596,27 @@ namespace CSLModernMap.Exporter
         // 一律改用自定义委托（.NET 3.5 完全支持 delegate）。
         private delegate byte ZoneSampler(Vector3 pos);
         private delegate bool ZonePredicate(byte id);
-        private delegate void ZoneSetter(string value);
 
         private void ExportDistrictGrid(MapSnapshot xml, DistrictManager districtManager)
         {
-            ExportZoneGrid(
+            xml.DistrictSamples = ExportZoneGrid(
                 xml, "district",
                 districtManager.m_districtGrid,
                 pos => districtManager.SampleDistrict(pos),
-                id => IsCreatedDistrict(districtManager, id),
-                s => xml.DistrictGrid = s);
+                id => IsCreatedDistrict(districtManager, id));
         }
 
         /// <summary>
-        /// 功能区网格导出：采样游戏公园区/产业区归属网格（同 DistrictGrid 思路，
-        /// 用 DistrictManager.SamplePark），输出 <ParkGrid> 供 Python 端绘制功能区边界。
+        /// 功能区网格导出：采样游戏公园区/产业区归属网格（同行政区采样，
+        /// 用 DistrictManager.SamplePark），供 Python 端绘制功能区边界。
         /// </summary>
         private void ExportParkGrid(MapSnapshot xml, DistrictManager districtManager)
         {
-            ExportZoneGrid(
+            xml.ParkSamples = ExportZoneGrid(
                 xml, "park",
                 xml.MapTileGrid != null && xml.MapTileGrid.IsHundredTiles ? districtManager.m_parkGrid : districtManager.m_districtGrid,
                 pos => districtManager.SamplePark(pos),
-                id => IsCreatedPark(districtManager, id),
-                s => xml.ParkGrid = s);
+                id => IsCreatedPark(districtManager, id));
         }
 
         /// <summary>
@@ -646,11 +627,9 @@ namespace CSLModernMap.Exporter
         /// 网格分辨率，格点归属一律用 sampler 回调（官方 API）采样，避免类型差异。
         /// sampler：世界坐标 → 区划/公园 id。
         /// isValid：id 是否为有效（已创建）实体。
-        /// setter：把生成的 "cell=..;x,z,id;..." 文本写入 XML 字段。
         /// </summary>
-        private void ExportZoneGrid(MapSnapshot xml, string context, Array grid,
-            ZoneSampler sampler, ZonePredicate isValid,
-            ZoneSetter setter)
+        private ZoneGrid ExportZoneGrid(MapSnapshot xml, string context, Array grid,
+            ZoneSampler sampler, ZonePredicate isValid)
         {
             try
             {
@@ -668,40 +647,37 @@ namespace CSLModernMap.Exporter
                 if (xml.MapTileGrid.IsHundredTiles && n != 1000)
                     throw new InvalidDataException("HundredTiles expected a 1000x1000 " + context + " grid, got " + n + "x" + n);
                 float cell = xml.MapTileGrid.WorldSize / n;
-                StringBuilder sb = new StringBuilder();
-                sb.Append("cell=").Append(cell.ToString("F1", CultureInfo.InvariantCulture)).Append(';');
-                int count = 0;
+                var samples = new ZoneGrid(GridCoordinate(cell));
+                var worldX = new float[n];
+                var gridX = new double[n];
+                for (int col = 0; col < n; col++)
+                {
+                    worldX[col] = xml.MapTileGrid.OriginX + (col + 0.5f) * cell;
+                    gridX[col] = GridCoordinate(worldX[col]);
+                }
                 for (int row = 0; row < n; row++)
                 {
                     float z = xml.MapTileGrid.OriginZ + (row + 0.5f) * cell;
+                    double gridZ = GridCoordinate(z);
                     for (int col = 0; col < n; col++)
                     {
-                        float x = xml.MapTileGrid.OriginX + (col + 0.5f) * cell;
-                        byte zoneId = sampler(new Vector3(x, 0f, z));
-                        if (!isValid(zoneId))
-                        {
-                            continue;
-                        }
-                        if (count > 0)
-                        {
-                            sb.Append(';');
-                        }
-                        // 坐标保留 1 位小数：F0 取整会把 19.2m 格线四舍五入成
-                        // 整数（19/20 交替），渲染端按 cell 除法栅格化时每 5 格
-                        // 出现像素重叠/空隙，掩膜碎成格点（"行政区图格点状"）。
-                        sb.Append(x.ToString("F1", CultureInfo.InvariantCulture)).Append(',')
-                          .Append(z.ToString("F1", CultureInfo.InvariantCulture)).Append(',')
-                          .Append(zoneId.ToString(CultureInfo.InvariantCulture));
-                        count++;
+                        byte zoneId = sampler(new Vector3(worldX[col], 0f, z));
+                        if (isValid(zoneId)) samples.Add(zoneId, gridX[col], gridZ);
                     }
                 }
-                setter(count > 0 ? sb.ToString() : null);
+                return samples.Points.Count == 0 ? null : samples;
             }
             catch (Exception error)
             {
                 xml.Problems.Add(context + " grid omitted: " + error.GetType().Name + ": " + error.Message);
-                setter(null);
+                return null;
             }
+        }
+
+        // 保留各版本 Mono 的 F1 舍入，19.2 米格距按轴各量化一次。
+        private static double GridCoordinate(float value)
+        {
+            return double.Parse(value.ToString("F1", CultureInfo.InvariantCulture), CultureInfo.InvariantCulture);
         }
 
         /// <summary>

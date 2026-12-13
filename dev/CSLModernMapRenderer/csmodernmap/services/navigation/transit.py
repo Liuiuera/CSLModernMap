@@ -88,8 +88,6 @@ def _trim_ride(points, start, end):
 def _station_objects(document, stops, nodes):
     buildings = {b.id: b for b in document.buildings}
     owners, members, outlines, footprint_owners = {}, {}, [], []
-    if not document.routes:
-        return {}
     facility_ids = {b.id for b in buildings.values() if str(b.role) == "TRANSIT_STATION"}
     facility_ids.update(s.station_group["entity_id"] for s in stops.values() if s.station_group)
     for building in buildings.values():
@@ -138,16 +136,17 @@ def compile_transit(document, roads):
     from ...transit import type_def
 
     nodes, geometries, edges = {}, {}, []
-    view = MapDocumentView(document)
-    source_stops = (tuple(replace(stop, _identity_space="cs2-stop") for stop in document.stops)
-                    if document.metadata.origin.game.casefold() == "cs2" else document.stops)
-    stops = {str(s.id): s for s in resolve_stop_names(view, source_stops)}
-    lines = {line.id: line for line in document.transit_lines}
-    networks = {segment.id: segment for segment in document.networks}
-    road_shapes = [LineString([(p[0], p[2]) for p in road["points"]]) for road in roads]
-    tree = STRtree(road_shapes)
+    game = document.metadata.origin.game.casefold()
+    cs1 = game == "cs1"
+    used_stops = {str(s) for route in document.routes for s in route.stop_ids}
+    if used_stops:
+        view = MapDocumentView(document)
+        source_stops = (tuple(replace(stop, _identity_space="cs2-stop") for stop in document.stops)
+                        if game == "cs2" else document.stops)
+        stops = {str(s.id): s for s in resolve_stop_names(view, source_stops)}
+        road_shapes = [LineString([(p[0], p[2]) for p in road["points"]]) for road in roads]
+        tree = STRtree(road_shapes)
     anchors = [[(0.0, road["fromNode"]), (1.0, road["toNode"])] for road in roads]
-    path_cache = {}
 
     def add(ref, start, end, points, *, name="", mode="WALK", reverse=False, **facts):
         nodes[start], nodes[end] = points[0], points[-1]
@@ -161,7 +160,6 @@ def compile_transit(document, roads):
         if reverse:
             edges.append(dict(base, id=ref+":b", fromNode=end, toNode=start, reverse=True))
 
-    used_stops = {str(s) for route in document.routes for s in route.stop_ids}
     for ident in sorted(used_stops):
         stop = stops.get(ident)
         if stop is None:
@@ -203,8 +201,14 @@ def compile_transit(document, roads):
             add(f"walk:{road['id']}:{index}", start, end, _slice(road["points"], a, b),
                 name=road["name"], reverse=True, roadMode=road["mode"])
 
-    station_objects = _station_objects(document, stops, nodes)
-    for owner, obj in station_objects.items():
+    result = {"nodes": nodes, "geometries": geometries, "edges": edges, "stationObjects": {},
+              "costModel": {"id": "transit-roads-v3", "timeModel": deepcopy(TIME_MODEL), "preferences": {
+                  key: dict(value) for key, value in TRANSIT_PREFERENCES.items()}}}
+    if not used_stops:
+        return result
+
+    result["stationObjects"] = _station_objects(document, stops, nodes)
+    for owner, obj in result["stationObjects"].items():
         platforms = obj["platforms"]
         center = [sum(nodes["stop:"+s][i] for s in platforms) / len(platforms) for i in range(3)]
         for ident in platforms:
@@ -212,22 +216,26 @@ def compile_transit(document, roads):
             add(f"inside:{owner}:{ident}", "facility:"+owner, "stop:"+ident,
                 [center, nodes["stop:"+ident]], mode="ACCESS", reverse=True, stationObject=owner)
 
+    lines = {line.id: line for line in document.transit_lines}
+    networks = {segment.id: segment for segment in document.networks}
+    path_cache = {}
     for route in document.routes:
         line = lines.get(route.line_id)
         if line is None:
             continue
-        source_nodes = [stops[str(s)].network_node_id for s in route.stop_ids if str(s) in stops]
-        definition = type_def(line.kind)
-        cs1 = document.metadata.origin.game.casefold() == "cs1"
-        index_by_node = (track_path_index(view, definition.line_network, path_cache)
-                         if cs1 and definition else {})
-        closed = route.is_closed or (cs1 and len(source_nodes) == len(route.stop_ids)
-                                    and has_stop_line_closure(view, source_nodes, line.kind))
-        pairs = [(i, i+1, []) for i in range(len(route.stop_ids)-1)]
-        if closed and len(route.stop_ids) > 1 and route.stop_ids[-1] != route.stop_ids[0]:
-            pairs.append((len(route.stop_ids)-1, 0, []))
         if route.legs is not None:
             pairs = [(leg.from_stop_index, leg.to_stop_index, leg.path_segment_ids) for leg in route.legs]
+        else:
+            closed = route.is_closed
+            if cs1:
+                definition = type_def(line.kind)
+                index_by_node = track_path_index(view, definition.line_network, path_cache) if definition else {}
+                if not closed:
+                    source_nodes = [stops[str(s)].network_node_id for s in route.stop_ids if str(s) in stops]
+                    closed = len(source_nodes) == len(route.stop_ids) and has_stop_line_closure(view, source_nodes, line.kind)
+            pairs = [(i, i+1, []) for i in range(len(route.stop_ids)-1)]
+            if closed and len(route.stop_ids) > 1 and route.stop_ids[-1] != route.stop_ids[0]:
+                pairs.append((len(route.stop_ids)-1, 0, []))
         for index, (a, b, path) in enumerate(pairs):
             if not (0 <= a < len(route.stop_ids) and 0 <= b < len(route.stop_ids)):
                 continue
@@ -264,6 +272,4 @@ def compile_transit(document, roads):
                 toStop=stops[str(route.stop_ids[b])].name.text,
                 transitKind=str(line.kind), schematic=schematic,
                 color=("#%02x%02x%02x" % tuple(line.user_color[:3])) if line.user_color else "#7c3aed")
-    return {"nodes": nodes, "geometries": geometries, "edges": edges, "stationObjects": station_objects,
-            "costModel": {"id": "transit-roads-v3", "timeModel": deepcopy(TIME_MODEL), "preferences": {
-                key: dict(value) for key, value in TRANSIT_PREFERENCES.items()}}}
+    return result

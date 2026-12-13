@@ -87,7 +87,9 @@ def set_theme(backend, value: str, persist: bool = True) -> bool:
     if stem is None:
         return False
     try:
-        pixel_sizes.validate(backend.theme_data(stem))
+        data = backend.theme_data(stem)
+        if stem in backend.user_themes:
+            pixel_sizes.validate(data)
     except (ValueError, TypeError, KeyError) as error:
         if persist:
             raise theme_library.ThemeReadError(str(error)) from error
@@ -233,7 +235,6 @@ def save_personal_theme(backend, data, *, identity, base_id, name, source=None):
     name = validate_personal_name(backend, name, identity)
     if base_id is not None and base_id not in PRESET_LABELS:
         raise ValueError(f"Unknown base theme: {base_id}")
-    pixel_sizes.validate(data)
     record = backend._personal_record(name, data, None if existing else base_id)
     if existing:
         record.update({key: existing[key] for key in _SOURCE_FIELDS if key in existing})
@@ -254,9 +255,8 @@ def save_personal_theme(backend, data, *, identity, base_id, name, source=None):
 def delete_personal_theme(backend, identity):
     _check_personal_theme(backend, identity)
     values = backend._collect_settings_values()
-    record = values["user_themes"].pop(identity)
-    base = record.get("legacyBase")
-    values["style_var"] = base if base in PRESET_LABELS else "modern"
+    values["user_themes"].pop(identity)
+    values["style_var"] = theme_preset_origin(backend, identity) or "modern"
     values["theme_file_imports"] = {key: item for key, item in values["theme_file_imports"].items()
                                     if item.get("theme") != identity}
     backend._save_theme_library(values, identity)

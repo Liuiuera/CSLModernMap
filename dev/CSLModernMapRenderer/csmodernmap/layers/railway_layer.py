@@ -152,13 +152,9 @@ class RailwayLayer(Layer):
                     for kind, items in self.dated_chains(document, index.segments).items()
                 }
             chains = ctx.shared["growth_railway_chains"]
-        elif ctx.session is not None:
+        else:
             chains = ctx.session.service_cache.get_or_compute(
                 "railway_chains", {}, lambda: self._build_chains(document))
-        else:
-            if "railway_chains" not in ctx.shared:
-                ctx.shared["railway_chains"] = self._build_chains(document)
-            chains = ctx.shared["railway_chains"]
 
         # 整链投影保留跨瓦片的虚线相位，路权衬边单独选择子段。
         visible = {}

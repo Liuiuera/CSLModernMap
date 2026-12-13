@@ -71,6 +71,23 @@ def plan(node_router, package, start=(20, 0, 0), end=(5980, 0, 0), config=None):
     return result
 
 
+def test_walk_only_skips_station_lookup(node_router, monkeypatch):
+    source = transit_document()
+    source.routes.clear()
+
+    def unexpected(*args, **kwargs):
+        pytest.fail("A walking-only network has no stops to resolve or project")
+
+    monkeypatch.setattr("csmodernmap.services.navigation.transit.STRtree", unexpected)
+    monkeypatch.setattr("csmodernmap.services.transit.name.resolve_stop_names", unexpected)
+    package = compile_navigation(source)
+    assert package["transit"]["stationObjects"] == {}
+    assert {edge["mode"] for edge in package["transit"]["edges"]} == {"WALK"}
+    result = plan(node_router, package)
+    assert result["walkingDistanceM"] == pytest.approx(5960)
+    assert result["roadNames"] == result["maneuvers"] == []
+
+
 def test_transit_transfer(node_router):
     package = compile_navigation(transit_document())
     result = plan(node_router, package)
@@ -224,9 +241,10 @@ def test_crop_missing_station_center_keeps_other_navigation(node_router):
     assert plan(node_router, clipped)["boardings"] == 2
 
 
-def test_cs2_directed_leg_geometry_is_used(node_router):
+@pytest.mark.parametrize("game", ["cs1", "cs2"])
+def test_directed_leg_geometry_is_used(node_router, game):
     source = transit_document().to_dict()
-    source['metadata']['origin']['game'] = 'cs2'
+    source['metadata']['origin']['game'] = game
     source['networks'].append({'id': 51, 'kind': 'TRANSIT', 'start_id': 21, 'end_id': 22,
                                'geometry': {'points': [[100, 0, 10], [1500, 0, 200], [3000, 0, 10]]}})
     source['routes'][0]['legs'] = [{'from_stop_index': 0, 'to_stop_index': 1, 'path_segment_ids': [51]}]

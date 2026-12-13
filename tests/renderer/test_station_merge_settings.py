@@ -93,7 +93,7 @@ def test_map_station_fields_use_views_and_preserve_poi_settings(engine, tmp_path
     reloaded = GuirBackend(backend.scheduler, settings_dir=tmp_path)
     try:
         renderer = _build_normal_renderer(
-            reloaded._capture_ui_state(), reloaded.theme_stem, ["metro"], 512, False, "normal")
+            reloaded._capture_ui_state(), reloaded.theme_stem, ["metro"], 512, "normal")
         assert renderer.style.get("transports.station.merge_enabled") is False
         assert renderer.style.get("transports.station.merge_range") == 0
         reloaded.document = backend.document
@@ -113,7 +113,7 @@ def test_workers_and_preview_default_without_view_or_legacy_options(engine):
     theme["transports"]["station"].update(
         merge_enabled=False, merge_range=90,
         merge_overrides={"metro": {"enabled": False, "distance": 90}})
-    for renderer in (_build_normal_renderer(ui, backend.theme_stem, ["metro"], 512, False, "normal"),
+    for renderer in (_build_normal_renderer(ui, backend.theme_stem, ["metro"], 512, "normal"),
                      _build_transit_renderer(ui, backend.theme_stem, ["Metro"], 512)):
         model, _, _ = build_transit_context(cs1_mapdata(), renderer.style.data["transports"], ["Metro"])
         merge = model.job_params.station_merge

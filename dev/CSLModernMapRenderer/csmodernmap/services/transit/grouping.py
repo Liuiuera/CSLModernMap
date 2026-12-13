@@ -150,15 +150,16 @@ def normalize_transit(mapdata: MapData, params: JobParams | None = None) -> Norm
 
 
 def build_line_groups(mapdata: MapData, normalized: NormalizedTransit,
-                      params: JobParams | None = None) -> tuple[LineGroup, ...]:
+                      params: JobParams | None = None, *, stations=None) -> tuple[LineGroup, ...]:
     """不调用旧渲染代码，确定性地构建 CMM 线路分组。"""
     params = params or JobParams()
     station_of = {}
-    if any(stop.key.namespace for stop in normalized.stops):
+    if stations is None and params.grouping.sequence_fallback and any(stop.key.namespace for stop in normalized.stops):
         from ...services.station import group_stations
         from .native import station_constraints
         stations = group_stations(normalized.stops, None,
                                   station_constraints(normalized.stops, params.station_merge))
+    if stations is not None and params.grouping.sequence_fallback:
         station_of = {ident: station.id for station in stations for ident in station.member_stop_ids}
     lines = sorted(
         normalized.lines,
@@ -177,10 +178,8 @@ def build_line_groups(mapdata: MapData, normalized: NormalizedTransit,
         core = values[:-1] if len(values) >= 2 and values[0] == values[-1] else values
         if not core:
             return ()
-        rotations = []
-        for base in (core, list(reversed(core))):
-            rotations.extend(tuple(base[index:] + base[:index]) for index in range(len(base)))
-        return min(rotations)
+        return min(tuple(base[index:] + base[:index])
+                   for base in (core, list(reversed(core))) for index in range(len(base)))
 
     def reverse_equal(left: list[int], right: list[int]) -> bool:
         if len(left) != len(right) or not left:
@@ -197,13 +196,16 @@ def build_line_groups(mapdata: MapData, normalized: NormalizedTransit,
         return (all(left.index(value) in (0, len(left) - 1) for value in left_only)
                 and all(right.index(value) in (0, len(right) - 1) for value in right_only))
 
-    def relation(left: list[int], right: list[int]) -> str | None:
-        left_loop = len(left) >= 2 and left[0] == left[-1]
-        right_loop = len(right) >= 2 and right[0] == right[-1]
-        left_core = left[:-1] if left_loop else left
-        right_core = right[:-1] if right_loop else right
-        left_set, right_set = frozenset(left_core), frozenset(right_core)
-        if cyclic_key(left_core) == cyclic_key(right_core):
+    def signature(line):
+        values = sequence(line)
+        loop = len(values) >= 2 and values[0] == values[-1]
+        core = values[:-1] if loop else values
+        return core, loop, frozenset(core), cyclic_key(core)
+
+    def relation(left, right) -> str | None:
+        left_core, left_loop, left_set, left_key = left
+        right_core, right_loop, right_set, right_key = right
+        if left_key == right_key:
             if left_loop and right_loop:
                 return "overlay"
             if reverse_equal(left_core, right_core):
@@ -211,21 +213,21 @@ def build_line_groups(mapdata: MapData, normalized: NormalizedTransit,
             if left_core == right_core:
                 return "overlay"
         intersection = left_set & right_set
+        minimum = min(len(left_set), len(right_set))
+        threshold = params.grouping.share_ratio
+        overlap = len(intersection) / minimum if minimum else 0.0
+        partial = (params.grouping.merge_partial_overlap and minimum >= 3
+                   and (overlap >= 0.70 or (threshold > 0 and overlap >= threshold)))
+        if not partial and not (len(intersection) >= 3 and len(left_set ^ right_set) <= 2
+                                and terminal_diff_ok(left_core, right_core, left_set, right_set)):
+            return None
         left_projection = [value for value in left_core if value in intersection]
         right_projection = [value for value in right_core if value in intersection]
-        projection_equal = cyclic_key(left_projection) == cyclic_key(right_projection)
-        if (len(left_set ^ right_set) <= 2 and len(intersection) >= 3
-                and terminal_diff_ok(left_core, right_core, left_set, right_set)
-                and projection_equal and reverse_equal(left_projection, right_projection)):
+        if cyclic_key(left_projection) != cyclic_key(right_projection):
+            return None
+        if reverse_equal(left_projection, right_projection):
             return "opposite"
-        minimum = min(len(left_set), len(right_set))
-        threshold = float(params.grouping.share_ratio)
-        overlap = len(intersection) / minimum if minimum else 0.0
-        if (params.grouping.merge_partial_overlap and minimum >= 3 and projection_equal
-                and (overlap >= 0.70 or (threshold > 0 and overlap >= threshold))):
-            return ("opposite" if reverse_equal(left_projection, right_projection)
-                    else "overlay")
-        return None
+        return "overlay" if partial else None
 
     grouped: list[tuple[TransitLine, list[TransitLine], set[int]]] = []
     leftovers: list[TransitLine] = []
@@ -251,16 +253,22 @@ def build_line_groups(mapdata: MapData, normalized: NormalizedTransit,
             pending_by_kind.setdefault(line.kind, []).append(line)
         for kind_lines in pending_by_kind.values():
             local_groups: list[tuple[TransitLine, list[TransitLine], set[int]]] = []
+            if len(kind_lines) == 1:
+                grouped.append((kind_lines[0], [], set()))
+                continue
+            signatures = {}
             for line in kind_lines:
-                match = next((item for item in local_groups
-                              if relation(sequence(line), sequence(item[0])) is not None), None)
-                if match is None:
+                current = signature(line)
+                for primary, aliases, overlays in local_groups:
+                    mode = relation(current, signatures[primary.id])
+                    if mode is not None:
+                        aliases.append(line)
+                        if mode == "overlay":
+                            overlays.add(line.id)
+                        break
+                else:
+                    signatures[line.id] = current
                     local_groups.append((line, [], set()))
-                    continue
-                mode = relation(sequence(line), sequence(match[0]))
-                match[1].append(line)
-                if mode == "overlay":
-                    match[2].add(line.id)
             grouped.extend(local_groups)
     else:
         grouped.extend((line, [], set()) for line in leftovers)

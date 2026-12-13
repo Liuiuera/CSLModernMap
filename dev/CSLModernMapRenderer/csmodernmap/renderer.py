@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import math
+import logging
 import copy
 import os
 import time
@@ -178,7 +179,6 @@ def _tile_worker_render(idx: int) -> tuple:
     renderer = _TILE_WORKER_RENDERER
     state = _TILE_WORKER_STATE
     renderer.last_stats = {}
-    started = time.perf_counter()
     bounds, crop = renderer._render_tile(
         idx, state["grid"], state["transform"], _TILE_WORKER_BASE_ARRAY,
         document=state["document"], layers=state["layers"],
@@ -186,7 +186,7 @@ def _tile_worker_render(idx: int) -> tuple:
     )
     return (
         idx, *bounds, crop.mode, crop.size, crop.tobytes(),
-        time.perf_counter() - started, dict(renderer.last_stats),
+        renderer.last_stats,
     )
 
 
@@ -197,8 +197,6 @@ class Renderer:
                  rotation: int = 0, detail_mode="auto", render_job=None):
         from .detail import normalize_detail_mode
 
-        from .pixel_sizes import validate
-        validate(style.data)
         self.style = style
         self.width = width
         self.height = height
@@ -255,10 +253,10 @@ class Renderer:
         self._preview_last_at = now
         try:
             # 磁盘画布通过 NumPy 写入；生成预览时只采样当前后备存储，不物化整张高分辨率图。
-            mm = getattr(image, "_cslm_disk_mm", None)
+            mm = self._disk_mm
             if mm is not None:
-                step = max(1, math.ceil(max(image.size) / 1024))
-                image = Image.fromarray(np.asarray(mm[::step, ::step]).copy())
+                step = max(1, math.ceil(max(mm.shape[:2]) / 1024))
+                image = Image.fromarray(mm[::step, ::step])
             scale = min(1.0, 1024.0 / max(image.size))
             size = tuple(max(1, round(value * scale)) for value in image.size)
             preview = image.resize(size, Image.Resampling.BILINEAR,
@@ -309,12 +307,7 @@ class Renderer:
     # 磁盘画布（渲染降内存）：合并画布落盘，瓦片经 numpy 直写映射
     # ------------------------------------------------------------------
     def _new_disk_canvas(self, W: int, H: int, background):
-        """创建磁盘映射画布，返回 (PIL Image, np.memmap, 临时路径)。
-
-        PIL 图像与 memmap 共享读取（Image.frombuffer + memoryview），
-        瓦片写入走 numpy 切片直接落到磁盘映射，由 OS 分页管理——
-        大图合并阶段内存峰值 ≈ 瓦片级，而非整图 W×H×3。
-        """
+        """RGB 的 Image.frombuffer 会生成快照，合并期间直接持有映射。"""
         import tempfile as _tf
 
         try:
@@ -330,14 +323,9 @@ class Renderer:
         bg = (_hex_color(background) if isinstance(background, str)
               else tuple(background[:3]))
         mm[...] = bg
-        img = Image.frombuffer(
-            "RGB", (W, H), memoryview(mm), "raw", "RGB", 0, 1)
-        # 标记盘背属性（供渲染管线物化 / 调用方清理识别）
-        img._cslm_disk = True
-        img._cslm_disk_mm = mm
         self._disk_mm = mm
         self._disk_path = path
-        return img, mm, path
+        return mm
 
     def _drop_disk_canvas(self) -> None:
         """释放磁盘画布映射并删除临时文件（物化到内存后调用）。"""
@@ -346,15 +334,11 @@ class Renderer:
         self._disk_path = None
         if mm is not None:
             _close_memmap(mm)
-            del mm
-        import gc
-
-        gc.collect()
         if path:
             try:
                 os.remove(path)
-            except OSError:
-                pass
+            except OSError as exc:
+                logging.getLogger(__name__).warning("Could not remove render canvas %s: %s", path, exc)
 
     def render(
         self,
@@ -403,6 +387,8 @@ class Renderer:
                     aa_downsample=aa_downsample,
                 )
         finally:
+            if self._disk_mm is not None:
+                self._drop_disk_canvas()
             self._active_performance = previous
 
     def _render_impl(
@@ -472,7 +458,14 @@ class Renderer:
                 use_tiled = True
                 self.last_stats["auto_tiled_fallback"] = True
 
-        if not use_tiled:
+        if self.transparent and not early:
+            # 纯后期叠加层直接使用目标尺寸，空白背景不需要分块或抗锯齿。
+            self.cancel_check()
+            size = (self.width, self.height)
+            if final_size and late:
+                size = final_size, max(1, round(self.height * final_size / self.width))
+            image = Image.new("RGBA", size)
+        elif not use_tiled:
             # 常规路径：一张整图渲染全部 early 图层
             image = self._render_early_onto(
                 document=document,
@@ -606,13 +599,6 @@ class Renderer:
         preset_background=None,
     ) -> Image.Image:
         """绘制整图或带扩边的瓦片，在当前画布内完成抗锯齿下采样。"""
-        if (preset_transform is not None
-                and any(getattr(layer, "full_canvas", False)
-                        for layer in layers)):
-            raise RuntimeError(
-                "连续底图图层不得在瓦片画布中渲染；"
-                "请先通过 _render_base_onto 完成整图底图。"
-            )
         # 底图裁片由当前瓦片独占，可直接绘制，避免复制整块。
         if preset_background is not None:
             image = preset_background
@@ -656,11 +642,6 @@ class Renderer:
         连续场图层（等值线闭合、采样相位对齐、岛湖层级正确）必须整图渲染，
         否则瓦片化会产生接缝/碎裂；之后瓦片只画矢量图层并以底图区域为底色。
         """
-        if any(not getattr(layer, "full_canvas", False)
-               for layer in base_layers):
-            raise RuntimeError(
-                "_render_base_onto 只能接收 full_canvas 连续底图图层。"
-            )
         transform = _build_transform(canvas.width, canvas.height, region, rotation=self.rotation)
         final_zoom = transform.zoom * (final_size / self.width) if final_size else transform.zoom
         ctx = self._render_context(canvas, transform, final_zoom=final_zoom)
@@ -717,34 +698,26 @@ class Renderer:
         dx, dy = left // aa, top // aa
         return (x0, y0, x1, y1), image.crop((x0 - dx, y0 - dy, x1 - dx, y1 - dy))
 
-    def _paste_tile(self, canvas: Image.Image, bounds: tuple, tile: Image.Image) -> None:
+    def _paste_tile(self, canvas: Image.Image | np.memmap, bounds: tuple, tile: Image.Image | np.ndarray) -> None:
         if self._disk_mm is None:
             canvas.paste(tile, bounds)
         else:
             x0, y0, x1, y1 = bounds
-            self._disk_mm[y0:y1, x0:x1] = np.asarray(tile)
+            canvas[y0:y1, x0:x1] = np.asarray(tile)
 
     def _tile_session(self):
         from .cmm.session import DocumentSession
-        from .preview_road_order import VERSION
         source = self._active_session
         if source is None:
             return None
         document = copy.copy(source.document)
         # 去掉宿主会话回链，避免瓦片重新序列化预览缓存。
         document.__dict__.pop("_session", None)
-        session = DocumentSession(document)
-        for service, params in (
-                ("road_scene", {}),
-                ("road_order", {"version": VERSION,
-                                "accurate": bool(self.style.get("roads.accurate_intersections", True))})):
-            value = source.service_cache.get(service, params)
-            if value is not None:
-                session.service_cache.put(service, params, value)
-        return session
+        # 道路图层已携带本次任务的场景和排序，无需传递其他任务的缓存。
+        return DocumentSession(document)
 
     def _render_tiles_parallel(
-        self, *, canvas: Image.Image, document, layers: list,
+        self, *, canvas: Image.Image | np.memmap, document, layers: list,
         region, final_size, grid: _TileGrid,
         n_tiles: int, early_share: float, base_frac: float,
         use_base: bool, progress: ProgressCallback,
@@ -778,16 +751,7 @@ class Renderer:
             "final_size": final_size,
             "grid": grid,
         }
-        # 启动子进程前识别无法序列化的自定义图层，不为探测重复序列化大型地图。
-        try:
-            import pickle
-
-            pickle.dumps(
-                (self.style, layers, self.render_job),
-                protocol=pickle.HIGHEST_PROTOCOL,
-            )
-        except Exception:  # noqa: BLE001 - 自定义图层继续使用串行路径
-            return False
+        import pickle
 
         shm = None
         state_shm = None
@@ -816,7 +780,15 @@ class Renderer:
             context = mp.get_context("spawn")
             setup_started = time.perf_counter()
             self.cancel_check()
-            payload = pickle.dumps(state, protocol=pickle.HIGHEST_PROTOCOL)
+            try:
+                payload = pickle.dumps(state, protocol=pickle.HIGHEST_PROTOCOL)
+            except Exception:
+                # 只有序列化失败后才区分自定义图层和文档错误。文档错误须向上报告。
+                try:
+                    pickle.dumps((self.style, layers, self.render_job), protocol=pickle.HIGHEST_PROTOCOL)
+                except Exception:
+                    return False
+                raise
             self.cancel_check()
             state_shm = SharedMemory(create=True, size=len(payload))
             state_shm.buf[:len(payload)] = payload
@@ -842,10 +814,12 @@ class Renderer:
                         while done:
                             self.cancel_check()
                             (idx, px0, py0, px1, py1, mode, size, raw,
-                             _worker_elapsed, tile_stats) = done.pop().result()
+                             tile_stats) = done.pop().result()
                             merge_started = time.perf_counter()
-                            self._paste_tile(canvas, (px0, py0, px1, py1), Image.frombytes(mode, size, raw))
-                            del raw
+                            tile = (Image.frombytes(mode, size, raw) if self._disk_mm is None else
+                                    np.frombuffer(raw, np.uint8).reshape(size[1], size[0], 3))
+                            self._paste_tile(canvas, (px0, py0, px1, py1), tile)
+                            del tile, raw
                             merge_seconds += time.perf_counter() - merge_started
                             self.last_stats.update(tile_stats)
                             completed += 1
@@ -899,7 +873,7 @@ class Renderer:
         aa_downsample: int,
         internal_w: int,
         internal_h: int,
-    ) -> Image.Image:
+    ) -> Image.Image | np.memmap:
         """连续底图整图绘制一次，矢量图层按带重叠边的瓦片绘制。"""
         W, H = self.width, self.height
         cols, rows = math.ceil(W / tile_size), math.ceil(H / tile_size)
@@ -940,7 +914,7 @@ class Renderer:
             canvas = Image.new("RGBA", (W, H), (0, 0, 0, 0))
         elif self.disk_backing and W * H >= DISK_BACK_MIN_PIXELS:
             # 磁盘画布：超大图合并画布落到磁盘映射，峰值内存降到瓦片级
-            canvas, self._disk_mm, self._disk_path = self._new_disk_canvas(
+            canvas = self._new_disk_canvas(
                 W, H, self.style.get("canvas.background", "#F6F7F9"))
         else:
             canvas = Image.new(
@@ -1001,7 +975,7 @@ class Renderer:
     def _render_late(
         self,
         *,
-        image: Image.Image,
+        image: Image.Image | np.memmap,
         document,
         region: tuple | None,
         final_size: int | None,
@@ -1009,22 +983,15 @@ class Renderer:
         progress: ProgressCallback,
         done_layers: int,
     ) -> Image.Image:
-        # 磁盘画布：无条件先物化到内存一次（必须放在"无后期图层"早退之前）。
-        # Image.frombuffer 并不共享 numpy memmap 的写入（实测：写入 mm 后
-        # frombuffer 图像仍是初始背景快照），若不物化，无后期图层时返回的
-        # image 就是全背景空图；物化从 memmap 读回拼合结果，保证有内容。
-        if getattr(image, "_cslm_disk", False):
-            mm = getattr(image, "_cslm_disk_mm", None)
-            if mm is not None:
-                image = Image.fromarray(mm)  # 复制物化，新图不再依赖盘背
-                del mm  # 先释放本地 memmap 引用，_drop 里才能删临时文件
-            image._cslm_disk = False
+        # 即使无后期层也必须将 RGB 像素从映射复制到独立成品中。
+        if self._disk_mm is not None:
+            image = Image.fromarray(image)
             self._drop_disk_canvas()
         if not layers:
             return image
         result = image
         # 抗锯齿：先下采样到最终尺寸，再绘制文字层
-        if final_size and final_size != self.width:
+        if final_size and final_size != image.width:
             result = image.resize((final_size, max(1, round(self.height * final_size / self.width))), Image.LANCZOS)
         f_transform = _build_transform(
             result.width, result.height, region, rotation=self.rotation

@@ -73,7 +73,7 @@ class LoopScheduler:
 def hello(params):
     if params.get("protocolVersion") != PROTOCOL_VERSION:
         raise ValueError("incompatible protocol version")
-    return {"protocolVersion": PROTOCOL_VERSION}
+    return {"protocolVersion": PROTOCOL_VERSION, "language": i18n.LANG}
 
 
 def ui_metadata():

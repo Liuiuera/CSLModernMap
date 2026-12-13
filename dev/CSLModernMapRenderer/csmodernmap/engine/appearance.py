@@ -39,6 +39,7 @@ STYLE_FIELD_PATHS = {
     "traffic.slow": ("traffic", "slow"),
     "traffic.busy": ("traffic", "busy"),
     "transport.width": ("transports", "width"),
+    "transport.stations": ("transports", "station", "enabled"),
     "transport.diameter": ("transports", "station", "diameter"),
     "transport.station_name_size": ("transports", "station", "names", "size"),
     "transport.station_names": ("transports", "station", "names", "enabled"),
@@ -63,6 +64,7 @@ STYLE_FIELD_PATHS = {
     **{f"label.{attr}.{kind}": ("labels", kind, path)
        for kind in _LABEL_KINDS
        for attr, path in (("size", "size"), ("color", "color"), ("outline", "stroke"))},
+    "watermark.opacity": ("watermark", "opacity"),
     "district.color": ("district", "border"),
     "district.width": ("district", "border_width"),
     "district.opacity": ("district", "fill_alpha"),
@@ -81,6 +83,7 @@ _ROAD_LEVEL_ENUM = {level.value: level for level in RoadLevel}
 _ROAD_FIELDS = {f"road.level.{level}.{attr}": (level, attr)
                 for level in _ROAD_LEVEL_ENUM for attr in STYLE_ATTRIBUTES}
 _WATERMARK_POS = {"br": "right_bottom", "bl": "left_bottom"}
+_WATERMARK_KEYS = {value: key for key, value in _WATERMARK_POS.items()}
 _ALPHA255_STYLE_FIELDS = {"district.opacity", "zone.opacity", "land_use.opacity"}
 _PERCENT_STYLE_FIELDS = _ALPHA255_STYLE_FIELDS | {"terrain.shade", "building.poi_tint.contrast", "watermark.opacity"}
 _TERRAIN_OPTIONS = {"terrain.mode", "terrain.shade", "terrain.sun"}
@@ -154,6 +157,8 @@ def _style_value(data, key, default):
             return float(terrain.get("hillshade", {}).get("azimuth", 315))
         colors = terrain.get("elevation_colors", [])
         return min(colors, key=lambda stop: stop["threshold"])["color"] if colors else default
+    if key == "watermark.position":
+        return _WATERMARK_KEYS.get(data.get("watermark", {}).get("position"), default)
     if key == "procedural_objects.border":
         return _width_enabled(data.get("procedural_objects", {}).get("border_width", 0))
     if key == "label.outline" or key.startswith("label.outline."):
@@ -228,7 +233,7 @@ def apply_view_field(backend, key, value):
     backend._schedule_settings_save()
 
 
-def edit_style_field(backend, data: dict, field_key: str, value) -> None:
+def edit_style_field(backend, data: dict, field_key: str, value, *, default=None) -> None:
     """按控件单位更新未提交的主题副本。"""
     key = str(field_key or "").strip()
     if not key:
@@ -236,7 +241,7 @@ def edit_style_field(backend, data: dict, field_key: str, value) -> None:
     if key in {"satellite.quality", "satellite.preset", "satellite.intensity"}:
         from ..satellite_filter import image_key
         image_key({"satellite": {**data.get("satellite", {}), key.split(".")[1]: value}})
-    current = backend.field_value(key, style_data=data)
+    current = backend.field_value(key, default, style_data=data)
     if current == value:
         return
     if isinstance(current, str) and isinstance(value, str) and current.startswith("#") and value.startswith("#"):
@@ -344,14 +349,6 @@ def _watermark_position(backend, data, value):
     data.setdefault("watermark", {})["position"] = _WATERMARK_POS.get(str(value), str(value))
 
 
-def _watermark_opacity(backend, data, value):
-    _write_value(data, "watermark.opacity", ("watermark", "opacity"), value)
-
-
-def _transport_stations(backend, data, value):
-    data.setdefault("transports", {}).setdefault("station", {})["enabled"] = bool(value)
-
-
 def _transport_width(backend, data, value):
     from ..pixel_sizes import number
     data.setdefault("transports", {})["width"] = number(value, "transports.width")
@@ -365,7 +362,5 @@ STYLE_FIELD_HANDLERS = {
     "poi.set": _poi_set,
     "poi.density": _poi_density,
     "watermark.position": _watermark_position,
-    "watermark.opacity": _watermark_opacity,
-    "transport.stations": _transport_stations,
     "transport.width": _transport_width,
 }

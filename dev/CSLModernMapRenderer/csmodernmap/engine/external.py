@@ -14,7 +14,6 @@ from .._paths import writable_dir
 from ..external_edit import ExternalExportRequest, ExportSnapshot, export_rmg
 from ..i18n import tr
 from ..task_error import error_payload
-from ..theme_contract import sanitize_theme_data
 from ..view_settings import DEFAULT_VIEW_SETTINGS
 
 _ANY_REQUEST = object()
@@ -75,7 +74,7 @@ class External:
         options = {k: deepcopy(saved[k]) for k in keys if k in saved}
         diagram = {**DEFAULT_VIEW_SETTINGS["metro"]["diagram"], **saved.get("schematic_options", {})}
         options["schematic_options"] = {
-            k: diagram[k] for k in ("adaptive_scale", "adaptive_strength", "bend_mode")}
+            k: diagram[k] for k in ("adaptive_scale", "adaptive_strength")}
         job = {"file": self.backend.source_file, "opts": options}
         return _digest({"rmpGraphVersion": RMP_GRAPH_VERSION, "job": job}), job
 
@@ -169,9 +168,7 @@ class External:
             raise RuntimeError(tr("ui.winui_engine._start_external_project_export.ae3f8c8a07"))
         root = Path(request.target or request.output_dir)
         snapshot = ExportSnapshot.capture(backend.session)
-        project = ExternalExportRequest(root, theme_id=backend.theme_stem,
-                                        theme=sanitize_theme_data(backend.current_style_data()),
-                                        line_ids=backend.transit_options(True).get("line_ids"))
+        project = ExternalExportRequest(root, line_ids=backend.transit_options(True).get("line_ids"))
         stop = self._stop = threading.Event()
 
         def write():

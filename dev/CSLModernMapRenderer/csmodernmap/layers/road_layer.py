@@ -11,15 +11,10 @@ import math
 import aggdraw
 from PIL import Image
 
-from ..preview_road_order import build_road_order, flat_piece_key, pixel_road_geometry
-from .. import pixel_sizes
+from ..preview_road_order import flat_piece_key, pixel_road_geometry
 from ..road_geometry import RoadRecord, build_junction_mesh, junction_primary, road_sort_key
 from ..road_hierarchy import RoadLevel, road_style_config, visible_at_abstract_level
 from .base import Layer, RenderContext
-
-
-_SCENE_KEY = "road_scene"
-_ORDER_KEY = "road_order"
 
 
 class RoadLayer(Layer):
@@ -27,48 +22,44 @@ class RoadLayer(Layer):
 
     def prepare(self, session, job) -> None:
         style = session._prepare_style
-        session.road_order(accurate=bool(style.get("roads.accurate_intersections", True)))
+        self.ctx = self.scene = self.order = None
+        try:
+            self.opacity = float(style.get("roads.opacity", 1.0))
+        except (TypeError, ValueError) as exc:
+            raise ValueError("roads.opacity must be a finite number in [0, 1]") from exc
+        if not 0.0 <= self.opacity <= 1.0:
+            raise ValueError("roads.opacity must be a finite number in [0, 1]")
+        if self.opacity == 0.0:
+            return
+        self.scene = session.road_scene()
+        if not self.scene.roads:
+            return
+        self.order = session.road_order(accurate=bool(style.get("roads.accurate_intersections", True)))
+        roads = style.get("roads", {})
+        variants = {(r.level, r.mode) for r in self.scene.roads}
+        self._styles = {key: road_style_config(roads, *key) for key in variants}
+        self._max_half_width = max((cfg["line_width"] + cfg["border_width"]) * .5
+                                   for cfg in self._styles.values())
+        self._factors = {(level.value, mode): cfg["footprint_scale"]
+                         for (level, mode), cfg in self._styles.items()}
+        self._lvl = session._prepare_detail_policy.abstract_level
+        self._has_highways = self._lvl > 2 and any(level is RoadLevel.HIGHWAY for level, _ in variants)
 
     def render(self, ctx: RenderContext, document) -> None:
         """按局部高度等级绘制道路表面与边界。"""
-        try:
-            opacity = float(ctx.style.get("roads.opacity", 1.0))
-        except (TypeError, ValueError) as exc:
-            raise ValueError("roads.opacity must be a finite number in [0, 1]") from exc
-        if not 0.0 <= opacity <= 1.0:
-            raise ValueError("roads.opacity must be a finite number in [0, 1]")
-        if opacity == 0.0:
+        if self.order is None:
             return
-        scene = ctx.shared.get(_SCENE_KEY)
-        if scene is None and ctx.session is not None:
-            scene = ctx.session.road_scene()
-            ctx.shared[_SCENE_KEY] = scene
-        if scene is None or not scene.roads:
-            return
-        order = ctx.shared.get(_ORDER_KEY)
-        if order is None:
-            accurate = bool(ctx.style.get("roads.accurate_intersections", True))
-            order = (ctx.session.road_order(accurate=accurate) if ctx.session is not None
-                     else build_road_order(scene, accurate=accurate))
-            ctx.shared[_ORDER_KEY] = order
+        scene, order, opacity = self.scene, self.order, self.opacity
         ctx.shared['road_order_report'] = order.diagnostics
 
-        self.ctx, self.scene = ctx, scene
-        self.render_scale = ctx.zoom
-        self._lvl = ctx.detail_policy.abstract_level
+        self.ctx = ctx
         self._aa_k = ctx.zoom / max(ctx.final_zoom, 1e-9)
-        pixel_sizes.validate(ctx.style.data)
-        self.roads_cfg = ctx.style.get("roads", {})
-        self._has_highways = any(r.level is RoadLevel.HIGHWAY for r in scene.roads)
         bbox = (ctx.world_x0, ctx.world_z0, ctx.world_x1, ctx.world_z1)
-        factors = pixel_sizes.footprint_factors(self.roads_cfg)
-        key = ('pixel_road_geometry', id(order), tuple(sorted(factors.items())))
-        if key not in ctx.shared:
-            ctx.shared[key] = pixel_road_geometry(scene, order, factors)
-        regions, bounds = ctx.shared[key]
+        if "pixel_road_geometry" not in ctx.shared:
+            ctx.shared["pixel_road_geometry"] = pixel_road_geometry(scene, order, self._factors)
+        regions, bounds = ctx.shared["pixel_road_geometry"]
         # 线宽与描边属于像素；扩张候选范围后仍由最终显示几何裁切。
-        bleed = max((self._fill_width(r)+self._border_width(self._cfg_record(r))) * .5
-                    for r in scene.roads) / ctx.transform.scale
+        bleed = self._max_half_width * self._aa_k / ctx.transform.scale
         query = (bbox[0]-bleed, bbox[1]-bleed, bbox[2]+bleed, bbox[3]+bleed)
         candidates = [r for r in scene.roads if bounds[r.id][0] <= query[2]
                       and bounds[r.id][2] >= query[0] and bounds[r.id][1] <= query[3]
@@ -163,6 +154,8 @@ class RoadLayer(Layer):
         """保持仅有中心线的道路路口在 PNG 中的宽度过渡。"""
         fallback_ids = {r.id for r in records if not self._has_footprint(r)}
         result = defaultdict(list)
+        if not fallback_ids:
+            return result
         scale = max(float(self.ctx.transform.scale), 1e-9)
         growth = self.ctx.shared.get("city_growth")
         for junction in self.scene.junctions_in(bbox):
@@ -246,7 +239,7 @@ class RoadLayer(Layer):
         )
 
     def _cfg_record(self, record: RoadRecord) -> dict:
-        return road_style_config(self.roads_cfg, record.level, record.mode)
+        return self._styles[record.level, record.mode]
 
     def _fill_width(self, record: RoadRecord) -> float:
         return self._cfg_record(record)['line_width'] * self._aa_k

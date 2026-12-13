@@ -101,10 +101,16 @@ def document_surface_fingerprint(document: MapDocument) -> str:
 
 
 def surface_cache_key(document: MapDocument, options: SurfaceCompileOptions, *, fingerprint: str | None = None) -> str:
-    options = options.normalized()
+    if fingerprint is None:
+        fingerprint = document_surface_fingerprint(document)
+    return _surface_key(options.normalized(), fingerprint, keep_occupancy=True)
+
+
+def _surface_key(options: SurfaceCompileOptions, fingerprint: str, *, keep_occupancy: bool) -> str:
     shape_params = {
         "schema": SURFACE_SCHEMA_VERSION,
-        "document": fingerprint if fingerprint is not None else document_surface_fingerprint(document),
+        "document": fingerprint,
+        "keep_occupancy": keep_occupancy,
         "cell": options.cell_meters,
         "distance_clamp": options.distance_clamp_meters,
         "water": options.include_water,
@@ -155,22 +161,17 @@ def _building_fields(document: MapDocument, transform: WorldTransform,
         document, transform.cell_meters, options.exclude_services,
         *transform.bounds,
     )
-    occupancy = np.zeros((transform.rows, transform.cols), dtype=np.uint8)
-    if got is not None:
-        mask, _ox, _oz = got
-        source = np.asarray(mask, dtype=np.uint8)
-        rows = min(source.shape[0], transform.rows)
-        cols = min(source.shape[1], transform.cols)
-        occupancy[:rows, :cols] = (source[:rows, :cols] > 127).astype(np.uint8)
-    if occupancy.any():
-        inside = occupancy.astype(bool)
+    # _build_mask 使用同一世界范围和网格，整图掩膜与 transform 对齐。
+    inside = (np.asarray(got[0], dtype=np.uint8) > 127 if got is not None else
+              np.zeros((transform.rows, transform.cols), dtype=bool))
+    if inside.any():
         outside_distance = _chamfer_distance(
             inside, transform.cell_meters, options.distance_clamp_meters)
         inside_distance = _chamfer_distance(
             ~inside, transform.cell_meters, options.distance_clamp_meters)
         signed = np.where(inside, -inside_distance, outside_distance)
     else:
-        signed = np.full(occupancy.shape, options.distance_clamp_meters, dtype=np.float32)
+        signed = np.full(inside.shape, options.distance_clamp_meters, dtype=np.float32)
     if options.include_parks:
         signed = signed - options.built_area_buffer_meters
         park_mask = Image.new("L", (transform.cols, transform.rows), 0)
@@ -202,7 +203,7 @@ def _building_fields(document: MapDocument, transform: WorldTransform,
                 options.distance_clamp_meters)
             park_signed = np.where(park_inside, -park_in, park_outside)
             signed = np.minimum(signed, park_signed)
-    return occupancy, np.rint(signed).clip(-32767, 32767).astype(np.int16)
+    return inside, np.rint(signed).clip(-32767, 32767).astype(np.int16)
 
 
 def _draw_polygon(draw: ImageDraw.ImageDraw, points: Iterable, transform: WorldTransform,
@@ -248,10 +249,11 @@ class SurfaceCompiler:
         self.cache = cache
 
     def compile(self, document: MapDocument,
-                options: SurfaceCompileOptions | None = None, *, fingerprint: str | None = None) -> SurfaceModel:
+                options: SurfaceCompileOptions | None = None, *, fingerprint: str | None = None,
+                keep_occupancy: bool = True) -> SurfaceModel:
         options = (options or SurfaceCompileOptions()).normalized()
         fingerprint = fingerprint if fingerprint is not None else document_surface_fingerprint(document)
-        key = surface_cache_key(document, options, fingerprint=fingerprint)
+        key = _surface_key(options, fingerprint, keep_occupancy=keep_occupancy)
         cached = self.cache.get(key) if self.cache is not None else None
         if cached is not None:
             return cached
@@ -262,7 +264,9 @@ class SurfaceCompiler:
         water = _resample_scalar(document, transform) if options.include_water else None
         occupancy = distance = None
         if options.include_buildings:
-            occupancy, distance = _building_fields(document, transform, options)
+            inside, distance = _building_fields(document, transform, options)
+            if keep_occupancy:
+                occupancy = inside.view(np.uint8)
         districts = label_to_id = None
         if options.include_districts:
             districts, label_to_id = _district_field(document, transform)

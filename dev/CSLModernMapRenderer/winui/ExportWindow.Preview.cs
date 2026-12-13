@@ -75,6 +75,15 @@ internal sealed partial class ExportWindow
 
     private double[] EffectiveBounds() => _region?.GetProperty("bounds").Deserialize<double[]>() ?? _cityBounds!;
 
+    // 导出窗口独占当前文档，概览和选择器共用本次生成的定位图。
+    private Task<JsonElement>? _rangeProfile;
+    private Task<JsonElement> RangeProfileAsync()
+    {
+        if (_rangeProfile is null || _rangeProfile.IsFaulted || _rangeProfile.IsCanceled)
+            _rangeProfile = _engine.RequestAsync("getRangeProfile");
+        return _rangeProfile;
+    }
+
     private async Task ChooseRangeAsync()
     {
         if (_busy || _choosing) return;
@@ -82,7 +91,8 @@ internal sealed partial class ExportWindow
         RefreshControlStates();
         try
         {
-            var range = await _engine.RequestAsync("getRangeProfile");
+            var range = await RangeProfileAsync();
+            if (_closed || _engineFailed || !range.GetProperty("available").GetBoolean()) return;
             var window = new MapRangeWindow(_engine, range, EffectiveBounds(), owner: _window);
             if (await window.ShowAsync() && window.AppliedRegion is { } region) _region = region;
         }
@@ -99,7 +109,7 @@ internal sealed partial class ExportWindow
     {
         try
         {
-            var range = await _engine.RequestAsync("getRangeProfile");
+            var range = await RangeProfileAsync();
             if (_closed || !range.GetProperty("available").GetBoolean()) return;
             await _rangeCanvas.LoadAsync(range, () => !_closed && !_engineFailed, () => _rangeCanvas.Visibility = Visibility.Visible);
         }

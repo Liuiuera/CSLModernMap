@@ -10,7 +10,6 @@ import tempfile
 from concurrent.futures import Future
 from contextlib import contextmanager
 from dataclasses import dataclass
-from functools import cached_property
 from pathlib import Path
 
 import aggdraw
@@ -58,7 +57,11 @@ def artwork_identity_ui(job):
     ui = job['ui']
     if '_poi_mapping_snapshot' not in job:
         return ui
-    return {**ui, 'poi_mapping_override': hashlib.sha256(job['_poi_mapping_snapshot'].encode()).hexdigest()}
+    # 排版时使用的临时文件名不能进入样式身份或缓存键。
+    mapping_id = hashlib.sha256(job['_poi_mapping_snapshot'].encode()).hexdigest()
+    overrides, stem = ui['style_overrides'], job['style']
+    style = {**overrides[stem], '_poi_mapping_override': mapping_id}
+    return {**ui, 'poi_mapping_override': mapping_id, 'style_overrides': {**overrides, stem: style}}
 
 
 def artwork_layout(job, kind):
@@ -89,10 +92,12 @@ def color(value: str) -> str:
     return f"#{r:02x}{g:02x}{b:02x}{a:02x}"
 
 
-def image_resource(image: Image.Image) -> dict:
+def image_resource(image: Image.Image, *, preview=True) -> dict:
     buffer = io.BytesIO()
     image.save(buffer, format="PNG")
     data = buffer.getvalue()
+    if preview and (len(data) > 16 * 1024 * 1024 or image.width * image.height > 16_777_216):
+        raise ValueError("Artwork resource exceeds preview limits")
     return {"id": hashlib.sha256(data).hexdigest(), "width": image.width, "height": image.height,
             "url": "data:image/png;base64," + base64.b64encode(data).decode("ascii")}
 
@@ -208,6 +213,7 @@ class ArtworkSnapshot:
     """规范 JSON 字节隔离调用方的可变字典；观察数据不属于作品。"""
 
     _encoded: bytes
+    identity: tuple[int, int]
     _render_plan: object | None = None
 
     @classmethod
@@ -226,14 +232,17 @@ class ArtworkSnapshot:
             "background": color(background), "objects": list(objects),
             "resources": {resource["id"]: resource for resource in resources}}
         if preview_base is not None:
+            if job.kind != 'normal' or preview_base['layoutRevision'] != revision:
+                raise ValueError('Invalid artwork preview base recipe')
             payload['previewBase'] = preview_base
-        return cls.from_dict(payload)
+        return cls(_json(payload), (document_epoch, revision))
 
     @classmethod
     def from_dict(cls, payload):
         encoded = _json(payload)
-        _validate(json.loads(encoded))
-        return cls(encoded)
+        frozen = json.loads(encoded)
+        _validate(frozen)
+        return cls(encoded, (frozen["documentEpoch"], frozen["revision"]))
 
     def to_dict(self) -> dict:
         return json.loads(self._encoded)
@@ -241,11 +250,6 @@ class ArtworkSnapshot:
     @property
     def digest(self) -> str:
         return hashlib.sha256(self._encoded).hexdigest()
-
-    @cached_property
-    def identity(self) -> tuple[int, int]:
-        value = self.to_dict()
-        return value["documentEpoch"], value["revision"]
 
 
 class ArtworkState:

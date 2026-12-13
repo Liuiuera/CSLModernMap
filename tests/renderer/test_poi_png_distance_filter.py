@@ -160,7 +160,7 @@ def test_worker_preserves_theme_grid_without_importing_preview_density():
     from csmodernmap.gui_render_worker import _apply_poi_display_settings
     cfg = {"active_profile": _profile(),
            "grid_size": {"fixed":100, "scaled":20}, "max_per_cell": 2}
-    _apply_poi_display_settings(cfg, {"poi_density": "dense"}, legacy=False)
+    _apply_poi_display_settings(cfg, {"poi_density": "dense"})
     assert cfg["grid_size"] == {"fixed":100, "scaled":20}
     assert cfg["max_per_cell"] == 2
 
@@ -176,6 +176,9 @@ class _RecordingOccupancy(_Occupancy):
 
 
 class _StubIcons:
+    def load_sprite(self, path):
+        return None
+
     def render_icon(self, _icon_id, sprite_image=None):
         image = Image.new("RGBA", (20, 16), (0, 0, 0, 0))
         ImageDraw.Draw(image).rounded_rectangle(
@@ -196,12 +199,13 @@ class _StubIcons:
 
 
 def test_text_only_png_paints_the_name_without_reserving_an_icon(monkeypatch):
-    from csmodernmap.gui_render_worker import _attach_poi_runtime_state
+    from csmodernmap.gui_render_worker import _attach_poi_runtime_state, _apply_poi_display_settings
 
     image = Image.new("RGBA", (256, 128))
     style = Style({"poi_icons": {"icon_size": 16, "name_size": 13,
                                 "name_stroke_width": 1, "name_color": "#111111"}})
-    _attach_poi_runtime_state(style, {"poi_text_only": True,
+    _apply_poi_display_settings(style.data["poi_icons"], {"poi_text_only": True})
+    _attach_poi_runtime_state(style, {
         "poi_profile": {"target": "normal_png", "view": "normal", "density_enabled": False},
         "poi_visibility_snapshot": {"icons": {"facility": True}, "names": {"facility": True}}})
     ctx = RenderContext(image, ImageDraw.Draw(image), lambda x, z: (x, z), style,
@@ -312,7 +316,7 @@ def test_default_station_avoidance_tracks_the_drawn_station_radius():
 @pytest.mark.parametrize("zoom", [1, 2, 4])
 @pytest.mark.parametrize("aa", [1, 2])
 def test_production_png_uses_resolved_pixel_sizes_and_applies_aa_last(target, zoom, aa):
-    cfg = {"active_profile": {"target": target, "overlap_avoidance": False},
+    cfg = {"active_profile": {"target": target, "overlap_avoidance": False, "density_enabled": False},
            "icon_size": 24, "bg_circle_size": 30, "name_size": 13,
            "name_stroke_width": 1, "name_color": "#111111"}
     image = Image.new("RGBA", (512, 512), "white")

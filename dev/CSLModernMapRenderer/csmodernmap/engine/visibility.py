@@ -1,11 +1,8 @@
 """图层、卫星影像会话及文字图标编辑。"""
-import io
 import math
 import re
 
 from copy import deepcopy
-
-from PIL import Image
 
 from ..i18n import tr
 from ..poi_profiles import (
@@ -204,17 +201,15 @@ class Visibility:
             self.session.observe(self.backend.satellite_display_settings())
 
     def _check_texture(self, style, limit):
-        from ..satellite_filter import satellite_image
+        from ..satellite_filter import expected_size, satellite_image
         document = self.backend.document
         if document is None or document._satellite_info is None:
             raise ValueError(tr("gui.satellite.unavailable"))
         if limit is not None and (type(limit) is not int or limit <= 0):
             raise ValueError("Invalid texture size limit")
-        png = satellite_image(document, style, progress=self.progress)
-        if limit is not None:
-            with Image.open(io.BytesIO(png)) as image:
-                if max(image.size) > limit:
-                    raise ValueError(tr("satellite_texture_limit", size=max(image.size), limit=limit))
+        if limit is not None and (edge := max(expected_size(document, style))) > limit:
+            raise ValueError(tr("satellite_texture_limit", size=edge, limit=limit))
+        satellite_image(document, style, progress=self.progress)
 
     def recommend(self, params):
         backend = self.backend

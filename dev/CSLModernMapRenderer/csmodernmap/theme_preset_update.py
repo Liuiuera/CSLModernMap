@@ -41,7 +41,7 @@ def release_changes(previous, current, path=()):
     return changes
 
 
-def preview(backend, identity=None, *, include_handled=False):
+def preview(backend, identity=None, *, include_handled=False, data=None):
     identity = identity or backend.theme_stem
     record = backend.user_themes.get(identity)
     if not record or not record.get('legacyBase'):
@@ -57,7 +57,8 @@ def preview(backend, identity=None, *, include_handled=False):
     if source_version not in history:
         source_version = manifest['fromVersion']
     release = history.get(source_version, manifest)
-    data = backend.current_style_data() if identity == backend.theme_stem else backend.theme_data(identity)
+    if data is None:
+        data = backend.current_style_data() if identity == backend.theme_stem else backend.theme_data(identity)
     changes = []
     for change in release['themes'].get(record['legacyBase'], []):
         current = value_at(data, change['path'])

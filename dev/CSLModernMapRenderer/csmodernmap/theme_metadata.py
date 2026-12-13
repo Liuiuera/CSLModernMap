@@ -709,6 +709,10 @@ def set_path(data: dict, path: tuple, value) -> None:
     cur[path[-1]] = value
 
 
+def _supported(path, kind):
+    return kind is not None or (path[0] in SECTION_ORDER and path[-1] in LABELS)
+
+
 def describe_theme(data: dict, *, values=None, font_choices=True) -> dict:
     """为每条实际主题路径提供类型化编辑元数据，包括数组元素。"""
     from .fonts import available_font_options
@@ -736,7 +740,7 @@ def describe_theme(data: dict, *, values=None, font_choices=True) -> dict:
         details = {"label": field_label(key, path), "description": field_desc(path),
                    "kind": "text", "optional": True,
                    "condition": condition, "defaultSource": "renderer" if required else "theme",
-                   "supported": declared_kind is not None or (path[0] in SECTION_ORDER and key in LABELS),
+                   "supported": _supported(path, declared_kind),
                    "valueKind": declared_kind,
                    "hidden": key in HIDDEN_LEAF_KEYS.get(path[-2] if len(path) > 1 else "", set())}
         from .pixel_sizes import is_pixel_theme, field_rule
@@ -931,41 +935,43 @@ def style_categories(data, defaults, selected=None):
     return groups
 
 
+_VALID_FIELD = {
+    "toggle": lambda value: isinstance(value, bool),
+    "number": lambda value: isinstance(value, (int, float)) and not isinstance(value, bool),
+    "size": lambda value: type(value) in (int, float),
+    "color": lambda value: isinstance(value, str) and HEX_RE.fullmatch(value),
+    "choice": lambda value: isinstance(value, (str, int)),
+    "font": lambda value: value is None or isinstance(value, str),
+    "ramp": lambda value: isinstance(value, list),
+    "numbers": lambda value: isinstance(value, list) and all(isinstance(n, (int, float)) and not isinstance(n, bool) for n in value),
+    "colors": lambda value: isinstance(value, list) and all(isinstance(c, str) and HEX_RE.fullmatch(c) for c in value),
+    "types": lambda value: isinstance(value, list) and all(isinstance(v, str) for v in value),
+}
+
+
 def validate_theme_fields(data: dict, baseline: dict | None = None) -> None:
-    """提交时使用编辑器显式字段范围；旧值在修改前保持有效，未知属性和枚举值属于兼容数据。"""
-    from .pixel_sizes import is_pixel_theme, validate, field_rule
-    validate(data)
-    pixel = True
-    fields = describe_theme(data)
+    """提交只读取字段约束；保留未修改的旧值、未知属性和枚举。"""
+    from .pixel_sizes import field_rule
+
     def walk(value, path):
         if path[:2] == ("terrain", "ground"):
             return
         dotted = ".".join(path)
-        spec = numeric_spec(path)
-        schema = FIELDS.get(field_key_for(path))
-        field = fields[dotted]
-        kind = field["valueKind"]
-        valid = {
-            "toggle": lambda: isinstance(value, bool),
-            "number": lambda: isinstance(value, (int, float)) and not isinstance(value, bool),
-            "size": lambda: type(value) in (int, float),
-            "color": lambda: isinstance(value, str) and HEX_RE.fullmatch(value),
-            "choice": lambda: isinstance(value, (str, int)),
-            "font": lambda: value is None or isinstance(value, str),
-            "ramp": lambda: isinstance(value, list),
-            "numbers": lambda: isinstance(value, list) and all(isinstance(n, (int, float)) and not isinstance(n, bool) for n in value),
-            "colors": lambda: isinstance(value, list) and all(isinstance(c, str) and HEX_RE.fullmatch(c) for c in value),
-            "types": lambda: isinstance(value, list) and all(isinstance(v, str) for v in value),
-        }
-        if kind in valid and not valid[kind]():
+        kind = field_kind(path)
+        valid = _VALID_FIELD.get(kind)
+        if valid and not valid(value):
             raise ValueError(f"{dotted}: expected {kind}")
-        pixel_length = pixel and (field_rule(dotted) or fnmatchcase(dotted, 'roads.*.footprint_scale'))
-        if not pixel_length and field["supported"] and field["kind"] == "number" and (spec or schema):
+        spec = numeric_spec(path)
+        if (type(value) in (int, float) and _supported(path, kind)
+                and (spec or field_key_for(path) in FIELDS)
+                and not field_rule(dotted) and not fnmatchcase(dotted, 'roads.*.footprint_scale')):
             old = baseline
             for part in path:
                 old = old.get(part) if isinstance(old, dict) else old[int(part)] if isinstance(old, list) and int(part) < len(old) else None
-            if value != old and not field["low"] <= value <= field["high"]:
-                raise ValueError(f"{dotted}: expected {field['low']} to {field['high']}")
+            if value != old:
+                low, high, _ = num_range(path[-1], value, path)
+                if not low <= value <= high:
+                    raise ValueError(f"{dotted}: expected {low} to {high}")
         if spec and type(value) not in (int, float):
             raise ValueError(f"{dotted}: expected a number")
         if isinstance(value, dict):

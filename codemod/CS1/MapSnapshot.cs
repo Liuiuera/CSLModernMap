@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using CSLModernMap.Export;
+using Newtonsoft.Json.Linq;
 
 namespace CSLModernMap.Exporter
 {
@@ -23,6 +24,9 @@ namespace CSLModernMap.Exporter
         }
 
         public readonly Dictionary<int, NetworkFacts> Networks = new Dictionary<int, NetworkFacts>();
+        internal ZoneGrid DistrictSamples;
+        internal ZoneGrid ParkSamples;
+        internal JObject Traffic;
         public byte[] TerrainHeight;
         public byte[] TerrainWater;
         internal void CaptureTerrain(ushort[] rawHeights, ushort[] blockHeights, WaterSimulation.Cell[] waterCells)
@@ -57,6 +61,27 @@ namespace CSLModernMap.Exporter
         public readonly List<string> Information = new List<string>();
         public bool SimulationPaused;
         internal RoadGeometry.SurfaceCapture Surfaces;
+    }
+
+    internal sealed class ZoneGrid
+    {
+        internal readonly double Cell;
+        internal readonly Dictionary<int, List<Point>> Points = new Dictionary<int, List<Point>>();
+
+        internal struct Point
+        {
+            internal double X, Z;
+        }
+
+        internal ZoneGrid(double cell) { Cell = cell; }
+
+        internal void Add(int zone, double x, double z)
+        {
+            List<Point> points;
+            if (!Points.TryGetValue(zone, out points))
+                Points.Add(zone, points = new List<Point>());
+            points.Add(new Point { X = x, Z = z });
+        }
     }
 
     public sealed class NetworkFacts

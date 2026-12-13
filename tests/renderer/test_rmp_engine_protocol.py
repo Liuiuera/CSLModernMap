@@ -121,7 +121,7 @@ def test_real_rmp_is_independent_of_saved_map_watermark(tmp_path, monkeypatch, s
             assert backend.layer_visibility["watermark"] == enabled
         assert not calls
         job = backend.capture_png_export_job("normal", output_profile={"size": 512, "rotation": 0})
-        run_render_task(job, mapdata_cache={str(source): backend.document})
+        run_render_task(job, session=backend.session)
         assert bool(calls) == enabled
         assert backend.layer_visibility["watermark"] == enabled
     finally:
@@ -195,3 +195,20 @@ def test_rmp_draft_exposes_styling_and_adapter_warnings(tmp_path, monkeypatch):
         assert draft["project"]["cmmDraft"]["water"] == []
     finally:
         server._preview_files.cleanup()
+
+
+def test_rmp_session_skips_paint_geometry(monkeypatch):
+    from csmodernmap.cmm import DocumentSession, load_document
+    from csmodernmap.rmp_generation import generate_rmp
+
+    def unexpected(*args, **kwargs):
+        raise AssertionError("RMP does not draw world coordinates")
+
+    document = load_document(Path(__file__).parent / "fixtures/basan_rings.mmap")
+    session = DocumentSession(document)
+    monkeypatch.setattr("csmodernmap.transit_context.resolve_route_geometry", unexpected)
+    result = generate_rmp(document, {"types": ["Metro"], "facilities_enabled": False},
+                          session=session)
+    assert result["stations"] and result["lines"]
+    assert result["facilities"] == []
+    assert session.service_cache.get("_legacy_view", {}) is not None

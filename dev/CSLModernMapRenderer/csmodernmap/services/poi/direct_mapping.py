@@ -1,7 +1,9 @@
 """统一原生游戏对象到 PNG 图标的直接映射。"""
 from __future__ import annotations
 from copy import deepcopy
-from functools import lru_cache
+from dataclasses import dataclass
+from functools import cached_property, lru_cache
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -98,21 +100,39 @@ def _read(path: Path, available: dict[str,dict], defaults=None) -> tuple[dict,di
         entries[key]=value
     return raw,entries
 
+@dataclass(frozen=True)
+class MappingSnapshot:
+    entries: dict
+
+    @cached_property
+    def fingerprint(self) -> str:
+        payload = json.dumps(self.entries, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
+        return hashlib.sha256(payload.encode("utf-8")).hexdigest()
+
+
 @lru_cache(maxsize=8)
-def _load(base: str, override: str, base_time: int, user_time: int) -> dict:
+def _load(base: str, override: str, base_time: int, user_time: int) -> MappingSnapshot:
     available={library:icon_files(library) for library in LIBRARIES}
-    raw,entries=_read(Path(base),available)
+    _,entries=_read(Path(base),available)
     if user_time:
         _,custom=_read(Path(override),available,entries)
         entries.update(custom)
-    return entries
+    return MappingSnapshot(entries)
+
+def load_mapping_snapshot(path: str|Path|None=None, *, defaults: bool=False) -> MappingSnapshot:
+    base = bundled_path()
+    base_time = base.stat().st_mtime_ns
+    if not defaults:
+        custom = Path(path) if path is not None else user_path()
+        # 不读取旧版 YAML，即使旧主题仍保存着旧路径。
+        if custom.suffix.lower() != '.json':
+            custom = custom.with_name('poi_direct_mapping.json')
+        if custom != base and custom.is_file():
+            return _load(str(base), str(custom), base_time, custom.stat().st_mtime_ns)
+    return _load(str(base), '', base_time, 0)
 
 def load_mapping(path: str|Path|None=None, *, defaults: bool=False) -> dict:
-    base=bundled_path();custom=Path(path) if path is not None else user_path()
-    # 不读取旧版 YAML，即使旧主题仍保存着旧路径。
-    if custom.suffix.lower()!='.json':custom=custom.with_name('poi_direct_mapping.json')
-    mtime=custom.stat().st_mtime_ns if not defaults and custom.is_file() else 0
-    return _load(str(base),str(custom),base.stat().st_mtime_ns,mtime)
+    return load_mapping_snapshot(path, defaults=defaults).entries
 
 def clear_cache() -> None:
     _load.cache_clear()

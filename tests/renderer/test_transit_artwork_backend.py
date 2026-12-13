@@ -236,7 +236,7 @@ def test_pending_preview_coalescing_preserves_exported_revision(tmp_path, monkey
 
 @pytest.mark.parametrize('exists', [True, False])
 def test_engine_freezes_mapping_contents_and_absence(tmp_path, monkeypatch, transit_job, exists):
-    from csmodernmap.services.poi.direct_mapping import load_mapping
+    from csmodernmap.services.poi.direct_mapping import bundled_path, load_mapping
     engine, _ = setup_engine(tmp_path)
     job, document, session = transit_job
     engine.backend.document, engine.backend.session = document, session
@@ -267,7 +267,10 @@ def test_engine_freezes_mapping_contents_and_absence(tmp_path, monkeypatch, tran
         pump(engine, lambda: not engine._artwork_active)
         assert engine.artwork_state.freeze().identity == (0, 1)
         assert observed[0][1] == (not original if exists else original)
-        assert not observed[0][0].exists()
+        if exists:
+            assert not observed[0][0].exists()
+        else:
+            assert observed[0][0] == bundled_path()
     finally:
         release.set()
         engine.backend.close()

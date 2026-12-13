@@ -37,8 +37,19 @@ public sealed partial class MainWindow
     private async Task ApplyPresentedSceneStateAsync(string scene, int revision)
     {
         var instance = _previewInstance;
-        await ApplySceneStateAsync();
-        if (!IsCurrentPreview(instance) || scene != _sceneId || revision != _revision) return;
+        bool Current() => IsCurrentPreview(instance) && scene == _sceneId && revision == _revision;
+        var theme = await _engine.RequestAsync("getPreviewTheme");
+        if (!Current()) return;
+        var state = await _engine.RequestAsync("getSnapshot");
+        if (!Current() || state.GetProperty("documentEpoch").GetInt32() != _engineDocumentEpoch) return;
+        _snapshot = state;
+        SendViewer(new { type = "applyTheme", theme, sceneId = scene, revision });
+        foreach (var item in state.GetProperty("layers").EnumerateObject())
+            SendViewer(LayerVisibilityCommand.Create(item.Name, LayerVisible(item.Name), scene, revision));
+        ApplyContext();
+        await RefreshBuildingCatalogAsync();
+        if (!Current()) return;
+        if (SettingsPanel.Children.Count == 0) ShowMapOverview();
         _appliedGuideScene = (scene, revision);
         SendPreviewUiState();
         SendLabelVisibility();

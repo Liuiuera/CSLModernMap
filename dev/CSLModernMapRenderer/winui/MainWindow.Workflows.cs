@@ -155,13 +155,8 @@ public sealed partial class MainWindow
             panel.Children.Add(box);
         }
     }
-    private int _regionPageRequest;
-    private async Task ShowRegionsAsync(string group)
+    private void ShowRegions(string group)
     {
-        var request = ++_regionPageRequest;
-        var generation = _documentGeneration;
-        await _engine.RequestAsync("getRegionCatalog");
-        if (request != _regionPageRequest || generation != _documentGeneration) return;
         ClearLayerPanel(SettingsPanel);
         var layer = group == "districts" ? "district" : "zone";
         SettingsPanel.Children.Add(new TextBlock { Text = LayerTitle(layer), FontSize = 18 });

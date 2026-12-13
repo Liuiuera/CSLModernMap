@@ -81,7 +81,7 @@ export class NavigationControl {
   private readonly endButton = this.endpointInput('destination');
   private readonly placeResults = navElement('div', 'place-results');
   private readonly morePlaces: HTMLButtonElement;
-  private placeLimit = 8;
+  private placeLimit = 0;
   private searchCandidates: Candidate[] = [];
   private placeMatches: Candidate[] = [];
   private focusedPlace = -1;
@@ -200,7 +200,7 @@ export class NavigationControl {
     this.morePlaces = this.button('morePlaces', () => {
       if (!this.picking) return;
       const key = this.picking, previous = this.placeLimit;
-      this.searchPlaces(key, previous+8); this.focusedPlace = previous; this.markPlaceFocus(key);
+      this.appendPlacePage(); this.focusedPlace = previous; this.markPlaceFocus(key);
       this.placeInputs[key].focus();
     });
     this.morePlaces.className = 'navigation-more-places'; this.morePlaces.hidden = true;
@@ -285,9 +285,9 @@ export class NavigationControl {
       if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
         event.preventDefault();
         if (this.placeResults.hidden) this.searchPlaces(key);
-        if (!this.placeMatches.length) return;
-        this.focusedPlace = this.focusedPlace < 0 ? event.key === 'ArrowDown' ? 0 : this.placeMatches.length-1
-          : (this.focusedPlace+(event.key === 'ArrowDown' ? 1 : -1)+this.placeMatches.length)%this.placeMatches.length;
+        if (!this.placeLimit) return;
+        this.focusedPlace = this.focusedPlace < 0 ? event.key === 'ArrowDown' ? 0 : this.placeLimit-1
+          : (this.focusedPlace+(event.key === 'ArrowDown' ? 1 : -1)+this.placeLimit)%this.placeLimit;
         this.markPlaceFocus(key);
       }
     });
@@ -296,37 +296,44 @@ export class NavigationControl {
 
   setSearchCandidates(candidates: Candidate[], locate: (feature: SearchFeature) => void): void {
     this.searchCandidates = candidates; this.locatePlace = locate;
-    if (this.picking && document.activeElement === this.placeInputs[this.picking]) this.searchPlaces(this.picking);
+    if (this.picking && (!this.placeResults.hidden || document.activeElement === this.placeInputs[this.picking])) this.searchPlaces(this.picking);
   }
 
   private closePlaces(): void {
-    this.placeMatches = []; this.focusedPlace = -1; this.placeResults.replaceChildren(); this.placeResults.hidden = true;
+    this.placeMatches = []; this.placeLimit = 0; this.focusedPlace = -1; this.placeResults.replaceChildren(); this.placeResults.hidden = true;
     this.morePlaces.hidden = true;
     for (const input of Object.values(this.placeInputs)) {
       input.setAttribute('aria-expanded', 'false'); input.removeAttribute('aria-activedescendant');
     }
   }
 
-  private searchPlaces(key: 'origin' | 'destination', limit = 8): void {
+  private searchPlaces(key: 'origin' | 'destination'): void {
     const query = this.placeInputs[key].value;
     this.closePlaces();
     if (!query.trim()) { this.message.textContent = text(key === 'origin' ? 'pickOrigin' : 'pickDestination'); return; }
-    const matches = searchGroups(this.searchCandidates, query).flatMap(group => group.items);
-    this.placeLimit = limit; this.placeMatches = matches.slice(0, limit); this.morePlaces.hidden = matches.length <= limit;
+    this.placeMatches = searchGroups(this.searchCandidates, query).flatMap(group => group.items);
+    this.appendPlacePage();
     this.placeResults.hidden = !this.placeMatches.length;
     this.placeInputs[key].setAttribute('aria-expanded', String(!this.placeResults.hidden));
     this.message.textContent = text(this.placeMatches.length ? key === 'origin' ? 'pickOrigin' : 'pickDestination' : 'noPlaces');
-    this.placeMatches.forEach((candidate, index) => {
+  }
+
+  private appendPlacePage(): void {
+    const start = this.placeLimit;
+    this.placeLimit = Math.min(this.placeMatches.length, start + 8);
+    this.morePlaces.hidden = this.placeLimit === this.placeMatches.length;
+    for (let index = start; index < this.placeLimit; index++) {
+      const candidate = this.placeMatches[index];
       const option = document.createElement('div'); option.setAttribute('role', 'option'); option.setAttribute('aria-selected', 'false');
       option.id = `navigation-place-${index}`;
-      option.setAttribute('aria-posinset', String(index+1)); option.setAttribute('aria-setsize', String(matches.length));
+      option.setAttribute('aria-posinset', String(index+1)); option.setAttribute('aria-setsize', String(this.placeMatches.length));
       const props = candidate.feature.properties;
       const kind = props.geometryRole === 'station' || props.sourceKind === 'stop' || props.stationId
         ? text('station') : i18n.t(`search_group_${candidate.kind}`);
       option.textContent = `${candidate.name} · ${candidate.categoryName || kind}${candidate.context ? ` · ${candidate.context}` : ''}`;
       option.addEventListener('pointerdown', event => event.preventDefault());
       option.addEventListener('click', () => this.submitPlace(candidate)); this.placeResults.append(option);
-    });
+    }
   }
 
   private markPlaceFocus(key: 'origin' | 'destination'): void {
@@ -478,7 +485,7 @@ export class NavigationControl {
     this.setDrivingPreferences(this.drivingPreferences);
     this.renderEndpoints(); this.renderCards(); this.displayResult();
     if (!this.result && this.busy) this.message.textContent = text('computing');
-    if (this.picking && document.activeElement === this.placeInputs[this.picking] && !this.composing) this.searchPlaces(this.picking);
+    if (this.picking && (!this.placeResults.hidden || document.activeElement === this.placeInputs[this.picking]) && !this.composing) this.searchPlaces(this.picking);
   }
 
   setScene(loader: ((signal: AbortSignal) => Promise<NavigationPackage>) | null, routeOmitted = false, incomplete = false): void {
@@ -534,7 +541,6 @@ export class NavigationControl {
     this.panel.hidden = true; this.clearRoute(); this.client?.stop();
     this.client = null; this.loading = null; this.loader = null; this.epoch++;
     this.loadAbort.abort(); this.loadAbort = new AbortController();
-    this.searchCandidates = [];
     this.excludedModes.clear();
     this.setDrivingPreferences({});
     this.modeOptions.replaceChildren();

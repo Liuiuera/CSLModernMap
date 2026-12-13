@@ -87,19 +87,6 @@ def compile_navigation(document) -> dict:
         road.id for road in document.networks).items() if count > 1}
     excluded = Counter()
     geometries, edges, walking_roads = {}, [], []
-    parent = {}
-
-    def component(node):
-        parent.setdefault(node, node)
-        root = node
-        while parent[root] != root:
-            root = parent[root]
-        while parent[node] != node:
-            previous = node
-            node = parent[node]
-            parent[previous] = root
-        return root
-
     road_count = direction_known = access_known = 0
     for road in sorted(document.networks, key=lambda item: item.id):
         if str(road.kind) != "ROAD":
@@ -176,10 +163,8 @@ def compile_navigation(document) -> dict:
                 "congestion": jam, "speedLimitMps": speed, "speedSource": speed_source,
                 "recommendedCostPerMeter": factor,
             })
-        parent[component(end)] = component(start)
     used = {node for edge in edges for node in (edge["fromNode"], edge["toNode"])}
     nodes = {node: nodes[node] for node in sorted(used)}
-    components = {node: component(node) for node in nodes}
     cost_keys = {"congestion", "speedLimitMps", "speedSource", "recommendedCostPerMeter"}
     topology = [{key: value for key, value in edge.items() if key not in cost_keys | {"name"}}
                 for edge in edges]
@@ -205,14 +190,14 @@ def compile_navigation(document) -> dict:
         "costModel": COST_MODEL, "durationModel": DURATION_MODEL,
         "capturedAt": document.metadata.exported_at,
         "coordinates": {"unit": "meter", "axes": "x,y,z;y-up", "projection": "csl-local-v1"},
-        "nodes": nodes, "geometries": geometries, "edges": edges, "components": components,
+        "nodes": nodes, "geometries": geometries, "edges": edges,
         "transit": transit,
         "capabilities": {**driving_capabilities,
                          "directedRoads": coverage(direction_known), "carAccess": coverage(access_known),
                          "turnRules": "missing", "walkingGraph": "bidirectional-roads",
                          "transitOrder": "exported" if any(e["mode"] == "RIDE" for e in transit["edges"]) else "missing"},
         "diagnostics": {"roadCount": road_count, "nodeCount": len(nodes), "edgeCount": len(edges),
-                        "weakComponents": len(set(components.values())), "excluded": dict(excluded),
+                        "excluded": dict(excluded),
                         **driving_diagnostics,
                         "ruleScope": "native-car-lanes;turns-and-third-party-overrides-unverified"},
     }
@@ -223,7 +208,7 @@ def clip_navigation(package: dict, bounds, *, selected_route=None) -> dict:
     from shapely.geometry import LineString, Point, box
 
     region = box(bounds[0], bounds[1], bounds[2], bounds[3])
-    result = {**package, "nodes": {}, "geometries": {}, "edges": [], "components": {},
+    result = {**package, "nodes": {}, "geometries": {}, "edges": [],
               "exportRegion": list(bounds), "rangeLimited": True}
     nodes = package["nodes"]
     geometries = package["geometries"]
@@ -241,7 +226,8 @@ def clip_navigation(package: dict, bounds, *, selected_route=None) -> dict:
             if inside:
                 station_centers[owner] = [sum(p[i] for p in inside)/len(inside) for i in range(3)]
     parts_by_ref = {}
-    edge_spans = {}
+    transit_route = "transit" in package and isinstance(selected_route, dict) and selected_route.get("costProfile") == "transit"
+    edge_spans = {} if selected_route is not None and not transit_route else None
     for ref, xyz in geometries.items():
         spans = []
         traversed = 0.0
@@ -284,9 +270,11 @@ def clip_navigation(package: dict, bounds, *, selected_route=None) -> dict:
             result["nodes"].update({"facility:"+owner: center, stop: platform})
             result["geometries"][ref] = [center, platform]
             result["edges"].append(edge)
-            edge_spans.setdefault(edge["id"], []).append((edge["id"], 0, 1))
+            if edge_spans is not None:
+                edge_spans.setdefault(edge["id"], []).append((edge["id"], 0, 1))
             continue
-        total = sum(dist(p, q) for p, q in zip(original, original[1:]))
+        # 站内边已在上面单独处理。其余方向边的长度就是编译时的完整折线长度。
+        total = edge["lengthM"]
         for index, (a, b, points) in enumerate(parts_by_ref[ref]):
             whole = a <= 1e-7 and b >= total - 1e-7
             # 乘车区间的边界切点不能上下车。
@@ -304,13 +292,14 @@ def clip_navigation(package: dict, bounds, *, selected_route=None) -> dict:
                 "geometryRef": part_ref, "fromNode": end if edge["reverse"] else start,
                 "toNode": start if edge["reverse"] else end,
                 "lengthM": edge["lengthM"] if whole else sum(dist(p, q) for p, q in zip(points, points[1:]))})
-            low, high = ((1-b/total, 1-a/total) if edge["reverse"] else (a/total, b/total)) if total else (0, 1)
-            edge_spans.setdefault(edge["id"], []).append((edge_id, low, high))
+            if edge_spans is not None:
+                low, high = ((1-b/total, 1-a/total) if edge["reverse"] else (a/total, b/total)) if total else (0, 1)
+                edge_spans.setdefault(edge["id"], []).append((edge_id, low, high))
     result["graphRevision"] = _digest([package["graphRevision"], bounds])
     driving_capabilities, driving_diagnostics = _driving_coverage(result["edges"])
     result["capabilities"] = {**package["capabilities"], **driving_capabilities}
     result["diagnostics"] = {**package["diagnostics"], **driving_diagnostics, "edgeCount": len(result["edges"]),
-                              "nodeCount": len(result["nodes"]), "weakComponents": None}
+                              "nodeCount": len(result["nodes"])}
     if "stationObjects" in package:
         result["stationObjects"] = {}
         for owner, obj in package["stationObjects"].items():
@@ -320,16 +309,14 @@ def clip_navigation(package: dict, bounds, *, selected_route=None) -> dict:
     if "transit" in package:
         network = {**package, **package["transit"]}
         del network["transit"]
-        transit_route = isinstance(selected_route, dict) and selected_route.get("costProfile") == "transit"
         clipped = clip_navigation(network, bounds, selected_route=selected_route if transit_route else None)
         result["transit"] = {key: clipped[key] for key in ("nodes", "geometries", "edges", "costModel", "stationObjects") if key in clipped}
         missing_edges += clipped["diagnostics"].get("missingClipEdges", 0)
         if transit_route:
             result["selectedRoute"] = clipped["selectedRoute"]
-            selected_route = None
     if missing_edges:
         result["diagnostics"]["missingClipEdges"] = missing_edges
-    if selected_route is not None:
+    if edge_spans is not None:
         result["selectedRoute"] = _clip_selected_route(package, result, edge_spans, selected_route, bounds)
     return result
 

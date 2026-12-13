@@ -94,7 +94,7 @@ namespace CSLModernMap.Systems
             var previousSpeed = simulation.selectedSpeed;
             ExportResult result;
             int failedSamples;
-            string city;
+            string[] city;
             try
             {
                 simulation.selectedSpeed = 0;

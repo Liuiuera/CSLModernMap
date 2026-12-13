@@ -101,8 +101,7 @@ class LabelLayer(Layer):
 
     def render(self, ctx: RenderContext, document) -> None:
         # 标签管线经 MapDocumentView 从 CMM 惰性取数。
-        mapdata = (ctx.session._legacy_view() if ctx.session is not None
-                   else document)
+        mapdata = ctx.session._legacy_view()
         self.ctx = ctx
         self.mapdata = mapdata
         self.render_scale = ctx.zoom / ctx.final_zoom
@@ -112,7 +111,7 @@ class LabelLayer(Layer):
             ctx.shared['base_text_metrics'] = self._artwork_metrics
         job = self._job(ctx)
         capture = ctx.shared.get('artwork_capture')
-        if capture is not None and capture.draft and ctx.session is not None:
+        if capture is not None and capture.draft:
             layout_style = deepcopy(ctx.style.get('labels', {}))
             for section in ('road', 'district'):
                 cfg = layout_style.get(section, {})
@@ -131,19 +130,23 @@ class LabelLayer(Layer):
                 self._paint(replace(p, style=styles[p.label.style_ref]) for p in placements)
                 capture.diagnostics['baseLabels'] = summary
                 return
+        from ..labeling.collectors import DEFAULT_COLLECTORS, collect_road_names
+        from ..labeling.model import LabelKind
+        from ..labeling.road_paths import street_chains
+
         if growth := ctx.shared.get("city_growth"):
-            from ..labeling.collectors import collect_road_names
-            from ..labeling.model import LabelKind
-            if "growth_street_chains" not in ctx.shared:
-                index, stage = growth
-                ctx.shared["growth_street_chains"] = {c.id: c for c in index.street_chains(ctx.session)
-                                                      if index.segments.get(c.id, 100) <= stage}
-            chains = ctx.shared["growth_street_chains"]
-            pipeline = LabelPipeline(collectors={
-                LabelKind.ROAD_NAME: lambda data, params: collect_road_names(data, params, chains=chains.values()),
-            })
+            index, stage = growth
+            chains = {c.id: c for c in index.street_chains(ctx.session)
+                      if index.segments.get(c.id, 100) <= stage}
+            collectors = {}
         else:
-            pipeline = LabelPipeline()
+            chains = {c.id: c for c in street_chains(mapdata)}
+            collectors = DEFAULT_COLLECTORS.copy()
+        # 采样与候选收集使用同一批链，成长模式仍只收道路名。
+        ctx.shared["street_chains"] = chains
+        collectors[LabelKind.ROAD_NAME] = lambda data, params: collect_road_names(
+            data, params, chains=chains.values())
+        pipeline = LabelPipeline(collectors=collectors)
         result = pipeline.run(
             mapdata,
             job,
@@ -155,7 +158,7 @@ class LabelLayer(Layer):
         )
         if capture is not None:
             capture.diagnostics['baseLabels'] = result.summary
-            if capture.draft and ctx.session is not None:
+            if capture.draft:
                 cache.keep_only('city.artwork.label-placement', key)
                 cache.put('city.artwork.label-placement', key, (result.placed, result.summary))
 
@@ -233,7 +236,7 @@ class LabelLayer(Layer):
             details = capture.font_details(text, font) | {'text': text, 'fontSize': font.size/4,
                 'strokeWidth': stroke/4, 'rasterScale': 4,
                 'path': [list(strip) for strip in logical_strips]}
-            recipe = {'source': image_resource(run), 'strips': strips,
+            recipe = {'source': image_resource(run, preview=False), 'strips': strips,
                       'bounds': (left, top, right, bottom), 'textHeight': th, 'pad': pad}
             capture.image(f'label:{self._artwork_label.id}', patch, box,
                           text_run=details, path_recipe=recipe)

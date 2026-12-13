@@ -13,7 +13,7 @@ from .metro_features import recommended_metro_output_size, metro_content_canvas_
 from .schematic_water import layout_and_water
 from .i18n import tr
 from .style import load_metro_style
-from .transit_context import build_transit_context
+from .transit_context import build_transit_view
 from .view_settings import station_merge_options
 
 
@@ -25,7 +25,7 @@ class RmpCancelled(RuntimeError):
     pass
 
 
-def generate_rmp(document, options, *, progress=None, cancelled=None):
+def generate_rmp(document, options, *, session=None, progress=None, cancelled=None):
     """返回站点、线路链、水域、设施和诊断；样式由编辑器注册表初始化。"""
     def report(fraction, message):
         if cancelled is not None and cancelled():
@@ -34,7 +34,7 @@ def generate_rmp(document, options, *, progress=None, cancelled=None):
             progress(fraction, message)
 
     report(0, tr("gui.rmp.progress.model"))
-    session = DocumentSession(document)
+    session = session if session is not None else DocumentSession(document)
     mapdata = session._legacy_view()
     cfg = deepcopy(load_metro_style(str(resource_dir("styles"))).data["transports"])
     enabled = transit.resolve_enabled(options.get("types", cfg["enabled"]))
@@ -44,7 +44,7 @@ def generate_rmp(document, options, *, progress=None, cancelled=None):
     st_cfg = cfg["station"]
     st_cfg.update(station_merge_options(options))
     st_cfg["facilities"]["enabled"] = bool(options.get("facilities_enabled", True))
-    model, lines, _ = build_transit_context(mapdata, cfg, enabled, facilities=True)
+    model, lines = build_transit_view(mapdata, cfg, enabled, facilities=True, session=session)
     if not lines:
         raise RmpSelectionError(tr("gui.transit.no_lines_selected"))
     report(.15, tr("gui.rmp.progress.layout"))

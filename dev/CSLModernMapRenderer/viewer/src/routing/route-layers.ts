@@ -1,6 +1,6 @@
 import type {ExpressionSpecification, Map as MapLibreMap} from 'maplibre-gl';
 import {completedRouteColor, missingRouteTrafficColor, trafficColor} from '../traffic-paint';
-import {geo, traversalPoints} from './geometry';
+import {cumulative, geo, edgesById, traversalPoints} from './geometry';
 import {routeStrokeFeatures, type RouteStroke} from './route-stroke';
 import {arrowOutlineWidth, turnArrowFeatures} from './turn-arrows';
 import type {DrivingCandidate, Edge, NavigationPackage, RouteResult} from './types';
@@ -38,9 +38,9 @@ export function routeGeometry(network: NavigationPackage, selected: RouteResult,
                               style: NavigationRoadStyle) {
   const transit = selected.costProfile === 'transit';
   const features: GeoJSON.Feature[] = [];
-  let selectedStrokes: GeoJSON.Feature[] = [];
+  let selectedStrokes: GeoJSON.Feature[] = [], arrows: GeoJSON.Feature[] = [];
   const data = transit ? network.transit! : network;
-  const byId = new Map(data.edges.map(edge => [edge.id, edge]));
+  const byId = edgesById(data.edges);
   const alternatives = transit ? [] : candidates.map(({route}) => route).filter(route => route !== selected);
   for (const route of [...alternatives, selected]) {
     const alternative = route !== selected;
@@ -48,9 +48,10 @@ export function routeGeometry(network: NavigationPackage, selected: RouteResult,
     const strokes: RouteStroke[] = [];
     for (const traversal of route.traversals) {
       const edge = byId.get(traversal.edgeId)!;
+      const points = traversalPoints(data, edge, traversal);
       strokes.push({properties: {...style.properties(edge), alternative, routeProfile: route.costProfile,
         mode: edge.mode, color: edge.color, schematic: edge.schematic ?? false, congestion: edge.congestion ?? -1},
-        points: traversalPoints(data, edge, traversal)});
+        edge, points, lengths: cumulative(points)});
       if (edge.mode === 'RIDE') for (const [node, name] of [[edge.fromNode, edge.fromStop], [edge.toNode, edge.toStop]] as const)
         features.push({type: 'Feature', properties: {mode: 'STOP', color: edge.color, sourceKind: 'stop', sourceId: node.slice(5), name},
           geometry: {type: 'Point', coordinates: geo(data.nodes[node])}});
@@ -58,9 +59,11 @@ export function routeGeometry(network: NavigationPackage, selected: RouteResult,
     const roadFeatures = routeStrokeFeatures(strokes, driving ? 2 : Infinity)
       .map((feature, id) => ({...feature, id: alternative ? `${route.costProfile}:${id}` : id}));
     features.push(...roadFeatures);
-    if (driving) selectedStrokes = roadFeatures;
+    if (driving) {
+      selectedStrokes = roadFeatures;
+      arrows = turnArrowFeatures(network, selected, strokes, style.widthMeters);
+    }
   }
-  const arrows = turnArrowFeatures(network, selected, style.widthMeters);
   features.push(...arrows);
   return {features, strokes: selectedStrokes, arrows};
 }

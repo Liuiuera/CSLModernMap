@@ -1,3 +1,4 @@
+import {edgesById} from './geometry';
 import {legacyTiming, lineElapsedSeconds, waitSeconds} from './line-timing';
 import type {Edge, NavigationPackage, Snap, RouteResult, TransitLeg, TransitPreference, TransitTimeModel} from './types';
 
@@ -19,17 +20,12 @@ export function preferenceSeconds(route: RouteResult, preference: TransitPrefere
 }
 
 export class JourneyTiming {
-  private readonly rides = new Map<string, Edge>();
-  private readonly owners = new Map<string, Set<string>>();
+  readonly owners = new Map<string, string>();
 
-  constructor(data: NonNullable<NavigationPackage['transit']>, readonly model = data.costModel?.timeModel ?? legacyTiming) {
-    for (const edge of data.edges) if (edge.mode === 'RIDE') this.rides.set(edge.id, edge);
-    for (const [station, object] of Object.entries(data.stationObjects ?? {})) {
-      for (const id of object.platforms) {
-        const owners = this.owners.get(id) ?? new Set<string>();
-        owners.add(station); this.owners.set(id, owners);
-      }
-    }
+  constructor(data: NonNullable<NavigationPackage['transit']>, readonly model = data.costModel?.timeModel ?? legacyTiming,
+              private readonly edges: ReadonlyMap<string, Edge> = edgesById(data.edges)) {
+    for (const [station, object] of Object.entries(data.stationObjects ?? {}))
+      for (const id of object.platforms) this.owners.set('stop:' + id, station);
   }
 
   estimate<T extends RouteResult>(candidate: T, origin: Snap, destination: Snap): T {
@@ -54,7 +50,7 @@ export class JourneyTiming {
         if (leg.walkKind !== 'transfer') total += leg.distanceM * this.model.walkSecondsPerMeter;
         continue;
       }
-      const edges = route.traversals.slice(leg.traversalStart, leg.traversalEnd).map(part => this.rides.get(part.edgeId)!);
+      const edges = route.traversals.slice(leg.traversalStart, leg.traversalEnd).map(part => this.edges.get(part.edgeId)!);
       const elapsed = lineElapsedSeconds(edges, this.model);
       const wait = waitSeconds(leg.transitKind!, this.model);
       if (elapsed) {
@@ -65,8 +61,8 @@ export class JourneyTiming {
       if (lastStop !== undefined) {
         const previous = legs[index - 1];
         const meters = previous.walkKind === 'transfer' ? previous.distanceM : 0;
-        const sameStation = lastStop === firstStop ||
-          [...(this.owners.get(lastStop) ?? [])].some(station => this.owners.get(firstStop)?.has(station));
+        const owner = this.owners.get('stop:' + lastStop);
+        const sameStation = lastStop === firstStop || (owner !== undefined && owner === this.owners.get('stop:' + firstStop));
         // The transfer minimum applies only to time.
         const connection = sameStation ? this.model.stationTransferSeconds : Math.max(this.model.minimumTransferMeters, meters) * this.model.walkSecondsPerMeter;
         leg.transfer = {sameStation, walkingDistanceM: meters, walkingSeconds: connection, durationSeconds: wait === null ? null : connection + wait};

@@ -8,6 +8,7 @@ import zipfile
 import zlib
 from PIL import Image
 
+from ..performance import perf_span
 from .file_format import CMM_ARCHIVE_VERSIONS
 
 
@@ -50,7 +51,8 @@ def read_archive(path, *, on_warning=None):
     if "city.json" not in entries:
         raise ValueError("CMM archive is missing city.json")
     text = entries["city.json"].decode("utf-8-sig")
-    raw = json.loads(text)
+    with perf_span(None, "load.json_parse"):
+        raw = json.loads(text)
     if not isinstance(raw, dict) or raw.get("schema_version") not in CMM_ARCHIVE_VERSIONS:
         raise ValueError("CMM ZIP requires schema_version " + " or ".join(CMM_ARCHIVE_VERSIONS))
     try:
@@ -62,7 +64,7 @@ def read_archive(path, *, on_warning=None):
             raise
         on_warning("READ_SATELLITE_SKIPPED", str(error))
         png, info, layer_bytes = None, None, {}
-    return text, png, info, entries.get("edits.json"), layer_bytes
+    return raw, png, info, entries.get("edits.json"), layer_bytes
 
 
 def _satellite(info, entries):
@@ -137,7 +139,6 @@ def write_archive(document, path):
                 archive.writestr(document._satellite_info["layers"][name], data, compress_type=zipfile.ZIP_STORED)
             if document._archive_edits is not None:
                 archive.writestr("edits.json", json.dumps(document._archive_edits, ensure_ascii=False))
-        read_archive(temp)
         os.replace(temp, path)
     finally:
         temp.unlink(missing_ok=True)

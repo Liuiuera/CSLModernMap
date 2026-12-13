@@ -74,6 +74,7 @@ let layerGroups: [(String, [(String, String)])] = [
     lazy var rmp = RmpController(owner: self)
     lazy var cityGrowth = CityGrowthController(owner: self)
     var snapshot: JSON = [:]
+    var mapStatistics: JSON?
     var metadata: JSON = [:]
     var epoch = 0
     var sceneID = ""

@@ -101,7 +101,7 @@ def test_city_pixels_are_independent_of_bounds_and_resolution(city_job):
     first = None
     for edge, cell in ((2048, 5760), (4096, 4800), (8192, 3200)):
         document.terrain = replace(document.terrain, cell=cell)
-        renderer = _build_normal_renderer(job['ui'], job['style'], job['layers'], edge, False, 'normal')
+        renderer = _build_normal_renderer(job['ui'], job['style'], job['layers'], edge, 'normal')
         actual = prepare_style(renderer.style, document, (edge, edge), element_scale=.75)
         if first is None: first = actual
         assert actual == first
@@ -192,7 +192,6 @@ def test_city_keeps_standard_transit_symbols_names_and_badges(transit_job):
 
 
 def test_station_capture_ignores_legacy_aspect_and_uses_outer_diameter():
-    from types import SimpleNamespace
     from csmodernmap.artwork_capture import ArtworkCapture
     from csmodernmap.layers.transport_layer import TransportLayer
     from test_station_poi_adapter import context
@@ -201,9 +200,8 @@ def test_station_capture_ignores_legacy_aspect_and_uses_outer_diameter():
     layer.ctx, layer.render_scale, layer._cfg = ctx, 1, {}
     layer._artwork = ArtworkCapture()
     cfg = {'diameter':12,'border_width':1}
-    info = (100, 100, 6, 2, ['#204080', '#804020'], True, 0, 1.5,
-            'auto', SimpleNamespace(id='transfer'))
-    layer._paint_station_symbols([info], cfg)
+    cfg['aspect'] = 1.5
+    layer._paint_station(100, 100, 6, cfg, station_id='transfer', transfer=True, color='#204080')
     assert len(layer._artwork.objects) == 1
     assert layer._artwork.objects[0]['bbox'] == [94,94,106,106]
     assert layer._artwork.resources

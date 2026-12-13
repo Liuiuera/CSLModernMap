@@ -83,6 +83,6 @@ extension InterfaceController {
         guard previewRotationEnabled,
               textValue(frame["sceneId"]) == sceneID, frame["revision"] as? Int == revision,
               let delta = frame["delta"] as? Int, delta == -90 || delta == 90 else { return }
-        update("setOutputOption", ["key": "rotation", "rotationDelta": delta], refresh: false, previewScene: previewIdentity)
+        update("setOutputOption", ["key": "rotationDelta", "value": delta], refresh: false, previewScene: previewIdentity)
     }
 }

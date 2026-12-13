@@ -224,7 +224,7 @@ def plan_update(source, calibration, *, source_id, overrides=None):
             continue
         if path.endswith('.line_width') or path == 'transports.station.diameter':
             continue
-        at = short_edge/4096 if rule == 'watermark' else .25 if rule == 'badge' else zoom
+        at = min(dims)/4096 if rule == 'watermark' else .25 if rule == 'badge' else zoom
         value = _resolve_size(raw, at)
         if rule == 'world-distance':
             value *= zoom
@@ -322,6 +322,12 @@ def include_view_sizes(plan, source, calibration, view_sizes):
     presentation = view_sizes.get('presentation', {})
     def scale(key):
         return max(.5, min(pixels.number(presentation.get(key, 1), key, positive=True), 2))
+
+    def assign(path, value, origin):
+        pixels.put(data, path, pixels.number(value, path))
+        record['fields'].append({'source': origin, 'target': path, 'value': value,
+                                 'rule': 'legacy-transit-view', 'origin': 'view-settings'})
+
     icon, label = scale('icon_scale'), scale('label_scale')
     transport, poi = data['transports'], data['poi_icons']
     line_ratio = pixels.number(source.get('transports', {}).get('transit_view', {}).get('width_scale', 1.7),
@@ -351,8 +357,10 @@ def include_view_sizes(plan, source, calibration, view_sizes):
             assign('poi_icons.'+key, value*icon*ratio, 'facilities.icon_size')
     else:
         for key in ('icon_size', 'bg_circle_size'):
-            poi[key] *= icon
-    poi['name_size'] *= label
+            assign('poi_icons.'+key, poi[key]*icon, 'presentation.icon_scale')
+    assign('poi_icons.name_size', poi['name_size']*label, 'presentation.label_scale')
+    record['targetDigest'] = digest(data)
+    return result
 
 
 def commit_update(source_path, target_directory, plan):

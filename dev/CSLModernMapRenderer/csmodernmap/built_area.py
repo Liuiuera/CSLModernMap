@@ -80,7 +80,7 @@ def _dilate_binary(arr: np.ndarray, r: int) -> np.ndarray:
     return out
 
 
-def _source_polys(source):
+def _source_polys(source, include_parks):
     """归一化输入：返回 (建筑多边形迭代器, 公园多边形列表)。
 
     支持 :class:`MapDocument`（首选）与 legacy ``MapData``（过渡）。
@@ -98,7 +98,7 @@ def _source_polys(source):
         park_polys = [
             [(p.x, p.z) for p in district.boundary.points]
             for district in source.park_zones if district.boundary
-        ]
+        ] if include_parks else []
         return building_polys(), park_polys
 
     def building_polys():
@@ -108,7 +108,7 @@ def _source_polys(source):
     park_polys = [
         [(p.x, p.z) for p in park.points]
         for park in getattr(source, "parks", ()) or ()
-    ]
+    ] if include_parks else []
     return building_polys(), park_polys
 
 
@@ -135,7 +135,7 @@ def _build_area_mask(
     gw = gx1 - gx0 + 1
     gh = gz1 - gz0 + 1
 
-    building_polys, park_polys = _source_polys(source)
+    building_polys, park_polys = _source_polys(source, include_parks)
     mask = Image.new("L", (gw, gh), 0)
     d = ImageDraw.Draw(mask)
     for service, pts_world in building_polys:

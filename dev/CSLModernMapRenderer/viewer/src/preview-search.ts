@@ -10,6 +10,13 @@ export type Candidate = {
 };
 export type SearchGroup = {key: string; label: string; locale: string; items: Candidate[]};
 
+const featureSources = [
+  ['buildings', 'building', 'buildingId'], ['roads', 'road', 'roadId'],
+  ['districts', 'area', 'areaId'], ['zones', 'area', 'areaId'],
+] as const;
+const poiSources = ['pois', 'transitViewPois', 'stations'];
+export const searchSourceKeys = [...featureSources.map(([key]) => key), ...poiSources];
+
 export function searchCandidates(sources: SearchSources): Candidate[] {
   const unique = new Map<string, Candidate>();
   const add = (key: string, kind: Candidate['kind'], feature: SearchFeature, poi = false) => {
@@ -27,14 +34,11 @@ export function searchCandidates(sources: SearchSources): Candidate[] {
     if (!poi && props.geometryRole === 'road-surface') item.feature = feature;
     unique.set(key, item);
   };
-  for (const [source, kind, id] of [
-    ['buildings', 'building', 'buildingId'], ['roads', 'road', 'roadId'],
-    ['districts', 'area', 'areaId'], ['zones', 'area', 'areaId'],
-  ] as const) for (const feature of sources[source]?.features ?? [])
+  for (const [source, kind, id] of featureSources) for (const feature of sources[source]?.features ?? [])
     add(`${source}:${feature.properties[id] ?? feature.properties.featureId ?? feature.id}`, kind, feature);
 
   const seenPois = new Set<string>();
-  for (const source of ['pois', 'transitViewPois', 'stations']) for (const feature of sources[source]?.features ?? []) {
+  for (const source of poiSources) for (const feature of sources[source]?.features ?? []) {
     const p = feature.properties, id = String(p.poiId ?? p.featureId ?? feature.id);
     if (seenPois.has(id)) continue;
     seenPois.add(id);

@@ -372,7 +372,7 @@ public sealed partial class MainWindow
                 if (!Current()) return;
                 await RefreshSnapshotAsync();
                 if (!Current()) return;
-                await ApplyContextAsync(refresh: false);
+                ApplyContext();
                 foreach (var item in _snapshot.GetProperty("layers").EnumerateObject())
                     SendViewer(LayerVisibilityCommand.Create(item.Name, LayerVisible(item.Name), _sceneId, _revision));
             }

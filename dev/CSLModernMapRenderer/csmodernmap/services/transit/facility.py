@@ -1,6 +1,7 @@
 """将 CMM 站点与设施进行匹配。"""
 from __future__ import annotations
 
+from itertools import chain
 import math
 import re
 
@@ -108,12 +109,14 @@ def match_facilities(mapdata, stations, *, distances=None, merge_distances=None
     merge_limits.update({kind: float(value) for kind, value in (merge_distances or {}).items()
                          if kind in merge_limits and float(value) > 0})
 
-    sources = [*(getattr(mapdata, "buildings", ()) or ()),
-               *(getattr(mapdata, "parks", ()) or ())]
+    sources = chain(mapdata.buildings, mapdata.parks)
     candidates = []
     for item in sources:
-        kind, position = _facility_kind(item), _centre(item)
-        if kind is not None and position is not None:
+        kind = _facility_kind(item)
+        if kind is None:
+            continue
+        position = _centre(item)
+        if position is not None:
             raw_id = getattr(item, "id", None)
             candidates.append((kind, position, _name(item),
                                int(raw_id) if raw_id is not None else None))

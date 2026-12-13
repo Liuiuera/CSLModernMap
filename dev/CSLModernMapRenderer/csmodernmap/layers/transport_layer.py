@@ -397,8 +397,6 @@ class TransportLayer(Layer):
         self._artwork = ctx.shared.get("artwork_capture")
         self._performance = ctx.performance
         self._cfg = cfg
-        from ..pixel_sizes import validate
-        validate(ctx.style.data)
         self._pixel_aa = ctx.zoom / ctx.final_zoom
         # 交通线路标签统一读取主题 transports.label.font；旧主题没有该字段
         # 时默认使用黑体（SimHei）。
@@ -1092,4 +1090,8 @@ class TransportLayer(Layer):
         return img.resize((w1, h1), Image.LANCZOS)
 
     def _get_font(self, size_px: int, bold: bool = False, *, minimum_size: int = 6) -> ImageFont.FreeTypeFont:
-        return load_pillow_font(size_px, self._font_family, bold, minimum_size=minimum_size, cache=self._font_cache)
+        size = max(round(size_px), minimum_size)
+        key = (size, bold)
+        if key not in self._font_cache:
+            self._font_cache[key] = load_pillow_font(size, self._font_family, bold, minimum_size=minimum_size)
+        return self._font_cache[key]

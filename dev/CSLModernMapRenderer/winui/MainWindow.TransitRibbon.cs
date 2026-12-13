@@ -199,7 +199,7 @@ public sealed partial class MainWindow
                 if (context == "metro") MarkMetroGenerationChanged();
                 else if (draft) await RefreshCityArtworkCoreAsync(null, debounce: false);
                 else await RefreshLivePreviewAsync();
-                if (Current() && context != "metro") await ApplyContextAsync(refresh: false);
+                if (Current() && context != "metro") ApplyContext();
             }
             if (!Current()) return;
             if (writeError is not null)

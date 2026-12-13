@@ -6,11 +6,15 @@ from __future__ import annotations
 import hashlib
 import json
 from dataclasses import asdict, dataclass, field
-from typing import Any, Callable
+from typing import TYPE_CHECKING, Any, Callable
+from uuid import uuid4
 
 from .model import MapDocument
 from .transit_domain import JobParams
 from ..performance import current_recorder, perf_span, measured
+
+if TYPE_CHECKING:
+    from ..services.poi.model import POIJobParams
 
 
 def _fingerprint(params: dict[str, Any] | Any) -> str:
@@ -111,6 +115,7 @@ class DocumentSession:
 
     document: MapDocument
     service_cache: ServiceCache = field(default_factory=ServiceCache)
+    preview_id: str = field(default_factory=lambda: uuid4().hex, init=False, repr=False, compare=False)
     _surface_cache: Any = field(default=None, init=False, repr=False)
 
     # 常用派生服务的便捷访问入口。
@@ -166,30 +171,19 @@ class DocumentSession:
             SurfaceCompileOptions,
             SurfaceCompiler,
         )
-        allowed = SurfaceCompileOptions.__dataclass_fields__
-        options = SurfaceCompileOptions(**{
-            key: value for key, value in (params or {}).items() if key in allowed
-        })
+        options = SurfaceCompileOptions(**(params or {}))
         if self._surface_cache is None:
             from ..services.surface_cache import SurfaceCache
             self._surface_cache = SurfaceCache()
+        # 缓存只属于当前文档。独立编译器跨文档复用时仍需内容指纹。
         return SurfaceCompiler(self._surface_cache).compile(
-            self.document, options, fingerprint=self.surface_fingerprint())
+            self.document, options, fingerprint=self.preview_id, keep_occupancy=False)
 
-    def surface_fingerprint(self) -> str:
-        from ..services.surface_compiler import document_surface_fingerprint
-        return self.service_cache.get_or_compute(
-            "surface_fingerprint", {}, lambda: document_surface_fingerprint(self.document))
-
-    def facility_catalog(self, mapping=None, *, legacy: bool = False) -> Any:
+    def facility_catalog(self, *, legacy: bool = False) -> Any:
         from ..services.poi.facility import build_facility_groups
-        from ..services.poi.mapping_registry import load_mapping_registry
-        mapping = mapping if mapping is not None else load_mapping_registry()
         return self.service_cache.get_or_compute(
-            "facility_catalog", {"mapping": asdict(mapping), "legacy": legacy},
-            # POI 视图的区域锚点与文档原生目录不同。
-            lambda: build_facility_groups(
-                self._legacy_view() if legacy else self.document, mapping=mapping))
+            "facility_catalog", "legacy" if legacy else "native",
+            lambda: build_facility_groups(self._legacy_view() if legacy else self.document))
 
     def hillshade(self, params: dict[str, Any] | None = None) -> Any:
         """返回缓存的地形晕渲数组。"""
@@ -209,25 +203,23 @@ class DocumentSession:
         return self.service_cache.get_or_compute(
             "station_name_index", {}, lambda: StationNameIndex(self._legacy_view()))
 
-    def transit_model(self, params: JobParams | dict[str, Any] | None = None) -> Any:
+    def transit_model(self, params: JobParams | None = None) -> Any:
         """返回缓存的交通渲染上下文。"""
-        params = params if isinstance(params, JobParams) else JobParams(**(params or {}))
+        params = params or JobParams()
         return self.service_cache.get_or_compute(
             "transit_model", asdict(params),
             lambda: self._build_transit_model(params))
 
-    def poi_catalog(self, params: dict[str, Any] | None = None, *, override_path: str | None = None) -> Any:
-        """返回缓存的 POI 目录。"""
+    def poi_catalog(self, params: POIJobParams | None = None, *, override_path: str | None = None) -> Any:
+        """同一份映射即使冻结到不同的临时文件也共用目录。"""
         from ..services.poi.service import produce
-        from ..services.poi.direct_mapping import load_mapping
+        from ..services.poi.direct_mapping import load_mapping_snapshot
         from ..services.poi.model import POIJobParams
-        params = params if isinstance(params, POIJobParams) else POIJobParams(**(params or {}))
-        # 编辑任务将映射冻结到临时文件；内容相同的映射不因路径变化重复派生。
-        key = {'params': params.fingerprint, 'mapping': load_mapping(override_path)}
+        params = params or POIJobParams()
+        mapping = load_mapping_snapshot(override_path)
         return self.service_cache.get_or_compute(
-            "poi_catalog", key,
-            lambda: produce(self._legacy_view(), params, override_path=override_path,
-                            session=self))
+            "poi_catalog", f"{params.fingerprint}:{mapping.fingerprint}",
+            lambda: produce(self._legacy_view(), params, direct=mapping.entries, session=self))
 
     def labels(self, params: dict[str, Any] | None = None) -> Any:
         """返回缓存的标注流程结果。"""
@@ -260,7 +252,7 @@ class DocumentSession:
     def _build_transit_model(self, params: JobParams) -> Any:
         from ..services.transit import build_transit_model
         return build_transit_model(self._legacy_view(), params,
-                                   name_index=self.station_name_index())
+                                   name_index_factory=self.station_name_index, facilities=False)
 
     def _build_labels(self, params: dict) -> Any:
         from ..labeling import LabelPipeline

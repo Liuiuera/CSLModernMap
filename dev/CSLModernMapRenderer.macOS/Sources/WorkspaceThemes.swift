@@ -51,10 +51,8 @@ extension InterfaceController {
                 guard self.epoch == generation, textValue(object(self.snapshot["themeUpdate"])["theme"]) == textValue(notice["theme"]) else { return }
                 _ = try await self.engine.request("acknowledgeThemeUpdate", ["documentEpoch": generation, "apply": response == .alertFirstButtonReturn, "theme": notice["theme"] ?? "", "revision": notice["revision"] ?? "", "sourceDigest": notice["sourceDigest"] ?? ""])
                 try await self.refreshSnapshot()
-                if self.snapshot["hasDocument"] as? Bool == true {
-                    _ = try await self.engine.request("refreshPreview")
-                    try await self.applySceneState()
-                }
+                guard self.epoch == generation else { return }
+                try await self.refreshMapPreview()
             }
         }
     }

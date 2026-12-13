@@ -60,7 +60,6 @@ public sealed partial class MainWindow
     {
         if (scope == SettingsPanel)
         {
-            _regionPageRequest++;
             SettingsHeader.Children.Clear(); SettingsHeader.Visibility = Visibility.Collapsed;
             OverviewButton.Visibility = Visibility.Visible;
             _refreshPublicTransitSettings = null; _selectPublicTransitPage = null;

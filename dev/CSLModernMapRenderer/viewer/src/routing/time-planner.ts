@@ -20,17 +20,15 @@ export class TimePlanner {
   private readonly rides: Edge[] = [];
   private readonly running: number[] = [];
   private readonly departures = new Map<number, number[]>();
-  private readonly owners = new Map<string, string>();
   private readonly connections = new Map<number, Connections>();
   private readonly connectionLimit: number;
   private endpoints?: {a: Snap; b: Snap; start: Tree; end: Tree};
   readonly unknownModes = new Set<string>();
 
-  constructor(data: NavigationPackage, private readonly model: TransitTimeModel) {
+  constructor(data: NavigationPackage, private readonly model: TransitTimeModel,
+              private readonly owners: ReadonlyMap<string, string>) {
     for (const node of Object.keys(data.nodes)) this.nodes.set(node, this.nodes.size);
     this.adjacent = Array.from(this.nodes, () => []);
-    for (const [owner, station] of Object.entries(data.stationObjects ?? {}))
-      for (const id of station.platforms) this.owners.set('stop:' + id, owner);
     for (const edge of data.edges) {
       const from = this.nodes.get(edge.fromNode)!;
       if (edge.mode === 'RIDE') {
@@ -59,9 +57,13 @@ export class TimePlanner {
   }
 
   private tree(start: number | Snap): Tree {
+    const prev = new Int32Array(this.nodes.size).fill(-1), seeds = new Map<number, Step>();
+    return {dist: this.walkingDistances(start, prev, seeds), prev, seeds};
+  }
+
+  private walkingDistances(start: number | Snap, prev?: Int32Array, seeds?: Map<number, Step>): Float64Array {
     const dist = new Float64Array(this.nodes.size).fill(Infinity);
-    const prev = new Int32Array(this.nodes.size).fill(-1);
-    const seeds = new Map<number, Step>(), queue = new FlatQueue();
+    const queue = new FlatQueue();
     if (typeof start === 'number') { dist[start] = 0; queue.push(start, 0); }
     else {
       for (const i of this.refs.get(start.geometryRef)!) {
@@ -70,7 +72,7 @@ export class TimePlanner {
         const meters = (1-fraction)*edge.lengthM;
         if (meters < dist[node]) {
           dist[node] = meters; queue.push(node, meters);
-          if (fraction < 1) seeds.set(node, {...full(edge), fromFraction: fraction});
+          if (fraction < 1) seeds!.set(node, {...full(edge), fromFraction: fraction});
         }
       }
     }
@@ -80,18 +82,20 @@ export class TimePlanner {
       for (const i of this.adjacent[node]) {
         const next = this.to[i], total = meters + this.feet[i].lengthM;
         if (total < dist[next]) {
-          dist[next] = total; prev[next] = i; queue.push(next, total);
+          dist[next] = total;
+          if (prev) prev[next] = i;
+          queue.push(next, total);
         }
       }
     }
-    return {dist, prev, seeds};
+    return dist;
   }
 
   private fromStop(node: number): Connections {
     let entry = this.connections.get(node);
     if (entry) this.connections.delete(node);
     else {
-      const {dist} = this.tree(node);
+      const dist = this.walkingDistances(node);
       const stops = [...this.departures.keys()].filter(stop => Number.isFinite(dist[stop]))
         .sort((a, b) => dist[a] - dist[b]);
       entry = {stops: Int32Array.from(stops), meters: Float64Array.from(stops, stop => dist[stop])};
@@ -157,6 +161,7 @@ export class TimePlanner {
       const edge = this.rides[i], node = this.nodes.get(edge.toNode)!;
       const exit = score + end.dist[node]*walking;
       if (exit < best) { best = exit; winner = i; }
+      if (score >= best) continue;
       const connections = this.fromStop(node);
       for (let k = 0; k < connections.stops.length; k++) {
         const stop = connections.stops[k], meters = connections.meters[k];

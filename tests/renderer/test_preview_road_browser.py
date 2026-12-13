@@ -248,7 +248,9 @@ def test_real_city_with_png_reference(tmp_path, browser_page):
     from csmodernmap.renderer import Renderer
     document = load_document(os.environ['CSL_PREVIEW_REAL_ARCHIVE'], validate=False)
     session = DocumentSession(document)
-    scene = session.road_scene()
+    from csmodernmap.performance import PerformanceRecorder
+    with PerformanceRecorder().span("diagnostic_crossings"):
+        scene = session.road_scene()
     cells = Counter((floor(e.x/400), floor(e.z/400)) for e in scene.crossings)
     (gx, gz), _ = cells.most_common(1)[0]
     cx, cz = (gx+.5)*400, (gz+.5)*400

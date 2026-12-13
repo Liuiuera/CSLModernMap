@@ -310,8 +310,8 @@ namespace CSLModernMap.Systems
 
                 if (m_ExportWithSatellite)
                     MarkExportStarted("CSLModernMap.UI.ExportProgress.CapturingCity");
-                var result = CaptureCmmExport(out var text, directory);
-                BeginExportWrite(result, text);
+                var result = CaptureCmmExport(out var sections, directory);
+                BeginExportWrite(result, sections);
             }
             catch (Exception e)
             {
@@ -319,7 +319,7 @@ namespace CSLModernMap.Systems
             }
         }
 
-        private void BeginExportWrite(ExportResult result, string text, byte[] satellitePng = null)
+        private void BeginExportWrite(ExportResult result, string[] sections, byte[] satellitePng = null)
         {
             m_ExportProgress = 0;
             m_ShownExportProgress = 0;
@@ -328,7 +328,7 @@ namespace CSLModernMap.Systems
             // 后台只处理已采集的数据，不访问 ECS、游戏系统或 UI。
             m_ExportTask = Task.Run(() =>
             {
-                CmmWriter.Write(result.Path, text,
+                CmmWriter.Write(result.Path, sections,
                     progress => Volatile.Write(ref m_ExportProgress, progress), satellitePng);
                 return result;
             });

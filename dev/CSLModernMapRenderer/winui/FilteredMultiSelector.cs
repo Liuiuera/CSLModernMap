@@ -57,10 +57,10 @@ internal sealed class FilteredMultiSelector : Grid
     public int SelectedCount => _selected.Count;
     public int VisibleCount => _visible.Length;
 
-    public FilteredMultiSelector(IEnumerable<SelectorChoice> choices, IEnumerable<string> selected,
+    public FilteredMultiSelector(SelectorChoice[] choices, IEnumerable<string> selected,
         IEnumerable<string>? defaults = null)
     {
-        _choices = choices.ToArray();
+        _choices = choices;
         var known = _choices.Select(c => c.Id).ToHashSet();
         _selected = selected.Where(known.Contains).ToHashSet();
         _defaults = (defaults ?? _choices.Where(c => c.Available).Select(c => c.Id)).Where(known.Contains).ToHashSet();

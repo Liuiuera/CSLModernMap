@@ -95,7 +95,8 @@ class GuirBackend:
         # 中央 WebGL Preview Scene。revision 只增不减，编译线程提交前再次
         # 比对会话与 revision，避免旧地图或旧宽度结果覆盖新场景。
         self._preview_revision = 0
-        self._preview_build = None
+        self._preview_build = self._preview_compile_signatures = None
+        self._preview_bundle = self._preview_bundle_session = None
         self._preview_compile_thread = None
         self.preview_enabled = True
         self._preview_diagnostics: dict[int, tuple[PerformanceRecorder, Path]] = {}
@@ -288,12 +289,11 @@ class GuirBackend:
 
     def preview_theme(self, style_data: dict | None = None, *, map_symbols=None, profiles=None, visibility=None) -> dict:
         style = self._preview_style(style_data, profiles=profiles, visibility=visibility)
-        return self._preview_theme(style, self._preview_source_options(style_data), map_symbols)
+        return self._preview_theme(style, preview_inputs.display_options(self, style), map_symbols)
 
     _preview_theme = preview_inputs.theme
     _preview_style = preview_inputs.style
     _preview_source_options = preview_inputs.source_options
-    preview_needs_rebuild = preview_inputs.needs_rebuild
 
     invalidate_preview_compile = preview_compile.invalidate
     suspend_preview_compile = _suspend_preview_compile = preview_compile.suspend

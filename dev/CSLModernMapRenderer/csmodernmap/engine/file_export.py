@@ -6,7 +6,7 @@ from pathlib import Path
 import threading
 
 from . import file_jobs, render_inputs, tasks
-from ..preview_scene import PreviewSceneBundle, preview_source_signatures
+from ..preview_scene import PreviewSceneBundle, prepare_source_signatures
 from ..render_jobs import RegionPolicy
 from ..system_info import automatic_antialias
 
@@ -112,7 +112,8 @@ def _web_scene(backend, request, frozen, bounds, view):
         symbols = (not request or request.context.value != "transit") if backend.split_map_symbols else None
         theme = backend._preview_theme(style, options, symbols)
         if not compile_full:
-            compile_full = bundle.manifest.get("sourceSignatures") != preview_source_signatures(style, options)
+            prepare_source_signatures(style, options)
+            compile_full = bundle.manifest["sourceSignatures"] != options["sourceSignatures"]
     else:
         theme = backend.preview_theme(data) if request else backend.preview_theme()
     return {

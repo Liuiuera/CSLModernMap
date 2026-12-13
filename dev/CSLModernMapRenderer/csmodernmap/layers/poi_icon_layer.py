@@ -596,16 +596,17 @@ class POIIconLayer(Layer):
                 LOGGER.warning("Missing POI icon asset: %s", poi.icon_id)
                 self._icon_cache[cache_key] = None
                 return
-            self._icon_sources[poi.icon_id] = source_img
+            self._icon_sources[poi.icon_id] = (source_img, source_img.getbbox() or (0, 0, *source_img.size))
             scale = icon_size / source_img.width
             icon_img = source_img.resize((max(1, int(source_img.width * scale)),
                                          max(1, int(source_img.height * scale))), Image.LANCZOS)
-            self._icon_cache[cache_key] = icon_img
+            self._icon_cache[cache_key] = (icon_img, icon_img.getbbox() or (0, 0, *icon_img.size))
 
-        icon_img = self._icon_cache[cache_key]
-        if icon_img is None:
+        cached = self._icon_cache[cache_key]
+        if cached is None:
             return
-        source_img = self._icon_sources.get(poi.icon_id)
+        icon_img, visible = cached
+        source_img, source_visible = self._icon_sources[poi.icon_id]
         bg_circle = bg_circle and not self.icon_map.get_icon(poi.icon_id).get("borderless", False)
 
         ox = oy = 0.0
@@ -626,8 +627,7 @@ class POIIconLayer(Layer):
                x + visible[2] + pad, y + visible[3] + pad)
         icon_occupancy = getattr(self, "_icon_occupancy", None)
         static_layout_box = None
-        if (getattr(self, "_static_png_profile", False)
-                and source_img is not None):
+        if self._static_png_profile:
             scale = max(float(self._raster_scale), 1e-9)
             base_icon = max(float(getattr(self, "_logical_icon_size", icon_size)), 0.0)
             source_factor = base_icon / max(float(source_img.width), 1.0)
@@ -637,13 +637,11 @@ class POIIconLayer(Layer):
             anchor_y = (poi.py + oy) / scale
             logical_x = anchor_x - logical_width / 2.0
             logical_y = anchor_y - logical_height / 2.0
-            source_visible = source_img.getbbox() or (
-                0, 0, source_img.width, source_img.height)
             static_layout_box = (
-                logical_x + source_visible[0] * source_factor - self._poi_cfg.get('symbol_padding', 2),
-                logical_y + source_visible[1] * source_factor - self._poi_cfg.get('symbol_padding', 2),
-                logical_x + source_visible[2] * source_factor + self._poi_cfg.get('symbol_padding', 2),
-                logical_y + source_visible[3] * source_factor + self._poi_cfg.get('symbol_padding', 2),
+                logical_x + source_visible[0] * source_factor - padding,
+                logical_y + source_visible[1] * source_factor - padding,
+                logical_x + source_visible[2] * source_factor + padding,
+                logical_y + source_visible[3] * source_factor + padding,
             )
             if bg_circle:
                 radius = float(getattr(self, "_logical_bg_circle_size", bg_circle_size)) / 2.0

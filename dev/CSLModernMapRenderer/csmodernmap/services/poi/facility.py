@@ -10,7 +10,7 @@ from typing import Any, Iterable, Mapping
 from ...built_area import WORLD_MIN
 from ...cmm import DisplayName, FacilityGroup, Polygon, SemanticLevel, Vec2, Vec3
 from .classifier import functional_area_kind
-from .mapping_registry import PoiMappingRegistry, load_mapping_registry
+from .mapping_registry import PoiMappingRegistry
 
 FACILITY_KINDS = frozenset({
     "airport", "campus", "university", "park", "zoo", "amusement",
@@ -191,7 +191,6 @@ def _polygon(points: Iterable[Any]) -> Polygon | None:
     values = [item for item in values if item is not None]
     if len(values) < 3:
         return None
-    from ...cmm import Vec2
     return Polygon(tuple(Vec2(x, z) for x, z in values))
 
 
@@ -450,8 +449,7 @@ def _components(buildings: list[Any]) -> tuple[dict[int, list[Any]], list[str]]:
         else:
             root = current
         roots[root].append(building)
-    return {root: sorted(items, key=lambda item: int(item.id))
-            for root, items in roots.items()}, issues
+    return dict(roots), issues
 
 
 def _make_group_id(level: SemanticLevel, source_id: int) -> str:
@@ -460,11 +458,7 @@ def _make_group_id(level: SemanticLevel, source_id: int) -> str:
     return f"{prefix}:park:{int(source_id)}"
 
 
-def build_facility_groups(
-    mapdata: Any,
-    *,
-    mapping: PoiMappingRegistry | None = None,
-) -> FacilityGroupCatalog:
+def build_facility_groups(mapdata: Any) -> FacilityGroupCatalog:
     """根据导出网格、边界和所有者构建设施归属。"""
     buildings = [item for item in (getattr(mapdata, "buildings", ()) or ())
                  if _id(getattr(item, "id", 0)) is not None]
@@ -522,6 +516,8 @@ def build_facility_groups(
             owned_components.add(root)
             component_zone[root] = min(
                 owned, key=lambda zone: (KIND_PRIORITY.get(zone.kind, 99), zone.id))
+            continue
+        if not has_zone_geometry:
             continue
         samples = _samples(members)
         scores: dict[int, int] = defaultdict(int)

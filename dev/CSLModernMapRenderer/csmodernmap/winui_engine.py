@@ -240,12 +240,9 @@ class EngineServer:
             road_order=bundle.manifest.get("roadOrder", {}),
             bus_corridors=bundle.manifest.get("busCorridors", {}), include_read_info=False)
         self.event("sceneReady", {"manifestUrl": manifest_url, "documentEpoch": self._document_epoch,
-                                  "growthStage": bundle.manifest.get("growthStage", 100),
                                   "sceneId": bundle.scene_id, "revision": bundle.revision,
                                   "completion": bundle.manifest.get("completion", "complete"),
-                                  "warnings": warnings,
-                                  "theme": self.backend.preview_theme(),
-                                  "layers": self.backend.map_layer_visibility()})
+                                  "warnings": warnings})
         self.artwork.scene_ready()
 
     @property

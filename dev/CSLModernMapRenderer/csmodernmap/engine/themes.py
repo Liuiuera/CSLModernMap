@@ -5,11 +5,11 @@ import sys
 from pathlib import Path
 import uuid
 
-from .. import theme_library
+from .. import pixel_sizes, theme_library
 from .theme_catalog import PRESET_LABELS, personal_name, validate_personal_name
 from ..i18n import tr
 from ..ribbon_schema import FIELDS
-from ..theme_contract import normalize_theme, sanitize_theme_data, validate_theme_values
+from ..theme_contract import sanitize_theme_data, validate_theme_values
 from ..theme_metadata import (
     SECTION_ORDER, describe_theme, field_key_for, field_kind, field_label, format_number,
     railway_type_title, ribbon_field_metadata, section_title, style_categories, validate_theme_fields,
@@ -19,6 +19,7 @@ from ..winui_workflows import theme_palettes
 
 def validate_theme_draft(data, baseline=None):
     data = sanitize_theme_data(data)
+    pixel_sizes.validate(data)
     validate_theme_fields(data, baseline)
     validate_theme_values(data)
     return data
@@ -142,7 +143,7 @@ class Themes:
             raise ValueError("apply must be a boolean")
         self.backend.acknowledge_theme_update(apply, str(params["theme"]), str(params["revision"]),
                                               str(params["sourceDigest"]))
-        return {"snapshot": self.snapshot()}
+        return {}
 
     def revision(self, current=None):
         backend = self.backend
@@ -161,14 +162,14 @@ class Themes:
             current = backend.current_style_data()
         new = data is not None
         if new:
-            saved = normalize_theme(sanitize_theme_data(backend.theme_data(identity)))
+            saved = sanitize_theme_data(backend.theme_data(identity))
             defaults = backend.theme_defaults(base_id) if base_id else None
         else:
             raw = current if identity == backend.theme_stem else backend.theme_data(identity)
-            data = saved = validate_theme_draft(raw, raw)
+            data = saved = sanitize_theme_data(raw)
             base_id = self.backend.theme_preset_origin(identity) if record else identity
             defaults = backend.theme_reset_defaults(identity) if record else backend.theme_defaults(base_id)
-        defaults = normalize_theme(sanitize_theme_data(defaults)) if defaults is not None else data
+        defaults = sanitize_theme_data(defaults) if defaults is not None else data
         sections = ["__basic__", *(key for key in SECTION_ORDER if key in data)]
         names = {key: section_title(key) for key, value in data.items() if isinstance(value, dict)}
         sections.extend(key for key in names if key not in SECTION_ORDER)
@@ -196,7 +197,7 @@ class Themes:
         if base not in PRESET_LABELS:
             raise ValueError("Unknown base theme")
         raw = self.backend.theme_data(base)
-        data = validate_theme_draft(raw, raw)
+        data = sanitize_theme_data(raw)
         data["name"] = self.backend.suggest_theme_name(tr("gui.theme.personal"))
         return self.draft(data=data, base_id=base)
 
@@ -235,7 +236,7 @@ class Themes:
         existing = self.backend.imported_theme(str(path), digest)
         if existing is not None:
             saved = self.backend.theme_data(existing)
-            data = validate_theme_draft(saved, saved)
+            data = sanitize_theme_data(saved)
         else:
             try:
                 data = yaml.safe_load(raw.decode("utf-8-sig"))
@@ -243,7 +244,7 @@ class Themes:
                 raise ValueError(tr("gui.theme.error.file")) from error
             if not isinstance(data, dict):
                 raise ValueError(tr("gui.theme.error.file"))
-            data = validate_theme_draft(convert_theme(data))
+            data = validate_theme_draft(convert_theme(data, str(path)))
             data["name"] = self.backend.suggest_theme_name(theme_library.validate_name(data.get("name", path.stem)))
         result = self.draft(data=data)
         token = uuid.uuid4().hex

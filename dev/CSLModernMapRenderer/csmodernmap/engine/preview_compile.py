@@ -4,6 +4,7 @@ import logging
 from pathlib import Path
 import threading
 
+from . import preview_inputs
 from .. import preview_scene
 from ..i18n import tr
 from ..performance import PerformanceRecorder, default_log_path, perf_span
@@ -97,19 +98,30 @@ def discard(backend, revision, *, outcome="stale", error="", browser=None):
     finish_trace(backend, revision, outcome, error=error, browser=browser)
 
 
-def submit(backend, callbacks=None, style_data=None, *, force=False, _diagnostics=None, _opening=False):
+def _retire_superseded(backend, signatures):
+    # 设置或 POI 映射已撤回时，后台仍可能在编译撤回前的版本。
+    pending = backend._preview_compile_signatures
+    if pending is not None and pending != signatures:
+        invalidate(backend)
+        backend._preview_compile_signatures = None
+
+
+def submit(backend, callbacks=None, style_data=None, *, force=False, _diagnostics=None, _opening=False, _refresh=None):
     if not backend.preview_enabled or backend.session is None:
+        return False
+    previous = backend._preview_bundle if backend._preview_bundle_session is backend.session else None
+    reusable = previous.manifest["sourceSignatures"] if previous is not None and not force else None
+    if _refresh is not None and _refresh[1]["sourceSignatures"] == reusable:
+        _retire_superseded(backend, reusable)
         return False
     if backend._suspended_artwork_session is backend.session:
         backend._pending_preview = (callbacks, deepcopy(style_data), force, _diagnostics, _opening)
         return True
-    style = backend._preview_style(style_data)
-    options = backend._preview_source_options(style_data)
-    signatures = preview_scene.preview_source_signatures(style, options)
-    previous = (backend._preview_bundle if getattr(backend, "_preview_bundle_session", None)
-                is backend.session else None)
+    style, options = _refresh or preview_inputs.prepare(backend, style_data)
+    signatures = options["sourceSignatures"]
     handlers = callbacks or backend._callbacks or {}
-    if not force and previous is not None and previous.manifest.get("sourceSignatures") == signatures:
+    if _refresh is None and signatures == reusable:
+        _retire_superseded(backend, reusable)
         if ready := handlers.get("scene_ready"):
             ready(previous, backend._preview_server.manifest_url)
         return True

@@ -8,8 +8,7 @@ from ...cmm import DisplayName, JobParams as TransitJobParams, ObjectRef, POI, S
 from ...building_names import is_unresolved_building_name
 from ..transit import build_transit_model
 from ..transit.name import resolve_stop_names
-from .catalog import PoiCatalogDefinition, PoiKindSpec, load_catalog
-from .mapping_registry import load_mapping_registry
+from .catalog import PoiCatalogDefinition, PoiKindSpec
 from .direct_mapping import GENERIC_BUILDING_ICON, document_warnings, entry_key, game_for, load_mapping
 from .decorative import DECORATIVE_POI_KINDS
 from .merge import MergeProfile, merge, strong_name_key
@@ -238,8 +237,9 @@ def _make_poi(
 
 def _transport_stops(mapdata: Any, params: POIJobParams, *, session=None) -> tuple[Any, ...]:
     """读取 MapData 对应的 T02 标准化且已解析名称的站点结果。"""
-    if hasattr(mapdata, "transports"):
-        if not mapdata.transports and not getattr(mapdata, "stops", ()):
+    if session is not None or hasattr(mapdata, "transports"):
+        lines = session.document.transit_lines if session is not None else mapdata.transports
+        if not lines and not getattr(mapdata, "stops", ()):
             return ()
         transit_params = TransitJobParams(
             view_all=True,
@@ -247,12 +247,12 @@ def _transport_stops(mapdata: Any, params: POIJobParams, *, session=None) -> tup
             enabled_line_ids=params.transit_line_ids,
         )
         transit_model = (session.transit_model(transit_params) if session is not None
-                         else build_transit_model(mapdata, transit_params))
+                         else build_transit_model(mapdata, transit_params, facilities=False))
         stops = transit_model.stops
         if abs(params.station_name_distance_m - 90.0) > 1e-9:
             stops = resolve_stop_names(
                 mapdata, stops, max_distance=params.station_name_distance_m,
-                name_index=(session.station_name_index() if session is not None else None),
+                name_index_factory=(session.station_name_index if session is not None else None),
             )
         # 旧线路投影会按网络节点和类型折叠站点；此处保留 CMM 源实体及不同的玩家名称。
         # 源名称为空时仍可使用 T02 解析结果回退。
@@ -260,13 +260,7 @@ def _transport_stops(mapdata: Any, params: POIJobParams, *, session=None) -> tup
 
         native_stops = tuple(getattr(mapdata, "stops", ()) or ())
         identity_attr = "id" if game_for(mapdata) == "cs2" else "network_node_id"
-        native_by_key = {}
-        for native in native_stops:
-            node_id = int(getattr(native, identity_attr, -1))
-            native_kind = normalize_stop_kind(getattr(native, "kind", ""))
-            native_by_key.setdefault(
-                (node_id, native_kind.value.casefold()), native)
-        if native_stops and native_by_key:
+        if native_stops:
             resolved_by_key = {}
             for stop in stops:
                 key = (int(getattr(stop, identity_attr, -1)),
@@ -700,6 +694,7 @@ def produce(
     catalog: PoiCatalogDefinition | None = None,
     style: Mapping[str, Any] | None = None,
     override_path: str | None = None,
+    direct: dict | None = None,
     session=None,
 ) -> PoiCatalog:
     """生成 POI 目录，不修改源 MapData 或其实体。"""
@@ -709,19 +704,19 @@ def produce(
         params = job_params
     else:
         params = POIJobParams(**dict(job_params))
-    direct = load_mapping(override_path)
     definition = catalog or PoiCatalogDefinition(2, {})
-    facility_mapping = load_mapping_registry()
     if params.scope == "metro":
         return PoiCatalog(
             pois=(), kinds=definition.active_kind_keys, scope=params.scope,
             params_fingerprint=params.fingerprint,
         )
 
+    if direct is None:
+        direct = load_mapping(override_path)
     # 当前 POI 配置只控制设施子对象的展示，身份与分类始终完整推导。
-    facility_catalog = (session.facility_catalog(facility_mapping, legacy=True)
+    facility_catalog = (session.facility_catalog(legacy=True)
                         if session is not None else
-                        build_facility_groups(mapdata, mapping=facility_mapping))
+                        build_facility_groups(mapdata))
     # 交通视图图标只来自线路站点；建筑仍供站名和设施服务使用。
     if params.scope == "transit":
         buildings, parks, facility_parents = [], [], []
@@ -757,7 +752,7 @@ def produce(
             block_gap_m=params.block_gap_m,
             hub_core_m=params.hub_core_m,
             block_geometry=(BlockGeometry(mapdata, buildings)
-                            if (params.building_merge_enabled
+                            if (buildings and params.building_merge_enabled
                                 and bool(active_profile.get("merge_enabled", True)))
                             else None),
         )
@@ -770,9 +765,10 @@ def produce(
             hub_core_m=params.hub_core_m,
             category_rules=dict(params.dedupe_overrides or {}),
             block_geometry=BlockGeometry(mapdata, buildings)
-            if params.building_merge_enabled else None,
+            if buildings and params.building_merge_enabled else None,
         )
-    buildings, stops = resolve_identities(mapdata, buildings, stops)
+    if buildings:
+        buildings, stops = resolve_identities(mapdata, buildings, stops)
     if params.transit_types is not None:
         enabled = {_kind_value(kind) for kind in params.transit_types}
         stops = [p for p in stops if p.kind in enabled]

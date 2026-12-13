@@ -199,7 +199,6 @@ def validate(data):
 
 def resolve(data, element_scale, *, output_scale=1.0):
     """一次解析基础长度；源主题与画布尺寸均不改变。"""
-    validate(data)
     scale = number(element_scale, 'elementScale', positive=True)
     output_scale = number(output_scale, 'outputScale', positive=True)
     out = copy.deepcopy(data)

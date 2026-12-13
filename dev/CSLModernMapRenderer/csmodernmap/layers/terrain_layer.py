@@ -57,31 +57,6 @@ class TerrainLayer(Layer):
     name = "terrain"
     full_canvas = True  # 整图连续场：分块时作为底图整图渲染，保证无缝
 
-    def prepare(self, session, job) -> None:
-        """在裁剪前对完整原始高度图计算一次山影，供所有渲染上下文复用。
-
-        样式由 Renderer 在调用前置入 ``session._prepare_style``。
-        """
-        document = session.document
-        style = getattr(session, "_prepare_style", None)
-        if style is None:
-            return
-        config = style.get("terrain.hillshade", {})
-        if not isinstance(config, dict) or not bool(config.get("enabled", False)):
-            return
-        hm = document.terrain.height.values
-        if hm is None:
-            return
-        # 全图山影按主题参数指纹做会话缓存：参数未变时跨渲染复用，
-        # 微调其他图层不会再触发整张原始网格的山影重算；参数变化时
-        # 新指纹计算并裁掉旧变体，会话内该服务始终只保留 1 槽。
-        cache = session.service_cache
-        cache.keep_only(_HILLSHADE_CACHE_KEY, config)
-        if cache.get(_HILLSHADE_CACHE_KEY, config) is None:
-            cache.put(
-                _HILLSHADE_CACHE_KEY, config,
-                self._compute_hillshade(hm, document.terrain.cell, config))
-
     @staticmethod
     def _compute_hillshade(heightmap, cell: float, config: dict):
         """读取主题参数并在原始网格上生成多尺度山影。"""
@@ -155,24 +130,12 @@ class TerrainLayer(Layer):
         # 这样区域渲染/瓦片渲染会共享相同的坡面法线，不在边缘产生接缝。
         config = ctx.style.get("terrain.hillshade", {})
         shade_raw = None
-        if isinstance(config, dict) and bool(config.get("enabled", False)):
-            shade_raw = None
-            if ctx.session is not None:
-                shade_raw = ctx.session.service_cache.get(
-                    _HILLSHADE_CACHE_KEY, config)
-            if shade_raw is None:
-                shade_raw = ctx.shared.get(_HILLSHADE_CACHE_KEY)
-            if shade_raw is None:
-                shade_raw = self._compute_hillshade(
-                    land_raw, _cell, config)
-                ctx.shared[_HILLSHADE_CACHE_KEY] = shade_raw
-                if ctx.session is not None:
-                    ctx.session.service_cache.put(
-                        _HILLSHADE_CACHE_KEY, config, shade_raw)
-            if shade_raw is not None:
-                shade_raw = np.asarray(shade_raw, dtype=np.float32)
-                if shade_raw.shape != land_raw.shape:
-                    shade_raw = None
+        if config.get("enabled", False):
+            # 整图层只绘制一次，预览和成图均使用同一份原网格山影。
+            cache = ctx.session.service_cache
+            cache.keep_only(_HILLSHADE_CACHE_KEY, config)
+            shade_raw = cache.get_or_compute(
+                _HILLSHADE_CACHE_KEY, config, lambda: self._compute_hillshade(land_raw, _cell, config))
 
         def grid_to_world(gx: float, gy: float):
             x = _ox + (gx + 0.5) * _cell
@@ -274,7 +237,7 @@ class TerrainLayer(Layer):
                     done += 1
                     ctx.report(0.4 + 0.4 * done / len(ranges),
                                tr("gui.progress.terrain.color", i=done, n=len(ranges)))
-        del land_big
+        land_big = None  # 并行任务已结束，释放闭包持有的整图高度场。
         ctx.report(0.85, tr("gui.progress.terrain.colored"))
 
         if shade_big is not None:

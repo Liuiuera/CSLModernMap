@@ -59,39 +59,6 @@ def _preview_render_stack() -> tuple[str, ...]:
     return painter_order_keys()
 
 
-@measured("preview.fingerprint")
-def _document_fingerprint(document) -> str:
-    def coords(points):
-        return [[float(p.x), float(p.z)] for p in points]
-
-    payload = {
-        "schema": document.schema_version,
-        "source": document.metadata.origin.source_name,
-        "exported": document.metadata.exported_at,
-        "nodes": len(document.nodes),
-        "networks": len(document.networks),
-        "lastNetwork": max((int(item.id) for item in document.networks), default=0),
-        "streetNames": [[item.id, item.display_name, item.game_name] for item in document.networks],
-        # 父级链接或网格改变后不能复用旧的设施预览。
-        "buildings": [{
-            "id": item.id,
-            "parent": str(item.parent_building_id or item.parent_id or ""),
-            "child": str(item.sub_building_id or ""),
-            "displayName": item.display_name.to_dict(),
-            "category": [item.category_id, item.category_name, item.category_locale],
-            "growth": [item.growth_kind, item.growth_use],
-            "height": [item.height_m, item.base_elevation_m, item.height_source],
-            "children": sorted(map(int, item.child_ids)),
-            "points": coords(item.footprint.points),
-        } for item in document.buildings],
-        "zones": [{
-            "id": item.id, "kind": str(item.kind), "raw": str(item.source_raw),
-            "cell": float(item.grid_cell or 0.0), "grid": coords(item.grid_points),
-        } for item in document.districts if not item.is_background],
-    }
-    return hashlib.sha256(_json_bytes(payload)).hexdigest()[:24]
-
-
 def _enum_text(value: Any) -> str:
     return str(getattr(value, "value", value) or "")
 
@@ -110,7 +77,7 @@ def _preview_transit_selection(style: Any, options: dict[str, Any]):
          if key in options),
         transport_cfg.get("enabled_line_ids", transport_cfg.get("line_ids")),
     )
-    return TransitSelection.from_mapping(types=raw_types, line_ids=raw_lines)
+    return TransitSelection(types=raw_types, line_ids=raw_lines)
 
 
 def _preview_station_merge(station_cfg, options):
@@ -279,10 +246,29 @@ def _built_surface(cfg):
             tuple(cfg.get("exclude_services") or DEFAULT_EXCLUDE_SERVICES))
 
 
+def prepare_source_signatures(style, options):
+    """一次性固定字体与分源签名，随本次任务传给编译线程。"""
+    fonts = options["fontInputs"] = _preview_font_inputs(style)
+    options["sourceSignatures"] = preview_source_signatures(style, options, font_inputs=fonts)
+
+
+def _road_signature_inputs(data):
+    roads = data["roads"]
+    return {
+        "pixelGeometryVersion": 1, "orderVersion": ROAD_ORDER_VERSION,
+        "accurateIntersections": bool(roads.get("accurate_intersections", True)),
+        "footprintFactors": sorted((f"{level}:{mode}", factor) for (level, mode), factor
+                                   in pixel_sizes.footprint_factors(roads).items()),
+    }
+
+
 def preview_source_signatures(style, options, *, font_inputs=None):
     """只把几何依赖计入数据身份，绘制和可见性变化不重新编译数据。"""
     data = getattr(style, "data", style)
     from .satellite_filter import image_key
+    from .services.poi.direct_mapping import load_mapping_snapshot
+    # 导出时用户映射可能冻结到临时目录。只让生效内容参与分源身份。
+    mapping = load_mapping_snapshot(data.get("_poi_mapping_override")).fingerprint
     transit_selection = _preview_transit_selection(style, options)
     built_cfg = data.get("built_area", {})
     surface = _built_surface(built_cfg)
@@ -311,10 +297,6 @@ def preview_source_signatures(style, options, *, font_inputs=None):
             "facility_hierarchy",
         )},
     }
-    road_geometry = {'pixelGeometryVersion': 1, 'orderVersion': ROAD_ORDER_VERSION,
-                     'accurateIntersections': bool(data.get('roads', {}).get('accurate_intersections', True)),
-                     'footprintFactors': sorted((f'{level}:{mode}', factor) for (level, mode), factor
-                         in pixel_sizes.footprint_factors(data['roads']).items())}
     water_geometry = {"version": _WATER_PREVIEW_VERSION,
                       "upscale": _WATER_PREVIEW_UPSCALE,
                       "maxGridEdge": _WATER_PREVIEW_MAX_GRID_EDGE,
@@ -328,14 +310,13 @@ def preview_source_signatures(style, options, *, font_inputs=None):
     dependencies = {
         "satellite": [satellite, image_key(data) if satellite else None],
         "terrain": [data.get("terrain", {}), options.get("terrain", {}), options.get("bounds")],
-        "roads": road_geometry,
+        "roads": _road_signature_inputs(data),
         "builtArea": built,
         "pois": ["line-membership-v3", "search-category-v1", poi,
                  selection,
                  options.get("poi_transit_types"), options.get("poi_transit_line_ids"),
                  options.get("poi_hidden_categories"),
-                 data.get("_poi_mapping_override"),
-                 options.get("poi_mapping_revision", 0)],
+                 mapping],
         # 公共交通视图的图标只来自线路站点；普通地图的 POI 设置不能裁剪或使其失效。
         "transitViewPois": [
             replace(transit_params, show_decorative_pois=True).fingerprint, density_signature(transit_params),
@@ -343,8 +324,7 @@ def preview_source_signatures(style, options, *, font_inputs=None):
             cfg.get("facility_selection", {}),
             cfg.get("facility_hierarchy", {}),
             "line-stop-icons-v4", "search-category-v1",
-            data.get("_poi_mapping_override"),
-            options.get("poi_mapping_revision", 0),
+            mapping,
             poi_resources,
         ],
         "transit": ["bus-corridors-v3", selection, options.get("transit_color_mode"),
@@ -368,9 +348,8 @@ def preview_source_signatures(style, options, *, font_inputs=None):
     }
     dependencies["zones"] = dependencies["districts"]
     poi_icon_colors = {key: cfg[key] for key in (*poi_resources, "icon_overrides") if key in cfg}
-    poi_icon_colors["mappingOverride"] = data.get("_poi_mapping_override")
     dependencies["buildings"] = ["navigation-anchor-v1", "building-categories-v1", poi_icon_colors,
-                                 options.get("poi_mapping_revision", 0), cfg.get("use_game_names", False)]
+                                 mapping, cfg.get("use_game_names", False)]
     dependencies["traffic"] = "edge-bands-v3"
     dependencies["railway"] = "physical-track-road-tram-v2"
     for key in ("forest", "proceduralObjects"):
@@ -645,7 +624,6 @@ def _area_features(document, options):
 
 
 def _compile_pois(session, root, revision, sources, options, building_names, icons, atlas):
-    from dataclasses import asdict
     cfg = options["style"].get("poi_icons", {})
     from .services.poi.visibility import visible_pois, icon_visibility_dependencies
     from .services.poi.ownership import poi_group_for, poi_visibility_group_for
@@ -668,7 +646,7 @@ def _compile_pois(session, root, revision, sources, options, building_names, ico
         diagnostics = options["poiDiagnostics"][key] = {k: set() for k in ("hidden", "empty", "missing", "orphan")}
         transit = key == "transitViewPois"
         prefix = "transit-view-poi" if transit else "poi"
-        catalog = session.poi_catalog(asdict(policy), override_path=mapping)
+        catalog = session.poi_catalog(policy, override_path=mapping)
         groups = {str(group.id): group for group in catalog.facility_groups}
         kinds = set(catalog.kinds)
         dependencies = icon_visibility_dependencies(catalog)
@@ -846,20 +824,21 @@ class PreviewSceneCompiler:
                                          or (previous and previous.manifest["sources"].get("satellite")))
         # 这些字符串会原样出现在状态栏里 —— 只写用户看得懂的动作，
         # 不带 WebGL / 场景 / 编译 / 版本号这类内部词。
-        report(3, tr("gui.progress.scene.roads"))
-        with perf_span(performance, "preview.road_scene"):
-            scene = session.road_scene()
         report(12, tr("gui.progress.scene.data"))
-        with perf_span(performance, "preview.identity"):
-            fingerprint = session.service_cache.get_or_compute("preview_identity", {}, lambda: _document_fingerprint(session.document))
         check_cancel()
-        scene_id = f"{fingerprint}-{id(session):x}"
+        scene_id = session.preview_id
         root = Path(tempfile.mkdtemp(prefix="csl-preview-scene-"))
         try:
-            font_inputs = _preview_font_inputs(options["style"])
-            signatures = preview_source_signatures(options["style"], options, font_inputs=font_inputs)
+            if "sourceSignatures" not in options:
+                prepare_source_signatures(options["style"], options)
+            signatures = options["sourceSignatures"]
             if phase == "base":
-                signatures = {key: value for key, value in signatures.items() if key in {"roads", "buildings"}}
+                # 基础阶段只改了道路精度，建筑复用提交时的身份。
+                roads = _road_signature_inputs(options["style"])
+                if stage < 100:
+                    roads = [roads, stage]
+                signatures = {"roads": hashlib.sha256(_json_bytes(roads)).hexdigest(),
+                              "buildings": signatures["buildings"]}
             previous_manifest = previous.manifest if previous else {}
             old_signatures = previous_manifest.get("sourceSignatures", {})
             changed = {k for k, value in signatures.items() if old_signatures.get(k) != value}
@@ -887,6 +866,9 @@ class PreviewSceneCompiler:
                 surface_fields.pop("builtArea", None)
                 options["changed"] = changed - _PRESENT_ONLY_SOURCES
             if "roads" in changed:
+                report(13, tr("gui.progress.scene.roads"))
+                with perf_span(performance, "preview.road_scene"):
+                    scene = session.road_scene()
                 report(16, tr("gui.progress.scene.draw_roads"))
                 with perf_span(performance, "preview.sources.roads"):
                     accurate = bool(options["style"].get("roads", {}).get("accurate_intersections", True))
@@ -908,7 +890,7 @@ class PreviewSceneCompiler:
 
             fonts = previous_manifest.get("fonts", {})
             if "labelFonts" in changed:
-                fonts = _preview_font_assets(root, font_inputs)
+                fonts = _preview_font_assets(root, options["fontInputs"])
             report(91, tr("gui.progress.scene.write"))
             from .export_region import document_bounds
             wx0, wz0, wx1, wz1 = options.get("bounds") or document_bounds(document)
@@ -924,7 +906,6 @@ class PreviewSceneCompiler:
                 "phase": phase,
                 "completion": "base" if phase == "base" else "complete",
                 "compileSeconds": time.perf_counter()-started,
-                "documentFingerprint": fingerprint,
                 "world": {
                     "bounds": [wx0, wz0, wx1, wz1],
                     "geoBounds": [[-wz1 / METERS_PER_DEGREE, wx0 / METERS_PER_DEGREE],

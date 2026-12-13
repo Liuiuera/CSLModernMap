@@ -548,10 +548,7 @@ public sealed partial class MainWindow
             _artworkRotation.SelectedItem = _artworkRotation.Items.OfType<ComboBoxItem>().Single(item => (int)item.Tag == next);
             await UpdateArtworkConfigurationAsync(); return;
         }
-        var state = await _engine.RequestAsync("getSnapshot");
-        var current = state.GetProperty("output").GetProperty("rotation").GetInt32();
-        var rotation = (current + delta + 360) % 360;
-        await _engine.RequestAsync("setOutputOption", new { key = "rotation", value = rotation });
+        await _engine.RequestAsync("setOutputOption", new { key = "rotationDelta", value = delta });
         if (_compatibilityPreview) QueueCompatibilityPreview();
         await RefreshSnapshotAsync();
         if (_cityArtwork) await RefreshCityArtworkAsync();

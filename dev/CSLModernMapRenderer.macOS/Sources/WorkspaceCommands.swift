@@ -130,10 +130,8 @@ extension InterfaceController {
             if themeEditor != nil { showThemeEditor() }
             else { chooseDraftWorkflow("theme") { [weak self] in self?.showThemeEditor() } }
         case "重置主题编辑和导出方式":
-            run { [self] in
-                _ = try await engine.request("resetMapWorkflowChoices")
-                showStatus(localized("已重置主题编辑和导出方式"), kind: .ready)
-            }
+            UserDefaults.standard.removeObject(forKey: "mapWorkflowChoices")
+            showStatus(localized("已重置主题编辑和导出方式"), kind: .ready)
         case "图标映射", "图标映射…": showPoiEditor()
         case "文字", "图标文字": showTextIconEditor()
         case "道路文字": showTextIconEditor(category: .roadText)

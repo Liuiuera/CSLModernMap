@@ -206,3 +206,25 @@ def test_connected_roads_keep_boundaries_at_remote_grade_separation():
     scene.height_reliable = True
     order = build_road_order(scene)
     assert boundary_covers(order, 1, (-60, 12))
+
+
+def test_flat_roads_skip_crossing_search(monkeypatch):
+    from csmodernmap import road_geometry
+
+    monkeypatch.setattr(road_geometry, "_find_crossings", lambda *args: pytest.fail("flat scene"))
+    scene = scene_from_lines([[(-40, 0, 0), (40, 0, 0)], [(0, 0, -40), (0, 0, 40)]])
+    assert not scene.crossings
+    assert build_road_order(scene).diagnostics["constraints"] == 0
+
+
+@pytest.mark.parametrize("height, expected", [(0, 0), (1, 0), (3, 1)])
+def test_crossing_search_keeps_only_constraints_outside_diagnostics(height, expected):
+    from csmodernmap.performance import PerformanceRecorder
+
+    roads = [[(-40, 0, 0), (40, 0, 0)], [(0, height, -40), (0, height, 40)]]
+    scene = scene_from_lines(roads)
+    assert len(scene.crossings) == expected
+    with PerformanceRecorder().span("diagnostic_crossings"):
+        full = scene_from_lines(roads)
+        assert len(full.crossings) == 1
+    assert build_road_order(scene).diagnostics == build_road_order(full).diagnostics

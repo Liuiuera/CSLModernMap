@@ -38,7 +38,9 @@ struct TransitLineSelection {
     private(set) var selected: Set<Int>?
     private let original: Set<Int>?
     var dirty: Bool { selected != original }
-    var ids: Set<Int> { selected ?? Set(choices.map(\.id)) }
+    private let allIDs: Set<Int>
+    private let editableIDs: Set<Int>
+    var ids: Set<Int> { selected ?? allIDs }
     var payload: Any {
         guard let selected, selected.isEmpty || selected.count != choices.count else { return NSNull() }
         return selected.sorted()
@@ -47,29 +49,32 @@ struct TransitLineSelection {
         [.name, .id] + (choices.contains { $0.stops != nil } ? [.stops] : []) + (choices.contains { $0.length != nil } ? [.length] : [])
     }
     init(items: [JSON], selected: Set<Int>?) {
-        var seen = Set<Int>()
+        var seen = Set<Int>(), editable = Set<Int>()
         choices = items.compactMap { item in
             guard let id = item["id"] as? Int, seen.insert(id).inserted else { return nil }
+            let available = item["available"] as? Bool ?? true
+            if available { editable.insert(id) }
             let name = textValue(item["name"]).trimmingCharacters(in: .whitespacesAndNewlines)
             let stops = item["stops"] as? Int
             let length = (item["length_m"] as? NSNumber)?.doubleValue
             return Choice(id: id, name: name.isEmpty ? String(id) : name, type: textValue(item["type"]),
                 color: textValue(item["color"]).isEmpty ? "#8A8F99" : textValue(item["color"]),
                 stops: stops.flatMap { $0 >= 0 ? $0 : nil },
-                length: length.flatMap { $0.isFinite && $0 >= 0 ? $0 : nil }, available: item["available"] as? Bool ?? true)
+                length: length.flatMap { $0.isFinite && $0 >= 0 ? $0 : nil }, available: available)
         }
-        let known = Set(choices.map(\.id))
-        self.selected = selected.map { $0.intersection(known) }
+        allIDs = seen
+        editableIDs = editable
+        self.selected = selected.map { $0.intersection(seen) }
         original = self.selected
     }
     func contains(_ id: Int) -> Bool { selected?.contains(id) ?? true }
     mutating func selectAll(_ enabled: Bool) { selected = enabled ? nil : [] }
     mutating func set(_ ids: Set<Int>, enabled: Bool) {
-        let editable = ids.intersection(Set(choices.filter(\.available).map(\.id)))
+        let editable = ids.intersection(editableIDs)
         guard !editable.isEmpty else { return }
         if selected == nil {
             if enabled { return }
-            selected = Set(choices.map(\.id))
+            selected = allIDs
         }
         if enabled { selected?.formUnion(editable) } else { selected?.subtract(editable) }
     }
@@ -216,10 +221,11 @@ struct TransitLineSelection {
         cancelButton.isEnabled = !window.saving
         for control in [search, category, state, sort] as [NSControl] { control.isEnabled = !window.saving }
         for (field, choice) in zip(results.fields, visible) { (field.view as? NSControl)?.isEnabled = editable && choice.available }
-        let eligible = selection.choices.filter { $0.available && enabledTypes.contains($0.type) && selection.contains($0.id) }.count
         let hint: String
         if metro && selection.ids.isEmpty { hint = "请至少选择一条地铁示意图线路" }
-        else if metro && eligible == 0 { hint = "当前选择没有可用线路；应用后无法生成示意图。" }
+        else if metro && !selection.choices.contains(where: { $0.available && enabledTypes.contains($0.type) && selection.contains($0.id) }) {
+            hint = "当前选择没有可用线路；应用后无法生成示意图。"
+        }
         else { hint = "批量操作只影响筛选结果。交通类型开关在设置页中独立保留。" }
         notice.stringValue = window.saving ? localized("正在应用线路选择…") : reason ?? localized(hint)
     }

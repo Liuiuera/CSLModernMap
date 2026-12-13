@@ -73,7 +73,11 @@ def render(doc, data):
     image=Image.new('RGB',(480,100),'white')
     ctx=RenderContext(image,ImageDraw.Draw(image),lambda x,z:(x,z),Style(data),
         world_x0=0,world_z0=0,world_x1=480,world_z1=100,detail_mode='detailed',final_zoom=1)
-    BuildingLayer().render(ctx,doc)
+    layer = BuildingLayer()
+    session = DocumentSession(doc)
+    session._prepare_detail_policy = ctx.detail_policy
+    layer.prepare(session, None)
+    layer.render(ctx, doc)
     return image
 
 

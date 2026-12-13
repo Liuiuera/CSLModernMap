@@ -49,7 +49,7 @@ namespace CSLModernMap.Systems
             internal List<float2> Points;
         }
 
-        private AreaExportResult AppendAreas(StringBuilder json)
+        private AreaExportResult AppendAreas(StringBuilder json, Dictionary<int, int> parentByChild)
         {
             var result = new AreaExportResult();
             var entries = new List<AreaEntry>();
@@ -63,9 +63,6 @@ namespace CSLModernMap.Systems
                     isParkDistrict: true);
             }
 
-            var parentByChild = new Dictionary<int, int>();
-            foreach (var pair in m_ExportedBuildingChildren)
-                foreach (var child in pair.Value) parentByChild[child] = pair.Key;
             using (var entities = m_BuildingQuery.ToEntityArray(Allocator.Temp))
             {
                 var byId = new Dictionary<int, Entity>();
@@ -73,6 +70,10 @@ namespace CSLModernMap.Systems
                 for (var i = 0; i < entities.Length; i++)
                 {
                     var sourceOwner = entities[i];
+                    if (!EntityManager.HasComponent<Game.Areas.SubArea>(sourceOwner))
+                    {
+                        continue;
+                    }
                     var owner = sourceOwner;
                     var visited = new HashSet<int>();
                     int parentId;
@@ -80,10 +81,6 @@ namespace CSLModernMap.Systems
                     while (visited.Add(owner.Index)
                         && parentByChild.TryGetValue(owner.Index, out parentId)
                         && byId.TryGetValue(parentId, out parent)) owner = parent;
-                    if (!EntityManager.HasComponent<Game.Areas.SubArea>(sourceOwner))
-                    {
-                        continue;
-                    }
 
                     var prefab = EntityManager.GetComponentData<Game.Prefabs.PrefabRef>(owner).m_Prefab;
                     var prefabName = GetPrefabName(prefab);

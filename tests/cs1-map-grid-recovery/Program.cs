@@ -15,8 +15,27 @@ internal static class Program
 
     private static XMLVector3 P(float x, float z) { return new XMLVector3(x, 0, z); }
 
+    private static void VerifyPathMapping()
+    {
+        var snapshot = new MapSnapshot();
+        var points = new List<XMLVector3> { P(0, 0), P(10, 0) };
+        snapshot.NodeList.Add(new XMLNode { Id = 1, Position = points[0] });
+        snapshot.NodeList.Add(new XMLNode { Id = 2, Position = points[1] });
+        snapshot.SegmentList.Add(new XMLSegment { Id = 1, StartNodeId = 1, EndNodeId = 2, Points = points,
+            PathUnit = new XMLPathUnit { SegmentIdList = { 7, 7 } } });
+        snapshot.Networks.Add(1, new NetworkFacts { Kind = "STOP_LINE", TransitFor = "TRAM" });
+        snapshot.SegmentList.Add(new XMLSegment { Id = 7, StartNodeId = 1, EndNodeId = 2, Points = points });
+        snapshot.Networks.Add(7, new NetworkFacts { Kind = "ROAD", Footprint = points, Tracks = { "TRAM" },
+            TrackWidth = { { "TRAM", 3 } }, TrackGeometry = { { "TRAM", points } } });
+        var document = CmmMapper.Map(snapshot);
+        Require((int)document["metadata"]["counters"]["footprints"] == 1, "Only the road has a footprint");
+        var path = (JArray)document["networks"][0]["path_segment_ids"];
+        Require(path.Count == 1 && (int)path[0] == -(7 * 8 + 1), "Resolve forward reference and deduplicate track");
+    }
+
     private static void Main(string[] args)
     {
+        VerifyPathMapping();
         if (args.Length != 1) throw new ArgumentException("Expected fixture output directory");
         Directory.CreateDirectory(args[0]);
         Require(XMLMapTileGrid.ForCity(false, 100).Columns == 9, "Disabled mod retains ordinary layout");
@@ -66,7 +85,13 @@ internal static class Program
             Require((string)document["extensions"]["map_tile_grid"]["source"] == "unavailable", "Unknown extent is explicit");
             Require(((JArray)document["issues"]).Count > 0, "Archive keeps recovery information");
             string path = Path.Combine(args[0], "unknown-grid-" + patches + ".cmm");
-            CmmWriter.Write(document, path, true);
+            int lastProgress = 0;
+            CmmWriter.Write(document, path, true, (percent, _) =>
+            {
+                Require(percent >= lastProgress, "Progress must not go backwards");
+                lastProgress = percent;
+            });
+            Require(lastProgress == 100, "Archive completed");
             var summary = ExportSummary.FromDocument(document, path, DateTime.UtcNow);
             Require(summary.Issues == 1 && summary.FirstIssue.Contains("district/park grids omitted"),
                 "Export result visibly reports skipped layers");

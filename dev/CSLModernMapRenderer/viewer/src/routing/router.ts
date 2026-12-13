@@ -18,8 +18,7 @@ const DURATION_WAIT_FACTOR = 1.3;
 const finitePoint = (p: unknown): p is XYZ => Array.isArray(p) && p.length === 3 && p.every(Number.isFinite);
 
 export class Router {
-  readonly graph = createGraph<State, Cost>();
-  readonly transitionCount: number;
+  private readonly graph = createGraph<State, Cost>();
   private readonly edges = new Map<string, Edge>();
   private readonly byGeometry = new Map<string, Edge[]>();
   private readonly incoming = new Map<string, Edge[]>();
@@ -173,13 +172,6 @@ export class Router {
       }
       this.graph.addNode(edge.id, {position: to});
     }
-    let transitionCount = 0;
-    for (const edge of data.edges) {
-      for (const next of this.outgoing.get(edge.toNode) ?? []) {
-        if (this.turnAllowed(edge, next)) transitionCount++;
-      }
-    }
-    this.transitionCount = transitionCount;
     const visitVirtualLinks = this.graph.forEachLinkedNode;
     // A* 只枚举当前到达方向的转移，避免常驻每个路口的入度×出度对象。
     this.graph.forEachLinkedNode = (id, visit, oriented) => {
@@ -193,12 +185,14 @@ export class Router {
     };
     this.graph.endUpdate();
     this.exactNodeGeometry = exactNodeGeometry;
-    const arms = new Map<string, number>();
-    // 双向边只算一条物理道路；自环在同一节点有两个路口分支。
-    for (const [edge] of this.byGeometry.values()) {
-      for (const node of [edge.fromNode, edge.toNode]) arms.set(node, (arms.get(node) ?? 0) + 1);
+    if (!transitNetwork) {
+      const arms = new Map<string, number>();
+      // 双向边只算一条物理道路；自环在同一节点有两个路口分支。
+      for (const [edge] of this.byGeometry.values()) {
+        for (const node of [edge.fromNode, edge.toNode]) arms.set(node, (arms.get(node) ?? 0) + 1);
+      }
+      for (const [node, count] of arms) if (count >= 3) this.junctions.add(node);
     }
-    for (const [node, count] of arms) if (count >= 3) this.junctions.add(node);
     for (const [ref] of this.byGeometry) {
       if (this.lengths.get(ref)!.at(-1) === 0 || transitNetwork && this.byGeometry.get(ref)![0].mode !== 'WALK') continue;
       for (let i = 1; i < data.geometries[ref].length; i++) this.segments.push({ref, index: i});
@@ -210,8 +204,8 @@ export class Router {
     }
     this.index?.finish();
     if (transitNetwork && data.costModel?.id === 'transit-roads-v3') {
-      this.planner = new TimePlanner(data, data.costModel.timeModel!);
-      this.timing = new JourneyTiming(data);
+      this.timing = new JourneyTiming(data, data.costModel.timeModel!, this.edges);
+      this.planner = new TimePlanner(data, this.timing.model, this.timing.owners);
     }
   }
 
@@ -499,7 +493,7 @@ export class Router {
 
   private result(traversals: RouteResult['traversals'], emptyGeometry: XYZ[] = []): RouteResult {
     const geometry: XYZ[] = [], maneuvers: Maneuver[] = [];
-    const roadNames = new Set<string>();
+    const roadNames = this.transitNetwork ? null : new Set<string>();
     let previousPoints: XYZ[] = [];
     let previousEdge: Edge | undefined;
     const durationModel = this.durationModel;
@@ -509,11 +503,19 @@ export class Router {
     const trip = this.transitNetwork ? itinerary(this.data, traversals, this.edges) : undefined;
     for (const traversal of traversals) {
       const edge = this.edges.get(traversal.edgeId)!;
-      if (edge.name) roadNames.add(edge.name);
       const from = edge.reverse ? 1-traversal.fromFraction : traversal.fromFraction;
       const to = edge.reverse ? 1-traversal.toFraction : traversal.toFraction;
       const points = slice(this.data.geometries[edge.geometryRef], this.lengths.get(edge.geometryRef)!, from, to);
       const length = (traversal.toFraction-traversal.fromFraction)*edge.lengthM;
+      for (const point of points) if (!geometry.length || distance(geometry.at(-1)!, point) > 1e-8) geometry.push(point);
+      distanceM += length;
+      if (this.profile !== 'car-fastest')
+        cost += (traversal.toFraction-traversal.fromFraction)*this.edgeCost(edge) + this.boardingCost(previousEdge, edge);
+      if (!roadNames) {
+        previousEdge = edge;
+        continue;
+      }
+      if (edge.name) roadNames.add(edge.name);
       const junction = previousEdge !== undefined && this.junctions.has(edge.fromNode);
       const reversesEdge = previousEdge?.geometryRef === edge.geometryRef && previousEdge.reverse !== edge.reverse;
       let kind: Maneuver['kind'] = maneuvers.length ? 'continue' : 'depart';
@@ -531,10 +533,6 @@ export class Router {
       const last = maneuvers.at(-1);
       if (last && !junction && !reversesEdge) last.distanceM += length;
       else maneuvers.push({kind, roadName: edge.name, distanceM: length});
-      for (const point of points) if (!geometry.length || distance(geometry.at(-1)!, point) > 1e-8) geometry.push(point);
-      distanceM += length;
-      if (this.profile !== 'car-fastest')
-        cost += (traversal.toFraction-traversal.fromFraction)*this.edgeCost(edge) + this.boardingCost(previousEdge, edge);
       if (durationSeconds !== null) durationSeconds += length*this.secondsPerMeter(edge);
       if (edge.congestion == null) missingTraffic++;
       if (edge.speedLimitMps == null) missingSpeed++;
@@ -543,9 +541,9 @@ export class Router {
       previousEdge = edge;
     }
     if (this.profile === 'car-fastest') cost = durationSeconds!;
-    maneuvers.push({kind: 'arrive', roadName: '', distanceM: 0});
+    if (!this.transitNetwork) maneuvers.push({kind: 'arrive', roadName: '', distanceM: 0});
     if (geometry.length === 1) geometry.push(geometry[0]);
-    return {status: 'ok', costProfile: this.profile, cost, durationSeconds, durationModel, roadNames: [...roadNames],
+    return {status: 'ok', costProfile: this.profile, cost, durationSeconds, durationModel, roadNames: roadNames ? [...roadNames] : [],
       ...trip, ...this.drivingPreferences,
       ...(this.costConfigId ? {costConfigId: this.costConfigId} : {}),
       costUnit: this.profile === 'car-shortest' ? 'meter' : this.profile === 'car-fastest' ? 'seconds' : 'preference-meter',

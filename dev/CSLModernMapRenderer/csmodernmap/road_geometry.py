@@ -44,6 +44,7 @@ def scale_footprint_width(points, centerline, factor):
     for x, z in points:
         best_error = math.inf
         best_index = -1
+        qx, qz = x, z
         for index, (ax, az, dx, dz) in enumerate(edges):
             t = ((x-ax)*dx + (z-az)*dz) / (dx*dx + dz*dz)
             clipped = max(0.0, min(1.0, t))
@@ -291,7 +292,8 @@ def _build_scene_from_document(document: MapDocument) -> RoadScene:
 
     roads.sort(key=lambda r: r.id)
     height_reliable = any_height
-    crossings = _find_crossings(edges, roads_by_id, height_reliable)
+    crossings = (_find_crossings(edges, roads_by_id, height_reliable)
+                 if height_reliable or current_recorder() is not None else [])
 
     junctions: list[Junction] = []
     for node_id, ids in incidence.items():
@@ -394,7 +396,8 @@ def _build_scene_from_mapdata(mapdata: MapData) -> RoadScene:
 
     roads.sort(key=lambda r: r.id)
     height_reliable = any_height
-    crossings = _find_crossings(edges, roads_by_id, height_reliable)
+    crossings = (_find_crossings(edges, roads_by_id, height_reliable)
+                 if height_reliable or current_recorder() is not None else [])
 
     junctions: list[Junction] = []
     for node_id, ids in incidence.items():
@@ -588,6 +591,7 @@ def _crossing_grid_size(edges):
 
 @measured("roads.find_crossings")
 def _find_crossings(edges, roads_by_id, height_reliable):
+    recorder = current_recorder()
     grid: dict[tuple[int, int], list[int]] = {}
     with perf_span(None, "roads.crossings.index"):
         grid_size = _crossing_grid_size(edges)
@@ -634,11 +638,13 @@ def _find_crossings(edges, roads_by_id, height_reliable):
                     seen_crossings.add(dedupe)
                     ay = a.a.y + (a.b.y - a.a.y) * t
                     by = b.a.y + (b.b.y - b.a.y) * u
-                    ra, rb = roads_by_id[a.road_id], roads_by_id[b.road_id]
+                    if recorder is None and abs(ay - by) <= HEIGHT_EPSILON:
+                        continue
                     # 地面道路可有零高度；只要场景证明三维高度存在，零仍是有效高程。
                     if height_reliable and abs(ay - by) > HEIGHT_EPSILON:
                         upper_a = ay > by
                     else:
+                        ra, rb = roads_by_id[a.road_id], roads_by_id[b.road_id]
                         upper_a = road_sort_key(ra, False) > road_sort_key(rb, False)
                     upper, lower = (a, b) if upper_a else (b, a)
                     ur, lr = roads_by_id[upper.road_id], roads_by_id[lower.road_id]
@@ -662,8 +668,8 @@ def _find_crossings(edges, roads_by_id, height_reliable):
                         x=x, z=z, lower_y=ly, upper_y=uy,
                         lower_distance=ld, upper_distance=ud, span=span,
                     ))
-    events.sort(key=lambda e: (e.upper_y, e.upper_segment_id, e.x, e.z))
-    if (recorder := current_recorder()) is not None:
+    if recorder is not None:
+        events.sort(key=lambda e: (e.upper_y, e.upper_segment_id, e.x, e.z))
         recorder.set_counter("roads.edges", len(edges))
         recorder.set_counter("roads.crossings.grid_meters", grid_size)
         recorder.set_counter("roads.crossings.index_entries", sum(map(len, grid.values())))

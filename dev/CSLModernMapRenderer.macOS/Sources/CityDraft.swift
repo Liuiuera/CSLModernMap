@@ -507,11 +507,10 @@ extension InterfaceController {
         draftWorkflowOpen = true
         run { [self] in
             defer { draftWorkflowOpen = false; updateCommands() }
-            let request: JSON = ["documentEpoch": generation, "workflow": workflow, "canUseDraft": canUseDraft]
-            let preference = try await engine.request("getMapWorkflowChoice", request)
+            var choices = UserDefaults.standard.dictionary(forKey: "mapWorkflowChoices") ?? [:]
             guard epoch == generation, context == mode, cityDraft == nil else { return }
             let useDraft: Bool
-            if let saved = preference["useDraft"] as? Bool {
+            if let saved = choices[workflow] as? Bool, !saved || canUseDraft {
                 useDraft = saved
             } else {
                 let exporting = workflow == "export"
@@ -531,8 +530,8 @@ extension InterfaceController {
                 useDraft = exporting ? choice == .alertSecondButtonReturn : choice == .alertFirstButtonReturn
                 guard !useDraft || commandEnabled("创建地图草稿") else { return }
                 if remember.state == .on {
-                    var values = request; values["useDraft"] = useDraft
-                    _ = try await engine.request("rememberMapWorkflowChoice", values)
+                    choices[workflow] = useDraft
+                    UserDefaults.standard.set(choices, forKey: "mapWorkflowChoices")
                 }
             }
             guard epoch == generation, context == mode else { return }

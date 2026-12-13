@@ -21,24 +21,20 @@ internal static class Program
     private sealed class ZoneProbe
     {
         internal float Min, Max;
-        internal string Grid;
 
         public byte Sample(Vector3 p) { return p.x >= Min && p.x < Max && p.z >= Min && p.z < Max ? (byte)1 : (byte)0; }
         public bool Accept(byte id) { return id != 0; }
-        public void Store(string grid) { Grid = grid; }
     }
 
-    private static string CaptureZone(MapSnapshot snapshot, string kind, int size, int first, int width)
+    private static ZoneGrid CaptureZone(MapSnapshot snapshot, string kind, int size, int first, int width)
     {
         // Exercise the production sampler without starting a city or accessing Unity singletons.
         var probe = new ZoneProbe { Min = -8640 + first * 19.2f, Max = -8640 + (first + width) * 19.2f };
         var capture = typeof(CSLModernMapExporter).GetMethod("ExportZoneGrid", BindingFlags.Instance | BindingFlags.NonPublic);
         var parameters = capture.GetParameters();
-        capture.Invoke(new CSLModernMapExporter(), new object[] { snapshot, kind, new byte[size * size],
+        return (ZoneGrid)capture.Invoke(new CSLModernMapExporter(), new object[] { snapshot, kind, new byte[size * size],
             Delegate.CreateDelegate(parameters[3].ParameterType, probe, "Sample"),
-            Delegate.CreateDelegate(parameters[4].ParameterType, probe, "Accept"),
-            Delegate.CreateDelegate(parameters[5].ParameterType, probe, "Store") });
-        return probe.Grid;
+            Delegate.CreateDelegate(parameters[4].ParameterType, probe, "Accept") });
     }
 
     private static void Main(string[] args)
@@ -69,27 +65,32 @@ internal static class Program
         Require(BitConverter.ToSingle(snapshot.TerrainHeight, 1201 * 4) == 2, "second row stride");
         Require(BitConverter.ToSingle(snapshot.TerrainHeight, corner * 4) == 3, "last height sample");
         Require(BitConverter.ToSingle(snapshot.TerrainWater, corner * 4) == 3, "last water sample");
-        var partial = new MapSnapshot(tiles);
+        var incomplete = new MapSnapshot(tiles);
         for (int layer = 0; layer < 3; layer++)
         {
             try
             {
-                partial.CaptureTerrain(layer == 0 ? new ushort[10] : heights,
+                incomplete.CaptureTerrain(layer == 0 ? new ushort[10] : heights,
                     layer == 1 ? new ushort[10] : blocks, layer == 2 ? new WaterSimulation.Cell[10] : water);
                 throw new Exception("Truncated grid was accepted");
             }
             catch (InvalidDataException error)
             {
-                Require(error.Message.Contains("=10") && partial.TerrainHeight == null && partial.TerrainWater == null,
+                Require(error.Message.Contains("=10") && incomplete.TerrainHeight == null && incomplete.TerrainWater == null,
                     "inconsistent samples reported before either band is published");
             }
         }
         snapshot.BuildingList.Add(new XMLBuilding { Id = 7, Name = "Outer School", Service = "Education",
             Points = new List<XMLVector3> { P(9560, 0, 9560), P(9660, 0, 9560), P(9660, 0, 9660), P(9560, 0, 9660) } });
-        Require(CaptureZone(snapshot, "district", 1000, 999, 1) == "cell=19.2;10550.4,10550.4,1", "last district cell");
-        Require(CaptureZone(partial, "park", 900, 999, 1) == null && partial.Problems[0].Contains("900x900"), "invalid park grid size");
-        snapshot.DistrictGrid = CaptureZone(snapshot, "district", 1000, 946, 8);
-        snapshot.ParkGrid = CaptureZone(snapshot, "park", 1000, 954, 8);
+        var last = CaptureZone(snapshot, "district", 1000, 999, 1);
+        Require(last.Cell == 19.2 && last.Points[1].Count == 1 &&
+            last.Points[1][0].X == 10550.4 && last.Points[1][0].Z == 10550.4, "last district cell");
+        var first = CaptureZone(snapshot, "district", 1000, 0, 1);
+        Require(first.Points[1][0].X == -8630.4 && first.Points[1][0].Z == -8630.4, "first district cell");
+        Require(CaptureZone(snapshot, "park", 1000, 0, 0) == null, "empty grid");
+        Require(CaptureZone(incomplete, "park", 900, 999, 1) == null && incomplete.Problems[0].Contains("900x900"), "invalid park grid size");
+        snapshot.DistrictSamples = CaptureZone(snapshot, "district", 1000, 946, 8);
+        snapshot.ParkSamples = CaptureZone(snapshot, "park", 1000, 954, 8);
         snapshot.DistrictList.Add(new XMLDistrict { Id = 1, Name = "Outer District", Type = "Residential", Position = P(9600, 0, 9600) });
         snapshot.ParkList.Add(new XMLDistrictPark { Id = 1, Name = "Outer Park", Type = "Park", Position = P(9750, 0, 9750) });
         var road = new XMLSegment { Id = 28154, StartNodeId = 201, EndNodeId = 202, Width = 16, Name = "Outer Road" };
@@ -98,7 +99,18 @@ internal static class Program
         road.Points.AddRange(new[] { P(8600, 0, 9400), P(9700, 0, 9400) });
         snapshot.SegmentList.Add(road);
         snapshot.Networks.Add(road.Id, new NetworkFacts { Kind = "ROAD", Mode = "GROUND", CarLaneCount = 2 });
+        var traffic = new CSLModernMap.Traffic.TrafficSnapshotExport
+        {
+            timestamp = "2026-12-09T00:00:00.0000000Z", cityName = null
+        };
+        snapshot.Traffic = CSLModernMap.Traffic.JsonHelper.ToObject(traffic);
         var document = CmmMapper.Map(snapshot);
+        Require((string)document["traffic"]["timestamp"] == traffic.timestamp &&
+            document["traffic"]["cityName"].Type == JTokenType.Null &&
+            document["traffic"]["simulationPaused"].Type == JTokenType.Boolean &&
+            !(bool)document["traffic"]["simulationPaused"], "traffic snapshot retains string, null and false");
+        Require(((JArray)document["districts"][0]["grid_points"]).Count == 64 &&
+            ((JArray)document["districts"][1]["grid_points"]).Count == 64, "independent district and park grids");
         foreach (string name in new[] { "height", "water_depth" })
         {
             JToken grid = document["terrain"][name];

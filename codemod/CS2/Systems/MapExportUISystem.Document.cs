@@ -11,7 +11,7 @@ namespace CSLModernMap.Systems
     /// <summary>组装地图导出文档</summary>
     public sealed partial class MapExportUISystem
     {
-        private ExportResult CaptureCmmExport(out string text, string outputDirectory,
+        private ExportResult CaptureCmmExport(out string[] sections, string outputDirectory,
             SatelliteCapture.Image satellite = null, string satelliteWarning = null)
         {
             var includeOutsideTerrain = Mod.Settings.IncludeOutsideTerrain;
@@ -37,8 +37,9 @@ namespace CSLModernMap.Systems
             var networkCount = AppendNetworks(
                 networkJson, exportedNodes, exportedNetworks, derived, traffic, optionalIssues, out var networkGrowth);
             traffic.AddLights(EntityManager, exportedNodes);
-            var buildingCount = AppendBuildings(buildingJson, optionalIssues, networkGrowth, exportedNetworks);
-            var areas = AppendAreas(areaJson);
+            var buildingCount = AppendBuildings(
+                buildingJson, optionalIssues, networkGrowth, exportedNetworks, out var parents);
+            var areas = AppendAreas(areaJson, parents);
 
             var terrain = TerrainExport.Build(World, includeOutsideTerrain);
             var mapTileGrid = "{\"columns\":23,\"rows\":23,\"tile_size_m\":"
@@ -58,9 +59,16 @@ namespace CSLModernMap.Systems
             nodeCount += derived.NodeCount;
             networkCount += derived.NetworkCount;
 
-            var json = new StringBuilder(
-                nodeJson.Length + networkJson.Length + buildingJson.Length + areaJson.Length
-                + terrain.Json.Length + 4096);
+            // Keep large sections separate. The worker only needs the ordered text.
+            var parts = new List<string>();
+            var json = new StringBuilder(4096);
+            void AppendSection(string section)
+            {
+                parts.Add(json.ToString());
+                json.Clear();
+                parts.Add(section);
+            }
+
             json.AppendLine("{");
             json.AppendLine("  \"schema_version\": \"cmm1.2\",");
             json.AppendLine("  \"metadata\": {");
@@ -114,7 +122,7 @@ namespace CSLModernMap.Systems
                 .Append(terrain.SeaLevel.ToString("0.####", CultureInfo.InvariantCulture))
                 .AppendLine(",");
             json.Append("  \"terrain\": ");
-            json.Append(terrain.Json);
+            AppendSection(terrain.Json);
             json.AppendLine(",");
             if (satellite != null)
             {
@@ -127,34 +135,36 @@ namespace CSLModernMap.Systems
                     .Append(SatelliteCapture.ImageSize.ToString(CultureInfo.InvariantCulture)).AppendLine("},");
             }
             json.AppendLine("  \"nodes\": [");
-            json.Append(nodeJson);
+            AppendSection(nodeJson.ToString());
             json.AppendLine("  ],");
             json.AppendLine("  \"networks\": [");
-            json.Append(networkJson);
+            AppendSection(networkJson.ToString());
             json.AppendLine("  ],");
             json.AppendLine("  \"buildings\": [");
-            json.Append(buildingJson);
+            AppendSection(buildingJson.ToString());
             json.AppendLine("  ],");
             json.AppendLine("  \"districts\": [");
-            json.Append(areaJson);
+            AppendSection(areaJson.ToString());
             json.AppendLine("  ],");
             json.AppendLine("  \"stops\": [");
-            json.Append(transit.StopsJson);
+            AppendSection(transit.StopsJson);
             json.AppendLine("  ],");
             json.AppendLine("  \"transit_lines\": [");
-            json.Append(transit.LinesJson);
+            AppendSection(transit.LinesJson);
             json.AppendLine("  ],");
             json.AppendLine("  \"routes\": [");
-            json.Append(transit.RoutesJson);
+            AppendSection(transit.RoutesJson);
             json.AppendLine("  ],");
             json.AppendLine("  \"derived\": {");
             json.AppendLine("    \"facility_groups\": [");
-            json.Append(areas.FacilityGroupsJson);
+            AppendSection(areas.FacilityGroupsJson.ToString());
             json.AppendLine("    ]");
             json.AppendLine("  },");
             json.AppendLine("  \"forests\": [],");
             json.AppendLine("  \"procedural_objects\": [],");
-            json.Append("  \"traffic\": ").Append(traffic.SnapshotJson()).AppendLine(",");
+            json.Append("  \"traffic\": ");
+            AppendSection(traffic.SnapshotJson());
+            json.AppendLine(",");
             json.Append("  \"issues\": ").Append(CombineIssueArrays(
                 CombineIssueArrays(CombineIssueArrays(terrain.Issues, transit.Issues), areas.Issues),
                 optionalIssues.ToJson()));
@@ -179,7 +189,8 @@ namespace CSLModernMap.Systems
             json.AppendLine("}}");
             json.AppendLine("}");
 
-            text = json.ToString();
+            parts.Add(json.ToString());
+            sections = parts.ToArray();
             var firstIssue = satelliteWarning ?? (terrain.IssueCount > 0 ? terrain.FirstIssue
                 : transit.IssueCount > 0 ? transit.FirstIssue
                 : areas.IssueCount > 0 ? "部分区域缺少完整几何数据"

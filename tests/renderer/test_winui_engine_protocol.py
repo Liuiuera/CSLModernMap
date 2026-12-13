@@ -132,91 +132,51 @@ def test_snapshot_identifies_loaded_game_for_facility_selection(tmp_path, game):
         server._preview_files.cleanup()
 
 
-@pytest.mark.parametrize("broken_queue", [False, True])
-def test_render_poll_reports_worker_failure_instead_of_staying_busy(broken_queue):
+@pytest.mark.parametrize("cancelled", [False, True])
+def test_file_worker_failure_or_cancel_releases_busy_without_publishing(tmp_path, monkeypatch, cancelled):
+    from csmodernmap import gui_render_worker
+    from csmodernmap.cmm import DocumentSession
+    from csmodernmap.winui_engine import LoopScheduler
+    from preview_fixtures import facility_document
+
+    scheduler = LoopScheduler()
+    backend = GuirBackend(scheduler, settings_dir=tmp_path)
+    backend.session = DocumentSession(facility_document())
     events = []
+    backend._callbacks = {"busy": lambda value: events.append(("busy", value))}
+    entered, release = threading.Event(), threading.Event()
 
-    class Scheduler:
-        def call_soon(self, callback):
-            callback()
+    def worker(job, *, check_cancel, **kwargs):
+        entered.set()
+        assert release.wait(5)
+        check_cancel()
+        raise OSError("image worker failed")
 
-        def call_later(self, _delay, _callback):
-            raise AssertionError("failed worker must not be polled again")
-
-    class BrokenQueue:
-        def get_nowait(self):
-            raise OSError("pipe closed")
-
-    backend = GuirBackend.__new__(GuirBackend)
-    backend.scheduler = Scheduler()
-    backend._callbacks = {"error": lambda error: events.append(("error", str(error))),
-                          "busy": lambda value: events.append(("busy", value))}
-    backend._poll_job = 1
-    backend._result_inbox = BrokenQueue() if broken_queue else queue.Queue()
-    backend._proc = SimpleNamespace(is_alive=lambda: False, exitcode=9, pid=42)
-    backend._serial = 1
-    backend._busy = True
-    backend._cancelled = False
-    backend._worker_exit_at = time.monotonic() - 2
-    backend._png_tempdir = None
-
-    backend._poll()
-
-    assert events[0][0] == "error"
-    assert ("读取失败" if broken_queue else "退出码 9") in events[0][1]
-    assert events[-1] == ("busy", False)
-    assert not backend.busy
-
-
-def test_cancel_does_not_wait_for_dead_worker_queue_feeder():
-    events = []
-
-    class Scheduler:
-        def cancel(self, _token):
-            pass
-
-        def call_soon(self, callback):
-            callback()
-
-    class StalledQueue:
-        def __init__(self):
-            self.closed = False
-            self.join_cancelled = False
-
-        def cancel_join_thread(self):
-            self.join_cancelled = True
-
-        def close(self):
-            assert self.join_cancelled
-            self.closed = True
-
-        def join_thread(self):
-            raise AssertionError("cancel must not wait for a blocked queue feeder")
-
-    backend = GuirBackend.__new__(GuirBackend)
-    backend.scheduler = Scheduler()
-    backend._callbacks = {"busy": lambda value: events.append(value)}
-    backend._poll_job = 1
-    backend._proc = SimpleNamespace(is_alive=lambda: False)
-    backend._job_q = StalledQueue()
-    backend._result_q = StalledQueue()
-    backend._result_inbox = queue.Queue()
-    backend._result_reader_stop = threading.Event()
-    backend._local_render_stop = threading.Event()
-    backend._local_png_active = False
-    backend._web_export_active = False
-    backend._preview_revision = 0
-    backend._open_revision = 0
-    backend._open_thread = None
-    backend._png_tempdir = None
-    backend._busy = True
-    backend._serial = 0
-
-    backend.cancel()
-
-    assert events == [False]
-    assert not backend.busy
-    assert backend._job_q is None and backend._result_q is None
+    monkeypatch.setattr(gui_render_worker, "run_render_task", worker)
+    target = tmp_path / "map.png"
+    target.write_bytes(b"original")
+    try:
+        assert backend._submit_image_file_job({}, target, {
+            "error": lambda error: events.append(("error", str(error))),
+            "cancelled": lambda: events.append(("cancelled", True)),
+        })
+        assert entered.wait(5)
+        thread = backend._local_render_thread
+        if cancelled:
+            backend.cancel()
+            assert backend._file_job.stop.is_set() and thread.is_alive()
+        release.set()
+        thread.join(5)
+        assert not thread.is_alive()
+        scheduler.pump()
+        assert events == [("busy", True),
+                          ("cancelled", True) if cancelled else ("error", "image worker failed"),
+                          ("busy", False)]
+        assert not backend.busy and backend._file_job is None
+        assert target.read_bytes() == b"original"
+    finally:
+        release.set()
+        backend.close()
 
 
 def test_in_process_metro_cancel_suppresses_stale_result(monkeypatch, tmp_path):
@@ -230,21 +190,25 @@ def test_in_process_metro_cancel_suppresses_stale_result(monkeypatch, tmp_path):
     completed = []
     backend._callbacks = {"rmp_done": lambda: completed.append(backend.last_rmp_snapshot)}
 
-    def render(document, options, *, progress, cancelled):
+    entered = threading.Event()
+
+    def render(document, options, *, session, progress, cancelled):
         assert document is backend.document
-        while not backend._local_render_stop.wait(0.01):
-            pass
+        entered.set()
+        deadline = time.monotonic() + 3
+        while not cancelled() and time.monotonic() < deadline:
+            time.sleep(0.01)
+        assert cancelled()
         progress(0.5, "stopped")
 
     monkeypatch.setattr(rmp_generation, "generate_rmp", render)
     try:
         assert backend.generate_rmp_in_engine({"opts": {}})
         assert backend.busy
+        assert entered.wait(2)
+        pending = backend._rmp_future
         backend.cancel()
-        deadline = time.monotonic() + 2
-        while backend.local_render_active and time.monotonic() < deadline:
-            scheduler.pump()
-            time.sleep(0.01)
+        pending.result(timeout=4)
         scheduler.pump()
         assert not backend.busy
         assert not backend.local_render_active
@@ -497,18 +461,22 @@ def test_theme_draft_rejects_bad_color_before_commit() -> None:
         draft = server.dispatch("getThemeDraft", {})
         assert draft["data"]["canvas"]["background"] == "#FFFFFF"
         assert "canvas" in draft["sections"]
-        with pytest.raises(ValueError, match="invalid color"):
+        with pytest.raises(ValueError, match="canvas[.]background: expected color"):
             server.dispatch("commitThemeDraft", {
                 "theme": "modern", "documentEpoch": 0,
                 "data": {**draft["data"], "canvas": {"background": "#XYZ"}},
             })
         assert backend.applied is None
+        unchanged = server.dispatch("commitThemeDraft", {"theme": "modern", "documentEpoch": 0, "data": draft["data"]})
+        assert unchanged["applied"] is False
+        assert backend.applied is None
+        changed = {**draft["data"], "canvas": {"background": "#ABCDEF"}}
         result = server.dispatch("commitThemeDraft", {
-            "theme": "modern", "documentEpoch": 0, "data": draft["data"],
+            "theme": "modern", "documentEpoch": 0, "data": changed,
             "settings": {"aa": False, "contrast": "enhanced", "fontTier": "大"},
         })
         assert result["applied"] is True
-        assert backend.applied == (draft["data"], None)
+        assert backend.applied == (changed, None)
         assert backend.aa is True
         assert backend.contrast == "standard"
     finally:
@@ -645,11 +613,12 @@ def test_get_theme_draft_defaults_and_reset_fields_use_builtin_theme_only(tmp_pa
 
 
 def test_export_freezes_shared_view_profile_and_ignores_legacy_local_overrides(tmp_path):
-    from csmodernmap.guir_backend import GuirBackend
+    from csmodernmap.cmm import DocumentSession
+    from preview_fixtures import facility_document
 
     backend = _guir_backend(tmp_path)
-    backend.document = object()
-    backend.session = object()
+    backend.document = facility_document()
+    backend.session = DocumentSession(backend.document)
     backend.source_file = str(tmp_path / "city.cslmap")
     backend.theme_stem = "warm_natural"
     backend.layer_visibility = {
@@ -679,12 +648,8 @@ def test_export_freezes_shared_view_profile_and_ignores_legacy_local_overrides(t
                       "active_profile": {"merge_enabled": False},
                       "visibility_snapshot": {"icons": {"ordinary": False}}},
     }
-    backend.current_style_data = lambda: live_theme
+    backend.current_style_data = lambda: pixel_style(live_theme).data
     backend.world_rect = lambda: (-1000.0, -1000.0, 1000.0, 1000.0)
-    backend._build_job = lambda _size, *, preview: {
-        "file": backend.source_file, "style": backend.theme_stem,
-        "ui": {"style_overrides": {}, "text_enabled": True}, "layers": [],
-    }
     captured = {}
     def render_png(request, _callbacks, **_kwargs):
         captured["request"] = request
@@ -747,18 +712,16 @@ def test_export_freezes_shared_view_profile_and_ignores_legacy_local_overrides(t
 
 def test_html_export_uses_its_own_quality_and_shared_rotation(tmp_path):
     backend = _guir_backend(tmp_path)
-    backend.document = object()
-    backend.session = object()
+    from csmodernmap.cmm import DocumentSession
+    from preview_fixtures import facility_document
+    backend.document = facility_document()
+    backend.session = DocumentSession(backend.document)
     backend.source_file = str(tmp_path / "city.cslmap")
     backend.theme_stem = "warm_natural"
     backend.set_output_profile("normal_png", {
         "size": 6144, "rotation": 270, "aa": False,
     })
     backend.world_rect = lambda: (-1000.0, -1000.0, 1000.0, 1000.0)
-    backend._build_job = lambda _size, *, preview: {
-        "file": backend.source_file, "style": backend.theme_stem,
-        "ui": {"style_overrides": {}, "text_enabled": True}, "layers": [],
-    }
     captured = {}
 
     def export_web(_directory, _callbacks, **kwargs):
@@ -963,9 +926,12 @@ def test_rmp_generation_failure_resolves_request_and_releases_backend(monkeypatc
     monkeypatch.setattr(rmp_generation, "generate_rmp", fail)
     try:
         assert server.dispatch("prepareRmpProject", {"requestId": "failed-generation"})["started"]
-        backend._local_render_thread.join(timeout=2)
-        assert not backend.local_render_active
+        deadline = time.monotonic() + 5
+        while backend.local_render_active and time.monotonic() < deadline:
+            scheduler.pump()
+            time.sleep(0.01)
         scheduler.pump()
+        assert not backend.local_render_active
         frames = [json.loads(line) for line in output.getvalue().splitlines()]
         failures = [frame["payload"] for frame in frames if frame.get("event") == "rmpProjectError"]
         assert len(failures) == 1

@@ -113,7 +113,7 @@ class Editing:
         current = self.backend.current_style_data()
         theme_only = "object" not in params
         revision = (self.themes.revision(current) if theme_only else
-                    inspector.settings_revision(self.backend, *self._selection(params), current))
+                    inspector.settings_revision(self.backend, current, self._options(params.get("context", "map"))))
         if params["settingsRevision"] != revision:
             raise RuntimeError(tr("ui.winui_engine.dispatch.69d8708938"))
         source, target = (self.redo, self.undo) if redo else (self.undo, self.redo)
@@ -137,7 +137,8 @@ class Editing:
 
     def _edit(self, params, reset):
         key = params.get("key")
-        if "object" not in params and "category" not in params:
+        reset_keys = reset and "keys" in params and "settingsRevision" in params
+        if "object" not in params and "category" not in params and not reset_keys:
             if reset or not isinstance(key, str) or key not in FIELDS:
                 raise ValueError("Unknown field or reset target")
             self.backend.apply_style_override(key, params["value"])
@@ -157,10 +158,24 @@ class Editing:
         else:
             if params.get("settingsRevision") != self.themes.revision(data):
                 raise RuntimeError(tr("ui.winui_engine.dispatch.80bd243ed5"))
+            defaults = self.backend.theme_reset_defaults()
+            if reset_keys:
+                # 侧栏一次重置多个控件，主题只提交一次，视图偏好不写入主题。
+                view = {}
+                for name in params["keys"]:
+                    fallback = FIELDS[name].default
+                    value = self.backend.theme_default_field_value(name, fallback, style_data=defaults)
+                    if self.backend.is_view_field(name):
+                        view[name] = value
+                    else:
+                        self.backend.edit_style_field(data, name, value, default=fallback)
+                self.backend.commit_current_theme(data)
+                for name, value in view.items():
+                    self.backend.apply_view_field(name, value)
+                return {}
             category = params["category"]
             if not isinstance(category, str):
                 raise ValueError("Expected a theme category")
-            defaults = self.backend.theme_reset_defaults()
             groups = style_categories(data, defaults, category)
             if category not in groups:
                 raise ValueError("Unknown theme category")

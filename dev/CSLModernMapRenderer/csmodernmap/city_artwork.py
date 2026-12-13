@@ -4,8 +4,6 @@ from __future__ import annotations
 import copy
 import base64
 import io
-import tempfile
-from pathlib import Path
 import hashlib
 import json
 import time
@@ -13,7 +11,7 @@ from dataclasses import dataclass, replace
 
 from PIL import Image, ImageDraw
 
-from .artwork import ArtworkSnapshot, MAX_EDGE, color
+from .artwork import ArtworkSnapshot, artwork_identity_ui, artwork_layout, color
 from .artwork_capture import ArtworkCapture
 from .city_artwork_sizing import prepare_style
 from .cmm.session import DocumentSession
@@ -23,7 +21,6 @@ from .layers.label_layer import LabelLayer
 from .layers.poi_icon_layer import POIIconLayer
 from .layers.transport_layer import TransportLayer
 from .layers.watermark_layer import WatermarkLayer
-from .render_jobs import build_artwork_job
 from .renderer import _build_transform
 from .fonts import font_resolution_scope
 
@@ -63,15 +60,7 @@ class CityRenderPlan:
 
     def render_base(self, size, data):
         request = data['request']
-        with tempfile.TemporaryDirectory(prefix='csl-artwork-base-') as mapping_dir:
-            request = copy.deepcopy(request)
-            if '_poi_mapping_snapshot' in request:
-                path = Path(mapping_dir)/'poi_direct_mapping.json'
-                path.write_text(json.dumps(request['_poi_mapping_snapshot']), encoding='utf-8')
-                request['ui']['poi_mapping_override'] = str(path)
-            return self._render_base(size, data['sizing'], request)
-
-    def _render_base(self, size, sizing, request):
+        sizing = data['sizing']
         renderer = _build_normal_renderer(request['ui'], request['style'], request['layers'],
                                           size, 'normal')
         from .pixel_sizes import prepare_style as resolve_pixels
@@ -108,7 +97,7 @@ class CityRenderPlan:
 
 @font_resolution_scope()
 def build_city_artwork(job, document, *, document_epoch, revision,
-                       session=None, progress=None, sizing=None, diagnostics=None, draft=False):
+                       session=None, layout=None, progress=None, sizing=None, diagnostics=None, draft=False):
     """进度为阶段内百分比；支持阶段的回调沿用 supports_stage_progress 约定。"""
     started = time.perf_counter()
     def report(percent, message, stage):
@@ -118,21 +107,8 @@ def build_city_artwork(job, document, *, document_epoch, revision,
             else:
                 progress(percent, message)
     report(0, 'prepare artwork', 'layout')
-    # 既有普通 PNG 快照不含 kind；交通快照显式包含 kind='transit'。
-    if job.get('kind', 'normal') != 'normal':
-        raise ValueError('City artwork requires a normal map job')
-    if job.get('region') is None or job.get('region_policy'):
-        raise ValueError('Resolve the draft region before building artwork')
-    if type(job['size']) is not int or not 1 <= job['size'] <= MAX_EDGE:
-        raise ValueError('Invalid artwork base long edge')
-    request = copy.deepcopy(job)
-    if 'preview_sizing' in request['ui']:
-        raise ValueError('preview_sizing is retired; use elementScale')
-    request['aa'] = 1
-    artwork_job = build_artwork_job('normal', request['region'],
-        long_edge=request['size'], rotation=request['ui']['rotation'],
-        element_scale=request.get('elementScale', request['size'] / 4096))
-    request['ui']['elementScale'] = artwork_job.derive_params['elementScale']
+    artwork_job = layout or artwork_layout(job, 'normal')
+    request = {**job, 'aa': 1, 'ui': {**job['ui'], 'elementScale': artwork_job.derive_params['elementScale']}}
     size = artwork_job.canvas['width'], artwork_job.canvas['height']
     bounds = artwork_job.derive_params['world_bounds']
     if session is None:
@@ -153,12 +129,7 @@ def build_city_artwork(job, document, *, document_epoch, revision,
     layers = renderer._layers
     overlays = [layer for layer in layers if isinstance(layer,
         (LabelLayer, POIIconLayer, TransportLayer, WatermarkLayer))]
-    identity_ui = copy.deepcopy(request['ui'])
-    if '_poi_mapping_snapshot' in request:
-        mapping_id = hashlib.sha256(json.dumps(request['_poi_mapping_snapshot'],
-            sort_keys=True, ensure_ascii=False).encode()).hexdigest()
-        identity_ui['poi_mapping_override'] = mapping_id
-        identity_ui['style_overrides'][request['style']]['_poi_mapping_override'] = mapping_id
+    identity_ui = artwork_identity_ui(request)
     style_id = hashlib.sha256(json.dumps({'artworkSizing': sizing_record,
         'ui': identity_ui, 'layers': request['layers'], 'style': request['style'],
         'watermark': request.get('watermark_text')},
@@ -207,7 +178,7 @@ def build_city_artwork(job, document, *, document_epoch, revision,
             plan = CityRenderPlan(json.dumps(plan_data, ensure_ascii=False, allow_nan=False).encode(), session)
             # 对象和资源已通过快照边界校验，本路径只替换受控修订和底图元数据。
             snapshot = ArtworkSnapshot(json.dumps(payload, ensure_ascii=False, sort_keys=True,
-                separators=(',', ':'), allow_nan=False).encode(), plan)
+                separators=(',', ':'), allow_nan=False).encode(), (document_epoch, revision), plan)
             if diagnostics is not None:
                 diagnostics.update(copy.deepcopy(previous_diagnostics))
                 diagnostics.update(reusedLayout=True, reusedGroups=sorted(groups), overlaySeconds={}, deferredSeconds=0)

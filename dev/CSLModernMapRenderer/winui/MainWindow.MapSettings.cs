@@ -423,8 +423,9 @@ public sealed partial class MainWindow
                     await _engine.RequestAsync("setTextIconSettings", new { target, enabled = textIconsEnabled, theme = data.GetProperty("theme").GetString(),
                         fields = edits,
                         visibility, options, documentEpoch = epoch });
-                    await RefreshLivePreviewAsync(); await ApplyContextAsync();
+                    await RefreshLivePreviewAsync();
                     await RefreshSnapshotAsync();
+                    if (Current()) ApplyContext();
                     await window.RequestCloseAsync();
                     return true;
                 }

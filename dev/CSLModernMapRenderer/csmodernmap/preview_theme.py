@@ -16,7 +16,6 @@ from .style import Style, style_scalar
 
 def road_theme(style: Any) -> dict:
     data = getattr(style, 'data', style)
-    pixel_sizes.validate(data)
     roads = data['roads']
     levels = {}
     for level in RoadLevel:

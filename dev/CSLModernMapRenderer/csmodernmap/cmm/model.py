@@ -11,6 +11,7 @@ import json
 import zlib
 from dataclasses import dataclass, field, fields, is_dataclass
 from enum import Enum
+from functools import cached_property
 from math import isfinite
 from pathlib import Path
 from typing import Any, Mapping, Sequence
@@ -197,7 +198,10 @@ def _enum_value(enum_type: type[Enum], raw: Any, default: Enum) -> Enum:
 
 
 def _q3(value: Any) -> float:
-    return round(float(value), 3)
+    number = float(value)
+    if not isfinite(number):
+        raise ValueError("coordinates must be finite")
+    return round(number, 3)
 
 
 def _json_value(value: Any) -> Any:
@@ -260,6 +264,8 @@ class Vec2(_Serializable):
     def from_dict(cls, value: Mapping[str, Any] | Sequence[Any]) -> "Vec2":
         if isinstance(value, Mapping):
             return cls(value.get("x", 0), value.get("z", value.get("y", 0)))
+        if not isinstance(value, (list, tuple)) or len(value) < 2:
+            raise ValueError("expected a 2D coordinate")
         return cls(value[0], value[1])
 
 
@@ -281,6 +287,8 @@ class Vec3(_Serializable):
     def from_dict(cls, value: Mapping[str, Any] | Sequence[Any]) -> "Vec3":
         if isinstance(value, Mapping):
             return cls(value.get("x", 0), value.get("y", 0), value.get("z", 0))
+        if not isinstance(value, (list, tuple)) or len(value) < 3:
+            raise ValueError("expected a 3D coordinate")
         return cls(value[0], value[1], value[2])
 
 
@@ -289,12 +297,7 @@ class Polyline(_Serializable):
     points: tuple[Vec3, ...] = ()
 
     def __post_init__(self) -> None:
-        object.__setattr__(
-            self,
-            "points",
-            tuple(point if isinstance(point, Vec3) else Vec3.from_dict(point)
-                  for point in self.points),
-        )
+        object.__setattr__(self, "points", tuple(self.points))
 
     @classmethod
     def from_dict(cls, value: Mapping[str, Any] | Sequence[Any]) -> "Polyline":
@@ -307,12 +310,7 @@ class Polygon(_Serializable):
     points: tuple[Vec2, ...] = ()
 
     def __post_init__(self) -> None:
-        object.__setattr__(
-            self,
-            "points",
-            tuple(point if isinstance(point, Vec2) else Vec2.from_dict(point)
-                  for point in self.points),
-        )
+        object.__setattr__(self, "points", tuple(self.points))
 
     @classmethod
     def from_dict(cls, value: Mapping[str, Any] | Sequence[Any]) -> "Polygon":
@@ -1173,8 +1171,6 @@ class District(_Serializable):
             self.source_raw = str(raw_zone)
         if not isinstance(self.name, DisplayName):
             self.name = DisplayName.from_dict(self.name)
-        self.grid_points = [point if isinstance(point, Vec2) else Vec2.from_dict(point)
-                            for point in self.grid_points]
         self.grid_cell = float(self.grid_cell)
         if self.boundary is not None and not isinstance(self.boundary, Polygon):
             self.boundary = Polygon.from_dict(self.boundary)
@@ -1653,16 +1649,6 @@ class DerivedCatalog(_Serializable):
     water_bodies: list[WaterBody] = field(default_factory=list)
     params: dict = field(default_factory=dict)
 
-    def __post_init__(self) -> None:
-        self.stations = [item if isinstance(item, Station) else Station.from_dict(item) for item in self.stations]
-        self.pois = [item if isinstance(item, POI) else POI.from_dict(item) for item in self.pois]
-        self.facility_groups = [item if isinstance(item, FacilityGroup)
-                                else FacilityGroup.from_dict(item)
-                                for item in self.facility_groups]
-        self.labels = [item if isinstance(item, Label) else Label.from_dict(item) for item in self.labels]
-        self.water_bodies = [item if isinstance(item, WaterBody) else WaterBody.from_dict(item)
-                             for item in self.water_bodies]
-
     @classmethod
     def from_dict(cls, value: Mapping[str, Any] | None, *, read_records=None) -> "DerivedCatalog":
         value = value or {}
@@ -1685,11 +1671,8 @@ class DocumentIndex:
 
     def __init__(self, document: "MapDocument | None" = None) -> None:
         self._maps: dict[str, dict[int, Any]] = {}
-        self._routes_by_stop: dict[int, tuple[Route, ...]] = {}
         self._routes_by_line: dict[int, tuple[Route, ...]] = {}
-        self._networks_by_node: dict[int, tuple[NetworkSegment, ...]] = {}
-        self._pois_by_ref: dict[tuple[str, int], tuple[POI, ...]] = {}
-        self._stations_by_stop: dict[int, Station] = {}
+        self._networks = self._routes = self._pois = self._stations = ()
         if document is not None:
             self.rebuild(document)
 
@@ -1704,28 +1687,45 @@ class DocumentIndex:
             "station": {item.id: item for item in document.derived.stations},
             "poi": {item.id: item for item in document.derived.pois},
         }
-        networks_by_node: dict[int, list[NetworkSegment]] = {}
-        for segment in document.networks:
-            networks_by_node.setdefault(segment.start_id, []).append(segment)
-            networks_by_node.setdefault(segment.end_id, []).append(segment)
-        self._networks_by_node = {key: tuple(value) for key, value in networks_by_node.items()}
-        routes_by_stop: dict[int, list[Route]] = {}
         routes_by_line: dict[int, list[Route]] = {}
         for route in document.routes:
             routes_by_line.setdefault(route.line_id, []).append(route)
-            for stop_id in route.stop_ids:
-                routes_by_stop.setdefault(stop_id, []).append(route)
-        self._routes_by_stop = {key: tuple(value) for key, value in routes_by_stop.items()}
         self._routes_by_line = {key: tuple(value) for key, value in routes_by_line.items()}
-        pois_by_ref: dict[tuple[str, int], list[POI]] = {}
-        for poi in document.derived.pois:
-            pois_by_ref.setdefault((poi.primary_ref.kind, poi.primary_ref.id), []).append(poi)
-        self._pois_by_ref = {key: tuple(value) for key, value in pois_by_ref.items()}
-        self._stations_by_stop = {
-            stop_id: station
-            for station in document.derived.stations
-            for stop_id in station.member_stop_ids
-        }
+
+        # 保留源集合的引用，反向查询首次使用时才分组。
+        self._networks = document.networks
+        self._routes = document.routes
+        self._pois = document.derived.pois
+        self._stations = document.derived.stations
+        for name in ("_networks_by_node", "_routes_by_stop", "_pois_by_ref", "_stations_by_stop"):
+            self.__dict__.pop(name, None)
+
+    @cached_property
+    def _networks_by_node(self):
+        groups = {}
+        for segment in self._networks:
+            groups.setdefault(segment.start_id, []).append(segment)
+            groups.setdefault(segment.end_id, []).append(segment)
+        return {key: tuple(value) for key, value in groups.items()}
+
+    @cached_property
+    def _routes_by_stop(self):
+        groups = {}
+        for route in self._routes:
+            for stop_id in route.stop_ids:
+                groups.setdefault(stop_id, []).append(route)
+        return {key: tuple(value) for key, value in groups.items()}
+
+    @cached_property
+    def _pois_by_ref(self):
+        groups = {}
+        for poi in self._pois:
+            groups.setdefault((poi.primary_ref.kind, poi.primary_ref.id), []).append(poi)
+        return {key: tuple(value) for key, value in groups.items()}
+
+    @cached_property
+    def _stations_by_stop(self):
+        return {stop_id: station for station in self._stations for stop_id in station.member_stop_ids}
 
     def get(self, kind: str, object_id: int | str) -> Any | None:
         mapping = self._maps.get(kind, {})
@@ -1793,31 +1793,7 @@ class MapDocument(_Serializable):
     _issue_keys: set = field(default_factory=set, init=False, repr=False, compare=False)
 
     def __post_init__(self) -> None:
-        self.schema_version = str(self.schema_version or "cmm-v1")
-        if not isinstance(self.metadata, Metadata):
-            self.metadata = Metadata.from_dict(self.metadata)
-        self.sea_level = float(self.sea_level)
-        self.nodes = [item if isinstance(item, NetworkNode) else NetworkNode.from_dict(item) for item in self.nodes]
-        self.networks = [item if isinstance(item, NetworkSegment) else NetworkSegment.from_dict(item)
-                         for item in self.networks]
-        self.buildings = [item if isinstance(item, Building) else Building.from_dict(item) for item in self.buildings]
-        self.districts = [item if isinstance(item, District) else District.from_dict(item) for item in self.districts]
-        self.stops = [item if isinstance(item, Stop) else Stop.from_dict(item) for item in self.stops]
-        self.transit_lines = [item if isinstance(item, TransitLine) else TransitLine.from_dict(item)
-                              for item in self.transit_lines]
-        self.routes = [item if isinstance(item, Route) else Route.from_dict(item) for item in self.routes]
-        if not isinstance(self.terrain, Terrain):
-            self.terrain = Terrain.from_dict(self.terrain)
-        if not isinstance(self.derived, DerivedCatalog):
-            self.derived = DerivedCatalog.from_dict(self.derived)
-        self.forests = [item if isinstance(item, Forest) else Forest.from_dict(item) for item in self.forests]
-        self.procedural_objects = [
-            item if isinstance(item, ProceduralObject) else ProceduralObject.from_dict(item)
-            for item in self.procedural_objects
-        ]
-        self.issues = [item if isinstance(item, MapIssue) else MapIssue.from_dict(item) for item in self.issues]
         self._issue_keys = {self._issue_key(item) for item in self.issues}
-        self.extensions = dict(self.extensions or {})
 
     def rebuild_index(self) -> DocumentIndex:
         self._index.rebuild(self)
@@ -2102,9 +2078,9 @@ class MapDocument(_Serializable):
                            else [model.from_dict(item) for item in items])
 
         return cls(
-            schema_version=value.get("schema_version", "cmm-v1"),
+            schema_version=str(value.get("schema_version") or "cmm-v1"),
             metadata=section("metadata", lambda: Metadata.from_dict(value.get("metadata", {}))),
-            sea_level=value.get("sea_level", 0),
+            sea_level=float(value.get("sea_level", 0)),
             nodes=records("nodes", NetworkNode),
             networks=records("networks", NetworkSegment),
             buildings=records("buildings", Building),
@@ -2133,13 +2109,14 @@ class MapDocument(_Serializable):
         if isinstance(value, Path):
             from .archive import read_archive
             satellite = read_archive(value, on_warning=warn if recover_records else None)
-            text = satellite[0] if satellite else _read_document_text(value)
         elif isinstance(value, str) and not value.lstrip().startswith(("{", "[")) and Path(value).exists():
             return cls.from_json(Path(value), recover_records=recover_records)
+        if satellite is not None:
+            raw = satellite[0]
         else:
-            text = value
-        with perf_span(None, "load.json_parse"):
-            raw = json.loads(text)
+            text = _read_document_text(value) if isinstance(value, Path) else value
+            with perf_span(None, "load.json_parse"):
+                raw = json.loads(text)
         check_cmm(raw, recover_records=recover_records)
         from .read_recovery import ReadRecovery
         recovery = ReadRecovery() if recover_records else None

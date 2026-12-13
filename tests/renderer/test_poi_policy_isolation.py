@@ -133,9 +133,9 @@ def test_macos_draft_density_updates_only_the_draft(city_job):
     engine.backend.split_map_symbols = True
     png = patch(engine, "png", "normal", density_tier="dense")
     density = {"density_enabled": False, "density_tier": "sparse"}
-    config, rotation, job, canvas = engine._city_draft_job({"longEdge": 512, "poiDensity": density})
+    config, rotation, job, layout = engine._city_draft_job({"longEdge": 512, "poiDensity": density})
     engine._city_draft = {"params": config, "rotation": rotation, "job": job,
-                          "canvas": canvas, "waiting": True, "revision": 1}
+                          "layout": layout, "waiting": True, "revision": 1}
     assert job["poi_profile"] == {**png, **density}
     assert engine._city_draft_state()["config"]["poiDensity"] == density
     assert engine.backend.get_poi_profile("normal_png") == png
@@ -146,6 +146,7 @@ def test_broken_transit_png_policy_does_not_block_preview_or_raster(city_job, br
     engine, _, _, session = city_job
     backend = engine.backend
     backend._settings["values"]["poi_profiles"]["png"]["transit"] = broken
+    backend._load_poi_settings()
     bundle = PreviewSceneCompiler.compile_full(session, backend._preview_style(), 1,
         options=backend._preview_source_options())
     try:
@@ -168,6 +169,7 @@ def test_future_policy_uses_session_defaults_without_overwriting_newer_settings(
     backend = engine.backend
     future = {"schema_version": PROFILE_SCHEMA_VERSION + 1, "futureData": {"preserve": [1, 2]}}
     backend._settings["values"]["poi_profiles"] = deepcopy(future)
+    backend._load_poi_settings()
 
     assert backend.get_poi_profile("preview") == default_poi_profile("preview")
     assert backend._preview_style()
@@ -179,3 +181,32 @@ def test_future_policy_uses_session_defaults_without_overwriting_newer_settings(
     assert backend._settings["values"]["poi_profiles"] == future
     assert backend._collect_settings_values()["poi_profiles"] == future
     assert len(backend.poi_profile_warnings()) == 1
+
+
+def test_restoring_published_poi_mapping_retires_pending_preview(city_job, tmp_path):
+    from types import SimpleNamespace
+    from unittest.mock import Mock
+    from csmodernmap.engine import preview_inputs
+    from csmodernmap.services.poi.direct_mapping import save_mapping
+
+    backend = city_job[0].backend
+    backend.preview_enabled = True
+    backend.poi_mapping_override = path = tmp_path / "map.json"
+    backend._callbacks = {}
+    published = preview_inputs.prepare(backend)[1]["sourceSignatures"]
+    backend._preview_bundle = SimpleNamespace(manifest={"sources": {}, "sourceSignatures": published})
+    backend._preview_bundle_session = backend.session
+    save_mapping({"cs1::test": {"game": "cs1", "id": "test", "display": True,
+                                "icons": {"cn_icons": ""}}}, path)
+    pending = preview_inputs.prepare(backend)[1]["sourceSignatures"]
+    assert pending["pois"] != published["pois"]
+    backend._preview_compile_signatures = pending
+    backend._preview_build = task = Mock()
+    revision = backend._preview_revision
+
+    path.unlink()
+    backend.poi_mapping_saved()
+
+    task.retire.assert_called_once()
+    assert backend._preview_revision > revision
+    assert backend._preview_build is backend._preview_compile_signatures is None

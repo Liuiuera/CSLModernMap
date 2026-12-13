@@ -224,19 +224,21 @@ class RoadPaint:
 def display_paint_regions(piece, quay_scale, centerlines, *, footprint_factors=None):
     """两套绘图器共用横向缩放的填充和源边；原排序几何保持不变。"""
     regions = piece.paint_regions
-    if footprint_factors is None and (piece.road.level is not RoadLevel.QUAY or quay_scale == 1.0):
+    # 接缝重着色不改变足迹归属；同一道路的各色区域必须使用同一投影轴。
+    road = piece.road
+    factor = (footprint_factors[road.level.value, road.mode] if footprint_factors is not None
+              else quay_scale if road.level is RoadLevel.QUAY else 1.0)
+    if factor == 1.0 or not regions:
         return regions
+
+    def shrink(points):
+        try:
+            return scale_footprint_width(points, centerlines[road.id], factor)
+        except ValueError as error:
+            raise ValueError(f'Road {road.id}: {error}') from error
+
     result = []
     for region in regions:
-        # 接缝重着色不改变足迹归属；同一道路的各色区域必须使用同一投影轴。
-        road = piece.road
-        factor = (footprint_factors[road.level.value, road.mode]
-                  if footprint_factors is not None else quay_scale)
-        def shrink(points):
-            try:
-                return scale_footprint_width(points, centerlines[road.id], factor)
-            except ValueError as error:
-                raise ValueError(f'Road {road.id}: {error}') from error
         result.append(RoadPaint(region.road,
                           tuple(shrink(ring) for ring in region.rings),
                           tuple(shrink(line) for line in region.boundaries),
@@ -245,16 +247,22 @@ def display_paint_regions(piece, quay_scale, centerlines, *, footprint_factors=N
     return tuple(result)
 
 
+def display_road_regions(scene, order, factors):
+    """预览和 PNG 共用显示几何，只有 PNG 分块需要裁剪范围。"""
+    from .road_geometry import footprint_centerlines
+    axes = footprint_centerlines(scene) if any(v != 1.0 for v in factors.values()) else {}
+    return {(road.id, piece.index): display_paint_regions(piece, 1, axes, footprint_factors=factors)
+            for road in scene.roads for piece in order.pieces[road.id]}
+
+
 def pixel_road_geometry(scene, order, factors):
     """显示范围来自缩放后的几何；不可用原足迹范围裁掉放宽的道路。"""
-    from .road_geometry import footprint_centerlines
-    axes = footprint_centerlines(scene)
-    regions, bounds = {}, {}
+    regions = display_road_regions(scene, order, factors)
+    bounds = {}
     for road in scene.roads:
         points = []
         for piece in order.pieces[road.id]:
-            paints = display_paint_regions(piece, 1, axes, footprint_factors=factors)
-            regions[road.id, piece.index] = paints
+            paints = regions[road.id, piece.index]
             points.extend(point for paint in paints for ring in paint.rings for point in ring)
         bounds[road.id] = ((min(p[0] for p in points), min(p[1] for p in points),
                             max(p[0] for p in points), max(p[1] for p in points))
@@ -603,6 +611,7 @@ def build_road_order(scene, *, accurate=True):
               if e.upper_y-e.lower_y > HEIGHT_EPSILON and scene.height_reliable]
     paths = {}
     grid = defaultdict(list)
+    index_overlaps = accurate and (scene.height_reliable or current_recorder() is not None)
     overlap_samples = 0
     projection_indexes = {}
     height_ranges = {road.id: (min(p.y for p in road.points), max(p.y for p in road.points))
@@ -618,7 +627,7 @@ def build_road_order(scene, *, accurate=True):
                 stroke.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
                 path = stroke.createStroke(_path([(p.x, p.z) for p in road.points], False))
             paths[road.id] = path
-            if accurate:
+            if index_overlaps:
                 bbox = path.boundingRect()
                 for gx in range(floor(bbox.left()/256), floor(bbox.right()/256)+1):
                     for gz in range(floor(bbox.top()/256), floor(bbox.bottom()/256)+1):
@@ -657,20 +666,19 @@ def build_road_order(scene, *, accurate=True):
         # 事件位置只为去重而量化，不参与高度排序。
         events = sorted(set((a, round(ad, 5), b, round(bd, 5)) for a, ad, b, bd in events))
         cuts = {road.id: [] for road in scene.roads}
-        positions = defaultdict(set)
-        roles = defaultdict(set)
-        for a, ad, b, bd in events:
-            positions[a].add(ad); positions[b].add(bd)
-            roles[a].add((ad, 0)); roles[b].add((bd, 1))
 
         def key(road_id, distance):
             from bisect import bisect_right
             return road_id, bisect_right(cuts[road_id], distance)
 
         nodes = [(road.id, 0) for road in scene.roads]
-        constraints = {(key(a, ad), key(b, bd)) for a, ad, b, bd in events}
+        constraints = {((a, 0), (b, 0)) for a, _, b, _ in events}
         ranks, cyclic = _ranks(nodes, constraints)
         if cyclic:
+            roles = defaultdict(set)
+            for a, ad, b, bd in events:
+                roles[a].add((ad, 0))
+                roles[b].add((bd, 1))
             # 只在连续冲突位置之间切分受阻道路，以消除空间上的循环顺序而不制造虚假高度。
             for road_id, _ in cyclic:
                 samples = sorted(roles[road_id])
@@ -682,7 +690,7 @@ def build_road_order(scene, *, accurate=True):
             ranks, cyclic = _ranks(nodes, constraints)
         if cyclic:
             for road_id, _ in cyclic:
-                samples = sorted(positions[road_id])
+                samples = sorted({distance for distance, _ in roles[road_id]})
                 cuts[road_id] = [(a+b)*.5 for a, b in zip(samples, samples[1:]) if b-a > .01]
             nodes = [(road.id, i) for road in scene.roads for i in range(len(cuts[road.id])+1)]
             constraints = {(key(a, ad), key(b, bd)) for a, ad, b, bd in events}
@@ -732,8 +740,9 @@ def build_road_order(scene, *, accurate=True):
                 start = end
             cuts[road.id] = actual_cuts
             result.pieces[road.id] = pieces
-    nodes = [(road_id, piece.index) for road_id, pieces in result.pieces.items() for piece in pieces]
     flat = {}
+    if skipped_cuts:
+        nodes = [(road_id, piece.index) for road_id, pieces in result.pieces.items() for piece in pieces]
     if skipped_cuts or cyclic:
         constraints = {(key(a, ad), key(b, bd)) for a, ad, b, bd in events}
         ranks, flat = _local_ranks(nodes, constraints)

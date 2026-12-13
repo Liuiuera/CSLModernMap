@@ -1,7 +1,7 @@
-import {cumulative, distance, geo, slice} from './geometry';
-import type {XYZ} from './types';
+import {distance, geo, slice} from './geometry';
+import type {Edge, XYZ} from './types';
 
-export type RouteStroke = {points: XYZ[]; properties: Record<string, unknown>};
+export type RouteStroke = {edge: Edge; points: XYZ[]; lengths: number[]; properties: Record<string, unknown>};
 const roadModes = new Set(['GROUND', 'ELEVATED', 'TUNNEL']);
 const width = (part: RouteStroke): number => Number(part.properties.surfaceWidth || part.properties.physicalWidth || 0);
 
@@ -35,7 +35,7 @@ export function renderRouteFeatures(features: GeoJSON.Feature[], zoom: number): 
 export function routeStrokeFeatures(parts: RouteStroke[], maxLength = Infinity): GeoJSON.Feature[] {
   let offset = 0;
   return parts.flatMap((part, index) => {
-    const lengths = cumulative(part.points), total = lengths.at(-1)!, base = width(part);
+    const {lengths} = part, total = lengths.at(-1)!, base = width(part);
     if (index) offset += distance(parts[index-1].points.at(-1)!, part.points[0]);
     const routeStart = offset; offset += total;
     const neighborAt = (neighbor: RouteStroke | undefined, atStart: boolean): RouteStroke | undefined => {

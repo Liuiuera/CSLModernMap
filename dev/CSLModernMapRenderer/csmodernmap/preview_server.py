@@ -135,7 +135,7 @@ class _PreviewRequestHandler(BaseHTTPRequestHandler):
                 if payload is None:
                     return self.send_error(404)
                 return self._data(_json_bytes(payload), "application/json; charset=utf-8")
-            return self._file(bundle.root, relative)
+            return self._file(bundle.root, relative, scene=True)
         finally:
             bundle.release()
 
@@ -149,17 +149,25 @@ class _PreviewRequestHandler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
-    def _file(self, root, relative):
+    def _file(self, root, relative, *, scene=False):
         try:
             target = root.joinpath(*relative).resolve()
-            target.relative_to(root.resolve())
+            relative_path = target.relative_to(root.resolve())
         except (OSError, ValueError):
             return self.send_error(404)
         if not target.is_file():
             return self.send_error(404)
         with target.open("rb") as source:
-            etag = '"' + hashlib.file_digest(source, "sha256").hexdigest()[:24] + '"'
-            if self.headers.get("If-None-Match") == etag:
+            # 每次发布均创建独立且不可变的场景目录。清单禁止存储，其余资源按 URL 标识。
+            if target.name == "manifest.json":
+                etag = None
+            elif scene:
+                identity = str(relative_path).encode()
+                etag = f'"{root.name}-{hashlib.sha256(identity).hexdigest()[:24]}"'
+            else:
+                etag = '"' + hashlib.file_digest(source, "sha256").hexdigest()[:24] + '"'
+                source.seek(0)
+            if etag and self.headers.get("If-None-Match") == etag:
                 self.send_response(304)
                 return self.end_headers()
             mime = mimetypes.guess_type(target.name)[0] or "application/octet-stream"
@@ -168,12 +176,12 @@ class _PreviewRequestHandler(BaseHTTPRequestHandler):
             self.send_response(200)
             self.send_header("Content-Type", mime)
             self.send_header("Content-Length", str(os.fstat(source.fileno()).st_size))
-            self.send_header("ETag", etag)
+            if etag:
+                self.send_header("ETag", etag)
             self.send_header("Cache-Control", "no-store" if target.name == "manifest.json"
                              else "private, max-age=31536000, immutable")
             self.send_header("X-Content-Type-Options", "nosniff")
             self.end_headers()
-            source.seek(0)
             shutil.copyfileobj(source, self.wfile, length=1024 * 1024)
 
     def log_message(self, _format: str, *_args) -> None:

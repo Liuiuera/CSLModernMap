@@ -160,11 +160,13 @@ def route_river_centerline(line, grid):
 
 
 def _replacement_reason(before, after, clip, minimum_area):
-    if (not same_water_topology(before, after)
-            or not same_water_topology(before.intersection(clip), after.intersection(clip))):
+    if not same_water_topology(before, after):
+        return "river_band_changed_water_topology"
+    visible = after.intersection(clip)
+    if not same_water_topology(before.intersection(clip), visible):
         return "river_band_changed_water_topology"
     if any(part.area < minimum_area or any(Polygon(hole).area < minimum_area for hole in part.interiors)
-           for part in shapely.get_parts(after.intersection(clip)) if part.geom_type == "Polygon"):
+           for part in shapely.get_parts(visible) if part.geom_type == "Polygon"):
         return "river_band_below_minimum_area"
     return None
 
@@ -226,20 +228,23 @@ def schematize_rivers(surface, bounds, *, scale, width, minimum_area, protected_
         return shapely.union_all(changed)
 
     for index, (_, _, centerline, _) in enumerate(regions):
+        accepted_band = None
+
         def accept(candidate_line):
+            nonlocal accepted_band
             band = candidate_line.buffer(width/2, cap_style="round", join_style="round")
             combined = replace_bands({**rounded_bands, index: band})
-            return (_replacement_reason(sharp_surface, combined, clip, minimum_area)
-                    or _replacement_reason(surface, combined, clip, minimum_area))
+            reason = (_replacement_reason(sharp_surface, combined, clip, minimum_area)
+                      or _replacement_reason(surface, combined, clip, minimum_area))
+            if reason is None:
+                accepted_band = band
+            return reason
+
         try:
-            rounded, adjustments = round_river_centerlines(centerline, radius=2*width, width=width,
+            _, adjustments = round_river_centerlines(centerline, radius=2*width, width=width,
                                                            tolerance=.1*scale, accept=accept)
-            if rounded is not centerline:
-                reason = accept(rounded)
-                if reason is None:
-                    rounded_bands[index] = rounded.buffer(width/2, cap_style="round", join_style="round")
-                else:
-                    adjustments = [{"reason": "final_"+reason, "used_radius_pixels": 0.0}]
+            if accepted_band is not None:
+                rounded_bands[index] = accepted_band
         except GEOSException as error:
             adjustments = [{"reason": str(error), "retained": True}]
         operations.extend({"stage": "river_rounding", "region": index, **item} for item in adjustments)

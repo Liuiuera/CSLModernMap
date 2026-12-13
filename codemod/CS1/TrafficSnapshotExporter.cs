@@ -11,7 +11,7 @@ namespace CSLModernMap.Traffic
     /// <summary>
     /// 交通快照导出器：仅在用户点击按钮时执行一次性导出（不进入 Update 循环）。
     ///
-    /// ExportToJson 返回紧凑 JSON，由地图导出器写入原生 CMM。
+    /// BuildSnapshot 返回独立的交通数据，由地图导出器写入原生 CMM。
     ///
     /// v1.1 数据来源（强引用 TMPE v11 STABLE）：
     ///   speed         : ITrafficMeasurementManager.GetLaneTrafficData(...).meanSpeed / 10000 → relativeSpeed
@@ -72,11 +72,8 @@ namespace CSLModernMap.Traffic
         /// 构建交通快照数据对象（不进行任何 IO）。
         /// 返回 null 表示失败，errorMessage 中说明原因。
         /// </summary>
-        private TrafficSnapshotExport BuildSnapshot(
-            out bool simulationPausedFlag,
-            out string errorMessage)
+        internal TrafficSnapshotExport BuildSnapshot(out string errorMessage)
         {
-            simulationPausedFlag = false;
             errorMessage = null;
 
             // ========== 1) 前置校验 ==========
@@ -97,7 +94,6 @@ namespace CSLModernMap.Traffic
 
             // 暂停检测
             bool paused = SimulationPausedOverride ?? sim.SimulationPaused;
-            simulationPausedFlag = paused;
 
             // ========== 2) 准备导出容器 ==========
             TrafficSnapshotExport snapshot = new TrafficSnapshotExport();
@@ -364,35 +360,6 @@ namespace CSLModernMap.Traffic
             }
 
             return snapshot;
-        }
-
-        // ============================================================
-        // 导出紧凑 JSON 字符串（供 CSLModernMapExporter 内嵌到 CMM）
-        // ============================================================
-
-        /// <summary>
-        /// 构建交通快照并序列化为 JSON 字符串。
-        /// 失败时返回 null，通过 errorMessage 输出原因。
-        /// 不进行暂停弹窗（内嵌于地图导出时由调用方决定是否继续）。
-        /// </summary>
-        public string ExportToJson(out string errorMessage, out bool simulationPaused)
-        {
-            errorMessage = null;
-            simulationPaused = false;
-            try
-            {
-                TrafficSnapshotExport snapshot = BuildSnapshot(out simulationPaused, out errorMessage);
-                if (snapshot == null)
-                {
-                    return null;
-                }
-                return JsonHelper.Serialize(snapshot);
-            }
-            catch (Exception ex)
-            {
-                errorMessage = ex.GetType().Name + ": " + ex.Message + "\n" + ex.StackTrace;
-                return null;
-            }
         }
 
         // ---------- 辅助 ----------

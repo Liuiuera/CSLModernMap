@@ -33,7 +33,7 @@ internal sealed class MapRangeWindow
     private int _revision;
     public JsonElement? AppliedRegion { get; private set; }
 
-    public MapRangeWindow(EngineClient engine, JsonElement profile, double[]? initialBounds = null, Window? owner = null)
+    public MapRangeWindow(EngineClient engine, JsonElement profile, double[] initialBounds, Window? owner = null)
     {
         _window = new(UiLanguage.Text("MapRangeWindow_View_E00B2B4CBC"), "marquee-2", 900, 650, translucent: true, owner: owner, modal: owner is not null);
         _engine = engine;
@@ -41,10 +41,9 @@ internal sealed class MapRangeWindow
         _world = Bounds(profile.GetProperty("worldBounds"));
         _city = Bounds(profile.GetProperty("cityBounds"));
         _shown = _city;
-        _selected = initialBounds ?? Bounds(profile.GetProperty("resolvedBounds"));
+        _selected = initialBounds;
         _dragOriginal = _selected;
         var limit = profile.GetProperty("limit").GetInt32();
-        var grid = profile.GetProperty("grid").GetInt32();
         _count.Maximum = Math.Max(1, limit);
         _count.Value = Math.Min(3, Math.Max(1, limit));
         _outside.Visibility = profile.GetProperty("hasOutside").GetBoolean() ? Visibility.Visible : Visibility.Collapsed;
@@ -110,33 +109,15 @@ internal sealed class MapRangeWindow
         _canvas.PointerMoved += PointerMoved;
         _canvas.PointerReleased += PointerReleased;
         _canvas.PointerCaptureLost += (_, _) => _dragStart = null;
+        if (initialBounds.SequenceEqual(_city)) _full.IsChecked = true;
+        else if (_outside.Visibility == Visibility.Visible && initialBounds.SequenceEqual(_world)) _outside.IsChecked = true;
+        else _manual.IsChecked = true;
         _full.Checked += (_, _) => _ = UpdateSelectionAsync();
         _outside.Checked += (_, _) => _ = UpdateSelectionAsync();
         _tiles.Checked += (_, _) => _ = UpdateSelectionAsync();
         _manual.Checked += (_, _) => _ = UpdateSelectionAsync();
         _count.ValueChanged += (_, _) => { if (_tiles.IsChecked == true) _ = UpdateSelectionAsync(); };
 
-        if (initialBounds is not null)
-        {
-            if (initialBounds.SequenceEqual(_city)) _full.IsChecked = true;
-            else if (_outside.Visibility == Visibility.Visible && initialBounds.SequenceEqual(_world)) _outside.IsChecked = true;
-            else _manual.IsChecked = true;
-        }
-        else if (profile.GetProperty("legacy").GetBoolean()) _manual.IsChecked = true;
-        else if (profile.GetProperty("selection") is { ValueKind: JsonValueKind.Object } saved)
-        {
-            var n = saved.GetProperty("tiles").GetInt32();
-            var anchor = saved.GetProperty("anchor").GetString();
-            if (anchor is "manual" or "busiest") _manual.IsChecked = true;
-            else if (n == 0) (_outside.Visibility == Visibility.Visible ? _outside : _full).IsChecked = true;
-            else if (n == grid && anchor == "center") _full.IsChecked = true;
-            else
-            {
-                _count.Value = Math.Max(1, n);
-                _tiles.IsChecked = true;
-            }
-        }
-        else (_outside.Visibility == Visibility.Visible ? _outside : _full).IsChecked = true;
         _ = UpdateSelectionAsync();
     }
 

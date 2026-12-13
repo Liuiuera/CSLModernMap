@@ -4,7 +4,6 @@ using System.Globalization;
 using System.IO;
 using ICSharpCode.SharpZipLib.Zip.Compression.Streams;
 using CSLModernMap.Export;
-using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 
 namespace CSLModernMap.Exporter
@@ -61,53 +60,22 @@ namespace CSLModernMap.Exporter
                 {
                     using (DeflaterOutputStream compressor = new DeflaterOutputStream(buffer))
                     { compressor.IsStreamOwner = false; compressor.Write(data, 0, data.Length); compressor.Finish(); }
-                    encoded = Convert.ToBase64String(buffer.ToArray());
+                    encoded = Convert.ToBase64String(buffer.GetBuffer(), 0, (int)buffer.Length);
                 }
             return new JObject { { "rows", tiles.TerrainResolution }, { "cols", tiles.TerrainResolution },
                 { "origin", new JArray(tiles.TerrainOriginX, tiles.TerrainOriginZ) },
                 { "cell", tiles.TerrainCell }, { "axis", "rows=north;columns=east" },
                 { "encoding", encoded == null ? null : "base64+zlib+float32-row-major" }, { "data", encoded } };
         }
-        private static Dictionary<int, JArray> ZoneGrid(string text, out double cell)
+        private static JObject District(int id, string name, string type, XMLVector3 position, ZoneGrid grid, bool park)
         {
-            Dictionary<int, JArray> result = new Dictionary<int, JArray>();
-            cell = 0;
-            if (string.IsNullOrEmpty(text)) return result;
-            foreach (string item in text.Split(';'))
-            {
-                if (item.StartsWith("cell=")) { cell = double.Parse(item.Substring(5), CultureInfo.InvariantCulture); continue; }
-                string[] values = item.Split(',');
-                if (values.Length != 3) throw new InvalidDataException("Invalid grid entry: " + item);
-                int id = int.Parse(values[2], CultureInfo.InvariantCulture);
-                JArray points;
-                if (!result.TryGetValue(id, out points)) { points = new JArray(); result.Add(id, points); }
-                double x = double.Parse(values[0], CultureInfo.InvariantCulture), z = double.Parse(values[1], CultureInfo.InvariantCulture);
-                if (double.IsNaN(x) || double.IsInfinity(x) || double.IsNaN(z) || double.IsInfinity(z))
-                    throw new InvalidDataException("Non-finite grid position");
-                points.Add(new JArray(x, z));
-            }
-            if (result.Count > 0 && (cell <= 0 || double.IsNaN(cell) || double.IsInfinity(cell)))
-                throw new InvalidDataException("Missing or invalid grid cell size");
-            return result;
-        }
-        private static Dictionary<int, JArray> ReadZoneGrid(string text, string context, JArray issues, out double cell)
-        {
-            try { return ZoneGrid(text, out cell); }
-            catch (Exception ex)
-            {
-                if (!(ex is FormatException) && !(ex is OverflowException) && !(ex is InvalidDataException)) throw;
-                issues.Add(Issue("INVALID_AREA_GRID", context + " boundaries omitted: " + ex.Message, null));
-                cell = 0;
-                return new Dictionary<int, JArray>();
-            }
-        }
-        private static JObject District(int id, string name, string type, XMLVector3 position, Dictionary<int, JArray> grid, double cell, bool park)
-        {
-            JArray points;
-            if (!grid.TryGetValue(id, out points)) points = new JArray();
+            var points = new JArray();
+            List<ZoneGrid.Point> samples;
+            if (grid != null && grid.Points.TryGetValue(id, out samples))
+                foreach (var point in samples) points.Add(new JArray(point.X, point.Z));
             return new JObject { { "id", park ? -(id + 1) : id }, { "name", Name(name, "game") },
                 { "kind", park ? "PARK_ZONE" : "DISTRICT" }, { "zone_kind", Zone(type) },
-                { "grid_points", points }, { "grid_cell", cell }, { "position", position == null ? null : Xz(position) }, { "source_raw", type ?? "" } };
+                { "grid_points", points }, { "grid_cell", grid == null ? 0d : grid.Cell }, { "position", position == null ? null : Xz(position) }, { "source_raw", type ?? "" } };
         }
         private static int? BuildingId(string text, HashSet<int> ids)
         {
@@ -130,7 +98,8 @@ namespace CSLModernMap.Exporter
             Dictionary<int, JObject> networkMap = new Dictionary<int, JObject>();
             Dictionary<int, Dictionary<string, int>> trackIds = new Dictionary<int, Dictionary<string, int>>();
             JObject networkSources = new JObject();
-            int mappedNetworks = 0;
+            int mappedNetworks = 0, footprintCount = 0;
+            var pendingPaths = new List<KeyValuePair<XMLSegment, JObject>>();
             foreach (XMLSegment s in snapshot.SegmentList)
             {
                 if ((mappedNetworks++ & 63) == 0)
@@ -160,10 +129,16 @@ namespace CSLModernMap.Exporter
                     { "display_name", s.CustomName ?? "" }, { "game_name", s.GameName ?? "" }, { "source_raw", s.ItemClass ?? "" } };
                 record["build_index"] = s.BuildIndex;
                 record["growth_initial"] = s.GrowthInitial;
-                if (facts.Footprint != null) record["footprint"] = Points(facts.Footprint, true);
+                if (facts.Footprint != null)
+                {
+                    record["footprint"] = Points(facts.Footprint, true);
+                    footprintCount++;
+                }
                 if (!facts.CarSpeedReadFailed && assumedDirection)
                     issues.Add(Issue("CAR_DIRECTION_ASSUMED", "Segment " + s.Id + " missing car direction; unknown directions allowed.", s.Id, severity: "info"));
                 networks.Add(record); networkMap.Add(s.Id, record);
+                if (facts.Kind == "STOP_LINE" && s.PathUnit != null)
+                    pendingPaths.Add(new KeyValuePair<XMLSegment, JObject>(s, record));
                 networkSources[s.Id.ToString(CultureInfo.InvariantCulture)] = new JObject { { "segment_id", s.Id }, { "invert", facts.Invert } };
                 if (facts.Kind == "ROAD")
                 {
@@ -187,11 +162,10 @@ namespace CSLModernMap.Exporter
                     }
                 }
             }
-            foreach (XMLSegment s in snapshot.SegmentList)
+            foreach (var pending in pendingPaths)
             {
-                JObject record;
-                if (!networkMap.TryGetValue(s.Id, out record)) continue;
-                if ((string)record["kind"] != "STOP_LINE" || s.PathUnit == null) continue;
+                XMLSegment s = pending.Key;
+                JObject record = pending.Value;
                 JArray path = new JArray();
                 string transit = (string)record["transit_for"];
                 string pathKind = transit == "BUS" || transit == "TROLLEYBUS" ? "ROAD"
@@ -251,13 +225,12 @@ namespace CSLModernMap.Exporter
                     { "sub_building_id", b.SubBuildingId ?? "" }, { "parent_building_id", b.ParentBuildingId ?? "" }, { "geometry_source", "cs1-building-bounds" } });
             }
             ExportStages.Report(progress, 71, "EXPORT_PROGRESS_MAPPING");
-            JArray districts = new JArray(); double districtCell, parkCell;
-            Dictionary<int, JArray> districtGrid = ReadZoneGrid(snapshot.DistrictGrid, "District", issues, out districtCell), parkGrid = ReadZoneGrid(snapshot.ParkGrid, "Park", issues, out parkCell);
+            JArray districts = new JArray();
             JObject districtSources = new JObject();
-            foreach (XMLDistrict d in snapshot.DistrictList) districts.Add(District(d.Id, d.Name, d.Type, d.Position, districtGrid, districtCell, false));
+            foreach (XMLDistrict d in snapshot.DistrictList) districts.Add(District(d.Id, d.Name, d.Type, d.Position, snapshot.DistrictSamples, false));
             foreach (XMLDistrictPark p in snapshot.ParkList)
             {
-                JObject area = District(p.Id, p.Name, p.Type, p.Position, parkGrid, parkCell, true);
+                JObject area = District(p.Id, p.Name, p.Type, p.Position, snapshot.ParkSamples, true);
                 bool hasOwner = p.MainBuildingId != 0 && buildingIds.Contains(p.MainBuildingId);
                 area["owner_building_id"] = hasOwner ? new JValue(p.MainBuildingId) : JValue.CreateNull();
                 if (p.MainBuildingId != 0 && !hasOwner)
@@ -320,30 +293,16 @@ namespace CSLModernMap.Exporter
             JObject document = new JObject { { "schema_version", "cmm1.2" },
                 { "metadata", new JObject { { "origin", new JObject { { "game", "cs1" }, { "exporter", "CSLModernMap" }, { "source_name", snapshot.City } } },
                     { "exported_at", snapshot.Generated }, { "crs", "world-meters-y-up; rows=north" },
-                    { "counters", new JObject { { "nodes", nodes.Count }, { "networks", networks.Count }, { "buildings", buildings.Count }, { "footprints", CountFootprints(networks) } } } } },
+                    { "counters", new JObject { { "nodes", nodes.Count }, { "networks", networks.Count }, { "buildings", buildings.Count }, { "footprints", footprintCount } } } } },
                 { "sea_level", snapshot.SeaLevel }, { "terrain", terrain },
                 { "nodes", nodes }, { "networks", networks }, { "buildings", buildings }, { "districts", districts },
                 { "transit_lines", lines }, { "stops", stops }, { "routes", routes }, { "forests", new JArray() }, { "procedural_objects", objects },
                 { "derived", new JObject() }, { "issues", issues }, { "extensions", extensions } };
             if (terrain.Count == 0)
             { document.Remove("terrain"); document.Remove("sea_level"); }
-            if (!string.IsNullOrEmpty(snapshot.TrafficSnapshotJson))
-            {
-                try { document["traffic"] = JObject.Parse(snapshot.TrafficSnapshotJson); }
-                catch (JsonException ex) { issues.Add(Issue("INVALID_TRAFFIC_SNAPSHOT", "Traffic snapshot omitted: " + ex.Message, null)); }
-            }
+            if (snapshot.Traffic != null) document["traffic"] = snapshot.Traffic;
             ExportStages.Report(progress, 80, "EXPORT_PROGRESS_WRITING");
             return document;
-        }
-        private static int CountFootprints(JArray networks)
-        {
-            int count = 0;
-            foreach (JToken item in networks)
-            {
-                JObject record = (JObject)item;
-                if (record["footprint"] != null) count++;
-            }
-            return count;
         }
         private static void AddChild(Dictionary<int, HashSet<int>> children, int parent, int child)
         { HashSet<int> ids; if (!children.TryGetValue(parent, out ids)) { ids = new HashSet<int>(); children.Add(parent, ids); } ids.Add(child); }

@@ -36,12 +36,14 @@ extension InterfaceController {
         if key == "satellite", snapshot["satelliteAvailable"] as? Bool != true {
             form.add(settingsHelp("当前城市未包含卫星影像，请使用带影像的城市文件。"))
         }
+        var resetKeys = category?.styleFields ?? []
         if let category {
             buildMapSymbolSidebar(form, category: category, page: page)
         } else {
             for group in SidebarLayout.layerGroups(key) {
                 let keys = group.fields.filter { !schema($0).isEmpty && object(snapshot["fields"])[$0] != nil }
                 guard !keys.isEmpty else { continue }
+                resetKeys.append(contentsOf: keys)
                 form.section(group.title, key: "layer.\(key).\(group.id)", expanded: group.expanded)
                 for fieldKey in keys { addSchemaField(form: form, key: fieldKey, spec: schema(fieldKey), value: object(snapshot["fields"])[fieldKey]!) }
             }
@@ -61,14 +63,16 @@ extension InterfaceController {
             form.add(ActionButton(title) { [weak self] in self?.showTextIconEditor(category: category, page: page) })
         }
         if key == "district" || key == "zone" { form.add(ActionButton("选择区域…") { [weak self] in self?.showRegions(key == "district" ? "district" : "park") }) }
-        form.add(ActionButton("恢复本图层默认设置") { [weak self] in
-            guard let self else { return }
-            if let category {
-                self.update("resetFields", ["keys": category.styleFields])
-            } else {
-                self.update("resetLayer", ["layer":key])
-            }
-        })
+        if !resetKeys.isEmpty {
+            form.add(ActionButton("恢复本图层默认设置") { [weak self, weak form, resetKeys] in
+                guard let self, let form else { return }
+                self.run {
+                    try await self.flushFieldWrites()
+                    guard self.context == "map", self.epoch == generation, self.sidebarForm === form else { return }
+                    self.update("resetFields", ["keys": resetKeys, "settingsRevision": self.snapshot["themeRevision"]!])
+                }
+            })
+        }
         form.add(ActionButton("编辑主题…") { [weak self] in self?.showThemeEditor() })
         finishSidebar(form, key: pageKey)
     }
@@ -207,6 +211,9 @@ extension InterfaceController {
     func showObject(_ selection:JSON) async throws {
         let generation=epoch
         let model=try await engine.request("getObjectInspector",["object":selection,"context":context,"documentEpoch":epoch])
+        renderObject(selection, model: model, generation: generation)
+    }
+    private func renderObject(_ selection: JSON, model: JSON, generation: Int) {
         guard epoch==generation, textValue(selectedObject?["featureId"])==textValue(selection["featureId"]), textValue(selectedObject?["objectType"])==textValue(selection["objectType"]) else{return}
         rightContent.subviews.forEach{$0.removeFromSuperview()};let form=FormView();form.sectionState=sectionState;inspectorForm=form;pin(form,in:rightContent)
         panelHeader(rightHeader,title:"对象属性",inspector:true)
@@ -220,8 +227,12 @@ extension InterfaceController {
                 var spec=field;if spec["kind"] as? String=="font"{spec["choices"]=model["fonts"]}
                 form.field(textValue(field["label"]),spec,field["value"] ?? "") { [weak self] value in self?.run {
                     guard let self=self,!self.busy,self.epoch==generation else{return}
-                    _=try await self.engine.request("setInspectorField",["object":selection,"context":self.context,"documentEpoch":generation,"settingsRevision":model["settingsRevision"] ?? "","key":field["key"] ?? "","value":value])
-                    try await self.refreshSnapshot();_=try await self.engine.request("refreshPreview");try await self.applySceneState();try await self.showObject(selection)
+                    let updated = try await self.engine.request("setField",["object":selection,"context":self.context,"documentEpoch":generation,"settingsRevision":model["settingsRevision"] ?? "","key":field["key"] ?? "","value":value])
+                    guard self.epoch == generation else { return }
+                    try await self.refreshSnapshot()
+                    guard self.epoch == generation else { return }
+                    try await self.refreshMapPreview()
+                    self.renderObject(selection, model: updated, generation: generation)
                 } }
                 (form.fields.last?.view as? NSControl)?.isEnabled = field["enabled"] as? Bool ?? true
             }
@@ -268,10 +279,7 @@ extension InterfaceController {
                     guard self.epoch == generation else { return }
                     try await self.refreshSnapshot()
                     guard self.epoch == generation, self.context == "map" else { return }
-                    let result = try await self.engine.request("refreshPreview")
-                    if result["started"] as? Bool != true, self.epoch == generation, self.context == "map" {
-                        try await self.applySceneState()
-                    }
+                    try await self.refreshMapPreview()
                 }
             }
             selector.window.retained.append(selector)

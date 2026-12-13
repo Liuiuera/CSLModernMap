@@ -22,8 +22,8 @@ def _name(url):
     return urlsplit(url).path.rsplit("/", 1)[-1]
 
 
-def _image(uri):
-    return Image.open(io.BytesIO(base64.b64decode(uri.split(",", 1)[1]))).convert("RGB")
+def _decode_uri(uri):
+    return io.BytesIO(base64.b64decode(uri.split(",", 1)[1]))
 
 
 def _uri(image):
@@ -32,8 +32,9 @@ def _uri(image):
     return "data:image/png;base64," + base64.b64encode(stream.getvalue()).decode("ascii")
 
 
-def _crop_image(uri, fractions, encoding=None):
-    image = _image(uri)
+def _crop_image(source, fractions, encoding=None):
+    with Image.open(source) as raw:
+        image = raw.convert("RGB")
     w, h = image.size
     a, b, c, d = fractions
     extent = (a*w, b*h, c*w, d*h)
@@ -49,12 +50,18 @@ def _crop_image(uri, fractions, encoding=None):
         result = Image.fromarray(packed)
     else:
         result = image.transform(size, Image.Transform.EXTENT, extent, Image.Resampling.BILINEAR)
-    return _uri(result)
+    return _uri(result), result.size
 
 
 def clip_scene_payload(payload, bounds):
     """返回仅包含指定范围内几何与纹理的深拷贝；源坐标保持地理坐标，纹理方向不变。"""
     result = copy.deepcopy(payload)
+    images = result["embedded"]["images"]
+    return clip_export_payload(result, bounds, images, _decode_uri)
+
+
+def clip_export_payload(result, bounds, originals, image_source):
+    """就地裁剪导出独占的要素与描述符。共享的导航图只读，裁剪后替换。"""
     manifest = result["manifest"]
     x0, z0, x1, z1 = normalize_bounds(bounds, manifest.get("world", {}).get("bounds"))
     region = [x0, z0, x1, z1]
@@ -99,13 +106,13 @@ def clip_scene_payload(payload, bounds):
         except ValueError:
             fields.pop(key)
             if descriptor.get("url"):
-                images.pop(_name(descriptor["url"]), None)
+                originals.pop(_name(descriptor["url"]), None)
             continue
         fractions = ((a-bx0)/(bx1-bx0), (b-bz0)/(bz1-bz0),
                      (c-bx0)/(bx1-bx0), (d-bz0)/(bz1-bz0))
         if descriptor.get("url"):
             name = _name(descriptor["url"])
-            images[name] = _crop_image(images[name], fractions, "distance")
+            images[name], _ = _crop_image(image_source(originals.pop(name)), fractions, "distance")
         descriptor["worldBounds"] = [a, b, c, d]
 
     for raster_key, corner_key in (("terrain", "terrainCorners"), ("satellite", "satelliteCorners")):
@@ -120,11 +127,16 @@ def clip_scene_payload(payload, bounds):
             if left >= right or bottom >= top:
                 manifest["sources"].pop(raster_key)
                 manifest[corner_key] = None
-                images.pop(name, None)
+                originals.pop(name, None)
+                if raster_key == "satellite":
+                    manifest["satelliteAvailable"] = False
             else:
                 fractions = ((left-lng0)/(lng1-lng0), (lat1-top)/(lat1-lat0),
                              (right-lng0)/(lng1-lng0), (lat1-bottom)/(lat1-lat0))
-                images[name] = _crop_image(images[name], fractions)
+                images[name], size = _crop_image(image_source(originals.pop(name)), fractions)
+                if raster_key == "satellite":
+                    # Viewer 用实际纹理尺寸检查显卡上限。
+                    manifest["satelliteSize"] = list(size)
                 manifest[corner_key] = [[left, top], [right, top], [right, bottom], [left, bottom]]
     manifest["world"] = {**manifest.get("world", {}), "bounds": region, "geoBounds": geo}
     manifest["initialRegion"] = region

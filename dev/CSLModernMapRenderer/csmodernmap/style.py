@@ -49,9 +49,6 @@ class Style:
     """样式配置对象。"""
 
     def __init__(self, data: Dict[str, Any]):
-        from .pixel_sizes import is_pixel_theme, validate
-        if is_pixel_theme(data):
-            validate(data)
         if isinstance(data.get("poi_icons"), dict):
             # 旧版主题不能再选择已停用的私有图稿。
             poi = {**data["poi_icons"], "icons_dir": "cn_icons"}
@@ -120,8 +117,6 @@ def load_style(path: str) -> Style:
         data = yaml.safe_load(f) or {}
     strip_retired_region_palette_fields(data)
     if Path(path).name != METRO_STYLE_FILE:
-        from .theme_contract import cleanup_theme
-        data = cleanup_theme(data)
         from .pixel_sizes import validate
         validate(data)
     return Style(data)

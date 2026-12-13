@@ -69,7 +69,7 @@ namespace CSLModernMap.Systems
             SatelliteCapture.Image satellite = null;
             string satelliteWarning = null;
             ExportResult result;
-            string text;
+            string[] sections;
             try
             {
                 var images = CaptureSatelliteImage(game, simulation, image => satellite = image);
@@ -103,14 +103,14 @@ namespace CSLModernMap.Systems
                 yield return null;
                 yield return null;
 
-                result = CaptureCmmExport(out text, directory, satellite: satellite, satelliteWarning: satelliteWarning);
+                result = CaptureCmmExport(out sections, directory, satellite: satellite, satelliteWarning: satelliteWarning);
             }
             finally
             {
                 simulation.selectedSpeed = previousSpeed;
             }
 
-            BeginExportWrite(result, text, satellite?.Png);
+            BeginExportWrite(result, sections, satellite?.Png);
         }
 
         private IEnumerator CaptureSatelliteImage(GameManager game, SimulationSystem simulation,

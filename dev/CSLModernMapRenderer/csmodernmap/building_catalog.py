@@ -14,7 +14,6 @@ class BuildingCatalog:
         self.use_game_names = use_game_names
         self.groups, _ = _components(document.buildings)
         self.roots = {item.id: root for root, items in self.groups.items() for item in items}
-        self.by_id = {item.id: item for item in document.buildings}
         self.categories = building_categories(document)
         self.names = BuildingNames(document.buildings, use_game_names)
 
@@ -26,23 +25,27 @@ class BuildingCatalog:
                                     "_poi_mapping_override": style.get("_poi_mapping_override")})
         game = self.document.metadata.origin.game.lower()
         icons = {}
-        for item in self.by_id.values():
-            key = entry_key(game, item.category_id)
-            if key in icons:
-                continue
-            entry = resolver.mapping.get(key)
-            filename = entry["icons"].get(resolver.icon_map.library, "") if entry and entry["display"] else ""
-            info = resolver.icon_map.get_icon(filename) if filename else None
-            icons[key] = ((Path(resolver.icons_dir) / ("dark" if resolver.icon_map.appearance == "dark" else "")
-                           / info["file"]).resolve().as_uri() if info and not info.get("hidden", False) else "")
-        return [{"id": root, "name": self.names.building(self.by_id[root]).text,
-                 "nameSource": self.names.building(self.by_id[root]).source,
-                 "category": self.categories[root],
-                 "categoryName": i18n.tr("building.category." + self.categories[root]),
-                 "iconPath": icons[entry_key(game, self.by_id[root].category_id)],
-                 "memberNames": {str(item.id): self.names.building(item).text for item in members},
-                 "memberIds": [item.id for item in members]}
-                for root, members in self.groups.items()]
+        rows = []
+        for root, members in self.groups.items():
+            building = self.names.buildings[root]
+            key = entry_key(game, building.category_id)
+            if key not in icons:
+                entry = resolver.mapping.get(key)
+                filename = entry["icons"].get(resolver.icon_map.library, "") if entry and entry["display"] else ""
+                info = resolver.icon_map.get_icon(filename) if filename else None
+                icons[key] = ((Path(resolver.icons_dir) / ("dark" if resolver.icon_map.appearance == "dark" else "")
+                               / info["file"]).resolve().as_uri() if info and not info.get("hidden", False) else "")
+            name = self.names.building(building)
+            category = self.categories[root]
+            rows.append({
+                "id": root, "name": name.text, "nameSource": name.source,
+                "category": category, "categoryName": i18n.tr("building.category." + category),
+                "iconPath": icons[key],
+                "memberNames": {str(item.id): name.text if item.id == root else self.names.building(item).text
+                                for item in members},
+                "memberIds": [item.id for item in members],
+            })
+        return rows
 
     def geometry(self, root):
         polygons = []
@@ -56,7 +59,7 @@ class BuildingCatalog:
         if type(building_id) is not int or building_id not in self.roots:
             raise ValueError("Unknown building ID")
         root = self.roots[building_id]
-        item = self.by_id[root]
+        item = self.names.buildings[root]
         category = self.categories[root]
         props = {"featureId": f"building:{root}", "buildingId": root,
                  "name": self.names.building(item).text, "category": _building_category(item),

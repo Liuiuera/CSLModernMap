@@ -363,7 +363,7 @@ public sealed partial class MainWindow : Window
                 if (_cityArtwork) return;
                 _settingsOpen = true;
                 UpdateScaleAndLayout();
-                if (key is "district" or "zone") await ShowRegionsAsync(key == "district" ? "districts" : "parks");
+                if (key is "district" or "zone") ShowRegions(key == "district" ? "districts" : "parks");
                 else if (key is "label" or "poi") await ShowMapPoiSettingsAsync();
                 else if (key == "metro") await ShowTransitSettingsAsync();
                 else ShowLayerOptions(key);
@@ -432,16 +432,11 @@ public sealed partial class MainWindow : Window
         }
     }
 
-    private Task RefreshSnapshotAsync() => RefreshSnapshotCoreAsync();
+    private async Task RefreshSnapshotAsync() =>
+        await ApplySnapshotAsync(await _engine.RequestAsync("getSnapshot"));
 
-    private async Task RefreshSnapshotCoreAsync(int? previewInstance = null)
+    private async Task ApplySnapshotAsync(JsonElement snapshot)
     {
-        await ApplySnapshotAsync(await _engine.RequestAsync("getSnapshot"), previewInstance);
-    }
-
-    private async Task ApplySnapshotAsync(JsonElement snapshot, int? previewInstance = null)
-    {
-        if (previewInstance is int instance && !IsCurrentPreview(instance)) return;
         if (snapshot.GetProperty("documentEpoch").GetInt32() != _engineDocumentEpoch) return;
         var themeChanged = snapshot.TryGetProperty("themeRevision", out var revision) &&
             _snapshot.ValueKind == JsonValueKind.Object && _snapshot.TryGetProperty("themeRevision", out var previous) &&
@@ -662,7 +657,7 @@ public sealed partial class MainWindow : Window
         if (_transitTab is not null && !Ribbon.Tabs.Contains(_transitTab)) Ribbon.Tabs.Add(_transitTab);
         Ribbon.SelectedTab = Ribbon.Tabs[^1];
         await RefreshSnapshotAsync();
-        await ApplyContextAsync();
+        ApplyContext();
         await RefreshLivePreviewAsync();
         await ShowTransitSettingsAsync();
         ApplyMapTaskState();
@@ -685,9 +680,7 @@ public sealed partial class MainWindow : Window
         RmpWorkspace.Visibility = Visibility.Visible;
         _mapTask.Reset(_rmpView?.IsReady == true);
         await ShowMetroSettingsAsync();
-        await ApplyContextAsync(refresh: false);
-        UpdateScaleAndLayout();
-        RefreshRmpRibbon();
+        ApplyContext();
         if (_rmpView?.IsReady != true) await GenerateRmpAsync();
         else if (_generationSettingsChanged) ShowNotice(RmpText("SettingsChanged"));
     }
@@ -705,17 +698,15 @@ public sealed partial class MainWindow : Window
         _mapTask.Reset(!string.IsNullOrEmpty(_sceneId)); ApplyMapTaskState();
         Ribbon.SelectedTab = Ribbon.Tabs[0];
         await RefreshSnapshotAsync();
-        await ApplyContextAsync();
+        ApplyContext();
         await RefreshLivePreviewAsync();
         ShowMapOverview();
         ApplyMapTaskState();
     }
 
-    private async Task ApplyContextAsync(bool refresh = true, int? previewInstance = null)
+    private void ApplyContext()
     {
-        var state = refresh ? await _engine.RequestAsync("getSnapshot") : _snapshot;
-        if (previewInstance is int instance && !IsCurrentPreview(instance)) return;
-        _snapshot = state;
+        var state = _snapshot;
         ApplySharedRotation();
         ContextText.Text = _context switch { "transit" => UiLanguage.Text("MainWindow_xaml_ApplyContextAsync_5A85707DE5"), "metro" => UiLanguage.Text("MainWindow_xaml_ApplyContextAsync_FA5D23884E") + " · RMP", _ => UiLanguage.Text("MainWindow_xaml_ApplyContextAsync_2E9A956FC6") };
         SetDocumentEnabled(state.GetProperty("hasDocument").GetBoolean() && !_engineBusy && !_engineUnavailable);
@@ -902,9 +893,11 @@ public sealed partial class MainWindow : Window
                 return;
             }
         }
-        await _engine.RequestAsync("setTheme", new { theme });
+        var result = await _engine.RequestAsync("setTheme", new { theme });
+        if (generation != _documentGeneration) return;
+        await ApplySnapshotAsync(result.GetProperty("snapshot"));
+        if (generation != _documentGeneration) return;
         await RefreshLivePreviewAsync();
-        await RefreshSnapshotAsync();
         if (theme != previousTheme && theme != "satellite")
             await ShowThemeUpdateAsync();
     }
@@ -1030,6 +1023,7 @@ public sealed partial class MainWindow : Window
                 break;
             case "documentOpening":
                 _engineDocumentEpoch = payload.GetProperty("documentEpoch").GetInt32();
+                _mapStatistics = null;
                 ReplaceCity();
                 UnmountArtworkEditor();
                 _cityArtwork = _cityArtworkUpdating = false; _pendingCityArtwork = null;
@@ -1047,7 +1041,9 @@ public sealed partial class MainWindow : Window
                 ApplyMapTaskState();
                 break;
             case "mapStatistics":
-                if (payload.GetProperty("documentEpoch").GetInt32() == _engineDocumentEpoch) _ = RunAsync(RefreshSnapshotAsync);
+                if (payload.GetProperty("documentEpoch").GetInt32() != _engineDocumentEpoch) break;
+                _mapStatistics = payload.GetProperty("stats");
+                RefreshOverviewStatistics();
                 break;
             case "meta":
                 if (payload.GetProperty("documentEpoch").GetInt32() != _engineDocumentEpoch) break;
@@ -1400,24 +1396,6 @@ public sealed partial class MainWindow : Window
             }
         }
         catch (Exception error) { _ = FailPreviewAsync(error, "viewerMessage"); }
-    }
-
-    private async Task ApplySceneStateAsync()
-    {
-        var instance = _previewInstance;
-        var state = await _engine.RequestAsync("getSnapshot");
-        if (!IsCurrentPreview(instance)) return;
-        var theme = await _engine.RequestAsync("getPreviewTheme");
-        if (!IsCurrentPreview(instance)) return;
-        if (state.GetProperty("documentEpoch").GetInt32() != _engineDocumentEpoch) return;
-        _snapshot = state;
-        SendViewer(new { type = "applyTheme", theme, sceneId = _sceneId, revision = _revision });
-        foreach (var item in state.GetProperty("layers").EnumerateObject())
-            SendViewer(LayerVisibilityCommand.Create(item.Name, LayerVisible(item.Name), _sceneId, _revision));
-        await ApplyContextAsync(previewInstance: instance);
-        if (!IsCurrentPreview(instance)) return;
-        await RefreshBuildingCatalogAsync();
-        if (IsCurrentPreview(instance) && SettingsPanel.Children.Count == 0) ShowMapOverview();
     }
 
     private void SendViewer(object command)

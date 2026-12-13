@@ -20,7 +20,8 @@ namespace CSLModernMap.Systems
     public sealed partial class MapExportUISystem
     {
         private int AppendBuildings(StringBuilder json, CmmIssueCollector issues,
-            Dictionary<int, int> networkGrowth, HashSet<Entity> exportedNetworks)
+            Dictionary<int, int> networkGrowth, HashSet<Entity> exportedNetworks,
+            out Dictionary<int, int> exportedParents)
         {
             m_RoleCounts.Clear();
             m_ServiceCounts.Clear();
@@ -67,8 +68,9 @@ namespace CSLModernMap.Systems
                     lotByEntity.Add(entity.Index, lot);
                 }
 
-                var childrenByParent = new Dictionary<int, List<int>>();
+                var childrenByParent = m_ExportedBuildingChildren;
                 var parentByChild = new Dictionary<int, int>();
+                exportedParents = parentByChild;
                 foreach (var pair in m_StructuralParents)
                     if (included.Contains(pair.Key) && included.Contains(pair.Value))
                         AddChildLink(childrenByParent, parentByChild, pair.Value, pair.Key);
@@ -142,10 +144,6 @@ namespace CSLModernMap.Systems
                 foreach (var children in childrenByParent.Values)
                 {
                     children.Sort();
-                }
-                foreach (var pair in childrenByParent)
-                {
-                    m_ExportedBuildingChildren[pair.Key] = new List<int>(pair.Value);
                 }
 
                 var written = 0;

@@ -60,17 +60,16 @@ class ArtworkCapture:
                                    fill=fill, stroke_width=0))
 
     def image(self, key, image, bounds, *, text_run=None, path_recipe=None):
-        original = None
-        resized = False
         if self.draft and path_recipe is None:
-            original = image_resource(image)
             size = (max(1, math.ceil(bounds[2]-bounds[0])), max(1, math.ceil(bounds[3]-bounds[1])))
             if image.width > size[0] or image.height > size[1]:
-                image = image.resize(size, Image.Resampling.LANCZOS)
-                resized = True
-        resource = image_resource(image)
-        if resized:
-            image.close()
+                original = image_resource(image, preview=False)
+                with image.resize(size, Image.Resampling.LANCZOS) as preview:
+                    resource = image_resource(preview)
+            else:
+                original = resource = image_resource(image)
+        else:
+            resource = image_resource(image)
         self.resources[resource["id"]] = resource
         object_id = self._id(key)
         if self.draft:

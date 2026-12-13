@@ -7,7 +7,7 @@ import pytest
 from PIL import Image
 
 from csmodernmap import guir_backend as backend_module
-from csmodernmap.cmm import District, DisplayName, Vec2
+from csmodernmap.cmm import District, DisplayName, DocumentSession, Vec2
 from csmodernmap.data import Building, MapData, Point, Segment, SegmentType
 from csmodernmap.gui_render_worker import _build_normal_renderer, run_render_task
 from cmm_test_factory import document_from_mapdata
@@ -71,10 +71,10 @@ def test_png_contains_each_enabled_name_and_respects_switches(backend, tmp_path,
         job, "normal_png", visibility_snapshot=_all_poi_visible())
     # An old queued job / saved preference must no longer suppress text.
     job["detail_mode"] = "overview"
-    cache = {job["file"]: named_document(game)}
+    session = DocumentSession(named_document(game))
 
     def render(payload):
-        image = run_render_task(payload, mapdata_cache=cache)["image"]
+        image = run_render_task(payload, session=session)["image"]
         path = tmp_path / f"{game}.png"
         image.save(path)
         return np.asarray(Image.open(path).convert("RGB"))
@@ -127,7 +127,9 @@ def test_export_snapshot_is_independent_of_later_live_settings(backend, monkeypa
     backend.road_names = backend.poi_names = True
     backend.poi_hidden_categories = {"school"}
     backend.merge_enabled, backend.merge_distance = False, 321
-    backend.terrain = {"mode": "shade", "shade": 72, "sun": 128}
+    backend.apply_style_override("terrain.mode", "shade")
+    backend.apply_style_override("terrain.shade", 72)
+    backend.apply_style_override("terrain.sun", 128)
     region = RenderRegion((100, 200, 1100, 1200), source="selection")
     profile = backend.get_poi_profile("normal_png")
     profile["groups"]["transit"]["distance_m"] = 222.0
@@ -148,7 +150,7 @@ def test_export_snapshot_is_independent_of_later_live_settings(backend, monkeypa
     backend.rotation = 0
     backend.apply_style_override("terrain.shade", 0)
     jobs = []
-    monkeypatch.setattr(backend, "submit", lambda job, _: (jobs.append(job), True)[1])
+    monkeypatch.setattr(backend, "_submit_image_file_job", lambda job, *_: (jobs.append(job), True)[1])
     assert backend.render_png_export(request)
     job = jobs[0]
     assert job["file"] == "before.cmm"
@@ -160,7 +162,7 @@ def test_export_snapshot_is_independent_of_later_live_settings(backend, monkeypa
     assert job["ui"]["poi_profile"]["groups"]["transit"]["distance_m"] == 222.0
     assert job["ui"]["poi_visibility_snapshot"] == visibility
     renderer = _build_normal_renderer(job["ui"], job["style"], job["layers"],
-                                      job["size"], False, "normal")
+                                      job["size"], "normal")
     assert renderer.style.get("terrain.hillshade.intensity") == .72
     assert renderer.style.get("terrain.hillshade.azimuth") == 128
     assert renderer.style.get("poi_icons.hidden_categories") == ["school"]
@@ -170,7 +172,7 @@ def test_export_snapshot_is_independent_of_later_live_settings(backend, monkeypa
     assert renderer.style.get("poi_icons.visual_merge_distance") is None
     assert renderer.style.get("poi_icons.png_export") is None
     assert renderer.style.get("poi_icons.building.show_name") is True
-    assert "detail_mode" not in backend._build_job(512, False)
+    assert "detail_mode" not in backend._build_job(512)
 
 
 def test_transit_view_options_reach_the_png_consumers(backend):
