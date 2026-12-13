@@ -129,10 +129,12 @@ body.selecting #map { cursor: crosshair; }
   font-family: "Microsoft YaHei", sans-serif;
 }
 .preview-watermark {
-  position: absolute; right: 14px; bottom: 14px; z-index: 9; color: #39424c;
+  /* 给左下角最大宽度 140px 的比例尺及边距留出空间。 */
+  position: absolute; left: 162px; right: 14px; bottom: 14px; z-index: 9; color: #39424c;
+  text-align: right; overflow-wrap: anywhere;
   font-size: 12px; font-weight: 600; pointer-events: none;
 }
-.preview-watermark-left { left: 14px; right: auto; }
+.preview-watermark-left { text-align: left; }
 /* The quality demonstration reuses the production renderer without its map tools. */
 body.quality-sample .maplibregl-control-container,
 body.quality-sample .preview-controls,

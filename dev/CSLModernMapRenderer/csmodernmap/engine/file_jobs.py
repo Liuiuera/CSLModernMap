@@ -23,7 +23,8 @@ class FileJob:
         self.temporary = None
         self.discarded = False
         name = "guir-web" if extension == "html" else f"winui-{extension}-render"
-        self.thread = threading.Thread(target=lambda: self._run(writer), name=name, daemon=True)
+        self.writer = writer
+        self.thread = threading.Thread(target=self._run, name=name, daemon=True)
 
     def stage(self, target):
         self.target = Path(target)
@@ -48,12 +49,29 @@ class FileJob:
         if self.stop.is_set():
             raise RuntimeError(tr("gui.error.export_cancelled"))
 
-    def _run(self, writer):
+    def run_sync(self, *, overwrite):
+        """在调用线程写出。目标不存在的约束必须在提交时仍然成立。"""
+        try:
+            with self.resources:
+                result = self.writer(self)
+                self.check_cancel()
+                size = self.output.stat().st_size
+                if overwrite:
+                    os.replace(self.output, self.target)
+                elif os.name == "nt":
+                    os.rename(self.output, self.target)
+                else:
+                    os.link(self.output, self.target)
+                return size, result
+        finally:
+            self._cleanup()
+
+    def _run(self):
         # 先提交交付回调再释放场景。同步调度器也必须观察到相同顺序。
         with self.resources:
             try:
                 self.check_cancel()
-                result = writer(self)
+                result = self.writer(self)
             except Exception as exc:
                 self.post(lambda error=exc: self._deliver(None, error))
             else:
@@ -175,7 +193,7 @@ def web_job(post, callbacks, stop, finish, *, bundle, compile_session, style, op
         export_preview_bundle(scene, city, str(task.output), theme=theme, visibility=visibility,
                               region=bounds, rotation=rotation, view=view, navigation_enabled=True,
                               html_quality=quality)
-        if task.callbacks.get("web_result"):
+        if task.post is None or task.callbacks.get("web_result"):
             return scene.manifest.get("roadOrder", {})
 
     task = FileJob("html", write, post, callbacks, stop, finish)

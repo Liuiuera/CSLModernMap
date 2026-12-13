@@ -26,6 +26,19 @@ def validate_theme_draft(data, baseline=None):
     return data
 
 
+def parse_theme_file(raw: bytes, source_id: str, *, require_section=False):
+    import yaml
+    from ..theme_migration import convert_theme
+
+    try:
+        data = yaml.safe_load(raw.decode("utf-8-sig"))
+    except (UnicodeError, yaml.YAMLError) as error:
+        raise ValueError(tr("gui.theme.error.file")) from error
+    if not isinstance(data, dict) or require_section and not any(key in data for key in SECTION_ORDER):
+        raise ValueError(tr("gui.theme.error.file"))
+    return validate_theme_draft(convert_theme(data, source_id))
+
+
 def merge_theme_input(baseline, edited, current):
     """只把草稿相对打开时的改动写到最新主题。列表作为整体比较。"""
     result = dict(current)
@@ -237,8 +250,6 @@ class Themes:
         return {"exported": True}
 
     def import_draft(self, params):
-        import yaml
-        from ..theme_migration import convert_theme
         path = Path(params["path"]).resolve()
         if path.suffix.lower() not in {".yaml", ".yml"}:
             raise ValueError(tr("gui.theme.error.file"))
@@ -249,13 +260,7 @@ class Themes:
             saved = self.backend.theme_data(existing)
             data = sanitize_theme_data(saved)
         else:
-            try:
-                data = yaml.safe_load(raw.decode("utf-8-sig"))
-            except (UnicodeError, yaml.YAMLError) as error:
-                raise ValueError(tr("gui.theme.error.file")) from error
-            if not isinstance(data, dict):
-                raise ValueError(tr("gui.theme.error.file"))
-            data = validate_theme_draft(convert_theme(data, str(path)))
+            data = parse_theme_file(raw, str(path))
             data["name"] = self.backend.suggest_theme_name(theme_library.validate_name(data.get("name", path.stem)))
         result = self.draft(data=data)
         token = uuid.uuid4().hex

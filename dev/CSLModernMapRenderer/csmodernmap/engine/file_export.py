@@ -33,16 +33,13 @@ def submit_image(backend, job, target, callbacks, preview_stop, encode):
     return task.start()
 
 
-def render_png_export(self, request, callbacks=None, *, transit_options=None,
-                      in_engine=False, file_result=False, preview_stop=None) -> bool:
+def png_job_inputs(self, request, transit_options=None):
     if getattr(request.context, "value", request.context) == "metro":
         raise ValueError("请从 RMP 工程编辑器导出已编辑工程")
     if request.render_snapshot:
         job = deepcopy(request.render_snapshot)
     else:
         job = self.capture_png_export_job(request.context, request.region, transit_options=transit_options)
-    if not job.get("file"):
-        return False
     theme = request.theme_snapshot
     if theme.get("name"):
         job["style"] = theme["name"]
@@ -51,10 +48,18 @@ def render_png_export(self, request, callbacks=None, *, transit_options=None,
     if request.layer_snapshot:
         job["layers"] = render_inputs.visible_layers(request.layer_snapshot)
         job["ui"]["text_enabled"] = bool(request.layer_snapshot.get("label"))
+    return job
+
+
+def render_png_export(self, request, callbacks=None, *, transit_options=None,
+                      in_engine=False, file_result=False, preview_stop=None) -> bool:
+    job = png_job_inputs(self, request, transit_options)
+    if not job.get("file"):
+        return False
     return self._submit_image_file_job(job, request.target, callbacks, preview_stop)
 
 
-def render_interchanges(self, callbacks, *, request, target) -> bool:
+def interchange_job_inputs(self, request):
     from ..interchanges import InterchangeRequest
 
     layout = InterchangeRequest.from_mapping(request)
@@ -65,6 +70,11 @@ def render_interchanges(self, callbacks, *, request, target) -> bool:
     ui = job["ui"]
     ui["poi_names"] = bool(request.get("poi_names", ui.get("poi_names", True)))
     ui["text_enabled"] = bool(request.get("labels", ui.get("text_enabled", True)))
+    return job
+
+
+def render_interchanges(self, callbacks, *, request, target) -> bool:
+    job = interchange_job_inputs(self, request)
     return self._submit_image_file_job(job, target, callbacks)
 
 
@@ -123,11 +133,7 @@ def _web_scene(backend, request, frozen, bounds, view):
     }
 
 
-def export_web(self, out_dir: str | None = None, callbacks: dict | None = None, *, region=None,
-               target: str | Path | None = None, request=None) -> bool:
-    if self.session is None or self._busy:
-        return False
-    folder = out_dir or self._output_dir
+def web_job_inputs(self, request, region=None):
     frozen = request.render_snapshot if request else {}
     ui = frozen.get("ui", {})
     bounds, policy = _web_range(self, frozen, region)
@@ -139,14 +145,23 @@ def export_web(self, out_dir: str | None = None, callbacks: dict | None = None, 
     else:
         view = None
 
+    return dict(
+        document=getattr(self.session, "document", self.document), region=bounds, policy=policy,
+        visibility=visibility, rotation=ui.get("rotation", getattr(self, "rotation", 0)), view=view,
+        quality=frozen.get("output_profile", {}).get("htmlQuality", "standard"),
+        **_web_scene(self, request, frozen, bounds, view))
+
+
+def export_web(self, out_dir: str | None = None, callbacks: dict | None = None, *, region=None,
+               target: str | Path | None = None, request=None) -> bool:
+    if self.session is None or self._busy:
+        return False
+    folder = out_dir or self._output_dir
     handlers = dict(callbacks if callbacks is not None else self._callbacks or {})
     handlers.setdefault("error", lambda error: self._emit("error", error))
     task = file_jobs.web_job(
         self._post, handlers, threading.Event(), lambda: tasks.finish_render(self),
-        document=getattr(self.session, "document", self.document), region=bounds, policy=policy,
         target=lambda city: target or _web_destination(folder, city),
-        visibility=visibility, rotation=ui.get("rotation", getattr(self, "rotation", 0)), view=view,
-        quality=frozen.get("output_profile", {}).get("htmlQuality", "standard"),
-        **_web_scene(self, request, frozen, bounds, view))
+        **web_job_inputs(self, request, region))
     tasks.begin_render(self, task.thread, file_job=task)
     return task.start()

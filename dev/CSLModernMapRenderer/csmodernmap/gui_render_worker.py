@@ -437,7 +437,7 @@ def _render_transit_base(job, document, session, canvas_size, region, *, progres
 
 
 def run_interchanges_task(job, *, session, progress, check_cancel):
-    from .interchanges import render_interchange_request
+    from .interchanges import render_interchange_request, render_interchange_tiles
 
     def render_region(region, edge):
         check_cancel()
@@ -445,8 +445,11 @@ def run_interchanges_task(job, *, session, progress, check_cancel):
         return run_render_task(tile, session=session, check_cancel=check_cancel)["image"]
 
     check_cancel()
-    image, items = render_interchange_request(session._legacy_view(), render_region, job["request"],
-                                             progress=progress)
+    if "interchanges" in job:
+        image, items = render_interchange_tiles(job["interchanges"], render_region, job["request"], progress)
+    else:
+        image, items = render_interchange_request(session._legacy_view(), render_region, job["request"],
+                                                 progress=progress)
     if image is None:
         raise ValueError(tr("gui.error.no_interchange"))
     return {"image": image, "stats": {"interchanges": len(items)}}

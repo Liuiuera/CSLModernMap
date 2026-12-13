@@ -1,14 +1,4 @@
-"""特写取景与拼图框架：随机城市特写 / 堵车特写 / 堵车 Top 榜单。
-
-取景主题（mode）：
-1. random      按建筑密度加权随机取景（多块区域互不重叠）
-2. congestion  按拥堵值加权随机取景（落在最堵的路段附近，需交通快照）
-3. top         聚类最堵路段簇，按累计拥堵强度排序取 Top N（榜单模式，需交通快照）
-
-拼图：逐区域渲染 → 网格合成一张大图，每格可画标注
-（随机特写标编号，堵车/榜单标「路名 + 拥堵指数」）。
-对比：同一区域渲染「有交通 vs 无交通」两张并排（仅单区域时）。
-"""
+"""按建筑密度或拥堵值加权随机取景，并将特写拼成网格图。"""
 from __future__ import annotations
 
 import math
@@ -37,7 +27,6 @@ MIN_SEP = 300.0
 MODE_LABELS = {
     "random": "随机城市特写",
     "congestion": "堵车特写",
-    "top": "堵车Top榜单",
 }
 
 
@@ -60,7 +49,7 @@ class SpotRequest:
         mode = str(self.mode or "random").strip().casefold()
         mode = {"random_spot": "random", "traffic": "congestion"}.get(
             mode, mode)
-        if mode not in {"random", "congestion", "top"}:
+        if mode not in MODE_LABELS:
             raise ValueError(f"unknown spot request mode: {self.mode!r}")
         object.__setattr__(self, "mode", mode)
         object.__setattr__(self, "count", max(1, int(self.count)))
@@ -110,9 +99,7 @@ class SpotRequest:
         kind = {
             "random": "building_density",
             "congestion": "congestion",
-        }.get(self.mode)
-        if kind is None:
-            raise ValueError("top spot requests do not map to one region policy")
+        }[self.mode]
         return RegionPolicy(
             kind=kind, seed=self.seed, avoid_centers=self.avoid_centers,
             max_attempts=self.max_attempts, tiles=self.tiles,
@@ -268,22 +255,11 @@ def _region_policy_from_value(value):
 
 def pick_region_for_request(mapdata, request) -> tuple[tuple, tuple | None]:
     """从结构化 SpotRequest 或策略映射选择一个区域。"""
-    if isinstance(request, SpotRequest):
-        if request.mode == "top":
-            spots = top_congestion_spots(
-                mapdata, count=1, min_congestion=request.min_congestion)
-            if not spots:
-                raise RuntimeError(tr("gui.msg.no_congestion"))
-            item = spots[0]
-            return item["region"], (item.get("cx"), item.get("cz"))
-        policy = request.to_region_policy()
-    else:
-        policy = _region_policy_from_value(request)
-    return pick_region_for_policy(mapdata, policy)
+    return pick_region_for_policy(mapdata, request)
 
 
 def select_spots(mapdata, request: SpotRequest | Mapping[str, Any]) -> list:
-    """把随机、拥堵或排名请求解析为局部地图记录。"""
+    """按取景请求选择多个局部区域。"""
     request = (request if isinstance(request, SpotRequest)
                else SpotRequest.from_mapping(request))
     rng = random.Random(request.seed) if request.seed is not None else None
@@ -292,16 +268,13 @@ def select_spots(mapdata, request: SpotRequest | Mapping[str, Any]) -> list:
             mapdata, count=request.count, rng=rng, grid=request.grid,
             min_count=request.min_count, span_range=request.span_range,
         )
-    if request.mode == "congestion":
-        if not has_traffic(mapdata):
-            raise RuntimeError(tr("gui.msg.no_traffic_spot"))
-        return sample_congestion_spots(
-            mapdata, count=request.count, rng=rng, grid=request.grid,
-            min_congestion=request.min_congestion,
-            span_range=request.span_range,
-        )
-    return top_congestion_spots(
-        mapdata, count=request.count, min_congestion=request.min_congestion)
+    if not has_traffic(mapdata):
+        raise RuntimeError(tr("gui.msg.no_traffic_spot"))
+    return sample_congestion_spots(
+        mapdata, count=request.count, rng=rng, grid=request.grid,
+        min_congestion=request.min_congestion,
+        span_range=request.span_range,
+    )
 
 
 # 为使用操作名称作为动作标识的调用方提供描述性别名。
@@ -454,81 +427,6 @@ def sample_congestion_spots(
     return spots
 
 
-def top_congestion_spots(
-    mapdata: MapData,
-    count: int = 12,
-    eps: float = 300.0,
-    min_congestion: float = 0.4,
-    margin: float = 250.0,
-    span_cap: float = 2400.0,
-) -> list:
-    """聚类最堵路段簇，按累计拥堵强度排序取 Top N（榜单模式）。
-
-    返回按 score（累计拥堵）降序的 [{region, cx, cz, span, label, score}, ...]。
-    """
-    snap = getattr(mapdata, "traffic", None)
-    if not snap or not getattr(snap, "segments", None):
-        return []
-    hot = []
-    for seg in snap.segments:
-        c = _seg_congestion(seg)
-        if c < min_congestion:
-            continue
-        wp = seg.world_points()
-        if not wp:
-            continue
-        hot.append({
-            "x": sum(p.x for p in wp) / len(wp),
-            "z": sum(p.z for p in wp) / len(wp),
-            "c": c, "name": seg.road_name,
-        })
-    if not hot:
-        return []
-
-    # 贪心聚类（同 interchanges._cluster_nodes）
-    clusters, centers = [], []
-    for h in hot:
-        best = -1
-        for i, (cx, cz) in enumerate(centers):
-            if math.hypot(h["x"] - cx, h["z"] - cz) <= eps:
-                best = i
-                break
-        if best < 0:
-            clusters.append([])
-            centers.append((h["x"], h["z"]))
-            best = len(clusters) - 1
-        clusters[best].append(h)
-        k = len(clusters[best])
-        centers[best] = (
-            sum(q["x"] for q in clusters[best]) / k,
-            sum(q["z"] for q in clusters[best]) / k,
-        )
-
-    spots = []
-    for cl in clusters:
-        score = sum(q["c"] for q in cl)
-        worst = max(cl, key=lambda q: q["c"])
-        xs = [q["x"] for q in cl]
-        zs = [q["z"] for q in cl]
-        span = min(max(max(xs) - min(xs), max(zs) - min(zs)) + margin * 2, span_cap)
-        cx = (min(xs) + max(xs)) / 2
-        cz = (min(zs) + max(zs)) / 2
-        half = span / 2
-        region = (
-            max(cx - half, WORLD_MIN), max(cz - half, WORLD_MIN),
-            min(cx + half, WORLD_MAX), min(cz + half, WORLD_MAX),
-        )
-        name = (worst["name"] or "").strip() or "拥堵路段"
-        spots.append({
-            "region": region, "cx": cx, "cz": cz, "span": span,
-            "label": f"{name} {worst['c'] * 100:.0f}%", "score": score,
-        })
-    spots.sort(key=lambda s: s["score"], reverse=True)
-    return spots[:count]
-
-
-# ---- 拼图 / 对比 ----
-
 def render_spot_mosaic(
     regions: list,
     render_region: Callable[[tuple, int], object],
@@ -555,23 +453,3 @@ def render_spot_mosaic(
     if progress:
         progress(0.99, tr("gui.progress.mosaic"))
     return compose_mosaic(tiles, cols=cols)
-
-
-def compose_compare(
-    a: Image.Image,
-    b: Image.Image,
-    caption_left: str = "有交通",
-    caption_right: str = "无交通",
-    gap: int = 6,
-    bg: tuple = (32, 32, 32),
-):
-    """两张同尺寸图并排成「交通对比」图，每半左上角画标题。"""
-    if a.size != b.size:
-        b = b.resize(a.size, Image.LANCZOS)
-    a2 = draw_tile_label(a.convert("RGB"), caption_left) if caption_left else a
-    b2 = draw_tile_label(b.convert("RGB"), caption_right) if caption_right else b
-    w, h = a2.size
-    out = Image.new("RGB", (w * 2 + gap * 3, h + gap * 2), bg)
-    out.paste(a2, (gap, gap))
-    out.paste(b2, (w + gap * 2, gap))
-    return out

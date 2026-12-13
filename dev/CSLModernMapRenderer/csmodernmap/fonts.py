@@ -121,11 +121,9 @@ def _scan_custom_fonts() -> tuple[dict[str, list[tuple[Path, bool]]],
                                   dict[str, list[Path]],
                                   dict[str, str]]:
     """扫描 custom_fonts/：返回 (族名→[(路径, 是否粗体)],
-    文件名stem→[路径], 族名→显示名)。目录不存在时按需创建。"""
+    文件名stem→[路径], 族名→显示名)。"""
     d = user_fonts_dir()
-    try:
-        d.mkdir(parents=True, exist_ok=True)
-    except OSError:
+    if not d.is_dir():
         return {}, {}, {}
     by_family: dict[str, list[tuple[Path, bool]]] = {}
     by_stem: dict[str, list[Path]] = {}

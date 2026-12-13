@@ -191,12 +191,8 @@ class Exports:
 
     def _render(self, request, params, capability, callbacks):
         region = self.output.normalize_region(request.region)
-        job, theme, layers = self.output.capture(request.context, request.format, {**params, "region": region},
-                                                 capability=capability)
-        job.update(export_context=request.context.value, export_format=request.format,
-                   export_target=request.target, request_id=self.active.request_id)
-        request = replace(request, region=region, layer_snapshot=layers, render_snapshot=job,
-                          theme_snapshot={"name": self.backend.theme_stem, "data": theme})
+        request = self.output.capture_request(replace(request, region=region), params, capability=capability,
+                                              request_id=self.active.request_id)
         if request.format == "HTML":
             return self.backend.export_web(request.output_dir or self.backend.output_dir, callbacks,
                                            region=region, target=request.target, request=request)

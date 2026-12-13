@@ -1,0 +1,268 @@
+"""将命令行选项应用到独立会话，预检和执行共用导出快照。"""
+from contextlib import closing
+from pathlib import Path
+import secrets
+import threading
+
+from ..cmm import DocumentSession
+from ..cmm.file_format import file_warnings
+from ..engine import exports, file_export, file_jobs
+from ..engine.output import Output, format_capabilities
+from ..engine.transit_data import supported_lines
+from ..export import export_png
+from ..ui_contracts import ContextMode, ExportRequest, RenderRegion
+from .arguments import CliError
+from .queries import backend_for, check_target, has_traffic, layers, read_map
+from .themes import apply_theme
+
+
+def output_options(args, context, fmt):
+    if args.view == "interchanges":
+        if fmt != "PNG":
+            raise CliError(2, "INVALID_FORMAT", "立交拼图仅支持 .png 输出", option="--output")
+        return dict(top_count=args.count or 3, tile_size=args.tile_size or 1024)
+    capabilities = format_capabilities(context, growth=args.growth_stage is not None)
+    if fmt not in capabilities:
+        raise CliError(2, "INVALID_FORMAT", "此视图支持 " + "、".join(capabilities), option="--output")
+    result = {}
+    for name, field in (("size", "size"), ("element_scale", "elementScale"), ("quality", "htmlQuality")):
+        value = getattr(args, name)
+        if value is None:
+            continue
+        if field not in capabilities[fmt]["outputFields"]:
+            option = "--" + name.replace("_", "-")
+            allowed = [key.lower() for key, spec in capabilities.items() if field in spec["outputFields"]]
+            raise CliError(2, "OPTION_NOT_APPLICABLE", f"{fmt} 导出不接受 {option}，请移除该参数",
+                           option=option, format=fmt.lower(), allowedFormats=allowed)
+        result[field] = value
+    return result
+
+
+def configure_layers(backend, args):
+    show, hide = set(args.show or ()), set(args.hide or ())
+    if args.watermark_text:
+        backend.watermark_text = args.watermark_text
+        show.add("watermark")
+    if show & hide or "poi" in show and "label" in hide or {"terrain", "satellite"} <= show:
+        raise CliError(2, "LAYER_CONFLICT", "图层开关冲突。地点图标需要标注，卫星影像与地形互斥。",
+                       show=sorted(show), hide=sorted(hide))
+    keys = {layer.key: layer.settings_key for layer in layers(args.view)}
+    unknown = (show | hide) - keys.keys()
+    if unknown:
+        raise CliError(2, "UNKNOWN_LAYER", f"{args.view} 视图不支持图层 {', '.join(sorted(unknown))}",
+                       layers=sorted(unknown), allowed=sorted(keys))
+    if args.view == "interchanges":
+        if "label" in hide:
+            hide.add("poi")
+        show.update(keys.keys() - hide)
+    if "traffic" in show and not has_traffic(backend.document):
+        raise CliError(3, "FEATURE_UNAVAILABLE", "该地图没有路况数据", feature="traffic")
+    if "satellite" in show:
+        from ..satellite_image import COVERING_LAYERS
+
+        if backend.document._satellite_info is None:
+            raise CliError(3, "FEATURE_UNAVAILABLE", "该地图没有卫星影像", feature="satellite")
+        hide.update(set(COVERING_LAYERS) - show)
+    if "poi" in show or "poi" in hide:
+        visibility = backend.poi_visibility_snapshot()
+        visibility["icons"] = dict.fromkeys(visibility["icons"], "poi" in show)
+        backend.set_poi_visibility_snapshot(visibility)
+        if "poi" in show:
+            show.add("label")
+    for key, setting in keys.items():
+        if key in show or key in hide:
+            # 桌面端的卫星开关会立即解码影像，CLI 延至实际导出时读取。
+            if key == "satellite":
+                backend.layer_visibility[setting] = key in show
+            elif key != "poi":
+                backend.set_layer_visibility(setting, key in show)
+
+
+def select_lines(backend, args, warnings):
+    types = {line.id: kind for line, kind in supported_lines(backend.document)}
+    ids = sorted(set(args.line or ()))
+    missing = [key for key in ids if key not in types]
+    if missing:
+        raise CliError(3, "LINE_NOT_FOUND", f"找不到线路 {missing}", lineIds=missing)
+    if not types:
+        raise CliError(3, "FEATURE_UNAVAILABLE", "该地图没有可显示的公共交通线路", feature="transit")
+    if args.view != "transit":
+        return
+    selected = set(types.values())
+    excluded = [key for key in ids if args.transit_types and types[key] not in args.transit_types]
+    if excluded:
+        raise CliError(2, "LINE_TYPE_CONFLICT", f"线路 {excluded} 不属于指定的交通类型", lineIds=excluded)
+    if args.transit_types:
+        missing = sorted(set(args.transit_types) - selected)
+        selected.intersection_update(args.transit_types)
+        if not selected:
+            raise CliError(3, "FEATURE_UNAVAILABLE", "该地图没有所选类型的线路",
+                           feature="transit", transitTypes=missing, available=sorted(set(types.values())))
+        if missing:
+            warnings.append(f"地图中没有这些类型的线路，已跳过 {', '.join(missing)}。")
+    options = {}
+    if ids:
+        options["line_ids"] = ids
+        selected = {types[key] for key in ids}
+    if args.transit_mask is not None:
+        options["transit_mask"] = args.transit_mask
+    if ids or args.transit_types:
+        options["types"] = sorted(selected)
+    if options:
+        backend.update_transit_options(False, options)
+
+
+def check_viewer():
+    from .._paths import resource_dir
+    from ..web_export_v2 import _viewer_assets
+
+    folder = resource_dir("viewer") / "dist"
+    try:
+        _viewer_assets(folder)
+        if not (folder / "preview-errors.js").is_file():
+            raise FileNotFoundError(folder / "preview-errors.js")
+    except (OSError, RuntimeError) as exc:
+        raise CliError(5, "VIEWER_ASSETS_MISSING", f"网页资源不完整，请检查 {folder}。{exc}") from exc
+
+
+def capture(backend, args, target, context, fmt, options, warnings):
+    if context == ContextMode.TRANSIT or "transit" in (args.show or ()):
+        select_lines(backend, args, warnings)
+    output = Output(backend, lambda: 0, None)
+    region = None
+    if args.bounds:
+        try:
+            selection = RenderRegion(tuple(args.bounds), "custom")
+            region = output.normalize_region(selection)
+        except ValueError as exc:
+            raise CliError(2, "INVALID_BOUNDS", f"无效的地图范围。{exc}", option="--bounds") from exc
+        if region.bounds != selection.bounds:
+            warnings.append("选区超出地图，已裁剪到地图范围内。")
+    elif args.random:
+        args.seed = args.seed or secrets.token_hex(8)
+        bounds = backend.pick_random_preview_region(scene=args.random, seed=args.seed, require_features=True)
+        if bounds is None:
+            raise CliError(3, "FEATURE_UNAVAILABLE", f"没有可用于 {args.random} 特写的区域",
+                           feature="random", scene=args.random)
+        region = output.normalize_region(RenderRegion(bounds, "random_spot"))
+    request = ExportRequest(format=fmt, target=target, region=region, context=context, auto_open=False)
+    params = dict(output=options)
+    if args.growth_stage is not None:
+        params.update(growthStage=args.growth_stage, growthPlayback=args.playback)
+    return output.capture_request(request, params, prepare_satellite=not args.dry_run)
+
+
+def plan(request, args):
+    job = request.render_snapshot
+    profile = job["output_profile"]
+    view = request.context.value
+    data = dict(status="planned", target=request.target, format=request.format.lower(), view=view,
+                theme=args.theme, bounds=job["region"], rotation=profile["rotation"],
+                layers=[item.key for item in layers(view) if request.layer_snapshot[item.settings_key]])
+    if request.context == ContextMode.TRANSIT:
+        opts = job["opts"]
+        data.update(lineIds=opts.get("line_ids"), transitTypes=opts["types"], transitMask=opts["transit_mask"])
+    if args.random:
+        data.update(scene=args.random, seed=args.seed)
+    if args.watermark_text:
+        data["watermarkText"] = args.watermark_text
+    if request.format == "GIF":
+        start, end, duration = job["growthPlayback"]
+        data.update(growthStart=start, growthEnd=end, durationMs=duration)
+    elif "growthStage" in job:
+        data["growthStage"] = job["growthStage"]
+    if request.format in ("PNG", "GIF"):
+        width, height = job["output_size"]
+        data.update(width=width, height=height, elementScale=profile["elementScale"], aa=profile["aa"])
+    else:
+        data["quality"] = profile["htmlQuality"]
+    return data
+
+
+def write_image(backend, job, target, overwrite, warnings):
+    task = file_jobs.image_job(job, target, backend.session, None, {}, threading.Event(), None, export_png, preview=False)
+    size, stats = task.run_sync(overwrite=overwrite)
+    warnings.extend(exports.result_warnings(stats))
+    return size
+
+
+def write(backend, request, overwrite, warnings):
+    if request.format in ("PNG", "GIF"):
+        return write_image(backend, file_export.png_job_inputs(backend, request), request.target, overwrite, warnings)
+    task = file_jobs.web_job(None, {}, threading.Event(), None, target=lambda city: request.target,
+                             **file_export.web_job_inputs(backend, request))
+    size, roads = task.run_sync(overwrite=overwrite)
+    warnings.extend(exports.result_warnings({}, road_order=roads))
+    return size
+
+
+def export_interchanges(backend, args, target, options, warnings):
+    from ..interchanges import mosaic_layout
+
+    visibility = backend.map_layer_visibility()
+    enabled = [item for item in layers(args.view) if visibility[item.settings_key]]
+    job = file_export.interchange_job_inputs(backend, dict(options, layers=[item.settings_key for item in enabled]))
+    layout = job["request"]
+    items = layout.select(backend.session._legacy_view())
+    if not items:
+        raise CliError(3, "FEATURE_UNAVAILABLE", "该地图没有可识别的高速立交", feature="interchanges")
+    cols, (width, height) = mosaic_layout(len(items), (layout.tile_size, layout.tile_size), layout.cols)
+    data = dict(status="planned", target=str(target), format="png", view=args.view, theme=args.theme,
+                rotation=job["ui"]["rotation"], layers=[item.key for item in enabled], count=len(items),
+                tileSize=layout.tile_size, columns=cols, width=width, height=height,
+                regions=[item["region"] for item in items])
+    if not args.dry_run:
+        job["interchanges"] = items
+        data.update(status="written", bytes=write_image(backend, job, target, args.overwrite, warnings))
+    return data
+
+
+def export_map(args, warnings):
+    target = Path(args.output).absolute()
+    context = ContextMode.TRANSIT if args.view == "transit" else ContextMode.NORMAL
+    rmg = args.view == "rmg"
+    fmt = "RMG" if rmg else target.suffix[1:].upper()
+    options = None if rmg else output_options(args, context, fmt)
+    try:
+        inputs = [Path(args.file)]
+        if args.theme and Path(args.theme).suffix.lower() in {".yaml", ".yml"}:
+            inputs.append(Path(args.theme))
+        check_target(target, inputs, args.overwrite)
+        if fmt == "HTML":
+            check_viewer()
+        document = read_map(args.file)
+        warnings.extend(file_warnings(document))
+        warnings.extend(exports.source_warnings(document, include_read_info=False))
+        session = DocumentSession(document)
+        if rmg:
+            from .rail import export_rail
+            return export_rail(session, args, target, warnings)
+        if args.growth_stage is not None:
+            from ..city_growth import GROWTH_LAYERS, GrowthIndex
+
+            if not GrowthIndex.for_session(session).available:
+                raise CliError(3, "FEATURE_UNAVAILABLE", "该地图没有可用的建设顺序数据", feature="growth")
+            invalid = set(args.show or ()) - GROWTH_LAYERS
+            if args.growth_stage < 100 and invalid:
+                raise CliError(2, "OPTION_NOT_APPLICABLE", "城市发展阶段不支持这些图层", layers=sorted(invalid))
+        with closing(backend_for(session)) as backend:
+            _, changes = apply_theme(backend, args.theme, args.set)
+            backend.set_rotation(args.rotate, persist=False)
+            configure_layers(backend, args)
+            if args.view == "interchanges":
+                data = export_interchanges(backend, args, target, options, warnings)
+            else:
+                request = capture(backend, args, target, context, fmt, options, warnings)
+                data = plan(request, args)
+                if not args.dry_run:
+                    data.update(status="written", bytes=write(backend, request, args.overwrite, warnings))
+            if changes:
+                data["themeOverrides"] = changes
+            return data
+    except FileExistsError as exc:
+        raise CliError(4, "OUTPUT_EXISTS", f"目标已存在，请更换路径或明确指定 --overwrite。{target}",
+                       path=str(target)) from exc
+    except OSError as exc:
+        raise CliError(4, "OUTPUT_WRITE_FAILED", f"无法写入 {target}。{exc}", path=str(target)) from exc
+    except (ValueError, RuntimeError, MemoryError) as exc:
+        raise CliError(5, "RENDER_FAILED", f"{fmt} 导出失败。{exc or type(exc).__name__}") from exc

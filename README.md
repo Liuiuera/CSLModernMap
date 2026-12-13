@@ -20,7 +20,7 @@ Windows 查看器使用 WinUI，macOS 查看器使用 AppKit 和 WKWebView。两
 2. 在 Mod 的设置页面选择导出城市数据，或选择“导出并打开”。
 3. 在查看器中打开导出的文件，调整主题、图层和显示范围，再选择所需的导出格式。
 
-使用说明见[入门指南](docs/wiki/Home.md)。
+使用说明见[入门指南](docs/wiki/Home.md)。使用 [cmm 命令行](docs/CLI.md)可以查询城市数据、调整主题并导出图片、离线网页或 RMG 工程。
 
 macOS 构建及运行说明见 [macOS 查看器](dev/CSLModernMapRenderer.macOS/README.md)。
 
@@ -73,7 +73,7 @@ This project contains code generated with assistance from OpenAI Codex.
 2. Open the mod's settings and export the city data, or choose the export-and-open action.
 3. Open the exported file in the viewer, adjust the theme, layers and map extent, then choose an output format.
 
-See the [user guide](docs/wiki/Getting-Started.md) for everyday use.
+See the [user guide](docs/wiki/Getting-Started.md) for everyday use. The [cmm command line](docs/CLI.md) (Chinese) lets you query city data, edit themes and export images, offline maps or RMG projects.
 
 See [Build instructions](docs/构建说明.md) (Chinese) to compile the application. The Windows viewer supports x64 Windows 10 build 19041 or later.
 

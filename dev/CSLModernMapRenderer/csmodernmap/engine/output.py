@@ -1,5 +1,6 @@
 """输出面板设置及预览、制图、导出共用的作业快照。"""
 from copy import deepcopy
+from dataclasses import replace
 
 from ..export_region import clip_bounds
 from ..i18n import tr
@@ -164,8 +165,16 @@ class Output:
         output["rotation"] = self.backend.rotation if draft_rotation is None else draft_rotation
         return output
 
+    def capture_request(self, request, params, *, capability=None, request_id=None, prepare_satellite=True):
+        job, theme, layers = self.capture(request.context, request.format, {**params, "region": request.region},
+                                          capability=capability, prepare_satellite=prepare_satellite)
+        job.update(export_context=request.context.value, export_format=request.format,
+                   export_target=request.target, request_id=request_id)
+        return replace(request, layer_snapshot=layers, render_snapshot=job,
+                       theme_snapshot={"name": self.backend.theme_stem, "data": theme})
+
     def capture(self, context, output_format, params, *, preview=False, frozen_profile=None,
-                capability=None, draft_rotation=None):
+                capability=None, draft_rotation=None, prepare_satellite=True):
         if context == ContextMode.METRO:
             raise ValueError("请从 RMP 工程编辑器导出已编辑工程")
         backend = self.backend
@@ -199,7 +208,7 @@ class Output:
         job = backend.build_png_export_job(
             target, region, output,
             poi_profile=frozen_profile, poi_visibility_snapshot=visibility, poi_profile_target=poi_target,
-            full_city_default=region is None, include_satellite=stage == 100 and output_format != "HTML")
+            full_city_default=region is None, include_satellite=stage == 100 and prepare_satellite and output_format != "HTML")
         job.update(output_profile=output, poi_visibility_snapshot=visibility,
                    profile_target=target, poi_profile_target=poi_target)
         if output_format == "HTML":
