@@ -15,7 +15,7 @@ from .merge import MergeProfile, merge, strong_name_key
 from .model import POIJobParams, PoiCatalog
 from .identity import resolve_identities
 from .block_geometry import BlockGeometry
-from .facility import FacilityGroupCatalog, build_facility_groups
+from .facility import FacilityGroupCatalog, build_facility_groups, _building_display_name, _building_points
 
 
 FORMAL_SOURCES = frozenset({"building", "stop", "park"})
@@ -53,56 +53,6 @@ def _center(points: Iterable[Any], *, fallback: Any | None = None) -> Vec3:
         x, z = _point_xy(fallback)
         return Vec3(x, float(getattr(fallback, "y", 0.0)), z)
     return Vec3(0.0, 0.0, 0.0)
-
-
-def _building_points(building: Any) -> Sequence[Any]:
-    points = getattr(building, "points", None)
-    if points is not None:
-        return points
-    footprint = getattr(building, "footprint", None)
-    return getattr(footprint, "points", ()) if footprint is not None else ()
-
-
-def _building_fields(building: Any) -> tuple[str, str, str]:
-    icls = _value_text(getattr(building, "icls", ""))
-    service = _value_text(getattr(building, "service", ""))
-    sub_service = _value_text(getattr(building, "sub_service", ""))
-    if not any((icls, service, sub_service)):
-        icls = _value_text(getattr(building, "source_raw", ""))
-        if not icls:
-            service = _building_role_service(building)
-    return icls, service, sub_service
-
-
-def _building_name(building: Any) -> DisplayName:
-    custom = _value_text(getattr(building, "custom_name", ""))
-    if custom:
-        return DisplayName(custom, "custom")
-    display = getattr(building, "display_name", None)
-    text = _value_text(getattr(display, "text", display))
-    if not text:
-        return DisplayName()
-    source = _value_text(getattr(display, "source", "")) or _value_text(
-        getattr(building, "name_source", ""))
-    return DisplayName(text, source if source in {"custom", "game"} else "game")
-
-
-def _building_role_service(building: Any) -> str:
-    role = _kind_value(getattr(building, "role", ""))
-    return {
-        "healthcare": "healthcare",
-        "emergency": "emergency",
-        "education": "education",
-        "transit_station": "publictransport",
-        "airport": "airport",
-        "commercial": "commercial",
-        "industrial": "industrial",
-        "office": "office",
-        "residential": "residential",
-        "infrastructure": "infrastructure",
-        "park_service": "park",
-        "leisure": "leisure",
-    }.get(role, "")
 
 
 def _mapdata_node(mapdata: Any, node_id: int) -> Any | None:
@@ -320,7 +270,7 @@ def _collect_buildings(
                 and group.semantic_level is SemanticLevel.COMPOSITE_BUILDING
                 and building_id not in group.root_building_ids):
             continue
-        name = _building_name(building)
+        name = _building_display_name(building)
         if game == "cs1" and is_unresolved_building_name(name.text, name.source):
             continue
         native_id = _value_text(getattr(building, "category_id", ""))
