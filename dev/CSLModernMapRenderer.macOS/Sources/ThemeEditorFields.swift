@@ -101,8 +101,9 @@ import AppKit
         let name = title ?? NativePresentation.themeTitle(key, fields: fields)
         let control = FieldControl(name, schema: fieldSpec, value: value) { [weak self] value in
             guard let self = self, self.editable, !self.rebuilding else { return }
-            self.change(key, value)
-            if ["toggle", "choice", "enum"].contains(textValue(fieldSpec["kind"])) {
+            let discrete = ["toggle", "bool", "choice", "enum", "font"].contains(textValue(fieldSpec["kind"]))
+            self.change(key, value, immediate: self.isEmbedded && discrete)
+            if discrete {
                 self.refreshAvailability(); self.refreshBands()
             } else if value is [Any] {
                 DispatchQueue.main.async { [weak self] in guard let self = self, !self.closed else { return }; self.rebuild() }
@@ -214,7 +215,7 @@ import AppKit
             band.needsDisplay = true
         }
     }
-    func change(_ key: String, _ value: Any) {
+    func change(_ key: String, _ value: Any, immediate: Bool = false) {
         let path = key.components(separatedBy: ".")
         guard (try? jsonString(pathValue(data, path) ?? NSNull())) != (try? jsonString(value)) else { return }
         undoStack.append(data); redoStack.removeAll()
@@ -225,7 +226,7 @@ import AppKit
             let syncColor = !isEmbedded && ((field.view is NSColorWell && identifier == key) || identifier == key + ".hex")
             field.refresh(enabled: editable, synchronize: syncColor)
         }
-        schedulePreview()
+        schedulePreview(immediate: immediate)
     }
     @discardableResult func flushInputs() -> Bool {
         guard !flushing else { return true }

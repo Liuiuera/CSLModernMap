@@ -41,7 +41,7 @@ export type EmbeddedPayload = {
 export type ResourceProvider = {
   base: string;
   json(url: URL, trace?: PreviewPerformance, signal?: AbortSignal): Promise<any>;
-  image(url: string, trace?: PreviewPerformance): Promise<ImageBitmap>;
+  image(url: string, trace?: PreviewPerformance, signal?: AbortSignal): Promise<ImageBitmap>;
   imageUrlFor(url: string): string;
   fontUrl(url: string): string | undefined;
 };
@@ -58,8 +58,8 @@ export function httpProvider(base: string): ResourceProvider {
       const text = await trace.async(`resource.${key}.body`, () => response.text());
       return trace.sync(`resource.${key}.parse`, () => JSON.parse(text));
     },
-    async image(url, trace) {
-      const response = await fetch(resolve(url));
+    async image(url, trace, signal) {
+      const response = await fetch(resolve(url), {signal});
       if (!response.ok) throw new Error(`image HTTP ${response.status}`);
       if (!trace?.enabled) return createImageBitmap(await response.blob());
       const key = url.split('?')[0];

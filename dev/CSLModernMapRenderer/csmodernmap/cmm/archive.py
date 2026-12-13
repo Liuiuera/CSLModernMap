@@ -38,6 +38,7 @@ def read_archive(path, *, on_warning=None):
                         if not isinstance(data, dict):
                             raise ValueError("Expected an edits object")
                     entries[entry.filename] = data
+                    del data
                 except (ValueError, zipfile.BadZipFile, zlib.error, EOFError, RecursionError) as error:
                     if on_warning is None or entry.filename == "city.json":
                         raise
@@ -50,9 +51,10 @@ def read_archive(path, *, on_warning=None):
         raise ValueError("Invalid CMM archive") from error
     if "city.json" not in entries:
         raise ValueError("CMM archive is missing city.json")
-    text = entries["city.json"].decode("utf-8-sig")
+    text = entries.pop("city.json").decode("utf-8-sig")
     with perf_span(None, "load.json_parse"):
         raw = json.loads(text)
+    del text
     if not isinstance(raw, dict) or raw.get("schema_version") not in CMM_ARCHIVE_VERSIONS:
         raise ValueError("CMM ZIP requires schema_version " + " or ".join(CMM_ARCHIVE_VERSIONS))
     try:
@@ -133,6 +135,7 @@ def write_archive(document, path):
     try:
         with zipfile.ZipFile(temp, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=6) as archive:
             archive.writestr("city.json", json.dumps(raw, ensure_ascii=False, separators=(",", ":")))
+            del raw  # 处理卫星图和编辑数据前释放导出字典。
             if document._satellite_png is not None:
                 archive.writestr("satellite.png", document._satellite_png, compress_type=zipfile.ZIP_STORED)
             for name, data in document._satellite_layers.items():

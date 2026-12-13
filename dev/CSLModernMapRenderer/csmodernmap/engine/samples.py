@@ -98,7 +98,6 @@ class Samples:
         self.epoch = epoch
         self.event = event
         self.lock = threading.Lock()
-        self.thumbnail_thread = None
         self._active = set()
         self._previews = {}
         self._thumbnails = {}
@@ -172,8 +171,6 @@ class Samples:
         if kind in self._active:
             return
         thread = threading.Thread(target=self._run, args=(kind, pending), name=kind, daemon=True)
-        if kind == "themeThumbnail":
-            self.thumbnail_thread = thread
         self._active.add(kind)
         thread.start()
 

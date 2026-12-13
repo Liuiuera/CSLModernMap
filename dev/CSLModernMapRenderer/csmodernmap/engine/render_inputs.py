@@ -51,7 +51,10 @@ def get_output_profile(self, target: str) -> dict:
 
 
 def set_output_profile(self, target: str, profile) -> dict:
-    updated = update_output_profile(self.get_output_profile(target), profile, target)
+    previous = self.get_output_profile(target)
+    updated = update_output_profile(previous, profile, target)
+    if updated == previous and updated["rotation"] == self.rotation:
+        return updated
     self._settings["values"][OUTPUT_PROFILE_SETTING_KEY][target] = updated
     if updated["rotation"] != self.rotation:
         self._apply_rotation(updated["rotation"])
@@ -59,12 +62,17 @@ def set_output_profile(self, target: str, profile) -> dict:
     return updated.copy()
 
 
+def _set_output_value(backend, name, value, persist):
+    if getattr(backend, name) != value:
+        setattr(backend, name, value)
+        if persist:
+            backend._schedule_settings_save()
+
+
 def set_size(self, value, persist: bool = True) -> None:
     pixels = resolution_to_pixels(str(value))
     if pixels:
-        self.size = pixels
-        if persist:
-            self._schedule_settings_save()
+        _set_output_value(self, "size", pixels, persist)
 
 
 def set_rotation(self, value, persist: bool = True) -> None:
@@ -73,6 +81,8 @@ def set_rotation(self, value, persist: bool = True) -> None:
     except (TypeError, ValueError) as exc:
         if persist:
             raise ValueError("rotation must be 0/90/180/270") from exc
+        return
+    if rotation == self.rotation:
         return
     self._apply_rotation(rotation)
     if persist:
@@ -99,18 +109,14 @@ def set_range_n(self, value, persist: bool = True) -> None:
         raise ValueError(tr("gui.error.range_n_number")) from exc
     if not selection.RANGE_N_MIN <= n <= selection.RANGE_N_MAX:
         raise ValueError(tr("gui.error.range_n_range", min=selection.RANGE_N_MIN, max=selection.RANGE_N_MAX))
-    self.range_n = n
-    if persist:
-        self._schedule_settings_save()
+    _set_output_value(self, "range_n", n, persist)
 
 
 def set_range_anchor(self, value, persist: bool = True) -> None:
     anchor = str(value or "").strip().casefold()
     if anchor not in selection.RANGE_ANCHORS:
         raise ValueError(f"unknown range anchor: {value!r}")
-    self.range_anchor = anchor
-    if persist:
-        self._schedule_settings_save()
+    _set_output_value(self, "range_anchor", anchor, persist)
 
 
 def world_rect(self) -> tuple[float, float, float, float]:
@@ -143,6 +149,8 @@ def tile_range_selection(self) -> dict | None:
 def set_tile_range(self, tiles: int, anchor: str, persist: bool = True, *, bounds=None) -> None:
     grid = self.range_tile_grid()
     record = selection.tile_record(grid, self.world_rect(), tiles, anchor, bounds)
+    if self.tile_ranges.get(grid.game) == record:
+        return
     self.tile_ranges[grid.game] = record
     if persist:
         self._schedule_settings_save()

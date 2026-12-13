@@ -49,6 +49,9 @@ internal static class Program
             var blocks = new ushort[count];
             var water = new WaterSimulation.Cell[count];
             heights[side] = 128;
+            heights[8191] = 64;
+            heights[8192] = 192;
+            water[8192].m_height = 32;
             heights[count - 1] = 192;
             blocks[count - 1] = 256;
             water[count - 1].m_height = 128;
@@ -58,6 +61,16 @@ internal static class Program
             Require(BitConverter.ToSingle(snapshot.TerrainWater, (count - 1) * 4) == 3, "Last water retained");
             JObject mapped = CmmMapper.Map(snapshot);
             Require((int)mapped["terrain"]["height"]["rows"] == side, "Mapped grid retained");
+            Require(BitConverter.ToSingle(snapshot.TerrainHeight, 8191 * 4) == 1 &&
+                BitConverter.ToSingle(snapshot.TerrainHeight, 8192 * 4) == 3 &&
+                BitConverter.ToSingle(snapshot.TerrainWater, 8192 * 4) == 0.5f, "Terrain block boundary");
+            using (var input = new MemoryStream(Convert.FromBase64String((string)mapped["terrain"]["height"]["data"])))
+            using (var zlib = new ZLibStream(input, CompressionMode.Decompress))
+            using (var restored = new MemoryStream())
+            {
+                zlib.CopyTo(restored);
+                Require(restored.ToArray().AsSpan().SequenceEqual(snapshot.TerrainHeight), "Terrain bytes preserved");
+            }
             Require((int)mapped["extensions"]["map_tile_grid"]["columns"] == (patches == 81 ? 9 : 10), "Known extent retained");
             Require(snapshot.Problems.Count == 0, "Valid grid has no recovery warning");
         }
@@ -80,6 +93,13 @@ internal static class Program
                 Points = new List<XMLVector3> { P(10900, 9700), P(11100, 9700), P(11100, 9900), P(10900, 9900) } });
             JObject document = CmmMapper.Map(snapshot);
             Require(((JArray)document["networks"]).Count == 2 && ((JArray)document["buildings"]).Count == 1, "City objects survive");
+            snapshot.Networks[7].Footprint = new List<XMLVector3> { P(9500, 9300), P(9500, 9303), P(9510, 9303) };
+            snapshot.Networks[7].TrackGeometry["TRAM"] = new List<XMLVector3> { P(9501, 9300), P(11001, 9500) };
+            JObject withSurface = CmmMapper.Map(snapshot);
+            Require((int)withSurface["metadata"]["counters"]["footprints"] == 1, "Only the road has a footprint");
+            Require(withSurface["networks"][1]["footprint"] == null && (int)withSurface["networks"][1]["geometry"][0][0] == 9501,
+                "Derived track uses its own geometry");
+            Require((string)document["buildings"][0]["role"] == "EDUCATION", "Building role preserved");
             Require(document["terrain"] == null && document["sea_level"] == null, "No invented terrain");
             Require(document["extensions"]["map_tile_grid"]["columns"] == null, "No invented tile count");
             Require((string)document["extensions"]["map_tile_grid"]["source"] == "unavailable", "Unknown extent is explicit");

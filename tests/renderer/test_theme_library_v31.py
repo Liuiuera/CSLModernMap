@@ -313,3 +313,17 @@ def test_keep_preset_appearance_is_remembered_and_stale_preview_is_rejected(tmp_
         assert backend.current_style_data()['water']['color'] == '#123456'
         assert backend.pending_preset_update() is None
         assert backend.pending_preset_update(include_handled=True)
+
+
+def test_legacy_transit_size_plan_keeps_source_and_records_target(tmp_path):
+    from csmodernmap._paths import resource_dir
+    from csmodernmap.theme_size_update import digest, include_view_sizes, plan_update
+
+    calibration = json.loads((resource_dir("resources") / "theme-sizing-calibration.json").read_text())
+    with backend_at(tmp_path) as backend:
+        source = backend.current_style_data()
+    plan = plan_update(source, calibration, source_id="modern")
+    result = include_view_sizes(plan, source, calibration, {"stations.size": 13})
+    assert plan == {"status": "current", "theme": source}
+    assert result["theme"]["transports"]["station"]["diameter"] == 13
+    assert result["record"]["targetDigest"] == digest(result["theme"])

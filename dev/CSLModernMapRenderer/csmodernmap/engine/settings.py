@@ -70,8 +70,10 @@ def switch_settings_dir_for_city(backend, path, support_dir):
                            backend._macos_shared_settings, support_dir)
     if target == backend._settings_dir:
         return
-    if backend._pending_save.token is not None:
-        backend.save_settings_now()
+    backend.flush_settings()
+    # 即使旧目录不可写，也不能让新城市沿用上一份城市的配置。
+    backend._pending_save.dirty = False
+    backend.artwork_preferences_warning = ""
     backend._settings_dir = target
     backend.poi_mapping_override = poi_mapping_override_path(target)
     backend._output_dir = str(target)
@@ -106,6 +108,8 @@ def recents(values):
 
 
 def record_recent(backend, path: str) -> None:
+    if backend._recent_files and backend._recent_files[0] == path:
+        return
     recent = [path, *(item for item in backend._recent_files if item != path)]
     backend._recent_files = recent[:RECENT_MAX]
     backend._schedule_settings_save()
@@ -139,6 +143,7 @@ def _migrate_terrain(backend):
     if state != original:
         data = backend._style_data_mut()
         data["terrain"] = resolve_terrain_config(data.get("terrain", {}), state)
+        backend._pending_save.dirty = True
 
 
 def decode(values):
@@ -223,6 +228,7 @@ def _load_layers(backend):
     if backend.split_map_symbols and not layers["label"]:
         # 旧标签开关还隐藏了图标，迁移后用各独立开关保持同样的显示效果。
         layers["label"] = True
+        backend._pending_save.dirty = True
         if "map_symbol_visibility" not in values:
             backend.road_names = backend.district_names = False
             values["map_symbol_visibility"] = {"poi_text": False, "poi": False}
@@ -256,6 +262,8 @@ def _read_preferences(backend):
 def load_persisted_state(backend) -> None:
     _read_preferences(backend)
     backend._load_poi_settings()
+    if backend._profiles.recovered:
+        backend._pending_save.dirty = True
     backend._recent_files = recents(backend._settings["values"])
     theme = backend._setting("style_var", "modern").split("·", 1)[0].strip()
     backend.set_theme(theme, persist=False)
@@ -300,23 +308,35 @@ def schedule_settings_save(backend) -> None:
     backend._pending_save.schedule(backend.save_settings_now)
 
 
+def flush_settings(backend) -> None:
+    if backend._pending_save.dirty or backend.artwork_preferences_warning:
+        backend.save_settings_now()
+
+
 def save_settings_now(backend) -> None:
     backend._pending_save.cancel()
     if backend._theme_migration_aborted:
         return
+    # 定时器结束不代表已落盘，失败后仍需在关闭或切换目录时重试。
+    backend._pending_save.dirty = True
     values = backend._collect_settings_values()
     try:
         saved = backend._write_settings(values)
     except OSError:
         return
     if saved:
+        backend._pending_save.committed()
         backend._settings["values"] = values
         backend.artwork_preferences_warning = ""
 
 
 def set_setting(backend, name: str, value) -> None:
-    backend._settings["values"] = {**(backend._settings.get("values") or {}), str(name): value}
-    backend.save_settings_now()
+    values = backend._settings["values"]
+    name = str(name)
+    if name in values and type(values[name]) is type(value) and values[name] == value:
+        return
+    backend._settings["values"] = {**values, name: value}
+    backend._schedule_settings_save()
 
 
 def set_language(backend, language, application_dir, load, save):
@@ -335,10 +355,16 @@ class PendingSave:
     def __init__(self, scheduler):
         self.scheduler = scheduler
         self.token = None
+        self.dirty = False
 
     def schedule(self, save):
         self.cancel()
+        self.dirty = True
         self.token = self.scheduler.call_later(800, save)
+
+    def committed(self):
+        self.cancel()
+        self.dirty = False
 
     def cancel(self):
         if self.token is not None:

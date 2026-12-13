@@ -141,7 +141,6 @@ def clip_export_payload(result, bounds, originals, image_source):
     manifest["world"] = {**manifest.get("world", {}), "bounds": region, "geoBounds": geo}
     manifest["initialRegion"] = region
     manifest["exportRegion"] = region
-    result.update(manifest)
     navigation = result["embedded"]["sources"].get("navigation.json")
     if navigation is not None:
         from .services.navigation import clip_navigation
@@ -159,5 +158,5 @@ def clip_export_payload(result, bounds, originals, image_source):
                 manifest["navigationRouteOmitted"] = "incomplete-navigation" if missing_edges else "outside-export-region"
             else:
                 manifest["navigationRoute"] = selected_route
-        result.update(manifest)
+    result.update(manifest)
     return result

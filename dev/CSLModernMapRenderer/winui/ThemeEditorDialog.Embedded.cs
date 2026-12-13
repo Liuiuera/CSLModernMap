@@ -28,9 +28,7 @@ internal sealed partial class ThemeEditorDialog
 
     public FrameworkElement NavigationContent => _navigationArea;
     public FrameworkElement PropertiesContent => IsEmbedded ? _embeddedProperties : _fieldsPanel;
-    public ComboBox ThemeSelector => _themeChoice;
     public string SelectedThemeId => _isNew ? "user_draft" : _theme;
-    internal string WorkingThemeId => _theme;
     public IEnumerable<(string Id, string Name, string? Preview)> ThemeGalleryChoices
     {
         get
@@ -72,7 +70,7 @@ internal sealed partial class ThemeEditorDialog
         {
             var metadata = JsonNode.Parse(_metadata.GetRawText())!.AsObject();
             metadata["data"] = _working.DeepClone();
-            metadata["savedData"] = JsonNode.Parse(_saved);
+            metadata["savedData"] = _saved.DeepClone();
             metadata["theme"] = _theme; metadata["baseTheme"] = _baseTheme;
             metadata["isNew"] = _isNew; metadata["isBuiltin"] = _isBuiltin;
             metadata["documentEpoch"] = _documentEpoch; metadata["settingsRevision"] = _settingsRevision;
@@ -218,7 +216,7 @@ internal sealed partial class ThemeEditorDialog
 
     private void UpdateNavigationDirtyMarks()
     {
-        var saved = JsonNode.Parse(_saved)!.AsObject();
+        var saved = _saved;
         foreach (var (key, item) in _navItems)
         {
             var parts = key.Split('.');

@@ -1,16 +1,7 @@
 import AppKit
 
-@MainActor final class RegionSelector: NSObject, NSSearchFieldDelegate {
-    struct Choice {
-        let id: Int
-        let name: String
-        let category: String
-        let available: Bool
-    }
+@MainActor class SelectionPanel: NSObject {
     let window: EditorWindow
-    let choices: [Choice]
-    private(set) var selected: Set<Int>
-    private let originalSelection: Set<Int>
     let search = NSSearchField()
     let category = NSPopUpButton(frame: .zero, pullsDown: false)
     let state = NSPopUpButton(frame: .zero, pullsDown: false)
@@ -18,17 +9,67 @@ import AppKit
     let results = FormView()
     let summary = NSTextField(wrappingLabelWithString: "")
     let notice = NSTextField(wrappingLabelWithString: "")
-    private let selectResults = ActionButton("选择筛选结果") {}
-    private let clearResults = ActionButton("取消选择筛选结果") {}
-    private let commitButton = ActionButton("应用") {}
+    let selectResults = ActionButton("选择筛选结果") {}
+    let clearResults = ActionButton("取消选择筛选结果") {}
+    let commitButton = ActionButton("应用") {}
     private let cancelButton = ActionButton("取消") {}
+    var unavailableReason: (() -> String?)?
+
+    init(window: EditorWindow) {
+        self.window = window
+        super.init()
+        state.addItems(withTitles: ["全部", "已选", "未选"].map(localized))
+        cancelButton.perform = { [weak self] in self?.cancel() }
+        cancelButton.keyEquivalent = "\u{1b}"
+    }
+
+    func layout(filterAction: Selector, bulk: [NSView]) {
+        let filters = row([category, state, sort], gap: 8)
+        for popup in [category, state, sort] {
+            popup.target = self
+            popup.action = filterAction
+            popup.widthAnchor.constraint(equalTo: filters.widthAnchor, multiplier: 1 / 3, constant: -16 / 3).isActive = true
+        }
+        summary.font = .systemFont(ofSize: 12); summary.textColor = .secondaryLabelColor
+        notice.font = .systemFont(ofSize: 11); notice.textColor = .secondaryLabelColor
+        let controls = column([search, filters] + bulk + [summary, notice], gap: 8)
+        for view in [search, filters, summary, notice] {
+            view.widthAnchor.constraint(equalTo: controls.widthAnchor).isActive = true
+        }
+        let actions = row([commitButton, cancelButton])
+        let layout = column([controls, results, actions], gap: 12)
+        pin(layout, in: window.surface, inset: 18)
+        for view in [controls, results, actions] { view.widthAnchor.constraint(equalTo: layout.widthAnchor).isActive = true }
+        results.setContentHuggingPriority(.defaultLow, for: .vertical)
+    }
+
+    func cancel() {
+        guard !window.saving else { return }
+        window.dirty = false
+        window.close()
+    }
+
+    func updateFilters() {
+        cancelButton.isEnabled = !window.saving
+        for control in [search, category, state, sort] as [NSControl] { control.isEnabled = !window.saving }
+    }
+}
+
+@MainActor final class RegionSelector: SelectionPanel, NSSearchFieldDelegate {
+    struct Choice {
+        let id: Int
+        let name: String
+        let category: String
+        let available: Bool
+    }
+    let choices: [Choice]
+    private(set) var selected: Set<Int>
+    private let originalSelection: Set<Int>
     private(set) var visible: [Choice] = []
     private let categories: [String]
-    var unavailableReason: (() -> String?)?
     var apply: ((RegionSelector) -> Void)?
 
     init(title: String, items: [JSON], selected: Set<Int>) {
-        window = EditorWindow(title, width: 580, height: 650)
         choices = items.map { item in
             Choice(id: item["id"] as! Int, name: textValue(item["name"]),
                    category: textValue(item["type"]).isEmpty ? localized(title) : textValue(item["type"]),
@@ -38,39 +79,20 @@ import AppKit
         self.selected = knownSelection
         originalSelection = knownSelection
         categories = Set(choices.map(\.category)).sorted { $0.localizedStandardCompare($1) == .orderedAscending }
-        super.init()
+        super.init(window: EditorWindow(title, width: 580, height: 650))
         window.minSize.height = 450
         search.placeholderString = localized("搜索名称或编号")
         search.delegate = self; search.sendsSearchStringImmediately = true
         category.addItem(withTitle: localized("全部类别"))
         // Keep categories distinct from the prompt.
         for title in categories { category.menu?.addItem(NSMenuItem(title: title, action: nil, keyEquivalent: "")) }
-        state.addItems(withTitles: ["全部", "已选", "未选"].map(localized))
         sort.addItems(withTitles: ["名称升序", "名称降序", "编号升序", "编号降序"].map(localized))
-        for popup in [category, state, sort] { popup.target = self; popup.action = #selector(filtersChanged) }
-        let filters = row([category, state, sort], gap: 8)
-        for popup in [category, state, sort] {
-            popup.widthAnchor.constraint(equalTo: filters.widthAnchor, multiplier: 1 / 3, constant: -16 / 3).isActive = true
-        }
         selectResults.perform = { [weak self] in self?.selectVisible(true) }
         clearResults.perform = { [weak self] in self?.selectVisible(false) }
         selectResults.toolTip = localized("只选择筛选结果中的可用区域。")
         clearResults.toolTip = localized("只取消选择筛选结果中的可用区域。")
-        let bulk = row([selectResults, clearResults], gap: 8)
-        summary.font = .systemFont(ofSize: 12); summary.textColor = .secondaryLabelColor
-        notice.font = .systemFont(ofSize: 11); notice.textColor = .secondaryLabelColor
-        let controls = column([search, filters, bulk, summary, notice], gap: 8)
-        for view in [search, filters, summary, notice] {
-            view.widthAnchor.constraint(equalTo: controls.widthAnchor).isActive = true
-        }
         commitButton.perform = { [weak self] in self?.commit() }
-        cancelButton.perform = { [weak self] in self?.cancel() }
-        cancelButton.keyEquivalent = "\u{1b}"
-        let actions = row([commitButton, cancelButton])
-        let layout = column([controls, results, actions], gap: 12)
-        let host = window.surface; pin(layout, in: host, inset: 18)
-        for view in [controls, results, actions] { view.widthAnchor.constraint(equalTo: layout.widthAnchor).isActive = true }
-        results.setContentHuggingPriority(.defaultLow, for: .vertical)
+        layout(filterAction: #selector(filtersChanged), bulk: [row([selectResults, clearResults], gap: 8)])
         results.stack.edgeInsets = NSEdgeInsets(top: 12, left: 18, bottom: 12, right: 18)
         rebuild()
     }
@@ -83,11 +105,6 @@ import AppKit
         if enabled { selected.formUnion(ids) } else { selected.subtract(ids) }
         window.dirty = selected != originalSelection
         rebuild(resetScroll: false)
-    }
-    func cancel() {
-        guard !window.saving else { return }
-        window.dirty = false
-        window.close()
     }
     func commit() {
         guard !window.saving, !choices.isEmpty, unavailableReason?() == nil, let apply = apply else { return }
@@ -102,8 +119,7 @@ import AppKit
         commitButton.isEnabled = editable && !choices.isEmpty
         selectResults.isEnabled = editable && visible.contains { $0.available && !selected.contains($0.id) }
         clearResults.isEnabled = editable && visible.contains { $0.available && selected.contains($0.id) }
-        cancelButton.isEnabled = !window.saving
-        for control in [search, category, state, sort] as [NSControl] { control.isEnabled = !window.saving }
+        updateFilters()
         for (field, choice) in zip(results.fields, visible) {
             (field.view as? NSControl)?.isEnabled = editable && choice.available
         }

@@ -99,9 +99,6 @@ internal static class UserData
         WriteJson(Path.Combine(directory, "preview-quality.json"), settings);
     }
 
-    internal static void WriteAutoPreview(string directory, bool enabled) =>
-        WriteJson(Path.Combine(directory, "preview-startup.json"), new { autoPreview = enabled });
-
     internal static bool ReadMapInteractionGuideSeen(string directory) =>
         Field(ReadObject(Path.Combine(directory, "preview-ui.json")), "mapInteractionGuideSeen", false);
 

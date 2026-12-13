@@ -116,13 +116,8 @@ extension InterfaceController {
                     try await self.refreshMapPreview()
                 }
             }
-            selector.window.retained.append(selector)
-            selector.window.onClose = { [weak self, weak selector] in
-                guard let selector = selector else { return }
-                self?.panels.removeAll { $0 === selector.window }
-                selector.window.retained.removeAll()
-            }
-            panels.append(selector.window); selector.show()
+            registerPanel(selector.window, retaining: selector)
+            selector.show()
         }
     }
 }

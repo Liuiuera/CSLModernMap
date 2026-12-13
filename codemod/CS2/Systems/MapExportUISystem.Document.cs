@@ -29,10 +29,10 @@ namespace CSLModernMap.Systems
             if (satelliteWarning != null)
                 optionalIssues.Warn("SATELLITE_CAPTURE_FAILED", satelliteWarning);
 
-            var nodeJson = new StringBuilder(2 * 1024 * 1024);
-            var networkJson = new StringBuilder(12 * 1024 * 1024);
-            var buildingJson = new StringBuilder(12 * 1024 * 1024);
-            var areaJson = new StringBuilder(1024 * 1024);
+            var nodeJson = new StringBuilder(32 * 1024);
+            var networkJson = new StringBuilder(32 * 1024);
+            var buildingJson = new StringBuilder(32 * 1024);
+            var areaJson = new StringBuilder(32 * 1024);
             var nodeCount = AppendNodes(nodeJson, exportedNodes);
             var networkCount = AppendNetworks(
                 networkJson, exportedNodes, exportedNetworks, derived, traffic, optionalIssues, out var networkGrowth);
@@ -134,27 +134,21 @@ namespace CSLModernMap.Systems
                     .Append(CmmJson.FormatFloat(bounds.w)).Append("], \"output_size\": ")
                     .Append(SatelliteCapture.ImageSize.ToString(CultureInfo.InvariantCulture)).AppendLine("},");
             }
-            json.AppendLine("  \"nodes\": [");
-            AppendSection(nodeJson.ToString());
-            json.AppendLine("  ],");
-            json.AppendLine("  \"networks\": [");
-            AppendSection(networkJson.ToString());
-            json.AppendLine("  ],");
-            json.AppendLine("  \"buildings\": [");
-            AppendSection(buildingJson.ToString());
-            json.AppendLine("  ],");
-            json.AppendLine("  \"districts\": [");
-            AppendSection(areaJson.ToString());
-            json.AppendLine("  ],");
-            json.AppendLine("  \"stops\": [");
-            AppendSection(transit.StopsJson);
-            json.AppendLine("  ],");
-            json.AppendLine("  \"transit_lines\": [");
-            AppendSection(transit.LinesJson);
-            json.AppendLine("  ],");
-            json.AppendLine("  \"routes\": [");
-            AppendSection(transit.RoutesJson);
-            json.AppendLine("  ],");
+
+            void AppendArray(string key, string items)
+            {
+                json.Append("  \"").Append(key).AppendLine("\": [");
+                AppendSection(items);
+                json.AppendLine("  ],");
+            }
+
+            AppendArray("nodes", nodeJson.ToString());
+            AppendArray("networks", networkJson.ToString());
+            AppendArray("buildings", buildingJson.ToString());
+            AppendArray("districts", areaJson.ToString());
+            AppendArray("stops", transit.StopsJson);
+            AppendArray("transit_lines", transit.LinesJson);
+            AppendArray("routes", transit.RoutesJson);
             json.AppendLine("  \"derived\": {");
             json.AppendLine("    \"facility_groups\": [");
             AppendSection(areas.FacilityGroupsJson.ToString());
@@ -165,25 +159,33 @@ namespace CSLModernMap.Systems
             json.Append("  \"traffic\": ");
             AppendSection(traffic.SnapshotJson());
             json.AppendLine(",");
-            json.Append("  \"issues\": ").Append(CombineIssueArrays(
-                CombineIssueArrays(CombineIssueArrays(terrain.Issues, transit.Issues), areas.Issues),
-                optionalIssues.ToJson()));
-            json.AppendLine(",");
+            json.Append("  \"issues\": [");
+            bool hasIssues = false;
+            foreach (var issues in new[] { terrain.Issues, transit.Issues, areas.Issues, optionalIssues.ToJson() })
+            {
+                if (string.IsNullOrEmpty(issues) || issues == "[]") continue;
+                if (hasIssues) json.Append(", ");
+                json.Append(issues, 1, issues.Length - 2);
+                hasIssues = true;
+            }
+            json.AppendLine("],");
             json.Append("  \"extensions\": {\"map_tile_grid\": ").Append(mapTileGrid);
             json.Append(", \"cs2\": {\"game_version\": ");
             CmmJson.AppendString(json, Application.version);
             json.Append(", \"world\": ");
             CmmJson.AppendString(json, World.Name);
-            json.Append(", \"traffic_snapshot\": ").Append(traffic.MetadataJson());
+            json.Append(", \"traffic_snapshot\": ");
+            AppendSection(traffic.MetadataJson());
             json.Append(", \"cargo_routes\": ")
                 .Append(transit.CargoRouteCount.ToString(CultureInfo.InvariantCulture));
-            json.Append(", \"network_modes\": ")
-                .Append(derived.BuildNetworkModesJson());
-            json.Append(", \"derived_networks\": ")
-                .Append(derived.BuildDerivedNetworksJson());
+            json.Append(", \"network_modes\": ");
+            AppendSection(derived.BuildNetworkModesJson());
+            json.Append(", \"derived_networks\": ");
+            AppendSection(derived.BuildDerivedNetworksJson());
             if (!string.IsNullOrEmpty(transit.LinePrefabsJson))
             {
-                json.Append(", \"transit_line_prefabs\": ").Append(transit.LinePrefabsJson);
+                json.Append(", \"transit_line_prefabs\": ");
+                AppendSection(transit.LinePrefabsJson);
             }
 
             json.AppendLine("}}");

@@ -46,7 +46,7 @@ public sealed partial class MainWindow
                 metro ? UiLanguage.Text("MainWindow_Selectors_ShowTransitLinesAsync_DD96AB6C0D") : UiLanguage.Text("MainWindow_Selectors_ShowTransitLinesAsync_2418A38642"), metro ? 1 : 0);
             if (await dialog.ShowAsync() != ContentDialogResult.Primary || !Current()) return;
             var ids = selector.SelectedIds.Select(id => long.Parse(id, CultureInfo.InvariantCulture)).ToArray();
-            await QueueContextWriteAsync("line_ids", ids.Length == choices.Length ? null : ids);
+            await QueueContextWriteAsync("line_ids", ids.Length == choices.Length ? null : ids, immediate: true);
             await FlushContextWritesAsync();
         }
         finally { _selectorOpen = false; }

@@ -33,11 +33,16 @@ resources = app / 'Contents/Resources'
 engine = resources / 'engine'
 engine.mkdir(exist_ok=True)
 
-def copy_tree(src, dest):
+def copy_tree(src, dest, *, skip_root=None):
     if dest.exists():
         shutil.rmtree(dest)
-    shutil.copytree(src, dest, symlinks=True,
-                    ignore=shutil.ignore_patterns('__pycache__', '*.pyc', '.DS_Store'))
+    ignored = shutil.ignore_patterns('__pycache__', '*.pyc', '.DS_Store')
+    def ignore(directory, names):
+        result = ignored(directory, names)
+        if skip_root and Path(directory) == src:
+            result.add(skip_root)
+        return result
+    shutil.copytree(src, dest, symlinks=True, ignore=ignore)
 
 def copy_pyside_runtime(src, dest):
     # The shared engine needs geometry only. Keep the complete linked
@@ -82,7 +87,7 @@ renderer = engine / 'project/dev/CSLModernMapRenderer'
 renderer.mkdir(parents=True, exist_ok=True)
 for name in ('csmodernmap', 'styles', 'resources'):
     copy_tree(repo / 'dev/CSLModernMapRenderer' / name, renderer / name)
-copy_tree(repo / 'dev/CSLModernMapRenderer/viewer/dist', renderer / 'viewer/dist')
+copy_tree(repo / 'dev/CSLModernMapRenderer/viewer/dist', renderer / 'viewer/dist', skip_root='rmp')
 copy_tree(repo / 'dev/third_party/rmp/dist-embed', renderer / 'viewer/dist/rmp')
 copy_tree(repo / 'assets/cn_icons', engine / 'project/assets/cn_icons')
 shutil.copy2(repo / 'dev/CSLModernMapRenderer/main.py', renderer / 'main.py')

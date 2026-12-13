@@ -236,11 +236,11 @@ import AppKit
         editor.rebuild()
     }
 
-    func updateTheme() async throws {
+    func updateTheme(debounce: Bool = true) async throws {
         let encoded = try jsonString(editor.data)
         guard encoded != displayedTheme else { return }
         displayedTheme = encoded
-        do { try await request("previewCityArtworkTheme", ["data": editor.data, "theme": editor.draft["theme"] ?? "", "debounce": true]) }
+        do { try await request("previewCityArtworkTheme", ["data": editor.data, "theme": editor.draft["theme"] ?? "", "debounce": debounce]) }
         catch { if displayedTheme == encoded { displayedTheme = "" }; throw error }
     }
 
@@ -499,21 +499,32 @@ import AppKit
     }
 }
 
+enum MapWorkflow: String, CaseIterable {
+    case export, theme
+
+    static let preferenceKey = "mapWorkflowChoices"
+
+    func savedChoice(canUseDraft: Bool) -> Bool? {
+        guard let saved = UserDefaults.standard.dictionary(forKey: Self.preferenceKey)?[rawValue] as? Bool,
+              !saved || canUseDraft else { return nil }
+        return saved
+    }
+}
+
 extension InterfaceController {
-    func chooseDraftWorkflow(_ workflow: String, direct: @escaping @MainActor () -> Void) {
+    func chooseDraftWorkflow(_ workflow: MapWorkflow, direct: @escaping @MainActor () -> Void) {
         guard !draftSettingsOpen, !draftWorkflowOpen, window.attachedSheet == nil else { return }
         let generation = epoch, mode = context
-        let canUseDraft = commandEnabled("创建地图草稿")
         draftWorkflowOpen = true
         run { [self] in
             defer { draftWorkflowOpen = false; updateCommands() }
-            var choices = UserDefaults.standard.dictionary(forKey: "mapWorkflowChoices") ?? [:]
             guard epoch == generation, context == mode, cityDraft == nil else { return }
+            let canUseDraft = commandEnabled("创建地图草稿")
             let useDraft: Bool
-            if let saved = choices[workflow] as? Bool, !saved || canUseDraft {
+            if let saved = workflow.savedChoice(canUseDraft: canUseDraft) {
                 useDraft = saved
             } else {
-                let exporting = workflow == "export"
+                let exporting = workflow == .export
                 let alert = NSAlert()
                 alert.messageText = localized(exporting ? "选择导出方式" : "选择主题编辑器")
                 alert.addButton(withTitle: localized(exporting ? "直接导出" : "交互式主题编辑器"))
@@ -530,8 +541,9 @@ extension InterfaceController {
                 useDraft = exporting ? choice == .alertSecondButtonReturn : choice == .alertFirstButtonReturn
                 guard !useDraft || commandEnabled("创建地图草稿") else { return }
                 if remember.state == .on {
-                    choices[workflow] = useDraft
-                    UserDefaults.standard.set(choices, forKey: "mapWorkflowChoices")
+                    var choices = UserDefaults.standard.dictionary(forKey: MapWorkflow.preferenceKey) ?? [:]
+                    choices[workflow.rawValue] = useDraft
+                    UserDefaults.standard.set(choices, forKey: MapWorkflow.preferenceKey)
                 }
             }
             guard epoch == generation, context == mode else { return }

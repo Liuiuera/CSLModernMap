@@ -17,7 +17,7 @@ from ..poi_profiles import (
 
 
 def mapping_saved(backend):
-    """编辑器保存后使映射和当前城市缓存全部失效。"""
+    """映射变化不影响原生几何、路况、城市增长和卫星文件。"""
     from ..services.poi.catalog import clear_catalog_cache
     from ..services.poi.mapping_registry import clear_cache as clear_mapping_cache
 
@@ -25,7 +25,10 @@ def mapping_saved(backend):
     clear_cache()
     clear_catalog_cache()
     if backend.session is not None:
-        backend.session.service_cache.invalidate()
+        backend.session.service_cache.invalidate_except({
+            "road_scene", "road_order", "traffic_snapshot", "city_growth",
+            "satellite.export",
+        })
     if backend.source_file and not backend._busy:
         backend.quick_preview()
 
@@ -101,9 +104,10 @@ def set_poi_visibility_snapshot(backend, raw):
 
 
 def commit_poi_visibility(backend, snapshot):
-    backend._settings["values"]["poi_visibility"] = snapshot
     backend.layer_visibility["poi"] = any(snapshot["icons"].values())
-    backend._schedule_settings_save()
+    if backend._settings["values"]["poi_visibility"] != snapshot:
+        backend._settings["values"]["poi_visibility"] = snapshot
+        backend._schedule_settings_save()
 
 
 def set_poi_category_enabled(backend, category, enabled):
@@ -116,8 +120,9 @@ def set_poi_category_enabled(backend, category, enabled):
 
 
 def set_decorative_poi_visibility(backend, enabled):
-    backend.show_decorative_pois = enabled
-    backend._schedule_settings_save()
+    if backend.show_decorative_pois != enabled:
+        backend.show_decorative_pois = enabled
+        backend._schedule_settings_save()
 
 
 def poi_type_visible(backend, category):
@@ -205,12 +210,17 @@ def current_visibility(backend):
     return backend.poi_visibility_snapshot() if backend.has_document else default_poi_visibility()
 
 
-def _version(editor):
+def _version(editor, *, contents=None):
     def version(path):
-        with path.open("rb") as stream:
-            digest = hashlib.file_digest(stream, "sha256").digest()
+        if contents is None:
+            with path.open("rb") as stream:
+                digest = hashlib.file_digest(stream, "sha256").digest()
+        else:
+            contents[path] = path.read_bytes()
+            digest = hashlib.sha256(contents[path]).digest()
         return path, path.stat().st_mtime_ns, digest
-    return version(editor.mapping_path), version(editor.override_path) if editor.override_path.is_file() else None
+    override = editor.override_path
+    return version(editor.mapping_path), version(override) if override != editor.mapping_path and override.is_file() else None
 
 
 class Poi:
@@ -235,16 +245,18 @@ class Poi:
             "savePoiMapping": self.save,
         }
 
-    def merge_snapshot(self, fields):
+    def merge_snapshot(self, fields, *, include_facilities=True):
         backend = self.backend
-        return {
+        result = {
             "global": bool(backend.merge_enabled), "building": bool(backend.building_merge_enabled),
             "transit": bool(backend.transit_merge_enabled), "facility": bool(backend.same_facility_merge),
             "facilityMinZoom": float(backend.facility_child_min_zoom), "poiDistance": fields["poi.distance"],
             "blockDistance": float(backend.block_gap_m), "hubDistance": float(backend.hub_core_m),
             "overrides": copy.deepcopy(backend.merge_overrides),
-            "facilityCategories": backend.facility_poi_catalog(),
         }
+        if include_facilities:
+            result["facilityCategories"] = backend.facility_poi_catalog()
+        return result
 
     def policy(self, params, update=False):
         target = policy_target(params["side"], params["view"])
@@ -296,12 +308,12 @@ class Poi:
 
     def open_editor(self, params):
         editor = PoiEditorBridge(self.backend, self.folder)
-        version = _version(editor)
         # 外部编辑器可保留时间戳。新票据必须与从磁盘重读的内容绑定。
-        clear_cache()
-        data = editor.read()
+        contents = {}
+        version = _version(editor, contents=contents)
+        data = editor.read(contents)
         token = uuid.uuid4().hex
-        self.ticket = token, version
+        self.ticket = token, version, editor.entries
         return {**data, "token": token}
 
     def _editor(self, params):
@@ -310,6 +322,7 @@ class Poi:
         editor = PoiEditorBridge(self.backend, self.folder)
         if _version(editor) != self.ticket[1]:
             raise RuntimeError(tr("ui.winui_engine.dispatch.6f6dff2c57"))
+        editor.entries = self.ticket[2]
         return editor
 
     def validate(self, params):

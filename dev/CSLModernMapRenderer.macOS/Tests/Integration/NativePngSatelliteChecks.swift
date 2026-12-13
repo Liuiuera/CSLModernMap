@@ -56,7 +56,11 @@ import AppKit
         let preview = try await poiPolicy("preview", "normal")
         let transit = try await poiPolicy("png", "transit")
         let initial = try await poiPolicy("png", "normal")
-        owner.presentExport(format: "PNG", exportContext: "normal")
+        let key = MapWorkflow.preferenceKey
+        let previous = UserDefaults.standard.object(forKey: key)
+        defer { UserDefaults.standard.set(previous, forKey: key) }
+        UserDefaults.standard.set(["export": false], forKey: key)
+        owner.execute("导出…")
         let export = try await togglePngInternalBuildings()
         let updated = try await poiPolicy("png", "normal")
         let updatedPreview = try await poiPolicy("preview", "normal")

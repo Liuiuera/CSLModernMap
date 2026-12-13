@@ -116,12 +116,10 @@ enum ExportNaming {
             guard let self else { return true }
             return !self.choosingRange && self.window.attachedSheet == nil
         }
-        window.onClose = { [weak self] in
-            guard let self else { return }
-            self.owner.panels.removeAll { $0 === self.window }
-            self.owner.activeExport = nil
+        owner.registerPanel(window) { [weak self] owner in
+            if owner.activeExport === self { owner.activeExport = nil }
         }
-        owner.panels.append(window); rebuild(); window.center(); window.makeKeyAndOrderFront(nil)
+        rebuild(); window.center(); window.makeKeyAndOrderFront(nil)
         if draft == nil && !rmpExport && !isCityRMG {
             owner.run { [weak self] in try await self?.loadRangeProfile() }
         }
@@ -381,7 +379,15 @@ enum ExportNaming {
             guard textValue(latest["sharedFingerprint"])==textValue(profile["sharedFingerprint"]) else{throw AppFailure(message:"地图样式已改变，请关闭并重新打开导出窗口")}
             let caps=object(object(profile["formatCapabilities"])[format])
             if growth == nil, let outputTarget=caps["outputProfileTarget"] as? String{
-                for key in caps["outputFields"] as? [String] ?? []{if let value=output[key]{_=try await owner.engine.request("setOutputOption",["documentEpoch":owner.epoch,"profileTarget":outputTarget,"key":key,"value":value])}}
+                let fields = caps["outputFields"] as? [String] ?? []
+                let sendScaleWithSize = fields.contains("size") && fields.contains("elementScale")
+                    && output["size"] != nil && output["elementScale"] != nil
+                for key in fields {
+                    guard let value = output[key], !(sendScaleWithSize && key == "elementScale") else { continue }
+                    var option: JSON = ["documentEpoch": owner.epoch, "profileTarget": outputTarget, "key": key, "value": value]
+                    if key == "size", sendScaleWithSize { option["elementScale"] = output["elementScale"] }
+                    _ = try await owner.engine.request("setOutputOption", option)
+                }
             }
             var request:JSON=["format":format,"context":context,"target":target.path,"documentEpoch":owner.epoch,"requestId":requestID,"output":output,"auto_open":false]
             if caps["showsRange"] as? Bool == true, let region { request["region"] = region }
@@ -446,7 +452,8 @@ extension InterfaceController {
         for (key,title,low,high) in [("top_count","立交数量",1,24),("tile_size","单张尺寸（px）",256,4096)]{form.field(title,["kind":"number","low":low,"high":high],request[key]!){value in request[key]=Int(value as? Double ?? 0)}}
         for (key,title) in [("poi_names","地点名称"),("labels","文字标注")]{form.field(title,["kind":"toggle"],true){request[key]=$0}}
         for (key,title) in [("terrain","地形"),("water","水域"),("road","道路"),("building","建筑"),("poi","地点图标"),("label","文字")]{form.field(title,["kind":"toggle"],true){value in if value as? Bool==true{layers.insert(key)}else{layers.remove(key)}}}
-        form.add(ActionButton("导出立交合集…"){[weak self] in
+        form.add(ActionButton("导出立交合集…"){[weak self, weak panel] in
+            guard let panel else { return }
             let chooser=NSSavePanel();chooser.allowedFileTypes=["png"];chooser.nameFieldStringValue="interchanges.png"
             chooser.beginSheetModal(for:panel){response in guard response == .OK,let url=chooser.url,let self=self else{return};self.run{
                 request["layers"]=Array(layers)
@@ -454,7 +461,8 @@ extension InterfaceController {
                 panel.close()
             }}
         })
-        panels.append(panel);panel.center();panel.makeKeyAndOrderFront(nil)
+        registerPanel(panel)
+        panel.center(); panel.makeKeyAndOrderFront(nil)
     }
     func renderInterchanges(target: URL, request: JSON) async throws {
         let id = UUID().uuidString

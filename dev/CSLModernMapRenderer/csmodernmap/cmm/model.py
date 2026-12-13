@@ -2117,6 +2117,7 @@ class MapDocument(_Serializable):
             text = _read_document_text(value) if isinstance(value, Path) else value
             with perf_span(None, "load.json_parse"):
                 raw = json.loads(text)
+            del text
         check_cmm(raw, recover_records=recover_records)
         from .read_recovery import ReadRecovery
         recovery = ReadRecovery() if recover_records else None

@@ -218,15 +218,25 @@ class Selection:
         if grid is None:
             return result
         limit = grid.limit(world)
-        style = backend.current_style_data()
-        previews = {}
-        for key, area in (("city", city), ("world", world)):
-            if key == "world" and city == world:
-                previews[key] = previews["city"]
-                continue
-            path = self.folder / f"range-{uuid.uuid4().hex}.png"
-            build_map_overview(backend.document, area, style).save(path)
-            previews[key] = path.as_uri()
         return {**result, "game": grid.game, "limit": limit,
                 "presets": [n for n in grid.presets if n <= limit],
-                "hasOutside": backend.has_outside_terrain(), "previews": previews}
+                "hasOutside": backend.has_outside_terrain(), "previews": self._overviews(city, world)}
+
+    def _overviews(self, city, world):
+        # 地块选择只改变选框。底图输入与 map_overview.build_map_overview 保持一致。
+        backend = self.backend
+        style = backend.current_style_data()
+        cache = getattr(backend.session, "service_cache", None)
+        inputs = (city, world, style.get("canvas", {}).get("background"),
+                  style.get("terrain", {}).get("elevation_colors"), style.get("water", {}).get("color"))
+        paths = cache.get("range.overviews", inputs) if cache is not None else None
+        if paths is None or not all(path.is_file() for path in paths.values()):
+            paths = {}
+            for area in dict.fromkeys((city, world)):
+                path = self.folder / f"range-{uuid.uuid4().hex}.png"
+                build_map_overview(backend.document, area, style).save(path)
+                paths[area] = path
+            if cache is not None:
+                cache.keep_only("range.overviews", inputs)
+                cache.put("range.overviews", inputs, paths)
+        return {"city": paths[city].as_uri(), "world": paths[world].as_uri()}

@@ -31,6 +31,7 @@ internal sealed class MapRangeWindow
     private Point? _dragStart;
     private bool _moving, _loading;
     private int _revision;
+    private string? _loadedPreview;
     public JsonElement? AppliedRegion { get; private set; }
 
     public MapRangeWindow(EngineClient engine, JsonElement profile, double[] initialBounds, Window? owner = null)
@@ -151,8 +152,10 @@ internal sealed class MapRangeWindow
                     _selected[2] <= _city[2] && _selected[3] <= _city[3] ? _city : _world;
             var name = _shown.SequenceEqual(_world) ? "world" : "city";
             ResizeMap();
-            await PreviewImages.SetAsync(_image, _profile.GetProperty("previews").GetProperty(name).GetString()!,
-                () => revision == _revision, error => _status.Text = error);
+            var url = _profile.GetProperty("previews").GetProperty(name).GetString()!;
+            if (_loadedPreview != url)
+                await PreviewImages.SetAsync(_image, url, () => revision == _revision,
+                    error => _status.Text = error, loaded: () => _loadedPreview = url);
             if (revision == _revision) PaintSelection();
         }
         catch (Exception error) { if (revision == _revision) _status.Text = error.Message; }

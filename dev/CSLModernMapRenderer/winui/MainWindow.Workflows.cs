@@ -1,6 +1,5 @@
 // 协调主窗口的地图加载与输出工作流。
 using System.Text.Json;
-using System.Text.Json.Nodes;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Windows.Storage.Pickers;
@@ -117,44 +116,7 @@ public sealed partial class MainWindow
         Close();
     }
     private readonly Queue<string> _recentErrors = new();
-    private void AddOptionControl(StackPanel panel, string label, JsonElement value, Func<object, Task> commit, JsonElement? descriptor = null)
-    {
-        if (descriptor is { } schema && schema.GetProperty("choices").GetArrayLength() > 0)
-        {
-            var combo = new ComboBox { Header = label, HorizontalAlignment = HorizontalAlignment.Stretch };
-            foreach (var choice in schema.GetProperty("choices").EnumerateArray())
-            {
-                var item = new ComboBoxItem { Content = choice.ToString(), Tag = choice.Clone() }; combo.Items.Add(item);
-                if (choice.GetRawText() == value.GetRawText()) combo.SelectedItem = item;
-            }
-            combo.SelectionChanged += async (_, _) => { if (combo.SelectedItem is ComboBoxItem item) await RunAsync(() => commit((JsonElement)item.Tag)); };
-            panel.Children.Add(combo);
-        }
-        else if (value.ValueKind is JsonValueKind.True or JsonValueKind.False)
-        {
-            var toggle = AppearanceControls.Toggle(label, value.GetBoolean());
-            toggle.Toggled += async (_, _) => await RunAsync(() => commit(toggle.IsOn)); panel.Children.Add(toggle);
-        }
-        else if (value.ValueKind == JsonValueKind.Number)
-        {
-            var number = new NumberBox { Header = label, Value = value.GetDouble(), SmallChange = .1 };
-            if (descriptor is { } bounds) { number.Minimum = bounds.GetProperty("low").GetDouble(); number.Maximum = bounds.GetProperty("high").GetDouble(); }
-            var saved = number.Value;
-            number.LostFocus += async (_, _) =>
-            {
-                if (!panel.Children.Contains(number) || number.Value == saved) return;
-                if (!double.IsFinite(number.Value)) { SetError(label + UiLanguage.Text("MainWindow_Workflows_AddOptionControl_6A2DEA0DF7")); return; }
-                await RunAsync(async () => { await commit(number.Value); saved = number.Value; });
-            };
-            panel.Children.Add(number);
-        }
-        else if (value.ValueKind == JsonValueKind.String)
-        {
-            var box = new TextBox { Header = label, Text = value.GetString() }; var saved = box.Text;
-            box.LostFocus += async (_, _) => { if (panel.Children.Contains(box) && box.Text != saved) await RunAsync(async () => { await commit(box.Text ?? ""); saved = box.Text; }); };
-            panel.Children.Add(box);
-        }
-    }
+
     private void ShowRegions(string group)
     {
         ClearLayerPanel(SettingsPanel);

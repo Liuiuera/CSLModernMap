@@ -16,6 +16,17 @@ import AppKit
         _ = try setting(editor.form, "poi.name_stroke_width")
         editor.window.dirty = false
         editor.window.close()
+        try requireLayout(!owner.panels.contains { $0 === editor.window }, "closed text editor unregisters its panel")
+        owner.showInterchanges()
+        guard let interchanges = owner.panels.last as? EditorWindow else { throw AppFailure(message: "No interchange panel") }
+        interchanges.close()
+        try requireLayout(!owner.panels.contains { $0 === interchanges }, "closed interchange panel unregisters")
+        let poi = PoiEditor(owner: owner, model: try await owner.engine.request("getPoiEditor"))
+        owner.poiEditor = poi
+        poi.show()
+        poi.window.close()
+        try requireLayout(owner.poiEditor == nil && !owner.panels.contains { $0 === poi.window }, "closed POI editor unregisters")
+        checks.append("closed-editor-panels-unregistered")
         owner.execute("图标")
         for _ in 0..<200 { if owner.textEditor != nil { break }; try await Task.sleep(nanoseconds: 50_000_000) }
         guard let icons = owner.textEditor else { throw AppFailure(message: "Icon command did not open its editor") }

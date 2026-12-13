@@ -91,11 +91,7 @@ public sealed partial class MainWindow
         frame.GetProperty("documentEpoch").GetInt32() == operation.Epoch &&
         (frame.TryGetProperty("artworkRevision", out var revision) ? revision : frame.GetProperty("revision")).GetInt32() == operation.Revision;
 
-    private async Task BeginCityArtworkAsync()
-        => await BeginCityArtworkCoreAsync(4096, _snapshot.GetProperty("output").GetProperty("rotation").GetInt32(),
-            _selectedBounds is { } selected ? new { bounds = selected, source = "selection" } : null);
-
-    private async Task BeginCityArtworkCoreAsync(int longEdge, int rotation, object? region, double? elementScale = null)
+    private async Task BeginCityArtworkAsync(CityDraftOptions options)
     {
         if (_context == "metro" || !_viewerReady || string.IsNullOrEmpty(_sceneId) || _compatibilityPreview)
             throw new InvalidOperationException(UiLanguage.Text("Artwork_PreviewRequired"));
@@ -106,16 +102,14 @@ public sealed partial class MainWindow
         try
         {
             await _engine.RequestAsync("beginCityArtwork", new {
-                documentEpoch = operation.Epoch, operationId = operation.Id, kind = _context == "transit" ? "transit" : "normal", longEdge, rotation, region,
-                elementScale = elementScale ?? longEdge / 4096d, incremental = true });
+                documentEpoch = operation.Epoch, operationId = operation.Id, kind = _context == "transit" ? "transit" : "normal",
+                longEdge = options.LongEdge, rotation = options.Rotation, region = options.Region,
+                elementScale = options.ElementScale, incremental = true });
         }
         catch { if (_cityArtworkOperation?.Id == operation.Id) await LeaveCityArtworkAsync(); throw; }
     }
 
-    private async Task RefreshCityArtworkAsync()
-        => await RefreshCityArtworkCoreAsync(null);
-
-    private Task RefreshCityArtworkCoreAsync(long? started, bool debounce = true, bool layerRefresh = false)
+    private Task RefreshCityArtworkAsync(long? started = null, bool debounce = true, bool layerRefresh = false)
     {
         var epoch = _engineDocumentEpoch;
         var editor = _artworkEditor;

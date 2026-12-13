@@ -34,11 +34,6 @@ _JS_RE = re.compile(r'src="\./assets/(index-[^"]+\.js)"')
 _CSS_RE = re.compile(r'href="\./assets/(index-[^"]+\.css)"')
 
 
-def _json_bytes(value: Any) -> bytes:
-    return json.dumps(
-        value, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
-
-
 def _json_text(value: Any) -> str:
     return json.dumps(value, ensure_ascii=False, separators=(",", ":"))
 
@@ -179,9 +174,10 @@ def _payload_from_bundle(bundle, progress=None, *, include_navigation=True, visi
         if "surfaceFields" in manifest:
             manifest["surfaceFields"] = {key: dict(field) for key, field in manifest["surfaceFields"].items()}
         clip_export_payload(payload, region, rasters, lambda path: path)
+    else:
+        # 裁切路径已在 clip_export_payload 同步 Python 调用方读取的平铺清单。
+        payload.update(manifest)
     images.update((name, _data_uri(path)) for name, path in rasters.items())
-    # Python 调用方仍可直接读取平铺清单。
-    payload.update(manifest)
     return payload
 
 
@@ -288,6 +284,10 @@ def export_preview_bundle(bundle, city: str, out_path, *,
     payload = payload_from_preview_bundle(
         bundle, theme=theme, visibility=visibility, region=region,
         rotation=rotation, view=view, navigation_enabled=navigation_enabled, html_quality=html_quality)
+    return _write_html(payload, city, out_path)
+
+
+def _write_html(payload, city, out_path):
     viewer_dist = resource_dir("viewer") / "dist"
     html = render_export_html(payload, viewer_dist, city=city)
     out = Path(out_path)
@@ -317,26 +317,21 @@ def export_web(mapdata_or_session, style: Any, city: str, out_path,
         session = _session_for(mapdata_or_session)
         style_data = getattr(style, "data", style)
         options = dict(options or {})
-        revision = int(options.get("revision") or time.time())
         payload = build_scene_payload(
-            session, style_data, {**options, "revision": revision},
+            session, style_data, options,
             visibility=options.get("visibility"), progress=progress)
         from .output_profiles import validate_html_quality
         payload["manifest"]["htmlQuality"] = validate_html_quality(options.get("htmlQuality", "standard"))
         payload["htmlQuality"] = payload["manifest"]["htmlQuality"]
         if progress is not None:
             progress(95, i18n.tr('ui.web_export_v2.export_web.eae840aba7'))
-        viewer_dist = resource_dir("viewer") / "dist"
-        html = render_export_html(payload, viewer_dist, city=city)
-        out = Path(out_path)
-        out.parent.mkdir(parents=True, exist_ok=True)
-        out.write_text(html, encoding="utf-8")
+        out = _write_html(payload, city, out_path)
         if progress is not None:
             progress(100, i18n.tr('ui.web_export_v2.export_web.b99e3597ca'))
         done = callbacks.get("web_done")
         if done is not None:
-            done(str(out))
-        return str(out)
+            done(out)
+        return out
     except Exception as exc:  # noqa: BLE001
         error = callbacks.get("error")
         if error is not None:

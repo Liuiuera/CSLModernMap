@@ -153,6 +153,7 @@ class GuirBackend:
     _collect_settings_values = preferences.collect_settings_values
     _schedule_settings_save = preferences.schedule_settings_save
     save_settings_now = preferences.save_settings_now
+    flush_settings = preferences.flush_settings
     set_setting = preferences.set_setting
     artwork_preferences = artwork_config.artwork_preferences
     save_artwork_preferences = artwork_config.save_artwork_preferences
@@ -212,7 +213,7 @@ class GuirBackend:
         return selection.region_catalog(self.document)
 
     set_transit_type_enabled = transit_data.set_transit_type_enabled
-    transit_line_headers = transit_data.transit_line_headers
+    transit_ids_by_type = transit_data.transit_ids_by_type
     _saved_map_transit_options = transit_data.saved_map_transit_options
     map_transit_options = transit_data.map_transit_options
     update_map_transit_options = transit_data.update_map_transit_options

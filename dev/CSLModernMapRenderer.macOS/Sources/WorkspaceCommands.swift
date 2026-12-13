@@ -97,7 +97,12 @@ extension InterfaceController {
         case "城市概览与建筑列表":
             if let catalog = buildingList { catalog.window.makeKeyAndOrderFront(nil); return }
             let catalog = BuildingList(owner:self)
-            buildingList = catalog; panels.append(catalog.window)
+            buildingList = catalog
+            registerPanel(catalog.window) { [weak catalog] owner in
+                guard owner.buildingList === catalog else { return }
+                owner.viewer.send(["type":"setBuildingHighlight"])
+                owner.buildingList = nil
+            }
             catalog.window.center(); catalog.window.makeKeyAndOrderFront(nil); catalog.reload()
         case "预览质量…": previewSettings()
         case "重新启动交互预览":
@@ -123,14 +128,14 @@ extension InterfaceController {
         case "导出…", "导出":
             if cityGrowth.isActive { cityGrowth.export() }
             else if cityDraft != nil || context == "metro" || activeExport != nil { showExport() }
-            else { chooseDraftWorkflow("export") { [weak self] in self?.showExport() } }
+            else { chooseDraftWorkflow(.export) { [weak self] in self?.showExport() } }
         case "导出网页…": showWebExport()
         case "从城市数据生成 RMG…": presentExport(format: "RMG", exportContext: "metro")
         case "编辑主题", "编辑主题…":
             if themeEditor != nil { showThemeEditor() }
-            else { chooseDraftWorkflow("theme") { [weak self] in self?.showThemeEditor() } }
+            else { chooseDraftWorkflow(.theme) { [weak self] in self?.showThemeEditor() } }
         case "重置主题编辑和导出方式":
-            UserDefaults.standard.removeObject(forKey: "mapWorkflowChoices")
+            UserDefaults.standard.removeObject(forKey: MapWorkflow.preferenceKey)
             showStatus(localized("已重置主题编辑和导出方式"), kind: .ready)
         case "图标映射", "图标映射…": showPoiEditor()
         case "文字", "图标文字": showTextIconEditor()
@@ -264,8 +269,7 @@ extension InterfaceController {
             scroll.widthAnchor.constraint(equalTo: layout.widthAnchor).isActive = true
             pin(layout, in: panel.surface, inset: 12)
         } else { pin(scroll, in: panel.surface) }
-        panel.onClose = { [weak self, weak panel] in self?.panels.removeAll { $0 === panel } }
-        panels.append(panel)
+        registerPanel(panel)
         panel.center()
         panel.makeKeyAndOrderFront(nil)
     }

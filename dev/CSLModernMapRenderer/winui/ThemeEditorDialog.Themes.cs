@@ -55,7 +55,7 @@ internal sealed partial class ThemeEditorDialog
         _isNew = draft.GetProperty("isNew").GetBoolean();
         _isBuiltin = draft.GetProperty("isBuiltin").GetBoolean();
         _working = JsonNode.Parse(draft.GetProperty("data").GetRawText())!.AsObject();
-        _saved = JsonNode.Parse(draft.GetProperty("savedData").GetRawText())!.ToJsonString();
+        _saved = JsonNode.Parse(draft.GetProperty("savedData").GetRawText())!.AsObject();
         _undoStack.Clear(); _redoStack.Clear(); _inputRecoveryNotice = null;
         ReadHistory(draft); _operationStatus = ""; _pendingInput = _writeRejected = false;
         if (_focusPath is not null && !Categories.TryGetProperty(_focusPath, out _) && Node(_focusPath.Split('.')) is null)
@@ -102,8 +102,8 @@ internal sealed partial class ThemeEditorDialog
         try
         {
             await _engine.RequestAsync("setTheme", new { theme = themeId });
+            _needsPreview = true;
             LoadDraft(await _engine.RequestAsync("getThemeDraft"));
-            _applied = true;
             await NotifyThemeChangedAsync();
             return true;
         }
@@ -164,7 +164,7 @@ internal sealed partial class ThemeEditorDialog
             if (await ConfirmDeleteAsync(DialogRoot, _metadata) != ContentDialogResult.Primary || _invalidated) return;
             var result = await _engine.RequestAsync("deleteTheme", new { theme = _theme,
                 documentEpoch = _documentEpoch, settingsRevision = _settingsRevision });
-            _applied = true;
+            _needsPreview = true;
             LoadDraft(result.GetProperty("draft"));
             await NotifyThemeChangedAsync();
         }
@@ -225,7 +225,7 @@ internal sealed partial class ThemeEditorDialog
         if (_isBuiltin)
         {
             var current = _working["name"]!.GetValue<string>();
-            var original = JsonNode.Parse(_saved)!["name"]!.GetValue<string>();
+            var original = _saved["name"]!.GetValue<string>();
             var suggested = current == original ? _metadata.GetProperty("suggestedName").GetString()! : current;
             var name = await PromptNameAsync(suggested, creating: true);
             if (_invalidated || name is null) return false;
@@ -250,9 +250,10 @@ internal sealed partial class ThemeEditorDialog
 
     private async Task NotifyThemeChangedAsync()
     {
+        // 只有成功通知宿主才清除补偿刷新标记。
+        _needsPreview = true;
+        await (_workingThemeChanged?.Invoke() ?? _owner.ApplyEditorChangesAsync());
         _needsPreview = false;
-        try { await (_workingThemeChanged?.Invoke() ?? _owner.ApplyEditorChangesAsync()); }
-        catch (InvalidOperationException) { _needsPreview = true; throw; }
     }
 
     private async Task<bool> PersistThemeAsync()
@@ -269,7 +270,7 @@ internal sealed partial class ThemeEditorDialog
             var sent = (JsonObject)_working.DeepClone();
             var result = await _engine.RequestAsync("commitThemeDraft", new
             {
-                theme = _theme, data = sent, baseline = JsonNode.Parse(_saved), @new = _isNew, baseTheme = _baseTheme,
+                theme = _theme, data = sent, baseline = _saved, @new = _isNew, baseTheme = _baseTheme,
                 documentEpoch = _documentEpoch, settingsRevision = _settingsRevision,
                 importToken = _metadata.TryGetProperty("importToken", out var token) ? token.GetString() : null
             });
@@ -282,14 +283,14 @@ internal sealed partial class ThemeEditorDialog
             _isBuiltin = draft.GetProperty("isBuiltin").GetBoolean();
             _settingsRevision = draft.GetProperty("settingsRevision").GetString();
             var accepted = JsonNode.Parse(draft.GetProperty("data").GetRawText())!.AsObject();
-            _saved = accepted.ToJsonString();
+            _saved = (JsonObject)accepted.DeepClone();
             // Preserve inputs typed while the accepted edit was on its way back.
             var rebased = MergeInput(sent, _working, accepted);
             var redraw = !JsonNode.DeepEquals(rebased, _working);
             _working = rebased;
             ReadHistory(draft); UpdateThemeChoices(); UpdateHistoryButtons();
             if (redraw && !_pendingInput) RebuildFields();
-            _applied = true; _writeRejected = false; _operationStatus = ""; UpdateStatus();
+            _writeRejected = false; _operationStatus = ""; UpdateStatus();
             try { await NotifyThemeChangedAsync(); }
             catch (InvalidOperationException error) when (!IsEmbedded)
             { Notice(UiLanguage.Text("ThemeEditorDialog_CommitAsync_0C8CCBB74C") + error.Message); }

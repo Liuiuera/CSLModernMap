@@ -1,4 +1,5 @@
 """主题库命令、可编辑副本与预设更新说明。"""
+from copy import deepcopy
 import hashlib
 import json
 import sys
@@ -117,6 +118,16 @@ class Themes:
     def notice(self, *, include_handled=False, identity=None):
         return theme_update_notice(self.backend, include_handled=include_handled, identity=identity)
 
+    def _defaults(self, identity, raw):
+        backend = self.backend
+        # 未覆盖的内置主题本身就是重置基线，保留独立副本而不重读 YAML。
+        if identity in backend.user_themes:
+            return backend.theme_reset_defaults(identity)
+        if (identity in PRESET_LABELS and identity not in getattr(backend, "style_overrides", ())
+                and not getattr(backend, "theme_load_error", "")):
+            return deepcopy(raw)
+        return backend.theme_defaults(identity)
+
     def snapshot_fields(self, style):
         backend = self.backend
         # 自动通知失败不能阻塞图库。手动查询仍向调用者报告错误。
@@ -134,7 +145,7 @@ class Themes:
             "fields": {key: backend.field_value(key, field.default, style_data=style)
                        for key, field in FIELDS.items()},
             "fieldSchema": {key: ribbon_field_metadata(style, key) for key in FIELDS},
-            "styleCategories": style_categories(style, backend.theme_reset_defaults()) if style else {},
+            "styleCategories": style_categories(style, self._defaults(backend.theme_stem, style)) if style else {},
         }
 
     def acknowledge(self, params):
@@ -168,7 +179,7 @@ class Themes:
             raw = current if identity == backend.theme_stem else backend.theme_data(identity)
             data = saved = sanitize_theme_data(raw)
             base_id = self.backend.theme_preset_origin(identity) if record else identity
-            defaults = backend.theme_reset_defaults(identity) if record else backend.theme_defaults(base_id)
+            defaults = self._defaults(identity, raw)
         defaults = sanitize_theme_data(defaults) if defaults is not None else data
         sections = ["__basic__", *(key for key in SECTION_ORDER if key in data)]
         names = {key: section_title(key) for key, value in data.items() if isinstance(value, dict)}

@@ -77,8 +77,8 @@ def validate_entry(value: dict, available: dict[str, dict]) -> dict:
         raise ValueError(f'{native_id}: invalid official names')
     return {**value,'names':dict(names),'icons':dict(icons)}
 
-def _read(path: Path, available: dict[str,dict], defaults=None) -> tuple[dict,dict]:
-    raw=json.loads(path.read_text('utf-8'))
+def _read(path: Path, available: dict[str,dict], defaults=None, *, content=None) -> tuple[dict,dict]:
+    raw=json.loads(path.read_text('utf-8') if content is None else content.decode('utf-8'))
     if not isinstance(raw,dict) or raw.get('schema_version') not in (2, SCHEMA_VERSION) or not isinstance(raw.get('entries'),list):
         raise ValueError(f'Unsupported direct POI mapping: {path}')
     entries={}
@@ -99,6 +99,16 @@ def _read(path: Path, available: dict[str,dict], defaults=None) -> tuple[dict,di
         if key in entries:raise ValueError(f'Duplicate direct POI mapping key: {key}')
         entries[key]=value
     return raw,entries
+
+def read_editor_mapping(base, override, available, contents):
+    """票据摘要和编辑行必须来自同一批文件字节。"""
+    raw, defaults = _read(base, available, content=contents[base])
+    entries = defaults.copy()
+    if override != base and override in contents:
+        _, custom = _read(override, available, defaults, content=contents[override])
+        entries.update(custom)
+    return raw["sources"], defaults, entries
+
 
 @dataclass(frozen=True)
 class MappingSnapshot:

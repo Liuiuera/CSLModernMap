@@ -260,3 +260,18 @@ def test_current_shipped_release_manifest_only_contains_actual_published_theme_o
         current = load_style(str(resource_dir('styles') / (stem + '.yaml'))).data
         assert all(updates.value_at(current, c['path']) == (c['after'] if c['afterExists'] else updates.MISSING)
                    for c in changes if c['path'][0] == 'railway')
+
+
+def test_update_response_includes_final_undo_state(pending):
+    with backend_at(pending[0]) as backend:
+        server = EngineServer(io.StringIO(), io.StringIO(), backend)
+        try:
+            notice = backend.pending_preset_update()
+            result = server.dispatch("acknowledgeThemeUpdate", {
+                "theme": notice["theme"], "revision": notice["revision"],
+                "sourceDigest": notice["sourceDigest"], "apply": True, "documentEpoch": 0,
+            })
+            assert result["snapshot"]["canUndoTheme"]
+            assert result["snapshot"] == server.dispatch("getSnapshot", {})
+        finally:
+            server._preview_files.cleanup()

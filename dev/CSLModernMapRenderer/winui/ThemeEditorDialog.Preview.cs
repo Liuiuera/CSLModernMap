@@ -89,7 +89,7 @@ internal sealed partial class ThemeEditorDialog
     {
         try
         {
-            // 内嵌编辑还有引擎的 350 ms 草稿合并窗口，普通输入总等待约半秒。
+            // 内嵌编辑在提交前合并输入，避免每次按键都提交整份主题。
             if (!immediate) await Task.Delay(IsEmbedded ? 150 : 350, token);
             if (_invalidated || token.IsCancellationRequested) return;
             if (IsEmbedded)

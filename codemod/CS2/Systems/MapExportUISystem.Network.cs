@@ -36,7 +36,7 @@ namespace CSLModernMap.Systems
 
                     json.Append("    {\"id\": ").Append(entity.Index)
                         .Append(", \"pos\": ");
-                    AppendVec3(json, node.m_Position);
+                    Cs2DerivedNetworkState.AppendVec3(json, node.m_Position);
                     json.Append(", \"mode_hint\": ");
                     CmmJson.AppendString(json, GetNodeModeHint(entity));
                     json.Append(", \"station_service\": null, \"source_raw\": \"\"}");
@@ -200,7 +200,7 @@ namespace CSLModernMap.Systems
                     json.Append(", \"start_id\": ").Append(edge.m_Start.Index)
                         .Append(", \"end_id\": ").Append(edge.m_End.Index)
                         .Append(", \"geometry\": {\"points\": [");
-                    AppendPoints(json, points);
+                    Cs2DerivedNetworkState.AppendPoints(json, points);
                     json.Append("]}");
                     if (geometry.Footprint.Count >= 4)
                     {
@@ -590,19 +590,6 @@ namespace CSLModernMap.Systems
                     edge.m_End.Index,
                     points,
                     section.Width);
-            }
-        }
-
-        private static void AppendPoints(StringBuilder json, List<float3> points)
-        {
-            for (var i = 0; i < points.Count; i++)
-            {
-                if (i > 0)
-                {
-                    json.Append(',');
-                }
-
-                AppendVec3(json, points[i]);
             }
         }
 

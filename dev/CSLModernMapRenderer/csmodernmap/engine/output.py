@@ -89,6 +89,8 @@ class Output:
         elif key == "rotation":
             backend.set_rotation(value)
         elif key == "rotationDelta":
+            if "documentEpoch" in params:
+                self.require_epoch(params)
             backend.set_rotation((backend.rotation + value) % 360)
         elif key == "rangeN":
             backend.set_range_n(value)

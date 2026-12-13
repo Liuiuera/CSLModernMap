@@ -2,13 +2,13 @@
 from copy import deepcopy
 
 from ..layers.poi_density import POI_DENSITY_PRESETS, poi_density_params
+from ..ribbon_schema import LABEL_KINDS
 from ..road_hierarchy import RoadLevel, STYLE_ATTRIBUTES, road_style_owner
 from ..terrain import resolve_terrain_config
 from ..view_settings import station_merge_options
 
 
 _MAP_STATION_FIELDS = {"transport.merge": "merge_enabled", "transport.distance": "merge_range"}
-_LABEL_KINDS = ("road", "district", "building", "park", "stop")
 
 # 主题编辑器也按这些路径反查字段。旧的无类别标签字段指向道路文字。
 STYLE_FIELD_PATHS = {
@@ -57,12 +57,12 @@ STYLE_FIELD_PATHS = {
     "poi.merge": ("poi_icons", "merge_enabled"),
     "poi.distance": ("poi_icons", "merge_distance"),
     "label.font": ("labels", "road", "font"),
-    **{f"label.font.{kind}": ("labels", kind, "font") for kind in _LABEL_KINDS},
+    **{f"label.font.{kind}": ("labels", kind, "font") for kind in LABEL_KINDS},
     "label.size": ("labels", "road", "size"),
     "label.color": ("labels", "road", "color"),
     "label.outline": ("labels", "road", "stroke"),
     **{f"label.{attr}.{kind}": ("labels", kind, path)
-       for kind in _LABEL_KINDS
+       for kind in LABEL_KINDS
        for attr, path in (("size", "size"), ("color", "color"), ("outline", "stroke"))},
     "watermark.opacity": ("watermark", "opacity"),
     "district.color": ("district", "border"),
@@ -75,7 +75,7 @@ STYLE_FIELD_PATHS = {
     "procedural_objects.color": ("procedural_objects", "border"),
     "procedural_objects.border": ("procedural_objects", "border_width"),
     **{f"label.{attr}.{kind}": ("labels", kind, path)
-       for kind in _LABEL_KINDS
+       for kind in LABEL_KINDS
        for attr, path in (("stroke_width", "stroke_width"), ("stroke_color", "stroke"))},
 }
 
@@ -97,15 +97,13 @@ def road_level_read(roads: dict, level_key: str, attr: str, default=None):
     return roads.get(road_level_style_key(roads, level_key, attr), {}).get(attr, default)
 
 
-def _road_level_handler(level, attr):
-    def write(backend, data, value):
-        if attr in ("line_width", "footprint_scale", "border_width"):
-            from ..pixel_sizes import number
-            value = number(value, f"roads.{level}.{attr}", positive=attr != "border_width")
-        roads = data.setdefault("roads", {})
-        section = road_level_style_key(roads, level, attr)
-        roads.setdefault(section, {})[attr] = value
-    return write
+def _write_road_level(data, level, attr, value):
+    if attr in ("line_width", "footprint_scale", "border_width"):
+        from ..pixel_sizes import number
+        value = number(value, f"roads.{level}.{attr}", positive=attr != "border_width")
+    roads = data.setdefault("roads", {})
+    section = road_level_style_key(roads, level, attr)
+    roads.setdefault(section, {})[attr] = value
 
 
 def _write_value(data, key, path, value):
@@ -218,7 +216,7 @@ def apply_style_override(backend, field_key: str, value) -> None:
 
 
 def is_view_field(backend, key):
-    return key in VIEW_FIELD_HANDLERS or key in _MAP_STATION_FIELDS
+    return key in _VIEW_ATTRIBUTES or key in _MAP_STATION_FIELDS
 
 
 def apply_view_field(backend, key, value):
@@ -229,7 +227,18 @@ def apply_view_field(backend, key, value):
         option = _MAP_STATION_FIELDS[key]
         backend.set_map_transit_option(option, validate_option(station_merge_options({}), option, value))
         return
-    VIEW_FIELD_HANDLERS[key](backend, value)
+    if key == "road.accurate_intersections":
+        if type(value) is not bool:
+            raise ValueError("accurate intersections must be a boolean")
+        backend.accurate_intersections = value
+        backend.invalidate_preview_compile()
+    elif key == "poi.distance":
+        try:
+            backend.merge_distance = float(value)
+        except (TypeError, ValueError):
+            pass
+    else:
+        setattr(backend, _VIEW_ATTRIBUTES[key], str(value) if key == "watermark.text" else bool(value))
     backend._schedule_settings_save()
 
 
@@ -248,7 +257,14 @@ def edit_style_field(backend, data: dict, field_key: str, value, *, default=None
         from ..style import hex_to_rgba
         if hex_to_rgba(current) == hex_to_rgba(value):
             return
-    if handler := STYLE_FIELD_HANDLERS.get(key):
+    if key in _ROAD_FIELDS:
+        _write_road_level(data, *_ROAD_FIELDS[key], value)
+    elif key.startswith("label.outline") and key in STYLE_FIELD_PATHS:
+        # 文字描边以宽度表示，开启时保留已有宽度。
+        kind = STYLE_FIELD_PATHS[key][1]
+        section = data.setdefault("labels", {}).setdefault(kind, {})
+        section["stroke_width"] = (section.get("stroke_width") or 2) if value else 0
+    elif handler := STYLE_FIELD_HANDLERS.get(key):
         handler(backend, data, value)
     elif key in _TERRAIN_OPTIONS:
         data["terrain"] = resolve_terrain_config(data.get("terrain", {}), {key.split(".")[1]: value})
@@ -278,50 +294,6 @@ _VIEW_ATTRIBUTES = {
     "watermark.text": "watermark_text",
     "transport.names": "transport_names",
 }
-
-
-def _switch(attr):
-    def write(backend, value):
-        setattr(backend, attr, bool(value))
-    return write
-
-
-def _accurate_intersections(backend, value):
-    if type(value) is not bool:
-        raise ValueError("accurate intersections must be a boolean")
-    backend.accurate_intersections = value
-    backend.invalidate_preview_compile()
-
-
-def _poi_distance(backend, value):
-    try:
-        backend.merge_distance = float(value)
-    except (TypeError, ValueError):
-        return
-
-
-def _watermark_text(backend, value):
-    backend.watermark_text = str(value)
-
-
-VIEW_FIELD_HANDLERS = {
-    **{key: _switch(attr) for key, attr in _VIEW_ATTRIBUTES.items()},
-    "road.accurate_intersections": _accurate_intersections,
-    "poi.distance": _poi_distance,
-    "watermark.text": _watermark_text,
-}
-
-
-def label_kind_outline(backend, data, kind, value):
-    # 文字描边以宽度表示，开启时保留已有宽度。
-    section = data.setdefault("labels", {}).setdefault(str(kind), {})
-    section["stroke_width"] = (section.get("stroke_width") or 2) if value else 0
-
-
-def _outline(kind):
-    def write(backend, data, value):
-        label_kind_outline(backend, data, kind, value)
-    return write
 
 
 def _procedural_border(backend, data, value):
@@ -355,10 +327,7 @@ def _transport_width(backend, data, value):
 
 
 STYLE_FIELD_HANDLERS = {
-    **{key: _road_level_handler(*item) for key, item in _ROAD_FIELDS.items()},
-    "label.outline": _outline("road"),
     "procedural_objects.border": _procedural_border,
-    **{f"label.outline.{kind}": _outline(kind) for kind in _LABEL_KINDS},
     "poi.set": _poi_set,
     "poi.density": _poi_density,
     "watermark.position": _watermark_position,

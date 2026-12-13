@@ -19,79 +19,32 @@ namespace CSLModernMap.Systems
             return value.ToString("0.###", CultureInfo.InvariantCulture);
         }
 
-        private static string Escape(string value)
-        {
-            if (string.IsNullOrEmpty(value))
-            {
-                return string.Empty;
-            }
-            var firstEscape = -1;
-            for (var i = 0; i < value.Length; i++)
-            {
-                var c = value[i];
-                if (c == '"' || c == '\\' || c < ' ')
-                {
-                    firstEscape = i;
-                    break;
-                }
-            }
-
-            if (firstEscape < 0)
-            {
-                return value;
-            }
-
-            var result = new StringBuilder(value.Length + 8);
-            result.Append(value, 0, firstEscape);
-            for (var i = firstEscape; i < value.Length; i++)
-            {
-                var c = value[i];
-                switch (c)
-                {
-                    case '"':
-                        result.Append("\\\"");
-                        break;
-                    case '\\':
-                        result.Append("\\\\");
-                        break;
-                    case '\b':
-                        result.Append("\\b");
-                        break;
-                    case '\f':
-                        result.Append("\\f");
-                        break;
-                    case '\n':
-                        result.Append("\\n");
-                        break;
-                    case '\r':
-                        result.Append("\\r");
-                        break;
-                    case '\t':
-                        result.Append("\\t");
-                        break;
-                    default:
-                        if (c < ' ')
-                        {
-                            result.Append("\\u")
-                                .Append(((int)c).ToString(
-                                    "x4",
-                                    CultureInfo.InvariantCulture));
-                        }
-                        else
-                        {
-                            result.Append(c);
-                        }
-                        break;
-                }
-            }
-
-            return result.ToString();
-        }
-
         internal static void AppendString(StringBuilder json, string value)
         {
-            json.Append('"').Append(Escape(value)).Append('"');
+            value ??= string.Empty;
+            json.Append('"');
+            int start = 0;
+            for (int i = 0; i < value.Length; i++)
+            {
+                char c = value[i];
+                if (c >= ' ' && c != '"' && c != '\\') continue;
+                json.Append(value, start, i - start);
+                json.Append(c switch
+                {
+                    '"' => "\\\"",
+                    '\\' => "\\\\",
+                    '\b' => "\\b",
+                    '\f' => "\\f",
+                    '\n' => "\\n",
+                    '\r' => "\\r",
+                    '\t' => "\\t",
+                    _ => "\\u" + ((int)c).ToString("x4", CultureInfo.InvariantCulture)
+                });
+                start = i + 1;
+            }
+            json.Append(value, start, value.Length - start).Append('"');
         }
+
         internal static void AppendProperty(
             StringBuilder json,
             string name,

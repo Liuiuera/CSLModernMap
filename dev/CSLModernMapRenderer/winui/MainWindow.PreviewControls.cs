@@ -38,15 +38,17 @@ public sealed partial class MainWindow
     {
         var instance = _previewInstance;
         bool Current() => IsCurrentPreview(instance) && scene == _sceneId && revision == _revision;
+        var previous = _snapshot;
         var theme = await _engine.RequestAsync("getPreviewTheme");
         if (!Current()) return;
         var state = await _engine.RequestAsync("getSnapshot");
         if (!Current() || state.GetProperty("documentEpoch").GetInt32() != _engineDocumentEpoch) return;
-        _snapshot = state;
+        // 从发起读取开始，任一等待期间若已有其他快照应用，保留最新状态。
+        if (_snapshot.Equals(previous)) _snapshot = state;
         SendViewer(new { type = "applyTheme", theme, sceneId = scene, revision });
-        foreach (var item in state.GetProperty("layers").EnumerateObject())
+        foreach (var item in _snapshot.GetProperty("layers").EnumerateObject())
             SendViewer(LayerVisibilityCommand.Create(item.Name, LayerVisible(item.Name), scene, revision));
-        ApplyContext();
+        ApplyContext(newScene: true);
         await RefreshBuildingCatalogAsync();
         if (!Current()) return;
         if (SettingsPanel.Children.Count == 0) ShowMapOverview();

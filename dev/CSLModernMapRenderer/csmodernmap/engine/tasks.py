@@ -7,12 +7,7 @@ from ..task_error import TaskFailure, capture_error
 
 
 def initialize(backend):
-    backend._busy = False
-    backend._local_render_thread = None
-    backend._local_png_active = False
-    backend._web_export_thread = None
-    backend._artwork_queue = None
-    backend._file_job = None
+    finish_render(backend, notify=False)
     backend._preview_image_jobs = set()
     backend._rmp_executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="winui-rmp")
     backend._rmp_future = backend._rmp_stop = None
@@ -27,11 +22,9 @@ def begin_render(backend, thread, *, file_job=None, artwork=None):
     backend._file_job = file_job
     backend._artwork_queue = artwork
     if file_job is not None and file_job.extension == "html":
-        backend._export_cancelled = file_job.stop
         backend._web_export_thread = thread
     else:
         backend._local_render_thread = thread
-        backend._local_png_active = True
     backend._busy = True
     backend._emit("busy", True)
 
@@ -39,7 +32,7 @@ def begin_render(backend, thread, *, file_job=None, artwork=None):
 def finish_render(backend, *, notify=True):
     backend._file_job = backend._artwork_queue = None
     backend._local_render_thread = backend._web_export_thread = None
-    backend._local_png_active = backend._busy = False
+    backend._busy = False
     if notify:
         backend._emit("busy", False)
 
@@ -127,6 +120,7 @@ def cancel(backend):
 
 
 def close(backend):
+    backend.flush_settings()
     _stop_project(backend)
     backend._rmp_executor.shutdown(wait=False, cancel_futures=True)
     backend._pending_preview = None
@@ -136,12 +130,8 @@ def close(backend):
         finish_render(backend, notify=False)
     elif backend._artwork_queue is not None:
         backend._artwork_queue.close()
-    elif backend._local_png_active:
-        backend._local_render_thread.join()
-        finish_render(backend, notify=False)
     for task in backend._preview_image_jobs:
         task.discard()
     backend._preview_image_jobs.clear()
-    backend.save_settings_now()
     backend.invalidate_preview_compile()
     backend._preview_server.close()

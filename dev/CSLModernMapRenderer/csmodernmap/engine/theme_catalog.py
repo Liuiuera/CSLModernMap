@@ -96,9 +96,13 @@ def set_theme(backend, value: str, persist: bool = True) -> bool:
         backend.theme_load_error = str(error)
     else:
         backend.theme_load_error = ""
+    changed = backend.theme_stem != stem
     backend.theme_stem = stem
-    if persist:
+    if persist and changed:
         backend._schedule_settings_save()
+    elif not persist and stem != backend._setting("style_var", "modern"):
+        # 延迟选择仍应在退出时保存，包括旧主题迁移后的主动切换。
+        backend._pending_save.dirty = True
     return True
 
 
@@ -221,6 +225,7 @@ def save_theme_library(backend, values, identity):
     # 保存成功后才切换当前主题和来源索引。
     if not backend._write_settings(values):
         raise OSError(tr("gui.error.theme_save_failed", error=tr("gui.theme.error.write")))
+    backend._pending_save.committed()
     backend._settings["values"] = values
     backend.user_themes = values["user_themes"]
     backend._theme_file_imports = values["theme_file_imports"]
@@ -317,4 +322,5 @@ def acknowledge_theme_update(backend, apply, identity, revision, source_digest, 
     backend.user_themes = records
     backend.style_overrides.pop(identity, None)
     backend._style_dirty.discard(identity)
+    backend._pending_save.committed()
     backend._settings["values"] = values

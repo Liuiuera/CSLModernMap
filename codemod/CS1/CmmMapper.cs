@@ -24,33 +24,67 @@ namespace CSLModernMap.Exporter
             return new JObject { { "text", name ?? "" }, { "source", string.IsNullOrEmpty(name) ? "empty" : source } };
         }
         private static string Mode(XMLNode n) { return n.UnderGround ? "TUNNEL" : n.OnGround ? "GROUND" : "ELEVATED"; }
+        private static readonly string[] TransitKinds = { "BUS", "TROLLEYBUS", "TRAM", "METRO", "TRAIN", "MONORAIL", "CABLECAR", "SHIP", "FERRY", "AIRPLANE", "HELICOPTER" };
         private static string Transit(string value)
         {
             string text = (value ?? "").Replace(" ", "").Replace("PublicTransport", "").ToUpperInvariant();
             if (text == "PLANE" || text == "BLIMP") return "AIRPLANE";
-            string[] known = { "BUS", "TROLLEYBUS", "TRAM", "METRO", "TRAIN", "MONORAIL", "CABLECAR", "SHIP", "FERRY", "AIRPLANE", "HELICOPTER" };
-            foreach (string kind in known) if (text == kind) return kind;
+            foreach (string kind in TransitKinds) if (text == kind) return kind;
             return "OTHER";
         }
-        private static string Classification(string value, string[] names, string[] terms)
+
+        // The first matching row wins. Column zero is the exported name.
+        private static readonly string[][] BuildingRoles =
         {
-            string text = (value ?? "").ToLowerInvariant();
-            for (int i = 0; i < terms.Length; i++)
-                foreach (string term in terms[i].Split('|')) if (text.Contains(term)) return names[i];
+            new[] { "AIRPORT", "airport", "airplane", "blimp" },
+            new[] { "TRANSIT_STATION", "publictransport", "station", "metro", "train", "tram", "monorail" },
+            new[] { "EDUCATION", "school", "university", "education" },
+            new[] { "HEALTHCARE", "hospital", "healthcare", "clinic" },
+            new[] { "EMERGENCY", "police", "fire", "emergency" },
+            new[] { "PARK_SERVICE", "park", "zoo", "amusement" },
+            new[] { "RESIDENTIAL", "residential", "house", "apartment" },
+            new[] { "COMMERCIAL", "commercial", "shop" },
+            new[] { "INDUSTRIAL", "industrial", "industry", "factory" },
+            new[] { "OFFICE", "office" },
+            new[] { "INFRASTRUCTURE", "power", "water", "sewage", "sewer", "garbage", "transport" },
+            new[] { "LEISURE", "leisure", "stadium", "park" },
+        };
+        private static readonly string[][] ZoneKinds =
+        {
+            new[] { "FARMING", "farm" },
+            new[] { "FORESTRY", "forest" },
+            new[] { "ORE", "ore" },
+            new[] { "OIL", "oil" },
+            new[] { "HIGH_DENSITY", "highdensity", "high density" },
+            new[] { "RESIDENTIAL", "residential" },
+            new[] { "COMMERCIAL", "commercial" },
+            new[] { "INDUSTRIAL", "industrial" },
+            new[] { "OFFICE", "office", "hightech", "financial" },
+            new[] { "CAMPUS", "campus", "university", "liberalarts", "tradeschool" },
+            new[] { "AIRPORT", "airport" },
+            new[] { "INDUSTRY", "industry" },
+            new[] { "ZOO", "zoo" },
+            new[] { "AMUSEMENT", "amusement" },
+            new[] { "NATURE_RESERVE", "nature", "reserve" },
+            new[] { "PARK", "park", "generic" },
+        };
+
+        private static string Classification(string value, string[][] rules)
+        {
+            string text = value.ToLowerInvariant();
+            foreach (var rule in rules)
+                for (int i = 1; i < rule.Length; i++)
+                    if (text.Contains(rule[i])) return rule[0];
             return "OTHER";
         }
         private static string BuildingRole(XMLBuilding b)
         {
-            return Classification(b.Service + " " + b.SubService + " " + b.ItemClass,
-                new[] { "AIRPORT", "TRANSIT_STATION", "EDUCATION", "HEALTHCARE", "EMERGENCY", "PARK_SERVICE", "RESIDENTIAL", "COMMERCIAL", "INDUSTRIAL", "OFFICE", "INFRASTRUCTURE", "LEISURE" },
-                new[] { "airport|airplane|blimp", "publictransport|station|metro|train|tram|monorail", "school|university|education", "hospital|healthcare|clinic", "police|fire|emergency", "park|zoo|amusement", "residential|house|apartment", "commercial|shop", "industrial|industry|factory", "office", "power|water|sewage|sewer|garbage|transport", "leisure|stadium|park" });
+            return Classification(b.Service + " " + b.SubService + " " + b.ItemClass, BuildingRoles);
         }
         private static string Zone(string value)
         {
             if (string.IsNullOrEmpty(value) || value == "None") return "ORDINARY";
-            return Classification(value,
-                new[] { "FARMING", "FORESTRY", "ORE", "OIL", "HIGH_DENSITY", "RESIDENTIAL", "COMMERCIAL", "INDUSTRIAL", "OFFICE", "CAMPUS", "AIRPORT", "INDUSTRY", "ZOO", "AMUSEMENT", "NATURE_RESERVE", "PARK" },
-                new[] { "farm", "forest", "ore", "oil", "highdensity|high density", "residential", "commercial", "industrial", "office|hightech|financial", "campus|university|liberalarts|tradeschool", "airport", "industry", "zoo", "amusement", "nature|reserve", "park|generic" });
+            return Classification(value, ZoneKinds);
         }
         private static JObject Grid(byte[] data, XMLMapTileGrid tiles)
         {
@@ -112,7 +146,8 @@ namespace CSLModernMap.Exporter
                 string level = facts.Highway ? "HIGHWAY" : facts.Kind == "BEAUTIFICATION" ? "BEAUTIFICATION" : facts.CarLaneCount >= 4 ? "MAIN" : "BRANCH";
                 bool allowMissingDirection = facts.Kind == "ROAD";
                 bool assumedDirection = allowMissingDirection && (!facts.CarForward.HasValue || !facts.CarBackward.HasValue);
-                if (s.Name != null && (s.Name.ToLowerInvariant().Contains("airport") || s.Name.ToLowerInvariant().Contains("runway") || s.Name.ToLowerInvariant().Contains("taxiway"))) level = "SPECIAL";
+                string segmentName = (s.Name ?? "").ToLowerInvariant();
+                if (segmentName.Contains("airport") || segmentName.Contains("runway") || segmentName.Contains("taxiway")) level = "SPECIAL";
                 JObject record = new JObject { { "id", s.Id }, { "kind", facts.Kind }, { "start_id", s.StartNodeId }, { "end_id", s.EndNodeId },
                     { "geometry", Points(s.Points, false) }, { "mode", facts.Mode }, { "width", s.Width },
                     { "level", facts.Kind == "ROAD" || facts.Kind == "BEAUTIFICATION" ? level : null },
@@ -125,7 +160,7 @@ namespace CSLModernMap.Exporter
                         { "backward", !facts.CarSpeedReadFailed && facts.CarBackwardSpeedMps > 0 ? new JValue(facts.CarBackwardSpeedMps) : JValue.CreateNull() },
                         { "unit", "m/s" }, { "source", "cs1-effective-car-lanes-v1" } } },
                     { "transit_for", facts.TransitFor }, { "path_segment_ids", new JArray() },
-                    { "platform", (s.Name ?? "").ToLowerInvariant().Contains("platform") }, { "name", s.Name ?? "" },
+                    { "platform", segmentName.Contains("platform") }, { "name", s.Name ?? "" },
                     { "display_name", s.CustomName ?? "" }, { "game_name", s.GameName ?? "" }, { "source_raw", s.ItemClass ?? "" } };
                 record["build_index"] = s.BuildIndex;
                 record["growth_initial"] = s.GrowthInitial;
@@ -146,15 +181,20 @@ namespace CSLModernMap.Exporter
                     for (int t = 0; t < facts.Tracks.Count; t++)
                     {
                         int id = -(s.Id * 8 + t + 1);
-                        JObject track = (JObject)record.DeepClone();
-                        track["id"] = id; track["kind"] = facts.Tracks[t]; track["level"] = null;
-                        track["game_name"] = "";
                         List<XMLVector3> geometry;
                         float width;
                         if (!facts.TrackGeometry.TryGetValue(facts.Tracks[t], out geometry) || !facts.TrackWidth.TryGetValue(facts.Tracks[t], out width))
                         { issues.Add(Issue("MISSING_TRACK_GEOMETRY", "Segment " + s.Id + " derived " + facts.Tracks[t] + " track omitted: lane geometry or width missing; road retained.", s.Id)); continue; }
-                        track["geometry"] = Points(geometry, false); track["width"] = width;
-                        track["lane_summary"] = null; track.Remove("footprint");
+                        // Preserve field order without cloning the road geometry or footprint.
+                        var track = new JObject();
+                        foreach (JProperty property in record.Properties())
+                        {
+                            if (property.Name == "geometry") track["geometry"] = Points(geometry, false);
+                            else if (property.Name != "footprint") track.Add(property.DeepClone());
+                        }
+                        track["id"] = id; track["kind"] = facts.Tracks[t]; track["level"] = null;
+                        track["game_name"] = ""; track["width"] = width;
+                        track["lane_summary"] = null;
                         // Shared road/track strip is a source property. Independent ID
                         // keeps rail path references unambiguous without losing ROAD.
                         derived.Add(facts.Tracks[t], id); networks.Add(track); networkMap.Add(id, track);

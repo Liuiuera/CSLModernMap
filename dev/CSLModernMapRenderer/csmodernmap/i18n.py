@@ -17,25 +17,25 @@ LANGUAGE_OPTIONS = tuple(json.loads((resource_dir("resources") / "i18n/languages
 AVAILABLE_LANGS = tuple(option["code"] for option in LANGUAGE_OPTIONS)
 LANG = DEFAULT_LANG
 
-_translations: dict[str, gettext.GNUTranslations] = {}
 _keys_by_lang: dict[str, frozenset[str]] = {}
 
 
-def _load() -> None:
-    if _translations:
-        return
-    directory = resource_dir("resources") / "i18n"
-    manifest = json.loads((directory / "catalogs.json").read_text(encoding="utf-8"))
-    # 两个读图线程可同时首次访问翻译。回退链构建完毕后才能发布目录。
-    catalogs = {}
-    for language in AVAILABLE_LANGS:
-        with (directory / language / "LC_MESSAGES/cslmodernmap.mo").open("rb") as stream:
-            catalogs[language] = gettext.GNUTranslations(stream)
-    for language, catalog in catalogs.items():
-        if language != DEFAULT_LANG:
-            catalog.add_fallback(catalogs[DEFAULT_LANG])
-    _keys_by_lang.update({lang: frozenset(manifest[lang]) for lang in AVAILABLE_LANGS})
-    _translations.update(catalogs)
+@cache
+def _catalog(language: str) -> gettext.GNUTranslations:
+    # 只在使用该语言时读 MO，完整构建回退链后再交给读图线程。
+    path = resource_dir("resources") / "i18n" / language / "LC_MESSAGES/cslmodernmap.mo"
+    with path.open("rb") as stream:
+        catalog = gettext.GNUTranslations(stream)
+    if language != DEFAULT_LANG:
+        catalog.add_fallback(_catalog(DEFAULT_LANG))
+    return catalog
+
+
+def _load_keys() -> None:
+    if not _keys_by_lang:
+        path = resource_dir("resources") / "i18n/catalogs.json"
+        manifest = json.loads(path.read_text(encoding="utf-8"))
+        _keys_by_lang.update({lang: frozenset(manifest[lang]) for lang in AVAILABLE_LANGS})
 
 
 def normalize_lang(language: str | None) -> str | None:
@@ -56,8 +56,7 @@ def set_lang(lang: str) -> None:
 
 
 def tr_for(lang: str, key: str, **fmt) -> str:
-    _load()
-    text = _translations.get(normalize_lang(lang), _translations[FALLBACK_LANG]).gettext(key)
+    text = _catalog(normalize_lang(lang) or FALLBACK_LANG).gettext(key)
     return text.format(**fmt) if fmt else text
 
 
@@ -75,17 +74,17 @@ def tr_or(key: str, fallback: str, **fmt) -> str:
 
 @cache
 def catalog_keys() -> frozenset[str]:
-    _load()
+    _load_keys()
     return frozenset().union(*_keys_by_lang.values())
 
 
 def missing_keys(lang: str) -> list[str]:
-    _load()
+    _load_keys()
     return sorted(catalog_keys() - _keys_by_lang.get(lang, frozenset()))
 
 
 def has_translation(key: str, lang: str | None = None) -> bool:
-    _load()
+    _load_keys()
     return key in _keys_by_lang.get(lang or LANG, frozenset())
 
 

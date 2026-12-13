@@ -51,7 +51,7 @@ public partial class App : Application
         try
         {
             await engine.StartAsync(arguments);
-            var hello = await engine.RequestAsync("hello", new { protocolVersion = 1 });
+            var hello = await engine.RequestAsync("hello", new { protocolVersion = 1, compactSnapshot = true });
             UiLanguage.Configure(hello);
         }
         catch (Exception error) { startupError = error; }

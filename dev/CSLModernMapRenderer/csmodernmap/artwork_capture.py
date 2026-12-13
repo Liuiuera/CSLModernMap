@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from collections import defaultdict
+from contextlib import closing
 import math
 import hashlib
 from pathlib import Path
@@ -64,7 +65,7 @@ class ArtworkCapture:
             size = (max(1, math.ceil(bounds[2]-bounds[0])), max(1, math.ceil(bounds[3]-bounds[1])))
             if image.width > size[0] or image.height > size[1]:
                 original = image_resource(image, preview=False)
-                with image.resize(size, Image.Resampling.LANCZOS) as preview:
+                with closing(image.resize(size, Image.Resampling.LANCZOS)) as preview:
                     resource = image_resource(preview)
             else:
                 original = resource = image_resource(image)
@@ -88,12 +89,9 @@ class ArtworkCapture:
             for x in range(0, image.width, 512):
                 box = (max(0, x-8), max(0, y-8),
                        min(x+520, image.width), min(y+520, image.height))
-                tile = image.crop(box)
-                try:
+                with closing(image.crop(box)) as tile:
                     if tile.mode != 'RGBA' or tile.getbbox() is not None:
                         self.image(f'{key}:{x}:{y}', tile, box)
-                finally:
-                    tile.close()
 
     def font_details(self, text, font):
         path = Path(font.path)

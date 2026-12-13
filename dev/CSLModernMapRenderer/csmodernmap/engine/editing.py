@@ -83,6 +83,9 @@ class Editing:
                 self._record(_Edit(("theme", active), before, after))
                 if method in _THUMBNAIL_COMMANDS:
                     self.samples.thumbnail(active)
+        if method == "acknowledgeThemeUpdate":
+            # 撤销状态在记录变更后才确定。
+            return {"snapshot": self.themes.snapshot()}
         if commit:
             draft = self.themes.draft(current=after)
             result.update(draft=draft, settingsRevision=draft["settingsRevision"])

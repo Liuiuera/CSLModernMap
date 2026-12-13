@@ -27,8 +27,8 @@ public sealed partial class MainWindow
     {
         // Icon 允许多种类型，本工程的图标始终是 IconElement，域色与明暗处理依赖这一点。
         var element = (IconElement)icon!;
+        // 先注册整组命令，应用实际启用状态后统一着色。
         _ribbonColors.Add((button, element, RibbonIcons.Domain(element, domain), large, selected));
-        ApplyRibbonColors();
     }
 
     private void ConfigureAppearance(JsonElement metadata)

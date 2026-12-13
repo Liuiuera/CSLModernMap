@@ -225,14 +225,17 @@ extension InterfaceController {
             scope.font = .systemFont(ofSize:11);scope.textColor = .secondaryLabelColor;form.add(scope)
             for field in array(group["fields"]) {
                 var spec=field;if spec["kind"] as? String=="font"{spec["choices"]=model["fonts"]}
-                form.field(textValue(field["label"]),spec,field["value"] ?? "") { [weak self] value in self?.run {
-                    guard let self=self,!self.busy,self.epoch==generation else{return}
-                    let updated = try await self.engine.request("setField",["object":selection,"context":self.context,"documentEpoch":generation,"settingsRevision":model["settingsRevision"] ?? "","key":field["key"] ?? "","value":value])
+                form.field(textValue(field["label"]),spec,field["value"] ?? "") { [weak self, weak form] value in self?.run {
+                    guard let self, let form, self.inspectorForm === form, !self.busy, self.epoch == generation else { return }
+                    let mode = self.context
+                    let updated = try await self.engine.request("setField", [
+                        "object": selection, "context": mode, "documentEpoch": generation,
+                        "settingsRevision": model["settingsRevision"] ?? "", "key": field["key"] ?? "", "value": value])
                     guard self.epoch == generation else { return }
                     try await self.refreshSnapshot()
-                    guard self.epoch == generation else { return }
+                    guard self.epoch == generation, self.context == mode else { return }
+                    if self.inspectorForm === form { self.renderObject(selection, model: updated, generation: generation) }
                     try await self.refreshMapPreview()
-                    self.renderObject(selection, model: updated, generation: generation)
                 } }
                 (form.fields.last?.view as? NSControl)?.isEnabled = field["enabled"] as? Bool ?? true
             }
@@ -282,13 +285,8 @@ extension InterfaceController {
                     try await self.refreshMapPreview()
                 }
             }
-            selector.window.retained.append(selector)
-            selector.window.onClose = { [weak self, weak selector] in
-                guard let selector = selector else { return }
-                self?.panels.removeAll { $0 === selector.window }
-                selector.window.retained.removeAll()
-            }
-            panels.append(selector.window); selector.refreshAvailability(); selector.show()
+            registerPanel(selector.window, retaining: selector)
+            selector.refreshAvailability(); selector.show()
         }
     }
 }

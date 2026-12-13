@@ -1,4 +1,5 @@
 """交互预览的编译和呈现协议，以及互相替换的图片预览。"""
+from copy import deepcopy
 from pathlib import Path
 from threading import Event
 from uuid import uuid4
@@ -77,10 +78,15 @@ class Preview:
             return {"started": False}
         if not backend.preview_enabled or backend.session is None:
             return {"started": False, "theme": backend.preview_theme()}
+        if params.get("force") and backend._suspended_artwork_session is backend.session:
+            # 强制刷新等到恢复编译后才读取地图范围。
+            return {**self.compile(params), "theme": backend.preview_theme()}
         style, options = preview_inputs.prepare(backend)
         started = backend.compile_preview_scene(self.callbacks(), force=params.get("force", False),
                                                 _refresh=(style, options))
-        return {"started": started, "theme": backend._preview_theme(style, options, None)}
+        theme = backend._preview_theme(style, options, None)
+        # 部分嵌套样式仍指向编译输入，不能交给调用者修改。
+        return {"started": started, "theme": deepcopy(theme) if started else theme}
 
     def presented(self, params):
         backend = self.backend

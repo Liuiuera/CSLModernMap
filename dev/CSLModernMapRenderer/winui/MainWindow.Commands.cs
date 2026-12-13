@@ -229,11 +229,10 @@ public sealed partial class MainWindow
             if (HasFocusedField(Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChild(root, i))) return true;
         return false;
     }
-    internal Task ApplyEditorChangesAsync() => ApplyEditorChangesAsync(null);
-    internal async Task ApplyEditorChangesAsync(long? artworkStarted)
+    internal async Task ApplyEditorChangesAsync()
     {
         if (_closing || _allowMainClose) return;
-        await RefreshLivePreviewAsync(artworkStarted: artworkStarted);
+        await RefreshLivePreviewAsync();
         await RefreshSnapshotAsync();
     }
     private async Task CloseEditorsAndWindowAsync()
@@ -548,10 +547,12 @@ public sealed partial class MainWindow
             _artworkRotation.SelectedItem = _artworkRotation.Items.OfType<ComboBoxItem>().Single(item => (int)item.Tag == next);
             await UpdateArtworkConfigurationAsync(); return;
         }
-        await _engine.RequestAsync("setOutputOption", new { key = "rotationDelta", value = delta });
+        var epoch = _engineDocumentEpoch;
+        await _engine.RequestAsync("setOutputOption", new { key = "rotationDelta", value = delta, documentEpoch = epoch });
+        if (_closing || epoch != _engineDocumentEpoch) return;
         if (_compatibilityPreview) QueueCompatibilityPreview();
         await RefreshSnapshotAsync();
-        if (_cityArtwork) await RefreshCityArtworkAsync();
+        if (!_closing && epoch == _engineDocumentEpoch && _cityArtwork) await RefreshCityArtworkAsync();
     }
 
     private void ApplySharedRotation()

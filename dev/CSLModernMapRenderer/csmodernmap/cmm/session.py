@@ -77,6 +77,12 @@ class ServiceCache:
             for k in keys_to_remove:
                 del self._store[k]
 
+    def invalidate_except(self, services: set[str]) -> None:
+        """只保留明确不受本次变更影响的服务，未知依赖仍失效。"""
+        for key in tuple(self._store):
+            if key[0] not in services:
+                self._store.pop(key, None)
+
     def keep_only(self, service: str, params: dict[str, Any] | Any) -> None:
         """Keep a single slot for *service* + *params*, dropping variants.
 

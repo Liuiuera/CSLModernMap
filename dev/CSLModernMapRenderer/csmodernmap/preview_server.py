@@ -18,6 +18,9 @@ from ._paths import icons_library_dir
 from .preview_geojson import _json_bytes, _traffic_collection
 
 
+_TRANSFER_CHUNK = 1024 * 1024
+
+
 def poi_atlas_dir(appearance: str) -> Path:
     if appearance not in ("light", "dark"):
         raise ValueError(f"Unknown POI appearance: {appearance}")
@@ -125,11 +128,13 @@ class _PreviewRequestHandler(BaseHTTPRequestHandler):
             relative = parts[3:] or ["manifest.json"]
             if relative == ["traffic.geojson"]:
                 try:
-                    body = bundle.traffic_path().read_bytes()
+                    source = bundle.traffic_path().open("rb")
                 except Exception:
                     logging.getLogger(__name__).exception("生成交通状态图层失败")
                     return self.send_error(500, "Traffic source generation failed")
-                return self._data(body, "application/geo+json; charset=utf-8")
+                with source:
+                    self._data_headers(os.fstat(source.fileno()).st_size, "application/geo+json; charset=utf-8")
+                    return shutil.copyfileobj(source, self.wfile, length=_TRANSFER_CHUNK)
             if relative == ["navigation.json"]:
                 payload = bundle.navigation_payload()
                 if payload is None:
@@ -140,14 +145,17 @@ class _PreviewRequestHandler(BaseHTTPRequestHandler):
             bundle.release()
 
     def _data(self, body, mime, encoding=None):
+        self._data_headers(len(body), mime, encoding)
+        self.wfile.write(body)
+
+    def _data_headers(self, size, mime, encoding=None):
         self.send_response(200)
         self.send_header("Content-Type", mime)
-        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Content-Length", str(size))
         self.send_header("Cache-Control", "no-store")
         if encoding:
             self.send_header("Content-Encoding", encoding)
         self.end_headers()
-        self.wfile.write(body)
 
     def _file(self, root, relative, *, scene=False):
         try:
@@ -158,6 +166,8 @@ class _PreviewRequestHandler(BaseHTTPRequestHandler):
         if not target.is_file():
             return self.send_error(404)
         with target.open("rb") as source:
+            size = os.fstat(source.fileno()).st_size
+            body = None
             # 每次发布均创建独立且不可变的场景目录。清单禁止存储，其余资源按 URL 标识。
             if target.name == "manifest.json":
                 etag = None
@@ -165,8 +175,14 @@ class _PreviewRequestHandler(BaseHTTPRequestHandler):
                 identity = str(relative_path).encode()
                 etag = f'"{root.name}-{hashlib.sha256(identity).hexdigest()[:24]}"'
             else:
-                etag = '"' + hashlib.file_digest(source, "sha256").hexdigest()[:24] + '"'
-                source.seek(0)
+                # Viewer 与图集按内容校验，小文件直接复用计算摘要的字节。
+                if size <= _TRANSFER_CHUNK:
+                    body = source.read(size)
+                    digest = hashlib.sha256(body)
+                else:
+                    digest = hashlib.file_digest(source, "sha256")
+                    source.seek(0)
+                etag = '"' + digest.hexdigest()[:24] + '"'
             if etag and self.headers.get("If-None-Match") == etag:
                 self.send_response(304)
                 return self.end_headers()
@@ -175,14 +191,17 @@ class _PreviewRequestHandler(BaseHTTPRequestHandler):
                 mime = "application/geo+json; charset=utf-8"
             self.send_response(200)
             self.send_header("Content-Type", mime)
-            self.send_header("Content-Length", str(os.fstat(source.fileno()).st_size))
+            self.send_header("Content-Length", str(size))
             if etag:
                 self.send_header("ETag", etag)
             self.send_header("Cache-Control", "no-store" if target.name == "manifest.json"
                              else "private, max-age=31536000, immutable")
             self.send_header("X-Content-Type-Options", "nosniff")
             self.end_headers()
-            shutil.copyfileobj(source, self.wfile, length=1024 * 1024)
+            if body is not None:
+                self.wfile.write(body)
+            else:
+                shutil.copyfileobj(source, self.wfile, length=_TRANSFER_CHUNK)
 
     def log_message(self, _format: str, *_args) -> None:
         return

@@ -107,42 +107,27 @@ struct TransitLineSelection {
     }
 }
 
-@MainActor final class TransitLineSelector: NSObject, NSSearchFieldDelegate {
-    let window: EditorWindow
+@MainActor final class TransitLineSelector: SelectionPanel, NSSearchFieldDelegate {
     private(set) var selection: TransitLineSelection
     let metro: Bool
     private let types: [JSON]
     private var enabledTypes: Set<String>
     private let categories: [String]
-    let search = NSSearchField()
-    let category = NSPopUpButton(frame: .zero, pullsDown: false)
-    let state = NSPopUpButton(frame: .zero, pullsDown: false)
-    let sort = NSPopUpButton(frame: .zero, pullsDown: false)
-    let results = FormView()
-    let summary = NSTextField(wrappingLabelWithString: "")
-    let notice = NSTextField(wrappingLabelWithString: "")
     private let allButton = ActionButton("全部线路") {}
     private let noneButton = ActionButton("全部不选") {}
-    private let selectResults = ActionButton("选择筛选结果") {}
-    private let clearResults = ActionButton("取消选择筛选结果") {}
-    private let commitButton = ActionButton("应用") {}
-    private let cancelButton = ActionButton("取消") {}
     private(set) var visible: [TransitLineSelection.Choice] = []
-    var unavailableReason: (() -> String?)?
     var apply: ((TransitLineSelector) -> Void)?
 
     init(metro: Bool, items: [JSON], selected: Set<Int>?, types: [JSON], enabledTypes: Set<String>) {
         self.metro = metro; self.types = types; self.enabledTypes = enabledTypes
         selection = TransitLineSelection(items: items, selected: selected)
         categories = Set(selection.choices.map(\.type)).sorted(by: TransitTypePresentation.precedes)
-        window = EditorWindow(metro ? "地铁线路筛选" : "公共交通线路筛选", width: 660, height: 700)
-        super.init()
+        super.init(window: EditorWindow(metro ? "地铁线路筛选" : "公共交通线路筛选", width: 660, height: 700))
         window.minSize = NSSize(width: 520, height: 490)
         search.placeholderString = localized("搜索线路名称、编号、类型或详情")
         search.delegate = self; search.sendsSearchStringImmediately = true
         category.addItem(withTitle: localized("全部交通类型"))
         for type in categories { category.menu?.addItem(NSMenuItem(title: typeTitle(type), action: nil, keyEquivalent: "")) }
-        state.addItems(withTitles: ["全部", "已选", "未选"].map(localized))
         for key in selection.sorts {
             let titles: [String]
             switch key {
@@ -152,11 +137,6 @@ struct TransitLineSelection {
             case .length: titles = ["长度升序", "长度降序"]
             }
             sort.addItems(withTitles: titles.map(localized))
-        }
-        for popup in [category, state, sort] { popup.target = self; popup.action = #selector(filtersChanged) }
-        let filters = row([category, state, sort], gap: 8)
-        for popup in [category, state, sort] {
-            popup.widthAnchor.constraint(equalTo: filters.widthAnchor, multiplier: 1 / 3, constant: -16 / 3).isActive = true
         }
         allButton.perform = { [weak self] in self?.selectAll(true) }
         noneButton.perform = { [weak self] in self?.selectAll(false) }
@@ -168,18 +148,8 @@ struct TransitLineSelection {
         for (control, title) in [(search, "搜索线路"), (category, "交通类型筛选"), (state, "选择状态筛选"), (sort, "线路排序")] as [(NSControl, String)] {
             control.setAccessibilityLabel(localized(title))
         }
-        summary.font = .systemFont(ofSize: 12); summary.textColor = .secondaryLabelColor
-        notice.font = .systemFont(ofSize: 11); notice.textColor = .secondaryLabelColor
-        let controls = column([search, filters, row([selectResults, clearResults]), row([allButton, noneButton]), summary, notice], gap: 8)
-        for view in [search, filters, summary, notice] { view.widthAnchor.constraint(equalTo: controls.widthAnchor).isActive = true }
         commitButton.perform = { [weak self] in self?.commit() }
-        cancelButton.perform = { [weak self] in self?.cancel() }
-        cancelButton.keyEquivalent = "\u{1b}"
-        let actions = row([commitButton, cancelButton])
-        let layout = column([controls, results, actions], gap: 12)
-        let host = window.surface; pin(layout, in: host, inset: 18)
-        for view in [controls, results, actions] { view.widthAnchor.constraint(equalTo: layout.widthAnchor).isActive = true }
-        results.setContentHuggingPriority(.defaultLow, for: .vertical)
+        layout(filterAction: #selector(filtersChanged), bulk: [row([selectResults, clearResults]), row([allButton, noneButton])])
         results.heightAnchor.constraint(greaterThanOrEqualToConstant: 100).isActive = true
         rebuild()
     }
@@ -202,10 +172,6 @@ struct TransitLineSelection {
         selection.set(Set(visible.map(\.id)), enabled: enabled)
         window.dirty = selection.dirty; rebuild(resetScroll: false)
     }
-    func cancel() {
-        guard !window.saving else { return }
-        window.dirty = false; window.close()
-    }
     func commit() {
         guard editable, hasApplicableSelection, let apply = apply else { return }
         window.saving = true; refreshAvailability(); apply(self)
@@ -218,8 +184,7 @@ struct TransitLineSelection {
         noneButton.isEnabled = editable && (selection.selected == nil || !selection.ids.isEmpty)
         selectResults.isEnabled = editable && visible.contains { $0.available && !selection.contains($0.id) }
         clearResults.isEnabled = editable && visible.contains { $0.available && selection.contains($0.id) }
-        cancelButton.isEnabled = !window.saving
-        for control in [search, category, state, sort] as [NSControl] { control.isEnabled = !window.saving }
+        updateFilters()
         for (field, choice) in zip(results.fields, visible) { (field.view as? NSControl)?.isEnabled = editable && choice.available }
         let hint: String
         if metro && selection.ids.isEmpty { hint = "请至少选择一条地铁示意图线路" }

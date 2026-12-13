@@ -2,6 +2,7 @@
 using System.Collections.ObjectModel;
 using System.Text.Json;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Imaging;
@@ -437,7 +438,7 @@ public sealed partial class MainWindow : Window
 
     private async Task ApplySnapshotAsync(JsonElement snapshot)
     {
-        if (snapshot.GetProperty("documentEpoch").GetInt32() != _engineDocumentEpoch) return;
+        if (_closing || snapshot.GetProperty("documentEpoch").GetInt32() != _engineDocumentEpoch) return;
         var themeChanged = snapshot.TryGetProperty("themeRevision", out var revision) &&
             _snapshot.ValueKind == JsonValueKind.Object && _snapshot.TryGetProperty("themeRevision", out var previous) &&
             revision.GetString() != previous.GetString();
@@ -448,27 +449,17 @@ public sealed partial class MainWindow : Window
         RefreshOutsideTerrainControls();
         ApplySharedRotation();
         SetDocumentEnabled(_snapshot.GetProperty("hasDocument").GetBoolean());
-        if (_recentMenu is not null)
-        {
-            _recentMenu.Items.Clear();
-            foreach (var item in _snapshot.GetProperty("recentFiles").EnumerateArray())
-            {
-                var path = item.GetString();
-                if (string.IsNullOrWhiteSpace(path)) continue;
-                var entry = new MenuFlyoutItem { Text = Path.GetFileName(path) };
-                entry.Click += async (_, _) => await RunAsync(() => OpenPathAsync(path));
-                _recentMenu.Items.Add(entry);
-            }
-            if (_recentMenu.Items.Count == 0)
-                _recentMenu.Items.Add(new MenuFlyoutItem { Text = UiLanguage.Text("MainWindow_xaml_RefreshSnapshotAsync_C3FE933AA4"), IsEnabled = false });
-        }
-        RefreshFileRecent();
+        RefreshRecentMenus(_snapshot.GetProperty("recentFiles"));
+        var layers = _snapshot.GetProperty("layers");
+        var visibleSuffix = UiLanguage.Text("MainWindow_xaml_RefreshSnapshotAsync_645432A5BF");
+        var hiddenSuffix = UiLanguage.Text("MainWindow_xaml_RefreshSnapshotAsync_96E5815C15");
         foreach (var (key, button) in _layerButtons)
         {
-            var enabled = _snapshot.GetProperty("layers").TryGetProperty(key, out _) && LayerVisible(key);
-            button.IsChecked = enabled;
-            var label = button.Label ?? key;
-            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, label + (enabled ? UiLanguage.Text("MainWindow_xaml_RefreshSnapshotAsync_645432A5BF") : UiLanguage.Text("MainWindow_xaml_RefreshSnapshotAsync_96E5815C15")));
+            var visible = layers.TryGetProperty(key, out _) && LayerVisible(key);
+            if (button.IsChecked != visible) button.IsChecked = visible;
+            // 点击时勾选状态可能已经更新，无障碍名称仍需独立同步。
+            var name = (button.Label ?? key) + (visible ? visibleSuffix : hiddenSuffix);
+            if (AutomationProperties.GetName(button) != name) AutomationProperties.SetName(button, name);
         }
         UpdateThemeGalleries();
         var themeError = _snapshot.TryGetProperty("themeLoadError", out var errorValue) ? errorValue.GetString() ?? "" : "";
@@ -485,9 +476,14 @@ public sealed partial class MainWindow : Window
         }
         if (_poiGallery is not null)
         {
-            _syncingPoiGallery = true;
-            try { _poiGallery.SelectedItem = _poiChoices.FirstOrDefault(item => item.Id == _snapshot.GetProperty("fields").GetProperty("poi.set").GetString()); }
-            finally { _syncingPoiGallery = false; }
+            var id = _snapshot.GetProperty("fields").GetProperty("poi.set").GetString();
+            var choice = _poiChoices.FirstOrDefault(item => item.Id == id);
+            if (!ReferenceEquals(_poiGallery.SelectedItem, choice))
+            {
+                _syncingPoiGallery = true;
+                try { _poiGallery.SelectedItem = choice; }
+                finally { _syncingPoiGallery = false; }
+            }
         }
         if (themeChanged && _objectInspector is { } fields) await fields.RefreshThemeAsync();
         else if (themeChanged && _inspectorSelection is null && _inspectorCategory is { } path && _artworkEditor is null &&
@@ -497,7 +493,6 @@ public sealed partial class MainWindow : Window
         if ((_artworkEditor ?? _themeEditor) is { } editor && revision.ValueKind == JsonValueKind.String)
             await editor.SynchronizeThemeAsync(revision.GetString()!);
         RefreshMapOverview();
-        ApplyPendingSettingsSnapshot();
         await RefreshBuildingCatalogAsync();
     }
 
@@ -520,10 +515,11 @@ public sealed partial class MainWindow : Window
             _layerContextGroup.Header = _context == "metro" ? UiLanguage.Text("MainWindow_xaml_SetDocumentEnabled_0E097C11F5") : UiLanguage.Text("MainWindow_xaml_SetDocumentEnabled_336CD8FA47");
             _returnToMapLayers!.IsEnabled = enabled;
         }
-        RefreshLayerBindings();
+        RefreshLayerBindings(paint: false);
         _objectInspector?.SetAvailable(enabled && _context is "map" or "transit");
         RefreshContextRibbon();
         UpdateCommandStates();
+        ApplyRibbonColors();
         SendPreviewUiState();
         ApplyPreviewStatus();
     }
@@ -656,10 +652,13 @@ public sealed partial class MainWindow : Window
         RmpWorkspace.Visibility = Visibility.Collapsed;
         if (_transitTab is not null && !Ribbon.Tabs.Contains(_transitTab)) Ribbon.Tabs.Add(_transitTab);
         Ribbon.SelectedTab = Ribbon.Tabs[^1];
+        var generation = _documentGeneration;
         await RefreshSnapshotAsync();
+        if (_closing || generation != _documentGeneration || _context != "transit" || !CurrentDocumentAvailable) return;
         ApplyContext();
         await RefreshLivePreviewAsync();
-        await ShowTransitSettingsAsync();
+        if (_closing || generation != _documentGeneration || _context != "transit") return;
+        await ShowContextParametersAsync(false, refresh: false);
         ApplyMapTaskState();
     }
 
@@ -679,7 +678,9 @@ public sealed partial class MainWindow : Window
         Ribbon.SelectedTab = Ribbon.Tabs[^1];
         RmpWorkspace.Visibility = Visibility.Visible;
         _mapTask.Reset(_rmpView?.IsReady == true);
+        var generation = _documentGeneration;
         await ShowMetroSettingsAsync();
+        if (_closing || generation != _documentGeneration || _context != "metro" || !CurrentDocumentAvailable) return;
         ApplyContext();
         if (_rmpView?.IsReady != true) await GenerateRmpAsync();
         else if (_generationSettingsChanged) ShowNotice(RmpText("SettingsChanged"));
@@ -697,19 +698,24 @@ public sealed partial class MainWindow : Window
         RmpWorkspace.Visibility = Visibility.Collapsed;
         _mapTask.Reset(!string.IsNullOrEmpty(_sceneId)); ApplyMapTaskState();
         Ribbon.SelectedTab = Ribbon.Tabs[0];
+        var generation = _documentGeneration;
         await RefreshSnapshotAsync();
+        if (_closing || generation != _documentGeneration || _context != "map" || !CurrentDocumentAvailable) return;
         ApplyContext();
         await RefreshLivePreviewAsync();
+        if (_closing || generation != _documentGeneration || _context != "map") return;
         ShowMapOverview();
         ApplyMapTaskState();
     }
 
-    private void ApplyContext()
+    private void ApplyContext(bool newScene = false)
     {
         var state = _snapshot;
-        ApplySharedRotation();
+        // 普通操作已在 ApplySnapshotAsync 同步控件，首次呈现场景还要发送旋转和图层状态。
+        if (newScene) ApplySharedRotation();
         ContextText.Text = _context switch { "transit" => UiLanguage.Text("MainWindow_xaml_ApplyContextAsync_5A85707DE5"), "metro" => UiLanguage.Text("MainWindow_xaml_ApplyContextAsync_FA5D23884E") + " · RMP", _ => UiLanguage.Text("MainWindow_xaml_ApplyContextAsync_2E9A956FC6") };
-        SetDocumentEnabled(state.GetProperty("hasDocument").GetBoolean() && !_engineBusy && !_engineUnavailable);
+        var enabled = state.GetProperty("hasDocument").GetBoolean() && !_engineBusy && !_engineUnavailable && !_loadingDocument;
+        if (newScene || enabled != _documentEnabled) SetDocumentEnabled(enabled);
         UpdateScaleAndLayout();
         ViewerToolbar.Visibility = _context == "metro" ? Visibility.Collapsed : Visibility.Visible;
         MapView.Visibility = _context == "metro" || _compatibilityPreview ? Visibility.Collapsed : Visibility.Visible;
@@ -763,11 +769,7 @@ public sealed partial class MainWindow : Window
         editor.StateChanged += (_, _) => UpdateThemeGalleryCommands();
         try
         {
-            if (await editor.ShowAsync())
-            {
-                await RefreshLivePreviewAsync();
-                await RefreshSnapshotAsync();
-            }
+            if (await editor.ShowAsync()) await ApplyEditorChangesAsync();
         }
         finally { if (_themeEditor == editor) _themeEditor = null; }
         }
@@ -787,11 +789,7 @@ public sealed partial class MainWindow : Window
         _poiEditor = editor;
         try
         {
-            if (await editor.ShowAsync())
-            {
-                await RefreshLivePreviewAsync();
-                await RefreshSnapshotAsync();
-            }
+            if (await editor.ShowAsync()) await ApplyEditorChangesAsync();
         }
         finally { if (_poiEditor == editor) _poiEditor = null; }
         }
@@ -800,9 +798,8 @@ public sealed partial class MainWindow : Window
 
     private bool _engineBusy;
     private bool _engineUnavailable;
-    private Task CancelCurrentTaskAsync() => CancelCurrentTaskCoreAsync(true);
 
-    private async Task CancelCurrentTaskCoreAsync(bool showStatus)
+    private async Task CancelCurrentTaskAsync()
     {
         if (_cityArtwork && !_cityArtworkExporting) { await TryLeaveArtworkEditorAsync(); return; }
         if (_generatingRmp) _cancellingRmp = true;
@@ -819,7 +816,7 @@ public sealed partial class MainWindow : Window
         if (!IsCurrentPreview(instance)) return;
         if (result.TryGetProperty("cancelRequested", out var requested) && requested.GetBoolean())
         {
-            if (showStatus) ShowNotice(UiLanguage.Text("MainWindow_xaml_CancelCurrentTaskCoreAsync_E8E08B0F61"));
+            ShowNotice(UiLanguage.Text("MainWindow_xaml_CancelCurrentTaskCoreAsync_E8E08B0F61"));
             return;
         }
         if (result.GetProperty("cancelled").GetBoolean())
@@ -830,13 +827,13 @@ public sealed partial class MainWindow : Window
             _awaitingScene = false;
             if (result.TryGetProperty("previewRevision", out var cancelled)) _cancelledBeforeRevision = cancelled.GetInt32();
             if (!_previewStarting) _previewRecovering = false;
-            if (showStatus) _mapTask.Cancel(_mapTask.Generation);
+            _mapTask.Cancel(_mapTask.Generation);
             ApplyMapTaskState();
             _engineBusy = false;
             SetDocumentEnabled(_snapshot.ValueKind == JsonValueKind.Object &&
                 _snapshot.GetProperty("hasDocument").GetBoolean());
         }
-        if (showStatus && !result.GetProperty("cancelled").GetBoolean())
+        else
             ShowNotice(result.GetProperty("message").GetString() ?? UiLanguage.Text("MainWindow_xaml_CancelCurrentTaskCoreAsync_BD768D3131"));
     }
 
@@ -894,11 +891,12 @@ public sealed partial class MainWindow : Window
             }
         }
         var result = await _engine.RequestAsync("setTheme", new { theme });
-        if (generation != _documentGeneration) return;
-        await ApplySnapshotAsync(result.GetProperty("snapshot"));
-        if (generation != _documentGeneration) return;
+        if (_closing || generation != _documentGeneration) return;
+        // 主题已生效。检查器或建筑目录同步失败时仍需刷新地图。
+        await RunAsync(() => ApplySnapshotAsync(result.GetProperty("snapshot")));
+        if (_closing || generation != _documentGeneration) return;
         await RefreshLivePreviewAsync();
-        if (theme != previousTheme && theme != "satellite")
+        if (!_closing && generation == _documentGeneration && theme != previousTheme && theme != "satellite")
             await ShowThemeUpdateAsync();
     }
 
@@ -907,7 +905,7 @@ public sealed partial class MainWindow : Window
     {
         if (_cityArtwork)
         {
-            await RefreshCityArtworkCoreAsync(artworkStarted, debounce: !layerRefresh, layerRefresh: layerRefresh);
+            await RefreshCityArtworkAsync(artworkStarted, debounce: !layerRefresh, layerRefresh: layerRefresh);
             return;
         }
         if (_compatibilityPreview) { QueueCompatibilityPreview(immediate: layerRefresh, layerRefresh: layerRefresh); return; }

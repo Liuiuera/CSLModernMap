@@ -39,20 +39,26 @@ namespace CSLModernMap.Exporter
                 throw new InvalidDataException(string.Format(CultureInfo.InvariantCulture,
                     "Expected {0}x{0} terrain/water samples. RawHeights2={1}, BlockHeights={2}, water={3}.",
                     side, rawHeights.Length, blockHeights.Length, waterCells.Length));
-            float[] heights = new float[total], depths = new float[total];
-            for (int i = 0; i < total; i++)
-            {
-                ushort land = rawHeights[i];
-                ushort water = waterCells[i].m_height;
-                ushort waterValue = water < 64
-                    ? water
-                    : (ushort)(blockHeights[i] - land + water);
-                heights[i] = land / 64f;
-                depths[i] = waterValue / 64f;
-            }
             byte[] heightData = new byte[total * 4], waterData = new byte[total * 4];
-            Buffer.BlockCopy(heights, 0, heightData, 0, heightData.Length);
-            Buffer.BlockCopy(depths, 0, waterData, 0, waterData.Length);
+            // Keep the snapshot's byte format without a second full pair of float grids.
+            float[] heights = new float[8192], depths = new float[8192];
+            for (int offset = 0; offset < total; offset += heights.Length)
+            {
+                int count = Math.Min(heights.Length, total - offset);
+                for (int j = 0; j < count; j++)
+                {
+                    int i = offset + j;
+                    ushort land = rawHeights[i];
+                    ushort water = waterCells[i].m_height;
+                    ushort waterValue = water < 64
+                        ? water
+                        : (ushort)(blockHeights[i] - land + water);
+                    heights[j] = land / 64f;
+                    depths[j] = waterValue / 64f;
+                }
+                Buffer.BlockCopy(heights, 0, heightData, offset * 4, count * 4);
+                Buffer.BlockCopy(depths, 0, waterData, offset * 4, count * 4);
+            }
             TerrainHeight = heightData; TerrainWater = waterData;
         }
 

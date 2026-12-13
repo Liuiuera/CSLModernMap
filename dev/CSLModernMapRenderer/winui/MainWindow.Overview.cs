@@ -10,6 +10,7 @@ public sealed partial class MainWindow
 {
     private StackPanel? _overview;
     private ComboBox? _overviewTheme;
+    private (string? Id, string? Name, bool Builtin)[]? _overviewThemes;
     private readonly Dictionary<string, TextBlock> _overviewStats = new();
     private bool _updatingOverview;
     private JsonElement? _mapStatistics;
@@ -94,22 +95,28 @@ public sealed partial class MainWindow
 
     private void RefreshMapOverview()
     {
-        if (_overview is null || _snapshot.ValueKind != JsonValueKind.Object) return;
+        if (_overview is null || !SettingsPanel.Children.Contains(_overview) || _snapshot.ValueKind != JsonValueKind.Object) return;
         if (HasFocusedField(_overview)) return;
         _updatingOverview = true;
         try
         {
-            _overviewTheme!.Items.Clear();
-            foreach (var builtin in new[] { true, false })
+            var themes = _snapshot.GetProperty("themes").EnumerateArray().Select(theme =>
+                (Id: theme.GetProperty("id").GetString(), Name: theme.GetProperty("name").GetString(),
+                 Builtin: theme.GetProperty("builtin").GetBoolean()));
+            if (_overviewThemes is null || !_overviewThemes.SequenceEqual(themes))
             {
-                var themes = _snapshot.GetProperty("themes").EnumerateArray().Where(theme => theme.GetProperty("builtin").GetBoolean() == builtin).ToArray();
-                if (themes.Length == 0) continue;
-                _overviewTheme.Items.Add(new ComboBoxItem { Content = UiLanguage.Text(builtin ? "ThemeEditor_Builtins" : "ThemeEditor_Personal"), IsEnabled = false });
-                foreach (var theme in themes)
-                    _overviewTheme.Items.Add(new ComboBoxItem { Content = theme.GetProperty("name").GetString(), Tag = theme.GetProperty("id").GetString() });
+                _overviewTheme!.Items.Clear();
+                _overviewThemes = themes.ToArray();
+                foreach (var group in _overviewThemes.GroupBy(theme => theme.Builtin).OrderByDescending(group => group.Key))
+                {
+                    _overviewTheme.Items.Add(new ComboBoxItem { Content = UiLanguage.Text(group.Key ? "ThemeEditor_Builtins" : "ThemeEditor_Personal"), IsEnabled = false });
+                    foreach (var theme in group)
+                        _overviewTheme.Items.Add(new ComboBoxItem { Content = theme.Name, Tag = theme.Id });
+                }
             }
-            foreach (ComboBoxItem item in _overviewTheme.Items)
-                if (item.Tag is string id && id == _snapshot.GetProperty("theme").GetString()) _overviewTheme.SelectedItem = item;
+            var selected = _snapshot.GetProperty("theme").GetString();
+            if ((_overviewTheme!.SelectedItem as ComboBoxItem)?.Tag as string != selected)
+                _overviewTheme.SelectedItem = _overviewTheme.Items.OfType<ComboBoxItem>().FirstOrDefault(item => item.Tag is string id && id == selected);
         }
         finally { _updatingOverview = false; }
         RefreshOverviewStatistics();
@@ -117,7 +124,7 @@ public sealed partial class MainWindow
 
     private void RefreshOverviewStatistics()
     {
-        if (_overview is null || _snapshot.ValueKind != JsonValueKind.Object) return;
+        if (_overview is null || !SettingsPanel.Children.Contains(_overview) || _snapshot.ValueKind != JsonValueKind.Object) return;
         var info = _snapshot.GetProperty("cityInfo");
         var available = CurrentDocumentAvailable;
         // 统计由引擎算好下发；未装城市时不编数字。

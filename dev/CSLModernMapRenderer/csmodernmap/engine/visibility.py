@@ -55,8 +55,9 @@ def set_label_filter(backend, key, enabled):
     attr = _LABEL_FILTERS.get(str(key))
     if attr is None:
         return False
-    setattr(backend, attr, bool(enabled))
-    backend._schedule_settings_save()
+    if getattr(backend, attr) != bool(enabled):
+        setattr(backend, attr, bool(enabled))
+        backend._schedule_settings_save()
     return True
 
 
@@ -68,8 +69,11 @@ def map_symbol_visibility(backend):
 
 
 def set_map_symbol_visibility(backend, changes):
-    backend._settings["values"]["map_symbol_visibility"] = {**backend.map_symbol_visibility(), **changes}
-    backend._schedule_settings_save()
+    current = backend.map_symbol_visibility()
+    updated = {**current, **changes}
+    if current != updated:
+        backend._settings["values"]["map_symbol_visibility"] = updated
+        backend._schedule_settings_save()
 
 
 def apply_map_symbol_visibility(backend, visibility):
@@ -91,15 +95,13 @@ def map_layer_visibility(backend):
 
 
 def set_layer_visibility(backend, key, enabled):
-    if key == "satellite":
-        if bool(enabled) == backend.layer_visibility[key]:
-            return
-        if enabled:
-            from ..satellite_image import ensure_satellite
-            ensure_satellite(backend.document, progress=lambda pct, msg: backend._emit("progress", pct, msg))
-        backend.layer_visibility[key] = bool(enabled)
-    elif key in backend.layer_visibility:
-        backend.layer_visibility[key] = bool(enabled)
+    if key not in backend.layer_visibility or backend.layer_visibility[key] == bool(enabled):
+        return
+    if key == "satellite" and enabled:
+        from ..satellite_image import ensure_satellite
+        ensure_satellite(backend.document, progress=lambda pct, msg: backend._emit("progress", pct, msg))
+    backend.layer_visibility[key] = bool(enabled)
+    if key != "satellite":
         backend._schedule_settings_save()
 
 

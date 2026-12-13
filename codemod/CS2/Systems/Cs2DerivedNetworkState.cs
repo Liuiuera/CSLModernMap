@@ -265,7 +265,7 @@ namespace CSLModernMap.Systems
             return value.ToString("0.000", CultureInfo.InvariantCulture);
         }
 
-        private static void AppendPoints(StringBuilder json, List<float3> points)
+        internal static void AppendPoints(StringBuilder json, List<float3> points)
         {
             for (var i = 0; i < points.Count; i++)
             {
@@ -278,7 +278,7 @@ namespace CSLModernMap.Systems
             }
         }
 
-        private static void AppendVec3(StringBuilder json, float3 value)
+        internal static void AppendVec3(StringBuilder json, float3 value)
         {
             json.Append("{\"x\": ").Append(CmmJson.FormatFloat(value.x))
                 .Append(", \"y\": ").Append(CmmJson.FormatFloat(value.y))

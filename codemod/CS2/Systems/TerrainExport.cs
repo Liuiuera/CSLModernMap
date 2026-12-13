@@ -1,7 +1,6 @@
 using System;
 using System.Globalization;
 using System.IO;
-using System.IO.Compression;
 using System.Text;
 using Game.Simulation;
 using Unity.Entities;
@@ -314,54 +313,8 @@ namespace CSLModernMap.Systems
                 .Append(", \"axis\": \"rows=north;columns=east\"")
                 .Append(", \"encoding\": \"base64+zlib+float32-row-major\"")
                 .Append(", \"data\": \"");
-            json.Append(Encode(values));
+            json.Append(CmmGrid.Encode(values));
             json.Append("\"}");
-        }
-
-        /// <summary>将浮点网格封装为带校验值的压缩数据</summary>
-        private static string Encode(float[] values)
-        {
-            var raw = new byte[values.Length * 4];
-            Buffer.BlockCopy(values, 0, raw, 0, raw.Length);
-
-            using (var output = new MemoryStream(raw.Length / 3))
-            {
-                output.WriteByte(0x78);
-                output.WriteByte(0x9C);
-                using (var deflate = new DeflateStream(output, CompressionMode.Compress, true))
-                {
-                    deflate.Write(raw, 0, raw.Length);
-                }
-
-                var adler = Adler32(raw);
-                output.WriteByte((byte)(adler >> 24));
-                output.WriteByte((byte)(adler >> 16));
-                output.WriteByte((byte)(adler >> 8));
-                output.WriteByte((byte)adler);
-                return Convert.ToBase64String(output.GetBuffer(), 0, (int)output.Length);
-            }
-        }
-
-        private static uint Adler32(byte[] data)
-        {
-            const uint mod = 65521;
-            uint a = 1, b = 0;
-            var index = 0;
-            while (index < data.Length)
-            {
-                var block = Math.Min(5552, data.Length - index);
-                for (var i = 0; i < block; i++)
-                {
-                    a += data[index + i];
-                    b += a;
-                }
-
-                a %= mod;
-                b %= mod;
-                index += block;
-            }
-
-            return (b << 16) | a;
         }
 
         private static string Num(float value)

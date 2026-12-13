@@ -60,7 +60,7 @@ public sealed partial class MainWindow
             {
                 var selected = await _engine.RequestAsync("setTheme", new { theme = "satellite" });
                 if (!Current()) return;
-                await ApplySnapshotAsync(selected.GetProperty("snapshot"));
+                await RunAsync(() => ApplySnapshotAsync(selected.GetProperty("snapshot")));
                 if (Current()) await RefreshLivePreviewAsync();
             }
             return;

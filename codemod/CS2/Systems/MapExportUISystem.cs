@@ -2,10 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
-using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
-using Colossal.Mathematics;
 using Colossal.PSI.Common;
 using Game;
 using Game.City;
@@ -500,38 +498,6 @@ namespace CSLModernMap.Systems
             if (average < -1f) return "TUNNEL";
             if (average > 1f) return "ELEVATED";
             return "GROUND";
-        }
-
-        private static void AppendCurve(StringBuilder json, Game.Net.Curve curve)
-        {
-            var samples = Math.Max(2, Math.Min(64, (int)Math.Ceiling(curve.m_Length / 24f) + 1));
-            for (var i = 0; i < samples; i++)
-            {
-                if (i > 0) json.Append(',');
-                AppendVec3(json, MathUtils.Position(curve.m_Bezier, (float)i / (samples - 1)));
-            }
-        }
-
-        private static void AppendVec3(StringBuilder json, Unity.Mathematics.float3 value)
-        {
-            json.Append("{\"x\": ").Append(CmmJson.FormatFloat(value.x))
-                .Append(", \"y\": ").Append(CmmJson.FormatFloat(value.y))
-                .Append(", \"z\": ").Append(CmmJson.FormatFloat(value.z)).Append('}');
-        }
-
-        private static string CombineIssueArrays(string first, string second)
-        {
-            if (string.IsNullOrEmpty(first) || first == "[]")
-            {
-                return string.IsNullOrEmpty(second) ? "[]" : second;
-            }
-
-            if (string.IsNullOrEmpty(second) || second == "[]")
-            {
-                return first;
-            }
-
-            return first.Substring(0, first.Length - 1) + ", " + second.Substring(1);
         }
 
         private const string ResultNoticeId = "CSLModernMap.Export.Result";

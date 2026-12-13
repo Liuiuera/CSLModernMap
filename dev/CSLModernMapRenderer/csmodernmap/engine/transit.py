@@ -57,7 +57,7 @@ class Transit:
             "transit": self.draft_options() if editing else self.backend.transit_options(style=style),
             "metro": self._read("metro"),
         }
-        lines = self.backend.transit_line_headers()
+        lines = self.backend.transit_ids_by_type()
         selection = {key: self._summary(lines, opts) for key, opts in views.items()}
         return {
             "transitTypes": [{"key": key, "label": tr(label)} for key, label in TRANSIT_TYPES],
@@ -78,12 +78,14 @@ class Transit:
         selected = None if ids is None else set(ids)
         total = count = 0
         kinds = set()
-        for line in lines:
-            if line["type"] in types:
-                total += 1
-                if selected is None or line["id"] in selected:
-                    count += 1
-                    kinds.add(line["type"])
+        for kind, members in lines.items():
+            if kind not in types:
+                continue
+            total += len(members)
+            matches = len(members) if selected is None else sum(line_id in selected for line_id in members)
+            if matches:
+                count += matches
+                kinds.add(kind)
         return {"selected": count, "total": total,
                 "types": [kind for kind, _ in TRANSIT_TYPES if kind in kinds]}
 

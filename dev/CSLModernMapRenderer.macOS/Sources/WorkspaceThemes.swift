@@ -49,10 +49,10 @@ extension InterfaceController {
             guard let self = self else { return }
             self.run { [self] in
                 guard self.epoch == generation, textValue(object(self.snapshot["themeUpdate"])["theme"]) == textValue(notice["theme"]) else { return }
-                _ = try await self.engine.request("acknowledgeThemeUpdate", ["documentEpoch": generation, "apply": response == .alertFirstButtonReturn, "theme": notice["theme"] ?? "", "revision": notice["revision"] ?? "", "sourceDigest": notice["sourceDigest"] ?? ""])
-                try await self.refreshSnapshot()
-                guard self.epoch == generation else { return }
-                try await self.refreshMapPreview()
+                let result = try await self.engine.request("acknowledgeThemeUpdate", ["documentEpoch": generation, "apply": response == .alertFirstButtonReturn, "theme": notice["theme"] ?? "", "revision": notice["revision"] ?? "", "sourceDigest": notice["sourceDigest"] ?? ""])
+                if let state = result["snapshot"] as? JSON { self.applySnapshot(state) }
+                else { try await self.refreshSnapshot() }
+                if self.epoch == generation { try await self.refreshMapPreview() }
             }
         }
     }
@@ -99,12 +99,12 @@ extension ThemeEditor {
             guard !closed, !invalidated, generation == owner.epoch else { return false }
             let state = object(result["snapshot"])
             guard textValue(state["theme"]) == identity else { throw AppFailure(message: localized("主题未能应用，请重试。")) }
+            owner.applySnapshot(state)
             let next = try await owner.engine.request("getThemeDraft")
             guard !closed, !invalidated, generation == owner.epoch, next["documentEpoch"] as? Int == generation else { return false }
             loadStandaloneDraft(next)
-            owner.applySnapshot(state)
             needsMapRefresh = true
-            await refreshCommittedTheme()
+            await refreshCommittedTheme(refreshSnapshot: false)
             return true
         }
     }
@@ -306,11 +306,7 @@ extension InterfaceController {
                     _ = try await self.engine.request("refreshPreview")
                 }
             }
-            selector.window.retained.append(selector); panels.append(selector.window)
-            selector.window.onClose = { [weak self, weak selector] in
-                guard let panel = selector?.window else { return }
-                panel.retained.removeAll(); self?.panels.removeAll { $0 === panel }
-            }
+            registerPanel(selector.window, retaining: selector)
             selector.show()
         }
     }

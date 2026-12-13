@@ -125,13 +125,13 @@ import AppKit
             closePending = true
             return false
         }
-        window.onClose = { [weak self] in
-            guard let self = self else { return }
+        rebuild()
+        owner.registerPanel(window) { [weak self] owner in
+            guard let self else { return }
             self.closed = true; self.invalidated = true; self.cancelPreview()
-            self.owner.panels.removeAll { $0 === self.window }
-            if self.owner.themeEditor === self { self.owner.themeEditor = nil }
+            if owner.themeEditor === self { owner.themeEditor = nil }
         }
-        rebuild(); owner.panels.append(window); window.center(); window.makeKeyAndOrderFront(nil)
+        window.center(); window.makeKeyAndOrderFront(nil)
         schedulePreview(immediate: true)
     }
     func sectionTitle(_ key: String) -> String {
@@ -189,7 +189,8 @@ import AppKit
                     try await self.owner.flushFieldWrites()
                     try Task.checkCancellation()
                     guard self.owner.cityDraft === session, !session.finishing, self.flushInputs() else { return }
-                    try await session.updateTheme()
+                    // The host has already coalesced this input.
+                    try await session.updateTheme(debounce: false)
                 } catch is CancellationError {} catch { self?.owner.showError(error) }
             }
             return
@@ -341,10 +342,10 @@ import AppKit
         }
     }
 
-    func refreshCommittedTheme() async {
+    func refreshCommittedTheme(refreshSnapshot: Bool = true) async {
         guard needsMapRefresh else { return }
         do {
-            try await owner.refreshSnapshot()
+            if refreshSnapshot { try await owner.refreshSnapshot() }
             guard documentCurrent else { return }
             try await owner.refreshMapPreview()
             needsMapRefresh = false

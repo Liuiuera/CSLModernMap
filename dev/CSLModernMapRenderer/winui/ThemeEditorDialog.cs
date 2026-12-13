@@ -31,13 +31,14 @@ internal sealed partial class ThemeEditorDialog : IDisposable
     private bool IsEmbedded => _workingThemeChanged is not null;
     private JsonElement _metadata;
     private JsonObject _working;
-    private string _theme, _saved;
+    private string _theme;
+    private JsonObject _saved;
     private string? _baseTheme;
     private bool _isNew, _isBuiltin;
     private string? _settingsRevision;
     private int _documentEpoch;
     private TaskCompletionSource? _currentAction;
-    private bool _applied, _invalidated, _building, _busy, _flushingPreviewInputs;
+    private bool _invalidated, _building, _busy, _flushingPreviewInputs;
     private string _section = "__basic__", _labelType = "road", _selectedRoad = "highway";
     private bool _canUndo, _canRedo, _needsPreview, _writeRejected;
     private readonly Stack<string> _undoStack = new(), _redoStack = new();
@@ -73,7 +74,7 @@ internal sealed partial class ThemeEditorDialog : IDisposable
         _isNew = draft.GetProperty("isNew").GetBoolean();
         _isBuiltin = draft.GetProperty("isBuiltin").GetBoolean();
         _working = JsonNode.Parse(draft.GetProperty("data").GetRawText())!.AsObject();
-        _saved = JsonNode.Parse(draft.GetProperty("savedData").GetRawText())!.ToJsonString();
+        _saved = JsonNode.Parse(draft.GetProperty("savedData").GetRawText())!.AsObject();
         ReadHistory(draft);
         if (!IsEmbedded) _window = new EditorWindow(UiLanguage.Text("ThemeEditorDialog_View_74F45217E6"), "palette", 1120, 740, owner: owner);
         BuildWorkbench();
@@ -93,7 +94,7 @@ internal sealed partial class ThemeEditorDialog : IDisposable
         _noticeTimer.Stop(); CancelPreview(); _sampleCancellation?.Cancel();
         try { await _engine.RequestAsync("cancelThemePreview"); }
         catch (InvalidOperationException error) { StartupTrace.Write("Theme preview close: " + error.Message); }
-        return _applied;
+        return _needsPreview;
     }
     public void Invalidate()
     {
@@ -283,7 +284,7 @@ internal sealed partial class ThemeEditorDialog : IDisposable
         RebuildNavigation(); RebuildFields(); UpdateHistoryButtons(); UpdateStatus(); SchedulePreview();
     }
     private string Snapshot() => _working.ToJsonString();
-    private bool HasChanges => _isNew || !JsonNode.DeepEquals(_working, JsonNode.Parse(_saved));
+    private bool HasChanges => _isNew || !JsonNode.DeepEquals(_working, _saved);
     private void UpdateHistoryButtons()
     { _undo.IsEnabled = CanUndo; _redo.IsEnabled = CanRedo; _restore.IsEnabled = !_invalidated && !_busy; }
     private void UpdateStatus()

@@ -46,8 +46,11 @@ func replacingPath(_ root:Any,_ path:[String],_ value:Any) -> Any {
         let host=window.surface;let content=column([selector,form,actions]);pin(content,in:host,inset:18)
         form.widthAnchor.constraint(equalTo:content.widthAnchor).isActive=true;form.heightAnchor.constraint(equalTo:content.heightAnchor,constant:-80).isActive=true
         selector.widthAnchor.constraint(equalTo:content.widthAnchor).isActive=true
-        window.onClose={ [weak self] in self?.owner.poiEditor=nil }
-        selectEntry();owner.panels.append(window);window.center();window.makeKeyAndOrderFront(nil)
+        selectEntry()
+        owner.registerPanel(window) { [weak self] owner in
+            if owner.poiEditor === self { owner.poiEditor = nil }
+        }
+        window.center();window.makeKeyAndOrderFront(nil)
     }
     @objc func selectEntry(){
         form.stack.arrangedSubviews.forEach{$0.removeFromSuperview()};form.fields.removeAll()
@@ -125,8 +128,10 @@ func replacingPath(_ root:Any,_ path:[String],_ value:Any) -> Any {
             actions.bottomAnchor.constraint(equalTo: host.bottomAnchor, constant: -14)])
         form.sectionState = sectionState
         rebuild()
-        window.onClose = { [weak self] in self?.owner.textEditor = nil }
-        owner.panels.append(window); window.center(); window.makeKeyAndOrderFront(nil)
+        owner.registerPanel(window) { [weak self] owner in
+            if owner.textEditor === self { owner.textEditor = nil }
+        }
+        window.center(); window.makeKeyAndOrderFront(nil)
     }
     func updateTitle() {
         window.title = localized(target == "normal" ? "普通地图" : "公共交通图") + " · " + localized(title)
@@ -371,7 +376,20 @@ extension InterfaceController {
             let editor = ThemeEditor(owner: self, draft: draft); themeEditor = editor; editor.show()
         }
     }
-    func showPoiEditor(){if let editor=poiEditor{editor.window.makeKeyAndOrderFront(nil);return};run{[self] in let model=try await engine.request("getPoiEditor");let editor=PoiEditor(owner:self,model:model);poiEditor=editor;editor.show()}}
+    func showPoiEditor() {
+        if let editor = poiEditor { editor.window.makeKeyAndOrderFront(nil); return }
+        guard !openingPoiEditor else { return }
+        let generation = epoch, mode = context
+        openingPoiEditor = true
+        run { [self] in
+            defer { openingPoiEditor = false }
+            let model = try await engine.request("getPoiEditor")
+            guard epoch == generation, context == mode, pendingCityEditors == nil, !terminating else { return }
+            let editor = PoiEditor(owner: self, model: model)
+            poiEditor = editor
+            editor.show()
+        }
+    }
     func textIconButtons() -> NSView {
         if context == "map" {
             return menuButton(localized("文字与图标"), entries: MapSymbolCategory.allCases.map { ($0.title, nil) })

@@ -1912,6 +1912,7 @@ map.on('resize', scheduleLabels);
 
 const appliedSources = new Map<string, number>();
 let requestedScene = '', requestedSceneRevision = -1;
+let sceneRequests = new AbortController();
 let requestLayerSources: ((layer: string) => void) | undefined;
 let presentationListener: (() => void) | undefined;
 
@@ -1937,12 +1938,12 @@ function applySceneSource(manifest: SceneManifest, key: string, data: any): void
     buffer: 256, tolerance: previewTolerance(key, previewQuality), promoteId: 'featureId'});
 }
 
-async function applySceneIcons(provider: ResourceProvider, manifest: SceneManifest, current: () => boolean): Promise<void> {
+async function applySceneIcons(provider: ResourceProvider, manifest: SceneManifest, current: () => boolean, signal: AbortSignal): Promise<void> {
   const url = new URL(manifest.poiAtlas.index, provider.base);
   if (manifest.poiAtlas.appearance && sharedAtlasUrl === url.href) return;
-  const atlasIndex = await provider.json(url);
+  const atlasIndex = await provider.json(url, undefined, signal);
   if (!current()) return;
-  const atlas = await provider.image(manifest.poiAtlas.image);
+  const atlas = await provider.image(manifest.poiAtlas.image, undefined, signal);
   try {
     if (!current()) return;
     const canvas = document.createElement('canvas');
@@ -1988,12 +1989,18 @@ function builtAreaFill(): void {
 async function loadScene(provider: ResourceProvider, requestedRevision: number,
   trace = new PreviewPerformance(), preserveArtwork = false, scene = ''): Promise<void> {
   if (requestedRevision < requestedSceneRevision) return;
-  if (requestedScene !== scene || requestedSceneRevision !== requestedRevision) ++loadGeneration;
+  // Base and complete may arrive out of order for the same revision.
+  if (requestedScene !== scene || requestedSceneRevision !== requestedRevision) {
+    ++loadGeneration;
+    sceneRequests.abort();
+    sceneRequests = new AbortController();
+  }
+  const {signal} = sceneRequests;
   requestedScene = scene; requestedSceneRevision = requestedRevision;
   const generation = loadGeneration;
   const manifestUrl = provider.base;
   let manifest: SceneManifest;
-  try { manifest = await provider.json(new URL(manifestUrl)) as SceneManifest; }
+  try { manifest = await provider.json(new URL(manifestUrl), undefined, signal) as SceneManifest; }
   catch (error) { if (generation !== loadGeneration) return; throw error; }
   const manifestReady = performance.now();
   const completion = manifest.completion ?? 'complete';
@@ -2106,7 +2113,7 @@ async function loadScene(provider: ResourceProvider, requestedRevision: number,
     void task.catch(error => { if (!waiting.has(task)) warn(error); });
   };
   const loadSource = (key: string) => schedule(key, async () => {
-    const data = await provider.json(new URL(manifest.sources[key], manifestUrl), trace);
+    const data = await provider.json(new URL(manifest.sources[key], manifestUrl), trace, signal);
     if (!current() || replay?.manifest === manifest && growthSources.includes(key as GrowthSource)) return;
     applySceneSource(manifest, key, data); mark(key);
     if (key === 'roads') {
@@ -2120,7 +2127,7 @@ async function loadScene(provider: ResourceProvider, requestedRevision: number,
   const loadSurface = () => schedule('built-area-surface', async () => {
     const spec = manifest.surfaceFields?.builtArea;
     if (!spec || !needs('builtSurface')) return;
-    const bitmap = await provider.image(spec.url, trace);
+    const bitmap = await provider.image(spec.url, trace, signal);
     try {
       if (!current()) return;
       const layer = new SurfaceDistanceLayer('built-area-surface', bitmap, spec, {
@@ -2174,7 +2181,7 @@ async function loadScene(provider: ResourceProvider, requestedRevision: number,
   }
   requestLayerSources = layer => { if (current()) loadLayer(layer); };
   loadLayer();
-  if (manifest.poiAtlas && (manifest.sources.pois || manifest.sources.transitViewPois)) schedule('poi-atlas', () => applySceneIcons(provider, manifest, current).then(refreshDetails));
+  if (manifest.poiAtlas && (manifest.sources.pois || manifest.sources.transitViewPois)) schedule('poi-atlas', () => applySceneIcons(provider, manifest, current, signal).then(refreshDetails));
   schedule('interchange-icon', () => applyInterchangeIcon(manifest, current));
   schedule('fonts', () => loadSceneFonts(manifest, provider, current, warn, () => {
     labelLayoutKey = ''; scheduleLabels();
@@ -2548,7 +2555,7 @@ async function dispatch(command: PreviewCommand): Promise<void> {
       updateQuickLayers();
       previewControls.setGuideAvailable(command.guideAvailable !== false); break;
     case 'showMapInteractionGuide': previewControls.showGuide(true); break;
-    case 'dispose': ++loadGeneration; artworkView.dispose(); releaseTraffic(); previewControls.dispose(); navigation.dispose(); cancelLabelLayout(); map.remove(); break;
+    case 'dispose': ++loadGeneration; sceneRequests.abort(); artworkView.dispose(); releaseTraffic(); previewControls.dispose(); navigation.dispose(); cancelLabelLayout(); map.remove(); break;
   }
 } catch (error) {
   outcome = 'error';

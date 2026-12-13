@@ -9,7 +9,7 @@ from .engine.artwork_editor import ArtworkEditor
 from .engine.artwork_queue import LayoutJob
 from .engine.poi import Poi
 from .engine.selection import Selection
-from .engine.transit import Transit, reset_metro_options
+from .engine.transit import Transit
 from .engine.visibility import Visibility, TEXT_ICON_FIELDS, EXTENDED_TEXT_ICON_FIELDS
 from .engine.protocol import LoopScheduler, PROTOCOL_VERSION
 import sys
@@ -27,7 +27,7 @@ from .engine.samples import Samples
 from .engine.themes import Themes, theme_update_notice, validate_theme_draft
 from .engine.output import Output, format_capabilities
 from .engine.external import External
-from .engine.exports import (Exports, ExportState, result_warnings,
+from .engine.exports import (Exports, result_warnings,
                              settings_warnings, source_warnings)
 from .i18n import tr
 from .services.poi.direct_mapping import document_warnings
@@ -65,6 +65,7 @@ class EngineServer:
         self.scheduler = LoopScheduler()
         self.transport = protocol.JsonLines(input_stream or sys.stdin, output_stream or sys.stdout, self.scheduler)
         self._document_epoch = 0
+        self._compact_snapshot = False
         self._preview_files = tempfile.TemporaryDirectory(prefix="cslmm-winui-")
         self.backend = backend or GuirBackend(self.scheduler)
         self.callbacks = {
@@ -132,7 +133,7 @@ class EngineServer:
             dispatch=self.dispatch, check_target=self._check_export_target,
             rmg_busy=lambda: self._export.format == "RMG")
         self.commands = {
-            "hello": protocol.hello,
+            "hello": self._hello,
             "close": self._close,
             "getUiMetadata": lambda _: protocol.ui_metadata(),
             "setLanguage": self._language,
@@ -159,7 +160,11 @@ class EngineServer:
     def _satellite_session(self):
         return self.visibility.session
 
-    _reset_metro_options = staticmethod(reset_metro_options)
+    def _hello(self, params):
+        result = protocol.hello(params)
+        # 旧宿主仍接收完整设施目录和顶层线路 ID。
+        self._compact_snapshot = params.get("compactSnapshot") is True
+        return result
 
     @property
     def running(self):
@@ -197,7 +202,13 @@ class EngineServer:
         return self.backend.request_statistics(
             lambda stats: self.event("mapStatistics", {"documentEpoch": epoch, "stats": stats}))
 
+    def _flush_settings(self):
+        # 宿主退出有超时限制，先提交偏好，再等待工作线程。
+        if isinstance(self.backend, GuirBackend):
+            self.backend.flush_settings()
+
     def _close(self, params):
+        self._flush_settings()
         self.samples.close()
         self.external.close()
         self.cancel_artwork()
@@ -259,12 +270,6 @@ class EngineServer:
     def _export(self):
         return self.exports.active
 
-    def _clear_export(self):
-        self.exports.active = ExportState()
-
-    def _file_export_callbacks(self):
-        return self.exports.callbacks()
-
     def _render_progress(self, percent, message) -> None:
         self.event("progress", {"percent": percent, "message": str(message),
                                 "documentEpoch": self._document_epoch})
@@ -296,14 +301,17 @@ class EngineServer:
         style = backend.current_style_data()
         theme = self.themes.snapshot_fields(style)
         fields = theme["fields"]
+        transit = self.transit.snapshot_fields(fields, style)
+        if self._compact_snapshot:
+            transit.pop("mapTransitLineIds", None)  # mapTransitOptions.line_ids 已包含
         return {
             "fonts": [{"value": value, "label": label} for value, label in available_font_options()],
             **backend.document_snapshot(),
             **theme,
             **self.visibility.snapshot_fields(fields),
-            **self.transit.snapshot_fields(fields, style),
+            **transit,
             "documentEpoch": self._document_epoch,
-            "merge": self.poi.merge_snapshot(fields),
+            "merge": self.poi.merge_snapshot(fields, include_facilities=not self._compact_snapshot),
             "outputDir": backend.output_dir, "output": self.output_settings.settings(),
             "diagnostics": dict(backend.last_diagnostics),
             "busy": backend.busy or self._export.format == "RMG",
@@ -328,16 +336,6 @@ class EngineServer:
         return self.themes.draft(**kwargs)
 
     validate_theme_draft = staticmethod(validate_theme_draft)
-
-    @property
-    def _theme_thumbnail_thread(self):
-        return self.samples.thumbnail_thread
-
-    def queue_theme_thumbnail(self, identity):
-        self.samples.thumbnail(identity)
-
-    def range_profile(self):
-        return self.selection.profile()
 
     _format_capabilities = staticmethod(format_capabilities)
 
@@ -459,6 +457,7 @@ class EngineServer:
         try:
             return self.transport.serve(self.handle)
         finally:
+            self._flush_settings()
             self.samples.close()
             self.preview.close()
             self.external.close()

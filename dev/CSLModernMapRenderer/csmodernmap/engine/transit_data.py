@@ -1,4 +1,5 @@
 """线路目录及地图、交通和地铁视图的偏好。"""
+from collections import defaultdict
 import copy
 import math
 import time
@@ -79,10 +80,14 @@ def build_line_catalog(session, progress=None, check_cancel=None) -> list[dict]:
     return result
 
 
-def transit_line_headers(backend):
-    return [{"id": line.id, "type": kind}
-            for line in getattr(backend.document, "transit_lines", ())
-            if (kind := normalize_type(str(line.kind))) in TYPE_REGISTRY]
+def transit_ids_by_type(backend):
+    """同一快照的三种选择共享分组，保留重复 ID 和原始行数。"""
+    groups = defaultdict(list)
+    for line in getattr(backend.document, "transit_lines", ()):
+        kind = normalize_type(str(line.kind))
+        if kind in TYPE_REGISTRY:
+            groups[kind].append(line.id)
+    return groups
 
 
 def transit_line_catalog(backend, build, *, color_mode=None, style=None):
