@@ -4,12 +4,11 @@ CMM 与既有 MapData 并行存在；渲染器继续使用兼容模型，本模�
 from __future__ import annotations
 
 import base64
-from ..performance import measured, perf_span, current_recorder
+from ..performance import perf_span, current_recorder
 
-import gzip
 import json
 import zlib
-from dataclasses import dataclass, field, fields, is_dataclass
+from dataclasses import InitVar, dataclass, field, fields, is_dataclass
 from enum import Enum
 from math import isfinite
 from pathlib import Path
@@ -172,20 +171,6 @@ class LabelSource(_StringEnum):
     CATEGORY = "CATEGORY"
 
 
-@measured("load.read_decompress_decode")
-def _read_document_text(path: Path) -> str:
-    """按后缀选择读法：``.gz`` 走 gzip，其余按明文。
-
-    游戏内 Mod 现在恒输出 gzip（``.cmm.gz``），但用户手上还有一批老的
-    ``.cmm.json``、以及手工解压出来的 ``.cmm``，三种都要能读 —— 这是
-    CMM 的**唯一读入口**，改这里所有调用方（loader / load_json / CLI）一起受益。
-    """
-    if path.name.casefold().endswith(".gz"):
-        with gzip.open(path, "rt", encoding="utf-8-sig") as stream:
-            return stream.read()
-    return path.read_text(encoding="utf-8")
-
-
 def _enum_value(enum_type: type[Enum], raw: Any, default: Enum) -> Enum:
     if isinstance(raw, enum_type):
         return raw
@@ -197,7 +182,10 @@ def _enum_value(enum_type: type[Enum], raw: Any, default: Enum) -> Enum:
 
 
 def _q3(value: Any) -> float:
-    return round(float(value), 3)
+    number = float(value)
+    if not isfinite(number):
+        raise ValueError("coordinates must be finite")
+    return round(number, 3)
 
 
 def _json_value(value: Any) -> Any:
@@ -206,11 +194,7 @@ def _json_value(value: Any) -> Any:
     if isinstance(value, _Serializable):
         return value.to_dict()
     if is_dataclass(value):
-        return {
-            item.name: _json_value(getattr(value, item.name))
-            for item in fields(value)
-            if not item.name.startswith("_")
-        }
+        return _dataclass_dict(value)
     if isinstance(value, (list, tuple)):
         return [_json_value(item) for item in value]
     if isinstance(value, dict):
@@ -260,6 +244,8 @@ class Vec2(_Serializable):
     def from_dict(cls, value: Mapping[str, Any] | Sequence[Any]) -> "Vec2":
         if isinstance(value, Mapping):
             return cls(value.get("x", 0), value.get("z", value.get("y", 0)))
+        if isinstance(value, (str, bytes)) or len(value) < 2:
+            raise ValueError("expected a 2D coordinate")
         return cls(value[0], value[1])
 
 
@@ -281,6 +267,8 @@ class Vec3(_Serializable):
     def from_dict(cls, value: Mapping[str, Any] | Sequence[Any]) -> "Vec3":
         if isinstance(value, Mapping):
             return cls(value.get("x", 0), value.get("y", 0), value.get("z", 0))
+        if isinstance(value, (str, bytes)) or len(value) < 3:
+            raise ValueError("expected a 3D coordinate")
         return cls(value[0], value[1], value[2])
 
 
@@ -299,7 +287,7 @@ class Polyline(_Serializable):
     @classmethod
     def from_dict(cls, value: Mapping[str, Any] | Sequence[Any]) -> "Polyline":
         points = value.get("points", []) if isinstance(value, Mapping) else value
-        return cls(tuple(Vec3.from_dict(point) for point in points))
+        return cls(points)
 
 
 @dataclass(frozen=True)
@@ -317,7 +305,7 @@ class Polygon(_Serializable):
     @classmethod
     def from_dict(cls, value: Mapping[str, Any] | Sequence[Any]) -> "Polygon":
         points = value.get("points", []) if isinstance(value, Mapping) else value
-        return cls(tuple(Vec2.from_dict(point) for point in points))
+        return cls(points)
 
 
 @dataclass(frozen=True)
@@ -373,10 +361,7 @@ class Grid(_Serializable):
 
     @staticmethod
     def _as_array(raw: Any) -> np.ndarray:
-        if isinstance(raw, np.ndarray):
-            arr = raw.astype(np.float32, copy=False)
-        else:
-            arr = np.asarray(raw, dtype=np.float32)
+        arr = np.asarray(raw, dtype=np.float32)
         if arr.ndim == 1:
             return arr.reshape(1, -1)
         return arr
@@ -401,26 +386,19 @@ class Grid(_Serializable):
     @classmethod
     def from_dict(cls, value: Mapping[str, Any] | None) -> "Grid":
         value = value or {}
+        rows, cols = int(value.get("rows", 0)), int(value.get("cols", 0))
         encoded = value.get("data")
         values = None
         if isinstance(encoded, str) and encoded:
             raw = zlib.decompress(base64.b64decode(encoded))
-            if len(raw) % 4:
-                raise ValueError("invalid CMM grid payload")
-            arr = np.frombuffer(raw, dtype=np.float32)
-            rows = value.get("rows", 0)
-            cols = value.get("cols", 0)
-            if rows and cols:
-                arr = arr.reshape(rows, cols)
-            values = arr
+            values = np.frombuffer(raw, dtype=np.float32)
         elif isinstance(encoded, (list, tuple)):
-            values = np.array(encoded, dtype=np.float32).reshape(
-                value.get("rows", 0) or -1, value.get("cols", 0) or -1,
-            )
+            values = np.asarray(encoded, dtype=np.float32)
+        if values is not None and (rows or cols):
+            values = values.reshape(rows or -1, cols or -1)
         return cls(
-            rows=value.get("rows", 0),
-            cols=value.get("cols", 0),
-            origin=Vec2.from_dict(value.get("origin", [0, 0])),
+            rows=rows, cols=cols,
+            origin=value.get("origin", [0, 0]),
             cell=value.get("cell", 0),
             _values=values,
             axis=value.get("axis", "rows=north;columns=east"),
@@ -591,6 +569,7 @@ class NetworkSegment(_Serializable):
     car_speed: dict[str, Any] | None = None
     build_index: int | None = None
     growth_initial: bool = False
+    track_kinds: list[str] = field(default_factory=list)
     _unknown_level: str | None = field(default=None, init=False, repr=False)
 
     def __post_init__(self) -> None:
@@ -633,6 +612,8 @@ class NetworkSegment(_Serializable):
 
     def to_dict(self):
         result = super().to_dict()
+        if not self.track_kinds:
+            result.pop("track_kinds", None)
         result["level"] = self.source_level
         return result
 
@@ -664,6 +645,7 @@ class NetworkSegment(_Serializable):
             level=value.get("level"),
             lane_summary=LaneSummary.from_dict(value.get("lane_summary")),
             transit_for=value.get("transit_for"),
+            track_kinds=list(value.get("track_kinds") or []),
             path_segment_ids=value.get("path_segment_ids", []),
             platform=value.get("platform", False),
             name=value.get("name", ""),
@@ -744,20 +726,16 @@ class Stop(_Serializable):
         self.serving_line_ids = [int(item) for item in self.serving_line_ids]
         self.serving_group_ids = [int(item) for item in self.serving_group_ids]
         if self.station_group is not None:
-            self.station_group = dict(self.station_group)
-            self.station_group["entity_id"] = int(self.station_group["entity_id"])
-            if self.station_group.get("source") not in {"AccessRestriction", "Owner", "Parent"}:
-                raise ValueError("unknown station group source")
-        if self.name_kind not in {"station", "template", "unknown"}:
-            raise ValueError(f"invalid stop name_kind: {self.name_kind!r}")
+            try:
+                self.station_group = {**self.station_group, "entity_id": int(self.station_group["entity_id"])}
+            except (TypeError, KeyError, ValueError, OverflowError):
+                self.station_group = None
         if self.name_entity_id is not None:
             self.name_entity_id = int(self.name_entity_id)
 
     @property
     def stop_key(self) -> str:
         """返回由节点标识和类型组成的稳定语义键。"""
-        from .transit_domain import StopKey
-
         return str(self.key)
 
     @property
@@ -959,17 +937,13 @@ class Building(_Serializable):
         self.area_id = None if self.area_id is None else int(self.area_id)
         self.station_id = None if self.station_id is None else int(self.station_id)
         self.child_ids = [int(item) for item in self.child_ids]
-        if (self.height_m is None) != (self.base_elevation_m is None):
-            raise ValueError(f"building {self.id}: height_m and base_elevation_m must be provided together")
-        for key in ("height_m", "base_elevation_m"):
-            value = getattr(self, key)
-            if value is not None and (isinstance(value, bool)
-                    or not isinstance(value, (int, float)) or not isfinite(value)):
-                raise ValueError(f"building {self.id}: {key} must be a finite number")
-        if self.height_m is not None and self.height_m < 0:
-            raise ValueError(f"building {self.id}: height_m must be non-negative")
-        if not isinstance(self.height_source, str):
-            raise ValueError(f"building {self.id}: height_source must be a string")
+        # 不完整的高度数据不影响平面轮廓。
+        if (not all(type(n) in (int, float) and isfinite(n) for n in (self.height_m, self.base_elevation_m))
+                or self.height_m < 0):
+            self.height_m = self.base_elevation_m = None
+            self.height_source = ""
+        elif not isinstance(self.height_source, str):
+            self.height_source = ""
 
     @classmethod
     def from_dict(cls, value: Mapping[str, Any]) -> "Building":
@@ -1208,7 +1182,7 @@ class District(_Serializable):
             name=DisplayName.from_dict(value.get("name")),
             kind=value.get("kind", "DISTRICT"),
             zone_kind=value.get("zone_kind", ZoneKind.OTHER),
-            grid_points=[Vec2.from_dict(item) for item in value.get("grid_points", [])],
+            grid_points=value.get("grid_points", []),
             grid_cell=float(value.get("grid_cell", 0)),
             boundary=(None if value.get("boundary") is None else Polygon.from_dict(value["boundary"])),
             position=(None if value.get("position") is None else Vec2.from_dict(value["position"])),
@@ -1644,6 +1618,21 @@ class ProceduralObject(_Serializable):
         )
 
 
+def _load_collections(owner, read_records):
+    """每组记录只转换一次，文件恢复和直接构造共用同一组字段。"""
+    recorder = current_recorder()
+    for name, model in owner._collections.items():
+        items = getattr(owner, name)
+        with perf_span(None, f"load.model.{name}"):
+            if read_records is None:
+                items = [item if isinstance(item, model) else model.from_dict(item) for item in items]
+            else:
+                items = read_records(name, items, model)
+        setattr(owner, name, items)
+        if recorder is not None:
+            recorder.set_counter(f"document.{name}", len(items))
+
+
 @dataclass
 class DerivedCatalog(_Serializable):
     stations: list[Station] = field(default_factory=list)
@@ -1653,31 +1642,20 @@ class DerivedCatalog(_Serializable):
     water_bodies: list[WaterBody] = field(default_factory=list)
     params: dict = field(default_factory=dict)
 
-    def __post_init__(self) -> None:
-        self.stations = [item if isinstance(item, Station) else Station.from_dict(item) for item in self.stations]
-        self.pois = [item if isinstance(item, POI) else POI.from_dict(item) for item in self.pois]
-        self.facility_groups = [item if isinstance(item, FacilityGroup)
-                                else FacilityGroup.from_dict(item)
-                                for item in self.facility_groups]
-        self.labels = [item if isinstance(item, Label) else Label.from_dict(item) for item in self.labels]
-        self.water_bodies = [item if isinstance(item, WaterBody) else WaterBody.from_dict(item)
-                             for item in self.water_bodies]
+    _read_records: InitVar[Any] = None
+    _collections = {
+        "stations": Station, "pois": POI, "facility_groups": FacilityGroup,
+        "labels": Label, "water_bodies": WaterBody,
+    }
+
+    def __post_init__(self, _read_records) -> None:
+        _load_collections(self, _read_records)
 
     @classmethod
     def from_dict(cls, value: Mapping[str, Any] | None, *, read_records=None) -> "DerivedCatalog":
         value = value or {}
-        def records(name, model):
-            items = value.get(name, [])
-            return (read_records(name, items, model) if read_records is not None
-                    else [model.from_dict(item) for item in items])
-        return cls(
-            stations=records("stations", Station),
-            pois=records("pois", POI),
-            facility_groups=records("facility_groups", FacilityGroup),
-            labels=records("labels", Label),
-            water_bodies=records("water_bodies", WaterBody),
-            params=dict(value.get("params", {})),
-        )
+        return cls(**{name: value.get(name, []) for name in cls._collections},
+                   params=dict(value.get("params", {})), _read_records=read_records)
 
 
 class DocumentIndex:
@@ -1792,30 +1770,23 @@ class MapDocument(_Serializable):
     _index_built: bool = field(default=False, init=False, repr=False, compare=False)
     _issue_keys: set = field(default_factory=set, init=False, repr=False, compare=False)
 
-    def __post_init__(self) -> None:
+    _read_records: InitVar[Any] = None
+    _collections = {
+        "nodes": NetworkNode, "networks": NetworkSegment, "buildings": Building,
+        "districts": District, "stops": Stop, "transit_lines": TransitLine, "routes": Route,
+        "forests": Forest, "procedural_objects": ProceduralObject, "issues": MapIssue,
+    }
+
+    def __post_init__(self, _read_records) -> None:
         self.schema_version = str(self.schema_version or "cmm-v1")
         if not isinstance(self.metadata, Metadata):
             self.metadata = Metadata.from_dict(self.metadata)
         self.sea_level = float(self.sea_level)
-        self.nodes = [item if isinstance(item, NetworkNode) else NetworkNode.from_dict(item) for item in self.nodes]
-        self.networks = [item if isinstance(item, NetworkSegment) else NetworkSegment.from_dict(item)
-                         for item in self.networks]
-        self.buildings = [item if isinstance(item, Building) else Building.from_dict(item) for item in self.buildings]
-        self.districts = [item if isinstance(item, District) else District.from_dict(item) for item in self.districts]
-        self.stops = [item if isinstance(item, Stop) else Stop.from_dict(item) for item in self.stops]
-        self.transit_lines = [item if isinstance(item, TransitLine) else TransitLine.from_dict(item)
-                              for item in self.transit_lines]
-        self.routes = [item if isinstance(item, Route) else Route.from_dict(item) for item in self.routes]
+        _load_collections(self, _read_records)
         if not isinstance(self.terrain, Terrain):
             self.terrain = Terrain.from_dict(self.terrain)
         if not isinstance(self.derived, DerivedCatalog):
             self.derived = DerivedCatalog.from_dict(self.derived)
-        self.forests = [item if isinstance(item, Forest) else Forest.from_dict(item) for item in self.forests]
-        self.procedural_objects = [
-            item if isinstance(item, ProceduralObject) else ProceduralObject.from_dict(item)
-            for item in self.procedural_objects
-        ]
-        self.issues = [item if isinstance(item, MapIssue) else MapIssue.from_dict(item) for item in self.issues]
         self._issue_keys = {self._issue_key(item) for item in self.issues}
         self.extensions = dict(self.extensions or {})
 
@@ -1964,9 +1935,6 @@ class MapDocument(_Serializable):
             if segment.path_segment_ids and not segment.is_stop_line:
                 self._append_issue(MapIssue("error", "PATH_KIND", f"network {segment.id} has a path outside STOP_LINE",
                                             [ObjectRef("network", segment.id)]))
-            if segment.is_road and segment.level is None:
-                self._append_issue(MapIssue("error", "MISSING_LEVEL", f"road {segment.id} has no road level",
-                                            [ObjectRef("network", segment.id)]))
             if segment.is_stop_line and segment.transit_for is None:
                 self._append_issue(MapIssue("error", "MISSING_TRANSIT_KIND", f"stop line {segment.id} has no transit kind",
                                             [ObjectRef("network", segment.id)]))
@@ -1978,53 +1946,25 @@ class MapDocument(_Serializable):
                 if path_segment is None:
                     self._append_issue(MapIssue("error", "DANGLING_REF", f"network path segment {path_id} is missing",
                                                 [ObjectRef("network", segment.id), ObjectRef("network", path_id)]))
-                elif not (path_segment.is_track or (
-                    segment.transit_for in {TransitKind.BUS, TransitKind.TROLLEYBUS}
-                    and path_segment.kind is NetworkKind.ROAD
-                    and len(path_segment.geometry.points) >= 2
-                ) or (
-                    path_segment.is_stop_line
-                    and path_segment.transit_for is not None
-                    and path_segment.transit_for == segment.transit_for
-                    and not path_segment.path_segment_ids
-                    and len(path_segment.geometry.points) >= 2
-                )):
-                    # 原生线路几何可直接是 STOP_LINE 叶节点；拒绝嵌套载体、环、缺失几何和跨交通模式叶节点。
-                    self._append_issue(MapIssue("error", "PATH_NOT_TRACK", f"network path segment {path_id} is neither a supported road/track nor a matching route leaf",
+                elif self.metadata.origin.game.casefold() != "cs1" and path_segment.path_segment_ids:
+                    self._append_issue(MapIssue("error", "PATH_NOT_TRACK", f"network path segment {path_id} contains another path",
                                                 [ObjectRef("network", segment.id), ObjectRef("network", path_id)]))
 
         self.validate_transit()
 
-        enum_fields = (
-            ((item.kind, item.source_raw), "UNKNOWN_KIND", "network", item.id)
-            for item in self.networks
-        )
-        enum_fields = list(enum_fields) + [
-            ((item.transit_for, item.source_raw), "UNKNOWN_KIND", "network", item.id)
-            for item in self.networks
-            if item.transit_for is TransitKind.OTHER and item.source_raw
-        ] + [
-            ((item.station_service, item.source_raw), "UNKNOWN_KIND", "node", item.id)
-            for item in self.nodes if item.station_service is StopKind.OTHER and item.source_raw
-        ] + [
-            ((item.kind, item.source_raw), "UNKNOWN_KIND", "line", item.id)
-            for item in self.transit_lines if item.kind is TransitKind.OTHER and item.source_raw
-        ] + [
-            ((item.kind, item.source_raw), "UNKNOWN_KIND", "stop", item.id)
-            for item in self.stops if item.kind is StopKind.OTHER and item.source_raw
-        ] + [
-            ((item.role, item.source_raw), "UNKNOWN_ROLE", "building", item.id)
-            for item in self.buildings if item.role is BuildingRole.OTHER and item.source_raw
-        ] + [
-            ((item.zone_kind, item.source_raw), "UNKNOWN_ZONE", "district", item.id)
-            for item in self.districts if item.zone_kind is ZoneKind.OTHER and item.source_raw
-        ]
-        for (enum_value, raw), code, kind, object_id in enum_fields:
-            if enum_value is NetworkKind.OTHER or enum_value is TransitKind.OTHER \
-                    or enum_value is StopKind.OTHER or enum_value is BuildingRole.OTHER \
-                    or enum_value is ZoneKind.OTHER:
-                self._append_issue(MapIssue("warn", code, f"unknown value {raw!r} mapped to OTHER",
-                                            [ObjectRef(kind, object_id)]))
+        for items, kind, attr, code in (
+            (self.networks, "network", "kind", "UNKNOWN_KIND"),
+            (self.networks, "network", "transit_for", "UNKNOWN_KIND"),
+            (self.nodes, "node", "station_service", "UNKNOWN_KIND"),
+            (self.transit_lines, "line", "kind", "UNKNOWN_KIND"),
+            (self.stops, "stop", "kind", "UNKNOWN_KIND"),
+            (self.buildings, "building", "role", "UNKNOWN_ROLE"),
+            (self.districts, "district", "zone_kind", "UNKNOWN_ZONE"),
+        ):
+            for item in items:
+                if item.source_raw and getattr(item, attr) == "OTHER":
+                    self._append_issue(MapIssue("warn", code, f"unknown value {item.source_raw!r} mapped to OTHER",
+                                                [ObjectRef(kind, item.id)]))
 
         return list(self.issues)
 
@@ -2065,17 +2005,8 @@ class MapDocument(_Serializable):
             "metadata": self.metadata.to_dict(),
             "sea_level": self.sea_level,
             "terrain": self.terrain.to_dict(),
-            "nodes": [item.to_dict() for item in self.nodes],
-            "networks": [item.to_dict() for item in self.networks],
-            "buildings": [item.to_dict() for item in self.buildings],
-            "districts": [item.to_dict() for item in self.districts],
-            "stops": [item.to_dict() for item in self.stops],
-            "transit_lines": [item.to_dict() for item in self.transit_lines],
-            "routes": [item.to_dict() for item in self.routes],
+            **{name: [item.to_dict() for item in getattr(self, name)] for name in self._collections},
             "derived": self.derived.to_dict(),
-            "forests": [item.to_dict() for item in self.forests],
-            "procedural_objects": [item.to_dict() for item in self.procedural_objects],
-            "issues": [item.to_dict() for item in self.issues],
             "extensions": self.extensions,
         }
         if self._satellite_info is not None:
@@ -2088,37 +2019,19 @@ class MapDocument(_Serializable):
     def from_dict(cls, value: Mapping[str, Any], *, read_records=None, recovery=None) -> "MapDocument":
         if recovery is not None:
             read_records = recovery.read
-        def section(name, factory):
-            with perf_span(None, f"load.model.{name}"):
-                result = factory()
-            recorder = current_recorder()
-            if recorder is not None and isinstance(result, list):
-                recorder.set_counter(f"document.{name}", len(result))
-            return result
-
-        def records(name, model):
-            items = value.get(name, [])
-            return section(name, lambda: read_records(name, items, model) if read_records is not None
-                           else [model.from_dict(item) for item in items])
-
+        with perf_span(None, "load.model.metadata"):
+            metadata = Metadata.from_dict(value.get("metadata", {}))
+        with perf_span(None, "load.model.terrain"):
+            terrain = Terrain.from_dict(value.get("terrain", {}), recovery=recovery)
+        with perf_span(None, "load.model.derived"):
+            derived = DerivedCatalog.from_dict(value.get("derived"), read_records=read_records)
         return cls(
+            **{name: value.get(name, []) for name in cls._collections},
+            _read_records=read_records, metadata=metadata, terrain=terrain, derived=derived,
             schema_version=value.get("schema_version", "cmm-v1"),
-            metadata=section("metadata", lambda: Metadata.from_dict(value.get("metadata", {}))),
             sea_level=value.get("sea_level", 0),
-            nodes=records("nodes", NetworkNode),
-            networks=records("networks", NetworkSegment),
-            buildings=records("buildings", Building),
-            districts=records("districts", District),
-            stops=records("stops", Stop),
-            transit_lines=records("transit_lines", TransitLine),
-            routes=records("routes", Route),
-            terrain=section("terrain", lambda: Terrain.from_dict(value.get("terrain", {}), recovery=recovery)),
-            derived=section("derived", lambda: DerivedCatalog.from_dict(value.get("derived", {}), read_records=read_records)),
-            forests=records("forests", Forest),
-            procedural_objects=records("procedural_objects", ProceduralObject),
             traffic=value.get("traffic"),
-            issues=records("issues", MapIssue),
-            extensions=dict(value.get("extensions", {}) or {}),
+            extensions=value.get("extensions"),
         )
 
     def to_json(self, *, indent: int | None = 2) -> str:
@@ -2126,21 +2039,22 @@ class MapDocument(_Serializable):
 
     @classmethod
     def from_json(cls, value: str | Path, *, recover_records: bool = False) -> "MapDocument":
-        satellite = None
+        if isinstance(value, str) and not value.lstrip().startswith(("{", "[")) and Path(value).exists():
+            value = Path(value)
+
+        attachments = None
         archive_warnings = []
-        def warn(code, reason):
-            archive_warnings.append(MapIssue("warn", code, reason, []))
         if isinstance(value, Path):
-            from .archive import read_archive
-            satellite = read_archive(value, on_warning=warn if recover_records else None)
-            text = satellite[0] if satellite else _read_document_text(value)
-        elif isinstance(value, str) and not value.lstrip().startswith(("{", "[")) and Path(value).exists():
-            return cls.from_json(Path(value), recover_records=recover_records)
+            from .archive import read_document
+
+            def warn(code, reason):
+                archive_warnings.append(MapIssue("warn", code, reason, []))
+
+            raw, attachments = read_document(value, on_warning=warn if recover_records else None)
         else:
-            text = value
-        with perf_span(None, "load.json_parse"):
-            raw = json.loads(text)
-        check_cmm(raw, recover_records=recover_records)
+            with perf_span(None, "load.json_parse"):
+                raw = json.loads(value)
+            check_cmm(raw, recover_records=recover_records)
         from .read_recovery import ReadRecovery
         recovery = ReadRecovery() if recover_records else None
         with perf_span(None, "load.model"):
@@ -2149,8 +2063,9 @@ class MapDocument(_Serializable):
                 recovery.finish(document)
             for warning in archive_warnings:
                 document._append_issue(warning)
-            if satellite:
-                document._satellite_png, document._satellite_info, document._archive_edits, document._satellite_layers = satellite[1:]
+            if attachments:
+                (document._satellite_png, document._satellite_info,
+                 document._archive_edits, document._satellite_layers) = attachments
             return document
 
 
