@@ -1,717 +1,291 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
-using System.IO;
 using System.Text;
-using Colossal.Mathematics;
-using Game;
-using Game.City;
-using Game.UI.Localization;
-using Game.UI.Menu;
 using Unity.Collections;
 using Unity.Entities;
 using Unity.Mathematics;
-using UnityEngine;
-using UnityEngine.Scripting;
+using Net = Game.Net;
+using Prefabs = Game.Prefabs;
 
 namespace CSLModernMap.Systems
 {
     /// <summary>采集道路和网络数据</summary>
     public sealed partial class MapExportUISystem
     {
-        private int AppendNodes(StringBuilder json, HashSet<Entity> exportedNodes)
+        private int AppendNodes(StringBuilder json, HashSet<Entity> exportedNodes, TrafficExport traffic)
         {
-            var entities = m_NodeQuery.ToEntityArray(Allocator.Temp);
-            try
+            using var entities = m_NodeQuery.ToEntityArray(Allocator.Temp);
+            for (var i = 0; i < entities.Length; i++)
             {
-                for (var i = 0; i < entities.Length; i++)
-                {
-                    var entity = entities[i];
-                    var node = EntityManager.GetComponentData<Game.Net.Node>(entity);
-                    exportedNodes.Add(entity);
-                    if (i > 0)
-                    {
-                        json.AppendLine(",");
-                    }
-
-                    json.Append("    {\"id\": ").Append(entity.Index)
-                        .Append(", \"pos\": ");
-                    AppendVec3(json, node.m_Position);
-                    json.Append(", \"mode_hint\": ");
-                    CmmJson.AppendString(json, GetNodeModeHint(entity));
-                    json.Append(", \"station_service\": null, \"source_raw\": \"\"}");
-                }
-
-                if (entities.Length > 0)
-                {
-                    json.AppendLine();
-                }
-
-                return entities.Length;
+                var entity = entities[i];
+                var position = EntityManager.GetComponentData<Net.Node>(entity).m_Position;
+                exportedNodes.Add(entity);
+                traffic.AddLight(EntityManager, entity, position);
+                if (i > 0) json.AppendLine(",");
+                json.Append("    {\"id\": ").Append(entity.Index).Append(", \"pos\": ");
+                AppendVec3(json, position);
+                CmmJson.AppendProperty(json, "mode_hint", GetNodeModeHint(entity));
+                json.Append(", \"station_service\": null, \"source_raw\": \"\"}");
             }
-            finally
-            {
-                entities.Dispose();
-            }
+            return entities.Length;
         }
 
         private int AppendNetworks(
-            StringBuilder json,
-            HashSet<Entity> exportedNodes,
-            HashSet<Entity> exportedNetworks,
-            Cs2DerivedNetworkState derived,
-            TrafficExport traffic,
-            CmmIssueCollector issues,
+            StringBuilder json, HashSet<Entity> exportedNodes, HashSet<Entity> exportedNetworks,
+            TrafficExport traffic, CmmIssueCollector issues,
             out Dictionary<int, int> networkGrowth)
         {
             m_NetCompositionCache.Clear();
             m_RoadSizeClassCache.Clear();
-            m_NetworkKindCounts.Clear();
-            m_SkippedAirspaceNetworkCount = 0;
-            m_SkippedMarkerNetworkCount = 0;
-            m_CustomRoadNameCount = 0;
 
+            using var entities = m_EdgeQuery.ToEntityArray(Allocator.Temp);
+            var sorted = entities.ToArray();
+            networkGrowth = ReadGrowthLayer("Network", issues, () => ReadNetworkGrowth(sorted, issues));
+            Array.Sort(sorted, (a, b) => a.Index.CompareTo(b.Index));
             var nameSystem = World.GetOrCreateSystemManaged<Game.UI.NameSystem>();
-            var entities = m_EdgeQuery.ToEntityArray(Allocator.Temp);
-            var geometryContext = Cs2Geometry.BuildRoadGeometryContext(EntityManager);
-            var roadNameCache = new Dictionary<Entity, string>();
-            var gameRoadNameCache = new Dictionary<Entity, string>();
+            var names = new Dictionary<Entity, (string Custom, string Game)>();
+            var context = new Cs2Geometry.RoadGeometryContext(EntityManager);
             var written = 0;
-            try
+            foreach (var entity in sorted)
             {
-                var sorted = new List<Entity>(entities.Length);
-                for (var i = 0; i < entities.Length; i++)
+                if (!EntityManager.HasComponent<Net.Curve>(entity)) continue;
+                var edge = EntityManager.GetComponentData<Net.Edge>(entity);
+                if (!exportedNodes.Contains(edge.m_Start) || !exportedNodes.Contains(edge.m_End)) continue;
+
+                var section = GetNetCompositionInfo(entity);
+                var kind = GetNetworkKind(section);
+                if (kind == null) continue;
+
+                bool isRoad = kind == "ROAD";
+                var curve = EntityManager.GetComponentData<Net.Curve>(entity).m_Bezier;
+                var geometry = context.Build(entity, edge, curve,
+                    isRoad || kind == "BEAUTIFICATION" ? section.Width : 0f);
+                var points = geometry.Centerline;
+                if (points.Count < 2) continue;
+
+                var prefab = GetPrefabEntity(entity);
+                var name = GetPrefabName(prefab);
+                var level = GetNetworkLevel(kind, section, prefab);
+                var displayName = "";
+                var gameName = "";
+                if (isRoad && section.Road)
                 {
-                    sorted.Add(entities[i]);
+                    var owner = EntityManager.HasComponent<Net.Aggregated>(entity)
+                        ? EntityManager.GetComponentData<Net.Aggregated>(entity).m_Aggregate : entity;
+                    if (owner == Entity.Null) owner = entity;
+                    if (!names.TryGetValue(owner, out var pair))
+                    {
+                        string label = GetRenderedDisplayName(nameSystem, owner, "networks", out var custom);
+                        names[owner] = pair = custom ? (label, "") : ("", label);
+                    }
+                    displayName = pair.Custom;
+                    gameName = pair.Game;
                 }
 
-                networkGrowth = ReadGrowthLayer("Network", issues, () => ReadNetworkGrowth(sorted, issues));
-                sorted.Sort((a, b) => a.Index.CompareTo(b.Index));
-                for (var i = 0; i < sorted.Count; i++)
+                exportedNetworks.Add(entity);
+                if (written++ > 0) json.AppendLine(",");
+                json.Append("    {\"id\": ").Append(entity.Index);
+                CmmJson.AppendProperty(json, "kind", kind);
+                CmmJson.AppendGrowth(json, networkGrowth, entity.Index);
+                json.Append(", \"start_id\": ").Append(edge.m_Start.Index)
+                    .Append(", \"end_id\": ").Append(edge.m_End.Index)
+                    .Append(", \"geometry\": {\"points\": [");
+                AppendPoints(json, points);
+                json.Append("]}");
+                if (geometry.Footprint != null) AppendFootprint(json, geometry.Footprint);
+                CmmJson.AppendProperty(json, "mode", section.Form);
+                json.Append(", \"width\": ").Append(CmmJson.FormatFloat(section.Width));
+                if (level != null) CmmJson.AppendProperty(json, "level", level);
+                if (section.HasLanes)
                 {
-                    var entity = sorted[i];
-                    if (!EntityManager.HasComponent<Game.Net.Curve>(entity))
-                    {
-                        continue;
-                    }
-
-                    var edge = EntityManager.GetComponentData<Game.Net.Edge>(entity);
-                    if (!exportedNodes.Contains(edge.m_Start)
-                        || !exportedNodes.Contains(edge.m_End))
-                    {
-                        continue;
-                    }
-
-                    var curve = EntityManager.GetComponentData<Game.Net.Curve>(entity);
-                    var prefab = GetPrefabEntity(entity);
-                    var name = GetPrefabName(prefab);
-
-                    var section = GetNetCompositionInfo(entity, prefab);
-                    var kind = GetNetworkKind(entity, section);
-                    if (kind == null)
-                    {
-                        if (section.AirspaceOnly)
-                        {
-                            m_SkippedAirspaceNetworkCount++;
-                        }
-                        else if (EntityManager.HasComponent<Game.Net.Marker>(entity))
-                        {
-                            m_SkippedMarkerNetworkCount++;
-                        }
-                        continue;
-                    }
-
-                    var geometry = Cs2Geometry.BuildRoadGeometry(
-                        EntityManager,
-                        geometryContext,
-                        entity,
-                        edge,
-                        curve,
-                        section.Width,
-                        IsSurfaceNetworkKind(kind));
-                    var points = geometry.Centerline;
-                    if (points.Count < 2)
-                    {
-                        continue;
-                    }
-
-                    var width = section.Width;
-                    var mode = section.Form;
-                    var level = GetNetworkLevel(kind, section);
-                    var displayName = "";
-                    var gameName = "";
-                    if (kind == "ROAD" && EntityManager.HasComponent<Game.Net.Road>(entity))
-                    {
-                        var nameEntity = entity;
-                        if (EntityManager.HasComponent<Game.Net.Aggregated>(entity))
-                        {
-                            var aggregate = EntityManager
-                                .GetComponentData<Game.Net.Aggregated>(entity)
-                                .m_Aggregate;
-                            if (aggregate != Entity.Null)
-                            {
-                                nameEntity = aggregate;
-                            }
-                        }
-
-                        if (!roadNameCache.TryGetValue(nameEntity, out displayName))
-                        {
-                            bool isCustom;
-                            var rendered = GetRenderedDisplayName(nameSystem, nameEntity, "networks", out isCustom);
-                            displayName = isCustom ? rendered : "";
-                            gameRoadNameCache[nameEntity] = isCustom ? "" : rendered;
-                            roadNameCache[nameEntity] = displayName;
-                        }
-                        gameName = gameRoadNameCache[nameEntity];
-                    }
-                    var direction = section.Forward && section.Backward
-                        ? 0
-                        : (section.Forward ? 1 : (section.Backward ? -1 : 0));
-
-                    derived.AddModes(
-                        entity.Index,
-                        new Cs2DerivedNetworkState.ModeRecord(
-                            section.CarLanes,
-                            section.BicycleLanes,
-                            section.BusLanes,
-                            Math.Max(
-                                section.TramLanes,
-                                EntityManager.HasComponent<Game.Net.TramTrack>(entity) ? 1 : 0),
-                            Math.Max(
-                                section.TrainLanes,
-                                EntityManager.HasComponent<Game.Net.TrainTrack>(entity) ? 1 : 0),
-                            Math.Max(
-                                section.SubwayLanes,
-                                EntityManager.HasComponent<Game.Net.SubwayTrack>(entity) ? 1 : 0)));
-
-                    exportedNetworks.Add(entity);
-                    var car = kind == "ROAD" ? CarNavigationExport.Capture(EntityManager, entity, issues) : null;
-                    if (kind == "ROAD")
-                        traffic.AddRoad(EntityManager, entity, points, width, displayName, name, level, issues);
-                    if (written > 0)
-                    {
-                        json.AppendLine(",");
-                    }
-
-                    json.Append("    {\"id\": ").Append(entity.Index)
-                        .Append(", \"kind\": ");
-                    CmmJson.AppendString(json, kind);
-                    CmmJson.AppendGrowth(json, networkGrowth, entity.Index);
-                    json.Append(", \"start_id\": ").Append(edge.m_Start.Index)
-                        .Append(", \"end_id\": ").Append(edge.m_End.Index)
-                        .Append(", \"geometry\": {\"points\": [");
-                    AppendPoints(json, points);
-                    json.Append("]}");
-                    if (geometry.Footprint.Count >= 4)
-                    {
-                        json.Append(", \"footprint\": {\"points\": [");
-                        AppendFootprintPoints(json, geometry.Footprint);
-                        json.Append("]}");
-                    }
-                    json.Append(", \"mode\": ");
-                    CmmJson.AppendString(json, mode);
-                    json.Append(", \"width\": ").Append(CmmJson.FormatFloat(width));
-                    if (level != null)
-                    {
-                        json.Append(", \"level\": ");
-                        CmmJson.AppendString(json, level);
-                    }
-
-                    if (section.HasLanes)
-                    {
-                        json.Append(", \"lane_summary\": {\"car_lane_count\": ")
-                            .Append(section.CarLanes.ToString(CultureInfo.InvariantCulture))
-                            .Append(", \"direction\": ")
-                            .Append(direction.ToString(CultureInfo.InvariantCulture))
-                            .Append('}');
-                    }
-                    else
-                    {
-                        json.Append(", \"lane_summary\": null");
-                    }
-
-                    json.Append(", \"transit_for\": null, \"path_segment_ids\": [], \"platform\": false");
-                    CmmJson.AppendProperty(json, "name", name);
-                    CmmJson.AppendProperty(json, "display_name", displayName);
-                    CmmJson.AppendProperty(json, "game_name", gameName);
-                    CmmJson.AppendProperty(json, "source_raw", name);
-                    if (car != null)
-                    {
-                        json.Append(", \"car_access\": ").Append(car.AccessJson());
-                        json.Append(", \"car_speed\": ").Append(car.SpeedJson());
-                    }
-                    json.Append('}');
-                    written++;
-                    if (!string.IsNullOrEmpty(displayName))
-                    {
-                        m_CustomRoadNameCount++;
-                    }
-                    int kindCount;
-                    m_NetworkKindCounts.TryGetValue(kind, out kindCount);
-                    m_NetworkKindCounts[kind] = kindCount + 1;
-
-                    AddTrackOverlays(
-                        derived,
-                        entity,
-                        kind,
-                        edge,
-                        section,
-                        points);
+                    json.Append(", \"lane_summary\": {\"car_lane_count\": ").Append(section.CarLanes)
+                        .Append(", \"direction\": ").Append(section.Direction.ToString(CultureInfo.InvariantCulture)).Append('}');
                 }
+                else json.Append(", \"lane_summary\": null");
 
-                if (written > 0)
+                AppendTrackKinds(json, kind, section);
+                json.Append(", \"transit_for\": null, \"path_segment_ids\": [], \"platform\": false");
+                CmmJson.AppendProperty(json, "name", name);
+                CmmJson.AppendProperty(json, "display_name", displayName);
+                CmmJson.AppendProperty(json, "game_name", gameName);
+                CmmJson.AppendProperty(json, "source_raw", name);
+                if (isRoad)
                 {
-                    json.AppendLine();
+                    var car = traffic.CaptureRoad(EntityManager, entity, curve, section.Road,
+                        points, section.Width, displayName, name, level, issues);
+                    car.AppendTo(json);
                 }
-
-                return written;
+                json.Append('}');
             }
-            finally
-            {
-                entities.Dispose();
-            }
+            if (traffic.SegmentCount > 0 && traffic.ValidSegmentCount == 0)
+                issues.Warn("TRAFFIC_UNAVAILABLE", "没有可用的道路拥堵数据，地图仍可正常使用。");
+            return written;
         }
 
-        private readonly struct NetCompositionInfo
+        // 同一个实体的附加轨道沿原中心线绘制，不再分配轨道 ID 或复制几何。
+        private static void AppendTrackKinds(StringBuilder json, string kind, NetCompositionInfo section)
         {
-            internal NetCompositionInfo(
-                float width,
-                bool hasLanes,
-                int carLanes,
-                int bicycleLanes,
-                int busLanes,
-                int tramLanes,
-                int trainLanes,
-                int subwayLanes,
-                bool hasPedestrianLanes,
-                bool forward,
-                bool backward,
-                string form,
-                bool highway,
-                bool taxiway,
-                bool runway,
-                bool airspaceOnly,
-                bool waterway,
-                bool pathway,
-                string sizeClass)
+            bool first = true;
+            void Add(string track)
             {
-                Width = width > 0f ? width : 0f;
-                HasLanes = hasLanes;
-                CarLanes = carLanes;
-                BicycleLanes = bicycleLanes;
-                BusLanes = busLanes;
-                TramLanes = tramLanes;
-                TrainLanes = trainLanes;
-                SubwayLanes = subwayLanes;
-                HasPedestrianLanes = hasPedestrianLanes;
-                Forward = forward;
-                Backward = backward;
-                Form = form;
-                Highway = highway;
-                Taxiway = taxiway;
-                Runway = runway;
-                AirspaceOnly = airspaceOnly;
-                Waterway = waterway;
-                Pathway = pathway;
-                SizeClass = sizeClass ?? "";
+                if (kind == track) return;
+                json.Append(first ? ", \"track_kinds\": [" : ", ");
+                CmmJson.AppendString(json, track);
+                first = false;
             }
 
-            internal float Width { get; }
-
-            internal bool HasLanes { get; }
-
-            internal int CarLanes { get; }
-
-            internal int BicycleLanes { get; }
-
-            internal int BusLanes { get; }
-
-            internal int TramLanes { get; }
-
-            internal int TrainLanes { get; }
-
-            internal int SubwayLanes { get; }
-
-            internal bool HasPedestrianLanes { get; }
-
-            internal bool Forward { get; }
-
-            internal bool Backward { get; }
-
-            internal string Form { get; }
-
-            internal bool Highway { get; }
-
-            internal bool Taxiway { get; }
-
-            internal bool Runway { get; }
-
-            internal bool AirspaceOnly { get; }
-
-            internal bool Waterway { get; }
-
-            internal bool Pathway { get; }
-
-            internal string SizeClass { get; }
+            if (section.Tram) Add("TRAM");
+            if (section.Train) Add("RAIL");
+            if (section.Subway) Add("METRO");
+            if (!first) json.Append(']');
         }
 
-        private NetCompositionInfo GetNetCompositionInfo(Entity segment, Entity prefab)
+        private struct NetCompositionInfo
         {
-            var composition = Entity.Null;
-            if (EntityManager.HasComponent<Game.Net.Composition>(segment))
+            internal float Width;
+            internal int CarLanes, Direction;
+            internal bool Tram, Train, Subway, Road, Marker, HasLanes, HasPedestrianLanes;
+            internal bool Highway, Taxiway, Runway, AirspaceOnly, Waterway, Pathway;
+            internal string Form;
+        }
+
+        private NetCompositionInfo GetNetCompositionInfo(Entity segment)
+        {
+            var composition = EntityManager.HasComponent<Net.Composition>(segment)
+                ? EntityManager.GetComponentData<Net.Composition>(segment).m_Edge : Entity.Null;
+            // 缓存共用的横断面，实体自身的轨道标记只补在本段的副本上。
+            if (!m_NetCompositionCache.TryGetValue(composition, out var info))
             {
-                composition = EntityManager.GetComponentData<Game.Net.Composition>(segment).m_Edge;
-            }
-
-            NetCompositionInfo cached;
-            if (composition != Entity.Null
-                && m_NetCompositionCache.TryGetValue(composition, out cached))
-            {
-                return cached;
-            }
-
-            var width = 0f;
-            var forward = false;
-            var backward = false;
-            var hasPedestrianLanes = false;
-            var waterway = false;
-            var form = "GROUND";
-
-            if (composition != Entity.Null
-                && EntityManager.HasComponent<Game.Prefabs.NetCompositionData>(composition))
-            {
-                var data = EntityManager.GetComponentData<Game.Prefabs.NetCompositionData>(composition);
-                width = data.m_Width;
-
-                var state = data.m_State;
-                forward = (state & Game.Prefabs.CompositionState.HasForwardRoadLanes) != 0
-                    || (state & Game.Prefabs.CompositionState.HasForwardTrackLanes) != 0;
-                backward = (state & Game.Prefabs.CompositionState.HasBackwardRoadLanes) != 0
-                    || (state & Game.Prefabs.CompositionState.HasBackwardTrackLanes) != 0;
-                hasPedestrianLanes = (state & Game.Prefabs.CompositionState.HasPedestrianLanes) != 0;
-
-                var general = data.m_Flags.m_General;
-                if ((general & Game.Prefabs.CompositionFlags.General.Tunnel) != 0)
-                {
-                    form = "TUNNEL";
-                }
-                else if ((general & Game.Prefabs.CompositionFlags.General.Elevated) != 0)
-                {
-                    form = "ELEVATED";
-                }
-            }
-
-            var hasLanes = false;
-            var carLanes = 0;
-            var bicycleLanes = 0;
-            var busLanes = 0;
-            var tramLanes = 0;
-            var trainLanes = 0;
-            var subwayLanes = 0;
-            if (composition != Entity.Null
-                && EntityManager.HasBuffer<Game.Prefabs.NetCompositionLane>(composition))
-            {
-                hasLanes = true;
-                var lanes = EntityManager.GetBuffer<Game.Prefabs.NetCompositionLane>(composition, true);
-                for (var i = 0; i < lanes.Length; i++)
-                {
-                    var flags = lanes[i].m_Flags;
-
-                    if ((flags & Game.Prefabs.LaneFlags.Master) != 0)
-                    {
-                        continue;
-                    }
-
-                    var lanePrefab = lanes[i].m_Lane;
-                    if (lanePrefab == Entity.Null)
-                    {
-                        continue;
-                    }
-
-                    if (EntityManager.HasComponent<Game.Prefabs.NetLaneData>(lanePrefab))
-                    {
-                        var laneData = EntityManager.GetComponentData<Game.Prefabs.NetLaneData>(lanePrefab);
-                        if ((laneData.m_Flags & Game.Prefabs.LaneFlags.OnWater) != 0)
-                        {
-                            waterway = true;
-                        }
-                        if ((laneData.m_Flags & Game.Prefabs.LaneFlags.PublicOnly) != 0)
-                        {
-                            busLanes++;
-                        }
-                    }
-
-                    if (EntityManager.HasComponent<Game.Prefabs.CarLaneData>(lanePrefab))
-                    {
-                        var roadTypes = EntityManager
-                            .GetComponentData<Game.Prefabs.CarLaneData>(lanePrefab)
-                            .m_RoadTypes;
-                        if (roadTypes == Game.Net.RoadTypes.Bicycle)
-                        {
-                            bicycleLanes++;
-                        }
-
-                        if ((roadTypes & Game.Net.RoadTypes.Car) != 0)
-                        {
-                            carLanes++;
-                        }
-
-                        if ((roadTypes & Game.Net.RoadTypes.Watercraft) != 0)
-                        {
-                            waterway = true;
-                        }
-                    }
-
-                    if (EntityManager.HasComponent<Game.Prefabs.TrackLaneData>(lanePrefab))
-                    {
-                        var trackTypes = EntityManager
-                            .GetComponentData<Game.Prefabs.TrackLaneData>(lanePrefab)
-                            .m_TrackTypes;
-                        if ((trackTypes & Game.Net.TrackTypes.Tram) != 0)
-                        {
-                            tramLanes++;
-                        }
-
-                        if ((trackTypes & Game.Net.TrackTypes.Train) != 0)
-                        {
-                            trainLanes++;
-                        }
-
-                        if ((trackTypes & Game.Net.TrackTypes.Subway) != 0)
-                        {
-                            subwayLanes++;
-                        }
-                    }
-                }
-            }
-
-            var highway = false;
-            var taxiway = false;
-            var runway = false;
-            var airspaceOnly = false;
-            var pathway = false;
-            if (composition != Entity.Null)
-            {
-                if (EntityManager.HasComponent<Game.Prefabs.RoadComposition>(composition))
-                {
-                    var road = EntityManager.GetComponentData<Game.Prefabs.RoadComposition>(composition);
-                    highway = ((int)road.m_Flags & (int)Game.Prefabs.RoadFlags.UseHighwayRules) != 0;
-                }
-
-                if (EntityManager.HasComponent<Game.Prefabs.TaxiwayComposition>(composition))
-                {
-                    var flags = EntityManager
-                        .GetComponentData<Game.Prefabs.TaxiwayComposition>(composition)
-                        .m_Flags;
-                    airspaceOnly = flags == Game.Prefabs.TaxiwayFlags.Airspace;
-                    runway = (flags & Game.Prefabs.TaxiwayFlags.Runway) != 0;
-                    taxiway = !airspaceOnly && !runway;
-                }
-
-                waterway = waterway
-                    || EntityManager.HasComponent<Game.Prefabs.WaterwayComposition>(composition);
-                pathway = EntityManager.HasComponent<Game.Prefabs.PathwayComposition>(composition);
-            }
-
-            var info = new NetCompositionInfo(
-                width,
-                hasLanes,
-                carLanes,
-                bicycleLanes,
-                busLanes,
-                tramLanes,
-                trainLanes,
-                subwayLanes,
-                hasPedestrianLanes,
-                forward,
-                backward,
-                form,
-                highway,
-                taxiway,
-                runway,
-                airspaceOnly,
-                waterway,
-                pathway,
-                GetRoadSizeClass(prefab));
-            if (composition != Entity.Null)
-            {
+                info = new NetCompositionInfo { Form = "GROUND" };
+                if (composition != Entity.Null) ReadComposition(composition, ref info);
                 m_NetCompositionCache[composition] = info;
             }
 
+            info.Road = EntityManager.HasComponent<Net.Road>(segment);
+            info.Marker = EntityManager.HasComponent<Net.Marker>(segment);
+            info.Tram = info.Tram || EntityManager.HasComponent<Net.TramTrack>(segment);
+            info.Train = info.Train || EntityManager.HasComponent<Net.TrainTrack>(segment);
+            info.Subway = info.Subway || EntityManager.HasComponent<Net.SubwayTrack>(segment);
             return info;
         }
 
-        private void AddTrackOverlays(
-            Cs2DerivedNetworkState derived,
-            Entity entity,
-            string baseKind,
-            Game.Net.Edge edge,
-            NetCompositionInfo section,
-            List<float3> points)
+        private void ReadComposition(Entity composition, ref NetCompositionInfo info)
         {
-            var hasTram = section.TramLanes > 0
-                || EntityManager.HasComponent<Game.Net.TramTrack>(entity);
-            var hasTrain = section.TrainLanes > 0
-                || EntityManager.HasComponent<Game.Net.TrainTrack>(entity);
-            var hasSubway = section.SubwayLanes > 0
-                || EntityManager.HasComponent<Game.Net.SubwayTrack>(entity);
-
-            if (hasTram && baseKind != "TRAM")
+            if (EntityManager.HasComponent<Prefabs.NetCompositionData>(composition))
             {
-                derived.AddTrackOverlay(
-                    entity.Index,
-                    "TRAM",
-                    section.Form,
-                    edge.m_Start.Index,
-                    edge.m_End.Index,
-                    points,
-                    section.Width);
+                var data = EntityManager.GetComponentData<Prefabs.NetCompositionData>(composition);
+                info.Width = math.max(data.m_Width, 0f);
+                var state = data.m_State;
+                bool forward = (state & (Prefabs.CompositionState.HasForwardRoadLanes
+                    | Prefabs.CompositionState.HasForwardTrackLanes)) != 0;
+                bool backward = (state & (Prefabs.CompositionState.HasBackwardRoadLanes
+                    | Prefabs.CompositionState.HasBackwardTrackLanes)) != 0;
+                info.Direction = forward == backward ? 0 : forward ? 1 : -1;
+                info.HasPedestrianLanes = (state & Prefabs.CompositionState.HasPedestrianLanes) != 0;
+                var flags = data.m_Flags.m_General;
+                if ((flags & Prefabs.CompositionFlags.General.Tunnel) != 0) info.Form = "TUNNEL";
+                else if ((flags & Prefabs.CompositionFlags.General.Elevated) != 0) info.Form = "ELEVATED";
             }
 
-            if (hasTrain && baseKind != "RAIL")
+            if (EntityManager.HasComponent<Prefabs.RoadComposition>(composition))
             {
-                derived.AddTrackOverlay(
-                    entity.Index,
-                    "RAIL",
-                    section.Form,
-                    edge.m_Start.Index,
-                    edge.m_End.Index,
-                    points,
-                    section.Width);
+                var road = EntityManager.GetComponentData<Prefabs.RoadComposition>(composition);
+                info.Highway = ((int)road.m_Flags & (int)Prefabs.RoadFlags.UseHighwayRules) != 0;
             }
 
-            if (hasSubway && baseKind != "METRO")
+            if (EntityManager.HasComponent<Prefabs.TaxiwayComposition>(composition))
             {
-                derived.AddTrackOverlay(
-                    entity.Index,
-                    "METRO",
-                    section.Form,
-                    edge.m_Start.Index,
-                    edge.m_End.Index,
-                    points,
-                    section.Width);
+                var flags = EntityManager.GetComponentData<Prefabs.TaxiwayComposition>(composition).m_Flags;
+                info.AirspaceOnly = flags == Prefabs.TaxiwayFlags.Airspace;
+                info.Runway = (flags & Prefabs.TaxiwayFlags.Runway) != 0;
+                info.Taxiway = !info.AirspaceOnly && !info.Runway;
+            }
+            info.Waterway = EntityManager.HasComponent<Prefabs.WaterwayComposition>(composition);
+            info.Pathway = EntityManager.HasComponent<Prefabs.PathwayComposition>(composition);
+
+            info.HasLanes = EntityManager.HasBuffer<Prefabs.NetCompositionLane>(composition);
+            if (!info.HasLanes) return;
+            var lanes = EntityManager.GetBuffer<Prefabs.NetCompositionLane>(composition, true);
+            for (int i = 0; i < lanes.Length; i++)
+            {
+                var lane = lanes[i];
+                var prefab = lane.m_Lane;
+                if ((lane.m_Flags & Prefabs.LaneFlags.Master) != 0 || prefab == Entity.Null) continue;
+                if (EntityManager.HasComponent<Prefabs.NetLaneData>(prefab))
+                {
+                    var flags = EntityManager.GetComponentData<Prefabs.NetLaneData>(prefab).m_Flags;
+                    info.Waterway |= (flags & Prefabs.LaneFlags.OnWater) != 0;
+                }
+                if (EntityManager.HasComponent<Prefabs.CarLaneData>(prefab))
+                {
+                    var types = EntityManager.GetComponentData<Prefabs.CarLaneData>(prefab).m_RoadTypes;
+                    if ((types & Net.RoadTypes.Car) != 0) info.CarLanes++;
+                    if ((types & Net.RoadTypes.Watercraft) != 0) info.Waterway = true;
+                }
+                if (EntityManager.HasComponent<Prefabs.TrackLaneData>(prefab))
+                {
+                    var types = EntityManager.GetComponentData<Prefabs.TrackLaneData>(prefab).m_TrackTypes;
+                    info.Tram |= (types & Net.TrackTypes.Tram) != 0;
+                    info.Train |= (types & Net.TrackTypes.Train) != 0;
+                    info.Subway |= (types & Net.TrackTypes.Subway) != 0;
+                }
             }
         }
 
-        private static void AppendPoints(StringBuilder json, List<float3> points)
+        internal static void AppendPoints(StringBuilder json, List<float3> points)
         {
-            for (var i = 0; i < points.Count; i++)
+            for (int i = 0; i < points.Count; i++)
             {
-                if (i > 0)
-                {
-                    json.Append(',');
-                }
-
+                if (i > 0) json.Append(',');
                 AppendVec3(json, points[i]);
             }
         }
 
-        private static void AppendFootprintPoints(StringBuilder json, List<float3> points)
+        private static void AppendFootprint(StringBuilder json, List<float3> points)
         {
-            for (var i = 0; i < points.Count; i++)
+            json.Append(", \"footprint\": {\"points\": [");
+            for (int i = 0; i < points.Count; i++)
             {
-                if (i > 0)
-                {
-                    json.Append(',');
-                }
-
-                json.Append('[')
-                    .Append(CmmJson.FormatFloat(points[i].x))
-                    .Append(',')
-                    .Append(CmmJson.FormatFloat(points[i].z))
-                    .Append(']');
+                if (i > 0) json.Append(',');
+                json.Append('[').Append(CmmJson.FormatFloat(points[i].x))
+                    .Append(',').Append(CmmJson.FormatFloat(points[i].z)).Append(']');
             }
+            json.Append("]}");
         }
 
-        private Entity GetPrefabEntity(Entity entity)
-        {
-            if (!EntityManager.HasComponent<Game.Prefabs.PrefabRef>(entity))
-            {
-                return Entity.Null;
-            }
-
-            return EntityManager.GetComponentData<Game.Prefabs.PrefabRef>(entity).m_Prefab;
-        }
+        private Entity GetPrefabEntity(Entity entity) =>
+            EntityManager.HasComponent<Prefabs.PrefabRef>(entity)
+                ? EntityManager.GetComponentData<Prefabs.PrefabRef>(entity).m_Prefab : Entity.Null;
 
         private string GetRoadSizeClass(Entity prefab)
         {
-            if (prefab == Entity.Null)
+            if (prefab == Entity.Null) return "";
+            if (m_RoadSizeClassCache.TryGetValue(prefab, out var cached)) return cached;
+            string size = "";
+            if (EntityManager.HasComponent<Prefabs.UIObjectData>(prefab))
             {
-                return "";
-            }
-
-            string cached;
-            if (m_RoadSizeClassCache.TryGetValue(prefab, out cached))
-            {
-                return cached;
-            }
-
-            var sizeClass = "";
-            if (EntityManager.HasComponent<Game.Prefabs.UIObjectData>(prefab))
-            {
-                var uiObject = EntityManager.GetComponentData<Game.Prefabs.UIObjectData>(prefab);
-                var groupName = GetPrefabName(uiObject.m_Group);
-                if (string.Equals(groupName, "RoadsLargeRoads", StringComparison.Ordinal))
+                var group = EntityManager.GetComponentData<Prefabs.UIObjectData>(prefab).m_Group;
+                size = GetPrefabName(group) switch
                 {
-                    sizeClass = "LARGE";
-                }
-                else if (string.Equals(groupName, "RoadsMediumRoads", StringComparison.Ordinal))
-                {
-                    sizeClass = "MEDIUM";
-                }
-                else if (string.Equals(groupName, "RoadsSmallRoads", StringComparison.Ordinal))
-                {
-                    sizeClass = "SMALL";
-                }
+                    "RoadsLargeRoads" or "RoadsMediumRoads" => "MAIN",
+                    "RoadsSmallRoads" => "BRANCH",
+                    _ => ""
+                };
             }
-
-            m_RoadSizeClassCache[prefab] = sizeClass;
-            return sizeClass;
+            m_RoadSizeClassCache[prefab] = size;
+            return size;
         }
 
-        /// <summary>依据横断面车道和道路尺寸确定道路等级</summary>
-        private static string GetRoadLevel(NetCompositionInfo section)
+        private string GetNetworkLevel(string kind, NetCompositionInfo section, Entity prefab)
         {
-            if (section.Highway)
-            {
-                return "HIGHWAY";
-            }
-
-            if (section.CarLanes == 0 && section.HasPedestrianLanes)
-            {
-                return "BEAUTIFICATION";
-            }
-
-            if (string.Equals(section.SizeClass, "LARGE", StringComparison.Ordinal)
-                || string.Equals(section.SizeClass, "MEDIUM", StringComparison.Ordinal))
-            {
-                return "MAIN";
-            }
-
-            if (section.SizeClass.Length == 0 && section.Width >= 24f)
-            {
-                return "MAIN";
-            }
-
-            return "BRANCH";
-        }
-
-        private static bool IsSurfaceNetworkKind(string kind)
-        {
-            return kind == "ROAD"
-                || kind == "BEAUTIFICATION";
-        }
-
-        private static string GetNetworkLevel(string kind, NetCompositionInfo section)
-        {
-            if (kind == "ROAD")
-            {
-                return section.Runway || section.Taxiway
-                    ? "SPECIAL"
-                    : GetRoadLevel(section);
-            }
             if (kind == "BEAUTIFICATION") return "BEAUTIFICATION";
-            return null;
+            if (kind != "ROAD") return null;
+            if (section.Runway || section.Taxiway) return "SPECIAL";
+            if (section.Highway) return "HIGHWAY";
+            if (section.CarLanes == 0 && section.HasPedestrianLanes) return "BEAUTIFICATION";
+            var size = GetRoadSizeClass(prefab);
+            return size.Length != 0 ? size : section.Width >= 24f ? "MAIN" : "BRANCH";
         }
     }
 }

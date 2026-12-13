@@ -91,15 +91,7 @@
     <Reference Include="ICSharpCode.SharpZipLib">
       <Private>false</Private>
     </Reference>
-    <Reference Include="System.IO.Compression">
-      <Private>false</Private>
-    </Reference>
     <Reference Include="UnityEngine.CoreModule">
-      <Private>false</Private>
-    </Reference>
-    <!-- 「复制导出目录」用 GUIUtility.systemCopyBuffer；这是 Unity 自带的剪贴板入口，
-         不引入任何第三方包，也不依赖 Windows 专有 API。 -->
-    <Reference Include="UnityEngine.IMGUIModule">
       <Private>false</Private>
     </Reference>
     <Reference Include="Unity.Burst">

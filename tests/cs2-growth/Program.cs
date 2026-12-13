@@ -35,13 +35,11 @@ public sealed partial class MapExportUISystem
             throw new Exception("Unexpected construction order: " + string.Join(", ", actual));
     }
 
-    private static JObject Track(Dictionary<int, int> growth)
+    private static JObject Network(Dictionary<int, int> growth)
     {
-        var derived = new Cs2DerivedNetworkState();
-        derived.AddTrackOverlay(1, "TRAM", "GROUND", 20, 21, new List<float3> { new(0), new(10) }, 3);
-        var json = new StringBuilder();
-        derived.AppendNetworks(json, 0, growth);
-        return JObject.Parse(json.ToString());
+        var json = new StringBuilder("{\"id\":1,\"track_kinds\":[\"TRAM\"]");
+        CmmJson.AppendGrowth(json, growth, 1);
+        return JObject.Parse(json.Append('}').ToString());
     }
 
     private static void Main()
@@ -57,7 +55,6 @@ public sealed partial class MapExportUISystem
         foreach (var edge in edges) components[(edge.Index, typeof(Road))] = new Road();
 
         var buildings = Enumerable.Range(10, 5).Select(E).ToArray();
-        var included = buildings.Select(b => b.Index).ToHashSet();
         components[(10, typeof(Building))] = new Building { m_RoadEdge = E(1) };
         components[(11, typeof(Building))] = new Building { m_RoadEdge = E(3) };
         components[(12, typeof(Native))] = new Native();
@@ -66,7 +63,7 @@ public sealed partial class MapExportUISystem
         var issues = new CmmIssueCollector();
         Dictionary<int, int> Networks() => ReadGrowthLayer("Network", issues, () => system.ReadNetworkGrowth(edges, issues));
         Dictionary<int, int> Buildings(Dictionary<int, int> networks) => ReadGrowthLayer("Building", issues, () =>
-            system.ReadBuildingGrowth(buildings, included, parents, children, networks, exported, issues));
+            system.ReadBuildingGrowth(buildings, parents, children, networks, exported, issues));
 
         var baseline = Networks();
         Expect(baseline, (1, 1), (2, 1), (3, 2), (4, 0));
@@ -78,10 +75,10 @@ public sealed partial class MapExportUISystem
         var partial = Networks();
         Expect(partial, (2, 1), (3, 2), (4, 0));
         Expect(Buildings(partial), (11, 2), (12, 0));
-        var track = Track(baseline);
+        var track = Network(baseline);
         if ((int)track["build_index"] != 1) throw new Exception("Track lost its source order");
         track["build_index"] = JValue.CreateNull();
-        if (!JToken.DeepEquals(track, Track(partial))) throw new Exception("Other track fields changed");
+        if (!JToken.DeepEquals(track, Network(partial))) throw new Exception("Other track fields changed");
         components[(11, typeof(Building))] = fault;
         parents[13] = 99;
         Expect(Buildings(baseline), (10, 1), (12, 0), (14, 1));

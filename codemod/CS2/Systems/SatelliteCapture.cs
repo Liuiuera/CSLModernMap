@@ -1,8 +1,8 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.Diagnostics;
 #if CS2_SATELLITE_TRIALS
-using System.Collections.Generic;
 using System.IO;
 using Newtonsoft.Json;
 #endif
@@ -140,7 +140,7 @@ namespace CSLModernMap.Systems
             seaLevel = world.GetExistingSystemManaged<WaterSystem>().SeaLevel;
         }
 
-        internal IEnumerator RunExport()
+        internal IEnumerator<object> RunExport()
         {
             Enter();
             // CS2 still uses FOV for LOD selection in an orthographic view.
@@ -220,9 +220,8 @@ namespace CSLModernMap.Systems
                 samples.Add(entry);
 
                 Mod.log.Info("[satellite-trials] " + plan.Name);
-                var steps = Capture(fullMap, sampleCenter, altitude, plan.Pixels, plan.Fov,
-                    plan.LevelOfDetail, plan.WaitForSteady, entry);
-                try
+                using (var steps = Capture(fullMap, sampleCenter, altitude, plan.Pixels, plan.Fov,
+                    plan.LevelOfDetail, plan.WaitForSteady, entry))
                 {
                     while (true)
                     {
@@ -245,10 +244,6 @@ namespace CSLModernMap.Systems
                         }
                         yield return steps.Current;
                     }
-                }
-                finally
-                {
-                    (steps as IDisposable)?.Dispose();
                 }
                 SaveReport();
             }
@@ -279,10 +274,10 @@ namespace CSLModernMap.Systems
             RenderPipelineManager.endCameraRendering += OnEndCameraRendering;
         }
 
-        private IEnumerator Capture(bool orthographic, float2 sampleCenter, float altitude, int size,
+        private IEnumerator<object> Capture(bool orthographic, float2 sampleCenter, float altitude, int size,
             float fov, float lod, bool waitForSteady, JObject entry = null)
         {
-            var timer = Stopwatch.StartNew();
+            var timer = entry == null ? null : Stopwatch.StartNew();
             if (size > SystemInfo.maxTextureSize)
                 throw new NotSupportedException("Resolution exceeds the GPU texture size limit.");
 
@@ -298,7 +293,8 @@ namespace CSLModernMap.Systems
             camera.targetTexture = target;
             camera.aspect = 1f;
             var position = new Vector3(sampleCenter.x, altitude, sampleCenter.y);
-            camera.transform.SetPositionAndRotation(position, Quaternion.Euler(90, 0, 0));
+            var rotation = Quaternion.Euler(90, 0, 0);
+            camera.transform.SetPositionAndRotation(position, rotation);
             camera.orthographic = orthographic;
             camera.orthographicSize = span / 2f;
             camera.nearClipPlane = 1;
@@ -351,8 +347,7 @@ namespace CSLModernMap.Systems
             var hd = HDCamera.GetOrCreate(camera);
             bool projectionPreserved = camera.projectionMatrix == requestedMatrix;
             bool cullingPreserved = camera.cullingMatrix == requestedCulling;
-            bool posePreserved = camera.transform.position == position
-                && camera.transform.rotation == Quaternion.Euler(90, 0, 0);
+            bool posePreserved = camera.transform.position == position && camera.transform.rotation == rotation;
 #if CS2_SATELLITE_TRIALS
             if (entry != null)
             {
@@ -400,7 +395,7 @@ namespace CSLModernMap.Systems
             var pixels = new Texture2D(size, size, TextureFormat.RGB24, false);
             try
             {
-                var readback = Stopwatch.StartNew();
+                var phase = entry == null ? null : Stopwatch.StartNew();
                 var previousTarget = RenderTexture.active;
                 try
                 {
@@ -412,11 +407,13 @@ namespace CSLModernMap.Systems
                     RenderTexture.active = previousTarget;
                 }
                 if (entry != null)
-                    entry["readbackMs"] = readback.ElapsedMilliseconds;
-                var encoding = Stopwatch.StartNew();
+                {
+                    entry["readbackMs"] = phase.ElapsedMilliseconds;
+                    phase.Restart();
+                }
                 png = ImageConversion.EncodeToPNG(pixels);
                 if (entry != null)
-                    entry["encodingMs"] = encoding.ElapsedMilliseconds;
+                    entry["encodingMs"] = phase.ElapsedMilliseconds;
                 if (png == null || png.Length == 0)
                     throw new InvalidOperationException("Unity returned no PNG data.");
             }

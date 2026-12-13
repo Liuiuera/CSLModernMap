@@ -26,7 +26,7 @@ namespace CSLModernMap.Systems
             }
         }
 
-        private Dictionary<int, int> ReadNetworkGrowth(List<Entity> edges, CmmIssueCollector issues)
+        private Dictionary<int, int> ReadNetworkGrowth(IEnumerable<Entity> edges, CmmIssueCollector issues)
         {
             var growth = new Dictionary<int, int>();
             var ordered = new List<(uint Order, int Id)>();
@@ -61,7 +61,7 @@ namespace CSLModernMap.Systems
             return growth;
         }
 
-        private Dictionary<int, int> ReadBuildingGrowth(Entity[] entities, HashSet<int> included,
+        private Dictionary<int, int> ReadBuildingGrowth(IEnumerable<Entity> entities,
             Dictionary<int, int> parents, Dictionary<int, List<int>> children,
             Dictionary<int, int> networkGrowth, HashSet<Entity> exportedNetworks, CmmIssueCollector issues)
         {
@@ -69,7 +69,7 @@ namespace CSLModernMap.Systems
             var pending = new Stack<int>();
             foreach (var entity in entities)
             {
-                if (!included.Contains(entity.Index) || parents.ContainsKey(entity.Index))
+                if (parents.ContainsKey(entity.Index))
                     continue;
 
                 var order = 0;
