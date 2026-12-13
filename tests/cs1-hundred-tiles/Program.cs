@@ -52,6 +52,9 @@ internal static class Program
     {
         Require(!XMLMapTileGrid.ForCity(false, 100).IsHundredTiles, "disabled mod uses ordinary layout");
         Require(!XMLMapTileGrid.ForCity(true, 81).IsHundredTiles, "enabled mod in normal layout");
+        var fallback = MapSnapshot.ForCity(true, 99);
+        Require(CaptureZone(fallback, "district", 900, 899, 1) == "cell=19.2;8630.4,8630.4,1", "standard district edge");
+        Require(CaptureZone(fallback, "park", 900, 899, 1) == "cell=19.2;8630.4,8630.4,1", "standard park edge");
         var tiles = XMLMapTileGrid.ForCity(true, 100);
         Require(tiles.IsHundredTiles && tiles.TerrainResolution == 1201, "enabled mod in expanded city");
 

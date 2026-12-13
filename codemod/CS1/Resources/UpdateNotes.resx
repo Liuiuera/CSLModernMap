@@ -45,10 +45,10 @@ See the Steam Workshop change notes for details.
 详细内容见 Steam 创意工坊更新日志。</value>
   </data>
   <data name="Changes675" xml:space="preserve">
-    <value>Replay your city's growth in the Windows viewer, export HundredTiles cities in full, and explore improved navigation and map editing.
-See the Steam Workshop change notes for the full update.
+    <value>Replay your city’s growth and save it as an animated GIF. Fixed the outer tiles being cut off when exporting HundredTiles cities.
+See the Steam Workshop change notes for details.
 
-Windows 查看器新增城市成长回放，一代支持完整导出 HundredTiles 城市，地图导航和编辑也有改进。
-完整版见 Steam 创意工坊更新日志。</value>
+新增城市成长回放，可将城市的发展过程导出为 GIF。修复百格城市导出后外圈地块被裁掉的问题。
+详细内容见 Steam 创意工坊更新日志。</value>
   </data>
 </root>
