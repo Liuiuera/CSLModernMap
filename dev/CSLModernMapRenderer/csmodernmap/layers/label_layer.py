@@ -11,7 +11,7 @@ import math
 import numpy as np
 from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
 
-from ..fonts import load_pillow_font, resolve_text_font
+from ..fonts import load_pillow_font
 from ..cmm.model import RenderJob
 from ..labeling import LabelPipeline, visibility_overrides
 from ..labeling.road_paths import STRAIGHT_RATIO, StraightRun
@@ -352,18 +352,7 @@ class LabelLayer(Layer):
     def _get_font(self, size: float, font_family: str | None = None,
                   text: str | None = None, bold: bool = False,
                   minimum_size: int = 6) -> ImageFont.FreeTypeFont:
-        size_px = max(int(round(size)), minimum_size)
-        path = resolve_text_font(font_family, text=text, bold=bold)
-        key = (size_px, str(path) if path is not None else "", bold)
-        if key not in self._font_cache:
-            if path is not None:
-                try:
-                    self._font_cache[key] = ImageFont.truetype(str(path), size_px)
-                except OSError:
-                    self._font_cache[key] = load_pillow_font(size_px, bold=bold)
-            else:
-                self._font_cache[key] = load_pillow_font(size_px, bold=bold)
-        return self._font_cache[key]
+        return load_pillow_font(size, font_family, bold, minimum_size=minimum_size, cache=self._font_cache)
 
     def _render_text(self, pos, text: str, size: float, fill: str,
                      stroke_w: float, stroke_fill: str, angle: float = 0.0,

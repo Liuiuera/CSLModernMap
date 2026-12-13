@@ -9,7 +9,7 @@ from PIL import Image, ImageDraw, ImageFont
 from .artwork import bitmap, color, image_resource
 from fontTools.ttLib import TTFont
 
-from .fonts import resolve_text_font
+from .fonts import resolve_font_face
 
 
 def text_primitive(object_id: str, text: str, baseline, *, size: float,
@@ -20,10 +20,11 @@ def text_primitive(object_id: str, text: str, baseline, *, size: float,
         raise ValueError("A text run requires 1–2048 characters on one resolved line")
     if not math.isfinite(size) or size*raster_scale < 1 or not 0 <= stroke_width <= size or raster_scale not in (1, 2, 4):
         raise ValueError("Invalid artwork text size")
-    path = resolve_text_font(font_name, bold=bold, text=text)
-    if path is None:
+    resolved = resolve_font_face(font_name, bold)
+    if resolved is None:
         raise ValueError(f"No usable font for artwork run {object_id!r}")
-    font = ImageFont.truetype(str(path), round(size*raster_scale))
+    path = resolved.path
+    font = ImageFont.truetype(str(path), round(size*raster_scale), index=resolved.index)
     with TTFont(str(path), fontNumber=font.index, lazy=True) as face:
         coverage = set(face.getBestCmap())
         weight = int(face['OS/2'].usWeightClass)
@@ -46,7 +47,7 @@ def text_primitive(object_id: str, text: str, baseline, *, size: float,
     bbox = [cx-image.width/2/raster_scale, cy-image.height/2/raster_scale,
             cx+image.width/2/raster_scale, cy+image.height/2/raster_scale]
     run = {"text": text, "fontId": hashlib.sha256(path.read_bytes()).hexdigest(),
-           "fontFile": path.name, "bold": weight >= 600, "fontWeight": weight,
+           "fontFile": path.name, "fontIndex": font.index, "bold": weight >= 600, "fontWeight": weight,
            "fontSize": font.size/raster_scale,
            "baseline": list(baseline), "advance": font.getlength(text)/raster_scale,
            "angle": angle, "rasterScale": raster_scale,

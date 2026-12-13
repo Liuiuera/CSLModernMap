@@ -18,7 +18,7 @@ from typing import List, Tuple
 
 from PIL import Image, ImageDraw, ImageFont
 
-from ..fonts import load_pillow_font, resolve_text_font
+from ..fonts import load_pillow_font
 from ..i18n import tr_or as _T
 from .base import Layer, RenderContext
 
@@ -297,19 +297,7 @@ class WatermarkLayer(Layer):
 
     def _get_font(self, size_px: int, font_family: str | None = None,
                   text: str | None = None) -> ImageFont.FreeTypeFont:
-        """按（字号，实际字体文件）缓存；给定 text 时按字符覆盖选字体。"""
-        size = max(int(round(size_px)), 1)
-        path = resolve_text_font(font_family, text=text)
-        key = (size, str(path) if path is not None else "")
-        if key not in self._font_cache:
-            if path is not None:
-                try:
-                    self._font_cache[key] = ImageFont.truetype(str(path), size)
-                except OSError:
-                    self._font_cache[key] = load_pillow_font(size)
-            else:
-                self._font_cache[key] = load_pillow_font(size)
-        return self._font_cache[key]
+        return load_pillow_font(size_px, font_family, minimum_size=1, cache=self._font_cache)
 
     @staticmethod
     def _rounded_rect(draw: ImageDraw.ImageDraw, xy, radius: int, fill):

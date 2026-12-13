@@ -145,21 +145,20 @@ def test_layout_dependencies_invalidate_reuse(city_job, change):
     assert changed.digest != first.digest
 
 
-def test_font_candidates_reused_only_within_render(monkeypatch, tmp_path):
+def test_font_face_reused_only_within_render(monkeypatch, tmp_path):
     calls = []
     chosen = [tmp_path/'one.ttf']
     def find(name, bold):
         calls.append((name, bold))
-        return list(chosen)
-    monkeypatch.setattr(fonts, '_find_candidate_paths', find)
-    monkeypatch.setattr(fonts, 'font_covers', lambda path, text: True)
+        return fonts.FontFace(chosen[0], 0)
+    monkeypatch.setattr(fonts, '_match', find)
     with fonts.font_resolution_scope():
-        for text in ('Road', '中文', 'Station'):
-            assert fonts.resolve_text_font('Test', text=text) == chosen[0]
+        for _ in range(3):
+            assert fonts.resolve_text_font('Test') == chosen[0]
     assert len(calls) == 1
     chosen[:] = [tmp_path/'new.ttf']
     with fonts.font_resolution_scope():
-        assert fonts.resolve_text_font('Test', text='Road') == chosen[0]
+        assert fonts.resolve_text_font('Test') == chosen[0]
     assert len(calls) == 2
 
 

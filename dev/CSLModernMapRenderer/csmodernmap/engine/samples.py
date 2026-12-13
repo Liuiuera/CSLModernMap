@@ -11,7 +11,7 @@ from uuid import uuid4
 from PIL import Image
 
 from .. import theme_thumbnail
-from ..fonts import font_resolution_scope, _candidate_paths, font_covers, resolve_text_font
+from ..fonts import font_resolution_scope, resolve_font_face
 from ..i18n import tr
 
 
@@ -271,9 +271,7 @@ class Samples:
                                  cfg.get("stroke", "#FFFFFF"), font_family=family, bold=bold,
                                  stroke_blur=blur)
             image.save(path)
-        resolved = resolve_text_font(family, text=text, bold=bold)
-        requested = _candidate_paths(family, bold=bold) if family else []
-        substituted = bool(family) and (resolved not in requested or not font_covers(resolved, text))
-        return {"url": path.as_uri(), "fontSubstituted": substituted,
-                "requestedFont": family, "resolvedFont": resolved.stem if resolved else "",
+        face = resolve_font_face(family, bold)
+        return {"url": path.as_uri(), "fontSubstituted": bool(family) and (not face or face.substituted),
+                "requestedFont": family, "resolvedFont": face.path.stem if face else "",
                 "size": size, "strokeWidth": stroke, "strokeBlur": blur}

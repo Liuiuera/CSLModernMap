@@ -29,7 +29,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 from ..data import MapData
 from .._paths import cn_icons_dir, icons_library_dir
-from ..fonts import load_pillow_font, resolve_text_font
+from ..fonts import load_pillow_font
 from ..poi_color import dominant_icon_rgb
 from ..services.poi import POIJobParams
 from ..services.poi.service import produce as produce_poi_catalog
@@ -745,16 +745,7 @@ class POIIconLayer(Layer):
 
     def _get_font(self, size: float, text: str = "", *, minimum_size: int = 6) -> ImageFont.FreeTypeFont:
         cfg = getattr(self, "_poi_cfg", {})
-        path = resolve_text_font(cfg.get("font"), text=text)
-        key = (round(size, 1), str(path or ""), minimum_size)
-        if key not in self._font_cache:
-            size_px = max(int(round(size)), minimum_size)
-            try:
-                self._font_cache[key] = (ImageFont.truetype(str(path), size_px)
-                                         if path else load_pillow_font(size_px, minimum_size=minimum_size))
-            except OSError:
-                self._font_cache[key] = load_pillow_font(size_px, minimum_size=minimum_size)
-        return self._font_cache[key]
+        return load_pillow_font(size, cfg.get("font"), minimum_size=minimum_size, cache=self._font_cache)
 
     def _draw_icon_name(self, poi: POIItem, icon_size: int,
                         ix: int, iy: int, iw: int, ih: int,
