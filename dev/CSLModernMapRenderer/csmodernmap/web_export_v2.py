@@ -200,33 +200,34 @@ def payload_from_preview_bundle(bundle, *, theme: dict[str, Any] | None = None,
     return payload
 
 
-def _viewer_assets(viewer_dist: Path) -> tuple[Path, Path, Path]:
-    """从 dist/index.html 提取三类资产路径，缺文件时给出构建提示。"""
+class ViewerAssetsError(RuntimeError):
+    """离线网页所需的 Viewer 文件缺失或不可读。"""
+
+
+def viewer_assets(viewer_dist: Path) -> tuple[Path, Path, Path, Path]:
     index = viewer_dist / "index.html"
-    if not index.is_file():
-        raise RuntimeError(
-            i18n.tr('ui.web_export_v2._viewer_assets.1669cd8574', p0=index))
-    text = index.read_text(encoding="utf-8")
+    try:
+        text = index.read_text(encoding="utf-8")
+    except (OSError, UnicodeError) as exc:
+        raise ViewerAssetsError(i18n.tr('ui.web_export_v2._viewer_assets.1669cd8574', p0=index)) from exc
     js_match, css_match = _JS_RE.search(text), _CSS_RE.search(text)
     if not js_match or not css_match:
-        raise RuntimeError(i18n.tr('ui.web_export_v2._viewer_assets.28040ea0ef', p0=index))
+        raise ViewerAssetsError(i18n.tr('ui.web_export_v2._viewer_assets.28040ea0ef', p0=index))
     assets = viewer_dist / "assets"
     paths = (assets / js_match.group(1), assets / css_match.group(1),
-             assets / "maplibre-gl-csp-worker.js")
+             assets / "maplibre-gl-csp-worker.js", viewer_dist / "preview-errors.js")
     missing = [str(p) for p in paths if not p.is_file()]
     if missing:
-        raise RuntimeError(
-            i18n.tr('ui.web_export_v2._viewer_assets.3c4c241c6f', p0=missing))
+        raise ViewerAssetsError(i18n.tr('ui.web_export_v2._viewer_assets.3c4c241c6f', p0=missing))
     return paths
 
 
 def render_export_html(payload: dict, viewer_dist: Path, city: str = "") -> str:
-    """把 payload 与 Viewer 三件套组装成单文件 HTML（无 CSP meta）。"""
-    js_path, css_path, worker_path = _viewer_assets(viewer_dist)
-    css = css_path.read_text(encoding="utf-8")
-    js = js_path.read_text(encoding="utf-8")
-    worker = worker_path.read_text(encoding="utf-8")
-    startup_errors = (viewer_dist / "preview-errors.js").read_text(encoding="utf-8")
+    """把 payload 与 Viewer 组装成单文件 HTML（无 CSP meta）。"""
+    try:
+        js, css, worker, startup_errors = (p.read_text(encoding="utf-8") for p in viewer_assets(viewer_dist))
+    except (OSError, UnicodeError) as exc:
+        raise ViewerAssetsError(str(exc)) from exc
     title = i18n.tr('ui.web_export_v2.render_export_html.cee2179528', p0=city) if city else i18n.tr('ui.web_export_v2.render_export_html.0fe5c970b8')
     worker_json = _escape_script(json.dumps(worker, ensure_ascii=False))
     # 离线资源必须保留，但隐藏路况无需常驻解析后的坐标数组。

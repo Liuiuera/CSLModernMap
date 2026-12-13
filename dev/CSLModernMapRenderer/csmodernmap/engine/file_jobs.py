@@ -1,5 +1,6 @@
 """后台生成单文件，回到引擎线程后确认取消状态并原子交付。"""
 from contextlib import ExitStack
+from functools import cached_property
 import logging
 import os
 from pathlib import Path
@@ -22,9 +23,12 @@ class FileJob:
         self.resources = ExitStack()
         self.temporary = None
         self.discarded = False
-        name = "guir-web" if extension == "html" else f"winui-{extension}-render"
         self.writer = writer
-        self.thread = threading.Thread(target=self._run, name=name, daemon=True)
+
+    @cached_property
+    def thread(self):
+        name = "guir-web" if self.extension == "html" else f"winui-{self.extension}-render"
+        return threading.Thread(target=self._run, name=name, daemon=True)
 
     def stage(self, target):
         self.target = Path(target)

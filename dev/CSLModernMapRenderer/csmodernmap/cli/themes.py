@@ -1,5 +1,4 @@
 """主题编辑只作用于当前 CLI 会话，共用桌面编辑器的字段说明和校验。"""
-from contextlib import closing
 from copy import deepcopy
 import json
 from pathlib import Path
@@ -9,13 +8,15 @@ from .. import pixel_sizes, theme_library
 from ..engine.file_jobs import FileJob
 from ..engine.theme_catalog import PRESET_LABELS
 from ..engine.themes import parse_theme_file, validate_theme_draft
+from ..style import load_style
+from ..theme_contract import sanitize_theme_data
 from ..theme_metadata import HEX_RE, SECTION_ORDER, describe_theme
 from .arguments import CliError
-from .queries import backend_for, check_target
+from .queries import check_target
 
 
 def editable_fields(data):
-    fields = describe_theme(data, font_choices=False)
+    fields = describe_theme(data, font_choices=False, editor_ranges=False)
     for path, spec in fields.items():
         if spec["hidden"] or spec["kind"] == "object" or "*" in path:
             continue
@@ -32,7 +33,7 @@ def field_value(data, path):
     return data
 
 
-def parse_value(raw, spec, current):
+def parse_value(raw, spec):
     kind = spec["kind"]
     if kind in ("color", "choice", "font", "text"):
         value = raw
@@ -45,8 +46,8 @@ def parse_value(raw, spec, current):
     else:
         value = json.loads(raw)
         if kind == "number":
-            if type(value) not in (int, float) or value != current and not spec["low"] <= value <= spec["high"]:
-                raise ValueError(f"数值范围为 {spec['low']}–{spec['high']}")
+            if type(value) not in (int, float):
+                raise ValueError("需要数字")
         elif kind == "toggle":
             if type(value) is not bool:
                 raise ValueError("开关值应为 true 或 false")
@@ -63,59 +64,66 @@ def parse_value(raw, spec, current):
     return value
 
 
-def apply_theme(backend, source, updates):
-    custom = Path(source).suffix.lower() in {".yaml", ".yml"}
-    if custom:
-        path = Path(source)
+def load_theme(source):
+    path = Path(source)
+    if path.suffix.lower() in {".yaml", ".yml"}:
         try:
             data = parse_theme_file(path.read_bytes(), str(path), require_section=True)
             data["name"] = theme_library.validate_name(data.get("name", path.stem))
-            json.dumps(data, allow_nan=False)
-        except (OSError, ValueError, TypeError, KeyError, AttributeError, RecursionError, OverflowError) as exc:
+            return data
+        except (OSError, ValueError) as exc:
             raise CliError(3, "INVALID_THEME", f"无法读取主题 {path}。{exc}", path=str(path)) from exc
-    else:
-        if source not in PRESET_LABELS:
-            raise CliError(2, "UNKNOWN_THEME", f"未知主题 {source}，用 cmm list themes 查看可用 ID",
-                           option="--theme", value=source)
-        if not backend.set_theme(source, persist=False) or backend.theme_load_error:
-            raise CliError(5, "THEME_LOAD_FAILED", f"无法加载主题 {source}。{backend.theme_load_error}")
-        raw = backend.current_style_data()
-        data = validate_theme_draft(raw, raw)
+    if source not in PRESET_LABELS:
+        raise CliError(2, "UNKNOWN_THEME", f"未知主题 {source}，用 cmm list themes 查看可用 ID",
+                       option="--theme", value=source)
+    try:
+        return sanitize_theme_data(theme_library.defaults(source, None, load_style))
+    except theme_library.ThemeReadError as exc:
+        raise CliError(5, "THEME_LOAD_FAILED", f"无法加载主题 {source}。{exc}") from exc
+
+
+def apply_theme(args):
+    data = load_theme(args.theme)
+    if not args.set:
+        return data, {}, {}
+    specs = dict(editable_fields(data))
     changes = {}
-    if updates:
-        baseline = deepcopy(data)
-        specs = dict(editable_fields(data))
-        for assignment in updates:
-            key, separator, raw = assignment.partition("=")
-            if not separator or key not in specs:
-                raise CliError(2, "UNKNOWN_THEME_FIELD", f"无法设置 {key}，用 cmm theme get 查看可编辑字段",
-                               option="--set", field=key)
-            if any(key.startswith(prev + ".") or prev.startswith(key + ".") for prev in changes):
-                raise CliError(2, "THEME_FIELD_CONFLICT", f"不能同时覆盖数组及其子项 {key}", field=key)
-            try:
-                changes[key] = parse_value(raw, specs[key], field_value(baseline, key))
-                pixel_sizes.put(data, key, changes[key])
-            except (ValueError, TypeError, IndexError, OverflowError, RecursionError) as exc:
-                raise CliError(2, "INVALID_THEME_VALUE", f"{key} 的值无效。{exc}", field=key) from exc
+    baseline = deepcopy(data)
+    for assignment in args.set:
+        key, separator, raw = assignment.partition("=")
+        if not separator or key not in specs:
+            raise CliError(2, "UNKNOWN_THEME_FIELD", f"无法设置 {key}，用 cmm theme get 查看可编辑字段",
+                           option="--set", field=key)
+        if any(key.startswith(prev + ".") or prev.startswith(key + ".") for prev in changes):
+            raise CliError(2, "THEME_FIELD_CONFLICT", f"不能同时覆盖数组及其子项 {key}", field=key)
         try:
-            data["name"] = theme_library.validate_name(data["name"])
-            data = validate_theme_draft(data, baseline)
-            if "name" in changes:
-                changes["name"] = data["name"]
-        except (ValueError, TypeError, KeyError, OverflowError) as exc:
-            raise CliError(2, "INVALID_THEME_VALUE", f"主题校验失败。{exc}", option="--set") from exc
-    if updates or custom:
-        backend.style_overrides[backend.theme_stem] = data
-    return data, changes
+            changes[key] = parse_value(raw, specs[key])
+            pixel_sizes.put(data, key, changes[key])
+        except (ValueError, RecursionError) as exc:
+            raise CliError(2, "INVALID_THEME_VALUE", f"{key} 的值无效。{exc}", field=key) from exc
+    try:
+        if "name" in changes:
+            changes["name"] = data["name"] = theme_library.validate_name(data["name"])
+        data = validate_theme_draft(data, baseline)
+    except (ValueError, OverflowError) as exc:
+        raise CliError(2, "INVALID_THEME_VALUE", f"主题校验失败。{exc}", option="--set") from exc
+    return data, changes, specs
 
 
 def theme_command(args):
-    with closing(backend_for()) as backend:
-        data, changes = apply_theme(backend, args.theme, args.set)
+    data, changes, specs = apply_theme(args)
     result = dict(theme=args.theme, name=data["name"], themeOverrides=changes)
     if args.catalog == "get":
-        fields = {key: dict(spec, value=field_value(data, key)) for key, spec in editable_fields(data)
-                  if not args.section or key == args.section or key.startswith(args.section + ".")}
+        if not specs or any(isinstance(value, list) for value in changes.values()):
+            specs = dict(editable_fields(data))
+        fields = {}
+        for key, spec in specs.items():
+            if args.section and key != args.section and not key.startswith(args.section + "."):
+                continue
+            spec["value"] = field_value(data, key)
+            if key in changes and spec["kind"] == "color":
+                spec["alpha"] = len(spec["value"]) == 9
+            fields[key] = spec
         if not fields:
             raise CliError(2, "UNKNOWN_THEME_FIELD", f"没有可编辑的主题字段 {args.section}", field=args.section)
         return dict(result, fields=fields)
@@ -131,8 +139,10 @@ def theme_command(args):
         check_target(target, [Path(args.theme)], args.overwrite)
         result.update(status="planned", target=str(target))
         if not args.dry_run:
-            task = FileJob("yaml", lambda job: theme_library.export_file(job.output, data),
-                           None, {}, threading.Event(), None)
+            def write_theme(job):
+                job.output.write_text(theme_library.dump_theme(data), encoding="utf-8")
+
+            task = FileJob("yaml", write_theme, None, {}, threading.Event(), None)
             task.stage(target)
             size, _ = task.run_sync(overwrite=args.overwrite)
             result.update(status="written", bytes=size)

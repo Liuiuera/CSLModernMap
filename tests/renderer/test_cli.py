@@ -147,6 +147,58 @@ def test_theme_field_discovery_save_and_render(invoke, tmp_path):
     assert invoke("theme", "get", "modern", "--section", "name")["data"]["name"] != "湖畔"
 
 
+def test_theme_uses_declared_limits_and_roundtrips(invoke, tmp_path):
+    fields = {"built_area.buffer_meters": 59.0, "transports.label.swatch_width": 133,
+              "transports.label.margin": 71}
+    target = tmp_path / "limits.yaml"
+    updates = [arg for key, value in fields.items() for arg in ("--set", f"{key}={value}")]
+    invoke("theme", "save", "modern", "-o", target, *updates)
+    saved = invoke("theme", "get", target)["data"]["fields"]
+    for key, value in fields.items():
+        assert saved[key]["value"] == value
+        assert "high" not in saved[key] and "hint" not in saved[key]
+    assert saved["roads.opacity"]["high"] == 1
+    assert saved["labels.road.size"]["low"] == 0
+    assert saved["roads.highway.footprint_scale"]["exclusiveMinimum"] == 0
+    assert "high" not in saved["roads.highway.footprint_scale"]
+    result = invoke("theme", "get", target, "--set", "roads.opacity=1.1", status=2)
+    assert result["error"]["code"] == "INVALID_THEME_VALUE"
+
+
+def test_theme_fields_follow_array_and_alpha_changes(invoke):
+    fields = invoke("theme", "get", "modern", "--set", 'transports.enabled=["Metro"]',
+                    "--set", "water.color=#00AA7744")["data"]["fields"]
+    assert fields["transports.enabled.0"]["value"] == "Metro"
+    assert "transports.enabled.1" not in fields
+    assert fields["water.color"]["alpha"]
+
+
+def test_preset_is_read_once_per_command(invoke, monkeypatch, tmp_path):
+    opened = []
+    original = Path.open
+
+    def track(path, *args, **kwargs):
+        if path.suffix == ".yaml" and path.parent.name == "styles":
+            opened.append(path.stem)
+        return original(path, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "open", track)
+    invoke("list", "layers")
+    assert opened == []
+    invoke("theme", "get", "modern", "--set", "water.color=#223344")
+    assert opened == ["modern"]
+    invoke("export", LINES, "-o", tmp_path / "test.png", "--theme", "urban_white", "--dry-run")
+    assert opened == ["modern", "urban_white"]
+
+
+@pytest.mark.parametrize("value", ["2026-01-01", "!!binary Zm9v", ".nan", "{1: value}", "&a [*a]"])
+def test_non_json_yaml_values_are_input_errors(invoke, tmp_path, value):
+    source = tmp_path / "invalid.yaml"
+    source.write_text(f"size_contract: pixel-v2\nwater:\n  extra: {value}\n", encoding="utf-8")
+    result = invoke("theme", "get", source, status=3)
+    assert result["error"]["code"] == "INVALID_THEME"
+
+
 def test_bad_theme_cannot_replace_output(invoke, tmp_path):
     bad = tmp_path / "bad.yml"
     bad.write_text("not_a_theme: true", encoding="utf-8")
@@ -455,6 +507,15 @@ def test_missing_viewer_assets(invoke, monkeypatch, tmp_path):
     monkeypatch.setattr("csmodernmap._paths.resource_dir", lambda name: tmp_path)
     result = invoke("export", CITY, "-o", tmp_path / "a.html", "--dry-run", status=5)
     assert result["error"]["code"] == "VIEWER_ASSETS_MISSING"
+
+
+def test_html_writer_reports_missing_assets_without_replacing_file(invoke, tmp_path, monkeypatch):
+    monkeypatch.setattr("csmodernmap.web_export_v2.resource_dir", lambda name: tmp_path)
+    target = tmp_path / "keep.html"
+    target.write_bytes(b"existing")
+    result = invoke("export", CITY, "-o", target, "--overwrite", status=5)
+    assert result["error"]["code"] == "VIEWER_ASSETS_MISSING"
+    assert target.read_bytes() == b"existing"
 
 
 def test_collision_overwrite_and_input_protection(tmp_path, invoke, monkeypatch):

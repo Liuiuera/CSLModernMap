@@ -267,15 +267,16 @@ def load_persisted_state(backend) -> None:
     if backend._profiles.recovered:
         backend._pending_save.dirty = True
     backend._recent_files = recents(backend._settings["values"])
-    theme = backend._setting("style_var", "modern").split("·", 1)[0].strip()
-    backend.set_theme(theme, persist=False)
-    if backend._theme_migration_aborted:
-        backend.theme_load_error = "\n".join(backend.theme_migration_issues)
+    if backend._settings_dir is not None:
+        theme = backend._setting("style_var", "modern").split("·", 1)[0].strip()
+        backend.set_theme(theme, persist=False)
+        if backend._theme_migration_aborted:
+            backend.theme_load_error = "\n".join(backend.theme_migration_issues)
     _load_output(backend)
     backend.performance_diagnostics_enabled = backend._setting(
         "performance_diagnostics_var", backend.performance_diagnostics_enabled)
     vars(backend).update(decode(backend._settings["values"]))
-    if not backend.theme_load_error:
+    if backend._settings_dir is not None and not backend.theme_load_error:
         _migrate_terrain(backend)
     _load_layers(backend)
 

@@ -159,6 +159,8 @@ cmm theme get modern --section labels.road.size --set labels.road.size=16 --json
 
 省略 `--section` 会列出整个主题的可编辑字段。脚本可从 `data.fields` 读取路径、当前值 `value`、类型 `kind`，以及适用的范围、单位或候选值。第三条命令只检查修改后的值，不写文件。
 
+只列出主题明确规定的数值限制。`low` 和 `high` 包含端点，`exclusiveMinimum` 要求数值严格大于下限。编辑器的滑块范围不限制命令行输入。例如，建成区外扩距离可以从 60 米调为 59 米。
+
 ```powershell
 $city = "examples/cli-lines.cmm"
 cmm export $city -o "道路文字.png" --show label `

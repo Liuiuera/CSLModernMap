@@ -581,18 +581,17 @@ def format_number(value) -> str:
     return str(value)
 
 
-def num_range(key: str, value, path: tuple = ()) -> tuple:
-    """数值调节范围 (最小, 最大, 步长)：显式规格 > schema 范围 > 名字启发式。"""
-    dotted = ".".join(path)
-    spec = numeric_spec(path)
+def declared_range(path, value, spec):
     if spec is not None:
         return spec[0]
-    field_key = _PATH_TO_FIELD.get(dotted)
-    if field_key:
-        field = FIELDS.get(field_key)
-        if field is not None and field.low is not None and field.high is not None:
-            step = 1 if isinstance(value, int) else 0.01
-            return (float(field.low), float(field.high), step)
+    field = FIELDS.get(field_key_for(path))
+    if field is not None and field.low is not None and field.high is not None:
+        return float(field.low), float(field.high), 1 if isinstance(value, int) else 0.01
+    return None
+
+
+def slider_range(key, value):
+    """仅用于编辑器显示，不能据此拒绝主题值。"""
     if key == "azimuth":
         return (0, 360, 1)
     if key == "altitude":
@@ -626,18 +625,6 @@ def num_range(key: str, value, path: tuple = ()) -> tuple:
 
 
 
-
-
-def numeric_hint(key: str, lo, hi, path: tuple = ()) -> str:
-    if len(path) == 3 and path[0] == "roads" and key == "footprint_scale":
-        return tr("gui.style_editor.desc.road_footprint")
-    dotted = ".".join(path)
-    spec = numeric_spec(path)
-    unit_key = spec[1] if spec is not None else FIELD_UNIT_KEYS.get(key)
-    unit = tr(_UNIT_KEYS[unit_key]) if unit_key in _UNIT_KEYS else ""
-    suffix = f" {unit}" if unit else ""
-    return tr("gui.style_editor.range",
-              lo=format_number(lo), hi=format_number(hi), unit=suffix)
 
 
 def parse_list(text: str) -> list:
@@ -713,11 +700,13 @@ def _supported(path, kind):
     return kind is not None or (path[0] in SECTION_ORDER and path[-1] in LABELS)
 
 
-def describe_theme(data: dict, *, values=None, font_choices=True) -> dict:
+def describe_theme(data: dict, *, values=None, font_choices=True, editor_ranges=True) -> dict:
     """为每条实际主题路径提供类型化编辑元数据，包括数组元素。"""
     from .fonts import available_font_options
     from .theme_contract import field_default
+    from .pixel_sizes import POSITIVE_SIZE_SUFFIXES, SIGNED_FIELDS, field_rule, is_pixel_theme
 
+    pixel = is_pixel_theme(data)
     fields = {}
     options = {
         "terrain.elevation_mode": ("continuous", "stepped"),
@@ -743,22 +732,35 @@ def describe_theme(data: dict, *, values=None, font_choices=True) -> dict:
                    "supported": _supported(path, declared_kind),
                    "valueKind": declared_kind,
                    "hidden": key in HIDDEN_LEAF_KEYS.get(path[-2] if len(path) > 1 else "", set())}
-        from .pixel_sizes import is_pixel_theme, field_rule
-        pixel_length = is_pixel_theme(data) and field_rule(dotted) is not None
         if isinstance(value, bool):
             details["kind"] = "toggle"
         elif isinstance(value, (int, float)):
-            low, high, step = num_range(key, value, path)
-            spec = numeric_spec(path)
-            unit_key = spec[1] if spec else FIELD_UNIT_KEYS.get(key)
-            details.update(kind="number", low=low, high=high, step=step,
-                           unit=unit_key or "", unitLabel=tr(_UNIT_KEYS[unit_key]) if unit_key in _UNIT_KEYS else "",
-                           hint=numeric_hint(key, low, high, path))
+            pixel_length = pixel and field_rule(dotted) is not None
+            footprint = fnmatchcase(dotted, 'roads.*.footprint_scale')
             if pixel_length:
-                details.update(unit='px', unitLabel='px', low=-1e300 if 'offset' in dotted else 0,
-                               high=1e300, step=.1, pixelLength=True, hint='', description='', supported=True)
-            if (path[0] == 'roads' and key in ('line_width', 'footprint_scale')) or (pixel_length and key == 'diameter'):
-                details['low'] = .000001
+                details.update(kind="number", unit='px', unitLabel='px', pixelLength=True, description='', supported=True)
+                if editor_ranges:
+                    details.update(low=-1e300 if 'offset' in dotted else 0, high=1e300, step=.1, hint='')
+            else:
+                spec = numeric_spec(path)
+                unit_key = spec[1] if spec else FIELD_UNIT_KEYS.get(key)
+                unit = tr(_UNIT_KEYS[unit_key]) if unit_key in _UNIT_KEYS else ""
+                details.update(kind="number", unit=unit_key or "", unitLabel=unit)
+                limits = declared_range(path, value, spec)
+                if editor_ranges or limits and not footprint:
+                    low, high, step = limits or slider_range(key, value)
+                    hint = (tr("gui.style_editor.desc.road_footprint") if footprint
+                            else tr("gui.style_editor.range", lo=format_number(low), hi=format_number(high),
+                                    unit=f" {unit}" if unit else ""))
+                    details.update(low=low, high=high, step=step, hint=hint)
+            if pixel_length or footprint:
+                if dotted.endswith(POSITIVE_SIZE_SUFFIXES):
+                    if editor_ranges:
+                        details["low"] = .000001
+                    else:
+                        details["exclusiveMinimum"] = 0
+                elif not editor_ranges and not any(fnmatchcase(dotted, pattern) for pattern in SIGNED_FIELDS):
+                    details["low"] = 0
         elif isinstance(value, dict):
             details['kind'] = 'object'
         elif isinstance(value, list):
@@ -953,7 +955,7 @@ def validate_theme_fields(data: dict, baseline: dict | None = None) -> None:
     """提交只读取字段约束；保留未修改的旧值、未知属性和枚举。"""
     from .pixel_sizes import field_rule
 
-    def walk(value, path):
+    def walk(value, path, old):
         if path[:2] == ("terrain", "ground"):
             return
         dotted = ".".join(path)
@@ -961,24 +963,21 @@ def validate_theme_fields(data: dict, baseline: dict | None = None) -> None:
         valid = _VALID_FIELD.get(kind)
         if valid and not valid(value):
             raise ValueError(f"{dotted}: expected {kind}")
-        spec = numeric_spec(path)
-        if (type(value) in (int, float) and _supported(path, kind)
-                and (spec or field_key_for(path) in FIELDS)
-                and not field_rule(dotted) and not fnmatchcase(dotted, 'roads.*.footprint_scale')):
-            old = baseline
-            for part in path:
-                old = old.get(part) if isinstance(old, dict) else old[int(part)] if isinstance(old, list) and int(part) < len(old) else None
-            if value != old:
-                low, high, _ = num_range(path[-1], value, path)
+        if (type(value) in (int, float) and value != old and not field_rule(dotted)
+                and not fnmatchcase(dotted, 'roads.*.footprint_scale')):
+            limits = declared_range(path, value, numeric_spec(path))
+            if limits:
+                low, high, _ = limits
                 if not low <= value <= high:
                     raise ValueError(f"{dotted}: expected {low} to {high}")
-        if spec and type(value) not in (int, float):
-            raise ValueError(f"{dotted}: expected a number")
         if isinstance(value, dict):
-            for key, child in value.items(): walk(child, path + (key,))
+            for key, child in value.items():
+                walk(child, path + (key,), old.get(key) if isinstance(old, dict) else None)
         elif isinstance(value, list):
-            for index, child in enumerate(value): walk(child, path + (str(index),))
+            for index, child in enumerate(value):
+                walk(child, path + (str(index),), old[index] if isinstance(old, list) and index < len(old) else None)
+
     for key, value in data.items():
         if key in SECTION_ORDER and not isinstance(value, dict):
             raise ValueError(f"{key}: expected an object")
-        walk(value, (key,))
+        walk(value, (key,), baseline.get(key) if baseline else None)

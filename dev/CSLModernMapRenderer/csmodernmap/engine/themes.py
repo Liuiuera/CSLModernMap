@@ -6,11 +6,11 @@ import sys
 from pathlib import Path
 import uuid
 
-from .. import pixel_sizes, theme_library
+from .. import theme_library
 from .theme_catalog import PRESET_LABELS, personal_name, validate_personal_name
 from ..i18n import tr
 from ..ribbon_schema import FIELDS
-from ..theme_contract import sanitize_theme_data, validate_theme_values
+from ..theme_contract import sanitize_theme_data, validate_theme_appearance, validate_theme_values
 from ..theme_metadata import (
     SECTION_ORDER, describe_theme, field_key_for, field_kind, field_label, format_number,
     railway_type_title, ribbon_field_metadata, section_title, style_categories, validate_theme_fields,
@@ -20,7 +20,6 @@ from ..winui_workflows import theme_palettes
 
 def validate_theme_draft(data, baseline=None):
     data = sanitize_theme_data(data)
-    pixel_sizes.validate(data)
     validate_theme_fields(data, baseline)
     validate_theme_values(data)
     return data
@@ -32,11 +31,19 @@ def parse_theme_file(raw: bytes, source_id: str, *, require_section=False):
 
     try:
         data = yaml.safe_load(raw.decode("utf-8-sig"))
-    except (UnicodeError, yaml.YAMLError) as error:
+    except (UnicodeError, yaml.YAMLError, RecursionError) as error:
         raise ValueError(tr("gui.theme.error.file")) from error
     if not isinstance(data, dict) or require_section and not any(key in data for key in SECTION_ORDER):
         raise ValueError(tr("gui.theme.error.file"))
-    return validate_theme_draft(convert_theme(data, source_id))
+    try:
+        data = convert_theme(data, source_id)
+    except (TypeError, KeyError, AttributeError, OverflowError, RecursionError) as error:
+        raise ValueError(tr("gui.theme.error.file")) from error
+    # convert_theme 已校验像素尺寸，包括旧主题迁移后的结果。
+    data = sanitize_theme_data(data)
+    validate_theme_fields(data)
+    validate_theme_appearance(data)
+    return data
 
 
 def merge_theme_input(baseline, edited, current):

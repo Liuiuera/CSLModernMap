@@ -4,13 +4,17 @@ from pathlib import Path
 import secrets
 import threading
 
+from ..city_growth import GROWTH_LAYERS, GrowthParameterError
 from ..cmm import DocumentSession
 from ..cmm.file_format import file_warnings
 from ..engine import exports, file_export, file_jobs
-from ..engine.output import Output, format_capabilities
+from ..engine.output import GrowthUnavailable, Output, format_capabilities
+from ..engine.theme_catalog import PRESET_LABELS
 from ..engine.transit_data import supported_lines
 from ..export import export_png
+from ..output_profiles import OUTPUT_SIZE_MAX, OUTPUT_SIZE_MIN, OutputProfileValidationError, OutputSizeError
 from ..ui_contracts import ContextMode, ExportRequest, RenderRegion
+from ..web_export_v2 import ViewerAssetsError, viewer_assets
 from .arguments import CliError
 from .queries import backend_for, check_target, has_traffic, layers, read_map
 from .themes import apply_theme
@@ -20,8 +24,8 @@ def output_options(args, context, fmt):
     if args.view == "interchanges":
         if fmt != "PNG":
             raise CliError(2, "INVALID_FORMAT", "立交拼图仅支持 .png 输出", option="--output")
-        return dict(top_count=args.count or 3, tile_size=args.tile_size or 1024)
-    capabilities = format_capabilities(context, growth=args.growth_stage is not None)
+        return dict(top_count=args.count, tile_size=args.tile_size), None
+    capabilities = format_capabilities(context, growth=args.growth_stage is not None or fmt == "GIF")
     if fmt not in capabilities:
         raise CliError(2, "INVALID_FORMAT", "此视图支持 " + "、".join(capabilities), option="--output")
     result = {}
@@ -35,7 +39,7 @@ def output_options(args, context, fmt):
             raise CliError(2, "OPTION_NOT_APPLICABLE", f"{fmt} 导出不接受 {option}，请移除该参数",
                            option=option, format=fmt.lower(), allowedFormats=allowed)
         result[field] = value
-    return result
+    return result, capabilities[fmt]
 
 
 def configure_layers(backend, args):
@@ -114,18 +118,10 @@ def select_lines(backend, args, warnings):
 
 def check_viewer():
     from .._paths import resource_dir
-    from ..web_export_v2 import _viewer_assets
-
-    folder = resource_dir("viewer") / "dist"
-    try:
-        _viewer_assets(folder)
-        if not (folder / "preview-errors.js").is_file():
-            raise FileNotFoundError(folder / "preview-errors.js")
-    except (OSError, RuntimeError) as exc:
-        raise CliError(5, "VIEWER_ASSETS_MISSING", f"网页资源不完整，请检查 {folder}。{exc}") from exc
+    viewer_assets(resource_dir("viewer") / "dist")
 
 
-def capture(backend, args, target, context, fmt, options, warnings):
+def capture(backend, args, target, context, fmt, options, capability, warnings):
     if context == ContextMode.TRANSIT or "transit" in (args.show or ()):
         select_lines(backend, args, warnings)
     output = Output(backend, lambda: 0, None)
@@ -146,10 +142,13 @@ def capture(backend, args, target, context, fmt, options, warnings):
                            feature="random", scene=args.random)
         region = output.normalize_region(RenderRegion(bounds, "random_spot"))
     request = ExportRequest(format=fmt, target=target, region=region, context=context, auto_open=False)
-    params = dict(output=options)
-    if args.growth_stage is not None:
-        params.update(growthStage=args.growth_stage, growthPlayback=args.playback)
-    return output.capture_request(request, params, prepare_satellite=not args.dry_run)
+    params = dict(output=options, growthStage=args.growth_stage, growthPlayback=args.playback)
+    request = output.capture_request(request, params, capability=capability, prepare_satellite=not args.dry_run)
+    if request.render_snapshot.get("growthStage", 100) < 100:
+        invalid = set(args.show or ()) - GROWTH_LAYERS
+        if invalid:
+            raise CliError(2, "OPTION_NOT_APPLICABLE", "城市发展阶段不支持这些图层", layers=sorted(invalid))
+    return request
 
 
 def plan(request, args):
@@ -188,7 +187,7 @@ def write_image(backend, job, target, overwrite, warnings):
 
 def write(backend, request, overwrite, warnings):
     if request.format in ("PNG", "GIF"):
-        return write_image(backend, file_export.png_job_inputs(backend, request), request.target, overwrite, warnings)
+        return write_image(backend, request.render_snapshot, request.target, overwrite, warnings)
     task = file_jobs.web_job(None, {}, threading.Event(), None, target=lambda city: request.target,
                              **file_export.web_job_inputs(backend, request))
     size, roads = task.run_sync(overwrite=overwrite)
@@ -222,13 +221,14 @@ def export_map(args, warnings):
     context = ContextMode.TRANSIT if args.view == "transit" else ContextMode.NORMAL
     rmg = args.view == "rmg"
     fmt = "RMG" if rmg else target.suffix[1:].upper()
-    options = None if rmg else output_options(args, context, fmt)
+    if not rmg:
+        options, capability = output_options(args, context, fmt)
     try:
         inputs = [Path(args.file)]
         if args.theme and Path(args.theme).suffix.lower() in {".yaml", ".yml"}:
             inputs.append(Path(args.theme))
         check_target(target, inputs, args.overwrite)
-        if fmt == "HTML":
+        if fmt == "HTML" and args.dry_run:
             check_viewer()
         document = read_map(args.file)
         warnings.extend(file_warnings(document))
@@ -237,28 +237,32 @@ def export_map(args, warnings):
         if rmg:
             from .rail import export_rail
             return export_rail(session, args, target, warnings)
-        if args.growth_stage is not None:
-            from ..city_growth import GROWTH_LAYERS, GrowthIndex
-
-            if not GrowthIndex.for_session(session).available:
-                raise CliError(3, "FEATURE_UNAVAILABLE", "该地图没有可用的建设顺序数据", feature="growth")
-            invalid = set(args.show or ()) - GROWTH_LAYERS
-            if args.growth_stage < 100 and invalid:
-                raise CliError(2, "OPTION_NOT_APPLICABLE", "城市发展阶段不支持这些图层", layers=sorted(invalid))
         with closing(backend_for(session)) as backend:
-            _, changes = apply_theme(backend, args.theme, args.set)
+            theme, changes, _ = apply_theme(args)
+            if args.theme in PRESET_LABELS:
+                backend.theme_stem = args.theme
+            backend.style_overrides[backend.theme_stem] = theme
             backend.set_rotation(args.rotate, persist=False)
             configure_layers(backend, args)
             if args.view == "interchanges":
                 data = export_interchanges(backend, args, target, options, warnings)
             else:
-                request = capture(backend, args, target, context, fmt, options, warnings)
+                request = capture(backend, args, target, context, fmt, options, capability, warnings)
                 data = plan(request, args)
                 if not args.dry_run:
                     data.update(status="written", bytes=write(backend, request, args.overwrite, warnings))
             if changes:
                 data["themeOverrides"] = changes
             return data
+    except ViewerAssetsError as exc:
+        raise CliError(5, "VIEWER_ASSETS_MISSING", f"网页资源不完整。{exc}") from exc
+    except OutputSizeError as exc:
+        raise CliError(2, "INVALID_SIZE", str(exc), option="--size",
+                       minimum=OUTPUT_SIZE_MIN, maximum=OUTPUT_SIZE_MAX) from exc
+    except (GrowthParameterError, OutputProfileValidationError) as exc:
+        raise CliError(2, "INVALID_ARGUMENT", str(exc)) from exc
+    except GrowthUnavailable as exc:
+        raise CliError(3, "FEATURE_UNAVAILABLE", "该地图没有可用的建设顺序数据", feature="growth") from exc
     except FileExistsError as exc:
         raise CliError(4, "OUTPUT_EXISTS", f"目标已存在，请更换路径或明确指定 --overwrite。{target}",
                        path=str(target)) from exc
