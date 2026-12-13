@@ -379,7 +379,8 @@ def test_stage_change_keeps_zoom_and_viewport(city, modern_style, browser_page):
     try:
         for revision, stage in enumerate((100, 0, 34, 100), 1):
             previous = PreviewSceneCompiler.compile_full(session, modern_style, revision,
-                options={"growthStage": stage}, previous=previous, visibility={"built_area": False})
+                options={"growthStage": stage}, previous=previous,
+                visibility={"built_area": False, "road": True, "building": True, "railway": False})
             server.replace_bundle(previous)
             load(browser_page, server, revision)
             if revision == 1:
@@ -410,7 +411,7 @@ def test_stage_change_keeps_zoom_and_viewport(city, modern_style, browser_page):
                    "growthLayers": sorted(GROWTH_LAYERS), "stage": 100}
         browser_page.evaluate("""() => {
             const loaded = __testMap.isSourceLoaded.bind(__testMap);
-            __testMap.isSourceLoaded = id => !['labels', 'map-pois-displaced'].includes(id) && loaded(id);
+            __testMap.isSourceLoaded = id => !['labels', 'map-pois-displaced', 'railway'].includes(id) && loaded(id);
         }""")
         browser_page.evaluate("c => window.cslPreview.dispatch(c)", request)
         browser_page.wait_for_function("() => events.some(e => e.type === 'growthReady')")

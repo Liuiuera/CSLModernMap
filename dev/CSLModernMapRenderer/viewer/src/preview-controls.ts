@@ -25,8 +25,9 @@ const layerGroups: Array<{title: TextKey; items: Array<[TextKey, ControlIcon]>}>
   {title: 'baseMap', items: [['satellite', 'map'], ['terrain', 'mountain'], ['built_area', 'building-community'], ['land_use', 'map'],
     ['water', 'droplet'], ['road', 'road'], ['building', 'building'], ['railway', 'track']]},
   {title: 'transportFacilities', items: [['traffic', 'traffic-lights'], ['metro', 'train'], ['transit', 'train'],
-    ['poi_area', 'border-outer'], ['poi', 'map-pin']]},
-  {title: 'labelsOther', items: [['label', 'typography'], ['poi_text', 'typography'], ['road_text', 'road'], ['district_text', 'border-outer'],
+    ['poi_area', 'border-outer']]},
+  {title: 'labelsOther', items: [['label', 'typography'], ['road_text', 'road'], ['district_text', 'border-outer'],
+    ['poi', 'map-pin'], ['poi_text', 'typography'],
     ['district', 'border-outer'], ['zone', 'border-all'],
     ['procedural_objects', 'cube'], ['watermark', 'copyright']]},
 ];

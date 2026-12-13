@@ -37,6 +37,24 @@ extension InterfaceController {
         (context == "map" || context == "transit") && previewControlsAvailable && !staticMode && mapPlaceholder.state == .ready
     }
 
+    func sendMapLabelVisibility() {
+        guard context == "map", cityDraft == nil, !staticMode, viewer.ready, !sceneID.isEmpty,
+              var display = snapshot["mapPoiDisplay"] as? JSON else { return }
+        let labels = object(snapshot["labelChildren"])
+        let fields = object(snapshot["fields"])
+        let transit = object(snapshot["mapTransitOptions"])
+        display["type"] = "setLabelVisibility"
+        display["sceneId"] = sceneID
+        display["revision"] = revision
+        display["road"] = labels["road_text"]
+        display["district"] = labels["district_text"]
+        display["gameNames"] = fields["road.game_names"]
+        display["zone"] = defaultVisibility(MapSymbolCategory.iconText.title)
+        display["options"] = ["facilities_enabled": transit["facilities_enabled"],
+                              "station_name_placement": transit["station_name_placement"]].compactMapValues { $0 }
+        viewer.send(display)
+    }
+
     func sendPreviewUiState() {
         guard viewer.ready else { return }
         let symbols = Dictionary(uniqueKeysWithValues: MapSymbolCategory.allCases.map {

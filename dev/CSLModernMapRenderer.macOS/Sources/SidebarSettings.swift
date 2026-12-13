@@ -8,10 +8,10 @@ struct LayerSettingsGroup {
 }
 
 enum MapSymbolCategory: String, CaseIterable {
-    case iconText = "poi_text"
     case roadText = "road_text"
     case districtText = "district_text"
     case icons = "poi"
+    case iconText = "poi_text"
 
     var title: String {
         switch self {
