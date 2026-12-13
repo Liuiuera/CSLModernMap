@@ -79,8 +79,13 @@ namespace CSLModernMap
             PackageStatus status = Status(minimumVersion);
             needsFormatUpdate = minimumVersion != null && status == PackageStatus.Update;
             if (status == PackageStatus.Missing || needsFormatUpdate) return false;
-            Activate(appId, string.IsNullOrEmpty(mapPath) ? "" : "\"" + Path.GetFullPath(mapPath) + "\"");
+            Launch(mapPath);
             return true;
+        }
+
+        internal void Launch(string mapPath)
+        {
+            Activate(appId, string.IsNullOrEmpty(mapPath) ? "" : "\"" + Path.GetFullPath(mapPath) + "\"");
         }
 
         private static string ReadProductVersion(string fullName)

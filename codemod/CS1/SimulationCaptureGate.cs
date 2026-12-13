@@ -1,29 +1,41 @@
+using System;
+using System.Collections;
 using System.Threading;
+using ColossalFramework;
 
 namespace CSLModernMap.Exporter
 {
     internal sealed class SimulationCaptureGate
     {
         private readonly object sync = new object();
-        private ManualResetEvent released = new ManualResetEvent(false);
-        internal volatile bool Ready, Cancelled;
+        private bool released;
+        private Action<bool> setForcedPause;
+        internal volatile bool Ready;
+        internal bool PreviousPause { get; private set; }
 
-        internal void Hold()
+        internal void Begin()
         {
-            Ready = true;
-            // Capture owns the hold until it completes or is cancelled.
-            try { released.WaitOne(); }
-            finally { lock (sync) { released.Close(); released = null; } }
+            SimulationManager simulation = Singleton<SimulationManager>.instance;
+            PreviousPause = simulation.SimulationPaused;
+            if (PreviousPause || simulation.ForcedSimulationPaused) Ready = true;
+            else simulation.AddAction(PauseAfterStep(simulation));
         }
 
-        internal void StartImmediately()
+        private IEnumerator PauseAfterStep(SimulationManager simulation)
         {
-            Ready = true;
+            Hold(value => simulation.ForcedSimulationPaused = value);
+            yield break;
+        }
+
+        internal void Hold(Action<bool> setPause)
+        {
             lock (sync)
             {
-                if (released == null) return;
-                released.Close();
-                released = null;
+                if (released) return;
+                setPause(true);
+                setForcedPause = setPause;
+                Ready = true;
+                while (!released) Monitor.Wait(sync);
             }
         }
 
@@ -31,8 +43,11 @@ namespace CSLModernMap.Exporter
         {
             lock (sync)
             {
-                Cancelled = true;
-                if (released != null) released.Set();
+                released = true;
+                if (setForcedPause == null) return;
+                setForcedPause(false);
+                setForcedPause = null;
+                Monitor.Pulse(sync);
             }
         }
     }

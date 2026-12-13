@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using CSLModernMap.Export;
+using Newtonsoft.Json.Linq;
 
 namespace CSLModernMap.Exporter
 {
@@ -15,11 +16,7 @@ namespace CSLModernMap.Exporter
 
         internal static MapSnapshot ForCity(bool hundredTilesEnabled, int terrainPatches)
         {
-            MapSnapshot snapshot = new MapSnapshot(XMLMapTileGrid.ForCity(hundredTilesEnabled, terrainPatches));
-            if (snapshot.MapTileGrid == null)
-                snapshot.Problems.Add("Unrecognized HundredTiles terrain layout (patches=" + terrainPatches
-                    + "). Terrain, water and district/park grids omitted; roads, buildings and other city objects retained.");
-            return snapshot;
+            return new MapSnapshot(XMLMapTileGrid.ForCity(hundredTilesEnabled, terrainPatches));
         }
 
         public readonly Dictionary<int, NetworkFacts> Networks = new Dictionary<int, NetworkFacts>();
@@ -27,11 +24,9 @@ namespace CSLModernMap.Exporter
         public byte[] TerrainWater;
         internal void CaptureTerrain(ushort[] rawHeights, ushort[] blockHeights, WaterSimulation.Cell[] waterCells)
         {
-            if (MapTileGrid == null)
-                throw new InvalidDataException("Terrain omitted: map tile layout is unavailable");
             int side = MapTileGrid.TerrainResolution;
             int total = side * side;
-            if (MapTileGrid.IsHundredTiles && (rawHeights.Length != total || blockHeights.Length != total || waterCells.Length != total))
+            if (rawHeights.Length != total || blockHeights.Length != total || waterCells.Length != total)
                 throw new InvalidDataException(string.Format(CultureInfo.InvariantCulture,
                     "Expected {0}x{0} terrain/water samples. RawHeights2={1}, BlockHeights={2}, water={3}.",
                     side, rawHeights.Length, blockHeights.Length, waterCells.Length));
@@ -52,6 +47,12 @@ namespace CSLModernMap.Exporter
             TerrainHeight = heightData; TerrainWater = waterData;
         }
 
+        internal Dictionary<int, JArray> DistrictPoints;
+        internal double DistrictCell;
+        internal Dictionary<int, JArray> ParkPoints;
+        internal double ParkCell;
+
+        public string TrafficWarning;
         public string SatelliteWarning;
         public readonly List<string> Problems = new List<string>();
         public readonly List<string> Information = new List<string>();
@@ -70,12 +71,9 @@ namespace CSLModernMap.Exporter
         public bool? CarBackward;
         public float CarForwardSpeedMps;
         public float CarBackwardSpeedMps;
-        public bool CarSpeedReadFailed;
         public bool Highway;
         public bool Invert;
         public readonly List<string> Tracks = new List<string>();
-        public readonly Dictionary<string, List<XMLVector3>> TrackGeometry = new Dictionary<string, List<XMLVector3>>();
-        public readonly Dictionary<string, float> TrackWidth = new Dictionary<string, float>();
         public List<XMLVector3> Footprint;
     }
 }

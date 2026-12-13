@@ -31,9 +31,9 @@ namespace CSLModernMap.UI
             catch (OverflowException) { return null; }
         }
 
-        internal bool NeedsUpdate(string required)
+        internal bool NeedsUpdate(Version required)
         {
-            return version == null || version < ParseVersion(required);
+            return version == null || version < required;
         }
 
         internal static MacRenderer Find(string outputDirectory)

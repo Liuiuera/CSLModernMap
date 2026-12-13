@@ -1,8 +1,6 @@
 ﻿using System;
 using System.Collections;
 using System.Threading;
-using ColossalFramework;
-using ColossalFramework.UI;
 using CSLModernMap.Exporter;
 using UnityEngine;
 
@@ -16,9 +14,6 @@ namespace CSLModernMap.UI
         private CSLModernMapExporter exporter;
         private ExportProgress progress;
         private ExportCompleted completion;
-        private SimulationManager simulation;
-        private bool previousForcedPause, previousPause;
-        private volatile bool ownsPause;
         private volatile bool workerDone;
         private SimulationCaptureGate captureGate;
         private Exception failure;
@@ -33,24 +28,10 @@ namespace CSLModernMap.UI
             runner.captureGate = new SimulationCaptureGate();
             try
             {
-                runner.simulation = Singleton<SimulationManager>.instance;
-                runner.previousPause = runner.simulation.SimulationPaused;
-                runner.previousForcedPause = runner.simulation.ForcedSimulationPaused;
-                runner.ownsPause = true;
-                // Paused simulations do not advance AddAction queues.
-                if (runner.previousPause || runner.previousForcedPause)
-                {
-                    runner.captureGate.StartImmediately();
-                }
-                else
-                {
-                    // Queue while running. The barrier pauses from the simulation thread, after
-                    // the active step has completed.
-                    runner.simulation.AddAction(runner.SimulationBarrier(runner.captureGate));
-                }
+                runner.captureGate.Begin();
                 runner.StartCoroutine(runner.Capture());
             }
-            catch (Exception ex) { runner.RestorePause(); runner.failure = ex; runner.Finish(); }
+            catch (Exception ex) { runner.captureGate.Release(); runner.failure = ex; runner.Finish(); }
         }
 
         internal static ExportTaskRunner Ensure()
@@ -64,75 +45,21 @@ namespace CSLModernMap.UI
             return instance;
         }
 
-        private IEnumerator SimulationBarrier(SimulationCaptureGate gate)
-        {
-            if (!ownsPause || gate.Cancelled) yield break;
-            simulation.ForcedSimulationPaused = true;
-            if (!ownsPause || gate.Cancelled)
-            {
-                simulation.ForcedSimulationPaused = previousForcedPause;
-                yield break;
-            }
-            gate.Hold();
-        }
-
-        internal static void CancelCapture()
-        {
-            SatelliteExport.Cancel();
-            if (instance == null || instance.exporter == null || instance.writing) return;
-            instance.failure = new InvalidOperationException("City unloaded during capture");
-            instance.StopAllCoroutines();
-            instance.RestorePause();
-            if (instance.completion != null) instance.Finish();
-        }
-
         private IEnumerator Capture()
         {
-            IEnumerator capture = null;
+            IEnumerator steps = exporter.CaptureSteps(captureGate.PreviousPause, progress);
             try
             {
-                float started = Time.realtimeSinceStartup;
-                bool waitingHintShown = false;
-                while (!captureGate.Ready && CSLModernMapLoadingExtension.IsLevelLoaded)
-                {
-                    if (!waitingHintShown && Time.realtimeSinceStartup - started >= 15f)
-                    {
-                        waitingHintShown = true;
-                        ExportActions.ShowExportProgressHint("EXPORT_PROGRESS_WAITING_CONTINUE");
-                    }
-                    yield return null;
-                }
-                if (failure == null && !CSLModernMapLoadingExtension.IsLevelLoaded)
-                    failure = new InvalidOperationException("City unloaded before capture");
-                if (failure != null) yield break;
-                capture = exporter.CaptureSteps(previousPause, progress);
-                float captureStarted = Time.realtimeSinceStartup;
-                bool captureHintShown = false;
-                while (CSLModernMapLoadingExtension.IsLevelLoaded)
-                {
-                    bool advanced = Advance(capture);
-                    if (advanced && !captureHintShown
-                        && Time.realtimeSinceStartup - captureStarted >= 30f)
-                    {
-                        captureHintShown = true;
-                        ExportActions.ShowExportProgressHint("EXPORT_PROGRESS_CAPTURE_CONTINUE");
-                    }
-                    if (!advanced) break;
-                    yield return null;
-                }
-                if (!CSLModernMapLoadingExtension.IsLevelLoaded)
-                    failure = new InvalidOperationException("City unloaded during capture");
-                if (failure != null) yield break;
-                RestorePause();
-                StartWriter();
+                while (!captureGate.Ready) yield return null;
+                while (Advance(steps)) yield return null;
             }
             finally
             {
-                IDisposable disposable = capture as IDisposable;
-                if (disposable != null) disposable.Dispose();
-                RestorePause();
-                if (!writing) Finish();
+                try { ((IDisposable)steps).Dispose(); }
+                finally { captureGate.Release(); }
             }
+            if (failure == null) StartWriter();
+            if (!writing) Finish();
         }
 
         private bool Advance(IEnumerator capture)
@@ -159,14 +86,6 @@ namespace CSLModernMap.UI
             catch (Exception ex) { writing = false; failure = ex; }
         }
 
-        private void RestorePause()
-        {
-            if (!ownsPause) return;
-            ownsPause = false;
-            captureGate.Release();
-            simulation.ForcedSimulationPaused = previousForcedPause;
-        }
-
         private void Finish()
         {
             ExportCompleted callback = completion; completion = null;
@@ -183,7 +102,7 @@ namespace CSLModernMap.UI
         public void OnDestroy()
         {
             SatelliteExport.Cancel();
-            RestorePause();
+            if (captureGate != null) captureGate.Release();
         }
     }
 }

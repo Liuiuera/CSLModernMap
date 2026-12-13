@@ -43,7 +43,7 @@ namespace CSLModernMap.Traffic
         /// <summary>
         /// 红绿灯节点列表（schema v1.2 新增）。
         /// 数据来源为游戏本体 RoadBaseAI（不依赖 TM:PE），
-        /// 每个节点含其所有连接道路方向的当前灯色。
+        /// 仅记录路口位置及信号灯标记。
         /// </summary>
         public List<NodeLightExport> lights { get; set; }
 
@@ -64,8 +64,7 @@ namespace CSLModernMap.Traffic
 
     /// <summary>
     /// 单个红绿灯节点导出实体（schema v1.2 新增）。
-    /// 数据来源：游戏本体 NetNode.Flags.TrafficLights + RoadBaseAI.GetTrafficLightState，
-    /// 不依赖 TM:PE —— 即使 TM:PE 未启用，只要导出地图/交通快照就会带上。
+    /// 数据来源为游戏本体 NetNode 的信号灯标记。
     /// </summary>
     [Serializable]
     public class NodeLightExport
@@ -82,7 +81,7 @@ namespace CSLModernMap.Traffic
         /// <summary>是否自定义灯组（NetNode.Flags.CustomTrafficLights，通常表示 TM:PE 接管或玩家自定义）。</summary>
         public bool custom { get; set; }
 
-        /// <summary>该节点每条连接道路的当前灯色（按连接顺序，与 NetNode.GetSegment 一致）。</summary>
+        /// <summary>兼容 v1.2 的灯色列表。当前导出固定为空。</summary>
         public List<LightStateExport> states { get; set; }
 
         public NodeLightExport()

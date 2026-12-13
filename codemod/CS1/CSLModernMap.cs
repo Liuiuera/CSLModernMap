@@ -77,90 +77,36 @@ namespace CSLModernMap
 
         public string Description => Metadata("Description");
 
-        /// <summary>
-        /// 「更新内容」通知条目，从新到旧排列（第一条版本号决定是否触发弹窗）。
-        /// 历史通知读取嵌入资源；选项页仍使用 AlgernonCommons CSV。
-        /// </summary>
-        public override WhatsNewMessage[] WhatsNewMessages => new WhatsNewMessage[]
-        {
-            new WhatsNewMessage
-            {
-                Version = new Version("6.7.5"),
-                MessagesAreKeys = false,
-                Messages = new string[]
-                {
-                    UpdateNotes.GetString("Changes675")
-                }
-            },
-            new WhatsNewMessage
-            {
-                Version = new Version("6.7.4"),
-                MessagesAreKeys = false,
-                Messages = new string[]
-                {
-                    UpdateNotes.GetString("Changes674")
-                }
-            },
-            new WhatsNewMessage
-            {
-                Version = new Version("6.7.3"),
-                MessagesAreKeys = false,
-                Messages = new string[]
-                {
-                    UpdateNotes.GetString("Changes673")
-                }
-            },
-            new WhatsNewMessage
-            {
-                Version = new Version("6.7.2"),
-                MessagesAreKeys = false,
-                Messages = new string[]
-                {
-                    UpdateNotes.GetString("Changes672")
-                }
-            },
-            new WhatsNewMessage
-            {
-                Version = new Version("6.6.0"),
-                MessagesAreKeys = false,
-                Messages = new string[]
-                {
-                    MetadataCatalog(AlgernonCommons.Translation.Translations.ActiveLanguageCode).GetString("Changes660")
-                }
-            },
-            new WhatsNewMessage
-            {
-                Version = new Version("6.4.0"),
-                MessagesAreKeys = false,
-                Messages = new string[]
-                {
-                    MetadataCatalog(AlgernonCommons.Translation.Translations.ActiveLanguageCode).GetString("Changes640")
-                }
-            }
-        };
+        // Version of the latest published notice.
+        private static readonly Version LatestNoticeVersion = new Version("6.7.5");
 
-        /// <summary>
-        /// 加载设置，并完成旧版 LastSeenVersion 的一次性迁移。
-        /// 由 ModBase.OnEnabled 基类链路调用（先于进档时的 ShowWhatsNew）。
-        /// </summary>
-        public override void LoadSettings()
+        internal override void ShowUpdateNotice()
         {
-            string before = WhatsNew.LastNotifiedVersionString;
-            XMLFileUtils.Load<CSLModernMapConfig>(CSLModernMapConfig.SettingsFileName);
-            CSLModernMapConfig.MigrateLegacyLastSeenVersion();
-            UI.ExportActions.RegisterExportDirectory();
-
-            // 迁移写入了已看版本时立即持久化，避免下次启动重复迁移/重复弹窗。
-            if (WhatsNew.LastNotifiedVersionString != before)
+            if (WhatsNew.LastNotifiedVersion >= LatestNoticeVersion) return;
+            try
             {
-                SaveSettings();
+                NotificationBase.ShowNotification<ListNotification>(dialog =>
+                {
+                    dialog.Title = BaseName + " v" + LatestNoticeVersion;
+                    dialog.AddParas(UpdateNotes.GetString("Changes675"));
+                    dialog.CloseButton.text = AlgernonCommons.Translation.Translations.Translate("UPDATE_ACKNOWLEDGE");
+                    dialog.CloseButton.eventClick += (component, click) =>
+                    {
+                        WhatsNew.LastNotifiedVersion = LatestNoticeVersion;
+                        SaveSettings();
+                    };
+                });
             }
+            catch (Exception error) { Logging.LogException(error, "exception showing update notice"); }
         }
 
-        /// <summary>
-        /// 保存设置（WhatsNew「不再显示」按钮与选项面板关闭时都会回调到这里）。
-        /// 幂等轻量：仅把当前全局设置状态写回 XML 文件，无其他副作用。
-        /// </summary>
+        public override void LoadSettings()
+        {
+            WhatsNew.LastNotifiedVersion = new Version(0, 0);
+            XMLFileUtils.Load<CSLModernMapConfig>(CSLModernMapConfig.SettingsFileName);
+            UI.ExportActions.RegisterExportDirectory();
+        }
+
         public override void SaveSettings() => XMLFileUtils.Save<CSLModernMapConfig>(CSLModernMapConfig.SettingsFileName);
     }
 }
