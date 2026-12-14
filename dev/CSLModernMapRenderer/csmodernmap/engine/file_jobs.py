@@ -1,5 +1,6 @@
 """后台生成单文件，回到引擎线程后确认取消状态并原子交付。"""
 from contextlib import ExitStack
+from functools import cached_property
 import logging
 import os
 from pathlib import Path
@@ -22,8 +23,12 @@ class FileJob:
         self.resources = ExitStack()
         self.temporary = None
         self.discarded = False
-        name = "guir-web" if extension == "html" else f"winui-{extension}-render"
-        self.thread = threading.Thread(target=lambda: self._run(writer), name=name, daemon=True)
+        self.writer = writer
+
+    @cached_property
+    def thread(self):
+        name = "guir-web" if self.extension == "html" else f"winui-{self.extension}-render"
+        return threading.Thread(target=self._run, name=name, daemon=True)
 
     def stage(self, target):
         self.target = Path(target)
@@ -48,12 +53,29 @@ class FileJob:
         if self.stop.is_set():
             raise RuntimeError(tr("gui.error.export_cancelled"))
 
-    def _run(self, writer):
+    def run_sync(self, *, overwrite):
+        """在调用线程写出。目标不存在的约束必须在提交时仍然成立。"""
+        try:
+            with self.resources:
+                result = self.writer(self)
+                self.check_cancel()
+                size = self.output.stat().st_size
+                if overwrite:
+                    os.replace(self.output, self.target)
+                elif os.name == "nt":
+                    os.rename(self.output, self.target)
+                else:
+                    os.link(self.output, self.target)
+                return size, result
+        finally:
+            self._cleanup()
+
+    def _run(self):
         # 先提交交付回调再释放场景。同步调度器也必须观察到相同顺序。
         with self.resources:
             try:
                 self.check_cancel()
-                result = writer(self)
+                result = self.writer(self)
             except Exception as exc:
                 self.post(lambda error=exc: self._deliver(None, error))
             else:

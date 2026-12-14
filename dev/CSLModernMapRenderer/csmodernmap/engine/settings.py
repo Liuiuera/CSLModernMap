@@ -200,6 +200,8 @@ def _read_preferences(backend):
     backend.user_themes = {}
     backend._theme_file_imports = {}
     backend._theme_migration_aborted = False
+    if directory is None:
+        return
     try:
         # 先恢复中断的迁移。视图可单独读取，即使主设置损坏也保留它。
         try:
@@ -220,15 +222,16 @@ def load_persisted_state(backend) -> None:
     if backend._profiles.recovered or not _RETIRED.isdisjoint(backend._settings["values"]):
         backend._pending_save.dirty = True
     backend._recent_files = recents(backend._settings["values"])
-    theme = backend._setting("style_var", "modern").split("·", 1)[0].strip()
-    backend.set_theme(theme, persist=False)
-    if backend._theme_migration_aborted:
-        backend.theme_load_error = "\n".join(backend.theme_migration_issues)
+    if backend._settings_dir is not None:
+        theme = backend._setting("style_var", "modern").split("·", 1)[0].strip()
+        backend.set_theme(theme, persist=False)
+        if backend._theme_migration_aborted:
+            backend.theme_load_error = "\n".join(backend.theme_migration_issues)
     _load_output(backend)
     backend.performance_diagnostics_enabled = backend._setting(
         "performance_diagnostics_var", backend.performance_diagnostics_enabled)
     vars(backend).update(decode(backend._settings["values"]))
-    if not backend.theme_load_error:
+    if backend._settings_dir is not None and not backend.theme_load_error:
         _migrate_terrain(backend)
     _load_layers(backend)
 
@@ -242,7 +245,8 @@ def reload_view_settings(backend) -> None:
 
 
 def save_view_settings(backend) -> None:
-    view_settings.save_view_settings(backend._view_settings, backend._settings_dir)
+    if backend._settings_dir is not None:
+        view_settings.save_view_settings(backend._view_settings, backend._settings_dir)
 
 
 def view_section(backend, metro: bool) -> dict:
@@ -260,7 +264,8 @@ def collect_settings_values(backend) -> dict:
 
 
 def schedule_settings_save(backend) -> None:
-    backend._pending_save.schedule(backend.save_settings_now)
+    if backend._settings_dir is not None:
+        backend._pending_save.schedule(backend.save_settings_now)
 
 
 def flush_settings(backend) -> None:
@@ -270,7 +275,7 @@ def flush_settings(backend) -> None:
 
 def save_settings_now(backend) -> None:
     backend._pending_save.cancel()
-    if backend._theme_migration_aborted:
+    if backend._settings_dir is None or backend._theme_migration_aborted:
         return
     # 定时器结束不代表已落盘，失败后仍需在关闭或切换目录时重试。
     backend._pending_save.dirty = True

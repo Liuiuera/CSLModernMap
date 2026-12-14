@@ -7,6 +7,7 @@ import math
 
 CONTRACT = 'pixel-v2'
 SIGNED_FIELDS = ('buildings.shadow.offset.*',)
+POSITIVE_SIZE_SUFFIXES = ('.diameter', '.line_width', '.footprint_scale')
 
 # 路径、旧单位解析方式。通配符只展开同一契约中的类别或数组索引。
 LENGTH_FIELDS = {
@@ -140,26 +141,29 @@ def validate(data):
     if not isinstance(data, dict) or not is_pixel_theme(data):
         raise ValueError('Theme requires an explicit pixel-v2 size contract; update the old theme first')
     def check_nodes(value, path=''):
-        if retired(path):
+        if any(fnmatchcase(path, pattern) for pattern in RETIRED_FIELDS):
             raise ValueError(f'{path}: retired theme setting')
         if isinstance(value, dict):
+            if 'fixed' in value or 'scaled' in value:
+                raise ValueError(f'{path}: fixed/scaled is retired; update the theme first')
             for key, child in value.items():
-                check_nodes(child, f'{path}.{key}' if path else str(key))
+                if not isinstance(key, str):
+                    raise ValueError(f'{path}: theme field names must be strings')
+                check_nodes(child, f'{path}.{key}' if path else key)
         elif isinstance(value, list):
             for index, child in enumerate(value):
                 check_nodes(child, f'{path}.{index}')
-    check_nodes(data)
-    for path, value in walk(data):
-        if isinstance(value, dict):
-            raise ValueError(f'{path}: fixed/scaled is retired; update the theme first')
-        if isinstance(value, float) and not math.isfinite(value):
+        elif value is not None and not isinstance(value, (str, int, float, bool)):
+            raise ValueError(f'{path}: unsupported theme value')
+        elif isinstance(value, float) and not math.isfinite(value):
             raise ValueError(f'{path}: expected a finite number')
-        if field_rule(path):
-            number(value, path, positive=path.endswith(('.diameter', '.line_width')),
+        elif field_rule(path) or fnmatchcase(path, 'roads.*.footprint_scale'):
+            number(value, path, positive=path.endswith(POSITIVE_SIZE_SUFFIXES),
                    signed=any(fnmatchcase(path, pattern) for pattern in SIGNED_FIELDS))
-        elif fnmatchcase(path, 'roads.*.footprint_scale'):
-            number(value, path, positive=True)
+    check_nodes(data)
     roads = data.get('roads', {})
+    if not isinstance(roads, dict):
+        raise ValueError('roads: expected an object')
     for key, cfg in roads.items():
         if key in _QUAY_MODES and isinstance(cfg, dict) and cfg:
             from .road_hierarchy import RoadLevel, road_style_config

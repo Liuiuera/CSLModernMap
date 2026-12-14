@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import shutil
 import sys
 import subprocess
@@ -38,6 +39,19 @@ def complete_engine(directory: Path) -> bool:
     return languages <= catalogs.keys() and all(
         (directory / f"resources/i18n/{language}/LC_MESSAGES/cslmodernmap.mo").is_file()
         for language in languages)
+
+
+def build_cli(target: Path) -> None:
+    compiler = Path(os.environ["WINDIR"]) / "Microsoft.NET/Framework64/v4.0.30319/csc.exe"
+    launcher = target / "cmm.exe"
+    subprocess.run([compiler, "/nologo", "/target:exe", "/platform:x64", "/optimize+",
+                    f"/out:{launcher}", HERE.parent / "cli-windows/Launcher.cs"], check=True)
+    result = subprocess.run([launcher, "--version", "--json"], capture_output=True, encoding="utf-8", timeout=45)
+    if result.returncode or not json.loads(result.stdout).get("ok"):
+        raise RuntimeError(f"命令行无法启动，请检查引擎版本。{result.stderr or result.stdout}")
+    shutil.copy2(REPO / "docs/CLI.md", target / "CLI.md")
+    (target / "examples").mkdir(exist_ok=True)
+    shutil.copy2(REPO / "examples/cli-lines.cmm", target / "examples")
 
 
 def assemble(*, publish: bool, engine_source: Path | None, payload: bool = False) -> Path:
@@ -77,6 +91,7 @@ def assemble(*, publish: bool, engine_source: Path | None, payload: bool = False
         shutil.rmtree(target)
     shutil.copytree(published, target)
     shutil.copytree(engine, target / "engine")
+    build_cli(target)
     if payload:
         sys.path.insert(0, str(REPO))
         from tools.renderer_payload import RENDERER_PAYLOAD, build_renderer_payload

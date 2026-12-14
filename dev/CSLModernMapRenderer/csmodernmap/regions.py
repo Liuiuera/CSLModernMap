@@ -185,12 +185,13 @@ def closeup_region(
     grid: int = 24,
     span_frac: tuple[float, float] = (0.15, 0.30),
     span_range: tuple[float, float] = (400.0, 2500.0),
-) -> tuple[float, float, float, float]:
+    *,
+    require_features: bool = False,
+) -> tuple[float, float, float, float] | None:
     """按场景特征加权随机选取特写区域 (x0, z0, x1, z1)（游戏坐标）。
 
-    scene 见 SCENE_FEATURES：铁路设置特写轨道密集区、水域特写水面、
-    地形特写起伏山地……特征为 0 的地图回退到中心区域。跨度按地图尺寸
-    自适应（span_frac 比例），并钳制在 span_range 内。
+    scene 见 SCENE_FEATURES。特征为空时默认取中心区域，require_features 启用时返回 None。
+    跨度按地图尺寸自适应（span_frac 比例），并钳制在 span_range 内。
     """
     rng = rng or random.Random()
     if scene not in SCENE_FEATURES:
@@ -198,9 +199,11 @@ def closeup_region(
     x0, z0, x1, z1 = _world_bounds(mapdata)
     w, h = x1 - x0, z1 - z0
     if w <= 0 or h <= 0:
-        return (x0, z0, x1, z1)
+        return None if require_features else (x0, z0, x1, z1)
     feat = _feature_grid(mapdata, scene, grid, x0, z0, x1, z1)
     if feat.sum() <= 0:
+        if require_features:
+            return None
         gy = gx = grid // 2
     else:
         cand = np.argwhere(feat > 0)

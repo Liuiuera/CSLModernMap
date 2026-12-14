@@ -33,18 +33,23 @@ from .transit import TYPE_REGISTRY
 class GuirBackend:
     """一个共享引擎进程对应一个后端实例。"""
 
-    def __init__(self, scheduler, scale: float = 1.0, settings_dir=None):
+    def __init__(self, scheduler, scale: float = 1.0, settings_dir=None, *, persistent=True):
         self.scheduler = scheduler
         self.scale = scale
 
         # 设置与最近文件
-        self._settings_dir, self._settings_dir_explicit, self._macos_shared_settings = (
-            preferences.locations(settings_dir, user_data_dir, app_support_dir))
-        self.poi_mapping_override = poi_mapping_override_path(self._settings_dir)
-        self.split_map_symbols = os.environ.get("CSLMM_SPLIT_MAP_SYMBOLS") == "1"
+        if persistent:
+            self._settings_dir, self._settings_dir_explicit, self._macos_shared_settings = (
+                preferences.locations(settings_dir, user_data_dir, app_support_dir))
+            self.poi_mapping_override = poi_mapping_override_path(self._settings_dir)
+        else:
+            from .services.poi.direct_mapping import bundled_path
+            self._settings_dir = None
+            self.poi_mapping_override = bundled_path()
+        self.split_map_symbols = persistent and os.environ.get("CSLMM_SPLIT_MAP_SYMBOLS") == "1"
         self._pending_save = preferences.PendingSave(scheduler)
         self.artwork_preferences_warning = ""
-        self._output_dir = str(writable_dir())
+        self._output_dir = str(writable_dir()) if persistent else ""
         self.performance_diagnostics_enabled = debug_performance_enabled()
 
         documents.set_session(self, None, None, {})
@@ -256,11 +261,13 @@ class GuirBackend:
     reset_style_preview_regions = samples.reset_style_preview_regions
     _style_editor_region = samples.style_editor_region
 
-    def pick_random_preview_region(self, *, scene="overall", seed=None) -> tuple[float, float, float, float] | None:
+    def pick_random_preview_region(self, *, scene="overall", seed=None,
+                                   require_features=False) -> tuple[float, float, float, float] | None:
         """只选择一次局部范围，让 WebGL 和导出共用相同边界。"""
         if self.session is None:
             return None
-        return closeup_region(self.session._legacy_view(), scene, rng=random.Random(seed))
+        return closeup_region(self.session._legacy_view(), scene, rng=random.Random(seed),
+                              require_features=require_features)
 
     def quick_preview(self, callbacks: dict | None = None) -> bool:
         """兼容旧调用名：中央预览现在重新编译完整 Scene。"""

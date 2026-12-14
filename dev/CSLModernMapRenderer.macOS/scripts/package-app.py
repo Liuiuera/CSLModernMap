@@ -105,6 +105,19 @@ unset PYTHONPATH PYTHONHOME
 exec "$ENGINE_DIR/python/bin/python3.13" "$ENGINE_DIR/project/dev/CSLModernMapRenderer/main.py" engine
 ''')
 launcher.chmod(0o755)
+cli = app / 'Contents/MacOS/cmm'
+cli.write_text('''#!/bin/bash
+set -euo pipefail
+ENGINE_DIR="$(cd "$(dirname "$0")/../Resources/engine" && pwd)"
+export PYTHONNOUSERSITE=1
+export PYTHONDONTWRITEBYTECODE=1
+unset PYTHONPATH PYTHONHOME
+exec "$ENGINE_DIR/python/bin/python3.13" "$ENGINE_DIR/project/dev/CSLModernMapRenderer/main.py" cli "$@"
+''')
+cli.chmod(0o755)
+shutil.copy2(repo / 'docs/CLI.md', resources / 'CLI.md')
+(resources / 'examples').mkdir(exist_ok=True)
+shutil.copy2(repo / 'examples/cli-lines.cmm', resources / 'examples')
 license_dir = resources / 'Licenses'
 license_dir.mkdir(exist_ok=True)
 shutil.copy2(repo / 'LICENSE', license_dir / 'CSLModernMap-LICENSE')

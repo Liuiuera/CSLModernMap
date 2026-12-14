@@ -558,18 +558,19 @@ def format_number(value) -> str:
     return str(value)
 
 
-def num_range(key: str, value, path: tuple = ()) -> tuple:
-    """数值调节范围 (最小, 最大, 步长)：显式规格 > schema 范围 > 名字启发式。"""
-    dotted = ".".join(path)
-    spec = numeric_spec(path)
+def declared_range(path, value, spec):
     if spec is not None:
         return spec[0]
-    field_key = _PATH_TO_FIELD.get(dotted)
-    if field_key:
-        field = FIELDS.get(field_key)
-        if field is not None and field.low is not None and field.high is not None:
-            step = 1 if isinstance(value, int) else 0.01
-            return (float(field.low), float(field.high), step)
+    field = FIELDS.get(field_key_for(path))
+    if field is not None and field.low is not None and field.high is not None:
+        return float(field.low), float(field.high), 1 if isinstance(value, int) else 0.01
+    return None
+
+
+def num_range(key: str, value, path: tuple = ()) -> tuple:
+    limits = declared_range(path, value, numeric_spec(path))
+    if limits:
+        return limits
     if key == "azimuth":
         return (0, 360, 1)
     if key == "altitude":
@@ -689,6 +690,17 @@ def describe_theme(data: dict, *, values=None, host=None) -> dict:
                                hint=numeric_hint(key, low, high, path))
             if (path[0] == 'roads' and key in ('line_width', 'footprint_scale')) or (pixel_length and key == 'diameter'):
                 details['low'] = .000001
+            if host == "cli":
+                from .pixel_sizes import POSITIVE_SIZE_SUFFIXES, SIGNED_FIELDS
+                footprint = fnmatchcase(dotted, "roads.*.footprint_scale")
+                if pixel_length or footprint or not declared_range(path, value, spec):
+                    for name in ("low", "high", "step", "hint"):
+                        details.pop(name, None)
+                if pixel_length or footprint:
+                    if dotted.endswith(POSITIVE_SIZE_SUFFIXES):
+                        details["exclusiveMinimum"] = 0
+                    elif not any(fnmatchcase(dotted, pattern) for pattern in SIGNED_FIELDS):
+                        details["low"] = 0
         elif isinstance(value, dict):
             details['kind'] = 'object'
         elif isinstance(value, list):
@@ -893,8 +905,9 @@ def validate_theme_fields(data: dict, baseline: dict | None = None) -> None:
             for part in path:
                 old = old.get(part) if isinstance(old, dict) else old[int(part)] if isinstance(old, list) and int(part) < len(old) else None
             if value != old:
-                low, high, _ = num_range(path[-1], value, path)
-                if not low <= value <= high:
+                limits = declared_range(path, value, spec)
+                if limits and not limits[0] <= value <= limits[1]:
+                    low, high, _ = limits
                     raise ValueError(f"{dotted}: expected {low} to {high}")
         if spec and type(value) not in (int, float):
             raise ValueError(f"{dotted}: expected a number")

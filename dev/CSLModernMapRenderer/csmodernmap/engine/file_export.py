@@ -50,7 +50,7 @@ def render_png_export(self, request, callbacks=None, *, transit_options=None, pr
     return self._submit_image_file_job(job, request.target, callbacks, preview_stop)
 
 
-def render_interchanges(self, callbacks, *, request, target) -> bool:
+def interchange_job_inputs(self, request):
     from ..interchanges import InterchangeRequest
 
     layout = InterchangeRequest.from_mapping(request)
@@ -58,9 +58,16 @@ def render_interchanges(self, callbacks, *, request, target) -> bool:
     job.update(kind="interchanges", request=layout, aa=automatic_antialias())
     job["layers"] = [key for key in request.get("layers", job["layers"]) if key != "watermark"]
     self._attach_poi_render_config(job, "normal_png")
+    ui = job["ui"]
     if not request.get("poi_names", True):
-        visibility = job["ui"]["poi_visibility_snapshot"]
+        visibility = ui["poi_visibility_snapshot"]
         visibility["names"] = dict.fromkeys(visibility["names"], False)
+    ui["text_enabled"] = bool(request.get("labels", ui.get("text_enabled", True)))
+    return job
+
+
+def render_interchanges(self, callbacks, *, request, target) -> bool:
+    job = interchange_job_inputs(self, request)
     return self._submit_image_file_job(job, target, callbacks)
 
 
@@ -86,15 +93,19 @@ def _web_scene(backend, request):
     }
 
 
+def web_job_inputs(self, request):
+    frozen = request.render_snapshot
+    output = frozen["output_profile"]
+    return dict(document=self.session.document, target=request.target,
+                visibility=request.layer_snapshot, rotation=output["rotation"], view=frozen["view"],
+                quality=output["htmlQuality"], **_web_scene(self, request))
+
+
 def export_web(self, request, callbacks) -> bool:
     if self.session is None or self._busy:
         return False
-    frozen = request.render_snapshot
-    output = frozen["output_profile"]
     task = file_jobs.web_job(
         self._post, callbacks, threading.Event(), lambda: tasks.finish_render(self),
-        document=self.session.document, target=request.target,
-        visibility=request.layer_snapshot, rotation=output["rotation"], view=frozen["view"],
-        quality=output["htmlQuality"], **_web_scene(self, request))
+        **web_job_inputs(self, request))
     tasks.begin_render(self, task.thread, file_job=task)
     return task.start()

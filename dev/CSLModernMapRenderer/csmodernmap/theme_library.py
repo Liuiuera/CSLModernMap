@@ -151,8 +151,12 @@ def make_record(name: str, data: dict) -> dict:
     return {"name": name, "base": None, "data": copy.deepcopy(data)}
 
 
-def export_file(path: str, data: dict) -> None:
+def dump_theme(data: dict) -> str:
     import yaml
+    return yaml.safe_dump(data, allow_unicode=True, sort_keys=False)
+
+
+def export_file(path: str, data: dict) -> None:
     from ._paths import resource_dir
     target = Path(path).resolve()
     if target.suffix.lower() not in {".yaml", ".yml"}:
@@ -164,7 +168,7 @@ def export_file(path: str, data: dict) -> None:
         with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=target.parent,
                                          prefix=target.name + ".", suffix=".tmp", delete=False) as stream:
             temporary = Path(stream.name)
-            yaml.safe_dump(data, stream, allow_unicode=True, sort_keys=False)
+            stream.write(dump_theme(data))
         os.replace(temporary, target)
     finally:
         if temporary is not None and temporary.exists():

@@ -30,6 +30,8 @@ python3 dev/CSLModernMapRenderer.macOS/scripts/generate-native-localization.py -
 
 ## 集成检查和打包
 
+`package-app.py` 将 [cmm 命令行](../../docs/CLI.md) 放在应用包的 `Contents/MacOS/cmm`。指南和示例地图位于 `Contents/Resources/CLI.md` 与 `Contents/Resources/examples/cli-lines.cmm`。
+
 `macOS CI` 只编译 Intel 客户端，并执行基础引擎和原生逻辑检查，不影响 Windows 的构建任务。完整打包仍按下面的步骤进行。
 
 `build-dev.sh --with-checks` 生成可执行 `--smoke <城市文件> <结果目录>` 的测试应用。追加 `--open-probe` 可单独验证引擎打开文件及 WKWebView 显示场景。测试时用 `CSLMM_NATIVE_DATA_DIR` 指定独立配置目录。
