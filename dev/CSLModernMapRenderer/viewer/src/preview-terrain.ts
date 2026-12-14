@@ -25,7 +25,6 @@ function decodeTerrain({cols, rows, origin, cell, heights}: Preview3DData['terra
   const bytes = new Uint8Array(raw.length);
   for (let i = 0; i < bytes.length; i++) bytes[i] = raw.charCodeAt(i);
   const grid = new Float32Array(bytes.buffer);
-  if (!grid.every(Number.isFinite)) throw new Error('Invalid preview3d terrain elevation');
   const [x0, z0] = origin;
   // CMM 在格心取样，列向 +X（北），行向 +Z（西）。桥头和 DEM 共用同一显示高程。
   const ground = (x: number, z: number): number => {

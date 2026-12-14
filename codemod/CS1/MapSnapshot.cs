@@ -15,11 +15,7 @@ namespace CSLModernMap.Exporter
 
         internal static MapSnapshot ForCity(bool hundredTilesEnabled, int terrainPatches)
         {
-            MapSnapshot snapshot = new MapSnapshot(XMLMapTileGrid.ForCity(hundredTilesEnabled, terrainPatches));
-            if (snapshot.MapTileGrid == null)
-                snapshot.Problems.Add("Unrecognized HundredTiles terrain layout (patches=" + terrainPatches
-                    + "). Terrain, water and district/park grids omitted; roads, buildings and other city objects retained.");
-            return snapshot;
+            return new MapSnapshot(XMLMapTileGrid.ForCity(hundredTilesEnabled, terrainPatches));
         }
 
         public readonly Dictionary<int, NetworkFacts> Networks = new Dictionary<int, NetworkFacts>();
