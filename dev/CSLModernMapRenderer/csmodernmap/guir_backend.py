@@ -3,8 +3,6 @@ from __future__ import annotations
 
 import os
 import random
-import subprocess
-import sys
 import threading
 import time
 from pathlib import Path
@@ -18,7 +16,6 @@ from .engine import (appearance, artwork_config, artwork_queue, document as docu
 from .engine.appearance import STYLE_FIELD_PATHS, road_level_read, road_level_style_key
 from .engine.document import city_info as _extract_city_info
 from .engine.render_inputs import PREVIEW_SIZE, resolution_to_pixels as _resolution_to_pixels
-from .engine.selection import RANGE_ANCHORS, RANGE_N_MAX, RANGE_N_MIN, range_from_legacy as _range_from_legacy
 from .engine.settings import RECENT_MAX
 from .engine.theme_catalog import THEME_CHOICES, _LEGACY_THEME_NAMES, _theme_stem_for
 from .engine.transit_data import build_line_catalog as _build_transit_line_catalog
@@ -32,30 +29,27 @@ from .style import load_style
 from .terrain import terrain_ui_state
 from .transit import TYPE_REGISTRY
 
-def _open_with_system_viewer(path) -> None:
-    """用系统默认查看器打开文件（跨平台）。"""
-    if sys.platform == "darwin":
-        subprocess.Popen(["open", str(path)])
-    elif sys.platform.startswith("linux"):
-        subprocess.Popen(["xdg-open", str(path)])
-    else:
-        os.startfile(str(path))
 
 class GuirBackend:
     """一个共享引擎进程对应一个后端实例。"""
 
-    def __init__(self, scheduler, scale: float = 1.0, settings_dir=None):
+    def __init__(self, scheduler, scale: float = 1.0, settings_dir=None, *, persistent=True):
         self.scheduler = scheduler
         self.scale = scale
 
         # 设置与最近文件
-        self._settings_dir, self._settings_dir_explicit, self._macos_shared_settings = (
-            preferences.locations(settings_dir, user_data_dir, app_support_dir))
-        self.poi_mapping_override = poi_mapping_override_path(self._settings_dir)
-        self.split_map_symbols = os.environ.get("CSLMM_SPLIT_MAP_SYMBOLS") == "1"
+        if persistent:
+            self._settings_dir, self._settings_dir_explicit, self._macos_shared_settings = (
+                preferences.locations(settings_dir, user_data_dir, app_support_dir))
+            self.poi_mapping_override = poi_mapping_override_path(self._settings_dir)
+        else:
+            from .services.poi.direct_mapping import bundled_path
+            self._settings_dir = None
+            self.poi_mapping_override = bundled_path()
+        self.split_map_symbols = persistent and os.environ.get("CSLMM_SPLIT_MAP_SYMBOLS") == "1"
         self._pending_save = preferences.PendingSave(scheduler)
         self.artwork_preferences_warning = ""
-        self._output_dir = str(writable_dir())
+        self._output_dir = str(writable_dir()) if persistent else ""
         self.performance_diagnostics_enabled = debug_performance_enabled()
 
         documents.set_session(self, None, None, {})
@@ -181,13 +175,8 @@ class GuirBackend:
     poi_visibility_snapshot = poi.poi_visibility_snapshot
     set_poi_visibility_snapshot = poi.set_poi_visibility_snapshot
     commit_poi_visibility = poi.commit_poi_visibility
-    set_poi_category_enabled = poi.set_poi_category_enabled
-    poi_type_visible = poi.poi_type_visible
     set_decorative_poi_visibility = poi.set_decorative_poi_visibility
-    set_poi_type_visible = poi.set_poi_type_visible
     facility_poi_catalog = poi.facility_poi_catalog
-    set_merge_options = poi.set_merge_options
-    set_merge_override = poi.set_merge_override
 
     def poi_profile_warnings(self):
         return self._profiles.warnings()
@@ -203,7 +192,6 @@ class GuirBackend:
     apply_satellite_display_settings = visibility.apply_satellite_display_settings
     apply_satellite_recommendations = visibility.apply_satellite_recommendations
     map_layer_visibility = visibility.map_layer_visibility
-    set_label_filter = visibility.set_label_filter
 
     _region_renderable = staticmethod(selection.region_renderable)
     reset_region_selection = selection.reset_region_selection
@@ -273,11 +261,13 @@ class GuirBackend:
     reset_style_preview_regions = samples.reset_style_preview_regions
     _style_editor_region = samples.style_editor_region
 
-    def pick_random_preview_region(self, *, scene="overall", seed=None) -> tuple[float, float, float, float] | None:
+    def pick_random_preview_region(self, *, scene="overall", seed=None,
+                                   require_features=False) -> tuple[float, float, float, float] | None:
         """只选择一次局部范围，让 WebGL 和导出共用相同边界。"""
         if self.session is None:
             return None
-        return closeup_region(self.session._legacy_view(), scene, rng=random.Random(seed))
+        return closeup_region(self.session._legacy_view(), scene, rng=random.Random(seed),
+                              require_features=require_features)
 
     def quick_preview(self, callbacks: dict | None = None) -> bool:
         """兼容旧调用名：中央预览现在重新编译完整 Scene。"""
@@ -310,21 +300,15 @@ class GuirBackend:
     set_rotation = render_inputs.set_rotation
     _apply_rotation = render_inputs.apply_rotation
     set_aa = render_inputs.set_aa
-    set_range_n = render_inputs.set_range_n
-    set_range_anchor = render_inputs.set_range_anchor
     world_rect = render_inputs.world_rect
     range_tile_grid = render_inputs.range_tile_grid
     has_outside_terrain = render_inputs.has_outside_terrain
     can_preview_outside_terrain = render_inputs.can_preview_outside_terrain
-    tile_range_selection = render_inputs.tile_range_selection
-    set_tile_range = render_inputs.set_tile_range
-    resolved_range = _resolve_range = render_inputs.resolved_range
     _enabled_layers = render_inputs.enabled_layers
     _capture_ui_state = render_inputs.capture_ui_state
     _attach_poi_render_config = render_inputs.attach_poi_render_config
     _base_job = render_inputs.base_job
     _build_job = render_inputs.build_job
-    _use_saved_range = render_inputs.use_saved_range
     _build_transit_job = render_inputs.build_transit_job
     capture_png_export_job = render_inputs.capture_png_export_job
     build_png_export_job = render_inputs.build_png_export_job
@@ -348,26 +332,11 @@ class GuirBackend:
         self.performance_diagnostics_enabled = bool(enabled)
         self._schedule_settings_save()
 
-    @staticmethod
-    def performance_log_dir() -> Path:
-        return writable_dir() / "performance_logs"
-
-    def open_performance_log_dir(self) -> tuple[bool, str]:
-        """创建并打开性能日志目录。"""
-        target = self.performance_log_dir()
-        try:
-            target.mkdir(parents=True, exist_ok=True)
-            _open_with_system_viewer(target)
-            return True, str(target)
-        except (OSError, subprocess.SubprocessError) as exc:
-            return False, str(exc)
-
     def clear_cache(self):
         """释放当前地图可重建的几何和布局，不删除正在使用的卫星图文件。"""
         if self.session is not None:
             self.session.clear_road_cache()
             cache = self.session.service_cache
-            for service in ("water_geometry", "ground_distance",
-                            "hillshade", "preview.raster_session"):
+            for service in ("water_geometry", "hillshade", "preview.raster_session"):
                 cache.invalidate(service)
             artwork_queue.invalidate_artwork_cache(self.session)

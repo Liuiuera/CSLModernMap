@@ -4,6 +4,7 @@ using System.Globalization;
 using System.IO;
 using ICSharpCode.SharpZipLib.Zip.Compression.Streams;
 using CSLModernMap.Export;
+using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 
 namespace CSLModernMap.Exporter
@@ -24,67 +25,44 @@ namespace CSLModernMap.Exporter
             return new JObject { { "text", name ?? "" }, { "source", string.IsNullOrEmpty(name) ? "empty" : source } };
         }
         private static string Mode(XMLNode n) { return n.UnderGround ? "TUNNEL" : n.OnGround ? "GROUND" : "ELEVATED"; }
-        private static readonly string[] TransitKinds = { "BUS", "TROLLEYBUS", "TRAM", "METRO", "TRAIN", "MONORAIL", "CABLECAR", "SHIP", "FERRY", "AIRPLANE", "HELICOPTER" };
+        private static string CarAccess(bool? allowed)
+        {
+            if (!allowed.HasValue) return "unknown";
+            return allowed.Value ? "allowed" : "forbidden";
+        }
+        private static JObject MapNode(XMLNode n)
+        {
+            string station = Transit(n.SubService);
+            return new JObject { { "id", n.Id }, { "pos", Vec(n.Position) }, { "mode_hint", Mode(n) },
+                { "station_service", station == "OTHER" ? JValue.CreateNull() : new JValue(station) }, { "source_raw", n.SubService ?? "" } };
+        }
         private static string Transit(string value)
         {
             string text = (value ?? "").Replace(" ", "").Replace("PublicTransport", "").ToUpperInvariant();
             if (text == "PLANE" || text == "BLIMP") return "AIRPLANE";
-            foreach (string kind in TransitKinds) if (text == kind) return kind;
+            string[] known = { "BUS", "TROLLEYBUS", "TRAM", "METRO", "TRAIN", "MONORAIL", "CABLECAR", "SHIP", "FERRY", "AIRPLANE", "HELICOPTER" };
+            foreach (string kind in known) if (text == kind) return kind;
             return "OTHER";
         }
-
-        // The first matching row wins. Column zero is the exported name.
-        private static readonly string[][] BuildingRoles =
+        private static string Classification(string value, string[] names, string[] terms)
         {
-            new[] { "AIRPORT", "airport", "airplane", "blimp" },
-            new[] { "TRANSIT_STATION", "publictransport", "station", "metro", "train", "tram", "monorail" },
-            new[] { "EDUCATION", "school", "university", "education" },
-            new[] { "HEALTHCARE", "hospital", "healthcare", "clinic" },
-            new[] { "EMERGENCY", "police", "fire", "emergency" },
-            new[] { "PARK_SERVICE", "park", "zoo", "amusement" },
-            new[] { "RESIDENTIAL", "residential", "house", "apartment" },
-            new[] { "COMMERCIAL", "commercial", "shop" },
-            new[] { "INDUSTRIAL", "industrial", "industry", "factory" },
-            new[] { "OFFICE", "office" },
-            new[] { "INFRASTRUCTURE", "power", "water", "sewage", "sewer", "garbage", "transport" },
-            new[] { "LEISURE", "leisure", "stadium", "park" },
-        };
-        private static readonly string[][] ZoneKinds =
-        {
-            new[] { "FARMING", "farm" },
-            new[] { "FORESTRY", "forest" },
-            new[] { "ORE", "ore" },
-            new[] { "OIL", "oil" },
-            new[] { "HIGH_DENSITY", "highdensity", "high density" },
-            new[] { "RESIDENTIAL", "residential" },
-            new[] { "COMMERCIAL", "commercial" },
-            new[] { "INDUSTRIAL", "industrial" },
-            new[] { "OFFICE", "office", "hightech", "financial" },
-            new[] { "CAMPUS", "campus", "university", "liberalarts", "tradeschool" },
-            new[] { "AIRPORT", "airport" },
-            new[] { "INDUSTRY", "industry" },
-            new[] { "ZOO", "zoo" },
-            new[] { "AMUSEMENT", "amusement" },
-            new[] { "NATURE_RESERVE", "nature", "reserve" },
-            new[] { "PARK", "park", "generic" },
-        };
-
-        private static string Classification(string value, string[][] rules)
-        {
-            string text = value.ToLowerInvariant();
-            foreach (var rule in rules)
-                for (int i = 1; i < rule.Length; i++)
-                    if (text.Contains(rule[i])) return rule[0];
+            string text = (value ?? "").ToLowerInvariant();
+            for (int i = 0; i < terms.Length; i++)
+                foreach (string term in terms[i].Split('|')) if (text.Contains(term)) return names[i];
             return "OTHER";
         }
         private static string BuildingRole(XMLBuilding b)
         {
-            return Classification(b.Service + " " + b.SubService + " " + b.ItemClass, BuildingRoles);
+            return Classification(b.Service + " " + b.SubService + " " + b.ItemClass,
+                new[] { "AIRPORT", "TRANSIT_STATION", "EDUCATION", "HEALTHCARE", "EMERGENCY", "PARK_SERVICE", "RESIDENTIAL", "COMMERCIAL", "INDUSTRIAL", "OFFICE", "INFRASTRUCTURE", "LEISURE" },
+                new[] { "airport|airplane|blimp", "publictransport|station|metro|train|tram|monorail", "school|university|education", "hospital|healthcare|clinic", "police|fire|emergency", "park|zoo|amusement", "residential|house|apartment", "commercial|shop", "industrial|industry|factory", "office", "power|water|sewage|sewer|garbage|transport", "leisure|stadium|park" });
         }
         private static string Zone(string value)
         {
             if (string.IsNullOrEmpty(value) || value == "None") return "ORDINARY";
-            return Classification(value, ZoneKinds);
+            return Classification(value,
+                new[] { "FARMING", "FORESTRY", "ORE", "OIL", "HIGH_DENSITY", "RESIDENTIAL", "COMMERCIAL", "INDUSTRIAL", "OFFICE", "CAMPUS", "AIRPORT", "INDUSTRY", "ZOO", "AMUSEMENT", "NATURE_RESERVE", "PARK" },
+                new[] { "farm", "forest", "ore", "oil", "highdensity|high density", "residential", "commercial", "industrial", "office|hightech|financial", "campus|university|liberalarts|tradeschool", "airport", "industry", "zoo", "amusement", "nature|reserve", "park|generic" });
         }
         private static JObject Grid(byte[] data, XMLMapTileGrid tiles)
         {
@@ -94,22 +72,53 @@ namespace CSLModernMap.Exporter
                 {
                     using (DeflaterOutputStream compressor = new DeflaterOutputStream(buffer))
                     { compressor.IsStreamOwner = false; compressor.Write(data, 0, data.Length); compressor.Finish(); }
-                    encoded = Convert.ToBase64String(buffer.GetBuffer(), 0, (int)buffer.Length);
+                    encoded = Convert.ToBase64String(buffer.ToArray());
                 }
             return new JObject { { "rows", tiles.TerrainResolution }, { "cols", tiles.TerrainResolution },
                 { "origin", new JArray(tiles.TerrainOriginX, tiles.TerrainOriginZ) },
                 { "cell", tiles.TerrainCell }, { "axis", "rows=north;columns=east" },
                 { "encoding", encoded == null ? null : "base64+zlib+float32-row-major" }, { "data", encoded } };
         }
-        private static JObject District(int id, string name, string type, XMLVector3 position, ZoneGrid grid, bool park)
+        private static Dictionary<int, JArray> ZoneGrid(string text, out double cell)
         {
-            var points = new JArray();
-            List<ZoneGrid.Point> samples;
-            if (grid != null && grid.Points.TryGetValue(id, out samples))
-                foreach (var point in samples) points.Add(new JArray(point.X, point.Z));
+            Dictionary<int, JArray> result = new Dictionary<int, JArray>();
+            cell = 0;
+            if (string.IsNullOrEmpty(text)) return result;
+            foreach (string item in text.Split(';'))
+            {
+                if (item.StartsWith("cell=")) { cell = double.Parse(item.Substring(5), CultureInfo.InvariantCulture); continue; }
+                string[] values = item.Split(',');
+                if (values.Length != 3) throw new InvalidDataException("Invalid grid entry: " + item);
+                int id = int.Parse(values[2], CultureInfo.InvariantCulture);
+                JArray points;
+                if (!result.TryGetValue(id, out points)) { points = new JArray(); result.Add(id, points); }
+                double x = double.Parse(values[0], CultureInfo.InvariantCulture), z = double.Parse(values[1], CultureInfo.InvariantCulture);
+                if (double.IsNaN(x) || double.IsInfinity(x) || double.IsNaN(z) || double.IsInfinity(z))
+                    throw new InvalidDataException("Non-finite grid position");
+                points.Add(new JArray(x, z));
+            }
+            if (result.Count > 0 && (cell <= 0 || double.IsNaN(cell) || double.IsInfinity(cell)))
+                throw new InvalidDataException("Missing or invalid grid cell size");
+            return result;
+        }
+        private static Dictionary<int, JArray> ReadZoneGrid(string text, string context, JArray issues, out double cell)
+        {
+            try { return ZoneGrid(text, out cell); }
+            catch (Exception ex)
+            {
+                if (!(ex is FormatException) && !(ex is OverflowException) && !(ex is InvalidDataException)) throw;
+                issues.Add(Issue("INVALID_AREA_GRID", context + " boundaries omitted: " + ex.Message, null));
+                cell = 0;
+                return new Dictionary<int, JArray>();
+            }
+        }
+        private static JObject District(int id, string name, string type, XMLVector3 position, Dictionary<int, JArray> grid, double cell, bool park)
+        {
+            JArray points;
+            if (!grid.TryGetValue(id, out points)) points = new JArray();
             return new JObject { { "id", park ? -(id + 1) : id }, { "name", Name(name, "game") },
                 { "kind", park ? "PARK_ZONE" : "DISTRICT" }, { "zone_kind", Zone(type) },
-                { "grid_points", points }, { "grid_cell", grid == null ? 0d : grid.Cell }, { "position", position == null ? null : Xz(position) }, { "source_raw", type ?? "" } };
+                { "grid_points", points }, { "grid_cell", cell }, { "position", position == null ? null : Xz(position) }, { "source_raw", type ?? "" } };
         }
         private static int? BuildingId(string text, HashSet<int> ids)
         {
@@ -121,19 +130,16 @@ namespace CSLModernMap.Exporter
             ExportStages.Report(progress, 60, "EXPORT_PROGRESS_MAPPING");
             Dictionary<int, XMLNode> nodeMap = new Dictionary<int, XMLNode>();
             JArray nodes = new JArray(), networks = new JArray(), issues = new JArray();
+            if (snapshot.TrafficWarning != null) issues.Add(Issue("TRAFFIC_SNAPSHOT_OMITTED", snapshot.TrafficWarning, null));
             if (snapshot.SatelliteWarning != null) issues.Add(Issue("SATELLITE_CAPTURE_FAILED", snapshot.SatelliteWarning, null));
             foreach (XMLNode n in snapshot.NodeList)
             {
                 nodeMap.Add(n.Id, n);
-                string station = Transit(n.SubService);
-                nodes.Add(new JObject { { "id", n.Id }, { "pos", Vec(n.Position) }, { "mode_hint", Mode(n) },
-                    { "station_service", station == "OTHER" ? JValue.CreateNull() : new JValue(station) }, { "source_raw", n.SubService ?? "" } });
+                nodes.Add(MapNode(n));
             }
             Dictionary<int, JObject> networkMap = new Dictionary<int, JObject>();
-            Dictionary<int, Dictionary<string, int>> trackIds = new Dictionary<int, Dictionary<string, int>>();
             JObject networkSources = new JObject();
-            int mappedNetworks = 0, footprintCount = 0;
-            var pendingPaths = new List<KeyValuePair<XMLSegment, JObject>>();
+            int mappedNetworks = 0;
             foreach (XMLSegment s in snapshot.SegmentList)
             {
                 if ((mappedNetworks++ & 63) == 0)
@@ -144,85 +150,39 @@ namespace CSLModernMap.Exporter
                 if (!nodeMap.ContainsKey(s.StartNodeId) || !nodeMap.ContainsKey(s.EndNodeId))
                 { issues.Add(Issue("MISSING_NETWORK_ENDPOINT", "Segment " + s.Id + " omitted: endpoint missing (" + s.StartNodeId + ", " + s.EndNodeId + ").", s.Id)); continue; }
                 string level = facts.Highway ? "HIGHWAY" : facts.Kind == "BEAUTIFICATION" ? "BEAUTIFICATION" : facts.CarLaneCount >= 4 ? "MAIN" : "BRANCH";
-                bool allowMissingDirection = facts.Kind == "ROAD";
-                bool assumedDirection = allowMissingDirection && (!facts.CarForward.HasValue || !facts.CarBackward.HasValue);
-                string segmentName = (s.Name ?? "").ToLowerInvariant();
-                if (segmentName.Contains("airport") || segmentName.Contains("runway") || segmentName.Contains("taxiway")) level = "SPECIAL";
+                if (s.Name != null && (s.Name.ToLowerInvariant().Contains("airport") || s.Name.ToLowerInvariant().Contains("runway") || s.Name.ToLowerInvariant().Contains("taxiway"))) level = "SPECIAL";
                 JObject record = new JObject { { "id", s.Id }, { "kind", facts.Kind }, { "start_id", s.StartNodeId }, { "end_id", s.EndNodeId },
                     { "geometry", Points(s.Points, false) }, { "mode", facts.Mode }, { "width", s.Width },
                     { "level", facts.Kind == "ROAD" || facts.Kind == "BEAUTIFICATION" ? level : null },
                     { "lane_summary", new JObject { { "car_lane_count", facts.CarLaneCount }, { "direction", facts.Direction } } },
-                    { "car_access", new JObject { { "forward", facts.CarSpeedReadFailed ? "unknown" : (facts.CarForward ?? allowMissingDirection) ? "allowed" : "forbidden" },
-                        { "backward", facts.CarSpeedReadFailed ? "unknown" : (facts.CarBackward ?? allowMissingDirection) ? "allowed" : "forbidden" },
-                        { "source", facts.CarSpeedReadFailed ? "cs1-speed-read-failed-v1" : assumedDirection ? "cs1-default-allow-v1" : "cs1-native-lanes-v1" } } },
+                    { "car_access", new JObject { { "forward", CarAccess(facts.CarForward) },
+                        { "backward", CarAccess(facts.CarBackward) }, { "source", "cs1-native-lanes-v1" } } },
                     { "car_speed", new JObject {
-                        { "forward", !facts.CarSpeedReadFailed && facts.CarForwardSpeedMps > 0 ? new JValue(facts.CarForwardSpeedMps) : JValue.CreateNull() },
-                        { "backward", !facts.CarSpeedReadFailed && facts.CarBackwardSpeedMps > 0 ? new JValue(facts.CarBackwardSpeedMps) : JValue.CreateNull() },
+                        { "forward", facts.CarForwardSpeedMps > 0 ? new JValue(facts.CarForwardSpeedMps) : JValue.CreateNull() },
+                        { "backward", facts.CarBackwardSpeedMps > 0 ? new JValue(facts.CarBackwardSpeedMps) : JValue.CreateNull() },
                         { "unit", "m/s" }, { "source", "cs1-effective-car-lanes-v1" } } },
                     { "transit_for", facts.TransitFor }, { "path_segment_ids", new JArray() },
-                    { "platform", segmentName.Contains("platform") }, { "name", s.Name ?? "" },
+                    { "platform", (s.Name ?? "").ToLowerInvariant().Contains("platform") }, { "name", s.Name ?? "" },
                     { "display_name", s.CustomName ?? "" }, { "game_name", s.GameName ?? "" }, { "source_raw", s.ItemClass ?? "" } };
                 record["build_index"] = s.BuildIndex;
                 record["growth_initial"] = s.GrowthInitial;
-                if (facts.Footprint != null)
-                {
-                    record["footprint"] = Points(facts.Footprint, true);
-                    footprintCount++;
-                }
-                if (!facts.CarSpeedReadFailed && assumedDirection)
-                    issues.Add(Issue("CAR_DIRECTION_ASSUMED", "Segment " + s.Id + " missing car direction; unknown directions allowed.", s.Id, severity: "info"));
+                if (facts.Footprint != null) record["footprint"] = Points(facts.Footprint, true);
                 networks.Add(record); networkMap.Add(s.Id, record);
-                if (facts.Kind == "STOP_LINE" && s.PathUnit != null)
-                    pendingPaths.Add(new KeyValuePair<XMLSegment, JObject>(s, record));
                 networkSources[s.Id.ToString(CultureInfo.InvariantCulture)] = new JObject { { "segment_id", s.Id }, { "invert", facts.Invert } };
-                if (facts.Kind == "ROAD")
-                {
-                    Dictionary<string, int> derived = new Dictionary<string, int>(); trackIds.Add(s.Id, derived);
-                    for (int t = 0; t < facts.Tracks.Count; t++)
-                    {
-                        int id = -(s.Id * 8 + t + 1);
-                        List<XMLVector3> geometry;
-                        float width;
-                        if (!facts.TrackGeometry.TryGetValue(facts.Tracks[t], out geometry) || !facts.TrackWidth.TryGetValue(facts.Tracks[t], out width))
-                        { issues.Add(Issue("MISSING_TRACK_GEOMETRY", "Segment " + s.Id + " derived " + facts.Tracks[t] + " track omitted: lane geometry or width missing; road retained.", s.Id)); continue; }
-                        // Preserve field order without cloning the road geometry or footprint.
-                        var track = new JObject();
-                        foreach (JProperty property in record.Properties())
-                        {
-                            if (property.Name == "geometry") track["geometry"] = Points(geometry, false);
-                            else if (property.Name != "footprint") track.Add(property.DeepClone());
-                        }
-                        track["id"] = id; track["kind"] = facts.Tracks[t]; track["level"] = null;
-                        track["game_name"] = ""; track["width"] = width;
-                        track["lane_summary"] = null;
-                        // Shared road/track strip is a source property. Independent ID
-                        // keeps rail path references unambiguous without losing ROAD.
-                        derived.Add(facts.Tracks[t], id); networks.Add(track); networkMap.Add(id, track);
-                        networkSources[id.ToString(CultureInfo.InvariantCulture)] = new JObject { { "segment_id", s.Id }, { "derived_track", facts.Tracks[t] } };
-                    }
-                }
+                if (facts.Kind == "ROAD" && facts.Tracks.Count > 0)
+                    record["track_kinds"] = new JArray(facts.Tracks);
             }
-            foreach (var pending in pendingPaths)
+            foreach (XMLSegment s in snapshot.SegmentList)
             {
-                XMLSegment s = pending.Key;
-                JObject record = pending.Value;
+                JObject record;
+                if (!networkMap.TryGetValue(s.Id, out record)) continue;
+                if ((string)record["kind"] != "STOP_LINE" || s.PathUnit == null) continue;
                 JArray path = new JArray();
-                string transit = (string)record["transit_for"];
-                string pathKind = transit == "BUS" || transit == "TROLLEYBUS" ? "ROAD"
-                    : transit == "TRAIN" ? "RAIL" : transit;
                 string problem = null;
-                foreach (int sourceId in s.PathUnit.SegmentIdList)
+                foreach (int id in s.PathUnit.SegmentIdList)
                 {
-                    int id = sourceId;
-                    Dictionary<string, int> derived;
-                    if (pathKind != "ROAD" && trackIds.TryGetValue(sourceId, out derived)
-                        && !derived.TryGetValue(pathKind ?? "", out id))
-                    { problem = "Segment " + sourceId + " has no derived " + pathKind + " track."; break; }
-                    JObject target;
-                    if (!networkMap.TryGetValue(id, out target))
-                    { problem = "Missing segment " + sourceId + "; expected " + pathKind + "."; break; }
-                    if ((string)target["kind"] != pathKind)
-                    { problem = "Segment " + sourceId + " is " + (string)target["kind"] + "; expected " + pathKind + "."; break; }
+                    if (!networkMap.ContainsKey(id))
+                    { problem = "Missing segment " + id + "."; break; }
                     if (path.Count == 0 || (int)path[path.Count - 1] != id) path.Add(id);
                 }
                 if (problem == null) record["path_segment_ids"] = path;
@@ -266,11 +226,16 @@ namespace CSLModernMap.Exporter
             }
             ExportStages.Report(progress, 71, "EXPORT_PROGRESS_MAPPING");
             JArray districts = new JArray();
+            double parkCell = snapshot.ParkCell;
+            double districtCell = snapshot.DistrictCell;
+            // Older snapshots may still carry the text grid. Native capture supplies numeric points.
+            var districtGrid = snapshot.DistrictPoints ?? ReadZoneGrid(snapshot.DistrictGrid, "District", issues, out districtCell);
+            var parkGrid = snapshot.ParkPoints ?? ReadZoneGrid(snapshot.ParkGrid, "Park", issues, out parkCell);
             JObject districtSources = new JObject();
-            foreach (XMLDistrict d in snapshot.DistrictList) districts.Add(District(d.Id, d.Name, d.Type, d.Position, snapshot.DistrictSamples, false));
+            foreach (XMLDistrict d in snapshot.DistrictList) districts.Add(District(d.Id, d.Name, d.Type, d.Position, districtGrid, districtCell, false));
             foreach (XMLDistrictPark p in snapshot.ParkList)
             {
-                JObject area = District(p.Id, p.Name, p.Type, p.Position, snapshot.ParkSamples, true);
+                JObject area = District(p.Id, p.Name, p.Type, p.Position, parkGrid, parkCell, true);
                 bool hasOwner = p.MainBuildingId != 0 && buildingIds.Contains(p.MainBuildingId);
                 area["owner_building_id"] = hasOwner ? new JValue(p.MainBuildingId) : JValue.CreateNull();
                 if (p.MainBuildingId != 0 && !hasOwner)
@@ -287,18 +252,24 @@ namespace CSLModernMap.Exporter
                 lines.Add(new JObject { { "id", line.Id }, { "name", line.Name ?? "" }, { "kind", kind }, { "source_raw", line.TransportType ?? "" },
                     { "user_color", color == null || (color.R == 255 && color.G == 255 && color.B == 255 && color.A == 255) ? null : new JArray(color.R, color.G, color.B, color.A) } });
                 JArray routeStops = new JArray();
-                foreach (XMLStop source in line.Stops)
+                foreach (XMLNode n in line.Stops)
                 {
-                    XMLNode n;
-                    if (!nodeMap.TryGetValue(source.Node, out n)) { issues.Add(Issue("MISSING_STOP_NODE", "Stop node omitted: " + source.Node, null)); continue; }
-                    string stopKind = Transit(n.SubService); if (stopKind == "OTHER") stopKind = kind;
+                    // CS1 stops reference a CMM node even when the general network scan missed it.
+                    XMLNode networkNode;
+                    if (!nodeMap.TryGetValue(n.Id, out networkNode))
+                    {
+                        networkNode = n;
+                        nodeMap.Add(n.Id, n);
+                        nodes.Add(MapNode(n));
+                    }
+                    string stopKind = Transit(networkNode.SubService); if (stopKind == "OTHER") stopKind = kind;
                     string key = n.Id + ":" + stopKind; JObject stop;
                     if (!stopMap.TryGetValue(key, out stop))
                     {
                         int id = n.Id; if (stopIds.Contains(id)) { id = n.Id * 100; while (stopIds.Contains(id)) id++; }
                         stopIds.Add(id);
                         stop = new JObject { { "id", id }, { "network_node_id", n.Id }, { "kind", stopKind },
-                            { "name", Name("", "empty") }, { "position", Vec(n.Position) }, { "source_raw", n.SubService ?? "" }, { "serving_line_ids", new JArray() } };
+                            { "name", Name("", "empty") }, { "position", Vec(n.Position) }, { "source_raw", networkNode.SubService ?? "" }, { "serving_line_ids", new JArray() } };
                         stopMap.Add(key, stop); stops.Add(stop);
                     }
                     JArray serving = (JArray)stop["serving_line_ids"]; bool found = false;
@@ -306,26 +277,18 @@ namespace CSLModernMap.Exporter
                     if (!found) serving.Add(line.Id);
                     routeStops.Add((int)stop["id"]);
                 }
-                bool closed = routeStops.Count > 1 && (int)routeStops[0] == (int)routeStops[routeStops.Count - 1];
+                bool closed = line.IsClosed;
                 routes.Add(new JObject { { "id", line.Id * 2 + 1 }, { "line_id", line.Id }, { "direction", closed ? "LOOP" : "OUTBOUND" },
                     { "stop_ids", routeStops }, { "is_closed", closed }, { "geometry_kind", "STOP_DIRECT" }, { "path_segment_ids", new JArray() } });
             }
             ExportStages.Report(progress, 76, "EXPORT_PROGRESS_MAPPING");
-            JArray objects = new JArray();
-            if (snapshot.ProceduralObjects != null) foreach (XMLProceduralObject p in snapshot.ProceduralObjects)
-                objects.Add(new JObject { { "id", p.Id }, { "pos", new JArray(p.X, p.Y, p.Z) }, { "center_x", p.CenterX }, { "center_z", p.CenterZ },
-                    { "extent_x", p.ExtentX }, { "extent_z", p.ExtentZ }, { "rotation_y", p.RotationY }, { "scale", p.Scale },
-                    { "prefab_name", p.PrefabName ?? "" }, { "source_type", p.Source ?? "" },
-                    { "color_rgb", p.ColorR == 255 && p.ColorG == 255 && p.ColorB == 255 ? null : new JArray(p.ColorR, p.ColorG, p.ColorB) } });
             JObject extensions = new JObject { { "cs1", new JObject { { "network_sources", networkSources }, { "park_source_ids", districtSources },
                 { "simulation_paused", snapshot.SimulationPaused },
                 { "centerline_tolerance_xz_m", 0.5 }, { "centerline_tolerance_y_m", 0.25 } } } };
             XMLMapTileGrid tiles = snapshot.MapTileGrid;
-            extensions["map_tile_grid"] = tiles == null
-                ? new JObject { { "source", "unavailable" } }
-                : new JObject { { "columns", tiles.Columns }, { "rows", tiles.Rows }, { "tile_size_m", tiles.TileSize }, { "origin", new JArray(tiles.OriginX, tiles.OriginZ) }, { "source", "game" } };
+            extensions["map_tile_grid"] = new JObject { { "columns", tiles.Columns }, { "rows", tiles.Rows }, { "tile_size_m", tiles.TileSize }, { "origin", new JArray(tiles.OriginX, tiles.OriginZ) }, { "source", "game" } };
             JObject terrain = new JObject();
-            if (tiles != null && (snapshot.TerrainHeight != null || snapshot.TerrainWater != null))
+            if (snapshot.TerrainHeight != null || snapshot.TerrainWater != null)
                 terrain = new JObject { { "height", Grid(snapshot.TerrainHeight, tiles) }, { "water_depth", Grid(snapshot.TerrainWater, tiles) },
                     { "origin", new JArray(tiles.TerrainOriginX, tiles.TerrainOriginZ) }, { "cell", tiles.TerrainCell },
                     { "rows", tiles.TerrainResolution }, { "cols", tiles.TerrainResolution } };
@@ -333,16 +296,30 @@ namespace CSLModernMap.Exporter
             JObject document = new JObject { { "schema_version", "cmm1.2" },
                 { "metadata", new JObject { { "origin", new JObject { { "game", "cs1" }, { "exporter", "CSLModernMap" }, { "source_name", snapshot.City } } },
                     { "exported_at", snapshot.Generated }, { "crs", "world-meters-y-up; rows=north" },
-                    { "counters", new JObject { { "nodes", nodes.Count }, { "networks", networks.Count }, { "buildings", buildings.Count }, { "footprints", footprintCount } } } } },
+                    { "counters", new JObject { { "nodes", nodes.Count }, { "networks", networks.Count }, { "buildings", buildings.Count }, { "footprints", CountFootprints(networks) } } } } },
                 { "sea_level", snapshot.SeaLevel }, { "terrain", terrain },
                 { "nodes", nodes }, { "networks", networks }, { "buildings", buildings }, { "districts", districts },
-                { "transit_lines", lines }, { "stops", stops }, { "routes", routes }, { "forests", new JArray() }, { "procedural_objects", objects },
+                { "transit_lines", lines }, { "stops", stops }, { "routes", routes }, { "forests", new JArray() }, { "procedural_objects", new JArray() },
                 { "derived", new JObject() }, { "issues", issues }, { "extensions", extensions } };
             if (terrain.Count == 0)
             { document.Remove("terrain"); document.Remove("sea_level"); }
-            if (snapshot.Traffic != null) document["traffic"] = snapshot.Traffic;
+            if (!string.IsNullOrEmpty(snapshot.TrafficSnapshotJson))
+            {
+                try { document["traffic"] = JObject.Parse(snapshot.TrafficSnapshotJson); }
+                catch (JsonException ex) { issues.Add(Issue("INVALID_TRAFFIC_SNAPSHOT", "Traffic snapshot omitted: " + ex.Message, null)); }
+            }
             ExportStages.Report(progress, 80, "EXPORT_PROGRESS_WRITING");
             return document;
+        }
+        private static int CountFootprints(JArray networks)
+        {
+            int count = 0;
+            foreach (JToken item in networks)
+            {
+                JObject record = (JObject)item;
+                if (record["footprint"] != null) count++;
+            }
+            return count;
         }
         private static void AddChild(Dictionary<int, HashSet<int>> children, int parent, int child)
         { HashSet<int> ids; if (!children.TryGetValue(parent, out ids)) { ids = new HashSet<int>(); children.Add(parent, ids); } ids.Add(child); }

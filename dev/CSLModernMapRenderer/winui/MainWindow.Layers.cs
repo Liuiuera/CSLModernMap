@@ -29,7 +29,6 @@ public sealed partial class MainWindow
     private readonly Dictionary<string, RibbonToggleButton> _gameNamesButtons = new();
     private RibbonToggleButton? _decorativePoiButton;
     private RibbonTab? _layersTab;
-    private RibbonTab? _styleTab;
     private RibbonGroup? _layerContextGroup;
     private RibbonGroup? _facilitySelectionGroup;
     private RibbonButton? _returnToMapLayers;
@@ -543,7 +542,7 @@ public sealed partial class MainWindow
             {
                 await _engine.RequestAsync("setField", new { key, value });
                 await RefreshLivePreviewAsync(backgroundRoadUpdate: layer == "road");
-            }));
+            }), fonts: _snapshot.GetProperty("fonts"));
         parent.Children.Add(row);
         binding = BindLayerControl(row, SettingsPanel, () => row.Read(Value()), () => LayerVisible(layer));
     }

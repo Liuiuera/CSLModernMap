@@ -1,4 +1,4 @@
-"""桌面应用的内部引擎入口与打包自检。"""
+"""桌面引擎、命令行与打包自检的启动入口。"""
 from __future__ import annotations
 
 import os
@@ -21,13 +21,16 @@ def _self_check(target: Path | None = None) -> int:
     import importlib
     import json
     from csmodernmap._paths import bundle_root
+    from csmodernmap.engine.theme_catalog import PRESET_LABELS
 
-    modules = ["csmodernmap.winui_engine", "csmodernmap.winui_workflows",
-               "csmodernmap.theme_metadata", "csmodernmap.web_export_v2"]
+    modules = ["csmodernmap.winui_engine", "csmodernmap.theme_metadata", "csmodernmap.web_export_v2"]
     for name in modules:
         importlib.import_module(name)
     root = bundle_root()
-    resources = ["styles", "resources/i18n", "viewer/dist/index.html",
+    resources = [*(f"styles/{key}.yaml" for key in PRESET_LABELS),
+                 "styles/presets.updates.json", "styles/metro_map.yaml",
+                 "resources/theme-pixel-defaults.json", "resources/theme-sizing-calibration.json",
+                 "resources/i18n", "viewer/dist/index.html",
                  "csmodernmap/services/poi/poi_mapping.yaml",
                  "csmodernmap/services/poi/building_type_inventory.yaml",
                  "csmodernmap/labeling/rules.yaml"]
@@ -44,6 +47,10 @@ def _self_check(target: Path | None = None) -> int:
 
 def main(argv=None) -> int:
     match sys.argv[1:] if argv is None else argv:
+        case ["cli", *args]:
+            from csmodernmap.cli import entry
+
+            return entry(args)
         case ["engine"]:
             from csmodernmap.i18n import detect_lang, set_lang
 
@@ -143,5 +150,6 @@ if __name__ == "__main__":
 
     multiprocessing.freeze_support()
     # 无控制台的发版产物里，未处理异常以前只会让进程安静地以退出码 1 结束。
-    sys.excepthook = _startup_error_hook
+    if sys.argv[1:2] != ["cli"]:
+        sys.excepthook = _startup_error_hook
     sys.exit(main())

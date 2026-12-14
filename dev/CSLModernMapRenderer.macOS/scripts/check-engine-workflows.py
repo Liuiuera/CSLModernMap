@@ -20,7 +20,7 @@ parser.add_argument('--extended', action='store_true')
 parser.add_argument('--alternate-city', type=Path)
 a = parser.parse_args()
 out = a.output.resolve(); out.mkdir(parents=True, exist_ok=True)
-env = os.environ | {'QT_QPA_PLATFORM': 'offscreen', 'PYTHONIOENCODING': 'utf-8',
+env = os.environ | {'QT_QPA_PLATFORM': 'offscreen', 'PYTHONIOENCODING': 'utf-8', 'CSLMM_SPLIT_MAP_SYMBOLS': '1',
                     'CSLMM_NATIVE_DATA_DIR': str(out / 'data'), 'CSLMM_USER_DATA_DIR': str(out / 'data')}
 checks = []
 report = {'success': False, 'checks': checks}
@@ -73,8 +73,8 @@ class Client:
 
 c = Client()
 try:
-    hello = c.request('hello', {'protocolVersion':1, 'compactSnapshot':True})
-    assert hello['protocolVersion'] == 1 and isinstance(hello['language'], str) and hello['language']
+    hello = c.request('hello', {'protocolVersion':1.1})
+    assert hello['protocolVersion'] == 1.1 and isinstance(hello['language'], str) and hello['language']
     assert c.request('startPreview')['viewerUrl'].startswith('http://127.0.0.1:')
     preview = c.request('setPreviewEnabled', {'enabled':True})
     assert preview['enabled'] is True and preview['hasDocument'] is False
@@ -132,7 +132,8 @@ try:
         record('poi-edit-validate-save')
         text = c.request('getTextIconSettings', {'target':'normal'})
         text['profile']['density_tier'] = 'sparse'
-        c.request('setTextIconSettings', {**text, 'fields':{}, 'options':{}, 'target':'normal', 'documentEpoch':epoch})
+        c.request('setTextIconSettings', {'theme':text['theme'], 'visibility':text['visibility'], 'fields':{},
+                                          'profile':text['profile'], 'target':'normal', 'documentEpoch':epoch})
         assert c.request('getTextIconSettings', {'target':'normal'})['profile']['density_tier'] == 'sparse'
         record('text-icon-settings-save')
         selected_regions = [r['id'] for r in regions['parks'][:2]]
@@ -173,7 +174,7 @@ try:
         assert c.request('clearCache')['cleared']
         record('cache-cleared')
     diagnostics = c.request('getDiagnostics'); record('diagnostics', list(diagnostics))
-    c.close(); c = Client(); c.request('hello', {'protocolVersion':1, 'compactSnapshot':True})
+    c.close(); c = Client(); c.request('hello', {'protocolVersion':1.1})
     c.request('startPreview'); c.request('setPreviewEnabled', {'enabled':True})
     snapshot = c.request('getSnapshot')
     assert abs(snapshot['fields']['road.level.highway.footprint_scale']-1.15) < 1e-6

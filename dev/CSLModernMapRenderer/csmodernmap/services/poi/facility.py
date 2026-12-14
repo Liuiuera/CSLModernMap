@@ -10,7 +10,6 @@ from typing import Any, Iterable, Mapping
 from ...built_area import WORLD_MIN
 from ...cmm import DisplayName, FacilityGroup, Polygon, SemanticLevel, Vec2, Vec3
 from .classifier import functional_area_kind
-from .mapping_registry import PoiMappingRegistry
 
 FACILITY_KINDS = frozenset({
     "airport", "campus", "university", "park", "zoo", "amusement",
@@ -194,12 +193,6 @@ def _polygon(points: Iterable[Any]) -> Polygon | None:
     return Polygon(tuple(Vec2(x, z) for x, z in values))
 
 
-def _point_in_polygon(x: float, z: float, polygon: Polygon) -> bool:
-    points = tuple((_xz(point) for point in polygon.points))
-    points = tuple(point for point in points if point is not None)
-    return _point_in_ring(x, z, points)
-
-
 def _point_in_ring(x, z, points):
     if len(points) < 3:
         return False
@@ -376,10 +369,6 @@ def _building_display_name(building: Any) -> DisplayName:
     source = _text(getattr(display, "source", "")) or _text(
         getattr(building, "name_source", ""))
     return DisplayName(text, source if source in {"custom", "game"} else "game")
-
-
-def _building_name(building: Any) -> str:
-    return _building_display_name(building).text
 
 
 def _samples(buildings: Iterable[Any]) -> tuple[tuple[float, float], ...]:
@@ -700,18 +689,3 @@ def build_facility_groups(mapdata: Any) -> FacilityGroupCatalog:
                          if zone.boundary is not None},
         issues=tuple(dict.fromkeys(issues)),
     )
-
-
-def scoped_override(
-    building: Any,
-    catalog: FacilityGroupCatalog,
-    mapping: PoiMappingRegistry,
-) -> Any | None:
-    """存在时返回受区域归属限制的建筑映射覆盖。"""
-    bid = _id(getattr(building, "id", 0))
-    if bid is None:
-        return None
-    area_kind = catalog.building_zone_kind.get(bid, "")
-    if not area_kind:
-        return None
-    return mapping.lookup_area_override(area_kind, _building_name(building))

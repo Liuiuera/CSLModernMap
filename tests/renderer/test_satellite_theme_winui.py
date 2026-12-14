@@ -1,5 +1,6 @@
 """WinUI satellite theme, persisted controls and imagery-backed editor previews."""
 import io
+from queue import Queue
 from types import SimpleNamespace
 from urllib.parse import urlparse
 from urllib.request import url2pathname
@@ -33,14 +34,15 @@ def test_satellite_theme_edit_save_reopen_and_text_halo(tmp_path):
         assert data['labels']['road']['stroke'] == '#25231FBF'
         assert backend.layer_visibility == before_layers
         data['roads']['opacity'] = .42
-        data['labels']['road']['size'] = 24
-        sample_args = {'data': data, 'type': 'road', 'text': 'Satellite Avenue', 'documentEpoch': 0}
+        data['labels']['road'].update(size=24, stroke_blur=0)
+        sample_args = {'data': data, 'type': 'road', 'elementScale': 1, 'documentEpoch': 0}
         sharp = server.dispatch('renderThemeTextSample', sample_args)
         data['labels']['road']['stroke_blur'] = 3
         soft = server.dispatch('renderThemeTextSample', sample_args)
-        assert soft['strokeBlur'] == 3
+        assert set(sharp) == set(soft) == {'url'}
         with Image.open(url2pathname(urlparse(sharp['url']).path)) as a, Image.open(url2pathname(urlparse(soft['url']).path)) as b:
             assert b.width > a.width and b.height > a.height
+            assert b.getchannel('A').getbbox() != a.getchannel('A').getbbox()
             assert b.getbbox() and b.getchannel('A').getextrema()[1] == 255
         result = server.dispatch('commitThemeDraft', {'data': data, 'theme': 'satellite',
             'persist': True, 'documentEpoch': 0})
@@ -53,6 +55,34 @@ def test_satellite_theme_edit_save_reopen_and_text_halo(tmp_path):
             assert reopened.current_style_data()['labels']['road']['stroke_blur'] == 3
         finally:
             reopened.close()
+    finally:
+        backend.close()
+        server._preview_files.cleanup()
+
+
+def test_editor_preview_url_and_saved_thumbnail_in_gallery(tmp_path):
+    backend = backend_at(tmp_path)
+    backend.document = theme_editor_document()
+    backend.session = DocumentSession(backend.document)
+    server = EngineServer(io.StringIO(), io.StringIO(), backend)
+    events = Queue()
+    server.event = lambda name, payload: events.put((name, payload))
+    try:
+        draft = server.dispatch('getThemeDraft', {})
+        data = draft['data']
+        data['roads']['opacity'] = .42
+        request = {'data': data, 'documentEpoch': 0, 'requestId': 'sample', 'scene': 'roads'}
+        assert server.dispatch('renderThemePreview', request)['started']
+        name, payload = events.get(timeout=10)
+        assert name == 'themePreviewReady' and payload['requestId'] == 'sample'
+        with Image.open(url2pathname(urlparse(payload['url']).path)) as image:
+            assert image.size == (640, 640)
+        result = server.dispatch('commitThemeDraft', {
+            'data': data, 'theme': draft['theme'], 'persist': True, 'documentEpoch': 0})
+        assert events.get(timeout=10) == ('themeThumbnailReady', {'theme': result['theme']})
+        choice = next(row for row in backend.theme_choices() if row['id'] == result['theme'])
+        with Image.open(url2pathname(urlparse(choice['preview']).path)) as image:
+            assert image.size == (304, 152)
     finally:
         backend.close()
         server._preview_files.cleanup()

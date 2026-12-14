@@ -1,29 +1,11 @@
 """统一地图版本 4.1 的数据语义与诊断适配。"""
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from typing import Any
-from ..data import Segment as LegacySegment
-from ..transit import normalize_type
+
 from .model import BuildingRole, DisplayName, NetworkKind, StopKind, TransitKind, ZoneKind
-
-
-_TYPE_TO_TRANSIT = {
-    "bus": TransitKind.BUS,
-    "trolleybus": TransitKind.TROLLEYBUS,
-    "tram": TransitKind.TRAM,
-    "metro": TransitKind.METRO,
-    "train": TransitKind.TRAIN,
-    "monorail": TransitKind.MONORAIL,
-    "cablecar": TransitKind.CABLECAR,
-    "ship": TransitKind.SHIP,
-    "ferry": TransitKind.FERRY,
-    "airplane": TransitKind.AIRPLANE,
-    "helicopter": TransitKind.HELICOPTER,
-}
-
-
-_TRANSIT_TO_STOP = {item: StopKind[item.name] for item in TransitKind if item.name != "OTHER"}
+from .transit_domain import normalize_stop_kind
 
 
 _LINE_KEYWORDS = (
@@ -37,6 +19,15 @@ _LINE_KEYWORDS = (
 )
 
 
+# 同时包含多种车道时按此顺序选取主类型。
+_NETWORK_FLAGS = (
+    ("metro", NetworkKind.METRO), ("monorail", NetworkKind.MONORAIL),
+    ("cablecar", NetworkKind.CABLECAR), ("tram", NetworkKind.TRAM),
+    ("rail", NetworkKind.RAIL), ("beautification", NetworkKind.BEAUTIFICATION),
+    ("road", NetworkKind.ROAD), ("highway", NetworkKind.ROAD),
+)
+
+
 _BUILDING_ROLE_TERMS = (
     (BuildingRole.AIRPORT, ("airport", "airplane", "blimp")),
     (BuildingRole.TRANSIT_STATION, ("publictransport", "station", "metro", "train", "tram", "monorail")),
@@ -45,7 +36,7 @@ _BUILDING_ROLE_TERMS = (
     (BuildingRole.EMERGENCY, ("police", "fire", "emergency")),
     (BuildingRole.PARK_SERVICE, ("park", "zoo", "amusement")),
     (BuildingRole.RESIDENTIAL, ("residential", "house", "apartment")),
-    (BuildingRole.COMMERCIAL, ("commercial", "shop", "commercial")),
+    (BuildingRole.COMMERCIAL, ("commercial", "shop")),
     (BuildingRole.INDUSTRIAL, ("industrial", "industry", "factory")),
     (BuildingRole.OFFICE, ("office",)),
     (BuildingRole.INFRASTRUCTURE, ("power", "water", "sewage", "sewer", "garbage", "transport")),
@@ -54,11 +45,11 @@ _BUILDING_ROLE_TERMS = (
 
 
 _ZONE_TERMS = (
-    (ZoneKind.FARMING, ("farming", "farm")),
-    (ZoneKind.FORESTRY, ("forestry", "forest")),
+    (ZoneKind.FARMING, ("farm",)),
+    (ZoneKind.FORESTRY, ("forest",)),
     (ZoneKind.ORE, ("ore",)),
     (ZoneKind.OIL, ("oil",)),
-    (ZoneKind.HIGH_DENSITY, ("high", "highdensity")),
+    (ZoneKind.HIGH_DENSITY, ("high",)),
     (ZoneKind.RESIDENTIAL, ("residential",)),
     (ZoneKind.COMMERCIAL, ("commercial",)),
     (ZoneKind.INDUSTRIAL, ("industrial",)),
@@ -81,74 +72,36 @@ class AdapterCapabilities:
     unknown_types: bool = True
 
     def to_dict(self) -> dict[str, Any]:
-        return {
-            "source_version": self.source_version,
-            "bidirectional": self.bidirectional,
-            "platforms": self.platforms,
-            "unknown_types": self.unknown_types,
-        }
+        return asdict(self)
 
 
 def _compact(value: str) -> str:
     return "".join(ch for ch in (value or "").casefold() if ch.isalnum())
 
 
-def _source_text(value: str) -> str:
-    return (value or "").strip()
-
-
 def _display_name(value: str) -> DisplayName:
-    text = _source_text(value)
+    text = (value or "").strip()
     return DisplayName(text, "game" if text else "empty")
 
 
-def _transit_kind(raw: str) -> TransitKind:
-    normalized = normalize_type(raw or "")
-    return _TYPE_TO_TRANSIT.get((normalized or raw or "").casefold(), TransitKind.OTHER)
-
-
 def _stop_kind(raw: str, fallback: TransitKind | None = None) -> StopKind:
-    value = _compact(raw)
-    for key, kind in (
-        ("publictransportbus", StopKind.BUS),
-        ("publictransporttrolleybus", StopKind.TROLLEYBUS),
-        ("publictransporttram", StopKind.TRAM),
-        ("publictransportmetro", StopKind.METRO),
-        ("publictransporttrain", StopKind.TRAIN),
-        ("publictransportmonorail", StopKind.MONORAIL),
-        ("publictransportcablecar", StopKind.CABLECAR),
-        ("publictransportship", StopKind.SHIP),
-        ("publictransportplane", StopKind.AIRPLANE),
-        ("publictransportblimp", StopKind.AIRPLANE),
-        ("publictransporthelicopter", StopKind.HELICOPTER),
-    ):
-        if value == key:
+    service = _compact(raw)
+    if service.startswith("publictransport"):
+        kind = normalize_stop_kind(service.removeprefix("publictransport"))
+        if kind is not StopKind.OTHER:
             return kind
-    if fallback is not None:
-        return _TRANSIT_TO_STOP.get(fallback, StopKind.OTHER)
-    return StopKind.OTHER
+    return normalize_stop_kind(fallback)
 
 
-def _network_kind(segment: LegacySegment, segment_type: Any) -> tuple[NetworkKind, TransitKind | None]:
+def _network_kind(segment, segment_type) -> tuple[NetworkKind, TransitKind | None]:
     name = (segment.name or "").casefold()
     for keyword, transit_kind in _LINE_KEYWORDS:
         if keyword in name:
             return NetworkKind.STOP_LINE, transit_kind
     if segment_type is not None:
-        if getattr(segment_type, "metro", False):
-            return NetworkKind.METRO, None
-        if getattr(segment_type, "monorail", False):
-            return NetworkKind.MONORAIL, None
-        if getattr(segment_type, "cablecar", False):
-            return NetworkKind.CABLECAR, None
-        if getattr(segment_type, "tram", False):
-            return NetworkKind.TRAM, None
-        if getattr(segment_type, "rail", False):
-            return NetworkKind.RAIL, None
-        if getattr(segment_type, "beautification", False):
-            return NetworkKind.BEAUTIFICATION, None
-        if getattr(segment_type, "road", False) or getattr(segment_type, "highway", False):
-            return NetworkKind.ROAD, None
+        for flag, kind in _NETWORK_FLAGS:
+            if getattr(segment_type, flag, False):
+                return kind, None
     return NetworkKind.OTHER, None
 
 
@@ -168,12 +121,3 @@ def _zone_kind(raw: str) -> ZoneKind:
         if any(term in text for term in terms):
             return kind
     return ZoneKind.OTHER
-
-
-def _rgba_or_none(value: tuple[int, int, int, int] | None) -> tuple[int, int, int, int] | None:
-    if value is None:
-        return None
-    # 旧解析器按 ARGB 保存 XML 颜色，CMM 使用 RGBA。
-    a, r, g, b = (int(item) for item in value)
-    rgba = (r, g, b, a)
-    return None if rgba == (255, 255, 255, 255) else rgba

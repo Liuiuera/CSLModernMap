@@ -218,7 +218,7 @@ internal sealed partial class ThemeEditorDialog
             var row = new ThemeFieldRow(definition, value, key, label,
                 () => !_invalidated && !_building && generation == _fieldGeneration,
                 updated => { Change(path, JsonNode.Parse(updated.GetRawText())); return Task.CompletedTask; },
-                showLabel, inputChanged: InvalidateInputPreview, validation: message =>
+                showLabel, fonts: _metadata.GetProperty("fonts"), inputChanged: InvalidateInputPreview, validation: message =>
                 {
                     if (message is null) _errors.Remove(key); else _errors.Add(key);
                     UpdateStatus();

@@ -26,7 +26,7 @@ export type NavigationPackage = {
   graphRevision: string; costRevision: string; capturedAt: string;
   costModel?: {id: string; timeModel?: TransitTimeModel; nonHighwayLevels?: string[];
     congestionWeight?: number; drivingPreferences?: DrivingPreferenceModel;
-    walkFactor?: number; boardingCost?: number; preferences?: Record<TransitPreference, TransitCost>};
+    preferences?: Record<TransitPreference, TransitCost>};
   durationModel?: string;
   stationObjects?: Record<string, {platforms: string[]; buildingIds?: string[]}>;
   transit?: Pick<NavigationPackage, 'nodes' | 'geometries' | 'edges' | 'costModel' | 'stationObjects'>;

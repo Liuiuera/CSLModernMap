@@ -57,7 +57,7 @@ internal sealed class ThemeFieldRow : ContentControl
                 break;
             case "choice": case "font":
                 var combo = new ComboBox { Header = header, HorizontalAlignment = HorizontalAlignment.Stretch };
-                var choices = Property("kind") == "font" && fonts.ValueKind == JsonValueKind.Array ? fonts : field.GetProperty("choices");
+                var choices = Property("kind") == "font" ? fonts : field.GetProperty("choices");
                 foreach (var choice in choices.EnumerateArray())
                 {
                     var option = choice.GetProperty("value");
@@ -68,6 +68,11 @@ internal sealed class ThemeFieldRow : ContentControl
                 _read = () =>
                 {
                     var item = combo.Items.Cast<ComboBoxItem>().FirstOrDefault(i => ((JsonElement)i.Tag).ToString() == _value.ToString());
+                    if (item is null && Property("kind") == "font")
+                    {
+                        combo.SelectedIndex = combo.Items.Count == 0 ? -1 : 0;
+                        return;
+                    }
                     if (item is null) { item = new ComboBoxItem { Content = _value.ToString(), Tag = _value }; combo.Items.Add(item); }
                     combo.SelectedItem = item;
                 };

@@ -46,10 +46,6 @@ def is_loop_route(mapdata: MapData, transport: Transport,
     return has_stop_line_closure(mapdata, stops, kind or transport.type)
 
 
-def loop_evidence(mapdata: MapData, route: Route, kind: TransitKind | str) -> bool:
-    return bool(route.is_closed or has_stop_line_closure(mapdata, route.stop_ids, kind))
-
-
 class LoopEvidenceService:
     is_loop = staticmethod(is_loop_route)
     effective_sequence = staticmethod(effective_sequence)

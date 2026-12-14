@@ -63,23 +63,6 @@ internal sealed partial class ThemeEditorDialog
     public string? CurrentRoadLevel => _roadLevel;
     public string CurrentLabelType => _labelType;
 
-    // data 与身份取自当前工作副本，不能把首次打开时的元数据当成最新草稿。
-    public JsonElement WorkingThemeMetadata
-    {
-        get
-        {
-            var metadata = JsonNode.Parse(_metadata.GetRawText())!.AsObject();
-            metadata["data"] = _working.DeepClone();
-            metadata["savedData"] = _saved.DeepClone();
-            metadata["theme"] = _theme; metadata["baseTheme"] = _baseTheme;
-            metadata["isNew"] = _isNew; metadata["isBuiltin"] = _isBuiltin;
-            metadata["documentEpoch"] = _documentEpoch; metadata["settingsRevision"] = _settingsRevision;
-            metadata["hasUnsavedChanges"] = HasUnsavedChanges;
-            return JsonSerializer.SerializeToElement(metadata);
-        }
-    }
-
-    public bool Flush() => !_invalidated && FlushInputs();
     public Task<bool> ConfirmLeaveAsync() => ConfirmCloseAsync();
     public Task CopyAsync() => CopyThemeAsync();
     public Task NewAsync() => NewThemeAsync();
@@ -127,9 +110,6 @@ internal sealed partial class ThemeEditorDialog
             revision != draft.GetProperty("settingsRevision").GetString()) return;
         LoadDraft(draft);
     }
-
-    public bool FocusStyle(string section, string? roadLevel = null, string? labelType = null)
-        => SelectStyle(section, roadLevel, labelType, clearSearch: true);
 
     private bool SelectStyle(string section, string? roadLevel, string? labelType, bool clearSearch, bool objectPick = false, string? focusPath = null)
     {

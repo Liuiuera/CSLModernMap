@@ -28,13 +28,6 @@ PERFORMANCE_ENV = "CSLM_PERF"
 DEBUG_PERFORMANCE_ENV = "CSLM_DEBUG_PERF"
 
 
-def enabled_from_environment() -> bool:
-    """返回是否通过环境变量开启诊断。"""
-    return os.environ.get(PERFORMANCE_ENV, "").strip().lower() in {
-        "1", "true", "yes", "on", "诊断", "开启",
-    }
-
-
 def debug_performance_enabled() -> bool:
     """返回是否开启自动性能日志模式。"""
     values = {
@@ -309,7 +302,6 @@ __all__ = [
     "SCHEMA_VERSION",
     "debug_performance_enabled",
     "default_log_path",
-    "enabled_from_environment",
     "perf_span",
     "measured",
     "current_recorder",

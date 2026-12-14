@@ -42,8 +42,6 @@ const defaultMiscNodeType = Object.values(MiscNodeType).filter(
     type => type !== MiscNodeType.Virtual && type !== MiscNodeType.I18nText
 );
 const alwaysFrontMiscNodeType = [
-    MiscNodeType.Master,
-    MiscNodeType.Image,
     MiscNodeType.Fill,
     MiscNodeType.Facilities,
     MiscNodeType.Text,

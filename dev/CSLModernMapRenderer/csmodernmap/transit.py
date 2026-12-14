@@ -14,19 +14,10 @@ from .building_names import is_unresolved_building_name
 # ---------------------------------------------------------------------------
 # 类型注册表
 # ---------------------------------------------------------------------------
-# 轨道标志：data.build_track_graph(kinds) 用的轨道段标志；None = 无轨道图（示意型）。
 # line_network：该类型停靠线段网络段名的关键词（Path 链重建匹配 seg.name，小写）。
 # chain_preferred：轨道型线路优先用 Path 链（实际行驶路线，精确且天然闭合环线）；
 #                 链缺失时回退轨道 BFS。
 # schematic_fallback：允许回退"站点直连示意图"（Bus/Ferry 等无轨道图类型用）。
-_TRACK_FLAGS = {
-    "Metro": "metro",
-    "Train": "rail",
-    "Tram": "tram",
-    "Monorail": "monorail",
-    "CableCar": "cablecar",
-}
-
 # 站点合并用的 Node.SubService 关键词（按类型）
 _STATION_SUBSRV = {
     "Bus": ("PublicTransportBus", "PublicTransportTrolleybus"),
@@ -107,7 +98,7 @@ class TransitLineType:
 
     key: str                     # 注册表键（XML type 归一化后）
     label_key: str               # i18n 翻译键（gui.transit.type.*）
-    track_flag: Optional[str]    # 轨道标志（build_track_graph kinds）；None=示意型
+    track_flag: Optional[str]    # 轨道段类型标志，非轨道线路为 None
     line_network: str            # 停靠线段网络段名关键词（Path 链重建）
     chain_preferred: bool        # 轨道型优先 Path 链（链缺失回退 BFS）
     schematic_fallback: bool     # 允许回退"站点直连示意图"（无轨道图类型必须 True）

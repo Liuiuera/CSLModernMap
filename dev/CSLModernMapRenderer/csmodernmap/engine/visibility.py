@@ -4,9 +4,10 @@ import re
 
 from copy import deepcopy
 
+from ..fonts import FontPicker
 from ..i18n import tr
 from ..poi_profiles import (
-    POI_GROUPS, canonical_profile_target, default_poi_profile, default_poi_visibility,
+    POI_GROUPS, default_poi_profile, default_poi_visibility,
     normalize_poi_visibility_snapshot, policy_target, validate_poi_profile,
 )
 from ..ribbon_schema import FIELDS, LABEL_KINDS
@@ -25,11 +26,8 @@ TEXT_ICON_FIELDS = (
 EXTENDED_TEXT_ICON_FIELDS = tuple(dict.fromkeys((*TEXT_ICON_FIELDS, *(
     f"label.{attr}.{kind}" for kind in LABEL_KINDS
     for attr in ("font", "size", "color", "outline", "stroke_width", "stroke_color")))))
+_TRANSIT_FIELDS = tuple(key for key in TEXT_ICON_FIELDS if key.startswith("poi."))
 _STATION_OPTIONS = ("stations", "facilities_enabled", "station_name_placement", "station_name_size")
-_OPTIONS = {
-    "normal": _STATION_OPTIONS, "transit": _STATION_OPTIONS,
-    "metro": ("facilities_enabled", "merge_enabled", "merge_range"),
-}
 _CHILDREN = {
     "transit_icon_text": ("names", "transit"),
     "road_text": ("field", "label.roads"),
@@ -45,20 +43,6 @@ _CHILDREN = {
 
 
 _SYMBOL_CHANNELS = {"poi_text": "names", "poi": "icons"}
-_LABEL_FILTERS = {
-    "poi_player": "poi_player_names", "poi_important": "poi_important_names",
-    "road_player": "road_player_names", "road_asset": "road_asset_names",
-}
-
-
-def set_label_filter(backend, key, enabled):
-    attr = _LABEL_FILTERS.get(str(key))
-    if attr is None:
-        return False
-    if getattr(backend, attr) != bool(enabled):
-        setattr(backend, attr, bool(enabled))
-        backend._schedule_settings_save()
-    return True
 
 
 def map_symbol_visibility(backend):
@@ -320,64 +304,82 @@ class Visibility:
                 backend.set_poi_visibility_snapshot(visibility)
         return {"enabled": enabled, "poiVisible": backend.map_layer_visibility()["poi"]}
 
-    def _fields(self):
-        return EXTENDED_TEXT_ICON_FIELDS if self.backend.split_map_symbols else TEXT_ICON_FIELDS
+    def _fields(self, target):
+        if target == "normal":
+            return EXTENDED_TEXT_ICON_FIELDS if self.backend.split_map_symbols else TEXT_ICON_FIELDS
+        if target == "transit":
+            return _TRANSIT_FIELDS
+        raise ValueError(f"Unknown text/icon target: {target}")
 
     def get_text_icons(self, params):
         backend = self.backend
-        target = canonical_profile_target(str(params["target"]))
-        metro = target == "metro"
-        projected = view_options(default_view_settings()["metro" if metro else "transit"], metro)
+        target = params["target"]
+        fields = self._fields(target)
         defaults = backend.theme_reset_defaults()
         style = backend.current_style_data()
-        options = backend.transit_options(metro)
-        if not metro:
-            for key, value in transport_sizes(defaults, city=target == "normal").items():
-                projected.setdefault(key, value)
-        fields = self._fields()
-        profile = None if metro else policy_target("preview", target)
-        return {
-            "theme": backend.theme_stem, "enabled": bool(backend.layer_visibility["label"]),
-            "profile": backend.get_poi_profile(profile) if profile else {},
-            "profileDefaults": default_poi_profile(profile) if profile else {},
-            **({"mapSymbolVisibility": backend.map_symbol_visibility()} if backend.split_map_symbols else {}),
-            "fields": {k: backend.field_value(k, FIELDS[k].default, style_data=style) for k in fields},
-            "defaults": {k: backend.theme_default_field_value(k, FIELDS[k].default, style_data=defaults) for k in fields},
+        picker = FontPicker()
+        model = {
+            "theme": backend.theme_stem,
+            "fields": picker.fields({k: backend.field_value(k, FIELDS[k].default, style_data=style) for k in fields}),
+            "defaults": picker.fields({k: backend.theme_default_field_value(k, FIELDS[k].default, style_data=defaults)
+                                       for k in fields}),
             "visibility": backend.poi_visibility_snapshot(),
             "visibilityDefaults": default_poi_visibility(),
-            "optionDefaults": {k: projected[k] for k in _OPTIONS[target]},
-            "optionSchema": option_schema(options),
-            "options": options,
         }
+        if backend.split_map_symbols:
+            profile = policy_target("preview", target)
+            model["profile"] = backend.get_poi_profile(profile)
+            model["profileDefaults"] = default_poi_profile(profile)
+        if target == "normal":
+            if backend.split_map_symbols:
+                model["mapSymbolVisibility"] = backend.map_symbol_visibility()
+            else:
+                model["enabled"] = bool(backend.layer_visibility["label"])
+        else:
+            current = backend.transit_options(False, style=style)
+            options = {k: current[k] for k in _STATION_OPTIONS}
+            projected = {**transport_sizes(defaults), **view_options(default_view_settings()["transit"], False)}
+            model["options"] = options
+            model["optionDefaults"] = {k: projected[k] for k in _STATION_OPTIONS}
+            # WinUI 仅站名字号使用动态表单，其余三项由原生控件直接处理。
+            model["optionSchema"] = option_schema(options if backend.split_map_symbols else {
+                "station_name_size": options["station_name_size"]})
+        return model
 
     def set_text_icons(self, params):
         backend = self.backend
         if params.get("theme") != backend.theme_stem:
             raise ValueError(tr("ui.winui_engine.dispatch.7ddd21b8bf"))
-        target = canonical_profile_target(str(params["target"]))
+        target = params["target"]
+        allowed_fields = self._fields(target)
         visibility = normalize_poi_visibility_snapshot(params["visibility"])
-        if target == "normal" and "enabled" in params and not isinstance(params["enabled"], bool):
+        if "enabled" in params and (
+            target != "normal" or backend.split_map_symbols or not isinstance(params["enabled"], bool)
+        ):
             raise ValueError(tr("ui.winui_engine.dispatch.96b57316e5"))
         fields = params["fields"]
-        if not isinstance(fields, dict) or not fields.keys() <= set(self._fields()):
+        if not isinstance(fields, dict) or not fields.keys() <= set(allowed_fields):
             raise ValueError(tr("ui.winui_engine.dispatch.c9a482b2c3"))
         for key, value in fields.items():
             if not _valid_field(key, value, backend.split_map_symbols):
                 raise ValueError(tr("ui.winui_engine.dispatch.f7297a7ae6", p0=FIELDS[key].label))
         options = params.get("options", {})
-        if not isinstance(options, dict) or not options.keys() <= set(_OPTIONS[target]):
+        if not isinstance(options, dict) or not options.keys() <= set(_STATION_OPTIONS if target == "transit" else ()):
             raise ValueError(tr("ui.winui_engine.dispatch.dd98f132f7"))
-        metro = target == "metro"
-        current = backend.transit_options(metro)
-        checked = {k: validate_option(current, k, v) for k, v in options.items()}
+        if options:
+            current = backend.transit_options(False)
+            for key, value in options.items():
+                validate_option(current, key, value)
         symbols = params.get("mapSymbolVisibility", {})
         if not isinstance(symbols, dict) or any(
             target != "normal" or not backend.split_map_symbols
             or k not in backend.map_symbol_visibility() or type(v) is not bool for k, v in symbols.items()
         ):
             raise ValueError("Invalid map symbol visibility")
-        profile = policy_target("preview", target) if not metro and "profile" in params else None
-        if profile:
+        if "profile" in params:
+            if not backend.split_map_symbols:
+                raise ValueError("Unexpected text/icon profile")
+            profile = policy_target("preview", target)
             checked_profile = validate_poi_profile(params["profile"], profile)
 
         # 整份草稿通过校验后再写主题和视图。
@@ -389,15 +391,13 @@ class Visibility:
         for key, value in fields.items():
             if backend.is_view_field(key):
                 backend.apply_view_field(key, value)
-        if profile:
+        if "profile" in params:
             backend.set_poi_profile(profile, checked_profile)
         backend.commit_poi_visibility(visibility)
-        if target == "normal" and "enabled" in params:
+        if "enabled" in params:
             backend.set_layer_visibility("label", params["enabled"])
         if symbols:
             backend.set_map_symbol_visibility(symbols)
-        if target != "normal":
-            current = backend.transit_options(metro)
-            current.update(checked)
-            backend.update_transit_options(metro, current)
+        if options:
+            backend.update_transit_options(False, options)
         return {"applied": True}
