@@ -209,7 +209,7 @@ import AppKit
                 self.setPreviewStatus("正在渲染预览…", working: true)
                 let result = try await self.owner.engine.request("renderThemePreview", ["data": self.data,
                     "documentEpoch": self.draft["documentEpoch"] ?? -1, "requestId": requestID,
-                    "scene": object(self.draft["scenes"])[self.selectedSection] ?? self.selectedSection, "size": 640])
+                    "scene": object(self.draft["scenes"])[self.selectedSection] ?? self.selectedSection])
                 guard !Task.isCancelled, self.documentCurrent, self.previewID == requestID else { return }
                 if result["started"] as? Bool != true {
                     self.setPreviewStatus(NativePresentation.errorMessage(AppFailure(payload: result).localizedDescription), failed: true)

@@ -1,6 +1,5 @@
 using System.Globalization;
 using Newtonsoft.Json;
-using Newtonsoft.Json.Linq;
 
 namespace CSLModernMap.Traffic
 {
@@ -15,9 +14,9 @@ namespace CSLModernMap.Traffic
             Culture = CultureInfo.InvariantCulture
         };
 
-        public static JObject ToObject(TrafficSnapshotExport snapshot)
+        public static string Serialize(object obj)
         {
-            return JObject.FromObject(snapshot, JsonSerializer.Create(Settings));
+            return JsonConvert.SerializeObject(obj, Settings);
         }
     }
 }

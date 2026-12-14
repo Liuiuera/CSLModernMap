@@ -139,12 +139,10 @@ def build_rmg_param(snapshot: ExportSnapshot, line, *, indexes=None) -> dict:
     }
 
 
-def export_rmg(snapshot: ExportSnapshot, request: ExternalExportRequest, *, check_cancel=None) -> ExternalExportResult:
-    directory = unique_directory(request.output_root, snapshot.city_name + "-RailMapGen")
-    files: list[Path] = []
+def prepare_rmg(snapshot: ExportSnapshot, request: ExternalExportRequest, *, check_cancel=None):
+    """预检和写入共用线路拓扑、文件名和跳过原因。"""
     warnings: list[str] = []
-    records: list[dict] = []
-    skipped = 0
+    projects = []
     allowed = set(request.line_ids) if request.line_ids is not None else None
     indexes = _indexes(snapshot)
     _, lines_by_id = indexes
@@ -157,16 +155,29 @@ def export_rmg(snapshot: ExportSnapshot, request: ExternalExportRequest, *, chec
         try:
             param = build_rmg_param(snapshot, line, indexes=indexes)
         except ValueError as exc:
-            skipped += 1
             warnings.append(f"{line.name or line.id}: {exc}")
             continue
         filename = f"{safe_name(line.name or str(line.id))}-{line.id}.rmg.json"
-        path = directory / filename
+        projects.append(({"line_id": line.id, "name": line.name, "file": filename}, param))
+    return projects, warnings
+
+
+def export_rmg(snapshot: ExportSnapshot, request: ExternalExportRequest, *, check_cancel=None,
+               prepared=None) -> ExternalExportResult:
+    projects, warnings = prepared if prepared is not None else prepare_rmg(snapshot, request, check_cancel=check_cancel)
+    directory = unique_directory(request.output_root, snapshot.city_name + "-RailMapGen")
+    files: list[Path] = []
+    records: list[dict] = []
+    skipped = len(warnings)
+    for record, param in projects:
+        if check_cancel and check_cancel():
+            raise CancelledError()
+        path = directory / record["file"]
         path.write_text(json.dumps(param, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
         files.append(path)
-        records.append({"line_id": line.id, "name": line.name, "file": filename})
+        records.append(record)
     if not records:
-        warnings.append("没有可导出的轨道线路；查看 manifest.json 中的逐线原因")
+        warnings = [*warnings, "没有可导出的轨道线路；查看 manifest.json 中的逐线原因"]
     manifest = {
         "schema_version": "cmm-external-v1", "generator": "CSLModernMap",
         "generator_version": __version__, "source_game": snapshot.source_game,

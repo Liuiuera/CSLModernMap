@@ -1,6 +1,7 @@
 """Exercise exported pixels and the GUI -> worker settings boundary."""
 from copy import deepcopy
 from types import SimpleNamespace
+from unittest.mock import Mock, patch
 
 import numpy as np
 import pytest
@@ -55,7 +56,7 @@ def test_png_contains_each_enabled_name_and_respects_switches(backend, tmp_path,
     backend.source_file = "named.cmm"
     backend.size, backend.aa = size, aa
     backend.layer_visibility = {"poi": True, "label": True}
-    backend.road_names = backend.district_names = backend.zone_names = backend.poi_names = True
+    backend.road_names = backend.district_names = True
     colors = {"road": "#ef0102", "district": "#03ee04"}
     style = backend.current_style_data()
     for kind, color in colors.items():
@@ -120,13 +121,55 @@ def test_png_contains_each_enabled_name_and_respects_switches(backend, tmp_path,
     assert np.array_equal(render(disabled), render(poi_only))
 
 
+def test_label_master_switch_is_applied_when_capturing_poi_visibility(backend):
+    backend.layer_visibility = {"poi": True, "label": False}
+    backend.split_map_symbols = True
+    backend.set_map_symbol_visibility({"poi": True, "poi_text": True})
+    visibility = _all_poi_visible()
+    hidden = backend.capture_png_export_job("map", poi_visibility_snapshot=visibility)
+    backend.layer_visibility["label"] = True
+    shown = backend.capture_png_export_job("map", poi_visibility_snapshot=visibility)
+    assert "label" not in hidden["layers"] and "label" in shown["layers"]
+    assert not any(hidden["ui"]["poi_visibility_snapshot"]["icons"].values())
+    assert shown["ui"]["poi_visibility_snapshot"] == visibility == _all_poi_visible()
+    assert "park_names" not in shown["ui"]
+
+
+def test_interchange_names_and_label_layer_are_independent(backend, monkeypatch):
+    from csmodernmap import interchanges
+    from csmodernmap.gui_render_worker import run_interchanges_task
+
+    backend.source_file = "named.cmm"
+    backend.session = DocumentSession(named_document("cs1"))
+    backend.district_names = True
+    backend.set_poi_visibility_snapshot(_all_poi_visible())
+    original = backend.poi_visibility_snapshot()
+    monkeypatch.setattr(backend, "_submit_image_file_job", lambda job, target, callbacks: job)
+    monkeypatch.setattr(interchanges, "detect_interchanges", lambda *args, **kwargs: [
+        {"region": (-8640, -8640, 8640, 8640)}])
+
+    def render(names, layers):
+        request = {"tile_size": 512, "poi_names": names, "layers": layers}
+        job = backend.render_interchanges(None, request=request, target="interchanges.png")
+        visibility = job["ui"]["poi_visibility_snapshot"]
+        assert visibility["icons"] == original["icons"]
+        assert visibility["names"] == (original["names"] if names else dict.fromkeys(original["names"], False))
+        return run_interchanges_task(job, session=backend.session, progress=None,
+                                     check_cancel=lambda: None)["image"].tobytes()
+
+    icons = render(False, ["road", "poi"])
+    assert icons != render(True, ["road", "poi"])
+    assert icons != render(False, ["road", "poi", "label"])
+    assert icons != render(False, ["road"])
+    assert backend.poi_visibility_snapshot() == original
+
+
 def test_export_snapshot_is_independent_of_later_live_settings(backend, monkeypatch):
     backend.source_file = "before.cmm"
     backend.size, backend.aa, backend.rotation = 2048, True, 90
     backend.layer_visibility = {"label": True, "poi": True, "road": True}
-    backend.road_names = backend.poi_names = True
+    backend.road_names = True
     backend.poi_hidden_categories = {"school"}
-    backend.merge_enabled, backend.merge_distance = False, 321
     backend.apply_style_override("terrain.mode", "shade")
     backend.apply_style_override("terrain.shade", 72)
     backend.apply_style_override("terrain.sun", 128)
@@ -145,7 +188,8 @@ def test_export_snapshot_is_independent_of_later_live_settings(backend, monkeypa
                             layer_snapshot=backend.layer_visibility)
     request = ExportRequest.from_dict(request.to_dict())
     backend.source_file = "after.cmm"
-    backend.road_names = backend.poi_names = False
+    backend.road_names = False
+    backend.set_poi_profile("normal_png", {**profile, "merge_enabled": False})
     backend.layer_visibility.clear()
     backend.rotation = 0
     backend.apply_style_override("terrain.shade", 0)
@@ -156,9 +200,16 @@ def test_export_snapshot_is_independent_of_later_live_settings(backend, monkeypa
     assert job["file"] == "before.cmm"
     assert tuple(job["region"]) == region.bounds
     assert job["aa"] and job["ui"]["rotation"] == 90
-    assert job["size"] == 2048 and job["sel_size"] == 2048
-    assert job["ui"]["road_names"] and job["ui"]["poi_names"]
+    assert job["size"] == 2048 and "sel_size" not in job
+    assert job["ui"]["road_names"]
+    assert job["ui"].keys().isdisjoint({
+        "text_enabled", "poi_names", "transport_names", "poi_player_names", "poi_important_names",
+        "poi_building", "poi_transit", "poi_density", "merge_enabled", "merge_distance", "merge_overrides",
+        "same_facility_merge", "facility_hierarchy_enabled", "building_merge_enabled", "transit_merge_enabled",
+        "facility_child_min_zoom", "block_gap_m", "hub_core_m",
+    })
     assert job["ui"]["poi_profile"]["target"] == "normal_png"
+    assert job["ui"]["poi_profile"]["merge_enabled"] is True
     assert job["ui"]["poi_profile"]["groups"]["transit"]["distance_m"] == 222.0
     assert job["ui"]["poi_visibility_snapshot"] == visibility
     renderer = _build_normal_renderer(job["ui"], job["style"], job["layers"],
@@ -173,6 +224,67 @@ def test_export_snapshot_is_independent_of_later_live_settings(backend, monkeypa
     assert renderer.style.get("poi_icons.png_export") is None
     assert renderer.style.get("poi_icons.building.show_name") is True
     assert "detail_mode" not in backend._build_job(512)
+
+
+def test_base_label_rules_and_local_collectors():
+    from csmodernmap.cmm.model import RenderJob
+    from csmodernmap import labeling
+
+    assert labeling.RenderJob is RenderJob
+    rules = labeling.load_rule_table()
+    assert rules.views == ("normal", "transit")
+    assert not rules.evaluate("ROAD_NAME", detail_level=1, policy_source="auto").allowed
+    assert rules.evaluate("ROAD_NAME", detail_level=1, policy_source="manual").allowed
+    for source in ("auto", "manual"):
+        assert rules.evaluate("DISTRICT_NAME", detail_level=2, policy_source=source).allowed
+        assert not rules.evaluate("PARK_NAME", policy_source=source).allowed
+        for kind in ("ROAD_NAME", "DISTRICT_NAME"):
+            assert not rules.evaluate(kind, view="transit", policy_source=source).allowed
+
+    collect = Mock(return_value=[])
+    pipeline = labeling.LabelPipeline(collectors={"ROAD_NAME": collect})
+    data = MapData()
+    assert pipeline.collect(data, {"use_game_names": True}) == []
+    collect.assert_called_once_with(data, {"use_game_names": True})
+    assert labeling.LabelPipeline().collectors["ROAD_NAME"] is labeling.collect_road_names
+
+
+@pytest.mark.parametrize("kind", ["metro", "svg", "web_tile"])
+def test_unsupported_render_job_modes(kind):
+    from csmodernmap.layers.registry import default_layer_keys
+    from csmodernmap.render_jobs import RenderJob, build_render_job
+    from csmodernmap.services.poi import POIJobParams
+
+    assert RenderJob.from_dict({"kind": kind}).validate() == (f"unknown render job kind: {kind}",)
+    with pytest.raises(ValueError, match="unknown layer mode"):
+        default_layer_keys(kind)
+    with pytest.raises(ValueError, match="unknown render job kind"):
+        build_render_job(kind)
+    with pytest.raises(ValueError, match="unsupported POI scope"):
+        POIJobParams(scope=kind)
+
+
+def test_transit_renderers_build_only_their_own_phase(backend):
+    from csmodernmap import gui_render_worker as worker
+
+    ui = dict(backend._capture_ui_state(), elementScale=1.25)
+    with patch.object(worker, "build_render_job", wraps=worker.build_render_job) as build:
+        base = worker._build_normal_renderer(
+            ui, backend.theme_stem, ["road"], (512, 1024), "transit").render_job
+        overlay = worker._build_transit_renderer(
+            ui, backend.theme_stem, ["Metro"], (512, 1024)).render_job
+    assert build.call_count == 2
+    assert base.layers == ("road",)
+    assert overlay.layers == ("transit", "poi")
+    assert base.derive_params["phase"] == "base"
+    assert not base.derive_params.get("transparent")
+    assert overlay.derive_params["phase"] == "overlay"
+    assert overlay.derive_params["transparent"] is True
+    for job in (base, overlay):
+        assert job.kind == "transit"
+        assert job.detail_mode == "detailed"
+        assert job.canvas == {"width": 512, "height": 1024, "zoom": .25}
+        assert job.derive_params["elementScale"] == 1.25
 
 
 def test_transit_view_options_reach_the_png_consumers(backend):

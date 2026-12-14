@@ -118,15 +118,45 @@ class EngineTests(unittest.TestCase):
                 self.assertEqual(len(document.nodes), 2)
                 self.assertEqual(document.networks[0].display_name, "测试路")
 
-    def test_missing_road_level_reports_error(self):
+    def test_legacy_lane_width_and_node_modes_reach_road_scene(self):
+        from csmodernmap.cmm.session import DocumentSession
+
+        # No segment width or geometry. The loader must use the lanes and endpoints.
+        xml = """<CSLExportXML version="4.1">
+          <City>Legacy roads</City>
+          <Nodes>
+            <Node id="1" og="true"><Pos x="-100" y="0" z="0"/></Node>
+            <Node id="2" {mode}><Pos x="100" y="0" z="0"/></Node>
+          </Nodes>
+          <SegmentTypes><ST name="Road" highway="true"><Lanes>
+            <Lane type="Vehicle" vType="Car" dir="Forward" pos="-2" width="4"/>
+            <Lane type="Vehicle" vType="Car" dir="Forward" pos="2" width="4"/>
+          </Lanes></ST></SegmentTypes>
+          <Segments><Seg id="10" sn="1" en="2" icls="Road"/></Segments>
+        </CSLExportXML>"""
+        for mode, expected in [('og="true"', 'ground'), ('og="false"', 'elevated'), ('ug="true"', 'tunnel')]:
+            with self.subTest(mode=expected):
+                path = self.work / "roads.mmap.gz"
+                path.write_bytes(gzip.compress(xml.format(mode=mode).encode()))
+                session = DocumentSession(load_document(path))
+                road, = session.road_scene().roads
+                self.assertEqual((road.id, road.start_node_id, road.end_node_id), (10, 1, 2))
+                self.assertEqual((road.level.value, road.mode), ("highway", expected))
+                self.assertEqual((road.width, road.length), (8.0, 200.0))
+                lanes = road.segment.lane_summary
+                self.assertEqual((lanes.car_lane_count, lanes.direction), (2, 1))
+
+    def test_missing_road_level_preserves_network(self):
         raw = json.loads(self.source.read_text(encoding="utf-8"))
         del raw["networks"][0]["level"]
         path = self.work / "missing-level.cmm"
         path.write_text(json.dumps(raw), encoding="utf-8")
         document = load_document(path)
-        self.assertNotIn(raw["networks"][0]["id"], {road.id for road in document.networks})
-        self.assertTrue(any(issue.code == "READ_RECORD_SKIPPED" and "no valid road level" in issue.message
-                            for issue in document.issues))
+        road = document.network(raw["networks"][0]["id"])
+        self.assertIsNotNone(road)
+        self.assertIsNone(road.level)
+        self.assertEqual((road.start_id, road.end_id), (1, 2))
+        self.assertFalse(any(issue.code == "READ_RECORD_SKIPPED" for issue in document.issues))
 
     def test_dangling_node_is_diagnosed(self):
         raw = json.loads(self.source.read_text(encoding="utf-8"))
@@ -171,7 +201,7 @@ class EngineTests(unittest.TestCase):
 
     def test_engine_protocol_handshake_error_and_close(self):
         requests = [
-            {"id":1,"method":"hello","params":{"protocolVersion":1}},
+            {"id":1,"method":"hello","params":{"protocolVersion":1.1}},
             {"id":2,"method":"getSnapshot","params":{}},
             {"id":3,"method":"hello","params":{"protocolVersion":999}},
             {"id":5,"method":"startPreview","params":{}},
@@ -184,7 +214,7 @@ class EngineTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         frames = [json.loads(line) for line in result.stdout.splitlines() if line.strip()]
         replies = {f["id"]: f for f in frames if "id" in f}
-        self.assertEqual(replies[1]["result"]["protocolVersion"], 1)
+        self.assertEqual(replies[1]["result"]["protocolVersion"], 1.1)
         self.assertRegex(replies[5]["result"]["viewerUrl"], r"^http://127\.0\.0\.1:")
         self.assertFalse(replies[2]["result"]["hasDocument"])
         self.assertEqual(replies[3]["error"]["code"], "ValueError")

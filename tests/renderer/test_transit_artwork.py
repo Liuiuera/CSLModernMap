@@ -56,9 +56,10 @@ def test_final_transit_geometry_symbols_names_and_badges_are_independent_objects
     assert any(item['kind'] == 'polyline' for item in objects)
     assert any(item['id'].startswith('station:') and ':name:' not in item['id'] for item in objects)
     names = [item for item in objects if ':name:' in item['id']]
-    assert names and all(item['textRun']['fontId'] for item in names)
-    assert all(item['textRun']['rasterScale'] == 4 for item in names)
-    assert any(item['id'].startswith('line-label:') for item in objects)
+    badges = [item for item in objects if item['id'].startswith('line-label:')]
+    assert names and badges
+    assert all(item['title'] for item in names + badges)
+    assert all(set(item) == {'id', 'kind', 'resource', 'bbox', 'title'} for item in names + badges)
     digest = snapshot.digest
     image = render_artwork(snapshot)
     assert image.size == (1024, 1024)

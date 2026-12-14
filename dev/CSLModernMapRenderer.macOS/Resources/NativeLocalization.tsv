@@ -5,7 +5,6 @@
 图标 (%)	Symbole (%)	Icons (%)	Iconos (%)	Icônes (%)	Icone (%)	アイコン (%)	아이콘 (%)	Ikony (%)	Ícones (%)	Значки (%)	圖示 (%)
 调整中档，远、近两档自动计算。100% 使用主题或视图设定的大小。	Die mittlere Stufe ist einstellbar. Fern und nah werden automatisch berechnet. 100 % entspricht der Größe des Designs oder der Ansicht.	Adjust the middle range. Far and near are calculated automatically. 100% uses the theme or view size.	Ajusta la distancia media. Las distancias lejana y cercana se calculan automáticamente. El 100 % usa el tamaño del tema o de la vista.	Réglez la distance moyenne. Les valeurs de loin et de près sont calculées automatiquement. À 100 %, la taille suit le thème ou la vue.	Regola la distanza media. Le dimensioni da lontano e da vicino sono calcolate automaticamente. Il 100% usa le dimensioni del tema o della vista.	中距離の値を調整すると、遠距離と近距離の値が自動で決まります。100% はテーマまたはビューの設定値です。	중간 거리의 값을 조절하면 원거리와 근거리 값이 자동으로 계산됩니다. 100%는 테마 또는 보기에서 지정한 크기입니다.	Ustaw wartości dla średniej odległości. Pozostałe są obliczane automatycznie. 100% odpowiada rozmiarowi z motywu lub widoku.	Ajuste a distância média. Os valores de longe e de perto são calculados automaticamente. 100% usa o tamanho do tema ou da vista.	Настройте среднюю дистанцию. Размеры для дальней и ближней дистанций рассчитываются автоматически. 100% соответствует размеру темы или вида.	調整中距，遠、近兩檔會自動計算。100% 使用主題或檢視設定的大小。
 站点随线宽缩放。远档上限为字号 10 px、站点直径 6 px、图标 12 px。	Stationen skalieren mit der Linienbreite. In der Fernansicht gelten maximal 10 px für Text, 6 px für den Stationsdurchmesser und 12 px für Symbole.	Stations scale with line width. Far limits are 10 px for text, 6 px for station diameter and 12 px for icons.	Las estaciones se ajustan al ancho de línea. En la vista lejana, el texto se limita a 10 px, el diámetro de estación a 6 px y los iconos a 12 px.	Les stations suivent la largeur des lignes. De loin, le texte est limité à 10 px, le diamètre des stations à 6 px et les icônes à 12 px.	Le stazioni seguono lo spessore delle linee. Da lontano il limite è 10 px per il testo, 6 px per il diametro delle stazioni e 12 px per le icone.	駅の大きさは線幅に連動します。遠距離の上限は文字 10 px、駅の直径 6 px、アイコン 12 px です。	역 크기는 선 너비에 따라 달라집니다. 원거리에서는 글자 10 px, 역 지름 6 px, 아이콘 12 px가 상한입니다.	Stacje skalują się z szerokością linii. Z daleka tekst ma do 10 px, średnica stacji do 6 px, a ikony do 12 px.	As estações acompanham a largura das linhas. De longe, os limites são 10 px para texto, 6 px para o diâmetro das estações e 12 px para ícones.	Размер станций зависит от толщины линий. Вдали текст ограничен 10 px, диаметр станций — 6 px, значки — 12 px.	站點隨線寬縮放。遠距上限為字級 10 px、站點直徑 6 px、圖示 12 px。
-PNG 显示内部建筑	Show Internal Buildings in PNG
 RMG 导出详情	RMG-Exportdetails	RMG export details	Detalles de exportación RMG	Détails d’export RMG	Dettagli esportazione RMG	RMGエクスポート詳細	RMG 내보내기 상세 정보	Szczegóły eksportu RMG	Detalhes de exportação RMG	Сведения об экспорте RMG	RMG 匯出詳細資訊
 · 固定	 · Fixed
 · 缩放	 · Scaled
@@ -265,7 +264,6 @@ RMG 导出详情	RMG-Exportdetails	RMG export details	Detalles de exportación R
 恢复筛选参数默认值	Gefilterte Felder zurücksetzen	Reset Filtered Fields	Restablecer campos filtrados	Réinitialiser les champs filtrés	Ripristina campi filtrati	絞り込み項目をリセット	필터링된 항목 초기화	Zresetuj filtrowane pola	Redefinir campos filtrados	Сбросить отфильтрованные поля	恢復篩選參數預設值
 打开图层设置	Ebeneneinstellungen öffnen	Open Layer Settings	Abrir ajustes de capas	Ouvrir les paramètres des couches	Apri impostazioni livelli	レイヤー設定を開く	레이어 설정 열기	Otwórz ustawienia warstw	Abrir configurações de camadas	Открыть настройки слоёв	開啟圖層設定
 打开城市	Open City
-打开性能日志目录	Open Performance Log Folder
 打开日志目录	Open Log Folder
 打开项目	Open Project
 批量操作只影响筛选结果。交通类型开关在设置页中独立保留。	Stapelaktionen betreffen nur Filterergebnisse. Verkehrstyp-Schalter bleiben separat in den Einstellungen erhalten.	Bulk actions affect filtered results only. Transport type switches are preserved separately in settings.	Las acciones masivas afectan solo a los resultados filtrados. Los tipos de transporte se conservan por separado en ajustes.	Les actions groupées ne concernent que les résultats filtrés. Les types de transport sont conservés séparément dans les paramètres.	Le operazioni in blocco interessano solo i risultati filtrati. I tipi di trasporto restano separati nelle impostazioni.	一括操作は絞り込み結果のみに作用します。交通手段の設定は設定ページで独立して保持されます。	일괄 작업은 필터 결과에만 적용됩니다. 교통 유형 설정은 별도로 유지됩니다.	Operacje zbiorcze dotyczą tylko wyników filtrowania. Przełączniki rodzajów transportu są zachowywane osobno.	Ações em lote afetam apenas resultados filtrados. Os tipos de transporte são mantidos separadamente nas configurações.	Массовые операции действуют только на результаты фильтрации. Виды транспорта сохраняются отдельно в настройках.	批次操作僅影響篩選結果。運輸類型開關在設定頁中獨立保留。
@@ -302,7 +300,6 @@ RMG 导出详情	RMG-Exportdetails	RMG export details	Detalles de exportación R
 文字	Text
 文字与图标	Text & Icons
 文字与图标设置	Text & Icon Settings
-文字标注	Text Labels
 文字设置	Texteinstellungen	Text settings	Ajustes de texto	Paramètres du texte	Impostazioni testo	テキスト設定	텍스트 설정	Ustawienia tekstu	Configurações de texto	Настройки текста	文字設定
 文字设置…	Texteinstellungen…	Text settings…	Ajustes de texto…	Paramètres du texte…	Impostazioni testo…	テキスト設定…	텍스트 설정…	Ustawienia tekstu…	Configurações de texto…	Настройки текста…	文字設定…
 新建个人主题	New Personal Theme
@@ -419,7 +416,7 @@ RMG 导出详情	RMG-Exportdetails	RMG export details	Detalles de exportación R
 站名字号（参考像素）	Stationsnamengröße (Referenzpx)	Station Name Size (Reference px)	Tamaño de nombre de estación (px de referencia)	Taille du nom de station (px de référence)	Dimensione nome stazione (px di riferimento)	駅名文字サイズ（参照px）	역 이름 크기(기준 px)	Rozmiar nazwy stacji (px odniesienia)	Tamanho do nome da estação (px de referência)	Размер названия станции (эталонные px)	站名字級（參考像素）
 站名显示	Station Names
 站名显示范围	Station Name Scope
-站名标注	Station Labels
+站名标注	Stationsbeschriftungen	Station Labels	Etiquetas de estaciones	Libellés des stations	Visualizzazione dei nomi delle fermate	駅名の表示	역 이름 표시	Etykiety stacji	Rótulos das estações	Подписи станций	站名顯示
 站点	Stations
 站点与名称	Stations & Names
 站点合并	Station Merging
@@ -586,7 +583,6 @@ RMG 导出详情	RMG-Exportdetails	RMG export details	Detalles de exportación R
 预览载入失败：	Preview image failed to load: 
 高度（px）	Height (px)
 高架	Elevated
-高级外观	Erweiterte Darstellung	Advanced Appearance	Apariencia avanzada	Aspect avancé	Aspetto avanzato	高度な外観設定	고급 모양 설정	Zaawansowany wygląd	Aparência avançada	Расширенный вид	進階外觀
 高级设置	Advanced Settings
 高速公路	Highways
 高阶设置	Erweiterte Einstellungen	Advanced Settings	Ajustes avanzados	Paramètres avancés	Impostazioni avanzate	詳細設定	고급 설정	Ustawienia zaawansowane	Configurações avançadas	Расширенные настройки	進階設定

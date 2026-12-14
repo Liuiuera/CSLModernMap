@@ -77,8 +77,6 @@ public sealed partial class MainWindow
         AddButton(GetGroup(UiLanguage.Text("MainWindow_TransitRibbon_BuildTransitRibbonAsync_1AB216CC0D")), UiLanguage.Text("MainWindow_TransitRibbon_BuildTransitRibbonAsync_CF2382056B"), ShowTransitStationSettingsAsync, "view.transit.station_settings");
         Add(UiLanguage.Text("MainWindow_TransitRibbon_BuildTransitRibbonAsync_1AB216CC0D"), UiLanguage.Text("MainWindow_TransitRibbon_BuildTransitRibbonAsync_ED178EDA0E"), "merge_enabled");
         AddButton(GetGroup(UiLanguage.Text("MainWindow_TransitRibbon_BuildTransitRibbonAsync_1AB216CC0D")), UiLanguage.Text("MainWindow_TransitRibbon_BuildTransitRibbonAsync_26A0369483"), ShowTransitLinesAsync, "view.transit.lines");
-        AddButton(GetGroup(UiLanguage.Text("MainWindow_TransitRibbon_BuildTransitRibbonAsync_C8FFBDF157")), UiLanguage.Text("MainWindow_TransitRibbon_BuildTransitRibbonAsync_8FB38E6289"), ShowTransitLineSettingsAsync, "view.transit.line_color");
-        GetGroup(UiLanguage.Text("MainWindow_TransitRibbon_BuildTransitRibbonAsync_C8FFBDF157")).IsGroupVisible = false;
         AddButton(GetGroup(UiLanguage.Text("MainWindow_TransitRibbon_BuildTransitRibbonAsync_ED31FBB483")), UiLanguage.Text("MainWindow_TransitRibbon_BuildTransitRibbonAsync_6EDFD8773A"), CompilePreviewAsync, "map.refresh_preview");
         AddLineLabelToggle(GetGroup(UiLanguage.Text("MainWindow_TransitRibbon_BuildTransitRibbonAsync_1AB216CC0D")), "transit");
         AddButton(GetGroup(UiLanguage.Text("MainWindow_TransitRibbon_BuildTransitRibbonAsync_ED31FBB483")),
@@ -271,13 +269,6 @@ public sealed partial class MainWindow
             return;
         }
         ShowPublicTransitSettings(schema);
-    }
-
-    private async Task ShowTransitLineSettingsAsync()
-    {
-        _publicTransitSettingsPage = "lines";
-        await ShowTransitSettingsAsync();
-        _selectPublicTransitPage?.Invoke("lines");
     }
 
     private void AddTransitTypes(StackPanel section, bool metro, Func<bool> current)

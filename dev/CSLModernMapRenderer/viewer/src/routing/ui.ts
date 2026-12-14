@@ -1,4 +1,4 @@
-import maplibregl from 'maplibre-gl';
+import * as maplibregl from 'maplibre-gl';
 import type {GeoJSONSource, Map as MapLibreMap, MapMouseEvent} from 'maplibre-gl';
 import {i18n} from '../i18n';
 import {distanceLabel, durationLabel, navElement, renderTransitItinerary, text, transitChoice} from './route-details';
@@ -138,7 +138,6 @@ export class NavigationControl {
 
   constructor(private readonly map: MapLibreMap,
     private readonly selectionActive: () => boolean,
-    private readonly planningStarted: () => void,
     private readonly placeAt: (point: {x: number; y: number}) => Endpoint['place'],
     private readonly roadStyle: NavigationRoadStyle, private readonly preview3d: Preview3D) {
     this.root.hidden = true;
@@ -146,7 +145,7 @@ export class NavigationControl {
       if (this.simulation.active) { this.simulation.stop(); return; }
       if (!this.panel.hidden) { this.hidePanel(); return; }
       this.panel.hidden = false; this.popup?.remove();
-      this.panelOpened(); this.onNavigationOpened(); this.planningStarted(); this.activateMissingEndpoint();
+      this.panelOpened(); this.onNavigationOpened(); this.activateMissingEndpoint();
       void this.withClient(client => client.initialize());
       this.syncRouteOptions();
     });
@@ -488,15 +487,9 @@ export class NavigationControl {
     if (this.picking && (!this.placeResults.hidden || document.activeElement === this.placeInputs[this.picking]) && !this.composing) this.searchPlaces(this.picking);
   }
 
-  setScene(loader: ((signal: AbortSignal) => Promise<NavigationPackage>) | null, routeOmitted = false, incomplete = false): void {
+  setScene(loader: ((signal: AbortSignal) => Promise<NavigationPackage>) | null, incomplete = false): void {
     this.loader = loader; this.root.hidden = loader === null;
     this.incompleteNotice.hidden = !incomplete;
-    if (routeOmitted) {
-      this.panel.hidden = false;
-      this.root.querySelector('button')?.setAttribute('aria-expanded', 'true');
-      if (!incomplete) this.message.textContent = text('outsideRoute');
-      this.planningStarted();
-    }
   }
 
   prewarm(): void {
@@ -513,28 +506,6 @@ export class NavigationControl {
       const client = await this.ensureClient();
       if (current()) await task(client, current);
     } catch (error) { this.fail(error, operation); }
-  }
-
-  restoreRoute(value: Record<string, unknown>): Promise<void> {
-    this.invalidate();
-    return this.withClient(async client => {
-      const {snapshotId, graphRevision, costRevision} = client.data;
-      if (value.snapshotId !== snapshotId || value.graphRevision !== graphRevision || value.costRevision !== costRevision) return;
-      const origin = value.origin as Endpoint, destination = value.destination as Endpoint;
-      if (!origin?.snap || !destination?.snap || !Array.isArray(origin.position) || !Array.isArray(destination.position)) return;
-      this.profile = value.costProfile === 'transit' && client.data.transit ? 'transit'
-        : value.costProfile === 'car-fastest' ? 'car-fastest'
-          : value.costProfile === 'car-balanced' && client.data.costModel?.id === 'car-balanced-v1' ? 'car-balanced' : 'car-shortest';
-      const avoidHighways = value.avoidHighways === true;
-      const preferHighways = !avoidHighways && value.preferHighways === true;
-      this.setDrivingPreferences(this.profile === 'transit' ? {} : {
-        avoidHighways, preferHighways, preferMainRoads: !preferHighways && value.preferMainRoads === true,
-        avoidCongestion: value.avoidCongestion === true,
-      });
-      this.origin = origin; this.destination = destination;
-      this.panel.hidden = false; this.root.querySelector('button')?.setAttribute('aria-expanded', 'true');
-      await this.query(typeof value.candidateId === 'string' ? value.candidateId : undefined);
-    });
   }
 
   clear(): void {
@@ -598,7 +569,6 @@ export class NavigationControl {
     this.routePopup?.remove();
     this.startPicking(endpoint);
     this.updateDetailView();
-    this.planningStarted();
     this.root.querySelector('button')?.setAttribute('aria-expanded', 'true');
     this.cancelButton.hidden = !this.origin && !this.destination;
   }
@@ -734,10 +704,9 @@ export class NavigationControl {
     });
   }
 
-  private async query(selectedCandidateId?: string): Promise<void> {
+  private async query(): Promise<void> {
     if (!this.origin || !this.destination) return;
     if (this.rematching !== undefined) return this.rematchEndpoints();
-    this.planningStarted();
     const origin = this.origin.snap, destination = this.destination.snap;
     this.finishPicking();
     this.resetResults(true); this.cancelButton.hidden = false;
@@ -747,9 +716,8 @@ export class NavigationControl {
       if (profile === 'transit') {
         const candidates = await client.candidates(origin, destination, [...this.excludedModes]);
         if (!current()) return;
-        this.transitRoutes = candidates.map(candidate => client.timedCandidate(candidate, origin, destination));
-        this.selectedCandidateId = candidates.find(candidate => candidate.candidateId === selectedCandidateId)?.candidateId
-          ?? candidates[0]?.candidateId ?? null;
+        this.transitRoutes = candidates;
+        this.selectedCandidateId = candidates[0]?.candidateId ?? null;
       } else {
         const candidates = await client.drivingCandidates(origin, destination, this.drivingPreferences);
         if (!current()) return;
@@ -787,7 +755,7 @@ export class NavigationControl {
     const hasRecommended = this.client?.data.costModel?.id === 'car-balanced-v1';
     const drivingSort = this.drivingSort === 'car-balanced' && !hasRecommended ? 'car-shortest' : this.drivingSort;
     const sortOptions = isTransit
-      ? [['balanced', this.client?.data.transit?.costModel?.id === 'transit-roads-v3' ? 'fastest' : 'transitBalanced'],
+      ? [['balanced', 'fastest'],
         ['less-walking', 'lessWalking'], ['fewer-transfers', 'fewerTransfers']]
       : [...(hasRecommended ? [['car-balanced', 'balanced']] : []), ['car-fastest', 'fastest'], ['car-shortest', 'shortest']];
     this.sortSelect.replaceChildren(...sortOptions.map(([value, key]) => new Option(text(key), value)));

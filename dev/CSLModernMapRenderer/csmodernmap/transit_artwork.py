@@ -71,7 +71,7 @@ def build_transit_artwork(job, document, *, document_epoch, revision,
                        min(x + 520, size[0]), min(y + 520, size[1]))
                 capture.image(f"base:{x}:{y}", base.crop(box), box)
         base.close()
-        return capture.objects, capture.resources, capture.diagnostics
+        return capture.objects, capture.resources
 
     def transport_objects():
         capture = ArtworkCapture()
@@ -80,7 +80,7 @@ def build_transit_artwork(job, document, *, document_epoch, revision,
         context = RenderContext(image, ImageDraw.Draw(image), transform, overlay.style,
             world_x0=bounds[0], world_z0=bounds[1], world_x1=bounds[2], world_z1=bounds[3],
             zoom=transform.zoom, final_zoom=transform.zoom, detail_mode=artwork_job.detail_mode,
-            rotation=artwork_job.derive_params["rotation"], canvas_width=size[0], canvas_height=size[1],
+            rotation=artwork_job.derive_params["rotation"],
             shared={"artwork_capture": capture}, session=session, render_job=artwork_job,
             progress=transport_progress)
         for layer in overlay._layers:
@@ -91,7 +91,7 @@ def build_transit_artwork(job, document, *, document_epoch, revision,
         for owner, args in capture.station_names:
             owner._draw_icon_name(*args)
         image.close()
-        return capture.objects, capture.resources, capture.diagnostics
+        return capture.objects, capture.resources
 
     def component(name, key, draw):
         if not draft:
@@ -120,9 +120,9 @@ def build_transit_artwork(job, document, *, document_epoch, revision,
         ordinary = opts.get('ordinary_pois', 'hidden')
         if ordinary == 'hidden':
             base_style.pop('transports', None)
-            # 建筑与 POI 占地仍从映射图标取色，保留其图集与明暗设置。
+            # 建筑与 POI 占地仍从映射图标取色，保留其明暗设置。
             icons = base_style.get('poi_icons', {})
-            base_style['poi_icons'] = {key: icons.get(key) for key in ('appearance', 'sprite')}
+            base_style['poi_icons'] = {'appearance': icons.get('appearance')}
             ui = {key: ui[key] for key in ('accurate_intersections', 'terrain', 'district_ids', 'park_ids') if key in ui}
         base_key = {**common, 'ui': ui, 'mapping': mapping,
                     'style': base_style, 'layers': _transit_base_layers(request['layers'], opts),
@@ -133,16 +133,14 @@ def build_transit_artwork(job, document, *, document_epoch, revision,
                        'palette': palette(overlay.style.get('canvas.background', 'white'))}
     if draft:
         report(0, 'prepare transit base', 'layout')
-    (base_objects, base_resources, _), base_reused = component('base', base_key, base_tiles)
+    (base_objects, base_resources), base_reused = component('base', base_key, base_tiles)
     base_finished = time.perf_counter()
-    (objects, resources, metrics), overlay_reused = component('symbols', overlay_key, transport_objects)
+    (objects, resources), overlay_reused = component('symbols', overlay_key, transport_objects)
     if draft:
         report(1, 'transit objects ready', 'transport')
     capture = ArtworkCapture()
     capture.objects = [*base_objects, *objects]
     capture.resources = {**base_resources, **resources}
-    capture.diagnostics = {**metrics, 'sizing': sizing_record, 'reusedBase': base_reused,
-                           'reusedLayout': overlay_reused}
     layout_finished = time.perf_counter()
     if "watermark" in request["layers"]:
         watermark = Image.new("RGBA", size)
@@ -159,7 +157,7 @@ def build_transit_artwork(job, document, *, document_epoch, revision,
     snapshot = ArtworkSnapshot.create(artwork_job, document_epoch=document_epoch, revision=revision,
         objects=capture.objects, resources=capture.resources.values(), style_id=style_id)
     if diagnostics is not None:
-        diagnostics.update(capture.diagnostics)
+        diagnostics.update(sizing=sizing_record, reusedBase=base_reused, reusedLayout=overlay_reused)
         diagnostics['timings'] = {'prepare': prepared-started, 'base': base_finished-prepared,
             'layout': layout_finished-base_finished, 'freeze': time.perf_counter()-layout_finished,
             'total': time.perf_counter()-started}

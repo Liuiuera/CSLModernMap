@@ -86,18 +86,15 @@ import AppKit
         }
         _ = try await owner.engine.request("restoreCityArtworkPreview", args)
         let stayedInDraft = try await owner.viewer.view.evaluateJavaScript("""
-            (() => {
-                const state = window.cslPreview.artworkState();
-                return state.active && state.artwork?.revision === \(visibleRevision)
-                    && document.body.classList.contains('artwork-active');
-            })()
+            document.body.classList.contains('artwork-active') && !!document.querySelector('.artwork-view:not([hidden])')
             """) as? Bool ?? false
+        let keptDraft = stayedInDraft && draft.presented == visibleRevision
         _ = try await owner.viewer.view.evaluateJavaScript("""
             window.__holdDraft = false;
             window.cslPreview.dispatch = window.__draftProgressDispatch;
             window.__showDraft?.(); delete window.__showDraft; null
             """)
-        try requireLayout(stayedInDraft, "refreshing the scene retains the previous visible draft")
+        try requireLayout(keptDraft, "refreshing the scene retains the previous visible draft")
         try await waitForDraft("Refreshed draft did not replace the visible canvas") {
             draft.presented > visibleRevision && !draft.refreshing && owner.statusSpinner.isHidden
         }
@@ -167,17 +164,15 @@ import AppKit
             try await Task.sleep(nanoseconds: 50_000_000)
         }
         let previousTransitVisible = try await owner.viewer.view.evaluateJavaScript("""
-            (() => {
-                const state = window.cslPreview.artworkState();
-                return state.active && state.artwork?.revision === \(transitRevision);
-            })()
+            document.body.classList.contains('artwork-active') && !!document.querySelector('.artwork-view:not([hidden])')
             """) as? Bool ?? false
+        let keptTransitDraft = transitDeliveryWaiting && previousTransitVisible && transit.presented == transitRevision
         transit.save()
         _ = try await owner.viewer.view.evaluateJavaScript("""
             window.cslPreview.dispatch = window.__draftProgressDispatch;
             window.__showTransitDraft?.(); delete window.__showTransitDraft; null
             """)
-        try requireLayout(transitDeliveryWaiting && previousTransitVisible, "transit refresh retains the previous drawing until delivery")
+        try requireLayout(keptTransitDraft, "transit refresh retains the previous drawing until delivery")
         try await waitForDraft("Transit refresh did not present the new drawing") {
             transit.presented > transitRevision && !transit.refreshing && owner.statusSpinner.isHidden
         }

@@ -264,17 +264,11 @@ public sealed partial class MainWindow
         return true;
     }
     private ExportWindow? _exportWindow;
-    private async Task ShowExportAsync(string? format = null, string? contextOverride = null, object? regionOverride = null, bool quickPng = false, int? growthStage = null)
+    private async Task ShowExportAsync(string? format = null, string? contextOverride = null, object? regionOverride = null, int? growthStage = null)
     {
         await FlushContextWritesAsync();
         var fromDraft = _cityArtwork && contextOverride is null && format is null or "PNG";
         var context = contextOverride ?? (_context == "map" ? "normal" : _context);
-        if (context == "metro" && format == "RMP")
-        {
-            if (_context != "metro") await EnterMetroAsync();
-            await RunRmpCommandAsync("saveAs");
-            return;
-        }
         var rmp = context == "metro" && format != "RMG";
         if (rmp && (_rmpView?.IsReady != true || RmpBlocked)) return;
         if (_exportWindow is { } existing)
@@ -310,7 +304,7 @@ public sealed partial class MainWindow
                 await RefreshSnapshotAsync();
                 if (_compatibilityPreview) QueueCompatibilityPreview();
             },
-            exportRmp: rmp ? _rmpView!.ExportFileAsync : null, quickPng: quickPng && !fromDraft,
+            exportRmp: rmp ? _rmpView!.ExportFileAsync : null,
             draftState: draftState, setDraftPolicy: async (expectedRevision, changes) =>
             {
                 var operation = StartCityArtworkOperation("update");

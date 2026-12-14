@@ -51,6 +51,7 @@ public sealed partial class MainWindow
         var resetChoices = new MenuFlyoutItem { Text = UiLanguage.Text("Workflow_Reset"), Icon = new SymbolIcon(Symbol.Undo) };
         resetChoices.Click += async (_, _) => await RunAsync(() =>
         {
+            _workflowChoices.Clear();
             UserData.ResetWorkflowChoices(_ribbonLayoutDirectory);
             return Task.CompletedTask;
         });

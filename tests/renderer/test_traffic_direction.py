@@ -14,6 +14,7 @@ ROOT = (Path(__file__).resolve().parents[2] / "dev/CSLModernMapRenderer")
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from csmodernmap.cmm import DocumentSession, MapDocument
 from csmodernmap.preview_scene import (  # noqa: E402
     METERS_PER_DEGREE, _line_geometry, _traffic_features, world_to_geo,
 )
@@ -21,8 +22,31 @@ from csmodernmap.layers.traffic_layer import TrafficLayer
 
 from csmodernmap.traffic import (  # noqa: E402
     DIRECTION_BACKWARD, DIRECTION_BOTH, DIRECTION_FORWARD,
-    SegStats, TrafficLane, TrafficSegment, Vec3,
+    NodeLight, SegStats, TrafficLane, TrafficSegment, Vec3,
 )
+
+
+@pytest.mark.parametrize("game, header, node", [
+    ("cs1", {"schemaVersion": "1.2"}, {"nodeId": 7, "states": [
+        {"segmentId": 42, "vehicleState": "green", "pedestrianState": "red"}]}),
+    ("cs1", {"schemaVersion": "1.3"}, {"nodeId": 7}),
+    ("cs2", {"schema_version": "1.2"}, {"node_id": 7, "states": []}),
+])
+def test_traffic_lights_keep_location_and_flags_across_snapshot_versions(game, header, node):
+    lights = [
+        {**node, "position": {"x": 5, "y": 4, "z": 3}, "active": True, "custom": True},
+        {"nodeId" if game == "cs1" else "node_id": 8, "position": {"x": 8}, "active": False},
+    ]
+    session = DocumentSession(MapDocument.from_dict({
+        "schema_version": "cmm1.2", "metadata": {"origin": {"game": game}},
+        "traffic": {**header, "lights": lights},
+    }))
+    assert session.traffic_snapshot().lights == [
+        NodeLight(7, Vec3(5, 4, 3), active=True, custom=True),
+        NodeLight(8, Vec3(8, 0, 0), active=False, custom=False),
+    ]
+    signals = [poi for poi in session.poi_catalog().pois if poi.kind == "traffic_light"]
+    assert [(poi.source.id, poi.anchor.x, poi.anchor.z) for poi in signals] == [(7, 5, 3)]
 
 
 def lane(position=0.0, congestion=0.5, direction=DIRECTION_FORWARD,

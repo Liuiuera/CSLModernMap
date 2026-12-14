@@ -1,11 +1,9 @@
 """卫星底图成像效果；每次从无损合成图生成，不改变世界坐标。"""
-from contextlib import ExitStack
 import io
 import math
 
 import numpy as np
-from PIL import Image
-from PIL import ImageFilter
+from PIL import Image, ImageFilter
 
 
 PRESETS = {
@@ -31,8 +29,7 @@ def filter_key(style):
     intensity = config.get("intensity", DEFAULTS["intensity"])
     if not isinstance(preset, str) or preset not in PRESETS:
         raise ValueError("satellite.preset: unknown imaging preset")
-    if (type(intensity) not in (int, float) or not math.isfinite(intensity)
-            or not 0 <= intensity <= 100):
+    if type(intensity) not in (int, float) or not 0 <= intensity <= 100:
         raise ValueError("satellite.intensity: expected a number from 0 to 100")
     return ("original", 0) if preset == "original" or intensity == 0 else (preset, float(intensity))
 
@@ -61,22 +58,23 @@ def expected_size(document, style):
 def _shift(channel, dx, dy):
     # 补边后采样，避免色彩通道偏移在地图边缘产生黑线。
     pad = math.ceil(max(abs(dx), abs(dy))) + 2
-    w, h = channel.size
-    with Image.new("L", (w + 2*pad, h + 2*pad)) as padded:
-        padded.paste(channel, (pad, pad))
-        for box, target in (((0, 0, 1, h), (0, pad, pad, pad+h)),
-                            ((w-1, 0, w, h), (pad+w, pad, 2*pad+w, pad+h))):
-            with channel.crop(box) as edge:
-                with edge.resize((pad, h)) as expanded:
-                    padded.paste(expanded, target[:2])
-        with padded.crop((0, pad, padded.width, pad+1)) as edge:
-            with edge.resize((padded.width, pad)) as expanded:
-                padded.paste(expanded, (0, 0))
-        with padded.crop((0, pad+h-1, padded.width, pad+h)) as edge:
-            with edge.resize((padded.width, pad)) as expanded:
-                padded.paste(expanded, (0, pad+h))
-        return padded.transform((w, h), Image.Transform.AFFINE,
+    with Image.fromarray(np.pad(np.asarray(channel), pad, mode="edge")) as padded:
+        return padded.transform(channel.size, Image.Transform.AFFINE,
                                 (1, 0, pad-dx, 0, 1, pad-dy), Image.Resampling.BICUBIC)
+
+
+def _distort(image, motion, shift):
+    parts = []
+    for index, channel in enumerate(image.split()):
+        if motion:
+            with _shift(channel, motion, motion*.35) as a, _shift(channel, -motion, -motion*.35) as b:
+                with Image.blend(a, b, .5) as spread:
+                    channel = Image.blend(channel, spread, .4)
+        if shift and index != 1:
+            distance = shift if index == 0 else -shift
+            channel = _shift(channel, distance, distance*.3)
+        parts.append(channel)
+    return Image.merge("RGB", parts)
 
 
 def apply_filter(source, key, bounds, progress=None):
@@ -90,79 +88,57 @@ def apply_filter(source, key, bounds, progress=None):
     report = progress or (lambda _pct, _message: None)
     from .i18n import tr
     message = tr("gui.satellite.filtering")
-    with ExitStack() as stack:
-        image = stack.enter_context(source.convert("RGB"))
-        if spec.get("blur"):
-            result = stack.enter_context(image.filter(ImageFilter.GaussianBlur(spec["blur"]*amount*scale)))
-            image.close(); image = result
-        if spec.get("sample"):
-            ratio = 1 - (1-spec["sample"])*amount
-            with image.resize(tuple(max(1, round(v*ratio)) for v in image.size), Image.Resampling.BOX) as small:
-                result = stack.enter_context(small.resize(source.size, Image.Resampling.BILINEAR))
-            image.close(); image = result
-        report(25, message)
-        if spec.get("motion") or spec.get("channel_shift"):
-            channels = image.split()
-            parts = []
-            for index, channel in enumerate(channels):
-                stack.enter_context(channel)
-                current = channel
-                if spec.get("motion"):
-                    distance = spec["motion"]*amount*scale
-                    with _shift(channel, distance, distance*.35) as a, _shift(channel, -distance, -distance*.35) as b:
-                        with Image.blend(a, b, .5) as spread:
-                            current = stack.enter_context(Image.blend(channel, spread, .4))
-                if index != 1 and spec.get("channel_shift"):
-                    distance = spec["channel_shift"]*amount*scale*(1 if index == 0 else -1)
-                    shifted = stack.enter_context(_shift(current, distance, distance*.3))
-                    if current is not channel:
-                        current.close()
-                    current = shifted
-                parts.append(current)
-            result = stack.enter_context(Image.merge("RGB", parts))
-            for channel in channels + tuple(parts):
-                channel.close()
-            image.close(); image = result
-        if spec.get("haze") or spec.get("grain"):
+    image = source.convert("RGB")
+    if spec.get("blur"):
+        image = image.filter(ImageFilter.GaussianBlur(spec["blur"]*amount*scale))
+    if spec.get("sample"):
+        ratio = 1 - (1-spec["sample"])*amount
+        with image.resize(tuple(max(1, round(v*ratio)) for v in image.size), Image.Resampling.BOX) as small:
+            image = small.resize(source.size, Image.Resampling.BILINEAR)
+    report(25, message)
+    if spec.get("motion") or spec.get("channel_shift"):
+        image = _distort(image, spec.get("motion", 0)*amount*scale, spec.get("channel_shift", 0)*amount*scale)
+    if spec.get("haze") or spec.get("grain"):
+        field_rng = np.random.default_rng(6742)
+        if spec.get("haze"):
+            color = np.array([202,211,216], dtype=np.float32)
+            with Image.fromarray(np.uint8(np.clip(128+field_rng.normal(0,30,(9,9)),0,255))) as field:
+                haze = field.resize(source.size, Image.Resampling.BICUBIC)
+        if spec.get("grain"):
             rng = np.random.default_rng(674)
-            field_rng = np.random.default_rng(6742)
-            if spec.get("haze"):
-                with Image.fromarray(np.uint8(np.clip(128+field_rng.normal(0,30,(9,9)),0,255))) as field:
-                    haze = stack.enter_context(field.resize(source.size, Image.Resampling.BICUBIC))
-            if spec.get("grain"):
-                grid = field_rng.standard_normal((max(1, source.height//2), max(1, source.width//2)), dtype=np.float32)*24
-                with Image.fromarray(np.uint8(np.clip(128+grid,0,255))) as field:
-                    correlated = stack.enter_context(field.resize(source.size, Image.Resampling.BILINEAR))
-                del grid
-            for top in range(0, image.height, 128):
-                box = (0, top, image.width, min(top+128, image.height))
-                with image.crop(box) as stripe:
-                    rgb = np.asarray(stripe, dtype=np.float32)
-                    if spec.get("haze"):
-                        with haze.crop(box) as fog:
-                            field = np.clip((np.asarray(fog, dtype=np.float32)-80)/96,0,1)
-                        opacity = amount*(spec["haze"]+spec["haze_variation"]*field)
-                        rgb = rgb*(1-opacity[...,None])+np.array([202,211,216],dtype=np.float32)*opacity[...,None]
-                    if spec.get("grain"):
-                        lum = rgb @ np.array([.2126,.7152,.0722],dtype=np.float32)
-                        noise = rng.normal(0,spec["grain"],rgb.shape[:2]).astype(np.float32)
-                        with correlated.crop(box) as grain:
-                            noise += (np.asarray(grain,dtype=np.float32)-128)/16*spec["correlated"]
-                        rgb += noise[...,None]*amount*(.75+.55*(1-lum/255))[...,None]
-                    with Image.fromarray(np.uint8(np.clip(np.rint(rgb),0,255))) as result:
-                        image.paste(result,box[:2])
-                report(30 + 50*box[3]/image.height, message)
-        if spec.get("jpeg"):
-            stream = io.BytesIO()
-            image.save(stream, format="JPEG", quality=round(100-(100-spec["jpeg"])*amount), subsampling=2)
-            with Image.open(io.BytesIO(stream.getvalue())) as compressed:
-                result = stack.enter_context(compressed.convert("RGB"))
-            image.close(); image = result
-        if source.mode == "RGBA":
-            with source.getchannel("A") as alpha:
-                image.putalpha(alpha)
-        report(95, message)
-        return image.copy()
+            weights = np.array([.2126,.7152,.0722], dtype=np.float32)
+            grid = field_rng.standard_normal((max(1, source.height//2), max(1, source.width//2)), dtype=np.float32)*24
+            with Image.fromarray(np.uint8(np.clip(128+grid,0,255))) as field:
+                correlated = field.resize(source.size, Image.Resampling.BILINEAR)
+            del grid
+        for top in range(0, image.height, 128):
+            box = (0, top, image.width, min(top+128, image.height))
+            with image.crop(box) as stripe:
+                rgb = np.asarray(stripe, dtype=np.float32)
+                if spec.get("haze"):
+                    with haze.crop(box) as fog:
+                        field = np.clip((np.asarray(fog, dtype=np.float32)-80)/96,0,1)
+                    opacity = amount*(spec["haze"]+spec["haze_variation"]*field)
+                    rgb = rgb*(1-opacity[...,None])+color*opacity[...,None]
+                if spec.get("grain"):
+                    lum = rgb @ weights
+                    noise = rng.normal(0,spec["grain"],rgb.shape[:2]).astype(np.float32)
+                    with correlated.crop(box) as grain:
+                        noise += (np.asarray(grain,dtype=np.float32)-128)/16*spec["correlated"]
+                    rgb += noise[...,None]*amount*(.75+.55*(1-lum/255))[...,None]
+                with Image.fromarray(np.uint8(np.clip(np.rint(rgb),0,255))) as result:
+                    image.paste(result,box[:2])
+            report(30 + 50*box[3]/image.height, message)
+    if spec.get("jpeg"):
+        stream = io.BytesIO()
+        image.save(stream, format="JPEG", quality=round(100-(100-spec["jpeg"])*amount), subsampling=2)
+        with Image.open(stream) as compressed:
+            image = compressed.convert("RGB")
+    if source.mode == "RGBA":
+        with source.getchannel("A") as alpha:
+            image.putalpha(alpha)
+    report(95, message)
+    return image
 
 
 def satellite_image(document, style=None, progress=None):
@@ -173,11 +149,10 @@ def satellite_image(document, style=None, progress=None):
     if cached is not None and cached[0] == key:
         return cached[1]
     png = ensure_satellite(document)
-    if key == ("original", 0, "original"):
-        document._satellite_filtered = None
-        return png
     # 替换前释放旧成品；处理失败时归档原图与已显示的预览资源仍可用。
     document._satellite_filtered = None
+    if key == ("original", 0, "original"):
+        return png
     with Image.open(io.BytesIO(png)) as source:
         limit = QUALITY_LIMITS[key[2]]
         if limit is not None and max(source.size) > limit:

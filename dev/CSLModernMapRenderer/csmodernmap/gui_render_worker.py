@@ -20,10 +20,9 @@ from csmodernmap.layers.water_layer import WaterLayer
 from csmodernmap.layers.watermark_layer import WatermarkLayer
 from csmodernmap.layers.zone_layer import ZoneLayer
 from csmodernmap.cmm import DocumentSession
-from csmodernmap.render_jobs import RegionPolicy, build_render_job, build_transit_jobs
+from csmodernmap.render_jobs import build_render_job
 from csmodernmap.terrain import resolve_terrain_config
 from csmodernmap.renderer import Renderer
-from csmodernmap.spots import pick_region_for_policy
 from csmodernmap.style import (
     Style,
     load_style,
@@ -126,22 +125,14 @@ def _build_normal_renderer(
                 layer._custom_text = ui["watermark_text"]
             renderer.add_layer(layer)
     selected_layers = tuple(layer.name for layer in renderer._layers)
-    if job_kind == "transit":
-        renderer.render_job, _overlay_job = build_transit_jobs(
-            width=canvas_w, height=canvas_h,
-            zoom=edge / 4096.0, detail_mode="detailed",
-            base_layers=selected_layers,
-        )
-    else:
-        renderer.render_job = build_render_job(
-            job_kind, layers=selected_layers,
-            width=canvas_w, height=canvas_h,
-            zoom=edge / 4096.0, detail_mode="detailed",
-        )
     from . import pixel_sizes
-    scale = ui.get('elementScale', 1.0)
+    scale = ui.get("elementScale", 1.0)
+    renderer.render_job = build_render_job(
+        job_kind, layers=selected_layers, width=canvas_w, height=canvas_h,
+        zoom=edge / 4096.0, detail_mode="detailed", element_scale=scale,
+        derive_params={"phase": "base"} if job_kind == "transit" else None,
+    )
     pixel_sizes.prepare_style(s, scale)
-    renderer.render_job.derive_params['elementScale'] = scale
     return renderer
 
 
@@ -249,17 +240,16 @@ def _build_transit_renderer(
     renderer.memory_friendly = True
     renderer.transparent = True
     _add_transport_overlay(renderer)
-    _base_job, overlay_job = build_transit_jobs(
-        width=canvas_w, height=canvas_h,
-        zoom=edge / 4096.0,
-        detail_mode="auto",
+    scale = ui.get("elementScale", 1.0)
+    renderer.render_job = build_render_job(
+        "transit", layers=("transit", "poi"), width=canvas_w, height=canvas_h,
+        zoom=edge / 4096.0, detail_mode="detailed", element_scale=scale,
+        derive_params={"phase": "overlay", "transparent": True},
     )
-    renderer.render_job = overlay_job
     for key in ('label_scale', 'icon_scale', 'legend_scale'):
         if key in opts:
             raise ValueError(f'{key} is retired; update the theme settings')
-    pixel_sizes.prepare_style(s, ui.get('elementScale', 1.0))
-    renderer.render_job.derive_params['elementScale'] = ui.get('elementScale', 1.0)
+    pixel_sizes.prepare_style(s, scale)
     return renderer
 
 
@@ -272,11 +262,8 @@ def _transit_base_layers(layers, opts):
     return [name for name in layers if name not in hidden]
 
 
-def _resolve_region(job, mapdata):
+def _resolve_region(job):
     region = job.get("region")
-    if job.get("region_policy"):
-        policy = RegionPolicy.from_dict(job["region_policy"])
-        region, _ = pick_region_for_policy(mapdata, policy)
     if job.get("output_size"):
         return region, size_pair(job["output_size"])
     return region, output_dimensions(region, job["size"], job["ui"]["rotation"])
@@ -290,9 +277,6 @@ def run_render_task(
     growth_index=None,
     check_cancel=lambda: None,
 ) -> dict:
-    from .progress import StageTimer
-
-    timer = StageTimer()
     check_cancel()
     document = session.document
     growth_frame = None
@@ -307,23 +291,16 @@ def run_render_task(
     if job.get("growthStage", 100) == 100 and job.get("satellite_filtered_path"):
         document._satellite_filtered = (tuple(job["satellite_filter_key"]),
                                         Path(job["satellite_filtered_path"]).read_bytes())
-    timer.start("resolve_region")
     mapdata = session._legacy_view()
     if mapdata.traffic is not None:
         document.traffic = mapdata.traffic
-    region, canvas_size = _resolve_region(job, mapdata)
-    timer.end("resolve_region")
-
-    timer.start("build_renderer")
+    region, canvas_size = _resolve_region(job)
     renderer = _build_normal_renderer(
         job["ui"], job["style"], job["layers"], canvas_size,
         job_kind=job.get("job_kind", "normal"),
     )
     renderer.growth_frame = growth_frame
     renderer.cancel_check = check_cancel
-    renderer.preview_callback = None if job.get("final_png") else getattr(progress, "preview", None)
-    timer.end("build_renderer")
-    timer.start("render.layers")
     check_cancel()
     image = renderer.render(
         document,
@@ -332,15 +309,8 @@ def run_render_task(
         aa_downsample=2 if job.get("aa") else 1,
         session=session,
     )
-    timer.end("render.layers")
     check_cancel()
-    stats = dict(renderer.last_stats)
-    timer.merge_into(stats)
-    return {"image": image, "stats": stats}
-
-
-class TransitSelectionError(ValueError):
-    """路线选择不满足渲染要求，可直接向用户展示。"""
+    return {"image": image, "stats": dict(renderer.last_stats)}
 
 
 def write_growth_gif(job, target, *, session, progress, check_cancel):
@@ -407,9 +377,7 @@ def _render_transit_base(job, document, session, canvas_size, region, *, progres
     ordinary_mode = str(opts.get("ordinary_pois", "hidden"))
     ordinary_image = None
     if ordinary_mode in {"dim", "visible"}:
-        ordinary_ui = {**ui, "poi_transit": False, "poi_building": True,
-                       "text_enabled": True, "poi_names": True}
-        ordinary = _build_normal_renderer(ordinary_ui, style, ["poi"], canvas_size,
+        ordinary = _build_normal_renderer(ui, style, ["poi"], canvas_size,
                                            "normal", poi_sublayer="building")
         ordinary.transparent = True
         ordinary_image = ordinary.render(document, region=region,
@@ -437,7 +405,7 @@ def _render_transit_base(job, document, session, canvas_size, region, *, progres
 
 
 def run_interchanges_task(job, *, session, progress, check_cancel):
-    from .interchanges import render_interchange_request
+    from .interchanges import render_interchange_request, render_interchange_tiles
 
     def render_region(region, edge):
         check_cancel()
@@ -445,8 +413,11 @@ def run_interchanges_task(job, *, session, progress, check_cancel):
         return run_render_task(tile, session=session, check_cancel=check_cancel)["image"]
 
     check_cancel()
-    image, items = render_interchange_request(session._legacy_view(), render_region, job["request"],
-                                             progress=progress)
+    if "interchanges" in job:
+        image, items = render_interchange_tiles(job["interchanges"], render_region, job["request"], progress)
+    else:
+        image, items = render_interchange_request(session._legacy_view(), render_region, job["request"],
+                                                 progress=progress)
     if image is None:
         raise ValueError(tr("gui.error.no_interchange"))
     return {"image": image, "stats": {"interchanges": len(items)}}
@@ -492,7 +463,7 @@ def run_transit_task(
     if mapdata.traffic is not None:
         document.traffic = mapdata.traffic
 
-    region, canvas_size = _resolve_region(job, mapdata)
+    region, canvas_size = _resolve_region(job)
     img, r_base = _render_transit_base(job, document, session, canvas_size, region,
                                       progress=p_render)
     stats = dict(r_base.last_stats)
@@ -505,7 +476,6 @@ def run_transit_task(
     img = img.convert("RGBA")
     img.alpha_composite(img_tr)
     img = img.convert("RGB")
-    stats["transit_overlay"] = r_tr.last_stats.get("transport", 0)
 
     if "watermark" in layers:
         WatermarkLayer.draw_on_image(

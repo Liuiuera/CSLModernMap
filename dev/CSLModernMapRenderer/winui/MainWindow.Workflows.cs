@@ -140,12 +140,9 @@ public sealed partial class MainWindow
         var count = new NumberBox { Header = UiLanguage.Text("MainWindow_Workflows_ShowInterchanges_5E29D121DD"), Minimum = 1, Maximum = 24, Value = 3 };
         var tile = new NumberBox { Header = UiLanguage.Text("MainWindow_Workflows_ShowInterchanges_3FCAF620E9"), Minimum = 256, Maximum = 4096, Value = 1024, SmallChange = 256 };
         layout.Children.Add(count); layout.Children.Add(tile);
-        var options = new Dictionary<string, CheckBox>();
         var content = LayerSection(SettingsPanel, UiLanguage.Text("MainWindow_Workflows_ShowInterchanges_7A68830642"));
-        foreach (var (key, label) in new[] { ("poi_names", UiLanguage.Text("MainWindow_Workflows_ShowInterchanges_7BF97D3A48")), ("labels", UiLanguage.Text("MainWindow_Workflows_ShowInterchanges_655D4E9C75")) })
-        {
-            var check = new CheckBox { Content = label, IsChecked = true }; options[key] = check; content.Children.Add(check);
-        }
+        var poiNames = new CheckBox { Content = UiLanguage.Text("MainWindow_Workflows_ShowInterchanges_7BF97D3A48"), IsChecked = true };
+        content.Children.Add(poiNames);
         var layers = new Dictionary<string, CheckBox>();
         var layerGroup = LayerSection(SettingsPanel, UiLanguage.Text("MainWindow_Workflows_ShowInterchanges_F2926EB3BB"));
         foreach (var (key, label) in new[] { ("terrain", UiLanguage.Text("MainWindow_Workflows_ShowInterchanges_51695AD45A")), ("water", UiLanguage.Text("MainWindow_Workflows_ShowInterchanges_207E6D1CF5")), ("road", UiLanguage.Text("MainWindow_Workflows_ShowInterchanges_A44C7BA211")), ("building", UiLanguage.Text("MainWindow_Workflows_ShowInterchanges_5B46860A8E")), ("poi", UiLanguage.Text("MainWindow_Workflows_ShowInterchanges_9FC7D0CF1D")), ("label", UiLanguage.Text("MainWindow_Workflows_ShowInterchanges_1D0FD5F933")) })
@@ -159,7 +156,17 @@ public sealed partial class MainWindow
             var picker = new FileSavePicker { SuggestedFileName = "interchanges" }; picker.FileTypeChoices.Add("PNG", new List<string> { ".png" });
             WinRT.Interop.InitializeWithWindow.Initialize(picker, WinRT.Interop.WindowNative.GetWindowHandle(this));
             var file = await picker.PickSaveFileAsync(); if (file is null) return;
-            var result = await _engine.RequestAsync("renderInterchanges", new { target = file.Path, request = new { top_count = (int)count.Value, tile_size = (int)tile.Value, poi_names = options["poi_names"].IsChecked == true, labels = options["labels"].IsChecked == true, layers = layers.Where(x => x.Value.IsChecked == true).Select(x => x.Key).ToArray() } });
+            var result = await _engine.RequestAsync("renderInterchanges", new
+            {
+                target = file.Path,
+                request = new
+                {
+                    top_count = (int)count.Value,
+                    tile_size = (int)tile.Value,
+                    poi_names = poiNames.IsChecked == true,
+                    layers = layers.Where(x => x.Value.IsChecked == true).Select(x => x.Key).ToArray()
+                }
+            });
             if (!result.GetProperty("started").GetBoolean()) SetError(UiLanguage.Text("MainWindow_Workflows_ShowInterchanges_2A55669135"));
         });
         SettingsPanel.Children.Add(run);
