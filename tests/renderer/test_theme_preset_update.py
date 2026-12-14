@@ -47,11 +47,12 @@ def test_restart_does_not_apply_preset_or_create_archived_choice(pending):
 
 
 def test_invalid_preset_metadata_does_not_block_snapshot(pending, capsys):
-    directory, _, _ = pending
+    directory, _, original = pending
     path = directory / 'settings.json'
     settings = json.loads(path.read_text(encoding='utf-8'))
     settings['values']['user_themes']['user_personal']['legacyBase'] = ['modern']
     path.write_text(json.dumps(settings), encoding='utf-8')
+    original_settings = path.read_bytes()
 
     with backend_at(directory) as backend:
         server = EngineServer(io.StringIO(), io.StringIO(), backend)
@@ -60,11 +61,48 @@ def test_invalid_preset_metadata_does_not_block_snapshot(pending, capsys):
             assert snapshot['theme'] == 'user_personal'
             assert {'user_personal', 'modern'} <= {theme['id'] for theme in snapshot['themes']}
             assert snapshot['themeUpdate'] is None
+            road_color = snapshot['styleCategories']['labels.road']['fields']['color']
+            assert road_color['resetValue'] == original['labels']['road']['color']
             assert 'Theme preset update check failed for user_personal' in capsys.readouterr().err
             with pytest.raises(TypeError):
                 server.dispatch('getThemeUpdate', {'theme': 'user_personal'})
+
+            draft = server.dispatch('getThemeDraft', {})
+            assert draft['baseTheme'] is None
+            assert draft['data']['water']['color'] == original['water']['color']
+            assert draft['defaults']['water']['color'] == original['water']['color']
+            assert path.read_bytes() == original_settings
+
+            draft['data']['water']['color'] = '#456789'
+            result = server.dispatch('commitThemeDraft', {
+                'theme': draft['theme'], 'data': draft['data'], 'baseTheme': draft['baseTheme'],
+                'settingsRevision': draft['settingsRevision'], 'documentEpoch': draft['documentEpoch'],
+            })
+            assert result['theme'] == 'user_personal' and result['saved']
+            assert result['draft']['data']['water']['color'] == '#456789'
+            assert result['draft']['defaults']['water']['color'] == original['water']['color']
+
+            saved = json.loads(path.read_text(encoding='utf-8'))['values']
+            personal = saved['user_themes']['user_personal']
+            assert saved['unrelated'] == 42
+            assert personal['legacyBase'] == ['modern']
+            assert personal['data']['water']['color'] == '#456789'
+            assert personal['data']['extension'] == original['extension']
+
+            deleted = server.dispatch('deleteTheme', {
+                'theme': result['theme'], 'settingsRevision': result['settingsRevision'],
+                'documentEpoch': result['draft']['documentEpoch'],
+            })
+            assert deleted['deleted'] == 'user_personal'
+            assert deleted['draft']['theme'] == 'modern'
+            assert 'user_personal' not in backend.user_themes
         finally:
             server._preview_files.cleanup()
+
+    saved = json.loads(path.read_text(encoding='utf-8'))['values']
+    assert saved['unrelated'] == 42
+    assert saved['style_var'] == 'modern'
+    assert 'user_personal' not in saved['user_themes']
 
 
 @pytest.mark.parametrize('apply', [True, False])

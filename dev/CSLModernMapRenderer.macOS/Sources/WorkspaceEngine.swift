@@ -15,6 +15,7 @@ extension InterfaceController {
         engine.failed = { [weak self] error in
             guard let self = self else { return }
             self.engineReady = false; self.engineBusy = false; self.pendingCityEditors = nil
+            self.cityGrowth.close()
             self.fieldQueue.removeAll(); self.toolTasks.removeAll()
             self.previewLayerWrites.removeAll()
             self.dismissStatus()
@@ -57,6 +58,7 @@ extension InterfaceController {
         Task { @MainActor in do { try await action() } catch is CancellationError {} catch { showError(error) } }
     }
     func showPreviewError(_ error: Error, forceUnavailable: Bool = false) {
+        cityGrowth.close()
         let command = "重新启动交互预览"
         let wasLoading: Bool
         if case .loading = mapPlaceholder.state { wasLoading = true } else { wasLoading = false }
@@ -142,6 +144,7 @@ extension InterfaceController {
         themeEditor?.event(name, payload)
         switch name {
         case "documentOpening":
+            cityGrowth.close()
             closeApprovedEditors(pendingCityEditors ?? [])
             pendingCityEditors = []
             if !staticMode, let url = viewer.view.url { viewer.load(url) }
@@ -184,8 +187,10 @@ extension InterfaceController {
         case "sceneReady":
             let incoming = payload["revision"] as? Int ?? 0
             if textValue(payload["sceneId"]) == sceneID && incoming < revision { return }
+            cityGrowth.close()
             if !staticMode, case .loading = mapPlaceholder.state { showMapState(.loading("正在绘制地图…")) }
             presentedScene = nil
+            completePreviewScene = nil
             sceneID = textValue(payload["sceneId"]); revision = incoming
             previewLayerWrites = previewLayerWrites.filter { $0.value == previewIdentity }
             viewer.send(["type":"loadScene", "manifestUrl":payload["manifestUrl"] ?? "", "sceneId":sceneID,
@@ -210,16 +215,24 @@ extension InterfaceController {
     }
     func viewerEvent(_ frame: JSON) {
         let type = textValue(frame["type"])
+        if ["growthReady", "growthPresented", "growthError"].contains(type) {
+            cityGrowth.receive(type, frame)
+            return
+        }
         if ["sceneLoaded","selectionChanged","selectionCleared","objectSelected","objectSelectionCleared"].contains(type) {
             guard textValue(frame["sceneId"]) == sceneID, frame["revision"] as? Int == revision else { return }
         }
+        if type == "sceneLoaded", frame["completion"] as? String == "complete" {
+            completePreviewScene = previewIdentity
+        }
         if previewIdentity.isPresented(by: frame) {
             if !staticMode, cityDraft == nil, case .loading = mapPlaceholder.state { showMapState(.ready) }
-            if type == "sceneLoaded" && mapPlaceholder.state == .ready && !staticMode && context != "metro" && cityDraft?.working != true {
+            if type == "sceneLoaded" && cityDraft == nil && mapPlaceholder.state == .ready && !staticMode && context != "metro" {
                 showStatus(localized("就绪"), kind: .ready)
             }
             presentedScene = previewIdentity
             cityDraft?.deliver()
+            updateCommands()
         }
         switch type {
         case "ready": viewer.send(["type":"setLanguage","language":metadata["language"] ?? "zh-CN"]);updateViewerAppearance();sendPreviewUiState()
@@ -338,8 +351,11 @@ extension InterfaceController {
             }
             let generation = epoch
             var needsPreview = false
+            var labelVisibilityChanged = false
             var updatedLayer: String?
-            var satelliteGuidance = false
+            var satelliteChanged = false
+            var satelliteVisible = object(snapshot["layers"])["satellite"] as? Bool == true
+            var selectedTheme = textValue(snapshot["theme"])
             var viewerLayerCommands: [JSON] = []
             while !fieldQueue.isEmpty {
                 let write = fieldQueue.removeFirst()
@@ -359,7 +375,6 @@ extension InterfaceController {
                     }
                     let key = textValue(request["key"])
                     let visibility = write.method == "setLayerVisibility"
-                    let enablingSatellite = visibility && key == "satellite" && request["enabled"] as? Bool == true
                     if transitRefresh == nil, context == "transit", write.refresh, request["draft"] as? Bool == true,
                        let draft = cityDraft {
                         transitRefresh = (draft, draft.reserveTransitRefresh())
@@ -372,44 +387,60 @@ extension InterfaceController {
                         updatedLayer = name
                         showStatus(localized(operation) + " · " + name, kind: .progress)
                     }
-                    if enablingSatellite || write.method == "applySatelliteRecommendations" {
-                        request["maxTextureSize"] = try await satelliteTextureLimit()
-                    }
-                    let wasSatellite = snapshot["theme"] as? String == "satellite"
-                    let layerWasOn = object(snapshot["layers"])["satellite"] as? Bool == true
-                    let result = try await engine.request(write.method, request)
-                    guard write.epoch == epoch else { continue }
+                    guard let (method, result, updatedTheme) = try await dispatchDisplayWrite(write.method, request,
+                            in: write.context, selectedTheme: selectedTheme, imageryVisible: satelliteVisible),
+                          write.epoch == epoch else { continue }
                     if rotationDelta != nil, let angle = result["rotation"] as? Int {
                         viewer.send(["type": "setOutputRotation", "rotation": angle])
                     }
-                    if visibility {
+                    if method == "setLayerVisibility" {
+                        let layerKey = visibility ? key : "satellite"
+                        if !visibility { updatedLayer = localized("卫星影像") }
                         let layers = object(result["mapLayers"])
-                        for (layer, value) in layers where key == "satellite" || layer == key || (key == "label" && layer == "poi") {
+                        for (layer, value) in layers where layerKey == "satellite" || layer == layerKey || (layerKey == "label" && layer == "poi") {
                             viewerLayerCommands.append(["type":"setLayerVisibility", "layer":layer, "visible":value, "sceneId":sceneID, "revision":revision])
                         }
-                        needsPreview = needsPreview || cityDraft != nil || staticMode || ["satellite", "label", "poi"].contains(key)
-                        if key == "satellite" { satelliteGuidance = enablingSatellite && !layerWasOn }
+                        needsPreview = needsPreview || cityDraft != nil || staticMode || ["satellite", "label", "poi"].contains(layerKey)
+                        if layerKey == "satellite" {
+                            satelliteChanged = true
+                            satelliteVisible = layers["satellite"] as? Bool ?? satelliteVisible
+                            if let updatedTheme { selectedTheme = updatedTheme }
+                        }
+                    } else if write.context == "map", context == "map", !staticMode, cityDraft == nil,
+                              viewer.ready, !sceneID.isEmpty,
+                              method == "setLabelChild" || (method == "setField" && key == "road.game_names") {
+                        labelVisibilityChanged = true
                     } else {
                         needsPreview = needsPreview || write.refresh
-                        if write.method == "setTheme" {
-                            satelliteGuidance = !wasSatellite && object(result["snapshot"])["theme"] as? String == "satellite"
+                        if method == "setTheme" || method == "applySatelliteRecommendations" {
+                            let resultSnapshot = object(result["snapshot"])
+                            selectedTheme = resultSnapshot["theme"] as? String ?? selectedTheme
+                            satelliteVisible = object(resultSnapshot["layers"])["satellite"] as? Bool ?? satelliteVisible
+                            if method == "applySatelliteRecommendations" { satelliteChanged = true }
                         }
                     }
                 } catch {
                     fieldQueue.removeAll()
                     previewLayerWrites.removeAll()
                     try await refreshSnapshot()
+                    if generation == epoch && labelVisibilityChanged { sendMapLabelVisibility() }
                     throw error
                 }
             }
             try await refreshSnapshot()
             guard generation == epoch else { return }
-            if !staticMode { try await viewer.applyAndPresent(viewerLayerCommands) }
+            if !staticMode {
+                if satelliteChanged {
+                    for command in viewerLayerCommands { viewer.send(command) }
+                } else {
+                    try await viewer.applyAndPresent(viewerLayerCommands)
+                }
+            }
             guard generation == epoch else { return }
-            let waitingForScene = needsPreview ? try await refreshMapPreview(waitForPaint: updatedLayer != nil) : false
+            if labelVisibilityChanged { sendMapLabelVisibility() }
+            let waitingForScene = needsPreview ? try await refreshMapPreview(waitForPaint: updatedLayer != nil && !satelliteChanged) : false
             guard generation == epoch else { return }
             if let updatedLayer, !waitingForScene { showStatus(localized("已更新") + " · " + updatedLayer, kind: .ready) }
-            if satelliteGuidance { recommendSatellite() }
         }
         fieldWriteTask = task
         run { try await task.value }
@@ -423,6 +454,7 @@ extension InterfaceController {
     }
     func openCity(_ url: URL) async throws {
         if fieldWriting || !fieldQueue.isEmpty { try await flushFieldWrites() }
+        await themeEditor?.waitForAction()
         guard let editors = editorsPermittingReplacement() else { return }
         pendingCityEditors = editors
         var started = false
@@ -441,7 +473,8 @@ extension InterfaceController {
         updateCommands()
         drainFieldQueue()
     }
-    func closeEditors() -> Bool {
+    func closeEditors() async -> Bool {
+        await themeEditor?.waitForAction()
         guard let editors = editorsPermittingReplacement() else { return false }
         closeApprovedEditors(editors)
         return true
@@ -483,6 +516,7 @@ extension InterfaceController {
             defer { terminationPending = false }
             guard !draftSettingsOpen, !draftWorkflowOpen else { return }
             if let draft = cityDraft, try await !draft.finish(leaving: true) { return }
+            await themeEditor?.waitForAction()
             guard pendingCityEditors == nil, !rmp.busy, !rmp.placing,
                   let editors = editorsPermittingReplacement(), try await rmp.permitReplacement() else { return }
             closeApprovedEditors(editors)

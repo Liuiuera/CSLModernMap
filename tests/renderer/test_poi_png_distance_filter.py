@@ -195,6 +195,26 @@ class _StubIcons:
         return False
 
 
+def test_text_only_png_paints_the_name_without_reserving_an_icon(monkeypatch):
+    from csmodernmap.gui_render_worker import _attach_poi_runtime_state
+
+    image = Image.new("RGBA", (256, 128))
+    style = Style({"poi_icons": {"icon_size": 16, "name_size": 13,
+                                "name_stroke_width": 1, "name_color": "#111111"}})
+    _attach_poi_runtime_state(style, {"poi_text_only": True,
+        "poi_profile": {"target": "normal_png", "view": "normal", "density_enabled": False},
+        "poi_visibility_snapshot": {"icons": {"facility": True}, "names": {"facility": True}}})
+    ctx = RenderContext(image, ImageDraw.Draw(image), lambda x, z: (x, z), style,
+                        zoom=1.0, final_zoom=1.0)
+    layer = BuildingPOILayer(icon_map=_StubIcons())
+    poi = replace(_item("school", "school", 60, name="School", source="custom"), py=64, group_id="school")
+    monkeypatch.setattr(layer, "_collect_pois", lambda *_: [poi])
+    layer.render(ctx, MapData())
+    assert "school" in ctx.shared["painted_poi_name_groups"]
+    assert image.crop((52, 56, 63, 72)).getbbox() is None
+    assert image.getbbox() is not None
+
+
 def _render_static_layout(scale, final_zoom=None, *, bg_circle=False,
                           station_avoid=False):
     image = Image.new("RGBA", (int(512 * scale), int(256 * scale)), (255, 255, 255, 255))

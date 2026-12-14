@@ -372,9 +372,9 @@ import AppKit
                 if case .loading = owner.mapPlaceholder.state { owner.showMapState(.ready) }
                 starting = false; owner.updateCommands()
                 presentCloseup()
-                owner.showStatus(localized(wasCreating ? "草稿已创建" : "草稿已更新"), kind: .ready)
                 let notices = draftWarnings.filter { shownWarnings.insert($0).inserted }
-                if !notices.isEmpty { owner.showStatus(notices.joined(separator: "\n")) }
+                owner.showStatus(localized(wasCreating ? "草稿已创建" : "草稿已更新"), kind: .ready,
+                                 notice: notices.isEmpty ? nil : notices.joined(separator: "\n"))
             }
         }
     }
@@ -441,7 +441,7 @@ import AppKit
                     guard let name = editor.promptThemeName(initial) else { return false }
                     editor.change("name", name)
                 }
-                guard let commit = editor.commit(save: true, refreshArtwork: !leaving), await commit.value else { return false }
+                guard let commit = editor.commitArtworkTheme(refreshArtwork: !leaving), await commit.value else { return false }
             } else {
                 _ = try await owner.engine.request("commitCityArtwork", ["documentEpoch": epoch])
                 try await owner.refreshSnapshot()
@@ -541,11 +541,12 @@ extension InterfaceController {
     }
 
     func beginDraft() {
-        guard commandEnabled("创建地图草稿"), closeEditors() else { return }
+        guard commandEnabled("创建地图草稿") else { return }
         let generation = epoch, mode = context
         draftSettingsOpen = true; updateCommands()
         run { [self] in
             defer { draftSettingsOpen = false; updateCommands() }
+            guard await closeEditors(), epoch == generation, context == mode else { return }
             try await flushFieldWrites()
             let theme = try await engine.request("getThemeDraft")
             let profile = try await engine.request("getExportProfile", ["context":mode == "transit" ? "transit":"normal"])

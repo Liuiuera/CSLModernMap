@@ -622,6 +622,12 @@ class EngineServer:
                 channel = "icons" if kind == "poi_icons" else "names"
                 groups = ("facility", "ordinary") if target == "building" else (target,)
                 label_children[key] = all(poi_visibility[channel][group] for group in groups)
+        map_symbols = {}
+        if backend.split_map_symbols:
+            display = copy.deepcopy(poi_visibility)
+            text_only = backend.apply_map_symbol_visibility(display)
+            map_symbols = {"mapSymbolVisibility": backend.map_symbol_visibility(),
+                           "mapPoiDisplay": {**display, "textOnly": text_only}}
         try:
             theme_update = self.theme_update_notice()
         except (OSError, ValueError, TypeError, LookupError, AttributeError) as error:
@@ -657,7 +663,7 @@ class EngineServer:
             "mapTransitTypes": list(backend.transit_types),
             "mapTransitLineIds": map_options.get("line_ids"),
             "mapTransitOptions": map_options,
-            **({"mapSymbolVisibility": backend.map_symbol_visibility()} if backend.split_map_symbols else {}),
+            **map_symbols,
             "transitDraftChanged": bool(transit_draft and self._city_draft["params"].get("transitChanges")),
             "mapStations": bool(fields["transport.stations"]),
             "mapStationNames": bool(fields["transport.station_names"]),
@@ -906,7 +912,7 @@ class EngineServer:
         data = normalize_theme(self.validate_theme_draft(raw, raw))
         record = backend.user_themes.get(theme_id)
         if not new:
-            base_id = (record.get("legacyBase") or record["base"]) if record else theme_id
+            base_id = backend.theme_preset_origin(theme_id) if record else theme_id
         if record and not new:
             defaults = backend.theme_reset_defaults(theme_id)
         else:
@@ -2586,7 +2592,7 @@ class EngineServer:
                 raise ValueError("new must be a boolean")
             name = params.get("name", data.get("name"))
             identity = None if creating or record is None else selected_theme
-            base_id = params.get("baseTheme", record.get("legacyBase") if record else selected_theme)
+            base_id = params.get("baseTheme", backend.theme_preset_origin(selected_theme) if record else selected_theme)
             source = None
             if (token := params.get("importToken")) is not None:
                 pending = self._theme_import

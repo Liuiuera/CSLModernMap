@@ -131,6 +131,7 @@ extension InterfaceController {
     }
 
     func startInteractivePreview() async throws {
+        cityGrowth.close()
         let result = try await engine.request("startPreview")
         guard let url = URL(string:textValue(result["viewerUrl"])), url.host == "127.0.0.1", url.scheme == "http",
               var parts = URLComponents(url:url,resolvingAgainstBaseURL:false) else { throw AppFailure(message:"引擎返回无效预览地址") }
@@ -182,6 +183,7 @@ extension InterfaceController {
 
     func renderStaticPreview() async throws {
         guard context != "metro", cityDraft == nil, snapshot["hasDocument"] as? Bool == true else { return }
+        cityGrowth.close()
         if staticPreviewID != nil { staticRefreshPending = true; return }
         if staticPreview.superview == nil { showMapState(.loading("正在绘制地图…")) }
         staticMode = true; staticRefreshPending = false

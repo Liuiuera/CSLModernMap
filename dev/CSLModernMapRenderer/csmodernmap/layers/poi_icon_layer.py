@@ -471,8 +471,9 @@ class POIIconLayer(Layer):
                 {'id': poi.poi_id, 'reason': 'selected' if poi.poi_id in selected_ids else 'density',
                  'iconStatus': self.icon_map.icon_status(poi.icon_id)} for poi in icon_candidates)
 
-        # 3. 加载精灵图
-        self._load_sprite(cfg)
+        text_only = cfg.get("text_only", False)
+        if not text_only:
+            self._load_sprite(cfg)
 
         # 4. 渲染图标（按优先级从低到高，保证高优先级在上层）
         if png_policy or static_profile:
@@ -482,7 +483,10 @@ class POIIconLayer(Layer):
         else:
             selected.sort(key=lambda p: (-p.priority, p.category, p.px, p.py, p.label))
         for poi in selected:
-            self._draw_icon(poi, icon_size, bg_circle, bg_circle_size)
+            if text_only:
+                self._queue_unpainted_name(poi, icon_size)
+            else:
+                self._draw_icon(poi, icon_size, bg_circle, bg_circle_size)
         for poi in pois:
             if self.icon_map.icon_status(poi.icon_id) == "empty":
                 self._queue_unpainted_name(poi, icon_size)
