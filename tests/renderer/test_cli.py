@@ -77,7 +77,7 @@ def test_summary_catalogs_legacy_and_optional_geometry(invoke, monkeypatch):
     assert data["features"] == {"traffic": False, "satellite": False, "growth": False}
     assert invoke("info", LEGACY)["data"]["version"] == "legacy-xml"
     legacy = invoke("check", LEGACY)["data"]
-    assert legacy["severity"] == {"warn": 2} and legacy["codes"] == {"LEGACY_XML_FORMAT": 1, "UNKNOWN_KIND": 1}
+    assert legacy["severity"] == {"warn": 1} and legacy["codes"] == {"LEGACY_XML_FORMAT": 1}
     themes = invoke("list", "themes", "--fields", "id")["data"]["items"]
     assert {"id": "urban_white"} in themes
     layers = invoke("list", "layers", "--fields", "id")["data"]["items"]
@@ -556,13 +556,8 @@ def test_failed_delivery_preserves_old_file(invoke, monkeypatch, tmp_path, exc, 
     assert target.read_bytes() == b"previous" and not list(tmp_path.glob(".csl-*"))
 
 
-def test_spot_requests_reject_retired_ranking_but_keep_weighted_selection():
-    from csmodernmap.spots import SpotRequest, pick_region_for_request, select_spots
-
-    assert SpotRequest(mode="traffic").to_region_policy().kind == "congestion"
-    with pytest.raises(ValueError, match="unknown spot request mode"):
-        SpotRequest(mode="top")
-    with pytest.raises(ValueError, match="unknown spot request mode"):
-        select_spots(None, {"mode": "top"})
-    with pytest.raises(ValueError, match="unknown region policy kind"):
-        pick_region_for_request(None, {"mode": "top"})
+def test_random_region_rejects_retired_ranking(invoke, tmp_path):
+    target = tmp_path / "retired.png"
+    result = invoke("export", LINES, "-o", target, "--random", "top", status=2)
+    assert result["error"]["code"] == "INVALID_ARGUMENT"
+    assert not target.exists()

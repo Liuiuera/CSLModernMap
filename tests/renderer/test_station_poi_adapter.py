@@ -1,13 +1,10 @@
 """Merged traffic stations retain their identity and artwork in the POI path."""
-from pathlib import Path
-
 import pytest
 from PIL import Image, ImageDraw
 
 from csmodernmap.layers.base import RenderContext
 from csmodernmap.layers.transport_layer import TransportLayer
 from csmodernmap.layers.poi_icon_layer import POIIconLayer, POIItem
-from csmodernmap.style import Style
 from test_transit_model_t02 import _fixture
 
 
@@ -30,12 +27,12 @@ def test_png_bus_and_metro_stops_use_the_same_circle():
         line.color = (255, 32, 64, 128)
     ctx = context()
     ctx.style.data['transports'].update(auto_color=False, lines_visible=False)
-    TransportLayer(transit_view=True).render(ctx, data)
+    layer = TransportLayer(transit_view=True)
+    layer.render(ctx, data)
 
     def marker(line_ids):
-        item = next(item for item in ctx.shared['station_poi_items']
-                    if set(item.serving_line_ids) == line_ids)
-        x, y = round(item.px), round(item.py)
+        station = next(s for s in layer._transit_model.stations if set(s.serving_line_ids) == line_ids)
+        x, y = map(round, ctx.transform(station.position.x, station.position.z))
         return ctx.image.crop((x - 6, y - 6, x + 6, y + 6))
 
     bus, metro = marker({3}), marker({1, 2})
@@ -45,14 +42,19 @@ def test_png_bus_and_metro_stops_use_the_same_circle():
 
 
 @pytest.mark.parametrize("transit_view", [False, True])
-def test_station_identity_and_ordinary_map_pixels(transit_view):
+def test_station_identity_is_preserved_for_every_stop(transit_view):
     ctx = context()
     layer = TransportLayer(transit_view=transit_view)
     layer.render(ctx, _fixture())
-    items = ctx.shared["station_poi_items"]
-    assert [(p.poi_id, p.label, p.world_x, p.world_z, p.serving_line_ids) for p in items] == [
-        (f"station:{s.id}", s.name.text, s.position.x, s.position.z, tuple(s.serving_line_ids))
-        for s in layer._transit_model.stations]
+    by_stop = ctx.shared["station_poi_by_stop"]
+    stations = layer._transit_model.stations
+    assert set(by_stop) == {stop for station in stations for stop in station.member_stop_ids}
+    for station in stations:
+        item = by_stop[station.member_stop_ids[0]]
+        assert all(by_stop[stop] is item for stop in station.member_stop_ids)
+        assert item.poi_id == f"station:{station.id}"
+        assert item.label == station.name.text
+        assert (item.world_x, item.world_z) == (station.position.x, station.position.z)
 
 
 def test_disabling_circles_also_disables_their_names(monkeypatch):
@@ -71,7 +73,7 @@ def test_station_symbols_do_not_enter_density_or_icon_collision(monkeypatch):
     monkeypatch.setattr(POIIconLayer, "_visual_cluster", forbidden)
     ctx = context()
     TransportLayer(transit_view=True).render(ctx, _fixture())
-    assert len(ctx.shared["station_poi_items"]) > 1
+    assert len({item.poi_id for item in ctx.shared["station_poi_by_stop"].values()}) > 1
 
 
 def test_facility_offset_uses_station_bounds_and_final_icon_position():

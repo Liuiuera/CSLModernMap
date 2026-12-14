@@ -8,6 +8,7 @@ import uuid
 
 from .. import theme_library
 from .theme_catalog import PRESET_LABELS, personal_name, validate_personal_name
+from ..fonts import FontPicker
 from ..i18n import tr
 from ..ribbon_schema import FIELDS
 from ..theme_contract import sanitize_theme_data, validate_theme_appearance, validate_theme_values
@@ -15,7 +16,6 @@ from ..theme_metadata import (
     SECTION_ORDER, describe_theme, field_key_for, field_kind, field_label, format_number,
     railway_type_title, ribbon_field_metadata, section_title, style_categories, validate_theme_fields,
 )
-from ..winui_workflows import theme_palettes
 
 
 def validate_theme_draft(data, baseline=None):
@@ -25,7 +25,7 @@ def validate_theme_draft(data, baseline=None):
     return data
 
 
-def parse_theme_file(raw: bytes, source_id: str, *, require_section=False):
+def parse_theme_file(raw: bytes, *, require_section=False):
     import yaml
     from ..theme_migration import convert_theme
 
@@ -36,7 +36,7 @@ def parse_theme_file(raw: bytes, source_id: str, *, require_section=False):
     if not isinstance(data, dict) or require_section and not any(key in data for key in SECTION_ORDER):
         raise ValueError(tr("gui.theme.error.file"))
     try:
-        data = convert_theme(data, source_id)
+        data = convert_theme(data)
     except (TypeError, KeyError, AttributeError, OverflowError, RecursionError) as error:
         raise ValueError(tr("gui.theme.error.file")) from error
     # convert_theme 已校验像素尺寸，包括旧主题迁移后的结果。
@@ -120,7 +120,6 @@ class Themes:
 
     def commands(self):
         return {
-            "getThemePalettes": theme_palettes,
             "getThemeDraft": self.get,
             "newThemeDraft": self.new,
             "copyThemeDraft": self.copy,
@@ -137,6 +136,10 @@ class Themes:
 
     def notice(self, *, include_handled=False, identity=None):
         return theme_update_notice(self.backend, include_handled=include_handled, identity=identity)
+
+    @property
+    def _editor_host(self):
+        return "macos" if self.backend.split_map_symbols else "winui"
 
     def _defaults(self, identity, raw):
         backend = self.backend
@@ -156,17 +159,26 @@ class Themes:
         except (OSError, ValueError, TypeError, LookupError, AttributeError) as error:
             print(f"Theme preset update check failed for {backend.theme_stem}: {error}", file=sys.stderr)
             notice = None
-        return {
+        picker = FontPicker()
+        fields = {key: backend.field_value(key, field.default, style_data=style)
+                  for key, field in FIELDS.items()}
+        picker.fields(fields)
+        result = {
             "theme": backend.theme_stem, "themes": backend.theme_choices(),
             "themeRevision": self.revision(style),
-            "canUndoTheme": self.can_edit(False), "canRedoTheme": self.can_edit(True),
-            "themeMigrationIssues": list(backend.theme_migration_issues),
             "themeLoadError": backend.theme_load_error, "themeUpdate": notice,
-            "fields": {key: backend.field_value(key, field.default, style_data=style)
-                       for key, field in FIELDS.items()},
+            "fields": fields, "fonts": picker.options,
             "fieldSchema": {key: ribbon_field_metadata(style, key) for key in FIELDS},
-            "styleCategories": style_categories(style, self._defaults(backend.theme_stem, style)) if style else {},
         }
+        if self._editor_host == "winui":
+            categories = style_categories(style, self._defaults(backend.theme_stem, style), host="winui") if style else {}
+            for group in categories.values():
+                for field in group["fields"].values():
+                    if field["kind"] == "font":
+                        field["value"] = picker.select(field["value"])
+                        field["resetValue"] = picker.select(field["resetValue"])
+            result.update(styleCategories=categories, canUndoTheme=self.can_edit(False), canRedoTheme=self.can_edit(True))
+        return result
 
     def acknowledge(self, params):
         apply = params["apply"]
@@ -201,23 +213,33 @@ class Themes:
             base_id = self.backend.theme_preset_origin(identity) if record else identity
             defaults = self._defaults(identity, raw)
         defaults = sanitize_theme_data(defaults) if defaults is not None else data
-        sections = ["__basic__", *(key for key in SECTION_ORDER if key in data)]
-        names = {key: section_title(key) for key, value in data.items() if isinstance(value, dict)}
-        sections.extend(key for key in names if key not in SECTION_ORDER)
-        return {
-            "theme": identity, "data": data, "defaults": defaults, "savedData": saved,
+        picker = FontPicker()
+        picker.apply(data)
+        if saved is not data:
+            picker.apply(saved)
+        if defaults is not data:
+            picker.apply(defaults)
+        result = {
+            "theme": identity, "data": data, "defaults": defaults, "savedData": saved, "fonts": picker.options,
             "baseTheme": base_id, "isNew": new, "isBuiltin": not new and record is None,
             "suggestedName": personal_name(backend, backend.theme_display()),
-            "themes": choices, "migrationIssues": list(backend.theme_migration_issues),
-            "canUndo": self.can_edit(False), "canRedo": self.can_edit(True),
+            "themes": choices,
             "documentEpoch": self.epoch(), "settingsRevision": self.revision(current),
-            "sections": sections, "sectionNames": names, "fields": describe_theme(data),
-            "styleCategories": style_categories(data, defaults),
+            "fields": describe_theme(data, host=self._editor_host),
             "scenes": {"__basic__": "overall", "canvas": "overall", "satellite": "satellite",
                        "forest": "terrain", "district": "zones", "zone": "zones", "land_use": "zones",
                        "poi_icons": "buildings", "labels": "roads", "built_area": "built_area",
                        "watermark": "overall"},
         }
+        if self._editor_host == "macos":
+            sections = ["__basic__", *(key for key in SECTION_ORDER if key in data)]
+            names = {key: section_title(key) for key, value in data.items() if isinstance(value, dict)}
+            sections.extend(key for key in names if key not in SECTION_ORDER)
+            result.update(sections=sections, sectionNames=names)
+        else:
+            result.update(styleCategories=style_categories(data, defaults, host="winui"),
+                          canUndo=self.can_edit(False), canRedo=self.can_edit(True))
+        return result
 
     def get(self, params):
         self.backend.reset_style_preview_regions()
@@ -246,8 +268,13 @@ class Themes:
 
     def describe(self, params):
         data = validate_theme_draft(params["data"], self.backend.current_style_data())
-        return {"data": data, "fields": describe_theme(data),
-                "styleCategories": style_categories(data, self.backend.theme_reset_defaults())}
+        picker = FontPicker()
+        picker.apply(data)
+        result = {"data": data, "fields": describe_theme(data, host=self._editor_host), "fonts": picker.options}
+        if self._editor_host == "winui":
+            defaults = picker.apply(deepcopy(self.backend.theme_reset_defaults()))
+            result["styleCategories"] = style_categories(data, defaults, host="winui")
+        return result
 
     def export_draft(self, params):
         data = validate_theme_draft(params["data"], self.backend.current_style_data())
@@ -267,7 +294,7 @@ class Themes:
             saved = self.backend.theme_data(existing)
             data = sanitize_theme_data(saved)
         else:
-            data = parse_theme_file(raw, str(path))
+            data = parse_theme_file(raw)
             data["name"] = self.backend.suggest_theme_name(theme_library.validate_name(data.get("name", path.stem)))
         result = self.draft(data=data)
         token = uuid.uuid4().hex
@@ -299,11 +326,12 @@ class Themes:
             raise RuntimeError(tr("ui.winui_engine.dispatch.43f245906a"))
         current = backend.theme_data(selected) if alternate else backend.current_style_data()
         data = params["data"]
+        picker = FontPicker()
         if revision is not None and revision != self.revision(None if alternate else current):
             if creating or not isinstance(baseline, dict) or not isinstance(data, dict):
                 raise RuntimeError(tr("ui.winui_engine.dispatch.69d8708938"))
-            data = merge_theme_input(baseline, data, sanitize_theme_data(current))
-        data = validate_theme_draft(data, current)
+            data = merge_theme_input(baseline, data, picker.apply(sanitize_theme_data(current)))
+        data = picker.apply(validate_theme_draft(data, current))
         record = backend.user_themes.get(selected)
         name = params.get("name", data.get("name"))
         identity = selected if record and not creating else None
@@ -318,7 +346,7 @@ class Themes:
                 backend.save_personal_theme(data, identity=identity, base_id=base, name=name, source=source)
             else:
                 # 草稿只含可编辑外观。预设中的运行时 POI 参数不能触发个人主题派生。
-                if record is None and name in (None, current.get("name")) and data == sanitize_theme_data(current):
+                if record is None and name in (None, current.get("name")) and data == picker.apply(sanitize_theme_data(current)):
                     return {"applied": False, "saved": False, "theme": backend.theme_stem}
                 backend.commit_current_theme(data, name)
         self.samples.thumbnail(backend.theme_stem)

@@ -19,42 +19,33 @@ namespace CSLModernMap.Systems
             return value.ToString("0.###", CultureInfo.InvariantCulture);
         }
 
-        internal static void AppendString(StringBuilder json, string value)
-        {
-            value ??= string.Empty;
-            json.Append('"');
-            int start = 0;
-            for (int i = 0; i < value.Length; i++)
-            {
-                char c = value[i];
-                if (c >= ' ' && c != '"' && c != '\\') continue;
-                json.Append(value, start, i - start);
-                json.Append(c switch
-                {
-                    '"' => "\\\"",
-                    '\\' => "\\\\",
-                    '\b' => "\\b",
-                    '\f' => "\\f",
-                    '\n' => "\\n",
-                    '\r' => "\\r",
-                    '\t' => "\\t",
-                    _ => "\\u" + ((int)c).ToString("x4", CultureInfo.InvariantCulture)
-                });
-                start = i + 1;
-            }
-            json.Append(value, start, value.Length - start).Append('"');
-        }
+        internal static void AppendString(StringBuilder json, string value) =>
+            json.Append(JsonConvert.ToString(value ?? ""));
 
-        internal static void AppendProperty(
-            StringBuilder json,
-            string name,
-            string value)
+        internal static void AppendProperty(StringBuilder json, string name, string value)
         {
-            json.Append(", ");
-            AppendString(json, name);
-            json.Append(": ");
+            json.Append(", \"").Append(name).Append("\": ");
             AppendString(json, value);
         }
+
+        // 同一个实体的附加轨道沿原中心线绘制，不再分配轨道 ID 或复制几何。
+        internal static void AppendTrackKinds(StringBuilder json, string kind, bool tram, bool train, bool subway)
+        {
+            bool first = true;
+            void Add(string track)
+            {
+                if (kind == track) return;
+                json.Append(first ? ", \"track_kinds\": [" : ", ");
+                AppendString(json, track);
+                first = false;
+            }
+
+            if (tram) Add("TRAM");
+            if (train) Add("RAIL");
+            if (subway) Add("METRO");
+            if (!first) json.Append(']');
+        }
+
         internal static void AppendGrowth(StringBuilder json, Dictionary<int, int> growth, int id)
         {
             var known = growth.TryGetValue(id, out var order);
@@ -73,20 +64,6 @@ namespace CSLModernMap.Systems
                 hasValue
                     ? value.ToString(CultureInfo.InvariantCulture)
                     : "null");
-        }
-
-        internal static string BuildCounters(
-            Dictionary<string, int> counts)
-        {
-            if (counts.Count == 0)
-            {
-                return "{}";
-            }
-            var sorted = new SortedDictionary<string, int>(
-                counts,
-                StringComparer.Ordinal);
-
-            return JsonConvert.SerializeObject(sorted, Formatting.None);
         }
     }
 }

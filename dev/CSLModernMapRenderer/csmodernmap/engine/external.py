@@ -60,11 +60,7 @@ class External:
         return self._worker is not None
 
     def commands(self):
-        return {"prepareRmpProject": self.prepare, "renderMetro": self.retired}
-
-    @staticmethod
-    def retired(params):
-        raise ValueError("原生地铁 PNG 已退役，请使用 RMP 工程编辑器生成与输出")
+        return {"prepareRmpProject": self.prepare}
 
     def context(self):
         from ..external_edit.rmp_graph import RMP_GRAPH_VERSION

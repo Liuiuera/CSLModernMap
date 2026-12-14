@@ -3,7 +3,6 @@ import { createAsyncThunk, createSlice, PayloadAction } from '@reduxjs/toolkit';
 import type { Draft } from 'immer';
 import { defaultRadialTouchMenuState, RadialTouchMenuState } from '../../components/touch/radial-touch-menu';
 import { CityCode, Id, NodeId, NodeType, RuntimeMode, Theme } from '../../constants/constants';
-import { MiscNodeType } from '../../constants/nodes';
 import { STATION_TYPE_VALUES, StationType } from '../../constants/stations';
 import { Node2Font } from '../../util/fonts';
 import { isPortraitClient } from '../../util/helpers';
@@ -41,7 +40,6 @@ interface RuntimeState {
     refresh: {
         nodes: number;
         edges: number;
-        images: number;
     };
     mode: RuntimeMode;
     /**
@@ -71,7 +69,6 @@ interface RuntimeState {
         stations: number;
         miscNodes: number;
         lines: number;
-        masters: number;
         parallel: number;
         mostFrequentStationType: StationType;
     };
@@ -89,7 +86,6 @@ const initialState: RuntimeState = {
     refresh: {
         nodes: Date.now(),
         edges: Date.now(),
-        images: Date.now(),
     },
     mode: 'free',
     lastTool: undefined,
@@ -103,7 +99,6 @@ const initialState: RuntimeState = {
         stations: 0,
         miscNodes: 0,
         lines: 0,
-        masters: 0,
         parallel: 0,
         mostFrequentStationType: StationType.ShmetroBasic,
     },
@@ -112,12 +107,12 @@ const initialState: RuntimeState = {
 };
 
 /**
- * Thunk middleware to sum the master nodes count.
+ * Refresh node counts and load the fonts required by the graph.
  */
 export const refreshNodesThunk = createAsyncThunk('runtime/refreshNodes', async (_, { dispatch }) => {
     dispatch(setRefreshNodes());
 
-    let [stations, miscNodes, masters] = [0, 0, 0];
+    let [stations, miscNodes] = [0, 0];
     const existsNodeTypesCount: { [k in NodeType]?: number } = {};
     window.graph.forEachNode((id, attr) => {
         const { type } = attr;
@@ -126,9 +121,6 @@ export const refreshNodesThunk = createAsyncThunk('runtime/refreshNodes', async 
         } else if (id.startsWith('misc_node')) {
             miscNodes += 1;
         }
-        if (type === MiscNodeType.Master) {
-            masters += 1;
-        }
 
         existsNodeTypesCount[type] = (existsNodeTypesCount[type] || 0) + 1;
     });
@@ -136,7 +128,7 @@ export const refreshNodesThunk = createAsyncThunk('runtime/refreshNodes', async 
     const mostFrequentStationType = (Object.entries(existsNodeTypesCount) as [StationType, number][])
         .filter(([type]) => STATION_TYPE_VALUES.has(type))
         .reduce((a, b) => (b[1] > a[1] ? b : a), [StationType.ShmetroBasic, 0])[0];
-    dispatch(setNodesCount({ stations, miscNodes, masters, mostFrequentStationType }));
+    dispatch(setNodesCount({ stations, miscNodes, mostFrequentStationType }));
     const existsNodeTypes = Object.keys(existsNodeTypesCount) as NodeType[];
     dispatch(setExistsNodeTypes(new Set<NodeType>(existsNodeTypes)));
 
@@ -223,9 +215,6 @@ const runtimeSlice = createSlice({
         setRefreshEdges: state => {
             state.refresh.edges = Date.now();
         },
-        setRefreshImages: state => {
-            state.refresh.images = Date.now();
-        },
         setMode: (state, action: PayloadAction<RuntimeMode>) => {
             if (state.mode !== 'free' && !state.mode.startsWith('reconcile-')) state.lastTool = state.mode;
             state.mode = action.payload;
@@ -253,14 +242,12 @@ const runtimeSlice = createSlice({
             action: PayloadAction<{
                 stations: number;
                 miscNodes: number;
-                masters: number;
                 mostFrequentStationType: StationType;
             }>
         ) => {
-            const { stations, miscNodes, masters } = action.payload;
+            const { stations, miscNodes } = action.payload;
             state.count.stations = stations;
             state.count.miscNodes = miscNodes;
-            state.count.masters = masters;
             state.count.mostFrequentStationType = action.payload.mostFrequentStationType;
         },
         setEdgesCount: (state, action: PayloadAction<{ lines: number; parallel: number }>) => {
@@ -304,7 +291,6 @@ export const {
     hideDetailsPanel,
     setRefreshNodes,
     setRefreshEdges,
-    setRefreshImages,
     setMode,
     setKeepLastPath,
     setTheme,

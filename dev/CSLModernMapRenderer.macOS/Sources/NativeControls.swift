@@ -90,9 +90,7 @@ func resizedAppearanceValue(_ value: Any, to total: Double) -> Any {
                 values.append(item["value"] ?? ""); p.addItem(withTitle: kind == "font" ? textValue(item["label"] ?? item["value"]) : NativePresentation.choice(item))
             }
             if let index = values.firstIndex(where: { textValue($0) == textValue(value) }) { p.selectItem(at: index) }
-            else if kind == "font", !textValue(value).isEmpty {
-                values.append(value); p.addItem(withTitle: textValue(value)); p.selectItem(at: values.count - 1)
-            }
+            else if kind == "font", !values.isEmpty { p.selectItem(at: 0) }
             p.target = self; p.action = #selector(changed)
             p.isEnabled = !values.isEmpty
         } else if let b = view as? NSButton { b.state = (value as? Bool == true) ? .on : .off; b.target = self; b.action = #selector(changed) }

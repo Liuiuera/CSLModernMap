@@ -315,15 +315,24 @@ def test_keep_preset_appearance_is_remembered_and_stale_preview_is_rejected(tmp_
         assert backend.pending_preset_update(include_handled=True)
 
 
-def test_legacy_transit_size_plan_keeps_source_and_records_target(tmp_path):
-    from csmodernmap._paths import resource_dir
-    from csmodernmap.theme_size_update import digest, include_view_sizes, plan_update
-
-    calibration = json.loads((resource_dir("resources") / "theme-sizing-calibration.json").read_text())
+def test_legacy_transit_sizes_only_affect_the_converted_theme(tmp_path):
     with backend_at(tmp_path) as backend:
         source = backend.current_style_data()
-    plan = plan_update(source, calibration, source_id="modern")
-    result = include_view_sizes(plan, source, calibration, {"stations.size": 13})
-    assert plan == {"status": "current", "theme": source}
-    assert result["theme"]["transports"]["station"]["diameter"] == 13
-    assert result["record"]["targetDigest"] == digest(result["theme"])
+    original = deepcopy(source)
+    sizes = {"stations.size": 13, "presentation": {"icon_scale": 1.5}}
+    result = theme_migration.convert_theme(source, view_sizes=sizes)
+    assert result["transports"]["station"]["diameter"] == 19.5
+    assert source == original
+    assert sizes == {"stations.size": 13, "presentation": {"icon_scale": 1.5}}
+
+
+def test_legacy_theme_conversion_rejects_non_json_yaml_even_in_removed_fields():
+    source = yaml.safe_load("poi_area: 2020-01-01")
+    with pytest.raises(TypeError, match="not JSON serializable"):
+        theme_migration.convert_theme(source)
+
+
+@pytest.mark.parametrize("key", ["facilities.icon_size", "line_width"])
+def test_legacy_transit_view_rejects_invalid_sizes(key):
+    with pytest.raises(ValueError, match=key):
+        theme_migration.convert_theme({}, view_sizes={key: -1})

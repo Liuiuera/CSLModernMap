@@ -41,13 +41,11 @@ class ArtworkEditor:
             **{method: partial(self.edit, method) for method in _EDIT},
             "getCityArtworkGeometry": self.config.geometry,
             "getCityArtworkCloseup": lambda p: self.config.closeup(p, self.draft),
-            "getArtworkPreferences": lambda p: self.backend.artwork_preferences(p["kind"]),
             "getCityArtworkState": lambda _: self.status(),
             "getCityArtworkSnapshot": self.snapshot,
             "commitCityArtwork": self.commit,
             "restoreCityArtworkPreview": self.restore,
             "leaveCityArtwork": self.leave,
-            "getArtworkDiagnostics": self.delivery.diagnostics,
             "artworkPresented": lambda p: self.delivery.acknowledge(p, self.queue.started),
             "exportCityArtwork": lambda p: export_city_artwork(p, self.draft, self.export, self.epoch, self.event),
         }

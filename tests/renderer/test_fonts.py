@@ -13,30 +13,19 @@ if str(ROOT) not in sys.path:
 
 import csmodernmap.fonts as fonts  # noqa: E402
 from csmodernmap.fonts import (  # noqa: E402
-    available_font_options,
-    font_family_label,
-    font_value_from_label,
     load_pillow_font,
     resolve_font_face,
 )
 
 
 class FontOptionsTest(unittest.TestCase):
-    def test_common_font_is_selectable_and_round_trips_to_yaml_value(self):
-        options = available_font_options()
-        values = {value for value, _label in options}
-        self.assertIn("SimHei", values)
-        self.assertIn("Microsoft YaHei", values)
-
-        label = font_family_label("SimHei", options)
-        self.assertNotEqual(label, "SimHei")
-        self.assertEqual(font_value_from_label(label, options), "SimHei")
-
-    def test_unknown_existing_font_is_preserved_as_a_choice(self):
-        options = available_font_options("ProjectFont")
-        self.assertEqual(options[0], ("ProjectFont", "当前字体 (ProjectFont)"))
-        label = font_family_label("ProjectFont", options)
-        self.assertEqual(font_value_from_label(label, options), "ProjectFont")
+    def test_picker_uses_available_families_for_selection_and_fallback(self):
+        with patch.object(fonts, "_system_families", return_value={"arial": "Arial"}), \
+             patch.object(fonts, "_custom_font_records", return_value=({}, {"example": ("Example", "Custom")})):
+            picker = fonts.FontPicker()
+            self.assertEqual(picker.select("example"), "Example")
+            self.assertEqual(picker.select("Absent"), "Arial")
+            self.assertEqual([item["value"] for item in picker.options], ["Arial", "Example"])
 
     @unittest.skipUnless(sys.platform in ("darwin", "win32"), "requires native system fonts")
     def test_platform_default_is_a_selectable_system_family(self):

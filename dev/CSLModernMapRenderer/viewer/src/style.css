@@ -33,28 +33,6 @@ html[data-ui-appearance="dark"] .maplibregl-ctrl-scale {
   background: rgba(255,255,255,.94); box-shadow: 0 1px 5px rgba(0,0,0,.18);
   font-size: 12px; pointer-events: none;
 }
-/* 操作提示：地图刚画出来时露一次，随后淡出。
-   位置取底边居中 —— 左下是比例尺，右下/左下还可能有水印，只剩底边中段是空的。
-   深浅两套 UI 各有配色：浅色 UI 用深底白字（压在浅色地图上也读得清），
-   深色 UI 反相，免得深底压在深色地图上糊成一团。 */
-#hint {
-  position: absolute; left: 50%; bottom: 26px; z-index: 11;
-  max-width: 72%; padding: 8px 14px; border-radius: 999px;
-  background: rgba(28,34,42,.86); color: #fff;
-  font-size: 12.5px; line-height: 1;
-  box-shadow: 0 2px 10px rgba(0,0,0,.26);
-  pointer-events: none;
-  opacity: 0; visibility: hidden; transform: translateX(-50%) translateY(6px);
-  transition: opacity .3s ease, transform .3s ease, visibility 0s linear .3s;
-}
-#hint.hint-visible {
-  opacity: 1; visibility: visible; transform: translateX(-50%) translateY(0);
-  transition: opacity .3s ease, transform .3s ease, visibility 0s;
-}
-html[data-ui-appearance="dark"] #hint {
-  background: rgba(232,237,243,.93); color: #171c22;
-  box-shadow: 0 2px 12px rgba(0,0,0,.5);
-}
 #selection {
   display: none; position: absolute; z-index: 20; pointer-events: none;
   border: 2px solid #2772e2; background: rgba(39,114,226,.18);

@@ -19,7 +19,6 @@
         "@railmapgen/svg-assets": "^8.0.6",
         "@reduxjs/toolkit": "^2.9.0",
         "bezier-js": "^6.1.4",
-        "expr-eval-fork": "3.0.3",
         "graphology": "^0.26.0",
         "graphology-utils": "^2.5.2",
         "nanoid": "^5.0.9",

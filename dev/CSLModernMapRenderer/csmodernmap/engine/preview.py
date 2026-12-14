@@ -5,7 +5,6 @@ from threading import Event
 from uuid import uuid4
 
 from . import preview_inputs
-from ..i18n import tr
 from ..task_error import error_payload
 from ..ui_contracts import ContextMode, ExportRequest
 
@@ -28,9 +27,6 @@ class Preview:
             "setPreviewEnabled": self.enable,
             "setPreviewOutsideTerrain": self.outside_terrain,
             "getPreviewTheme": lambda p: self.backend.preview_theme(map_symbols=p.get("map")),
-            "getPreviewSettings": lambda _: {"documentEpoch": self.epoch(),
-                                             "performanceDiagnostics": self.backend.performance_diagnostics_enabled},
-            "setPreviewSettings": self.settings,
             "compilePreview": self.compile,
             "refreshPreview": self.refresh,
             "previewPresented": self.presented,
@@ -58,13 +54,6 @@ class Preview:
             raise ValueError("Changing outside terrain requires a CS2 map with outer terrain and a boolean value")
         self.backend.preview_outside_terrain = enabled
         return {"enabled": enabled}
-
-    def settings(self, params):
-        enabled = params.get("performanceDiagnostics")
-        if type(enabled) is not bool:
-            raise ValueError(tr("ui.winui_engine.dispatch.115c909476"))
-        self.backend.set_performance_diagnostics(enabled)
-        return {"performanceDiagnostics": enabled}
 
     def compile(self, params):
         started = self.backend.compile_preview_scene(self.callbacks(), force=bool(params.get("force")))
@@ -133,7 +122,7 @@ class Preview:
                      "cancelled": lambda: self.publish("compatibilityPreviewCancelled", metadata)}
         self._stop.set()
         self._stop = Event()
-        started = self.backend.render_png_export(request, callbacks, file_result=True, preview_stop=self._stop)
+        started = self.backend.render_png_export(request, callbacks, preview_stop=self._stop)
         return {"started": started}
 
     def release(self, params):

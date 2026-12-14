@@ -48,8 +48,7 @@ class Transit:
             "saveDraftTransitOptions": self.save_draft,
         }
 
-    def snapshot_fields(self, fields, style):
-
+    def snapshot_fields(self, style):
         draft = self.draft()
         editing = draft is not None and draft.get("job", {}).get("kind") == "transit"
         views = {
@@ -61,12 +60,8 @@ class Transit:
         selection = {key: self._summary(lines, opts) for key, opts in views.items()}
         return {
             "transitTypes": [{"key": key, "label": tr(label)} for key, label in TRANSIT_TYPES],
-            "mapTransitTypes": list(self.backend.transit_types),
-            "mapTransitLineIds": views["map"].get("line_ids"),
             "mapTransitOptions": views["map"],
             "transitDraftChanged": bool(editing and draft["params"].get("transitChanges")),
-            "mapStations": bool(fields["transport.stations"]),
-            "mapStationNames": bool(fields["transport.station_names"]),
             "transitOptions": views["transit"], "metroOptions": views["metro"],
             "lineSelection": selection,
         }

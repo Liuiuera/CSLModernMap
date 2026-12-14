@@ -16,19 +16,8 @@ namespace CSLModernMap.UI
         private const int Size = 4096;
         private const int WarmupFrames = 8;
         private static Operation current;
-        private static IEnumerator running;
+        private static IEnumerator<object> running;
         private static ExportTaskRunner host;
-
-        private sealed class CaptureLayer
-        {
-            internal readonly bool HideWater, WaterOnly;
-            internal readonly bool ClearBackground;
-            internal readonly string Name;
-            internal readonly bool Alpha;
-            internal CaptureLayer(string name, bool hideWater = false, bool waterOnly = false,
-                bool clearBackground = false, bool alpha = false)
-            { Name = name; HideWater = hideWater; WaterOnly = waterOnly; ClearBackground = clearBackground; Alpha = alpha; }
-        }
 
         internal static void Begin(string outputDirectory, ExportCompleted completed, ExportProgress progress)
         {
@@ -36,9 +25,17 @@ namespace CSLModernMap.UI
             Operation operation = new Operation(outputDirectory, completed, progress);
             current = operation;
             running = Run(operation);
-            host = ExportTaskRunner.Ensure();
-            try { host.StartCoroutine(running); }
-            catch (Exception error) { operation.Complete(error); }
+            try
+            {
+                host = ExportTaskRunner.Ensure();
+                host.StartCoroutine(running);
+            }
+            catch (Exception error)
+            {
+                if (current != operation) throw;
+                try { running.Dispose(); }
+                finally { operation.Complete(error); }
+            }
         }
 
         internal static void Cancel()
@@ -46,33 +43,25 @@ namespace CSLModernMap.UI
             if (current == null || current.Processing) return;
             // Dispose explicitly: StopCoroutine alone must not own resource cleanup.
             Operation operation = current;
-            IEnumerator routine = running;
+            var routine = running;
             if (host != null) host.StopCoroutine(routine);
-            ((IDisposable)routine).Dispose();
-            operation.Complete(new OperationCanceledException("City unloaded during satellite capture"));
+            try { routine.Dispose(); }
+            finally { operation.Complete(new OperationCanceledException("Satellite capture stopped")); }
         }
 
-        private static IEnumerator Run(Operation operation)
+        private static IEnumerator<object> Run(Operation operation)
         {
-            IEnumerator steps = operation.Capture();
             Exception failure = null;
-            try
+            using (var steps = operation.Capture())
             {
                 while (true)
                 {
-                    bool advanced;
-                    try { advanced = steps.MoveNext(); }
+                    try { if (!steps.MoveNext()) break; }
                     catch (Exception error) { failure = error; break; }
-                    if (!advanced) break;
                     yield return steps.Current;
                 }
             }
-            finally
-            {
-                ((IDisposable)steps).Dispose();
-                operation.Complete(failure ?? (operation.Finished ? null :
-                    new OperationCanceledException("Satellite capture stopped")));
-            }
+            operation.Complete(failure);
         }
 
         private sealed class Operation
@@ -85,9 +74,6 @@ namespace CSLModernMap.UI
             private Exception mapWriteError;
             private readonly ExportCompleted completed;
             private readonly SimulationCaptureGate gate = new SimulationCaptureGate();
-            private SimulationManager simulation;
-            private bool previousForcedPause, complete;
-            private volatile bool ownsPause;
             private Camera camera;
             private CameraController controller;
             private bool savedCamera, controllerEnabled, cameraEnabled, orthographic, occlusion;
@@ -99,7 +85,7 @@ namespace CSLModernMap.UI
             private Matrix4x4 originalProjection;
             private bool customProjection;
             private DepthTextureMode depthTextureMode;
-            private int cullingMask, waterLayer;
+            private int cullingMask;
             private CameraClearFlags clearFlags;
             private Color backgroundColor;
             private bool transparentWater;
@@ -107,11 +93,10 @@ namespace CSLModernMap.UI
             private InfoManager.InfoMode infoMode;
             private InfoManager.SubInfoMode infoSubMode;
             private bool notifications, borders, districtNames, propMarkers, disasterMarkers, roadNames;
-            private readonly List<Behaviour> effects = new List<Behaviour>();
-            private readonly List<bool> effectStates = new List<bool>();
+            private readonly List<KeyValuePair<Behaviour, bool>> effects = new List<KeyValuePair<Behaviour, bool>>();
             private RenderTexture originalTarget, target;
             private Texture2D pixels;
-            internal bool Finished, Processing;
+            internal bool Processing;
 
             internal Operation(string outputDirectory, ExportCompleted completed, ExportProgress progress)
             {
@@ -120,65 +105,43 @@ namespace CSLModernMap.UI
                 this.progress = progress;
             }
 
-            private IEnumerator Barrier()
-            {
-                if (!ownsPause || gate.Cancelled) yield break;
-                simulation.ForcedSimulationPaused = true;
-                if (!ownsPause || gate.Cancelled)
-                {
-                    simulation.ForcedSimulationPaused = previousForcedPause;
-                    yield break;
-                }
-                gate.Hold();
-            }
-
-            internal IEnumerator Capture()
+            internal IEnumerator<object> Capture()
             {
                 Directory.CreateDirectory(root);
-                simulation = Singleton<SimulationManager>.instance;
-                previousForcedPause = simulation.ForcedSimulationPaused;
-                ownsPause = true;
-                if (simulation.SimulationPaused || previousForcedPause) gate.StartImmediately();
-                else simulation.AddAction(Barrier());
-                while (!gate.Ready)
-                {
-                    if (!CSLModernMapLoadingExtension.IsLevelLoaded)
-                        throw new OperationCanceledException("City unloaded before satellite capture");
-                    yield return null;
-                }
-
-                // 相机与地图数据共用同一暂停窗口，桥梁合成不再配对旧地图。
                 CSLModernMapExporter mapExporter = new CSLModernMapExporter { TargetDirectory = root };
-                IEnumerator mapCapture = mapExporter.CaptureSteps(simulation.SimulationPaused,
-                    delegate(int value, string key) { ExportStages.Report(progress, value * 30 / 100, key); });
                 try
                 {
-                    while (mapCapture.MoveNext()) yield return mapCapture.Current;
-                }
-                finally { ((IDisposable)mapCapture).Dispose(); }
+                    gate.Begin();
+                    while (!gate.Ready) yield return null;
 
-                IEnumerator images = CaptureImages(mapExporter.CapturedSnapshot.MapTileGrid);
-                try
-                {
-                    while (true)
+                    // 相机与地图数据共用同一暂停窗口，桥梁合成不再配对旧地图。
+                    IEnumerator mapCapture = mapExporter.CaptureSteps(gate.PreviousPause,
+                        delegate(int value, string key) { ExportStages.Report(progress, value * 30 / 100, key); });
+                    using ((IDisposable)mapCapture)
+                        while (mapCapture.MoveNext()) yield return mapCapture.Current;
+
+                    using (var images = CaptureImages(mapExporter.CapturedSnapshot.MapTileGrid))
                     {
-                        bool advanced;
-                        try { advanced = images.MoveNext(); }
-                        catch (OperationCanceledException) { throw; }
-                        catch (Exception error)
+                        while (true)
                         {
-                            if (!CSLModernMapLoadingExtension.IsLevelLoaded) throw;
-                            mapExporter.CapturedSnapshot.SatelliteWarning = Translations.Translate("SATELLITE_CAPTURE_FAILED") + " " + error.Message;
-                            Debug.LogWarning("[CSLModernMap] Satellite capture failed: " + error);
-                            layers = null;
-                            break;
+                            try { if (!images.MoveNext()) break; }
+                            catch (OperationCanceledException) { throw; }
+                            catch (Exception error)
+                            {
+                                mapExporter.CapturedSnapshot.SatelliteWarning = Translations.Translate("SATELLITE_CAPTURE_FAILED") + " " + error.Message;
+                                Debug.LogWarning("[CSLModernMap] Satellite capture failed: " + error);
+                                layers = null;
+                                break;
+                            }
+                            yield return images.Current;
                         }
-                        if (!advanced) break;
-                        yield return images.Current;
                     }
                 }
-                finally { ((IDisposable)images).Dispose(); }
-                Restore();
+                finally
+                {
+                    try { Restore(); }
+                    finally { gate.Release(); }
+                }
                 Processing = true;
                 mapExporter.SatelliteLayers = layers;
                 mapExporter.SatelliteOutputSize = Size;
@@ -196,13 +159,10 @@ namespace CSLModernMap.UI
                 writer.IsBackground = true; writer.Name = "CSLModernMap Satellite Archive Writer"; writer.Start();
                 while (!mapWritten) yield return null;
                 if (mapWriteError != null) throw new IOException("Satellite archive write failed", mapWriteError);
-                Finished = true;
             }
 
-            private IEnumerator CaptureImages(XMLMapTileGrid tiles)
+            private IEnumerator<object> CaptureImages(XMLMapTileGrid tiles)
             {
-                if (tiles == null)
-                    throw new InvalidDataException("Satellite image omitted: map tile layout is unavailable");
                 if (SystemInfo.maxTextureSize < Size)
                     throw new NotSupportedException(Size + " capture exceeds GPU maxTextureSize=" + SystemInfo.maxTextureSize);
 
@@ -249,37 +209,57 @@ namespace CSLModernMap.UI
                 camera.rect = new Rect(0f, 0f, 1f, 1f); camera.aspect = 1f;
                 camera.useOcclusionCulling = false;
                 camera.targetTexture = target; camera.enabled = true;
-                waterLayer = Singleton<TerrainManager>.instance.m_waterLayer;
+                int waterLayer = Singleton<TerrainManager>.instance.m_waterLayer;
                 if (waterLayer < 0 || waterLayer > 31)
                     throw new InvalidOperationException("Invalid terrain water layer: " + waterLayer);
-                if ((cullingMask & (1 << waterLayer)) == 0)
+                int waterMask = 1 << waterLayer;
+                if ((cullingMask & waterMask) == 0)
                     throw new InvalidOperationException("Original camera already excludes water layer " + waterLayer);
-                var captureLayers = new List<CaptureLayer> {
-                    new CaptureLayer("land", hideWater: true),
-                    new CaptureLayer("water", waterOnly: true, clearBackground: true, alpha: true) };
-                for (int layerIndex = 0; layerIndex < captureLayers.Count; layerIndex++)
+                var endOfFrame = new WaitForEndOfFrame();
+                for (int pass = 0; pass < 2; pass++)
                 {
-                    CaptureLayer layer = captureLayers[layerIndex];
-                    for (int effect = 0; effect < effects.Count; effect++) effects[effect].enabled = false;
-                    ExportStages.Report(progress, 30 + layerIndex * 40 / captureLayers.Count, "EXPORT_PROGRESS_SATELLITE_CAPTURE");
-                    ApplyLayer(layer, minHeight, maxHeight, tiles);
+                    bool water = pass == 1;
+                    string name = water ? "water" : "land";
+                    int start = 30 + pass * 20;
+                    foreach (var effect in effects) effect.Key.enabled = false;
+                    ExportStages.Report(progress, start, "EXPORT_PROGRESS_SATELLITE_CAPTURE");
+                    ApplyLayer(water, waterMask, minHeight, maxHeight, tiles);
                     Matrix4x4 requested = camera.projectionMatrix;
-                    IEnumerator capture = CaptureSample(layer.Name, layer.Alpha, requested, camera.cullingMask, 30 + (layerIndex + 1) * 40 / captureLayers.Count - 1);
-                    try { while (capture.MoveNext()) yield return capture.Current; }
-                    finally { ((IDisposable)capture).Dispose(); }
+                    int mask = camera.cullingMask;
+                    for (int frame = 0; frame < WarmupFrames; frame++)
+                        yield return endOfFrame;
+                    if (Singleton<InfoManager>.instance.CurrentMode != InfoManager.InfoMode.None)
+                        throw new InvalidOperationException("Info view did not return to normal for satellite capture");
+                    if (camera.targetTexture != target || camera.cullingMask != mask ||
+                        !MatricesEqual(requested, camera.projectionMatrix))
+                        throw new InvalidOperationException("Camera changed during satellite layer " + name);
+                    pixels = new Texture2D(Size, Size, water ? TextureFormat.RGBA32 : TextureFormat.RGB24, false);
+                    RenderTexture previousActive = RenderTexture.active;
+                    try
+                    {
+                        RenderTexture.active = target;
+                        pixels.ReadPixels(new Rect(0f, 0f, Size, Size), 0, 0, false);
+                        pixels.Apply(false, false);
+                    }
+                    finally { RenderTexture.active = previousActive; }
+                    ExportStages.Report(progress, start + 19, "EXPORT_PROGRESS_SATELLITE_ENCODE");
+                    yield return null;
+                    byte[] encoded = pixels.EncodeToPNG();
+                    if (encoded == null || encoded.Length == 0) throw new IOException("PNG encoding failed: " + name);
+                    layers.Add(name, encoded);
                     // One decoded image at a time; retain only encoded PNGs until packaging.
                     UnityEngine.Object.Destroy(pixels); pixels = null;
                     yield return null;
                 }
             }
 
-            private void ApplyLayer(CaptureLayer layer, float minHeight, float maxHeight, XMLMapTileGrid tiles)
+            private void ApplyLayer(bool water, int waterMask, float minHeight, float maxHeight, XMLMapTileGrid tiles)
             {
                 camera.ResetProjectionMatrix();
                 camera.renderingPath = RenderingPath.DeferredLighting;
-                camera.clearFlags = layer.ClearBackground ? CameraClearFlags.SolidColor : clearFlags;
-                camera.backgroundColor = layer.ClearBackground ? Color.clear : backgroundColor;
-                camera.cullingMask = layer.WaterOnly ? 1 << waterLayer : layer.HideWater ? cullingMask & ~(1 << waterLayer) : cullingMask;
+                camera.clearFlags = water ? CameraClearFlags.SolidColor : clearFlags;
+                camera.backgroundColor = water ? Color.clear : backgroundColor;
+                camera.cullingMask = water ? waterMask : cullingMask & ~waterMask;
                 camera.depthTextureMode = depthTextureMode;
                 Singleton<TerrainManager>.instance.TransparentWater = transparentWater;
                 float halfWorld = tiles.WorldSize / 2;
@@ -305,35 +285,6 @@ namespace CSLModernMap.UI
                 return true;
             }
 
-            private IEnumerator CaptureSample(string name, bool alpha, Matrix4x4 requested, int mask, int encodeProgress)
-            {
-                for (int frame = 0; frame < WarmupFrames; frame++)
-                {
-                    if (!CSLModernMapLoadingExtension.IsLevelLoaded)
-                        throw new OperationCanceledException("City unloaded during satellite capture");
-                    yield return new WaitForEndOfFrame();
-                }
-                if (Singleton<InfoManager>.instance.CurrentMode != InfoManager.InfoMode.None)
-                    throw new InvalidOperationException("Info view did not return to normal for satellite capture");
-                if (camera.targetTexture != target || camera.cullingMask != mask ||
-                    !MatricesEqual(requested, camera.projectionMatrix))
-                    throw new InvalidOperationException("Camera changed during satellite layer " + name);
-                pixels = new Texture2D(Size, Size, alpha ? TextureFormat.RGBA32 : TextureFormat.RGB24, false);
-                RenderTexture previousActive = RenderTexture.active;
-                try
-                {
-                    RenderTexture.active = target;
-                    pixels.ReadPixels(new Rect(0f, 0f, Size, Size), 0, 0, false);
-                    pixels.Apply(false, false);
-                }
-                finally { RenderTexture.active = previousActive; }
-                ExportStages.Report(progress, encodeProgress, "EXPORT_PROGRESS_SATELLITE_ENCODE");
-                yield return null;
-                byte[] encoded = pixels.EncodeToPNG();
-                if (encoded == null || encoded.Length == 0) throw new IOException("PNG encoding failed: " + name);
-                layers.Add(name, encoded);
-            }
-
             private void SaveEnvironment()
             {
                 InfoManager info = Singleton<InfoManager>.instance;
@@ -353,7 +304,7 @@ namespace CSLModernMap.UI
                         type != "UnityStandardAssets.ImageEffects.DepthOfField" &&
                         type != "ColossalFramework.FilmGrainEffect")
                         continue;
-                    effects.Add(behaviour); effectStates.Add(behaviour.enabled);
+                    effects.Add(new KeyValuePair<Behaviour, bool>(behaviour, behaviour.enabled));
                 }
                 savedEnvironment = true;
                 info.SetCurrentMode(InfoManager.InfoMode.None, InfoManager.SubInfoMode.Default);
@@ -368,8 +319,8 @@ namespace CSLModernMap.UI
             private void RestoreEnvironment()
             {
                 if (!savedEnvironment) return;
-                for (int i = 0; i < effects.Count; i++)
-                    if (effects[i] != null) effects[i].enabled = effectStates[i];
+                foreach (var effect in effects)
+                    if (effect.Key != null) effect.Key.enabled = effect.Value;
                 Singleton<NotificationManager>.instance.NotificationsVisible = notifications;
                 Singleton<GameAreaManager>.instance.BordersVisible = borders;
                 Singleton<DistrictManager>.instance.NamesVisible = districtNames;
@@ -410,12 +361,6 @@ namespace CSLModernMap.UI
                     try { RestoreEnvironment(); }
                     finally
                     {
-                        if (ownsPause)
-                        {
-                            ownsPause = false;
-                            gate.Release();
-                            simulation.ForcedSimulationPaused = previousForcedPause;
-                        }
                         if (target != null) { target.Release(); UnityEngine.Object.Destroy(target); target = null; }
                     }
                 }
@@ -423,14 +368,8 @@ namespace CSLModernMap.UI
 
             internal void Complete(Exception error)
             {
-                if (complete) return;
-                complete = true;
-                try { Restore(); }
-                finally
-                {
-                    if (pixels != null) { UnityEngine.Object.Destroy(pixels); pixels = null; }
-                    current = null; running = null;
-                }
+                try { if (pixels != null) UnityEngine.Object.Destroy(pixels); }
+                finally { current = null; running = null; }
                 layers = null;
                 completed(summary, error);
             }

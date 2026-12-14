@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import os
 import re
+import struct
 import sys
 from contextlib import contextmanager
 from contextvars import ContextVar
@@ -48,10 +49,6 @@ def _norm(value: str) -> str:
     return " ".join(str(value or "").strip().casefold().split())
 
 
-# ---------------------------------------------------------------- 用户字体
-# 用户把自行获取的字体文件放入 exe 旁的 custom_fonts/，程序按族名自动
-# 识别并优先生效。mtime 缓存：目录内容变化时重扫，运行中放入也生效。
-
 _USER_FONT_EXTS = (".ttf", ".otf", ".ttc", ".otc")
 _BOLD_SUB_RE = re.compile(r"\b(bold|semibold|demibold|heavy|black)\b", re.IGNORECASE)
 
@@ -59,7 +56,7 @@ _BOLD_SUB_RE = re.compile(r"\b(bold|semibold|demibold|heavy|black)\b", re.IGNORE
 @lru_cache(maxsize=1)
 def _custom_fonts(directory, mtime):
     """仅解析用户放入 custom_fonts 的文件，目录变化后刷新。"""
-    from fontTools.ttLib import TTFont
+    from fontTools.ttLib import TTFont, TTLibError
 
     by_name, labels = {}, {}
     try:
@@ -75,9 +72,9 @@ def _custom_fonts(directory, mtime):
                 display = name.getDebugName(1) or path.stem
                 family = name.getDebugName(16) or display
                 bold = bool(_BOLD_SUB_RE.search(name.getDebugName(2) or ""))
-        except Exception:  # 单个损坏的用户文件不影响系统字体。
+        except (TTLibError, OSError, KeyError, ValueError, struct.error):
             continue
-        labels.setdefault(_norm(family), display)
+        labels.setdefault(_norm(family), (family, display))
         for alias in (family, display, path.stem, path.name):
             by_name.setdefault(_norm(alias), {}).setdefault(bold, path)
     return by_name, dict(sorted(labels.items()))
@@ -103,15 +100,55 @@ def _system_families():
     return {_norm(name): name for name in sorted(_native.families(), key=_norm)} if _native else {}
 
 
-def available_font_options(current: str | None = None) -> list[tuple[str, str]]:
-    choices = {_norm(value): (value, label) for value, label in COMMON_FONT_OPTIONS}
-    for families in (_system_families(), _custom_font_records()[1]):
-        for key, name in families.items():
-            choices.setdefault(key, (name, name))
-    current = str(current or "").strip()
-    if current and _norm(current) not in choices:
-        return [(current, f"当前字体 ({current})"), *choices.values()]
-    return list(choices.values())
+class FontPicker:
+    """同一份本机字体表用于下拉选项、当前值与缺失字体的默认值。"""
+
+    def __init__(self):
+        self._names = {}
+        self.options = []
+        system = _system_families()
+        labels = dict(COMMON_FONT_OPTIONS)
+        for name in dict.fromkeys((_DEFAULT, *labels)):
+            if _norm(name) in system:
+                self._add(name, labels.get(name, name))
+        for family, label in _custom_font_records()[1].values():
+            self._add(family, label)
+        for name in system.values():
+            self._add(name, name)
+
+    def _add(self, name, label):
+        key = _norm(name)
+        if key and key not in self._names:
+            self._names[key] = name
+            self.options.append({"value": name, "label": label})
+
+    def select(self, name):
+        match = self._names.get(_norm(name))
+        if match:
+            return match
+        # 主题也可以显式指定本机字体文件。
+        if isinstance(name, str) and Path(name).suffix.lower() in _USER_FONT_EXTS:
+            face = resolve_font_face(name)
+            if face and not face.substituted:
+                self._add(name, name)
+                return name
+        return self.options[0]["value"] if self.options else ""
+
+    def fields(self, values):
+        from .ribbon_schema import FIELDS
+        for key, value in values.items():
+            if FIELDS[key].kind == "font":
+                values[key] = self.select(value)
+        return values
+
+    def apply(self, data):
+        """仅用于已经复制出的编辑数据，不在打开主题时写回磁盘。"""
+        for key, value in data.items():
+            if key == "font" and isinstance(value, str):
+                data[key] = self.select(value)
+            elif isinstance(value, dict):
+                self.apply(value)
+        return data
 
 
 @lru_cache(maxsize=128)
@@ -180,37 +217,14 @@ def resolve_font_face(font_name=None, bold=False) -> FontFace | None:
     return cache[key]
 
 
-def resolve_text_font(font_name=None, bold=False) -> Path | None:
-    face = resolve_font_face(font_name, bold)
-    return face.path if face else None
-
-
 def load_pillow_font(size, font_name=None, bold=False, *, minimum_size=6, cache=None):
     size_px = max(round(float(size)), minimum_size)
-    face = resolve_font_face(font_name, bold)
-    key = (face, size_px)
+    key = (font_name, bold, size_px)
     if cache is not None and key in cache:
         return cache[key]
+    face = resolve_font_face(font_name, bold)
     font = (ImageFont.truetype(str(face.path), size_px, index=face.index)
             if face else ImageFont.load_default())
     if cache is not None:
         cache[key] = font
     return font
-
-
-def font_family_label(value: str, options: list[tuple[str, str]] | None = None) -> str:
-    """将 YAML 中的字体值转换为编辑器显示值。"""
-    value = str(value or "").strip()
-    norm = _norm(value)
-    for option_value, label in options or available_font_options(value):
-        if _norm(option_value) == norm:
-            return label
-    return value
-
-
-def font_value_from_label(label: str, options: list[tuple[str, str]]) -> str:
-    """将编辑器显示值还原为写入 YAML 的稳定字体名。"""
-    for value, option_label in options:
-        if option_label == label:
-            return value
-    return str(label or "").strip()
