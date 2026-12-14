@@ -6,7 +6,8 @@ import pytest
 from PIL import Image
 
 from csmodernmap.satellite_filter import PRESETS, apply_filter, filter_key, image_key, satellite_image
-from csmodernmap.theme_contract import normalize_theme, validate_theme_values
+from csmodernmap.engine.themes import validate_theme_draft
+from csmodernmap.theme_contract import validate_theme_values
 from csmodernmap.theme_metadata import describe_theme
 from test_cmm11_archive import members, package
 from csmodernmap.cmm.loader import load_document
@@ -26,7 +27,7 @@ def test_imaging_preserves_alpha_size_and_is_repeatable(preset):
 
 
 def test_shared_settings_and_validation(modern_style):
-    theme = normalize_theme(modern_style.data)
+    theme = validate_theme_draft(modern_style.data)
     fields = describe_theme(theme)
     assert theme['satellite'] == {'preset': 'original', 'intensity': 100, 'quality': 'original'}
     assert {key for key in fields if key.startswith('satellite.')} == {'satellite.quality', 'satellite.preset', 'satellite.intensity'}
@@ -118,13 +119,13 @@ def test_satellite_crop_reports_embedded_texture_size(tmp_path):
         uri = cropped["embedded"]["images"]["satellite.png"]
         with Image.open(io.BytesIO(base64.b64decode(uri.split(",", 1)[1]))) as image:
             assert image.size == (32, 64)
-            assert cropped["manifest"]["satelliteSize"] == cropped["satelliteSize"] == list(image.size)
+            assert cropped["manifest"]["satelliteSize"] == list(image.size)
     for excluded in (payload_from_preview_bundle(bundle, region=[500, 500, 600, 600]),
                      payload_from_preview_bundle(bundle, region=region, visibility={"satellite": False})):
         assert not excluded["manifest"]["satelliteAvailable"]
         assert "satellite" not in excluded["manifest"]["sources"]
         assert "satellite.png" not in excluded["embedded"]["images"]
-    assert full["satelliteSize"] == manifest["satelliteSize"] == [128, 128]
+    assert full["manifest"]["satelliteSize"] == manifest["satelliteSize"] == [128, 128]
     assert manifest["satelliteAvailable"]
 
 

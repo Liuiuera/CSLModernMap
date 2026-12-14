@@ -8,7 +8,6 @@ from ...cmm import DisplayName, JobParams as TransitJobParams, ObjectRef, POI, S
 from ...building_names import is_unresolved_building_name
 from ..transit import build_transit_model
 from ..transit.name import resolve_stop_names
-from .catalog import PoiCatalogDefinition, PoiKindSpec
 from .direct_mapping import GENERIC_BUILDING_ICON, document_warnings, entry_key, game_for, load_mapping
 from .decorative import DECORATIVE_POI_KINDS
 from .merge import MergeProfile, merge, strong_name_key
@@ -21,6 +20,7 @@ from .facility import FacilityGroupCatalog, build_facility_groups
 FORMAL_SOURCES = frozenset({"building", "stop", "park"})
 CATALOG_SOURCES = frozenset({*FORMAL_SOURCES, "traffic_light", "highway_gate"})
 GENERIC_BUILDING_KIND = "other"
+DEFAULT_PRIORITY = 50
 
 
 def _value_text(value: Any) -> str:
@@ -133,24 +133,22 @@ def _resolve_name(
     return DisplayName()
 
 
-def _priority(spec: PoiKindSpec, kind: str, params: POIJobParams) -> int:
+def _priority(kind: str, params: POIJobParams) -> int:
     raw = params.priority_overrides.get(kind)
     if raw is None:
-        return spec.priority
+        return DEFAULT_PRIORITY
     if isinstance(raw, Mapping):
         if "absolute" in raw:
             return int(raw["absolute"])
         if "value" in raw and str(raw.get("mode", "delta")).casefold() in {"absolute", "abs"}:
             return int(raw["value"])
         raw = raw.get("delta", raw.get("value", 0))
-    return spec.priority + int(raw)
+    return DEFAULT_PRIORITY + int(raw)
 
 
-def _overrides_for(spec: PoiKindSpec, kind: str, params: POIJobParams) -> tuple[bool, float, bool, bool]:
-    enabled = spec.dedupe.enabled
-    distance = spec.dedupe.distance_m
-    same_name = spec.dedupe.same_name
-    same_icon = spec.dedupe.same_icon
+def _overrides_for(kind: str, params: POIJobParams) -> tuple[bool, float, bool, bool]:
+    enabled = same_name = same_icon = True
+    distance = 48.0
     raw = params.dedupe_overrides.get(kind)
     if isinstance(raw, Mapping):
         enabled = bool(raw.get("enabled", raw.get("merge_enabled", enabled)))
@@ -162,21 +160,13 @@ def _overrides_for(spec: PoiKindSpec, kind: str, params: POIJobParams) -> tuple[
     return enabled, max(distance, 0.0), same_name, same_icon
 
 
-def _allowed(params: POIJobParams, source_kind: str, kind: str, spec: PoiKindSpec) -> bool:
-    if spec.deprecated or params.scope not in spec.scopes:
-        return False
+def _allowed(params: POIJobParams, source_kind: str) -> bool:
     if params.scope == "transit":
         return source_kind == "stop"
-    if params.scope == "metro":
-        return False
-    if source_kind not in CATALOG_SOURCES and source_kind != "custom":
-        return False
-    return True
+    return source_kind in CATALOG_SOURCES or source_kind == "custom"
 
 
 def _make_poi(
-    mapdata: Any,
-    catalog: PoiCatalogDefinition,
     params: POIJobParams,
     *,
     poi_id: str,
@@ -195,14 +185,10 @@ def _make_poi(
     min_zoom: float | None = None,
     source_raw: str = "",
 ) -> POI | None:
-    spec = catalog.get(kind) or PoiKindSpec(
-        kind, kind, kind, "", 50, 0.0,
-        scopes=("normal", "transit", "svg"),
-        draw_name=source_kind not in {"traffic_light", "highway_gate"})
-    if not _allowed(params, source_kind, kind, spec):
+    if not _allowed(params, source_kind):
         return None
     resolved_name = _resolve_name(explicit_name)
-    enabled, distance, same_name, same_icon = _overrides_for(spec, kind, params)
+    enabled, distance, same_name, same_icon = _overrides_for(kind, params)
     rule = "facility" if source_kind != "stop" else "stop"
     if source_kind == "stop":
         distance = 32.0
@@ -219,12 +205,12 @@ def _make_poi(
         anchor=anchor,
         icon_key=icon_key or "",
         name=resolved_name,
-        priority=_priority(spec, kind, params) if priority is None else int(priority),
-        min_zoom=(params.min_zoom_overrides.get(kind, spec.min_zoom)
+        priority=_priority(kind, params) if priority is None else int(priority),
+        min_zoom=(params.min_zoom_overrides.get(kind, 0.0)
                   if min_zoom is None else float(min_zoom)),
         pool_key="",
         name_pool_key="",
-        draw_name=spec.draw_name and bool(resolved_name.text),
+        draw_name=source_kind not in {"traffic_light", "highway_gate"} and bool(resolved_name.text),
         dedupe_group=dedupe_group,
         derived_from=tuple(derived_from) or (f"{source_kind}:{source_id}",),
         semantic_level=semantic_level,
@@ -294,8 +280,7 @@ def _transport_stops(mapdata: Any, params: POIJobParams, *, session=None) -> tup
 
 
 def _collect_buildings(
-    mapdata: Any, catalog: PoiCatalogDefinition,
-    params: POIJobParams, facility_catalog: FacilityGroupCatalog | None = None,
+    mapdata: Any, params: POIJobParams, facility_catalog: FacilityGroupCatalog | None = None,
 ) -> list[POI]:
     facility_catalog = facility_catalog or FacilityGroupCatalog()
     result: list[POI] = []
@@ -346,11 +331,10 @@ def _collect_buildings(
             if parent_poi_id:
                 min_zoom = max(
                     params.children_min_zoom,
-                    params.min_zoom_overrides.get(kind,
-                                                   (catalog.get(kind).min_zoom if catalog.get(kind) else 0.0)),
+                    params.min_zoom_overrides.get(kind, 0.0),
                 )
         poi = _make_poi(
-            mapdata, catalog, params,
+            params,
             poi_id=f"b:{building_id}:{kind}", kind=kind,
             source_kind="building", source_id=building_id,
             anchor=_center(points), explicit_name=name,
@@ -370,8 +354,7 @@ def _collect_buildings(
 
 
 def _collect_stops(
-    mapdata: Any, catalog: PoiCatalog,
-    params: POIJobParams, *, session=None,
+    mapdata: Any, params: POIJobParams, *, session=None,
 ) -> list[POI]:
     by_source: dict[tuple[int, int | None, str], list[POI]] = {}
     for stop in _transport_stops(mapdata, params, session=session):
@@ -384,7 +367,7 @@ def _collect_stops(
             anchor = getattr(node, "pos", None)
         anchor = anchor if isinstance(anchor, Vec3) else _center((), fallback=anchor)
         poi = _make_poi(
-            mapdata, catalog, params,
+            params,
             poi_id=f"s:{stop_id}:{kind}", kind=kind,
             source_kind="stop", source_id=stop_id, anchor=anchor,
             explicit_name=getattr(stop, "name", ""),
@@ -467,8 +450,7 @@ def _park_name(park: Any) -> DisplayName:
 
 
 def _collect_parks(
-    mapdata: Any, catalog: PoiCatalogDefinition,
-    params: POIJobParams, facility_catalog: FacilityGroupCatalog | None = None,
+    mapdata: Any, params: POIJobParams, facility_catalog: FacilityGroupCatalog | None = None,
 ) -> list[POI]:
     facility_catalog = facility_catalog or FacilityGroupCatalog()
     result: list[POI] = []
@@ -494,7 +476,7 @@ def _collect_parks(
         if position is None:
             raise ValueError(f"功能区 {park_id} 缺少游戏默认名称位置，无法生成区域 POI。")
         poi = _make_poi(
-            mapdata, catalog, params,
+            params,
             poi_id=f"p:{park_id}", kind=kind,
             source_kind="park", source_id=park_id,
             anchor=_center((), fallback=position), explicit_name=_park_name(park),
@@ -514,7 +496,6 @@ def _collect_parks(
 
 def _collect_facility_parents(
     mapdata: Any, facility_catalog: FacilityGroupCatalog,
-    catalog: PoiCatalogDefinition,
     params: POIJobParams,
 ) -> list[POI]:
     result: list[POI] = []
@@ -535,7 +516,7 @@ def _collect_facility_parents(
         kind = icon_key
         explicit_name = group.name
         poi = _make_poi(
-            mapdata, catalog, params,
+            params,
             poi_id=group.id, kind=kind, source_kind="park", source_id=zone_id,
             anchor=group.anchor, explicit_name=explicit_name,
             icon_key=icon_key,
@@ -553,7 +534,7 @@ def _collect_facility_parents(
 
 
 def _collect_custom(
-    mapdata: Any, catalog: PoiCatalogDefinition, params: POIJobParams,
+    mapdata: Any, params: POIJobParams,
 ) -> list[POI]:
     result: list[POI] = []
     if params.scope == "transit":
@@ -571,7 +552,7 @@ def _collect_custom(
         y = item.get("y", position.get("y", 0.0) if isinstance(position, Mapping) else 0.0)
         icon_key = _value_text(item.get("icon_key", "")) or None
         poi = _make_poi(
-            mapdata, catalog, params,
+            params,
             poi_id=f"c:{source_id}:{kind}", kind=kind,
             source_kind="custom", source_id=source_id,
             anchor=Vec3(float(x), float(y), float(z)),
@@ -585,8 +566,7 @@ def _collect_custom(
 
 
 def _collect_lights(
-    mapdata: Any, catalog: PoiCatalogDefinition,
-    params: POIJobParams,
+    mapdata: Any, params: POIJobParams,
 ) -> list[POI]:
     """从共享世界坐标目录推导有效交通灯 POI。"""
     if params.scope == "transit":
@@ -606,7 +586,7 @@ def _collect_lights(
         except (TypeError, ValueError):
             source_id = index
         poi = _make_poi(
-            mapdata, catalog, params,
+            params,
             poi_id=f"traffic_light:{source_id}:traffic_light",
             kind="traffic_light", source_kind="traffic_light",
             icon_key=entry_key(game_for(mapdata), "traffic_light"),
@@ -625,8 +605,7 @@ def _segment_type(mapdata: Any, segment: Any) -> Any | None:
 
 
 def _collect_highway_gates(
-    mapdata: Any, catalog: PoiCatalogDefinition,
-    params: POIJobParams,
+    mapdata: Any, params: POIJobParams,
 ) -> list[POI]:
     """为位图和 SVG 消费者统一推导高速公路出入口 POI。"""
     if params.scope == "transit":
@@ -671,7 +650,7 @@ def _collect_highway_gates(
         if position is None:
             continue
         poi = _make_poi(
-            mapdata, catalog, params,
+            params,
             poi_id=f"highway_gate:{node_id}:{kind}", kind=kind,
             icon_key=entry_key(game_for(mapdata), kind),
             source_kind="highway_gate", source_id=node_id,
@@ -691,7 +670,6 @@ def produce(
     mapdata: Any,
     job_params: POIJobParams | Mapping[str, Any] | None = None,
     *,
-    catalog: PoiCatalogDefinition | None = None,
     style: Mapping[str, Any] | None = None,
     override_path: str | None = None,
     direct: dict | None = None,
@@ -704,12 +682,6 @@ def produce(
         params = job_params
     else:
         params = POIJobParams(**dict(job_params))
-    definition = catalog or PoiCatalogDefinition(2, {})
-    if params.scope == "metro":
-        return PoiCatalog(
-            pois=(), kinds=definition.active_kind_keys, scope=params.scope,
-            params_fingerprint=params.fingerprint,
-        )
 
     if direct is None:
         direct = load_mapping(override_path)
@@ -722,17 +694,17 @@ def produce(
         buildings, parks, facility_parents = [], [], []
     else:
         buildings = _collect_buildings(
-            mapdata, definition, params, facility_catalog)
+            mapdata, params, facility_catalog)
         parks = _collect_parks(
-            mapdata, definition, params, facility_catalog)
+            mapdata, params, facility_catalog)
         facility_parents = _collect_facility_parents(
-            mapdata, facility_catalog, definition, params)
+            mapdata, facility_catalog, params)
     stops = _annotate_stop_groups(
-        _collect_stops(mapdata, definition, params, session=session),
+        _collect_stops(mapdata, params, session=session),
         facility_catalog, params)
-    lights = _collect_lights(mapdata, definition, params)
-    highway_gates = _collect_highway_gates(mapdata, definition, params)
-    custom = _collect_custom(mapdata, definition, params)
+    lights = _collect_lights(mapdata, params)
+    highway_gates = _collect_highway_gates(mapdata, params)
+    custom = _collect_custom(mapdata, params)
     if not params.show_decorative_pois:
         # 合并只保留代表的身份和名称，必须先排除装饰候选，设施关系仍完整保留。
         buildings = [poi for poi in buildings if poi.kind not in DECORATIVE_POI_KINDS]

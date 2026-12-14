@@ -1,4 +1,5 @@
 """输出面板设置及预览、制图、导出共用的作业快照。"""
+from copy import deepcopy
 from dataclasses import replace
 
 from ..export_region import clip_bounds
@@ -9,23 +10,24 @@ from ..output_profiles import (OUTPUT_PROFILE_TARGETS, OutputProfileValidationEr
 from ..poi_profiles import canonical_profile_target, default_poi_profile, policy_target
 from ..theme_contract import sanitize_theme_data
 from ..ui_contracts import ContextMode, RenderRegion
+from .render_inputs import export_bounds
 
 
 def format_capabilities(context, *, growth=False):
     if context == ContextMode.METRO:
         # 编辑器直接保存工程和图像。引擎只从城市线路生成 RMG 目录。
         return {"RMG": dict(targetKind="directory", outputProfileTarget=None, outputFields=[],
-                            showsRange=False, showsPoiProfile=False, resultImage=False)}
+                            showsRange=False, showsPoiProfile=False)}
     target = "transit_png" if context == ContextMode.TRANSIT else "normal_png"
     png = dict(targetKind="file", outputProfileTarget=target,
                outputFields=["size", "rotation", "elementScale"],
-               showsRange=True, showsPoiProfile=True, resultImage=True)
+               showsRange=True, showsPoiProfile=True)
     if context == ContextMode.NORMAL and growth:
         from ..city_growth import GROWTH_GIF_DEFAULT_SIZE, GROWTH_GIF_SIZES
         gif = dict(png, outputFields=["size", "rotation"], sizePresets=GROWTH_GIF_SIZES,
-                   defaultSize=GROWTH_GIF_DEFAULT_SIZE, resultImage=False)
+                   defaultSize=GROWTH_GIF_DEFAULT_SIZE)
         return {"PNG": png, "GIF": gif}
-    html = dict(png, outputFields=["rotation", "htmlQuality"], showsPoiProfile=False, resultImage=False)
+    html = dict(png, outputFields=["rotation", "htmlQuality"], showsPoiProfile=False)
     return {"PNG": png, "HTML": html}
 
 
@@ -52,8 +54,7 @@ class Output:
 
     def settings(self):
         backend = self.backend
-        return {"size": backend.size, "rotation": backend.rotation, "aa": backend.aa,
-                "rangeN": backend.range_n, "rangeAnchor": backend.range_anchor}
+        return {"size": backend.size, "rotation": backend.rotation, "aa": backend.aa}
 
     def reset_fields(self, params):
         self.require_epoch(params)
@@ -97,10 +98,6 @@ class Output:
             if "documentEpoch" in params:
                 self.require_epoch(params)
             backend.set_rotation((backend.rotation + value) % 360)
-        elif key == "rangeN":
-            backend.set_range_n(value)
-        elif key == "rangeAnchor":
-            backend.set_range_anchor(value)
         else:
             raise ValueError(f"unknown output option: {key}")
         return self.settings()
@@ -209,23 +206,39 @@ class Output:
             layers = backend.map_layer_visibility()
         target = capability["outputProfileTarget"]
         view = canonical_profile_target(target)
-        poi_target = policy_target("preview" if preview or output_format == "HTML" else "png", view)
+        if "previewSizing" in params:
+            raise ValueError("previewSizing is retired; use elementScale")
+        if output_format == "HTML":
+            # 网页沿用两个预览视图的策略，方向和画质在提交时固定。
+            style = backend.current_style_data()
+            transit = context == ContextMode.TRANSIT
+            options = (backend.transit_options(style=style) if transit
+                       else backend.map_transit_options(render=True, style=style))
+            profiles = {key: backend.get_poi_profile(policy_target("preview", key))
+                        for key in ("normal", "transit")}
+            if frozen_profile is not None:
+                profiles[view] = deepcopy(frozen_profile)
+            return {
+                "region": export_bounds(backend.document, region),
+                "output_profile": {"rotation": output["rotation"], "htmlQuality": output["htmlQuality"]},
+                "view": {"mode": "transit" if transit else "map", "options": deepcopy(options)},
+                "preview_profiles": profiles, "poi_visibility_snapshot": visibility,
+                "document_epoch": self.epoch(),
+            }, sanitize_theme_data(style), layers
+
+        poi_target = policy_target("preview" if preview else "png", view)
         job = backend.build_png_export_job(
             target, region, output,
             poi_profile=frozen_profile, poi_visibility_snapshot=visibility, poi_profile_target=poi_target,
-            full_city_default=region is None, include_satellite=stage == 100 and prepare_satellite and output_format != "HTML")
+            include_satellite=stage == 100 and prepare_satellite and output_format != "HTML")
         job.update(output_profile=output, poi_visibility_snapshot=visibility,
                    profile_target=target, poi_profile_target=poi_target)
-        if output_format == "HTML":
-            job["preview_profiles"] = {
-                key: job["poi_profile"] if key == view else backend.get_poi_profile(policy_target("preview", key))
-                for key in ("normal", "transit")}
 
-        overrides = job["ui"]["style_overrides"]
-        theme = sanitize_theme_data(overrides[job["style"]])
-        overrides[job["style"]] = theme
-        if "previewSizing" in params:
-            raise ValueError("previewSizing is retired; use elementScale")
+        identity = backend.theme_stem
+        job["style"] = identity
+        overrides = job["ui"].setdefault("style_overrides", {})
+        theme = sanitize_theme_data(overrides.get(identity) or backend.current_style_data())
+        overrides[identity] = theme if draft_rotation is not None else deepcopy(theme)
         if growth:
             from .render_inputs import visible_layers
             layers = stage_visibility(layers, stage)

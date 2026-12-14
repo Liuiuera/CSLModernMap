@@ -17,7 +17,7 @@ def test_winui_relative_rotation_and_theme_response(tmp_path):
     backend = GuirBackend(LoopScheduler(), settings_dir=tmp_path)
     server = EngineServer(io.StringIO(), io.StringIO(), backend)
     try:
-        hello = server.dispatch("hello", {"protocolVersion": 1, "compactSnapshot": True})
+        hello = server.dispatch("hello", {"protocolVersion": 1.1})
         assert hello["language"]
         before = server.dispatch("getSnapshot", {})
         angle = before["output"]["rotation"]

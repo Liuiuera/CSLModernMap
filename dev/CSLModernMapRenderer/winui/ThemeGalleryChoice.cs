@@ -5,8 +5,6 @@ namespace CSLModernMapWinUI;
 
 public sealed class ThemeGalleryChoice
 {
-    public ThemeGalleryChoice(string id, string name) : this(id, name, null) { }
-
     public ThemeGalleryChoice(string id, string name, string? previewId)
     {
         Id = id;

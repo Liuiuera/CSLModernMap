@@ -1,5 +1,5 @@
 using System;
-using System.Collections;
+using System.Collections.Generic;
 using Colossal.Serialization.Entities;
 using Game;
 using Game.SceneFlow;
@@ -12,7 +12,7 @@ namespace CSLModernMap.Systems
     public sealed partial class MapExportUISystem
     {
         private const float SatelliteDialogCloseDelaySeconds = 0.5f;
-        private IEnumerator m_SatelliteExport;
+        private IEnumerator<object> m_SatelliteExport;
 
         internal static void StopSatelliteExport() => s_Instance?.CancelSatelliteExport();
 
@@ -25,10 +25,10 @@ namespace CSLModernMap.Systems
                 return;
 
             GameManager.instance?.StopCoroutine(run);
-            (run as IDisposable)?.Dispose();
+            run.Dispose();
         }
 
-        private IEnumerator RunSatelliteExport(GameManager game, string directory)
+        private IEnumerator<object> RunSatelliteExport(GameManager game, string directory)
         {
             var steps = CaptureSatelliteExport(game, directory);
             game.onGamePreload += CancelSatelliteExportOnLoad;
@@ -38,14 +38,9 @@ namespace CSLModernMap.Systems
             {
                 while (true)
                 {
-                    bool advanced;
-                    try { advanced = steps.MoveNext(); }
+                    try { finished = !steps.MoveNext(); }
                     catch (Exception error) { failure = error; break; }
-                    if (!advanced)
-                    {
-                        finished = true;
-                        break;
-                    }
+                    if (finished) break;
                     yield return steps.Current;
                 }
             }
@@ -53,14 +48,14 @@ namespace CSLModernMap.Systems
             {
                 game.onGamePreload -= CancelSatelliteExportOnLoad;
                 m_SatelliteExport = null;
-                (steps as IDisposable)?.Dispose();
+                steps.Dispose();
                 if (!finished)
                     FailExport(failure ?? new OperationCanceledException(
                         ModText.Get("CSLModernMap.UI.ExportProgress.SatelliteCancelled")));
             }
         }
 
-        private IEnumerator CaptureSatelliteExport(GameManager game, string directory)
+        private IEnumerator<object> CaptureSatelliteExport(GameManager game, string directory)
         {
             yield return new WaitForSecondsRealtime(SatelliteDialogCloseDelaySeconds);
             MarkExportStarted("CSLModernMap.UI.ExportProgress.CapturingSatellite");
@@ -69,16 +64,14 @@ namespace CSLModernMap.Systems
             SatelliteCapture.Image satellite = null;
             string satelliteWarning = null;
             ExportResult result;
-            string[] sections;
+            string[] text;
             try
             {
-                var images = CaptureSatelliteImage(game, simulation, image => satellite = image);
-                try
+                using (var images = CaptureSatelliteImage(game, simulation, image => satellite = image))
                 {
                     while (true)
                     {
-                        bool advanced;
-                        try { advanced = images.MoveNext(); }
+                        try { if (!images.MoveNext()) break; }
                         catch (Exception error)
                         {
                             Mod.log.Warn("[export] Satellite capture failed. Continuing with city data: " + error);
@@ -86,14 +79,8 @@ namespace CSLModernMap.Systems
                             simulation.selectedSpeed = previousSpeed;
                             break;
                         }
-                        if (!advanced)
-                            break;
                         yield return images.Current;
                     }
-                }
-                finally
-                {
-                    (images as IDisposable)?.Dispose();
                 }
 
                 ExportReport.MarkRunning(satelliteWarning == null
@@ -103,17 +90,17 @@ namespace CSLModernMap.Systems
                 yield return null;
                 yield return null;
 
-                result = CaptureCmmExport(out sections, directory, satellite: satellite, satelliteWarning: satelliteWarning);
+                result = CaptureCmmExport(out text, directory, satellite: satellite, satelliteWarning: satelliteWarning);
             }
             finally
             {
                 simulation.selectedSpeed = previousSpeed;
             }
 
-            BeginExportWrite(result, sections, satellite?.Png);
+            BeginExportWrite(result, text, satellite?.Png);
         }
 
-        private IEnumerator CaptureSatelliteImage(GameManager game, SimulationSystem simulation,
+        private IEnumerator<object> CaptureSatelliteImage(GameManager game, SimulationSystem simulation,
             Action<SatelliteCapture.Image> onCaptured)
         {
             simulation.selectedSpeed = 0;
@@ -125,16 +112,8 @@ namespace CSLModernMap.Systems
             SatelliteCapture.Image satellite;
             using (var capture = new SatelliteCapture(World, game))
             {
-                var images = capture.RunExport();
-                try
-                {
-                    while (images.MoveNext())
-                        yield return images.Current;
-                }
-                finally
-                {
-                    (images as IDisposable)?.Dispose();
-                }
+                using (var frames = capture.RunExport())
+                    while (frames.MoveNext()) yield return frames.Current;
                 satellite = capture.GetImage();
             }
             onCaptured(satellite);

@@ -74,30 +74,6 @@ def source_water(session, mapdata):
     return None if geometry is None else water_surface(geometry)
 
 
-def draw_water_surface(image, geometry, cfg, *, offset=(0, 0)):
-    if not bool(cfg.get("enabled", True)) or geometry.is_empty:
-        return
-    import aggdraw
-    from PIL import Image
-    from shapely.geometry.polygon import orient
-    overlay = Image.new("RGBA", image.size, (0, 0, 0, 0))
-    draw = aggdraw.Draw(overlay)
-    fill = tuple(cfg.get("color_rgb", (116, 190, 222)))
-    alpha = max(72, min(int(cfg.get("alpha", 84)), 255))
-    for part in polygon_parts(geometry):
-        part = orient(part, sign=1)
-        path = aggdraw.Path()
-        for ring in (part.exterior, *part.interiors):
-            points = list(ring.coords)
-            path.moveto(points[0][0]-offset[0], points[0][1]-offset[1])
-            for x, y in points[1:]:
-                path.lineto(x-offset[0], y-offset[1])
-            path.close()
-        draw.path(path, aggdraw.Brush(fill+(alpha,)))
-    draw.flush()
-    image.alpha_composite(overlay)
-
-
 def _pixel_inverse(value, axis, scale, offset):
     if axis is None:
         return (value-offset)/scale

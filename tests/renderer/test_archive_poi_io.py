@@ -50,7 +50,7 @@ def poi(tmp_path):
     backend = SimpleNamespace(document=doc, session=DocumentSession(doc),
                               poi_mapping_override=override, source_file=None)
     backend.poi_mapping_saved = lambda: mapping_saved(backend)
-    return Poi(backend, tmp_path, lambda: 1)
+    return Poi(backend, lambda: 1)
 
 
 def test_ticket_reuses_document_rows_and_preserves_unrelated_cache(poi, monkeypatch):
@@ -75,7 +75,11 @@ def test_ticket_reuses_document_rows_and_preserves_unrelated_cache(poi, monkeypa
     assert reads.count(bundled_path()) == reads.count(backend.poi_mapping_override) == 1
     key = 'cs1::local-test'
     assert result['entries'][key]['names']['en'] == 'last'
-    assert result['sources']['cs1']
+    assert 'sources' not in result
+    assert all('source' not in row for row in result['entries'].values())
+    assert result['entries'][key]['id'] == 'local-test'
+    assert result['entries'][key]['game'] == 'cs1'
+    assert result['entries'][key]['default'] == {'icons': {'cn_icons': ''}, 'display': True}
     # A caller mutating a response must not alter the ticket or saved record.
     result['entries'][key]['names']['en'] = 'detached'
     changes = {key: {'icons': {'cn_icons': ''}, 'display': False}}
@@ -91,6 +95,7 @@ def test_ticket_reuses_document_rows_and_preserves_unrelated_cache(poi, monkeypa
     assert poi.save(params) == {'saved': 1}
     record = load_mapping(backend.poi_mapping_override)[key]
     assert record['names']['en'] == 'last' and record['display'] is False
+    assert record['source'] == 'current document'
     assert load_mapping_snapshot(backend.poi_mapping_override).fingerprint != before
     assert all(cache.get(key, {}) == key for key in retained)
     assert all(cache.get(key, {}) is None for key in reset)
@@ -128,3 +133,41 @@ def test_new_ticket_rejects_old_edits_and_preserves_overrides(poi):
     before = path.read_bytes()
     assert poi.save({'token': model['token'], 'changes': {}}) == {'saved': 0}
     assert path.read_bytes() == before
+
+
+@pytest.mark.parametrize('appearance', ['light', 'dark'])
+def test_editor_library_matches_standalone_pngs(poi, appearance):
+    from PIL import Image
+    from csmodernmap.poi_color import POIColorResolver
+
+    library = poi.open_editor({})['libraries']['cn_icons']
+    resolver = POIColorResolver({'appearance': appearance, '_poi_mapping_override': bundled_path()})
+    icons = resolver.icon_map
+    folder = Path(resolver.icons_dir)
+    if appearance == 'dark':
+        folder /= 'dark'
+    assert {item['file'] for item in library} == {item['file'] for item in icons.icons}
+    for item in library:
+        filename = item['file']
+        icon = icons.render_icon(icons.get_icon(filename)['id'])
+        with Image.open(folder / filename) as source:
+            assert icon.mode == 'RGBA' and icon.size == source.size
+            assert icon.tobytes() == source.convert('RGBA').tobytes()
+
+
+def test_builtin_classifier_and_session_poi_defaults():
+    from csmodernmap.detail import classify_building_poi
+    from csmodernmap.services.poi import POIJobParams
+    from test_surface_model import _document
+
+    assert classify_building_poi('HealthCare Facility', '', '')[1] == 'hospital'
+    session = DocumentSession(_document())
+    path = str(bundled_path())
+    house, = session.poi_catalog(override_path=path).pois
+    assert (house.kind, house.priority, house.min_zoom) == ('other', 50, 0.0)
+    assert house.draw_name and house.dedupe_group == 'facility:48m:kind+icon+name'
+    params = POIJobParams(priority_overrides={'other': 4}, min_zoom_overrides={'other': 1.25},
+                          dedupe_overrides={'other': 123})
+    changed, = session.poi_catalog(params, override_path=path).pois
+    assert (changed.priority, changed.min_zoom) == (54, 1.25)
+    assert changed.dedupe_group == 'facility:123m:kind+icon+name'

@@ -147,7 +147,7 @@ namespace AlgernonCommons
             LoadedActions(mode);
 
             // Display update notification.
-            WhatsNew.ShowWhatsNew();
+            ModBase.Instance?.ShowUpdateNotice();
 
             // Set loaded status flag.
             s_isLoaded = true;

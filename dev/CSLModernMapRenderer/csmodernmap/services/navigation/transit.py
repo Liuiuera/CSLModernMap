@@ -4,9 +4,6 @@ from __future__ import annotations
 from copy import deepcopy
 from dataclasses import replace
 from math import dist, isfinite
-import hashlib
-import json
-import struct
 
 from shapely.geometry import LineString, Point, Polygon
 from shapely.strtree import STRtree
@@ -26,13 +23,6 @@ TRANSIT_PREFERENCES = {
     "less-walking": {"walkFactor": 6, "boardingCost": BOARDING_COST},
     "fewer-transfers": {"walkFactor": WALK_FACTOR, "boardingCost": 1500},
 }
-
-
-def candidate_id(graph_revision, traversals):
-    signature = json.dumps([[part["edgeId"], *[struct.pack(
-        ">d", 0 if part[key] == 0 else part[key]).hex() for key in ("fromFraction", "toFraction")]]
-        for part in traversals], ensure_ascii=False, separators=(",", ":"))
-    return "transit:" + hashlib.sha256(f"{graph_revision}\n{signature}".encode("utf-8")).hexdigest()
 
 
 # Adapted from AFObject/CSLModernMap 0c3ecef959.

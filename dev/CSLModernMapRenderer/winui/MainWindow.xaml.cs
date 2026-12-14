@@ -215,7 +215,6 @@ public sealed partial class MainWindow : Window
         Ribbon.Tabs.Add(layers);
 
         var style = new RibbonTab { Header = UiLanguage.Text("MainWindow_xaml_BuildRibbon_C8FFBDF157") };
-        _styleTab = style;
         _themeGalleries = new ThemeGalleryBinding(_themeChoices,
             theme => RunAsync(() => SetMapThemeAsync(theme)), () => _artworkEditor);
         Group(start, UiLanguage.Text("MainWindow_xaml_BuildRibbon_8A0BB16307")).Items.Add(CreateThemeGallery());
@@ -249,15 +248,13 @@ public sealed partial class MainWindow : Window
         AddButton(poiSettings, UiLanguage.Text("MainWindow_xaml_BuildRibbon_4F0C1E4BF0"), ShowMapPoiSettingsAsync, "settings.map_poi");
         Ribbon.Tabs.Add(style);
 
-        var create = new RibbonTab { Header = UiLanguage.Text("MainWindow_xaml_BuildRibbon_CDE2CD071D") };
-        AddButton(Group(create, UiLanguage.Text("MainWindow_xaml_BuildRibbon_1AB216CC0D")), UiLanguage.Text("MainWindow_xaml_BuildRibbon_5A85707DE5"), EnterTransitAsync, "view.transit", true);
-        AddButton(Group(create, UiLanguage.Text("MainWindow_xaml_BuildRibbon_FA5D23884E")), UiLanguage.Text("MainWindow_xaml_BuildRibbon_FA5D23884E"), EnterMetroAsync, "view.metro", true);
-        var createGroup = Group(create, UiLanguage.Text("MainWindow_xaml_BuildRibbon_6BEB3C5ED7"));
+        var tools = new RibbonTab { Header = UiLanguage.Text("MainWindow_xaml_BuildRibbon_7D3F1EFCF2") };
+        AddButton(Group(tools, UiLanguage.Text("MainWindow_xaml_BuildRibbon_1AB216CC0D")), UiLanguage.Text("MainWindow_xaml_BuildRibbon_5A85707DE5"), EnterTransitAsync, "view.transit", true);
+        AddButton(Group(tools, UiLanguage.Text("MainWindow_xaml_BuildRibbon_FA5D23884E")), UiLanguage.Text("MainWindow_xaml_BuildRibbon_FA5D23884E"), EnterMetroAsync, "view.metro", true);
+        var createGroup = Group(tools, UiLanguage.Text("MainWindow_xaml_BuildRibbon_6BEB3C5ED7"));
         AddButton(createGroup, UiLanguage.Text("MainWindow_xaml_BuildRibbon_485DDBB48A"), PickRandomRegionAsync, "create.random_spot", true);
         AddButton(createGroup, UiLanguage.Text("MainWindow_xaml_BuildRibbon_8BB46E9B58"), () => { ShowInterchanges(); return Task.CompletedTask; }, "create.interchange_collection");
 
-        create.Header = UiLanguage.Text("MainWindow_xaml_BuildRibbon_7D3F1EFCF2");
-        var tools = create;
         var external = Group(tools, UiLanguage.Text("MainWindow_xaml_BuildRibbon_F6848EA38A"));
         AddButton(external, RmpText("GenerateRmg"), () => ShowExportAsync("RMG", "metro"), "view.metro.export_rmg");
         var utility = Group(tools, UiLanguage.Text("MainWindow_xaml_BuildRibbon_21138F1B06"));

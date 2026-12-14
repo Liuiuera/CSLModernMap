@@ -27,16 +27,12 @@ from style_fixtures import pixel_style
 class _Backend:
     def __init__(self) -> None:
         self.closed = False
-        self._local_png_active = False
 
     def start_preview_server(self) -> str:
         return "http://127.0.0.1:12345/"
 
     def close(self) -> None:
         self.closed = True
-
-    def discard_png_result(self) -> None:
-        pass
 
 
 def test_open_announces_epoch_before_synchronous_load_failure(tmp_path):
@@ -103,7 +99,12 @@ def test_outside_terrain_preview(tmp_path, game, span, heights, available):
             server.dispatch("setPreviewOutsideTerrain", {**params, "enabled": "false"})
         server.dispatch("setPreviewOutsideTerrain", params)
         assert backend._preview_source_options()["bounds"] == backend.world_rect()
-        assert backend._resolve_range()[0] == city
+        for fmt in ("PNG", "HTML"):
+            job, _, _ = server.output_settings.capture(ContextMode.NORMAL, fmt, {})
+            assert job["region"] == city
+            outside = {"region": {"bounds": backend.world_rect(), "source": "custom"}}
+            job, _, _ = server.output_settings.capture(ContextMode.NORMAL, fmt, outside)
+            assert job["region"] == backend.world_rect()
         server.dispatch("setPreviewOutsideTerrain", {**params, "enabled": False})
         assert backend._preview_source_options()["bounds"] == city
     finally:
@@ -217,11 +218,13 @@ def test_in_process_metro_cancel_suppresses_stale_result(monkeypatch, tmp_path):
         backend.close()
 
 
-def test_retired_metro_png_cannot_bypass_project_flow():
+def test_png_export_rejects_metro_even_with_render_snapshot():
     backend = GuirBackend.__new__(GuirBackend)
     request = SimpleNamespace(context="metro", render_snapshot={"file": "city"})
-    with pytest.raises(ValueError, match="RMP"):
-        backend.render_png_export(request, {}, in_engine=True)
+    with pytest.raises(ValueError):
+        backend.render_png_export(request)
+    with pytest.raises(ValueError):
+        backend.capture_png_export_job("metro")
 
 
 @pytest.mark.skipif(not os.environ.get("CSLMM_METRO_TEST_SAVE"), reason="real city not configured")
@@ -318,8 +321,8 @@ def test_real_city_metro_over_winui_process_protocol(tmp_path):
         pytest.fail(f"engine protocol timed out; events: {seen[-20:]}; stderr tail: {errors[-20:]}")
 
     try:
-        send(0, "hello", {"protocolVersion": 1})
-        assert until(lambda frame: frame.get("id") == 0, 30)["result"]["protocolVersion"] == 1
+        send(0, "hello", {"protocolVersion": 1.1})
+        assert until(lambda frame: frame.get("id") == 0, 30)["result"]["protocolVersion"] == 1.1
         send(10, "startPreview")
         assert until(lambda frame: frame.get("id") == 10, 30)["result"]["viewerUrl"]
         send(11, "setPreviewEnabled", {"enabled": True})
@@ -366,11 +369,29 @@ def test_rmp_busy_rejection_preserves_active_request(tmp_path):
         server._preview_files.cleanup()
 
 
-def test_retired_metro_protocol_reports_project_entry(tmp_path):
+@pytest.mark.parametrize("fmt", ["PNG", "RMP", "SVG", "HTML", "GIF"])
+def test_metro_export_rejects_non_rmg_formats(fmt):
     server = EngineServer(io.StringIO(), io.StringIO(), _Backend())
     try:
-        with pytest.raises(ValueError, match="RMP"):
-            server.dispatch("renderMetro", {"requestId": "legacy"})
+        with pytest.raises(ValueError, match="unsupported export format"):
+            server.dispatch("export", {"context": "metro", "format": fmt,
+                                       "documentEpoch": server._document_epoch})
+    finally:
+        server._preview_files.cleanup()
+
+
+def test_ui_metadata_uses_native_command_ids() -> None:
+    server = EngineServer(io.StringIO(), io.StringIO(), _Backend())
+    try:
+        metadata = server.dispatch("getUiMetadata", {})
+        assert "actions" not in metadata
+        assert metadata["language"] in metadata["languages"]
+        assert {"light", "dark"} <= metadata["appearancePalettes"].keys()
+        commands = metadata["commands"]
+        assert commands["map.refresh_preview"]["shortcut"] == "Ctrl+P"
+        assert commands["view.metro.refresh"]["label"]
+        assert not {"map.copy_image", "map.fit", "view.transit.refresh", "lines_layer",
+                    "view.metro.editor", "style.merge_settings"}.intersection(commands)
     finally:
         server._preview_files.cleanup()
 
@@ -378,8 +399,8 @@ def test_retired_metro_protocol_reports_project_entry(tmp_path):
 def test_json_lines_hello_error_and_close() -> None:
     backend = _Backend()
     input_stream = io.StringIO("".join(json.dumps(frame) + "\n" for frame in (
-        {"id": 1, "method": "hello", "params": {"protocolVersion": 1}},
-        {"id": 2, "method": "hello", "params": {"protocolVersion": 2}},
+        {"id": 1, "method": "hello", "params": {"protocolVersion": 1.1}},
+        {"id": 2, "method": "hello", "params": {"protocolVersion": 1}},
         {"id": 3, "method": "close", "params": {}},
     )))
     output_stream = io.StringIO()
@@ -388,7 +409,7 @@ def test_json_lines_hello_error_and_close() -> None:
 
     frames = [json.loads(line) for line in output_stream.getvalue().splitlines()]
     assert frames[0] == {"id": 1, "result": {
-        "protocolVersion": 1, "language": i18n.LANG}}
+        "protocolVersion": 1.1, "language": i18n.LANG}}
     assert frames[1]["id"] == 2
     assert frames[1]["error"]["code"] == "ValueError"
     assert frames[2] == {"id": 3, "result": {"closed": True}}
@@ -398,7 +419,7 @@ def test_json_lines_hello_error_and_close() -> None:
 class _ThemeBackend:
     session = None
     theme_stem = "modern"
-    theme_migration_issues = ()
+    split_map_symbols = False
     aa = True
     contrast = "standard"
     font_scale = 1.0
@@ -407,7 +428,6 @@ class _ThemeBackend:
         self.applied = None
         self.user_themes = {}
         self._legacy_themes = {}
-        self.merge_overrides = {}
         self._settings = {"values": {}}
 
     def theme_defaults(self, identity=None):
@@ -450,9 +470,6 @@ class _ThemeBackend:
     def _schedule_settings_save(self) -> None:
         pass
 
-    def set_merge_override(self, category: str, *, enabled: bool, distance: float) -> None:
-        self.merge_overrides[category] = {"enabled": enabled, "distance": distance}
-
 
 def test_theme_draft_rejects_bad_color_before_commit() -> None:
     backend = _ThemeBackend()
@@ -460,7 +477,7 @@ def test_theme_draft_rejects_bad_color_before_commit() -> None:
     try:
         draft = server.dispatch("getThemeDraft", {})
         assert draft["data"]["canvas"]["background"] == "#FFFFFF"
-        assert "canvas" in draft["sections"]
+        assert "sections" not in draft
         with pytest.raises(ValueError, match="canvas[.]background: expected color"):
             server.dispatch("commitThemeDraft", {
                 "theme": "modern", "documentEpoch": 0,
@@ -506,9 +523,103 @@ def test_theme_draft_exposes_editor_field_metadata() -> None:
         assert not footprint["label"].startswith(("gui.", "style."))
         assert draft["fields"]["terrain.elevation_colors"]["kind"] == "ramp"
         assert draft["fields"]["labels.font"]["kind"] == "font"
-        assert draft["fields"]["labels.font"]["choices"]
-        assert draft["sectionNames"]["roads"]
+        assert "choices" not in draft["fields"]["labels.font"]
+        assert draft["data"]["labels"]["font"] in {item["value"] for item in draft["fonts"]}
+        assert "sectionNames" not in draft
     finally:
+        server._preview_files.cleanup()
+
+
+@pytest.mark.parametrize("macos", [False, True])
+def test_theme_metadata_matches_native_editor(tmp_path, macos):
+    backend = _guir_backend(tmp_path)
+    backend.split_map_symbols = macos
+    server = EngineServer(io.StringIO(), io.StringIO(), backend)
+    try:
+        snapshot = server.dispatch("getSnapshot", {})
+        draft = server.dispatch("getThemeDraft", {})
+        described = server.dispatch("describeThemeDraft", {"data": draft["data"]})
+        assert draft["data"] == draft["savedData"] == described["data"]
+        assert draft["fields"] == described["fields"]
+        assert draft["defaults"]["buildings"]["default"] == draft["data"]["buildings"]["default"]
+        assert "alpha" in draft["data"]["land_use"]
+        assert "themeLoadError" in snapshot and "migrationIssues" not in draft
+        width = draft["fields"]["roads.main.line_width"]
+        assert width["unit"] == "px" and width["low"] > 0
+        assert draft["fields"]["canvas.background"]["allowAlpha"]
+        if macos:
+            assert "canvas" in draft["sections"] and draft["sectionNames"]["roads"]
+            assert width["supported"] and "optional" in width
+            assert "alpha" in draft["fields"]["canvas.background"]
+            assert "condition" in width
+            assert not {"styleCategories", "canUndoTheme", "canRedoTheme"} & snapshot.keys()
+            assert not {"styleCategories", "canUndo", "canRedo"} & draft.keys()
+            assert "styleCategories" not in described
+        else:
+            assert width["pixelLength"] and width["unitLabel"] == "px"
+            assert {"canUndoTheme", "canRedoTheme"} <= snapshot.keys()
+            assert {"canUndo", "canRedo"} <= draft.keys()
+            assert not {"sections", "sectionNames"} & draft.keys()
+            for result in (snapshot, draft, described):
+                color = result["styleCategories"]["labels.road"]["fields"]["color"]
+                assert color["value"] == draft["data"]["labels"]["road"]["color"]
+                assert color["resetValue"] == draft["defaults"]["labels"]["road"]["color"]
+        omitted = {"defaultSource", "valueKind", "default"}
+        omitted.update(("pixelLength", "unitLabel", "step", "hint") if macos else
+                       ("condition", "supported", "optional", "alpha"))
+        groups = [draft, *(group for result in (snapshot, draft, described)
+                           for group in result.get("styleCategories", {}).values())]
+        assert all(omitted.isdisjoint(field) for group in groups for field in group["fields"].values())
+    finally:
+        backend.close()
+        server._preview_files.cleanup()
+
+
+def test_picker_uses_custom_font_family_for_loading(tmp_path, monkeypatch):
+    from csmodernmap import fonts
+
+    path = tmp_path / "custom.ttf"
+    path.touch()
+    monkeypatch.setattr(fonts, "user_fonts_dir", lambda: tmp_path)
+    monkeypatch.setattr(fonts, "_font_family_info", lambda _: ("Local Family", "Local Display", "Regular"))
+    picker = fonts.FontPicker()
+    assert {"value": "Local Family", "label": "Local Display"} in picker.options
+    assert fonts._candidate_paths(picker.select("local family"))[0] == path
+
+
+@pytest.mark.parametrize("filename, family", [("msyh.ttc", "Microsoft YaHei"), ("PingFang.ttc", "PingFang SC")])
+def test_missing_font_resolved_before_editing(tmp_path, monkeypatch, filename, family):
+    from csmodernmap import fonts
+
+    # 仅模拟字体目录，不解析文件或按样本文字判断覆盖范围。
+    (tmp_path / filename).touch()
+    monkeypatch.setattr(fonts, "_system_font_dirs", lambda: [tmp_path])
+    monkeypatch.setattr(fonts, "_system_font_registry", lambda: {})
+    monkeypatch.setattr(fonts, "user_fonts_dir", lambda: tmp_path / "custom_fonts")
+    backend = _guir_backend(tmp_path)
+    server = EngineServer(io.StringIO(), io.StringIO(), backend)
+    try:
+        style = backend.current_style_data()
+        style["labels"]["road"]["font"] = "Missing Font"
+        backend.style_overrides[backend.theme_stem] = style
+        snapshot = server.snapshot()
+        assert snapshot["fields"]["label.font.road"] == family
+        assert snapshot["styleCategories"]["labels.road"]["fields"]["font"]["value"] == family
+        draft = server.dispatch("getThemeDraft", {})
+        assert draft["fonts"] == snapshot["fonts"]
+        assert draft["fonts"][0]["value"] == family
+        assert all(item["value"] != "Missing Font" for item in draft["fonts"])
+        for key in ("data", "defaults", "savedData"):
+            assert draft[key]["labels"]["road"]["font"] == family
+        settings = server.dispatch("getTextIconSettings", {"target": "normal"})
+        for key in ("fields", "defaults"):
+            assert settings[key]["label.font.road"] == family
+        assert backend.current_style_data()["labels"]["road"]["font"] == "Missing Font"
+        result = server.dispatch("commitThemeDraft", {"documentEpoch": 0, "theme": draft["theme"],
+                                 "settingsRevision": draft["settingsRevision"], "data": draft["data"]})
+        assert not result["applied"]
+    finally:
+        backend.close()
         server._preview_files.cleanup()
 
 
@@ -577,7 +688,7 @@ def test_get_theme_draft_accepts_positive_pixel_station_diameters(tmp_path, diam
 def test_get_theme_draft_defaults_and_reset_fields_use_builtin_theme_only(tmp_path):
     from csmodernmap import _paths
     from csmodernmap.style import load_style
-    from csmodernmap.theme_contract import normalize_theme
+    from csmodernmap.fonts import FontPicker
 
     backend = _guir_backend(tmp_path)
     backend.theme_stem = "warm_natural"
@@ -589,13 +700,14 @@ def test_get_theme_draft_defaults_and_reset_fields_use_builtin_theme_only(tmp_pa
     try:
         server._document_epoch = 7
         draft = server.dispatch("getThemeDraft", {})
-        builtin = normalize_theme(sanitize_theme_data(load_style(str(
-            _paths.resource_dir("styles") / "warm_natural.yaml")).data))
-        assert draft["defaults"] == builtin
+        builtin = sanitize_theme_data(load_style(str(
+            _paths.resource_dir("styles") / "warm_natural.yaml")).data)
+        assert draft["defaults"] == FontPicker().apply(builtin)
         assert builtin['buildings']['category_colors']['police']['color'] == builtin['buildings']['default']
         assert not builtin['buildings']['category_colors']['police']['enabled']
         assert "poi_area" not in draft["defaults"]
         before_font = backend.field_value("poi.font")
+        assert before_font == draft["fonts"][0]["value"]
         before_layers = dict(backend.layer_visibility)
 
         data = {**draft["data"], "buildings": dict(draft["data"]["buildings"])}
@@ -606,10 +718,68 @@ def test_get_theme_draft_defaults_and_reset_fields_use_builtin_theme_only(tmp_pa
         assert backend.field_value("poi.font") == before_font
         assert backend.layer_visibility == before_layers
         with pytest.raises(ValueError, match="reset target"):
-            server.dispatch("resetFields", {"documentEpoch": 7, "keys": ["poi.merge"]})
+            server.dispatch("resetFields", {"documentEpoch": 7, "keys": ["poi.game_names"]})
     finally:
         backend.close()
         server._preview_files.cleanup()
+
+
+def test_legacy_poi_fields_are_absent_from_snapshot_and_rejected_for_edits(tmp_path):
+    backend = _guir_backend(tmp_path)
+    server = EngineServer(io.StringIO(), io.StringIO(), backend)
+    try:
+        snapshot = server.dispatch("getSnapshot", {})
+        retired = {"poi.names": True, "poi.merge": False, "poi.distance": 20, "poi.density": "full"}
+        for section in ("fields", "fieldSchema"):
+            assert retired.keys().isdisjoint(snapshot[section])
+            assert "poi.game_names" in snapshot[section]
+        revision = server.dispatch("getThemeDraft", {})["settingsRevision"]
+        for key, value in retired.items():
+            with pytest.raises(ValueError, match="Unknown field"):
+                server.dispatch("setField", {"key": key, "value": value})
+            with pytest.raises(ValueError, match="Unknown field"):
+                server.dispatch("resetFields", {"documentEpoch": 0, "settingsRevision": revision,
+                                                "keys": [key]})
+    finally:
+        backend.close()
+        server._preview_files.cleanup()
+
+
+@pytest.mark.parametrize("existing", [False, True])
+def test_poi_policy_saves_preserve_but_do_not_create_flat_settings(tmp_path, existing):
+    from csmodernmap.settings_store import read_settings, write_settings
+
+    legacy = {
+        "poi_names_var": True, "poi_player_names_var": False, "poi_important_names_var": False,
+        "poi_building_var": False, "poi_transit_var": False, "guir_poi_density": "full",
+        "merge_enabled_var": False, "building_merge_var": False, "transit_merge_var": False,
+        "merge_distance_var": "65.00", "building_merge_dist_var": "31.50", "transit_merge_dist_var": "90",
+        "facility_child_min_zoom_var": "1.5", "same_facility_merge_var": True,
+        "facility_hierarchy_enabled_var": False,
+        "poi_merge_overrides_var": {"metro": {"enabled": False, "extension": 1}},
+    }
+    if existing:
+        write_settings(legacy, tmp_path)
+    backend = _guir_backend(tmp_path)
+    try:
+        profile = backend.get_poi_profile("preview")
+        assert profile["density_tier"] == ("dense" if existing else "standard")
+        if existing:
+            assert profile["groups"]["ordinary"] == {"merge_enabled": False, "distance_m": 31.5}
+            assert not profile["groups"]["facility"]["merge_enabled"]
+        backend.set_poi_profile("preview", {**profile, "density_tier": "sparse"})
+        backend.save_settings_now()
+    finally:
+        backend.close()
+    saved = read_settings(tmp_path)["values"]
+    assert {key: saved[key] for key in legacy if key in saved} == (legacy if existing else {})
+    reloaded = _guir_backend(tmp_path)
+    try:
+        assert reloaded.get_poi_profile("preview")["density_tier"] == "sparse"
+        for target in ("transit_preview", "normal_png", "transit_png"):
+            assert reloaded.get_poi_profile(target)["density_tier"] == profile["density_tier"]
+    finally:
+        reloaded.close()
 
 
 def test_export_freezes_shared_view_profile_and_ignores_legacy_local_overrides(tmp_path):
@@ -724,8 +894,8 @@ def test_html_export_uses_its_own_quality_and_shared_rotation(tmp_path):
     backend.world_rect = lambda: (-1000.0, -1000.0, 1000.0, 1000.0)
     captured = {}
 
-    def export_web(_directory, _callbacks, **kwargs):
-        captured["request"] = kwargs["request"]
+    def export_web(request, _callbacks):
+        captured["request"] = request
         return True
 
     backend.export_web = export_web
@@ -743,12 +913,14 @@ def test_html_export_uses_its_own_quality_and_shared_rotation(tmp_path):
         })
         assert result == {"started": True}
         request = captured["request"]
-        assert request.render_snapshot["output_profile"] == {
-            "size": 6144, "elementScale": 1.5, "rotation": 270,
-            "aa": True, "htmlQuality": "fine",
-        }
-        assert request.render_snapshot["poi_profile_target"] == "preview"
-        assert request.render_snapshot["ui"]["poi_profile"]["target"] == "preview"
+        snapshot = request.render_snapshot
+        assert snapshot["output_profile"] == {"rotation": 270, "htmlQuality": "fine"}
+        assert snapshot["preview_profiles"]["normal"] == backend.get_poi_profile("preview")
+        assert snapshot["preview_profiles"]["transit"] == backend.get_poi_profile("transit_preview")
+        assert snapshot["document_epoch"] == 0 and snapshot["request_id"] == "html-rotation-only"
+        assert snapshot["view"]["mode"] == "map"
+        assert not {"ui", "aa", "size", "output_size", "elementScale"}.intersection(snapshot)
+        assert "poi_area" not in request.theme_snapshot["data"]
         assert request.target.endswith(".html")
     finally:
         backend.close()
@@ -830,7 +1002,6 @@ def test_format_capabilities_match_context_and_visible_controls():
     assert normal["HTML"]["outputFields"] == ["rotation", "htmlQuality"]
     assert normal["HTML"]["outputProfileTarget"] == "normal_png"
     assert normal["PNG"]["showsPoiProfile"] and not normal["HTML"]["showsPoiProfile"]
-    assert normal["PNG"]["resultImage"] and not normal["HTML"]["resultImage"]
     for context in (ContextMode.SELECTION, ContextMode.RANDOM_SPOT):
         assert EngineServer._format_capabilities(context) == normal
 
@@ -848,21 +1019,29 @@ def test_format_capabilities_match_context_and_visible_controls():
     assert metro["RMG"]["targetKind"] == "directory"
     assert not metro["RMG"]["showsRange"]
     assert not metro["RMG"]["showsPoiProfile"]
-    assert not metro["RMG"]["resultImage"]
+
+    growth = EngineServer._format_capabilities(ContextMode.NORMAL, growth=True)
+    for formats in (normal, transit, growth, metro):
+        assert all("resultImage" not in capability for capability in formats.values())
 
 
-def test_merge_override_can_return_to_global_inheritance() -> None:
-    backend = _ThemeBackend()
-    server = EngineServer(io.StringIO(), io.StringIO(), backend)
-    try:
-        server.dispatch("setMergeOverride", {"category": "hospital",
-            "useOverride": True, "enabled": False, "distance": 75})
-        assert backend.merge_overrides["hospital"] == {"enabled": False, "distance": 75}
-        result = server.dispatch("setMergeOverride", {"category": "hospital",
-            "useOverride": False, "enabled": False, "distance": 75})
-        assert result["overrides"] == {}
-    finally:
-        server._preview_files.cleanup()
+def test_diagnostics_toggle_persists_across_engine_restarts(tmp_path):
+    from csmodernmap.winui_engine import LoopScheduler
+
+    for enabled in (True, False):
+        backend = GuirBackend(LoopScheduler(), settings_dir=tmp_path)
+        server = EngineServer(io.StringIO(), io.StringIO(), backend)
+        try:
+            assert server.dispatch("setDiagnostics", {"enabled": enabled}) == {"enabled": enabled}
+            assert server.dispatch("getDiagnostics", {})["enabled"] is enabled
+        finally:
+            backend.close()
+            server._preview_files.cleanup()
+        reopened = GuirBackend(LoopScheduler(), settings_dir=tmp_path)
+        try:
+            assert reopened.performance_diagnostics_enabled is enabled
+        finally:
+            reopened.close()
 
 
 def test_theme_preview_only_emits_latest_request() -> None:

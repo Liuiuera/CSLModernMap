@@ -47,7 +47,7 @@ ILRepack 2.0.48 (Apache-2.0) is restored from NuGet as a build tool only.
 
 ## External game and mod references
 
-The build uses local game, Colossal Order, Unity, TM:PE and Procedural Objects
+The build uses local game, Colossal Order, Unity and TM:PE
 assemblies as compile-time references. Their respective licenses apply.
 
 ## Companion renderer

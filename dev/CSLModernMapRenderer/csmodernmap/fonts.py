@@ -8,15 +8,13 @@
 .ttf/.otf/.ttc 等字体文件后，程序按族名自动识别、优先于系统字体，
 保证跨机器一致（例如获取苹方 PingFang SC 放入其中即可还原 Apple 观感；
 macOS 上苹方为系统自带字体，无需自备）。
-文本含字体不覆盖的字符时，自动回退到 CJK 字体链。
+选择器只列出本机有文件的字体。字体缺失时按字体族回退，不检查文字内容。
 """
 from __future__ import annotations
 
 import os
 import re
 import sys
-from contextlib import contextmanager
-from contextvars import ContextVar
 from pathlib import Path
 
 from PIL import ImageFont
@@ -26,16 +24,11 @@ from ._paths import user_fonts_dir
 
 # value 是写入 YAML 的稳定名称，label 是主题编辑器中的可读名称。
 # macOS 苹方为系统自带字体；其他平台需用户自备（程序不内附专有字体）。
-_PINGFANG_LABEL = (
-    "苹方 (PingFang SC · macOS 系统自带)"
-    if sys.platform == "darwin"
-    else "苹方 (PingFang SC · 需自备字体)"
-)
 COMMON_FONT_OPTIONS = (
     ("SimHei", "黑体 (SimHei)"),
     ("Microsoft YaHei", "微软雅黑 (Microsoft YaHei)"),
     ("Microsoft YaHei UI", "微软雅黑 UI (Microsoft YaHei UI)"),
-    ("PingFang SC", _PINGFANG_LABEL),
+    ("PingFang SC", "苹方 (PingFang SC)"),
     ("SimSun", "宋体 (SimSun)"),
     ("KaiTi", "楷体 (KaiTi)"),
     ("FangSong", "仿宋 (FangSong)"),
@@ -119,15 +112,15 @@ def _font_family_info(path: Path) -> tuple[str | None, str | None, str]:
 
 def _scan_custom_fonts() -> tuple[dict[str, list[tuple[Path, bool]]],
                                   dict[str, list[Path]],
-                                  dict[str, str]]:
+                                  dict[str, tuple[str, str]]]:
     """扫描 custom_fonts/：返回 (族名→[(路径, 是否粗体)],
-    文件名stem→[路径], 族名→显示名)。"""
+    文件名stem→[路径], 族名→(字体族原名, 显示名))。"""
     d = user_fonts_dir()
     if not d.is_dir():
         return {}, {}, {}
     by_family: dict[str, list[tuple[Path, bool]]] = {}
     by_stem: dict[str, list[Path]] = {}
-    labels: dict[str, str] = {}
+    labels: dict[str, tuple[str, str]] = {}
     try:
         entries = sorted(d.iterdir(), key=lambda p: p.name.casefold())
     except OSError:
@@ -142,7 +135,7 @@ def _scan_custom_fonts() -> tuple[dict[str, list[tuple[Path, bool]]],
         norm = _norm(norm_family)
         by_family.setdefault(norm, []).append((path, bool(_BOLD_SUB_RE.search(sub))))
         if display and norm not in labels:
-            labels[norm] = display
+            labels[norm] = (norm_family, display)
     return by_family, by_stem, labels
 
 
@@ -196,8 +189,7 @@ _SYSTEM_REGISTRY_CACHE: dict[str, list[Path]] | None = None
 def _system_font_registry() -> dict[str, list[Path]]:
     """当前平台系统字体 族名→路径 映射，进程内只扫描一次。
 
-    按文本选字体后每条标注都会查系统字体，逐条重扫会让大图渲染
-    慢十几秒。Windows 走注册表，macOS 走字体目录扫描。
+    Windows 走注册表，macOS 走字体目录扫描。
     """
     global _SYSTEM_REGISTRY_CACHE
     if _SYSTEM_REGISTRY_CACHE is None:
@@ -328,56 +320,7 @@ def _scan_macos_font_dirs() -> dict[str, list[Path]]:
     return result
 
 
-def available_font_options(current: str | None = None) -> list[tuple[str, str]]:
-    """返回编辑器字体下拉选项，保留当前主题中的未知字体。"""
-    options = list(COMMON_FONT_OPTIONS)
-    seen = {_norm(value) for value, _label in options}
-    for family in sorted(_system_font_registry(), key=str.casefold):
-        if family in seen or not family:
-            continue
-        # 系统字体中可能只有文件 stem；它仍然是可被解析的合法选择。
-        options.append((family, family))
-        seen.add(family)
-
-    # 用户放入 custom_fonts/ 的字体也出现在下拉中，可直接选用。
-    _by_family, _by_stem, labels = _custom_font_records()
-    for norm_fam, display in sorted(labels.items(), key=lambda kv: kv[1].casefold()):
-        if norm_fam in seen or not display:
-            continue
-        options.append((display, display))
-        seen.add(norm_fam)
-
-    current = str(current or "").strip()
-    if current and _norm(current) not in seen:
-        options.insert(0, (current, f"当前字体 ({current})"))
-    return options
-
-
-_RENDER_CANDIDATES = ContextVar('render_font_candidates', default=None)
-
-
-@contextmanager
-def font_resolution_scope():
-    """一次绘制内复用候选路径；下次绘制重新检查用户安装的字体。"""
-    token = _RENDER_CANDIDATES.set({})
-    try:
-        yield
-    finally:
-        _RENDER_CANDIDATES.reset(token)
-
-
 def _candidate_paths(font_name: str, bold: bool = False) -> list[Path]:
-    cache = _RENDER_CANDIDATES.get()
-    key = (font_name, bold)
-    if cache is not None and key in cache:
-        return cache[key]
-    result = _find_candidate_paths(font_name, bold)
-    if cache is not None:
-        cache[key] = result
-    return result
-
-
-def _find_candidate_paths(font_name: str, bold: bool = False) -> list[Path]:
     name = str(font_name or "").strip()
     if not name:
         return []
@@ -408,104 +351,64 @@ def _find_candidate_paths(font_name: str, bold: bool = False) -> list[Path]:
     return result
 
 
-# ---------------------------------------------------------------- 字符覆盖
+class FontPicker:
+    """同一份本机字体表用于下拉选项、当前值与缺失字体的默认值。"""
 
-_COVERAGE_CACHE: dict[str, frozenset | None] = {}
+    def __init__(self):
+        self._names = {}
+        self.options = []
+        labels = dict(COMMON_FONT_OPTIONS)
+        for name in dict.fromkeys((*_CJK_FALLBACKS, *labels)):
+            if _candidate_paths(name):
+                self._add(name, labels.get(name, name))
+        for family, label in _custom_font_records()[2].values():
+            self._add(family, label)
+        for name in sorted(_system_font_registry()):
+            self._add(name, name)
 
+    def _add(self, name, label):
+        key = _norm(name)
+        if key and key not in self._names:
+            self._names[key] = name
+            self.options.append({"value": name, "label": label})
 
-def _font_coverage(path: Path):
-    """解析字体文件覆盖的码位集合（每文件只解析一次）。
+    def select(self, name):
+        match = self._names.get(_norm(name))
+        if match:
+            return match
+        # 主题也可以显式指定本机字体文件。
+        if isinstance(name, str) and Path(name).suffix.lower() in _USER_FONT_EXTS and _candidate_paths(name):
+            self._add(name, name)
+            return name
+        return self.options[0]["value"] if self.options else ""
 
-    无法解析（缺 fontTools / 坏文件）返回 None，调用方按“全覆盖”处理，
-    保持无 fontTools 环境的既有行为。
-    """
-    key = os.path.normcase(os.path.abspath(str(path)))
-    if key in _COVERAGE_CACHE:
-        return _COVERAGE_CACHE[key]
-    cps = None
-    try:
-        from fontTools.ttLib import TTFont
-        tf = TTFont(str(path), lazy=True)
-        try:
-            cps = frozenset(tf.getBestCmap())
-        finally:
-            tf.close()
-    except Exception:  # noqa: BLE001 - 字体解析失败不能阻断渲染
-        cps = None
-    _COVERAGE_CACHE[key] = cps
-    return cps
+    def fields(self, values):
+        from .ribbon_schema import FIELDS
+        for key, value in values.items():
+            if FIELDS[key].kind == "font":
+                values[key] = self.select(value)
+        return values
 
-
-def font_covers(path: Path | str | None, text: str | None) -> bool:
-    """字体文件是否覆盖文本全部字符（空文本/不可解析视为覆盖）。"""
-    if not text or path is None:
-        return True
-    cps = _font_coverage(Path(path))
-    if cps is None:
-        return True
-    return all(ord(ch) in cps for ch in text)
-
-
-def resolve_text_font(font_name: str | None = None, fallback_names=(),
-                      bold: bool = False, text: str | None = None):
-    """按字体族链解析字体文件；给定 text 时优先选能覆盖全部字符的。
-
-    遍历完仍无覆盖字体时退回第一个可解析路径（宁可用原行为也不丢字）。
-    """
-    names = [str(font_name or "").strip()]
-    names.extend(str(n).strip() for n in fallback_names)
-    names.extend(_CJK_BOLD_FALLBACKS if bold else _CJK_FALLBACKS)
-    first = None
-    for nm in names:
-        if not nm:
-            continue
-        for path in _candidate_paths(nm, bold=bold):
-            if first is None:
-                first = path
-            if text is None or font_covers(path, text):
-                return path
-    return first
-
-
-def resolve_font_path(font_name: str | None, fallback_names=()) -> Path | None:
-    """解析字体族/文件名，返回第一个可用字体文件。"""
-    return resolve_text_font(font_name, fallback_names)
+    def apply(self, data):
+        """仅用于已经复制出的编辑数据，不在打开主题时写回磁盘。"""
+        for key, value in data.items():
+            if key == "font" and isinstance(value, str):
+                data[key] = self.select(value)
+            elif isinstance(value, dict):
+                self.apply(value)
+        return data
 
 
 def load_pillow_font(size: float, font_name: str | None = None,
-                     bold: bool = False,
-                     text: str | None = None, *, minimum_size: int = 6) -> ImageFont.FreeTypeFont:
-    """Load a Pillow font with a CJK-capable system fallback chain.
-
-    Preview and export code must not silently use Pillow's tiny bitmap default
-    font for Chinese.  The final default-font fallback is retained only for
-    non-Windows environments where no system font is available at all.
-
-    text: 目标文本。给定后逐字体检查字符覆盖（如指定字体不含文本中的
-    字符时自动回退到 CJK 字体链），避免缺字空白。
-    """
+                     bold: bool = False, *, minimum_size: int = 6) -> ImageFont.FreeTypeFont:
+    """按文件加载。直接导出或字体被卸载时，依次尝试本机后备字体。"""
     size_px = max(int(round(float(size))), minimum_size)
-    path = resolve_text_font(font_name, (), bold=bold, text=text)
-    if path is not None:
-        try:
-            return ImageFont.truetype(str(path), size_px)
-        except OSError:
-            pass
+    fallbacks = _CJK_BOLD_FALLBACKS if bold else _CJK_FALLBACKS
+    for family in dict.fromkeys((font_name, *fallbacks)):
+        if family:
+            for path in _candidate_paths(family, bold):
+                try:
+                    return ImageFont.truetype(str(path), size_px)
+                except OSError:
+                    continue
     return ImageFont.load_default()
-
-
-def font_family_label(value: str, options: list[tuple[str, str]] | None = None) -> str:
-    """将 YAML 中的字体值转换为编辑器显示值。"""
-    value = str(value or "").strip()
-    for option_value, label in options or available_font_options(value):
-        if _norm(option_value) == _norm(value):
-            return label
-    return value
-
-
-def font_value_from_label(label: str, options: list[tuple[str, str]]) -> str:
-    """将编辑器显示值还原为写入 YAML 的稳定字体名。"""
-    for value, option_label in options:
-        if option_label == label:
-            return value
-    return str(label or "").strip()

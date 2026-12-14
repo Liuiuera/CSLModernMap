@@ -65,13 +65,6 @@ class RenderContext:
     # 整体进度区间；图层内长任务（等值线/平滑/逐多边形填充）可细分上报，
     # 让进度条平滑推进（低配专项#5/#7）。
     progress: Optional[Callable[[float, str], None]] = None
-    # 可选性能记录器；默认 None，不改变普通渲染路径。
-    performance: Any = None
-    # 分块渲染时，示意图等需要全局布局的图层使用整图尺寸和 tile 偏移。
-    canvas_width: int = 0
-    canvas_height: int = 0
-    tile_offset_x: int = 0
-    tile_offset_y: int = 0
     # 一次 Renderer.render 调用内共享的预处理资源。分块上下文必须持有同一
     # dict，避免道路求交等全图工作在每个瓦片重复执行。
     shared: dict = field(default_factory=dict)

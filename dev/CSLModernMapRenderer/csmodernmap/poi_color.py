@@ -84,14 +84,13 @@ class POIColorResolver:
                                    mapping_path=cfg.get("_poi_mapping_override"),
                                    appearance=cfg.get("appearance", "light"))
         self.mapping = load_mapping(cfg.get("_poi_mapping_override"))
-        self.sprite = self.icon_map.load_sprite(cfg.get("sprite"))
         self._colors = colors if colors is not None else {}
 
     def icon_rgb(self, icon_id: str) -> tuple[int, int, int]:
         cached = self._colors.get(icon_id)
         if cached is not None:
             return cached
-        raw = self.icon_map.crop_icon(icon_id, sprite_image=self.sprite)
+        raw = self.icon_map.render_icon(icon_id)
         rgb = dominant_icon_rgb(raw) if raw is not None else (80, 85, 100)
         self._colors[icon_id] = rgb
         return rgb

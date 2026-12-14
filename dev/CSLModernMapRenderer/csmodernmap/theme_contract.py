@@ -17,11 +17,6 @@ def field_default(path):
         value = value[key]
     return copy.deepcopy(value)
 
-def normalize_theme(data):
-    from .pixel_sizes import validate
-    validate(data)
-    return copy.deepcopy(data)
-
 _POI_ICON_PROCESSING_KEYS = {
     "show_decorative_pois",
     "enabled", "merge_enabled", "merge_distance", "facility_hierarchy",

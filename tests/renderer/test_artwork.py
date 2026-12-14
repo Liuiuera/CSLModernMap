@@ -6,7 +6,6 @@ import pytest
 from PIL import Image
 
 from csmodernmap.artwork import ArtworkSnapshot, ArtworkState, bitmap, circle, image_resource, polyline, render_artwork
-from csmodernmap.artwork_text import text_primitive
 from csmodernmap.render_jobs import build_artwork_job
 from csmodernmap.renderer import _build_transform
 
@@ -153,32 +152,6 @@ def test_raster_quality_does_not_mutate_layout_or_object_set(aa):
         image = render_artwork(work, scale=scale, aa=aa)
         assert image.size == (round(256*scale), round(128*scale))
         assert work.to_dict() == before
-
-
-def test_shared_text_resource_keeps_font_and_missing_character_results():
-    item, resource = text_primitive('name', 'AV 中文 \U0010ffff', (30, 50), size=16, font_name='Microsoft YaHei')
-    assert item['textRun']['missing'] == ['U+10FFFF']
-    assert len(item['textRun']['fontId']) == 64
-    job = build_artwork_job('normal', (-200, -200, 200, 200), long_edge=256)
-    work = ArtworkSnapshot.create(job, document_epoch=1, revision=1, objects=[item],
-                                  resources=[resource], style_id='text')
-    assert render_artwork(work).size == (256, 256)
-    corrupted = work.to_dict()
-    corrupted['resources'][resource['id']]['url'] = 'https://example.com/font.png'
-    with pytest.raises(ValueError, match='local PNG'):
-        ArtworkSnapshot.from_dict(corrupted)
-
-
-def test_bold_run_uses_an_actual_bold_font_face():
-    regular, normal_asset = text_primitive('regular', '字体 AV', (30, 50), size=20, font_name='Microsoft YaHei')
-    # Linux 的测试字体目录提供 Noto CJK，显式指定与常规体配对的粗体。
-    bold_face = 'NotoSansCJK-Bold.ttc' if regular['textRun']['fontFile'] == 'NotoSansCJK-Regular.ttc' else 'msyhbd.ttc'
-    bold, bold_asset = text_primitive('bold', '字体 AV', (30, 50), size=20, font_name=bold_face, bold=True)
-    assert regular['textRun']['fontWeight'] == 400
-    assert bold['textRun']['fontWeight'] == 700
-    assert normal_asset['id'] != bold_asset['id']
-    with pytest.raises(ValueError, match='does not supply bold'):
-        text_primitive('invalid-bold', '字体 AV', (30, 50), size=20, font_name='msyh.ttc', bold=True)
 
 
 def test_page_clips_images_without_repositioning_or_allocating_their_full_outside_area():

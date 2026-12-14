@@ -3,7 +3,7 @@ from copy import deepcopy
 from dataclasses import dataclass
 
 from .. import object_inspector as inspector
-from ..fonts import available_font_options
+from ..fonts import FontPicker
 from ..i18n import tr
 from ..ribbon_schema import FIELDS
 from ..theme_metadata import style_categories
@@ -107,9 +107,14 @@ class Editing:
 
     def _inspect(self, params, data=None):
         model, _ = inspector.describe(self.backend, *self._selection(params), style_data=data)
+        picker = FontPicker()
+        for section in model["sections"]:
+            for field in section["fields"]:
+                if field["kind"] == "font":
+                    field["value"] = picker.select(field["value"])
         model.update(documentEpoch=self.epoch(), canUndo=self.can_edit(False, False),
                      canRedo=self.can_edit(True, False),
-                     fonts=[{"value": value, "label": label} for value, label in available_font_options()])
+                     fonts=picker.options)
         return model
 
     def _replay(self, params, redo):
@@ -166,6 +171,8 @@ class Editing:
                 # 侧栏一次重置多个控件，主题只提交一次，视图偏好不写入主题。
                 view = {}
                 for name in params["keys"]:
+                    if not isinstance(name, str) or name not in FIELDS:
+                        raise ValueError("Unknown field or reset target")
                     fallback = FIELDS[name].default
                     value = self.backend.theme_default_field_value(name, fallback, style_data=defaults)
                     if self.backend.is_view_field(name):

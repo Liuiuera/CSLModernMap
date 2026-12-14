@@ -13,7 +13,7 @@ namespace CSLModernMap
         public static readonly ILog log =
             LogManager.GetLogger("CSLModernMap").SetShowsErrorsInUI(false);
 
-        public const string ModVersion = "6.7.4";
+        public const string ModVersion = "6.7.5";
 
         private static readonly string[] SupportedLocaleIds =
         {
@@ -74,7 +74,6 @@ namespace CSLModernMap
 #if CS2_SATELLITE_TRIALS
             Systems.MapExportUISystem.StopSatelliteTrials();
 #endif
-            Systems.MapExportUISystem.CancelViewerRequests();
             if (Settings != null)
             {
                 Settings.onSettingsApplied -= ApplyExportDirectory;
