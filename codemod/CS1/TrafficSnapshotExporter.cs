@@ -11,7 +11,7 @@ namespace CSLModernMap.Traffic
     /// <summary>
     /// 交通快照导出器：仅在用户点击按钮时执行一次性导出（不进入 Update 循环）。
     ///
-    /// BuildSnapshot 返回独立的交通数据，由地图导出器写入原生 CMM。
+    /// ExportToJson 返回紧凑 JSON，由地图导出器写入原生 CMM。
     ///
     /// v1.1 数据来源（强引用 TMPE v11 STABLE）：
     ///   speed         : ITrafficMeasurementManager.GetLaneTrafficData(...).meanSpeed / 10000 → relativeSpeed
@@ -70,25 +70,10 @@ namespace CSLModernMap.Traffic
 
         /// <summary>
         /// 构建交通快照数据对象（不进行任何 IO）。
-        /// 返回 null 表示失败，errorMessage 中说明原因。
+        /// 没有成功读取的机动车道路况样本时返回 null。
         /// </summary>
-        internal TrafficSnapshotExport BuildSnapshot(out string errorMessage)
+        private TrafficSnapshotExport BuildSnapshot()
         {
-            errorMessage = null;
-
-            // ========== 1) 前置校验 ==========
-            if (!CSLModernMapLoadingExtension.IsLevelLoaded)
-            {
-                errorMessage = "尚未加载游戏存档，无法导出交通快照。";
-                return null;
-            }
-            if (!TMPEBridge.IsAvailable)
-            {
-                errorMessage = "TM:PE (Traffic Manager President Edition) 不可用："
-                             + TMPEBridge.StatusString;
-                return null;
-            }
-
             SimulationManager sim = Singleton<SimulationManager>.instance;
             NetManager netManager = Singleton<NetManager>.instance;
 
@@ -115,7 +100,6 @@ namespace CSLModernMap.Traffic
             // ========== 4) 遍历 NetSegment ==========
             NetSegment[] segBuffer = netManager.m_segments.m_buffer;
             NetNode[] nodeBuffer = netManager.m_nodes.m_buffer;
-            NetLane[] laneBuffer = netManager.m_lanes.m_buffer;
             int segCount = segBuffer.Length; // == NetManager.MAX_SEGMENT_COUNT (36864)
 
             for (ushort i = 0; i < segCount; i++)
@@ -171,8 +155,13 @@ namespace CSLModernMap.Traffic
                 rse.width = info.m_halfWidth * 2f;
 
                 List<global::CSLModernMap.Export.XMLVector3> points;
-                if (RoadGeometry == null || !RoadGeometry.TryGetValue(i, out points))
+                if (RoadGeometry == null)
                     points = global::CSLModernMap.Exporter.RoadGeometry.Centerline(seg, nodeBuffer);
+                else if (!RoadGeometry.TryGetValue(i, out points))
+                {
+                    snapshot.stats.skippedSegments++;
+                    continue;
+                }
                 rse.curvePoints = new List<Vec3>();
                 for (int p = 1; p < points.Count - 1; p++) rse.curvePoints.Add(new Vec3(points[p].X, points[p].Y, points[p].Z));
 
@@ -214,8 +203,6 @@ namespace CSLModernMap.Traffic
                     }
                     else
                     {
-                        snapshot.stats.totalVehicleLanes++;
-
                         float rel01;
                         int vc;
                         bool gotSnap = TMPEBridge.TryGetLaneSnapshot(i, li, out rel01, out vc);
@@ -281,15 +268,9 @@ namespace CSLModernMap.Traffic
                 snapshot.stats.exportedSegments++;
             }
 
-            // ========== 7.5) 红绿灯节点采集（schema v1.2，游戏本体 API，不依赖 TM:PE） ==========
-            // 数据来源：
-            //   - NetNode.Flags.TrafficLights       -> 该节点有红绿灯
-            //   - NetNode.Flags.CustomTrafficLights -> 自定义灯组（通常 = TM:PE 接管）
-            //   - RoadBaseAI.GetTrafficLightState(nodeId, ref seg, frame,
-            //         out vehicleState, out pedestrianState, out vehicles, out pedestrians)
-            //     静态方法，帧号用 SimulationManager.m_currentFrameIndex。
-            uint frame = Singleton<SimulationManager>.instance.m_currentFrameIndex;
-            for (ushort nodeId = 0; nodeId < nodeBuffer.Length; nodeId++)
+            if (cityAcc.countVehicleLanes == 0) return null;
+
+            for (int nodeId = 0; nodeId < nodeBuffer.Length; nodeId++)
             {
                 NetNode node = nodeBuffer[nodeId];
                 if (!HasFlag((int)node.m_flags, FLAG_CREATED)) continue;
@@ -301,39 +282,6 @@ namespace CSLModernMap.Traffic
                 nle.active = true;
                 nle.custom = HasFlag((int)node.m_flags, (int)NetNode.Flags.CustomTrafficLights);
 
-                int connected = node.CountSegments();
-                for (int si = 0; si < connected; si++)
-                {
-                    ushort segId = node.GetSegment(si);
-                    if (segId == 0 || segId >= segBuffer.Length) continue;
-                    NetSegment segData = segBuffer[segId];
-                    if (!HasFlag((int)segData.m_flags, FLAG_CREATED)) continue;
-
-                    RoadBaseAI.TrafficLightState veh;
-                    RoadBaseAI.TrafficLightState ped;
-                    bool vehicles, pedestrians;
-                    try
-                    {
-                        RoadBaseAI.GetTrafficLightState(
-                            nodeId, ref segData, frame,
-                            out veh, out ped, out vehicles, out pedestrians);
-                    }
-                    catch
-                    {
-                        // 个别节点/段数据异常时跳过该方向，不影响整体导出
-                        continue;
-                    }
-
-                    LightStateExport lse = new LightStateExport();
-                    lse.segmentId = segId;
-                    lse.vehicleState = LightStateToString(veh);
-                    lse.vehicleRaw = (int)veh;
-                    lse.pedestrianState = LightStateToString(ped);
-                    lse.pedestrianRaw = (int)ped;
-                    nle.states.Add(lse);
-                    snapshot.stats.lightStates++;
-                }
-
                 snapshot.lights.Add(nle);
                 snapshot.stats.lightNodes++;
             }
@@ -342,24 +290,25 @@ namespace CSLModernMap.Traffic
             snapshot.stats.totalVehicleLanes          = cityAcc.countVehicleLanes + cityAcc.countNoTmpeStats;
             snapshot.stats.cityTotalVehicles          = cityAcc.sumVehicles;
             snapshot.stats.vehicleLanesNoTmpeStats    = cityAcc.countNoTmpeStats;
-            if (cityAcc.countVehicleLanes > 0)
-            {
-                snapshot.stats.cityWeightedAvgCongestion     = cityAcc.sumWidth > 0
-                    ? (cityAcc.sumWidthTimesCongestion / cityAcc.sumWidth)
-                    : (cityAcc.sumCongestion / cityAcc.countVehicleLanes);
-                snapshot.stats.citySimpleAvgCongestion       = cityAcc.sumCongestion / cityAcc.countVehicleLanes;
-                snapshot.stats.cityWeightedAvgRelativeSpeed  = cityAcc.sumWidth > 0
-                    ? (cityAcc.sumWidthTimesRelSpeed / cityAcc.sumWidth)
-                    : -1f;
-            }
-            else
-            {
-                snapshot.stats.cityWeightedAvgCongestion    = -1f;
-                snapshot.stats.citySimpleAvgCongestion      = -1f;
-                snapshot.stats.cityWeightedAvgRelativeSpeed = -1f;
-            }
+            snapshot.stats.cityWeightedAvgCongestion = cityAcc.sumWidthTimesCongestion / cityAcc.sumWidth;
+            snapshot.stats.citySimpleAvgCongestion = cityAcc.sumCongestion / cityAcc.countVehicleLanes;
+            snapshot.stats.cityWeightedAvgRelativeSpeed = cityAcc.sumWidthTimesRelSpeed / cityAcc.sumWidth;
 
             return snapshot;
+        }
+
+        // ============================================================
+        // 导出紧凑 JSON 字符串（供 CSLModernMapExporter 内嵌到 CMM）
+        // ============================================================
+
+        /// <summary>
+        /// 构建交通快照并序列化为 JSON 字符串。
+        /// 无样本时省略整个快照。
+        /// </summary>
+        internal string ExportToJson()
+        {
+            TrafficSnapshotExport snapshot = BuildSnapshot();
+            return snapshot == null ? null : JsonHelper.Serialize(snapshot);
         }
 
         // ---------- 辅助 ----------
@@ -367,24 +316,6 @@ namespace CSLModernMap.Traffic
         private static bool HasFlag(int flags, int flag)
         {
             return (flags & flag) != 0;
-        }
-
-        /// <summary>游戏本体 TrafficLightState 枚举 -> 可读字符串。
-        /// RedToGreen=1 / GreenToRed=3 均为过渡态，映射为 "yellow"。</summary>
-        private static string LightStateToString(RoadBaseAI.TrafficLightState s)
-        {
-            switch (s)
-            {
-                case RoadBaseAI.TrafficLightState.Green:
-                    return "green";
-                case RoadBaseAI.TrafficLightState.Red:
-                    return "red";
-                case RoadBaseAI.TrafficLightState.RedToGreen:
-                case RoadBaseAI.TrafficLightState.GreenToRed:
-                    return "yellow";
-                default:
-                    return "unknown";
-            }
         }
 
         private static bool MatchesAny(string[] patterns, string input)

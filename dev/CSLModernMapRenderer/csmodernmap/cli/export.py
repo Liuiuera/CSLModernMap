@@ -159,7 +159,7 @@ def plan(request, args):
                 theme=args.theme, bounds=job["region"], rotation=profile["rotation"],
                 layers=[item.key for item in layers(view) if request.layer_snapshot[item.settings_key]])
     if request.context == ContextMode.TRANSIT:
-        opts = job["opts"]
+        opts = job["view"]["options"] if request.format == "HTML" else job["opts"]
         data.update(lineIds=opts.get("line_ids"), transitTypes=opts["types"], transitMask=opts["transit_mask"])
     if args.random:
         data.update(scene=args.random, seed=args.seed)
@@ -188,7 +188,7 @@ def write_image(backend, job, target, overwrite, warnings):
 def write(backend, request, overwrite, warnings):
     if request.format in ("PNG", "GIF"):
         return write_image(backend, request.render_snapshot, request.target, overwrite, warnings)
-    task = file_jobs.web_job(None, {}, threading.Event(), None, target=lambda city: request.target,
+    task = file_jobs.web_job(None, {}, threading.Event(), None,
                              **file_export.web_job_inputs(backend, request))
     size, roads = task.run_sync(overwrite=overwrite)
     warnings.extend(exports.result_warnings({}, road_order=roads))

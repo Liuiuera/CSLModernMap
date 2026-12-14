@@ -156,9 +156,9 @@ def lines(document, args):
 
 def object_rows(document, args):
     if args.catalog == "fonts":
-        from ..fonts import available_font_options
-        for key, label in available_font_options():
-            yield dict(id=key, name=label)
+        from ..fonts import FontPicker
+        for option in FontPicker().options:
+            yield dict(id=option["value"], name=option["label"])
     elif args.catalog == "districts":
         from ..engine.selection import region_catalog
         yield from region_catalog(document)["districts"]

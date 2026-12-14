@@ -5,7 +5,6 @@
 """
 from __future__ import annotations
 
-from collections import deque
 from dataclasses import dataclass, field
 from typing import List, Optional, Tuple
 
@@ -291,53 +290,6 @@ class MapData:
     def segment(self, seg_id: int) -> Optional[Segment]:
         return self._segment_by_id.get(seg_id)
 
-    # ------------------------------------------------------------------
-    # 轨道线路沿真实轨道寻路（v6.4：解决"线路偏离轨道"）
-    # ------------------------------------------------------------------
-
-    def build_track_graph(self, kinds=("metro",)) -> dict:
-        """构建轨道邻接图：node_id -> [(邻接 node_id, seg_id), ...]。
-
-        与 RailwayLayer 同源：只用 SegmentType 轨道标志（metro/rail/tram/
-        monorail/cablecar）对应的轨道段——彩色线路与灰色轨道完全同一批数据。
-
-        结果由调用方按渲染上下文复用；MapData 本身不保存动态渲染缓存。
-        """
-        return self._build_track_only_graph(tuple(kinds))
-
-    def _build_track_only_graph(self, kinds) -> dict:
-        """按轨道段（SegmentType 标志）建图。"""
-        graph: dict = {}
-        for seg in self.segments:
-            st = self.segment_types.get(seg.name) or self.segment_types.get(seg.icls)
-            if st is None:
-                continue
-            if not any(getattr(st, k, False) for k in kinds):
-                continue
-            a, b = seg.start_node_id, seg.end_node_id
-            if a == b:
-                continue
-            graph.setdefault(a, []).append((b, seg.id))
-            graph.setdefault(b, []).append((a, seg.id))
-        return graph
-
-    def nearest_track_node(self, graph: dict, node_id: int):
-        """把站点节点投影到最近轨道节点（轨道图内距离最小的节点）。"""
-        n = self.node(node_id)
-        if n is None or not graph:
-            return None
-        best = None
-        best_d = float("inf")
-        for tn in graph:
-            t = self.node(tn)
-            if t is None:
-                continue
-            d = (t.pos.x - n.pos.x) ** 2 + (t.pos.z - n.pos.z) ** 2
-            if d < best_d:
-                best_d = d
-                best = tn
-        return best
-
     def _chain_to_points(self, chain: List[int], start_pos: Point) -> List[Point]:
         """完整段链（轨道段 ID 有序列表）→ 世界坐标点列（单遍定向）。
 
@@ -395,93 +347,6 @@ class MapData:
             else:
                 pts.extend(sp)
         return pts
-
-    def track_route(self, graph: dict, start: int, end: int):
-        """BFS 在轨道图 graph 上找 start→end 的最短路径。
-
-        返回 (node_id 列表, seg_id 列表)；无路径返回 None。
-        """
-        if start == end:
-            return [start], []
-        prev = {start: None}   # node -> (前驱 node, 使用的 seg_id)
-        queue = deque([start])
-        while queue:
-            cur = queue.popleft()
-            if cur == end:
-                break
-            for nxt, seg_id in graph.get(cur, ()):
-                if nxt not in prev:
-                    prev[nxt] = (cur, seg_id)
-                    queue.append(nxt)
-        if end not in prev:
-            return None
-        nodes: List[int] = []
-        segs: List[int] = []
-        cur = end
-        while cur is not None:
-            nodes.append(cur)
-            info = prev[cur]
-            if info is not None:
-                segs.append(info[1])
-                cur = info[0]
-            else:
-                cur = None
-        nodes.reverse()
-        segs.reverse()
-        return nodes, segs
-
-    def track_line_geometry(self, graph: dict, stop_node_ids) -> List[Point]:
-        """线路站点序列 → 沿轨道形状点的世界坐标点列。
-
-        先把每个站点投影到最近轨道节点，再沿轨道段（与灰色轨道同源）
-        逐对 BFS 取形状点；无通路对回退站点直连；首尾含站点自身位置；
-        结果去重相邻重复点。
-        """
-        # 存档可能包含尚未配置站点的空线路（例如湖州存档中的废弃线路）。
-        # 这类线路没有可绘制的几何，不能继续访问 stop_node_ids[0]。
-        if not stop_node_ids:
-            return []
-        entries = [
-            self.nearest_track_node(graph, sid) for sid in stop_node_ids
-        ]
-        pts: List[Point] = []
-        n0 = self.node(stop_node_ids[0])
-        if n0 is not None:
-            pts.append(Point(n0.pos.x, n0.pos.y, n0.pos.z))
-        for a, b in zip(entries, entries[1:]):
-            if a is None or b is None or a == b:
-                continue
-            r = self.track_route(graph, a, b)
-            if r is None:
-                r = ([a, b], [])
-            nodes, segs = r
-            for i, seg_id in enumerate(segs):
-                seg = self.segment(seg_id)
-                if seg is None or not seg.points:
-                    # 兜底：直连节点
-                    for nd in (nodes[i], nodes[i + 1]):
-                        n = self.node(nd)
-                        if n is not None:
-                            pts.append(Point(n.pos.x, n.pos.y, n.pos.z))
-                    continue
-                sp = seg.points
-                sp2 = sp if seg.start_node_id == nodes[i] else list(reversed(sp))
-                pts.extend(sp2 if i == 0 else sp2[1:])
-            if not segs:
-                for nd in nodes:
-                    n = self.node(nd)
-                    if n is not None:
-                        pts.append(Point(n.pos.x, n.pos.y, n.pos.z))
-        n1 = self.node(stop_node_ids[-1])
-        if n1 is not None:
-            pts.append(Point(n1.pos.x, n1.pos.y, n1.pos.z))
-        out: List[Point] = []
-        for p in pts:
-            if out and abs(p.x - out[-1].x) < 1e-3 and abs(p.z - out[-1].z) < 1e-3:
-                continue
-            out.append(p)
-        return out
-
 
     def bounds_2d(self) -> Tuple[float, float, float, float]:
         """计算所有实体的 2D 包围盒 (min_x, min_z, max_x, max_z)。"""

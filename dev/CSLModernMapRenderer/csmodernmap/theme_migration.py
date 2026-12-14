@@ -14,18 +14,15 @@ from .pixel_sizes import validate
 from .settings_store import SETTINGS_VERSION, save_settings, settings_bytes
 from .style import Style, canonical_theme_id
 from .theme_library import make_record, new_id, resolve, unique_name, validate_name
-from .theme_size_update import plan_update, include_view_sizes
+from .theme_size_update import convert_sizes
 from .view_settings import save_view_settings
 
 JOURNAL = 'theme-migration-3.1.pending.json'
 
 
-def convert_theme(data, source_id, view_sizes=None):
+def convert_theme(data, *, view_sizes=None):
     calibration = json.loads((resource_dir('resources') / 'theme-sizing-calibration.json').read_text(encoding='utf-8'))
-    plan = plan_update(data, calibration, source_id=source_id)
-    if view_sizes:
-        plan = include_view_sizes(plan, data, calibration, view_sizes)
-    return Style(plan['theme']).data
+    return Style(convert_sizes(data, calibration, view_sizes=view_sizes)).data
 
 
 def _publish(path, raw):
@@ -127,7 +124,7 @@ def migrate(backend):
             data['name'] = record['name']
         else:
             data = resolve(record, baseline)
-        updated = make_record(record['name'], data, None, None)
+        updated = make_record(record['name'], data)
         for key in ('sourceFile', 'sourceSetting', 'resetDefaults', 'legacyBase', 'presetUpdateRevision', 'presetUpdateDecision',
                     'presetUpdateVersion', 'presetUpdateFromVersion'):
             if key in record:
@@ -155,7 +152,7 @@ def migrate(backend):
                 identity = new_id()
             name = unique_name(str(data.get('name') or stem), names)
             names.append(name)
-            records[identity] = make_record(name, data, None, None)
+            records[identity] = make_record(name, data)
             records[identity]['sourceSetting'] = stem
             if preset in builtins:
                 records[identity]['legacyBase'] = preset
@@ -177,7 +174,7 @@ def migrate(backend):
             identity = new_id()
             name = unique_name(str(data.get('name') or path.stem), names)
             names.append(name)
-            records[identity] = make_record(name, data, None, None)
+            records[identity] = make_record(name, data)
             records[identity]['sourceFile'] = key
             preset = canonical_theme_id(path.stem)
             if preset in builtins:
@@ -197,12 +194,12 @@ def migrate(backend):
         data = backend.theme_data(selected)
         identity = new_id()
         name = unique_name(str(data['name']), names)
-        records[identity] = make_record(name, data, None, None)
+        records[identity] = make_record(name, data)
         records[identity]['legacyBase'] = selected
         selected = identity
     for identity, record in records.items():
         try:
-            record['data'] = convert_theme(record['data'], identity, view_sizes if identity == selected else None)
+            record['data'] = convert_theme(record['data'], view_sizes=view_sizes if identity == selected else None)
             record['data']['name'] = validate_name(record['name'])
         except (ValueError, TypeError, KeyError) as error:
             raise ValueError(f"{record['name']}: {error}") from error

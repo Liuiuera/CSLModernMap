@@ -93,7 +93,7 @@ def preview_theme(style: Any, options: dict[str, Any] | None = None) -> dict:
     labels = data.get("labels", data.get("label", {}))
     labels = labels if isinstance(labels, dict) else {}
     label_default = labels.get("road", labels)
-    label_sections = {key: labels.get(key, {}) for key in ("district", "road", "building", "park", "stop")}
+    label_sections = {key: labels.get(key, {}) for key in ("district", "road", "building", "stop")}
     strokes = {key: _label_stroke(section) for key, section in label_sections.items()}
     railway = data.get("railway", {})
     poi = data.get("poi_icons", data.get("poi", {}))
@@ -246,7 +246,7 @@ def _preview_font_inputs(style):
     data = getattr(style, "data", style) or {}
     labels = data.get("labels", data.get("label", {}))
     result = {}
-    for kind in ("road", "district", "park"):
+    for kind in ("road", "district"):
         cfg = labels.get(kind, {})
         family = str(cfg.get("font") or "").strip()
         bold = bool(cfg.get("bold", False))

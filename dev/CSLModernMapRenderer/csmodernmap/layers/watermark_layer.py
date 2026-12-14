@@ -16,13 +16,11 @@ from ..style import hex_to_rgb
 import datetime
 from typing import List, Tuple
 
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw
 
 from ..fonts import load_pillow_font
 from ..i18n import tr_or as _T
 from .base import Layer, RenderContext
-
-# 宋体字体候选（按优先级）
 
 
 def _parse_rgba(s: str) -> Tuple[int, int, int, int]:
@@ -48,9 +46,6 @@ class WatermarkLayer(Layer):
 
     name = "watermark"
     late = True
-
-    def __init__(self):
-        self._font_cache: dict = {}
 
     # ------------------------------------------------------------------
     # 对外静态工具：不走 Renderer 管线时，直接在 PIL Image 上画水印
@@ -225,33 +220,25 @@ class WatermarkLayer(Layer):
             "meta_color": cfg.get("meta_color", "#6A6A6A"),
         }
 
-        # 逐段按字符覆盖选字体：主题指定字体不含某段字符时（如拉丁子集
-        # 字体遇中文），该段自动回退 CJK 字体，其余段保持原字体。
-        font_family = cfg.get("font")
-        seg_fonts = [
-            self._get_font(font_size, font_family, text=txt)
-            for txt, _ck in segments
-        ]
-
+        font = load_pillow_font(font_size, cfg.get("font"), minimum_size=1)
         # 计算文字总宽高
         probe = ImageDraw.Draw(Image.new("RGBA", (4, 4), (0, 0, 0, 0)))
-        sep_font = self._get_font(font_size, font_family, text=sep)
-        sep_bbox = probe.textbbox((0, 0), sep, font=sep_font)
+        sep_bbox = probe.textbbox((0, 0), sep, font=font)
         sep_w = sep_bbox[2] - sep_bbox[0]
 
         piece_sizes: List[Tuple[int, int, int]] = []
         total_w = 0
         th = 0
         for i, (txt, _ck) in enumerate(segments):
-            bbox = probe.textbbox((0, 0), txt, font=seg_fonts[i])
+            bbox = probe.textbbox((0, 0), txt, font=font)
             tw = bbox[2] - bbox[0]
             th = max(th, bbox[3] - bbox[1])
             if i > 0:
                 total_w += sep_w
-            piece_sizes.append((i, total_w, tw))
+            piece_sizes.append((i, total_w, bbox[1]))
             total_w += tw
 
-        ref_bbox = probe.textbbox((0, 0), "Ag", font=seg_fonts[0])
+        ref_bbox = probe.textbbox((0, 0), "Ag", font=font)
         total_h = max(th, ref_bbox[3] - ref_bbox[1])
         if total_w <= 0 or total_h <= 0:
             return
@@ -277,27 +264,22 @@ class WatermarkLayer(Layer):
             )
             image.paste(overlay, (x0, y0), overlay)
 
-        # 逐段画文字（不同颜色，各自用按覆盖选出的字体）
+        # 逐段画文字（不同颜色）
         text_x = x0 + pad_x
         text_y_baseline = y0 + pad_y
-        for seg_idx, offset_x, tw in piece_sizes:
+        for seg_idx, offset_x, top in piece_sizes:
             txt, ck = segments[seg_idx]
             fill = hex_to_rgb(color_map.get(ck, color_map["meta_color"])) + (255,)
-            bb = probe.textbbox((0, 0), txt, font=seg_fonts[seg_idx])
             draw.text(
-                (text_x + offset_x, text_y_baseline - bb[1]),
+                (text_x + offset_x, text_y_baseline - top),
                 txt,
-                font=seg_fonts[seg_idx],
+                font=font,
                 fill=fill,
             )
 
     # ------------------------------------------------------------------
     # 工具函数
     # ------------------------------------------------------------------
-
-    def _get_font(self, size_px: int, font_family: str | None = None,
-                  text: str | None = None) -> ImageFont.FreeTypeFont:
-        return load_pillow_font(size_px, font_family, minimum_size=1, cache=self._font_cache)
 
     @staticmethod
     def _rounded_rect(draw: ImageDraw.ImageDraw, xy, radius: int, fill):

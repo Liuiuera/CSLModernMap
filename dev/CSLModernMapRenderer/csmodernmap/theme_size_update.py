@@ -1,16 +1,11 @@
-"""旧主题尺寸换算、更新预检与原子写入。"""
+"""将旧主题和旧公交视图中的尺寸换算为像素。"""
 from __future__ import annotations
 
 import copy
 from fnmatch import fnmatchcase
-import hashlib
 import json
 import math
-import os
 import re
-from pathlib import Path
-import shutil
-import tempfile
 
 from . import pixel_sizes as pixels
 from .export_region import output_dimensions
@@ -19,13 +14,10 @@ from .renderer import _build_transform
 from .road_hierarchy import RoadLevel, road_style_candidates, road_style_config
 from .legacy_theme_sizes import normalize_theme, ROAD_DEFAULTS, ROAD_MIN_FILL, ROAD_WIDTH_SCALE, QUAY_FOOTPRINT_SCALE
 
-UPDATE_VERSION = 1
-LEGACY_RESOLVER = 'legacy-sizing-20261117'
 
-
-def digest(data):
-    return hashlib.sha256(json.dumps(data, sort_keys=True, ensure_ascii=False,
-                                    allow_nan=False, separators=(',', ':')).encode()).hexdigest()
+def _check_json(value):
+    # 历史 YAML 可能含日期、非有限数或非字符串键，避免将不可保存的数据带入新设置。
+    json.dumps(value, sort_keys=True, ensure_ascii=False, allow_nan=False).encode('utf-8')
 
 
 def validate_calibration(value):
@@ -66,7 +58,6 @@ def _legacy_defaults(data):
     out.setdefault('canvas', copy.deepcopy(SECTION_DEFAULTS['canvas']))
     out.setdefault('terrain', copy.deepcopy(TERRAIN_DEFAULTS))
     for section in ('buildings', 'procedural_objects', 'district', 'zone', 'watermark'):
-        from .legacy_theme_sizes import SECTION_DEFAULTS
         cfg = out.setdefault(section, {})
         for key, value in SECTION_DEFAULTS[section].items():
             cfg.setdefault(key, copy.deepcopy(value))
@@ -128,25 +119,34 @@ def _legacy_defaults(data):
     return out
 
 
-def plan_update(source, calibration, *, source_id, overrides=None):
-    """预检是纯数据转换；覆盖必须显式传入并记录，不读取活动界面。"""
+def convert_sizes(source, calibration, *, view_sizes=None):
+    """返回独立的像素主题。旧视图尺寸仅合入本次转换的副本。"""
     if not isinstance(source, dict):
         raise ValueError('Theme data must be an object')
     if pixels.is_pixel_theme(source):
-        from .style import _deep_merge
-        effective = copy.deepcopy(source)
-        _deep_merge(effective, overrides or {})
-        pixels.validate(effective)
-        return {'status': 'current', 'theme': effective}
-    dims, zoom = validate_calibration(calibration)
-    from .style import _deep_merge
-    effective = copy.deepcopy(source)
-    _deep_merge(effective, overrides or {})
-    if 'preview_sizing' in effective.get('transports', {}):
+        data = copy.deepcopy(source)
+        pixels.validate(data)
+        if not view_sizes:
+            return data
+        _, zoom = validate_calibration(calibration)
+    else:
+        dims, zoom = validate_calibration(calibration)
+        data = _convert_legacy_sizes(source, calibration, dims, zoom)
+        pixels.validate(data)
+    _check_json(source)
+    _check_json(calibration)
+    if view_sizes:
+        _include_view_sizes(data, source, view_sizes, zoom)
+    _check_json(data)
+    return data
+
+
+def _convert_legacy_sizes(source, calibration, dims, zoom):
+    if 'preview_sizing' in source.get('transports', {}):
         raise ValueError('transports.preview_sizing is transient view data; provide explicit source theme lengths for conversion')
-    if 'elementScale' in effective:
+    if 'elementScale' in source:
         raise ValueError('elementScale belongs to the draft, not the source theme')
-    for path, raw in pixels.walk(effective):
+    for path, raw in pixels.walk(source):
         known = pixels.field_rule(path) or path in ('roads.width_scale', 'transports.station.size',
                                                     'transports.station.diameter_per_1k')
         if known:
@@ -156,15 +156,7 @@ def plan_update(source, calibration, *, source_id, overrides=None):
                                   signed=any(fnmatchcase(path, p) for p in pixels.SIGNED_FIELDS))
             else:
                 pixels.number(raw, path, signed=any(fnmatchcase(path, p) for p in pixels.SIGNED_FIELDS))
-    data = _legacy_defaults(effective)
-    mappings = []
-
-    def record(path, old, new, rule, target=None):
-        pixels.put(data, target or path, new)
-        mappings.append({'source': path, 'target': target or path, 'old': copy.deepcopy(old),
-                         'value': new, 'rule': rule,
-                         'origin': 'effective-input' if _has(effective, path) else 'legacy-default'})
-
+    data = _legacy_defaults(source)
     roads = data.setdefault('roads', {})
     original_roads = copy.deepcopy(roads)
     wscale = pixels.number(roads.get('width_scale', ROAD_WIDTH_SCALE), 'roads.width_scale')
@@ -182,9 +174,8 @@ def plan_update(source, calibration, *, source_id, overrides=None):
             ratio = float(original_roads.get('quay', {}).get('footprint_scale', QUAY_FOOTPRINT_SCALE)) if level is RoadLevel.QUAY else 1.0
             width = (sample['width'] * _build_transform(*dims, calibration['bounds'], calibration['rotation']).scale * ratio
                      if level is RoadLevel.QUAY else max(.5 + sample['width'] * wscale * zoom, minimum))
-            record(f'roads.{key}.line_width', {'sample': sample, 'width_scale': wscale,
-                   'min_fill_px': minimum}, width, 'registered-road-sample')
-            record(f'roads.{key}.footprint_scale', ratio, ratio, 'footprint-ratio')
+            cfg['line_width'] = width
+            cfg['footprint_scale'] = ratio
             cfg.pop('width', None)
     roads.pop('width_scale', None)
 
@@ -195,17 +186,13 @@ def plan_update(source, calibration, *, source_id, overrides=None):
     if 'diameter_per_1k' in station:
         raw = station.pop('diameter_per_1k')
         radius = float(raw) * min(dims) / 2048
-    record('transports.station.size', raw, 2 * radius, 'base-radius-to-diameter',
-           'transports.station.diameter')
+    station['diameter'] = 2 * radius
     station['names'].pop('font_size', None)
     station['names'].pop('transfer_size_scale', None)
-    for key in ('transfer_height_scale', 'transfer_size_scale'):
-        station.pop(key, None)
-    removed = {}
-    for key in ('transfer_scale', 'transfer_per_line', 'transfer_max_scale', 'transfer_halo',
+    for key in ('transfer_height_scale', 'transfer_size_scale', 'transfer_scale',
+                'transfer_per_line', 'transfer_max_scale', 'transfer_halo',
                 'tick_height', 'ticks', 'circle_stroke', 'transfer_design', 'transfer_arrow'):
-        if key in station:
-            removed[f'transports.station.{key}'] = station.pop(key)
+        station.pop(key, None)
     view = transport.get('transit_view', {})
     transit_kind = calibration['mapKind'] == 'transit'
     width_ratio = float(view.pop('width_scale', 1.7)) if transit_kind else 1
@@ -243,7 +230,7 @@ def plan_update(source, calibration, *, source_id, overrides=None):
             value = max(int(value*2), 1)
         if transit_kind and path.endswith(('.names.size', '.name_size', '.transit_name_size')):
             value = max(round(value), 1)
-        record(path, raw, value, rule)
+        pixels.put(data, path, value)
     road_labels = data['labels']['road']
     multipliers = road_labels.pop('size_z', {})
     for level, alias, default in (('highway', 'highway', 1.6), ('main', 'road_wide', 1.25),
@@ -254,8 +241,7 @@ def plan_update(source, calibration, *, source_id, overrides=None):
         if ratio == 1 and road_labels['size'] >= 4 and road_labels['stroke_width'] >= .5:
             continue
         for key, minimum in (('size', 4), ('stroke_width', .5)):
-            record(f'labels.road.size_z.{level}', ratio, max(road_labels[key]*ratio, minimum),
-                   'road-class-length', f'labels.road.by_level.{level}.{key}')
+            pixels.put(data, f'labels.road.by_level.{level}.{key}', max(road_labels[key]*ratio, minimum))
     root_stroke_ratio = data['poi_icons'].get('name_stroke_ratio', .12)
     for owner in (None, 'building', 'transit'):
         cfg = data['poi_icons'] if owner is None else data['poi_icons'].get(owner)
@@ -264,136 +250,53 @@ def plan_update(source, calibration, *, source_id, overrides=None):
         for size_key, cap_key in (('icon_size', 'icon_max_size'), ('name_size', 'name_max_size')):
             if cap_key in cfg:
                 cap = cfg.pop(cap_key)
-                prefix = 'poi_icons.' + (owner+'.' if owner else '')
-                mappings[:] = [row for row in mappings if row['target'] != prefix+cap_key]
-                record(prefix+cap_key, cap, min(cfg.get(size_key, data['poi_icons'][size_key]), cap),
-                       'effective-size-cap', prefix+size_key)
+                cfg[size_key] = min(cfg.get(size_key, data['poi_icons'][size_key]), cap)
         ratio = cfg.pop('name_stroke_ratio', root_stroke_ratio)
         size = cfg.get('name_size', data['poi_icons']['name_size'])
-        path = 'poi_icons.' + (owner+'.' if owner else '') + 'name_stroke_width'
-        record(path, ratio, max(round(size*ratio), 1) if ratio > 0 else 0, 'name-outline')
+        cfg['name_stroke_width'] = max(round(size*ratio), 1) if ratio > 0 else 0
     data['size_contract'] = pixels.CONTRACT
-    pixels.validate(data)
-    record_data = {'schemaVersion': 1, 'updateVersion': UPDATE_VERSION,
-        'resolverVersion': LEGACY_RESOLVER, 'sourceId': source_id,
-        'sourceDigest': digest(source), 'overrides': copy.deepcopy(overrides or {}),
-        'targetContract': pixels.CONTRACT, 'targetDigest': digest(data),
-        'calibration': copy.deepcopy(calibration), 'calibrationDigest': digest(calibration),
-        'effectiveInput': copy.deepcopy(effective),
-        'fontDeclarations': {path: value for path, value in pixels.walk(effective)
-                             if path.endswith('.font')},
-        'fields': mappings, 'retired': removed, 'changes': [
-            'Road footprints use the width ratio for their road class.',
-            'Centerline road widths use the registered calibration sample for each category.',
-            'All station diameters use the base size without corridor or interchange expansion.',
-            'Station symbols share an internal outline and fixed diameter box; external halos and growing capsules are retired.']}
-    return {'status': 'update', 'theme': data, 'record': record_data}
+    return data
 
 
-def _has(data, path):
-    for key in path.split('.'):
-        if isinstance(data, dict) and key in data:
-            data = data[key]
-        elif isinstance(data, list) and key.isdigit() and int(key) < len(data):
-            data = data[int(key)]
-        else:
-            return False
-    return True
-
-
-def include_view_sizes(plan, source, calibration, view_sizes):
-    """Fold the explicitly captured historic transit view into one personal theme."""
-    if not view_sizes:
-        return plan
-    _, zoom = validate_calibration(calibration)
-    result = copy.deepcopy(plan)
-    if result['status'] == 'current':
-        result = {'status': 'update', 'theme': result['theme'], 'record': {
-            'schemaVersion': 1, 'updateVersion': UPDATE_VERSION, 'resolverVersion': LEGACY_RESOLVER,
-            'sourceId': 'pixel-theme-with-legacy-view', 'sourceDigest': digest(source),
-            'targetContract': pixels.CONTRACT, 'calibration': copy.deepcopy(calibration),
-            'calibrationDigest': digest(calibration), 'fields': [], 'changes': []}}
-    data, record = result['theme'], result['record']
-    record['viewSizes'] = copy.deepcopy(view_sizes)
+def _include_view_sizes(data, source, view_sizes, zoom):
     if view_sizes.get('legacyDefaults'):
         view_sizes = {'line_width': 3, 'stations.size': 8, 'station_names.size': 12,
                       'facilities.icon_size': 24, 'line_label.size': 12,
                       'line_label.interval': 800, **view_sizes}
     presentation = view_sizes.get('presentation', {})
+
     def scale(key):
         return max(.5, min(pixels.number(presentation.get(key, 1), key, positive=True), 2))
 
-    def assign(path, value, origin):
+    def assign(path, value):
         pixels.put(data, path, pixels.number(value, path))
-        record['fields'].append({'source': origin, 'target': path, 'value': value,
-                                 'rule': 'legacy-transit-view', 'origin': 'view-settings'})
 
     icon, label = scale('icon_scale'), scale('label_scale')
     transport, poi = data['transports'], data['poi_icons']
     line_ratio = pixels.number(source.get('transports', {}).get('transit_view', {}).get('width_scale', 1.7),
                                'transports.transit_view.width_scale')
     for kind, config in transport['types'].items():
-        assign(f'transports.types.{kind}.width', config['width']*line_ratio, 'transit-view-width')
+        assign(f'transports.types.{kind}.width', config['width']*line_ratio)
     diameter = view_sizes.get('stations.size', transport['station']['diameter'])
-    assign('transports.station.diameter', diameter*icon, 'stations.size')
+    assign('transports.station.diameter', diameter*icon)
     if 'station_names.size' in view_sizes:
         size = max(round(pixels.number(view_sizes['station_names.size'], 'station_names.size')*4*zoom), 1)
-        assign('transports.station.names.size', size, 'station_names.size')
-        assign('poi_icons.transit_name_size', size, 'station_names.size')
+        assign('transports.station.names.size', size)
+        assign('poi_icons.transit_name_size', size)
     badge = view_sizes.get('line_label.size')
     assign('transports.transit_view.label_size',
-           (pixels.number(badge, 'line_label.size')*4 if badge is not None else transport['transit_view']['label_size'])*label,
-           'line_label.size')
+           (pixels.number(badge, 'line_label.size')*4 if badge is not None else transport['transit_view']['label_size'])*label)
     if 'line_label.interval' in view_sizes:
-        assign('transports.label.repeat_interval', pixels.number(view_sizes['line_label.interval'], 'line_label.interval')*zoom,
-               'line_label.interval')
+        assign('transports.label.repeat_interval', pixels.number(view_sizes['line_label.interval'], 'line_label.interval')*zoom)
     if 'line_width' in view_sizes:
         # The historic renderer gave type widths precedence over the root view width.
-        assign('transports.width', pixels.number(view_sizes['line_width'], 'line_width')*1.7, 'line_width')
+        assign('transports.width', pixels.number(view_sizes['line_width'], 'line_width')*1.7)
     if 'facilities.icon_size' in view_sizes:
         diameter = pixels.number(view_sizes['facilities.icon_size'], 'facilities.icon_size')
         ratio = max(1.05, min(float(source.get('poi_icons', {}).get('transit_view_scale', 1.15)), 2))
         for key, value in (('icon_size', diameter*.75), ('bg_circle_size', diameter)):
-            assign('poi_icons.'+key, value*icon*ratio, 'facilities.icon_size')
+            assign('poi_icons.'+key, value*icon*ratio)
     else:
         for key in ('icon_size', 'bg_circle_size'):
-            assign('poi_icons.'+key, poi[key]*icon, 'presentation.icon_scale')
-    assign('poi_icons.name_size', poi['name_size']*label, 'presentation.label_scale')
-    record['targetDigest'] = digest(data)
-    return result
-
-
-def commit_update(source_path, target_directory, plan):
-    """目录中同时包含新版、原文件及记录；已有目标一律保留。"""
-    import yaml
-    source_path, target = Path(source_path).resolve(), Path(target_directory).resolve()
-    if plan['status'] == 'current':
-        return None
-    source_bytes = source_path.read_bytes()
-    if digest(yaml.safe_load(source_bytes)) != plan['record']['sourceDigest']:
-        raise ValueError('Source theme changed after preflight; run the update again')
-    pixels.validate(plan['theme'])
-    if digest(plan['theme']) != plan['record']['targetDigest']:
-        raise ValueError('Target theme changed after preflight')
-    if target == source_path.parent or source_path.is_relative_to(target) or target.exists():
-        raise ValueError('Theme update requires a new destination directory')
-    from ._paths import resource_dir
-    if target.is_relative_to(resource_dir('styles').resolve()):
-        raise ValueError('Cannot update built-in themes in place')
-    temporary = Path(tempfile.mkdtemp(prefix='.theme-update-', dir=target.parent))
-    try:
-        (temporary/'source.yaml').write_bytes(source_bytes)
-        (temporary/'theme.yaml').write_text(yaml.safe_dump(plan['theme'], allow_unicode=True,
-                                                       sort_keys=False), encoding='utf-8')
-        record = {**plan['record'], 'sourceFileSha256': hashlib.sha256(source_bytes).hexdigest(),
-                  'backup': 'source.yaml'}
-        (temporary/'migration.json').write_text(json.dumps(record, ensure_ascii=False,
-                                            indent=2, allow_nan=False), encoding='utf-8')
-        # 不允许提交预检后被修改的源文件。
-        if source_path.read_bytes() != source_bytes:
-            raise ValueError('Source theme changed while preparing the update')
-        os.rename(temporary, target)
-    finally:
-        if temporary.exists():
-            shutil.rmtree(temporary)
-    return target/'theme.yaml'
+            assign('poi_icons.'+key, poi[key]*icon)
+    assign('poi_icons.name_size', poi['name_size']*label)

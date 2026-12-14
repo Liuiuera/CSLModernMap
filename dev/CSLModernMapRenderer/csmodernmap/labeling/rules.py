@@ -1,6 +1,4 @@
-"""定义数据驱动的标注可见性规则。
-
-可见性规则集中在此处；每条规则保留旧版条件来源，便于诊断对应关系。"""
+"""定义数据驱动的标注可见性规则。"""
 from __future__ import annotations
 
 import copy
@@ -14,10 +12,7 @@ from .model import Label
 
 
 VISIBILITY_VALUES = {"AUTO", "ON", "OFF"}
-KNOWN_LABEL_KINDS = {
-    "TITLE", "STATION_NAME", "LINE_NAME", "DISTRICT_NAME", "PARK_NAME",
-    "ROAD_NAME", "BUILDING_NAME", "POI_NAME", "LEGEND", "ANNOTATION",
-}
+KNOWN_LABEL_KINDS = {"ROAD_NAME", "DISTRICT_NAME"}
 
 
 @dataclass(frozen=True)
@@ -25,10 +20,6 @@ class RuleDecision:
     """记录一种模式、类别及细节等级组合的规则结果。"""
 
     value: str
-    reason: str = "rule"
-    matched: bool = True
-    legacy_source: str = ""
-    style_gate: str = ""
 
     @property
     def allowed(self) -> bool:
@@ -108,8 +99,6 @@ class RuleTable:
                     hi = int(level.get("detail_max", 3))
                     if not 0 <= lo <= hi <= 3:
                         errors.append(f"rules[{row_index}].items[{item_index}].levels[{level_index}]: invalid detail range")
-                    if not level.get("legacy_source", item.get("legacy_source", "")):
-                        errors.append(f"rules[{row_index}].items[{item_index}]: missing legacy_source")
         return tuple(errors)
 
     def row(self, view: str, policy_source: str = "auto") -> Mapping[str, Any] | None:
@@ -153,11 +142,11 @@ class RuleTable:
                  job: Any = None) -> RuleDecision:
         label_type = label.type if isinstance(label, Label) else str(label)
         if isinstance(label, Label) and label.visibility == "OFF":
-            return RuleDecision("OFF", "label_visibility", legacy_source="Label.visibility=OFF")
+            return RuleDecision("OFF")
         explicit_on = isinstance(label, Label) and label.visibility == "ON"
         item = self._item(view, policy_source, label_type, detail_level)
         if item is None:
-            return RuleDecision("OFF", "missing_rule", matched=False)
+            return RuleDecision("OFF")
         table_value = _norm(item.get("value", "AUTO"))
         # 显式可见性不能放宽规则表中的关闭决定。
         value = ("OFF" if table_value == "OFF" else "ON") if explicit_on else table_value
@@ -166,18 +155,9 @@ class RuleTable:
             requested = _norm(override.get("value", "AUTO"))
             order = {"ON": 2, "AUTO": 1, "OFF": 0}
             if order[requested] > order[value]:
-                return RuleDecision("OFF", "invalid_override", matched=False,
-                                    legacy_source=str(item.get("legacy_source", "")))
+                return RuleDecision("OFF")
             value = requested
-            reason = "override" if requested != table_value else "rule"
-        else:
-            reason = "rule"
-        return RuleDecision(
-            value,
-            reason,
-            legacy_source=str(item.get("legacy_source", "")),
-            style_gate=str(item.get("style_gate", "")),
-        )
+        return RuleDecision(value)
 
 
 def rules_path() -> Path:
@@ -200,15 +180,13 @@ RuleSet = RuleTable
 
 
 def visibility_overrides(*, view: str = "normal", road: bool | None = None,
-                         district: bool | None = None,
-                         park: bool | None = None) -> tuple[dict[str, str], ...]:
-    """把旧界面的布尔选项转换为正式可见性覆盖结构。"""
+                         district: bool | None = None) -> tuple[dict[str, str], ...]:
+    """只覆盖明确关闭的标注，开启时仍由作业的可见性规则决定。"""
     values = (
         ("ROAD_NAME", road),
         ("DISTRICT_NAME", district),
-        ("PARK_NAME", park),
     )
     return tuple(
-        {"view": view, "type": kind, "value": "ON" if enabled else "OFF"}
+        {"view": view, "type": kind, "value": "OFF"}
         for kind, enabled in values if enabled is not None and not enabled
     )

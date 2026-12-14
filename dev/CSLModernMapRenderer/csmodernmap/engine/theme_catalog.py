@@ -180,7 +180,7 @@ def validate_personal_name(backend, name, identity):
 
 
 def personal_record(backend, name, data, base_id):
-    record = theme_library.make_record(name, data, None, None)
+    record = theme_library.make_record(name, data)
     record["data"]["name"] = name
     if base_id:
         if backend._preset_updates is None:

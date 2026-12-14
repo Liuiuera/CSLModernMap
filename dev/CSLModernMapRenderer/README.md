@@ -1,6 +1,6 @@
 # CSLModernMap 渲染器
 
-渲染器由 Windows WinUI 界面和 Python 引擎组成。
+Windows WinUI 和 macOS AppKit 查看器共用 Python 渲染引擎与网页预览。
 
 | 路径 | 职责 |
 |---|---|
@@ -9,14 +9,14 @@
 | `csmodernmap/` | CMM／历史格式读取、共享业务与地图渲染 |
 | `resources/`、`styles/` | 翻译、字体、图标与主题 |
 | `viewer/` | 共用 MapLibre 网页预览 |
-| `main.py` | 地图 CLI、`engine` 协议入口与引擎自检 |
+| `main.py` | `engine` 协议入口与引擎自检 |
 | `build_nuitka.py` | 使用标准 Nuitka 打包 `CSLModernMapEngine.exe` |
 
-界面启动使用 WinUI 可执行文件。构建与资源维护工具位于 `tools/renderer/`。
+Windows 界面使用 WinUI 可执行文件启动。[macOS 查看器](../CSLModernMapRenderer.macOS/README.md)提供单独的构建和启动说明。构建与资源维护工具位于 `tools/renderer/`。
 
 共享道路几何算法使用 PySide6 的 QtCore／QtGui。
 
-从仓库根执行：
+构建网页预览后，可从仓库根目录运行引擎自检。
 
 ```powershell
 python -m pip install -r dev/CSLModernMapRenderer/requirements.txt

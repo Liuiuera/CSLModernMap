@@ -5,10 +5,21 @@
 .preview-3d-toggle[aria-pressed="true"] { background: #dcecff; color: #1454a0; }
 .preview-3d-toggle:focus-visible { outline: 2px solid #1454a0; outline-offset: 2px; }
 .preview-3d-toggle:disabled { opacity: .5; cursor: default; }
-.preview-3d-notice { position: absolute; bottom: 100%; right: 0; width: min(260px, 70vw); padding: 8px 10px;
-  margin-bottom: 8px; border-radius: 6px; background: #fff; color: #263244; box-shadow: 0 1px 5px #0003;
-  font: 12px/1.5 system-ui; display: flex; gap: 8px; align-items: flex-start; }
+.preview-3d-notice, .preview-3d-progress {
+  position: absolute; top: 0; right: calc(100% + 8px); width: min(224px, calc(100vw - 96px));
+  padding: 9px 12px; background: var(--map-panel); color: var(--map-ink);
+  border: 1px solid var(--map-edge); border-radius: var(--map-panel-radius); box-shadow: var(--map-shadow);
+  font: 13px/1.5 var(--map-ui-font);
+}
+.preview-3d-notice { display: flex; gap: 8px; align-items: flex-start; }
 .maplibregl-ctrl-group .preview-3d-notice-close { flex: 0 0 24px; width: 24px; height: 24px;
   border: 0; border-radius: 4px; background: transparent; color: inherit; font: 20px/1 system-ui; }
 .preview-3d-notice-close:focus-visible { outline: 2px solid #1454a0; }
 .preview-3d-notice[hidden] { display: none; }
+.preview-3d-progress progress { display: block; width: 100%; height: 8px; margin-top: 5px; accent-color: var(--nav-accent); }
+.maplibregl-ctrl-group .preview-3d-progress button {
+  width: auto; height: auto; margin-top: 6px; padding: 3px 12px;
+  font: inherit; color: inherit; background: var(--map-control-bg);
+  border: 1px solid var(--map-edge); border-radius: var(--map-control-radius);
+}
+.preview-3d .preview-3d-progress[hidden], .preview-3d .preview-3d-progress [hidden] { display: none; }

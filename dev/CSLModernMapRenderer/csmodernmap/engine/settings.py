@@ -6,7 +6,6 @@ import os
 from pathlib import Path
 import sys
 
-from .selection import RANGE_ANCHORS, RANGE_N_MAX, RANGE_N_MIN, range_from_legacy
 from .. import settings_store, theme_library, view_settings
 from .._paths import poi_mapping_override_path
 from ..i18n import AVAILABLE_LANGS
@@ -18,31 +17,18 @@ from ..transit import TYPE_REGISTRY
 
 RECENT_MAX = 6
 _FLAGS = {
-    "poi_names": ("poi_names_var", False),
     "poi_game_names": ("poi_game_names_var", False),
     "transport_names": ("transport_names_var", True),
-    "poi_player_names": ("poi_player_names_var", True),
-    "poi_important_names": ("poi_important_names_var", True),
-    "poi_building": ("poi_building_var", True),
-    "poi_transit": ("poi_transit_var", True),
     "show_decorative_pois": ("show_decorative_pois", True),
     "road_names": ("road_names_var", False),
     "accurate_intersections": ("accurate_intersections", True),
     "road_player_names": ("road_player_names_var", True),
     "district_names": ("district_names_var", False),
-    "merge_enabled": ("merge_enabled_var", True),
-    "building_merge_enabled": ("building_merge_var", True),
-    "transit_merge_enabled": ("transit_merge_var", True),
-}
-_NUMBERS = {
-    "merge_distance": ("merge_distance_var", 48.0),
-    "facility_child_min_zoom": ("facility_child_min_zoom_var", 1.0),
-    "block_gap_m": ("building_merge_dist_var", 24.0),
-    "hub_core_m": ("transit_merge_dist_var", 80.0),
 }
 _RETIRED = {
     "layer_poi", "district_specialization_var", "detail_var", "water_smooth_var",
-    "built_smooth_var", "range_var", "font_tier_var", "contrast_level_var",
+    "built_smooth_var", "font_tier_var", "contrast_level_var",
+    "range_var", "range_n", "range_anchor", "tile_ranges",
     "guir_style_overrides", "theme_library_version", "theme_update_notice",
     "terrain_mode_var", "terrain_intensity_var", "terrain_azimuth_var",
 }
@@ -148,46 +134,25 @@ def _migrate_terrain(backend):
 
 def decode(values):
     state = {field: read(values, key, default) for field, (key, default) in _FLAGS.items()}
-    state.update({field: saved_float(values, key, default) for field, (key, default) in _NUMBERS.items()})
-    # 早期版本共用游戏名称开关和同设施合并开关。
+    # 早期版本的道路和兴趣点共用游戏名称开关。
     state["road_game_names"] = read(values, "road_game_names_var", state["poi_game_names"])
     state["road_asset_names"] = False
-    hierarchy = read(values, "facility_hierarchy_enabled_var", read(values, "same_facility_merge_var", True))
-    state["same_facility_merge"] = state["facility_hierarchy_enabled"] = hierarchy
-    state["poi_density"] = read(values, "guir_poi_density", "auto")
     hidden = read(values, "poi_hidden_categories", [])
     state["poi_hidden_categories"] = {str(v).strip() for v in hidden if str(v).strip()}
-    overrides = {}
-    for category, item in read(values, "poi_merge_overrides_var", {}).items():
-        if not isinstance(item, dict) or not item.get("enabled", True):
-            continue
-        try:
-            distance = float(item.get("distance", item.get("merge_distance", state["merge_distance"])))
-        except (ValueError, TypeError):
-            distance = state["merge_distance"]
-        enabled = item.get("merge_enabled", item.get("enabled", state["merge_enabled"]))
-        overrides[str(category)] = {"enabled": bool(enabled), "distance": distance}
-    state["merge_overrides"] = overrides
     return state
 
 
 def encode(previous, fields, transit_types):
+    # 旧版 POI 偏好由 poi_profiles 在加载时迁移，保存时原样保留旧键。
     values = {k: v for k, v in previous.items() if k not in _RETIRED and not k.startswith("recent_")}
     values.update({key: bool(fields[name]) for name, (key, _) in _FLAGS.items()})
-    values.update({key: f"{fields[name]:g}" for name, (key, _) in _NUMBERS.items()})
-    for name in ("same_facility_merge", "facility_hierarchy_enabled", "road_game_names", "road_asset_names"):
+    for name in ("road_game_names", "road_asset_names"):
         values[name + "_var"] = bool(fields[name])
     values.update(
         style_var=fields["theme_stem"], size_var=str(fields["size"]),
-        range_n=int(fields["range_n"]), range_anchor=str(fields["range_anchor"]),
-        tile_ranges=copy.deepcopy(fields["tile_ranges"]), rotation_var=f"{fields['rotation']}°",
+        rotation_var=f"{fields['rotation']}°",
         performance_diagnostics_var=bool(fields["performance_diagnostics_enabled"]),
-        guir_poi_density=fields["poi_density"], poi_hidden_categories=sorted(fields["poi_hidden_categories"]),
-        poi_merge_overrides_var={
-            key: {"enabled": True, "merge_enabled": bool(item.get("enabled", True)),
-                  "merge_distance": f"{float(item.get('distance', fields['merge_distance'])):g}"}
-            for key, item in fields["merge_overrides"].items()
-        },
+        poi_hidden_categories=sorted(fields["poi_hidden_categories"]),
     )
     values.update({"layer_" + key: bool(on) for key, on in fields["layer_visibility"].items()
                    if key not in {"poi", "satellite"}})
@@ -198,17 +163,7 @@ def encode(previous, fields, transit_types):
 
 
 def _load_output(backend):
-    get = backend._setting
-    backend.set_size(get("size_var", "4K · 4096"), persist=False)
-    # 新字段可以单独覆盖旧版范围预设中的大小或锚点。
-    n, anchor = range_from_legacy(get("range_var", "full"))
-    saved_n = get("range_n", 0)
-    if type(saved_n) is int and saved_n > 0:
-        n = max(RANGE_N_MIN, min(RANGE_N_MAX, saved_n))
-    saved_anchor = get("range_anchor", "")
-    backend.range_n = n
-    backend.range_anchor = saved_anchor if saved_anchor in RANGE_ANCHORS else anchor
-    backend.tile_ranges = copy.deepcopy(get("tile_ranges", {}))
+    backend.set_size(backend._setting("size_var", "4K · 4096"), persist=False)
     values = normalize_output_profiles(backend._settings["values"])
     backend._settings["values"] = values
     output = values[OUTPUT_PROFILE_SETTING_KEY]["normal_png"]
@@ -264,7 +219,7 @@ def _read_preferences(backend):
 def load_persisted_state(backend) -> None:
     _read_preferences(backend)
     backend._load_poi_settings()
-    if backend._profiles.recovered:
+    if backend._profiles.recovered or not _RETIRED.isdisjoint(backend._settings["values"]):
         backend._pending_save.dirty = True
     backend._recent_files = recents(backend._settings["values"])
     if backend._settings_dir is not None:

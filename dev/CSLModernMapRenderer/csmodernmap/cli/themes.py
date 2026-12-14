@@ -16,7 +16,7 @@ from .queries import check_target
 
 
 def editable_fields(data):
-    fields = describe_theme(data, font_choices=False, editor_ranges=False)
+    fields = describe_theme(data, host="cli")
     for path, spec in fields.items():
         if spec["hidden"] or spec["kind"] == "object" or "*" in path:
             continue
@@ -39,10 +39,6 @@ def parse_value(raw, spec):
         value = raw
         if kind == "color" and (not HEX_RE.fullmatch(raw) or not spec["allowAlpha"] and len(raw) != 7):
             raise ValueError("需要十六进制颜色，如 #FF8800")
-        if kind == "font":
-            from ..fonts import available_font_options
-            if value not in {key for key, _ in available_font_options()}:
-                raise ValueError("请使用 cmm list fonts 中的字体 ID")
     else:
         value = json.loads(raw)
         if kind == "number":
@@ -68,7 +64,7 @@ def load_theme(source):
     path = Path(source)
     if path.suffix.lower() in {".yaml", ".yml"}:
         try:
-            data = parse_theme_file(path.read_bytes(), str(path), require_section=True)
+            data = parse_theme_file(path.read_bytes(), require_section=True)
             data["name"] = theme_library.validate_name(data.get("name", path.stem))
             return data
         except (OSError, ValueError) as exc:
@@ -89,6 +85,7 @@ def apply_theme(args):
     specs = dict(editable_fields(data))
     changes = {}
     baseline = deepcopy(data)
+    font_ids = None
     for assignment in args.set:
         key, separator, raw = assignment.partition("=")
         if not separator or key not in specs:
@@ -97,6 +94,12 @@ def apply_theme(args):
         if any(key.startswith(prev + ".") or prev.startswith(key + ".") for prev in changes):
             raise CliError(2, "THEME_FIELD_CONFLICT", f"不能同时覆盖数组及其子项 {key}", field=key)
         try:
+            if specs[key]["kind"] == "font":
+                if font_ids is None:
+                    from ..fonts import FontPicker
+                    font_ids = {option["value"] for option in FontPicker().options}
+                if raw not in font_ids:
+                    raise ValueError("请使用 cmm list fonts 中的字体 ID")
             changes[key] = parse_value(raw, specs[key])
             pixel_sizes.put(data, key, changes[key])
         except (ValueError, RecursionError) as exc:

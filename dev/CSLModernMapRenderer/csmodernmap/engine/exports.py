@@ -5,7 +5,7 @@ from uuid import uuid4
 
 from ..i18n import tr
 from ..task_error import error_payload
-from ..ui_contracts import ContextMode, ExportRequest
+from ..ui_contracts import ExportRequest
 from .output import format_capabilities
 
 
@@ -117,7 +117,6 @@ class Exports:
             "cancelled": lambda: terminal("exportCancelled", metadata),
             "error": lambda exc: terminal("error", error_payload(exc, operation="export", stage="export", **metadata)),
             "file_done": completed,
-            "web_done": completed,
             "web_result": lambda path, report: completed(path, road_order=report),
         }
 
@@ -155,8 +154,6 @@ class Exports:
 
     def submit(self, params, *, preview=False):
         request = ExportRequest.from_dict(params)
-        if request.context == ContextMode.METRO and request.format in {"PNG", "RMP"}:
-            raise ValueError("请在 RMP 工程编辑器中输出已编辑工程")
         formats = format_capabilities(request.context, growth=params.get("growthStage") is not None)
         if request.format not in formats:
             raise ValueError("unsupported export format")
@@ -194,6 +191,5 @@ class Exports:
         request = self.output.capture_request(replace(request, region=region), params, capability=capability,
                                               request_id=self.active.request_id)
         if request.format == "HTML":
-            return self.backend.export_web(request.output_dir or self.backend.output_dir, callbacks,
-                                           region=region, target=request.target, request=request)
-        return self.backend.render_png_export(request, callbacks, file_result=True)
+            return self.backend.export_web(request, callbacks)
+        return self.backend.render_png_export(request, callbacks)

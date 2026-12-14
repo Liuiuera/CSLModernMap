@@ -85,8 +85,6 @@ namespace CSLModernMap.Settings
                 { m_Settings.GetOptionDescLocaleID(nameof(CSLModernMapSettings.ExportDirectory)), m_Entries["OptionDesc.ExportDirectory"] },
                 { m_Settings.GetOptionLabelLocaleID(nameof(CSLModernMapSettings.OpenExportFolder)), m_Entries["OptionLabel.OpenExportFolder"] },
                 { m_Settings.GetOptionDescLocaleID(nameof(CSLModernMapSettings.OpenExportFolder)), m_Entries["OptionDesc.OpenExportFolder"] },
-                { m_Settings.GetOptionLabelLocaleID(nameof(CSLModernMapSettings.CopyExportFolderPath)), m_Entries["OptionLabel.CopyExportFolderPath"] },
-                { m_Settings.GetOptionDescLocaleID(nameof(CSLModernMapSettings.CopyExportFolderPath)), m_Entries["OptionDesc.CopyExportFolderPath"] },
             };
         }
     }

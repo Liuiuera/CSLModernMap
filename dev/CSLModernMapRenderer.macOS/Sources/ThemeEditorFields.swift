@@ -96,7 +96,7 @@ import AppKit
         var fieldSpec = spec(key)
         let allowsAlpha = fieldSpec["allowAlpha"] as? Bool ?? true
         if hexInput { fieldSpec["kind"] = "string" }
-        if textValue(fieldSpec["kind"]) == "font" { fieldSpec["choices"] = owner.snapshot["fonts"] }
+        if textValue(fieldSpec["kind"]) == "font" { fieldSpec["choices"] = draft["fonts"] }
         let fields = object(draft["fields"])
         let name = title ?? NativePresentation.themeTitle(key, fields: fields)
         let control = FieldControl(name, schema: fieldSpec, value: value) { [weak self] value in

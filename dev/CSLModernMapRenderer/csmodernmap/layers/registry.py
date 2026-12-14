@@ -71,7 +71,7 @@ def _directory() -> tuple[LayerRegistration, ...]:
             title=title,
             content=content,
             z=z,
-            modes=("normal", "svg", "web_tile", "transit", "metro"),
+            modes=("normal", "transit"),
             layer_cls=cls,
             default_on=default_on,
             gui_default_on=gui_default,
@@ -115,42 +115,17 @@ def layer_aliases() -> dict[str, str]:
     return result
 
 
-def layer_class(key: str) -> type | None:
-    canonical = layer_aliases().get(str(key).strip())
-    for item in LAYER_DIRECTORY:
-        if item.key == canonical:
-            return item.layer_cls
-    return None
-
-
 def canonical_layer_key(value: Any) -> str:
     """将设置或图层实例名称规范化为协议键。"""
     text = str(value or "").strip()
     return layer_aliases().get(text, layer_aliases().get(text.lower(), text))
 
 
-_WEB_TILE_KEYS = (
-    "terrain", "water", "road", "building", "procedural_objects",
-    "transit", "poi", "label",
-)
-
-
 def default_layer_keys(mode: str = "normal") -> tuple[str, ...]:
     mode = str(mode or "normal").lower()
-    if mode == "web_tile":
-        return _WEB_TILE_KEYS
     if mode == "transit":
         return ("terrain", "built_area", "water", "building", "road", "railway",
                 "traffic", "procedural_objects", "district", "zone")
-    if mode == "metro":
-        return ("transit",)
+    if mode != "normal":
+        raise ValueError(f"unknown layer mode: {mode!r}")
     return tuple(item.key for item in LAYER_DIRECTORY if item.default_on)
-
-
-def instantiate(keys: tuple[str, ...] | list[str] | None = None,
-                *, mode: str = "normal") -> list[Any]:
-    wanted = tuple(keys) if keys is not None else default_layer_keys(mode)
-    classes = {item.key: item.layer_cls for item in LAYER_DIRECTORY}
-    aliases = layer_aliases()
-    return [classes[aliases.get(str(key), str(key))]() for key in wanted
-            if aliases.get(str(key), str(key)) in classes]

@@ -1,21 +1,14 @@
 """集中解析标注样式引用。
 
-路径缺失时返回 None，由调用方报告错误，避免隐式生成默认样式掩盖主题问题。"""
+路径缺失时返回 None，由排版流程跳过相应标注，避免隐式生成默认样式掩盖主题问题。"""
 from __future__ import annotations
 
 from typing import Any, Mapping
 
 
 STYLE_REFERENCES = {
-    "TITLE": "transports.title",
-    "ANNOTATION": "transports.annotation",
-    "STATION_NAME": "transports.station.names",
-    "LINE_NAME": "transports.label",
-    "DISTRICT_NAME": "labels.district",
-    "PARK_NAME": "labels.park",
     "ROAD_NAME": "labels.road",
-    "BUILDING_NAME": "poi_icons",
-    "POI_NAME": "poi_icons",
+    "DISTRICT_NAME": "labels.district",
 }
 
 

@@ -129,7 +129,6 @@ internal sealed class MapRangeWindow
     }
 
     private static double[] Bounds(JsonElement value) => value.EnumerateArray().Select(item => item.GetDouble()).ToArray();
-    private const string Anchor = "center";
 
     private async Task UpdateSelectionAsync()
     {
@@ -143,7 +142,7 @@ internal sealed class MapRangeWindow
             else if (_outside.IsChecked == true) _selected = _world;
             else if (_tiles.IsChecked == true && double.IsFinite(_count.Value))
             {
-                var result = await _engine.RequestAsync("getRangePreset", new { tiles = (int)_count.Value, anchor = Anchor });
+                var result = await _engine.RequestAsync("getRangePreset", new { tiles = (int)_count.Value });
                 if (revision != _revision) return;
                 _selected = Bounds(result.GetProperty("bounds"));
             }

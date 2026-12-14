@@ -376,7 +376,6 @@ class TransportLayer(Layer):
         super().__init__()
         self.transit_view = transit_view
         self._artwork = None
-        self._performance = None
 
     def render(self, ctx: RenderContext, document) -> None:
         mapdata = ctx.session._legacy_view() if ctx.session is not None else document
@@ -395,7 +394,6 @@ class TransportLayer(Layer):
             return
         self.ctx = ctx
         self._artwork = ctx.shared.get("artwork_capture")
-        self._performance = ctx.performance
         self._cfg = cfg
         self._pixel_aa = ctx.zoom / ctx.final_zoom
         # 交通线路标签统一读取主题 transports.label.font；旧主题没有该字段
@@ -507,13 +505,9 @@ class TransportLayer(Layer):
                     yield sampled, start * scale
 
     def _line_paths(self, line, width):
-        with perf_span(self._performance, "transport.line_geometry_clip"):
+        with perf_span(None, "transport.line_geometry_clip"):
             geometry = self._geometry_by_line_id[line.id]
-            paths = list(self._visible_paths(geometry.parts or (geometry.points,), width))
-            if self._performance is not None:
-                self._performance.add_counter("transport.world_points", len(geometry.points))
-                self._performance.add_counter("transport.visible_segments", len(paths))
-            return paths
+            return list(self._visible_paths(geometry.parts or (geometry.points,), width))
 
     def _lane(self, line):
         td = transit.type_def(line.type)
@@ -620,11 +614,6 @@ class TransportLayer(Layer):
             for sampled, dash_offset in self._line_paths(tr, lane["width"]):
                 plans.append({"points": sampled, "lanes": [lane],
                               "dash_offset": dash_offset, "artwork_key": f"line:{tr.id}"})
-        if self._performance is not None:
-            self._performance.add_counter(
-                "transport.bundle_segments", len(segment_lines))
-            self._performance.add_counter(
-                "transport.bundle_paths", len(plans))
         return plans
 
     def _bundle_metrics(self, lanes) -> tuple[float, float, float]:
@@ -731,11 +720,7 @@ class TransportLayer(Layer):
         dash_offset: float = 0.0,
     ) -> None:
         """按虚实模式分段绘制（aggdraw 不支持虚线，手工切段）。"""
-        segments = _dashed_segments(pts, dash, dash_offset=dash_offset)
-        if self._performance is not None:
-            self._performance.add_counter(
-                "transport.dash_segments", len(segments))
-        for sub in segments:
+        for sub in _dashed_segments(pts, dash, dash_offset=dash_offset):
             if len(sub) >= 2:
                 self._draw_stroked_line(agg, sub, color, width)
 
@@ -784,10 +769,6 @@ class TransportLayer(Layer):
             px, py = self.ctx.transform(station.position.x, station.position.z)
             if self._artwork is None and not (0 <= px <= w and 0 <= py <= h):
                 continue
-            if self._artwork is not None:
-                self._artwork.diagnostics["symbols"].append({
-                    "id": f"station:{station.id}", "baseRadius": radius,
-                    "radius": radius, "constraint": "base"})
             transfer = self._transit_model.is_transfer(station)
             color = None
             if not transfer:
@@ -804,7 +785,7 @@ class TransportLayer(Layer):
                 "name_stroke_width": float(ncfg.get("stroke_width", 1)) * self._pixel_aa,
             }
             items.append(POIItem(px, py, "", station.name.text, "station", 100, "station",
-                poi_id=f"station:{station.id}", group_id=f"station:{station.id}", poi_group="transit",
+                poi_id=f"station:{station.id}", poi_group="transit",
                 world_x=station.position.x, world_z=station.position.z,
                 draw_name=bool(ncfg.get("enabled", self.transit_view)),
 
@@ -814,7 +795,7 @@ class TransportLayer(Layer):
                 name_style=name_style,
                 name_font=self._get_font(font_size, bold=bool(ncfg.get("transfer_bold" if transfer else "bold", False)),
                     minimum_size=1),
-                serving_line_ids=tuple(station.serving_line_ids), member_stop_ids=tuple(station.member_stop_ids)))
+                member_stop_ids=tuple(station.member_stop_ids)))
         return items
 
     def _paint_station(self, px, py, radius, scfg, *, station_id, transfer, color):
@@ -906,10 +887,6 @@ class TransportLayer(Layer):
                 badge = self._make_badge(tr.name, rgb, cfg, raster_scale=raster_scale)
                 if badge is None:
                     return
-                if self._artwork is not None:
-                    font = self._get_font(max(float(cfg.get('size', 9)) * self._pixel_aa*8, 1), bold=True)
-                    run = self._artwork.font_details(tr.name, font) | {
-                        'text': tr.name, 'fontSize': font.size/8, 'rasterScale': 4}
             # 沿屏幕切线旋转同一张徽章，文字保持正立。
             i0, i1 = max(0, i - 1), min(len(smooth) - 1, i + 2)
             angle = normalize_angle(math.degrees(
@@ -919,7 +896,7 @@ class TransportLayer(Layer):
             if self._artwork is not None:
                 x, y = px-img.width/8, py-img.height/8
                 self._artwork.image(f'line-label:{tr.id}', img,
-                    (x, y, x+img.width/4, y+img.height/4), text_run=run | {'angle': angle})
+                    (x, y, x+img.width/4, y+img.height/4), title=tr.name)
             else:
                 x = int(round(px - img.width / 2))
                 y = int(round(py - img.height / 2))
@@ -1021,12 +998,9 @@ class TransportLayer(Layer):
         max_per_line = max(int(lv.get("max_per_line", 12)), 1)
         for (_outside, _obstacle_cost, _occupancy, _neg_clearance,
              gx, gy, bb, badge, uniq, kinds) in prepared:
-            reason = transit_badge_layout.placement_reason(
-                gx, gy, bb, uniq, min_gap, repeat_interval, max_per_line,
-                placed, label_counts, blocked)
-            if reason != 'placed':
-                if self._artwork:
-                    self._artwork.diagnostics['badges'].append({'box': bb, 'reason': reason})
+            if not transit_badge_layout.try_place(
+                    gx, gy, bb, uniq, min_gap, repeat_interval, max_per_line,
+                    placed, label_counts, blocked):
                 continue
             x, y = int(bb[0]), int(bb[1])
             painted = badge.resize((max(round(bb[2]-bb[0]), 1), max(round(bb[3]-bb[1]), 1)), Image.Resampling.LANCZOS) if self._artwork else badge
@@ -1034,14 +1008,8 @@ class TransportLayer(Layer):
             if self._artwork is not None:
                 key = ",".join(sorted(name for name, _rgb in uniq))
                 text = "".join(name for name, _rgb in uniq)
-                font = self._get_font(max(round(lv["size"] * 2), 1), bold=True, minimum_size=1)
-                details = self._artwork.font_details(text, font)
-                self._artwork.image("line-label:" + key, badge, bb,
-                    text_run={**details, "text": text,
-                              'fontSize': font.size/4,
-                              "labels": [name for name, _rgb in uniq], "rasterScale": 4})
-                shared_occupancy.add(bb, 'line-label:'+key)
-                self._artwork.diagnostics['badges'].append({'box': bb, 'labels': uniq, 'reason': 'placed'})
+                self._artwork.image("line-label:" + key, badge, bb, title=text)
+                shared_occupancy.add(bb)
 
     def _make_view_badge(self, items: list, lv: dict, *, kinds=None):
         """使用共享线路标签预设绘制，可保留整组线路的颜色与类型。"""
@@ -1090,8 +1058,4 @@ class TransportLayer(Layer):
         return img.resize((w1, h1), Image.LANCZOS)
 
     def _get_font(self, size_px: float, bold: bool = False, *, minimum_size: int = 6) -> ImageFont.FreeTypeFont:
-        size = max(round(size_px), minimum_size)
-        key = self._font_family, size, bold
-        if key not in self._font_cache:
-            self._font_cache[key] = load_pillow_font(size, self._font_family, bold, minimum_size=minimum_size)
-        return self._font_cache[key]
+        return load_pillow_font(size_px, self._font_family, bold, minimum_size=minimum_size, cache=self._font_cache)

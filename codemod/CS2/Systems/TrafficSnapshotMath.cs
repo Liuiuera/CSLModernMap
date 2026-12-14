@@ -9,34 +9,33 @@ namespace CSLModernMap.Systems
 
         internal static float[] Weights(float normalizedTime)
         {
-            if (!Finite(normalizedTime)) throw new ArgumentOutOfRangeException(nameof(normalizedTime));
-            float h = (normalizedTime - (float)Math.Floor(normalizedTime)) * 4f;
-            return new[] { Clamp(Math.Max(h - 3f, 1f - h)), Clamp(1f - Math.Abs(h - 1f)),
-                Clamp(1f - Math.Abs(h - 2f)), Clamp(1f - Math.Abs(h - 3f)) };
+            var weights = new float[4];
+            if (!Finite(normalizedTime)) return weights;
+            float time = (normalizedTime - (float)Math.Floor(normalizedTime)) * 4f;
+            int bin = (int)time;
+            float fraction = time - bin;
+            weights[bin % 4] = 1f - fraction;
+            weights[(bin + 1) % 4] = fraction;
+            return weights;
         }
 
-        private static float Clamp(float value) => Math.Max(0f, Math.Min(1f, value));
-
-        internal static float Flow(float[] duration, float[] distance, float[] weights)
+        // 同一组有效时段同时给出流畅度与交通量，缺失时沿用快照中的 -1。
+        internal static (float Flow, float Volume) Sample(float[] duration, float[] distance, float[] weights)
         {
-            float result = 0;
+            float flow = 0, weight = 0;
+            double volume = 0;
             for (int i = 0; i < 4; i++)
             {
                 if (weights[i] <= 0) continue;
                 if (!Finite(duration[i]) || !Finite(distance[i]) || duration[i] <= 0 || distance[i] < 0)
-                    return -1;
-                result += weights[i] * (float)Math.Min(1d, (double)distance[i] / duration[i]);
+                    continue;
+                weight += weights[i];
+                flow += weights[i] * (float)Math.Min(1d, (double)distance[i] / duration[i]);
+                volume += weights[i] * (double)distance[i] * 8d / 3d;
             }
-            return Clamp(result);
-        }
-
-        internal static float Volume(float[] duration, float[] distance, float[] weights)
-        {
-            if (Flow(duration, distance, weights) < 0) return -1;
-            double result = 0;
-            for (int i = 0; i < 4; i++)
-                if (weights[i] > 0) result += weights[i] * (double)distance[i] * 8d / 3d;
-            return result <= float.MaxValue ? (float)result : -1;
+            if (weight == 0) return (-1, -1);
+            volume /= weight;
+            return (flow / weight, volume <= float.MaxValue ? (float)volume : -1f);
         }
     }
 }

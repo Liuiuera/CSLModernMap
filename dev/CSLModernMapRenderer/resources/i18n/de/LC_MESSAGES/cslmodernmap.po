@@ -96,54 +96,6 @@ msgstr "ÖPNV-Karte exportieren…"
 msgid "gui.action.render_selection"
 msgstr "Auswahl rendern"
 
-msgid "gui.advanced.built_area"
-msgstr "Bebautes Gebiet"
-
-msgid "gui.advanced.built_preset.低"
-msgstr "Niedrig"
-
-msgid "gui.advanced.built_preset.强"
-msgstr "Stark"
-
-msgid "gui.advanced.built_preset.极强"
-msgstr "Sehr stark"
-
-msgid "gui.advanced.built_preset.标准"
-msgstr "Standard"
-
-msgid "gui.advanced.font_preset.大"
-msgstr "Groß"
-
-msgid "gui.advanced.font_preset.小"
-msgstr "Klein"
-
-msgid "gui.advanced.font_preset.标准"
-msgstr "Standard"
-
-msgid "gui.advanced.font_preset.特大"
-msgstr "Extragroß"
-
-msgid "gui.advanced.merge_enable"
-msgstr "Zusammenführen"
-
-msgid "gui.advanced.title"
-msgstr "Erweiterte Einstellungen"
-
-msgid "gui.advanced.water"
-msgstr "Wasserflächen"
-
-msgid "gui.advanced.water_preset.低"
-msgstr "Niedrig"
-
-msgid "gui.advanced.water_preset.强"
-msgstr "Stark"
-
-msgid "gui.advanced.water_preset.极强"
-msgstr "Sehr stark"
-
-msgid "gui.advanced.water_preset.标准"
-msgstr "Standard"
-
 msgid "gui.appearance.dark"
 msgstr "Dunkel"
 
@@ -173,124 +125,6 @@ msgstr "Ebenen"
 
 msgid "gui.cmd.tab_map"
 msgstr "Karte"
-
-msgid "gui.creator.bounds"
-msgstr "Bereich: ({bounds})"
-
-msgid "gui.creator.bounds_none"
-msgstr "Noch kein Bereich zufällig ausgewählt"
-
-msgid "gui.creator.current_spot"
-msgstr "Aktueller Ausschnitt"
-
-msgid "gui.creator.hint.aa"
-msgstr ""
-"Zeichnet in höherer Auflösung und verkleinert anschließend, um Straßen- und Textkanten zu "
-"glätten. Verbraucht mehr Zeit und Speicher."
-
-msgid "gui.creator.hint.interchange_count"
-msgstr "Maximale Anzahl von Knotenpunkten in der Galerie; Auswahl vom größten abwärts."
-
-msgid "gui.creator.hint.layers"
-msgstr "Welche Ebenen in jeder Knotenpunktkachel erscheinen."
-
-msgid "gui.creator.hint.tile_size"
-msgstr ""
-"Ausgabeseitenlänge jeder Knotenpunktkachel in Pixeln. Größer ergibt mehr Schärfe, dauert aber "
-"länger."
-
-msgid "gui.creator.interchange.auto"
-msgstr "Automatisch"
-
-msgid "gui.creator.interchange.count"
-msgstr "Anzahl der Knotenpunkte"
-
-msgid "gui.creator.interchange.hint"
-msgstr ""
-"Lege unten die Parameter fest, um die Galerie zu erzeugen. Das Ergebnis erscheint in der "
-"mittleren Vorschau; für den endgültigen Export verwende den Exportdialog."
-
-msgid "gui.creator.interchange.hint2"
-msgstr ""
-"Knotenpunkte werden beim Generieren aus dem Spielstand erkannt. Wenn keine manuell ausgewählt "
-"sind, werden die größten verwendet."
-
-msgid "gui.creator.interchange.layers"
-msgstr "Galerieebenen"
-
-msgid "gui.creator.interchange.run"
-msgstr "Knotenpunktgalerie erzeugen"
-
-msgid "gui.creator.interchange.section"
-msgstr "Galerieparameter"
-
-msgid "gui.creator.interchange.tile_size"
-msgstr "Kachelgröße"
-
-msgid "gui.creator.interchange.title"
-msgstr "Knotenpunktgalerie"
-
-msgid "gui.creator.placeholder.seed"
-msgstr "Leer lassen für zufällige Auswahl bei jedem Mal."
-
-msgid "gui.creator.placeholder.theme_title"
-msgstr "Leer lassen, um den Standardtitel des Motivs zu verwenden."
-
-msgid "gui.creator.preference.balanced"
-msgstr "Ausgewogen zufällig"
-
-msgid "gui.creator.preference.buildings"
-msgstr "Dichte Bebauung"
-
-msgid "gui.creator.preference.congestion"
-msgstr "Überlastete Straßen"
-
-msgid "gui.creator.preference.park"
-msgstr "Parks und Grünflächen"
-
-msgid "gui.creator.preference.transit"
-msgstr "Öffentlicher Verkehr"
-
-msgid "gui.creator.preference.water"
-msgstr "Uferbereich"
-
-msgid "gui.creator.preference_label"
-msgstr "Ausschnittpräferenz"
-
-msgid "gui.creator.random.hint"
-msgstr ""
-"Die Zufallsauswahl ändert nur den Vorschaubereich und startet kein Rendering. Auswahl in der "
-"mittleren Vorschau weiter anpassen."
-
-msgid "gui.creator.random.pick"
-msgstr "Zufällig auswählen"
-
-msgid "gui.creator.random.preference_section"
-msgstr "Zufallsauswahl"
-
-msgid "gui.creator.random.save"
-msgstr "Aktuellen Ausschnitt speichern…"
-
-msgid "gui.creator.random.steps"
-msgstr "Präferenz → Zufallsauswahl → Vorschau anpassen → speichern"
-
-msgid "gui.creator.random.title"
-msgstr "Zufälliger Ausschnitt"
-
-msgid "gui.creator.seed"
-msgstr "Zufallsstartwert"
-
-msgid "gui.creator.show_labels"
-msgstr "Straßen- und Ortsbeschriftungen anzeigen"
-
-msgid "gui.creator.show_place_names"
-msgstr "Ortsnamen anzeigen"
-
-msgid "gui.creator.webmap.hint"
-msgstr "HTML-Ausgabe im einheitlichen Exportdialog auswählen."
-
-msgid "gui.creator.webmap.title"
-msgstr "Webkarte"
 
 msgid "gui.diagnostics.auto"
 msgstr "Automatisch"
@@ -359,33 +193,6 @@ msgstr "Diagnosezentrum"
 
 msgid "gui.diagnostics.transit_lines_label"
 msgstr "ÖPNV-Linien"
-
-msgid "gui.dialog.cancel"
-msgstr "Abbrechen"
-
-msgid "gui.dialog.close"
-msgstr "Schließen"
-
-msgid "gui.dialog.custom_resolution"
-msgstr "Benutzerdefinierte Auflösung"
-
-msgid "gui.dialog.custom_resolution.prompt"
-msgstr "Ausgabeseitenlänge (Pixel)"
-
-msgid "gui.dialog.layer_settings"
-msgstr "Ebeneneinstellungen"
-
-msgid "gui.dialog.open_city"
-msgstr "Stadtspeicherstand öffnen"
-
-msgid "gui.dialog.open_city.filter"
-msgstr "Stadtkarte (*.mmap.gz *.mmap *.cslmap.gz *.cslmap *.cmm.gz *.cmm *.cmm.json)"
-
-msgid "gui.dialog.save"
-msgstr "Speichern"
-
-msgid "gui.dialog.save_png_filter"
-msgstr "PNG-Bild (*.png)"
 
 msgid "gui.editor.airport"
 msgstr "Flughafen"
@@ -465,9 +272,6 @@ msgstr "Kein Bild zum Kopieren vorhanden"
 msgid "gui.error.export_cancelled"
 msgstr "Export abgebrochen"
 
-msgid "gui.error.no_congestion"
-msgstr "Keine Staugebiete gefunden (Straßenabschnitte mit Stauwert ≥ {pct})"
-
 msgid "gui.error.no_interchange"
 msgstr "Kein Knotenpunkt konnte erzeugt werden"
 
@@ -479,18 +283,6 @@ msgstr "Keine geeigneten Ausschnittbereiche verfügbar"
 
 msgid "gui.error.operation_failed"
 msgstr "Der Vorgang konnte nicht abgeschlossen werden. Bitte erneut versuchen."
-
-msgid "gui.error.poi_mapping_no_section"
-msgstr "poi_mapping.yaml enthält keinen Abschnitt poi_kinds:"
-
-msgid "gui.error.poi_mapping_parse"
-msgstr "Gespeicherte Inhalte konnten nicht analysiert werden: {error}"
-
-msgid "gui.error.poi_mapping_save_no_kind"
-msgstr "Gespeichertem Ergebnis fehlt Kategorie {kind}"
-
-msgid "gui.error.poi_mapping_save_no_section"
-msgstr "Im gespeicherten Ergebnis fehlt der Abschnitt poi_kinds"
 
 msgid "gui.error.preview_body"
 msgstr "Mittlere Kartenvorschau konnte nicht erstellt werden."
@@ -526,17 +318,8 @@ msgstr ""
 "Prüfe, ob die WebView2 Runtime installiert ist und die Ressourcen für die Kartenvorschau erstellt"
 " wurden."
 
-msgid "gui.error.pypinyin_missing"
-msgstr "Zweisprachige Metropläne benötigen pypinyin. Bitte Laufzeitabhängigkeit installieren."
-
 msgid "gui.error.pyyaml_missing"
 msgstr "PyYAML erforderlich: pip install pyyaml"
-
-msgid "gui.error.range_n_number"
-msgstr "Die Bereichsgröße muss eine Zahl sein"
-
-msgid "gui.error.range_n_range"
-msgstr "Bereichsgröße muss zwischen {min} und {max} liegen"
 
 msgid "gui.error.runtime_pyside"
 msgstr "PySide6-Version {actual}; benötigt wird {expected}."
@@ -561,198 +344,6 @@ msgstr "Windows-WebView2-Laufzeitumgebung fehlt"
 
 msgid "gui.error.worker_start_failed"
 msgstr "Render-Unterprozess konnte nicht gestartet werden"
-
-msgid "gui.export.actual_dimensions"
-msgstr "Auflösung der längsten Seite · Ausgabe: {width} × {height} px"
-
-msgid "gui.export.auto_open"
-msgstr "Ergebnis nach Export automatisch öffnen"
-
-msgid "gui.export.auto_open_hint"
-msgstr "Nach dem Ankreuzen wird die erzeugte Datei bei erfolgreichem Export automatisch geöffnet."
-
-msgid "gui.export.browse"
-msgstr "Durchsuchen…"
-
-msgid "gui.export.busy"
-msgstr "Ein anderer Auftrag läuft bereits"
-
-msgid "gui.export.cancel"
-msgstr "Abbrechen"
-
-msgid "gui.export.choose_dir"
-msgstr "Ausgabeordner auswählen"
-
-msgid "gui.export.context.map.desc"
-msgstr "Kartenbild mit aktuellem Motiv, Ebenensichtbarkeit und Kartenausschnitt exportieren."
-
-msgid "gui.export.context.map.title"
-msgstr "Normale Karte"
-
-msgid "gui.export.context.metro.desc"
-msgstr "Aktuelles Diagrammlayout sowie Linien- und Haltestelleneinstellungen exportieren."
-
-msgid "gui.export.context.metro.theme"
-msgstr "Stil des Metroplans"
-
-msgid "gui.export.context.metro.title"
-msgstr "Metroplan"
-
-msgid "gui.export.context.selection.desc"
-msgstr "Aktuellen Auswahlbereich exportieren."
-
-msgid "gui.export.context.selection.title"
-msgstr "Kartenauswahl"
-
-msgid "gui.export.context.spot.desc"
-msgstr "Aktuellen zufälligen Kartenausschnitt exportieren."
-
-msgid "gui.export.context.spot.title"
-msgstr "Kartenausschnitt"
-
-msgid "gui.export.context.transit.desc"
-msgstr "Aktuelle Linien, Haltestellen und ÖPNV-Stile exportieren."
-
-msgid "gui.export.context.transit.title"
-msgstr "ÖPNV-Karte"
-
-msgid "gui.export.done"
-msgstr "Export abgeschlossen: {path}"
-
-msgid "gui.export.done_no_open"
-msgstr "Export abgeschlossen (konnte nicht automatisch geöffnet werden): {path}"
-
-msgid "gui.export.failed"
-msgstr "Export fehlgeschlagen: {error}"
-
-msgid "gui.export.field.range"
-msgstr "Bereich"
-
-msgid "gui.export.field.size"
-msgstr "Bildgröße"
-
-msgid "gui.export.field.theme"
-msgstr "Motiv"
-
-msgid "gui.export.fields_note"
-msgstr "Einstellungen für diesen Export:"
-
-msgid "gui.export.filename"
-msgstr "Dateiname"
-
-msgid "gui.export.filename_bad_chars"
-msgstr "Der Dateiname enthält unzulässige Zeichen (\\ / : * ? \" < > |). Bitte ändere ihn."
-
-msgid "gui.export.filename_has_path"
-msgstr "Dateiname darf keinen Pfad enthalten; bitte nur den Dateinamen eingeben"
-
-msgid "gui.export.filename_hint"
-msgstr ""
-"Name der Datei im darunterliegenden Ordner „Ausgabeordner“ speichern. Die Erweiterung richtet "
-"sich automatisch nach dem Ausgabeformat."
-
-msgid "gui.export.filename_placeholder"
-msgstr "Dateinamen eingeben"
-
-msgid "gui.export.format"
-msgstr "Ausgabeformat"
-
-msgid "gui.export.format_hint"
-msgstr ""
-"PNG ist ein statisches Bild; HTML ist eine einzelne interaktive Offline-Kartendatei mit Zoom, "
-"Verschieben und Ebenenschaltern."
-
-msgid "gui.export.not_started"
-msgstr "Noch nicht gestartet"
-
-msgid "gui.export.open_dir_failed"
-msgstr "Ordner kann nicht geöffnet werden: {target}"
-
-msgid "gui.export.open_folder"
-msgstr "Ausgabeordner öffnen"
-
-msgid "gui.export.output_dir"
-msgstr "Ausgabeordner"
-
-msgid "gui.export.png_only"
-msgstr "Diese Ansicht unterstützt nur den PNG-Export"
-
-msgid "gui.export.poi.collision_hint"
-msgstr "Bei überlappenden Symbolen erhalten Einrichtungssymbole und wichtige Orte Vorrang."
-
-msgid "gui.export.poi.custom"
-msgstr "Details…"
-
-msgid "gui.export.poi.custom.hint"
-msgstr "Anzeigeregeln für Gebäudesymbole in diesem PNG separat einstellen."
-
-msgid "gui.export.poi.density"
-msgstr "Symboldichte"
-
-msgid "gui.export.poi.detail"
-msgstr "Details"
-
-msgid "gui.export.poi.detail.hint"
-msgstr ""
-"Mehr Orte und Gebäudesymbole in Einrichtungen anzeigen und nahe doppelte Symbole desselben Typs "
-"zusammenführen. Betrifft nur dieses PNG."
-
-msgid "gui.export.poi.internal"
-msgstr "Gebäudesymbole in Einrichtungen anzeigen"
-
-msgid "gui.export.poi.internal.tip"
-msgstr ""
-"Zeigt einzelne Gebäude in Campusbereichen, Parks, Flughäfen und anderen Einrichtungen. Angebaute "
-"Module bleiben Teil ihres Hauptgebäudes."
-
-msgid "gui.export.poi.major"
-msgstr "Wichtige Orte"
-
-msgid "gui.export.poi.major.hint"
-msgstr ""
-"Hauptorte behalten, Gebäudesymbole in Einrichtungen ausblenden und nahe Symbole gleicher "
-"Gebäudearten zusammenführen. Betrifft nur dieses PNG."
-
-msgid "gui.export.poi.merge"
-msgstr "Symbole benachbarter Gebäude desselben Typs zusammenführen"
-
-msgid "gui.export.poi.merge.tip"
-msgstr ""
-"Wähle repräsentative Symbole für benachbarte Gebäude desselben Typs, ohne Gebäudekonturen zu "
-"ändern. Deaktiviert bleiben einzelne Gebäude erhalten; überlappende Symbole werden weiterhin "
-"vermieden."
-
-msgid "gui.export.poi.off"
-msgstr "Aus"
-
-msgid "gui.export.poi.off.hint"
-msgstr ""
-"Ortsmarkierungen und angehängte Namen ausblenden; Gebäudekonturen, Straßennamen und ÖPNV-Linien "
-"behalten ihre Einstellungen."
-
-msgid "gui.export.range.all_metro_lines"
-msgstr "Alle Metrolinien"
-
-msgid "gui.export.range.all_transit_lines"
-msgstr "Alle ÖPNV-Linien"
-
-msgid "gui.export.range.auto_fit"
-msgstr "Netzwerk automatisch einpassen"
-
-msgid "gui.export.range.selected_lines"
-msgstr "{count} Linien ausgewählt"
-
-msgid "gui.export.start"
-msgstr "Export starten"
-
-msgid "gui.export.svg_unavailable"
-msgstr "SVG-Export ist vorübergehend deaktiviert. Bitte PNG oder HTML verwenden."
-
-msgid "gui.export.title"
-msgstr "Exportieren"
-
-msgid "gui.export.title_format"
-msgstr "Exportieren · {title}"
 
 msgid "gui.external.done"
 msgstr "Externes Projekt erstellt: {path}"
@@ -1159,98 +750,6 @@ msgstr "Zuletzt geöffnete Dateien"
 msgid "gui.menu.tooltip"
 msgstr "Anwendungsmenü"
 
-msgid "gui.merge.block_distance"
-msgstr "Gebäudegruppierungsabstand"
-
-msgid "gui.merge.building"
-msgstr "Gebäude zusammenführen"
-
-msgid "gui.merge.category.commercial"
-msgstr "Gewerbe und Geschäfte"
-
-msgid "gui.merge.category.hospital"
-msgstr "Krankenhaus"
-
-msgid "gui.merge.category.park"
-msgstr "Parks und Grünflächen"
-
-msgid "gui.merge.category.school"
-msgstr "Schule"
-
-msgid "gui.merge.category.transit"
-msgstr "ÖPNV-Einrichtungen"
-
-msgid "gui.merge.enable"
-msgstr "Zusammenführen und Gruppieren aktivieren"
-
-msgid "gui.merge.enable.tip"
-msgstr ""
-"Wenn deaktiviert, gelten alle darunterliegenden Optionen nicht; auch das Zusammenführen von "
-"Ortsmarkierungen wird hier gesteuert."
-
-msgid "gui.merge.entry"
-msgstr "Einstellungen zum Zusammenführen und Gruppieren…"
-
-msgid "gui.merge.entry.tip"
-msgstr ""
-"Öffnet „Zusammenführen und Gruppieren“: Hauptschalter, Zusammenführung von Gebäuden / derselben "
-"Einrichtung / Haltestellen und die jeweiligen Abstände"
-
-msgid "gui.merge.facility"
-msgstr "Innerhalb derselben Einrichtung zusammenführen"
-
-msgid "gui.merge.facility.hint"
-msgstr ""
-"Einrichtungen anhand realer Gebäudebeziehungen und ParkGrid-Bereiche gruppieren; Industrie- und "
-"Fußgängerzonen behalten eigene Gebäude."
-
-msgid "gui.merge.facility_area_labels"
-msgstr "Doppelte Bereichsnamen von Einrichtungen ausblenden"
-
-msgid "gui.merge.facility_area_labels.tip"
-msgstr ""
-"Bereichsnamen ausblenden, die den übergeordneten POI eines Flughafens, Campus oder Parks "
-"wiederholen; Beschriftungen von Industrie- und Fußgängerzonen bleiben erhalten."
-
-msgid "gui.merge.facility_children"
-msgstr "Untergeordnete Orte innerhalb von Einrichtungen anzeigen"
-
-msgid "gui.merge.facility_children.tip"
-msgstr ""
-"Wenn deaktiviert, wird nur der übergeordnete POI von Flughafen, Campus oder Park angezeigt; die "
-"Gruppierung der Einrichtung bleibt erhalten."
-
-msgid "gui.merge.facility_list.tip"
-msgstr ""
-"Ankreuzen, um die Einrichtung und ihre internen POIs anzuzeigen. Gebäude, Straßen und "
-"Flächenfarben werden unabhängig davon gesteuert."
-
-msgid "gui.merge.facility_zoom"
-msgstr "Mindestzoom für untergeordnete Orte"
-
-msgid "gui.merge.facility_zoom.tip"
-msgstr ""
-"Mindestzoomstufe für untergeordnete Orte; größere Werte erfordern stärkeres Vergrößern. Standard:"
-" 1,0."
-
-msgid "gui.merge.hint.intro"
-msgstr "Zuerst den Hauptschalter aktivieren, dann die einzelnen Funktionen und Abstände einstellen"
-
-msgid "gui.merge.hub_distance"
-msgstr "Abstand zum Kern des Verkehrsknotenpunkts"
-
-msgid "gui.merge.override.use"
-msgstr "Eigene Regel"
-
-msgid "gui.merge.overrides.hint"
-msgstr "Typen ohne eigene Regel verwenden die globalen Schalter und Zusammenführungsabstände."
-
-msgid "gui.merge.poi_distance"
-msgstr "Abstand zum Zusammenführen von POIs"
-
-msgid "gui.merge.stops"
-msgstr "ÖPNV-Haltestellen zusammenführen"
-
 msgid "gui.metro.adaptive"
 msgstr "Adaptive Skalierung"
 
@@ -1260,14 +759,8 @@ msgstr ""
 "auf der Leinwand verteilt ist. Deaktiviert entspricht die Anordnung den tatsächlichen "
 "Haltestellenabständen."
 
-msgid "gui.metro.adjust_network"
-msgstr "Netzwerk manuell anpassen…"
-
 msgid "gui.metro.annotation_hint"
 msgstr "Ankreuzen, um die entsprechende Erklärung auf der Karte zu drucken."
-
-msgid "gui.metro.bad_edit_doc"
-msgstr "{name} kann nicht gelesen werden: keine von diesem Werkzeug exportierte Bearbeitungsdatei."
 
 msgid "gui.metro.bilingual_names"
 msgstr "Zweisprachige Stationsnamen"
@@ -1307,26 +800,6 @@ msgstr "Schriftgröße"
 
 msgid "gui.metro.generate_preview"
 msgstr "Vorschau erzeugen"
-
-msgid "gui.metro.import_edits_button"
-msgstr "Bearbeitungsdatei importieren…"
-
-msgid "gui.metro.import_edits_failed"
-msgstr "Import der Bearbeitungsdatei fehlgeschlagen"
-
-msgid "gui.metro.import_edits_filter"
-msgstr "Netzwerk-Bearbeitungsdatei (*.json);;Alle Dateien (*.*)"
-
-msgid "gui.metro.import_edits_hint"
-msgstr ""
-"„Bearbeitungsdatei importieren“ lädt zuvor gespeicherte JSON-Anpassungen (Linienverlauf, "
-"Stationspositionen, gemeinsame Abschnitte) und zeichnet sofort neu."
-
-msgid "gui.metro.import_edits_title"
-msgstr "Bearbeitungsdatei importieren"
-
-msgid "gui.metro.imported_doc"
-msgstr "{name} importiert, Karte wird neu gerendert…"
 
 msgid "gui.metro.label_position"
 msgstr "Beschriftungsposition"
@@ -1371,9 +844,6 @@ msgid "gui.metro.line_type_hint"
 msgstr ""
 "„Linientyp“ filtert nach Verkehrsmittel. Für eine einzelne Linie oben „Linien auswählen…“ "
 "verwenden."
-
-msgid "gui.metro.manual_section"
-msgstr "Manuelle Anpassung"
 
 msgid "gui.metro.output.auto"
 msgstr "Automatisch"
@@ -1458,101 +928,6 @@ msgstr "Metroplan"
 msgid "gui.metro.title_template"
 msgstr "Titelvorlage"
 
-msgid "gui.metro_editor.apply"
-msgstr "Anwenden und Vorschau aktualisieren"
-
-msgid "gui.metro_editor.diagnostics"
-msgstr "Layoutdiagnose"
-
-msgid "gui.metro_editor.display"
-msgstr "Leinwandanzeige"
-
-msgid "gui.metro_editor.empty"
-msgstr "Wähle eine Station oder Linie, um mit der Bearbeitung zu beginnen."
-
-msgid "gui.metro_editor.hint"
-msgstr ""
-"Beim Ziehen rasten Stationen auf ganzzahligen Rasterfeldern ein. Bestätigen aktualisiert die "
-"Vorschau automatisch."
-
-msgid "gui.metro_editor.labels.all"
-msgstr "Alle Stationsnamen anzeigen"
-
-msgid "gui.metro_editor.labels.named"
-msgstr "Nur benannte Haltestellen anzeigen"
-
-msgid "gui.metro_editor.labels.none"
-msgstr "Alle Stationsnamen ausblenden"
-
-msgid "gui.metro_editor.line"
-msgstr "Linie"
-
-msgid "gui.metro_editor.line_outline"
-msgstr "Dunkle Linienkonturen anzeigen"
-
-msgid "gui.metro_editor.loop"
-msgstr "Als Ring rendern"
-
-msgid "gui.metro_editor.no_diagnostics"
-msgstr "Keine Layoutdiagnosen gefunden."
-
-msgid "gui.metro_editor.plan_saved"
-msgstr "Bearbeitungsplan gespeichert."
-
-msgid "gui.metro_editor.position"
-msgstr "Stationsposition: ({x}, {y})"
-
-msgid "gui.metro_editor.save_plan"
-msgstr "Bearbeitungsplan speichern…"
-
-msgid "gui.metro_editor.shared"
-msgstr "Gemeinsamer Streckenabschnitt"
-
-msgid "gui.metro_editor.shared_applied"
-msgstr "Einstellung für gemeinsamen Abschnitt gespeichert."
-
-msgid "gui.metro_editor.shared_apply"
-msgstr "Gemeinsamen Streckenabschnitt anwenden"
-
-msgid "gui.metro_editor.shared_need_two"
-msgstr "Für einen gemeinsamen Abschnitt müssen mindestens zwei Linien ausgewählt sein."
-
-msgid "gui.metro_editor.shared_pick_end"
-msgstr "Endstation des gemeinsamen Abschnitts auswählen."
-
-msgid "gui.metro_editor.shared_start"
-msgstr "Diese Station als Anfang eines gemeinsamen Abschnitts festlegen"
-
-msgid "gui.metro_editor.shared_unavailable"
-msgstr "Mindestens zwei benachbarte Linien müssen diese beiden Stationen verbinden."
-
-msgid "gui.metro_editor.shared_waiting"
-msgstr "Startstation ausgewählt; Endstation wählen"
-
-msgid "gui.metro_editor.station"
-msgstr "Station"
-
-msgid "gui.metro_editor.station_labels"
-msgstr "Stationsbeschriftungen"
-
-msgid "gui.metro_editor.station_type"
-msgstr "Stationstyp"
-
-msgid "gui.metro_editor.title"
-msgstr "Leichter Metro-Editor"
-
-msgid "gui.metro_editor.type.auto"
-msgstr "Automatisch"
-
-msgid "gui.metro_editor.type.interchange"
-msgstr "Umsteigestation"
-
-msgid "gui.metro_editor.type.normal"
-msgstr "Reguläre Station"
-
-msgid "gui.metro_editor.type.terminal"
-msgstr "Endstation"
-
 msgid "gui.msg.no_congestion"
 msgstr "Keine überlasteten Bereiche gefunden"
 
@@ -1560,11 +935,6 @@ msgid "gui.msg.no_spot_region"
 msgstr ""
 "Keine geeigneten Hervorhebungsbereiche gefunden. Anzahl oder Ausschnittmotiv anpassen und erneut "
 "versuchen."
-
-msgid "gui.msg.no_traffic_spot"
-msgstr ""
-"Dieser Spielstand enthält keinen Verkehrsschnappschuss. Daher kann kein Stauschwerpunkt erzeugt "
-"werden. Bitte erneut versuchen."
 
 msgid "gui.msg.open_first"
 msgstr "Zuerst einen Stadtspeicherstand öffnen"
@@ -1593,316 +963,8 @@ msgstr "Zurück zur Kartenübersicht"
 msgid "gui.nav.back_properties"
 msgstr "Zurück zu den Objekteigenschaften"
 
-msgid "gui.panel.base"
-msgstr "Basiskarte"
-
-msgid "gui.panel.city"
-msgstr "Stadt"
-
-msgid "gui.panel.close"
-msgstr "Schließen"
-
-msgid "gui.panel.color_strength"
-msgstr "Farbintensität"
-
-msgid "gui.panel.create"
-msgstr "Schnellerstellung"
-
-msgid "gui.panel.distance"
-msgstr "Abstände"
-
-msgid "gui.panel.export"
-msgstr "Exportieren"
-
-msgid "gui.panel.facility_tiers"
-msgstr "Einrichtungsstufen"
-
-msgid "gui.panel.functions"
-msgstr "Funktionen"
-
-msgid "gui.panel.icon_text"
-msgstr "Symbole und Text"
-
-msgid "gui.panel.labels"
-msgstr "Beschriftungen"
-
-msgid "gui.panel.line_and_station"
-msgstr "Linien und Haltestellen"
-
-msgid "gui.panel.line_station"
-msgstr "Linien und Haltestellen"
-
-msgid "gui.panel.line_style"
-msgstr "Linienstil"
-
-msgid "gui.panel.lines"
-msgstr "Linien"
-
-msgid "gui.panel.map"
-msgstr "Karte"
-
-msgid "gui.panel.merge"
-msgstr "Zusammenführen und gruppieren"
-
-msgid "gui.panel.output"
-msgstr "Ausgabe"
-
-msgid "gui.panel.overrides"
-msgstr "Überschreibungen nach Typ"
-
-msgid "gui.panel.poi_style"
-msgstr "Stil der Ortsmarkierungen"
-
-msgid "gui.panel.preview"
-msgstr "Vorschau"
-
-msgid "gui.panel.programs"
-msgstr "Anwendung"
-
-msgid "gui.panel.regions"
-msgstr "Gebiete und Bezirke"
-
-msgid "gui.panel.road_overall"
-msgstr "Straßen insgesamt"
-
-msgid "gui.panel.scale"
-msgstr "Maßstab"
-
-msgid "gui.panel.share"
-msgstr "Teilen und exportieren"
-
-msgid "gui.panel.showcase"
-msgstr "Stadtpräsentation"
-
-msgid "gui.panel.statistics"
-msgstr "Statistiken"
-
-msgid "gui.panel.style"
-msgstr "Stil"
-
-msgid "gui.panel.theme_pick"
-msgstr "Motiv-Schnellauswahl"
-
-msgid "gui.panel.transit"
-msgstr "Verkehr"
-
 msgid "gui.poi.building_icon"
 msgstr "Gebäudesymbole"
-
-msgid "gui.poi_category.airport"
-msgstr "Flughafen"
-
-msgid "gui.poi_category.bus"
-msgstr "Bushaltestelle"
-
-msgid "gui.poi_category.highway_exit"
-msgstr "Autobahnausfahrt"
-
-msgid "gui.poi_category.hospital"
-msgstr "Krankenhaus"
-
-msgid "gui.poi_category.metro"
-msgstr "Metrostation"
-
-msgid "gui.poi_category.park"
-msgstr "Park"
-
-msgid "gui.poi_category.residential"
-msgstr "Wohngebiet"
-
-msgid "gui.poi_category.school"
-msgstr "Schule"
-
-msgid "gui.poi_category.ship"
-msgstr "Hafen"
-
-msgid "gui.poi_category.traffic_light"
-msgstr "Ampel"
-
-msgid "gui.poi_category.train"
-msgstr "Bahnhof"
-
-msgid "gui.poi_editor.advanced_yaml"
-msgstr "Erweitert: YAML bearbeiten"
-
-msgid "gui.poi_editor.advanced_yaml_help"
-msgstr ""
-"Erweitert: POI-Zuordnungs-YAML direkt bearbeiten. Zuordnungen werden nach dem Speichern neu "
-"geladen. Nur für Nutzer mit Kenntnissen des Konfigurationsformats empfohlen."
-
-msgid "gui.poi_editor.col.category"
-msgstr "Kategorie"
-
-msgid "gui.poi_editor.col.message"
-msgstr "Mitteilung"
-
-msgid "gui.poi_editor.col.rule"
-msgstr "Regel"
-
-msgid "gui.poi_editor.delete_confirm"
-msgstr "Kategorie „{kind}“ aus poi_mapping.yaml entfernen?"
-
-msgid "gui.poi_editor.delete_failed"
-msgstr "Löschen fehlgeschlagen"
-
-msgid "gui.poi_editor.delete_kind"
-msgstr "Kategorie löschen"
-
-msgid "gui.poi_editor.deleted_kind"
-msgstr "Kategorie „{kind}“ gelöscht"
-
-msgid "gui.poi_editor.display.hidden"
-msgstr "Ausgeblendet"
-
-msgid "gui.poi_editor.display.inherit"
-msgstr "Übergeordnetes Gebäude übernehmen"
-
-msgid "gui.poi_editor.display.visible"
-msgstr "Sichtbar"
-
-msgid "gui.poi_editor.field.current_icon"
-msgstr "Aktuelles Symbol"
-
-msgid "gui.poi_editor.field.display"
-msgstr "Anzeigeregel"
-
-msgid "gui.poi_editor.field.icon_key"
-msgstr "Symbolschlüssel"
-
-msgid "gui.poi_editor.field.label"
-msgstr "Beschriftung"
-
-msgid "gui.poi_editor.field.min_zoom"
-msgstr "Mindestzoom"
-
-msgid "gui.poi_editor.field.priority"
-msgstr "Priorität"
-
-msgid "gui.poi_editor.filter.all"
-msgstr "Alle"
-
-msgid "gui.poi_editor.filter.dup_icon"
-msgstr "Doppelte Symbole"
-
-msgid "gui.poi_editor.filter.hidden"
-msgstr "Aus Richtlinie ausgeblendet"
-
-msgid "gui.poi_editor.filter.missing_icon"
-msgstr "Fehlendes Symbol"
-
-msgid "gui.poi_editor.filter.orphan"
-msgstr "Verwaiste Kategorie"
-
-msgid "gui.poi_editor.filter.unmapped"
-msgstr "Nicht zugeordnet"
-
-msgid "gui.poi_editor.group.enum"
-msgstr "Dienstliste"
-
-msgid "gui.poi_editor.group.facility"
-msgstr "Einrichtungen"
-
-msgid "gui.poi_editor.group.general"
-msgstr "Allgemein"
-
-msgid "gui.poi_editor.group.service"
-msgstr "Dienste"
-
-msgid "gui.poi_editor.icon_filter_placeholder"
-msgstr "Nach Name / ID filtern; anklicken, um icon_key einzusetzen"
-
-msgid "gui.poi_editor.icon_library_info"
-msgstr "Bibliothek: {name} ({count} Symbole)"
-
-msgid "gui.poi_editor.icon_load_failed"
-msgstr "Symbolbibliothek konnte nicht geladen werden: {exc}"
-
-msgid "gui.poi_editor.icon_manifest_missing"
-msgstr "Symbolmanifest nicht gefunden: {path}"
-
-msgid "gui.poi_editor.icon_pick_hint"
-msgstr "Symbol in der Mitte auswählen oder Symbol-ID direkt eingeben"
-
-msgid "gui.poi_editor.info_display"
-msgstr "Anzeigeregel: {display}"
-
-msgid "gui.poi_editor.info_refs"
-msgstr "Zugeordnet von {count} KI-Typen"
-
-msgid "gui.poi_editor.issue_count"
-msgstr "{total} Probleme, {shown} werden angezeigt"
-
-msgid "gui.poi_editor.missing_icon"
-msgstr "Fehlendes Symbol"
-
-msgid "gui.poi_editor.nothing_to_save"
-msgstr "Keine Änderungen zu speichern"
-
-msgid "gui.poi_editor.ready"
-msgstr "Bereit"
-
-msgid "gui.poi_editor.refs_body_none"
-msgstr "Kategorie {kind} wird von keinem KI-Typ referenziert."
-
-msgid "gui.poi_editor.refs_body_some"
-msgstr ""
-"Kategorie {kind} wird von {count} KI-Typzuordnungen referenziert:\n"
-"\n"
-"{list}"
-
-msgid "gui.poi_editor.refs_title"
-msgstr "Zuordnungsreferenzen"
-
-msgid "gui.poi_editor.save"
-msgstr "Speichern"
-
-msgid "gui.poi_editor.save_error_body"
-msgstr "poi_mapping.yaml unverändert gelassen: {exc}"
-
-msgid "gui.poi_editor.save_failed"
-msgstr "Speichern fehlgeschlagen"
-
-msgid "gui.poi_editor.save_kind"
-msgstr "Kategorie speichern"
-
-msgid "gui.poi_editor.saved_count"
-msgstr "{count} Kategorien gespeichert"
-
-msgid "gui.poi_editor.search_label"
-msgstr "Kategoriesuche"
-
-msgid "gui.poi_editor.search_placeholder"
-msgstr "Nach Kategorie- oder Schlüsselname filtern"
-
-msgid "gui.poi_editor.section.categories"
-msgstr "Kategorien"
-
-msgid "gui.poi_editor.section.icons"
-msgstr "Symbolbibliothek"
-
-msgid "gui.poi_editor.section.properties"
-msgstr "Eigenschaften"
-
-msgid "gui.poi_editor.show_refs"
-msgstr "Zuordnungsreferenzen anzeigen…"
-
-msgid "gui.poi_editor.title"
-msgstr "POI-Zuordnungsverwaltung"
-
-msgid "gui.poi_editor.unsaved_body"
-msgstr "Es gibt ungespeicherte Änderungen. Vor dem Schließen speichern?"
-
-msgid "gui.poi_editor.unsaved_count"
-msgstr "Ungespeicherte Änderungen: {count} Kategorien"
-
-msgid "gui.poi_editor.unsaved_title"
-msgstr "Ungespeicherte Änderungen"
-
-msgid "gui.poi_editor.validate"
-msgstr "Prüfen"
-
-msgid "gui.poi_editor.yaml_title"
-msgstr "POI-Zuordnung verwalten"
 
 msgid "gui.poi_style.color"
 msgstr "Bunt"
@@ -2068,85 +1130,6 @@ msgstr "Wasserfüllung {i}/{n}"
 msgid "gui.progress.water.mask"
 msgstr "Wassermaske fertig"
 
-msgid "gui.range.anchor.busiest"
-msgstr "Belebtester Bereich"
-
-msgid "gui.range.anchor.center"
-msgstr "Kartenmittelpunkt"
-
-msgid "gui.range.custom"
-msgstr "Benutzerdefiniert…"
-
-msgid "gui.range.dialog.apply"
-msgstr "Anwendungsbereich"
-
-msgid "gui.range.dialog.by_tiles"
-msgstr "n × n Geländekacheln auswählen"
-
-msgid "gui.range.dialog.cancel"
-msgstr "Abbrechen"
-
-msgid "gui.range.dialog.diagram"
-msgstr "Ziehen zum Auswählen · innerhalb der Auswahl ziehen zum Verschieben"
-
-msgid "gui.range.dialog.draw"
-msgstr "Bereich zeichnen"
-
-msgid "gui.range.dialog.full_tiles"
-msgstr "Alle Geländekacheln · {n} × {n} ({total} Kacheln)"
-
-msgid "gui.range.dialog.legacy"
-msgstr ""
-"Der alte Bereich beträgt {side} × {side} km. „Übernehmen“ verwendet den Kachelbereich oben; "
-"„Abbrechen“ behält den alten Bereich bei."
-
-msgid "gui.range.dialog.note"
-msgstr "Exportbereich hier auswählen; die Bildpixelgröße wird im Exportdialog festgelegt."
-
-msgid "gui.range.dialog.open"
-msgstr "Bereich festlegen…"
-
-msgid "gui.range.dialog.outside"
-msgstr "Alle Geländekacheln + umliegendes Gelände"
-
-msgid "gui.range.dialog.outside_missing"
-msgstr "Diese Datei enthält kein umliegendes Gelände. Mit der aktualisierten Spielmod erneut exportieren."
-
-msgid "gui.range.dialog.redraw"
-msgstr "Bereich erneut auswählen"
-
-msgid "gui.range.dialog.side"
-msgstr "Kacheln pro Seite"
-
-msgid "gui.range.dialog.small"
-msgstr "Datei ist kleiner als eine vollständige Kachel. Nur Gesamtkarte oder Bereichsauswahl möglich."
-
-msgid "gui.range.dialog.square"
-msgstr "→ {n} × {n}"
-
-msgid "gui.range.dialog.summary"
-msgstr ""
-"{n} × {n} Kacheln · insgesamt {total}\n"
-"Abdeckung ca. {side} × {side} km"
-
-msgid "gui.range.dialog.title"
-msgstr "Kartenausschnitt festlegen"
-
-msgid "gui.range.dimensions_km"
-msgstr "{width} × {height} km"
-
-msgid "gui.range.entire_city"
-msgstr "Gesamte Karte"
-
-msgid "gui.range.game.cs1"
-msgstr "Cities: Skylines · Originalspiel"
-
-msgid "gui.range.game.cs2"
-msgstr "Cities: Skylines II"
-
-msgid "gui.range.tiles"
-msgstr "{n} × {n} Geländekacheln"
-
 msgid "gui.region.hint"
 msgstr "Bereiche anzeigen, auswählen und Farbintensität anpassen"
 
@@ -2155,36 +1138,6 @@ msgstr "Dieser Speicherstand enthält keine auswählbaren Bereiche."
 
 msgid "gui.result.empty"
 msgstr "Noch nicht generiert."
-
-msgid "gui.ribbon.group.output"
-msgstr "Ausgabe"
-
-msgid "gui.ribbon.group.style"
-msgstr "Stil"
-
-msgid "gui.ribbon.tab.create"
-msgstr "Erstellen"
-
-msgid "gui.ribbon.tab.icons"
-msgstr "Symbole"
-
-msgid "gui.ribbon.tab.layers"
-msgstr "Ebenen"
-
-msgid "gui.ribbon.tab.metro"
-msgstr "Metro"
-
-msgid "gui.ribbon.tab.start"
-msgstr "Startseite"
-
-msgid "gui.ribbon.tab.style"
-msgstr "Stil"
-
-msgid "gui.ribbon.tab.tools"
-msgstr "Werkzeuge"
-
-msgid "gui.ribbon.tab.transit"
-msgstr "ÖPNV"
 
 msgid "gui.road.fill"
 msgstr "Füllung"
@@ -2402,80 +1355,6 @@ msgid "gui.style.hint.theme_editor"
 msgstr ""
 "Gelände, Straßen, Gebäude, Wasser, Beschriftungen und Symbole werden gemeinsam im Motiveditor "
 "verwaltet."
-
-msgid "gui.style_editor.add_step"
-msgstr "＋ Stufe hinzufügen"
-
-msgid "gui.style_editor.advanced"
-msgstr "Erweiterte Einstellungen"
-
-msgid "gui.style_editor.advanced_json_tip"
-msgstr "Erweitert: vollständiges Motiv-JSON direkt bearbeiten"
-
-msgid "gui.style_editor.applied_no_file"
-msgstr "Angewendet (Datei unverändert)"
-
-msgid "gui.style_editor.apply"
-msgstr "Anwenden"
-
-msgid "gui.style_editor.apply_tip"
-msgstr "Nur für diese Sitzung anwenden, nicht in Datei speichern"
-
-msgid "gui.style_editor.auto_preview"
-msgstr "Automatische Vorschau"
-
-msgid "gui.style_editor.basic.aa.desc"
-msgstr ""
-"Zeichnet in höherer Auflösung und verkleinert anschließend, um Straßen- und Textkanten zu "
-"glätten. Verbraucht mehr Zeit und Speicher."
-
-msgid "gui.style_editor.basic.aa.label"
-msgstr "Kanten glätten"
-
-msgid "gui.style_editor.basic.contrast.label"
-msgstr "Kontrast"
-
-msgid "gui.style_editor.basic.contrast.value.enhanced"
-msgstr "Verbessert"
-
-msgid "gui.style_editor.basic.contrast.value.social"
-msgstr "Soziale Medien"
-
-msgid "gui.style_editor.basic.contrast.value.standard"
-msgstr "Standard"
-
-msgid "gui.style_editor.basic.font_tier.label"
-msgstr "Textgröße"
-
-msgid "gui.style_editor.basic.font_tier.value.large"
-msgstr "Groß"
-
-msgid "gui.style_editor.basic.font_tier.value.small"
-msgstr "Klein"
-
-msgid "gui.style_editor.basic.font_tier.value.standard"
-msgstr "Standard"
-
-msgid "gui.style_editor.basic.font_tier.value.xlarge"
-msgstr "Extragroß"
-
-msgid "gui.style_editor.basic.theme.label"
-msgstr "Kartenthema"
-
-msgid "gui.style_editor.cannot_save"
-msgstr "Speichern nicht möglich"
-
-msgid "gui.style_editor.category_modified"
-msgstr "{label} · {count} Elemente geändert"
-
-msgid "gui.style_editor.choose_color"
-msgstr "Farbe auswählen"
-
-msgid "gui.style_editor.comma_separated"
-msgstr "Durch Kommas getrennt"
-
-msgid "gui.style_editor.compare_before"
-msgstr "Vorher"
 
 msgid "gui.style_editor.desc.buildings.border"
 msgstr "Gebäudekonturfarbe"
@@ -2765,15 +1644,6 @@ msgstr "Grundfüllfarbe der Zonen"
 
 msgid "gui.style_editor.desc.zone.fill_alpha"
 msgstr "Deckkraft der Funktionsflächen"
-
-msgid "gui.style_editor.edit_help"
-msgstr "Rohdaten des Motivs bearbeiten; Speichern wendet sie sofort auf die Vorschau an."
-
-msgid "gui.style_editor.edit_title"
-msgstr "Motiv bearbeiten"
-
-msgid "gui.style_editor.elevation_threshold_tip"
-msgstr "Höhenschwelle (Meter)"
 
 msgid "gui.style_editor.field.adaptive"
 msgstr "Automatisch"
@@ -3306,105 +2176,11 @@ msgstr "Horizontal"
 msgid "gui.style_editor.field.y"
 msgstr "Vertikal"
 
-msgid "gui.style_editor.file_filter"
-msgstr "Motivdateien (*.yaml)"
-
-msgid "gui.style_editor.fixed"
-msgstr "Fest"
-
-msgid "gui.style_editor.font_current"
-msgstr "Aktuelle Schriftart ({value})"
-
-msgid "gui.style_editor.footer_hint"
-msgstr "Änderungen wirken sofort in der Vorschau; die Motivdatei wird erst beim Speichern geschrieben."
-
-msgid "gui.style_editor.group_basic"
-msgstr "Grundlagen"
-
-msgid "gui.style_editor.invalid_colors"
-msgstr ""
-"Ungültige Farbformate (erforderlich: #RRGGBB oder #RRGGBBAA):\n"
-"{list}"
-
 msgid "gui.style_editor.preview"
 msgstr "Live-Vorschau"
 
-msgid "gui.style_editor.preview_need_map"
-msgstr ""
-"Eingebettete Vorschau erfordert zuerst einen importierten Stadtspeicherstand.\n"
-"Nach dem Import ist hier eine Detailvorschau verfügbar."
-
-msgid "gui.style_editor.preview_scene_auto"
-msgstr "Aktueller Kategorie folgen"
-
-msgid "gui.style_editor.preview_scene_buildings"
-msgstr "Gebäude"
-
-msgid "gui.style_editor.preview_scene_overall"
-msgstr "Gesamtvorschau"
-
-msgid "gui.style_editor.preview_scene_railway"
-msgstr "Bahn"
-
-msgid "gui.style_editor.preview_scene_roads"
-msgstr "Straßen"
-
-msgid "gui.style_editor.preview_scene_terrain"
-msgstr "Gelände"
-
-msgid "gui.style_editor.preview_scene_transports"
-msgstr "ÖPNV"
-
-msgid "gui.style_editor.preview_scene_water"
-msgstr "Wasserflächen"
-
-msgid "gui.style_editor.preview_scene_zones"
-msgstr "Zonen"
-
 msgid "gui.style_editor.range"
 msgstr "Bereich {lo}–{hi}{unit}"
-
-msgid "gui.style_editor.redo"
-msgstr "Wiederholen"
-
-msgid "gui.style_editor.refresh_preview"
-msgstr "Vorschau aktualisieren"
-
-msgid "gui.style_editor.remove_step"
-msgstr "Diese Stufe entfernen"
-
-msgid "gui.style_editor.reset"
-msgstr "Original wiederherstellen"
-
-msgid "gui.style_editor.restore_group"
-msgstr "Gruppe zurücksetzen"
-
-msgid "gui.style_editor.restore_group_tip"
-msgstr "Werte dieser Gruppe auf den Zustand beim Öffnen des Fensters zurücksetzen"
-
-msgid "gui.style_editor.save"
-msgstr "In Motivdatei speichern"
-
-msgid "gui.style_editor.save_as"
-msgstr "Speichern unter…"
-
-msgid "gui.style_editor.save_as_title"
-msgstr "Als neues Motiv speichern"
-
-msgid "gui.style_editor.save_failed_body"
-msgstr "Motiv konnte nicht angewendet oder gespeichert werden."
-
-msgid "gui.style_editor.save_failed_title"
-msgstr "Speichern fehlgeschlagen"
-
-msgid "gui.style_editor.scaled"
-msgstr "Skaliert"
-
-msgid "gui.style_editor.search"
-msgstr "Parameter suchen"
-
-msgid "gui.style_editor.search_placeholder"
-msgstr "Nach Parametername oder Pfad filtern"
 
 msgid "gui.style_editor.section.basic"
 msgstr "Grundlegende Informationen"
@@ -3457,30 +2233,6 @@ msgstr "Wasserzeichen"
 msgid "gui.style_editor.section.zone"
 msgstr "Funktionsbereiche"
 
-msgid "gui.style_editor.status.auto_paused"
-msgstr "Automatische Vorschau pausiert. Zum Rendern auf „Vorschau aktualisieren“ klicken."
-
-msgid "gui.style_editor.status.modified"
-msgstr "Geändert"
-
-msgid "gui.style_editor.status.rendering"
-msgstr "Vorschau wird erstellt…"
-
-msgid "gui.style_editor.status.saved"
-msgstr "Gespeichert"
-
-msgid "gui.style_editor.status.updated"
-msgstr "Vorschau aktualisiert"
-
-msgid "gui.style_editor.status.waiting"
-msgstr "Warte auf Vorschau"
-
-msgid "gui.style_editor.title"
-msgstr "Motiveditor"
-
-msgid "gui.style_editor.undo"
-msgstr "Rückgängig"
-
 msgid "gui.style_editor.unit.alpha255"
 msgstr "(0–255)"
 
@@ -3507,12 +2259,6 @@ msgstr "Mal"
 
 msgid "gui.style_editor.unit.samples"
 msgstr "Stichproben"
-
-msgid "gui.style_editor.unsaved_body"
-msgstr "Dieses Motiv enthält ungespeicherte Änderungen. Vor dem Schließen speichern?"
-
-msgid "gui.style_editor.unsaved_title"
-msgstr "Ungespeicherte Änderungen"
 
 msgid "gui.style_editor.value.base"
 msgstr "Basiskategorien"
@@ -3546,9 +2292,6 @@ msgstr "Abgestufte Farben"
 
 msgid "gui.style_editor.value.uniform"
 msgstr "Einheitliche Füllung"
-
-msgid "gui.style_editor.view_label"
-msgstr "Szene"
 
 msgid "gui.task.preview"
 msgstr "Vorschau"
@@ -3615,11 +2358,6 @@ msgstr "Metroplan"
 
 msgid "gui.tools.metro.short"
 msgstr "Metroplan"
-
-msgid "gui.tools.metro_editor.tip"
-msgstr ""
-"Öffnet den Metroplan-Editor: Haltestellen verschieben, Umsteigestationen und gemeinsame "
-"Abschnitte festlegen; Bestätigen zeichnet die Karte neu."
 
 msgid "gui.tools.poi_editor"
 msgstr "POI-Symbolzuordnungen verwalten"
@@ -4003,9 +2741,6 @@ msgstr "Einheitliches Hellgrau"
 msgid "style.building.scheme.value.original"
 msgstr "Nach Typ"
 
-msgid "style.building.shadow.label"
-msgstr "Gebäudeschatten"
-
 msgid "style.built_area.color.label"
 msgstr "Füllung des bebauten Gebiets"
 
@@ -4033,56 +2768,11 @@ msgstr "Flächenfüllung"
 msgid "style.district.width.label"
 msgstr "Grenzbreite"
 
-msgid "style.edit.color.label"
-msgstr "Objektfarbe"
-
-msgid "style.edit.connected.label"
-msgstr "Straßenverbindungen erhalten"
-
-msgid "style.edit.filter.label"
-msgstr "Objekte auswählen"
-
-msgid "style.edit.filter.value.all"
-msgstr "Alle Objekte"
-
-msgid "style.edit.filter.value.building"
-msgstr "Gebäude"
-
-msgid "style.edit.filter.value.icon"
-msgstr "Ortsmarkierungssymbole"
-
-msgid "style.edit.filter.value.label"
-msgstr "Textbeschriftungen"
-
-msgid "style.edit.filter.value.road"
-msgstr "Straßen"
-
-msgid "style.edit.lock.label"
-msgstr "Objekt sperren"
-
-msgid "style.edit.name.label"
-msgstr "Anzeigename"
-
-msgid "style.edit.offset_x.label"
-msgstr "Horizontaler Versatz (px)"
-
-msgid "style.edit.offset_y.label"
-msgstr "Vertikaler Versatz (px)"
-
-msgid "style.edit.snap.label"
-msgstr "An nahe Objekte ausrichten"
-
-msgid "style.edit.width.label"
-msgstr "Objektstrichbreite"
-
 msgid "style.label.color.building.label"
 msgstr "Textfarbe der Gebäude"
 
 msgid "style.label.color.district.label"
 msgstr "Textfarbe der Bezirksnamen"
-
-msgid "style.label.color.label"
-msgstr "Textfarbe"
 
 msgid "style.label.color.park.label"
 msgstr "Textfarbe für Parknamen"
@@ -4117,9 +2807,6 @@ msgstr "Textkontur für Gebäude"
 msgid "style.label.outline.district.label"
 msgstr "Textkontur für Bezirke"
 
-msgid "style.label.outline.label"
-msgstr "Textkontur"
-
 msgid "style.label.outline.park.label"
 msgstr "Textkontur für Parknamen"
 
@@ -4140,9 +2827,6 @@ msgstr "Schriftgröße des Gebäudetexts"
 
 msgid "style.label.size.district.label"
 msgstr "Schriftgröße des Bezirkstexts"
-
-msgid "style.label.size.label"
-msgstr "Textgröße"
 
 msgid "style.label.size.park.label"
 msgstr "Parktextgröße"
@@ -4189,65 +2873,11 @@ msgstr "Zoning-Raster anzeigen"
 msgid "style.land_use.opacity.label"
 msgstr "Deckkraft des Zoning-Rasters"
 
-msgid "style.metro.language.label"
-msgstr "Sprache der Stationsnamen"
-
-msgid "style.metro.language.value.bilingual"
-msgstr "Chinesisch und Englisch"
-
-msgid "style.metro.language.value.zh"
-msgstr "Chinesisch"
-
-msgid "style.metro.names.label"
-msgstr "Stationsnamen"
-
-msgid "style.metro.names.value.all"
-msgstr "Alle Stationen"
-
-msgid "style.metro.names.value.custom"
-msgstr "Benutzerdefinierte Stationsnamen"
-
-msgid "style.metro.names.value.none"
-msgstr "Ausgeblendet"
-
-msgid "style.metro.palette.label"
-msgstr "Linienpalette"
-
-msgid "style.metro.palette.value.classic"
-msgstr "Klassisch"
-
-msgid "style.metro.palette.value.game"
-msgstr "Spielfarben"
-
-msgid "style.metro.palette.value.soft"
-msgstr "Sanfte Farben"
-
-msgid "style.metro.title.label"
-msgstr "Kartentitel"
-
-msgid "style.poi.density.label"
-msgstr "Anzeigedichte"
-
-msgid "style.poi.density.value.auto"
-msgstr "Automatisch ausweichen"
-
-msgid "style.poi.density.value.full"
-msgstr "Mehr Symbole anzeigen"
-
-msgid "style.poi.density.value.sparse"
-msgstr "Luftig"
-
-msgid "style.poi.distance.label"
-msgstr "Zusammenführungsabstand (m)"
-
 msgid "style.poi.font.label"
 msgstr "Schriftart der Ortsnamen"
 
 msgid "style.poi.game_names.label"
 msgstr "Automatische Gebäudenamen des Spiels verwenden"
-
-msgid "style.poi.merge.label"
-msgstr "Ähnliche Orte zusammenführen"
 
 msgid "style.poi.name_size.label"
 msgstr "Schriftgröße der Ortsnamen"
@@ -4257,9 +2887,6 @@ msgstr "Konturfarbe für Ortsnamen"
 
 msgid "style.poi.name_stroke_ratio.label"
 msgstr "Konturbreite der Ortsnamen"
-
-msgid "style.poi.names.label"
-msgstr "Ortsnamen anzeigen"
 
 msgid "style.poi.set.label"
 msgstr "Symbolstil"
@@ -4279,18 +2906,6 @@ msgstr "Konturen anzeigen"
 msgid "style.procedural_objects.color.label"
 msgstr "Objektfüllung"
 
-msgid "style.quality.label"
-msgstr "Qualität"
-
-msgid "style.quality.value.best"
-msgstr "Fein"
-
-msgid "style.quality.value.high"
-msgstr "Hohe Auflösung"
-
-msgid "style.quality.value.standard"
-msgstr "Standard"
-
 msgid "style.railway.color.label"
 msgstr "Gleisfarbe"
 
@@ -4300,20 +2915,8 @@ msgstr "Schwellen anzeigen"
 msgid "style.railway.width.label"
 msgstr "Gleisbreite"
 
-msgid "style.range.label"
-msgstr "Kartenausschnitt"
-
-msgid "style.range.value.center"
-msgstr "Stadtzentrum"
-
 msgid "style.range.value.city"
 msgstr "Ganze Stadt"
-
-msgid "style.range.value.custom"
-msgstr "Benutzerdefiniert…"
-
-msgid "style.range.value.selection"
-msgstr "Aktuelle Auswahl"
 
 msgid "style.road.accurate_intersections.desc"
 msgstr ""
@@ -4398,36 +3001,6 @@ msgstr "Tunnel anzeigen"
 msgid "style.road.width.label"
 msgstr "Straßenbreite"
 
-msgid "style.rotation.label"
-msgstr "Drehung"
-
-msgid "style.rotation.value.0"
-msgstr "0°"
-
-msgid "style.rotation.value.180"
-msgstr "180°"
-
-msgid "style.rotation.value.270"
-msgstr "270°"
-
-msgid "style.rotation.value.90"
-msgstr "90°"
-
-msgid "style.size.label"
-msgstr "Bildgröße"
-
-msgid "style.size.value.2k"
-msgstr "2K · 2048"
-
-msgid "style.size.value.4k"
-msgstr "4K · 4096"
-
-msgid "style.size.value.8k"
-msgstr "8K · 7680"
-
-msgid "style.size.value.custom"
-msgstr "Benutzerdefiniert…"
-
 msgid "style.terrain.color.label"
 msgstr "Landfarbe"
 
@@ -4449,24 +3022,6 @@ msgstr "Schummerung"
 msgid "style.terrain.sun.label"
 msgstr "Lichtrichtung"
 
-msgid "style.theme.label"
-msgstr "Kartenthema"
-
-msgid "style.theme.value.bright"
-msgstr "Helle Karte"
-
-msgid "style.theme.value.dark"
-msgstr "Dunkler Stil"
-
-msgid "style.theme.value.warm_natural"
-msgstr "Warm und natürlich"
-
-msgid "style.theme.value.modern"
-msgstr "Minimalistisch modern"
-
-msgid "style.theme.value.paper"
-msgstr "Vintage-Stil"
-
 msgid "style.traffic.busy.label"
 msgstr "Überlastet"
 
@@ -4478,9 +3033,6 @@ msgstr "Zähfließender Verkehr"
 
 msgid "style.transport.distance.label"
 msgstr "Zusammenführungsabstand (m)"
-
-msgid "style.transport.font.label"
-msgstr "Schriftgröße der Stationsnamen"
 
 msgid "style.transport.legend.label"
 msgstr "Legendenposition"
@@ -4514,21 +3066,6 @@ msgstr "Stationskreise"
 
 msgid "style.transport.width.label"
 msgstr "Linienbreite"
-
-msgid "style.view.grid.label"
-msgstr "Hilfsraster"
-
-msgid "style.view.info.label"
-msgstr "Informationsleiste"
-
-msgid "style.view.rulers.label"
-msgstr "Maßstäbe"
-
-msgid "style.view.sidebar.label"
-msgstr "Navigationsleiste"
-
-msgid "style.view.status.label"
-msgstr "Statusleiste"
 
 msgid "style.water.border.label"
 msgstr "Uferlinie"
@@ -5143,9 +3680,6 @@ msgstr "Symbole anzeigen"
 msgid "ui.object_inspector.visibility_field.a98585871c"
 msgstr "Namen anzeigen"
 
-msgid "ui.web_export_v2._payload_from_bundle.cea7853717"
-msgstr "Szenendaten werden verpackt"
-
 msgid "ui.web_export_v2._viewer_assets.1669cd8574"
 msgstr ""
 "Viewer-Oberfläche {p0} nicht gefunden\n"
@@ -5158,18 +3692,6 @@ msgid "ui.web_export_v2._viewer_assets.3c4c241c6f"
 msgstr ""
 "Viewer-Ressourcen fehlen: {p0}\n"
 "Bitte tools/build_preview_viewer.py erneut ausführen"
-
-msgid "ui.web_export_v2.build_scene_payload.6084dd902b"
-msgstr "Szenenkompilierung wird vorbereitet"
-
-msgid "ui.web_export_v2.export_web.29024b3e04"
-msgstr "Webexport vorbereiten"
-
-msgid "ui.web_export_v2.export_web.b99e3597ca"
-msgstr "Webkartenexport abgeschlossen"
-
-msgid "ui.web_export_v2.export_web.eae840aba7"
-msgstr "Einzelnes HTML wird erstellt…"
 
 msgid "ui.web_export_v2.render_export_html.0fe5c970b8"
 msgstr "CSL-Stadtkarte"
@@ -5197,9 +3719,6 @@ msgstr "Bitte zuerst eine Stadt öffnen"
 
 msgid "ui.winui_engine._start_external_project_export.fd1e2dca12"
 msgstr "Bitte wähle einen Exportordner"
-
-msgid "ui.winui_engine.dispatch.115c909476"
-msgstr "performanceDiagnostics muss ein boolescher Wert sein"
 
 msgid "ui.winui_engine.dispatch.19bb4eb8a9"
 msgstr "Schreiben externer Projekte kann nicht abgebrochen werden"
@@ -5665,38 +4184,8 @@ msgstr "Die RMP-Wasserkomponente {component} konnte nicht konvertiert werden. St
 msgid "gui.transit.water_unverified"
 msgstr "Gewässer wurden nicht überprüft. Der Plan wurde ohne Wasser erzeugt."
 
-msgid "gui.poi_shared.all_games"
-msgstr "Alle Spiele"
-
-msgid "gui.poi_shared.search"
-msgstr "Namen oder native ID suchen"
-
-msgid "gui.poi_shared.display"
-msgstr "Symbol anzeigen"
-
-msgid "gui.poi_shared.image_search"
-msgstr "Symbole suchen"
-
-msgid "gui.poi_shared.restore"
-msgstr "Standardwerte wiederherstellen"
-
-msgid "gui.poi_shared.save"
-msgstr "Speichern"
-
-msgid "gui.poi_shared.close"
-msgstr "Schließen"
-
 msgid "gui.poi_shared.no_image"
 msgstr "Kein Symbol"
-
-msgid "gui.poi_shared.external_change"
-msgstr "Die Zuordnungen wurden extern geändert. Schließen Sie das Fenster und öffnen Sie es erneut."
-
-msgid "gui.poi_shared.saved"
-msgstr "Gespeichert. Alle Karten verwenden diese Konfiguration."
-
-msgid "gui.poi_shared.unsaved"
-msgstr "Ungespeicherte Änderungen speichern?"
 
 msgid "ui.failure.internal"
 msgstr "Ein unerwarteter Fehler ist aufgetreten. Sie können diesen Fehler dem Autor melden."

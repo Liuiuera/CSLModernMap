@@ -12,11 +12,6 @@ import AppKit
     }
     private lazy var toggle = NSButton(checkboxWithTitle: localized("记录性能日志"),
                                        target: self, action: #selector(changePerformanceSetting(_:)))
-    private lazy var performanceLogs = ActionButton("打开性能日志目录") { [weak self] in
-        guard let self, let url = self.performanceLogDirectory else { return }
-        self.owner.openFolder(url, failure: "无法打开日志目录")
-    }
-    private var performanceLogDirectory: URL?
     private var enabled: Bool?
     private var requesting = false
 
@@ -34,19 +29,18 @@ import AppKit
             mapStatus.topAnchor.constraint(equalTo: map.topAnchor, constant: 16),
         ])
 
-        var logButtons: [NSView] = []
+        var performanceControls: [NSView] = [toggle]
         if let path = ProcessInfo.processInfo.environment["CSLMM_NATIVE_LOG_DIR"], !path.isEmpty {
             let url = URL(fileURLWithPath: path, isDirectory: true)
-            logButtons.append(ActionButton("打开日志目录") { [weak self] in
+            performanceControls.append(ActionButton("打开日志目录") { [weak self] in
                 self?.owner.openFolder(url, failure: "无法打开日志目录")
             })
         }
-        logButtons.append(performanceLogs)
         let tabs = NSTabView()
         for (title, page) in [
             ("地图状态", map),
             ("最近错误", textPage(controls: clearErrors, scroll: errorScroll)),
-            ("性能诊断", textPage(controls: column([toggle, row(logButtons)]), scroll: performanceScroll)),
+            ("性能诊断", textPage(controls: column(performanceControls), scroll: performanceScroll)),
         ] {
             let tab = NSTabViewItem(identifier: title)
             tab.label = localized(title)
@@ -113,9 +107,6 @@ import AppKit
             defer { self.requesting = false; self.updatePerformanceControls() }
             let data = try await self.owner.engine.request("getDiagnostics")
             self.enabled = data["enabled"] as? Bool
-            if let path = data["logDirectory"] as? String, !path.isEmpty {
-                self.performanceLogDirectory = URL(fileURLWithPath: path, isDirectory: true)
-            }
             self.renderPerformanceDetails(object(data["details"]))
         }
     }
@@ -135,7 +126,6 @@ import AppKit
     private func updatePerformanceControls() {
         toggle.state = enabled == true ? .on : .off
         toggle.isEnabled = owner.engineReady && enabled != nil && !requesting
-        performanceLogs.isEnabled = performanceLogDirectory != nil
     }
 
     private func renderPerformanceDetails(_ details: JSON) {

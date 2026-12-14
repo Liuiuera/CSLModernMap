@@ -24,6 +24,17 @@ def density_server(tmp_path):
         server._preview_files.cleanup()
 
 
+def test_merge_policy_can_restore_group_defaults(density_server):
+    server = density_server
+    target = {"documentEpoch": 7, "side": "png", "view": "normal"}
+    defaults = server.dispatch("getPoiPolicy", target)["defaults"]["groups"]["ordinary"]
+    for values in ({"merge_enabled": False, "distance_m": 75}, defaults):
+        changes = {f"groups.ordinary.{key}": value for key, value in values.items()}
+        server.dispatch("setPoiPolicy", {**target, "changes": changes})
+        profile = server.dispatch("getPoiPolicy", target)["profile"]
+        assert profile["groups"]["ordinary"] == values
+
+
 @pytest.mark.parametrize("target", ["normal_png", "transit_png"])
 def test_density_edit_preserves_other_fields_and_the_other_view(density_server, target):
     server = density_server
