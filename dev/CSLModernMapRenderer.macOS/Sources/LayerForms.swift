@@ -166,12 +166,10 @@ extension InterfaceController {
                 return current
             }
         }
-        let deps=object(snapshot["fieldDependencies"])[key] as? [String] ?? []
         for field in form.fields.dropFirst(firstField) {
             field.enabledWhen = { [weak self] in
                 guard let self = self, self.context == "map", self.epoch == generation else { return false }
                 if key.hasPrefix("satellite."), self.snapshot["satelliteAvailable"] as? Bool != true { return false }
-                guard deps.allSatisfy({object(self.snapshot["layers"])[$0] as? Bool != false}) else { return false }
                 if ["terrain.shade", "terrain.sun"].contains(key) { return textValue(object(self.snapshot["fields"])["terrain.mode"]) == "shade" }
                 if key == "transport.distance" { return object(self.snapshot["fields"])["transport.merge"] as? Bool == true }
                 if key == "transport.diameter" { return object(self.snapshot["fields"])["transport.stations"] as? Bool == true }

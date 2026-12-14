@@ -38,9 +38,6 @@ The shared POI library under `assets/cn_icons/` includes 150 outlined glyphs fro
   `@fontsource/noto-sans-sc` 5.3.1. Original upstream public fonts are excluded.
 - Bundled npm dependency versions and license files are collected by
   `tools/renderer/build_rmp_editor.py` into `Assets/Rmp/licenses`.
-- Expression parser: expr-eval-fork 3.0.3, MIT, based on expr-eval by Matthew
-  Crumley and contributors; https://github.com/jorenbroekema/expr-eval . The
-  installed package's full license is included in the collected npm notices.
 
 ## WinUI native ribbon
 

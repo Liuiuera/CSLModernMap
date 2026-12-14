@@ -4,7 +4,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from functools import lru_cache
 from pathlib import Path
-from typing import Mapping, Sequence
+from typing import Mapping
 
 import warnings
 import sys
@@ -101,29 +101,9 @@ class PoiMappingRegistry:
             raise KeyError(f"unknown POI kind: {poi_kind!r}")
         return value
 
-    def display_status(self, poi_kind: str, *, icon_key: str | None = None,
-                       available_icon_keys: Sequence[str] | None = None) -> str:
-        """区分隐藏、缺失图标和孤立类别的诊断状态。"""
-        kind = str(poi_kind or "")
-        if any(entry.poi_kind == kind and entry.display.casefold() == "hidden"
-               for entry in self.mappings):
-            return "hidden"
-        if kind not in self.poi_kinds:
-            return "orphan"
-        if available_icon_keys is not None:
-            wanted = str(icon_key or self.poi_kinds[kind].icon_key)
-            if wanted not in {str(item) for item in available_icon_keys}:
-                return "missing"
-        return "visible"
-
 
 def _mapping_path() -> Path:
     return Path(__file__).resolve().parent / "poi_mapping.yaml"
-
-
-def poi_mapping_path() -> Path:
-    """用户目录中的完整 POI 映射，首次迁移前读取内置资源。"""
-    return _mapping_path()
 
 
 def _load_yaml(path: Path) -> dict:

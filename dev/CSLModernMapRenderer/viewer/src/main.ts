@@ -91,7 +91,7 @@ function setError(text: string): void {
 }
 const selection = document.querySelector<HTMLDivElement>('#selection')!;
 const sourceIds: Record<string, string> = { roads: 'roads',
-  buildings: 'buildings', builtArea: 'built-area', forest: 'forest', landUse: 'land-use',
+  buildings: 'buildings', builtArea: 'built-area', forest: 'forest',
   water: 'water', railway: 'railway', transit: 'transit', stations: 'stations', traffic: 'traffic',
   districts: 'districts', zones: 'zones', pois: 'pois',
   transitViewPois: 'transit-view-pois', labels: 'labels',
@@ -318,7 +318,7 @@ function updateZoomControls(): void {
 map.on('zoom', updateZoomControls); updateZoomControls();
 
 const sourceGroups: Record<string, string[]> = {
-  satellite: ['satellite'], terrain: ['terrain', 'forest'], built_area: ['builtArea'], land_use: ['landUse', 'buildings'], water: ['water'],
+  satellite: ['satellite'], terrain: ['terrain', 'forest'], built_area: ['builtArea'], land_use: ['buildings'], water: ['water'],
   road: ['roads'], building: ['buildings'], railway: ['railway'], traffic: ['traffic'],
   metro: ['transit', 'stations'], transit: ['transit', 'stations'], poi_area: ['buildings'],
   label: ['labels'], poi: ['pois', 'transitViewPois'], district: ['districts'], zone: ['zones'], procedural_objects: ['proceduralObjects'],
@@ -809,7 +809,7 @@ function syncRailways(): void {
 }
 function addLandUseLayer(): void {
   const use = token('land_use');
-  add({id: 'land-use', type: 'fill', source: currentManifest?.sources.landUse ? 'land-use' : 'buildings', paint: {
+  add({id: 'land-use', type: 'fill', source: 'buildings', paint: {
     'fill-color': categoryColor(use.colors ?? {}, '#D8D0C8'),
     'fill-opacity': use.opacity ?? .35}});
 }
@@ -2021,23 +2021,15 @@ async function loadScene(provider: ResourceProvider, requestedRevision: number,
   preview3d.setAvailable(!preserveArtwork && (manifest.growthStage ?? 100) === 100 && (EMBEDDED || !manifest.exportRegion));
   labelLayoutKey = '';
   map.setMaxBounds(manifest.exportRegion ? manifest.world.geoBounds : null);
-  const landUseChanged = !changed && Boolean(manifest.sources.landUse) !== Boolean(previous?.sources.landUse);
-  if (landUseChanged && map.getLayer('land-use')) {
-    map.removeLayer('land-use'); customLayers.splice(customLayers.indexOf('land-use'), 1);
-  }
-  if (!manifest.sources.landUse && map.getSource('land-use')) {
-    map.removeSource('land-use'); delete sourceData.landUse; appliedSources.delete('landUse');
-  }
   const mark = (key: string) => appliedSources.set(key, sourceVersion(key));
   for (const key of Object.keys(sourceIds)) {
-    if (key === 'traffic' || key === 'landUse' && !manifest.sources.landUse) continue;
+    if (key === 'traffic') continue;
     if (changed || previous?.sources[key] && !manifest.sources[key] || growthChanged && needs(key)) {
       applySceneSource(manifest, key, {type:'FeatureCollection', features:[]});
       appliedSources.delete(key);
     }
   }
   if (changed) addDomains();
-  if (landUseChanged) addLandUseLayer();
   if (changed) preview3d.setBuildings([], manifest.sceneId);
   if (preserveArtwork) artworkView.restorePaint();
   applyRenderStack();
@@ -2371,10 +2363,7 @@ async function dispatch(command: PreviewCommand): Promise<void> {
         }
         return changed;
       } : undefined;
-      if (!await artworkView.load(command.artwork, prepareBase)) {
-        postEvent('artworkDiscarded', {documentEpoch: command.artwork.documentEpoch,
-          artworkRevision: command.artwork.revision, outcome: 'stale'});
-      }
+      await artworkView.load(command.artwork, prepareBase);
     } else if (command.type === 'setArtworkView' && artworkView.matches(command.documentEpoch, command.artworkRevision)) {
       artworkView.setView(command.observation ?? {});
     } else if (command.type === 'setArtworkTool' && artworkView.matches(command.documentEpoch, command.artworkRevision)) {

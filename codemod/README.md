@@ -38,8 +38,9 @@ stage the signed companion viewer MSIX before building CS2 or assembling the CS1
     python codemod/tools/pack_cs2_renderer.py --msix path/to/viewer.msix
     python codemod/tools/pack_cs2_renderer.py --msix path/to/viewer.msix --target path/to/CS1-release
 
-The staging command writes the MSIX and its application identity. Both export buttons offer
-installation when the viewer is missing. After you return from the installer, the mod checks again.
+The staging command writes the MSIX and its application identity. Exporting just the file skips
+the viewer check. **Export and Open** offers installation when the viewer is missing.
+After you return from the installer, the mod checks again.
 If the viewer is still missing, it saves the map and displays a warning. **Export and Open**
 launches the installed viewer after saving. **Install / Update Viewer** opens the installer again,
 including when the same version is already installed.

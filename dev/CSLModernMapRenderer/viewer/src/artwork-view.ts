@@ -22,9 +22,9 @@ type Observation = {scale: number; x: number; y: number};
 export type ArtworkDelivery = ArtworkPayload | (Omit<ArtworkPayload, 'objects'> & {
   baseRevision: number; objects?: Primitive[];
 });
-export type ArtworkTool = 'select' | 'pick-style' | 'pan';
+export type ArtworkTool = 'select' | 'pan';
 export type ArtworkObserveAction = 'fit' | 'actual' | 'zoom-in' | 'zoom-out';
-export type ArtworkPick = {artworkTool: ArtworkTool; documentEpoch: number; artworkRevision: number};
+export type ArtworkPick = {documentEpoch: number; artworkRevision: number};
 const NS = 'http://www.w3.org/2000/svg';
 const VIEWPORT_SETTLE_MS = 500;
 function svg<K extends keyof SVGElementTagNameMap>(tag: K, attrs: Record<string, string | number>) {
@@ -204,7 +204,7 @@ export class ArtworkView {
         const rect = this.map.getCanvas().getBoundingClientRect();
         const scale = this.observation.scale/this.appliedObservation.scale;
         this.onPick({x: (event.clientX-rect.left)/scale, y: (event.clientY-rect.top)/scale},
-          {artworkTool: this.tool, documentEpoch: this.payload.documentEpoch, artworkRevision: this.payload.revision});
+          {documentEpoch: this.payload.documentEpoch, artworkRevision: this.payload.revision});
       }
     });
     for (const name of ['pointercancel', 'lostpointercapture']) this.surface.addEventListener(name, () => this.finishDrag());
@@ -240,7 +240,7 @@ export class ArtworkView {
       px >= x && py >= y && px < x+this.payload.canvas.width*scale && py < y+this.payload.canvas.height*scale;
   }
   setTool(tool: ArtworkTool): void {
-    if (!['select', 'pick-style', 'pan'].includes(tool)) throw new Error('Invalid artwork tool');
+    if (tool !== 'select' && tool !== 'pan') throw new Error('Invalid artwork tool');
     this.finishDrag(); this.tool = tool; this.root.dataset.tool = tool;
   }
   observe(action: ArtworkObserveAction): void {
@@ -293,7 +293,6 @@ export class ArtworkView {
     this.expected = [epoch, revision]; ++this.generation;
     this.requestedAt = performance.now();
     // 已有画面在新修订就绪前保留，呈现身份仍指向旧版。
-    this.emit('artworkRequested', {documentEpoch: epoch, artworkRevision: revision});
     return true;
   }
 

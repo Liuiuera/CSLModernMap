@@ -6,7 +6,6 @@ import json
 import os
 import shutil
 import tempfile
-import time
 from contextlib import ExitStack
 from functools import lru_cache
 from math import cos, hypot, log2, sin
@@ -643,7 +642,6 @@ def _compile_pois(session, root, revision, sources, options, building_names, ico
         return status, filename, atlas[filename]["labelColor"]
 
     def poi_features(key, policy):
-        diagnostics = options["poiDiagnostics"][key] = {k: set() for k in ("hidden", "empty", "missing", "orphan")}
         transit = key == "transitViewPois"
         prefix = "transit-view-poi" if transit else "poi"
         catalog = session.poi_catalog(policy, override_path=mapping)
@@ -663,13 +661,10 @@ def _compile_pois(session, root, revision, sources, options, building_names, ico
             if categories and item.category not in categories:
                 continue
             status, image, color = resolve(item.icon_key)
-            if status != "visible":
-                diagnostics[status].add(item.icon_key)
-                if status == "hidden":
-                    continue
+            if status == "hidden":
+                continue
             if item.kind not in kinds:
                 status = "orphan"
-                diagnostics[status].add(str(item.id))
             name = building_names.poi(item, groups)
             group = groups.get(item.group_id)
             group_name = poi_group_for(item)
@@ -797,7 +792,6 @@ class PreviewSceneCompiler:
         options: dict[str, Any] | None = None, previous: PreviewSceneBundle | None = None,
     ) -> PreviewSceneBundle:
         """将道路几何和局部上下顺序编译为预览图层数据。"""
-        started = time.perf_counter()
         revision = int(revision)
         options = {**(options or {}), "style": getattr(style, "data", style)}
         phase = options.get("phase", "full")
@@ -856,7 +850,6 @@ class PreviewSceneCompiler:
                 sources.pop("roadJunctions", None)
                 sources.pop("landUse", None)
             options["changed"] = changed
-            diagnostics = options["poiDiagnostics"] = dict(previous.poi_diagnostics) if previous else {}
             appearance = options["style"].get("poi_icons", {}).get("appearance", "light")
             options["terrainCorners"] = previous_manifest.get("terrainCorners")
             options["surfaceFields"] = surface_fields
@@ -905,7 +898,6 @@ class PreviewSceneCompiler:
                 "revision": revision,
                 "phase": phase,
                 "completion": "base" if phase == "base" else "complete",
-                "compileSeconds": time.perf_counter()-started,
                 "world": {
                     "bounds": [wx0, wz0, wx1, wz1],
                     "geoBounds": [[-wz1 / METERS_PER_DEGREE, wx0 / METERS_PER_DEGREE],
@@ -929,10 +921,6 @@ class PreviewSceneCompiler:
                 "areaSurfaces": True,
                 "poiAtlas": {"appearance": appearance, "image": f"../../poi/{appearance}/poi-sprite.png",
                              "index": f"../../poi/{appearance}/poi-sprite.json"},
-                "poiIconDiagnostics": {
-                    key: sorted(set().union(*(d[key] for d in diagnostics.values())))
-                    for key in ("hidden", "empty", "missing", "orphan") if diagnostics
-                },
                 "layers": {"satellite": False, **{key: True for key in (
                     "terrain", "built_area", "poi_area", "land_use", "water",
                     "building", "road", "railway", "traffic",
@@ -948,7 +936,7 @@ class PreviewSceneCompiler:
                 (root / "manifest.json").write_bytes(_json_bytes(manifest))
             report(94, tr("gui.progress.scene.ready"))
             return PreviewSceneBundle(root, scene_id, revision, manifest,
-                                      navigation_session=session, poi_diagnostics=diagnostics)
+                                      navigation_session=session)
         except Exception:
             shutil.rmtree(root, ignore_errors=True)
             raise

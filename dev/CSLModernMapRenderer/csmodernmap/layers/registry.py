@@ -115,14 +115,6 @@ def layer_aliases() -> dict[str, str]:
     return result
 
 
-def layer_class(key: str) -> type | None:
-    canonical = layer_aliases().get(str(key).strip())
-    for item in LAYER_DIRECTORY:
-        if item.key == canonical:
-            return item.layer_cls
-    return None
-
-
 def canonical_layer_key(value: Any) -> str:
     """将设置或图层实例名称规范化为协议键。"""
     text = str(value or "").strip()
@@ -145,12 +137,3 @@ def default_layer_keys(mode: str = "normal") -> tuple[str, ...]:
     if mode not in {"normal", "svg"}:
         raise ValueError(f"unknown layer mode: {mode!r}")
     return tuple(item.key for item in LAYER_DIRECTORY if item.default_on)
-
-
-def instantiate(keys: tuple[str, ...] | list[str] | None = None,
-                *, mode: str = "normal") -> list[Any]:
-    wanted = tuple(keys) if keys is not None else default_layer_keys(mode)
-    classes = {item.key: item.layer_cls for item in LAYER_DIRECTORY}
-    aliases = layer_aliases()
-    return [classes[aliases.get(str(key), str(key))]() for key in wanted
-            if aliases.get(str(key), str(key)) in classes]

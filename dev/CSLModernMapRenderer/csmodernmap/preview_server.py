@@ -37,7 +37,6 @@ class PreviewSceneBundle:
     _readers: int = field(default=0, init=False, repr=False)
     _retired: bool = field(default=False, init=False, repr=False)
     navigation_session: Any = field(default=None, repr=False)
-    poi_diagnostics: dict = field(default_factory=dict, repr=False)
     _navigation_lock: Any = field(default_factory=threading.Lock, repr=False)
     _traffic_lock: Any = field(default_factory=threading.Lock, repr=False)
 

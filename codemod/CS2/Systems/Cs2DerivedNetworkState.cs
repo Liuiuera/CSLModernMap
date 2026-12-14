@@ -124,20 +124,8 @@ namespace CSLModernMap.Systems
                     CmmJson.AppendString(json, item.TransitKind);
                 }
 
-                json.Append(", \"path_segment_ids\": [");
-                for (var p = 0; p < item.PathSegmentIds.Count; p++)
-                {
-                    if (p > 0)
-                    {
-                        json.Append(", ");
-                    }
-
-                    json.Append(item.PathSegmentIds[p]);
-                }
-
-                json.Append("], \"platform\": false, \"name\": ");
-                CmmJson.AppendString(json, item.Name);
-                json.Append(", \"display_name\": \"\", \"source_raw\": ");
+                json.Append(", \"path_segment_ids\": [], \"platform\": false, \"name\": \"\"")
+                    .Append(", \"display_name\": \"\", \"source_raw\": ");
                 CmmJson.AppendString(json, item.Role);
                 json.Append('}');
             }
@@ -208,9 +196,7 @@ namespace CSLModernMap.Systems
             int startId,
             int endId,
             List<float3> points,
-            float width,
-            List<int> pathSegmentIds = null,
-            string name = "")
+            float width)
         {
             if (points == null || points.Count < 2)
             {
@@ -228,9 +214,7 @@ namespace CSLModernMap.Systems
                 startId,
                 endId,
                 points,
-                width,
-                pathSegmentIds ?? new List<int>(),
-                name));
+                width));
             return id;
         }
 
@@ -336,9 +320,7 @@ namespace CSLModernMap.Systems
                 int startId,
                 int endId,
                 List<float3> points,
-                float width,
-                List<int> pathSegmentIds,
-                string name)
+                float width)
             {
                 Id = id;
                 SourceEntity = sourceEntity;
@@ -350,8 +332,6 @@ namespace CSLModernMap.Systems
                 EndId = endId;
                 Points = points;
                 Width = width;
-                PathSegmentIds = pathSegmentIds;
-                Name = name;
             }
 
             internal int Id { get; }
@@ -364,8 +344,6 @@ namespace CSLModernMap.Systems
             internal int EndId { get; }
             internal List<float3> Points { get; }
             internal float Width { get; }
-            internal List<int> PathSegmentIds { get; }
-            internal string Name { get; }
         }
     }
 }

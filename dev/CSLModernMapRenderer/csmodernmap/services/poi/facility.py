@@ -194,12 +194,6 @@ def _polygon(points: Iterable[Any]) -> Polygon | None:
     return Polygon(tuple(Vec2(x, z) for x, z in values))
 
 
-def _point_in_polygon(x: float, z: float, polygon: Polygon) -> bool:
-    points = tuple((_xz(point) for point in polygon.points))
-    points = tuple(point for point in points if point is not None)
-    return _point_in_ring(x, z, points)
-
-
 def _point_in_ring(x, z, points):
     if len(points) < 3:
         return False
