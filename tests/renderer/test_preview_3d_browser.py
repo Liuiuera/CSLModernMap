@@ -19,7 +19,7 @@ pytestmark = [pytest.mark.browser, pytest.mark.skipif(os.environ.get('CSL_PREVIE
 
 def instrument(source):
     # Expose the actual production map in test responses only, without a shipped diagnostics API.
-    result, count = re.subn(r'new [\w$.]+\.Map\(\{container:[`\"]map[`\"]',
+    result, count = re.subn(r'new [\w$.]+\(\{container:[`\"]map[`\"]',
         lambda m: 'window.__testMap='+m.group(), source)
     assert count == 1
     return result

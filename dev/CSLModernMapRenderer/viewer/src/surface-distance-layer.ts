@@ -1,6 +1,7 @@
 // 使用距离场绘制预览地图的表面图层。
 import { i18n } from './i18n';
-import maplibregl, {
+import * as maplibregl from 'maplibre-gl';
+import {
   type CustomLayerInterface,
   type CustomRenderMethodInput,
   type Map as MapLibreMap,

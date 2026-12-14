@@ -1,6 +1,7 @@
 // 初始化 MapLibre 预览器并处理地图交互命令。
 import { i18n, setLanguage } from './i18n';
-import maplibregl, { type ExpressionSpecification, type Map as MapLibreMap, type Marker } from 'maplibre-gl';
+import * as maplibregl from 'maplibre-gl';
+import { type ExpressionSpecification, type Map as MapLibreMap, type Marker } from 'maplibre-gl';
 import './style.css';
 import {candidate_points, group_candidates, obstacle_score, placement_reason, rank_candidates,
   type Point, type Box, type Candidate, type Placed} from './transit-badge-layout.js';
@@ -165,6 +166,8 @@ function dismissHint(): void {
   }, HINT_FADE_MS);
 }
 const selection = document.querySelector<HTMLDivElement>('#selection')!;
+type PaintProperty = Parameters<MapLibreMap['setPaintProperty']>[1];
+
 const sourceIds: Record<string, string> = { roads: 'roads',
   buildings: 'buildings', builtArea: 'built-area', forest: 'forest', landUse: 'land-use',
   water: 'water', railway: 'railway', transit: 'transit', stations: 'stations', traffic: 'traffic',
@@ -1303,63 +1306,73 @@ function updateAreaSurfacePaint(kind: 'district' | 'zone') {
     fade: contextMode === 'transit' && contextOptions.base_district === false ? 0 : contextFade()});
 }
 
+function setPaint(id: string, prop: PaintProperty, value: any): void {
+  if (value !== undefined && map.getLayer(id)) map.setPaintProperty(id, prop, value);
+}
+
+function setGeometryOpacity(id: string, prop: 'fill-opacity' | 'line-opacity', opacity: number): void {
+  const layer = map.getLayer(id);
+  if (!layer) return;
+  // Late replay tiles still evaluate this expression after detachGrowth clears feature state.
+  const stateful = replay || Array.isArray(layer.getPaintProperty(prop));
+  map.setPaintProperty(id, prop, stateful
+    ? ['case', ['boolean', ['feature-state', 'growthHidden'], false], 0, opacity] : opacity);
+}
+
 function applyBaseColors(previous?: FullTheme): void {
   const changed = (key: string) => !previous || JSON.stringify(previous[key]) !== JSON.stringify(currentTheme![key]);
-  const set = (id: string, prop: string, value: any) => {
-    if (map.getLayer(id) && value !== undefined) map.setPaintProperty(id, prop, value);
-  };
   if (!previous || previous.road.background !== currentTheme!.road.background)
-    set('background', 'background-color', currentTheme!.road.background);
+    setPaint('background', 'background-color', currentTheme!.road.background);
   if (!previous || previous.road.opacity !== currentTheme!.road.opacity ||
       JSON.stringify(previous.road.levels) !== JSON.stringify(currentTheme!.road.levels)) {
     for (const layer of roadLayers) {
-      set(layer.id, `${layer.type}-opacity`, roadOpacity());
-      set(layer.id, `${layer.type}-color`, roadToken(layer.paint, layer.paint === 'border' ? '#c3c8d2' : '#fff'));
+      setGeometryOpacity(layer.id, `${layer.type}-opacity`, roadOpacity());
+      setPaint(layer.id, `${layer.type}-color`, roadToken(layer.paint, layer.paint === 'border' ? '#c3c8d2' : '#fff'));
     }
   }
   if (changed('building')) {
     const fill = buildingColor();
-    set('buildings', 'fill-color', fill); set('poi-area', 'fill-color', fill);
+    setPaint('buildings', 'fill-color', fill); setPaint('poi-area', 'fill-color', fill);
     const building = token('building');
-    set('buildings-outline', 'line-color', building.border ?? '#B9B2A5');
-    set('buildings-outline', 'line-width', building.width ?? 1);
+    setPaint('buildings-outline', 'line-color', building.border ?? '#B9B2A5');
+    setPaint('buildings-outline', 'line-width', building.width ?? 1);
   }
   if (changed('water')) {
-    set('water-fill', 'fill-color', token('water').fill); set('water-shore', 'line-color', token('water').border);
+    setPaint('water-fill', 'fill-color', token('water').fill); setPaint('water-shore', 'line-color', token('water').border);
   }
   if (changed('railway')) {
     for (const s of railStrokes()) {
-      set(s.id, 'line-color', s.color);
-      set(s.id, 'line-opacity', s.opacity * contextFade());
+      setPaint(s.id, 'line-color', s.color);
+      setGeometryOpacity(s.id, 'line-opacity', s.opacity * contextFade());
     }
   }
   if (previous && changed('traffic')) updateTrafficColors();
   if (changed('terrain')) {
-    set('forest', 'circle-color', token('terrain').forest);
-    set('terrain', 'raster-opacity', Number(token('terrain').opacity ?? 1) * contextFade());
+    setPaint('forest', 'circle-color', token('terrain').forest);
+    setPaint('terrain', 'raster-opacity', Number(token('terrain').opacity ?? 1) * contextFade());
   }
   if (changed('land_use')) {
-    set('land-use', 'fill-color', categoryColor(token('land_use').colors ?? {}, '#D8D0C8'));
-    set('land-use', 'fill-opacity', Number(token('land_use').opacity ?? .35) * contextFade());
+    setPaint('land-use', 'fill-color', categoryColor(token('land_use').colors ?? {}, '#D8D0C8'));
+    setPaint('land-use', 'fill-opacity', Number(token('land_use').opacity ?? .35) * contextFade());
   }
   if (changed('built_area')) {
     const paint = token('built_area');
-    set('built-area', 'fill-color', paint.fill);
-    set('built-area', 'fill-opacity', Number(paint.opacity ?? 1) * contextFade());
+    setPaint('built-area', 'fill-color', paint.fill);
+    setPaint('built-area', 'fill-opacity', Number(paint.opacity ?? 1) * contextFade());
     builtSurfaceLayer?.updatePaint({color: paint.fill ?? '#F1F0EB', opacity: Number(paint.opacity ?? 1),
       bufferMeters: paint.includeParks ? 0 : Number(paint.bufferMeters ?? 60), edgeMeters: Number(paint.edgeMeters ?? 0)});
   }
   for (const kind of areaKinds) if (changed(kind)) {
     const paint = token(kind);
-    set(kind+'-fill', 'fill-color', kind === 'district' ? districtFillColor() : paint.fill);
-    set(kind+'-border', 'line-color', paint.border);
+    setPaint(kind+'-fill', 'fill-color', kind === 'district' ? districtFillColor() : paint.fill);
+    setPaint(kind+'-border', 'line-color', paint.border);
     const fade = contextMode === 'transit' && contextOptions.base_district === false ? 0 : contextFade();
-    set(kind+'-fill', 'fill-opacity', Number(paint.opacity ?? (kind === 'district' ? .3 : .35)) * fade);
+    setPaint(kind+'-fill', 'fill-opacity', Number(paint.opacity ?? (kind === 'district' ? .3 : .35)) * fade);
     updateAreaSurfacePaint(kind);
   }
   if (changed('procedural_objects')) {
-    set('procedural-objects', 'fill-color', token('procedural_objects').fill);
-    set('procedural-objects', 'fill-outline-color', token('procedural_objects').border);
+    setPaint('procedural-objects', 'fill-color', token('procedural_objects').fill);
+    setPaint('procedural-objects', 'fill-outline-color', token('procedural_objects').border);
   }
 }
 
@@ -1378,26 +1391,25 @@ function applyArtworkTheme(theme: FullTheme, entering = false): boolean {
 function applyTheme(theme: FullTheme): void {
   currentTheme = theme; applyBaseColors();
   if (showsPoiTextOnly()) requestLayerSources?.('poi');
-  const set = (id: string, prop: string, value: any) => { if (map.getLayer(id) && value !== undefined) map.setPaintProperty(id, prop, value); };
   const filter = (id: string, value: any) => { if (map.getLayer(id)) map.setFilter(id, value); };
   for (const layer of roadLayers) {
     filter(layer.id, roadFilter(layer));
-    if (layer.type === 'line') set(layer.id, 'line-width',
+    if (layer.type === 'line') setPaint(layer.id, 'line-width',
       roadLineWidth(layer.width));
   }
-  set('water-shore', 'line-width', token('water').width);
+  setPaint('water-shore', 'line-width', token('water').width);
   syncRailways();
-  set('district-border', 'line-width', Number(token('district').width ?? 1));
-  set('zone-border', 'line-width', Number(token('zone').width ?? 1));
+  setPaint('district-border', 'line-width', Number(token('district').width ?? 1));
+  setPaint('zone-border', 'line-width', Number(token('zone').width ?? 1));
   updateTrafficPaint();
-  set('transit', 'line-width', transportLineWidth(false));
+  setPaint('transit', 'line-width', transportLineWidth(false));
   for (const id of ['stations', 'tv-station']) {
-    set(id, 'circle-color', token('transit').stationFill ?? '#fff');
-    set(id, 'circle-stroke-color', token('transit').stationOutline ?? '#39424C');
+    setPaint(id, 'circle-color', token('transit').stationFill ?? '#fff');
+    setPaint(id, 'circle-stroke-color', token('transit').stationOutline ?? '#39424C');
   }
-  set('tv-line', 'line-width', transportLineWidth());
+  setPaint('tv-line', 'line-width', transportLineWidth());
   if (map.getLayer('pois')) map.setFilter('pois', poiFilter());
-  set('built-area', 'fill-opacity', token('built_area').opacity ?? 1);
+  setPaint('built-area', 'fill-opacity', token('built_area').opacity ?? 1);
   labelLayoutKey = '';
   const wm = token('watermark'); watermark.textContent = String(wm.text ?? 'CSLModernMap');
   watermark.style.opacity = String(wm.opacity ?? .4);
@@ -1484,52 +1496,46 @@ function applyContextStyling(): void {
   const transitLayerVisible = (key: string, fallback = true): boolean =>
     transitLayers[key] == null ? fallback : transitLayers[key] !== false;
   builtSurfaceLayer?.setFade(fade);
-  const set = (id: string, prop: string, value: any) => {
-    if (map.getLayer(id)) {
-      const geometry = groups.building.includes(id) || id.startsWith('railway-') || groups.road.includes(id);
-      const paint = replay && geometry && prop.endsWith('-opacity')
-        ? ['case', ['boolean', ['feature-state', 'growthHidden'], false], 0, value] : value;
-      map.setPaintProperty(id, prop, paint);
-    }
-  };
-  set('terrain', 'raster-opacity', Number(token('terrain').opacity ?? 1) * fade);
-  set('forest', 'circle-opacity', .58 * fade);
-  set('built-area', 'fill-opacity', Number(token('built_area').opacity ?? 1) * fade);
-  set('land-use', 'fill-opacity', Number(token('land_use').opacity ?? .35) * fade);
-  set('poi-area', 'fill-opacity', fade);
-  for (const id of ['water-fill', 'district-fill', 'zone-fill', 'buildings', 'procedural-objects']) {
+  setPaint('terrain', 'raster-opacity', Number(token('terrain').opacity ?? 1) * fade);
+  setPaint('forest', 'circle-opacity', .58 * fade);
+  setPaint('built-area', 'fill-opacity', Number(token('built_area').opacity ?? 1) * fade);
+  setPaint('land-use', 'fill-opacity', Number(token('land_use').opacity ?? .35) * fade);
+  setPaint('poi-area', 'fill-opacity', fade);
+  for (const id of ['water-fill', 'district-fill', 'zone-fill', 'procedural-objects']) {
     const opacity = (id === 'district-fill' ? Number(token('district').opacity ?? .3)
       : id === 'zone-fill' ? Number(token('zone').opacity ?? .35) : 1) * fade;
     const allowed = !active || (id === 'water-fill'
       ? contextOptions.base_water !== false
       : id === 'district-fill' || id === 'zone-fill'
         ? contextOptions.base_district !== false : true);
-    set(id, 'fill-opacity', id === 'water-fill' ? painterOrderedOpacity(allowed ? opacity : 0) : allowed ? opacity : 0);
+    setPaint(id, 'fill-opacity', id === 'water-fill' ? painterOrderedOpacity(allowed ? opacity : 0) : allowed ? opacity : 0);
   }
-  for (const s of railStrokes()) set(s.id, 'line-opacity', s.opacity * fade);
-  for (const id of ['water-shore', 'district-border', 'zone-border', 'buildings-outline', ...groups.traffic]) {
+  setGeometryOpacity('buildings', 'fill-opacity', fade);
+  setGeometryOpacity('buildings-outline', 'line-opacity', fade);
+  for (const s of railStrokes()) setGeometryOpacity(s.id, 'line-opacity', s.opacity * fade);
+  for (const id of ['water-shore', 'district-border', 'zone-border', ...groups.traffic]) {
     const allowed = !active || (id === 'water-shore'
       ? contextOptions.base_water !== false
       : id === 'district-border' || id === 'zone-border'
         ? contextOptions.base_district !== false
       : true);
-    set(id, 'line-opacity', allowed ? fade : 0);
+    setPaint(id, 'line-opacity', allowed ? fade : 0);
   }
-  for (const layer of roadLayers) set(layer.id, `${layer.type}-opacity`, roadOpacity());
+  for (const layer of roadLayers) setGeometryOpacity(layer.id, `${layer.type}-opacity`, roadOpacity());
   const ordinaryPoiMode = String(contextOptions.ordinary_pois ?? 'hidden');
-  set('pois', 'icon-opacity', active ? ordinaryPoiMode === 'visible' ? 1 : ordinaryPoiMode === 'dim' ? fade : 0 : 1);
-  set('transit-pois', 'icon-opacity', overlay ? 0 : 1);
-  set('transit', 'line-opacity', overlay ? 0 : 1);
+  setPaint('pois', 'icon-opacity', active ? ordinaryPoiMode === 'visible' ? 1 : ordinaryPoiMode === 'dim' ? fade : 0 : 1);
+  setPaint('transit-pois', 'icon-opacity', overlay ? 0 : 1);
+  setPaint('transit', 'line-opacity', overlay ? 0 : 1);
   // AFObject/CSLModernMap f9529fe.
   const networkColor = lineInspectionFocus ? '#e1e3e5' : ['get', 'color'];
-  set('transit', 'line-color', networkColor);
-  set('stations', 'circle-opacity', overlay ? 0 : 1);
-  set('tv-line', 'line-opacity', overlay ? 1 : 0);
-  set('tv-line', 'line-width', transportLineWidth());
-  set('tv-line', 'line-color', networkColor);
-  set('inspector-selection-line', 'line-opacity', lineInspectionFocus
+  setPaint('transit', 'line-color', networkColor);
+  setPaint('stations', 'circle-opacity', overlay ? 0 : 1);
+  setPaint('tv-line', 'line-opacity', overlay ? 1 : 0);
+  setPaint('tv-line', 'line-width', transportLineWidth());
+  setPaint('tv-line', 'line-color', networkColor);
+  setPaint('inspector-selection-line', 'line-opacity', lineInspectionFocus
     ? ['case', ['has', 'lineColor'], 0, .86] : .86);
-  set('tv-station', 'circle-opacity', overlay ? 1 : 0);
+  setPaint('tv-station', 'circle-opacity', overlay ? 1 : 0);
   updateStationSizes();
   for (const id of ['pois', 'transit-pois']) if (map.getLayer(id)) {
     const allowOverlap = token('poi').overlapAvoidance === false;

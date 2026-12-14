@@ -1,6 +1,7 @@
 // 固定世界坐标的区域表面。原始轮廓供绘制和拾取共同使用。
 import earcut, {flatten} from 'earcut';
-import maplibregl, {type CustomLayerInterface, type CustomRenderMethodInput, type Map as MapLibreMap} from 'maplibre-gl';
+import * as maplibregl from 'maplibre-gl';
+import {type CustomLayerInterface, type CustomRenderMethodInput, type Map as MapLibreMap} from 'maplibre-gl';
 import polygonClipping, {type MultiPolygon, type Pair, type Polygon} from 'polygon-clipping';
 import {program, rgb} from './surface-distance-layer';
 
