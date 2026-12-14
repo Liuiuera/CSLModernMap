@@ -51,9 +51,9 @@ def test_native_hundred_tiles_render(region, tmp_path):
     from csmodernmap.cmm import DocumentSession
     from csmodernmap.export_region import document_bounds
     from csmodernmap.layers.built_area_layer import BuiltAreaLayer
-    from csmodernmap.preview_scene import world_to_geo
+    from csmodernmap.preview_scene import PreviewSceneCompiler, world_to_geo
     from csmodernmap.renderer import Renderer
-    from csmodernmap.web_export_v2 import export_web
+    from csmodernmap.web_export_v2 import export_preview_bundle
 
     path = os.environ.get("CS1_HUNDRED_TILES_FIXTURE")
     if not path:
@@ -79,9 +79,13 @@ def test_native_hundred_tiles_render(region, tmp_path):
         assert img.getpixel((0, 0))[:3] == (255, 255, 255)
 
     html = tmp_path / "map.html"
-    export_web(session, style, "HundredTiles fixture", html, options={
-        "region": region, "bounds": region, "navigation_enabled": False,
-        "visibility": {"satellite": True, "district": True, "zone": True}})
+    bundle = PreviewSceneCompiler.compile_full(
+        session, style, 1, options={"bounds": region},
+        visibility={"satellite": True, "district": True, "zone": True})
+    try:
+        export_preview_bundle(bundle, "HundredTiles fixture", html, region=region, navigation_enabled=False)
+    finally:
+        bundle.close()
     payload = json.loads(html.read_text(encoding="utf-8").split(
         "<script>window.__CSL_SCENE__=", 1)[1].split(";</script>", 1)[0])
     manifest = payload["manifest"]

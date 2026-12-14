@@ -85,13 +85,16 @@ def test_png_quick_png_and_html_choose_their_own_frozen_view(city_job, context):
     png = patch(engine, "png", view, density_tier="dense")
     for fmt, quick, expected in (("PNG", True, png), ("PNG", False, png), ("HTML", False, preview)):
         job, _, _ = engine._capture_output_snapshot(ContextMode(context), fmt, {"quickPng": quick})
-        assert job["poi_profile"] == expected
-        assert job["ui"]["poi_profile"]["view"] == view
         if fmt == "HTML":
+            assert job["preview_profiles"][view] == expected
+            assert job["view"]["mode"] == ("transit" if view == "transit" else "map")
             patch(engine, "preview", view, density_enabled=False)
             style = engine.backend._preview_style(profiles=job["preview_profiles"])
             cfg = style["poi_icons"]["transit_profile" if view == "transit" else "active_profile"]
             assert cfg["density_enabled"] and cfg["density_tier"] == "sparse"
+        else:
+            assert job["poi_profile"] == expected
+            assert job["ui"]["poi_profile"]["view"] == view
 
 
 def test_png_distance_filter_runs_before_independent_pixel_density(city_job):

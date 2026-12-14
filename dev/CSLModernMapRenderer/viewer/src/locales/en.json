@@ -26,7 +26,6 @@
   "satellite_texture_limit": "Satellite image size {{size}} exceeds the device texture limit {{limit}}",
   "navigation_transitSort": "Sort routes",
   "navigation_fastest": "Fastest",
-  "navigation_transitBalanced": "Overall",
   "navigation_lessWalking": "Less walking",
   "navigation_fewerTransfers": "Fewer transfers",
   "navigation_walkingLess": "Less walking",

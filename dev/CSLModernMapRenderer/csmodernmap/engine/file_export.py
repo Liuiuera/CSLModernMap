@@ -2,11 +2,10 @@
 from __future__ import annotations
 
 from copy import deepcopy
-from pathlib import Path
 import threading
 
 from . import file_jobs, render_inputs, tasks
-from ..preview_scene import PreviewSceneBundle, prepare_source_signatures
+from ..preview_scene import prepare_source_signatures
 from ..system_info import automatic_antialias
 
 
@@ -65,72 +64,37 @@ def render_interchanges(self, callbacks, *, request, target) -> bool:
     return self._submit_image_file_job(job, target, callbacks)
 
 
-def unique_output_path(path) -> Path:
-    target = candidate = Path(path)
-    index = 2
-    while candidate.exists():
-        candidate = target.with_name(f"{target.stem}-{index}{target.suffix}")
-        index += 1
-    return candidate
-
-
-def _web_destination(folder, city):
-    name = city.strip() or "map"
-    safe = "".join("_" if ch in '<>:"/\\|?*' else ch for ch in name)
-    return unique_output_path(Path(folder) / f"{safe}_map.html")
-
-
-def _web_scene(backend, request, frozen, bounds, view):
+def _web_scene(backend, request):
     """复用同一会话的完整场景，底图或来源发生变化时独立编译。"""
-    bundle = getattr(backend, "_preview_bundle", None)
-    if getattr(backend, "_preview_bundle_session", None) is not backend.session:
-        bundle = None
-    data = request.theme_snapshot.get("data") if request else None
-    style = options = None
-    compile_full = bundle is None or getattr(bundle, "manifest", {}).get("completion") == "base"
-    if bundle is None or isinstance(bundle, PreviewSceneBundle):
-        style = backend._preview_style(data, profiles=frozen.get("preview_profiles"),
-                                       visibility=frozen.get("poi_visibility_snapshot"))
-        options = backend._preview_source_options(data, transit_options=view["options"] if view else None,
-                                                  bounds=bounds or backend.world_rect())
-        symbols = (not request or request.context.value != "transit") if backend.split_map_symbols else None
-        theme = backend._preview_theme(style, options, symbols)
-        if not compile_full:
-            prepare_source_signatures(style, options)
-            compile_full = bundle.manifest["sourceSignatures"] != options["sourceSignatures"]
-    else:
-        theme = backend.preview_theme(data) if request else backend.preview_theme()
+    bundle = backend._preview_bundle if backend._preview_bundle_session is backend.session else None
+    data = request.theme_snapshot["data"]
+    frozen = request.render_snapshot
+    style = backend._preview_style(data, profiles=frozen["preview_profiles"],
+                                   visibility=frozen["poi_visibility_snapshot"])
+    bounds = tuple(frozen["region"])
+    options = backend._preview_source_options(data, transit_options=frozen["view"]["options"], bounds=bounds)
+    symbols = frozen["view"]["mode"] == "map" if backend.split_map_symbols else None
+    theme = backend._preview_theme(style, options, symbols)
+    compile_full = bundle is None or bundle.manifest.get("completion") == "base"
+    if not compile_full:
+        prepare_source_signatures(style, options)
+        compile_full = bundle.manifest["sourceSignatures"] != options["sourceSignatures"]
     return {
         "bundle": bundle, "revision": bundle.revision if bundle is not None else backend._preview_revision,
-        "style": style, "options": options, "theme": theme,
+        "style": style, "options": options, "theme": theme, "region": bounds,
         "compile_session": backend.session.for_background_render() if compile_full else None,
     }
 
 
-def export_web(self, out_dir: str | None = None, callbacks: dict | None = None, *, region=None,
-               target: str | Path | None = None, request=None) -> bool:
+def export_web(self, request, callbacks) -> bool:
     if self.session is None or self._busy:
         return False
-    folder = out_dir or self._output_dir
-    frozen = request.render_snapshot if request else {}
-    ui = frozen.get("ui", {})
-    bounds = render_inputs.export_bounds(self.document, frozen.get("region", region))
-    visibility = dict(request.layer_snapshot) if request and request.layer_snapshot else self.map_layer_visibility()
-    if request and request.context.value == "transit":
-        view = {"mode": "transit", "options": deepcopy(frozen["opts"])}
-    elif "map_transport" in ui:
-        view = {"mode": "map", "options": deepcopy(ui["map_transport"])}
-    else:
-        view = None
-
-    handlers = dict(callbacks if callbacks is not None else self._callbacks or {})
-    handlers.setdefault("error", lambda error: self._emit("error", error))
+    frozen = request.render_snapshot
+    output = frozen["output_profile"]
     task = file_jobs.web_job(
-        self._post, handlers, threading.Event(), lambda: tasks.finish_render(self),
-        document=getattr(self.session, "document", self.document), region=bounds,
-        target=lambda city: target or _web_destination(folder, city),
-        visibility=visibility, rotation=ui.get("rotation", getattr(self, "rotation", 0)), view=view,
-        quality=frozen.get("output_profile", {}).get("htmlQuality", "standard"),
-        **_web_scene(self, request, frozen, bounds, view))
+        self._post, callbacks, threading.Event(), lambda: tasks.finish_render(self),
+        document=self.session.document, target=request.target,
+        visibility=request.layer_snapshot, rotation=output["rotation"], view=frozen["view"],
+        quality=output["htmlQuality"], **_web_scene(self, request))
     tasks.begin_render(self, task.thread, file_job=task)
     return task.start()

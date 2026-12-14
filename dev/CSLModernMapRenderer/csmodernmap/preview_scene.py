@@ -17,15 +17,15 @@ from PIL import Image
 
 from . import pixel_sizes
 from .building_categories import building_categories
-from .city_growth import GROWTH_LAYERS, GrowthIndex, stage_visibility, validate_stage
+from .city_growth import GrowthIndex, validate_stage
 from .i18n import tr
 from .map_extent import layer_grid_bounds
 from .performance import perf_span, measured
 from .preview_geojson import (
     METERS_PER_DEGREE, world_to_geo, _feature, _grid_contour_geometries,
-    _growth_street_features, _json_bytes, _ordered_road_features, _polygon_geometry,
+    _json_bytes, _ordered_road_features, _polygon_geometry,
     _polygons, _preview_area_square_meters, _rail_features, _ring_geometries,
-    _street_label_features, _visible_growth_features, _write_geojson,
+    _street_label_features, _write_geojson,
     _line_geometry as _line_geometry, _road_chain_feature as _road_chain_feature,
     _road_chains as _road_chains, _road_surface_feature as _road_surface_feature,
     _traffic_collection as _traffic_collection, _traffic_features as _traffic_features,
@@ -233,9 +233,6 @@ def _preview_poi_params(data, options, selection):
         transit_line_ids=options.get("transit_view_line_ids"))
 
 
-_PRESENT_ONLY_SOURCES = {"builtArea", "satellite", "transit", "stations", "traffic", "districts", "zones", "proceduralObjects"}
-
-
 def _built_surface(cfg):
     from .built_area import DEFAULT_EXCLUDE_SERVICES
 
@@ -261,8 +258,14 @@ def _road_signature_inputs(data):
     }
 
 
+def _require_present_scene(options):
+    if "growthStage" in options and validate_stage(options["growthStage"]) != 100:
+        raise ValueError("Preview scenes only support growthStage=100. Use city growth replay for earlier stages.")
+
+
 def preview_source_signatures(style, options, *, font_inputs=None):
     """只把几何依赖计入数据身份，绘制和可见性变化不重新编译数据。"""
+    _require_present_scene(options)
     data = getattr(style, "data", style)
     from .satellite_filter import image_key
     from .services.poi.direct_mapping import load_mapping_snapshot
@@ -358,12 +361,6 @@ def preview_source_signatures(style, options, *, font_inputs=None):
     dependencies["labels"] = {"schema": "native-street-lines-v5-owned-names"}
     dependencies["labelFonts"] = _preview_font_inputs(data) if font_inputs is None else font_inputs
     dependencies["water"] = [water_geometry, options.get("bounds")]
-    stage = options.get("growthStage", 100)
-    if stage < 100:
-        for key in ("roads", "buildings", "railway", "labels", "pois", "transitViewPois"):
-            dependencies[key] = [dependencies[key], stage]
-        for key in _PRESENT_ONLY_SOURCES:
-            dependencies[key] = "city-growth-hidden"
     return {key: hashlib.sha256(_json_bytes(value)).hexdigest() for key, value in dependencies.items()}
 
 
@@ -415,8 +412,6 @@ def _building_features(session, options, building_names, color_resolver):
     if index.available:
         for feature in buildings:
             feature["growthStart"] = index.buildings.get(feature["properties"]["buildingId"], 100)
-    if options.get("growthStage", 100) < 100:
-        buildings = _visible_growth_features(buildings, options["growthStage"])
     return buildings
 
 
@@ -709,8 +704,6 @@ def _compile_pois(session, root, revision, sources, options, building_names, ico
                 props["priority"] = max(1000, props["priority"])
             if index.available:
                 feature["growthStart"] = index.poi_stage(props["sourceKind"], props["sourceId"])
-        if options.get("growthStage", 100) < 100:
-            pois = _visible_growth_features(pois, options["growthStage"])
         _write_geojson(root, "pois", pois, revision, sources)
     if "transitViewPois" in options["changed"]:
         transit_view_pois = poi_features("transitViewPois", transit_params)
@@ -719,10 +712,8 @@ def _compile_pois(session, root, revision, sources, options, building_names, ico
         _write_geojson(root, "transitViewPois", transit_view_pois, revision, sources)
 
 
-def _label_features(session, stage):
+def _label_features(session):
     from .labeling.road_paths import street_chains
-    if stage < 100:
-        return _visible_growth_features(_growth_street_features(session), stage)
 
     document = session.document
     # 功能区名称由 POI 负责，行政区优先采用导出标签。
@@ -802,20 +793,13 @@ class PreviewSceneCompiler:
         report = options.get("progress", lambda _pct, _message: None)
         check_cancel = options.get("check_cancel", lambda: None)
         check_cancel()
-        stage = validate_stage(options.get("growthStage", 100))
-        index = GrowthIndex.for_session(session)
-        growth = index if index.available else None
-        if stage < 100:
-            if not growth:
-                raise ValueError("This document has no CS1 construction order")
-            visibility = stage_visibility(visibility or {}, stage)
+        _require_present_scene(options)
         document = session.document
         show_satellite = (visibility or {}).get("satellite", False)
         if show_satellite:
             from .satellite_image import ensure_satellite
             ensure_satellite(document)
-        options["satelliteReady"] = stage == 100 and bool(show_satellite
-                                         or (previous and previous.manifest["sources"].get("satellite")))
+        options["satelliteReady"] = bool(show_satellite or (previous and previous.manifest["sources"].get("satellite")))
         # 这些字符串会原样出现在状态栏里 —— 只写用户看得懂的动作，
         # 不带 WebGL / 场景 / 编译 / 版本号这类内部词。
         report(12, tr("gui.progress.scene.data"))
@@ -829,8 +813,6 @@ class PreviewSceneCompiler:
             if phase == "base":
                 # 基础阶段只改了道路精度，建筑复用提交时的身份。
                 roads = _road_signature_inputs(options["style"])
-                if stage < 100:
-                    roads = [roads, stage]
                 signatures = {"roads": hashlib.sha256(_json_bytes(roads)).hexdigest(),
                               "buildings": signatures["buildings"]}
             previous_manifest = previous.manifest if previous else {}
@@ -853,11 +835,6 @@ class PreviewSceneCompiler:
             appearance = options["style"].get("poi_icons", {}).get("appearance", "light")
             options["terrainCorners"] = previous_manifest.get("terrainCorners")
             options["surfaceFields"] = surface_fields
-            if stage < 100:
-                for key in _PRESENT_ONLY_SOURCES:
-                    sources.pop(key, None)
-                surface_fields.pop("builtArea", None)
-                options["changed"] = changed - _PRESENT_ONLY_SOURCES
             if "roads" in changed:
                 report(13, tr("gui.progress.scene.roads"))
                 with perf_span(performance, "preview.road_scene"):
@@ -865,14 +842,13 @@ class PreviewSceneCompiler:
                 report(16, tr("gui.progress.scene.draw_roads"))
                 with perf_span(performance, "preview.sources.roads"):
                     accurate = bool(options["style"].get("roads", {}).get("accurate_intersections", True))
+                    index = GrowthIndex.for_session(session)
                     line_features, road_order = _ordered_road_features(
                         scene, session.road_order(accurate=accurate),
-                        footprint_factors=pixel_sizes.footprint_factors(options['style']['roads']), growth=growth)
+                        footprint_factors=pixel_sizes.footprint_factors(options['style']['roads']),
+                        growth=index if index.available else None)
                 check_cancel()
                 options["roadOrder"] = road_order
-
-                if stage < 100:
-                    line_features = _visible_growth_features(line_features, stage)
                 _write_geojson(root, "roads", line_features, revision, sources)
             report(26, tr("gui.progress.scene.layers"))
             with perf_span(performance, "preview.sources.domains"), ExitStack() as domain_scope:
@@ -893,8 +869,6 @@ class PreviewSceneCompiler:
                 "schemaVersion": SCHEMA_VERSION,
                 "performanceDiagnostics": bool(performance and performance.enabled),
                 "sceneId": scene_id,
-                "growthStage": stage,
-                **({"growthLayers": sorted(GROWTH_LAYERS)} if stage < 100 else {}),
                 "revision": revision,
                 "phase": phase,
                 "completion": "base" if phase == "base" else "complete",
@@ -962,7 +936,6 @@ class PreviewSceneCompiler:
 
         changed = options["changed"]
         style = options["style"]
-        stage = options.get("growthStage", 100)
         terrain_corners = options.get("terrainCorners")
         if changed & {"terrain", "water"}:
             raster_session = raster_session_for_bounds(session, options.get("bounds"))
@@ -1030,9 +1003,7 @@ class PreviewSceneCompiler:
             write("water", _water_features(document, raster_session))
         if "railway" in changed:
             start("railway")
-            stages = GrowthIndex.for_session(session).segments if stage < 100 else None
-            tracks = _rail_features(document, stages)
-            write("railway", _visible_growth_features(tracks, stage) if stage < 100 else list(tracks))
+            write("railway", list(_rail_features(document)))
         for key in ("transit", "stations"):
             if key in changed:
                 start(key)
@@ -1051,7 +1022,7 @@ class PreviewSceneCompiler:
             _compile_pois(session, root, revision, sources, options, names, resolver.icon_map, atlas)
         if "labels" in changed:
             start("labels")
-            write("labels", _label_features(session, stage))
+            write("labels", _label_features(session))
         if "proceduralObjects" in changed:
             start("proceduralObjects")
             write("proceduralObjects", _object_features(document))

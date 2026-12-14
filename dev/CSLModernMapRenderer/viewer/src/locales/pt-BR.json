@@ -26,7 +26,6 @@
   "roads_local_flat_fallback": "Alguns cruzamentos são desenhados no mesmo plano. A sobreposição de pontes e túneis pode ser imprecisa nesses locais.",
   "navigation_transitSort": "Ordenar rotas",
   "navigation_fastest": "Menor tempo",
-  "navigation_transitBalanced": "Geral",
   "navigation_lessWalking": "Menos caminhada",
   "navigation_fewerTransfers": "Menos baldeações",
   "navigation_walkingLess": "Menos caminhada",

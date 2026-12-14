@@ -38,11 +38,10 @@ const fs = require('node:fs'), path = require('node:path'), {pathToFileURL} = re
 const viewer = process.argv[1], output = process.argv[2];
 const ts = require(path.join(viewer, 'node_modules/typescript'));
 const modules = {'ngraph.graph': 'ngraph.graph/index.js', 'ngraph.path': 'ngraph.path/dist/ngraph.path.es.js', 'flatbush': 'flatbush/index.js', 'flatqueue': 'flatqueue/index.js'};
-for (const name of ['types', 'geometry', 'itinerary', 'candidates', 'line-timing', 'journey-timing', 'time-planner', 'router', 'client', 'worker', 'line-inspection']) {
+for (const name of ['types', 'geometry', 'itinerary', 'candidates', 'line-timing', 'journey-timing', 'time-planner', 'router', 'worker', 'line-inspection']) {
   const source = fs.readFileSync(path.join(viewer, 'src/routing', name+'.ts'), 'utf8');
   let code = ts.transpileModule(source, {compilerOptions: {module: ts.ModuleKind.ES2022, target: ts.ScriptTarget.ES2022}}).outputText;
   code = code.replace(/from ['"]\.\/([\w-]+)['"]/g, "from './$1.mjs'");
-  code = code.replace('./worker?worker&inline', 'data:text/javascript,export default class {}');
   for (const [key, value] of Object.entries(modules)) code = code.replaceAll("'"+key+"'", JSON.stringify(pathToFileURL(path.join(viewer, 'node_modules', value)).href));
   fs.writeFileSync(path.join(output, name+'.mjs'), code);
 }
@@ -58,12 +57,10 @@ import {pathToFileURL} from 'node:url';
 import path from 'node:path';
 import {Router} from './router.mjs';
 import {transitCandidates} from './candidates.mjs';
-import {RoutingClient} from './client.mjs';
 import {inspectLineDirections} from './line-inspection.mjs';
 import {ridePoiFilter, ridePoiVisible, stationStopIds} from './poi-anchors.mjs';
 const input = JSON.parse(fs.readFileSync(0, 'utf8'));
-const router = new Router(input.package);
-let handleWorkerMessage, workerReply;
+let router, handleWorkerMessage, workerReply;
 const results = [];
 for (const query of input.queries) {
   results.push(await (async () => {
@@ -81,8 +78,6 @@ for (const query of input.queries) {
       return query.ridePois.map(properties => [filter({zoom: 14}, {type: 1, properties}),
         ridePoiVisible(properties, stops, lines, buildings), stationStopIds(properties)]);
     }
-    const preferences = query.preferences ?? query.avoidHighways;
-    if (query.snap) return router.snap(query.snap, query.profile, query.target, preferences);
     const snap = value => Array.isArray(value) ? {geometryRef: String(value[0]), fraction: value[1], distanceM: 0} : value;
     if (query.worker) {
       if (!handleWorkerMessage) {
@@ -98,20 +93,17 @@ for (const query of input.queries) {
         origin: snap(query.origin), destination: snap(query.destination), ...query.preferences}});
       return workerReply;
     }
+    router ??= new Router(input.package);
+    const {preferences} = query;
+    if (query.snap) return router.snap(query.snap, query.profile, query.target, preferences);
     if (query.drivingCandidates) return router.drivingCandidates(snap(query.origin), snap(query.destination), preferences);
-    if (query.candidates) {
-      const origin = snap(query.origin), destination = snap(query.destination);
-      const candidates = await router.candidates(origin, destination);
-      if (!query.timed) return candidates;
-      const client = new RoutingClient(input.package, 1);
-      return candidates.map(candidate => client.timedCandidate(candidate, origin, destination));
-    }
+    if (query.candidates) return await router.candidates(snap(query.origin), snap(query.destination));
     return router.route(snap(query.origin), snap(query.destination), query.knownRulesOnly, query.profile,
       query.costConfigId, undefined, undefined, false, preferences);
   } catch(error) { return {status: 'error', code: error.code, detail: error.message}; }
   })());
 }
-process.stdout.write(JSON.stringify({results, nodes: router.graph.getNodesCount(), links: router.graph.getLinksCount()}));
+process.stdout.write(JSON.stringify({results, nodes: router?.graph.getNodesCount(), links: router?.graph.getLinksCount()}));
 """, encoding="utf-8")
     def run(package, queries):
         result = subprocess.run(["node", str(driver), str(VIEWER)], input=json.dumps({"package": package, "queries": queries}),
@@ -162,14 +154,17 @@ def test_highway_avoidance_accepts_clicked_road_chain_member(node_router):
     package = compile_navigation(source)
     start, end, highway = [1400, 0, 0], [1500, 0, 0], [1600, 0, 0]
     chain = {"roadIds": ["11", "12"]}
-    a, b, blocked = node_router(package, [
-        {"snap": start, "target": chain, "avoidHighways": True},
-        {"snap": end, "target": chain, "avoidHighways": True},
-        {"snap": highway, "target": {"roadId": "13"}, "avoidHighways": True},
+    preferences = {"avoidHighways": True}
+    a, b, blocked, invalid = node_router(package, [
+        {"snap": start, "target": chain, "preferences": preferences},
+        {"snap": end, "target": chain, "preferences": preferences},
+        {"snap": highway, "target": {"roadId": "13"}, "preferences": preferences},
+        {"snap": start, "preferences": True},
     ])["results"]
     assert a[0]["geometryRef"] == b[0]["geometryRef"] == "12"
     assert blocked["code"] == "EXCLUDED_ROAD_ENDPOINT"
-    result = node_router(package, [{**query(a[0], b[0]), "avoidHighways": True}])["results"][0]
+    assert invalid["code"] == "INVALID_QUERY"
+    result = node_router(package, [{**query(a[0], b[0]), "preferences": preferences}])["results"][0]
     assert result["distanceM"] == pytest.approx(100)
 
 
@@ -382,7 +377,7 @@ def test_driving_candidates_merge_paths_and_preserve_highway_preference(node_rou
     departure, arrival = {'snap': [-10, 0, 0]}, {'snap': [110, 0, 0]}
     origin, destination = (snaps[0] for snaps in node_router(package, [departure, arrival])['results'])
     options = {**query(origin, destination), 'drivingCandidates': True}
-    all_routes, local_routes = node_router(package, [options, {**options, 'avoidHighways': True}])['results']
+    all_routes, local_routes = node_router(package, [options, {**options, 'preferences': {'avoidHighways': True}}])['results']
     assert [candidate['route']['edgeIds'][1] for candidate in all_routes] == ['road:21:f', 'road:20:f', 'road:22:f']
     assert [candidate['profiles'] for candidate in local_routes] == [['car-balanced', 'car-shortest'], ['car-fastest']]
     for candidates, avoid in ((all_routes, False), (local_routes, True)):
@@ -599,11 +594,10 @@ def test_duration_missing_limit_uses_assumed_60_kmh(node_router):
     ('car-speed-traffic-v2', 1, 1, 78),
     ('car-speed-traffic-v2', .5, None, 9.36),
     ('car-speed-traffic-v2', None, None, 4.68),
-    ('car-speed-limit-v1', 1, 20, 3),
-    ('car-speed-limit-v1', 1, None, 3.6),
+    ('car-speed-traffic-v2', 0, 20, 3.9),
     (None, 1, 20, 56.16),
 ])
-def test_duration_handles_traffic_limits_and_legacy_models(node_router, model, congestion, limit, seconds):
+def test_duration_handles_traffic_limits_and_missing_model(node_router, model, congestion, limit, seconds):
     package = compile_navigation(driving_document([(11, 1, 2, True)]))
     if model is None:
         package.pop('durationModel')
@@ -614,6 +608,14 @@ def test_duration_handles_traffic_limits_and_legacy_models(node_router, model, c
     route = node_router(package, [query([11, .2], [11, .8])])['results'][0]
     assert route['durationSeconds'] == pytest.approx(seconds)
     assert 'TRAFFIC_BLOCKED' not in route['warningCodes']
+
+
+def test_worker_rejects_retired_duration_model(node_router):
+    package = compile_navigation(driving_document([(11, 1, 2, True)]))
+    package['durationModel'] = 'car-speed-limit-v1'
+    reply = node_router(package, [{**query([11, .2], [11, .8]), 'worker': True}])['results'][0]
+    assert reply['requestId'] == 1
+    assert reply['status'] == 'error' and reply['code'] == 'DATA_INCOMPLETE'
 
 
 def test_duration_uses_explicit_legacy_limit(node_router):

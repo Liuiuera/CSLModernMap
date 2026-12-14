@@ -4121,9 +4121,6 @@ msgstr "Mostrar iconos"
 msgid "ui.object_inspector.visibility_field.a98585871c"
 msgstr "Mostrar nombres"
 
-msgid "ui.web_export_v2._payload_from_bundle.cea7853717"
-msgstr "Empaquetar datos de escena"
-
 msgid "ui.web_export_v2._viewer_assets.1669cd8574"
 msgstr ""
 "No se encontró la interfaz del visor {p0}\n"
@@ -4136,18 +4133,6 @@ msgid "ui.web_export_v2._viewer_assets.3c4c241c6f"
 msgstr ""
 "Faltan los recursos del visor: {p0}\n"
 "Vuelve a ejecutar tools/build_preview_viewer.py"
-
-msgid "ui.web_export_v2.build_scene_payload.6084dd902b"
-msgstr "Preparar la compilación de la escena"
-
-msgid "ui.web_export_v2.export_web.29024b3e04"
-msgstr "Preparando exportación web"
-
-msgid "ui.web_export_v2.export_web.b99e3597ca"
-msgstr "Exportación del mapa web completada"
-
-msgid "ui.web_export_v2.export_web.eae840aba7"
-msgstr "Montando el archivo HTML independiente…"
 
 msgid "ui.web_export_v2.render_export_html.0fe5c970b8"
 msgstr "Mapa de la ciudad CSL"

@@ -266,8 +266,7 @@ def test_itinerary_ranges_stop_occurrences_and_walk_roles(node_router):
 
 
 @pytest.mark.parametrize("version", [1, 2])
-@pytest.mark.parametrize("timed", [True, False])
-def test_legacy_transit_candidates_handle_unsupported_timing(node_router, version, timed):
+def test_rejects_retired_transit_cost_models(node_router, version):
     package = compile_navigation(transit_document())
     transit = package["transit"]
     model = transit["costModel"]
@@ -275,17 +274,25 @@ def test_legacy_transit_candidates_handle_unsupported_timing(node_router, versio
     model["id"] = f"transit-roads-v{version}"
     if version == 1:
         model.update(model.pop("preferences")["balanced"])
+    result = node_router(package, [{"snap": [20, 0, 7], "profile": "transit"}])["results"][0]
+    assert result["status"] == "error" and result["code"] == "DATA_INCOMPLETE"
+
+
+@pytest.mark.parametrize("timed", [True, False])
+def test_transit_candidates_handle_unsupported_timing(node_router, timed):
+    package = compile_navigation(transit_document())
+    assert package["transit"]["costModel"]["id"] == "transit-roads-v3"
     if not timed:
-        for edge in transit["edges"]:
+        for edge in package["transit"]["edges"]:
             if edge["mode"] == "RIDE":
                 edge["transitKind"] = "FERRY"
     start, end = [20, 0, 7], [5980, 0, 13]
     a, b = [snaps[0] for snaps in node_router(package, [
         {"snap": point, "profile": "transit"} for point in (start, end)])['results']]
-    candidates = node_router(package, [{"origin": a, "destination": b, "candidates": True, "timed": True}])["results"][0]
+    candidates = node_router(package, [{"origin": a, "destination": b, "candidates": True}])["results"][0]
     route = next(candidate for candidate in candidates if candidate["boardings"])
     assert route["durationModel"] == ("cs1-transit-time-v1" if timed else None)
-    assert route["costUnit"] == "preference-meter"
+    assert route["costUnit"] == ("seconds" if timed else "preference-meter")
     if timed:
         assert route["durationSeconds"] > 0
         assert route["walkingDistanceM"] == pytest.approx(200)
@@ -350,9 +357,17 @@ def test_zero_length_access_retains_traversal_and_boarding(node_router):
     assert any(part['edgeId'] in access_ids for part in result['traversals'])
 
 
-def test_boarding_event_does_not_depend_on_price(node_router):
+def test_current_transit_requires_positive_boarding_cost(node_router):
     package = compile_navigation(transit_document())
-    package['transit']['costModel'] = dict(id='transit-roads-v1', walkFactor=3, boardingCost=0)
+    package['transit']['costModel']['preferences']['balanced']['boardingCost'] = 0
+    result = node_router(package, [{"snap": [20, 0, 7], "profile": "transit"}])["results"][0]
+    assert result["code"] == "DATA_INCOMPLETE"
+
+
+@pytest.mark.parametrize('cost', [0.01, 1000])
+def test_boarding_event_does_not_depend_on_price(node_router, cost):
+    package = compile_navigation(transit_document())
+    package['transit']['costModel']['preferences']['balanced']['boardingCost'] = cost
     route = plan(node_router, package)
     assert route['boardings'] == 2
     assert len([leg for leg in route['legs'] if leg['mode'] == 'ride']) == 2

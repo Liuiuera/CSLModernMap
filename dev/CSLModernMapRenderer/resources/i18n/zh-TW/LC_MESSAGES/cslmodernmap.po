@@ -3981,9 +3981,6 @@ msgstr "顯示圖示"
 msgid "ui.object_inspector.visibility_field.a98585871c"
 msgstr "顯示名稱"
 
-msgid "ui.web_export_v2._payload_from_bundle.cea7853717"
-msgstr "打包場景資料"
-
 msgid "ui.web_export_v2._viewer_assets.1669cd8574"
 msgstr ""
 "找不到 Viewer 前端 {p0}\n"
@@ -3996,18 +3993,6 @@ msgid "ui.web_export_v2._viewer_assets.3c4c241c6f"
 msgstr ""
 "缺少 Viewer 資產：{p0}\n"
 "請重新執行 tools/build_preview_viewer.py"
-
-msgid "ui.web_export_v2.build_scene_payload.6084dd902b"
-msgstr "正在準備場景編譯"
-
-msgid "ui.web_export_v2.export_web.29024b3e04"
-msgstr "正在準備網頁匯出…"
-
-msgid "ui.web_export_v2.export_web.b99e3597ca"
-msgstr "網頁地圖匯出完成"
-
-msgid "ui.web_export_v2.export_web.eae840aba7"
-msgstr "正在組裝單一 HTML 檔案…"
 
 msgid "ui.web_export_v2.render_export_html.0fe5c970b8"
 msgstr "CSL 城市地圖"

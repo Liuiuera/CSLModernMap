@@ -4113,9 +4113,6 @@ msgstr "Mostra icone"
 msgid "ui.object_inspector.visibility_field.a98585871c"
 msgstr "Mostra nome"
 
-msgid "ui.web_export_v2._payload_from_bundle.cea7853717"
-msgstr "Impacchetta dati scena"
-
 msgid "ui.web_export_v2._viewer_assets.1669cd8574"
 msgstr ""
 "Frontend Viewer {p0} non trovato\n"
@@ -4128,18 +4125,6 @@ msgid "ui.web_export_v2._viewer_assets.3c4c241c6f"
 msgstr ""
 "Risorsa Viewer mancante: {p0}\n"
 "Esegui di nuovo tools/build_preview_viewer.py"
-
-msgid "ui.web_export_v2.build_scene_payload.6084dd902b"
-msgstr "Preparazione compilazione scena"
-
-msgid "ui.web_export_v2.export_web.29024b3e04"
-msgstr "Preparazione esportazione web"
-
-msgid "ui.web_export_v2.export_web.b99e3597ca"
-msgstr "Esportazione della mappa web completata"
-
-msgid "ui.web_export_v2.export_web.eae840aba7"
-msgstr "Assemblaggio HTML singolo…"
 
 msgid "ui.web_export_v2.render_export_html.0fe5c970b8"
 msgstr "Mappa della città CSL"

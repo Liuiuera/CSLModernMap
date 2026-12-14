@@ -4180,9 +4180,6 @@ msgid "ui.object_inspector.visibility_field.a98585871c"
 msgstr "显示名称"
 
 #: dev/CSLModernMapRenderer/csmodernmap/web_export_v2.py:151
-msgid "ui.web_export_v2._payload_from_bundle.cea7853717"
-msgstr "打包场景数据"
-
 #: dev/CSLModernMapRenderer/csmodernmap/web_export_v2.py:203
 msgid "ui.web_export_v2._viewer_assets.1669cd8574"
 msgstr ""
@@ -4200,21 +4197,9 @@ msgstr ""
 "请重新运行 tools/build_preview_viewer.py"
 
 #: dev/CSLModernMapRenderer/csmodernmap/web_export_v2.py:99
-msgid "ui.web_export_v2.build_scene_payload.6084dd902b"
-msgstr "准备场景编译"
-
 #: dev/CSLModernMapRenderer/csmodernmap/web_export_v2.py:292
-msgid "ui.web_export_v2.export_web.29024b3e04"
-msgstr "准备网页导出"
-
 #: dev/CSLModernMapRenderer/csmodernmap/web_export_v2.py:309
-msgid "ui.web_export_v2.export_web.b99e3597ca"
-msgstr "网页地图导出完成"
-
 #: dev/CSLModernMapRenderer/csmodernmap/web_export_v2.py:302
-msgid "ui.web_export_v2.export_web.eae840aba7"
-msgstr "组装单文件 HTML…"
-
 #: dev/CSLModernMapRenderer/csmodernmap/web_export_v2.py:224
 msgid "ui.web_export_v2.render_export_html.0fe5c970b8"
 msgstr "CSL 城市地图"

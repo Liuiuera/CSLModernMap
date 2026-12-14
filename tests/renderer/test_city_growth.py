@@ -16,8 +16,8 @@ from csmodernmap.city_growth import GROWTH_LAYERS, GrowthIndex, validate_stage
 from csmodernmap.cmm import DocumentSession, MapDocument, dump_json, load_document
 from csmodernmap.gui_render_worker import run_render_task
 from csmodernmap.guir_backend import GuirBackend
-from csmodernmap.growth_replay import GrowthReplay
-from csmodernmap.preview_scene import PreviewSceneCompiler, PreviewSceneServer
+from csmodernmap.growth_replay import GrowthReplay, compile_replay
+from csmodernmap.preview_scene import PreviewSceneCompiler, PreviewSceneServer, preview_source_signatures
 from csmodernmap.ui_contracts import ContextMode
 from csmodernmap.winui_engine import EngineServer, LoopScheduler
 
@@ -159,31 +159,23 @@ def test_preparation_cancel_retry_and_session_reuse(city, monkeypatch):
     assert replay.asset(assets["lines"].split("/")[-1]) is None
 
 
-def test_stage_scene_restores_sources_and_identity(city, modern_style):
+def test_preview_only_compiles_the_present(city, modern_style):
     _, session = city
-    bundles = []
-    def compile_stage(stage):
-        bundle = PreviewSceneCompiler.compile_full(session, modern_style, len(bundles) + 1,
-            options={"growthStage": stage}, previous=bundles[-1] if bundles else None)
-        bundles.append(bundle)
-        return bundle
+    full = PreviewSceneCompiler.compile_full(session, modern_style, 1, options={"growthStage": 100})
     try:
-        full = compile_stage(100)
-        historic = compile_stage(0)
-        assert historic.scene_id == full.scene_id and historic.manifest["growthStage"] == 0
-        assert historic.manifest["sourceRevisions"]["water"] == full.manifest["sourceRevisions"]["water"]
-        assert not json.loads((historic.root / "buildings.geojson").read_bytes())["features"]
-        assert "transit" not in historic.manifest["sources"]
-        restored = compile_stage(100)
-        assert restored.scene_id == full.scene_id
-        for name in ("roads", "buildings", "railway", "labels", "transit"):
-            assert (restored.root / f"{name}.geojson").read_bytes() == (full.root / f"{name}.geojson").read_bytes()
+        assert {"growthStage", "growthLayers"}.isdisjoint(full.manifest)
+        assert "transit" in full.manifest["sources"]
+        with pytest.raises(ValueError, match="growthStage"):
+            preview_source_signatures(modern_style, {"growthStage": 0})
+        with pytest.raises(ValueError, match="growthStage"):
+            PreviewSceneCompiler.compile_full(session, modern_style, 2, previous=full,
+                options={"growthStage": 99, "sourceSignatures": full.manifest["sourceSignatures"]})
     finally:
-        for bundle in reversed(bundles):
-            bundle.close()
+        full.close()
 
 
-def test_mixed_date_lines_keep_the_extension_hidden(city, modern_style):
+@pytest.fixture
+def mixed_date_session(city):
     _, session = city
     raw = session.document.to_dict()
     raw["nodes"] = [{"id": i + 1, "pos": [i * 120, 0, 0]} for i in range(3)]
@@ -193,23 +185,54 @@ def test_mixed_date_lines_keep_the_extension_hidden(city, modern_style):
                  "geometry": [[120, 0, 0], [240, 0, 0]], "growth_initial": False, "build_index": 20}
     raw["networks"] = [original, extension, {**original, "id": 30, "kind": "RAIL"},
                        {**extension, "id": 31, "kind": "RAIL"}]
-    session = DocumentSession(MapDocument.from_dict(raw))
+    return DocumentSession(MapDocument.from_dict(raw))
+
+
+def test_html_omits_replay_data_without_changing_preview(mixed_date_session, modern_style, tmp_path):
+    from csmodernmap.preview_geojson import world_to_geo
+    from csmodernmap.web_export_v2 import export_preview_bundle
+
+    bundle = PreviewSceneCompiler.compile_full(mixed_date_session, modern_style, 1)
+    try:
+        original = {path: path.read_bytes() for path in bundle.root.glob("*.geojson")}
+        assert b'"growthParts"' in original[bundle.root / "roads.geojson"]
+        assert b'"growthStart"' in original[bundle.root / "buildings.geojson"]
+        for region, xs in ((None, [0, 120, 240]), ([5, -10, 80, 70], [5, 80])):
+            target = tmp_path / ("crop.html" if region else "full.html")
+            export_preview_bundle(bundle, "Test", target, region=region)
+            html = target.read_text(encoding="utf-8")
+            payload, _ = json.JSONDecoder().raw_decode(html.split("<script>window.__CSL_SCENE__=", 1)[1])
+            sources = payload["embedded"]["sources"]
+            road, = sources["roads.geojson"]["features"]
+            assert road["geometry"]["coordinates"] == [world_to_geo(x, 0) for x in xs]
+            assert sources["buildings.geojson"]["features"]
+            for name in ("roads", "buildings", "pois"):
+                for feature in sources[f"{name}.geojson"]["features"]:
+                    assert "growthStart" not in feature and "growthParts" not in feature
+            assert all(path.read_bytes() == data for path, data in original.items())
+    finally:
+        bundle.close()
+
+
+def test_mixed_date_lines_keep_the_extension_hidden(mixed_date_session, modern_style):
+    session = mixed_date_session
     full = PreviewSceneCompiler.compile_full(session, modern_style, 1)
     try:
-        def features(bundle, key):
-            return json.loads((bundle.root / f"{key}.geojson").read_bytes())["features"]
-        merged, = features(full, "roads")
+        def features(key):
+            return json.loads((full.root / f"{key}.geojson").read_bytes())["features"]
+        merged, = features("roads")
         assert [p["properties"]["roadId"] for p in merged["growthParts"]] == [10, 11]
-        rail, = features(full, "railway")
+        rail, = features("railway")
         assert len(rail["geometry"]["coordinates"]) == 3
-        historic = PreviewSceneCompiler.compile_full(session, modern_style, 2, options={"growthStage": 0}, previous=full)
-        try:
-            for key in ("roads", "railway", "labels"):
-                line, = features(historic, key)
-                assert len(line["geometry"]["coordinates"]) == 2
-                assert line["growthStart"] == 0
-        finally:
-            historic.close()
+        lines = json.loads(gzip.decompress(compile_replay(session, lambda *_: None, lambda: None)))
+        for parts in (merged["growthParts"], lines["railway"], lines["labels"]):
+            assert [part["growthStart"] for part in parts] == [0, 34]
+            assert all(len(part["geometry"]["coordinates"]) == 2 for part in parts)
+
+        # Feature counts from the original historical scenes for this city.
+        tracks = (merged["growthParts"], features("buildings"), lines["railway"], lines["labels"], features("pois"))
+        for stage, expected in ((0, (1, 0, 1, 1, 0)), (1, (1, 2, 1, 1, 1)), (34, (2, 2, 2, 2, 1))):
+            assert tuple(sum(f["growthStart"] <= stage for f in track) for track in tracks) == expected
     finally:
         full.close()
 
@@ -377,23 +400,16 @@ def test_stage_change_keeps_zoom_and_viewport(city, modern_style, browser_page):
     modern_style.data["buildings"]["border"] = "#ff00ff"
     viewer = Path(__file__).parents[2] / "dev/CSLModernMapRenderer/viewer/dist"
     server = PreviewSceneServer(viewer)
-    previous = None
     camera = "() => [...__testMap.getCenter().toArray(), __testMap.getZoom(), __testMap.getBearing()]"
     try:
-        for revision, stage in enumerate((100, 0, 34, 100), 1):
-            previous = PreviewSceneCompiler.compile_full(session, modern_style, revision,
-                options={"growthStage": stage}, previous=previous,
-                visibility={"built_area": False, "road": True, "building": True, "railway": False})
-            server.replace_bundle(previous)
-            load(browser_page, server, revision)
-            if revision == 1:
-                overview = browser_page.evaluate(camera)
-                browser_page.evaluate("""() => window.cslPreview.dispatch({type: 'focusGeoBounds',
-                    bounds: [[-0.0012, -0.0012], [0.0012, 0.0012]]})""")
-                frame = browser_page.evaluate(camera)
-                assert frame[2] > overview[2]
-            else:
-                assert browser_page.evaluate(camera) == pytest.approx(frame)
+        server.replace_bundle(PreviewSceneCompiler.compile_full(session, modern_style, 1,
+            visibility={"built_area": False, "road": True, "building": True, "railway": False}))
+        load(browser_page, server, 1)
+        overview = browser_page.evaluate(camera)
+        browser_page.evaluate("""() => window.cslPreview.dispatch({type: 'focusGeoBounds',
+            bounds: [[-0.0012, -0.0012], [0.0012, 0.0012]]})""")
+        frame = browser_page.evaluate(camera)
+        assert frame[2] > overview[2]
         replay = server.growth_replay
         building_states = """() => __testMap.querySourceFeatures('buildings')
             .map(({id}) => __testMap.getFeatureState({source: 'buildings', id}).growthHidden)"""

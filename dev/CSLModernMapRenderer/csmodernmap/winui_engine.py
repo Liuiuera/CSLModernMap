@@ -80,9 +80,6 @@ class EngineServer:
                 "sceneId": bundle.scene_id, "revision": bundle.revision,
                 "documentEpoch": self._document_epoch}),
             "rmp_done": self._rmp_done,
-            "web_done": lambda path: self.event("exportDone", {"path": str(path)}),
-            "web_result": lambda path, report: self.event("exportDone", {
-                "path": str(path), "warnings": self._render_warnings(road_order=report)}),
         }
 
     @property

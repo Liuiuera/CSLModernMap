@@ -1050,7 +1050,6 @@ async function setLayerVisibility(layer: string, visible: boolean,
     if (userChange) replay.userLayers[layer] = visible;
     if (replay.stage < 100 && !replay.allowed.has(layer)) visible = false;
   }
-  if (currentManifest?.growthLayers && !currentManifest.growthLayers.includes(layer)) visible = false;
   if (layer === 'satellite' && visible && currentManifest?.satelliteSize) {
     const gl = map.getCanvas().getContext('webgl2');
     if (gl) {
@@ -1908,11 +1907,13 @@ function applySceneSource(manifest: SceneManifest, key: string, data: any): void
 }
 
 async function applySceneIcons(provider: ResourceProvider, manifest: SceneManifest, current: () => boolean, signal: AbortSignal): Promise<void> {
-  const url = new URL(manifest.poiAtlas.index, provider.base);
-  if (manifest.poiAtlas.appearance && sharedAtlasUrl === url.href) return;
+  const atlasInfo = manifest.poiAtlas;
+  if (!atlasInfo) return;
+  const url = new URL(atlasInfo.index, provider.base);
+  if (atlasInfo.appearance && sharedAtlasUrl === url.href) return;
   const atlasIndex = await provider.json(url, undefined, signal);
   if (!current()) return;
-  const atlas = await provider.image(manifest.poiAtlas.image, undefined, signal);
+  const atlas = await provider.image(atlasInfo.image, undefined, signal);
   try {
     if (!current()) return;
     const canvas = document.createElement('canvas');
@@ -1927,7 +1928,7 @@ async function applySceneIcons(provider: ResourceProvider, manifest: SceneManife
     }
     for (const id of registeredIcons.keys()) if (!icons.has(id) && map.hasImage(id)) map.removeImage(id);
     registeredIcons = icons;
-    sharedAtlasUrl = manifest.poiAtlas.appearance ? url.href : undefined;
+    sharedAtlasUrl = atlasInfo.appearance ? url.href : undefined;
     previewControls.setSearchIcons(icons);
   } finally { atlas.close(); }
 }
@@ -2014,17 +2015,13 @@ async function loadScene(provider: ResourceProvider, requestedRevision: number,
   }
   currentSceneId = manifest.sceneId; currentRevision = manifest.revision;
   currentManifest = manifest; currentTheme = manifest.theme; sceneProvider = provider;
-  const growthChanged = previous && (previous.growthStage ?? 100) !== (manifest.growthStage ?? 100);
-  if (growthChanged) {
-    clearInspectorSelection(); navigation.clear();
-  }
-  preview3d.setAvailable(!preserveArtwork && (manifest.growthStage ?? 100) === 100 && (EMBEDDED || !manifest.exportRegion));
+  preview3d.setAvailable(!preserveArtwork && (EMBEDDED || !manifest.exportRegion));
   labelLayoutKey = '';
   map.setMaxBounds(manifest.exportRegion ? manifest.world.geoBounds : null);
   const mark = (key: string) => appliedSources.set(key, sourceVersion(key));
   for (const key of Object.keys(sourceIds)) {
     if (key === 'traffic') continue;
-    if (changed || previous?.sources[key] && !manifest.sources[key] || growthChanged && needs(key)) {
+    if (changed || previous?.sources[key] && !manifest.sources[key]) {
       applySceneSource(manifest, key, {type:'FeatureCollection', features:[]});
       appliedSources.delete(key);
     }
@@ -2039,7 +2036,7 @@ async function loadScene(provider: ResourceProvider, requestedRevision: number,
   for (const [layer, visible] of Object.entries(manifest.layers))
     if (layer !== 'traffic') void setLayerVisibility(layer, visible, batch).catch(warn);
   applyContextStyling();
-  setNavigationScene(manifest, manifest.growthStage ?? 100);
+  setNavigationScene(manifest, 100);
   if (changed && !artworkView.active) fitBounds();
   let refresh = 0;
   const refreshDetails = () => {

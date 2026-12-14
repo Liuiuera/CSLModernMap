@@ -3981,9 +3981,6 @@ msgstr "アイコンを表示"
 msgid "ui.object_inspector.visibility_field.a98585871c"
 msgstr "名前を表示"
 
-msgid "ui.web_export_v2._payload_from_bundle.cea7853717"
-msgstr "シーンデータをパッケージ化"
-
 msgid "ui.web_export_v2._viewer_assets.1669cd8574"
 msgstr ""
 "Viewer フロントエンド {p0} が見つかりません\n"
@@ -3996,18 +3993,6 @@ msgid "ui.web_export_v2._viewer_assets.3c4c241c6f"
 msgstr ""
 "Viewer のアセットがありません：{p0}\n"
 "tools/build_preview_viewer.py を再実行してください"
-
-msgid "ui.web_export_v2.build_scene_payload.6084dd902b"
-msgstr "シーンのコンパイルを準備中"
-
-msgid "ui.web_export_v2.export_web.29024b3e04"
-msgstr "Webエクスポートを準備中…"
-
-msgid "ui.web_export_v2.export_web.b99e3597ca"
-msgstr "ウェブ地図のエクスポートが完了しました"
-
-msgid "ui.web_export_v2.export_web.eae840aba7"
-msgstr "単一ファイル HTML を作成中…"
 
 msgid "ui.web_export_v2.render_export_html.0fe5c970b8"
 msgstr "CSL 都市マップ"

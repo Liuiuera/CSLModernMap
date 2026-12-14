@@ -4103,9 +4103,6 @@ msgstr "Symbole anzeigen"
 msgid "ui.object_inspector.visibility_field.a98585871c"
 msgstr "Namen anzeigen"
 
-msgid "ui.web_export_v2._payload_from_bundle.cea7853717"
-msgstr "Szenendaten werden verpackt"
-
 msgid "ui.web_export_v2._viewer_assets.1669cd8574"
 msgstr ""
 "Viewer-Oberfläche {p0} nicht gefunden\n"
@@ -4118,18 +4115,6 @@ msgid "ui.web_export_v2._viewer_assets.3c4c241c6f"
 msgstr ""
 "Viewer-Ressourcen fehlen: {p0}\n"
 "Bitte tools/build_preview_viewer.py erneut ausführen"
-
-msgid "ui.web_export_v2.build_scene_payload.6084dd902b"
-msgstr "Szenenkompilierung wird vorbereitet"
-
-msgid "ui.web_export_v2.export_web.29024b3e04"
-msgstr "Webexport vorbereiten"
-
-msgid "ui.web_export_v2.export_web.b99e3597ca"
-msgstr "Webkartenexport abgeschlossen"
-
-msgid "ui.web_export_v2.export_web.eae840aba7"
-msgstr "Einzelnes HTML wird erstellt…"
 
 msgid "ui.web_export_v2.render_export_html.0fe5c970b8"
 msgstr "CSL-Stadtkarte"

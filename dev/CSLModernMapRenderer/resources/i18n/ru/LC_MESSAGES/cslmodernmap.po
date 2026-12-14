@@ -4091,9 +4091,6 @@ msgstr "Показывать значки"
 msgid "ui.object_inspector.visibility_field.a98585871c"
 msgstr "Показывать названия"
 
-msgid "ui.web_export_v2._payload_from_bundle.cea7853717"
-msgstr "Упаковать данные сцены"
-
 msgid "ui.web_export_v2._viewer_assets.1669cd8574"
 msgstr ""
 "Интерфейс Viewer не найден: {p0}\n"
@@ -4106,18 +4103,6 @@ msgid "ui.web_export_v2._viewer_assets.3c4c241c6f"
 msgstr ""
 "Ресурсы Viewer отсутствуют: {p0}\n"
 "Запустите tools/build_preview_viewer.py повторно"
-
-msgid "ui.web_export_v2.build_scene_payload.6084dd902b"
-msgstr "Подготовка компиляции сцены"
-
-msgid "ui.web_export_v2.export_web.29024b3e04"
-msgstr "Подготовка веб-экспорта"
-
-msgid "ui.web_export_v2.export_web.b99e3597ca"
-msgstr "Экспорт веб-карты завершён"
-
-msgid "ui.web_export_v2.export_web.eae840aba7"
-msgstr "Сборка автономного HTML…"
 
 msgid "ui.web_export_v2.render_export_html.0fe5c970b8"
 msgstr "Карта города CSL"

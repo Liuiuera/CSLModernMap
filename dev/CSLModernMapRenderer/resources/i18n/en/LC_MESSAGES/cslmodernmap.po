@@ -4063,9 +4063,6 @@ msgstr "Show icons"
 msgid "ui.object_inspector.visibility_field.a98585871c"
 msgstr "Show names"
 
-msgid "ui.web_export_v2._payload_from_bundle.cea7853717"
-msgstr "Bundle scene data"
-
 msgid "ui.web_export_v2._viewer_assets.1669cd8574"
 msgstr ""
 "Viewer frontend not found: {p0}\n"
@@ -4078,18 +4075,6 @@ msgid "ui.web_export_v2._viewer_assets.3c4c241c6f"
 msgstr ""
 "Viewer assets are missing: {p0}\n"
 "Run tools/build_preview_viewer.py again"
-
-msgid "ui.web_export_v2.build_scene_payload.6084dd902b"
-msgstr "Preparing scene compilation"
-
-msgid "ui.web_export_v2.export_web.29024b3e04"
-msgstr "Prepare web export"
-
-msgid "ui.web_export_v2.export_web.b99e3597ca"
-msgstr "Web map export complete"
-
-msgid "ui.web_export_v2.export_web.eae840aba7"
-msgstr "Bundle as a single HTML file…"
 
 msgid "ui.web_export_v2.render_export_html.0fe5c970b8"
 msgstr "CSL City Map"

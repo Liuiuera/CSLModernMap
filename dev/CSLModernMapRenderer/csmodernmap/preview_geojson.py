@@ -427,11 +427,6 @@ def _rail_features(document, stages=None):
                 yield feature
 
 
-def _visible_growth_features(features, stage):
-    return [part for feature in features for part in feature.get("growthParts", (feature,))
-            if part.get("growthStart", 100) <= stage]
-
-
 def _region_geometry(region, rings):
     coordinates = []
     for index in [region["outer"], *region["holes"]]:

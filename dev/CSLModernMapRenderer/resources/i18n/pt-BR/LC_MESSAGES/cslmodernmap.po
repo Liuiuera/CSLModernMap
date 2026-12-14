@@ -4098,9 +4098,6 @@ msgstr "Mostrar ícones"
 msgid "ui.object_inspector.visibility_field.a98585871c"
 msgstr "Mostrar nomes"
 
-msgid "ui.web_export_v2._payload_from_bundle.cea7853717"
-msgstr "Empacotar dados da cena"
-
 msgid "ui.web_export_v2._viewer_assets.1669cd8574"
 msgstr ""
 "Interface do Viewer não encontrada: {p0}\n"
@@ -4113,18 +4110,6 @@ msgid "ui.web_export_v2._viewer_assets.3c4c241c6f"
 msgstr ""
 "Interface do Viewer ausente: {p0}\n"
 "Execute tools/build_preview_viewer.py novamente"
-
-msgid "ui.web_export_v2.build_scene_payload.6084dd902b"
-msgstr "Preparando a compilação da cena"
-
-msgid "ui.web_export_v2.export_web.29024b3e04"
-msgstr "Preparando exportação web"
-
-msgid "ui.web_export_v2.export_web.b99e3597ca"
-msgstr "Exportação do mapa web concluída"
-
-msgid "ui.web_export_v2.export_web.eae840aba7"
-msgstr "Montando HTML de arquivo único…"
 
 msgid "ui.web_export_v2.render_export_html.0fe5c970b8"
 msgstr "Mapa da cidade CSL"

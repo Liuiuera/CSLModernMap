@@ -117,7 +117,6 @@ class Exports:
             "cancelled": lambda: terminal("exportCancelled", metadata),
             "error": lambda exc: terminal("error", error_payload(exc, operation="export", stage="export", **metadata)),
             "file_done": completed,
-            "web_done": completed,
             "web_result": lambda path, report: completed(path, road_order=report),
         }
 
@@ -196,6 +195,5 @@ class Exports:
         request = replace(request, region=region, layer_snapshot=layers, render_snapshot=job,
                           theme_snapshot={"name": self.backend.theme_stem, "data": theme})
         if request.format == "HTML":
-            return self.backend.export_web(request.output_dir or self.backend.output_dir, callbacks,
-                                           region=region, target=request.target, request=request)
+            return self.backend.export_web(request, callbacks)
         return self.backend.render_png_export(request, callbacks)

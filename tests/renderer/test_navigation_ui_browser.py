@@ -575,14 +575,14 @@ def test_legacy_snapshot_supports_shortest_and_fastest(navigation_page, navigati
     expect(page.locator('.navigation-preference-chip:disabled')).to_have_count(4)
 
 
-@pytest.mark.parametrize('congestion, model, seconds, label', [
-    (1, 'car-speed-traffic-v2', 149.76, '约 3 分钟'),
-    (None, 'car-speed-traffic-v2', 12.48, '不足 1 分钟'),
-    (1, 'car-speed-limit-v1', 160/30, '不足 1 分钟'),
+@pytest.mark.parametrize('congestion, seconds, label', [
+    (1, 149.76, '约 3 分钟'),
+    (None, 12.48, '不足 1 分钟'),
+    (0, 160 * 1.3 / 30, '不足 1 分钟'),
 ])
-def test_traffic_duration_states(navigation_page, navigation_server, navigation_bundle, congestion, model, seconds, label):
+def test_traffic_duration_states(navigation_page, navigation_server, navigation_bundle, congestion, seconds, label):
     package = navigation_bundle.navigation_payload().copy()
-    package['durationModel'] = model
+    assert package['durationModel'] == 'car-speed-traffic-v2'
     package['edges'] = [{**edge, 'congestion': congestion, 'speedLimitMps': 30} for edge in package['edges']]
     navigation_bundle.navigation_session = SimpleNamespace(navigation=lambda: package)
     page = navigation_page

@@ -716,7 +716,7 @@ export class NavigationControl {
       if (profile === 'transit') {
         const candidates = await client.candidates(origin, destination, [...this.excludedModes]);
         if (!current()) return;
-        this.transitRoutes = candidates.map(candidate => client.timedCandidate(candidate, origin, destination));
+        this.transitRoutes = candidates;
         this.selectedCandidateId = candidates[0]?.candidateId ?? null;
       } else {
         const candidates = await client.drivingCandidates(origin, destination, this.drivingPreferences);
@@ -755,7 +755,7 @@ export class NavigationControl {
     const hasRecommended = this.client?.data.costModel?.id === 'car-balanced-v1';
     const drivingSort = this.drivingSort === 'car-balanced' && !hasRecommended ? 'car-shortest' : this.drivingSort;
     const sortOptions = isTransit
-      ? [['balanced', this.client?.data.transit?.costModel?.id === 'transit-roads-v3' ? 'fastest' : 'transitBalanced'],
+      ? [['balanced', 'fastest'],
         ['less-walking', 'lessWalking'], ['fewer-transfers', 'fewerTransfers']]
       : [...(hasRecommended ? [['car-balanced', 'balanced']] : []), ['car-fastest', 'fastest'], ['car-shortest', 'shortest']];
     this.sortSelect.replaceChildren(...sortOptions.map(([value, key]) => new Option(text(key), value)));

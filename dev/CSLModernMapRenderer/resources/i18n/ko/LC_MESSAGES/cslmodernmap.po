@@ -3985,9 +3985,6 @@ msgstr "아이콘 표시"
 msgid "ui.object_inspector.visibility_field.a98585871c"
 msgstr "이름 표시"
 
-msgid "ui.web_export_v2._payload_from_bundle.cea7853717"
-msgstr "장면 데이터 패키징"
-
 msgid "ui.web_export_v2._viewer_assets.1669cd8574"
 msgstr ""
 "Viewer 프런트엔드 {p0}을(를) 찾을 수 없습니다\n"
@@ -4000,18 +3997,6 @@ msgid "ui.web_export_v2._viewer_assets.3c4c241c6f"
 msgstr ""
 "Viewer 자산이 없습니다: {p0}\n"
 "tools/build_preview_viewer.py를 다시 실행하세요"
-
-msgid "ui.web_export_v2.build_scene_payload.6084dd902b"
-msgstr "장면 컴파일 준비 중"
-
-msgid "ui.web_export_v2.export_web.29024b3e04"
-msgstr "웹 내보내기 준비 중…"
-
-msgid "ui.web_export_v2.export_web.b99e3597ca"
-msgstr "웹 지도 내보내기 완료"
-
-msgid "ui.web_export_v2.export_web.eae840aba7"
-msgstr "단일 파일 HTML 조립 중…"
 
 msgid "ui.web_export_v2.render_export_html.0fe5c970b8"
 msgstr "CSL 도시 지도"

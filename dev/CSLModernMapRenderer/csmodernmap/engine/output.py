@@ -8,6 +8,7 @@ from ..output_profiles import OUTPUT_PROFILE_TARGETS, default_output_profile, up
 from ..poi_profiles import canonical_profile_target, default_poi_profile, policy_target
 from ..theme_contract import sanitize_theme_data
 from ..ui_contracts import ContextMode, RenderRegion
+from .render_inputs import export_bounds
 
 
 def format_capabilities(context, *, growth=False):
@@ -190,25 +191,39 @@ class Output:
         target = capability["outputProfileTarget"]
         output = self._output_settings(params, capability, output_format, draft_rotation)
         view = canonical_profile_target(target)
-        poi_target = policy_target("preview" if preview or output_format == "HTML" else "png", view)
+        if "previewSizing" in params:
+            raise ValueError("previewSizing is retired; use elementScale")
+        if output_format == "HTML":
+            # 网页沿用两个预览视图的策略，方向和画质在提交时固定。
+            style = backend.current_style_data()
+            transit = context == ContextMode.TRANSIT
+            options = (backend.transit_options(style=style) if transit
+                       else backend.map_transit_options(render=True, style=style))
+            profiles = {key: backend.get_poi_profile(policy_target("preview", key))
+                        for key in ("normal", "transit")}
+            if frozen_profile is not None:
+                profiles[view] = deepcopy(frozen_profile)
+            return {
+                "region": export_bounds(backend.document, region),
+                "output_profile": {"rotation": output["rotation"], "htmlQuality": output["htmlQuality"]},
+                "view": {"mode": "transit" if transit else "map", "options": deepcopy(options)},
+                "preview_profiles": profiles, "poi_visibility_snapshot": visibility,
+                "document_epoch": self.epoch(),
+            }, sanitize_theme_data(style), layers
+
+        poi_target = policy_target("preview" if preview else "png", view)
         job = backend.build_png_export_job(
             target, region, output,
             poi_profile=frozen_profile, poi_visibility_snapshot=visibility, poi_profile_target=poi_target,
-            include_satellite=stage == 100 and output_format != "HTML")
+            include_satellite=stage == 100)
         job.update(output_profile=output, poi_visibility_snapshot=visibility,
                    profile_target=target, poi_profile_target=poi_target)
-        if output_format == "HTML":
-            job["preview_profiles"] = {
-                key: job["poi_profile"] if key == view else backend.get_poi_profile(policy_target("preview", key))
-                for key in ("normal", "transit")}
 
         identity = backend.theme_stem
         job["style"] = identity
         overrides = job["ui"].setdefault("style_overrides", {})
         theme = sanitize_theme_data(overrides.get(identity) or backend.current_style_data())
         overrides[identity] = theme if draft_rotation is not None else deepcopy(theme)
-        if "previewSizing" in params:
-            raise ValueError("previewSizing is retired; use elementScale")
         if growth:
             layers = stage_visibility(layers, stage)
             job["growthStage"] = stage

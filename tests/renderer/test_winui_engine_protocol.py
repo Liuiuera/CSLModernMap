@@ -792,8 +792,8 @@ def test_html_export_uses_its_own_quality_and_shared_rotation(tmp_path):
     backend.world_rect = lambda: (-1000.0, -1000.0, 1000.0, 1000.0)
     captured = {}
 
-    def export_web(_directory, _callbacks, **kwargs):
-        captured["request"] = kwargs["request"]
+    def export_web(request, _callbacks):
+        captured["request"] = request
         return True
 
     backend.export_web = export_web
@@ -811,12 +811,14 @@ def test_html_export_uses_its_own_quality_and_shared_rotation(tmp_path):
         })
         assert result == {"started": True}
         request = captured["request"]
-        assert request.render_snapshot["output_profile"] == {
-            "size": 6144, "elementScale": 1.5, "rotation": 270,
-            "aa": True, "htmlQuality": "fine",
-        }
-        assert request.render_snapshot["poi_profile_target"] == "preview"
-        assert request.render_snapshot["ui"]["poi_profile"]["target"] == "preview"
+        snapshot = request.render_snapshot
+        assert snapshot["output_profile"] == {"rotation": 270, "htmlQuality": "fine"}
+        assert snapshot["preview_profiles"]["normal"] == backend.get_poi_profile("preview")
+        assert snapshot["preview_profiles"]["transit"] == backend.get_poi_profile("transit_preview")
+        assert snapshot["document_epoch"] == 0 and snapshot["request_id"] == "html-rotation-only"
+        assert snapshot["view"]["mode"] == "map"
+        assert not {"ui", "aa", "size", "output_size", "elementScale"}.intersection(snapshot)
+        assert "poi_area" not in request.theme_snapshot["data"]
         assert request.target.endswith(".html")
     finally:
         backend.close()

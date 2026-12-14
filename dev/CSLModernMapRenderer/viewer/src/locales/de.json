@@ -26,7 +26,6 @@
   "roads_local_flat_fallback": "Einige Straßenkreuzungen werden flach dargestellt. Überlagerungen von Brücken und Tunneln können dort ungenau sein.",
   "navigation_transitSort": "Routen sortieren",
   "navigation_fastest": "Kürzeste Fahrzeit",
-  "navigation_transitBalanced": "Gesamt",
   "navigation_lessWalking": "Weniger Fußweg",
   "navigation_fewerTransfers": "Weniger Umstiege",
   "navigation_walkingLess": "Weniger Fußweg",

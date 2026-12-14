@@ -4127,9 +4127,6 @@ msgstr "Afficher les icônes"
 msgid "ui.object_inspector.visibility_field.a98585871c"
 msgstr "Afficher les noms"
 
-msgid "ui.web_export_v2._payload_from_bundle.cea7853717"
-msgstr "Emballer les données de scène"
-
 msgid "ui.web_export_v2._viewer_assets.1669cd8574"
 msgstr ""
 "Interface Viewer introuvable : {p0}\n"
@@ -4142,18 +4139,6 @@ msgid "ui.web_export_v2._viewer_assets.3c4c241c6f"
 msgstr ""
 "Ressources Viewer manquantes : {p0}\n"
 "Veuillez réexécuter tools/build_preview_viewer.py"
-
-msgid "ui.web_export_v2.build_scene_payload.6084dd902b"
-msgstr "Préparer la compilation de la scène"
-
-msgid "ui.web_export_v2.export_web.29024b3e04"
-msgstr "Préparer l’exportation web"
-
-msgid "ui.web_export_v2.export_web.b99e3597ca"
-msgstr "Exportation de la carte web terminée"
-
-msgid "ui.web_export_v2.export_web.eae840aba7"
-msgstr "Assemblage du fichier HTML autonome…"
 
 msgid "ui.web_export_v2.render_export_html.0fe5c970b8"
 msgstr "Carte de la ville CSL"
