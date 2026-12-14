@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections;
 using System.Threading;
 using CSLModernMap.Exporter;
@@ -43,6 +43,16 @@ namespace CSLModernMap.UI
                 instance = tasks.AddComponent<ExportTaskRunner>();
             }
             return instance;
+        }
+
+        internal static void CancelCapture()
+        {
+            SatelliteExport.Cancel();
+            if (instance == null || instance.exporter == null || instance.writing) return;
+            instance.StopAllCoroutines();
+            instance.captureGate.Release();
+            instance.failure = new OperationCanceledException("City unloaded during capture");
+            instance.Finish();
         }
 
         private IEnumerator Capture()

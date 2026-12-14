@@ -203,8 +203,6 @@ namespace CSLModernMap.Traffic
                     }
                     else
                     {
-                        snapshot.stats.totalVehicleLanes++;
-
                         float rel01;
                         int vc;
                         bool gotSnap = TMPEBridge.TryGetLaneSnapshot(i, li, out rel01, out vc);

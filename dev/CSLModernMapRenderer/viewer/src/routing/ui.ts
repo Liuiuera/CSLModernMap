@@ -1,4 +1,4 @@
-import maplibregl from 'maplibre-gl';
+import * as maplibregl from 'maplibre-gl';
 import type {ExpressionSpecification, GeoJSONSource, Map as MapLibreMap, MapMouseEvent} from 'maplibre-gl';
 import {i18n} from '../i18n';
 import {spaceMixedText} from '../text-spacing';
@@ -514,6 +514,7 @@ export class NavigationControl {
     if (!visible) this.setTransitOptionsOpen(false);
   }
 
+  get hasRoute(): boolean { return this.result !== null; }
   get selectingPoint(): boolean { return this.picking !== null; }
   get isOpen(): boolean { return !this.panel.hidden; }
   get available(): boolean { return this.loader !== null; }

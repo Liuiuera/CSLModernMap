@@ -113,8 +113,7 @@ extension InterfaceController {
                 toggle.enabledWhen = { [weak self] in
                     guard let self, self.defaultVisibility(category.title) else { return false }
                     if icons { return true }
-                    return self.defaultVisibility(MapSymbolCategory.icons.title)
-                        && object(self.snapshot["labelChildren"])[group + "_icon"] as? Bool == true
+                    return object(self.snapshot["labelChildren"])[group + "_icon"] as? Bool == true
                 }
             }
             if !icons { form.add(settingsHelp("地点名称跟随对应图标显示；隐藏图标时保留名称设置。")) }

@@ -1,11 +1,14 @@
 // 初始化 MapLibre 预览器并处理地图交互命令。
 import { i18n, setLanguage } from './i18n';
-import maplibregl, { type ExpressionSpecification, type Map as MapLibreMap, type Marker } from 'maplibre-gl';
+import * as maplibregl from 'maplibre-gl';
+import { type ExpressionSpecification, type Map as MapLibreMap, type Marker } from 'maplibre-gl';
 import './style.css';
 import {candidate_points, group_candidates, obstacle_score, placement_reason, rank_candidates,
   type Point, type Box, type Candidate, type Placed} from './transit-badge-layout.js';
 import { PreviewPerformance } from './performance';
 import {GrowthTrack, growthGeometry, growthSources, type GrowthSource, type GrowthBounds, type GrowthFeature} from './growth-replay';
+import {BRIDGE_SHADOW_BEFORE, PreviewTerrain, SHADE} from './preview-terrain';
+import {LOCAL_METERS_PER_DEGREE, type RoadTheme, type RoadPaint} from './preview-road';
 import {featureIds, ridePoiFilter, ridePoiVisible, stationAnchors, stationFacilityOffset, stationIconOffset, stationStopIds} from './poi-anchors';
 import { setUiAppearance } from './ui-appearance';
 import { SurfaceDistanceLayer, type SurfaceDistanceSpec } from './surface-distance-layer';
@@ -54,8 +57,6 @@ if (EMBEDDED) {
   maplibregl.setWorkerUrl(new URL('./assets/maplibre-gl-csp-worker.js', window.location.href).href);
 }
 
-type RoadPaint = { fill: string; border: string; lineWidth: number; borderPx: number; dash?: number[] | null; enabled: boolean };
-type RoadTheme = { background: string; sizeContract: 'pixel-v2'; opacity?: number; levels: Record<string, RoadPaint> };
 type FullTheme = Record<string, any> & { road: RoadTheme };
 type SceneManifest = { growthStage?: number; growthLayers?: string[]; performanceDiagnostics?: boolean; schemaVersion: number; sceneId: string; revision: number;
   htmlQuality?: string; completion?: 'base' | 'complete';
@@ -64,6 +65,7 @@ type SceneManifest = { growthStage?: number; growthLayers?: string[]; performanc
   sourceRevisions: Record<string, number>; poiAtlas: { image: string; index: string };
   fonts?: Record<string, {family: string; url: string}>;
   navigation?: {schemaVersion: number; url: string};
+  preview3d?: {url: string};
   navigationRoute?: Record<string, unknown>;
   navigationRouteOmitted?: string;
   navigationIncomplete?: boolean;
@@ -93,7 +95,7 @@ type PreviewCommand = { type: string; inspectorSession?: number; sceneId?: strin
   job?: string; stage?: number; assets?: Record<string, string>; growthLayers?: string[];
   layers?: Record<string, boolean>; symbolLayers?: Record<string, boolean>;
   enabled?: boolean; rotationEnabled?: boolean; guideAvailable?: boolean; pendingLayers?: string[]; lockedLayers?: string[];
-  immersive?: boolean; road?: boolean; district?: boolean; gameNames?: boolean;
+  immersive?: boolean; road?: boolean; district?: boolean; gameNames?: boolean; zone?: boolean; textOnly?: boolean;
   icons?: Record<string, boolean>; names?: Record<string, boolean> };
 // 单文件导出：整份场景内联数据的结构（与 web_export_v2.py 的 payload 对应）
 type EmbeddedPayload = {
@@ -117,7 +119,6 @@ declare global { interface Window { cslPreview: { dispatch: (command: PreviewCom
   __CSL_NATIVE_CAMERA__?: () => {enabled: boolean; pitch: number; bearing: number; moving: boolean; extrusion: boolean} } }
 
 const MPP0 = 156543.03392804097;
-const LOCAL_METERS_PER_DEGREE = 111195;
 const WEB_MERCATOR_METERS_PER_DEGREE = 2 * Math.PI * 6378137 / 360;
 const status = document.querySelector<HTMLDivElement>('#status')!;
 
@@ -165,6 +166,8 @@ function dismissHint(): void {
   }, HINT_FADE_MS);
 }
 const selection = document.querySelector<HTMLDivElement>('#selection')!;
+type PaintProperty = Parameters<MapLibreMap['setPaintProperty']>[1];
+
 const sourceIds: Record<string, string> = { roads: 'roads',
   buildings: 'buildings', builtArea: 'built-area', forest: 'forest', landUse: 'land-use',
   water: 'water', railway: 'railway', transit: 'transit', stations: 'stations', traffic: 'traffic',
@@ -178,7 +181,7 @@ let previewQuality = EMBEDDED ? htmlPreviewQuality(window.__CSL_SCENE__!.manifes
       DEFAULT_PREVIEW_QUALITY, fields => { initialQualityRecovery = fields; });
 const railwayLayers: string[] = [];
 const groups: Record<string, string[]> = {
-  satellite: ['satellite'], terrain: ['terrain', 'forest'], built_area: ['built-area', 'built-area-surface'], poi_area: ['poi-area'], land_use: ['land-use'],
+  satellite: ['satellite'], terrain: ['terrain', SHADE, 'forest'], built_area: ['built-area', 'built-area-surface'], poi_area: ['poi-area'], land_use: ['land-use'],
   water: ['water-fill', 'water-shore'], building: ['buildings', 'buildings-outline'],
   road: [], railway: railwayLayers, traffic: ['traffic-base', 'traffic-forward-casing', 'traffic-backward-casing',
       'traffic-forward-fill', 'traffic-backward-fill'],
@@ -188,7 +191,7 @@ const groups: Record<string, string[]> = {
   poi: ['pois', 'transit-pois'], label: ['district-labels', 'zone-labels', 'road-labels'], procedural_objects: ['procedural-objects'], watermark: [] };
 // 后端分组只用于绘制顺序；可见性和上下文分组有独立语义，不能成为第二套图层堆叠。
 const renderGroups: Record<string, string[]> = {
-  satellite: ['satellite'], terrain: ['terrain', 'forest'], built_area: ['built-area', 'built-area-surface'],
+  satellite: ['satellite'], terrain: ['terrain', SHADE, 'forest'], built_area: ['built-area', 'built-area-surface'],
   poi_area: ['poi-area'], land_use: ['land-use'],
   water: ['water-fill', 'water-shore'], building: ['buildings', 'buildings-outline'],
   road: [],
@@ -216,7 +219,7 @@ let scheduledSeek = 0;
 let replayLines: {url: string; data: Record<string, GrowthFeature[]>} | undefined;
 let mapPoiDisplayFeatures: any[] = [];
 let transitPoiDisplayFeatures: any[] = [];
-const navigationRoadProperties = new Map<string, Record<string, any>>();
+const roadFeatures = new Map<string, GeoJSON.Feature<GeoJSON.Geometry, Record<string, any>>>();
 let sceneProvider: ResourceProvider | null = null;
 let trafficRequest: AbortController | null = null;
 let trafficSourceRevision: number | null = null;
@@ -322,6 +325,28 @@ const artworkView = new ArtworkView(map,
 map.addControl(new maplibregl.ScaleControl({ maxWidth: 140, unit: 'metric' }), 'bottom-left');
 const preview3d = new Preview3D(() => outputBearing(outputRotation), dismissHint);
 map.addControl(preview3d, 'bottom-right');
+const terrain = new PreviewTerrain(map, () => {
+  syncBridgeStyle();
+  if (!terrain.bridges) return;
+  map.setLayoutProperty(SHADE, 'visibility', currentManifest?.layers.terrain === false ? 'none' : 'visible');
+  map.setPaintProperty(SHADE, 'raster-opacity', Number(token('terrain').opacity ?? 1)*contextFade());
+  preview3d.refresh();
+}, stage => preview3d.setStage(stage));
+function syncTerrain(): void {
+  const manifest = currentManifest;
+  if (EMBEDDED || !manifest?.preview3d || !sceneProvider) {
+    terrain.clear();
+    return;
+  }
+  const key = JSON.stringify([manifest.sceneId, manifest.world.bounds]);
+  if (!preview3d.enabled) {
+    terrain.clear(key);
+    return;
+  }
+  void terrain.load(key, sceneProvider, manifest.preview3d.url)
+    .catch(error => reportError(error, {sceneId: manifest.sceneId, revision: manifest.revision, stage: 'preview3d'}, false));
+}
+preview3d.onEnabledChanged = syncTerrain;
 const navigation: NavigationControl = new NavigationControl(map,
   () => selectionMode || selectionStart !== null, dismissHint,
   navigationPlaceAt, {properties: navigationRoadStyle, width: navigationWidth, widthMeters: navigationWidthMeters}, preview3d);
@@ -330,6 +355,7 @@ let rideRoute: RouteResult | null = null;
 let rideStopIds = new Set<string>(), rideLineIds = new Set<number>();
 let rideBuildingIds = new Set<string>();
 navigation.onRideSegmentsOnlyChanged = (route, stations) => {
+  syncBridgeStyle();
   if (route === rideRoute) return;
   rideRoute = route;
   const rides = route?.legs?.filter(leg => leg.mode === 'ride') ?? [];
@@ -436,6 +462,8 @@ function applyRenderStack(): void {
       if (map.getLayer(id)) map.moveLayer(id, overlay);
     }
   }
+  if (terrain.bridges?.ids.size) map.moveLayer(terrain.bridges.shadow.id, BRIDGE_SHADOW_BEFORE);
+  if (terrain.bridges) map.moveLayer(terrain.bridges.id);
   preview3d.refresh();
 }
 function categoryColor(values: Record<string, unknown>, fallback: string): string | ExpressionSpecification {
@@ -489,7 +517,7 @@ function widthAt(_z: number, casing = false): ExpressionSpecification {
 function fillWidth(): ExpressionSpecification { return widthAt(0); }
 function casingWidth(): ExpressionSpecification { return widthAt(0, true); }
 function navigationRoadStyle(edge: Edge): Record<string, unknown> {
-  const properties = navigationRoadProperties.get(edge.sourceSegmentId);
+  const properties = roadFeatures.get(edge.sourceSegmentId)?.properties;
   return {physicalWidth: properties?.physicalWidth ?? edge.widthM ?? 0,
     styleKey: properties?.styleKey ?? `${edge.level}:${edge.mode.toLowerCase()}`,
     surfaceWidth: properties?.geometryRole === 'road-surface' ? properties.physicalWidth : 0};
@@ -525,6 +553,16 @@ function roadLineWidth(width: RoadLayer['width']): NumericStyle {
   return scaledLine(width === 'border' ? borderWidth() : width === 'casing' ? casingWidth() : fillWidth());
 }
 let roadLayers: RoadLayer[] = [];
+let bridgeIds: number[] | undefined;
+function syncBridgeStyle(): void {
+  // 车标、导航线和路况仍是贴地图层，显示它们时暂时恢复原道路。
+  const traffic = currentManifest?.sources.traffic && currentManifest.layers.traffic !== false;
+  const ids = traffic || navigation.hasRoute ? undefined : terrain.ids;
+  terrain.bridges?.updatePaint(currentTheme?.road, ids && currentManifest?.layers.road !== false ? roadOpacity() : 0);
+  if (bridgeIds === ids) return;
+  bridgeIds = ids;
+  for (const layer of roadLayers) map.setFilter(layer.id, roadFilter(layer));
+}
 function contextFade(): number {
   return contextMode === 'transit'
     ? Math.max(.08, 1 - Math.max(0, Math.min(1, Number(contextOptions.transit_mask ?? .6)))) : 1;
@@ -535,9 +573,15 @@ function roadOpacity(): number {
     : (currentTheme?.road.opacity ?? 1) * contextFade();
 }
 function roadFilter(layer: RoadLayer): ExpressionSpecification {
-  return ['all', role(layer.role), ['==', ['coalesce', ['get', 'rank'], 0], layer.rank],
+  const filter: ExpressionSpecification = ['all', role(layer.role), ['==', ['coalesce', ['get', 'rank'], 0], layer.rank],
     layer.flatOrder === undefined ? ['!', ['has', 'flatGroup']]
       : ['all', ['has', 'flatGroup'], ['==', ['get', 'sortKey'], layer.flatOrder]]];
+  if (bridgeIds) {
+    filter.push(['!=', ['get', 'mode'], 'tunnel']);
+    // 路口会借用相邻道路的颜色，按原始路段同时移除已立体化的面、边线和过渡片。
+    if (bridgeIds.length) filter.push(['match', ['get', 'roadId'], bridgeIds, false, true]);
+  }
+  return filter;
 }
 function addRoads(): void {
   const rolesByRank = new Map<number, Set<string>>();
@@ -627,9 +671,12 @@ function buildingColor(): ExpressionSpecification {
 function showsTransportOverlay(): boolean {
   return contextMode === 'transit' || (currentManifest?.layers.metro === true && !!contextOptions.layers);
 }
+function showsPoiTextOnly(): boolean {
+  return contextMode === 'map' && currentManifest?.layers.label !== false && token('poiVisibility').textOnly === true;
+}
 function effectivePoiIcons(): Record<string, boolean> {
   const icons = {...(token('poiVisibility').icons ?? {})} as Record<string, boolean>;
-  if (showsTransportOverlay()) icons.transit = contextOptions.facilities_enabled !== false;
+  if (showsTransportOverlay() && !showsPoiTextOnly()) icons.transit = contextOptions.facilities_enabled !== false;
   return icons;
 }
 function poiVisibilityFilter(): ExpressionSpecification {
@@ -712,22 +759,40 @@ function updatePoiFilters(): void {
     ['tv-poi', transitViewPoiFilter()]] as const) if (map.getLayer(id)) map.setFilter(id, filter);
 }
 
-function updateLabelVisibility({road, district, gameNames, icons, names}: PreviewCommand): void {
+function syncPoiLayerVisibility(): void {
+  const overlay = showsTransportOverlay(), textOnly = showsPoiTextOnly();
+  const visible = currentManifest?.layers.poi !== false && !textOnly;
+  const layers: [string, boolean][] = [
+    ['pois', visible], ['transit-pois', visible && !overlay],
+    ['tv-poi', overlay && !textOnly && contextOptions.facilities_enabled !== false],
+  ];
+  for (const [id, enabled] of layers) if (map.getLayer(id))
+    map.setLayoutProperty(id, 'visibility', enabled ? 'visible' : 'none');
+}
+
+function updateLabelVisibility({road, district, gameNames, zone, icons, names, textOnly, options}: PreviewCommand): void {
   if (!currentTheme || !currentManifest || !icons || !names) return;
   const label = token('label');
   const previous = label.visibility ?? {};
-  if (previous.road !== road || previous.district !== district || previous.gameNames !== gameNames) {
-    label.visibility = {...previous, road, district, gameNames};
+  const visibility = {...previous, road, district, gameNames, ...(zone === undefined ? {} : {zone})};
+  if (previous.road !== road || previous.district !== district || previous.gameNames !== gameNames
+      || previous.zone !== visibility.zone) {
+    label.visibility = visibility;
     updateBaseTextVisibility();
   }
-  const poi = token('poiVisibility');
-  const poiVisible = currentManifest.layers.label !== false && Object.values(icons).some(Boolean);
-  if (poiVisible === currentManifest.layers.poi && JSON.stringify(icons) === JSON.stringify(poi.icons)
-      && JSON.stringify(names) === JSON.stringify(poi.names)) return;
-  currentTheme.poiVisibility = {icons, names};
+  const poi = {icons, names, ...(textOnly === undefined ? {} : {textOnly})};
+  const allowed = !replay || replay.stage === 100 || replay.allowed.has('poi');
+  const wantsIcons = currentManifest.layers.label !== false && !textOnly && Object.values(icons).some(Boolean);
+  if (replay) replay.userLayers.poi = wantsIcons;
+  const poiVisible = allowed && wantsIcons;
+  const optionsChanged = options && Object.entries(options).some(([key, value]) => contextOptions[key] !== value);
+  if (poiVisible === currentManifest.layers.poi && !optionsChanged
+      && JSON.stringify(poi) === JSON.stringify(token('poiVisibility'))) return;
+  currentTheme.poiVisibility = poi;
+  if (optionsChanged) contextOptions = {...contextOptions, ...options};
   currentManifest.layers.poi = poiVisible;
-  for (const id of ['pois', 'transit-pois']) if (map.getLayer(id))
-    map.setLayoutProperty(id, 'visibility', poiVisible && (id === 'pois' || !showsTransportOverlay()) ? 'visible' : 'none');
+  if (allowed && (poiVisible || showsPoiTextOnly())) requestLayerSources?.('poi');
+  syncPoiLayerVisibility();
   updatePoiFilters();
   labelLayoutKey = '';
   window.clearTimeout(labelTimer);
@@ -1282,63 +1347,73 @@ function updateAreaSurfacePaint(kind: 'district' | 'zone') {
     fade: contextMode === 'transit' && contextOptions.base_district === false ? 0 : contextFade()});
 }
 
+function setPaint(id: string, prop: PaintProperty, value: any): void {
+  if (value !== undefined && map.getLayer(id)) map.setPaintProperty(id, prop, value);
+}
+
+function setGeometryOpacity(id: string, prop: 'fill-opacity' | 'line-opacity', opacity: number): void {
+  const layer = map.getLayer(id);
+  if (!layer) return;
+  // Late replay tiles still evaluate this expression after detachGrowth clears feature state.
+  const stateful = replay || Array.isArray(layer.getPaintProperty(prop));
+  map.setPaintProperty(id, prop, stateful
+    ? ['case', ['boolean', ['feature-state', 'growthHidden'], false], 0, opacity] : opacity);
+}
+
 function applyBaseColors(previous?: FullTheme): void {
   const changed = (key: string) => !previous || JSON.stringify(previous[key]) !== JSON.stringify(currentTheme![key]);
-  const set = (id: string, prop: string, value: any) => {
-    if (map.getLayer(id) && value !== undefined) map.setPaintProperty(id, prop, value);
-  };
   if (!previous || previous.road.background !== currentTheme!.road.background)
-    set('background', 'background-color', currentTheme!.road.background);
+    setPaint('background', 'background-color', currentTheme!.road.background);
   if (!previous || previous.road.opacity !== currentTheme!.road.opacity ||
       JSON.stringify(previous.road.levels) !== JSON.stringify(currentTheme!.road.levels)) {
     for (const layer of roadLayers) {
-      set(layer.id, `${layer.type}-opacity`, roadOpacity());
-      set(layer.id, `${layer.type}-color`, roadToken(layer.paint, layer.paint === 'border' ? '#c3c8d2' : '#fff'));
+      setGeometryOpacity(layer.id, `${layer.type}-opacity`, roadOpacity());
+      setPaint(layer.id, `${layer.type}-color`, roadToken(layer.paint, layer.paint === 'border' ? '#c3c8d2' : '#fff'));
     }
   }
   if (changed('building')) {
     const fill = buildingColor();
-    set('buildings', 'fill-color', fill); set('poi-area', 'fill-color', fill);
+    setPaint('buildings', 'fill-color', fill); setPaint('poi-area', 'fill-color', fill);
     const building = token('building');
-    set('buildings-outline', 'line-color', building.border ?? '#B9B2A5');
-    set('buildings-outline', 'line-width', building.width ?? 1);
+    setPaint('buildings-outline', 'line-color', building.border ?? '#B9B2A5');
+    setPaint('buildings-outline', 'line-width', building.width ?? 1);
   }
   if (changed('water')) {
-    set('water-fill', 'fill-color', token('water').fill); set('water-shore', 'line-color', token('water').border);
+    setPaint('water-fill', 'fill-color', token('water').fill); setPaint('water-shore', 'line-color', token('water').border);
   }
   if (changed('railway')) {
     for (const s of railStrokes()) {
-      set(s.id, 'line-color', s.color);
-      set(s.id, 'line-opacity', s.opacity * contextFade());
+      setPaint(s.id, 'line-color', s.color);
+      setGeometryOpacity(s.id, 'line-opacity', s.opacity * contextFade());
     }
   }
   if (previous && changed('traffic')) updateTrafficColors();
   if (changed('terrain')) {
-    set('forest', 'circle-color', token('terrain').forest);
-    set('terrain', 'raster-opacity', Number(token('terrain').opacity ?? 1) * contextFade());
+    setPaint('forest', 'circle-color', token('terrain').forest);
+    setPaint('terrain', 'raster-opacity', Number(token('terrain').opacity ?? 1) * contextFade());
   }
   if (changed('land_use')) {
-    set('land-use', 'fill-color', categoryColor(token('land_use').colors ?? {}, '#D8D0C8'));
-    set('land-use', 'fill-opacity', Number(token('land_use').opacity ?? .35) * contextFade());
+    setPaint('land-use', 'fill-color', categoryColor(token('land_use').colors ?? {}, '#D8D0C8'));
+    setPaint('land-use', 'fill-opacity', Number(token('land_use').opacity ?? .35) * contextFade());
   }
   if (changed('built_area')) {
     const paint = token('built_area');
-    set('built-area', 'fill-color', paint.fill);
-    set('built-area', 'fill-opacity', Number(paint.opacity ?? 1) * contextFade());
+    setPaint('built-area', 'fill-color', paint.fill);
+    setPaint('built-area', 'fill-opacity', Number(paint.opacity ?? 1) * contextFade());
     builtSurfaceLayer?.updatePaint({color: paint.fill ?? '#F1F0EB', opacity: Number(paint.opacity ?? 1),
       bufferMeters: paint.includeParks ? 0 : Number(paint.bufferMeters ?? 60), edgeMeters: Number(paint.edgeMeters ?? 0)});
   }
   for (const kind of areaKinds) if (changed(kind)) {
     const paint = token(kind);
-    set(kind+'-fill', 'fill-color', kind === 'district' ? districtFillColor() : paint.fill);
-    set(kind+'-border', 'line-color', paint.border);
+    setPaint(kind+'-fill', 'fill-color', kind === 'district' ? districtFillColor() : paint.fill);
+    setPaint(kind+'-border', 'line-color', paint.border);
     const fade = contextMode === 'transit' && contextOptions.base_district === false ? 0 : contextFade();
-    set(kind+'-fill', 'fill-opacity', Number(paint.opacity ?? (kind === 'district' ? .3 : .35)) * fade);
+    setPaint(kind+'-fill', 'fill-opacity', Number(paint.opacity ?? (kind === 'district' ? .3 : .35)) * fade);
     updateAreaSurfacePaint(kind);
   }
   if (changed('procedural_objects')) {
-    set('procedural-objects', 'fill-color', token('procedural_objects').fill);
-    set('procedural-objects', 'fill-outline-color', token('procedural_objects').border);
+    setPaint('procedural-objects', 'fill-color', token('procedural_objects').fill);
+    setPaint('procedural-objects', 'fill-outline-color', token('procedural_objects').border);
   }
 }
 
@@ -1356,26 +1431,26 @@ function applyArtworkTheme(theme: FullTheme, entering = false): boolean {
 
 function applyTheme(theme: FullTheme): void {
   currentTheme = theme; applyBaseColors();
-  const set = (id: string, prop: string, value: any) => { if (map.getLayer(id) && value !== undefined) map.setPaintProperty(id, prop, value); };
+  if (showsPoiTextOnly()) requestLayerSources?.('poi');
   const filter = (id: string, value: any) => { if (map.getLayer(id)) map.setFilter(id, value); };
   for (const layer of roadLayers) {
     filter(layer.id, roadFilter(layer));
-    if (layer.type === 'line') set(layer.id, 'line-width',
+    if (layer.type === 'line') setPaint(layer.id, 'line-width',
       roadLineWidth(layer.width));
   }
-  set('water-shore', 'line-width', token('water').width);
+  setPaint('water-shore', 'line-width', token('water').width);
   syncRailways();
-  set('district-border', 'line-width', Number(token('district').width ?? 1));
-  set('zone-border', 'line-width', Number(token('zone').width ?? 1));
+  setPaint('district-border', 'line-width', Number(token('district').width ?? 1));
+  setPaint('zone-border', 'line-width', Number(token('zone').width ?? 1));
   updateTrafficPaint();
-  set('transit', 'line-width', transportLineWidth(false));
+  setPaint('transit', 'line-width', transportLineWidth(false));
   for (const id of ['stations', 'tv-station']) {
-    set(id, 'circle-color', token('transit').stationFill ?? '#fff');
-    set(id, 'circle-stroke-color', token('transit').stationOutline ?? '#39424C');
+    setPaint(id, 'circle-color', token('transit').stationFill ?? '#fff');
+    setPaint(id, 'circle-stroke-color', token('transit').stationOutline ?? '#39424C');
   }
-  set('tv-line', 'line-width', transportLineWidth());
+  setPaint('tv-line', 'line-width', transportLineWidth());
   if (map.getLayer('pois')) map.setFilter('pois', poiFilter());
-  set('built-area', 'fill-opacity', token('built_area').opacity ?? 1);
+  setPaint('built-area', 'fill-opacity', token('built_area').opacity ?? 1);
   labelLayoutKey = '';
   const wm = token('watermark'); watermark.textContent = String(wm.text ?? 'CSLModernMap');
   watermark.style.opacity = String(wm.opacity ?? .4);
@@ -1437,6 +1512,7 @@ async function setLayerVisibility(layer: string, visible: boolean, userChange = 
   for (const item of markers.values()) if (item.group === layer) item.marker.getElement().style.display = visible ? '' : 'none';
   if (layer === 'watermark') watermark.style.display = visible ? '' : 'none';
   if (currentManifest) currentManifest.layers[layer] = visible;
+  if (layer === 'traffic' || layer === 'road') syncBridgeStyle();
   if (visible) requestLayerSources?.(layer);
   if (layer === 'traffic') {
     for (const checkbox of document.querySelectorAll<HTMLInputElement>('input[data-layer="traffic"]')) checkbox.checked = visible;
@@ -1452,6 +1528,7 @@ async function setLayerVisibility(layer: string, visible: boolean, userChange = 
   if (presentedRevision === currentRevision) updateQuickLayers();
 }
 function applyContextStyling(): void {
+  syncBridgeStyle();
   updateBaseTextLayers();
   const active = contextMode === 'transit';
   const overlay = showsTransportOverlay();
@@ -1462,52 +1539,47 @@ function applyContextStyling(): void {
   const transitLayerVisible = (key: string, fallback = true): boolean =>
     transitLayers[key] == null ? fallback : transitLayers[key] !== false;
   builtSurfaceLayer?.setFade(fade);
-  const set = (id: string, prop: string, value: any) => {
-    if (map.getLayer(id)) {
-      const geometry = groups.building.includes(id) || id.startsWith('railway-') || groups.road.includes(id);
-      const paint = replay && geometry && prop.endsWith('-opacity')
-        ? ['case', ['boolean', ['feature-state', 'growthHidden'], false], 0, value] : value;
-      map.setPaintProperty(id, prop, paint);
-    }
-  };
-  set('terrain', 'raster-opacity', Number(token('terrain').opacity ?? 1) * fade);
-  set('forest', 'circle-opacity', .58 * fade);
-  set('built-area', 'fill-opacity', Number(token('built_area').opacity ?? 1) * fade);
-  set('land-use', 'fill-opacity', Number(token('land_use').opacity ?? .35) * fade);
-  set('poi-area', 'fill-opacity', fade);
-  for (const id of ['water-fill', 'district-fill', 'zone-fill', 'buildings', 'procedural-objects']) {
+  setPaint('terrain', 'raster-opacity', Number(token('terrain').opacity ?? 1) * fade);
+  setPaint(SHADE, 'raster-opacity', Number(token('terrain').opacity ?? 1) * fade);
+  setPaint('forest', 'circle-opacity', .58 * fade);
+  setPaint('built-area', 'fill-opacity', Number(token('built_area').opacity ?? 1) * fade);
+  setPaint('land-use', 'fill-opacity', Number(token('land_use').opacity ?? .35) * fade);
+  setPaint('poi-area', 'fill-opacity', fade);
+  for (const id of ['water-fill', 'district-fill', 'zone-fill', 'procedural-objects']) {
     const opacity = (id === 'district-fill' ? Number(token('district').opacity ?? .3)
       : id === 'zone-fill' ? Number(token('zone').opacity ?? .35) : 1) * fade;
     const allowed = !active || (id === 'water-fill'
       ? contextOptions.base_water !== false
       : id === 'district-fill' || id === 'zone-fill'
         ? contextOptions.base_district !== false : true);
-    set(id, 'fill-opacity', id === 'water-fill' ? painterOrderedOpacity(allowed ? opacity : 0) : allowed ? opacity : 0);
+    setPaint(id, 'fill-opacity', id === 'water-fill' ? painterOrderedOpacity(allowed ? opacity : 0) : allowed ? opacity : 0);
   }
-  for (const s of railStrokes()) set(s.id, 'line-opacity', s.opacity * fade);
-  for (const id of ['water-shore', 'district-border', 'zone-border', 'buildings-outline', ...groups.traffic]) {
+  setGeometryOpacity('buildings', 'fill-opacity', fade);
+  setGeometryOpacity('buildings-outline', 'line-opacity', fade);
+  for (const s of railStrokes()) setGeometryOpacity(s.id, 'line-opacity', s.opacity * fade);
+  for (const id of ['water-shore', 'district-border', 'zone-border', ...groups.traffic]) {
     const allowed = !active || (id === 'water-shore'
       ? contextOptions.base_water !== false
       : id === 'district-border' || id === 'zone-border'
         ? contextOptions.base_district !== false
       : true);
-    set(id, 'line-opacity', allowed ? fade : 0);
+    setPaint(id, 'line-opacity', allowed ? fade : 0);
   }
-  for (const layer of roadLayers) set(layer.id, `${layer.type}-opacity`, roadOpacity());
+  for (const layer of roadLayers) setGeometryOpacity(layer.id, `${layer.type}-opacity`, roadOpacity());
   const ordinaryPoiMode = String(contextOptions.ordinary_pois ?? 'hidden');
-  set('pois', 'icon-opacity', active ? ordinaryPoiMode === 'visible' ? 1 : ordinaryPoiMode === 'dim' ? fade : 0 : 1);
-  set('transit-pois', 'icon-opacity', overlay ? 0 : 1);
-  set('transit', 'line-opacity', overlay ? 0 : 1);
+  setPaint('pois', 'icon-opacity', active ? ordinaryPoiMode === 'visible' ? 1 : ordinaryPoiMode === 'dim' ? fade : 0 : 1);
+  setPaint('transit-pois', 'icon-opacity', overlay ? 0 : 1);
+  setPaint('transit', 'line-opacity', overlay ? 0 : 1);
   // AFObject/CSLModernMap f9529fe.
   const networkColor = lineInspectionFocus ? '#e1e3e5' : ['get', 'color'];
-  set('transit', 'line-color', networkColor);
-  set('stations', 'circle-opacity', overlay ? 0 : 1);
-  set('tv-line', 'line-opacity', overlay ? 1 : 0);
-  set('tv-line', 'line-width', transportLineWidth());
-  set('tv-line', 'line-color', networkColor);
-  set('inspector-selection-line', 'line-opacity', lineInspectionFocus
+  setPaint('transit', 'line-color', networkColor);
+  setPaint('stations', 'circle-opacity', overlay ? 0 : 1);
+  setPaint('tv-line', 'line-opacity', overlay ? 1 : 0);
+  setPaint('tv-line', 'line-width', transportLineWidth());
+  setPaint('tv-line', 'line-color', networkColor);
+  setPaint('inspector-selection-line', 'line-opacity', lineInspectionFocus
     ? ['case', ['has', 'lineColor'], 0, .86] : .86);
-  set('tv-station', 'circle-opacity', overlay ? 1 : 0);
+  setPaint('tv-station', 'circle-opacity', overlay ? 1 : 0);
   updateStationSizes();
   for (const id of ['pois', 'transit-pois']) if (map.getLayer(id)) {
     const allowOverlap = token('poi').overlapAvoidance === false;
@@ -1524,27 +1596,23 @@ function applyContextStyling(): void {
   updateTransitNetworkFilters();
   updateTransitViewLayout();
   updatePoiSizes(); updatePoiFilters();
+  syncPoiLayerVisibility();
   if (overlay) {
     map.setLayoutProperty('transit', 'visibility', 'none');
     map.setLayoutProperty('stations', 'visibility', 'none');
-    map.setLayoutProperty('transit-pois', 'visibility', 'none');
     map.setLayoutProperty('tv-line', 'visibility',
       transitLayerVisible('lines') ? 'visible' : 'none');
     map.setLayoutProperty('tv-station', 'visibility',
       contextOptions.stations === false ? 'none' : 'visible');
     map.setLayoutProperty('tv-station-interchange', 'visibility',
       contextOptions.stations === false ? 'none' : 'visible');
-    map.setLayoutProperty('tv-poi', 'visibility',
-      contextOptions.facilities_enabled === false ? 'none' : 'visible');
   } else if (currentManifest) {
     const visible = currentManifest.layers.metro !== false;
     map.setLayoutProperty('transit', 'visibility', visible ? 'visible' : 'none');
     map.setLayoutProperty('stations', 'visibility', visible && contextOptions.stations !== false ? 'visible' : 'none');
-    map.setLayoutProperty('transit-pois', 'visibility', currentManifest.layers.poi === false ? 'none' : 'visible');
     map.setLayoutProperty('tv-line', 'visibility', 'none');
     map.setLayoutProperty('tv-station', 'visibility', 'none');
     map.setLayoutProperty('tv-station-interchange', 'visibility', 'none');
-    map.setLayoutProperty('tv-poi', 'visibility', 'none');
   }
   labelLayoutKey = '';
   scheduleLabels();
@@ -1580,6 +1648,15 @@ const selectableObjects: Record<string, { objectType: string; styleLayer: string
   'district-fill': {objectType: 'district', styleLayer: 'district', priority: 40},
   'water-fill': {objectType: 'water', styleLayer: 'water', priority: 30},
 };
+function bridgeAt(point: {x: number; y: number}) {
+  const id = terrain.bridges?.pick(point.x, point.y);
+  if (id === undefined) return;
+  const feature = roadFeatures.get(String(id));
+  if (!feature) return;
+  const layer = roadLayers.find(item => item.paint === 'fill' && item.role === feature.properties.geometryRole
+    && item.rank === (feature.properties.rank ?? 0));
+  if (layer) return {...feature, source: 'roads', layer: {id: layer.id}};
+}
 function navigationPlaceAt(point: {x: number; y: number}): Endpoint['place'] {
   const layers = ['pois', 'transit-pois', 'tv-poi', 'stations', 'tv-station', 'tv-station-interchange', ROUTE_STOP_LAYER,
     BUILDINGS_3D, 'buildings', 'poi-area', ...roadLayers.map(layer => layer.id)];
@@ -1596,7 +1673,7 @@ function navigationPlaceAt(point: {x: number; y: number}): Endpoint['place'] {
   const feature = features.find(f => f.properties?.buildingId != null && Number(f.properties.buildingId) > 0)
     ?? features.find(f => f.layer.id === 'buildings');
   if (!feature) {
-    const road = features.find(f => f.properties?.roadId != null);
+    const road = bridgeAt(point) ?? features.find(f => f.properties?.roadId != null);
     if (!road) return undefined;
     const roadIds = featureIds(road.properties.roadIds);
     return {name: String(road.properties.name || ''), geometry: road.geometry,
@@ -1635,6 +1712,10 @@ function featureAt(point: {x: number; y: number}): InspectableFeature | null | u
     (selectableObjects[b.layer.id]?.priority ?? 0)
     - (selectableObjects[a.layer.id]?.priority ?? 0)
     || Number(b.properties?.rank ?? 0)-Number(a.properties?.rank ?? 0))[0] ?? null;
+  if (!picked || selectableObjects[picked.layer.id].priority <= 75) {
+    const bridge = bridgeAt(point);
+    if (bridge) return bridge;
+  }
   if ((picked && picked.layer.id !== 'water-fill') || !areaKinds.some(kind => areaSurfaces[kind]?.visible)) return picked;
   const ring = [[left, top], [right, top], [right, bottom], [left, bottom], [left, top]]
     .map(([x, y]) => map.unproject([x, y]).toArray());
@@ -2220,8 +2301,11 @@ function layoutLabels(): void {
   if (!currentManifest || map.isMoving()) return;
   labelLayoutTime = performance.now();
   const overlay = showsTransportOverlay();
-  const ordinary = contextMode === 'transit' ? contextOptions.ordinary_pois !== 'hidden' && contextOptions.ordinary_pois != null : currentManifest.layers.poi !== false;
-  const renderedLayers = overlay
+  const textOnly = showsPoiTextOnly() && (!replay || replay.stage === 100 || replay.allowed.has('poi'));
+  const ordinary = contextMode === 'transit'
+    ? contextOptions.ordinary_pois !== 'hidden' && contextOptions.ordinary_pois != null
+    : textOnly || currentManifest.layers.poi !== false;
+  const renderedLayers = textOnly ? [] : overlay
     ? [contextOptions.facilities_enabled === false ? '' : 'tv-poi',
        ordinary ? 'pois' : '']
     : currentManifest.layers.poi === false ? [] : ['pois', 'transit-pois'];
@@ -2243,7 +2327,7 @@ function layoutLabels(): void {
     map.getCanvas().clientHeight, icons.map(f => [f.id, f.geometry, f.properties?.stationAnchor, f.layer.id]).sort((a, b) => String(a[0]).localeCompare(String(b[0]))), currentManifest.layers,
     map.getBearing(), map.getPitch(), contextMode, contextOptions, token('transit').label,
     token('transit').labelStyle, labelVisibility, token('baseText'),
-    poiNameVisibility, effectivePoiIcons()]);
+    poiNameVisibility, effectivePoiIcons(), textOnly]);
   if (key === labelLayoutKey) return;
   labelLayoutKey = key;
   const kept = new Set<string>();
@@ -2269,12 +2353,12 @@ function layoutLabels(): void {
       reserve([p.x-stationRadiusPx, p.y-stationRadiusPx, p.x+stationRadiusPx, p.y+stationRadiusPx]);
     }
   }
-  // 附属名称只跟随已显示图标；显式空图标保留纯文字。
+  // 图标模式下名称随碰撞后实际显示的图标。纯文字沿用相同的分类和密度阈值。
   const iconById = new Map(icons.map(f => [String(f.properties?.poiId ?? f.properties?.featureId ?? f.id), f]));
   const width = map.getCanvas().clientWidth, height = map.getCanvas().clientHeight;
   const sources = overlay
     ? [...transitPoiDisplayFeatures, ...(ordinary ? mapPoiDisplayFeatures.filter((f: any) => f.properties?.owner !== 'transit') : [])]
-    : currentManifest.layers.poi === false ? [] : mapPoiDisplayFeatures;
+    : ordinary ? mapPoiDisplayFeatures : [];
   const labelSeen = new Set<string>();
   const selectedRoutes = new Set(selectedTransitRouteIds());
   const iconGroups = effectivePoiIcons();
@@ -2295,9 +2379,10 @@ function layoutLabels(): void {
     labelSeen.add(id);
     const group = String(properties.visibilityGroup ?? properties.poiGroup ?? 'ordinary');
     if (iconGroups[group] === false) return false;
-    if (properties.iconStatus !== 'empty' && !iconById.has(id)) return false;
+    if (properties.iconStatus !== 'empty' && (textOnly
+      ? !properties.visibleZooms?.includes(Math.floor(map.getZoom())) : !iconById.has(id))) return false;
     if (map.getZoom() < Number(properties.minZoom ?? 0)) return false;
-    if (overlay && properties.owner === 'transit' && contextOptions.facilities_enabled === false) return false;
+    if (overlay && !textOnly && properties.owner === 'transit' && contextOptions.facilities_enabled === false) return false;
     const point = poiScreenPoint(f);
     if (point.x < 0 || point.y < 0 || point.x > width || point.y > height) return false;
     return Boolean(properties.drawName) && (overlay && group === 'transit'
@@ -2315,8 +2400,7 @@ function layoutLabels(): void {
   });
   for (const {f, group, field} of candidates) {
     const stationSymbol = f.properties?.symbolKind === 'station';
-    const contextVisible = stationSymbol || overlay || currentManifest.layers.poi !== false;
-    if (!contextVisible || f.geometry.type !== 'Point' || !f.properties?.[field]) continue;
+    if (f.geometry.type !== 'Point' || !f.properties?.[field]) continue;
     const p = poiScreenPoint(f);
     const labelType = stationSymbol ? 'stop' : resolvedLabelType(f, group);
     const transitStationName = overlay
@@ -2327,7 +2411,8 @@ function layoutLabels(): void {
     const font = `${fontSize}px ${labelFontFamily(labelType)}`;
     const text = String(f.properties[field]);
     const width = measuredLabelWidth(text, font)+10, height = fontSize+8;
-    const gap = (stationSymbol ? stationRadiusPx : poiSize(overlay && f.properties?.owner === 'transit', map.getZoom()) / 2) + 5;
+    const iconRadius = textOnly ? 0 : poiSize(overlay && f.properties?.owner === 'transit', map.getZoom()) / 2;
+    const gap = (stationSymbol ? stationRadiusPx : iconRadius) + 5;
     const offsets: [number, number][] = [
       [gap + width/2, 0], [-gap - width/2, 0],
       [0, -gap - height/2], [0, gap + height/2],
@@ -2431,7 +2516,7 @@ function embeddedImage(relativeUrl: string): string | undefined {
 }
 // 资源提供器：http（桌面实时预览）与 embedded（单文件导出）两种实现，
 // 均按同款相对 URL 规约取数，applyScene 的加载逻辑因此完全复用。
-type ResourceProvider = {
+export type ResourceProvider = {
   base: string;
   json(url: URL, trace?: PreviewPerformance, signal?: AbortSignal): Promise<any>;
   image(url: string, trace?: PreviewPerformance): Promise<ImageBitmap>;
@@ -2497,11 +2582,11 @@ function applySceneSource(manifest: SceneManifest, key: string, data: any): void
     return;
   }
   if (key === 'roads') {
-    navigationRoadProperties.clear();
+    roadFeatures.clear();
     for (const feature of data.features) {
       const properties = feature.properties, id = String(properties.roadId);
-      if (properties.geometryRole === 'road-surface' || !navigationRoadProperties.has(id))
-        navigationRoadProperties.set(id, properties);
+      if (properties.geometryRole === 'road-surface' || !roadFeatures.has(id))
+        roadFeatures.set(id, feature);
     }
   }
   const source = map.getSource(id) as maplibregl.GeoJSONSource | undefined;
@@ -2630,6 +2715,7 @@ async function loadScene(provider: ResourceProvider, requestedRevision: number,
     }
   }
   if (changed) addDomains();
+  syncTerrain();
   if (landUseChanged) addLandUseLayer();
   if (changed) preview3d.setBuildings([], manifest.sceneId);
   if (preserveArtwork) artworkView.restorePaint();
@@ -2657,7 +2743,8 @@ async function loadScene(provider: ResourceProvider, requestedRevision: number,
     }, 0);
   };
   const visible = Object.entries(sourceGroups)
-    .filter(([layer]) => manifest.layers[layer] ?? !['land_use', 'poi_area', 'transit'].includes(layer))
+    .filter(([layer]) => layer === 'poi' && showsPoiTextOnly()
+      || (manifest.layers[layer] ?? !['land_use', 'poi_area', 'transit'].includes(layer)))
     .flatMap(([, keys]) => keys);
   const geometry = hasMap ? ['roads', 'buildings'] :
     visible.filter(key => !['labels', 'pois', 'transitViewPois', 'traffic'].includes(key));
@@ -2778,19 +2865,31 @@ async function loadScene(provider: ResourceProvider, requestedRevision: number,
 function growthPainted(job: string, stage: number, event: string) {
   cancelGrowthPaint?.();
   const identity = {sceneId: currentSceneId, revision: currentRevision, job};
+  const layerGroups = {roads: ['road'], buildings: ['building', 'poi_area', 'land_use'], railway: ['railway']};
+  // A disabled layer can have no tiles to draw even though its source is still preparing.
+  const pending = () => growthGeometry.filter(key => {
+    const source = sourceIds[key];
+    const zoom = map.getZoom();
+    return layerGroups[key].some(group => groups[group].some(id => {
+      const layer = map.getLayer(id);
+      return layer?.source === source && !layer.isHidden(zoom);
+    })) && !map.isSourceLoaded(source);
+  });
   const cleanup = () => {
     window.clearTimeout(timeout);
     map.off('render', check);
     cancelGrowthPaint = undefined;
   };
   const check = () => {
-    if (growthGeometry.some(key => !map.isSourceLoaded(sourceIds[key]))) return;
+    if (pending().length) return;
     cleanup();
     postEvent(event, {...identity, stage});
   };
   const timeout = window.setTimeout(() => {
+    const unresolved = pending();
+    if (!unresolved.length) { check(); return; }
     cleanup();
-    postEvent('growthError', {...identity, message: 'Timed out waiting for city growth geometry'});
+    postEvent('growthError', {...identity, message: `Timed out waiting for city growth geometry: ${unresolved.join(', ')}`});
   }, 30_000);
   cancelGrowthPaint = cleanup;
   map.on('render', check);
@@ -2798,7 +2897,7 @@ function growthPainted(job: string, stage: number, event: string) {
 }
 
 function detachGrowth() {
-  cancelAnimationFrame(scheduledSeek);
+  window.clearTimeout(scheduledSeek);
   cancelGrowthPaint?.();
   const previous = replay;
   if (!previous) return;
@@ -2824,7 +2923,7 @@ async function installGrowth(job: string, assets: Record<string, string>, allowe
   if (!manifest || !provider) throw new Error('City preview is unavailable');
   const generation = ++replayGeneration;
   const current = () => generation === replayGeneration && currentManifest === manifest;
-  cancelAnimationFrame(scheduledSeek);
+  window.clearTimeout(scheduledSeek);
   if (replay?.job === job && replay.manifest === manifest) {
     seekGrowth(stage, 'growthReady'); return;
   }
@@ -2993,17 +3092,20 @@ async function dispatch(command: PreviewCommand): Promise<void> {
       break;
     case 'seekGrowth':
       if (replay?.job === command.job) {
-        cancelAnimationFrame(scheduledSeek);
+        window.clearTimeout(scheduledSeek);
         cancelGrowthPaint?.();
         const identity = {job: command.job, sceneId: currentSceneId, revision: currentRevision};
-        scheduledSeek = requestAnimationFrame(() => {
+        // AppKit can request a stage while the WKWebView is occluded by another window.
+        // Coalesce seeks without waiting for a display animation frame to begin the update.
+        scheduledSeek = window.setTimeout(() => {
           try { seekGrowth(command.stage!); }
           catch (error) { postEvent('growthError', {...identity, message: String(error)}); }
-        });
-      }
+        }, 0);
+      } else postEvent('growthError', {job: command.job, sceneId: currentSceneId,
+        revision: currentRevision, message: 'City growth is no longer prepared'});
       break;
     case 'closeGrowth':
-      cancelAnimationFrame(scheduledSeek);
+      window.clearTimeout(scheduledSeek);
       cancelGrowthPaint?.();
       ++replayGeneration;
       if (replay && replay.stage !== 100) seekGrowth(100, null);
@@ -3092,7 +3194,7 @@ async function dispatch(command: PreviewCommand): Promise<void> {
       updateQuickLayers();
       previewControls.setGuideAvailable(command.guideAvailable !== false); break;
     case 'showMapInteractionGuide': previewControls.showGuide(true); break;
-    case 'dispose': ++loadGeneration; artworkView.dispose(); releaseTraffic(); previewControls.dispose(); navigation.dispose(); cancelLabelLayout(); map.remove(); break;
+    case 'dispose': ++loadGeneration; artworkView.dispose(); releaseTraffic(); previewControls.dispose(); navigation.dispose(); terrain.clear(); cancelLabelLayout(); map.remove(); break;
   }
 } catch (error) { outcome = 'error'; reportError(error, {sceneId: command.sceneId,
     revision: command.revision, stage: command.type}, command.type === 'loadScene');

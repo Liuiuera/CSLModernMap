@@ -106,6 +106,7 @@ THEME_CHOICES = (
     ("gui.theme.choice.dark", "dark"),
     ("gui.theme.choice.vintage", "vintage"),
 )
+_BUILTIN_THEME_IDS = frozenset(stem for _, stem in THEME_CHOICES)
 
 # 旧配置可能保存任一语言的显示名，读取时不能依赖当前界面语言。
 _LEGACY_THEME_NAMES = {
@@ -948,8 +949,10 @@ class GuirBackend:
             # The old switch hid all map labels and POI icons. Preserve what was
             # visible while moving that state to the individual controls.
             self.layer_visibility["label"] = True
-            self.road_names = self.district_names = False
-            self._settings["values"]["map_symbol_visibility"] = {"poi_text": False, "poi": False}
+            values = self._settings["values"]
+            if "map_symbol_visibility" not in values:
+                self.road_names = self.district_names = False
+                values["map_symbol_visibility"] = {"poi_text": False, "poi": False}
         self.transit_types = [
             key for key in TYPE_REGISTRY
             if bool(self._setting("transit_normal_" + key, key in self.transit_types))
@@ -1218,7 +1221,7 @@ class GuirBackend:
         ui["poi_profile"] = {**copy.deepcopy(normalized), "target": render_target, "view": view}
         ui["poi_visibility_snapshot"] = copy.deepcopy(visibility)
         if map_symbols or target in {"normal", "normal_png"}:
-            self.apply_map_symbol_visibility(ui["poi_visibility_snapshot"])
+            ui["poi_text_only"] = self.apply_map_symbol_visibility(ui["poi_visibility_snapshot"])
         return normalized
 
     def map_symbol_visibility(self) -> dict[str, bool]:
@@ -1231,11 +1234,15 @@ class GuirBackend:
         self._settings["values"]["map_symbol_visibility"] = {**self.map_symbol_visibility(), **changes}
         self._schedule_settings_save()
 
-    def apply_map_symbol_visibility(self, visibility: dict) -> None:
+    def apply_map_symbol_visibility(self, visibility: dict) -> bool:
         switches = self.map_symbol_visibility()
-        for key, channel in (("poi_text", "names"), ("poi", "icons")):
-            if not switches[key]:
-                visibility[channel] = dict.fromkeys(visibility[channel], False)
+        text_only = switches["poi_text"] and not switches["poi"] and self.layer_visibility["label"]
+        if not switches["poi_text"]:
+            visibility["names"] = dict.fromkeys(visibility["names"], False)
+        if not switches["poi"] and not text_only:
+            visibility["icons"] = dict.fromkeys(visibility["icons"], False)
+        # In text-only mode the saved icon categories still decide which names are eligible.
+        return text_only
 
     @property
     def output_dir(self) -> str:
@@ -2181,7 +2188,8 @@ class GuirBackend:
                        stations=station.get("enabled", False))
         options["station_name_placement"] = ("station" if station.get("names", {}).get("enabled")
                                              else "icon" if self.transport_names else "hidden")
-        options["facilities_enabled"] = self.poi_visibility_snapshot()["icons"]["transit"]
+        visibility = self.poi_visibility_snapshot()
+        options["facilities_enabled"] = visibility["icons"]["transit"]
         options.update(copy.deepcopy(self._saved_map_transit_options()))
         options.update(types=list(self.transit_types), line_ids=copy.deepcopy(self._map_line_ids))
         if render:
@@ -2190,6 +2198,10 @@ class GuirBackend:
                 options["station_name_placement"] = "hidden"
             if not switches["poi"]:
                 options["facilities_enabled"] = False
+            if self.split_map_symbols:
+                options["facilities_enabled"] = options["facilities_enabled"] and visibility["icons"]["transit"]
+                if options["station_name_placement"] == "icon" and not visibility["names"]["transit"]:
+                    options["station_name_placement"] = "hidden"
         return options
 
     def set_map_transit_option(self, key, value):
@@ -2342,9 +2354,10 @@ class GuirBackend:
         if map_symbols is None:
             map_symbols = self._preview_map_transport
         if map_symbols:
-            self.apply_map_symbol_visibility(result["poiVisibility"])
-            if not self.map_symbol_visibility()["poi_text"]:
-                result["label"]["visibility"]["zone"] = False
+            text_only = self.apply_map_symbol_visibility(result["poiVisibility"])
+            if self.split_map_symbols:
+                result["poiVisibility"]["textOnly"] = text_only
+                result["label"]["visibility"]["zone"] = self.map_symbol_visibility()["poi_text"]
         if self.watermark_text.strip():
             result["watermark"]["text"] = self.watermark_text.strip()
         return result
@@ -3346,6 +3359,17 @@ class GuirBackend:
     def suggest_theme_name(self, value: str) -> str:
         return theme_library.unique_name(value, [item["name"] for item in self.theme_choices()])
 
+    def theme_preset_origin(self, identity: str) -> str | None:
+        """返回个人主题可用的内置预设来源，保留设置中的原始记录。"""
+        record = self.user_themes.get(identity, {})
+        for key in ('legacyBase', 'base'):
+            origin = record.get(key)
+            if isinstance(origin, str):
+                origin = canonical_theme_id(origin)
+                if origin in _BUILTIN_THEME_IDS:
+                    return origin
+        return None
+
     def theme_defaults(self, identity: str | None = None) -> dict:
         identity = identity or self.theme_stem
         record = self.user_themes.get(identity)
@@ -3417,8 +3441,10 @@ class GuirBackend:
                         "presetUpdateVersion", "presetUpdateFromVersion"):
                 if key in existing:
                     record[key] = existing[key]
-            if not (record.get('legacyBase') or existing.get('base')) and source is None:
-                record['resetDefaults'] = existing.get('resetDefaults') or self.theme_data(identity)
+            if source is None and self.theme_preset_origin(identity) is None:
+                reset_defaults = existing.get('resetDefaults')
+                record['resetDefaults'] = (copy.deepcopy(reset_defaults) if isinstance(reset_defaults, dict)
+                                           else self.theme_data(identity))
         elif base_id:
             release = release_manifest()
             record["legacyBase"] = base_id
@@ -3448,7 +3474,7 @@ class GuirBackend:
             raise ValueError(f"Unknown personal theme: {identity}")
         record = self.user_themes[identity]
         next_theme = record.get('legacyBase')
-        if next_theme not in {stem for _, stem in THEME_CHOICES}:
+        if not isinstance(next_theme, str) or next_theme not in _BUILTIN_THEME_IDS:
             next_theme = 'modern'
         previous = (self.user_themes, self.style_overrides, self._style_dirty, self.theme_stem, self._theme_file_imports)
         self.user_themes = {key: value for key, value in self._saved_theme_records().items() if key != identity}
@@ -3634,12 +3660,10 @@ class GuirBackend:
         identity = identity or self.theme_stem
         record = self.user_themes.get(identity)
         if record:
-            if 'resetDefaults' in record:
-                return copy.deepcopy(record['resetDefaults'])
-            source = record.get('legacyBase')
-            if source in (stem for _, stem in THEME_CHOICES):
-                return self.theme_defaults(source)
-            identity = record.get('base') or identity
+            reset_defaults = record.get('resetDefaults')
+            if isinstance(reset_defaults, dict):
+                return copy.deepcopy(reset_defaults)
+            identity = self.theme_preset_origin(identity) or identity
         return self.theme_defaults(identity)
 
     def theme_default_field_value(self, field_key: str, default=None, *, style_data=None):
