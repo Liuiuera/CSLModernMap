@@ -195,13 +195,13 @@ def test_native_stops_without_road_anchors_roundtrip_and_generate_pois(omit):
     from PIL import Image, ImageDraw, ImageChops
     from csmodernmap.layers.base import RenderContext
     from csmodernmap.layers.transport_layer import TransportLayer
-    from csmodernmap.style import Style
+    from style_fixtures import complete_style
 
     images = []
     for source in (MapDocumentView(native_document()), view):
         image = Image.new("RGBA", (240, 120), "white")
         ctx = RenderContext(image, ImageDraw.Draw(image), lambda x, z: (20 + x / 10, 60 + z / 10),
-            Style({"transports": {"enabled": ["Metro"], "abstract": False,
+            complete_style({"transports": {"enabled": ["Metro"], "abstract": False,
                                   "label": {"enabled": False}, "station": {"enabled": True}}}))
         TransportLayer().render(ctx, source)
         images.append(image.convert("RGB"))

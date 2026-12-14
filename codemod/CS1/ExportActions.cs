@@ -3,8 +3,6 @@ using System.Diagnostics;
 using System.IO;
 using System.Reflection;
 using System.Runtime.CompilerServices;
-using System.Threading;
-using ColossalFramework.Threading;
 using ColossalFramework;
 using ColossalFramework.Plugins;
 using ColossalFramework.UI;
@@ -19,10 +17,6 @@ namespace CSLModernMap.UI
 {
     internal static class ExportActions
     {
-        // The released 6.7.3f1 viewer reported a text-encoding error on the ZIP format.
-        // The 6.7.4 viewer reads cmm1.1 archives, including maps without satellite data.
-        private static readonly Version Cmm11MinimumRendererVersion = new Version(6, 7, 4, 0);
-
         private static void LogExportFailure(Exception error)
         {
             Assembly mod = typeof(ExportActions).Assembly;
@@ -56,13 +50,8 @@ namespace CSLModernMap.UI
         // 后台线程只写状态，游戏 UI 在主线程读取。
         private static readonly object ProgressLock = new object();
         private static int _progressPercent;
-        private static string _progressStageKey;
-        private static bool _progressVisible;
+        private static string _pendingProgressStage;
         private static string _rendererStatusMessage;
-        private static string _rendererRetryMapPath;
-        private static string _openingViewerPath;
-        private static int _viewerRequest;
-        private static float _hideProgressAt = -1f;
 
         /// <summary>注册当前面板的按钮与状态标签（面板每次创建时调用）。</summary>
         public static void Register(UIButton exportButton, UIButton rendererButton,
@@ -76,14 +65,13 @@ namespace CSLModernMap.UI
             _openRendererButton = openRendererButton;
             _installRendererButton = installRendererButton;
             _lastExportLabel = lastExportLabel; _countsLabel = countsLabel; _rendererStatusLabel = rendererStatusLabel;
-            RefreshRendererStatus();
+            RefreshRendererStatus(out _);
             _progressBar = progressBar;
             _progressLabel = progressLabel;
             _statusLabel = statusLabel;
             SetButtonsEnabled(!_isExporting);
             if (_statusMessage == null) SetStatusNeutral(Translations.Translate("EXPORT_IDLE"));
             else RefreshStatusUI();
-            RefreshProgressUI();
         }
 
         /// <summary>由常驻任务组件在游戏主线程刷新 UI。</summary>
@@ -91,64 +79,16 @@ namespace CSLModernMap.UI
         {
             int percent;
             string stageKey;
-            bool visible;
             lock (ProgressLock)
             {
+                stageKey = _pendingProgressStage;
+                if (stageKey == null) return;
                 percent = _progressPercent;
-                stageKey = _progressStageKey;
-                visible = _progressVisible;
+                _pendingProgressStage = null;
             }
-
-            try
-            {
-                if (!object.ReferenceEquals(_progressBar, null))
-                {
-                    _progressBar.value = percent;
-                    _progressBar.isVisible = visible;
-                }
-                if (!object.ReferenceEquals(_progressLabel, null))
-                {
-                    _progressLabel.isVisible = visible;
-                    _progressLabel.text = visible && !string.IsNullOrEmpty(stageKey)
-                        ? Translations.Translate(stageKey) + " " + percent + "%"
-                        : string.Empty;
-                }
-            }
-            catch
-            {
-            }
-
-            if (_hideProgressAt >= 0f && Time.realtimeSinceStartup >= _hideProgressAt)
-            {
-                lock (ProgressLock)
-                {
-                    _progressVisible = false;
-                }
-                _hideProgressAt = -1f;
-                try
-                {
-                    if (!object.ReferenceEquals(_progressBar, null))
-                    {
-                        _progressBar.isVisible = false;
-                    }
-                    if (!object.ReferenceEquals(_progressLabel, null))
-                    {
-                        _progressLabel.isVisible = false;
-                    }
-                }
-                catch
-                {
-                }
-            }
-        }
-
-        internal static void ShowExportProgressHint(string stageKey)
-        {
-            lock (ProgressLock)
-            {
-                if (!_progressVisible) return;
-                _progressStageKey = stageKey;
-            }
+            if (_progressBar != null) _progressBar.value = percent;
+            if (_progressLabel != null)
+                _progressLabel.text = Translations.Translate(stageKey) + " " + percent + "%";
         }
 
         public static bool SafeTmpeAvailable()
@@ -169,45 +109,14 @@ namespace CSLModernMap.UI
         [MethodImpl(MethodImplOptions.NoInlining)]
         private static bool ReadTmpeAvailability() => TMPEBridge.IsAvailable;
 
-        /// <summary>打开输出目录（失败静默，不影响游戏）。</summary>
-        public static void OpenOutputDir()
-        {
-            try
-            {
-                string dir = CSLModernMapConfig.LoadOrDefault().GetOutputDirPath();
-                if (!Directory.Exists(dir))
-                {
-                    Directory.CreateDirectory(dir);
-                }
-                ProcessStartInfo psi;
-                if (Application.platform == RuntimePlatform.OSXPlayer)
-                {
-                    psi = new ProcessStartInfo("/usr/bin/open", QuoteArgument(dir));
-                    psi.UseShellExecute = false;
-                }
-                else
-                {
-                    psi = new ProcessStartInfo("explorer.exe", QuoteArgument(dir));
-                    psi.UseShellExecute = false;
-                }
-                Process.Start(psi);
-            }
-            catch
-            {
-                // 打开资源管理器失败不影响游戏运行
-            }
-        }
-
-        public static void InstallRenderer() => InstallRenderer("");
-
-        private static void InstallRenderer(string saved)
+        public static void InstallRenderer()
         {
             try
             {
                 StartViewerInstaller();
-                SetStatusNeutral(saved + Translations.Translate("VIEWER_INSTALL_HINT"));
+                SetStatusNeutral(Translations.Translate("VIEWER_INSTALL_HINT"));
             }
-            catch (Exception error) { SetStatus(saved + error.Message, true); }
+            catch (Exception error) { SetStatus(error.Message, true); }
         }
 
         private static void StartViewerInstaller()
@@ -222,16 +131,21 @@ namespace CSLModernMap.UI
 
         public static void OpenRenderer()
         {
-            if (!_isExporting)
-                OpenViewer(_rendererRetryMapPath, _rendererRetryMapPath == null ? null : MinimumRendererVersion(_lastExport));
+            if (_isExporting) return;
+            if (IsMacClient) OpenMacViewer(null, null);
+            else OpenWindowsViewer(null);
         }
 
-        public static void OpenMacApplications() { OpenFolder("/Applications"); }
+        public static void OpenMacApplications()
+        {
+            try
+            {
+                using (Process.Start(new ProcessStartInfo("/usr/bin/open", "/Applications") { UseShellExecute = false })) { }
+            }
+            catch (Exception ex) { SetStatus(ex.Message, true); }
+        }
 
-        public static void CopyOutputDir()
-        { GUIUtility.systemCopyBuffer = CSLModernMapConfig.LoadOrDefault().GetOutputDirPath(); SetStatus(Translations.Translate("OUTPUT_COPIED"), false); }
-
-        private static void OpenFolder(string directory)
+        internal static void OpenFolder(string directory)
         {
             try
             {
@@ -265,38 +179,25 @@ namespace CSLModernMap.UI
             if (!CanStartExport()) return;
             var city = Singleton<SimulationManager>.instance.m_metaData;
             bool SameCity() => CanStartExport() && ReferenceEquals(city, Singleton<SimulationManager>.instance.m_metaData);
+            string macAppPath = null;
 
             void ContinueExport(PackageStatus? status, string installError = null)
             {
                 if (!SameCity()) return;
                 string warning = null;
-                if (openViewer && (!status.HasValue || status == PackageStatus.Missing))
+                bool launchAfterExport = status == PackageStatus.Ready;
+                if (openViewer && !launchAfterExport)
                 {
-                    warning = Translations.Translate("VIEWER_EXPORT_WARNING");
+                    warning = Translations.Translate(status == PackageStatus.Update ? "VIEWER_UPDATE_WARNING" : "VIEWER_EXPORT_WARNING");
                     if (!status.HasValue) warning += "\n" + _rendererStatusMessage;
                     if (installError != null) warning += "\n" + installError;
                 }
 
                 if (!CSLModernMapConfig.LoadOrDefault().SatelliteEnabled)
-                    StartExport(openViewer, false, warning);
+                    StartExport(launchAfterExport, false, warning, macAppPath);
                 else if (!ShowChoice("SATELLITE_SAVE_TITLE", "SATELLITE_SAVE_MESSAGE", "SATELLITE_SAVE_CONTINUE",
-                    () => { if (SameCity()) StartExport(openViewer, true, warning); }, "SATELLITE_SAVE_BACK", null))
+                    () => { if (SameCity()) StartExport(launchAfterExport, true, warning, macAppPath); }, "SATELLITE_SAVE_BACK", null))
                     SetStatus(Translations.Translate("SATELLITE_SAVE_MESSAGE"), true);
-            }
-
-            void Recheck()
-            {
-                if (SameCity()) ContinueExport(RefreshRendererStatus());
-            }
-
-            void InstallFirst()
-            {
-                if (!SameCity()) return;
-                try { StartViewerInstaller(); }
-                catch (Exception error) { ContinueExport(RefreshRendererStatus(), error.Message); return; }
-
-                if (!ShowChoice("VIEWER_INSTALL_UPDATE", "VIEWER_INSTALL_DONE", "YES", Recheck, "NO", Recheck))
-                    Recheck();
             }
 
             if (!openViewer)
@@ -305,12 +206,38 @@ namespace CSLModernMap.UI
                 return;
             }
 
-            PackageStatus? installed = RefreshRendererStatus();
-            if (installed.HasValue && installed != PackageStatus.Missing)
+            PackageStatus? installed = RefreshRendererStatus(out macAppPath);
+            if (installed == PackageStatus.Ready || (!IsMacClient && installed == PackageStatus.Update))
+            {
                 ContinueExport(installed);
-            else if (!ShowChoice("VIEWER_INSTALL_UPDATE", "VIEWER_INSTALL_PROMPT", "VIEWER_INSTALL_UPDATE",
-                InstallFirst, "SATELLITE_SAVE_CONTINUE", Recheck))
-                Recheck();
+                return;
+            }
+
+            void InstallFirst()
+            {
+                if (!SameCity()) return;
+                try { StartViewerInstaller(); }
+                catch (Exception error)
+                {
+                    SetStatus(error.Message, true);
+                    ContinueExport(installed, error.Message);
+                    return;
+                }
+
+                NotificationBase.ShowNotification<ListNotification>(dialog =>
+                {
+                    dialog.Title = Translations.Translate("VIEWER_INSTALL_UPDATE");
+                    dialog.AddParas(Translations.Translate("VIEWER_INSTALL_HINT"));
+                    dialog.CloseButton.text = Translations.Translate("VIEWER_INSTALL_CONTINUE");
+                    dialog.CloseButton.eventClick += (component, click) => ContinueExport(RefreshRendererStatus(out macAppPath));
+                });
+            }
+
+            string prompt = installed == PackageStatus.Update ? "VIEWER_UPDATE_PROMPT" :
+                IsMacClient ? "VIEWER_INSTALL_PROMPT" : "VIEWER_WINDOWS_INSTALL_PROMPT";
+            if (!ShowChoice("VIEWER_INSTALL_UPDATE", prompt, "VIEWER_INSTALL_UPDATE",
+                InstallFirst, "EXPORT_MAP", () => ContinueExport(installed)))
+                ContinueExport(installed);
         }
 
         private static bool ShowChoice(string title, string message, string yes, Action onYes, string no, Action onNo)
@@ -349,12 +276,12 @@ namespace CSLModernMap.UI
             }
         }
 
-        private static void StartExport(bool openViewer, bool withSatellite, string viewerWarning)
+        private static void StartExport(bool openViewer, bool withSatellite, string viewerWarning, string macAppPath)
         {
-            ++_viewerRequest;
-            _openingViewerPath = null;
-            _isExporting = true; SetButtonsEnabled(false); _hideProgressAt = -1f;
-            lock (ProgressLock) { _progressPercent = 0; _progressVisible = true; _progressStageKey = "EXPORT_PROGRESS_WAITING"; }
+            if (_isExporting) return;
+            _isExporting = true; SetButtonsEnabled(false);
+            lock (ProgressLock) { _progressPercent = 0; _pendingProgressStage = "EXPORT_PROGRESS_WAITING"; }
+            RefreshProgressUI();
             SetStatusNeutral(Translations.Translate("EXPORTING"));
             try
             {
@@ -367,16 +294,12 @@ namespace CSLModernMap.UI
                         LogExportFailure(error);
                         _isExporting = false; SetButtonsEnabled(true);
                         SetStatusNeutral(Translations.Translate("EXPORT_FAILED") + error.Message);
-                        _hideProgressAt = Time.realtimeSinceStartup + 2f;
                         return;
                     }
                     RegisterExportDirectory(Path.GetDirectoryName(summary.Path));
                     _lastExport = summary; RefreshSummaryUI();
-                    _rendererRetryMapPath = openViewer ? summary.Path : null;
                     _isExporting = false;
                     SetButtonsEnabled(true);
-                    _hideProgressAt = Time.realtimeSinceStartup + 2f;
-                    RefreshProgressUI();
 
                     string message = Translations.Translate("EXPORT_SUCCESS_STATUS");
                     if (viewerWarning != null) message += "\n" + viewerWarning;
@@ -384,7 +307,10 @@ namespace CSLModernMap.UI
                     if (viewerWarning == null) SetStatus(message, false);
                     else SetStatusNeutral(message);
                     if (openViewer && viewerWarning == null)
-                        OpenViewer(summary.Path, MinimumRendererVersion(summary));
+                    {
+                        if (macAppPath != null) OpenMacViewer(macAppPath, summary.Path);
+                        else OpenWindowsViewer(summary.Path);
+                    }
                 };
                 if (withSatellite)
                     SatelliteExport.Begin(exporter.TargetDirectory, onCompleted, ReportExportProgress);
@@ -392,7 +318,7 @@ namespace CSLModernMap.UI
             }
             catch (Exception ex)
             {
-                _isExporting = false; SetButtonsEnabled(true); _progressVisible = false;
+                _isExporting = false; SetButtonsEnabled(true);
                 LogExportFailure(ex);
                 SetStatusNeutral(Translations.Translate("EXPORT_FAILED") + ex.Message);
             }
@@ -416,18 +342,20 @@ namespace CSLModernMap.UI
             }
         }
 
-        private static PackageStatus? RefreshRendererStatus()
+        private static PackageStatus? RefreshRendererStatus(out string macAppPath)
         {
+            macAppPath = null;
             PackageStatus? status = null;
             try
             {
                 if (IsMacClient)
                 {
                     var app = MacRenderer.Find(CSLModernMapConfig.LoadOrDefault().GetOutputDirPath());
+                    macAppPath = app?.PathName;
                     status = app == null ? PackageStatus.Missing :
-                        app.NeedsUpdate(CSLModernMap.MOD_VERSION) ? PackageStatus.Update : PackageStatus.Ready;
+                        app.NeedsUpdate(WindowsRenderer.Cmm12MinimumVersion) ? PackageStatus.Update : PackageStatus.Ready;
                 }
-                else status = new WindowsRenderer(GetModDirPath()).Status();
+                else status = new WindowsRenderer(GetModDirPath()).Status(WindowsRenderer.Cmm12MinimumVersion);
 
                 _rendererStatusMessage = Translations.Translate(status == PackageStatus.Ready ? "RENDERER_INSTALLED"
                     : status == PackageStatus.Update ? "RENDERER_UPDATE_AVAILABLE" : "RENDERER_NOT_INSTALLED");
@@ -437,87 +365,49 @@ namespace CSLModernMap.UI
             return status;
         }
 
-        private static Version MinimumRendererVersion(ExportSummary summary)
+        private static void OpenWindowsViewer(string mapPath)
         {
-            if (Application.platform != RuntimePlatform.WindowsPlayer) return null;
-            switch (summary.SchemaVersion)
-            {
-                case "cmm1.1": return Cmm11MinimumRendererVersion;
-                case "cmm1.2": return WindowsRenderer.Cmm12MinimumVersion;
-                default: return null;
-            }
-        }
-
-        private static void OpenViewer(string mapPath, Version minimumVersion)
-        {
-            string key = mapPath ?? string.Empty;
-            if (_openingViewerPath == key) return;
-            int request = ++_viewerRequest;
             string saved = mapPath == null ? "" : Translations.Translate("EXPORT_SUCCESS_STATUS") + "\n" + mapPath + "\n";
             try
             {
-                bool mac = IsMacClient;
-                string directory = mac ? CSLModernMapConfig.LoadOrDefault().GetOutputDirPath() : GetModDirPath();
-                var dispatcher = ThreadHelper.dispatcher;
-                _openingViewerPath = key;
-                SetStatusNeutral(saved + Translations.Translate("VIEWER_OPENING") + ExportWarningText());
-                ThreadPool.QueueUserWorkItem(delegate
-                {
-                    bool opened = false;
-                    bool needsFormatUpdate = false;
-                    Exception failure = null;
-                    try
-                    {
-                        opened = mac ? OpenMacViewer(directory, mapPath)
-                            : new WindowsRenderer(directory).Open(mapPath, minimumVersion, out needsFormatUpdate);
-                    }
-                    catch (Exception error) { failure = error; }
-
-                    dispatcher.Dispatch(delegate
-                    {
-                        if (request != _viewerRequest) return;
-                        _openingViewerPath = null;
-                        if (failure != null)
-                        {
-                            AlgernonCommons.Logging.Error("[renderer]", failure.ToString());
-                            SetStatus(saved + Translations.Translate("VIEWER_OPEN_FAILED") + "\n" + failure.Message + ExportWarningText(), true);
-                        }
-                        else if (needsFormatUpdate)
-                        {
-                            string warning = Translations.Translate("VIEWER_FORMAT_UPDATE_REQUIRED");
-                            SetStatusNeutral(warning + "\n" + mapPath + ExportWarningText());
-                            ShowChoice("VIEWER_INSTALL_UPDATE", "VIEWER_FORMAT_UPDATE_REQUIRED", "VIEWER_INSTALL_UPDATE",
-                                () => InstallRenderer(warning + "\n" + mapPath + "\n"), "VIEWER_UPDATE_LATER", null);
-                        }
-                        else if (!opened)
-                            SetStatusNeutral(saved + Translations.Translate(mapPath == null ? "RENDERER_NOT_INSTALLED" : "VIEWER_EXPORT_WARNING") + ExportWarningText());
-                        else
-                        {
-                            _rendererRetryMapPath = null;
-                            SetStatus(saved + Translations.Translate("RENDERER_OPENED") + ExportWarningText(), false);
-                        }
-                        RefreshRendererStatus();
-                    });
-                });
+                new WindowsRenderer(GetModDirPath()).Launch(mapPath);
+                SetStatus(saved + Translations.Translate("VIEWER_OPEN_REQUESTED") + ExportWarningText(), false);
             }
             catch (Exception error)
             {
-                _openingViewerPath = null;
+                AlgernonCommons.Logging.Error("[renderer]", error.ToString());
                 SetStatus(saved + Translations.Translate("VIEWER_OPEN_FAILED") + "\n" + error.Message + ExportWarningText(), true);
             }
         }
 
-        private static bool OpenMacViewer(string directory, string mapPath)
+        private static void OpenMacViewer(string appPath, string mapPath)
         {
-            var app = MacRenderer.Find(directory);
-            if (app == null) return false;
-            string arguments = "-n " + QuoteArgument(app.PathName);
-            if (mapPath != null) arguments += " --args gui " + QuoteArgument(mapPath);
-            using (Process.Start(new ProcessStartInfo("/usr/bin/open", arguments) { UseShellExecute = false })) { }
-            return true;
+            string saved = mapPath == null ? "" : Translations.Translate("EXPORT_SUCCESS_STATUS") + "\n" + mapPath + "\n";
+            try
+            {
+                if (mapPath == null)
+                    appPath = MacRenderer.Find(CSLModernMapConfig.LoadOrDefault().GetOutputDirPath())?.PathName;
+                if (appPath == null)
+                {
+                    SetStatusNeutral(Translations.Translate("RENDERER_NOT_INSTALLED"));
+                    return;
+                }
+                string arguments = "-n " + QuoteArgument(appPath);
+                if (mapPath != null) arguments += " --args gui " + QuoteArgument(mapPath);
+                using (Process open = Process.Start(new ProcessStartInfo("/usr/bin/open", arguments) { UseShellExecute = false }))
+                {
+                    open.WaitForExit();
+                    if (open.ExitCode != 0) throw new InvalidOperationException("/usr/bin/open (" + open.ExitCode + ")");
+                }
+                SetStatus(saved + Translations.Translate("RENDERER_OPENED") + ExportWarningText(), false);
+            }
+            catch (Exception error)
+            {
+                SetStatus(saved + Translations.Translate("VIEWER_OPEN_FAILED") + "\n" + error.Message + ExportWarningText(), true);
+            }
         }
 
-        private static void ReportExportProgress(int percent, string stageKey)
+        internal static void ReportExportProgress(int percent, string stageKey)
         {
             lock (ProgressLock)
             {
@@ -525,8 +415,7 @@ namespace CSLModernMap.UI
                 {
                     _progressPercent = Math.Min(100, percent);
                 }
-                _progressStageKey = stageKey;
-                _progressVisible = true;
+                _pendingProgressStage = stageKey;
             }
         }
 
@@ -534,18 +423,13 @@ namespace CSLModernMap.UI
 
         private static string MaterializeMacGuide(string outputDir)
         {
+            Directory.CreateDirectory(outputDir);
             string target = Path.Combine(outputDir, "mac-guide.html");
             using (Stream stream = Assembly.GetExecutingAssembly().GetManifestResourceStream(MAC_GUIDE_RESOURCE))
+            using (StreamReader reader = new StreamReader(stream))
             {
-                if (stream == null)
-                {
-                    throw new InvalidOperationException("缺少内嵌安装指南资源：" + MAC_GUIDE_RESOURCE);
-                }
-                using (StreamReader reader = new StreamReader(stream))
-                {
-                    string html = reader.ReadToEnd().Replace("{{LANG}}", GuideLanguageCode());
-                    File.WriteAllText(target, html);
-                }
+                string html = reader.ReadToEnd().Replace("{{LANG}}", GuideLanguageCode());
+                File.WriteAllText(target, html);
             }
             return target;
         }

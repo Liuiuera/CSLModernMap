@@ -1,4 +1,5 @@
 using CSLModernMap.Systems;
+using CSLModernMapWinUI;
 
 namespace CSLModernMap;
 
@@ -14,6 +15,7 @@ internal static class Program
         var root = Directory.CreateTempSubdirectory("cmm-export-folder-");
         try
         {
+            CheckRecentExports(root.FullName);
             var first = Path.Combine(root.FullName, "自选 地图");
             Mod.Settings.ExportDirectory = first;
             Check(ExportPaths.EnsureExportDirectory() == first, "Selected folder was not used directly");
@@ -44,6 +46,29 @@ internal static class Program
             catch (ArgumentException) { }
         }
         finally { root.Delete(true); }
+    }
+
+    private static void CheckRecentExports(string root)
+    {
+        var maps = Directory.CreateDirectory(Path.Combine(root, "maps")).FullName;
+        GameExportDirectories.Register(root, ExportGame.CS2, maps);
+        var valid = Path.Combine(maps, "city.cmm");
+        var invalid = Path.Combine(maps, "invalid.cmm");
+        File.WriteAllText(invalid, """{"schema_version":"cmm1.2","metadata":{"origin":null}}""");
+        var padding = new string('x', 20_000);
+        var origin = new { game = "cs2" };
+        foreach (var metadata in new object[] { new { origin, padding }, new { padding, origin } })
+        {
+            var map = new { schema_version = "cmm1.2", metadata };
+            File.WriteAllText(valid, System.Text.Json.JsonSerializer.Serialize(map));
+            File.SetLastWriteTimeUtc(valid, DateTime.UtcNow.AddMinutes(-1));
+            var logs = new List<string>();
+            var recent = RecentCmmExport.FindLatest(root, logs.Add);
+            Check(logs.Count == 1 && recent?.MapFile.FullName == valid && recent.Version == "CMM 1.2",
+                "Invalid export hid a valid map with large metadata");
+        }
+        File.Delete(valid);
+        Check(RecentCmmExport.FindLatest(root, _ => { }) == null, "Selected an invalid export");
     }
 
     private static void Check(bool condition, string message)

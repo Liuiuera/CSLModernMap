@@ -7,7 +7,8 @@ import math
 from typing import Any
 
 from .system_info import automatic_antialias
-from .export_region import OUTPUT_ROTATIONS, output_rotation
+from .export_region import OUTPUT_ROTATIONS
+from .pixel_sizes import number
 
 
 OUTPUT_PROFILE_SETTING_KEY = "output_profiles"
@@ -16,25 +17,19 @@ OUTPUT_PROFILE_TARGETS = ("normal_png", "transit_png")
 OUTPUT_SIZE_MIN = 512
 OUTPUT_SIZE_MAX = 32768
 HTML_QUALITY_PRESETS = ("smooth", "standard", "fine")
-_MISSING = object()
 
 
 class OutputProfileValidationError(ValueError):
     """表示某个 PNG 输出配置中的无效显式修改。"""
 
 
-def update_output_profile(current, changes, target):
-    """画布和元素倍率作为同一次设置变更接受。"""
-    merged = {**current, **changes}
-    if 'size' in changes and 'elementScale' not in changes:
-        checked = validate_output_profile(merged, target)
-        merged['elementScale'] = current['elementScale'] * checked['size'] / current['size']
-    return validate_output_profile(merged, target)
+class OutputSizeError(OutputProfileValidationError):
+    """像素边长超出输出支持范围。"""
 
 
 def default_output_profile(target: str) -> dict[str, Any]:
     if target not in OUTPUT_PROFILE_TARGETS:
-        raise ValueError(f"unknown output profile target: {target!r}")
+        raise OutputProfileValidationError(f"unknown output profile target: {target!r}")
     return {"size": 4096, "elementScale": 1.0, "rotation": 0, "aa": automatic_antialias(), "htmlQuality": "standard"}
 
 
@@ -82,24 +77,56 @@ def _legacy_size(value: Any) -> int:
     return parsed
 
 
+def _read_profile(raw, target, *, strict, current=None):
+    """载入旧值时修复尺寸、方向和画质，显式编辑时报告对应字段的错误。"""
+    result = current.copy() if current is not None else default_output_profile(target)
+    if not isinstance(raw, Mapping):
+        if strict:
+            raise OutputProfileValidationError("output profile must be an object")
+        return result
+
+    if "size" in raw:
+        size = _number(raw["size"], integer=True)
+        if size is not None and OUTPUT_SIZE_MIN <= size <= OUTPUT_SIZE_MAX:
+            if "elementScale" not in raw:
+                result["elementScale"] = result["elementScale"] * size / result["size"]
+            result["size"] = size
+        elif strict:
+            raise OutputSizeError(
+                f"输出像素边长必须为 {OUTPUT_SIZE_MIN}–{OUTPUT_SIZE_MAX} 的整数")
+    if "elementScale" in raw:
+        try:
+            result["elementScale"] = number(raw["elementScale"], "elementScale", positive=True)
+        except ValueError as exc:
+            raise OutputProfileValidationError("元素倍率必须是有限正数") from exc
+    if "rotation" in raw:
+        rotation = _number(raw["rotation"], integer=True)
+        if rotation is not None and rotation % 360 in OUTPUT_ROTATIONS:
+            result["rotation"] = rotation % 360
+        elif strict:
+            raise OutputProfileValidationError("旋转角度必须为 0、90、180 或 270 度")
+    if "htmlQuality" in raw:
+        quality = raw["htmlQuality"]
+        if strict:
+            result["htmlQuality"] = validate_html_quality(quality)
+        elif quality in HTML_QUALITY_PRESETS:
+            result["htmlQuality"] = quality
+    return result
+
+
+def update_output_profile(current, changes, target):
+    """只改画布尺寸时同比调整元素倍率，显式指定的倍率优先。"""
+    return _read_profile(changes, target, strict=True, current=current)
+
+
+def validate_output_profile(profile: Mapping[str, Any],
+                            target: str) -> dict[str, Any]:
+    return _read_profile(profile, target, strict=True)
+
+
 def normalize_output_profile(raw: Mapping[str, Any] | None,
                              target: str) -> dict[str, Any]:
-    """返回完整目标配置，并修复保存数据中的无效值。"""
-    result = default_output_profile(target)
-    if not isinstance(raw, Mapping):
-        return result
-    size = _number(raw.get("size", _MISSING), integer=True)
-    if size is not None and OUTPUT_SIZE_MIN <= size <= OUTPUT_SIZE_MAX:
-        result["size"] = size
-    from .pixel_sizes import number
-    result['elementScale'] = number(raw.get('elementScale', result['size'] / 4096),
-                                   'elementScale', positive=True)
-    rotation = _number(raw.get("rotation", _MISSING), integer=True)
-    if rotation is not None and rotation % 360 in OUTPUT_ROTATIONS:
-        result["rotation"] = output_rotation(rotation)
-    if raw.get("htmlQuality") in HTML_QUALITY_PRESETS:
-        result["htmlQuality"] = raw["htmlQuality"]
-    return result
+    return _read_profile(raw, target, strict=False)
 
 
 def normalize_output_profiles(settings_values: Mapping[str, Any] | None) -> dict[str, Any]:
@@ -134,28 +161,3 @@ def normalize_output_profiles(settings_values: Mapping[str, Any] | None) -> dict
         normalized[target] = normalize_output_profile(seeded, target)
     values[OUTPUT_PROFILE_SETTING_KEY] = normalized
     return values
-
-
-def validate_output_profile(profile: Mapping[str, Any],
-                            target: str) -> dict[str, Any]:
-    """允许局部更新，但拒绝用户提交的无效配置。"""
-    if target not in OUTPUT_PROFILE_TARGETS:
-        raise OutputProfileValidationError(
-            f"unknown output profile target: {target!r}")
-    if not isinstance(profile, Mapping):
-        raise OutputProfileValidationError("output profile must be an object")
-    result = normalize_output_profile(profile, target)
-    if "size" in profile:
-        size = _number(profile["size"], integer=True)
-        if size is None or not OUTPUT_SIZE_MIN <= size <= OUTPUT_SIZE_MAX:
-            raise OutputProfileValidationError(
-                f"输出像素边长必须为 {OUTPUT_SIZE_MIN}–{OUTPUT_SIZE_MAX} 的整数")
-        result["size"] = size
-    if "rotation" in profile:
-        rotation = _number(profile["rotation"], integer=True)
-        if rotation is None or rotation % 360 not in OUTPUT_ROTATIONS:
-            raise OutputProfileValidationError("旋转角度必须为 0、90、180 或 270 度")
-        result["rotation"] = output_rotation(rotation)
-    if "htmlQuality" in profile:
-        result["htmlQuality"] = validate_html_quality(profile["htmlQuality"])
-    return result

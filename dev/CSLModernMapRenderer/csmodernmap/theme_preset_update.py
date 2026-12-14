@@ -26,22 +26,7 @@ def value_at(data, path):
     return data
 
 
-def release_changes(previous, current, path=()):
-    changes = []
-    if isinstance(previous, dict) and isinstance(current, dict):
-        for key in sorted(previous.keys() | current.keys()):
-            if not path and key in ('name', 'description'):
-                continue
-            changes.extend(release_changes(previous.get(key, MISSING), current.get(key, MISSING), (*path, key)))
-    elif comparison_value(previous, path) != comparison_value(current, path):
-        changes.append({'path': list(path), 'beforeExists': previous is not MISSING,
-                        'afterExists': current is not MISSING,
-                        'before': None if previous is MISSING else previous,
-                        'after': None if current is MISSING else current})
-    return changes
-
-
-def preview(backend, identity=None, *, include_handled=False):
+def preview(backend, identity=None, *, include_handled=False, data=None):
     identity = identity or backend.theme_stem
     record = backend.user_themes.get(identity)
     if not record or not record.get('legacyBase'):
@@ -57,7 +42,8 @@ def preview(backend, identity=None, *, include_handled=False):
     if source_version not in history:
         source_version = manifest['fromVersion']
     release = history.get(source_version, manifest)
-    data = backend.current_style_data() if identity == backend.theme_stem else backend.theme_data(identity)
+    if data is None:
+        data = backend.current_style_data() if identity == backend.theme_stem else backend.theme_data(identity)
     changes = []
     for change in release['themes'].get(record['legacyBase'], []):
         current = value_at(data, change['path'])
@@ -70,10 +56,10 @@ def preview(backend, identity=None, *, include_handled=False):
                         'conflict': canonical != comparison_value(change['before'] if change['beforeExists'] else MISSING, tuple(change['path']))})
     if not changes:
         return None
-    return {'theme': identity, 'name': record['name'], 'preset': record['legacyBase'],
+    return {'theme': identity, 'name': record['name'],
             'revision': manifest['revision'], 'fromVersion': source_version,
             'toVersion': manifest['toVersion'], 'sourceDigest': content_digest(data),
-            'changes': changes, 'preserved': []}
+            'changes': changes}
 
 
 def apply_changes(data, changes):

@@ -29,7 +29,6 @@ public sealed partial class MainWindow
     private readonly Dictionary<string, RibbonToggleButton> _gameNamesButtons = new();
     private RibbonToggleButton? _decorativePoiButton;
     private RibbonTab? _layersTab;
-    private RibbonTab? _styleTab;
     private RibbonGroup? _layerContextGroup;
     private RibbonGroup? _facilitySelectionGroup;
     private RibbonButton? _returnToMapLayers;
@@ -60,7 +59,6 @@ public sealed partial class MainWindow
     {
         if (scope == SettingsPanel)
         {
-            _regionPageRequest++;
             SettingsHeader.Children.Clear(); SettingsHeader.Visibility = Visibility.Collapsed;
             OverviewButton.Visibility = Visibility.Visible;
             _refreshPublicTransitSettings = null; _selectPublicTransitPage = null;
@@ -101,7 +99,7 @@ public sealed partial class MainWindow
         finally { binding.Syncing = false; }
     }
 
-    private void RefreshLayerBindings()
+    private void RefreshLayerBindings(bool paint = true)
     {
         if (_snapshot.ValueKind != JsonValueKind.Object) return;
         _layerButtons["terrain"].IsEnabled = _documentEnabled && _context == "map" && !TerrainLayerLocked;
@@ -128,7 +126,7 @@ public sealed partial class MainWindow
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(decorative,
                 decorative.Label + (decorative.IsChecked == true ? UiLanguage.Text("MainWindow_Layers_RefreshLayerBindings_645432A5BF") : UiLanguage.Text("MainWindow_Layers_RefreshLayerBindings_96E5815C15")));
         }
-        ApplyRibbonColors();
+        if (paint) ApplyRibbonColors();
     }
 
     private Task QueueLayerActionAsync(Func<Task> write, Func<bool> current)
@@ -280,11 +278,6 @@ public sealed partial class MainWindow
             }
             else await _layerWriteTail;
         } while (_layerDelay is not null || !_layerWriteTail.IsCompleted);
-    }
-    private bool FieldEnabled(string key)
-    {
-        if (!_snapshot.GetProperty("fieldDependencies").TryGetProperty(key, out var parents)) return true;
-        return parents.EnumerateArray().All(parent => LayerVisible(parent.GetString()!));
     }
 
     private async Task SetLayerVisibleAsync(string layer, bool enabled, string? exitTheme = null)
@@ -549,7 +542,7 @@ public sealed partial class MainWindow
             {
                 await _engine.RequestAsync("setField", new { key, value });
                 await RefreshLivePreviewAsync(backgroundRoadUpdate: layer == "road");
-            }));
+            }), fonts: _snapshot.GetProperty("fonts"));
         parent.Children.Add(row);
         binding = BindLayerControl(row, SettingsPanel, () => row.Read(Value()), () => LayerVisible(layer));
     }

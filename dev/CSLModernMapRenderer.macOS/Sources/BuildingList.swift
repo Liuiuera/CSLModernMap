@@ -36,12 +36,6 @@ import AppKit
         let layout = column([label(overview),row([search,category,gameNames]),scroll])
         for view in layout.arrangedSubviews { view.widthAnchor.constraint(equalTo: layout.widthAnchor).isActive = true }
         let base = window.surface; pin(layout,in:base,inset:12)
-        window.onClose = { [weak self] in
-            guard let self = self else { return }
-            self.owner.viewer.send(["type":"setBuildingHighlight"])
-            self.owner.panels.removeAll { $0 === self.window }
-            self.owner.buildingList = nil
-        }
     }
 
     @objc func reload() {

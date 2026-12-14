@@ -36,10 +36,8 @@ public sealed partial class MainWindow
         _immersive = immersive;
         if (_immersiveTip is not null) _immersiveTip.IsOpen = false;
         if (_simplifiedRibbonIntro is not null) _simplifiedRibbonIntro.IsOpen = false;
-        Ribbon.Visibility = immersive ? Visibility.Collapsed : Visibility.Visible;
-        MapToolbarHeader.Visibility = immersive ? Visibility.Collapsed : Visibility.Visible;
-        StatusBar.Visibility = immersive ? Visibility.Collapsed : Visibility.Visible;
-        LanguageButton.Visibility = immersive ? Visibility.Collapsed : Visibility.Visible;
+        Ribbon.Visibility = MapToolbarHeader.Visibility = StatusBar.Visibility = LanguageButton.Visibility =
+            immersive ? Visibility.Collapsed : Visibility.Visible;
         ExitImmersiveButton.Visibility = immersive ? Visibility.Visible : Visibility.Collapsed;
         UpdateScaleAndLayout();
         SendPreviewUiState();

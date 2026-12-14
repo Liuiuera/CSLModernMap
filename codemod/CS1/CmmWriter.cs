@@ -1,6 +1,5 @@
 using System;
 using System.IO;
-using System.IO.Compression;
 using System.Text;
 using ICSharpCode.SharpZipLib.Zip;
 using System.Collections.Generic;
@@ -11,26 +10,15 @@ namespace CSLModernMap.Exporter
 {
     internal static class CmmWriter
     {
-        public static string Write(JObject document, string path, bool compress, ExportProgress progress = null, Dictionary<string, byte[]> satelliteLayers = null, int satelliteOutputSize = 0)
+        public static string Write(JObject document, string path, ExportProgress progress = null, Dictionary<string, byte[]> satelliteLayers = null, int satelliteOutputSize = 0)
         {
-            bool packaged = Path.GetExtension(path).Equals(".cmm", StringComparison.OrdinalIgnoreCase);
-            if (satelliteLayers != null && (!packaged || satelliteOutputSize <= 0 || !satelliteLayers.ContainsKey("land") || !satelliteLayers.ContainsKey("water")))
-                throw new ArgumentException("Satellite layers require a CMM archive, land/water images and positive output size");
             path = Path.GetFullPath(path);
             Directory.CreateDirectory(Path.GetDirectoryName(path));
             string temporary = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
             try
             {
                 using (FileStream file = File.Create(temporary))
-                {
-                    if (packaged) WriteArchive(document, file, satelliteLayers, satelliteOutputSize, progress);
-                    else if (compress)
-                        using (GZipStream gzip = new GZipStream(file, CompressionMode.Compress))
-                        {
-                            WriteJson(document, gzip, progress);
-                        }
-                    else WriteJson(document, file, progress);
-                }
+                    WriteArchive(document, file, satelliteLayers, satelliteOutputSize, progress);
                 if (File.Exists(path)) File.Replace(temporary, path, null);
                 else File.Move(temporary, path);
                 ExportStages.Report(progress, 100, "EXPORT_PROGRESS_READY");
@@ -76,26 +64,6 @@ namespace CSLModernMap.Exporter
                     }
                 }
                 archive.Finish();
-            }
-        }
-
-        private static void WriteJson(JObject document, Stream output, ExportProgress progress)
-        {
-            using (StreamWriter stream = new StreamWriter(output, new UTF8Encoding(false)))
-            using (JsonTextWriter writer = new JsonTextWriter(stream))
-            {
-                writer.Culture = System.Globalization.CultureInfo.InvariantCulture;
-                writer.Formatting = Formatting.None;
-                writer.WriteStartObject();
-                int count = Math.Max(1, document.Count);
-                int written = 0;
-                foreach (JProperty property in document.Properties())
-                {
-                    property.WriteTo(writer);
-                    ExportStages.Report(progress, 80 + 18 * ++written / count, "EXPORT_PROGRESS_WRITING");
-                }
-                writer.WriteEndObject();
-                writer.Flush();
             }
         }
     }

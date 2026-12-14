@@ -212,6 +212,8 @@ def test_bad_import_preserves_open_project_and_stale_commands_are_ignored(editor
     project = legacy_project()
     assert command(editor, "loadProject", project=project)["type"] == "loaded"
     for mutate in (lambda p: p.update(version=78),
+                   lambda p: p.update(images=[{"id": "unsupported", "base64": "AA=="}]),
+                   lambda p: p["graph"]["nodes"][0]["attributes"].update(type="master"),
                    lambda p: p["graph"]["nodes"][0]["attributes"].update(type="image")):
         invalid = copy.deepcopy(project)
         mutate(invalid)

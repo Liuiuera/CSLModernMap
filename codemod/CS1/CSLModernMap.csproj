@@ -77,19 +77,10 @@
       <HintPath>$(TmpePath)\CSUtil.CameraControl.dll</HintPath>
       <Private>false</Private>
     </Reference>
-    <!-- Procedural Objects 软依赖（workshop id 1094334744）。
-         PO 类全部为 public，直接强引用。导出时调用处包 try-catch：
-         未安装 PO 时 ExportProceduralObjects 方法 JIT 抛 TypeLoadException，
-         被调用方 catch 后跳过 PO 节点，不影响其他图层导出。 -->
-    <Reference Include="ProceduralObjects">
-      <HintPath>$(ProceduralObjectsPath)\ProceduralObjects.dll</HintPath>
-      <Private>false</Private>
-    </Reference>
   </ItemGroup>
   <Target Name="CheckGameReferencePaths" BeforeTargets="ResolveAssemblyReferences">
     <Error Condition="'$(CS1ManagedPath)' == ''" Text="Set CS1ManagedPath to Cities_Skylines/Cities_Data/Managed." />
     <Error Condition="'$(TmpePath)' == ''" Text="Set TmpePath to the TM:PE v11 STABLE directory." />
-    <Error Condition="'$(ProceduralObjectsPath)' == ''" Text="Set ProceduralObjectsPath to the Procedural Objects directory (compile-time reference)." />
   </Target>
   <!-- AlgernonCommons（MIT）以源码共享项目方式编入主 DLL，同 FPSCamera-Continued 的做法；
        选用不带 Patching/Harmony 的 Shared 变体；内置源码快照固定 commit 31972773 -->
@@ -110,7 +101,7 @@
       <ModLicense Include="LICENSES\Newtonsoft.Json-MIT.txt" TargetPath="LICENSES\Newtonsoft.Json-MIT.txt" />
     </ItemGroup>
     <Copy SourceFiles="@(ModLicense)" DestinationFiles="@(ModLicense->'$(PrivateModDir)\%(TargetPath)')" SkipUnchangedFiles="true" />
-    <Exec Command="dotnet exec --runtimeconfig &quot;$(MSBuildProjectDirectory)\tools\cs1_assembly_check\ILRepack.runtimeconfig.json&quot; &quot;$(PkgILRepack)\tools\ILRepack.exe&quot; /internalize /ndebug /lib:&quot;$(CS1ManagedPath)&quot; /lib:&quot;$(TmpePath)&quot; /lib:&quot;$(ProceduralObjectsPath)&quot; /out:&quot;$(PrivateModDir)\CSLModernMap.dll&quot; /lib:&quot;$(PkgMicrosoft_NETFramework_ReferenceAssemblies_net35)\build\.NETFramework\v3.5&quot; &quot;$(TargetPath)&quot; &quot;$(JsonNet35)&quot;" />
+    <Exec Command="dotnet exec --runtimeconfig &quot;$(MSBuildProjectDirectory)\tools\cs1_assembly_check\ILRepack.runtimeconfig.json&quot; &quot;$(PkgILRepack)\tools\ILRepack.exe&quot; /internalize /ndebug /lib:&quot;$(CS1ManagedPath)&quot; /lib:&quot;$(TmpePath)&quot; /out:&quot;$(PrivateModDir)\CSLModernMap.dll&quot; /lib:&quot;$(PkgMicrosoft_NETFramework_ReferenceAssemblies_net35)\build\.NETFramework\v3.5&quot; &quot;$(TargetPath)&quot; &quot;$(JsonNet35)&quot;" />
     <Exec Command="dotnet run --project &quot;$(MSBuildProjectDirectory)\tools\cs1_assembly_check&quot; -c Release -- &quot;$(PrivateModDir)\CSLModernMap.dll&quot; &quot;$(TargetPath)&quot; &quot;$(JsonNet35)&quot;" />
   </Target>
 </Project>

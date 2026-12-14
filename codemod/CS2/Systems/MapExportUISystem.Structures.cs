@@ -10,78 +10,44 @@ namespace CSLModernMap.Systems
     /// <summary>整理建筑结构及其归属关系</summary>
     public sealed partial class MapExportUISystem
     {
-        private readonly Dictionary<int, int> m_StructuralParents = new Dictionary<int, int>();
-
-        private Entity[] CollectBuildingEntities(CmmIssueCollector issues)
+        private SortedDictionary<int, Entity> CollectBuildingEntities(out Dictionary<int, int> parents)
         {
-            m_StructuralParents.Clear();
-            var result = new Dictionary<int, Entity>();
-            using (var source = m_BuildingQuery.ToEntityArray(Allocator.Temp))
-                foreach (var entity in source) result[entity.Index] = entity;
-            var roots = new List<Entity>(result.Values);
-            roots.Sort((a, b) => a.Index.CompareTo(b.Index));
-            var visited = new HashSet<int>();
+            parents = new Dictionary<int, int>();
+            var buildings = new SortedDictionary<int, Entity>();
+            using var roots = m_BuildingQuery.ToEntityArray(Allocator.Temp);
+            var pending = new Stack<(Entity Entity, int Parent)>();
             foreach (var root in roots)
             {
-                var pending = new Stack<(Entity Entity, int Parent)>();
+                buildings.Add(root.Index, root);
                 pending.Push((root, root.Index));
-                while (pending.Count > 0)
+            }
+
+            // 同一对象也可能直接出现在根查询中。只读一次子对象缓冲区。
+            var visited = new HashSet<int>();
+            while (pending.Count > 0)
+            {
+                var (entity, parent) = pending.Pop();
+                if (!visited.Add(entity.Index) || !EntityManager.HasComponent<Game.Objects.SubObject>(entity)) continue;
+                var objects = EntityManager.GetBuffer<Game.Objects.SubObject>(entity, true);
+                for (int i = 0; i < objects.Length; i++)
                 {
-                    var current = pending.Pop();
-                    if (!visited.Add(current.Entity.Index)) continue;
-                    var children = ReadStructuralChildren(current.Entity, issues);
-                    for (var i = 0; i < children.Length; i++)
+                    var child = objects[i].m_SubObject;
+                    if (!EntityManager.Exists(child) || EntityManager.HasComponent<Game.Common.Deleted>(child)
+                        || EntityManager.HasComponent<Game.Tools.Temp>(child)) continue;
+                    var prefab = GetPrefabEntity(child);
+                    bool building = buildings.ContainsKey(child.Index) ||
+                        (EntityManager.HasComponent<Game.Objects.Transform>(child)
+                         && (EntityManager.HasComponent<Game.Prefabs.BuildingData>(prefab)
+                             || EntityManager.HasComponent<Game.Prefabs.BuildingExtensionData>(prefab)));
+                    if (building)
                     {
-                        var child = children[i];
-                        bool structural;
-                        try
-                        {
-                            if (child == Entity.Null || !EntityManager.Exists(child)
-                                || EntityManager.HasComponent<Game.Common.Deleted>(child)
-                                || EntityManager.HasComponent<Game.Tools.Temp>(child)) continue;
-                            var prefab = GetPrefabEntity(child);
-                            structural = EntityManager.HasComponent<Game.Objects.Transform>(child)
-                                && (EntityManager.HasComponent<Game.Prefabs.BuildingData>(prefab)
-                                    || EntityManager.HasComponent<Game.Prefabs.BuildingExtensionData>(prefab));
-                        }
-                        catch (Exception error) when (error is ArgumentException
-                            || error is InvalidOperationException && !(error is ObjectDisposedException))
-                        {
-                            issues.WarnGrouped("BUILDING_STRUCTURE_UNAVAILABLE", "Building child data could not be read", "Building " + current.Parent
-                                + ", child " + child.Index + " omitted: " + error.Message);
-                            continue;
-                        }
-                        if (structural)
-                        {
-                            result[child.Index] = child;
-                            if (child.Index != current.Parent) m_StructuralParents[child.Index] = current.Parent;
-                        }
-                        pending.Push((child, structural ? child.Index : current.Parent));
+                        buildings[child.Index] = child;
+                        parents[child.Index] = parent;
                     }
+                    pending.Push((child, building ? child.Index : parent));
                 }
             }
-            var entities = new List<Entity>(result.Values);
-            entities.Sort((a, b) => a.Index.CompareTo(b.Index));
-            return entities.ToArray();
-        }
-
-        private Entity[] ReadStructuralChildren(Entity entity, CmmIssueCollector issues)
-        {
-            try
-            {
-                if (!EntityManager.HasComponent<Game.Objects.SubObject>(entity)) return Array.Empty<Entity>();
-                var buffer = EntityManager.GetBuffer<Game.Objects.SubObject>(entity, true);
-                var children = new Entity[buffer.Length];
-                for (var i = 0; i < buffer.Length; i++) children[i] = buffer[i].m_SubObject;
-                return children;
-            }
-            catch (Exception error) when (error is ArgumentException
-                || error is InvalidOperationException && !(error is ObjectDisposedException))
-            {
-                issues.WarnGrouped("BUILDING_STRUCTURE_UNAVAILABLE", "Building child data could not be read", "Building " + entity.Index
-                    + " children omitted: " + error.Message);
-                return Array.Empty<Entity>();
-            }
+            return buildings;
         }
 
         private sealed class BuildingStructure
@@ -94,63 +60,27 @@ namespace CSLModernMap.Systems
         }
 
         private Dictionary<int, List<BuildingStructure>> CollectBuildingStructures(
-            Entity[] entities, HashSet<int> included,
+            List<Entity> entities, Dictionary<int, BuildingPrefab> included,
             Dictionary<int, List<int>> children, Dictionary<int, int> parents, CmmIssueCollector issues)
         {
             var result = new Dictionary<int, List<BuildingStructure>>();
             var nextId = int.MaxValue;
             foreach (var entity in entities)
             {
-                if (!included.Contains(entity.Index)) continue;
-                Unity.Entities.DynamicBuffer<Game.Prefabs.SubMesh> meshes;
-                Game.Objects.Transform transform;
-                Entity prefab;
-                try
-                {
-                    prefab = GetPrefabEntity(entity);
-                    if (EntityManager.HasComponent<Game.Prefabs.SpawnableBuildingData>(prefab)) continue;
-                    if (!EntityManager.HasComponent<Game.Prefabs.BuildingData>(prefab)
-                        && !EntityManager.HasComponent<Game.Prefabs.BuildingExtensionData>(prefab)) continue;
-                    if (!EntityManager.HasComponent<Game.Prefabs.SubMesh>(prefab))
-                    {
-                        continue;
-                    }
-                    transform = EntityManager.GetComponentData<Game.Objects.Transform>(entity);
-                    meshes = EntityManager.GetBuffer<Game.Prefabs.SubMesh>(prefab, true);
-                }
-                catch (Exception error) when (error is ArgumentException
-                    || error is InvalidOperationException && !(error is ObjectDisposedException))
-                {
-                    issues.WarnGrouped("BUILDING_STRUCTURE_UNAVAILABLE", "Building model data could not be read", "Building " + entity.Index
-                        + " structures omitted: " + error.Message);
-                    continue;
-                }
+                var info = included[entity.Index];
+                if (!info.HasParts) continue;
+                var transform = EntityManager.GetComponentData<Game.Objects.Transform>(entity);
+                var meshes = EntityManager.GetBuffer<Game.Prefabs.SubMesh>(info.Entity, true);
                 var parts = new List<BuildingStructure>();
                 for (var i = 0; i < meshes.Length; i++)
                 {
-                    BuildingStructure part;
-                    try
-                    {
-                        part = ReadBuildingStructure(meshes[i], i, transform, entity, prefab, issues);
-                    }
-                    catch (Exception error) when (error is ArgumentException
-                        || error is InvalidOperationException && !(error is ObjectDisposedException))
-                    {
-                        issues.WarnGrouped("BUILDING_STRUCTURE_UNAVAILABLE", "Building model data could not be read", "Building " + entity.Index
-                            + ", mesh " + i + " omitted: " + error.Message);
-                        continue;
-                    }
-                    if (part == null)
-                    {
-                        continue;
-                    }
-                    while (included.Contains(nextId) || m_ExportedBuildingIds.Contains(nextId)) nextId--;
+                    var part = ReadBuildingStructure(meshes[i], i, transform, entity.Index, issues);
+                    if (part == null) continue;
+                    while (included.ContainsKey(nextId)) nextId--;
                     var id = nextId--;
                     part.Id = id;
                     parts.Add(part);
                     AddChildLink(children, parents, entity.Index, id);
-                    m_ExportedBuildingIds.Add(id);
-                    m_ExportedBuildingPositions[id] = part.Points[0] * 0.5f + part.Points[2] * 0.5f;
                 }
                 if (parts.Count > 0) result[entity.Index] = parts;
             }
@@ -158,9 +88,8 @@ namespace CSLModernMap.Systems
         }
 
         private BuildingStructure ReadBuildingStructure(Game.Prefabs.SubMesh mesh, int index,
-            Game.Objects.Transform transform, Entity building, Entity prefab, CmmIssueCollector issues)
+            Game.Objects.Transform transform, int buildingId, CmmIssueCollector issues)
         {
-            var buildingId = building.Index;
             var normalStates = Game.Prefabs.SubMeshFlags.HasTransform
                 | Game.Prefabs.SubMeshFlags.RequireClear | Game.Prefabs.SubMeshFlags.RequireSafe;
             if ((mesh.m_Flags & ~normalStates) != 0)
@@ -194,102 +123,24 @@ namespace CSLModernMap.Systems
             {
                 return null;
             }
-            var corners = new[] {
-                new float3(min.x, min.y, min.z), new float3(max.x, min.y, min.z),
-                new float3(max.x, min.y, max.z), new float3(min.x, min.y, max.z)
+            bool hasTransform = (mesh.m_Flags & Game.Prefabs.SubMeshFlags.HasTransform) != 0;
+            float3 offset = hasTransform ? mesh.m_Position : float3.zero;
+            var rotation = hasTransform ? mesh.m_Rotation : quaternion.identity;
+            var center = transform.m_Position + math.rotate(transform.m_Rotation, offset);
+            var orientation = math.mul(transform.m_Rotation, rotation);
+            float2 Corner(float x, float z) => (center + math.rotate(orientation, new float3(x, min.y, z))).xz;
+            var part = new BuildingStructure
+            {
+                MeshIndex = index,
+                Points = new[] { Corner(min.x, min.z), Corner(max.x, min.z), Corner(max.x, max.z), Corner(min.x, max.z) }
             };
-            var points = new float2[4];
-            for (var c = 0; c < corners.Length; c++)
+            if (BuildingHeight.TryMeasure(min, max, offset, rotation, new float3(1f),
+                transform.m_Position, transform.m_Rotation, out var height, out var elevation))
             {
-                var local = mesh.m_Position + math.rotate(mesh.m_Rotation, corners[c]);
-                var world = transform.m_Position + math.rotate(transform.m_Rotation, local);
-                if (!math.all(math.isfinite(world.xz)))
-                {
-                    issues.WarnGrouped("BUILDING_STRUCTURE_UNAVAILABLE", "Building footprint transform is invalid", "Building " + buildingId
-                        + ", mesh " + index + " omitted: invalid footprint transform");
-                    return null;
-                }
-                points[c] = world.xz;
-            }
-            var part = new BuildingStructure { MeshIndex = index, Points = points };
-            try
-            {
-                float height, elevation;
-                bool participates;
-                string reason;
-                if (TryMeasureBuildingMesh(building, prefab, mesh, index, transform,
-                    out participates, out height, out elevation, out _, out reason))
-                {
-                    part.Height = height;
-                    part.Elevation = elevation;
-                }
-                else if (participates)
-                    issues.WarnGrouped("BUILDING_HEIGHT_UNAVAILABLE", reason, "Building " + buildingId
-                        + ", mesh " + index + " height omitted: " + reason);
-            }
-            catch (Exception error) when (error is ArgumentException
-                || error is InvalidOperationException && !(error is ObjectDisposedException))
-            {
-                issues.WarnGrouped("BUILDING_HEIGHT_UNAVAILABLE", "Building height data could not be read", "Building " + buildingId
-                    + ", mesh " + index + " height omitted: " + error.Message);
+                part.Height = height;
+                part.Elevation = elevation;
             }
             return part;
-        }
-
-        private void AppendObjectHeight(StringBuilder json, Entity building, Entity prefab,
-            Game.Objects.Transform transform, CmmIssueCollector issues)
-        {
-            var buildingId = building.Index;
-            float bottom = float.PositiveInfinity, top = float.NegativeInfinity;
-            var source = "cs2:mesh-bounds";
-            try
-            {
-                if (EntityManager.HasComponent<Game.Prefabs.ObjectGeometryData>(prefab))
-                {
-                    var geometry = EntityManager.GetComponentData<Game.Prefabs.ObjectGeometryData>(prefab);
-                    if ((geometry.m_Flags & Game.Objects.GeometryFlags.Marker) != 0)
-                    {
-                        return;
-                    }
-                }
-                if (!EntityManager.HasComponent<Game.Prefabs.SubMesh>(prefab))
-                {
-                    return;
-                }
-                var meshes = EntityManager.GetBuffer<Game.Prefabs.SubMesh>(prefab, true);
-                if (meshes.Length == 0)
-                {
-                    return;
-                }
-                for (var i = 0; i < meshes.Length; i++)
-                {
-                    string reason, meshSource;
-                    bool participates;
-                    float meshHeight, elevation;
-                    var measured = TryMeasureBuildingMesh(building, prefab, meshes[i], i, transform,
-                        out participates, out meshHeight, out elevation, out meshSource, out reason);
-                    if (!participates) continue;
-                    if (!measured)
-                    {
-                        issues.WarnGrouped("BUILDING_HEIGHT_UNAVAILABLE", reason, "Building " + buildingId
-                            + " height omitted: mesh " + i + " is not fully measurable (" + reason + ")");
-                        return;
-                    }
-                    bottom = math.min(bottom, elevation);
-                    top = math.max(top, elevation + meshHeight);
-                    if (meshSource == "cs2:render-bounds") source = meshSource;
-                }
-            }
-            catch (Exception error) when (error is ArgumentException
-                || error is InvalidOperationException && !(error is ObjectDisposedException))
-            {
-                issues.WarnGrouped("BUILDING_HEIGHT_UNAVAILABLE", "Building height data could not be read", "Building " + buildingId
-                    + " height omitted: " + error.Message);
-                return;
-            }
-            var height = top - bottom;
-            if (math.isfinite(height) && math.isfinite(bottom))
-                AppendHeight(json, height, bottom, source);
         }
 
         private static void AppendHeight(StringBuilder json, float height, float elevation, string source)

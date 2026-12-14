@@ -20,8 +20,8 @@ parser.add_argument('--extended', action='store_true')
 parser.add_argument('--alternate-city', type=Path)
 a = parser.parse_args()
 out = a.output.resolve(); out.mkdir(parents=True, exist_ok=True)
-env = os.environ | {'QT_QPA_PLATFORM': 'offscreen', 'PYTHONIOENCODING': 'utf-8',
-                    'CSLMM_NATIVE_DATA_DIR': str(out / 'data')}
+env = os.environ | {'QT_QPA_PLATFORM': 'offscreen', 'PYTHONIOENCODING': 'utf-8', 'CSLMM_SPLIT_MAP_SYMBOLS': '1',
+                    'CSLMM_NATIVE_DATA_DIR': str(out / 'data'), 'CSLMM_USER_DATA_DIR': str(out / 'data')}
 checks = []
 report = {'success': False, 'checks': checks}
 
@@ -73,9 +73,11 @@ class Client:
 
 c = Client()
 try:
-    assert c.request('hello', {'protocolVersion':1}) == {'protocolVersion':1}
+    hello = c.request('hello', {'protocolVersion':1.1})
+    assert hello['protocolVersion'] == 1.1 and isinstance(hello['language'], str) and hello['language']
     assert c.request('startPreview')['viewerUrl'].startswith('http://127.0.0.1:')
-    assert c.request('setPreviewEnabled', {'enabled':True}) == {'enabled':True}
+    preview = c.request('setPreviewEnabled', {'enabled':True})
+    assert preview['enabled'] is True and preview['hasDocument'] is False
     record('explicit-preview-startup')
     try: c.request('hello', {'protocolVersion':999})
     except RuntimeError as error: record('protocol-version-error', str(error))
@@ -86,6 +88,8 @@ try:
         if name != 'sceneReady': raise RuntimeError(str(payload))
         if payload['completion'] == 'complete': break
     snapshot = c.request('getSnapshot'); epoch = snapshot['documentEpoch']
+    preview = c.request('setPreviewEnabled', {'enabled':True, 'documentEpoch':epoch})
+    assert preview['enabled'] is True and preview['hasDocument'] is True
     record('open-real-city', {'stats':snapshot['stats'], 'source':snapshot['sourceFile'], 'epoch':epoch})
     regions = c.request('getRegionCatalog'); record('real-regions', {k:len(v) for k,v in regions.items() if isinstance(v,list)})
     lines = c.request('getTransitLines', {'metro':False})
@@ -100,6 +104,9 @@ try:
     c.request('setField', {'key':'road.level.highway.footprint_scale', 'value':1.15, 'documentEpoch':epoch})
     assert abs(c.request('getSnapshot')['fields']['road.level.highway.footprint_scale']-1.15) < 1e-6
     c.request('setOutputOption', {'key':'rotation','value':90, 'documentEpoch':epoch})
+    for delta, expected in ((90,180),(-90,90),(-90,0),(-90,270),(90,0),(90,90)):
+        output = c.request('setOutputOption', {'key':'rotationDelta', 'value':delta, 'documentEpoch':epoch})
+        assert output['rotation'] == expected
     record('fields-and-rotation')
     try: c.request('getObjectInspector', {'object':{}, 'context':'map','documentEpoch':epoch-1})
     except RuntimeError: record('stale-document-rejected')
@@ -125,7 +132,8 @@ try:
         record('poi-edit-validate-save')
         text = c.request('getTextIconSettings', {'target':'normal'})
         text['profile']['density_tier'] = 'sparse'
-        c.request('setTextIconSettings', {**text, 'fields':{}, 'options':{}, 'target':'normal', 'documentEpoch':epoch})
+        c.request('setTextIconSettings', {'theme':text['theme'], 'visibility':text['visibility'], 'fields':{},
+                                          'profile':text['profile'], 'target':'normal', 'documentEpoch':epoch})
         assert c.request('getTextIconSettings', {'target':'normal'})['profile']['density_tier'] == 'sparse'
         record('text-icon-settings-save')
         selected_regions = [r['id'] for r in regions['parks'][:2]]
@@ -166,7 +174,7 @@ try:
         assert c.request('clearCache')['cleared']
         record('cache-cleared')
     diagnostics = c.request('getDiagnostics'); record('diagnostics', list(diagnostics))
-    c.close(); c = Client(); c.request('hello', {'protocolVersion':1})
+    c.close(); c = Client(); c.request('hello', {'protocolVersion':1.1})
     c.request('startPreview'); c.request('setPreviewEnabled', {'enabled':True})
     snapshot = c.request('getSnapshot')
     assert abs(snapshot['fields']['road.level.highway.footprint_scale']-1.15) < 1e-6

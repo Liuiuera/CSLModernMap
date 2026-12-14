@@ -87,7 +87,7 @@ class StopKey:
         if not node_id or not kind:
             raise ValueError(f"invalid stop key: {value!r}")
         normalized = normalize_stop_kind(kind)
-        if normalized is StopKind.OTHER:
+        if normalized is StopKind.OTHER and not (namespace and kind.strip().casefold() == "other"):
             raise ValueError(f"unknown stop kind: {kind!r}")
         return cls(int(node_id), normalized, namespace)
 

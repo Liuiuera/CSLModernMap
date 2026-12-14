@@ -26,14 +26,14 @@ export type NavigationPackage = {
   graphRevision: string; costRevision: string; capturedAt: string;
   costModel?: {id: string; timeModel?: TransitTimeModel; nonHighwayLevels?: string[];
     congestionWeight?: number; drivingPreferences?: DrivingPreferenceModel;
-    walkFactor?: number; boardingCost?: number; preferences?: Record<TransitPreference, TransitCost>};
+    preferences?: Record<TransitPreference, TransitCost>};
   durationModel?: string;
   stationObjects?: Record<string, {platforms: string[]; buildingIds?: string[]}>;
   transit?: Pick<NavigationPackage, 'nodes' | 'geometries' | 'edges' | 'costModel' | 'stationObjects'>;
   nodes: Record<string, XYZ>; geometries: Record<string, XYZ[]>; edges: Edge[];
-  components: Record<string, string>; capabilities: Record<string, string>;
+  capabilities: Record<string, string>;
   diagnostics: { roadCount: number; nodeCount: number; edgeCount: number;
-    weakComponents: number | null; excluded: Record<string, number>; ruleScope: string;
+    excluded: Record<string, number>; ruleScope: string;
     trafficDirections?: number; speedLimitDirections?: number; legacySpeedDirections?: number };
   rangeLimited?: boolean; exportRegion?: [number, number, number, number];
 };

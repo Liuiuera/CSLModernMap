@@ -15,25 +15,25 @@ def bridge_coverage(networks, size: int, bounds) -> tuple[Image.Image, dict]:
     scale = 2 if size <= 4096 else 1
     mask = Image.new("L", (size * scale, size * scale))
     draw = ImageDraw.Draw(mask)
-    xmin, zmin, xmax, zmax = bounds
-    factor = size * scale / (xmax - xmin)
+    xmin, _, xmax, zmax = bounds
+    factor = mask.width / (xmax - xmin)
 
-    def project(x, z):
-        return ((x - xmin) * factor, (zmax - z) * factor)
+    def project(points):
+        return [((p.x - xmin) * factor, (zmax - p.z) * factor) for p in points]
 
     counts = {"footprint": 0, "rail_centerline": 0}
     for segment in networks:
         if segment.mode != SegmentMode.ELEVATED or segment.kind == NetworkKind.STOP_LINE:
             continue
         if segment.footprint and len(segment.footprint.points) >= 3:
-            draw.polygon([project(p.x, p.z) for p in segment.footprint.points], fill=255)
+            draw.polygon(project(segment.footprint.points), fill=255)
             counts["footprint"] += 1
         elif segment.kind in _RAIL_KINDS:
             # 轨道导出契约没有道路占地，使用实际轨道中心线及导出宽度。
             if len(segment.geometry.points) < 2 or not math.isfinite(segment.width) or segment.width <= 0:
                 raise ValueError(f"高架轨道 {segment.id} 缺少有效几何或宽度")
-            points = [project(p.x, p.z) for p in segment.geometry.points]
-            draw.line(points, fill=255, width=max(1, round(segment.width * factor)), joint="curve")
+            draw.line(project(segment.geometry.points), fill=255,
+                      width=max(1, round(segment.width * factor)), joint="curve")
             counts["rail_centerline"] += 1
         elif segment.kind in {NetworkKind.ROAD, NetworkKind.BEAUTIFICATION}:
             raise ValueError(f"高架道路 {segment.id} 缺少占地轮廓，不能准确回贴")

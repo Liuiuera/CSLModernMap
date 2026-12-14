@@ -18,12 +18,14 @@ export function routeTrack(points: XYZ[]) {
   const lengths = cumulative(points), total = lengths.at(-1)!;
   const at = (meters: number): XYZ => pointAt(points, lengths, total > 0 ? meters/total : 0);
   const heading = (meters: number, window = 18): number => {
-    const a = at(Math.max(0, meters-window/2)), b = at(Math.min(total, meters+window/2));
+    const a = at(meters-window/2), b = at(meters+window/2);
     // 与 geo() 一致：游戏 +x 为北、-z 为东。
     return Math.atan2(-(b[2]-a[2]), b[0]-a[0])*180/Math.PI;
   };
-  return {total, at, heading, straightAhead(meters: number): number {
-    const ahead = Math.min(600, total-meters), initial = heading(meters);
+  return {total, at, heading, straightAhead(meters: number, remaining = 600): number {
+    const ahead = Math.min(600, total-meters, remaining);
+    if (ahead <= 30) return ahead;
+    const initial = heading(meters);
     for (let d = 30; d < ahead; d += 30)
       if (Math.abs(angularDelta(initial, heading(meters+d))) >= 25) return d;
     return ahead;

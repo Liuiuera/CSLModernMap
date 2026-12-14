@@ -1,6 +1,7 @@
 """将 CMM 站点与设施进行匹配。"""
 from __future__ import annotations
 
+from itertools import chain
 import math
 import re
 
@@ -18,6 +19,13 @@ _RULES = {
                        "passenger terminal", "码头", "客运港", "客运码头")},
 }
 
+_PATTERNS = {
+    kind: re.compile("|".join(
+        rf"(?<![a-z]){re.escape(word)}(?![a-z])" if word.isascii() else re.escape(word)
+        for word in rule["words"]))
+    for kind, rule in _RULES.items()
+}
+
 
 def _text(item) -> str:
     return " ".join(str(getattr(item, key, "") or "") for key in
@@ -31,12 +39,10 @@ def _facility_kind(item) -> str | None:
         return None
     local_rail = any(word in text for word in
                      ("monorail", "metro", "subway", "light rail", "tram"))
-    for kind, rule in _RULES.items():
+    for kind, pattern in _PATTERNS.items():
         if kind == "rail" and local_rail:
             continue
-        if any((word in text if not word.isascii() else
-                re.search(r"(?<![a-z])" + re.escape(word) + r"(?![a-z])", text))
-               for word in rule["words"]):
+        if pattern.search(text):
             return kind
     return None
 
@@ -108,12 +114,14 @@ def match_facilities(mapdata, stations, *, distances=None, merge_distances=None
     merge_limits.update({kind: float(value) for kind, value in (merge_distances or {}).items()
                          if kind in merge_limits and float(value) > 0})
 
-    sources = [*(getattr(mapdata, "buildings", ()) or ()),
-               *(getattr(mapdata, "parks", ()) or ())]
+    sources = chain(mapdata.buildings, mapdata.parks)
     candidates = []
     for item in sources:
-        kind, position = _facility_kind(item), _centre(item)
-        if kind is not None and position is not None:
+        kind = _facility_kind(item)
+        if kind is None:
+            continue
+        position = _centre(item)
+        if position is not None:
             raw_id = getattr(item, "id", None)
             candidates.append((kind, position, _name(item),
                                int(raw_id) if raw_id is not None else None))

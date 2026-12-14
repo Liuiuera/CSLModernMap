@@ -6,7 +6,8 @@ import pytest
 from PIL import Image
 
 from csmodernmap.satellite_filter import PRESETS, apply_filter, filter_key, image_key, satellite_image
-from csmodernmap.theme_contract import normalize_theme, validate_theme_values
+from csmodernmap.engine.themes import validate_theme_draft
+from csmodernmap.theme_contract import validate_theme_values
 from csmodernmap.theme_metadata import describe_theme
 from test_cmm11_archive import members, package
 from csmodernmap.cmm.loader import load_document
@@ -26,7 +27,7 @@ def test_imaging_preserves_alpha_size_and_is_repeatable(preset):
 
 
 def test_shared_settings_and_validation(modern_style):
-    theme = normalize_theme(modern_style.data)
+    theme = validate_theme_draft(modern_style.data)
     fields = describe_theme(theme)
     assert theme['satellite'] == {'preset': 'original', 'intensity': 100, 'quality': 'original'}
     assert {key for key in fields if key.startswith('satellite.')} == {'satellite.quality', 'satellite.preset', 'satellite.intensity'}
@@ -92,6 +93,40 @@ def test_cache_uses_original_and_preview_png_html_share_pixels(tmp_path, monkeyp
         for bundle in (first, second, third):
             if bundle:
                 bundle.close()
+
+
+def test_satellite_crop_reports_embedded_texture_size(tmp_path):
+    import base64
+    from csmodernmap.export_clip import clip_scene_payload, METERS
+    from csmodernmap.preview_server import PreviewSceneBundle
+    from csmodernmap.web_export_v2 import payload_from_preview_bundle
+
+    with Image.new("RGB", (128, 128)) as source:
+        source.save(tmp_path / "satellite.png")
+    edge = 400 / METERS
+    manifest = {
+        "world": {"bounds": [0, 0, 800, 800]},
+        "layers": {"satellite": True},
+        "sources": {"satellite": "satellite.png?revision=1"},
+        "satelliteAvailable": True,
+        "satelliteSize": [128, 128],
+        "satelliteCorners": [[-edge, edge], [0, edge], [0, 0], [-edge, 0]],
+    }
+    bundle = PreviewSceneBundle(tmp_path, "city", 1, manifest)
+    full = payload_from_preview_bundle(bundle)
+    region = [0, 0, 200, 100]
+    for cropped in (payload_from_preview_bundle(bundle, region=region), clip_scene_payload(full, region)):
+        uri = cropped["embedded"]["images"]["satellite.png"]
+        with Image.open(io.BytesIO(base64.b64decode(uri.split(",", 1)[1]))) as image:
+            assert image.size == (32, 64)
+            assert cropped["manifest"]["satelliteSize"] == list(image.size)
+    for excluded in (payload_from_preview_bundle(bundle, region=[500, 500, 600, 600]),
+                     payload_from_preview_bundle(bundle, region=region, visibility={"satellite": False})):
+        assert not excluded["manifest"]["satelliteAvailable"]
+        assert "satellite" not in excluded["manifest"]["sources"]
+        assert "satellite.png" not in excluded["embedded"]["images"]
+    assert full["manifest"]["satelliteSize"] == manifest["satelliteSize"] == [128, 128]
+    assert manifest["satelliteAvailable"]
 
 
 def test_sidebar_changes_shared_theme_and_persists(tmp_path):
@@ -198,3 +233,13 @@ def test_quality_change_refreshes_preview_and_export_snapshot(tmp_path, monkeypa
             reduced.close()
         backend.close()
         server._preview_files.cleanup()
+
+
+@pytest.mark.parametrize("quality", ["smooth", "standard"])
+def test_small_satellite_preserves_original_png(tmp_path, quality):
+    from csmodernmap.satellite_filter import expected_size
+
+    document = load_document(package(tmp_path / "tiny.cmm", members()))
+    style = {"satellite": {"quality": quality}}
+    assert expected_size(document, style) == (4, 4)
+    assert satellite_image(document, style) is document._satellite_png

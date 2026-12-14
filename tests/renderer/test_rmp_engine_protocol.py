@@ -1,4 +1,3 @@
-import copy
 import io
 import json
 from pathlib import Path
@@ -13,13 +12,12 @@ class Backend:
     has_document = True
     busy = False
     local_render_active = False
-    _local_png_active = False
     last_rmp_snapshot = None
 
     def __init__(self, source):
         self.source_file = str(source)
         self.city_info = {"name": "测试城市"}
-        self.options = {"pure": True, "types": ["Metro"], "stations": True, "line_ids": [1]}
+        self.options = {"types": ["Metro"], "stations": True, "line_ids": [1]}
         self.job = None
         self.last_diagnostics = {}
         self.rmp_cancel_calls = 0
@@ -27,10 +25,6 @@ class Backend:
     def transit_options(self, metro):
         assert metro
         return self.options
-
-    def capture_png_export_job(self, context, *, metro_options):
-        assert context == "metro"
-        return copy.deepcopy({"file": self.source_file, "opts": metro_options, "ui": {"rotation": 0}})
 
     def generate_rmp_in_engine(self, job, callbacks):
         self.job = job
@@ -50,6 +44,22 @@ def events(stream):
     return [json.loads(line) for line in stream.getvalue().splitlines()]
 
 
+def test_metro_layer_alias_is_not_a_standalone_render_mode():
+    from csmodernmap.cmm import RenderJob
+    from csmodernmap.layers.registry import default_layer_keys
+    from csmodernmap.render_jobs import build_render_job
+    from csmodernmap.services.poi.model import POIJobParams
+
+    assert build_render_job("normal", layers=["metro"]).layers == ("transit",)
+    with pytest.raises(ValueError):
+        build_render_job("metro")
+    with pytest.raises(ValueError):
+        default_layer_keys("metro")
+    with pytest.raises(ValueError):
+        POIJobParams(scope="metro")
+    assert RenderJob.from_dict({"kind": "metro"}).validate()
+
+
 @pytest.mark.parametrize("needs_adjustment", [False, True])
 def test_rmp_request_freezes_job_and_returns_independent_project(tmp_path, needs_adjustment):
     source = tmp_path / "city.mmap"
@@ -65,7 +75,7 @@ def test_rmp_request_freezes_job_and_returns_independent_project(tmp_path, needs
         backend.last_rmp_snapshot = sample_scene()
         backend.last_diagnostics = {"stats": {"transit_layout": {"needs_visual_adjustment": needs_adjustment}}}
         server._rmp_done()
-        frame = events(stream)[-1]
+        frame, = events(stream)
         assert frame["event"] == "rmpProjectReady"
         assert frame["payload"]["requestId"] == "edit"
         draft = frame["payload"]["draft"]
@@ -75,7 +85,6 @@ def test_rmp_request_freezes_job_and_returns_independent_project(tmp_path, needs
         assert draft["project"]["cmmDraft"]["lines"][0]["chains"] == [["a", "b"]]
         assert "width" not in draft["project"]["cmmDraft"]["lines"][0]
         assert len(draft["metadata"]["layoutFingerprint"]) == 64
-        assert not any(frame["event"] == "metroReady" for frame in events(stream))
     finally:
         server._preview_files.cleanup()
 
@@ -121,7 +130,7 @@ def test_real_rmp_is_independent_of_saved_map_watermark(tmp_path, monkeypatch, s
             assert backend.layer_visibility["watermark"] == enabled
         assert not calls
         job = backend.capture_png_export_job("normal", output_profile={"size": 512, "rotation": 0})
-        run_render_task(job, mapdata_cache={str(source): backend.document})
+        run_render_task(job, session=backend.session)
         assert bool(calls) == enabled
         assert backend.layer_visibility["watermark"] == enabled
     finally:
@@ -195,3 +204,44 @@ def test_rmp_draft_exposes_styling_and_adapter_warnings(tmp_path, monkeypatch):
         assert draft["project"]["cmmDraft"]["water"] == []
     finally:
         server._preview_files.cleanup()
+
+
+def test_rmp_session_skips_paint_geometry(monkeypatch):
+    from csmodernmap.cmm import DocumentSession, load_document
+    from csmodernmap.rmp_generation import generate_rmp
+
+    def unexpected(*args, **kwargs):
+        raise AssertionError("RMP does not draw world coordinates")
+
+    document = load_document(Path(__file__).parent / "fixtures/basan_rings.mmap")
+    session = DocumentSession(document)
+    monkeypatch.setattr("csmodernmap.transit_context.resolve_route_geometry", unexpected)
+    result = generate_rmp(document, {"types": ["Metro"], "facilities_enabled": False},
+                          session=session)
+    assert result["stations"] and result["lines"]
+    assert result["facilities"] == []
+    assert session.service_cache.get("_legacy_view", {}) is not None
+
+
+def test_legacy_layout_overrides_ignore_retired_shared_segments():
+    from csmodernmap.cmm import load_document
+    from csmodernmap.rmp_generation import generate_rmp
+
+    document = load_document(Path(__file__).parent / "fixtures/basan_rings.mmap")
+    edits = {
+        "stations": [{"source_nodes": [12549, 12550], "station_type": "interchange"}],
+        "lines": [{"line_id": 150, "loop": False}],
+    }
+    options = {"types": ["Metro"], "metro_edits": edits}
+    expected = generate_rmp(document, options)
+    legacy = {**edits, "shared_segments": [
+        {"start": "nodes:1", "end": "nodes:2", "line_ids": [150, 191]},
+    ]}
+    result = generate_rmp(document, {**options, "metro_edits": legacy})
+    assert result == expected
+    diagnostics = result["diagnostics"]
+    assert not diagnostics["edit_issues"]
+    assert "editor_scene" not in diagnostics
+    assert "shared_segments" not in diagnostics
+    station_id, = diagnostics["station_types"]
+    assert any(row["id"] == station_id and row["transfer"] for row in result["stations"])

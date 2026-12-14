@@ -1,7 +1,6 @@
 """Theme editing validates pixel-v2. Historical data stays untouched until Update Theme."""
 from __future__ import annotations
 import copy
-import math
 import json
 from functools import lru_cache
 
@@ -18,24 +17,12 @@ def field_default(path):
         value = value[key]
     return copy.deepcopy(value)
 
-def cleanup_theme(data):
-    # The library can retain an old source for explicit update, without interpreting its sizes.
-    from .pixel_sizes import is_pixel_theme, validate
-    if is_pixel_theme(data):
-        validate(data)
-    return copy.deepcopy(data)
-
-def normalize_theme(data):
-    from .pixel_sizes import validate
-    validate(data)
-    return copy.deepcopy(data)
-
 _POI_ICON_PROCESSING_KEYS = {
     "show_decorative_pois",
     "enabled", "merge_enabled", "merge_distance", "facility_hierarchy",
     "max_per_cell", "min_priority", "categories",
     "hidden_categories", "show_name", "name_filters", "visual_merge_enabled",
-    "visual_merge_distance", "active_profile", "visibility_snapshot",
+    "visual_merge_distance", "active_profile", "visibility_snapshot", "png_export",
     "target", "use_game_names",
 }
 
@@ -44,7 +31,7 @@ def sanitize_theme_data(raw: object) -> dict:
     if not isinstance(raw, dict):
         raise ValueError("theme data must be an object")
     from .ribbon_schema import FIELDS
-    data = cleanup_theme(raw)
+    data = copy.deepcopy(raw)
     buildings = data.setdefault("buildings", {})
     if isinstance(buildings, dict):
         for key in ("residential", "commercial", "industrial", "office",
@@ -84,37 +71,33 @@ def migrate_terrain_colors(terrain: dict) -> dict:
 
 def validate_theme_values(data: dict) -> None:
     """在编辑边界拒绝格式错误的数值、尺寸或渐变输入。"""
-    from .theme_metadata import field_kind
+    from .pixel_sizes import validate
+    validate(data)
+    validate_theme_appearance(data)
+
+
+def validate_theme_appearance(data: dict) -> None:
+    """像素尺寸校验已拒绝非有限值。这里检查配色、透明度和渐变结构。"""
     from .building_categories import validate_category_colors
     from .satellite_filter import image_key
-    from .pixel_sizes import is_pixel_theme, validate
-    validate(data)
     image_key(data)
-    buildings = data.get('buildings', {})
+    buildings = data.get("buildings")
     if isinstance(buildings, dict):
         validate_category_colors(buildings)
-    def walk(value, path):
-        if path[:2] == ("terrain", "ground"):
-            return
-        dotted = ".".join(path)
-        if path == ("roads", "opacity"):
-            if (isinstance(value, bool) or not isinstance(value, (int, float))
-                    or not math.isfinite(value) or not 0 <= value <= 1):
-                raise ValueError(f"{dotted}: expected an opacity between 0 and 1")
-        if isinstance(value, dict):
-            for key, child in value.items():
-                walk(child, path + (str(key),))
-        elif isinstance(value, list):
-            if path[:1] == ("terrain",) and path[-1:] in (("elevation_colors",), ("mountain_colors",)):
-                for index, stop in enumerate(value):
-                    prefix = f"{dotted}.{index}"
-                    if not isinstance(stop, dict) or not {"threshold", "color"} <= stop.keys():
-                        raise ValueError(f"{prefix}: expected height and color")
-                    height = stop["threshold"]
-                    if isinstance(height, bool) or not isinstance(height, (int, float)) or not math.isfinite(height):
-                        raise ValueError(f"{prefix}.threshold: expected a finite height")
-            for index, child in enumerate(value):
-                walk(child, path + (str(index),))
-        elif isinstance(value, float) and not math.isfinite(value):
-            raise ValueError(f"{dotted}: expected a finite number")
-    walk(data, ())
+    roads = data.get("roads", {})
+    if "opacity" in roads:
+        opacity = roads["opacity"]
+        if type(opacity) not in (int, float) or not 0 <= opacity <= 1:
+            raise ValueError("roads.opacity: expected an opacity between 0 and 1")
+    terrain = data.get("terrain")
+    if not isinstance(terrain, dict):
+        return
+    for key in ("elevation_colors", "mountain_colors"):
+        stops = terrain.get(key)
+        if not isinstance(stops, list):
+            continue
+        for index, stop in enumerate(stops):
+            if not isinstance(stop, dict) or not {"threshold", "color"} <= stop.keys():
+                raise ValueError(f"terrain.{key}.{index}: expected height and color")
+            if type(stop["threshold"]) not in (int, float):
+                raise ValueError(f"terrain.{key}.{index}.threshold: expected a finite height")

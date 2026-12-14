@@ -148,13 +148,3 @@ def render_badges(items, kinds, preset: str, size: float, font, background: str)
         result.alpha_composite(badge, (x, 0))
         x += badge.width + seam
     return result.resize((max(round(result.width / 2), 1), max(round(height / 2), 1)), Image.Resampling.LANCZOS)
-
-
-@lru_cache(maxsize=len(PRESET_IDS))
-def preset_thumbnail(preset: str) -> Image.Image:
-    """下拉框共用的 80×32 逻辑像素小样，以 2 倍分辨率保留细线。"""
-    badge = render_badges([("12", (20, 137, 128))], ["Bus"], preset, 28,
-                          ImageFont.load_default(size=56), "#F6F7F9")
-    image = Image.new("RGBA", (160, 64))
-    image.alpha_composite(badge, (4, (image.height - badge.height) // 2))
-    return image

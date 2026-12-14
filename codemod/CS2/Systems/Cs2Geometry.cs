@@ -3,591 +3,222 @@ using System.Collections.Generic;
 using Colossal.Mathematics;
 using Unity.Entities;
 using Unity.Mathematics;
+using Net = Game.Net;
+using Prefabs = Game.Prefabs;
 
 namespace CSLModernMap.Systems
 {
-    /// <summary>计算道路和路口的导出几何</summary>
     internal static class Cs2Geometry
     {
-        private const float NodeInterpolationThreshold = 1f;
-        private const float NodeInterpolationGap = 0.5f;
-        private const float RoundaboutInterpolationThreshold = 0.5f;
-        private const float RoundaboutInterpolationGap = 0.2f;
-        private const float SegmentInterpolationThreshold = 1f;
-        private const float SegmentInterpolationGap = 1f;
-
+        /// <summary>同一路口的相邻道路共用连接关系和环岛半径。</summary>
         internal sealed class RoadGeometryContext
         {
-            private readonly Dictionary<Entity, float> m_AttachedRadii;
+            private readonly EntityManager m_Entities;
+            private readonly Dictionary<Entity, float> m_Radii = new Dictionary<Entity, float>();
+            private readonly Dictionary<Entity, (bool Roundabout, bool Terminus, float Radius)> m_Junctions = new();
 
-            internal RoadGeometryContext(Dictionary<Entity, float> attachedRadii)
+            internal RoadGeometryContext(EntityManager em)
             {
-                m_AttachedRadii = attachedRadii;
-            }
-
-            internal bool TryGetAttachedRadius(Entity node, out float radius)
-            {
-                return m_AttachedRadii.TryGetValue(node, out radius);
-            }
-        }
-
-        private readonly struct RoundaboutData
-        {
-            internal RoundaboutData(float3 position, float innerRadius)
-            {
-                Position = position;
-                InnerRadius = innerRadius;
-            }
-
-            internal float3 Position { get; }
-            internal float InnerRadius { get; }
-        }
-
-        internal readonly struct RoadGeometryResult
-        {
-            internal RoadGeometryResult(List<float3> centerline, List<float3> footprint)
-            {
-                Centerline = centerline;
-                Footprint = footprint;
-            }
-
-            internal List<float3> Centerline { get; }
-            internal List<float3> Footprint { get; }
-        }
-
-        internal static RoadGeometryResult BuildRoadGeometry(
-            EntityManager em,
-            RoadGeometryContext context,
-            Entity entity,
-            Game.Net.Edge edge,
-            Game.Net.Curve curve,
-            float width,
-            bool includeFootprint)
-        {
-            return new RoadGeometryResult(
-                BuildCenterline(em, entity, edge, curve),
-                includeFootprint
-                    ? BuildRoadFootprint(em, context, entity, edge, width)
-                    : new List<float3>());
-        }
-
-        internal static RoadGeometryContext BuildRoadGeometryContext(EntityManager em)
-        {
-            var radii = new Dictionary<Entity, float>();
-            using (var query = em.CreateEntityQuery(
-                ComponentType.ReadOnly<Game.Objects.Attached>(),
-                ComponentType.ReadOnly<Game.Prefabs.PrefabRef>()))
-            using (var entities = query.ToEntityArray(Unity.Collections.Allocator.Temp))
-            {
-                for (var i = 0; i < entities.Length; i++)
+                m_Entities = em;
+                using var query = em.CreateEntityQuery(
+                    ComponentType.ReadOnly<Game.Objects.Attached>(), ComponentType.ReadOnly<Prefabs.PrefabRef>());
+                using var attachments = query.ToEntityArray(Unity.Collections.Allocator.Temp);
+                foreach (var attachment in attachments)
                 {
-                    var attachment = entities[i];
-                    var parent = em.GetComponentData<Game.Objects.Attached>(attachment).m_Parent;
-                    var prefab = em.GetComponentData<Game.Prefabs.PrefabRef>(attachment).m_Prefab;
-                    if (parent == Entity.Null
-                        || !em.HasComponent<Game.Prefabs.NetObjectData>(prefab)
-                        || !em.HasComponent<Game.Prefabs.ObjectGeometryData>(prefab))
+                    var prefab = em.GetComponentData<Prefabs.PrefabRef>(attachment).m_Prefab;
+                    if (!em.HasComponent<Prefabs.NetObjectData>(prefab)
+                        || !em.HasComponent<Prefabs.ObjectGeometryData>(prefab)) continue;
+                    var flags = em.GetComponentData<Prefabs.NetObjectData>(prefab).m_CompositionFlags;
+                    if ((flags.m_General & Prefabs.CompositionFlags.General.Roundabout) == 0) continue;
+                    var geometry = em.GetComponentData<Prefabs.ObjectGeometryData>(prefab);
+                    bool circular = (geometry.m_Flags & Game.Objects.GeometryFlags.Circular) != 0;
+                    float radius = circular ? math.cmax(geometry.m_Size.xz) / 2f : 0f;
+                    if ((geometry.m_Flags & Game.Objects.GeometryFlags.CircularLeg) != 0)
                     {
-                        continue;
+                        float leg = math.cmax(geometry.m_LegSize.xz) / 2f;
+                        radius = circular ? math.min(radius, leg) : leg;
                     }
-
-                    var netObject = em.GetComponentData<Game.Prefabs.NetObjectData>(prefab);
-                    if ((netObject.m_CompositionFlags.m_General
-                         & Game.Prefabs.CompositionFlags.General.Roundabout) == 0)
-                    {
-                        continue;
-                    }
-
-                    var geometry = em.GetComponentData<Game.Prefabs.ObjectGeometryData>(prefab);
-                    var circular = (geometry.m_Flags & Game.Objects.GeometryFlags.Circular) != 0;
-                    var circularLeg = (geometry.m_Flags & Game.Objects.GeometryFlags.CircularLeg) != 0;
-                    var radius = 0f;
-                    if (circular)
-                    {
-                        radius = math.cmax(geometry.m_Size.xz) / 2f;
-                    }
-                    if (circularLeg)
-                    {
-                        var legRadius = math.cmax(geometry.m_LegSize.xz) / 2f;
-                        radius = circular ? math.min(radius, legRadius) : legRadius;
-                    }
-                    if (radius > 0f)
-                    {
-                        radii[parent] = radius;
-                    }
+                    if (radius > 0) m_Radii[em.GetComponentData<Game.Objects.Attached>(attachment).m_Parent] = radius;
                 }
             }
-            return new RoadGeometryContext(radii);
-        }
 
-        /// <summary>将裁切后的路段中心线连接到节点并交由渲染端处理宽度过渡</summary>
-        internal static List<float3> BuildCenterline(
-            EntityManager em,
-            Entity entity,
-            Game.Net.Edge edge,
-            Game.Net.Curve curve)
-        {
-            var points = new List<float3>();
-            if (!em.HasComponent<Game.Net.StartNodeGeometry>(entity)
-                || !em.HasComponent<Game.Net.EndNodeGeometry>(entity)
-                || !em.HasComponent<Game.Net.Node>(edge.m_Start)
-                || !em.HasComponent<Game.Net.Node>(edge.m_End))
+            internal (List<float3> Centerline, List<float3> Footprint) Build(
+                Entity entity, Net.Edge edge, Bezier4x3 curve, float footprintWidth)
             {
-                Interpolate(curve.m_Bezier, points, 1f, 1f, true);
-                return points;
-            }
-
-            var startCurve = em.GetComponentData<Game.Net.StartNodeGeometry>(entity)
-                .m_Geometry.m_Middle;
-            var endCurve = em.GetComponentData<Game.Net.EndNodeGeometry>(entity)
-                .m_Geometry.m_Middle;
-            var mainCurve = curve.m_Bezier;
-            var includeStart = MathUtils.Length(startCurve) > 0f;
-            var includeEnd = MathUtils.Length(endCurve) > 0f;
-
-            IsContinuous(startCurve, mainCurve, out var startT, true);
-            IsContinuous(mainCurve, endCurve, out var endT, false);
-            var trimmedMain = Trim(
-                mainCurve,
-                includeStart ? startT : 0f,
-                includeEnd ? endT : 1f);
-
-            var startNodePosition = em.GetComponentData<Game.Net.Node>(edge.m_Start).m_Position;
-            var endNodePosition = em.GetComponentData<Game.Net.Node>(edge.m_End).m_Position;
-
-            if (includeStart)
-            {
-                Interpolate(
-                    BuildStartConnection(startNodePosition, trimmedMain.a, trimmedMain.b),
-                    points,
-                    NodeInterpolationThreshold,
-                    NodeInterpolationGap,
-                    false);
-            }
-
-            Interpolate(trimmedMain, points, 1f, 1f, !includeEnd);
-
-            if (includeEnd)
-            {
-                Interpolate(
-                    BuildEndConnection(trimmedMain.d, trimmedMain.c, endNodePosition),
-                    points,
-                    NodeInterpolationThreshold,
-                    NodeInterpolationGap,
-                    true);
-            }
-
-            return points;
-        }
-
-        internal static List<float3> BuildRoadFootprint(
-            EntityManager em,
-            RoadGeometryContext context,
-            Entity entity,
-            Game.Net.Edge edge,
-            float width)
-        {
-            var points = new List<float3>();
-            if (width <= 0f
-                || !em.HasComponent<Game.Net.EdgeGeometry>(entity)
-                || !em.HasComponent<Game.Net.StartNodeGeometry>(entity)
-                || !em.HasComponent<Game.Net.EndNodeGeometry>(entity)
-                || !em.HasComponent<Game.Net.Node>(edge.m_Start)
-                || !em.HasComponent<Game.Net.Node>(edge.m_End)
-                || !em.HasBuffer<Game.Net.ConnectedEdge>(edge.m_Start)
-                || !em.HasBuffer<Game.Net.ConnectedEdge>(edge.m_End))
-            {
-                return points;
-            }
-
-            var edgeGeometry = em.GetComponentData<Game.Net.EdgeGeometry>(entity);
-            var startGeometry = em.GetComponentData<Game.Net.StartNodeGeometry>(entity);
-            var endGeometry = em.GetComponentData<Game.Net.EndNodeGeometry>(entity);
-            var startNode = em.GetComponentData<Game.Net.Node>(edge.m_Start);
-            var endNode = em.GetComponentData<Game.Net.Node>(edge.m_End);
-            var startRoundabout = em.HasComponent<Game.Net.Roundabout>(edge.m_Start);
-            var endRoundabout = em.HasComponent<Game.Net.Roundabout>(edge.m_End);
-            var startRoundaboutData = startRoundabout
-                ? GetRoundaboutData(em, context, edge.m_Start, startNode.m_Position)
-                : default;
-            var endRoundaboutData = endRoundabout
-                ? GetRoundaboutData(em, context, edge.m_End, endNode.m_Position)
-                : default;
-            var startTerminus = IsTerminus(em, edge.m_Start, startRoundabout);
-            var endTerminus = IsTerminus(em, edge.m_End, endRoundabout);
-
-            var scaler = width > 8f ? 1f : width / 8f;
-            var nodeGap = NodeInterpolationGap * scaler;
-            var nodeThreshold = NodeInterpolationThreshold * scaler;
-            var roundaboutGap = RoundaboutInterpolationGap * scaler;
-            var roundaboutThreshold = RoundaboutInterpolationThreshold * scaler;
-            var segmentGap = SegmentInterpolationGap * scaler;
-            var segmentThreshold = SegmentInterpolationThreshold * scaler;
-
-            var mainLeftEnd = edgeGeometry.m_End.m_Left;
-            var mainLeftStart = edgeGeometry.m_Start.m_Left;
-            var mainRightEnd = MathUtils.Invert(edgeGeometry.m_End.m_Right);
-            var mainRightStart = MathUtils.Invert(edgeGeometry.m_Start.m_Right);
-
-            if (endRoundabout)
-            {
-                var leftFront = endGeometry.m_Geometry.m_Left.m_Left;
-                var leftRear = endGeometry.m_Geometry.m_Right.m_Left;
-                var rightFront = MathUtils.Invert(endGeometry.m_Geometry.m_Left.m_Right);
-                var rightRear = MathUtils.Invert(endGeometry.m_Geometry.m_Right.m_Right);
-                var leftContinuous = mainLeftEnd.d.Equals(leftFront.a);
-                var rightContinuous = mainRightEnd.a.Equals(rightFront.d);
-
-                Interpolate(mainLeftEnd, points, segmentThreshold, segmentGap, !leftContinuous);
-                Interpolate(leftFront, points, roundaboutThreshold, roundaboutGap, false);
-                Interpolate(leftRear, points, roundaboutThreshold, roundaboutGap, !endTerminus);
-                if (!endTerminus)
+                var em = m_Entities;
+                var line = new List<float3>();
+                if (!em.HasComponent<Net.StartNodeGeometry>(entity) || !em.HasComponent<Net.EndNodeGeometry>(entity))
                 {
-                    InterpolateRoundabout(
-                        endRoundaboutData.Position,
-                        endRoundaboutData.InnerRadius,
-                        Azimuth(endRoundaboutData.Position.xz, leftRear.d.xz),
-                        Azimuth(endRoundaboutData.Position.xz, rightRear.a.xz),
-                        roundaboutGap,
-                        points);
+                    Interpolate(curve, line, 1f, 1f, true);
+                    return (line, null);
                 }
-                Interpolate(rightRear, points, roundaboutThreshold, roundaboutGap, false);
-                Interpolate(rightFront, points, roundaboutThreshold, roundaboutGap, !rightContinuous);
-                Interpolate(mainRightEnd, points, segmentThreshold, segmentGap, false);
+
+                var start = em.GetComponentData<Net.StartNodeGeometry>(entity).m_Geometry;
+                var end = em.GetComponentData<Net.EndNodeGeometry>(entity).m_Geometry;
+                var a = em.GetComponentData<Net.Node>(edge.m_Start).m_Position;
+                var b = em.GetComponentData<Net.Node>(edge.m_End).m_Position;
+                bool joinA = MathUtils.Length(start.m_Middle) > 0f;
+                bool joinB = MathUtils.Length(end.m_Middle) > 0f;
+                var main = Trim(curve,
+                    joinA ? Nearest(curve, start.m_Middle.a, start.m_Middle.d) : 0f,
+                    joinB ? Nearest(curve, end.m_Middle.d, end.m_Middle.a) : 1f);
+                if (joinA) Interpolate(BuildStartConnection(a, main.a, main.b), line, 1f, 0.5f, false);
+                Interpolate(main, line, 1f, 1f, !joinB);
+                if (joinB) Interpolate(BuildEndConnection(main.d, main.c, b), line, 1f, 0.5f, true);
+
+                if (footprintWidth <= 0f || !em.HasComponent<Net.EdgeGeometry>(entity))
+                    return (line, null);
+
+                var road = em.GetComponentData<Net.EdgeGeometry>(entity);
+                var ring = new List<float3>();
+                float scale = math.min(1f, footprintWidth / 8f);
+                // 沿左侧到终点，沿右侧回起点。以行进方向为准，两端的路口拼法相同。
+                AppendCap(ring, scale, Junction(edge.m_End), b,
+                    road.m_End.m_Left, MathUtils.Invert(road.m_End.m_Right), end);
+                AppendCap(ring, scale, Junction(edge.m_Start), a,
+                    MathUtils.Invert(road.m_Start.m_Right), road.m_Start.m_Left, start);
+                AddDistinct(ring, ring[0]);
+                return (line, ring.Count >= 4 ? ring : null);
+            }
+
+            private (bool Roundabout, bool Terminus, float Radius) Junction(Entity node)
+            {
+                if (m_Junctions.TryGetValue(node, out var junction)) return junction;
+                var em = m_Entities;
+                bool round = em.HasComponent<Net.Roundabout>(node);
+                // 无相邻边时直接使用该路段已有的端部轮廓。
+                if (!em.HasBuffer<Net.ConnectedEdge>(node)) return m_Junctions[node] = (round, true, 0f);
+                bool inferRadius = !m_Radii.TryGetValue(node, out var radius) && round;
+                var edges = em.GetBuffer<Net.ConnectedEdge>(node, true);
+                int roads = 0, paths = 0;
+                bool separateTrack = false;
+                float width = 0;
+                for (int i = 0; i < edges.Length; i++)
+                {
+                    var edge = edges[i].m_Edge;
+                    bool road = em.HasComponent<Net.Road>(edge);
+                    if (road) roads++;
+                    if (road && !inferRadius) continue;
+
+                    bool track = !road && (em.HasComponent<Net.TramTrack>(edge)
+                        || em.HasComponent<Net.TrainTrack>(edge) || em.HasComponent<Net.SubwayTrack>(edge));
+                    if (!em.HasComponent<Net.Composition>(edge))
+                    {
+                        separateTrack |= track;
+                        continue;
+                    }
+                    var composition = em.GetComponentData<Net.Composition>(edge).m_Edge;
+                    if (!road)
+                    {
+                        if (em.HasComponent<Prefabs.RoadComposition>(composition)
+                            || em.HasComponent<Prefabs.TaxiwayComposition>(composition)
+                            || em.HasComponent<Prefabs.PathwayComposition>(composition)) paths++;
+                        else separateTrack |= track;
+                    }
+                    if (inferRadius && (road || track) && em.HasComponent<Prefabs.NetCompositionData>(composition))
+                        width = math.max(width, em.GetComponentData<Prefabs.NetCompositionData>(composition).m_Width);
+                }
+                if (inferRadius) radius = em.GetComponentData<Net.Roundabout>(node).m_Radius - width / 2f;
+                bool terminus = roads + paths <= 2 && !separateTrack && !(round && roads > 1);
+                return m_Junctions[node] = (round, terminus, radius);
+            }
+        }
+
+        private static void AppendCap(List<float3> points, float scale,
+            (bool Roundabout, bool Terminus, float Radius) junction, float3 center,
+            Bezier4x3 incoming, Bezier4x3 outgoing, in Net.EdgeNodeGeometry cap)
+        {
+            Interpolate(incoming, points, scale, scale, true);
+            var entry = cap.m_Left.m_Left;
+            var exit = MathUtils.Invert(cap.m_Right.m_Right);
+            if (junction.Roundabout)
+            {
+                float gap = 0.2f * scale, threshold = 0.5f * scale;
+                Interpolate(entry, points, threshold, gap, false);
+                Interpolate(cap.m_Right.m_Left, points, threshold, gap, !junction.Terminus);
+                if (!junction.Terminus && junction.Radius > 0)
+                    AppendArc(points, center, junction.Radius, cap.m_Right.m_Left.d, exit.a, gap);
+                Interpolate(exit, points, threshold, gap, false);
+                Interpolate(MathUtils.Invert(cap.m_Left.m_Right), points, threshold, gap, true);
             }
             else
             {
-                var left = endGeometry.m_Geometry.m_Left.m_Left;
-                var right = MathUtils.Invert(endGeometry.m_Geometry.m_Right.m_Right);
-                var leftContinuous = mainLeftEnd.d.Equals(left.a);
-                var rightContinuous = mainRightEnd.a.Equals(right.d);
-
-                Interpolate(mainLeftEnd, points, segmentThreshold, segmentGap, !leftContinuous);
-                Interpolate(left, points, nodeThreshold, nodeGap, true);
-                if (!endTerminus)
-                {
-                    AddDistinct(points, endNode.m_Position);
-                }
-                Interpolate(right, points, nodeThreshold, nodeGap, !rightContinuous);
-                Interpolate(mainRightEnd, points, segmentThreshold, segmentGap, false);
+                Interpolate(entry, points, scale, 0.5f * scale, true);
+                if (!junction.Terminus) AddDistinct(points, center);
+                Interpolate(exit, points, scale, 0.5f * scale, true);
             }
-
-            if (startRoundabout)
-            {
-                var leftFront = MathUtils.Invert(startGeometry.m_Geometry.m_Left.m_Right);
-                var leftRear = MathUtils.Invert(startGeometry.m_Geometry.m_Right.m_Right);
-                var rightFront = startGeometry.m_Geometry.m_Left.m_Left;
-                var rightRear = startGeometry.m_Geometry.m_Right.m_Left;
-                var leftContinuous = mainLeftStart.a.Equals(leftFront.d);
-                var rightContinuous = mainRightStart.d.Equals(rightFront.a);
-
-                Interpolate(mainRightStart, points, segmentThreshold, segmentGap, !rightContinuous);
-                Interpolate(rightFront, points, roundaboutThreshold, roundaboutGap, false);
-                Interpolate(rightRear, points, roundaboutThreshold, roundaboutGap, !startTerminus);
-                if (!startTerminus)
-                {
-                    InterpolateRoundabout(
-                        startRoundaboutData.Position,
-                        startRoundaboutData.InnerRadius,
-                        Azimuth(startRoundaboutData.Position.xz, rightRear.d.xz),
-                        Azimuth(startRoundaboutData.Position.xz, leftRear.a.xz),
-                        roundaboutGap,
-                        points);
-                }
-                Interpolate(leftRear, points, roundaboutThreshold, roundaboutGap, false);
-                Interpolate(leftFront, points, roundaboutThreshold, roundaboutGap, !leftContinuous);
-                Interpolate(mainLeftStart, points, segmentThreshold, segmentGap, false);
-            }
-            else
-            {
-                var left = MathUtils.Invert(startGeometry.m_Geometry.m_Right.m_Right);
-                var right = startGeometry.m_Geometry.m_Left.m_Left;
-                var leftContinuous = mainLeftStart.a.Equals(left.d);
-                var rightContinuous = mainRightStart.d.Equals(right.a);
-
-                Interpolate(mainRightStart, points, segmentThreshold, segmentGap, !rightContinuous);
-                Interpolate(right, points, nodeThreshold, nodeGap, true);
-                if (!startTerminus)
-                {
-                    AddDistinct(points, startNode.m_Position);
-                }
-                Interpolate(left, points, nodeThreshold, nodeGap, !leftContinuous);
-                Interpolate(mainLeftStart, points, segmentThreshold, segmentGap, false);
-            }
-
-            if (points.Count > 0)
-            {
-                AddDistinct(points, points[0]);
-            }
-            return points;
+            Interpolate(outgoing, points, scale, scale, false);
         }
 
-        private static RoundaboutData GetRoundaboutData(
-            EntityManager em,
-            RoadGeometryContext context,
-            Entity node,
-            float3 position)
+        private static void AppendArc(List<float3> points, float3 center, float radius, float3 a, float3 b, float gap)
         {
-            var roundabout = em.GetComponentData<Game.Net.Roundabout>(node);
-            var width = 0f;
-            var connected = em.GetBuffer<Game.Net.ConnectedEdge>(node, true);
-            for (var i = 0; i < connected.Length; i++)
+            double from = Math.Atan2(a.x - center.x, a.z - center.z);
+            double to = Math.Atan2(b.x - center.x, b.z - center.z);
+            double arc = (from - to + 2 * Math.PI) % (2 * Math.PI);
+            double step = 4 * Math.Asin(Math.Sqrt(Math.Min(1, gap / (2d * radius))));
+            int sections = Math.Max(1, (int)Math.Ceiling(arc / step));
+            for (int i = 0; i <= sections; i++)
             {
-                var network = connected[i].m_Edge;
-                if (!em.HasComponent<Game.Net.Road>(network)
-                    && !em.HasComponent<Game.Net.TramTrack>(network)
-                    && !em.HasComponent<Game.Net.TrainTrack>(network)
-                    && !em.HasComponent<Game.Net.SubwayTrack>(network))
-                {
-                    continue;
-                }
-                if (!em.HasComponent<Game.Net.Composition>(network))
-                {
-                    continue;
-                }
-                var composition = em.GetComponentData<Game.Net.Composition>(network).m_Edge;
-                if (em.HasComponent<Game.Prefabs.NetCompositionData>(composition))
-                {
-                    var data = em.GetComponentData<Game.Prefabs.NetCompositionData>(composition);
-                    width = math.max(width, data.m_Width / 2f);
-                }
-            }
-
-            var innerRadius = context.TryGetAttachedRadius(node, out var attachedRadius)
-                ? attachedRadius
-                : roundabout.m_Radius - width;
-            return new RoundaboutData(position, innerRadius);
-        }
-
-        private static bool IsTerminus(EntityManager em, Entity node, bool roundabout)
-        {
-            var connected = em.GetBuffer<Game.Net.ConnectedEdge>(node, true);
-            var roadCount = 0;
-            var pathRoadCount = 0;
-            var trackCount = 0;
-            for (var i = 0; i < connected.Length; i++)
-            {
-                var network = connected[i].m_Edge;
-                if (em.HasComponent<Game.Net.Road>(network))
-                {
-                    roadCount++;
-                    continue;
-                }
-
-                if (em.HasComponent<Game.Net.Composition>(network))
-                {
-                    var composition = em.GetComponentData<Game.Net.Composition>(network).m_Edge;
-                    if (em.HasComponent<Game.Prefabs.RoadComposition>(composition)
-                        || em.HasComponent<Game.Prefabs.TaxiwayComposition>(composition)
-                        || em.HasComponent<Game.Prefabs.PathwayComposition>(composition))
-                    {
-                        pathRoadCount++;
-                        continue;
-                    }
-                }
-
-                if (em.HasComponent<Game.Net.TramTrack>(network)
-                    || em.HasComponent<Game.Net.TrainTrack>(network)
-                    || em.HasComponent<Game.Net.SubwayTrack>(network))
-                {
-                    trackCount++;
-                }
-            }
-
-            var result = roadCount + pathRoadCount <= 2 && trackCount == 0;
-            if (result && roundabout && roadCount > 1)
-            {
-                result = false;
-            }
-            return result;
-        }
-
-        private static double Azimuth(float2 from, float2 to)
-        {
-            var vector = to - from;
-            var length = math.sqrt(vector.x * vector.x + vector.y * vector.y);
-            if (length <= 0f)
-            {
-                return 0d;
-            }
-            var angle = math.asin(vector.x / length);
-            if (vector.y < 0f)
-            {
-                return math.PI_DBL - angle;
-            }
-            return vector.x >= 0f ? angle : math.PI2_DBL + angle;
-        }
-
-        private static void InterpolateRoundabout(
-            float3 center,
-            float radius,
-            double fromAzimuth,
-            double toAzimuth,
-            float threshold,
-            List<float3> points)
-        {
-            if (radius <= 0f)
-            {
-                return;
-            }
-            if (fromAzimuth < toAzimuth)
-            {
-                fromAzimuth += math.PI2_DBL;
-            }
-            var maximumAngle = 4d * math.asin(math.sqrt(threshold / 2d / radius));
-            if (maximumAngle > 60d)
-            {
-                maximumAngle = 60d;
-            }
-            var count = (int)math.ceil((fromAzimuth - toAzimuth) / maximumAngle) + 1;
-            var step = (fromAzimuth - toAzimuth) / Math.Max(count - 1, 1);
-            for (var i = 0; i < count; i++)
-            {
-                var angle = fromAzimuth - step * i;
-                AddDistinct(points, new float3(
-                    center.x + (float)(math.sin(angle) * radius),
-                    center.y,
-                    center.z + (float)(math.cos(angle) * radius)));
+                double angle = from - arc * i / sections;
+                AddDistinct(points, center + new float3((float)Math.Sin(angle), 0, (float)Math.Cos(angle)) * radius);
             }
         }
 
-        private static Bezier4x3 BuildStartConnection(
-            float3 nodePosition,
-            float3 boundaryPoint,
-            float3 boundaryTangent)
-        {
-            var span = math.distance(nodePosition, boundaryPoint);
-            var handle = StartTrim(
-                new Line3.Segment(boundaryPoint, boundaryTangent),
-                -span * 0.33f).b;
-            // The incoming handle must lie behind the start of the main curve.
-            // A positive trim overshoots the boundary and folds the connection.
-            return new Bezier4x3(nodePosition, nodePosition, handle, boundaryPoint);
-        }
+        // 从主线的端点沿反向切线延伸，避免连接曲线在交界处折返。
+        private static float3 Handle(float3 node, float3 boundary, float3 tangent) =>
+            boundary - math.normalizesafe(tangent - boundary) * (math.distance(node, boundary) * 0.33f);
 
-        private static Bezier4x3 BuildEndConnection(
-            float3 boundaryPoint,
-            float3 boundaryTangent,
-            float3 nodePosition)
-        {
-            var span = math.distance(boundaryPoint, nodePosition);
-            var handle = StartTrim(
-                new Line3.Segment(boundaryPoint, boundaryTangent),
-                -span * 0.33f).b;
-            // boundaryTangent is the main curve's preceding control point;
-            // extend away from it to continue towards the end node.
-            return new Bezier4x3(boundaryPoint, handle, nodePosition, nodePosition);
-        }
+        private static Bezier4x3 BuildStartConnection(float3 node, float3 boundary, float3 tangent) =>
+            new Bezier4x3(node, node, Handle(node, boundary, tangent), boundary);
 
-        private static Line3.Segment StartTrim(Line3.Segment line, float length)
-        {
-            var vector = (line.b - line.a) / MathUtils.Length(line) * length;
-            return new Line3.Segment(line.a, line.a + vector);
-        }
+        private static Bezier4x3 BuildEndConnection(float3 boundary, float3 tangent, float3 node) =>
+            new Bezier4x3(boundary, Handle(node, boundary, tangent), node, node);
 
         internal static List<float3> BuildPath(Bezier4x3 curve, float2 targetDelta)
         {
             var points = new List<float3>();
-            Interpolate(
-                Trim(curve, targetDelta.x, targetDelta.y),
-                points,
-                2f,
-                4f,
-                true);
+            Interpolate(Trim(curve, targetDelta.x, targetDelta.y), points, 2f, 4f, true);
             return points;
         }
 
-        private static bool IsContinuous(
-            Bezier4x3 first,
-            Bezier4x3 second,
-            out float t,
-            bool secondT)
+        private static float Nearest(Bezier4x3 curve, float3 a, float3 b)
         {
-            if (secondT)
-            {
-                var distanceA = MathUtils.Distance(second, first.a, out var tA);
-                var distanceD = MathUtils.Distance(second, first.d, out var tD);
-                var continuous = distanceA > distanceD;
-                t = continuous ? tD : tA;
-                return continuous;
-            }
-
-            var firstDistanceA = MathUtils.Distance(first, second.a, out var firstTA);
-            var firstDistanceD = MathUtils.Distance(first, second.d, out var firstTD);
-            var firstContinuous = firstDistanceD > firstDistanceA;
-            t = firstContinuous ? firstTA : firstTD;
-            return firstContinuous;
+            var da = MathUtils.Distance(curve, a, out var ta);
+            var db = MathUtils.Distance(curve, b, out var tb);
+            return da <= db ? ta : tb;
         }
 
+        // 用两端的位置和切线恢复裁切后的三次曲线，负跨度自然保留反向路径。
         private static Bezier4x3 Trim(Bezier4x3 curve, float t0, float t1)
         {
-            var u0 = 1f - t0;
-            var u1 = 1f - t1;
-            var q1 = u0 * u0 * u0 * curve.a
-                + 3f * t0 * u0 * u0 * curve.b
-                + 3f * t0 * t0 * u0 * curve.c
-                + t0 * t0 * t0 * curve.d;
-            var q2 = u0 * u0 * u1 * curve.a
-                + (2f * t0 * u0 * u1 + t1 * u0 * u0) * curve.b
-                + (2f * t0 * t1 * u0 + t0 * t0 * u1) * curve.c
-                + t0 * t0 * t1 * curve.d;
-            var q3 = u0 * u1 * u1 * curve.a
-                + (2f * t1 * u0 * u1 + t0 * u1 * u1) * curve.b
-                + (2f * t0 * t1 * u1 + t1 * t1 * u0) * curve.c
-                + t0 * t1 * t1 * curve.d;
-            var q4 = u1 * u1 * u1 * curve.a
-                + 3f * t1 * u1 * u1 * curve.b
-                + 3f * t1 * t1 * u1 * curve.c
-                + t1 * t1 * t1 * curve.d;
-            return new Bezier4x3(q1, q2, q3, q4);
+            float3 HandleOffset(float t)
+            {
+                float u = 1f - t;
+                return (t1 - t0) * (u * u * (curve.b - curve.a)
+                    + 2f * t * u * (curve.c - curve.b) + t * t * (curve.d - curve.c));
+            }
+            var a = MathUtils.Position(curve, t0);
+            var b = MathUtils.Position(curve, t1);
+            return new Bezier4x3(a, a + HandleOffset(t0), b - HandleOffset(t1), b);
         }
 
-        private static bool IsStraightLine(Bezier4x3 curve, float threshold)
+        private static void Interpolate(Bezier4x3 curve, List<float3> points, float threshold, float gap, bool includeLast)
         {
-            var line = MathUtils.Line(curve);
-            return MathUtils.Distance(line.xz, curve.b.xz, out _) <= threshold
-                && MathUtils.Distance(line.xz, curve.c.xz, out _) <= threshold;
-        }
-
-        private static void Interpolate(
-            Bezier4x3 curve,
-            List<float3> points,
-            float threshold,
-            float gap,
-            bool includeLast)
-        {
-            if (IsStraightLine(curve, threshold))
+            AddDistinct(points, curve.a);
+            var line = MathUtils.Line(curve).xz;
+            if (MathUtils.Distance(line, curve.b.xz, out _) > threshold
+                || MathUtils.Distance(line, curve.c.xz, out _) > threshold)
             {
-                AddDistinct(points, curve.a);
-                if (includeLast)
-                {
-                    AddDistinct(points, curve.d);
-                }
-
-                return;
+                int sections = (int)Math.Ceiling(MathUtils.Length(curve) / gap) + 1;
+                for (int i = 1; i < sections; i++)
+                    AddDistinct(points, MathUtils.Position(curve, (float)i / sections));
             }
-
-            var sections = (int)Math.Ceiling(MathUtils.Length(curve) / gap);
-            for (var i = 0; i <= sections + 1; i++)
-            {
-                if (!includeLast && i == sections + 1)
-                {
-                    break;
-                }
-
-                AddDistinct(
-                    points,
-                    MathUtils.Position(curve, (float)i / (sections + 1)));
-            }
+            if (includeLast) AddDistinct(points, curve.d);
         }
 
         private static void AddDistinct(List<float3> points, float3 point)
         {
-            if (points.Count == 0 || !points[points.Count - 1].Equals(point))
-            {
-                points.Add(point);
-            }
+            if (points.Count == 0 || !points[points.Count - 1].Equals(point)) points.Add(point);
         }
-
     }
 }

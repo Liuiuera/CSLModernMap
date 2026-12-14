@@ -20,54 +20,18 @@ from __future__ import annotations
 PAD_METERS = 100.0
 
 
-def _entity_points(entity):
-    """取元素形状点（兼容 legacy Segment 与 CMM NetworkSegment）。"""
-    pts = getattr(entity, "points", None)
-    if pts is None:
-        geometry = getattr(entity, "geometry", None)
-        pts = getattr(geometry, "points", ()) if geometry is not None else ()
-    return pts
-
-
-def seg_bbox(seg):
-    """路段 AABB (x0, z0, x1, z1)。结果缓存到 seg._bbox（只算一次）。"""
-    b = getattr(seg, "_bbox", None)
-    if b is None:
-        pts = _entity_points(seg)
-        if not pts:
-            b = (0.0, 0.0, 0.0, 0.0)
-        else:
-            xs = [p.x for p in pts]
-            zs = [p.z for p in pts]
-            b = (min(xs), min(zs), max(xs), max(zs))
-        try:
-            seg._bbox = b
-        except AttributeError:  # frozen dataclass：放弃缓存仍可正确返回
-            pass
-    return b
-
-
 def building_bbox(b):
-    """建筑 AABB（轮廓点外包矩形）。结果缓存到 b._bbox。
-
-    兼容 legacy Building（.points）与 CMM Building（.footprint.points）。
-    """
+    """标准地图建筑的轮廓包围盒，在首次裁剪时缓存。"""
     bb = getattr(b, "_bbox", None)
     if bb is None:
-        pts = getattr(b, "points", None)
-        if pts is None:
-            footprint = getattr(b, "footprint", None)
-            pts = footprint.points if footprint is not None else ()
-        if not pts:
-            bb = (0.0, 0.0, 0.0, 0.0)
-        else:
-            xs = [p.x for p in pts]
-            zs = [p.z for p in pts]
+        points = b.footprint.points
+        if points:
+            xs = [p.x for p in points]
+            zs = [p.z for p in points]
             bb = (min(xs), min(zs), max(xs), max(zs))
-        try:
-            b._bbox = bb
-        except AttributeError:
-            pass
+        else:
+            bb = (0.0, 0.0, 0.0, 0.0)
+        b._bbox = bb
     return bb
 
 

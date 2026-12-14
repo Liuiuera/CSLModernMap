@@ -40,6 +40,7 @@ public sealed partial class MainWindow
         _workspaceOpenMenu = Action(UiLanguage.Text("MainWindow_File_BuildFileMenu_CF2A3F856E"), "file.open", Symbol.OpenFile, "Ctrl+O");
         _openCityMenu = Action(UiLanguage.Text("MainWindow_File_BuildFileMenu_CF2A3F856E"), "file.open_city", Symbol.OpenFile);
         file.Items.Add(_fileRecentMenu);
+        file.Opening += (_, _) => _ = RunAsync(CheckRecentFilesAsync);
         file.Items.Add(new MenuFlyoutSeparator());
         _workspaceSaveMenu = Action(UiLanguage.Text("MainWindow_File_BuildFileMenu_D5962F4266"), "map.save_png", Symbol.Save, "Ctrl+S");
         _workspaceSaveAsMenu = Action(RmpText("SaveAs"), "workspace.saveAs", shortcut: "Ctrl+Shift+S");
@@ -50,6 +51,7 @@ public sealed partial class MainWindow
         var resetChoices = new MenuFlyoutItem { Text = UiLanguage.Text("Workflow_Reset"), Icon = new SymbolIcon(Symbol.Undo) };
         resetChoices.Click += async (_, _) => await RunAsync(() =>
         {
+            _workflowChoices.Clear();
             UserData.ResetWorkflowChoices(_ribbonLayoutDirectory);
             return Task.CompletedTask;
         });
@@ -132,21 +134,46 @@ public sealed partial class MainWindow
         await OpenPathAsync(export.MapFile.FullName);
     }
 
-    private void RefreshFileRecent()
+    private string[]? _recentPaths;
+    private int _recentCheck;
+
+    private void RefreshRecentMenus(JsonElement files)
     {
+        var paths = files.EnumerateArray().Select(item => item.GetString()!)
+            .Where(path => !string.IsNullOrWhiteSpace(path));
+        if (_recentPaths is not null && _recentPaths.SequenceEqual(paths)) return;
+        _recentPaths = paths.ToArray();
+        _recentMenu?.Items.Clear();
         _fileRecentMenu.Items.Clear();
-        if (_snapshot.ValueKind != System.Text.Json.JsonValueKind.Object) return;
-        foreach (var item in _snapshot.GetProperty("recentFiles").EnumerateArray())
+        foreach (var path in _recentPaths)
         {
-            var path = item.GetString();
-            if (string.IsNullOrWhiteSpace(path)) continue;
-            var exists = File.Exists(path);
-            var command = new MenuFlyoutItem { Text = Path.GetFileName(path) };
-            ToolTipService.SetToolTip(command, exists ? path : UiLanguage.Text("MainWindow_File_RefreshFileRecent_95D7E39D01") + path);
-            command.Click += async (_, _) => await RunAsync(() => OpenPathAsync(path));
+            MenuFlyoutItem Entry()
+            {
+                var item = new MenuFlyoutItem { Text = Path.GetFileName(path) };
+                item.Click += async (_, _) => await RunAsync(() => OpenPathAsync(path));
+                return item;
+            }
+            _recentMenu?.Items.Add(Entry());
+            var command = Entry();
+            ToolTipService.SetToolTip(command, path);
             _fileRecentMenu.Items.Add(command);
         }
-        if (_fileRecentMenu.Items.Count == 0)
+        if (_recentPaths.Length == 0)
+        {
+            _recentMenu?.Items.Add(new MenuFlyoutItem { Text = UiLanguage.Text("MainWindow_xaml_RefreshSnapshotAsync_C3FE933AA4"), IsEnabled = false });
             _fileRecentMenu.Items.Add(new MenuFlyoutItem { Text = UiLanguage.Text("MainWindow_File_RefreshFileRecent_C3FE933AA4"), IsEnabled = false });
+        }
+        else if (_fileMenu?.IsOpen == true) _ = RunAsync(CheckRecentFilesAsync);
+    }
+
+    private async Task CheckRecentFilesAsync()
+    {
+        if (_recentPaths is not { Length: > 0 } paths) return;
+        var check = ++_recentCheck;
+        var exists = await Task.Run(() => paths.Select(File.Exists).ToArray());
+        if (_closing || check != _recentCheck || paths != _recentPaths) return;
+        for (var i = 0; i < paths.Length; ++i)
+            ToolTipService.SetToolTip(_fileRecentMenu.Items[i], exists[i] ? paths[i] :
+                UiLanguage.Text("MainWindow_File_RefreshFileRecent_95D7E39D01") + paths[i]);
     }
 }

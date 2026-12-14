@@ -7,5 +7,6 @@
   <ItemGroup>
     <Compile Include="../../codemod/CS2/Systems/ExportPaths.cs" Link="ExportPaths.cs" />
     <Compile Include="../../codemod/shared/GameExportDirectories.cs" Link="GameExportDirectories.cs" />
+    <Compile Include="../../dev/CSLModernMapRenderer/winui/RecentCmmExport.cs" Link="RecentCmmExport.cs" />
   </ItemGroup>
 </Project>

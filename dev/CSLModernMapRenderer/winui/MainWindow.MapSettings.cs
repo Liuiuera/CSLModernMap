@@ -44,7 +44,7 @@ public sealed partial class MainWindow
             var original = JsonNode.Parse(data.GetProperty("fields").GetRawText())!.AsObject();
             var fields = (JsonObject)original.DeepClone();
             var visibility = JsonNode.Parse(data.GetProperty("visibility").GetRawText())!.AsObject();
-            var textIconsEnabled = data.GetProperty("enabled").GetBoolean();
+            var textIconsEnabled = target != "normal" || data.GetProperty("enabled").GetBoolean();
             var options = new JsonObject();
             var checks = new List<Action>();
             var editableFields = new HashSet<string>();
@@ -278,16 +278,14 @@ public sealed partial class MainWindow
                     ("area", "trees", UiLanguage.Text("Poi_Area"), UiLanguage.Text("Poi_AreaDescription")),
                 })
                 {
-                    if (target != "normal" && group == "area") continue;
-                    if (target == "transit" && group == "transit") continue;
+                    if (target == "transit" && group is "area" or "transit") continue;
                     Row(group, glyph, label, description,
                         Check(visibility["icons"]![group]!.GetValue<bool>(), value => visibility["icons"]![group] = value, label),
                         Check(visibility["names"]![group]!.GetValue<bool>(), value => visibility["names"]![group] = value, label + UiLanguage.Text("MainWindow_MapSettings_ShowMapPoiSettingsAsync_D44E9B3D3B")), "poi", attached: true);
                 }
-                if (target != "normal")
+                if (target == "transit")
                     Row("transit", "bus", UiLanguage.Text("MainWindow_MapSettings_ShowMapPoiSettingsAsync_F7CCD76BF8"), UiLanguage.Text("MainWindow_MapSettings_ShowMapPoiSettingsAsync_AAE29EF00E"), OptionCheck("facilities_enabled", UiLanguage.Text("MainWindow_MapSettings_ShowMapPoiSettingsAsync_4C2772DFEA")),
-                        null,
-                        target == "transit" ? "poi" : null, attached: true);
+                        null, "poi", attached: true);
                 if (artworkEditor is not null)
                     Row("station", "route", UiLanguage.Text("MainWindow_MapSettings_ShowMapPoiSettingsAsync_BFBFD61DB2"), UiLanguage.Text("MainWindow_MapSettings_ShowMapPoiSettingsAsync_788576AD8B"),
                         null, null, "transports");
@@ -420,11 +418,16 @@ public sealed partial class MainWindow
                     var edits = new JsonObject();
                     foreach (var key in editableFields)
                         if (!JsonNode.DeepEquals(fields[key], original[key])) edits[key] = fields[key]?.DeepClone();
-                    await _engine.RequestAsync("setTextIconSettings", new { target, enabled = textIconsEnabled, theme = data.GetProperty("theme").GetString(),
-                        fields = edits,
-                        visibility, options, documentEpoch = epoch });
-                    await RefreshLivePreviewAsync(); await ApplyContextAsync();
+                    var theme = data.GetProperty("theme").GetString();
+                    await _engine.RequestAsync("setTextIconSettings", target == "normal"
+                        ? new { target, theme, fields = edits, visibility, enabled = textIconsEnabled, documentEpoch = epoch }
+                        : new { target, theme, fields = edits, visibility, options, documentEpoch = epoch });
+                    if (!Current()) return false;
+                    await RefreshLivePreviewAsync();
+                    if (!Current()) return false;
                     await RefreshSnapshotAsync();
+                    if (!Current() || epoch != _engineDocumentEpoch) return false;
+                    ApplyContext();
                     await window.RequestCloseAsync();
                     return true;
                 }

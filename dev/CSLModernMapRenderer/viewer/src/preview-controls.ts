@@ -4,7 +4,7 @@ import {controlIcon, setButtonContent, type ControlIcon} from './control-icons';
 import type {NavigationControl} from './routing/ui';
 import {TransitDetails} from './transit-details';
 import {transitModeOptions} from './transit-mode-options';
-import {searchCandidates, searchGroups, type Candidate, type SearchFeature as Feature,
+import {searchSourceKeys, searchCandidates, searchGroups, type Candidate, type SearchFeature as Feature,
   type SearchSources as Sources, type SearchGroup} from './preview-search';
 import './preview-controls.css';
 
@@ -25,8 +25,9 @@ const layerGroups: Array<{title: TextKey; items: Array<[TextKey, ControlIcon]>}>
   {title: 'baseMap', items: [['satellite', 'map'], ['terrain', 'mountain'], ['built_area', 'building-community'], ['land_use', 'map'],
     ['water', 'droplet'], ['road', 'road'], ['building', 'building'], ['railway', 'track']]},
   {title: 'transportFacilities', items: [['traffic', 'traffic-lights'], ['metro', 'train'], ['transit', 'train'],
-    ['poi_area', 'border-outer'], ['poi', 'map-pin']]},
-  {title: 'labelsOther', items: [['label', 'typography'], ['poi_text', 'typography'], ['road_text', 'road'], ['district_text', 'border-outer'],
+    ['poi_area', 'border-outer']]},
+  {title: 'labelsOther', items: [['label', 'typography'], ['road_text', 'road'], ['district_text', 'border-outer'],
+    ['poi', 'map-pin'], ['poi_text', 'typography'],
     ['district', 'border-outer'], ['zone', 'border-all'],
     ['procedural_objects', 'cube'], ['watermark', 'copyright']]},
 ];
@@ -260,9 +261,11 @@ export class PreviewControls {
     onRemove: (): void => this.right.remove(),
   };
 
+  private indexedInputs?: Sources[string][];
   private deferredSearch?: () => Sources;
 
   deferSearch(sources: () => Sources): void {
+    this.indexedInputs = undefined;
     this.deferredSearch = sources;
     if (this.input === document.activeElement && this.input.value) this.search();
   }
@@ -270,8 +273,13 @@ export class PreviewControls {
   rebuild(sources: Sources, preserveSearch = false): void {
     this.deferredSearch = undefined;
     if (!preserveSearch) { this.closeSearch(); this.input.value = ''; }
-    this.sources = sources;
-    this.candidates = searchCandidates(sources); this.root.hidden = false;
+    this.sources = sources; this.root.hidden = false;
+    // The scene updates individual source references in place as resources arrive.
+    const inputs = searchSourceKeys.map(key => sources[key]);
+    const indexed = this.indexedInputs;
+    if (indexed && inputs.every((input, i) => input === indexed[i])) return;
+    this.candidates = searchCandidates(sources);
+    this.indexedInputs = inputs;
     this.navigation.setSearchCandidates(this.candidates, this.locate);
     if (preserveSearch && (!this.results.hidden || !this.searchStatus.hidden)) {
       this.groups = searchGroups(this.candidates, this.input.value);
@@ -305,12 +313,16 @@ export class PreviewControls {
       this.input.value = '';
     }
     if (sceneChanged) {
+      this.indexedInputs = undefined;
       this.sources = {};
       this.candidates = [];
       this.navigation.setSearchCandidates([], this.locate);
     }
   }
-  setSearchIcons(icons: Map<string, ImageData>): void { this.icons = icons; }
+  setSearchIcons(icons: Map<string, ImageData>): void {
+    this.icons = icons;
+    if (!this.results.hidden) this.renderResults();
+  }
 
   setImmersive(immersive: boolean): void {
     this.immersive = immersive;
