@@ -73,7 +73,7 @@ type PreviewCommand = { type: string; inspectorSession?: number; sceneId?: strin
   job?: string; stage?: number; assets?: Record<string, string>; growthLayers?: string[];
   layers?: Record<string, boolean>; symbolLayers?: Record<string, boolean>;
   enabled?: boolean; rotationEnabled?: boolean; guideAvailable?: boolean; pendingLayers?: string[]; lockedLayers?: string[];
-  immersive?: boolean; road?: boolean; district?: boolean; gameNames?: boolean; zone?: boolean; textOnly?: boolean;
+  immersive?: boolean; road?: boolean; district?: boolean; gameNames?: boolean; textOnly?: boolean;
   icons?: Record<string, boolean>; names?: Record<string, boolean> };
 declare global { interface Window { cslPreview: { dispatch: (command: PreviewCommand) => Promise<void> };
   chrome?: { webview?: { postMessage: (message: string) => void;
@@ -110,7 +110,7 @@ const groups: Record<string, string[]> = {
   transit: ['tv-line', 'tv-station', 'tv-station-interchange', 'tv-poi'],
   metro: ['transit', 'stations'],
   district: ['district-fill', 'district-border'], zone: ['zone-fill', 'zone-border'],
-  poi: ['pois', 'transit-pois'], label: ['district-labels', 'zone-labels', 'road-labels'], procedural_objects: ['procedural-objects'], watermark: [] };
+  poi: ['pois', 'transit-pois'], label: ['district-labels', 'road-labels'], procedural_objects: ['procedural-objects'], watermark: [] };
 // 后端分组只用于绘制顺序；可见性和上下文分组有独立语义，不能成为第二套图层堆叠。
 const renderGroups: Record<string, string[]> = {
   satellite: ['satellite'], terrain: ['terrain', 'forest'], built_area: ['built-area', 'built-area-surface'],
@@ -121,7 +121,7 @@ const renderGroups: Record<string, string[]> = {
   procedural_objects: ['procedural-objects'], district: ['district-fill', 'district-border', 'district-surface'],
   zone: ['zone-fill', 'zone-border', 'zone-surface'],
   transit: ['transit', 'stations', 'tv-line', 'tv-station', 'tv-station-interchange'],
-  poi: ['pois', 'transit-pois', 'tv-poi'], label: ['district-labels', 'zone-labels', 'road-labels'], watermark: [],
+  poi: ['pois', 'transit-pois', 'tv-poi'], label: ['district-labels', 'road-labels'], watermark: [],
 };
 const customLayers: string[] = [];
 type LabelMarker = {marker: Marker; group: string; labelType: string; featureColor?: string; transitStationName?: boolean};
@@ -552,14 +552,12 @@ function syncPoiLayerVisibility(): void {
     map.setLayoutProperty(id, 'visibility', enabled ? 'visible' : 'none');
 }
 
-function updateLabelVisibility({road, district, gameNames, zone, icons, names, textOnly, options}: PreviewCommand): void {
+function updateLabelVisibility({road, district, gameNames, icons, names, textOnly, options}: PreviewCommand): void {
   if (!currentTheme || !currentManifest || !icons || !names) return;
   const label = token('label');
   const previous = label.visibility ?? {};
-  const visibility = {...previous, road, district, gameNames, ...(zone === undefined ? {} : {zone})};
-  if (previous.road !== road || previous.district !== district || previous.gameNames !== gameNames
-      || previous.zone !== visibility.zone) {
-    label.visibility = visibility;
+  if (previous.road !== road || previous.district !== district || previous.gameNames !== gameNames) {
+    label.visibility = {...previous, road, district, gameNames};
     updateBaseTextVisibility();
   }
   const poi = {icons, names, ...(textOnly === undefined ? {} : {textOnly})};
@@ -1547,9 +1545,8 @@ function applyLabelHalo(el: HTMLElement, labelType: string, scale: number): void
   el.style.setProperty('--label-stroke-blur', `${blur * scale}px`);
 }
 const baseTextLayers = [
-  {id: 'district-labels', scope: 'district', labelType: 'district'},
-  {id: 'zone-labels', scope: 'zone', labelType: 'park'},
-  {id: 'road-labels', scope: 'road', labelType: 'road'},
+  {id: 'district-labels', labelType: 'district'},
+  {id: 'road-labels', labelType: 'road'},
 ];
 function nativeTextFont(labelType: string): string[] {
   const asset = currentManifest?.fonts?.[labelType];
@@ -1604,10 +1601,10 @@ function baseTextFilter(scope: string): ExpressionSpecification {
 function addBaseTextLayers(): void {
   // Vellum 原生线路符号共享 MapLibre 的放置、碰撞和字形缓存。
   // 参考 Vellum 7bd3b3f 的 layer-roads.ts，许可证见 VELLUM_LICENSE.txt。
-  for (const {id, scope, labelType} of baseTextLayers) {
-    add({id, type: 'symbol', source: 'labels', minzoom: scope === 'road' ? 14 : 8,
-      filter: baseTextFilter(scope), layout: {
-        'symbol-placement': scope === 'road' ? 'line' : 'point',
+  for (const {id, labelType} of baseTextLayers) {
+    add({id, type: 'symbol', source: 'labels', minzoom: labelType === 'road' ? 14 : 8,
+      filter: baseTextFilter(labelType), layout: {
+        'symbol-placement': labelType === 'road' ? 'line' : 'point',
         'symbol-spacing': Number(token('baseText').road_repeat ?? 320),
         'symbol-sort-key': ['+', ['case', ['==', ['get', 'nameSource'], 'custom'], -100, 0],
           ['*', -1, ['coalesce', ['get', 'priority'], 0]]],
@@ -1621,12 +1618,12 @@ function addBaseTextLayers(): void {
 }
 function updateBaseTextVisibility(): void {
   const visibility = token('label').visibility ?? {};
-  for (const {id, scope} of baseTextLayers) {
+  for (const {id, labelType} of baseTextLayers) {
     if (!map.getLayer(id)) continue;
     const enabled = contextMode === 'map' && currentManifest?.layers.label !== false
-      && visibility[scope] !== false;
+      && visibility[labelType] !== false;
     map.setLayoutProperty(id, 'visibility', enabled ? 'visible' : 'none');
-    map.setFilter(id, baseTextFilter(scope));
+    map.setFilter(id, baseTextFilter(labelType));
   }
 }
 function updateBaseTextLayers(): void {

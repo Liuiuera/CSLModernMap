@@ -6,7 +6,6 @@ from __future__ import annotations
 from typing import Any, Callable, Mapping
 
 from .model import Label, LabelAnchor, LabelKind, LabelSource, stable_label_id
-from .registry import COLLECTOR_REGISTRY, CollectorRegistry
 from .style_resolver import style_ref_for
 from ..layers.district_layer import visible_administrative_districts
 
@@ -88,20 +87,11 @@ DEFAULT_COLLECTORS: dict[str, Callable] = {
 }
 
 
-def default_collector_registry() -> CollectorRegistry:
-    return CollectorRegistry(DEFAULT_COLLECTORS)
-
-
-for _kind, _collector in DEFAULT_COLLECTORS.items():
-    if COLLECTOR_REGISTRY.get(_kind) is None:
-        COLLECTOR_REGISTRY.register(_kind, _collector)
-
-
 def collect_labels(mapdata: Any, params: Mapping[str, Any] | None = None,
-                   registry: CollectorRegistry | None = None) -> list[Label]:
-    """收集全部已登记的标注类型；未知项由流程跳过。"""
-    active = registry or default_collector_registry()
+                   registry: Mapping[str, Callable] | None = None) -> list[Label]:
+    """使用本次排版指定的收集器，默认收集行政区名和道路名。"""
+    active = DEFAULT_COLLECTORS if registry is None else registry
     labels: list[Label] = []
-    for kind in active.keys():
-        labels.extend(active.require(kind)(mapdata, params))
+    for collector in active.values():
+        labels.extend(collector(mapdata, params))
     return sorted(labels, key=lambda item: (item.type, item.ref_id, item.id))

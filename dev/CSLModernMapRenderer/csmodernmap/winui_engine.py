@@ -104,7 +104,7 @@ class EngineServer:
             return bool(self._export.request_id and self._export.format in {"RMG", "HTML"})
 
         self.selection = Selection(backend, folder)
-        self.poi = Poi(backend, folder, epoch)
+        self.poi = Poi(backend, epoch)
         self.transit = Transit(backend, lambda: self._city_draft, self.snapshot, epoch)
         self.visibility = Visibility(backend, self.snapshot, self._render_progress, export_busy)
 

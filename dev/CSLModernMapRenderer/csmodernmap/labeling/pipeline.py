@@ -7,8 +7,7 @@ from ..cmm.model import RenderJob
 from ..detail import resolve_detail_policy
 from .collectors import DEFAULT_COLLECTORS, collect_labels
 from .model import FilteredLabel, Label, PlacedLabel
-from .placers import AnchorPlacer, LegacyBaseTextPlacer, PlaceSpace
-from .registry import CollectorRegistry, PlacerRegistry
+from .placers import LegacyBaseTextPlacer, PlaceSpace
 from .rules import RuleDecision, RuleTable, load_rule_table, _policy_source
 from .style_resolver import resolve_with_override
 
@@ -17,13 +16,9 @@ class LabelPipeline:
     """按当前作业的可见性与样式筛选候选，并返回实际排版结果。"""
 
     def __init__(self, *, rules: RuleTable | None = None,
-                 collectors: CollectorRegistry | Mapping[str, Callable] | None = None,
-                 placers: PlacerRegistry | Mapping[str, Callable] | None = None) -> None:
+                 collectors: Mapping[str, Callable] | None = None) -> None:
         self.rules = rules or load_rule_table()
-        self.collectors = collectors if isinstance(collectors, CollectorRegistry) else CollectorRegistry(
-            collectors or DEFAULT_COLLECTORS
-        )
-        self.placers = placers if isinstance(placers, PlacerRegistry) else PlacerRegistry(placers or {})
+        self.collectors = dict(DEFAULT_COLLECTORS if collectors is None else collectors)
 
     def collect(self, mapdata: Any, params: Mapping[str, Any] | None = None) -> list[Label]:
         return collect_labels(mapdata, params, self.collectors)
@@ -55,13 +50,6 @@ class LabelPipeline:
             resolved = styles[ref]
             if resolved is None:
                 continue
-            if decision.style_gate == "min_zoom":
-                if resolved.get("enabled", True) is False:
-                    continue
-                render_scale = float(job.derive_params.get(
-                    "render_scale", job.canvas.get("zoom", 1.0)))
-                if render_scale < float(resolved.get("min_zoom", 0.0) or 0.0):
-                    continue
             filtered.append(FilteredLabel(label, resolved))
         return filtered
 
@@ -73,20 +61,10 @@ class LabelPipeline:
     @staticmethod
     def place(labels: list[FilteredLabel], *, context: Any, mapdata: Any,
               measure_text: Callable) -> tuple[PlacedLabel, ...]:
-        space = PlaceSpace()
-        base = [item for item in labels if item.label.collision_group == "base_text"]
-        rest = [item for item in labels if item.label.collision_group != "base_text"]
-        placements = []
-        if base:
-            placer = LegacyBaseTextPlacer(context, mapdata, measure_text)
-            placements.extend(placer.place_all(base, space))
-        if rest:
-            anchor = AnchorPlacer()
-            for item in rest:
-                placed = anchor.place(item.label, space, style=item.style, context=context)
-                if placed is not None:
-                    placements.append(placed)
-        return tuple(placements)
+        if not labels:
+            return ()
+        placer = LegacyBaseTextPlacer(context, mapdata, measure_text)
+        return tuple(placer.place_all(labels, PlaceSpace()))
 
     def run(self, mapdata: Any, job: RenderJob, style: Any, *,
             detail_policy: Any = None, context: Any,

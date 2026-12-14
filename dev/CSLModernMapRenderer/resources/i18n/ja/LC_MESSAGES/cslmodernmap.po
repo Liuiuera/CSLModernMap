@@ -282,18 +282,6 @@ msgstr "使用できるクローズアップ範囲がありません"
 msgid "gui.error.operation_failed"
 msgstr "操作を完了できませんでした。もう一度お試しください。"
 
-msgid "gui.error.poi_mapping_no_section"
-msgstr "poi_mapping.yaml に poi_kinds: セクションがありません"
-
-msgid "gui.error.poi_mapping_parse"
-msgstr "保存データを解析できませんでした：{error}"
-
-msgid "gui.error.poi_mapping_save_no_kind"
-msgstr "保存結果にカテゴリ {kind} がありません"
-
-msgid "gui.error.poi_mapping_save_no_section"
-msgstr "保存結果に poi_kinds セクションがありません"
-
 msgid "gui.error.preview_body"
 msgstr "中央地図のプレビューを生成できませんでした。"
 
@@ -3075,29 +3063,11 @@ msgstr "ソフト"
 msgid "style.metro.title.label"
 msgstr "マップタイトル"
 
-msgid "style.poi.density.label"
-msgstr "表示密度"
-
-msgid "style.poi.density.value.auto"
-msgstr "自動回避"
-
-msgid "style.poi.density.value.full"
-msgstr "アイコンを多めに表示"
-
-msgid "style.poi.density.value.sparse"
-msgstr "少なめ"
-
-msgid "style.poi.distance.label"
-msgstr "統合距離 (m)"
-
 msgid "style.poi.font.label"
 msgstr "場所名のフォント"
 
 msgid "style.poi.game_names.label"
 msgstr "ゲームが自動生成した建物名を使用"
-
-msgid "style.poi.merge.label"
-msgstr "同種の場所を統合"
 
 msgid "style.poi.name_size.label"
 msgstr "施設名のサイズ"
@@ -3107,9 +3077,6 @@ msgstr "場所名の縁取り色"
 
 msgid "style.poi.name_stroke_ratio.label"
 msgstr "施設名のアウトライン幅"
-
-msgid "style.poi.names.label"
-msgstr "施設名を表示"
 
 msgid "style.poi.set.label"
 msgstr "アイコンのスタイル"

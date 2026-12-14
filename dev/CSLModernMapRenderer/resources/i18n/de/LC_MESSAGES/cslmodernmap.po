@@ -284,18 +284,6 @@ msgstr "Keine geeigneten Ausschnittbereiche verfügbar"
 msgid "gui.error.operation_failed"
 msgstr "Der Vorgang konnte nicht abgeschlossen werden. Bitte erneut versuchen."
 
-msgid "gui.error.poi_mapping_no_section"
-msgstr "poi_mapping.yaml enthält keinen Abschnitt poi_kinds:"
-
-msgid "gui.error.poi_mapping_parse"
-msgstr "Gespeicherte Inhalte konnten nicht analysiert werden: {error}"
-
-msgid "gui.error.poi_mapping_save_no_kind"
-msgstr "Gespeichertem Ergebnis fehlt Kategorie {kind}"
-
-msgid "gui.error.poi_mapping_save_no_section"
-msgstr "Im gespeicherten Ergebnis fehlt der Abschnitt poi_kinds"
-
 msgid "gui.error.preview_body"
 msgstr "Mittlere Kartenvorschau konnte nicht erstellt werden."
 
@@ -3185,29 +3173,11 @@ msgstr "Sanfte Farben"
 msgid "style.metro.title.label"
 msgstr "Kartentitel"
 
-msgid "style.poi.density.label"
-msgstr "Anzeigedichte"
-
-msgid "style.poi.density.value.auto"
-msgstr "Automatisch ausweichen"
-
-msgid "style.poi.density.value.full"
-msgstr "Mehr Symbole anzeigen"
-
-msgid "style.poi.density.value.sparse"
-msgstr "Luftig"
-
-msgid "style.poi.distance.label"
-msgstr "Zusammenführungsabstand (m)"
-
 msgid "style.poi.font.label"
 msgstr "Schriftart der Ortsnamen"
 
 msgid "style.poi.game_names.label"
 msgstr "Automatische Gebäudenamen des Spiels verwenden"
-
-msgid "style.poi.merge.label"
-msgstr "Ähnliche Orte zusammenführen"
 
 msgid "style.poi.name_size.label"
 msgstr "Schriftgröße der Ortsnamen"
@@ -3217,9 +3187,6 @@ msgstr "Konturfarbe für Ortsnamen"
 
 msgid "style.poi.name_stroke_ratio.label"
 msgstr "Konturbreite der Ortsnamen"
-
-msgid "style.poi.names.label"
-msgstr "Ortsnamen anzeigen"
 
 msgid "style.poi.set.label"
 msgstr "Symbolstil"

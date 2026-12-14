@@ -20,7 +20,7 @@ parser.add_argument('--extended', action='store_true')
 parser.add_argument('--alternate-city', type=Path)
 a = parser.parse_args()
 out = a.output.resolve(); out.mkdir(parents=True, exist_ok=True)
-env = os.environ | {'QT_QPA_PLATFORM': 'offscreen', 'PYTHONIOENCODING': 'utf-8',
+env = os.environ | {'QT_QPA_PLATFORM': 'offscreen', 'PYTHONIOENCODING': 'utf-8', 'CSLMM_SPLIT_MAP_SYMBOLS': '1',
                     'CSLMM_NATIVE_DATA_DIR': str(out / 'data'), 'CSLMM_USER_DATA_DIR': str(out / 'data')}
 checks = []
 report = {'success': False, 'checks': checks}
@@ -132,7 +132,8 @@ try:
         record('poi-edit-validate-save')
         text = c.request('getTextIconSettings', {'target':'normal'})
         text['profile']['density_tier'] = 'sparse'
-        c.request('setTextIconSettings', {**text, 'fields':{}, 'options':{}, 'target':'normal', 'documentEpoch':epoch})
+        c.request('setTextIconSettings', {'theme':text['theme'], 'visibility':text['visibility'], 'fields':{},
+                                          'profile':text['profile'], 'target':'normal', 'documentEpoch':epoch})
         assert c.request('getTextIconSettings', {'target':'normal'})['profile']['density_tier'] == 'sparse'
         record('text-icon-settings-save')
         selected_regions = [r['id'] for r in regions['parks'][:2]]

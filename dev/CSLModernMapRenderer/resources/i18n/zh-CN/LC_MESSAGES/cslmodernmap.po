@@ -283,18 +283,6 @@ msgstr "没有可用的取景区域"
 msgid "gui.error.operation_failed"
 msgstr "当前操作未能完成，请重试。"
 
-msgid "gui.error.poi_mapping_no_section"
-msgstr "poi_mapping.yaml 缺少 poi_kinds: 段"
-
-msgid "gui.error.poi_mapping_parse"
-msgstr "保存内容无法解析：{error}"
-
-msgid "gui.error.poi_mapping_save_no_kind"
-msgstr "保存结果缺少类别 {kind}"
-
-msgid "gui.error.poi_mapping_save_no_section"
-msgstr "保存结果缺少 poi_kinds 段"
-
 msgid "gui.error.preview_body"
 msgstr "中央地图预览生成失败。"
 
@@ -3076,29 +3064,11 @@ msgstr "柔和配色"
 msgid "style.metro.title.label"
 msgstr "图名"
 
-msgid "style.poi.density.label"
-msgstr "显示密度"
-
-msgid "style.poi.density.value.auto"
-msgstr "自动避让"
-
-msgid "style.poi.density.value.full"
-msgstr "尽量显示"
-
-msgid "style.poi.density.value.sparse"
-msgstr "精简"
-
-msgid "style.poi.distance.label"
-msgstr "合并距离 (m)"
-
 msgid "style.poi.font.label"
 msgstr "地点名称字体"
 
 msgid "style.poi.game_names.label"
 msgstr "使用游戏自动建筑名"
-
-msgid "style.poi.merge.label"
-msgstr "合并同类地点"
 
 msgid "style.poi.name_size.label"
 msgstr "地点名称字号"
@@ -3108,9 +3078,6 @@ msgstr "地点名称描边颜色"
 
 msgid "style.poi.name_stroke_ratio.label"
 msgstr "地点名称描边宽度"
-
-msgid "style.poi.names.label"
-msgstr "显示地点名称"
 
 msgid "style.poi.set.label"
 msgstr "图标风格"

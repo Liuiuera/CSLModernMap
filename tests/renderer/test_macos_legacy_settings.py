@@ -114,7 +114,7 @@ def test_windows_ignores_macos_data_directory(tmp_path, monkeypatch):
     assert _paths.user_data_dir() == windows
 
 
-def test_text_icon_contract_keeps_legacy_fields_without_opt_in(tmp_path, monkeypatch):
+def test_text_icon_contract_matches_host_and_view(tmp_path, monkeypatch):
     from csmodernmap.winui_engine import EngineServer, TEXT_ICON_FIELDS, EXTENDED_TEXT_ICON_FIELDS
 
     scheduler = SimpleNamespace(call_soon=lambda *_: 1, call_later=lambda *_: 1,
@@ -127,8 +127,21 @@ def test_text_icon_contract_keeps_legacy_fields_without_opt_in(tmp_path, monkeyp
             model = server.dispatch("getTextIconSettings", {"target": "normal"})
             expected = EXTENDED_TEXT_ICON_FIELDS if enabled else TEXT_ICON_FIELDS
             assert set(model["fields"]) == set(model["defaults"]) == set(expected)
+            assert ("enabled" in model) is not enabled
             assert ("mapSymbolVisibility" in model) is enabled
             assert ("label.outline.park" in model["fields"]) is enabled
+            assert not {"options", "optionDefaults", "optionSchema"} & model.keys()
+            transit = server.dispatch("getTextIconSettings", {"target": "transit"})
+            assert set(transit["fields"]) == set(transit["defaults"]) == {
+                "poi.game_names", "poi.set", "poi.size", "poi.font", "poi.name_size",
+                "poi.name_stroke", "poi.name_stroke_width"}
+            assert not {"enabled", "mapSymbolVisibility"} & transit.keys()
+            options = {"stations", "facilities_enabled", "station_name_placement", "station_name_size"}
+            assert set(transit["options"]) == set(transit["optionDefaults"]) == options
+            assert set(transit["optionSchema"]) == (options if enabled else {"station_name_size"})
+            for form in (model, transit):
+                assert ("profile" in form) is enabled
+                assert ("profileDefaults" in form) is enabled
         finally:
             backend.close()
             server._preview_files.cleanup()

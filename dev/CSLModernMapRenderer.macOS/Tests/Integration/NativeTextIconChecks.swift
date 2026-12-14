@@ -4,7 +4,7 @@ import AppKit
     func inspectTextIconSettings() async throws {
         let before = try await owner.engine.request("getTextIconSettings", ["target": "normal"])
         let transitBefore = try await owner.engine.request("getTextIconSettings", ["target": "transit"])
-        let metroBefore = try await owner.engine.request("getTextIconSettings", ["target": "metro"])
+        let metroBefore = try await owner.engine.request("getSnapshot")
         let editor = TextIconEditor(owner: owner, model: before, target: "normal"); editor.show()
         try requireLayout(editor.form.sections.map(\.key) == ["display", "visibility", "stations", "sources"].map { "text.normal.poi_text." + $0 }, "normal display follows task groups")
         editor.set(["mapSymbolVisibility", "poi_text"], false)
@@ -86,8 +86,8 @@ import AppKit
         for _ in 0..<200 { if !transitEditor.window.dirty { break }; try await Task.sleep(nanoseconds: 50_000_000) }
         try requireLayout(!transitEditor.window.dirty, "transit settings saved")
         let normalAfter = try await owner.engine.request("getTextIconSettings", ["target": "normal"])
-        let metroAfter = try await owner.engine.request("getTextIconSettings", ["target": "metro"])
-        try requireLayout(try jsonString(normalAfter["profile"]!) == jsonString(reopened["profile"]!) && jsonString(metroAfter["profile"]!) == jsonString(metroBefore["profile"]!) && jsonString(metroAfter["options"]!) == jsonString(metroBefore["options"]!), "transit save leaves normal profile and metro settings unchanged")
+        let metroAfter = try await owner.engine.request("getSnapshot")
+        try requireLayout(try jsonString(normalAfter["profile"]!) == jsonString(reopened["profile"]!) && jsonString(metroAfter["metroOptions"]!) == jsonString(metroBefore["metroOptions"]!), "transit save leaves normal profile and metro settings unchanged")
         transitEditor.window.dirty = false; transitEditor.window.close()
         owner.buildSidebar()
         try requireLayout(owner.layerNodes.first { $0.id == "labels" }?.children.map(\.title) == ["道路文字", "区划文字", "图标", "图标文字"], "map list follows the WinUI symbol order")

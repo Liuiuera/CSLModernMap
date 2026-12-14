@@ -286,18 +286,6 @@ msgstr "Подходящие области фрагментов не найде
 msgid "gui.error.operation_failed"
 msgstr "Не удалось выполнить операцию. Повторите попытку."
 
-msgid "gui.error.poi_mapping_no_section"
-msgstr "В poi_mapping.yaml отсутствует раздел poi_kinds:"
-
-msgid "gui.error.poi_mapping_parse"
-msgstr "Не удалось разобрать сохранённые данные: {error}"
-
-msgid "gui.error.poi_mapping_save_no_kind"
-msgstr "В сохранённых данных отсутствует категория {kind}"
-
-msgid "gui.error.poi_mapping_save_no_section"
-msgstr "В сохранённых данных отсутствует раздел poi_kinds"
-
 msgid "gui.error.preview_body"
 msgstr "Не удалось создать центральный предпросмотр карты."
 
@@ -3173,29 +3161,11 @@ msgstr "Мягкая"
 msgid "style.metro.title.label"
 msgstr "Заголовок карты"
 
-msgid "style.poi.density.label"
-msgstr "Плотность"
-
-msgid "style.poi.density.value.auto"
-msgstr "Автоматически"
-
-msgid "style.poi.density.value.full"
-msgstr "Больше значков"
-
-msgid "style.poi.density.value.sparse"
-msgstr "Разреженный"
-
-msgid "style.poi.distance.label"
-msgstr "Расстояние объединения (м)"
-
 msgid "style.poi.font.label"
 msgstr "Шрифт названий мест"
 
 msgid "style.poi.game_names.label"
 msgstr "Использовать названия зданий, созданные игрой"
-
-msgid "style.poi.merge.label"
-msgstr "Объединить похожие места"
 
 msgid "style.poi.name_size.label"
 msgstr "Размер названия места"
@@ -3205,9 +3175,6 @@ msgstr "Цвет обводки названия места"
 
 msgid "style.poi.name_stroke_ratio.label"
 msgstr "Толщина обводки названия места"
-
-msgid "style.poi.names.label"
-msgstr "Названия мест"
 
 msgid "style.poi.set.label"
 msgstr "Стиль значков"

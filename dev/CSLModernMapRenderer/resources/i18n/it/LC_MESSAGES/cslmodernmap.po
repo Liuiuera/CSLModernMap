@@ -284,18 +284,6 @@ msgstr "Nessuna area di dettaglio utilizzabile"
 msgid "gui.error.operation_failed"
 msgstr "Operazione non riuscita. Riprova."
 
-msgid "gui.error.poi_mapping_no_section"
-msgstr "Manca la sezione poi_kinds: in poi_mapping.yaml"
-
-msgid "gui.error.poi_mapping_parse"
-msgstr "Impossibile analizzare i dati salvati: {error}"
-
-msgid "gui.error.poi_mapping_save_no_kind"
-msgstr "Nel risultato salvato manca la categoria {kind}"
-
-msgid "gui.error.poi_mapping_save_no_section"
-msgstr "Il risultato salvato non contiene la sezione poi_kinds"
-
 msgid "gui.error.preview_body"
 msgstr "Generazione dell'anteprima centrale della mappa non riuscita."
 
@@ -3193,29 +3181,11 @@ msgstr "Morbido"
 msgid "style.metro.title.label"
 msgstr "Titolo mappa"
 
-msgid "style.poi.density.label"
-msgstr "Densità"
-
-msgid "style.poi.density.value.auto"
-msgstr "Automatico"
-
-msgid "style.poi.density.value.full"
-msgstr "Più icone"
-
-msgid "style.poi.density.value.sparse"
-msgstr "Rado"
-
-msgid "style.poi.distance.label"
-msgstr "Distanza di raggruppamento (m)"
-
 msgid "style.poi.font.label"
 msgstr "Carattere dei nomi dei luoghi"
 
 msgid "style.poi.game_names.label"
 msgstr "Usa i nomi degli edifici generati dal gioco"
-
-msgid "style.poi.merge.label"
-msgstr "Unisci luoghi simili"
 
 msgid "style.poi.name_size.label"
 msgstr "Dimensione del nome del luogo"
@@ -3225,9 +3195,6 @@ msgstr "Colore del contorno del nome del luogo"
 
 msgid "style.poi.name_stroke_ratio.label"
 msgstr "Larghezza del contorno dei nomi dei luoghi"
-
-msgid "style.poi.names.label"
-msgstr "Mostra nomi dei luoghi"
 
 msgid "style.poi.set.label"
 msgstr "Stile icona"

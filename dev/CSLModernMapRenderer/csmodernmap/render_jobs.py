@@ -8,13 +8,12 @@ from .cmm.model import RenderJob
 from .layers.registry import canonical_layer_key, default_layer_keys
 
 
-VIEW_KINDS = ("normal", "transit", "web_tile")
+VIEW_KINDS = ("normal", "transit")
 
 # 图层选择属于作业数据；各前端可显式指定，默认值统一从此表装配。
 VIEW_PRESETS = {
     "normal": {"layers": default_layer_keys("normal")},
     "transit": {"layers": default_layer_keys("transit")},
-    "web_tile": {"layers": default_layer_keys("web_tile")},
 }
 
 
@@ -56,38 +55,6 @@ def build_render_job(
         style_override=dict(style_override or {}),
         rule_overrides=tuple(dict(item) for item in (rule_overrides or ())),
     )
-
-
-def build_transit_jobs(
-    *,
-    width: int | float,
-    height: int | float | None = None,
-    zoom: float | None = None,
-    detail_mode: str = "auto",
-    base_layers: Sequence[str] | None = None,
-    overlay_layers: Sequence[str] = ("transit", "poi"),
-    rule_overrides: Sequence[Mapping[str, Any]] | None = None,
-    style_override: Mapping[str, Any] | None = None,
-) -> tuple[RenderJob, RenderJob]:
-    """返回交通合成所需的底图作业和透明覆盖作业。"""
-    shared_rules = tuple(dict(item) for item in (rule_overrides or ()))
-    base = build_render_job(
-        "transit", width=width, height=height, zoom=zoom,
-        detail_mode=detail_mode,
-        layers=base_layers if base_layers is not None else default_layer_keys("transit"),
-        derive_params={"phase": "base"},
-        style_override=style_override,
-        rule_overrides=shared_rules,
-    )
-    overlay = build_render_job(
-        "transit", width=width, height=height, zoom=zoom,
-        detail_mode="detailed",
-        layers=overlay_layers,
-        derive_params={"phase": "overlay", "transparent": True},
-        style_override=style_override,
-        rule_overrides=shared_rules,
-    )
-    return base, overlay
 
 
 def build_artwork_job(kind: str, bounds, *, long_edge: int = 4096,

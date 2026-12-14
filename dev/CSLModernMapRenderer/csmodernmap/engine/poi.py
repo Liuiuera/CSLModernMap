@@ -17,12 +17,10 @@ from ..poi_profiles import (
 
 def mapping_saved(backend):
     """映射变化不影响原生几何、路况、城市增长和卫星文件。"""
-    from ..services.poi.catalog import clear_catalog_cache
     from ..services.poi.mapping_registry import clear_cache as clear_mapping_cache
 
     clear_mapping_cache()
     clear_cache()
-    clear_catalog_cache()
     if backend.session is not None:
         backend.session.service_cache.invalidate_except({
             "road_scene", "road_order", "traffic_snapshot", "city_growth",
@@ -167,9 +165,8 @@ def _version(editor, *, contents=None):
 
 
 class Poi:
-    def __init__(self, backend, folder, epoch):
+    def __init__(self, backend, epoch):
         self.backend = backend
-        self.folder = folder
         self.epoch = epoch
         self.ticket = None
 
@@ -217,7 +214,7 @@ class Poi:
         return {"facilities": catalog}
 
     def open_editor(self, params):
-        editor = PoiEditorBridge(self.backend, self.folder)
+        editor = PoiEditorBridge(self.backend)
         # 外部编辑器可保留时间戳。新票据必须与从磁盘重读的内容绑定。
         contents = {}
         version = _version(editor, contents=contents)
@@ -229,7 +226,7 @@ class Poi:
     def _editor(self, params):
         if self.ticket is None or params.get("token") != self.ticket[0]:
             raise RuntimeError(tr("ui.winui_engine.dispatch.b3dbf7b21a"))
-        editor = PoiEditorBridge(self.backend, self.folder)
+        editor = PoiEditorBridge(self.backend)
         if _version(editor) != self.ticket[1]:
             raise RuntimeError(tr("ui.winui_engine.dispatch.6f6dff2c57"))
         editor.entries = self.ticket[2]

@@ -4,8 +4,8 @@ from copy import deepcopy
 
 import pytest
 
-from csmodernmap.gui_render_worker import run_render_task
 from csmodernmap.preview_scene import PreviewSceneCompiler, preview_source_signatures
+from csmodernmap.gui_render_worker import run_render_task
 from csmodernmap.services.poi import POIJobParams
 from csmodernmap.ui_contracts import ContextMode
 from test_city_artwork import city_job
@@ -119,14 +119,69 @@ def test_png_distance_filter_runs_before_independent_pixel_density(city_job):
     assert selected() == ["hospital-a"]
 
 
-def test_legacy_macos_text_editor_writes_preview_policy(city_job):
+@pytest.mark.parametrize("split", [False, True])
+def test_text_icon_edits_are_scoped_to_view_and_host(city_job, split):
+    engine = city_job[0]
+    engine.backend.split_map_symbols = split
+
+    def read(target):
+        return engine.dispatch("getTextIconSettings", {"target": target})
+
+    normal = read("normal")
+    transit = read("transit")
+    metro = engine.dispatch("getSnapshot", {})["metroOptions"]
+
+    def save(target, **changes):
+        engine.dispatch("setTextIconSettings", {"target": target, "documentEpoch": 0,
+            "theme": normal["theme"], "visibility": normal["visibility"], "fields": {}, **changes})
+
+    for target in ("metro", "preview", "normal_png", "transit_png", "random_spot"):
+        with pytest.raises(ValueError):
+            read(target)
+        with pytest.raises(ValueError):
+            save(target)
+    road = not normal["fields"]["label.roads"]
+    stations = not transit["options"]["stations"]
+    with pytest.raises(ValueError):
+        save("transit", fields={"label.roads": road}, options={"stations": stations})
+    with pytest.raises(ValueError):
+        save("normal", fields={"label.roads": road}, options={"stations": stations})
+    with pytest.raises(ValueError):
+        save("transit", options={"merge_enabled": True})
+    with pytest.raises(ValueError):
+        save("transit", enabled=False)
+    with pytest.raises(ValueError):
+        save("transit", mapSymbolVisibility={"poi": False})
+    with pytest.raises(ValueError):
+        if split:
+            save("normal", enabled=False)
+        else:
+            save("normal", profile=engine.backend.get_poi_profile("preview"))
+    assert read("normal") == normal and read("transit") == transit
+
+    switch = {"mapSymbolVisibility": {"poi": False}} if split else {"enabled": False}
+    save("normal", fields={"label.roads": road}, **switch)
+    options = {"stations": stations, "facilities_enabled": False,
+               "station_name_placement": "hidden", "station_name_size": 14}
+    save("transit", options=options)
+    updated = read("normal")
+    assert updated["fields"]["label.roads"] is road
+    assert (updated["mapSymbolVisibility"]["poi"] if split else updated["enabled"]) is False
+    assert read("transit")["options"] == options
+    assert engine.dispatch("getSnapshot", {})["metroOptions"] == metro
+    engine.dispatch("setTransitOption", {"documentEpoch": 0, "metro": True,
+                    "key": "merge_enabled", "value": not metro["merge_enabled"]})
+    assert engine.dispatch("getSnapshot", {})["metroOptions"]["merge_enabled"] != metro["merge_enabled"]
+
+
+def test_macos_text_editor_writes_preview_policy(city_job):
     engine = city_job[0]
     engine.backend.split_map_symbols = True
     png = patch(engine, "png", "normal", density_tier="dense")
     response = engine.dispatch("getTextIconSettings", {"target": "normal"})
     response["profile"]["density_tier"] = "sparse"
-    engine.dispatch("setTextIconSettings", {**response, "target": "normal",
-        "documentEpoch": 0, "fields": {}, "options": {}, "mapSymbolVisibility": {}})
+    engine.dispatch("setTextIconSettings", {"theme": response["theme"], "target": "normal",
+        "documentEpoch": 0, "fields": {}, "visibility": response["visibility"], "profile": response["profile"]})
     assert engine.backend.get_poi_profile("preview")["density_tier"] == "sparse"
     assert engine.backend.get_poi_profile("normal_png") == png
 

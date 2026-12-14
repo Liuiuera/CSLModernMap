@@ -20,7 +20,7 @@ from csmodernmap.layers.water_layer import WaterLayer
 from csmodernmap.layers.watermark_layer import WatermarkLayer
 from csmodernmap.layers.zone_layer import ZoneLayer
 from csmodernmap.cmm import DocumentSession
-from csmodernmap.render_jobs import build_render_job, build_transit_jobs
+from csmodernmap.render_jobs import build_render_job
 from csmodernmap.terrain import resolve_terrain_config
 from csmodernmap.renderer import Renderer
 from csmodernmap.style import (
@@ -125,22 +125,14 @@ def _build_normal_renderer(
                 layer._custom_text = ui["watermark_text"]
             renderer.add_layer(layer)
     selected_layers = tuple(layer.name for layer in renderer._layers)
-    if job_kind == "transit":
-        renderer.render_job, _overlay_job = build_transit_jobs(
-            width=canvas_w, height=canvas_h,
-            zoom=edge / 4096.0, detail_mode="detailed",
-            base_layers=selected_layers,
-        )
-    else:
-        renderer.render_job = build_render_job(
-            job_kind, layers=selected_layers,
-            width=canvas_w, height=canvas_h,
-            zoom=edge / 4096.0, detail_mode="detailed",
-        )
     from . import pixel_sizes
-    scale = ui.get('elementScale', 1.0)
+    scale = ui.get("elementScale", 1.0)
+    renderer.render_job = build_render_job(
+        job_kind, layers=selected_layers, width=canvas_w, height=canvas_h,
+        zoom=edge / 4096.0, detail_mode="detailed", element_scale=scale,
+        derive_params={"phase": "base"} if job_kind == "transit" else None,
+    )
     pixel_sizes.prepare_style(s, scale)
-    renderer.render_job.derive_params['elementScale'] = scale
     return renderer
 
 
@@ -248,17 +240,16 @@ def _build_transit_renderer(
     renderer.memory_friendly = True
     renderer.transparent = True
     _add_transport_overlay(renderer)
-    _base_job, overlay_job = build_transit_jobs(
-        width=canvas_w, height=canvas_h,
-        zoom=edge / 4096.0,
-        detail_mode="auto",
+    scale = ui.get("elementScale", 1.0)
+    renderer.render_job = build_render_job(
+        "transit", layers=("transit", "poi"), width=canvas_w, height=canvas_h,
+        zoom=edge / 4096.0, detail_mode="detailed", element_scale=scale,
+        derive_params={"phase": "overlay", "transparent": True},
     )
-    renderer.render_job = overlay_job
     for key in ('label_scale', 'icon_scale', 'legend_scale'):
         if key in opts:
             raise ValueError(f'{key} is retired; update the theme settings')
-    pixel_sizes.prepare_style(s, ui.get('elementScale', 1.0))
-    renderer.render_job.derive_params['elementScale'] = ui.get('elementScale', 1.0)
+    pixel_sizes.prepare_style(s, scale)
     return renderer
 
 

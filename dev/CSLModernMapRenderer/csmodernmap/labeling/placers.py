@@ -3,56 +3,13 @@
 旧版基础文字放置算法被移入统一流程，其采样常量和碰撞规则保持一致。"""
 from __future__ import annotations
 
-from ..path_model import normalize_angle
-
 import math
 from collections import defaultdict
 from typing import Any, Callable, Iterable
 
+from ..path_model import normalize_angle
 from ..road_hierarchy import visible_at_abstract_level
 from .model import FilteredLabel, Label, LabelKind, PlacedLabel
-
-
-def sample_along(points: Iterable[tuple[float, float]], spacing: float):
-    """按等像素弧长间隔采样折线，保持旧版基础文字放置算法的行为。"""
-    pts = [(p[0], p[1]) for p in points]
-    if len(pts) < 2:
-        return []
-    segs = []
-    total = 0.0
-    for i in range(len(pts) - 1):
-        length = math.hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1])
-        segs.append((pts[i], pts[i + 1], length))
-        total += length
-    if total < 1e-6:
-        return []
-
-    def make_sample(a, b, t):
-        x = a[0] + (b[0] - a[0]) * t
-        y = a[1] + (b[1] - a[1]) * t
-        return (x, y, a, b)
-
-    samples = []
-    acc = 0.0
-    target = spacing
-    for a, b, seg_len in segs:
-        if seg_len < 1e-6:
-            continue
-        while target <= acc + seg_len + 1e-6:
-            samples.append(make_sample(a, b, (target - acc) / seg_len))
-            target += spacing
-        acc += seg_len
-    if not samples:
-        half = total / 2.0
-        acc2 = 0.0
-        for a, b, seg_len in segs:
-            if seg_len < 1e-6:
-                continue
-            if acc2 + seg_len >= half:
-                samples.append(make_sample(a, b, (half - acc2) / seg_len))
-                break
-            acc2 += seg_len
-    return samples
 
 
 class PlaceSpace:
@@ -81,22 +38,8 @@ def _resolve_size(value, raster_scale: float) -> float:
     return float(value) * raster_scale
 
 
-class AnchorPlacer:
-    """为协议和预览候选对象提供确定性放置策略。"""
-
-    def place(self, label: Label, space: PlaceSpace, *, style=None,
-              context=None) -> PlacedLabel | None:
-        if label.position.x is None or label.position.z is None or context is None:
-            return None
-        x, y = context.transform(label.position.x, label.position.z)
-        width, height = context.image.size
-        if not (0 <= x <= width and 0 <= y <= height):
-            return None
-        return PlacedLabel(label, x, y, style=style or {})
-
-
 class LegacyBaseTextPlacer:
-    """将旧版基础文字布局作为已登记的放置策略使用。"""
+    """为行政区和道路文字分配位置，避免道路文字覆盖已占用区域。"""
 
     def __init__(self, context: Any, mapdata: Any,
                  measure_text: Callable[[str, float, str | None], float]):
@@ -137,16 +80,6 @@ class LegacyBaseTextPlacer:
                     point[0]+width/2+pad, point[1]+height/2+pad)
             space.report_occupancy('base_text', bbox)
         return PlacedLabel(item.label, point[0], point[1], bbox=bbox, style=self._style(item))
-
-    def _place_park(self, item: FilteredLabel, space: PlaceSpace) -> PlacedLabel | None:
-        point = self._point(item.label)
-        if point is None or not self._in_canvas(*point):
-            return None
-        if any(math.hypot(point[0] - x, point[1] - y) < 150.0
-               for x, y in space.points("base_text")):
-            return None
-        space.add_point("base_text", *point)
-        return PlacedLabel(item.label, point[0], point[1], style=self._style(item))
 
     def _place_road(self, item: FilteredLabel, space: PlaceSpace) -> list[PlacedLabel]:
         label = item.label
@@ -190,35 +123,15 @@ class LegacyBaseTextPlacer:
                 metadata={"size": size, "stroke_width": stroke, "text_run": strips}))
         return result
 
-    def place(self, label: Label, space: PlaceSpace, *, style=None,
-              context=None) -> PlacedLabel | None:
-        # 单项放置入口；批量道路重复采样由 place_all 提供。
-        item = FilteredLabel(label, style or {})
-        if label.type == LabelKind.DISTRICT_NAME:
-            return self._place_district(item, space)
-        if label.type == LabelKind.PARK_NAME:
-            return self._place_park(item, space)
-        placements = self._place_road(item, space) if label.type == LabelKind.ROAD_NAME else []
-        return placements[0] if placements else None
-
     def place_all(self, items: Iterable[FilteredLabel], space: PlaceSpace) -> list[PlacedLabel]:
-        items = list(items)
-        # 先为行政区、再为公园、最后为道路预留空间；绘制阶段仍可按显式层级排序。
-        order = {LabelKind.DISTRICT_NAME: 0, LabelKind.PARK_NAME: 1, LabelKind.ROAD_NAME: 2}
-        ordered = sorted(enumerate(items), key=lambda pair: (order.get(pair[1].label.type, 9), pair[0]))
+        # 先为行政区预留空间，同类标注保持原来的优先级顺序。
+        ordered = sorted(items, key=lambda item: item.label.type != LabelKind.DISTRICT_NAME)
         result: list[PlacedLabel] = []
-        for _index, item in ordered:
+        for item in ordered:
             if item.label.type == LabelKind.DISTRICT_NAME:
                 placed = self._place_district(item, space)
-                if placed is not None:
-                    result.append(placed)
-            elif item.label.type == LabelKind.PARK_NAME:
-                placed = self._place_park(item, space)
                 if placed is not None:
                     result.append(placed)
             elif item.label.type == LabelKind.ROAD_NAME:
                 result.extend(self._place_road(item, space))
         return result
-
-
-BASE_TEXT_PLACER = "legacy_a"

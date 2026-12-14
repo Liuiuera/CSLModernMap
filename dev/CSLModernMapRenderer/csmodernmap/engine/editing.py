@@ -171,6 +171,8 @@ class Editing:
                 # 侧栏一次重置多个控件，主题只提交一次，视图偏好不写入主题。
                 view = {}
                 for name in params["keys"]:
+                    if not isinstance(name, str) or name not in FIELDS:
+                        raise ValueError("Unknown field or reset target")
                     fallback = FIELDS[name].default
                     value = self.backend.theme_default_field_value(name, fallback, style_data=defaults)
                     if self.backend.is_view_field(name):

@@ -356,7 +356,7 @@ def preview_source_signatures(style, options, *, font_inputs=None):
     dependencies["railway"] = "physical-track-road-tram-v2"
     for key in ("forest", "proceduralObjects"):
         dependencies[key] = 1
-    # labels.geojson 始终携带完整的道路 / 区划 / 区域文字。显示开关由
+    # labels.geojson 始终携带完整的道路和行政区文字。显示开关由
     # preview_theme 的轻量展示状态控制，不能让开关文字触发场景重编译。
     dependencies["labels"] = {"schema": "native-street-lines-v5-owned-names"}
     dependencies["labelFonts"] = _preview_font_inputs(data) if font_inputs is None else font_inputs

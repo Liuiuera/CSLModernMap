@@ -6,13 +6,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Mapping
 
-import warnings
-import sys
-
 import yaml
-
-
-_OVERRIDE_FIELDS = {"label_zh", "icon_key", "priority", "min_zoom", "display"}
 
 
 @dataclass(frozen=True)
@@ -81,43 +75,6 @@ class PoiMappingRegistry:
         return value
 
 
-def _mapping_path() -> Path:
-    return Path(__file__).resolve().parent / "poi_mapping.yaml"
-
-
-def _load_yaml(path: Path) -> dict:
-    with path.open("r", encoding="utf-8") as f:
-        return yaml.safe_load(f) or {}
-
-
-def _merged_mapping(base: dict, override_path: Path | None) -> dict:
-    """将仅含 poi_kinds 的用户覆盖宽容地合入内置数据。"""
-    if override_path is None or not override_path.is_file():
-        return base
-    try:
-        override = _load_yaml(override_path)
-        if not isinstance(override, dict) or int(override.get("schema_version", 1)) != 1:
-            raise ValueError("unsupported POI override schema")
-        overrides = override.get("poi_kinds", {})
-        if not isinstance(overrides, dict):
-            raise ValueError("poi_kinds must be a mapping")
-        merged = dict(base)
-        kinds = {key: dict(value or {}) for key, value in
-                 (base.get("poi_kinds", {}) or {}).items()}
-        for kind, fields in overrides.items():
-            # 用户覆盖不能新增语义类别，也不能替换新版本附带的分类表。
-            if kind not in kinds or not isinstance(fields, dict):
-                continue
-            for field, value in fields.items():
-                if field in _OVERRIDE_FIELDS:
-                    kinds[kind][field] = value
-        merged["poi_kinds"] = kinds
-        return merged
-    except (OSError, TypeError, ValueError, yaml.YAMLError) as exc:
-        warnings.warn(f"Ignoring invalid POI mapping override {override_path}: {exc}")
-        return base
-
-
 def _parse_kinds(raw: dict) -> dict[str, PoiKindDef]:
     result = {}
     for kind, spec in (raw or {}).items():
@@ -143,10 +100,11 @@ def _parse_mappings(raw: list) -> tuple[MappingEntry, ...]:
     return tuple(entries)
 
 
-@lru_cache(maxsize=8)
-def _load_registry_cached(path_text: str, override_text: str) -> PoiMappingRegistry:
-    path = Path(path_text)
-    raw = _merged_mapping(_load_yaml(path), Path(override_text) if override_text else None)
+@lru_cache(maxsize=1)
+def load_mapping_registry() -> PoiMappingRegistry:
+    """加载内置建筑分类表。用户图标映射由 direct_mapping 单独处理。"""
+    with Path(__file__).with_name("poi_mapping.yaml").open(encoding="utf-8") as stream:
+        raw = yaml.safe_load(stream) or {}
     return PoiMappingRegistry(
         poi_kinds=_parse_kinds(raw.get("poi_kinds", {})),
         mappings=_parse_mappings(raw.get("mappings", [])),
@@ -156,14 +114,5 @@ def _load_registry_cached(path_text: str, override_text: str) -> PoiMappingRegis
     )
 
 
-def load_mapping_registry(path: str | Path | None = None,
-                          override_path: str | Path | None = None) -> PoiMappingRegistry:
-    """加载 POI 映射注册表。"""
-    resolved = Path(path) if path is not None else _mapping_path()
-    override = (str(Path(override_path).resolve())
-                if override_path is not None else "")
-    return _load_registry_cached(str(resolved.resolve()), override)
-
-
 def clear_cache() -> None:
-    _load_registry_cached.cache_clear()
+    load_mapping_registry.cache_clear()

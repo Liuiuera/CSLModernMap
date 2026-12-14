@@ -14,6 +14,11 @@ from csmodernmap.transit_context import build_transit_context
 from csmodernmap.winui_engine import EngineServer
 
 
+def _poi_profiles(backend):
+    return {target: backend.get_poi_profile(target)
+            for target in ("preview", "transit_preview", "normal_png", "transit_png")}
+
+
 @pytest.fixture
 def engine(tmp_path):
     scheduler = SimpleNamespace(call_soon=lambda *_: None,
@@ -45,12 +50,11 @@ def test_settings_reach_preview_and_png_station_groups(engine, kind, enabled, di
     backend.document = document_from_mapdata(data)
     theme = backend.current_style_data()
     overrides = {kind.lower(): {"enabled": not enabled, "distance": 5}}
-    backend.merge_overrides = deepcopy(overrides)
     theme["transports"].setdefault("station", {}).update(
-        merge_enabled=False, merge_range=150, merge_overrides=deepcopy(overrides))
+        merge_enabled=False, merge_range=150, merge_overrides=overrides)
     backend.style_overrides[backend.theme_stem] = deepcopy(theme)
     old_metro = backend.transit_options(True)
-    old_shared = backend.transit_merge_enabled, backend.hub_core_m
+    profiles = _poi_profiles(backend)
     for key, value in (("merge_enabled", enabled), ("merge_range", distance)):
         server.dispatch("setTransitOption", {"metro": False, "key": key, "value": value})
 
@@ -67,17 +71,17 @@ def test_settings_reach_preview_and_png_station_groups(engine, kind, enabled, di
         tuple(s.member_stop_keys) for s in png.stations}
     assert preview.job_params.station_merge.merge_range == distance
     assert backend.current_style_data() == theme
-    assert backend.merge_overrides == overrides
     assert backend.transit_options(True) == old_metro
-    assert (backend.transit_merge_enabled, backend.hub_core_m) == old_shared
+    assert _poi_profiles(backend) == profiles
 
 
 def test_map_station_fields_use_views_and_preserve_poi_settings(engine, tmp_path):
     server, backend = engine
-    backend.merge_enabled, backend.merge_distance = False, 190
-    backend.merge_overrides["metro"] = {"enabled": False, "distance": 180}
+    server.dispatch("setPoiPolicy", {"documentEpoch": 0, "side": "preview", "view": "normal",
+                                    "changes": {"groups.transit.merge_enabled": False,
+                                                "groups.transit.distance_m": 180}})
     backend.document = document_from_mapdata(cs1_mapdata())
-    old_shared = backend.transit_merge_enabled, backend.hub_core_m
+    profiles = _poi_profiles(backend)
     for field, option, default, value in (
         ("transport.merge", "merge_enabled", True, False),
         ("transport.distance", "merge_range", 48.0, 0),
@@ -86,9 +90,7 @@ def test_map_station_fields_use_views_and_preserve_poi_settings(engine, tmp_path
         assert server.dispatch("setField", {"key": field, "value": value}) == {"value": value}
         assert backend.map_transit_options()[option] == value
         assert backend.transit_options()[option] == backend.transit_options(True)[option] == default
-    assert (backend.transit_merge_enabled, backend.hub_core_m) == old_shared
-    assert backend.merge_overrides["metro"] == {"enabled": False, "distance": 180}
-    assert (backend.merge_enabled, backend.merge_distance) == (False, 190)
+    assert _poi_profiles(backend) == profiles
 
     reloaded = GuirBackend(backend.scheduler, settings_dir=tmp_path)
     try:
@@ -158,15 +160,12 @@ def test_merge_settings_invalidate_station_source_and_persist(engine, tmp_path):
 
 
 @pytest.mark.parametrize("metro", [False, True])
-def test_merge_changes_preserve_other_view_and_category_overrides(engine, metro):
+def test_merge_changes_preserve_other_view_and_poi_profiles(engine, metro):
     server, backend = engine
-    backend.merge_overrides = {"metro": {"enabled": True, "distance": 80}}
-    overrides = deepcopy(backend.merge_overrides)
     other_view = backend.transit_options(not metro)
-    shared = backend.transit_merge_enabled, backend.hub_core_m
+    profiles = _poi_profiles(backend)
     for key, value in (("merge_enabled", False), ("merge_range", 0)):
         result = server.dispatch("setTransitOption", {"metro": metro, "key": key, "value": value})
         assert result["options"][key] == value
-    assert backend.merge_overrides == overrides
     assert backend.transit_options(not metro) == other_view
-    assert (backend.transit_merge_enabled, backend.hub_core_m) == shared
+    assert _poi_profiles(backend) == profiles

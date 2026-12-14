@@ -771,7 +771,7 @@ def ribbon_field_metadata(data, key):
         path = ('labels', key.split('.')[2] if key.count('.') == 2 else 'road', 'stroke_width')
     elif key == 'procedural_objects.border':
         path = ('procedural_objects', 'border_width')
-    elif key in ('poi.merge', 'poi.distance', 'transport.merge', 'transport.distance'):
+    elif key in ('transport.merge', 'transport.distance'):
         path = None
     elif key in ('watermark.position', 'watermark.opacity'):
         path = tuple(key.split('.'))

@@ -161,7 +161,6 @@ class POIIconLayer(Layer):
         self.force_detail = bool(force_detail)
         self.sublayer = sublayer
         self._children = None
-        self._sprite_img = None
         self._icon_cache = {}
         self._icon_sources = {}
         self._color_cache = {}         # icon_id -> 主色 #RRGGBB
@@ -409,8 +408,6 @@ class POIIconLayer(Layer):
             icon_candidates.sort(key=lambda p: p.poi_id)
         selected = self._visual_cluster(icon_candidates, cfg)
         text_only = cfg.get("text_only", False)
-        if not text_only:
-            self._load_sprite(cfg)
 
         # 4. 渲染图标（按优先级从低到高，保证高优先级在上层）
         if static_profile:
@@ -468,30 +465,17 @@ class POIIconLayer(Layer):
                            origin=origin, pixel_scale=aa, distance_px=max(0, distance) * ppm,
                            pixels_per_world=ppm, overrides=overrides)
 
-    @staticmethod
-    def _resolve_icons_dir(icons_dir) -> str:
-        """所有主题共用 CSLModernMap 素材库。"""
-        return os.path.normpath(str(icons_library_dir("cn_icons")))
-
     def _init_icon_tools(self, cfg: dict) -> None:
         from poi_icon_utils import POIIconMap
-        icons_dir = self._resolve_icons_dir(cfg.get("icons_dir"))
-        self._icons_dir = icons_dir
-        json_path = os.path.join(icons_dir, "icons_map.json")
+        json_path = icons_library_dir("cn_icons") / "icons_map.json"
         style = getattr(getattr(self, "ctx", None), "style", None)
         mapping_path = (style.get("_poi_mapping_override") if style is not None
                         else cfg.get("_poi_mapping_override"))
         self.icon_map = POIIconMap(json_path, mapping_path=mapping_path,
                                    appearance=cfg.get("appearance", "light"))
-        self._sprite_img = None
         self._icon_cache.clear()
         self._icon_sources.clear()
         self._color_cache.clear()
-
-    def _load_sprite(self, cfg: dict) -> None:
-        if self._sprite_img is not None:
-            return
-        self._sprite_img = self.icon_map.load_sprite(cfg.get("sprite"))
 
     # ---- POI 收集 ----
 
@@ -529,8 +513,7 @@ class POIIconLayer(Layer):
         cache_key = (poi.icon_id, icon_size)
         if cache_key not in self._icon_cache:
             try:
-                source_img = self.icon_map.render_icon(
-                    poi.icon_id, sprite_image=self._sprite_img)
+                source_img = self.icon_map.render_icon(poi.icon_id)
             except FileNotFoundError:
                 if poi.poi_group != "area":
                     raise
@@ -689,7 +672,7 @@ class POIIconLayer(Layer):
         if icon_id in self._color_cache:
             return self._color_cache[icon_id]
         try:
-            raw = self.icon_map.crop_icon(icon_id, sprite_image=self._sprite_img)
+            raw = self.icon_map.render_icon(icon_id)
         except FileNotFoundError:
             LOGGER.warning("Missing POI icon asset: %s", icon_id)
             raw = None

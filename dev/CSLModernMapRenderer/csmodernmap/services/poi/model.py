@@ -46,7 +46,7 @@ class POIJobParams:
         scope = str(self.scope or "normal").strip().casefold()
         if scope == "transport":
             scope = "transit"
-        if scope not in {"normal", "transit", "svg"}:
+        if scope not in {"normal", "transit"}:
             raise ValueError(f"unsupported POI scope: {self.scope!r}")
         object.__setattr__(self, "scope", scope)
         object.__setattr__(self, "min_priority", int(self.min_priority))

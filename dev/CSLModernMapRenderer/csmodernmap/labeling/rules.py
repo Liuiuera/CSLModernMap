@@ -12,10 +12,7 @@ from .model import Label
 
 
 VISIBILITY_VALUES = {"AUTO", "ON", "OFF"}
-KNOWN_LABEL_KINDS = {
-    "TITLE", "STATION_NAME", "LINE_NAME", "DISTRICT_NAME", "PARK_NAME",
-    "ROAD_NAME", "BUILDING_NAME", "POI_NAME", "LEGEND", "ANNOTATION",
-}
+KNOWN_LABEL_KINDS = {"ROAD_NAME", "DISTRICT_NAME"}
 
 
 @dataclass(frozen=True)
@@ -23,7 +20,6 @@ class RuleDecision:
     """记录一种模式、类别及细节等级组合的规则结果。"""
 
     value: str
-    style_gate: str = ""
 
     @property
     def allowed(self) -> bool:
@@ -42,21 +38,6 @@ def _norm(value: Any) -> str:
 def _policy_source(detail_mode: Any) -> str:
     raw = str(getattr(detail_mode, "value", detail_mode) or "auto").strip().lower()
     return "auto" if raw == "auto" else "manual"
-
-
-def _merge_style(base: Any, override: Mapping[str, Any] | None) -> Any:
-    """深度合并作业样式覆盖，不修改原主题。"""
-    if not override:
-        return base
-    if not isinstance(base, Mapping):
-        return copy.deepcopy(override)
-    result = copy.deepcopy(dict(base))
-    for key, value in override.items():
-        if isinstance(result.get(key), Mapping) and isinstance(value, Mapping):
-            result[key] = _merge_style(result[key], value)
-        else:
-            result[key] = copy.deepcopy(value)
-    return result
 
 
 class RuleTable:
@@ -176,7 +157,7 @@ class RuleTable:
             if order[requested] > order[value]:
                 return RuleDecision("OFF")
             value = requested
-        return RuleDecision(value, style_gate=str(item.get("style_gate", "")))
+        return RuleDecision(value)
 
 
 def rules_path() -> Path:
@@ -199,15 +180,13 @@ RuleSet = RuleTable
 
 
 def visibility_overrides(*, view: str = "normal", road: bool | None = None,
-                         district: bool | None = None,
-                         park: bool | None = None) -> tuple[dict[str, str], ...]:
-    """把旧界面的布尔选项转换为正式可见性覆盖结构。"""
+                         district: bool | None = None) -> tuple[dict[str, str], ...]:
+    """只覆盖明确关闭的标注，开启时仍由作业的可见性规则决定。"""
     values = (
         ("ROAD_NAME", road),
         ("DISTRICT_NAME", district),
-        ("PARK_NAME", park),
     )
     return tuple(
-        {"view": view, "type": kind, "value": "ON" if enabled else "OFF"}
+        {"view": view, "type": kind, "value": "OFF"}
         for kind, enabled in values if enabled is not None and not enabled
     )

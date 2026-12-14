@@ -674,10 +674,68 @@ def test_get_theme_draft_defaults_and_reset_fields_use_builtin_theme_only(tmp_pa
         assert backend.field_value("poi.font") == before_font
         assert backend.layer_visibility == before_layers
         with pytest.raises(ValueError, match="reset target"):
-            server.dispatch("resetFields", {"documentEpoch": 7, "keys": ["poi.merge"]})
+            server.dispatch("resetFields", {"documentEpoch": 7, "keys": ["poi.game_names"]})
     finally:
         backend.close()
         server._preview_files.cleanup()
+
+
+def test_legacy_poi_fields_are_absent_from_snapshot_and_rejected_for_edits(tmp_path):
+    backend = _guir_backend(tmp_path)
+    server = EngineServer(io.StringIO(), io.StringIO(), backend)
+    try:
+        snapshot = server.dispatch("getSnapshot", {})
+        retired = {"poi.names": True, "poi.merge": False, "poi.distance": 20, "poi.density": "full"}
+        for section in ("fields", "fieldSchema"):
+            assert retired.keys().isdisjoint(snapshot[section])
+            assert "poi.game_names" in snapshot[section]
+        revision = server.dispatch("getThemeDraft", {})["settingsRevision"]
+        for key, value in retired.items():
+            with pytest.raises(ValueError, match="Unknown field"):
+                server.dispatch("setField", {"key": key, "value": value})
+            with pytest.raises(ValueError, match="Unknown field"):
+                server.dispatch("resetFields", {"documentEpoch": 0, "settingsRevision": revision,
+                                                "keys": [key]})
+    finally:
+        backend.close()
+        server._preview_files.cleanup()
+
+
+@pytest.mark.parametrize("existing", [False, True])
+def test_poi_policy_saves_preserve_but_do_not_create_flat_settings(tmp_path, existing):
+    from csmodernmap.settings_store import read_settings, write_settings
+
+    legacy = {
+        "poi_names_var": True, "poi_player_names_var": False, "poi_important_names_var": False,
+        "poi_building_var": False, "poi_transit_var": False, "guir_poi_density": "full",
+        "merge_enabled_var": False, "building_merge_var": False, "transit_merge_var": False,
+        "merge_distance_var": "65.00", "building_merge_dist_var": "31.50", "transit_merge_dist_var": "90",
+        "facility_child_min_zoom_var": "1.5", "same_facility_merge_var": True,
+        "facility_hierarchy_enabled_var": False,
+        "poi_merge_overrides_var": {"metro": {"enabled": False, "extension": 1}},
+    }
+    if existing:
+        write_settings(legacy, tmp_path)
+    backend = _guir_backend(tmp_path)
+    try:
+        profile = backend.get_poi_profile("preview")
+        assert profile["density_tier"] == ("dense" if existing else "standard")
+        if existing:
+            assert profile["groups"]["ordinary"] == {"merge_enabled": False, "distance_m": 31.5}
+            assert not profile["groups"]["facility"]["merge_enabled"]
+        backend.set_poi_profile("preview", {**profile, "density_tier": "sparse"})
+        backend.save_settings_now()
+    finally:
+        backend.close()
+    saved = read_settings(tmp_path)["values"]
+    assert {key: saved[key] for key in legacy if key in saved} == (legacy if existing else {})
+    reloaded = _guir_backend(tmp_path)
+    try:
+        assert reloaded.get_poi_profile("preview")["density_tier"] == "sparse"
+        for target in ("transit_preview", "normal_png", "transit_png"):
+            assert reloaded.get_poi_profile(target)["density_tier"] == profile["density_tier"]
+    finally:
+        reloaded.close()
 
 
 def test_export_freezes_shared_view_profile_and_ignores_legacy_local_overrides(tmp_path):

@@ -1,5 +1,5 @@
 schema_version: label-rules-v1
-views: [normal, transit, metro, svg, web_tile]
+views: [normal, transit]
 
 rules:
   - view: normal
@@ -9,10 +9,6 @@ rules:
         levels:
           - {value: AUTO, detail_min: 0, detail_max: 0}
           - {value: OFF, detail_min: 1, detail_max: 3}
-      - type: PARK_NAME
-        levels:
-          - {value: AUTO, detail_min: 0, detail_max: 0}
-          - {value: OFF, detail_min: 1, detail_max: 3}
       - type: DISTRICT_NAME
         levels:
           - {value: AUTO, detail_min: 0, detail_max: 2}
@@ -24,10 +20,6 @@ rules:
         levels:
           - {value: AUTO, detail_min: 0, detail_max: 2}
           - {value: OFF, detail_min: 3, detail_max: 3}
-      - type: PARK_NAME
-        levels:
-          - {value: AUTO, detail_min: 0, detail_max: 1}
-          - {value: OFF, detail_min: 2, detail_max: 3}
       - type: DISTRICT_NAME
         levels:
           - {value: AUTO, detail_min: 0, detail_max: 2}
@@ -36,47 +28,9 @@ rules:
     policy_source: auto
     items:
       - {type: ROAD_NAME, value: OFF}
-      - {type: PARK_NAME, value: OFF}
       - {type: DISTRICT_NAME, value: OFF}
   - view: transit
     policy_source: manual
     items:
       - {type: ROAD_NAME, value: OFF}
-      - {type: PARK_NAME, value: OFF}
       - {type: DISTRICT_NAME, value: OFF}
-  - view: metro
-    policy_source: auto
-    items:
-      - {type: ROAD_NAME, value: OFF}
-      - {type: PARK_NAME, value: OFF}
-      - {type: DISTRICT_NAME, value: OFF}
-  - view: metro
-    policy_source: manual
-    items:
-      - {type: ROAD_NAME, value: OFF}
-      - {type: PARK_NAME, value: OFF}
-      - {type: DISTRICT_NAME, value: OFF}
-  - view: svg
-    policy_source: auto
-    items:
-      - {type: ROAD_NAME, value: AUTO, detail_min: 0, detail_max: 3}
-      - {type: PARK_NAME, value: AUTO, detail_min: 0, detail_max: 3}
-      - {type: DISTRICT_NAME, value: AUTO, detail_min: 0, detail_max: 3}
-  - view: svg
-    policy_source: manual
-    items:
-      - {type: ROAD_NAME, value: AUTO, detail_min: 0, detail_max: 3}
-      - {type: PARK_NAME, value: AUTO, detail_min: 0, detail_max: 3}
-      - {type: DISTRICT_NAME, value: AUTO, detail_min: 0, detail_max: 3}
-  - view: web_tile
-    policy_source: auto
-    items:
-      - {type: ROAD_NAME, value: AUTO, detail_min: 0, detail_max: 3}
-      - {type: PARK_NAME, value: AUTO, detail_min: 0, detail_max: 3}
-      - {type: DISTRICT_NAME, value: AUTO, detail_min: 0, detail_max: 3}
-  - view: web_tile
-    policy_source: manual
-    items:
-      - {type: ROAD_NAME, value: AUTO, detail_min: 0, detail_max: 3}
-      - {type: PARK_NAME, value: AUTO, detail_min: 0, detail_max: 3}
-      - {type: DISTRICT_NAME, value: AUTO, detail_min: 0, detail_max: 3}

@@ -167,17 +167,11 @@ class _RecordingOccupancy(_Occupancy):
 
 
 class _StubIcons:
-    def load_sprite(self, path):
-        return None
-
-    def render_icon(self, _icon_id, sprite_image=None):
+    def render_icon(self, _icon_id):
         image = Image.new("RGBA", (20, 16), (0, 0, 0, 0))
         ImageDraw.Draw(image).rounded_rectangle(
             (1, 1, 18, 14), radius=3, fill=(40, 100, 180, 255))
         return image
-
-    def crop_icon(self, _icon_id, sprite_image=None):
-        return self.render_icon(_icon_id, sprite_image)
 
     def get_icon(self, _icon_id):
         return {}
@@ -248,7 +242,6 @@ def _render_static_layout(scale, final_zoom=None, *, bg_circle=False,
     layer.render_scale = scale
     layer._logical_icon_size = 16.0
     layer._logical_bg_circle_size = 30.0 if bg_circle else 0.0
-    layer._sprite_img = None
     layer._icon_cache = {}
     layer._icon_sources = {}
     layer._color_cache = {}
@@ -315,7 +308,6 @@ def test_production_png_uses_resolved_pixel_sizes_and_applies_aa_last(target, zo
     poi = _item("first", "school", 100, name="Place", source="custom")
     poi.draw_name = True
     layer._collect_pois = lambda *args: [poi]
-    layer._load_sprite = lambda *args: None
     sizes = []
     layer._draw_icon = lambda poi, size, circle, circle_size: sizes.append((size, circle_size))
     layer.render(ctx, MapData())

@@ -1,14 +1,5 @@
 """公开 POI 目录、分类器和派生服务。"""
 
-from .catalog import (
-    DedupeSpec,
-    PoiCatalogDefinition,
-    PoiKindSpec,
-    catalog_path,
-    clear_catalog_cache,
-    load_catalog,
-    validate_catalog,
-)
 from .classifier import AssetClassification, AssetClassifier, classify_building_poi
 from .facility import (
     FacilityGroupCatalog,
@@ -28,8 +19,6 @@ def __getattr__(name):
     raise AttributeError(name)
 
 __all__ = [
-    "DedupeSpec", "PoiCatalogDefinition", "PoiKindSpec", "catalog_path",
-    "clear_catalog_cache", "load_catalog", "validate_catalog",
     "AssetClassification", "AssetClassifier", "classify_building_poi",
     "FacilityGroupCatalog", "build_facility_groups",
     "facility_container_building_ids",

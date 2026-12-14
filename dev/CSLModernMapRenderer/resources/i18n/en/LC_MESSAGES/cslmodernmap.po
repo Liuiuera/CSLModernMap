@@ -285,18 +285,6 @@ msgstr "No usable highlight regions"
 msgid "gui.error.operation_failed"
 msgstr "The operation could not be completed. Please try again."
 
-msgid "gui.error.poi_mapping_no_section"
-msgstr "poi_mapping.yaml has no poi_kinds: section"
-
-msgid "gui.error.poi_mapping_parse"
-msgstr "The saved content could not be parsed: {error}"
-
-msgid "gui.error.poi_mapping_save_no_kind"
-msgstr "The saved result is missing category {kind}"
-
-msgid "gui.error.poi_mapping_save_no_section"
-msgstr "The saved result has no poi_kinds section"
-
 msgid "gui.error.preview_body"
 msgstr "The centre map preview could not be generated."
 
@@ -3155,29 +3143,11 @@ msgstr "Soft"
 msgid "style.metro.title.label"
 msgstr "Map title"
 
-msgid "style.poi.density.label"
-msgstr "Density"
-
-msgid "style.poi.density.value.auto"
-msgstr "Automatic"
-
-msgid "style.poi.density.value.full"
-msgstr "More icons"
-
-msgid "style.poi.density.value.sparse"
-msgstr "Sparse"
-
-msgid "style.poi.distance.label"
-msgstr "Merge distance (m)"
-
 msgid "style.poi.font.label"
 msgstr "Place name font"
 
 msgid "style.poi.game_names.label"
 msgstr "Use game-generated building names"
-
-msgid "style.poi.merge.label"
-msgstr "Merge similar places"
 
 msgid "style.poi.name_size.label"
 msgstr "Place name size"
@@ -3187,9 +3157,6 @@ msgstr "Place name outline color"
 
 msgid "style.poi.name_stroke_ratio.label"
 msgstr "Place name outline width"
-
-msgid "style.poi.names.label"
-msgstr "Place names"
 
 msgid "style.poi.set.label"
 msgstr "Icon style"

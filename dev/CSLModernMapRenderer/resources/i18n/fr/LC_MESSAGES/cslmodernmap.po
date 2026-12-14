@@ -286,18 +286,6 @@ msgstr "Aucune zone de détail utilisable"
 msgid "gui.error.operation_failed"
 msgstr "L’opération n’a pas pu aboutir. Réessayez."
 
-msgid "gui.error.poi_mapping_no_section"
-msgstr "La section poi_kinds: est absente de poi_mapping.yaml"
-
-msgid "gui.error.poi_mapping_parse"
-msgstr "Le contenu enregistré n’a pas pu être analysé : {error}"
-
-msgid "gui.error.poi_mapping_save_no_kind"
-msgstr "La catégorie {kind} est absente du résultat enregistré"
-
-msgid "gui.error.poi_mapping_save_no_section"
-msgstr "Le résultat enregistré ne contient pas de section poi_kinds"
-
 msgid "gui.error.preview_body"
 msgstr "Échec de la génération de l’aperçu cartographique central."
 
@@ -3209,29 +3197,11 @@ msgstr "Palette douce"
 msgid "style.metro.title.label"
 msgstr "Titre de la carte"
 
-msgid "style.poi.density.label"
-msgstr "Densité d’affichage"
-
-msgid "style.poi.density.value.auto"
-msgstr "Évitement automatique"
-
-msgid "style.poi.density.value.full"
-msgstr "Afficher davantage"
-
-msgid "style.poi.density.value.sparse"
-msgstr "Peu dense"
-
-msgid "style.poi.distance.label"
-msgstr "Distance de fusion (m)"
-
 msgid "style.poi.font.label"
 msgstr "Police des noms de lieux"
 
 msgid "style.poi.game_names.label"
 msgstr "Utiliser les noms de bâtiments générés par le jeu"
-
-msgid "style.poi.merge.label"
-msgstr "Fusionner les lieux similaires"
 
 msgid "style.poi.name_size.label"
 msgstr "Taille du nom de lieu"
@@ -3241,9 +3211,6 @@ msgstr "Couleur du contour des noms de lieux"
 
 msgid "style.poi.name_stroke_ratio.label"
 msgstr "Largeur du contour des noms de lieux"
-
-msgid "style.poi.names.label"
-msgstr "Noms des lieux"
 
 msgid "style.poi.set.label"
 msgstr "Style des icônes"

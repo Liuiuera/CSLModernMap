@@ -120,9 +120,9 @@ def build_transit_artwork(job, document, *, document_epoch, revision,
         ordinary = opts.get('ordinary_pois', 'hidden')
         if ordinary == 'hidden':
             base_style.pop('transports', None)
-            # 建筑与 POI 占地仍从映射图标取色，保留其图集与明暗设置。
+            # 建筑与 POI 占地仍从映射图标取色，保留其明暗设置。
             icons = base_style.get('poi_icons', {})
-            base_style['poi_icons'] = {key: icons.get(key) for key in ('appearance', 'sprite')}
+            base_style['poi_icons'] = {'appearance': icons.get('appearance')}
             ui = {key: ui[key] for key in ('accurate_intersections', 'terrain', 'district_ids', 'park_ids') if key in ui}
         base_key = {**common, 'ui': ui, 'mapping': mapping,
                     'style': base_style, 'layers': _transit_base_layers(request['layers'], opts),

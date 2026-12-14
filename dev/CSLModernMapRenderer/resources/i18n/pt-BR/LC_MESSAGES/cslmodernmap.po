@@ -285,18 +285,6 @@ msgstr "Nenhuma área de detalhe utilizável"
 msgid "gui.error.operation_failed"
 msgstr "A operação não foi concluída. Tente novamente."
 
-msgid "gui.error.poi_mapping_no_section"
-msgstr "poi_mapping.yaml não contém a seção poi_kinds:"
-
-msgid "gui.error.poi_mapping_parse"
-msgstr "Não foi possível analisar o conteúdo salvo: {error}"
-
-msgid "gui.error.poi_mapping_save_no_kind"
-msgstr "O resultado salvo está sem a categoria {kind}"
-
-msgid "gui.error.poi_mapping_save_no_section"
-msgstr "O resultado salvo não tem a seção poi_kinds"
-
 msgid "gui.error.preview_body"
 msgstr "Não foi possível gerar a prévia central do mapa."
 
@@ -3180,29 +3168,11 @@ msgstr "Suave"
 msgid "style.metro.title.label"
 msgstr "Título do mapa"
 
-msgid "style.poi.density.label"
-msgstr "Densidade"
-
-msgid "style.poi.density.value.auto"
-msgstr "Automático"
-
-msgid "style.poi.density.value.full"
-msgstr "Mais ícones"
-
-msgid "style.poi.density.value.sparse"
-msgstr "Esparso"
-
-msgid "style.poi.distance.label"
-msgstr "Distância de agrupamento (m)"
-
 msgid "style.poi.font.label"
 msgstr "Fonte dos nomes dos locais"
 
 msgid "style.poi.game_names.label"
 msgstr "Usar nomes de edifícios gerados pelo jogo"
-
-msgid "style.poi.merge.label"
-msgstr "Agrupar locais semelhantes"
 
 msgid "style.poi.name_size.label"
 msgstr "Tamanho do nome do local"
@@ -3212,9 +3182,6 @@ msgstr "Cor do contorno do nome do local"
 
 msgid "style.poi.name_stroke_ratio.label"
 msgstr "Largura do contorno do nome do local"
-
-msgid "style.poi.names.label"
-msgstr "Nomes dos locais"
 
 msgid "style.poi.set.label"
 msgstr "Estilo do ícone"

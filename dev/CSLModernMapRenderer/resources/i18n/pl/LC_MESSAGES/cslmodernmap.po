@@ -285,18 +285,6 @@ msgstr "Brak dostępnego obszaru widoku"
 msgid "gui.error.operation_failed"
 msgstr "Nie udało się ukończyć bieżącej operacji. Spróbuj ponownie."
 
-msgid "gui.error.poi_mapping_no_section"
-msgstr "W pliku poi_mapping.yaml brakuje sekcji poi_kinds:"
-
-msgid "gui.error.poi_mapping_parse"
-msgstr "Nie można przetworzyć zapisanej zawartości: {error}"
-
-msgid "gui.error.poi_mapping_save_no_kind"
-msgstr "Zapisany wynik nie zawiera kategorii {kind}"
-
-msgid "gui.error.poi_mapping_save_no_section"
-msgstr "W zapisanych danych brakuje sekcji poi_kinds"
-
 msgid "gui.error.preview_body"
 msgstr "Nie udało się wygenerować podglądu mapy w centrum."
 
@@ -3174,29 +3162,11 @@ msgstr "Stonowane kolory"
 msgid "style.metro.title.label"
 msgstr "Tytuł mapy"
 
-msgid "style.poi.density.label"
-msgstr "Gęstość wyświetlania"
-
-msgid "style.poi.density.value.auto"
-msgstr "Automatyczne rozmieszczanie"
-
-msgid "style.poi.density.value.full"
-msgstr "Pokaż jak najwięcej"
-
-msgid "style.poi.density.value.sparse"
-msgstr "Uproszczony"
-
-msgid "style.poi.distance.label"
-msgstr "Odległość łączenia (m)"
-
 msgid "style.poi.font.label"
 msgstr "Czcionka nazw miejsc"
 
 msgid "style.poi.game_names.label"
 msgstr "Używaj nazw budynków generowanych przez grę"
-
-msgid "style.poi.merge.label"
-msgstr "Łącz miejsca tego samego typu"
 
 msgid "style.poi.name_size.label"
 msgstr "Rozmiar nazw miejsc"
@@ -3206,9 +3176,6 @@ msgstr "Kolor obrysu nazwy miejsca"
 
 msgid "style.poi.name_stroke_ratio.label"
 msgstr "Szerokość obrysu nazw miejsc"
-
-msgid "style.poi.names.label"
-msgstr "Pokaż nazwy miejsc"
 
 msgid "style.poi.set.label"
 msgstr "Styl ikon"

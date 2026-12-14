@@ -366,7 +366,7 @@ export class ArtworkView {
       this.previousBackground = this.map.getPaintProperty('background', 'background-color');
       this.map.stop();
       for (const layer of this.map.getStyle().layers ?? []) {
-        if (input.previewBase ? ['district-labels', 'zone-labels', 'road-labels', 'pois', 'transit-pois',
+        if (input.previewBase ? ['district-labels', 'road-labels', 'pois', 'transit-pois',
             'tv-line', 'tv-station', 'tv-station-interchange', 'tv-poi', 'transit', 'stations'].includes(layer.id)
             : layer.type === 'symbol' || layer.type === 'circle') {
           this.hiddenLayers.set(layer.id, this.map.getLayoutProperty(layer.id, 'visibility'));

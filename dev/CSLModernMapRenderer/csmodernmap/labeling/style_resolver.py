@@ -8,15 +8,8 @@ from typing import Any, Mapping
 
 
 STYLE_REFERENCES = {
-    "TITLE": "transports.title",
-    "ANNOTATION": "transports.annotation",
-    "STATION_NAME": "transports.station.names",
-    "LINE_NAME": "transports.label",
-    "DISTRICT_NAME": "labels.district",
-    "PARK_NAME": "labels.park",
     "ROAD_NAME": "labels.road",
-    "BUILDING_NAME": "poi_icons",
-    "POI_NAME": "poi_icons",
+    "DISTRICT_NAME": "labels.district",
 }
 
 

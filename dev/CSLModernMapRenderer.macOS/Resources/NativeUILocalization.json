@@ -1,6 +1,5 @@
 {
   "de": {
-    "PNG 显示内部建筑": "Interne Gebäudesymbole der Bereiche in PNG anzeigen",
     "PNG 显示功能区内部建筑图标": "Interne Gebäudesymbole der Bereiche in PNG anzeigen",
     "PO对象": "PO-Objekte",
     "RMG 导出详情": "RMG-Exportdetails",
@@ -805,7 +804,6 @@
     "；地图刷新失败：": "; Karte konnte nicht aktualisiert werden:"
   },
   "en": {
-    "PNG 显示内部建筑": "Show Internal Buildings in PNG",
     "PNG 显示功能区内部建筑图标": "Show internal area building icons in PNG",
     "PO对象": "Procedural Objects",
     "RMG 导出详情": "RMG export details",
@@ -1610,7 +1608,6 @@
     "；地图刷新失败：": "; Map refresh failed: "
   },
   "es": {
-    "PNG 显示内部建筑": "Mostrar iconos de edificios internos de las áreas en PNG",
     "PNG 显示功能区内部建筑图标": "Mostrar iconos de edificios internos de las áreas en PNG",
     "PO对象": "Procedural Objects",
     "RMG 导出详情": "Detalles de exportación RMG",
@@ -2415,7 +2412,6 @@
     "；地图刷新失败：": "; no se pudo actualizar el mapa:"
   },
   "fr": {
-    "PNG 显示内部建筑": "Afficher les icônes des bâtiments internes des zones dans le PNG",
     "PNG 显示功能区内部建筑图标": "Afficher les icônes des bâtiments internes des zones dans le PNG",
     "PO对象": "Procedural Objects",
     "RMG 导出详情": "Détails d’export RMG",
@@ -3220,7 +3216,6 @@
     "；地图刷新失败：": "; échec de l’actualisation de la carte :"
   },
   "it": {
-    "PNG 显示内部建筑": "Mostra le icone degli edifici interni alle aree nel PNG",
     "PNG 显示功能区内部建筑图标": "Mostra le icone degli edifici interni alle aree nel PNG",
     "PO对象": "Procedural Objects",
     "RMG 导出详情": "Dettagli esportazione RMG",
@@ -4025,7 +4020,6 @@
     "；地图刷新失败：": "; aggiornamento della mappa non riuscito:"
   },
   "ja": {
-    "PNG 显示内部建筑": "PNG にエリア内部の建物アイコンを表示",
     "PNG 显示功能区内部建筑图标": "PNG にエリア内部の建物アイコンを表示",
     "PO对象": "PO オブジェクト",
     "RMG 导出详情": "RMGエクスポート詳細",
@@ -4830,7 +4824,6 @@
     "；地图刷新失败：": "；地図の更新に失敗しました："
   },
   "ko": {
-    "PNG 显示内部建筑": "PNG에 구역 내부 건물 아이콘 표시",
     "PNG 显示功能区内部建筑图标": "PNG에 구역 내부 건물 아이콘 표시",
     "PO对象": "PO 객체",
     "RMG 导出详情": "RMG 내보내기 상세 정보",
@@ -5635,7 +5628,6 @@
     "；地图刷新失败：": "; 지도 새로 고침 실패:"
   },
   "pl": {
-    "PNG 显示内部建筑": "Pokazuj ikony budynków wewnątrz obszarów w PNG",
     "PNG 显示功能区内部建筑图标": "Pokazuj ikony budynków wewnątrz obszarów w PNG",
     "PO对象": "Obiekt PO",
     "RMG 导出详情": "Szczegóły eksportu RMG",
@@ -6440,7 +6432,6 @@
     "；地图刷新失败：": "; nie udało się odświeżyć mapy:"
   },
   "pt-BR": {
-    "PNG 显示内部建筑": "Mostrar ícones dos edifícios internos das áreas no PNG",
     "PNG 显示功能区内部建筑图标": "Mostrar ícones dos edifícios internos das áreas no PNG",
     "PO对象": "Procedural Objects",
     "RMG 导出详情": "Detalhes de exportação RMG",
@@ -7245,7 +7236,6 @@
     "；地图刷新失败：": "; falha ao atualizar o mapa: "
   },
   "ru": {
-    "PNG 显示内部建筑": "Показывать значки зданий внутри зон в PNG",
     "PNG 显示功能区内部建筑图标": "Показывать значки зданий внутри зон в PNG",
     "PO对象": "Procedural Objects",
     "RMG 导出详情": "Сведения об экспорте RMG",
@@ -8050,7 +8040,6 @@
     "；地图刷新失败：": "; не удалось обновить карту: "
   },
   "zh-TW": {
-    "PNG 显示内部建筑": "PNG 顯示功能區內部建築圖示",
     "PNG 显示功能区内部建筑图标": "PNG 顯示功能區內部建築圖示",
     "PO对象": "PO 物件",
     "RMG 导出详情": "RMG 匯出詳細資訊",
