@@ -28,10 +28,6 @@ from ..shoreline import prepare_shoreline, smooth_shoreline
 from .base import Layer, RenderContext
 from ..i18n import tr
 
-# CSL 标准 9 格地图尺寸（单位：游戏内米）
-WORLD_SIZE = 17280.0
-WORLD_MIN = -8640.0
-
 # 水域判定阈值（CSLMapView: WaterArray > 0.2）
 WATER_THRESHOLD = 0.2
 # 等值线提取前的网格放大倍数（提高轮廓精度 → 边界更平滑）
@@ -104,21 +100,7 @@ def _poly_centroid(poly):
     return float(center[0]), float(center[1])
 
 
-def _chaikin(points, iterations=SMOOTH_ITERS):
-    """Chaikin 角点切割平滑（闭合多边形）。"""
-    pts = np.asarray(points, dtype=np.float64)
-    if len(pts) < 2:
-        return pts
-    for _ in range(iterations):
-        following = np.roll(pts, -1, axis=0)
-        new = np.empty((len(pts) * 2, 2), dtype=np.float64)
-        new[0::2] = 0.75 * pts + 0.25 * following
-        new[1::2] = 0.25 * pts + 0.75 * following
-        pts = new
-    return pts
-
-
-def _water_geometry_key(document, water, *, upscale, rdp_epsilon, min_area):
+def _water_geometry_key(document, water, *, upscale, min_area):
     """内容级缓存键：同网格 + 同参数必然得到相同几何，不再依赖 id()。"""
     import hashlib
 
@@ -132,7 +114,7 @@ def _water_geometry_key(document, water, *, upscale, rdp_epsilon, min_area):
         content,
         tuple(int(v) for v in water.shape),
         float(terrain.origin.x), float(terrain.origin.z), float(terrain.cell),
-        int(upscale), round(float(rdp_epsilon), 6), round(float(min_area), 6),
+        int(upscale), round(float(min_area), 6),
     )
 
 
@@ -204,7 +186,7 @@ def _extract_filled_contours(up):
     # 水面并生成额外闭合边。水面属于连续底图，必须保留单次、全网格的
     # filled() 结果；性能换取几何正确性，避免高分辨率出现固定列接缝。
     return contourpy.contour_generator(z=up).filled(
-        WATER_THRESHOLD, 1e9), 1
+        WATER_THRESHOLD, 1e9)
 
 
 def build_water_geometry(water, terrain, *, upscale, min_area):
@@ -221,15 +203,12 @@ def build_water_geometry(water, terrain, *, upscale, min_area):
             ),
             dtype=np.float64,
         )
-    res, _contour_threads = _extract_filled_contours(up)
+    lines, offsets = _extract_filled_contours(up)
     del up
-    lines = res[0] if isinstance(res[0], (list, tuple)) else (res[0],)
-    pointss = res[1] if isinstance(res[1], (list, tuple)) else (res[1],)
     polys = []
-    for ln, offs in zip(lines, pointss):
-        offs = np.asarray(offs)
-        for i in range(len(offs) - 1):
-            poly = np.asarray(ln[offs[i]:offs[i + 1]], dtype=np.float64)
+    for line, stops in zip(lines, offsets):
+        for start, end in zip(stops, stops[1:]):
+            poly = line[start:end]
             if len(poly) >= 3 and _poly_area(poly) >= min_area:
                 polys.append(poly)
     if not polys:
@@ -265,12 +244,8 @@ def water_geometry_for_document(document, *, upscale=CONTOUR_UPSCALE,
         upscale=max(1, int(upscale)), min_area=float(min_area))
 
 
-def _get_water_geometry(document, water, *, upscale,
-                        rdp_epsilon, min_area):
-    key = _water_geometry_key(
-        document, water, upscale=upscale,
-        rdp_epsilon=rdp_epsilon, min_area=min_area,
-    )
+def _get_water_geometry(document, water, *, upscale, min_area):
+    key = _water_geometry_key(document, water, upscale=upscale, min_area=min_area)
     with _WATER_GEOMETRY_CACHE_LOCK:
         geometry = _WATER_GEOMETRY_CACHE.get(key)
         if geometry is not None:
@@ -337,7 +312,6 @@ class WaterLayer(Layer):
         if wm is None:
             return
         water = np.asarray(wm, dtype=np.float32)
-        gh_all, gw_all = water.shape
 
         bounds = getattr(ctx.transform, "region_tile", None)
         if bounds is None:
@@ -352,8 +326,8 @@ class WaterLayer(Layer):
         full_world = (
             abs(x0 - _ox) <= _cell * 1.5
             and abs(z0 - _oz) <= _cell * 1.5
-            and abs(x1 - (_ox + gw_all * _cell)) <= _cell * 1.5
-            and abs(z1 - (_oz + gh_all * _cell)) <= _cell * 1.5
+            and abs(x1 - (_ox + gw * _cell)) <= _cell * 1.5
+            and abs(z1 - (_oz + gh * _cell)) <= _cell * 1.5
         )
         # 整张低分辨率底图直接使用栅格遮罩。它只覆盖水面像素，
         # 不会抹掉岛屿下方已经绘制的地形，因此不会改变 6.5.3 的遮罩语义。
@@ -386,10 +360,7 @@ class WaterLayer(Layer):
         effective_rdp = float(self._rdp_epsilon) * scale_ratio
         effective_min_area = float(self._min_area) * scale_ratio ** 2
         geometry = _get_water_geometry(
-            document, water, upscale=effective_upscale,
-            rdp_epsilon=effective_rdp,
-            min_area=effective_min_area,
-        )
+            document, water, upscale=effective_upscale, min_area=effective_min_area)
         if geometry is None:
             return
         margin = 2.0 * geometry.upscale
