@@ -116,7 +116,7 @@ def test_unknown_grid_fits_available_objects_without_claiming_81_tiles():
     assert layer_grid_bounds(doc) == bounds
 
 
-def test_unknown_grid_archive_keeps_roads_and_buildings_visible(modern_style, tmp_path):
+def test_standard_grid_fallback_retains_outer_road_track_and_building(modern_style, tmp_path):
     import json
     from csmodernmap.cmm import DocumentSession
     from csmodernmap.export_region import document_bounds
@@ -128,17 +128,24 @@ def test_unknown_grid_archive_keeps_roads_and_buildings_visible(modern_style, tm
     if not path:
         pytest.skip("Set CS1_UNKNOWN_GRID_FIXTURE to the production C# map-grid recovery archive")
     doc = load_document(path, validate=True)
-    assert [road.id for road in doc.networks] == [7]
+    assert [(segment.id, segment.kind.value) for segment in doc.networks] == [
+        (7, "ROAD"), (-57, "TRAM")]
     assert [building.id for building in doc.buildings] == [8]
-    assert any("terrain layout" in issue.message for issue in doc.issues)
-    bounds = document_bounds(doc)
+    assert document_bounds(doc) == (-8640, -8640, 8640, 8640)
+    assert doc.terrain.height.values.shape == doc.terrain.water_depth.values.shape == (1081, 1081)
+    assert doc.terrain.height.values[-1, -1] == 3
+    assert doc.terrain.water_depth.values[-1, -1] == 0.5
+    # The C# fixture puts both objects outside the standard 81 tiles.
+    bounds = (8000, 8000, 11500, 10500)
     session = DocumentSession(doc)
-    bundle = PreviewSceneCompiler.compile_full(session, modern_style, 1)
+    bundle = PreviewSceneCompiler.compile_full(session, modern_style, 1, options={"bounds": bounds})
     try:
         assert tuple(bundle.manifest["world"]["bounds"]) == bounds
         roads = json.loads((bundle.root / "roads.geojson").read_text())["features"]
         buildings = json.loads((bundle.root / "buildings.geojson").read_text())["features"]
+        tracks = json.loads((bundle.root / "railway.geojson").read_text())["features"]
         assert roads and buildings
+        assert any(track["properties"]["railType"] == "tram" for track in tracks)
     finally:
         bundle.close()
     renderer = Renderer(modern_style, 512, 512)

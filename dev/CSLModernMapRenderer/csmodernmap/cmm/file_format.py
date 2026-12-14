@@ -2,11 +2,23 @@
 from __future__ import annotations
 
 import re
+from collections import Counter
 
 from ..i18n import tr
 
 CMM_ARCHIVE_VERSIONS = ("cmm1.1", "cmm1.2")
 CMM_VERSIONS = ("cmm-v1", *CMM_ARCHIVE_VERSIONS)
+
+CITY_KINDS = {
+    "nodes": "node", "networks": "network", "buildings": "building",
+    "districts": "district", "stops": "stop", "transit_lines": "line",
+    "routes": "route", "forests": "forest", "procedural_objects": "procedural_object",
+    "issues": "issue",
+}
+DERIVED_KINDS = {
+    "stations": "station", "pois": "poi",
+    "facility_groups": "facility_group", "labels": "label", "water_bodies": "water_body",
+}
 
 
 class MapFileError(ValueError):
@@ -28,18 +40,21 @@ def check_version(value, *, format: str, supported: str, pattern: str) -> None:
                        format=format, version=value, supported=supported)
 
 
-def check_cmm(raw, *, recover_records: bool = False) -> None:
+def check_cmm_version(raw, *, archived: bool = False) -> None:
     if not isinstance(raw, dict) or ("schema_version" not in raw and "metadata" not in raw):
         raise MapFileError("invalid_cmm")
-    if raw.get("schema_version") not in CMM_VERSIONS:
+    if raw.get("schema_version") not in (CMM_ARCHIVE_VERSIONS if archived else CMM_VERSIONS):
         check_version(raw.get("schema_version"), format="CMM", supported=CMM_ARCHIVE_VERSIONS[-1],
                       pattern=r"(?:cmm-v[0-9]+|cmm[0-9]+\.[0-9]+)")
+
+
+def check_cmm(raw, *, recover_records: bool = False, archived: bool = False) -> None:
+    check_cmm_version(raw, archived=archived)
     # 空城市允许空数组；配置文件或错误的顶层结构不能被默认值变成空地图。
     metadata = raw.get("metadata")
     if not isinstance(metadata, dict) or not isinstance(metadata.get("origin"), dict):
         raise MapFileError("invalid_cmm")
-    for key in ("nodes", "networks", "buildings", "districts", "stops", "transit_lines",
-                "routes", "forests", "procedural_objects", "issues"):
+    for key in CITY_KINDS:
         if key in raw and (not isinstance(raw[key], list)
                            or (not recover_records and any(not isinstance(item, dict) for item in raw[key]))):
             raise MapFileError("invalid_cmm")
@@ -47,7 +62,7 @@ def check_cmm(raw, *, recover_records: bool = False) -> None:
         if key in raw and not isinstance(raw[key], dict):
             raise MapFileError("invalid_cmm")
     derived = raw.get("derived", {})
-    for key in ("stations", "pois", "facility_groups", "labels", "water_bodies"):
+    for key in DERIVED_KINDS:
         if key in derived and not isinstance(derived[key], list):
             raise MapFileError("invalid_cmm")
 
@@ -67,20 +82,20 @@ def check_cslmap(root) -> str:
 
 
 def file_warnings(document) -> list[str]:
-    keys = {"LEGACY_XML_FORMAT": "legacy_xml", "MISSING_XML_VERSION": "unversioned_xml"}
-    return [tr("gui.file." + keys[code]) for code in dict.fromkeys(
-        issue.code for issue in document.issues if issue.code in keys)] + read_information(document)
+    return read_information(document, include_format=True)
 
 
-def read_information(document) -> list[str]:
+def read_information(document, *, include_format=False) -> list[str]:
+    counts = Counter(issue.code for issue in document.issues)
     messages = []
-    if any(issue.code == "READ_EDITS_SKIPPED" for issue in document.issues):
-        messages.append(tr("gui.file.edits_skipped"))
-    if any(issue.code in {"READ_SATELLITE_SKIPPED", "SATELLITE_CAPTURE_FAILED"} for issue in document.issues):
+    if include_format:
+        keys = {"LEGACY_XML_FORMAT": "legacy_xml", "MISSING_XML_VERSION": "unversioned_xml"}
+        messages.extend(tr("gui.file." + keys[code]) for code in counts if code in keys)
+    if counts["READ_SATELLITE_SKIPPED"] or counts["SATELLITE_CAPTURE_FAILED"]:
         messages.append(tr("gui.file.satellite_skipped"))
-    for code, key in (("READ_RECORD_SKIPPED", "records_skipped"),
-                      ("READ_DEPENDENCY_SKIPPED", "dependencies_skipped")):
-        count = sum(issue.code == code for issue in document.issues)
-        if count:
-            messages.append(tr("gui.file." + key, count=count))
+    skipped = counts["READ_RECORD_SKIPPED"] + counts["READ_EDITS_SKIPPED"]
+    if skipped:
+        messages.append(tr("gui.file.records_skipped", count=skipped))
+    if counts["READ_DEPENDENCY_SKIPPED"]:
+        messages.append(tr("gui.file.dependencies_skipped", count=counts["READ_DEPENDENCY_SKIPPED"]))
     return messages
