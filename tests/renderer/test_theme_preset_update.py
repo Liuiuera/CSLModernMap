@@ -3,6 +3,7 @@ from copy import deepcopy
 import hashlib
 import io
 import json
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -216,10 +217,17 @@ def test_next_release_can_offer_new_changes_after_keep(pending):
         assert notice and notice['changes'][0]['after'] == '#556677'
 
 
-def test_known_source_release_uses_its_cumulative_changes(pending):
+@pytest.fixture
+def release_changes(monkeypatch):
+    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[2] / "tools/renderer"))
+    from update_theme_manifest import release_changes
+    return release_changes
+
+
+def test_known_source_release_uses_its_cumulative_changes(pending, release_changes):
     directory, manifest, _ = pending
-    cumulative = {'modern': updates.release_changes({'canvas': {'background': '#FFFFFF'}},
-                                                     {'canvas': {'background': '#ABCDEF'}})}
+    cumulative = {'modern': release_changes({'canvas': {'background': '#FFFFFF'}},
+                                             {'canvas': {'background': '#ABCDEF'}})}
     with backend_at(directory) as backend:
         decide(backend, False)
         manifest.update(fromVersion='6.7.5', toVersion='6.7.6', revision='newer-release',
@@ -231,11 +239,11 @@ def test_known_source_release_uses_its_cumulative_changes(pending):
         assert backend.pending_preset_update(include_handled=True)['fromVersion'] == '6.7.4'
 
 
-def test_release_patch_handles_deletion_null_and_arrays_without_touching_other_values(pending):
+def test_release_patch_handles_deletion_null_and_arrays_without_touching_other_values(pending, release_changes):
     _, _, original = pending
     before = {'extension': {'deleted': 1, 'nullable': 1, 'array': [1, 2]}, 'name': 'Old'}
     after = {'extension': {'nullable': None, 'array': [3, 4]}, 'name': 'New'}
-    changes = updates.release_changes(before, after)
+    changes = release_changes(before, after)
     assert len(changes) == 3
     original['extension'] = {**before['extension'], 'keep': True}
     result = updates.apply_changes(original, changes)
@@ -260,3 +268,18 @@ def test_current_shipped_release_manifest_only_contains_actual_published_theme_o
         current = load_style(str(resource_dir('styles') / (stem + '.yaml'))).data
         assert all(updates.value_at(current, c['path']) == (c['after'] if c['afterExists'] else updates.MISSING)
                    for c in changes if c['path'][0] == 'railway')
+
+
+def test_update_response_includes_final_undo_state(pending):
+    with backend_at(pending[0]) as backend:
+        server = EngineServer(io.StringIO(), io.StringIO(), backend)
+        try:
+            notice = backend.pending_preset_update()
+            result = server.dispatch("acknowledgeThemeUpdate", {
+                "theme": notice["theme"], "revision": notice["revision"],
+                "sourceDigest": notice["sourceDigest"], "apply": True, "documentEpoch": 0,
+            })
+            assert result["snapshot"]["canUndoTheme"]
+            assert result["snapshot"] == server.dispatch("getSnapshot", {})
+        finally:
+            server._preview_files.cleanup()

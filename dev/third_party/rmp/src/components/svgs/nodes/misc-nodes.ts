@@ -3,8 +3,6 @@ import virtual from './virtual';
 import facilities from './facilities';
 import text from './text';
 import i18nText from './i18n-text';
-import Master from './master';
-import Image from './image';
 import fill from './fill';
 import shmetroNumLineBadge from './shmetro-num-line-badge';
 import shmetroTextLineBadge from './shmetro-text-line-badge';
@@ -32,8 +30,6 @@ import wuhanRTLineBadge from './wuhanrt-line-badge';
 
 const miscNodes = {
     [MiscNodeType.Virtual]: virtual,
-    [MiscNodeType.Master]: Master,
-    [MiscNodeType.Image]: Image,
     [MiscNodeType.Facilities]: facilities,
     [MiscNodeType.Text]: text,
     [MiscNodeType.I18nText]: i18nText,

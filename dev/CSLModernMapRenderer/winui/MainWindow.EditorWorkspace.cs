@@ -120,7 +120,7 @@ public sealed partial class MainWindow
             if (options is null) return;
             _artworkEntryPreparing = true; ApplyMapTaskState();
             var draft = await _engine.RequestAsync("getThemeDraft");
-            await BeginCityArtworkCoreAsync(options.LongEdge, options.Rotation, options.Region, options.ElementScale);
+            await BeginCityArtworkAsync(options);
             _customResolutionAtEntry = options.CustomResolution;
             await MountArtworkEditorAsync(draft);
         }
@@ -147,7 +147,14 @@ public sealed partial class MainWindow
         if (!_cityArtwork) return;
         _panelsBeforeArtwork = (_settingsOpen, _inspectorOpen);
         _tabBeforeArtwork = Ribbon.SelectedTab;
-        _artworkEditor = ThemeEditorDialog.CreateEmbedded(this, _engine, Root.XamlRoot, draft, ApplyEditorChangesAsync);
+        var generation = _documentGeneration;
+        _artworkEditor = ThemeEditorDialog.CreateEmbedded(this, _engine, Root.XamlRoot, draft, async () =>
+        {
+            // 已在输入端合并编辑，提交成功后直接刷新草稿。
+            if (_closing || _allowMainClose || !_cityArtwork || generation != _documentGeneration) return;
+            await RefreshCityArtworkAsync(debounce: false);
+            if (!_closing && generation == _documentGeneration) await RefreshSnapshotAsync();
+        });
         var editor = _artworkEditor;
         editor.StateChanged += (_, _) => { UpdateThemeGalleries(); UpdateArtworkSaveState(); UpdateCommandStates(); };
         if (_inspectorModel is { } model) editor.FocusObjectStyle(model.GetProperty("stylePath").GetString()!);

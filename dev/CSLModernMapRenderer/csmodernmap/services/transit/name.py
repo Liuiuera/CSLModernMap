@@ -53,7 +53,8 @@ class StationNameIndex:
 
 def resolve_stop_names(mapdata: MapData, stops: Iterable[Stop],
                        *, max_distance: float = 90.0,
-                       name_index: StationNameIndex | None = None) -> tuple[Stop, ...]:
+                       name_index: StationNameIndex | None = None,
+                       name_index_factory=None) -> tuple[Stop, ...]:
     result: list[Stop] = []
     for stop in stops:
         if stop.key.namespace:
@@ -66,7 +67,7 @@ def resolve_stop_names(mapdata: MapData, stops: Iterable[Stop],
             result.append(replace(stop))
             continue
         if name_index is None:
-            name_index = StationNameIndex(mapdata)
+            name_index = name_index_factory() if name_index_factory else StationNameIndex(mapdata)
         name, source = name_index.resolve(stop.network_node_id, max_distance)
         result.append(replace(
             stop,

@@ -5,8 +5,6 @@ import type { VirtualAttributes } from '../components/svgs/nodes/virtual';
 import type { FacilitiesAttributes } from '../components/svgs/nodes/facilities';
 import type { TextAttributes } from '../components/svgs/nodes/text';
 import type { I18nTextAttributes } from '../components/svgs/nodes/i18n-text';
-import type { MasterAttributes } from '../components/svgs/nodes/master';
-import type { ImageAttributes } from '../components/svgs/nodes/image';
 import type { ShmetroNumLineBadgeAttributes } from '../components/svgs/nodes/shmetro-num-line-badge';
 import type { ShmetroTextLineBadgeAttributes } from '../components/svgs/nodes/shmetro-text-line-badge';
 import type { GzmtrLineBadgeAttributes } from '../components/svgs/nodes/gzmtr-line-badge';
@@ -32,13 +30,14 @@ import type { TaipeiMetroLineBadgeAttributes } from '../components/svgs/nodes/ta
 import type { WuhanRTLineBadgeAttributes } from '../components/svgs/nodes/wuhanrt-line-badge';
 import type { FillAttributes } from '../components/svgs/nodes/fill';
 
+// Both file imports and pasted elements can contain nodes from the full RMP editor.
+export const isUnsupportedNodeType = (type: unknown) => type === 'image' || type === 'master';
+
 export enum MiscNodeType {
     Virtual = 'virtual',
     Facilities = 'facilities',
     Text = 'text',
     I18nText = 'i18n-text',
-    Master = 'master',
-    Image = 'image',
     Fill = 'fill',
     ShmetroNumLineBadge = 'shmetro-num-line-badge',
     ShmetroTextLineBadge = 'shmetro-text-line-badge',
@@ -70,8 +69,6 @@ export interface MiscNodeAttributes {
     [MiscNodeType.Facilities]?: FacilitiesAttributes;
     [MiscNodeType.Text]?: TextAttributes;
     [MiscNodeType.I18nText]?: I18nTextAttributes;
-    [MiscNodeType.Master]?: MasterAttributes;
-    [MiscNodeType.Image]?: ImageAttributes;
     [MiscNodeType.Fill]?: FillAttributes;
     [MiscNodeType.ShmetroNumLineBadge]?: ShmetroNumLineBadgeAttributes;
     [MiscNodeType.ShmetroTextLineBadge]?: ShmetroTextLineBadgeAttributes;

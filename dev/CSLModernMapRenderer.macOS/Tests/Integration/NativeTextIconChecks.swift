@@ -4,7 +4,7 @@ import AppKit
     func inspectTextIconSettings() async throws {
         let before = try await owner.engine.request("getTextIconSettings", ["target": "normal"])
         let transitBefore = try await owner.engine.request("getTextIconSettings", ["target": "transit"])
-        let metroBefore = try await owner.engine.request("getTextIconSettings", ["target": "metro"])
+        let metroBefore = try await owner.engine.request("getSnapshot")
         let editor = TextIconEditor(owner: owner, model: before, target: "normal"); editor.show()
         try requireLayout(editor.form.sections.map(\.key) == ["display", "visibility", "stations", "sources"].map { "text.normal.poi_text." + $0 }, "normal display follows task groups")
         editor.set(["mapSymbolVisibility", "poi_text"], false)
@@ -16,6 +16,24 @@ import AppKit
         _ = try setting(editor.form, "poi.name_stroke_width")
         editor.window.dirty = false
         editor.window.close()
+        try requireLayout(!owner.panels.contains { $0 === editor.window }, "closed text editor unregisters its panel")
+        owner.showInterchanges()
+        guard let interchanges = owner.panels.last as? EditorWindow else { throw AppFailure(message: "No interchange panel") }
+        guard let form = interchanges.surface.subviews.compactMap({ $0 as? FormView }).first else {
+            throw AppFailure(message: "No interchange settings form")
+        }
+        let toggles = form.fields.compactMap { $0.view as? NSButton }
+        let expected = ["地点名称", "地形", "水域", "道路", "建筑", "地点图标", "文字"].map(localized)
+        try requireLayout(toggles.map(\.title) == expected && toggles.allSatisfy { $0.state == .on },
+                          "Interchanges offer place names and six layers with a single text control")
+        interchanges.close()
+        try requireLayout(!owner.panels.contains { $0 === interchanges }, "closed interchange panel unregisters")
+        let poi = PoiEditor(owner: owner, model: try await owner.engine.request("getPoiEditor"))
+        owner.poiEditor = poi
+        poi.show()
+        poi.window.close()
+        try requireLayout(owner.poiEditor == nil && !owner.panels.contains { $0 === poi.window }, "closed POI editor unregisters")
+        checks.append("closed-editor-panels-unregistered")
         owner.execute("图标")
         for _ in 0..<200 { if owner.textEditor != nil { break }; try await Task.sleep(nanoseconds: 50_000_000) }
         guard let icons = owner.textEditor else { throw AppFailure(message: "Icon command did not open its editor") }
@@ -68,8 +86,8 @@ import AppKit
         for _ in 0..<200 { if !transitEditor.window.dirty { break }; try await Task.sleep(nanoseconds: 50_000_000) }
         try requireLayout(!transitEditor.window.dirty, "transit settings saved")
         let normalAfter = try await owner.engine.request("getTextIconSettings", ["target": "normal"])
-        let metroAfter = try await owner.engine.request("getTextIconSettings", ["target": "metro"])
-        try requireLayout(try jsonString(normalAfter["profile"]!) == jsonString(reopened["profile"]!) && jsonString(metroAfter["profile"]!) == jsonString(metroBefore["profile"]!) && jsonString(metroAfter["options"]!) == jsonString(metroBefore["options"]!), "transit save leaves normal profile and metro settings unchanged")
+        let metroAfter = try await owner.engine.request("getSnapshot")
+        try requireLayout(try jsonString(normalAfter["profile"]!) == jsonString(reopened["profile"]!) && jsonString(metroAfter["metroOptions"]!) == jsonString(metroBefore["metroOptions"]!), "transit save leaves normal profile and metro settings unchanged")
         transitEditor.window.dirty = false; transitEditor.window.close()
         owner.buildSidebar()
         try requireLayout(owner.layerNodes.first { $0.id == "labels" }?.children.map(\.title) == ["道路文字", "区划文字", "图标", "图标文字"], "map list follows the WinUI symbol order")

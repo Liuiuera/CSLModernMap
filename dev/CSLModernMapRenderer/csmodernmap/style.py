@@ -49,9 +49,6 @@ class Style:
     """样式配置对象。"""
 
     def __init__(self, data: Dict[str, Any]):
-        from .pixel_sizes import is_pixel_theme, validate
-        if is_pixel_theme(data):
-            validate(data)
         if isinstance(data.get("poi_icons"), dict):
             # 旧版主题不能再选择已停用的私有图稿。
             poi = {**data["poi_icons"], "icons_dir": "cn_icons"}
@@ -120,8 +117,6 @@ def load_style(path: str) -> Style:
         data = yaml.safe_load(f) or {}
     strip_retired_region_palette_fields(data)
     if Path(path).name != METRO_STYLE_FILE:
-        from .theme_contract import cleanup_theme
-        data = cleanup_theme(data)
         from .pixel_sizes import validate
         validate(data)
     return Style(data)
@@ -130,19 +125,6 @@ def load_style(path: str) -> Style:
 def load_metro_style(styles_dir: str) -> Style:
     """加载独立的 RMP 生成参数；不作为普通地图主题枚举。"""
     return load_style(str(Path(styles_dir) / METRO_STYLE_FILE))
-
-
-def load_styles_dir(styles_dir: str) -> Dict[str, Style]:
-    """加载目录下所有 *.yaml 主题，返回 {主题名: Style}。
-
-    地铁图专用配置（metro_map.yaml）不是地图主题，不在此返回。
-    """
-    styles: Dict[str, Style] = {}
-    for path in sorted(Path(styles_dir).glob("*.yaml")):
-        if path.name == METRO_STYLE_FILE:
-            continue
-        styles[path.stem] = load_style(str(path))
-    return styles
 
 
 def _deep_merge(base: Dict, override: Dict) -> None:

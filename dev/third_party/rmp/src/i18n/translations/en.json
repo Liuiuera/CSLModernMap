@@ -236,20 +236,6 @@
                 "wuhanRTLineBadge": {
                     "displayName": "Wuhan Rail Transit line badge"
                 },
-                "image": {
-                    "displayName": "Image",
-                    "label": "Label",
-                    "scale": "Scale",
-                    "rotate": "Rotation",
-                    "opacity": "Opacity",
-                    "preview": "Preview"
-                },
-                "master": {
-                    "displayName": "Master node",
-                    "type": "Master node type",
-                    "undefined": "Undefined",
-                    "attrBindingError": "Master attribute binding error"
-                },
                 "facilities": {
                     "displayName": "Facilities",
                     "type": "Type",
@@ -792,15 +778,6 @@
                 }
             },
             "edge": {},
-            "image": {
-                "importTitle": "Image panel",
-                "exportTitle": "Attach images to the project",
-                "local": "Local images",
-                "server": "Server images",
-                "add": "Upload image",
-                "error": "Failed to upload this image!",
-                "loading": "Loading images..."
-            },
             "footer": {
                 "duplicate": "Duplicate"
             }
@@ -904,7 +881,6 @@
             "pro": "This is a PRO feature and an account with a subscription is required.",
             "proWithTrial": "This is a PRO feature with a limited free trial available.",
             "proLimitExceed": {
-                "master": "Master nodes exceed the free tier.",
                 "parallel": "Parallel lines exceed the free tier.",
                 "solution": "Remove them to dismiss this warning, or subscribe to unlock more!"
             },
@@ -914,7 +890,6 @@
                     "stations": "Stations count:",
                     "miscNodes": "Miscellaneous nodes count:",
                     "lines": "Lines count:",
-                    "masters": "Master nodes count:",
                     "parallel": "Parallel lines count:"
                 },
                 "subscription": {
@@ -1018,20 +993,6 @@
                     "content": "Update all colors with their latest value.",
                     "success": "Successfully update all colors.",
                     "error": "Error in updating all colors: {{e}}."
-                },
-                "masterManager": {
-                    "title": "Manage all master nodes",
-                    "id": "Id",
-                    "label": "Label",
-                    "type": "Type",
-                    "types": {
-                        "MiscNode": "MiscNode",
-                        "Station": "Station"
-                    },
-                    "importTitle": "Upload master parameter",
-                    "importFrom": "Use imported styles",
-                    "importOther": "Import new style",
-                    "importParam": "Paste configuration"
                 }
             },
             "telemetry": {

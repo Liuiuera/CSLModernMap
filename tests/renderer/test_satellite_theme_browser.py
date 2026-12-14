@@ -89,7 +89,7 @@ def test_road_opacity_add_theme_context_and_rebuild(tmp_path, browser_page, surf
         dispatch(page, type='setContextMode', mode='transit', options={'transit_mask': .6})
         assert_road_opacity(page, 0)
         theme['road']['opacity'] = .25
-        dispatch(page, type='applyRoadTheme', theme=theme['road'])
+        dispatch(page, type='applyTheme', theme=theme)
         assert_road_opacity(page, .1)
         dispatch(page, type='setContextMode', mode='transit', options={'base_road': False})
         assert_road_opacity(page, 0)

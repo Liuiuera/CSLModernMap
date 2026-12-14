@@ -55,12 +55,11 @@ internal sealed class FilteredMultiSelector : Grid
     public event Action? SelectionChanged;
     public string[] SelectedIds => _choices.Where(c => _selected.Contains(c.Id)).Select(c => c.Id).ToArray();
     public int SelectedCount => _selected.Count;
-    public int VisibleCount => _visible.Length;
 
-    public FilteredMultiSelector(IEnumerable<SelectorChoice> choices, IEnumerable<string> selected,
+    public FilteredMultiSelector(SelectorChoice[] choices, IEnumerable<string> selected,
         IEnumerable<string>? defaults = null)
     {
-        _choices = choices.ToArray();
+        _choices = choices;
         var known = _choices.Select(c => c.Id).ToHashSet();
         _selected = selected.Where(known.Contains).ToHashSet();
         _defaults = (defaults ?? _choices.Where(c => c.Available).Select(c => c.Id)).Where(known.Contains).ToHashSet();
@@ -164,9 +163,16 @@ internal sealed class FilteredMultiSelector : Grid
         var group = (GroupFilter.SelectedItem as ComboBoxItem)?.Tag as string ?? "";
         var state = (StateFilter.SelectedItem as ComboBoxItem)?.Tag as string ?? "all";
         var terms = query.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+        bool Matches(SelectorChoice choice)
+        {
+            if (terms.Length == 0) return true;
+            var text = $"{choice.Title} {choice.Group} {choice.Id} {choice.Detail}";
+            foreach (var term in terms)
+                if (!text.Contains(term, StringComparison.CurrentCultureIgnoreCase)) return false;
+            return true;
+        }
         _visible = _choices.Where(c => (group.Length == 0 || c.Group == group) &&
-            (state == "all" || _selected.Contains(c.Id) == (state == "selected")) &&
-            terms.All(term => $"{c.Title} {c.Group} {c.Id} {c.Detail}".Contains(term, StringComparison.CurrentCultureIgnoreCase))).ToArray();
+            (state == "all" || _selected.Contains(c.Id) == (state == "selected")) && Matches(c)).ToArray();
         SyncList(); UpdateSummary();
     }
 

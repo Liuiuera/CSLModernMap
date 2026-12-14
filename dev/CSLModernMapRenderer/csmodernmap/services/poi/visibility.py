@@ -4,7 +4,7 @@ from __future__ import annotations
 from copy import copy
 
 from .settings import normalized_facility_hierarchy
-from .ownership import poi_visibility_group_for, sublayer_for
+from .ownership import poi_visibility_group_for, sublayer_for_group
 
 
 def icon_visibility_dependencies(catalog):
@@ -67,8 +67,7 @@ def visible_pois(catalog, cfg, *, visibility_snapshot=None, include_hidden_icons
             return True
         if has_snapshot:
             return bool(icon_visibility.get(group, True))
-        return (poi.kind not in hidden and poi.category not in hidden
-                and cfg.get(sublayer_for(poi), {}).get("enabled", True))
+        return cfg.get(sublayer_for_group(group), {}).get("enabled", True)
 
     def selected(poi):
         # 排除设施也排除后代，即使设施自身图标因密度或合并未绘制；沿语义分组追踪归属。
@@ -119,7 +118,7 @@ def visible_pois(catalog, cfg, *, visibility_snapshot=None, include_hidden_icons
             group = groups.get(parent_id)
             if (group is not None and group.source_zone_ids
                     and has_snapshot and not include_hidden_icons
-                    and not snapshot["icons"].get("area", True)):
+                    and not icon_visibility.get("area", True)):
                 admitted = False
                 break
             parent_id = (parent.parent_poi_id if parent is not None else

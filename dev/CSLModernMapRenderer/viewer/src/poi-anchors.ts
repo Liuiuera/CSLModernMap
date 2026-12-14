@@ -39,8 +39,9 @@ export function ridePoiVisible(properties: Record<string, any>, stopIds: Readonl
 }
 
 export function stationAnchors(features: PointFeature[], stations: PointFeature[], visible: boolean): PointFeature[] {
+  if (!visible || !features.length || !stations.length) return features;
   const byStop = new Map<number, PointFeature>();
-  if (visible) for (const station of stations)
+  for (const station of stations)
     for (const id of station.properties.memberStopIds ?? []) byStop.set(Number(id), station);
   return features.map(feature => {
     const station = feature.properties.sourceKind === 'stop'

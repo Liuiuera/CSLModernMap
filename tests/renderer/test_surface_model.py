@@ -401,3 +401,22 @@ def test_hundred_tiles_outer_masks_and_surface_alignment():
     ctx = SimpleNamespace(world_x0=ne[0], world_z0=ne[1], world_x1=ne[2], world_z1=ne[3])
     mask, x, z = LandUseLayer()._build_mask(doc, {"residential": doc.buildings}, ["residential"], 16, ctx)
     assert mask.getpixel((round((9600-x)/16), round((9600-z)/16))) == 1
+
+
+def test_session_surface_skips_shared_compiler_document_hash_and_occupancy(monkeypatch):
+    from csmodernmap.services import surface_compiler
+    document = _document()
+    options = {"cell_meters": 64, "include_water": False, "include_districts": False}
+    expected = SurfaceCompiler().compile(document, SurfaceCompileOptions(**options))
+
+    def unexpected(*args):
+        raise AssertionError("The session already owns a single document")
+
+    monkeypatch.setattr(surface_compiler, "document_surface_fingerprint", unexpected)
+    session = DocumentSession(document)
+    actual = session.surface_model(options)
+    assert actual is session.surface_model(options)
+    assert actual.building_occupancy is None
+    assert actual.byte_size == actual.built_area_distance.data.nbytes
+    assert np.array_equal(actual.built_area_distance.data, expected.built_area_distance.data)
+    assert actual.cache_key != DocumentSession(document).surface_model(options).cache_key

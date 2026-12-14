@@ -26,7 +26,7 @@ namespace CSLModernMap.Systems
             }
         }
 
-        private Dictionary<int, int> ReadNetworkGrowth(List<Entity> edges, CmmIssueCollector issues)
+        private Dictionary<int, int> ReadNetworkGrowth(IEnumerable<Entity> edges, CmmIssueCollector issues)
         {
             var growth = new Dictionary<int, int>();
             var ordered = new List<(uint Order, int Id)>();
@@ -61,7 +61,17 @@ namespace CSLModernMap.Systems
             return growth;
         }
 
-        private Dictionary<int, int> ReadBuildingGrowth(Entity[] entities, HashSet<int> included,
+        private static void AddChildLink(Dictionary<int, List<int>> childrenByParent,
+            Dictionary<int, int> parentByChild, int parentId, int childId)
+        {
+            if (parentId == childId || parentByChild.ContainsKey(childId)) return;
+            parentByChild[childId] = parentId;
+            if (!childrenByParent.TryGetValue(parentId, out var children))
+                childrenByParent[parentId] = children = new List<int>();
+            children.Add(childId);
+        }
+
+        private Dictionary<int, int> ReadBuildingGrowth(IEnumerable<Entity> entities,
             Dictionary<int, int> parents, Dictionary<int, List<int>> children,
             Dictionary<int, int> networkGrowth, HashSet<Entity> exportedNetworks, CmmIssueCollector issues)
         {
@@ -69,7 +79,7 @@ namespace CSLModernMap.Systems
             var pending = new Stack<int>();
             foreach (var entity in entities)
             {
-                if (!included.Contains(entity.Index) || parents.ContainsKey(entity.Index))
+                if (parents.ContainsKey(entity.Index))
                     continue;
 
                 var order = 0;
@@ -101,15 +111,10 @@ namespace CSLModernMap.Systems
                 var parent = pending.Pop();
                 if (!children.TryGetValue(parent, out var parts))
                     continue;
+                var parentOrder = growth[parent];
                 foreach (var child in parts)
                 {
-                    if (!parents.TryGetValue(child, out var owner) || owner != parent || growth.ContainsKey(child))
-                    {
-                        issues.WarnGrouped("GROWTH_LINK_UNAVAILABLE", "Inconsistent construction order link skipped",
-                            "Building " + parent + ", child " + child);
-                        continue;
-                    }
-                    growth.Add(child, growth[parent]);
+                    growth.Add(child, parentOrder);
                     pending.Push(child);
                 }
             }

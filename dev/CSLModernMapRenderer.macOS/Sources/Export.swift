@@ -66,7 +66,7 @@ enum ExportNaming {
             owner.updateCommands()
         }
     }
-    var profile:JSON
+    let profile: JSON
     private(set) var format:String
     var requestID=""
     var target:URL?
@@ -116,12 +116,10 @@ enum ExportNaming {
             guard let self else { return true }
             return !self.choosingRange && self.window.attachedSheet == nil
         }
-        window.onClose = { [weak self] in
-            guard let self else { return }
-            self.owner.panels.removeAll { $0 === self.window }
-            self.owner.activeExport = nil
+        owner.registerPanel(window) { [weak self] owner in
+            if owner.activeExport === self { owner.activeExport = nil }
         }
-        owner.panels.append(window); rebuild(); window.center(); window.makeKeyAndOrderFront(nil)
+        rebuild(); window.center(); window.makeKeyAndOrderFront(nil)
         if draft == nil && !rmpExport && !isCityRMG {
             owner.run { [weak self] in try await self?.loadRangeProfile() }
         }
@@ -283,8 +281,7 @@ enum ExportNaming {
             } else {
                 var params = request
                 params["changes"] = changes
-                let result = try await self.owner.engine.request("setPoiPolicy", params)
-                self.profile["poiProfile"] = result["profile"]
+                _ = try await self.owner.engine.request("setPoiPolicy", params)
             }
         }
         pngPoiSettings = settings
@@ -339,7 +336,7 @@ enum ExportNaming {
             rebuild()
             if thenExport { owner.run { try await self.submit() } }
         }
-        if ["RMG","RMP"].contains(format) && !rmpExport{
+        if isCityRMG {
             let chooser=NSOpenPanel();chooser.canChooseFiles=false;chooser.canChooseDirectories=true;chooser.canCreateDirectories=true
             chooser.beginSheetModal(for:window){ result in if result == .OK { accept(chooser.url) } }
         }else{
@@ -356,7 +353,9 @@ enum ExportNaming {
             output["size"] = size
         }
         guard let target else { chooseTarget(thenExport: true); return }
-        guard owner.epoch==profile["documentEpoch"] as? Int else{throw AppFailure(message:"城市已经改变，请重新打开导出窗口")}
+        guard let epoch = profile["documentEpoch"] as? Int, owner.epoch == epoch else {
+            throw AppFailure(message: "城市已经改变，请重新打开导出窗口")
+        }
         let region = effectiveRegion
         if rmgCompletion != nil {
             rmgCompletion = nil
@@ -368,7 +367,7 @@ enum ExportNaming {
                 guard owner.cityDraft === draft, let revision = draftState["revision"] as? Int else { throw AppFailure(message: localized("请重新打开草稿导出窗口。")) }
                 draft.exportID = requestID
                 owner.updateCommands()
-                let result = try await owner.engine.request("exportCityArtwork", ["documentEpoch": owner.epoch,
+                let result = try await owner.engine.request("exportCityArtwork", ["documentEpoch": epoch,
                     "requestId": requestID, "expectedRevision": revision, "target": target.path, "longEdge": output["size"] ?? 4096])
                 guard result["started"] as? Bool == true else { throw AppFailure(message: localized("未能开始导出")) }
                 return
@@ -380,16 +379,24 @@ enum ExportNaming {
             let latest=try await owner.engine.request("getExportProfile",profileRequest)
             guard textValue(latest["sharedFingerprint"])==textValue(profile["sharedFingerprint"]) else{throw AppFailure(message:"地图样式已改变，请关闭并重新打开导出窗口")}
             let caps=object(object(profile["formatCapabilities"])[format])
-            if growth == nil, let outputTarget=caps["outputProfileTarget"] as? String{
-                for key in caps["outputFields"] as? [String] ?? []{if let value=output[key]{_=try await owner.engine.request("setOutputOption",["documentEpoch":owner.epoch,"profileTarget":outputTarget,"key":key,"value":value])}}
+            if let outputTarget = caps["outputProfileTarget"] as? String {
+                let fields = caps["outputFields"] as? [String] ?? []
+                let sendScaleWithSize = fields.contains("size") && fields.contains("elementScale")
+                    && output["size"] != nil && output["elementScale"] != nil
+                // 生长导出只同步地图方向，保留普通导出的尺寸和元素倍率。
+                for key in fields where growth == nil || key == "rotation" {
+                    guard let value = output[key], !(sendScaleWithSize && key == "elementScale") else { continue }
+                    var option: JSON = ["documentEpoch": epoch, "profileTarget": outputTarget, "key": key, "value": value]
+                    if key == "size", sendScaleWithSize { option["elementScale"] = output["elementScale"] }
+                    _ = try await owner.engine.request("setOutputOption", option)
+                }
             }
-            var request:JSON=["format":format,"context":context,"target":target.path,"documentEpoch":owner.epoch,"requestId":requestID,"output":output,"auto_open":false]
+            var request:JSON=["format":format,"context":context,"target":target.path,"documentEpoch":epoch,"requestId":requestID,"output":output,"auto_open":false]
             if caps["showsRange"] as? Bool == true, let region { request["region"] = region }
             if let growth {
                 request["growthStage"] = growth.stage
                 if format == "GIF" { request["growthPlayback"] = growth.playback.parameters }
             }
-            if (caps["outputFields"] as? [String] ?? []).contains("rotation"), let rotation=output["rotation"] { _=try await owner.engine.request("setOutputOption",["key":"rotation","value":rotation]) }
             let result=try await owner.engine.request("export",request)
             if result["started"] as? Bool != true{throw AppFailure(message:"当前不能开始导出，请等待其他任务完成")}
         }catch{draft?.exportID = ""; exporting=false;progress.stringValue=localized("操作未完成");throw error}
@@ -441,12 +448,13 @@ extension InterfaceController {
     }
     func showInterchanges(){
         let panel=EditorWindow("立交合集",width:500,height:650);let form=FormView();pin(form, in:panel.surface)
-        var request:JSON=["top_count":3,"tile_size":1024,"poi_names":true,"labels":true]
+        var request: JSON = ["top_count": 3, "tile_size": 1024, "poi_names": true]
         var layers=Set(["terrain","water","road","building","poi","label"])
         for (key,title,low,high) in [("top_count","立交数量",1,24),("tile_size","单张尺寸（px）",256,4096)]{form.field(title,["kind":"number","low":low,"high":high],request[key]!){value in request[key]=Int(value as? Double ?? 0)}}
-        for (key,title) in [("poi_names","地点名称"),("labels","文字标注")]{form.field(title,["kind":"toggle"],true){request[key]=$0}}
+        form.field("地点名称", ["kind": "toggle"], true) { request["poi_names"] = $0 }
         for (key,title) in [("terrain","地形"),("water","水域"),("road","道路"),("building","建筑"),("poi","地点图标"),("label","文字")]{form.field(title,["kind":"toggle"],true){value in if value as? Bool==true{layers.insert(key)}else{layers.remove(key)}}}
-        form.add(ActionButton("导出立交合集…"){[weak self] in
+        form.add(ActionButton("导出立交合集…"){[weak self, weak panel] in
+            guard let panel else { return }
             let chooser=NSSavePanel();chooser.allowedFileTypes=["png"];chooser.nameFieldStringValue="interchanges.png"
             chooser.beginSheetModal(for:panel){response in guard response == .OK,let url=chooser.url,let self=self else{return};self.run{
                 request["layers"]=Array(layers)
@@ -454,7 +462,8 @@ extension InterfaceController {
                 panel.close()
             }}
         })
-        panels.append(panel);panel.center();panel.makeKeyAndOrderFront(nil)
+        registerPanel(panel)
+        panel.center(); panel.makeKeyAndOrderFront(nil)
     }
     func renderInterchanges(target: URL, request: JSON) async throws {
         let id = UUID().uuidString

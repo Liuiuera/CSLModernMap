@@ -47,12 +47,12 @@ def _normalize(text: Any) -> str:
 
 def name_strength(poi: POI) -> str:
     source = str(getattr(poi.name, "source", "") or "").casefold()
-    text = _normalize(poi.name.text)
     if source == "custom":
         return "custom"
     if source == "building":
         return "neighbor"
     if source == "game":
+        text = _normalize(poi.name.text)
         source_raw = str(getattr(poi, "source_raw", "") or "").strip()
         return ("fallback" if (not text or
                                (source_raw, text) in VERIFIED_GENERIC_GAME_STOP_LABELS)
@@ -120,13 +120,12 @@ def merge(
     profile: MergeProfile | None = None,
 ) -> list[POI]:
     profile = profile or MergeProfile()
-    items = list(candidates or ())
     blocks: list[POI] = []
     hubs: list[POI] = []
     facilities: list[POI] = []
     areas: list[POI] = []
-    passthrough: list[POI] = []
-    for item in items:
+    result: list[POI] = []
+    for item in candidates or ():
         group = poi_group_for(item)
         # 设施身份先于邻近合并解析；父子记录仍是独立目录项，邻近的独立设施不按距离合并。
         if group == "area":
@@ -138,9 +137,8 @@ def merge(
         elif item.source.kind in {"building", "park"}:
             blocks.append(item)
         else:
-            passthrough.append(item)
+            result.append(item)
 
-    result = list(passthrough)
     result.extend(_merge_areas(areas, profile) if _group_enabled(profile, "area") else areas)
     if _group_enabled(profile, "facility"):
         result.extend(_merge_facilities_by_identity(facilities))
@@ -173,18 +171,17 @@ def _facility_identity_key(item: POI) -> str:
 def _merge_facilities_by_identity(items: Sequence[POI]) -> list[POI]:
     """按真实设施选择一个父级代表，不按距离合并；内部子对象仍可独立展示。"""
     by_identity: dict[str, list[POI]] = {}
-    ungrouped = []
+    result = []
     for item in items:
         if str(getattr(item, "semantic_level", "")).upper() != "FACILITY":
-            ungrouped.append(item)
+            result.append(item)
             continue
         identity = _facility_identity_key(item)
         if identity:
             by_identity.setdefault(identity, []).append(item)
         else:
             # 独立机场即使分类为设施，缺少导出身份时也不能与其他对象合并。
-            ungrouped.append(item)
-    result = list(ungrouped)
+            result.append(item)
     for identity, members in sorted(by_identity.items()):
         result.append(_make_merged(members, f"facility_identity:{identity}"))
     return result
@@ -220,30 +217,8 @@ def _make_merged(members: Sequence[POI], reason: str, *, on_member: bool = False
     rep = _pick_representative(members)
     derived = sorted({ref for item in members for ref in item.derived_from})
     anchor = _cluster_anchor(members) if on_member else _mean_anchor(members)
-    return POI(
-        id=rep.id,
-        kind=rep.kind,
-        category=rep.category,
-        source=rep.source,
-        anchor=anchor,
-        icon_key=rep.icon_key,
-        name=rep.name,
-        priority=rep.priority,
-        min_zoom=rep.min_zoom,
-        pool_key=rep.pool_key,
-        name_pool_key=rep.name_pool_key,
-        draw_name=rep.draw_name,
-        dedupe_group=reason,
-        derived_from=derived,
-        semantic_level=getattr(rep, "semantic_level", "BUILDING"),
-        group_id=getattr(rep, "group_id", ""),
-        parent_poi_id=getattr(rep, "parent_poi_id", ""),
-        area_id=getattr(rep, "area_id", None),
-        source_raw=getattr(rep, "source_raw", ""),
-        serving_line_ids=sorted({line_id for item in members for line_id in item.serving_line_ids}),
-        growth_kind=rep.growth_kind,
-        growth_use=rep.growth_use,
-    )
+    return replace(rep, anchor=anchor, dedupe_group=reason, derived_from=derived,
+                   serving_line_ids=[line for item in members for line in item.serving_line_ids])
 
 
 def _dist2_anchor(left: POI, right: POI) -> float:
@@ -264,11 +239,6 @@ def _union_cluster(
             value = parent[value]
         return value
 
-    def union(left: int, right: int) -> None:
-        a, b = find(left), find(right)
-        if a != b:
-            parent[max(a, b)] = min(a, b)
-
     cell_size = max(float(distance) + (geometry.max_extent * 2 if geometry else 0), 1.0)
     distance_sq = float(distance) ** 2
     cells: dict[tuple[int, int], list[int]] = {}
@@ -278,10 +248,13 @@ def _union_cluster(
         for dx in (-1, 0, 1):
             for dz in (-1, 0, 1):
                 for other in cells.get((cell[0] + dx, cell[1] + dz), ()):
+                    a, b = find(index), find(other)
+                    if a == b:
+                        continue
                     matches = (geometry.near(item, members[other], distance) if geometry
                                else _dist2_anchor(item, members[other]) <= distance_sq)
                     if matches:
-                        union(index, other)
+                        parent[max(a, b)] = min(a, b)
         cells.setdefault(cell, []).append(index)
 
     components: dict[int, list[POI]] = {}
@@ -322,11 +295,13 @@ def _radius_cluster(members: Sequence[POI], radius: float) -> list[list[POI]]:
     radius_sq = float(radius) ** 2
     clusters: list[list[POI]] = []
     while remaining:
-        seed = remaining[0]
-        inside = [item for item in remaining if _dist2_anchor(item, seed) <= radius_sq]
+        pending = iter(remaining)
+        seed = next(pending)
+        inside = [seed]
+        remaining = []
+        for item in pending:
+            (inside if _dist2_anchor(item, seed) <= radius_sq else remaining).append(item)
         clusters.append(inside)
-        inside_ids = {id(item) for item in inside}
-        remaining = [item for item in remaining if id(item) not in inside_ids]
     return clusters
 
 
@@ -372,13 +347,12 @@ def _cluster_hubs(members: Sequence[POI], radius: float, *,
         clusters.extend(_radius_cluster(group, radius))
 
     if unnamed:
-        seeds = [cluster[0] for cluster in clusters]
         still_unnamed: list[POI] = []
         for item in unnamed:
             best_cluster = None
             best_distance = float(radius)
-            for cluster, seed in zip(clusters, seeds):
-                distance = math.sqrt(_dist2_anchor(item, seed))
+            for cluster in clusters:
+                distance = math.sqrt(_dist2_anchor(item, cluster[0]))
                 if distance <= best_distance:
                     best_distance = distance
                     best_cluster = cluster

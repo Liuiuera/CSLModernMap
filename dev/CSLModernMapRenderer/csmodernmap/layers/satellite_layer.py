@@ -1,6 +1,6 @@
 """按地图坐标显示会话内合成的卫星底图。"""
 from .base import Layer
-from ..satellite_image import ensure_satellite, render_satellite
+from ..satellite_image import render_satellite
 
 
 class SatelliteLayer(Layer):
@@ -10,9 +10,5 @@ class SatelliteLayer(Layer):
     def supports(self, document):
         return document._satellite_info is not None
 
-    def prepare(self, session, job):
-        ensure_satellite(session.document)
-
     def render(self, ctx, document):
-        ensure_satellite(document)
         render_satellite(ctx, document)

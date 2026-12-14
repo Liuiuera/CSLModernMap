@@ -74,30 +74,6 @@ def source_water(session, mapdata):
     return None if geometry is None else water_surface(geometry)
 
 
-def draw_water_surface(image, geometry, cfg, *, offset=(0, 0)):
-    if not bool(cfg.get("enabled", True)) or geometry.is_empty:
-        return
-    import aggdraw
-    from PIL import Image
-    from shapely.geometry.polygon import orient
-    overlay = Image.new("RGBA", image.size, (0, 0, 0, 0))
-    draw = aggdraw.Draw(overlay)
-    fill = tuple(cfg.get("color_rgb", (116, 190, 222)))
-    alpha = max(72, min(int(cfg.get("alpha", 84)), 255))
-    for part in polygon_parts(geometry):
-        part = orient(part, sign=1)
-        path = aggdraw.Path()
-        for ring in (part.exterior, *part.interiors):
-            points = list(ring.coords)
-            path.moveto(points[0][0]-offset[0], points[0][1]-offset[1])
-            for x, y in points[1:]:
-                path.lineto(x-offset[0], y-offset[1])
-            path.close()
-        draw.path(path, aggdraw.Brush(fill+(alpha,)))
-    draw.flush()
-    image.alpha_composite(overlay)
-
-
 def _pixel_inverse(value, axis, scale, offset):
     if axis is None:
         return (value-offset)/scale
@@ -112,7 +88,7 @@ def _pixel_inverse(value, axis, scale, offset):
 
 def project_native_water(water, layout, bounds):
     """单调坐标轴在每个网格矩形内仿射映射，不产生翻折。"""
-    from .schematic import orient_world
+    from .schematic_types import orient_world
     if water.is_empty:
         return water
     spacing = layout.spacing_m
@@ -213,12 +189,15 @@ def _water_grid_step(layout, scale):
 
 
 def _visible_water(surface, area, clip):
-    return _filter_small_water(unary_union(polygon_parts(surface.intersection(clip))), area,
+    return _visible_parts(surface.intersection(clip), area)
+
+
+def _visible_parts(clipped, area):
+    return _filter_small_water(unary_union(polygon_parts(clipped)), area,
                                {"removed_components": 0, "filled_holes": 0})
 
 
-def _simplify_display_water(filtered, area, epsilon, clip, *, shore_unit=None, fixed_points=None):
-    baseline = _visible_water(filtered, area, clip)
+def _simplify_display_water(filtered, area, epsilon, clip, baseline, *, shore_unit=None, fixed_points=None):
     for attempt in range(7):
         used = epsilon/2**attempt
         anchors = set()
@@ -252,16 +231,19 @@ def _simplify_display_water(filtered, area, epsilon, clip, *, shore_unit=None, f
                 skipped.append({"component": index, "stage": "simplification", "reason": "retained_island_below_area"})
             protected.append(candidate)
         simplified = unary_union(protected) if protected else Polygon()
-        if same_water_topology(filtered, simplified) and same_water_topology(baseline, _visible_water(simplified, area, clip)):
+        if not same_water_topology(filtered, simplified):
+            continue
+        visible = _visible_water(simplified, area, clip)
+        if same_water_topology(baseline, visible):
             if fixed_points is not None:
                 fixed_points.update(anchors)
             if attempt:
                 skipped.append({"stage": "simplification", "reason": "visible_topology_reduced_tolerance",
                                 "requested_pixels": epsilon, "used_pixels": used})
-            return simplified, skipped
+            return simplified, visible, skipped
     if fixed_points is not None:
         fixed_points.update(anchors)
-    return filtered, [{"stage": "simplification", "reason": "water_topology_changed"}]
+    return filtered, baseline, [{"stage": "simplification", "reason": "water_topology_changed"}]
 
 
 def octilinear_water(geometry, bounds, step, *, fixed_points=(), budget=None):
@@ -343,13 +325,11 @@ def _chaikin_ring(ring, distance, fixed_points=()):
     return points
 
 
-def _smooth_display_water(surface, distance, area, clip, *, fixed_points=()):
+def _smooth_display_water(surface, distance, area, clip, visible, *, fixed_points=()):
     """Chaikin 切角；逐组件降低强度，保留水体、岛洞和画布内关系。"""
     parts = polygon_parts(surface)
-    visible = _visible_water(surface, area, clip)
+    clipped = surface.intersection(clip)
     operations = []
-    if distance == 0:
-        return surface, operations
     for index, original in enumerate(parts):
         reason = None
         for attempt in range(7):
@@ -363,8 +343,8 @@ def _smooth_display_water(surface, distance, area, clip, *, fixed_points=()):
             else:
                 combined = unary_union(parts[:index]+[candidate]+parts[index+1:])
                 if (same_water_topology(surface, combined) and
-                        same_water_topology(surface.intersection(clip), combined.intersection(clip)) and
-                        same_water_topology(visible, _visible_water(combined, area, clip))):
+                        same_water_topology(clipped, candidate_clip := combined.intersection(clip)) and
+                        same_water_topology(visible, _visible_parts(candidate_clip, area))):
                     parts[index] = candidate
                     break
                 reason = "smoothing_changed_topology"
@@ -403,9 +383,8 @@ def generalize_water(water, layout, bounds, *, line_width_pixels=None, water_smo
         fixed_points = set()
         shore_unit = source_cell*layout.transform[0]/layout.spacing_m
         stage = "simplification"
-        simplified, skipped = _simplify_display_water(filtered, area, epsilon, clip,
-            shore_unit=shore_unit, fixed_points=fixed_points)
-        retained = _visible_water(simplified, area, clip)
+        simplified, retained, skipped = _simplify_display_water(filtered, area, epsilon, clip,
+            _visible_water(filtered, area, clip), shore_unit=shore_unit, fixed_points=fixed_points)
         edges = []
         for part in polygon_parts(simplified):
             for ring in (part.exterior, *part.interiors):
@@ -413,25 +392,25 @@ def generalize_water(water, layout, bounds, *, line_width_pixels=None, water_smo
                 edges.extend((a, b) for a, b in zip(coords, coords[1:])
                              if a in fixed_points and b in fixed_points)
         protection = shapely.MultiLineString(edges) if edges else shapely.MultiPoint(list(fixed_points))
-        stage = "smoothing"
-        smoothed, smoothing_operations = _smooth_display_water(simplified, smoothing, area, clip,
-            fixed_points=fixed_points)
-        skipped.extend(smoothing_operations)
-        retained = _visible_water(smoothed, area, clip)
-        # 切角增加的是曲线采样点；按亚像素误差压缩后再做方向限制。
-        sampling_tolerance = min(.25*scale, smoothing/8)
-        sampled = smoothed
-        stage = "smoothing_sampling"
+        sampled = simplified
         if smoothing > 0:
-            sampled, sampling_skips = _simplify_display_water(smoothed, area, sampling_tolerance, clip,
-                fixed_points=fixed_points)
+            stage = "smoothing"
+            smoothed, smoothing_operations = _smooth_display_water(simplified, smoothing, area, clip,
+                retained, fixed_points=fixed_points)
+            skipped.extend(smoothing_operations)
+            retained = _visible_water(smoothed, area, clip)
+            # 切角增加的是曲线采样点；按亚像素误差压缩后再做方向限制。
+            stage = "smoothing_sampling"
+            sampling_tolerance = min(.25*scale, smoothing/8)
+            sampled, retained, sampling_skips = _simplify_display_water(smoothed, area, sampling_tolerance,
+                clip, retained, fixed_points=fixed_points)
             skipped.extend({**item, "stage": "smoothing_sampling"} for item in sampling_skips)
-        retained = _visible_water(sampled, area, clip)
         stage = "octilinear"
         skeleton, direction_skips = _octilinear_display_water(sampled, bounds, step, fixed_points)
         skipped.extend(direction_skips)
         skeleton = _filter_small_water(skeleton, area, counts)
-        visible_skeleton = _visible_water(skeleton, area, clip)
+        clipped_skeleton = skeleton.intersection(clip)
+        visible_skeleton = _visible_parts(clipped_skeleton, area)
         retained = visible_skeleton
         stage = "rounding"
         rounded = polygon_parts(skeleton)
@@ -455,8 +434,8 @@ def generalize_water(water, layout, bounds, *, line_width_pixels=None, water_smo
                 else:
                     combined = unary_union(rounded[:index]+[candidate]+rounded[index+1:])
                     if (same_water_topology(skeleton, combined) and
-                            same_water_topology(skeleton.intersection(clip), combined.intersection(clip)) and
-                            same_water_topology(visible_skeleton, _visible_water(combined, area, clip))):
+                            same_water_topology(clipped_skeleton, candidate_clip := combined.intersection(clip)) and
+                            same_water_topology(visible_skeleton, _visible_parts(candidate_clip, area))):
                         rounded[index] = candidate
                         break
                     reason = "buffer_changed_topology"
@@ -494,8 +473,8 @@ def generalize_water(water, layout, bounds, *, line_width_pixels=None, water_smo
 def layout_and_water(mapdata, lines, stations, enabled, *, session=None, water=None,
                      line_width_pixels=None, water_smoothing=0, **options):
     """先完成无水域布局；美化失败保留合法水面，没有可用投影才隐藏水面。"""
-    from .schematic import schematic_layout_with_fallback
-    layout = schematic_layout_with_fallback(mapdata, lines, stations, enabled, **options)
+    from .schematic import schematic_layout
+    layout = schematic_layout(mapdata, lines, stations, enabled, **options)
     if not stations or not lines:
         return layout, None, {"status": "not_applicable", "displayed": False}
     try:

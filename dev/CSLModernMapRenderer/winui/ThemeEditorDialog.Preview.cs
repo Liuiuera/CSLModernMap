@@ -63,12 +63,10 @@ internal sealed partial class ThemeEditorDialog
             if (_invalidated || token.IsCancellationRequested || revision != _sampleRevision) return;
             var url = result.GetProperty("url").GetString()!;
             bool Current() => !_invalidated && !token.IsCancellationRequested && revision == _sampleRevision;
+            if (_textSampleStatus is not null) _textSampleStatus.Text = "";
             if (_textSample is { } sample) await PreviewImages.SetAsync(sample, url, Current,
                 error => { if (_textSampleStatus is not null) _textSampleStatus.Text = UiLanguage.Text("ThemeEditorDialog_Preview_UpdateTextSampleAsync_A3C0F4544E") + error; });
             if (_textSideSample is { } side) await PreviewImages.SetAsync(side, url, Current);
-            if (!Current()) return;
-            if (_textSampleStatus is not null) _textSampleStatus.Text = result.GetProperty("fontSubstituted").GetBoolean()
-                ? UiLanguage.Text("ThemeEditorDialog_Preview_UpdateTextSampleAsync_DC0A20DDA8") + result.GetProperty("resolvedFont").GetString() : "";
         }
         catch (OperationCanceledException) { }
         catch (InvalidOperationException error)
@@ -89,7 +87,7 @@ internal sealed partial class ThemeEditorDialog
     {
         try
         {
-            // 内嵌编辑还有引擎的 350 ms 草稿合并窗口，普通输入总等待约半秒。
+            // 内嵌编辑在提交前合并输入，避免每次按键都提交整份主题。
             if (!immediate) await Task.Delay(IsEmbedded ? 150 : 350, token);
             if (_invalidated || token.IsCancellationRequested) return;
             if (IsEmbedded)
@@ -108,7 +106,7 @@ internal sealed partial class ThemeEditorDialog
             var scene = _metadata.GetProperty("scenes").TryGetProperty(_section, out var mapped) ? mapped.GetString() : "overall";
             var data = JsonNode.Parse(Snapshot());
             var result = await _engine.RequestAsync("renderThemePreview", new
-            { requestId, data, scene, size = 640, documentEpoch = _documentEpoch }, token);
+            { requestId, data, scene, documentEpoch = _documentEpoch }, token);
             if (_previewRequestId == requestId && !result.GetProperty("started").GetBoolean())
                 _previewStatus.Text = result.GetProperty("message").GetString()!;
         }

@@ -58,7 +58,7 @@ public sealed partial class MainWindow
         Grid.SetRow(footer, 2);
         body.Children.Add(footer);
         window.SetBody(body);
-        var decided = false;
+        JsonElement? acknowledged = null;
         var applied = false;
         var deciding = false;
         async Task Decide(bool apply)
@@ -66,16 +66,17 @@ public sealed partial class MainWindow
             deciding = true;
             try
             {
-                await _engine.RequestAsync("acknowledgeThemeUpdate", new {
+                var response = await _engine.RequestAsync("acknowledgeThemeUpdate", new {
                     apply, theme = notice.GetProperty("theme").GetString(),
                     revision = notice.GetProperty("revision").GetString(),
                     sourceDigest = notice.GetProperty("sourceDigest").GetString(), documentEpoch = epoch });
-                decided = true; applied = apply;
+                acknowledged = response.GetProperty("snapshot");
+                applied = apply;
             }
             finally { deciding = false; }
         }
         window.CanCloseAsync = async () => {
-            if (decided) return true;
+            if (acknowledged.HasValue) return true;
             if (deciding) return false;
             try { await Decide(false); return true; }
             catch (InvalidOperationException exception) { ShowNotice(exception.Message); return true; }
@@ -88,8 +89,10 @@ public sealed partial class MainWindow
         }).Style = (Style)Application.Current.Resources["AccentButtonStyle"];
         try { await window.ShowAsync(); }
         finally { _presetUpdateWindow = null; }
-        await RefreshSnapshotAsync();
-        if (applied && _snapshot.GetProperty("hasDocument").GetBoolean()) await RefreshLivePreviewAsync();
+        if (_closing || epoch != _engineDocumentEpoch) return false;
+        if (acknowledged is { } updated) await ApplySnapshotAsync(updated);
+        else await RefreshSnapshotAsync();
+        if (applied && !_closing && epoch == _engineDocumentEpoch && CurrentDocumentAvailable) await RefreshLivePreviewAsync();
         return applied;
     }
 

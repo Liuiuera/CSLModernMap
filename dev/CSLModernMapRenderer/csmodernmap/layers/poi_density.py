@@ -8,9 +8,7 @@ CATEGORY_GRID_MULTIPLIER = {
     "park": 1.5, "highway_exit": 1.5, "highway_entrance": 1.5,
 }
 
-# 界面上的「POI 密度」档位 → (grid_size, max_per_cell)。
-# 唯一事实源：预览装配（guir_backend）与 PNG 密度写回（_handler_poi_density）
-# 都从这里取，不要各自照抄一份数值表。
+# 预览和 PNG 共用的密度档位 → (grid_size, max_per_cell)。
 POI_DENSITY_PRESETS = {
     "extremely_sparse": (300.0, 1),
     "very_sparse": (220.0, 1),
@@ -33,142 +31,78 @@ def poi_density_params(value) -> tuple[float, int]:
 
 def filter_pois_by_distance(items, profile, *, allow_different_station_names=False):
     """按实体锚点筛选 PNG 候选对象而不修改目录；身份已在此之前解析，距离筛选只选显示代表。"""
-    if not isinstance(profile, dict):
-        return list(items)
-    groups = profile.get("groups", {})
-    if not isinstance(groups, dict):
-        return list(items)
-
-    def world(item):
-        x = getattr(item, "world_x", None)
-        z = getattr(item, "world_z", None)
-        if x is None or z is None:
-            return None
-        return float(x), float(z)
-
     def rank(item):
-        return (getattr(item, "name_source", "") != "custom",
-                -int(getattr(item, "priority", 0)),
-                str(getattr(item, "category", "")),
-                str(getattr(item, "poi_id", "")),
-                float(getattr(item, "world_x", 0.0) or 0.0),
-                float(getattr(item, "world_z", 0.0) or 0.0))
-
-    def key_for(item, protect_name):
-        group = str(getattr(item, "poi_group", "ordinary") or "ordinary")
-        kind = str(getattr(item, "kind", "") or getattr(item, "category", ""))
-        name = str(getattr(item, "strong_name", "") or "") if protect_name else ""
-        return group, kind, name
+        return (item.name_source != "custom", -item.priority, item.category,
+                item.poi_id, item.world_x, item.world_z)
 
     class SpatialSelection:
         def __init__(self, radius):
-            self.radius = max(float(radius), 1e-6)
-            self.radius_sq = float(radius) ** 2
+            self.radius = max(radius, 1e-6)
+            self.radius_sq = radius ** 2
             self.cells = defaultdict(list)
 
-        def cell(self, point):
-            return math.floor(point[0] / self.radius), math.floor(point[1] / self.radius)
+        def cell(self, item):
+            return math.floor(item.world_x / self.radius), math.floor(item.world_z / self.radius)
 
-        def nearby(self, point):
-            cx, cz = self.cell(point)
+        def nearby(self, item):
+            cx, cz = self.cell(item)
             for dx in (-1, 0, 1):
                 for dz in (-1, 0, 1):
                     for other in self.cells.get((cx + dx, cz + dz), ()):
-                        other_point = world(other)
-                        if other_point is None:
-                            continue
-                        ddx, ddz = point[0] - other_point[0], point[1] - other_point[1]
+                        ddx = item.world_x - other.world_x
+                        ddz = item.world_z - other.world_z
                         if ddx * ddx + ddz * ddz < self.radius_sq:
                             return True
             return False
 
         def add(self, item):
-            point = world(item)
-            if point is not None:
-                self.cells[self.cell(point)].append(item)
+            self.cells[self.cell(item)].append(item)
 
+    groups = profile["groups"]
+    distances = {group: cfg["distance_m"] for group, cfg in groups.items()
+                 if group != "area" and cfg.get("distance_filter_enabled", False)
+                 and cfg["distance_m"] > 0}
     selected = []
-    passthrough = []
-    by_group = {group: [] for group in ("transit", "facility", "ordinary")}
+    by_group = defaultdict(list)
     for item in items:
-        group = str(getattr(item, "poi_group", "ordinary") or "ordinary")
-        cfg = groups.get(group, {})
-        point = world(item)
-        if (group not in by_group or point is None
-                or not isinstance(cfg, dict)
-                or not cfg.get("distance_filter_enabled", False)):
-            passthrough.append(item)
-            continue
-        try:
-            distance = float(cfg.get("distance_m", 0))
-        except (TypeError, ValueError):
-            distance = 0.0
-        if not math.isfinite(distance) or distance <= 0:
-            passthrough.append(item)
-            continue
-        by_group[group].append((item, distance))
+        if item.poi_group in distances:
+            by_group[item.poi_group].append(item)
+        else:
+            selected.append(item)
 
-    for group, candidates in by_group.items():
-        if not candidates:
-            continue
-        # 每个配置按分组提供距离；遇到混合的异常值时分别处理各距离段。
-        distance_buckets = defaultdict(list)
-        for item, distance in candidates:
-            distance_buckets[distance].append(item)
-        for distance, members in distance_buckets.items():
-            protect_names = (group in {"transit", "ordinary"}
-                             and not (group == "transit"
-                                      and allow_different_station_names))
-            if not protect_names:
-                local = []
-                by_kind = defaultdict(list)
-                for item in members:
-                    by_kind[key_for(item, False)].append(item)
-                for kind_members in by_kind.values():
-                    spatial = SpatialSelection(distance)
-                    for item in sorted(kind_members, key=rank):
-                        point = world(item)
-                        if not spatial.nearby(point):
-                            spatial.add(item)
-                            local.append(item)
-                selected.extend(local)
-                continue
+    for group, members in by_group.items():
+        distance = distances[group]
+        protect_names = group == "ordinary" or (group == "transit" and not allow_different_station_names)
+        named = defaultdict(list)
+        unnamed = defaultdict(list)
+        for item in members:
+            kind = item.kind or item.category
+            if protect_names and item.strong_name:
+                named[kind, item.strong_name].append(item)
+            else:
+                unnamed[kind].append(item)
 
-            named = defaultdict(list)
-            unnamed = defaultdict(list)
-            for item in members:
-                group_key, kind, name_key = key_for(item, True)
-                if name_key:
-                    named[(group_key, kind, name_key)].append(item)
-                else:
-                    unnamed[(group_key, kind, "")].append(item)
-            kept_named_by_kind = defaultdict(list)
-            for name_members in named.values():
-                spatial = SpatialSelection(distance)
-                kept = []
-                for item in sorted(name_members, key=rank):
-                    point = world(item)
-                    if not spatial.nearby(point):
-                        spatial.add(item)
-                        kept.append(item)
-                kind = key_for(name_members[0], False)
-                kept_named_by_kind[kind].extend(kept)
-            for unnamed_key, unnamed_members in unnamed.items():
-                named_index = SpatialSelection(distance)
-                for item in kept_named_by_kind.get(unnamed_key, ()):
-                    named_index.add(item)
-                unnamed_index = SpatialSelection(distance)
-                for item in sorted(unnamed_members, key=rank):
-                    point = world(item)
-                    if named_index.nearby(point):
-                        continue
-                    if not unnamed_index.nearby(point):
-                        unnamed_index.add(item)
-                        selected.append(item)
-            for values in kept_named_by_kind.values():
-                selected.extend(values)
+        # 有名对象只与同名者竞争。无名对象还需避开同类的所有已选名称。
+        by_kind = {}
+        for (kind, _), candidates in named.items():
+            spatial = SpatialSelection(distance)
+            for item in sorted(candidates, key=rank):
+                if spatial.nearby(item):
+                    continue
+                spatial.add(item)
+                selected.append(item)
+                if kind in unnamed:
+                    if kind not in by_kind:
+                        by_kind[kind] = SpatialSelection(distance)
+                    by_kind[kind].add(item)
+        for kind, candidates in unnamed.items():
+            spatial = by_kind.get(kind) or SpatialSelection(distance)
+            for item in sorted(candidates, key=rank):
+                if not spatial.nearby(item):
+                    spatial.add(item)
+                    selected.append(item)
 
-    return sorted([*passthrough, *selected], key=rank)
+    return sorted(selected, key=rank)
 
 
 def select_pois(items, *, grid_size, max_per_cell, origin=(0, 0),

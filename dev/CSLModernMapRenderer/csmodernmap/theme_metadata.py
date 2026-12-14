@@ -17,7 +17,7 @@ from __future__ import annotations
 import re
 from fnmatch import fnmatchcase
 
-from csmodernmap.guir_backend import STYLE_FIELD_PATHS
+from csmodernmap.engine.appearance import STYLE_FIELD_PATHS, road_level_style_key
 from csmodernmap.i18n import catalog_keys, tr
 from csmodernmap.ribbon_schema import FIELDS, LAYER_TITLE_KEYS, TRANSIT_TYPES, layer_title
 
@@ -127,7 +127,6 @@ LABELS = {
     "repeat_interval": "gui.style_editor.field.repeat_interval",
     "min_gap": "gui.style_editor.field.min_gap",
     "max_per_line": "gui.style_editor.field.max_per_line",
-    "column_gap": "gui.style_editor.field.column_gap",
     "gap": "gui.style_editor.field.gap",
     "residential": "gui.style_editor.field.residential",
     "commercial": "gui.style_editor.field.commercial",
@@ -172,8 +171,6 @@ LABELS = {
     "fill_alpha": "gui.style_editor.field.fill_alpha",
     "fill_colors": "gui.style_editor.field.fill_colors",
     "auto_color": "gui.style_editor.field.auto_color",
-    "octilinear": "gui.style_editor.field.octilinear",
-    "schematic": "gui.style_editor.field.schematic",
     "spacing": "gui.style_editor.field.spacing",
     "parallel_gap": "gui.style_editor.field.parallel_gap",
     "transit_view": "gui.style_editor.field.transit_view",
@@ -237,7 +234,6 @@ LABELS = {
     "names": "gui.style_editor.field.names",
     "font_size": "gui.style_editor.field.font_size",
     "adaptive": "gui.style_editor.field.adaptive",
-    "dense_gap": "gui.style_editor.field.dense_gap",
     "debug": "gui.style_editor.field.debug",
     "max_cells": "gui.style_editor.field.max_cells",
     "corridor": "gui.style_editor.field.corridor",
@@ -334,12 +330,7 @@ NUMERIC_FIELD_SPECS = {
     "roads.*.dash.*": ((0.0, 2000.0, 0.1), "px"),
     "transports.types.*.dash.*": ((0.0, 2000.0, 0.1), "px"),
     "terrain.*colors.*.threshold": ((-12000, 12000, 1), "meter"),
-    "transports.schematic.parallel_gap": ((1.05, 3.0, 0.05), "ratio"),
-    "transports.schematic.adaptive.dense_gap": ((0, 2, 1), "count"),
-    "transports.schematic.debug.max_cells": ((256, 200000, 256), "count"),
     "transports.station.names.gap": ((0.0, 2000.0, 0.5), "px"),
-    "transports.label.gap": ((0.0, 2000.0, 0.5), "px"),
-    "transports.label.column_gap": ((0.0, 2000.0, 0.5), "px"),
     "shop_area.mix_white": ((0.0, 1.0, 0.02), "ratio"),
     "transports.transit_view.mask_intensity": ((0.0, 1.0, 0.05), "ratio"),
 }
@@ -366,6 +357,7 @@ FIELD_KINDS = {
     "roads.*.footprint_scale": "number", "roads.*.line_width": "size",
     "buildings.color_mode": "choice", "buildings.default": "color", "buildings.border": "color",
     "buildings.border_width": "size", "buildings.poi_tint.contrast": "number",
+    "buildings.shadow.enabled": "toggle",
     "district.border": "color", "district.border_width": "size", "district.fill_colors": "colors",
     "zone.border": "color", "zone.fill": "color", "zone.border_width": "size",
     "land_use.detail": "choice", "procedural_objects.border": "color",
@@ -455,9 +447,6 @@ FIELD_DESC_FALLBACK = {
     "roads.highway.fill": "gui.style_editor.desc.roads.highway.fill",
     "transports.auto_color": "gui.style_editor.desc.transports.auto_color",
     "transports.smooth": "gui.style_editor.desc.transports.smooth",
-    "transports.octilinear": "gui.style_editor.desc.transports.octilinear",
-    "transports.schematic.spacing": "gui.style_editor.desc.transports.schematic.spacing",
-    "transports.schematic.parallel_gap": "gui.style_editor.desc.transports.schematic.parallel_gap",
     "transports.transit_view.mask_intensity": "gui.style_editor.desc.transports.transit_view.mask_intensity",
     "transports.label.enabled": "gui.style_editor.desc.transports.label.enabled",
     "transports.label.size": "gui.style_editor.desc.transports.label.size",
@@ -508,30 +497,6 @@ FIELD_DESC_FALLBACK = {
     "watermark.padding": "gui.style_editor.desc.watermark.padding",
 }
 
-
-# 预览场景下拉：auto = 跟随当前分类。
-# 预览场景下拉：auto = 跟随当前分类。显示名 = gui.style_editor.preview_scene_<key>。
-SCENE_OPTIONS = (
-    "auto", "overall", "terrain", "water", "roads", "railway",
-    "transports", "buildings", "zones",
-)
-
-
-# 分组 → 典型预览场景（未收录的分组回落到 overall）。
-CATEGORY_SCENE = {
-    "terrain": "terrain",
-    "water": "water",
-    "forest": "terrain",
-    "roads": "roads",
-    "railway": "railway",
-    "transports": "transports",
-    "buildings": "buildings",
-    "district": "zones",
-    "zone": "zones",
-    "land_use": "zones",
-    "poi_icons": "buildings",
-    "labels": "labels",
-}
 
 # YAML 路径 → 字段键（_STYLE_FIELD_PATHS 的反向查询，用于借 schema 的中文名/范围）
 _PATH_TO_FIELD = {".".join(path): key for key, path in STYLE_FIELD_PATHS.items()}
@@ -593,18 +558,19 @@ def format_number(value) -> str:
     return str(value)
 
 
-def num_range(key: str, value, path: tuple = ()) -> tuple:
-    """数值调节范围 (最小, 最大, 步长)：显式规格 > schema 范围 > 名字启发式。"""
-    dotted = ".".join(path)
-    spec = numeric_spec(path)
+def declared_range(path, value, spec):
     if spec is not None:
         return spec[0]
-    field_key = _PATH_TO_FIELD.get(dotted)
-    if field_key:
-        field = FIELDS.get(field_key)
-        if field is not None and field.low is not None and field.high is not None:
-            step = 1 if isinstance(value, int) else 0.01
-            return (float(field.low), float(field.high), step)
+    field = FIELDS.get(field_key_for(path))
+    if field is not None and field.low is not None and field.high is not None:
+        return float(field.low), float(field.high), 1 if isinstance(value, int) else 0.01
+    return None
+
+
+def num_range(key: str, value, path: tuple = ()) -> tuple:
+    limits = declared_range(path, value, numeric_spec(path))
+    if limits:
+        return limits
     if key == "azimuth":
         return (0, 360, 1)
     if key == "altitude":
@@ -652,31 +618,6 @@ def numeric_hint(key: str, lo, hi, path: tuple = ()) -> str:
               lo=format_number(lo), hi=format_number(hi), unit=suffix)
 
 
-def parse_list(text: str) -> list:
-    """把逗号/空格分隔文本解析为数值或字符串列表（支持中文逗号）。"""
-    parts = [p.strip() for p in str(text).replace("，", ",").split(",") if p.strip()]
-    out: list = []
-    for part in parts:
-        for caster in (int, float):
-            try:
-                out.append(caster(part))
-                break
-            except ValueError:
-                continue
-        else:
-            out.append(part)
-    return out
-
-
-def list_to_text(value) -> str:
-    if not isinstance(value, list):
-        return str(value)
-    return ", ".join(
-        format_number(item) if isinstance(item, (int, float)) else str(item)
-        for item in value
-    )
-
-
 def is_elevation_list(key: str, value) -> bool:
     """海拔颜色分级：阈值 + 颜色的可增删行列表。"""
     if not isinstance(value, list):
@@ -689,43 +630,16 @@ def is_elevation_list(key: str, value) -> bool:
     )
 
 
-def changed_leaf_count(before, after) -> int:
-    """统计一段数据里发生变化的叶子数量（用于分组上的「· N 项」标记）。"""
-    if isinstance(before, dict) and isinstance(after, dict):
-        keys = set(before) | set(after)
-        return sum(changed_leaf_count(before.get(k), after.get(k)) for k in keys)
-    if isinstance(before, list) and isinstance(after, list):
-        if len(before) != len(after):
-            return 1
-        return sum(changed_leaf_count(a, b) for a, b in zip(before, after))
-    return 0 if before == after else 1
+def _supported(path, kind):
+    return kind is not None or (path[0] in SECTION_ORDER and path[-1] in LABELS)
 
 
-def get_path(data, path: tuple):
-    cur = data
-    for part in path:
-        if not isinstance(cur, dict) or part not in cur:
-            return None
-        cur = cur[part]
-    return cur
-
-
-def set_path(data: dict, path: tuple, value) -> None:
-    cur = data
-    for part in path[:-1]:
-        nxt = cur.get(part)
-        if not isinstance(nxt, dict):
-            nxt = {}
-            cur[part] = nxt
-        cur = nxt
-    cur[path[-1]] = value
-
-
-def describe_theme(data: dict, *, values=None, font_choices=True) -> dict:
-    """为每条实际主题路径提供类型化编辑元数据，包括数组元素。"""
-    from .fonts import available_font_options
+def describe_theme(data: dict, *, values=None, host=None) -> dict:
+    """按原生编辑器生成字段说明。未指定宿主时保留对象面板等内部调用的完整元数据。"""
     from .theme_contract import field_default
 
+    mac = host != "winui"
+    win = host != "macos"
     fields = {}
     options = {
         "terrain.elevation_mode": ("continuous", "stepped"),
@@ -741,16 +655,21 @@ def describe_theme(data: dict, *, values=None, font_choices=True) -> dict:
         field_key = field_key_for(path)
         schema = FIELDS.get(field_key) if field_key else None
         declared_kind = field_kind(path)
-        condition = ("terrain.mode == shade" if dotted.startswith("terrain.hillshade.") and key != "enabled"
-                     else "buildings.color_mode != uniform" if dotted.startswith("buildings.poi_tint.") else None)
-        default = field_default(path)
-        required = default is not None
         details = {"label": field_label(key, path), "description": field_desc(path),
-                   "kind": "text", "optional": True,
-                   "condition": condition, "defaultSource": "renderer" if required else "theme",
-                   "supported": declared_kind is not None or (path[0] in SECTION_ORDER and key in LABELS),
-                   "valueKind": declared_kind,
+                   "kind": "text",
                    "hidden": key in HIDDEN_LEAF_KEYS.get(path[-2] if len(path) > 1 else "", set())}
+        if mac:
+            default = field_default(path)
+            details["optional"] = default is None or key in {"enabled", "detail", "backend", "color_mode"}
+            details["supported"] = _supported(path, declared_kind)
+            details["condition"] = (
+                "terrain.mode == shade" if dotted.startswith("terrain.hillshade.") and key != "enabled"
+                else "buildings.color_mode != uniform" if dotted.startswith("buildings.poi_tint.") else None)
+            if host is None:
+                details["valueKind"] = declared_kind
+                details["defaultSource"] = "renderer" if default is not None else "theme"
+                if default is not None:
+                    details["default"] = default
         from .pixel_sizes import is_pixel_theme, field_rule
         pixel_length = is_pixel_theme(data) and field_rule(dotted) is not None
         if isinstance(value, bool):
@@ -759,14 +678,29 @@ def describe_theme(data: dict, *, values=None, font_choices=True) -> dict:
             low, high, step = num_range(key, value, path)
             spec = numeric_spec(path)
             unit_key = spec[1] if spec else FIELD_UNIT_KEYS.get(key)
-            details.update(kind="number", low=low, high=high, step=step,
-                           unit=unit_key or "", unitLabel=tr(_UNIT_KEYS[unit_key]) if unit_key in _UNIT_KEYS else "",
-                           hint=numeric_hint(key, low, high, path))
+            details.update(kind="number", low=low, high=high, unit=unit_key or "")
             if pixel_length:
-                details.update(unit='px', unitLabel='px', low=-1e300 if 'offset' in dotted else 0,
-                               high=1e300, step=.1, pixelLength=True, hint='', description='', supported=True)
+                details.update(unit='px', low=-1e300 if 'offset' in dotted else 0, high=1e300, description='')
+                if mac:
+                    details["supported"] = True
+                if win:
+                    details.update(unitLabel='px', step=.1, pixelLength=True, hint='')
+            elif win:
+                details.update(step=step, unitLabel=tr(_UNIT_KEYS[unit_key]) if unit_key in _UNIT_KEYS else "",
+                               hint=numeric_hint(key, low, high, path))
             if (path[0] == 'roads' and key in ('line_width', 'footprint_scale')) or (pixel_length and key == 'diameter'):
                 details['low'] = .000001
+            if host == "cli":
+                from .pixel_sizes import POSITIVE_SIZE_SUFFIXES, SIGNED_FIELDS
+                footprint = fnmatchcase(dotted, "roads.*.footprint_scale")
+                if pixel_length or footprint or not declared_range(path, value, spec):
+                    for name in ("low", "high", "step", "hint"):
+                        details.pop(name, None)
+                if pixel_length or footprint:
+                    if dotted.endswith(POSITIVE_SIZE_SUFFIXES):
+                        details["exclusiveMinimum"] = 0
+                    elif not any(fnmatchcase(dotted, pattern) for pattern in SIGNED_FIELDS):
+                        details["low"] = 0
         elif isinstance(value, dict):
             details['kind'] = 'object'
         elif isinstance(value, list):
@@ -786,12 +720,11 @@ def describe_theme(data: dict, *, values=None, font_choices=True) -> dict:
         elif isinstance(value, str):
             if HEX_RE.fullmatch(value) or declared_kind == "color":
                 details["kind"] = "color"
-                details["alpha"] = len(value) == 9
+                if mac:
+                    details["alpha"] = len(value) == 9
                 details["allowAlpha"] = path[:2] != ("buildings", "category_colors")
             elif key == "font":
                 details['kind'] = 'font'
-                if font_choices:
-                    details['choices'] = [{"value": v, "label": label} for v, label in available_font_options(value)]
             elif dotted in options:
                 details.update(kind="choice", choices=[{"value": v, "label": tr(f"gui.style_editor.value.{v}")}
                                                         for v in options[dotted]])
@@ -801,11 +734,6 @@ def describe_theme(data: dict, *, values=None, font_choices=True) -> dict:
         fields[dotted] = details
         if len(path) > 1 and fields.get(".".join(path[:-1]), {}).get("hidden", False):
             details["hidden"] = True
-        details["optional"] = not required
-        if key in {"enabled", "detail", "backend", "color_mode"}:
-            details["optional"] = True
-        if default is not None:
-            details["default"] = default
         if isinstance(value, dict):
             for child_key, child_value in value.items():
                 describe(child_value, path + (child_key,))
@@ -830,17 +758,16 @@ ROAD_MODE_NAMES = {'ground': 'ui.object_inspector.catalog.c9a0955518', 'elevated
 
 def ribbon_field_metadata(data, key):
     """Describe the quick control in its displayed units, retaining the actual storage path."""
-    from .guir_backend import road_level_style_key
     field = FIELDS[key]
     path = STYLE_FIELD_PATHS.get(key)
     if key.startswith('road.level.'):
         _, _, level, attr = key.split('.')
         path = ('roads', road_level_style_key(data.get('roads', {}), level, attr), attr)
-    elif key == 'label.outline' or key.startswith('label.outline.'):
-        path = ('labels', key.split('.')[2] if key.count('.') == 2 else 'road', 'stroke_width')
+    elif key.startswith('label.outline.'):
+        path = ('labels', key.rsplit('.', 1)[-1], 'stroke_width')
     elif key == 'procedural_objects.border':
         path = ('procedural_objects', 'border_width')
-    elif key in ('poi.merge', 'poi.distance', 'transport.merge', 'transport.distance'):
+    elif key in ('transport.merge', 'transport.distance'):
         path = None
     elif key in ('watermark.position', 'watermark.opacity'):
         path = tuple(key.split('.'))
@@ -858,7 +785,7 @@ def ribbon_field_metadata(data, key):
             'low': field.low, 'high': field.high}
 
 
-def style_categories(data, defaults, selected=None):
+def style_categories(data, defaults, selected=None, *, host=None):
     """可点选的主题分类。路径、展示和重置在各宿主之间共享。"""
     from .building_categories import CATEGORIES
     from .road_hierarchy import RoadLevel, STYLE_ATTRIBUTES, road_category_key, road_style_owner
@@ -934,7 +861,7 @@ def style_categories(data, defaults, selected=None):
                 group['fields'][attr] = path
                 values[path] = value
                 resets[path] = default if default is not None else value
-    meta = describe_theme(data, values=values, font_choices=False)
+    meta = describe_theme(data, values=values, host=host)
     for group in groups.values():
         for attr, path in group['fields'].items():
             key = '.'.join(path)
@@ -944,41 +871,44 @@ def style_categories(data, defaults, selected=None):
     return groups
 
 
+_VALID_FIELD = {
+    "toggle": lambda value: isinstance(value, bool),
+    "number": lambda value: isinstance(value, (int, float)) and not isinstance(value, bool),
+    "size": lambda value: type(value) in (int, float),
+    "color": lambda value: isinstance(value, str) and HEX_RE.fullmatch(value),
+    "choice": lambda value: isinstance(value, (str, int)),
+    "font": lambda value: value is None or isinstance(value, str),
+    "ramp": lambda value: isinstance(value, list),
+    "numbers": lambda value: isinstance(value, list) and all(isinstance(n, (int, float)) and not isinstance(n, bool) for n in value),
+    "colors": lambda value: isinstance(value, list) and all(isinstance(c, str) and HEX_RE.fullmatch(c) for c in value),
+    "types": lambda value: isinstance(value, list) and all(isinstance(v, str) for v in value),
+}
+
+
 def validate_theme_fields(data: dict, baseline: dict | None = None) -> None:
-    """提交时使用编辑器显式字段范围；旧值在修改前保持有效，未知属性和枚举值属于兼容数据。"""
-    from .pixel_sizes import is_pixel_theme, validate, field_rule
-    validate(data)
-    pixel = True
-    fields = describe_theme(data)
+    """提交只读取字段约束；保留未修改的旧值、未知属性和枚举。"""
+    from .pixel_sizes import field_rule
+
     def walk(value, path):
         if path[:2] == ("terrain", "ground"):
             return
         dotted = ".".join(path)
-        spec = numeric_spec(path)
-        schema = FIELDS.get(field_key_for(path))
-        field = fields[dotted]
-        kind = field["valueKind"]
-        valid = {
-            "toggle": lambda: isinstance(value, bool),
-            "number": lambda: isinstance(value, (int, float)) and not isinstance(value, bool),
-            "size": lambda: type(value) in (int, float),
-            "color": lambda: isinstance(value, str) and HEX_RE.fullmatch(value),
-            "choice": lambda: isinstance(value, (str, int)),
-            "font": lambda: value is None or isinstance(value, str),
-            "ramp": lambda: isinstance(value, list),
-            "numbers": lambda: isinstance(value, list) and all(isinstance(n, (int, float)) and not isinstance(n, bool) for n in value),
-            "colors": lambda: isinstance(value, list) and all(isinstance(c, str) and HEX_RE.fullmatch(c) for c in value),
-            "types": lambda: isinstance(value, list) and all(isinstance(v, str) for v in value),
-        }
-        if kind in valid and not valid[kind]():
+        kind = field_kind(path)
+        valid = _VALID_FIELD.get(kind)
+        if valid and not valid(value):
             raise ValueError(f"{dotted}: expected {kind}")
-        pixel_length = pixel and (field_rule(dotted) or fnmatchcase(dotted, 'roads.*.footprint_scale'))
-        if not pixel_length and field["supported"] and field["kind"] == "number" and (spec or schema):
+        spec = numeric_spec(path)
+        if (type(value) in (int, float) and _supported(path, kind)
+                and (spec or field_key_for(path) in FIELDS)
+                and not field_rule(dotted) and not fnmatchcase(dotted, 'roads.*.footprint_scale')):
             old = baseline
             for part in path:
                 old = old.get(part) if isinstance(old, dict) else old[int(part)] if isinstance(old, list) and int(part) < len(old) else None
-            if value != old and not field["low"] <= value <= field["high"]:
-                raise ValueError(f"{dotted}: expected {field['low']} to {field['high']}")
+            if value != old:
+                limits = declared_range(path, value, spec)
+                if limits and not limits[0] <= value <= limits[1]:
+                    low, high, _ = limits
+                    raise ValueError(f"{dotted}: expected {low} to {high}")
         if spec and type(value) not in (int, float):
             raise ValueError(f"{dotted}: expected a number")
         if isinstance(value, dict):

@@ -51,10 +51,10 @@ export function previewTolerance(key: string, quality: PreviewQuality): number {
 // Recreate only the affected sources and their layers through public APIs.
 // The original GeoJSON, camera, layer order, and visibility remain authoritative.
 export function applyPreviewQuality(map: MapLibreMap, previous: PreviewQuality, next: PreviewQuality): void {
-  const style = map.getStyle();
   const sources = ['roads', 'labels', 'railway', 'buildings', 'zones']
-    .filter(id => map.getSource(id) && previewTolerance(id, previous) !== previewTolerance(id, next));
+    .filter(id => previewTolerance(id, previous) !== previewTolerance(id, next) && map.getSource(id));
   if (sources.length) {
+    const style = map.getStyle();
     const layers = style.layers.filter(layer => 'source' in layer && sources.includes(String(layer.source)));
     for (const layer of layers) map.removeLayer(layer.id);
     for (const id of sources) {

@@ -25,15 +25,12 @@ export class TimePlanner {
   private readonly rideFrom: number[] = [];
   private readonly rideTo: number[] = [];
   private readonly departures = new Map<number, number[]>();
-  private readonly owners = new Map<string, string>();
   private endpoints?: {a: Snap; b: Snap; start: Tree; end: Tree; lower?: Float64Array};
   readonly unknownModes = new Set<string>();
 
-  constructor(data: NavigationPackage, private readonly model: TransitTimeModel) {
+  constructor(data: NavigationPackage, private readonly model: TransitTimeModel, private readonly owners: ReadonlyMap<string, string>) {
     for (const node of Object.keys(data.nodes)) this.nodes.set(node, this.nodes.size);
     this.adjacent = Array.from(this.nodes, () => []);
-    for (const [owner, station] of Object.entries(data.stationObjects ?? {}))
-      for (const id of station.platforms) this.owners.set('stop:' + id, owner);
     for (const edge of data.edges) {
       const from = this.nodes.get(edge.fromNode)!;
       if (edge.mode === 'RIDE') {

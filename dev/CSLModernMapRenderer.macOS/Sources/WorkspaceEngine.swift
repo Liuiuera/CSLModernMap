@@ -37,8 +37,9 @@ extension InterfaceController {
         #endif
         run { [self] in
             try engine.start()
-            let hello = try await engine.request("hello", ["protocolVersion": 1])
-            guard hello["protocolVersion"] as? Int == 1 else { throw AppFailure(message: "引擎协议不兼容") }
+            let protocolVersion = 1.1
+            let hello = try await engine.request("hello", ["protocolVersion": protocolVersion])
+            guard hello["protocolVersion"] as? Double == protocolVersion else { throw AppFailure(message: "引擎协议不兼容") }
             metadata = try await engine.request("getUiMetadata")
             engineReady = true; try await refreshSnapshot(); applyLanguage()
             diagnosticsPanel?.refreshPerformance()
@@ -102,6 +103,11 @@ extension InterfaceController {
     }
     func applySnapshot(_ state: JSON) {
         guard (state["documentEpoch"] as? Int ?? 0) >= epoch else { return }
+        var state = state
+        // A snapshot requested before the statistics event may arrive after it.
+        if let mapStatistics, state["documentEpoch"] as? Int == epoch, object(state["stats"])["available"] as? Bool == false {
+            state["stats"] = mapStatistics
+        }
         let previousTheme = currentTheme
         let incomingThemes = array(state["themes"]).compactMap(MapTheme.init)
         let themesChanged = themes != incomingThemes
@@ -114,7 +120,7 @@ extension InterfaceController {
         let info = object(state["cityInfo"]); window.title = textValue(info["name"]).isEmpty ? localized("城市地图") : textValue(info["name"])
         engineBusy = state["busy"] as? Bool ?? false
         if overviewChanged, selectedObject == nil, cityDraft == nil, context != "metro" { buildInspector() }
-        reloadLayerList()
+        syncLayerCheckboxes()
         if themesChanged || previousTheme != currentTheme { gallery?.close(); rebuildBand() }
         updateCommands()
         presentThemeUpdateIfNeeded()
@@ -144,6 +150,7 @@ extension InterfaceController {
         themeEditor?.event(name, payload)
         switch name {
         case "documentOpening":
+            mapStatistics = nil
             cityGrowth.close()
             closeApprovedEditors(pendingCityEditors ?? [])
             pendingCityEditors = []
@@ -170,7 +177,11 @@ extension InterfaceController {
             } else if !stage.isEmpty { showStatus(stage, kind: .progress) }
         case "exportDone", "externalExportDone": run { try await self.refreshSnapshot(); try await self.applySceneState() }
         case "mapStatistics":
-            run { try await self.refreshSnapshot() }
+            mapStatistics = payload["stats"] as? JSON
+            if snapshot["documentEpoch"] as? Int == epoch {
+                snapshot["stats"] = mapStatistics
+                if selectedObject == nil, cityDraft == nil, context != "metro" { buildInspector() }
+            }
         case "meta", "themeThumbnailReady":
             if name == "meta", textValue(payload["source"]) == "open" {
                 finishCityRead()
@@ -357,8 +368,11 @@ extension InterfaceController {
             var satelliteVisible = object(snapshot["layers"])["satellite"] as? Bool == true
             var selectedTheme = textValue(snapshot["theme"])
             var viewerLayerCommands: [JSON] = []
-            while !fieldQueue.isEmpty {
-                let write = fieldQueue.removeFirst()
+            var finalSnapshot: JSON?
+            while let write = fieldQueue.popFirst() {
+                // Release the slice's consumed entries as soon as the batch drains.
+                if fieldQueue.isEmpty { fieldQueue = [] }
+                finalSnapshot = nil
                 if ["setLayerVisibility", "setLabelChild"].contains(write.method), let identity = write.previewScene {
                     completedPreviewWrites.append((textValue(write.params["key"]), identity))
                 }
@@ -366,14 +380,9 @@ extension InterfaceController {
                 if let identity = write.previewScene, identity != previewIdentity || write.context != context { continue }
                 var request = write.params; request["documentEpoch"] = write.epoch
                 do {
-                    let rotationDelta = request.removeValue(forKey: "rotationDelta") as? Int
-                    if let rotationDelta {
-                        let state = try await engine.request("getSnapshot")
-                        guard write.previewScene == previewIdentity, write.context == context, previewRotationEnabled else { continue }
-                        let angle = object(state["output"])["rotation"] as? Int ?? 0
-                        request["value"] = (angle + rotationDelta + 360) % 360
-                    }
                     let key = textValue(request["key"])
+                    let rotating = write.method == "setOutputOption" && key == "rotationDelta"
+                    if rotating && !previewRotationEnabled { continue }
                     let visibility = write.method == "setLayerVisibility"
                     if transitRefresh == nil, context == "transit", write.refresh, request["draft"] as? Bool == true,
                        let draft = cityDraft {
@@ -390,7 +399,7 @@ extension InterfaceController {
                     guard let (method, result, updatedTheme) = try await dispatchDisplayWrite(write.method, request,
                             in: write.context, selectedTheme: selectedTheme, imageryVisible: satelliteVisible),
                           write.epoch == epoch else { continue }
-                    if rotationDelta != nil, let angle = result["rotation"] as? Int {
+                    if rotating, write.previewScene == previewIdentity, write.context == context, let angle = result["rotation"] as? Int {
                         viewer.send(["type": "setOutputRotation", "rotation": angle])
                     }
                     if method == "setLayerVisibility" {
@@ -413,7 +422,8 @@ extension InterfaceController {
                     } else {
                         needsPreview = needsPreview || write.refresh
                         if method == "setTheme" || method == "applySatelliteRecommendations" {
-                            let resultSnapshot = object(result["snapshot"])
+                            finalSnapshot = result["snapshot"] as? JSON
+                            let resultSnapshot = finalSnapshot ?? [:]
                             selectedTheme = resultSnapshot["theme"] as? String ?? selectedTheme
                             satelliteVisible = object(resultSnapshot["layers"])["satellite"] as? Bool ?? satelliteVisible
                             if method == "applySatelliteRecommendations" { satelliteChanged = true }
@@ -427,7 +437,8 @@ extension InterfaceController {
                     throw error
                 }
             }
-            try await refreshSnapshot()
+            if let finalSnapshot { applySnapshot(finalSnapshot) }
+            else { try await refreshSnapshot() }
             guard generation == epoch else { return }
             if !staticMode {
                 if satelliteChanged {

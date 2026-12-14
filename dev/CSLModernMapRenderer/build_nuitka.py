@@ -70,7 +70,7 @@ def _build_command(mode: str, console: bool = False,
         f"--file-description=CSLModernMap Engine {_version()}+{BUILD_TIMESTAMP}",
         "--remove-output",
         f"--report={REPORT_ROOT / (mode + '-compilation.xml')}",
-        # main.py 通过延迟导入和 CLI 子命令访问这些模块，显式收集避免漏包。
+        # 显式收集引擎延迟加载的模块。
         "--include-package=csmodernmap",
         "--include-package=shapely",
         "--nofollow-import-to=shapely.tests,shapely.conftest,shapely.testing,numpy.testing,numpy.f2py",
@@ -86,7 +86,10 @@ def _build_command(mode: str, console: bool = False,
         # cn_icons 不是 Python package，运行时由资源路径工具定位；
         # 编译阶段同时加入 PYTHONPATH，确保显式模块可以被解析。
         f"--include-plugin-directory={cn_icons}",
-        _data_option(ROOT / "styles", "styles"),
+        # 预设快照和校验清单只供发行工具使用。
+        *[f"--include-data-file={path}=styles/{path.name}"
+          for path in sorted((ROOT / "styles").glob("*.yaml"))],
+        f"--include-data-file={ROOT / 'styles' / 'presets.updates.json'}=styles/presets.updates.json",
         _data_option(ROOT / "viewer" / "dist", "viewer/dist"),
         # resources 只打包运行时必需部分：i18n / RMP PNG / Tabler 字体；
         # 示例存档、参考截图等开发素材不入包（预览均基于用户导入的地图）。

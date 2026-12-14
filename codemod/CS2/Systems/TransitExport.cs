@@ -1,795 +1,349 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
-using System.Text;
+using System.Linq;
+using Colossal.Mathematics;
+using Newtonsoft.Json;
 using Unity.Collections;
 using Unity.Entities;
 using Unity.Mathematics;
+using TransportType = Game.Prefabs.TransportType;
 
 namespace CSLModernMap.Systems
 {
-    /// <summary>采集公共交通站点与线路数据</summary>
     internal static class TransitExport
     {
-        private const int MaxOwnerHops = 8;
-
-        private static readonly HashSet<Game.Prefabs.TransportType> ExportableTypes =
-            new HashSet<Game.Prefabs.TransportType>
-            {
-                Game.Prefabs.TransportType.Bus,
-                Game.Prefabs.TransportType.Ferry,
-                Game.Prefabs.TransportType.Train,
-                Game.Prefabs.TransportType.Tram,
-                Game.Prefabs.TransportType.Ship,
-                Game.Prefabs.TransportType.Subway
-            };
-
         internal sealed class Result
         {
-            internal string StopsJson = "";
-
-            internal string LinesJson = "";
-
-            internal string RoutesJson = "";
-
-            internal string LinePrefabsJson = "";
-
-            internal string Issues = "[]";
-
-            internal int IssueCount;
-
-            internal string FirstIssue = "";
-
+            internal string StopsJson;
+            internal string LinesJson;
+            internal string RoutesJson;
             internal int StopCount;
             internal int LineCount;
-            internal int RouteCount;
-
+            internal int RouteCount => LineCount;
             internal int CargoRouteCount;
         }
 
-        private struct StopRecord
+        internal static Result Build(World world, EntityManager em, Func<Entity, string> getPrefabName,
+            HashSet<Entity> exportedNetworks, Cs2DerivedNetworkState derived, CmmIssueCollector issues)
         {
-            internal int Id;
-            internal int? NetworkNodeId;
-            internal string Kind;
-            internal string NameText;
-            internal string NameSource;
-            internal float3 Position;
-            internal string SourceRaw;
-            internal List<int> ServingLineIds;
-            internal Entity StationGroup;
-            internal string StationGroupSource;
-            internal string NameKind;
-            internal int NameEntityId;
+            var names = world.GetOrCreateSystemManaged<Game.UI.NameSystem>();
+            var servingLines = new Dictionary<Entity, List<int>>();
+            var stops = CollectStops(em, getPrefabName, names, exportedNetworks, servingLines, issues);
+            var lines = new List<object>();
+            var routes = new List<object>();
+            int cargoCount = 0;
+
+            // 车辆、配色和路径都不影响客货分类。
+            var entities = Query(em, ComponentType.ReadOnly<Game.Routes.TransportLine>());
+            foreach (var line in entities)
+            {
+                var prefab = Prefab(em, line);
+                if (!em.HasComponent<Game.Prefabs.TransportLineData>(prefab)) continue;
+
+                var data = em.GetComponentData<Game.Prefabs.TransportLineData>(prefab);
+                if (!data.m_PassengerTransport)
+                {
+                    cargoCount++;
+                    continue;
+                }
+
+                var type = PassengerType(data.m_TransportType);
+                if (type == null) continue;
+                var kind = type.ToUpperInvariant();
+                var prefabName = getPrefabName(prefab);
+                object[] rgba = null;
+                if (em.HasComponent<Game.Routes.Color>(line))
+                {
+                    var color = em.GetComponentData<Game.Routes.Color>(line).m_Color;
+                    // JSON.NET 会把 byte[] 写成 Base64。查看器需要四个颜色分量。
+                    rgba = new object[] { color.r, color.g, color.b, color.a };
+                }
+                lines.Add(new
+                {
+                    id = line.Index,
+                    name = LineName(em, names, line, prefabName),
+                    kind,
+                    user_color = rgba,
+                    bidirectional = (bool?)null,
+                    branch = "",
+                    source_raw = type
+                });
+                routes.Add(ReadRoute(em, line, kind, prefabName, servingLines, derived, issues));
+            }
+
+            return new Result
+            {
+                StopsJson = JsonConvert.SerializeObject(stops),
+                LinesJson = JsonConvert.SerializeObject(lines),
+                RoutesJson = JsonConvert.SerializeObject(routes),
+                StopCount = stops.Count,
+                LineCount = lines.Count,
+                CargoRouteCount = cargoCount
+            };
         }
 
-        internal static Result Build(
-            World world,
-            EntityManager em,
-            Func<Entity, string> getPrefabName,
-            HashSet<Entity> exportedNodes,
-            HashSet<Entity> exportedNetworks,
-            Cs2DerivedNetworkState derived)
+        private static Entity[] Query(EntityManager em, params ComponentType[] components)
         {
-            var issues = new CmmIssueCollector();
-
-            var nameSystem = world.GetOrCreateSystemManaged<Game.UI.NameSystem>();
-
-            var stops = CollectStops(
-                em, getPrefabName, nameSystem, exportedNodes, exportedNetworks, issues);
-            var result = CollectLinesAndRoutes(
-                em, getPrefabName, nameSystem, stops, derived, issues);
-
-            stops.Sort((a, b) => a.Id.CompareTo(b.Id));
-            result.StopsJson = SerializeStops(stops);
-
-            result.Issues = issues.ToJson();
-            result.IssueCount = issues.Count;
-            result.FirstIssue = issues.First;
-            result.StopCount = stops.Count;
-            return result;
+            using var query = em.CreateEntityQuery(new EntityQueryDesc
+            {
+                All = components,
+                None = new[] { ComponentType.ReadOnly<Game.Common.Deleted>(), ComponentType.ReadOnly<Game.Tools.Temp>() }
+            });
+            using var entities = query.ToEntityArray(Allocator.Temp);
+            var sorted = entities.ToArray();
+            Array.Sort(sorted, (a, b) => a.Index.CompareTo(b.Index));
+            return sorted;
         }
 
-        private static List<StopRecord> CollectStops(
-            EntityManager em,
-            Func<Entity, string> getPrefabName,
-            Game.UI.NameSystem nameSystem,
-            HashSet<Entity> exportedNodes,
-            HashSet<Entity> exportedNetworks,
+        private static string PassengerType(TransportType? type) => type switch
+        {
+            TransportType.Bus => "Bus",
+            TransportType.Ferry => "Ferry",
+            TransportType.Train => "Train",
+            TransportType.Tram => "Tram",
+            TransportType.Ship => "Ship",
+            TransportType.Subway => "Metro",
+            _ => null
+        };
+
+        private static Entity Prefab(EntityManager em, Entity entity) =>
+            em.HasComponent<Game.Prefabs.PrefabRef>(entity)
+                ? em.GetComponentData<Game.Prefabs.PrefabRef>(entity).m_Prefab : Entity.Null;
+
+        private static List<object> CollectStops(EntityManager em, Func<Entity, string> getPrefabName,
+            Game.UI.NameSystem names, HashSet<Entity> networks, Dictionary<Entity, List<int>> servingLines,
             CmmIssueCollector issues)
         {
-            var records = new List<StopRecord>();
-
-            // 外部连接也是跨城线路的停靠点，必须与线路引用一同导出。
-            var query = em.CreateEntityQuery(new EntityQueryDesc
+            // 只需站台本身和坐标。预制体、道路锚点缺失都不应打断停靠顺序。
+            var entities = Query(em,
+                ComponentType.ReadOnly<Game.Routes.TransportStop>(),
+                ComponentType.ReadOnly<Game.Objects.Transform>());
+            var stops = new List<object>(entities.Length);
+            foreach (var stop in entities)
             {
-                All = new[]
+                var prefab = Prefab(em, stop);
+                TransportType? type = em.HasComponent<Game.Prefabs.TransportStopData>(prefab)
+                    ? em.GetComponentData<Game.Prefabs.TransportStopData>(prefab).m_TransportType : null;
+                var kind = type switch
                 {
-                    ComponentType.ReadOnly<Game.Prefabs.PrefabRef>(),
-                    ComponentType.ReadOnly<Game.Routes.TransportStop>(),
-                    ComponentType.ReadOnly<Game.Objects.Transform>()
-                },
-                None = new[]
+                    TransportType.Airplane => "AIRPLANE",
+                    TransportType.Helicopter => "HELICOPTER",
+                    _ => PassengerType(type)?.ToUpperInvariant() ?? "OTHER"
+                };
+                var (station, source, node) = StopReferences(em, stop, networks);
+                var name = StopName(names, stop, station, kind, issues);
+                var pos = em.GetComponentData<Game.Objects.Transform>(stop).m_Position;
+                var lineIds = new List<int>();
+                servingLines.Add(stop, lineIds);
+                stops.Add(new
                 {
-                    ComponentType.ReadOnly<Game.Common.Deleted>(),
-                    ComponentType.ReadOnly<Game.Tools.Temp>()
-                }
-            });
-
-            var entities = query.ToEntityArray(Allocator.Temp);
-            try
-            {
-                for (var i = 0; i < entities.Length; i++)
-                {
-                    var entity = entities[i];
-                    var prefab = em.GetComponentData<Game.Prefabs.PrefabRef>(entity).m_Prefab;
-                    if (prefab == Entity.Null || !em.HasComponent<Game.Prefabs.TransportStopData>(prefab))
-                    {
-                        continue;
-                    }
-
-                    var stopData = em.GetComponentData<Game.Prefabs.TransportStopData>(prefab);
-                    var kind = MapStopKind(stopData.m_TransportType);
-                    var sourceRaw = getPrefabName(prefab) ?? "";
-
-                    var node = AnchorToNetworkNode(
-                        em, entity, exportedNodes, exportedNetworks, out _);
-                    string nameText;
-                    string nameSource;
-                    ResolveEntityName(
-                        nameSystem, entity, em.HasComponent<Game.UI.CustomName>(entity),
-                        out nameText, out nameSource);
-
-                    var stationGroup = ResolveStationGroup(em, entity, out var groupSource);
-                    var nameEntity = entity;
-                    var nameKind = kind == "METRO" ? "template" : "unknown";
-                    if (nameSource == "custom")
-                    {
-                        nameKind = "station";
-                    }
-                    else if (stationGroup != Entity.Null)
-                    {
-                        ResolveEntityName(nameSystem, stationGroup,
-                            em.HasComponent<Game.UI.CustomName>(stationGroup),
-                            out var groupName, out var groupNameSource);
-                        if (!string.IsNullOrWhiteSpace(groupName))
-                        {
-                            nameText = groupName;
-                            nameSource = groupNameSource;
-                            nameKind = "station";
-                            nameEntity = stationGroup;
-                        }
-                    }
-                    if (nameKind == "template" || string.IsNullOrWhiteSpace(nameText))
-                    {
-                        nameText = "";
-                        nameSource = "empty";
-                        issues.Warn("TRANSIT_STOP_NAME_UNRESOLVED", "Stop " + entity.Index
-                            + ": 无有效车站显示名，站台模板名不作为站名导出");
-                    }
-
-                    var position = em.GetComponentData<Game.Objects.Transform>(entity).m_Position;
-
-                    records.Add(new StopRecord
-                    {
-                        Id = entity.Index,
-                        NetworkNodeId = node == Entity.Null ? (int?)null : node.Index,
-                        Kind = kind,
-                        NameText = nameText,
-                        NameSource = nameSource,
-                        Position = position,
-                        SourceRaw = sourceRaw,
-                        ServingLineIds = new List<int>(),
-                        StationGroup = stationGroup,
-                        StationGroupSource = groupSource,
-                        NameKind = nameKind,
-                        NameEntityId = nameEntity.Index
-                    });
-                }
+                    id = stop.Index,
+                    network_node_id = node,
+                    kind,
+                    name = new { text = name.Text, source = name.Source },
+                    position = new { pos.x, pos.y, pos.z },
+                    platform_hint = "",
+                    source_raw = getPrefabName(prefab),
+                    name_kind = name.Kind,
+                    name_entity_id = name.Id,
+                    station_group = station == Entity.Null ? null : new { entity_id = station.Index, source },
+                    serving_line_ids = lineIds,
+                    serving_group_ids = Array.Empty<int>()
+                });
             }
-            finally
-            {
-                entities.Dispose();
-                query.Dispose();
-            }
-
-            return records;
+            return stops;
         }
 
-        private static Entity ResolveStationGroup(EntityManager em, Entity stop, out string source)
+        private static (Entity Station, string Source, int? Node) StopReferences(
+            EntityManager em, Entity stop, HashSet<Entity> networks)
         {
-            var restriction = em.GetComponentData<Game.Routes.TransportStop>(stop).m_AccessRestriction;
-            if (IsStationBuilding(em, restriction))
+            Entity station = Entity.Null;
+            string source = null;
+            int? node = null;
+
+            void SetStation(Entity candidate, string relation)
             {
-                source = "AccessRestriction";
-                return restriction;
+                if (station != Entity.Null || !em.HasComponent<Game.Prefabs.TransportStationData>(Prefab(em, candidate))) return;
+                station = candidate;
+                source = relation;
             }
+
+            int? Anchor(Entity edge, float position)
+            {
+                // 路网导出时已经保留了这条边的两个端点。
+                if (!networks.Contains(edge)) return null;
+                var road = em.GetComponentData<Game.Net.Edge>(edge);
+                return (position < .5f ? road.m_Start : road.m_End).Index;
+            }
+
+            SetStation(em.GetComponentData<Game.Routes.TransportStop>(stop).m_AccessRestriction, "AccessRestriction");
             var current = stop;
-            for (var hop = 0; hop < MaxOwnerHops; hop++)
+            var owners = new HashSet<Entity>();
+            while (owners.Add(current))
             {
-                var parent = em.HasComponent<Game.Objects.Attached>(current)
-                    ? em.GetComponentData<Game.Objects.Attached>(current).m_Parent : Entity.Null;
-                if (IsStationBuilding(em, parent))
-                {
-                    source = "Parent";
-                    return parent;
-                }
-                current = em.HasComponent<Game.Common.Owner>(current)
-                    ? em.GetComponentData<Game.Common.Owner>(current).m_Owner : Entity.Null;
-                if (current == Entity.Null) break;
-                if (IsStationBuilding(em, current))
-                {
-                    source = "Owner";
-                    return current;
-                }
-            }
-            source = null;
-            return Entity.Null;
-        }
-
-        private static bool IsStationBuilding(EntityManager em, Entity entity)
-        {
-            if (entity == Entity.Null || !em.HasComponent<Game.Prefabs.PrefabRef>(entity)
-                || !em.HasComponent<Game.Buildings.Building>(entity)) return false;
-            return em.HasComponent<Game.Prefabs.TransportStationData>(
-                em.GetComponentData<Game.Prefabs.PrefabRef>(entity).m_Prefab);
-        }
-
-        /// <summary>沿归属关系锚定已导出网络节点而非查找最近节点</summary>
-        private static Entity AnchorToNetworkNode(
-            EntityManager em,
-            Entity stop,
-            HashSet<Entity> exportedNodes,
-            HashSet<Entity> exportedNetworks,
-            out string source)
-        {
-            source = null;
-            var current = stop;
-
-            for (var hop = 0; hop < MaxOwnerHops; hop++)
-            {
-                Entity edge = Entity.Null;
-                var curvePosition = 0f;
-
-                if (em.HasComponent<Game.Buildings.Building>(current))
+                if (!node.HasValue && em.HasComponent<Game.Buildings.Building>(current))
                 {
                     var building = em.GetComponentData<Game.Buildings.Building>(current);
-                    if (building.m_RoadEdge != Entity.Null)
-                    {
-                        edge = building.m_RoadEdge;
-                        curvePosition = building.m_CurvePosition;
-                        source = hop == 0 ? "self_building" : "owner_building";
-                    }
+                    node = Anchor(building.m_RoadEdge, building.m_CurvePosition);
                 }
-
-                if (edge == Entity.Null && em.HasComponent<Game.Objects.Attached>(current))
+                if (em.HasComponent<Game.Objects.Attached>(current))
                 {
                     var attached = em.GetComponentData<Game.Objects.Attached>(current);
-                    if (attached.m_Parent != Entity.Null
-                        && exportedNetworks.Contains(attached.m_Parent))
-                    {
-                        edge = attached.m_Parent;
-                        curvePosition = attached.m_CurvePosition;
-                        source = "attached_edge";
-                    }
+                    SetStation(attached.m_Parent, "Parent");
+                    node ??= Anchor(attached.m_Parent, attached.m_CurvePosition);
                 }
-
-                if (edge != Entity.Null && exportedNetworks.Contains(edge))
-                {
-                    var edgeData = em.GetComponentData<Game.Net.Edge>(edge);
-                    var node = curvePosition < 0.5f ? edgeData.m_Start : edgeData.m_End;
-                    if (node != Entity.Null && exportedNodes.Contains(node))
-                    {
-                        return node;
-                    }
-                }
-
-                if (!em.HasComponent<Game.Common.Owner>(current))
-                {
-                    break;
-                }
-
-                var owner = em.GetComponentData<Game.Common.Owner>(current).m_Owner;
-                if (owner == Entity.Null || owner == current)
-                {
-                    break;
-                }
-
-                current = owner;
+                if (station != Entity.Null && node.HasValue) break;
+                if (!em.HasComponent<Game.Common.Owner>(current)) break;
+                current = em.GetComponentData<Game.Common.Owner>(current).m_Owner;
+                SetStation(current, "Owner");
             }
-
-            source = null;
-            return Entity.Null;
+            return (station, source, node);
         }
 
-        private static string MapStopKind(Game.Prefabs.TransportType type)
+        private static (string Text, string Source, string Kind, int Id) StopName(
+            Game.UI.NameSystem names, Entity stop, Entity station, string kind, CmmIssueCollector issues)
         {
-            switch (type)
+            var text = MapExportUISystem.GetRenderedDisplayName(names, stop, "transit", out var custom);
+            if (custom) return (text, "custom", "station", stop.Index);
+            if (station != Entity.Null)
             {
-                case Game.Prefabs.TransportType.Bus: return "BUS";
-                case Game.Prefabs.TransportType.Tram: return "TRAM";
-                case Game.Prefabs.TransportType.Subway: return "METRO";
-                case Game.Prefabs.TransportType.Train: return "TRAIN";
-                case Game.Prefabs.TransportType.Ship: return "SHIP";
-                case Game.Prefabs.TransportType.Ferry: return "FERRY";
-                case Game.Prefabs.TransportType.Airplane: return "AIRPLANE";
-                case Game.Prefabs.TransportType.Helicopter: return "HELICOPTER";
-                default: return "OTHER";
+                var label = MapExportUISystem.GetRenderedDisplayName(names, station, "transit", out custom);
+                if (!string.IsNullOrWhiteSpace(label))
+                    return (label, custom ? "custom" : "game", "station", station.Index);
             }
+            if (kind != "METRO" && !string.IsNullOrWhiteSpace(text))
+                return (text, "game", "unknown", stop.Index);
+
+            issues.WarnGrouped("TRANSIT_STOP_NAME_UNRESOLVED", "站台缺少有效显示名，已保留空名", "Stop " + stop.Index);
+            return ("", "empty", kind == "METRO" ? "template" : "unknown", stop.Index);
         }
 
-        private static Result CollectLinesAndRoutes(
-            EntityManager em,
-            Func<Entity, string> getPrefabName,
-            Game.UI.NameSystem nameSystem,
-            List<StopRecord> stops,
-            Cs2DerivedNetworkState derived,
-            CmmIssueCollector issues)
+        private static string LineName(EntityManager em, Game.UI.NameSystem names, Entity line, string prefab)
         {
-            var result = new Result();
-            var stopById = new Dictionary<int, StopRecord>();
-            foreach (var stop in stops)
-            {
-                stopById[stop.Id] = stop;
-            }
-
-            var linesJson = new StringBuilder(64 * 1024);
-            var routesJson = new StringBuilder(64 * 1024);
-            var linePrefabsJson = new StringBuilder(1024);
-            var lineWritten = 0;
-            var routeWritten = 0;
-
-            var query = em.CreateEntityQuery(new EntityQueryDesc
-            {
-                All = new[]
-                {
-                    ComponentType.ReadOnly<Game.Routes.Color>(),
-                    ComponentType.ReadOnly<Game.Prefabs.PrefabRef>(),
-                    ComponentType.ReadOnly<Game.Routes.Route>(),
-                    ComponentType.ReadOnly<Game.Routes.RouteNumber>(),
-                    ComponentType.ReadOnly<Game.Routes.RouteSegment>(),
-                    ComponentType.ReadOnly<Game.Routes.RouteVehicle>(),
-                    ComponentType.ReadOnly<Game.Routes.RouteWaypoint>(),
-                    ComponentType.ReadOnly<Game.Routes.TransportLine>()
-                },
-                None = new[]
-                {
-                    ComponentType.ReadOnly<Game.Common.Deleted>(),
-                    ComponentType.ReadOnly<Game.Tools.Temp>()
-                }
-            });
-
-            var entities = query.ToEntityArray(Allocator.Temp);
+            if (!em.HasComponent<Game.Routes.RouteNumber>(line))
+                return MapExportUISystem.GetRenderedDisplayName(names, line, "transit", out _);
             try
             {
-                var sorted = new List<Entity>(entities.Length);
-                for (var i = 0; i < entities.Length; i++)
-                {
-                    sorted.Add(entities[i]);
-                }
-
-                sorted.Sort((a, b) => a.Index.CompareTo(b.Index));
-
-                for (var i = 0; i < sorted.Count; i++)
-                {
-                    var entity = sorted[i];
-                    var prefab = em.GetComponentData<Game.Prefabs.PrefabRef>(entity).m_Prefab;
-                    if (prefab == Entity.Null || !em.HasComponent<Game.Prefabs.TransportLineData>(prefab))
-                    {
-                        continue;
-                    }
-
-                    var lineData = em.GetComponentData<Game.Prefabs.TransportLineData>(prefab);
-
-                    if (!lineData.m_PassengerTransport)
-                    {
-                        result.CargoRouteCount++;
-                        continue;
-                    }
-
-                    if (!ExportableTypes.Contains(lineData.m_TransportType))
-                    {
-                        continue;
-                    }
-
-                    var prefabName = getPrefabName(prefab) ?? "";
-                    var lineTypeKeyword = MapLineTypeKeyword(lineData.m_TransportType);
-                    var transitKind = MapStopKind(lineData.m_TransportType);
-                    var stopIds = new List<int>();
-                    var stopWaypoints = new List<int>();
-                    var waypoints = em.GetBuffer<Game.Routes.RouteWaypoint>(entity);
-                    for (var w = 0; w < waypoints.Length; w++)
-                    {
-                        var waypoint = waypoints[w].m_Waypoint;
-                        if (waypoint == Entity.Null || !em.HasComponent<Game.Routes.Connected>(waypoint))
-                        {
-                            if (waypoint == Entity.Null)
-                            {
-                                issues.Error("TRANSIT_WAYPOINT_REFERENCE", "Line " + entity.Index
-                                    + ", waypoint " + w + ": 停靠引用缺失");
-                            }
-                            continue;
-                        }
-
-                        var connected = em.GetComponentData<Game.Routes.Connected>(waypoint).m_Connected;
-                        if (connected == Entity.Null
-                            || !em.HasComponent<Game.Routes.TransportStop>(connected)
-                            || em.HasComponent<Game.Routes.TaxiStand>(connected))
-                        {
-                            continue;
-                        }
-
-                        if (!stopById.ContainsKey(connected.Index))
-                        {
-                            issues.WarnGrouped("TRANSIT_ROUTE_STOP_UNRESOLVED", "线路停靠点未导出，已跳过引用",
-                                "Line " + entity.Index + ", waypoint " + w + ": stop " + connected.Index);
-                            continue;
-                        }
-                        stopIds.Add(connected.Index);
-                        stopWaypoints.Add(w);
-                    }
-
-                    var pathSegmentIds = new List<int>();
-                    var segments = em.GetBuffer<Game.Routes.RouteSegment>(entity);
-                    var sourceSegments = new Dictionary<int, Entity>();
-                    for (var s = 0; s < segments.Length; s++)
-                    {
-                        var segment = segments[s].m_Segment;
-                        if (!em.HasComponent<Game.Routes.Segment>(segment))
-                        {
-                            issues.WarnGrouped("TRANSIT_SEGMENT_MISSING", "线路路段引用不可读取，已跳过",
-                                "Line " + entity.Index + ", segment " + segment.Index);
-                            continue;
-                        }
-                        // Segment.m_Index 对应原始 waypoint，不能使用过滤后的停靠下标。
-                        var index = em.GetComponentData<Game.Routes.Segment>(segment).m_Index;
-                        if (sourceSegments.ContainsKey(index))
-                        {
-                            issues.WarnGrouped("TRANSIT_SEGMENT_DUPLICATE", "线路路段索引重复，保留首个路段",
-                                "Line " + entity.Index + ", waypoint " + index);
-                            continue;
-                        }
-                        sourceSegments.Add(index, segment);
-                    }
-
-                    var repeatedFirst = stopIds.Count > 1 && stopIds[0] == stopIds[stopIds.Count - 1];
-                    var closesRoute = stopIds.Count > 1 && sourceSegments.ContainsKey(waypoints.Length - 1);
-                    var isClosed = repeatedFirst || closesRoute;
-                    var intervals = TransitRouteIntervals.Build(stopWaypoints, waypoints.Length, closesRoute && !repeatedFirst);
-                    var legsJson = new StringBuilder();
-                    foreach (var interval in intervals)
-                    {
-                        var legIds = new List<int>();
-                        foreach (var index in interval.SegmentIndices)
-                        {
-                            if (!sourceSegments.TryGetValue(index, out var segment))
-                            {
-                                issues.Warn("TRANSIT_SEGMENT_MISSING", "Line " + entity.Index
-                                    + ", waypoint " + index + ": 缺少线路路段");
-                                continue;
-                            }
-                            try
-                            {
-                                legIds.AddRange(ReadRoutePath(em, segment, transitKind, derived, issues));
-                            }
-                            catch (Exception e) when (e is ArgumentException
-                                || e is InvalidOperationException || e is IndexOutOfRangeException)
-                            {
-                                issues.WarnGrouped("TRANSIT_PATH_UNAVAILABLE", "线路路段路径无法读取，已跳过",
-                                    "Line " + entity.Index + ", segment " + segment.Index + ": " + e.Message);
-                            }
-                        }
-                        pathSegmentIds.AddRange(legIds);
-                        if (legsJson.Length > 0) legsJson.Append(", ");
-                        legsJson.Append("{\"from_stop_index\": ").Append(interval.From)
-                            .Append(", \"to_stop_index\": ").Append(interval.To)
-                            .Append(", \"path_segment_ids\": [");
-                        AppendIds(legsJson, legIds);
-                        legsJson.Append("]}");
-                    }
-
-                    var geometryKind = pathSegmentIds.Count > 0 ? "path_chain" : "stop_direct";
-
-                    var seenStops = new HashSet<int>();
-                    for (var s = 0; s < stopIds.Count; s++)
-                    {
-                        if (seenStops.Add(stopIds[s]) && stopById.TryGetValue(stopIds[s], out var stop))
-                        {
-                            stop.ServingLineIds.Add(entity.Index);
-                        }
-                    }
-
-                    string lineName;
-                    ResolveLineName(nameSystem, entity, prefabName,
-                        em.GetComponentData<Game.Routes.RouteNumber>(entity).m_Number,
-                        out lineName);
-
-                    var color = em.GetComponentData<Game.Routes.Color>(entity).m_Color;
-
-                    if (lineWritten > 0)
-                    {
-                        linesJson.AppendLine(",");
-                    }
-
-                    linesJson.Append("    {\"id\": ").Append(entity.Index)
-                        .Append(", \"name\": ");
-                    CmmJson.AppendString(linesJson, lineName);
-                    linesJson.Append(", \"kind\": ");
-                    CmmJson.AppendString(linesJson, MapStopKind(lineData.m_TransportType));
-                    linesJson.Append(", \"user_color\": [")
-                        .Append(color.r.ToString(CultureInfo.InvariantCulture)).Append(", ")
-                        .Append(color.g.ToString(CultureInfo.InvariantCulture)).Append(", ")
-                        .Append(color.b.ToString(CultureInfo.InvariantCulture)).Append(", ")
-                        .Append(color.a.ToString(CultureInfo.InvariantCulture))
-                        .Append("], \"bidirectional\": null, \"branch\": ");
-                    CmmJson.AppendString(linesJson, "");
-                    CmmJson.AppendProperty(linesJson, "source_raw", lineTypeKeyword);
-                    linesJson.Append('}');
-                    lineWritten++;
-
-                    if (linePrefabsJson.Length > 0)
-                    {
-                        linePrefabsJson.Append(", ");
-                    }
-
-                    CmmJson.AppendString(linePrefabsJson, entity.Index.ToString(CultureInfo.InvariantCulture));
-                    linePrefabsJson.Append(": ");
-                    CmmJson.AppendString(linePrefabsJson, prefabName);
-
-                    if (routeWritten > 0)
-                    {
-                        routesJson.AppendLine(",");
-                    }
-
-                    routesJson.Append("    {\"id\": ").Append(entity.Index)
-                        .Append(", \"line_id\": ").Append(entity.Index)
-                        .Append(", \"direction\": ");
-                    CmmJson.AppendString(routesJson, isClosed ? "loop" : "outbound");
-                    routesJson.Append(", \"stop_ids\": [");
-                    AppendIds(routesJson, stopIds);
-
-                    routesJson.Append("], \"is_closed\": ").Append(isClosed ? "true" : "false")
-                        .Append(", \"geometry_kind\": ");
-                    CmmJson.AppendString(routesJson, geometryKind);
-                    routesJson.Append(", \"path_segment_ids\": [");
-                    AppendIds(routesJson, pathSegmentIds);
-
-                    routesJson.Append("], \"legs\": [").Append(legsJson).Append(']');
-                    CmmJson.AppendProperty(routesJson, "source_raw", prefabName);
-                    routesJson.Append(", \"group_id\": null}");
-                    routeWritten++;
-                }
+                if (names.TryGetCustomName(line, out var name) && !string.IsNullOrEmpty(name)) return name;
+                var number = em.GetComponentData<Game.Routes.RouteNumber>(line).m_Number;
+                var labels = Game.SceneFlow.GameManager.instance.localizationManager.activeDictionary;
+                if (labels.TryGetValue("Assets.ROUTE_NAME[" + prefab + "]", out var template))
+                    return template.Replace("{NUMBER}", number.ToString(CultureInfo.InvariantCulture));
             }
-            finally
+            catch (Exception error)
             {
-                entities.Dispose();
-                query.Dispose();
+                Mod.log.Warn("[transit] 线路名读取失败: " + error.Message);
             }
-
-            if (lineWritten > 0)
-            {
-                linesJson.AppendLine();
-            }
-
-            if (routeWritten > 0)
-            {
-                routesJson.AppendLine();
-            }
-
-            result.LinesJson = linesJson.ToString();
-            result.RoutesJson = routesJson.ToString();
-            result.LinePrefabsJson = linePrefabsJson.Length == 0
-                ? ""
-                : "{" + linePrefabsJson + "}";
-            result.LineCount = lineWritten;
-            result.RouteCount = routeWritten;
-            return result;
+            return "";
         }
 
-        private static List<int> ReadRoutePath(EntityManager em, Entity segment,
-            string kind, Cs2DerivedNetworkState derived, CmmIssueCollector issues)
+        // 借用游戏的只读数组。缺少某类路径数据时，自然按空数组遍历。
+        private static NativeArray<T> Buffer<T>(EntityManager em, Entity entity)
+            where T : unmanaged, IBufferElementData =>
+            em.HasBuffer<T>(entity) ? em.GetBuffer<T>(entity, true).AsNativeArray() : default;
+
+        private static object ReadRoute(EntityManager em, Entity line, string kind, string prefabName,
+            Dictionary<Entity, List<int>> servingLines, Cs2DerivedNetworkState derived, CmmIssueCollector issues)
         {
-            var ids = new List<int>();
-            if (em.HasComponent<Game.Routes.CurveElement>(segment)
-                && em.GetBuffer<Game.Routes.CurveElement>(segment).Length > 0)
+            var waypoints = Buffer<Game.Routes.RouteWaypoint>(em, line);
+            var visits = new List<(int StopId, int Waypoint)>();
+            for (int i = 0; i < waypoints.Length; i++)
             {
-                var curves = em.GetBuffer<Game.Routes.CurveElement>(segment);
-                for (var i = 0; i < curves.Length; i++)
+                var waypoint = waypoints[i].m_Waypoint;
+                if (!em.HasComponent<Game.Routes.Connected>(waypoint)) continue;
+                var stop = em.GetComponentData<Game.Routes.Connected>(waypoint).m_Connected;
+                if (em.HasComponent<Game.Routes.TaxiStand>(stop)) continue;
+                if (!servingLines.TryGetValue(stop, out var lines))
                 {
-                    var id = derived.AddRouteSegment(segment.Index, kind,
-                        Cs2Geometry.BuildPath(curves[i].m_Curve, new float2(0f, 1f)));
-                    if (id != 0) ids.Add(id);
+                    if (em.HasComponent<Game.Routes.TransportStop>(stop))
+                        issues.WarnGrouped("TRANSIT_ROUTE_STOP_UNRESOLVED", "线路停靠点未导出，已跳过引用",
+                            "Line " + line.Index + ", waypoint " + i + ": stop " + stop.Index);
+                    continue;
                 }
+
+                visits.Add((stop.Index, i));
+                // 同一条线路可多次停靠同一站，站台的服务线路只记一次。
+                if (lines.Count == 0 || lines[lines.Count - 1] != line.Index) lines.Add(line.Index);
             }
-            else if (em.HasComponent<Game.Pathfind.PathElement>(segment))
+
+            var segments = new Dictionary<int, Entity>();
+            var links = Buffer<Game.Routes.RouteSegment>(em, line);
+            // Segment.m_Index 是原始航点序号。倒序填入，重复索引仍取首条。
+            for (int i = links.Length - 1; i >= 0; i--)
             {
-                // 尚无显示曲线时，读取该路段已有的寻路曲线及有向裁剪区间。
-                var elements = em.GetBuffer<Game.Pathfind.PathElement>(segment);
-                for (var i = 0; i < elements.Length; i++)
+                var segment = links[i].m_Segment;
+                if (em.HasComponent<Game.Routes.Segment>(segment))
+                    segments[em.GetComponentData<Game.Routes.Segment>(segment).m_Index] = segment;
+            }
+
+            bool AppendPath(int index, List<int> path)
+            {
+                if (!segments.TryGetValue(index, out var segment))
                 {
-                    var element = elements[i];
-                    if (em.HasComponent<Game.Objects.OutsideConnection>(element.m_Target))
-                        continue;
-                    if (!em.HasComponent<Game.Net.Curve>(element.m_Target))
-                    {
-                        issues.Warn("TRANSIT_PATH_CURVE_MISSING", "Segment " + segment.Index
-                            + ", path element " + i + ": 缺少路径曲线");
-                        continue;
-                    }
-                    var id = derived.AddRouteSegment(element.m_Target.Index, kind,
-                        Cs2Geometry.BuildPath(em.GetComponentData<Game.Net.Curve>(element.m_Target).m_Bezier,
-                            element.m_TargetDelta));
-                    if (id != 0) ids.Add(id);
+                    issues.WarnGrouped("TRANSIT_SEGMENT_MISSING", "线路路段缺失，已保留停靠顺序",
+                        "Line " + line.Index + ", waypoint " + index);
+                    return false;
                 }
-            }
-            if (ids.Count == 0)
-                issues.Warn("TRANSIT_PATH_MISSING", "Segment " + segment.Index + ": 缺少线路曲线");
-            return ids;
-        }
-
-        private static void AppendIds(StringBuilder json, List<int> ids)
-        {
-            for (var i = 0; i < ids.Count; i++)
-            {
-                if (i > 0) json.Append(", ");
-                json.Append(ids[i].ToString(CultureInfo.InvariantCulture));
-            }
-        }
-
-        private static string MapLineTypeKeyword(Game.Prefabs.TransportType type)
-        {
-            switch (type)
-            {
-                case Game.Prefabs.TransportType.Bus: return "Bus";
-                case Game.Prefabs.TransportType.Tram: return "Tram";
-                case Game.Prefabs.TransportType.Subway: return "Metro";
-                case Game.Prefabs.TransportType.Train: return "Train";
-                case Game.Prefabs.TransportType.Ship: return "Ship";
-                case Game.Prefabs.TransportType.Ferry: return "Ferry";
-                case Game.Prefabs.TransportType.Airplane: return "Airplane";
-                case Game.Prefabs.TransportType.Helicopter: return "Helicopter";
-                default: return "";
-            }
-        }
-
-        private static void ResolveEntityName(
-            Game.UI.NameSystem nameSystem,
-            Entity entity,
-            bool hasCustomName,
-            out string text,
-            out string source)
-        {
-            text = "";
-            source = "empty";
-
-            if (nameSystem == null || entity == Entity.Null)
-            {
-                return;
-            }
-
-            try
-            {
-                var rendered = nameSystem.GetRenderedLabelName(entity) ?? "";
-                if (rendered.Length > 0)
-                {
-                    text = rendered;
-                    source = hasCustomName ? "custom" : "game";
-                }
-            }
-            catch (Exception e)
-            {
-                Mod.log.Warn("[transit] 站点名解析失败: " + e.GetType().Name + ": " + e.Message);
-            }
-        }
-
-        private static void ResolveLineName(
-            Game.UI.NameSystem nameSystem,
-            Entity entity,
-            string prefabName,
-            int routeNumber,
-            out string text)
-        {
-            text = "";
-
-            if (entity != Entity.Null && nameSystem != null)
-            {
                 try
                 {
-                    string custom;
-                    if (nameSystem.TryGetCustomName(entity, out custom) && !string.IsNullOrEmpty(custom))
-                    {
-                        text = custom;
-                        return;
-                    }
+                    return ReadSegmentPath(em, segment, kind, derived, path, issues);
                 }
-                catch (Exception e)
+                catch (Exception e) when (e is ArgumentException || e is InvalidOperationException || e is IndexOutOfRangeException)
                 {
-                    Mod.log.Warn("[transit] 线路自定义名读取失败: " + e.GetType().Name + ": " + e.Message);
+                    issues.WarnGrouped("TRANSIT_PATH_UNAVAILABLE", "线路路段路径无法读取，已跳过",
+                        "Line " + line.Index + ", segment " + segment.Index + ": " + e.Message);
+                    return false;
                 }
             }
 
-            try
+            var legs = TransitRouteIntervals.Build(visits, waypoints.Length,
+                segments.ContainsKey(waypoints.Length - 1), AppendPath, out var closed);
+            var mappedLegs = legs.Count(leg => leg.Path.Count > 0);
+            return new
             {
-                var dictionary = Game.SceneFlow.GameManager.instance == null
-                    ? null
-                    : Game.SceneFlow.GameManager.instance.localizationManager == null
-                        ? null
-                        : Game.SceneFlow.GameManager.instance.localizationManager.activeDictionary;
-                if (dictionary != null)
+                id = line.Index,
+                line_id = line.Index,
+                direction = closed ? "loop" : "outbound",
+                stop_ids = visits.Select(visit => visit.StopId),
+                is_closed = closed,
+                geometry_kind = mappedLegs > 0 ? "path_chain" : "stop_direct",
+                path_segment_ids = mappedLegs == legs.Count ? legs.SelectMany(leg => leg.Path) : Enumerable.Empty<int>(),
+                legs = legs.Select(leg => new
                 {
-                    string translated;
-                    if (dictionary.TryGetValue("Assets.ROUTE_NAME[" + prefabName + "]", out translated)
-                        && !string.IsNullOrEmpty(translated))
-                    {
-                        text = translated.Replace(
-                            "{NUMBER}",
-                            routeNumber.ToString(CultureInfo.InvariantCulture));
-                    }
-                }
-            }
-            catch (Exception e)
-            {
-                Mod.log.Warn("[transit] 线路名翻译读取失败: " + e.GetType().Name + ": " + e.Message);
-            }
+                    from_stop_index = leg.From, to_stop_index = leg.To, path_segment_ids = leg.Path
+                }),
+                source_raw = prefabName,
+                group_id = (int?)null
+            };
         }
 
-        private static string SerializeStops(List<StopRecord> stops)
+        private static bool ReadSegmentPath(EntityManager em, Entity segment, string kind,
+            Cs2DerivedNetworkState derived, List<int> path, CmmIssueCollector issues)
         {
-            var json = new StringBuilder(16 * 1024);
-            for (var i = 0; i < stops.Count; i++)
+            void Add(Bezier4x3 curve, float2 delta)
             {
-                var stop = stops[i];
-                if (i > 0)
-                {
-                    json.AppendLine(",");
-                }
-
-                json.Append("    {\"id\": ").Append(stop.Id)
-                    .Append(", \"network_node_id\": ").Append(stop.NetworkNodeId.HasValue
-                        ? stop.NetworkNodeId.Value.ToString(CultureInfo.InvariantCulture) : "null")
-                    .Append(", \"kind\": ");
-                CmmJson.AppendString(json, stop.Kind);
-                json.Append(", \"name\": {\"text\": ");
-                CmmJson.AppendString(json, stop.NameText);
-                json.Append(", \"source\": ");
-                CmmJson.AppendString(json, stop.NameSource);
-                json.Append("}, \"position\": {\"x\": ").Append(CmmJson.FormatFloat(stop.Position.x))
-                    .Append(", \"y\": ").Append(CmmJson.FormatFloat(stop.Position.y))
-                    .Append(", \"z\": ").Append(CmmJson.FormatFloat(stop.Position.z))
-                    .Append("}, \"platform_hint\": ");
-                CmmJson.AppendString(json, "");
-                CmmJson.AppendProperty(json, "source_raw", stop.SourceRaw);
-                CmmJson.AppendProperty(json, "name_kind", stop.NameKind);
-                json.Append(", \"name_entity_id\": ").Append(stop.NameEntityId);
-                if (stop.StationGroup != Entity.Null)
-                {
-                    json.Append(", \"station_group\": {\"entity_id\": ").Append(stop.StationGroup.Index);
-                    CmmJson.AppendProperty(json, "source", stop.StationGroupSource);
-                    json.Append('}');
-                }
-                json.Append(", \"serving_line_ids\": [");
-
-                stop.ServingLineIds.Sort();
-                for (var s = 0; s < stop.ServingLineIds.Count; s++)
-                {
-                    if (s > 0)
-                    {
-                        json.Append(", ");
-                    }
-
-                    json.Append(stop.ServingLineIds[s].ToString(CultureInfo.InvariantCulture));
-                }
-
-                json.Append("], \"serving_group_ids\": []}");
+                int id = derived.AddRouteSegment(kind, Cs2Geometry.BuildPath(curve, delta));
+                if (id != 0) path.Add(id);
             }
 
-            if (stops.Count > 0)
-            {
-                json.AppendLine();
-            }
+            int start = path.Count;
+            var curves = Buffer<Game.Routes.CurveElement>(em, segment);
+            for (int i = 0; i < curves.Length; i++)
+                Add(curves[i].m_Curve, new float2(0f, 1f));
+            if (path.Count != start) return true;
 
-            return json.ToString();
+            var elements = Buffer<Game.Pathfind.PathElement>(em, segment);
+            for (int i = 0; i < elements.Length; i++)
+            {
+                var element = elements[i];
+                if (!em.HasComponent<Game.Net.Curve>(element.m_Target)) continue;
+                Add(em.GetComponentData<Game.Net.Curve>(element.m_Target).m_Bezier,
+                    element.m_TargetDelta);
+            }
+            if (path.Count != start) return true;
+            issues.WarnGrouped("TRANSIT_PATH_MISSING", "线路缺少可用曲线，已保留站序", "Segment " + segment.Index);
+            return false;
         }
-
     }
 }

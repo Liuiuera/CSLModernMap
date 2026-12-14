@@ -1,9 +1,8 @@
 """地形处理：保留浮点精度的高斯平滑与多尺度山体阴影。"""
 from __future__ import annotations
 
-from typing import List, Optional, Tuple
-
 import numpy as np
+from PIL import Image
 
 
 TERRAIN_MODES = ("simple", "continuous", "shade")
@@ -57,6 +56,37 @@ def terrain_ui_state(terrain: dict) -> dict:
             "sun": float(shade.get("azimuth", 315))}
 
 
+def elevation_table(ctx):
+    """当前作业的地形和建成区孔洞共用同一份排序色表。"""
+    from .style import hex_to_rgb
+
+    if "terrain.colors" not in ctx.shared:
+        stops = sorted(ctx.style.get("terrain.elevation_colors", ()), key=lambda c: c["threshold"])
+        thresholds = np.array([c["threshold"] for c in stops], dtype=np.float32)
+        colors = np.array([hex_to_rgb(c["color"]) for c in stops], dtype=np.uint8)
+        continuous = ctx.style.get("terrain.elevation_mode") == "continuous"
+        ctx.shared["terrain.colors"] = thresholds, colors, continuous
+    return ctx.shared["terrain.colors"]
+
+
+def elevation_rasterizer(thresholds, colors, continuous):
+    """整幅地形只选择一次设色方法。短色带以 8 位索引代替 int64。"""
+    if continuous or len(colors) > 16 or not np.isfinite(thresholds).all():
+        return lambda values: elevation_rgb(values, thresholds, colors, continuous)
+    palette = colors.tobytes()
+
+    def rasterize(values):
+        # 从最高档递减。等值归低档，NaN 留在最高档，与 searchsorted(left) 一致。
+        indices = np.full(values.shape, len(colors)-1, dtype=np.uint8)
+        for threshold in thresholds[1:]:
+            indices -= values <= threshold
+        indexed = Image.fromarray(indices)
+        indexed.putpalette(palette)
+        return np.asarray(indexed.convert("RGB"))
+
+    return rasterize
+
+
 def elevation_rgb(values, thresholds: np.ndarray, colors: np.ndarray,
                   continuous: bool) -> np.ndarray:
     """海拔色带共用取色：连续插值或阈值分段，端点钳制。"""
@@ -77,12 +107,12 @@ def elevation_rgb(values, thresholds: np.ndarray, colors: np.ndarray,
 
 
 def hillshade(
-    heightmap: List[List[float]],
+    heightmap: np.ndarray,
     azimuth: float = 315.0,
     altitude: float = 45.0,
     intensity: float = 1.0,
-    cell_size: float | Tuple[float, float] = 1.0,
-) -> Optional[List[List[float]]]:
+    cell_size: float | tuple[float, float] = 1.0,
+) -> np.ndarray | None:
     """计算山体阴影亮度图（0~1），用于叠加在地形底色上。
 
     算法：计算每个网格点的梯度 → 法向量 → 与光源方向点积。
@@ -97,7 +127,7 @@ def hillshade(
     if arr.size == 0 or arr.ndim != 2:
         return None
     if arr.shape[0] < 2 or arr.shape[1] < 2:
-        return np.ones(arr.shape, dtype=np.float64).tolist()
+        return np.ones(arr.shape, dtype=np.float64)
 
     if isinstance(cell_size, (tuple, list)):
         if len(cell_size) != 2:
@@ -130,7 +160,7 @@ def hillshade(
     # intensity 控制对比度：0=无晕渲，1=标准
     intensity = float(np.clip(intensity, 0.0, 1.0))
     shade = 1.0 - intensity * (1.0 - shade)
-    return shade.tolist()
+    return shade
 
 
 def _gaussian_heightmap(heightmap, sigma: float):
@@ -142,7 +172,7 @@ def _gaussian_heightmap(heightmap, sigma: float):
 
     arr = np.asarray(heightmap, dtype=np.float32)
     if sigma <= 0.5:
-        return arr.copy()
+        return arr
     radius = max(1, int(round(2.5 * sigma)))
     x = np.arange(-radius, radius + 1, dtype=np.float64)
     kernel = np.exp(-(x * x) / (2.0 * sigma * sigma))
@@ -160,7 +190,7 @@ def _gaussian_heightmap(heightmap, sigma: float):
 
 
 def multiscale_hillshade(
-    heightmap: List[List[float]],
+    heightmap: np.ndarray,
     *,
     cell_size: float = 1.0,
     azimuth: float = 315.0,
@@ -170,7 +200,7 @@ def multiscale_hillshade(
     small_scale_meters: float = 0.0,
     large_scale_weight: float = 0.35,
     small_scale_weight: float = 0.65,
-) -> Optional[List[List[float]]]:
+) -> np.ndarray | None:
     """组合大尺度山脉阴影与小尺度沟谷阴影。
 
     两个尺度都在原始高度网格上计算，之后才由图层插值到输出画布，因而
@@ -209,4 +239,4 @@ def multiscale_hillshade(
     ) / total
     final_intensity = float(np.clip(intensity, 0.0, 1.0))
     shade = 1.0 - final_intensity * (1.0 - np.clip(shade, 0.0, 1.0))
-    return shade.tolist()
+    return shade

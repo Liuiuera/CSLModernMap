@@ -85,6 +85,7 @@ def round_river_centerlines(centerline, *, radius, width, tolerance, accept,
     minimum = width/2 if minimum_radius is None else minimum_radius
     chains = list(shapely.get_parts(shapely.line_merge(centerline)))
     controls = [_chain_points(line, fixed) for line in chains]
+    result = centerline
     arcs, operations = {}, []
 
     def build(candidate_arcs):
@@ -106,6 +107,7 @@ def round_river_centerlines(centerline, *, radius, width, tolerance, accept,
             operations.extend({"chain": chain, "requested_radius_pixels": radius, **item} for item in skipped)
             for vertex, plan in plans.items():
                 reason = None
+                previous_reason = "neighboring_short_edges"
                 for attempt in range(7):
                     used = plan["radius"]*.75**attempt
                     if used <= minimum+tolerance:
@@ -117,11 +119,11 @@ def round_river_centerlines(centerline, *, radius, width, tolerance, accept,
                     reason = ("rounded_centerline_self_intersection" if any(not line.is_simple for line in lines)
                               else accept(candidate))
                     if reason is None:
-                        arcs = candidate_arcs
+                        result, arcs = candidate, candidate_arcs
                         if used < radius:
                             operations.append({"chain": chain, "vertex": vertex,
                                 "requested_radius_pixels": radius, "used_radius_pixels": used,
-                                "reason": previous_reason if attempt else "neighboring_short_edges"})
+                                "reason": previous_reason})
                         break
                     previous_reason = reason
                 else:
@@ -129,5 +131,4 @@ def round_river_centerlines(centerline, *, radius, width, tolerance, accept,
                 if reason is not None or used <= minimum+tolerance:
                     operations.append({"chain": chain, "vertex": vertex, "requested_radius_pixels": radius,
                         "used_radius_pixels": 0.0, "reason": reason or small_radius_reason})
-    result = build(arcs)[0] if arcs else centerline
     return result, operations

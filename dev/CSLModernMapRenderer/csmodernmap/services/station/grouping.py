@@ -53,11 +53,6 @@ def _can_merge(a: Stop, b: Stop, params: StationMergeParams) -> bool:
     return False
 
 
-def _blocked(a: str, b: str, params: StationMergeParams) -> bool:
-    pair = tuple(sorted((a, b)))
-    return pair in {tuple(sorted(item)) for item in params.blocked_pairs}
-
-
 def _station_id(keys: Iterable[str]) -> str:
     token = "|".join(sorted(set(keys)))
     return "ST-" + hashlib.sha1(token.encode("utf-8")).hexdigest()[:12]
@@ -65,7 +60,7 @@ def _station_id(keys: Iterable[str]) -> str:
 
 def _station_from_indices(values: list[Stop], indices: Iterable[int],
                           group_of: Mapping[int, LineGroup] | None,
-                          params: StationMergeParams) -> Station:
+                          merge_params: dict) -> Station:
     """构建单个站点，同时保持成员和服务线路顺序稳定。"""
     member_stops = [values[index] for index in indices]
     keys = sorted(item.stop_key for item in member_stops)
@@ -98,14 +93,7 @@ def _station_from_indices(values: list[Stop], indices: Iterable[int],
         serving_line_ids=line_ids,
         serving_group_ids=group_ids,
         derived_from=keys,
-        merge_params={
-            "merge_enabled": params.merge_enabled,
-            "merge_range": params.merge_range,
-            "merge_bus_tram": params.merge_bus_tram,
-            "merge_train_metro": params.merge_train_metro,
-            "blocked_pairs": tuple(sorted(params.blocked_pairs)),
-            "forced_merges": tuple(sorted(params.forced_merges)),
-        },
+        merge_params=merge_params.copy(),
     )
 
 
@@ -141,19 +129,19 @@ def _group_stations_with_constraints(
     components: dict[int, list[int]] = {}
     for index in range(len(values)):
         components.setdefault(find(index), []).append(index)
-    # 路径压缩会改变根节点，首次合并后规范化字典并记录强制规则来源。
-    normalized: dict[int, list[int]] = {}
-    for indices in components.values():
-        root = find(indices[0])
-        normalized.setdefault(root, []).extend(indices)
-    components = {root: sorted(indices) for root, indices in normalized.items()}
     component_of = {
         index: root for root, indices in components.items() for index in indices
     }
 
-    blocked = {
-        tuple(sorted((str(left), str(right))))
-        for left, right in params.blocked_pairs
+    blocked = set(params.blocked_pairs)
+    # 每站保留独立的元数据字典，整批只排序一次不可变的约束元组。
+    merge_params = {
+        "merge_enabled": params.merge_enabled,
+        "merge_range": params.merge_range,
+        "merge_bus_tram": params.merge_bus_tram,
+        "merge_train_metro": params.merge_train_metro,
+        "blocked_pairs": tuple(sorted(params.blocked_pairs)),
+        "forced_merges": tuple(sorted(params.forced_merges)),
     }
 
     max_range = max([
@@ -200,16 +188,16 @@ def _group_stations_with_constraints(
                         if not allow_other or not _can_merge(current, other, params):
                             continue
                         candidate = components[other_root]
-                        if has_blocked_pair(members, candidate):
+                        if blocked and has_blocked_pair(members, candidate):
                             continue
                         distance_sq = ((other.position.x - current.position.x) ** 2
                                        + (other.position.z - current.position.z) ** 2)
                         if distance_sq > min(range_current, range_other) ** 2:
                             continue
                         used.add(other_root)
-                        members.extend(index for index in candidate if index not in members)
+                        members.extend(candidate)
                         stack.extend(candidate)
-        result.append(_station_from_indices(values, members, group_of, params))
+        result.append(_station_from_indices(values, members, group_of, merge_params))
     return tuple(sorted(result, key=lambda item: str(item.id)))
 
 
@@ -217,7 +205,7 @@ def group_stations(stops: Iterable[Stop], group_of: Mapping[int, LineGroup] | No
                    params: StationMergeParams | None = None) -> tuple[Station, ...]:
     """通过确定性的空间哈希扩展合并标准化站点。"""
     params = params or StationMergeParams()
-    values = sorted(tuple(stops), key=lambda item: item.stop_key)
+    values = sorted(stops, key=lambda item: item.stop_key)
     if not values:
         return ()
     if params.forced_merges or params.blocked_pairs:
@@ -227,6 +215,12 @@ def group_stations(stops: Iterable[Stop], group_of: Mapping[int, LineGroup] | No
     for index, stop in enumerate(values):
         grid.setdefault((math.floor(stop.position.x / max_range),
                          math.floor(stop.position.z / max_range)), []).append(index)
+    merge_params = {
+        "merge_enabled": params.merge_enabled,
+        "merge_range": params.merge_range,
+        "merge_bus_tram": params.merge_bus_tram,
+        "merge_train_metro": params.merge_train_metro,
+    }
     used = [False] * len(values)
     result: list[Station] = []
     for seed_index, seed in enumerate(values):
@@ -252,52 +246,13 @@ def group_stations(stops: Iterable[Stop], group_of: Mapping[int, LineGroup] | No
                         allow_other, range_other = station_merge_policy(params, other.kind)
                         if not allow_other or not _can_merge(current, other, params):
                             continue
-                        if _blocked(current.stop_key, other.stop_key, params):
-                            continue
                         distance_sq = ((other.position.x - current.position.x) ** 2
                                        + (other.position.z - current.position.z) ** 2)
                         if distance_sq <= min(range_current, range_other) ** 2:
                             used[other_index] = True
                             members.append(other_index)
                             stack.append(other_index)
-        member_stops = [values[index] for index in members]
-        keys = sorted(item.stop_key for item in member_stops)
-        position = Vec3(
-            sum(item.position.x for item in member_stops) / len(member_stops),
-            sum(item.position.y for item in member_stops) / len(member_stops),
-            sum(item.position.z for item in member_stops) / len(member_stops),
-        )
-        line_ids: list[int] = []
-        for stop in member_stops:
-            for line_id in stop.serving_line_ids:
-                if line_id not in line_ids:
-                    line_ids.append(line_id)
-        group_ids: list[int] = []
-        for line_id in line_ids:
-            group = (group_of or {}).get(line_id)
-            if group is not None and group.id not in group_ids:
-                group_ids.append(group.id)
-        if not group_of:
-            for stop in member_stops:
-                for group_id in stop.serving_group_ids:
-                    if group_id not in group_ids:
-                        group_ids.append(group_id)
-        result.append(Station(
-            id=_station_id(keys),
-            member_stop_ids=[item.id for item in member_stops],
-            member_stop_keys=keys,
-            position=position,
-            name=next((item.name for item in member_stops if item.name.text), member_stops[0].name),
-            serving_line_ids=line_ids,
-            serving_group_ids=group_ids,
-            derived_from=keys,
-            merge_params={
-                "merge_enabled": params.merge_enabled,
-                "merge_range": params.merge_range,
-                "merge_bus_tram": params.merge_bus_tram,
-                "merge_train_metro": params.merge_train_metro,
-            },
-        ))
+        result.append(_station_from_indices(values, members, group_of, merge_params))
     return tuple(sorted(result, key=lambda item: str(item.id)))
 
 

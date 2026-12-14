@@ -71,6 +71,10 @@ class InterchangeRequest:
             "margin": self.margin, "min_dirs": self.min_dirs,
         }
 
+    def select(self, mapdata: MapData) -> list[dict]:
+        return detect_interchanges(mapdata, eps=self.eps, min_pts=self.min_pts,
+                                   margin=self.margin, min_dirs=self.min_dirs)[:self.top_count]
+
 
 # ---- 识别 ----
 
@@ -263,6 +267,13 @@ def detect_interchanges(
 
 # ---- 拼图 ----
 
+def mosaic_layout(count: int, tile_size: tuple[int, int], cols=None, gap=6):
+    cols = cols or math.ceil(math.sqrt(count))
+    rows = math.ceil(count / cols)
+    tw, th = tile_size
+    return cols, (cols * tw + (cols + 1) * gap, rows * th + (rows + 1) * gap)
+
+
 def compose_mosaic(
     tiles: List[object],
     cols: Optional[int] = None,
@@ -272,12 +283,9 @@ def compose_mosaic(
     """将等尺寸图块网格拼成一张大图。"""
     if not tiles:
         raise ValueError(tr("gui.error.no_mosaic_tiles"))
-    n = len(tiles)
-    cols = cols or math.ceil(math.sqrt(n))
-    rows = math.ceil(n / cols)
+    cols, size = mosaic_layout(len(tiles), tiles[0].size, cols, gap)
     tw, th = tiles[0].size
-    out = Image.new("RGB", (cols * tw + (cols + 1) * gap,
-                            rows * th + (rows + 1) * gap), bg)
+    out = Image.new("RGB", size, bg)
     for i, tile in enumerate(tiles):
         r, c = divmod(i, cols)
         out.paste(tile, (gap + c * (tw + gap), gap + r * (th + gap)))
@@ -301,9 +309,12 @@ def render_interchange_mosaic(
     render_region(region, size) 返回该区域的 PIL Image（size×size）。
     返回 (mosaic, interchanges)。
     """
-    interchanges = detect_interchanges(
-        mapdata, eps=eps, min_pts=min_pts, margin=margin, min_dirs=min_dirs
-    )[:max_count]
+    layout = InterchangeRequest(top_count=max_count, tile_size=tile_size, cols=cols,
+                                eps=eps, min_pts=min_pts, margin=margin, min_dirs=min_dirs)
+    return render_interchange_tiles(layout.select(mapdata), render_region, layout, progress)
+
+
+def render_interchange_tiles(interchanges, render_region, layout: InterchangeRequest, progress=None):
     if not interchanges:
         return None, []
     tiles = []
@@ -312,10 +323,10 @@ def render_interchange_mosaic(
         if progress:
             progress(i / total, tr("gui.progress.interchange",
                                    i=i + 1, n=total))
-        tiles.append(render_region(ic["region"], tile_size))
+        tiles.append(render_region(ic["region"], layout.tile_size))
     if progress:
         progress(0.99, tr("gui.progress.mosaic"))
-    mosaic = compose_mosaic(tiles, cols=cols)
+    mosaic = compose_mosaic(tiles, cols=layout.cols)
     return mosaic, interchanges
 
 
@@ -326,7 +337,7 @@ def render_interchange_request(
     *,
     progress: Optional[Callable[[float, str], None]] = None,
 ):
-    """在保持命令行渲染接口不变的同时适配界面工作进程。"""
+    """按界面传入的请求渲染立交拼图。"""
     if not isinstance(request, InterchangeRequest):
         # 界面负责公开请求协议，此处接受字典形式以避免领域适配层依赖 Qt。
         if request is not None and not isinstance(request, Mapping):

@@ -237,20 +237,6 @@
                 "wuhanRTLineBadge": {
                     "displayName": "우한 도시철도 노선 표식"
                 },
-                "image": {
-                    "displayName": "이미지",
-                    "label": "라벨",
-                    "scale": "크기 조절",
-                    "rotate": "회전",
-                    "opacity": "불투명도",
-                    "preview": "미리보기"
-                },
-                "master": {
-                    "displayName": "마스터 노드",
-                    "type": "마스터 노드 유형",
-                    "undefined": "정의되지 않음",
-                    "attrBindingError": "마스터 속성 바인딩 오류"
-                },
                 "facilities": {
                     "displayName": "시설",
                     "type": "유형",
@@ -792,15 +778,6 @@
                 }
             },
             "edges": {},
-            "image": {
-                "importTitle": "이미지 패널",
-                "exportTitle": "프로젝트에 이미지 첨부",
-                "local": "로컬 이미지",
-                "server": "서버 이미지",
-                "add": "이미지 업로드",
-                "error": "이미지 업로드에 실패했습니다!",
-                "loading": "이미지를 불러오는 중..."
-            },
             "footer": {
                 "duplicate": "복사"
             }
@@ -905,7 +882,6 @@
             "pro": "이것은 PRO 기능이며, 구독이 필요한 계정입니다.",
             "proWithTrial": "이것은 PRO 기능이며, 제한된 무료 체험이 가능합니다.",
             "proLimitExceed": {
-                "master": "마스터 노드가 무료 사용 한도를 초과했습니다.",
                 "parallel": "평행선이 무료 사용 한도를 초과했습니다.",
                 "solution": "경고를 해제하려면 이 항목들을 제거하거나 구독을 통해 더 많은 기능을 잠금 해제하세요!"
             },
@@ -915,7 +891,6 @@
                     "stations": "역 개수:",
                     "miscNodes": "기타 노드 개수:",
                     "lines": "노선 개수:",
-                    "masters": "마스터 노드 개수:",
                     "parallel": "평행선이 개수:"
                 },
                 "subscription": {
@@ -1019,20 +994,6 @@
                     "content": "최신 값으로 모든 색상을 업데이트합니다.",
                     "success": "모든 색상을 성공적으로 업데이트했습니다.",
                     "error": "모든 색상을 업데이트하는 동안 오류가 발생했습니다: {{e}}."
-                },
-                "masterManager": {
-                    "title": "모든 마스터 노드를 관리",
-                    "id": "ID",
-                    "label": "레이블",
-                    "type": "유형",
-                    "types": {
-                        "MiscNode": "기타 노드",
-                        "Station": "스테이션"
-                    },
-                    "importTitle": "마스터 매개변수 업로드",
-                    "importFrom": "가져온 스타일 사용",
-                    "importOther": "새 스타일 가져오기",
-                    "importParam": "구성 정보 붙여넣기"
                 }
             },
             "telemetry": {

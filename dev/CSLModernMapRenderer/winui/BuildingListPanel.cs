@@ -232,7 +232,7 @@ internal sealed class BuildingListPanel : Grid
         var query = Normalize(_search.Text.Trim());
         var category = Category;
         var matches = _items.Where(item => (category.Length == 0 || item.Category == category)
-            && Normalize(item.Name).Contains(query, StringComparison.Ordinal));
+            && (query.Length == 0 || Normalize(item.Name).Contains(query, StringComparison.Ordinal)));
         var ordered = ((_sort.SelectedItem as ComboBoxItem)?.Tag as string) switch
         {
             "NameDesc" => matches.OrderByDescending(item => item.Name, StringComparer.CurrentCultureIgnoreCase).ThenBy(item => item.Id),
@@ -240,7 +240,7 @@ internal sealed class BuildingListPanel : Grid
             "CategoryDesc" => matches.OrderByDescending(item => item.CategoryName, StringComparer.CurrentCulture).ThenBy(item => item.Name, StringComparer.CurrentCultureIgnoreCase).ThenBy(item => item.Id),
             "IdAsc" => matches.OrderBy(item => item.Id),
             "IdDesc" => matches.OrderByDescending(item => item.Id),
-            _ => matches.OrderBy(item => item.Name, StringComparer.CurrentCultureIgnoreCase).ThenBy(item => item.Id),
+            _ => matches,
         };
         var filtered = ordered.ToList();
         _updating = true;
@@ -259,7 +259,8 @@ internal sealed class BuildingListPanel : Grid
 
     private void UpdateSelection()
     {
-        var visible = ((IEnumerable<BuildingListItem>)_list.ItemsSource).FirstOrDefault(item => item.Id == _selected);
+        var visible = _selected is int id
+            ? ((IEnumerable<BuildingListItem>)_list.ItemsSource).FirstOrDefault(item => item.Id == id) : null;
         _updating = true;
         try { _list.SelectedItem = visible; if (visible is not null) _list.ScrollIntoView(visible); }
         finally { _updating = false; }

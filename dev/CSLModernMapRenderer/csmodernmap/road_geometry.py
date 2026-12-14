@@ -1,6 +1,6 @@
 """统一处理道路拓扑、路口网格和局部高低顺序。
 
-本模块不依赖具体渲染器，依据导出的三维道路中心线生成世界坐标图元，再由栅格和 SVG 后端分别投影与着色。"""
+本模块不依赖具体渲染器，依据导出的三维道路中心线生成世界坐标图元，供预览和出图共用。"""
 from __future__ import annotations
 
 from .performance import measured, perf_span, current_recorder
@@ -15,11 +15,10 @@ from .cmm.model import (
     NetworkSegment,
     Polygon,
     RoadLevel as CmmRoadLevel,
+    Vec3,
 )
-from .data import MapData, Point, Segment, SegmentType
 from .road_hierarchy import (
     RoadLevel,
-    classify_segment,
     is_quay_network,
     road_level_rank,
     segment_physical_width,
@@ -44,6 +43,7 @@ def scale_footprint_width(points, centerline, factor):
     for x, z in points:
         best_error = math.inf
         best_index = -1
+        qx, qz = x, z
         for index, (ax, az, dx, dz) in enumerate(edges):
             t = ((x-ax)*dx + (z-az)*dz) / (dx*dx + dz*dz)
             clipped = max(0.0, min(1.0, t))
@@ -74,10 +74,9 @@ _CMM_LEVEL_MAP = {
 
 @dataclass(frozen=True)
 class RoadRecord:
-    segment: Segment
-    segment_type: SegmentType
+    segment: NetworkSegment
     mode: str
-    points: tuple[Point, ...]
+    points: tuple[Vec3, ...]
     bbox: tuple[float, float, float, float]
     mean_y: float
     length: float
@@ -90,24 +89,19 @@ class RoadRecord:
 
     @property
     def width(self) -> float:
-        return segment_physical_width(self.segment, self.segment_type)
+        return segment_physical_width(self.segment, None)
 
     @property
     def footprint(self) -> Polygon | None:
-        if isinstance(self.segment, NetworkSegment):
-            return self.segment.footprint
-        return None
+        return self.segment.footprint
 
     @property
     def start_node_id(self) -> int:
-        """端点节点 ID（兼容 legacy Segment 与 CMM NetworkSegment）。"""
-        value = getattr(self.segment, "start_node_id", None)
-        return value if value is not None else self.segment.start_id
+        return self.segment.start_id
 
     @property
     def end_node_id(self) -> int:
-        value = getattr(self.segment, "end_node_id", None)
-        return value if value is not None else self.segment.end_id
+        return self.segment.end_id
 
 
 @dataclass(frozen=True)
@@ -189,50 +183,35 @@ class JunctionMesh:
 class _Edge:
     road_id: int
     edge_index: int
-    a: Point
-    b: Point
+    a: Vec3
+    b: Vec3
     start_distance: float
     length: float
     bbox: tuple[float, float, float, float]
 
 
-def segment_mode(mapdata: MapData, seg: Segment) -> str:
-    """按导出节点状态区分隧道、高架和地面；og 表示接地，局部上下关系仍由高度决定。"""
-    n0 = mapdata.node(seg.start_node_id)
-    n1 = mapdata.node(seg.end_node_id)
-    underground = bool((n0 and n0.ug) or (n1 and n1.ug))
-    on_ground = bool((n0.og if n0 else True) and (n1.og if n1 else True))
-    if underground:
-        return "tunnel"
-    if not on_ground:
-        return "elevated"
-    return "ground"
-
-
-def build_road_scene(source) -> RoadScene:
-    """为一次渲染或导出构建拓扑和局部高度事件，支持标准 MapDocument 与过渡期 MapData 视图。"""
-    if isinstance(source, MapDocument):
-        return _build_scene_from_document(source)
-    return _build_scene_from_mapdata(source)
-
-
 def _cmm_classify(network) -> RoadLevel:
-    if (network.level is CmmRoadLevel.BEAUTIFICATION
-            and is_quay_network(network.name, network.source_raw)):
+    level = network.level
+    if level is None:
+        # 仅为绘图分级，保留归档中未知的道路等级。
+        if network.kind is NetworkKind.ROAD:
+            return classify_segment(network, network.lane_summary)
+        level = CmmRoadLevel.BEAUTIFICATION
+    if level is CmmRoadLevel.BEAUTIFICATION and is_quay_network(network.name, network.source_raw):
         return RoadLevel.QUAY
-    return _CMM_LEVEL_MAP[network.level]
+    return _CMM_LEVEL_MAP[level]
 
 
-def _build_scene_from_document(document: MapDocument) -> RoadScene:
-    """从 CMM 文档直接构建道路场景（不经旧模型往返）。"""
-    nodes_by_id = {node.id: node for node in document.nodes}
+def build_road_scene(source: MapDocument) -> RoadScene:
+    """从标准地图文档构建道路、路口与局部高度事件。"""
+    nodes_by_id = {node.id: node for node in source.nodes}
     roads: list[RoadRecord] = []
     roads_by_id: dict[int, RoadRecord] = {}
     incidence: dict[int, list[int]] = {}
     any_height = False
     edges: list[_Edge] = []
 
-    for network in document.networks:
+    for network in source.networks:
         if network.kind not in (NetworkKind.ROAD, NetworkKind.BEAUTIFICATION):
             continue
         pts = tuple(network.geometry.points)
@@ -260,7 +239,6 @@ def _build_scene_from_document(document: MapDocument) -> RoadScene:
         any_height = any_height or height_valid
         record = RoadRecord(
             segment=network,
-            segment_type=None,
             mode=network.mode.value.lower(),
             points=pts,
             bbox=(min(xs), min(zs), max(xs), max(zs)),
@@ -291,7 +269,8 @@ def _build_scene_from_document(document: MapDocument) -> RoadScene:
 
     roads.sort(key=lambda r: r.id)
     height_reliable = any_height
-    crossings = _find_crossings(edges, roads_by_id, height_reliable)
+    crossings = (_find_crossings(edges, roads_by_id, height_reliable)
+                 if height_reliable or current_recorder() is not None else [])
 
     junctions: list[Junction] = []
     for node_id, ids in incidence.items():
@@ -333,124 +312,6 @@ def _build_scene_from_document(document: MapDocument) -> RoadScene:
         crossings=crossings,
         height_reliable=height_reliable,
     )
-
-
-def _build_scene_from_mapdata(mapdata: MapData) -> RoadScene:
-    """供尚未迁移到 MapDocument 的 SVG 和城市卡片使用的旧版路径。"""
-    roads: list[RoadRecord] = []
-    roads_by_id: dict[int, RoadRecord] = {}
-    incidence: dict[int, list[int]] = {}
-    any_height = False
-    edges: list[_Edge] = []
-
-    for seg in mapdata.segments:
-        st = mapdata.segment_types.get(seg.name) or mapdata.segment_types.get(seg.icls)
-        if st is None or not (st.road or st.highway or st.beautification):
-            continue
-        pts = tuple(seg.points)
-        if len(pts) < 2:
-            continue
-        xs = [p.x for p in pts]
-        zs = [p.z for p in pts]
-        lengths = [math.hypot(b.x - a.x, b.z - a.z) for a, b in zip(pts, pts[1:])]
-        total = sum(lengths)
-        if total <= _EPS:
-            continue
-        weighted_y = sum(
-            ((a.y + b.y) * 0.5) * length
-            for a, b, length in zip(pts, pts[1:], lengths)
-        ) / total
-        height_valid = any(abs(p.y) > 1e-4 for p in pts)
-        any_height = any_height or height_valid
-        record = RoadRecord(
-            segment=seg,
-            segment_type=st,
-            mode=segment_mode(mapdata, seg),
-            points=pts,
-            bbox=(min(xs), min(zs), max(xs), max(zs)),
-            mean_y=weighted_y,
-            length=total,
-            height_valid=height_valid,
-            level=classify_segment(seg, st),
-        )
-        roads.append(record)
-        roads_by_id[seg.id] = record
-        incidence.setdefault(seg.start_node_id, []).append(seg.id)
-        incidence.setdefault(seg.end_node_id, []).append(seg.id)
-        distance = 0.0
-        for idx, (a, b, length) in enumerate(zip(pts, pts[1:], lengths)):
-            if length <= _EPS:
-                continue
-            edges.append(_Edge(
-                road_id=seg.id,
-                edge_index=idx,
-                a=a,
-                b=b,
-                start_distance=distance,
-                length=length,
-                bbox=(min(a.x, b.x), min(a.z, b.z), max(a.x, b.x), max(a.z, b.z)),
-            ))
-            distance += length
-
-    roads.sort(key=lambda r: r.id)
-    height_reliable = any_height
-    crossings = _find_crossings(edges, roads_by_id, height_reliable)
-
-    junctions: list[Junction] = []
-    for node_id, ids in incidence.items():
-        unique_ids = tuple(sorted(set(ids)))
-        if len(unique_ids) < 2:
-            continue
-        node = mapdata.node(node_id)
-        if node is None:
-            continue
-        widths = [roads_by_id[i].width for i in unique_ids if i in roads_by_id]
-        if len(widths) < 2:
-            continue
-        max_width = max(widths)
-        transition = _clamp(1.5 * max_width, 12.0, 30.0)
-        # 高架和坡道的节点位置可能偏离末端曲线点；路口是共享路面，应取入射端最高表面避免外沿穿过路口。
-        endpoint_heights = []
-        for segment_id in unique_ids:
-            record = roads_by_id.get(segment_id)
-            if record is None:
-                continue
-            if record.segment.start_node_id == node_id:
-                endpoint_heights.append(record.points[0].y)
-            elif record.segment.end_node_id == node_id:
-                endpoint_heights.append(record.points[-1].y)
-        mean_y = max(endpoint_heights) if endpoint_heights else node.pos.y
-        junctions.append(Junction(
-            node_id=node_id,
-            segment_ids=unique_ids,
-            x=node.pos.x,
-            z=node.pos.z,
-            mean_y=mean_y,
-            bbox=(node.pos.x - transition, node.pos.z - transition,
-                  node.pos.x + transition, node.pos.z + transition),
-        ))
-    junctions.sort(key=lambda j: (j.mean_y, j.node_id))
-    return RoadScene(
-        roads=roads,
-        roads_by_id=roads_by_id,
-        junctions=junctions,
-        crossings=crossings,
-        height_reliable=height_reliable,
-    )
-
-
-def get_road_scene(mapdata: MapData, cache=None) -> RoadScene:
-    """从调用方显式缓存中构建或获取道路场景；直接调用方得到全新且无副作用的结果。"""
-    key = (len(mapdata.segments), len(mapdata.nodes),
-           id(mapdata.segments), id(mapdata.segment_types))
-    if cache is None:
-        return build_road_scene(mapdata)
-    cache_key = ("road_scene", key)
-    scene = cache.get(cache_key)
-    if scene is None:
-        scene = build_road_scene(mapdata)
-        cache[cache_key] = scene
-    return scene
 
 
 def road_sort_key(record: RoadRecord, height_reliable: bool = True):
@@ -533,7 +394,7 @@ def clip_road_span(
     span: float,
     *,
     endpoint_extension: float = 0.0,
-) -> tuple[Point, ...]:
+) -> tuple[Vec3, ...]:
     points = clip_polyline_span(record.points, center_distance, span)
     if len(points) < 2 or endpoint_extension <= _EPS:
         return points
@@ -588,6 +449,7 @@ def _crossing_grid_size(edges):
 
 @measured("roads.find_crossings")
 def _find_crossings(edges, roads_by_id, height_reliable):
+    recorder = current_recorder()
     grid: dict[tuple[int, int], list[int]] = {}
     with perf_span(None, "roads.crossings.index"):
         grid_size = _crossing_grid_size(edges)
@@ -634,11 +496,13 @@ def _find_crossings(edges, roads_by_id, height_reliable):
                     seen_crossings.add(dedupe)
                     ay = a.a.y + (a.b.y - a.a.y) * t
                     by = b.a.y + (b.b.y - b.a.y) * u
-                    ra, rb = roads_by_id[a.road_id], roads_by_id[b.road_id]
+                    if recorder is None and abs(ay - by) <= HEIGHT_EPSILON:
+                        continue
                     # 地面道路可有零高度；只要场景证明三维高度存在，零仍是有效高程。
                     if height_reliable and abs(ay - by) > HEIGHT_EPSILON:
                         upper_a = ay > by
                     else:
+                        ra, rb = roads_by_id[a.road_id], roads_by_id[b.road_id]
                         upper_a = road_sort_key(ra, False) > road_sort_key(rb, False)
                     upper, lower = (a, b) if upper_a else (b, a)
                     ur, lr = roads_by_id[upper.road_id], roads_by_id[lower.road_id]
@@ -662,8 +526,8 @@ def _find_crossings(edges, roads_by_id, height_reliable):
                         x=x, z=z, lower_y=ly, upper_y=uy,
                         lower_distance=ld, upper_distance=ud, span=span,
                     ))
-    events.sort(key=lambda e: (e.upper_y, e.upper_segment_id, e.x, e.z))
-    if (recorder := current_recorder()) is not None:
+    if recorder is not None:
+        events.sort(key=lambda e: (e.upper_y, e.upper_segment_id, e.x, e.z))
         recorder.set_counter("roads.edges", len(edges))
         recorder.set_counter("roads.crossings.grid_meters", grid_size)
         recorder.set_counter("roads.crossings.index_entries", sum(map(len, grid.values())))
