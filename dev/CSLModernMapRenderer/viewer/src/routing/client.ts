@@ -1,16 +1,10 @@
-import {JourneyTiming} from './journey-timing';
-import {legacyTiming} from './line-timing';
 import RoutingWorker from './worker?worker&inline';
 import {RoutingError} from './types';
 import type {DrivingCandidate, DrivingPreferences, Identity, NavigationPackage, RoutingProfile, Snap, SnapTarget, TransitCandidate, XYZ} from './types';
 
-const drivingOptions = (preferences: DrivingPreferences | boolean): DrivingPreferences =>
-  typeof preferences === 'boolean' ? {avoidHighways: preferences} : preferences;
-
 type Pending = {type: string; resolve(value: unknown): void; reject(reason: Error): void; timer: number};
 
 export class RoutingClient {
-  private journeyTiming?: JourneyTiming;
   private worker: Worker | null = null;
   private readonly pending = new Map<number, Pending>();
   private requestId = 0;
@@ -58,14 +52,14 @@ export class RoutingClient {
     }
   }
 
-  async snap(position: XYZ, profile: RoutingProfile = 'car-shortest', target?: SnapTarget, preferences: DrivingPreferences | boolean = {}): Promise<Snap[]> {
+  async snap(position: XYZ, profile: RoutingProfile = 'car-shortest', target?: SnapTarget, preferences: DrivingPreferences = {}): Promise<Snap[]> {
     await this.initialize();
-    return await this.send('snapQuery', {...drivingOptions(preferences), position, profile, target}) as Snap[];
+    return await this.send('snapQuery', {...preferences, position, profile, target}) as Snap[];
   }
 
-  async drivingCandidates(origin: Snap, destination: Snap, preferences: DrivingPreferences | boolean = {}): Promise<DrivingCandidate[]> {
+  async drivingCandidates(origin: Snap, destination: Snap, preferences: DrivingPreferences = {}): Promise<DrivingCandidate[]> {
     await this.initialize();
-    return await this.send('drivingCandidatesQuery', {...drivingOptions(preferences), origin, destination}, 20000) as DrivingCandidate[];
+    return await this.send('drivingCandidatesQuery', {...preferences, origin, destination}, 20000) as DrivingCandidate[];
   }
 
   cancel(): void {
@@ -75,14 +69,6 @@ export class RoutingClient {
   async candidates(origin: Snap, destination: Snap, excludedModes: readonly string[] = []): Promise<TransitCandidate[]> {
     await this.initialize();
     return await this.send('transitCandidatesQuery', {origin, destination, excludedModes}, 20000) as TransitCandidate[];
-  }
-
-  timedCandidate(candidate: TransitCandidate, origin: Snap, destination: Snap): TransitCandidate {
-    const transit = this.data.transit!;
-    if (transit.costModel?.id === 'transit-roads-v3') return candidate;
-    this.journeyTiming ??= new JourneyTiming(transit, legacyTiming);
-    const estimated = this.journeyTiming.estimate(candidate, origin, destination);
-    return estimated.durationModel ? estimated : candidate;
   }
 
   stop(error = new RoutingError('CANCELLED')): void {

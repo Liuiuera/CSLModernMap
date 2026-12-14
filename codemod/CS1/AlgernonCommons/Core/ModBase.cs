@@ -46,6 +46,8 @@ namespace AlgernonCommons
         /// </summary>
         public virtual WhatsNewMessage[] WhatsNewMessages => null;
 
+        internal virtual void ShowUpdateNotice() => WhatsNew.ShowWhatsNew();
+
         /// <summary>
         /// Called by the game when the mod is enabled.
         /// </summary>

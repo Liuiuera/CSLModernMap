@@ -127,19 +127,6 @@ def load_metro_style(styles_dir: str) -> Style:
     return load_style(str(Path(styles_dir) / METRO_STYLE_FILE))
 
 
-def load_styles_dir(styles_dir: str) -> Dict[str, Style]:
-    """加载目录下所有 *.yaml 主题，返回 {主题名: Style}。
-
-    地铁图专用配置（metro_map.yaml）不是地图主题，不在此返回。
-    """
-    styles: Dict[str, Style] = {}
-    for path in sorted(Path(styles_dir).glob("*.yaml")):
-        if path.name == METRO_STYLE_FILE:
-            continue
-        styles[path.stem] = load_style(str(path))
-    return styles
-
-
 def _deep_merge(base: Dict, override: Dict) -> None:
     for key, value in override.items():
         if (

@@ -13,7 +13,7 @@ import { linePaths, lineStyles } from '../components/svgs/lines/lines';
 import { FacilitiesType } from '../components/svgs/nodes/facilities';
 import miscNodes from '../components/svgs/nodes/misc-nodes';
 import stations from '../components/svgs/stations/stations';
-import { MiscNodeType } from '../constants/nodes';
+import { isUnsupportedNodeType, MiscNodeType } from '../constants/nodes';
 import i18n from '../i18n/config';
 import '../index.css';
 import store, { useRootDispatch, useRootSelector } from '../redux';
@@ -188,7 +188,7 @@ const validate = (save: RMPSave) => {
     if (!Number.isInteger(save.version) || save.version < 1 || save.version > 77) throw new Error('Unsupported RMP save version');
     if (!Array.isArray(save.graph?.nodes) || !Array.isArray(save.graph?.edges)) throw new Error('Invalid RMP graph');
     if (save.images?.length) throw new Error('Images are not supported in the embedded editor');
-    for (const node of save.graph.nodes) if ([MiscNodeType.Image, MiscNodeType.Master].includes(node.attributes!.type as MiscNodeType)) throw new Error('Images and Master nodes are not supported in the embedded editor');
+    for (const node of save.graph.nodes) if (isUnsupportedNodeType(node.attributes!.type)) throw new Error('Images and Master nodes are not supported in the embedded editor');
 };
 const validateCurrent = (save: RMPSave) => {
     validateMapRotation(save.graph.attributes?.cmmRotation);

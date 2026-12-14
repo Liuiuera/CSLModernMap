@@ -20,7 +20,7 @@ from pathlib import Path
 CJK = re.compile(r"[\u4e00-\u9fff]")
 ENGLISH = re.compile(r"[A-Za-z]{3,}\s+[A-Za-z]{2,}")
 LOG_CALL = re.compile(r"(?:logger|logging|log|_log|print|console)\b", re.I)
-ENGLISH_UI_MODULES = {"guir_backend", "winui_engine", "winui_workflows", "object_inspector",
+ENGLISH_UI_MODULES = {"guir_backend", "winui_engine", "object_inspector",
     "theme_metadata", "theme_contract", "poi_profiles", "output_profiles", "ui_contracts",
     "settings_store", "web_export_v2", "preview_scene", "field_validation", "range_model"}
 COMMON_ACTIONS = {"取消": {"Cancel"}, "关闭": {"Close"}, "保存": {"Save"}, "应用": {"Apply"},

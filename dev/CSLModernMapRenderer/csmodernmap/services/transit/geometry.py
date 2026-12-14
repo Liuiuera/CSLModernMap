@@ -340,11 +340,6 @@ def resolve_route_geometry(mapdata: MapData, transport: Transport,
     return GeometryResult(GeomKind.STOP_DIRECT, points=_direct_points(mapdata, transport))
 
 
-def line_geometry_world(mapdata: MapData, transport: Transport,
-                        kind: TransitKind | str | None = None) -> tuple[WorldPoint, ...]:
-    return resolve_route_geometry(mapdata, transport, kind).points
-
-
 class RouteGeometryService:
     resolve = staticmethod(resolve_route_geometry)
     path_chain = staticmethod(path_chain_segment_ids)

@@ -34,9 +34,10 @@ def test_range_profile_reuses_only_current_document_and_palette(engine, monkeypa
     get = engine.selection.profile
     first = get()
     assert first['previews']['world'] == first['previews']['city']
-    backend.tile_ranges['cs1'] = {'tiles': 0, 'anchor': 'center'}
+    bounds = (-30, -20, 30, 20)
+    job = backend.capture_png_export_job('normal', region=bounds)
+    assert job['region'] == bounds
     second = get()
-    assert backend.tile_range_selection() == {'tiles': 0, 'anchor': 'center'}
     assert first['previews'] == second['previews']
     style['water']['color'] = '#336699'
     changed = get()['previews']
@@ -54,8 +55,11 @@ def test_html_does_not_stage_png_worker_files(engine, monkeypatch):
     engine.backend.layer_visibility['satellite'] = True
     calls = []
     monkeypatch.setattr(render_inputs, '_attach_satellite', lambda backend, job: calls.append(job['style']))
-    _, _, layers = engine.output_settings.capture(ContextMode.NORMAL, 'HTML', {})
-    assert layers['satellite'] and not calls
+    with monkeypatch.context() as web:
+        web.setattr(engine.backend, 'build_png_export_job', lambda *a, **kw: pytest.fail("unexpected PNG job"))
+        for context in (ContextMode.NORMAL, ContextMode.TRANSIT):
+            _, _, layers = engine.output_settings.capture(context, 'HTML', {})
+            assert layers['satellite'] and not calls
     engine.output_settings.capture(ContextMode.NORMAL, 'PNG', {})
     assert len(calls) == 1
 
@@ -78,11 +82,49 @@ def test_export_clip_has_private_geometry_and_manifest(tmp_path):
     reference = clip_scene_payload(full, region)
     cropped = payload_from_preview_bundle(bundle, region=region)
     assert cropped == reference
+    assert set(cropped) == set(full) == {"manifest", "embedded"}
     assert len(cropped['embedded']['sources']['pois.geojson']['features']) == 1
     assert full['embedded']['sources']['pois.geojson'] == points
     cropped['manifest']['sources'].clear()
     assert manifest == original
     assert payload_from_preview_bundle(bundle) == full
+
+
+def test_html_only_embeds_icons_used_in_either_view_after_clipping(tmp_path):
+    desktop = dict(sourceSignatures={"pois": "v1"}, areaSurfaces=True,
+                   phase="full", busCorridors={"missingJunctions": [1]})
+    manifest = dict(desktop, world={"bounds": [-100, -100, 100, 100]},
+                    layers={"poi": False}, roadOrder={"flatGroups": [{"id": 2}]},
+                    poiAtlas={"image": "poi-sprite.png", "index": "poi-sprite.json"},
+                    sources={"pois": "map.geojson?v=3", "transitViewPois": "transit.geojson?v=4"})
+    original = deepcopy(manifest)
+    bundle = PreviewSceneBundle(tmp_path, "city", 1, manifest)
+    index = {key: {"x": x} for x, key in enumerate(("station", "hospital", "legacy", "outside"))}
+    (tmp_path / "poi-sprite.json").write_text(json.dumps(index))
+    Image.new("RGBA", (4, 1)).save(tmp_path / "poi-sprite.png")
+
+    def point(x, **props):
+        return dict(type="Feature", geometry=dict(type="Point", coordinates=[x, 0]), properties=props)
+
+    for name, features in (
+        ("map", [point(0, iconImage="hospital", iconKey="legacy"), point(.0005, iconKey="outside")]),
+        ("transit", [point(0, iconKey="station")]),
+    ):
+        (tmp_path / f"{name}.geojson").write_text(json.dumps(dict(type="FeatureCollection", features=features)))
+
+    cropped = payload_from_preview_bundle(bundle, region=[-20, -20, 20, 20])
+    assert desktop.keys().isdisjoint(cropped["manifest"])
+    assert cropped["manifest"]["roadOrder"] == manifest["roadOrder"]
+    assert cropped["embedded"]["poiAtlasIndex"] == {
+        "poi-sprite.json": {key: index[key] for key in ("station", "hospital")}}
+    assert "poi-sprite.png" in cropped["embedded"]["images"]
+    empty = payload_from_preview_bundle(bundle, region=[30, 30, 50, 50])
+    assert "poiAtlas" not in empty["manifest"]
+    assert not empty["embedded"]["poiAtlasIndex"]
+    assert "poi-sprite.png" not in empty["embedded"]["images"]
+    full = payload_from_preview_bundle(bundle)
+    assert set(full["embedded"]["poiAtlasIndex"]["poi-sprite.json"]) == {"station", "hospital", "outside"}
+    assert manifest == original
 
 
 def test_http_file_and_traffic_responses(tmp_path):

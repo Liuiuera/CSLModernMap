@@ -114,7 +114,7 @@ def draw_text(image, kind, *, fill="#ffffff", stroke="#000000", width=3,
         layer._render_text((128, 128), "HH", 48, fill, width, stroke,
                            angle=angle, stroke_blur=blur)
     else:
-        font = layer._get_font(48, text="HH")
+        font = layer._get_font(48)
         bbox = font.getbbox("HH", stroke_width=width)
         span = bbox[2]-bbox[0]
         layer._render_text_run([(128, 128, angle, 0, span)],
@@ -163,7 +163,7 @@ def test_opaque_labels_keep_original_pillow_raster(kind):
     image = Image.new("RGB", (256, 256), "#809060")
     layer.ctx = context(image)
     layer._aa_k = 1
-    font = layer._get_font(48, text="HH")
+    font = layer._get_font(48)
     bbox = font.getbbox("HH", stroke_width=3)
     tw, th = bbox[2]-bbox[0], bbox[3]-bbox[1]
     pad = 7 if kind == "district" else 0

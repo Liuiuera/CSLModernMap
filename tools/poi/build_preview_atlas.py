@@ -19,9 +19,8 @@ def build(appearance):
     atlas = Image.new("RGBA", (columns * side, ((len(files) + columns - 1) // columns) * side))
     index = {}
     for n, key in enumerate(files):
-        icon = icons.render_icon(key).convert("RGBA")
-        rgb = dominant_icon_rgb(icon)
-        color = dominant_icon_rgb(icons.crop_icon(key)) if icons.get_icon(key).get("normalize_content") else rgb
+        icon = icons.render_icon(key)
+        color = rgb = dominant_icon_rgb(icon)
         if .299 * rgb[0] + .587 * rgb[1] + .114 * rgb[2] > 200:
             rgb = tuple(int(value * .7) for value in rgb)
         icon = ImageOps.contain(icon, (side - 4, side - 4), Image.Resampling.LANCZOS)

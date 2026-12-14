@@ -70,6 +70,29 @@ def test_one_preparation_per_refresh(server, mode, monkeypatch):
         assert backend._preview_build.style["labels"] == expected["baseText"]
 
 
+def test_preview_fonts_follow_road_and_district_labels_only(server, tmp_path, monkeypatch):
+    from csmodernmap import fonts
+
+    for family in ("street", "district", "park"):
+        (tmp_path / family).write_bytes(b"test")
+    monkeypatch.setattr(fonts, "_custom_font_candidates", lambda family, bold: [tmp_path / family])
+    style = server.backend._preview_style()
+    labels = style["labels"]
+    labels["road"]["font"] = "street"
+    labels["district"]["font"] = "district"
+    labels["park"]["font"] = "park"
+    options = server.backend._preview_source_options()
+    preview_scene.prepare_source_signatures(style, options)
+    assert set(options["fontInputs"]) == {"road", "district"}
+    signature = options["sourceSignatures"]["labelFonts"]
+    labels["park"]["font"] = "street"
+    preview_scene.prepare_source_signatures(style, options)
+    assert options["sourceSignatures"]["labelFonts"] == signature
+    labels["road"]["font"] = "park"
+    preview_scene.prepare_source_signatures(style, options)
+    assert options["sourceSignatures"]["labelFonts"] != signature
+
+
 def test_draft_style_does_not_change_transit_defaults_or_share_inputs(server):
     backend = server.backend
     draft = backend.current_style_data()

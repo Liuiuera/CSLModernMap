@@ -1,5 +1,4 @@
 """制图进度、增量快照和 Viewer 呈现回执。"""
-from copy import deepcopy
 from time import perf_counter
 
 
@@ -53,10 +52,8 @@ class Delivery:
                                    "artworkBytes": len(snapshot._encoded)}
         sent = perf_counter()
         self.progress(snapshot.identity, operation_id, "delivering", 100)
-        fields = ("timings", "request", "payload", "delivery", "reusedLayout")
         self.event("artworkReady", {"artwork": payload, "warnings": self.warnings(),
                                     "operationId": operation_id,
-                                    "diagnostics": {k: diagnostics[k] for k in fields if k in diagnostics},
                                     **binding})
         diagnostics["delivery"]["emitMs"] = (perf_counter() - sent) * 1000
 
@@ -75,6 +72,3 @@ class Delivery:
                 "hostDelivery": params.get("hostDelivery"),
             }
         return {"accepted": accepted}
-
-    def diagnostics(self, params):
-        return {"status": self.state.status, "details": deepcopy(self.details)}

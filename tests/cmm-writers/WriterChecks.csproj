@@ -6,6 +6,8 @@
   <ItemGroup>
     <Compile Include="../../codemod/CS1/CmmWriter.cs" Link="CS1/CmmWriter.cs" />
     <Compile Include="../../codemod/CS1/ExportProgress.cs" Link="CS1/ExportProgress.cs" />
+    <Compile Include="../../codemod/CS1/TrafficSnapshotExport.cs" Link="CS1/TrafficSnapshotExport.cs" />
+    <Compile Include="../../codemod/CS1/JsonHelper.cs" Link="CS1/JsonHelper.cs" />
     <Compile Include="../../codemod/CS2/Systems/CmmWriter.cs" Link="CS2/CmmWriter.cs" />
     <Compile Include="../../codemod/CS2/Systems/CmmGrid.cs" Link="CS2/CmmGrid.cs" />
     <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />

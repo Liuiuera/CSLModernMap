@@ -13,10 +13,9 @@ struct MapTheme: Equatable {
     }
 
     var thumbnail: NSImage? {
-        let legacy = ["modern": "apple_maps", "bright": "amap", "warm_natural": "google"]
         if let raw = preview, let url = URL(string:raw), url.isFileURL, let image = NSImage(contentsOf:url) { return image }
         let key = preview ?? id
-        return resourceImage(key, folder: "Themes") ?? legacy[key].flatMap { resourceImage($0, folder: "Themes") }
+        return resourceImage(key, folder: "Themes") ?? (key == "modern" ? resourceImage("apple_maps", folder: "Themes") : nil)
     }
 }
 

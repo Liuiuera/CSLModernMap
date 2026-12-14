@@ -81,41 +81,14 @@ def cn_icons_dir() -> Path:
     return bundle_root().parent.parent / "assets" / "cn_icons"
 
 
-#: 已移除的内置图标库 -> 替代库，保证旧主题/设置里的库名仍可解析。
-_RETIRED_ICON_LIBRARIES = {"cn_hd_icons": "cn_icons", "poi_icons": "cn_icons"}
-
-
-def built_in_icons_library_dir(name: str) -> Path:
-    """定位发行包/源码树中的只读内置图标库。"""
-    name = _RETIRED_ICON_LIBRARIES.get(name, name)
-    if _is_bundled():
-        return bundle_root() / name
-    return bundle_root().parent.parent / "assets" / name
-
-
-def user_icons_root() -> Path:
-    """用户可持久化图标库的根目录。"""
-    return user_data_dir() / "user_icon_libraries"
-
-
 def poi_mapping_override_path(settings_dir: str | Path | None = None) -> Path:
     """所有城市和主题共享 POI 映射。"""
     return user_data_dir() / "poi_direct_mapping.json"
 
 
-def user_icons_library_dir(name: str) -> Path:
-    """定位指定用户图标库（路径可能尚未创建）。"""
-    return user_icons_root() / name
-
-
 def icons_library_dir(name: str) -> Path:
     """所有地图都使用内置 CSLModernMap 图稿，包括旧版主题。"""
-    return built_in_icons_library_dir("cn_icons")
-
-
-def icon_library_names() -> tuple[str, ...]:
-    """返回唯一受支持的 POI 素材库。"""
-    return ("cn_icons",)
+    return cn_icons_dir()
 
 
 def _outer_program_dir() -> Path:

@@ -239,20 +239,6 @@
                 "wuhanRTLineBadge": {
                     "displayName": "武漢軌道交通路線記号"
                 },
-                "image": {
-                    "displayName": "画像",
-                    "label": "ラベル",
-                    "scale": "スケール",
-                    "rotate": "回転",
-                    "opacity": "不透明度",
-                    "preview": "プレビュー"
-                },
-                "master": {
-                    "displayName": "大師節点",
-                    "type": "大師節点種類",
-                    "undefined": "未定義",
-                    "attrBindingError": "大師属性バインディングエラー"
-                },
                 "facilities": {
                     "displayName": "施設",
                     "type": "種類",
@@ -795,15 +781,6 @@
                 }
             },
             "edges": {},
-            "image": {
-                "importTitle": "画像パネル",
-                "exportTitle": "プロジェクトに画像を添付",
-                "local": "ローカル画像",
-                "server": "サーバー画像",
-                "add": "画像をアップロード",
-                "error": "この画像のアップロードに失敗しました！",
-                "loading": "画像を読み込み中..."
-            },
             "footer": {
                 "duplicate": "重複"
             }
@@ -908,7 +885,6 @@
             "pro": "これはPRO機能であり、サブスクリプションが必要です。",
             "proWithTrial": "これはPRO機能で、無料の限定トライアルが利用可能です。",
             "proLimitExceed": {
-                "master": "大師節点が無料枠を超えています。",
                 "parallel": "並列路線が無料枠を超えています。",
                 "solution": "これらを削除して警告を解除するか、サブスクリプションに登録してさらに多くの機能を利用してください！"
             },
@@ -918,7 +894,6 @@
                     "stations": "駅の数：",
                     "miscNodes": "その他の節点の数：",
                     "lines": "路線の数：",
-                    "masters": "大師節点の数：",
                     "parallel": "並列路線の数："
                 },
                 "subscription": {
@@ -1022,20 +997,6 @@
                     "content": "最新の値ですべての色を更新します。",
                     "success": "すべての色を正常に更新しました。",
                     "error": "すべての色を更新する際にエラーが発生しました: {{e}}。"
-                },
-                "masterManager": {
-                    "title": "すべての大師節点を管理する",
-                    "id": "ID",
-                    "label": "標識",
-                    "type": "種類",
-                    "types": {
-                        "MiscNode": "その他節点",
-                        "Station": "駅"
-                    },
-                    "importTitle": "大師引数をアップロード",
-                    "importFrom": "インポートしたスタイルを使用",
-                    "importOther": "新しいスタイルをインポート",
-                    "importParam": "設定情報を貼り付け"
                 }
             },
             "telemetry": {

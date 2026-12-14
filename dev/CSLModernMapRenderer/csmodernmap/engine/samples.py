@@ -11,7 +11,6 @@ from uuid import uuid4
 from PIL import Image
 
 from .. import theme_thumbnail
-from ..fonts import font_resolution_scope, _candidate_paths, font_covers, resolve_text_font
 from ..i18n import tr
 
 
@@ -79,7 +78,7 @@ def style_preview_render(backend, style_data: dict, size: int, scene: str = "ove
         else:
             renderer.add_layer(layer())
     focus = {"satellite": "buildings", "labels": "roads"}.get(scene, scene)
-    return renderer.render(document, region=backend._style_editor_region(focus), final_size=size, session=session)
+    return renderer.render(document, region=backend._style_editor_region(focus), session=session)
 
 
 @dataclass
@@ -132,12 +131,11 @@ class Samples:
         request = str(params["requestId"])
         data = self._draft(params)
         scene = str(params.get("scene") or "overall")
-        size = max(256, min(int(params.get("size", 640)), 1024))
         with self.lock:
             session = self.backend.session
             if session is None or self._closed:
                 return {"started": False, "message": tr("ui.winui_engine.queue_theme_preview.ae3f8c8a07")}
-            render = partial(self.backend.style_preview_render, data, size, scene)
+            render = partial(self.backend.style_preview_render, data, 640, scene)
             self._previews[None] = _Job(self.epoch(), session, request, data, render)
             self._start("themePreview", self._previews)
         return {"started": True}
@@ -203,11 +201,13 @@ class Samples:
                 if failure is None:
                     try:
                         path = self._save(image, key, job.data)
+                        if key is None:
+                            payload["url"] = path.resolve().as_uri()
                     except Exception as error:
                         traceback.print_exc()
                         failure = str(error)
                 if failure is None:
-                    self.event(kind + "Ready", {**payload, "url": path.resolve().as_uri()})
+                    self.event(kind + "Ready", payload)
                 else:
                     self.event(kind + "Failed", {**payload, "message": failure})
 
@@ -227,9 +227,8 @@ class Samples:
         self._prune(identity, keep=path)
         return path
 
-    @font_resolution_scope()
     def text_sample(self, params):
-        from ..layers.label_layer import LabelLayer, _resolve_size
+        from ..layers.label_layer import LabelLayer
         from ..pixel_sizes import resolve
         from ..style import Style
 
@@ -239,26 +238,21 @@ class Samples:
             raise ValueError("unknown label type")
         data = resolve(data, params.get("elementScale", 1))[0]
         cfg = data["labels"][kind]
-        text = str(params.get("text", tr("ui.winui_engine.theme_text_sample.c1fff780e0")))
-        if not 1 <= len(text) <= 120:
-            raise ValueError("sample text must contain 1 to 120 characters")
-        scale = float(params.get("renderScale", 1))
-        if not math.isfinite(scale) or not 0 < scale <= 8:
-            raise ValueError("invalid sample render scale")
+        text = tr("ui.winui_engine.theme_text_sample.c1fff780e0")
 
-        size = _resolve_size(cfg.get("size", {"district": 20, "park": 12}.get(kind, 16)), scale)
+        size = float(cfg.get("size", {"district": 20, "park": 12}.get(kind, 16)))
         stroke = blur = 0
         if kind in {"road", "district", "park"}:
-            stroke = _resolve_size(cfg.get("stroke_width", 1.5 if kind == "park" else 2), scale)
+            stroke = float(cfg.get("stroke_width", 1.5 if kind == "park" else 2))
             if kind != "park":
-                blur = _resolve_size(cfg.get("stroke_blur", 0), scale)
+                blur = float(cfg.get("stroke_blur", 0))
         if not 0 <= size <= 1600 or not 0 <= stroke <= 100 or not 0 <= blur <= 100:
             raise ValueError("sample size or stroke is too large")
 
         painter = LabelLayer()
         family = cfg.get("font")
         bold = kind == "district" and bool(cfg.get("bold", False))
-        font = painter._get_font(size, family, text=text, bold=bold)
+        font = painter._get_font(size, family, bold=bold)
         x0, y0, x1, y1 = font.getbbox(text, stroke_width=round(stroke))
         padding = 24 + 2 * math.ceil(blur * 3)
         width, height = x1 - x0 + padding, y1 - y0 + padding
@@ -266,14 +260,9 @@ class Samples:
         path = self.folder / f"text-{uuid4().hex}.png"
         with Image.new("RGBA", (max(1, width), max(1, height))) as image:
             painter.ctx = SimpleNamespace(image=image, shared={}, style=Style(data))
-            painter._aa_k = scale
+            painter._aa_k = 1.0
             painter._render_text((width / 2, height / 2), text, size, color, stroke,
                                  cfg.get("stroke", "#FFFFFF"), font_family=family, bold=bold,
                                  stroke_blur=blur)
             image.save(path)
-        resolved = resolve_text_font(family, text=text, bold=bold)
-        requested = _candidate_paths(family, bold=bold) if family else []
-        substituted = bool(family) and (resolved not in requested or not font_covers(resolved, text))
-        return {"url": path.as_uri(), "fontSubstituted": substituted,
-                "requestedFont": family, "resolvedFont": resolved.stem if resolved else "",
-                "size": size, "strokeWidth": stroke, "strokeBlur": blur}
+        return {"url": path.as_uri()}

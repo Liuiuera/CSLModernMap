@@ -8,9 +8,7 @@ CATEGORY_GRID_MULTIPLIER = {
     "park": 1.5, "highway_exit": 1.5, "highway_entrance": 1.5,
 }
 
-# 界面上的「POI 密度」档位 → (grid_size, max_per_cell)。
-# 唯一事实源：预览装配（guir_backend）与 PNG 密度写回（_handler_poi_density）
-# 都从这里取，不要各自照抄一份数值表。
+# 预览和 PNG 共用的密度档位 → (grid_size, max_per_cell)。
 POI_DENSITY_PRESETS = {
     "extremely_sparse": (300.0, 1),
     "very_sparse": (220.0, 1),

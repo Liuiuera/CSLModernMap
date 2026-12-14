@@ -38,11 +38,10 @@ const fs = require('node:fs'), path = require('node:path'), {pathToFileURL} = re
 const viewer = process.argv[1], output = process.argv[2];
 const ts = require(path.join(viewer, 'node_modules/typescript'));
 const modules = {'ngraph.graph': 'ngraph.graph/index.js', 'ngraph.path': 'ngraph.path/dist/ngraph.path.es.js', 'flatbush': 'flatbush/index.js', 'flatqueue': 'flatqueue/index.js'};
-for (const name of ['types', 'geometry', 'itinerary', 'candidates', 'line-timing', 'journey-timing', 'time-planner', 'router', 'client', 'worker', 'line-inspection']) {
+for (const name of ['types', 'geometry', 'itinerary', 'candidates', 'line-timing', 'journey-timing', 'time-planner', 'router', 'worker', 'line-inspection']) {
   const source = fs.readFileSync(path.join(viewer, 'src/routing', name+'.ts'), 'utf8');
   let code = ts.transpileModule(source, {compilerOptions: {module: ts.ModuleKind.ES2022, target: ts.ScriptTarget.ES2022}}).outputText;
   code = code.replace(/from ['"]\.\/([\w-]+)['"]/g, "from './$1.mjs'");
-  code = code.replace('./worker?worker&inline', 'data:text/javascript,export default class {}');
   for (const [key, value] of Object.entries(modules)) code = code.replaceAll("'"+key+"'", JSON.stringify(pathToFileURL(path.join(viewer, 'node_modules', value)).href));
   fs.writeFileSync(path.join(output, name+'.mjs'), code);
 }
@@ -58,12 +57,10 @@ import {pathToFileURL} from 'node:url';
 import path from 'node:path';
 import {Router} from './router.mjs';
 import {transitCandidates} from './candidates.mjs';
-import {RoutingClient} from './client.mjs';
 import {inspectLineDirections} from './line-inspection.mjs';
 import {ridePoiFilter, ridePoiVisible, stationStopIds} from './poi-anchors.mjs';
 const input = JSON.parse(fs.readFileSync(0, 'utf8'));
-const router = new Router(input.package);
-let handleWorkerMessage, workerReply;
+let router, handleWorkerMessage, workerReply;
 const results = [];
 for (const query of input.queries) {
   results.push(await (async () => {
@@ -77,12 +74,10 @@ for (const query of input.queries) {
       const {featureFilter} = await import(pathToFileURL(styleSpec).href);
       const stops = new Set(query.rideStopIds), lines = new Set(query.rideLineIds);
       const buildings = new Set(query.rideBuildingIds);
-      const {filter} = featureFilter(ridePoiFilter(stops, lines, buildings));
+      const {filter} = featureFilter(ridePoiFilter(stops, lines, buildings), 'layers[0].filter');
       return query.ridePois.map(properties => [filter({zoom: 14}, {type: 1, properties}),
         ridePoiVisible(properties, stops, lines, buildings), stationStopIds(properties)]);
     }
-    const preferences = query.preferences ?? query.avoidHighways;
-    if (query.snap) return router.snap(query.snap, query.profile, query.target, preferences);
     const snap = value => Array.isArray(value) ? {geometryRef: String(value[0]), fraction: value[1], distanceM: 0} : value;
     if (query.worker) {
       if (!handleWorkerMessage) {
@@ -98,20 +93,17 @@ for (const query of input.queries) {
         origin: snap(query.origin), destination: snap(query.destination), ...query.preferences}});
       return workerReply;
     }
+    router ??= new Router(input.package);
+    const {preferences} = query;
+    if (query.snap) return router.snap(query.snap, query.profile, query.target, preferences);
     if (query.drivingCandidates) return router.drivingCandidates(snap(query.origin), snap(query.destination), preferences);
-    if (query.candidates) {
-      const origin = snap(query.origin), destination = snap(query.destination);
-      const candidates = await router.candidates(origin, destination);
-      if (!query.timed) return candidates;
-      const client = new RoutingClient(input.package, 1);
-      return candidates.map(candidate => client.timedCandidate(candidate, origin, destination));
-    }
+    if (query.candidates) return await router.candidates(snap(query.origin), snap(query.destination));
     return router.route(snap(query.origin), snap(query.destination), query.knownRulesOnly, query.profile,
       query.costConfigId, undefined, undefined, false, preferences);
   } catch(error) { return {status: 'error', code: error.code, detail: error.message}; }
   })());
 }
-process.stdout.write(JSON.stringify({results, nodes: router.graph.getNodesCount(), links: router.graph.getLinksCount()}));
+process.stdout.write(JSON.stringify({results, nodes: router?.graph.getNodesCount(), links: router?.graph.getLinksCount()}));
 """, encoding="utf-8")
     def run(package, queries):
         result = subprocess.run(["node", str(driver), str(VIEWER)], input=json.dumps({"package": package, "queries": queries}),
@@ -162,14 +154,17 @@ def test_highway_avoidance_accepts_clicked_road_chain_member(node_router):
     package = compile_navigation(source)
     start, end, highway = [1400, 0, 0], [1500, 0, 0], [1600, 0, 0]
     chain = {"roadIds": ["11", "12"]}
-    a, b, blocked = node_router(package, [
-        {"snap": start, "target": chain, "avoidHighways": True},
-        {"snap": end, "target": chain, "avoidHighways": True},
-        {"snap": highway, "target": {"roadId": "13"}, "avoidHighways": True},
+    preferences = {"avoidHighways": True}
+    a, b, blocked, invalid = node_router(package, [
+        {"snap": start, "target": chain, "preferences": preferences},
+        {"snap": end, "target": chain, "preferences": preferences},
+        {"snap": highway, "target": {"roadId": "13"}, "preferences": preferences},
+        {"snap": start, "preferences": True},
     ])["results"]
     assert a[0]["geometryRef"] == b[0]["geometryRef"] == "12"
     assert blocked["code"] == "EXCLUDED_ROAD_ENDPOINT"
-    result = node_router(package, [{**query(a[0], b[0]), "avoidHighways": True}])["results"][0]
+    assert invalid["code"] == "INVALID_QUERY"
+    result = node_router(package, [{**query(a[0], b[0]), "preferences": preferences}])["results"][0]
     assert result["distanceM"] == pytest.approx(100)
 
 
@@ -219,19 +214,6 @@ def test_clipping_preserves_height_and_boundary_identity(node_router):
     assert "RANGE_LIMITED" in result["warningCodes"]
 
 
-def test_local_export_omits_outside_route(node_router):
-    from csmodernmap.export_clip import clip_scene_payload
-
-    package = compile_navigation(document([(11, 1, 2, True)]))
-    options = query([11, .2], [11, .8])
-    route = stored_driving_route(package, node_router(package, [options])["results"][0], options)
-    payload = {"manifest": {"navigationRoute": route}, "navigationRoute": route,
-               "embedded": {"sources": {"navigation.json": package}, "images": {}}}
-    clipped = clip_scene_payload(payload, [30, -10, 90, 10])
-    assert "navigationRoute" not in clipped["manifest"] and "navigationRoute" not in clipped
-    assert clipped["manifest"]["navigationRouteOmitted"] == "outside-export-region"
-
-
 def test_invalid_optional_access_is_reported_without_breaking_the_map():
     source = document([(11, 1, 2, True)])
     source.networks[0].car_access["forward"] = []
@@ -272,7 +254,8 @@ def test_export_embeds_navigation_and_escapes_road_names(tmp_path):
     assert parser.count == 4
 
 
-def test_html_retains_network_but_drops_selected_route(tmp_path):
+@pytest.mark.parametrize("region", [None, [30, -10, 90, 10]])
+def test_html_retains_network_but_drops_selected_route(tmp_path, region):
     from types import SimpleNamespace
     from csmodernmap.preview_scene import PreviewSceneBundle
     from csmodernmap.web_export_v2 import payload_from_preview_bundle
@@ -281,8 +264,12 @@ def test_html_retains_network_but_drops_selected_route(tmp_path):
         'navigation': {'schemaVersion': 1, 'url': 'navigation.json'},
         'navigationRoute': {'includeInExports': True}, 'navigationRouteOmitted': 'old-warning'},
         navigation_session=SimpleNamespace(navigation=lambda: package))
-    payload = payload_from_preview_bundle(bundle)
-    assert payload['embedded']['sources']['navigation.json'] == package
+    payload = payload_from_preview_bundle(bundle, region=region)
+    exported = payload['embedded']['sources']['navigation.json']
+    if region is None:
+        assert exported == package
+    else:
+        assert exported['geometries']['11:clip:0'] == [[30, 0, 0], [90, 0, 0]]
     assert payload['manifest']['navigation']['schemaVersion'] == 1
     for key in ('navigationRoute', 'navigationRouteOmitted'):
         assert key not in payload['manifest'] and key not in payload
@@ -359,22 +346,22 @@ def test_directional_partial_cost_and_clipping(node_router, profile):
     package = compile_navigation(source)
     queries = [{**query([11, a], [11, b]), "profile": profile} for a, b in ((.2, .8), (.8, .2))]
     results = node_router(package, queries)["results"]
-    for result, query_value, edge in zip(results, queries, package["edges"]):
+    clipped = clip_navigation(package, [10, -10, 90, 10])
+    assert clipped["graphRevision"] != package["graphRevision"]
+    a, b = (snaps[0] for snaps in node_router(clipped, [{"snap": [20, 0, 0]}, {"snap": [80, 0, 0]}])["results"])
+    assert a["geometryRef"] == b["geometryRef"] == "11:clip:0"
+    assert (a["fraction"], b["fraction"]) == pytest.approx((.125, .875))
+    local = node_router(clipped, [{**query(start, end), "profile": profile}
+                                  for start, end in ((a, b), (b, a))])["results"]
+    for result, recalculated, edge in zip(results, local, package["edges"], strict=True):
         assert result["distanceM"] == pytest.approx(60)
         expected_cost = 60*edge["recommendedCostPerMeter"] if profile == "car-balanced" else result["durationSeconds"]
         assert result["cost"] == pytest.approx(expected_cost)
-        route = stored_driving_route(package, result, query_value)
-        clipped = clip_navigation(package, [10, -10, 90, 10], selected_route=route)
-        selected = clipped["selectedRoute"]
-        assert selected["graphRevision"] == clipped["graphRevision"]
-        assert selected["edgeIds"] == [f"{edge['id']}:clip:0"]
-        assert selected["traversals"][0]["fromFraction"] == pytest.approx(.125)
-        assert selected["traversals"][0]["toFraction"] == pytest.approx(.875)
-        snap = selected["origin"]["snap"]
-        assert snap["geometryRef"] == "11:clip:0"
-        assert snap["fraction"] == pytest.approx(.875 if edge["reverse"] else .125)
-        assert selected["cost"] == result["cost"]
-        assert selected["durationSeconds"] == result["durationSeconds"]
+        assert recalculated["edgeIds"] == [f"{edge['id']}:clip:0"]
+        assert recalculated["traversals"][0]["fromFraction"] == pytest.approx(.125)
+        assert recalculated["traversals"][0]["toFraction"] == pytest.approx(.875)
+        assert recalculated["cost"] == pytest.approx(result["cost"])
+        assert recalculated["durationSeconds"] == pytest.approx(result["durationSeconds"])
     assert results[1]["cost"] > results[0]["cost"]
 
 
@@ -390,7 +377,7 @@ def test_driving_candidates_merge_paths_and_preserve_highway_preference(node_rou
     departure, arrival = {'snap': [-10, 0, 0]}, {'snap': [110, 0, 0]}
     origin, destination = (snaps[0] for snaps in node_router(package, [departure, arrival])['results'])
     options = {**query(origin, destination), 'drivingCandidates': True}
-    all_routes, local_routes = node_router(package, [options, {**options, 'avoidHighways': True}])['results']
+    all_routes, local_routes = node_router(package, [options, {**options, 'preferences': {'avoidHighways': True}}])['results']
     assert [candidate['route']['edgeIds'][1] for candidate in all_routes] == ['road:21:f', 'road:20:f', 'road:22:f']
     assert [candidate['profiles'] for candidate in local_routes] == [['car-balanced', 'car-shortest'], ['car-fastest']]
     for candidates, avoid in ((all_routes, False), (local_routes, True)):
@@ -406,14 +393,6 @@ def driving_alternatives(*roads):
     for road, (_, level, _) in zip(source.networks[1:], roads):
         road.level = level
     return source
-
-
-def stored_driving_route(package, route, options):
-    result = {**route, **{key: package[key] for key in ('snapshotId', 'graphRevision', 'costRevision')}}
-    for key, point in zip(('origin', 'destination'), (route['geometry'][0], route['geometry'][-1])):
-        ref, fraction = options[key]
-        result[key] = {'position': point, 'snap': {'geometryRef': str(ref), 'fraction': fraction, 'position': point}}
-    return result
 
 
 @pytest.mark.parametrize('highway_midpoint, preferred_edge', [
@@ -526,8 +505,8 @@ def test_local_html_recalculates_capabilities_from_retained_drivable_edges(node_
     package = compile_navigation(source)
     options = {**query([11, .2], [11, .8]), 'profile': 'car-balanced',
                'preferences': {'preferMainRoads': True, 'avoidCongestion': True}}
-    route = stored_driving_route(package, node_router(package, [options])['results'][0], options)
-    payload = {'manifest': {'navigationRoute': route}, 'embedded': {'sources': {'navigation.json': package}, 'images': {}}}
+    route = node_router(package, [options])['results'][0]
+    payload = {'manifest': {}, 'embedded': {'sources': {'navigation.json': package}, 'images': {}}}
     clipped_payload = clip_scene_payload(payload, [10, -10, 90, 10])
     local = clipped_payload['embedded']['sources']['navigation.json']
     assert len(local['edges']) == 1
@@ -535,13 +514,10 @@ def test_local_html_recalculates_capabilities_from_retained_drivable_edges(node_
     for capability in ('roadLevels', 'avoidHighways', 'directionalTraffic'):
         assert package['capabilities'][capability] == 'available'
         assert local['capabilities'][capability] == 'missing'
-    local_route = clipped_payload['manifest']['navigationRoute']
-    assert 'preferMainRoads' not in local_route and 'avoidCongestion' not in local_route
-    assert local_route['cost'] == pytest.approx(route['cost'])
     recalculated = node_router(local, [{**options, 'origin': ['11:clip:0', .125],
                                        'destination': ['11:clip:0', .875]}])['results'][0]
-    assert recalculated['edgeIds'] == local_route['edgeIds']
-    assert recalculated['cost'] == pytest.approx(local_route['cost'])
+    assert recalculated['edgeIds'] == ['road:11:f:clip:0']
+    assert recalculated['cost'] == pytest.approx(route['cost'])
     assert 'preferMainRoads' not in recalculated and 'avoidCongestion' not in recalculated
     other = clip_navigation(package, [210, -10, 290, 10])
     assert other['capabilities']['roadLevels'] == other['capabilities']['directionalTraffic'] == 'available'
@@ -565,8 +541,10 @@ def test_driving_preference_model_changes_cost_revision_and_preserves_legacy_pac
     assert default == requested
 
 
-def test_legacy_prefab_units_and_explicit_missing_speed():
+@pytest.mark.parametrize("schema", ["1.1", "1.2", "2.0"])
+def test_legacy_prefab_units_and_explicit_missing_speed(schema):
     source = driving_document([(11, 1, 2, True)])
+    source.traffic["schemaVersion"] = schema
     source.networks[0].car_speed = None
     legacy = compile_navigation(source)
     assert legacy["edges"][0]["speedLimitMps"] == pytest.approx(50/3.6)
@@ -616,11 +594,10 @@ def test_duration_missing_limit_uses_assumed_60_kmh(node_router):
     ('car-speed-traffic-v2', 1, 1, 78),
     ('car-speed-traffic-v2', .5, None, 9.36),
     ('car-speed-traffic-v2', None, None, 4.68),
-    ('car-speed-limit-v1', 1, 20, 3),
-    ('car-speed-limit-v1', 1, None, 3.6),
+    ('car-speed-traffic-v2', 0, 20, 3.9),
     (None, 1, 20, 56.16),
 ])
-def test_duration_handles_traffic_limits_and_legacy_models(node_router, model, congestion, limit, seconds):
+def test_duration_handles_traffic_limits_and_missing_model(node_router, model, congestion, limit, seconds):
     package = compile_navigation(driving_document([(11, 1, 2, True)]))
     if model is None:
         package.pop('durationModel')
@@ -631,6 +608,14 @@ def test_duration_handles_traffic_limits_and_legacy_models(node_router, model, c
     route = node_router(package, [query([11, .2], [11, .8])])['results'][0]
     assert route['durationSeconds'] == pytest.approx(seconds)
     assert 'TRAFFIC_BLOCKED' not in route['warningCodes']
+
+
+def test_worker_rejects_retired_duration_model(node_router):
+    package = compile_navigation(driving_document([(11, 1, 2, True)]))
+    package['durationModel'] = 'car-speed-limit-v1'
+    reply = node_router(package, [{**query([11, .2], [11, .8]), 'worker': True}])['results'][0]
+    assert reply['requestId'] == 1
+    assert reply['status'] == 'error' and reply['code'] == 'DATA_INCOMPLETE'
 
 
 def test_duration_uses_explicit_legacy_limit(node_router):
