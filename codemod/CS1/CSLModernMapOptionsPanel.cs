@@ -48,10 +48,9 @@ namespace CSLModernMap.UI
             progress.minValue = 0f; progress.maxValue = 100f;
             progress.size = new Vector2(width, 12f);
             progress.relativePosition = new Vector2(0f, y);
-            progress.isVisible = false;
+            progress.value = 0f;
             y += 16f;
             UILabel progressLabel = Label("", width, ref y, 30f);
-            progressLabel.isVisible = false;
 
             Title("SATELLITE_GROUP", width, ref y);
             CSLModernMapConfig satelliteConfig = CSLModernMapConfig.LoadOrDefault();
@@ -65,19 +64,18 @@ namespace CSLModernMap.UI
             path.text = CSLModernMapConfig.LoadOrDefault().GetOutputDirPath();
             path.textColor = new Color32(200, 210, 220, 255);
             path.tooltip = path.text;
-            UIButton outputFolder = Button("OPEN_OUTPUT_FOLDER", 0f, y, buttonWidth);
-            outputFolder.eventClicked += (component, click) => ExportActions.OpenOutputDir();
-            UIButton copy = Button("COPY_OUTPUT_FOLDER", buttonWidth + 12f, y, buttonWidth);
-            copy.eventClicked += (component, click) => ExportActions.CopyOutputDir();
+            UIButton outputFolder = Button("OPEN_OUTPUT_FOLDER", 0f, y, width);
+            outputFolder.eventClicked += (component, click) => ExportActions.OpenFolder(path.text);
             y += 44f;
 
             Title("RENDERER_GROUP", width, ref y);
             UILabel rendererStatus = Label("RENDERER_STATUS", width, ref y, 64f);
-            if (!ExportActions.IsMacClient)
+            bool isMac = ExportActions.IsMacClient;
+            if (!isMac)
                 Label("MSIX_PERMISSION_NOTICE", width, ref y, 58f);
-            UIButton install = Button("VIEWER_INSTALL_UPDATE", 0f, y, ExportActions.IsMacClient ? buttonWidth : width);
+            UIButton install = Button("VIEWER_INSTALL_UPDATE", 0f, y, isMac ? buttonWidth : width);
             install.eventClicked += (component, click) => ExportActions.InstallRenderer();
-            if (ExportActions.IsMacClient)
+            if (isMac)
             {
                 UIButton folder = Button("OPEN_RENDERER_FOLDER", buttonWidth + 12f, y, buttonWidth);
                 folder.eventClicked += (component, click) => ExportActions.OpenMacApplications();
@@ -89,18 +87,19 @@ namespace CSLModernMap.UI
             Label("", width, ref y, 28f).text = "CSLModernMap v" + CSLModernMap.MOD_VERSION + "  ·  CMM";
             height = y;
 
-            void RefreshStatus()
+            ExportActions.Register(export, open, openRenderer, install, lastExport, counts, rendererStatus, progress, progressLabel, status);
+
+            void RefreshTrafficHint()
             {
-                if (isVisible && CSLModernMapLoadingExtension.IsLevelLoaded)
+                if (CSLModernMapLoadingExtension.IsLevelLoaded)
                     hint.text = Translations.Translate(ExportActions.SafeTmpeAvailable() ? "TMPE_READY_HINT" : "TMPE_OPTIONAL_HINT");
-                ExportActions.Register(export, open, openRenderer, install, lastExport, counts, rendererStatus, progress, progressLabel, status);
             }
 
             eventVisibilityChanged += (component, visible) =>
             {
-                if (visible) RefreshStatus();
+                if (visible) RefreshTrafficHint();
             };
-            RefreshStatus();
+            if (isVisible) RefreshTrafficHint();
         }
 
         private void Title(string key, float width, ref float y)

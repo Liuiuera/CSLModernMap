@@ -4,7 +4,7 @@ import type {RoadTheme} from './road-paint';
 import type {SurfaceDistanceSpec} from './surface-distance-layer';
 
 export type FullTheme = Record<string, any> & { road: RoadTheme };
-export type SceneManifest = { performanceDiagnostics?: boolean; schemaVersion: number; sceneId: string; revision: number;
+export type SceneManifest = { preview3d?: {url: string}; performanceDiagnostics?: boolean; schemaVersion: number; sceneId: string; revision: number;
   htmlQuality?: string; completion?: 'base' | 'complete';
   roadOrder?: {flatGroups?: unknown[]};
   world: { bounds?: [number, number, number, number]; geoBounds: [[number, number], [number, number]] }; sources: Record<string, string>;

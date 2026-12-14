@@ -3,6 +3,7 @@ using System.Text.Json;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
+using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using RibbonSpace.Controls;
 
@@ -31,7 +32,7 @@ internal sealed class RuntimeChecks : App
             var command = Environment.GetCommandLineArgs();
             await using var engine = new EngineClient();
             await engine.StartAsync("python", "main.py engine", command[2]);
-            UiLanguage.Configure(await engine.RequestAsync("hello", new { protocolVersion = 2 }));
+            UiLanguage.Configure(await engine.RequestAsync("hello", new { protocolVersion = 1.1 }));
             var loaded = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
             engine.EventReceived += (name, data) =>
             {
@@ -63,6 +64,8 @@ public sealed partial class MainWindow
         _documentLoaded = true;
         ConfigureAppearance(await _engine.RequestAsync("getUiMetadata"));
         await RefreshSnapshotAsync();
+        var growth = await _engine.RequestAsync("getExportProfile", new { context = "normal", growthStage = 50 });
+        await new ExportWindow(_engine, growth, null, "PNG", growthStage: 50).CheckFormatSwitchAsync();
         await BuildTransitRibbonAsync();
         var label = _layerButtons["label"];
         var name = AutomationProperties.GetName(label);
@@ -108,5 +111,33 @@ public sealed partial class MainWindow
         await LeaveContextAsync();
         if (Count() - before != 1 || _context != "map")
             throw new InvalidOperationException("Leaving transit needs only one snapshot.");
+    }
+}
+
+internal sealed partial class ExportWindow
+{
+    internal async Task CheckFormatSwitchAsync()
+    {
+        var loaded = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _format.Loaded += (_, _) => loaded.TrySetResult();
+        var shown = ShowAsync();
+        try
+        {
+            await loaded.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            foreach (var format in new[] { "GIF", "PNG", "GIF" })
+            {
+                var previous = SelectedFormat;
+                _format.SelectedIndex = -1;
+                if (SelectedFormat != previous) throw new InvalidOperationException("Lost export selection.");
+                _format.SelectedItem = _format.Items.Cast<RadioButton>().Single(button => (string)button.Tag == format);
+                if (SelectedFormat != format || (_gifSizePreset.Visibility == Visibility.Visible) != (format == "GIF"))
+                    throw new InvalidOperationException("Export controls did not follow " + format);
+            }
+        }
+        finally
+        {
+            await RequestCloseAsync();
+            await shown;
+        }
     }
 }

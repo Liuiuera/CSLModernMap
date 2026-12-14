@@ -74,7 +74,7 @@ for (const query of input.queries) {
       const {featureFilter} = await import(pathToFileURL(styleSpec).href);
       const stops = new Set(query.rideStopIds), lines = new Set(query.rideLineIds);
       const buildings = new Set(query.rideBuildingIds);
-      const {filter} = featureFilter(ridePoiFilter(stops, lines, buildings));
+      const {filter} = featureFilter(ridePoiFilter(stops, lines, buildings), 'layers[0].filter');
       return query.ridePois.map(properties => [filter({zoom: 14}, {type: 1, properties}),
         ridePoiVisible(properties, stops, lines, buildings), stationStopIds(properties)]);
     }

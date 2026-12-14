@@ -37,9 +37,9 @@ extension InterfaceController {
         #endif
         run { [self] in
             try engine.start()
-            let protocolVersion = 2
+            let protocolVersion = 1.1
             let hello = try await engine.request("hello", ["protocolVersion": protocolVersion])
-            guard hello["protocolVersion"] as? Int == protocolVersion else { throw AppFailure(message: "引擎协议不兼容") }
+            guard hello["protocolVersion"] as? Double == protocolVersion else { throw AppFailure(message: "引擎协议不兼容") }
             metadata = try await engine.request("getUiMetadata")
             engineReady = true; try await refreshSnapshot(); applyLanguage()
             diagnosticsPanel?.refreshPerformance()

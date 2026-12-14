@@ -29,7 +29,7 @@ from csmodernmap.traffic import (  # noqa: E402
 @pytest.mark.parametrize("game, header, node", [
     ("cs1", {"schemaVersion": "1.2"}, {"nodeId": 7, "states": [
         {"segmentId": 42, "vehicleState": "green", "pedestrianState": "red"}]}),
-    ("cs1", {"schemaVersion": "2.0"}, {"nodeId": 7}),
+    ("cs1", {"schemaVersion": "1.3"}, {"nodeId": 7}),
     ("cs2", {"schema_version": "1.2"}, {"node_id": 7, "states": []}),
 ])
 def test_traffic_lights_keep_location_and_flags_across_snapshot_versions(game, header, node):

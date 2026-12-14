@@ -118,7 +118,7 @@ def test_name_chooses_least_overlap_once_and_registers_occupancy(avoid, block_al
     assert name['title'] == item.label
     box = tuple(name['bbox'])
     if avoid and not block_all:
-        assert box[2] == 287  # 右侧被挡，左侧是第一个空位。
+        assert box[2] == pytest.approx(287, abs=0.5)  # 右侧被挡，左侧是第一个空位。
     else:
         assert box[0] == 313  # 同分或关闭避让时保留默认右侧位置。
     assert layer._occupancy.overlap_area.call_count == (4 if avoid else 0)

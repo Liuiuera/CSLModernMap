@@ -71,7 +71,9 @@ namespace CSLModernMap
         public void OnDispose()
         {
             Systems.MapExportUISystem.StopSatelliteExport();
-            Systems.MapExportUISystem.CancelViewerRequests();
+#if CS2_SATELLITE_TRIALS
+            Systems.MapExportUISystem.StopSatelliteTrials();
+#endif
             if (Settings != null)
             {
                 Settings.onSettingsApplied -= ApplyExportDirectory;

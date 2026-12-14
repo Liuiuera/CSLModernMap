@@ -154,7 +154,7 @@ internal sealed partial class ExportWindow : UserControl
     }
 
     private static Visibility Visible(bool show) => show ? Visibility.Visible : Visibility.Collapsed;
-    private string SelectedFormat => (string)((RadioButton)_format.Items[_format.SelectedIndex]).Tag;
+    private string SelectedFormat { get; set; } = null!;
     private bool IsGrowthGif => SelectedFormat == "GIF";
     private int OutputSize => IsGrowthGif ? (int)((ComboBoxItem)_gifSizePreset.SelectedItem).Tag
         : double.IsFinite(_size.Value) ? (int)_size.Value : 0;

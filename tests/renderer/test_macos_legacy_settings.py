@@ -32,6 +32,7 @@ def test_macos_first_launch_prefers_apple_languages(tmp_path, monkeypatch, langu
 
 def test_macos_system_language_fallback(monkeypatch):
     monkeypatch.setattr(_paths.sys, "platform", "darwin")
+    monkeypatch.delattr("ctypes.windll", raising=False)
     monkeypatch.delenv("LANGUAGE", raising=False)
     monkeypatch.setattr(i18n.locale, "getlocale", lambda: ("en_US", "UTF-8"))
 

@@ -906,6 +906,10 @@ class PreviewSceneCompiler:
                 "fonts": fonts,
                 "navigation": {"schemaVersion": 1, "url": "navigation.json"},
             }
+            terrain = document.terrain
+            if (terrain.height.values is not None and terrain.cell > 0
+                    and min(terrain.rows, terrain.cols) >= 2):
+                manifest["preview3d"] = {"url": "preview3d.json"}
             with perf_span(performance, "preview.manifest"):
                 (root / "manifest.json").write_bytes(_json_bytes(manifest))
             report(94, tr("gui.progress.scene.ready"))

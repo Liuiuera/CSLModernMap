@@ -110,6 +110,7 @@ def payload_from_preview_bundle(bundle, *, theme: dict[str, Any] | None = None,
             sources[name] = data
 
     manifest = dict(bundle.manifest)
+    manifest.pop("preview3d", None)
     manifest["layers"] = effective_layers
     if not effective_layers.get("satellite", False):
         manifest["sources"] = {k: v for k, v in manifest["sources"].items() if k != "satellite"}

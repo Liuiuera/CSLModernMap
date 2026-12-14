@@ -7,9 +7,7 @@ namespace CSLModernMap
         {
             height = maxY - minY;
             elevation = positionY + minY;
-            return !float.IsNaN(minY) && !float.IsInfinity(minY)
-                && !float.IsNaN(maxY) && !float.IsInfinity(maxY)
-                && !float.IsNaN(height) && !float.IsInfinity(height) && height >= 0f
+            return height >= 0f && !float.IsInfinity(height)
                 && !float.IsNaN(elevation) && !float.IsInfinity(elevation);
         }
     }

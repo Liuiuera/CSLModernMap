@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
-using System.Threading;
+using System.Text;
 using System.Threading.Tasks;
 using Colossal.PSI.Common;
 using Game;
@@ -14,7 +14,6 @@ using Game.SceneFlow;
 using Unity.Collections;
 using Unity.Entities;
 using Unity.Mathematics;
-using UnityEngine;
 using UnityEngine.Scripting;
 
 namespace CSLModernMap.Systems
@@ -26,23 +25,10 @@ namespace CSLModernMap.Systems
 
         private static MapExportUISystem s_Instance;
 
-        private bool m_ExportRequested;
-
-        private int m_ExportStartFrame = -1;
-
+        private (GameManager Game, bool Satellite)? m_PendingExport;
         private bool m_OpenAfterExport;
 
-        private bool m_ExportWithSatellite;
-
         private Task<ExportResult> m_ExportTask;
-
-        private int m_ExportProgress;
-
-        private int m_ShownExportProgress;
-
-        private static bool s_OpenFolderRequested;
-
-        private static bool s_CopyFolderRequested;
 
         private EntityQuery m_NodeQuery;
         private EntityQuery m_EdgeQuery;
@@ -50,52 +36,14 @@ namespace CSLModernMap.Systems
         private EntityQuery m_DistrictQuery;
         private EntityQuery? m_LeisureDistrictQuery;
 
-        private NativeHashMap<Entity, LotSizeEntry> m_LotSizeCache;
-
         private readonly Dictionary<Entity, string> m_PrefabNameCache = new Dictionary<Entity, string>();
-
-        private readonly Dictionary<string, int> m_RoleCounts = new Dictionary<string, int>();
-
-        private readonly Dictionary<string, int> m_ServiceCounts = new Dictionary<string, int>();
-
-        private readonly Dictionary<string, int> m_SubServiceCounts = new Dictionary<string, int>();
 
         private readonly Dictionary<Entity, NetCompositionInfo> m_NetCompositionCache =
             new Dictionary<Entity, NetCompositionInfo>();
 
         private readonly Dictionary<Entity, string> m_RoadSizeClassCache = new Dictionary<Entity, string>();
 
-        private readonly Dictionary<string, int> m_NetworkKindCounts = new Dictionary<string, int>();
-
-        private int m_SkippedAirspaceNetworkCount;
-
-        private int m_SkippedMarkerNetworkCount;
-
-        private int m_CustomRoadNameCount;
-
-        private int m_ExcludedNonBuildingCount;
-
-        private int m_ExcludedNoGeometryCount;
-
-        private int m_CustomBuildingNameCount;
-
-        private readonly HashSet<int> m_ExportedBuildingIds = new HashSet<int>();
-
-        private readonly Dictionary<int, List<int>> m_ExportedBuildingChildren =
-            new Dictionary<int, List<int>>();
-
-        private readonly Dictionary<int, float2> m_ExportedBuildingPositions =
-            new Dictionary<int, float2>();
-
         private Game.Prefabs.PrefabSystem m_PrefabSystem;
-
-        private int m_ExtensionCount;
-
-        private int m_UpgradeCount;
-
-        private int m_AttachedLinkCount;
-
-        private int m_UpgradeLinkCount;
 
         [Preserve]
         protected override void OnCreate()
@@ -153,6 +101,9 @@ namespace CSLModernMap.Systems
         protected override void OnDestroy()
         {
             CancelSatelliteExport();
+#if CS2_SATELLITE_TRIALS
+            CancelSatelliteTrials();
+#endif
             if (ReferenceEquals(s_Instance, this))
             {
                 s_Instance = null;
@@ -164,49 +115,13 @@ namespace CSLModernMap.Systems
         [Preserve]
         protected override void OnUpdate()
         {
-            if (s_OpenFolderRequested)
-            {
-                s_OpenFolderRequested = false;
-
-                ShellFolder.RevealOrCopy(
-                    ExportPaths.ExportDirectory,
-                    message => ShowNotification(FolderNoticeId, message));
-            }
-
-            if (s_CopyFolderRequested)
-            {
-                s_CopyFolderRequested = false;
-                ShellFolder.CopyOrComplain(
-                    ExportPaths.ExportDirectory,
-                    message => ShowNotification(FolderNoticeId, message));
-            }
-
             if (m_ExportTask != null)
-            {
                 UpdateExport();
-                return;
-            }
-
-            if (m_ExportStartFrame >= 0)
+            else if (m_PendingExport is { } request)
             {
-                if (UnityEngine.Time.frameCount >= m_ExportStartFrame)
-                {
-                    m_ExportStartFrame = -1;
-                    ProcessExport();
-                }
-                return;
+                m_PendingExport = null;
+                ProcessExport(request.Game, request.Satellite);
             }
-
-            if (!m_ExportRequested)
-            {
-                return;
-            }
-
-            m_ExportRequested = false;
-            // Let the options binding update and render before blocking on city capture.
-            m_ExportStartFrame = UnityEngine.Time.frameCount + (m_ExportWithSatellite ? 1 : 2);
-            if (!m_ExportWithSatellite)
-                MarkExportStarted("CSLModernMap.UI.ExportProgress.CapturingCity");
         }
 
         private void MarkExportStarted(string statusKey)
@@ -228,85 +143,34 @@ namespace CSLModernMap.Systems
             });
         }
 
-        internal static void RequestExport()
-        {
-            QueueExport(false);
-        }
-
-        internal static void RequestExportAndOpen()
-        {
-            QueueExport(true);
-        }
-
-        private static void QueueExport(bool openAfterwards)
-        {
-            var system = s_Instance;
-            if (system == null)
-            {
-                Mod.log.Warn("[export] 当前没有已载入的城市，无法执行导出");
-                return;
-            }
-
-            if (!IsExportBusy) system.PrepareExport(openAfterwards);
-        }
-
-        private void EnqueueExport(bool openAfterwards, bool withSatellite)
-        {
-            m_OpenAfterExport = openAfterwards;
-            m_ExportWithSatellite = withSatellite;
-            m_ExportRequested = true;
-            ExportReport.MarkQueued();
-        }
-
-        internal static void RequestOpenExportFolder()
-        {
-            if (s_Instance == null)
-            {
-                ShellFolder.RevealOrCopy(ExportPaths.ExportDirectory, null);
-                return;
-            }
-
-            s_OpenFolderRequested = true;
-        }
-
-        internal static void RequestCopyExportFolder()
-        {
-            if (s_Instance == null)
-            {
-                ShellFolder.CopyOrComplain(ExportPaths.ExportDirectory, null);
-                return;
-            }
-
-            s_CopyFolderRequested = true;
-        }
-
-        private void ProcessExport()
+        internal static void OpenExportFolder()
         {
             try
             {
-                var game = Game.SceneFlow.GameManager.instance;
-                if (game == null || (game.gameMode & GameMode.GameOrEditor) == 0)
-                {
-                    var noCity = ExportReport.NoCityReason;
-                    Mod.log.Warn("[export] 已拒绝请求：当前没有已加载的游戏或编辑器上下文");
-                    ExportReport.MarkFailed(noCity);
-                    m_OpenAfterExport = false;
-                    ShowNotification(ResultNoticeId, ExportReport.FailureNotice(noCity), ProgressState.Failed, 0);
-                    return;
-                }
+                ShellFolder.Open(ExportPaths.EnsureExportDirectory());
+            }
+            catch (Exception error)
+            {
+                Mod.log.Warn("[export] 无法打开导出目录: " + error.Message);
+                s_Instance?.ShowNotification(FolderNoticeId, ExportReport.OpenFailed(ExportPaths.ExportDirectory));
+            }
+        }
 
+        private void ProcessExport(GameManager game, bool satellite)
+        {
+            try
+            {
                 var directory = ExportPaths.EnsureExportDirectory();
-                if (game.gameMode == GameMode.Game && m_ExportWithSatellite)
+                if (satellite)
                 {
                     m_SatelliteExport = RunSatelliteExport(game, directory);
                     game.StartCoroutine(m_SatelliteExport);
                     return;
                 }
 
-                if (m_ExportWithSatellite)
-                    MarkExportStarted("CSLModernMap.UI.ExportProgress.CapturingCity");
-                var result = CaptureCmmExport(out var sections, directory);
-                BeginExportWrite(result, sections);
+                MarkExportStarted("CSLModernMap.UI.ExportProgress.CapturingCity");
+                var result = CaptureCmmExport(out var text, directory);
+                BeginExportWrite(result, text);
             }
             catch (Exception e)
             {
@@ -314,33 +178,21 @@ namespace CSLModernMap.Systems
             }
         }
 
-        private void BeginExportWrite(ExportResult result, string[] sections, byte[] satellitePng = null)
+        private void BeginExportWrite(ExportResult result, string[] text, byte[] satellitePng = null)
         {
-            m_ExportProgress = 0;
-            m_ShownExportProgress = 0;
-            ExportReport.MarkRunning("CSLModernMap.UI.ExportProgress.Writing", 0);
+            ExportReport.BeginWriting();
 
             // 后台只处理已采集的数据，不访问 ECS、游戏系统或 UI。
             m_ExportTask = Task.Run(() =>
             {
-                CmmWriter.Write(result.Path, sections,
-                    progress => Volatile.Write(ref m_ExportProgress, progress), satellitePng);
+                CmmWriter.Write(result.Path, text, ExportReport.ReportProgress, satellitePng);
                 return result;
             });
         }
 
         private void UpdateExport()
         {
-            if (!m_ExportTask.IsCompleted)
-            {
-                var progress = Volatile.Read(ref m_ExportProgress);
-                if (progress != m_ShownExportProgress)
-                {
-                    m_ShownExportProgress = progress;
-                    ExportReport.MarkRunning("CSLModernMap.UI.ExportProgress.Writing", progress);
-                }
-                return;
-            }
+            if (!m_ExportTask.IsCompleted) return;
 
             var task = m_ExportTask;
             m_ExportTask = null;
@@ -359,10 +211,7 @@ namespace CSLModernMap.Systems
                     result.IssueCount));
                 ShowNotification(ResultNoticeId, ExportReport.ResultNotice(result), ProgressState.Complete, 100);
 
-                s_RendererRetryMapPath = m_OpenAfterExport ? result.Path : null;
-                if (m_OpenAfterExport && m_ViewerWarning == null)
-                    OpenRenderer();
-                m_OpenAfterExport = false;
+                if (m_OpenAfterExport) OpenRenderer(result.Path);
             }
             catch (Exception e)
             {
@@ -372,7 +221,6 @@ namespace CSLModernMap.Systems
 
         private void FailExport(Exception e)
         {
-            m_OpenAfterExport = false;
             Mod.log.Error("[export] 导出失败: " + e);
             var reason = ExportReport.ShortReason(e);
             ExportReport.MarkFailed(reason);
@@ -406,7 +254,7 @@ namespace CSLModernMap.Systems
             return "";
         }
 
-        private static string GetRenderedDisplayName(
+        internal static string GetRenderedDisplayName(
             Game.UI.NameSystem nameSystem, Entity entity, string context, out bool isCustom)
         {
             isCustom = false;
@@ -433,53 +281,30 @@ namespace CSLModernMap.Systems
                 return "";
             }
 
-            string cached;
-            if (m_PrefabNameCache.TryGetValue(prefab, out cached))
+            if (m_PrefabNameCache.TryGetValue(prefab, out var name)) return name;
+            try
             {
-                return cached;
+                name = m_PrefabSystem.GetPrefabName(prefab);
+                if (string.IsNullOrEmpty(name) && m_PrefabSystem.TryGetPrefab(prefab, out Game.Prefabs.PrefabBase asset))
+                    name = asset?.name;
             }
-
-            var name = "";
-            if (m_PrefabSystem != null)
+            catch (Exception error)
             {
-                try
-                {
-                    name = m_PrefabSystem.GetPrefabName(prefab) ?? "";
-                    if (name.Length == 0)
-                    {
-                        Game.Prefabs.PrefabBase prefabBase;
-                        if (m_PrefabSystem.TryGetPrefab(prefab, out prefabBase) && prefabBase != null)
-                        {
-                            name = prefabBase.name ?? "";
-                        }
-                    }
-                }
-                catch (Exception e)
-                {
-                    Mod.log.Warn("[export] 预制体名称读取失败: " + e.GetType().Name + ": " + e.Message);
-                }
+                Mod.log.Warn("[export] 预制体名称读取失败: " + error.Message);
             }
-
-            m_PrefabNameCache[prefab] = name;
-            return name;
+            return m_PrefabNameCache[prefab] = name ?? "";
         }
 
-        private string GetNetworkKind(Entity entity, NetCompositionInfo section)
+        private static string GetNetworkKind(NetCompositionInfo section)
         {
-            if (section.AirspaceOnly) return null;
-            if (section.Waterway) return null;
-            if (EntityManager.HasComponent<Game.Net.Marker>(entity)
-                && !section.Taxiway
-                && !section.Runway) return null;
+            if (section.AirspaceOnly || section.Waterway) return null;
             if (section.Runway || section.Taxiway) return "ROAD";
+            if (section.Marker) return null;
             if (section.Pathway) return "BEAUTIFICATION";
-            if (EntityManager.HasComponent<Game.Net.Road>(entity)) return "ROAD";
-            if (section.TramLanes > 0
-                || EntityManager.HasComponent<Game.Net.TramTrack>(entity)) return "TRAM";
-            if (section.SubwayLanes > 0
-                || EntityManager.HasComponent<Game.Net.SubwayTrack>(entity)) return "METRO";
-            if (section.TrainLanes > 0
-                || EntityManager.HasComponent<Game.Net.TrainTrack>(entity)) return "RAIL";
+            if (section.Road) return "ROAD";
+            if (section.Tram) return "TRAM";
+            if (section.Subway) return "METRO";
+            if (section.Train) return "RAIL";
             return null;
         }
 
@@ -497,10 +322,16 @@ namespace CSLModernMap.Systems
             return "GROUND";
         }
 
+        private static void AppendVec3(StringBuilder json, Unity.Mathematics.float3 value)
+        {
+            json.Append("{\"x\": ").Append(CmmJson.FormatFloat(value.x))
+                .Append(", \"y\": ").Append(CmmJson.FormatFloat(value.y))
+                .Append(", \"z\": ").Append(CmmJson.FormatFloat(value.z)).Append('}');
+        }
+
         private const string ResultNoticeId = "CSLModernMap.Export.Result";
 
         private const string FolderNoticeId = "CSLModernMap.Export.Folder";
-
 
         private const string RendererNoticeId = "CSLModernMap.Renderer.Result";
 

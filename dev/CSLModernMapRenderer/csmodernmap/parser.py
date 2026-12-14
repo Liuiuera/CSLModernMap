@@ -35,6 +35,8 @@ from .data import Point
 # 地形文本节点可超过默认大小限制。
 _LXML_PARSER = LET.XMLParser(huge_tree=True)
 
+from .data import MapData, Point, SegmentType
+
 
 def _load_element_tree(path: str) -> ET.Element:
     """读取 .mmap 或 .mmap.gz 文件，返回根元素。
@@ -66,6 +68,55 @@ def _parse_points(parent: ET.Element) -> list:
 
 def _parse_bool(val: str) -> bool:
     return val.strip().lower() == "true"
+
+
+def parse_segment_types(root: ET.Element, mapdata: MapData | None = None) -> dict[str, SegmentType] | None:
+    """读取道路类型。旧调用写入 MapData，CMM 加载器直接使用返回的字典。"""
+    result = {} if mapdata is None else mapdata.segment_types
+    for st in root.iterfind("SegmentTypes/ST"):
+        vehicles = set()
+        directions = set()
+        pedestrian = False
+        car_lanes = 0
+        left, right = float("inf"), float("-inf")
+        for lane in st.iterfind("Lanes/Lane"):
+            try:
+                pos = float(lane.get("pos", 0))
+                width = float(lane.get("width", 0))
+            except ValueError:
+                continue
+            left = min(left, pos - width / 2)
+            right = max(right, pos + width / 2)
+            kind = lane.get("type", "").strip()
+            if kind == "Pedestrian":
+                pedestrian = True
+            elif kind == "Vehicle":
+                types = [item.strip() for item in lane.get("vType", "").split(",")]
+                vehicles.update(types)
+                car_lanes += types.count("Car")
+                if "Car" in types or "Train" in types:
+                    directions.add(lane.get("dir", "").strip())
+        if vehicles & {"Blimp", "Ferry"}:
+            continue
+        name = st.get("name", "")
+        info = SegmentType(
+            name=name,
+            highway=_parse_bool(st.get("highway", "")),
+            road=bool(vehicles & {"Car", "Plane"}),
+            width=max(int(right - left), 3) if right > left else 0.0,
+            car_lane_count=car_lanes,
+            lane_dir=int("Forward" in directions) - int("Backward" in directions),
+            rail="Train" in vehicles,
+            tram="Tram" in vehicles,
+            metro="Metro" in vehicles,
+            monorail="Monorail" in vehicles,
+            cablecar="CableCar" in vehicles,
+        )
+        if not (info.road or info.highway or info.is_rail):
+            info.beautification = pedestrian or "Bicycle" in vehicles
+        result[name] = info
+    if mapdata is None:
+        return result
 
 
 def _parse_zone_grid(text: str):

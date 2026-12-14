@@ -27,7 +27,7 @@ def test_snapshot_keeps_large_payloads_in_dedicated_queries(backend):
     backend.last_diagnostics = {"stats": {"rendered": 7}}
     try:
         snapshot = server.dispatch("getSnapshot", {})
-        server.dispatch("hello", {"protocolVersion": 2})
+        server.dispatch("hello", {"protocolVersion": 1.1})
         assert server.dispatch("getSnapshot", {}) == snapshot
         backend.facility_poi_catalog.assert_not_called()
         assert snapshot["mapTransitOptions"]["line_ids"] == [5, 9]

@@ -1,7 +1,9 @@
 // 已冻结作品的绘制与观察；相机和窗口变化不进入作品数据。
-import type {Map as MapLibreMap, CameraOptions} from 'maplibre-gl';
+import type {Map as MapLibreMap, BackgroundLayerSpecification, CameraOptions, VisibilitySpecification} from 'maplibre-gl';
 import {i18n} from './i18n';
 import './artwork-view.css';
+
+type ArtworkPaintProperty = 'line-width' | 'line-gap-width' | 'line-offset' | 'circle-radius' | 'circle-stroke-width';
 
 type Point = [number, number];
 type Box = [number, number, number, number];
@@ -92,12 +94,12 @@ export class ArtworkView {
   private previousCamera: (CameraOptions & {padding: ReturnType<MapLibreMap['getPadding']>}) | null = null;
   private previousMaxZoom = 24;
   private previousMinZoom = 8;
-  private previousBackground: unknown;
-  private hiddenLayers = new Map<string, 'visible' | 'none' | undefined>();
+  private previousBackground: NonNullable<BackgroundLayerSpecification['paint']>['background-color'];
+  private hiddenLayers = new Map<string, VisibilitySpecification | undefined>();
   private tool: ArtworkTool = 'select';
   private drag: {id: number; start: Point; last: Point; moved: boolean; canPick: boolean} | null = null;
   private requestedAt = 0;
-  private basePaint = new Map<string, {id: string; property: string; value: any}>();
+  private basePaint = new Map<string, {id: string; property: ArtworkPaintProperty; value: any}>();
   private renderMaskTimer = 0;
   private renderNoticeAt: number | null = null;
   private pendingLocation: Point[] | null = null;
@@ -147,7 +149,7 @@ export class ArtworkView {
     if (!this.payload?.previewBase) return;
     this.restorePaint();
     for (const layer of this.map.getStyle().layers ?? []) {
-      const properties = layer.type === 'line' ? ['line-width', 'line-gap-width', 'line-offset'] :
+      const properties: ArtworkPaintProperty[] = layer.type === 'line' ? ['line-width', 'line-gap-width', 'line-offset'] :
         layer.type === 'circle' ? ['circle-radius', 'circle-stroke-width'] : [];
       for (const property of properties) {
         const value = this.map.getPaintProperty(layer.id, property);

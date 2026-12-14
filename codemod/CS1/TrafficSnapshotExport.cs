@@ -12,7 +12,7 @@ namespace CSLModernMap.Traffic
     public class TrafficSnapshotExport
     {
         /// <summary>
-        /// 2.0 保留红绿灯节点，移除 lights[].states 和 stats.lightStates。
+        /// 1.3 保留红绿灯节点，移除 lights[].states 和 stats.lightStates。
         /// 1.2 新增红绿灯数据。1.1 新增车道拥堵与路段统计。
         /// </summary>
         public string schemaVersion { get; set; }
@@ -37,7 +37,7 @@ namespace CSLModernMap.Traffic
 
         public TrafficSnapshotExport()
         {
-            schemaVersion = "2.0";
+            schemaVersion = "1.3";
             cityName = string.Empty;
             timestamp = string.Empty;
             simulationPaused = false;

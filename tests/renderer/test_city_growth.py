@@ -479,5 +479,27 @@ def test_stage_change_keeps_zoom_and_viewport(city, modern_style, browser_page):
         assert False in browser_page.evaluate(building_states)
         browser_page.evaluate("c => window.cslPreview.dispatch(c)", request)
         browser_page.wait_for_function("() => events.filter(e => e.type === 'growthReady').length === 3")
+        # Transit replaces replay geometry while previously requested tiles may still arrive.
+        browser_page.evaluate("""async () => {
+            const map = window.__testMap;
+            const manager = map.style.tileManagers.buildings;
+            const tiles = manager._inViewTiles.getAllTiles().filter(t => t.buckets?.buildings)
+                .map(t => Object.assign(Object.create(t), {
+                    buckets: {...t.buckets}, latestFeatureIndex: t.latestFeatureIndex, featureStateRevision: -1
+                }));
+            if (!tiles.length) throw Error('Missing replay tiles');
+            const state = Object.assign(Object.create(manager._state), {state: structuredClone(manager._state.state)});
+            await window.cslPreview.dispatch({type: 'setContextMode', mode: 'transit'});
+            await map.once('idle');
+            for (const tile of tiles) {
+                state.initializeTileState(tile, map.style);
+            }
+            await window.cslPreview.dispatch({type: 'setLayerVisibility', layer: 'building', visible: false});
+            await window.cslPreview.dispatch({type: 'setLayerVisibility', layer: 'building', visible: true});
+            await window.cslPreview.dispatch({type: 'setContextMode', mode: 'map'});
+        }""")
+        browser_page.wait_for_function("() => __testMap.loaded() || events.some(e => e.type === 'renderError')")
+        assert building_outline_pixels("restored") > 0
+        assert not browser_page.evaluate("events.filter(e => e.type === 'renderError')")
     finally:
         server.close()

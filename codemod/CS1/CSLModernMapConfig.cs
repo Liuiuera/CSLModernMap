@@ -1,6 +1,5 @@
 using System;
 using System.IO;
-using System.Xml;
 using System.Xml.Serialization;
 using AlgernonCommons.Notifications;
 using AlgernonCommons.XML;
@@ -60,52 +59,15 @@ namespace CSLModernMap.Config
             XMLFileUtils.Save<CSLModernMapConfig>(SettingsFileName);
         }
 
-        /// <summary>
-        /// 一次性迁移：把旧版配置里的 LastSeenVersion 写入 AlgernonCommons WhatsNew
-        /// 的「最后已通知版本」。
-        ///
-        /// 背景：旧版 UpdateNotice 把已看版本记在 &lt;LastSeenVersion&gt; 元素；
-        /// 新设置类没有该属性（XmlSerializer 会静默忽略未知元素），若不迁移，
-        /// 老用户升级后会被重复弹已经看过的更新说明。
-        ///
-        /// 只在 WhatsNewVersion 尚未写入（首次升级运行）时执行；迁移结果由调用方
-        /// （CSLModernMap.LoadSettings）立即保存。
-        /// </summary>
-        public static void MigrateLegacyLastSeenVersion()
+        // Read the legacy field during normal XML loading; only WhatsNewVersion is written.
+        [XmlElement("LastSeenVersion")]
+        public string LegacyLastSeenVersion
         {
-            try
+            get => null;
+            set
             {
-                // WhatsNew 内部默认版本为 0.0；非 0.0 说明新设置文件已带 WhatsNewVersion。
-                if (!string.Equals(WhatsNew.LastNotifiedVersionString, "0.0", StringComparison.Ordinal))
-                {
-                    return;
-                }
-
-                if (!File.Exists(SettingsFileName))
-                {
-                    return;
-                }
-
-                XmlDocument doc = new XmlDocument();
-                doc.Load(SettingsFileName);
-                XmlNode node = doc.SelectSingleNode("//LastSeenVersion");
-                if (node == null)
-                {
-                    return;
-                }
-
-                string lastSeen = node.InnerText == null ? string.Empty : node.InnerText.Trim();
-                if (string.IsNullOrEmpty(lastSeen))
-                {
-                    return;
-                }
-
-                // setter 内部用 new Version() 解析，非法值会被安全忽略（保持原状）。
-                WhatsNew.LastNotifiedVersionString = lastSeen;
-            }
-            catch (Exception)
-            {
-                // 迁移失败不影响游戏启动；最坏情况是老用户再看一次更新说明。
+                if (WhatsNew.LastNotifiedVersionString == "0.0")
+                    WhatsNew.LastNotifiedVersionString = value?.Trim();
             }
         }
     }

@@ -74,7 +74,7 @@ namespace CSLModernMap.Exporter
         }
         private static void CapFaces(List<XMLVector3> cap, Vector3 center, List<List<XMLVector3>> faces)
         { for (int i = 1; i < cap.Count; i++) faces.Add(new List<XMLVector3> { Xml(center), cap[i - 1], cap[i] }); }
-        internal static NetworkFacts Facts(NetSegment segment, XMLNode start, XMLNode end)
+        internal static NetworkFacts Facts(NetSegment segment, XMLNode start, XMLNode end, bool tmpeEnabled, NetLane[] lanes)
         {
             NetInfo info = segment.Info; NetAI ai = info.m_netAI;
             NetworkFacts result = new NetworkFacts();
@@ -86,8 +86,12 @@ namespace CSLModernMap.Exporter
             bool airport = false, pedestrian = false, water = false;
             if (info.m_lanes != null && info.m_lanes.Length > 0)
                 result.CarForward = result.CarBackward = false;
+            uint nextLaneId = tmpeEnabled ? segment.m_lanes : 0;
             if (info.m_lanes != null) foreach (NetInfo.Lane lane in info.m_lanes)
             {
+                uint laneId = nextLaneId;
+                if (laneId >= lanes.Length) laneId = 0;
+                nextLaneId = laneId == 0 ? 0u : lanes[laneId].m_nextLane;
                 string vehicles = lane.m_vehicleType.ToString();
                 pedestrian |= (lane.m_laneType & NetInfo.LaneType.Pedestrian) != 0 || ContainsFlag(vehicles, "Bicycle");
                 if ((lane.m_laneType & (NetInfo.LaneType.Vehicle | NetInfo.LaneType.TransportVehicle)) != 0)
@@ -97,29 +101,40 @@ namespace CSLModernMap.Exporter
                 for (int i = 0; i < names.Length; i++) if (ContainsFlag(vehicles, names[i]) && !result.Tracks.Contains(kinds[i])) result.Tracks.Add(kinds[i]);
                 if ((lane.m_laneType & (NetInfo.LaneType.Vehicle | NetInfo.LaneType.TransportVehicle)) == 0
                     || (lane.m_vehicleType & VehicleInfo.VehicleType.Car) == 0) continue;
-                NetInfo.Direction direction = lane.m_finalDirection;
-                if ((direction & (NetInfo.Direction.Forward | NetInfo.Direction.Backward)) == 0)
+                NetInfo.Direction direction = EffectiveDirection(lane.m_finalDirection, result.Invert);
+                bool goesForward = (direction & NetInfo.Direction.Forward) != 0;
+                bool goesBackward = (direction & NetInfo.Direction.Backward) != 0;
+                bool privateCars = (lane.m_laneType & NetInfo.LaneType.Vehicle) != 0;
+                if (!goesForward && !goesBackward)
                 {
-                    if ((lane.m_laneType & NetInfo.LaneType.Vehicle) != 0)
+                    if (privateCars)
                     {
-                        // Unknown direction permits either side without replacing known access.
                         if (result.CarForward != true) result.CarForward = null;
                         if (result.CarBackward != true) result.CarBackward = null;
                     }
                     continue;
                 }
                 result.CarLaneCount++;
-                forward |= (direction & NetInfo.Direction.Forward) != 0;
-                backward |= (direction & NetInfo.Direction.Backward) != 0;
-                if ((lane.m_laneType & NetInfo.LaneType.Vehicle) != 0)
+                forward |= goesForward;
+                backward |= goesBackward;
+                if (!privateCars) continue;
+                result.CarForward |= goesForward;
+                result.CarBackward |= goesBackward;
+
+                float limit;
+                if (tmpeEnabled)
                 {
-                    NetInfo.Direction effective = EffectiveDirection(direction, result.Invert);
-                    result.CarForward |= (effective & NetInfo.Direction.Forward) != 0;
-                    result.CarBackward |= (effective & NetInfo.Direction.Backward) != 0;
+                    if (laneId == 0) continue;
+                    try { limit = TmpeSpeedLimit(laneId, lane); }
+                    catch (Exception) { continue; }
                 }
+                else limit = lane.m_speedLimit;
+                limit *= 50f / 3.6f;
+                if (!(limit > 0) || float.IsInfinity(limit)) continue;
+                if (goesForward) result.CarForwardSpeedMps = Math.Max(result.CarForwardSpeedMps, limit);
+                if (goesBackward) result.CarBackwardSpeedMps = Math.Max(result.CarBackwardSpeedMps, limit);
             }
             result.Direction = forward && !backward ? 1 : backward && !forward ? -1 : 0;
-            if (result.Invert) result.Direction = -result.Direction;
             string name = (info.name ?? "").ToLowerInvariant();
             string[] lineTerms = { "cable car line", "cablecar line", "monorail line", "metro line", "train line", "tram line", "bus line", "trolleybus line", "ship line", "ferry line", "airplane line", "helicopter line" };
             string[] transits = { "CABLECAR", "CABLECAR", "MONORAIL", "METRO", "TRAIN", "TRAM", "BUS", "TROLLEYBUS", "SHIP", "FERRY", "AIRPLANE", "HELICOPTER" };
@@ -128,29 +143,11 @@ namespace CSLModernMap.Exporter
                 : (!water || ai is ShipDockAI) && (pedestrian || info.GetService() == ItemClass.Service.Beautification) ? "BEAUTIFICATION" : "OTHER";
             return result;
         }
-        internal static void CaptureCarSpeeds(NetSegment segment, NetworkFacts result)
+        // Keep the optional TM:PE assembly outside the vanilla lane reader's JIT boundary.
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static float TmpeSpeedLimit(uint laneId, NetInfo.Lane lane)
         {
-            NetInfo info = segment.Info;
-            uint laneId = segment.m_lanes;
-            for (int i = 0; info.m_lanes != null && i < info.m_lanes.Length && laneId != 0; i++)
-            {
-                NetInfo.Lane lane = info.m_lanes[i];
-                if ((lane.m_laneType & NetInfo.LaneType.Vehicle) != 0
-                    && (lane.m_vehicleType & VehicleInfo.VehicleType.Car) != 0)
-                {
-                    float limit = TrafficManager.Constants.ManagerFactory.SpeedLimitManager
-                        .GetGameSpeedLimit(laneId, lane) * (50f / 3.6f);
-                    NetInfo.Direction effective = EffectiveDirection(lane.m_finalDirection, result.Invert);
-                    if (!float.IsNaN(limit) && !float.IsInfinity(limit) && limit > 0)
-                    {
-                        if ((effective & NetInfo.Direction.Forward) != 0)
-                            result.CarForwardSpeedMps = System.Math.Max(result.CarForwardSpeedMps, limit);
-                        if ((effective & NetInfo.Direction.Backward) != 0)
-                            result.CarBackwardSpeedMps = System.Math.Max(result.CarBackwardSpeedMps, limit);
-                    }
-                }
-                laneId = NetManager.instance.m_lanes.m_buffer[laneId].m_nextLane;
-            }
+            return TrafficManager.Constants.ManagerFactory.SpeedLimitManager.GetGameSpeedLimit(laneId, lane);
         }
         private static bool ContainsFlag(string values, string value)
         { foreach (string item in values.Split(',')) if (item.Trim() == value) return true; return false; }
@@ -166,38 +163,6 @@ namespace CSLModernMap.Exporter
         // NetInfo lane positions use the opposite side unless the segment is inverted.
         internal static float EffectiveLanePosition(float position, bool invert)
         { return invert ? position : -position; }
-        internal static void CaptureTracks(ushort id, NetSegment segment, NetManager manager, NetworkFacts facts)
-        {
-            if (facts.Kind != "ROAD" || facts.Tracks.Count == 0) return;
-            string[] kinds = { "METRO", "RAIL", "TRAM", "MONORAIL", "CABLECAR" };
-            string[] vehicles = { "Metro", "Train", "Tram", "Monorail", "CableCar" };
-            Dictionary<string, List<Bezier3>> curves = new Dictionary<string, List<Bezier3>>();
-            uint laneId = segment.m_lanes; HashSet<uint> visited = new HashSet<uint>();
-            Vector3 start = manager.m_nodes.m_buffer[segment.m_startNode].m_position;
-            for (int i = 0; i < segment.Info.m_lanes.Length && laneId != 0; i++)
-            {
-                if (laneId >= manager.m_lanes.m_buffer.Length || !visited.Add(laneId)) throw new InvalidOperationException("Invalid track lane chain: " + id);
-                NetLane lane = manager.m_lanes.m_buffer[laneId]; NetInfo.Lane definition = segment.Info.m_lanes[i];
-                if (lane.m_segment != id) throw new InvalidOperationException("Track lane belongs to another segment: " + id);
-                if ((definition.m_laneType & (NetInfo.LaneType.Vehicle | NetInfo.LaneType.TransportVehicle)) != 0)
-                for (int t = 0; t < kinds.Length; t++) if (ContainsFlag(definition.m_vehicleType.ToString(), vehicles[t]))
-                {
-                    List<Bezier3> group; if (!curves.TryGetValue(kinds[t], out group)) { group = new List<Bezier3>(); curves.Add(kinds[t], group); facts.TrackWidth[kinds[t]] = 0; }
-                    Bezier3 curve = lane.m_bezier;
-                    if ((curve.d - start).sqrMagnitude < (curve.a - start).sqrMagnitude) curve = new Bezier3(curve.d, curve.c, curve.b, curve.a);
-                    group.Add(curve); facts.TrackWidth[kinds[t]] += definition.m_width;
-                }
-                laneId = lane.m_nextLane;
-            }
-            foreach (string kind in facts.Tracks)
-            {
-                List<Bezier3> group;
-                if (!curves.TryGetValue(kind, out group) || group.Count == 0) throw new InvalidOperationException("No native " + kind + " lane curve: " + id);
-                Vector3 a = Vector3.zero, b = Vector3.zero, c = Vector3.zero, d = Vector3.zero;
-                foreach (Bezier3 curve in group) { a += curve.a; b += curve.b; c += curve.c; d += curve.d; }
-                facts.TrackGeometry[kind] = Sample(new Bezier3(a / group.Count, b / group.Count, c / group.Count, d / group.Count));
-            }
-        }
         private static Corner GetCorner(ref NetSegment segment, ushort id, bool start, bool left)
         {
             Corner result = new Corner();
@@ -312,20 +277,9 @@ namespace CSLModernMap.Exporter
                 }
                 catch (Exception ex) { snapshot.Problems.Add("Segment " + record.Id + " footprint failed; centerline fallback: " + ex.Message); }
             }
-            List<string> missing = new List<string>();
-            foreach (XMLSegment record in snapshot.SegmentList)
-            {
-                NetworkFacts facts;
-                if (!snapshot.Networks.TryGetValue(record.Id, out facts)) continue;
-                if ((facts.Kind == "ROAD" || facts.Kind == "BEAUTIFICATION") && facts.Footprint == null)
-                    missing.Add(record.Id.ToString(System.Globalization.CultureInfo.InvariantCulture));
-            }
-            if (missing.Count > 0)
-                snapshot.Information.Add("No native footprint for " + missing.Count
-                    + " road segments; centerline fallback used: " + string.Join(",", missing.ToArray()));
         }
         internal static List<XMLVector3> BuildRing(Mouth startMouth, Mouth endMouth, List<Mouth> start, List<Mouth> end,
-            NetNode.Flags startFlags, NetNode.Flags endFlags, Vector3 startPosition, Vector3 endPosition, bool validate = true)
+            NetNode.Flags startFlags, NetNode.Flags endFlags, Vector3 startPosition, Vector3 endPosition)
         {
             start = Compatible(startMouth, start); end = Compatible(endMouth, end);
             // Road bodies and node sectors overlap on short, wide segments. A
@@ -340,9 +294,7 @@ namespace CSLModernMap.Exporter
             BodyFaces(Connect(startMouth.Left, endMouth.Right, false), Connect(startMouth.Right, endMouth.Left, false), faces, 0);
             CapFaces(startCap, startPosition, faces); CapFaces(endCap, endPosition, faces);
             endCap.Reverse(); body.AddRange(endCap); body.AddRange(right); startCap.Reverse(); body.AddRange(startCap); faces.Add(body);
-            List<XMLVector3> ring = Union(faces);
-            if (validate && !Valid(ring)) throw new InvalidOperationException("Non-simple or degenerate road footprint");
-            return ring;
+            return Union(faces);
         }
         private static List<XMLVector3> Union(List<List<XMLVector3>> surfaces)
         {
@@ -390,7 +342,9 @@ namespace CSLModernMap.Exporter
             // island lies outside every segment's local sector and stays empty.
             List<XMLVector3> ring = new List<XMLVector3>();
             foreach (Clipping.IntPoint p in boundary) ring.Add(new XMLVector3(p.X / 1000f, 0, p.Y / 1000f));
-            Clean(ring); return ring;
+            Clean(ring);
+            if (ring.Count < 3) throw new InvalidOperationException("Road surface has no polygon");
+            return ring;
         }
         private static List<Mouth> Compatible(Mouth own, List<Mouth> mouths)
         {
@@ -410,7 +364,7 @@ namespace CSLModernMap.Exporter
                 if (Math.Abs(a.X - b.X) < 0.001 && Math.Abs(a.Z - b.Z) < 0.001) ring.RemoveAt(i);
             }
             // A shared Middle-node corner can coincide with the center partition.
-            // Remove collinear zero-area spikes before checking topology.
+            // Remove collinear zero-area spikes from the outline.
             bool changed = true;
             while (changed && ring.Count >= 3)
             {
@@ -422,27 +376,5 @@ namespace CSLModernMap.Exporter
         }
         private static double Cross(XMLVector3 a, XMLVector3 b, XMLVector3 c)
         { return (double)(b.X - a.X) * (c.Z - a.Z) - (double)(b.Z - a.Z) * (c.X - a.X); }
-        private static bool Intersect(XMLVector3 a, XMLVector3 b, XMLVector3 c, XMLVector3 d)
-        {
-            if (Math.Max(a.X, b.X) + 1e-4 < Math.Min(c.X, d.X) || Math.Max(c.X, d.X) + 1e-4 < Math.Min(a.X, b.X)
-                || Math.Max(a.Z, b.Z) + 1e-4 < Math.Min(c.Z, d.Z) || Math.Max(c.Z, d.Z) + 1e-4 < Math.Min(a.Z, b.Z)) return false;
-            return Cross(a, b, c) * Cross(a, b, d) <= 0 && Cross(c, d, a) * Cross(c, d, b) <= 0;
-        }
-        internal static bool Valid(List<XMLVector3> ring)
-        {
-            if (ring.Count < 3) return false; double area = 0;
-            for (int i = 0; i < ring.Count; i++)
-            {
-                XMLVector3 a = ring[i], b = ring[(i + 1) % ring.Count];
-                if (float.IsNaN(a.X) || float.IsNaN(a.Z) || float.IsInfinity(a.X) || float.IsInfinity(a.Z)) return false;
-                area += (double)a.X * b.Z - (double)a.Z * b.X;
-                for (int j = i + 2; j < ring.Count; j++)
-                {
-                    if (i == 0 && j == ring.Count - 1) continue;
-                    if (Intersect(a, b, ring[j], ring[(j + 1) % ring.Count])) return false;
-                }
-            }
-            return Math.Abs(area) > 0.01;
-        }
     }
 }

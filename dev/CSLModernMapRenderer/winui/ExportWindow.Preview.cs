@@ -34,8 +34,16 @@ internal sealed partial class ExportWindow
             _format.Items.Add(option);
         }
         _format.Visibility = Visible(formats.Length > 1);
-        _format.SelectedIndex = Math.Max(0, Array.IndexOf(formats, formats.Contains(requested) ? requested : saved));
-        _format.SelectionChanged += (_, _) => UpdateFormat();
+        var initial = Math.Max(0, Array.IndexOf(formats, formats.Contains(requested) ? requested : saved));
+        SelectedFormat = formats[initial];
+        _format.SelectedIndex = initial;
+        _format.SelectionChanged += (_, _) =>
+        {
+            // RadioButtons 切换时可能先取消旧选项，再选中新项。
+            if (_format.SelectedItem is not RadioButton { Tag: string next } || next == SelectedFormat) return;
+            SelectedFormat = next;
+            UpdateFormat();
+        };
     }
 
     private string? FormatDescription(string format) => format switch

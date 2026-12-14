@@ -14,7 +14,7 @@ import traceback
 from .. import i18n
 from ..task_error import error_payload
 
-PROTOCOL_VERSION = 2
+PROTOCOL_VERSION = 1.1
 _OPERATIONS = {"prepareRmpProject": "metro",
                "export": "export", "open": "open", "openDocument": "open"}
 

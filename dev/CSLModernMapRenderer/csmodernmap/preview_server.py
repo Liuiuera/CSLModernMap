@@ -15,7 +15,7 @@ from typing import Any
 from urllib.parse import unquote, urlsplit
 
 from ._paths import icons_library_dir
-from .preview_geojson import _json_bytes, _traffic_collection
+from .preview_geojson import _json_bytes, _preview_3d_bridges, _traffic_collection
 
 
 _TRANSFER_CHUNK = 1024 * 1024
@@ -39,6 +39,22 @@ class PreviewSceneBundle:
     navigation_session: Any = field(default=None, repr=False)
     _navigation_lock: Any = field(default_factory=threading.Lock, repr=False)
     _traffic_lock: Any = field(default_factory=threading.Lock, repr=False)
+
+    _preview3d_lock: Any = field(default_factory=threading.Lock, repr=False)
+    _preview3d: bytes | None = field(default=None, init=False, repr=False)
+
+    def preview3d_payload(self) -> bytes | None:
+        session = self.navigation_session
+        if session is None or "preview3d" not in self.manifest:
+            return None
+        with self._preview3d_lock:
+            if self._preview3d is None:
+                from .preview_terrain import preview_3d_grid
+                self._preview3d = _json_bytes({
+                    "terrain": preview_3d_grid(session.document.terrain, self.manifest["world"]["bounds"]),
+                    "bridges": _preview_3d_bridges(session.road_scene()),
+                })
+            return self._preview3d
 
     def traffic_path(self) -> Path:
         path = self.root / "traffic.geojson"
@@ -134,6 +150,15 @@ class _PreviewRequestHandler(BaseHTTPRequestHandler):
                 with source:
                     self._data_headers(os.fstat(source.fileno()).st_size, "application/geo+json; charset=utf-8")
                     return shutil.copyfileobj(source, self.wfile, length=_TRANSFER_CHUNK)
+            if relative == ["preview3d.json"]:
+                try:
+                    body = bundle.preview3d_payload()
+                except ValueError:
+                    logging.getLogger(__name__).exception("3D preview generation failed")
+                    return self.send_error(500, "3D preview generation failed")
+                if body is None:
+                    return self.send_error(404)
+                return self._data(body, "application/json; charset=utf-8")
             if relative == ["navigation.json"]:
                 payload = bundle.navigation_payload()
                 if payload is None:
