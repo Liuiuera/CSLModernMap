@@ -9,6 +9,11 @@ GROWTH_LAYERS = {"terrain", "water", "road", "building", "railway", "label", "po
 GROWTH_GIF_SIZES = (512, 1024, 2048)
 GROWTH_GIF_DEFAULT_SIZE = 1024
 DEFAULT_PLAYBACK = (0, 100, 3000)
+DURATION_MIN, DURATION_MAX, DURATION_STEP = 500, 60000, 100
+
+
+class GrowthParameterError(ValueError):
+    """城市发展阶段或播放参数无效。"""
 
 
 def stage_visibility(layers, stage):
@@ -19,7 +24,7 @@ def stage_visibility(layers, stage):
 
 def validate_stage(value):
     if type(value) is not int or not 0 <= value <= 100:
-        raise ValueError("City growth stage must be an integer between 0 and 100")
+        raise GrowthParameterError("City growth stage must be an integer between 0 and 100")
     return value
 
 
@@ -27,14 +32,14 @@ def validate_playback(value):
     if value is None:
         return DEFAULT_PLAYBACK
     if not isinstance(value, dict):
-        raise ValueError("City growth playback must be an object")
+        raise GrowthParameterError("City growth playback must be an object")
     start = validate_stage(value.get("start"))
     end = validate_stage(value.get("end"))
     if start >= end:
-        raise ValueError("City growth start must be before end")
+        raise GrowthParameterError("City growth start must be before end")
     duration = value.get("durationMs")
-    if type(duration) is not int or not 500 <= duration <= 60000 or duration % 100:
-        raise ValueError("City growth duration must be 0.5 to 60 seconds in 0.1 second steps")
+    if type(duration) is not int or not DURATION_MIN <= duration <= DURATION_MAX or duration % DURATION_STEP:
+        raise GrowthParameterError("City growth duration must be 0.5 to 60 seconds in 0.1 second steps")
     return start, end, duration
 
 

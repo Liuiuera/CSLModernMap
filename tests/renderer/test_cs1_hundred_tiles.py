@@ -10,6 +10,7 @@ from style_fixtures import complete_style
 
 
 def test_hundred_tiles_world_and_selection(monkeypatch):
+    from csmodernmap.engine.selection import Selection
     from csmodernmap.export_region import document_bounds
     from csmodernmap.map_extent import document_city_bounds
 
@@ -24,10 +25,13 @@ def test_hundred_tiles_world_and_selection(monkeypatch):
     doc.terrain = NS(rows=1201, cols=1201, cell=16, origin=NS(x=-8648, z=-8648))
     backend.document = doc
     assert document_bounds(doc) == document_city_bounds(doc) == backend.world_rect() == city
-    backend.set_tile_range(10, "center")
-    assert backend.capture_png_export_job("normal")["region"] == city
-    backend.set_tile_range(1, "manual", bounds=northeast)
-    assert backend.capture_png_export_job("normal")["region"] == northeast
+    selection = Selection(backend, None)
+    assert selection.preset({"tiles": 1})["bounds"] == (0, 0, 1920, 1920)
+    with pytest.raises(ValueError, match="invalid range tile count"):
+        selection.preset({"tiles": 11})
+    preset = selection.preset({"tiles": 10})
+    assert backend.capture_png_export_job("normal", region=preset["bounds"])["region"] == city
+    assert backend.capture_png_export_job("normal", region=northeast)["region"] == northeast
 
     # A cropped raster still uses the original tile lattice.
     doc.terrain = NS(rows=121, cols=121, cell=16, origin=NS(x=8632, z=8632))
@@ -47,9 +51,9 @@ def test_native_hundred_tiles_render(region, tmp_path):
     from csmodernmap.cmm import DocumentSession
     from csmodernmap.export_region import document_bounds
     from csmodernmap.layers.built_area_layer import BuiltAreaLayer
-    from csmodernmap.preview_scene import world_to_geo
+    from csmodernmap.preview_scene import PreviewSceneCompiler, world_to_geo
     from csmodernmap.renderer import Renderer
-    from csmodernmap.web_export_v2 import export_web
+    from csmodernmap.web_export_v2 import export_preview_bundle
 
     path = os.environ.get("CS1_HUNDRED_TILES_FIXTURE")
     if not path:
@@ -75,9 +79,13 @@ def test_native_hundred_tiles_render(region, tmp_path):
         assert img.getpixel((0, 0))[:3] == (255, 255, 255)
 
     html = tmp_path / "map.html"
-    export_web(session, style, "HundredTiles fixture", html, options={
-        "region": region, "bounds": region, "navigation_enabled": False,
-        "visibility": {"satellite": True, "district": True, "zone": True}})
+    bundle = PreviewSceneCompiler.compile_full(
+        session, style, 1, options={"bounds": region},
+        visibility={"satellite": True, "district": True, "zone": True})
+    try:
+        export_preview_bundle(bundle, "HundredTiles fixture", html, region=region, navigation_enabled=False)
+    finally:
+        bundle.close()
     payload = json.loads(html.read_text(encoding="utf-8").split(
         "<script>window.__CSL_SCENE__=", 1)[1].split(";</script>", 1)[0])
     manifest = payload["manifest"]
@@ -116,7 +124,7 @@ def test_unknown_grid_fits_available_objects_without_claiming_81_tiles():
     assert layer_grid_bounds(doc) == bounds
 
 
-def test_unknown_grid_archive_keeps_roads_and_buildings_visible(modern_style, tmp_path):
+def test_standard_grid_fallback_retains_outer_road_track_and_building(modern_style, tmp_path):
     import json
     from csmodernmap.cmm import DocumentSession
     from csmodernmap.export_region import document_bounds
@@ -128,17 +136,24 @@ def test_unknown_grid_archive_keeps_roads_and_buildings_visible(modern_style, tm
     if not path:
         pytest.skip("Set CS1_UNKNOWN_GRID_FIXTURE to the production C# map-grid recovery archive")
     doc = load_document(path, validate=True)
-    assert [(segment.id, segment.kind) for segment in doc.networks] == [(7, "ROAD"), (-57, "TRAM")]
+    assert [(segment.id, segment.kind.value, segment.track_kinds) for segment in doc.networks] == [
+        (7, "ROAD", ["TRAM"])]
     assert [building.id for building in doc.buildings] == [8]
-    assert any("terrain layout" in issue.message for issue in doc.issues)
-    bounds = document_bounds(doc)
+    assert document_bounds(doc) == (-8640, -8640, 8640, 8640)
+    assert doc.terrain.height.values.shape == doc.terrain.water_depth.values.shape == (1081, 1081)
+    assert doc.terrain.height.values[-1, -1] == 3
+    assert doc.terrain.water_depth.values[-1, -1] == 0.5
+    # The C# fixture puts both objects outside the standard 81 tiles.
+    bounds = (8000, 8000, 11500, 10500)
     session = DocumentSession(doc)
-    bundle = PreviewSceneCompiler.compile_full(session, modern_style, 1)
+    bundle = PreviewSceneCompiler.compile_full(session, modern_style, 1, options={"bounds": bounds})
     try:
         assert tuple(bundle.manifest["world"]["bounds"]) == bounds
         roads = json.loads((bundle.root / "roads.geojson").read_text())["features"]
         buildings = json.loads((bundle.root / "buildings.geojson").read_text())["features"]
+        tracks = json.loads((bundle.root / "railway.geojson").read_text())["features"]
         assert roads and buildings
+        assert any(track["properties"]["railType"] == "tram" for track in tracks)
     finally:
         bundle.close()
     renderer = Renderer(modern_style, 512, 512)

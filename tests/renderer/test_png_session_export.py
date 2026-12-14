@@ -215,8 +215,27 @@ def test_transparent_late_pass_skips_blank_tiles(monkeypatch):
     assert image.getpixel((0, 0)) == (18, 52, 86, 255)
 
 
+def test_renderer_preserves_output_dimensions_and_parent_diagnostics():
+    from csmodernmap.performance import PerformanceRecorder
+    from csmodernmap.renderer import Renderer
+    from style_fixtures import pixel_style
+
+    renderer = Renderer(pixel_style({}), 79, 65)
+    document = _document()
+    # A former positional output size must never become a supersampling factor.
+    with pytest.raises(TypeError):
+        renderer.render(document, None, None, 2)
+    with pytest.raises(TypeError):
+        renderer.render(document, final_size=40)
+    recorder = PerformanceRecorder()
+    with recorder.span("export"):
+        image = renderer.render(document, aa_downsample=2)
+    assert image.size == (79, 65)
+    assert {"render.total", "render.antialias_downsample"} <= recorder.spans.keys()
+
+
 @pytest.mark.parametrize("workers", [1, 2])
-def test_disk_canvas_matches_memory_and_has_preview(tmp_path, monkeypatch, workers):
+def test_disk_canvas_matches_memory_and_releases_storage(tmp_path, monkeypatch, workers):
     from csmodernmap import renderer as pipeline
     from csmodernmap.layers.road_layer import RoadLayer
     from style_fixtures import pixel_style
@@ -231,14 +250,12 @@ def test_disk_canvas_matches_memory_and_has_preview(tmp_path, monkeypatch, worke
     document = named_document("cs1")
     reference = renderer.render(document)
     assert len(reference.getcolors(10000)) > 1
-    previews = []
     renderer.disk_backing = True
     renderer.parallel_workers = workers
-    renderer.preview_callback = lambda image, phase: previews.append((image.size, phase))
     result = renderer.render(document)
     assert renderer.last_stats["disk_backing_active"]
     assert renderer.last_stats.get("parallel_workers", 1) == workers
-    assert previews[0] == (reference.size, "tiles")
+    assert result.size == reference.size == (79, 65)
     assert result.tobytes() == reference.tobytes()
     assert renderer._disk_mm is None
     assert not list(tmp_path.rglob("*.bin"))

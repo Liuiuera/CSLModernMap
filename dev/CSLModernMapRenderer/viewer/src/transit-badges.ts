@@ -1,5 +1,5 @@
 import type {Map as MapLibreMap} from 'maplibre-gl';
-import {candidate_points, group_candidates, obstacle_score, placement_reason, rank_candidates,
+import {candidate_points, group_candidates, obstacle_score, try_place, rank_candidates,
   type Point, type Box, type Candidate, type Placed} from './transit-badge-layout.js';
 
 // 预览与导出共用 preview_scene._transit_label_style 下发的像素规范。
@@ -204,8 +204,8 @@ export function placeTransitBadges(map: MapLibreMap, metrics: ReturnType<typeof 
       const ids = members.map(member => member.id);
       let labelY = y;
       let box = badgeBox(x, y, members);
-      while (placement_reason(x, labelY, box, ids, 0, 0, maximum, placed, counts,
-          force ? () => false : overlaps) !== 'placed') {
+      while (!try_place(x, labelY, box, ids, 0, 0, maximum, placed, counts,
+          force ? () => false : overlaps)) {
         if (!force) continue candidate;
         const step = metrics.height + 5;
         labelY = labelY <= y ? y + (y - labelY) + step : y - (labelY - y);
@@ -218,7 +218,7 @@ export function placeTransitBadges(map: MapLibreMap, metrics: ReturnType<typeof 
   for (const [, , , , {index, box}] of ranked) {
     if (used.has(index)) continue;
     const [x, y, keys, members] = groups[index];
-    if (placement_reason(x, y, box, keys, options.min_gap ?? 350, interval,
-      maximum, placed, counts, overlaps) === 'placed') add(index, x, y, box, members);
+    if (try_place(x, y, box, keys, options.min_gap ?? 350, interval,
+      maximum, placed, counts, overlaps)) add(index, x, y, box, members);
   }
 }

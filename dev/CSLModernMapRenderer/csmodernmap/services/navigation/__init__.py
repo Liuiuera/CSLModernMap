@@ -4,7 +4,6 @@ from __future__ import annotations
 import hashlib
 import json
 from collections import Counter
-from copy import deepcopy
 from math import dist, isfinite
 
 from ...cmm import RoadLevel
@@ -14,8 +13,6 @@ DURATION_MODEL = "car-speed-traffic-v2"
 NON_HIGHWAY_LEVELS = {RoadLevel.MAIN.value, RoadLevel.BRANCH.value,
                      RoadLevel.SPECIAL.value, RoadLevel.BEAUTIFICATION.value}
 KNOWN_ROAD_LEVELS = NON_HIGHWAY_LEVELS | {RoadLevel.HIGHWAY.value}
-SOFT_PREFERENCE_CAPABILITIES = {"preferHighways": "roadLevels", "preferMainRoads": "roadLevels",
-                                "avoidCongestion": "directionalTraffic"}
 COST_MODEL = {"id": "car-balanced-v1", "referenceSpeedMps": 50 / 3.6,
               "nonHighwayLevels": sorted(NON_HIGHWAY_LEVELS),
               "congestionWeight": 4.0,
@@ -58,8 +55,8 @@ def _driving_facts(document):
         ref = str(segment.segment_id)
         for direction, value in segment.directional_congestion().items():
             congestion[ref, direction == "Backward"] = value
-        if document.metadata.origin.game == "cs1" and traffic.schema_version in ("1.1", "1.2"):
-            # 已知旧 CS1 契约保存预设的游戏单位，不含 TM:PE 覆盖限速。
+        if document.metadata.origin.game == "cs1" and traffic.schema_version in ("1.1", "1.2", "2.0"):
+            # CS1 快照 2.0 沿用预设限速单位，不含 TM:PE 覆盖限速。
             for lane in segment.lanes:
                 speed = _positive_speed(lane.max_speed)
                 if not lane.is_vehicle or speed is None:
@@ -116,7 +113,7 @@ def compile_navigation(document) -> dict:
             continue
         if road.level != RoadLevel.HIGHWAY:
             walking_roads.append({"id": str(road.id), "fromNode": start, "toNode": end,
-                                  "points": points, "name": road.display_name or road.game_name,
+                                  "points": points, "lengthM": length, "name": road.display_name or road.game_name,
                                   "mode": str(road.mode)})
         access = road.car_access
         if not isinstance(access, dict) or not isinstance(access.get("source"), str) or not access["source"]:
@@ -203,7 +200,7 @@ def compile_navigation(document) -> dict:
     }
 
 
-def clip_navigation(package: dict, bounds, *, selected_route=None) -> dict:
+def clip_navigation(package: dict, bounds) -> dict:
     """边界只终止道路，不为切点建立共享路口。"""
     from shapely.geometry import LineString, Point, box
 
@@ -226,8 +223,6 @@ def clip_navigation(package: dict, bounds, *, selected_route=None) -> dict:
             if inside:
                 station_centers[owner] = [sum(p[i] for p in inside)/len(inside) for i in range(3)]
     parts_by_ref = {}
-    transit_route = "transit" in package and isinstance(selected_route, dict) and selected_route.get("costProfile") == "transit"
-    edge_spans = {} if selected_route is not None and not transit_route else None
     for ref, xyz in geometries.items():
         spans = []
         traversed = 0.0
@@ -270,8 +265,6 @@ def clip_navigation(package: dict, bounds, *, selected_route=None) -> dict:
             result["nodes"].update({"facility:"+owner: center, stop: platform})
             result["geometries"][ref] = [center, platform]
             result["edges"].append(edge)
-            if edge_spans is not None:
-                edge_spans.setdefault(edge["id"], []).append((edge["id"], 0, 1))
             continue
         # 站内边已在上面单独处理。其余方向边的长度就是编译时的完整折线长度。
         total = edge["lengthM"]
@@ -292,9 +285,6 @@ def clip_navigation(package: dict, bounds, *, selected_route=None) -> dict:
                 "geometryRef": part_ref, "fromNode": end if edge["reverse"] else start,
                 "toNode": start if edge["reverse"] else end,
                 "lengthM": edge["lengthM"] if whole else sum(dist(p, q) for p, q in zip(points, points[1:]))})
-            if edge_spans is not None:
-                low, high = ((1-b/total, 1-a/total) if edge["reverse"] else (a/total, b/total)) if total else (0, 1)
-                edge_spans.setdefault(edge["id"], []).append((edge_id, low, high))
     result["graphRevision"] = _digest([package["graphRevision"], bounds])
     driving_capabilities, driving_diagnostics = _driving_coverage(result["edges"])
     result["capabilities"] = {**package["capabilities"], **driving_capabilities}
@@ -309,82 +299,9 @@ def clip_navigation(package: dict, bounds, *, selected_route=None) -> dict:
     if "transit" in package:
         network = {**package, **package["transit"]}
         del network["transit"]
-        clipped = clip_navigation(network, bounds, selected_route=selected_route if transit_route else None)
+        clipped = clip_navigation(network, bounds)
         result["transit"] = {key: clipped[key] for key in ("nodes", "geometries", "edges", "costModel", "stationObjects") if key in clipped}
         missing_edges += clipped["diagnostics"].get("missingClipEdges", 0)
-        if transit_route:
-            result["selectedRoute"] = clipped["selectedRoute"]
     if missing_edges:
         result["diagnostics"]["missingClipEdges"] = missing_edges
-    if edge_spans is not None:
-        result["selectedRoute"] = _clip_selected_route(package, result, edge_spans, selected_route, bounds)
-    return result
-
-
-def _clip_selected_route(original, clipped, spans, route, bounds):
-    if not isinstance(route, dict):
-        return None
-    geometry, traversals = route.get("geometry"), route.get("traversals")
-    if not isinstance(geometry, list) or len(geometry) < 2 or not isinstance(traversals, list):
-        return None
-
-    def inside(point):
-        return (isinstance(point, list) and len(point) == 3
-                and all(type(value) in (int, float) for value in point)
-                and bounds[0] <= point[0] <= bounds[2] and bounds[1] <= point[2] <= bounds[3])
-
-    if not all(inside(point) for point in geometry):
-        return None
-    result = deepcopy(route)
-    by_id = {edge["id"]: edge for edge in clipped["edges"]}
-    parts = []
-    for part in traversals:
-        if not isinstance(part, dict) or not isinstance(part.get("edgeId"), str):
-            return None
-        start, end = part.get("fromFraction"), part.get("toFraction")
-        if type(start) not in (int, float) or type(end) not in (int, float) or not 0 <= start < end <= 1:
-            return None
-        found = [(edge, a, b) for edge, a, b in spans.get(part["edgeId"], [])
-                 if a < b and a-1e-9 <= start and end <= b+1e-9]
-        if len(found) != 1:
-            return None
-        edge, a, b = found[0]
-        parts.append({"edgeId": edge, "fromFraction": max(0, (start-a)/(b-a)),
-                      "toFraction": min(1, (end-a)/(b-a))})
-    result["traversals"] = parts
-    result["edgeIds"] = [part["edgeId"] for part in parts]
-    for key in ("origin", "destination"):
-        endpoint = result.get(key)
-        if not isinstance(endpoint, dict) or not inside(endpoint.get("position")):
-            return None
-        snap = endpoint.get("snap")
-        if not isinstance(snap, dict) or not inside(snap.get("position")):
-            return None
-        ref, fraction = snap.get("geometryRef"), snap.get("fraction")
-        if type(fraction) not in (int, float) or not 0 <= fraction <= 1:
-            return None
-        old_edge = next((edge for edge in original["edges"]
-                         if edge["geometryRef"] == ref and edge["id"] in spans), None)
-        if old_edge is None:
-            return None
-        old_fraction = 1-fraction if old_edge["reverse"] else fraction
-        found = [(edge, a, b) for edge, a, b in spans.get(old_edge["id"], []) if a < b and a <= old_fraction <= b]
-        if len(found) != 1:
-            return None
-        identity, a, b = found[0]
-        edge, fraction = by_id[identity], (old_fraction-a)/(b-a)
-        snap.update(geometryRef=edge["geometryRef"], fraction=1-fraction if edge["reverse"] else fraction)
-        place = endpoint.get("place")
-        if place and "geometry" in place:
-            from shapely.geometry import box, mapping, shape
-            region = box(-bounds[3]/111195, bounds[0]/111195, -bounds[1]/111195, bounds[2]/111195)
-            place["geometry"] = mapping(shape(place["geometry"]).intersection(region))
-    result["graphRevision"] = clipped["graphRevision"]
-    for preference, capability in SOFT_PREFERENCE_CAPABILITIES.items():
-        if clipped["capabilities"][capability] == "missing":
-            result.pop(preference, None)
-    if "candidateId" in result:
-        from .transit import candidate_id
-        result["candidateId"] = candidate_id(result["graphRevision"], parts)
-    result["warningCodes"] = list(dict.fromkeys([*result.get("warningCodes", []), "RANGE_LIMITED"]))
     return result

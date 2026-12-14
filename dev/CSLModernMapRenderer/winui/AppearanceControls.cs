@@ -98,13 +98,22 @@ internal static class AppearanceControls
             combo.Items.Add(option);
             if (JsonNode.DeepEquals((JsonNode)option.Tag, value)) combo.SelectedItem = option;
         }
-        if (combo.SelectedItem is null)
+        if (combo.SelectedItem is null && kind == "font")
+        {
+            if (combo.Items.Count == 0) combo.IsEnabled = false;
+            else combo.SelectedIndex = 0;
+        }
+        else if (combo.SelectedItem is null)
         {
             var option = new ComboBoxItem { Content = value.ToString(), Tag = value.DeepClone() };
             combo.Items.Add(option); combo.SelectedItem = option;
         }
         var preview = new TextBlock { Text = UiLanguage.Text("AppearanceControls_Create_C1FFF780E0"), TextWrapping = TextWrapping.Wrap, FontSize = 16 };
-        void UpdateFont() { if (kind == "font") preview.FontFamily = new FontFamily(((JsonNode)((ComboBoxItem)combo.SelectedItem).Tag).GetValue<string>()); }
+        void UpdateFont()
+        {
+            if (kind == "font" && combo.SelectedItem is ComboBoxItem item)
+                preview.FontFamily = new FontFamily(((JsonNode)item.Tag).GetValue<string>());
+        }
         UpdateFont();
         combo.SelectionChanged += (_, _) =>
         {

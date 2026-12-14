@@ -1,30 +1,33 @@
 """输出面板设置及预览、制图、导出共用的作业快照。"""
 from copy import deepcopy
+from dataclasses import replace
 
 from ..export_region import clip_bounds
 from ..i18n import tr
 from ..map_extent import document_city_bounds
-from ..output_profiles import OUTPUT_PROFILE_TARGETS, default_output_profile, update_output_profile
+from ..output_profiles import (OUTPUT_PROFILE_TARGETS, OutputProfileValidationError,
+                               default_output_profile, update_output_profile)
 from ..poi_profiles import canonical_profile_target, default_poi_profile, policy_target
 from ..theme_contract import sanitize_theme_data
 from ..ui_contracts import ContextMode, RenderRegion
+from .render_inputs import export_bounds
 
 
 def format_capabilities(context, *, growth=False):
     if context == ContextMode.METRO:
         # 编辑器直接保存工程和图像。引擎只从城市线路生成 RMG 目录。
         return {"RMG": dict(targetKind="directory", outputProfileTarget=None, outputFields=[],
-                            showsRange=False, showsPoiProfile=False, resultImage=False)}
+                            showsRange=False, showsPoiProfile=False)}
     target = "transit_png" if context == ContextMode.TRANSIT else "normal_png"
     png = dict(targetKind="file", outputProfileTarget=target,
                outputFields=["size", "rotation", "elementScale"],
-               showsRange=True, showsPoiProfile=True, resultImage=True)
+               showsRange=True, showsPoiProfile=True)
     if context == ContextMode.NORMAL and growth:
         from ..city_growth import GROWTH_GIF_DEFAULT_SIZE, GROWTH_GIF_SIZES
         gif = dict(png, outputFields=["size", "rotation"], sizePresets=GROWTH_GIF_SIZES,
-                   defaultSize=GROWTH_GIF_DEFAULT_SIZE, resultImage=False)
+                   defaultSize=GROWTH_GIF_DEFAULT_SIZE)
         return {"PNG": png, "GIF": gif}
-    html = dict(png, outputFields=["rotation", "htmlQuality"], showsPoiProfile=False, resultImage=False)
+    html = dict(png, outputFields=["rotation", "htmlQuality"], showsPoiProfile=False)
     return {"PNG": png, "HTML": html}
 
 
@@ -33,6 +36,10 @@ def _profile_target(value):
     if target not in OUTPUT_PROFILE_TARGETS:
         raise ValueError(f"unknown output profile target: {target!r}")
     return target
+
+
+class GrowthUnavailable(ValueError):
+    """当前地图或视图不支持城市发展导出。"""
 
 
 class Output:
@@ -47,8 +54,7 @@ class Output:
 
     def settings(self):
         backend = self.backend
-        return {"size": backend.size, "rotation": backend.rotation, "aa": backend.aa,
-                "rangeN": backend.range_n, "rangeAnchor": backend.range_anchor}
+        return {"size": backend.size, "rotation": backend.rotation, "aa": backend.aa}
 
     def reset_fields(self, params):
         self.require_epoch(params)
@@ -92,10 +98,6 @@ class Output:
             if "documentEpoch" in params:
                 self.require_epoch(params)
             backend.set_rotation((backend.rotation + value) % 360)
-        elif key == "rangeN":
-            backend.set_range_n(value)
-        elif key == "rangeAnchor":
-            backend.set_range_anchor(value)
         else:
             raise ValueError(f"unknown output option: {key}")
         return self.settings()
@@ -152,7 +154,7 @@ class Output:
         if output_format == "GIF":
             size = raw.get("size", capability["defaultSize"])
             if type(size) is not int or size not in capability["sizePresets"]:
-                raise ValueError("GIF size must match a supported preset")
+                raise OutputProfileValidationError("GIF size must match a supported preset")
             changes["size"] = size
         output = update_output_profile(self.backend.get_output_profile(target), changes, target)
         quick = params.get("quickPng", False)
@@ -164,25 +166,35 @@ class Output:
         output["rotation"] = self.backend.rotation if draft_rotation is None else draft_rotation
         return output
 
+    def capture_request(self, request, params, *, capability=None, request_id=None, prepare_satellite=True):
+        job, theme, layers = self.capture(request.context, request.format, {**params, "region": request.region},
+                                          capability=capability, prepare_satellite=prepare_satellite)
+        job.update(export_context=request.context.value, export_format=request.format,
+                   export_target=request.target, request_id=request_id)
+        return replace(request, layer_snapshot=layers, render_snapshot=job,
+                       theme_snapshot={"name": self.backend.theme_stem, "data": theme})
+
     def capture(self, context, output_format, params, *, preview=False, frozen_profile=None,
-                capability=None, draft_rotation=None):
+                capability=None, draft_rotation=None, prepare_satellite=True):
         if context == ContextMode.METRO:
             raise ValueError("请从 RMP 工程编辑器导出已编辑工程")
         backend = self.backend
-        growth = params.get("growthStage") is not None
-        stage = 100
-        if growth:
-            from ..city_growth import GrowthIndex, stage_visibility, validate_stage
-            stage = validate_stage(params["growthStage"])
-            if (context != ContextMode.NORMAL or output_format not in ("PNG", "GIF")
-                    or not GrowthIndex.for_session(backend.session).available):
-                raise ValueError("City growth export requires a city map with construction order data")
+        raw_stage = params.get("growthStage")
+        growth = raw_stage is not None or output_format == "GIF"
         if capability is None:
             capability = format_capabilities(context, growth=growth)[output_format]
-        if output_format == "GIF":
-            from ..city_growth import validate_playback
-            playback = validate_playback(params.get("growthPlayback"))
-            stage = playback[0]
+        output = self._output_settings(params, capability, output_format, draft_rotation)
+        stage = 100
+        if growth:
+            from ..city_growth import GrowthIndex, stage_visibility, validate_playback, validate_stage
+            if raw_stage is not None:
+                stage = validate_stage(raw_stage)
+            if output_format == "GIF":
+                playback = validate_playback(params.get("growthPlayback"))
+                stage = playback[0]
+            if (context != ContextMode.NORMAL or output_format not in ("PNG", "GIF")
+                    or not GrowthIndex.for_session(backend.session).available):
+                raise GrowthUnavailable("City growth export requires a city map with construction order data")
         region = params.get("region") if capability["showsRange"] else None
         if region is not None and not isinstance(region, RenderRegion):
             region = self.normalize_region(region)
@@ -193,29 +205,44 @@ class Output:
         else:
             layers = backend.map_layer_visibility()
         target = capability["outputProfileTarget"]
-        output = self._output_settings(params, capability, output_format, draft_rotation)
         view = canonical_profile_target(target)
-        poi_target = policy_target("preview" if preview or output_format == "HTML" else "png", view)
+        if "previewSizing" in params:
+            raise ValueError("previewSizing is retired; use elementScale")
+        if output_format == "HTML":
+            # 网页沿用两个预览视图的策略，方向和画质在提交时固定。
+            style = backend.current_style_data()
+            transit = context == ContextMode.TRANSIT
+            options = (backend.transit_options(style=style) if transit
+                       else backend.map_transit_options(render=True, style=style))
+            profiles = {key: backend.get_poi_profile(policy_target("preview", key))
+                        for key in ("normal", "transit")}
+            if frozen_profile is not None:
+                profiles[view] = deepcopy(frozen_profile)
+            return {
+                "region": export_bounds(backend.document, region),
+                "output_profile": {"rotation": output["rotation"], "htmlQuality": output["htmlQuality"]},
+                "view": {"mode": "transit" if transit else "map", "options": deepcopy(options)},
+                "preview_profiles": profiles, "poi_visibility_snapshot": visibility,
+                "document_epoch": self.epoch(),
+            }, sanitize_theme_data(style), layers
+
+        poi_target = policy_target("preview" if preview else "png", view)
         job = backend.build_png_export_job(
             target, region, output,
             poi_profile=frozen_profile, poi_visibility_snapshot=visibility, poi_profile_target=poi_target,
-            full_city_default=region is None, include_satellite=stage == 100 and output_format != "HTML")
+            include_satellite=stage == 100 and prepare_satellite and output_format != "HTML")
         job.update(output_profile=output, poi_visibility_snapshot=visibility,
                    profile_target=target, poi_profile_target=poi_target)
-        if output_format == "HTML":
-            job["preview_profiles"] = {
-                key: job["poi_profile"] if key == view else backend.get_poi_profile(policy_target("preview", key))
-                for key in ("normal", "transit")}
 
         identity = backend.theme_stem
         job["style"] = identity
         overrides = job["ui"].setdefault("style_overrides", {})
         theme = sanitize_theme_data(overrides.get(identity) or backend.current_style_data())
         overrides[identity] = theme if draft_rotation is not None else deepcopy(theme)
-        if "previewSizing" in params:
-            raise ValueError("previewSizing is retired; use elementScale")
         if growth:
+            from .render_inputs import visible_layers
             layers = stage_visibility(layers, stage)
+            job["layers"] = visible_layers(layers)
             job["growthStage"] = stage
         if output_format == "GIF":
             job["growthPlayback"] = playback

@@ -40,7 +40,7 @@ def choices(records, presets, directory, *, migration_aborted):
         if migration_aborted and not is_pixel_theme(data):
             continue
         options.append({"id": identity, "name": record["name"], "builtin": False,
-                        "preview": preview_url(directory, identity, data), "legacy": bool(record.get("sourceFile"))})
+                        "preview": preview_url(directory, identity, data)})
     options.extend({"id": stem, "name": tr(label), "builtin": True, "preview": stem} for label, stem in presets)
     return options
 
@@ -126,22 +126,6 @@ def new_id() -> str:
     return "user_" + uuid.uuid4().hex
 
 
-def difference(base: dict, data: dict, path=()) -> tuple[dict, list]:
-    """列表整体覆盖；删除单独记录，避免把 null 与删除混为一谈。"""
-    changed, removed = {}, []
-    for key in base.keys() - data.keys():
-        removed.append([*path, key])
-    for key, value in data.items():
-        if key in base and isinstance(value, dict) and isinstance(base[key], dict):
-            child, deleted = difference(base[key], value, (*path, key))
-            if child:
-                changed[key] = child
-            removed.extend(deleted)
-        elif key not in base or value != base[key]:
-            changed[key] = copy.deepcopy(value)
-    return changed, removed
-
-
 def resolve(record: dict, base: dict | None) -> dict:
     if base is None:
         data = copy.deepcopy(record["data"])
@@ -162,16 +146,17 @@ def resolve(record: dict, base: dict | None) -> dict:
     return data
 
 
-def make_record(name: str, data: dict, base_id: str | None, base: dict | None) -> dict:
-    if base is None:
-        return {"name": name, "base": None, "data": copy.deepcopy(data)}
-    changes, removed = difference(base, data)
-    changes.pop("name", None)
-    return {"name": name, "base": base_id, "size_contract": "pixel-v2", "overrides": changes, "removed": removed}
+def make_record(name: str, data: dict) -> dict:
+    """个人主题保存完整快照，历史差分只在读取时还原。"""
+    return {"name": name, "base": None, "data": copy.deepcopy(data)}
+
+
+def dump_theme(data: dict) -> str:
+    import yaml
+    return yaml.safe_dump(data, allow_unicode=True, sort_keys=False)
 
 
 def export_file(path: str, data: dict) -> None:
-    import yaml
     from ._paths import resource_dir
     target = Path(path).resolve()
     if target.suffix.lower() not in {".yaml", ".yml"}:
@@ -183,7 +168,7 @@ def export_file(path: str, data: dict) -> None:
         with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=target.parent,
                                          prefix=target.name + ".", suffix=".tmp", delete=False) as stream:
             temporary = Path(stream.name)
-            yaml.safe_dump(data, stream, allow_unicode=True, sort_keys=False)
+            stream.write(dump_theme(data))
         os.replace(temporary, target)
     finally:
         if temporary is not None and temporary.exists():

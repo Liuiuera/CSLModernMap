@@ -221,7 +221,7 @@ export class NavigationSimulation {
     const center = geo(this.track.at(0));
     this.marker.setLngLat(center).addTo(this.map);
     this.following = true; this.playing = true; this.previousTime = performance.now();
-    this.refreshBuildings(); this.updateUI();
+    this.updateUI();
     this.entering = true;
     this.map.once('moveend', this.entered);
     this.map.easeTo({center, zoom: this.targetZoom(),

@@ -1,16 +1,10 @@
-"""交通快照数据模型：加载 CSLModernMap 模组导出的城市交通 JSON（schema v1.2）。
+"""解析城市交通快照，供路况图层、导航和红绿灯兴趣点使用。
 
-CSLModernMap 模组把游戏内的车道级交通数据导出为 JSON（UTF-8 无 BOM），
-字段与 csmodernmap 渲染器同坐标系（游戏世界 x/z 平面，单位米），
-本模块将其解析为与 csmodernmap 数据模型风格一致的 dataclass，
-供 TrafficLayer 直接按车道渲染。
-
-字段约定（来自 schema v1.2，已由验证脚本确认）：
+CS1 快照 2.0 的 lights 数组保留路口位置和标记。读取旧快照时忽略逐方向灯色。
 - 每条车道 lane.congestion ∈ [0,1]；非机动车道 / 无 TMPE 统计 = -1
 - lane.position 为相对道路中心线的横向偏移（米，正=前进方向右侧）
 - lane.width 为车道宽度（米）
 - seg.segStats.weightedAvgCongestion 为该路段加权平均拥堵
-- lights[] 红绿灯节点（schema v1.2 新增，游戏本体采集，不依赖 TM:PE）
 """
 from __future__ import annotations
 
@@ -145,17 +139,6 @@ class TrafficSegment:
 
 
 @dataclass
-class LightState:
-    """单条连接道路方向的信号灯状态（对应 JSON lights[].states[]）。"""
-
-    segment_id: int = 0
-    vehicle_state: str = "unknown"      # 绿灯、红灯、黄灯或未知状态。
-    vehicle_raw: int = -1               # 状态编号依次表示绿灯、红转绿、红灯和绿转红。
-    pedestrian_state: str = "unknown"
-    pedestrian_raw: int = -1
-
-
-@dataclass
 class NodeLight:
     """单个红绿灯节点（对应 JSON lights[]，schema v1.2 新增）。"""
 
@@ -163,12 +146,6 @@ class NodeLight:
     position: Vec3 = field(default_factory=Vec3)
     active: bool = False
     custom: bool = False                # 自定义灯组（通常 = TM:PE 接管）
-    states: List[LightState] = field(default_factory=list)
-
-    @property
-    def green_segments(self) -> List[int]:
-        """当前绿灯放行方向的道路段 ID 列表。"""
-        return [s.segment_id for s in self.states if s.vehicle_state == "green"]
 
 
 @dataclass
@@ -180,7 +157,7 @@ class TrafficSnapshot:
     timestamp: str = ""
     simulation_paused: bool = False
     segments: List[TrafficSegment] = field(default_factory=list)
-    lights: List[NodeLight] = field(default_factory=list)  # schema v1.2 红绿灯
+    lights: List[NodeLight] = field(default_factory=list)
     stats: dict = field(default_factory=dict)
 
     @classmethod
@@ -247,31 +224,19 @@ class TrafficSnapshot:
                 )
             snap.segments.append(s)
 
-        # schema v1.2：红绿灯节点（游戏本体采集，不依赖 TM:PE）
         for light in _get(data, "lights", []) or ():
-            nl = NodeLight(
+            snap.lights.append(NodeLight(
                 node_id=int(_get(light, "nodeId", 0)),
                 position=_vec(_get(light, "position")),
                 active=bool(_get(light, "active", False)),
                 custom=bool(_get(light, "custom", False)),
-            )
-            for st in _get(light, "states", []) or ():
-                nl.states.append(
-                    LightState(
-                        segment_id=int(_get(st, "segmentId", 0)),
-                        vehicle_state=_get(st, "vehicleState", "unknown"),
-                        vehicle_raw=int(_get(st, "vehicleRaw", -1)),
-                        pedestrian_state=_get(st, "pedestrianState", "unknown"),
-                        pedestrian_raw=int(_get(st, "pedestrianRaw", -1)),
-                    )
-                )
-            snap.lights.append(nl)
+            ))
         return snap
 
 
 _SNAKE_FIELDS = {
     item.name.split("_")[0] + "".join(word.capitalize() for word in item.name.split("_")[1:]): item.name
-    for model in (TrafficSnapshot, TrafficSegment, TrafficLane, SegStats, NodeLight, LightState)
+    for model in (TrafficSnapshot, TrafficSegment, TrafficLane, SegStats, NodeLight)
     for item in fields(model)
 }
 _SNAKE_FIELDS["laneDirection"] = "direction"

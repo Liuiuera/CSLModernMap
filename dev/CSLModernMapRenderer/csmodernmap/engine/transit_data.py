@@ -80,13 +80,18 @@ def build_line_catalog(session, progress=None, check_cancel=None) -> list[dict]:
     return result
 
 
+def supported_lines(document):
+    for line in getattr(document, "transit_lines", ()):
+        kind = normalize_type(str(line.kind))
+        if kind in TYPE_REGISTRY:
+            yield line, kind
+
+
 def transit_ids_by_type(backend):
     """同一快照的三种选择共享分组，保留重复 ID 和原始行数。"""
     groups = defaultdict(list)
-    for line in getattr(backend.document, "transit_lines", ()):
-        kind = normalize_type(str(line.kind))
-        if kind in TYPE_REGISTRY:
-            groups[kind].append(line.id)
+    for line, kind in supported_lines(backend.document):
+        groups[kind].append(line.id)
     return groups
 
 

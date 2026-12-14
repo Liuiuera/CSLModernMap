@@ -35,10 +35,9 @@ def document_entries(document) -> tuple[dict,list[str]]:
 
 
 class PoiEditorBridge:
-    def __init__(self, backend, thumbnail_dir: Path) -> None:
+    def __init__(self, backend) -> None:
         self.backend=backend
         self.entries = None
-        self.thumbnail_dir=thumbnail_dir
         self.mapping_path=bundled_path()
         self.override_path=Path(getattr(backend,'poi_mapping_override',user_path()))
         if self.override_path.suffix.lower()!='.json':
@@ -57,7 +56,7 @@ class PoiEditorBridge:
             if self.override_path != self.mapping_path and self.override_path.is_file():
                 contents[self.override_path] = self.override_path.read_bytes()
         available = {library: icon_files(library) for library in LIBRARIES}
-        sources, defaults, entries = read_editor_mapping(
+        defaults, entries = read_editor_mapping(
             self.mapping_path, self.override_path, available, contents)
         warnings = self._add_document(entries)
         self.entries = entries
@@ -71,10 +70,16 @@ class PoiEditorBridge:
         for key,entry in entries.items():
             title=localized_entry_name(entry, language) or entry['id']
             default=defaults.get(key)
-            rows[key]={**entry,'name':title,'icons':dict(entry['icons']),'names':dict(entry['names']),
-                       'default':{'icons':dict(default['icons']) if default else {library:'' for library in LIBRARIES},'display':default['display'] if default else True}}
-        return {'entries':rows,'libraries':libraries,'warnings':warnings,
-                'sources':sources}
+            rows[key] = {
+                'game': entry['game'], 'id': entry['id'], 'name': title,
+                'names': dict(entry['names']), 'icons': dict(entry['icons']),
+                'display': entry['display'],
+                'default': {
+                    'icons': dict(default['icons']) if default else {library: '' for library in LIBRARIES},
+                    'display': default['display'] if default else True,
+                },
+            }
+        return {'entries': rows, 'libraries': libraries, 'warnings': warnings}
 
     def _validated(self,changes):
         if not isinstance(changes,dict):raise ValueError('映射修改必须是对象')

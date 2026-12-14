@@ -50,7 +50,6 @@ import { default as stations } from './svgs/stations/stations';
 const connectableNodesType = [
     ...Object.values(StationType),
     MiscNodeType.Virtual,
-    MiscNodeType.Master,
     MiscNodeType.Fill,
     MiscNodeType.LondonArrow,
     MiscNodeType.ChongqingRTNumLineBadge2021,
@@ -434,7 +433,7 @@ const SvgCanvas = () => {
         if (e.shiftKey && selected.has(edge)) dispatch(removeSelected(edge));
         else dispatch(addSelected(edge));
 
-        if (mode.startsWith('station') || mode.startsWith('misc-node-virtual') || mode.startsWith('misc-node-master')) {
+        if (mode.startsWith('station') || mode.startsWith('misc-node-virtual')) {
             const x = e.clientX - document.getElementById('canvas')!.getBoundingClientRect().left;
             const y = e.clientY - document.getElementById('canvas')!.getBoundingClientRect().top;
             // Add station in the current line

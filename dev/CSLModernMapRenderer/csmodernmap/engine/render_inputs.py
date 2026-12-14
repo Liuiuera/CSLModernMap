@@ -6,9 +6,7 @@ import hashlib
 from pathlib import Path
 import tempfile
 
-from . import selection
 from ..export_region import dimensions_from_spans, document_bounds, normalize_bounds, oriented_spans, output_rotation
-from ..i18n import tr
 from ..layers.registry import layer_directory
 from ..map_extent import document_city_bounds, document_tile_grid
 from ..output_profiles import (
@@ -62,17 +60,12 @@ def set_output_profile(self, target: str, profile) -> dict:
     return updated.copy()
 
 
-def _set_output_value(backend, name, value, persist):
-    if getattr(backend, name) != value:
-        setattr(backend, name, value)
-        if persist:
-            backend._schedule_settings_save()
-
-
 def set_size(self, value, persist: bool = True) -> None:
     pixels = resolution_to_pixels(str(value))
-    if pixels:
-        _set_output_value(self, "size", pixels, persist)
+    if pixels and pixels != self.size:
+        self.size = pixels
+        if persist:
+            self._schedule_settings_save()
 
 
 def set_rotation(self, value, persist: bool = True) -> None:
@@ -102,23 +95,6 @@ def set_aa(self, enabled: bool) -> None:
     self._schedule_settings_save()
 
 
-def set_range_n(self, value, persist: bool = True) -> None:
-    try:
-        n = int(value)
-    except (TypeError, ValueError) as exc:
-        raise ValueError(tr("gui.error.range_n_number")) from exc
-    if not selection.RANGE_N_MIN <= n <= selection.RANGE_N_MAX:
-        raise ValueError(tr("gui.error.range_n_range", min=selection.RANGE_N_MIN, max=selection.RANGE_N_MAX))
-    _set_output_value(self, "range_n", n, persist)
-
-
-def set_range_anchor(self, value, persist: bool = True) -> None:
-    anchor = str(value or "").strip().casefold()
-    if anchor not in selection.RANGE_ANCHORS:
-        raise ValueError(f"unknown range anchor: {value!r}")
-    _set_output_value(self, "range_anchor", anchor, persist)
-
-
 def world_rect(self) -> tuple[float, float, float, float]:
     return document_bounds(self.document)
 
@@ -139,28 +115,6 @@ def can_preview_outside_terrain(self) -> bool:
     return self.has_outside_terrain() and self.document.terrain.height.values is not None
 
 
-def tile_range_selection(self) -> dict | None:
-    grid = self.range_tile_grid()
-    if grid is None:
-        return None
-    return selection.tile_selection(self.tile_ranges, grid, self.world_rect())
-
-
-def set_tile_range(self, tiles: int, anchor: str, persist: bool = True, *, bounds=None) -> None:
-    grid = self.range_tile_grid()
-    record = selection.tile_record(grid, self.world_rect(), tiles, anchor, bounds)
-    if self.tile_ranges.get(grid.game) == record:
-        return
-    self.tile_ranges[grid.game] = record
-    if persist:
-        self._schedule_settings_save()
-
-
-def resolved_range(self) -> tuple:
-    return selection.resolve_range(self.document, self.world_rect(), self.range_tile_grid(),
-                                   self.tile_range_selection(), self.range_n, self.range_anchor)
-
-
 def visible_layers(visibility):
     # POI 文字和图标分别受通道控制，图层始终参与渲染。
     return [item.settings_key for item in layer_directory()
@@ -172,9 +126,7 @@ def enabled_layers(self) -> list[str]:
 
 
 _SWITCHES = (
-    "accurate_intersections", "poi_names", "poi_game_names", "road_game_names", "transport_names",
-    "poi_player_names", "poi_important_names", "poi_building", "poi_transit", "merge_enabled",
-    "same_facility_merge", "facility_hierarchy_enabled", "building_merge_enabled", "transit_merge_enabled",
+    "accurate_intersections", "poi_game_names", "road_game_names",
     "road_names", "road_player_names", "district_names",
 )
 
@@ -186,16 +138,9 @@ def capture_ui_state(self) -> dict:
         style_overrides={self.theme_stem: style},
         rotation=self.rotation,
         terrain=terrain_ui_state(style.get("terrain", {})),
-        text_enabled=bool(self.layer_visibility.get("label", False)),
         poi_hidden_categories=sorted(self.poi_hidden_categories),
         show_decorative_pois=self.show_decorative_pois,
-        poi_density=self.poi_density,
-        merge_distance=float(self.merge_distance),
-        merge_overrides=deepcopy(self.merge_overrides),
         facility_poi_overrides=dict(self.facility_poi_overrides),
-        facility_child_min_zoom=float(self.facility_child_min_zoom),
-        block_gap_m=float(self.block_gap_m),
-        hub_core_m=float(self.hub_core_m),
         transit_types=list(self.transit_types),
         map_transport=self.map_transit_options(render=True, style=style),
         transit_line_ids=deepcopy(self._map_line_ids),
@@ -205,8 +150,6 @@ def capture_ui_state(self) -> dict:
         watermark_text=(self.watermark_text or "").strip() or None,
         poi_mapping_override=str(self.poi_mapping_override),
     )
-    if self.split_map_symbols:
-        ui["park_names"] = self.map_symbol_visibility()["poi_text"]
     return ui
 
 
@@ -225,7 +168,7 @@ def attach_poi_render_config(self, job: dict, target: str, profile=None, visibil
 
 def base_job(self, size: int) -> dict:
     return {"file": self.source_file, "style": self.theme_stem, "layers": self._enabled_layers(),
-            "size": int(size), "sel_size": self.size, "ui": self._capture_ui_state()}
+            "size": int(size), "ui": self._capture_ui_state()}
 
 
 def build_job(self, size: int) -> dict:
@@ -245,20 +188,10 @@ def build_transit_job(self, opts=None) -> dict:
     return job
 
 
-def use_saved_range(self, job):
-    job["region"], _, job["region_policy"] = self._resolve_range()
-
-
-def _set_region(backend, job, region, full_city_default):
-    if region is not None:
-        job.update(region=region.bounds, region_source=region.source, region_policy=None, auto_size=False)
-    elif full_city_default:
-        job.update(region=document_city_bounds(backend.document), region_source="city", region_policy=None)
-    else:
-        backend._use_saved_range(job)
-    if job["region"] is not None:
-        spans = oriented_spans(job["region"], job["ui"]["rotation"])
-        job["output_size"] = dimensions_from_spans(spans, job["size"])
+def export_bounds(document, region):
+    if region is None:
+        return document_city_bounds(document)
+    return tuple(getattr(region, "bounds", region))
 
 
 def _attach_satellite(backend, job):
@@ -292,28 +225,29 @@ def capture_png_export_job(self, context, region=None, *, output_profile=None, *
     profile = (self.get_output_profile(target) if output_profile is None
                else validate_output_profile(output_profile, target))
     if region is not None:
-        from ..ui_contracts import RenderRegion
-        region = RenderRegion(normalize_bounds(region, self.world_rect()), getattr(region, "source", "map"))
+        region = normalize_bounds(region, self.world_rect())
     return self.build_png_export_job(target, region, profile, **options)
 
 
 def build_png_export_job(self, profile_target, region, profile, *, transit_options=None,
                          poi_profile=None, poi_visibility_snapshot=None, poi_profile_target=None,
-                         full_city_default=False, include_satellite=True) -> dict:
+                         include_satellite=True) -> dict:
     transit = profile_target == "transit_png"
     size = profile["size"]
     job = (self._build_transit_job(transit_options) if transit
            else self._build_job(size))
-    job.update(size=size, sel_size=size, elementScale=profile["elementScale"],
+    job.update(size=size, elementScale=profile["elementScale"],
                aa=(2 if profile["aa"] else 1) if transit else profile["aa"])
     ui = job["ui"]
     ui.update(rotation=profile["rotation"], elementScale=profile["elementScale"])
-    _set_region(self, job, region, full_city_default)
+    job["region"] = export_bounds(self.document, region)
+    spans = oriented_spans(job["region"], ui["rotation"])
+    job["output_size"] = dimensions_from_spans(spans, size)
 
     target = profile_target if poi_profile_target is None else poi_profile_target
     job["poi_profile"] = self._attach_poi_render_config(
         job, target, profile=poi_profile, visibility_snapshot=poi_visibility_snapshot, map_symbols=not transit)
-    if not transit and not ui["text_enabled"]:
+    if not transit and "label" not in job["layers"]:
         visibility = ui["poi_visibility_snapshot"]
         visibility["icons"] = dict.fromkeys(visibility["icons"], False)
     if not transit and include_satellite and self.layer_visibility.get("satellite"):
