@@ -640,31 +640,6 @@ def numeric_hint(key: str, lo, hi, path: tuple = ()) -> str:
               lo=format_number(lo), hi=format_number(hi), unit=suffix)
 
 
-def parse_list(text: str) -> list:
-    """把逗号/空格分隔文本解析为数值或字符串列表（支持中文逗号）。"""
-    parts = [p.strip() for p in str(text).replace("，", ",").split(",") if p.strip()]
-    out: list = []
-    for part in parts:
-        for caster in (int, float):
-            try:
-                out.append(caster(part))
-                break
-            except ValueError:
-                continue
-        else:
-            out.append(part)
-    return out
-
-
-def list_to_text(value) -> str:
-    if not isinstance(value, list):
-        return str(value)
-    return ", ".join(
-        format_number(item) if isinstance(item, (int, float)) else str(item)
-        for item in value
-    )
-
-
 def is_elevation_list(key: str, value) -> bool:
     """海拔颜色分级：阈值 + 颜色的可增删行列表。"""
     if not isinstance(value, list):
@@ -677,45 +652,12 @@ def is_elevation_list(key: str, value) -> bool:
     )
 
 
-def changed_leaf_count(before, after) -> int:
-    """统计一段数据里发生变化的叶子数量（用于分组上的「· N 项」标记）。"""
-    if isinstance(before, dict) and isinstance(after, dict):
-        keys = set(before) | set(after)
-        return sum(changed_leaf_count(before.get(k), after.get(k)) for k in keys)
-    if isinstance(before, list) and isinstance(after, list):
-        if len(before) != len(after):
-            return 1
-        return sum(changed_leaf_count(a, b) for a, b in zip(before, after))
-    return 0 if before == after else 1
-
-
-def get_path(data, path: tuple):
-    cur = data
-    for part in path:
-        if not isinstance(cur, dict) or part not in cur:
-            return None
-        cur = cur[part]
-    return cur
-
-
-def set_path(data: dict, path: tuple, value) -> None:
-    cur = data
-    for part in path[:-1]:
-        nxt = cur.get(part)
-        if not isinstance(nxt, dict):
-            nxt = {}
-            cur[part] = nxt
-        cur = nxt
-    cur[path[-1]] = value
-
-
 def _supported(path, kind):
     return kind is not None or (path[0] in SECTION_ORDER and path[-1] in LABELS)
 
 
-def describe_theme(data: dict, *, values=None, font_choices=True) -> dict:
+def describe_theme(data: dict, *, values=None) -> dict:
     """为每条实际主题路径提供类型化编辑元数据，包括数组元素。"""
-    from .fonts import available_font_options
     from .theme_contract import field_default
 
     fields = {}
@@ -782,8 +724,6 @@ def describe_theme(data: dict, *, values=None, font_choices=True) -> dict:
                 details["allowAlpha"] = path[:2] != ("buildings", "category_colors")
             elif key == "font":
                 details['kind'] = 'font'
-                if font_choices:
-                    details['choices'] = [{"value": v, "label": label} for v, label in available_font_options(value)]
             elif dotted in options:
                 details.update(kind="choice", choices=[{"value": v, "label": tr(f"gui.style_editor.value.{v}")}
                                                         for v in options[dotted]])
@@ -925,7 +865,7 @@ def style_categories(data, defaults, selected=None):
                 group['fields'][attr] = path
                 values[path] = value
                 resets[path] = default if default is not None else value
-    meta = describe_theme(data, values=values, font_choices=False)
+    meta = describe_theme(data, values=values)
     for group in groups.values():
         for attr, path in group['fields'].items():
             key = '.'.join(path)

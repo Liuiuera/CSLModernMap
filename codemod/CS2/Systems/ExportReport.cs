@@ -1,6 +1,5 @@
 using System;
 using System.Globalization;
-using Game.SceneFlow;
 
 namespace CSLModernMap.Systems
 {
@@ -303,16 +302,6 @@ global::CSLModernMap.Settings.ModText.Get("CSLModernMap.UI.ExportReport.ResultNo
 
             s_FileName = newest.Value.FileName;
             s_Time = newest.Value.LocalTime;
-        }
-
-        internal static bool Chinese
-        {
-            get
-            {
-                var locale = GameManager.instance?.localizationManager?.activeLocaleId;
-                return !string.IsNullOrEmpty(locale)
-                    && locale.StartsWith("zh", StringComparison.OrdinalIgnoreCase);
-            }
         }
     }
 }

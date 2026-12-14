@@ -1,9 +1,7 @@
 """公开地图标注系统的基础模型与流程。"""
 
 from .collectors import (
-    CollectionResult,
     DEFAULT_COLLECTORS,
-    collect_base_text,
     collect_district_names,
     collect_labels,
     collect_road_names,
@@ -22,7 +20,7 @@ from .model import (
     stable_label_id,
 )
 # RenderJob 仅为旧版标注调用方保留导出，标准值对象位于 CMM；此别名计划于 2027 年 6 月 30 日移除。
-from .pipeline import LabelPipeline, PipelineResult, pipeline_summary
+from .pipeline import LabelPipeline
 from .placers import (
     AnchorPlacer,
     LegacyBaseTextPlacer,
@@ -55,12 +53,12 @@ from .style_resolver import (
 )
 
 __all__ = [
-    "CollectionResult", "DEFAULT_COLLECTORS", "collect_base_text",
+    "DEFAULT_COLLECTORS",
     "collect_district_names", "collect_labels",
     "collect_road_names", "default_collector_registry", "FilteredLabel",
     "Label", "LabelAnchor", "LabelKind", "LabelSource", "PlacedLabel",
     "RenderJob", "derive_label_id", "label_id", "stable_label_id",
-    "LabelPipeline", "PipelineResult", "pipeline_summary", "AnchorPlacer",
+    "LabelPipeline", "AnchorPlacer",
     "LegacyBaseTextPlacer", "PlaceSpace", "normalize_angle", "sample_along",
     "CollectorRegistry", "PainterRegistry", "PlacerRegistry", "Registry",
     "COLLECTOR_REGISTRY", "PAINTER_REGISTRY", "PLACER_REGISTRY",

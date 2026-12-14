@@ -4,6 +4,7 @@ import re
 
 from copy import deepcopy
 
+from ..fonts import FontPicker
 from ..i18n import tr
 from ..poi_profiles import (
     POI_GROUPS, canonical_profile_target, default_poi_profile, default_poi_visibility,
@@ -45,20 +46,6 @@ _CHILDREN = {
 
 
 _SYMBOL_CHANNELS = {"poi_text": "names", "poi": "icons"}
-_LABEL_FILTERS = {
-    "poi_player": "poi_player_names", "poi_important": "poi_important_names",
-    "road_player": "road_player_names", "road_asset": "road_asset_names",
-}
-
-
-def set_label_filter(backend, key, enabled):
-    attr = _LABEL_FILTERS.get(str(key))
-    if attr is None:
-        return False
-    if getattr(backend, attr) != bool(enabled):
-        setattr(backend, attr, bool(enabled))
-        backend._schedule_settings_save()
-    return True
 
 
 def map_symbol_visibility(backend):
@@ -335,14 +322,16 @@ class Visibility:
             for key, value in transport_sizes(defaults, city=target == "normal").items():
                 projected.setdefault(key, value)
         fields = self._fields()
+        picker = FontPicker()
         profile = None if metro else policy_target("preview", target)
         return {
             "theme": backend.theme_stem, "enabled": bool(backend.layer_visibility["label"]),
             "profile": backend.get_poi_profile(profile) if profile else {},
             "profileDefaults": default_poi_profile(profile) if profile else {},
             **({"mapSymbolVisibility": backend.map_symbol_visibility()} if backend.split_map_symbols else {}),
-            "fields": {k: backend.field_value(k, FIELDS[k].default, style_data=style) for k in fields},
-            "defaults": {k: backend.theme_default_field_value(k, FIELDS[k].default, style_data=defaults) for k in fields},
+            "fields": picker.fields({k: backend.field_value(k, FIELDS[k].default, style_data=style) for k in fields}),
+            "defaults": picker.fields({k: backend.theme_default_field_value(k, FIELDS[k].default, style_data=defaults)
+                                       for k in fields}),
             "visibility": backend.poi_visibility_snapshot(),
             "visibilityDefaults": default_poi_visibility(),
             "optionDefaults": {k: projected[k] for k in _OPTIONS[target]},

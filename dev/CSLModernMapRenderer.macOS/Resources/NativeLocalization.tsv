@@ -265,7 +265,6 @@ RMG 导出详情	RMG-Exportdetails	RMG export details	Detalles de exportación R
 恢复筛选参数默认值	Gefilterte Felder zurücksetzen	Reset Filtered Fields	Restablecer campos filtrados	Réinitialiser les champs filtrés	Ripristina campi filtrati	絞り込み項目をリセット	필터링된 항목 초기화	Zresetuj filtrowane pola	Redefinir campos filtrados	Сбросить отфильтрованные поля	恢復篩選參數預設值
 打开图层设置	Ebeneneinstellungen öffnen	Open Layer Settings	Abrir ajustes de capas	Ouvrir les paramètres des couches	Apri impostazioni livelli	レイヤー設定を開く	레이어 설정 열기	Otwórz ustawienia warstw	Abrir configurações de camadas	Открыть настройки слоёв	開啟圖層設定
 打开城市	Open City
-打开性能日志目录	Open Performance Log Folder
 打开日志目录	Open Log Folder
 打开项目	Open Project
 批量操作只影响筛选结果。交通类型开关在设置页中独立保留。	Stapelaktionen betreffen nur Filterergebnisse. Verkehrstyp-Schalter bleiben separat in den Einstellungen erhalten.	Bulk actions affect filtered results only. Transport type switches are preserved separately in settings.	Las acciones masivas afectan solo a los resultados filtrados. Los tipos de transporte se conservan por separado en ajustes.	Les actions groupées ne concernent que les résultats filtrés. Les types de transport sont conservés séparément dans les paramètres.	Le operazioni in blocco interessano solo i risultati filtrati. I tipi di trasporto restano separati nelle impostazioni.	一括操作は絞り込み結果のみに作用します。交通手段の設定は設定ページで独立して保持されます。	일괄 작업은 필터 결과에만 적용됩니다. 교통 유형 설정은 별도로 유지됩니다.	Operacje zbiorcze dotyczą tylko wyników filtrowania. Przełączniki rodzajów transportu są zachowywane osobno.	Ações em lote afetam apenas resultados filtrados. Os tipos de transporte são mantidos separadamente nas configurações.	Массовые операции действуют только на результаты фильтрации. Виды транспорта сохраняются отдельно в настройках.	批次操作僅影響篩選結果。運輸類型開關在設定頁中獨立保留。
@@ -419,7 +418,7 @@ RMG 导出详情	RMG-Exportdetails	RMG export details	Detalles de exportación R
 站名字号（参考像素）	Stationsnamengröße (Referenzpx)	Station Name Size (Reference px)	Tamaño de nombre de estación (px de referencia)	Taille du nom de station (px de référence)	Dimensione nome stazione (px di riferimento)	駅名文字サイズ（参照px）	역 이름 크기(기준 px)	Rozmiar nazwy stacji (px odniesienia)	Tamanho do nome da estação (px de referência)	Размер названия станции (эталонные px)	站名字級（參考像素）
 站名显示	Station Names
 站名显示范围	Station Name Scope
-站名标注	Station Labels
+站名标注	Stationsbeschriftungen	Station Labels	Etiquetas de estaciones	Libellés des stations	Visualizzazione dei nomi delle fermate	駅名の表示	역 이름 표시	Etykiety stacji	Rótulos das estações	Подписи станций	站名顯示
 站点	Stations
 站点与名称	Stations & Names
 站点合并	Station Merging

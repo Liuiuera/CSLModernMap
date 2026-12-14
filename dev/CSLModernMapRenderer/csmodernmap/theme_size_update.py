@@ -1,4 +1,4 @@
-"""旧主题尺寸换算、更新预检与原子写入。"""
+"""旧主题尺寸换算与更新预检。"""
 from __future__ import annotations
 
 import copy
@@ -6,11 +6,7 @@ from fnmatch import fnmatchcase
 import hashlib
 import json
 import math
-import os
 import re
-from pathlib import Path
-import shutil
-import tempfile
 
 from . import pixel_sizes as pixels
 from .export_region import output_dimensions
@@ -361,39 +357,3 @@ def include_view_sizes(plan, source, calibration, view_sizes):
     assign('poi_icons.name_size', poi['name_size']*label, 'presentation.label_scale')
     record['targetDigest'] = digest(data)
     return result
-
-
-def commit_update(source_path, target_directory, plan):
-    """目录中同时包含新版、原文件及记录；已有目标一律保留。"""
-    import yaml
-    source_path, target = Path(source_path).resolve(), Path(target_directory).resolve()
-    if plan['status'] == 'current':
-        return None
-    source_bytes = source_path.read_bytes()
-    if digest(yaml.safe_load(source_bytes)) != plan['record']['sourceDigest']:
-        raise ValueError('Source theme changed after preflight; run the update again')
-    pixels.validate(plan['theme'])
-    if digest(plan['theme']) != plan['record']['targetDigest']:
-        raise ValueError('Target theme changed after preflight')
-    if target == source_path.parent or source_path.is_relative_to(target) or target.exists():
-        raise ValueError('Theme update requires a new destination directory')
-    from ._paths import resource_dir
-    if target.is_relative_to(resource_dir('styles').resolve()):
-        raise ValueError('Cannot update built-in themes in place')
-    temporary = Path(tempfile.mkdtemp(prefix='.theme-update-', dir=target.parent))
-    try:
-        (temporary/'source.yaml').write_bytes(source_bytes)
-        (temporary/'theme.yaml').write_text(yaml.safe_dump(plan['theme'], allow_unicode=True,
-                                                       sort_keys=False), encoding='utf-8')
-        record = {**plan['record'], 'sourceFileSha256': hashlib.sha256(source_bytes).hexdigest(),
-                  'backup': 'source.yaml'}
-        (temporary/'migration.json').write_text(json.dumps(record, ensure_ascii=False,
-                                            indent=2, allow_nan=False), encoding='utf-8')
-        # 不允许提交预检后被修改的源文件。
-        if source_path.read_bytes() != source_bytes:
-            raise ValueError('Source theme changed while preparing the update')
-        os.rename(temporary, target)
-    finally:
-        if temporary.exists():
-            shutil.rmtree(temporary)
-    return target/'theme.yaml'

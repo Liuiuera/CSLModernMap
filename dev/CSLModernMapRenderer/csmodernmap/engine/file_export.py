@@ -7,7 +7,6 @@ import threading
 
 from . import file_jobs, render_inputs, tasks
 from ..preview_scene import PreviewSceneBundle, prepare_source_signatures
-from ..render_jobs import RegionPolicy
 from ..system_info import automatic_antialias
 
 
@@ -33,8 +32,7 @@ def submit_image(backend, job, target, callbacks, preview_stop, encode):
     return task.start()
 
 
-def render_png_export(self, request, callbacks=None, *, transit_options=None,
-                      in_engine=False, file_result=False, preview_stop=None) -> bool:
+def render_png_export(self, request, callbacks=None, *, transit_options=None, preview_stop=None) -> bool:
     if getattr(request.context, "value", request.context) == "metro":
         raise ValueError("请从 RMP 工程编辑器导出已编辑工程")
     if request.render_snapshot:
@@ -83,19 +81,6 @@ def _web_destination(folder, city):
     return unique_output_path(Path(folder) / f"{safe}_map.html")
 
 
-def _web_range(backend, frozen, region):
-    policy = frozen.get("region_policy")
-    if "region" in frozen or policy:
-        bounds = frozen.get("region")
-    elif region is not None:
-        bounds = tuple(getattr(region, "bounds", region))
-    elif hasattr(backend, "range_n"):
-        bounds, _, policy = backend._resolve_range()
-    else:
-        bounds = None
-    return bounds, RegionPolicy.from_dict(policy) if policy else None
-
-
 def _web_scene(backend, request, frozen, bounds, view):
     """复用同一会话的完整场景，底图或来源发生变化时独立编译。"""
     bundle = getattr(backend, "_preview_bundle", None)
@@ -130,7 +115,7 @@ def export_web(self, out_dir: str | None = None, callbacks: dict | None = None, 
     folder = out_dir or self._output_dir
     frozen = request.render_snapshot if request else {}
     ui = frozen.get("ui", {})
-    bounds, policy = _web_range(self, frozen, region)
+    bounds = render_inputs.export_bounds(self.document, frozen.get("region", region))
     visibility = dict(request.layer_snapshot) if request and request.layer_snapshot else self.map_layer_visibility()
     if request and request.context.value == "transit":
         view = {"mode": "transit", "options": deepcopy(frozen["opts"])}
@@ -143,7 +128,7 @@ def export_web(self, out_dir: str | None = None, callbacks: dict | None = None, 
     handlers.setdefault("error", lambda error: self._emit("error", error))
     task = file_jobs.web_job(
         self._post, handlers, threading.Event(), lambda: tasks.finish_render(self),
-        document=getattr(self.session, "document", self.document), region=bounds, policy=policy,
+        document=getattr(self.session, "document", self.document), region=bounds,
         target=lambda city: target or _web_destination(folder, city),
         visibility=visibility, rotation=ui.get("rotation", getattr(self, "rotation", 0)), view=view,
         quality=frozen.get("output_profile", {}).get("htmlQuality", "standard"),

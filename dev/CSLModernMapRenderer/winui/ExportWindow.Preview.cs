@@ -22,13 +22,15 @@ internal sealed partial class ExportWindow
             ? current.GetString() : null;
         foreach (var format in formats)
         {
-            var description = FormatDescription(format);
-            var option = new RadioButton { Tag = format, MinWidth = 0,
-                Content = new StackPanel { Spacing = 2, Children = {
-                    ExportDesign.Text(format, true), ExportDesign.Description(description)
-                }}
-            };
-            AutomationProperties.SetName(option, UiLanguage.Text("ExportWindow_Preview_BuildFormatChoices_7A1260E05E") + " · " + format + " · " + description);
+            var content = new StackPanel { Spacing = 2, Children = { ExportDesign.Text(format, true) } };
+            var name = UiLanguage.Text("ExportWindow_Preview_BuildFormatChoices_7A1260E05E") + " · " + format;
+            if (FormatDescription(format) is { } description)
+            {
+                content.Children.Add(ExportDesign.Description(description));
+                name += " · " + description;
+            }
+            var option = new RadioButton { Tag = format, MinWidth = 0, Content = content };
+            AutomationProperties.SetName(option, name);
             _format.Items.Add(option);
         }
         _format.Visibility = Visible(formats.Length > 1);
@@ -36,7 +38,7 @@ internal sealed partial class ExportWindow
         _format.SelectionChanged += (_, _) => UpdateFormat();
     }
 
-    private string FormatDescription(string format) => format switch
+    private string? FormatDescription(string format) => format switch
     {
         "SVG" => UiLanguage.Text("ExportWindow_RmpSvgDescription"),
         "PNG" when _growthStage is { } stage => $"{stage}%",
@@ -44,7 +46,7 @@ internal sealed partial class ExportWindow
         "PNG" => UiLanguage.Text("ExportWindow_Preview_FormatDescription_9962B1348A"),
         "HTML" => UiLanguage.Text("ExportWindow_Preview_FormatDescription_95E163193C"),
         "RMG" => UiLanguage.Text("ExportWindow_Preview_FormatDescription_C04E46FB03"),
-        _ => UiLanguage.Text("ExportWindow_Preview_FormatDescription_D1B9C29526"),
+        _ => null,
     };
 
     private void ConfigureRange()

@@ -75,7 +75,7 @@ def test_settings_reach_preview_and_png_station_groups(engine, kind, enabled, di
 def test_map_station_fields_use_views_and_preserve_poi_settings(engine, tmp_path):
     server, backend = engine
     backend.merge_enabled, backend.merge_distance = False, 190
-    backend.set_merge_override("metro", enabled=False, distance=180)
+    backend.merge_overrides["metro"] = {"enabled": False, "distance": 180}
     backend.document = document_from_mapdata(cs1_mapdata())
     old_shared = backend.transit_merge_enabled, backend.hub_core_m
     for field, option, default, value in (

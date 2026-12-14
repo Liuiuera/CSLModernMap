@@ -102,11 +102,6 @@ No se puede abrir la carpeta:</value>
     <value>Exportando…</value>
     <comment>ExportWindow.cs:942</comment>
   </data>
-  <data name="ExportWindow_HandleEventAsync_64A2BC1A37" xml:space="preserve">
-    <value>
-Importa desde el menú «Abrir» de Rail Map Painter el archivo .rmp.json de esta carpeta.</value>
-    <comment>ExportWindow.cs:974</comment>
-  </data>
   <data name="ExportWindow_HandleEventAsync_76AA0EDA7A" xml:space="preserve">
     <value>Exportación completada:</value>
     <comment>ExportWindow.cs:1006</comment>
@@ -180,10 +175,6 @@ No se puede abrir la página web:</value>
   <data name="ExportWindow_Preview_FormatDescription_C04E46FB03" xml:space="preserve">
     <value>Proyecto de líneas · editar en Rail Map Generator</value>
     <comment>ExportWindow.Preview.cs:92</comment>
-  </data>
-  <data name="ExportWindow_Preview_FormatDescription_D1B9C29526" xml:space="preserve">
-    <value>Proyecto de red · editar en Rail Map Painter</value>
-    <comment>ExportWindow.Preview.cs:93</comment>
   </data>
   <data name="ExportWindow_Preview_FormatDescription_F3E27B053E" xml:space="preserve">
     <value>GeoPackage (.gpkg) + GeoTIFF (.tif) + QGIS (.qml)</value>
@@ -320,10 +311,6 @@ No se puede abrir la página web:</value>
   <data name="ExportWindow_UpdateContextCopy_694B1FB788" xml:space="preserve">
     <value>GeoPackage / GeoTIFF + QML</value>
     <comment>ExportWindow.cs:347</comment>
-  </data>
-  <data name="ExportWindow_UpdateContextCopy_7BE47589C1" xml:space="preserve">
-    <value>Exporta el archivo .rmp.json e impórtalo en Rail Map Painter para editar las líneas.</value>
-    <comment>ExportWindow.cs:356</comment>
   </data>
   <data name="ExportWindow_UpdateContextCopy_82BA1293BA" xml:space="preserve">
     <value>Exportar usando el área de encuadre aleatoria personalizada.</value>
@@ -624,10 +611,6 @@ No se puede abrir la página web:</value>
   <data name="MainWindow_File_BuildFileMenu_498E1D59B4" xml:space="preserve">
     <value>Salir</value>
     <comment>MainWindow.File.cs:49</comment>
-  </data>
-  <data name="MainWindow_File_BuildFileMenu_4C7291B847" xml:space="preserve">
-    <value>Exportar proyecto RMP…</value>
-    <comment>MainWindow.File.cs:36</comment>
   </data>
   <data name="MainWindow_File_BuildFileMenu_52D25A9E30" xml:space="preserve">
     <value>Acerca de</value>
@@ -1253,10 +1236,6 @@ No se puede abrir la página web:</value>
     <value>Explorar</value>
     <comment>MainWindow.Overview.cs:118</comment>
   </data>
-  <data name="MainWindow_Overview_ShowInspectorHome_EC0E84A16C" xml:space="preserve">
-    <value>Continuar editando en RMP</value>
-    <comment>MainWindow.Overview.cs:132</comment>
-  </data>
   <data name="MainWindow_Overview_ShowInspectorHome_F2926EB3BB" xml:space="preserve">
     <value>Capas</value>
     <comment>MainWindow.Overview.cs:121</comment>
@@ -1681,10 +1660,6 @@ No se puede abrir la página web:</value>
     <value>Escala</value>
     <comment>MainWindow.TransitRibbon.cs:92</comment>
   </data>
-  <data name="MainWindow_TransitRibbon_BuildTransitRibbonAsync_8FB38E6289" xml:space="preserve">
-    <value>Color de línea</value>
-    <comment>MainWindow.TransitRibbon.cs:59</comment>
-  </data>
   <data name="MainWindow_TransitRibbon_BuildTransitRibbonAsync_B81B14943D" xml:space="preserve">
     <value>Mostrar líneas</value>
     <comment>MainWindow.TransitRibbon.cs:99</comment>
@@ -1700,10 +1675,6 @@ No se puede abrir la página web:</value>
   <data name="MainWindow_TransitRibbon_BuildTransitRibbonAsync_C68E32A939" xml:space="preserve">
     <value>Exportar mapa de transporte público</value>
     <comment>MainWindow.TransitRibbon.cs:62</comment>
-  </data>
-  <data name="MainWindow_TransitRibbon_BuildTransitRibbonAsync_C8FFBDF157" xml:space="preserve">
-    <value>Estilo</value>
-    <comment>MainWindow.TransitRibbon.cs:56; MainWindow.TransitRibbon.cs:59</comment>
   </data>
   <data name="MainWindow_TransitRibbon_BuildTransitRibbonAsync_CB8F15F475" xml:space="preserve">
     <value>Conservar el agua</value>
@@ -1967,7 +1938,7 @@ Vista previa: {1}</value>
     <comment>MainWindow.Workflows.cs:181</comment>
   </data>
   <data name="MainWindow_Workflows_ShowHelpAsync_08D4511AE5" xml:space="preserve">
-    <value>Edita las líneas con Rail Map Painter: selecciona «Editar en RMP», exporta el archivo .rmp.json e impórtalo en RMP.</value>
+    <value>En «Diagrama del metro», usa el editor integrado Rail Map Painter para generar o abrir un proyecto, editarlo y guardarlo o exportarlo en PNG o SVG. Para generar archivos RMG a partir de las líneas de la ciudad, ve a «Crear y herramientas».</value>
     <comment>MainWindow.Workflows.cs:184</comment>
   </data>
   <data name="MainWindow_Workflows_ShowHelpAsync_22944584D4" xml:space="preserve">
@@ -1975,15 +1946,16 @@ Vista previa: {1}</value>
     <comment>MainWindow.Workflows.cs:182</comment>
   </data>
   <data name="MainWindow_Workflows_ShowHelpAsync_4B61589458" xml:space="preserve">
-    <value>Ctrl+O  Abrir ciudad
-Ctrl+S  Guardar PNG
-Ctrl+Shift+S  Exportar mapa
-Ctrl+P  Actualizar vista previa en directo
-Esc  Cancelar la tarea actual</value>
+    <value>Ctrl+O  Abrir ciudad (en modo metro, abrir proyecto)
+Ctrl+S  Exportar PNG (en modo metro, guardar proyecto)
+Ctrl+Shift+S  Abrir opciones de exportación (en modo metro, Guardar como)
+Ctrl+Shift+E  Exportar el mapa o el diagrama del metro
+Ctrl+P  Actualizar la vista previa del mapa
+Esc  Cancelar la selección del área</value>
     <comment>MainWindow.Workflows.cs:185</comment>
   </data>
   <data name="MainWindow_Workflows_ShowHelpAsync_A15A32B360" xml:space="preserve">
-    <value>Tras seleccionar un área, elige «Exportar selección». En la ventana de exportación unificada puedes definir el formato, el tamaño y las opciones de iconos PNG. Los esquemas de autobús y metro solo se exportan como PNG.</value>
+    <value>Selecciona un área y elige «Exportar selección» para ajustar el formato, el tamaño y los iconos del PNG. Puedes exportar el mapa de transporte público en PNG o HTML.</value>
     <comment>MainWindow.Workflows.cs:183</comment>
   </data>
   <data name="MainWindow_Workflows_ShowHelpAsync_B6BEA3CC3D" xml:space="preserve">
@@ -2349,14 +2321,6 @@ Esc  Cancelar la tarea actual</value>
   <data name="MainWindow_xaml_BuildRibbon_D84EBADC9F" xml:space="preserve">
     <value>Cuadrícula de zonificación</value>
     <comment>MainWindow.xaml.cs:166</comment>
-  </data>
-  <data name="MainWindow_xaml_BuildRibbon_EC0E84A16C" xml:space="preserve">
-    <value>Continuar editando en RMP</value>
-    <comment>MainWindow.xaml.cs:247</comment>
-  </data>
-  <data name="MainWindow_xaml_BuildRibbon_EC80D25F37" xml:space="preserve">
-    <value>Proyecto RMP</value>
-    <comment>MainWindow.xaml.cs:220</comment>
   </data>
   <data name="MainWindow_xaml_BuildRibbon_ED84A1665F" xml:space="preserve">
     <value>Ciudad</value>
@@ -3682,10 +3646,6 @@ Mapa de la ciudad, mapa de transporte público y esquema de metro.
   <data name="ThemeEditorDialog_Preview_UpdateTextSampleAsync_A3C0F4544E" xml:space="preserve">
     <value>No se pudo cargar la muestra de texto:</value>
     <comment>ThemeEditorDialog.Preview.cs:72</comment>
-  </data>
-  <data name="ThemeEditorDialog_Preview_UpdateTextSampleAsync_DC0A20DDA8" xml:space="preserve">
-    <value>La fuente especificada no está disponible; se está usando:</value>
-    <comment>ThemeEditorDialog.Preview.cs:76</comment>
   </data>
   <data name="ThemeEditorDialog_ReloadAsync_328AF35A09" xml:space="preserve">
     <value>No se pudo volver a cargar:</value>

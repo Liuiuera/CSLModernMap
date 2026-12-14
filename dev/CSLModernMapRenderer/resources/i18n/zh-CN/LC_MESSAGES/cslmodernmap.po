@@ -97,54 +97,6 @@ msgstr "导出公共交通图…"
 msgid "gui.action.render_selection"
 msgstr "渲染选区"
 
-msgid "gui.advanced.built_area"
-msgstr "建成区"
-
-msgid "gui.advanced.built_preset.低"
-msgstr "低"
-
-msgid "gui.advanced.built_preset.强"
-msgstr "强"
-
-msgid "gui.advanced.built_preset.极强"
-msgstr "极强"
-
-msgid "gui.advanced.built_preset.标准"
-msgstr "标准"
-
-msgid "gui.advanced.font_preset.大"
-msgstr "大"
-
-msgid "gui.advanced.font_preset.小"
-msgstr "小"
-
-msgid "gui.advanced.font_preset.标准"
-msgstr "标准"
-
-msgid "gui.advanced.font_preset.特大"
-msgstr "特大"
-
-msgid "gui.advanced.merge_enable"
-msgstr "合并"
-
-msgid "gui.advanced.title"
-msgstr "高级设置"
-
-msgid "gui.advanced.water"
-msgstr "水域"
-
-msgid "gui.advanced.water_preset.低"
-msgstr "低"
-
-msgid "gui.advanced.water_preset.强"
-msgstr "强"
-
-msgid "gui.advanced.water_preset.极强"
-msgstr "极强"
-
-msgid "gui.advanced.water_preset.标准"
-msgstr "标准"
-
 msgid "gui.appearance.dark"
 msgstr "深色"
 
@@ -174,114 +126,6 @@ msgstr "图层"
 
 msgid "gui.cmd.tab_map"
 msgstr "地图"
-
-msgid "gui.creator.bounds"
-msgstr "范围：({bounds})"
-
-msgid "gui.creator.bounds_none"
-msgstr "尚未随机选取范围"
-
-msgid "gui.creator.current_spot"
-msgstr "当前特写"
-
-msgid "gui.creator.hint.aa"
-msgstr "以更高分辨率绘制后再缩小，使道路与文字边缘更平滑。启用后会增加出图时间与内存占用。"
-
-msgid "gui.creator.hint.interchange_count"
-msgstr "合集里最多放几座立交，按规模从大到小选取。"
-
-msgid "gui.creator.hint.layers"
-msgstr "立交特写里显示哪些图层。"
-
-msgid "gui.creator.hint.tile_size"
-msgstr "每格立交特写的输出边长（像素）。越大越清晰，出图越慢。"
-
-msgid "gui.creator.interchange.auto"
-msgstr "自动选择"
-
-msgid "gui.creator.interchange.count"
-msgstr "立交数量"
-
-msgid "gui.creator.interchange.hint"
-msgstr "设置下面的参数后生成合集，结果在中央预览区查看；正式导出请使用导出窗口。"
-
-msgid "gui.creator.interchange.hint2"
-msgstr "生成时会从存档中识别立交；未手动选择时自动取规模最大的几座。"
-
-msgid "gui.creator.interchange.layers"
-msgstr "合集图层"
-
-msgid "gui.creator.interchange.run"
-msgstr "生成立交合集"
-
-msgid "gui.creator.interchange.section"
-msgstr "合集参数"
-
-msgid "gui.creator.interchange.tile_size"
-msgstr "拼图块大小"
-
-msgid "gui.creator.interchange.title"
-msgstr "立交合集"
-
-msgid "gui.creator.placeholder.seed"
-msgstr "不填则每次随机。"
-
-msgid "gui.creator.placeholder.theme_title"
-msgstr "不填则使用主题的默认标题。"
-
-msgid "gui.creator.preference.balanced"
-msgstr "均衡随机"
-
-msgid "gui.creator.preference.buildings"
-msgstr "建筑密集"
-
-msgid "gui.creator.preference.congestion"
-msgstr "拥堵道路"
-
-msgid "gui.creator.preference.park"
-msgstr "绿地公园"
-
-msgid "gui.creator.preference.transit"
-msgstr "公共交通"
-
-msgid "gui.creator.preference.water"
-msgstr "水域边缘"
-
-msgid "gui.creator.preference_label"
-msgstr "取景偏好"
-
-msgid "gui.creator.random.hint"
-msgstr "随机选取只改变预览范围，不会立即出图；可在中央预览区继续框选调整。"
-
-msgid "gui.creator.random.pick"
-msgstr "随机选取"
-
-msgid "gui.creator.random.preference_section"
-msgstr "随机偏好"
-
-msgid "gui.creator.random.save"
-msgstr "保存当前特写…"
-
-msgid "gui.creator.random.steps"
-msgstr "偏好 → 随机定位 → 预览调整 → 保存"
-
-msgid "gui.creator.random.title"
-msgstr "随机特写"
-
-msgid "gui.creator.seed"
-msgstr "随机种子"
-
-msgid "gui.creator.show_labels"
-msgstr "显示道路与地点文字标注"
-
-msgid "gui.creator.show_place_names"
-msgstr "显示地点名称"
-
-msgid "gui.creator.webmap.hint"
-msgstr "使用统一导出窗口选择 HTML 输出。"
-
-msgid "gui.creator.webmap.title"
-msgstr "网页地图"
 
 msgid "gui.diagnostics.auto"
 msgstr "自动"
@@ -348,33 +192,6 @@ msgstr "诊断中心"
 
 msgid "gui.diagnostics.transit_lines_label"
 msgstr "公共交通线路"
-
-msgid "gui.dialog.cancel"
-msgstr "取消"
-
-msgid "gui.dialog.close"
-msgstr "关闭"
-
-msgid "gui.dialog.custom_resolution"
-msgstr "自定义分辨率"
-
-msgid "gui.dialog.custom_resolution.prompt"
-msgstr "输出边长（像素）"
-
-msgid "gui.dialog.layer_settings"
-msgstr "图层设置"
-
-msgid "gui.dialog.open_city"
-msgstr "打开城市存档"
-
-msgid "gui.dialog.open_city.filter"
-msgstr "城市地图 (*.mmap.gz *.mmap *.cslmap.gz *.cslmap *.cmm.gz *.cmm *.cmm.json)"
-
-msgid "gui.dialog.save"
-msgstr "保存"
-
-msgid "gui.dialog.save_png_filter"
-msgstr "PNG 图片 (*.png)"
 
 msgid "gui.editor.airport"
 msgstr "机场"
@@ -454,9 +271,6 @@ msgstr "没有可复制的图像"
 msgid "gui.error.export_cancelled"
 msgstr "导出已取消"
 
-msgid "gui.error.no_congestion"
-msgstr "未找到拥堵区域（拥堵值 ≥ {pct} 的路段）"
-
 msgid "gui.error.no_interchange"
 msgstr "未检测到可生成的立交"
 
@@ -514,17 +328,8 @@ msgstr ""
 "\n"
 "请确认已安装 WebView2 Runtime，并已构建地图预览资源。"
 
-msgid "gui.error.pypinyin_missing"
-msgstr "双语地铁图需要 pypinyin，请安装运行时依赖"
-
 msgid "gui.error.pyyaml_missing"
 msgstr "需要安装 PyYAML：pip install pyyaml"
-
-msgid "gui.error.range_n_number"
-msgstr "范围大小必须是数字"
-
-msgid "gui.error.range_n_range"
-msgstr "范围大小必须在 {min}–{max} 之间"
 
 msgid "gui.error.runtime_pyside"
 msgstr "PySide6 版本为 {actual}，需要 {expected}。"
@@ -549,183 +354,6 @@ msgstr "缺少 Windows WebView2 运行依赖"
 
 msgid "gui.error.worker_start_failed"
 msgstr "渲染子进程启动失败"
-
-msgid "gui.export.actual_dimensions"
-msgstr "长边分辨率 · 实际输出：{width} × {height} px"
-
-msgid "gui.export.auto_open"
-msgstr "导出完成后自动打开结果"
-
-msgid "gui.export.auto_open_hint"
-msgstr "勾选后，导出成功会自动打开生成的文件。"
-
-msgid "gui.export.browse"
-msgstr "浏览…"
-
-msgid "gui.export.busy"
-msgstr "当前已有任务正在运行"
-
-msgid "gui.export.cancel"
-msgstr "取消"
-
-msgid "gui.export.choose_dir"
-msgstr "选择输出目录"
-
-msgid "gui.export.context.map.desc"
-msgstr "按当前主题、图层显示和地图范围导出一张地图图片。"
-
-msgid "gui.export.context.map.title"
-msgstr "普通地图"
-
-msgid "gui.export.context.metro.desc"
-msgstr "导出当前示意图布局、线路和站点设置。"
-
-msgid "gui.export.context.metro.theme"
-msgstr "地铁示意图样式"
-
-msgid "gui.export.context.metro.title"
-msgstr "地铁示意图"
-
-msgid "gui.export.context.selection.desc"
-msgstr "导出当前框选范围。"
-
-msgid "gui.export.context.selection.title"
-msgstr "地图选区"
-
-msgid "gui.export.context.spot.desc"
-msgstr "导出当前随机特写范围。"
-
-msgid "gui.export.context.spot.title"
-msgstr "地图特写"
-
-msgid "gui.export.context.transit.desc"
-msgstr "导出当前线路、站点和公共交通样式。"
-
-msgid "gui.export.context.transit.title"
-msgstr "公共交通图"
-
-msgid "gui.export.done"
-msgstr "导出完成：{path}"
-
-msgid "gui.export.done_no_open"
-msgstr "导出完成（未能自动打开）：{path}"
-
-msgid "gui.export.failed"
-msgstr "导出失败：{error}"
-
-msgid "gui.export.field.range"
-msgstr "内容范围"
-
-msgid "gui.export.field.size"
-msgstr "图片尺寸"
-
-msgid "gui.export.field.theme"
-msgstr "主题"
-
-msgid "gui.export.fields_note"
-msgstr "本次导出使用以下设置："
-
-msgid "gui.export.filename"
-msgstr "文件名"
-
-msgid "gui.export.filename_bad_chars"
-msgstr "文件名含有不能使用的字符（\\ / : * ? \" < > |），请修改"
-
-msgid "gui.export.filename_has_path"
-msgstr "文件名不能带路径，请只填写文件名"
-
-msgid "gui.export.filename_hint"
-msgstr "保存到下面“输出目录”中的文件名。扩展名会跟随输出格式自动变化。"
-
-msgid "gui.export.filename_placeholder"
-msgstr "输入文件名"
-
-msgid "gui.export.format"
-msgstr "输出格式"
-
-msgid "gui.export.format_hint"
-msgstr "PNG 为静态图片；HTML 为可离线打开的单文件交互地图，支持缩放、平移和图层切换。"
-
-msgid "gui.export.not_started"
-msgstr "尚未开始"
-
-msgid "gui.export.open_dir_failed"
-msgstr "无法打开目录：{target}"
-
-msgid "gui.export.open_folder"
-msgstr "打开输出文件夹"
-
-msgid "gui.export.output_dir"
-msgstr "输出目录"
-
-msgid "gui.export.png_only"
-msgstr "当前视图仅支持导出 PNG"
-
-msgid "gui.export.poi.collision_hint"
-msgstr "图标重叠时优先保留设施总图标和重要地点。"
-
-msgid "gui.export.poi.custom"
-msgstr "详细设置…"
-
-msgid "gui.export.poi.custom.hint"
-msgstr "单独调整本次 PNG 的建筑图标显示规则。"
-
-msgid "gui.export.poi.density"
-msgstr "图标显示密度"
-
-msgid "gui.export.poi.detail"
-msgstr "细节"
-
-msgid "gui.export.poi.detail.hint"
-msgstr "显示更多地点及设施内部建筑图标，同时合并附近重复的同类图标。仅影响本次 PNG。"
-
-msgid "gui.export.poi.internal"
-msgstr "显示内部建筑图标"
-
-msgid "gui.export.poi.internal.tip"
-msgstr "显示校园、公园、机场等设施内部的独立建筑图标；附属模块仍归入主建筑。"
-
-msgid "gui.export.poi.major"
-msgstr "主要"
-
-msgid "gui.export.poi.major.hint"
-msgstr "保留主要地点图标，隐藏设施内部建筑图标，合并附近同类建筑图标。仅影响本次 PNG。"
-
-msgid "gui.export.poi.merge"
-msgstr "合并附近同类建筑图标"
-
-msgid "gui.export.poi.merge.tip"
-msgstr "附近同类建筑选取代表图标，不改变建筑轮廓。关闭后保留各独立建筑，重叠图标仍会避让。"
-
-msgid "gui.export.poi.off"
-msgstr "关闭"
-
-msgid "gui.export.poi.off.hint"
-msgstr "不绘制地点图标及其附带名称；建筑轮廓、道路名称和交通线路保持原设置。"
-
-msgid "gui.export.range.all_metro_lines"
-msgstr "全部地铁线路"
-
-msgid "gui.export.range.all_transit_lines"
-msgstr "全部公共交通线路"
-
-msgid "gui.export.range.auto_fit"
-msgstr "自动适配线网"
-
-msgid "gui.export.range.selected_lines"
-msgstr "已选 {count} 条线路"
-
-msgid "gui.export.start"
-msgstr "开始导出"
-
-msgid "gui.export.svg_unavailable"
-msgstr "SVG 导出暂时下线，请使用 PNG 或 HTML。"
-
-msgid "gui.export.title"
-msgstr "导出"
-
-msgid "gui.export.title_format"
-msgstr "导出 · {title}"
 
 msgid "gui.external.done"
 msgstr "外部工程已生成：{path}"
@@ -1104,98 +732,14 @@ msgstr "最近文件"
 msgid "gui.menu.tooltip"
 msgstr "程序菜单"
 
-msgid "gui.merge.block_distance"
-msgstr "建筑片区距离"
-
-msgid "gui.merge.building"
-msgstr "建筑合并"
-
-msgid "gui.merge.category.commercial"
-msgstr "商业与商店"
-
-msgid "gui.merge.category.hospital"
-msgstr "医院"
-
-msgid "gui.merge.category.park"
-msgstr "公园与绿地"
-
-msgid "gui.merge.category.school"
-msgstr "学校"
-
-msgid "gui.merge.category.transit"
-msgstr "公共交通设施"
-
-msgid "gui.merge.enable"
-msgstr "启用合并与聚合"
-
-msgid "gui.merge.enable.tip"
-msgstr "关掉后下面所有子项都不生效；POI 图标合并也归它管"
-
-msgid "gui.merge.entry"
-msgstr "合并与聚合设置…"
-
-msgid "gui.merge.entry.tip"
-msgstr "打开合并与聚合：总开关、建筑 / 同设施 / 站点合并、各类距离"
-
-msgid "gui.merge.facility"
-msgstr "同设施合并"
-
-msgid "gui.merge.facility.hint"
-msgstr "按真实建筑关系和 ParkGrid 区域组织设施；工业区、步行区仍保留独立建筑。"
-
-msgid "gui.merge.facility_area_labels"
-msgstr "抑制设施区域重复标签"
-
-msgid "gui.merge.facility_area_labels.tip"
-msgstr "隐藏机场、校园、公园等区域与设施父 POI 重复的区域名；工业区和步行区标签不受影响。"
-
-msgid "gui.merge.facility_children"
-msgstr "显示设施内部子 POI"
-
-msgid "gui.merge.facility_children.tip"
-msgstr "关闭后只显示机场、校园、公园等设施父 POI；设施组关系仍保留。"
-
-msgid "gui.merge.facility_list.tip"
-msgstr "勾选显示设施及其内部 POI；不影响建筑、道路和功能区底色。"
-
-msgid "gui.merge.facility_zoom"
-msgstr "子 POI 最小缩放"
-
-msgid "gui.merge.facility_zoom.tip"
-msgstr "子 POI 的最小显示缩放；数值越大，越靠近时才显示。默认 1.0。"
-
-msgid "gui.merge.hint.intro"
-msgstr "先启用总开关，再分别调整各子功能与距离"
-
-msgid "gui.merge.hub_distance"
-msgstr "交通核心距离"
-
-msgid "gui.merge.override.use"
-msgstr "独立规则"
-
-msgid "gui.merge.overrides.hint"
-msgstr "未启用独立规则的类型继承全局合并开关和距离。"
-
-msgid "gui.merge.poi_distance"
-msgstr "POI 合并距离"
-
-msgid "gui.merge.stops"
-msgstr "公共交通站点合并"
-
 msgid "gui.metro.adaptive"
 msgstr "动态比例"
 
 msgid "gui.metro.adaptive_hint"
 msgstr "压缩长的直区段、舒展密集区段，让线网在画布上分布更均匀。关闭则按实际站距等比排布。"
 
-msgid "gui.metro.adjust_network"
-msgstr "手工调整线网…"
-
 msgid "gui.metro.annotation_hint"
 msgstr "勾选后会在图上打印对应的说明文字。"
-
-msgid "gui.metro.bad_edit_doc"
-msgstr "无法读取 {name}：这不是本工具导出的编辑文档。"
 
 msgid "gui.metro.bilingual_names"
 msgstr "双语站名"
@@ -1229,24 +773,6 @@ msgstr "字体大小"
 
 msgid "gui.metro.generate_preview"
 msgstr "生成预览"
-
-msgid "gui.metro.import_edits_button"
-msgstr "导入编辑文档…"
-
-msgid "gui.metro.import_edits_failed"
-msgstr "导入编辑文档失败"
-
-msgid "gui.metro.import_edits_filter"
-msgstr "线网编辑文档 (*.json);;所有文件 (*.*)"
-
-msgid "gui.metro.import_edits_hint"
-msgstr "“导入编辑文档”读取之前存下的 JSON 调整数据（线路走向 / 站点位置 / 共线段），导入后立即重画。"
-
-msgid "gui.metro.import_edits_title"
-msgstr "导入编辑文档"
-
-msgid "gui.metro.imported_doc"
-msgstr "已导入 {name}，正在重新出图…"
 
 msgid "gui.metro.label_position"
 msgstr "标签位置"
@@ -1289,9 +815,6 @@ msgstr "线路描边"
 
 msgid "gui.metro.line_type_hint"
 msgstr "“线路类型”按交通方式统一筛选。若只想显示某一条线路，请用上方的“选择线路…”。"
-
-msgid "gui.metro.manual_section"
-msgstr "手工调整"
 
 msgid "gui.metro.output.auto"
 msgstr "自动"
@@ -1365,107 +888,11 @@ msgstr "地铁示意图"
 msgid "gui.metro.title_template"
 msgstr "标题模板"
 
-msgid "gui.metro_editor.apply"
-msgstr "应用并刷新预览"
-
-msgid "gui.metro_editor.diagnostics"
-msgstr "布局诊断"
-
-msgid "gui.metro_editor.display"
-msgstr "画布显示"
-
-msgid "gui.metro_editor.empty"
-msgstr "选择一个站点或线路开始编辑。"
-
-msgid "gui.metro_editor.hint"
-msgstr "拖动站点会吸附到整数格。确认后将自动重新渲染预览。"
-
-msgid "gui.metro_editor.labels.all"
-msgstr "显示全部站点名称"
-
-msgid "gui.metro_editor.labels.named"
-msgstr "仅显示已命名站点"
-
-msgid "gui.metro_editor.labels.none"
-msgstr "隐藏全部站名"
-
-msgid "gui.metro_editor.line"
-msgstr "线路"
-
-msgid "gui.metro_editor.line_outline"
-msgstr "显示线路深色描边"
-
-msgid "gui.metro_editor.loop"
-msgstr "按环线渲染"
-
-msgid "gui.metro_editor.no_diagnostics"
-msgstr "未发现布局诊断。"
-
-msgid "gui.metro_editor.plan_saved"
-msgstr "编辑方案已保存。"
-
-msgid "gui.metro_editor.position"
-msgstr "站点位置：({x}, {y})"
-
-msgid "gui.metro_editor.save_plan"
-msgstr "保存编辑方案…"
-
-msgid "gui.metro_editor.shared"
-msgstr "共线段"
-
-msgid "gui.metro_editor.shared_applied"
-msgstr "共线段设置已记录。"
-
-msgid "gui.metro_editor.shared_apply"
-msgstr "应用共线段"
-
-msgid "gui.metro_editor.shared_need_two"
-msgstr "共线段至少需要选择两条线路。"
-
-msgid "gui.metro_editor.shared_pick_end"
-msgstr "请选择共线段的终点站。"
-
-msgid "gui.metro_editor.shared_start"
-msgstr "将本站设为共线段起点"
-
-msgid "gui.metro_editor.shared_unavailable"
-msgstr "这两个站点之间没有至少两条相邻线路。"
-
-msgid "gui.metro_editor.shared_waiting"
-msgstr "已选择起点，请选择终点站"
-
-msgid "gui.metro_editor.station"
-msgstr "站点"
-
-msgid "gui.metro_editor.station_labels"
-msgstr "站名显示"
-
-msgid "gui.metro_editor.station_type"
-msgstr "站点类型"
-
-msgid "gui.metro_editor.title"
-msgstr "地铁图轻量编辑"
-
-msgid "gui.metro_editor.type.auto"
-msgstr "自动"
-
-msgid "gui.metro_editor.type.interchange"
-msgstr "换乘站"
-
-msgid "gui.metro_editor.type.normal"
-msgstr "普通站"
-
-msgid "gui.metro_editor.type.terminal"
-msgstr "终点站"
-
 msgid "gui.msg.no_congestion"
 msgstr "未找到拥堵区域"
 
 msgid "gui.msg.no_spot_region"
 msgstr "未找到可用取景区，请调整数量或取景主题然后重试。"
-
-msgid "gui.msg.no_traffic_spot"
-msgstr "当前存档没有交通快照，无法生成堵车特写。请重试。"
 
 msgid "gui.msg.open_first"
 msgstr "请先打开城市存档"
@@ -1494,314 +921,8 @@ msgstr "回到地图主页"
 msgid "gui.nav.back_properties"
 msgstr "回到对象属性"
 
-msgid "gui.panel.base"
-msgstr "底图"
-
-msgid "gui.panel.city"
-msgstr "城市"
-
-msgid "gui.panel.close"
-msgstr "关闭"
-
-msgid "gui.panel.color_strength"
-msgstr "颜色强度"
-
-msgid "gui.panel.create"
-msgstr "快速创作"
-
-msgid "gui.panel.distance"
-msgstr "距离"
-
-msgid "gui.panel.export"
-msgstr "导出"
-
-msgid "gui.panel.facility_tiers"
-msgstr "设施层级"
-
-msgid "gui.panel.functions"
-msgstr "功能"
-
-msgid "gui.panel.icon_text"
-msgstr "图标与文字"
-
-msgid "gui.panel.labels"
-msgstr "标签"
-
-msgid "gui.panel.line_and_station"
-msgstr "线路与站点"
-
-msgid "gui.panel.line_station"
-msgstr "线路和站点"
-
-msgid "gui.panel.line_style"
-msgstr "线路样式"
-
-msgid "gui.panel.lines"
-msgstr "线路"
-
-msgid "gui.panel.map"
-msgstr "地图"
-
-msgid "gui.panel.merge"
-msgstr "合并与聚合"
-
-msgid "gui.panel.output"
-msgstr "输出"
-
-msgid "gui.panel.overrides"
-msgstr "按类型覆盖"
-
-msgid "gui.panel.poi_style"
-msgstr "地点图标样式"
-
-msgid "gui.panel.preview"
-msgstr "预览"
-
-msgid "gui.panel.programs"
-msgstr "程序"
-
-msgid "gui.panel.regions"
-msgstr "区域与区划"
-
-msgid "gui.panel.road_overall"
-msgstr "道路整体"
-
-msgid "gui.panel.scale"
-msgstr "比例"
-
-msgid "gui.panel.share"
-msgstr "分享与输出"
-
-msgid "gui.panel.showcase"
-msgstr "城市展示"
-
-msgid "gui.panel.statistics"
-msgstr "统计信息"
-
-msgid "gui.panel.style"
-msgstr "样式"
-
-msgid "gui.panel.theme_pick"
-msgstr "主题快速选择"
-
-msgid "gui.panel.transit"
-msgstr "交通"
-
 msgid "gui.poi.building_icon"
 msgstr "建筑图标"
-
-msgid "gui.poi_category.airport"
-msgstr "机场"
-
-msgid "gui.poi_category.bus"
-msgstr "公交站"
-
-msgid "gui.poi_category.highway_exit"
-msgstr "高速出口"
-
-msgid "gui.poi_category.hospital"
-msgstr "医院"
-
-msgid "gui.poi_category.metro"
-msgstr "地铁站"
-
-msgid "gui.poi_category.park"
-msgstr "公园"
-
-msgid "gui.poi_category.residential"
-msgstr "住宅"
-
-msgid "gui.poi_category.school"
-msgstr "学校"
-
-msgid "gui.poi_category.ship"
-msgstr "码头"
-
-msgid "gui.poi_category.traffic_light"
-msgstr "红绿灯"
-
-msgid "gui.poi_category.train"
-msgstr "火车站"
-
-msgid "gui.poi_editor.advanced_yaml"
-msgstr "高级：编辑 YAML"
-
-msgid "gui.poi_editor.advanced_yaml_help"
-msgstr "高级：直接编辑 POI 映射 YAML。修改后将重新加载映射配置。仅建议熟悉配置格式的用户使用。"
-
-msgid "gui.poi_editor.col.category"
-msgstr "类别"
-
-msgid "gui.poi_editor.col.message"
-msgstr "说明"
-
-msgid "gui.poi_editor.col.rule"
-msgstr "规则"
-
-msgid "gui.poi_editor.delete_confirm"
-msgstr "从 poi_mapping.yaml 中删除类别“{kind}”？"
-
-msgid "gui.poi_editor.delete_failed"
-msgstr "删除失败"
-
-msgid "gui.poi_editor.delete_kind"
-msgstr "删除类别"
-
-msgid "gui.poi_editor.deleted_kind"
-msgstr "已删除类别“{kind}”"
-
-msgid "gui.poi_editor.display.hidden"
-msgstr "隐藏"
-
-msgid "gui.poi_editor.display.inherit"
-msgstr "继承父建筑"
-
-msgid "gui.poi_editor.display.visible"
-msgstr "显示"
-
-msgid "gui.poi_editor.field.current_icon"
-msgstr "当前图标"
-
-msgid "gui.poi_editor.field.display"
-msgstr "显示策略"
-
-msgid "gui.poi_editor.field.icon_key"
-msgstr "图标键"
-
-msgid "gui.poi_editor.field.label"
-msgstr "名称"
-
-msgid "gui.poi_editor.field.min_zoom"
-msgstr "最小缩放"
-
-msgid "gui.poi_editor.field.priority"
-msgstr "优先级"
-
-msgid "gui.poi_editor.filter.all"
-msgstr "全部"
-
-msgid "gui.poi_editor.filter.dup_icon"
-msgstr "重复图标"
-
-msgid "gui.poi_editor.filter.hidden"
-msgstr "主动隐藏"
-
-msgid "gui.poi_editor.filter.missing_icon"
-msgstr "缺图标"
-
-msgid "gui.poi_editor.filter.orphan"
-msgstr "孤儿类别"
-
-msgid "gui.poi_editor.filter.unmapped"
-msgstr "未映射"
-
-msgid "gui.poi_editor.group.enum"
-msgstr "服务枚举"
-
-msgid "gui.poi_editor.group.facility"
-msgstr "设施细分"
-
-msgid "gui.poi_editor.group.general"
-msgstr "通用"
-
-msgid "gui.poi_editor.group.service"
-msgstr "服务细分"
-
-msgid "gui.poi_editor.icon_filter_placeholder"
-msgstr "按名称 / id 过滤，点选后回填 icon_key"
-
-msgid "gui.poi_editor.icon_library_info"
-msgstr "图标库：{name}（{count} 个图标）"
-
-msgid "gui.poi_editor.icon_load_failed"
-msgstr "图标库加载失败：{exc}"
-
-msgid "gui.poi_editor.icon_manifest_missing"
-msgstr "未找到图标清单：{path}"
-
-msgid "gui.poi_editor.icon_pick_hint"
-msgstr "点选中间图标，或直接输入图标 id"
-
-msgid "gui.poi_editor.info_display"
-msgstr "显示策略：{display}"
-
-msgid "gui.poi_editor.info_refs"
-msgstr "映射引用：{count} 条"
-
-msgid "gui.poi_editor.issue_count"
-msgstr "共 {total} 条，当前显示 {shown} 条"
-
-msgid "gui.poi_editor.missing_icon"
-msgstr "缺图标"
-
-msgid "gui.poi_editor.nothing_to_save"
-msgstr "没有需要保存的修改"
-
-msgid "gui.poi_editor.ready"
-msgstr "就绪"
-
-msgid "gui.poi_editor.refs_body_none"
-msgstr "类别 {kind} 未被任何 AI 类型映射引用。"
-
-msgid "gui.poi_editor.refs_body_some"
-msgstr ""
-"类别 {kind} 被 {count} 个 AI 类型映射引用：\n"
-"\n"
-"{list}"
-
-msgid "gui.poi_editor.refs_title"
-msgstr "映射引用"
-
-msgid "gui.poi_editor.save"
-msgstr "保存"
-
-msgid "gui.poi_editor.save_error_body"
-msgstr "poi_mapping.yaml 未改动：{exc}"
-
-msgid "gui.poi_editor.save_failed"
-msgstr "保存失败"
-
-msgid "gui.poi_editor.save_kind"
-msgstr "保存类别"
-
-msgid "gui.poi_editor.saved_count"
-msgstr "已保存 {count} 个类别"
-
-msgid "gui.poi_editor.search_label"
-msgstr "类别搜索"
-
-msgid "gui.poi_editor.search_placeholder"
-msgstr "按类别名或键名过滤"
-
-msgid "gui.poi_editor.section.categories"
-msgstr "类别"
-
-msgid "gui.poi_editor.section.icons"
-msgstr "图标库"
-
-msgid "gui.poi_editor.section.properties"
-msgstr "属性"
-
-msgid "gui.poi_editor.show_refs"
-msgstr "查看映射引用…"
-
-msgid "gui.poi_editor.title"
-msgstr "POI 映射管理器"
-
-msgid "gui.poi_editor.unsaved_body"
-msgstr "存在未保存的修改。是否保存后关闭？"
-
-msgid "gui.poi_editor.unsaved_count"
-msgstr "未保存的修改：{count} 个类别"
-
-msgid "gui.poi_editor.unsaved_title"
-msgstr "未保存的修改"
-
-msgid "gui.poi_editor.validate"
-msgstr "校验"
-
-msgid "gui.poi_editor.yaml_title"
-msgstr "POI 映射管理"
 
 msgid "gui.poi_style.color"
 msgstr "彩色"
@@ -1965,83 +1086,6 @@ msgstr "水面填充 {i}/{n}"
 msgid "gui.progress.water.mask"
 msgstr "水面遮罩完成"
 
-msgid "gui.range.anchor.busiest"
-msgstr "最繁华区域"
-
-msgid "gui.range.anchor.center"
-msgstr "地图中心"
-
-msgid "gui.range.custom"
-msgstr "自定义…"
-
-msgid "gui.range.dialog.apply"
-msgstr "应用范围"
-
-msgid "gui.range.dialog.by_tiles"
-msgstr "自选 n × n 地块"
-
-msgid "gui.range.dialog.cancel"
-msgstr "取消"
-
-msgid "gui.range.dialog.diagram"
-msgstr "拉框选择范围 · 框内拖动位置"
-
-msgid "gui.range.dialog.draw"
-msgstr "框选区域"
-
-msgid "gui.range.dialog.full_tiles"
-msgstr "全部地块 · {n} × {n}（{total} 块）"
-
-msgid "gui.range.dialog.legacy"
-msgstr "原范围为 {side} × {side} 公里。应用后改用上面的地块范围；取消则保留原范围。"
-
-msgid "gui.range.dialog.note"
-msgstr "选择导出范围；图片像素尺寸在导出窗口设置。"
-
-msgid "gui.range.dialog.open"
-msgstr "设置范围…"
-
-msgid "gui.range.dialog.outside"
-msgstr "全部地块 + 外围地形"
-
-msgid "gui.range.dialog.outside_missing"
-msgstr "此文件不含外围地形，需使用新版游戏模组重新导出。"
-
-msgid "gui.range.dialog.redraw"
-msgstr "重新框选"
-
-msgid "gui.range.dialog.side"
-msgstr "每边地块数"
-
-msgid "gui.range.dialog.small"
-msgstr "当前文件不足一个完整地块，仅可使用整幅地图或框选。"
-
-msgid "gui.range.dialog.square"
-msgstr "→ {n} × {n}"
-
-msgid "gui.range.dialog.summary"
-msgstr ""
-"{n} × {n} 地块 · 共 {total} 块\n"
-"覆盖约 {side} × {side} 公里"
-
-msgid "gui.range.dialog.title"
-msgstr "设置地图范围"
-
-msgid "gui.range.dimensions_km"
-msgstr "{width} × {height} 公里"
-
-msgid "gui.range.entire_city"
-msgstr "整幅地图"
-
-msgid "gui.range.game.cs1"
-msgstr "城市：天际线 "
-
-msgid "gui.range.game.cs2"
-msgstr "城市：天际线 II"
-
-msgid "gui.range.tiles"
-msgstr "{n} × {n} 地块"
-
 msgid "gui.region.hint"
 msgstr "显示范围、选择范围并调整颜色强度"
 
@@ -2050,36 +1094,6 @@ msgstr "当前存档没有可选择的范围。"
 
 msgid "gui.result.empty"
 msgstr "尚未生成。"
-
-msgid "gui.ribbon.group.output"
-msgstr "输出"
-
-msgid "gui.ribbon.group.style"
-msgstr "样式"
-
-msgid "gui.ribbon.tab.create"
-msgstr "创作"
-
-msgid "gui.ribbon.tab.icons"
-msgstr "图标"
-
-msgid "gui.ribbon.tab.layers"
-msgstr "图层"
-
-msgid "gui.ribbon.tab.metro"
-msgstr "地铁"
-
-msgid "gui.ribbon.tab.start"
-msgstr "开始"
-
-msgid "gui.ribbon.tab.style"
-msgstr "样式"
-
-msgid "gui.ribbon.tab.tools"
-msgstr "工具"
-
-msgid "gui.ribbon.tab.transit"
-msgstr "交通"
 
 msgid "gui.road.fill"
 msgstr "填色"
@@ -3476,9 +2490,6 @@ msgstr "地铁示意图"
 
 msgid "gui.tools.metro.short"
 msgstr "地铁示意图"
-
-msgid "gui.tools.metro_editor.tip"
-msgstr "打开地铁示意图编辑器：可拖动站点、设置换乘站与共线段，确认后自动重新出图。"
 
 msgid "gui.tools.poi_editor"
 msgstr "地点图标映射管理"
@@ -5240,10 +4251,6 @@ msgstr "请先打开城市"
 msgid "ui.winui_engine._start_external_project_export.fd1e2dca12"
 msgstr "请选择导出目录"
 
-#: dev/CSLModernMapRenderer/csmodernmap/winui_engine.py:1435
-msgid "ui.winui_engine.dispatch.115c909476"
-msgstr "performanceDiagnostics 必须是布尔值"
-
 #: dev/CSLModernMapRenderer/csmodernmap/winui_engine.py:1760
 msgid "ui.winui_engine.dispatch.19bb4eb8a9"
 msgstr "外部工程写入不能中途取消"
@@ -5405,38 +4412,8 @@ msgstr "复用建筑轮廓和颜色，仅填充建筑内部，不绘制边框。
 msgid "gui.layer.title.poi_area"
 msgstr "建筑用途上色"
 
-msgid "gui.poi_shared.all_games"
-msgstr "全部游戏"
-
-msgid "gui.poi_shared.search"
-msgstr "搜索名称或原生 ID"
-
-msgid "gui.poi_shared.display"
-msgstr "显示图标"
-
-msgid "gui.poi_shared.image_search"
-msgstr "搜索图标"
-
-msgid "gui.poi_shared.restore"
-msgstr "恢复默认"
-
-msgid "gui.poi_shared.save"
-msgstr "保存"
-
-msgid "gui.poi_shared.close"
-msgstr "关闭"
-
 msgid "gui.poi_shared.no_image"
 msgstr "不显示图标"
-
-msgid "gui.poi_shared.external_change"
-msgstr "映射已被外部修改，请关闭窗口后重新打开。"
-
-msgid "gui.poi_shared.saved"
-msgstr "已保存，所有地图共用此配置。"
-
-msgid "gui.poi_shared.unsaved"
-msgstr "保存未保存的修改？"
 
 msgid "style.poi.set.value.modern"
 msgstr "浅色"

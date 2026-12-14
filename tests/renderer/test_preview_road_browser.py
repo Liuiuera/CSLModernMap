@@ -153,9 +153,12 @@ def test_upper_casing_survives_lower_fill(tmp_path, browser_page):
 
 def test_runway_boundary_stays_visible_when_zoomed_without_repeating_road_width(
         tmp_path, browser_page):
+    from test_preview_3d_browser import expose_map
+
     scene = scene_from_lines([[(-300, 0, 0), (300, 0, 0)]], width=75)
     server = PreviewSceneServer((Path(__file__).resolve().parents[2] / "dev/CSLModernMapRenderer")/'viewer/dist')
     page = browser_page
+    expose_map(page)
 
     def boundary_pixels(image):
         # The runway runs vertically through the image centre. Count only its
@@ -165,16 +168,17 @@ def test_runway_boundary_stays_visible_when_zoomed_without_repeating_road_width(
 
     counts = []
     try:
-        for revision, half in enumerate((200, 100, 50), 1):
+        # Include a view below the near-zoom cap to check distance scaling.
+        for revision, half in enumerate((800, 200, 100, 50), 1):
             bundle = make_bundle(tmp_path/f'runway-{half}', scene,
                                  revision=revision, region=[-half, -half, half, half])
             theme = bundle.manifest['theme']
-            theme['road']['levels']['test:1'].update(borderFixedPx=1.2, borderScale=.4)
+            theme['road']['levels']['test:1']['borderPx'] = 4
             (bundle.root/'manifest.json').write_text(json.dumps(bundle.manifest))
             server.replace_bundle(bundle)
             load(page, server, revision)
-            page.evaluate('() => window.cslPreview.dispatch({type:"fitBounds"})')
-            page.wait_for_timeout(350)
+            page.get_by_role('button', name='显示全图', exact=True).click()
+            page.wait_for_function('() => !__testMap.isMoving()')
             pixels = boundary_pixels(screenshot(page, f'runway-border-{half}'))
             # Both edges survive, and their total thickness stays small even
             # for a 75 m runway. Including the fill width fails this bound.
@@ -183,14 +187,14 @@ def test_runway_boundary_stays_visible_when_zoomed_without_repeating_road_width(
             counts.append(len(pixels))
 
             widened = copy.deepcopy(theme)
-            widened['road']['widthScale'] = .6
+            widened['road']['levels']['test:1']['lineWidth'] = 32
             page.evaluate('(theme) => window.cslPreview.dispatch({type:"applyTheme",theme})', widened)
             page.wait_for_timeout(350)
             assert boundary_pixels(screenshot(page, f'runway-live-width-{half}')) == pixels
 
         assert counts[-1] > counts[0], counts
         thicker = copy.deepcopy(widened)
-        thicker['road']['levels']['test:1']['borderScale'] = .8
+        thicker['road']['levels']['test:1']['borderPx'] = 8
         page.evaluate('(theme) => window.cslPreview.dispatch({type:"applyTheme",theme})', thicker)
         page.wait_for_timeout(350)
         assert len(boundary_pixels(screenshot(page, 'runway-live-border'))) > counts[-1]
@@ -242,6 +246,7 @@ def test_exported_html_uses_the_same_ranked_vector_pipeline(tmp_path, browser_pa
 def test_real_city_with_png_reference(tmp_path, browser_page):
     from collections import Counter
     from math import floor
+    from test_preview_3d_browser import expose_map
     from csmodernmap.cmm.loader import load_document
     from csmodernmap.cmm.session import DocumentSession
     from csmodernmap.layers.road_layer import RoadLayer
@@ -259,6 +264,7 @@ def test_real_city_with_png_reference(tmp_path, browser_page):
     server = PreviewSceneServer((Path(__file__).resolve().parents[2] / "dev/CSLModernMapRenderer")/'viewer/dist')
     server.replace_bundle(bundle)
     try:
+        expose_map(browser_page)
         load(browser_page, server, 1)
         screenshot(browser_page, 'real-city-detail')
         assert bundle.manifest['roadOrder']['constraints'] > 0
@@ -271,9 +277,9 @@ def test_real_city_with_png_reference(tmp_path, browser_page):
             png.save(Path(directory)/'real-city-png-reference.png')
             (Path(directory)/'real-city.json').write_text(json.dumps({
                 'region': region, **bundle.manifest['roadOrder']}, indent=2))
-        for preset in ('district', 'region', 'detail'):
-            browser_page.evaluate('(preset) => window.cslPreview.dispatch({type:"setZoomPreset",preset})', preset)
-            browser_page.wait_for_timeout(600)
+        for preset, zoom in [('district', 15), ('region', 13), ('detail', 17)]:
+            browser_page.evaluate('zoom => { __testMap.easeTo({zoom, duration: 220}); }', zoom)
+            browser_page.wait_for_function('() => !__testMap.isMoving()')
             screenshot(browser_page, f'real-city-{preset}')
         assert not browser_page.evaluate("window.events.filter(e => e.type === 'renderError')")
     finally:

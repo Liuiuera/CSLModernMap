@@ -346,27 +346,6 @@ class MapDocumentView:
         """将有序线段链转为世界坐标点，与 MapData 共用同一实现。"""
         return MapData._chain_to_points(self, chain, start_pos)
 
-    def build_stop_line_graph(self, keyword: str) -> dict:
-        """构建站点线路邻接图，规则与 MapData 一致。"""
-        graph: dict = {}
-        kw = keyword.lower()
-        for seg in self.segments:
-            if kw not in (seg.name or "").lower():
-                continue
-            a, b = seg.start_node_id, seg.end_node_id
-            if a == b:
-                continue
-            graph.setdefault(a, []).append((b, seg.id))
-            graph.setdefault(b, []).append((a, seg.id))
-        return graph
-
-    def build_track_graph(self, kinds=("metro",)) -> dict:
-        """构建轨道邻接图，规则与 MapData 一致。"""
-        if "build_track_graph" not in self._cache:
-            # 只需路段和类型，直接复用 MapData 的实现，不触发其他视图属性。
-            self._cache["build_track_graph"] = MapData._build_track_only_graph(self, tuple(kinds))
-        return self._cache["build_track_graph"]
-
     # 便捷访问入口。
 
     @property

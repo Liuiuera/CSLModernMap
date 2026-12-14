@@ -543,7 +543,7 @@ public sealed partial class MainWindow
             {
                 await _engine.RequestAsync("setField", new { key, value });
                 await RefreshLivePreviewAsync(backgroundRoadUpdate: layer == "road");
-            }));
+            }), fonts: _snapshot.GetProperty("fonts"));
         parent.Children.Add(row);
         binding = BindLayerControl(row, SettingsPanel, () => row.Read(Value()), () => LayerVisible(layer));
     }

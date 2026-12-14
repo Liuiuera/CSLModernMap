@@ -102,11 +102,6 @@ Nie można otworzyć folderu:</value>
     <value>Eksportowanie…</value>
     <comment>ExportWindow.cs:942</comment>
   </data>
-  <data name="ExportWindow_HandleEventAsync_64A2BC1A37" xml:space="preserve">
-    <value>
-Zaimportuj plik .rmp.json z tego folderu za pomocą menu Otwórz w Rail Map Painter.</value>
-    <comment>ExportWindow.cs:974</comment>
-  </data>
   <data name="ExportWindow_HandleEventAsync_76AA0EDA7A" xml:space="preserve">
     <value>Eksport zakończony: </value>
     <comment>ExportWindow.cs:1006</comment>
@@ -180,10 +175,6 @@ Nie można otworzyć strony:</value>
   <data name="ExportWindow_Preview_FormatDescription_C04E46FB03" xml:space="preserve">
     <value>Projekt trasy · edytuj w Rail Map Generator</value>
     <comment>ExportWindow.Preview.cs:92</comment>
-  </data>
-  <data name="ExportWindow_Preview_FormatDescription_D1B9C29526" xml:space="preserve">
-    <value>Projekt sieci · edytuj w Rail Map Painter</value>
-    <comment>ExportWindow.Preview.cs:93</comment>
   </data>
   <data name="ExportWindow_Preview_FormatDescription_F3E27B053E" xml:space="preserve">
     <value>GeoPackage (.gpkg) + GeoTIFF (.tif) + QGIS (.qml)</value>
@@ -320,10 +311,6 @@ Nie można otworzyć strony:</value>
   <data name="ExportWindow_UpdateContextCopy_694B1FB788" xml:space="preserve">
     <value>GeoPackage / GeoTIFF + QML</value>
     <comment>ExportWindow.cs:347</comment>
-  </data>
-  <data name="ExportWindow_UpdateContextCopy_7BE47589C1" xml:space="preserve">
-    <value>Wyeksportuj plik .rmp.json, a następnie zaimportuj go do Rail Map Painter i edytuj trasy.</value>
-    <comment>ExportWindow.cs:356</comment>
   </data>
   <data name="ExportWindow_UpdateContextCopy_82BA1293BA" xml:space="preserve">
     <value>Eksportuj według niestandardowego losowego obszaru kadrowania.</value>
@@ -624,10 +611,6 @@ Nie można otworzyć strony:</value>
   <data name="MainWindow_File_BuildFileMenu_498E1D59B4" xml:space="preserve">
     <value>Zakończ</value>
     <comment>MainWindow.File.cs:49</comment>
-  </data>
-  <data name="MainWindow_File_BuildFileMenu_4C7291B847" xml:space="preserve">
-    <value>Eksportuj projekt RMP…</value>
-    <comment>MainWindow.File.cs:36</comment>
   </data>
   <data name="MainWindow_File_BuildFileMenu_52D25A9E30" xml:space="preserve">
     <value>Informacje</value>
@@ -1253,10 +1236,6 @@ Nie można otworzyć strony:</value>
     <value>Odkrywaj</value>
     <comment>MainWindow.Overview.cs:118</comment>
   </data>
-  <data name="MainWindow_Overview_ShowInspectorHome_EC0E84A16C" xml:space="preserve">
-    <value>Kontynuuj edycję w RMP</value>
-    <comment>MainWindow.Overview.cs:132</comment>
-  </data>
   <data name="MainWindow_Overview_ShowInspectorHome_F2926EB3BB" xml:space="preserve">
     <value>Warstwy</value>
     <comment>MainWindow.Overview.cs:121</comment>
@@ -1681,10 +1660,6 @@ Nie można otworzyć strony:</value>
     <value>Skala</value>
     <comment>MainWindow.TransitRibbon.cs:92</comment>
   </data>
-  <data name="MainWindow_TransitRibbon_BuildTransitRibbonAsync_8FB38E6289" xml:space="preserve">
-    <value>Kolor linii</value>
-    <comment>MainWindow.TransitRibbon.cs:59</comment>
-  </data>
   <data name="MainWindow_TransitRibbon_BuildTransitRibbonAsync_B81B14943D" xml:space="preserve">
     <value>Pokaż linie</value>
     <comment>MainWindow.TransitRibbon.cs:99</comment>
@@ -1700,10 +1675,6 @@ Nie można otworzyć strony:</value>
   <data name="MainWindow_TransitRibbon_BuildTransitRibbonAsync_C68E32A939" xml:space="preserve">
     <value>Eksportuj mapę transportu publicznego</value>
     <comment>MainWindow.TransitRibbon.cs:62</comment>
-  </data>
-  <data name="MainWindow_TransitRibbon_BuildTransitRibbonAsync_C8FFBDF157" xml:space="preserve">
-    <value>Styl</value>
-    <comment>MainWindow.TransitRibbon.cs:56; MainWindow.TransitRibbon.cs:59</comment>
   </data>
   <data name="MainWindow_TransitRibbon_BuildTransitRibbonAsync_CB8F15F475" xml:space="preserve">
     <value>Zachowaj wody</value>
@@ -1967,7 +1938,7 @@ Podgląd: {1}</value>
     <comment>MainWindow.Workflows.cs:181</comment>
   </data>
   <data name="MainWindow_Workflows_ShowHelpAsync_08D4511AE5" xml:space="preserve">
-    <value>Edytuj trasy w Rail Map Painter: wybierz Edytuj w RMP, wyeksportuj plik .rmp.json i zaimportuj go do RMP.</value>
+    <value>W widoku „Schemat metra” wbudowany edytor Rail Map Painter pozwala utworzyć lub otworzyć projekt, edytować go i zapisać albo wyeksportować do pliku PNG lub SVG. Aby wygenerować pliki RMG z linii miejskich, otwórz „Tworzenie i narzędzia”.</value>
     <comment>MainWindow.Workflows.cs:184</comment>
   </data>
   <data name="MainWindow_Workflows_ShowHelpAsync_22944584D4" xml:space="preserve">
@@ -1975,15 +1946,16 @@ Podgląd: {1}</value>
     <comment>MainWindow.Workflows.cs:182</comment>
   </data>
   <data name="MainWindow_Workflows_ShowHelpAsync_4B61589458" xml:space="preserve">
-    <value>Ctrl+O  Otwórz miasto
-Ctrl+S  Zapisz PNG
-Ctrl+Shift+S  Eksportuj mapę
-Ctrl+P  Odśwież podgląd na żywo
-Esc  Anuluj bieżące zadanie</value>
+    <value>Ctrl+O  Otwórz miasto (w trybie metra otwórz projekt)
+Ctrl+S  Eksportuj do PNG (w trybie metra zapisz projekt)
+Ctrl+Shift+S  Otwórz opcje eksportu (w trybie metra „Zapisz jako”)
+Ctrl+Shift+E  Eksportuj mapę lub schemat metra
+Ctrl+P  Odśwież podgląd mapy
+Esc  Anuluj zaznaczanie obszaru</value>
     <comment>MainWindow.Workflows.cs:185</comment>
   </data>
   <data name="MainWindow_Workflows_ShowHelpAsync_A15A32B360" xml:space="preserve">
-    <value>Po zaznaczeniu obszaru wybierz Eksportuj zaznaczenie. Wspólne okno eksportu pozwala ustawić format, rozmiar i sposób wyświetlania ikon PNG. Schematy transportu publicznego i metra są eksportowane tylko do PNG.</value>
+    <value>Zaznacz obszar i wybierz „Eksportuj zaznaczenie”, aby ustawić format, rozmiar i opcje ikon w pliku PNG. Mapę transportu publicznego można wyeksportować w formacie PNG lub HTML.</value>
     <comment>MainWindow.Workflows.cs:183</comment>
   </data>
   <data name="MainWindow_Workflows_ShowHelpAsync_B6BEA3CC3D" xml:space="preserve">
@@ -2349,14 +2321,6 @@ Esc  Anuluj bieżące zadanie</value>
   <data name="MainWindow_xaml_BuildRibbon_D84EBADC9F" xml:space="preserve">
     <value>Siatka planowania</value>
     <comment>MainWindow.xaml.cs:166</comment>
-  </data>
-  <data name="MainWindow_xaml_BuildRibbon_EC0E84A16C" xml:space="preserve">
-    <value>Kontynuuj edycję w RMP</value>
-    <comment>MainWindow.xaml.cs:247</comment>
-  </data>
-  <data name="MainWindow_xaml_BuildRibbon_EC80D25F37" xml:space="preserve">
-    <value>Projekt RMP</value>
-    <comment>MainWindow.xaml.cs:220</comment>
   </data>
   <data name="MainWindow_xaml_BuildRibbon_ED84A1665F" xml:space="preserve">
     <value>Miasto</value>
@@ -3682,10 +3646,6 @@ Mapy miast, mapy transportu publicznego i schematy metra.
   <data name="ThemeEditorDialog_Preview_UpdateTextSampleAsync_A3C0F4544E" xml:space="preserve">
     <value>Nie udało się wczytać próbki tekstu:</value>
     <comment>ThemeEditorDialog.Preview.cs:72</comment>
-  </data>
-  <data name="ThemeEditorDialog_Preview_UpdateTextSampleAsync_DC0A20DDA8" xml:space="preserve">
-    <value>Wybrana czcionka jest niedostępna. Używana czcionka:</value>
-    <comment>ThemeEditorDialog.Preview.cs:76</comment>
   </data>
   <data name="ThemeEditorDialog_ReloadAsync_328AF35A09" xml:space="preserve">
     <value>Nie udało się ponownie załadować: </value>

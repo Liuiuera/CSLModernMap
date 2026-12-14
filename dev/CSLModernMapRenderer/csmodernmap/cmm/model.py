@@ -1520,7 +1520,7 @@ class RenderJob(_Serializable):
 
     def validate(self) -> tuple[str, ...]:
         errors: list[str] = []
-        if self.kind not in {"normal", "transit", "metro", "svg", "web_tile"}:
+        if self.kind not in {"normal", "transit", "svg", "web_tile"}:
             errors.append(f"unknown render job kind: {self.kind}")
         if self.detail_mode not in {"auto", "overview", "standard", "detailed"}:
             errors.append(f"unknown detail mode: {self.detail_mode}")

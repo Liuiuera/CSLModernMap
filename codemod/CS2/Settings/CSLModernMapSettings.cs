@@ -16,8 +16,6 @@ namespace CSLModernMap.Settings
         internal const string ExportGroup = "Export";
         internal const string StatusGroup = "Status";
         internal const string RendererGroup = "Renderer";
-        // 真实 3D 导出设置接通后，在渲染器与关于之间注册此组。
-        internal const string Render3DGroup = "Render3D";
         internal const string AboutGroup = "About";
 
         internal const string ExportButtons = "ExportButtons";

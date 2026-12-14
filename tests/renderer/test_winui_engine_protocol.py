@@ -27,7 +27,6 @@ from style_fixtures import pixel_style
 class _Backend:
     def __init__(self) -> None:
         self.closed = False
-        self._local_png_active = False
 
     def start_preview_server(self) -> str:
         return "http://127.0.0.1:12345/"
@@ -103,7 +102,12 @@ def test_outside_terrain_preview(tmp_path, game, span, heights, available):
             server.dispatch("setPreviewOutsideTerrain", {**params, "enabled": "false"})
         server.dispatch("setPreviewOutsideTerrain", params)
         assert backend._preview_source_options()["bounds"] == backend.world_rect()
-        assert backend._resolve_range()[0] == city
+        for fmt in ("PNG", "HTML"):
+            job, _, _ = server.output_settings.capture(ContextMode.NORMAL, fmt, {})
+            assert job["region"] == city
+            outside = {"region": {"bounds": backend.world_rect(), "source": "custom"}}
+            job, _, _ = server.output_settings.capture(ContextMode.NORMAL, fmt, outside)
+            assert job["region"] == backend.world_rect()
         server.dispatch("setPreviewOutsideTerrain", {**params, "enabled": False})
         assert backend._preview_source_options()["bounds"] == city
     finally:
@@ -217,11 +221,13 @@ def test_in_process_metro_cancel_suppresses_stale_result(monkeypatch, tmp_path):
         backend.close()
 
 
-def test_retired_metro_png_cannot_bypass_project_flow():
+def test_png_export_rejects_metro_even_with_render_snapshot():
     backend = GuirBackend.__new__(GuirBackend)
     request = SimpleNamespace(context="metro", render_snapshot={"file": "city"})
-    with pytest.raises(ValueError, match="RMP"):
-        backend.render_png_export(request, {}, in_engine=True)
+    with pytest.raises(ValueError):
+        backend.render_png_export(request)
+    with pytest.raises(ValueError):
+        backend.capture_png_export_job("metro")
 
 
 @pytest.mark.skipif(not os.environ.get("CSLMM_METRO_TEST_SAVE"), reason="real city not configured")
@@ -366,11 +372,13 @@ def test_rmp_busy_rejection_preserves_active_request(tmp_path):
         server._preview_files.cleanup()
 
 
-def test_retired_metro_protocol_reports_project_entry(tmp_path):
+@pytest.mark.parametrize("fmt", ["PNG", "RMP", "SVG", "HTML", "GIF"])
+def test_metro_export_rejects_non_rmg_formats(fmt):
     server = EngineServer(io.StringIO(), io.StringIO(), _Backend())
     try:
-        with pytest.raises(ValueError, match="RMP"):
-            server.dispatch("renderMetro", {"requestId": "legacy"})
+        with pytest.raises(ValueError, match="unsupported export format"):
+            server.dispatch("export", {"context": "metro", "format": fmt,
+                                       "documentEpoch": server._document_epoch})
     finally:
         server._preview_files.cleanup()
 
@@ -407,7 +415,6 @@ class _ThemeBackend:
         self.applied = None
         self.user_themes = {}
         self._legacy_themes = {}
-        self.merge_overrides = {}
         self._settings = {"values": {}}
 
     def theme_defaults(self, identity=None):
@@ -449,9 +456,6 @@ class _ThemeBackend:
 
     def _schedule_settings_save(self) -> None:
         pass
-
-    def set_merge_override(self, category: str, *, enabled: bool, distance: float) -> None:
-        self.merge_overrides[category] = {"enabled": enabled, "distance": distance}
 
 
 def test_theme_draft_rejects_bad_color_before_commit() -> None:
@@ -506,9 +510,58 @@ def test_theme_draft_exposes_editor_field_metadata() -> None:
         assert not footprint["label"].startswith(("gui.", "style."))
         assert draft["fields"]["terrain.elevation_colors"]["kind"] == "ramp"
         assert draft["fields"]["labels.font"]["kind"] == "font"
-        assert draft["fields"]["labels.font"]["choices"]
+        assert "choices" not in draft["fields"]["labels.font"]
+        assert draft["data"]["labels"]["font"] in {item["value"] for item in draft["fonts"]}
         assert draft["sectionNames"]["roads"]
     finally:
+        server._preview_files.cleanup()
+
+
+def test_picker_uses_custom_font_family_for_loading(tmp_path, monkeypatch):
+    from csmodernmap import fonts
+
+    path = tmp_path / "custom.ttf"
+    path.touch()
+    monkeypatch.setattr(fonts, "user_fonts_dir", lambda: tmp_path)
+    monkeypatch.setattr(fonts, "_font_family_info", lambda _: ("Local Family", "Local Display", "Regular"))
+    picker = fonts.FontPicker()
+    assert {"value": "Local Family", "label": "Local Display"} in picker.options
+    assert fonts._candidate_paths(picker.select("local family"))[0] == path
+
+
+@pytest.mark.parametrize("filename, family", [("msyh.ttc", "Microsoft YaHei"), ("PingFang.ttc", "PingFang SC")])
+def test_missing_font_resolved_before_editing(tmp_path, monkeypatch, filename, family):
+    from csmodernmap import fonts
+
+    # 仅模拟字体目录，不解析文件或按样本文字判断覆盖范围。
+    (tmp_path / filename).touch()
+    monkeypatch.setattr(fonts, "_system_font_dirs", lambda: [tmp_path])
+    monkeypatch.setattr(fonts, "_system_font_registry", lambda: {})
+    monkeypatch.setattr(fonts, "user_fonts_dir", lambda: tmp_path / "custom_fonts")
+    backend = _guir_backend(tmp_path)
+    server = EngineServer(io.StringIO(), io.StringIO(), backend)
+    try:
+        style = backend.current_style_data()
+        style["labels"]["road"]["font"] = "Missing Font"
+        backend.style_overrides[backend.theme_stem] = style
+        snapshot = server.snapshot()
+        assert snapshot["fields"]["label.font.road"] == family
+        assert snapshot["styleCategories"]["labels.road"]["fields"]["font"]["value"] == family
+        draft = server.dispatch("getThemeDraft", {})
+        assert draft["fonts"] == snapshot["fonts"]
+        assert draft["fonts"][0]["value"] == family
+        assert all(item["value"] != "Missing Font" for item in draft["fonts"])
+        for key in ("data", "defaults", "savedData"):
+            assert draft[key]["labels"]["road"]["font"] == family
+        settings = server.dispatch("getTextIconSettings", {"target": "normal"})
+        for key in ("fields", "defaults"):
+            assert settings[key]["label.font.road"] == family
+        assert backend.current_style_data()["labels"]["road"]["font"] == "Missing Font"
+        result = server.dispatch("commitThemeDraft", {"documentEpoch": 0, "theme": draft["theme"],
+                                 "settingsRevision": draft["settingsRevision"], "data": draft["data"]})
+        assert not result["applied"]
+    finally:
+        backend.close()
         server._preview_files.cleanup()
 
 
@@ -578,6 +631,7 @@ def test_get_theme_draft_defaults_and_reset_fields_use_builtin_theme_only(tmp_pa
     from csmodernmap import _paths
     from csmodernmap.style import load_style
     from csmodernmap.theme_contract import normalize_theme
+    from csmodernmap.fonts import FontPicker
 
     backend = _guir_backend(tmp_path)
     backend.theme_stem = "warm_natural"
@@ -591,11 +645,12 @@ def test_get_theme_draft_defaults_and_reset_fields_use_builtin_theme_only(tmp_pa
         draft = server.dispatch("getThemeDraft", {})
         builtin = normalize_theme(sanitize_theme_data(load_style(str(
             _paths.resource_dir("styles") / "warm_natural.yaml")).data))
-        assert draft["defaults"] == builtin
+        assert draft["defaults"] == FontPicker().apply(builtin)
         assert builtin['buildings']['category_colors']['police']['color'] == builtin['buildings']['default']
         assert not builtin['buildings']['category_colors']['police']['enabled']
         assert "poi_area" not in draft["defaults"]
         before_font = backend.field_value("poi.font")
+        assert before_font == draft["fonts"][0]["value"]
         before_layers = dict(backend.layer_visibility)
 
         data = {**draft["data"], "buildings": dict(draft["data"]["buildings"])}
@@ -851,18 +906,23 @@ def test_format_capabilities_match_context_and_visible_controls():
     assert not metro["RMG"]["resultImage"]
 
 
-def test_merge_override_can_return_to_global_inheritance() -> None:
-    backend = _ThemeBackend()
-    server = EngineServer(io.StringIO(), io.StringIO(), backend)
-    try:
-        server.dispatch("setMergeOverride", {"category": "hospital",
-            "useOverride": True, "enabled": False, "distance": 75})
-        assert backend.merge_overrides["hospital"] == {"enabled": False, "distance": 75}
-        result = server.dispatch("setMergeOverride", {"category": "hospital",
-            "useOverride": False, "enabled": False, "distance": 75})
-        assert result["overrides"] == {}
-    finally:
-        server._preview_files.cleanup()
+def test_diagnostics_toggle_persists_across_engine_restarts(tmp_path):
+    from csmodernmap.winui_engine import LoopScheduler
+
+    for enabled in (True, False):
+        backend = GuirBackend(LoopScheduler(), settings_dir=tmp_path)
+        server = EngineServer(io.StringIO(), io.StringIO(), backend)
+        try:
+            assert server.dispatch("setDiagnostics", {"enabled": enabled}) == {"enabled": enabled}
+            assert server.dispatch("getDiagnostics", {})["enabled"] is enabled
+        finally:
+            backend.close()
+            server._preview_files.cleanup()
+        reopened = GuirBackend(LoopScheduler(), settings_dir=tmp_path)
+        try:
+            assert reopened.performance_diagnostics_enabled is enabled
+        finally:
+            reopened.close()
 
 
 def test_theme_preview_only_emits_latest_request() -> None:

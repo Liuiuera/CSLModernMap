@@ -22,7 +22,7 @@ import {embeddedProvider, httpProvider, loadSceneFonts, type ResourceProvider,
   type FullTheme, type SceneManifest, type EmbeddedPayload} from './scene-resources';
 import {LOCAL_METERS_PER_DEGREE, buildRoadLayers, roadFilter, roadColor, roadWidth,
   navigationWidth, navigationWidthMeters, trafficLayers, trafficStyles, trafficColor,
-  type RoadLayer, type RoadTheme} from './road-paint';
+  type RoadLayer} from './road-paint';
 import {applyPreviewQuality, htmlPreviewQuality, previewTolerance, readPreviewQuality, DEFAULT_PREVIEW_QUALITY,
   type PreviewQuality} from './preview-quality';
 import type { Edge, Endpoint, RouteResult } from './routing/types';
@@ -65,20 +65,17 @@ type PreviewCommand = { type: string; inspectorSession?: number; sceneId?: strin
   observation?: {scale?: number; x?: number; y?: number};
   tool?: ArtworkTool; action?: ArtworkObserveAction;
   quality?: PreviewQuality; requestId?: string;
-  theme?: FullTheme | RoadTheme; layer?: string; visible?: boolean; mode?: string;
-  preset?: string; bounds?: [[number, number], [number, number]];
-  options?: Record<string, any>; performanceRequestId?: string; appearance?: 'light' | 'dark';
-  text?: string; language?: string; rotation?: number; worldBounds?: [number, number, number, number];
+  theme?: FullTheme; layer?: string; visible?: boolean; mode?: string;
+  bounds?: [[number, number], [number, number]];
+  options?: Record<string, any>; appearance?: 'light' | 'dark';
+  language?: string; rotation?: number; worldBounds?: [number, number, number, number];
   featureId?: string; selection?: any; locate?: boolean; data?: GeoJSON.FeatureCollection;
   job?: string; stage?: number; assets?: Record<string, string>; growthLayers?: string[];
   layers?: Record<string, boolean>; symbolLayers?: Record<string, boolean>;
   enabled?: boolean; rotationEnabled?: boolean; guideAvailable?: boolean; pendingLayers?: string[]; lockedLayers?: string[];
   immersive?: boolean; road?: boolean; district?: boolean; gameNames?: boolean; zone?: boolean; textOnly?: boolean;
   icons?: Record<string, boolean>; names?: Record<string, boolean> };
-type ExportSizing = {viewport: number[]; radius: number; stroke: number; badge_size: number; fill: string; outline: string};
-declare global { interface Window { cslPreview: { dispatch: (command: PreviewCommand) => Promise<void>;
-  artworkState: () => ReturnType<ArtworkView['snapshot']>;
-  exportSizing: () => ExportSizing | null };
+declare global { interface Window { cslPreview: { dispatch: (command: PreviewCommand) => Promise<void> };
   chrome?: { webview?: { postMessage: (message: string) => void;
     addEventListener: (name: string, listener: (event: MessageEvent) => void) => void } };
   webkit?: { messageHandlers?: { cslPreview?: { postMessage: (message: unknown) => void } } };
@@ -91,28 +88,6 @@ const status = document.querySelector<HTMLDivElement>('#status')!;
 function setError(text: string): void {
   status.textContent = text;
   status.hidden = text === '';
-}
-// 旧导出模板可能没有操作提示。
-const hint = document.querySelector<HTMLDivElement>('#hint');
-/** 淡出时长，与 style.css 里 #hint 的 transition 保持一致。 */
-const HINT_FADE_MS = 320;
-
-function showHint(text: string): void {
-  if (!hint || !text) return;
-  hint.textContent = text;
-  hint.hidden = false;
-  // 同一帧内从 hidden 切到可见不会跑过渡，等下一帧再加类。
-  requestAnimationFrame(() => hint?.classList.add('hint-visible'));
-}
-
-/** 收起提示：用户已经动手操作地图，这句就不必再压着画面。 */
-function dismissHint(): void {
-  if (!hint || !hint.classList.contains('hint-visible')) return;
-  hint.classList.remove('hint-visible');
-  window.setTimeout(() => {
-    // 这段时间里若又被 showHint 叫起来，就别把它藏回去。
-    if (hint && !hint.classList.contains('hint-visible')) hint.hidden = true;
-  }, HINT_FADE_MS);
 }
 const selection = document.querySelector<HTMLDivElement>('#selection')!;
 const sourceIds: Record<string, string> = { roads: 'roads',
@@ -273,10 +248,10 @@ const artworkView = new ArtworkView(map,
     }
     labelLayoutKey = ''; scheduleLabels(); }, pickObjectAt);
 map.addControl(new maplibregl.ScaleControl({ maxWidth: 140, unit: 'metric' }), 'bottom-left');
-const preview3d = new Preview3D(() => outputBearing(outputRotation), dismissHint);
+const preview3d = new Preview3D(() => outputBearing(outputRotation));
 map.addControl(preview3d, 'bottom-right');
 const navigation: NavigationControl = new NavigationControl(map,
-  () => selectionMode || selectionStart !== null, dismissHint,
+  () => selectionMode || selectionStart !== null,
   navigationPlaceAt, {properties: navigationRoadStyle,
     width: casing => navigationWidth(currentTheme?.road, casing),
     widthMeters: edge => navigationWidthMeters(currentTheme?.road, navigationRoadStyle(edge))}, preview3d);
@@ -304,7 +279,7 @@ let lockedQuickLayers: string[] = [];
 let immersive = false;
 let lineInspectionFocus = false;
 const previewControls = new PreviewControls(navigation, feature => {
-  navigation.simulation.stop(); dismissHint(); locateGeometry(feature.geometry);
+  navigation.simulation.stop(); locateGeometry(feature.geometry);
   setFeatureHighlight('search-selection', feature);
 }, (layer, visible) => {
   if (EMBEDDED) {
@@ -323,7 +298,7 @@ const previewControls = new PreviewControls(navigation, feature => {
 }, () => fitBounds(CAMERA_TRANSITION_MS), delta => {
   navigation.simulation.stop(); map.zoomTo(map.getZoom() + delta);
 }, type => {
-  if (type === 'mapInteractionGuideOpened') { navigation.simulation.stop(); dismissHint(); }
+  if (type === 'mapInteractionGuideOpened') navigation.simulation.stop();
   postEvent(type);
 }, () => map.getCanvas().focus(), EMBEDDED,
   feature => {
@@ -1483,12 +1458,6 @@ async function focusGeoBounds(bounds: [[number, number], [number, number]]): Pro
     {padding: 44, bearing: outputBearing(outputRotation)});
   await easeCameraTo(closeup, 1120, easeOutCubic, generation);
 }
-const ZOOM_PRESETS: Record<string, number> = { city: 11, region: 13, district: 15, detail: 17 };
-function setZoomPreset(preset: string): void {
-  navigation.simulation.stop();
-  if (preset === 'overview') { fitBounds(); return; }
-  map.easeTo({ zoom: ZOOM_PRESETS[preset] ?? ZOOM_PRESETS.city, duration: 220 });
-}
 function clearScene(): void {
   releaseTraffic(); navigation.clear(); preview3d.reset(); cancelLabelLayout(); satellitePreviousLayers = null;
   for (const item of markers.values()) item.marker.remove();
@@ -2361,7 +2330,6 @@ function seekGrowth(stage: number, event: string | null = 'growthPresented') {
 }
 
 async function dispatch(command: PreviewCommand): Promise<void> {
-  const commandStarted = performance.now(); let outcome = 'applied';
   const loadTrace = command.type === 'loadScene' ? new PreviewPerformance() : undefined;
   try {
   if (command.type === 'leaveArtwork') {
@@ -2374,8 +2342,7 @@ async function dispatch(command: PreviewCommand): Promise<void> {
         (command.sceneId !== currentSceneId || command.revision !== currentRevision)) return;
     if (command.type === 'beginArtwork') {
       if (replay) detachGrowth();
-      if (!artworkView.request(command.documentEpoch!, command.artworkRevision!)) outcome = 'stale';
-      else {
+      if (artworkView.request(command.documentEpoch!, command.artworkRevision!)) {
         previewControls.closeInspection();
         navigation.simulation.stop();
         preview3d.setAvailable(false);
@@ -2405,9 +2372,8 @@ async function dispatch(command: PreviewCommand): Promise<void> {
         return changed;
       } : undefined;
       if (!await artworkView.load(command.artwork, prepareBase)) {
-        outcome = 'stale';
         postEvent('artworkDiscarded', {documentEpoch: command.artwork.documentEpoch,
-          artworkRevision: command.artwork.revision, outcome});
+          artworkRevision: command.artwork.revision, outcome: 'stale'});
       }
     } else if (command.type === 'setArtworkView' && artworkView.matches(command.documentEpoch, command.artworkRevision)) {
       artworkView.setView(command.observation ?? {});
@@ -2429,20 +2395,18 @@ async function dispatch(command: PreviewCommand): Promise<void> {
     return;
   }
   if (typeof command.revision === 'number' && command.revision < currentRevision) {
-    outcome = 'stale';
     if (command.type === 'loadScene') postEvent(
-      'sceneDiscarded', { sceneId: command.sceneId, revision: command.revision, outcome });
+      'sceneDiscarded', { sceneId: command.sceneId, revision: command.revision, outcome: 'stale' });
     return;
   }
   if (command.type !== 'loadScene' && currentSceneId && command.sceneId &&
-      (command.sceneId !== currentSceneId || command.revision !== currentRevision)) { outcome = 'stale'; return; }
+      (command.sceneId !== currentSceneId || command.revision !== currentRevision)) return;
   if (command.type !== 'loadScene' && artworkView.active &&
-      !['setUiAppearance', 'setLanguage', 'setPreviewQuality', 'showHint', 'setPreviewUiState',
-        'applyTheme', 'applyRoadTheme', 'setLayerVisibility', 'setLabelVisibility', 'setRoadVisibility', 'setOutputRotation', 'setContextMode',
+      !['setUiAppearance', 'setLanguage', 'setPreviewQuality', 'setPreviewUiState',
+        'applyTheme', 'setLayerVisibility', 'setLabelVisibility', 'setOutputRotation', 'setContextMode',
         'beginSelection', 'clearSelection', 'setSelection', 'setInspectorSession', 'clearObjectSelection', 'restoreObjectSelection',
         'locateObject', 'selectCatalogBuilding', 'setBuildingHighlight', 'showMapInteractionGuide'].includes(command.type)) artworkView.leave();
-  if (['setZoomPreset', 'fitBounds', 'fitGeoBounds',
-    'focusGeoBounds', 'beginSelection', 'locateObject', 'selectCatalogBuilding'].includes(command.type)) navigation.simulation.stop();
+  if (['focusGeoBounds', 'beginSelection', 'locateObject', 'selectCatalogBuilding'].includes(command.type)) navigation.simulation.stop();
   switch (command.type) {
     case 'setSampleCamera':
       if (QUALITY_SAMPLE && command.options) map.jumpTo(command.options);
@@ -2493,16 +2457,11 @@ async function dispatch(command: PreviewCommand): Promise<void> {
       await loadScene(httpProvider(command.manifestUrl), command.revision, loadTrace, command.preserveArtwork, command.sceneId); break;
     case 'applyTheme': if (command.theme) {
       if (artworkView.active) {
-        if (applyArtworkTheme(command.theme as FullTheme)) artworkView.refreshBase();
-      } else applyTheme(command.theme as FullTheme);
+        if (applyArtworkTheme(command.theme)) artworkView.refreshBase();
+      } else applyTheme(command.theme);
     } break;
     case 'setUiAppearance': setUiAppearance(command.appearance); break;
     case 'setLanguage': if (command.language) await setLanguage(command.language); break;
-    case 'applyRoadTheme': if (command.theme) {
-      artworkView.restorePaint();
-      applyTheme({ ...(currentTheme ?? {}), road: command.theme as RoadTheme } as FullTheme);
-      artworkView.refreshBase();
-    } break;
     case 'setLayerVisibility': if (command.layer) {
       if (quickLayerState) quickLayerState[command.layer] = Boolean(command.visible);
       await setLayerVisibility(command.layer, Boolean(command.visible)); artworkView.keepOverlayLayersHidden();
@@ -2512,11 +2471,7 @@ async function dispatch(command: PreviewCommand): Promise<void> {
       setContextMode(command.mode ?? 'map', command.options ?? {});
       artworkView.keepOverlayLayersHidden();
       break;
-    case 'setZoomPreset': setZoomPreset(command.preset ?? 'city'); break;
     case 'setOutputRotation': applyOutputRotation(command.rotation ?? 0); break;
-    case 'setRoadVisibility': await setLayerVisibility('road', Boolean(command.visible)); break;
-    case 'fitBounds': fitBounds(); break;
-    case 'fitGeoBounds': preview3d.reset(); if (command.bounds) map.fitBounds(command.bounds, {padding: 36, duration: 260, bearing: outputBearing(outputRotation)}); break;
     case 'focusGeoBounds': if (command.bounds) await focusGeoBounds(command.bounds); break;
     case 'beginSelection': artworkView.flushViewport(); preview3d.suspendSelection(); selectionMode = true; map.getCanvas().style.cursor = 'crosshair'; document.body.classList.add('selecting'); break;
     case 'clearSelection': clearWorldSelection(); break;
@@ -2539,7 +2494,6 @@ async function dispatch(command: PreviewCommand): Promise<void> {
         command.data ?? {type: 'FeatureCollection', features: []});
       break;
     case 'locateObject': locateInspectorObject(); break;
-    case 'showHint': showHint(String(command.text ?? '')); break;
     case 'setPreviewUiState':
       if (!EMBEDDED && typeof command.immersive === 'boolean') {
         immersive = command.immersive;
@@ -2558,36 +2512,13 @@ async function dispatch(command: PreviewCommand): Promise<void> {
     case 'dispose': ++loadGeneration; sceneRequests.abort(); artworkView.dispose(); releaseTraffic(); previewControls.dispose(); navigation.dispose(); cancelLabelLayout(); map.remove(); break;
   }
 } catch (error) {
-  outcome = 'error';
   const identity = {sceneId: command.sceneId, revision: command.revision, stage: command.type};
   if (command.type === 'loadArtwork' && command.artwork) {
     postEvent('artworkFailed', {...identity, documentEpoch: command.artwork.documentEpoch,
       artworkRevision: command.artwork.revision, ...errorDetails(error)});
   } else reportError(error, identity, command.type === 'loadScene');
-} finally {
-  if (command.performanceRequestId) {
-    await new Promise<void>(resolve => requestAnimationFrame(
-      () => requestAnimationFrame(() => resolve())));
-    postEvent('commandApplied', {
-      performanceRequestId: command.performanceRequestId,
-      commandType: command.type,
-      outcome,
-      performance: { applyMs: performance.now() - commandStarted },
-    });
-  }
 } }
-window.cslPreview = { dispatch, artworkState: () => artworkView.snapshot(), exportSizing: () => {
-  if (artworkView.active) return null;
-  if (!currentManifest || contextMode !== 'transit') return null;
-  map.resize();
-  const canvas = map.getCanvas();
-  return {viewport: [canvas.clientWidth, canvas.clientHeight],
-    radius: baseStationMetrics().outer,
-    stroke: baseStationMetrics().stroke,
-    fill: String(map.getPaintProperty('tv-station', 'circle-color')),
-    outline: String(map.getPaintProperty('tv-station', 'circle-stroke-color')),
-    badge_size: baseBadgeSize()};
-} };
+window.cslPreview = { dispatch };
 if (import.meta.env.VITE_CSLMM_NATIVE_CHECKS === '1') {
   window.__CSL_NATIVE_CAMERA__ = () => ({...preview3d.snapshot(), moving: map.isMoving(), extrusion: !!map.getLayer(BUILDINGS_3D)});
 }
@@ -2648,11 +2579,6 @@ window.addEventListener('keydown', event => {
   }
 });
 window.addEventListener('blur', () => { if (selectionStart) clearWorldSelection(); });
-// 宿主定位也会触发 movestart 和 zoomstart，因此只在真实手势后收起提示。
-map.on('dragstart', dismissHint);
-map.on('rotatestart', dismissHint);
-map.getCanvas().addEventListener('wheel', dismissHint, { passive: true });
-map.getCanvas().addEventListener('touchstart', dismissHint, { passive: true });
 map.on('click', event => {
   if (QUALITY_SAMPLE) return;
   if (suppressNextClick) { suppressNextClick = false; return; }

@@ -49,12 +49,22 @@ def test_same_values_and_idle_shutdown_never_write(tmp_path):
         backend.set_output_profile("normal_png", backend.get_output_profile("normal_png"))
         backend.set_poi_visibility_snapshot(backend.poi_visibility_snapshot())
         backend.set_layer_visibility("label", backend.layer_visibility["label"])
-        backend.set_range_n(backend.range_n)
-        backend.set_range_anchor(backend.range_anchor)
+        backend.set_size(backend.size)
         assert backend._pending_save.token is None
     finally:
         backend.close()
     backend._write_settings.assert_not_called()
+
+
+def test_retired_ranges_are_removed_without_changing_output_settings(tmp_path):
+    retired = {"range_var": "best3", "range_n": 3, "range_anchor": "busiest",
+               "tile_ranges": {"cs2": {"tiles": 0, "anchor": "center"}}}
+    settings_store.write_settings({**retired, "rotation_var": "90°", "unrelated": True}, tmp_path)
+    backend = GuirBackend(LoopScheduler(), settings_dir=tmp_path)
+    backend.close()
+    values = settings_store.read_settings(tmp_path)["values"]
+    assert retired.keys().isdisjoint(values)
+    assert values["rotation_var"] == "90°" and values["unrelated"] is True
 
 
 def test_pending_changes_flushed_once_on_close(tmp_path):

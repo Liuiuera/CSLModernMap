@@ -20,10 +20,9 @@ from csmodernmap.layers.water_layer import WaterLayer
 from csmodernmap.layers.watermark_layer import WatermarkLayer
 from csmodernmap.layers.zone_layer import ZoneLayer
 from csmodernmap.cmm import DocumentSession
-from csmodernmap.render_jobs import RegionPolicy, build_render_job, build_transit_jobs
+from csmodernmap.render_jobs import build_render_job, build_transit_jobs
 from csmodernmap.terrain import resolve_terrain_config
 from csmodernmap.renderer import Renderer
-from csmodernmap.spots import pick_region_for_policy
 from csmodernmap.style import (
     Style,
     load_style,
@@ -272,11 +271,8 @@ def _transit_base_layers(layers, opts):
     return [name for name in layers if name not in hidden]
 
 
-def _resolve_region(job, mapdata):
+def _resolve_region(job):
     region = job.get("region")
-    if job.get("region_policy"):
-        policy = RegionPolicy.from_dict(job["region_policy"])
-        region, _ = pick_region_for_policy(mapdata, policy)
     if job.get("output_size"):
         return region, size_pair(job["output_size"])
     return region, output_dimensions(region, job["size"], job["ui"]["rotation"])
@@ -311,7 +307,7 @@ def run_render_task(
     mapdata = session._legacy_view()
     if mapdata.traffic is not None:
         document.traffic = mapdata.traffic
-    region, canvas_size = _resolve_region(job, mapdata)
+    region, canvas_size = _resolve_region(job)
     timer.end("resolve_region")
 
     timer.start("build_renderer")
@@ -337,10 +333,6 @@ def run_render_task(
     stats = dict(renderer.last_stats)
     timer.merge_into(stats)
     return {"image": image, "stats": stats}
-
-
-class TransitSelectionError(ValueError):
-    """路线选择不满足渲染要求，可直接向用户展示。"""
 
 
 def write_growth_gif(job, target, *, session, progress, check_cancel):
@@ -492,7 +484,7 @@ def run_transit_task(
     if mapdata.traffic is not None:
         document.traffic = mapdata.traffic
 
-    region, canvas_size = _resolve_region(job, mapdata)
+    region, canvas_size = _resolve_region(job)
     img, r_base = _render_transit_base(job, document, session, canvas_size, region,
                                       progress=p_render)
     stats = dict(r_base.last_stats)

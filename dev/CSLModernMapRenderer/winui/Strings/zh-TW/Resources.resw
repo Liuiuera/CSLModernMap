@@ -102,11 +102,6 @@
     <value>正在匯出…</value>
     <comment>ExportWindow.cs:942</comment>
   </data>
-  <data name="ExportWindow_HandleEventAsync_64A2BC1A37" xml:space="preserve">
-    <value>
-請在 Rail Map Painter 的開啟選單中匯入此資料夾的 .rmp.json 檔案。</value>
-    <comment>ExportWindow.cs:974</comment>
-  </data>
   <data name="ExportWindow_HandleEventAsync_76AA0EDA7A" xml:space="preserve">
     <value>匯出完成：</value>
     <comment>ExportWindow.cs:1006</comment>
@@ -180,10 +175,6 @@
   <data name="ExportWindow_Preview_FormatDescription_C04E46FB03" xml:space="preserve">
     <value>路線專案 · 在 Rail Map Generator 中編輯</value>
     <comment>ExportWindow.Preview.cs:92</comment>
-  </data>
-  <data name="ExportWindow_Preview_FormatDescription_D1B9C29526" xml:space="preserve">
-    <value>路網專案 · 在 Rail Map Painter 中編輯</value>
-    <comment>ExportWindow.Preview.cs:93</comment>
   </data>
   <data name="ExportWindow_Preview_FormatDescription_F3E27B053E" xml:space="preserve">
     <value>GeoPackage (.gpkg) + GeoTIFF (.tif) + QGIS (.qml)</value>
@@ -320,10 +311,6 @@
   <data name="ExportWindow_UpdateContextCopy_694B1FB788" xml:space="preserve">
     <value>GeoPackage / GeoTIFF + QML</value>
     <comment>ExportWindow.cs:347</comment>
-  </data>
-  <data name="ExportWindow_UpdateContextCopy_7BE47589C1" xml:space="preserve">
-    <value>匯出 .rmp.json 後，匯入 Rail Map Painter 編輯路線。</value>
-    <comment>ExportWindow.cs:356</comment>
   </data>
   <data name="ExportWindow_UpdateContextCopy_82BA1293BA" xml:space="preserve">
     <value>依自訂的隨機取景範圍匯出。</value>
@@ -624,10 +611,6 @@
   <data name="MainWindow_File_BuildFileMenu_498E1D59B4" xml:space="preserve">
     <value>結束</value>
     <comment>MainWindow.File.cs:49</comment>
-  </data>
-  <data name="MainWindow_File_BuildFileMenu_4C7291B847" xml:space="preserve">
-    <value>匯出 RMP 專案…</value>
-    <comment>MainWindow.File.cs:36</comment>
   </data>
   <data name="MainWindow_File_BuildFileMenu_52D25A9E30" xml:space="preserve">
     <value>關於</value>
@@ -1253,10 +1236,6 @@
     <value>探索</value>
     <comment>MainWindow.Overview.cs:118</comment>
   </data>
-  <data name="MainWindow_Overview_ShowInspectorHome_EC0E84A16C" xml:space="preserve">
-    <value>在 RMP 中繼續編輯</value>
-    <comment>MainWindow.Overview.cs:132</comment>
-  </data>
   <data name="MainWindow_Overview_ShowInspectorHome_F2926EB3BB" xml:space="preserve">
     <value>圖層</value>
     <comment>MainWindow.Overview.cs:121</comment>
@@ -1681,10 +1660,6 @@
     <value>比例</value>
     <comment>MainWindow.TransitRibbon.cs:92</comment>
   </data>
-  <data name="MainWindow_TransitRibbon_BuildTransitRibbonAsync_8FB38E6289" xml:space="preserve">
-    <value>路線顏色</value>
-    <comment>MainWindow.TransitRibbon.cs:59</comment>
-  </data>
   <data name="MainWindow_TransitRibbon_BuildTransitRibbonAsync_B81B14943D" xml:space="preserve">
     <value>顯示路線</value>
     <comment>MainWindow.TransitRibbon.cs:99</comment>
@@ -1700,10 +1675,6 @@
   <data name="MainWindow_TransitRibbon_BuildTransitRibbonAsync_C68E32A939" xml:space="preserve">
     <value>匯出大眾運輸地圖</value>
     <comment>MainWindow.TransitRibbon.cs:62</comment>
-  </data>
-  <data name="MainWindow_TransitRibbon_BuildTransitRibbonAsync_C8FFBDF157" xml:space="preserve">
-    <value>樣式</value>
-    <comment>MainWindow.TransitRibbon.cs:56; MainWindow.TransitRibbon.cs:59</comment>
   </data>
   <data name="MainWindow_TransitRibbon_BuildTransitRibbonAsync_CB8F15F475" xml:space="preserve">
     <value>保留水域</value>
@@ -1967,7 +1938,7 @@
     <comment>MainWindow.Workflows.cs:181</comment>
   </data>
   <data name="MainWindow_Workflows_ShowHelpAsync_08D4511AE5" xml:space="preserve">
-    <value>使用 Rail Map Painter 編輯路線：選擇「在 RMP 中編輯」，匯出 .rmp.json，再匯入 RMP。</value>
+    <value>在「地鐵示意圖」中使用內建的 Rail Map Painter 產生或開啟專案，編輯後可儲存專案或匯出 PNG、SVG。若要從城市路線產生 RMG 檔案，請開啟「建立與工具」。</value>
     <comment>MainWindow.Workflows.cs:184</comment>
   </data>
   <data name="MainWindow_Workflows_ShowHelpAsync_22944584D4" xml:space="preserve">
@@ -1975,15 +1946,16 @@
     <comment>MainWindow.Workflows.cs:182</comment>
   </data>
   <data name="MainWindow_Workflows_ShowHelpAsync_4B61589458" xml:space="preserve">
-    <value>Ctrl+O  開啟城市
-Ctrl+S  儲存 PNG
-Ctrl+Shift+S  匯出地圖
-Ctrl+P  重新整理即時預覽
-Esc  取消目前工作</value>
+    <value>Ctrl+O  開啟城市（地鐵模式下開啟專案）
+Ctrl+S  匯出 PNG（地鐵模式下儲存專案）
+Ctrl+Shift+S  開啟匯出視窗（地鐵模式下另存專案）
+Ctrl+Shift+E  匯出地圖或地鐵示意圖
+Ctrl+P  重新整理地圖預覽
+Esc  取消正在進行的框選</value>
     <comment>MainWindow.Workflows.cs:185</comment>
   </data>
   <data name="MainWindow_Workflows_ShowHelpAsync_A15A32B360" xml:space="preserve">
-    <value>框選區域後選擇「匯出選取範圍」；統一匯出視窗可設定格式、尺寸及 PNG 圖示策略。公車與捷運示意圖僅能匯出 PNG。</value>
+    <value>框選區域後選擇「匯出選取範圍」，即可設定格式、尺寸和 PNG 圖示選項。大眾運輸地圖可匯出為 PNG 或 HTML。</value>
     <comment>MainWindow.Workflows.cs:183</comment>
   </data>
   <data name="MainWindow_Workflows_ShowHelpAsync_B6BEA3CC3D" xml:space="preserve">
@@ -2349,14 +2321,6 @@ Esc  取消目前工作</value>
   <data name="MainWindow_xaml_BuildRibbon_D84EBADC9F" xml:space="preserve">
     <value>土地使用網格</value>
     <comment>MainWindow.xaml.cs:166</comment>
-  </data>
-  <data name="MainWindow_xaml_BuildRibbon_EC0E84A16C" xml:space="preserve">
-    <value>在 RMP 中繼續編輯</value>
-    <comment>MainWindow.xaml.cs:247</comment>
-  </data>
-  <data name="MainWindow_xaml_BuildRibbon_EC80D25F37" xml:space="preserve">
-    <value>RMP 專案</value>
-    <comment>MainWindow.xaml.cs:220</comment>
   </data>
   <data name="MainWindow_xaml_BuildRibbon_ED84A1665F" xml:space="preserve">
     <value>城市</value>
@@ -3682,10 +3646,6 @@ Esc  取消目前工作</value>
   <data name="ThemeEditorDialog_Preview_UpdateTextSampleAsync_A3C0F4544E" xml:space="preserve">
     <value>文字範例載入失敗：</value>
     <comment>ThemeEditorDialog.Preview.cs:72</comment>
-  </data>
-  <data name="ThemeEditorDialog_Preview_UpdateTextSampleAsync_DC0A20DDA8" xml:space="preserve">
-    <value>指定字型無法使用，目前改用：</value>
-    <comment>ThemeEditorDialog.Preview.cs:76</comment>
   </data>
   <data name="ThemeEditorDialog_ReloadAsync_328AF35A09" xml:space="preserve">
     <value>重新載入失敗：</value>

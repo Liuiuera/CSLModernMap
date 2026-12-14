@@ -784,10 +784,6 @@ class TransportLayer(Layer):
             px, py = self.ctx.transform(station.position.x, station.position.z)
             if self._artwork is None and not (0 <= px <= w and 0 <= py <= h):
                 continue
-            if self._artwork is not None:
-                self._artwork.diagnostics["symbols"].append({
-                    "id": f"station:{station.id}", "baseRadius": radius,
-                    "radius": radius, "constraint": "base"})
             transfer = self._transit_model.is_transfer(station)
             color = None
             if not transfer:
@@ -804,7 +800,7 @@ class TransportLayer(Layer):
                 "name_stroke_width": float(ncfg.get("stroke_width", 1)) * self._pixel_aa,
             }
             items.append(POIItem(px, py, "", station.name.text, "station", 100, "station",
-                poi_id=f"station:{station.id}", group_id=f"station:{station.id}", poi_group="transit",
+                poi_id=f"station:{station.id}", poi_group="transit",
                 world_x=station.position.x, world_z=station.position.z,
                 draw_name=bool(ncfg.get("enabled", self.transit_view)),
 
@@ -814,7 +810,7 @@ class TransportLayer(Layer):
                 name_style=name_style,
                 name_font=self._get_font(font_size, bold=bool(ncfg.get("transfer_bold" if transfer else "bold", False)),
                     minimum_size=1),
-                serving_line_ids=tuple(station.serving_line_ids), member_stop_ids=tuple(station.member_stop_ids)))
+                member_stop_ids=tuple(station.member_stop_ids)))
         return items
 
     def _paint_station(self, px, py, radius, scfg, *, station_id, transfer, color):
@@ -906,10 +902,6 @@ class TransportLayer(Layer):
                 badge = self._make_badge(tr.name, rgb, cfg, raster_scale=raster_scale)
                 if badge is None:
                     return
-                if self._artwork is not None:
-                    font = self._get_font(max(float(cfg.get('size', 9)) * self._pixel_aa*8, 1), bold=True)
-                    run = self._artwork.font_details(tr.name, font) | {
-                        'text': tr.name, 'fontSize': font.size/8, 'rasterScale': 4}
             # 沿屏幕切线旋转同一张徽章，文字保持正立。
             i0, i1 = max(0, i - 1), min(len(smooth) - 1, i + 2)
             angle = normalize_angle(math.degrees(
@@ -919,7 +911,7 @@ class TransportLayer(Layer):
             if self._artwork is not None:
                 x, y = px-img.width/8, py-img.height/8
                 self._artwork.image(f'line-label:{tr.id}', img,
-                    (x, y, x+img.width/4, y+img.height/4), text_run=run | {'angle': angle})
+                    (x, y, x+img.width/4, y+img.height/4), title=tr.name)
             else:
                 x = int(round(px - img.width / 2))
                 y = int(round(py - img.height / 2))
@@ -1021,12 +1013,9 @@ class TransportLayer(Layer):
         max_per_line = max(int(lv.get("max_per_line", 12)), 1)
         for (_outside, _obstacle_cost, _occupancy, _neg_clearance,
              gx, gy, bb, badge, uniq, kinds) in prepared:
-            reason = transit_badge_layout.placement_reason(
-                gx, gy, bb, uniq, min_gap, repeat_interval, max_per_line,
-                placed, label_counts, blocked)
-            if reason != 'placed':
-                if self._artwork:
-                    self._artwork.diagnostics['badges'].append({'box': bb, 'reason': reason})
+            if not transit_badge_layout.try_place(
+                    gx, gy, bb, uniq, min_gap, repeat_interval, max_per_line,
+                    placed, label_counts, blocked):
                 continue
             x, y = int(bb[0]), int(bb[1])
             painted = badge.resize((max(round(bb[2]-bb[0]), 1), max(round(bb[3]-bb[1]), 1)), Image.Resampling.LANCZOS) if self._artwork else badge
@@ -1034,14 +1023,8 @@ class TransportLayer(Layer):
             if self._artwork is not None:
                 key = ",".join(sorted(name for name, _rgb in uniq))
                 text = "".join(name for name, _rgb in uniq)
-                font = self._get_font(max(round(lv["size"] * 2), 1), bold=True, minimum_size=1)
-                details = self._artwork.font_details(text, font)
-                self._artwork.image("line-label:" + key, badge, bb,
-                    text_run={**details, "text": text,
-                              'fontSize': font.size/4,
-                              "labels": [name for name, _rgb in uniq], "rasterScale": 4})
-                shared_occupancy.add(bb, 'line-label:'+key)
-                self._artwork.diagnostics['badges'].append({'box': bb, 'labels': uniq, 'reason': 'placed'})
+                self._artwork.image("line-label:" + key, badge, bb, title=text)
+                shared_occupancy.add(bb)
 
     def _make_view_badge(self, items: list, lv: dict, *, kinds=None):
         """使用共享线路标签预设绘制，可保留整组线路的颜色与类型。"""

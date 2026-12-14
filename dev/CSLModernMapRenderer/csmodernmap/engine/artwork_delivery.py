@@ -1,5 +1,4 @@
 """制图进度、增量快照和 Viewer 呈现回执。"""
-from copy import deepcopy
 from time import perf_counter
 
 
@@ -75,6 +74,3 @@ class Delivery:
                 "hostDelivery": params.get("hostDelivery"),
             }
         return {"accepted": accepted}
-
-    def diagnostics(self, params):
-        return {"status": self.state.status, "details": deepcopy(self.details)}

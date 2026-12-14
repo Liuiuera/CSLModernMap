@@ -76,17 +76,6 @@ class PlaceSpace:
                    and bbox[1] < other[3] and other[1] < bbox[3]
                    for boxes in self._bboxes.values() for other in boxes)
 
-    @property
-    def occupancy(self) -> dict[str, dict[str, int]]:
-        groups = set(self._points) | set(self._bboxes)
-        return {
-            group: {
-                "points": len(self._points.get(group, ())),
-                "bboxes": len(self._bboxes.get(group, ())),
-            }
-            for group in sorted(groups)
-        }
-
 
 def _resolve_size(value, raster_scale: float) -> float:
     return float(value) * raster_scale
@@ -116,7 +105,6 @@ class LegacyBaseTextPlacer:
         self.has_highways = self.abstract_level > 2 and any(
             value.highway for value in mapdata.segment_types.values())
         self.measure_text = measure_text
-        self.dropped_by_reason: dict[str, int] = defaultdict(int)
 
     def _in_canvas(self, x: float, y: float) -> bool:
         width, height = self.ctx.image.size
@@ -127,14 +115,12 @@ class LegacyBaseTextPlacer:
 
     def _point(self, label: Label) -> tuple[float, float] | None:
         if label.position.x is None or label.position.z is None:
-            self.dropped_by_reason["invalid_anchor"] += 1
             return None
         return self.ctx.transform(label.position.x, label.position.z)
 
     def _place_district(self, item: FilteredLabel, space: PlaceSpace) -> PlacedLabel | None:
         point = self._point(item.label)
         if point is None or not self._in_canvas(*point):
-            self.dropped_by_reason["out_of_canvas"] += 1
             return None
         space.add_point("base_text", *point)
         bbox = None
@@ -155,11 +141,9 @@ class LegacyBaseTextPlacer:
     def _place_park(self, item: FilteredLabel, space: PlaceSpace) -> PlacedLabel | None:
         point = self._point(item.label)
         if point is None or not self._in_canvas(*point):
-            self.dropped_by_reason["out_of_canvas"] += 1
             return None
         if any(math.hypot(point[0] - x, point[1] - y) < 150.0
                for x, y in space.points("base_text")):
-            self.dropped_by_reason["collision"] += 1
             return None
         space.add_point("base_text", *point)
         return PlacedLabel(item.label, point[0], point[1], style=self._style(item))
@@ -169,7 +153,6 @@ class LegacyBaseTextPlacer:
         chain = self.ctx.shared["street_chains"][label.ref_id]
         level = chain.level
         if not visible_at_abstract_level(level, self.abstract_level, has_highways=self.has_highways):
-            self.dropped_by_reason["road_hierarchy"] += 1
             return []
 
         cfg = item.style
@@ -199,17 +182,12 @@ class LegacyBaseTextPlacer:
             if box[0] < 0 or box[1] < 0 or box[2] > self.ctx.image.width or box[3] > self.ctx.image.height:
                 continue
             if space.overlaps(box):
-                self.dropped_by_reason["collision"] += 1
                 continue
             if any(math.hypot(x-qx, y-qy) < max(text_width, size) for qx, qy in space.points("base_text")):
-                self.dropped_by_reason["collision"] += 1
                 continue
             space.report_occupancy("base_text", box)
             result.append(PlacedLabel(label, x, y, angle=normalize_angle(angle), bbox=box, style=self._style(item),
-                metadata={"size": size, "stroke_width": stroke, "road_level": level,
-                          "text_run": strips, "run_width": text_width, "chain_ids": chain.members}))
-        if not result:
-            self.dropped_by_reason["no_sample"] += 1
+                metadata={"size": size, "stroke_width": stroke, "text_run": strips}))
         return result
 
     def place(self, label: Label, space: PlaceSpace, *, style=None,

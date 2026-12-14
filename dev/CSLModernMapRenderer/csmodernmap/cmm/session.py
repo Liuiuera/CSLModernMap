@@ -119,9 +119,8 @@ class ServiceCache:
 class DocumentSession:
     """A document together with its derived service cache.
 
-    Create one session per open document.  All renders (full, spot,
-    tile, SVG, 拼图) share the same session so that expensive derivations
-    like road scenes, water geometry and hillshade are computed once.
+    Previews and exports share a session for each open document so that
+    road scenes, water geometry and hillshade can be reused.
     """
 
     document: MapDocument
@@ -198,13 +197,6 @@ class DocumentSession:
             "water_geometry", params or {},
             lambda: water_geometry_for_document(self.document, **(params or {})))
 
-    def ground_distance(self, params: dict[str, Any] | None = None) -> Any:
-        """返回缓存的建成区距离字段。"""
-        from ..ground_model import builtup_distance_field
-        return self.service_cache.get_or_compute(
-            "ground_distance", params or {},
-            lambda: builtup_distance_field(self.document, **(params or {})))
-
     @measured("service.surface_model")
     def surface_model(self, params: dict[str, Any] | None = None) -> Any:
         """返回预览和导出共享的渲染器无关字段。"""
@@ -263,12 +255,6 @@ class DocumentSession:
             "poi_catalog", f"{params.fingerprint}:{mapping.fingerprint}",
             lambda: produce(self._legacy_view(), params, direct=mapping.entries, session=self))
 
-    def labels(self, params: dict[str, Any] | None = None) -> Any:
-        """返回缓存的标注流程结果。"""
-        return self.service_cache.get_or_compute(
-            "labels", params or {},
-            lambda: self._build_labels(params or {}))
-
     # 内部辅助入口。
 
     @measured("service._legacy_view")
@@ -295,10 +281,6 @@ class DocumentSession:
         from ..services.transit import build_transit_model
         return build_transit_model(self._legacy_view(), params,
                                    name_index_factory=self.station_name_index, facilities=False)
-
-    def _build_labels(self, params: dict) -> Any:
-        from ..labeling import LabelPipeline
-        return LabelPipeline().run(self._legacy_view(), params)
 
     # 会话生命周期管理。
 

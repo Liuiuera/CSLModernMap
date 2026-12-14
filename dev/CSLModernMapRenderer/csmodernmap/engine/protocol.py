@@ -15,7 +15,7 @@ from .. import i18n
 from ..task_error import error_payload
 
 PROTOCOL_VERSION = 1
-_OPERATIONS = {"prepareRmpProject": "metro", "renderMetro": "metro",
+_OPERATIONS = {"prepareRmpProject": "metro",
                "export": "export", "open": "open", "openDocument": "open"}
 
 

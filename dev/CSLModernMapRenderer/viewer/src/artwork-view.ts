@@ -8,7 +8,7 @@ type Box = [number, number, number, number];
 type Primitive = {id: string; bbox: Box} & (
   {kind: 'circle'; center: Point; diameter: number; fill: string; stroke: string; strokeWidth: number} |
   {kind: 'polyline'; points: Point[]; width: number; stroke: string; lineCap?: 'round' | 'butt'} |
-  {kind: 'image'; resource: string; textRun?: {text: string}});
+  {kind: 'image'; resource: string; title?: string});
 export type ArtworkPayload = {
   schemaVersion: number; documentEpoch: number; revision: number; styleId: string;
   canvas: {width: number; height: number; worldToArtwork: [number, number, number, number, number, number]};
@@ -411,7 +411,7 @@ export class ArtworkView {
           const [x0, y0, x1, y1] = item.bbox;
           element = svg('image', {x: x0, y: y0, width: x1-x0, height: y1-y0,
             href: payload.resources[item.resource].url, preserveAspectRatio: 'none'});
-          if (item.textRun) { const title = svg('title', {}); title.textContent = item.textRun.text; element.append(title); }
+          if (item.title) { const title = svg('title', {}); title.textContent = item.title; element.append(title); }
         }
         element.dataset.objectId = item.id; group.insertBefore(element, cursor);
       }
@@ -581,19 +581,6 @@ export class ArtworkView {
     this.emit('artworkViewChanged', {documentEpoch: this.payload!.documentEpoch,
       artworkRevision: this.payload!.revision, ...this.observation,
       viewportWidth: this.viewport[0], viewportHeight: this.viewport[1]});
-  }
-  snapshot() {
-    if (!this.payload) return {expected: this.expected, active: false};
-    const {scale, x, y} = this.observation;
-    return {expected: this.expected, active: this.active, artwork: structuredClone(this.payload),
-      observation: {...this.observation}, tool: this.tool,
-      baseLayers: [...this.hiddenLayers.keys(), 'forest'].filter(id => this.map.getLayer(id)).map(id =>
-        ({id, visibility: this.map.getLayoutProperty(id, 'visibility') ?? 'visible'})),
-      boxes: this.payload.objects.map(item => ({id: item.id, box: item.bbox.map((v, i) => v*scale+(i%2 ? y : x))})),
-      projection: this.payload.objects.filter(item => item.kind === 'circle').map(item => {
-        const [px, py] = item.center, [wx, wz] = this.world(px, py), projected = this.project([-wz/111195, wx/111195]);
-        return {id: item.id, deltaArtwork: [(projected.x-x)/scale-px, (projected.y-y)/scale-py]};
-      })};
   }
   leave(): void {
     const hadRequest = this.expected !== null || this.active;

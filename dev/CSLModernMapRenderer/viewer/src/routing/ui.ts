@@ -138,7 +138,6 @@ export class NavigationControl {
 
   constructor(private readonly map: MapLibreMap,
     private readonly selectionActive: () => boolean,
-    private readonly planningStarted: () => void,
     private readonly placeAt: (point: {x: number; y: number}) => Endpoint['place'],
     private readonly roadStyle: NavigationRoadStyle, private readonly preview3d: Preview3D) {
     this.root.hidden = true;
@@ -146,7 +145,7 @@ export class NavigationControl {
       if (this.simulation.active) { this.simulation.stop(); return; }
       if (!this.panel.hidden) { this.hidePanel(); return; }
       this.panel.hidden = false; this.popup?.remove();
-      this.panelOpened(); this.onNavigationOpened(); this.planningStarted(); this.activateMissingEndpoint();
+      this.panelOpened(); this.onNavigationOpened(); this.activateMissingEndpoint();
       void this.withClient(client => client.initialize());
       this.syncRouteOptions();
     });
@@ -495,7 +494,6 @@ export class NavigationControl {
       this.panel.hidden = false;
       this.root.querySelector('button')?.setAttribute('aria-expanded', 'true');
       if (!incomplete) this.message.textContent = text('outsideRoute');
-      this.planningStarted();
     }
   }
 
@@ -598,7 +596,6 @@ export class NavigationControl {
     this.routePopup?.remove();
     this.startPicking(endpoint);
     this.updateDetailView();
-    this.planningStarted();
     this.root.querySelector('button')?.setAttribute('aria-expanded', 'true');
     this.cancelButton.hidden = !this.origin && !this.destination;
   }
@@ -737,7 +734,6 @@ export class NavigationControl {
   private async query(selectedCandidateId?: string): Promise<void> {
     if (!this.origin || !this.destination) return;
     if (this.rematching !== undefined) return this.rematchEndpoints();
-    this.planningStarted();
     const origin = this.origin.snap, destination = this.destination.snap;
     this.finishPicking();
     this.resetResults(true); this.cancelButton.hidden = false;

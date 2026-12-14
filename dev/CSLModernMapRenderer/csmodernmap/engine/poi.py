@@ -2,7 +2,6 @@
 import copy
 import hashlib
 import logging
-import math
 import uuid
 
 from ..i18n import tr
@@ -110,66 +109,10 @@ def commit_poi_visibility(backend, snapshot):
         backend._schedule_settings_save()
 
 
-def set_poi_category_enabled(backend, category, enabled):
-    attr = {"building": "poi_building", "transit": "poi_transit"}.get(str(category))
-    if attr is None:
-        return False
-    setattr(backend, attr, bool(enabled))
-    backend._schedule_settings_save()
-    return True
-
-
 def set_decorative_poi_visibility(backend, enabled):
     if backend.show_decorative_pois != enabled:
         backend.show_decorative_pois = enabled
         backend._schedule_settings_save()
-
-
-def poi_type_visible(backend, category):
-    return str(category).strip() not in backend.poi_hidden_categories
-
-
-def set_poi_type_visible(backend, category, enabled):
-    category = str(category).strip()
-    if not category:
-        return False
-    hidden = backend.poi_hidden_categories
-    if enabled:
-        hidden.discard(category)
-    else:
-        hidden.add(category)
-    backend._schedule_settings_save()
-    return True
-
-
-def _merge_distance(value):
-    if value is not None:
-        try:
-            return float(value)
-        except (TypeError, ValueError):
-            return None
-
-
-def set_merge_options(backend, *, building=None, transit=None, building_distance=None, transit_distance=None):
-    if building is not None:
-        backend.building_merge_enabled = bool(building)
-    if transit is not None:
-        backend.transit_merge_enabled = bool(transit)
-    if (distance := _merge_distance(building_distance)) is not None:
-        backend.block_gap_m = distance
-    if (distance := _merge_distance(transit_distance)) is not None:
-        backend.hub_core_m = distance
-    backend._schedule_settings_save()
-
-
-def set_merge_override(backend, category, *, enabled=None, distance=None):
-    current = backend.merge_overrides.setdefault(str(category), {
-        "enabled": backend.merge_enabled, "distance": backend.merge_distance})
-    if enabled is not None:
-        current["enabled"] = bool(enabled)
-    if (value := _merge_distance(distance)) is not None:
-        current["distance"] = value
-    backend._schedule_settings_save()
 
 
 def facility_poi_catalog(backend):
@@ -234,12 +177,10 @@ class Poi:
         return {
             "getPoiPolicy": self.policy,
             "setPoiPolicy": lambda p: self.policy(p, update=True),
-            "setPoiVisibility": self.visibility,
             "setDecorativePoiVisibility": self.decorative,
             "getFacilityCatalog": lambda _: {"documentEpoch": self.epoch(),
                                               "facilities": self.backend.facility_poi_catalog()},
             "setFacilitySelection": self.select_facilities,
-            "setMergeOverride": self.merge,
             "getPoiEditor": self.open_editor,
             "validatePoiMapping": self.validate,
             "savePoiMapping": self.save,
@@ -265,10 +206,6 @@ class Poi:
             self.backend.set_poi_profile(target, patch_poi_profile(profile, params["changes"]))
         return {"profile": profile, "defaults": default_poi_profile(target)}
 
-    def visibility(self, params):
-        visibility = self.backend.set_poi_visibility_snapshot(params.get("snapshot"))
-        return {"poiVisibility": visibility, "layers": dict(self.backend.layer_visibility)}
-
     def decorative(self, params):
         enabled = params.get("enabled")
         if type(enabled) is not bool:
@@ -291,20 +228,6 @@ class Poi:
             overrides[key] = {**overrides.get(key, {}), "enabled": item["enabled"]}
         self.backend.facility_poi_overrides = overrides
         return {"facilities": catalog}
-
-    def merge(self, params):
-        category = str(params["category"]).strip()
-        if not category:
-            raise ValueError("merge category is required")
-        if params["useOverride"]:
-            distance = float(params["distance"])
-            if not math.isfinite(distance) or not 0 <= distance <= 500:
-                raise ValueError("merge distance must be between 0 and 500")
-            self.backend.set_merge_override(category, enabled=bool(params["enabled"]), distance=distance)
-        else:
-            self.backend.merge_overrides.pop(category, None)
-            self.backend._schedule_settings_save()
-        return {"overrides": copy.deepcopy(self.backend.merge_overrides)}
 
     def open_editor(self, params):
         editor = PoiEditorBridge(self.backend, self.folder)

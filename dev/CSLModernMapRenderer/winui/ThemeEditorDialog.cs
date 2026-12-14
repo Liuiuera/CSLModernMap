@@ -279,6 +279,7 @@ internal sealed partial class ThemeEditorDialog : IDisposable
         var metadata = JsonNode.Parse(_metadata.GetRawText())!.AsObject();
         metadata["styleCategories"] = JsonNode.Parse(result.GetProperty("styleCategories").GetRawText());
         metadata["fields"] = JsonNode.Parse(result.GetProperty("fields").GetRawText());
+        metadata["fonts"] = JsonNode.Parse(result.GetProperty("fonts").GetRawText());
         _metadata = JsonSerializer.SerializeToElement(metadata);
         _operationStatus = "";
         RebuildNavigation(); RebuildFields(); UpdateHistoryButtons(); UpdateStatus(); SchedulePreview();

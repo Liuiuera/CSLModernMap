@@ -102,11 +102,6 @@
     <value>내보내는 중…</value>
     <comment>ExportWindow.cs:942</comment>
   </data>
-  <data name="ExportWindow_HandleEventAsync_64A2BC1A37" xml:space="preserve">
-    <value>
-Rail Map Painter의 열기 메뉴에서 이 폴더의 .rmp.json 파일을 가져오세요.</value>
-    <comment>ExportWindow.cs:974</comment>
-  </data>
   <data name="ExportWindow_HandleEventAsync_76AA0EDA7A" xml:space="preserve">
     <value>내보내기 완료:</value>
     <comment>ExportWindow.cs:1006</comment>
@@ -180,10 +175,6 @@ Rail Map Painter의 열기 메뉴에서 이 폴더의 .rmp.json 파일을 가져
   <data name="ExportWindow_Preview_FormatDescription_C04E46FB03" xml:space="preserve">
     <value>노선 프로젝트 · Rail Map Generator에서 편집</value>
     <comment>ExportWindow.Preview.cs:92</comment>
-  </data>
-  <data name="ExportWindow_Preview_FormatDescription_D1B9C29526" xml:space="preserve">
-    <value>노선망 프로젝트 · Rail Map Painter에서 편집</value>
-    <comment>ExportWindow.Preview.cs:93</comment>
   </data>
   <data name="ExportWindow_Preview_FormatDescription_F3E27B053E" xml:space="preserve">
     <value>GeoPackage (.gpkg) + GeoTIFF (.tif) + QGIS (.qml)</value>
@@ -320,10 +311,6 @@ Rail Map Painter의 열기 메뉴에서 이 폴더의 .rmp.json 파일을 가져
   <data name="ExportWindow_UpdateContextCopy_694B1FB788" xml:space="preserve">
     <value>GeoPackage / GeoTIFF + QML</value>
     <comment>ExportWindow.cs:347</comment>
-  </data>
-  <data name="ExportWindow_UpdateContextCopy_7BE47589C1" xml:space="preserve">
-    <value>.rmp.json을 내보낸 다음 Rail Map Painter로 가져와 노선을 편집하세요.</value>
-    <comment>ExportWindow.cs:356</comment>
   </data>
   <data name="ExportWindow_UpdateContextCopy_82BA1293BA" xml:space="preserve">
     <value>사용자 지정 임의 구도 범위로 내보내기합니다.</value>
@@ -624,10 +611,6 @@ Rail Map Painter의 열기 메뉴에서 이 폴더의 .rmp.json 파일을 가져
   <data name="MainWindow_File_BuildFileMenu_498E1D59B4" xml:space="preserve">
     <value>종료</value>
     <comment>MainWindow.File.cs:49</comment>
-  </data>
-  <data name="MainWindow_File_BuildFileMenu_4C7291B847" xml:space="preserve">
-    <value>RMP 프로젝트 내보내기…</value>
-    <comment>MainWindow.File.cs:36</comment>
   </data>
   <data name="MainWindow_File_BuildFileMenu_52D25A9E30" xml:space="preserve">
     <value>정보</value>
@@ -1253,10 +1236,6 @@ Rail Map Painter의 열기 메뉴에서 이 폴더의 .rmp.json 파일을 가져
     <value>탐색</value>
     <comment>MainWindow.Overview.cs:118</comment>
   </data>
-  <data name="MainWindow_Overview_ShowInspectorHome_EC0E84A16C" xml:space="preserve">
-    <value>RMP에서 계속 편집</value>
-    <comment>MainWindow.Overview.cs:132</comment>
-  </data>
   <data name="MainWindow_Overview_ShowInspectorHome_F2926EB3BB" xml:space="preserve">
     <value>레이어</value>
     <comment>MainWindow.Overview.cs:121</comment>
@@ -1681,10 +1660,6 @@ Rail Map Painter의 열기 메뉴에서 이 폴더의 .rmp.json 파일을 가져
     <value>축척</value>
     <comment>MainWindow.TransitRibbon.cs:92</comment>
   </data>
-  <data name="MainWindow_TransitRibbon_BuildTransitRibbonAsync_8FB38E6289" xml:space="preserve">
-    <value>노선 색상</value>
-    <comment>MainWindow.TransitRibbon.cs:59</comment>
-  </data>
   <data name="MainWindow_TransitRibbon_BuildTransitRibbonAsync_B81B14943D" xml:space="preserve">
     <value>노선 표시</value>
     <comment>MainWindow.TransitRibbon.cs:99</comment>
@@ -1700,10 +1675,6 @@ Rail Map Painter의 열기 메뉴에서 이 폴더의 .rmp.json 파일을 가져
   <data name="MainWindow_TransitRibbon_BuildTransitRibbonAsync_C68E32A939" xml:space="preserve">
     <value>대중교통 지도 내보내기</value>
     <comment>MainWindow.TransitRibbon.cs:62</comment>
-  </data>
-  <data name="MainWindow_TransitRibbon_BuildTransitRibbonAsync_C8FFBDF157" xml:space="preserve">
-    <value>스타일</value>
-    <comment>MainWindow.TransitRibbon.cs:56; MainWindow.TransitRibbon.cs:59</comment>
   </data>
   <data name="MainWindow_TransitRibbon_BuildTransitRibbonAsync_CB8F15F475" xml:space="preserve">
     <value>수역 표시</value>
@@ -1967,7 +1938,7 @@ Rail Map Painter의 열기 메뉴에서 이 폴더의 .rmp.json 파일을 가져
     <comment>MainWindow.Workflows.cs:181</comment>
   </data>
   <data name="MainWindow_Workflows_ShowHelpAsync_08D4511AE5" xml:space="preserve">
-    <value>Rail Map Painter에서 노선을 편집하려면 ‘RMP에서 편집’을 선택하고 .rmp.json을 내보낸 뒤 RMP로 가져오세요.</value>
+    <value>‘지하철 노선도’에서 내장된 Rail Map Painter로 프로젝트를 생성하거나 열어 편집한 뒤 저장하거나 PNG 또는 SVG로 내보낼 수 있습니다. 도시 노선으로 RMG 파일을 생성하려면 ‘만들기 및 도구’를 여세요.</value>
     <comment>MainWindow.Workflows.cs:184</comment>
   </data>
   <data name="MainWindow_Workflows_ShowHelpAsync_22944584D4" xml:space="preserve">
@@ -1975,15 +1946,16 @@ Rail Map Painter의 열기 메뉴에서 이 폴더의 .rmp.json 파일을 가져
     <comment>MainWindow.Workflows.cs:182</comment>
   </data>
   <data name="MainWindow_Workflows_ShowHelpAsync_4B61589458" xml:space="preserve">
-    <value>Ctrl+O  도시 열기
-Ctrl+S  PNG 저장
-Ctrl+Shift+S  지도 내보내기
-Ctrl+P  실시간 미리 보기 새로 고침
-Esc  현재 작업 취소</value>
+    <value>Ctrl+O  도시 열기(지하철 모드에서는 프로젝트 열기)
+Ctrl+S  PNG 내보내기(지하철 모드에서는 프로젝트 저장)
+Ctrl+Shift+S  내보내기 설정 열기(지하철 모드에서는 다른 이름으로 저장)
+Ctrl+Shift+E  지도 또는 지하철 노선도 내보내기
+Ctrl+P  지도 미리 보기 새로 고침
+Esc  영역 선택 취소</value>
     <comment>MainWindow.Workflows.cs:185</comment>
   </data>
   <data name="MainWindow_Workflows_ShowHelpAsync_A15A32B360" xml:space="preserve">
-    <value>영역을 선택하고 ‘선택 영역 내보내기’를 선택하세요. 통합 내보내기 창에서 형식, 크기, PNG 아이콘 설정을 지정할 수 있습니다. 버스와 지하철 노선도는 PNG로만 내보낼 수 있습니다.</value>
+    <value>영역을 지정하고 ‘선택 영역 내보내기’를 선택하면 형식, 크기, PNG 아이콘 옵션을 설정할 수 있습니다. 대중교통 지도는 PNG 또는 HTML로 내보낼 수 있습니다.</value>
     <comment>MainWindow.Workflows.cs:183</comment>
   </data>
   <data name="MainWindow_Workflows_ShowHelpAsync_B6BEA3CC3D" xml:space="preserve">
@@ -2349,14 +2321,6 @@ Esc  현재 작업 취소</value>
   <data name="MainWindow_xaml_BuildRibbon_D84EBADC9F" xml:space="preserve">
     <value>용도 지역 격자</value>
     <comment>MainWindow.xaml.cs:166</comment>
-  </data>
-  <data name="MainWindow_xaml_BuildRibbon_EC0E84A16C" xml:space="preserve">
-    <value>RMP에서 계속 편집</value>
-    <comment>MainWindow.xaml.cs:247</comment>
-  </data>
-  <data name="MainWindow_xaml_BuildRibbon_EC80D25F37" xml:space="preserve">
-    <value>RMP 프로젝트</value>
-    <comment>MainWindow.xaml.cs:220</comment>
   </data>
   <data name="MainWindow_xaml_BuildRibbon_ED84A1665F" xml:space="preserve">
     <value>도시</value>
@@ -3682,10 +3646,6 @@ Esc  현재 작업 취소</value>
   <data name="ThemeEditorDialog_Preview_UpdateTextSampleAsync_A3C0F4544E" xml:space="preserve">
     <value>텍스트 샘플 로드 실패:</value>
     <comment>ThemeEditorDialog.Preview.cs:72</comment>
-  </data>
-  <data name="ThemeEditorDialog_Preview_UpdateTextSampleAsync_DC0A20DDA8" xml:space="preserve">
-    <value>지정한 글꼴을 사용할 수 없습니다. 대신 다음을 사용합니다:</value>
-    <comment>ThemeEditorDialog.Preview.cs:76</comment>
   </data>
   <data name="ThemeEditorDialog_ReloadAsync_328AF35A09" xml:space="preserve">
     <value>다시 불러오기 실패:</value>

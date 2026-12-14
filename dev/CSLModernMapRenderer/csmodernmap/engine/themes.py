@@ -8,6 +8,7 @@ import uuid
 
 from .. import pixel_sizes, theme_library
 from .theme_catalog import PRESET_LABELS, personal_name, validate_personal_name
+from ..fonts import FontPicker
 from ..i18n import tr
 from ..ribbon_schema import FIELDS
 from ..theme_contract import sanitize_theme_data, validate_theme_values
@@ -15,7 +16,6 @@ from ..theme_metadata import (
     SECTION_ORDER, describe_theme, field_key_for, field_kind, field_label, format_number,
     railway_type_title, ribbon_field_metadata, section_title, style_categories, validate_theme_fields,
 )
-from ..winui_workflows import theme_palettes
 
 
 def validate_theme_draft(data, baseline=None):
@@ -100,7 +100,6 @@ class Themes:
 
     def commands(self):
         return {
-            "getThemePalettes": theme_palettes,
             "getThemeDraft": self.get,
             "newThemeDraft": self.new,
             "copyThemeDraft": self.copy,
@@ -136,16 +135,25 @@ class Themes:
         except (OSError, ValueError, TypeError, LookupError, AttributeError) as error:
             print(f"Theme preset update check failed for {backend.theme_stem}: {error}", file=sys.stderr)
             notice = None
+        picker = FontPicker()
+        fields = {key: backend.field_value(key, field.default, style_data=style)
+                  for key, field in FIELDS.items()}
+        picker.fields(fields)
+        categories = style_categories(style, self._defaults(backend.theme_stem, style)) if style else {}
+        for group in categories.values():
+            for field in group["fields"].values():
+                if field["kind"] == "font":
+                    field["value"] = picker.select(field["value"])
+                    field["resetValue"] = picker.select(field["resetValue"])
         return {
             "theme": backend.theme_stem, "themes": backend.theme_choices(),
             "themeRevision": self.revision(style),
             "canUndoTheme": self.can_edit(False), "canRedoTheme": self.can_edit(True),
             "themeMigrationIssues": list(backend.theme_migration_issues),
             "themeLoadError": backend.theme_load_error, "themeUpdate": notice,
-            "fields": {key: backend.field_value(key, field.default, style_data=style)
-                       for key, field in FIELDS.items()},
+            "fields": fields, "fonts": picker.options,
             "fieldSchema": {key: ribbon_field_metadata(style, key) for key in FIELDS},
-            "styleCategories": style_categories(style, self._defaults(backend.theme_stem, style)) if style else {},
+            "styleCategories": categories,
         }
 
     def acknowledge(self, params):
@@ -181,11 +189,17 @@ class Themes:
             base_id = self.backend.theme_preset_origin(identity) if record else identity
             defaults = self._defaults(identity, raw)
         defaults = sanitize_theme_data(defaults) if defaults is not None else data
+        picker = FontPicker()
+        picker.apply(data)
+        if saved is not data:
+            picker.apply(saved)
+        if defaults is not data:
+            picker.apply(defaults)
         sections = ["__basic__", *(key for key in SECTION_ORDER if key in data)]
         names = {key: section_title(key) for key, value in data.items() if isinstance(value, dict)}
         sections.extend(key for key in names if key not in SECTION_ORDER)
         return {
-            "theme": identity, "data": data, "defaults": defaults, "savedData": saved,
+            "theme": identity, "data": data, "defaults": defaults, "savedData": saved, "fonts": picker.options,
             "baseTheme": base_id, "isNew": new, "isBuiltin": not new and record is None,
             "suggestedName": personal_name(backend, backend.theme_display()),
             "themes": choices, "migrationIssues": list(backend.theme_migration_issues),
@@ -226,8 +240,11 @@ class Themes:
 
     def describe(self, params):
         data = validate_theme_draft(params["data"], self.backend.current_style_data())
-        return {"data": data, "fields": describe_theme(data),
-                "styleCategories": style_categories(data, self.backend.theme_reset_defaults())}
+        picker = FontPicker()
+        picker.apply(data)
+        defaults = picker.apply(deepcopy(self.backend.theme_reset_defaults()))
+        return {"data": data, "fields": describe_theme(data), "fonts": picker.options,
+                "styleCategories": style_categories(data, defaults)}
 
     def export_draft(self, params):
         data = validate_theme_draft(params["data"], self.backend.current_style_data())
@@ -287,11 +304,12 @@ class Themes:
             raise RuntimeError(tr("ui.winui_engine.dispatch.43f245906a"))
         current = backend.theme_data(selected) if alternate else backend.current_style_data()
         data = params["data"]
+        picker = FontPicker()
         if revision is not None and revision != self.revision(None if alternate else current):
             if creating or not isinstance(baseline, dict) or not isinstance(data, dict):
                 raise RuntimeError(tr("ui.winui_engine.dispatch.69d8708938"))
-            data = merge_theme_input(baseline, data, sanitize_theme_data(current))
-        data = validate_theme_draft(data, current)
+            data = merge_theme_input(baseline, data, picker.apply(sanitize_theme_data(current)))
+        data = picker.apply(validate_theme_draft(data, current))
         record = backend.user_themes.get(selected)
         name = params.get("name", data.get("name"))
         identity = selected if record and not creating else None
@@ -306,7 +324,7 @@ class Themes:
                 backend.save_personal_theme(data, identity=identity, base_id=base, name=name, source=source)
             else:
                 # 草稿只含可编辑外观。预设中的运行时 POI 参数不能触发个人主题派生。
-                if record is None and name in (None, current.get("name")) and data == sanitize_theme_data(current):
+                if record is None and name in (None, current.get("name")) and data == picker.apply(sanitize_theme_data(current)):
                     return {"applied": False, "saved": False, "theme": backend.theme_stem}
                 backend.commit_current_theme(data, name)
         self.samples.thumbnail(backend.theme_stem)

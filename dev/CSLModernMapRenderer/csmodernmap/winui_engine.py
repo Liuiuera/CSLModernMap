@@ -21,7 +21,6 @@ from typing import Any
 from .guir_backend import GuirBackend
 from .engine.preview import Preview
 from .engine.growth import Growth
-from .fonts import available_font_options
 from .engine.editing import Editing
 from .engine.samples import Samples
 from .engine.themes import Themes, theme_update_notice, validate_theme_draft
@@ -36,7 +35,7 @@ from .theme_contract import sanitize_theme_data
 
 _OPEN_CITY = {
     "getBuildingCatalog", "getBuildingSelection", "getBuildingHighlight", "setTextIconSettings",
-    "setPoiVisibility", "setDecorativePoiVisibility", "setFacilitySelection",
+    "setDecorativePoiVisibility", "setFacilitySelection",
 }
 _REQUIRED_EPOCH = _OPEN_CITY | {
     "getPoiPolicy", "setPoiPolicy", "applySatelliteRecommendations",
@@ -44,9 +43,9 @@ _REQUIRED_EPOCH = _OPEN_CITY | {
     "getObjectInspector", "undoEdit", "redoEdit", "deleteTheme",
     "acknowledgeThemeUpdate", "renderThemeTextSample",
     "export", "openBrowserPreview",
-    "renderCompatibilityPreview", "setPreviewOutsideTerrain", "setPreviewSettings",
+    "renderCompatibilityPreview", "setPreviewOutsideTerrain",
     "getCityGrowth", "prepareCityGrowth", "cityGrowthProgress", "cancelCityGrowth",
-    "getCityArtworkGeometry", "getCityArtworkCloseup", "getArtworkPreferences",
+    "getCityArtworkGeometry", "getCityArtworkCloseup",
     "getCityArtworkState", "getCityArtworkSnapshot", "beginCityArtwork",
     "refreshCityArtwork", "updateCityArtwork", "previewCityArtworkTheme",
     "setDraftPoiPolicy", "commitCityArtwork", "restoreCityArtworkPreview",
@@ -305,7 +304,6 @@ class EngineServer:
         if self._compact_snapshot:
             transit.pop("mapTransitLineIds", None)  # mapTransitOptions.line_ids 已包含
         return {
-            "fonts": [{"value": value, "label": label} for value, label in available_font_options()],
             **backend.document_snapshot(),
             **theme,
             **self.visibility.snapshot_fields(fields),
@@ -322,9 +320,6 @@ class EngineServer:
 
     def _draft_transit_options(self):
         return self.transit.draft_options()
-
-    def metro_options(self) -> dict:
-        return self.backend.transit_options(True)
 
     def theme_update_notice(self, *, include_handled=False, identity=None):
         return theme_update_notice(self.backend, include_handled=include_handled, identity=identity)

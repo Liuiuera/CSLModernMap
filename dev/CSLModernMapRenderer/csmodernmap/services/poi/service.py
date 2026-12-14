@@ -167,8 +167,6 @@ def _allowed(params: POIJobParams, source_kind: str, kind: str, spec: PoiKindSpe
         return False
     if params.scope == "transit":
         return source_kind == "stop"
-    if params.scope == "metro":
-        return False
     if source_kind not in CATALOG_SOURCES and source_kind != "custom":
         return False
     return True
@@ -705,11 +703,6 @@ def produce(
     else:
         params = POIJobParams(**dict(job_params))
     definition = catalog or PoiCatalogDefinition(2, {})
-    if params.scope == "metro":
-        return PoiCatalog(
-            pois=(), kinds=definition.active_kind_keys, scope=params.scope,
-            params_fingerprint=params.fingerprint,
-        )
 
     if direct is None:
         direct = load_mapping(override_path)

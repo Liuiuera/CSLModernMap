@@ -63,12 +63,10 @@ internal sealed partial class ThemeEditorDialog
             if (_invalidated || token.IsCancellationRequested || revision != _sampleRevision) return;
             var url = result.GetProperty("url").GetString()!;
             bool Current() => !_invalidated && !token.IsCancellationRequested && revision == _sampleRevision;
+            if (_textSampleStatus is not null) _textSampleStatus.Text = "";
             if (_textSample is { } sample) await PreviewImages.SetAsync(sample, url, Current,
                 error => { if (_textSampleStatus is not null) _textSampleStatus.Text = UiLanguage.Text("ThemeEditorDialog_Preview_UpdateTextSampleAsync_A3C0F4544E") + error; });
             if (_textSideSample is { } side) await PreviewImages.SetAsync(side, url, Current);
-            if (!Current()) return;
-            if (_textSampleStatus is not null) _textSampleStatus.Text = result.GetProperty("fontSubstituted").GetBoolean()
-                ? UiLanguage.Text("ThemeEditorDialog_Preview_UpdateTextSampleAsync_DC0A20DDA8") + result.GetProperty("resolvedFont").GetString() : "";
         }
         catch (OperationCanceledException) { }
         catch (InvalidOperationException error)

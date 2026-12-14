@@ -250,6 +250,9 @@ def edit_style_field(backend, data: dict, field_key: str, value, *, default=None
     if key in {"satellite.quality", "satellite.preset", "satellite.intensity"}:
         from ..satellite_filter import image_key
         image_key({"satellite": {**data.get("satellite", {}), key.split(".")[1]: value}})
+    if key in STYLE_FIELD_PATHS and STYLE_FIELD_PATHS[key][-1] == "font":
+        from ..fonts import FontPicker
+        value = FontPicker().select(value)
     current = backend.field_value(key, default, style_data=data)
     if current == value:
         return

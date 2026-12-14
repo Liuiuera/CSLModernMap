@@ -337,7 +337,7 @@ enum ExportNaming {
             rebuild()
             if thenExport { owner.run { try await self.submit() } }
         }
-        if ["RMG","RMP"].contains(format) && !rmpExport{
+        if isCityRMG {
             let chooser=NSOpenPanel();chooser.canChooseFiles=false;chooser.canChooseDirectories=true;chooser.canCreateDirectories=true
             chooser.beginSheetModal(for:window){ result in if result == .OK { accept(chooser.url) } }
         }else{

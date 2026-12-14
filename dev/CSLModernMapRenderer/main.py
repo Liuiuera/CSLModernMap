@@ -22,8 +22,7 @@ def _self_check(target: Path | None = None) -> int:
     import json
     from csmodernmap._paths import bundle_root
 
-    modules = ["csmodernmap.winui_engine", "csmodernmap.winui_workflows",
-               "csmodernmap.theme_metadata", "csmodernmap.web_export_v2"]
+    modules = ["csmodernmap.winui_engine", "csmodernmap.theme_metadata", "csmodernmap.web_export_v2"]
     for name in modules:
         importlib.import_module(name)
     root = bundle_root()

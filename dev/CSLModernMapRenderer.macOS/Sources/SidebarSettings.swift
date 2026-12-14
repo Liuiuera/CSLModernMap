@@ -101,7 +101,6 @@ enum SidebarLayout {
                 [("highway", "高速公路"), ("main", "主干道路"), ("branch", "支路"), ("special", "特殊道路"), ("quay", "码头道路"), ("beautification", "景观道路")].map { key, title in
                     LayerSettingsGroup(id: key, title: title, fields: ["fill", "border", "line_width", "footprint_scale", "border_width"].map { "road.level.\(key).\($0)" }, expanded: false)
                 }
-        case "poi": return [LayerSettingsGroup(id: "appearance", title: "图标外观", fields: ["poi.set", "poi.size"])]
         case "satellite": return [LayerSettingsGroup(id: "appearance", title: "影像设置", fields: ["satellite.quality", "satellite.preset", "satellite.intensity"])]
         case "terrain": return [
             LayerSettingsGroup(id: "appearance", title: "地形表现", fields: ["terrain.mode", "terrain.color", "terrain.forest"]),

@@ -265,7 +265,6 @@ def render_export_html(payload: dict, viewer_dist: Path, city: str = "") -> str:
 <div id="map"></div>
 <div id="selection" aria-hidden="true"></div>
 <div id="status" hidden></div>
-<div id="hint" hidden></div>
 <script>{_escape_script(startup_errors)}</script>
 <script>window.__CSL_SCENE_WORKER_SRC__={worker_json};</script>
 <script>window.__CSL_SCENE__={payload_json};</script>

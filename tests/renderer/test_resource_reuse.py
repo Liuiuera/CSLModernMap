@@ -34,9 +34,10 @@ def test_range_profile_reuses_only_current_document_and_palette(engine, monkeypa
     get = engine.selection.profile
     first = get()
     assert first['previews']['world'] == first['previews']['city']
-    backend.tile_ranges['cs1'] = {'tiles': 0, 'anchor': 'center'}
+    bounds = (-30, -20, 30, 20)
+    job = backend.capture_png_export_job('normal', region=bounds)
+    assert job['region'] == bounds
     second = get()
-    assert backend.tile_range_selection() == {'tiles': 0, 'anchor': 'center'}
     assert first['previews'] == second['previews']
     style['water']['color'] = '#336699'
     changed = get()['previews']

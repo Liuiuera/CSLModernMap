@@ -6,9 +6,7 @@ import hashlib
 from pathlib import Path
 import tempfile
 
-from . import selection
 from ..export_region import dimensions_from_spans, document_bounds, normalize_bounds, oriented_spans, output_rotation
-from ..i18n import tr
 from ..layers.registry import layer_directory
 from ..map_extent import document_city_bounds, document_tile_grid
 from ..output_profiles import (
@@ -62,17 +60,12 @@ def set_output_profile(self, target: str, profile) -> dict:
     return updated.copy()
 
 
-def _set_output_value(backend, name, value, persist):
-    if getattr(backend, name) != value:
-        setattr(backend, name, value)
-        if persist:
-            backend._schedule_settings_save()
-
-
 def set_size(self, value, persist: bool = True) -> None:
     pixels = resolution_to_pixels(str(value))
-    if pixels:
-        _set_output_value(self, "size", pixels, persist)
+    if pixels and pixels != self.size:
+        self.size = pixels
+        if persist:
+            self._schedule_settings_save()
 
 
 def set_rotation(self, value, persist: bool = True) -> None:
@@ -102,23 +95,6 @@ def set_aa(self, enabled: bool) -> None:
     self._schedule_settings_save()
 
 
-def set_range_n(self, value, persist: bool = True) -> None:
-    try:
-        n = int(value)
-    except (TypeError, ValueError) as exc:
-        raise ValueError(tr("gui.error.range_n_number")) from exc
-    if not selection.RANGE_N_MIN <= n <= selection.RANGE_N_MAX:
-        raise ValueError(tr("gui.error.range_n_range", min=selection.RANGE_N_MIN, max=selection.RANGE_N_MAX))
-    _set_output_value(self, "range_n", n, persist)
-
-
-def set_range_anchor(self, value, persist: bool = True) -> None:
-    anchor = str(value or "").strip().casefold()
-    if anchor not in selection.RANGE_ANCHORS:
-        raise ValueError(f"unknown range anchor: {value!r}")
-    _set_output_value(self, "range_anchor", anchor, persist)
-
-
 def world_rect(self) -> tuple[float, float, float, float]:
     return document_bounds(self.document)
 
@@ -137,28 +113,6 @@ def has_outside_terrain(self) -> bool:
 
 def can_preview_outside_terrain(self) -> bool:
     return self.has_outside_terrain() and self.document.terrain.height.values is not None
-
-
-def tile_range_selection(self) -> dict | None:
-    grid = self.range_tile_grid()
-    if grid is None:
-        return None
-    return selection.tile_selection(self.tile_ranges, grid, self.world_rect())
-
-
-def set_tile_range(self, tiles: int, anchor: str, persist: bool = True, *, bounds=None) -> None:
-    grid = self.range_tile_grid()
-    record = selection.tile_record(grid, self.world_rect(), tiles, anchor, bounds)
-    if self.tile_ranges.get(grid.game) == record:
-        return
-    self.tile_ranges[grid.game] = record
-    if persist:
-        self._schedule_settings_save()
-
-
-def resolved_range(self) -> tuple:
-    return selection.resolve_range(self.document, self.world_rect(), self.range_tile_grid(),
-                                   self.tile_range_selection(), self.range_n, self.range_anchor)
 
 
 def visible_layers(visibility):
@@ -245,20 +199,10 @@ def build_transit_job(self, opts=None) -> dict:
     return job
 
 
-def use_saved_range(self, job):
-    job["region"], _, job["region_policy"] = self._resolve_range()
-
-
-def _set_region(backend, job, region, full_city_default):
-    if region is not None:
-        job.update(region=region.bounds, region_source=region.source, region_policy=None, auto_size=False)
-    elif full_city_default:
-        job.update(region=document_city_bounds(backend.document), region_source="city", region_policy=None)
-    else:
-        backend._use_saved_range(job)
-    if job["region"] is not None:
-        spans = oriented_spans(job["region"], job["ui"]["rotation"])
-        job["output_size"] = dimensions_from_spans(spans, job["size"])
+def export_bounds(document, region):
+    if region is None:
+        return document_city_bounds(document)
+    return tuple(getattr(region, "bounds", region))
 
 
 def _attach_satellite(backend, job):
@@ -292,14 +236,13 @@ def capture_png_export_job(self, context, region=None, *, output_profile=None, *
     profile = (self.get_output_profile(target) if output_profile is None
                else validate_output_profile(output_profile, target))
     if region is not None:
-        from ..ui_contracts import RenderRegion
-        region = RenderRegion(normalize_bounds(region, self.world_rect()), getattr(region, "source", "map"))
+        region = normalize_bounds(region, self.world_rect())
     return self.build_png_export_job(target, region, profile, **options)
 
 
 def build_png_export_job(self, profile_target, region, profile, *, transit_options=None,
                          poi_profile=None, poi_visibility_snapshot=None, poi_profile_target=None,
-                         full_city_default=False, include_satellite=True) -> dict:
+                         include_satellite=True) -> dict:
     transit = profile_target == "transit_png"
     size = profile["size"]
     job = (self._build_transit_job(transit_options) if transit
@@ -308,7 +251,9 @@ def build_png_export_job(self, profile_target, region, profile, *, transit_optio
                aa=(2 if profile["aa"] else 1) if transit else profile["aa"])
     ui = job["ui"]
     ui.update(rotation=profile["rotation"], elementScale=profile["elementScale"])
-    _set_region(self, job, region, full_city_default)
+    job["region"] = export_bounds(self.document, region)
+    spans = oriented_spans(job["region"], ui["rotation"])
+    job["output_size"] = dimensions_from_spans(spans, size)
 
     target = profile_target if poi_profile_target is None else poi_profile_target
     job["poi_profile"] = self._attach_poi_render_config(

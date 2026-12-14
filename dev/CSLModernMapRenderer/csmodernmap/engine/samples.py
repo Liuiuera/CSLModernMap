@@ -11,7 +11,6 @@ from uuid import uuid4
 from PIL import Image
 
 from .. import theme_thumbnail
-from ..fonts import font_resolution_scope, _candidate_paths, font_covers, resolve_text_font
 from ..i18n import tr
 
 
@@ -227,7 +226,6 @@ class Samples:
         self._prune(identity, keep=path)
         return path
 
-    @font_resolution_scope()
     def text_sample(self, params):
         from ..layers.label_layer import LabelLayer, _resolve_size
         from ..pixel_sizes import resolve
@@ -258,7 +256,7 @@ class Samples:
         painter = LabelLayer()
         family = cfg.get("font")
         bold = kind == "district" and bool(cfg.get("bold", False))
-        font = painter._get_font(size, family, text=text, bold=bold)
+        font = painter._get_font(size, family, bold=bold)
         x0, y0, x1, y1 = font.getbbox(text, stroke_width=round(stroke))
         padding = 24 + 2 * math.ceil(blur * 3)
         width, height = x1 - x0 + padding, y1 - y0 + padding
@@ -271,9 +269,4 @@ class Samples:
                                  cfg.get("stroke", "#FFFFFF"), font_family=family, bold=bold,
                                  stroke_blur=blur)
             image.save(path)
-        resolved = resolve_text_font(family, text=text, bold=bold)
-        requested = _candidate_paths(family, bold=bold) if family else []
-        substituted = bool(family) and (resolved not in requested or not font_covers(resolved, text))
-        return {"url": path.as_uri(), "fontSubstituted": substituted,
-                "requestedFont": family, "resolvedFont": resolved.stem if resolved else "",
-                "size": size, "strokeWidth": stroke, "strokeBlur": blur}
+        return {"url": path.as_uri(), "size": size, "strokeWidth": stroke, "strokeBlur": blur}

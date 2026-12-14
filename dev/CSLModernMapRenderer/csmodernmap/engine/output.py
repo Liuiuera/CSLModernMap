@@ -47,8 +47,7 @@ class Output:
 
     def settings(self):
         backend = self.backend
-        return {"size": backend.size, "rotation": backend.rotation, "aa": backend.aa,
-                "rangeN": backend.range_n, "rangeAnchor": backend.range_anchor}
+        return {"size": backend.size, "rotation": backend.rotation, "aa": backend.aa}
 
     def reset_fields(self, params):
         self.require_epoch(params)
@@ -92,10 +91,6 @@ class Output:
             if "documentEpoch" in params:
                 self.require_epoch(params)
             backend.set_rotation((backend.rotation + value) % 360)
-        elif key == "rangeN":
-            backend.set_range_n(value)
-        elif key == "rangeAnchor":
-            backend.set_range_anchor(value)
         else:
             raise ValueError(f"unknown output option: {key}")
         return self.settings()
@@ -199,7 +194,7 @@ class Output:
         job = backend.build_png_export_job(
             target, region, output,
             poi_profile=frozen_profile, poi_visibility_snapshot=visibility, poi_profile_target=poi_target,
-            full_city_default=region is None, include_satellite=stage == 100 and output_format != "HTML")
+            include_satellite=stage == 100 and output_format != "HTML")
         job.update(output_profile=output, poi_visibility_snapshot=visibility,
                    profile_target=target, poi_profile_target=poi_target)
         if output_format == "HTML":

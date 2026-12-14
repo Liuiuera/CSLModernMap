@@ -6,7 +6,6 @@ import os
 from pathlib import Path
 import sys
 
-from .selection import RANGE_ANCHORS, RANGE_N_MAX, RANGE_N_MIN, range_from_legacy
 from .. import settings_store, theme_library, view_settings
 from .._paths import poi_mapping_override_path
 from ..i18n import AVAILABLE_LANGS
@@ -42,7 +41,8 @@ _NUMBERS = {
 }
 _RETIRED = {
     "layer_poi", "district_specialization_var", "detail_var", "water_smooth_var",
-    "built_smooth_var", "range_var", "font_tier_var", "contrast_level_var",
+    "built_smooth_var", "font_tier_var", "contrast_level_var",
+    "range_var", "range_n", "range_anchor", "tile_ranges",
     "guir_style_overrides", "theme_library_version", "theme_update_notice",
     "terrain_mode_var", "terrain_intensity_var", "terrain_azimuth_var",
 }
@@ -179,8 +179,7 @@ def encode(previous, fields, transit_types):
         values[name + "_var"] = bool(fields[name])
     values.update(
         style_var=fields["theme_stem"], size_var=str(fields["size"]),
-        range_n=int(fields["range_n"]), range_anchor=str(fields["range_anchor"]),
-        tile_ranges=copy.deepcopy(fields["tile_ranges"]), rotation_var=f"{fields['rotation']}°",
+        rotation_var=f"{fields['rotation']}°",
         performance_diagnostics_var=bool(fields["performance_diagnostics_enabled"]),
         guir_poi_density=fields["poi_density"], poi_hidden_categories=sorted(fields["poi_hidden_categories"]),
         poi_merge_overrides_var={
@@ -198,17 +197,7 @@ def encode(previous, fields, transit_types):
 
 
 def _load_output(backend):
-    get = backend._setting
-    backend.set_size(get("size_var", "4K · 4096"), persist=False)
-    # 新字段可以单独覆盖旧版范围预设中的大小或锚点。
-    n, anchor = range_from_legacy(get("range_var", "full"))
-    saved_n = get("range_n", 0)
-    if type(saved_n) is int and saved_n > 0:
-        n = max(RANGE_N_MIN, min(RANGE_N_MAX, saved_n))
-    saved_anchor = get("range_anchor", "")
-    backend.range_n = n
-    backend.range_anchor = saved_anchor if saved_anchor in RANGE_ANCHORS else anchor
-    backend.tile_ranges = copy.deepcopy(get("tile_ranges", {}))
+    backend.set_size(backend._setting("size_var", "4K · 4096"), persist=False)
     values = normalize_output_profiles(backend._settings["values"])
     backend._settings["values"] = values
     output = values[OUTPUT_PROFILE_SETTING_KEY]["normal_png"]
@@ -262,7 +251,7 @@ def _read_preferences(backend):
 def load_persisted_state(backend) -> None:
     _read_preferences(backend)
     backend._load_poi_settings()
-    if backend._profiles.recovered:
+    if backend._profiles.recovered or not _RETIRED.isdisjoint(backend._settings["values"]):
         backend._pending_save.dirty = True
     backend._recent_files = recents(backend._settings["values"])
     theme = backend._setting("style_var", "modern").split("·", 1)[0].strip()

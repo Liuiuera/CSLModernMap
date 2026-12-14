@@ -131,7 +131,7 @@ def test_theme_entry_restores_only_untouched_settings(satellite_engine, manual_t
         server.dispatch('setLabelChild', {'key': 'transit_icon', 'enabled': enabled})
     visibility = backend.poi_visibility_snapshot()
     visibility['names']['ordinary'] = not visibility['names']['ordinary']
-    server.dispatch('setPoiVisibility', {'snapshot': visibility, 'documentEpoch': 0})
+    server.dispatch('setLabelChild', {'key': 'ordinary_icon_text', 'enabled': visibility['names']['ordinary']})
     if manual_theme:
         for theme in ('modern', 'satellite'):
             server.dispatch('setTheme', {'theme': theme})

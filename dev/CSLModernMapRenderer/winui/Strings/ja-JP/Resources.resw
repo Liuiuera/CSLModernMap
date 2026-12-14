@@ -102,11 +102,6 @@
     <value>エクスポート中…</value>
     <comment>ExportWindow.cs:942</comment>
   </data>
-  <data name="ExportWindow_HandleEventAsync_64A2BC1A37" xml:space="preserve">
-    <value>
-このフォルダーの .rmp.json ファイルを Rail Map Painter の「開く」メニューからインポートしてください。</value>
-    <comment>ExportWindow.cs:974</comment>
-  </data>
   <data name="ExportWindow_HandleEventAsync_76AA0EDA7A" xml:space="preserve">
     <value>エクスポート完了：</value>
     <comment>ExportWindow.cs:1006</comment>
@@ -180,10 +175,6 @@
   <data name="ExportWindow_Preview_FormatDescription_C04E46FB03" xml:space="preserve">
     <value>路線プロジェクト · Rail Map Generator で編集</value>
     <comment>ExportWindow.Preview.cs:92</comment>
-  </data>
-  <data name="ExportWindow_Preview_FormatDescription_D1B9C29526" xml:space="preserve">
-    <value>ネットワークプロジェクト · Rail Map Painter で編集</value>
-    <comment>ExportWindow.Preview.cs:93</comment>
   </data>
   <data name="ExportWindow_Preview_FormatDescription_F3E27B053E" xml:space="preserve">
     <value>GeoPackage (.gpkg) + GeoTIFF (.tif) + QGIS (.qml)</value>
@@ -320,10 +311,6 @@
   <data name="ExportWindow_UpdateContextCopy_694B1FB788" xml:space="preserve">
     <value>GeoPackage / GeoTIFF + QML</value>
     <comment>ExportWindow.cs:347</comment>
-  </data>
-  <data name="ExportWindow_UpdateContextCopy_7BE47589C1" xml:space="preserve">
-    <value>.rmp.json をエクスポートし、Rail Map Painter にインポートして路線を編集します。</value>
-    <comment>ExportWindow.cs:356</comment>
   </data>
   <data name="ExportWindow_UpdateContextCopy_82BA1293BA" xml:space="preserve">
     <value>カスタムのランダム範囲を使ってエクスポートします。</value>
@@ -624,10 +611,6 @@
   <data name="MainWindow_File_BuildFileMenu_498E1D59B4" xml:space="preserve">
     <value>終了</value>
     <comment>MainWindow.File.cs:49</comment>
-  </data>
-  <data name="MainWindow_File_BuildFileMenu_4C7291B847" xml:space="preserve">
-    <value>RMP プロジェクトをエクスポート…</value>
-    <comment>MainWindow.File.cs:36</comment>
   </data>
   <data name="MainWindow_File_BuildFileMenu_52D25A9E30" xml:space="preserve">
     <value>概要</value>
@@ -1253,10 +1236,6 @@
     <value>探索</value>
     <comment>MainWindow.Overview.cs:118</comment>
   </data>
-  <data name="MainWindow_Overview_ShowInspectorHome_EC0E84A16C" xml:space="preserve">
-    <value>RMP で編集を続ける</value>
-    <comment>MainWindow.Overview.cs:132</comment>
-  </data>
   <data name="MainWindow_Overview_ShowInspectorHome_F2926EB3BB" xml:space="preserve">
     <value>レイヤー</value>
     <comment>MainWindow.Overview.cs:121</comment>
@@ -1681,10 +1660,6 @@
     <value>縮尺</value>
     <comment>MainWindow.TransitRibbon.cs:92</comment>
   </data>
-  <data name="MainWindow_TransitRibbon_BuildTransitRibbonAsync_8FB38E6289" xml:space="preserve">
-    <value>路線の色</value>
-    <comment>MainWindow.TransitRibbon.cs:59</comment>
-  </data>
   <data name="MainWindow_TransitRibbon_BuildTransitRibbonAsync_B81B14943D" xml:space="preserve">
     <value>路線を表示</value>
     <comment>MainWindow.TransitRibbon.cs:99</comment>
@@ -1700,10 +1675,6 @@
   <data name="MainWindow_TransitRibbon_BuildTransitRibbonAsync_C68E32A939" xml:space="preserve">
     <value>公共交通マップをエクスポート</value>
     <comment>MainWindow.TransitRibbon.cs:62</comment>
-  </data>
-  <data name="MainWindow_TransitRibbon_BuildTransitRibbonAsync_C8FFBDF157" xml:space="preserve">
-    <value>スタイル</value>
-    <comment>MainWindow.TransitRibbon.cs:56; MainWindow.TransitRibbon.cs:59</comment>
   </data>
   <data name="MainWindow_TransitRibbon_BuildTransitRibbonAsync_CB8F15F475" xml:space="preserve">
     <value>水域を表示</value>
@@ -1967,7 +1938,7 @@
     <comment>MainWindow.Workflows.cs:181</comment>
   </data>
   <data name="MainWindow_Workflows_ShowHelpAsync_08D4511AE5" xml:space="preserve">
-    <value>Rail Map Painter で路線を編集するには、「RMP で編集」を選び、.rmp.json をエクスポートして RMP にインポートします。</value>
+    <value>「地下鉄路線図」では、内蔵の Rail Map Painter でプロジェクトを生成したり、既存のプロジェクトを開いたりできます。編集後はプロジェクトを保存するか、PNG または SVG で出力できます。都市の路線から RMG ファイルを生成するには「作成とツール」を開きます。</value>
     <comment>MainWindow.Workflows.cs:184</comment>
   </data>
   <data name="MainWindow_Workflows_ShowHelpAsync_22944584D4" xml:space="preserve">
@@ -1975,15 +1946,16 @@
     <comment>MainWindow.Workflows.cs:182</comment>
   </data>
   <data name="MainWindow_Workflows_ShowHelpAsync_4B61589458" xml:space="preserve">
-    <value>Ctrl+O  都市を開く
-Ctrl+S  PNG を保存
-Ctrl+Shift+S  地図をエクスポート
-Ctrl+P  ライブプレビューを更新
-Esc  現在のタスクをキャンセル</value>
+    <value>Ctrl+O  都市を開く（地下鉄モードではプロジェクトを開く）
+Ctrl+S  PNG を出力（地下鉄モードではプロジェクトを保存）
+Ctrl+Shift+S  出力設定を開く（地下鉄モードでは名前を付けて保存）
+Ctrl+Shift+E  地図または地下鉄路線図を出力
+Ctrl+P  地図のプレビューを更新
+Esc  範囲選択をキャンセル</value>
     <comment>MainWindow.Workflows.cs:185</comment>
   </data>
   <data name="MainWindow_Workflows_ShowHelpAsync_A15A32B360" xml:space="preserve">
-    <value>範囲を選択して「選択範囲をエクスポート」を選びます。共通のエクスポート画面で形式、サイズ、PNG のアイコン設定を指定できます。バスと地下鉄路線図は PNG のみ出力できます。</value>
+    <value>範囲を指定して「選択範囲をエクスポート」を選ぶと、形式、サイズ、PNG のアイコンを設定できます。公共交通マップは PNG または HTML で出力できます。</value>
     <comment>MainWindow.Workflows.cs:183</comment>
   </data>
   <data name="MainWindow_Workflows_ShowHelpAsync_B6BEA3CC3D" xml:space="preserve">
@@ -2349,14 +2321,6 @@ Esc  現在のタスクをキャンセル</value>
   <data name="MainWindow_xaml_BuildRibbon_D84EBADC9F" xml:space="preserve">
     <value>用途地域グリッド</value>
     <comment>MainWindow.xaml.cs:166</comment>
-  </data>
-  <data name="MainWindow_xaml_BuildRibbon_EC0E84A16C" xml:space="preserve">
-    <value>RMP で編集を続ける</value>
-    <comment>MainWindow.xaml.cs:247</comment>
-  </data>
-  <data name="MainWindow_xaml_BuildRibbon_EC80D25F37" xml:space="preserve">
-    <value>RMP プロジェクト</value>
-    <comment>MainWindow.xaml.cs:220</comment>
   </data>
   <data name="MainWindow_xaml_BuildRibbon_ED84A1665F" xml:space="preserve">
     <value>都市</value>
@@ -3682,10 +3646,6 @@ Esc  現在のタスクをキャンセル</value>
   <data name="ThemeEditorDialog_Preview_UpdateTextSampleAsync_A3C0F4544E" xml:space="preserve">
     <value>文字サンプルを読み込めませんでした：</value>
     <comment>ThemeEditorDialog.Preview.cs:72</comment>
-  </data>
-  <data name="ThemeEditorDialog_Preview_UpdateTextSampleAsync_DC0A20DDA8" xml:space="preserve">
-    <value>指定したフォントは使用できません。代わりに次を使用します：</value>
-    <comment>ThemeEditorDialog.Preview.cs:76</comment>
   </data>
   <data name="ThemeEditorDialog_ReloadAsync_328AF35A09" xml:space="preserve">
     <value>再読み込みに失敗しました：</value>

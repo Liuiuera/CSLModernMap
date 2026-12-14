@@ -71,7 +71,7 @@ def build_transit_artwork(job, document, *, document_epoch, revision,
                        min(x + 520, size[0]), min(y + 520, size[1]))
                 capture.image(f"base:{x}:{y}", base.crop(box), box)
         base.close()
-        return capture.objects, capture.resources, capture.diagnostics
+        return capture.objects, capture.resources
 
     def transport_objects():
         capture = ArtworkCapture()
@@ -91,7 +91,7 @@ def build_transit_artwork(job, document, *, document_epoch, revision,
         for owner, args in capture.station_names:
             owner._draw_icon_name(*args)
         image.close()
-        return capture.objects, capture.resources, capture.diagnostics
+        return capture.objects, capture.resources
 
     def component(name, key, draw):
         if not draft:
@@ -133,16 +133,14 @@ def build_transit_artwork(job, document, *, document_epoch, revision,
                        'palette': palette(overlay.style.get('canvas.background', 'white'))}
     if draft:
         report(0, 'prepare transit base', 'layout')
-    (base_objects, base_resources, _), base_reused = component('base', base_key, base_tiles)
+    (base_objects, base_resources), base_reused = component('base', base_key, base_tiles)
     base_finished = time.perf_counter()
-    (objects, resources, metrics), overlay_reused = component('symbols', overlay_key, transport_objects)
+    (objects, resources), overlay_reused = component('symbols', overlay_key, transport_objects)
     if draft:
         report(1, 'transit objects ready', 'transport')
     capture = ArtworkCapture()
     capture.objects = [*base_objects, *objects]
     capture.resources = {**base_resources, **resources}
-    capture.diagnostics = {**metrics, 'sizing': sizing_record, 'reusedBase': base_reused,
-                           'reusedLayout': overlay_reused}
     layout_finished = time.perf_counter()
     if "watermark" in request["layers"]:
         watermark = Image.new("RGBA", size)
@@ -159,7 +157,7 @@ def build_transit_artwork(job, document, *, document_epoch, revision,
     snapshot = ArtworkSnapshot.create(artwork_job, document_epoch=document_epoch, revision=revision,
         objects=capture.objects, resources=capture.resources.values(), style_id=style_id)
     if diagnostics is not None:
-        diagnostics.update(capture.diagnostics)
+        diagnostics.update(sizing=sizing_record, reusedBase=base_reused, reusedLayout=overlay_reused)
         diagnostics['timings'] = {'prepare': prepared-started, 'base': base_finished-prepared,
             'layout': layout_finished-base_finished, 'freeze': time.perf_counter()-layout_finished,
             'total': time.perf_counter()-started}

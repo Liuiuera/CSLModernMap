@@ -118,6 +118,34 @@ class EngineTests(unittest.TestCase):
                 self.assertEqual(len(document.nodes), 2)
                 self.assertEqual(document.networks[0].display_name, "测试路")
 
+    def test_legacy_lane_width_and_node_modes_reach_road_scene(self):
+        from csmodernmap.cmm.session import DocumentSession
+
+        # No segment width or geometry. The loader must use the lanes and endpoints.
+        xml = """<CSLExportXML version="4.1">
+          <City>Legacy roads</City>
+          <Nodes>
+            <Node id="1" og="true"><Pos x="-100" y="0" z="0"/></Node>
+            <Node id="2" {mode}><Pos x="100" y="0" z="0"/></Node>
+          </Nodes>
+          <SegmentTypes><ST name="Road" highway="true"><Lanes>
+            <Lane type="Vehicle" vType="Car" dir="Forward" pos="-2" width="4"/>
+            <Lane type="Vehicle" vType="Car" dir="Forward" pos="2" width="4"/>
+          </Lanes></ST></SegmentTypes>
+          <Segments><Seg id="10" sn="1" en="2" icls="Road"/></Segments>
+        </CSLExportXML>"""
+        for mode, expected in [('og="true"', 'ground'), ('og="false"', 'elevated'), ('ug="true"', 'tunnel')]:
+            with self.subTest(mode=expected):
+                path = self.work / "roads.mmap.gz"
+                path.write_bytes(gzip.compress(xml.format(mode=mode).encode()))
+                session = DocumentSession(load_document(path))
+                road, = session.road_scene().roads
+                self.assertEqual((road.id, road.start_node_id, road.end_node_id), (10, 1, 2))
+                self.assertEqual((road.level.value, road.mode), ("highway", expected))
+                self.assertEqual((road.width, road.length), (8.0, 200.0))
+                lanes = road.segment.lane_summary
+                self.assertEqual((lanes.car_lane_count, lanes.direction), (2, 1))
+
     def test_missing_road_level_reports_error(self):
         raw = json.loads(self.source.read_text(encoding="utf-8"))
         del raw["networks"][0]["level"]

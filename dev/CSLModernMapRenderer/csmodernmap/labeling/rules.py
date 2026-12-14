@@ -1,6 +1,4 @@
-"""定义数据驱动的标注可见性规则。
-
-可见性规则集中在此处；每条规则保留旧版条件来源，便于诊断对应关系。"""
+"""定义数据驱动的标注可见性规则。"""
 from __future__ import annotations
 
 import copy
@@ -25,9 +23,6 @@ class RuleDecision:
     """记录一种模式、类别及细节等级组合的规则结果。"""
 
     value: str
-    reason: str = "rule"
-    matched: bool = True
-    legacy_source: str = ""
     style_gate: str = ""
 
     @property
@@ -123,8 +118,6 @@ class RuleTable:
                     hi = int(level.get("detail_max", 3))
                     if not 0 <= lo <= hi <= 3:
                         errors.append(f"rules[{row_index}].items[{item_index}].levels[{level_index}]: invalid detail range")
-                    if not level.get("legacy_source", item.get("legacy_source", "")):
-                        errors.append(f"rules[{row_index}].items[{item_index}]: missing legacy_source")
         return tuple(errors)
 
     def row(self, view: str, policy_source: str = "auto") -> Mapping[str, Any] | None:
@@ -168,11 +161,11 @@ class RuleTable:
                  job: Any = None) -> RuleDecision:
         label_type = label.type if isinstance(label, Label) else str(label)
         if isinstance(label, Label) and label.visibility == "OFF":
-            return RuleDecision("OFF", "label_visibility", legacy_source="Label.visibility=OFF")
+            return RuleDecision("OFF")
         explicit_on = isinstance(label, Label) and label.visibility == "ON"
         item = self._item(view, policy_source, label_type, detail_level)
         if item is None:
-            return RuleDecision("OFF", "missing_rule", matched=False)
+            return RuleDecision("OFF")
         table_value = _norm(item.get("value", "AUTO"))
         # 显式可见性不能放宽规则表中的关闭决定。
         value = ("OFF" if table_value == "OFF" else "ON") if explicit_on else table_value
@@ -181,18 +174,9 @@ class RuleTable:
             requested = _norm(override.get("value", "AUTO"))
             order = {"ON": 2, "AUTO": 1, "OFF": 0}
             if order[requested] > order[value]:
-                return RuleDecision("OFF", "invalid_override", matched=False,
-                                    legacy_source=str(item.get("legacy_source", "")))
+                return RuleDecision("OFF")
             value = requested
-            reason = "override" if requested != _norm(item.get("value", "AUTO")) else "rule"
-        else:
-            reason = "rule"
-        return RuleDecision(
-            value,
-            reason,
-            legacy_source=str(item.get("legacy_source", "")),
-            style_gate=str(item.get("style_gate", "")),
-        )
+        return RuleDecision(value, style_gate=str(item.get("style_gate", "")))
 
 
 def rules_path() -> Path:

@@ -29,7 +29,7 @@ export class Preview3D implements IControl {
   private frame = 0;
   onToggle: (enabled: boolean) => void = () => {};
 
-  constructor(private readonly outputBearing: () => number, private readonly interacted: () => void) {}
+  constructor(private readonly outputBearing: () => number) {}
   get enabled(): boolean { return this.enabledValue; }
   get dragging(): boolean { return this.drag !== null; }
   snapshot(): Preview3DState {
@@ -43,7 +43,7 @@ export class Preview3D implements IControl {
       const enabled = !this.enabled;
       // 先退出导航跟随，避免停止入场动画时取消新的镜头过渡。
       this.onToggle(enabled);
-      this.setEnabled(enabled, true, CAMERA_TRANSITION_MS); this.interacted();
+      this.setEnabled(enabled, true, CAMERA_TRANSITION_MS);
     };
     this.notice.className = 'preview-3d-notice'; this.notice.setAttribute('role', 'status');
     this.closeNotice.type = 'button'; this.closeNotice.className = 'preview-3d-notice-close';
@@ -57,7 +57,7 @@ export class Preview3D implements IControl {
       event.preventDefault(); map.stop();
       this.drag = {id: event.pointerId, x: event.clientX, y: event.clientY,
         pitch: map.getPitch(), bearing: map.getBearing()};
-      canvas.setPointerCapture(event.pointerId); canvas.style.cursor = 'grabbing'; this.interacted();
+      canvas.setPointerCapture(event.pointerId); canvas.style.cursor = 'grabbing';
     }, options);
     canvas.addEventListener('pointermove', event => {
       if (!this.drag || this.drag.id !== event.pointerId) return;

@@ -1,7 +1,6 @@
 """由城市作业生成共享作品；观察状态不参与样式或布局。"""
 from __future__ import annotations
 
-import copy
 import base64
 import io
 import hashlib
@@ -22,7 +21,6 @@ from .layers.poi_icon_layer import POIIconLayer
 from .layers.transport_layer import TransportLayer
 from .layers.watermark_layer import WatermarkLayer
 from .renderer import _build_transform
-from .fonts import font_resolution_scope
 
 
 def _overlay_groups(style, layers, ui):
@@ -95,7 +93,6 @@ class CityRenderPlan:
             asset.close()
 
 
-@font_resolution_scope()
 def build_city_artwork(job, document, *, document_epoch, revision,
                        session=None, layout=None, progress=None, sizing=None, diagnostics=None, draft=False):
     """进度为阶段内百分比；支持阶段的回调沿用 supports_stage_progress 约定。"""
@@ -134,6 +131,20 @@ def build_city_artwork(job, document, *, document_epoch, revision,
         'ui': identity_ui, 'layers': request['layers'], 'style': request['style'],
         'watermark': request.get('watermark_text')},
         ensure_ascii=False, sort_keys=True, allow_nan=False).encode()).hexdigest()
+
+    def record_metrics(snapshot, objects, resources, *, reused):
+        if diagnostics is None:
+            return
+        finished = time.perf_counter()
+        diagnostics.update(sizing=sizing_record, reusedLayout=reused)
+        diagnostics['timings'] = {'prepare': prepared-started, 'base': base_finished-prepared,
+            'layout': layout_finished-base_finished, 'freeze': finished-layout_finished,
+            'total': finished-started}
+        diagnostics['payload'] = {'objects': len(objects), 'resources': len(resources),
+                                  'bytes': len(snapshot._encoded)}
+        diagnostics['baseReuse'] = {'enabled': draft, 'renders': 0 if draft else 1,
+            'transferredResources': 0 if draft else sum(item['id'].startswith('base:') for item in objects)}
+
     cache_key = None
     reused_groups = set()
     spans = {}
@@ -154,14 +165,14 @@ def build_city_artwork(job, document, *, document_epoch, revision,
         cache_key = {'epoch': document_epoch, 'request': key_request, 'groups': groups,
                      'order': list(layer_slots.values())}
         if cached is not None:
-            old_key, previous, previous_diagnostics, old_spans = cached
+            old_key, previous, old_spans = cached
             if old_key['epoch'] == document_epoch and old_key['request'] == key_request:
                 reused_groups = {key for key in groups if groups[key] == old_key['groups'].get(key)}
             if reused_groups or old_key == cache_key:
                 payload = previous.to_dict()
                 plan_data = json.loads(previous._render_plan.encoded)
         if cached is not None and old_key == cache_key:
-            prepared = time.perf_counter()
+            prepared = base_finished = layout_finished = time.perf_counter()
             report(0, 'reuse artwork', 'layout')
             payload.update(documentEpoch=document_epoch, revision=revision,
                            job=artwork_job.to_dict(), styleId=style_id, background=color(background))
@@ -179,13 +190,7 @@ def build_city_artwork(job, document, *, document_epoch, revision,
             # 对象和资源已通过快照边界校验，本路径只替换受控修订和底图元数据。
             snapshot = ArtworkSnapshot(json.dumps(payload, ensure_ascii=False, sort_keys=True,
                 separators=(',', ':'), allow_nan=False).encode(), (document_epoch, revision), plan)
-            if diagnostics is not None:
-                diagnostics.update(copy.deepcopy(previous_diagnostics))
-                diagnostics.update(reusedLayout=True, reusedGroups=sorted(groups), overlaySeconds={}, deferredSeconds=0)
-                diagnostics['sizing'] = sizing_record
-                diagnostics['payload']['bytes'] = len(snapshot._encoded)
-                diagnostics['timings'] = {'prepare': prepared-started, 'base': 0,
-                    'layout': 0, 'freeze': time.perf_counter()-prepared, 'total': time.perf_counter()-started}
+            record_metrics(snapshot, payload['objects'], payload['resources'], reused=True)
             report(100, 'reuse artwork', 'layout')
             return snapshot
     def stage_for(layer):
@@ -208,7 +213,6 @@ def build_city_artwork(job, document, *, document_epoch, revision,
     renderer._layers = [layer for layer in layers if layer not in overlays]
     prepared = time.perf_counter()
     capture = ArtworkCapture(draft=draft)
-    capture.diagnostics['sizing'] = sizing_record
     if not draft:
         base = renderer.render(document, region=bounds, session=session,
             progress=lambda fraction, message: report(fraction * 100, message, 'base'))
@@ -232,7 +236,6 @@ def build_city_artwork(job, document, *, document_epoch, revision,
     overlays = [layer for layer in overlays if not late(layer)] + [layer for layer in overlays if late(layer)]
     try:
         for layer in overlays:
-            layer_started = time.perf_counter()
             stage = stage_for(layer)
             report(100 * completed[stage] / totals[stage], layer.name, stage)
             context.progress = lambda _fraction, message: report(
@@ -255,9 +258,7 @@ def build_city_artwork(job, document, *, document_epoch, revision,
                 layer.render(context, document)
             if draft:
                 spans[layer_slots[layer]] = (start, len(capture.objects))
-            capture.diagnostics.setdefault('overlaySeconds', {})[layer.name] = time.perf_counter()-layer_started
             complete(stage, layer.name)
-        deferred_started = time.perf_counter()
         deferred_total = len(capture.labels) + len(capture.station_names)
         deferred_done = 0
         def deferred_progress():
@@ -277,7 +278,6 @@ def build_city_artwork(job, document, *, document_epoch, revision,
             deferred_done += 1
             deferred_progress()
         spans['deferred'] = (start, len(capture.objects))
-        capture.diagnostics['deferredSeconds'] = time.perf_counter()-deferred_started
         complete('layout', 'deferred labels')
     finally:
         image.close()
@@ -301,25 +301,9 @@ def build_city_artwork(job, document, *, document_epoch, revision,
             'paths': capture.path_recipes},
             ensure_ascii=False, allow_nan=False).encode(), session)
         snapshot = replace(snapshot, _render_plan=plan)
-    measured = copy.deepcopy(capture.diagnostics)
-    for group, fields in (('symbols', ('names', 'badges', 'symbols', 'facilitySelection')),
-                          ('labels', ('baseLabels', 'labelBoxes'))):
-        if group in reused_groups:
-            measured.update({field: previous_diagnostics[field] for field in fields if field in previous_diagnostics})
-    measured['reusedGroups'] = sorted(reused_groups)
-    measured['reusedLayout'] = False
-    measured['timings'] = {'prepare': prepared-started, 'base': base_finished-prepared,
-            'layout': layout_finished-base_finished, 'freeze': time.perf_counter()-layout_finished,
-            'total': time.perf_counter()-started}
-    measured['payload'] = {'objects': len(capture.objects), 'resources': len(capture.resources),
-                                  'bytes': len(snapshot._encoded)}
-    measured['baseReuse'] = {'enabled': draft, 'renders': 0 if draft else 1,
-                                    'transferredResources': 0 if draft else sum(
-                                        item['id'].startswith('base:') for item in capture.objects)}
     if cache_key is not None:
-        session.service_cache.put('city.artwork.draft', 'latest', (cache_key, snapshot, measured, spans))
-    if diagnostics is not None:
-        diagnostics.update(copy.deepcopy(measured))
+        session.service_cache.put('city.artwork.draft', 'latest', (cache_key, snapshot, spans))
+    record_metrics(snapshot, capture.objects, capture.resources, reused=False)
     complete('layout', 'freeze artwork')
     return snapshot
 

@@ -238,11 +238,6 @@ let layerGroups: [(String, [(String, String)])] = [
         b.bezelStyle = .regularSquare; b.isBordered = false; b.alignment = .left
         return b
     }
-    func popup(_ values: [String]) -> NSPopUpButton {
-        let v = NSPopUpButton(frame: .zero, pullsDown: false)
-        v.addItems(withTitles: values); v.font = .systemFont(ofSize: 12)
-        return v
-    }
     func menuButton(_ title: String, entries: [(String, Selector?)]) -> NSPopUpButton {
         let b = NSPopUpButton(frame: .zero, pullsDown: true)
         b.font = .systemFont(ofSize: 12); b.bezelStyle = .recessed; b.addItem(withTitle: title)

@@ -149,7 +149,7 @@ def _read_metadata(root) -> tuple[str, str, float]:
 
 
 def _read_segment_types(root) -> dict[str, _SegmentTypeInfo]:
-    """解析 SegmentTypes/ST，逻辑与 parser.parse_segment_types 完全一致。"""
+    """从 SegmentTypes/ST 提取道路分类、车道方向和车道包络宽度。"""
     result: dict[str, _SegmentTypeInfo] = {}
     sts_elem = root.find("SegmentTypes")
     if sts_elem is None:

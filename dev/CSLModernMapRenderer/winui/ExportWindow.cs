@@ -19,7 +19,6 @@ internal sealed partial class ExportWindow : UserControl
     private readonly string _context;
     private readonly string _cityName;
     private readonly int? _growthStage;
-    private readonly bool _quickPng;
     private string _outputDirectory;
     private readonly JsonElement? _initialRegion;
     private JsonElement? _region;
@@ -44,7 +43,7 @@ internal sealed partial class ExportWindow : UserControl
 
     public ExportWindow(EngineClient engine, JsonElement profile, object? region, string? format,
         Window? owner = null,
-        Func<string, string, RmpExportOptions, Task>? exportRmp = null, Func<Task>? rotationChanged = null, bool quickPng = false,
+        Func<string, string, RmpExportOptions, Task>? exportRmp = null, Func<Task>? rotationChanged = null,
         JsonElement? draftState = null, Func<int, JsonObject, Task<JsonElement>>? setDraftPolicy = null, int? growthStage = null,
         GrowthPlayback? growthPlayback = null)
     {
@@ -61,7 +60,6 @@ internal sealed partial class ExportWindow : UserControl
         _window.SetBody(this);
         _engine = engine;
         _exportRmp = exportRmp;
-        _quickPng = quickPng;
         _draftState = draftState;
         _setDraftPolicy = setDraftPolicy;
         _rotationChanged = rotationChanged;
@@ -83,7 +81,7 @@ internal sealed partial class ExportWindow : UserControl
             var draft = draftState?.GetProperty("config");
             var options = draft ?? profile.GetProperty("output");
             _size.Minimum = draft.HasValue ? 1 : 512;
-            _size.Value = _savedSize = quickPng ? 2048 : options.GetProperty(draft.HasValue ? "longEdge" : "size").GetDouble();
+            _size.Value = _savedSize = options.GetProperty(draft.HasValue ? "longEdge" : "size").GetDouble();
             ConfigureSizes(growthPlayback ?? GrowthPlayback.Default);
             if (draft.HasValue)
             {
@@ -302,7 +300,7 @@ internal sealed partial class ExportWindow : UserControl
 
     private async Task CommitOutputOptionAsync(string key, object value)
     {
-        if ((_quickPng && key == "size") || OutputProfileTarget is not { } target || !ShowsOutputField(key)) return;
+        if (OutputProfileTarget is not { } target || !ShowsOutputField(key)) return;
         var elementScale = key == "size" && _elementScale is { IsValid: true } ? (double?)_elementScale.ElementScale : null;
         var previous = _outputSaveTail;
         async Task SaveAsync()
@@ -446,7 +444,7 @@ internal sealed partial class ExportWindow : UserControl
         return new
         {
             requestId = _requestId, documentEpoch = _documentEpoch, context = _context, format = SelectedFormat,
-            target, auto_open = false, quickPng = _quickPng && SelectedFormat == "PNG",
+            target, auto_open = false,
             profileTarget = OutputProfileTarget, output, region = ShowsRange ? _region : null,
             growthStage = _growthStage, growthPlayback = playback is { } gif
                 ? new { start = gif.Start, end = gif.End, durationMs = gif.DurationMs } : null,

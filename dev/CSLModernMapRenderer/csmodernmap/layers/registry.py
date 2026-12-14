@@ -71,7 +71,7 @@ def _directory() -> tuple[LayerRegistration, ...]:
             title=title,
             content=content,
             z=z,
-            modes=("normal", "svg", "web_tile", "transit", "metro"),
+            modes=("normal", "svg", "web_tile", "transit"),
             layer_cls=cls,
             default_on=default_on,
             gui_default_on=gui_default,
@@ -142,8 +142,8 @@ def default_layer_keys(mode: str = "normal") -> tuple[str, ...]:
     if mode == "transit":
         return ("terrain", "built_area", "water", "building", "road", "railway",
                 "traffic", "procedural_objects", "district", "zone")
-    if mode == "metro":
-        return ("transit",)
+    if mode not in {"normal", "svg"}:
+        raise ValueError(f"unknown layer mode: {mode!r}")
     return tuple(item.key for item in LAYER_DIRECTORY if item.default_on)
 
 
