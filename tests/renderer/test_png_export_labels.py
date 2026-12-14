@@ -120,6 +120,35 @@ def test_png_contains_each_enabled_name_and_respects_switches(backend, tmp_path,
     assert np.array_equal(render(disabled), render(poi_only))
 
 
+def test_interchange_names_and_label_layer_are_independent(backend, monkeypatch):
+    from csmodernmap import interchanges
+    from csmodernmap.gui_render_worker import run_interchanges_task
+
+    backend.source_file = "named.cmm"
+    backend.session = DocumentSession(named_document("cs1"))
+    backend.district_names = True
+    backend.set_poi_visibility_snapshot(_all_poi_visible())
+    original = backend.poi_visibility_snapshot()
+    monkeypatch.setattr(backend, "_submit_image_file_job", lambda job, target, callbacks: job)
+    monkeypatch.setattr(interchanges, "detect_interchanges", lambda *args, **kwargs: [
+        {"region": (-8640, -8640, 8640, 8640)}])
+
+    def render(names, layers):
+        request = {"tile_size": 512, "poi_names": names, "layers": layers}
+        job = backend.render_interchanges(None, request=request, target="interchanges.png")
+        visibility = job["ui"]["poi_visibility_snapshot"]
+        assert visibility["icons"] == original["icons"]
+        assert visibility["names"] == (original["names"] if names else dict.fromkeys(original["names"], False))
+        return run_interchanges_task(job, session=backend.session, progress=None,
+                                     check_cancel=lambda: None)["image"].tobytes()
+
+    icons = render(False, ["road", "poi"])
+    assert icons != render(True, ["road", "poi"])
+    assert icons != render(False, ["road", "poi", "label"])
+    assert icons != render(False, ["road"])
+    assert backend.poi_visibility_snapshot() == original
+
+
 def test_export_snapshot_is_independent_of_later_live_settings(backend, monkeypatch):
     backend.source_file = "before.cmm"
     backend.size, backend.aa, backend.rotation = 2048, True, 90

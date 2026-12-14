@@ -23,10 +23,6 @@
     <!-- 与一代 Mod 保持一致：不生成 net48 子目录 -->
   </PropertyGroup>
 
-  <PropertyGroup Condition="'$(SatelliteTrials)' == 'true'">
-    <DefineConstants>$(DefineConstants);CS2_SATELLITE_TRIALS</DefineConstants>
-  </PropertyGroup>
-
   <ItemGroup>
     <Reference Include="Cinemachine"><Private>false</Private></Reference>
     <Reference Include="Colossal.UI"><Private>false</Private></Reference>
@@ -35,15 +31,9 @@
     <Reference Include="UnityEngine.ImageConversionModule"><Private>false</Private></Reference>
   </ItemGroup>
 
-  <Target Name="BlockSatelliteTrialPublication" BeforeTargets="Publish" Condition="'$(SatelliteTrials)' == 'true'">
-    <Error Text="Build without SatelliteTrials before publishing." />
-  </Target>
-
   <ItemGroup>
     <Compile Include="../shared/WindowsRenderer.cs" Link="WindowsRenderer.cs" />
     <Compile Include="../shared/GameExportDirectories.cs" Link="GameExportDirectories.cs" />
-    <Compile Include="../tests/cs2-satellite-trials/*.cs"
-             Condition="'$(SatelliteTrials)' == 'true'" />
     <EmbeddedResource Include="Locales\*.json" LogicalName="CSLModernMap.Locales.%(Filename)%(Extension)" />
     <None Include="..\..\LICENSE" Link="LICENSE.txt" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\THIRD_PARTY_NOTICES.md" Link="THIRD_PARTY_NOTICES.md" CopyToOutputDirectory="PreserveNewest" />

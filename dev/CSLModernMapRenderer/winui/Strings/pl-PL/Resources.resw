@@ -1998,10 +1998,6 @@ Esc  Anuluj zaznaczanie obszaru</value>
     <value>Liczba</value>
     <comment>MainWindow.Workflows.cs:151</comment>
   </data>
-  <data name="MainWindow_Workflows_ShowInterchanges_655D4E9C75" xml:space="preserve">
-    <value>Etykiety tekstowe</value>
-    <comment>MainWindow.Workflows.cs:156</comment>
-  </data>
   <data name="MainWindow_Workflows_ShowInterchanges_7A68830642" xml:space="preserve">
     <value>Zawartość</value>
     <comment>MainWindow.Workflows.cs:155</comment>

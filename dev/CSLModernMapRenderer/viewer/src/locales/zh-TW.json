@@ -104,7 +104,6 @@
   "navigation_access": "虛線接入位置尚未確認，不計入汽車行駛距離。",
   "navigation_fit": "查看整條路線",
   "navigation_details": "道路資料詳情",
-  "navigation_outsideRoute": "選定路線超出匯出範圍，未隨地圖儲存。請在範圍內重新選擇路線。",
   "navigation_captured": "資料時間",
   "navigation_range": "本地圖僅支援匯出範圍內的路線計算。",
   "navigation_depart": "從這裡沿",

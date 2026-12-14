@@ -52,10 +52,8 @@ class Delivery:
                                    "artworkBytes": len(snapshot._encoded)}
         sent = perf_counter()
         self.progress(snapshot.identity, operation_id, "delivering", 100)
-        fields = ("timings", "request", "payload", "delivery", "reusedLayout")
         self.event("artworkReady", {"artwork": payload, "warnings": self.warnings(),
                                     "operationId": operation_id,
-                                    "diagnostics": {k: diagnostics[k] for k in fields if k in diagnostics},
                                     **binding})
         diagnostics["delivery"]["emitMs"] = (perf_counter() - sent) * 1000
 

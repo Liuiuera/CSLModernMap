@@ -1998,10 +1998,6 @@ Esc  영역 선택 취소</value>
     <value>수량</value>
     <comment>MainWindow.Workflows.cs:151</comment>
   </data>
-  <data name="MainWindow_Workflows_ShowInterchanges_655D4E9C75" xml:space="preserve">
-    <value>텍스트 레이블</value>
-    <comment>MainWindow.Workflows.cs:156</comment>
-  </data>
   <data name="MainWindow_Workflows_ShowInterchanges_7A68830642" xml:space="preserve">
     <value>내용</value>
     <comment>MainWindow.Workflows.cs:155</comment>

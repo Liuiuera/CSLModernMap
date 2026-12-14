@@ -104,7 +104,6 @@
   "navigation_access": "Los accesos punteados no están verificados y se excluyen de la distancia en coche.",
   "navigation_fit": "Mostrar ruta",
   "navigation_details": "Detalles de datos de carreteras",
-  "navigation_outsideRoute": "La ruta elegida salió del área exportada y no se incluyó. Elige una ruta dentro del mapa.",
   "navigation_captured": "Instantánea",
   "navigation_range": "El cálculo se limita al área exportada.",
   "navigation_depart": "Salir por",

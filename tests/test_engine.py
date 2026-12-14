@@ -199,7 +199,7 @@ class EngineTests(unittest.TestCase):
 
     def test_engine_protocol_handshake_error_and_close(self):
         requests = [
-            {"id":1,"method":"hello","params":{"protocolVersion":1}},
+            {"id":1,"method":"hello","params":{"protocolVersion":2}},
             {"id":2,"method":"getSnapshot","params":{}},
             {"id":3,"method":"hello","params":{"protocolVersion":999}},
             {"id":5,"method":"startPreview","params":{}},
@@ -212,7 +212,7 @@ class EngineTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         frames = [json.loads(line) for line in result.stdout.splitlines() if line.strip()]
         replies = {f["id"]: f for f in frames if "id" in f}
-        self.assertEqual(replies[1]["result"]["protocolVersion"], 1)
+        self.assertEqual(replies[1]["result"]["protocolVersion"], 2)
         self.assertRegex(replies[5]["result"]["viewerUrl"], r"^http://127\.0\.0\.1:")
         self.assertFalse(replies[2]["result"]["hasDocument"])
         self.assertEqual(replies[3]["error"]["code"], "ValueError")

@@ -79,6 +79,7 @@ def test_export_clip_has_private_geometry_and_manifest(tmp_path):
     reference = clip_scene_payload(full, region)
     cropped = payload_from_preview_bundle(bundle, region=region)
     assert cropped == reference
+    assert set(cropped) == set(full) == {"manifest", "embedded"}
     assert len(cropped['embedded']['sources']['pois.geojson']['features']) == 1
     assert full['embedded']['sources']['pois.geojson'] == points
     cropped['manifest']['sources'].clear()

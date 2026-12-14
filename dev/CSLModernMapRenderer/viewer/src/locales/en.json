@@ -104,7 +104,6 @@
   "navigation_access": "Dotted access lines are unverified and excluded from driving distance.",
   "navigation_fit": "Show route",
   "navigation_details": "Road data details",
-  "navigation_outsideRoute": "The selected route left the exported area and was not included. Choose a route within this map.",
   "navigation_captured": "Snapshot",
   "navigation_range": "Routing is limited to this exported area.",
   "navigation_depart": "Start along",

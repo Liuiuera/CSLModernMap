@@ -73,8 +73,8 @@ class Client:
 
 c = Client()
 try:
-    hello = c.request('hello', {'protocolVersion':1, 'compactSnapshot':True})
-    assert hello['protocolVersion'] == 1 and isinstance(hello['language'], str) and hello['language']
+    hello = c.request('hello', {'protocolVersion':2})
+    assert hello['protocolVersion'] == 2 and isinstance(hello['language'], str) and hello['language']
     assert c.request('startPreview')['viewerUrl'].startswith('http://127.0.0.1:')
     preview = c.request('setPreviewEnabled', {'enabled':True})
     assert preview['enabled'] is True and preview['hasDocument'] is False
@@ -173,7 +173,7 @@ try:
         assert c.request('clearCache')['cleared']
         record('cache-cleared')
     diagnostics = c.request('getDiagnostics'); record('diagnostics', list(diagnostics))
-    c.close(); c = Client(); c.request('hello', {'protocolVersion':1, 'compactSnapshot':True})
+    c.close(); c = Client(); c.request('hello', {'protocolVersion':2})
     c.request('startPreview'); c.request('setPreviewEnabled', {'enabled':True})
     snapshot = c.request('getSnapshot')
     assert abs(snapshot['fields']['road.level.highway.footprint_scale']-1.15) < 1e-6

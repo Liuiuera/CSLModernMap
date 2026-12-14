@@ -1998,10 +1998,6 @@ Esc  取消正在進行的框選</value>
     <value>數量</value>
     <comment>MainWindow.Workflows.cs:151</comment>
   </data>
-  <data name="MainWindow_Workflows_ShowInterchanges_655D4E9C75" xml:space="preserve">
-    <value>文字標籤</value>
-    <comment>MainWindow.Workflows.cs:156</comment>
-  </data>
   <data name="MainWindow_Workflows_ShowInterchanges_7A68830642" xml:space="preserve">
     <value>內容</value>
     <comment>MainWindow.Workflows.cs:155</comment>

@@ -104,7 +104,6 @@
   "navigation_access": "Les accès pointillés ne sont pas vérifiés et sont exclus de la distance en voiture.",
   "navigation_fit": "Afficher le trajet",
   "navigation_details": "Détails des données routières",
-  "navigation_outsideRoute": "Le trajet choisi sort de la zone exportée et n’a pas été inclus. Choisissez un trajet dans cette carte.",
   "navigation_captured": "Instantané",
   "navigation_range": "Le calcul est limité à la zone exportée.",
   "navigation_depart": "Partir sur",

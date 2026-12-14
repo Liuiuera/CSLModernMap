@@ -20,23 +20,24 @@ def backend(tmp_path):
         engine.close()
 
 
-def test_compact_snapshot_is_opt_in_and_keeps_the_dedicated_catalog(backend):
+def test_snapshot_keeps_large_payloads_in_dedicated_queries(backend):
     server = EngineServer(io.StringIO(), io.StringIO(), backend)
     backend.facility_poi_catalog = Mock(return_value=[{"id": "park"}])
     backend._map_line_ids = [5, 9]
+    backend.last_diagnostics = {"stats": {"rendered": 7}}
     try:
-        legacy = server.dispatch("getSnapshot", {})
-        assert legacy["merge"]["facilityCategories"] == [{"id": "park"}]
-        assert legacy["mapTransitLineIds"] == [5, 9]
-        server.dispatch("hello", {"protocolVersion": 1, "compactSnapshot": True})
-        compact = server.dispatch("getSnapshot", {})
-        assert backend.facility_poi_catalog.call_count == 1
-        assert compact["mapTransitOptions"]["line_ids"] == [5, 9]
-        del legacy["merge"]["facilityCategories"], legacy["mapTransitLineIds"]
-        assert compact == legacy
+        snapshot = server.dispatch("getSnapshot", {})
+        server.dispatch("hello", {"protocolVersion": 2})
+        assert server.dispatch("getSnapshot", {}) == snapshot
+        backend.facility_poi_catalog.assert_not_called()
+        assert snapshot["mapTransitOptions"]["line_ids"] == [5, 9]
+        assert {"transport.stations", "transport.station_names"} <= snapshot["fields"].keys()
+        assert not {"merge", "diagnostics", "outputDir", "mapTransitTypes", "mapTransitLineIds",
+                    "mapStations", "mapStationNames", "themeMigrationIssues"}.intersection(snapshot)
         assert server.dispatch("getFacilityCatalog", {})["facilities"] == [{"id": "park"}]
-        server.dispatch("hello", {"protocolVersion": 1})
-        assert server.dispatch("getSnapshot", {})["mapTransitLineIds"] == [5, 9]
+        backend.facility_poi_catalog.assert_called_once_with()
+        assert server.dispatch("getDiagnostics", {})["details"] == backend.last_diagnostics
+        assert server.dispatch("getExportProfile", {})["outputDir"] == backend.output_dir
     finally:
         server._preview_files.cleanup()
 

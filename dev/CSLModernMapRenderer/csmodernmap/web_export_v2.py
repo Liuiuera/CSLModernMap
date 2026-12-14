@@ -72,8 +72,7 @@ def build_scene_payload(session, style: Any, options: dict[str, Any],
                         progress: Optional[Callable[[float, str], None]] = None) -> dict:
     """编译完整 Preview Scene 并把 bundle 全部数据读入内存。
 
-    返回与 Viewer ``EmbeddedPayload`` 对齐的结构：
-    ``{**manifest, "embedded": {"sources", "images", "fonts", "poiAtlasIndex"}}``。
+    返回 Viewer 使用的 EmbeddedPayload，包含 manifest 和 embedded 两个字段。
 
     ``options["rotation"]`` 是输出旋转角度（顺时针度数，与界面同义），只写进
     manifest 供查看器摆正视角，不进场景几何。bundle 临时目录在返回前被关闭释放。
@@ -101,8 +100,7 @@ def build_scene_payload(session, style: Any, options: dict[str, Any],
     try:
         payload = _payload_from_bundle(bundle, progress, include_navigation=options.get("navigation_enabled", True),
                                        region=options.get("region"))
-        rotation = _output_rotation(options.get("rotation"))
-        payload["manifest"]["rotation"] = payload["rotation"] = rotation
+        payload["manifest"]["rotation"] = _output_rotation(options.get("rotation"))
         return payload
     finally:
         bundle.close()
@@ -174,9 +172,6 @@ def _payload_from_bundle(bundle, progress=None, *, include_navigation=True, visi
         if "surfaceFields" in manifest:
             manifest["surfaceFields"] = {key: dict(field) for key, field in manifest["surfaceFields"].items()}
         clip_export_payload(payload, region, rasters, lambda path: path)
-    else:
-        # 裁切路径已在 clip_export_payload 同步 Python 调用方读取的平铺清单。
-        payload.update(manifest)
     images.update((name, _data_uri(path)) for name, path in rasters.items())
     return payload
 
@@ -195,8 +190,6 @@ def payload_from_preview_bundle(bundle, *, theme: dict[str, Any] | None = None,
     manifest["rotation"] = _output_rotation(rotation)
     if view is not None:
         manifest["view"] = copy.deepcopy(view)
-    # 保持旧版集成读取的平铺镜像与标准清单一致。
-    payload.update(manifest)
     return payload
 
 
@@ -321,7 +314,6 @@ def export_web(mapdata_or_session, style: Any, city: str, out_path,
             visibility=options.get("visibility"), progress=progress)
         from .output_profiles import validate_html_quality
         payload["manifest"]["htmlQuality"] = validate_html_quality(options.get("htmlQuality", "standard"))
-        payload["htmlQuality"] = payload["manifest"]["htmlQuality"]
         if progress is not None:
             progress(95, i18n.tr('ui.web_export_v2.export_web.eae840aba7'))
         out = _write_html(payload, city, out_path)

@@ -487,14 +487,9 @@ export class NavigationControl {
     if (this.picking && (!this.placeResults.hidden || document.activeElement === this.placeInputs[this.picking]) && !this.composing) this.searchPlaces(this.picking);
   }
 
-  setScene(loader: ((signal: AbortSignal) => Promise<NavigationPackage>) | null, routeOmitted = false, incomplete = false): void {
+  setScene(loader: ((signal: AbortSignal) => Promise<NavigationPackage>) | null, incomplete = false): void {
     this.loader = loader; this.root.hidden = loader === null;
     this.incompleteNotice.hidden = !incomplete;
-    if (routeOmitted) {
-      this.panel.hidden = false;
-      this.root.querySelector('button')?.setAttribute('aria-expanded', 'true');
-      if (!incomplete) this.message.textContent = text('outsideRoute');
-    }
   }
 
   prewarm(): void {
@@ -511,28 +506,6 @@ export class NavigationControl {
       const client = await this.ensureClient();
       if (current()) await task(client, current);
     } catch (error) { this.fail(error, operation); }
-  }
-
-  restoreRoute(value: Record<string, unknown>): Promise<void> {
-    this.invalidate();
-    return this.withClient(async client => {
-      const {snapshotId, graphRevision, costRevision} = client.data;
-      if (value.snapshotId !== snapshotId || value.graphRevision !== graphRevision || value.costRevision !== costRevision) return;
-      const origin = value.origin as Endpoint, destination = value.destination as Endpoint;
-      if (!origin?.snap || !destination?.snap || !Array.isArray(origin.position) || !Array.isArray(destination.position)) return;
-      this.profile = value.costProfile === 'transit' && client.data.transit ? 'transit'
-        : value.costProfile === 'car-fastest' ? 'car-fastest'
-          : value.costProfile === 'car-balanced' && client.data.costModel?.id === 'car-balanced-v1' ? 'car-balanced' : 'car-shortest';
-      const avoidHighways = value.avoidHighways === true;
-      const preferHighways = !avoidHighways && value.preferHighways === true;
-      this.setDrivingPreferences(this.profile === 'transit' ? {} : {
-        avoidHighways, preferHighways, preferMainRoads: !preferHighways && value.preferMainRoads === true,
-        avoidCongestion: value.avoidCongestion === true,
-      });
-      this.origin = origin; this.destination = destination;
-      this.panel.hidden = false; this.root.querySelector('button')?.setAttribute('aria-expanded', 'true');
-      await this.query(typeof value.candidateId === 'string' ? value.candidateId : undefined);
-    });
   }
 
   clear(): void {
@@ -731,7 +704,7 @@ export class NavigationControl {
     });
   }
 
-  private async query(selectedCandidateId?: string): Promise<void> {
+  private async query(): Promise<void> {
     if (!this.origin || !this.destination) return;
     if (this.rematching !== undefined) return this.rematchEndpoints();
     const origin = this.origin.snap, destination = this.destination.snap;
@@ -744,8 +717,7 @@ export class NavigationControl {
         const candidates = await client.candidates(origin, destination, [...this.excludedModes]);
         if (!current()) return;
         this.transitRoutes = candidates.map(candidate => client.timedCandidate(candidate, origin, destination));
-        this.selectedCandidateId = candidates.find(candidate => candidate.candidateId === selectedCandidateId)?.candidateId
-          ?? candidates[0]?.candidateId ?? null;
+        this.selectedCandidateId = candidates[0]?.candidateId ?? null;
       } else {
         const candidates = await client.drivingCandidates(origin, destination, this.drivingPreferences);
         if (!current()) return;

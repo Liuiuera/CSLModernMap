@@ -1998,10 +1998,6 @@ Esc  Bereichsauswahl abbrechen</value>
     <value>Anzahl</value>
     <comment>MainWindow.Workflows.cs:151</comment>
   </data>
-  <data name="MainWindow_Workflows_ShowInterchanges_655D4E9C75" xml:space="preserve">
-    <value>Textbeschriftungen</value>
-    <comment>MainWindow.Workflows.cs:156</comment>
-  </data>
   <data name="MainWindow_Workflows_ShowInterchanges_7A68830642" xml:space="preserve">
     <value>Inhalt</value>
     <comment>MainWindow.Workflows.cs:155</comment>

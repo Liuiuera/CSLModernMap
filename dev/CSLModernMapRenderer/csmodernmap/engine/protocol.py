@@ -14,7 +14,7 @@ import traceback
 from .. import i18n
 from ..task_error import error_payload
 
-PROTOCOL_VERSION = 1
+PROTOCOL_VERSION = 2
 _OPERATIONS = {"prepareRmpProject": "metro",
                "export": "export", "open": "open", "openDocument": "open"}
 
@@ -77,13 +77,12 @@ def hello(params):
 
 
 def ui_metadata():
-    from ..command_metadata import CANONICAL_IDS, COMMANDS
+    from ..command_metadata import COMMANDS
     from ..ui_palette import DARK, LIGHT
 
     return {
         "language": i18n.LANG, "languages": list(i18n.AVAILABLE_LANGS),
         "appearancePalettes": {"light": dict(LIGHT.colors), "dark": dict(DARK.colors)},
-        "actions": CANONICAL_IDS,
         "commands": {key: {"label": i18n.tr(row["label_key"]), "shortcut": row["shortcut"]}
                      for key, row in COMMANDS.items()},
     }

@@ -72,16 +72,6 @@ namespace CSLModernMap.Settings
         [SettingsUIDisableByCondition(typeof(CSLModernMapSettings), nameof(IsExportBusy))]
         public string ExportDirectory { get; set; } = Systems.ExportPaths.DefaultDirectory;
 
-#if CS2_SATELLITE_TRIALS
-        [SettingsUISection(MainTab, ExportGroup)]
-        [SettingsUIButton]
-        [SettingsUIDisableByCondition(typeof(CSLModernMapSettings), nameof(IsExportBusy))]
-        public bool RunSatelliteTrials
-        {
-            set => Systems.MapExportUISystem.RequestSatelliteTrials();
-        }
-#endif
-
         [SettingsUISection(MainTab, StatusGroup)]
         public string ExportStatus => Systems.ExportReport.StatusText;
 

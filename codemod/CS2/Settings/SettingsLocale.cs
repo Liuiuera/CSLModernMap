@@ -12,16 +12,10 @@ namespace CSLModernMap.Settings
     {
         private readonly CSLModernMapSettings m_Settings;
         private readonly Dictionary<string, string> m_Entries;
-#if CS2_SATELLITE_TRIALS
-        private readonly bool m_Chinese;
-#endif
 
         internal SettingsLocale(CSLModernMapSettings settings, string localeId)
         {
             m_Settings = settings;
-#if CS2_SATELLITE_TRIALS
-            m_Chinese = localeId == "zh-HANS" || localeId == "zh-HANT";
-#endif
             string resource = "CSLModernMap.Locales." + localeId + ".json";
             using var stream = typeof(SettingsLocale).Assembly.GetManifestResourceStream(resource)
                 ?? throw new FileNotFoundException("Missing mod language catalog", resource);
@@ -75,12 +69,6 @@ namespace CSLModernMap.Settings
                 { m_Settings.GetOptionDescLocaleID(nameof(CSLModernMapSettings.ExportCurrentCity)), m_Entries["OptionDesc.ExportCurrentCity"] },
                 { m_Settings.GetOptionLabelLocaleID(nameof(CSLModernMapSettings.OpenRenderer)), m_Entries["OptionLabel.OpenRenderer"] },
                 { m_Settings.GetOptionDescLocaleID(nameof(CSLModernMapSettings.OpenRenderer)), m_Entries["OptionDesc.OpenRenderer"] },
-#if CS2_SATELLITE_TRIALS
-                { m_Settings.GetOptionLabelLocaleID(nameof(CSLModernMapSettings.RunSatelliteTrials)), m_Chinese ? "卫星影像多方案测试" : "Run satellite capture trials" },
-                { m_Settings.GetOptionDescLocaleID(nameof(CSLModernMapSettings.RunSatelliteTrials)), m_Chinese
-                    ? "在同一暂停窗口对照视场角和细节层级，输出到地图目录的 satellite-trials。等待渲染稳定期间游戏画面会暂时隐藏。"
-                    : "Compare field of view and level of detail during one pause. Results appear under satellite-trials in the export folder. The game view is temporarily hidden while rendering settles." },
-#endif
                 { m_Settings.GetOptionLabelLocaleID(nameof(CSLModernMapSettings.ExportDirectory)), m_Entries["OptionLabel.ExportDirectory"] },
                 { m_Settings.GetOptionDescLocaleID(nameof(CSLModernMapSettings.ExportDirectory)), m_Entries["OptionDesc.ExportDirectory"] },
                 { m_Settings.GetOptionLabelLocaleID(nameof(CSLModernMapSettings.OpenExportFolder)), m_Entries["OptionLabel.OpenExportFolder"] },

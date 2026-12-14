@@ -4,27 +4,16 @@ using System.Collections.Generic;
 namespace CSLModernMap.Traffic
 {
     /// <summary>
-    /// 交通快照 JSON 导出数据模型（面向分析软件，schema 稳定、字段必写）。
-    ///
-    /// v1.1 版本的"分析软件友好"承诺：
-    ///   1. 所有字段**必定存在**，即使是默认值 0/false/空数组。分析软件不需要写"key 存在？→ 再读"的防御代码。
-    ///      - JsonHelper 配置：DefaultValueHandling.Include + NullValueHandling.Include。
-    ///      - 例如 laneIndex=0、speed=0 都会明确写出为 0，不会被序列化忽略。
-    ///   2. 所有**坐标统一米**单位（游戏世界坐标 x/z 为平面，y 为高度），与 CSLModernMap 导出 .mmap 完全一致，可直接叠加渲染。
-    ///   3. 拥堵率 congestion 已归一化至 [0,1]；laneType≠Vehicle 的车道 congestion=-1（表示该车道无交通统计意义）。
-    ///   4. 新增 relativeSpeed 字段 (0~1) —— 对于分析软件的拥堵热力图来说 relativeSpeed 比原始 speed 更常用。
-    ///   5. 新增 segment 级 aggregation stats (RoadSegmentAggStats) —— 分析软件无需自己向上聚合。
-    ///   6. 新增 SnapshotStats.vehicleLanes / avgCongestion / cityWideCongestion 等 KPI。
-    ///   7. schemaVersion 语义化版本号：主版本号破坏变更时加 1，小版本号新增字段时加 1。
+    /// CS1 交通快照嵌入 CMM 的 traffic 字段，独立于地图归档版本。
+    /// 同一版本始终写出全部字段，包括零值、空数组和 null。
+    /// 删除字段时升级主版本，新增字段时升级次版本。
     /// </summary>
     [Serializable]
     public class TrafficSnapshotExport
     {
         /// <summary>
-        /// Schema 语义化版本号（分析软件第一字段就可以读这个做兼容性判断）。
-        ///   "1.2" = 当前版本（新增 lights 红绿灯节点数据）；
-        ///   "1.1" = 上一版本（车道级拥堵 + 聚合统计）；
-        ///   "1.0" = 之前版本（有 laneIndex/speed 丢 key / speed 单位错 bug 的那版）。
+        /// 2.0 保留红绿灯节点，移除 lights[].states 和 stats.lightStates。
+        /// 1.2 新增红绿灯数据。1.1 新增车道拥堵与路段统计。
         /// </summary>
         public string schemaVersion { get; set; }
 
@@ -40,11 +29,7 @@ namespace CSLModernMap.Traffic
         /// <summary>道路段列表（按 NetSegment ID 升序枚举）。</summary>
         public List<RoadSegmentExport> segments { get; set; }
 
-        /// <summary>
-        /// 红绿灯节点列表（schema v1.2 新增）。
-        /// 数据来源为游戏本体 RoadBaseAI（不依赖 TM:PE），
-        /// 每个节点含其所有连接道路方向的当前灯色。
-        /// </summary>
+        /// <summary>快照中的红绿灯路口。</summary>
         public List<NodeLightExport> lights { get; set; }
 
         /// <summary>全市总览统计信息摘要。</summary>
@@ -52,7 +37,7 @@ namespace CSLModernMap.Traffic
 
         public TrafficSnapshotExport()
         {
-            schemaVersion = "1.2";
+            schemaVersion = "2.0";
             cityName = string.Empty;
             timestamp = string.Empty;
             simulationPaused = false;
@@ -62,11 +47,7 @@ namespace CSLModernMap.Traffic
         }
     }
 
-    /// <summary>
-    /// 单个红绿灯节点导出实体（schema v1.2 新增）。
-    /// 数据来源：游戏本体 NetNode.Flags.TrafficLights + RoadBaseAI.GetTrafficLightState，
-    /// 不依赖 TM:PE —— 即使 TM:PE 未启用，只要导出地图/交通快照就会带上。
-    /// </summary>
+    /// <summary>从游戏路网读取的红绿灯位置和节点标记。</summary>
     [Serializable]
     public class NodeLightExport
     {
@@ -82,51 +63,12 @@ namespace CSLModernMap.Traffic
         /// <summary>是否自定义灯组（NetNode.Flags.CustomTrafficLights，通常表示 TM:PE 接管或玩家自定义）。</summary>
         public bool custom { get; set; }
 
-        /// <summary>该节点每条连接道路的当前灯色（按连接顺序，与 NetNode.GetSegment 一致）。</summary>
-        public List<LightStateExport> states { get; set; }
-
         public NodeLightExport()
         {
             nodeId = 0;
             position = new Vec3(0f, 0f, 0f);
             active = false;
             custom = false;
-            states = new List<LightStateExport>();
-        }
-    }
-
-    /// <summary>
-    /// 单条连接道路方向的信号灯状态（schema v1.2 新增）。
-    /// </summary>
-    [Serializable]
-    public class LightStateExport
-    {
-        /// <summary>连接该红绿灯节点的 NetSegment ID。</summary>
-        public int segmentId { get; set; }
-
-        /// <summary>
-        /// 该方向机动车灯状态（可读字符串）：
-        ///   "green" / "red" / "yellow" / "unknown"。
-        ///   yellow 同时覆盖 RedToGreen 与 GreenToRed（游戏中黄灯过渡）。
-        /// </summary>
-        public string vehicleState { get; set; }
-
-        /// <summary>机动车灯原始枚举值（Green=0, RedToGreen=1, Red=2, GreenToRed=3）。</summary>
-        public int vehicleRaw { get; set; }
-
-        /// <summary>该方向人行灯状态（"green"/"red"/"yellow"/"unknown"）。</summary>
-        public string pedestrianState { get; set; }
-
-        /// <summary>人行灯原始枚举值。</summary>
-        public int pedestrianRaw { get; set; }
-
-        public LightStateExport()
-        {
-            segmentId = 0;
-            vehicleState = "unknown";
-            vehicleRaw = -1;
-            pedestrianState = "unknown";
-            pedestrianRaw = -1;
         }
     }
 
@@ -392,9 +334,6 @@ namespace CSLModernMap.Traffic
         /// <summary>红绿灯节点数（schema v1.2 新增，= lights.Count）。</summary>
         public int lightNodes { get; set; }
 
-        /// <summary>红绿灯连接道路方向的灯色状态总数（= Σ lights[].states.Count）。</summary>
-        public int lightStates { get; set; }
-
         public SnapshotStats()
         {
             totalSegments = 0;
@@ -410,7 +349,6 @@ namespace CSLModernMap.Traffic
             cityWeightedAvgRelativeSpeed = -1f;
             vehicleLanesNoTmpeStats = 0;
             lightNodes = 0;
-            lightStates = 0;
         }
     }
 }

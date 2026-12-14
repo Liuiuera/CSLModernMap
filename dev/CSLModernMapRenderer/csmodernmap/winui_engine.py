@@ -64,7 +64,6 @@ class EngineServer:
         self.scheduler = LoopScheduler()
         self.transport = protocol.JsonLines(input_stream or sys.stdin, output_stream or sys.stdout, self.scheduler)
         self._document_epoch = 0
-        self._compact_snapshot = False
         self._preview_files = tempfile.TemporaryDirectory(prefix="cslmm-winui-")
         self.backend = backend or GuirBackend(self.scheduler)
         self.callbacks = {
@@ -132,7 +131,7 @@ class EngineServer:
             dispatch=self.dispatch, check_target=self._check_export_target,
             rmg_busy=lambda: self._export.format == "RMG")
         self.commands = {
-            "hello": self._hello,
+            "hello": protocol.hello,
             "close": self._close,
             "getUiMetadata": lambda _: protocol.ui_metadata(),
             "setLanguage": self._language,
@@ -158,12 +157,6 @@ class EngineServer:
     @property
     def _satellite_session(self):
         return self.visibility.session
-
-    def _hello(self, params):
-        result = protocol.hello(params)
-        # 旧宿主仍接收完整设施目录和顶层线路 ID。
-        self._compact_snapshot = params.get("compactSnapshot") is True
-        return result
 
     @property
     def running(self):
@@ -299,19 +292,13 @@ class EngineServer:
         backend = self.backend
         style = backend.current_style_data()
         theme = self.themes.snapshot_fields(style)
-        fields = theme["fields"]
-        transit = self.transit.snapshot_fields(fields, style)
-        if self._compact_snapshot:
-            transit.pop("mapTransitLineIds", None)  # mapTransitOptions.line_ids 已包含
         return {
             **backend.document_snapshot(),
             **theme,
-            **self.visibility.snapshot_fields(fields),
-            **transit,
+            **self.visibility.snapshot_fields(theme["fields"]),
+            **self.transit.snapshot_fields(style),
             "documentEpoch": self._document_epoch,
-            "merge": self.poi.merge_snapshot(fields, include_facilities=not self._compact_snapshot),
-            "outputDir": backend.output_dir, "output": self.output_settings.settings(),
-            "diagnostics": dict(backend.last_diagnostics),
+            "output": self.output_settings.settings(),
             "busy": backend.busy or self._export.format == "RMG",
         }
 

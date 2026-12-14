@@ -279,14 +279,7 @@ namespace CSLModernMap.Traffic
                 snapshot.stats.exportedSegments++;
             }
 
-            // ========== 7.5) 红绿灯节点采集（schema v1.2，游戏本体 API，不依赖 TM:PE） ==========
-            // 数据来源：
-            //   - NetNode.Flags.TrafficLights       -> 该节点有红绿灯
-            //   - NetNode.Flags.CustomTrafficLights -> 自定义灯组（通常 = TM:PE 接管）
-            //   - RoadBaseAI.GetTrafficLightState(nodeId, ref seg, frame,
-            //         out vehicleState, out pedestrianState, out vehicles, out pedestrians)
-            //     静态方法，帧号用 SimulationManager.m_currentFrameIndex。
-            uint frame = Singleton<SimulationManager>.instance.m_currentFrameIndex;
+            // 只采集设有红绿灯的路口及其位置和标记。
             for (ushort nodeId = 0; nodeId < nodeBuffer.Length; nodeId++)
             {
                 NetNode node = nodeBuffer[nodeId];
@@ -298,39 +291,6 @@ namespace CSLModernMap.Traffic
                 nle.position = new Vec3(node.m_position.x, node.m_position.y, node.m_position.z);
                 nle.active = true;
                 nle.custom = HasFlag((int)node.m_flags, (int)NetNode.Flags.CustomTrafficLights);
-
-                int connected = node.CountSegments();
-                for (int si = 0; si < connected; si++)
-                {
-                    ushort segId = node.GetSegment(si);
-                    if (segId == 0 || segId >= segBuffer.Length) continue;
-                    NetSegment segData = segBuffer[segId];
-                    if (!HasFlag((int)segData.m_flags, FLAG_CREATED)) continue;
-
-                    RoadBaseAI.TrafficLightState veh;
-                    RoadBaseAI.TrafficLightState ped;
-                    bool vehicles, pedestrians;
-                    try
-                    {
-                        RoadBaseAI.GetTrafficLightState(
-                            nodeId, ref segData, frame,
-                            out veh, out ped, out vehicles, out pedestrians);
-                    }
-                    catch
-                    {
-                        // 个别节点/段数据异常时跳过该方向，不影响整体导出
-                        continue;
-                    }
-
-                    LightStateExport lse = new LightStateExport();
-                    lse.segmentId = segId;
-                    lse.vehicleState = LightStateToString(veh);
-                    lse.vehicleRaw = (int)veh;
-                    lse.pedestrianState = LightStateToString(ped);
-                    lse.pedestrianRaw = (int)ped;
-                    nle.states.Add(lse);
-                    snapshot.stats.lightStates++;
-                }
 
                 snapshot.lights.Add(nle);
                 snapshot.stats.lightNodes++;
@@ -365,24 +325,6 @@ namespace CSLModernMap.Traffic
         private static bool HasFlag(int flags, int flag)
         {
             return (flags & flag) != 0;
-        }
-
-        /// <summary>游戏本体 TrafficLightState 枚举 -> 可读字符串。
-        /// RedToGreen=1 / GreenToRed=3 均为过渡态，映射为 "yellow"。</summary>
-        private static string LightStateToString(RoadBaseAI.TrafficLightState s)
-        {
-            switch (s)
-            {
-                case RoadBaseAI.TrafficLightState.Green:
-                    return "green";
-                case RoadBaseAI.TrafficLightState.Red:
-                    return "red";
-                case RoadBaseAI.TrafficLightState.RedToGreen:
-                case RoadBaseAI.TrafficLightState.GreenToRed:
-                    return "yellow";
-                default:
-                    return "unknown";
-            }
         }
 
         private static bool MatchesAny(string[] patterns, string input)

@@ -153,9 +153,6 @@ namespace CSLModernMap.Systems
         protected override void OnDestroy()
         {
             CancelSatelliteExport();
-#if CS2_SATELLITE_TRIALS
-            CancelSatelliteTrials();
-#endif
             if (ReferenceEquals(s_Instance, this))
             {
                 s_Instance = null;

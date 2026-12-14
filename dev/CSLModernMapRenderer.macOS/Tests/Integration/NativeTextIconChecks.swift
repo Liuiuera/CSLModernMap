@@ -19,6 +19,13 @@ import AppKit
         try requireLayout(!owner.panels.contains { $0 === editor.window }, "closed text editor unregisters its panel")
         owner.showInterchanges()
         guard let interchanges = owner.panels.last as? EditorWindow else { throw AppFailure(message: "No interchange panel") }
+        guard let form = interchanges.surface.subviews.compactMap({ $0 as? FormView }).first else {
+            throw AppFailure(message: "No interchange settings form")
+        }
+        let toggles = form.fields.compactMap { $0.view as? NSButton }
+        let expected = ["地点名称", "地形", "水域", "道路", "建筑", "地点图标", "文字"].map(localized)
+        try requireLayout(toggles.map(\.title) == expected && toggles.allSatisfy { $0.state == .on },
+                          "Interchanges offer place names and six layers with a single text control")
         interchanges.close()
         try requireLayout(!owner.panels.contains { $0 === interchanges }, "closed interchange panel unregisters")
         let poi = PoiEditor(owner: owner, model: try await owner.engine.request("getPoiEditor"))

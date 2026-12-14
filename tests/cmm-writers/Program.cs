@@ -10,6 +10,7 @@ using Newtonsoft.Json.Linq;
 using CS1 = CSLModernMap.Exporter.CmmWriter;
 using CS2 = CSLModernMap.Systems.CmmWriter;
 using CSLModernMap.Systems;
+using CSLModernMap.Traffic;
 
 static void Require(bool valid, string message)
 {
@@ -54,8 +55,19 @@ var folder = Directory.CreateTempSubdirectory();
 try
 {
     var data = new string('木', 100000) + "🏙️";
+    var snapshot = new TrafficSnapshotExport();
+    snapshot.lights.Add(new NodeLightExport { nodeId = 7, position = new Vec3(5, 4, 3), active = true });
+    snapshot.stats.lightNodes = snapshot.lights.Count;
+    var traffic = JsonHelper.ToObject(snapshot);
+    var light = traffic["lights"][0];
+    Require((string)traffic["schemaVersion"] == "2.0" && (int)traffic["stats"]["lightNodes"] == 1 &&
+        (int)light["nodeId"] == 7 && (float)light["position"]["z"] == 3 && (bool)light["active"] &&
+        !(bool)light["custom"], "CS1 traffic light node changed");
+    Require(light["states"] == null && traffic["stats"]["lightStates"] == null,
+        "CS1 traffic snapshot still includes directional light states");
     var document = new JObject {
         ["name"] = data, ["line"] = 1.25,
+        ["traffic"] = traffic,
         ["extensions"] = new JObject { ["map_tile_grid"] = new JObject {
             ["origin"] = new JArray(-2, -2), ["columns"] = 2, ["rows"] = 2, ["tile_size_m"] = 2
         } }

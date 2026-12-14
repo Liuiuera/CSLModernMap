@@ -447,10 +447,10 @@ extension InterfaceController {
     }
     func showInterchanges(){
         let panel=EditorWindow("立交合集",width:500,height:650);let form=FormView();pin(form, in:panel.surface)
-        var request:JSON=["top_count":3,"tile_size":1024,"poi_names":true,"labels":true]
+        var request: JSON = ["top_count": 3, "tile_size": 1024, "poi_names": true]
         var layers=Set(["terrain","water","road","building","poi","label"])
         for (key,title,low,high) in [("top_count","立交数量",1,24),("tile_size","单张尺寸（px）",256,4096)]{form.field(title,["kind":"number","low":low,"high":high],request[key]!){value in request[key]=Int(value as? Double ?? 0)}}
-        for (key,title) in [("poi_names","地点名称"),("labels","文字标注")]{form.field(title,["kind":"toggle"],true){request[key]=$0}}
+        form.field("地点名称", ["kind": "toggle"], true) { request["poi_names"] = $0 }
         for (key,title) in [("terrain","地形"),("water","水域"),("road","道路"),("building","建筑"),("poi","地点图标"),("label","文字")]{form.field(title,["kind":"toggle"],true){value in if value as? Bool==true{layers.insert(key)}else{layers.remove(key)}}}
         form.add(ActionButton("导出立交合集…"){[weak self, weak panel] in
             guard let panel else { return }

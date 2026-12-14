@@ -11,8 +11,6 @@ export type SceneManifest = { growthStage?: number; growthLayers?: string[]; per
   sourceRevisions: Record<string, number>; poiAtlas: { appearance?: 'light' | 'dark'; image: string; index: string };
   fonts?: Record<string, {family: string; url: string}>;
   navigation?: {schemaVersion: number; url: string};
-  navigationRoute?: Record<string, unknown>;
-  navigationRouteOmitted?: string;
   navigationIncomplete?: boolean;
   initialRegion?: [number, number, number, number];
   exportRegion?: [number, number, number, number];

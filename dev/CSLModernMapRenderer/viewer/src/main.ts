@@ -2040,7 +2040,6 @@ async function loadScene(provider: ResourceProvider, requestedRevision: number,
     if (layer !== 'traffic') void setLayerVisibility(layer, visible, batch).catch(warn);
   applyContextStyling();
   setNavigationScene(manifest, manifest.growthStage ?? 100);
-  if (changed && manifest.navigationRoute && !EMBEDDED) void navigation.restoreRoute(manifest.navigationRoute).catch(warn);
   if (changed && !artworkView.active) fitBounds();
   let refresh = 0;
   const refreshDetails = () => {
@@ -2222,7 +2221,7 @@ function setNavigationScene(manifest: SceneManifest, stage: number): void {
   const provider = sceneProvider, source = manifest.navigation;
   navigation.setScene(stage === 100 && source?.schemaVersion === 1 && provider
     ? signal => provider.json(new URL(source.url, provider.base), undefined, signal) : null,
-    Boolean(manifest.navigationRouteOmitted), manifest.navigationIncomplete);
+    manifest.navigationIncomplete);
 }
 function detachGrowth() {
   window.clearTimeout(scheduledSeek);
@@ -2617,7 +2616,6 @@ async function loadEmbeddedScene(payload: EmbeddedPayload): Promise<void> {
   if (payload.manifest.view) setContextMode(payload.manifest.view.mode, payload.manifest.view.options);
   applyOutputRotation(Number(payload.manifest.rotation ?? 0));
   fitBounds();
-  if (payload.manifest.navigationRoute) await navigation.restoreRoute(payload.manifest.navigationRoute);
 }
 function reportQualityRecovery(fields: string[]): void {
   postEvent('renderError', {stage: 'previewQuality', fatal: false, severity: 'info',

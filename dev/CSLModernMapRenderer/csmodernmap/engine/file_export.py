@@ -60,9 +60,9 @@ def render_interchanges(self, callbacks, *, request, target) -> bool:
     job.update(kind="interchanges", request=layout, aa=automatic_antialias())
     job["layers"] = [key for key in request.get("layers", job["layers"]) if key != "watermark"]
     self._attach_poi_render_config(job, "normal_png")
-    ui = job["ui"]
-    ui["poi_names"] = bool(request.get("poi_names", ui.get("poi_names", True)))
-    ui["text_enabled"] = bool(request.get("labels", ui.get("text_enabled", True)))
+    if not request.get("poi_names", True):
+        visibility = job["ui"]["poi_visibility_snapshot"]
+        visibility["names"] = dict.fromkeys(visibility["names"], False)
     return self._submit_image_file_job(job, target, callbacks)
 
 

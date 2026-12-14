@@ -104,7 +104,6 @@
   "navigation_access": "虚线接入位置待确认，不计入汽车行驶距离。",
   "navigation_fit": "查看整条路线",
   "navigation_details": "道路数据详情",
-  "navigation_outsideRoute": "选中路线超出导出范围，未随本地图保存。请在范围内重新选择路线。",
   "navigation_captured": "数据时间",
   "navigation_range": "本地图仅支持导出范围内算路。",
   "navigation_depart": "从这里沿",

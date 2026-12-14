@@ -324,8 +324,8 @@ def test_real_city_metro_over_winui_process_protocol(tmp_path):
         pytest.fail(f"engine protocol timed out; events: {seen[-20:]}; stderr tail: {errors[-20:]}")
 
     try:
-        send(0, "hello", {"protocolVersion": 1})
-        assert until(lambda frame: frame.get("id") == 0, 30)["result"]["protocolVersion"] == 1
+        send(0, "hello", {"protocolVersion": 2})
+        assert until(lambda frame: frame.get("id") == 0, 30)["result"]["protocolVersion"] == 2
         send(10, "startPreview")
         assert until(lambda frame: frame.get("id") == 10, 30)["result"]["viewerUrl"]
         send(11, "setPreviewEnabled", {"enabled": True})
@@ -383,11 +383,27 @@ def test_metro_export_rejects_non_rmg_formats(fmt):
         server._preview_files.cleanup()
 
 
+def test_ui_metadata_uses_native_command_ids() -> None:
+    server = EngineServer(io.StringIO(), io.StringIO(), _Backend())
+    try:
+        metadata = server.dispatch("getUiMetadata", {})
+        assert "actions" not in metadata
+        assert metadata["language"] in metadata["languages"]
+        assert {"light", "dark"} <= metadata["appearancePalettes"].keys()
+        commands = metadata["commands"]
+        assert commands["map.refresh_preview"]["shortcut"] == "Ctrl+P"
+        assert commands["view.metro.refresh"]["label"]
+        assert not {"map.copy_image", "map.fit", "view.transit.refresh", "lines_layer",
+                    "view.metro.editor", "style.merge_settings"}.intersection(commands)
+    finally:
+        server._preview_files.cleanup()
+
+
 def test_json_lines_hello_error_and_close() -> None:
     backend = _Backend()
     input_stream = io.StringIO("".join(json.dumps(frame) + "\n" for frame in (
-        {"id": 1, "method": "hello", "params": {"protocolVersion": 1}},
-        {"id": 2, "method": "hello", "params": {"protocolVersion": 2}},
+        {"id": 1, "method": "hello", "params": {"protocolVersion": 2}},
+        {"id": 2, "method": "hello", "params": {"protocolVersion": 1}},
         {"id": 3, "method": "close", "params": {}},
     )))
     output_stream = io.StringIO()
@@ -396,7 +412,7 @@ def test_json_lines_hello_error_and_close() -> None:
 
     frames = [json.loads(line) for line in output_stream.getvalue().splitlines()]
     assert frames[0] == {"id": 1, "result": {
-        "protocolVersion": 1, "language": i18n.LANG}}
+        "protocolVersion": 2, "language": i18n.LANG}}
     assert frames[1]["id"] == 2
     assert frames[1]["error"]["code"] == "ValueError"
     assert frames[2] == {"id": 3, "result": {"closed": True}}

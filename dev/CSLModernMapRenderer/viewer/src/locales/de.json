@@ -104,7 +104,6 @@
   "navigation_access": "Gepunktete Zugänge sind ungeprüft und nicht in der Fahrstrecke enthalten.",
   "navigation_fit": "Route anzeigen",
   "navigation_details": "Straßendatendetails",
-  "navigation_outsideRoute": "Die gewählte Route verlässt das Exportgebiet und wurde nicht gespeichert. Wählen Sie eine Route innerhalb dieser Karte.",
   "navigation_captured": "Datenstand",
   "navigation_range": "Die Routenberechnung ist auf das Exportgebiet beschränkt.",
   "navigation_depart": "Start entlang",

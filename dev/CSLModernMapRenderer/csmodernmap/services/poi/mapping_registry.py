@@ -25,17 +25,6 @@ class MappingEntry:
 
 
 @dataclass(frozen=True)
-class AreaOverride:
-    """仅在确有区域归属时应用限定范围的名称规则。"""
-
-    area_kind: str
-    name_exact: str
-    poi_kind: str
-    display: str = "visible"
-    parent: str = "standalone"
-
-
-@dataclass(frozen=True)
 class PoiKindDef:
     """POI 语义类型定义。"""
     label_zh: str
@@ -53,7 +42,6 @@ class PoiMappingRegistry:
     item_classes: Mapping[str, str | None] = field(default_factory=dict)
     sub_services: Mapping[str, str] = field(default_factory=dict)
     services: Mapping[str, str] = field(default_factory=dict)
-    area_overrides: tuple[AreaOverride, ...] = ()
 
     # ---- 查找索引 ----
     _by_ai_type: dict = field(default_factory=dict)
@@ -82,15 +70,6 @@ class PoiMappingRegistry:
             return entry
         kind = self._folded_sub_services.get(sub_service.casefold()) or self._folded_services.get(service.casefold())
         return MappingEntry(kind) if kind else None
-
-    def lookup_area_override(self, area_kind: str, name: str) -> AreaOverride | None:
-        wanted_area = str(area_kind or "").strip().casefold()
-        wanted_name = " ".join(str(name or "").strip().casefold().split())
-        for override in self.area_overrides:
-            if (override.area_kind.casefold() == wanted_area
-                    and override.name_exact.casefold() == wanted_name):
-                return override
-        return None
 
     def get_kind(self, poi_kind: str) -> PoiKindDef | None:
         return self.poi_kinds.get(poi_kind)
@@ -164,25 +143,6 @@ def _parse_mappings(raw: list) -> tuple[MappingEntry, ...]:
     return tuple(entries)
 
 
-def _parse_area_overrides(raw: list) -> tuple[AreaOverride, ...]:
-    entries = []
-    for item in (raw or ()):
-        if not isinstance(item, Mapping):
-            continue
-        area_kind = str(item.get("area_kind", "")).strip()
-        name_exact = str(item.get("name_exact", "")).strip()
-        poi_kind = str(item.get("poi_kind", "other")).strip() or "other"
-        if area_kind and name_exact:
-            entries.append(AreaOverride(
-                area_kind=area_kind,
-                name_exact=name_exact,
-                poi_kind=poi_kind,
-                display=str(item.get("display", "visible")),
-                parent=str(item.get("parent", "standalone")),
-            ))
-    return tuple(entries)
-
-
 @lru_cache(maxsize=8)
 def _load_registry_cached(path_text: str, override_text: str) -> PoiMappingRegistry:
     path = Path(path_text)
@@ -193,7 +153,6 @@ def _load_registry_cached(path_text: str, override_text: str) -> PoiMappingRegis
         item_classes=raw.get("item_classes", {}),
         sub_services=raw.get("sub_services", {}),
         services=raw.get("services", {}),
-        area_overrides=_parse_area_overrides(raw.get("area_overrides", [])),
     )
 
 

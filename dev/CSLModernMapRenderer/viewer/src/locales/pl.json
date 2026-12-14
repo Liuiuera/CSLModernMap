@@ -104,7 +104,6 @@
   "navigation_access": "Kropkowane dojazdy nie zostały zweryfikowane i nie wliczają się do dystansu jazdy.",
   "navigation_fit": "Pokaż trasę",
   "navigation_details": "Szczegóły danych drogowych",
-  "navigation_outsideRoute": "Wybrana trasa wyszła poza eksportowany obszar i nie została dołączona. Wybierz trasę w granicach mapy.",
   "navigation_captured": "Stan danych",
   "navigation_range": "Wyznaczanie tras jest ograniczone do eksportowanego obszaru.",
   "navigation_depart": "Rusz wzdłuż",

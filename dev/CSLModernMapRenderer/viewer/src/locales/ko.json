@@ -104,7 +104,6 @@
   "navigation_access": "점선 접근 경로는 검증되지 않았으며 자동차 주행 거리에서 제외됩니다.",
   "navigation_fit": "경로 보기",
   "navigation_details": "도로 데이터 상세",
-  "navigation_outsideRoute": "선택한 경로가 내보낸 영역 밖으로 나가 포함되지 않았습니다. 지도 내 경로를 선택하세요.",
   "navigation_captured": "데이터 시점",
   "navigation_range": "경로 계산은 내보낸 영역 내로 제한됩니다.",
   "navigation_depart": "출발하여 진행",

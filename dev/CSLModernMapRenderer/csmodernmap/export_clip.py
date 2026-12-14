@@ -144,19 +144,10 @@ def clip_export_payload(result, bounds, originals, image_source):
     navigation = result["embedded"]["sources"].get("navigation.json")
     if navigation is not None:
         from .services.navigation import clip_navigation
-        clipped_navigation = clip_navigation(navigation, region, selected_route=manifest.get("navigationRoute"))
+        clipped_navigation = clip_navigation(navigation, region)
         result["embedded"]["sources"]["navigation.json"] = clipped_navigation
         missing_edges = clipped_navigation["diagnostics"].get("missingClipEdges", 0)
         if missing_edges:
             manifest["navigationIncomplete"] = True
             logging.getLogger(__name__).info("Skipped %d navigation edges with missing data during HTML export", missing_edges)
-        if "navigationRoute" in manifest:
-            selected_route = clipped_navigation.pop("selectedRoute", None)
-            if selected_route is None:
-                manifest.pop("navigationRoute")
-                result.pop("navigationRoute", None)
-                manifest["navigationRouteOmitted"] = "incomplete-navigation" if missing_edges else "outside-export-region"
-            else:
-                manifest["navigationRoute"] = selected_route
-    result.update(manifest)
     return result

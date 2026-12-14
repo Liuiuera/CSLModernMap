@@ -40,7 +40,8 @@ def _assert_html_preview_policies(path):
     html = path.read_text(encoding="utf-8")
     assert html.startswith("<!DOCTYPE html>")
     payload, _ = json.JSONDecoder().raw_decode(html.split("<script>window.__CSL_SCENE__=", 1)[1])
-    poi = payload["theme"]["poi"]
+    assert set(payload) == {"manifest", "embedded"}
+    poi = payload["manifest"]["theme"]["poi"]
     assert poi["overlapAvoidance"] is False
     assert poi["transitOverlapAvoidance"] is True
 

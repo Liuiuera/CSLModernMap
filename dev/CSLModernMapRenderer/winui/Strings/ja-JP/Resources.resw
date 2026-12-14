@@ -1998,10 +1998,6 @@ Esc  範囲選択をキャンセル</value>
     <value>数量</value>
     <comment>MainWindow.Workflows.cs:151</comment>
   </data>
-  <data name="MainWindow_Workflows_ShowInterchanges_655D4E9C75" xml:space="preserve">
-    <value>テキストラベル</value>
-    <comment>MainWindow.Workflows.cs:156</comment>
-  </data>
   <data name="MainWindow_Workflows_ShowInterchanges_7A68830642" xml:space="preserve">
     <value>コンテンツ</value>
     <comment>MainWindow.Workflows.cs:155</comment>

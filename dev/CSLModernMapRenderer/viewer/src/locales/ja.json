@@ -104,7 +104,6 @@
   "navigation_access": "点線の接続は未検証で、自動車の走行距離には含みません。",
   "navigation_fit": "経路を表示",
   "navigation_details": "道路データの詳細",
-  "navigation_outsideRoute": "選択経路がエクスポート範囲外に出たため含まれていません。地図の範囲内で選び直してください。",
   "navigation_captured": "データの時点",
   "navigation_range": "経路計算はエクスポート範囲内に限られます。",
   "navigation_depart": "出発して進む",

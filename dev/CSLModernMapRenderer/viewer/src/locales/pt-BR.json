@@ -104,7 +104,6 @@
   "navigation_access": "Os acessos pontilhados não foram verificados e não entram na distância de carro.",
   "navigation_fit": "Mostrar rota",
   "navigation_details": "Detalhes dos dados viários",
-  "navigation_outsideRoute": "A rota escolhida saiu da área exportada e não foi incluída. Escolha uma rota dentro deste mapa.",
   "navigation_captured": "Instantâneo",
   "navigation_range": "O cálculo se limita à área exportada.",
   "navigation_depart": "Siga por",

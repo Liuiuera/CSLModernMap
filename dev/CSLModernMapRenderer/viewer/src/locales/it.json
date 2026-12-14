@@ -104,7 +104,6 @@
   "navigation_access": "Gli accessi tratteggiati non sono verificati e sono esclusi dalla distanza in auto.",
   "navigation_fit": "Mostra percorso",
   "navigation_details": "Dettagli dei dati stradali",
-  "navigation_outsideRoute": "Il percorso scelto esce dall’area esportata e non è stato incluso. Scegli un percorso entro la mappa.",
   "navigation_captured": "Istantanea",
   "navigation_range": "Il calcolo è limitato all’area esportata.",
   "navigation_depart": "Parti lungo",

@@ -16,6 +16,8 @@ CSLModernMap 的《城市：天际线》和《城市：天际线 II》代码模�
 
 二代地图默认保存到系统「文档」文件夹下的 `CSLModernMap\CS2`。在模组的「地图导出」页，导出按钮下方的「导出目录」可选择其他文件夹。升级前导出的地图保留在原来的 `ModsData\CSLModernMap` 目录。
 
+一代交通快照的 `traffic.schemaVersion` 已升至 2.0，保留红绿灯路口编号、位置和启用等标记。分析工具读取新快照时，请跳过已移除的逐方向灯色 `lights[].states` 和计数 `stats.lightStates`。CMM 归档版本不变。
+
 ## 构建
 
 CS1 需要 Windows、.NET SDK 10 和本地游戏／模组引用，配置见 [CS1 构建说明](CS1/README.md)。

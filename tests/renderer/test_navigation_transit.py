@@ -64,11 +64,8 @@ def plan(node_router, package, start=(20, 0, 0), end=(5980, 0, 0), config=None):
     snaps = node_router(package, [{"snap": start, "profile": "transit"},
                                   {"snap": end, "profile": "transit"}])["results"]
     a, b = snaps[0][0], snaps[1][0]
-    result = node_router(package, [{"origin": a, "destination": b,
-                                   "profile": "transit", **({'costConfigId': config} if config is not None else {})}])["results"][0]
-    result.update({key: package[key] for key in ("snapshotId", "graphRevision", "costRevision")})
-    result.update(origin={"position": list(start), "snap": a}, destination={"position": list(end), "snap": b})
-    return result
+    return node_router(package, [{"origin": a, "destination": b, "profile": "transit",
+                                  **({'costConfigId': config} if config is not None else {})}])["results"][0]
 
 
 def test_walk_only_skips_station_lookup(node_router, monkeypatch):
@@ -144,14 +141,14 @@ def test_highway_is_driveable_but_excluded_from_walking_and_station_access(has_s
 def test_clipped_transit_route_and_outside_network(node_router):
     package = compile_navigation(transit_document())
     route = plan(node_router, package)
-    clipped = clip_navigation(package, [10, -20, 5990, 20], selected_route=route)
-    selected = clipped["selectedRoute"]
-    assert selected["graphRevision"] == clipped["graphRevision"]
-    assert "RANGE_LIMITED" in selected["warningCodes"]
-    assert set(selected["edgeIds"]) <= {edge["id"] for edge in clipped["transit"]["edges"]}
-    assert selected["legs"] == route["legs"]
-    small = clip_navigation(package, [0, -20, 2000, 20], selected_route=route)
-    assert small["selectedRoute"] is None
+    clipped = clip_navigation(package, [10, -20, 5990, 20])
+    recalculated = plan(node_router, clipped)
+    assert "RANGE_LIMITED" in recalculated["warningCodes"]
+    assert set(recalculated["edgeIds"]) <= {edge["id"] for edge in clipped["transit"]["edges"]}
+    assert recalculated["boardings"] == route["boardings"] == 2
+    assert recalculated["distanceM"] == pytest.approx(route["distanceM"])
+    small = clip_navigation(package, [0, -20, 2000, 20])
+    assert not any(edge["mode"] == "RIDE" for edge in small["transit"]["edges"])
     assert all(0 <= p[0] <= 2000 for points in small["transit"]["geometries"].values() for p in points)
 
 
@@ -218,9 +215,8 @@ def test_unconnected_road_crossing_is_not_a_transfer(node_router):
 
 def test_crop_endpoint_at_stop_retains_road_snap(node_router):
     package = compile_navigation(transit_document())
-    route = plan(node_router, package, (100, 0, 10), (5900, 0, 10))
-    clipped = clip_navigation(package, [50, -20, 5950, 20], selected_route=route)
-    ref = clipped['selectedRoute']['origin']['snap']['geometryRef']
+    clipped = clip_navigation(package, [50, -20, 5950, 20])
+    ref = node_router(clipped, [{"snap": [100, 0, 10], "profile": "transit"}])["results"][0][0]["geometryRef"]
     assert ref.startswith('walk:') and ref in clipped['transit']['geometries']
 
 

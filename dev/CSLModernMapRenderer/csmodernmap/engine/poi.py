@@ -186,19 +186,6 @@ class Poi:
             "savePoiMapping": self.save,
         }
 
-    def merge_snapshot(self, fields, *, include_facilities=True):
-        backend = self.backend
-        result = {
-            "global": bool(backend.merge_enabled), "building": bool(backend.building_merge_enabled),
-            "transit": bool(backend.transit_merge_enabled), "facility": bool(backend.same_facility_merge),
-            "facilityMinZoom": float(backend.facility_child_min_zoom), "poiDistance": fields["poi.distance"],
-            "blockDistance": float(backend.block_gap_m), "hubDistance": float(backend.hub_core_m),
-            "overrides": copy.deepcopy(backend.merge_overrides),
-        }
-        if include_facilities:
-            result["facilityCategories"] = backend.facility_poi_catalog()
-        return result
-
     def policy(self, params, update=False):
         target = policy_target(params["side"], params["view"])
         profile = self.backend.get_poi_profile(target)

@@ -31,7 +31,7 @@ internal sealed class RuntimeChecks : App
             var command = Environment.GetCommandLineArgs();
             await using var engine = new EngineClient();
             await engine.StartAsync("python", "main.py engine", command[2]);
-            UiLanguage.Configure(await engine.RequestAsync("hello", new { protocolVersion = 1, compactSnapshot = true }));
+            UiLanguage.Configure(await engine.RequestAsync("hello", new { protocolVersion = 2 }));
             var loaded = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
             engine.EventReceived += (name, data) =>
             {

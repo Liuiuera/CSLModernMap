@@ -149,7 +149,6 @@ class Themes:
             "theme": backend.theme_stem, "themes": backend.theme_choices(),
             "themeRevision": self.revision(style),
             "canUndoTheme": self.can_edit(False), "canRedoTheme": self.can_edit(True),
-            "themeMigrationIssues": list(backend.theme_migration_issues),
             "themeLoadError": backend.theme_load_error, "themeUpdate": notice,
             "fields": fields, "fonts": picker.options,
             "fieldSchema": {key: ribbon_field_metadata(style, key) for key in FIELDS},
