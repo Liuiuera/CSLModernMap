@@ -3,7 +3,6 @@
 路径缺失时返回 None，由排版流程跳过相应标注，避免隐式生成默认样式掩盖主题问题。"""
 from __future__ import annotations
 
-import copy
 from typing import Any, Mapping
 
 
@@ -32,7 +31,7 @@ def resolve(style_ref: str, style: Any) -> dict | None:
     value = _get(style, path)
     if not isinstance(value, Mapping):
         return None
-    return copy.deepcopy(dict(value))
+    return dict(value)
 
 
 resolve_style = resolve
@@ -55,7 +54,7 @@ def resolve_with_override(style_ref: str, style: Any,
     override = _get(style_override or {}, style_ref)
     if not isinstance(override, Mapping):
         return value
-    value.update(copy.deepcopy(dict(override)))
+    value.update(override)
     return value
 
 
