@@ -8,12 +8,12 @@ from shapely.geometry import mapping
 from . import transit
 from ._paths import resource_dir
 from .cmm import DocumentSession
-from .metro_edit import CompiledEdits, EditIssue, MetroEditDocument, build_editor_scene
+from .metro_edit import CompiledEdits, EditIssue, MetroEditDocument
 from .metro_features import recommended_metro_output_size, metro_content_canvas_size
 from .schematic_water import layout_and_water
 from .i18n import tr
 from .style import load_metro_style
-from .transit_context import build_transit_context
+from .transit_context import build_transit_view
 from .view_settings import station_merge_options
 
 
@@ -25,16 +25,19 @@ class RmpCancelled(RuntimeError):
     pass
 
 
-def generate_rmp(document, options, *, progress=None, cancelled=None):
+def generate_rmp(document, options, *, session=None, progress=None, cancelled=None):
     """返回站点、线路链、水域、设施和诊断；样式由编辑器注册表初始化。"""
-    def report(fraction, message):
+    def check():
         if cancelled is not None and cancelled():
             raise RmpCancelled("RMP 生成已取消")
+
+    def report(fraction, message):
+        check()
         if progress is not None:
             progress(fraction, message)
 
     report(0, tr("gui.rmp.progress.model"))
-    session = DocumentSession(document)
+    session = session if session is not None else DocumentSession(document)
     mapdata = session._legacy_view()
     cfg = deepcopy(load_metro_style(str(resource_dir("styles"))).data["transports"])
     enabled = transit.resolve_enabled(options.get("types", cfg["enabled"]))
@@ -44,7 +47,7 @@ def generate_rmp(document, options, *, progress=None, cancelled=None):
     st_cfg = cfg["station"]
     st_cfg.update(station_merge_options(options))
     st_cfg["facilities"]["enabled"] = bool(options.get("facilities_enabled", True))
-    model, lines, _ = build_transit_context(mapdata, cfg, enabled, facilities=True)
+    model, lines = build_transit_view(mapdata, cfg, enabled, facilities=True, session=session)
     if not lines:
         raise RmpSelectionError(tr("gui.transit.no_lines_selected"))
     report(.15, tr("gui.rmp.progress.layout"))
@@ -61,10 +64,6 @@ def generate_rmp(document, options, *, progress=None, cancelled=None):
         except (KeyError, TypeError, ValueError) as exc:
             # 可选编辑覆盖失效时保留基础布局，并将原始问题交给编辑器。
             edits.issues.append(EditIssue("edit_document_invalid", str(exc), severity="error"))
-    raw_by_id = {line.id: line for line in lines}
-    aliases = {id(raw_by_id[alias.id]): id(raw_by_id[group.primary.id])
-               for group in model.groups for alias in group.aliases
-               if alias.id in raw_by_id and group.primary.id in raw_by_id}
     schematic = cfg["schematic"]
     adaptive = schematic["adaptive"]
     scale_options = options.get("schematic_options") or {}
@@ -72,18 +71,16 @@ def generate_rmp(document, options, *, progress=None, cancelled=None):
         "width", cfg["width"])) * cfg.get("transit_view", {}).get("width_scale", 1.7),
         2 if transit.type_def(line.type).track_flag else 1.5) for line in lines]
     layout, water, water_report = layout_and_water(
-        mapdata, list(lines), model.stations, enabled, session=session,
+        mapdata, list(lines), model.stations, enabled, session=session, check=check,
         water_smoothing=float(options.get("water_smoothing", cfg["schematic_water"]["smoothing"])),
         line_width_pixels=median(widths), canvas=canvas, rotation=0,
-        spacing=float(options.get("spacing", schematic["spacing"])), alias=aliases,
-        share_corridors=cfg["grouping"]["share_corridors"],
-        station_merge_distance=st_cfg["merge_range"], merge_nearby_stations=st_cfg["merge_enabled"],
+        spacing=float(options.get("spacing", schematic["spacing"])),
         adaptive_scale=bool(scale_options.get("adaptive_scale", True)),
         adaptive_strength=float(scale_options.get("adaptive_strength", .85)),
-        adaptive_max_compress=adaptive["max_compress"], adaptive_max_expand=adaptive["max_expand"],
-        adaptive_dense_gap=adaptive["dense_gap"], adaptive_dense_threshold=adaptive["dense_threshold"],
+        adaptive_max_expand=adaptive["max_expand"],
+        adaptive_dense_threshold=adaptive["dense_threshold"],
         transit_model=model, station_grid_overrides=edits.station_cells,
-        line_loop_overrides=edits.line_loops, shared_corridor_overrides=edits.shared_segments)
+        line_loop_overrides=edits.line_loops)
     report(.85, tr("gui.rmp.progress.facilities"))
     stations, facilities = [], []
     facility_cfg = st_cfg["facilities"]
@@ -116,9 +113,8 @@ def generate_rmp(document, options, *, progress=None, cancelled=None):
             "needs_visual_adjustment": layout.needs_visual_adjustment or layout.fallback_strategy != "requested",
             "model_issues": list(model.issues), "placement": dict(layout.placement_metrics),
             "source_chains": layout.source_chains, "station_positions": dict(layout.node_grid),
-            "station_types": dict(edits.station_types), "shared_segments": list(edits.shared_segments),
+            "station_types": dict(edits.station_types),
             "edit_issues": [issue.to_dict() for issue in edits.issues],
-            "editor_scene": build_editor_scene(layout, model.stations, lines, edits.issues),
             "water": {**water_report, "displayed": display_water},
         },
     }

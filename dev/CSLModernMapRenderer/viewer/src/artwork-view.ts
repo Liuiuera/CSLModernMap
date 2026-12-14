@@ -1,14 +1,16 @@
 // 已冻结作品的绘制与观察；相机和窗口变化不进入作品数据。
-import type {Map as MapLibreMap, CameraOptions} from 'maplibre-gl';
+import type {Map as MapLibreMap, BackgroundLayerSpecification, CameraOptions, VisibilitySpecification} from 'maplibre-gl';
 import {i18n} from './i18n';
 import './artwork-view.css';
+
+type ArtworkPaintProperty = 'line-width' | 'line-gap-width' | 'line-offset' | 'circle-radius' | 'circle-stroke-width';
 
 type Point = [number, number];
 type Box = [number, number, number, number];
 type Primitive = {id: string; bbox: Box} & (
   {kind: 'circle'; center: Point; diameter: number; fill: string; stroke: string; strokeWidth: number} |
   {kind: 'polyline'; points: Point[]; width: number; stroke: string; lineCap?: 'round' | 'butt'} |
-  {kind: 'image'; resource: string; textRun?: {text: string}});
+  {kind: 'image'; resource: string; title?: string});
 export type ArtworkPayload = {
   schemaVersion: number; documentEpoch: number; revision: number; styleId: string;
   canvas: {width: number; height: number; worldToArtwork: [number, number, number, number, number, number]};
@@ -22,9 +24,9 @@ type Observation = {scale: number; x: number; y: number};
 export type ArtworkDelivery = ArtworkPayload | (Omit<ArtworkPayload, 'objects'> & {
   baseRevision: number; objects?: Primitive[];
 });
-export type ArtworkTool = 'select' | 'pick-style' | 'pan';
+export type ArtworkTool = 'select' | 'pan';
 export type ArtworkObserveAction = 'fit' | 'actual' | 'zoom-in' | 'zoom-out';
-export type ArtworkPick = {artworkTool: ArtworkTool; documentEpoch: number; artworkRevision: number};
+export type ArtworkPick = {documentEpoch: number; artworkRevision: number};
 const NS = 'http://www.w3.org/2000/svg';
 const VIEWPORT_SETTLE_MS = 500;
 function svg<K extends keyof SVGElementTagNameMap>(tag: K, attrs: Record<string, string | number>) {
@@ -92,12 +94,12 @@ export class ArtworkView {
   private previousCamera: (CameraOptions & {padding: ReturnType<MapLibreMap['getPadding']>}) | null = null;
   private previousMaxZoom = 24;
   private previousMinZoom = 8;
-  private previousBackground: unknown;
-  private hiddenLayers = new Map<string, 'visible' | 'none' | undefined>();
+  private previousBackground: NonNullable<BackgroundLayerSpecification['paint']>['background-color'];
+  private hiddenLayers = new Map<string, VisibilitySpecification | undefined>();
   private tool: ArtworkTool = 'select';
   private drag: {id: number; start: Point; last: Point; moved: boolean; canPick: boolean} | null = null;
   private requestedAt = 0;
-  private basePaint = new Map<string, {id: string; property: string; value: any}>();
+  private basePaint = new Map<string, {id: string; property: ArtworkPaintProperty; value: any}>();
   private renderMaskTimer = 0;
   private renderNoticeAt: number | null = null;
   private pendingLocation: Point[] | null = null;
@@ -147,7 +149,7 @@ export class ArtworkView {
     if (!this.payload?.previewBase) return;
     this.restorePaint();
     for (const layer of this.map.getStyle().layers ?? []) {
-      const properties = layer.type === 'line' ? ['line-width', 'line-gap-width', 'line-offset'] :
+      const properties: ArtworkPaintProperty[] = layer.type === 'line' ? ['line-width', 'line-gap-width', 'line-offset'] :
         layer.type === 'circle' ? ['circle-radius', 'circle-stroke-width'] : [];
       for (const property of properties) {
         const value = this.map.getPaintProperty(layer.id, property);
@@ -204,7 +206,7 @@ export class ArtworkView {
         const rect = this.map.getCanvas().getBoundingClientRect();
         const scale = this.observation.scale/this.appliedObservation.scale;
         this.onPick({x: (event.clientX-rect.left)/scale, y: (event.clientY-rect.top)/scale},
-          {artworkTool: this.tool, documentEpoch: this.payload.documentEpoch, artworkRevision: this.payload.revision});
+          {documentEpoch: this.payload.documentEpoch, artworkRevision: this.payload.revision});
       }
     });
     for (const name of ['pointercancel', 'lostpointercapture']) this.surface.addEventListener(name, () => this.finishDrag());
@@ -240,7 +242,7 @@ export class ArtworkView {
       px >= x && py >= y && px < x+this.payload.canvas.width*scale && py < y+this.payload.canvas.height*scale;
   }
   setTool(tool: ArtworkTool): void {
-    if (!['select', 'pick-style', 'pan'].includes(tool)) throw new Error('Invalid artwork tool');
+    if (tool !== 'select' && tool !== 'pan') throw new Error('Invalid artwork tool');
     this.finishDrag(); this.tool = tool; this.root.dataset.tool = tool;
   }
   observe(action: ArtworkObserveAction): void {
@@ -293,7 +295,6 @@ export class ArtworkView {
     this.expected = [epoch, revision]; ++this.generation;
     this.requestedAt = performance.now();
     // 已有画面在新修订就绪前保留，呈现身份仍指向旧版。
-    this.emit('artworkRequested', {documentEpoch: epoch, artworkRevision: revision});
     return true;
   }
 
@@ -367,7 +368,7 @@ export class ArtworkView {
       this.previousBackground = this.map.getPaintProperty('background', 'background-color');
       this.map.stop();
       for (const layer of this.map.getStyle().layers ?? []) {
-        if (input.previewBase ? ['district-labels', 'zone-labels', 'road-labels', 'pois', 'transit-pois',
+        if (input.previewBase ? ['district-labels', 'road-labels', 'pois', 'transit-pois',
             'tv-line', 'tv-station', 'tv-station-interchange', 'tv-poi', 'transit', 'stations'].includes(layer.id)
             : layer.type === 'symbol' || layer.type === 'circle') {
           this.hiddenLayers.set(layer.id, this.map.getLayoutProperty(layer.id, 'visibility'));
@@ -411,7 +412,7 @@ export class ArtworkView {
           const [x0, y0, x1, y1] = item.bbox;
           element = svg('image', {x: x0, y: y0, width: x1-x0, height: y1-y0,
             href: payload.resources[item.resource].url, preserveAspectRatio: 'none'});
-          if (item.textRun) { const title = svg('title', {}); title.textContent = item.textRun.text; element.append(title); }
+          if (item.title) { const title = svg('title', {}); title.textContent = item.title; element.append(title); }
         }
         element.dataset.objectId = item.id; group.insertBefore(element, cursor);
       }
@@ -581,19 +582,6 @@ export class ArtworkView {
     this.emit('artworkViewChanged', {documentEpoch: this.payload!.documentEpoch,
       artworkRevision: this.payload!.revision, ...this.observation,
       viewportWidth: this.viewport[0], viewportHeight: this.viewport[1]});
-  }
-  snapshot() {
-    if (!this.payload) return {expected: this.expected, active: false};
-    const {scale, x, y} = this.observation;
-    return {expected: this.expected, active: this.active, artwork: structuredClone(this.payload),
-      observation: {...this.observation}, tool: this.tool,
-      baseLayers: [...this.hiddenLayers.keys(), 'forest'].filter(id => this.map.getLayer(id)).map(id =>
-        ({id, visibility: this.map.getLayoutProperty(id, 'visibility') ?? 'visible'})),
-      boxes: this.payload.objects.map(item => ({id: item.id, box: item.bbox.map((v, i) => v*scale+(i%2 ? y : x))})),
-      projection: this.payload.objects.filter(item => item.kind === 'circle').map(item => {
-        const [px, py] = item.center, [wx, wz] = this.world(px, py), projected = this.project([-wz/111195, wx/111195]);
-        return {id: item.id, deltaArtwork: [(projected.x-x)/scale-px, (projected.y-y)/scale-py]};
-      })};
   }
   leave(): void {
     const hadRequest = this.expected !== null || this.active;

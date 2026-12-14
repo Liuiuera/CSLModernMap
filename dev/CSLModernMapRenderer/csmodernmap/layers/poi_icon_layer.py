@@ -29,11 +29,13 @@ from PIL import Image, ImageDraw, ImageFont
 
 from ..data import MapData
 from .._paths import cn_icons_dir, icons_library_dir
-from ..fonts import load_pillow_font, resolve_text_font
+from ..fonts import load_pillow_font
 from ..poi_color import dominant_icon_rgb
-from ..services.poi import POIJobParams, produce as produce_poi_catalog
-from ..services.poi.ownership import poi_group_for, poi_visibility_group_for, sublayer_for
+from ..services.poi import POIJobParams
+from ..services.poi.service import produce as produce_poi_catalog
+from ..services.poi.ownership import POI_GROUPS, poi_group_for, poi_visibility_group_for, sublayer_for_group
 from ..services.poi.merge import strong_name_key
+from ..services.poi.visibility import visible_pois
 from .base import Layer, RenderContext
 from .poi_density import filter_pois_by_distance, poi_density_params, select_pois
 
@@ -43,14 +45,6 @@ LOGGER = logging.getLogger(__name__)
 _ICON_UTILS_DIR = os.path.normpath(cn_icons_dir())
 if _ICON_UTILS_DIR not in sys.path:
     sys.path.insert(0, _ICON_UTILS_DIR)
-
-# 中文字体候选（与 label_layer 一致）
-_FONT_CANDIDATES = [
-    "simhei.ttf",
-    "msyh.ttc",
-    "msyhbd.ttc",
-    "simsun.ttc",
-]
 
 
 @dataclass
@@ -63,12 +57,10 @@ class POIItem:
     category: str      # 用于聚合去重（同类只留一个）
     priority: int
     source: str        # 来源：building / transport / park / node
-    pool_key: str = ""        # 历史 CMM 字段，仅用于兼容读取
     draw_name: bool = True    # 是否绘制名字文字（红绿灯/出入口等不画）
     station_box: tuple | None = None
     name_source: str = "empty"  # 自定义名称、游戏名称或空名称。
     semantic_level: str = "BUILDING"
-    group_id: str = ""
     parent_poi_id: str = ""
     poi_id: str = ""
     poi_group: str = "ordinary"
@@ -80,7 +72,6 @@ class POIItem:
     symbol_box: tuple | None = None
     name_style: dict | None = None
     name_font: ImageFont.FreeTypeFont | None = None
-    serving_line_ids: tuple[int, ...] = ()
     member_stop_ids: tuple[int, ...] = ()
 
 
@@ -88,7 +79,6 @@ class _Occupancy:
     """供两个 POI 子图层共用的像素空间碰撞索引。"""
     def __init__(self):
         self.cells = {}
-        self.identities = {}
 
     def _keys(self, box):
         x0, y0, x1, y1 = box
@@ -96,16 +86,9 @@ class _Occupancy:
             for y in range(math.floor(y0 / 64), math.floor(y1 / 64) + 1):
                 yield x, y
 
-    def add(self, box, object_id=None):
-        if object_id is not None:
-            self.identities[id(box)] = object_id
+    def add(self, box):
         for key in self._keys(box):
             self.cells.setdefault(key, []).append(box)
-
-    def conflicts(self, box):
-        neighbors = {id(b): b for key in self._keys(box) for b in self.cells.get(key, ())}
-        return [{'id': self.identities.get(key), 'box': b} for key, b in neighbors.items()
-                if box[0] < b[2] and b[0] < box[2] and box[1] < b[3] and b[1] < box[3]]
 
     def overlaps(self, box):
         return any(box[0] < b[2] and b[0] < box[2] and box[1] < b[3] and b[1] < box[3]
@@ -123,13 +106,38 @@ def _resolve_size(val, raster_scale=1.0) -> float:
     return float(val) * raster_scale
 
 
+def _sublayer_config(base, owner, policy, force_detail):
+    """一次解析子层配置。快照优先于旧开关，纯文字模式仍需要候选。"""
+    cfg = {**base, **base.get(owner, {})}
+    snapshot = cfg.get("visibility_snapshot")
+    if snapshot is None:
+        if not base.get("enabled", True) or not cfg.get("enabled", True):
+            return None
+    elif not cfg.get("text_only"):
+        icons = snapshot.get("icons", {})
+        if not any(icons.get(group, True) for group in POI_GROUPS
+                   if sublayer_for_group(group) == owner):
+            return None
+    if (policy is not None and policy.poi_max_per_cell == 0 and not force_detail
+            and _active_profile(cfg).get("target") not in {"normal_png", "transit_png", "preview"}):
+        return None
+    return cfg
+
+
 def _active_profile(cfg: dict) -> dict:
-    value = cfg.get("active_profile", {}) if isinstance(cfg, dict) else {}
-    return value if isinstance(value, dict) else {}
+    return cfg.get("active_profile") or {}
 
 
-def _is_static_png(cfg: dict) -> bool:
-    return _active_profile(cfg).get("target") in {"normal_png", "transit_png"}
+def _candidates(catalog, cfg, owner):
+    """按作业筛选世界坐标候选。分块只处理生长阶段、像素布局和密度。"""
+    groups = {str(group.id): group for group in catalog.facility_groups}
+    items = []
+    for poi in visible_pois(catalog, cfg):
+        semantic = poi_group_for(poi)
+        group = poi_visibility_group_for(poi, semantic)
+        if sublayer_for_group(group) == owner:
+            items.append((poi, semantic, group))
+    return groups, items
 
 
 class POIIconLayer(Layer):
@@ -153,78 +161,43 @@ class POIIconLayer(Layer):
         self.force_detail = bool(force_detail)
         self.sublayer = sublayer
         self._children = None
-        self._sprite_img = None
         self._icon_cache = {}
         self._icon_sources = {}
         self._color_cache = {}         # icon_id -> 主色 #RRGGBB
         self._font_cache = {}          # 字体尺寸到 ImageFont 的缓存。
-        self._prepared_catalogs = {}
+        self._prepared = None
 
     def supports(self, document) -> bool:
         return True
 
-    def _poi_scope(self) -> str:
-        """返回位图图层使用的 POI 目录范围。"""
-        return "transit" if self.transit_only else "normal"
-
     def prepare(self, session, job) -> None:
-        """启动分块工作进程前只推导一次有效目录。"""
-        self._prepared_catalogs = {}
+        """在分块前为每个可见子层解析配置、获取目录。"""
+        self._prepared = None
         style = getattr(session, "_prepare_style", None)
         if style is None:
             return
         policy = getattr(session, "_prepare_detail_policy", None)
-        base = style.get("poi_icons", {}) or {}
-        has_snapshot = isinstance(base.get("visibility_snapshot"), dict)
-        if (not base.get("png_export") and not _is_static_png(base)
-                and not self.force_detail
-                and policy is not None and policy.poi_max_per_cell == 0):
-            return
-        override_path = style.get("_poi_mapping_override") or None
-        if not has_snapshot and not base.get("enabled", True):
-            return
-        owners = ([self.sublayer] if self.sublayer else
-                  (["transit"] if self.transit_only else ["transit", "building"]))
+        base = style.get("poi_icons", {})
+        owners = (self.sublayer,) if self.sublayer else (
+            ("transit",) if self.transit_only else ("transit", "building"))
+        self._prepared = {}
+        catalogs = {}
         for owner in owners:
-            cfg = {**base, **base.get(owner, {})}
-            if not has_snapshot and not cfg.get("enabled", True):
-                continue
-            params = POIJobParams.from_style(
-                {"poi_icons": cfg, "transports": style.get("transports", {})},
-                scope=self._poi_scope())
-            key = ("poi.t05.catalog", self._poi_scope(), params.fingerprint,
-                   str(override_path or ""))
-            if key not in self._prepared_catalogs:
-                def build_catalog():
-                    return session.poi_catalog(params, override_path=override_path)
-                self._prepared_catalogs[key] = session.service_cache.get_or_compute(
-                    "poi.bitmap_catalog", {"params": params.fingerprint, "override": override_path},
-                    build_catalog)
+            cfg = _sublayer_config(base, owner, policy, self.force_detail)
+            if cfg is not None:
+                catalog = self._catalog(style, cfg, catalogs, session)
+                self._prepared[owner] = cfg, _candidates(catalog, cfg, owner)
 
-    def _poi_catalog(self, mapdata, cfg: dict):
-        """为本次渲染构建或读取世界坐标 POI 目录；每个分块单独执行像素变换和密度筛选。"""
-        shared = getattr(self.ctx, "shared", None)
-        config = {"poi_icons": cfg, "transports": self.ctx.style.get("transports", {})}
-        override_path = self.ctx.style.get("_poi_mapping_override") or None
-        params = POIJobParams.from_style(config, scope=self._poi_scope())
-        key = ("poi.t05.catalog", self._poi_scope(), params.fingerprint,
-               str(override_path or ""))
-        catalog = self._prepared_catalogs.get(key)
-        if catalog is None:
-            catalog = (shared or {}).get(key)
-        if catalog is None:
-            session = getattr(self.ctx, 'session', None)
-            if session is not None:
-                catalog = session.poi_catalog(params, override_path=override_path)
-            elif override_path:
-                catalog = produce_poi_catalog(
-                    mapdata, params, override_path=override_path)
-            else:
-                catalog = produce_poi_catalog(mapdata, params)
-            if shared is not None:
-                shared[key] = catalog
-        return catalog
-
+    def _catalog(self, style, cfg, cache, session, mapdata=None):
+        scope = "transit" if self.transit_only else "normal"
+        override = style.get("_poi_mapping_override") or None
+        params = POIJobParams.from_style(
+            {"poi_icons": cfg, "transports": style.get("transports", {})}, scope=scope)
+        key = ("poi.t05.catalog", scope, params.fingerprint, str(override or ""))
+        if key not in cache:
+            cache[key] = (session.poi_catalog(params, override_path=override) if session is not None
+                          else produce_poi_catalog(mapdata, params, override_path=override))
+        return cache[key]
 
     def _service_poi_items(
         self, mapdata: MapData, cfg: dict, min_priority: int,
@@ -232,48 +205,33 @@ class POIIconLayer(Layer):
     ) -> List[POIItem]:
         """把世界坐标 POI 适配为图层使用的像素域对象。"""
         result: List[POIItem] = []
-        catalog = self._poi_catalog(mapdata, cfg)
+        if self._prepared is None:
+            catalog = self._catalog(self.ctx.style, cfg, self.ctx.shared, self.ctx.session, mapdata)
+            groups, items = _candidates(catalog, cfg, self.sublayer)
+        else:
+            groups, items = self._prepared[self.sublayer][1]
         from ..building_names import BuildingNames
         names = BuildingNames(mapdata.buildings, cfg.get("use_game_names", False))
-        groups = {str(group.id): group for group in catalog.facility_groups}
-        hidden_categories = set(cfg.get("hidden_categories", ()))
         name_filters = cfg.get("name_filters", {}) or {}
         show_player_names = bool(name_filters.get("player", True))
         show_important_names = bool(name_filters.get("important", True))
-        png_policy = cfg.get("png_export")
         active_profile = _active_profile(cfg)
-        static_profile = _is_static_png(cfg)
+        static_profile = active_profile.get("target") in {"normal_png", "transit_png"}
         visibility = cfg.get("visibility_snapshot")
-        has_visibility_snapshot = isinstance(visibility, dict)
+        has_visibility_snapshot = visibility is not None
         name_visibility = (visibility.get("names", {})
                            if has_visibility_snapshot else {})
-        from ..services.poi.visibility import visible_pois
         growth = self.ctx.shared.get("city_growth")
-        for poi in visible_pois(catalog, cfg,
-                                visibility_snapshot=visibility):
+        for poi, poi_group, group in items:
             if growth and growth[0].poi_stage(poi.source.kind, poi.source.id) > growth[1]:
                 continue
             category = str(getattr(poi, "kind", getattr(poi, "category", "")))
-            poi_group = poi_group_for(poi)
-            owner = sublayer_for(poi)
-            if self.sublayer is not None and owner != self.sublayer:
-                continue
-            if (not has_visibility_snapshot
-                    and not cfg.get(owner, {}).get("enabled", True)):
-                continue
             if static_profile:
                 if (getattr(poi, "parent_poi_id", "")
                         and not bool(active_profile.get(
                             "png_internal_buildings", False))):
                     continue
-            elif png_policy:
-                if ((owner == "building" or getattr(poi.source, "kind", "") == "building")
-                        and getattr(poi, "parent_poi_id", "")
-                        and not png_policy["internal_buildings"]):
-                    continue
             elif float(getattr(self.ctx, "final_zoom", 1.0)) < float(getattr(poi, "min_zoom", 0.0)):
-                continue
-            if not (has_visibility_snapshot or static_profile) and category in hidden_categories:
                 continue
             if not (has_visibility_snapshot or static_profile) and int(getattr(poi, "priority", 0)) < min_priority:
                 continue
@@ -284,7 +242,7 @@ class POIIconLayer(Layer):
             name_source = str(getattr(name_obj, "source", "") or "").casefold()
             label = str(getattr(name_obj, "text", "") or "").strip()
             if has_visibility_snapshot:
-                if not bool(name_visibility.get(poi_visibility_group_for(poi), True)):
+                if not bool(name_visibility.get(group, True)):
                     label = ""
             elif not static_profile:
                 is_player_name = name_source in {
@@ -316,13 +274,11 @@ class POIIconLayer(Layer):
                 category=category,
                 priority=int(getattr(poi, "priority", 0)),
                 source=source,
-                pool_key=str(getattr(poi, "pool_key", "") or ""),
                 draw_name=bool(getattr(poi, "draw_name", True) or name_source == "category")
                 and bool(label),
                 station_box=station.symbol_box if station is not None else None,
                 name_source=name_source,
                 semantic_level=str(getattr(poi, "semantic_level", "BUILDING")),
-                group_id=str(getattr(poi, "group_id", "") or ""),
                 parent_poi_id=str(getattr(poi, "parent_poi_id", "") or ""),
                 poi_id=str(getattr(poi, "id", "")),
                 poi_group=poi_group,
@@ -347,7 +303,6 @@ class POIIconLayer(Layer):
         self._occupancy = ctx.shared.setdefault("poi_name_occupancy", _Occupancy())
         self._defer_names = True
         self._pending_names = []
-        ctx.shared["station_poi_items"] = items
         ctx.shared["station_poi_by_stop"] = {stop_id: item for item in items for stop_id in item.member_stop_ids}
         for item in items:
             self._draw_icon(item, 0, False, 0)
@@ -370,7 +325,7 @@ class POIIconLayer(Layer):
             icon_occupancy = _Occupancy()
             # 子图层先预留图标位置，再共享标注占位空间；交通标注优先。
             for child in self._children:
-                child._prepared_catalogs = self._prepared_catalogs
+                child._prepared = self._prepared
                 child._occupancy = occupancy
                 child._icon_occupancy = icon_occupancy
                 child._defer_names = True
@@ -388,26 +343,18 @@ class POIIconLayer(Layer):
                 for args in child._pending_names:
                     child._draw_icon_name(*args)
             return
-        # POI 目录服务经 MapDocumentView 从 CMM 惰性取数。
-        mapdata = (ctx.session._legacy_view() if ctx.session is not None
-                   else document)
-        base_cfg = ctx.style.get("poi_icons", {})
-        cfg = {**base_cfg, **base_cfg.get(self.sublayer, {})}
-        active_profile = _active_profile(cfg)
-        static_profile = _is_static_png(cfg)
-        has_visibility_snapshot = isinstance(
-            cfg.get("visibility_snapshot"), dict)
-        if not has_visibility_snapshot and not base_cfg.get("enabled", True):
-            return
-        if not has_visibility_snapshot and not cfg.get("enabled", True):
-            return
         policy = ctx.detail_policy
-        # 内部强简化档完全关闭 POI；公共交通专用叠加层强制保留。
-        png_policy = cfg.get("png_export")
-        if (not png_policy and not static_profile
-                and active_profile.get("target") != "preview"
-                and not self.force_detail and policy.poi_max_per_cell == 0):
-            return
+        if self._prepared is not None:
+            if self.sublayer not in self._prepared:
+                return
+            cfg, _ = self._prepared[self.sublayer]
+        else:
+            cfg = _sublayer_config(ctx.style.get("poi_icons", {}), self.sublayer, policy, self.force_detail)
+            if cfg is None:
+                return
+        mapdata = ctx.session._legacy_view() if ctx.session is not None else document
+        active_profile = _active_profile(cfg)
+        static_profile = active_profile.get("target") in {"normal_png", "transit_png"}
 
         # 懒加载图标工具
         if (self.icon_map is None
@@ -418,8 +365,7 @@ class POIIconLayer(Layer):
         self._poi_cfg = cfg
         self._active_profile = active_profile
         self._static_png_profile = static_profile
-        self._overlap_avoidance = bool(active_profile.get(
-            "overlap_avoidance", bool(png_policy)))
+        self._overlap_avoidance = bool(active_profile.get("overlap_avoidance", False))
         self._raster_scale = ctx.zoom / max(float(ctx.final_zoom), 1e-9)
         self._collision_scale = self._raster_scale if static_profile else 1.0
         defer_to_parent = getattr(self, "_defer_names", False)
@@ -431,7 +377,6 @@ class POIIconLayer(Layer):
         # 放大倍数（相对 4096 全图基准），图标/簇网格随特写等比放大
         self.render_scale = ctx.zoom
 
-        transit_only = self.transit_only
         size_zoom = 1.0 if static_profile else self._raster_scale
         raster_scale = self._raster_scale if static_profile else 1.0
         icon_size_value = _resolve_size(cfg['icon_size'], size_zoom)
@@ -445,8 +390,6 @@ class POIIconLayer(Layer):
         min_priority = int(cfg.get("min_priority", 15))
         if static_profile:
             min_priority = 0
-        elif png_policy:
-            min_priority = 35 if png_policy["mode"] == "major" else 0
         elif not self.force_detail and policy.poi_min_priority is not None:
             min_priority = max(min_priority, policy.poi_min_priority)
         show_categories = set(cfg.get("categories", []))
@@ -464,25 +407,20 @@ class POIIconLayer(Layer):
         if ctx.shared.get('artwork_capture') is not None:
             icon_candidates.sort(key=lambda p: p.poi_id)
         selected = self._visual_cluster(icon_candidates, cfg)
-        capture = ctx.shared.get('artwork_capture')
-        if capture is not None:
-            selected_ids = {poi.poi_id for poi in selected}
-            capture.diagnostics['facilitySelection'].extend(
-                {'id': poi.poi_id, 'reason': 'selected' if poi.poi_id in selected_ids else 'density',
-                 'iconStatus': self.icon_map.icon_status(poi.icon_id)} for poi in icon_candidates)
-
-        # 3. 加载精灵图
-        self._load_sprite(cfg)
+        text_only = cfg.get("text_only", False)
 
         # 4. 渲染图标（按优先级从低到高，保证高优先级在上层）
-        if png_policy or static_profile:
+        if static_profile:
             selected.sort(key=lambda p: (bool(p.parent_poi_id),
                                         p.name_source != "custom", -p.priority,
                                         p.category, p.px, p.py, p.label))
         else:
             selected.sort(key=lambda p: (-p.priority, p.category, p.px, p.py, p.label))
         for poi in selected:
-            self._draw_icon(poi, icon_size, bg_circle, bg_circle_size)
+            if text_only:
+                self._queue_unpainted_name(poi, icon_size)
+            else:
+                self._draw_icon(poi, icon_size, bg_circle, bg_circle_size)
         for poi in pois:
             if self.icon_map.icon_status(poi.icon_id) == "empty":
                 self._queue_unpainted_name(poi, icon_size)
@@ -491,114 +429,53 @@ class POIIconLayer(Layer):
                 self._draw_icon_name(*args)
         self._defer_names = defer_to_parent
 
-    # ---- 初始化 ----
-
     def _visual_cluster(self, pois, cfg):
-        png_policy = cfg.get("png_export")
-        active_profile = _active_profile(cfg)
-        target = active_profile.get("target")
-        if active_profile.get("view") in {"normal", "transit", "metro"}:
-            filters = active_profile.get("distance_filters", {})
-            if any(group["distance_filter_enabled"] for group in filters.values()):
-                pois = filter_pois_by_distance(pois, {"groups": filters},
-                    allow_different_station_names=active_profile.get("allow_different_station_names", False))
-            if not active_profile["density_enabled"]:
-                return list(pois)
-            grid, limit = poi_density_params(active_profile["density_tier"])
-            aa = self.ctx.zoom / self.ctx.final_zoom
-            return select_pois(pois, grid_size=grid, max_per_cell=limit,
-                               origin=self.ctx.transform(0, 0), pixel_scale=aa)
-        if target in {"normal_png", "transit_png"}:
-            selected = filter_pois_by_distance(
-                pois, active_profile,
-                allow_different_station_names=bool(
-                    active_profile.get("allow_different_station_names", False)),
-            )
-            aa = self.ctx.zoom / self.ctx.final_zoom
-            grid = float(cfg.get('grid_size', 90))
-            limit = int(cfg.get("max_per_cell", 2))
-            return select_pois(
-                selected, grid_size=grid, max_per_cell=limit,
-                origin=self.ctx.transform(0, 0), pixel_scale=aa,
-            )
-        if target == "preview":
-            if not bool(active_profile.get("density_enabled", True)):
-                return list(pois)
-            grid, limit = poi_density_params(
-                active_profile.get("density_tier", "standard"))
-            final_zoom = float(self.ctx.final_zoom)
-            aa = self.ctx.zoom / final_zoom if final_zoom > 0 else 1.0
-            if not self.force_detail:
-                grid *= self.ctx.detail_policy.poi_grid_multiplier
-                cap = self.ctx.detail_policy.poi_max_per_cell
-                if cap is not None:
-                    limit = min(limit, cap)
-            return select_pois(
-                pois, grid_size=grid, max_per_cell=limit,
-                origin=self.ctx.transform(0, 0), pixel_scale=aa,
-                # 预览密度统一作用于候选对象；设施子对象的可见性独立，但不免除同格配额。
-            )
-        if png_policy:
-            if self.sublayer == "building" and not png_policy["merge_same_kind"]:
-                return list(pois)
-            final_zoom = float(self.ctx.final_zoom)
-            aa = self.ctx.zoom / final_zoom if final_zoom > 0 else 1.0
-            # 使用完整输出画布，而非当前分块或抗锯齿尺寸；仅提高分辨率不应增加 POI 数量。
-            width = getattr(self.ctx, "canvas_width", 0) or self.ctx.image.width
-            height = getattr(self.ctx, "canvas_height", 0) or self.ctx.image.height
-            layout_scale = max(width, height) / aa / 4096.0
-            major = png_policy["mode"] == "major"
-            grid = (110.0 if major else 70.0) * layout_scale
-            return select_pois(
-                pois, grid_size=grid, max_per_cell=2 if major else 4,
-                origin=self.ctx.transform(0, 0), pixel_scale=aa,
-            )
-        owner_key = "transit_merge_enabled" if self.sublayer == "transit" else "building_merge_enabled"
-        if not cfg.get("visual_merge_enabled", cfg.get(owner_key, cfg.get("merge_enabled", True))):
-            return list(pois)
-        final_zoom = float(self.ctx.final_zoom)
-        aa = self.ctx.zoom / final_zoom if final_zoom > 0 else 1.0
-        grid = float(cfg.get("grid_size", 90))
-        limit = int(cfg.get("max_per_cell", 2))
-        if not self.force_detail:
-            grid *= self.ctx.detail_policy.poi_grid_multiplier
-            cap = self.ctx.detail_policy.poi_max_per_cell
-            if cap is not None:
-                limit = min(limit, cap)
+        """按最终像素筛选一次，所有分块共用地图原点。"""
+        profile = _active_profile(cfg)
         origin = self.ctx.transform(0, 0)
-        unit = self.ctx.transform(1, 0)
-        ppm = math.hypot(unit[0]-origin[0], unit[1]-origin[1]) / aa
-        distance_key = "hub_core_m" if self.sublayer == "transit" else "block_gap_m"
-        distance = float(cfg.get("visual_merge_distance", cfg.get(distance_key, cfg.get("merge_distance", 0))))
-        return select_pois(pois, grid_size=grid, max_per_cell=limit,
-                           origin=origin, pixel_scale=aa, distance_px=max(0, distance)*ppm,
-                           pixels_per_world=ppm,
-                           overrides=cfg.get("visual_merge_overrides", cfg.get("merge_overrides", {})))
+        aa = self.ctx.zoom / self.ctx.final_zoom
+        distance, ppm, overrides = 0, 1, None
+        if profile:
+            filters = profile.get("distance_filters", {})
+            if any(group["distance_filter_enabled"] for group in filters.values()):
+                pois = filter_pois_by_distance(
+                    pois, {"groups": filters},
+                    allow_different_station_names=profile["allow_different_station_names"])
+            if not profile["density_enabled"]:
+                return list(pois)
+            grid, limit = poi_density_params(profile["density_tier"])
+        else:
+            # 主题样图和直接使用样式的绘制没有作业配置。
+            owner = "transit" if self.sublayer == "transit" else "building"
+            if not cfg.get("visual_merge_enabled", cfg.get(owner + "_merge_enabled", cfg.get("merge_enabled", True))):
+                return list(pois)
+            grid, limit = float(cfg.get("grid_size", 90)), int(cfg.get("max_per_cell", 2))
+            if not self.force_detail:
+                policy = self.ctx.detail_policy
+                grid *= policy.poi_grid_multiplier
+                if policy.poi_max_per_cell is not None:
+                    limit = min(limit, policy.poi_max_per_cell)
+            distance_key = "hub_core_m" if self.sublayer == "transit" else "block_gap_m"
+            distance = float(cfg.get("visual_merge_distance", cfg.get(distance_key, cfg.get("merge_distance", 0))))
+            overrides = cfg.get("visual_merge_overrides", cfg.get("merge_overrides"))
+            if distance or overrides:
+                ppm = math.dist(origin, self.ctx.transform(1, 0)) / aa
 
-    @staticmethod
-    def _resolve_icons_dir(icons_dir) -> str:
-        """所有主题共用 CSLModernMap 素材库。"""
-        return os.path.normpath(str(icons_library_dir("cn_icons")))
+        return select_pois(pois, grid_size=grid, max_per_cell=limit,
+                           origin=origin, pixel_scale=aa, distance_px=max(0, distance) * ppm,
+                           pixels_per_world=ppm, overrides=overrides)
 
     def _init_icon_tools(self, cfg: dict) -> None:
         from poi_icon_utils import POIIconMap
-        icons_dir = self._resolve_icons_dir(cfg.get("icons_dir"))
-        self._icons_dir = icons_dir
-        json_path = os.path.join(icons_dir, "icons_map.json")
+        json_path = icons_library_dir("cn_icons") / "icons_map.json"
         style = getattr(getattr(self, "ctx", None), "style", None)
         mapping_path = (style.get("_poi_mapping_override") if style is not None
                         else cfg.get("_poi_mapping_override"))
         self.icon_map = POIIconMap(json_path, mapping_path=mapping_path,
                                    appearance=cfg.get("appearance", "light"))
-        self._sprite_img = None
         self._icon_cache.clear()
         self._icon_sources.clear()
         self._color_cache.clear()
-
-    def _load_sprite(self, cfg: dict) -> None:
-        if self._sprite_img is not None:
-            return
-        self._sprite_img = self.icon_map.load_sprite(cfg.get("sprite"))
 
     # ---- POI 收集 ----
 
@@ -628,10 +505,7 @@ class POIIconLayer(Layer):
         if poi.symbol is not None:
             poi.symbol()
             x0, y0, x1, y1 = poi.symbol_box
-            capture = self.ctx.shared.get('artwork_capture')
-            self._occupancy.add(poi.symbol_box, poi.poi_id if capture is not None else None)
-            if capture is not None:
-                capture.diagnostics['symbols'].append({'id': poi.poi_id, 'box': poi.symbol_box})
+            self._occupancy.add(poi.symbol_box)
             if poi.draw_name and poi.label:
                 self._pending_names.append((poi, icon_size, x0, y0, x1-x0, y1-y0))
             return
@@ -639,8 +513,7 @@ class POIIconLayer(Layer):
         cache_key = (poi.icon_id, icon_size)
         if cache_key not in self._icon_cache:
             try:
-                source_img = self.icon_map.render_icon(
-                    poi.icon_id, sprite_image=self._sprite_img)
+                source_img = self.icon_map.render_icon(poi.icon_id)
             except FileNotFoundError:
                 if poi.poi_group != "area":
                     raise
@@ -650,16 +523,17 @@ class POIIconLayer(Layer):
                 LOGGER.warning("Missing POI icon asset: %s", poi.icon_id)
                 self._icon_cache[cache_key] = None
                 return
-            self._icon_sources[poi.icon_id] = source_img
+            self._icon_sources[poi.icon_id] = (source_img, source_img.getbbox() or (0, 0, *source_img.size))
             scale = icon_size / source_img.width
             icon_img = source_img.resize((max(1, int(source_img.width * scale)),
                                          max(1, int(source_img.height * scale))), Image.LANCZOS)
-            self._icon_cache[cache_key] = icon_img
+            self._icon_cache[cache_key] = (icon_img, icon_img.getbbox() or (0, 0, *icon_img.size))
 
-        icon_img = self._icon_cache[cache_key]
-        if icon_img is None:
+        cached = self._icon_cache[cache_key]
+        if cached is None:
             return
-        source_img = self._icon_sources.get(poi.icon_id)
+        icon_img, visible = cached
+        source_img, source_visible = self._icon_sources[poi.icon_id]
         bg_circle = bg_circle and not self.icon_map.get_icon(poi.icon_id).get("borderless", False)
 
         ox = oy = 0.0
@@ -671,25 +545,16 @@ class POIIconLayer(Layer):
             ox = poi.station_box[2] - poi.px + half_w + gap
             oy = poi.station_box[1] - poi.py - half_h - gap
 
-        x = int(round(poi.px + ox - icon_img.width / 2))
-        y = int(round(poi.py + oy - icon_img.height / 2))
-        visible = icon_img.getbbox() or (0, 0, icon_img.width, icon_img.height)
-        png_policy = self._poi_cfg.get("png_export")
-        png_output = bool(png_policy) or bool(
-            getattr(self, "_static_png_profile", False))
-        pad = self._poi_cfg.get('symbol_padding', 2) * self._raster_scale
+        center_x, center_y = poi.px + ox, poi.py + oy
+        x = round(center_x - icon_img.width / 2)
+        y = round(center_y - icon_img.height / 2)
+        padding = self._poi_cfg.get('symbol_padding', 2)
+        pad = padding * self._raster_scale
         box = (x + visible[0] - pad, y + visible[1] - pad,
                x + visible[2] + pad, y + visible[3] + pad)
         icon_occupancy = getattr(self, "_icon_occupancy", None)
-        if png_output and bg_circle:
-            radius = bg_circle_size / 2
-            box = (min(box[0], poi.px + ox - radius - pad),
-                   min(box[1], poi.py + oy - radius - pad),
-                   max(box[2], poi.px + ox + radius + pad),
-                   max(box[3], poi.py + oy + radius + pad))
         static_layout_box = None
-        if (getattr(self, "_static_png_profile", False)
-                and source_img is not None):
+        if self._static_png_profile:
             scale = max(float(self._raster_scale), 1e-9)
             base_icon = max(float(getattr(self, "_logical_icon_size", icon_size)), 0.0)
             source_factor = base_icon / max(float(source_img.width), 1.0)
@@ -699,13 +564,11 @@ class POIIconLayer(Layer):
             anchor_y = (poi.py + oy) / scale
             logical_x = anchor_x - logical_width / 2.0
             logical_y = anchor_y - logical_height / 2.0
-            source_visible = source_img.getbbox() or (
-                0, 0, source_img.width, source_img.height)
             static_layout_box = (
-                logical_x + source_visible[0] * source_factor - self._poi_cfg.get('symbol_padding', 2),
-                logical_y + source_visible[1] * source_factor - self._poi_cfg.get('symbol_padding', 2),
-                logical_x + source_visible[2] * source_factor + self._poi_cfg.get('symbol_padding', 2),
-                logical_y + source_visible[3] * source_factor + self._poi_cfg.get('symbol_padding', 2),
+                logical_x + source_visible[0] * source_factor - padding,
+                logical_y + source_visible[1] * source_factor - padding,
+                logical_x + source_visible[2] * source_factor + padding,
+                logical_y + source_visible[3] * source_factor + padding,
             )
             if bg_circle:
                 radius = float(getattr(self, "_logical_bg_circle_size", bg_circle_size)) / 2.0
@@ -728,18 +591,13 @@ class POIIconLayer(Layer):
                 "preview", "normal_png", "transit_png"}:
             declutter = bool(getattr(self, "_overlap_avoidance", True))
         else:
-            declutter = (bool(png_policy) or (
-                self._poi_cfg.get("declutter", True)
+            declutter = (self._poi_cfg.get("declutter", True)
                 and poi.category in {"residential", "commercial", "office", "industry"}
-                and poi.name_source == "fallback"))
+                and poi.name_source == "fallback")
         collision_box = (static_layout_box if static_layout_box is not None
                          else self._collision_box(box))
         if (declutter and icon_occupancy is not None
                 and icon_occupancy.overlaps(collision_box)):
-            capture = self.ctx.shared.get('artwork_capture')
-            if capture is not None:
-                capture.diagnostics['symbols'].append({'id': poi.poi_id, 'box': collision_box,
-                                                      'reason': 'icon-overlap'})
             return
         if declutter and icon_occupancy is not None:
             icon_occupancy.add(collision_box)
@@ -780,9 +638,7 @@ class POIIconLayer(Layer):
             capture.image(poi.poi_id + ":icon", source_img,
                           (x, y, x + icon_img.width, y + icon_img.height))
         if (declutter or capture is not None) and hasattr(self, "_occupancy"):
-            self._occupancy.add(collision_box, poi.poi_id if capture is not None else None)
-        if capture is not None:
-            capture.diagnostics['symbols'].append({'id': poi.poi_id, 'box': collision_box})
+            self._occupancy.add(collision_box)
 
         # 名称放在完整符号边界外，避免候选位置与自己的图标碰撞而丢失。
         if poi.draw_name and poi.label:
@@ -816,7 +672,7 @@ class POIIconLayer(Layer):
         if icon_id in self._color_cache:
             return self._color_cache[icon_id]
         try:
-            raw = self.icon_map.crop_icon(icon_id, sprite_image=self._sprite_img)
+            raw = self.icon_map.render_icon(icon_id)
         except FileNotFoundError:
             LOGGER.warning("Missing POI icon asset: %s", icon_id)
             raw = None
@@ -832,18 +688,9 @@ class POIIconLayer(Layer):
         self._color_cache[icon_id] = color
         return color
 
-    def _get_font(self, size: float, text: str = "", *, minimum_size: int = 6) -> ImageFont.FreeTypeFont:
-        cfg = getattr(self, "_poi_cfg", {})
-        path = resolve_text_font(cfg.get("font"), text=text)
-        key = (round(size, 1), str(path or ""), minimum_size)
-        if key not in self._font_cache:
-            size_px = max(int(round(size)), minimum_size)
-            try:
-                self._font_cache[key] = (ImageFont.truetype(str(path), size_px)
-                                         if path else load_pillow_font(size_px, minimum_size=minimum_size))
-            except OSError:
-                self._font_cache[key] = load_pillow_font(size_px, minimum_size=minimum_size)
-        return self._font_cache[key]
+    def _get_font(self, size: float, *, minimum_size: int = 6) -> ImageFont.FreeTypeFont:
+        family = getattr(self, "_poi_cfg", {}).get("font")
+        return load_pillow_font(size, family, minimum_size=minimum_size, cache=self._font_cache)
 
     def _draw_icon_name(self, poi: POIItem, icon_size: int,
                         ix: int, iy: int, iw: int, ih: int,
@@ -858,7 +705,7 @@ class POIIconLayer(Layer):
         """
         cfg = {**getattr(self, "_poi_cfg", self.ctx.style.get("poi_icons", {})),
                **(poi.name_style or {})}
-        has_snapshot = isinstance(cfg.get("visibility_snapshot"), dict)
+        has_snapshot = cfg.get("visibility_snapshot") is not None
         if not has_snapshot and not cfg.get("show_name", True):
             return
         static_layout = bool(getattr(self, "_static_png_profile", False))
@@ -869,13 +716,11 @@ class POIIconLayer(Layer):
         if transit_name:
             size = max(1, _resolve_size(cfg["transit_name_size"], size_zoom))
         else:
-            size = _resolve_size(cfg["name_size"],
-                                 size_zoom)
+            size = _resolve_size(cfg["name_size"], size_zoom)
         if size < minimum_size:
             return
-        offset = (_resolve_size(cfg.get("name_offset", 3), size_zoom)
-                 )
-        font = poi.name_font or self._get_font(size, poi.label, minimum_size=minimum_size)
+        offset = _resolve_size(cfg.get("name_offset", 3), size_zoom)
+        font = poi.name_font or self._get_font(size, minimum_size=minimum_size)
         # 预览与导出读取相同的描边颜色和像素宽度。
         stroke_hex = str(cfg.get("name_stroke", "#FFFFFF") or "")
         stroke_width = float(cfg['name_stroke_width']) * size_zoom
@@ -888,111 +733,73 @@ class POIIconLayer(Layer):
         tw, th = bbox[2] - bbox[0], bbox[3] - bbox[1]
         if tw <= 0 or th <= 0:
             return
-        pad = stroke + cfg.get('name_padding', 4) * size_zoom
-        logical_width = tw + pad * 2
-        logical_height = th + pad * 2
         capture = self.ctx.shared.get('artwork_capture')
+        padding = cfg.get('name_padding', 4)
         if capture is not None:
-            raster_font = font.font_variant(size=max(round(size*4), 1))
-            raster_stroke = max(round(stroke_width*4), 0) if stroke_hex else 0
-            raster_bbox = raster_font.getbbox(poi.label, stroke_width=raster_stroke)
-            padding = cfg.get('name_padding', 4)
-            raster_pad = max(round((raster_stroke/4+padding)*4), 1)
-            raster = Image.new('RGBA', (raster_bbox[2]-raster_bbox[0]+2*raster_pad,
-                                        raster_bbox[3]-raster_bbox[1]+2*raster_pad))
-            ImageDraw.Draw(raster).text((raster_pad-raster_bbox[0], raster_pad-raster_bbox[1]),
-                poi.label, font=raster_font, fill=fill, stroke_width=raster_stroke, stroke_fill=stroke_rgb)
-            logical_width, logical_height = raster.width/4, raster.height/4
-            run = capture.text_run(poi.label, raster_font,
-                ((raster_pad-raster_bbox[0])/4, (raster_pad-raster_bbox[1])/4),
-                stroke_width=raster_stroke/4)
-            run['fontSize'] /= 4
-            run['advance'] /= 4
-            run['baseline'][1] -= raster_font.getmetrics()[0]*3/4
-            run['rasterScale'] = 4
-        if static_layout and capture is None:
-            # 按最终像素测量，只在字形抗锯齿时进行超采样。
-            raster_font = self._get_font(size * scale, poi.label, minimum_size=minimum_size)
-            raster_stroke = (
-                max(int(round(stroke * scale)), 1) if stroke > 0 else 0)
-            raster_bbox = probe.textbbox(
-                (0, 0), poi.label, font=raster_font,
-                stroke_width=raster_stroke)
-            raster_pad = max(1, int(round(pad * scale)))
-            raster_size = (
-                max(1, int(round(logical_width * scale))),
-                max(1, int(round(logical_height * scale))),
-            )
-            img = Image.new("RGBA", raster_size, (0, 0, 0, 0))
-            d = ImageDraw.Draw(img)
-            d.text((raster_pad - raster_bbox[0],
-                    raster_pad - raster_bbox[1]), poi.label,
-                   font=raster_font, fill=fill,
-                   stroke_width=raster_stroke, stroke_fill=stroke_rgb)
-        elif capture is None:
-            img = Image.new("RGBA", (max(round(logical_width), 1), max(round(logical_height), 1)),
-                            (0, 0, 0, 0))
-            d = ImageDraw.Draw(img)
-            d.text((pad - bbox[0], pad - bbox[1]), poi.label, font=font,
-                   fill=fill, stroke_width=stroke, stroke_fill=stroke_rgb)
+            raster_font = capture.raster_font(font, max(round(size * 4), 1))
+            raster_stroke = max(round(stroke_width * 4), 0) if stroke_hex else 0
+            raster_bbox = probe.textbbox((0, 0), poi.label, font=raster_font, stroke_width=raster_stroke)
+            raster_pad = max(round(raster_stroke + padding * 4), 1)
+            raster_size = (math.ceil(raster_bbox[2] - raster_bbox[0]) + 2 * raster_pad,
+                           math.ceil(raster_bbox[3] - raster_bbox[1]) + 2 * raster_pad)
+            logical_width, logical_height = raster_size[0] / 4, raster_size[1] / 4
+        else:
+            pad = stroke + padding * size_zoom
+            logical_width, logical_height = tw + pad * 2, th + pad * 2
+            raster_font, raster_stroke, raster_bbox, raster_pad = font, stroke, bbox, pad
+            # 静态输出按最终像素排版，只有超采样时才需要另一套字形尺寸。
+            if static_layout:
+                raster_font = self._get_font(size * scale, minimum_size=minimum_size)
+                raster_stroke = max(round(stroke * scale), 1) if stroke > 0 else 0
+                raster_pad = max(1, round(pad * scale))
+                if raster_font is not font or raster_stroke != stroke:
+                    raster_bbox = probe.textbbox((0, 0), poi.label, font=raster_font,
+                                                 stroke_width=raster_stroke)
+            factor = scale if static_layout else 1
+            raster_size = (max(1, round(logical_width * factor)), max(1, round(logical_height * factor)))
+
+        raster = Image.new("RGBA", raster_size)
+        ImageDraw.Draw(raster).text((raster_pad - raster_bbox[0], raster_pad - raster_bbox[1]),
+            poi.label, font=raster_font, fill=fill, stroke_width=raster_stroke, stroke_fill=stroke_rgb)
+        img = raster
         if capture is not None:
-            img = raster.resize((max(round(logical_width), 1), max(round(logical_height), 1)), Image.Resampling.LANCZOS)
-        # 文字垂直居中于图标，水平位于图标右侧（始终水平正立）
+            img = raster.resize((max(round(logical_width), 1), max(round(logical_height), 1)),
+                                Image.Resampling.LANCZOS)
+
+        # 文字垂直居中于图标，默认放在图标右侧。
         if static_layout:
             if layout_box is None:
                 ix, iy, iw, ih = ix / scale, iy / scale, iw / scale, ih / scale
             else:
                 ix, iy, iw, ih = layout_box
-            cx = ix + iw + offset + tox
-            ty = iy + ih / 2 + toy
-            x = int(round(cx))
-            y = int(round(ty - logical_height / 2))
-        else:
-            cx = ix + iw + offset + tox
-            ty = iy + ih / 2 + toy
-            x = int(round(cx))
-            y = int(round(ty - (logical_height if capture is not None else img.height) / 2))
+        height = logical_height if static_layout or capture is not None else img.height
+        x = round(ix + iw + offset + tox)
+        y = round(iy + ih / 2 + toy - height / 2)
         occupancy = getattr(self, "_occupancy", None)
-        candidates = [(x, y), (int(round(ix - offset - logical_width)), y),
-                      (int(round(ix + iw / 2 - logical_width / 2)),
-                       int(round(iy - offset - logical_height))),
-                      (int(round(ix + iw / 2 - logical_width / 2)),
-                       int(round(iy + ih + offset)))]
         profile_layout = getattr(self, "_active_profile", {}).get("target") in {
             "preview", "normal_png", "transit_png"}
         avoid = (bool(getattr(self, "_overlap_avoidance", True))
                  if profile_layout else True)
-        candidate_boxes = [(px, py, px+logical_width, py+logical_height) for px, py in candidates]
-        scores = ([occupancy.overlap_area(box if static_layout else self._collision_box(box))
-                   if occupancy is not None else 0 for box in candidate_boxes] if capture is not None else [])
         if avoid and occupancy is not None:
+            candidates = [(x, y), (int(round(ix - offset - logical_width)), y),
+                          (int(round(ix + iw / 2 - logical_width / 2)),
+                           int(round(iy - offset - logical_height))),
+                          (int(round(ix + iw / 2 - logical_width / 2)),
+                           int(round(iy + ih + offset)))]
+
             def score(point):
                 x, y = point
                 box = (x, y, x + logical_width, y + logical_height)
                 return occupancy.overlap_area(box if static_layout else self._collision_box(box))
-            candidates = sorted(candidates, key=score)
-        for x, y in candidates:
-            box = (x, y, x + logical_width, y + logical_height)
-            collision_box = box if static_layout else self._collision_box(box)
-            overlap = occupancy.overlap_area(collision_box) if capture is not None and occupancy is not None else 0
-            conflicts = occupancy.conflicts(collision_box) if capture is not None and occupancy is not None else []
-            if (avoid or capture is not None) and occupancy is not None:
-                occupancy.add(collision_box, poi.poi_id+':name' if capture is not None else None)
-            paste_x = int(round(x * scale)) if static_layout else x
-            paste_y = int(round(y * scale)) if static_layout else y
-            self.ctx.image.paste(img, (paste_x, paste_y), img)
-            capture = self.ctx.shared.get("artwork_capture")
-            if capture is not None:
-                run['baseline'][0] += x
-                run['baseline'][1] += y
-                capture.image(poi.poi_id + ":name", raster,
-                              (x, y, x + logical_width, y + logical_height), text_run=run)
-                capture.diagnostics['names'].append({'id': poi.poi_id, 'text': poi.label,
-                    'candidates': candidate_boxes, 'scores': scores, 'box': box,
-                    'overlap': overlap, 'conflicts': conflicts,
-                    'avoid': avoid})
-            self.ctx.shared.setdefault("painted_poi_name_groups", set()).add(poi.group_id)
-            break
+            x, y = min(candidates, key=score)
+        box = (x, y, x + logical_width, y + logical_height)
+        if (avoid or capture is not None) and occupancy is not None:
+            occupancy.add(box if static_layout else self._collision_box(box))
+        paste_x = int(round(x * scale)) if static_layout else x
+        paste_y = int(round(y * scale)) if static_layout else y
+        self.ctx.image.paste(img, (paste_x, paste_y), img)
+        if capture is not None:
+            capture.image(poi.poi_id + ":name", raster, box, title=poi.label)
 
 
 class BuildingPOILayer(POIIconLayer):

@@ -102,11 +102,6 @@ Could not open folder: </value>
     <value>Exporting…</value>
     <comment>ExportWindow.cs:942</comment>
   </data>
-  <data name="ExportWindow_HandleEventAsync_64A2BC1A37" xml:space="preserve">
-    <value>
-Import the .rmp.json file from this folder using the Open menu in Rail Map Painter.</value>
-    <comment>ExportWindow.cs:974</comment>
-  </data>
   <data name="ExportWindow_HandleEventAsync_76AA0EDA7A" xml:space="preserve">
     <value>Export complete: </value>
     <comment>ExportWindow.cs:1006</comment>
@@ -165,17 +160,9 @@ Could not open webpage: </value>
     <value>Fit automatically</value>
     <comment>ExportWindow.Preview.cs:225</comment>
   </data>
-  <data name="ExportWindow_Preview_BuildStatePane_2584921CF7" xml:space="preserve">
-    <value>Export contents</value>
-    <comment>ExportWindow.Preview.cs:280</comment>
-  </data>
   <data name="ExportWindow_Preview_BuildStatePane_6FB4C5C8E4" xml:space="preserve">
     <value>Range reference</value>
     <comment>ExportWindow.Preview.cs:273</comment>
-  </data>
-  <data name="ExportWindow_Preview_BuildStatePane_A41EB6B5A2" xml:space="preserve">
-    <value>View all contents</value>
-    <comment>ExportWindow.Preview.cs:285</comment>
   </data>
   <data name="ExportWindow_Preview_FormatDescription_95E163193C" xml:space="preserve">
     <value>Web page · interactive, zoomable map</value>
@@ -189,10 +176,6 @@ Could not open webpage: </value>
     <value>Route project · edit in Rail Map Generator</value>
     <comment>ExportWindow.Preview.cs:92</comment>
   </data>
-  <data name="ExportWindow_Preview_FormatDescription_D1B9C29526" xml:space="preserve">
-    <value>Network project · edit in Rail Map Painter</value>
-    <comment>ExportWindow.Preview.cs:93</comment>
-  </data>
   <data name="ExportWindow_Preview_FormatDescription_F3E27B053E" xml:space="preserve">
     <value>GeoPackage (.gpkg) + GeoTIFF (.tif) + QGIS (.qml)</value>
     <comment>ExportWindow.Preview.cs:91</comment>
@@ -200,78 +183,6 @@ Could not open webpage: </value>
   <data name="ExportWindow_Preview_InitializeResults_0A07FEF6ED" xml:space="preserve">
     <value>Retry export</value>
     <comment>ExportWindow.Preview.cs:375</comment>
-  </data>
-  <data name="ExportWindow_Preview_InitializeResults_1559A0A78F" xml:space="preserve">
-    <value>Invalidated</value>
-    <comment>ExportWindow.Preview.cs:372</comment>
-  </data>
-  <data name="ExportWindow_Preview_InitializeResults_28384D7AFD" xml:space="preserve">
-    <value>Failed</value>
-    <comment>ExportWindow.Preview.cs:372</comment>
-  </data>
-  <data name="ExportWindow_Preview_InitializeResults_3E6886D17A" xml:space="preserve">
-    <value>Export complete</value>
-    <comment>ExportWindow.Preview.cs:373</comment>
-  </data>
-  <data name="ExportWindow_Preview_InitializeResults_402590868F" xml:space="preserve">
-    <value>Unavailable</value>
-    <comment>ExportWindow.Preview.cs:372</comment>
-  </data>
-  <data name="ExportWindow_Preview_InitializeResults_60120FF05F" xml:space="preserve">
-    <value>Enter a value</value>
-    <comment>ExportWindow.Preview.cs:372</comment>
-  </data>
-  <data name="ExportWindow_Preview_InitializeResults_B7D961B0C1" xml:space="preserve">
-    <value>No match</value>
-    <comment>ExportWindow.Preview.cs:372</comment>
-  </data>
-  <data name="ExportWindow_Preview_InitializeResults_F9D19345A0" xml:space="preserve">
-    <value>Cancel</value>
-    <comment>ExportWindow.Preview.cs:372</comment>
-  </data>
-  <data name="ExportWindow_Preview_InitializeResults_FA7DE3D933" xml:space="preserve">
-    <value>Project export complete</value>
-    <comment>ExportWindow.Preview.cs:373</comment>
-  </data>
-  <data name="ExportWindow_Preview_LayerPresentation_2035432E8A" xml:space="preserve">
-    <value>Route names</value>
-    <comment>ExportWindow.Preview.cs:101</comment>
-  </data>
-  <data name="ExportWindow_Preview_LayerPresentation_223B24B821" xml:space="preserve">
-    <value>Lines</value>
-    <comment>ExportWindow.Preview.cs:98</comment>
-  </data>
-  <data name="ExportWindow_Preview_LayerPresentation_22CD02F940" xml:space="preserve">
-    <value>Facility places</value>
-    <comment>ExportWindow.Preview.cs:102</comment>
-  </data>
-  <data name="ExportWindow_Preview_LayerPresentation_4AA668A329" xml:space="preserve">
-    <value>Facility names</value>
-    <comment>ExportWindow.Preview.cs:100</comment>
-  </data>
-  <data name="ExportWindow_Preview_LayerPresentation_4C2772DFEA" xml:space="preserve">
-    <value>Transit icons</value>
-    <comment>ExportWindow.Preview.cs:102</comment>
-  </data>
-  <data name="ExportWindow_Preview_LayerPresentation_53E88DD68F" xml:space="preserve">
-    <value>Station circles</value>
-    <comment>ExportWindow.Preview.cs:99</comment>
-  </data>
-  <data name="ExportWindow_Preview_LayerPresentation_784E7FAA7F" xml:space="preserve">
-    <value>Water base map</value>
-    <comment>ExportWindow.Preview.cs:104</comment>
-  </data>
-  <data name="ExportWindow_Preview_LayerPresentation_A3883FE83C" xml:space="preserve">
-    <value>District base map</value>
-    <comment>ExportWindow.Preview.cs:106</comment>
-  </data>
-  <data name="ExportWindow_Preview_LayerPresentation_BB06598E0D" xml:space="preserve">
-    <value>Road base map</value>
-    <comment>ExportWindow.Preview.cs:105</comment>
-  </data>
-  <data name="ExportWindow_Preview_LayerPresentation_CF2382056B" xml:space="preserve">
-    <value>Station name placement</value>
-    <comment>ExportWindow.Preview.cs:100</comment>
   </data>
   <data name="ExportWindow_Preview_LoadRangeOverviewAsync_0109D8D4CE" xml:space="preserve">
     <value>Could not load export area preview: </value>
@@ -321,64 +232,8 @@ Could not open webpage: </value>
     <value>Cancel task</value>
     <comment>ExportWindow.cs:771</comment>
   </data>
-  <data name="ExportWindow_RefreshSnapshotSummary_0A6C1B2384" xml:space="preserve">
-    <value>Follow icons</value>
-    <comment>ExportWindow.cs:507</comment>
-  </data>
-  <data name="ExportWindow_RefreshSnapshotSummary_145219E726" xml:space="preserve">
-    <value>Hidden</value>
-    <comment>ExportWindow.cs:501; ExportWindow.cs:506; ExportWindow.cs:526; ExportWindow.cs:527</comment>
-  </data>
-  <data name="ExportWindow_RefreshSnapshotSummary_223B24B821" xml:space="preserve">
-    <value>Lines</value>
-    <comment>ExportWindow.cs:540; ExportWindow.cs:541</comment>
-  </data>
   <data name="ExportWindow_RefreshSnapshotSummary_22CD02F940" xml:space="preserve">
     <value>Facility places</value>
-    <comment>ExportWindow.cs:521</comment>
-  </data>
-  <data name="ExportWindow_RefreshSnapshotSummary_3E1BD838DD" xml:space="preserve">
-    <value>Uses main window settings. Edit layers and routes in the main window.</value>
-    <comment>ExportWindow.cs:487</comment>
-  </data>
-  <data name="ExportWindow_RefreshSnapshotSummary_484D556139" xml:space="preserve">
-    <value>None</value>
-    <comment>ExportWindow.cs:513</comment>
-  </data>
-  <data name="ExportWindow_RefreshSnapshotSummary_4E1449E7D5" xml:space="preserve">
-    <value>Visible</value>
-    <comment>ExportWindow.cs:501; ExportWindow.cs:506; ExportWindow.cs:526; ExportWindow.cs:527</comment>
-  </data>
-  <data name="ExportWindow_RefreshSnapshotSummary_5BA40AB50B" xml:space="preserve">
-    <value> · Name </value>
-    <comment>ExportWindow.cs:527</comment>
-  </data>
-  <data name="ExportWindow_RefreshSnapshotSummary_66E80E45EF" xml:space="preserve">
-    <value>Beside stations</value>
-    <comment>ExportWindow.cs:507</comment>
-  </data>
-  <data name="ExportWindow_RefreshSnapshotSummary_8499E380DF" xml:space="preserve">
-    <value>Visible layers</value>
-    <comment>ExportWindow.cs:513</comment>
-  </data>
-  <data name="ExportWindow_RefreshSnapshotSummary_85155A34A5" xml:space="preserve">
-    <value>Ordinary places</value>
-    <comment>ExportWindow.cs:521</comment>
-  </data>
-  <data name="ExportWindow_RefreshSnapshotSummary_9DDE733D10" xml:space="preserve">
-    <value>{0} / {1} routes selected</value>
-    <comment>ExportWindow.cs:538</comment>
-  </data>
-  <data name="ExportWindow_RefreshSnapshotSummary_D929FD1353" xml:space="preserve">
-    <value>All {0} routes</value>
-    <comment>ExportWindow.cs:539</comment>
-  </data>
-  <data name="ExportWindow_RefreshSnapshotSummary_EA3DB27869" xml:space="preserve">
-    <value>Icon </value>
-    <comment>ExportWindow.cs:526</comment>
-  </data>
-  <data name="ExportWindow_RefreshSnapshotSummary_ED867CCBF0" xml:space="preserve">
-    <value>Transit stops</value>
     <comment>ExportWindow.cs:521</comment>
   </data>
   <data name="ExportWindow_ResetOutputProfileAsync_23EE320097" xml:space="preserve">
@@ -456,10 +311,6 @@ Could not open webpage: </value>
   <data name="ExportWindow_UpdateContextCopy_694B1FB788" xml:space="preserve">
     <value>GeoPackage / GeoTIFF + QML</value>
     <comment>ExportWindow.cs:347</comment>
-  </data>
-  <data name="ExportWindow_UpdateContextCopy_7BE47589C1" xml:space="preserve">
-    <value>Export .rmp.json, then import it into Rail Map Painter to edit the routes.</value>
-    <comment>ExportWindow.cs:356</comment>
   </data>
   <data name="ExportWindow_UpdateContextCopy_82BA1293BA" xml:space="preserve">
     <value>Export using a custom random capture area.</value>
@@ -617,10 +468,6 @@ Could not open webpage: </value>
     <value>Enter a file name</value>
     <comment>ExportWindow.cs:38</comment>
   </data>
-  <data name="ExportWindow__format_7A1260E05E" xml:space="preserve">
-    <value>Export format</value>
-    <comment>ExportWindow.cs:27</comment>
-  </data>
   <data name="ExportWindow__openResultFolder_4A45AD491A" xml:space="preserve">
     <value>Open output folder</value>
     <comment>ExportWindow.cs:45</comment>
@@ -632,10 +479,6 @@ Could not open webpage: </value>
   <data name="ExportWindow__size_0FE38504DD" xml:space="preserve">
     <value>Custom long edge (px)</value>
     <comment>ExportWindow.cs:28</comment>
-  </data>
-  <data name="ExportWindow__useActionRegion_061399F78D" xml:space="preserve">
-    <value>Use the range specified by the entry point</value>
-    <comment>ExportWindow.cs:31</comment>
   </data>
   <data name="ExportWindow__viewResult_D06BC6EFDD" xml:space="preserve">
     <value>View results</value>
@@ -768,10 +611,6 @@ Could not open webpage: </value>
   <data name="MainWindow_File_BuildFileMenu_498E1D59B4" xml:space="preserve">
     <value>Quit</value>
     <comment>MainWindow.File.cs:49</comment>
-  </data>
-  <data name="MainWindow_File_BuildFileMenu_4C7291B847" xml:space="preserve">
-    <value>Export RMP project…</value>
-    <comment>MainWindow.File.cs:36</comment>
   </data>
   <data name="MainWindow_File_BuildFileMenu_52D25A9E30" xml:space="preserve">
     <value>About</value>
@@ -1397,10 +1236,6 @@ Could not open webpage: </value>
     <value>Explore</value>
     <comment>MainWindow.Overview.cs:118</comment>
   </data>
-  <data name="MainWindow_Overview_ShowInspectorHome_EC0E84A16C" xml:space="preserve">
-    <value>Continue editing in RMP</value>
-    <comment>MainWindow.Overview.cs:132</comment>
-  </data>
   <data name="MainWindow_Overview_ShowInspectorHome_F2926EB3BB" xml:space="preserve">
     <value>Layers</value>
     <comment>MainWindow.Overview.cs:121</comment>
@@ -1825,10 +1660,6 @@ Could not open webpage: </value>
     <value>Scale</value>
     <comment>MainWindow.TransitRibbon.cs:92</comment>
   </data>
-  <data name="MainWindow_TransitRibbon_BuildTransitRibbonAsync_8FB38E6289" xml:space="preserve">
-    <value>Line colour</value>
-    <comment>MainWindow.TransitRibbon.cs:59</comment>
-  </data>
   <data name="MainWindow_TransitRibbon_BuildTransitRibbonAsync_B81B14943D" xml:space="preserve">
     <value>Show lines</value>
     <comment>MainWindow.TransitRibbon.cs:99</comment>
@@ -1844,10 +1675,6 @@ Could not open webpage: </value>
   <data name="MainWindow_TransitRibbon_BuildTransitRibbonAsync_C68E32A939" xml:space="preserve">
     <value>Export public transit map</value>
     <comment>MainWindow.TransitRibbon.cs:62</comment>
-  </data>
-  <data name="MainWindow_TransitRibbon_BuildTransitRibbonAsync_C8FFBDF157" xml:space="preserve">
-    <value>Style</value>
-    <comment>MainWindow.TransitRibbon.cs:56; MainWindow.TransitRibbon.cs:59</comment>
   </data>
   <data name="MainWindow_TransitRibbon_BuildTransitRibbonAsync_CB8F15F475" xml:space="preserve">
     <value>Retain water areas</value>
@@ -2111,7 +1938,7 @@ Preview: {1}</value>
     <comment>MainWindow.Workflows.cs:181</comment>
   </data>
   <data name="MainWindow_Workflows_ShowHelpAsync_08D4511AE5" xml:space="preserve">
-    <value>Edit routes in Rail Map Painter: choose Edit in RMP, export .rmp.json and import it into RMP.</value>
+    <value>In “Metro diagram”, use the built-in Rail Map Painter to generate or open a project, edit it, then save it or export a PNG or SVG. To generate RMG files from city routes, go to “Create and tools”.</value>
     <comment>MainWindow.Workflows.cs:184</comment>
   </data>
   <data name="MainWindow_Workflows_ShowHelpAsync_22944584D4" xml:space="preserve">
@@ -2119,15 +1946,16 @@ Preview: {1}</value>
     <comment>MainWindow.Workflows.cs:182</comment>
   </data>
   <data name="MainWindow_Workflows_ShowHelpAsync_4B61589458" xml:space="preserve">
-    <value>Ctrl+O  Open city
-Ctrl+S  Save PNG
-Ctrl+Shift+S  Export map
-Ctrl+P  Refresh live preview
-Esc  Cancel current task</value>
+    <value>Ctrl+O  Open a city (metro mode opens a project)
+Ctrl+S  Export PNG (metro mode saves the project)
+Ctrl+Shift+S  Open export options (Save As in metro mode)
+Ctrl+Shift+E  Export the map or metro diagram
+Ctrl+P  Refresh the map preview
+Esc  Cancel area selection</value>
     <comment>MainWindow.Workflows.cs:185</comment>
   </data>
   <data name="MainWindow_Workflows_ShowHelpAsync_A15A32B360" xml:space="preserve">
-    <value>Draw a rectangle, then choose “Export area”. The unified export window lets you set the format, size, and PNG icon policy. Public transit maps and metro diagrams are exported as PNG only.</value>
+    <value>Select an area and choose “Export area” to set the format, size and PNG icon options. Public transit maps support PNG and HTML.</value>
     <comment>MainWindow.Workflows.cs:183</comment>
   </data>
   <data name="MainWindow_Workflows_ShowHelpAsync_B6BEA3CC3D" xml:space="preserve">
@@ -2169,10 +1997,6 @@ Esc  Cancel current task</value>
   <data name="MainWindow_Workflows_ShowInterchanges_5E29D121DD" xml:space="preserve">
     <value>Count</value>
     <comment>MainWindow.Workflows.cs:151</comment>
-  </data>
-  <data name="MainWindow_Workflows_ShowInterchanges_655D4E9C75" xml:space="preserve">
-    <value>Text labels</value>
-    <comment>MainWindow.Workflows.cs:156</comment>
   </data>
   <data name="MainWindow_Workflows_ShowInterchanges_7A68830642" xml:space="preserve">
     <value>Content</value>
@@ -2493,14 +2317,6 @@ Esc  Cancel current task</value>
   <data name="MainWindow_xaml_BuildRibbon_D84EBADC9F" xml:space="preserve">
     <value>Zoning grid</value>
     <comment>MainWindow.xaml.cs:166</comment>
-  </data>
-  <data name="MainWindow_xaml_BuildRibbon_EC0E84A16C" xml:space="preserve">
-    <value>Continue editing in RMP</value>
-    <comment>MainWindow.xaml.cs:247</comment>
-  </data>
-  <data name="MainWindow_xaml_BuildRibbon_EC80D25F37" xml:space="preserve">
-    <value>RMP project</value>
-    <comment>MainWindow.xaml.cs:220</comment>
   </data>
   <data name="MainWindow_xaml_BuildRibbon_ED84A1665F" xml:space="preserve">
     <value>City</value>
@@ -3826,10 +3642,6 @@ Shaoyao Shaoxian Cao Codex</value>
   <data name="ThemeEditorDialog_Preview_UpdateTextSampleAsync_A3C0F4544E" xml:space="preserve">
     <value>Failed to load text sample: </value>
     <comment>ThemeEditorDialog.Preview.cs:72</comment>
-  </data>
-  <data name="ThemeEditorDialog_Preview_UpdateTextSampleAsync_DC0A20DDA8" xml:space="preserve">
-    <value>The specified font is unavailable. Using: </value>
-    <comment>ThemeEditorDialog.Preview.cs:76</comment>
   </data>
   <data name="ThemeEditorDialog_ReloadAsync_328AF35A09" xml:space="preserve">
     <value>Reload failed: </value>

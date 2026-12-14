@@ -105,6 +105,8 @@ def resolve_railway_style(raw) -> dict:
 
 
 def _tram_parent_road(document, network):
+    if network.kind == NetworkKind.ROAD:
+        return network
     key = str(network.id)
     sources = document.extensions
     cs1 = sources.get("cs1", {}).get("network_sources", {}).get(key, {})
@@ -152,13 +154,9 @@ class RailwayLayer(Layer):
                     for kind, items in self.dated_chains(document, index.segments).items()
                 }
             chains = ctx.shared["growth_railway_chains"]
-        elif ctx.session is not None:
+        else:
             chains = ctx.session.service_cache.get_or_compute(
                 "railway_chains", {}, lambda: self._build_chains(document))
-        else:
-            if "railway_chains" not in ctx.shared:
-                ctx.shared["railway_chains"] = self._build_chains(document)
-            chains = ctx.shared["railway_chains"]
 
         # 整链投影保留跨瓦片的虚线相位，路权衬边单独选择子段。
         visible = {}
@@ -195,8 +193,9 @@ class RailwayLayer(Layer):
     def dated_chains(self, document, stages=None) -> dict:
         buckets: dict = {kind: {} for kind in _KINDS}
         for network in document.networks:
-            kind = _KIND_BY_NETWORK.get(network.kind)
-            if kind is None:
+            types = (network.kind, *getattr(network, "track_kinds", ()))
+            kinds = [_KIND_BY_NETWORK[t] for t in types if t in _KIND_BY_NETWORK]
+            if not kinds:
                 continue
             pts = list(network.geometry.points)
             if len(pts) < 2:
@@ -206,7 +205,8 @@ class RailwayLayer(Layer):
             if len(pts) < 2:
                 continue
             first = stages.get(network.id, 100) if stages is not None else 100
-            buckets[kind].setdefault(first, []).append((network, pts))
+            for kind in kinds:
+                buckets[kind].setdefault(first, []).append((network, pts))
 
         result = {kind: [] for kind in _KINDS}
         for kind, by_stage in buckets.items():

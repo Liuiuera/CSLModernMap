@@ -206,9 +206,7 @@
 .navigation-steps li { display: flex; align-items: center; gap: 8px; padding: 8px 4px; overflow-wrap: anywhere; }
 .navigation-steps li + li { border-top: 1px solid var(--nav-border); }
 .navigation-steps li > svg { width: 20px; height: 20px; flex-basis: 20px; color: var(--nav-accent); }
-.navigation-export-choice { display: flex; align-items: center; gap: 8px; font-size: 12px; margin: 10px 0; }
 .navigation-control input[type="checkbox"] { width: 16px; height: 16px; min-height: 0; padding: 0; margin: 0; flex: none; accent-color: var(--nav-accent); }
-.navigation-information { border-top: 1px solid var(--nav-border); padding-top: 5px; }
 .navigation-status:empty, .navigation-routes:empty { display: none; }
 .navigation-pin { border-radius: 16px; min-width: 66px; min-height: 32px; padding: 4px 8px; border: 2px solid white;
   background: #0067c0; color: white; font: 600 12px/1.4 'Segoe UI', sans-serif; cursor: grab; box-shadow: 0 1px 5px #0007; }

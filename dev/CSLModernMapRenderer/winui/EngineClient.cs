@@ -108,7 +108,7 @@ internal sealed class EngineClient : IAsyncDisposable
         catch (Exception error) when (error is not OperationCanceledException and not TaskError)
         {
             var failure = TaskError.FromException(error,
-                method is "prepareRmpProject" or "renderMetro" ? UiLanguage.Text("Failure_Metro") : UiLanguage.Text("Failure_Operation"), method);
+                method == "prepareRmpProject" ? UiLanguage.Text("Failure_Metro") : UiLanguage.Text("Failure_Operation"), method);
             throw failure.WithDetails(failure.Details + $"\nRpcId: {id}");
         }
         finally { _pending.TryRemove(id, out _); }

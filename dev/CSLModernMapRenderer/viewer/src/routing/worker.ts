@@ -15,7 +15,6 @@ self.addEventListener('message', async (event: MessageEvent) => {
     if (message.type === 'routingInit') {
       if (!message.data) throw new RoutingError('DATA_INCOMPLETE');
       router = new Router(message.data); epoch = message.documentEpoch;
-      result = {nodes: router.graph.getNodesCount(), transitions: router.transitionCount};
     } else {
       if (!router || epoch !== message.documentEpoch || router.data.snapshotId !== message.snapshotId
           || router.data.graphRevision !== message.graphRevision || router.data.costRevision !== message.costRevision)

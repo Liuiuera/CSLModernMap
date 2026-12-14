@@ -7,6 +7,26 @@ import subprocess
 import sys
 
 
+MISSING = object()
+
+
+def release_changes(previous, current, path=()):
+    from csmodernmap.theme_library import comparison_value
+
+    changes = []
+    if isinstance(previous, dict) and isinstance(current, dict):
+        for key in sorted(previous.keys() | current.keys()):
+            if not path and key in ('name', 'description'):
+                continue
+            changes.extend(release_changes(previous.get(key, MISSING), current.get(key, MISSING), (*path, key)))
+    elif comparison_value(previous, path) != comparison_value(current, path):
+        changes.append({'path': list(path), 'beforeExists': previous is not MISSING,
+                        'afterExists': current is not MISSING,
+                        'before': None if previous is MISSING else previous,
+                        'after': None if current is MISSING else current})
+    return changes
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--from-ref', help='Git commit for an older release; omit to verify the shipped upgrade manifest')
@@ -24,7 +44,6 @@ def main():
     from csmodernmap.style import load_style, canonical_theme_id
     from csmodernmap.theme_library import content_digest
     from csmodernmap.theme_migration import convert_theme
-    from csmodernmap.theme_preset_update import release_changes
     manifest = {path.name: {"sha256": hashlib.sha256(path.read_bytes().replace(b"\r\n", b"\n")).hexdigest(),
                             "content": content_digest(load_style(str(path)).data)}
                 for path in sorted(styles.glob("*.yaml")) if path.stem != "metro_map"}
@@ -46,7 +65,7 @@ def main():
                 continue
             if identity in changes:
                 raise ValueError(f'{ref}: duplicate preset {identity}')
-            previous = convert_theme(yaml.safe_load(git('show', revision + ':' + path)), path)
+            previous = convert_theme(yaml.safe_load(git('show', revision + ':' + path)))
             changes[identity] = release_changes(previous, baseline[identity])
         if not changes:
             raise ValueError(f'{ref}: no historic release presets found')

@@ -6,10 +6,10 @@ import time
 import pytest
 from PIL import Image
 
-from csmodernmap.artwork import render_artwork
+from csmodernmap.artwork import ArtworkSnapshot, render_artwork
 from csmodernmap.city_artwork import build_city_artwork
 from csmodernmap.city_artwork_sizing import prepare_style
-from csmodernmap.cmm import DocumentSession
+from csmodernmap.cmm import DisplayName, DocumentSession
 from csmodernmap.gui_render_worker import _build_normal_renderer
 from csmodernmap.ui_contracts import ContextMode
 from test_png_export_labels import named_document
@@ -51,21 +51,60 @@ def build(data, **kwargs):
         document_epoch=0, revision=1, **kwargs)
 
 
-def test_city_captures_road_paths_districts_and_poi_without_independent_park_text(city_job):
+def test_city_captures_road_names_districts_and_poi_without_independent_park_text(city_job):
     _, job, _, _ = city_job
     before = deepcopy(job)
-    diagnostics = {}
-    snapshot = build(city_job, diagnostics=diagnostics)
+    snapshot = build(city_job)
     assert job == before
     objects = snapshot.to_dict()['objects']
-    names = {item['textRun']['text'] for item in objects if 'textRun' in item}
+    names = {item['title'] for item in objects if 'title' in item}
     assert {'Named Road', 'Named District', 'Named Hospital', 'Named Park'} <= names
     labels = [item for item in objects if item['id'].startswith('label:')]
-    assert {item['textRun']['text'] for item in labels} == {'Named Road', 'Named District'}
-    assert any('path' in item.get('textRun', {}) for item in labels)
-    assert all(item['textRun']['fontId'] for item in labels)
-    assert 'PARK_NAME' not in diagnostics['baseLabels']['counts_by_kind']
+    assert {item['title'] for item in labels} == {'Named Road', 'Named District'}
+    park, = [item for item in objects if item.get('title') == 'Named Park']
+    assert ':name:' in park['id']
     assert render_artwork(snapshot).size == (1024, 1024)
+
+
+@pytest.mark.parametrize('draft', [True, False])
+def test_multiline_poi_uses_both_lines_for_placement(city_job, draft):
+    engine, job, document, _ = city_job
+
+    def park_height(text):
+        document.districts[1] = replace(document.districts[1], name=DisplayName(text, 'custom'))
+        snapshot = build((engine, job, document, DocumentSession(document)), draft=draft)
+        park, = (obj for obj in snapshot.to_dict()['objects'] if obj.get('title') == text)
+        return park['bbox'][3] - park['bbox'][1]
+
+    assert park_height('Park\nPark') > park_height('Park')
+
+
+def _district_label(city_job, text, font, *, bold=False):
+    engine, job, document, _ = city_job
+    document.districts[0] = replace(document.districts[0], name=DisplayName(text, 'custom'))
+    style = job['ui']['style_overrides'][job['style']]
+    style['labels']['district'].update(font=font, bold=bold)
+    snapshot = build((engine, job, document, DocumentSession(document)))
+    item, = (obj for obj in snapshot.to_dict()['objects'] if obj.get('title') == text)
+    return snapshot, item
+
+
+def test_district_label_keeps_unicode_title_and_local_image(city_job):
+    snapshot, item = _district_label(city_job, 'AV 中文 \U0010ffff', 'Microsoft YaHei')
+    assert render_artwork(snapshot).size == (1024, 1024)
+    assert set(item) == {'id', 'kind', 'resource', 'bbox', 'title'}
+    corrupted = snapshot.to_dict()
+    corrupted['resources'][item['resource']]['url'] = 'https://example.com/font.png'
+    with pytest.raises(ValueError, match='local PNG'):
+        ArtworkSnapshot.from_dict(corrupted)
+
+
+def test_district_label_renders_different_regular_and_bold_images(city_job):
+    from csmodernmap.fonts import _DEFAULT
+
+    _, normal = _district_label(city_job, 'District AV', _DEFAULT)
+    _, heavy = _district_label(city_job, 'District AV', _DEFAULT, bold=True)
+    assert normal['resource'] != heavy['resource']
 
 
 @pytest.mark.parametrize('rotation', [0, 90, 180, 270])
@@ -91,7 +130,7 @@ def test_city_name_visibility_is_owned_by_original_layer_and_poi_switches(city_j
     job['ui']['district_names'] = job['ui']['road_names'] = False
     job['ui']['poi_visibility_snapshot']['names']['area'] = False
     payload = build(city_job).to_dict()
-    names = {item['textRun']['text'] for item in payload['objects'] if 'textRun' in item}
+    names = {item['title'] for item in payload['objects'] if 'title' in item}
     assert 'Named Hospital' in names
     assert not {'Named District', 'Named Road', 'Named Park'} & names
 
@@ -101,7 +140,7 @@ def test_city_pixels_are_independent_of_bounds_and_resolution(city_job):
     first = None
     for edge, cell in ((2048, 5760), (4096, 4800), (8192, 3200)):
         document.terrain = replace(document.terrain, cell=cell)
-        renderer = _build_normal_renderer(job['ui'], job['style'], job['layers'], edge, False, 'normal')
+        renderer = _build_normal_renderer(job['ui'], job['style'], job['layers'], edge, 'normal')
         actual = prepare_style(renderer.style, document, (edge, edge), element_scale=.75)
         if first is None: first = actual
         assert actual == first
@@ -186,13 +225,12 @@ def test_city_keeps_standard_transit_symbols_names_and_badges(transit_job):
     assert any(':name:' in obj['id'] for obj in payload['objects'])
     assert any(obj['id'].startswith('line-label:') for obj in payload['objects'])
     for obj in payload['objects']:
-        if 'textRun' in obj:
+        if 'title' in obj:
             resource = payload['resources'][obj['resource']]
             assert resource['width']/4 == pytest.approx(obj['bbox'][2]-obj['bbox'][0])
 
 
 def test_station_capture_ignores_legacy_aspect_and_uses_outer_diameter():
-    from types import SimpleNamespace
     from csmodernmap.artwork_capture import ArtworkCapture
     from csmodernmap.layers.transport_layer import TransportLayer
     from test_station_poi_adapter import context
@@ -201,9 +239,8 @@ def test_station_capture_ignores_legacy_aspect_and_uses_outer_diameter():
     layer.ctx, layer.render_scale, layer._cfg = ctx, 1, {}
     layer._artwork = ArtworkCapture()
     cfg = {'diameter':12,'border_width':1}
-    info = (100, 100, 6, 2, ['#204080', '#804020'], True, 0, 1.5,
-            'auto', SimpleNamespace(id='transfer'))
-    layer._paint_station_symbols([info], cfg)
+    cfg['aspect'] = 1.5
+    layer._paint_station(100, 100, 6, cfg, station_id='transfer', transfer=True, color='#204080')
     assert len(layer._artwork.objects) == 1
     assert layer._artwork.objects[0]['bbox'] == [94,94,106,106]
     assert layer._artwork.resources

@@ -101,6 +101,30 @@ def test_grouping_uses_actual_stops_and_facility_identity_not_transport_icons():
     assert poi_group_for(_poi("airport", source="building")) == "facility"
 
 
+def test_concourse_building_keeps_native_mapping_inside_and_outside_airport():
+    from csmodernmap.cmm import DocumentSession, MapDocument
+
+    name = "Concourse Node Building"
+    native_id = f"BUILDING_TITLE[{name}]"
+    document = MapDocument.from_dict({
+        "metadata": {"origin": {"game": "cs1"}},
+        "districts": [{
+            "id": 7, "kind": "PARK_ZONE", "zone_kind": "AIRPORT", "source_raw": "Airport",
+            "position": [4, 4], "grid_cell": 8, "grid_points": [[4, 4]],
+        }],
+        "buildings": [{
+            "id": ident, "icls": "Electricity Facility", "category_id": native_id,
+            "display_name": {"text": name, "source": "game"},
+            "footprint": [[x, 3], [x + 1, 3], [x + 1, 4], [x, 4]],
+        } for ident, x in enumerate((4, 804), 1)],
+    })
+    session = DocumentSession(document)
+    assert session.facility_catalog().building_zone_kind == {1: "airport"}
+    buildings = {poi.source.id: (poi.area_id, poi.icon_key)
+                 for poi in session.poi_catalog().pois if poi.source.kind == "building"}
+    assert buildings == {1: (7, f"cs1::{native_id}"), 2: (None, f"cs1::{native_id}")}
+
+
 def test_facility_identity_is_not_removed_when_proximity_merge_is_disabled():
     facilities = [
         _poi("hospital", semantic=SemanticLevel.FACILITY),

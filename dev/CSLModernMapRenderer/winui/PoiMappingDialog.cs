@@ -27,7 +27,7 @@ internal sealed class PoiMappingDialog
     private readonly JsonElement _libraries;
     private readonly string _token;
     private string? _selected;
-    private bool _loading, _closed, _saved, _invalidated;
+    private bool _loading, _closed, _needsRefresh, _invalidated;
     private int _imageRevision;
     public Func<Task>? Changed { get; set; }
 
@@ -120,15 +120,18 @@ internal sealed class PoiMappingDialog
         var panel = new StackPanel { Spacing = 8, Width = 350 };
         panel.Children.Add(search); panel.Children.Add(clear); panel.Children.Add(grid);
         flyout.Content = panel;
+        var icons = _libraries.GetProperty(library);
+        foreach (var item in icons.EnumerateArray())
+            _imageUrls[library + "/" + item.GetProperty("file").GetString()] = item.GetProperty("url").GetString()!;
+
         void Populate()
         {
             grid.Items.Clear();
-            foreach (var item in _libraries.GetProperty(library).EnumerateArray())
+            foreach (var item in icons.EnumerateArray())
             {
                 string file = item.GetProperty("file").GetString()!;
                 string name = item.GetProperty("name").GetString()!;
                 string url = item.GetProperty("url").GetString()!;
-                _imageUrls[library + "/" + file] = url;
                 if (!(file + " " + name).Contains(search.Text, StringComparison.OrdinalIgnoreCase)) continue;
                 var image = new Image { Width = 48, Height = 48, Stretch = Stretch.Uniform };
                 var content = new StackPanel { Width = 90, Spacing = 4 };
@@ -136,13 +139,18 @@ internal sealed class PoiMappingDialog
                 content.Children.Add(new TextBlock { Text = name, TextTrimming = TextTrimming.CharacterEllipsis, HorizontalAlignment = HorizontalAlignment.Center });
                 var choice = new GridViewItem { Content = content, Tag = file };
                 ToolTipService.SetToolTip(choice, file); grid.Items.Add(choice);
-                _ = PreviewImages.SetAsync(image, url, () => !_closed);
+                // 只为进入可视树的选项读取图片。筛选后已被移除的控件不接收旧结果。
+                image.Loaded += (_, _) =>
+                {
+                    if (!_closed && image.Source is null)
+                        _ = PreviewImages.SetAsync(image, url, () => !_closed && image.IsLoaded);
+                };
             }
         }
         search.TextChanged += (_, _) => Populate();
         grid.ItemClick += (_, args) => { SetImage(library, (string)((GridViewItem)args.ClickedItem).Tag); flyout.Hide(); };
         clear.Click += (_, _) => { SetImage(library, ""); flyout.Hide(); };
-        Populate();
+        flyout.Opening += (_, _) => { if (grid.Items.Count == 0) Populate(); };
         return flyout;
     }
 
@@ -159,7 +167,7 @@ internal sealed class PoiMappingDialog
             if (game.Length > 0 && entry["game"]!.GetValue<string>() != game) continue;
             if ((filter == "mapped" && !mapped) || (filter == "unmapped" && mapped)) continue;
             string title = entry["name"]!.GetValue<string>();
-            if (!(title + " " + key + " " + entry["names"]!.ToJsonString()).Contains(_search.Text, StringComparison.OrdinalIgnoreCase)) continue;
+            if (_search.Text.Length > 0 && !(title + " " + key + " " + entry["names"]!.ToJsonString()).Contains(_search.Text, StringComparison.OrdinalIgnoreCase)) continue;
             var text = new TextBlock { Text = title + "\n" + key, TextWrapping = TextWrapping.Wrap, MaxWidth = 450 };
             var item = new ListViewItem { Content = text, Tag = key };
             _entriesView.Items.Add(item);
@@ -225,8 +233,12 @@ internal sealed class PoiMappingDialog
             foreach (string key in _dirty)
                 changes[key] = new JsonObject { ["icons"] = _entries[key]!["icons"]!.DeepClone(), ["display"] = _entries[key]!["display"]!.DeepClone() };
             await _engine.RequestAsync("savePoiMapping", new { token = _token, changes });
-            _saved = true; _dirty.Clear();
-            if (Changed is not null) await Changed();
+            _needsRefresh = true; _dirty.Clear();
+            if (Changed is not null)
+            {
+                await Changed();
+                _needsRefresh = false;
+            }
             return true;
         }
         catch (Exception error) { _status.Text = error.Message; return false; }
@@ -234,5 +246,5 @@ internal sealed class PoiMappingDialog
     public void Activate() => _window.Activate();
     public Task<bool> RequestCloseAsync() => _window.RequestCloseAsync();
     public void Invalidate() { _invalidated = true; _closed = true; _window.ForceClose(); }
-    public async Task<bool> ShowAsync() { await _window.ShowAsync(); _closed = true; return _saved && !_invalidated; }
+    public async Task<bool> ShowAsync() { await _window.ShowAsync(); _closed = true; return _needsRefresh && !_invalidated; }
 }

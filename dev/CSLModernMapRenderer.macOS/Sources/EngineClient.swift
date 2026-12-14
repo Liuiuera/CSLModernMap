@@ -109,10 +109,12 @@ final class EngineClient {
         dispatchPrecondition(condition: .onQueue(.main))
         guard !closing, process?.isRunning == true, let input = input else { throw AppFailure(message: "渲染引擎不可用") }
         serial += 1; let id = serial
-        let bytes = Data((try jsonString(["id": id, "method": method, "params": params]) + "\n").utf8)
+        let frame: JSON = ["id": id, "method": method, "params": params]
+        var bytes = try JSONSerialization.data(withJSONObject: frame, options: [.sortedKeys, .fragmentsAllowed])
+        bytes.append(0x0A)
         return try await withCheckedThrowingContinuation { continuation in
             register(id, continuation)
-            writes.async { [weak self] in
+            writes.async { [weak self, bytes] in
                 do { try input.write(contentsOf: bytes) }
                 catch { DispatchQueue.main.async { self?.pending.removeValue(forKey: id)?.resume(throwing: error) } }
             }

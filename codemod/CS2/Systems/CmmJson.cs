@@ -19,89 +19,33 @@ namespace CSLModernMap.Systems
             return value.ToString("0.###", CultureInfo.InvariantCulture);
         }
 
-        private static string Escape(string value)
+        internal static void AppendString(StringBuilder json, string value) =>
+            json.Append(JsonConvert.ToString(value ?? ""));
+
+        internal static void AppendProperty(StringBuilder json, string name, string value)
         {
-            if (string.IsNullOrEmpty(value))
-            {
-                return string.Empty;
-            }
-            var firstEscape = -1;
-            for (var i = 0; i < value.Length; i++)
-            {
-                var c = value[i];
-                if (c == '"' || c == '\\' || c < ' ')
-                {
-                    firstEscape = i;
-                    break;
-                }
-            }
-
-            if (firstEscape < 0)
-            {
-                return value;
-            }
-
-            var result = new StringBuilder(value.Length + 8);
-            result.Append(value, 0, firstEscape);
-            for (var i = firstEscape; i < value.Length; i++)
-            {
-                var c = value[i];
-                switch (c)
-                {
-                    case '"':
-                        result.Append("\\\"");
-                        break;
-                    case '\\':
-                        result.Append("\\\\");
-                        break;
-                    case '\b':
-                        result.Append("\\b");
-                        break;
-                    case '\f':
-                        result.Append("\\f");
-                        break;
-                    case '\n':
-                        result.Append("\\n");
-                        break;
-                    case '\r':
-                        result.Append("\\r");
-                        break;
-                    case '\t':
-                        result.Append("\\t");
-                        break;
-                    default:
-                        if (c < ' ')
-                        {
-                            result.Append("\\u")
-                                .Append(((int)c).ToString(
-                                    "x4",
-                                    CultureInfo.InvariantCulture));
-                        }
-                        else
-                        {
-                            result.Append(c);
-                        }
-                        break;
-                }
-            }
-
-            return result.ToString();
-        }
-
-        internal static void AppendString(StringBuilder json, string value)
-        {
-            json.Append('"').Append(Escape(value)).Append('"');
-        }
-        internal static void AppendProperty(
-            StringBuilder json,
-            string name,
-            string value)
-        {
-            json.Append(", ");
-            AppendString(json, name);
-            json.Append(": ");
+            json.Append(", \"").Append(name).Append("\": ");
             AppendString(json, value);
         }
+
+        // 同一个实体的附加轨道沿原中心线绘制，不再分配轨道 ID 或复制几何。
+        internal static void AppendTrackKinds(StringBuilder json, string kind, bool tram, bool train, bool subway)
+        {
+            bool first = true;
+            void Add(string track)
+            {
+                if (kind == track) return;
+                json.Append(first ? ", \"track_kinds\": [" : ", ");
+                AppendString(json, track);
+                first = false;
+            }
+
+            if (tram) Add("TRAM");
+            if (train) Add("RAIL");
+            if (subway) Add("METRO");
+            if (!first) json.Append(']');
+        }
+
         internal static void AppendGrowth(StringBuilder json, Dictionary<int, int> growth, int id)
         {
             var known = growth.TryGetValue(id, out var order);
@@ -120,20 +64,6 @@ namespace CSLModernMap.Systems
                 hasValue
                     ? value.ToString(CultureInfo.InvariantCulture)
                     : "null");
-        }
-
-        internal static string BuildCounters(
-            Dictionary<string, int> counts)
-        {
-            if (counts.Count == 0)
-            {
-                return "{}";
-            }
-            var sorted = new SortedDictionary<string, int>(
-                counts,
-                StringComparer.Ordinal);
-
-            return JsonConvert.SerializeObject(sorted, Formatting.None);
         }
     }
 }

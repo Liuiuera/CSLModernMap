@@ -167,12 +167,6 @@ extension InterfaceController {
         let summary = settingsHelp(""); transitSelectionSummary = summary; form.add(summary); addTransitTypes(form)
     }
     func refreshLineSelectionSummary() {
-        for panel in panels.compactMap({ $0 as? EditorWindow }) {
-            if let selector = panel.retained.first as? TransitLineSelector {
-                selector.synchronizeEnabledTypes(Set(currentTransitOptions(selector.metro)["types"] as? [String] ?? []))
-                selector.refreshAvailability()
-            }
-        }
         guard context == "transit" || context == "metro" else { return }
         let summary = object(object(snapshot["lineSelection"])[context])
         let types = (summary["types"] as? [String] ?? []).sorted(by: TransitTypePresentation.precedes)

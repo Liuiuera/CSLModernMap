@@ -41,6 +41,14 @@ class SurfaceCache:
             _key, model = self._items.popitem(last=False)
             self._bytes -= model.byte_size
 
+    def snapshot(self) -> "SurfaceCache":
+        """只读表面可跨任务复用，淘汰、释放及新写入各自独立。"""
+        result = SurfaceCache(self.max_bytes)
+        with self._lock:
+            result._items = self._items.copy()
+            result._bytes = self._bytes
+        return result
+
     def clear(self) -> None:
         with self._lock:
             self._items.clear()

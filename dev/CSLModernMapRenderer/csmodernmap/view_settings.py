@@ -406,7 +406,6 @@ def migrate_legacy_settings(
         ("transit_view_icon_scale", "icon_scale"),
         ("transit_view_palette_index", "palette_index"),
         ("transit_view_title_scale", "title_scale"),
-        ("transit_view_legend_scale", "legend_scale"),
     ):
         _put(transit, ("presentation", new), values, old)
 

@@ -90,7 +90,12 @@ def _array(value):
     return value if isinstance(value, list) else []
 
 
-def describe(backend, frame, context='map', options=None, *, style_data=None):
+def settings_revision(backend, style, options):
+    values = [backend.theme_stem, style, options, backend.poi_visibility_snapshot()]
+    return hashlib.sha256(json.dumps(values, sort_keys=True, default=str).encode()).hexdigest()
+
+
+def describe(backend, frame, context='map', options=None, *, style_data=None, for_edit=False):
     """汇总选中对象的只读事实与可编辑样式字段。"""
     if context not in ('map', 'transit'):
         raise ValueError('Unsupported inspector context')
@@ -405,6 +410,25 @@ def describe(backend, frame, context='map', options=None, *, style_data=None):
             visibility_field(group, 'icons', 'area')
             visibility_field(group, 'names', 'area')
 
+    if not sections:
+        notice.append(i18n.tr('ui.object_inspector.describe.b6d3e078db'))
+    for group in sections:
+        group['canReset'] = any('field' in bindings[f['key']] or 'path' in bindings[f['key']] for f in group['fields'])
+        for item in group['fields']:
+            path = bindings[item['key']].get('path')
+            if path and 'path' not in item:
+                item['path'] = '.'.join(path)
+                metadata = describe_theme(style, values={path: item['value']})[item['path']]
+                if metadata['kind'] == item['kind']:
+                    for prop in ('step', 'allowAlpha'):
+                        if prop in metadata:
+                            item[prop] = metadata[prop]
+                if style_path == theme_section and len(path) > 2 and path[0] == theme_section:
+                    style_path = '.'.join(path[:-1])
+    revision = settings_revision(backend, style, options)
+    if for_edit:
+        return {'sections': sections, 'settingsRevision': revision}, bindings
+
     # 完整只读事实保持可用，不任意截断。
     technical, details = [], []
     detail_names = {'role': 'ui.object_inspector.describe.9c41525ce4', 'semanticLevel': 'ui.object_inspector.describe.b1349d2cb4',
@@ -426,24 +450,6 @@ def describe(backend, frame, context='map', options=None, *, style_data=None):
     for key in ('featureId', 'layerId', 'source', 'geometryType'):
         if frame.get(key):
             technical.append({'label': key, 'value': str(frame[key])})
-    if not sections:
-        notice.append(i18n.tr('ui.object_inspector.describe.b6d3e078db'))
-    for group in sections:
-        group['canReset'] = any('field' in bindings[f['key']] or 'path' in bindings[f['key']] for f in group['fields'])
-    for group in sections:
-        for item in group['fields']:
-            path = bindings[item['key']].get('path')
-            if path and 'path' not in item:
-                item['path'] = '.'.join(path)
-                metadata = describe_theme(style, values={path: item['value']})[item['path']]
-                if metadata['kind'] == item['kind']:
-                    for prop in ('step', 'allowAlpha'):
-                        if prop in metadata:
-                            item[prop] = metadata[prop]
-                if style_path == theme_section and len(path) > 2 and path[0] == theme_section:
-                    style_path = '.'.join(path[:-1])
-    revision = hashlib.sha256(json.dumps([backend.theme_stem, style, options,
-                              backend.poi_visibility_snapshot()], sort_keys=True, default=str).encode()).hexdigest()
     model = {'objectType': kind, 'title': title, 'typeLabel': type_label, 'summary': summary,
              'notices': notice, 'sections': sections, 'details': details, 'technical': technical,
              'themeSection': theme_section, 'stylePath': style_path, 'settingsRevision': revision}
@@ -475,8 +481,8 @@ def validate(field, value):
         if value not in [c['value'] for c in field['choices']]:
             raise ValueError('Unknown choice')
     elif kind == 'font':
-        from .fonts import available_font_options
-        if value not in {v for v, _ in available_font_options(field['value'])}:
+        from .fonts import FontPicker
+        if not isinstance(value, str) or value not in {item['value'] for item in FontPicker().options}:
             raise ValueError('Unknown font')
     else:
         raise ValueError('Unsupported inspector control')

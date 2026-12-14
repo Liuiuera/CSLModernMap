@@ -1,11 +1,7 @@
-"""管理地铁示意图布局的轻量编辑覆盖层。
-
-源存档始终是权威数据；此处只保存用户的手动修正，以便在重新自动布局后重新应用。"""
+"""将旧版地铁编辑配置中的站点与环线设置应用于 RMP 草稿布局。"""
 from __future__ import annotations
 
-import json
 import math
-import os
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, Iterable, Mapping
@@ -82,22 +78,10 @@ class LineEdit:
 
 
 @dataclass
-class SharedSegmentEdit:
-    start: str
-    end: str
-    line_ids: tuple[int, ...]
-
-    def to_dict(self) -> dict[str, Any]:
-        return {"start": self.start, "end": self.end,
-                "line_ids": list(self.line_ids)}
-
-
-@dataclass
 class CompiledEdits:
     station_cells: dict[Any, tuple[int, int]] = field(default_factory=dict)
     station_types: dict[Any, str] = field(default_factory=dict)
     line_loops: dict[int, bool] = field(default_factory=dict)
-    shared_segments: list[tuple[Any, Any, tuple[int, ...]]] = field(default_factory=list)
     issues: list[EditIssue] = field(default_factory=list)
 
 
@@ -107,7 +91,6 @@ class MetroEditDocument:
 
     stations: dict[str, StationEdit] = field(default_factory=dict)
     lines: dict[int, LineEdit] = field(default_factory=dict)
-    shared_segments: list[SharedSegmentEdit] = field(default_factory=list)
     source: str = ""
     identity_space: str = ""
 
@@ -118,30 +101,6 @@ class MetroEditDocument:
         edit.cell = snap_cell(x, y)
         self.stations[key] = edit
 
-    def set_station_type(self, source_nodes: Iterable[int], value: str) -> None:
-        kind = str(value).strip().lower()
-        if kind not in STATION_TYPES:
-            raise ValueError(f"unknown station type: {value!r}")
-        key = station_key(source_nodes)
-        edit = self.stations.get(key) or StationEdit(
-            tuple(sorted({int(item) for item in source_nodes})))
-        edit.station_type = kind
-        self.stations[key] = edit
-
-    def set_line_loop(self, line_id: int, value: bool | None) -> None:
-        self.lines[int(line_id)] = LineEdit(int(line_id), value)
-
-    def set_shared_segment(self, start_nodes: Iterable[int], end_nodes: Iterable[int],
-                           line_ids: Iterable[int]) -> None:
-        start, end = station_key(start_nodes), station_key(end_nodes)
-        ids = tuple(sorted({int(value) for value in line_ids}))
-        replacement = SharedSegmentEdit(start, end, ids)
-        pair = frozenset((start, end))
-        self.shared_segments = [item for item in self.shared_segments
-                                if frozenset((item.start, item.end)) != pair]
-        if ids:
-            self.shared_segments.append(replacement)
-
     def to_dict(self) -> dict[str, Any]:
         value = {
             "schema": SCHEMA,
@@ -150,7 +109,6 @@ class MetroEditDocument:
             "stations": [self.stations[key].to_dict()
                          for key in sorted(self.stations)],
             "lines": [self.lines[key].to_dict() for key in sorted(self.lines)],
-            "shared_segments": [item.to_dict() for item in self.shared_segments],
         }
         if self.identity_space:
             value["identity_space"] = self.identity_space
@@ -182,11 +140,6 @@ class MetroEditDocument:
             if loop is not None and not isinstance(loop, bool):
                 raise ValueError("line loop override must be true, false, or null")
             result.lines[line_id] = LineEdit(line_id, loop)
-        for raw in value.get("shared_segments", ()):
-            result.shared_segments.append(SharedSegmentEdit(
-                str(raw["start"]), str(raw["end"]),
-                tuple(sorted({int(item) for item in raw.get("line_ids", ())})),
-            ))
         return result
 
     def for_map(self, mapdata) -> "MetroEditDocument":
@@ -195,7 +148,7 @@ class MetroEditDocument:
         document = cs2_document(mapdata)
         if document is None or self.identity_space == "cs2-stop":
             return self
-        if not (self.stations or self.lines or self.shared_segments):
+        if not (self.stations or self.lines):
             return replace(self, identity_space="cs2-stop")
         source = getattr(mapdata, "_source_path", None)
         if not self.source or not source or Path(self.source).resolve() != Path(source).resolve():
@@ -210,23 +163,15 @@ class MetroEditDocument:
                 raise ValueError("旧二代地铁编辑对应多个或缺失站台，请重新指定；原编辑已保留")
             return tuple(sorted({next(iter(candidates[node])) for node in nodes}))
 
-        def convert_key(key):
-            if not key.startswith("nodes:"):
-                raise ValueError(f"invalid station reference: {key!r}")
-            return station_key(convert_nodes(tuple(int(node) for node in key[6:].split(","))))
-
         stations = [replace(edit, source_nodes=convert_nodes(edit.source_nodes))
                     for edit in self.stations.values()]
         return replace(self, identity_space="cs2-stop",
-            stations={edit.key: edit for edit in stations},
-            shared_segments=[replace(item, start=convert_key(item.start), end=convert_key(item.end))
-                             for item in self.shared_segments])
+                       stations={edit.key: edit for edit in stations})
 
     def compile(self, merged_stations: Iterable[Any], transports: Iterable[Any]) -> CompiledEdits:
         """针对新加载的存档解析源引用；缺失或过期引用只报告问题，不阻止地图渲染。"""
         result = CompiledEdits()
         station_ids: dict[str, Any] = {}
-        station_by_node: dict[int, Any] = {}
         for station in merged_stations:
             keys = getattr(station, "member_stop_keys", None) or ()
             if keys:
@@ -236,21 +181,7 @@ class MetroEditDocument:
                 nodes = [int(stop.node_id) for stop in getattr(station, "stops", ())]
             if nodes:
                 station_ids[station_key(nodes)] = station.id
-                for node in nodes:
-                    station_by_node[int(node)] = station.id
-        transport_rows = {int(line.id): line for line in transports}
-        line_ids = set(transport_rows)
-        line_edges: dict[int, set[frozenset[Any]]] = {}
-        for line_id, line in transport_rows.items():
-            groups = []
-            for stop in getattr(line, "stops", ()):
-                group = station_by_node.get(int(stop.node_id))
-                if group is not None and (not groups or groups[-1] != group):
-                    groups.append(group)
-            line_edges[line_id] = {
-                frozenset((a, b)) for a, b in zip(groups, groups[1:])
-                if a != b
-            }
+        line_ids = {int(line.id) for line in transports}
         for key, edit in self.stations.items():
             group_id = station_ids.get(key)
             if group_id is None:
@@ -270,137 +201,4 @@ class MetroEditDocument:
                     line_ids=(line_id,)))
             elif edit.loop is not None:
                 result.line_loops[line_id] = edit.loop
-        for item in self.shared_segments:
-            start, end = station_ids.get(item.start), station_ids.get(item.end)
-            pair = frozenset((start, end))
-            valid_lines = tuple(line for line in item.line_ids
-                                if line in line_ids
-                                and pair in line_edges.get(line, set()))
-            if start is None or end is None or start == end or len(valid_lines) < 2:
-                result.issues.append(EditIssue(
-                    "shared_segment_stale", "共线段必须由至少两条真实相邻线路经过，已保留但本次不应用",
-                    station_keys=(item.start, item.end), line_ids=item.line_ids))
-                continue
-            result.shared_segments.append((start, end, valid_lines))
         return result
-
-
-def load_edit_document(path: str | Path) -> MetroEditDocument:
-    with Path(path).open("r", encoding="utf-8") as stream:
-        return MetroEditDocument.from_dict(json.load(stream))
-
-
-def save_edit_document(document: MetroEditDocument, path: str | Path) -> None:
-    """原子保存编辑覆盖层，不修改源地图。"""
-    target = Path(path)
-    target.parent.mkdir(parents=True, exist_ok=True)
-    temporary = target.with_name(target.name + ".tmp")
-    with temporary.open("w", encoding="utf-8", newline="\n") as stream:
-        json.dump(document.to_dict(), stream, ensure_ascii=False, indent=2)
-        stream.write("\n")
-    os.replace(temporary, target)
-
-
-def build_editor_scene(layout: Any, merged_stations: Iterable[Any],
-                       transports: Iterable[Any],
-                       issues: Iterable[EditIssue] = ()) -> dict[str, Any]:
-    """返回供 SVG 或 Canvas 编辑器使用的紧凑矢量场景，保留布局坐标和稳定源节点引用。"""
-    stations = list(merged_stations)
-    lines = list(transports)
-    source_mode = getattr(layout, "fallback_strategy", "requested")
-    coordinate_scale = (max(float(getattr(layout, "spacing_m", 1.0)), 1.0)
-                        if source_mode == "geographic" else 1.0)
-
-    def editor_point(point: Iterable[float]) -> list[float]:
-        x, y = point
-        return [float(x) / coordinate_scale, float(y) / coordinate_scale]
-    group_keys: dict[Any, str] = {}
-    station_rows = []
-    for station in stations:
-        raw_keys = getattr(station, "member_stop_keys", None) or ()
-        from .cmm import StopKey
-        nodes = ([StopKey.parse(str(key)).node_id for key in raw_keys]
-                 if raw_keys else
-                 [int(stop.node_id) for stop in getattr(station, "stops", ())])
-        if not nodes or station.id not in layout.node_grid:
-            continue
-        key = station_key(nodes)
-        group_keys[station.id] = key
-        display_name = getattr(station, "name", "")
-        name = str(getattr(display_name, "text", display_name) or "")
-        if not name:
-            name = next((str(getattr(stop, "name", "") or "")
-                         for stop in getattr(station, "stops", ())
-                         if getattr(stop, "name", "")), "")
-        name_is_default = (not name or name == key
-                           or name.lower().startswith("nodes:"))
-        serving = getattr(station, "serving_line_ids", None)
-        if serving is None:
-            serving = [int(line.id) for line in getattr(station, "lines", ())]
-        serving = sorted({int(value) for value in serving})
-        station_rows.append({
-            "key": key,
-            "source_nodes": sorted(set(nodes)),
-            "name": name,
-            "name_is_default": name_is_default,
-            "cell": editor_point(layout.node_grid[station.id]),
-            "station_type": "interchange" if len(serving) >= 2 else "normal",
-            "line_ids": serving,
-        })
-
-    line_rows = []
-    for line in lines:
-        line_object_id = id(line)
-        parts = [layout.routes.get(line_object_id, ()),
-                 *layout.route_parts.get(line_object_id, ())]
-        part_indices = [layout.station_indices.get(line_object_id, ()),
-                        *layout.part_station_indices.get(line_object_id, ())]
-        chains = []
-        for chain in layout.source_chains.get(int(line.id), ()):
-            chains.append([group_keys[group] for group in chain
-                           if group in group_keys])
-        color = getattr(line, "color", None)
-        if isinstance(color, (tuple, list)):
-            color = list(color)
-        line_rows.append({
-            "id": int(line.id),
-            "name": str(getattr(line, "name", "") or ""),
-            "type": str(getattr(line, "type", "") or ""),
-            "color": color,
-            "loop": any(len(chain) > 2 and chain[0] == chain[-1]
-                        for chain in chains),
-            "chains": chains,
-            "paths": [
-                {
-                    "points": [editor_point(point) for point in part],
-                    "anchors": [
-                        {"index": int(index), "station": chain[pos]}
-                        for pos, index in enumerate(
-                            part_indices[part_number]
-                            if part_number < len(part_indices) else ())
-                        if pos < len(chain) and int(index) < len(part)
-                    ],
-                }
-                for part_number, part in enumerate(parts)
-                for chain in [chains[part_number]
-                              if part_number < len(chains) else []]
-                if part
-            ],
-        })
-    diagnostics = [item.to_dict() for item in issues]
-    diagnostics.extend({
-        "code": "layout_fallback",
-        "message": str(message),
-        "severity": "warning",
-        "station_keys": [],
-        "line_ids": [],
-    } for message in getattr(layout, "layout_failures", ()))
-    return {
-        "schema": "cslmodernmap.metro-editor-scene",
-        "version": 1,
-        "coordinate_space": "grid",
-        "source_layout_mode": source_mode,
-        "stations": station_rows,
-        "lines": line_rows,
-        "diagnostics": diagnostics,
-    }

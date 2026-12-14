@@ -1,10 +1,15 @@
 """在 CPU 上采样并合成共享表面字段。"""
 from __future__ import annotations
 
+from math import ceil, floor
+
 import numpy as np
 from PIL import Image
 
 from ..cmm.surface_model import SurfaceField, WorldTransform
+
+
+_HARD_EDGE = 1e-6
 
 
 def smooth_coverage(distance: np.ndarray, buffer_meters: float,
@@ -13,7 +18,7 @@ def smooth_coverage(distance: np.ndarray, buffer_meters: float,
     distance = np.asarray(distance, dtype=np.float32)
     edge = max(float(edge_meters), 0.0)
     threshold = float(buffer_meters)
-    if edge <= 1e-6:
+    if edge <= _HARD_EDGE:
         return (distance <= threshold).astype(np.float32)
     t = np.clip((threshold + edge - distance) / (2.0 * edge), 0.0, 1.0)
     return t * t * (3.0 - 2.0 * t)
@@ -43,6 +48,25 @@ def _inverse_field_affine(transform, world: WorldTransform) -> tuple[float, ...]
     )
 
 
+def _hard_blocks(image, grid, affine, threshold):
+    """无旋转的硬边底色按块采样，只跳过整个插值邻域都在阈值外的块。"""
+    _, b, c, d, _, f = affine
+    block = 512
+    for top in range(0, image.height, block):
+        bottom = min(image.height, top + block)
+        # 世界网格的行与画布 x 对应，列与画布 y 对应。保留双线性采样邻格。
+        col0 = max(0, floor(b * bottom + c) - 2)
+        col1 = max(0, ceil(b * top + c) + 2)
+        for left in range(0, image.width, block):
+            right = min(image.width, left + block)
+            row0 = max(0, floor(d * right + f) - 2)
+            row1 = max(0, ceil(d * left + f) + 2)
+            window = grid[row0:row1, col0:col1]
+            if not window.size or window.min() > threshold:
+                continue
+            yield left, top, right, bottom
+
+
 def composite_distance_fill(
     image: Image.Image,
     field: SurfaceField,
@@ -55,32 +79,30 @@ def composite_distance_fill(
     opacity: float = 1.0,
 ) -> None:
     """当有符号距离字段达到阈值时合成指定颜色。"""
-    source = Image.fromarray(np.asarray(field.data, dtype=np.float32), mode="F")
+    grid = np.asarray(field.data, dtype=np.float32)
+    source = Image.fromarray(grid)
     affine = _inverse_field_affine(transform, world)
-    resampling = (Image.Resampling.BILINEAR
-                  if field.sampling == "linear" else Image.Resampling.NEAREST)
-    width, height = image.size
-    # 每次只为一个条带分配采样、覆盖率和透明度中间数据，避免高分辨率输出额外占用整图浮点画布。
-    strip_height = min(1024, height)
-    for top in range(0, height, strip_height):
-        bottom = min(top + strip_height, height)
-        local_affine = (
-            affine[0], affine[1], affine[1] * top + affine[2],
-            affine[3], affine[4], affine[4] * top + affine[5],
-        )
-        sampled_image = source.transform(
-            (width, bottom - top), Image.Transform.AFFINE, local_affine,
-            resample=resampling, fillcolor=32767.0)
-        sampled = np.asarray(sampled_image, dtype=np.float32)
-        coverage = smooth_coverage(sampled, buffer_meters, edge_meters)
-        alpha = np.clip(
-            coverage * float(opacity) * 255.0, 0, 255).astype(np.uint8)
-        if not alpha.any():
-            continue
-        mask = Image.fromarray(alpha, mode="L")
-        size = (width, bottom - top)
-        if image.mode == "RGBA":
-            fill = Image.new("RGBA", size, (*color, 255))
+    a, b, c, d, e, f = affine
+    linear = field.sampling == "linear"
+    resampling = Image.Resampling.BILINEAR if linear else Image.Resampling.NEAREST
+    hard = edge_meters <= _HARD_EDGE and opacity == 1
+    if (hard and linear and buffer_meters < 32767 and a == e == 0 and b < 0 and d < 0):
+        boxes = _hard_blocks(image, grid, affine, buffer_meters)
+    else:
+        # 任意旋转、柔边或半透明填色仍按行带控制峰值内存。
+        boxes = ((0, y, image.width, min(y + 1024, image.height))
+                 for y in range(0, image.height, 1024))
+    fill = (*color, 255) if image.mode == "RGBA" else color
+    for box in boxes:
+        left, top, right, bottom = box
+        local = (a, b, a * left + b * top + c, d, e, d * left + e * top + f)
+        sampled = np.asarray(source.transform(
+            (right - left, bottom - top), Image.Transform.AFFINE, local,
+            resample=resampling, fillcolor=32767.0))
+        if hard:
+            alpha = (sampled <= buffer_meters).astype(np.uint8) * 255
         else:
-            fill = Image.new(image.mode, size, color)
-        image.paste(fill, (0, top), mask)
+            coverage = smooth_coverage(sampled, buffer_meters, edge_meters)
+            alpha = np.clip(coverage * opacity * 255.0, 0, 255).astype(np.uint8)
+        if alpha.any():
+            image.paste(fill, box, Image.fromarray(alpha))

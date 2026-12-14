@@ -16,8 +16,8 @@ public sealed partial class MainWindow
     private static string CommandDomain(string id) => id switch
     {
         "tools.clear_cache" => "DANGER",
-        "map.save_png" or "map.render_selection" or "view.transit.export" or "view.metro.export" or "view.metro.export_rmg" => "OUTPUT",
-        "map.copy_image" or "create.web_map" => "SHARE",
+        "map.save_png" or "map.render_selection" or "view.transit.export" or "view.metro.export_rmg" => "OUTPUT",
+        "create.web_map" => "SHARE",
         "view.transit" or "view.metro" or "create.random_spot" or "create.city_growth" or "create.interchange_collection" => "CREATE",
         _ when id.StartsWith("tools.") || id.StartsWith("style.") || id is "app.about" or "app.language" || id.EndsWith("settings") => "TOOL",
         _ => "PRIMARY",
@@ -27,8 +27,8 @@ public sealed partial class MainWindow
     {
         // Icon 允许多种类型，本工程的图标始终是 IconElement，域色与明暗处理依赖这一点。
         var element = (IconElement)icon!;
+        // 先注册整组命令，应用实际启用状态后统一着色。
         _ribbonColors.Add((button, element, RibbonIcons.Domain(element, domain), large, selected));
-        ApplyRibbonColors();
     }
 
     private void ConfigureAppearance(JsonElement metadata)

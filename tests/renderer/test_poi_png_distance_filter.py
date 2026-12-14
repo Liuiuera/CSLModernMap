@@ -1,5 +1,6 @@
 """PNG world-distance selection contracts independent from render size."""
 from dataclasses import replace
+from unittest.mock import Mock
 
 import pytest
 
@@ -15,14 +16,14 @@ from csmodernmap.style import Style
 
 
 def _item(poi_id, kind, x, *, group="ordinary", name="", source="empty",
-          group_id="", parent="", priority=20):
+          parent="", priority=20):
     return POIItem(
         px=float(x), py=0.0, icon_id=kind, label=name, category=kind,
         priority=priority, source="transport" if group == "transit" else "building",
         name_source=source, poi_id=poi_id, poi_group=group, kind=kind,
         world_x=float(x), world_z=0.0,
         strong_name=(name if source in {"custom", "station", "neighbor"} else ""),
-        group_id=group_id, parent_poi_id=parent,
+        parent_poi_id=parent,
     )
 
 
@@ -86,21 +87,12 @@ def test_master_merge_off_does_not_disable_enabled_png_distance_filter():
 
 
 def test_facility_distance_selects_a_display_representative_without_mutating_identity():
-    items = [
-        _item("facility-a", "airport", 0, group="facility",
-              group_id="facility:zone:1"),
-        _item("facility-b", "airport", 1, group="facility",
-              group_id="facility:zone:2"),
-    ]
-    identities_before = {item.group_id for item in items}
-
+    items = [_item("facility:zone:1", "airport", 0, group="facility"),
+             _item("facility:zone:2", "airport", 1, group="facility")]
+    before = [replace(item) for item in items]
     selected = filter_pois_by_distance(items, _profile())
-
-    assert len(selected) == 1
-    assert {item.group_id for item in items} == identities_before
-    assert {item.group_id for item in items} == {
-        "facility:zone:1", "facility:zone:2",
-    }
+    assert selected == [items[0]]
+    assert items == before
 
 
 def test_points_at_exactly_the_distance_threshold_are_both_retained():
@@ -150,8 +142,7 @@ def test_png_pixel_grid_thins_distinct_names_without_changing_distance_identity(
     layer.ctx = RenderContext(
         image, ImageDraw.Draw(image),
         lambda x, z: (x * scale - tile_offset, z * scale),
-        Style({"poi_icons": cfg}), zoom=scale, final_zoom=output_scale,
-        canvas_width=int(4096 * scale), canvas_height=int(4096 * scale))
+        Style({"poi_icons": cfg}), zoom=scale, final_zoom=output_scale)
     assert _ids(layer._visual_cluster(items, cfg)) == {"place-0"}
     assert len(logical) == 12
 
@@ -160,7 +151,7 @@ def test_worker_preserves_theme_grid_without_importing_preview_density():
     from csmodernmap.gui_render_worker import _apply_poi_display_settings
     cfg = {"active_profile": _profile(),
            "grid_size": {"fixed":100, "scaled":20}, "max_per_cell": 2}
-    _apply_poi_display_settings(cfg, {"poi_density": "dense"}, legacy=False)
+    _apply_poi_display_settings(cfg, {"poi_density": "dense"})
     assert cfg["grid_size"] == {"fixed":100, "scaled":20}
     assert cfg["max_per_cell"] == 2
 
@@ -170,20 +161,17 @@ class _RecordingOccupancy(_Occupancy):
         super().__init__()
         self.boxes = []
 
-    def add(self, box, object_id=None):
+    def add(self, box):
         self.boxes.append(tuple(box))
-        super().add(box, object_id)
+        super().add(box)
 
 
 class _StubIcons:
-    def render_icon(self, _icon_id, sprite_image=None):
+    def render_icon(self, _icon_id):
         image = Image.new("RGBA", (20, 16), (0, 0, 0, 0))
         ImageDraw.Draw(image).rounded_rectangle(
             (1, 1, 18, 14), radius=3, fill=(40, 100, 180, 255))
         return image
-
-    def crop_icon(self, _icon_id, sprite_image=None):
-        return self.render_icon(_icon_id, sprite_image)
 
     def get_icon(self, _icon_id):
         return {}
@@ -193,6 +181,26 @@ class _StubIcons:
 
     def is_hidden(self, _icon_id):
         return False
+
+
+def test_text_only_png_paints_the_name_without_reserving_an_icon(monkeypatch):
+    from csmodernmap.gui_render_worker import _attach_poi_runtime_state, _apply_poi_display_settings
+
+    image = Image.new("RGBA", (256, 128))
+    style = Style({"poi_icons": {"icon_size": 16, "name_size": 13,
+                                "name_stroke_width": 1, "name_color": "#111111"}})
+    _apply_poi_display_settings(style.data["poi_icons"], {"poi_text_only": True})
+    _attach_poi_runtime_state(style, {
+        "poi_profile": {"target": "normal_png", "view": "normal", "density_enabled": False},
+        "poi_visibility_snapshot": {"icons": {"facility": True}, "names": {"facility": True}}})
+    ctx = RenderContext(image, ImageDraw.Draw(image), lambda x, z: (x, z), style,
+                        zoom=1.0, final_zoom=1.0)
+    layer = BuildingPOILayer(icon_map=_StubIcons())
+    poi = replace(_item("school", "school", 60, name="School", source="custom"), py=64)
+    monkeypatch.setattr(layer, "_collect_pois", lambda *_: [poi])
+    layer.render(ctx, MapData())
+    assert image.crop((52, 56, 63, 72)).getbbox() is None
+    assert image.crop((63, 48, 160, 80)).getbbox() is not None
 
 
 def _render_static_layout(scale, final_zoom=None, *, bg_circle=False,
@@ -222,8 +230,6 @@ def _render_static_layout(scale, final_zoom=None, *, bg_circle=False,
             "station": {"size": 5}}}),
         zoom=scale,
         final_zoom=(scale if final_zoom is None else final_zoom),
-        canvas_width=4096,
-        canvas_height=2048,
     )
     layer = POIIconLayer(icon_map=_StubIcons(), sublayer="building")
     layer.ctx = ctx
@@ -236,19 +242,19 @@ def _render_static_layout(scale, final_zoom=None, *, bg_circle=False,
     layer.render_scale = scale
     layer._logical_icon_size = 16.0
     layer._logical_bg_circle_size = 30.0 if bg_circle else 0.0
-    layer._sprite_img = None
     layer._icon_cache = {}
     layer._icon_sources = {}
     layer._color_cache = {}
     layer._font_cache = {}
     font_sizes = []
     get_font = layer._get_font
-    layer._get_font = lambda size, text="", **kw: (
-        font_sizes.append(float(size)), get_font(size, text, **kw))[1]
+    layer._get_font = lambda size, **kw: (
+        font_sizes.append(float(size)), get_font(size, **kw))[1]
     layer._occupancy = _RecordingOccupancy()
     layer._icon_occupancy = _RecordingOccupancy()
     layer._defer_names = False
     layer._pending_names = []
+    layer._draw_icon_name = Mock(wraps=layer._draw_icon_name)
     for poi_id, x in (("first", 100), ("overlapping", 108), ("distant", 260)):
         poi = POIItem(
             px=x * scale, py=100 * scale, icon_id="stub",
@@ -256,7 +262,6 @@ def _render_static_layout(scale, final_zoom=None, *, bg_circle=False,
             source="transport" if station_avoid else "building",
             name_source="custom", draw_name=True,
             poi_id=poi_id, poi_group="ordinary", kind="school",
-            group_id=poi_id,
             station_box=((x - 5) * scale, 95 * scale, (x + 5) * scale, 105 * scale)
                         if station_avoid else None,
         )
@@ -266,7 +271,7 @@ def _render_static_layout(scale, final_zoom=None, *, bg_circle=False,
     return (
         tuple(layer._icon_occupancy.boxes),
         tuple(layer._occupancy.boxes),
-        frozenset(ctx.shared.get("painted_poi_name_groups", ())),
+        tuple(call.args[0].label for call in layer._draw_icon_name.call_args_list),
         tuple(font_sizes),
     )
 
@@ -277,7 +282,8 @@ def test_final_pixel_icon_and_name_layout_is_independent_of_aa(final_zoom, bg_ci
     baseline = _render_static_layout(final_zoom, bg_circle=bg_circle)
     aa = _render_static_layout(2 * final_zoom, final_zoom=final_zoom, bg_circle=bg_circle)
     assert baseline[:3] == aa[:3]
-    assert "first" in baseline[2] and "distant" in baseline[2]
+    assert "Place first" in baseline[2] and "Place distant" in baseline[2]
+    assert len(baseline[1]) == len(baseline[0]) + len(baseline[2])
     assert baseline[3][0] == 13
 
 
@@ -292,7 +298,7 @@ def test_default_station_avoidance_tracks_the_drawn_station_radius():
 @pytest.mark.parametrize("zoom", [1, 2, 4])
 @pytest.mark.parametrize("aa", [1, 2])
 def test_production_png_uses_resolved_pixel_sizes_and_applies_aa_last(target, zoom, aa):
-    cfg = {"active_profile": {"target": target, "overlap_avoidance": False},
+    cfg = {"active_profile": {"target": target, "overlap_avoidance": False, "density_enabled": False},
            "icon_size": 24, "bg_circle_size": 30, "name_size": 13,
            "name_stroke_width": 1, "name_color": "#111111"}
     image = Image.new("RGBA", (512, 512), "white")
@@ -302,13 +308,12 @@ def test_production_png_uses_resolved_pixel_sizes_and_applies_aa_last(target, zo
     poi = _item("first", "school", 100, name="Place", source="custom")
     poi.draw_name = True
     layer._collect_pois = lambda *args: [poi]
-    layer._load_sprite = lambda *args: None
     sizes = []
     layer._draw_icon = lambda poi, size, circle, circle_size: sizes.append((size, circle_size))
     layer.render(ctx, MapData())
     assert sizes == [(24 * aa, 30 * aa)]
     fonts = []
-    layer._get_font = lambda size, text="", **kw: (fonts.append(size), ImageDraw.Draw(image).getfont())[1]
+    layer._get_font = lambda size, **kw: (fonts.append(size), ImageDraw.Draw(image).getfont())[1]
     layer._draw_icon_name(poi, sizes[0][0], 100, 100, sizes[0][0], sizes[0][0])
     assert fonts == [13, 13 * aa]
 

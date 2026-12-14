@@ -11,8 +11,7 @@ import yaml
 from csmodernmap import guir_backend as backend_module
 from csmodernmap.guir_backend import GuirBackend, _theme_stem_for
 from csmodernmap.style import Style, load_style
-from csmodernmap.theme_contract import normalize_theme
-from csmodernmap.theme_library import content_digest, difference, make_record, resolve, validate_name
+from csmodernmap.theme_library import content_digest, make_record, resolve, validate_name
 from csmodernmap.winui_engine import EngineServer
 
 
@@ -32,23 +31,30 @@ def save(server, draft, **kwargs):
         "settingsRevision": draft["settingsRevision"], **kwargs})
 
 
-def test_preset_upgrade_keeps_only_personal_changes_and_whole_lists():
-    old = {"name": "Preset", "water": {"color": "blue"}, "roads": {"color": "white"},
-        "ramp": [1, 2], "extension": {"keep": True}, "deleted": True}
-    personal = copy.deepcopy(old)
-    personal["roads"]["color"] = "red"
-    personal["ramp"] = [2, 4]
-    personal.pop("deleted")
-    record = make_record("Personal", personal, "modern", old)
-    upgraded = copy.deepcopy(old)
-    upgraded["water"]["color"] = "cyan"
-    upgraded["roads"]["color"] = "yellow"
-    upgraded["ramp"] = [0, 3, 5]
-    upgraded["new"] = 42
-    result = resolve(record, upgraded)
-    assert result == {"name": "Personal", "water": {"color": "cyan"}, "roads": {"color": "red"},
-        "ramp": [2, 4], "extension": {"keep": True}, "new": 42}
-    assert difference(old, old) == ({}, [])
+def test_personal_record_owns_a_full_snapshot():
+    data = {"roads": {"color": "red"}, "ramp": [2, 4], "extension": {"value": None}}
+    before = copy.deepcopy(data)
+    record = make_record("Personal", data)
+    data["ramp"].append(5)
+    data["roads"]["color"] = "blue"
+    assert record == {"name": "Personal", "base": None, "data": before}
+
+
+def test_legacy_preset_changes_preserve_lists_nulls_and_deletions():
+    record = {
+        "name": "Personal", "base": "modern",
+        "overrides": {"roads": {"color": "red"}, "ramp": [2, 4], "extension": {"value": None}},
+        "removed": [["deleted"], ["extension", "unused"]],
+    }
+    upgraded = {"name": "Preset", "water": {"color": "cyan"}, "roads": {"color": "yellow"},
+                "ramp": [0, 3, 5], "extension": {"keep": True, "value": 2, "unused": True},
+                "deleted": True, "new": 42}
+    before = copy.deepcopy(upgraded)
+    assert resolve(record, upgraded) == {
+        "name": "Personal", "water": {"color": "cyan"}, "roads": {"color": "red"},
+        "ramp": [2, 4], "extension": {"keep": True, "value": None}, "new": 42,
+    }
+    assert upgraded == before
 
 
 def test_first_save_creates_personal_theme_and_preserves_builtin(engine):

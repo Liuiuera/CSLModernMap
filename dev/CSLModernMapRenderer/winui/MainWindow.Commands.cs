@@ -229,11 +229,10 @@ public sealed partial class MainWindow
             if (HasFocusedField(Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChild(root, i))) return true;
         return false;
     }
-    internal Task ApplyEditorChangesAsync() => ApplyEditorChangesAsync(null);
-    internal async Task ApplyEditorChangesAsync(long? artworkStarted)
+    internal async Task ApplyEditorChangesAsync()
     {
         if (_closing || _allowMainClose) return;
-        await RefreshLivePreviewAsync(artworkStarted: artworkStarted);
+        await RefreshLivePreviewAsync();
         await RefreshSnapshotAsync();
     }
     private async Task CloseEditorsAndWindowAsync()
@@ -265,17 +264,11 @@ public sealed partial class MainWindow
         return true;
     }
     private ExportWindow? _exportWindow;
-    private async Task ShowExportAsync(string? format = null, string? contextOverride = null, object? regionOverride = null, bool quickPng = false, int? growthStage = null)
+    private async Task ShowExportAsync(string? format = null, string? contextOverride = null, object? regionOverride = null, int? growthStage = null)
     {
         await FlushContextWritesAsync();
         var fromDraft = _cityArtwork && contextOverride is null && format is null or "PNG";
         var context = contextOverride ?? (_context == "map" ? "normal" : _context);
-        if (context == "metro" && format == "RMP")
-        {
-            if (_context != "metro") await EnterMetroAsync();
-            await RunRmpCommandAsync("saveAs");
-            return;
-        }
         var rmp = context == "metro" && format != "RMG";
         if (rmp && (_rmpView?.IsReady != true || RmpBlocked)) return;
         if (_exportWindow is { } existing)
@@ -301,26 +294,17 @@ public sealed partial class MainWindow
             if (!state.GetProperty("active").GetBoolean()) return;
             draftState = state;
         }
-        var profileTarget = context == "transit" ? "transit_png" : context == "metro" ? null : "normal_png";
-        var profile = profileTarget is null
-            ? await _engine.RequestAsync("getExportProfile", new { context })
-            : await _engine.RequestAsync("getExportProfile", new { context, profileTarget, growthStage });
+        var profile = await _engine.RequestAsync("getExportProfile", new { context, growthStage });
         if (_closing || _allowMainClose || generation != _documentGeneration || _context != expectedContext ||
             (fromDraft && (!_cityArtwork || editor != _artworkEditor))) return;
-        if (context == "metro" && !rmp)
-        {
-            var sourceExport = JsonNode.Parse(profile.GetRawText())!.AsObject();
-            sourceExport["formats"] = new JsonArray("RMG");
-            profile = JsonSerializer.SerializeToElement(sourceExport);
-        }
         var window = _exportWindow = new ExportWindow(_engine, profile, regionOverride, format,
-            owner: this, appearancePalettes: _appearancePalettes,
+            owner: this,
             rotationChanged: async () =>
             {
                 await RefreshSnapshotAsync();
                 if (_compatibilityPreview) QueueCompatibilityPreview();
             },
-            exportRmp: rmp ? _rmpView!.ExportFileAsync : null, quickPng: quickPng && !fromDraft,
+            exportRmp: rmp ? _rmpView!.ExportFileAsync : null,
             draftState: draftState, setDraftPolicy: async (expectedRevision, changes) =>
             {
                 var operation = StartCityArtworkOperation("update");
@@ -557,13 +541,12 @@ public sealed partial class MainWindow
             _artworkRotation.SelectedItem = _artworkRotation.Items.OfType<ComboBoxItem>().Single(item => (int)item.Tag == next);
             await UpdateArtworkConfigurationAsync(); return;
         }
-        var state = await _engine.RequestAsync("getSnapshot");
-        var current = state.GetProperty("output").GetProperty("rotation").GetInt32();
-        var rotation = (current + delta + 360) % 360;
-        await _engine.RequestAsync("setOutputOption", new { key = "rotation", value = rotation });
+        var epoch = _engineDocumentEpoch;
+        await _engine.RequestAsync("setOutputOption", new { key = "rotationDelta", value = delta, documentEpoch = epoch });
+        if (_closing || epoch != _engineDocumentEpoch) return;
         if (_compatibilityPreview) QueueCompatibilityPreview();
         await RefreshSnapshotAsync();
-        if (_cityArtwork) await RefreshCityArtworkAsync();
+        if (!_closing && epoch == _engineDocumentEpoch && _cityArtwork) await RefreshCityArtworkAsync();
     }
 
     private void ApplySharedRotation()

@@ -68,7 +68,9 @@ func resizedAppearanceValue(_ value: Any, to total: Double) -> Any {
     var slider: NSSlider?
     var readValue: (() -> Any?)?
     var onTextEdit: (() -> Void)?
+    var commitTextInput: (() -> Void)?
     var colorIncludesAlpha = false
+    var themeHexWithAlpha: Bool?
     var enabledWhen: (() -> Bool)?
     init(_ title: String, schema: JSON, value: Any, change: @escaping (Any) -> Void) {
         self.change = change
@@ -88,9 +90,7 @@ func resizedAppearanceValue(_ value: Any, to total: Double) -> Any {
                 values.append(item["value"] ?? ""); p.addItem(withTitle: kind == "font" ? textValue(item["label"] ?? item["value"]) : NativePresentation.choice(item))
             }
             if let index = values.firstIndex(where: { textValue($0) == textValue(value) }) { p.selectItem(at: index) }
-            else if kind == "font", !textValue(value).isEmpty {
-                values.append(value); p.addItem(withTitle: textValue(value)); p.selectItem(at: values.count - 1)
-            }
+            else if kind == "font", !values.isEmpty { p.selectItem(at: 0) }
             p.target = self; p.action = #selector(changed)
             p.isEnabled = !values.isEmpty
         } else if let b = view as? NSButton { b.state = (value as? Bool == true) ? .on : .off; b.target = self; b.action = #selector(changed) }
@@ -124,6 +124,7 @@ func resizedAppearanceValue(_ value: Any, to total: Double) -> Any {
             change(hex + (colorIncludesAlpha ? String(format: "%02X", Int(rgb.alphaComponent*255)) : ""))
         }
         else if let f = view as? NSTextField {
+            if let commitTextInput { commitTextInput(); return }
             if optional && f.stringValue.trimmingCharacters(in: .whitespaces).isEmpty { change(NSNull()); return }
             if structured {
                 guard let data = f.stringValue.data(using: .utf8), let values = try? JSONSerialization.jsonObject(with: data) as? [Any] else { NSSound.beep(); return }
@@ -150,6 +151,17 @@ func resizedAppearanceValue(_ value: Any, to total: Double) -> Any {
                 throw AppFailure(message: (view.toolTip ?? "") + "：" + localized("请输入有效的列表。"))
             }
             return value
+        }
+        if let alpha = themeHexWithAlpha {
+            let value = text.trimmingCharacters(in: .whitespacesAndNewlines)
+            let digits = value.dropFirst()
+            let validLength = digits.count == 6 || (alpha && digits.count == 8)
+            guard value.hasPrefix("#"), validLength, digits.utf8.allSatisfy({
+                (48...57).contains($0) || (65...70).contains($0) || (97...102).contains($0)
+            }) else {
+                throw AppFailure(message: alpha ? "#RRGGBB / #RRGGBBAA" : "#RRGGBB")
+            }
+            return value.caseInsensitiveCompare(textValue(readValue?())) == .orderedSame ? readValue?() : value.uppercased()
         }
         if numeric {
             guard let value = Double(text), value.isFinite, low.map({ value >= $0 }) ?? true, high.map({ value <= $0 }) ?? true else {
@@ -320,6 +332,7 @@ final class LayerNode: NSObject {
     var retained: [Any] = []
     var onClose: (() -> Void)?
     var closeDecision: (() -> Bool)?
+    var closeRequest: (() -> Bool)?
     init(_ title: String, width: CGFloat = 760, height: CGFloat = 650) {
         super.init(contentRect: NSRect(x: 0, y: 0, width: width, height: height), styleMask: [.titled, .closable, .resizable, .miniaturizable], backing: .buffered, defer: false)
         isOpaque = false; backgroundColor = .clear; contentView = surface
@@ -332,6 +345,6 @@ final class LayerNode: NSObject {
         let alert = NSAlert(); alert.messageText = localized("放弃未保存的修改？"); alert.addButton(withTitle: localized("继续编辑")); alert.addButton(withTitle: localized("放弃修改"))
         return alert.runModal() == .alertSecondButtonReturn
     }
-    func windowShouldClose(_ sender: NSWindow) -> Bool { permitClose() }
+    func windowShouldClose(_ sender: NSWindow) -> Bool { (closeRequest?() ?? true) && permitClose() }
     func windowWillClose(_ notification: Notification) { onClose?() }
 }

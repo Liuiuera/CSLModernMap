@@ -1,4 +1,5 @@
 import {cumulative, distance, geo, pointAt, slice} from './geometry';
+import type {RouteStroke} from './route-stroke';
 import type {Edge, NavigationPackage, RouteResult, XYZ} from './types';
 import type {ExpressionSpecification} from 'maplibre-gl';
 import polygonClipping from 'polygon-clipping';
@@ -12,9 +13,7 @@ type Point = [number, number];
 const gap = (a: Point, b: Point) => Math.hypot(a[0]-b[0], a[1]-b[1]);
 const mix = (a: Point, b: Point, t: number): Point => [a[0]+(b[0]-a[0])*t, a[1]+(b[1]-a[1])*t];
 
-export function routeTurns(data: NavigationPackage, route: RouteResult): RouteTurn[] {
-  if (route.costProfile === 'transit') return [];
-  const byId = new Map(data.edges.map(edge => [edge.id, edge]));
+function routeTurns(data: NavigationPackage, strokes: RouteStroke[]): RouteTurn[] {
   const arms = new Map<string, Set<string>>(), outgoing = new Map<string, Edge[]>();
   for (const edge of data.edges) {
     for (const node of [edge.fromNode, edge.toNode]) {
@@ -25,14 +24,11 @@ export function routeTurns(data: NavigationPackage, route: RouteResult): RouteTu
     outgoing.get(edge.fromNode)!.push(edge);
   }
   const turns: RouteTurn[] = [];
-  let previous: Edge | undefined, previousPoints: XYZ[] = [], meters = 0;
-  for (const [edgeIndex, traversal] of route.traversals.entries()) {
-    const edge = byId.get(traversal.edgeId)!, geometry = data.geometries[edge.geometryRef];
-    const points = slice(geometry, cumulative(geometry), edge.reverse ? 1-traversal.fromFraction : traversal.fromFraction,
-      edge.reverse ? 1-traversal.toFraction : traversal.toFraction);
-    if (previous) {
+  let meters = 0;
+  for (const [edgeIndex, {edge, points, lengths: afterLengths}] of strokes.entries()) {
+    if (edgeIndex > 0) {
+      const {edge: previous, points: previousPoints, lengths: beforeLengths} = strokes[edgeIndex-1];
       meters += distance(previousPoints.at(-1)!, points[0]);
-      const beforeLengths = cumulative(previousPoints), afterLengths = cumulative(points);
       const before = pointAt(previousPoints, beforeLengths, Math.max(0, 1-15/Math.max(15, beforeLengths.at(-1)!)));
       const at = previousPoints.at(-1)!;
       const angleTo = (next: XYZ) => Math.atan2((at[0]-before[0])*(next[2]-at[2])-(at[2]-before[2])*(next[0]-at[0]),
@@ -42,15 +38,14 @@ export function routeTurns(data: NavigationPackage, route: RouteResult): RouteTu
       const renamed = !!previous.name.trim() && !!edge.name.trim() && previous.name.trim() !== edge.name.trim();
       // 小角度岔出需要存在更接近直行的出口，不能把无名路的分段当成换路。
       const fork = junction && Math.abs(angle) >= 15 && (outgoing.get(edge.fromNode) ?? []).some(other => {
-        if (other.geometryRef === edge.geometryRef || other.sourceSegmentId === previous!.sourceSegmentId) return false;
+        if (other.geometryRef === edge.geometryRef || other.sourceSegmentId === previous.sourceSegmentId) return false;
         const line = data.geometries[other.geometryRef], oriented = other.reverse ? [...line].reverse() : line;
         return Math.abs(angleTo(pointAt(oriented, cumulative(oriented), Math.min(1, 15/Math.max(15, other.lengthM)))))+10 < Math.abs(angle);
       });
       if (renamed || junction && Math.abs(angle) >= 30 || fork)
         turns.push({meters, edgeIndex, kind: Math.abs(angle) >= 15 ? angle > 0 ? 'left' : 'right' : 'continue'});
     }
-    meters += cumulative(points).at(-1)!;
-    previous = edge; previousPoints = points;
+    meters += afterLengths.at(-1)!;
   }
   return turns;
 }
@@ -106,11 +101,13 @@ export function arrowPolygons(input: Point[], width: number): Point[][][] {
 }
 
 export function turnArrowFeatures(data: NavigationPackage, route: RouteResult,
-  widthMeters: (edge: Edge) => number): GeoJSON.Feature[] {
-  const turns = routeTurns(data, route), byId = new Map(data.edges.map(edge => [edge.id, edge]));
+  strokes: RouteStroke[], widthMeters: (edge: Edge) => number): GeoJSON.Feature[] {
+  if (strokes.length < 2) return [];
+  const turns = routeTurns(data, strokes);
+  if (!turns.length) return [];
   const lengths = cumulative(route.geometry), total = lengths.at(-1)!;
   return turns.flatMap((turn, i) => {
-    const incoming = byId.get(route.traversals[turn.edgeIndex-1].edgeId)!, outgoing = byId.get(route.traversals[turn.edgeIndex].edgeId)!;
+    const incoming = strokes[turn.edgeIndex-1].edge, outgoing = strokes[turn.edgeIndex].edge;
     const width = Math.max(widthMeters(incoming), widthMeters(outgoing))*1.35;
     const start = Math.max(turn.meters-width*4, i ? (turns[i-1].meters+turn.meters)/2 : 0);
     const end = Math.min(turn.meters+width*2.75, i+1<turns.length ? (turn.meters+turns[i+1].meters)/2 : total);

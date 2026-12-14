@@ -1,17 +1,21 @@
-import {cumulative, distance, geo, slice} from './geometry';
-import type {XYZ} from './types';
+import {distance, geo, slice} from './geometry';
+import type {Edge, XYZ} from './types';
 
-export type RouteStroke = {points: XYZ[]; properties: Record<string, unknown>};
+export type RouteStroke = {edge: Edge; points: XYZ[]; lengths: number[]; properties: Record<string, unknown>};
 const roadModes = new Set(['GROUND', 'ELEVATED', 'TUNNEL']);
 const width = (part: RouteStroke): number => Number(part.properties.surfaceWidth || part.properties.physicalWidth || 0);
+
+export function canSimplify(feature: GeoJSON.Feature): feature is GeoJSON.Feature<GeoJSON.LineString> {
+  return feature.geometry.type === 'LineString' && feature.geometry.coordinates.length > 2
+    && roadModes.has(String(feature.properties?.mode));
+}
 
 export function renderRouteFeatures(features: GeoJSON.Feature[], zoom: number): GeoJSON.Feature[] {
   // 本地地图位于赤道附近；经纬度距离对应屏幕距离。只简化中间点，不能丢弃短线段。
   const toleranceSquared = (.375 * 360 / (512 * 2**Math.floor(zoom)))**2;
   return features.map(feature => {
-    if (feature.geometry.type !== 'LineString' || !roadModes.has(String(feature.properties?.mode))) return feature;
+    if (!canSimplify(feature)) return feature;
     const points = feature.geometry.coordinates, last = points.length-1;
-    if (last < 2) return feature;
     const keep = new Set([0, last]), pending = [[0, last]];
     while (pending.length) {
       const [start, end] = pending.pop()!, a = points[start], b = points[end];
@@ -31,7 +35,7 @@ export function renderRouteFeatures(features: GeoJSON.Feature[], zoom: number): 
 export function routeStrokeFeatures(parts: RouteStroke[], maxLength = Infinity): GeoJSON.Feature[] {
   let offset = 0;
   return parts.flatMap((part, index) => {
-    const lengths = cumulative(part.points), total = lengths.at(-1)!, base = width(part);
+    const {lengths} = part, total = lengths.at(-1)!, base = width(part);
     if (index) offset += distance(parts[index-1].points.at(-1)!, part.points[0]);
     const routeStart = offset; offset += total;
     const neighborAt = (neighbor: RouteStroke | undefined, atStart: boolean): RouteStroke | undefined => {

@@ -5,17 +5,14 @@ import { MiscNodeType } from '../constants/nodes';
 import { getViewpointSize } from './helpers';
 
 /**
- * Supported: station, virtual node, master node (station only)
+ * Supported: station and virtual nodes.
  */
 export const isNodeSupportSnapLine = (
     node: NodeId,
     graph: MultiDirectedGraph<NodeAttributes, EdgeAttributes, GraphAttributes>
 ): boolean =>
     node.startsWith('stn') ||
-    (node.startsWith('misc_node') && graph.getNodeAttribute(node, 'type') === MiscNodeType.Virtual) ||
-    (node.startsWith('misc_node') &&
-        graph.getNodeAttribute(node, 'type') === MiscNodeType.Master &&
-        graph.getNodeAttributes(node)[MiscNodeType.Master]!.nodeType === 'Station');
+    (node.startsWith('misc_node') && graph.getNodeAttribute(node, 'type') === MiscNodeType.Virtual);
 
 /**
  * Get snap lines in the range of nodes

@@ -4,7 +4,7 @@ extension InterfaceController {
     func enterTransit() { run { try await self.switchMapContext("transit") } }
     func returnToMap() { run { try await self.switchMapContext("map") } }
     func switchMapContext(_ target: String) async throws {
-        guard context != target, !busy, !fieldWriting, !rmp.busy, !rmp.placing, closeEditors() else { return }
+        guard context != target, !busy, !fieldWriting, !rmp.busy, !rmp.placing, await closeEditors() else { return }
         if context == "metro" { rmp.finishEditingBeforeHide() }
         rememberSidebarPosition()
         sidebarNavigation.requestID = UUID()
@@ -24,7 +24,7 @@ extension InterfaceController {
     }
     func enterMetro(){run{try await self.openMetro()}}
     func openMetro() async throws {
-        guard context != "metro", !rmp.opening, !busy, !fieldWriting, !rmp.busy, !rmp.placing, closeEditors() else { return }
+        guard context != "metro", !rmp.opening, !busy, !fieldWriting, !rmp.busy, !rmp.placing, await closeEditors() else { return }
         rmp.opening = true
         defer { rmp.opening = false }
         let generation = epoch
@@ -116,13 +116,8 @@ extension InterfaceController {
                     try await self.refreshMapPreview()
                 }
             }
-            selector.window.retained.append(selector)
-            selector.window.onClose = { [weak self, weak selector] in
-                guard let selector = selector else { return }
-                self?.panels.removeAll { $0 === selector.window }
-                selector.window.retained.removeAll()
-            }
-            panels.append(selector.window); selector.show()
+            registerPanel(selector.window, retaining: selector)
+            selector.show()
         }
     }
 }

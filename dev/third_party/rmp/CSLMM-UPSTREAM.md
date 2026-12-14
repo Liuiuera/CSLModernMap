@@ -15,17 +15,21 @@ it does not require `--legacy-peer-deps`.
 Unused upstream canvas-size, mime-types and react-router-dom packages and
 their type packages are removed. Canvas sizing uses the local workspace hook.
 
-The public tree replaces the unmaintained `expr-eval` dependency with
-MIT-licensed `expr-eval-fork` 3.0.3 for its security fixes. The parser API and
-master-attribute formula handling are retained. Other security updates stay
-within the declared dependency ranges; exact versions are in the lockfile.
+The embedded editor rejects Image and Master nodes in project files and
+clipboard data. Their renderers, IndexedDB image storage, formula evaluator
+and the dedicated `expr-eval-fork` dependency are omitted. Facility icons,
+image export and native save upgrades remain supported.
+
+The snapshot also omits the unused AARC importer, RMG parameter parser,
+RMG conversion utilities and types, binary helpers, graph event hook and
+Shanghai sample project. CSLModernMap generates RMG projects in its Python
+engine. The embedded editor opens and saves RMP projects.
 
 Embedded patches add a separate Vite entry, local component theming, a local
 colour picker, a local tool list and the WinUI message bridge. The drawing and
 save format remain upstream. Account, subscription, cloud gallery/image/name services,
 telemetry and their obsolete web UI have been removed. Native license notices are retained. Embedded SVG/PNG exports omit the visible RMP
 logo and attribution overlay. Both build entries use the local host-driven editor.
-Clipboard and file import exclude Image/Master.
 
 The native About RMP dialog identifies upstream contributors and this modified
 build, links the source repositories, and displays the bundled GPL, third-party

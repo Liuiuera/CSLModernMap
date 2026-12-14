@@ -46,8 +46,11 @@ func replacingPath(_ root:Any,_ path:[String],_ value:Any) -> Any {
         let host=window.surface;let content=column([selector,form,actions]);pin(content,in:host,inset:18)
         form.widthAnchor.constraint(equalTo:content.widthAnchor).isActive=true;form.heightAnchor.constraint(equalTo:content.heightAnchor,constant:-80).isActive=true
         selector.widthAnchor.constraint(equalTo:content.widthAnchor).isActive=true
-        window.onClose={ [weak self] in self?.owner.poiEditor=nil }
-        selectEntry();owner.panels.append(window);window.center();window.makeKeyAndOrderFront(nil)
+        selectEntry()
+        owner.registerPanel(window) { [weak self] owner in
+            if owner.poiEditor === self { owner.poiEditor = nil }
+        }
+        window.center();window.makeKeyAndOrderFront(nil)
     }
     @objc func selectEntry(){
         form.stack.arrangedSubviews.forEach{$0.removeFromSuperview()};form.fields.removeAll()
@@ -125,8 +128,10 @@ func replacingPath(_ root:Any,_ path:[String],_ value:Any) -> Any {
             actions.bottomAnchor.constraint(equalTo: host.bottomAnchor, constant: -14)])
         form.sectionState = sectionState
         rebuild()
-        window.onClose = { [weak self] in self?.owner.textEditor = nil }
-        owner.panels.append(window); window.center(); window.makeKeyAndOrderFront(nil)
+        owner.registerPanel(window) { [weak self] owner in
+            if owner.textEditor === self { owner.textEditor = nil }
+        }
+        window.center(); window.makeKeyAndOrderFront(nil)
     }
     func updateTitle() {
         window.title = localized(target == "normal" ? "普通地图" : "公共交通图") + " · " + localized(title)
@@ -219,9 +224,7 @@ func replacingPath(_ root:Any,_ path:[String],_ value:Any) -> Any {
                 control.enabledWhen = { [weak self] in
                     guard let self, self.target != "normal" || self.mapCategoryVisible else { return false }
                     if self.icons { return true }
-                    let correspondingIcon = object(object(self.model["visibility"])["icons"])[group] as? Bool == true
-                    let iconsVisible = object(self.model["mapSymbolVisibility"])["poi"] as? Bool != false
-                    return correspondingIcon && (self.target != "normal" || iconsVisible)
+                    return object(object(self.model["visibility"])["icons"])[group] as? Bool == true
                 }
                 control.refresh(enabled: true)
             }
@@ -277,10 +280,7 @@ func replacingPath(_ root:Any,_ path:[String],_ value:Any) -> Any {
         form.add(owner.settingsHelp("关闭密度控制时，密度档位不可用，原设置保留。"))
         section("merge.advanced", "高级设置", expanded: false)
         profileField(["allow_different_station_names"], "允许不同站名合并", ["kind": "toggle"])
-        for (key, title) in [("png_internal_buildings", "PNG 显示内部建筑"), ("children_min_zoom", "内部设施显示阈值")] {
-            guard let value = profile[key] else { continue }
-            profileField([key], title, ["kind": isBoolean(value) ? "toggle" : "number", "low": 0, "high": 2])
-        }
+        profileField(["children_min_zoom"], "内部设施显示阈值", ["kind": "number", "low": 0, "high": 2])
         form.add(owner.settingsHelp("不同站名合并需要开启交通地点合并；内部设施显示阈值独立于 PNG 内部建筑开关。"))
     }
     func profileField(_ path: [String], _ title: String, _ spec: JSON) {
@@ -351,10 +351,12 @@ func replacingPath(_ root:Any,_ path:[String],_ value:Any) -> Any {
             visibility[channel] = values
             if target == "normal" { switches[category.rawValue] = try changed(["mapSymbolVisibility", category.rawValue]) }
         }
-        let profile = icons ? try changed(["profile"]) ?? latest["profile"] : latest["profile"]
-        _ = try await owner.engine.request("setTextIconSettings", ["target":target, "documentEpoch":model["documentEpoch"] ?? -1,
-            "theme":model["theme"] ?? "", "fields":edits, "profile":profile ?? [:],
-            "visibility":visibility, "options":options, "mapSymbolVisibility":switches])
+        var request: JSON = ["target": target, "documentEpoch": model["documentEpoch"] ?? -1,
+            "theme": model["theme"] ?? "", "fields": edits, "visibility": visibility]
+        if icons { request["profile"] = try changed(["profile"]) }
+        if !options.isEmpty { request["options"] = options }
+        if !switches.isEmpty { request["mapSymbolVisibility"] = switches }
+        _ = try await owner.engine.request("setTextIconSettings", request)
         original = model
         window.dirty = false
         try await owner.refreshSnapshot()
@@ -373,11 +375,21 @@ extension InterfaceController {
             let editor = ThemeEditor(owner: self, draft: draft); themeEditor = editor; editor.show()
         }
     }
-    func showPoiEditor(){if let editor=poiEditor{editor.window.makeKeyAndOrderFront(nil);return};run{[self] in let model=try await engine.request("getPoiEditor");let editor=PoiEditor(owner:self,model:model);poiEditor=editor;editor.show()}}
-    func textIconButtons() -> NSView {
-        if context == "map" {
-            return menuButton(localized("文字与图标"), entries: MapSymbolCategory.allCases.map { ($0.title, nil) })
+    func showPoiEditor() {
+        if let editor = poiEditor { editor.window.makeKeyAndOrderFront(nil); return }
+        guard !openingPoiEditor else { return }
+        let generation = epoch, mode = context
+        openingPoiEditor = true
+        run { [self] in
+            defer { openingPoiEditor = false }
+            let model = try await engine.request("getPoiEditor")
+            guard epoch == generation, context == mode, pendingCityEditors == nil, !terminating else { return }
+            let editor = PoiEditor(owner: self, model: model)
+            poiEditor = editor
+            editor.show()
         }
+    }
+    func textIconButtons() -> NSView {
         return row([ActionButton("文字设置…") { [weak self] in self?.showTextIconEditor() },
              ActionButton("图标设置…") { [weak self] in self?.showTextIconEditor(category: .icons) }])
     }

@@ -10,8 +10,10 @@ public sealed partial class MainWindow
 {
     private StackPanel? _overview;
     private ComboBox? _overviewTheme;
+    private (string? Id, string? Name, bool Builtin)[]? _overviewThemes;
     private readonly Dictionary<string, TextBlock> _overviewStats = new();
     private bool _updatingOverview;
+    private JsonElement? _mapStatistics;
 
     private Button OverviewCommand(string id, string label, Func<Task>? run = null, string? iconId = null)
     {
@@ -93,46 +95,57 @@ public sealed partial class MainWindow
 
     private void RefreshMapOverview()
     {
-        if (_overview is null || _snapshot.ValueKind != JsonValueKind.Object) return;
+        if (_overview is null || !SettingsPanel.Children.Contains(_overview) || _snapshot.ValueKind != JsonValueKind.Object) return;
         if (HasFocusedField(_overview)) return;
         _updatingOverview = true;
         try
         {
-            _overviewTheme!.Items.Clear();
-            foreach (var builtin in new[] { true, false })
+            var themes = _snapshot.GetProperty("themes").EnumerateArray().Select(theme =>
+                (Id: theme.GetProperty("id").GetString(), Name: theme.GetProperty("name").GetString(),
+                 Builtin: theme.GetProperty("builtin").GetBoolean()));
+            if (_overviewThemes is null || !_overviewThemes.SequenceEqual(themes))
             {
-                var themes = _snapshot.GetProperty("themes").EnumerateArray().Where(theme => theme.GetProperty("builtin").GetBoolean() == builtin).ToArray();
-                if (themes.Length == 0) continue;
-                _overviewTheme.Items.Add(new ComboBoxItem { Content = UiLanguage.Text(builtin ? "ThemeEditor_Builtins" : "ThemeEditor_Personal"), IsEnabled = false });
-                foreach (var theme in themes)
-                    _overviewTheme.Items.Add(new ComboBoxItem { Content = theme.GetProperty("name").GetString(), Tag = theme.GetProperty("id").GetString() });
-            }
-            foreach (ComboBoxItem item in _overviewTheme.Items)
-                if (item.Tag is string id && id == _snapshot.GetProperty("theme").GetString()) _overviewTheme.SelectedItem = item;
-            var info = _snapshot.GetProperty("cityInfo");
-            var available = CurrentDocumentAvailable;
-            // 统计由引擎算好下发；未装城市时不编数字。
-            var stats = _snapshot.TryGetProperty("stats", out var node) ? node : default;
-            var ready = available && stats.ValueKind == JsonValueKind.Object
-                        && stats.TryGetProperty("available", out var flag) && flag.GetBoolean();
-            foreach (var (key, control) in _overviewStats)
-            {
-                var text = "—";
-                if (key == "name" && available)
-                    text = info.TryGetProperty("name", out var city) && city.GetString() is { Length: > 0 } name ? name : "—";
-                else if (ready) text = key switch
+                _overviewTheme!.Items.Clear();
+                _overviewThemes = themes.ToArray();
+                foreach (var group in _overviewThemes.GroupBy(theme => theme.Builtin).OrderByDescending(group => group.Key))
                 {
-                    "buildings" => stats.GetProperty("buildings").GetInt32().ToString("N0"),
-                    "road_length" => (stats.GetProperty("roadMeters").GetDouble() / 1000).ToString("0.0") + " km",
-                    "transit_length" => (stats.GetProperty("transitMeters").GetDouble() / 1000).ToString("0.0") + " km",
-                    "built_area" => (stats.GetProperty("builtArea").GetDouble() / 1_000_000).ToString("0.00") + " km²",
-                    "districts" => stats.GetProperty("districts").GetInt32().ToString("N0"),
-                    _ => "—",
-                };
-                control.Text = control.Tag + "：" + text;
+                    _overviewTheme.Items.Add(new ComboBoxItem { Content = UiLanguage.Text(group.Key ? "ThemeEditor_Builtins" : "ThemeEditor_Personal"), IsEnabled = false });
+                    foreach (var theme in group)
+                        _overviewTheme.Items.Add(new ComboBoxItem { Content = theme.Name, Tag = theme.Id });
+                }
             }
+            var selected = _snapshot.GetProperty("theme").GetString();
+            if ((_overviewTheme!.SelectedItem as ComboBoxItem)?.Tag as string != selected)
+                _overviewTheme.SelectedItem = _overviewTheme.Items.OfType<ComboBoxItem>().FirstOrDefault(item => item.Tag is string id && id == selected);
         }
         finally { _updatingOverview = false; }
+        RefreshOverviewStatistics();
+    }
+
+    private void RefreshOverviewStatistics()
+    {
+        if (_overview is null || !SettingsPanel.Children.Contains(_overview) || _snapshot.ValueKind != JsonValueKind.Object) return;
+        var info = _snapshot.GetProperty("cityInfo");
+        var available = CurrentDocumentAvailable;
+        // 统计由引擎算好下发；未装城市时不编数字。
+        var stats = _mapStatistics ?? _snapshot.GetProperty("stats");
+        var ready = available && stats.GetProperty("available").GetBoolean();
+        foreach (var (key, control) in _overviewStats)
+        {
+            var text = "—";
+            if (key == "name" && available)
+                text = info.TryGetProperty("name", out var city) && city.GetString() is { Length: > 0 } name ? name : "—";
+            else if (ready) text = key switch
+            {
+                "buildings" => stats.GetProperty("buildings").GetInt32().ToString("N0"),
+                "road_length" => (stats.GetProperty("roadMeters").GetDouble() / 1000).ToString("0.0") + " km",
+                "transit_length" => (stats.GetProperty("transitMeters").GetDouble() / 1000).ToString("0.0") + " km",
+                "built_area" => (stats.GetProperty("builtArea").GetDouble() / 1_000_000).ToString("0.00") + " km²",
+                "districts" => stats.GetProperty("districts").GetInt32().ToString("N0"),
+                _ => "—",
+            };
+            control.Text = control.Tag + "：" + text;
+        }
     }
 
     private void ShowInspectorHome()
