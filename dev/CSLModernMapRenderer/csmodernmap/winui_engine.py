@@ -21,7 +21,6 @@ from typing import Any
 from .guir_backend import GuirBackend
 from .engine.preview import Preview
 from .engine.growth import Growth
-from .fonts import available_font_options
 from .engine.editing import Editing
 from .engine.samples import Samples
 from .engine.themes import Themes, theme_update_notice, validate_theme_draft
@@ -36,7 +35,7 @@ from .theme_contract import sanitize_theme_data
 
 _OPEN_CITY = {
     "getBuildingCatalog", "getBuildingSelection", "getBuildingHighlight", "setTextIconSettings",
-    "setPoiVisibility", "setDecorativePoiVisibility", "setFacilitySelection",
+    "setDecorativePoiVisibility", "setFacilitySelection",
 }
 _REQUIRED_EPOCH = _OPEN_CITY | {
     "getPoiPolicy", "setPoiPolicy", "applySatelliteRecommendations",
@@ -44,9 +43,9 @@ _REQUIRED_EPOCH = _OPEN_CITY | {
     "getObjectInspector", "undoEdit", "redoEdit", "deleteTheme",
     "acknowledgeThemeUpdate", "renderThemeTextSample",
     "export", "openBrowserPreview",
-    "renderCompatibilityPreview", "setPreviewOutsideTerrain", "setPreviewSettings",
+    "renderCompatibilityPreview", "setPreviewOutsideTerrain",
     "getCityGrowth", "prepareCityGrowth", "cityGrowthProgress", "cancelCityGrowth",
-    "getCityArtworkGeometry", "getCityArtworkCloseup", "getArtworkPreferences",
+    "getCityArtworkGeometry", "getCityArtworkCloseup",
     "getCityArtworkState", "getCityArtworkSnapshot", "beginCityArtwork",
     "refreshCityArtwork", "updateCityArtwork", "previewCityArtworkTheme",
     "setDraftPoiPolicy", "commitCityArtwork", "restoreCityArtworkPreview",
@@ -65,7 +64,6 @@ class EngineServer:
         self.scheduler = LoopScheduler()
         self.transport = protocol.JsonLines(input_stream or sys.stdin, output_stream or sys.stdout, self.scheduler)
         self._document_epoch = 0
-        self._compact_snapshot = False
         self._preview_files = tempfile.TemporaryDirectory(prefix="cslmm-winui-")
         self.backend = backend or GuirBackend(self.scheduler)
         self.callbacks = {
@@ -82,9 +80,6 @@ class EngineServer:
                 "sceneId": bundle.scene_id, "revision": bundle.revision,
                 "documentEpoch": self._document_epoch}),
             "rmp_done": self._rmp_done,
-            "web_done": lambda path: self.event("exportDone", {"path": str(path)}),
-            "web_result": lambda path, report: self.event("exportDone", {
-                "path": str(path), "warnings": self._render_warnings(road_order=report)}),
         }
 
     @property
@@ -109,7 +104,7 @@ class EngineServer:
             return bool(self._export.request_id and self._export.format in {"RMG", "HTML"})
 
         self.selection = Selection(backend, folder)
-        self.poi = Poi(backend, folder, epoch)
+        self.poi = Poi(backend, epoch)
         self.transit = Transit(backend, lambda: self._city_draft, self.snapshot, epoch)
         self.visibility = Visibility(backend, self.snapshot, self._render_progress, export_busy)
 
@@ -133,7 +128,7 @@ class EngineServer:
             dispatch=self.dispatch, check_target=self._check_export_target,
             rmg_busy=lambda: self._export.format == "RMG")
         self.commands = {
-            "hello": self._hello,
+            "hello": protocol.hello,
             "close": self._close,
             "getUiMetadata": lambda _: protocol.ui_metadata(),
             "setLanguage": self._language,
@@ -159,12 +154,6 @@ class EngineServer:
     @property
     def _satellite_session(self):
         return self.visibility.session
-
-    def _hello(self, params):
-        result = protocol.hello(params)
-        # 旧宿主仍接收完整设施目录和顶层线路 ID。
-        self._compact_snapshot = params.get("compactSnapshot") is True
-        return result
 
     @property
     def running(self):
@@ -300,20 +289,13 @@ class EngineServer:
         backend = self.backend
         style = backend.current_style_data()
         theme = self.themes.snapshot_fields(style)
-        fields = theme["fields"]
-        transit = self.transit.snapshot_fields(fields, style)
-        if self._compact_snapshot:
-            transit.pop("mapTransitLineIds", None)  # mapTransitOptions.line_ids 已包含
         return {
-            "fonts": [{"value": value, "label": label} for value, label in available_font_options()],
             **backend.document_snapshot(),
             **theme,
-            **self.visibility.snapshot_fields(fields),
-            **transit,
+            **self.visibility.snapshot_fields(theme["fields"]),
+            **self.transit.snapshot_fields(style),
             "documentEpoch": self._document_epoch,
-            "merge": self.poi.merge_snapshot(fields, include_facilities=not self._compact_snapshot),
-            "outputDir": backend.output_dir, "output": self.output_settings.settings(),
-            "diagnostics": dict(backend.last_diagnostics),
+            "output": self.output_settings.settings(),
             "busy": backend.busy or self._export.format == "RMG",
         }
 
@@ -322,9 +304,6 @@ class EngineServer:
 
     def _draft_transit_options(self):
         return self.transit.draft_options()
-
-    def metro_options(self) -> dict:
-        return self.backend.transit_options(True)
 
     def theme_update_notice(self, *, include_handled=False, identity=None):
         return theme_update_notice(self.backend, include_handled=include_handled, identity=identity)

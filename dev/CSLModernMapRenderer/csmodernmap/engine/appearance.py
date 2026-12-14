@@ -1,7 +1,6 @@
 """功能区外观字段的路径、控件单位和视图开关。"""
 from copy import deepcopy
 
-from ..layers.poi_density import POI_DENSITY_PRESETS, poi_density_params
 from ..ribbon_schema import LABEL_KINDS
 from ..road_hierarchy import RoadLevel, STYLE_ATTRIBUTES, road_style_owner
 from ..terrain import resolve_terrain_config
@@ -10,7 +9,7 @@ from ..view_settings import station_merge_options
 
 _MAP_STATION_FIELDS = {"transport.merge": "merge_enabled", "transport.distance": "merge_range"}
 
-# 主题编辑器也按这些路径反查字段。旧的无类别标签字段指向道路文字。
+# 主题编辑器也按这些路径反查字段。
 STYLE_FIELD_PATHS = {
     "terrain.mode": ("terrain", "mode"),
     "terrain.shade": ("terrain", "hillshade", "intensity"),
@@ -29,7 +28,6 @@ STYLE_FIELD_PATHS = {
     "building.default": ("buildings", "default"),
     "building.poi_tint.contrast": ("buildings", "poi_tint", "contrast"),
     "building.border": ("buildings", "border"),
-    "building.shadow": ("buildings", "shadow", "enabled"),
     "built_area.color": ("built_area", "color"),
     "built_area.smooth": ("built_area", "smooth_blur"),
     "railway.color": ("railway", "line"),
@@ -54,13 +52,7 @@ STYLE_FIELD_PATHS = {
     "poi.name_size": ("poi_icons", "name_size"),
     "poi.name_stroke": ("poi_icons", "name_stroke"),
     "poi.name_stroke_width": ("poi_icons", "name_stroke_width"),
-    "poi.merge": ("poi_icons", "merge_enabled"),
-    "poi.distance": ("poi_icons", "merge_distance"),
-    "label.font": ("labels", "road", "font"),
     **{f"label.font.{kind}": ("labels", kind, "font") for kind in LABEL_KINDS},
-    "label.size": ("labels", "road", "size"),
-    "label.color": ("labels", "road", "color"),
-    "label.outline": ("labels", "road", "stroke"),
     **{f"label.{attr}.{kind}": ("labels", kind, path)
        for kind in LABEL_KINDS
        for attr, path in (("size", "size"), ("color", "color"), ("outline", "stroke"))},
@@ -159,8 +151,8 @@ def _style_value(data, key, default):
         return _WATERMARK_KEYS.get(data.get("watermark", {}).get("position"), default)
     if key == "procedural_objects.border":
         return _width_enabled(data.get("procedural_objects", {}).get("border_width", 0))
-    if key == "label.outline" or key.startswith("label.outline."):
-        kind = "road" if key == "label.outline" else key.rsplit(".", 1)[-1]
+    if key.startswith("label.outline."):
+        kind = key.rsplit(".", 1)[-1]
         return _width_enabled(data.get("labels", {}).get(kind, {}).get("stroke_width", 0))
     if key == "poi.set":
         return "modern-dark" if data.get("poi_icons", {}).get("appearance") == "dark" else "modern"
@@ -184,8 +176,6 @@ def field_value(backend, field_key: str, default=None, *, style_data=None):
         return options[_MAP_STATION_FIELDS[field_key]]
     if field_key in _VIEW_ATTRIBUTES:
         return getattr(backend, _VIEW_ATTRIBUTES[field_key])
-    if field_key == "poi.density":
-        return backend.poi_density
     data = backend.current_style_data() if style_data is None else style_data
     if field_key == "transport.width":
         return transport_width_value(backend, default, data)
@@ -232,11 +222,6 @@ def apply_view_field(backend, key, value):
             raise ValueError("accurate intersections must be a boolean")
         backend.accurate_intersections = value
         backend.invalidate_preview_compile()
-    elif key == "poi.distance":
-        try:
-            backend.merge_distance = float(value)
-        except (TypeError, ValueError):
-            pass
     else:
         setattr(backend, _VIEW_ATTRIBUTES[key], str(value) if key == "watermark.text" else bool(value))
     backend._schedule_settings_save()
@@ -250,6 +235,9 @@ def edit_style_field(backend, data: dict, field_key: str, value, *, default=None
     if key in {"satellite.quality", "satellite.preset", "satellite.intensity"}:
         from ..satellite_filter import image_key
         image_key({"satellite": {**data.get("satellite", {}), key.split(".")[1]: value}})
+    if key in STYLE_FIELD_PATHS and STYLE_FIELD_PATHS[key][-1] == "font":
+        from ..fonts import FontPicker
+        value = FontPicker().select(value)
     current = backend.field_value(key, default, style_data=data)
     if current == value:
         return
@@ -259,7 +247,7 @@ def edit_style_field(backend, data: dict, field_key: str, value, *, default=None
             return
     if key in _ROAD_FIELDS:
         _write_road_level(data, *_ROAD_FIELDS[key], value)
-    elif key.startswith("label.outline") and key in STYLE_FIELD_PATHS:
+    elif key.startswith("label.outline.") and key in STYLE_FIELD_PATHS:
         # 文字描边以宽度表示，开启时保留已有宽度。
         kind = STYLE_FIELD_PATHS[key][1]
         section = data.setdefault("labels", {}).setdefault(kind, {})
@@ -276,8 +264,7 @@ def edit_style_field(backend, data: dict, field_key: str, value, *, default=None
     else:
         path = STYLE_FIELD_PATHS.get(key)
         if path is None:
-            section, _, name = key.partition(".")
-            path = (section, name)
+            raise ValueError(f"Unknown style field: {key}")
         _write_value(data, key, path, value)
 
 
@@ -286,11 +273,8 @@ _VIEW_ATTRIBUTES = {
     "road.accurate_intersections": "accurate_intersections",
     "label.roads": "road_names",
     "label.districts": "district_names",
-    "poi.names": "poi_names",
     "poi.game_names": "poi_game_names",
     "road.game_names": "road_game_names",
-    "poi.merge": "merge_enabled",
-    "poi.distance": "merge_distance",
     "watermark.text": "watermark_text",
     "transport.names": "transport_names",
 }
@@ -303,13 +287,6 @@ def _procedural_border(backend, data, value):
     elif not _width_enabled(section.get("border_width", 0)):
         width = backend.theme_reset_defaults().get("procedural_objects", {}).get("border_width", 0.2)
         section["border_width"] = deepcopy(width) if _width_enabled(width) else 0.2
-
-
-def _poi_density(backend, data, value):
-    value = str(value)
-    backend.poi_density = value if value in POI_DENSITY_PRESETS else "auto"
-    grid, count = poi_density_params(backend.poi_density)
-    data.setdefault("poi_icons", {}).update(grid_size=grid, max_per_cell=count)
 
 
 def _poi_set(backend, data, value):
@@ -329,7 +306,6 @@ def _transport_width(backend, data, value):
 STYLE_FIELD_HANDLERS = {
     "procedural_objects.border": _procedural_border,
     "poi.set": _poi_set,
-    "poi.density": _poi_density,
     "watermark.position": _watermark_position,
     "transport.width": _transport_width,
 }

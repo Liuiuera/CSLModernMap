@@ -98,54 +98,6 @@ msgstr "Экспорт карты общественного транспорт�
 msgid "gui.action.render_selection"
 msgstr "Рендерить выделенную область"
 
-msgid "gui.advanced.built_area"
-msgstr "Застроенная территория"
-
-msgid "gui.advanced.built_preset.低"
-msgstr "Низкий"
-
-msgid "gui.advanced.built_preset.强"
-msgstr "Сильный"
-
-msgid "gui.advanced.built_preset.极强"
-msgstr "Очень сильный"
-
-msgid "gui.advanced.built_preset.标准"
-msgstr "Стандартный"
-
-msgid "gui.advanced.font_preset.大"
-msgstr "Большой"
-
-msgid "gui.advanced.font_preset.小"
-msgstr "Малый"
-
-msgid "gui.advanced.font_preset.标准"
-msgstr "Стандартный"
-
-msgid "gui.advanced.font_preset.特大"
-msgstr "Очень большой"
-
-msgid "gui.advanced.merge_enable"
-msgstr "Объединить"
-
-msgid "gui.advanced.title"
-msgstr "Дополнительные настройки"
-
-msgid "gui.advanced.water"
-msgstr "Вода"
-
-msgid "gui.advanced.water_preset.低"
-msgstr "Низкий"
-
-msgid "gui.advanced.water_preset.强"
-msgstr "Сильный"
-
-msgid "gui.advanced.water_preset.极强"
-msgstr "Очень сильный"
-
-msgid "gui.advanced.water_preset.标准"
-msgstr "Стандартный"
-
 msgid "gui.appearance.dark"
 msgstr "Тёмный"
 
@@ -175,122 +127,6 @@ msgstr "Слои"
 
 msgid "gui.cmd.tab_map"
 msgstr "Карта"
-
-msgid "gui.creator.bounds"
-msgstr "Область: ({bounds})"
-
-msgid "gui.creator.bounds_none"
-msgstr "Область ещё не выбрана"
-
-msgid "gui.creator.current_spot"
-msgstr "Текущий фрагмент"
-
-msgid "gui.creator.hint.aa"
-msgstr ""
-"Рендеринг с повышенным разрешением с последующим уменьшением сглаживает края дорог и текста. "
-"Увеличивает время и расход памяти."
-
-msgid "gui.creator.hint.interchange_count"
-msgstr "Максимальное число развязок в галерее; сначала выбираются самые крупные."
-
-msgid "gui.creator.hint.layers"
-msgstr "Слои внутри каждого тайла развязки."
-
-msgid "gui.creator.hint.tile_size"
-msgstr ""
-"Размер каждой стороны тайла развязки на выходе (пиксели). Большее значение повышает чёткость, но "
-"замедляет рендеринг."
-
-msgid "gui.creator.interchange.auto"
-msgstr "Автоматически"
-
-msgid "gui.creator.interchange.count"
-msgstr "Количество развязок"
-
-msgid "gui.creator.interchange.hint"
-msgstr ""
-"Установите параметры ниже, чтобы создать галерею; результат появится в центральном предпросмотре."
-" Для итогового экспорта используйте окно экспорта."
-
-msgid "gui.creator.interchange.hint2"
-msgstr "Развязки распознаются в сохранении; если вручную ничего не выбрано, используются самые крупные."
-
-msgid "gui.creator.interchange.layers"
-msgstr "Слои коллекции"
-
-msgid "gui.creator.interchange.run"
-msgstr "Создать коллекцию развязок"
-
-msgid "gui.creator.interchange.section"
-msgstr "Параметры коллекции"
-
-msgid "gui.creator.interchange.tile_size"
-msgstr "Размер тайла"
-
-msgid "gui.creator.interchange.title"
-msgstr "Галерея развязок"
-
-msgid "gui.creator.placeholder.seed"
-msgstr "Оставьте поле пустым, чтобы каждый раз выбирать случайно."
-
-msgid "gui.creator.placeholder.theme_title"
-msgstr "Оставьте поле пустым, чтобы использовать заголовок темы по умолчанию."
-
-msgid "gui.creator.preference.balanced"
-msgstr "Сбалансированный случайный выбор"
-
-msgid "gui.creator.preference.buildings"
-msgstr "Плотная застройка"
-
-msgid "gui.creator.preference.congestion"
-msgstr "Пробки на дорогах"
-
-msgid "gui.creator.preference.park"
-msgstr "Парки и зелёные зоны"
-
-msgid "gui.creator.preference.transit"
-msgstr "Общественный транспорт"
-
-msgid "gui.creator.preference.water"
-msgstr "Береговая зона"
-
-msgid "gui.creator.preference_label"
-msgstr "Предпочтение кадрирования"
-
-msgid "gui.creator.random.hint"
-msgstr ""
-"Случайный выбор только меняет область предпросмотра и не запускает рендеринг. Продолжайте "
-"настраивать выделение в центральном предпросмотре."
-
-msgid "gui.creator.random.pick"
-msgstr "Выбрать случайно"
-
-msgid "gui.creator.random.preference_section"
-msgstr "Случайные предпочтения"
-
-msgid "gui.creator.random.save"
-msgstr "Сохранить этот фрагмент…"
-
-msgid "gui.creator.random.steps"
-msgstr "Предпочтение → случайный выбор → настройка предпросмотра → сохранение"
-
-msgid "gui.creator.random.title"
-msgstr "Случайный фрагмент"
-
-msgid "gui.creator.seed"
-msgstr "Случайное начальное значение"
-
-msgid "gui.creator.show_labels"
-msgstr "Показывать подписи дорог и мест"
-
-msgid "gui.creator.show_place_names"
-msgstr "Показывать названия мест"
-
-msgid "gui.creator.webmap.hint"
-msgstr "Выберите HTML в общем окне экспорта."
-
-msgid "gui.creator.webmap.title"
-msgstr "Веб-карта"
 
 msgid "gui.diagnostics.auto"
 msgstr "Автоматически"
@@ -359,33 +195,6 @@ msgstr "Центр диагностики"
 
 msgid "gui.diagnostics.transit_lines_label"
 msgstr "Маршруты общественного транспорта"
-
-msgid "gui.dialog.cancel"
-msgstr "Отмена"
-
-msgid "gui.dialog.close"
-msgstr "Закрыть"
-
-msgid "gui.dialog.custom_resolution"
-msgstr "Пользовательское разрешение"
-
-msgid "gui.dialog.custom_resolution.prompt"
-msgstr "Длина выходной стороны (пикс.)"
-
-msgid "gui.dialog.layer_settings"
-msgstr "Настройки слоёв"
-
-msgid "gui.dialog.open_city"
-msgstr "Открыть сохранение города"
-
-msgid "gui.dialog.open_city.filter"
-msgstr "Карта города (*.mmap.gz *.mmap *.cslmap.gz *.cslmap *.cmm.gz *.cmm *.cmm.json)"
-
-msgid "gui.dialog.save"
-msgstr "Сохранить"
-
-msgid "gui.dialog.save_png_filter"
-msgstr "Изображение PNG (*.png)"
 
 msgid "gui.editor.airport"
 msgstr "Аэропорт"
@@ -465,9 +274,6 @@ msgstr "Нет изображения для копирования"
 msgid "gui.error.export_cancelled"
 msgstr "Экспорт отменён"
 
-msgid "gui.error.no_congestion"
-msgstr "Области с пробками не найдены (участки со значением пробок ≥ {pct})"
-
 msgid "gui.error.no_interchange"
 msgstr "Не удалось создать развязку"
 
@@ -479,18 +285,6 @@ msgstr "Подходящие области фрагментов не найде
 
 msgid "gui.error.operation_failed"
 msgstr "Не удалось выполнить операцию. Повторите попытку."
-
-msgid "gui.error.poi_mapping_no_section"
-msgstr "В poi_mapping.yaml отсутствует раздел poi_kinds:"
-
-msgid "gui.error.poi_mapping_parse"
-msgstr "Не удалось разобрать сохранённые данные: {error}"
-
-msgid "gui.error.poi_mapping_save_no_kind"
-msgstr "В сохранённых данных отсутствует категория {kind}"
-
-msgid "gui.error.poi_mapping_save_no_section"
-msgstr "В сохранённых данных отсутствует раздел poi_kinds"
 
 msgid "gui.error.preview_body"
 msgstr "Не удалось создать центральный предпросмотр карты."
@@ -526,17 +320,8 @@ msgstr ""
 "\n"
 "Убедитесь, что установлен WebView2 Runtime и собраны ресурсы предпросмотра карты."
 
-msgid "gui.error.pypinyin_missing"
-msgstr "Для двуязычных схем метро требуется pypinyin; установите эту зависимость среды выполнения"
-
 msgid "gui.error.pyyaml_missing"
 msgstr "Требуется PyYAML: pip install pyyaml"
-
-msgid "gui.error.range_n_number"
-msgstr "Размер области должен быть числом"
-
-msgid "gui.error.range_n_range"
-msgstr "Размер области должен быть от {min} до {max}"
 
 msgid "gui.error.runtime_pyside"
 msgstr "PySide6 версии {actual}; требуется версия {expected}."
@@ -563,195 +348,6 @@ msgstr "Отсутствует зависимость Windows WebView2 Runtime"
 
 msgid "gui.error.worker_start_failed"
 msgstr "Не удалось запустить процесс рендеринга"
-
-msgid "gui.export.actual_dimensions"
-msgstr "Разрешение длинной стороны · выход: {width} × {height} пикс."
-
-msgid "gui.export.auto_open"
-msgstr "Автоматически открыть результат после экспорта"
-
-msgid "gui.export.auto_open_hint"
-msgstr "Если отмечено, созданный файл автоматически откроется после успешного экспорта."
-
-msgid "gui.export.browse"
-msgstr "Обзор…"
-
-msgid "gui.export.busy"
-msgstr "Другая задача уже выполняется"
-
-msgid "gui.export.cancel"
-msgstr "Отмена"
-
-msgid "gui.export.choose_dir"
-msgstr "Выбрать папку вывода"
-
-msgid "gui.export.context.map.desc"
-msgstr "Экспортирует изображение карты с текущей темой, видимостью слоёв и охватом."
-
-msgid "gui.export.context.map.title"
-msgstr "Стандартная карта"
-
-msgid "gui.export.context.metro.desc"
-msgstr "Экспортировать текущую компоновку схемы, маршруты и настройки остановок."
-
-msgid "gui.export.context.metro.theme"
-msgstr "Стиль схемы метро"
-
-msgid "gui.export.context.metro.title"
-msgstr "Схема метро"
-
-msgid "gui.export.context.selection.desc"
-msgstr "Экспортировать текущую область выделения."
-
-msgid "gui.export.context.selection.title"
-msgstr "Выделение на карте"
-
-msgid "gui.export.context.spot.desc"
-msgstr "Экспортировать текущую случайную область фрагмента."
-
-msgid "gui.export.context.spot.title"
-msgstr "Фрагмент карты"
-
-msgid "gui.export.context.transit.desc"
-msgstr "Экспортировать текущие маршруты, остановки и стиль общественного транспорта."
-
-msgid "gui.export.context.transit.title"
-msgstr "Карта общественного транспорта"
-
-msgid "gui.export.done"
-msgstr "Экспорт завершён: {path}"
-
-msgid "gui.export.done_no_open"
-msgstr "Экспорт завершён (не удалось открыть автоматически): {path}"
-
-msgid "gui.export.failed"
-msgstr "Ошибка экспорта: {error}"
-
-msgid "gui.export.field.range"
-msgstr "Охват"
-
-msgid "gui.export.field.size"
-msgstr "Размер изображения"
-
-msgid "gui.export.field.theme"
-msgstr "Тема"
-
-msgid "gui.export.fields_note"
-msgstr "Параметры этого экспорта:"
-
-msgid "gui.export.filename"
-msgstr "Имя файла"
-
-msgid "gui.export.filename_bad_chars"
-msgstr "Имя файла содержит недопустимые символы (\\ / : * ? \" < > |); измените его"
-
-msgid "gui.export.filename_has_path"
-msgstr "Путь нельзя указывать в имени файла; введите только имя"
-
-msgid "gui.export.filename_hint"
-msgstr "Имя файла в папке вывода ниже. Расширение автоматически соответствует формату вывода."
-
-msgid "gui.export.filename_placeholder"
-msgstr "Введите имя файла"
-
-msgid "gui.export.format"
-msgstr "Формат вывода"
-
-msgid "gui.export.format_hint"
-msgstr ""
-"PNG — статичное изображение; HTML — интерактивная карта в одном файле, работающая без подключения"
-" к сети и поддерживающая масштабирование, перемещение и переключение слоёв."
-
-msgid "gui.export.not_started"
-msgstr "Не начато"
-
-msgid "gui.export.open_dir_failed"
-msgstr "Не удалось открыть папку: {target}"
-
-msgid "gui.export.open_folder"
-msgstr "Открыть папку экспорта"
-
-msgid "gui.export.output_dir"
-msgstr "Папка вывода"
-
-msgid "gui.export.png_only"
-msgstr "Этот вид можно экспортировать только как PNG"
-
-msgid "gui.export.poi.collision_hint"
-msgstr "При перекрытии значков приоритет у значков объектов и важных мест."
-
-msgid "gui.export.poi.custom"
-msgstr "Подробные настройки…"
-
-msgid "gui.export.poi.custom.hint"
-msgstr "Настроить правила показа значков зданий только для этого PNG."
-
-msgid "gui.export.poi.density"
-msgstr "Плотность значков"
-
-msgid "gui.export.poi.detail"
-msgstr "Подробнее"
-
-msgid "gui.export.poi.detail.hint"
-msgstr ""
-"Показывать больше мест и значки зданий внутри объектов, объединяя близкие одинаковые значки. "
-"Только для этого PNG."
-
-msgid "gui.export.poi.internal"
-msgstr "Показывать значки зданий внутри объектов"
-
-msgid "gui.export.poi.internal.tip"
-msgstr ""
-"Показывать отдельные значки зданий в кампусах, парках, аэропортах и других объектах. Пристроенные"
-" модули остаются частью главного здания."
-
-msgid "gui.export.poi.major"
-msgstr "Главные места"
-
-msgid "gui.export.poi.major.hint"
-msgstr ""
-"Сохранить значки главных мест, скрыть значки зданий внутри объектов и объединить близкие здания "
-"одного типа. Только для этого PNG."
-
-msgid "gui.export.poi.merge"
-msgstr "Объединять значки близких зданий одного типа"
-
-msgid "gui.export.poi.merge.tip"
-msgstr ""
-"Выбирать значки ближайших зданий того же типа, не меняя их контуры. Если выключено, отдельные "
-"здания сохраняются; перекрывающиеся значки всё равно фильтруются."
-
-msgid "gui.export.poi.off"
-msgstr "Выключено"
-
-msgid "gui.export.poi.off.hint"
-msgstr ""
-"Скрыть значки мест и прикреплённые к ним названия; текущие параметры контуров зданий, названий "
-"дорог и маршрутов транспорта сохраняются."
-
-msgid "gui.export.range.all_metro_lines"
-msgstr "Все маршруты метро"
-
-msgid "gui.export.range.all_transit_lines"
-msgstr "Все маршруты общественного транспорта"
-
-msgid "gui.export.range.auto_fit"
-msgstr "Автоматически подогнать сеть"
-
-msgid "gui.export.range.selected_lines"
-msgstr "Выбрано маршрутов: {count}"
-
-msgid "gui.export.start"
-msgstr "Начать экспорт"
-
-msgid "gui.export.svg_unavailable"
-msgstr "Экспорт SVG временно недоступен. Используйте PNG или HTML."
-
-msgid "gui.export.title"
-msgstr "Экспортировать"
-
-msgid "gui.export.title_format"
-msgstr "Экспорт · {title}"
 
 msgid "gui.external.done"
 msgstr "Внешний проект создан: {path}"
@@ -1158,96 +754,6 @@ msgstr "Недавние файлы"
 msgid "gui.menu.tooltip"
 msgstr "Меню приложения"
 
-msgid "gui.merge.block_distance"
-msgstr "Расстояние группировки зданий"
-
-msgid "gui.merge.building"
-msgstr "Объединить здания"
-
-msgid "gui.merge.category.commercial"
-msgstr "Коммерция и магазины"
-
-msgid "gui.merge.category.hospital"
-msgstr "Больница"
-
-msgid "gui.merge.category.park"
-msgstr "Парки и зелёные зоны"
-
-msgid "gui.merge.category.school"
-msgstr "Школа"
-
-msgid "gui.merge.category.transit"
-msgstr "Объекты общественного транспорта"
-
-msgid "gui.merge.enable"
-msgstr "Включить объединение и группировку"
-
-msgid "gui.merge.enable.tip"
-msgstr "Если выключить, параметры ниже не действуют; здесь также настраивается объединение значков мест"
-
-msgid "gui.merge.entry"
-msgstr "Настройки объединения и группировки…"
-
-msgid "gui.merge.entry.tip"
-msgstr ""
-"Открывает настройки объединения: главный переключатель, объединение зданий / одного объекта / "
-"остановок и соответствующие расстояния"
-
-msgid "gui.merge.facility"
-msgstr "Объединить объекты одного комплекса"
-
-msgid "gui.merge.facility.hint"
-msgstr ""
-"Объекты объединяются по фактическим связям зданий и зонам ParkGrid; промышленные и пешеходные "
-"зоны сохраняют отдельные здания."
-
-msgid "gui.merge.facility_area_labels"
-msgstr "Скрывать повторяющиеся подписи областей объектов"
-
-msgid "gui.merge.facility_area_labels.tip"
-msgstr ""
-"Скрывает названия областей, дублирующие родительские POI аэропортов, кампусов и парков; подписи "
-"промышленных и пешеходных зон сохраняются."
-
-msgid "gui.merge.facility_children"
-msgstr "Показывать дочерние места внутри объектов"
-
-msgid "gui.merge.facility_children.tip"
-msgstr ""
-"Если выключено, показывается только родительский объект аэропорта, кампуса или парка; группировка"
-" объектов сохраняется."
-
-msgid "gui.merge.facility_list.tip"
-msgstr ""
-"Отметьте, чтобы показывать объект и его внутренние POI. Здания, дороги и заливка функциональных "
-"зон управляются отдельно."
-
-msgid "gui.merge.facility_zoom"
-msgstr "Минимальный масштаб показа дочерних мест"
-
-msgid "gui.merge.facility_zoom.tip"
-msgstr ""
-"Минимальный масштаб показа дочерних мест; чем выше значение, тем сильнее нужно приблизить карту. "
-"По умолчанию 1,0."
-
-msgid "gui.merge.hint.intro"
-msgstr "Сначала включите общий переключатель, затем настройте отдельные функции и расстояния"
-
-msgid "gui.merge.hub_distance"
-msgstr "Радиус центра транспортного узла"
-
-msgid "gui.merge.override.use"
-msgstr "Собственное правило"
-
-msgid "gui.merge.overrides.hint"
-msgstr "Типы без собственных правил используют общие настройки объединения и расстояния."
-
-msgid "gui.merge.poi_distance"
-msgstr "Расстояние объединения мест"
-
-msgid "gui.merge.stops"
-msgstr "Объединение остановок общественного транспорта"
-
 msgid "gui.metro.adaptive"
 msgstr "Адаптивный масштаб"
 
@@ -1256,14 +762,8 @@ msgstr ""
 "Сжимает длинные прямые участки и растягивает плотные, равномернее распределяя сеть на холсте. "
 "Отключите, чтобы сохранить реальные интервалы между станциями."
 
-msgid "gui.metro.adjust_network"
-msgstr "Изменить сеть…"
-
 msgid "gui.metro.annotation_hint"
 msgstr "Отметьте пункт, чтобы напечатать его пояснение на карте."
-
-msgid "gui.metro.bad_edit_doc"
-msgstr "Не удалось прочитать {name}: этот файл не был экспортирован данной программой."
 
 msgid "gui.metro.bilingual_names"
 msgstr "Двуязычные названия остановок"
@@ -1303,26 +803,6 @@ msgstr "Размер шрифта"
 
 msgid "gui.metro.generate_preview"
 msgstr "Создать предпросмотр"
-
-msgid "gui.metro.import_edits_button"
-msgstr "Импортировать файл редактирования…"
-
-msgid "gui.metro.import_edits_failed"
-msgstr "Не удалось импортировать файл редактирования"
-
-msgid "gui.metro.import_edits_filter"
-msgstr "Файл редактирования сети (*.json);;Все файлы (*.*)"
-
-msgid "gui.metro.import_edits_hint"
-msgstr ""
-"«Импортировать файл редактирования» загружает ранее сохранённые настройки JSON (трассы, положение"
-" остановок и общие участки) и сразу перестраивает карту."
-
-msgid "gui.metro.import_edits_title"
-msgstr "Импортировать файл редактирования"
-
-msgid "gui.metro.imported_doc"
-msgstr "Импортировано: {name}. Повторное построение карты…"
 
 msgid "gui.metro.label_position"
 msgstr "Положение подписи"
@@ -1369,9 +849,6 @@ msgid "gui.metro.line_type_hint"
 msgstr ""
 "«Тип маршрута» фильтрует по виду транспорта. Чтобы показать один маршрут, нажмите выше «Выбрать "
 "маршруты…»."
-
-msgid "gui.metro.manual_section"
-msgstr "Ручная корректировка"
 
 msgid "gui.metro.output.auto"
 msgstr "Автоматически"
@@ -1455,109 +932,11 @@ msgstr "Схема метро"
 msgid "gui.metro.title_template"
 msgstr "Шаблон заголовка"
 
-msgid "gui.metro_editor.apply"
-msgstr "Применить и обновить предпросмотр"
-
-msgid "gui.metro_editor.diagnostics"
-msgstr "Диагностика компоновки"
-
-msgid "gui.metro_editor.display"
-msgstr "Отображение холста"
-
-msgid "gui.metro_editor.empty"
-msgstr "Выберите станцию или линию, чтобы начать редактирование."
-
-msgid "gui.metro_editor.hint"
-msgstr "Перетаскивайте станции в целочисленные ячейки сетки. После применения предпросмотр обновится."
-
-msgid "gui.metro_editor.labels.all"
-msgstr "Показывать названия всех станций"
-
-msgid "gui.metro_editor.labels.named"
-msgstr "Только станции с названиями"
-
-msgid "gui.metro_editor.labels.none"
-msgstr "Скрыть названия всех станций"
-
-msgid "gui.metro_editor.line"
-msgstr "Маршрут"
-
-msgid "gui.metro_editor.line_outline"
-msgstr "Показывать тёмные контуры маршрутов"
-
-msgid "gui.metro_editor.loop"
-msgstr "Отображать как кольцевой маршрут"
-
-msgid "gui.metro_editor.no_diagnostics"
-msgstr "Диагностика компоновки не обнаружена."
-
-msgid "gui.metro_editor.plan_saved"
-msgstr "План редактирования сохранён."
-
-msgid "gui.metro_editor.position"
-msgstr "Позиция остановки: ({x}, {y})"
-
-msgid "gui.metro_editor.save_plan"
-msgstr "Сохранить план редактирования…"
-
-msgid "gui.metro_editor.shared"
-msgstr "Общий участок"
-
-msgid "gui.metro_editor.shared_applied"
-msgstr "Параметр общего участка сохранён."
-
-msgid "gui.metro_editor.shared_apply"
-msgstr "Применить общий участок"
-
-msgid "gui.metro_editor.shared_need_two"
-msgstr "Для общего участка необходимо выбрать не менее двух маршрутов."
-
-msgid "gui.metro_editor.shared_pick_end"
-msgstr "Выберите конечную станцию общего участка."
-
-msgid "gui.metro_editor.shared_start"
-msgstr "Использовать эту станцию как начало общего участка"
-
-msgid "gui.metro_editor.shared_unavailable"
-msgstr "Между этими станциями должны проходить как минимум два смежных маршрута."
-
-msgid "gui.metro_editor.shared_waiting"
-msgstr "Начальная станция выбрана; выберите конечную"
-
-msgid "gui.metro_editor.station"
-msgstr "Станция"
-
-msgid "gui.metro_editor.station_labels"
-msgstr "Подписи станций"
-
-msgid "gui.metro_editor.station_type"
-msgstr "Тип станции"
-
-msgid "gui.metro_editor.title"
-msgstr "Упрощённый редактор метро"
-
-msgid "gui.metro_editor.type.auto"
-msgstr "Автоматически"
-
-msgid "gui.metro_editor.type.interchange"
-msgstr "Пересадочная станция"
-
-msgid "gui.metro_editor.type.normal"
-msgstr "Обычная станция"
-
-msgid "gui.metro_editor.type.terminal"
-msgstr "Конечная станция"
-
 msgid "gui.msg.no_congestion"
 msgstr "Зоны заторов не найдены."
 
 msgid "gui.msg.no_spot_region"
 msgstr "Подходящие области фрагментов не найдены. Измените их количество или тему и повторите попытку."
-
-msgid "gui.msg.no_traffic_spot"
-msgstr ""
-"В этом сохранении нет снимка дорожного движения, поэтому невозможно создать фрагмент с пробками. "
-"Повторите попытку."
 
 msgid "gui.msg.open_first"
 msgstr "Сначала откройте сохранение города"
@@ -1586,316 +965,8 @@ msgstr "Вернуться на главную страницу карты"
 msgid "gui.nav.back_properties"
 msgstr "Вернуться к свойствам объекта"
 
-msgid "gui.panel.base"
-msgstr "Подложка"
-
-msgid "gui.panel.city"
-msgstr "Город"
-
-msgid "gui.panel.close"
-msgstr "Закрыть"
-
-msgid "gui.panel.color_strength"
-msgstr "Интенсивность цвета"
-
-msgid "gui.panel.create"
-msgstr "Быстрое создание"
-
-msgid "gui.panel.distance"
-msgstr "Расстояния"
-
-msgid "gui.panel.export"
-msgstr "Экспортировать"
-
-msgid "gui.panel.facility_tiers"
-msgstr "Уровни объектов"
-
-msgid "gui.panel.functions"
-msgstr "Функции"
-
-msgid "gui.panel.icon_text"
-msgstr "Значки и текст"
-
-msgid "gui.panel.labels"
-msgstr "Подписи"
-
-msgid "gui.panel.line_and_station"
-msgstr "Маршруты и остановки"
-
-msgid "gui.panel.line_station"
-msgstr "Маршруты и остановки"
-
-msgid "gui.panel.line_style"
-msgstr "Стиль маршрута"
-
-msgid "gui.panel.lines"
-msgstr "Маршруты"
-
-msgid "gui.panel.map"
-msgstr "Карта"
-
-msgid "gui.panel.merge"
-msgstr "Объединение и группировка"
-
-msgid "gui.panel.output"
-msgstr "Выход"
-
-msgid "gui.panel.overrides"
-msgstr "Переопределения по типу"
-
-msgid "gui.panel.poi_style"
-msgstr "Стиль значков мест"
-
-msgid "gui.panel.preview"
-msgstr "Предпросмотр"
-
-msgid "gui.panel.programs"
-msgstr "Приложение"
-
-msgid "gui.panel.regions"
-msgstr "Регионы и районы"
-
-msgid "gui.panel.road_overall"
-msgstr "Дороги в целом"
-
-msgid "gui.panel.scale"
-msgstr "Масштаб"
-
-msgid "gui.panel.share"
-msgstr "Поделиться и экспортировать"
-
-msgid "gui.panel.showcase"
-msgstr "Демонстрация города"
-
-msgid "gui.panel.statistics"
-msgstr "Статистика"
-
-msgid "gui.panel.style"
-msgstr "Стиль"
-
-msgid "gui.panel.theme_pick"
-msgstr "Быстрый выбор темы"
-
-msgid "gui.panel.transit"
-msgstr "Транспорт"
-
 msgid "gui.poi.building_icon"
 msgstr "Значки зданий"
-
-msgid "gui.poi_category.airport"
-msgstr "Аэропорт"
-
-msgid "gui.poi_category.bus"
-msgstr "Автобусная остановка"
-
-msgid "gui.poi_category.highway_exit"
-msgstr "Съезд с шоссе"
-
-msgid "gui.poi_category.hospital"
-msgstr "Больница"
-
-msgid "gui.poi_category.metro"
-msgstr "Станция метро"
-
-msgid "gui.poi_category.park"
-msgstr "Парк"
-
-msgid "gui.poi_category.residential"
-msgstr "Жилая зона"
-
-msgid "gui.poi_category.school"
-msgstr "Школа"
-
-msgid "gui.poi_category.ship"
-msgstr "Гавань"
-
-msgid "gui.poi_category.traffic_light"
-msgstr "Светофор"
-
-msgid "gui.poi_category.train"
-msgstr "Железнодорожная станция"
-
-msgid "gui.poi_editor.advanced_yaml"
-msgstr "Дополнительно: редактировать YAML"
-
-msgid "gui.poi_editor.advanced_yaml_help"
-msgstr ""
-"Дополнительно: напрямую редактировать YAML сопоставления POI. После сохранения конфигурация "
-"перечитывается. Рекомендуется только знакомым с форматом."
-
-msgid "gui.poi_editor.col.category"
-msgstr "Категория"
-
-msgid "gui.poi_editor.col.message"
-msgstr "Сообщение"
-
-msgid "gui.poi_editor.col.rule"
-msgstr "Правило"
-
-msgid "gui.poi_editor.delete_confirm"
-msgstr "Удалить категорию «{kind}» из poi_mapping.yaml?"
-
-msgid "gui.poi_editor.delete_failed"
-msgstr "Не удалось удалить"
-
-msgid "gui.poi_editor.delete_kind"
-msgstr "Удалить категорию"
-
-msgid "gui.poi_editor.deleted_kind"
-msgstr "Категория «{kind}» удалена"
-
-msgid "gui.poi_editor.display.hidden"
-msgstr "Скрыто"
-
-msgid "gui.poi_editor.display.inherit"
-msgstr "Наследовать от родительского здания"
-
-msgid "gui.poi_editor.display.visible"
-msgstr "Видимый"
-
-msgid "gui.poi_editor.field.current_icon"
-msgstr "Текущий значок"
-
-msgid "gui.poi_editor.field.display"
-msgstr "Отображение"
-
-msgid "gui.poi_editor.field.icon_key"
-msgstr "Ключ значка"
-
-msgid "gui.poi_editor.field.label"
-msgstr "Название"
-
-msgid "gui.poi_editor.field.min_zoom"
-msgstr "Минимальный масштаб"
-
-msgid "gui.poi_editor.field.priority"
-msgstr "Приоритет"
-
-msgid "gui.poi_editor.filter.all"
-msgstr "Все"
-
-msgid "gui.poi_editor.filter.dup_icon"
-msgstr "Повторяющиеся значки"
-
-msgid "gui.poi_editor.filter.hidden"
-msgstr "Скрыто политикой"
-
-msgid "gui.poi_editor.filter.missing_icon"
-msgstr "Значок отсутствует"
-
-msgid "gui.poi_editor.filter.orphan"
-msgstr "Осиротевшая категория"
-
-msgid "gui.poi_editor.filter.unmapped"
-msgstr "Не сопоставлено"
-
-msgid "gui.poi_editor.group.enum"
-msgstr "Список сервисов"
-
-msgid "gui.poi_editor.group.facility"
-msgstr "Объекты"
-
-msgid "gui.poi_editor.group.general"
-msgstr "Общие"
-
-msgid "gui.poi_editor.group.service"
-msgstr "Сервисы"
-
-msgid "gui.poi_editor.icon_filter_placeholder"
-msgstr "Фильтр по названию / ID; щёлкните, чтобы заполнить icon_key"
-
-msgid "gui.poi_editor.icon_library_info"
-msgstr "Библиотека: {name} ({count} значков)"
-
-msgid "gui.poi_editor.icon_load_failed"
-msgstr "Не удалось загрузить библиотеку значков: {exc}"
-
-msgid "gui.poi_editor.icon_manifest_missing"
-msgstr "Манифест значков не найден: {path}"
-
-msgid "gui.poi_editor.icon_pick_hint"
-msgstr "Выберите значок в центре или введите его идентификатор"
-
-msgid "gui.poi_editor.info_display"
-msgstr "Отображение: {display}"
-
-msgid "gui.poi_editor.info_refs"
-msgstr "Сопоставлений: {count}"
-
-msgid "gui.poi_editor.issue_count"
-msgstr "Всего проблем: {total}, показано: {shown}"
-
-msgid "gui.poi_editor.missing_icon"
-msgstr "Значок отсутствует"
-
-msgid "gui.poi_editor.nothing_to_save"
-msgstr "Сохранять нечего"
-
-msgid "gui.poi_editor.ready"
-msgstr "Готово"
-
-msgid "gui.poi_editor.refs_body_none"
-msgstr "Категория {kind} не используется ни одним типом AI."
-
-msgid "gui.poi_editor.refs_body_some"
-msgstr ""
-"Категория {kind} используется типами AI ({count}):\n"
-"\n"
-"{list}"
-
-msgid "gui.poi_editor.refs_title"
-msgstr "Ссылки сопоставления"
-
-msgid "gui.poi_editor.save"
-msgstr "Сохранить"
-
-msgid "gui.poi_editor.save_error_body"
-msgstr "poi_mapping.yaml не изменён: {exc}"
-
-msgid "gui.poi_editor.save_failed"
-msgstr "Не удалось сохранить"
-
-msgid "gui.poi_editor.save_kind"
-msgstr "Сохранить категорию"
-
-msgid "gui.poi_editor.saved_count"
-msgstr "Сохранено категорий: {count}"
-
-msgid "gui.poi_editor.search_label"
-msgstr "Поиск категорий"
-
-msgid "gui.poi_editor.search_placeholder"
-msgstr "Фильтр по названию категории или ключу"
-
-msgid "gui.poi_editor.section.categories"
-msgstr "Категории"
-
-msgid "gui.poi_editor.section.icons"
-msgstr "Библиотека значков"
-
-msgid "gui.poi_editor.section.properties"
-msgstr "Свойства"
-
-msgid "gui.poi_editor.show_refs"
-msgstr "Показать ссылки сопоставления…"
-
-msgid "gui.poi_editor.title"
-msgstr "Диспетчер сопоставления POI"
-
-msgid "gui.poi_editor.unsaved_body"
-msgstr "Есть несохранённые изменения. Сохранить перед закрытием?"
-
-msgid "gui.poi_editor.unsaved_count"
-msgstr "Несохранённые изменения: {count} категорий"
-
-msgid "gui.poi_editor.unsaved_title"
-msgstr "Несохранённые изменения"
-
-msgid "gui.poi_editor.validate"
-msgstr "Проверить"
-
-msgid "gui.poi_editor.yaml_title"
-msgstr "Управление сопоставлением POI"
 
 msgid "gui.poi_style.color"
 msgstr "Цветной"
@@ -2059,85 +1130,6 @@ msgstr "Заливка воды {i}/{n}"
 msgid "gui.progress.water.mask"
 msgstr "Маска воды готова"
 
-msgid "gui.range.anchor.busiest"
-msgstr "Самый оживлённый район"
-
-msgid "gui.range.anchor.center"
-msgstr "Центр карты"
-
-msgid "gui.range.custom"
-msgstr "Пользовательский…"
-
-msgid "gui.range.dialog.apply"
-msgstr "Применить охват"
-
-msgid "gui.range.dialog.by_tiles"
-msgstr "Выбрать участки земли n × n"
-
-msgid "gui.range.dialog.cancel"
-msgstr "Отмена"
-
-msgid "gui.range.dialog.diagram"
-msgstr "Перетащите, чтобы выбрать область · перетащите внутри, чтобы переместить"
-
-msgid "gui.range.dialog.draw"
-msgstr "Обвести область"
-
-msgid "gui.range.dialog.full_tiles"
-msgstr "Все участки земли · {n} × {n} ({total} участков)"
-
-msgid "gui.range.dialog.legacy"
-msgstr ""
-"Исходная область: {side} × {side} км. Применение переключит на диапазон участков выше; отмена "
-"сохранит исходную область."
-
-msgid "gui.range.dialog.note"
-msgstr "Выберите область экспорта здесь; размер изображения в пикселях задаётся в окне экспорта."
-
-msgid "gui.range.dialog.open"
-msgstr "Задать область…"
-
-msgid "gui.range.dialog.outside"
-msgstr "Все участки + окружающий рельеф"
-
-msgid "gui.range.dialog.outside_missing"
-msgstr "В файле нет окружающего рельефа. Экспортируйте заново с обновлённым игровым модом."
-
-msgid "gui.range.dialog.redraw"
-msgstr "Нарисовать заново"
-
-msgid "gui.range.dialog.side"
-msgstr "Тайлов на сторону"
-
-msgid "gui.range.dialog.small"
-msgstr "Этот файл меньше одного полного тайла. Используйте «Вся карта» или «Выбрать область»."
-
-msgid "gui.range.dialog.square"
-msgstr "→ {n} × {n}"
-
-msgid "gui.range.dialog.summary"
-msgstr ""
-"Участки {n} × {n} · всего {total}\n"
-"Охват примерно {side} × {side} км"
-
-msgid "gui.range.dialog.title"
-msgstr "Задать охват карты"
-
-msgid "gui.range.dimensions_km"
-msgstr "{width} × {height} км"
-
-msgid "gui.range.entire_city"
-msgstr "Вся карта"
-
-msgid "gui.range.game.cs1"
-msgstr "Cities: Skylines · Первая часть"
-
-msgid "gui.range.game.cs2"
-msgstr "Cities: Skylines II"
-
-msgid "gui.range.tiles"
-msgstr "Участки {n} × {n}"
-
 msgid "gui.region.hint"
 msgstr "Показывать области, выбирать их и настраивать интенсивность цвета"
 
@@ -2146,36 +1138,6 @@ msgstr "В этом сохранении города нет выбираемы�
 
 msgid "gui.result.empty"
 msgstr "Ещё не создано."
-
-msgid "gui.ribbon.group.output"
-msgstr "Выход"
-
-msgid "gui.ribbon.group.style"
-msgstr "Стиль"
-
-msgid "gui.ribbon.tab.create"
-msgstr "Создать"
-
-msgid "gui.ribbon.tab.icons"
-msgstr "Значки"
-
-msgid "gui.ribbon.tab.layers"
-msgstr "Слои"
-
-msgid "gui.ribbon.tab.metro"
-msgstr "Метро"
-
-msgid "gui.ribbon.tab.start"
-msgstr "Главная"
-
-msgid "gui.ribbon.tab.style"
-msgstr "Стиль"
-
-msgid "gui.ribbon.tab.tools"
-msgstr "Инструменты"
-
-msgid "gui.ribbon.tab.transit"
-msgstr "Транспорт"
 
 msgid "gui.road.fill"
 msgstr "Заливка"
@@ -2387,80 +1349,6 @@ msgstr "Стиль карты редактируется в редакторе �
 
 msgid "gui.style.hint.theme_editor"
 msgstr "Рельеф, дороги, здания, вода, подписи и стили значков настраиваются в одном редакторе тем."
-
-msgid "gui.style_editor.add_step"
-msgstr "＋ Добавить уровень"
-
-msgid "gui.style_editor.advanced"
-msgstr "Дополнительные настройки"
-
-msgid "gui.style_editor.advanced_json_tip"
-msgstr "Дополнительно: редактировать исходный JSON темы"
-
-msgid "gui.style_editor.applied_no_file"
-msgstr "Применено (файл без изменений)"
-
-msgid "gui.style_editor.apply"
-msgstr "Применить"
-
-msgid "gui.style_editor.apply_tip"
-msgstr "Применить только в этом сеансе, не записывать в файл"
-
-msgid "gui.style_editor.auto_preview"
-msgstr "Автопредпросмотр"
-
-msgid "gui.style_editor.basic.aa.desc"
-msgstr ""
-"Рендеринг с повышенным разрешением с последующим уменьшением сглаживает края дорог и текста. "
-"Увеличивает время и расход памяти."
-
-msgid "gui.style_editor.basic.aa.label"
-msgstr "Сглаживать края"
-
-msgid "gui.style_editor.basic.contrast.label"
-msgstr "Контраст"
-
-msgid "gui.style_editor.basic.contrast.value.enhanced"
-msgstr "Улучшенный"
-
-msgid "gui.style_editor.basic.contrast.value.social"
-msgstr "Социальные сети"
-
-msgid "gui.style_editor.basic.contrast.value.standard"
-msgstr "Стандартный"
-
-msgid "gui.style_editor.basic.font_tier.label"
-msgstr "Размер текста"
-
-msgid "gui.style_editor.basic.font_tier.value.large"
-msgstr "Большой"
-
-msgid "gui.style_editor.basic.font_tier.value.small"
-msgstr "Малый"
-
-msgid "gui.style_editor.basic.font_tier.value.standard"
-msgstr "Стандартный"
-
-msgid "gui.style_editor.basic.font_tier.value.xlarge"
-msgstr "Очень большой"
-
-msgid "gui.style_editor.basic.theme.label"
-msgstr "Тема карты"
-
-msgid "gui.style_editor.cannot_save"
-msgstr "Не удалось сохранить"
-
-msgid "gui.style_editor.category_modified"
-msgstr "Изменено: {label} · {count}"
-
-msgid "gui.style_editor.choose_color"
-msgstr "Выбрать цвет"
-
-msgid "gui.style_editor.comma_separated"
-msgstr "разделённые запятыми"
-
-msgid "gui.style_editor.compare_before"
-msgstr "До изменения"
 
 msgid "gui.style_editor.desc.buildings.border"
 msgstr "Цвет обводки зданий"
@@ -2746,15 +1634,6 @@ msgstr "Базовый цвет заливки функциональных зо
 
 msgid "gui.style_editor.desc.zone.fill_alpha"
 msgstr "Непрозрачность цветов функциональных зон"
-
-msgid "gui.style_editor.edit_help"
-msgstr "Редактируйте данные темы напрямую; сохранение сразу применяет изменения к предпросмотру."
-
-msgid "gui.style_editor.edit_title"
-msgstr "Редактировать тему"
-
-msgid "gui.style_editor.elevation_threshold_tip"
-msgstr "Порог высоты (м)"
 
 msgid "gui.style_editor.field.adaptive"
 msgstr "Автоматически"
@@ -3287,105 +2166,11 @@ msgstr "Горизонтально"
 msgid "gui.style_editor.field.y"
 msgstr "Вертикально"
 
-msgid "gui.style_editor.file_filter"
-msgstr "Файлы тем (*.yaml)"
-
-msgid "gui.style_editor.fixed"
-msgstr "Фиксированный"
-
-msgid "gui.style_editor.font_current"
-msgstr "Текущий шрифт ({value})"
-
-msgid "gui.style_editor.footer_hint"
-msgstr "Изменения сразу применяются к предпросмотру; сохраните их, чтобы записать в файл темы."
-
-msgid "gui.style_editor.group_basic"
-msgstr "Основные"
-
-msgid "gui.style_editor.invalid_colors"
-msgstr ""
-"Недопустимые значения цветов (требуется #RRGGBB или #RRGGBBAA):\n"
-"{list}"
-
 msgid "gui.style_editor.preview"
 msgstr "Предпросмотр в реальном времени"
 
-msgid "gui.style_editor.preview_need_map"
-msgstr ""
-"Для встроенного предпросмотра сначала импортируйте сохранение города.\n"
-"Затем здесь можно посмотреть локальный результат."
-
-msgid "gui.style_editor.preview_scene_auto"
-msgstr "Следовать текущей категории"
-
-msgid "gui.style_editor.preview_scene_buildings"
-msgstr "Здания"
-
-msgid "gui.style_editor.preview_scene_overall"
-msgstr "Общий вид"
-
-msgid "gui.style_editor.preview_scene_railway"
-msgstr "Железная дорога"
-
-msgid "gui.style_editor.preview_scene_roads"
-msgstr "Дороги"
-
-msgid "gui.style_editor.preview_scene_terrain"
-msgstr "Рельеф"
-
-msgid "gui.style_editor.preview_scene_transports"
-msgstr "Транспорт"
-
-msgid "gui.style_editor.preview_scene_water"
-msgstr "Вода"
-
-msgid "gui.style_editor.preview_scene_zones"
-msgstr "Зоны районов и функций"
-
 msgid "gui.style_editor.range"
 msgstr "Диапазон {lo}–{hi}{unit}"
-
-msgid "gui.style_editor.redo"
-msgstr "Повторить"
-
-msgid "gui.style_editor.refresh_preview"
-msgstr "Обновить предпросмотр"
-
-msgid "gui.style_editor.remove_step"
-msgstr "Удалить этот шаг"
-
-msgid "gui.style_editor.reset"
-msgstr "Восстановить исходное"
-
-msgid "gui.style_editor.restore_group"
-msgstr "Восстановить группу"
-
-msgid "gui.style_editor.restore_group_tip"
-msgstr "Сбросить группу к значениям, которые были при открытии окна"
-
-msgid "gui.style_editor.save"
-msgstr "Сохранить в файл темы"
-
-msgid "gui.style_editor.save_as"
-msgstr "Сохранить как…"
-
-msgid "gui.style_editor.save_as_title"
-msgstr "Сохранить как новую тему"
-
-msgid "gui.style_editor.save_failed_body"
-msgstr "Не удалось применить тему."
-
-msgid "gui.style_editor.save_failed_title"
-msgstr "Не удалось сохранить"
-
-msgid "gui.style_editor.scaled"
-msgstr "Масштабировано"
-
-msgid "gui.style_editor.search"
-msgstr "Поиск параметров"
-
-msgid "gui.style_editor.search_placeholder"
-msgstr "Фильтр по имени или пути"
 
 msgid "gui.style_editor.section.basic"
 msgstr "Основные сведения"
@@ -3438,30 +2223,6 @@ msgstr "Водяной знак"
 msgid "gui.style_editor.section.zone"
 msgstr "Зоны"
 
-msgid "gui.style_editor.status.auto_paused"
-msgstr "Автопредпросмотр приостановлен. Нажмите «Обновить предпросмотр», чтобы выполнить рендеринг."
-
-msgid "gui.style_editor.status.modified"
-msgstr "Изменено"
-
-msgid "gui.style_editor.status.rendering"
-msgstr "Создание предпросмотра…"
-
-msgid "gui.style_editor.status.saved"
-msgstr "Сохранено"
-
-msgid "gui.style_editor.status.updated"
-msgstr "Предпросмотр обновлён"
-
-msgid "gui.style_editor.status.waiting"
-msgstr "Ожидание предпросмотра"
-
-msgid "gui.style_editor.title"
-msgstr "Редактор тем"
-
-msgid "gui.style_editor.undo"
-msgstr "Отменить"
-
 msgid "gui.style_editor.unit.alpha255"
 msgstr "(0–255)"
 
@@ -3488,12 +2249,6 @@ msgstr "Коэффициент ×"
 
 msgid "gui.style_editor.unit.samples"
 msgstr "Образцы"
-
-msgid "gui.style_editor.unsaved_body"
-msgstr "У темы есть несохранённые изменения. Сохранить перед закрытием?"
-
-msgid "gui.style_editor.unsaved_title"
-msgstr "Несохранённые изменения"
 
 msgid "gui.style_editor.value.base"
 msgstr "Основные категории"
@@ -3527,9 +2282,6 @@ msgstr "Ступенчатые цвета"
 
 msgid "gui.style_editor.value.uniform"
 msgstr "Однородная заливка"
-
-msgid "gui.style_editor.view_label"
-msgstr "Сцена"
 
 msgid "gui.task.preview"
 msgstr "Предпросмотр"
@@ -3598,11 +2350,6 @@ msgstr "Схема метро"
 
 msgid "gui.tools.metro.short"
 msgstr "Схема метро"
-
-msgid "gui.tools.metro_editor.tip"
-msgstr ""
-"Открывает редактор схемы метро: перетаскивайте станции, задавайте пересадки и общие участки, "
-"затем подтвердите изменения для повторной отрисовки."
 
 msgid "gui.tools.poi_editor"
 msgstr "Управление сопоставлением значков мест"
@@ -3982,9 +2729,6 @@ msgstr "Однородный светло-серый"
 msgid "style.building.scheme.value.original"
 msgstr "По типу"
 
-msgid "style.building.shadow.label"
-msgstr "Тени зданий"
-
 msgid "style.built_area.color.label"
 msgstr "Заливка застроенной территории"
 
@@ -4012,56 +2756,11 @@ msgstr "Заливка области"
 msgid "style.district.width.label"
 msgstr "Толщина границы"
 
-msgid "style.edit.color.label"
-msgstr "Цвет объекта"
-
-msgid "style.edit.connected.label"
-msgstr "Сохранять соединения дорог"
-
-msgid "style.edit.filter.label"
-msgstr "Выбрать объекты"
-
-msgid "style.edit.filter.value.all"
-msgstr "Все объекты"
-
-msgid "style.edit.filter.value.building"
-msgstr "Здания"
-
-msgid "style.edit.filter.value.icon"
-msgstr "Значки мест"
-
-msgid "style.edit.filter.value.label"
-msgstr "Текстовые подписи"
-
-msgid "style.edit.filter.value.road"
-msgstr "Дороги"
-
-msgid "style.edit.lock.label"
-msgstr "Заблокировать объект"
-
-msgid "style.edit.name.label"
-msgstr "Отображаемое название"
-
-msgid "style.edit.offset_x.label"
-msgstr "Смещение по горизонтали (пикс.)"
-
-msgid "style.edit.offset_y.label"
-msgstr "Смещение по вертикали (пикс.)"
-
-msgid "style.edit.snap.label"
-msgstr "Привязка к ближайшим объектам"
-
-msgid "style.edit.width.label"
-msgstr "Ширина объекта"
-
 msgid "style.label.color.building.label"
 msgstr "Цвет текста зданий"
 
 msgid "style.label.color.district.label"
 msgstr "Цвет текста районов"
-
-msgid "style.label.color.label"
-msgstr "Цвет текста"
 
 msgid "style.label.color.park.label"
 msgstr "Цвет текста парков"
@@ -4096,9 +2795,6 @@ msgstr "Ореол текста зданий"
 msgid "style.label.outline.district.label"
 msgstr "Ореол текста районов"
 
-msgid "style.label.outline.label"
-msgstr "Ореол текста"
-
 msgid "style.label.outline.park.label"
 msgstr "Ореол текста парков"
 
@@ -4119,9 +2815,6 @@ msgstr "Размер текста зданий"
 
 msgid "style.label.size.district.label"
 msgstr "Размер текста районов"
-
-msgid "style.label.size.label"
-msgstr "Размер текста"
 
 msgid "style.label.size.park.label"
 msgstr "Размер текста парков"
@@ -4168,65 +2861,11 @@ msgstr "Показывать сетку зонирования"
 msgid "style.land_use.opacity.label"
 msgstr "Непрозрачность сетки зонирования"
 
-msgid "style.metro.language.label"
-msgstr "Язык названий станций"
-
-msgid "style.metro.language.value.bilingual"
-msgstr "Двуязычный"
-
-msgid "style.metro.language.value.zh"
-msgstr "Китайский"
-
-msgid "style.metro.names.label"
-msgstr "Названия станций"
-
-msgid "style.metro.names.value.all"
-msgstr "Все станции"
-
-msgid "style.metro.names.value.custom"
-msgstr "Пользовательские названия"
-
-msgid "style.metro.names.value.none"
-msgstr "Скрыто"
-
-msgid "style.metro.palette.label"
-msgstr "Палитра маршрутов"
-
-msgid "style.metro.palette.value.classic"
-msgstr "Классический"
-
-msgid "style.metro.palette.value.game"
-msgstr "Цвета игры"
-
-msgid "style.metro.palette.value.soft"
-msgstr "Мягкая"
-
-msgid "style.metro.title.label"
-msgstr "Заголовок карты"
-
-msgid "style.poi.density.label"
-msgstr "Плотность"
-
-msgid "style.poi.density.value.auto"
-msgstr "Автоматически"
-
-msgid "style.poi.density.value.full"
-msgstr "Больше значков"
-
-msgid "style.poi.density.value.sparse"
-msgstr "Разреженный"
-
-msgid "style.poi.distance.label"
-msgstr "Расстояние объединения (м)"
-
 msgid "style.poi.font.label"
 msgstr "Шрифт названий мест"
 
 msgid "style.poi.game_names.label"
 msgstr "Использовать названия зданий, созданные игрой"
-
-msgid "style.poi.merge.label"
-msgstr "Объединить похожие места"
 
 msgid "style.poi.name_size.label"
 msgstr "Размер названия места"
@@ -4236,9 +2875,6 @@ msgstr "Цвет обводки названия места"
 
 msgid "style.poi.name_stroke_ratio.label"
 msgstr "Толщина обводки названия места"
-
-msgid "style.poi.names.label"
-msgstr "Названия мест"
 
 msgid "style.poi.set.label"
 msgstr "Стиль значков"
@@ -4258,18 +2894,6 @@ msgstr "Показывать контуры"
 msgid "style.procedural_objects.color.label"
 msgstr "Заливка объектов"
 
-msgid "style.quality.label"
-msgstr "Качество"
-
-msgid "style.quality.value.best"
-msgstr "Точно"
-
-msgid "style.quality.value.high"
-msgstr "Высокое разрешение"
-
-msgid "style.quality.value.standard"
-msgstr "Стандартный"
-
 msgid "style.railway.color.label"
 msgstr "Цвет путей"
 
@@ -4279,20 +2903,8 @@ msgstr "Показывать шпалы"
 msgid "style.railway.width.label"
 msgstr "Ширина путей"
 
-msgid "style.range.label"
-msgstr "Охват карты"
-
-msgid "style.range.value.center"
-msgstr "Центр города"
-
 msgid "style.range.value.city"
 msgstr "Весь город"
-
-msgid "style.range.value.custom"
-msgstr "Пользовательский…"
-
-msgid "style.range.value.selection"
-msgstr "Текущее выделение"
 
 msgid "style.road.accurate_intersections.desc"
 msgstr ""
@@ -4377,36 +2989,6 @@ msgstr "Показывать тоннели"
 msgid "style.road.width.label"
 msgstr "Ширина дорог"
 
-msgid "style.rotation.label"
-msgstr "Поворот"
-
-msgid "style.rotation.value.0"
-msgstr "0°"
-
-msgid "style.rotation.value.180"
-msgstr "180°"
-
-msgid "style.rotation.value.270"
-msgstr "270°"
-
-msgid "style.rotation.value.90"
-msgstr "90°"
-
-msgid "style.size.label"
-msgstr "Размер изображения"
-
-msgid "style.size.value.2k"
-msgstr "2K · 2048"
-
-msgid "style.size.value.4k"
-msgstr "4K · 4096"
-
-msgid "style.size.value.8k"
-msgstr "8K · 7680"
-
-msgid "style.size.value.custom"
-msgstr "Пользовательский…"
-
 msgid "style.terrain.color.label"
 msgstr "Цвет суши"
 
@@ -4428,24 +3010,6 @@ msgstr "Затенение"
 msgid "style.terrain.sun.label"
 msgstr "Направление света"
 
-msgid "style.theme.label"
-msgstr "Тема карты"
-
-msgid "style.theme.value.bright"
-msgstr "Светлая карта"
-
-msgid "style.theme.value.dark"
-msgstr "Тёмный стиль"
-
-msgid "style.theme.value.warm_natural"
-msgstr "Тёплый природный"
-
-msgid "style.theme.value.modern"
-msgstr "Минимализм"
-
-msgid "style.theme.value.paper"
-msgstr "Винтажный стиль"
-
 msgid "style.traffic.busy.label"
 msgstr "Пробки"
 
@@ -4457,9 +3021,6 @@ msgstr "Медленное движение"
 
 msgid "style.transport.distance.label"
 msgstr "Расстояние объединения (м)"
-
-msgid "style.transport.font.label"
-msgstr "Текст названия станции"
 
 msgid "style.transport.legend.label"
 msgstr "Легенда"
@@ -4493,21 +3054,6 @@ msgstr "Кружки станций"
 
 msgid "style.transport.width.label"
 msgstr "Ширина линии"
-
-msgid "style.view.grid.label"
-msgstr "Сетка"
-
-msgid "style.view.info.label"
-msgstr "Сведения"
-
-msgid "style.view.rulers.label"
-msgstr "Линейки"
-
-msgid "style.view.sidebar.label"
-msgstr "Навигация"
-
-msgid "style.view.status.label"
-msgstr "Строка состояния"
 
 msgid "style.water.border.label"
 msgstr "Цвет берега"
@@ -5122,9 +3668,6 @@ msgstr "Показывать значки"
 msgid "ui.object_inspector.visibility_field.a98585871c"
 msgstr "Показывать названия"
 
-msgid "ui.web_export_v2._payload_from_bundle.cea7853717"
-msgstr "Упаковать данные сцены"
-
 msgid "ui.web_export_v2._viewer_assets.1669cd8574"
 msgstr ""
 "Интерфейс Viewer не найден: {p0}\n"
@@ -5137,18 +3680,6 @@ msgid "ui.web_export_v2._viewer_assets.3c4c241c6f"
 msgstr ""
 "Ресурсы Viewer отсутствуют: {p0}\n"
 "Запустите tools/build_preview_viewer.py повторно"
-
-msgid "ui.web_export_v2.build_scene_payload.6084dd902b"
-msgstr "Подготовка компиляции сцены"
-
-msgid "ui.web_export_v2.export_web.29024b3e04"
-msgstr "Подготовка веб-экспорта"
-
-msgid "ui.web_export_v2.export_web.b99e3597ca"
-msgstr "Экспорт веб-карты завершён"
-
-msgid "ui.web_export_v2.export_web.eae840aba7"
-msgstr "Сборка автономного HTML…"
 
 msgid "ui.web_export_v2.render_export_html.0fe5c970b8"
 msgstr "Карта города CSL"
@@ -5176,9 +3707,6 @@ msgstr "Сначала откройте город"
 
 msgid "ui.winui_engine._start_external_project_export.fd1e2dca12"
 msgstr "Выберите папку для экспорта"
-
-msgid "ui.winui_engine.dispatch.115c909476"
-msgstr "performanceDiagnostics должно иметь логический тип"
 
 msgid "ui.winui_engine.dispatch.19bb4eb8a9"
 msgstr "Запись внешнего проекта нельзя отменить в процессе."
@@ -5640,38 +4168,8 @@ msgstr "Не удалось преобразовать компонент вод
 msgid "gui.transit.water_unverified"
 msgstr "Водные объекты не проверены. Схема создана без воды."
 
-msgid "gui.poi_shared.all_games"
-msgstr "Все игры"
-
-msgid "gui.poi_shared.search"
-msgstr "Поиск названия или нативного ID"
-
-msgid "gui.poi_shared.display"
-msgstr "Показать значок"
-
-msgid "gui.poi_shared.image_search"
-msgstr "Поиск значков"
-
-msgid "gui.poi_shared.restore"
-msgstr "Восстановить значения по умолчанию"
-
-msgid "gui.poi_shared.save"
-msgstr "Сохранить"
-
-msgid "gui.poi_shared.close"
-msgstr "Закрыть"
-
 msgid "gui.poi_shared.no_image"
 msgstr "Без значка"
-
-msgid "gui.poi_shared.external_change"
-msgstr "Сопоставления изменены извне. Закройте окно и откройте его снова."
-
-msgid "gui.poi_shared.saved"
-msgstr "Сохранено. Все карты используют эту конфигурацию."
-
-msgid "gui.poi_shared.unsaved"
-msgstr "Сохранить несохранённые изменения?"
 
 msgid "ui.failure.internal"
 msgstr "Произошла непредвиденная ошибка. Вы можете сообщить о ней автору."

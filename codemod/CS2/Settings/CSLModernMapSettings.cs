@@ -22,7 +22,6 @@ namespace CSLModernMap.Settings
 
         internal const string ExportButtons = "ExportButtons";
         internal const string RendererButtons = "RendererButtons";
-        internal const string FolderButtons = "FolderButtons";
 
         public CSLModernMapSettings(IMod mod) : base(mod)
         {
@@ -47,7 +46,7 @@ namespace CSLModernMap.Settings
         [SettingsUIDisableByCondition(typeof(CSLModernMapSettings), nameof(IsExportBusy))]
         public bool ExportAndOpen
         {
-            set => Systems.MapExportUISystem.RequestExportAndOpen();
+            set => Systems.MapExportUISystem.RequestExport(openAfterwards: true);
         }
 
         [SettingsUISection(MainTab, ExportGroup)]
@@ -56,14 +55,13 @@ namespace CSLModernMap.Settings
         [SettingsUIDisableByCondition(typeof(CSLModernMapSettings), nameof(IsExportBusy))]
         public bool ExportCurrentCity
         {
-            set => Systems.MapExportUISystem.RequestExport();
+            set => Systems.MapExportUISystem.RequestExport(openAfterwards: false);
         }
 
         [SettingsUISection(MainTab, ExportGroup)]
         [SettingsUIButton]
         [SettingsUIButtonGroup(ExportButtons)]
         [SettingsUIHideByCondition(typeof(CSLModernMapSettings), nameof(IsRendererUnsupported))]
-        [SettingsUIDisableByCondition(typeof(CSLModernMapSettings), nameof(IsExportBusy))]
         public bool OpenRenderer
         {
             set => Systems.MapExportUISystem.OpenRenderer();
@@ -100,7 +98,6 @@ namespace CSLModernMap.Settings
         [SettingsUIButton]
         [SettingsUIButtonGroup(RendererButtons)]
         [SettingsUIHideByCondition(typeof(CSLModernMapSettings), nameof(IsRendererUnsupported))]
-        [SettingsUIDisableByCondition(typeof(CSLModernMapSettings), nameof(IsExportBusy))]
         public bool InstallRenderer
         {
             set => Systems.MapExportUISystem.InstallRenderer();
@@ -108,17 +105,9 @@ namespace CSLModernMap.Settings
 
         [SettingsUISection(RendererTab, RendererGroup)]
         [SettingsUIButton]
-        [SettingsUIButtonGroup(FolderButtons)]
         public bool OpenExportFolder
         {
-            set => Systems.MapExportUISystem.RequestOpenExportFolder();
-        }
-
-        [SettingsUISection(RendererTab, RendererGroup)]
-        [SettingsUIButton]
-        public bool CopyExportFolderPath
-        {
-            set => Systems.MapExportUISystem.RequestCopyExportFolder();
+            set => Systems.MapExportUISystem.OpenExportFolder();
         }
 
         public bool IsExportBusy => Systems.MapExportUISystem.IsExportBusy;

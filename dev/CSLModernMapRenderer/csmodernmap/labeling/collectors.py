@@ -3,23 +3,14 @@
 收集器只读取 MapData，并在进入渲染器专属的放置及绘制流程前统一处理名称回退。"""
 from __future__ import annotations
 
-from dataclasses import dataclass
 from typing import Any, Callable, Mapping
 
 from .model import Label, LabelAnchor, LabelKind, LabelSource, stable_label_id
-from .registry import COLLECTOR_REGISTRY, CollectorRegistry
 from .style_resolver import style_ref_for
 from ..layers.district_layer import visible_administrative_districts
 
 
 INVALID_POS = -4915.2
-
-
-@dataclass(frozen=True)
-class CollectionResult:
-    labels: tuple[Label, ...]
-    counts_by_kind: Mapping[str, int]
-    dropped_by_reason: Mapping[str, int]
 
 
 def _text(value: Any) -> str:
@@ -96,35 +87,11 @@ DEFAULT_COLLECTORS: dict[str, Callable] = {
 }
 
 
-def default_collector_registry() -> CollectorRegistry:
-    return CollectorRegistry(DEFAULT_COLLECTORS)
-
-
-for _kind, _collector in DEFAULT_COLLECTORS.items():
-    if COLLECTOR_REGISTRY.get(_kind) is None:
-        COLLECTOR_REGISTRY.register(_kind, _collector)
-
-
-def collect_base_text(mapdata: Any, params: Mapping[str, Any] | None = None) -> CollectionResult:
-    """按统一公开筛选规则收集道路和行政区的底图文字。"""
-    labels: list[Label] = []
-    # 此顺序是稳定的候选目录顺序；放置器可以另设占位顺序，绘制仍按层级和优先级执行。
-    for kind in (LabelKind.DISTRICT_NAME, LabelKind.ROAD_NAME):
-        collector = DEFAULT_COLLECTORS[kind]
-        produced = collector(mapdata, params)
-        labels.extend(produced)
-    labels.sort(key=lambda item: (item.type, item.ref_id, item.id))
-    counts: dict[str, int] = {}
-    for label in labels:
-        counts[label.type] = counts.get(label.type, 0) + 1
-    return CollectionResult(tuple(labels), counts, {})
-
-
 def collect_labels(mapdata: Any, params: Mapping[str, Any] | None = None,
-                   registry: CollectorRegistry | None = None) -> list[Label]:
-    """收集全部已登记的标注类型；未知项由流程跳过。"""
-    active = registry or default_collector_registry()
+                   registry: Mapping[str, Callable] | None = None) -> list[Label]:
+    """使用本次排版指定的收集器，默认收集行政区名和道路名。"""
+    active = DEFAULT_COLLECTORS if registry is None else registry
     labels: list[Label] = []
-    for kind in active.keys():
-        labels.extend(active.require(kind)(mapdata, params))
+    for collector in active.values():
+        labels.extend(collector(mapdata, params))
     return sorted(labels, key=lambda item: (item.type, item.ref_id, item.id))

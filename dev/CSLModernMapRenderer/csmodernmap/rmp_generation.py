@@ -8,7 +8,7 @@ from shapely.geometry import mapping
 from . import transit
 from ._paths import resource_dir
 from .cmm import DocumentSession
-from .metro_edit import CompiledEdits, EditIssue, MetroEditDocument, build_editor_scene
+from .metro_edit import CompiledEdits, EditIssue, MetroEditDocument
 from .metro_features import recommended_metro_output_size, metro_content_canvas_size
 from .schematic_water import layout_and_water
 from .i18n import tr
@@ -110,9 +110,8 @@ def generate_rmp(document, options, *, session=None, progress=None, cancelled=No
             "needs_visual_adjustment": layout.needs_visual_adjustment or layout.fallback_strategy != "requested",
             "model_issues": list(model.issues), "placement": dict(layout.placement_metrics),
             "source_chains": layout.source_chains, "station_positions": dict(layout.node_grid),
-            "station_types": dict(edits.station_types), "shared_segments": list(edits.shared_segments),
+            "station_types": dict(edits.station_types),
             "edit_issues": [issue.to_dict() for issue in edits.issues],
-            "editor_scene": build_editor_scene(layout, model.stations, lines, edits.issues),
             "water": {**water_report, "displayed": display_water},
         },
     }

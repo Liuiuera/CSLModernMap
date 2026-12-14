@@ -1,12 +1,14 @@
 // 初始化 MapLibre 预览器并处理地图交互命令。
 import { i18n, setLanguage } from './i18n';
-import maplibregl, { type ExpressionSpecification, type Map as MapLibreMap, type Marker } from 'maplibre-gl';
+import * as maplibregl from 'maplibre-gl';
+import { type ExpressionSpecification, type Map as MapLibreMap, type Marker } from 'maplibre-gl';
 import './style.css';
 import type {Point} from './transit-badge-layout.js';
 import {createLabelLayout} from './label-layout';
 import {badgeMetrics, badgeStyle, paintTransitBadge, sizeTransitBadge, placeTransitBadges} from './transit-badges';
 import { PreviewPerformance } from './performance';
 import {GrowthTrack, growthGeometry, growthSources, type GrowthSource, type GrowthBounds, type GrowthFeature} from './growth-replay';
+import {BRIDGE_SHADOW_BEFORE, PreviewTerrain, SHADE} from './preview-terrain';
 import {featureIds, ridePoiFilter, ridePoiVisible, stationAnchors, stationFacilityOffset, stationIconOffset, stationStopIds} from './poi-anchors';
 import { setUiAppearance } from './ui-appearance';
 import { SurfaceDistanceLayer } from './surface-distance-layer';
@@ -22,7 +24,7 @@ import {embeddedProvider, httpProvider, loadSceneFonts, type ResourceProvider,
   type FullTheme, type SceneManifest, type EmbeddedPayload} from './scene-resources';
 import {LOCAL_METERS_PER_DEGREE, buildRoadLayers, roadFilter, roadColor, roadWidth,
   navigationWidth, navigationWidthMeters, trafficLayers, trafficStyles, trafficColor,
-  type RoadLayer, type RoadTheme} from './road-paint';
+  type RoadLayer} from './road-paint';
 import {applyPreviewQuality, htmlPreviewQuality, previewTolerance, readPreviewQuality, DEFAULT_PREVIEW_QUALITY,
   type PreviewQuality} from './preview-quality';
 import type { Edge, Endpoint, RouteResult } from './routing/types';
@@ -65,20 +67,17 @@ type PreviewCommand = { type: string; inspectorSession?: number; sceneId?: strin
   observation?: {scale?: number; x?: number; y?: number};
   tool?: ArtworkTool; action?: ArtworkObserveAction;
   quality?: PreviewQuality; requestId?: string;
-  theme?: FullTheme | RoadTheme; layer?: string; visible?: boolean; mode?: string;
-  preset?: string; bounds?: [[number, number], [number, number]];
-  options?: Record<string, any>; performanceRequestId?: string; appearance?: 'light' | 'dark';
-  text?: string; language?: string; rotation?: number; worldBounds?: [number, number, number, number];
+  theme?: FullTheme; layer?: string; visible?: boolean; mode?: string;
+  bounds?: [[number, number], [number, number]];
+  options?: Record<string, any>; appearance?: 'light' | 'dark';
+  language?: string; rotation?: number; worldBounds?: [number, number, number, number];
   featureId?: string; selection?: any; locate?: boolean; data?: GeoJSON.FeatureCollection;
   job?: string; stage?: number; assets?: Record<string, string>; growthLayers?: string[];
   layers?: Record<string, boolean>; symbolLayers?: Record<string, boolean>;
   enabled?: boolean; rotationEnabled?: boolean; guideAvailable?: boolean; pendingLayers?: string[]; lockedLayers?: string[];
-  immersive?: boolean; road?: boolean; district?: boolean; gameNames?: boolean; zone?: boolean; textOnly?: boolean;
+  immersive?: boolean; road?: boolean; district?: boolean; gameNames?: boolean; textOnly?: boolean;
   icons?: Record<string, boolean>; names?: Record<string, boolean> };
-type ExportSizing = {viewport: number[]; radius: number; stroke: number; badge_size: number; fill: string; outline: string};
-declare global { interface Window { cslPreview: { dispatch: (command: PreviewCommand) => Promise<void>;
-  artworkState: () => ReturnType<ArtworkView['snapshot']>;
-  exportSizing: () => ExportSizing | null };
+declare global { interface Window { cslPreview: { dispatch: (command: PreviewCommand) => Promise<void> };
   chrome?: { webview?: { postMessage: (message: string) => void;
     addEventListener: (name: string, listener: (event: MessageEvent) => void) => void } };
   webkit?: { messageHandlers?: { cslPreview?: { postMessage: (message: unknown) => void } } };
@@ -92,31 +91,11 @@ function setError(text: string): void {
   status.textContent = text;
   status.hidden = text === '';
 }
-// 旧导出模板可能没有操作提示。
-const hint = document.querySelector<HTMLDivElement>('#hint');
-/** 淡出时长，与 style.css 里 #hint 的 transition 保持一致。 */
-const HINT_FADE_MS = 320;
-
-function showHint(text: string): void {
-  if (!hint || !text) return;
-  hint.textContent = text;
-  hint.hidden = false;
-  // 同一帧内从 hidden 切到可见不会跑过渡，等下一帧再加类。
-  requestAnimationFrame(() => hint?.classList.add('hint-visible'));
-}
-
-/** 收起提示：用户已经动手操作地图，这句就不必再压着画面。 */
-function dismissHint(): void {
-  if (!hint || !hint.classList.contains('hint-visible')) return;
-  hint.classList.remove('hint-visible');
-  window.setTimeout(() => {
-    // 这段时间里若又被 showHint 叫起来，就别把它藏回去。
-    if (hint && !hint.classList.contains('hint-visible')) hint.hidden = true;
-  }, HINT_FADE_MS);
-}
 const selection = document.querySelector<HTMLDivElement>('#selection')!;
+type PaintProperty = Parameters<MapLibreMap['setPaintProperty']>[1];
+
 const sourceIds: Record<string, string> = { roads: 'roads',
-  buildings: 'buildings', builtArea: 'built-area', forest: 'forest', landUse: 'land-use',
+  buildings: 'buildings', builtArea: 'built-area', forest: 'forest',
   water: 'water', railway: 'railway', transit: 'transit', stations: 'stations', traffic: 'traffic',
   districts: 'districts', zones: 'zones', pois: 'pois',
   transitViewPois: 'transit-view-pois', labels: 'labels',
@@ -128,17 +107,17 @@ let previewQuality = EMBEDDED ? htmlPreviewQuality(window.__CSL_SCENE__!.manifes
       DEFAULT_PREVIEW_QUALITY, fields => { initialQualityRecovery = fields; });
 const railwayLayers: string[] = [];
 const groups: Record<string, string[]> = {
-  satellite: ['satellite'], terrain: ['terrain', 'forest'], built_area: ['built-area', 'built-area-surface'], poi_area: ['poi-area'], land_use: ['land-use'],
+  satellite: ['satellite'], terrain: ['terrain', SHADE, 'forest'], built_area: ['built-area', 'built-area-surface'], poi_area: ['poi-area'], land_use: ['land-use'],
   water: ['water-fill', 'water-shore'], building: ['buildings', 'buildings-outline'],
   road: [], railway: railwayLayers, traffic: ['traffic-base', 'traffic-forward-casing', 'traffic-backward-casing',
       'traffic-forward-fill', 'traffic-backward-fill'],
   transit: ['tv-line', 'tv-station', 'tv-station-interchange', 'tv-poi'],
   metro: ['transit', 'stations'],
   district: ['district-fill', 'district-border'], zone: ['zone-fill', 'zone-border'],
-  poi: ['pois', 'transit-pois'], label: ['district-labels', 'zone-labels', 'road-labels'], procedural_objects: ['procedural-objects'], watermark: [] };
+  poi: ['pois', 'transit-pois'], label: ['district-labels', 'road-labels'], procedural_objects: ['procedural-objects'], watermark: [] };
 // 后端分组只用于绘制顺序；可见性和上下文分组有独立语义，不能成为第二套图层堆叠。
 const renderGroups: Record<string, string[]> = {
-  satellite: ['satellite'], terrain: ['terrain', 'forest'], built_area: ['built-area', 'built-area-surface'],
+  satellite: ['satellite'], terrain: ['terrain', SHADE, 'forest'], built_area: ['built-area', 'built-area-surface'],
   poi_area: ['poi-area'], land_use: ['land-use'],
   water: ['water-fill', 'water-shore'], building: ['buildings', 'buildings-outline'],
   road: [],
@@ -146,7 +125,7 @@ const renderGroups: Record<string, string[]> = {
   procedural_objects: ['procedural-objects'], district: ['district-fill', 'district-border', 'district-surface'],
   zone: ['zone-fill', 'zone-border', 'zone-surface'],
   transit: ['transit', 'stations', 'tv-line', 'tv-station', 'tv-station-interchange'],
-  poi: ['pois', 'transit-pois', 'tv-poi'], label: ['district-labels', 'zone-labels', 'road-labels'], watermark: [],
+  poi: ['pois', 'transit-pois', 'tv-poi'], label: ['district-labels', 'road-labels'], watermark: [],
 };
 const customLayers: string[] = [];
 type LabelMarker = {marker: Marker; group: string; labelType: string; featureColor?: string; transitStationName?: boolean};
@@ -165,7 +144,7 @@ let scheduledSeek = 0;
 let replayLines: {url: string; data: Record<string, GrowthFeature[]>} | undefined;
 let mapPoiDisplayFeatures: any[] = [];
 let transitPoiDisplayFeatures: any[] = [];
-const navigationRoadProperties = new Map<string, Record<string, any>>();
+const roadFeatures = new Map<string, GeoJSON.Feature<GeoJSON.Geometry, Record<string, any>>>();
 let sceneProvider: ResourceProvider | null = null;
 let trafficRequest: AbortController | null = null;
 let trafficSourceRevision: number | null = null;
@@ -273,10 +252,32 @@ const artworkView = new ArtworkView(map,
     }
     labelLayoutKey = ''; scheduleLabels(); }, pickObjectAt);
 map.addControl(new maplibregl.ScaleControl({ maxWidth: 140, unit: 'metric' }), 'bottom-left');
-const preview3d = new Preview3D(() => outputBearing(outputRotation), dismissHint);
+const preview3d = new Preview3D(() => outputBearing(outputRotation));
 map.addControl(preview3d, 'bottom-right');
+const terrain = new PreviewTerrain(map, () => {
+  syncBridgeStyle();
+  if (!terrain.bridges) return;
+  map.setLayoutProperty(SHADE, 'visibility', currentManifest?.layers.terrain === false ? 'none' : 'visible');
+  map.setPaintProperty(SHADE, 'raster-opacity', Number(token('terrain').opacity ?? 1)*contextFade());
+  preview3d.refresh();
+}, stage => preview3d.setStage(stage));
+function syncTerrain(): void {
+  const manifest = currentManifest;
+  if (EMBEDDED || !manifest?.preview3d || !sceneProvider) {
+    terrain.clear();
+    return;
+  }
+  const key = JSON.stringify([manifest.sceneId, manifest.world.bounds]);
+  if (!preview3d.enabled) {
+    terrain.clear(key);
+    return;
+  }
+  void terrain.load(key, sceneProvider, manifest.preview3d.url)
+    .catch(error => reportError(error, {sceneId: manifest.sceneId, revision: manifest.revision, stage: 'preview3d'}, false));
+}
+preview3d.onEnabledChanged = syncTerrain;
 const navigation: NavigationControl = new NavigationControl(map,
-  () => selectionMode || selectionStart !== null, dismissHint,
+  () => selectionMode || selectionStart !== null,
   navigationPlaceAt, {properties: navigationRoadStyle,
     width: casing => navigationWidth(currentTheme?.road, casing),
     widthMeters: edge => navigationWidthMeters(currentTheme?.road, navigationRoadStyle(edge))}, preview3d);
@@ -285,6 +286,7 @@ let rideRoute: RouteResult | null = null;
 let rideStopIds = new Set<string>(), rideLineIds = new Set<number>();
 let rideBuildingIds = new Set<string>();
 navigation.onRideSegmentsOnlyChanged = (route, stations) => {
+  syncBridgeStyle();
   if (route === rideRoute) return;
   rideRoute = route;
   const rides = route?.legs?.filter(leg => leg.mode === 'ride') ?? [];
@@ -304,7 +306,7 @@ let lockedQuickLayers: string[] = [];
 let immersive = false;
 let lineInspectionFocus = false;
 const previewControls = new PreviewControls(navigation, feature => {
-  navigation.simulation.stop(); dismissHint(); locateGeometry(feature.geometry);
+  navigation.simulation.stop(); locateGeometry(feature.geometry);
   setFeatureHighlight('search-selection', feature);
 }, (layer, visible) => {
   if (EMBEDDED) {
@@ -323,7 +325,7 @@ const previewControls = new PreviewControls(navigation, feature => {
 }, () => fitBounds(CAMERA_TRANSITION_MS), delta => {
   navigation.simulation.stop(); map.zoomTo(map.getZoom() + delta);
 }, type => {
-  if (type === 'mapInteractionGuideOpened') { navigation.simulation.stop(); dismissHint(); }
+  if (type === 'mapInteractionGuideOpened') navigation.simulation.stop();
   postEvent(type);
 }, () => map.getCanvas().focus(), EMBEDDED,
   feature => {
@@ -343,7 +345,7 @@ function updateZoomControls(): void {
 map.on('zoom', updateZoomControls); updateZoomControls();
 
 const sourceGroups: Record<string, string[]> = {
-  satellite: ['satellite'], terrain: ['terrain', 'forest'], built_area: ['builtArea'], land_use: ['landUse', 'buildings'], water: ['water'],
+  satellite: ['satellite'], terrain: ['terrain', 'forest'], built_area: ['builtArea'], land_use: ['buildings'], water: ['water'],
   road: ['roads'], building: ['buildings'], railway: ['railway'], traffic: ['traffic'],
   metro: ['transit', 'stations'], transit: ['transit', 'stations'], poi_area: ['buildings'],
   label: ['labels'], poi: ['pois', 'transitViewPois'], district: ['districts'], zone: ['zones'], procedural_objects: ['proceduralObjects'],
@@ -396,6 +398,8 @@ function applyRenderStack(): void {
       if (map.getLayer(id)) map.moveLayer(id, overlay);
     }
   }
+  if (terrain.bridges?.ids.size) map.moveLayer(terrain.bridges.shadow.id, BRIDGE_SHADOW_BEFORE);
+  if (terrain.bridges) map.moveLayer(terrain.bridges.id);
   preview3d.refresh();
 }
 function categoryColor(values: Record<string, unknown>, fallback: string): string | ExpressionSpecification {
@@ -438,12 +442,22 @@ function previewFontSize(base: number, zoom: number): number {
   return usesDistanceSizing() ? distanceSize(middle, zoom, Math.min(middle * .5, 10)) : base;
 }
 function navigationRoadStyle(edge: Edge): Record<string, unknown> {
-  const properties = navigationRoadProperties.get(edge.sourceSegmentId);
+  const properties = roadFeatures.get(edge.sourceSegmentId)?.properties;
   return {physicalWidth: properties?.physicalWidth ?? edge.widthM ?? 0,
     styleKey: properties?.styleKey ?? `${edge.level}:${edge.mode.toLowerCase()}`,
     surfaceWidth: properties?.geometryRole === 'road-surface' ? properties.physicalWidth : 0};
 }
 let roadLayers: RoadLayer[] = [];
+let bridgeIds: number[] | undefined;
+function syncBridgeStyle(): void {
+  // 车标、导航线和路况仍是贴地图层，显示它们时暂时恢复原道路。
+  const traffic = currentManifest?.sources.traffic && currentManifest.layers.traffic !== false;
+  const ids = traffic || navigation.hasRoute ? undefined : terrain.ids;
+  terrain.bridges?.updatePaint(currentTheme?.road, ids && currentManifest?.layers.road !== false ? roadOpacity() : 0);
+  if (bridgeIds === ids) return;
+  bridgeIds = ids;
+  for (const layer of roadLayers) map.setFilter(layer.id, roadFilter(currentTheme?.road, layer, bridgeIds));
+}
 function contextFade(): number {
   return contextMode === 'transit'
     ? Math.max(.08, 1 - Math.max(0, Math.min(1, Number(contextOptions.transit_mask ?? .6)))) : 1;
@@ -459,7 +473,7 @@ function addRoads(): void {
   for (const layer of roadLayers) {
     const {id, role, type, paint} = layer;
     const color = roadColor(road, paint);
-    add({id, type, source: 'roads', filter: roadFilter(road, layer),
+    add({id, type, source: 'roads', filter: roadFilter(road, layer, bridgeIds),
       layout: type === 'fill' ? {'fill-sort-key': ['get', 'sortKey']} : {
         'line-cap': role === 'road-edge' ? 'round' : 'butt',
         'line-join': 'round', 'line-sort-key': ['get', 'sortKey']},
@@ -577,14 +591,12 @@ function syncPoiLayerVisibility(): void {
     map.setLayoutProperty(id, 'visibility', enabled ? 'visible' : 'none');
 }
 
-function updateLabelVisibility({road, district, gameNames, zone, icons, names, textOnly, options}: PreviewCommand): void {
+function updateLabelVisibility({road, district, gameNames, icons, names, textOnly, options}: PreviewCommand): void {
   if (!currentTheme || !currentManifest || !icons || !names) return;
   const label = token('label');
   const previous = label.visibility ?? {};
-  const visibility = {...previous, road, district, gameNames, ...(zone === undefined ? {} : {zone})};
-  if (previous.road !== road || previous.district !== district || previous.gameNames !== gameNames
-      || previous.zone !== visibility.zone) {
-    label.visibility = visibility;
+  if (previous.road !== road || previous.district !== district || previous.gameNames !== gameNames) {
+    label.visibility = {...previous, road, district, gameNames};
     updateBaseTextVisibility();
   }
   const poi = {icons, names, ...(textOnly === undefined ? {} : {textOnly})};
@@ -834,7 +846,7 @@ function syncRailways(): void {
 }
 function addLandUseLayer(): void {
   const use = token('land_use');
-  add({id: 'land-use', type: 'fill', source: currentManifest?.sources.landUse ? 'land-use' : 'buildings', paint: {
+  add({id: 'land-use', type: 'fill', source: 'buildings', paint: {
     'fill-color': categoryColor(use.colors ?? {}, '#D8D0C8'),
     'fill-opacity': use.opacity ?? .35}});
 }
@@ -964,9 +976,17 @@ function updateAreaSurfacePaint(kind: 'district' | 'zone') {
     fade: contextMode === 'transit' && contextOptions.base_district === false ? 0 : contextFade()});
 }
 
+function setGeometryOpacity(id: string, prop: 'fill-opacity' | 'line-opacity', opacity: number): void {
+  if (!map.getLayer(id)) return;
+  // Late replay tiles still evaluate this expression after detachGrowth clears feature state.
+  const stateful = replay || Array.isArray(map.getPaintProperty(id, prop));
+  map.setPaintProperty(id, prop, stateful
+    ? ['case', ['boolean', ['feature-state', 'growthHidden'], false], 0, opacity] : opacity);
+}
+
 function applyBaseColors(previous?: FullTheme): void {
   const changed = (key: string) => !previous || JSON.stringify(previous[key]) !== JSON.stringify(currentTheme![key]);
-  const set = (id: string, prop: string, value: any) => {
+  const set = (id: string, prop: PaintProperty, value: any) => {
     if (map.getLayer(id) && value !== undefined) map.setPaintProperty(id, prop, value);
   };
   if (!previous || previous.road.background !== currentTheme!.road.background)
@@ -974,7 +994,7 @@ function applyBaseColors(previous?: FullTheme): void {
   if (!previous || previous.road.opacity !== currentTheme!.road.opacity ||
       JSON.stringify(previous.road.levels) !== JSON.stringify(currentTheme!.road.levels)) {
     for (const layer of roadLayers) {
-      set(layer.id, `${layer.type}-opacity`, roadOpacity());
+      setGeometryOpacity(layer.id, `${layer.type}-opacity`, roadOpacity());
       set(layer.id, `${layer.type}-color`, roadColor(currentTheme!.road, layer.paint));
     }
   }
@@ -991,7 +1011,7 @@ function applyBaseColors(previous?: FullTheme): void {
   if (changed('railway')) {
     for (const s of railStrokes()) {
       set(s.id, 'line-color', s.color);
-      set(s.id, 'line-opacity', s.opacity * contextFade());
+      setGeometryOpacity(s.id, 'line-opacity', s.opacity * contextFade());
     }
   }
   if (changed('traffic') && map.getSource('traffic'))
@@ -1040,10 +1060,10 @@ function applyArtworkTheme(theme: FullTheme, entering = false): boolean {
 function applyTheme(theme: FullTheme, {deferContext = false} = {}): void {
   currentTheme = theme; applyBaseColors();
   if (showsPoiTextOnly()) requestLayerSources?.('poi');
-  const set = (id: string, prop: string, value: any) => { if (map.getLayer(id) && value !== undefined) map.setPaintProperty(id, prop, value); };
+  const set = (id: string, prop: PaintProperty, value: any) => { if (map.getLayer(id) && value !== undefined) map.setPaintProperty(id, prop, value); };
   const filter = (id: string, value: any) => { if (map.getLayer(id)) map.setFilter(id, value); };
   for (const layer of roadLayers) {
-    filter(layer.id, roadFilter(theme.road, layer));
+    filter(layer.id, roadFilter(theme.road, layer, bridgeIds));
     if (layer.type === 'line') set(layer.id, 'line-width',
       scaledLine(roadWidth(theme.road, layer)));
   }
@@ -1075,7 +1095,6 @@ async function setLayerVisibility(layer: string, visible: boolean,
     if (userChange) replay.userLayers[layer] = visible;
     if (replay.stage < 100 && !replay.allowed.has(layer)) visible = false;
   }
-  if (currentManifest?.growthLayers && !currentManifest.growthLayers.includes(layer)) visible = false;
   if (layer === 'satellite' && visible && currentManifest?.satelliteSize) {
     const gl = map.getCanvas().getContext('webgl2');
     if (gl) {
@@ -1108,6 +1127,7 @@ async function setLayerVisibility(layer: string, visible: boolean,
   for (const item of markers.values()) if (item.group === layer) item.marker.getElement().style.display = visible ? '' : 'none';
   if (layer === 'watermark') watermark.style.display = visible ? '' : 'none';
   if (currentManifest) currentManifest.layers[layer] = visible;
+  if (layer === 'traffic' || layer === 'road') syncBridgeStyle();
   if (visible) requestLayerSources?.(layer);
   if (layer === 'traffic') {
     for (const checkbox of document.querySelectorAll<HTMLInputElement>('input[data-layer="traffic"]')) checkbox.checked = visible;
@@ -1123,6 +1143,7 @@ async function setLayerVisibility(layer: string, visible: boolean,
   if (presentedRevision === currentRevision) updateQuickLayers();
 }
 function applyContextStyling(): void {
+  syncBridgeStyle();
   updateBaseTextLayers();
   const active = contextMode === 'transit';
   const overlay = showsTransportOverlay();
@@ -1130,15 +1151,11 @@ function applyContextStyling(): void {
   for (const kind of areaKinds) updateAreaSurfacePaint(kind);
   if (!map.getLayer('transit')) return;
   builtSurfaceLayer?.setFade(fade);
-  const set = (id: string, prop: string, value: any) => {
-    if (map.getLayer(id)) {
-      const geometry = groups.building.includes(id) || id.startsWith('railway-') || groups.road.includes(id);
-      const paint = replay && geometry && prop.endsWith('-opacity')
-        ? ['case', ['boolean', ['feature-state', 'growthHidden'], false], 0, value] : value;
-      map.setPaintProperty(id, prop, paint);
-    }
+  const set = (id: string, prop: PaintProperty, value: any) => {
+    if (map.getLayer(id)) map.setPaintProperty(id, prop, value);
   };
   set('terrain', 'raster-opacity', Number(token('terrain').opacity ?? 1) * fade);
+  set(SHADE, 'raster-opacity', Number(token('terrain').opacity ?? 1) * fade);
   set('forest', 'circle-opacity', .58 * fade);
   set('built-area', 'fill-opacity', Number(token('built_area').opacity ?? 1) * fade);
   set('land-use', 'fill-opacity', Number(token('land_use').opacity ?? .35) * fade);
@@ -1151,12 +1168,12 @@ function applyContextStyling(): void {
     set(kind+'-fill', 'fill-opacity', Number(token(kind).opacity ?? (kind === 'district' ? .3 : .35)) * districtFade);
     set(kind+'-border', 'line-opacity', districtFade);
   }
-  set('buildings', 'fill-opacity', fade);
-  set('buildings-outline', 'line-opacity', fade);
+  setGeometryOpacity('buildings', 'fill-opacity', fade);
+  setGeometryOpacity('buildings-outline', 'line-opacity', fade);
   set('procedural-objects', 'fill-opacity', fade);
-  for (const stroke of railStrokes()) set(stroke.id, 'line-opacity', stroke.opacity * fade);
+  for (const stroke of railStrokes()) setGeometryOpacity(stroke.id, 'line-opacity', stroke.opacity * fade);
   for (const layer of trafficLayers) set(layer.id, 'line-opacity', fade);
-  for (const layer of roadLayers) set(layer.id, `${layer.type}-opacity`, roadOpacity());
+  for (const layer of roadLayers) setGeometryOpacity(layer.id, `${layer.type}-opacity`, roadOpacity());
   const ordinaryPoiMode = String(contextOptions.ordinary_pois ?? 'hidden');
   set('pois', 'icon-opacity', active ? ordinaryPoiMode === 'visible' ? 1 : ordinaryPoiMode === 'dim' ? fade : 0 : 1);
   set('transit-pois', 'icon-opacity', overlay ? 0 : 1);
@@ -1232,6 +1249,15 @@ const selectableObjects: Record<string, { objectType: string; styleLayer: string
   'district-fill': {objectType: 'district', styleLayer: 'district', priority: 40},
   'water-fill': {objectType: 'water', styleLayer: 'water', priority: 30},
 };
+function bridgeAt(point: {x: number; y: number}) {
+  const id = terrain.bridges?.pick(point.x, point.y);
+  if (id === undefined) return;
+  const feature = roadFeatures.get(String(id));
+  if (!feature) return;
+  const layer = roadLayers.find(item => item.paint === 'fill' && item.role === feature.properties.geometryRole
+    && item.rank === (feature.properties.rank ?? 0));
+  if (layer) return {...feature, source: 'roads', layer: {id: layer.id}};
+}
 function navigationPlaceAt(point: {x: number; y: number}): Endpoint['place'] {
   const layers = ['pois', 'transit-pois', 'tv-poi', 'stations', 'tv-station', 'tv-station-interchange', ROUTE_STOP_LAYER,
     BUILDINGS_3D, 'buildings', 'poi-area', ...roadLayers.map(layer => layer.id)];
@@ -1248,7 +1274,7 @@ function navigationPlaceAt(point: {x: number; y: number}): Endpoint['place'] {
   const feature = features.find(f => f.properties?.buildingId != null && Number(f.properties.buildingId) > 0)
     ?? features.find(f => f.layer.id === 'buildings');
   if (!feature) {
-    const road = features.find(f => f.properties?.roadId != null);
+    const road = bridgeAt(point) ?? features.find(f => f.properties?.roadId != null);
     if (!road) return undefined;
     const roadIds = featureIds(road.properties.roadIds);
     return {name: String(road.properties.name || ''), geometry: road.geometry,
@@ -1287,6 +1313,10 @@ function featureAt(point: {x: number; y: number}): InspectableFeature | null | u
     (selectableObjects[b.layer.id]?.priority ?? 0)
     - (selectableObjects[a.layer.id]?.priority ?? 0)
     || Number(b.properties?.rank ?? 0)-Number(a.properties?.rank ?? 0))[0] ?? null;
+  if (!picked || selectableObjects[picked.layer.id].priority <= 75) {
+    const bridge = bridgeAt(point);
+    if (bridge) return bridge;
+  }
   if ((picked && picked.layer.id !== 'water-fill') || !areaKinds.some(kind => areaSurfaces[kind]?.visible)) return picked;
   const ring = [[left, top], [right, top], [right, bottom], [left, bottom], [left, top]]
     .map(([x, y]) => map.unproject([x, y]).toArray());
@@ -1483,12 +1513,6 @@ async function focusGeoBounds(bounds: [[number, number], [number, number]]): Pro
     {padding: 44, bearing: outputBearing(outputRotation)});
   await easeCameraTo(closeup, 1120, easeOutCubic, generation);
 }
-const ZOOM_PRESETS: Record<string, number> = { city: 11, region: 13, district: 15, detail: 17 };
-function setZoomPreset(preset: string): void {
-  navigation.simulation.stop();
-  if (preset === 'overview') { fitBounds(); return; }
-  map.easeTo({ zoom: ZOOM_PRESETS[preset] ?? ZOOM_PRESETS.city, duration: 220 });
-}
 function clearScene(): void {
   releaseTraffic(); navigation.clear(); preview3d.reset(); cancelLabelLayout(); satellitePreviousLayers = null;
   for (const item of markers.values()) item.marker.remove();
@@ -1579,9 +1603,8 @@ function applyLabelHalo(el: HTMLElement, labelType: string, scale: number): void
   el.style.setProperty('--label-stroke-blur', `${blur * scale}px`);
 }
 const baseTextLayers = [
-  {id: 'district-labels', scope: 'district', labelType: 'district'},
-  {id: 'zone-labels', scope: 'zone', labelType: 'park'},
-  {id: 'road-labels', scope: 'road', labelType: 'road'},
+  {id: 'district-labels', labelType: 'district'},
+  {id: 'road-labels', labelType: 'road'},
 ];
 function nativeTextFont(labelType: string): string[] {
   const asset = currentManifest?.fonts?.[labelType];
@@ -1636,10 +1659,10 @@ function baseTextFilter(scope: string): ExpressionSpecification {
 function addBaseTextLayers(): void {
   // Vellum 原生线路符号共享 MapLibre 的放置、碰撞和字形缓存。
   // 参考 Vellum 7bd3b3f 的 layer-roads.ts，许可证见 VELLUM_LICENSE.txt。
-  for (const {id, scope, labelType} of baseTextLayers) {
-    add({id, type: 'symbol', source: 'labels', minzoom: scope === 'road' ? 14 : 8,
-      filter: baseTextFilter(scope), layout: {
-        'symbol-placement': scope === 'road' ? 'line' : 'point',
+  for (const {id, labelType} of baseTextLayers) {
+    add({id, type: 'symbol', source: 'labels', minzoom: labelType === 'road' ? 14 : 8,
+      filter: baseTextFilter(labelType), layout: {
+        'symbol-placement': labelType === 'road' ? 'line' : 'point',
         'symbol-spacing': Number(token('baseText').road_repeat ?? 320),
         'symbol-sort-key': ['+', ['case', ['==', ['get', 'nameSource'], 'custom'], -100, 0],
           ['*', -1, ['coalesce', ['get', 'priority'], 0]]],
@@ -1653,12 +1676,12 @@ function addBaseTextLayers(): void {
 }
 function updateBaseTextVisibility(): void {
   const visibility = token('label').visibility ?? {};
-  for (const {id, scope} of baseTextLayers) {
+  for (const {id, labelType} of baseTextLayers) {
     if (!map.getLayer(id)) continue;
     const enabled = contextMode === 'map' && currentManifest?.layers.label !== false
-      && visibility[scope] !== false;
+      && visibility[labelType] !== false;
     map.setLayoutProperty(id, 'visibility', enabled ? 'visible' : 'none');
-    map.setFilter(id, baseTextFilter(scope));
+    map.setFilter(id, baseTextFilter(labelType));
   }
 }
 function updateBaseTextLayers(): void {
@@ -1925,11 +1948,11 @@ function applySceneSource(manifest: SceneManifest, key: string, data: any): void
     return;
   }
   if (key === 'roads') {
-    navigationRoadProperties.clear();
+    roadFeatures.clear();
     for (const feature of data.features) {
       const properties = feature.properties, id = String(properties.roadId);
-      if (properties.geometryRole === 'road-surface' || !navigationRoadProperties.has(id))
-        navigationRoadProperties.set(id, properties);
+      if (properties.geometryRole === 'road-surface' || !roadFeatures.has(id))
+        roadFeatures.set(id, feature);
     }
   }
   const source = map.getSource(id) as maplibregl.GeoJSONSource | undefined;
@@ -1939,11 +1962,13 @@ function applySceneSource(manifest: SceneManifest, key: string, data: any): void
 }
 
 async function applySceneIcons(provider: ResourceProvider, manifest: SceneManifest, current: () => boolean, signal: AbortSignal): Promise<void> {
-  const url = new URL(manifest.poiAtlas.index, provider.base);
-  if (manifest.poiAtlas.appearance && sharedAtlasUrl === url.href) return;
+  const atlasInfo = manifest.poiAtlas;
+  if (!atlasInfo) return;
+  const url = new URL(atlasInfo.index, provider.base);
+  if (atlasInfo.appearance && sharedAtlasUrl === url.href) return;
   const atlasIndex = await provider.json(url, undefined, signal);
   if (!current()) return;
-  const atlas = await provider.image(manifest.poiAtlas.image, undefined, signal);
+  const atlas = await provider.image(atlasInfo.image, undefined, signal);
   try {
     if (!current()) return;
     const canvas = document.createElement('canvas');
@@ -1958,7 +1983,7 @@ async function applySceneIcons(provider: ResourceProvider, manifest: SceneManife
     }
     for (const id of registeredIcons.keys()) if (!icons.has(id) && map.hasImage(id)) map.removeImage(id);
     registeredIcons = icons;
-    sharedAtlasUrl = manifest.poiAtlas.appearance ? url.href : undefined;
+    sharedAtlasUrl = atlasInfo.appearance ? url.href : undefined;
     previewControls.setSearchIcons(icons);
   } finally { atlas.close(); }
 }
@@ -2045,30 +2070,19 @@ async function loadScene(provider: ResourceProvider, requestedRevision: number,
   }
   currentSceneId = manifest.sceneId; currentRevision = manifest.revision;
   currentManifest = manifest; currentTheme = manifest.theme; sceneProvider = provider;
-  const growthChanged = previous && (previous.growthStage ?? 100) !== (manifest.growthStage ?? 100);
-  if (growthChanged) {
-    clearInspectorSelection(); navigation.clear();
-  }
-  preview3d.setAvailable(!preserveArtwork && (manifest.growthStage ?? 100) === 100 && (EMBEDDED || !manifest.exportRegion));
+  preview3d.setAvailable(!preserveArtwork && (EMBEDDED || !manifest.exportRegion));
   labelLayoutKey = '';
   map.setMaxBounds(manifest.exportRegion ? manifest.world.geoBounds : null);
-  const landUseChanged = !changed && Boolean(manifest.sources.landUse) !== Boolean(previous?.sources.landUse);
-  if (landUseChanged && map.getLayer('land-use')) {
-    map.removeLayer('land-use'); customLayers.splice(customLayers.indexOf('land-use'), 1);
-  }
-  if (!manifest.sources.landUse && map.getSource('land-use')) {
-    map.removeSource('land-use'); delete sourceData.landUse; appliedSources.delete('landUse');
-  }
   const mark = (key: string) => appliedSources.set(key, sourceVersion(key));
   for (const key of Object.keys(sourceIds)) {
-    if (key === 'traffic' || key === 'landUse' && !manifest.sources.landUse) continue;
-    if (changed || previous?.sources[key] && !manifest.sources[key] || growthChanged && needs(key)) {
+    if (key === 'traffic') continue;
+    if (changed || previous?.sources[key] && !manifest.sources[key]) {
       applySceneSource(manifest, key, {type:'FeatureCollection', features:[]});
       appliedSources.delete(key);
     }
   }
   if (changed) addDomains();
-  if (landUseChanged) addLandUseLayer();
+  syncTerrain();
   if (changed) preview3d.setBuildings([], manifest.sceneId);
   if (preserveArtwork) artworkView.restorePaint();
   applyRenderStack();
@@ -2078,8 +2092,7 @@ async function loadScene(provider: ResourceProvider, requestedRevision: number,
   for (const [layer, visible] of Object.entries(manifest.layers))
     if (layer !== 'traffic') void setLayerVisibility(layer, visible, batch).catch(warn);
   applyContextStyling();
-  setNavigationScene(manifest, manifest.growthStage ?? 100);
-  if (changed && manifest.navigationRoute && !EMBEDDED) void navigation.restoreRoute(manifest.navigationRoute).catch(warn);
+  setNavigationScene(manifest, 100);
   if (changed && !artworkView.active) fitBounds();
   let refresh = 0;
   const refreshDetails = () => {
@@ -2261,7 +2274,7 @@ function setNavigationScene(manifest: SceneManifest, stage: number): void {
   const provider = sceneProvider, source = manifest.navigation;
   navigation.setScene(stage === 100 && source?.schemaVersion === 1 && provider
     ? signal => provider.json(new URL(source.url, provider.base), undefined, signal) : null,
-    Boolean(manifest.navigationRouteOmitted), manifest.navigationIncomplete);
+    manifest.navigationIncomplete);
 }
 function detachGrowth() {
   window.clearTimeout(scheduledSeek);
@@ -2361,7 +2374,6 @@ function seekGrowth(stage: number, event: string | null = 'growthPresented') {
 }
 
 async function dispatch(command: PreviewCommand): Promise<void> {
-  const commandStarted = performance.now(); let outcome = 'applied';
   const loadTrace = command.type === 'loadScene' ? new PreviewPerformance() : undefined;
   try {
   if (command.type === 'leaveArtwork') {
@@ -2374,8 +2386,7 @@ async function dispatch(command: PreviewCommand): Promise<void> {
         (command.sceneId !== currentSceneId || command.revision !== currentRevision)) return;
     if (command.type === 'beginArtwork') {
       if (replay) detachGrowth();
-      if (!artworkView.request(command.documentEpoch!, command.artworkRevision!)) outcome = 'stale';
-      else {
+      if (artworkView.request(command.documentEpoch!, command.artworkRevision!)) {
         previewControls.closeInspection();
         navigation.simulation.stop();
         preview3d.setAvailable(false);
@@ -2404,11 +2415,7 @@ async function dispatch(command: PreviewCommand): Promise<void> {
         }
         return changed;
       } : undefined;
-      if (!await artworkView.load(command.artwork, prepareBase)) {
-        outcome = 'stale';
-        postEvent('artworkDiscarded', {documentEpoch: command.artwork.documentEpoch,
-          artworkRevision: command.artwork.revision, outcome});
-      }
+      await artworkView.load(command.artwork, prepareBase);
     } else if (command.type === 'setArtworkView' && artworkView.matches(command.documentEpoch, command.artworkRevision)) {
       artworkView.setView(command.observation ?? {});
     } else if (command.type === 'setArtworkTool' && artworkView.matches(command.documentEpoch, command.artworkRevision)) {
@@ -2429,20 +2436,18 @@ async function dispatch(command: PreviewCommand): Promise<void> {
     return;
   }
   if (typeof command.revision === 'number' && command.revision < currentRevision) {
-    outcome = 'stale';
     if (command.type === 'loadScene') postEvent(
-      'sceneDiscarded', { sceneId: command.sceneId, revision: command.revision, outcome });
+      'sceneDiscarded', { sceneId: command.sceneId, revision: command.revision, outcome: 'stale' });
     return;
   }
   if (command.type !== 'loadScene' && currentSceneId && command.sceneId &&
-      (command.sceneId !== currentSceneId || command.revision !== currentRevision)) { outcome = 'stale'; return; }
+      (command.sceneId !== currentSceneId || command.revision !== currentRevision)) return;
   if (command.type !== 'loadScene' && artworkView.active &&
-      !['setUiAppearance', 'setLanguage', 'setPreviewQuality', 'showHint', 'setPreviewUiState',
-        'applyTheme', 'applyRoadTheme', 'setLayerVisibility', 'setLabelVisibility', 'setRoadVisibility', 'setOutputRotation', 'setContextMode',
+      !['setUiAppearance', 'setLanguage', 'setPreviewQuality', 'setPreviewUiState',
+        'applyTheme', 'setLayerVisibility', 'setLabelVisibility', 'setOutputRotation', 'setContextMode',
         'beginSelection', 'clearSelection', 'setSelection', 'setInspectorSession', 'clearObjectSelection', 'restoreObjectSelection',
         'locateObject', 'selectCatalogBuilding', 'setBuildingHighlight', 'showMapInteractionGuide'].includes(command.type)) artworkView.leave();
-  if (['setZoomPreset', 'fitBounds', 'fitGeoBounds',
-    'focusGeoBounds', 'beginSelection', 'locateObject', 'selectCatalogBuilding'].includes(command.type)) navigation.simulation.stop();
+  if (['focusGeoBounds', 'beginSelection', 'locateObject', 'selectCatalogBuilding'].includes(command.type)) navigation.simulation.stop();
   switch (command.type) {
     case 'setSampleCamera':
       if (QUALITY_SAMPLE && command.options) map.jumpTo(command.options);
@@ -2493,16 +2498,11 @@ async function dispatch(command: PreviewCommand): Promise<void> {
       await loadScene(httpProvider(command.manifestUrl), command.revision, loadTrace, command.preserveArtwork, command.sceneId); break;
     case 'applyTheme': if (command.theme) {
       if (artworkView.active) {
-        if (applyArtworkTheme(command.theme as FullTheme)) artworkView.refreshBase();
-      } else applyTheme(command.theme as FullTheme);
+        if (applyArtworkTheme(command.theme)) artworkView.refreshBase();
+      } else applyTheme(command.theme);
     } break;
     case 'setUiAppearance': setUiAppearance(command.appearance); break;
     case 'setLanguage': if (command.language) await setLanguage(command.language); break;
-    case 'applyRoadTheme': if (command.theme) {
-      artworkView.restorePaint();
-      applyTheme({ ...(currentTheme ?? {}), road: command.theme as RoadTheme } as FullTheme);
-      artworkView.refreshBase();
-    } break;
     case 'setLayerVisibility': if (command.layer) {
       if (quickLayerState) quickLayerState[command.layer] = Boolean(command.visible);
       await setLayerVisibility(command.layer, Boolean(command.visible)); artworkView.keepOverlayLayersHidden();
@@ -2512,11 +2512,7 @@ async function dispatch(command: PreviewCommand): Promise<void> {
       setContextMode(command.mode ?? 'map', command.options ?? {});
       artworkView.keepOverlayLayersHidden();
       break;
-    case 'setZoomPreset': setZoomPreset(command.preset ?? 'city'); break;
     case 'setOutputRotation': applyOutputRotation(command.rotation ?? 0); break;
-    case 'setRoadVisibility': await setLayerVisibility('road', Boolean(command.visible)); break;
-    case 'fitBounds': fitBounds(); break;
-    case 'fitGeoBounds': preview3d.reset(); if (command.bounds) map.fitBounds(command.bounds, {padding: 36, duration: 260, bearing: outputBearing(outputRotation)}); break;
     case 'focusGeoBounds': if (command.bounds) await focusGeoBounds(command.bounds); break;
     case 'beginSelection': artworkView.flushViewport(); preview3d.suspendSelection(); selectionMode = true; map.getCanvas().style.cursor = 'crosshair'; document.body.classList.add('selecting'); break;
     case 'clearSelection': clearWorldSelection(); break;
@@ -2539,7 +2535,6 @@ async function dispatch(command: PreviewCommand): Promise<void> {
         command.data ?? {type: 'FeatureCollection', features: []});
       break;
     case 'locateObject': locateInspectorObject(); break;
-    case 'showHint': showHint(String(command.text ?? '')); break;
     case 'setPreviewUiState':
       if (!EMBEDDED && typeof command.immersive === 'boolean') {
         immersive = command.immersive;
@@ -2555,39 +2550,16 @@ async function dispatch(command: PreviewCommand): Promise<void> {
       updateQuickLayers();
       previewControls.setGuideAvailable(command.guideAvailable !== false); break;
     case 'showMapInteractionGuide': previewControls.showGuide(true); break;
-    case 'dispose': ++loadGeneration; sceneRequests.abort(); artworkView.dispose(); releaseTraffic(); previewControls.dispose(); navigation.dispose(); cancelLabelLayout(); map.remove(); break;
+    case 'dispose': ++loadGeneration; sceneRequests.abort(); artworkView.dispose(); releaseTraffic(); previewControls.dispose(); navigation.dispose(); terrain.clear(); cancelLabelLayout(); map.remove(); break;
   }
 } catch (error) {
-  outcome = 'error';
   const identity = {sceneId: command.sceneId, revision: command.revision, stage: command.type};
   if (command.type === 'loadArtwork' && command.artwork) {
     postEvent('artworkFailed', {...identity, documentEpoch: command.artwork.documentEpoch,
       artworkRevision: command.artwork.revision, ...errorDetails(error)});
   } else reportError(error, identity, command.type === 'loadScene');
-} finally {
-  if (command.performanceRequestId) {
-    await new Promise<void>(resolve => requestAnimationFrame(
-      () => requestAnimationFrame(() => resolve())));
-    postEvent('commandApplied', {
-      performanceRequestId: command.performanceRequestId,
-      commandType: command.type,
-      outcome,
-      performance: { applyMs: performance.now() - commandStarted },
-    });
-  }
 } }
-window.cslPreview = { dispatch, artworkState: () => artworkView.snapshot(), exportSizing: () => {
-  if (artworkView.active) return null;
-  if (!currentManifest || contextMode !== 'transit') return null;
-  map.resize();
-  const canvas = map.getCanvas();
-  return {viewport: [canvas.clientWidth, canvas.clientHeight],
-    radius: baseStationMetrics().outer,
-    stroke: baseStationMetrics().stroke,
-    fill: String(map.getPaintProperty('tv-station', 'circle-color')),
-    outline: String(map.getPaintProperty('tv-station', 'circle-stroke-color')),
-    badge_size: baseBadgeSize()};
-} };
+window.cslPreview = { dispatch };
 if (import.meta.env.VITE_CSLMM_NATIVE_CHECKS === '1') {
   window.__CSL_NATIVE_CAMERA__ = () => ({...preview3d.snapshot(), moving: map.isMoving(), extrusion: !!map.getLayer(BUILDINGS_3D)});
 }
@@ -2648,11 +2620,6 @@ window.addEventListener('keydown', event => {
   }
 });
 window.addEventListener('blur', () => { if (selectionStart) clearWorldSelection(); });
-// 宿主定位也会触发 movestart 和 zoomstart，因此只在真实手势后收起提示。
-map.on('dragstart', dismissHint);
-map.on('rotatestart', dismissHint);
-map.getCanvas().addEventListener('wheel', dismissHint, { passive: true });
-map.getCanvas().addEventListener('touchstart', dismissHint, { passive: true });
 map.on('click', event => {
   if (QUALITY_SAMPLE) return;
   if (suppressNextClick) { suppressNextClick = false; return; }
@@ -2702,7 +2669,6 @@ async function loadEmbeddedScene(payload: EmbeddedPayload): Promise<void> {
   if (payload.manifest.view) setContextMode(payload.manifest.view.mode, payload.manifest.view.options);
   applyOutputRotation(Number(payload.manifest.rotation ?? 0));
   fitBounds();
-  if (payload.manifest.navigationRoute) await navigation.restoreRoute(payload.manifest.navigationRoute);
 }
 function reportQualityRecovery(fields: string[]): void {
   postEvent('renderError', {stage: 'previewQuality', fatal: false, severity: 'info',

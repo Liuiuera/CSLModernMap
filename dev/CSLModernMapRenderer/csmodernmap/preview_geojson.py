@@ -171,6 +171,32 @@ def _traffic_collection(session) -> dict:
     return {"type": "FeatureCollection", "features": features}
 
 
+def _preview_3d_bridges(scene) -> list[dict]:
+    ground_nodes = {
+        node for road in scene.roads
+        if road.segment.kind is NetworkKind.ROAD and road.mode == "ground"
+        for node in (road.start_node_id, road.end_node_id)
+    }
+    # 沿源路段 XZ 弧长保留交叉区间，斜交范围沿用 RoadScene 的投影跨度。
+    exclusions: dict[int, list[tuple[float, float]]] = {}
+    for crossing in scene.crossings:
+        upper = scene.roads_by_id[crossing.upper_segment_id]
+        lower = scene.roads_by_id[crossing.lower_segment_id]
+        if upper.mode != "elevated" or lower.mode == "tunnel":
+            continue
+        d, r = crossing.upper_distance, crossing.span * .5
+        exclusions.setdefault(upper.id, []).append((d - r, d + r))
+    return [{
+        "id": road.id, "start": road.start_node_id, "end": road.end_node_id,
+        "groundStart": road.start_node_id in ground_nodes,
+        "groundEnd": road.end_node_id in ground_nodes,
+        "width": road.width, "styleKey": _road_style_key(road),
+        "points": [[p.x, p.y, p.z] for p in road.points],
+        **({"pierExclusions": exclusions[road.id]} if road.id in exclusions else {}),
+    } for road in scene.roads
+        if road.segment.kind is NetworkKind.ROAD and road.mode == "elevated" and road.width > 0]
+
+
 def _road_style_key(road) -> str:
     return f"{road.level.value}:{road.mode}"
 
@@ -425,11 +451,6 @@ def _rail_features(document, stages=None):
                 if stages is not None:
                     feature["growthStart"] = first
                 yield feature
-
-
-def _visible_growth_features(features, stage):
-    return [part for feature in features for part in feature.get("growthParts", (feature,))
-            if part.get("growthStart", 100) <= stage]
 
 
 def _region_geometry(region, rings):

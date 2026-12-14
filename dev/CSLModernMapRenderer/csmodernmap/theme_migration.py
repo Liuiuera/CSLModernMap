@@ -1,8 +1,6 @@
 """配置 3.1 的一次性主题接收、像素转换和提交恢复。"""
 from __future__ import annotations
 
-import copy
-from functools import cache
 import hashlib
 import json
 import os
@@ -11,34 +9,18 @@ from pathlib import Path
 import yaml
 
 from ._paths import resource_dir
-from .pixel_sizes import is_pixel_theme, validate
+from .pixel_sizes import validate
 from .settings_store import SETTINGS_VERSION, save_settings, settings_bytes
 from .style import Style, canonical_theme_id
 from .theme_library import new_id, resolve, unique_name, validate_name
-from .theme_size_update import include_view_sizes, plan_update, convert_legacy
+from .theme_size_update import convert_sizes
 from .view_settings import save_view_settings
 
 JOURNAL = 'theme-migration-3.1.pending.json'
 
 
-@cache
-def _calibration():
-    path = resource_dir('resources') / 'theme-sizing-calibration.json'
-    return json.loads(path.read_text(encoding='utf-8'))
-
-
-def convert_theme(data, source_id, view_sizes=None):
-    if view_sizes:
-        calibration = _calibration()
-        plan = plan_update(data, calibration, source_id=source_id)
-        theme = include_view_sizes(plan, data, calibration, view_sizes)['theme']
-    elif is_pixel_theme(data):
-        validate(data)
-        theme = copy.deepcopy(data)
-    else:
-        theme = convert_legacy(data, _calibration()['roads'])
-        validate(theme)
-    return Style(theme).data
+def convert_theme(data, *, view_sizes=None):
+    return Style(convert_sizes(data, view_sizes=view_sizes)).data
 
 
 def _publish(path, raw):
@@ -62,15 +44,19 @@ def recover(directory):
     settings = directory / 'settings.json'
     committed = settings.is_file() and hashlib.sha256(settings.read_bytes()).hexdigest() == transaction['targetDigest']
     if not committed:
+        originals = {}
         for name in ('views.json', 'settings.json'):
-            target = directory / name
-            if transaction['originals'][name]:
+            digest = transaction['originals'][name]
+            if digest:
                 raw = (backup / name).read_bytes()
-                if hashlib.sha256(raw).hexdigest() != transaction['originals'][name]:
+                if hashlib.sha256(raw).hexdigest() != digest:
                     raise ValueError(f'Theme migration backup changed: {name}')
-                _publish(target, raw)
+                originals[name] = raw
+        for name in ('views.json', 'settings.json'):
+            if name in originals:
+                _publish(directory / name, originals[name])
             elif name == 'views.json':
-                target.unlink(missing_ok=True)
+                (directory / name).unlink(missing_ok=True)
     journal.unlink()
 
 
@@ -206,7 +192,7 @@ def migrate(backend):
         selected = identity
     for identity, record in records.items():
         try:
-            record['data'] = convert_theme(record['data'], identity, view_sizes=view_sizes if identity == selected else None)
+            record['data'] = convert_theme(record['data'], view_sizes=view_sizes if identity == selected else None)
             record['data']['name'] = validate_name(record['name'])
         except (ValueError, TypeError, KeyError) as error:
             raise ValueError(f"{record['name']}: {error}") from error

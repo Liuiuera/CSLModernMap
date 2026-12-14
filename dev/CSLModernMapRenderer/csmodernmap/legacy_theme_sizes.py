@@ -1,4 +1,4 @@
-"""旧主题导入和独立更新共用的 2026-11-17 尺寸规则。"""
+"""旧主题导入使用的 2026-11-17 尺寸规则。"""
 from __future__ import annotations
 
 import copy

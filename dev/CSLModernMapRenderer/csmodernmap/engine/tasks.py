@@ -21,9 +21,7 @@ def local_render_active(backend):
 def begin_render(backend, thread, *, file_job=None, artwork=None):
     backend._file_job = file_job
     backend._artwork_queue = artwork
-    if file_job is not None and file_job.extension == "html":
-        backend._web_export_thread = thread
-    else:
+    if file_job is None or file_job.extension != "html":
         backend._local_render_thread = thread
     backend._busy = True
     backend._emit("busy", True)
@@ -31,7 +29,7 @@ def begin_render(backend, thread, *, file_job=None, artwork=None):
 
 def finish_render(backend, *, notify=True):
     backend._file_job = backend._artwork_queue = None
-    backend._local_render_thread = backend._web_export_thread = None
+    backend._local_render_thread = None
     backend._busy = False
     if notify:
         backend._emit("busy", False)

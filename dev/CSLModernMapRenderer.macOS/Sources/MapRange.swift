@@ -186,7 +186,7 @@ struct MapRangeProfile {
             presetTask = Task { [weak self] in
                 guard let self else { return }
                 do {
-                    let reply = try await engine.request("getRangePreset", ["tiles": count, "anchor": "center"])
+                    let reply = try await engine.request("getRangePreset", ["tiles": count])
                     try Task.checkCancellation()
                     guard let bounds = MapRangeBounds(reply["bounds"]) else { throw AppFailure(message: "范围宽度和高度必须大于 0。") }
                     selection = bounds; refresh()

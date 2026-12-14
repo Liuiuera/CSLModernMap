@@ -481,8 +481,8 @@ def validate(field, value):
         if value not in [c['value'] for c in field['choices']]:
             raise ValueError('Unknown choice')
     elif kind == 'font':
-        from .fonts import available_font_options
-        if value not in {v for v, _ in available_font_options(field['value'])}:
+        from .fonts import FontPicker
+        if not isinstance(value, str) or value not in {item['value'] for item in FontPicker().options}:
             raise ValueError('Unknown font')
     else:
         raise ValueError('Unsupported inspector control')

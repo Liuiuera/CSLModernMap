@@ -48,7 +48,6 @@ namespace CSLModernMap.Traffic
         public static bool TryGetSegmentInfo(ushort segmentId, out uint[] tmpeLaneIds, out bool oneWay, out bool highway, out bool buslane)
         {
             tmpeLaneIds = null; oneWay = false; highway = false; buslane = false;
-            if (!IsAvailable) return false;
             try
             {
                 if (segmentId >= _extSegArray.Length) return false;
@@ -77,7 +76,6 @@ namespace CSLModernMap.Traffic
         {
             relativeSpeed01 = 0f;
             vehicleCount = 0;
-            if (!IsAvailable) return false;
             if (laneIndex < 0 || laneIndex > 255) return false;
             try
             {

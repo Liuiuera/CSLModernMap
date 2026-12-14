@@ -1,4 +1,3 @@
-import {edgesById} from './geometry';
 import {legacyTiming, lineElapsedSeconds, waitSeconds} from './line-timing';
 import type {Edge, NavigationPackage, Snap, RouteResult, TransitLeg, TransitPreference, TransitTimeModel} from './types';
 
@@ -22,8 +21,8 @@ export function preferenceSeconds(route: RouteResult, preference: TransitPrefere
 export class JourneyTiming {
   readonly owners = new Map<string, string>();
 
-  constructor(data: NonNullable<NavigationPackage['transit']>, readonly model = data.costModel?.timeModel ?? legacyTiming,
-              private readonly edges: ReadonlyMap<string, Edge> = edgesById(data.edges)) {
+  constructor(data: NonNullable<NavigationPackage['transit']>, readonly model: TransitTimeModel,
+              private readonly edges: ReadonlyMap<string, Edge>) {
     for (const [station, object] of Object.entries(data.stationObjects ?? {}))
       for (const id of object.platforms) this.owners.set('stop:' + id, station);
   }

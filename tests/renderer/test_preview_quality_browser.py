@@ -103,6 +103,7 @@ def test_quality_preserves_sources_camera_layers_navigation_and_updates(navigati
         window.originalRoadSource=__testMap.getSource('roads');
         window.originalNavigationSource=__testMap.getSource('navigation');}''')
     before = snapshot(page)
+    assert page.evaluate("__testMap.getStyle().layers.find(layer => layer.id === 'land-use').source") == "buildings"
     apply(page, {**STANDARD, 'pixelScale': .75}, 'smooth')
     assert page.evaluate("__testMap.getSource('roads')===originalRoadSource")
     assert snapshot(page)['canvas'] == [825, 675]

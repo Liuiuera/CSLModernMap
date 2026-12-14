@@ -2,7 +2,6 @@
 import copy
 import hashlib
 import logging
-import math
 import uuid
 
 from ..i18n import tr
@@ -18,12 +17,10 @@ from ..poi_profiles import (
 
 def mapping_saved(backend):
     """映射变化不影响原生几何、路况、城市增长和卫星文件。"""
-    from ..services.poi.catalog import clear_catalog_cache
     from ..services.poi.mapping_registry import clear_cache as clear_mapping_cache
 
     clear_mapping_cache()
     clear_cache()
-    clear_catalog_cache()
     if backend.session is not None:
         backend.session.service_cache.invalidate_except({
             "road_scene", "road_order", "traffic_snapshot", "city_growth",
@@ -110,66 +107,10 @@ def commit_poi_visibility(backend, snapshot):
         backend._schedule_settings_save()
 
 
-def set_poi_category_enabled(backend, category, enabled):
-    attr = {"building": "poi_building", "transit": "poi_transit"}.get(str(category))
-    if attr is None:
-        return False
-    setattr(backend, attr, bool(enabled))
-    backend._schedule_settings_save()
-    return True
-
-
 def set_decorative_poi_visibility(backend, enabled):
     if backend.show_decorative_pois != enabled:
         backend.show_decorative_pois = enabled
         backend._schedule_settings_save()
-
-
-def poi_type_visible(backend, category):
-    return str(category).strip() not in backend.poi_hidden_categories
-
-
-def set_poi_type_visible(backend, category, enabled):
-    category = str(category).strip()
-    if not category:
-        return False
-    hidden = backend.poi_hidden_categories
-    if enabled:
-        hidden.discard(category)
-    else:
-        hidden.add(category)
-    backend._schedule_settings_save()
-    return True
-
-
-def _merge_distance(value):
-    if value is not None:
-        try:
-            return float(value)
-        except (TypeError, ValueError):
-            return None
-
-
-def set_merge_options(backend, *, building=None, transit=None, building_distance=None, transit_distance=None):
-    if building is not None:
-        backend.building_merge_enabled = bool(building)
-    if transit is not None:
-        backend.transit_merge_enabled = bool(transit)
-    if (distance := _merge_distance(building_distance)) is not None:
-        backend.block_gap_m = distance
-    if (distance := _merge_distance(transit_distance)) is not None:
-        backend.hub_core_m = distance
-    backend._schedule_settings_save()
-
-
-def set_merge_override(backend, category, *, enabled=None, distance=None):
-    current = backend.merge_overrides.setdefault(str(category), {
-        "enabled": backend.merge_enabled, "distance": backend.merge_distance})
-    if enabled is not None:
-        current["enabled"] = bool(enabled)
-    if (value := _merge_distance(distance)) is not None:
-        current["distance"] = value
-    backend._schedule_settings_save()
 
 
 def facility_poi_catalog(backend):
@@ -224,9 +165,8 @@ def _version(editor, *, contents=None):
 
 
 class Poi:
-    def __init__(self, backend, folder, epoch):
+    def __init__(self, backend, epoch):
         self.backend = backend
-        self.folder = folder
         self.epoch = epoch
         self.ticket = None
 
@@ -234,29 +174,14 @@ class Poi:
         return {
             "getPoiPolicy": self.policy,
             "setPoiPolicy": lambda p: self.policy(p, update=True),
-            "setPoiVisibility": self.visibility,
             "setDecorativePoiVisibility": self.decorative,
             "getFacilityCatalog": lambda _: {"documentEpoch": self.epoch(),
                                               "facilities": self.backend.facility_poi_catalog()},
             "setFacilitySelection": self.select_facilities,
-            "setMergeOverride": self.merge,
             "getPoiEditor": self.open_editor,
             "validatePoiMapping": self.validate,
             "savePoiMapping": self.save,
         }
-
-    def merge_snapshot(self, fields, *, include_facilities=True):
-        backend = self.backend
-        result = {
-            "global": bool(backend.merge_enabled), "building": bool(backend.building_merge_enabled),
-            "transit": bool(backend.transit_merge_enabled), "facility": bool(backend.same_facility_merge),
-            "facilityMinZoom": float(backend.facility_child_min_zoom), "poiDistance": fields["poi.distance"],
-            "blockDistance": float(backend.block_gap_m), "hubDistance": float(backend.hub_core_m),
-            "overrides": copy.deepcopy(backend.merge_overrides),
-        }
-        if include_facilities:
-            result["facilityCategories"] = backend.facility_poi_catalog()
-        return result
 
     def policy(self, params, update=False):
         target = policy_target(params["side"], params["view"])
@@ -264,10 +189,6 @@ class Poi:
         if update:
             self.backend.set_poi_profile(target, patch_poi_profile(profile, params["changes"]))
         return {"profile": profile, "defaults": default_poi_profile(target)}
-
-    def visibility(self, params):
-        visibility = self.backend.set_poi_visibility_snapshot(params.get("snapshot"))
-        return {"poiVisibility": visibility, "layers": dict(self.backend.layer_visibility)}
 
     def decorative(self, params):
         enabled = params.get("enabled")
@@ -292,22 +213,8 @@ class Poi:
         self.backend.facility_poi_overrides = overrides
         return {"facilities": catalog}
 
-    def merge(self, params):
-        category = str(params["category"]).strip()
-        if not category:
-            raise ValueError("merge category is required")
-        if params["useOverride"]:
-            distance = float(params["distance"])
-            if not math.isfinite(distance) or not 0 <= distance <= 500:
-                raise ValueError("merge distance must be between 0 and 500")
-            self.backend.set_merge_override(category, enabled=bool(params["enabled"]), distance=distance)
-        else:
-            self.backend.merge_overrides.pop(category, None)
-            self.backend._schedule_settings_save()
-        return {"overrides": copy.deepcopy(self.backend.merge_overrides)}
-
     def open_editor(self, params):
-        editor = PoiEditorBridge(self.backend, self.folder)
+        editor = PoiEditorBridge(self.backend)
         # 外部编辑器可保留时间戳。新票据必须与从磁盘重读的内容绑定。
         contents = {}
         version = _version(editor, contents=contents)
@@ -319,7 +226,7 @@ class Poi:
     def _editor(self, params):
         if self.ticket is None or params.get("token") != self.ticket[0]:
             raise RuntimeError(tr("ui.winui_engine.dispatch.b3dbf7b21a"))
-        editor = PoiEditorBridge(self.backend, self.folder)
+        editor = PoiEditorBridge(self.backend)
         if _version(editor) != self.ticket[1]:
             raise RuntimeError(tr("ui.winui_engine.dispatch.6f6dff2c57"))
         editor.entries = self.ticket[2]

@@ -119,12 +119,7 @@ class FileJob:
                 return
             # 文件已提交，通知失败不能再发出第二个终态。
             try:
-                if not web:
-                    self.callbacks["file_done"](str(self.target), result)
-                elif report := self.callbacks.get("web_result"):
-                    report(str(self.target), result)
-                elif done := self.callbacks.get("web_done"):
-                    done(str(self.target))
+                self.callbacks["web_result" if web else "file_done"](str(self.target), result)
             except Exception:
                 logging.getLogger(__name__).exception("Export completed but notification failed: %s", self.target)
         finally:
@@ -168,7 +163,7 @@ def image_job(job, target, session, post, callbacks, stop, finish, encode, *, pr
 
 
 def web_job(post, callbacks, stop, finish, *, bundle, compile_session, style, options, revision,
-            document, region, policy, target, theme, visibility, rotation, view, quality):
+            document, region, target, theme, visibility, rotation, view, quality):
     frozen = compile_session is not None and "_poi_mapping_override" in style
     content = mapping.freeze(style["_poi_mapping_override"]) if frozen else None
 
@@ -186,19 +181,13 @@ def web_job(post, callbacks, stop, finish, *, bundle, compile_session, style, op
                 options={**options, "phase": "full", "check_cancel": task.check_cancel}, previous=bundle)
             if scene is not bundle:
                 task.resources.callback(scene.close)
-        bounds = region
-        if policy:
-            from ..cmm.document_view import MapDocumentView
-            from ..spots import pick_region_for_policy
-            bounds, _ = pick_region_for_policy(MapDocumentView(document), policy)
         task.check_cancel()
         city = getattr(document, "city_name", "") or ""
-        task.stage(target(city))
+        task.stage(target)
         export_preview_bundle(scene, city, str(task.output), theme=theme, visibility=visibility,
-                              region=bounds, rotation=rotation, view=view, navigation_enabled=True,
+                              region=region, rotation=rotation, view=view, navigation_enabled=True,
                               html_quality=quality)
-        if task.post is None or task.callbacks.get("web_result"):
-            return scene.manifest.get("roadOrder", {})
+        return scene.manifest.get("roadOrder", {})
 
     task = FileJob("html", write, post, callbacks, stop, finish)
     if hasattr(bundle, "retain"):

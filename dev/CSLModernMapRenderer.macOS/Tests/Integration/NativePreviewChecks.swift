@@ -23,7 +23,9 @@ import WebKit
             }
             throw new Error('Camera failed to settle: ' + JSON.stringify(state));
         };
-        await window.cslPreview.dispatch({type: 'fitBounds'});
+        const fit = document.querySelector('#preview-view-actions > button:first-child');
+        if (!fit) throw new Error('Missing fit map button');
+        fit.click();
         const before = (await settle(0)).state;
         button.click();
         const raised = await settle(52);

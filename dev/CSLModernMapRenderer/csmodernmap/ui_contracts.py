@@ -199,7 +199,7 @@ class ExportRequest:
         fmt = str(self.format or "").strip().lower().lstrip(".")
         formats = {
             "png": "PNG", "gif": "GIF", "svg": "SVG", "html": "HTML",
-            "rmg": "RMG", "rmp": "RMP",
+            "rmg": "RMG",
         }
         if fmt not in formats:
             raise ValueError(f"unsupported export format: {self.format!r}")

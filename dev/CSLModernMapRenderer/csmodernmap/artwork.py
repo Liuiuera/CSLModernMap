@@ -70,7 +70,7 @@ def artwork_layout(job, kind):
     if job.get('kind', 'normal') != kind or kind not in ('normal', 'transit') or (
             kind == 'transit' and (job['opts'].get('abstract') or job['opts'].get('pure'))):
         raise ValueError('Artwork requires a geographic normal or transit job')
-    if job.get('region') is None or job.get('region_policy'):
+    if job.get('region') is None:
         raise ValueError('Resolve the draft region before building artwork')
     if type(job['size']) is not int or not 1 <= job['size'] <= MAX_EDGE:
         raise ValueError('Invalid artwork base long edge')
@@ -120,10 +120,10 @@ def polyline(object_id: str, points, width: float, stroke: str) -> dict:
             "bbox": [min(xs)-radius, min(ys)-radius, max(xs)+radius, max(ys)+radius]}
 
 
-def bitmap(object_id: str, resource: dict, bbox, *, text_run: dict | None = None) -> dict:
+def bitmap(object_id: str, resource: dict, bbox, *, title: str | None = None) -> dict:
     item = {"id": object_id, "kind": "image", "resource": resource["id"], "bbox": list(bbox)}
-    if text_run is not None:
-        item["textRun"] = text_run
+    if title is not None:
+        item["title"] = title
     return item
 
 
