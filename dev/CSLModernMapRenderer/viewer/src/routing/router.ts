@@ -258,7 +258,9 @@ export class Router {
     }));
     if (this.planner && [...this.planner.unknownModes].some(mode => !excludedModes?.has(mode))) {
       // Use distance preferences for services without timing data.
-      for (const preference of TRANSIT_PREFERENCES) {
+      for (const [index, preference] of TRANSIT_PREFERENCES.entries()) {
+        // A route without a time already used the distance fallback in route().
+        if (results[index].route.durationSeconds === null) continue;
         const route = this.route(origin, destination, false, 'transit', preference, excludedModes, undefined, true);
         if (route.durationSeconds === null) results.push({preference, route});
       }
