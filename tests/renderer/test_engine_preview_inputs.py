@@ -75,7 +75,7 @@ def test_preview_fonts_follow_road_and_district_labels_only(server, tmp_path, mo
 
     for family in ("street", "district", "park"):
         (tmp_path / family).write_bytes(b"test")
-    monkeypatch.setattr(fonts, "_custom_font_candidates", lambda family, bold: [tmp_path / family])
+    monkeypatch.setattr(fonts, "custom_font_path", lambda family, bold: tmp_path / family)
     style = server.backend._preview_style()
     labels = style["labels"]
     labels["road"]["font"] = "street"

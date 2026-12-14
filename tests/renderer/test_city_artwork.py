@@ -100,16 +100,10 @@ def test_district_label_keeps_unicode_title_and_local_image(city_job):
 
 
 def test_district_label_renders_different_regular_and_bold_images(city_job):
-    from csmodernmap.fonts import _candidate_paths
+    from csmodernmap.fonts import _DEFAULT
 
-    for regular, bold in [('msyh.ttc', 'msyhbd.ttc'), ('NotoSansCJK-Regular.ttc', 'NotoSansCJK-Bold.ttc'),
-                          ('Arial.ttf', 'Arial Bold.ttf')]:
-        if _candidate_paths(regular) and _candidate_paths(bold):
-            break
-    else:
-        pytest.fail('Expected a regular and bold font pair for district labels')
-    _, normal = _district_label(city_job, 'District AV', regular)
-    _, heavy = _district_label(city_job, 'District AV', bold, bold=True)
+    _, normal = _district_label(city_job, 'District AV', _DEFAULT)
+    _, heavy = _district_label(city_job, 'District AV', _DEFAULT, bold=True)
     assert normal['resource'] != heavy['resource']
 
 

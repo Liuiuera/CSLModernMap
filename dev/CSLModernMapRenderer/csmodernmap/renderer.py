@@ -12,6 +12,7 @@ import numpy as np
 from PIL import Image, ImageDraw
 
 from ._paths import writable_dir
+from .fonts import font_resolution_scope
 from .i18n import tr
 from .layers.base import RenderContext
 from .performance import perf_span
@@ -311,6 +312,7 @@ class Renderer:
             except OSError as exc:
                 logging.getLogger(__name__).warning("Could not remove render canvas %s: %s", path, exc)
 
+    @font_resolution_scope()
     def render(
         self,
         document: Any,

@@ -1058,8 +1058,4 @@ class TransportLayer(Layer):
         return img.resize((w1, h1), Image.LANCZOS)
 
     def _get_font(self, size_px: float, bold: bool = False, *, minimum_size: int = 6) -> ImageFont.FreeTypeFont:
-        size = max(round(size_px), minimum_size)
-        key = self._font_family, size, bold
-        if key not in self._font_cache:
-            self._font_cache[key] = load_pillow_font(size, self._font_family, bold, minimum_size=minimum_size)
-        return self._font_cache[key]
+        return load_pillow_font(size_px, self._font_family, bold, minimum_size=minimum_size, cache=self._font_cache)

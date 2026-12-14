@@ -241,7 +241,7 @@ def preview_theme(style: Any, options: dict[str, Any] | None = None) -> dict:
 
 
 def _preview_font_inputs(style):
-    from .fonts import _custom_font_candidates
+    from .fonts import custom_font_path
 
     data = getattr(style, "data", style) or {}
     labels = data.get("labels", data.get("label", {}))
@@ -250,9 +250,8 @@ def _preview_font_inputs(style):
         cfg = labels.get(kind, {})
         family = str(cfg.get("font") or "").strip()
         bold = bool(cfg.get("bold", False))
-        candidates = _custom_font_candidates(family, bold) if family else []
-        if candidates:
-            path = candidates[0]
+        path = custom_font_path(family, bold) if family else None
+        if path:
             info = path.stat()
             result[kind] = {"path": str(path), "bold": bold,
                             "mtime": info.st_mtime_ns, "size": info.st_size}

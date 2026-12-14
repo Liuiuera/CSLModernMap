@@ -11,6 +11,7 @@ from uuid import uuid4
 from PIL import Image
 
 from .. import theme_thumbnail
+from ..fonts import font_resolution_scope
 from ..i18n import tr
 
 
@@ -227,6 +228,7 @@ class Samples:
         self._prune(identity, keep=path)
         return path
 
+    @font_resolution_scope()
     def text_sample(self, params):
         from ..layers.label_layer import LabelLayer
         from ..pixel_sizes import resolve

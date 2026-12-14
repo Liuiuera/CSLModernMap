@@ -345,11 +345,7 @@ class LabelLayer(Layer):
 
     def _get_font(self, size: float, font_family: str | None = None,
                   bold: bool = False, minimum_size: int = 6) -> ImageFont.FreeTypeFont:
-        size_px = max(int(round(size)), minimum_size)
-        key = (size_px, font_family, bold)
-        if key not in self._font_cache:
-            self._font_cache[key] = load_pillow_font(size_px, font_family, bold, minimum_size=minimum_size)
-        return self._font_cache[key]
+        return load_pillow_font(size, font_family, bold, minimum_size=minimum_size, cache=self._font_cache)
 
     def _render_text(self, pos, text: str, size: float, fill: str,
                      stroke_w: float, stroke_fill: str, angle: float = 0.0,

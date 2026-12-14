@@ -690,11 +690,7 @@ class POIIconLayer(Layer):
 
     def _get_font(self, size: float, *, minimum_size: int = 6) -> ImageFont.FreeTypeFont:
         family = getattr(self, "_poi_cfg", {}).get("font")
-        size_px = max(int(round(size)), minimum_size)
-        key = (size_px, family)
-        if key not in self._font_cache:
-            self._font_cache[key] = load_pillow_font(size_px, family, minimum_size=minimum_size)
-        return self._font_cache[key]
+        return load_pillow_font(size, family, minimum_size=minimum_size, cache=self._font_cache)
 
     def _draw_icon_name(self, poi: POIItem, icon_size: int,
                         ix: int, iy: int, iw: int, ih: int,

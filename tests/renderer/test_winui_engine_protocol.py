@@ -581,10 +581,11 @@ def test_picker_uses_custom_font_family_for_loading(tmp_path, monkeypatch):
     path = tmp_path / "custom.ttf"
     path.touch()
     monkeypatch.setattr(fonts, "user_fonts_dir", lambda: tmp_path)
-    monkeypatch.setattr(fonts, "_font_family_info", lambda _: ("Local Family", "Local Display", "Regular"))
+    monkeypatch.setattr(fonts, "_custom_font_records", lambda: ({"local family": {False: path}},
+                                                               {"local family": ("Local Family", "Local Display")}))
     picker = fonts.FontPicker()
     assert {"value": "Local Family", "label": "Local Display"} in picker.options
-    assert fonts._candidate_paths(picker.select("local family"))[0] == path
+    assert fonts.resolve_font_face(picker.select("local family")).path == path
 
 
 @pytest.mark.parametrize("filename, family", [("msyh.ttc", "Microsoft YaHei"), ("PingFang.ttc", "PingFang SC")])
@@ -593,8 +594,8 @@ def test_missing_font_resolved_before_editing(tmp_path, monkeypatch, filename, f
 
     # 仅模拟字体目录，不解析文件或按样本文字判断覆盖范围。
     (tmp_path / filename).touch()
-    monkeypatch.setattr(fonts, "_system_font_dirs", lambda: [tmp_path])
-    monkeypatch.setattr(fonts, "_system_font_registry", lambda: {})
+    monkeypatch.setattr(fonts, "_system_families", lambda: {fonts._norm(family): family})
+    monkeypatch.setattr(fonts, "_system_match", lambda name, bold: (tmp_path / filename, 0) if name == family else None)
     monkeypatch.setattr(fonts, "user_fonts_dir", lambda: tmp_path / "custom_fonts")
     backend = _guir_backend(tmp_path)
     server = EngineServer(io.StringIO(), io.StringIO(), backend)

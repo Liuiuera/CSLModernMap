@@ -227,13 +227,13 @@ def test_label_font_resolved_once_per_size_and_render(monkeypatch):
     from csmodernmap.layers.label_layer import LabelLayer
 
     calls = []
-    original = fonts._candidate_paths
+    original = fonts._match
 
     def find(name, bold):
         calls.append((name, bold))
         return original(name, bold)
 
-    monkeypatch.setattr(fonts, '_candidate_paths', find)
+    monkeypatch.setattr(fonts, '_match', find)
     layer = LabelLayer()
     first = layer._get_font(12, 'Test')
     first_calls = list(calls)
@@ -242,6 +242,23 @@ def test_label_font_resolved_once_per_size_and_render(monkeypatch):
     assert calls == first_calls
     LabelLayer()._get_font(12, 'Test')
     assert calls == first_calls * 2
+
+
+def test_font_face_reused_only_within_render(monkeypatch, tmp_path):
+    calls = []
+    chosen = [tmp_path/'one.ttf']
+    def find(name, bold):
+        calls.append((name, bold))
+        return fonts.FontFace(chosen[0], 0)
+    monkeypatch.setattr(fonts, '_match', find)
+    with fonts.font_resolution_scope():
+        for _ in range(3):
+            assert fonts.resolve_font_face('Test').path == chosen[0]
+    assert len(calls) == 1
+    chosen[:] = [tmp_path/'new.ttf']
+    with fonts.font_resolution_scope():
+        assert fonts.resolve_font_face('Test').path == chosen[0]
+    assert len(calls) == 2
 
 
 def test_bundled_poi_mapping_is_read_once(monkeypatch):

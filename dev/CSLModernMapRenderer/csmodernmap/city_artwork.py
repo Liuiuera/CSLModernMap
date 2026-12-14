@@ -1,6 +1,8 @@
 """由城市作业生成共享作品；观察状态不参与样式或布局。"""
 from __future__ import annotations
 
+from .fonts import font_resolution_scope
+
 import base64
 import io
 import hashlib
@@ -93,6 +95,7 @@ class CityRenderPlan:
             asset.close()
 
 
+@font_resolution_scope()
 def build_city_artwork(job, document, *, document_epoch, revision,
                        session=None, layout=None, progress=None, sizing=None, diagnostics=None, draft=False):
     """进度为阶段内百分比；支持阶段的回调沿用 supports_stage_progress 约定。"""
