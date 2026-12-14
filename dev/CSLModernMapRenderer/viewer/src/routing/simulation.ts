@@ -128,7 +128,6 @@ export class NavigationSimulation {
     this.marker = new maplibregl.Marker({element, rotationAlignment: 'map', pitchAlignment: 'viewport'});
     this.view.onchange = () => {
       this.preview3d.setEnabled(this.view.value === 'buildings', false);
-      this.refreshBuildings();
       if (!this.following) this.map.easeTo({pitch: this.targetPitch(), duration: 250});
       this.wake();
     };
@@ -219,12 +218,13 @@ export class NavigationSimulation {
     this.settings.hidden = this.instruction.hidden = this.footer.hidden = false;
     this.meters = 0; this.heading = this.track.heading(0);
     this.bearing = this.orientation.value === 'north' ? 0 : this.heading; this.pitch = this.targetPitch();
-    this.marker.setLngLat(geo(this.track.at(0))).addTo(this.map);
+    const center = geo(this.track.at(0));
+    this.marker.setLngLat(center).addTo(this.map);
     this.following = true; this.playing = true; this.previousTime = performance.now();
-    this.refreshBuildings(); this.updateUI();
+    this.updateUI();
     this.entering = true;
     this.map.once('moveend', this.entered);
-    this.map.easeTo({center: geo(this.track.at(0)), zoom: this.targetZoom(),
+    this.map.easeTo({center, zoom: this.targetZoom(),
       bearing: this.bearing, pitch: this.pitch, padding: this.followPadding(),
       duration: 1500, easing: t => t*t*(3-2*t)});
     this.wake(); this.play.focus();
@@ -301,17 +301,20 @@ export class NavigationSimulation {
     const smooth = this.smooth.checked, center = geo(this.track.at(this.meters));
     const targetHeading = this.track.heading(this.meters, smooth ? 18 : 2);
     this.heading = smooth ? turnToward(this.heading, targetHeading, dt, .12, 180) : targetHeading;
-    const headingPending = Math.abs(angularDelta(this.heading, targetHeading)) > .01;
+    const headingPending = smooth && Math.abs(angularDelta(this.heading, targetHeading)) > .01;
     if (!headingPending) this.heading = targetHeading;
     const markerCenter = this.marker.getLngLat();
     if (markerCenter.lng !== center[0] || markerCenter.lat !== center[1]) this.marker.setLngLat(center);
     if (this.marker.getRotation() !== this.heading) this.marker.setRotation(this.heading);
     if (!this.following || this.entering) return headingPending;
-    const target = this.orientation.value === 'north' ? 0 : this.track.heading(this.meters+(smooth ? 8 : 0), smooth ? 24 : 2);
+    const target = this.orientation.value === 'north' ? 0
+      : smooth ? this.track.heading(this.meters+8, 24) : targetHeading;
     this.bearing = smooth ? turnToward(this.bearing, target, dt) : target;
-    this.pitch += (this.targetPitch()-this.pitch)*(1-Math.exp(-dt/.22));
-    if (Math.abs(angularDelta(this.bearing, target)) <= .01) this.bearing = target;
-    if (Math.abs(this.targetPitch()-this.pitch) <= .01) this.pitch = this.targetPitch();
+    const bearingPending = smooth && Math.abs(angularDelta(this.bearing, target)) > .01;
+    if (!bearingPending) this.bearing = target;
+    const targetPitch = this.targetPitch();
+    this.pitch += (targetPitch-this.pitch)*(1-Math.exp(-dt/.22));
+    if (Math.abs(targetPitch-this.pitch) <= .01) this.pitch = targetPitch;
     const padding = this.followPadding();
     const currentZoom = this.map.getZoom(), targetZoom = this.targetZoom();
     const deltaZoom = (targetZoom-currentZoom)*(1-Math.exp(-dt/3));
@@ -324,8 +327,7 @@ export class NavigationSimulation {
         || Math.abs(this.map.getPitch()-this.pitch) > 1e-8 || Math.abs(currentZoom-zoom) > 1e-10
         || Math.abs((oldPadding.top ?? 0)-padding.top) > .1 || oldPadding.left !== padding.left)
       this.map.jumpTo({center, bearing: this.bearing, pitch: this.pitch, zoom, padding});
-    return headingPending || Math.abs(angularDelta(this.bearing, target)) > .01
-      || this.pitch !== this.targetPitch() || zoom !== targetZoom;
+    return headingPending || bearingPending || this.pitch !== targetPitch || zoom !== targetZoom;
   }
   private updateUI(): void {
     const key = this.playing ? 'pause' : this.track && this.meters >= this.track.total ? 'replay' : this.meters > 0 ? 'resume' : 'play';
@@ -336,7 +338,7 @@ export class NavigationSimulation {
     this.followButton.hidden = this.following;
     if (!this.track || !this.route) return;
     const next = nextManeuver(this.route, this.meters);
-    this.turnDistance = Math.min(next.remainingM, this.track.straightAhead(this.meters));
+    this.turnDistance = this.track.straightAhead(this.meters, next.remainingM);
     const remaining = Math.max(0, this.track.total-this.meters), seconds = Math.ceil(remaining/(this.speedKmh/3.6));
     updateText(this.remainingDistance, guidanceDistance(remaining));
     updateText(this.remainingTime, seconds < 60 ? text('seconds', {seconds})
