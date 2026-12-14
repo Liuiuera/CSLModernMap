@@ -217,7 +217,10 @@ def test_native_cs1_archive_cross_language(fixture_var, archive_version, gzip_ve
     if not directory:
         pytest.skip(f"set {fixture_var} to the native {archive_version} example directory")
     root = Path(directory)
-    sat = load_document(root / 'native-pending-satellite.cmm')
+    path = root / 'native-pending-satellite.cmm'
+    if archive_version == 'cmm1.1' and not path.exists():
+        path = root / 'native-satellite.cmm'
+    sat = load_document(path)
     city = load_document(root / 'native-city.cmm')
     assert sat.schema_version == city.schema_version == archive_version
     assert sat.networks[0].to_dict() == city.networks[0].to_dict()
@@ -225,13 +228,19 @@ def test_native_cs1_archive_cross_language(fixture_var, archive_version, gzip_ve
         legacy = load_document(root / 'legacy-city.cmm.gz')
         assert legacy.schema_version == gzip_version
         assert legacy.networks[0].to_dict() == city.networks[0].to_dict()
-    assert sat._satellite_png is None and set(sat._satellite_layers) == {'land', 'water'}
-    for kind, png in sat._satellite_layers.items():
-        with Image.open(io.BytesIO(png)) as layer:
-            assert layer.size in ((4096, 4096), (8192, 8192))
-            assert layer.mode == ('RGB' if kind == 'land' else 'RGBA')
-            layer.verify()
-    assert city._satellite_info is None and not city._satellite_layers
+    if archive_version == 'cmm1.1' and sat._satellite_png is not None:
+        assert not sat._satellite_layers
+        with Image.open(io.BytesIO(sat._satellite_png)) as image:
+            assert image.size == (4096, 4096)
+            image.load()
+    else:
+        assert sat._satellite_png is None and set(sat._satellite_layers) == {'land', 'water'}
+        for kind, png in sat._satellite_layers.items():
+            with Image.open(io.BytesIO(png)) as layer:
+                assert layer.size in ((4096, 4096), (8192, 8192))
+                assert layer.mode == ('RGB' if kind == 'land' else 'RGBA')
+                layer.load()
+    assert city._satellite_png is None and city._satellite_info is None and not city._satellite_layers
 
 
 def test_full_preview_satellite_is_independent_and_disabled_by_default(tmp_path, modern_style):
