@@ -46,6 +46,18 @@ def image_key(style):
     return (*key, quality)
 
 
+def expected_size(document, style):
+    """归档影像为正方形。质量档只限制最长边，滤镜不改变尺寸。"""
+    edge = document._satellite_info.get("output_size")
+    if edge is None:
+        with Image.open(io.BytesIO(document._satellite_png)) as source:
+            edge = max(source.size)
+    limit = QUALITY_LIMITS[image_key(style)[2]]
+    if limit is not None:
+        edge = min(edge, limit)
+    return edge, edge
+
+
 def _shift(channel, dx, dy):
     # 补边后采样，避免色彩通道偏移在地图边缘产生黑线。
     pad = math.ceil(max(abs(dx), abs(dy))) + 2
@@ -168,11 +180,16 @@ def satellite_image(document, style=None, progress=None):
     document._satellite_filtered = None
     with Image.open(io.BytesIO(png)) as source:
         limit = QUALITY_LIMITS[key[2]]
-        if limit is not None:
+        if limit is not None and max(source.size) > limit:
             source.thumbnail((limit, limit), Image.Resampling.LANCZOS)
-        with apply_filter(source, key[:2], document._satellite_info["world_bounds_xz"], progress) as image:
-            stream = io.BytesIO()
-            image.save(stream, format="PNG")
+        elif key[0] == "original":
+            return png
+        stream = io.BytesIO()
+        if key[0] == "original":
+            source.save(stream, format="PNG")
+        else:
+            with apply_filter(source, key[:2], document._satellite_info["world_bounds_xz"], progress) as image:
+                image.save(stream, format="PNG")
     result = stream.getvalue()
     document._satellite_filtered = (key, result)
     return result

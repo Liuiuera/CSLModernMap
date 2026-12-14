@@ -74,6 +74,7 @@ let layerGroups: [(String, [(String, String)])] = [
     lazy var rmp = RmpController(owner: self)
     lazy var cityGrowth = CityGrowthController(owner: self)
     var snapshot: JSON = [:]
+    var mapStatistics: JSON?
     var metadata: JSON = [:]
     var epoch = 0
     var sceneID = ""
@@ -86,7 +87,7 @@ let layerGroups: [(String, [(String, String)])] = [
     var pendingCityEditors: [EditorWindow]?
     var busy: Bool { engineBusy || pendingCityEditors != nil }
     var fieldWriting = false
-    var fieldQueue: [FieldUpdate] = []
+    var fieldQueue: ArraySlice<FieldUpdate> = []
     var fieldWriteTask: Task<Void, Error>?
     var previewLayerWrites: [String: PreviewSceneIdentity] = [:]
     var toolTasks: [String: (epoch: Int, target: String)] = [:]
@@ -112,6 +113,7 @@ let layerGroups: [(String, [(String, String)])] = [
     var completePreviewScene: PreviewSceneIdentity?
     var themeEditor: ThemeEditor?
     var openingThemeEditor = false
+    var openingPoiEditor = false
     var showingSatelliteGuidance = false
     var presentedThemeUpdate = ""
     var poiEditor: PoiEditor?
@@ -192,7 +194,19 @@ let layerGroups: [(String, [(String, String)])] = [
     var page = 0
     var themes: [MapTheme] = []
     var gallery: NSPopover?
-    var panels: [NSWindow] = []
+    private(set) var panels: [NSWindow] = []
+    func registerPanel(_ panel: EditorWindow, retaining selector: AnyObject? = nil,
+                       onClose: ((InterfaceController) -> Void)? = nil) {
+        panels.append(panel)
+        if let selector { panel.retained.append(selector) }
+        panel.onClose = { [weak self, weak panel] in
+            guard let panel else { return }
+            panel.retained.removeAll()
+            guard let self else { return }
+            self.panels.removeAll { $0 === panel }
+            onClose?(self)
+        }
+    }
     var openingRegionSelector = false
 
     func button(_ title: String, _ icon: String? = nil, _ action: Selector? = nil) -> NSButton {
@@ -223,11 +237,6 @@ let layerGroups: [(String, [(String, String)])] = [
         let b = button(title)
         b.bezelStyle = .regularSquare; b.isBordered = false; b.alignment = .left
         return b
-    }
-    func popup(_ values: [String]) -> NSPopUpButton {
-        let v = NSPopUpButton(frame: .zero, pullsDown: false)
-        v.addItems(withTitles: values); v.font = .systemFont(ofSize: 12)
-        return v
     }
     func menuButton(_ title: String, entries: [(String, Selector?)]) -> NSPopUpButton {
         let b = NSPopUpButton(frame: .zero, pullsDown: true)
@@ -461,13 +470,25 @@ let layerGroups: [(String, [(String, String)])] = [
         scroll.documentView = table; pin(scroll, in: leftContent, inset: 8)
         leftContent.layoutSubtreeIfNeeded()
         table.sizeLastColumnToFit()
-        reloadLayerList()
-    }
-    func reloadLayerList() {
         restoringOutline = true
         table.reloadData()
         for node in layerNodes where !sectionState.collapsed.contains("layers." + node.id) { table.expandItem(node) }
         restoringOutline = false
+    }
+    // Compare against the actual controls so a failed optimistic toggle is also restored.
+    func syncLayerCheckboxes() {
+        guard table.window != nil else { return }
+        for index in 0..<table.numberOfRows {
+            guard let node = table.item(atRow: index) as? LayerNode, node.children.isEmpty,
+                  let cell = table.view(atColumn: 0, row: index, makeIfNecessary: false),
+                  let checkbox = cell.subviews.first(where: { $0.identifier?.rawValue == "layer:" + node.title }) as? NSButton else { continue }
+            let state: NSControl.StateValue = defaultVisibility(node.title) ? .on : .off
+            if checkbox.state != state { checkbox.state = state }
+            if node.id == "satellite" {
+                let available = snapshot["satelliteAvailable"] as? Bool == true
+                if checkbox.isEnabled != available { checkbox.isEnabled = available }
+            }
+        }
     }
     func outlineView(_ outlineView: NSOutlineView, numberOfChildrenOfItem item: Any?) -> Int { (item as? LayerNode)?.children.count ?? layerNodes.count }
     func outlineView(_ outlineView: NSOutlineView, child index: Int, ofItem item: Any?) -> Any { ((item as? LayerNode)?.children ?? layerNodes)[index] }

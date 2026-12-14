@@ -93,7 +93,7 @@ def test_city_draft_discards_3d_camera_and_restores_availability(navigation_page
     job = build_artwork_job('normal', (-100, -100, 100, 100), long_edge=512)
     draft = ArtworkSnapshot.create(job, document_epoch=1, revision=2, style_id='proof', objects=[])
     dispatch('loadArtwork', artwork=draft.to_dict())
-    assert page.evaluate('window.cslPreview.artworkState().active')
+    expect(page.locator('.artwork-view')).to_be_visible()
     drag(page, 30, -100)
     assert camera(page)['pitch'] == camera(page)['bearing'] == 0
     dispatch('leaveArtwork', documentEpoch=1, artworkRevision=2)
@@ -171,7 +171,9 @@ def test_3d_camera_buildings_selection_and_refresh(navigation_page,navigation_bu
     toggle.click(); settle_camera(page, 0); assert camera(page)['pitch']==0 and camera(page)['bearing']==-90
     assert not page.evaluate('!!__testMap.getLayer("buildings-3d")')
     toggle.focus();page.keyboard.press('Space');expect(toggle).to_have_attribute('aria-pressed','true')
-    page.evaluate('window.cslPreview.dispatch({type:"fitBounds"})');expect(toggle).to_have_attribute('aria-pressed','false')
+    page.get_by_role('button', name='显示全图', exact=True).click()
+    expect(toggle).to_have_attribute('aria-pressed', 'false')
+    settle_camera(page, 0)
     toggle.click()
     navigation_bundle.manifest.update(sceneId='next-city',revision=3)
     navigation_bundle.scene_id='next-city';navigation_bundle.revision=3
@@ -237,9 +239,10 @@ def test_navigation_and_offline_share_3d(navigation_page,navigation_bundle,navig
     expect(toggle).to_have_attribute('aria-pressed','true')
     drag(page,40,20)
     expect(page.get_by_role('button',name='恢复跟随',exact=True)).to_be_visible()
-    progress=float(page.locator('.navigation-simulation-progress').input_value())
-    page.wait_for_timeout(400)
-    assert float(page.locator('.navigation-simulation-progress').input_value())>progress
+    progress = float(page.locator('.navigation-simulation-progress').input_value())
+    page.wait_for_function(
+        "previous => document.querySelector('.navigation-simulation-progress').valueAsNumber > previous",
+        arg=progress, timeout=5000)
     page.get_by_role('button',name='恢复跟随',exact=True).click()
     expect(page.get_by_role('button',name='恢复跟随',exact=True)).to_be_hidden()
     toggle.click();settle_camera(page,0);assert camera(page)['pitch']==0
@@ -276,7 +279,7 @@ def test_cropped_offline_3d_zoom(navigation_page, navigation_bundle, tmp_path):
     toggle.click()
     settle_camera(page, 52)
     for zoom in (19, 20, 21):
-        page.evaluate('({center,zoom})=>void __testMap.jumpTo({center,zoom,pitch:52})',
+        page.evaluate('({center,zoom})=>{__testMap.jumpTo({center,zoom,pitch:52})}',
                       {'center': world_to_geo(65, 0), 'zoom': zoom})
         page.wait_for_function('()=>__testMap.loaded() && !__testMap.isMoving()')
         assert camera(page)['pitch'] == pytest.approx(52)
@@ -296,10 +299,11 @@ def test_camera_buttons_animate_without_snapping_and_allow_interrupts(navigation
     expose_map(page)
     load(page, navigation_server, 1)
     page.evaluate("window.cslPreview.dispatch({type:'setOutputRotation',rotation:90})")
-    page.evaluate("window.cslPreview.dispatch({type:'fitBounds'})")
+    fit = page.get_by_role('button', name='显示全图', exact=True)
+    fit.click()
+    page.wait_for_function('() => !__testMap.isMoving()')
     target = page.evaluate('({ ...__testMap.getCenter(), zoom:__testMap.getZoom() })')
     toggle = page.get_by_role('button', name='3D 预览', exact=True)
-    fit = page.get_by_role('button', name='显示全图', exact=True)
     # Pause after loading so a slow frame cannot skip the animation sample.
     page.clock.pause_at(page.evaluate('Date.now() / 1000') + 10)
 

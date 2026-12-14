@@ -1,8 +1,8 @@
 import {addProtocol, removeProtocol, type CanvasSourceSpecification, type ErrorEvent, type Map as MapLibreMap} from 'maplibre-gl';
 import {BridgeLayer} from './preview-bridges';
 import type {Preview3DStage} from './preview-3d';
-import {LOCAL_METERS_PER_DEGREE as UNIT} from './preview-road';
-import type {ResourceProvider} from './main';
+import {LOCAL_METERS_PER_DEGREE as UNIT} from './road-paint';
+import type {ResourceProvider} from './scene-resources';
 
 export type Preview3DData = {
   terrain: {cols: number; rows: number; origin: [number, number]; cell: number; heights: string};

@@ -326,7 +326,7 @@ def render_interchange_request(
     *,
     progress: Optional[Callable[[float, str], None]] = None,
 ):
-    """在保持命令行渲染接口不变的同时适配界面工作进程。"""
+    """按界面传入的请求渲染立交拼图。"""
     if not isinstance(request, InterchangeRequest):
         # 界面负责公开请求协议，此处接受字典形式以避免领域适配层依赖 Qt。
         if request is not None and not isinstance(request, Mapping):

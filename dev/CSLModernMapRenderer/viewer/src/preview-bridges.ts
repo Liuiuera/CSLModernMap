@@ -2,7 +2,7 @@ import {MercatorCoordinate, type CustomLayerInterface, type CustomRenderMethodIn
 import {bridgePiers, bridgeSections, bridgeShadowSection, pierDistances} from './bridge-geometry';
 import {BridgeShadowLayer} from './bridge-shadow';
 import type {Preview3DData} from './preview-terrain';
-import {LOCAL_METERS_PER_DEGREE, type RoadTheme} from './preview-road';
+import {LOCAL_METERS_PER_DEGREE, type RoadTheme} from './road-paint';
 import {program, rgb} from './surface-distance-layer';
 
 type Span = {id: number; first: number; end: number; begin: number; limit: number;

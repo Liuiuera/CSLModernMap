@@ -66,7 +66,7 @@ SECTION_DEFAULTS = {
 }
 
 RETIRED_THEME_KEYS = {
-    "transports": {"octilinear_snap"},
+    "transports": {"octilinear_snap", "abstract", "pure", "octilinear", "schematic", "legend"},
     "transit_view": {"corridor_parallel_gap", "corridor_taper"},
     "railway": {"width", "dash_width", "pattern"},
 }
@@ -112,6 +112,15 @@ def cleanup_theme(data: dict) -> dict:
                 current.pop(key, None)
     transports = out.get("transports")
     if isinstance(transports, dict):
+        label = transports.get("label", {})
+        for key in ("title_size", "title_key", "title", "position", "gap", "column_gap",
+                    "swatch_width", "swatch_height", "border_radius", "radius", "margin",
+                    "shadow_blur", "shadow_offset"):
+            label.pop(key, None)
+        if "line" in transports:
+            transports["line"].pop("light_outline", None)
+            if not transports["line"]:
+                del transports["line"]
         view = transports.get("transit_view")
         if isinstance(view, dict):
             for key in RETIRED_THEME_KEYS["transit_view"]:

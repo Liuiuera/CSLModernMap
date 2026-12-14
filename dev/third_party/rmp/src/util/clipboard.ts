@@ -12,7 +12,7 @@ import {
     NodeType,
 } from '../constants/constants';
 import { ExternalLineStyleAttributes, LineStyleType } from '../constants/lines';
-import { MiscNodeAttributes, MiscNodeType } from '../constants/nodes';
+import { isUnsupportedNodeType, MiscNodeAttributes, MiscNodeType } from '../constants/nodes';
 import { ExternalStationAttributes, STATION_TYPE_VALUES, StationType } from '../constants/stations';
 import { makeParallelIndex, ParallelLinePathAttributes, supportsParallelLinePath } from './parallel';
 import { CURRENT_VERSION } from './save';
@@ -290,13 +290,13 @@ export const parseClipboardData = (
 
         const { type } = parsed;
 
-        if (import.meta.env.MODE === 'embedded') {
-            const nodes = type === 'elements' ? Object.values(parsed.nodesWithAttrs ?? {}) as NodeAttributes[] : [];
-            if (nodes.some((node: any) => ['image', 'master'].includes(node.attributes?.type ?? node.type))) return null;
-            if (['image', 'master'].includes(type)) return null;
-        }
+        if (isUnsupportedNodeType(type)) return null;
         if (type === 'elements') {
-            Object.values(parsed.nodesWithAttrs ?? {}).forEach(node => validateNameMetadata(node as NodeAttributes));
+            const nodes = Object.values(parsed.nodesWithAttrs ?? {}) as (NodeAttributes & { attributes?: { type?: unknown } })[];
+            for (const node of nodes) {
+                if (isUnsupportedNodeType(node.type) || isUnsupportedNodeType(node.attributes?.type)) return null;
+                validateNameMetadata(node);
+            }
             return { type: 'elements', data: parsed as ClipboardData };
         }
 

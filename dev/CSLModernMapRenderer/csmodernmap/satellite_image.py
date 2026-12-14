@@ -63,8 +63,10 @@ def compile_satellite(document, root, style=None, progress=None):
     with Image.open(io.BytesIO(satellite_image(document, style, progress))) as source:
         with source.transpose(Image.Transpose.ROTATE_90) as image:
             image.save(root / "satellite.png")
-    return [world_to_geo(xmax, zmax), world_to_geo(xmax, zmin),
-            world_to_geo(xmin, zmin), world_to_geo(xmin, zmax)]
+            size = list(image.size)
+    corners = [world_to_geo(xmax, zmax), world_to_geo(xmax, zmin),
+               world_to_geo(xmin, zmin), world_to_geo(xmin, zmax)]
+    return corners, size
 
 
 def render_satellite(ctx, document):

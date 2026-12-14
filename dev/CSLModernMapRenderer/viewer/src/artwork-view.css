@@ -3,7 +3,6 @@
 .artwork-view > svg { position: absolute; inset: 0; touch-action: none; cursor: grab; }
 .artwork-view > svg:active { cursor: grabbing; }
 .artwork-view[data-tool="select"] > svg { cursor: default; }
-.artwork-view[data-tool="pick-style"] > svg { cursor: crosshair; }
 .artwork-active.selecting .artwork-view { pointer-events: none; }
 .artwork-view::before { content: ''; position: absolute; pointer-events: none;
   left: var(--artwork-left); top: var(--artwork-top); width: var(--artwork-width); height: var(--artwork-height);

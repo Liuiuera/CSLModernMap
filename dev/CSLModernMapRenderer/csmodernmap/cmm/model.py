@@ -10,6 +10,7 @@ import json
 import zlib
 from dataclasses import InitVar, dataclass, field, fields, is_dataclass
 from enum import Enum
+from functools import cached_property
 from math import isfinite
 from pathlib import Path
 from typing import Any, Mapping, Sequence
@@ -510,7 +511,7 @@ class MapIssue(_Serializable):
             value.get("severity", "warn"),
             value.get("code", "UNKNOWN"),
             value.get("message", ""),
-            value.get("refs", []),
+            [ObjectRef.from_dict(ref) for ref in value.get("refs", [])],
         )
 
 
@@ -813,10 +814,10 @@ class Route(_Serializable):
         return cls(
             id=value.get("id", 0),
             line_id=value.get("line_id", 0),
-            direction=value.get("direction", Direction.OUTBOUND),
+            direction=_enum_value(Direction, value.get("direction"), Direction.OUTBOUND),
             stop_ids=value.get("stop_ids", []),
             is_closed=value.get("is_closed", False),
-            geometry_kind=value.get("geometry_kind", GeomKind.STOP_DIRECT),
+            geometry_kind=_enum_value(GeomKind, value.get("geometry_kind"), GeomKind.STOP_DIRECT),
             path_segment_ids=value.get("path_segment_ids", []),
             source_raw=value.get("source_raw", ""),
             group_id=value.get("group_id"),
@@ -885,7 +886,7 @@ class Station(_Serializable):
             name=DisplayName.from_dict(value.get("name")),
             serving_line_ids=value.get("serving_line_ids", []),
             building_id=value.get("building_id"),
-            facilities=value.get("facilities", []),
+            facilities=[StationFacilityLink.from_dict(item) for item in value.get("facilities", [])],
             derived_from=value.get("derived_from", []),
             merge_params=dict(value.get("merge_params", {})),
             member_stop_keys=value.get("member_stop_keys", []),
@@ -1079,7 +1080,7 @@ class POI(_Serializable):
             kind=value.get("kind"),
             name=DisplayName.from_dict(value.get("name")),
             anchor=Vec3.from_dict(value.get("anchor", [0, 0, 0])),
-            primary_ref=ObjectRef.from_dict(value["primary_ref"]) if "primary_ref" in value else None,
+            primary_ref=ObjectRef.from_dict(value.get("primary_ref", value.get("source", {}))),
             source=ObjectRef.from_dict(value["source"]) if value.get("source") else None,
             priority=value.get("priority", 0),
             draw_name=value.get("draw_name", True),
@@ -1485,7 +1486,7 @@ class RenderJob(_Serializable):
 
     def validate(self) -> tuple[str, ...]:
         errors: list[str] = []
-        if self.kind not in {"normal", "transit", "metro", "svg", "web_tile"}:
+        if self.kind not in {"normal", "transit"}:
             errors.append(f"unknown render job kind: {self.kind}")
         if self.detail_mode not in {"auto", "overview", "standard", "detailed"}:
             errors.append(f"unknown detail mode: {self.detail_mode}")
@@ -1663,11 +1664,8 @@ class DocumentIndex:
 
     def __init__(self, document: "MapDocument | None" = None) -> None:
         self._maps: dict[str, dict[int, Any]] = {}
-        self._routes_by_stop: dict[int, tuple[Route, ...]] = {}
         self._routes_by_line: dict[int, tuple[Route, ...]] = {}
-        self._networks_by_node: dict[int, tuple[NetworkSegment, ...]] = {}
-        self._pois_by_ref: dict[tuple[str, int], tuple[POI, ...]] = {}
-        self._stations_by_stop: dict[int, Station] = {}
+        self._networks = self._routes = self._pois = self._stations = ()
         if document is not None:
             self.rebuild(document)
 
@@ -1682,28 +1680,45 @@ class DocumentIndex:
             "station": {item.id: item for item in document.derived.stations},
             "poi": {item.id: item for item in document.derived.pois},
         }
-        networks_by_node: dict[int, list[NetworkSegment]] = {}
-        for segment in document.networks:
-            networks_by_node.setdefault(segment.start_id, []).append(segment)
-            networks_by_node.setdefault(segment.end_id, []).append(segment)
-        self._networks_by_node = {key: tuple(value) for key, value in networks_by_node.items()}
-        routes_by_stop: dict[int, list[Route]] = {}
         routes_by_line: dict[int, list[Route]] = {}
         for route in document.routes:
             routes_by_line.setdefault(route.line_id, []).append(route)
-            for stop_id in route.stop_ids:
-                routes_by_stop.setdefault(stop_id, []).append(route)
-        self._routes_by_stop = {key: tuple(value) for key, value in routes_by_stop.items()}
         self._routes_by_line = {key: tuple(value) for key, value in routes_by_line.items()}
-        pois_by_ref: dict[tuple[str, int], list[POI]] = {}
-        for poi in document.derived.pois:
-            pois_by_ref.setdefault((poi.primary_ref.kind, poi.primary_ref.id), []).append(poi)
-        self._pois_by_ref = {key: tuple(value) for key, value in pois_by_ref.items()}
-        self._stations_by_stop = {
-            stop_id: station
-            for station in document.derived.stations
-            for stop_id in station.member_stop_ids
-        }
+
+        # 保留源集合的引用，反向查询首次使用时才分组。
+        self._networks = document.networks
+        self._routes = document.routes
+        self._pois = document.derived.pois
+        self._stations = document.derived.stations
+        for name in ("_networks_by_node", "_routes_by_stop", "_pois_by_ref", "_stations_by_stop"):
+            self.__dict__.pop(name, None)
+
+    @cached_property
+    def _networks_by_node(self):
+        groups = {}
+        for segment in self._networks:
+            groups.setdefault(segment.start_id, []).append(segment)
+            groups.setdefault(segment.end_id, []).append(segment)
+        return {key: tuple(value) for key, value in groups.items()}
+
+    @cached_property
+    def _routes_by_stop(self):
+        groups = {}
+        for route in self._routes:
+            for stop_id in route.stop_ids:
+                groups.setdefault(stop_id, []).append(route)
+        return {key: tuple(value) for key, value in groups.items()}
+
+    @cached_property
+    def _pois_by_ref(self):
+        groups = {}
+        for poi in self._pois:
+            groups.setdefault((poi.primary_ref.kind, poi.primary_ref.id), []).append(poi)
+        return {key: tuple(value) for key, value in groups.items()}
+
+    @cached_property
+    def _stations_by_stop(self):
+        return {stop_id: station for station in self._stations for stop_id in station.member_stop_ids}
 
     def get(self, kind: str, object_id: int | str) -> Any | None:
         mapping = self._maps.get(kind, {})

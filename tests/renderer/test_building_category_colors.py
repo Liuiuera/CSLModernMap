@@ -14,7 +14,8 @@ from csmodernmap.layers.building_layer import BuildingLayer
 from csmodernmap import i18n
 from csmodernmap.preview_scene import PreviewSceneCompiler, preview_theme, preview_source_signatures
 from csmodernmap.style import Style
-from csmodernmap.theme_contract import normalize_theme, validate_theme_values
+from csmodernmap.engine.themes import validate_theme_draft
+from csmodernmap.theme_contract import validate_theme_values
 from csmodernmap.theme_metadata import describe_theme
 from test_object_inspector import server, selection, read, fields, history
 
@@ -73,7 +74,11 @@ def render(doc, data):
     image=Image.new('RGB',(480,100),'white')
     ctx=RenderContext(image,ImageDraw.Draw(image),lambda x,z:(x,z),Style(data),
         world_x0=0,world_z0=0,world_x1=480,world_z1=100,detail_mode='detailed',final_zoom=1)
-    BuildingLayer().render(ctx,doc)
+    layer = BuildingLayer()
+    session = DocumentSession(doc)
+    session._prepare_detail_policy = ctx.detail_policy
+    layer.prepare(session, None)
+    layer.render(ctx, doc)
     return image
 
 
@@ -116,9 +121,9 @@ def test_theme_category_defaults_metadata_and_round_trip(modern_style):
     raw=modern_style.data
     raw['buildings']['default']='#123456'
     before=deepcopy(raw)
-    normalized=normalize_theme(raw)
+    normalized=validate_theme_draft(raw)
     assert raw==before
-    assert normalize_theme(normalized)==normalized
+    assert validate_theme_draft(normalized)==normalized
     assert category_palette(normalized['buildings'])=={}
     value=normalized['buildings']['category_colors']['police']
     value.update(enabled=True,color='#112233')

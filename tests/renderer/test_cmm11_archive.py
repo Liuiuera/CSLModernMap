@@ -197,7 +197,8 @@ def test_raster_and_preview_orientation_agree(tmp_path):
     assert np.array_equal(np.array(canvas)[:,:,:3], expected)
     rotated = SimpleNamespace(image=Image.new('RGBA',(4,4)),transform=lambda x,z:(4-z,4-x))
     render_satellite(rotated,doc)
-    corners = compile_satellite(doc, tmp_path)
+    corners, size = compile_satellite(doc, tmp_path)
+    assert size == [4, 4]
     with Image.open(tmp_path/'satellite.png') as preview:
         assert np.array_equal(np.array(preview),np.rot90(expected))
         assert np.array_equal(np.array(rotated.image)[:,:,:3],np.array(preview))
@@ -393,3 +394,73 @@ def test_gpu_limit_failure_preserves_layer_state(tmp_path):
     finally:
         backend.close()
         server._preview_files.cleanup()
+
+
+def test_archive_parses_city_once_and_saves_without_readback(tmp_path, monkeypatch):
+    from csmodernmap.cmm import archive
+
+    entries = members()
+    source = package(tmp_path / 'source.cmm', entries)
+    parse = json.loads
+    parsed = []
+
+    def record_parse(text, *args, **kwargs):
+        if text == entries['city.json']:
+            parsed.append(text)
+        return parse(text, *args, **kwargs)
+
+    monkeypatch.setattr(json, 'loads', record_parse)
+    doc = MapDocument.from_json(source)
+    assert parsed == [entries['city.json']]
+    monkeypatch.setattr(archive, 'read_archive', lambda *_: pytest.fail('readback during save'))
+    saved = tmp_path / 'saved.cmm'
+    dump_json(doc, saved)
+    with zipfile.ZipFile(saved) as result:
+        assert result.read('satellite.png') == entries['satellite.png']
+
+
+def test_document_reverse_indices_are_lazy_and_invalidated_together():
+    doc = MapDocument.from_dict({
+        'networks': [{'id': 4, 'start_id': 7, 'end_id': 8}],
+        'routes': [{'id': 12, 'line_id': 5, 'stop_ids': [2, 8]}],
+        'derived': {
+            'stations': [{'id': 's', 'member_stop_ids': [2]}],
+            'pois': [{'id': 'p', 'primary_ref': {'kind': 'building', 'id': 3}}],
+        },
+    })
+    index = doc.index
+    assert index.routes_of_line(5) == tuple(doc.routes)
+    reverse = {'_routes_by_stop', '_networks_by_node', '_stations_by_stop', '_pois_by_ref'}
+    assert reverse.isdisjoint(vars(index))
+    assert index.networks_of_node(7) == tuple(doc.networks)
+    assert index.routes_of_stop(8) == tuple(doc.routes)
+    assert index.station_of_stop(2) is doc.derived.stations[0]
+    assert index.pois_of_building(3) == tuple(doc.derived.pois)
+    index.rebuild(MapDocument.from_dict({}))
+    assert reverse.isdisjoint(vars(index))
+    assert index.networks_of_node(7) == index.routes_of_stop(8) == index.pois_of_building(3) == ()
+    assert index.station_of_stop(2) is None
+
+
+@pytest.mark.parametrize('bad', [[1], '123', [0, 1, float('inf')], {'x': 'NaN'}])
+def test_invalid_coordinates_skip_only_the_damaged_network(bad):
+    data = MapDocument.from_dict({}).to_dict()
+    data['networks'] = [
+        {'id': 3, 'geometry': [[1, 2, 3], bad]},
+        {'id': 4, 'geometry': [[1, 2, 3], [4, 5, 6]]},
+    ]
+    doc = MapDocument.from_json(json.dumps(data), recover_records=True)
+    assert [network.id for network in doc.networks] == [4]
+    assert any(issue.code == 'READ_RECORD_SKIPPED' for issue in doc.issues)
+
+
+def test_grid_coordinate_y_fallback_is_rounded_and_checked_on_import():
+    data = MapDocument.from_dict({}).to_dict()
+    data['districts'] = [
+        {'id': 1, 'grid_points': [{'x': 1, 'y': 2.34567}]},
+        {'id': 2, 'grid_points': [{'x': 3, 'y': 'NaN'}]},
+    ]
+    doc = MapDocument.from_json(json.dumps(data), recover_records=True)
+    assert [district.id for district in doc.districts] == [1]
+    assert doc.districts[0].grid_points[0].z == 2.346
+    assert any(issue.code == 'READ_RECORD_SKIPPED' for issue in doc.issues)

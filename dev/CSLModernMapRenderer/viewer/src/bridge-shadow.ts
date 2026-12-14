@@ -1,5 +1,5 @@
 import type {CustomLayerInterface, CustomTerrainRenderInput, Map as MapLibreMap} from 'maplibre-gl';
-import type {RoadTheme} from './preview-road';
+import type {RoadTheme} from './road-paint';
 import {program, terrainTileMatrix} from './surface-distance-layer';
 
 type Strip = {key: string; first: number; count: number; hidden?: boolean};

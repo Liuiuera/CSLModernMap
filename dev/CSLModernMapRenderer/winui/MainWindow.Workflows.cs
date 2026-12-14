@@ -1,6 +1,5 @@
 // 协调主窗口的地图加载与输出工作流。
 using System.Text.Json;
-using System.Text.Json.Nodes;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Windows.Storage.Pickers;
@@ -117,51 +116,9 @@ public sealed partial class MainWindow
         Close();
     }
     private readonly Queue<string> _recentErrors = new();
-    private void AddOptionControl(StackPanel panel, string label, JsonElement value, Func<object, Task> commit, JsonElement? descriptor = null)
+
+    private void ShowRegions(string group)
     {
-        if (descriptor is { } schema && schema.GetProperty("choices").GetArrayLength() > 0)
-        {
-            var combo = new ComboBox { Header = label, HorizontalAlignment = HorizontalAlignment.Stretch };
-            foreach (var choice in schema.GetProperty("choices").EnumerateArray())
-            {
-                var item = new ComboBoxItem { Content = choice.ToString(), Tag = choice.Clone() }; combo.Items.Add(item);
-                if (choice.GetRawText() == value.GetRawText()) combo.SelectedItem = item;
-            }
-            combo.SelectionChanged += async (_, _) => { if (combo.SelectedItem is ComboBoxItem item) await RunAsync(() => commit((JsonElement)item.Tag)); };
-            panel.Children.Add(combo);
-        }
-        else if (value.ValueKind is JsonValueKind.True or JsonValueKind.False)
-        {
-            var toggle = AppearanceControls.Toggle(label, value.GetBoolean());
-            toggle.Toggled += async (_, _) => await RunAsync(() => commit(toggle.IsOn)); panel.Children.Add(toggle);
-        }
-        else if (value.ValueKind == JsonValueKind.Number)
-        {
-            var number = new NumberBox { Header = label, Value = value.GetDouble(), SmallChange = .1 };
-            if (descriptor is { } bounds) { number.Minimum = bounds.GetProperty("low").GetDouble(); number.Maximum = bounds.GetProperty("high").GetDouble(); }
-            var saved = number.Value;
-            number.LostFocus += async (_, _) =>
-            {
-                if (!panel.Children.Contains(number) || number.Value == saved) return;
-                if (!double.IsFinite(number.Value)) { SetError(label + UiLanguage.Text("MainWindow_Workflows_AddOptionControl_6A2DEA0DF7")); return; }
-                await RunAsync(async () => { await commit(number.Value); saved = number.Value; });
-            };
-            panel.Children.Add(number);
-        }
-        else if (value.ValueKind == JsonValueKind.String)
-        {
-            var box = new TextBox { Header = label, Text = value.GetString() }; var saved = box.Text;
-            box.LostFocus += async (_, _) => { if (panel.Children.Contains(box) && box.Text != saved) await RunAsync(async () => { await commit(box.Text ?? ""); saved = box.Text; }); };
-            panel.Children.Add(box);
-        }
-    }
-    private int _regionPageRequest;
-    private async Task ShowRegionsAsync(string group)
-    {
-        var request = ++_regionPageRequest;
-        var generation = _documentGeneration;
-        await _engine.RequestAsync("getRegionCatalog");
-        if (request != _regionPageRequest || generation != _documentGeneration) return;
         ClearLayerPanel(SettingsPanel);
         var layer = group == "districts" ? "district" : "zone";
         SettingsPanel.Children.Add(new TextBlock { Text = LayerTitle(layer), FontSize = 18 });
@@ -183,12 +140,9 @@ public sealed partial class MainWindow
         var count = new NumberBox { Header = UiLanguage.Text("MainWindow_Workflows_ShowInterchanges_5E29D121DD"), Minimum = 1, Maximum = 24, Value = 3 };
         var tile = new NumberBox { Header = UiLanguage.Text("MainWindow_Workflows_ShowInterchanges_3FCAF620E9"), Minimum = 256, Maximum = 4096, Value = 1024, SmallChange = 256 };
         layout.Children.Add(count); layout.Children.Add(tile);
-        var options = new Dictionary<string, CheckBox>();
         var content = LayerSection(SettingsPanel, UiLanguage.Text("MainWindow_Workflows_ShowInterchanges_7A68830642"));
-        foreach (var (key, label) in new[] { ("poi_names", UiLanguage.Text("MainWindow_Workflows_ShowInterchanges_7BF97D3A48")), ("labels", UiLanguage.Text("MainWindow_Workflows_ShowInterchanges_655D4E9C75")) })
-        {
-            var check = new CheckBox { Content = label, IsChecked = true }; options[key] = check; content.Children.Add(check);
-        }
+        var poiNames = new CheckBox { Content = UiLanguage.Text("MainWindow_Workflows_ShowInterchanges_7BF97D3A48"), IsChecked = true };
+        content.Children.Add(poiNames);
         var layers = new Dictionary<string, CheckBox>();
         var layerGroup = LayerSection(SettingsPanel, UiLanguage.Text("MainWindow_Workflows_ShowInterchanges_F2926EB3BB"));
         foreach (var (key, label) in new[] { ("terrain", UiLanguage.Text("MainWindow_Workflows_ShowInterchanges_51695AD45A")), ("water", UiLanguage.Text("MainWindow_Workflows_ShowInterchanges_207E6D1CF5")), ("road", UiLanguage.Text("MainWindow_Workflows_ShowInterchanges_A44C7BA211")), ("building", UiLanguage.Text("MainWindow_Workflows_ShowInterchanges_5B46860A8E")), ("poi", UiLanguage.Text("MainWindow_Workflows_ShowInterchanges_9FC7D0CF1D")), ("label", UiLanguage.Text("MainWindow_Workflows_ShowInterchanges_1D0FD5F933")) })
@@ -202,7 +156,17 @@ public sealed partial class MainWindow
             var picker = new FileSavePicker { SuggestedFileName = "interchanges" }; picker.FileTypeChoices.Add("PNG", new List<string> { ".png" });
             WinRT.Interop.InitializeWithWindow.Initialize(picker, WinRT.Interop.WindowNative.GetWindowHandle(this));
             var file = await picker.PickSaveFileAsync(); if (file is null) return;
-            var result = await _engine.RequestAsync("renderInterchanges", new { target = file.Path, request = new { top_count = (int)count.Value, tile_size = (int)tile.Value, poi_names = options["poi_names"].IsChecked == true, labels = options["labels"].IsChecked == true, layers = layers.Where(x => x.Value.IsChecked == true).Select(x => x.Key).ToArray() } });
+            var result = await _engine.RequestAsync("renderInterchanges", new
+            {
+                target = file.Path,
+                request = new
+                {
+                    top_count = (int)count.Value,
+                    tile_size = (int)tile.Value,
+                    poi_names = poiNames.IsChecked == true,
+                    layers = layers.Where(x => x.Value.IsChecked == true).Select(x => x.Key).ToArray()
+                }
+            });
             if (!result.GetProperty("started").GetBoolean()) SetError(UiLanguage.Text("MainWindow_Workflows_ShowInterchanges_2A55669135"));
         });
         SettingsPanel.Children.Add(run);

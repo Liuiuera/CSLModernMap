@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from collections import defaultdict
+from math import ceil
 
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QPainterPath
@@ -34,16 +35,25 @@ def district_grid_mask(items, cell, bounds, view):
 
 def grid_rings(arr, val: int, cell: float, ox: float, oz: float, upscale: int, smooth_blur: float):
     """按掩膜值提取世界坐标轮廓，保留外环、孔洞和半格偏移。"""
-    m = (arr == val).astype(np.uint8) * 255
-    if not m.any():
+    selected = arr == val
+    rows = np.flatnonzero(selected.any(axis=1))
+    if not rows.size:
         return []
+    cols = np.flatnonzero(selected.any(axis=0))
+    # 为 Pillow 的多轮盒式模糊和双线性插值留足邻格，触及地图边缘时保持原边界。
+    pad = ceil(6 * max(smooth_blur or 0, 0)) + 4
+    x0, y0 = max(0, int(cols[0])-pad), max(0, int(rows[0])-pad)
+    m = selected[y0:rows[-1]+pad+1, x0:cols[-1]+pad+1].astype(np.uint8) * 255
     img = Image.fromarray(m, mode='L')
     if smooth_blur is not None and smooth_blur > 0.05:
         img = img.filter(ImageFilter.GaussianBlur(smooth_blur))
     if upscale > 1:
         img = img.resize((img.width * upscale, img.height * upscale), Image.BILINEAR)
     z = np.asarray(img, dtype=np.float32) / 255.0
-    res = contourpy.contour_generator(z=z).filled(0.5, 1.5)
+    # 轮廓插值前恢复全图坐标，保持原浮点运算顺序。
+    x = x0 * upscale + np.arange(img.width, dtype=float)
+    y = y0 * upscale + np.arange(img.height, dtype=float)
+    res = contourpy.contour_generator(x=x, y=y, z=z).filled(0.5, 1.5)
     lines = res[0] if isinstance(res[0], (list, tuple)) else (res[0],)
     pointss = res[1] if isinstance(res[1], (list, tuple)) else (res[1],)
     rings = []

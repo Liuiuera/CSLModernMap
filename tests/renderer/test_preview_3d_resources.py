@@ -9,7 +9,8 @@ import numpy as np
 import pytest
 
 from csmodernmap.cmm import DocumentSession, MapDocument, Terrain
-from csmodernmap.preview_scene import PreviewSceneCompiler, PreviewSceneServer, _preview_3d_bridges
+from csmodernmap.preview_scene import PreviewSceneCompiler, PreviewSceneServer
+from csmodernmap.preview_geojson import _preview_3d_bridges
 from csmodernmap.preview_terrain import preview_3d_grid
 from csmodernmap.web_export_v2 import payload_from_preview_bundle
 

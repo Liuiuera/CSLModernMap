@@ -90,7 +90,7 @@ Related tools: [Rail Map Painter](https://railmapgen.github.io/rmp/) and [Rail M
 
 **Random close-up** chooses an area using the selected preference, such as buildings, water, parks, roads or transport. Inspect the selection, adjust it if needed, then export. Keeping the same city data and seed helps repeat a selection.
 
-**Interchange collection** arranges detected interchanges in a collage. Choose the number of interchanges, each tile's size, labels and layers, then export the collection. Fewer labels can make the road structure easier to read.
+**Interchange collection** arranges detected interchanges in a collage. Choose how many interchanges to include, the tile size and the layers to show. You can hide place names while keeping place icons visible. To highlight the road layout, turn off the text layer too.
 
 ## When something looks wrong
 

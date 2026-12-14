@@ -22,7 +22,6 @@ import math
 import aggdraw
 
 from ..road_hierarchy import (
-    RoadLevel,
     classify_traffic_segment,
     visible_at_abstract_level,
 )
@@ -140,11 +139,7 @@ class TrafficLayer(Layer):
 
     def render(self, ctx: RenderContext, document) -> None:
         """按有效交通快照绘制道路流量和方向信息。"""
-        if ctx.session is not None:
-            snap = ctx.session.traffic_snapshot()
-        else:
-            from ..traffic import ensure_snapshot
-            snap = ensure_snapshot(getattr(document, "traffic", None))
+        snap = ctx.session.traffic_snapshot()
         if not snap or not snap.segments:
             return
         scale = ctx.transform.scale  # 像素/米
@@ -159,21 +154,18 @@ class TrafficLayer(Layer):
         agg.setantialias(True)
 
         level = ctx.detail_policy.abstract_level
-        has_highways = any(
-            classify_traffic_segment(seg) is RoadLevel.HIGHWAY
-            for seg in snap.segments
-        )
+        if level > 2 and "traffic_has_highways" not in ctx.shared:
+            ctx.shared["traffic_has_highways"] = any(seg.seg_stats.highway for seg in snap.segments)
+        has_highways = level > 2 and ctx.shared["traffic_has_highways"]
 
         # 瓦片裁剪：只保留与当前渲染区域（含外扩）相交的交通路段。
         wx0, wz0, wx1, wz1 = (ctx.world_x0, ctx.world_z0,
                               ctx.world_x1, ctx.world_z1)
         tsegs = [
             s for s in snap.segments
-            if visible_at_abstract_level(
-                classify_traffic_segment(s), level,
-                has_highways=has_highways,
-            )
-            and intersects(traffic_bbox(s), wx0, wz0, wx1, wz1)
+            if intersects(traffic_bbox(s), wx0, wz0, wx1, wz1)
+            and (level == 0 or visible_at_abstract_level(
+                classify_traffic_segment(s), level, has_highways=has_highways))
         ]
 
         footprints = []
@@ -231,23 +223,15 @@ class TrafficLayer(Layer):
         if not groups:
             congestion = seg.seg_stats.weighted_avg_congestion
             if math.isfinite(congestion) and 0 <= congestion <= 1 and road_w > 0:
-                return foot, [(line_at(0.0), 0.0, road_w, congestion)]
+                return foot, [(foot[0], 0.0, road_w, congestion)]
             return foot, []
 
         bands = []
         for _d, lanes in groups.items():
             total_w = sum(l.width for l in lanes)
-            if total_w <= 0:
-                continue
-            # 该方向车道组的中心（宽度加权平均 position）
+            # directional_lanes 已排除无拥堵数据及非正宽度车道。
             center = seg.direction_offset(_d, lanes)
-            # 该方向有效拥堵车道（Vehicle + dataQuality==0 + congestion>=0）
-            valid = [l for l in lanes if l.has_congestion]
-            if not valid:
-                continue
-            cong = sum(l.congestion * l.width for l in valid) / sum(
-                l.width for l in valid
-            )
+            cong = sum(l.congestion * l.width for l in lanes) / total_w
             bands.append((line_at(center), center, total_w, cong))
         return foot, bands
 

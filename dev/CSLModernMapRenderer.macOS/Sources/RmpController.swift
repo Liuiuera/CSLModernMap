@@ -10,7 +10,6 @@ import CryptoKit
     var state: JSON = [:]
     var tools: JSON = [:]
     var metadata: JSON = [:]
-    var diagnostics: JSON = [:]
     var path: URL?
     var hasProject = false
     var busy = false { didSet { syncHost(); owner.updateCommands() } }
@@ -231,7 +230,7 @@ import CryptoKit
         let loaded = try await request("loadProject", ["project": project, "fit": path == nil])
         projectID = incoming; self.path = path; revision = loaded["revision"] as? Int ?? 0
         hasProject = true; dirty = path == nil; state = object(loaded["state"])
-        metadata = provenance; diagnostics = object(provenance["diagnostics"])
+        metadata = provenance
         owner.metroAppliedFingerprint = settingsFingerprint
         show()
     }

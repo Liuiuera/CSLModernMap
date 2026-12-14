@@ -38,9 +38,6 @@ The shared POI library under `assets/cn_icons/` includes 150 outlined glyphs fro
   `@fontsource/noto-sans-sc` 5.3.1. Original upstream public fonts are excluded.
 - Bundled npm dependency versions and license files are collected by
   `tools/renderer/build_rmp_editor.py` into `Assets/Rmp/licenses`.
-- Expression parser: expr-eval-fork 3.0.3, MIT, based on expr-eval by Matthew
-  Crumley and contributors; https://github.com/jorenbroekema/expr-eval . The
-  installed package's full license is included in the collected npm notices.
 
 ## WinUI native ribbon
 
@@ -67,4 +64,4 @@ The shared POI library under `assets/cn_icons/` includes 150 outlined glyphs fro
 
 ## Python engine
 
-Runtime dependencies are declared in `dev/CSLModernMapRenderer/requirements.txt`: Pillow (HPND), fonttools (MIT), NumPy (BSD-3-Clause), PyYAML (MIT), pypinyin (MIT), lxml (BSD-3-Clause with separately licensed bundled libxml2/libxslt), aggdraw (HPND), contourpy (BSD-3-Clause), Shapely (BSD-3-Clause) and PySide6-Essentials (LGPL/GPL/commercial alternatives). Python itself uses the PSF license. These summaries do not replace each installed distribution's notices. Except for PySide6-Essentials, versions are ranges; audit the actual frozen build, including native libraries, before binary distribution.
+Runtime dependencies are declared in `dev/CSLModernMapRenderer/requirements.txt`: Pillow (HPND), fonttools (MIT), NumPy (BSD-3-Clause), PyYAML (MIT), lxml (BSD-3-Clause with separately licensed bundled libxml2/libxslt), aggdraw (HPND), contourpy (BSD-3-Clause), Shapely (BSD-3-Clause) and PySide6-Essentials (LGPL/GPL/commercial alternatives). Python itself uses the PSF license. These summaries do not replace each installed distribution's notices. Except for PySide6-Essentials, versions are ranges; audit the actual frozen build, including native libraries, before binary distribution.

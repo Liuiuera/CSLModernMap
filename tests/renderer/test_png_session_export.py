@@ -110,25 +110,33 @@ def test_session_png_export_can_be_repeated(tmp_path, monkeypatch):
 
 
 def test_cleanup_failure_does_not_break_cancel(tmp_path, monkeypatch, caplog):
-    engine, _ = setup_engine(tmp_path)
-    backend = engine.backend
-    directory = tmp_path / "locked"
-    directory.mkdir()
-    backend._png_tempdir = directory
-    original = __import__('shutil').rmtree
+    from csmodernmap import renderer as pipeline
+    from style_fixtures import pixel_style
+
+    monkeypatch.setattr(pipeline, "DISK_BACK_MIN_PIXELS", 0)
+    monkeypatch.setattr(pipeline, "writable_dir", lambda: tmp_path)
+    renderer = pipeline.Renderer(pixel_style({}), 64, 64)
+    renderer.disk_backing = True
+    renderer.tile_size = 32
+    original_remove = pipeline.os.remove
+
     def denied(path, *args, **kwargs):
-        if path == directory:
+        if str(path).endswith(".bin"):
             raise PermissionError("locked")
-        return original(path, *args, **kwargs)
-    monkeypatch.setattr("csmodernmap.guir_backend.shutil.rmtree", denied)
-    try:
-        with caplog.at_level(logging.WARNING):
-            backend.cancel()
-        assert not backend.busy
-        assert str(directory) in caplog.text and "locked" in caplog.text
-    finally:
-        backend.close()
-        engine._preview_files.cleanup()
+        return original_remove(path, *args, **kwargs)
+
+    def cancel():
+        if renderer._disk_mm is not None:
+            raise InterruptedError("cancelled")
+
+    renderer.cancel_check = cancel
+    monkeypatch.setattr(pipeline.os, "remove", denied)
+    with caplog.at_level(logging.WARNING), pytest.raises(InterruptedError, match="cancelled"):
+        renderer.render(_document())
+    assert renderer._disk_mm is renderer._disk_path is None
+    locked, = tmp_path.rglob("*.bin")
+    assert str(locked) in caplog.text and "locked" in caplog.text
+    original_remove(locked)
 
 
 def test_tile_session_excludes_preview_caches_and_document_backlink():
@@ -136,17 +144,24 @@ def test_tile_session_excludes_preview_caches_and_document_backlink():
     from csmodernmap.renderer import Renderer
     from style_fixtures import pixel_style
     from csmodernmap.preview_road_order import VERSION
-    session = DocumentSession(_document())
+    from csmodernmap.layers.road_layer import RoadLayer
+    from csmodernmap.detail import resolve_detail_policy
+    from test_png_export_labels import named_document
+    session = DocumentSession(named_document("cs1"))
     session.document._session = session
     session.service_cache.put("preview_only", {}, lambda: None)
-    session.road_order(accurate=True)
     renderer = Renderer(pixel_style({}), 64, 64)
     renderer._active_session = session
-    tile = renderer._tile_session()
-    restored = pickle.loads(pickle.dumps(tile))
+    session._prepare_style = renderer.style
+    session._prepare_detail_policy = resolve_detail_policy(renderer.detail_mode, 1)
+    layer = RoadLayer()
+    layer.prepare(session, None)
+    assert layer.order is session.road_order(accurate=True)
+    restored, roads = pickle.loads(pickle.dumps((renderer._tile_session(), layer)))
+    assert roads.order.pieces.keys() == layer.order.pieces.keys()
     assert restored.service_cache.get("preview_only", {}) is None
     assert not hasattr(restored.document, "_session")
-    assert restored.service_cache.get("road_order", {"version": VERSION, "accurate": True}) is not None
+    assert restored.service_cache.get("road_order", {"version": VERSION, "accurate": True}) is None
 
 
 def test_auto_small_png_preserves_explicit_parallelism_and_memory_fallback(monkeypatch):
@@ -175,3 +190,120 @@ def test_auto_small_png_preserves_explicit_parallelism_and_memory_fallback(monke
     monkeypatch.setattr(small, "_render_tiled", render_tiles)
     small.render(_document(), aa_downsample=2)
     assert tiled == [True]
+
+
+def test_transparent_late_pass_skips_blank_tiles(monkeypatch):
+    from csmodernmap.layers.base import Layer
+    from csmodernmap.renderer import Renderer
+    from style_fixtures import pixel_style
+
+    class Overlay(Layer):
+        late = True
+
+        def render(self, ctx, document):
+            assert ctx.image.size == (37, 23)
+            assert ctx.image.getbbox() is None
+            ctx.draw.point((0, 0), fill="#123456")
+
+    renderer = Renderer(pixel_style({}), 37, 23)
+    renderer.transparent = True
+    renderer.tile_size = 8
+    renderer.add_layer(Overlay())
+    monkeypatch.setattr(renderer, "_render_tiled", lambda **kwargs: pytest.fail("empty tile pass"))
+    image = renderer.render(_document(), aa_downsample=2)
+    assert image.mode == "RGBA"
+    assert image.getpixel((0, 0)) == (18, 52, 86, 255)
+
+
+def test_renderer_preserves_output_dimensions_and_parent_diagnostics():
+    from csmodernmap.performance import PerformanceRecorder
+    from csmodernmap.renderer import Renderer
+    from style_fixtures import pixel_style
+
+    renderer = Renderer(pixel_style({}), 79, 65)
+    document = _document()
+    # A former positional output size must never become a supersampling factor.
+    with pytest.raises(TypeError):
+        renderer.render(document, None, None, 2)
+    with pytest.raises(TypeError):
+        renderer.render(document, final_size=40)
+    recorder = PerformanceRecorder()
+    with recorder.span("export"):
+        image = renderer.render(document, aa_downsample=2)
+    assert image.size == (79, 65)
+    assert {"render.total", "render.antialias_downsample"} <= recorder.spans.keys()
+
+
+@pytest.mark.parametrize("workers", [1, 2])
+def test_disk_canvas_matches_memory_and_releases_storage(tmp_path, monkeypatch, workers):
+    from csmodernmap import renderer as pipeline
+    from csmodernmap.layers.road_layer import RoadLayer
+    from style_fixtures import pixel_style
+    from test_png_export_labels import named_document
+
+    monkeypatch.setattr(pipeline, "DISK_BACK_MIN_PIXELS", 0)
+    monkeypatch.setattr(pipeline, "writable_dir", lambda: tmp_path)
+    monkeypatch.setattr(pipeline, "PARALLEL_MIN_PIXELS", 0)
+    renderer = pipeline.Renderer(pixel_style({}), 79, 65, detail_mode="detailed")
+    renderer.tile_size = 32
+    renderer.add_layer(RoadLayer())
+    document = named_document("cs1")
+    reference = renderer.render(document)
+    assert len(reference.getcolors(10000)) > 1
+    renderer.disk_backing = True
+    renderer.parallel_workers = workers
+    result = renderer.render(document)
+    assert renderer.last_stats["disk_backing_active"]
+    assert renderer.last_stats.get("parallel_workers", 1) == workers
+    assert result.size == reference.size == (79, 65)
+    assert result.tobytes() == reference.tobytes()
+    assert renderer._disk_mm is None
+    assert not list(tmp_path.rglob("*.bin"))
+
+
+def test_label_layer_collects_street_chains_once(monkeypatch):
+    from csmodernmap.labeling import road_paths
+    from csmodernmap.layers.label_layer import LabelLayer
+    from csmodernmap.renderer import Renderer
+    from style_fixtures import pixel_style
+    from test_png_export_labels import named_document
+
+    calls = []
+    original = road_paths.street_chains
+
+    def chains(data):
+        calls.append(data)
+        return original(data)
+
+    monkeypatch.setattr(road_paths, "street_chains", chains)
+    renderer = Renderer(pixel_style({}), 512, 512, detail_mode="detailed")
+    renderer.add_layer(LabelLayer(show_road_names=True))
+    renderer.render(named_document("cs1"))
+    assert len(calls) == 1
+    assert renderer._render_shared["street_chains"]
+
+
+def test_parallel_fallback_is_limited_to_custom_layers(monkeypatch):
+    from csmodernmap import renderer as pipeline
+    from csmodernmap.layers.base import Layer
+    from style_fixtures import pixel_style
+
+    monkeypatch.setattr(pipeline, "PARALLEL_MIN_PIXELS", 0)
+
+    class LocalLayer(Layer):
+        def render(self, ctx, document):
+            ctx.image.paste("red", (0, 0, *ctx.image.size))
+
+    renderer = pipeline.Renderer(pixel_style({}), 64, 64)
+    renderer.tile_size = 32
+    renderer.parallel_workers = 2
+    renderer.add_layer(LocalLayer())
+    image = renderer.render(_document())
+    assert image.getpixel((0, 0)) == (255, 0, 0)
+    assert "parallel_workers" not in renderer.last_stats
+
+    renderer._layers = [Layer()]
+    document = _document()
+    document.extensions["bad"] = lambda: None
+    with pytest.raises(AttributeError, match="local object"):
+        renderer.render(document)

@@ -3,6 +3,7 @@
 按需从 MapDocument 读取字段，不预先复制完整 MapData。仍使用旧接口的交通、POI 和标注服务可通过相同字段及方法访问数据。"""
 from __future__ import annotations
 
+from functools import wraps
 from typing import Any
 
 from ..data import (
@@ -23,16 +24,24 @@ from ..data import (
 from .model import MapDocument, NetworkKind, RoadLevel
 
 
-def _traffic_snapshot(value):
-    from ..traffic import ensure_snapshot
-    return ensure_snapshot(value)
+def _lazy_property(build):
+    """同一视图内只构建一次，保留只读属性及原有缓存键。"""
+    key = build.__name__.removeprefix("_build_")
+
+    @wraps(build)
+    def get(view):
+        if key not in view._cache:
+            view._cache[key] = build(view)
+        return view._cache[key]
+
+    return property(get)
 
 
 def _point(value) -> Point:
     return Point(float(value.x), float(value.y), float(value.z))
 
 
-def _grid(value, *, fallback_rows: int, fallback_cols: int, origin, cell):
+def _grid(value, *, fallback_rows: int, fallback_cols: int):
     rows = int(value.rows or fallback_rows)
     cols = int(value.cols or fallback_cols)
     if value.values is None or rows <= 0 or cols <= 0:
@@ -200,11 +209,9 @@ class MapDocumentView:
         rows = int(terrain_source.rows)
         cols = int(terrain_source.cols)
         heightmap, rows_h, cols_h = _grid(
-            terrain_source.height, fallback_rows=rows, fallback_cols=cols,
-            origin=terrain_source.origin, cell=terrain_source.cell)
+            terrain_source.height, fallback_rows=rows, fallback_cols=cols)
         watermap, rows_w, cols_w = _grid(
-            terrain_source.water_depth, fallback_rows=rows, fallback_cols=cols,
-            origin=terrain_source.origin, cell=terrain_source.cell)
+            terrain_source.water_depth, fallback_rows=rows, fallback_cols=cols)
         rows = rows or rows_h or rows_w
         cols = cols or cols_h or cols_w
         return LegacyTerrain(
@@ -232,73 +239,35 @@ class MapDocumentView:
 
     # 只读延迟属性。
 
-    @property
-    def nodes(self) -> list[LegacyNode]:
-        if "nodes" not in self._cache:
-            self._cache["nodes"] = self._build_nodes()
-        return self._cache["nodes"]
+    nodes = _lazy_property(_build_nodes)
+    buildings = _lazy_property(_build_buildings)
+    transports = _lazy_property(_build_transports)
+    terrain = _lazy_property(_build_terrain)
+    forests = _lazy_property(_build_forests)
+    procedural_objects = _lazy_property(_build_procedural_objects)
+    _segments_and_types = _lazy_property(_build_segments_and_types)
+    _districts_and_parks = _lazy_property(_build_districts_and_parks)
 
     @property
     def segments(self) -> list[LegacySegment]:
-        return self._get_segments_and_types()[1]
+        return self._segments_and_types[1]
 
     @property
     def segment_types(self) -> dict[str, SegmentType]:
-        return self._get_segments_and_types()[0]
-
-    def _get_segments_and_types(self) -> tuple[dict[str, SegmentType], list[LegacySegment]]:
-        if "segments_and_types" not in self._cache:
-            self._cache["segments_and_types"] = self._build_segments_and_types()
-        return self._cache["segments_and_types"]
-
-    @property
-    def buildings(self) -> list[LegacyBuilding]:
-        if "buildings" not in self._cache:
-            self._cache["buildings"] = self._build_buildings()
-        return self._cache["buildings"]
+        return self._segments_and_types[0]
 
     @property
     def districts(self) -> list[LegacyDistrict]:
-        return self._get_districts_and_parks()[0]
+        return self._districts_and_parks[0]
 
     @property
     def parks(self) -> list[Park]:
-        return self._get_districts_and_parks()[1]
+        return self._districts_and_parks[1]
 
-    def _get_districts_and_parks(self) -> tuple[list[LegacyDistrict], list[Park]]:
-        if "districts_and_parks" not in self._cache:
-            self._cache["districts_and_parks"] = self._build_districts_and_parks()
-        return self._cache["districts_and_parks"]
-
-    @property
-    def transports(self) -> list[Transport]:
-        if "transports" not in self._cache:
-            self._cache["transports"] = self._build_transports()
-        return self._cache["transports"]
-
-    @property
-    def terrain(self) -> LegacyTerrain:
-        if "terrain" not in self._cache:
-            self._cache["terrain"] = self._build_terrain()
-        return self._cache["terrain"]
-
-    @property
-    def forests(self) -> list[Forest]:
-        if "forests" not in self._cache:
-            self._cache["forests"] = self._build_forests()
-        return self._cache["forests"]
-
-    @property
-    def procedural_objects(self) -> list[ProceduralObject]:
-        if "procedural_objects" not in self._cache:
-            self._cache["procedural_objects"] = self._build_procedural_objects()
-        return self._cache["procedural_objects"]
-
-    @property
+    @_lazy_property
     def traffic(self):
-        if "traffic" not in self._cache:
-            self._cache["traffic"] = _traffic_snapshot(self._document.traffic)
-        return self._cache["traffic"]
+        from ..traffic import ensure_snapshot
+        return ensure_snapshot(self._document.traffic)
 
     @property
     def game(self) -> str:
@@ -336,21 +305,17 @@ class MapDocumentView:
     def park_cell(self) -> float:
         return self._document.park_cell
 
-    @property
+    @_lazy_property
     def _node_by_id(self) -> dict:
-        if "_node_by_id" not in self._cache:
-            self._cache["_node_by_id"] = {item.id: item for item in self.nodes}
-        return self._cache["_node_by_id"]
+        return {item.id: item for item in self.nodes}
 
     @_node_by_id.setter
     def _node_by_id(self, value: dict) -> None:
         pass  # 只读属性，访问时计算正确值。
 
-    @property
+    @_lazy_property
     def _segment_by_id(self) -> dict:
-        if "_segment_by_id" not in self._cache:
-            self._cache["_segment_by_id"] = {item.id: item for item in self.segments}
-        return self._cache["_segment_by_id"]
+        return {item.id: item for item in self.segments}
 
     @_segment_by_id.setter
     def _segment_by_id(self, value: dict) -> None:
@@ -377,44 +342,7 @@ class MapDocumentView:
 
     def _chain_to_points(self, chain, start_pos):
         """将有序线段链转为世界坐标点，与 MapData 共用同一实现。"""
-        from ..data import MapData
-
         return MapData._chain_to_points(self, chain, start_pos)
-
-    def build_stop_line_graph(self, keyword: str) -> dict:
-        """构建站点线路邻接图，规则与 MapData 一致。"""
-        graph: dict = {}
-        kw = keyword.lower()
-        for seg in self.segments:
-            if kw not in (seg.name or "").lower():
-                continue
-            a, b = seg.start_node_id, seg.end_node_id
-            if a == b:
-                continue
-            graph.setdefault(a, []).append((b, seg.id))
-            graph.setdefault(b, []).append((a, seg.id))
-        return graph
-
-    def build_track_graph(self, kinds=("metro",)) -> dict:
-        """构建轨道邻接图，规则与 MapData 一致。"""
-        if "build_track_graph" not in self._cache:
-            from ..data import MapData  # noqa: PLC0415
-            # 构造最小 MapData 以复用其轨道邻接图方法。
-            fake = MapData(
-                city_name=self.city_name, generated=self.generated,
-                sea_level=self.sea_level, terrain=self.terrain,
-                forests=self.forests, nodes=self.nodes, segments=self.segments,
-                buildings=self.buildings, districts=self.districts,
-                parks=self.parks, transports=self.transports,
-                procedural_objects=self.procedural_objects,
-                segment_types=self.segment_types,
-                district_cell=self.district_cell, park_cell=self.park_cell,
-                traffic=self.traffic,
-            )
-            fake._node_by_id = self._node_by_id
-            fake._segment_by_id = self._segment_by_id
-            self._cache["build_track_graph"] = fake.build_track_graph(kinds)
-        return self._cache["build_track_graph"]
 
     # 便捷访问入口。
 

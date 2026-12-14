@@ -1,7 +1,7 @@
 """CSLMap XML 解析器。
 
 输入：CSLMapView 导出的 .mmap（XML 格式），支持 .gz 压缩。
-输出：MapData 数据模型。
+道路类型和标准文档由 cmm.loader 直接解析，本模块提供 XML 读取和通用字段解析。
 
 XML 结构（版本 4.1）：
     CSLExportXML
@@ -29,6 +29,8 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 from lxml import etree as LET
+
+from .data import Point
 
 # 地形文本节点可超过默认大小限制。
 _LXML_PARSER = LET.XMLParser(huge_tree=True)

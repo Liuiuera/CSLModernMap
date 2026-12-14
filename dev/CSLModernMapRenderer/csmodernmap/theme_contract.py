@@ -18,24 +18,12 @@ def field_default(path):
         value = value[key]
     return copy.deepcopy(value)
 
-def cleanup_theme(data):
-    # The library can retain an old source for explicit update, without interpreting its sizes.
-    from .pixel_sizes import is_pixel_theme, validate
-    if is_pixel_theme(data):
-        validate(data)
-    return copy.deepcopy(data)
-
-def normalize_theme(data):
-    from .pixel_sizes import validate
-    validate(data)
-    return copy.deepcopy(data)
-
 _POI_ICON_PROCESSING_KEYS = {
     "show_decorative_pois",
     "enabled", "merge_enabled", "merge_distance", "facility_hierarchy",
     "max_per_cell", "min_priority", "categories",
     "hidden_categories", "show_name", "name_filters", "visual_merge_enabled",
-    "visual_merge_distance", "active_profile", "visibility_snapshot",
+    "visual_merge_distance", "active_profile", "visibility_snapshot", "png_export",
     "target", "use_game_names",
 }
 
@@ -44,7 +32,7 @@ def sanitize_theme_data(raw: object) -> dict:
     if not isinstance(raw, dict):
         raise ValueError("theme data must be an object")
     from .ribbon_schema import FIELDS
-    data = cleanup_theme(raw)
+    data = copy.deepcopy(raw)
     buildings = data.setdefault("buildings", {})
     if isinstance(buildings, dict):
         for key in ("residential", "commercial", "industrial", "office",
@@ -84,11 +72,8 @@ def migrate_terrain_colors(terrain: dict) -> dict:
 
 def validate_theme_values(data: dict) -> None:
     """在编辑边界拒绝格式错误的数值、尺寸或渐变输入。"""
-    from .theme_metadata import field_kind
     from .building_categories import validate_category_colors
     from .satellite_filter import image_key
-    from .pixel_sizes import is_pixel_theme, validate
-    validate(data)
     image_key(data)
     buildings = data.get('buildings', {})
     if isinstance(buildings, dict):

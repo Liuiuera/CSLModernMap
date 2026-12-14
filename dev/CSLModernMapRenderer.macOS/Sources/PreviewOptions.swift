@@ -139,6 +139,7 @@ extension InterfaceController {
         parts.queryItems = [URLQueryItem(name:"desktopUi",value:"1")]
         staticMode = false; staticRefreshPending = false; staticPreviewID = nil
         staticPreview.removeFromSuperview()
+        staticPreview.image = nil
         showMapState(snapshot["hasDocument"] as? Bool == true ? .loading("正在绘制地图…") : .empty("尚未打开城市"))
         viewer.view.isHidden = false
         presentedScene = nil

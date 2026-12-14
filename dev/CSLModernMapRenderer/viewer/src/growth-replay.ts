@@ -66,7 +66,12 @@ export class GrowthTrack {
       .map(i => this.intervals[i][2]);
   }
 
-  at(stage: number): GrowthFeature[] {
-    return this.intervals.filter(([first, end]) => first <= stage && stage < end).map(row => row[2]);
+  collectionAt(stage: number): GeoJSON.FeatureCollection {
+    // Replay draws from feature state and the symbol index. Only inspection and search need a full list.
+    const {intervals} = this;
+    let features: GrowthFeature[] | undefined;
+    return {type: 'FeatureCollection', get features() {
+      return features ??= intervals.filter(([first, end]) => first <= stage && stage < end).map(row => row[2]);
+    }};
   }
 }

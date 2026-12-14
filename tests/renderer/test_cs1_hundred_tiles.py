@@ -10,6 +10,7 @@ from style_fixtures import complete_style
 
 
 def test_hundred_tiles_world_and_selection(monkeypatch):
+    from csmodernmap.engine.selection import Selection
     from csmodernmap.export_region import document_bounds
     from csmodernmap.map_extent import document_city_bounds
 
@@ -24,10 +25,13 @@ def test_hundred_tiles_world_and_selection(monkeypatch):
     doc.terrain = NS(rows=1201, cols=1201, cell=16, origin=NS(x=-8648, z=-8648))
     backend.document = doc
     assert document_bounds(doc) == document_city_bounds(doc) == backend.world_rect() == city
-    backend.set_tile_range(10, "center")
-    assert backend.capture_png_export_job("normal")["region"] == city
-    backend.set_tile_range(1, "manual", bounds=northeast)
-    assert backend.capture_png_export_job("normal")["region"] == northeast
+    selection = Selection(backend, None)
+    assert selection.preset({"tiles": 1})["bounds"] == (0, 0, 1920, 1920)
+    with pytest.raises(ValueError, match="invalid range tile count"):
+        selection.preset({"tiles": 11})
+    preset = selection.preset({"tiles": 10})
+    assert backend.capture_png_export_job("normal", region=preset["bounds"])["region"] == city
+    assert backend.capture_png_export_job("normal", region=northeast)["region"] == northeast
 
     # A cropped raster still uses the original tile lattice.
     doc.terrain = NS(rows=121, cols=121, cell=16, origin=NS(x=8632, z=8632))
@@ -47,9 +51,9 @@ def test_native_hundred_tiles_render(region, tmp_path):
     from csmodernmap.cmm import DocumentSession
     from csmodernmap.export_region import document_bounds
     from csmodernmap.layers.built_area_layer import BuiltAreaLayer
-    from csmodernmap.preview_scene import world_to_geo
+    from csmodernmap.preview_scene import PreviewSceneCompiler, world_to_geo
     from csmodernmap.renderer import Renderer
-    from csmodernmap.web_export_v2 import export_web
+    from csmodernmap.web_export_v2 import export_preview_bundle
 
     path = os.environ.get("CS1_HUNDRED_TILES_FIXTURE")
     if not path:
@@ -75,9 +79,13 @@ def test_native_hundred_tiles_render(region, tmp_path):
         assert img.getpixel((0, 0))[:3] == (255, 255, 255)
 
     html = tmp_path / "map.html"
-    export_web(session, style, "HundredTiles fixture", html, options={
-        "region": region, "bounds": region, "navigation_enabled": False,
-        "visibility": {"satellite": True, "district": True, "zone": True}})
+    bundle = PreviewSceneCompiler.compile_full(
+        session, style, 1, options={"bounds": region},
+        visibility={"satellite": True, "district": True, "zone": True})
+    try:
+        export_preview_bundle(bundle, "HundredTiles fixture", html, region=region, navigation_enabled=False)
+    finally:
+        bundle.close()
     payload = json.loads(html.read_text(encoding="utf-8").split(
         "<script>window.__CSL_SCENE__=", 1)[1].split(";</script>", 1)[0])
     manifest = payload["manifest"]

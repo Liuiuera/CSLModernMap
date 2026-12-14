@@ -5,6 +5,7 @@ import time
 import threading
 import json
 from pathlib import Path
+from unittest.mock import Mock
 
 import pytest
 from PIL import Image
@@ -60,16 +61,16 @@ def test_shared_resource_dimensions_and_label_occupancy(transit_job):
     snapshot = build(transit_job, diagnostics=diagnostics)
     data = snapshot.to_dict()
     for obj in data['objects']:
-        if 'textRun' not in obj:
+        if 'title' not in obj:
             continue
         resource = data['resources'][obj['resource']]
         assert obj['bbox'][2]-obj['bbox'][0] == pytest.approx(resource['width']/4)
         assert obj['bbox'][3]-obj['bbox'][1] == pytest.approx(resource['height']/4)
     assert diagnostics['sizing']['inputUnit'] == 'pixel-v2'
-    assert diagnostics['names']
-    for name in diagnostics['names']:
-        assert name['overlap'] == min(name['scores'])
-    assert any(row['reason'] == 'placed' for row in diagnostics['badges'])
+    assert {obj['title'] for obj in data['objects'] if ':name:' in obj['id']} == {
+        '测试车站 1', '测试车站 2', '测试车站 3'}
+    assert {obj['title'] for obj in data['objects'] if obj['id'].startswith('line-label:')} == {
+        'Bus A', '测试线路'}
 
 
 def test_pinned_revision_can_complete_after_current_and_releases_references():
@@ -94,7 +95,8 @@ def test_pinned_revision_can_complete_after_current_and_releases_references():
 
 
 @pytest.mark.parametrize('avoid', [True, False])
-def test_all_candidates_collide_name_survives_and_registers_occupancy(avoid):
+@pytest.mark.parametrize('block_all', [True, False])
+def test_name_chooses_least_overlap_once_and_registers_occupancy(avoid, block_all):
     layer = POIIconLayer()
     capture = ArtworkCapture()
     image = Image.new('RGBA', (600, 600))
@@ -107,15 +109,20 @@ def test_all_candidates_collide_name_survives_and_registers_occupancy(avoid):
     layer._active_profile = {'target': 'transit_png'}
     layer._overlap_avoidance = avoid
     layer._occupancy = _Occupancy()
-    layer._occupancy.add((0, 0, 600, 600))
+    obstacle = (0 if block_all else 310, 0, 600, 600)
+    layer._occupancy.add(obstacle)
+    layer._occupancy.overlap_area = Mock(wraps=layer._occupancy.overlap_area)
     item = POIItem(300, 300, '', '中文 AV test', 'station', 100, 'station', poi_id='test')
     layer._draw_icon_name(item, 0, 290, 290, 20, 20)
-    diagnostic = capture.diagnostics['names'][0]
-    assert len(capture.objects) == 1
-    assert diagnostic['box'] == diagnostic['candidates'][0]
-    assert diagnostic['overlap'] > 0
-    assert diagnostic['avoid'] is avoid
-    assert len({id(box) for boxes in layer._occupancy.cells.values() for box in boxes}) == 2
+    name, = capture.objects
+    assert name['title'] == item.label
+    box = tuple(name['bbox'])
+    if avoid and not block_all:
+        assert box[2] == pytest.approx(287, abs=0.5)  # 右侧被挡，左侧是第一个空位。
+    else:
+        assert box[0] == 313  # 同分或关闭避让时保留默认右侧位置。
+    assert layer._occupancy.overlap_area.call_count == (4 if avoid else 0)
+    assert {entry for cell in layer._occupancy.cells.values() for entry in cell} == {obstacle, box}
 
 
 def pump(engine, predicate, *, timeout=10):
@@ -236,7 +243,7 @@ def test_pending_preview_coalescing_preserves_exported_revision(tmp_path, monkey
 
 @pytest.mark.parametrize('exists', [True, False])
 def test_engine_freezes_mapping_contents_and_absence(tmp_path, monkeypatch, transit_job, exists):
-    from csmodernmap.services.poi.direct_mapping import load_mapping
+    from csmodernmap.services.poi.direct_mapping import bundled_path, load_mapping
     engine, _ = setup_engine(tmp_path)
     job, document, session = transit_job
     engine.backend.document, engine.backend.session = document, session
@@ -267,7 +274,10 @@ def test_engine_freezes_mapping_contents_and_absence(tmp_path, monkeypatch, tran
         pump(engine, lambda: not engine._artwork_active)
         assert engine.artwork_state.freeze().identity == (0, 1)
         assert observed[0][1] == (not original if exists else original)
-        assert not observed[0][0].exists()
+        if exists:
+            assert not observed[0][0].exists()
+        else:
+            assert observed[0][0] == bundled_path()
     finally:
         release.set()
         engine.backend.close()

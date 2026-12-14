@@ -90,6 +90,7 @@ def test_superseded_failure_does_not_close_new_operation_or_retain_timers(city_j
         release.set()
         pump(engine, lambda: not engine._artwork_active)
         assert [(name, data['operationId']) for name, data in events if name != 'artworkProgress'] == [('artworkReady', 13)]
+        assert 'diagnostics' not in next(data for name, data in events if name == 'artworkReady')
         assert all(data['operationId'] == 13 for _, data in events)
         assert set(engine._artwork_started) == {(0, 3)}
         assert not engine.dispatch('artworkPresented', {'documentEpoch': 0, 'artworkRevision': 1})['accepted']

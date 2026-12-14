@@ -31,22 +31,22 @@ public sealed partial class MainWindow
                 var id = line.GetProperty("id").GetInt64().ToString(CultureInfo.InvariantCulture);
                 var type = line.GetProperty("type").GetString()!;
                 var group = labels.GetValueOrDefault(type, type);
-                var name = line.GetProperty("name").GetString() ?? id;
-                var stops = line.TryGetProperty("stops", out var s) ? s.GetInt32() : 0;
-                var km = line.TryGetProperty("length_m", out var l) ? l.GetDouble() / 1000 : 0;
+                var name = line.GetProperty("name").GetString()!;
+                var stops = line.GetProperty("stops").GetInt32();
+                var km = line.GetProperty("length_m").GetDouble() / 1000;
                 return new SelectorChoice(id, name, group,
                     string.Format(UiLanguage.Text("MainWindow_Selectors_ShowTransitLinesAsync_CCABA1884B"), group, stops, km, id),
-                    Color: line.TryGetProperty("color", out var color) ? color.GetString() ?? "#8A8F99" : "#8A8F99");
+                    Color: line.GetProperty("color").GetString()!);
             }).ToArray();
-            var all = choices.Select(c => c.Id).ToArray();
-            var selected = data.GetProperty("lineIds").ValueKind == JsonValueKind.Null ? all :
-                data.GetProperty("lineIds").EnumerateArray().Select(id => id.GetInt64().ToString(CultureInfo.InvariantCulture)).ToArray();
+            var lineIds = data.GetProperty("lineIds");
+            var selected = lineIds.ValueKind == JsonValueKind.Null ? choices.Select(c => c.Id) :
+                lineIds.EnumerateArray().Select(id => id.GetInt64().ToString(CultureInfo.InvariantCulture));
             var selector = new FilteredMultiSelector(choices, selected);
             var dialog = selector.CreateDialog(Root.XamlRoot,
                 metro ? UiLanguage.Text("MainWindow_Selectors_ShowTransitLinesAsync_DD96AB6C0D") : UiLanguage.Text("MainWindow_Selectors_ShowTransitLinesAsync_2418A38642"), metro ? 1 : 0);
             if (await dialog.ShowAsync() != ContentDialogResult.Primary || !Current()) return;
             var ids = selector.SelectedIds.Select(id => long.Parse(id, CultureInfo.InvariantCulture)).ToArray();
-            await QueueContextWriteAsync("line_ids", ids.Length == all.Length ? null : ids);
+            await QueueContextWriteAsync("line_ids", ids.Length == choices.Length ? null : ids, immediate: true);
             await FlushContextWritesAsync();
         }
         finally { _selectorOpen = false; }
@@ -94,7 +94,7 @@ public sealed partial class MainWindow
                 var type = item.GetProperty("type").GetString();
                 var available = item.GetProperty("available").GetBoolean();
                 var label = string.IsNullOrWhiteSpace(type) ? (group == "districts" ? UiLanguage.Text("MainWindow_Selectors_SelectRegionsAsync_2168C5F581") : UiLanguage.Text("MainWindow_Selectors_SelectRegionsAsync_12EDC1EE80")) : type;
-                return new SelectorChoice(id, item.GetProperty("name").GetString() ?? id, label,
+                return new SelectorChoice(id, item.GetProperty("name").GetString()!, label,
                     label + " · " + id + (available ? "" : " · " + UiLanguage.Text("MainWindow_Selectors_SelectRegionsAsync_E3294F8722")), available);
             }).ToArray();
             var selected = data.GetProperty(group == "districts" ? "district_ids" : "park_ids")

@@ -14,6 +14,7 @@ def round_water_shores(reference, surface, bounds, *, radius, minimum_radius, sc
     tolerance = .1*scale
     protection = shapely.union_all(protected).buffer(tolerance) if protected else Polygon()
     result, operations = surface, []
+    visible_surface = None
     for component, part in enumerate(shapely.get_parts(reference)):
         if part.is_empty:
             continue
@@ -24,36 +25,31 @@ def round_water_shores(reference, surface, bounds, *, radius, minimum_radius, sc
             line = LineString([*points, points[0]])
             baseline = result
 
-            def replace(candidate_line):
+            def accept(candidate_line):
+                nonlocal result, visible_surface
                 candidate_ring = Polygon(candidate_line.coords)
                 removed, added = original.difference(candidate_ring), candidate_ring.difference(original)
                 if ring_index:
                     removed, added = added, removed
-                return removed, added
-
-            def accept(candidate_line):
-                removed, added = replace(candidate_line)
                 if not protection.is_empty and (removed.intersects(protection) or added.intersects(protection)):
                     return "protected_river_or_mouth"
                 candidate = baseline.difference(removed).union(added)
-                if (not same_water_topology(surface, candidate)
-                        or not same_water_topology(surface.intersection(clip), candidate.intersection(clip))):
+                if not same_water_topology(surface, candidate):
+                    return "shore_arc_changed_water_topology"
+                if visible_surface is None:
+                    visible_surface = surface.intersection(clip)
+                visible = candidate.intersection(clip)
+                if not same_water_topology(visible_surface, visible):
                     return "shore_arc_changed_water_topology"
                 if any(p.area < minimum_area or any(Polygon(h).area < minimum_area for h in p.interiors)
-                       for p in shapely.get_parts(candidate.intersection(clip)) if p.geom_type == "Polygon"):
+                       for p in shapely.get_parts(visible) if p.geom_type == "Polygon"):
                     return "shore_arc_below_minimum_area"
+                result = candidate
                 return None
 
-            rounded, adjustments = round_river_centerlines(line, radius=radius, width=0,
+            _, adjustments = round_river_centerlines(line, radius=radius, width=0,
                 tolerance=tolerance, accept=accept, fixed_points=fixed, minimum_radius=minimum_radius,
                 small_radius_reason="insufficient_shore_radius")
-            if rounded is not line:
-                reason = accept(rounded)
-                if reason is None:
-                    removed, added = replace(rounded)
-                    result = baseline.difference(removed).union(added)
-                else:
-                    adjustments = [{"reason": "final_"+reason, "used_radius_pixels": 0.0}]
             operations.extend({"component": component, "ring": ring_index,
                                "ring_type": "island" if ring_index else "shore", **operation}
                               for operation in adjustments)

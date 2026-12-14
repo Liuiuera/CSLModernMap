@@ -9,7 +9,7 @@ import pytest
 from csmodernmap._paths import resource_dir
 from csmodernmap.pixel_sizes import validate
 from csmodernmap.style import load_style
-from csmodernmap.theme_size_update import plan_update
+from csmodernmap.theme_size_update import convert_sizes
 from csmodernmap.cmm import NetworkKind, RoadLevel, Vec3
 from csmodernmap.layers.railway_layer import RailwayLayer, resolve_railway_style
 
@@ -40,8 +40,7 @@ def test_type_styles_preserve_base_overlay_alpha_width_and_pattern():
 
 def test_legacy_flat_style_applies_to_train_without_inventing_other_dashes():
     calibration = json.loads((resource_dir('resources') / 'theme-sizing-calibration.json').read_text())
-    updated = plan_update({'railway': {'line': '#E1E1DE', 'dash': '#87878C'}},
-                          calibration, source_id='personal')['theme']
+    updated = convert_sizes({'railway': {'line': '#E1E1DE', 'dash': '#87878C'}}, calibration)
     style = resolve_railway_style(updated['railway'])
     train = style['types']['train']
     assert (train['baseColor'], train['dashColor'], train['width']) == ('#E1E1DE', '#87878C', 3.2)
@@ -151,3 +150,22 @@ def test_road_tram_casing_splits_without_breaking_core(game):
     assert chains == [(points, False, None), (points[:2], False, 'highway'), (points[1:4], False, 'branch')]
     segments[0].platform = True
     assert (points[:2], True, 'highway') in RailwayLayer()._build_chains(document)['tram']
+
+
+def test_draft_validates_pixel_sizes_once_without_building_editor_fields(monkeypatch):
+    from csmodernmap import pixel_sizes, theme_metadata
+    from csmodernmap.engine.themes import validate_theme_draft
+    from csmodernmap.style import Style
+
+    data = load_style(str(resource_dir('styles') / 'modern.yaml')).data
+    calls = []
+
+    def check(theme):
+        calls.append(theme)
+        validate(theme)
+
+    monkeypatch.setattr(pixel_sizes, 'validate', check)
+    monkeypatch.setattr(theme_metadata, 'describe_theme', lambda *_: pytest.fail('built editor fields'))
+    draft = validate_theme_draft(data)
+    pixel_sizes.resolve(Style(draft).data, 2)
+    assert calls == [draft]

@@ -32,9 +32,19 @@ import AppKit
         checks.append("seven-theme-selection-roundtrip")
         _ = try await owner.engine.request("setTheme", ["theme": "modern", "documentEpoch": owner.epoch])
         try await owner.refreshSnapshot(); try await settleSettingsWrites()
-        let draft = try await owner.engine.request("getThemeDraft")
-        let editor = ThemeEditor(owner: owner, draft: draft)
-        owner.themeEditor = editor; editor.show()
+        let defaults = UserDefaults.standard
+        let previous = defaults.object(forKey: MapWorkflow.preferenceKey)
+        defer { defaults.set(previous, forKey: MapWorkflow.preferenceKey) }
+        defaults.set(["theme": false, "export": true], forKey: MapWorkflow.preferenceKey)
+        try requireLayout(MapWorkflow.export.savedChoice(canUseDraft: false) == nil, "unavailable draft asks for a choice")
+        try requireLayout(MapWorkflow.export.savedChoice(canUseDraft: true) == true, "temporary unavailability retains draft choice")
+        owner.execute("编辑主题")
+        for _ in 0..<200 where owner.themeEditor == nil { try await Task.sleep(nanoseconds: 50_000_000) }
+        guard let editor = owner.themeEditor else { throw AppFailure(message: "Remembered theme workflow did not open") }
+        let draft = editor.draft
+        owner.execute("重置主题编辑和导出方式")
+        try requireLayout(MapWorkflow.allCases.allSatisfy { $0.savedChoice(canUseDraft: true) == nil }, "reset clears both choices")
+        checks.append("native-remembered-theme-and-reset")
         try requireLayout(editor.entries().contains("name") && editor.entries().contains("description"), "theme name and description are editable")
         func engineColor(_ draft: JSON, dataKey: String = "data") -> String {
             textValue(pathValue(object(draft[dataKey]), ["water", "color"]))

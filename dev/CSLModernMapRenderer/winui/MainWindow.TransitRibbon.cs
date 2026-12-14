@@ -77,14 +77,14 @@ public sealed partial class MainWindow
         AddButton(GetGroup(UiLanguage.Text("MainWindow_TransitRibbon_BuildTransitRibbonAsync_1AB216CC0D")), UiLanguage.Text("MainWindow_TransitRibbon_BuildTransitRibbonAsync_CF2382056B"), ShowTransitStationSettingsAsync, "view.transit.station_settings");
         Add(UiLanguage.Text("MainWindow_TransitRibbon_BuildTransitRibbonAsync_1AB216CC0D"), UiLanguage.Text("MainWindow_TransitRibbon_BuildTransitRibbonAsync_ED178EDA0E"), "merge_enabled");
         AddButton(GetGroup(UiLanguage.Text("MainWindow_TransitRibbon_BuildTransitRibbonAsync_1AB216CC0D")), UiLanguage.Text("MainWindow_TransitRibbon_BuildTransitRibbonAsync_26A0369483"), ShowTransitLinesAsync, "view.transit.lines");
-        AddButton(GetGroup(UiLanguage.Text("MainWindow_TransitRibbon_BuildTransitRibbonAsync_C8FFBDF157")), UiLanguage.Text("MainWindow_TransitRibbon_BuildTransitRibbonAsync_8FB38E6289"), ShowTransitLineSettingsAsync, "view.transit.line_color");
-        GetGroup(UiLanguage.Text("MainWindow_TransitRibbon_BuildTransitRibbonAsync_C8FFBDF157")).IsGroupVisible = false;
         AddButton(GetGroup(UiLanguage.Text("MainWindow_TransitRibbon_BuildTransitRibbonAsync_ED31FBB483")), UiLanguage.Text("MainWindow_TransitRibbon_BuildTransitRibbonAsync_6EDFD8773A"), CompilePreviewAsync, "map.refresh_preview");
         AddLineLabelToggle(GetGroup(UiLanguage.Text("MainWindow_TransitRibbon_BuildTransitRibbonAsync_1AB216CC0D")), "transit");
         AddButton(GetGroup(UiLanguage.Text("MainWindow_TransitRibbon_BuildTransitRibbonAsync_ED31FBB483")),
             UiLanguage.Text("Artwork_Enter"), CreateCityArtworkAsync, "map.edit_city", true);
         MoveContextRibbonActionsLast(false);
         RefreshContextRibbon();
+        UpdateCommandStates();
+        ApplyRibbonColors();
         return Task.CompletedTask;
     }
 
@@ -114,7 +114,6 @@ public sealed partial class MainWindow
             }
         }
         finally { _syncingContextPanel = false; }
-        ApplyRibbonColors();
         foreach (var (metro, label) in _lineSummaryControls) label.Text = LineSelectionText(metro);
         _refreshPublicTransitSettings?.Invoke();
         _refreshMetroSettings?.Invoke();
@@ -143,7 +142,7 @@ public sealed partial class MainWindow
         return QueueContextWriteAsync("types", types.ToArray());
     }
 
-    private async Task QueueContextWriteAsync(string key, object? value, string? child = null)
+    private async Task QueueContextWriteAsync(string key, object? value, string? child = null, bool immediate = false)
     {
         if (_closing || !_documentEnabled) return;
         _pendingContextWrites.RemoveAll(edit => edit.key == key && edit.child == child);
@@ -152,6 +151,12 @@ public sealed partial class MainWindow
             SendViewer(new { type = "setContextMode", mode = "map", options = ContextOptions(false), sceneId = _sceneId, revision = _revision });
 
         _contextWriteDelay?.Cancel();
+        if (immediate)
+        {
+            _contextWriteDelay = null;
+            await RunAsync(StartContextBatch);
+            return;
+        }
         using var delay = _contextWriteDelay = new CancellationTokenSource();
         try { await Task.Delay(300, delay.Token); }
         catch (OperationCanceledException) when (delay.IsCancellationRequested) { return; }
@@ -197,9 +202,9 @@ public sealed partial class MainWindow
             if (!_leavingContextWrites)
             {
                 if (context == "metro") MarkMetroGenerationChanged();
-                else if (draft) await RefreshCityArtworkCoreAsync(null, debounce: false);
+                else if (draft) await RefreshCityArtworkAsync(debounce: false);
                 else await RefreshLivePreviewAsync();
-                if (Current() && context != "metro") await ApplyContextAsync(refresh: false);
+                if (Current() && context != "metro") ApplyContext();
             }
             if (!Current()) return;
             if (writeError is not null)
@@ -246,10 +251,15 @@ public sealed partial class MainWindow
         finally { if (leaving) _leavingContextWrites = false; }
     }
 
-    private async Task ShowContextParametersAsync(bool metro)
+    private async Task ShowContextParametersAsync(bool metro, bool refresh = true)
     {
-        await RefreshSnapshotAsync();
-        var schema = await _engine.RequestAsync("getTransitSchema", new { metro, map = _context == "map" });
+        var generation = _documentGeneration;
+        var context = _context;
+        bool Current() => !_closing && generation == _documentGeneration && context == _context && CurrentDocumentAvailable;
+        if (refresh) await RefreshSnapshotAsync();
+        if (!Current()) return;
+        var schema = await _engine.RequestAsync("getTransitSchema", new { metro, map = context == "map" });
+        if (!Current()) return;
         ClearLayerPanel(SettingsPanel);
         _contextPanelToggles.Clear();
         _lineSummaryControls.Clear();
@@ -259,13 +269,6 @@ public sealed partial class MainWindow
             return;
         }
         ShowPublicTransitSettings(schema);
-    }
-
-    private async Task ShowTransitLineSettingsAsync()
-    {
-        _publicTransitSettingsPage = "lines";
-        await ShowTransitSettingsAsync();
-        _selectPublicTransitPage?.Invoke("lines");
     }
 
     private void AddTransitTypes(StackPanel section, bool metro, Func<bool> current)

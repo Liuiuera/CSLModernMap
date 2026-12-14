@@ -15,14 +15,13 @@ from csmodernmap.cmm import (
     Vec3,
 )
 from csmodernmap.data import Building, MapData, Node, Point, Segment, SegmentType, Transport, TransportStop
-from csmodernmap.services.station import group_stations
+from csmodernmap.services.station import group_stations, validate_station_invariants
 from csmodernmap.services.transit import (
     build_transit_model,
     effective_sequence,
     match_station_facilities,
     resolve_route_geometry,
 )
-from csmodernmap.transit import line_chain_segment_ids
 
 
 def _fixture() -> MapData:
@@ -97,6 +96,7 @@ def test_loop_round_trip_grouping_and_deterministic_model():
     second = build_transit_model(data, params)
 
     assert _projection(first) == _projection(second)
+    assert not validate_station_invariants(first.stations, first.job_params.station_merge)
     circle_group = next(group for group in first.groups if group.member_line_ids == (1, 2))
     circle_route = next(route for route in first.routes if route.group_id == circle_group.id)
     assert len([route for route in first.routes if route.group_id == circle_group.id]) == 1
@@ -154,12 +154,8 @@ def test_names_facilities_and_geometry_are_equivalent_without_side_effects():
     assert data.transports[0].auto_color == before.transports[0].auto_color
     assert not hasattr(data, "_transit_line_index_cache")
 
-    legacy_view = copy.copy(data)
-    legacy_view._node_by_id = {node.id: node for node in data.nodes}
-    legacy_view._segment_by_id = {segment.id: segment for segment in data.segments}
-    legacy_chain = tuple(line_chain_segment_ids(legacy_view, [1, 2, 3, 4, 1], "metro line"))
     geometry = resolve_route_geometry(data, data.transports[0], TransitKind.METRO)
-    assert geometry.path_segment_ids == legacy_chain
+    assert geometry.path_segment_ids == (201, 202, 203, 204)
     assert geometry.kind.value == "path_chain"
 
 
@@ -170,3 +166,44 @@ def test_json_projection_and_effective_color_are_stable():
     assert json.loads(encoded) == json.loads(json.dumps(_projection(model), sort_keys=True, default=str))
     assert model.effective_color(1) == model.auto_colors[1]
     assert model.effective_color(4) == (20, 30, 40)
+
+
+def test_native_grouping_and_constraints_are_shared(monkeypatch):
+    from cs2_native_transit_fixture import native_document
+    from csmodernmap.cmm import DocumentSession
+    from csmodernmap.services.transit import model, native
+    from unittest.mock import Mock
+
+    document = native_document()
+    for stop in document.stops:
+        stop.station_group = {"source": "Owner", "entity_id": stop.id}
+    session = DocumentSession(document)
+    normalize = Mock(wraps=model.normalize_transit)
+    constraints = Mock(wraps=native.station_constraints)
+    monkeypatch.setattr(model, "normalize_transit", normalize)
+    monkeypatch.setattr(native, "station_constraints", constraints)
+    forbidden = Mock(side_effect=AssertionError("unused derivation"))
+    monkeypatch.setattr(model, "match_facilities", forbidden)
+    monkeypatch.setattr(session, "station_name_index", forbidden)
+    result = session.transit_model()
+    assert session.transit_model() is result
+    assert normalize.call_count == constraints.call_count == 1
+    assert not validate_station_invariants(result.stations, result.job_params.station_merge)
+    assert len(result.stations) == 3
+    assert len({id(station.merge_params["blocked_pairs"]) for station in result.stations}) == 1
+    assert len({id(station.merge_params) for station in result.stations}) == 3
+    assert all(station.serving_group_ids == [result.groups[0].id] for station in result.stations)
+
+
+def test_transit_pois_skip_building_identity_and_geometry(monkeypatch):
+    from cs2_native_transit_fixture import native_document
+    from csmodernmap.cmm import DocumentSession
+    from csmodernmap.services.poi import POIJobParams, service
+
+    def unexpected(*args):
+        raise AssertionError("No building POIs in transit view")
+
+    monkeypatch.setattr(service, "resolve_identities", unexpected)
+    monkeypatch.setattr(service, "BlockGeometry", unexpected)
+    session = DocumentSession(native_document())
+    assert len(session.poi_catalog(POIJobParams(scope="transit")).pois) == 3

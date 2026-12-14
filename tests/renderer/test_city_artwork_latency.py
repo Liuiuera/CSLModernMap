@@ -1,8 +1,11 @@
 """草稿复用保持固定布局、正式资源和依赖失效。"""
 from copy import deepcopy
+from dataclasses import replace
+from types import SimpleNamespace
+from unittest.mock import patch
 
 import pytest
-from PIL import ImageChops
+from PIL import ImageChops, ImageFont
 
 from csmodernmap.city_artwork import build_city_artwork
 from csmodernmap.artwork import render_artwork
@@ -10,6 +13,31 @@ from csmodernmap.cmm import DocumentSession
 from csmodernmap import fonts
 from test_city_artwork import city_job, build
 from test_transit_artwork import transit_job
+
+
+def test_label_filter_reuses_rules_and_styles_only_within_one_job():
+    from csmodernmap.labeling import Label, LabelAnchor, LabelPipeline, RenderJob
+    from csmodernmap.labeling.style_resolver import resolve_with_override
+
+    pipeline = LabelPipeline()
+    road = Label(1, 'ROAD_NAME', 'GAME', 'A', 'segment', 1, LabelAnchor('LINE'),
+                 priority=40, style_ref='labels.road')
+    candidates = [road, replace(road, id=2, text='B'), replace(road, id=3, visibility='OFF'),
+                  replace(road, id=4, detail_min=1), replace(road, id=5, style_ref='labels.missing')]
+    job = RenderJob('normal', ['label'], {})
+    policy = SimpleNamespace(abstract_level=0)
+    style = {'labels': {'road': {'size': 12}}}
+    with patch.object(pipeline.rules, 'evaluate', wraps=pipeline.rules.evaluate) as evaluate, \
+            patch('csmodernmap.labeling.pipeline.resolve_with_override', wraps=resolve_with_override) as resolve:
+        result = pipeline.filter(candidates, job, style, policy)
+    assert [item.label.id for item in result] == [1, 2]
+    assert evaluate.call_count == 2  # AUTO、OFF
+    assert resolve.call_count == 2  # 两种样式路径
+    changed = replace(job, style_override={'labels': {'road': {'size': 24}}})
+    assert pipeline.filter([road], changed, style, policy)[0].style['size'] == 24
+    assert result[0].style['size'] == 12
+    hidden = replace(job, rule_overrides=({'type': 'ROAD_NAME', 'value': 'OFF'},))
+    assert not pipeline.filter([road], hidden, style, policy)
 
 
 def test_building_and_text_paint_reuse_placement_and_match_cold_export(city_job, monkeypatch):
@@ -145,38 +173,115 @@ def test_layout_dependencies_invalidate_reuse(city_job, change):
     assert changed.digest != first.digest
 
 
-def test_font_candidates_reused_only_within_render(monkeypatch, tmp_path):
+def test_road_bounds_are_shared_by_layout_and_repeated_paint(city_job, monkeypatch):
+    measured = []
+    getbbox = ImageFont.FreeTypeFont.getbbox
+
+    def record(font, text, *args, **kwargs):
+        if text == 'Named Road':
+            measured.append(font)
+        return getbbox(font, text, *args, **kwargs)
+
+    monkeypatch.setattr(ImageFont.FreeTypeFont, 'getbbox', record)
+    objects = build(city_job, draft=True).to_dict()['objects']
+    assert sum(obj.get('title') == 'Named Road' for obj in objects) > 1
+    assert len(measured) == 1
+
+
+@pytest.mark.parametrize('scene', ['city_job', 'transit_job'])
+def test_names_share_one_raster_font_per_capture(scene, request, monkeypatch):
+    from test_transit_artwork import build as build_transit
+
+    data = request.getfixturevalue(scene)
+    render = build if scene == 'city_job' else build_transit
+    variants = []
+    font_variant = ImageFont.FreeTypeFont.font_variant
+
+    def record(font, *args, **kwargs):
+        variants.append(font)
+        return font_variant(font, *args, **kwargs)
+
+    monkeypatch.setattr(ImageFont.FreeTypeFont, 'font_variant', record)
+    for capture_count in (1, 2):
+        objects = render(data).to_dict()['objects']
+        assert sum(':name:' in obj['id'] for obj in objects) > 1
+        assert len(variants) == capture_count
+
+
+def test_text_reuse_distinguishes_font_size_text_and_stroke():
+    from csmodernmap.artwork_capture import ArtworkCapture
+    from csmodernmap.layers.label_layer import LabelLayer
+
+    layer = LabelLayer()
+    capture = ArtworkCapture()
+    normal = layer._get_font(14)
+    bold = layer._get_font(14, bold=True)
+    assert capture.raster_font(normal, 56) is not capture.raster_font(bold, 56)
+    assert capture.raster_font(normal, 57).size == 57
+    for font, text, stroke in [(normal, 'Main', 1), (normal, 'Main', 3),
+                               (normal, 'Longer road', 1), (bold, 'Main', 1)]:
+        assert layer._text_bbox(font, text, stroke) == font.getbbox(text, stroke_width=stroke)
+
+
+def test_label_font_resolved_once_per_size_and_render(monkeypatch):
+    from csmodernmap.layers.label_layer import LabelLayer
+
     calls = []
-    chosen = [tmp_path/'one.ttf']
+    original = fonts._candidate_paths
+
     def find(name, bold):
         calls.append((name, bold))
-        return list(chosen)
-    monkeypatch.setattr(fonts, '_find_candidate_paths', find)
-    monkeypatch.setattr(fonts, 'font_covers', lambda path, text: True)
-    with fonts.font_resolution_scope():
-        for text in ('Road', '中文', 'Station'):
-            assert fonts.resolve_text_font('Test', text=text) == chosen[0]
-    assert len(calls) == 1
-    chosen[:] = [tmp_path/'new.ttf']
-    with fonts.font_resolution_scope():
-        assert fonts.resolve_text_font('Test', text='Road') == chosen[0]
-    assert len(calls) == 2
+        return original(name, bold)
+
+    monkeypatch.setattr(fonts, '_candidate_paths', find)
+    layer = LabelLayer()
+    first = layer._get_font(12, 'Test')
+    first_calls = list(calls)
+    assert first_calls
+    assert layer._get_font(12, 'Test') is first
+    assert calls == first_calls
+    LabelLayer()._get_font(12, 'Test')
+    assert calls == first_calls * 2
 
 
-def test_poi_mapping_cache_follows_content_not_temporary_filename(city_job, monkeypatch):
+def test_bundled_poi_mapping_is_read_once(monkeypatch):
+    from csmodernmap.services.poi import direct_mapping
+    reads = []
+    read = direct_mapping._read
+
+    def track(path, *args):
+        reads.append(path)
+        return read(path, *args)
+
+    direct_mapping.clear_cache()
+    monkeypatch.setattr(direct_mapping, "_read", track)
+    path = direct_mapping.bundled_path()
+    snapshot = direct_mapping.load_mapping_snapshot(path)
+    assert snapshot is direct_mapping.load_mapping_snapshot(defaults=True)
+    assert reads == [path]
+
+
+def test_poi_mapping_cache_follows_content_not_temporary_filename(city_job, monkeypatch, tmp_path):
+    from csmodernmap.services.poi.direct_mapping import save_mapping
     _, _, _, session = city_job
-    mapping = {'entry': {'display': True}}
+    entry = {"game": "cs1", "id": "test", "display": True, "icons": {"cn_icons": ""}}
+    mapping = {"cs1::test": entry}
+    paths = [tmp_path / "first.json", tmp_path / "second.json"]
+    for path in paths:
+        save_mapping(mapping, path)
     calls = []
-    monkeypatch.setattr('csmodernmap.services.poi.direct_mapping.load_mapping', lambda path: deepcopy(mapping))
-    def produce(*a, **k):
-        calls.append(k['override_path'])
-        return deepcopy(mapping)
-    monkeypatch.setattr('csmodernmap.services.poi.service.produce', produce)
-    first = session.poi_catalog(override_path='first.json')
-    assert session.poi_catalog(override_path='second.json') is first
-    mapping['entry']['display'] = False
-    changed = session.poi_catalog(override_path='second.json')
-    assert changed != first and calls == ['first.json', 'second.json']
+
+    def produce(*args, direct, **kwargs):
+        calls.append(direct["cs1::test"]["display"])
+        return direct
+
+    monkeypatch.setattr("csmodernmap.services.poi.service.produce", produce)
+    first = session.poi_catalog(override_path=paths[0])
+    assert session.poi_catalog(override_path=paths[1]) is first
+    entry["display"] = False
+    save_mapping(mapping, paths[1])
+    changed = session.poi_catalog(override_path=paths[1])
+    assert changed != first and calls == [True, False]
 
 
 def test_transit_session_reuse_preserves_selection_and_station_identity(transit_job):

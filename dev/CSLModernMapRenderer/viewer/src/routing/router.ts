@@ -15,11 +15,12 @@ type Cost = {cost: number};
 type Segment = {ref: string; index: number};
 const START = '@origin', GOAL = '@destination';
 const DURATION_WAIT_FACTOR = 1.3;
+const DRIVING_DURATION_MODEL = 'car-speed-traffic-v2';
+const TRANSIT_PREFERENCES: TransitPreference[] = ['balanced', 'less-walking', 'fewer-transfers'];
 const finitePoint = (p: unknown): p is XYZ => Array.isArray(p) && p.length === 3 && p.every(Number.isFinite);
 
 export class Router {
-  readonly graph = createGraph<State, Cost>();
-  readonly transitionCount: number;
+  private readonly graph = createGraph<State, Cost>();
   private readonly edges = new Map<string, Edge>();
   private readonly byGeometry = new Map<string, Edge[]>();
   private readonly incoming = new Map<string, Edge[]>();
@@ -44,14 +45,8 @@ export class Router {
 
   private setTransitCost(config: TransitPreference = 'balanced'): void {
     const model = this.data.costModel!;
-    if (model.id === 'transit-roads-v1') {
-      if (config !== 'balanced') throw new RoutingError('INVALID_QUERY', 'Unsupported legacy transit preference');
-      this.transitCost = {walkFactor: model.walkFactor!, boardingCost: model.boardingCost!};
-      this.costConfigId = undefined;
-    } else {
-      if (!Object.hasOwn(model.preferences!, config)) throw new RoutingError('INVALID_QUERY', 'Unknown transit preference');
-      this.transitCost = model.preferences![config]; this.costConfigId = config;
-    }
+    if (!Object.hasOwn(model.preferences!, config)) throw new RoutingError('INVALID_QUERY', 'Unknown transit preference');
+    this.transitCost = model.preferences![config]; this.costConfigId = config;
   }
 
   private boardingCost(from: Edge | undefined, to: Edge): number {
@@ -83,24 +78,22 @@ export class Router {
 
   private secondsPerMeter(edge: Edge): number {
     const limit = edge.speedLimitMps ?? 60/3.6;
-    if (this.durationModel === 'car-speed-limit-v1') return 1/limit;
     const speed = Math.min(limit, edge.congestion == null ? 60/3.6 : Math.max(5/3.6, limit*(1-edge.congestion)));
     return DURATION_WAIT_FACTOR/speed;
   }
 
   constructor(readonly data: NavigationPackage, private readonly transitNetwork = false) {
-    this.durationModel = transitNetwork ? null : data.durationModel ?? 'car-speed-traffic-v2';
+    if (data.durationModel !== undefined && data.durationModel !== DRIVING_DURATION_MODEL)
+      throw new RoutingError('DATA_INCOMPLETE', 'Unsupported driving duration model');
+    this.durationModel = transitNetwork ? null : DRIVING_DURATION_MODEL;
     if (transitNetwork) {
       const model = data.costModel;
-      const valid = (cost: TransitCost | undefined, legacy = false) => cost
+      const valid = (cost: TransitCost | undefined) => cost
         && Number.isFinite(cost.walkFactor) && cost.walkFactor >= 1
-        && Number.isFinite(cost.boardingCost) && (legacy ? cost.boardingCost >= 0 : cost.boardingCost > 0);
-      if (!model || (model.id === 'transit-roads-v1'
-        ? !valid(model as TransitCost, true)
-        : !['transit-roads-v2', 'transit-roads-v3'].includes(model.id) || !model.preferences
-          || model.id === 'transit-roads-v3' && !validTimeModel(model.timeModel)
-          || Object.keys(model.preferences).length !== 3
-          || !(['balanced', 'less-walking', 'fewer-transfers'] as const).every(key => valid(model.preferences![key]))))
+        && Number.isFinite(cost.boardingCost) && cost.boardingCost > 0;
+      if (!model || model.id !== 'transit-roads-v3' || !model.preferences || !validTimeModel(model.timeModel)
+          || Object.keys(model.preferences).length !== TRANSIT_PREFERENCES.length
+          || !TRANSIT_PREFERENCES.every(key => valid(model.preferences![key])))
         throw new RoutingError('DATA_INCOMPLETE', 'Invalid transit cost model');
       this.setTransitCost();
     }
@@ -115,8 +108,7 @@ export class Router {
         throw new RoutingError('DATA_INCOMPLETE', 'Invalid driving preference model');
     }
     if (data.routingSchemaVersion !== 1 || !data.snapshotId || !data.graphRevision
-        || !data.costRevision || !data.nodes || !data.geometries || !Array.isArray(data.edges)
-        || data.durationModel !== undefined && !['car-speed-limit-v1', 'car-speed-traffic-v2'].includes(data.durationModel))
+        || !data.costRevision || !data.nodes || !data.geometries || !Array.isArray(data.edges))
       throw new RoutingError('DATA_INCOMPLETE');
     for (const [ref, points] of Object.entries(data.geometries)) {
       if (!Array.isArray(points) || points.length < 2 || !points.every(finitePoint))
@@ -173,13 +165,6 @@ export class Router {
       }
       this.graph.addNode(edge.id, {position: to});
     }
-    let transitionCount = 0;
-    for (const edge of data.edges) {
-      for (const next of this.outgoing.get(edge.toNode) ?? []) {
-        if (this.turnAllowed(edge, next)) transitionCount++;
-      }
-    }
-    this.transitionCount = transitionCount;
     const visitVirtualLinks = this.graph.forEachLinkedNode;
     // A* 只枚举当前到达方向的转移，避免常驻每个路口的入度×出度对象。
     this.graph.forEachLinkedNode = (id, visit, oriented) => {
@@ -193,12 +178,14 @@ export class Router {
     };
     this.graph.endUpdate();
     this.exactNodeGeometry = exactNodeGeometry;
-    const arms = new Map<string, number>();
-    // 双向边只算一条物理道路；自环在同一节点有两个路口分支。
-    for (const [edge] of this.byGeometry.values()) {
-      for (const node of [edge.fromNode, edge.toNode]) arms.set(node, (arms.get(node) ?? 0) + 1);
+    if (!transitNetwork) {
+      const arms = new Map<string, number>();
+      // 双向边只算一条物理道路；自环在同一节点有两个路口分支。
+      for (const [edge] of this.byGeometry.values()) {
+        for (const node of [edge.fromNode, edge.toNode]) arms.set(node, (arms.get(node) ?? 0) + 1);
+      }
+      for (const [node, count] of arms) if (count >= 3) this.junctions.add(node);
     }
-    for (const [node, count] of arms) if (count >= 3) this.junctions.add(node);
     for (const [ref] of this.byGeometry) {
       if (this.lengths.get(ref)!.at(-1) === 0 || transitNetwork && this.byGeometry.get(ref)![0].mode !== 'WALK') continue;
       for (let i = 1; i < data.geometries[ref].length; i++) this.segments.push({ref, index: i});
@@ -209,15 +196,15 @@ export class Router {
       this.index!.add(Math.min(a[0], b[0]), Math.min(a[2], b[2]), Math.max(a[0], b[0]), Math.max(a[2], b[2]));
     }
     this.index?.finish();
-    if (transitNetwork && data.costModel?.id === 'transit-roads-v3') {
-      this.planner = new TimePlanner(data, data.costModel.timeModel!);
-      this.timing = new JourneyTiming(data);
+    if (transitNetwork) {
+      this.timing = new JourneyTiming(data, data.costModel!.timeModel!, this.edges);
+      this.planner = new TimePlanner(data, this.timing.model, this.timing.owners);
     }
   }
 
-  private setDrivingPreferences(options: DrivingPreferences | boolean, profile: RoutingProfile): void {
-    const {avoidHighways, preferHighways, preferMainRoads, avoidCongestion} = typeof options === 'boolean'
-      ? {avoidHighways: options} : options;
+  private setDrivingPreferences(options: DrivingPreferences, profile: RoutingProfile): void {
+    if (!options || typeof options !== 'object') throw new RoutingError('INVALID_QUERY');
+    const {avoidHighways, preferHighways, preferMainRoads, avoidCongestion} = options;
     const values = [avoidHighways, preferHighways, preferMainRoads, avoidCongestion];
     const {capabilities, costModel} = this.data;
     if (values.some(value => value !== undefined && typeof value !== 'boolean')
@@ -250,7 +237,7 @@ export class Router {
     return this.transitRouter ??= new Router({...this.data, ...this.data.transit, durationModel: undefined, transit: undefined}, true);
   }
 
-  drivingCandidates(origin: Snap, destination: Snap, preferences: DrivingPreferences | boolean = {}): DrivingCandidate[] {
+  drivingCandidates(origin: Snap, destination: Snap, preferences: DrivingPreferences = {}): DrivingCandidate[] {
     const profiles: DrivingProfile[] = this.data.costModel?.id === 'car-balanced-v1'
       ? ['car-balanced', 'car-shortest', 'car-fastest'] : ['car-shortest', 'car-fastest'];
     const routes = new Map<string, DrivingCandidate>();
@@ -266,14 +253,12 @@ export class Router {
 
   async candidates(origin: Snap, destination: Snap, excludedModes?: ReadonlySet<string>): Promise<TransitCandidate[]> {
     if (!this.transitNetwork) return this.transit().candidates(origin, destination, excludedModes);
-    const preferences: TransitPreference[] = this.data.costModel!.id !== 'transit-roads-v1'
-      ? ['balanced', 'less-walking', 'fewer-transfers'] : ['balanced'];
-    const results: {preference: TransitGenerator; route: RouteResult}[] = preferences.map(preference => ({
+    const results: {preference: TransitGenerator; route: RouteResult}[] = TRANSIT_PREFERENCES.map(preference => ({
       preference, route: this.route(origin, destination, false, 'transit', preference, excludedModes),
     }));
     if (this.planner && [...this.planner.unknownModes].some(mode => !excludedModes?.has(mode))) {
       // Use distance preferences for services without timing data.
-      for (const preference of preferences) {
+      for (const preference of TRANSIT_PREFERENCES) {
         const route = this.route(origin, destination, false, 'transit', preference, excludedModes, undefined, true);
         if (route.durationSeconds === null) results.push({preference, route});
       }
@@ -317,7 +302,7 @@ export class Router {
     return ranked.filter(route => chosen.has(route));
   }
 
-  snap(position: XYZ, profile: RoutingProfile = 'car-shortest', target?: SnapTarget, preferences: DrivingPreferences | boolean = {}): Snap[] {
+  snap(position: XYZ, profile: RoutingProfile = 'car-shortest', target?: SnapTarget, preferences: DrivingPreferences = {}): Snap[] {
     this.setDrivingPreferences(preferences, profile);
     if (profile === 'transit' && !this.transitNetwork) return this.transit().snap(position, profile, target);
     if (!finitePoint(position)) throw new RoutingError('INVALID_ENDPOINT');
@@ -374,7 +359,7 @@ export class Router {
 
   route(origin: Snap, destination: Snap, knownRulesOnly = false, profile: RoutingProfile = 'car-shortest',
     costConfigId?: TransitPreference, excludedModes?: ReadonlySet<string>,
-    avoidedLines?: ReadonlySet<string>, distanceSearch = false, preferences: DrivingPreferences | boolean = {}): RouteResult {
+    avoidedLines?: ReadonlySet<string>, distanceSearch = false, preferences: DrivingPreferences = {}): RouteResult {
     this.setDrivingPreferences(preferences, profile);
     if (profile === 'transit' && !this.transitNetwork)
       return this.transit().route(origin, destination, knownRulesOnly, profile, costConfigId, excludedModes);
@@ -499,21 +484,28 @@ export class Router {
 
   private result(traversals: RouteResult['traversals'], emptyGeometry: XYZ[] = []): RouteResult {
     const geometry: XYZ[] = [], maneuvers: Maneuver[] = [];
-    const roadNames = new Set<string>();
+    const roadNames = this.transitNetwork ? null : new Set<string>();
     let previousPoints: XYZ[] = [];
     let previousEdge: Edge | undefined;
     const durationModel = this.durationModel;
-    const trafficDuration = durationModel === 'car-speed-traffic-v2';
     let durationSeconds: number | null = durationModel ? 0 : null;
     let distanceM = 0, cost = 0, missingTraffic = 0, missingSpeed = 0, legacySpeed = 0;
     const trip = this.transitNetwork ? itinerary(this.data, traversals, this.edges) : undefined;
     for (const traversal of traversals) {
       const edge = this.edges.get(traversal.edgeId)!;
-      if (edge.name) roadNames.add(edge.name);
       const from = edge.reverse ? 1-traversal.fromFraction : traversal.fromFraction;
       const to = edge.reverse ? 1-traversal.toFraction : traversal.toFraction;
       const points = slice(this.data.geometries[edge.geometryRef], this.lengths.get(edge.geometryRef)!, from, to);
       const length = (traversal.toFraction-traversal.fromFraction)*edge.lengthM;
+      for (const point of points) if (!geometry.length || distance(geometry.at(-1)!, point) > 1e-8) geometry.push(point);
+      distanceM += length;
+      if (this.profile !== 'car-fastest')
+        cost += (traversal.toFraction-traversal.fromFraction)*this.edgeCost(edge) + this.boardingCost(previousEdge, edge);
+      if (!roadNames) {
+        previousEdge = edge;
+        continue;
+      }
+      if (edge.name) roadNames.add(edge.name);
       const junction = previousEdge !== undefined && this.junctions.has(edge.fromNode);
       const reversesEdge = previousEdge?.geometryRef === edge.geometryRef && previousEdge.reverse !== edge.reverse;
       let kind: Maneuver['kind'] = maneuvers.length ? 'continue' : 'depart';
@@ -531,10 +523,6 @@ export class Router {
       const last = maneuvers.at(-1);
       if (last && !junction && !reversesEdge) last.distanceM += length;
       else maneuvers.push({kind, roadName: edge.name, distanceM: length});
-      for (const point of points) if (!geometry.length || distance(geometry.at(-1)!, point) > 1e-8) geometry.push(point);
-      distanceM += length;
-      if (this.profile !== 'car-fastest')
-        cost += (traversal.toFraction-traversal.fromFraction)*this.edgeCost(edge) + this.boardingCost(previousEdge, edge);
       if (durationSeconds !== null) durationSeconds += length*this.secondsPerMeter(edge);
       if (edge.congestion == null) missingTraffic++;
       if (edge.speedLimitMps == null) missingSpeed++;
@@ -543,9 +531,9 @@ export class Router {
       previousEdge = edge;
     }
     if (this.profile === 'car-fastest') cost = durationSeconds!;
-    maneuvers.push({kind: 'arrive', roadName: '', distanceM: 0});
+    if (!this.transitNetwork) maneuvers.push({kind: 'arrive', roadName: '', distanceM: 0});
     if (geometry.length === 1) geometry.push(geometry[0]);
-    return {status: 'ok', costProfile: this.profile, cost, durationSeconds, durationModel, roadNames: [...roadNames],
+    return {status: 'ok', costProfile: this.profile, cost, durationSeconds, durationModel, roadNames: roadNames ? [...roadNames] : [],
       ...trip, ...this.drivingPreferences,
       ...(this.costConfigId ? {costConfigId: this.costConfigId} : {}),
       costUnit: this.profile === 'car-shortest' ? 'meter' : this.profile === 'car-fastest' ? 'seconds' : 'preference-meter',
@@ -555,7 +543,7 @@ export class Router {
         : {topology: 'native-node-id', direction: 'exported', access: 'native-car-lanes',
         turns: 'unverified', speed: missingSpeed ? 'partial-or-missing' : legacySpeed ? 'prefab-limit' : 'effective-limit',
         traffic: missingTraffic ? 'partial-or-missing' : 'snapshot', endpointAccess: 'nearest-road',
-        duration: trafficDuration ? 'speed-and-traffic-with-wait-factor' : 'speed-limit-without-delays'},
+        duration: 'speed-and-traffic-with-wait-factor'},
       warningCodes: this.transitNetwork ? ['WALK_ALONG_ROADS', 'TIMETABLE_UNAVAILABLE',
         ...(trip!.legs.some(leg => leg.schematic) ? ['TRANSIT_SCHEMATIC'] : []), ...(this.data.rangeLimited ? ['RANGE_LIMITED'] : [])]
         : ['TURN_RULES_UNVERIFIED', 'THIRD_PARTY_RULES_UNVERIFIED',

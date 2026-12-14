@@ -6,7 +6,8 @@ import pytest
 from csmodernmap.building_catalog import BuildingCatalog
 from csmodernmap.cmm import DisplayName
 from pathlib import Path
-from urllib.parse import unquote, urlparse
+from urllib.parse import urlparse
+from urllib.request import url2pathname
 from test_building_category_colors import building, document
 from test_object_inspector import server
 
@@ -34,6 +35,23 @@ def test_all_buildings_include_unnamed_and_merge_only_exported_children(game):
     assert doc.to_dict() == before
 
 
+def test_rows_resolve_names_once_per_member_even_if_child_precedes_parent(monkeypatch):
+    items = [building(1, 'None', parent=2), building(2, 'Education')]
+    catalog = BuildingCatalog(document('cs1', items))
+    resolve = catalog.names.building
+    seen = []
+
+    def name(item):
+        seen.append(item.id)
+        return resolve(item)
+
+    monkeypatch.setattr(catalog.names, 'building', name)
+    row, = catalog.rows()
+    assert row['id'] == 2 and row['memberIds'] == [1, 2]
+    assert row['memberNames']['2'] == row['name']
+    assert sorted(seen) == [1, 2]
+
+
 def test_child_id_contract_is_also_used():
     items = [building(1, 'Education'), building(2, 'Education')]
     items[0].child_ids = [2]
@@ -47,7 +65,7 @@ def test_row_uses_actual_poi_icon_file(game, native):
     for appearance in ('light', 'dark'):
         uri = catalog.rows({'poi_icons': {'appearance': appearance}})[0]['iconPath']
         assert uri.startswith('file:///')
-        path = Path(unquote(urlparse(uri).path).lstrip('/'))
+        path = Path(url2pathname(urlparse(uri).path))
         assert path.is_file() and path.suffix == '.png'
         assert ('dark' in path.parts) == (appearance == 'dark')
     item.category_id = 'no-such-asset'

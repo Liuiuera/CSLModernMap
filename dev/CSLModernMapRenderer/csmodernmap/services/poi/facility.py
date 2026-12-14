@@ -10,7 +10,6 @@ from typing import Any, Iterable, Mapping
 from ...built_area import WORLD_MIN
 from ...cmm import DisplayName, FacilityGroup, Polygon, SemanticLevel, Vec2, Vec3
 from .classifier import functional_area_kind
-from .mapping_registry import PoiMappingRegistry, load_mapping_registry
 
 FACILITY_KINDS = frozenset({
     "airport", "campus", "university", "park", "zoo", "amusement",
@@ -191,14 +190,7 @@ def _polygon(points: Iterable[Any]) -> Polygon | None:
     values = [item for item in values if item is not None]
     if len(values) < 3:
         return None
-    from ...cmm import Vec2
     return Polygon(tuple(Vec2(x, z) for x, z in values))
-
-
-def _point_in_polygon(x: float, z: float, polygon: Polygon) -> bool:
-    points = tuple((_xz(point) for point in polygon.points))
-    points = tuple(point for point in points if point is not None)
-    return _point_in_ring(x, z, points)
 
 
 def _point_in_ring(x, z, points):
@@ -379,10 +371,6 @@ def _building_display_name(building: Any) -> DisplayName:
     return DisplayName(text, source if source in {"custom", "game"} else "game")
 
 
-def _building_name(building: Any) -> str:
-    return _building_display_name(building).text
-
-
 def _samples(buildings: Iterable[Any]) -> tuple[tuple[float, float], ...]:
     result = []
     for building in buildings:
@@ -450,8 +438,7 @@ def _components(buildings: list[Any]) -> tuple[dict[int, list[Any]], list[str]]:
         else:
             root = current
         roots[root].append(building)
-    return {root: sorted(items, key=lambda item: int(item.id))
-            for root, items in roots.items()}, issues
+    return dict(roots), issues
 
 
 def _make_group_id(level: SemanticLevel, source_id: int) -> str:
@@ -460,11 +447,7 @@ def _make_group_id(level: SemanticLevel, source_id: int) -> str:
     return f"{prefix}:park:{int(source_id)}"
 
 
-def build_facility_groups(
-    mapdata: Any,
-    *,
-    mapping: PoiMappingRegistry | None = None,
-) -> FacilityGroupCatalog:
+def build_facility_groups(mapdata: Any) -> FacilityGroupCatalog:
     """根据导出网格、边界和所有者构建设施归属。"""
     buildings = [item for item in (getattr(mapdata, "buildings", ()) or ())
                  if _id(getattr(item, "id", 0)) is not None]
@@ -522,6 +505,8 @@ def build_facility_groups(
             owned_components.add(root)
             component_zone[root] = min(
                 owned, key=lambda zone: (KIND_PRIORITY.get(zone.kind, 99), zone.id))
+            continue
+        if not has_zone_geometry:
             continue
         samples = _samples(members)
         scores: dict[int, int] = defaultdict(int)
@@ -704,18 +689,3 @@ def build_facility_groups(
                          if zone.boundary is not None},
         issues=tuple(dict.fromkeys(issues)),
     )
-
-
-def scoped_override(
-    building: Any,
-    catalog: FacilityGroupCatalog,
-    mapping: PoiMappingRegistry,
-) -> Any | None:
-    """存在时返回受区域归属限制的建筑映射覆盖。"""
-    bid = _id(getattr(building, "id", 0))
-    if bid is None:
-        return None
-    area_kind = catalog.building_zone_kind.get(bid, "")
-    if not area_kind:
-        return None
-    return mapping.lookup_area_override(area_kind, _building_name(building))
