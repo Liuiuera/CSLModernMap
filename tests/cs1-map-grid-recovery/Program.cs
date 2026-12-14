@@ -20,10 +20,10 @@ internal static class Program
         if (args.Length != 1) throw new ArgumentException("Expected fixture output directory");
         Directory.CreateDirectory(args[0]);
         Require(XMLMapTileGrid.ForCity(false, 100).Columns == 9, "Disabled mod retains ordinary layout");
-        foreach (int patches in new[] { 81, 100 })
+        foreach (int patches in new[] { 0, 81, 99, 100, 144 })
         {
             var snapshot = MapSnapshot.ForCity(true, patches);
-            int side = patches == 81 ? 1081 : 1201;
+            int side = patches == 100 ? 1201 : 1081;
             int count = side * side;
             Require(snapshot.MapTileGrid.TerrainResolution == side, "Known resolution");
             var heights = new ushort[count];
@@ -39,7 +39,7 @@ internal static class Program
             Require(BitConverter.ToSingle(snapshot.TerrainWater, (count - 1) * 4) == 3, "Last water retained");
             JObject mapped = CmmMapper.Map(snapshot);
             Require((int)mapped["terrain"]["height"]["rows"] == side, "Mapped grid retained");
-            Require((int)mapped["extensions"]["map_tile_grid"]["columns"] == (patches == 81 ? 9 : 10), "Known extent retained");
+            Require((int)mapped["extensions"]["map_tile_grid"]["columns"] == (patches == 100 ? 10 : 9), "Known extent retained");
             Require(snapshot.Problems.Count == 0, "Valid grid has no recovery warning");
         }
         foreach (int patches in new[] { 0, 99, 144 })
@@ -64,17 +64,16 @@ internal static class Program
                 Name = "Outer Road", Width = 16, GrowthInitial = true, BuildIndex = 0,
                 Points = new List<XMLVector3> { P(9500, 9300), P(11000, 9500) } });
             snapshot.Networks.Add(7, new NetworkFacts { Kind = "ROAD", Mode = "GROUND", CarLaneCount = 2,
-                CarForward = true, CarBackward = true, Tracks = { "TRAM" }, TrackWidth = { { "TRAM", 3 } },
-                TrackGeometry = { { "TRAM", snapshot.SegmentList[0].Points } } });
+                CarForward = true, CarBackward = true, Tracks = { "TRAM" } });
             snapshot.BuildingList.Add(new XMLBuilding { Id = 8, Name = "Outer School", Service = "Education",
                 Points = new List<XMLVector3> { P(10900, 9700), P(11100, 9700), P(11100, 9900), P(10900, 9900) } });
             JObject document = CmmMapper.Map(snapshot);
-            Require(((JArray)document["networks"]).Count == 2 && ((JArray)document["buildings"]).Count == 1, "City objects survive");
+            Require(((JArray)document["networks"]).Count == 1 && ((JArray)document["buildings"]).Count == 1, "City objects survive");
             Require((int)document["terrain"]["height"]["rows"] == side &&
                 (int)document["terrain"]["water_depth"]["cols"] == side, "Both standard grids exported");
             Require((int)document["extensions"]["map_tile_grid"]["columns"] == 9, "Archive declares 81 tiles");
             string path = Path.Combine(args[0], "standard-grid-" + patches + ".cmm");
-            CmmWriter.Write(document, path, true);
+            CmmWriter.Write(document, path);
             var summary = ExportSummary.FromDocument(document, path, DateTime.UtcNow);
             Require(summary.Issues == 0, "Using the standard layout is not an export issue");
             using (var archive = ZipFile.OpenRead(path))
@@ -83,10 +82,10 @@ internal static class Program
                 var restored = JObject.Parse(reader.ReadToEnd());
                 Require((int)restored["networks"][0]["id"] == 7 && (int)restored["buildings"][0]["id"] == 8,
                     "Written archive preserves road and building");
-                Require((string)restored["networks"][1]["kind"] == "TRAM", "Derived tram track is present");
+                Require((string)restored["networks"][0]["track_kinds"][0] == "TRAM", "Shared tram track is present");
                 foreach (var network in restored["networks"])
                     Require((bool)network["growth_initial"] && (uint)network["build_index"] == 0,
-                        "Road and derived track retain their initial construction order");
+                        "Road and shared track retain their initial construction order");
             }
         }
         Console.WriteLine("Known 81/100 grids and standard fallback for 0/99/144 patches passed production capture, mapping and archive checks.");

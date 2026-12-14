@@ -128,8 +128,8 @@ def test_standard_grid_fallback_retains_outer_road_track_and_building(modern_sty
     if not path:
         pytest.skip("Set CS1_UNKNOWN_GRID_FIXTURE to the production C# map-grid recovery archive")
     doc = load_document(path, validate=True)
-    assert [(segment.id, segment.kind.value) for segment in doc.networks] == [
-        (7, "ROAD"), (-57, "TRAM")]
+    assert [(segment.id, segment.kind.value, segment.track_kinds) for segment in doc.networks] == [
+        (7, "ROAD", ["TRAM"])]
     assert [building.id for building in doc.buildings] == [8]
     assert document_bounds(doc) == (-8640, -8640, 8640, 8640)
     assert doc.terrain.height.values.shape == doc.terrain.water_depth.values.shape == (1081, 1081)
