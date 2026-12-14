@@ -80,7 +80,7 @@ def build_transit_artwork(job, document, *, document_epoch, revision,
         context = RenderContext(image, ImageDraw.Draw(image), transform, overlay.style,
             world_x0=bounds[0], world_z0=bounds[1], world_x1=bounds[2], world_z1=bounds[3],
             zoom=transform.zoom, final_zoom=transform.zoom, detail_mode=artwork_job.detail_mode,
-            rotation=artwork_job.derive_params["rotation"], canvas_width=size[0], canvas_height=size[1],
+            rotation=artwork_job.derive_params["rotation"],
             shared={"artwork_capture": capture}, session=session, render_job=artwork_job,
             progress=transport_progress)
         for layer in overlay._layers:

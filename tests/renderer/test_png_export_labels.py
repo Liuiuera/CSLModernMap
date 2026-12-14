@@ -55,7 +55,7 @@ def test_png_contains_each_enabled_name_and_respects_switches(backend, tmp_path,
     backend.source_file = "named.cmm"
     backend.size, backend.aa = size, aa
     backend.layer_visibility = {"poi": True, "label": True}
-    backend.road_names = backend.district_names = backend.zone_names = backend.poi_names = True
+    backend.road_names = backend.district_names = True
     colors = {"road": "#ef0102", "district": "#03ee04"}
     style = backend.current_style_data()
     for kind, color in colors.items():
@@ -120,6 +120,20 @@ def test_png_contains_each_enabled_name_and_respects_switches(backend, tmp_path,
     assert np.array_equal(render(disabled), render(poi_only))
 
 
+def test_label_master_switch_is_applied_when_capturing_poi_visibility(backend):
+    backend.layer_visibility = {"poi": True, "label": False}
+    backend.split_map_symbols = True
+    backend.set_map_symbol_visibility({"poi": True, "poi_text": True})
+    visibility = _all_poi_visible()
+    hidden = backend.capture_png_export_job("map", poi_visibility_snapshot=visibility)
+    backend.layer_visibility["label"] = True
+    shown = backend.capture_png_export_job("map", poi_visibility_snapshot=visibility)
+    assert "label" not in hidden["layers"] and "label" in shown["layers"]
+    assert not any(hidden["ui"]["poi_visibility_snapshot"]["icons"].values())
+    assert shown["ui"]["poi_visibility_snapshot"] == visibility == _all_poi_visible()
+    assert "park_names" not in shown["ui"]
+
+
 def test_interchange_names_and_label_layer_are_independent(backend, monkeypatch):
     from csmodernmap import interchanges
     from csmodernmap.gui_render_worker import run_interchanges_task
@@ -153,7 +167,7 @@ def test_export_snapshot_is_independent_of_later_live_settings(backend, monkeypa
     backend.source_file = "before.cmm"
     backend.size, backend.aa, backend.rotation = 2048, True, 90
     backend.layer_visibility = {"label": True, "poi": True, "road": True}
-    backend.road_names = backend.poi_names = True
+    backend.road_names = True
     backend.poi_hidden_categories = {"school"}
     backend.merge_enabled, backend.merge_distance = False, 321
     backend.apply_style_override("terrain.mode", "shade")
@@ -174,7 +188,7 @@ def test_export_snapshot_is_independent_of_later_live_settings(backend, monkeypa
                             layer_snapshot=backend.layer_visibility)
     request = ExportRequest.from_dict(request.to_dict())
     backend.source_file = "after.cmm"
-    backend.road_names = backend.poi_names = False
+    backend.road_names = False
     backend.layer_visibility.clear()
     backend.rotation = 0
     backend.apply_style_override("terrain.shade", 0)
@@ -185,8 +199,14 @@ def test_export_snapshot_is_independent_of_later_live_settings(backend, monkeypa
     assert job["file"] == "before.cmm"
     assert tuple(job["region"]) == region.bounds
     assert job["aa"] and job["ui"]["rotation"] == 90
-    assert job["size"] == 2048 and job["sel_size"] == 2048
-    assert job["ui"]["road_names"] and job["ui"]["poi_names"]
+    assert job["size"] == 2048 and "sel_size" not in job
+    assert job["ui"]["road_names"]
+    assert job["ui"].keys().isdisjoint({
+        "text_enabled", "poi_names", "transport_names", "poi_player_names", "poi_important_names",
+        "poi_building", "poi_transit", "poi_density", "merge_enabled", "merge_distance", "merge_overrides",
+        "same_facility_merge", "facility_hierarchy_enabled", "building_merge_enabled", "transit_merge_enabled",
+        "facility_child_min_zoom", "block_gap_m", "hub_core_m",
+    })
     assert job["ui"]["poi_profile"]["target"] == "normal_png"
     assert job["ui"]["poi_profile"]["groups"]["transit"]["distance_m"] == 222.0
     assert job["ui"]["poi_visibility_snapshot"] == visibility

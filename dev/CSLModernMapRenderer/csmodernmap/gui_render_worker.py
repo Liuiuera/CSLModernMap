@@ -286,9 +286,6 @@ def run_render_task(
     growth_index=None,
     check_cancel=lambda: None,
 ) -> dict:
-    from .progress import StageTimer
-
-    timer = StageTimer()
     check_cancel()
     document = session.document
     growth_frame = None
@@ -303,23 +300,16 @@ def run_render_task(
     if job.get("growthStage", 100) == 100 and job.get("satellite_filtered_path"):
         document._satellite_filtered = (tuple(job["satellite_filter_key"]),
                                         Path(job["satellite_filtered_path"]).read_bytes())
-    timer.start("resolve_region")
     mapdata = session._legacy_view()
     if mapdata.traffic is not None:
         document.traffic = mapdata.traffic
     region, canvas_size = _resolve_region(job)
-    timer.end("resolve_region")
-
-    timer.start("build_renderer")
     renderer = _build_normal_renderer(
         job["ui"], job["style"], job["layers"], canvas_size,
         job_kind=job.get("job_kind", "normal"),
     )
     renderer.growth_frame = growth_frame
     renderer.cancel_check = check_cancel
-    renderer.preview_callback = None if job.get("final_png") else getattr(progress, "preview", None)
-    timer.end("build_renderer")
-    timer.start("render.layers")
     check_cancel()
     image = renderer.render(
         document,
@@ -328,11 +318,8 @@ def run_render_task(
         aa_downsample=2 if job.get("aa") else 1,
         session=session,
     )
-    timer.end("render.layers")
     check_cancel()
-    stats = dict(renderer.last_stats)
-    timer.merge_into(stats)
-    return {"image": image, "stats": stats}
+    return {"image": image, "stats": dict(renderer.last_stats)}
 
 
 def write_growth_gif(job, target, *, session, progress, check_cancel):
@@ -399,9 +386,7 @@ def _render_transit_base(job, document, session, canvas_size, region, *, progres
     ordinary_mode = str(opts.get("ordinary_pois", "hidden"))
     ordinary_image = None
     if ordinary_mode in {"dim", "visible"}:
-        ordinary_ui = {**ui, "poi_transit": False, "poi_building": True,
-                       "text_enabled": True, "poi_names": True}
-        ordinary = _build_normal_renderer(ordinary_ui, style, ["poi"], canvas_size,
+        ordinary = _build_normal_renderer(ui, style, ["poi"], canvas_size,
                                            "normal", poi_sublayer="building")
         ordinary.transparent = True
         ordinary_image = ordinary.render(document, region=region,
@@ -497,7 +482,6 @@ def run_transit_task(
     img = img.convert("RGBA")
     img.alpha_composite(img_tr)
     img = img.convert("RGB")
-    stats["transit_overlay"] = r_tr.last_stats.get("transport", 0)
 
     if "watermark" in layers:
         WatermarkLayer.draw_on_image(

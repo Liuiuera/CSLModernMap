@@ -14,17 +14,17 @@ def format_capabilities(context, *, growth=False):
     if context == ContextMode.METRO:
         # 编辑器直接保存工程和图像。引擎只从城市线路生成 RMG 目录。
         return {"RMG": dict(targetKind="directory", outputProfileTarget=None, outputFields=[],
-                            showsRange=False, showsPoiProfile=False, resultImage=False)}
+                            showsRange=False, showsPoiProfile=False)}
     target = "transit_png" if context == ContextMode.TRANSIT else "normal_png"
     png = dict(targetKind="file", outputProfileTarget=target,
                outputFields=["size", "rotation", "elementScale"],
-               showsRange=True, showsPoiProfile=True, resultImage=True)
+               showsRange=True, showsPoiProfile=True)
     if context == ContextMode.NORMAL and growth:
         from ..city_growth import GROWTH_GIF_DEFAULT_SIZE, GROWTH_GIF_SIZES
         gif = dict(png, outputFields=["size", "rotation"], sizePresets=GROWTH_GIF_SIZES,
-                   defaultSize=GROWTH_GIF_DEFAULT_SIZE, resultImage=False)
+                   defaultSize=GROWTH_GIF_DEFAULT_SIZE)
         return {"PNG": png, "GIF": gif}
-    html = dict(png, outputFields=["rotation", "htmlQuality"], showsPoiProfile=False, resultImage=False)
+    html = dict(png, outputFields=["rotation", "htmlQuality"], showsPoiProfile=False)
     return {"PNG": png, "HTML": html}
 
 

@@ -107,8 +107,8 @@ def test_map_station_fields_use_views_and_preserve_poi_settings(engine, tmp_path
 def test_workers_and_preview_default_without_view_or_legacy_options(engine):
     _, backend = engine
     ui = backend._capture_ui_state()
-    for key in ("map_transport", "merge_overrides", "merge_enabled", "merge_distance"):
-        del ui[key]
+    assert {"merge_overrides", "merge_enabled", "merge_distance"}.isdisjoint(ui)
+    del ui["map_transport"]
     theme = ui["style_overrides"][backend.theme_stem]
     theme["transports"]["station"].update(
         merge_enabled=False, merge_range=90,

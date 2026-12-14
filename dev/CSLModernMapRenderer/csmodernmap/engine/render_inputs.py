@@ -126,9 +126,7 @@ def enabled_layers(self) -> list[str]:
 
 
 _SWITCHES = (
-    "accurate_intersections", "poi_names", "poi_game_names", "road_game_names", "transport_names",
-    "poi_player_names", "poi_important_names", "poi_building", "poi_transit", "merge_enabled",
-    "same_facility_merge", "facility_hierarchy_enabled", "building_merge_enabled", "transit_merge_enabled",
+    "accurate_intersections", "poi_game_names", "road_game_names",
     "road_names", "road_player_names", "district_names",
 )
 
@@ -140,16 +138,9 @@ def capture_ui_state(self) -> dict:
         style_overrides={self.theme_stem: style},
         rotation=self.rotation,
         terrain=terrain_ui_state(style.get("terrain", {})),
-        text_enabled=bool(self.layer_visibility.get("label", False)),
         poi_hidden_categories=sorted(self.poi_hidden_categories),
         show_decorative_pois=self.show_decorative_pois,
-        poi_density=self.poi_density,
-        merge_distance=float(self.merge_distance),
-        merge_overrides=deepcopy(self.merge_overrides),
         facility_poi_overrides=dict(self.facility_poi_overrides),
-        facility_child_min_zoom=float(self.facility_child_min_zoom),
-        block_gap_m=float(self.block_gap_m),
-        hub_core_m=float(self.hub_core_m),
         transit_types=list(self.transit_types),
         map_transport=self.map_transit_options(render=True, style=style),
         transit_line_ids=deepcopy(self._map_line_ids),
@@ -159,8 +150,6 @@ def capture_ui_state(self) -> dict:
         watermark_text=(self.watermark_text or "").strip() or None,
         poi_mapping_override=str(self.poi_mapping_override),
     )
-    if self.split_map_symbols:
-        ui["park_names"] = self.map_symbol_visibility()["poi_text"]
     return ui
 
 
@@ -179,7 +168,7 @@ def attach_poi_render_config(self, job: dict, target: str, profile=None, visibil
 
 def base_job(self, size: int) -> dict:
     return {"file": self.source_file, "style": self.theme_stem, "layers": self._enabled_layers(),
-            "size": int(size), "sel_size": self.size, "ui": self._capture_ui_state()}
+            "size": int(size), "ui": self._capture_ui_state()}
 
 
 def build_job(self, size: int) -> dict:
@@ -247,7 +236,7 @@ def build_png_export_job(self, profile_target, region, profile, *, transit_optio
     size = profile["size"]
     job = (self._build_transit_job(transit_options) if transit
            else self._build_job(size))
-    job.update(size=size, sel_size=size, elementScale=profile["elementScale"],
+    job.update(size=size, elementScale=profile["elementScale"],
                aa=(2 if profile["aa"] else 1) if transit else profile["aa"])
     ui = job["ui"]
     ui.update(rotation=profile["rotation"], elementScale=profile["elementScale"])
@@ -258,7 +247,7 @@ def build_png_export_job(self, profile_target, region, profile, *, transit_optio
     target = profile_target if poi_profile_target is None else poi_profile_target
     job["poi_profile"] = self._attach_poi_render_config(
         job, target, profile=poi_profile, visibility_snapshot=poi_visibility_snapshot, map_symbols=not transit)
-    if not transit and not ui["text_enabled"]:
+    if not transit and "label" not in job["layers"]:
         visibility = ui["poi_visibility_snapshot"]
         visibility["icons"] = dict.fromkeys(visibility["icons"], False)
     if not transit and include_satellite and self.layer_visibility.get("satellite"):

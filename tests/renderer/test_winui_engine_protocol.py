@@ -34,9 +34,6 @@ class _Backend:
     def close(self) -> None:
         self.closed = True
 
-    def discard_png_result(self) -> None:
-        pass
-
 
 def test_open_announces_epoch_before_synchronous_load_failure(tmp_path):
     from csmodernmap.task_error import TaskFailure, capture_error
@@ -901,7 +898,6 @@ def test_format_capabilities_match_context_and_visible_controls():
     assert normal["HTML"]["outputFields"] == ["rotation", "htmlQuality"]
     assert normal["HTML"]["outputProfileTarget"] == "normal_png"
     assert normal["PNG"]["showsPoiProfile"] and not normal["HTML"]["showsPoiProfile"]
-    assert normal["PNG"]["resultImage"] and not normal["HTML"]["resultImage"]
     for context in (ContextMode.SELECTION, ContextMode.RANDOM_SPOT):
         assert EngineServer._format_capabilities(context) == normal
 
@@ -919,7 +915,10 @@ def test_format_capabilities_match_context_and_visible_controls():
     assert metro["RMG"]["targetKind"] == "directory"
     assert not metro["RMG"]["showsRange"]
     assert not metro["RMG"]["showsPoiProfile"]
-    assert not metro["RMG"]["resultImage"]
+
+    growth = EngineServer._format_capabilities(ContextMode.NORMAL, growth=True)
+    for formats in (normal, transit, growth, metro):
+        assert all("resultImage" not in capability for capability in formats.values())
 
 
 def test_diagnostics_toggle_persists_across_engine_restarts(tmp_path):

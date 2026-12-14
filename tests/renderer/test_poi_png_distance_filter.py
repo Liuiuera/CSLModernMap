@@ -142,8 +142,7 @@ def test_png_pixel_grid_thins_distinct_names_without_changing_distance_identity(
     layer.ctx = RenderContext(
         image, ImageDraw.Draw(image),
         lambda x, z: (x * scale - tile_offset, z * scale),
-        Style({"poi_icons": cfg}), zoom=scale, final_zoom=output_scale,
-        canvas_width=int(4096 * scale), canvas_height=int(4096 * scale))
+        Style({"poi_icons": cfg}), zoom=scale, final_zoom=output_scale)
     assert _ids(layer._visual_cluster(items, cfg)) == {"place-0"}
     assert len(logical) == 12
 
@@ -237,8 +236,6 @@ def _render_static_layout(scale, final_zoom=None, *, bg_circle=False,
             "station": {"size": 5}}}),
         zoom=scale,
         final_zoom=(scale if final_zoom is None else final_zoom),
-        canvas_width=4096,
-        canvas_height=2048,
     )
     layer = POIIconLayer(icon_map=_StubIcons(), sublayer="building")
     layer.ctx = ctx

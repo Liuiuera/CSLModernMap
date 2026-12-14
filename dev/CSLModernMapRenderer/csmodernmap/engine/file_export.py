@@ -48,7 +48,6 @@ def render_png_export(self, request, callbacks=None, *, transit_options=None, pr
         job["ui"]["style_overrides"][job["style"]] = deepcopy(theme["data"])
     if request.layer_snapshot:
         job["layers"] = render_inputs.visible_layers(request.layer_snapshot)
-        job["ui"]["text_enabled"] = bool(request.layer_snapshot.get("label"))
     return self._submit_image_file_job(job, request.target, callbacks, preview_stop)
 
 

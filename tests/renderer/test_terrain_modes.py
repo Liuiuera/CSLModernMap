@@ -60,7 +60,7 @@ def test_editor_mode_drives_ribbon_preview_png_and_saved_theme(tmp_path, monkeyp
         backend.document, backend.session = document, DocumentSession(document)
         bounds = (0, 0, 1280, 1280)
         monkeypatch.setattr(backend, "_style_editor_region", lambda _: bounds)
-        png = renderer.render(document, region=bounds, final_size=128, session=backend.session)
+        png = renderer.render(document, region=bounds, session=backend.session)
         editor = backend.style_preview_render(data, 128, "terrain")
         np.testing.assert_array_equal(np.asarray(png), np.asarray(editor))
 

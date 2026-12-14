@@ -273,7 +273,7 @@ def test_real_city_with_png_reference(tmp_path, browser_page):
             renderer.add_layer(RoadLayer())
             half = 200*640/584  # include the Viewer's 28px camera padding
             png = renderer.render(document, region=(cx-half, cz-half, cx+half, cz+half),
-                                  final_size=640, session=session)
+                                  session=session)
             png.save(Path(directory)/'real-city-png-reference.png')
             (Path(directory)/'real-city.json').write_text(json.dumps({
                 'region': region, **bundle.manifest['roadOrder']}, indent=2))

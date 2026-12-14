@@ -78,7 +78,7 @@ def style_preview_render(backend, style_data: dict, size: int, scene: str = "ove
         else:
             renderer.add_layer(layer())
     focus = {"satellite": "buildings", "labels": "roads"}.get(scene, scene)
-    return renderer.render(document, region=backend._style_editor_region(focus), final_size=size, session=session)
+    return renderer.render(document, region=backend._style_editor_region(focus), session=session)
 
 
 @dataclass

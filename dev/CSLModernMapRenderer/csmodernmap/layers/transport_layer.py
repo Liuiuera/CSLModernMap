@@ -376,7 +376,6 @@ class TransportLayer(Layer):
         super().__init__()
         self.transit_view = transit_view
         self._artwork = None
-        self._performance = None
 
     def render(self, ctx: RenderContext, document) -> None:
         mapdata = ctx.session._legacy_view() if ctx.session is not None else document
@@ -395,7 +394,6 @@ class TransportLayer(Layer):
             return
         self.ctx = ctx
         self._artwork = ctx.shared.get("artwork_capture")
-        self._performance = ctx.performance
         self._cfg = cfg
         self._pixel_aa = ctx.zoom / ctx.final_zoom
         # 交通线路标签统一读取主题 transports.label.font；旧主题没有该字段
@@ -507,13 +505,9 @@ class TransportLayer(Layer):
                     yield sampled, start * scale
 
     def _line_paths(self, line, width):
-        with perf_span(self._performance, "transport.line_geometry_clip"):
+        with perf_span(None, "transport.line_geometry_clip"):
             geometry = self._geometry_by_line_id[line.id]
-            paths = list(self._visible_paths(geometry.parts or (geometry.points,), width))
-            if self._performance is not None:
-                self._performance.add_counter("transport.world_points", len(geometry.points))
-                self._performance.add_counter("transport.visible_segments", len(paths))
-            return paths
+            return list(self._visible_paths(geometry.parts or (geometry.points,), width))
 
     def _lane(self, line):
         td = transit.type_def(line.type)
@@ -620,11 +614,6 @@ class TransportLayer(Layer):
             for sampled, dash_offset in self._line_paths(tr, lane["width"]):
                 plans.append({"points": sampled, "lanes": [lane],
                               "dash_offset": dash_offset, "artwork_key": f"line:{tr.id}"})
-        if self._performance is not None:
-            self._performance.add_counter(
-                "transport.bundle_segments", len(segment_lines))
-            self._performance.add_counter(
-                "transport.bundle_paths", len(plans))
         return plans
 
     def _bundle_metrics(self, lanes) -> tuple[float, float, float]:
@@ -731,11 +720,7 @@ class TransportLayer(Layer):
         dash_offset: float = 0.0,
     ) -> None:
         """按虚实模式分段绘制（aggdraw 不支持虚线，手工切段）。"""
-        segments = _dashed_segments(pts, dash, dash_offset=dash_offset)
-        if self._performance is not None:
-            self._performance.add_counter(
-                "transport.dash_segments", len(segments))
-        for sub in segments:
+        for sub in _dashed_segments(pts, dash, dash_offset=dash_offset):
             if len(sub) >= 2:
                 self._draw_stroked_line(agg, sub, color, width)
 
