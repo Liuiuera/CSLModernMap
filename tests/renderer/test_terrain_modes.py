@@ -12,7 +12,6 @@ from csmodernmap.guir_backend import GuirBackend
 from csmodernmap.preview_scene import preview_theme
 from csmodernmap.preview_terrain import PreviewTerrainCompiler
 from csmodernmap.terrain import TERRAIN_MODES, resolve_terrain_config
-from csmodernmap.theme_contract import normalize_theme
 from csmodernmap.winui_engine import EngineServer
 from theme_editor_fixture import theme_editor_document
 
@@ -120,10 +119,11 @@ def test_partial_personal_theme_preserves_mode_when_only_lighting_changes(tmp_pa
         # A preset already using shade must retain it when its diff only edits intensity.
         from csmodernmap import theme_library
         from style_fixtures import complete_style
-        base = normalize_theme(complete_style({"terrain": {"mode": "shade", "hillshade": {"intensity": .3}}}).data)
-        record = theme_library.make_record("Intensity only", {**base, "terrain": {
-            **base["terrain"], "hillshade": {**base["terrain"]["hillshade"], "intensity": .67}}}, "modern", base)
-        assert theme_library.resolve(record, base)["terrain"]["mode"] == "shade"
+        base = complete_style({"terrain": {"mode": "shade", "hillshade": {"intensity": .3}}}).data
+        record = {"name": "Intensity only", "base": "modern", "removed": [],
+                  "overrides": {"terrain": {"hillshade": {"intensity": .67}}}}
+        terrain = theme_library.resolve(record, base)["terrain"]
+        assert terrain["mode"] == "shade" and terrain["hillshade"]["intensity"] == .67
     finally:
         backend.close()
 

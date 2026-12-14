@@ -419,7 +419,7 @@ def test_json_lines_hello_error_and_close() -> None:
 class _ThemeBackend:
     session = None
     theme_stem = "modern"
-    theme_migration_issues = ()
+    split_map_symbols = False
     aa = True
     contrast = "standard"
     font_scale = 1.0
@@ -477,7 +477,7 @@ def test_theme_draft_rejects_bad_color_before_commit() -> None:
     try:
         draft = server.dispatch("getThemeDraft", {})
         assert draft["data"]["canvas"]["background"] == "#FFFFFF"
-        assert "canvas" in draft["sections"]
+        assert "sections" not in draft
         with pytest.raises(ValueError, match="canvas[.]background: expected color"):
             server.dispatch("commitThemeDraft", {
                 "theme": "modern", "documentEpoch": 0,
@@ -525,8 +525,53 @@ def test_theme_draft_exposes_editor_field_metadata() -> None:
         assert draft["fields"]["labels.font"]["kind"] == "font"
         assert "choices" not in draft["fields"]["labels.font"]
         assert draft["data"]["labels"]["font"] in {item["value"] for item in draft["fonts"]}
-        assert draft["sectionNames"]["roads"]
+        assert "sectionNames" not in draft
     finally:
+        server._preview_files.cleanup()
+
+
+@pytest.mark.parametrize("macos", [False, True])
+def test_theme_metadata_matches_native_editor(tmp_path, macos):
+    backend = _guir_backend(tmp_path)
+    backend.split_map_symbols = macos
+    server = EngineServer(io.StringIO(), io.StringIO(), backend)
+    try:
+        snapshot = server.dispatch("getSnapshot", {})
+        draft = server.dispatch("getThemeDraft", {})
+        described = server.dispatch("describeThemeDraft", {"data": draft["data"]})
+        assert draft["data"] == draft["savedData"] == described["data"]
+        assert draft["fields"] == described["fields"]
+        assert draft["defaults"]["buildings"]["default"] == draft["data"]["buildings"]["default"]
+        assert "alpha" in draft["data"]["land_use"]
+        assert "themeLoadError" in snapshot and "migrationIssues" not in draft
+        width = draft["fields"]["roads.main.line_width"]
+        assert width["unit"] == "px" and width["low"] > 0
+        assert draft["fields"]["canvas.background"]["allowAlpha"]
+        if macos:
+            assert "canvas" in draft["sections"] and draft["sectionNames"]["roads"]
+            assert width["supported"] and "optional" in width
+            assert "alpha" in draft["fields"]["canvas.background"]
+            assert "condition" in width
+            assert not {"styleCategories", "canUndoTheme", "canRedoTheme"} & snapshot.keys()
+            assert not {"styleCategories", "canUndo", "canRedo"} & draft.keys()
+            assert "styleCategories" not in described
+        else:
+            assert width["pixelLength"] and width["unitLabel"] == "px"
+            assert {"canUndoTheme", "canRedoTheme"} <= snapshot.keys()
+            assert {"canUndo", "canRedo"} <= draft.keys()
+            assert not {"sections", "sectionNames"} & draft.keys()
+            for result in (snapshot, draft, described):
+                color = result["styleCategories"]["labels.road"]["fields"]["color"]
+                assert color["value"] == draft["data"]["labels"]["road"]["color"]
+                assert color["resetValue"] == draft["defaults"]["labels"]["road"]["color"]
+        omitted = {"defaultSource", "valueKind", "default"}
+        omitted.update(("pixelLength", "unitLabel", "step", "hint") if macos else
+                       ("condition", "supported", "optional", "alpha"))
+        groups = [draft, *(group for result in (snapshot, draft, described)
+                           for group in result.get("styleCategories", {}).values())]
+        assert all(omitted.isdisjoint(field) for group in groups for field in group["fields"].values())
+    finally:
+        backend.close()
         server._preview_files.cleanup()
 
 
@@ -643,7 +688,6 @@ def test_get_theme_draft_accepts_positive_pixel_station_diameters(tmp_path, diam
 def test_get_theme_draft_defaults_and_reset_fields_use_builtin_theme_only(tmp_path):
     from csmodernmap import _paths
     from csmodernmap.style import load_style
-    from csmodernmap.theme_contract import normalize_theme
     from csmodernmap.fonts import FontPicker
 
     backend = _guir_backend(tmp_path)
@@ -656,8 +700,8 @@ def test_get_theme_draft_defaults_and_reset_fields_use_builtin_theme_only(tmp_pa
     try:
         server._document_epoch = 7
         draft = server.dispatch("getThemeDraft", {})
-        builtin = normalize_theme(sanitize_theme_data(load_style(str(
-            _paths.resource_dir("styles") / "warm_natural.yaml")).data))
+        builtin = sanitize_theme_data(load_style(str(
+            _paths.resource_dir("styles") / "warm_natural.yaml")).data)
         assert draft["defaults"] == FontPicker().apply(builtin)
         assert builtin['buildings']['category_colors']['police']['color'] == builtin['buildings']['default']
         assert not builtin['buildings']['category_colors']['police']['enabled']

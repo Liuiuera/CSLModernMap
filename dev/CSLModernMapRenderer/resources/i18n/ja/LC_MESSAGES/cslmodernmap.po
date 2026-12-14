@@ -1289,78 +1289,6 @@ msgstr "マップのスタイルはテーマエディターで編集します。
 msgid "gui.style.hint.theme_editor"
 msgstr "地形、道路、建物、水域、ラベル、アイコンはすべて同じテーマエディターで管理します。"
 
-msgid "gui.style_editor.add_step"
-msgstr "+ 段階を追加"
-
-msgid "gui.style_editor.advanced"
-msgstr "詳細設定"
-
-msgid "gui.style_editor.advanced_json_tip"
-msgstr "詳細設定：テーマ JSON を直接編集"
-
-msgid "gui.style_editor.applied_no_file"
-msgstr "適用済み（ファイル未変更）"
-
-msgid "gui.style_editor.apply"
-msgstr "適用"
-
-msgid "gui.style_editor.apply_tip"
-msgstr "このセッション中のみ適用し、ファイルには保存しません"
-
-msgid "gui.style_editor.auto_preview"
-msgstr "自動プレビュー"
-
-msgid "gui.style_editor.basic.aa.desc"
-msgstr "高解像度で描画してから縮小することで、道路や文字の縁を滑らかにします。有効にすると処理時間とメモリ使用量が増えます。"
-
-msgid "gui.style_editor.basic.aa.label"
-msgstr "エッジを滑らかにする"
-
-msgid "gui.style_editor.basic.contrast.label"
-msgstr "コントラスト"
-
-msgid "gui.style_editor.basic.contrast.value.enhanced"
-msgstr "強化"
-
-msgid "gui.style_editor.basic.contrast.value.social"
-msgstr "ソーシャル"
-
-msgid "gui.style_editor.basic.contrast.value.standard"
-msgstr "標準"
-
-msgid "gui.style_editor.basic.font_tier.label"
-msgstr "文字サイズ"
-
-msgid "gui.style_editor.basic.font_tier.value.large"
-msgstr "大"
-
-msgid "gui.style_editor.basic.font_tier.value.small"
-msgstr "小"
-
-msgid "gui.style_editor.basic.font_tier.value.standard"
-msgstr "標準"
-
-msgid "gui.style_editor.basic.font_tier.value.xlarge"
-msgstr "特大"
-
-msgid "gui.style_editor.basic.theme.label"
-msgstr "地図テーマ"
-
-msgid "gui.style_editor.cannot_save"
-msgstr "保存できません"
-
-msgid "gui.style_editor.category_modified"
-msgstr "{label} · {count} 項目を変更"
-
-msgid "gui.style_editor.choose_color"
-msgstr "色を選択"
-
-msgid "gui.style_editor.comma_separated"
-msgstr "カンマ区切り"
-
-msgid "gui.style_editor.compare_before"
-msgstr "変更前"
-
 msgid "gui.style_editor.desc.buildings.border"
 msgstr "建物の縁取り色"
 
@@ -1633,15 +1561,6 @@ msgstr "用途地域の基本塗りつぶし色"
 
 msgid "gui.style_editor.desc.zone.fill_alpha"
 msgstr "用途地域の塗りの不透明度"
-
-msgid "gui.style_editor.edit_help"
-msgstr "テーマデータを直接編集します。保存するとプレビューにすぐ反映されます。"
-
-msgid "gui.style_editor.edit_title"
-msgstr "テーマを編集"
-
-msgid "gui.style_editor.elevation_threshold_tip"
-msgstr "標高のしきい値（m）"
 
 msgid "gui.style_editor.field.adaptive"
 msgstr "自動"
@@ -2174,105 +2093,11 @@ msgstr "横方向"
 msgid "gui.style_editor.field.y"
 msgstr "縦方向"
 
-msgid "gui.style_editor.file_filter"
-msgstr "テーマファイル (*.yaml)"
-
-msgid "gui.style_editor.fixed"
-msgstr "固定"
-
-msgid "gui.style_editor.font_current"
-msgstr "現在のフォント（{value}）"
-
-msgid "gui.style_editor.footer_hint"
-msgstr "編集内容はプレビューにすぐ反映されます。テーマファイルへの書き込みは保存後に行われます"
-
-msgid "gui.style_editor.group_basic"
-msgstr "基本設定"
-
-msgid "gui.style_editor.invalid_colors"
-msgstr ""
-"次の色形式が無効です（#RRGGBB または #RRGGBBAA が必要です）：\n"
-"{list}"
-
 msgid "gui.style_editor.preview"
 msgstr "ライブプレビュー"
 
-msgid "gui.style_editor.preview_need_map"
-msgstr ""
-"インラインプレビューを使うには、まず都市のセーブデータをインポートしてください。\n"
-"インポートすると、ここで部分的な表示を確認できます。"
-
-msgid "gui.style_editor.preview_scene_auto"
-msgstr "現在のカテゴリに合わせる"
-
-msgid "gui.style_editor.preview_scene_buildings"
-msgstr "建物"
-
-msgid "gui.style_editor.preview_scene_overall"
-msgstr "全体"
-
-msgid "gui.style_editor.preview_scene_railway"
-msgstr "鉄道"
-
-msgid "gui.style_editor.preview_scene_roads"
-msgstr "道路"
-
-msgid "gui.style_editor.preview_scene_terrain"
-msgstr "地形"
-
-msgid "gui.style_editor.preview_scene_transports"
-msgstr "公共交通"
-
-msgid "gui.style_editor.preview_scene_water"
-msgstr "水域"
-
-msgid "gui.style_editor.preview_scene_zones"
-msgstr "区画／用途地域"
-
 msgid "gui.style_editor.range"
 msgstr "範囲 {lo}～{hi}{unit}"
-
-msgid "gui.style_editor.redo"
-msgstr "やり直し"
-
-msgid "gui.style_editor.refresh_preview"
-msgstr "プレビューを更新"
-
-msgid "gui.style_editor.remove_step"
-msgstr "この段階を削除"
-
-msgid "gui.style_editor.reset"
-msgstr "元に戻す"
-
-msgid "gui.style_editor.restore_group"
-msgstr "このグループを元に戻す"
-
-msgid "gui.style_editor.restore_group_tip"
-msgstr "このグループの値をウィンドウを開いた時点の状態に戻します"
-
-msgid "gui.style_editor.save"
-msgstr "テーマファイルに保存"
-
-msgid "gui.style_editor.save_as"
-msgstr "別名で保存…"
-
-msgid "gui.style_editor.save_as_title"
-msgstr "新しいテーマとして保存"
-
-msgid "gui.style_editor.save_failed_body"
-msgstr "テーマを適用または保存できませんでした。"
-
-msgid "gui.style_editor.save_failed_title"
-msgstr "保存に失敗しました"
-
-msgid "gui.style_editor.scaled"
-msgstr "拡大縮小"
-
-msgid "gui.style_editor.search"
-msgstr "パラメーターを検索"
-
-msgid "gui.style_editor.search_placeholder"
-msgstr "パラメーター名／パスで絞り込む"
 
 msgid "gui.style_editor.section.basic"
 msgstr "基本情報"
@@ -2325,30 +2150,6 @@ msgstr "透かし"
 msgid "gui.style_editor.section.zone"
 msgstr "用途地域"
 
-msgid "gui.style_editor.status.auto_paused"
-msgstr "自動プレビューを一時停止しました。「プレビューを更新」をクリックしてください"
-
-msgid "gui.style_editor.status.modified"
-msgstr "変更済み"
-
-msgid "gui.style_editor.status.rendering"
-msgstr "プレビューを生成中…"
-
-msgid "gui.style_editor.status.saved"
-msgstr "保存済み"
-
-msgid "gui.style_editor.status.updated"
-msgstr "プレビューを更新しました"
-
-msgid "gui.style_editor.status.waiting"
-msgstr "プレビュー待ち"
-
-msgid "gui.style_editor.title"
-msgstr "テーマエディター"
-
-msgid "gui.style_editor.undo"
-msgstr "元に戻す"
-
 msgid "gui.style_editor.unit.alpha255"
 msgstr "(0-255)"
 
@@ -2375,12 +2176,6 @@ msgstr "倍率"
 
 msgid "gui.style_editor.unit.samples"
 msgstr "サンプル数"
-
-msgid "gui.style_editor.unsaved_body"
-msgstr "テーマに未保存の変更があります。保存してから閉じますか？"
-
-msgid "gui.style_editor.unsaved_title"
-msgstr "未保存の変更"
 
 msgid "gui.style_editor.value.base"
 msgstr "基本カテゴリ"
@@ -2414,9 +2209,6 @@ msgstr "段階ごとに色分け"
 
 msgid "gui.style_editor.value.uniform"
 msgstr "均一に塗る"
-
-msgid "gui.style_editor.view_label"
-msgstr "シーン"
 
 msgid "gui.task.preview"
 msgstr "プレビュー"
@@ -2841,9 +2633,6 @@ msgstr "薄いグレーで統一"
 msgid "style.building.scheme.value.original"
 msgstr "種類別"
 
-msgid "style.building.shadow.label"
-msgstr "建物の影"
-
 msgid "style.built_area.color.label"
 msgstr "市街地の塗りつぶし"
 
@@ -2871,56 +2660,11 @@ msgstr "エリアの塗りつぶし"
 msgid "style.district.width.label"
 msgstr "境界線の幅"
 
-msgid "style.edit.color.label"
-msgstr "オブジェクトの色"
-
-msgid "style.edit.connected.label"
-msgstr "道路の接続を維持"
-
-msgid "style.edit.filter.label"
-msgstr "オブジェクトを選択"
-
-msgid "style.edit.filter.value.all"
-msgstr "すべてのオブジェクト"
-
-msgid "style.edit.filter.value.building"
-msgstr "建物"
-
-msgid "style.edit.filter.value.icon"
-msgstr "施設アイコン"
-
-msgid "style.edit.filter.value.label"
-msgstr "テキストラベル"
-
-msgid "style.edit.filter.value.road"
-msgstr "道路"
-
-msgid "style.edit.lock.label"
-msgstr "オブジェクトをロック"
-
-msgid "style.edit.name.label"
-msgstr "表示名"
-
-msgid "style.edit.offset_x.label"
-msgstr "水平オフセット (px)"
-
-msgid "style.edit.offset_y.label"
-msgstr "垂直オフセット (px)"
-
-msgid "style.edit.snap.label"
-msgstr "近くのオブジェクトにスナップ"
-
-msgid "style.edit.width.label"
-msgstr "オブジェクトの幅"
-
 msgid "style.label.color.building.label"
 msgstr "建物名の文字色"
 
 msgid "style.label.color.district.label"
 msgstr "区画の文字色"
-
-msgid "style.label.color.label"
-msgstr "文字色"
 
 msgid "style.label.color.park.label"
 msgstr "公園ラベルの色"
@@ -2955,9 +2699,6 @@ msgstr "建物ラベルの縁取り"
 msgid "style.label.outline.district.label"
 msgstr "地区ラベルの縁取り"
 
-msgid "style.label.outline.label"
-msgstr "文字の縁取り"
-
 msgid "style.label.outline.park.label"
 msgstr "公園名の文字の縁取り"
 
@@ -2978,9 +2719,6 @@ msgstr "建物名の文字サイズ"
 
 msgid "style.label.size.district.label"
 msgstr "区画名の文字サイズ"
-
-msgid "style.label.size.label"
-msgstr "文字サイズ"
 
 msgid "style.label.size.park.label"
 msgstr "公園ラベルのサイズ"
@@ -3027,42 +2765,6 @@ msgstr "用途地域グリッドを表示"
 msgid "style.land_use.opacity.label"
 msgstr "用途地域グリッドの不透明度"
 
-msgid "style.metro.language.label"
-msgstr "駅名の言語"
-
-msgid "style.metro.language.value.bilingual"
-msgstr "中英バイリンガル"
-
-msgid "style.metro.language.value.zh"
-msgstr "中国語"
-
-msgid "style.metro.names.label"
-msgstr "駅名表示"
-
-msgid "style.metro.names.value.all"
-msgstr "すべての駅"
-
-msgid "style.metro.names.value.custom"
-msgstr "駅名をカスタマイズ"
-
-msgid "style.metro.names.value.none"
-msgstr "駅名を非表示"
-
-msgid "style.metro.palette.label"
-msgstr "路線の配色"
-
-msgid "style.metro.palette.value.classic"
-msgstr "クラシック配色"
-
-msgid "style.metro.palette.value.game"
-msgstr "ゲームの色"
-
-msgid "style.metro.palette.value.soft"
-msgstr "ソフト"
-
-msgid "style.metro.title.label"
-msgstr "マップタイトル"
-
 msgid "style.poi.font.label"
 msgstr "場所名のフォント"
 
@@ -3096,18 +2798,6 @@ msgstr "輪郭を表示"
 msgid "style.procedural_objects.color.label"
 msgstr "オブジェクトの塗り"
 
-msgid "style.quality.label"
-msgstr "画質"
-
-msgid "style.quality.value.best"
-msgstr "高品質"
-
-msgid "style.quality.value.high"
-msgstr "高画質"
-
-msgid "style.quality.value.standard"
-msgstr "標準"
-
 msgid "style.railway.color.label"
 msgstr "線路の色"
 
@@ -3117,20 +2807,8 @@ msgstr "枕木を表示"
 msgid "style.railway.width.label"
 msgstr "線路の太さ"
 
-msgid "style.range.label"
-msgstr "地図の範囲"
-
-msgid "style.range.value.center"
-msgstr "都市中心部"
-
 msgid "style.range.value.city"
 msgstr "都市全体"
-
-msgid "style.range.value.custom"
-msgstr "カスタム…"
-
-msgid "style.range.value.selection"
-msgstr "選択中の範囲"
 
 msgid "style.road.accurate_intersections.desc"
 msgstr "道路の重なり、高架やトンネルによる遮蔽、継ぎ目を正確に計算します。複雑な都市では時間がかかります。"
@@ -3213,36 +2891,6 @@ msgstr "トンネルを表示"
 msgid "style.road.width.label"
 msgstr "道路の太さ"
 
-msgid "style.rotation.label"
-msgstr "回転"
-
-msgid "style.rotation.value.0"
-msgstr "0°"
-
-msgid "style.rotation.value.180"
-msgstr "180°"
-
-msgid "style.rotation.value.270"
-msgstr "270°"
-
-msgid "style.rotation.value.90"
-msgstr "90°"
-
-msgid "style.size.label"
-msgstr "画像サイズ"
-
-msgid "style.size.value.2k"
-msgstr "2K · 2048"
-
-msgid "style.size.value.4k"
-msgstr "4K · 4096"
-
-msgid "style.size.value.8k"
-msgstr "8K · 7680"
-
-msgid "style.size.value.custom"
-msgstr "カスタム…"
-
 msgid "style.terrain.color.label"
 msgstr "陸地の色"
 
@@ -3264,24 +2912,6 @@ msgstr "陰影"
 msgid "style.terrain.sun.label"
 msgstr "光の向き"
 
-msgid "style.theme.label"
-msgstr "地図テーマ"
-
-msgid "style.theme.value.bright"
-msgstr "明るい地図"
-
-msgid "style.theme.value.dark"
-msgstr "ダークスタイル"
-
-msgid "style.theme.value.warm_natural"
-msgstr "暖色系ナチュラル"
-
-msgid "style.theme.value.modern"
-msgstr "ミニマルモダン"
-
-msgid "style.theme.value.paper"
-msgstr "レトロスタイル"
-
 msgid "style.traffic.busy.label"
 msgstr "混雑"
 
@@ -3293,9 +2923,6 @@ msgstr "渋滞"
 
 msgid "style.transport.distance.label"
 msgstr "統合距離 (m)"
-
-msgid "style.transport.font.label"
-msgstr "駅名の文字サイズ"
 
 msgid "style.transport.legend.label"
 msgstr "凡例の位置"
@@ -3329,21 +2956,6 @@ msgstr "駅の円"
 
 msgid "style.transport.width.label"
 msgstr "路線の太さ"
-
-msgid "style.view.grid.label"
-msgstr "グリッド"
-
-msgid "style.view.info.label"
-msgstr "情報バー"
-
-msgid "style.view.rulers.label"
-msgstr "ルーラー"
-
-msgid "style.view.sidebar.label"
-msgstr "ナビゲーションバー"
-
-msgid "style.view.status.label"
-msgstr "ステータスバー"
 
 msgid "style.water.border.label"
 msgstr "海岸線の色"

@@ -1350,80 +1350,6 @@ msgstr "Стиль карты редактируется в редакторе �
 msgid "gui.style.hint.theme_editor"
 msgstr "Рельеф, дороги, здания, вода, подписи и стили значков настраиваются в одном редакторе тем."
 
-msgid "gui.style_editor.add_step"
-msgstr "＋ Добавить уровень"
-
-msgid "gui.style_editor.advanced"
-msgstr "Дополнительные настройки"
-
-msgid "gui.style_editor.advanced_json_tip"
-msgstr "Дополнительно: редактировать исходный JSON темы"
-
-msgid "gui.style_editor.applied_no_file"
-msgstr "Применено (файл без изменений)"
-
-msgid "gui.style_editor.apply"
-msgstr "Применить"
-
-msgid "gui.style_editor.apply_tip"
-msgstr "Применить только в этом сеансе, не записывать в файл"
-
-msgid "gui.style_editor.auto_preview"
-msgstr "Автопредпросмотр"
-
-msgid "gui.style_editor.basic.aa.desc"
-msgstr ""
-"Рендеринг с повышенным разрешением с последующим уменьшением сглаживает края дорог и текста. "
-"Увеличивает время и расход памяти."
-
-msgid "gui.style_editor.basic.aa.label"
-msgstr "Сглаживать края"
-
-msgid "gui.style_editor.basic.contrast.label"
-msgstr "Контраст"
-
-msgid "gui.style_editor.basic.contrast.value.enhanced"
-msgstr "Улучшенный"
-
-msgid "gui.style_editor.basic.contrast.value.social"
-msgstr "Социальные сети"
-
-msgid "gui.style_editor.basic.contrast.value.standard"
-msgstr "Стандартный"
-
-msgid "gui.style_editor.basic.font_tier.label"
-msgstr "Размер текста"
-
-msgid "gui.style_editor.basic.font_tier.value.large"
-msgstr "Большой"
-
-msgid "gui.style_editor.basic.font_tier.value.small"
-msgstr "Малый"
-
-msgid "gui.style_editor.basic.font_tier.value.standard"
-msgstr "Стандартный"
-
-msgid "gui.style_editor.basic.font_tier.value.xlarge"
-msgstr "Очень большой"
-
-msgid "gui.style_editor.basic.theme.label"
-msgstr "Тема карты"
-
-msgid "gui.style_editor.cannot_save"
-msgstr "Не удалось сохранить"
-
-msgid "gui.style_editor.category_modified"
-msgstr "Изменено: {label} · {count}"
-
-msgid "gui.style_editor.choose_color"
-msgstr "Выбрать цвет"
-
-msgid "gui.style_editor.comma_separated"
-msgstr "разделённые запятыми"
-
-msgid "gui.style_editor.compare_before"
-msgstr "До изменения"
-
 msgid "gui.style_editor.desc.buildings.border"
 msgstr "Цвет обводки зданий"
 
@@ -1708,15 +1634,6 @@ msgstr "Базовый цвет заливки функциональных зо
 
 msgid "gui.style_editor.desc.zone.fill_alpha"
 msgstr "Непрозрачность цветов функциональных зон"
-
-msgid "gui.style_editor.edit_help"
-msgstr "Редактируйте данные темы напрямую; сохранение сразу применяет изменения к предпросмотру."
-
-msgid "gui.style_editor.edit_title"
-msgstr "Редактировать тему"
-
-msgid "gui.style_editor.elevation_threshold_tip"
-msgstr "Порог высоты (м)"
 
 msgid "gui.style_editor.field.adaptive"
 msgstr "Автоматически"
@@ -2249,105 +2166,11 @@ msgstr "Горизонтально"
 msgid "gui.style_editor.field.y"
 msgstr "Вертикально"
 
-msgid "gui.style_editor.file_filter"
-msgstr "Файлы тем (*.yaml)"
-
-msgid "gui.style_editor.fixed"
-msgstr "Фиксированный"
-
-msgid "gui.style_editor.font_current"
-msgstr "Текущий шрифт ({value})"
-
-msgid "gui.style_editor.footer_hint"
-msgstr "Изменения сразу применяются к предпросмотру; сохраните их, чтобы записать в файл темы."
-
-msgid "gui.style_editor.group_basic"
-msgstr "Основные"
-
-msgid "gui.style_editor.invalid_colors"
-msgstr ""
-"Недопустимые значения цветов (требуется #RRGGBB или #RRGGBBAA):\n"
-"{list}"
-
 msgid "gui.style_editor.preview"
 msgstr "Предпросмотр в реальном времени"
 
-msgid "gui.style_editor.preview_need_map"
-msgstr ""
-"Для встроенного предпросмотра сначала импортируйте сохранение города.\n"
-"Затем здесь можно посмотреть локальный результат."
-
-msgid "gui.style_editor.preview_scene_auto"
-msgstr "Следовать текущей категории"
-
-msgid "gui.style_editor.preview_scene_buildings"
-msgstr "Здания"
-
-msgid "gui.style_editor.preview_scene_overall"
-msgstr "Общий вид"
-
-msgid "gui.style_editor.preview_scene_railway"
-msgstr "Железная дорога"
-
-msgid "gui.style_editor.preview_scene_roads"
-msgstr "Дороги"
-
-msgid "gui.style_editor.preview_scene_terrain"
-msgstr "Рельеф"
-
-msgid "gui.style_editor.preview_scene_transports"
-msgstr "Транспорт"
-
-msgid "gui.style_editor.preview_scene_water"
-msgstr "Вода"
-
-msgid "gui.style_editor.preview_scene_zones"
-msgstr "Зоны районов и функций"
-
 msgid "gui.style_editor.range"
 msgstr "Диапазон {lo}–{hi}{unit}"
-
-msgid "gui.style_editor.redo"
-msgstr "Повторить"
-
-msgid "gui.style_editor.refresh_preview"
-msgstr "Обновить предпросмотр"
-
-msgid "gui.style_editor.remove_step"
-msgstr "Удалить этот шаг"
-
-msgid "gui.style_editor.reset"
-msgstr "Восстановить исходное"
-
-msgid "gui.style_editor.restore_group"
-msgstr "Восстановить группу"
-
-msgid "gui.style_editor.restore_group_tip"
-msgstr "Сбросить группу к значениям, которые были при открытии окна"
-
-msgid "gui.style_editor.save"
-msgstr "Сохранить в файл темы"
-
-msgid "gui.style_editor.save_as"
-msgstr "Сохранить как…"
-
-msgid "gui.style_editor.save_as_title"
-msgstr "Сохранить как новую тему"
-
-msgid "gui.style_editor.save_failed_body"
-msgstr "Не удалось применить тему."
-
-msgid "gui.style_editor.save_failed_title"
-msgstr "Не удалось сохранить"
-
-msgid "gui.style_editor.scaled"
-msgstr "Масштабировано"
-
-msgid "gui.style_editor.search"
-msgstr "Поиск параметров"
-
-msgid "gui.style_editor.search_placeholder"
-msgstr "Фильтр по имени или пути"
 
 msgid "gui.style_editor.section.basic"
 msgstr "Основные сведения"
@@ -2400,30 +2223,6 @@ msgstr "Водяной знак"
 msgid "gui.style_editor.section.zone"
 msgstr "Зоны"
 
-msgid "gui.style_editor.status.auto_paused"
-msgstr "Автопредпросмотр приостановлен. Нажмите «Обновить предпросмотр», чтобы выполнить рендеринг."
-
-msgid "gui.style_editor.status.modified"
-msgstr "Изменено"
-
-msgid "gui.style_editor.status.rendering"
-msgstr "Создание предпросмотра…"
-
-msgid "gui.style_editor.status.saved"
-msgstr "Сохранено"
-
-msgid "gui.style_editor.status.updated"
-msgstr "Предпросмотр обновлён"
-
-msgid "gui.style_editor.status.waiting"
-msgstr "Ожидание предпросмотра"
-
-msgid "gui.style_editor.title"
-msgstr "Редактор тем"
-
-msgid "gui.style_editor.undo"
-msgstr "Отменить"
-
 msgid "gui.style_editor.unit.alpha255"
 msgstr "(0–255)"
 
@@ -2450,12 +2249,6 @@ msgstr "Коэффициент ×"
 
 msgid "gui.style_editor.unit.samples"
 msgstr "Образцы"
-
-msgid "gui.style_editor.unsaved_body"
-msgstr "У темы есть несохранённые изменения. Сохранить перед закрытием?"
-
-msgid "gui.style_editor.unsaved_title"
-msgstr "Несохранённые изменения"
 
 msgid "gui.style_editor.value.base"
 msgstr "Основные категории"
@@ -2489,9 +2282,6 @@ msgstr "Ступенчатые цвета"
 
 msgid "gui.style_editor.value.uniform"
 msgstr "Однородная заливка"
-
-msgid "gui.style_editor.view_label"
-msgstr "Сцена"
 
 msgid "gui.task.preview"
 msgstr "Предпросмотр"
@@ -2939,9 +2729,6 @@ msgstr "Однородный светло-серый"
 msgid "style.building.scheme.value.original"
 msgstr "По типу"
 
-msgid "style.building.shadow.label"
-msgstr "Тени зданий"
-
 msgid "style.built_area.color.label"
 msgstr "Заливка застроенной территории"
 
@@ -2969,56 +2756,11 @@ msgstr "Заливка области"
 msgid "style.district.width.label"
 msgstr "Толщина границы"
 
-msgid "style.edit.color.label"
-msgstr "Цвет объекта"
-
-msgid "style.edit.connected.label"
-msgstr "Сохранять соединения дорог"
-
-msgid "style.edit.filter.label"
-msgstr "Выбрать объекты"
-
-msgid "style.edit.filter.value.all"
-msgstr "Все объекты"
-
-msgid "style.edit.filter.value.building"
-msgstr "Здания"
-
-msgid "style.edit.filter.value.icon"
-msgstr "Значки мест"
-
-msgid "style.edit.filter.value.label"
-msgstr "Текстовые подписи"
-
-msgid "style.edit.filter.value.road"
-msgstr "Дороги"
-
-msgid "style.edit.lock.label"
-msgstr "Заблокировать объект"
-
-msgid "style.edit.name.label"
-msgstr "Отображаемое название"
-
-msgid "style.edit.offset_x.label"
-msgstr "Смещение по горизонтали (пикс.)"
-
-msgid "style.edit.offset_y.label"
-msgstr "Смещение по вертикали (пикс.)"
-
-msgid "style.edit.snap.label"
-msgstr "Привязка к ближайшим объектам"
-
-msgid "style.edit.width.label"
-msgstr "Ширина объекта"
-
 msgid "style.label.color.building.label"
 msgstr "Цвет текста зданий"
 
 msgid "style.label.color.district.label"
 msgstr "Цвет текста районов"
-
-msgid "style.label.color.label"
-msgstr "Цвет текста"
 
 msgid "style.label.color.park.label"
 msgstr "Цвет текста парков"
@@ -3053,9 +2795,6 @@ msgstr "Ореол текста зданий"
 msgid "style.label.outline.district.label"
 msgstr "Ореол текста районов"
 
-msgid "style.label.outline.label"
-msgstr "Ореол текста"
-
 msgid "style.label.outline.park.label"
 msgstr "Ореол текста парков"
 
@@ -3076,9 +2815,6 @@ msgstr "Размер текста зданий"
 
 msgid "style.label.size.district.label"
 msgstr "Размер текста районов"
-
-msgid "style.label.size.label"
-msgstr "Размер текста"
 
 msgid "style.label.size.park.label"
 msgstr "Размер текста парков"
@@ -3125,42 +2861,6 @@ msgstr "Показывать сетку зонирования"
 msgid "style.land_use.opacity.label"
 msgstr "Непрозрачность сетки зонирования"
 
-msgid "style.metro.language.label"
-msgstr "Язык названий станций"
-
-msgid "style.metro.language.value.bilingual"
-msgstr "Двуязычный"
-
-msgid "style.metro.language.value.zh"
-msgstr "Китайский"
-
-msgid "style.metro.names.label"
-msgstr "Названия станций"
-
-msgid "style.metro.names.value.all"
-msgstr "Все станции"
-
-msgid "style.metro.names.value.custom"
-msgstr "Пользовательские названия"
-
-msgid "style.metro.names.value.none"
-msgstr "Скрыто"
-
-msgid "style.metro.palette.label"
-msgstr "Палитра маршрутов"
-
-msgid "style.metro.palette.value.classic"
-msgstr "Классический"
-
-msgid "style.metro.palette.value.game"
-msgstr "Цвета игры"
-
-msgid "style.metro.palette.value.soft"
-msgstr "Мягкая"
-
-msgid "style.metro.title.label"
-msgstr "Заголовок карты"
-
 msgid "style.poi.font.label"
 msgstr "Шрифт названий мест"
 
@@ -3194,18 +2894,6 @@ msgstr "Показывать контуры"
 msgid "style.procedural_objects.color.label"
 msgstr "Заливка объектов"
 
-msgid "style.quality.label"
-msgstr "Качество"
-
-msgid "style.quality.value.best"
-msgstr "Точно"
-
-msgid "style.quality.value.high"
-msgstr "Высокое разрешение"
-
-msgid "style.quality.value.standard"
-msgstr "Стандартный"
-
 msgid "style.railway.color.label"
 msgstr "Цвет путей"
 
@@ -3215,20 +2903,8 @@ msgstr "Показывать шпалы"
 msgid "style.railway.width.label"
 msgstr "Ширина путей"
 
-msgid "style.range.label"
-msgstr "Охват карты"
-
-msgid "style.range.value.center"
-msgstr "Центр города"
-
 msgid "style.range.value.city"
 msgstr "Весь город"
-
-msgid "style.range.value.custom"
-msgstr "Пользовательский…"
-
-msgid "style.range.value.selection"
-msgstr "Текущее выделение"
 
 msgid "style.road.accurate_intersections.desc"
 msgstr ""
@@ -3313,36 +2989,6 @@ msgstr "Показывать тоннели"
 msgid "style.road.width.label"
 msgstr "Ширина дорог"
 
-msgid "style.rotation.label"
-msgstr "Поворот"
-
-msgid "style.rotation.value.0"
-msgstr "0°"
-
-msgid "style.rotation.value.180"
-msgstr "180°"
-
-msgid "style.rotation.value.270"
-msgstr "270°"
-
-msgid "style.rotation.value.90"
-msgstr "90°"
-
-msgid "style.size.label"
-msgstr "Размер изображения"
-
-msgid "style.size.value.2k"
-msgstr "2K · 2048"
-
-msgid "style.size.value.4k"
-msgstr "4K · 4096"
-
-msgid "style.size.value.8k"
-msgstr "8K · 7680"
-
-msgid "style.size.value.custom"
-msgstr "Пользовательский…"
-
 msgid "style.terrain.color.label"
 msgstr "Цвет суши"
 
@@ -3364,24 +3010,6 @@ msgstr "Затенение"
 msgid "style.terrain.sun.label"
 msgstr "Направление света"
 
-msgid "style.theme.label"
-msgstr "Тема карты"
-
-msgid "style.theme.value.bright"
-msgstr "Светлая карта"
-
-msgid "style.theme.value.dark"
-msgstr "Тёмный стиль"
-
-msgid "style.theme.value.warm_natural"
-msgstr "Тёплый природный"
-
-msgid "style.theme.value.modern"
-msgstr "Минимализм"
-
-msgid "style.theme.value.paper"
-msgstr "Винтажный стиль"
-
 msgid "style.traffic.busy.label"
 msgstr "Пробки"
 
@@ -3393,9 +3021,6 @@ msgstr "Медленное движение"
 
 msgid "style.transport.distance.label"
 msgstr "Расстояние объединения (м)"
-
-msgid "style.transport.font.label"
-msgstr "Текст названия станции"
 
 msgid "style.transport.legend.label"
 msgstr "Легенда"
@@ -3429,21 +3054,6 @@ msgstr "Кружки станций"
 
 msgid "style.transport.width.label"
 msgstr "Ширина линии"
-
-msgid "style.view.grid.label"
-msgstr "Сетка"
-
-msgid "style.view.info.label"
-msgstr "Сведения"
-
-msgid "style.view.rulers.label"
-msgstr "Линейки"
-
-msgid "style.view.sidebar.label"
-msgstr "Навигация"
-
-msgid "style.view.status.label"
-msgstr "Строка состояния"
 
 msgid "style.water.border.label"
 msgstr "Цвет берега"

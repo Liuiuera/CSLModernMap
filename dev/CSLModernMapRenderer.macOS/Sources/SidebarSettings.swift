@@ -107,8 +107,7 @@ enum SidebarLayout {
             LayerSettingsGroup(id: "hillshade", title: "山体阴影", fields: ["terrain.shade", "terrain.sun"], expanded: false)]
         case "water": return [LayerSettingsGroup(id: "appearance", title: "水域外观", fields: ["water.color", "water.border", "water.width"])]
         case "building": return [
-            LayerSettingsGroup(id: "appearance", title: "建筑着色", fields: ["building.color_mode", "building.default", "building.poi_tint.contrast", "building.border"]),
-            LayerSettingsGroup(id: "advanced", title: "高级外观", fields: ["building.shadow"], expanded: false)]
+            LayerSettingsGroup(id: "appearance", title: "建筑着色", fields: ["building.color_mode", "building.default", "building.poi_tint.contrast", "building.border"])]
         case "metro": return [
             LayerSettingsGroup(id: "lines", title: "线路与站点", fields: ["transport.width", "transport.stations", "transport.station_names", "transport.diameter"]),
             LayerSettingsGroup(id: "merge", title: "站点合并", fields: ["transport.merge", "transport.distance"], expanded: false)]

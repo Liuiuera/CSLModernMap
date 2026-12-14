@@ -21,12 +21,16 @@ def _self_check(target: Path | None = None) -> int:
     import importlib
     import json
     from csmodernmap._paths import bundle_root
+    from csmodernmap.engine.theme_catalog import PRESET_LABELS
 
     modules = ["csmodernmap.winui_engine", "csmodernmap.theme_metadata", "csmodernmap.web_export_v2"]
     for name in modules:
         importlib.import_module(name)
     root = bundle_root()
-    resources = ["styles", "resources/i18n", "viewer/dist/index.html",
+    resources = [*(f"styles/{key}.yaml" for key in PRESET_LABELS),
+                 "styles/presets.updates.json", "styles/metro_map.yaml",
+                 "resources/theme-pixel-defaults.json", "resources/theme-sizing-calibration.json",
+                 "resources/i18n", "viewer/dist/index.html",
                  "csmodernmap/services/poi/poi_mapping.yaml",
                  "csmodernmap/services/poi/building_type_inventory.yaml",
                  "csmodernmap/labeling/rules.yaml"]

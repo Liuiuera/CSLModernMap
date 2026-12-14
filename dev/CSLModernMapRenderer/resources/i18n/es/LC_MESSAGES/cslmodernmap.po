@@ -1361,80 +1361,6 @@ msgstr ""
 "El terreno, las carreteras, los edificios, el agua, las etiquetas y los iconos se gestionan desde"
 " el mismo editor de temas."
 
-msgid "gui.style_editor.add_step"
-msgstr "+ Añadir nivel"
-
-msgid "gui.style_editor.advanced"
-msgstr "Configuración avanzada"
-
-msgid "gui.style_editor.advanced_json_tip"
-msgstr "Avanzado: edita directamente el JSON completo del tema"
-
-msgid "gui.style_editor.applied_no_file"
-msgstr "Aplicado (archivo sin cambios)"
-
-msgid "gui.style_editor.apply"
-msgstr "Aplicar"
-
-msgid "gui.style_editor.apply_tip"
-msgstr "Solo para esta sesión; no se guarda en el archivo"
-
-msgid "gui.style_editor.auto_preview"
-msgstr "Vista previa automática"
-
-msgid "gui.style_editor.basic.aa.desc"
-msgstr ""
-"Dibuja a una resolución mayor y luego reduce la imagen para suavizar los bordes de carreteras y "
-"texto. Aumenta el tiempo de renderizado y el uso de memoria."
-
-msgid "gui.style_editor.basic.aa.label"
-msgstr "Suavizar bordes"
-
-msgid "gui.style_editor.basic.contrast.label"
-msgstr "Contraste"
-
-msgid "gui.style_editor.basic.contrast.value.enhanced"
-msgstr "Mejorado"
-
-msgid "gui.style_editor.basic.contrast.value.social"
-msgstr "Redes sociales"
-
-msgid "gui.style_editor.basic.contrast.value.standard"
-msgstr "Estándar"
-
-msgid "gui.style_editor.basic.font_tier.label"
-msgstr "Tamaño del texto"
-
-msgid "gui.style_editor.basic.font_tier.value.large"
-msgstr "Grande"
-
-msgid "gui.style_editor.basic.font_tier.value.small"
-msgstr "Pequeño"
-
-msgid "gui.style_editor.basic.font_tier.value.standard"
-msgstr "Estándar"
-
-msgid "gui.style_editor.basic.font_tier.value.xlarge"
-msgstr "Muy grande"
-
-msgid "gui.style_editor.basic.theme.label"
-msgstr "Tema del mapa"
-
-msgid "gui.style_editor.cannot_save"
-msgstr "No se pudo guardar"
-
-msgid "gui.style_editor.category_modified"
-msgstr "{label} · {count} elementos modificados"
-
-msgid "gui.style_editor.choose_color"
-msgstr "Elegir color"
-
-msgid "gui.style_editor.comma_separated"
-msgstr "Separado por comas"
-
-msgid "gui.style_editor.compare_before"
-msgstr "Antes de modificar"
-
 msgid "gui.style_editor.desc.buildings.border"
 msgstr "Color del contorno de edificios"
 
@@ -1729,15 +1655,6 @@ msgstr "Color de relleno base de las zonas funcionales"
 
 msgid "gui.style_editor.desc.zone.fill_alpha"
 msgstr "Opacidad de los colores de las zonas"
-
-msgid "gui.style_editor.edit_help"
-msgstr "Edita los datos completos del tema; al guardar, los cambios se aplican a la vista previa."
-
-msgid "gui.style_editor.edit_title"
-msgstr "Editar tema"
-
-msgid "gui.style_editor.elevation_threshold_tip"
-msgstr "Umbral de elevación (m)"
 
 msgid "gui.style_editor.field.adaptive"
 msgstr "Automático"
@@ -2270,107 +2187,11 @@ msgstr "Horizontal"
 msgid "gui.style_editor.field.y"
 msgstr "Vertical"
 
-msgid "gui.style_editor.file_filter"
-msgstr "Archivos de tema (*.yaml)"
-
-msgid "gui.style_editor.fixed"
-msgstr "Fijo"
-
-msgid "gui.style_editor.font_current"
-msgstr "Fuente actual ({value})"
-
-msgid "gui.style_editor.footer_hint"
-msgstr ""
-"Los cambios se aplican al instante en la vista previa; para guardarlos en el archivo del tema, "
-"hay que guardar."
-
-msgid "gui.style_editor.group_basic"
-msgstr "Conceptos básicos"
-
-msgid "gui.style_editor.invalid_colors"
-msgstr ""
-"Los siguientes colores no son válidos (se requiere #RRGGBB o #RRGGBBAA):\n"
-"{list}"
-
 msgid "gui.style_editor.preview"
 msgstr "Vista previa en tiempo real"
 
-msgid "gui.style_editor.preview_need_map"
-msgstr ""
-"La vista previa integrada requiere que primero importes una partida de ciudad.\n"
-"Tras importarla, aquí podrás ver el resultado de una zona."
-
-msgid "gui.style_editor.preview_scene_auto"
-msgstr "Seguir la categoría actual"
-
-msgid "gui.style_editor.preview_scene_buildings"
-msgstr "Edificios"
-
-msgid "gui.style_editor.preview_scene_overall"
-msgstr "Vista previa general"
-
-msgid "gui.style_editor.preview_scene_railway"
-msgstr "Ferrocarril"
-
-msgid "gui.style_editor.preview_scene_roads"
-msgstr "Carreteras"
-
-msgid "gui.style_editor.preview_scene_terrain"
-msgstr "Terreno"
-
-msgid "gui.style_editor.preview_scene_transports"
-msgstr "Transporte"
-
-msgid "gui.style_editor.preview_scene_water"
-msgstr "Agua"
-
-msgid "gui.style_editor.preview_scene_zones"
-msgstr "Zonas funcionales"
-
 msgid "gui.style_editor.range"
 msgstr "Intervalo {lo}–{hi}{unit}"
-
-msgid "gui.style_editor.redo"
-msgstr "Rehacer"
-
-msgid "gui.style_editor.refresh_preview"
-msgstr "Actualizar vista previa"
-
-msgid "gui.style_editor.remove_step"
-msgstr "Eliminar este nivel"
-
-msgid "gui.style_editor.reset"
-msgstr "Restaurar valor original"
-
-msgid "gui.style_editor.restore_group"
-msgstr "Restaurar grupo"
-
-msgid "gui.style_editor.restore_group_tip"
-msgstr "Restablecer este grupo a los valores que tenía al abrir la ventana"
-
-msgid "gui.style_editor.save"
-msgstr "Guardar archivo de tema"
-
-msgid "gui.style_editor.save_as"
-msgstr "Guardar como…"
-
-msgid "gui.style_editor.save_as_title"
-msgstr "Guardar como tema nuevo"
-
-msgid "gui.style_editor.save_failed_body"
-msgstr "No se pudo aplicar ni guardar el tema."
-
-msgid "gui.style_editor.save_failed_title"
-msgstr "Error al guardar"
-
-msgid "gui.style_editor.scaled"
-msgstr "Escalado"
-
-msgid "gui.style_editor.search"
-msgstr "Buscar parámetros"
-
-msgid "gui.style_editor.search_placeholder"
-msgstr "Filtrar por nombre de parámetro o ruta"
 
 msgid "gui.style_editor.section.basic"
 msgstr "Información básica"
@@ -2423,30 +2244,6 @@ msgstr "Marca de agua"
 msgid "gui.style_editor.section.zone"
 msgstr "Zonas funcionales"
 
-msgid "gui.style_editor.status.auto_paused"
-msgstr "La vista previa automática está pausada; haz clic en «Actualizar vista previa» para renderizar."
-
-msgid "gui.style_editor.status.modified"
-msgstr "Modificado"
-
-msgid "gui.style_editor.status.rendering"
-msgstr "Generando vista previa…"
-
-msgid "gui.style_editor.status.saved"
-msgstr "Guardado"
-
-msgid "gui.style_editor.status.updated"
-msgstr "Vista previa actualizada"
-
-msgid "gui.style_editor.status.waiting"
-msgstr "Esperando la vista previa"
-
-msgid "gui.style_editor.title"
-msgstr "Editor de temas"
-
-msgid "gui.style_editor.undo"
-msgstr "Deshacer"
-
 msgid "gui.style_editor.unit.alpha255"
 msgstr "(0-255)"
 
@@ -2473,12 +2270,6 @@ msgstr "Multiplicador"
 
 msgid "gui.style_editor.unit.samples"
 msgstr "muestras"
-
-msgid "gui.style_editor.unsaved_body"
-msgstr "El tema tiene cambios sin guardar. ¿Quieres guardarlos antes de cerrar?"
-
-msgid "gui.style_editor.unsaved_title"
-msgstr "Cambios sin guardar"
 
 msgid "gui.style_editor.value.base"
 msgstr "Categorías básicas"
@@ -2512,9 +2303,6 @@ msgstr "Colores por niveles"
 
 msgid "gui.style_editor.value.uniform"
 msgstr "Relleno uniforme"
-
-msgid "gui.style_editor.view_label"
-msgstr "Escena"
 
 msgid "gui.task.preview"
 msgstr "Vista previa"
@@ -2967,9 +2755,6 @@ msgstr "Gris claro uniforme"
 msgid "style.building.scheme.value.original"
 msgstr "Por tipo"
 
-msgid "style.building.shadow.label"
-msgstr "Sombras de edificios"
-
 msgid "style.built_area.color.label"
 msgstr "Relleno de la zona edificada"
 
@@ -2997,56 +2782,11 @@ msgstr "Relleno de zonas"
 msgid "style.district.width.label"
 msgstr "Grosor del límite"
 
-msgid "style.edit.color.label"
-msgstr "Color del objeto"
-
-msgid "style.edit.connected.label"
-msgstr "Mantener conexiones de carreteras"
-
-msgid "style.edit.filter.label"
-msgstr "Seleccionar objetos"
-
-msgid "style.edit.filter.value.all"
-msgstr "Todos los objetos"
-
-msgid "style.edit.filter.value.building"
-msgstr "Edificios"
-
-msgid "style.edit.filter.value.icon"
-msgstr "Iconos de lugares"
-
-msgid "style.edit.filter.value.label"
-msgstr "Etiquetas de texto"
-
-msgid "style.edit.filter.value.road"
-msgstr "Carreteras"
-
-msgid "style.edit.lock.label"
-msgstr "Bloquear objeto"
-
-msgid "style.edit.name.label"
-msgstr "Nombre mostrado"
-
-msgid "style.edit.offset_x.label"
-msgstr "Desplazamiento horizontal (px)"
-
-msgid "style.edit.offset_y.label"
-msgstr "Desplazamiento vertical (px)"
-
-msgid "style.edit.snap.label"
-msgstr "Alinear con objetos cercanos"
-
-msgid "style.edit.width.label"
-msgstr "Ancho del objeto"
-
 msgid "style.label.color.building.label"
 msgstr "Color del texto de los edificios"
 
 msgid "style.label.color.district.label"
 msgstr "Color del texto de los distritos"
-
-msgid "style.label.color.label"
-msgstr "Color del texto"
 
 msgid "style.label.color.park.label"
 msgstr "Color del texto de parques"
@@ -3081,9 +2821,6 @@ msgstr "Contorno del texto de edificios"
 msgid "style.label.outline.district.label"
 msgstr "Contorno del texto de los distritos"
 
-msgid "style.label.outline.label"
-msgstr "Contorno del texto"
-
 msgid "style.label.outline.park.label"
 msgstr "Contorno del texto de los parques"
 
@@ -3104,9 +2841,6 @@ msgstr "Tamaño del texto de los edificios"
 
 msgid "style.label.size.district.label"
 msgstr "Tamaño del texto de los distritos"
-
-msgid "style.label.size.label"
-msgstr "Tamaño del texto"
 
 msgid "style.label.size.park.label"
 msgstr "Tamaño del texto de parques"
@@ -3153,42 +2887,6 @@ msgstr "Mostrar cuadrícula de zonificación"
 msgid "style.land_use.opacity.label"
 msgstr "Opacidad de la cuadrícula de zonificación"
 
-msgid "style.metro.language.label"
-msgstr "Idioma de los nombres de las estaciones"
-
-msgid "style.metro.language.value.bilingual"
-msgstr "Chino e inglés"
-
-msgid "style.metro.language.value.zh"
-msgstr "Chino"
-
-msgid "style.metro.names.label"
-msgstr "Nombres de las estaciones"
-
-msgid "style.metro.names.value.all"
-msgstr "Todas las paradas"
-
-msgid "style.metro.names.value.custom"
-msgstr "Nombres personalizados de estaciones"
-
-msgid "style.metro.names.value.none"
-msgstr "Ocultar nombres de estaciones"
-
-msgid "style.metro.palette.label"
-msgstr "Paleta de líneas"
-
-msgid "style.metro.palette.value.classic"
-msgstr "Colores clásicos"
-
-msgid "style.metro.palette.value.game"
-msgstr "Colores del juego"
-
-msgid "style.metro.palette.value.soft"
-msgstr "Colores suaves"
-
-msgid "style.metro.title.label"
-msgstr "Título del mapa"
-
 msgid "style.poi.font.label"
 msgstr "Fuente de los nombres de lugares"
 
@@ -3222,18 +2920,6 @@ msgstr "Mostrar contornos"
 msgid "style.procedural_objects.color.label"
 msgstr "Relleno de objetos"
 
-msgid "style.quality.label"
-msgstr "Calidad"
-
-msgid "style.quality.value.best"
-msgstr "Detallado"
-
-msgid "style.quality.value.high"
-msgstr "Alta"
-
-msgid "style.quality.value.standard"
-msgstr "Estándar"
-
 msgid "style.railway.color.label"
 msgstr "Color de las vías"
 
@@ -3243,20 +2929,8 @@ msgstr "Mostrar traviesas"
 msgid "style.railway.width.label"
 msgstr "Grosor de las vías"
 
-msgid "style.range.label"
-msgstr "Área del mapa"
-
-msgid "style.range.value.center"
-msgstr "Centro de la ciudad"
-
 msgid "style.range.value.city"
 msgstr "Ciudad completa"
-
-msgid "style.range.value.custom"
-msgstr "Personalizado…"
-
-msgid "style.range.value.selection"
-msgstr "Selección"
 
 msgid "style.road.accurate_intersections.desc"
 msgstr ""
@@ -3341,36 +3015,6 @@ msgstr "Mostrar túneles"
 msgid "style.road.width.label"
 msgstr "Grosor de las carreteras"
 
-msgid "style.rotation.label"
-msgstr "Rotación"
-
-msgid "style.rotation.value.0"
-msgstr "0°"
-
-msgid "style.rotation.value.180"
-msgstr "180°"
-
-msgid "style.rotation.value.270"
-msgstr "270°"
-
-msgid "style.rotation.value.90"
-msgstr "90°"
-
-msgid "style.size.label"
-msgstr "Tamaño de imagen"
-
-msgid "style.size.value.2k"
-msgstr "2K · 2048"
-
-msgid "style.size.value.4k"
-msgstr "4K · 4096"
-
-msgid "style.size.value.8k"
-msgstr "8K · 7680"
-
-msgid "style.size.value.custom"
-msgstr "Personalizado…"
-
 msgid "style.terrain.color.label"
 msgstr "Color del terreno"
 
@@ -3392,24 +3036,6 @@ msgstr "Intensidad del sombreado"
 msgid "style.terrain.sun.label"
 msgstr "Dirección de la luz"
 
-msgid "style.theme.label"
-msgstr "Tema del mapa"
-
-msgid "style.theme.value.bright"
-msgstr "Mapa luminoso"
-
-msgid "style.theme.value.dark"
-msgstr "Estilo oscuro"
-
-msgid "style.theme.value.warm_natural"
-msgstr "Natural cálido"
-
-msgid "style.theme.value.modern"
-msgstr "Moderno minimalista"
-
-msgid "style.theme.value.paper"
-msgstr "Estilo retro"
-
 msgid "style.traffic.busy.label"
 msgstr "Congestionado"
 
@@ -3421,9 +3047,6 @@ msgstr "Tráfico lento"
 
 msgid "style.transport.distance.label"
 msgstr "Distancia de unión (m)"
-
-msgid "style.transport.font.label"
-msgstr "Tamaño del texto de las estaciones"
 
 msgid "style.transport.legend.label"
 msgstr "Posición de la leyenda"
@@ -3457,21 +3080,6 @@ msgstr "Círculos de las estaciones"
 
 msgid "style.transport.width.label"
 msgstr "Grosor de línea"
-
-msgid "style.view.grid.label"
-msgstr "Cuadrícula auxiliar"
-
-msgid "style.view.info.label"
-msgstr "Barra de información"
-
-msgid "style.view.rulers.label"
-msgstr "Reglas"
-
-msgid "style.view.sidebar.label"
-msgstr "Barra de navegación"
-
-msgid "style.view.status.label"
-msgstr "Barra de estado"
 
 msgid "style.water.border.label"
 msgstr "Color de la costa"

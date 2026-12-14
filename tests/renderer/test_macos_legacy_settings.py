@@ -225,3 +225,41 @@ def test_macos_sidebar_resets_only_requested_fields_with_current_revision(tmp_pa
         server.samples.close()
         backend.close()
         server._preview_files.cleanup()
+
+
+@pytest.mark.parametrize("split", [False, True])
+def test_sidebar_excludes_unbound_shortcuts_and_preserves_hidden_theme_data(tmp_path, monkeypatch, split):
+    from csmodernmap.winui_engine import EngineServer, LoopScheduler
+
+    monkeypatch.setenv("CSLMM_SPLIT_MAP_SYMBOLS", "1" if split else "0")
+    backend = GuirBackend(LoopScheduler(), settings_dir=tmp_path)
+    server = EngineServer(io.StringIO(), io.StringIO(), backend)
+    try:
+        retired = {
+            "theme", "size", "range", "rotation", "quality", "transport.font",
+            "metro.names", "metro.language", "metro.palette", "metro.title",
+            "edit.filter", "edit.snap", "edit.connected", "edit.lock", "edit.name",
+            "edit.offset_x", "edit.offset_y", "edit.width", "edit.color",
+            "view.sidebar", "view.info", "view.status", "view.grid", "view.rulers",
+            "label.size", "label.color", "label.outline", "building.shadow",
+        }
+        state = server.dispatch("getSnapshot", {})
+        for group in ("fields", "fieldSchema"):
+            assert retired.isdisjoint(state[group])
+            assert {"label.size.road", "label.color.road", "label.outline.road",
+                    "transport.names", "transport.mask", "land_use.grid"} <= state[group].keys()
+        assert state["fieldSchema"]["label.outline.road"]["path"] == "labels.road.stroke_width"
+        for key in retired:
+            with pytest.raises(ValueError, match="Unknown field"):
+                server.dispatch("setField", {"key": key, "value": False})
+        assert server.themes.revision() == state["themeRevision"]
+
+        shadow = backend.current_style_data()["buildings"]["shadow"]
+        server.dispatch("setField", {"key": "building.border", "value": "#123456"})
+        draft = server.dispatch("getThemeDraft", {})
+        assert draft["data"]["buildings"]["shadow"] == shadow
+        assert draft["data"]["buildings"]["border"] == "#123456"
+    finally:
+        server.samples.close()
+        backend.close()
+        server._preview_files.cleanup()

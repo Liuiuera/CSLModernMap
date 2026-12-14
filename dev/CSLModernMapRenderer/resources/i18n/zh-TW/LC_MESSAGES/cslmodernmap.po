@@ -1289,78 +1289,6 @@ msgstr "地圖樣式請統一在主題編輯器中修改；此處不再提供另
 msgid "gui.style.hint.theme_editor"
 msgstr "地形、道路、建築、水域、標籤與圖示皆由同一個主題編輯器管理。"
 
-msgid "gui.style_editor.add_step"
-msgstr "+ 新增一級"
-
-msgid "gui.style_editor.advanced"
-msgstr "進階設定"
-
-msgid "gui.style_editor.advanced_json_tip"
-msgstr "進階：直接編輯完整主題 JSON"
-
-msgid "gui.style_editor.applied_no_file"
-msgstr "已套用（檔案未變更）"
-
-msgid "gui.style_editor.apply"
-msgstr "套用"
-
-msgid "gui.style_editor.apply_tip"
-msgstr "僅套用於本次工作階段，不會寫入檔案"
-
-msgid "gui.style_editor.auto_preview"
-msgstr "自動預覽"
-
-msgid "gui.style_editor.basic.aa.desc"
-msgstr "先以較高解析度繪製再縮小，讓道路和文字邊緣更平滑。啟用後會增加時間與記憶體用量。"
-
-msgid "gui.style_editor.basic.aa.label"
-msgstr "平滑邊緣"
-
-msgid "gui.style_editor.basic.contrast.label"
-msgstr "對比"
-
-msgid "gui.style_editor.basic.contrast.value.enhanced"
-msgstr "增強"
-
-msgid "gui.style_editor.basic.contrast.value.social"
-msgstr "社群"
-
-msgid "gui.style_editor.basic.contrast.value.standard"
-msgstr "標準"
-
-msgid "gui.style_editor.basic.font_tier.label"
-msgstr "文字大小"
-
-msgid "gui.style_editor.basic.font_tier.value.large"
-msgstr "大"
-
-msgid "gui.style_editor.basic.font_tier.value.small"
-msgstr "小"
-
-msgid "gui.style_editor.basic.font_tier.value.standard"
-msgstr "標準"
-
-msgid "gui.style_editor.basic.font_tier.value.xlarge"
-msgstr "特大"
-
-msgid "gui.style_editor.basic.theme.label"
-msgstr "地圖主題"
-
-msgid "gui.style_editor.cannot_save"
-msgstr "無法儲存"
-
-msgid "gui.style_editor.category_modified"
-msgstr "{label} · 已修改 {count} 個項目"
-
-msgid "gui.style_editor.choose_color"
-msgstr "選取顏色"
-
-msgid "gui.style_editor.comma_separated"
-msgstr "以逗號分隔"
-
-msgid "gui.style_editor.compare_before"
-msgstr "修改前"
-
 msgid "gui.style_editor.desc.buildings.border"
 msgstr "建築外框顏色"
 
@@ -1633,15 +1561,6 @@ msgstr "功能分區底色"
 
 msgid "gui.style_editor.desc.zone.fill_alpha"
 msgstr "分區色塊的不透明度"
-
-msgid "gui.style_editor.edit_help"
-msgstr "編輯原始主題資料；儲存後會立即套用至預覽。"
-
-msgid "gui.style_editor.edit_title"
-msgstr "編輯主題"
-
-msgid "gui.style_editor.elevation_threshold_tip"
-msgstr "海拔門檻（公尺）"
 
 msgid "gui.style_editor.field.adaptive"
 msgstr "自動"
@@ -2174,105 +2093,11 @@ msgstr "水平"
 msgid "gui.style_editor.field.y"
 msgstr "垂直"
 
-msgid "gui.style_editor.file_filter"
-msgstr "主題檔案 (*.yaml)"
-
-msgid "gui.style_editor.fixed"
-msgstr "固定"
-
-msgid "gui.style_editor.font_current"
-msgstr "目前字型（{value}）"
-
-msgid "gui.style_editor.footer_hint"
-msgstr "修改會立即套用至預覽；儲存後才會寫入主題檔案"
-
-msgid "gui.style_editor.group_basic"
-msgstr "基本"
-
-msgid "gui.style_editor.invalid_colors"
-msgstr ""
-"下列顏色格式無效（需為 #RRGGBB 或 #RRGGBBAA）：\n"
-"{list}"
-
 msgid "gui.style_editor.preview"
 msgstr "即時預覽"
 
-msgid "gui.style_editor.preview_need_map"
-msgstr ""
-"內嵌預覽需要先匯入城市存檔。\n"
-"匯入後即可在此查看局部效果。"
-
-msgid "gui.style_editor.preview_scene_auto"
-msgstr "跟隨目前類別"
-
-msgid "gui.style_editor.preview_scene_buildings"
-msgstr "建築物"
-
-msgid "gui.style_editor.preview_scene_overall"
-msgstr "整體"
-
-msgid "gui.style_editor.preview_scene_railway"
-msgstr "鐵路"
-
-msgid "gui.style_editor.preview_scene_roads"
-msgstr "道路"
-
-msgid "gui.style_editor.preview_scene_terrain"
-msgstr "地形"
-
-msgid "gui.style_editor.preview_scene_transports"
-msgstr "大眾運輸"
-
-msgid "gui.style_editor.preview_scene_water"
-msgstr "水域"
-
-msgid "gui.style_editor.preview_scene_zones"
-msgstr "行政區／功能分區"
-
 msgid "gui.style_editor.range"
 msgstr "範圍 {lo}～{hi}{unit}"
-
-msgid "gui.style_editor.redo"
-msgstr "重做"
-
-msgid "gui.style_editor.refresh_preview"
-msgstr "重新整理預覽"
-
-msgid "gui.style_editor.remove_step"
-msgstr "移除此級"
-
-msgid "gui.style_editor.reset"
-msgstr "還原原始值"
-
-msgid "gui.style_editor.restore_group"
-msgstr "還原此群組"
-
-msgid "gui.style_editor.restore_group_tip"
-msgstr "將此群組還原為開啟視窗時的值"
-
-msgid "gui.style_editor.save"
-msgstr "儲存至主題檔案"
-
-msgid "gui.style_editor.save_as"
-msgstr "另存新檔…"
-
-msgid "gui.style_editor.save_as_title"
-msgstr "另存為新主題"
-
-msgid "gui.style_editor.save_failed_body"
-msgstr "無法套用或寫入主題。"
-
-msgid "gui.style_editor.save_failed_title"
-msgstr "儲存失敗"
-
-msgid "gui.style_editor.scaled"
-msgstr "已縮放"
-
-msgid "gui.style_editor.search"
-msgstr "搜尋參數"
-
-msgid "gui.style_editor.search_placeholder"
-msgstr "依參數名稱／路徑篩選"
 
 msgid "gui.style_editor.section.basic"
 msgstr "基本資訊"
@@ -2325,30 +2150,6 @@ msgstr "浮水印"
 msgid "gui.style_editor.section.zone"
 msgstr "功能分區"
 
-msgid "gui.style_editor.status.auto_paused"
-msgstr "自動預覽已暫停，請點選「重新整理預覽」"
-
-msgid "gui.style_editor.status.modified"
-msgstr "已修改"
-
-msgid "gui.style_editor.status.rendering"
-msgstr "正在產生預覽…"
-
-msgid "gui.style_editor.status.saved"
-msgstr "已儲存"
-
-msgid "gui.style_editor.status.updated"
-msgstr "預覽已更新"
-
-msgid "gui.style_editor.status.waiting"
-msgstr "等待預覽"
-
-msgid "gui.style_editor.title"
-msgstr "主題編輯器"
-
-msgid "gui.style_editor.undo"
-msgstr "復原"
-
 msgid "gui.style_editor.unit.alpha255"
 msgstr "(0-255)"
 
@@ -2375,12 +2176,6 @@ msgstr "倍數"
 
 msgid "gui.style_editor.unit.samples"
 msgstr "取樣數"
-
-msgid "gui.style_editor.unsaved_body"
-msgstr "主題還有未儲存的修改，要儲存後再關閉嗎？"
-
-msgid "gui.style_editor.unsaved_title"
-msgstr "未儲存的修改"
 
 msgid "gui.style_editor.value.base"
 msgstr "基本分類"
@@ -2414,9 +2209,6 @@ msgstr "分段著色"
 
 msgid "gui.style_editor.value.uniform"
 msgstr "統一填色"
-
-msgid "gui.style_editor.view_label"
-msgstr "場景"
 
 msgid "gui.task.preview"
 msgstr "預覽"
@@ -2841,9 +2633,6 @@ msgstr "淺灰統一"
 msgid "style.building.scheme.value.original"
 msgstr "依類型"
 
-msgid "style.building.shadow.label"
-msgstr "建築陰影"
-
 msgid "style.built_area.color.label"
 msgstr "建成區填色"
 
@@ -2871,56 +2660,11 @@ msgstr "區域填色"
 msgid "style.district.width.label"
 msgstr "邊界寬度"
 
-msgid "style.edit.color.label"
-msgstr "物件顏色"
-
-msgid "style.edit.connected.label"
-msgstr "維持道路連接"
-
-msgid "style.edit.filter.label"
-msgstr "選取物件"
-
-msgid "style.edit.filter.value.all"
-msgstr "所有物件"
-
-msgid "style.edit.filter.value.building"
-msgstr "建築物"
-
-msgid "style.edit.filter.value.icon"
-msgstr "地點圖示"
-
-msgid "style.edit.filter.value.label"
-msgstr "文字標籤"
-
-msgid "style.edit.filter.value.road"
-msgstr "道路"
-
-msgid "style.edit.lock.label"
-msgstr "鎖定物件"
-
-msgid "style.edit.name.label"
-msgstr "顯示名稱"
-
-msgid "style.edit.offset_x.label"
-msgstr "水平位移 (px)"
-
-msgid "style.edit.offset_y.label"
-msgstr "垂直偏移 (px)"
-
-msgid "style.edit.snap.label"
-msgstr "對齊附近物件"
-
-msgid "style.edit.width.label"
-msgstr "物件線寬"
-
 msgid "style.label.color.building.label"
 msgstr "建築文字顏色"
 
 msgid "style.label.color.district.label"
 msgstr "行政區文字顏色"
-
-msgid "style.label.color.label"
-msgstr "文字顏色"
 
 msgid "style.label.color.park.label"
 msgstr "園區文字顏色"
@@ -2955,9 +2699,6 @@ msgstr "建築文字外框"
 msgid "style.label.outline.district.label"
 msgstr "區劃文字外框"
 
-msgid "style.label.outline.label"
-msgstr "文字外框"
-
 msgid "style.label.outline.park.label"
 msgstr "園區文字光暈"
 
@@ -2978,9 +2719,6 @@ msgstr "建築物文字大小"
 
 msgid "style.label.size.district.label"
 msgstr "行政區文字大小"
-
-msgid "style.label.size.label"
-msgstr "文字大小"
 
 msgid "style.label.size.park.label"
 msgstr "園區文字大小"
@@ -3027,42 +2765,6 @@ msgstr "顯示土地使用網格"
 msgid "style.land_use.opacity.label"
 msgstr "土地使用網格不透明度"
 
-msgid "style.metro.language.label"
-msgstr "站名語言"
-
-msgid "style.metro.language.value.bilingual"
-msgstr "中英雙語"
-
-msgid "style.metro.language.value.zh"
-msgstr "中文"
-
-msgid "style.metro.names.label"
-msgstr "站名顯示"
-
-msgid "style.metro.names.value.all"
-msgstr "所有站點"
-
-msgid "style.metro.names.value.custom"
-msgstr "自訂站名"
-
-msgid "style.metro.names.value.none"
-msgstr "隱藏站名"
-
-msgid "style.metro.palette.label"
-msgstr "路線配色"
-
-msgid "style.metro.palette.value.classic"
-msgstr "經典配色"
-
-msgid "style.metro.palette.value.game"
-msgstr "遊戲色彩"
-
-msgid "style.metro.palette.value.soft"
-msgstr "柔和"
-
-msgid "style.metro.title.label"
-msgstr "地圖標題"
-
 msgid "style.poi.font.label"
 msgstr "地點名稱字型"
 
@@ -3096,18 +2798,6 @@ msgstr "顯示輪廓"
 msgid "style.procedural_objects.color.label"
 msgstr "物件填色"
 
-msgid "style.quality.label"
-msgstr "畫質"
-
-msgid "style.quality.value.best"
-msgstr "精細"
-
-msgid "style.quality.value.high"
-msgstr "高"
-
-msgid "style.quality.value.standard"
-msgstr "標準"
-
 msgid "style.railway.color.label"
 msgstr "軌道顏色"
 
@@ -3117,20 +2807,8 @@ msgstr "顯示枕木"
 msgid "style.railway.width.label"
 msgstr "軌道粗細"
 
-msgid "style.range.label"
-msgstr "地圖範圍"
-
-msgid "style.range.value.center"
-msgstr "市中心"
-
 msgid "style.range.value.city"
 msgstr "整座城市"
-
-msgid "style.range.value.custom"
-msgstr "自訂…"
-
-msgid "style.range.value.selection"
-msgstr "目前選取範圍"
 
 msgid "style.road.accurate_intersections.desc"
 msgstr "精確計算道路重疊、橋梁／隧道遮擋與接縫；複雜城市需要較長時間。"
@@ -3213,36 +2891,6 @@ msgstr "顯示隧道"
 msgid "style.road.width.label"
 msgstr "道路寬度"
 
-msgid "style.rotation.label"
-msgstr "旋轉"
-
-msgid "style.rotation.value.0"
-msgstr "0°"
-
-msgid "style.rotation.value.180"
-msgstr "180°"
-
-msgid "style.rotation.value.270"
-msgstr "270°"
-
-msgid "style.rotation.value.90"
-msgstr "90°"
-
-msgid "style.size.label"
-msgstr "圖片尺寸"
-
-msgid "style.size.value.2k"
-msgstr "2K · 2048"
-
-msgid "style.size.value.4k"
-msgstr "4K · 4096"
-
-msgid "style.size.value.8k"
-msgstr "8K · 7680"
-
-msgid "style.size.value.custom"
-msgstr "自訂…"
-
 msgid "style.terrain.color.label"
 msgstr "陸地顏色"
 
@@ -3264,24 +2912,6 @@ msgstr "陰影"
 msgid "style.terrain.sun.label"
 msgstr "光照方向"
 
-msgid "style.theme.label"
-msgstr "地圖主題"
-
-msgid "style.theme.value.bright"
-msgstr "明亮地圖"
-
-msgid "style.theme.value.dark"
-msgstr "深色風格"
-
-msgid "style.theme.value.warm_natural"
-msgstr "暖色自然"
-
-msgid "style.theme.value.modern"
-msgstr "簡約現代"
-
-msgid "style.theme.value.paper"
-msgstr "復古風格"
-
 msgid "style.traffic.busy.label"
 msgstr "壅塞"
 
@@ -3293,9 +2923,6 @@ msgstr "車流緩慢"
 
 msgid "style.transport.distance.label"
 msgstr "合併距離 (m)"
-
-msgid "style.transport.font.label"
-msgstr "站名字體大小"
 
 msgid "style.transport.legend.label"
 msgstr "圖例位置"
@@ -3329,21 +2956,6 @@ msgstr "站點圓圈"
 
 msgid "style.transport.width.label"
 msgstr "路線粗細"
-
-msgid "style.view.grid.label"
-msgstr "輔助網格"
-
-msgid "style.view.info.label"
-msgstr "資訊列"
-
-msgid "style.view.rulers.label"
-msgstr "標尺"
-
-msgid "style.view.sidebar.label"
-msgstr "導覽列"
-
-msgid "style.view.status.label"
-msgstr "狀態列"
 
 msgid "style.water.border.label"
 msgstr "海岸線顏色"

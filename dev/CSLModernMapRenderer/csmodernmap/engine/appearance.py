@@ -9,7 +9,7 @@ from ..view_settings import station_merge_options
 
 _MAP_STATION_FIELDS = {"transport.merge": "merge_enabled", "transport.distance": "merge_range"}
 
-# 主题编辑器也按这些路径反查字段。旧的无类别标签字段指向道路文字。
+# 主题编辑器也按这些路径反查字段。
 STYLE_FIELD_PATHS = {
     "terrain.mode": ("terrain", "mode"),
     "terrain.shade": ("terrain", "hillshade", "intensity"),
@@ -28,7 +28,6 @@ STYLE_FIELD_PATHS = {
     "building.default": ("buildings", "default"),
     "building.poi_tint.contrast": ("buildings", "poi_tint", "contrast"),
     "building.border": ("buildings", "border"),
-    "building.shadow": ("buildings", "shadow", "enabled"),
     "built_area.color": ("built_area", "color"),
     "built_area.smooth": ("built_area", "smooth_blur"),
     "railway.color": ("railway", "line"),
@@ -53,11 +52,7 @@ STYLE_FIELD_PATHS = {
     "poi.name_size": ("poi_icons", "name_size"),
     "poi.name_stroke": ("poi_icons", "name_stroke"),
     "poi.name_stroke_width": ("poi_icons", "name_stroke_width"),
-    "label.font": ("labels", "road", "font"),
     **{f"label.font.{kind}": ("labels", kind, "font") for kind in LABEL_KINDS},
-    "label.size": ("labels", "road", "size"),
-    "label.color": ("labels", "road", "color"),
-    "label.outline": ("labels", "road", "stroke"),
     **{f"label.{attr}.{kind}": ("labels", kind, path)
        for kind in LABEL_KINDS
        for attr, path in (("size", "size"), ("color", "color"), ("outline", "stroke"))},
@@ -156,8 +151,8 @@ def _style_value(data, key, default):
         return _WATERMARK_KEYS.get(data.get("watermark", {}).get("position"), default)
     if key == "procedural_objects.border":
         return _width_enabled(data.get("procedural_objects", {}).get("border_width", 0))
-    if key == "label.outline" or key.startswith("label.outline."):
-        kind = "road" if key == "label.outline" else key.rsplit(".", 1)[-1]
+    if key.startswith("label.outline."):
+        kind = key.rsplit(".", 1)[-1]
         return _width_enabled(data.get("labels", {}).get(kind, {}).get("stroke_width", 0))
     if key == "poi.set":
         return "modern-dark" if data.get("poi_icons", {}).get("appearance") == "dark" else "modern"
@@ -252,7 +247,7 @@ def edit_style_field(backend, data: dict, field_key: str, value, *, default=None
             return
     if key in _ROAD_FIELDS:
         _write_road_level(data, *_ROAD_FIELDS[key], value)
-    elif key.startswith("label.outline") and key in STYLE_FIELD_PATHS:
+    elif key.startswith("label.outline.") and key in STYLE_FIELD_PATHS:
         # 文字描边以宽度表示，开启时保留已有宽度。
         kind = STYLE_FIELD_PATHS[key][1]
         section = data.setdefault("labels", {}).setdefault(kind, {})
@@ -269,8 +264,7 @@ def edit_style_field(backend, data: dict, field_key: str, value, *, default=None
     else:
         path = STYLE_FIELD_PATHS.get(key)
         if path is None:
-            section, _, name = key.partition(".")
-            path = (section, name)
+            raise ValueError(f"Unknown style field: {key}")
         _write_value(data, key, path, value)
 
 

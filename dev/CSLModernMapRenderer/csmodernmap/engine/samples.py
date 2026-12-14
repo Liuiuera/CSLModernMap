@@ -131,12 +131,11 @@ class Samples:
         request = str(params["requestId"])
         data = self._draft(params)
         scene = str(params.get("scene") or "overall")
-        size = max(256, min(int(params.get("size", 640)), 1024))
         with self.lock:
             session = self.backend.session
             if session is None or self._closed:
                 return {"started": False, "message": tr("ui.winui_engine.queue_theme_preview.ae3f8c8a07")}
-            render = partial(self.backend.style_preview_render, data, size, scene)
+            render = partial(self.backend.style_preview_render, data, 640, scene)
             self._previews[None] = _Job(self.epoch(), session, request, data, render)
             self._start("themePreview", self._previews)
         return {"started": True}
@@ -202,11 +201,13 @@ class Samples:
                 if failure is None:
                     try:
                         path = self._save(image, key, job.data)
+                        if key is None:
+                            payload["url"] = path.resolve().as_uri()
                     except Exception as error:
                         traceback.print_exc()
                         failure = str(error)
                 if failure is None:
-                    self.event(kind + "Ready", {**payload, "url": path.resolve().as_uri()})
+                    self.event(kind + "Ready", payload)
                 else:
                     self.event(kind + "Failed", {**payload, "message": failure})
 
@@ -227,7 +228,7 @@ class Samples:
         return path
 
     def text_sample(self, params):
-        from ..layers.label_layer import LabelLayer, _resolve_size
+        from ..layers.label_layer import LabelLayer
         from ..pixel_sizes import resolve
         from ..style import Style
 
@@ -237,19 +238,14 @@ class Samples:
             raise ValueError("unknown label type")
         data = resolve(data, params.get("elementScale", 1))[0]
         cfg = data["labels"][kind]
-        text = str(params.get("text", tr("ui.winui_engine.theme_text_sample.c1fff780e0")))
-        if not 1 <= len(text) <= 120:
-            raise ValueError("sample text must contain 1 to 120 characters")
-        scale = float(params.get("renderScale", 1))
-        if not math.isfinite(scale) or not 0 < scale <= 8:
-            raise ValueError("invalid sample render scale")
+        text = tr("ui.winui_engine.theme_text_sample.c1fff780e0")
 
-        size = _resolve_size(cfg.get("size", {"district": 20, "park": 12}.get(kind, 16)), scale)
+        size = float(cfg.get("size", {"district": 20, "park": 12}.get(kind, 16)))
         stroke = blur = 0
         if kind in {"road", "district", "park"}:
-            stroke = _resolve_size(cfg.get("stroke_width", 1.5 if kind == "park" else 2), scale)
+            stroke = float(cfg.get("stroke_width", 1.5 if kind == "park" else 2))
             if kind != "park":
-                blur = _resolve_size(cfg.get("stroke_blur", 0), scale)
+                blur = float(cfg.get("stroke_blur", 0))
         if not 0 <= size <= 1600 or not 0 <= stroke <= 100 or not 0 <= blur <= 100:
             raise ValueError("sample size or stroke is too large")
 
@@ -264,9 +260,9 @@ class Samples:
         path = self.folder / f"text-{uuid4().hex}.png"
         with Image.new("RGBA", (max(1, width), max(1, height))) as image:
             painter.ctx = SimpleNamespace(image=image, shared={}, style=Style(data))
-            painter._aa_k = scale
+            painter._aa_k = 1.0
             painter._render_text((width / 2, height / 2), text, size, color, stroke,
                                  cfg.get("stroke", "#FFFFFF"), font_family=family, bold=bold,
                                  stroke_blur=blur)
             image.save(path)
-        return {"url": path.as_uri(), "size": size, "strokeWidth": stroke, "strokeBlur": blur}
+        return {"url": path.as_uri()}

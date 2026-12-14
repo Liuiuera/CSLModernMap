@@ -71,11 +71,6 @@ FIELDS = {
  'satellite.quality': choice('satellite.quality', 'original', 'smooth', 'standard'),
  'satellite.preset': choice('satellite.preset', 'original', 'haze', 'grain', 'resolution', 'distortion', 'combined'),
  'satellite.intensity': number('satellite.intensity', 100, 0, 100),
- 'theme': choice('theme', 'modern', 'bright', 'warm_natural', 'dark', 'paper'),
- 'size': choice('size', '4k', '2k', '8k', 'custom'),
- 'range': choice('range', 'city', 'center', 'selection', 'custom'),
- 'rotation': choice('rotation', '0', '90', '180', '270'),
- 'quality': choice('quality', 'standard', 'high', 'best'),
  'terrain.mode': choice('terrain.mode', *TERRAIN_MODES),
  'terrain.color': color('terrain.color', '#EBF0CF'),
  'terrain.forest': color('terrain.forest', '#BFE89D'),
@@ -93,7 +88,6 @@ FIELDS = {
  'building.default': color('building.default', '#D8D2C6'),
  'building.poi_tint.contrast': number('building.poi_tint.contrast', 30, 0, 100),
  'building.border': color('building.border', '#B9B2A5'),
- 'building.shadow': toggle('building.shadow', False),
  'built_area.color': color('built_area.color', '#F1F0EB'),
  'railway.color': color('railway.color', '#707780'),
  'railway.sleepers': toggle('railway.sleepers'),
@@ -108,11 +102,6 @@ FIELDS = {
  'transport.merge': toggle('transport.merge'),
  'transport.distance': number('transport.distance', 48, 0, 200),
  'transport.mask': number('transport.mask', 70, 0, 100),
- 'transport.font': number('transport.font', 12, 0, 1e300),
- 'metro.names': choice('metro.names', 'all', 'custom', 'none'),
- 'metro.language': choice('metro.language', 'zh', 'bilingual'),
- 'metro.palette': choice('metro.palette', 'game', 'classic', 'soft'),
- 'metro.title': Field('metro.title', '', 'text'),
  'poi.set': choice('poi.set', 'modern', 'modern-dark'),
  'poi.size': number('poi.size', 24, 0, 1e300),
  'poi.game_names': toggle('poi.game_names', False),
@@ -125,9 +114,6 @@ FIELDS = {
  'label.font.building': Field('label.font.building', 'Microsoft YaHei', 'font'),
  'label.font.park': Field('label.font.park', 'Microsoft YaHei', 'font'),
  'label.font.stop': Field('label.font.stop', 'Microsoft YaHei', 'font'),
- 'label.size': number('label.size', 12, 0, 1e300),
- 'label.color': color('label.color', '#39424C'),
- 'label.outline': toggle('label.outline'),
  'label.roads': toggle('label.roads'),
  'label.districts': toggle('label.districts'),
  'district.color': color('district.color', '#A6A6AD'),
@@ -142,48 +128,27 @@ FIELDS = {
  'watermark.opacity': number('watermark.opacity', 40, 0, 100),
  'procedural_objects.color': color('procedural_objects.color', '#D8D2C6'),
  'procedural_objects.border': toggle('procedural_objects.border'),
- 'edit.filter': choice('edit.filter', 'all', 'road', 'building', 'icon', 'label'),
- 'edit.snap': toggle('edit.snap'),
- 'edit.connected': toggle('edit.connected'),
- 'edit.lock': toggle('edit.lock', False),
- 'edit.name': Field('edit.name', '', 'text'),
- 'edit.offset_x': number('edit.offset_x', 0, -200, 200),
- 'edit.offset_y': number('edit.offset_y', 0, -200, 200),
- 'edit.width': number('edit.width', 3, 1, 24),
- 'edit.color': color('edit.color', '#2772E2'),
- 'view.sidebar': toggle('view.sidebar'),
- 'view.info': toggle('view.info'),
- 'view.status': toggle('view.status'),
- 'view.grid': toggle('view.grid', False),
- 'view.rulers': toggle('view.rulers', False),
 }
 
-# 文字类别。主题 YAML 的 ``labels`` 段就是这五类（road / district / building /
-# park / stop），导出侧 ``labeling/style_resolver.py`` 也是按类各取一份样式，
-# 所以「字体 / 字号 / 颜色 / 描边」都该能按类单独设 —— 之前 GUI 只暴露了道路一份。
-# 显示名取 ``style.label.size.<类>.label``（由 FIELDS 派生，不另写一套）。
-LABEL_KINDS: tuple = ('road', 'district', 'building', 'park', 'stop',)
-
-# 元数据缺省基础像素值；实际读取以当前主题为准。
+# 快捷字段按文字类别登记，沿用快照中道路描边、各类文字、其余描边的顺序。
+LABEL_KINDS = ('road', 'district', 'building', 'park', 'stop')
 _LABEL_KIND_SIZE = {"road": 12, "district": 18, "building": 11, "park": 14, "stop": 12}
+
+
+def _register_stroke(kind):
+    width = f'label.stroke_width.{kind}'
+    color_key = f'label.stroke_color.{kind}'
+    FIELDS[width] = number(width, 2, 0, 1e300)
+    FIELDS[color_key] = color(color_key, '#FFFFFF')
+
+
+_register_stroke('road')
 for _kind in LABEL_KINDS:
-    FIELDS[f'label.stroke_width.{_kind}'] = number(f'label.stroke_width.{_kind}', 2, 0, 1e300)
-    FIELDS[f'label.stroke_color.{_kind}'] = color(f'label.stroke_color.{_kind}', '#FFFFFF')
-    FIELDS['label.size.road'] = number('label.size.road', _LABEL_KIND_SIZE['road'], 0, 1e300)
-    FIELDS['label.color.road'] = color('label.color.road', '#39424C')
-    FIELDS['label.outline.road'] = toggle('label.outline.road')
-    FIELDS['label.size.district'] = number('label.size.district', _LABEL_KIND_SIZE['district'], 0, 1e300)
-    FIELDS['label.color.district'] = color('label.color.district', '#39424C')
-    FIELDS['label.outline.district'] = toggle('label.outline.district')
-    FIELDS['label.size.building'] = number('label.size.building', _LABEL_KIND_SIZE['building'], 0, 1e300)
-    FIELDS['label.color.building'] = color('label.color.building', '#39424C')
-    FIELDS['label.outline.building'] = toggle('label.outline.building')
-    FIELDS['label.size.park'] = number('label.size.park', _LABEL_KIND_SIZE['park'], 0, 1e300)
-    FIELDS['label.color.park'] = color('label.color.park', '#39424C')
-    FIELDS['label.outline.park'] = toggle('label.outline.park')
-    FIELDS['label.size.stop'] = number('label.size.stop', _LABEL_KIND_SIZE['stop'], 0, 1e300)
-    FIELDS['label.color.stop'] = color('label.color.stop', '#39424C')
-    FIELDS['label.outline.stop'] = toggle('label.outline.stop')
+    FIELDS[f'label.size.{_kind}'] = number(f'label.size.{_kind}', _LABEL_KIND_SIZE[_kind], 0, 1e300)
+    FIELDS[f'label.color.{_kind}'] = color(f'label.color.{_kind}', '#39424C')
+    FIELDS[f'label.outline.{_kind}'] = toggle(f'label.outline.{_kind}')
+for _kind in LABEL_KINDS[1:]:
+    _register_stroke(_kind)
 
 # 道路等级。主题 YAML 的 ``roads`` 段本来就是按等级分组的（highway / main /
 # branch / special / beautification），导出侧 ``road_hierarchy`` 按同样这套等级
@@ -194,10 +159,7 @@ ROAD_LEVELS: tuple = (
     'highway', 'main', 'branch', 'special', 'quay', 'beautification',
 )
 
-# 各等级默认的最小路面宽度，与导出侧 ``road_layer._LEVEL_MIN_PIX`` 同源。
-_ROAD_LEVEL_MIN_PX = {"highway": 1.8, "main": 1.4, "branch": 0.8,
-                      "special": 0.8, "quay": 2.0, "beautification": 0.5}
-# 兜底配色（只在主题缺该等级的配置时用得上，五个内置主题都带这些键）。
+# 仅在主题缺少相应等级配置时使用的兜底配色。
 _ROAD_LEVEL_FILL = {"highway": "#CDCFD5", "main": "#ECEEF2", "branch": "#FFFFFF",
                     "special": "#F0F2F5", "quay": "#F0F2F5",
                     "beautification": "#F0F2F5"}

@@ -106,7 +106,7 @@ internal sealed partial class ThemeEditorDialog
             var scene = _metadata.GetProperty("scenes").TryGetProperty(_section, out var mapped) ? mapped.GetString() : "overall";
             var data = JsonNode.Parse(Snapshot());
             var result = await _engine.RequestAsync("renderThemePreview", new
-            { requestId, data, scene, size = 640, documentEpoch = _documentEpoch }, token);
+            { requestId, data, scene, documentEpoch = _documentEpoch }, token);
             if (_previewRequestId == requestId && !result.GetProperty("started").GetBoolean())
                 _previewStatus.Text = result.GetProperty("message").GetString()!;
         }

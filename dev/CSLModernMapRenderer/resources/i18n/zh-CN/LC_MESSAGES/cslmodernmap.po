@@ -1290,78 +1290,6 @@ msgstr "统一在主题编辑器中修改地图表现；这里不再保留第二
 msgid "gui.style.hint.theme_editor"
 msgstr "地形、道路、建筑、水域、标签和图标样式均由同一主题编辑器管理。"
 
-msgid "gui.style_editor.add_step"
-msgstr "+ 添加一级"
-
-msgid "gui.style_editor.advanced"
-msgstr "高级设置"
-
-msgid "gui.style_editor.advanced_json_tip"
-msgstr "高级：直接编辑完整主题 JSON"
-
-msgid "gui.style_editor.applied_no_file"
-msgstr "已应用（未写文件）"
-
-msgid "gui.style_editor.apply"
-msgstr "应用"
-
-msgid "gui.style_editor.apply_tip"
-msgstr "仅本次会话生效，不写入文件"
-
-msgid "gui.style_editor.auto_preview"
-msgstr "自动预览"
-
-msgid "gui.style_editor.basic.aa.desc"
-msgstr "以更高分辨率绘制后再缩小，使道路与文字边缘更平滑。启用后会增加出图时间与内存占用。"
-
-msgid "gui.style_editor.basic.aa.label"
-msgstr "平滑边缘"
-
-msgid "gui.style_editor.basic.contrast.label"
-msgstr "对比度"
-
-msgid "gui.style_editor.basic.contrast.value.enhanced"
-msgstr "增强"
-
-msgid "gui.style_editor.basic.contrast.value.social"
-msgstr "社媒"
-
-msgid "gui.style_editor.basic.contrast.value.standard"
-msgstr "标准"
-
-msgid "gui.style_editor.basic.font_tier.label"
-msgstr "文字字号"
-
-msgid "gui.style_editor.basic.font_tier.value.large"
-msgstr "大"
-
-msgid "gui.style_editor.basic.font_tier.value.small"
-msgstr "小"
-
-msgid "gui.style_editor.basic.font_tier.value.standard"
-msgstr "标准"
-
-msgid "gui.style_editor.basic.font_tier.value.xlarge"
-msgstr "特大"
-
-msgid "gui.style_editor.basic.theme.label"
-msgstr "地图主题"
-
-msgid "gui.style_editor.cannot_save"
-msgstr "无法保存"
-
-msgid "gui.style_editor.category_modified"
-msgstr "{label} · {count} 项已修改"
-
-msgid "gui.style_editor.choose_color"
-msgstr "选择颜色"
-
-msgid "gui.style_editor.comma_separated"
-msgstr "逗号分隔"
-
-msgid "gui.style_editor.compare_before"
-msgstr "修改前"
-
 msgid "gui.style_editor.desc.buildings.border"
 msgstr "建筑描边颜色"
 
@@ -1634,15 +1562,6 @@ msgstr "功能区基础填充色"
 
 msgid "gui.style_editor.desc.zone.fill_alpha"
 msgstr "功能区色块的深浅"
-
-msgid "gui.style_editor.edit_help"
-msgstr "编辑完整主题数据；保存后立即作用于预览。"
-
-msgid "gui.style_editor.edit_title"
-msgstr "编辑主题"
-
-msgid "gui.style_editor.elevation_threshold_tip"
-msgstr "海拔阈值（米）"
 
 msgid "gui.style_editor.field.adaptive"
 msgstr "自适应"
@@ -2175,105 +2094,11 @@ msgstr "横向"
 msgid "gui.style_editor.field.y"
 msgstr "纵向"
 
-msgid "gui.style_editor.file_filter"
-msgstr "主题文件 (*.yaml)"
-
-msgid "gui.style_editor.fixed"
-msgstr "固定"
-
-msgid "gui.style_editor.font_current"
-msgstr "当前字体 ({value})"
-
-msgid "gui.style_editor.footer_hint"
-msgstr "修改即时作用于预览；保存后才会写入主题文件"
-
-msgid "gui.style_editor.group_basic"
-msgstr "基础"
-
-msgid "gui.style_editor.invalid_colors"
-msgstr ""
-"以下颜色格式无效（需 #RRGGBB 或 #RRGGBBAA）：\n"
-"{list}"
-
 msgid "gui.style_editor.preview"
 msgstr "实时预览"
 
-msgid "gui.style_editor.preview_need_map"
-msgstr ""
-"内嵌预览需要先导入城市存档。\n"
-"导入后可在此处查看局部效果。"
-
-msgid "gui.style_editor.preview_scene_auto"
-msgstr "跟随当前分类"
-
-msgid "gui.style_editor.preview_scene_buildings"
-msgstr "建筑"
-
-msgid "gui.style_editor.preview_scene_overall"
-msgstr "整体预览"
-
-msgid "gui.style_editor.preview_scene_railway"
-msgstr "铁路"
-
-msgid "gui.style_editor.preview_scene_roads"
-msgstr "道路"
-
-msgid "gui.style_editor.preview_scene_terrain"
-msgstr "地形"
-
-msgid "gui.style_editor.preview_scene_transports"
-msgstr "交通"
-
-msgid "gui.style_editor.preview_scene_water"
-msgstr "水域"
-
-msgid "gui.style_editor.preview_scene_zones"
-msgstr "区划/功能区"
-
 msgid "gui.style_editor.range"
 msgstr "范围 {lo}～{hi}{unit}"
-
-msgid "gui.style_editor.redo"
-msgstr "重做"
-
-msgid "gui.style_editor.refresh_preview"
-msgstr "刷新预览"
-
-msgid "gui.style_editor.remove_step"
-msgstr "删除这一级"
-
-msgid "gui.style_editor.reset"
-msgstr "恢复原始"
-
-msgid "gui.style_editor.restore_group"
-msgstr "恢复本组"
-
-msgid "gui.style_editor.restore_group_tip"
-msgstr "把这一组的值还原为打开窗口时的状态"
-
-msgid "gui.style_editor.save"
-msgstr "保存到主题文件"
-
-msgid "gui.style_editor.save_as"
-msgstr "另存为…"
-
-msgid "gui.style_editor.save_as_title"
-msgstr "另存为新主题"
-
-msgid "gui.style_editor.save_failed_body"
-msgstr "主题未能应用或写入。"
-
-msgid "gui.style_editor.save_failed_title"
-msgstr "保存失败"
-
-msgid "gui.style_editor.scaled"
-msgstr "缩放"
-
-msgid "gui.style_editor.search"
-msgstr "参数搜索"
-
-msgid "gui.style_editor.search_placeholder"
-msgstr "输入参数名 / 路径过滤"
 
 msgid "gui.style_editor.section.basic"
 msgstr "基本信息"
@@ -2326,30 +2151,6 @@ msgstr "水印"
 msgid "gui.style_editor.section.zone"
 msgstr "功能区"
 
-msgid "gui.style_editor.status.auto_paused"
-msgstr "自动预览已暂停，可点击“刷新预览”"
-
-msgid "gui.style_editor.status.modified"
-msgstr "已修改"
-
-msgid "gui.style_editor.status.rendering"
-msgstr "正在生成预览…"
-
-msgid "gui.style_editor.status.saved"
-msgstr "已保存"
-
-msgid "gui.style_editor.status.updated"
-msgstr "预览已更新"
-
-msgid "gui.style_editor.status.waiting"
-msgstr "等待预览"
-
-msgid "gui.style_editor.title"
-msgstr "主题编辑器"
-
-msgid "gui.style_editor.undo"
-msgstr "撤销"
-
 msgid "gui.style_editor.unit.alpha255"
 msgstr "(0-255)"
 
@@ -2376,12 +2177,6 @@ msgstr "倍数"
 
 msgid "gui.style_editor.unit.samples"
 msgstr "采样数"
-
-msgid "gui.style_editor.unsaved_body"
-msgstr "主题还有未保存的修改，是否保存后关闭？"
-
-msgid "gui.style_editor.unsaved_title"
-msgstr "未保存的修改"
 
 msgid "gui.style_editor.value.base"
 msgstr "基础分类"
@@ -2415,9 +2210,6 @@ msgstr "分段着色"
 
 msgid "gui.style_editor.value.uniform"
 msgstr "统一填充"
-
-msgid "gui.style_editor.view_label"
-msgstr "场景"
 
 msgid "gui.task.preview"
 msgstr "预览"
@@ -2842,9 +2634,6 @@ msgstr "浅灰统一"
 msgid "style.building.scheme.value.original"
 msgstr "按建筑类型"
 
-msgid "style.building.shadow.label"
-msgstr "建筑阴影"
-
 msgid "style.built_area.color.label"
 msgstr "建成区填色"
 
@@ -2872,56 +2661,11 @@ msgstr "区域填色"
 msgid "style.district.width.label"
 msgstr "边界粗细"
 
-msgid "style.edit.color.label"
-msgstr "对象颜色"
-
-msgid "style.edit.connected.label"
-msgstr "保持道路连接"
-
-msgid "style.edit.filter.label"
-msgstr "选择对象"
-
-msgid "style.edit.filter.value.all"
-msgstr "全部对象"
-
-msgid "style.edit.filter.value.building"
-msgstr "建筑"
-
-msgid "style.edit.filter.value.icon"
-msgstr "地点图标"
-
-msgid "style.edit.filter.value.label"
-msgstr "文字标签"
-
-msgid "style.edit.filter.value.road"
-msgstr "道路"
-
-msgid "style.edit.lock.label"
-msgstr "锁定对象"
-
-msgid "style.edit.name.label"
-msgstr "显示名称"
-
-msgid "style.edit.offset_x.label"
-msgstr "水平偏移 (px)"
-
-msgid "style.edit.offset_y.label"
-msgstr "垂直偏移 (px)"
-
-msgid "style.edit.snap.label"
-msgstr "对齐附近对象"
-
-msgid "style.edit.width.label"
-msgstr "对象线宽"
-
 msgid "style.label.color.building.label"
 msgstr "建筑文字颜色"
 
 msgid "style.label.color.district.label"
 msgstr "区划文字颜色"
-
-msgid "style.label.color.label"
-msgstr "文字颜色"
 
 msgid "style.label.color.park.label"
 msgstr "园区文字颜色"
@@ -2956,9 +2700,6 @@ msgstr "建筑文字描边"
 msgid "style.label.outline.district.label"
 msgstr "区划文字描边"
 
-msgid "style.label.outline.label"
-msgstr "文字描边"
-
 msgid "style.label.outline.park.label"
 msgstr "园区文字描边"
 
@@ -2979,9 +2720,6 @@ msgstr "建筑文字字号"
 
 msgid "style.label.size.district.label"
 msgstr "区划文字字号"
-
-msgid "style.label.size.label"
-msgstr "文字大小"
 
 msgid "style.label.size.park.label"
 msgstr "园区文字字号"
@@ -3028,42 +2766,6 @@ msgstr "显示规划网格"
 msgid "style.land_use.opacity.label"
 msgstr "规划网格浓度"
 
-msgid "style.metro.language.label"
-msgstr "站名语言"
-
-msgid "style.metro.language.value.bilingual"
-msgstr "中英双语"
-
-msgid "style.metro.language.value.zh"
-msgstr "中文"
-
-msgid "style.metro.names.label"
-msgstr "站名显示"
-
-msgid "style.metro.names.value.all"
-msgstr "全部站点"
-
-msgid "style.metro.names.value.custom"
-msgstr "自定义站名"
-
-msgid "style.metro.names.value.none"
-msgstr "隐藏站名"
-
-msgid "style.metro.palette.label"
-msgstr "线路配色"
-
-msgid "style.metro.palette.value.classic"
-msgstr "经典配色"
-
-msgid "style.metro.palette.value.game"
-msgstr "游戏原色"
-
-msgid "style.metro.palette.value.soft"
-msgstr "柔和配色"
-
-msgid "style.metro.title.label"
-msgstr "图名"
-
 msgid "style.poi.font.label"
 msgstr "地点名称字体"
 
@@ -3097,18 +2799,6 @@ msgstr "显示轮廓"
 msgid "style.procedural_objects.color.label"
 msgstr "物体填色"
 
-msgid "style.quality.label"
-msgstr "画质"
-
-msgid "style.quality.value.best"
-msgstr "精细"
-
-msgid "style.quality.value.high"
-msgstr "高清"
-
-msgid "style.quality.value.standard"
-msgstr "标准"
-
 msgid "style.railway.color.label"
 msgstr "轨道颜色"
 
@@ -3118,20 +2808,8 @@ msgstr "显示枕木"
 msgid "style.railway.width.label"
 msgstr "轨道粗细"
 
-msgid "style.range.label"
-msgstr "渲染范围"
-
-msgid "style.range.value.center"
-msgstr "城市中心"
-
 msgid "style.range.value.city"
 msgstr "全城"
-
-msgid "style.range.value.custom"
-msgstr "自定义…"
-
-msgid "style.range.value.selection"
-msgstr "当前选区"
 
 msgid "style.road.accurate_intersections.desc"
 msgstr "精确计算道路重叠、桥隧遮挡与接缝；复杂城市需要更长时间。"
@@ -3214,36 +2892,6 @@ msgstr "显示隧道"
 msgid "style.road.width.label"
 msgstr "道路粗细"
 
-msgid "style.rotation.label"
-msgstr "旋转"
-
-msgid "style.rotation.value.0"
-msgstr "0°"
-
-msgid "style.rotation.value.180"
-msgstr "180°"
-
-msgid "style.rotation.value.270"
-msgstr "270°"
-
-msgid "style.rotation.value.90"
-msgstr "90°"
-
-msgid "style.size.label"
-msgstr "图片尺寸"
-
-msgid "style.size.value.2k"
-msgstr "2K · 2048"
-
-msgid "style.size.value.4k"
-msgstr "4K · 4096"
-
-msgid "style.size.value.8k"
-msgstr "8K · 7680"
-
-msgid "style.size.value.custom"
-msgstr "自定义…"
-
 msgid "style.terrain.color.label"
 msgstr "陆地颜色"
 
@@ -3265,24 +2913,6 @@ msgstr "山影强度"
 msgid "style.terrain.sun.label"
 msgstr "光照方向"
 
-msgid "style.theme.label"
-msgstr "地图主题"
-
-msgid "style.theme.value.bright"
-msgstr "明亮地图"
-
-msgid "style.theme.value.dark"
-msgstr "暗黑风格"
-
-msgid "style.theme.value.warm_natural"
-msgstr "暖色自然"
-
-msgid "style.theme.value.modern"
-msgstr "轻简现代"
-
-msgid "style.theme.value.paper"
-msgstr "复古风格"
-
 msgid "style.traffic.busy.label"
 msgstr "拥堵"
 
@@ -3294,9 +2924,6 @@ msgstr "缓行"
 
 msgid "style.transport.distance.label"
 msgstr "合并距离 (m)"
-
-msgid "style.transport.font.label"
-msgstr "站名字号"
 
 msgid "style.transport.legend.label"
 msgstr "图例位置"
@@ -3330,21 +2957,6 @@ msgstr "站点圆圈"
 
 msgid "style.transport.width.label"
 msgstr "线路粗细"
-
-msgid "style.view.grid.label"
-msgstr "辅助网格"
-
-msgid "style.view.info.label"
-msgstr "信息栏"
-
-msgid "style.view.rulers.label"
-msgstr "标尺"
-
-msgid "style.view.sidebar.label"
-msgstr "导览栏"
-
-msgid "style.view.status.label"
-msgstr "状态栏"
 
 msgid "style.water.border.label"
 msgstr "岸线颜色"
