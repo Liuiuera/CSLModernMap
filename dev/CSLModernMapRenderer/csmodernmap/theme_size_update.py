@@ -3,11 +3,13 @@ from __future__ import annotations
 
 import copy
 from fnmatch import fnmatchcase
+from functools import cache
 import json
 import math
 import re
 
 from . import pixel_sizes as pixels
+from ._paths import resource_dir
 from .export_region import output_dimensions
 from .legacy_theme_sizes import _resolve_size
 from .renderer import _build_transform
@@ -48,7 +50,14 @@ def validate_calibration(value):
         if not isinstance(row, dict) or type(row.get('id')) is not int:
             raise ValueError(f'Calibration is missing the registered {level.value} road sample')
         pixels.number(row.get('width'), f'calibration.roads.{level.value}.width', positive=True)
-    return dims, _build_transform(*dims, value['bounds'], value['rotation']).zoom
+    _check_json(value)
+    return value, min(dims), _build_transform(*dims, bounds, value['rotation'])
+
+
+@cache
+def _calibration():
+    path = resource_dir('resources') / 'theme-sizing-calibration.json'
+    return validate_calibration(json.loads(path.read_text(encoding='utf-8')))
 
 
 def _legacy_defaults(data):
@@ -57,10 +66,6 @@ def _legacy_defaults(data):
     from .legacy_theme_sizes import SECTION_DEFAULTS, TERRAIN_DEFAULTS
     out.setdefault('canvas', copy.deepcopy(SECTION_DEFAULTS['canvas']))
     out.setdefault('terrain', copy.deepcopy(TERRAIN_DEFAULTS))
-    for section in ('buildings', 'procedural_objects', 'district', 'zone', 'watermark'):
-        cfg = out.setdefault(section, {})
-        for key, value in SECTION_DEFAULTS[section].items():
-            cfg.setdefault(key, copy.deepcopy(value))
     labels = out.setdefault('labels', {})
     for kind, size in (('road', 16), ('district', 20)):
         cfg = labels.setdefault(kind, {})
@@ -119,29 +124,29 @@ def _legacy_defaults(data):
     return out
 
 
-def convert_sizes(source, calibration, *, view_sizes=None):
+def convert_sizes(source, calibration=None, *, view_sizes=None):
     """返回独立的像素主题。旧视图尺寸仅合入本次转换的副本。"""
     if not isinstance(source, dict):
         raise ValueError('Theme data must be an object')
-    if pixels.is_pixel_theme(source):
+    current = pixels.is_pixel_theme(source)
+    if current:
+        pixels.validate(source)
         data = copy.deepcopy(source)
-        pixels.validate(data)
         if not view_sizes:
             return data
-        _, zoom = validate_calibration(calibration)
-    else:
-        dims, zoom = validate_calibration(calibration)
-        data = _convert_legacy_sizes(source, calibration, dims, zoom)
+    calibration, short_edge, transform = _calibration() if calibration is None else validate_calibration(calibration)
+    if not current:
+        data = _convert_legacy_sizes(source, calibration, short_edge, transform)
         pixels.validate(data)
     _check_json(source)
-    _check_json(calibration)
     if view_sizes:
-        _include_view_sizes(data, source, view_sizes, zoom)
+        _include_view_sizes(data, source, view_sizes, transform.zoom)
     _check_json(data)
     return data
 
 
-def _convert_legacy_sizes(source, calibration, dims, zoom):
+def _convert_legacy_sizes(source, calibration, short_edge, transform):
+    zoom = transform.zoom
     if 'preview_sizing' in source.get('transports', {}):
         raise ValueError('transports.preview_sizing is transient view data; provide explicit source theme lengths for conversion')
     if 'elementScale' in source:
@@ -158,7 +163,7 @@ def _convert_legacy_sizes(source, calibration, dims, zoom):
                 pixels.number(raw, path, signed=any(fnmatchcase(path, p) for p in pixels.SIGNED_FIELDS))
     data = _legacy_defaults(source)
     roads = data.setdefault('roads', {})
-    original_roads = copy.deepcopy(roads)
+    original_roads = roads.copy()
     wscale = pixels.number(roads.get('width_scale', ROAD_WIDTH_SCALE), 'roads.width_scale')
     for level in RoadLevel:
         sample = calibration['roads'][level.value]
@@ -172,7 +177,7 @@ def _convert_legacy_sizes(source, calibration, dims, zoom):
             minimum = pixels.number(cfg.pop('min_fill_px', ROAD_MIN_FILL[level]), f'roads.{key}.min_fill_px')
             # 与 RoadLayer._fill_width 的旧分支一致，Quay 旧分支不取像素下限。
             ratio = float(original_roads.get('quay', {}).get('footprint_scale', QUAY_FOOTPRINT_SCALE)) if level is RoadLevel.QUAY else 1.0
-            width = (sample['width'] * _build_transform(*dims, calibration['bounds'], calibration['rotation']).scale * ratio
+            width = (sample['width'] * transform.scale * ratio
                      if level is RoadLevel.QUAY else max(.5 + sample['width'] * wscale * zoom, minimum))
             cfg['line_width'] = width
             cfg['footprint_scale'] = ratio
@@ -182,10 +187,11 @@ def _convert_legacy_sizes(source, calibration, dims, zoom):
     transport = data['transports']
     station = transport['station']
     raw = station.pop('size')
-    radius = _resolve_size(raw, zoom)
     if 'diameter_per_1k' in station:
         raw = station.pop('diameter_per_1k')
-        radius = float(raw) * min(dims) / 2048
+        radius = float(raw) * short_edge / 2048
+    else:
+        radius = _resolve_size(raw, zoom)
     station['diameter'] = 2 * radius
     station['names'].pop('font_size', None)
     station['names'].pop('transfer_size_scale', None)
@@ -195,15 +201,15 @@ def _convert_legacy_sizes(source, calibration, dims, zoom):
         station.pop(key, None)
     view = transport.get('transit_view', {})
     transit_kind = calibration['mapKind'] == 'transit'
-    width_ratio = float(view.pop('width_scale', 1.7)) if transit_kind else 1
-    if not transit_kind:
-        view.pop('width_scale', None)
-    poi_ratio = max(1.05, min(float(data['poi_icons'].pop('transit_view_scale', 1.15)), 2)) if transit_kind else 1
-    data['poi_icons'].pop('transit_view_scale', None)
+    width_ratio = view.pop('width_scale', 1.7)
+    poi_ratio = data['poi_icons'].pop('transit_view_scale', 1.15)
+    if transit_kind:
+        width_ratio = float(width_ratio)
+        poi_ratio = max(1.05, min(float(poi_ratio), 2))
     transport.pop('fit_preview', None)
     transport.pop('preview_sizing', None)
 
-    for path, raw in list(pixels.walk(data)):
+    for path, raw in pixels.walk(data):
         rule = pixels.field_rule(path)
         if rule is None:
             if isinstance(raw, dict):
@@ -211,13 +217,13 @@ def _convert_legacy_sizes(source, calibration, dims, zoom):
             continue
         if path.endswith('.line_width') or path == 'transports.station.diameter':
             continue
-        at = min(dims)/4096 if rule == 'watermark' else .25 if rule == 'badge' else zoom
+        at = short_edge/4096 if rule == 'watermark' else .25 if rule == 'badge' else zoom
         value = _resolve_size(raw, at)
         if rule == 'world-distance':
             value *= zoom
         elif rule == 'badge':
             value *= 4 if transit_kind else 1
-        if path.startswith('transports.types.') and path.endswith('.width'):
+        if transit_kind and path.startswith('transports.types.') and path.endswith('.width'):
             value *= width_ratio
         if transit_kind and path.startswith('poi_icons.') and path.rsplit('.', 1)[-1] in (
                 'icon_size', 'bg_circle_size', 'name_size', 'name_offset', 'icon_max_size', 'name_max_size'):
