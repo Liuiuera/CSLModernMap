@@ -14,17 +14,19 @@ internal sealed record RecentCmmExport(FileInfo MapFile, string Version)
 {
     internal static RecentCmmExport? FindLatest(string registry, Action<string> log)
     {
-        var file = GameExportDirectories
+        var candidates = GameExportDirectories
             .EnumerateRegisteredMaps(registry, log)
             .OrderByDescending(file => file.LastWriteTimeUtc)
-            .ThenBy(file => file.FullName, StringComparer.OrdinalIgnoreCase).FirstOrDefault();
-        if (file is null) return null;
-        try { return new RecentCmmExport(file, ReadVersion(file.FullName)); }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidDataException or JsonException)
+            .ThenBy(file => file.FullName, StringComparer.OrdinalIgnoreCase);
+        foreach (var file in candidates)
         {
-            log($"Cannot read CMM header: {file.FullName}: {error.Message}");
-            return new RecentCmmExport(file, "");
+            try { return new RecentCmmExport(file, ReadVersion(file.FullName)); }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidDataException or JsonException)
+            {
+                log($"Cannot read CMM header: {file.FullName}: {error.Message}");
+            }
         }
+        return null;
     }
 
     internal static string ReadVersion(string path)
@@ -53,18 +55,65 @@ internal sealed record RecentCmmExport(FileInfo MapFile, string Version)
 
     private static string ReadHeader(Stream city)
     {
-        // The game exporters write the version and metadata before geometry and terrain.
-        Span<byte> prefix = stackalloc byte[16 * 1024];
-        int length = city.ReadAtLeast(prefix, prefix.Length, false);
-        var json = prefix[..length];
-        if (json.StartsWith("\uFEFF"u8)) json = json[3..];
-        var reader = new Utf8JsonReader(json, isFinalBlock: length < prefix.Length, state: default);
-        while (reader.Read())
+        var buffer = new byte[16 * 1024];
+        int length = city.ReadAtLeast(buffer, buffer.Length, false);
+        bool final = length < buffer.Length;
+        if (buffer.AsSpan(0, length).StartsWith("\uFEFF"u8))
         {
-            if (reader.TokenType == JsonTokenType.PropertyName && reader.CurrentDepth == 1 &&
-                reader.ValueTextEquals("schema_version"u8) && reader.Read() && reader.TokenType == JsonTokenType.String)
-                return reader.GetString() switch { "cmm-v1" => "CMM v1", "cmm1.1" => "CMM 1.1", "cmm1.2" => "CMM 1.2", _ => "" };
+            length -= 3;
+            buffer.AsSpan(3, length).CopyTo(buffer);
         }
-        throw new InvalidDataException("Missing CMM version.");
+        var reader = new Utf8JsonReader(buffer.AsSpan(0, length), final, default);
+        string? version = null;
+        bool inMetadata = false, hasOrigin = false;
+        while (ReadNext(ref reader))
+        {
+            if (inMetadata && reader.TokenType == JsonTokenType.EndObject && reader.CurrentDepth == 1 && !hasOrigin)
+                throw new InvalidDataException("Missing CMM origin.");
+            if (reader.TokenType != JsonTokenType.PropertyName) continue;
+            if (reader.CurrentDepth == 1)
+                inMetadata = reader.ValueTextEquals("metadata"u8);
+            if (reader.CurrentDepth == 1 && reader.ValueTextEquals("schema_version"u8))
+            {
+                if (!ReadNext(ref reader) || reader.TokenType != JsonTokenType.String)
+                    throw new InvalidDataException("Invalid CMM schema_version.");
+                version = reader.GetString() switch
+                {
+                    "cmm-v1" => "CMM v1",
+                    "cmm1.1" => "CMM 1.1",
+                    "cmm1.2" => "CMM 1.2",
+                    _ => throw new InvalidDataException("Unsupported CMM schema_version."),
+                };
+            }
+            else if (inMetadata && reader.CurrentDepth == 2 && reader.ValueTextEquals("origin"u8))
+            {
+                if (!ReadNext(ref reader) || reader.TokenType != JsonTokenType.StartObject)
+                    throw new InvalidDataException("Invalid CMM origin.");
+                while (ReadNext(ref reader) && reader.CurrentDepth > 2) { }
+                hasOrigin = true;
+            }
+            if (version is not null && hasOrigin) return version;
+        }
+        throw new InvalidDataException("Missing CMM version or metadata.");
+
+        bool ReadNext(ref Utf8JsonReader reader)
+        {
+            while (!reader.Read())
+            {
+                if (reader.IsFinalBlock) return false;
+                // Keep only the unfinished token. A large metadata object can span many blocks.
+                int consumed = (int)reader.BytesConsumed;
+                length -= consumed;
+                buffer.AsSpan(consumed, length).CopyTo(buffer);
+                if (length == buffer.Length)
+                {
+                    if (length >= 1024 * 1024) throw new InvalidDataException("CMM header token too large.");
+                    Array.Resize(ref buffer, length * 2);
+                }
+                length += city.ReadAtLeast(buffer.AsSpan(length), buffer.Length - length, false);
+                reader = new Utf8JsonReader(buffer.AsSpan(0, length), length < buffer.Length, reader.CurrentState);
+            }
+            return true;
+        }
     }
 }
