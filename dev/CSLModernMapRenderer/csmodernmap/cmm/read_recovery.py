@@ -17,8 +17,6 @@ _CHILD_FIELDS = {"issue": "refs", "station": "facilities", "route": "legs"}
 
 def _record_shape(kind, value):
     """只处理模型用键直接取值的嵌套对象，坐标由 Vec2 和 Vec3 读取。"""
-    if not isinstance(value, dict):
-        raise ValueError("record must be an object")
     for key in _OBJECT_FIELDS.get(kind, ()):
         if key not in value or isinstance(value[key], dict):
             continue
@@ -80,8 +78,11 @@ class ReadRecovery:
         result = []
         kind = COLLECTION_KINDS[name]
         for index, raw in enumerate(values):
-            object_id = raw.get("id") if isinstance(raw, dict) else None
             location = f"{name}[{index}]"
+            if not isinstance(raw, dict):
+                self.skip(kind, None, location, "record must be an object")
+                continue
+            object_id = raw.get("id")
             try:
                 _record_shape(kind, raw)
                 reason = None
@@ -98,6 +99,10 @@ class ReadRecovery:
                     else:
                         raise
                 result.append(item)
+                if kind == "network" and item.is_road and item.level is None:
+                    self.issues.append(MapIssue("info", "MISSING_LEVEL",
+                        f"{location} (id={item.id}): road level missing; classified for rendering only",
+                        [ObjectRef(kind, item.id)]))
                 if reason:
                     self.issues.append(MapIssue("info", "READ_GROWTH_UNKNOWN",
                         f"{location} (id={object_id!r}): {reason}; construction order unknown",
@@ -187,11 +192,13 @@ class ReadRecovery:
         for item in document.buildings:
             if item.parent_id in buildings:
                 item.parent_id = None
-            item.child_ids = [key for key in item.child_ids if key not in buildings]
+            if buildings:
+                item.child_ids = [key for key in item.child_ids if key not in buildings]
             if str(item.station_id) in removed["station"]:
                 item.station_id = None
             if item.area_id in removed["district"]:
                 item.area_id = None
-        for items in (document.stops, derived.stations, derived.pois):
-            for item in items:
-                item.serving_line_ids = [key for key in item.serving_line_ids if key not in lines]
+        if lines:
+            for items in (document.stops, derived.stations, derived.pois):
+                for item in items:
+                    item.serving_line_ids = [key for key in item.serving_line_ids if key not in lines]

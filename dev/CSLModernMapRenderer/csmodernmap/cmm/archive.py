@@ -133,8 +133,8 @@ def _satellite(info, names, member):
         raise ValueError("Invalid CMM satellite layers")
     images = {}
     for name, path in layers.items():
-        if path != f"satellite/{name}.png" or path not in names:
-            raise ValueError(f"Missing or invalid CMM satellite member: {name}")
+        if path != f"satellite/{name}.png":
+            raise ValueError(f"Invalid CMM satellite path: {name}")
         images[name] = member(path)
     # 只有陆水合成使用方形桥梁遮罩，成品图和辅助参考图无需匹配遮罩。
     width, height = _image_size(images["land"])

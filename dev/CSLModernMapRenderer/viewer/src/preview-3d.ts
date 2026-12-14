@@ -6,8 +6,9 @@ import './preview-3d.css';
 export const BUILDINGS_3D = 'buildings-3d';
 export const CAMERA_TRANSITION_MS = 400;
 export type Preview3DState = {enabled: boolean; pitch: number; bearing: number};
+export type Preview3DStage = 'reading' | 'preparing' | 'rendering' | 'failed';
 const metersScale = (2 * Math.PI * 6378137 / 360) / 111195;
-const text = (key: 'title' | 'help' | 'missing') => i18n.t(`preview3d_${key}`);
+const text = (key: 'title' | 'help' | 'missing' | Preview3DStage) => i18n.t(`preview3d_${key}`);
 
 /** 共享预览状态和建筑拉伸；导航只选择视图，不再拥有另一份建筑图层。 */
 export class Preview3D implements IControl {
@@ -17,6 +18,11 @@ export class Preview3D implements IControl {
   private readonly notice = document.createElement('div');
   private readonly noticeText = document.createElement('span');
   private readonly closeNotice = document.createElement('button');
+  private readonly status = document.createElement('div');
+  private readonly statusText = document.createElement('span');
+  private readonly progress = document.createElement('progress');
+  private readonly retry = document.createElement('button');
+  private stage?: Preview3DStage;
   private readonly abort = new AbortController();
   private enabledValue = false;
   private available = false;
@@ -28,6 +34,7 @@ export class Preview3D implements IControl {
   private pending: PointerEvent | null = null;
   private frame = 0;
   onToggle: (enabled: boolean) => void = () => {};
+  onEnabledChanged: () => void = () => {};
 
   constructor(private readonly outputBearing: () => number, private readonly interacted: () => void) {}
   get enabled(): boolean { return this.enabledValue; }
@@ -50,7 +57,13 @@ export class Preview3D implements IControl {
     this.closeNotice.textContent = '×';
     this.closeNotice.onclick = () => { this.noticeDismissed = true; this.translate(); this.button.focus(); };
     this.notice.append(this.noticeText, this.closeNotice);
-    this.root.append(this.button, this.notice);
+    this.status.className = 'preview-3d-progress'; this.status.setAttribute('role', 'status');
+    this.statusText.id = 'preview-3d-stage';
+    this.progress.setAttribute('aria-labelledby', this.statusText.id);
+    this.retry.type = 'button';
+    this.retry.onclick = () => { this.button.focus(); this.onEnabledChanged(); };
+    this.status.append(this.statusText, this.progress, this.retry);
+    this.root.append(this.button, this.notice, this.status);
     const canvas = map.getCanvas(), options = {signal: this.abort.signal};
     canvas.addEventListener('pointerdown', event => {
       if (event.button !== 1 || !this.enabled || !this.available || this.suspended) return;
@@ -105,13 +118,22 @@ export class Preview3D implements IControl {
     this.button.disabled = !this.available || this.suspended !== null;
     this.noticeText.textContent = text('missing');
     this.closeNotice.setAttribute('aria-label', i18n.t('controls_close')); this.closeNotice.title = i18n.t('controls_close');
-    this.notice.hidden = !this.enabled || !this.missing || this.noticeDismissed;
+    this.retry.textContent = i18n.t('navigation_retry');
+    this.setStage(this.stage);
   };
+  setStage(stage?: Preview3DStage): void {
+    this.stage = stage;
+    this.status.hidden = !stage;
+    this.statusText.textContent = stage ? text(stage) : '';
+    this.progress.hidden = stage === 'failed';
+    this.retry.hidden = stage !== 'failed';
+    this.notice.hidden = !!stage || !this.enabled || !this.missing || this.noticeDismissed;
+  }
   setAvailable(available: boolean): void {
     if (this.available === available) return;
     this.available = available;
     if (!available) this.reset();
-    this.translate();
+    else this.translate();
   }
   setBuildings(features: Array<{properties?: Record<string, unknown>}>, sceneId: string): void {
     if (sceneId !== this.buildingSceneId) this.noticeDismissed = false;
@@ -123,7 +145,9 @@ export class Preview3D implements IControl {
     this.translate();
   }
   setEnabled(enabled: boolean, camera = true, duration = 0): void {
+    const previous = this.enabled;
     this.endDrag(); this.enabledValue = enabled && this.available;
+    if (previous !== this.enabled) this.onEnabledChanged();
     if (camera) {
       const target = this.enabled ? {pitch: 52} : {pitch: 0, bearing: this.outputBearing()};
       if (duration) this.map.easeTo({...target, duration});
@@ -138,7 +162,7 @@ export class Preview3D implements IControl {
   }
   suspendSelection(): void {
     if (!this.available || this.suspended) return;
-    const state = this.snapshot(); this.setEnabled(false); this.suspended = state; this.translate();
+    this.suspended = this.snapshot(); this.setEnabled(false);
   }
   restoreSelection(): void {
     if (!this.suspended) return;

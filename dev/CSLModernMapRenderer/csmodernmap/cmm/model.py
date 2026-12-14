@@ -510,7 +510,7 @@ class MapIssue(_Serializable):
             value.get("severity", "warn"),
             value.get("code", "UNKNOWN"),
             value.get("message", ""),
-            [ObjectRef.from_dict(ref) for ref in value.get("refs", [])],
+            value.get("refs", []),
         )
 
 
@@ -813,10 +813,10 @@ class Route(_Serializable):
         return cls(
             id=value.get("id", 0),
             line_id=value.get("line_id", 0),
-            direction=_enum_value(Direction, value.get("direction"), Direction.OUTBOUND),
+            direction=value.get("direction", Direction.OUTBOUND),
             stop_ids=value.get("stop_ids", []),
             is_closed=value.get("is_closed", False),
-            geometry_kind=_enum_value(GeomKind, value.get("geometry_kind"), GeomKind.STOP_DIRECT),
+            geometry_kind=value.get("geometry_kind", GeomKind.STOP_DIRECT),
             path_segment_ids=value.get("path_segment_ids", []),
             source_raw=value.get("source_raw", ""),
             group_id=value.get("group_id"),
@@ -885,7 +885,7 @@ class Station(_Serializable):
             name=DisplayName.from_dict(value.get("name")),
             serving_line_ids=value.get("serving_line_ids", []),
             building_id=value.get("building_id"),
-            facilities=[StationFacilityLink.from_dict(item) for item in value.get("facilities", [])],
+            facilities=value.get("facilities", []),
             derived_from=value.get("derived_from", []),
             merge_params=dict(value.get("merge_params", {})),
             member_stop_keys=value.get("member_stop_keys", []),
@@ -1079,7 +1079,7 @@ class POI(_Serializable):
             kind=value.get("kind"),
             name=DisplayName.from_dict(value.get("name")),
             anchor=Vec3.from_dict(value.get("anchor", [0, 0, 0])),
-            primary_ref=ObjectRef.from_dict(value.get("primary_ref", value.get("source", {}))),
+            primary_ref=ObjectRef.from_dict(value["primary_ref"]) if "primary_ref" in value else None,
             source=ObjectRef.from_dict(value["source"]) if value.get("source") else None,
             priority=value.get("priority", 0),
             draw_name=value.get("draw_name", True),
