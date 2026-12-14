@@ -44,6 +44,7 @@ from .traffic import DIRECTION_BACKWARD, DIRECTION_FORWARD
 from .i18n import tr
 from .building_categories import building_categories, category_palette
 from .view_settings import DEFAULT_STATION_MERGE_ENABLED, DEFAULT_STATION_MERGE_RANGE
+from .cmm.model import NetworkKind
 from .city_growth import GROWTH_LAYERS, GrowthIndex, stage_visibility, validate_stage
 
 
@@ -661,6 +662,32 @@ def _traffic_collection(session) -> dict:
 
 def _road_style_key(road) -> str:
     return f"{road.level.value}:{road.mode}"
+
+
+def _preview_3d_bridges(scene) -> list[dict]:
+    ground_nodes = {
+        node for road in scene.roads
+        if road.segment.kind is NetworkKind.ROAD and road.mode == "ground"
+        for node in (road.start_node_id, road.end_node_id)
+    }
+    # 沿源路段 XZ 弧长保留交叉区间，斜交范围沿用 RoadScene 的投影跨度。
+    exclusions: dict[int, list[tuple[float, float]]] = {}
+    for crossing in scene.crossings:
+        upper = scene.roads_by_id[crossing.upper_segment_id]
+        lower = scene.roads_by_id[crossing.lower_segment_id]
+        if upper.mode != "elevated" or lower.mode == "tunnel":
+            continue
+        d, r = crossing.upper_distance, crossing.span * .5
+        exclusions.setdefault(upper.id, []).append((d - r, d + r))
+    return [{
+        "id": road.id, "start": road.start_node_id, "end": road.end_node_id,
+        "groundStart": road.start_node_id in ground_nodes,
+        "groundEnd": road.end_node_id in ground_nodes,
+        "width": road.width, "styleKey": _road_style_key(road),
+        "points": [[p.x, p.y, p.z] for p in road.points],
+        **({"pierExclusions": exclusions[road.id]} if road.id in exclusions else {}),
+    } for road in scene.roads
+        if road.segment.kind is NetworkKind.ROAD and road.mode == "elevated" and road.width > 0]
 
 
 def _road_sort_value(road, mean_y: float | None = None) -> float:
@@ -1334,6 +1361,8 @@ class PreviewSceneBundle:
     navigation_session: Any = field(default=None, repr=False)
     _navigation_lock: Any = field(default_factory=threading.Lock, repr=False)
     _traffic_lock: Any = field(default_factory=threading.Lock, repr=False)
+    _preview3d_lock: Any = field(default_factory=threading.Lock, repr=False)
+    _preview3d: bytes | None = field(default=None, init=False, repr=False)
 
     def traffic_path(self) -> Path:
         path = self.root / "traffic.geojson"
@@ -1352,6 +1381,19 @@ class PreviewSceneBundle:
             return None
         with self._navigation_lock:
             return self.navigation_session.navigation()
+
+    def preview3d_payload(self) -> bytes | None:
+        session = self.navigation_session
+        if session is None or "preview3d" not in self.manifest:
+            return None
+        with self._preview3d_lock:
+            if self._preview3d is None:
+                from .preview_terrain import preview_3d_grid
+                self._preview3d = _json_bytes({
+                    "terrain": preview_3d_grid(session.document.terrain, self.manifest["world"]["bounds"]),
+                    "bridges": _preview_3d_bridges(session.road_scene()),
+                })
+            return self._preview3d
 
     def retain(self) -> None:
         with self._lock:
@@ -1543,6 +1585,10 @@ class PreviewSceneCompiler:
                 "fonts": fonts,
                 "navigation": {"schemaVersion": 1, "url": "navigation.json"},
             }
+            terrain = document.terrain
+            if (stage == 100 and terrain.height.values is not None and terrain.cell > 0
+                    and min(terrain.rows, terrain.cols) >= 2):
+                manifest["preview3d"] = {"url": "preview3d.json"}
             with perf_span(performance, "preview.manifest"):
                 if not (root / "poi-sprite.png").exists():
                     Image.new("RGBA", (1, 1)).save(root / "poi-sprite.png")
@@ -2275,7 +2321,7 @@ class _PreviewRequestHandler(BaseHTTPRequestHandler):
             with owner._lock:
                 bundle = owner._bundles.get(parts[2]) if len(parts) > 2 else None
                 root = bundle.root if bundle is not None else None
-                if bundle is not None and relative == ["traffic.geojson"]:
+                if bundle is not None and relative in (["traffic.geojson"], ["preview3d.json"]):
                     bundle.retain()
         else:
             root = None
@@ -2299,12 +2345,23 @@ class _PreviewRequestHandler(BaseHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(body)
             return
-        if parts[1] == "scene" and relative == ["navigation.json"]:
-            payload = bundle.navigation_payload()
-            if payload is None:
-                self.send_error(404)
-                return
-            body = _json_bytes(payload)
+        if parts[1] == "scene" and relative in (["navigation.json"], ["preview3d.json"]):
+            if relative == ["preview3d.json"]:
+                try:
+                    body = bundle.preview3d_payload()
+                except ValueError:
+                    LOGGER.exception("生成三维预览资源失败")
+                    return self.send_error(500, "3D preview generation failed")
+                finally:
+                    bundle.release()
+                if body is None:
+                    return self.send_error(404)
+            else:
+                payload = bundle.navigation_payload()
+                if payload is None:
+                    self.send_error(404)
+                    return
+                body = _json_bytes(payload)
             try:
                 self.send_response(200)
                 self.send_header("Content-Type", "application/json; charset=utf-8")
@@ -2313,7 +2370,7 @@ class _PreviewRequestHandler(BaseHTTPRequestHandler):
                 self.end_headers()
                 self.wfile.write(body)
             except ConnectionError:
-                pass  # 切换文档时 Viewer 会取消未完成的导航请求。
+                pass  # 切换文档时 Viewer 会取消未完成的请求。
             return
         try:
             target = (Path(root) / Path(*relative)).resolve()

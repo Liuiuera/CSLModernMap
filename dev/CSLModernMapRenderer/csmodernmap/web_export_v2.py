@@ -159,6 +159,7 @@ def _payload_from_bundle(bundle, progress=None, *, include_navigation=True, visi
     if progress is not None:
         progress(91, i18n.tr('ui.web_export_v2._payload_from_bundle.cea7853717'))
     manifest = dict(bundle.manifest)
+    manifest.pop("preview3d", None)
     manifest["layers"] = effective_layers
     if not manifest.get("layers", {}).get("satellite", False):
         manifest["sources"] = {k: v for k, v in manifest["sources"].items() if k != "satellite"}
