@@ -65,7 +65,6 @@
   "CSLModernMap.UI.Msix.InstallHint": "请在 Windows 安装窗口完成安装。再次点击“安装 / 更新查看器”可以重装。",
   "CSLModernMap.UI.Msix.InstallPrompt": "未检测到查看器。要先安装吗？也可以直接导出地图。",
   "CSLModernMap.UI.Msix.InstallDone": "安装完成后，点“已完成，继续”检查安装并打开导出的地图。也可以选择“仅导出”。",
-  "CSLModernMap.UI.Msix.UpdatePrompt": "查看器有新版本。现在更新，还是仅导出地图？",
   "CSLModernMap.UI.Msix.ExportWarning": "地图已保存，未自动打开。安装或更新查看器后即可手动打开。",
   "CSLModernMap.UI.Msix.Continue": "已完成，继续"
 }

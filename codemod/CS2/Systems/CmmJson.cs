@@ -28,6 +28,24 @@ namespace CSLModernMap.Systems
             AppendString(json, value);
         }
 
+        // 同一个实体的附加轨道沿原中心线绘制，不再分配轨道 ID 或复制几何。
+        internal static void AppendTrackKinds(StringBuilder json, string kind, bool tram, bool train, bool subway)
+        {
+            bool first = true;
+            void Add(string track)
+            {
+                if (kind == track) return;
+                json.Append(first ? ", \"track_kinds\": [" : ", ");
+                AppendString(json, track);
+                first = false;
+            }
+
+            if (tram) Add("TRAM");
+            if (train) Add("RAIL");
+            if (subway) Add("METRO");
+            if (!first) json.Append(']');
+        }
+
         internal static void AppendGrowth(StringBuilder json, Dictionary<int, int> growth, int id)
         {
             var known = growth.TryGetValue(id, out var order);

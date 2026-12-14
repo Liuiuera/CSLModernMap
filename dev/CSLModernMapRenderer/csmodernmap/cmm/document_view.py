@@ -67,7 +67,6 @@ class MapDocumentView:
         ) for node in self._document.nodes]
 
     def _build_segments_and_types(self) -> tuple[dict[str, SegmentType], list[LegacySegment]]:
-        nodes = self.nodes
         segment_types: dict[str, SegmentType] = {}
         segments: list[LegacySegment] = []
         for network in self._document.networks:
@@ -85,18 +84,17 @@ class MapDocumentView:
                                      if network.lane_summary else 0),
                     lane_dir=(network.lane_summary.direction
                               if network.lane_summary else 0),
-                    rail=kind is NetworkKind.RAIL,
-                    tram=kind is NetworkKind.TRAM,
-                    metro=kind is NetworkKind.METRO,
-                    monorail=kind is NetworkKind.MONORAIL,
-                    cablecar=kind is NetworkKind.CABLECAR,
+                    rail=kind is NetworkKind.RAIL or "RAIL" in network.track_kinds,
+                    tram=kind is NetworkKind.TRAM or "TRAM" in network.track_kinds,
+                    metro=kind is NetworkKind.METRO or "METRO" in network.track_kinds,
+                    monorail=kind is NetworkKind.MONORAIL or "MONORAIL" in network.track_kinds,
+                    cablecar=kind is NetworkKind.CABLECAR or "CABLECAR" in network.track_kinds,
                 )
                 segment_types[type_name] = st
             points = [_point(point) for point in network.geometry.points]
             if not points:
-                start = next((item for item in nodes if item.id == network.start_id), None)
-                end = next((item for item in nodes if item.id == network.end_id), None)
-                points = [item.pos for item in (start, end) if item is not None]
+                points = [node.pos for ident in (network.start_id, network.end_id)
+                          if (node := self.node(ident)) is not None]
             segments.append(LegacySegment(
                 id=network.id,
                 start_node_id=network.start_id,

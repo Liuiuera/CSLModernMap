@@ -8,7 +8,7 @@ namespace CSLModernMap.Systems
     {
         internal static List<(int From, int To, List<int> Path)> Build(
             IReadOnlyList<(int StopId, int Waypoint)> visits, int waypointCount, bool hasClosingSegment,
-            Action<int, List<int>> appendPath, out bool closed)
+            Func<int, List<int>, bool> appendPath, out bool closed)
         {
             var legs = new List<(int, int, List<int>)>();
             int count = visits.Count;
@@ -23,7 +23,12 @@ namespace CSLModernMap.Systems
                 int end = visits[to].Waypoint + (to == 0 ? waypointCount : 0);
                 var path = new List<int>();
                 for (int w = visits[from].Waypoint; w < end; w++)
-                    appendPath(w % waypointCount, path);
+                {
+                    if (appendPath(w % waypointCount, path)) continue;
+                    // 缺段时保留停靠顺序，不把断点两边拼接成一条直线。
+                    path.Clear();
+                    break;
+                }
                 legs.Add((from, to, path));
             }
             return legs;

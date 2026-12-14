@@ -217,10 +217,15 @@ def build_road_scene(source) -> RoadScene:
 
 
 def _cmm_classify(network) -> RoadLevel:
-    if (network.level is CmmRoadLevel.BEAUTIFICATION
-            and is_quay_network(network.name, network.source_raw)):
+    level = network.level
+    if level is None:
+        # 仅为绘图分级，保留归档中未知的道路等级。
+        if network.kind is NetworkKind.ROAD:
+            return classify_segment(network, network.lane_summary)
+        level = CmmRoadLevel.BEAUTIFICATION
+    if level is CmmRoadLevel.BEAUTIFICATION and is_quay_network(network.name, network.source_raw):
         return RoadLevel.QUAY
-    return _CMM_LEVEL_MAP[network.level]
+    return _CMM_LEVEL_MAP[level]
 
 
 def _build_scene_from_document(document: MapDocument) -> RoadScene:

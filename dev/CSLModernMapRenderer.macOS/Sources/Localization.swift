@@ -56,6 +56,7 @@ extension InterfaceController {
         let selection = selectedObject
         NativeStrings.language = textValue(metadata["language"])
         refreshLocalizedStatusControls()
+        cityGrowth.refreshLabels()
         showMapState(mapPlaceholder.state)
         for (index, title) in ["开始", "样式", "创建与工具"].enumerated() { tabs.setLabel(localized(title), forSegment: index) }
         buildMenus(); rebuildBand(); buildInspector()

@@ -207,7 +207,7 @@ namespace CSLModernMap.UI
             }
 
             PackageStatus? installed = RefreshRendererStatus(out macAppPath);
-            if (installed == PackageStatus.Ready)
+            if (installed == PackageStatus.Ready || (!IsMacClient && installed == PackageStatus.Update))
             {
                 ContinueExport(installed);
                 return;

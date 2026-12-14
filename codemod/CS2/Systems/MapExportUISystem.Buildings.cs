@@ -122,8 +122,9 @@ namespace CSLModernMap.Systems
                 CmmJson.AppendString(json, classification.Role);
                 json.Append(", \"footprint\": ");
                 AppendBuildingFootprint(json, transform, info.Lot);
+                var hasParts = structures.TryGetValue(entity.Index, out var parts);
                 CmmJson.AppendProperty(json, "geometry_source",
-                    structures.ContainsKey(entity.Index) ? "cs2:structure-container" : "cs2:lot-fallback");
+                    hasParts ? "cs2:structure-container" : "cs2:lot-fallback");
 
                 json.Append(", \"parent_id\": ");
                 CmmJson.AppendOptionalInt(json, hasParent, parentId);
@@ -147,8 +148,7 @@ namespace CSLModernMap.Systems
                 CmmJson.AppendOptionalInt(json, hasParent, parentId);
                 json.Append('}');
                 written++;
-                List<BuildingStructure> parts;
-                if (structures.TryGetValue(entity.Index, out parts))
+                if (hasParts)
                 {
                     foreach (var part in parts)
                     {
@@ -454,16 +454,6 @@ namespace CSLModernMap.Systems
             }
 
             return false;
-        }
-
-        private static void AddChildLink(Dictionary<int, List<int>> childrenByParent,
-            Dictionary<int, int> parentByChild, int parentId, int childId)
-        {
-            if (parentId == childId || parentByChild.ContainsKey(childId)) return;
-            parentByChild[childId] = parentId;
-            if (!childrenByParent.TryGetValue(parentId, out var children))
-                childrenByParent[parentId] = children = new List<int>();
-            children.Add(childId);
         }
     }
 }

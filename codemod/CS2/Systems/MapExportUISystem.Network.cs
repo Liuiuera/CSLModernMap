@@ -104,7 +104,7 @@ namespace CSLModernMap.Systems
                 }
                 else json.Append(", \"lane_summary\": null");
 
-                AppendTrackKinds(json, kind, section);
+                CmmJson.AppendTrackKinds(json, kind, section.Tram, section.Train, section.Subway);
                 json.Append(", \"transit_for\": null, \"path_segment_ids\": [], \"platform\": false");
                 CmmJson.AppendProperty(json, "name", name);
                 CmmJson.AppendProperty(json, "display_name", displayName);
@@ -121,24 +121,6 @@ namespace CSLModernMap.Systems
             if (traffic.SegmentCount > 0 && traffic.ValidSegmentCount == 0)
                 issues.Warn("TRAFFIC_UNAVAILABLE", "没有可用的道路拥堵数据，地图仍可正常使用。");
             return written;
-        }
-
-        // 同一个实体的附加轨道沿原中心线绘制，不再分配轨道 ID 或复制几何。
-        private static void AppendTrackKinds(StringBuilder json, string kind, NetCompositionInfo section)
-        {
-            bool first = true;
-            void Add(string track)
-            {
-                if (kind == track) return;
-                json.Append(first ? ", \"track_kinds\": [" : ", ");
-                CmmJson.AppendString(json, track);
-                first = false;
-            }
-
-            if (section.Tram) Add("TRAM");
-            if (section.Train) Add("RAIL");
-            if (section.Subway) Add("METRO");
-            if (!first) json.Append(']');
         }
 
         private struct NetCompositionInfo

@@ -99,10 +99,11 @@ namespace CSLModernMap.Systems
             var status = RefreshRendererStatus();
             if (status == PackageStatus.Ready) return null;
             if (status == null) return s_RendererError;
+            if (status == PackageStatus.Update) return ModText.Get("CSLModernMap.UI.Msix.ExportWarning");
 
             var install = Mod.Settings.GetOptionLabelLocaleID(nameof(CSLModernMapSettings.InstallRenderer));
             var save = Mod.Settings.GetOptionLabelLocaleID(nameof(CSLModernMapSettings.ExportCurrentCity));
-            var prompt = status == PackageStatus.Update ? "CSLModernMap.UI.Msix.UpdatePrompt" : "CSLModernMap.UI.Msix.InstallPrompt";
+            const string prompt = "CSLModernMap.UI.Msix.InstallPrompt";
             if (await Confirm(game, install, prompt, install, save) == 0)
             {
                 var error = InstallRenderer();

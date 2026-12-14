@@ -65,7 +65,6 @@
   "CSLModernMap.UI.Msix.InstallHint": "Completa l’installazione in Windows. Premi di nuovo il pulsante di installazione per reinstallare il visualizzatore.",
   "CSLModernMap.UI.Msix.InstallPrompt": "Visualizzatore non trovato. Vuoi installarlo prima o continuare con l’esportazione?",
   "CSLModernMap.UI.Msix.InstallDone": "Al termine, seleziona «Fatto» per verificare l’installazione e aprire la mappa esportata. Puoi anche esportarla senza aprirla.",
-  "CSLModernMap.UI.Msix.UpdatePrompt": "È disponibile un aggiornamento del visualizzatore. Aggiornare ora o esportare solo la mappa?",
   "CSLModernMap.UI.Msix.ExportWarning": "Mappa salvata senza apertura automatica. Installa o aggiorna il visualizzatore per aprirla manualmente.",
   "CSLModernMap.UI.Msix.Continue": "Fatto"
 }

@@ -30,10 +30,17 @@ import AppKit
         return buttons
     }
 
-    func inspectCityDrafts() async throws {
+    func inspectCityDrafts(normalOnly: Bool) async throws {
         try await waitForDraft("Interactive city preview was not ready") { owner.commandEnabled("创建地图草稿") }
         owner.leftItem.isCollapsed = true
         let theme = try await owner.engine.request("getThemeDraft")
+        var initialNotices: [String] = []
+        let engineEvent = owner.engine.event
+        owner.engine.event = { name, payload in
+            if name == "artworkReady" { initialNotices = payload["warnings"] as? [String] ?? [] }
+            engineEvent?(name, payload)
+        }
+        defer { owner.engine.event = engineEvent }
         _ = try await owner.viewer.view.evaluateJavaScript("""
             window.__draftProgressDispatch = window.cslPreview.dispatch;
             window.__holdDraft = true;
@@ -61,10 +68,14 @@ import AppKit
             window.__showDraft?.(); delete window.__showDraft; null
             """)
         try await waitForDraft("Ordinary draft did not reach the canvas") { (owner.cityDraft?.presented ?? 0) > 0 }
-        try requireLayout(owner.status.stringValue == localized("草稿已创建") && owner.statusSpinner.isHidden,
-                          "draft progress ends after the canvas confirms delivery")
-        checks.append("native-draft-creation-progress")
         guard let draft = owner.cityDraft else { throw AppFailure(message: "Ordinary draft missing") }
+        try requireLayout(!draft.working && owner.statusSpinner.isHidden, "draft progress stops after canvas delivery")
+        try requireLayout(owner.status.stringValue == localized("草稿已创建") && !owner.status.isHiddenOrHasHiddenAncestor,
+                          "draft creation confirmation remains visible (actual: \(owner.status.stringValue))")
+        try requireLayout(owner.statusNotice.isHidden == initialNotices.isEmpty
+                          && initialNotices.allSatisfy { owner.statusNotice.toolTip?.contains($0) == true },
+                          "draft warnings remain available alongside completion")
+        checks.append("native-draft-completion-and-separate-warnings")
         let args: JSON = ["documentEpoch": owner.epoch]
         let visibleRevision = draft.presented
         let mapTools = try draftToolbarButtons()
@@ -90,6 +101,7 @@ import AppKit
         try await waitForDraft("Refreshed draft did not replace the visible canvas") {
             draft.presented > visibleRevision && !draft.refreshing && owner.statusSpinner.isHidden
         }
+        try requireLayout(owner.status.stringValue == localized("草稿已更新"), "refresh shows draft completion")
         checks.append("native-draft-refresh-preserves-canvas")
         var snapshot = try await owner.engine.request("getCityArtworkState", args)
         let canvas = object(snapshot["config"])
@@ -97,6 +109,10 @@ import AppKit
             && canvas["longEdge"] as? Int == 512 && canvas["elementScale"] as? Double == 0.125
             && object(canvas["region"])["source"] as? String == "custom", "normal draft rectangle, rotation, preset and linked scale")
         checks.append("native-normal-draft-custom-geometry")
+        if normalOnly {
+            try await inspectOrdinaryDraftEditing(draft)
+            return
+        }
 
         guard let field = draft.editor.form.fields.first(where: { $0.view.identifier?.rawValue == "description" }),
               let input = field.view as? NSTextField else { throw AppFailure(message: "Draft text field missing") }
@@ -175,5 +191,52 @@ import AppKit
         try requireLayout(owner.context == "transit" && state["theme"] as? String == originalTheme
             && object(state["transitOptions"])["line_label_size"] as? Double == 23, "return to transit with the saved final value")
         checks.append("native-direct-transit-draft-and-queued-transit-save")
+    }
+
+    private func inspectOrdinaryDraftEditing(_ draft: CityDraft) async throws {
+        draft.selectStyle("canvas")
+        guard let field = draft.editor.form.fields.first(where: { $0.view.identifier?.rawValue == "canvas.background" }),
+              let color = field.view as? NSColorWell else { throw AppFailure(message: "Draft canvas color missing") }
+        let colorPath = ["canvas", "background"]
+        let original = textValue(pathValue(draft.editor.data, colorPath))
+        let replacement = original.uppercased() == "#204080" ? "#802040" : "#204080"
+        var revision = draft.presented
+        color.color = FieldControl.color(replacement)
+        field.changed()
+        try requireLayout(textValue(pathValue(draft.editor.data, colorPath)) == replacement, "canvas color control applies the edit")
+        try await waitForDraft("Canvas color edit was not presented") { draft.presented > revision && !draft.working }
+        revision = draft.presented
+        owner.execute("撤销")
+        try requireLayout(textValue(pathValue(draft.editor.data, colorPath)) == original, "undo restores the draft color")
+        try await waitForDraft("Canvas color undo was not presented") { draft.presented > revision && !draft.working }
+        revision = draft.presented
+        owner.execute("重做")
+        try requireLayout(textValue(pathValue(draft.editor.data, colorPath)) == replacement, "redo restores the edited color")
+        try await waitForDraft("Canvas color redo was not presented") { draft.presented > revision && !draft.working }
+        checks.append("native-normal-draft-style-edit-and-undo-redo")
+
+        draft.export()
+        try await waitForDraft("Ordinary draft export window did not open") { owner.activeExport?.draft === draft }
+        guard let dialog = owner.activeExport else { throw AppFailure(message: "Draft export window missing") }
+        let target = output.appendingPathComponent("normal-map-draft.png")
+        dialog.target = target
+        dialog.autoOpen = false
+        try await dialog.submit()
+        try await waitForDraft("Ordinary draft PNG was not written") {
+            !dialog.window.saving && FileManager.default.fileExists(atPath: target.path)
+        }
+        let bitmap = try NSBitmapImageRep(data: Data(contentsOf: target))
+        try requireLayout(bitmap?.pixelsWide == 512 && bitmap?.pixelsHigh == 256 && draft.exportID.isEmpty,
+                          "PNG uses the draft dimensions and releases the editor")
+        dialog.window.close()
+        checks.append("native-normal-draft-png-export")
+
+        revision = draft.presented
+        owner.execute("撤销")
+        try await waitForDraft("Restored canvas color was not presented") { draft.presented > revision && !draft.working }
+        try requireLayout(!draft.hasChanges, "undo clears the final draft edit")
+        try requireLayout(try await draft.finish(leaving: true) && owner.cityDraft == nil && owner.context == "map"
+                          && owner.leftItem.isCollapsed, "ordinary draft restores the original map and sidebar")
+        checks.append("native-return-to-original-map")
     }
 }

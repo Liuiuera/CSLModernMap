@@ -65,7 +65,6 @@
   "CSLModernMap.UI.Msix.InstallHint": "Dokończ instalację w systemie Windows. Aby ponownie zainstalować przeglądarkę, ponownie wybierz przycisk instalacji.",
   "CSLModernMap.UI.Msix.InstallPrompt": "Nie znaleziono przeglądarki. Zainstalować ją teraz czy od razu wyeksportować mapę?",
   "CSLModernMap.UI.Msix.InstallDone": "Po instalacji wybierz „Gotowe”, aby sprawdzić instalację i otworzyć wyeksportowaną mapę. Możesz też tylko wyeksportować mapę.",
-  "CSLModernMap.UI.Msix.UpdatePrompt": "Dostępna jest aktualizacja przeglądarki. Zaktualizować ją teraz czy tylko wyeksportować mapę?",
   "CSLModernMap.UI.Msix.ExportWarning": "Mapę zapisano bez otwierania. Zainstaluj lub zaktualizuj przeglądarkę, aby otworzyć mapę ręcznie.",
   "CSLModernMap.UI.Msix.Continue": "Gotowe"
 }

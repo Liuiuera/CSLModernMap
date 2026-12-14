@@ -15,6 +15,7 @@ namespace CSLModernMap
         public override void OnLevelUnloading()
         {
             IsLevelLoaded = false;
+            UI.ExportTaskRunner.CancelCapture();
             base.OnLevelUnloading();
         }
     }

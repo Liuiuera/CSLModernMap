@@ -65,7 +65,6 @@
   "CSLModernMap.UI.Msix.InstallHint": "Windows の画面でインストールを完了してください。インストールボタンをもう一度押すと再インストールできます。",
   "CSLModernMap.UI.Msix.InstallPrompt": "ビューアーが見つかりません。先にインストールしますか？ そのまま地図を書き出すこともできます。",
   "CSLModernMap.UI.Msix.InstallDone": "インストール後に「完了」を選ぶと、インストールを確認し、書き出した地図を開きます。地図の書き出しだけでも続行できます。",
-  "CSLModernMap.UI.Msix.UpdatePrompt": "ビューアーの更新があります。今すぐ更新しますか？ 地図の書き出しだけでも続行できます。",
   "CSLModernMap.UI.Msix.ExportWarning": "地図を保存しました。ビューアーをインストールまたは更新してから、手動で地図を開いてください。",
   "CSLModernMap.UI.Msix.Continue": "完了"
 }

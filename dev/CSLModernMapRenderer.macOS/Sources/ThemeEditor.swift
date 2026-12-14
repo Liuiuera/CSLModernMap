@@ -7,6 +7,8 @@ import AppKit
     let form = FormView()
     let preview = NSImageView()
     let placeholder = PreviewPlaceholder()
+    let themeChoice = NSPopUpButton(frame: .zero, pullsDown: false)
+    lazy var libraryButton = libraryMenu()
     let section = NSPopUpButton(frame: .zero, pullsDown: false)
     let search = NSSearchField()
     let automatic = NSButton(checkboxWithTitle: localized("自动预览"), target: nil, action: nil)
@@ -15,9 +17,8 @@ import AppKit
     let activity = NSProgressIndicator()
     let previewButton = ActionButton("预览") {}
     let retryButton = ActionButton("重试") {}
-    let applyButton = ActionButton("应用") {}
-    let saveButton = ActionButton("保存") {}
-    let exportButton = ActionButton("另存为…") {}
+    let applyButton = ActionButton("应用到当前主题") {}
+    let cancelButton = ActionButton("取消") {}
     let restoreButton = ActionButton("恢复本分类默认设置") {}
     let restoreAllButton = ActionButton("恢复全部默认设置") {}
     let undoButton = ActionButton("撤销") {}
@@ -30,6 +31,10 @@ import AppKit
     var previewID = ""
     var previewTask: Task<Void, Never>?
     var imageTask: Task<Void, Never>?
+    var currentAction: Task<Bool, Never>?
+    var closePending = false
+    var inputRecoveryNotice: String?
+    var needsMapRefresh = false
     var invalidated = false
     var closed = false
     var flushing = false
@@ -48,6 +53,10 @@ import AppKit
         super.init()
     }
     var data: JSON { object(draft["data"]) }
+    var isEmbedded: Bool { owner.cityDraft?.editor === self }
+    var isNew: Bool { draft["isNew"] as? Bool == true }
+    var isBuiltin: Bool { draft["isBuiltin"] as? Bool == true }
+    var hasChanges: Bool { isNew || (try? jsonString(data)) != savedData }
     var documentCurrent: Bool {
         !closed && !invalidated && owner.epoch == (draft["documentEpoch"] as? Int ?? -1) &&
             (owner.snapshot["theme"] == nil || textValue(owner.snapshot["theme"]) == textValue(draft["theme"]))
@@ -63,23 +72,23 @@ import AppKit
             section.menu?.addItem(NSMenuItem(title: sectionTitle(key), action: nil, keyEquivalent: ""))
         }
         selectedSection = sections.first ?? ""
+        themeChoice.target = self; themeChoice.action = #selector(selectedThemeChanged)
+        themeChoice.setAccessibilityLabel(localized("当前主题"))
+        themeChoice.menu?.autoenablesItems = false
+        updateThemeChoices()
         section.target = self; section.action = #selector(selectSection)
         search.placeholderString = localized("搜索当前分类参数"); search.delegate = self
         automatic.state = .on; automatic.target = self; automatic.action = #selector(toggleAutomatic)
         previewButton.perform = { [weak self] in self?.render() }
         retryButton.perform = { [weak self] in self?.render() }
-        applyButton.perform = { [weak self] in self?.commit(save: false) }
-        saveButton.perform = { [weak self] in self?.commit(save: true) }
-        exportButton.perform = { [weak self] in self?.saveAs() }
+        applyButton.perform = { [weak self] in self?.applyCurrentTheme() }
+        cancelButton.perform = { [weak self] in self?.window.performClose(nil) }
         restoreButton.perform = { [weak self] in self?.restore(all: false) }
         restoreAllButton.perform = { [weak self] in self?.restore(all: true) }
         undoButton.perform = { [weak self] in self?.restoreHistory(undo: true) }
         redoButton.perform = { [weak self] in self?.restoreHistory(undo: false) }
-        applyButton.toolTip = localized("仅应用到当前地图，不保存主题设置。")
-        saveButton.toolTip = localized("保存主题设置并应用到当前地图。")
-        exportButton.toolTip = localized("导出 YAML 文件，不改变当前地图或已保存设置。")
-        let navigation = column([section, search, row([undoButton, redoButton, restoreButton], gap: 6)], gap: 8)
-        for control in [section, search] as [NSView] { control.widthAnchor.constraint(equalTo: navigation.widthAnchor).isActive = true }
+        let navigation = column([themeChoice, section, search, row([undoButton, redoButton, restoreButton], gap: 6)], gap: 8)
+        for control in [themeChoice, section, search] as [NSView] { control.widthAnchor.constraint(equalTo: navigation.widthAnchor).isActive = true }
         let left = column([navigation, form], gap: 10)
         for view in [navigation, form] { view.widthAnchor.constraint(equalTo: left.widthAnchor).isActive = true }
         form.setContentHuggingPriority(.defaultLow, for: .vertical)
@@ -102,19 +111,23 @@ import AppKit
         NSLayoutConstraint.activate([left.widthAnchor.constraint(equalToConstant: 410),
             left.heightAnchor.constraint(equalTo: body.heightAnchor), right.heightAnchor.constraint(equalTo: body.heightAnchor),
             preview.heightAnchor.constraint(greaterThanOrEqualToConstant: 180)])
-        let close = ActionButton("关闭") { [weak self] in self?.window.performClose(nil) }
-        close.keyEquivalent = "\u{1b}"
-        let actions = row([libraryMenu(), restoreAllButton, NSView(), close, exportButton, applyButton, saveButton], gap: 10)
-        saveButton.bezelColor = .controlAccentColor
+        cancelButton.keyEquivalent = "\u{1b}"
+        let actions = row([libraryButton, restoreAllButton, NSView(), cancelButton, applyButton], gap: 10)
+        applyButton.bezelColor = .controlAccentColor
         operationStatus.font = .systemFont(ofSize: 12)
         let divider = rule()
         let layout = column([body, operationStatus, divider, actions], gap: 12)
         for view in [body, operationStatus, divider, actions] { view.widthAnchor.constraint(equalTo: layout.widthAnchor).isActive = true }
         let host = window.surface; pin(layout, in: host, inset: 18)
-        window.closeDecision = { [weak self] in self?.prepareClose() ?? true }
+        window.closeDecision = { true }
+        window.closeRequest = { [weak self] in
+            guard let self, currentAction != nil else { return true }
+            closePending = true
+            return false
+        }
         window.onClose = { [weak self] in
             guard let self = self else { return }
-            self.closed = true; self.cancelPreview()
+            self.closed = true; self.invalidated = true; self.cancelPreview()
             self.owner.panels.removeAll { $0 === self.window }
             if self.owner.themeEditor === self { self.owner.themeEditor = nil }
         }
@@ -161,7 +174,10 @@ import AppKit
             catch { FileHandle.standardError.write(Data(("Theme preview cleanup: " + error.localizedDescription + "\n").utf8)) }
         }
     }
-    func render() { schedulePreview(immediate: true, manual: true) }
+    func render() {
+        guard flushInputs() else { return }
+        schedulePreview(immediate: true, manual: true)
+    }
     func schedulePreview(immediate: Bool = false, manual: Bool = false) {
         guard !flushing, !rebuilding, documentCurrent, !window.saving else { return }
         if let session = owner.cityDraft, session.editor === self {
@@ -188,7 +204,6 @@ import AppKit
                 try Task.checkCancellation()
                 guard self.documentCurrent else { return }
                 guard self.editable else { self.setPreviewStatus("请等待当前操作完成后再预览。"); return }
-                guard self.flushInputs() else { self.setPreviewStatus("请修正参数后重试预览。", failed: true); return }
                 let requestID = UUID().uuidString; self.previewID = requestID
                 self.setPreviewStatus("正在渲染预览…", working: true)
                 let result = try await self.owner.engine.request("renderThemePreview", ["data": self.data,
@@ -196,13 +211,11 @@ import AppKit
                     "scene": object(self.draft["scenes"])[self.selectedSection] ?? self.selectedSection, "size": 640])
                 guard !Task.isCancelled, self.documentCurrent, self.previewID == requestID else { return }
                 if result["started"] as? Bool != true {
-                    self.setPreviewStatus("操作未完成", failed: true)
-                    self.owner.showError(AppFailure(payload: result))
+                    self.setPreviewStatus(NativePresentation.errorMessage(AppFailure(payload: result).localizedDescription), failed: true)
                 }
             } catch is CancellationError {} catch {
                 guard !Task.isCancelled, self.documentCurrent else { return }
-                self.setPreviewStatus("操作未完成", failed: true)
-                self.owner.showError(error)
+                self.setPreviewStatus(NativePresentation.errorMessage(error.localizedDescription), failed: true)
             }
         }
     }
@@ -210,8 +223,7 @@ import AppKit
         guard documentCurrent, !previewID.isEmpty, textValue(payload["requestId"]) == previewID else { return }
         if name == "themePreviewFailed" {
             imageTask?.cancel()
-            setPreviewStatus("操作未完成", failed: true)
-            owner.showError(AppFailure(payload: payload))
+            setPreviewStatus(NativePresentation.errorMessage(AppFailure(payload: payload).localizedDescription), failed: true)
         } else if name == "themePreviewReady" {
             let requestID = previewID
             imageTask?.cancel(); setPreviewStatus("正在载入预览…", working: true)
@@ -229,8 +241,7 @@ import AppKit
                     self.setPreviewStatus("预览已完成")
                 } catch is CancellationError {} catch {
                     guard !Task.isCancelled, self.documentCurrent, self.previewID == requestID else { return }
-                    self.setPreviewStatus("操作未完成", failed: true)
-                    self.owner.showError(error)
+                    self.setPreviewStatus(NativePresentation.errorMessage(error.localizedDescription), failed: true)
                 }
             }
         }
@@ -245,45 +256,127 @@ import AppKit
             cancelPreview(); setPreviewStatus("引擎未就绪，请稍后重试。")
         }
         let enabled = editable
-        for control in [section, search, automatic, previewButton, retryButton, applyButton, exportButton, restoreButton, restoreAllButton] as [NSControl] { control.isEnabled = enabled }
-        saveButton.isEnabled = enabled && window.dirty
+        for control in [themeChoice, libraryButton, section, search, automatic, previewButton, retryButton, applyButton, restoreButton, restoreAllButton] as [NSControl] {
+            control.isEnabled = enabled
+        }
         undoButton.isEnabled = enabled && !undoStack.isEmpty; redoButton.isEnabled = enabled && !redoStack.isEmpty
         for field in form.fields { field.refresh(enabled: enabled, synchronize: false) }
         for (control, key) in extraControls { control.isEnabled = enabled && conditionAllows(key) }
     }
     func updateDirty() {
-        window.dirty = inputDirty || (try? jsonString(data)) != savedData
+        window.dirty = inputDirty || (!isEmbedded && isNew) || (try? jsonString(data)) != savedData
+        if !isEmbedded { window.isDocumentEdited = window.dirty }
         refreshAvailability()
         if owner.cityDraft?.editor === self { owner.refreshBandActions() }
     }
-    func prepareClose() -> Bool {
-        let valid = flushInputs()
-        if !window.dirty { return true }
-        let alert = NSAlert(); alert.messageText = localized("保存主题修改？")
-        alert.informativeText = localized("预览不会保存。已应用但未保存的修改只影响当前会话。")
-        alert.addButton(withTitle: localized("保存")); alert.addButton(withTitle: localized("放弃修改")); alert.addButton(withTitle: localized("继续编辑"))
-        alert.buttons[0].isEnabled = valid && editable
-        switch alert.runModal() {
-        case .alertFirstButtonReturn: commit(save: true, closeAfter: true); return false
-        case .alertSecondButtonReturn: return true
-        default: return false
+    func waitForAction() async {
+        while let action = currentAction { _ = await action.value }
+    }
+
+    @discardableResult func runThemeAction(_ operation: @escaping @MainActor () async throws -> Bool) -> Task<Bool, Never> {
+        cancelPreview()
+        window.saving = true
+        refreshAvailability()
+        let action = Task { [self] in
+            defer {
+                currentAction = nil
+                window.saving = false
+                refreshAvailability()
+                if closePending { window.close() }
+                else { schedulePreview(immediate: true) }
+            }
+            do { return try await operation() }
+            catch {
+                guard documentCurrent else { return false }
+                operationStatus.stringValue = NativePresentation.errorMessage(error.localizedDescription)
+                return false
+            }
+        }
+        currentAction = action
+        return action
+    }
+
+    @discardableResult func applyCurrentTheme() -> Task<Bool, Never>? {
+        guard !isEmbedded, editable, flushInputs() else { return nil }
+        window.makeFirstResponder(applyButton)
+        let recoveryNotice = inputRecoveryNotice
+        return runThemeAction { [self] in
+            if isBuiltin {
+                let name = textValue(data["name"])
+                let baseline = object(draft["savedData"])
+                let suggested = name == textValue(baseline["name"]) ? textValue(draft["suggestedName"]) : name
+                guard let confirmed = await promptValidatedThemeName(suggested, creating: true), documentCurrent else { return false }
+                change("name", confirmed)
+                rebuild()
+            }
+            if hasChanges {
+                var params = themeCommitParameters()
+                params["baseline"] = draft["savedData"]
+                let result: JSON
+                do {
+                    result = try await owner.engine.request("commitThemeDraft", params)
+                } catch {
+                    guard documentCurrent else { return false }
+                    operationStatus.stringValue = localized("主题保存失败：") + NativePresentation.errorMessage(error.localizedDescription)
+                    return false
+                }
+                guard documentCurrent else { return false }
+                guard result["saved"] as? Bool == true, result["applied"] as? Bool == true,
+                      let next = result["draft"] as? JSON else {
+                    throw AppFailure(message: localized("主题未能保存，请重试。"))
+                }
+                loadStandaloneDraft(next)
+                needsMapRefresh = true
+            }
+            undoStack.removeAll()
+            redoStack.removeAll()
+            refreshAvailability()
+            await refreshCommittedTheme()
+            guard documentCurrent else { return false }
+            if !needsMapRefresh {
+                inputRecoveryNotice = recoveryNotice
+                operationStatus.stringValue = recoveryNotice ?? localized("主题已保存")
+            }
+            return true
         }
     }
-    @discardableResult func commit(save: Bool, closeAfter: Bool = false, refreshArtwork: Bool = true) -> Task<Bool, Never>? {
-        guard editable, flushInputs() else { return nil }
-        cancelPreview(); setPreviewStatus("主题操作期间暂停预览。")
-        window.saving = true; refreshAvailability()
+
+    func refreshCommittedTheme() async {
+        guard needsMapRefresh else { return }
+        do {
+            try await owner.refreshSnapshot()
+            guard documentCurrent else { return }
+            try await owner.refreshMapPreview()
+            needsMapRefresh = false
+        } catch {
+            guard !closed, !invalidated, owner.epoch == draft["documentEpoch"] as? Int else { return }
+            owner.snapshot["theme"] = draft["theme"]
+            operationStatus.stringValue = localized("主题已保存") + localized("；地图刷新失败：")
+                + NativePresentation.errorMessage(error.localizedDescription)
+        }
+    }
+
+    func themeCommitParameters() -> JSON {
+        var params: JSON = ["data": data, "theme": draft["theme"] ?? "", "documentEpoch": draft["documentEpoch"] ?? -1,
+            "settingsRevision": draft["settingsRevision"] ?? "", "new": isNew]
+        for key in ["baseTheme", "importToken"] { params[key] = draft[key] }
+        return params
+    }
+
+    @discardableResult func commitArtworkTheme(refreshArtwork: Bool) -> Task<Bool, Never>? {
+        guard let session = owner.cityDraft, session.editor === self, editable, flushInputs() else { return nil }
+        cancelPreview()
+        setPreviewStatus("主题操作期间暂停预览。")
+        window.saving = true
+        refreshAvailability()
         let payload = data
-        var params: JSON = ["data": payload, "theme": draft["theme"] ?? "", "documentEpoch": draft["documentEpoch"] ?? -1,
-            "settingsRevision": draft["settingsRevision"] ?? "", "persist": save]
-        let embedded = owner.cityDraft?.editor === self
-        for key in ["baseTheme","importToken"] { params[key] = draft[key] }
-        params["new"] = draft["isNew"] ?? false
+        var params = themeCommitParameters()
+        params["persist"] = true
         return Task { [self] in
             defer { window.saving = false; refreshAvailability() }
             do {
-                let result = try await owner.engine.request(embedded ? "commitCityArtwork" : "commitThemeDraft",
-                    embedded ? ["documentEpoch": params["documentEpoch"] ?? -1, "themeDraft": params] : params)
+                let result = try await owner.engine.request("commitCityArtwork",
+                    ["documentEpoch": params["documentEpoch"] ?? -1, "themeDraft": params])
                 guard !closed, !invalidated, owner.epoch == params["documentEpoch"] as? Int else { return false }
                 guard result["applied"] as? Bool == true else { throw AppFailure(message: localized("主题未能应用，请重试。")) }
                 let updatedDraft = object(result["draft"])
@@ -291,29 +384,17 @@ import AppKit
                     draft = updatedDraft
                     owner.snapshot["theme"] = result["theme"]
                 } else { draft["settingsRevision"] = result["settingsRevision"] }
-                if save {
-                    guard result["saved"] as? Bool == true else { throw AppFailure(message: localized("主题未能保存，请重试。")) }
-                    savedData = try jsonString(draft["savedData"] ?? payload)
-                }
-                inputDirty = false; updateDirty()
-                operationStatus.stringValue = localized(save ? "主题已保存并应用。" : "已应用到当前地图，尚未保存。")
+                guard result["saved"] as? Bool == true else { throw AppFailure(message: localized("主题未能保存，请重试。")) }
+                savedData = try jsonString(draft["savedData"] ?? payload)
+                inputDirty = false
+                updateDirty()
+                operationStatus.stringValue = localized("主题已保存并应用。")
                 do {
                     try await owner.refreshSnapshot()
-                    guard documentCurrent else { return false }
-                    if let session = owner.cityDraft, session.editor === self {
-                        session.displayedTheme = ""
-                        if refreshArtwork { try await session.updateTheme() }
-                        return true
-                    }
-                    _ = try await owner.engine.request("refreshPreview")
-                    guard documentCurrent else { return false }
-                    try await owner.applySceneState()
-                } catch {
-                    owner.showError(error)
-                    return true
-                }
-                if closeAfter { window.close() }
-                else { window.saving = false; schedulePreview(immediate: true) }
+                    guard documentCurrent, owner.cityDraft === session else { return false }
+                    session.displayedTheme = ""
+                    if refreshArtwork { try await session.updateTheme() }
+                } catch { owner.showError(error) }
                 return true
             } catch {
                 guard documentCurrent else { return false }
@@ -326,25 +407,39 @@ import AppKit
     }
     func saveAs() {
         guard editable, flushInputs() else { return }
-        let panel = NSSavePanel(); panel.allowedFileTypes = ["yaml", "yml"]
-        panel.nameFieldStringValue = textValue(draft["theme"]) + ".yaml"
-        panel.beginSheetModal(for: owner.cityDraft?.editor === self ? owner.window : window) { [weak self] result in
-            guard result == .OK, let self = self, let url = panel.url, self.editable, self.flushInputs() else { return }
-            self.window.saving = true; self.refreshAvailability()
-            let payload = self.data
-            Task { [self] in
-                defer { self.window.saving = false; self.refreshAvailability() }
-                do {
-                    let result = try await self.owner.engine.request("exportThemeDraft", ["data": payload, "path": url.path, "documentEpoch": self.draft["documentEpoch"] ?? -1])
-                    guard self.documentCurrent else { return }
-                    guard result["exported"] as? Bool == true else { throw AppFailure(message: localized("主题未能导出，请重试。")) }
-                    self.operationStatus.stringValue = localized("主题文件已导出；当前地图与保存设置未改变。")
-                } catch {
-                    guard self.documentCurrent else { return }
-                    self.operationStatus.stringValue = localized("操作未完成")
-                    self.owner.showError(error)
+        let panel = NSSavePanel()
+        panel.allowedFileTypes = ["yaml", "yml"]
+        if isEmbedded {
+            panel.nameFieldStringValue = textValue(draft["theme"]) + ".yaml"
+            panel.beginSheetModal(for: owner.window) { [weak self] response in
+                guard response == .OK, let self, let url = panel.url, editable, flushInputs() else { return }
+                window.saving = true
+                refreshAvailability()
+                owner.run {
+                    defer { self.window.saving = false; self.refreshAvailability() }
+                    do { try await self.exportThemeDraft(to: url) }
+                    catch {
+                        guard self.documentCurrent else { return }
+                        self.operationStatus.stringValue = localized("操作未完成")
+                        self.owner.showError(error)
+                    }
                 }
             }
+            return
         }
+        panel.nameFieldStringValue = textValue(data["name"]).replacingOccurrences(of: "/", with: "_") + ".yaml"
+        runThemeAction { [self] in
+            guard await panel.beginSheetModal(for: window) == .OK, let url = panel.url, documentCurrent else { return false }
+            try await exportThemeDraft(to: url)
+            return true
+        }
+    }
+
+    private func exportThemeDraft(to url: URL) async throws {
+        let result = try await owner.engine.request("exportThemeDraft", ["data": data, "path": url.path,
+            "documentEpoch": draft["documentEpoch"] ?? -1])
+        guard documentCurrent else { return }
+        guard result["exported"] as? Bool == true else { throw AppFailure(message: localized("主题未能导出，请重试。")) }
+        operationStatus.stringValue = localized("主题文件已导出；当前地图与保存设置未改变。")
     }
 }

@@ -28,28 +28,12 @@ import gzip
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-import numpy as np
-
 from lxml import etree as LET
 
 # 地形文本节点可超过默认大小限制。
 _LXML_PARSER = LET.XMLParser(huge_tree=True)
 
-from .data import (
-    Building,
-    District,
-    Forest,
-    MapData,
-    Node,
-    Park,
-    Point,
-    ProceduralObject,
-    Segment,
-    SegmentType,
-    Terrain,
-    Transport,
-    TransportStop,
-)
+from .data import MapData, Point, SegmentType
 
 
 def _load_element_tree(path: str) -> ET.Element:
@@ -84,95 +68,53 @@ def _parse_bool(val: str) -> bool:
     return val.strip().lower() == "true"
 
 
-def parse_segment_types(root: ET.Element, mapdata: MapData) -> None:
-    """解析道路类型定义（SegmentTypes/ST）。
-
-    依据反编译 CSLMapView SegmentManager.Init：
-    - highway = ST 的 highway 属性
-    - road = 车道类型 Vehicle 且 vType 含 Car/Plane
-    - beautification = Pedestrian 车道 或 vType 含 Bicycle
-      且没有 road/highway 时才算（否则清 Beautification 位）
-    - 含 Blimp/Ferry 的段不渲染（WayType.None）
-    - width = max(最右 lane 右缘 - 最左 lane 左缘, 3)（游戏内米）
-    """
-    sts_elem = root.find("SegmentTypes")
-    if sts_elem is None:
-        return
-    for st in sts_elem.findall("ST"):
-        name = st.get("name", "")
-        highway = st.get("highway", "false").strip().lower() == "true"
-        road = False
-        beautification = False
-        rail = False
-        tram = False
-        metro = False
-        monorail = False
-        cablecar = False
-        has_ferry = False
-        car_lane_count = 0
-        has_dir_f = False   # 存在 Forward 车辆车道（沿段方向 sn→en 单向）
-        has_dir_b = False   # 存在 Backward 车辆车道（en→sn 单向）
-        min_edge = float("inf")
-        max_edge = float("-inf")
-        for lane in st.findall("Lanes/Lane"):
-            ltype = (lane.get("type") or "").strip()
-            vtypes = [(v or "").strip() for v in (lane.get("vType") or "").split(",")]
-            ldir = (lane.get("dir") or "").strip()
+def parse_segment_types(root: ET.Element, mapdata: MapData | None = None) -> dict[str, SegmentType] | None:
+    """读取道路类型。旧调用写入 MapData，CMM 加载器直接使用返回的字典。"""
+    result = {} if mapdata is None else mapdata.segment_types
+    for st in root.iterfind("SegmentTypes/ST"):
+        vehicles = set()
+        directions = set()
+        pedestrian = False
+        car_lanes = 0
+        left, right = float("inf"), float("-inf")
+        for lane in st.iterfind("Lanes/Lane"):
             try:
                 pos = float(lane.get("pos", 0))
                 width = float(lane.get("width", 0))
             except ValueError:
                 continue
-            if ltype == "Vehicle" and ("Car" in vtypes or "Train" in vtypes):
-                if ldir == "Forward":
-                    has_dir_f = True
-                elif ldir == "Backward":
-                    has_dir_b = True
-            min_edge = min(min_edge, pos - width / 2)
-            max_edge = max(max_edge, pos + width / 2)
-            if ltype == "Vehicle":
-                for vt in vtypes:
-                    if vt in ("Car", "Plane"):
-                        road = True
-                        if vt == "Car":
-                            car_lane_count += 1
-                    elif vt == "Train":
-                        rail = True
-                    elif vt == "Tram":
-                        tram = True
-                    elif vt == "Metro":
-                        metro = True
-                    elif vt == "Monorail":
-                        monorail = True
-                    elif vt == "CableCar":
-                        cablecar = True
-                    elif vt == "Bicycle":
-                        beautification = True
-                    elif vt in ("Blimp", "Ferry"):
-                        has_ferry = True
-            elif ltype == "Pedestrian":
-                beautification = True
-        if has_ferry:
-            continue  # 船/飞艇线不渲染
-        if road or highway or rail or tram or metro or monorail or cablecar:
-            beautification = False  # 有道路/高速/轨道时清除美化位
-        # 车道方向位：仅存在单向 Forward → +1；仅存在单向 Backward → -1；其余 0
-        lane_dir = 1 if (has_dir_f and not has_dir_b) else (-1 if (has_dir_b and not has_dir_f) else 0)
-        seg_type = SegmentType(
+            left = min(left, pos - width / 2)
+            right = max(right, pos + width / 2)
+            kind = lane.get("type", "").strip()
+            if kind == "Pedestrian":
+                pedestrian = True
+            elif kind == "Vehicle":
+                types = [item.strip() for item in lane.get("vType", "").split(",")]
+                vehicles.update(types)
+                car_lanes += types.count("Car")
+                if "Car" in types or "Train" in types:
+                    directions.add(lane.get("dir", "").strip())
+        if vehicles & {"Blimp", "Ferry"}:
+            continue
+        name = st.get("name", "")
+        info = SegmentType(
             name=name,
-            highway=highway,
-            road=road,
-            beautification=beautification,
-            width=max(int(max_edge - min_edge), 3) if max_edge > min_edge else 0.0,
-            car_lane_count=car_lane_count,
-            lane_dir=lane_dir,
-            rail=rail,
-            tram=tram,
-            metro=metro,
-            monorail=monorail,
-            cablecar=cablecar,
+            highway=_parse_bool(st.get("highway", "")),
+            road=bool(vehicles & {"Car", "Plane"}),
+            width=max(int(right - left), 3) if right > left else 0.0,
+            car_lane_count=car_lanes,
+            lane_dir=int("Forward" in directions) - int("Backward" in directions),
+            rail="Train" in vehicles,
+            tram="Tram" in vehicles,
+            metro="Metro" in vehicles,
+            monorail="Monorail" in vehicles,
+            cablecar="CableCar" in vehicles,
         )
-        mapdata.segment_types[name] = seg_type
+        if not (info.road or info.highway or info.is_rail):
+            info.beautification = pedestrian or "Bicycle" in vehicles
+        result[name] = info
+    if mapdata is None:
+        return result
 
 
 def _parse_zone_grid(text: str):

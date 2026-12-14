@@ -277,28 +277,29 @@ namespace CSLModernMap.Systems
                     segments[em.GetComponentData<Game.Routes.Segment>(segment).m_Index] = segment;
             }
 
-            void AppendPath(int index, List<int> path)
+            bool AppendPath(int index, List<int> path)
             {
                 if (!segments.TryGetValue(index, out var segment))
                 {
                     issues.WarnGrouped("TRANSIT_SEGMENT_MISSING", "线路路段缺失，已保留停靠顺序",
                         "Line " + line.Index + ", waypoint " + index);
-                    return;
+                    return false;
                 }
                 try
                 {
-                    ReadSegmentPath(em, segment, kind, derived, path, issues);
+                    return ReadSegmentPath(em, segment, kind, derived, path, issues);
                 }
                 catch (Exception e) when (e is ArgumentException || e is InvalidOperationException || e is IndexOutOfRangeException)
                 {
                     issues.WarnGrouped("TRANSIT_PATH_UNAVAILABLE", "线路路段路径无法读取，已跳过",
                         "Line " + line.Index + ", segment " + segment.Index + ": " + e.Message);
+                    return false;
                 }
             }
 
             var legs = TransitRouteIntervals.Build(visits, waypoints.Length,
                 segments.ContainsKey(waypoints.Length - 1), AppendPath, out var closed);
-            var allIds = legs.SelectMany(leg => leg.Path).ToList();
+            var mappedLegs = legs.Count(leg => leg.Path.Count > 0);
             return new
             {
                 id = line.Index,
@@ -306,8 +307,8 @@ namespace CSLModernMap.Systems
                 direction = closed ? "loop" : "outbound",
                 stop_ids = visits.Select(visit => visit.StopId),
                 is_closed = closed,
-                geometry_kind = allIds.Count > 0 ? "path_chain" : "stop_direct",
-                path_segment_ids = allIds,
+                geometry_kind = mappedLegs > 0 ? "path_chain" : "stop_direct",
+                path_segment_ids = mappedLegs == legs.Count ? legs.SelectMany(leg => leg.Path) : Enumerable.Empty<int>(),
                 legs = legs.Select(leg => new
                 {
                     from_stop_index = leg.From, to_stop_index = leg.To, path_segment_ids = leg.Path
@@ -317,7 +318,7 @@ namespace CSLModernMap.Systems
             };
         }
 
-        private static void ReadSegmentPath(EntityManager em, Entity segment, string kind,
+        private static bool ReadSegmentPath(EntityManager em, Entity segment, string kind,
             Cs2DerivedNetworkState derived, List<int> path, CmmIssueCollector issues)
         {
             void Add(Bezier4x3 curve, float2 delta)
@@ -330,7 +331,7 @@ namespace CSLModernMap.Systems
             var curves = Buffer<Game.Routes.CurveElement>(em, segment);
             for (int i = 0; i < curves.Length; i++)
                 Add(curves[i].m_Curve, new float2(0f, 1f));
-            if (path.Count != start) return;
+            if (path.Count != start) return true;
 
             var elements = Buffer<Game.Pathfind.PathElement>(em, segment);
             for (int i = 0; i < elements.Length; i++)
@@ -340,8 +341,9 @@ namespace CSLModernMap.Systems
                 Add(em.GetComponentData<Game.Net.Curve>(element.m_Target).m_Bezier,
                     element.m_TargetDelta);
             }
-            if (path.Count == start)
-                issues.WarnGrouped("TRANSIT_PATH_MISSING", "线路缺少可用曲线，已保留站序", "Segment " + segment.Index);
+            if (path.Count != start) return true;
+            issues.WarnGrouped("TRANSIT_PATH_MISSING", "线路缺少可用曲线，已保留站序", "Segment " + segment.Index);
+            return false;
         }
     }
 }

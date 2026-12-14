@@ -73,15 +73,21 @@ class EngineTests(unittest.TestCase):
                 self.assertEqual(len(document.nodes), 2)
                 self.assertEqual(document.networks[0].display_name, "测试路")
 
-    def test_missing_road_level_reports_error(self):
+    def test_missing_road_level_preserves_network(self):
+        from csmodernmap.cmm import DocumentSession
+        from csmodernmap.road_hierarchy import RoadLevel
         raw = json.loads(self.source.read_text(encoding="utf-8"))
         del raw["networks"][0]["level"]
         path = self.work / "missing-level.cmm"
         path.write_text(json.dumps(raw), encoding="utf-8")
         document = load_document(path)
-        self.assertNotIn(raw["networks"][0]["id"], {road.id for road in document.networks})
-        self.assertTrue(any(issue.code == "READ_RECORD_SKIPPED" and "no valid road level" in issue.message
-                            for issue in document.issues))
+        road = document.network(raw["networks"][0]["id"])
+        self.assertEqual((road.start_id, road.end_id), (1, 2))
+        scene = DocumentSession(document).road_scene()
+        self.assertEqual(scene.roads_by_id[road.id].level, RoadLevel.MAIN)
+        self.assertIsNone(road.level)
+        self.assertIn("MISSING_LEVEL", {issue.code for issue in document.issues})
+        self.assertFalse(any(issue.code == "READ_RECORD_SKIPPED" for issue in document.issues))
 
     def test_dangling_node_is_diagnosed(self):
         raw = json.loads(self.source.read_text(encoding="utf-8"))
