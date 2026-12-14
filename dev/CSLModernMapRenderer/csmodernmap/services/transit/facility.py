@@ -19,6 +19,13 @@ _RULES = {
                        "passenger terminal", "码头", "客运港", "客运码头")},
 }
 
+_PATTERNS = {
+    kind: re.compile("|".join(
+        rf"(?<![a-z]){re.escape(word)}(?![a-z])" if word.isascii() else re.escape(word)
+        for word in rule["words"]))
+    for kind, rule in _RULES.items()
+}
+
 
 def _text(item) -> str:
     return " ".join(str(getattr(item, key, "") or "") for key in
@@ -32,12 +39,10 @@ def _facility_kind(item) -> str | None:
         return None
     local_rail = any(word in text for word in
                      ("monorail", "metro", "subway", "light rail", "tram"))
-    for kind, rule in _RULES.items():
+    for kind, pattern in _PATTERNS.items():
         if kind == "rail" and local_rail:
             continue
-        if any((word in text if not word.isascii() else
-                re.search(r"(?<![a-z])" + re.escape(word) + r"(?![a-z])", text))
-               for word in rule["words"]):
+        if pattern.search(text):
             return kind
     return None
 

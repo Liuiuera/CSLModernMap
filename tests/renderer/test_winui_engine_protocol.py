@@ -218,6 +218,69 @@ def test_in_process_metro_cancel_suppresses_stale_result(monkeypatch, tmp_path):
         backend.close()
 
 
+def test_rmp_cancel_allows_immediate_retry_with_new_transit_type(monkeypatch, tmp_path):
+    from csmodernmap import rmp_generation
+    from csmodernmap.cmm import DocumentSession, load_document
+    from csmodernmap.winui_engine import LoopScheduler
+
+    scheduler = LoopScheduler()
+    backend = GuirBackend(scheduler, settings_dir=tmp_path)
+    source = Path(__file__).parent / "fixtures/basan_rings.mmap"
+    backend.source_file = str(source)
+    backend.document = load_document(source)
+    backend.session = DocumentSession(backend.document)
+    backend.update_transit_options(True, {**backend.transit_options(True), "types": ["Metro"]})
+    output = io.StringIO()
+    server = EngineServer(io.StringIO(), output, backend)
+    entered, release, retried = threading.Event(), threading.Event(), threading.Event()
+    generate = rmp_generation.generate_rmp
+
+    def render(document, options, *, session=None, progress, cancelled):
+        if options["types"] == ["Metro"]:
+            entered.set()
+            assert release.wait(5)
+            assert cancelled()
+            progress(0.5, "stale progress")
+            return {"diagnostics": {}, "stations": []}
+        assert options["types"] == ["Train"]
+        retried.set()
+        return generate(document, options, session=session, progress=progress, cancelled=cancelled)
+
+    monkeypatch.setattr(rmp_generation, "generate_rmp", render)
+    try:
+        assert server.dispatch("prepareRmpProject", {"requestId": "metro"})["started"]
+        assert entered.wait(5)
+        assert server.dispatch("cancel", {}) == {"cancelled": True}
+        assert not backend.busy
+        server.dispatch("setTransitType", {"metro": True, "key": "Metro", "enabled": False})
+        assert server.dispatch("setTransitType", {"metro": True, "key": "Train", "enabled": True}) == {"types": ["Train"]}
+        assert server.dispatch("prepareRmpProject", {"requestId": "train"})["started"]
+        assert backend.busy and not retried.is_set()
+        with pytest.raises(ValueError, match="当前正在生成地图"):
+            server.dispatch("prepareRmpProject", {"requestId": "duplicate"})
+        scheduler.pump()
+        release.set()
+        deadline = time.monotonic() + 5
+        while backend.busy and time.monotonic() < deadline:
+            scheduler.pump()
+            time.sleep(0.01)
+        scheduler.pump()
+        assert retried.is_set() and not backend.busy and not backend.local_render_active
+        frames = [json.loads(line) for line in output.getvalue().splitlines()]
+        terminal = [f for f in frames if f["event"] in {"rmpProjectReady", "rmpProjectError"}]
+        assert [(f["event"], f["payload"]["requestId"]) for f in terminal] == [
+            ("rmpProjectError", "metro"), ("rmpProjectReady", "train")]
+        assert not any(f["payload"].get("message") == "stale progress" for f in frames)
+        assert [f["payload"]["value"] for f in frames if f["event"] == "busy"] == [True, False, True, False]
+        lines = terminal[-1]["payload"]["draft"]["project"]["cmmDraft"]["lines"]
+        train_ids = {line.id for line in backend.document.transit_lines if line.kind == "TRAIN"}
+        assert lines and {line["source_line_id"] for line in lines} <= train_ids
+    finally:
+        release.set()
+        backend.close()
+        server._preview_files.cleanup()
+
+
 def test_png_export_rejects_metro_even_with_render_snapshot():
     backend = GuirBackend.__new__(GuirBackend)
     request = SimpleNamespace(context="metro", render_snapshot={"file": "city"})

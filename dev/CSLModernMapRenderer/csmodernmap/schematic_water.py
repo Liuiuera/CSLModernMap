@@ -246,7 +246,7 @@ def _simplify_display_water(filtered, area, epsilon, clip, baseline, *, shore_un
     return filtered, baseline, [{"stage": "simplification", "reason": "water_topology_changed"}]
 
 
-def octilinear_water(geometry, bounds, step, *, fixed_points=(), budget=None):
+def octilinear_water(geometry, bounds, step, *, fixed_points=(), budget=None, check=lambda: None):
     """矢量岸线的局部八方向限制；step 控制初始细分尺度。"""
     _check_display_surface(geometry)
     if not np.isfinite(step) or step <= 0:
@@ -261,10 +261,15 @@ def octilinear_water(geometry, bounds, step, *, fixed_points=(), budget=None):
         restricted = restrict_water_directions(local, step, bounds=local_bounds, budget=budget)
     except WaterGeometryError as error:
         raise SchematicWaterError(str(error)) from error
-    fitted = fit_water_chains(restricted, step/2, bounds=local_bounds, origin=(origin_x, origin_y), fixed_points=fixed)
+    check()
+    fitted = fit_water_chains(restricted, step/2, bounds=local_bounds, origin=(origin_x, origin_y),
+                              fixed_points=fixed, check=check)
+    check()
     result = simplify_water_edges(fitted, step/2, bounds=local_bounds, origin=(origin_x, origin_y), fixed_points=fixed)
     # 配对移动会释放原先受局部边阻挡的长岸段，再合并一次即可。
-    result = fit_water_chains(result, step/2, bounds=local_bounds, origin=(origin_x, origin_y), fixed_points=fixed)
+    check()
+    result = fit_water_chains(result, step/2, bounds=local_bounds, origin=(origin_x, origin_y),
+                              fixed_points=fixed, check=check)
     result = translate(result, xoff=origin_x, yoff=origin_y)
     _check_display_surface(result)
     if not same_water_topology(translate(restricted, xoff=origin_x, yoff=origin_y), result, ordered=True):
@@ -278,9 +283,9 @@ def octilinear_water(geometry, bounds, step, *, fixed_points=(), budget=None):
     return result
 
 
-def _octilinear_display_water(surface, bounds, step, fixed_points):
+def _octilinear_display_water(surface, bounds, step, fixed_points, *, check):
     try:
-        return octilinear_water(surface, bounds, step, fixed_points=fixed_points), []
+        return octilinear_water(surface, bounds, step, fixed_points=fixed_points, check=check), []
     except (SchematicWaterError, GEOSException) as error:
         parts = polygon_parts(surface)
         if len(parts) <= 1:
@@ -289,8 +294,10 @@ def _octilinear_display_water(surface, bounds, step, fixed_points):
     budget, skipped = [200_000], []
     clip = box(*bounds)
     for index, original in enumerate(parts):
+        check()
         try:
-            candidate = octilinear_water(original, bounds, step, fixed_points=fixed_points, budget=budget)
+            candidate = octilinear_water(
+                original, bounds, step, fixed_points=fixed_points, budget=budget, check=check)
             combined = unary_union(parts[:index] + [candidate] + parts[index+1:])
             if not (same_water_topology(surface, combined) and
                     same_water_topology(surface.intersection(clip), combined.intersection(clip))):
@@ -356,7 +363,8 @@ def _smooth_display_water(surface, distance, area, clip, visible, *, fixed_point
     return unary_union(parts) if parts else Polygon(), operations
 
 
-def generalize_water(water, layout, bounds, *, line_width_pixels=None, water_smoothing=0, source_cell=1):
+def generalize_water(water, layout, bounds, *, line_width_pixels=None, water_smoothing=0,
+                     source_cell=1, check=lambda: None):
     """面积筛选、八方向岸线和倒圆只依赖画布尺度，不约束线网。"""
     x0, y0, x1, y1 = bounds
     scale = min(x1-x0, y1-y0)/1024
@@ -379,6 +387,7 @@ def generalize_water(water, layout, bounds, *, line_width_pixels=None, water_smo
     skipped = []
     stage = "filtering"
     try:
+        check()
         filtered = _filter_small_water(projected, area, counts)
         fixed_points = set()
         shore_unit = source_cell*layout.transform[0]/layout.spacing_m
@@ -406,7 +415,8 @@ def generalize_water(water, layout, bounds, *, line_width_pixels=None, water_smo
                 clip, retained, fixed_points=fixed_points)
             skipped.extend({**item, "stage": "smoothing_sampling"} for item in sampling_skips)
         stage = "octilinear"
-        skeleton, direction_skips = _octilinear_display_water(sampled, bounds, step, fixed_points)
+        check()
+        skeleton, direction_skips = _octilinear_display_water(sampled, bounds, step, fixed_points, check=check)
         skipped.extend(direction_skips)
         skeleton = _filter_small_water(skeleton, area, counts)
         clipped_skeleton = skeleton.intersection(clip)
@@ -415,6 +425,7 @@ def generalize_water(water, layout, bounds, *, line_width_pixels=None, water_smo
         stage = "rounding"
         rounded = polygon_parts(skeleton)
         for index, part in enumerate(rounded):
+            check()
             if not protection.is_empty and part.boundary.distance(protection) < 1e-8:
                 # buffer 无法固定局部端点；本组件交由后面的逐角倒圆处理。
                 skipped.append({"component": index, "stage": "rounding", "reason": "protected_shoreline",
@@ -447,15 +458,17 @@ def generalize_water(water, layout, bounds, *, line_width_pixels=None, water_smo
         pre_river = unary_union(rounded)
         retained = _visible_water(pre_river, area, clip)
         stage = "rivers"
+        check()
         protected_areas = []
         result, river_adjustments = schematize_rivers(pre_river, bounds, scale=scale, width=8*scale,
             minimum_area=area, protected_areas=protected_areas, fixed_shores=protection)
         skipped.extend(river_adjustments)
         retained = _visible_water(result, area, clip)
         stage = "shore_rounding"
+        check()
         result, shore_adjustments = round_water_shores(skeleton, result, bounds, radius=16*scale,
             minimum_radius=max(radius, .25*scale), scale=scale, minimum_area=area, protected=protected_areas,
-            fixed_points=fixed_points)
+            fixed_points=fixed_points, check=check)
         skipped.extend(shore_adjustments)
         stage = "clipping"
         result = unary_union(polygon_parts(result.intersection(clip)))
@@ -471,10 +484,11 @@ def generalize_water(water, layout, bounds, *, line_width_pixels=None, water_smo
 
 
 def layout_and_water(mapdata, lines, stations, enabled, *, session=None, water=None,
-                     line_width_pixels=None, water_smoothing=0, **options):
+                     line_width_pixels=None, water_smoothing=0, check=lambda: None, **options):
     """先完成无水域布局；美化失败保留合法水面，没有可用投影才隐藏水面。"""
     from .schematic import schematic_layout
-    layout = schematic_layout(mapdata, lines, stations, enabled, **options)
+    layout = schematic_layout(mapdata, lines, stations, enabled, check=check, **options)
+    check()
     if not stations or not lines:
         return layout, None, {"status": "not_applicable", "displayed": False}
     try:
@@ -486,7 +500,7 @@ def layout_and_water(mapdata, lines, stations, enabled, *, session=None, water=N
         width, height = options.get("canvas", (1024, 1024))
         projected, report = generalize_water(water, layout, (0, 0, width, height),
             line_width_pixels=line_width_pixels, water_smoothing=water_smoothing,
-            source_cell=mapdata.terrain.cell)
+            source_cell=mapdata.terrain.cell, check=check)
         return layout, projected, report
     except (SchematicWaterError, GEOSException) as exc:
         report = {"status": "unverified", "displayed": False, "failures": [str(exc)],
