@@ -37,12 +37,9 @@ import AppKit
         form.add(status)
         form.add(row([pickButton, NSView(), exportButton], gap: 8))
         pin(form, in: window.surface)
-        window.onClose = { [weak self] in
-            guard let self else { return }
-            self.owner.panels.removeAll { $0 === self.window }
-            if self.owner.randomSpot === self { self.owner.randomSpot = nil }
+        owner.registerPanel(window) { [weak self] owner in
+            if owner.randomSpot === self { owner.randomSpot = nil }
         }
-        owner.panels.append(window)
         clearResult()
         let map = owner.window.frame
         let screen = owner.window.screen?.visibleFrame ?? map

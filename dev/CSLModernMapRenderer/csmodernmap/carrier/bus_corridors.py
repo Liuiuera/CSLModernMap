@@ -13,7 +13,7 @@ from ..cmm import GeomKind, StopKey
 from ..path_model import bounded_offset
 from ..services.transit.geometry import GeometryResult, WorldPoint
 from .bus_ordering import order_corridors, port_angle
-from .rail_graph import RailGraph, Unresolved, trace_of, xyz
+from .rail_graph import RoadGraph, Unresolved, trace_of, xyz
 
 
 @dataclass(frozen=True)
@@ -214,7 +214,7 @@ def _read_routes(document, model, native):
 
 def _road_parts(document, routes, nodes):
     refs = {ref for route in routes for leg in route.legs for ref in leg.refs}
-    graph = RailGraph(document, "ROAD", edge_ids=refs)
+    graph = RoadGraph(document, refs)
     walks = []
     offsets = defaultdict(set)
     for route in routes:

@@ -9,7 +9,7 @@ using System.Runtime.InteropServices;
 [assembly: AssemblyTrademark("")]
 [assembly: AssemblyCulture("")]
 [assembly: ComVisible(false)]
-[assembly: AssemblyVersion("6.7.4.0")]
-[assembly: AssemblyFileVersion("6.7.4.0")]
+[assembly: AssemblyVersion("6.7.5.0")]
+[assembly: AssemblyFileVersion("6.7.5.0")]
 
 [assembly: System.Runtime.CompilerServices.InternalsVisibleTo("CSLModernMap.HundredTiles.Tests")]

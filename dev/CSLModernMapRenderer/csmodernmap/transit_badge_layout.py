@@ -72,28 +72,27 @@ def obstacle_score(box, obstacles, canvas_size, clearance_padding=12.0):
     return [outside, cost, min(nearest, max(edge, 0))]
 
 
-def placement_reason(x, y, box, keys, min_gap, repeat_interval, maximum, placed, counts, blocked):
+def try_place(x, y, box, keys, min_gap, repeat_interval, maximum, placed, counts, blocked):
     """按评分顺序调用，接受的位置立即占用间距和配额。"""
     if all([counts.get(key, 0) >= maximum for key in keys]):
-        return 'quota'
+        return False
     for px, py, previous, previous_keys in placed:
         dx, dy = x - px, y - py
         distance_squared = dx * dx + dy * dy
         if distance_squared < min_gap * min_gap:
-            return 'repeat-gap'
+            return False
         if (distance_squared < repeat_interval * repeat_interval
                 and any([key in previous_keys for key in keys])):
-            return 'repeat-gap'
-    for px, py, previous, previous_keys in placed:
+            return False
         if not (box[2] + 4 < previous[0] or previous[2] + 4 < box[0]
                 or box[3] + 4 < previous[1] or previous[3] + 4 < box[1]):
-            return 'badge-overlap'
+            return False
     if blocked(box):
-        return 'symbol-or-label-overlap'
+        return False
     placed.append([x, y, box, keys])
     for key in keys:
         counts[key] = counts.get(key, 0) + 1
-    return 'placed'
+    return True
 
 
 def rank_candidates(items):

@@ -5,8 +5,6 @@ from dataclasses import dataclass
 from enum import Enum
 from typing import FrozenSet, Optional
 
-from .services.poi.catalog import load_catalog
-
 
 class DetailMode(str, Enum):
     AUTO = "auto"
@@ -112,10 +110,6 @@ def resolve_detail_policy(mode, final_zoom: float) -> DetailPolicy:
             DetailMode.OVERVIEW: 2,
         }[normalized]
     return _policy_for_level(normalized, level)
-
-
-# POI 优先级由目录提供，此映射仅供现有渲染代码只读兼容。
-POI_PRIORITY = load_catalog().priorities
 
 
 def classify_building_poi(

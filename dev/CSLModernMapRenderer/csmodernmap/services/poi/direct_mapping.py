@@ -1,7 +1,9 @@
 """统一原生游戏对象到 PNG 图标的直接映射。"""
 from __future__ import annotations
 from copy import deepcopy
-from functools import lru_cache
+from dataclasses import dataclass
+from functools import cached_property, lru_cache
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -75,8 +77,8 @@ def validate_entry(value: dict, available: dict[str, dict]) -> dict:
         raise ValueError(f'{native_id}: invalid official names')
     return {**value,'names':dict(names),'icons':dict(icons)}
 
-def _read(path: Path, available: dict[str,dict], defaults=None) -> tuple[dict,dict]:
-    raw=json.loads(path.read_text('utf-8'))
+def _read(path: Path, available: dict[str,dict], defaults=None, *, content=None) -> dict:
+    raw=json.loads(path.read_text('utf-8') if content is None else content.decode('utf-8'))
     if not isinstance(raw,dict) or raw.get('schema_version') not in (2, SCHEMA_VERSION) or not isinstance(raw.get('entries'),list):
         raise ValueError(f'Unsupported direct POI mapping: {path}')
     entries={}
@@ -96,23 +98,51 @@ def _read(path: Path, available: dict[str,dict], defaults=None) -> tuple[dict,di
         value=validate_entry(item,available);key=entry_key(value['game'],value['id'])
         if key in entries:raise ValueError(f'Duplicate direct POI mapping key: {key}')
         entries[key]=value
-    return raw,entries
-
-@lru_cache(maxsize=8)
-def _load(base: str, override: str, base_time: int, user_time: int) -> dict:
-    available={library:icon_files(library) for library in LIBRARIES}
-    raw,entries=_read(Path(base),available)
-    if user_time:
-        _,custom=_read(Path(override),available,entries)
-        entries.update(custom)
     return entries
 
+def read_editor_mapping(base, override, available, contents):
+    """票据摘要和编辑行必须来自同一批文件字节。"""
+    defaults = _read(base, available, content=contents[base])
+    entries = defaults.copy()
+    if override != base and override in contents:
+        custom = _read(override, available, defaults, content=contents[override])
+        entries.update(custom)
+    return defaults, entries
+
+
+@dataclass(frozen=True)
+class MappingSnapshot:
+    entries: dict
+
+    @cached_property
+    def fingerprint(self) -> str:
+        payload = json.dumps(self.entries, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
+        return hashlib.sha256(payload.encode("utf-8")).hexdigest()
+
+
+@lru_cache(maxsize=8)
+def _load(base: str, override: str, base_time: int, user_time: int) -> MappingSnapshot:
+    available={library:icon_files(library) for library in LIBRARIES}
+    entries = _read(Path(base),available)
+    if user_time:
+        custom = _read(Path(override),available,entries)
+        entries.update(custom)
+    return MappingSnapshot(entries)
+
+def load_mapping_snapshot(path: str|Path|None=None, *, defaults: bool=False) -> MappingSnapshot:
+    base = bundled_path()
+    base_time = base.stat().st_mtime_ns
+    if not defaults:
+        custom = Path(path) if path is not None else user_path()
+        # 不读取旧版 YAML，即使旧主题仍保存着旧路径。
+        if custom.suffix.lower() != '.json':
+            custom = custom.with_name('poi_direct_mapping.json')
+        if custom != base and custom.is_file():
+            return _load(str(base), str(custom), base_time, custom.stat().st_mtime_ns)
+    return _load(str(base), '', base_time, 0)
+
 def load_mapping(path: str|Path|None=None, *, defaults: bool=False) -> dict:
-    base=bundled_path();custom=Path(path) if path is not None else user_path()
-    # 不读取旧版 YAML，即使旧主题仍保存着旧路径。
-    if custom.suffix.lower()!='.json':custom=custom.with_name('poi_direct_mapping.json')
-    mtime=custom.stat().st_mtime_ns if not defaults and custom.is_file() else 0
-    return _load(str(base),str(custom),base.stat().st_mtime_ns,mtime)
+    return load_mapping_snapshot(path, defaults=defaults).entries
 
 def clear_cache() -> None:
     _load.cache_clear()

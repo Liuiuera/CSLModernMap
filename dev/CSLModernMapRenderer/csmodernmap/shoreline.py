@@ -53,12 +53,13 @@ def prepare_shoreline(points, epsilon, unit, bounds=None):
     if bounds is not None:
         for axis, value in ((0, bounds[0]), (1, bounds[1]), (0, bounds[2]), (1, bounds[3])):
             boundary |= (abs(coarse[:, axis]-value) < 1e-8) & (abs(following[:, axis]-value) < 1e-8)
-    fixed = straight | np.roll(straight, 1) | boundary | np.roll(boundary, 1)
+    edges = straight | boundary
+    fixed = edges | np.roll(edges, 1)
     if not np.any(fixed):
         return fine[:, :2], np.zeros(len(fine), dtype=bool)
     indices = fine[:, 2].astype(np.intp)
     interval = np.searchsorted(starts, indices, side='right')-1
-    indices = indices[~(straight | boundary)[interval]]
+    indices = indices[~edges[interval]]
     # epsilon 可以大于 unit；固定点不一定在细简化结果中，必须显式合并。
     indices = np.union1d(indices, starts[fixed])
     if len(indices) < 3:

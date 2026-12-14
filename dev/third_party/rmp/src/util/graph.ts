@@ -1,6 +1,5 @@
 import { MultiDirectedGraph } from 'graphology';
 import { EdgeAttributes, GraphAttributes, LineId, NodeAttributes, NodeId, NodeType } from '../constants/constants';
-import { MasterParam } from '../constants/master';
 import { MiscNodeType } from '../constants/nodes';
 import { StationType } from '../constants/stations';
 
@@ -48,19 +47,4 @@ export const findNodesInRectangle = (
     const eX = x1 <= x2 ? x2 : x1;
     const eY = y1 <= y2 ? y2 : y1;
     return graph.filterNodes((_, attr) => inRange(sX, sY, eX, eY, attr.x, attr.y)) as NodeId[];
-};
-
-export const getMasterNodeTypes = (graph: MultiDirectedGraph<NodeAttributes, EdgeAttributes, GraphAttributes>) => {
-    const newList: MasterParam[] = [];
-    const nodeSet = new Set<string | undefined>();
-    graph
-        .filterNodes(node => graph.getNodeAttribute(node, 'type') === MiscNodeType.Master)
-        .forEach(node => {
-            const attrs = graph.getNodeAttributes(node)[MiscNodeType.Master]!;
-            if (!nodeSet.has(attrs.randomId)) {
-                nodeSet.add(attrs.randomId);
-                newList.push(attrs);
-            }
-        });
-    return newList;
 };

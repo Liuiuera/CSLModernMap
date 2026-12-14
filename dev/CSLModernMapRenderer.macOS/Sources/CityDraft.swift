@@ -236,11 +236,11 @@ import AppKit
         editor.rebuild()
     }
 
-    func updateTheme() async throws {
+    func updateTheme(debounce: Bool = true) async throws {
         let encoded = try jsonString(editor.data)
         guard encoded != displayedTheme else { return }
         displayedTheme = encoded
-        do { try await request("previewCityArtworkTheme", ["data": editor.data, "theme": editor.draft["theme"] ?? "", "debounce": true]) }
+        do { try await request("previewCityArtworkTheme", ["data": editor.data, "theme": editor.draft["theme"] ?? "", "debounce": debounce]) }
         catch { if displayedTheme == encoded { displayedTheme = "" }; throw error }
     }
 
@@ -372,9 +372,9 @@ import AppKit
                 if case .loading = owner.mapPlaceholder.state { owner.showMapState(.ready) }
                 starting = false; owner.updateCommands()
                 presentCloseup()
-                owner.showStatus(localized(wasCreating ? "草稿已创建" : "草稿已更新"), kind: .ready)
                 let notices = draftWarnings.filter { shownWarnings.insert($0).inserted }
-                if !notices.isEmpty { owner.showStatus(notices.joined(separator: "\n")) }
+                owner.showStatus(localized(wasCreating ? "草稿已创建" : "草稿已更新"), kind: .ready,
+                                 notice: notices.isEmpty ? nil : notices.joined(separator: "\n"))
             }
         }
     }
@@ -441,7 +441,7 @@ import AppKit
                     guard let name = editor.promptThemeName(initial) else { return false }
                     editor.change("name", name)
                 }
-                guard let commit = editor.commit(save: true, refreshArtwork: !leaving), await commit.value else { return false }
+                guard let commit = editor.commitArtworkTheme(refreshArtwork: !leaving), await commit.value else { return false }
             } else {
                 _ = try await owner.engine.request("commitCityArtwork", ["documentEpoch": epoch])
                 try await owner.refreshSnapshot()
@@ -499,22 +499,32 @@ import AppKit
     }
 }
 
+enum MapWorkflow: String, CaseIterable {
+    case export, theme
+
+    static let preferenceKey = "mapWorkflowChoices"
+
+    func savedChoice(canUseDraft: Bool) -> Bool? {
+        guard let saved = UserDefaults.standard.dictionary(forKey: Self.preferenceKey)?[rawValue] as? Bool,
+              !saved || canUseDraft else { return nil }
+        return saved
+    }
+}
+
 extension InterfaceController {
-    func chooseDraftWorkflow(_ workflow: String, direct: @escaping @MainActor () -> Void) {
+    func chooseDraftWorkflow(_ workflow: MapWorkflow, direct: @escaping @MainActor () -> Void) {
         guard !draftSettingsOpen, !draftWorkflowOpen, window.attachedSheet == nil else { return }
         let generation = epoch, mode = context
-        let canUseDraft = commandEnabled("创建地图草稿")
         draftWorkflowOpen = true
         run { [self] in
             defer { draftWorkflowOpen = false; updateCommands() }
-            let request: JSON = ["documentEpoch": generation, "workflow": workflow, "canUseDraft": canUseDraft]
-            let preference = try await engine.request("getMapWorkflowChoice", request)
             guard epoch == generation, context == mode, cityDraft == nil else { return }
+            let canUseDraft = commandEnabled("创建地图草稿")
             let useDraft: Bool
-            if let saved = preference["useDraft"] as? Bool {
+            if let saved = workflow.savedChoice(canUseDraft: canUseDraft) {
                 useDraft = saved
             } else {
-                let exporting = workflow == "export"
+                let exporting = workflow == .export
                 let alert = NSAlert()
                 alert.messageText = localized(exporting ? "选择导出方式" : "选择主题编辑器")
                 alert.addButton(withTitle: localized(exporting ? "直接导出" : "交互式主题编辑器"))
@@ -531,8 +541,9 @@ extension InterfaceController {
                 useDraft = exporting ? choice == .alertSecondButtonReturn : choice == .alertFirstButtonReturn
                 guard !useDraft || commandEnabled("创建地图草稿") else { return }
                 if remember.state == .on {
-                    var values = request; values["useDraft"] = useDraft
-                    _ = try await engine.request("rememberMapWorkflowChoice", values)
+                    var choices = UserDefaults.standard.dictionary(forKey: MapWorkflow.preferenceKey) ?? [:]
+                    choices[workflow.rawValue] = useDraft
+                    UserDefaults.standard.set(choices, forKey: MapWorkflow.preferenceKey)
                 }
             }
             guard epoch == generation, context == mode else { return }
@@ -541,11 +552,12 @@ extension InterfaceController {
     }
 
     func beginDraft() {
-        guard commandEnabled("创建地图草稿"), closeEditors() else { return }
+        guard commandEnabled("创建地图草稿") else { return }
         let generation = epoch, mode = context
         draftSettingsOpen = true; updateCommands()
         run { [self] in
             defer { draftSettingsOpen = false; updateCommands() }
+            guard await closeEditors(), epoch == generation, context == mode else { return }
             try await flushFieldWrites()
             let theme = try await engine.request("getThemeDraft")
             let profile = try await engine.request("getExportProfile", ["context":mode == "transit" ? "transit":"normal"])

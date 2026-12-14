@@ -4,8 +4,8 @@ from copy import deepcopy
 
 import pytest
 
-from csmodernmap.gui_render_worker import run_render_task
 from csmodernmap.preview_scene import PreviewSceneCompiler, preview_source_signatures
+from csmodernmap.gui_render_worker import run_render_task
 from csmodernmap.services.poi import POIJobParams
 from csmodernmap.ui_contracts import ContextMode
 from test_city_artwork import city_job
@@ -85,13 +85,16 @@ def test_png_quick_png_and_html_choose_their_own_frozen_view(city_job, context):
     png = patch(engine, "png", view, density_tier="dense")
     for fmt, quick, expected in (("PNG", True, png), ("PNG", False, png), ("HTML", False, preview)):
         job, _, _ = engine._capture_output_snapshot(ContextMode(context), fmt, {"quickPng": quick})
-        assert job["poi_profile"] == expected
-        assert job["ui"]["poi_profile"]["view"] == view
         if fmt == "HTML":
+            assert job["preview_profiles"][view] == expected
+            assert job["view"]["mode"] == ("transit" if view == "transit" else "map")
             patch(engine, "preview", view, density_enabled=False)
             style = engine.backend._preview_style(profiles=job["preview_profiles"])
             cfg = style["poi_icons"]["transit_profile" if view == "transit" else "active_profile"]
             assert cfg["density_enabled"] and cfg["density_tier"] == "sparse"
+        else:
+            assert job["poi_profile"] == expected
+            assert job["ui"]["poi_profile"]["view"] == view
 
 
 def test_png_distance_filter_runs_before_independent_pixel_density(city_job):
@@ -116,14 +119,69 @@ def test_png_distance_filter_runs_before_independent_pixel_density(city_job):
     assert selected() == ["hospital-a"]
 
 
-def test_legacy_macos_text_editor_writes_preview_policy(city_job):
+@pytest.mark.parametrize("split", [False, True])
+def test_text_icon_edits_are_scoped_to_view_and_host(city_job, split):
+    engine = city_job[0]
+    engine.backend.split_map_symbols = split
+
+    def read(target):
+        return engine.dispatch("getTextIconSettings", {"target": target})
+
+    normal = read("normal")
+    transit = read("transit")
+    metro = engine.dispatch("getSnapshot", {})["metroOptions"]
+
+    def save(target, **changes):
+        engine.dispatch("setTextIconSettings", {"target": target, "documentEpoch": 0,
+            "theme": normal["theme"], "visibility": normal["visibility"], "fields": {}, **changes})
+
+    for target in ("metro", "preview", "normal_png", "transit_png", "random_spot"):
+        with pytest.raises(ValueError):
+            read(target)
+        with pytest.raises(ValueError):
+            save(target)
+    road = not normal["fields"]["label.roads"]
+    stations = not transit["options"]["stations"]
+    with pytest.raises(ValueError):
+        save("transit", fields={"label.roads": road}, options={"stations": stations})
+    with pytest.raises(ValueError):
+        save("normal", fields={"label.roads": road}, options={"stations": stations})
+    with pytest.raises(ValueError):
+        save("transit", options={"merge_enabled": True})
+    with pytest.raises(ValueError):
+        save("transit", enabled=False)
+    with pytest.raises(ValueError):
+        save("transit", mapSymbolVisibility={"poi": False})
+    with pytest.raises(ValueError):
+        if split:
+            save("normal", enabled=False)
+        else:
+            save("normal", profile=engine.backend.get_poi_profile("preview"))
+    assert read("normal") == normal and read("transit") == transit
+
+    switch = {"mapSymbolVisibility": {"poi": False}} if split else {"enabled": False}
+    save("normal", fields={"label.roads": road}, **switch)
+    options = {"stations": stations, "facilities_enabled": False,
+               "station_name_placement": "hidden", "station_name_size": 14}
+    save("transit", options=options)
+    updated = read("normal")
+    assert updated["fields"]["label.roads"] is road
+    assert (updated["mapSymbolVisibility"]["poi"] if split else updated["enabled"]) is False
+    assert read("transit")["options"] == options
+    assert engine.dispatch("getSnapshot", {})["metroOptions"] == metro
+    engine.dispatch("setTransitOption", {"documentEpoch": 0, "metro": True,
+                    "key": "merge_enabled", "value": not metro["merge_enabled"]})
+    assert engine.dispatch("getSnapshot", {})["metroOptions"]["merge_enabled"] != metro["merge_enabled"]
+
+
+def test_macos_text_editor_writes_preview_policy(city_job):
     engine = city_job[0]
     engine.backend.split_map_symbols = True
     png = patch(engine, "png", "normal", density_tier="dense")
     response = engine.dispatch("getTextIconSettings", {"target": "normal"})
     response["profile"]["density_tier"] = "sparse"
-    engine.dispatch("setTextIconSettings", {**response, "target": "normal",
-        "documentEpoch": 0, "fields": {}, "options": {}, "mapSymbolVisibility": {}})
+    engine.dispatch("setTextIconSettings", {"theme": response["theme"], "target": "normal",
+        "documentEpoch": 0, "fields": {}, "visibility": response["visibility"], "profile": response["profile"]})
     assert engine.backend.get_poi_profile("preview")["density_tier"] == "sparse"
     assert engine.backend.get_poi_profile("normal_png") == png
 
@@ -133,9 +191,9 @@ def test_macos_draft_density_updates_only_the_draft(city_job):
     engine.backend.split_map_symbols = True
     png = patch(engine, "png", "normal", density_tier="dense")
     density = {"density_enabled": False, "density_tier": "sparse"}
-    config, rotation, job, canvas = engine._city_draft_job({"longEdge": 512, "poiDensity": density})
+    config, rotation, job, layout = engine._city_draft_job({"longEdge": 512, "poiDensity": density})
     engine._city_draft = {"params": config, "rotation": rotation, "job": job,
-                          "canvas": canvas, "waiting": True, "revision": 1}
+                          "layout": layout, "waiting": True, "revision": 1}
     assert job["poi_profile"] == {**png, **density}
     assert engine._city_draft_state()["config"]["poiDensity"] == density
     assert engine.backend.get_poi_profile("normal_png") == png
@@ -146,6 +204,7 @@ def test_broken_transit_png_policy_does_not_block_preview_or_raster(city_job, br
     engine, _, _, session = city_job
     backend = engine.backend
     backend._settings["values"]["poi_profiles"]["png"]["transit"] = broken
+    backend._load_poi_settings()
     bundle = PreviewSceneCompiler.compile_full(session, backend._preview_style(), 1,
         options=backend._preview_source_options())
     try:
@@ -168,6 +227,7 @@ def test_future_policy_uses_session_defaults_without_overwriting_newer_settings(
     backend = engine.backend
     future = {"schema_version": PROFILE_SCHEMA_VERSION + 1, "futureData": {"preserve": [1, 2]}}
     backend._settings["values"]["poi_profiles"] = deepcopy(future)
+    backend._load_poi_settings()
 
     assert backend.get_poi_profile("preview") == default_poi_profile("preview")
     assert backend._preview_style()
@@ -179,3 +239,32 @@ def test_future_policy_uses_session_defaults_without_overwriting_newer_settings(
     assert backend._settings["values"]["poi_profiles"] == future
     assert backend._collect_settings_values()["poi_profiles"] == future
     assert len(backend.poi_profile_warnings()) == 1
+
+
+def test_restoring_published_poi_mapping_retires_pending_preview(city_job, tmp_path):
+    from types import SimpleNamespace
+    from unittest.mock import Mock
+    from csmodernmap.engine import preview_inputs
+    from csmodernmap.services.poi.direct_mapping import save_mapping
+
+    backend = city_job[0].backend
+    backend.preview_enabled = True
+    backend.poi_mapping_override = path = tmp_path / "map.json"
+    backend._callbacks = {}
+    published = preview_inputs.prepare(backend)[1]["sourceSignatures"]
+    backend._preview_bundle = SimpleNamespace(manifest={"sources": {}, "sourceSignatures": published})
+    backend._preview_bundle_session = backend.session
+    save_mapping({"cs1::test": {"game": "cs1", "id": "test", "display": True,
+                                "icons": {"cn_icons": ""}}}, path)
+    pending = preview_inputs.prepare(backend)[1]["sourceSignatures"]
+    assert pending["pois"] != published["pois"]
+    backend._preview_compile_signatures = pending
+    backend._preview_build = task = Mock()
+    revision = backend._preview_revision
+
+    path.unlink()
+    backend.poi_mapping_saved()
+
+    task.retire.assert_called_once()
+    assert backend._preview_revision > revision
+    assert backend._preview_build is backend._preview_compile_signatures is None

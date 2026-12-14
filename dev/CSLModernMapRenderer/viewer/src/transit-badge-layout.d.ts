@@ -9,7 +9,7 @@ export function group_candidates<T>(candidates: Candidate<T>[], distance: number
   [number, number, string[], T[]][];
 export function obstacle_score(box: Box, obstacles: Point[], canvas: Point, padding: number):
   [number, number, number];
-export function placement_reason(x: number, y: number, box: Box, keys: string[], minGap: number,
+export function try_place(x: number, y: number, box: Box, keys: string[], minGap: number,
   repeatInterval: number, maximum: number, placed: Placed[], counts: Record<string, number>,
-  blocked: (box: Box) => boolean): string;
+  blocked: (box: Box) => boolean): boolean;
 export function rank_candidates<T>(items: [number, number, number, number, T][]): void;

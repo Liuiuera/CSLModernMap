@@ -23,7 +23,7 @@ export class GrowthTrack {
       if (!geometry) return;
       const id = `growth-${first}-${end}`;
       this.groups.set(id, [first, end]);
-      this.geometry.push({...feature, properties: {...feature.properties,
+      this.geometry.push({type: 'Feature', geometry: feature.geometry, properties: {...feature.properties,
         featureId: id, growthId: feature.properties.featureId, growthFirst: first, growthEnd: end}});
     };
     // Ordinary surfaces live through the present. Only merged lines need a historical alternative.
@@ -66,7 +66,12 @@ export class GrowthTrack {
       .map(i => this.intervals[i][2]);
   }
 
-  at(stage: number): GrowthFeature[] {
-    return this.intervals.filter(([first, end]) => first <= stage && stage < end).map(row => row[2]);
+  collectionAt(stage: number): GeoJSON.FeatureCollection {
+    // Replay draws from feature state and the symbol index. Only inspection and search need a full list.
+    const {intervals} = this;
+    let features: GrowthFeature[] | undefined;
+    return {type: 'FeatureCollection', get features() {
+      return features ??= intervals.filter(([first, end]) => first <= stage && stage < end).map(row => row[2]);
+    }};
   }
 }

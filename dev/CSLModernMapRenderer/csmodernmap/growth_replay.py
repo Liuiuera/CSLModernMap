@@ -4,7 +4,7 @@ import secrets
 import threading
 
 from .city_growth import GROWTH_LAYERS, GrowthIndex
-from .preview_scene import _growth_street_features, _rail_features, _json_bytes
+from .preview_geojson import _growth_street_features, _rail_features, _json_bytes
 
 
 def compile_replay(session, progress, check):

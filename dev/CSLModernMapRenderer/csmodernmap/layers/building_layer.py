@@ -95,17 +95,21 @@ class BuildingLayer(Layer):
         self.transit_colored = transit_colored
         self.fill_only = fill_only
 
+    def prepare(self, session, job) -> None:
+        if session._prepare_detail_policy.building_min_area is not None:
+            self._container_ids = session.service_cache.get_or_compute(
+                "facility_container_ids", {}, lambda: facility_container_building_ids(session.document))
+
     def render(self, ctx: RenderContext, document) -> None:
         """按样式和 POI 语义绘制建筑占地。"""
-        if not document.buildings:
+        min_area = ctx.detail_policy.building_min_area
+        if min_area is None or not document.buildings:
             return
         # 瓦片裁剪：只保留与当前渲染区域（含外扩）相交的建筑。
-        # 建筑数量（10 万+）是超大存档最大数据源，且 _group_buildings
-        # 分组为 O(N²)，不裁剪时每瓦片重复全量分组 → 建筑层是最大卡点。
         wx0, wz0, wx1, wz1 = (ctx.world_x0, ctx.world_z0,
                               ctx.world_x1, ctx.world_z1)
         buildings = [b for b in document.buildings
-                     if intersects(building_bbox(b), wx0, wz0, wx1, wz1)]
+                     if b.id not in self._container_ids and intersects(building_bbox(b), wx0, wz0, wx1, wz1)]
         if growth := ctx.shared.get("city_growth"):
             index, stage = growth
             buildings = [b for b in buildings if index.buildings.get(b.id, 100) <= stage]
@@ -116,9 +120,6 @@ class BuildingLayer(Layer):
         self.render_scale = ctx.zoom
         # 抽象分级按最终输出尺寸（抗锯齿下采样后）
         self._lvl = ctx.detail_policy.abstract_level
-        # 强抽象（如 512 全图）：建筑退化为噪声，直接跳过
-        if ctx.detail_policy.building_min_area is None:
-            return
         cfg = ctx.style.get("buildings", {})
         self.border_px = float(cfg['border_width']) * ctx.zoom / ctx.final_zoom
         self.border_color = hex_to_rgb(cfg.get("border", "#D7DAE1"))
@@ -141,16 +142,11 @@ class BuildingLayer(Layer):
         self._poi_building_colors = {}
         if self._poi_tint_enabled:
             resolver = get_poi_color_resolver(ctx)
-            shared_colors = ctx.shared.setdefault("poi_building_colors", {})
+            game = document.metadata.origin.game.lower()
             for building in buildings:
-                building_id = int(building.id)
-                resolved = resolver.building_color(building, document.metadata.origin.game.lower())
-                if resolved is None:
-                    shared_colors.pop(building_id, None)
-                    continue
-                rgb = tuple(resolved[1])
-                shared_colors[building_id] = rgb
-                self._poi_building_colors[building_id] = rgb
+                resolved = resolver.building_color(building, game)
+                if resolved is not None:
+                    self._poi_building_colors[building.id] = resolved[1]
         # 公共交通图：公共交通建筑 → 线路色映射（按渲染上下文缓存）。
         # 线路色推导经 MapDocumentView 从 CMM 惰性取数。
         self.line_colors = {}
@@ -171,21 +167,20 @@ class BuildingLayer(Layer):
         if facility_catalog is None:
             facility_catalog = build_facility_groups(document)
             ctx.shared["facility_group_catalog"] = facility_catalog
-        container_ids = facility_container_building_ids(document)
-        buildings = [item for item in buildings if int(item.id) not in container_ids]
         groups = self._group_buildings(buildings, facility_catalog)
 
         # 2. 普通建筑按类别收集，子建筑组立即绘制
         normals = {cat: [] for cat in CATEGORIES}
+        priority_floor = ctx.detail_policy.important_building_priority
         for group in groups:
             main = group[0]
-            min_area = float(ctx.detail_policy.building_min_area or 0.0)
-            priority_floor = ctx.detail_policy.important_building_priority
-            priority, _category = classify_building_poi(
-                _resolved_icls(main), _resolved_service(main), main.sub_service)
-            if (self._footprint_area(main) < min_area and
-                    (priority_floor is None or priority < priority_floor)):
-                continue
+            if min_area > 0 and self._footprint_area(main) < min_area:
+                if priority_floor is None:
+                    continue
+                priority, _ = classify_building_poi(
+                    _resolved_icls(main), _resolved_service(main), main.sub_service)
+                if priority < priority_floor:
+                    continue
             if len(group) > 1:
                 self._draw_group(group)
             else:
@@ -209,16 +204,11 @@ class BuildingLayer(Layer):
 
     def _poi_fill(self, b):
         """优先返回指定类别色，否则返回 POI 图标的柔和化颜色。"""
-        override = getattr(self, '_category_colors', {}).get(b.id)
+        override = self._category_colors.get(b.id)
         if override is not None:
             return override
-        if not getattr(self, "_poi_tint_enabled", False):
-            return None
-        resolved = getattr(self, "_poi_building_colors", {}).get(int(b.id))
-        if resolved is not None:
-            rgb = resolved[1] if isinstance(resolved, (tuple, list)) and len(resolved) == 2 else resolved
-            return mix_white(rgb, getattr(self, "_poi_mix_white", 0.70))
-        return None
+        rgb = self._poi_building_colors.get(b.id)
+        return mix_white(rgb, self._poi_mix_white) if rgb is not None else None
 
     # ---- 分组 ----
 

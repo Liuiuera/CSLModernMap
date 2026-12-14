@@ -2,9 +2,10 @@
 from __future__ import annotations
 
 from collections import deque
+from collections.abc import Iterator
 from dataclasses import dataclass
 
-from ...cmm import GeomKind, TransitKind, normalize_transit_kind
+from ...cmm import GeomKind, Route, TransitKind, normalize_transit_kind
 from ...data import MapData, Point, Segment, Transport
 
 
@@ -275,6 +276,15 @@ def _direct_points(mapdata: MapData, transport: Transport) -> tuple[WorldPoint, 
     return tuple(result)
 
 
+def _native_segment_ids(route: Route) -> Iterator[int | None]:
+    """旧文件只有整条路径。区间中的空路径表示断点，不能跨过去连线。"""
+    if not route.legs:
+        yield from route.path_segment_ids
+        return
+    for leg in route.legs:
+        yield from leg.path_segment_ids or (None,)
+
+
 def resolve_route_geometry(mapdata: MapData, transport: Transport,
                            kind: TransitKind | str | None = None,
                            *, cache=None) -> GeometryResult:
@@ -284,8 +294,8 @@ def resolve_route_geometry(mapdata: MapData, transport: Transport,
         parts, ids = [], []
         for route in sorted(document.routes_of_line(transport.id), key=lambda item: item.id):
             part = []
-            for ident in route.path_segment_ids:
-                leaf = document.network(ident)
+            for ident in _native_segment_ids(route):
+                leaf = document.network(ident) if ident is not None else None
                 if leaf is None or not leaf.geometry.points:
                     if part:
                         parts.append(tuple(part))
@@ -328,11 +338,6 @@ def resolve_route_geometry(mapdata: MapData, transport: Transport,
                         segments.extend(path[1])
             return GeometryResult(GeomKind.TRACK_BFS, tuple(segments), points)
     return GeometryResult(GeomKind.STOP_DIRECT, points=_direct_points(mapdata, transport))
-
-
-def line_geometry_world(mapdata: MapData, transport: Transport,
-                        kind: TransitKind | str | None = None) -> tuple[WorldPoint, ...]:
-    return resolve_route_geometry(mapdata, transport, kind).points
 
 
 class RouteGeometryService:

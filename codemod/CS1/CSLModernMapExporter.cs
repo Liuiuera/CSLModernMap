@@ -11,8 +11,6 @@ using ColossalFramework.Math;
 using CSLModernMap.Export;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
-using ProceduralObjects;
-using ProceduralObjects.Classes;
 using UnityEngine;
 using Debug = UnityEngine.Debug;
 using TrafficNs = global::CSLModernMap.Traffic;
@@ -62,7 +60,6 @@ namespace CSLModernMap.Exporter
         private const int FLAG_UNDERGROUND = 524288;      // NetNode.Underground
         private const int FLAG_SEGMENT_CUSTOM_NAME = 134217728; // NetSegment.CustomName
         private const int FLAG_BUILDING_CUSTOM_NAME = 8;  // Building.CustomName
-        private const int FLAG_LINE_ENABLED = 4;          // TransportLine.Enabled
 
         private readonly Dictionary<int, XMLNode> _nodeDict = new Dictionary<int, XMLNode>();
 
@@ -97,7 +94,7 @@ namespace CSLModernMap.Exporter
             string fileName = SanitizeFileName(snapshot.City);
             fileName += SharedTimestamp.Value.ToString("-yyyyMMdd-HHmmss", CultureInfo.InvariantCulture);
             string path = Path.Combine(TargetDirectory, fileName + ".cmm");
-            string result = CmmWriter.Write(document, path, true, progress, SatelliteLayers, SatelliteOutputSize);
+            string result = CmmWriter.Write(document, path, progress, SatelliteLayers, SatelliteOutputSize);
             Summary = ExportSummary.FromDocument(document, result, SharedTimestamp.Value);
             Debug.Log("[CSLModernMap] Native CMM exported: " + result);
             return result;
@@ -129,79 +126,49 @@ namespace CSLModernMap.Exporter
             IEnumerator nodes = ExportNodes(xml, netManager, progress);
             while (AdvanceLayer(xml, "Nodes", nodes)) yield return null;
             ExportStages.Report(progress, 6, "EXPORT_PROGRESS_NETWORKS"); yield return null;
-            IEnumerator segments = ExportSegments(xml, netManager, pathManager, progress);
+            bool tmpeEnabled = AlgernonCommons.AssemblyUtils.GetEnabledAssembly("TrafficManager") != null;
+            bool tmpeAvailable = tmpeEnabled && UI.ExportActions.SafeTmpeAvailable();
+            IEnumerator segments = ExportSegments(xml, netManager, pathManager, progress, tmpeEnabled);
             while (AdvanceLayer(xml, "Networks", segments)) yield return null;
             ExportStages.Report(progress, 17, "EXPORT_PROGRESS_CORNERS"); yield return null;
             CaptureLayer(xml, "Road surfaces", delegate { xml.Surfaces = RoadGeometry.CaptureSurfaces(xml, netManager); });
             ExportStages.Report(progress, 20, "EXPORT_PROGRESS_TERRAIN"); yield return null;
-            if (xml.MapTileGrid != null)
-                CaptureLayer(xml, "Terrain and water", delegate { ExportTerrain(xml, terrainManager); });
+            CaptureLayer(xml, "Terrain and water", delegate { ExportTerrain(xml, terrainManager); });
             ExportStages.Report(progress, 24, "EXPORT_PROGRESS_BUILDINGS"); yield return null;
             CaptureLayer(xml, "Buildings", delegate { ExportBuildings(xml, buildingManager); });
             ExportStages.Report(progress, 28, "EXPORT_PROGRESS_AREAS"); yield return null;
             CaptureLayer(xml, "Districts", delegate { ExportDistricts(xml, districtManager); });
-            if (xml.MapTileGrid != null)
-                CaptureLayer(xml, "District grid", delegate { ExportDistrictGrid(xml, districtManager); });
+            CaptureLayer(xml, "District grid", delegate { ExportDistrictGrid(xml, districtManager); });
             if (SteamHelper.IsDLCOwned((SteamHelper.DLC)715191))
             {
                 CaptureLayer(xml, "Parks", delegate { ExportParks(xml, districtManager); });
-                if (xml.MapTileGrid != null)
-                    CaptureLayer(xml, "Park grid", delegate { ExportParkGrid(xml, districtManager); });
+                CaptureLayer(xml, "Park grid", delegate { ExportParkGrid(xml, districtManager); });
             }
             ExportStages.Report(progress, 32, "EXPORT_PROGRESS_TRANSIT"); yield return null;
-            CaptureLayer(xml, "Transport lines", delegate { ExportTransports(xml, transportManager); });
-            ExportStages.Report(progress, 36, "EXPORT_PROGRESS_OBJECTS"); yield return null;
-            // Keep the optional PO assembly outside the distribution.
-            try
+            CaptureLayer(xml, "Transport lines", delegate { ExportTransports(xml, transportManager, netManager.m_nodes.m_buffer); });
+            if (tmpeAvailable)
             {
-                ExportProceduralObjects(xml);
-            }
-            catch (FileNotFoundException ex)
-            {
-                xml.Information.Add("Procedural objects unavailable: " + ex.Message);
-            }
-            catch (TypeLoadException ex)
-            {
-                xml.Information.Add("Procedural objects unavailable: " + ex.Message);
-            }
-            catch (Exception ex)
-            {
-                Warn(xml, "Procedural objects omitted", ex);
-            }
-
-            ExportStages.Report(progress, 38, "EXPORT_PROGRESS_TRAFFIC"); yield return null;
-            try
-            {
-                if (TrafficNs.TMPEBridge.IsAvailable)
+                ExportStages.Report(progress, 38, "EXPORT_PROGRESS_TRAFFIC");
+                yield return null;
+                try
                 {
-                    var tExp = new TrafficNs.TrafficSnapshotExporter();
-                    tExp.RoadGeometry = new Dictionary<int, List<XMLVector3>>();
-                    foreach (XMLSegment segment in xml.SegmentList) tExp.RoadGeometry.Add(segment.Id, segment.Points);
-                    tExp.SharedTimestamp = sharedTs;
-                    tExp.SimulationPausedOverride = simulationPaused;
-                    string err;
-                    bool paused;
-                    string json = tExp.ExportToJson(out err, out paused);
-                    if (!string.IsNullOrEmpty(json))
-                    {
-                        xml.TrafficSnapshotJson = json;
-                    }
-                    else if (!string.IsNullOrEmpty(err))
-                    {
-                        xml.Problems.Add("Traffic snapshot omitted: " + err.Split('\n')[0]);
-                        Debug.LogWarning(
-                            "[CSLModernMapExporter] TM:PE 可用但交通快照生成失败，仍仅导出地图： "
-                            + err.Split('\n')[0]);
-                    }
+                    var traffic = new TrafficNs.TrafficSnapshotExporter();
+                    traffic.RoadGeometry = new Dictionary<int, List<XMLVector3>>();
+                    foreach (XMLSegment segment in xml.SegmentList) traffic.RoadGeometry.Add(segment.Id, segment.Points);
+                    traffic.SharedTimestamp = sharedTs;
+                    traffic.SimulationPausedOverride = simulationPaused;
+                    xml.TrafficSnapshotJson = traffic.ExportToJson();
+                    if (xml.TrafficSnapshotJson == null)
+                        xml.TrafficWarning = AlgernonCommons.Translation.Translations.Translate("TRAFFIC_NO_SAMPLES");
+                }
+                catch (Exception ex)
+                {
+                    xml.TrafficWarning = "Traffic snapshot omitted: " + ex.Message;
                 }
             }
-            catch (Exception tex)
+            else if (tmpeEnabled)
             {
-                xml.Problems.Add("Traffic snapshot omitted: " + tex.Message);
-                // 交通失败不能影响地图主导出
-                Debug.LogError(
-                    "[CSLModernMapExporter] 内嵌交通快照异常（忽略，继续导出地图）： "
-                    + tex.GetType().Name + ": " + tex.Message);
+                xml.TrafficWarning = AlgernonCommons.Translation.Translations.Translate("TRAFFIC_NO_SAMPLES");
             }
 
             CapturedSnapshot = xml;
@@ -263,7 +230,7 @@ namespace CSLModernMap.Exporter
         }
 
 
-        private IEnumerator ExportSegments(MapSnapshot xml, NetManager netManager, PathManager pathManager, ExportProgress progress)
+        private IEnumerator ExportSegments(MapSnapshot xml, NetManager netManager, PathManager pathManager, ExportProgress progress, bool tmpeEnabled)
         {
             NetNode[] nodes = netManager.m_nodes.m_buffer;
             NetSegment[] buffer = netManager.m_segments.m_buffer;
@@ -317,23 +284,7 @@ namespace CSLModernMap.Exporter
                     xs.Width = info.m_halfWidth * 2f;
 
                     xs.Points = RoadGeometry.Centerline(seg, nodes);
-                    NetworkFacts facts = RoadGeometry.Facts(seg, startNode, endNode);
-                    if (facts.Kind == "ROAD")
-                    {
-                        try { RoadGeometry.CaptureCarSpeeds(seg, facts); }
-                        catch (Exception ex)
-                        {
-                            facts.CarSpeedReadFailed = true;
-                            Warn(xml, "Segment " + i + " car navigation omitted: speed limit read failed; road retained", ex);
-                        }
-                    }
-                    try { RoadGeometry.CaptureTracks((ushort)i, seg, netManager, facts); }
-                    catch (Exception ex)
-                    {
-                        facts.Tracks.Clear(); facts.TrackGeometry.Clear(); facts.TrackWidth.Clear();
-                        Warn(xml, "Segment " + i + " derived tracks omitted; road retained", ex);
-                    }
-
+                    NetworkFacts facts = RoadGeometry.Facts(seg, startNode, endNode, tmpeEnabled, netManager.m_lanes.m_buffer);
                     // The global pathfinder wait can block the main capture coroutine while the
                     // simulation thread is held. Read only the already assigned chain and fall
                     // back to STOP_DIRECT geometry when it is unavailable.
@@ -424,7 +375,8 @@ namespace CSLModernMap.Exporter
                     xb.Id = i;
                     xb.BuildIndex = building.m_buildIndex;
                     xb.GrowthInitial = (building.m_flags & Building.Flags.Original) != 0;
-                    xb.ParkId = GetBuildingArea((ushort)i, ref building, info.m_buildingAI);
+                    try { xb.ParkId = GetBuildingArea((ushort)i, ref building, info.m_buildingAI); }
+                    catch (Exception) { xb.ParkId = 0; }
                     xb.Name = info.name;
                     var generated = info.m_generatedInfo;
                     float height, elevation;
@@ -433,10 +385,6 @@ namespace CSLModernMap.Exporter
                     {
                         xb.HeightMeters = height;
                         xb.BaseElevationMeters = elevation;
-                    }
-                    else
-                    {
-                        xml.Information.Add("Building " + i + " height omitted: missing or invalid model bounds; building footprint retained.");
                     }
                     xb.Points.Add(ToXML(position - width / 2f * dir - length / 2f * normal));
                     xb.Points.Add(ToXML(position + width / 2f * dir - length / 2f * normal));
@@ -452,11 +400,12 @@ namespace CSLModernMap.Exporter
                     {
                         xb.DisplayName = renderedName;
                     }
-                    xb.Service = info.GetService().ToString();
+                    ItemClass.Service service = info.GetService();
+                    xb.Service = service.ToString();
                     xb.GrowthKind = info.m_buildingAI is PrivateBuildingAI ? "zoned" : "placed";
                     if (xb.GrowthKind == "zoned")
                     {
-                        switch (info.GetService())
+                        switch (service)
                         {
                             case ItemClass.Service.Residential: xb.GrowthUse = "residential"; break;
                             case ItemClass.Service.Commercial: xb.GrowthUse = "commercial"; break;
@@ -502,42 +451,6 @@ namespace CSLModernMap.Exporter
             if (cargoGate != null)
                 return cargoGate.GetArea(buildingId, ref building);
 
-            // 无公开查询接口的建筑复用游戏归属校验规则，不调用会更新状态的 Check 方法。
-            var manager = Singleton<DistrictManager>.instance;
-            byte areaId = manager.GetPark(building.m_position);
-            if (areaId == 0)
-                return 0;
-            var area = manager.m_parks.m_buffer[areaId];
-
-            if (ai is ParkBuildingAI || ai is ParkGateAI)
-                return area.IsPark ? areaId : (byte)0;
-
-            var mainCampus = ai as MainCampusBuildingAI;
-            if (mainCampus != null)
-                return area.IsCampus
-                    && mainCampus.m_campusType != DistrictPark.ParkType.GenericCampus
-                    && mainCampus.m_campusType == area.m_parkType ? areaId : (byte)0;
-
-            if (ai is VarsitySportsArenaAI)
-                return area.IsCampus && area.m_parkType != DistrictPark.ParkType.GenericCampus
-                    ? areaId : (byte)0;
-
-            var industry = ai as IndustryBuildingAI;
-            if (industry != null)
-                return area.IsIndustry
-                    && industry.m_industryType != DistrictPark.ParkType.Industry
-                    && industry.m_industryType == area.m_parkType ? areaId : (byte)0;
-
-            var mainIndustry = ai as MainIndustryBuildingAI;
-            if (mainIndustry != null)
-                return area.IsIndustry
-                    && mainIndustry.m_industryType != DistrictPark.ParkType.Industry
-                    && mainIndustry.m_industryType == area.m_parkType ? areaId : (byte)0;
-
-            if (ai is WarehouseAI)
-                return area.IsIndustry ? areaId : (byte)0;
-            if (ai is ServicePointAI)
-                return area.IsPedestrianZone ? areaId : (byte)0;
             return 0;
         }
 
@@ -590,20 +503,6 @@ namespace CSLModernMap.Exporter
             }
         }
 
-        /// <summary>
-        /// 区划网格导出：采样游戏区划归属网格，输出各区划的格点列表。
-        ///
-        /// 背景：CSLMapView 原版只导出区划名称定位点（m_nameLocation），
-        /// XML 中没有区划边界，Python 端无法绘制行政区划边界。
-        /// 本方法通过游戏官方 API DistrictManager.SampleDistrict 逐格采样
-        /// 世界坐标，输出 "cell=96;x,z,id;x,z,id;..." 文本，Python 端据此
-        /// 重建每个区划的边界多边形。
-        ///
-        /// 说明：网格分辨率取 m_districtGrid.Length 的开方（游戏内部区划
-        /// 网格边长），采样点为每格中心世界坐标；值为 0 的格子（无区划）
-        /// 跳过。单次导出约 n² 次采样调用，游戏暂停时执行，耗时可忽略。
-        /// </summary>
-
         // 注意：通用网格导出的回调**不能用 System.Func<,>/Action<>**——
         // 它们是 .NET 4.0 API（在 .NET 4 里位于 mscorlib 4.0.0.0），而 CS1 运行在
         // .NET 3.5（mscorlib 2.0.0.0，Func<>/Action<> 在 System.Core.dll）。
@@ -611,125 +510,76 @@ namespace CSLModernMap.Exporter
         // TypeLoadException: Could not load type 'System.Func`2' from 'mscorlib, Version=4.0.0.0'。
         // 一律改用自定义委托（.NET 3.5 完全支持 delegate）。
         private delegate byte ZoneSampler(Vector3 pos);
-        private delegate bool ZonePredicate(byte id);
-        private delegate void ZoneSetter(string value);
 
         private void ExportDistrictGrid(MapSnapshot xml, DistrictManager districtManager)
         {
-            ExportZoneGrid(
-                xml, "district",
-                districtManager.m_districtGrid,
-                pos => districtManager.SampleDistrict(pos),
-                id => IsCreatedDistrict(districtManager, id),
-                s => xml.DistrictGrid = s);
+            CaptureDistrictGrid(xml, districtManager.m_districtGrid, districtManager.SampleDistrict);
         }
 
-        /// <summary>
-        /// 功能区网格导出：采样游戏公园区/产业区归属网格（同 DistrictGrid 思路，
-        /// 用 DistrictManager.SamplePark），输出 <ParkGrid> 供 Python 端绘制功能区边界。
-        /// </summary>
-        private void ExportParkGrid(MapSnapshot xml, DistrictManager districtManager)
+        private void CaptureDistrictGrid(MapSnapshot xml, Array grid, ZoneSampler sample)
         {
-            ExportZoneGrid(
-                xml, "park",
-                xml.MapTileGrid != null && xml.MapTileGrid.IsHundredTiles ? districtManager.m_parkGrid : districtManager.m_districtGrid,
-                pos => districtManager.SamplePark(pos),
-                id => IsCreatedPark(districtManager, id),
-                s => xml.ParkGrid = s);
+            var points = new Dictionary<int, JArray>();
+            foreach (XMLDistrict district in xml.DistrictList)
+                if (district.Id != 0) points.Add(district.Id, new JArray());
+
+            xml.DistrictCell = SampleZonePoints(xml, "district", grid, sample, points);
+            xml.DistrictPoints = points;
         }
 
-        /// <summary>
-        /// 通用区划/功能区网格导出。
-        ///
-        /// grid：游戏的区划归属网格（m_districtGrid）。注：不同游戏版本元素
-        /// 类型不同（byte[] 或 DistrictManager.Cell[]），这里只取 Length 推断
-        /// 网格分辨率，格点归属一律用 sampler 回调（官方 API）采样，避免类型差异。
-        /// sampler：世界坐标 → 区划/公园 id。
-        /// isValid：id 是否为有效（已创建）实体。
-        /// setter：把生成的 "cell=..;x,z,id;..." 文本写入 XML 字段。
-        /// </summary>
-        private void ExportZoneGrid(MapSnapshot xml, string context, Array grid,
-            ZoneSampler sampler, ZonePredicate isValid,
-            ZoneSetter setter)
+        private void ExportParkGrid(MapSnapshot xml, DistrictManager manager)
         {
-            try
+            Array grid = xml.MapTileGrid.IsHundredTiles ? manager.m_parkGrid : manager.m_districtGrid;
+            CaptureParkGrid(xml, grid, manager.SamplePark);
+        }
+
+        private void CaptureParkGrid(MapSnapshot xml, Array grid, ZoneSampler sample)
+        {
+            var points = new Dictionary<int, JArray>();
+            foreach (XMLDistrictPark park in xml.ParkList)
+                if (park.Id != 0 && park.Type != "None") points.Add(park.Id, new JArray());
+
+            xml.ParkCell = SampleZonePoints(xml, "park", grid, sample, points);
+            xml.ParkPoints = points;
+        }
+
+        private static double SampleZonePoints(MapSnapshot xml, string context, Array grid,
+            ZoneSampler sample, Dictionary<int, JArray> points)
+        {
+            int side = ZoneGridSide(xml, context, grid);
+            float cell = xml.MapTileGrid.WorldSize / side;
+            bool hasPoints = false;
+            for (int row = 0; row < side; row++)
             {
-                if (xml.MapTileGrid == null)
-                    throw new InvalidDataException("Map tile layout is unavailable");
-                if (grid == null || grid.Length == 0)
+                float z = xml.MapTileGrid.OriginZ + (row + 0.5f) * cell;
+                for (int col = 0; col < side; col++)
                 {
-                    throw new InvalidOperationException("grid is empty");
-                }
-                int n = (int)Math.Round(Math.Sqrt(grid.Length));
-                if (n <= 1 || n * n != grid.Length)
-                {
-                    throw new InvalidOperationException("invalid grid length: " + grid.Length);
-                }
-                if (xml.MapTileGrid.IsHundredTiles && n != 1000)
-                    throw new InvalidDataException("HundredTiles expected a 1000x1000 " + context + " grid, got " + n + "x" + n);
-                float cell = xml.MapTileGrid.WorldSize / n;
-                StringBuilder sb = new StringBuilder();
-                sb.Append("cell=").Append(cell.ToString("F1", CultureInfo.InvariantCulture)).Append(';');
-                int count = 0;
-                for (int row = 0; row < n; row++)
-                {
-                    float z = xml.MapTileGrid.OriginZ + (row + 0.5f) * cell;
-                    for (int col = 0; col < n; col++)
+                    float x = xml.MapTileGrid.OriginX + (col + 0.5f) * cell;
+                    byte id = sample(new Vector3(x, 0f, z));
+                    JArray zonePoints;
+                    if (points.TryGetValue(id, out zonePoints))
                     {
-                        float x = xml.MapTileGrid.OriginX + (col + 0.5f) * cell;
-                        byte zoneId = sampler(new Vector3(x, 0f, z));
-                        if (!isValid(zoneId))
-                        {
-                            continue;
-                        }
-                        if (count > 0)
-                        {
-                            sb.Append(';');
-                        }
-                        // 坐标保留 1 位小数：F0 取整会把 19.2m 格线四舍五入成
-                        // 整数（19/20 交替），渲染端按 cell 除法栅格化时每 5 格
-                        // 出现像素重叠/空隙，掩膜碎成格点（"行政区图格点状"）。
-                        sb.Append(x.ToString("F1", CultureInfo.InvariantCulture)).Append(',')
-                          .Append(z.ToString("F1", CultureInfo.InvariantCulture)).Append(',')
-                          .Append(zoneId.ToString(CultureInfo.InvariantCulture));
-                        count++;
+                        zonePoints.Add(new JArray(Math.Round((double)x, 1), Math.Round((double)z, 1)));
+                        hasPoints = true;
                     }
                 }
-                setter(count > 0 ? sb.ToString() : null);
             }
-            catch (Exception error)
-            {
-                xml.Problems.Add(context + " grid omitted: " + error.GetType().Name + ": " + error.Message);
-                setter(null);
-            }
+            return hasPoints ? Math.Round((double)cell, 1) : 0;
         }
 
-        /// <summary>
-        /// 判断区划 id 是否为已创建的有效区划。
-        /// 默认区划 id 0 不参与制图，不导出其背景格点。
-        /// </summary>
-        private bool IsCreatedDistrict(DistrictManager districtManager, byte districtId)
+        private static int ZoneGridSide(MapSnapshot xml, string context, Array grid)
         {
-            District[] buffer = districtManager.m_districts.m_buffer;
-            if (districtId == 0 || districtId >= buffer.Length)
+            if (grid == null || grid.Length == 0)
             {
-                return false;
+                throw new InvalidOperationException("grid is empty");
             }
-            return HasFlag((int)buffer[districtId].m_flags, FLAG_CREATED);
-        }
-
-        /// <summary>
-        /// 判断公园区/产业区 id 是否为已创建的有效实体（同 IsCreatedDistrict）。
-        /// </summary>
-        private bool IsCreatedPark(DistrictManager districtManager, byte parkId)
-        {
-            DistrictPark[] buffer = districtManager.m_parks.m_buffer;
-            if (parkId == 0 || parkId >= buffer.Length)
+            int n = (int)Math.Round(Math.Sqrt(grid.Length));
+            if (n <= 1 || n * n != grid.Length)
             {
-                return false;
+                throw new InvalidOperationException("invalid grid length: " + grid.Length);
             }
-            return HasFlag((int)buffer[parkId].m_flags, FLAG_CREATED)
-                && buffer[parkId].m_parkType != DistrictPark.ParkType.None;
+            if (xml.MapTileGrid.IsHundredTiles && n != 1000)
+                throw new InvalidDataException("HundredTiles expected a 1000x1000 " + context + " grid, got " + n + "x" + n);
+            return n;
         }
 
         private void ExportParks(MapSnapshot xml, DistrictManager districtManager)
@@ -756,14 +606,14 @@ namespace CSLModernMap.Exporter
         }
 
 
-        private void ExportTransports(MapSnapshot xml, TransportManager transportManager)
+        private void ExportTransports(MapSnapshot xml, TransportManager transportManager, NetNode[] nodes)
         {
             TransportLine[] buffer = transportManager.m_lines.m_buffer;
             for (int i = 0; i < buffer.Length; i++)
             {
                 TransportLine line = buffer[i];
-                if (!HasFlag((int)line.m_flags, FLAG_CREATED) &&
-                    !HasFlag((int)line.m_flags, FLAG_LINE_ENABLED))
+                if ((line.m_flags & TransportLine.Flags.Created) == 0 ||
+                    (line.m_flags & TransportLine.Flags.Temporary) != 0)
                 {
                     continue;
                 }
@@ -776,12 +626,27 @@ namespace CSLModernMap.Exporter
                     Color32 color = (Color32)line.GetColor();
                     xt.UserColor = new XMLColor(color.a, color.r, color.g, color.b);
 
-                    int stopCount = line.CountStops(line.m_stops);
-                    for (int j = 0; j < stopCount; j++)
+                    ushort first = line.m_stops;
+                    ushort stop = first;
+                    var visited = new HashSet<ushort>();
+                    while (stop != 0)
                     {
-                        XMLStop stop = new XMLStop();
-                        stop.Node = line.GetStop(j);
-                        xt.Stops.Add(stop);
+                        if (!visited.Add(stop))
+                            throw new InvalidDataException("Stop chain repeats before returning to its first stop: " + stop);
+                        NetNode node = nodes[stop];
+                        if ((node.m_flags & NetNode.Flags.Created) == 0)
+                            throw new InvalidDataException("Stop chain refers to an unused node: " + stop);
+                        xt.Stops.Add(new XMLNode {
+                            Id = stop, Position = ToXML(node.m_position),
+                            OnGround = HasFlag((int)node.m_flags, FLAG_ON_GROUND),
+                            UnderGround = HasFlag((int)node.m_flags, FLAG_UNDERGROUND)
+                        });
+                        stop = TransportLine.GetNextStop(stop);
+                        if (stop == first)
+                        {
+                            xt.IsClosed = true;
+                            break;
+                        }
                     }
                     xml.TransportList.Add(xt);
                 }
@@ -789,38 +654,6 @@ namespace CSLModernMap.Exporter
             }
         }
 
-
-        private void ExportProceduralObjects(MapSnapshot snapshot)
-        {
-            ProceduralObjectsLogic logic = ProceduralObjectsLogic.instance;
-            if (logic == null || logic.proceduralObjects == null) return;
-            List<XMLProceduralObject> objects = new List<XMLProceduralObject>();
-            foreach (var po in logic.proceduralObjects)
-            {
-                if (po == null) continue;
-                try
-                {
-                    Mesh mesh = po.overlayRenderMesh;
-                    if (mesh == null) throw new InvalidDataException("Object mesh is missing");
-                    Bounds bounds = mesh.bounds;
-                    Vector3 position = po.m_position;
-                    Color color = po.m_color;
-                    float rotation = po.m_rotation.eulerAngles.y * Mathf.Deg2Rad;
-                    if (rotation > Mathf.PI) rotation -= 2f * Mathf.PI;
-                    objects.Add(new XMLProceduralObject {
-                        Id = po.id, X = position.x, Y = position.y, Z = position.z,
-                        RotationY = rotation, Scale = po.m_scale,
-                        PrefabName = po.basePrefabName ?? "", Source = po.baseInfoType ?? "",
-                        CenterX = position.x + bounds.center.x, CenterZ = position.z + bounds.center.z,
-                        ExtentX = bounds.extents.x, ExtentZ = bounds.extents.z,
-                        ColorR = (byte)Mathf.RoundToInt(Mathf.Clamp01(color.r) * 255f),
-                        ColorG = (byte)Mathf.RoundToInt(Mathf.Clamp01(color.g) * 255f),
-                        ColorB = (byte)Mathf.RoundToInt(Mathf.Clamp01(color.b) * 255f) });
-                }
-                catch (Exception ex) { snapshot.Problems.Add("PO " + po.id + " omitted: " + ex.Message); }
-            }
-            snapshot.ProceduralObjects = objects;
-        }
 
         private static string SanitizeFileName(string cityName)
         {

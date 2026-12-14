@@ -12,6 +12,7 @@ from PIL import Image
 from csmodernmap.cmm.model import MapDocument, dump_json
 from csmodernmap.cmm.loader import load_document
 from csmodernmap.cmm.archive import read_archive
+from csmodernmap.cmm.file_format import MapFileError, read_information
 from csmodernmap.preview_terrain import PreviewTerrainCompiler
 from csmodernmap.satellite_image import render_satellite, compile_satellite
 
@@ -56,6 +57,7 @@ def test_archive_roundtrip_preserves_image_coordinates_and_edits(tmp_path, versi
     assert doc.schema_version == version
     assert doc._satellite_png == entries['satellite.png']
     assert not any(i.code == 'SCHEMA_VERSION' for i in doc.validate())
+    doc.metadata.origin.game = 'cs1'
     saved = tmp_path/'saved.cmm'
     dump_json(doc, saved)
     reread = load_document(saved)
@@ -89,10 +91,10 @@ def test_archive_integrity_and_optional_image_recovery(tmp_path, case):
     with pytest.raises((ValueError, OSError)):
         read_archive(path)
     if case in {'missing_city', 'bad_version'}:
-        with pytest.raises(ValueError):
+        with pytest.raises(MapFileError) as caught:
             load_document(path)
+        assert caught.value.code == ('unsupported_version' if case == 'bad_version' else 'invalid_cmm')
     else:
-        from csmodernmap.cmm.file_format import read_information
         original = path.read_bytes()
         recovered = load_document(path)
         assert recovered._satellite_info is None and recovered._satellite_png is None
@@ -100,6 +102,32 @@ def test_archive_integrity_and_optional_image_recovery(tmp_path, case):
         notice, = read_information(recovered)
         assert notice and not notice.startswith("gui.")
         assert path.read_bytes() == original
+
+
+def test_bad_edits_keep_the_city_and_satellite(tmp_path):
+    entries = members()
+    entries["edits.json"] = "{"
+    path = package(tmp_path / "broken-edits.cmm", entries)
+    with pytest.raises(ValueError):
+        read_archive(path)
+    document = load_document(path)
+    assert document._archive_edits is None
+    assert document._satellite_png == entries["satellite.png"]
+    assert any(issue.code == "READ_EDITS_SKIPPED" for issue in document.issues)
+    assert len(read_information(document)) == 1
+
+
+def test_failed_save_keeps_existing_archive(tmp_path, monkeypatch):
+    from csmodernmap.cmm import archive
+
+    path = package(tmp_path / "city.cmm", members())
+    original = path.read_bytes()
+    document = load_document(path)
+    monkeypatch.setitem(archive._LIMITS, "city.json", 1)
+    with pytest.raises(ValueError, match="size limit"):
+        dump_json(document, path)
+    assert path.read_bytes() == original
+    assert not list(tmp_path.glob("*.tmp"))
 
 
 def test_image_crc_failure_keeps_city_and_edits(tmp_path):
@@ -136,18 +164,25 @@ def test_duplicate_and_crc_corruption_rejected(tmp_path):
         read_archive(path)
 
 
-@pytest.mark.parametrize('case', ['rectangular', 'oversize', 'target_mismatch'])
-def test_composite_dimensions_rejected(tmp_path, case):
+def test_composite_uses_its_own_dimensions_and_color_mode(tmp_path):
     entries = members()
-    if case == 'target_mismatch':
-        raw = json.loads(entries['city.json'])
-        raw['satellite']['output_size'] = 4096
-        entries['city.json'] = json.dumps(raw)
-    else:
-        stream = io.BytesIO()
-        with Image.new('RGB', (8, 4) if case == 'rectangular' else (8193, 1)) as image:
-            image.save(stream, format='PNG')
-        entries['satellite.png'] = stream.getvalue()
+    raw = json.loads(entries['city.json'])
+    raw['satellite']['output_size'] = 4096
+    entries['city.json'] = json.dumps(raw)
+    stream = io.BytesIO()
+    with Image.new('L', (8, 4)) as image:
+        image.save(stream, format='PNG')
+    entries['satellite.png'] = stream.getvalue()
+    document = load_document(package(tmp_path/'composite.cmm', entries))
+    assert document._satellite_png == stream.getvalue()
+
+
+def test_oversized_composite_rejected(tmp_path):
+    entries = members()
+    stream = io.BytesIO()
+    with Image.new('RGB', (8193, 1)) as image:
+        image.save(stream, format='PNG')
+    entries['satellite.png'] = stream.getvalue()
     with pytest.raises(ValueError):
         read_archive(package(tmp_path/'bad-composite.cmm', entries))
 
@@ -162,7 +197,8 @@ def test_raster_and_preview_orientation_agree(tmp_path):
     assert np.array_equal(np.array(canvas)[:,:,:3], expected)
     rotated = SimpleNamespace(image=Image.new('RGBA',(4,4)),transform=lambda x,z:(4-z,4-x))
     render_satellite(rotated,doc)
-    corners = compile_satellite(doc, tmp_path)
+    corners, size = compile_satellite(doc, tmp_path)
+    assert size == [4, 4]
     with Image.open(tmp_path/'satellite.png') as preview:
         assert np.array_equal(np.array(preview),np.rot90(expected))
         assert np.array_equal(np.array(rotated.image)[:,:,:3],np.array(preview))
@@ -170,20 +206,32 @@ def test_raster_and_preview_orientation_agree(tmp_path):
     assert corners == [world_to_geo(4,4),world_to_geo(4,0),world_to_geo(0,0),world_to_geo(0,4)]
 
 
-def test_native_cs1_archive_cross_language():
+@pytest.mark.parametrize(("fixture_var", "archive_version", "gzip_version"), [
+    ("CS1_CMM11_FIXTURE_DIR", "cmm1.1", "cmm-v1"),
+    ("CS1_CMM12_FIXTURE_DIR", "cmm1.2", "cmm1.2"),
+])
+def test_native_cs1_archive_cross_language(fixture_var, archive_version, gzip_version):
     import os
     from pathlib import Path
-    directory = os.environ.get("CS1_CMM11_FIXTURE_DIR")
+    directory = os.environ.get(fixture_var)
     if not directory:
-        pytest.skip('set CS1_CMM11_FIXTURE_DIR to the native CMM 1.1 example directory')
+        pytest.skip(f"set {fixture_var} to the native {archive_version} example directory")
     root = Path(directory)
-    sat=load_document(root/'native-satellite.cmm')
-    city=load_document(root/'native-city.cmm')
-    legacy=load_document(root/'legacy-city.cmm.gz')
-    assert sat.schema_version == city.schema_version == 'cmm1.1'
-    assert legacy.schema_version == 'cmm-v1'
-    assert sat.networks[0].to_dict() == legacy.networks[0].to_dict()
-    assert len(sat._satellite_png) > 0 and city._satellite_png is None
+    sat = load_document(root / 'native-pending-satellite.cmm')
+    city = load_document(root / 'native-city.cmm')
+    assert sat.schema_version == city.schema_version == archive_version
+    assert sat.networks[0].to_dict() == city.networks[0].to_dict()
+    if archive_version == "cmm1.1":
+        legacy = load_document(root / 'legacy-city.cmm.gz')
+        assert legacy.schema_version == gzip_version
+        assert legacy.networks[0].to_dict() == city.networks[0].to_dict()
+    assert sat._satellite_png is None and set(sat._satellite_layers) == {'land', 'water'}
+    for kind, png in sat._satellite_layers.items():
+        with Image.open(io.BytesIO(png)) as layer:
+            assert layer.size in ((4096, 4096), (8192, 8192))
+            assert layer.mode == ('RGB' if kind == 'land' else 'RGBA')
+            layer.verify()
+    assert city._satellite_info is None and not city._satellite_layers
 
 
 def test_full_preview_satellite_is_independent_and_disabled_by_default(tmp_path, modern_style):
@@ -262,6 +310,23 @@ def layered_members(size=4096, target=4096):
     return entries
 
 
+def test_small_layers_use_source_size_and_water_alpha(tmp_path):
+    from csmodernmap.satellite_image import ensure_satellite
+
+    entries = layered_members(size=16)
+    raw = json.loads(entries['city.json'])
+    del raw['satellite']['output_size']
+    entries['city.json'] = json.dumps(raw)
+    stream = io.BytesIO()
+    with Image.new('LA', (16, 16), (75, 255)) as water:
+        water.save(stream, format='PNG')
+    entries['satellite/water.png'] = stream.getvalue()
+    doc = load_document(package(tmp_path/'small.cmm', entries))
+    with Image.open(io.BytesIO(ensure_satellite(doc))) as image:
+        assert image.size == (16, 16)
+        assert image.getpixel((0, 0)) == (75, 75, 75)
+
+
 def test_layered_archive_composition_and_original_roundtrip(tmp_path):
     from csmodernmap.satellite_image import ensure_satellite
     entries = layered_members()
@@ -281,14 +346,14 @@ def test_layered_archive_composition_and_original_roundtrip(tmp_path):
 
 @pytest.mark.parametrize('case', ['missing', 'dimensions', 'water_mode', 'target', 'path'])
 def test_invalid_layered_archive(tmp_path, case):
-    entries = layered_members()
+    entries = layered_members(size=64, target=64)
     raw = json.loads(entries['city.json'])
     if case == 'missing': entries.pop('satellite/water.png')
-    elif case == 'target': raw['satellite']['output_size'] = 8192
+    elif case == 'target': raw['satellite']['output_size'] = 8193
     elif case == 'path': raw['satellite']['layers']['land'] = '../land.png'
     else:
         stream = io.BytesIO()
-        with Image.new('RGB' if case == 'water_mode' else 'RGBA', (4096, 4096) if case == 'water_mode' else (32,32)) as image:
+        with Image.new('RGB' if case == 'water_mode' else 'RGBA', (64, 64) if case == 'water_mode' else (32,32)) as image:
             image.save(stream, format='PNG')
         entries['satellite/water.png'] = stream.getvalue()
     entries['city.json'] = json.dumps(raw)
@@ -329,3 +394,73 @@ def test_gpu_limit_failure_preserves_layer_state(tmp_path):
     finally:
         backend.close()
         server._preview_files.cleanup()
+
+
+def test_archive_parses_city_once_and_saves_without_readback(tmp_path, monkeypatch):
+    from csmodernmap.cmm import archive
+
+    entries = members()
+    source = package(tmp_path / 'source.cmm', entries)
+    parse = json.loads
+    parsed = []
+
+    def record_parse(text, *args, **kwargs):
+        if text == entries['city.json']:
+            parsed.append(text)
+        return parse(text, *args, **kwargs)
+
+    monkeypatch.setattr(json, 'loads', record_parse)
+    doc = MapDocument.from_json(source)
+    assert parsed == [entries['city.json']]
+    monkeypatch.setattr(archive, 'read_archive', lambda *_: pytest.fail('readback during save'))
+    saved = tmp_path / 'saved.cmm'
+    dump_json(doc, saved)
+    with zipfile.ZipFile(saved) as result:
+        assert result.read('satellite.png') == entries['satellite.png']
+
+
+def test_document_reverse_indices_are_lazy_and_invalidated_together():
+    doc = MapDocument.from_dict({
+        'networks': [{'id': 4, 'start_id': 7, 'end_id': 8}],
+        'routes': [{'id': 12, 'line_id': 5, 'stop_ids': [2, 8]}],
+        'derived': {
+            'stations': [{'id': 's', 'member_stop_ids': [2]}],
+            'pois': [{'id': 'p', 'primary_ref': {'kind': 'building', 'id': 3}}],
+        },
+    })
+    index = doc.index
+    assert index.routes_of_line(5) == tuple(doc.routes)
+    reverse = {'_routes_by_stop', '_networks_by_node', '_stations_by_stop', '_pois_by_ref'}
+    assert reverse.isdisjoint(vars(index))
+    assert index.networks_of_node(7) == tuple(doc.networks)
+    assert index.routes_of_stop(8) == tuple(doc.routes)
+    assert index.station_of_stop(2) is doc.derived.stations[0]
+    assert index.pois_of_building(3) == tuple(doc.derived.pois)
+    index.rebuild(MapDocument.from_dict({}))
+    assert reverse.isdisjoint(vars(index))
+    assert index.networks_of_node(7) == index.routes_of_stop(8) == index.pois_of_building(3) == ()
+    assert index.station_of_stop(2) is None
+
+
+@pytest.mark.parametrize('bad', [[1], '123', [0, 1, float('inf')], {'x': 'NaN'}])
+def test_invalid_coordinates_skip_only_the_damaged_network(bad):
+    data = MapDocument.from_dict({}).to_dict()
+    data['networks'] = [
+        {'id': 3, 'geometry': [[1, 2, 3], bad]},
+        {'id': 4, 'geometry': [[1, 2, 3], [4, 5, 6]]},
+    ]
+    doc = MapDocument.from_json(json.dumps(data), recover_records=True)
+    assert [network.id for network in doc.networks] == [4]
+    assert any(issue.code == 'READ_RECORD_SKIPPED' for issue in doc.issues)
+
+
+def test_grid_coordinate_y_fallback_is_rounded_and_checked_on_import():
+    data = MapDocument.from_dict({}).to_dict()
+    data['districts'] = [
+        {'id': 1, 'grid_points': [{'x': 1, 'y': 2.34567}]},
+        {'id': 2, 'grid_points': [{'x': 3, 'y': 'NaN'}]},
+    ]
+    doc = MapDocument.from_json(json.dumps(data), recover_records=True)
+    assert [district.id for district in doc.districts] == [1]
+    assert doc.districts[0].grid_points[0].z == 2.346
+    assert any(issue.code == 'READ_RECORD_SKIPPED' for issue in doc.issues)

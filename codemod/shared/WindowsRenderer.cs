@@ -69,18 +69,9 @@ namespace CSLModernMap
             using (Process.Start(new ProcessStartInfo(path) { UseShellExecute = true })) { }
         }
 
-        internal bool Open(string mapPath)
+        internal void Launch(string mapPath)
         {
-            return Open(mapPath, null, out _);
-        }
-
-        internal bool Open(string mapPath, Version minimumVersion, out bool needsFormatUpdate)
-        {
-            PackageStatus status = Status(minimumVersion);
-            needsFormatUpdate = minimumVersion != null && status == PackageStatus.Update;
-            if (status == PackageStatus.Missing || needsFormatUpdate) return false;
             Activate(appId, string.IsNullOrEmpty(mapPath) ? "" : "\"" + Path.GetFullPath(mapPath) + "\"");
-            return true;
         }
 
         private static string ReadProductVersion(string fullName)

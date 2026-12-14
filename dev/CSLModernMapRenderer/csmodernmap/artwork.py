@@ -2,13 +2,15 @@
 from __future__ import annotations
 
 import base64
-from dataclasses import dataclass
 import hashlib
 import io
 import json
 import math
+import tempfile
 from concurrent.futures import Future
-from functools import cached_property
+from contextlib import contextmanager
+from dataclasses import dataclass
+from pathlib import Path
 
 import aggdraw
 from PIL import Image, ImageColor
@@ -26,6 +28,58 @@ def _json(value) -> bytes:
                       allow_nan=False).encode("utf-8")
 
 
+def freeze_mapping(job):
+    """只冻结相对内置表有变化的条目，后续用户修改不影响已提交版本。"""
+    from .services.poi.direct_mapping import bundled_path, load_mapping, SCHEMA_VERSION
+    ui = job['ui']
+    entries = load_mapping(ui.get('poi_mapping_override') or None)
+    defaults = load_mapping(defaults=True)
+    ui['poi_mapping_override'] = str(bundled_path())
+    if entries is not defaults:
+        changes = [entry for key, entry in entries.items() if entry != defaults.get(key)]
+        if changes:
+            job['_poi_mapping_snapshot'] = _json({'schema_version': SCHEMA_VERSION, 'entries': changes}).decode('utf-8')
+
+
+@contextmanager
+def artwork_mapping(job):
+    snapshot = job.get('_poi_mapping_snapshot')
+    if snapshot is None:
+        yield job
+        return
+    with tempfile.TemporaryDirectory(prefix='csl-artwork-mapping-') as directory:
+        path = Path(directory) / 'poi_direct_mapping.json'
+        path.write_text(snapshot, encoding='utf-8')
+        yield {**job, 'ui': {**job['ui'], 'poi_mapping_override': str(path)}}
+
+
+def artwork_identity_ui(job):
+    ui = job['ui']
+    if '_poi_mapping_snapshot' not in job:
+        return ui
+    # 排版时使用的临时文件名不能进入样式身份或缓存键。
+    mapping_id = hashlib.sha256(job['_poi_mapping_snapshot'].encode()).hexdigest()
+    overrides, stem = ui['style_overrides'], job['style']
+    style = {**overrides[stem], '_poi_mapping_override': mapping_id}
+    return {**ui, 'poi_mapping_override': mapping_id, 'style_overrides': {**overrides, stem: style}}
+
+
+def artwork_layout(job, kind):
+    """直接提交的作业在此确定画布。编辑器草稿沿用创建时的画布。"""
+    from .render_jobs import build_artwork_job
+    if job.get('kind', 'normal') != kind or kind not in ('normal', 'transit') or (
+            kind == 'transit' and (job['opts'].get('abstract') or job['opts'].get('pure'))):
+        raise ValueError('Artwork requires a geographic normal or transit job')
+    if job.get('region') is None:
+        raise ValueError('Resolve the draft region before building artwork')
+    if type(job['size']) is not int or not 1 <= job['size'] <= MAX_EDGE:
+        raise ValueError('Invalid artwork base long edge')
+    if 'preview_sizing' in job['ui']:
+        raise ValueError('preview_sizing is retired; use elementScale')
+    return build_artwork_job(kind, job['region'], long_edge=job['size'], rotation=job['ui']['rotation'],
+                             element_scale=job.get('elementScale', job['size'] / 4096))
+
+
 def _numbers(values, count, name):
     if not isinstance(values, (list, tuple)) or len(values) != count or any(
             type(v) not in (int, float) or not math.isfinite(v) for v in values):
@@ -38,10 +92,12 @@ def color(value: str) -> str:
     return f"#{r:02x}{g:02x}{b:02x}{a:02x}"
 
 
-def image_resource(image: Image.Image) -> dict:
+def image_resource(image: Image.Image, *, preview=True) -> dict:
     buffer = io.BytesIO()
     image.save(buffer, format="PNG")
     data = buffer.getvalue()
+    if preview and (len(data) > 16 * 1024 * 1024 or image.width * image.height > 16_777_216):
+        raise ValueError("Artwork resource exceeds preview limits")
     return {"id": hashlib.sha256(data).hexdigest(), "width": image.width, "height": image.height,
             "url": "data:image/png;base64," + base64.b64encode(data).decode("ascii")}
 
@@ -64,10 +120,10 @@ def polyline(object_id: str, points, width: float, stroke: str) -> dict:
             "bbox": [min(xs)-radius, min(ys)-radius, max(xs)+radius, max(ys)+radius]}
 
 
-def bitmap(object_id: str, resource: dict, bbox, *, text_run: dict | None = None) -> dict:
+def bitmap(object_id: str, resource: dict, bbox, *, title: str | None = None) -> dict:
     item = {"id": object_id, "kind": "image", "resource": resource["id"], "bbox": list(bbox)}
-    if text_run is not None:
-        item["textRun"] = text_run
+    if title is not None:
+        item["title"] = title
     return item
 
 
@@ -157,6 +213,7 @@ class ArtworkSnapshot:
     """规范 JSON 字节隔离调用方的可变字典；观察数据不属于作品。"""
 
     _encoded: bytes
+    identity: tuple[int, int]
     _render_plan: object | None = None
 
     @classmethod
@@ -175,14 +232,17 @@ class ArtworkSnapshot:
             "background": color(background), "objects": list(objects),
             "resources": {resource["id"]: resource for resource in resources}}
         if preview_base is not None:
+            if job.kind != 'normal' or preview_base['layoutRevision'] != revision:
+                raise ValueError('Invalid artwork preview base recipe')
             payload['previewBase'] = preview_base
-        return cls.from_dict(payload)
+        return cls(_json(payload), (document_epoch, revision))
 
     @classmethod
     def from_dict(cls, payload):
         encoded = _json(payload)
-        _validate(json.loads(encoded))
-        return cls(encoded)
+        frozen = json.loads(encoded)
+        _validate(frozen)
+        return cls(encoded, (frozen["documentEpoch"], frozen["revision"]))
 
     def to_dict(self) -> dict:
         return json.loads(self._encoded)
@@ -190,11 +250,6 @@ class ArtworkSnapshot:
     @property
     def digest(self) -> str:
         return hashlib.sha256(self._encoded).hexdigest()
-
-    @cached_property
-    def identity(self) -> tuple[int, int]:
-        value = self.to_dict()
-        return value["documentEpoch"], value["revision"]
 
 
 class ArtworkState:
@@ -291,12 +346,14 @@ class ArtworkState:
         return self.snapshot
 
 
-def render_artwork(snapshot: ArtworkSnapshot, *, scale: float = 1, aa: int = 1) -> Image.Image:
+def render_artwork(snapshot: ArtworkSnapshot, *, scale: float = 1, aa: int = 1, long_edge=None) -> Image.Image:
     """对完成布局等比栅格化；不读取窗口、重新选择或测量文字。"""
     if type(scale) not in (int, float) or not math.isfinite(scale) or scale <= 0 or type(aa) is not int or aa not in (1, 2, 4):
         raise ValueError("Invalid artwork raster scale or AA")
     payload = snapshot.to_dict()
     w, h = payload["canvas"]["width"], payload["canvas"]["height"]
+    if long_edge is not None:
+        scale = long_edge / max(w, h)
     output = (round(w*scale), round(h*scale))
     if min(output) < 1 or max(output) > MAX_EDGE:
         raise ValueError("Invalid artwork output dimensions")

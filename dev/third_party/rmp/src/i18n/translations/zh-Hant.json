@@ -236,20 +236,6 @@
                 "wuhanRTLineBadge": {
                     "displayName": "武漢軌道交通線路標識"
                 },
-                "image": {
-                    "displayName": "影像",
-                    "label": "標籤",
-                    "scale": "縮放",
-                    "rotate": "旋轉",
-                    "opacity": "不透明度",
-                    "preview": "預覽"
-                },
-                "master": {
-                    "displayName": "大師節點",
-                    "type": "大師節點類型",
-                    "undefined": "未定義",
-                    "attrBindingError": "大師屬性綁定錯誤"
-                },
                 "facilities": {
                     "displayName": "設施",
                     "type": "類型",
@@ -791,15 +777,6 @@
                 }
             },
             "edges": {},
-            "image": {
-                "importTitle": "影像面板",
-                "exportTitle": "附加影像到專案",
-                "local": "本地影像",
-                "server": "伺服器影像",
-                "add": "上傳影像",
-                "error": "上傳此影像失敗！",
-                "loading": "正在載入影像..."
-            },
             "footer": {
                 "duplicate": "重複"
             }
@@ -903,7 +880,6 @@
             "pro": "這是一個專業功能，需要带有訂閱的帳戶。",
             "proWithTrial": "這是一個PRO功能，並提供有限的免費試用。",
             "proLimitExceed": {
-                "master": "大師節點超出了免費額度。",
                 "parallel": "平行線段超出了免費額度。",
                 "solution": "移除它們以解除此警告，或訂閱以解鎖更多功能！"
             },
@@ -913,7 +889,6 @@
                     "stations": "車站數量：",
                     "miscNodes": "雜項節點數量：",
                     "lines": "路線數量：",
-                    "masters": "大師節點數量：",
                     "parallel": "平行線段數量："
                 },
                 "subscription": {
@@ -1017,20 +992,6 @@
                     "content": "使用最新值更新所有顏色。",
                     "success": "成功更新所有顏色。",
                     "error": "更新所有顏色時發生錯誤：{{e}}。"
-                },
-                "masterManager": {
-                    "title": "管理全部大師節點",
-                    "id": "唯一標識",
-                    "label": "標籤",
-                    "type": "類型",
-                    "types": {
-                        "MiscNode": "雜項節點",
-                        "Station": "車站"
-                    },
-                    "importTitle": "上傳大師節點參數",
-                    "importFrom": "使用匯入的樣式",
-                    "importOther": "導入新樣式",
-                    "importParam": "貼上配置信息"
                 }
             },
             "telemetry": {

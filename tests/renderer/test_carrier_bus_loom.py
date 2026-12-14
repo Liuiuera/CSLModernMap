@@ -178,10 +178,8 @@ def test_missing_road_junction_does_not_block_preview_or_png(modern_style):
     geometries, stats = _render_bus_png(document, modern_style)
     assert set(geometries) == {101, 102}
     assert stats["bus_corridors"] == {"missingJunctions": [999], "originalLines": []}
-    from csmodernmap.winui_engine import EngineServer
-    engine = EngineServer.__new__(EngineServer)
-    engine.backend = SimpleNamespace(document=document)
-    warnings = engine._render_warnings(stats=stats, include_read_info=False)
+    from csmodernmap.engine.exports import result_warnings
+    warnings = result_warnings(stats)
     assert any("1 个缺失路口" in warning for warning in warnings)
 
 

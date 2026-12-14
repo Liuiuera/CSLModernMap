@@ -3,6 +3,7 @@
 修改对应语言的 PO 目录后，运行 tools/renderer/compile_locales.py 编译；JSON 目录仅供审查。新文本在译文获批前回退到中文目录。"""
 from __future__ import annotations
 
+from functools import cache
 import gettext
 import json
 import os
@@ -16,24 +17,25 @@ LANGUAGE_OPTIONS = tuple(json.loads((resource_dir("resources") / "i18n/languages
 AVAILABLE_LANGS = tuple(option["code"] for option in LANGUAGE_OPTIONS)
 LANG = DEFAULT_LANG
 
-_translations: dict[str, gettext.GNUTranslations] = {}
 _keys_by_lang: dict[str, frozenset[str]] = {}
 
 
-def _load() -> None:
-    if _translations:
-        return
-    from ._paths import resource_dir
+@cache
+def _catalog(language: str) -> gettext.GNUTranslations:
+    # 只在使用该语言时读 MO，完整构建回退链后再交给读图线程。
+    path = resource_dir("resources") / "i18n" / language / "LC_MESSAGES/cslmodernmap.mo"
+    with path.open("rb") as stream:
+        catalog = gettext.GNUTranslations(stream)
+    if language != DEFAULT_LANG:
+        catalog.add_fallback(_catalog(DEFAULT_LANG))
+    return catalog
 
-    directory = resource_dir("resources") / "i18n"
-    manifest = json.loads((directory / "catalogs.json").read_text(encoding="utf-8"))
-    for language in AVAILABLE_LANGS:
-        with (directory / language / "LC_MESSAGES/cslmodernmap.mo").open("rb") as stream:
-            _translations[language] = gettext.GNUTranslations(stream)
-        _keys_by_lang[language] = frozenset(manifest[language])
-    for language in AVAILABLE_LANGS:
-        if language != DEFAULT_LANG:
-            _translations[language].add_fallback(_translations[DEFAULT_LANG])
+
+def _load_keys() -> None:
+    if not _keys_by_lang:
+        path = resource_dir("resources") / "i18n/catalogs.json"
+        manifest = json.loads(path.read_text(encoding="utf-8"))
+        _keys_by_lang.update({lang: frozenset(manifest[lang]) for lang in AVAILABLE_LANGS})
 
 
 def normalize_lang(language: str | None) -> str | None:
@@ -54,8 +56,7 @@ def set_lang(lang: str) -> None:
 
 
 def tr_for(lang: str, key: str, **fmt) -> str:
-    _load()
-    text = _translations.get(normalize_lang(lang), _translations[FALLBACK_LANG]).gettext(key)
+    text = _catalog(normalize_lang(lang) or FALLBACK_LANG).gettext(key)
     return text.format(**fmt) if fmt else text
 
 
@@ -71,18 +72,19 @@ def tr_or(key: str, fallback: str, **fmt) -> str:
     return fallback if text == key else text
 
 
+@cache
 def catalog_keys() -> frozenset[str]:
-    _load()
+    _load_keys()
     return frozenset().union(*_keys_by_lang.values())
 
 
 def missing_keys(lang: str) -> list[str]:
-    _load()
+    _load_keys()
     return sorted(catalog_keys() - _keys_by_lang.get(lang, frozenset()))
 
 
 def has_translation(key: str, lang: str | None = None) -> bool:
-    _load()
+    _load_keys()
     return key in _keys_by_lang.get(lang or LANG, frozenset())
 
 
@@ -117,16 +119,8 @@ def _system_locale_lang() -> str | None:
     return normalize_lang(os.environ.get("LANGUAGE", "").split(":")[0] or locale.getlocale()[0])
 
 
-def detect_lang(cli_lang: str | None = None, settings_dir=None) -> str:
-    """CLI choice > application preference > game environment > legacy choice > system.
-
-    ``settings_dir`` 供 GUIR 的按存档目录设置文件使用；省略时保持原有
-    writable-dir 行为。
-
-    调用方（main.py / guir.app）在启动时执行 set_lang(detect_lang(...))。
-    """
-    if cli_lang:
-        return normalize_lang(cli_lang) or DEFAULT_LANG
+def detect_lang(settings_dir=None) -> str:
+    """依次读取应用偏好、游戏环境、旧版设置和系统语言。"""
     from ._paths import application_settings_dir
     from .settings_store import load_settings
 

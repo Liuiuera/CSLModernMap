@@ -1,5 +1,4 @@
 """普通交通绘制与示意工程共用的交通模型输入。"""
-from dataclasses import replace
 from .cmm import GroupingParams, JobParams, StationMergeParams
 from .data import MapData
 from .services.transit import build_transit_model, match_facilities, resolve_route_geometry
@@ -7,8 +6,7 @@ from .services.transit.color import hex_palette
 from .view_settings import station_merge_options
 
 
-def build_transit_context(mapdata: MapData, cfg: dict, enabled: list, *,
-                          facilities=False, session=None, route_geometries=True):
+def build_transit_view(mapdata: MapData, cfg: dict, enabled: list, *, facilities=False, session=None):
     """构建当前渲染共用的交通视图；源 MapData 保持兼容输入，后续消费只读取 T02 派生模型。"""
     st_cfg = cfg.get("station") or {}
     gcfg = cfg.get("grouping") or {}
@@ -41,35 +39,39 @@ def build_transit_context(mapdata: MapData, cfg: dict, enabled: list, *,
     )
     # None 启用地图旁自动发现，显式路径原样传递，False 则关闭。
     station_fix = st_cfg.get("sidecar", st_cfg.get("station_fix"))
-    model = (session.transit_model(params) if session is not None and station_fix is None else
-             build_transit_model(mapdata, params, station_fix=station_fix))
-    # 设施匹配属于站点上下文，服务按 T02 站点标识返回关联而不修改源地图。
-    if facilities:
-        facility_cfg = st_cfg.get("facilities") or {}
-        if bool(facility_cfg.get("enabled", True)):
-            facility_map = match_facilities(
-                mapdata, model.stations,
-                distances=facility_cfg.get("distances") or {},
-                merge_distances=facility_cfg.get("merge_distances") or {},
-            )
-            model = replace(model, stations=tuple(
-                replace(station, facilities=[facility_map[str(station.id)]])
-                if str(station.id) in facility_map else station
-                for station in model.stations
-            ))
-        else:
-            # 标准交通模型可能已有设施关联；关闭该视图时也必须清空这些关联。
-            model = replace(model, stations=tuple(
-                replace(station, facilities=[]) for station in model.stations))
+    facility_cfg = st_cfg.get("facilities") or {}
+    with_facilities = facilities and facility_cfg.get("enabled", True)
+    if session is not None and station_fix is None and not with_facilities:
+        model = session.transit_model(params)
+    else:
+        model = build_transit_model(mapdata, params, station_fix=station_fix, facilities=with_facilities)
+    if with_facilities and model.stations:
+        # 可见子集按用户距离重新匹配，未命中者保留全网的基础关联。
+        facility_map = match_facilities(
+            mapdata, model.stations,
+            distances=facility_cfg.get("distances") or {},
+            merge_distances=facility_cfg.get("merge_distances") or {},
+        )
+        for station in model.stations:
+            link = facility_map.get(str(station.id))
+            if link is not None:
+                station.facilities = [link]
 
     raw_by_id = model.source_lines
     render_lines = tuple(
         raw_by_id[line.id] for line in model.lines if line.id in raw_by_id
     )
+    return model, render_lines
+
+
+def build_transit_context(mapdata: MapData, cfg: dict, enabled: list, *, facilities=False, session=None):
+    """绘制端才需要逐线解析世界坐标几何。"""
+    model, render_lines = build_transit_view(mapdata, cfg, enabled, facilities=facilities, session=session)
+    raw_by_id = model.source_lines
     geometry_cache = {}
     geometries = {
         line.id: resolve_route_geometry(
             mapdata, raw_by_id[line.id], line.kind, cache=geometry_cache)
         for line in model.lines if line.id in raw_by_id
-    } if route_geometries else {}
+    }
     return model, render_lines, geometries

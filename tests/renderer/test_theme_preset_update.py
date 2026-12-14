@@ -3,6 +3,7 @@ from copy import deepcopy
 import hashlib
 import io
 import json
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -47,11 +48,12 @@ def test_restart_does_not_apply_preset_or_create_archived_choice(pending):
 
 
 def test_invalid_preset_metadata_does_not_block_snapshot(pending, capsys):
-    directory, _, _ = pending
+    directory, _, original = pending
     path = directory / 'settings.json'
     settings = json.loads(path.read_text(encoding='utf-8'))
     settings['values']['user_themes']['user_personal']['legacyBase'] = ['modern']
     path.write_text(json.dumps(settings), encoding='utf-8')
+    original_settings = path.read_bytes()
 
     with backend_at(directory) as backend:
         server = EngineServer(io.StringIO(), io.StringIO(), backend)
@@ -60,11 +62,48 @@ def test_invalid_preset_metadata_does_not_block_snapshot(pending, capsys):
             assert snapshot['theme'] == 'user_personal'
             assert {'user_personal', 'modern'} <= {theme['id'] for theme in snapshot['themes']}
             assert snapshot['themeUpdate'] is None
+            road_color = snapshot['styleCategories']['labels.road']['fields']['color']
+            assert road_color['resetValue'] == original['labels']['road']['color']
             assert 'Theme preset update check failed for user_personal' in capsys.readouterr().err
             with pytest.raises(TypeError):
                 server.dispatch('getThemeUpdate', {'theme': 'user_personal'})
+
+            draft = server.dispatch('getThemeDraft', {})
+            assert draft['baseTheme'] is None
+            assert draft['data']['water']['color'] == original['water']['color']
+            assert draft['defaults']['water']['color'] == original['water']['color']
+            assert path.read_bytes() == original_settings
+
+            draft['data']['water']['color'] = '#456789'
+            result = server.dispatch('commitThemeDraft', {
+                'theme': draft['theme'], 'data': draft['data'], 'baseTheme': draft['baseTheme'],
+                'settingsRevision': draft['settingsRevision'], 'documentEpoch': draft['documentEpoch'],
+            })
+            assert result['theme'] == 'user_personal' and result['saved']
+            assert result['draft']['data']['water']['color'] == '#456789'
+            assert result['draft']['defaults']['water']['color'] == original['water']['color']
+
+            saved = json.loads(path.read_text(encoding='utf-8'))['values']
+            personal = saved['user_themes']['user_personal']
+            assert saved['unrelated'] == 42
+            assert personal['legacyBase'] == ['modern']
+            assert personal['data']['water']['color'] == '#456789'
+            assert personal['data']['extension'] == original['extension']
+
+            deleted = server.dispatch('deleteTheme', {
+                'theme': result['theme'], 'settingsRevision': result['settingsRevision'],
+                'documentEpoch': result['draft']['documentEpoch'],
+            })
+            assert deleted['deleted'] == 'user_personal'
+            assert deleted['draft']['theme'] == 'modern'
+            assert 'user_personal' not in backend.user_themes
         finally:
             server._preview_files.cleanup()
+
+    saved = json.loads(path.read_text(encoding='utf-8'))['values']
+    assert saved['unrelated'] == 42
+    assert saved['style_var'] == 'modern'
+    assert 'user_personal' not in saved['user_themes']
 
 
 @pytest.mark.parametrize('apply', [True, False])
@@ -178,10 +217,17 @@ def test_next_release_can_offer_new_changes_after_keep(pending):
         assert notice and notice['changes'][0]['after'] == '#556677'
 
 
-def test_known_source_release_uses_its_cumulative_changes(pending):
+@pytest.fixture
+def release_changes(monkeypatch):
+    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[2] / "tools/renderer"))
+    from update_theme_manifest import release_changes
+    return release_changes
+
+
+def test_known_source_release_uses_its_cumulative_changes(pending, release_changes):
     directory, manifest, _ = pending
-    cumulative = {'modern': updates.release_changes({'canvas': {'background': '#FFFFFF'}},
-                                                     {'canvas': {'background': '#ABCDEF'}})}
+    cumulative = {'modern': release_changes({'canvas': {'background': '#FFFFFF'}},
+                                             {'canvas': {'background': '#ABCDEF'}})}
     with backend_at(directory) as backend:
         decide(backend, False)
         manifest.update(fromVersion='6.7.5', toVersion='6.7.6', revision='newer-release',
@@ -193,11 +239,11 @@ def test_known_source_release_uses_its_cumulative_changes(pending):
         assert backend.pending_preset_update(include_handled=True)['fromVersion'] == '6.7.4'
 
 
-def test_release_patch_handles_deletion_null_and_arrays_without_touching_other_values(pending):
+def test_release_patch_handles_deletion_null_and_arrays_without_touching_other_values(pending, release_changes):
     _, _, original = pending
     before = {'extension': {'deleted': 1, 'nullable': 1, 'array': [1, 2]}, 'name': 'Old'}
     after = {'extension': {'nullable': None, 'array': [3, 4]}, 'name': 'New'}
-    changes = updates.release_changes(before, after)
+    changes = release_changes(before, after)
     assert len(changes) == 3
     original['extension'] = {**before['extension'], 'keep': True}
     result = updates.apply_changes(original, changes)
@@ -222,3 +268,18 @@ def test_current_shipped_release_manifest_only_contains_actual_published_theme_o
         current = load_style(str(resource_dir('styles') / (stem + '.yaml'))).data
         assert all(updates.value_at(current, c['path']) == (c['after'] if c['afterExists'] else updates.MISSING)
                    for c in changes if c['path'][0] == 'railway')
+
+
+def test_update_response_includes_final_undo_state(pending):
+    with backend_at(pending[0]) as backend:
+        server = EngineServer(io.StringIO(), io.StringIO(), backend)
+        try:
+            notice = backend.pending_preset_update()
+            result = server.dispatch("acknowledgeThemeUpdate", {
+                "theme": notice["theme"], "revision": notice["revision"],
+                "sourceDigest": notice["sourceDigest"], "apply": True, "documentEpoch": 0,
+            })
+            assert result["snapshot"]["canUndoTheme"]
+            assert result["snapshot"] == server.dispatch("getSnapshot", {})
+        finally:
+            server._preview_files.cleanup()

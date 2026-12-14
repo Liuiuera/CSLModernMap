@@ -8,10 +8,10 @@ struct LayerSettingsGroup {
 }
 
 enum MapSymbolCategory: String, CaseIterable {
-    case iconText = "poi_text"
     case roadText = "road_text"
     case districtText = "district_text"
     case icons = "poi"
+    case iconText = "poi_text"
 
     var title: String {
         switch self {
@@ -101,15 +101,13 @@ enum SidebarLayout {
                 [("highway", "高速公路"), ("main", "主干道路"), ("branch", "支路"), ("special", "特殊道路"), ("quay", "码头道路"), ("beautification", "景观道路")].map { key, title in
                     LayerSettingsGroup(id: key, title: title, fields: ["fill", "border", "line_width", "footprint_scale", "border_width"].map { "road.level.\(key).\($0)" }, expanded: false)
                 }
-        case "poi": return [LayerSettingsGroup(id: "appearance", title: "图标外观", fields: ["poi.set", "poi.size"])]
         case "satellite": return [LayerSettingsGroup(id: "appearance", title: "影像设置", fields: ["satellite.quality", "satellite.preset", "satellite.intensity"])]
         case "terrain": return [
             LayerSettingsGroup(id: "appearance", title: "地形表现", fields: ["terrain.mode", "terrain.color", "terrain.forest"]),
             LayerSettingsGroup(id: "hillshade", title: "山体阴影", fields: ["terrain.shade", "terrain.sun"], expanded: false)]
         case "water": return [LayerSettingsGroup(id: "appearance", title: "水域外观", fields: ["water.color", "water.border", "water.width"])]
         case "building": return [
-            LayerSettingsGroup(id: "appearance", title: "建筑着色", fields: ["building.color_mode", "building.default", "building.poi_tint.contrast", "building.border"]),
-            LayerSettingsGroup(id: "advanced", title: "高级外观", fields: ["building.shadow"], expanded: false)]
+            LayerSettingsGroup(id: "appearance", title: "建筑着色", fields: ["building.color_mode", "building.default", "building.poi_tint.contrast", "building.border"])]
         case "metro": return [
             LayerSettingsGroup(id: "lines", title: "线路与站点", fields: ["transport.width", "transport.stations", "transport.station_names", "transport.diameter"]),
             LayerSettingsGroup(id: "merge", title: "站点合并", fields: ["transport.merge", "transport.distance"], expanded: false)]

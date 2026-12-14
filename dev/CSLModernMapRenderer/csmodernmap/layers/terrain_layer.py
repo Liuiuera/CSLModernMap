@@ -11,8 +11,6 @@
 """
 from __future__ import annotations
 
-from ..style import hex_to_rgb
-
 import math
 import os
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -21,7 +19,7 @@ import numpy as np
 from PIL import Image
 
 from ..system_info import total_memory_gb
-from ..terrain import elevation_rgb, multiscale_hillshade
+from ..terrain import elevation_rasterizer, elevation_table, multiscale_hillshade
 from .base import Layer, RenderContext
 from ..i18n import tr
 
@@ -56,31 +54,6 @@ class TerrainLayer(Layer):
 
     name = "terrain"
     full_canvas = True  # 整图连续场：分块时作为底图整图渲染，保证无缝
-
-    def prepare(self, session, job) -> None:
-        """在裁剪前对完整原始高度图计算一次山影，供所有渲染上下文复用。
-
-        样式由 Renderer 在调用前置入 ``session._prepare_style``。
-        """
-        document = session.document
-        style = getattr(session, "_prepare_style", None)
-        if style is None:
-            return
-        config = style.get("terrain.hillshade", {})
-        if not isinstance(config, dict) or not bool(config.get("enabled", False)):
-            return
-        hm = document.terrain.height.values
-        if hm is None:
-            return
-        # 全图山影按主题参数指纹做会话缓存：参数未变时跨渲染复用，
-        # 微调其他图层不会再触发整张原始网格的山影重算；参数变化时
-        # 新指纹计算并裁掉旧变体，会话内该服务始终只保留 1 槽。
-        cache = session.service_cache
-        cache.keep_only(_HILLSHADE_CACHE_KEY, config)
-        if cache.get(_HILLSHADE_CACHE_KEY, config) is None:
-            cache.put(
-                _HILLSHADE_CACHE_KEY, config,
-                self._compute_hillshade(hm, document.terrain.cell, config))
 
     @staticmethod
     def _compute_hillshade(heightmap, cell: float, config: dict):
@@ -155,24 +128,12 @@ class TerrainLayer(Layer):
         # 这样区域渲染/瓦片渲染会共享相同的坡面法线，不在边缘产生接缝。
         config = ctx.style.get("terrain.hillshade", {})
         shade_raw = None
-        if isinstance(config, dict) and bool(config.get("enabled", False)):
-            shade_raw = None
-            if ctx.session is not None:
-                shade_raw = ctx.session.service_cache.get(
-                    _HILLSHADE_CACHE_KEY, config)
-            if shade_raw is None:
-                shade_raw = ctx.shared.get(_HILLSHADE_CACHE_KEY)
-            if shade_raw is None:
-                shade_raw = self._compute_hillshade(
-                    land_raw, _cell, config)
-                ctx.shared[_HILLSHADE_CACHE_KEY] = shade_raw
-                if ctx.session is not None:
-                    ctx.session.service_cache.put(
-                        _HILLSHADE_CACHE_KEY, config, shade_raw)
-            if shade_raw is not None:
-                shade_raw = np.asarray(shade_raw, dtype=np.float32)
-                if shade_raw.shape != land_raw.shape:
-                    shade_raw = None
+        if config.get("enabled", False):
+            # 整图层只绘制一次，预览和成图均使用同一份原网格山影。
+            cache = ctx.session.service_cache
+            cache.keep_only(_HILLSHADE_CACHE_KEY, config)
+            shade_raw = cache.get_or_compute(
+                _HILLSHADE_CACHE_KEY, config, lambda: self._compute_hillshade(land_raw, _cell, config))
 
         def grid_to_world(gx: float, gy: float):
             x = _ox + (gx + 0.5) * _cell
@@ -222,31 +183,14 @@ class TerrainLayer(Layer):
         ctx.report(0.35, tr("gui.progress.terrain.interpolate"))
 
         # 3. 逐像素判色（水面由 WaterLayer 矢量绘制覆盖，这里保持陆地色）
-        # 内存要点：不用全图 int64 索引（8B/px）+ lut[idx] 副本，
-        # 分块 np.digitize → uint8 索引 → 直接取色。峰值数组 ≈ float32 高度
-        # + 小块 int64 索引 + uint8 色表 + 色表结果，比逐色带布尔掩码（每档
-        # 一次全图布尔掩码 + 花式索引回写）更快且峰值内存相近
-        # （16K 实测：逐带掩码 ~16s / 分块 digitize ~5s，结果逐像素一致）。
-        colors = ctx.style.get("terrain.elevation_colors", [])
-        colors = [c for c in colors if isinstance(c, dict)
-                  and isinstance(c.get("threshold"), (int, float))
-                  and isinstance(c.get("color"), str)]
-        colors.sort(key=lambda c: float(c["threshold"]))
-        if not colors:
-            colors = [{"threshold": 0.0, "color": "#F6F7F9"}]
-        thresholds = np.asarray(
-            [c["threshold"] for c in colors], dtype=np.float32)
-        lut = np.asarray([hex_to_rgb(c["color"]) for c in colors], dtype=np.uint8)
-        elevation_mode = ctx.style.get("terrain.elevation_mode", "stepped")
-        continuous = str(elevation_mode).strip().lower() in {
-            "continuous", "gradient", "linear",
-        }
-
+        thresholds, colors, continuous = elevation_table(ctx)
+        if not len(colors):
+            thresholds = np.array([0], dtype=np.float32)
+            colors = np.array([[246, 247, 249]], dtype=np.uint8)
+        rasterize = elevation_rasterizer(thresholds, colors, continuous)
         color_arr = np.empty((h_px, w_px, 3), dtype=np.uint8)
 
-        # 行带并行设色：每块只写 color_arr 自己的行范围，只读 land_big /
-        # dist_big 的独立行视图，结果与串行逐像素一致（numpy 内核释放
-        # GIL，线程即可占满多核）。块数 = 2×线程数，保证负载均衡。
+        # 并行设色只读 land_big 的行视图，每块只写入对应输出行。
         n_workers = _parallel_workers(h_px)
         n_chunks = max(1, min(n_workers * 2, math.ceil(h_px / 512)))
         chunk_rows = math.ceil(h_px / n_chunks)
@@ -254,8 +198,7 @@ class TerrainLayer(Layer):
                   for r0 in range(0, h_px, chunk_rows)]
 
         def _fill_chunk(r0: int, r1: int) -> None:
-            values = land_big[r0:r1]
-            color_arr[r0:r1] = elevation_rgb(values, thresholds, lut, continuous)
+            color_arr[r0:r1] = rasterize(land_big[r0:r1])
 
         if n_workers <= 1 or len(ranges) <= 1:
             for i, (r0, r1) in enumerate(ranges):
@@ -274,7 +217,7 @@ class TerrainLayer(Layer):
                     done += 1
                     ctx.report(0.4 + 0.4 * done / len(ranges),
                                tr("gui.progress.terrain.color", i=done, n=len(ranges)))
-        del land_big
+        land_big = None  # 并行任务已结束，释放闭包持有的整图高度场。
         ctx.report(0.85, tr("gui.progress.terrain.colored"))
 
         if shade_big is not None:

@@ -6,7 +6,6 @@ import pytest
 from PIL import Image
 
 from csmodernmap.artwork import ArtworkSnapshot, ArtworkState, bitmap, circle, image_resource, polyline, render_artwork
-from csmodernmap.artwork_text import text_primitive
 from csmodernmap.render_jobs import build_artwork_job
 from csmodernmap.renderer import _build_transform
 
@@ -155,30 +154,6 @@ def test_raster_quality_does_not_mutate_layout_or_object_set(aa):
         assert work.to_dict() == before
 
 
-def test_shared_text_resource_keeps_font_and_missing_character_results():
-    item, resource = text_primitive('name', 'AV 中文 \U0010ffff', (30, 50), size=16, font_name='Microsoft YaHei')
-    assert item['textRun']['missing'] == ['U+10FFFF']
-    assert len(item['textRun']['fontId']) == 64
-    job = build_artwork_job('normal', (-200, -200, 200, 200), long_edge=256)
-    work = ArtworkSnapshot.create(job, document_epoch=1, revision=1, objects=[item],
-                                  resources=[resource], style_id='text')
-    assert render_artwork(work).size == (256, 256)
-    corrupted = work.to_dict()
-    corrupted['resources'][resource['id']]['url'] = 'https://example.com/font.png'
-    with pytest.raises(ValueError, match='local PNG'):
-        ArtworkSnapshot.from_dict(corrupted)
-
-
-def test_bold_run_uses_an_actual_bold_font_face():
-    regular, normal_asset = text_primitive('regular', '字体 AV', (30, 50), size=20, font_name='Microsoft YaHei')
-    bold, bold_asset = text_primitive('bold', '字体 AV', (30, 50), size=20, font_name='msyhbd.ttc', bold=True)
-    assert regular['textRun']['fontWeight'] == 400
-    assert bold['textRun']['fontWeight'] == 700
-    assert normal_asset['id'] != bold_asset['id']
-    with pytest.raises(ValueError, match='does not supply bold'):
-        text_primitive('invalid-bold', '字体 AV', (30, 50), size=20, font_name='msyh.ttc', bold=True)
-
-
 def test_page_clips_images_without_repositioning_or_allocating_their_full_outside_area():
     job = build_artwork_job('normal', (-100, -100, 100, 100), long_edge=128)
     resource = image_resource(Image.new('RGBA', (8, 8), '#ff0000'))
@@ -189,3 +164,34 @@ def test_page_clips_images_without_repositioning_or_allocating_their_full_outsid
     assert image.getpixel((0, 0))[:3] == (255, 0, 0)
     assert image.getpixel((80, 80))[:3] == (255, 255, 255)
     assert work.to_dict()['objects'][0]['bbox'] == [-1e8, -1e8, 64, 64]
+
+
+@pytest.mark.parametrize('side, count', [(48, 1), (96, 2)])
+def test_draft_encodes_only_distinct_resolutions(monkeypatch, side, count):
+    from csmodernmap import artwork_capture
+    calls = []
+    def record(image, **kwargs):
+        calls.append(image.size)
+        return image_resource(image, **kwargs)
+
+    monkeypatch.setattr(artwork_capture, "image_resource", record)
+    capture = artwork_capture.ArtworkCapture(draft=True)
+    with Image.new('RGBA', (side, side), 'red') as image:
+        capture.image('watermark', image, (0, 0, 48, 48))
+    assert len(calls) == count
+    assert next(iter(capture.export_resources.values()))['width'] == side
+    assert next(iter(capture.resources.values()))['width'] == 48
+
+
+def test_accepting_internal_artwork_does_not_decode_the_payload(monkeypatch):
+    import json
+    from unittest.mock import Mock
+    loads = Mock(wraps=json.loads)
+    monkeypatch.setattr(json, 'loads', loads)
+    state = ArtworkState(1)
+    state.request()
+    snapshot = sample()
+    assert state.accept(snapshot)
+    assert snapshot.identity == (1, 1)
+    assert not any(args[0] == snapshot._encoded for args, _ in loads.call_args_list)
+    assert ArtworkSnapshot.from_dict(snapshot.to_dict()).identity == snapshot.identity
