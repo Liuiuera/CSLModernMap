@@ -186,8 +186,7 @@ def _xz(value: Any) -> tuple[float, float] | None:
 
 
 def _polygon(points: Iterable[Any]) -> Polygon | None:
-    values = [_xz(item) for item in points or ()]
-    values = [item for item in values if item is not None]
+    values = [xy for item in points or () if (xy := _xz(item)) is not None]
     if len(values) < 3:
         return None
     return Polygon(tuple(Vec2(x, z) for x, z in values))
@@ -269,8 +268,7 @@ def _polygon_area(polygon: Polygon | None) -> float:
 
 
 def _centre(points: Iterable[Any], fallback: Any | None = None) -> Vec3:
-    values = [_xz(item) for item in points or ()]
-    values = [item for item in values if item is not None][:4]
+    values = [xy for item in points or () if (xy := _xz(item)) is not None][:4]
     if values:
         return Vec3(sum(x for x, _ in values) / len(values), 0.0,
                     sum(z for _, z in values) / len(values))
@@ -293,11 +291,12 @@ def _zone_values(mapdata: Any) -> Iterable[Any]:
 
 
 def _zone_from(value: Any, default_cell: float) -> _Zone | None:
+    zone_kind = getattr(value, "zone_kind", "")
     raw_kind = (getattr(value, "ptype", "") or getattr(value, "source_raw", "")
-                or getattr(value, "zone_kind", "") or getattr(value, "type_label", ""))
+                or zone_kind or getattr(value, "type_label", ""))
     kind = functional_area_kind(raw_kind)
-    if not kind:
-        kind = functional_area_kind(getattr(value, "zone_kind", ""))
+    if not kind and zone_kind and raw_kind != zone_kind:
+        kind = functional_area_kind(zone_kind)
     # CS1 原生 CMM 用负标识保留功能区。
     zone_id = int(value.id)
     if zone_id == 0:
@@ -307,11 +306,8 @@ def _zone_from(value: Any, default_cell: float) -> _Zone | None:
     if points is None and boundary_value is not None:
         points = getattr(boundary_value, "points", ())
     boundary = _polygon(points or ())
-    grid_values = []
-    for point in getattr(value, "grid_points", ()) or ():
-        pair = _xz(point)
-        if pair is not None:
-            grid_values.append(pair)
+    grid_values = tuple(xy for point in getattr(value, "grid_points", ()) or ()
+                        if (xy := _xz(point)) is not None)
     fallback = getattr(value, "position", None)
     anchor = (_centre((), fallback=fallback) if fallback is not None
               else _centre(points or grid_values))
@@ -328,7 +324,7 @@ def _zone_from(value: Any, default_cell: float) -> _Zone | None:
         # 旧 MapData 的名称只是普通文本；维持旧版游戏名称解释，同时尊重 CMM 显式来源。
         name_source = "game"
     return _Zone(
-        zone_id, kind, name, anchor, boundary, tuple(grid_values), cell,
+        zone_id, kind, name, anchor, boundary, grid_values, cell,
         _id(getattr(value, "owner_building_id", None)), name_source)
 
 
@@ -374,9 +370,7 @@ def _building_display_name(building: Any) -> DisplayName:
 def _samples(buildings: Iterable[Any]) -> tuple[tuple[float, float], ...]:
     result = []
     for building in buildings:
-        points = _building_points(building)
-        values = [_xz(point) for point in points]
-        values = [item for item in values if item is not None]
+        values = [xy for point in _building_points(building) if (xy := _xz(point)) is not None]
         if values:
             result.append((sum(x for x, _ in values) / len(values),
                            sum(z for _, z in values) / len(values)))
@@ -391,76 +385,58 @@ def _grid_key(x: float, z: float, cell: float) -> tuple[int, int] | None:
             int(round((z - WORLD_MIN) / cell - 0.5)))
 
 
-def _parent_graph(buildings: list[Any]) -> tuple[dict[int, int], list[str]]:
-    ids = {_id(getattr(item, "id", 0)) for item in buildings}
-    ids.discard(None)
+def _components(by_id: dict[int, Any]) -> tuple[dict[int, list[Any]], list[str]]:
     parents: dict[int, int] = {}
     issues: list[str] = []
-    for building in buildings:
-        bid = _id(getattr(building, "id", 0))
-        if bid is None:
-            continue
+    for bid, building in by_id.items():
         raw_parent = (getattr(building, "parent_building_id", "")
                       or getattr(building, "parent_id", None))
         parent = _id(raw_parent)
-        if raw_parent and parent not in ids:
+        if raw_parent and parent not in by_id:
             issues.append(f"ORPHAN_PARENT:{bid}:{raw_parent}")
         elif parent is not None and parent != bid:
             parents[bid] = parent
-        raw_child = getattr(building, "sub_building_id", "")
-        child_values = [_id(raw_child)] if raw_child else []
-        child_values.extend(_id(item) for item in (getattr(building, "child_ids", ()) or ()))
-        for child in child_values:
+        for raw_child in (getattr(building, "sub_building_id", 0) or 0, *(getattr(building, "child_ids", ()) or ())):
+            child = _id(raw_child)
             if child is None:
                 continue
-            if child not in ids:
+            if child not in by_id:
                 issues.append(f"ORPHAN_CHILD:{bid}:{child}")
             elif child != bid and child not in parents:
                 parents[child] = bid
-    return parents, issues
 
-
-def _components(buildings: list[Any]) -> tuple[dict[int, list[Any]], list[str]]:
-    by_id = {int(item.id): item for item in buildings if _id(getattr(item, "id", 0)) is not None}
-    parents, issues = _parent_graph(buildings)
+    # 全局按 ID 遍历一次，成员自然有序。已访问的子链直接指向根，环以最小 ID 为根。
     roots: dict[int, list[Any]] = defaultdict(list)
-    for bid, building in sorted(by_id.items()):
-        path: list[int] = []
-        current = bid
-        while current in parents:
-            if current in path:
-                cycle = path[path.index(current):]
-                root = min(cycle)
-                issues.append("PARENT_CYCLE:" + ":".join(str(item) for item in sorted(cycle)))
-                break
-            path.append(current)
-            current = parents[current]
-        else:
-            root = current
-        roots[root].append(building)
+    for bid in sorted(by_id):
+        path = {}
+        root = bid
+        while root in parents and root not in path:
+            path[root] = len(path)
+            root = parents[root]
+        if root in path:
+            cycle = sorted(list(path)[path[root]:])
+            issues.append("PARENT_CYCLE:" + ":".join(map(str, cycle)))
+            root = cycle[0]
+            del parents[root]
+        for child in path:
+            if child != root:
+                parents[child] = root
+        roots[root].append(by_id[bid])
     return dict(roots), issues
-
-
-def _make_group_id(level: SemanticLevel, source_id: int) -> str:
-    prefix = "composite" if level is SemanticLevel.COMPOSITE_BUILDING else (
-        "facility" if level is SemanticLevel.FACILITY else "area")
-    return f"{prefix}:park:{int(source_id)}"
 
 
 def build_facility_groups(mapdata: Any) -> FacilityGroupCatalog:
     """根据导出网格、边界和所有者构建设施归属。"""
-    buildings = [item for item in (getattr(mapdata, "buildings", ()) or ())
-                 if _id(getattr(item, "id", 0)) is not None]
-    by_id = {int(item.id): item for item in buildings}
+    buildings = getattr(mapdata, "buildings", ()) or ()
+    by_id = {bid: item for item in buildings if (bid := _id(getattr(item, "id", 0))) is not None}
+    components, component_issues = _components(by_id)
     default_cell = float(getattr(mapdata, "park_cell", 0.0) or 0.0)
-    zones = [zone for zone in (_zone_from(item, default_cell)
-                               for item in _zone_values(mapdata)) if zone is not None]
-    zones = sorted({zone.id: zone for zone in zones}.values(),
-                   key=lambda item: (KIND_PRIORITY.get(item.kind, 99), item.id))
+    zone_by_id = {zone.id: zone for item in _zone_values(mapdata)
+                  if (zone := _zone_from(item, default_cell)) is not None}
+    zones = sorted(zone_by_id.values(), key=lambda item: (KIND_PRIORITY.get(item.kind, 99), item.id))
     issues: list[str] = []
-    has_grid = bool(zones and any(zone.grid_points and zone.cell > 0 for zone in zones))
-    has_zone_geometry = bool(zones and any(
-        (zone.grid_points and zone.cell > 0) or zone.boundary for zone in zones))
+    has_grid = any(zone.grid_points and zone.cell > 0 for zone in zones)
+    has_zone_geometry = has_grid or any(zone.boundary for zone in zones)
     if not has_zone_geometry:
         issues.append("PARK_GRID_MISSING")
     elif has_grid:
@@ -472,32 +448,25 @@ def build_facility_groups(mapdata: Any) -> FacilityGroupCatalog:
 
     by_cell: dict[tuple[int, int], list[int]] = defaultdict(list)
     zone_cell_sizes: dict[int, float] = {}
-    zone_by_id = {zone.id: zone for zone in zones}
+    by_owner = defaultdict(list)
     for zone in zones:
+        if zone.owner_building_id is not None:
+            by_owner[zone.owner_building_id].append(zone)
         zone_cell_sizes[zone.id] = zone.cell
         for x, z in zone.grid_points:
             key = _grid_key(x, z, zone.cell)
             if key is not None:
                 by_cell[key].append(zone.id)
-    for key in by_cell:
-        by_cell[key] = sorted(set(by_cell[key]))
 
-    lookup = _ZoneLookup({zone.id: zone.boundary for zone in zones if zone.boundary},
-                         by_cell, zone_cell_sizes)
-    by_owner = defaultdict(list)
-    for zone in zones:
-        if zone.owner_building_id is not None:
-            by_owner[zone.owner_building_id].append(zone)
-
-    components, component_issues = _components(buildings)
+    boundaries = {zone.id: zone.boundary for zone in zones if zone.boundary is not None}
+    lookup = _ZoneLookup(boundaries, by_cell, zone_cell_sizes)
     issues.extend(component_issues)
     component_zone: dict[int, _Zone] = {}
     owned_components: set[int] = set()
     for root, members in components.items():
-        member_ids = {int(item.id) for item in members}
         # 结构组件根节点拥有设施，升级对象较小的区域不能替换港口或机场主体。
-        owned = by_owner.get(root, ()) or [
-            zone for member_id in member_ids for zone in by_owner.get(member_id, ())]
+        owned = by_owner.get(root) or [
+            zone for item in members for zone in by_owner.get(int(item.id), ())]
         if not owned:
             owned = [zone_by_id[area_id] for item in members
                      if (area_id := getattr(item, "area_id", None)) in zone_by_id]
@@ -513,7 +482,7 @@ def build_facility_groups(mapdata: Any) -> FacilityGroupCatalog:
         for x, z in samples:
             for zone_id in lookup.containing(x, z):
                 scores[zone_id] += 1
-        if scores and samples:
+        if scores:
             threshold = ceil(len(samples) / 2)
             winners = [zone_by_id[zid] for zid, score in scores.items()
                        if score >= threshold]
@@ -534,13 +503,12 @@ def build_facility_groups(mapdata: Any) -> FacilityGroupCatalog:
         grouped_zones[key].append(zone)
 
     # 一个 CS2 设施可有多个不连通的子区域；各源区域保留可寻址性，同时归于同一语义父级。
-    for key, owned_zones in sorted(grouped_zones.items(), key=lambda item: item[0]):
-        zone = min(owned_zones, key=lambda item: (
-            KIND_PRIORITY.get(item.kind, 99), item.id))
+    for key, owned_zones in sorted(grouped_zones.items()):
+        zone = owned_zones[0]
         level = (SemanticLevel.FACILITY if zone.kind in FACILITY_KINDS
                   else SemanticLevel.AREA)
-        gid = (_make_group_id(level, zone.id) if key[0] == "zone" else
-               f"{'facility' if level is SemanticLevel.FACILITY else 'area'}:building:{key[1]}")
+        source = "park" if key[0] == "zone" else "building"
+        gid = f"{level.value.lower()}:{source}:{key[1]}"
         for owned_zone in owned_zones:
             zone_to_group[owned_zone.id] = gid
         boundary_zone = max(owned_zones, key=lambda item: _polygon_area(item.boundary))
@@ -558,22 +526,24 @@ def build_facility_groups(mapdata: Any) -> FacilityGroupCatalog:
         ))
 
     group_by_id = {item.id: item for item in groups}
-    members_by_group: dict[str, list[int]] = defaultdict(list)
-    roots_by_group: dict[str, list[int]] = defaultdict(list)
     for root, members in components.items():
         zone = component_zone.get(root)
         if zone is None:
             continue
-        building_zone_kind.update({int(item.id): zone.kind for item in members})
-        building_zone_id.update({int(item.id): zone.id for item in members})
-        gid = zone_to_group.get(zone.id)
-        if gid and root in owned_components:
-            members_by_group[gid].extend(int(item.id) for item in members)
-            roots_by_group[gid].append(root)
+        for item in members:
+            bid = int(item.id)
+            building_zone_kind[bid] = zone.kind
+            building_zone_id[bid] = zone.id
+        if root in owned_components:
+            group = group_by_id[zone_to_group[zone.id]]
+            group.member_building_ids.extend(int(item.id) for item in members)
+            group.root_building_ids.append(root)
+            if len(members) == 1:
+                building_to_group[root] = group.id
 
-    for gid, group in group_by_id.items():
-        group.member_building_ids = sorted(set(members_by_group.get(gid, ())))
-        group.root_building_ids = sorted(set(roots_by_group.get(gid, ())))
+    for group in groups:
+        group.member_building_ids.sort()
+        group.root_building_ids.sort()
         if group.semantic_level is SemanticLevel.FACILITY and not group.name.text:
             owner_id = zone_by_id[group.source_zone_id].owner_building_id
             owner = by_id.get(owner_id)
@@ -582,16 +552,12 @@ def build_facility_groups(mapdata: Any) -> FacilityGroupCatalog:
 
     for root, members in components.items():
         if len(members) <= 1:
-            zone = component_zone.get(root)
-            gid = zone_to_group.get(zone.id) if zone is not None else None
-            if zone is not None and root in owned_components and gid:
-                building_to_group[int(members[0].id)] = gid
             continue
         zone = component_zone.get(root)
         parent_gid = (zone_to_group.get(zone.id, "") if zone is not None
                       and root in owned_components else "")
         gid = f"composite:building:{int(root)}"
-        root_name = _building_display_name(by_id.get(root, members[0]))
+        root_name = _building_display_name(by_id[root])
         groups.append(FacilityGroup(
             id=gid,
             semantic_level=SemanticLevel.COMPOSITE_BUILDING,
@@ -685,7 +651,6 @@ def build_facility_groups(mapdata: Any) -> FacilityGroupCatalog:
         building_zone_id=building_zone_id,
         zone_cells=by_cell,
         zone_cell_sizes=zone_cell_sizes,
-        zone_boundaries={zone.id: zone.boundary for zone in zones
-                         if zone.boundary is not None},
+        zone_boundaries=boundaries,
         issues=tuple(dict.fromkeys(issues)),
     )
