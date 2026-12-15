@@ -7,17 +7,17 @@ from .performance import perf_span, current_recorder
 
 from collections import defaultdict, deque
 from dataclasses import dataclass, field
-from math import hypot, floor
+from math import acos, ceil, floor, hypot, pi
 
 import shapely as sh
 
-from .surface_geometry import polygon_rings as _polygons, surface as _path
+from .surface_geometry import polygon_parts, polygon_rings as _polygons, surface as _path
 from .road_geometry import (HEIGHT_EPSILON, clip_polyline_span, _point_at_distance,
                             scale_footprint_width,
                             build_junction_mesh, junction_primary)
 from .road_hierarchy import RoadLevel, road_level_rank
 
-VERSION = 8
+VERSION = 9
 _EPS = 1e-6
 
 
@@ -36,6 +36,14 @@ def road_warning(report):
 def _rings(path):
     return [ring for polygon in _polygons(path) for ring in polygon
             if abs(sum(a[0]*b[1]-a[1]*b[0] for a, b in zip(ring, ring[1:]))) > _EPS]
+
+
+def _centerline_surface(road):
+    """Physical overlap only. Keep arc sagitta below 1 cm in world space."""
+    radius = max(road.width, .1) / 2
+    segments = ceil(pi / (4 * acos(1 - .01 / radius)))
+    line = sh.LineString([(p.x, p.z) for p in road.points])
+    return line.buffer(radius, quad_segs=segments, cap_style="round", join_style="round")
 
 
 class _ProjectionIndex:
@@ -96,7 +104,8 @@ def _cut(road, distance):
 def _split_surface(path, road, start, end, indexes):
     """沿最近的横向边界弦切分，而非无限直线，以免切到发夹弯的另一支。"""
     point, normal = _cut(road, end)
-    rings = _rings(path)
+    surfaces = list(polygon_parts(path))
+    rings = [tuple(poly.exterior.coords) for poly in surfaces]
     hits = []
     for ring_index, ring in enumerate(rings):
         for index, (a, b) in enumerate(zip(ring, ring[1:])):
@@ -126,15 +135,20 @@ def _split_surface(path, road, start, end, indexes):
     x, z, _, _ = _point_at_distance(road.points, (start+end)*.5)
     if sh.contains_xy(second, x, z):
         first, second = second, first
+    # 横向切口可能穿过孔洞，两段都须裁回原路面。
+    source = surfaces[left[1]]
+    if source.interiors:
+        first = first.intersection(source)
+        second = second.intersection(source)
     for index, other in enumerate(rings):
         if index == left[1]:
             continue
         # 不连通的占地区块仍保持各自的局部弧长归属。
         distance = _projection(road, *other[0], indexes)[1]
         if distance < end:
-            first = first.union(_path(other))
+            first = first.union(surfaces[index])
         else:
-            second = second.union(_path(other))
+            second = second.union(surfaces[index])
     return first, second
 
 
@@ -261,7 +275,7 @@ def _junction_paint_masks(scene, paths, height_ranges):
         modes = defaultdict(list)
         for sid in junction.segment_ids:
             road = scene.roads_by_id[sid]
-            if road.footprint is not None:
+            if road.footprint is not None and len(road.footprint.points) >= 3:
                 endpoint = road.points[0] if road.start_node_id == junction.node_id else road.points[-1]
                 modes[road.mode].append((endpoint.y, road))
         for candidates in modes.values():
@@ -284,13 +298,12 @@ def _junction_paint_masks(scene, paths, height_ranges):
                 primary = junction_primary(scene, active)
                 mesh = build_junction_mesh(scene, active, lambda road: road.width, lambda road: 0)
                 mask = sh.union_all([_path(ring) for ring in mesh.inner])
-                surface = sh.union_all([paths[road.id] for road in roads])
-                mask = mask.intersection(surface)
-                if mask.area <= _EPS:
-                    continue
-                for index, road in enumerate(roads):
-                    for other in roads[index+1:]:
-                        seams[min(road.id, other.id), max(road.id, other.id)].append(mask)
+                # 同层路段按各自路面裁色即可。只有跨坡接缝需要路口的联合范围。
+                if not same_grade:
+                    mask = mask.intersection(sh.union_all([paths[road.id] for road in roads]))
+                    for index, road in enumerate(roads):
+                        for other in roads[index+1:]:
+                            seams[min(road.id, other.id), max(road.id, other.id)].append(mask)
                 for road in roads:
                     if road.level is not primary.level:
                         masks[road.id].append((primary, mask))
@@ -308,17 +321,19 @@ def _paint_regions(road, region, boundaries, masks):
         if painted.area <= _EPS:
             continue
         # 只转移样式，各片段保持局部深度等级，包括坡道和桥梁落地点。
-        rings = tuple(_rings(painted))
-        result.append(RoadPaint(primary, rings,
-                                _clip_lines(boundaries, painted, rings), _polygons(painted)))
+        result.append(_paint_region(primary, painted, boundaries))
         remaining = remaining.difference(painted)
     if result:
         if remaining.area > _EPS:
-            rings = tuple(_rings(remaining))
-            result.insert(0, RoadPaint(road, rings,
-                                      _clip_lines(boundaries, remaining, rings), _polygons(remaining)))
+            result.insert(0, _paint_region(road, remaining, boundaries))
         return tuple(result)
     return ()
+
+
+def _paint_region(road, surface, boundaries):
+    polygons = _polygons(surface)
+    rings = tuple(ring for polygon in polygons for ring in polygon)
+    return RoadPaint(road, rings, _clip_lines(boundaries, surface, rings), polygons)
 
 
 def _ranks(nodes, constraints):
@@ -490,7 +505,7 @@ def _outer_boundaries(road, original, geometry, neighbor_cache, projection_index
     neighbor_ids = set(incidence[road.start_node_id]) | set(incidence[road.end_node_id])
     for other_id in sorted(neighbor_ids - {road.id}):
         other = scene.roads_by_id[other_id]
-        if other.footprint is None:
+        if other.footprint is None or len(other.footprint.points) < 3:
             continue
         if other_id not in neighbor_cache:
             # 只对接缝探测扩张 5 cm，覆盖路面和边界。
@@ -499,15 +514,19 @@ def _outer_boundaries(road, original, geometry, neighbor_cache, projection_index
             # 切点仍由真实外轮廓确定，不能用扩张后的描边缩短路肩。
             rings = geometry.surface_rings(other_id)
             edges = [edge for ring in rings for edge in zip(ring, ring[1:])]
-            neighbor_cache[other_id] = (border, _BoundaryIndex(edges),
-                                        border.bounds)
+            neighbor_cache[other_id] = (border, _BoundaryIndex(edges), border.bounds)
         border, edges, bbox = neighbor_cache[other_id]
         pair = min(road.id, other.id), max(road.id, other.id)
         low_b, high_b = geometry.height_ranges[other.id]
         same_grade = max(high_a, high_b)-min(low_a, low_b) < HEIGHT_EPSILON-1e-9
         neighbors.append((other, border, edges, bbox, same_grade,
                           geometry.seams.get(pair, ())))
+    if not neighbors:
+        return (original,)
     own = paths[road.id]
+    # 简单环的内侧由方向确定。修复后的复杂面仍按局部两侧判定。
+    simple = own.geom_type == "Polygon" and not own.is_empty and not own.interiors
+    inside_left = sh.is_ccw(own.exterior) if simple else None
     for a, b in zip(original, original[1:]):
         length = hypot(b[0]-a[0], b[1]-a[1])
         if length <= _EPS:
@@ -538,9 +557,11 @@ def _outer_boundaries(road, original, geometry, neighbor_cache, projection_index
                 if outward is None:
                     nx, nz = -(b[1]-a[1])*.1/length, (b[0]-a[0])*.1/length
                     left, right = (mx+nx, mz+nz), (mx-nx, mz-nz)
-                    inside = sh.contains_xy(own, *left)
-                    if inside == sh.contains_xy(own, *right):
-                        break
+                    inside = inside_left
+                    if inside is None:
+                        inside = sh.contains_xy(own, *left)
+                        if inside == sh.contains_xy(own, *right):
+                            break
                     outward = right if inside else left
                 if not sh.intersects_xy(border, *outward):
                     continue
@@ -582,8 +603,7 @@ def prepare_road_geometry(scene):
             if road.footprint is not None and len(road.footprint.points) >= 3:
                 path = _path([(p.x, p.z) for p in road.footprint.points])
             else:
-                line = sh.LineString([(p.x, p.z) for p in road.points])
-                path = line.buffer(max(road.width, .1) / 2, quad_segs=2)
+                path = _centerline_surface(road)
             paths[road.id] = path
             incidence[road.start_node_id].append(road.id)
             incidence[road.end_node_id].append(road.id)
@@ -601,48 +621,40 @@ def build_road_order(scene, *, accurate=True, geometry=None):
     if geometry is None:
         geometry = prepare_road_geometry(scene)
     paths, paint_masks = geometry.paths, geometry.paint_masks
-    grid = defaultdict(list)
     overlap_samples = 0
+    candidate_pairs = 0
     projection_indexes = {}
-    seen = set()
     with perf_span(None, "roads.order.overlaps"):
         if accurate and scene.height_reliable:
-            bounds = {i: path.bounds for i, path in paths.items() if not path.is_empty}
-            for road_id, (x0, z0, x1, z1) in bounds.items():
-                for gx in range(floor(x0/256), floor(x1/256)+1):
-                    for gz in range(floor(z0/256), floor(z1/256)+1):
-                        grid[gx, gz].append(road_id)
-            for bucket in grid.values():
-                for i, aid in enumerate(bucket):
-                    for bid in bucket[i+1:]:
-                        pair = min(aid, bid), max(aid, bid)
-                        if pair in seen:
-                            continue
-                        seen.add(pair)
-                        a, b = roads[aid], roads[bid]
-                        x0, z0, x1, z1 = bounds[aid]
-                        u0, v0, u1, v1 = bounds[bid]
-                        if x1 <= u0 or u1 <= x0 or z1 <= v0 or v1 <= z0:
-                            continue
-                        low_a, high_a = geometry.height_ranges[aid]
-                        low_b, high_b = geometry.height_ranges[bid]
-                        if max(high_a, high_b)-min(low_a, low_b) < HEIGHT_EPSILON-1e-9:
-                            continue
-                        overlap = paths[aid].intersection(paths[bid])
-                        if overlap.area <= _EPS:
-                            continue
-                        for ring in _rings(overlap):
-                            # 顶点加内部边采样能发现宽重叠区域中的高度反转，而不只看中心。
-                            samples = list(ring[:-1])
-                            samples += [((p[0]+q[0])*.5, (p[1]+q[1])*.5)
-                                        for p, q in zip(ring, ring[1:])]
-                            for x, z in samples:
-                                ay, ad = _projection(a, x, z, projection_indexes)
-                                by, bd = _projection(b, x, z, projection_indexes)
-                                if abs(ay-by) <= HEIGHT_EPSILON:
-                                    continue
-                                events.append((aid, ad, bid, bd) if ay < by else (bid, bd, aid, ad))
-                                overlap_samples += 1
+            # 每次只查询一条道路，避免长斜线和密集立交重复占用网格。
+            ids = list(paths)
+            tree = sh.STRtree(list(paths.values()))
+            for i, aid in enumerate(ids):
+                for j in tree.query(paths[aid]):
+                    if j <= i:
+                        continue
+                    bid = ids[j]
+                    candidate_pairs += 1
+                    a, b = roads[aid], roads[bid]
+                    low_a, high_a = geometry.height_ranges[aid]
+                    low_b, high_b = geometry.height_ranges[bid]
+                    if max(high_a, high_b)-min(low_a, low_b) < HEIGHT_EPSILON-1e-9:
+                        continue
+                    overlap = paths[aid].intersection(paths[bid])
+                    if overlap.area <= _EPS:
+                        continue
+                    for ring in _rings(overlap):
+                        # 顶点加内部边采样能发现宽重叠区域中的高度反转，而不只看中心。
+                        samples = list(ring[:-1])
+                        samples += [((p[0]+q[0])*.5, (p[1]+q[1])*.5)
+                                    for p, q in zip(ring, ring[1:])]
+                        for x, z in samples:
+                            ay, ad = _projection(a, x, z, projection_indexes)
+                            by, bd = _projection(b, x, z, projection_indexes)
+                            if abs(ay-by) <= HEIGHT_EPSILON:
+                                continue
+                            events.append((aid, ad, bid, bd) if ay < by else (bid, bd, aid, ad))
+                            overlap_samples += 1
     with perf_span(None, "roads.order.rank_constraints"):
         # 事件位置只为去重而量化，不参与高度排序。
         events = sorted(set((a, round(ad, 5), b, round(bd, 5)) for a, ad, b, bd in events))
@@ -683,7 +695,8 @@ def build_road_order(scene, *, accurate=True, geometry=None):
         for road in scene.roads:
             bounds = [0.0, *cuts[road.id], road.length]
             remainder = paths[road.id]
-            original = tuple((p.x, p.z) for p in road.footprint.points) if road.footprint else ()
+            original = (tuple((p.x, p.z) for p in road.footprint.points)
+                        if road.footprint and len(road.footprint.points) >= 3 else ())
             if original and original[0] != original[-1]:
                 original += (original[0],)
             boundaries = ()
@@ -747,8 +760,8 @@ def build_road_order(scene, *, accurate=True, geometry=None):
                        for group, pieces in sorted(flat_groups.items())],
     }
     if (recorder := current_recorder()) is not None:
-        recorder.set_counter("roads.order.grid_candidate_pairs", sum(len(v)*(len(v)-1)//2 for v in grid.values()))
-        recorder.set_counter("roads.order.unique_pairs", len(seen))
+        recorder.set_counter("roads.order.bbox_candidate_pairs", candidate_pairs)
+        recorder.set_counter("roads.order.unique_pairs", candidate_pairs)
         for key, value in result.diagnostics.items():
             if isinstance(value, (int, float)):
                 recorder.set_counter(f"roads.order.{key}", value)

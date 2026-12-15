@@ -4,12 +4,12 @@ from __future__ import annotations
 from collections import defaultdict
 from math import ceil
 
-import shapely as sh
-
-from .surface_geometry import polygon_rings, surface
 import contourpy
 import numpy as np
+import shapely as sh
 from PIL import Image, ImageFilter
+
+from .surface_geometry import polygon_rings, surface
 
 
 def district_grid_mask(items, cell, bounds, view):
