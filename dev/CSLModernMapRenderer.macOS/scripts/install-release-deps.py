@@ -16,7 +16,7 @@ if args.target.exists() and any(args.target.iterdir()):
 if platform.system() != 'Darwin' or platform.machine() != 'x86_64' or sys.version_info[:2] != (3, 13):
     parser.error('Use Intel macOS and Python 3.13 to build the release dependencies.')
 
-development = {'nuitka', 'pytest', 'iniconfig', 'pluggy', 'pygments', 'ordered-set', 'zstandard'}
+development = {'pytest', 'iniconfig', 'pluggy', 'pygments'}
 lock = Path(__file__).resolve().parents[1] / 'requirements-macos13.lock'
 requirements = [line for line in lock.read_text().splitlines()
                 if line and line.split('==', 1)[0] not in development]

@@ -1,0 +1,2 @@
+# 仅用于重新生成 viewer/src/transit-badge-layout.js
+pscript==0.8.1
