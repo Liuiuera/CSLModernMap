@@ -641,7 +641,6 @@ def _compile_pois(session, root, revision, sources, options, building_names, ico
         prefix = "transit-view-poi" if transit else "poi"
         catalog = session.poi_catalog(policy, override_path=mapping)
         groups = {str(group.id): group for group in catalog.facility_groups}
-        kinds = set(catalog.kinds)
         dependencies = icon_visibility_dependencies(catalog)
         settings = {
             "facility_hierarchy": cfg.get("facility_hierarchy", {}),
@@ -658,8 +657,6 @@ def _compile_pois(session, root, revision, sources, options, building_names, ico
             status, image, color = resolve(item.icon_key)
             if status == "hidden":
                 continue
-            if item.kind not in kinds:
-                status = "orphan"
             name = building_names.poi(item, groups)
             group = groups.get(item.group_id)
             group_name = poi_group_for(item)
