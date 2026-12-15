@@ -13,6 +13,7 @@ on:
       - 'dev/third_party/rmp/**'
       - 'assets/cn_icons/**'
       - 'tests/**'
+      - 'tools/dualbay/**'
       - 'version.json'
       - '.github/workflows/macos-ci.yml'
   pull_request:
@@ -27,6 +28,7 @@ on:
       - 'dev/third_party/rmp/**'
       - 'assets/cn_icons/**'
       - 'tests/**'
+      - 'tools/dualbay/**'
       - 'version.json'
       - '.github/workflows/macos-ci.yml'
   workflow_dispatch:
@@ -77,10 +79,12 @@ jobs:
           export CSLMM_ENGINE_PYTHON="$(command -v python)"
           export CSLMM_WORKSPACE_DIR="$RUNNER_TEMP"
           bash dev/CSLModernMapRenderer.macOS/scripts/build-dev.sh
-      - name: Engine and native smoke checks
+      - name: Run Dual Bay daily and upgrade checks
+        run: python -B tools/dualbay/driver.py daily upgrade
+      - name: Engine compatibility and native smoke checks
         run: |
           export CSLMM_NATIVE_DATA_DIR="$RUNNER_TEMP/cmm-test-data"
-          python -m pytest -q tests/test_engine.py tests/renderer/test_macos_legacy_settings.py tests/renderer/test_preview_export_sizing.py
+          python -m pytest -q tests/renderer/test_engine_compatibility.py tests/renderer/test_macos_*.py tests/renderer/test_preview_compatibility.py
           native=dev/CSLModernMapRenderer.macOS
           xcrun swiftc "$native/Sources/MapRangeBounds.swift" "$native/Tests/MapRangeChecks.swift" -o "$RUNNER_TEMP/map-range-checks"
           "$RUNNER_TEMP/map-range-checks"

@@ -5,7 +5,7 @@ import math
 import time
 
 from ..i18n import tr
-from ..transit import TYPE_REGISTRY, normalize_type, type_def
+from ..transit import TYPE_REGISTRY, normalize_type, resolve_enabled, type_def
 from ..transit_ui_schema import STYLE_FIELDS
 from ..view_settings import apply_view_options, default_view_settings, view_options
 
@@ -208,7 +208,8 @@ def _saved_ids(values):
 
 def options_for_view(section, *, metro, theme=None, style=None, line_ids=None):
     options = view_options(section, metro)
-    options["types"] = [kind for kind in options["types"] if kind in TYPE_REGISTRY]
+    # 旧版选择器曾单列 Blimp，导出器将飞艇线路归入 Airplane。
+    options["types"] = resolve_enabled([kind for kind in options["types"] if isinstance(kind, str)])
     if metro:
         saved = options.pop("line_ids", None)
         if saved is not None:

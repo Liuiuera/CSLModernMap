@@ -8,16 +8,20 @@ from PIL import Image
 import pytest
 
 from csmodernmap import gui_render_worker
-from csmodernmap.cmm import DocumentSession
+from csmodernmap.cmm import DocumentSession, load_document
+from csmodernmap.ui_contracts import ContextMode
 from csmodernmap.guir_backend import GuirBackend
 from csmodernmap.winui_engine import EngineServer, LoopScheduler
-from test_surface_model import _document
 
 
 @pytest.fixture
 def engine(tmp_path):
     scheduler = LoopScheduler()
     backend = GuirBackend(scheduler, settings_dir=tmp_path)
+    source = Path(__file__).parents[1] / "fixtures/tiny-city.cmm"
+    backend.document = load_document(source)
+    backend.session = DocumentSession(backend.document)
+    backend.source_file = str(source)
     server = EngineServer(io.StringIO(), io.StringIO(), backend)
     server.scheduler = scheduler
     events = []
@@ -27,6 +31,18 @@ def engine(tmp_path):
     finally:
         backend.close()
         server._preview_files.cleanup()
+
+
+def test_missing_file_clears_document_and_rejects_previous_edits(engine, tmp_path):
+    server, backend, scheduler, events = engine
+    assert server.dispatch("openDocument", {"path": str(tmp_path / "missing.cmm")})["started"]
+    backend._open_thread.join(5)
+    scheduler.pump()
+    failure, = [payload for name, payload in events if name == "documentOpenFailed"]
+    assert failure["operation"] == "open" and failure["category"] == "missing_file"
+    assert failure["documentEpoch"] == 1 and not backend.has_document
+    with pytest.raises(RuntimeError):
+        server.dispatch("setOutputOption", {"documentEpoch": 0, "key": "rotationDelta", "value": 90})
 
 
 def _set_opposite_overlap_policies(server):
@@ -49,9 +65,6 @@ def _assert_html_preview_policies(path):
 @pytest.mark.parametrize("context", ["normal", "transit"])
 def test_html_exports_without_preview_server_or_bundle(engine, tmp_path, context):
     server, backend, scheduler, events = engine
-    backend.document = _document()
-    backend.session = DocumentSession(backend.document)
-    backend.source_file = str(tmp_path / "city.cmm.gz")
     _set_opposite_overlap_policies(server)
     target = tmp_path / "map.html"
     assert server.dispatch("export", {"documentEpoch": 0, "requestId": "html-no-viewer",
@@ -72,9 +85,6 @@ def test_html_delivery_preserves_road_warning_and_honors_late_cancel(engine, tmp
     from csmodernmap.preview_road_order import road_warning
 
     server, backend, scheduler, events = engine
-    backend.document = _document()
-    backend.session = DocumentSession(backend.document)
-    backend.source_file = str(tmp_path / "city.cmm.gz")
     target = tmp_path / "map.html"
     target.write_bytes(b"previous")
     report = {"flatGroups": 1}
@@ -105,9 +115,6 @@ def test_html_delivery_preserves_road_warning_and_honors_late_cancel(engine, tmp
 @pytest.mark.parametrize("context", ["normal", "transit"])
 def test_browser_preview_generates_snapshot_without_changing_export_directory(engine, tmp_path, context):
     server, backend, scheduler, events = engine
-    backend.document = _document()
-    backend.session = DocumentSession(backend.document)
-    backend.source_file = str(tmp_path / "city.cmm.gz")
     _set_opposite_overlap_policies(server)
     original = backend.output_dir
     assert server.dispatch("openBrowserPreview", {
@@ -127,9 +134,6 @@ def test_browser_preview_generates_snapshot_without_changing_export_directory(en
 @pytest.mark.parametrize("context,worker", [("normal", "run_render_task"), ("transit", "run_transit_task")])
 def test_compatibility_image_uses_preview_policy(engine, monkeypatch, tmp_path, context, worker):
     server, backend, scheduler, events = engine
-    backend.document = _document()
-    backend.session = DocumentSession(backend.document)
-    backend.source_file = str(tmp_path / "city.cmm.gz")
     saved = server.dispatch("setPoiPolicy", {"documentEpoch": 0, "side": "preview", "view": context,
                                              "changes": {"density_tier": "very_dense"}})["profile"]
     jobs = []
@@ -155,3 +159,20 @@ def test_compatibility_image_uses_preview_policy(engine, monkeypatch, tmp_path, 
     path = server._compatibility_files[request_id]
     assert server.dispatch("releaseCompatibilityPreview", {"requestId": request_id})["released"]
     assert not path.exists()
+
+
+@pytest.mark.parametrize('value', [{'viewport': [1280, 720], 'radius': 4}, None, {}])
+def test_viewport_measurements_are_rejected_at_export_boundary(engine, value):
+    server = engine[0]
+    with pytest.raises(ValueError, match='retired'):
+        server._capture_output_snapshot(ContextMode.TRANSIT, 'PNG', {'previewSizing': value})
+    assert 'transport.fit_preview' not in server.snapshot()['fields']
+
+
+def test_export_captures_explicit_scale_without_browser_measurements(engine):
+    request = {'output': {'size': 8192, 'elementScale': .75}}
+    job, _, _ = engine[0]._capture_output_snapshot(ContextMode.TRANSIT, 'PNG', request)
+    request['output']['elementScale'] = 3
+    assert job['ui']['elementScale'] == .75
+    assert 'preview_sizing' not in job['ui']
+    assert 'station_size' not in job['opts']

@@ -1,4 +1,4 @@
-"""Run the public regression suite and keep a readable test log."""
+"""Run Dual Bay without the interactive Windows desktop and keep the package log."""
 from pathlib import Path
 import os
 import subprocess
@@ -12,13 +12,14 @@ def main() -> int:
     output.mkdir(exist_ok=True)
     report = output / "tests.txt"
     with report.open("w", encoding="utf-8") as stream:
-        result = subprocess.run(
-            [sys.executable, "-m", "pytest", str(ROOT / "tests"), "-q",
-             "-p", "no:cacheprovider", "--basetemp", str(output / "pytest")],
-            cwd=ROOT, stdout=stream, stderr=subprocess.STDOUT,
+        with subprocess.Popen(
+            [sys.executable, "-B", "-u", "tools/dualbay/driver.py", "ci"],
+            cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, encoding="utf-8",
             env={**os.environ, "PYTHONUTF8": "1", "PYTHONIOENCODING": "utf-8"},
-        )
-    print(report.read_text(encoding="utf-8"), end="")
+        ) as result:
+            for line in result.stdout:
+                print(line, end="", flush=True)
+                stream.write(line)
     return result.returncode
 
 

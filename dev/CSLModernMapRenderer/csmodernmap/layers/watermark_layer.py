@@ -166,7 +166,7 @@ class WatermarkLayer(Layer):
             return None
         ts = getattr(snap, "snapshot_time", None) or getattr(snap, "snapshotTime", None)
         if not ts and isinstance(snap, dict):
-            ts = snap.get("snapshot_time") or snap.get("snapshotTime")
+            ts = snap.get("snapshot_time") or snap.get("snapshotTime") or snap.get("timestamp")
         if not ts:
             # 类型化 TrafficSnapshot 的时间戳字段
             ts = getattr(snap, "timestamp", None)

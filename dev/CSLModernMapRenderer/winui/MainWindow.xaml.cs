@@ -137,6 +137,9 @@ public sealed partial class MainWindow : Window
             UpdateScaleAndLayout();
 
             await InitializeAsync(startupError);
+#if DEBUG
+            if (DualBay.Directory is not null) await RunDualBayAsync();
+#endif
         };
         Root.SizeChanged += (_, _) => UpdateScaleAndLayout();
     }
@@ -523,6 +526,9 @@ public sealed partial class MainWindow : Window
 
     private async Task OpenCityAsync()
     {
+#if DEBUG
+        if (DualBay.Directory is not null) { await OpenPathAsync(DualBay.Map); return; }
+#endif
         var picker = new FileOpenPicker();
         WinRT.Interop.InitializeWithWindow.Initialize(picker, WinRT.Interop.WindowNative.GetWindowHandle(this));
         picker.FileTypeFilter.Add(".mmap");

@@ -12,10 +12,10 @@ class BuildingCatalog:
     def __init__(self, document, use_game_names=False):
         self.document = document
         self.use_game_names = use_game_names
-        self.groups, _ = _components(document.buildings)
+        self.names = BuildingNames(document.buildings, use_game_names)
+        self.groups, _ = _components(self.names.buildings)
         self.roots = {item.id: root for root, items in self.groups.items() for item in items}
         self.categories = building_categories(document)
-        self.names = BuildingNames(document.buildings, use_game_names)
 
     def rows(self, style=None):
         from .poi_color import POIColorResolver
