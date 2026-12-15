@@ -71,8 +71,6 @@ def _build_command(mode: str, console: bool = False,
         "--noinclude-pytest-mode=nofollow",
         "--include-distribution-metadata=shapely",
         "--nofollow-import-to=webview,pythonnet",
-        "--nofollow-import-to=lxml.objectify,lxml.builder,lxml.sax,lxml.html,lxml.isoschematron",
-        "--include-module=lxml.etree",
         "--include-module=poi_icon_utils",
         "--nofollow-import-to=tkinter",
         # cn_icons 不是 Python package，运行时由资源路径工具定位；

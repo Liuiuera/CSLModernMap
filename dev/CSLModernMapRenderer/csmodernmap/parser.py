@@ -28,26 +28,14 @@ import gzip
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-from lxml import etree as LET
-
-from .data import Point
-
-# 地形文本节点可超过默认大小限制。
-_LXML_PARSER = LET.XMLParser(huge_tree=True)
-
 from .data import MapData, Point, SegmentType
 
 
 def _load_element_tree(path: str) -> ET.Element:
-    """读取 .mmap 或 .mmap.gz 文件，返回根元素。
-
-    使用必需依赖 lxml，保留大文本节点与 gzip 支持。
-    """
+    """以二进制流读取 .mmap 或 .mmap.gz，由 XML 声明决定编码。"""
     p = Path(path)
-    if p.suffix.lower() == ".gz":
-        with gzip.open(p, "rb") as f:
-            return LET.parse(f, parser=_LXML_PARSER).getroot()
-    return LET.parse(str(p), parser=_LXML_PARSER).getroot()
+    with (gzip.open(p, "rb") if p.suffix.lower() == ".gz" else p.open("rb")) as stream:
+        return ET.parse(stream).getroot()
 
 
 def _parse_pos(elem: ET.Element) -> Point:
