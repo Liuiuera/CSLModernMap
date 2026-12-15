@@ -6,6 +6,8 @@ import {completedRouteColor, missingRouteTrafficColor, mixedTrafficColor} from '
 import {geo} from './geometry';
 import {advance, angularDelta, approachZoom, guidanceDistance, nextManeuver, routeTrack, turnToward} from './simulation-motion';
 import {maneuverIcons} from './maneuver-icons';
+import {routePadding} from './viewport';
+import {optionArt} from './simulation-cards';
 import type {Maneuver, RouteResult} from './types';
 import './simulation.css';
 import type {Preview3D} from '../preview-3d';
@@ -24,12 +26,11 @@ export class NavigationSimulation {
   readonly startButton: HTMLButtonElement;
   private readonly settings = document.createElement('div');
   private readonly instruction = document.createElement('div');
+  private readonly guidance = document.createElement('div');
   private readonly footer = document.createElement('div');
-  private readonly view = document.createElement('select');
-  private readonly orientation = document.createElement('select');
-  private readonly speed = document.createElement('select');
+  private readonly view: RadioNodeList;
+  private readonly orientation: RadioNodeList;
   private readonly customSpeed = document.createElement('input');
-  private readonly customSpeedField: HTMLLabelElement;
   private readonly zoom = document.createElement('input');
   private readonly smooth = document.createElement('input');
   private readonly progress = document.createElement('input');
@@ -40,6 +41,8 @@ export class NavigationSimulation {
   private readonly nextRoad = document.createElement('span');
   private readonly remainingTime = document.createElement('strong');
   private readonly remainingDistance = document.createElement('strong');
+  private readonly arrival = document.createElement('span');
+  private readonly afterTurn = document.createElement('div');
   private readonly play: HTMLButtonElement;
   private readonly followButton: HTMLButtonElement;
   private readonly marker: maplibregl.Marker;
@@ -82,22 +85,39 @@ export class NavigationSimulation {
     this.instruction.className = 'navigation-simulation-instruction';
     this.footer.className = 'navigation-simulation-footer';
     const heading = document.createElement('div'); heading.className = 'navigation-heading';
-    const title = document.createElement('h2'); title.dataset.simulationKey = 'title';
-    heading.append(title, this.button('exit', () => { this.stop(); this.startButton.focus(); }));
-    const options = document.createElement('div'); options.className = 'navigation-simulation-options';
-    this.select(this.view, ['flat', 'tilt', 'buildings']); this.view.value = 'tilt';
-    this.view.title = text('buildingHeight');
-    this.select(this.orientation, ['north', 'heading']); this.orientation.value = 'heading';
-    this.select(this.speed, [...Object.keys(speedPresets), 'custom']); this.speed.value = 'standard';
+    const title = document.createElement('h2'); title.dataset.simulationKey = 'settings';
+    const exit = this.button('exit', () => { this.stop(); this.startButton.focus(); });
+    exit.className = 'map-exit';
+    heading.append(title);
+    const options = document.createElement('form'); options.className = 'navigation-simulation-options';
+    options.onsubmit = event => { event.preventDefault(); this.customSpeed.blur(); };
+    this.view = this.cards(options, 'view', ['flat', 'tilt', 'buildings'], 'tilt', mode => {
+      this.preview3d.setEnabled(mode === 'buildings', false);
+      if (!this.following) this.map.easeTo({pitch: this.targetPitch(), duration: 250});
+      this.wake();
+    });
+    this.orientation = this.cards(options, 'orientation', ['north', 'heading'], 'heading', () => this.follow());
     this.customSpeed.type = 'number'; this.customSpeed.min = '0'; this.customSpeed.step = 'any';
-    this.customSpeed.required = true; this.customSpeed.value = String(this.speedKmh);
-    this.customSpeedField = this.field('customSpeed', this.customSpeed); this.customSpeedField.hidden = true;
-    this.range(this.zoom, 14, 21, .1, 18);
-    this.smooth.type = 'checkbox'; this.smooth.checked = true;
+    this.customSpeed.required = true; this.customSpeed.disabled = true; this.customSpeed.value = String(this.speedKmh);
+    this.customSpeed.inputMode = 'decimal'; this.customSpeed.dataset.simulationLabel = 'customSpeed';
+    const speedRow = document.createElement('div'); speedRow.className = 'map-speed';
+    const speedTitle = document.createElement('span'); speedTitle.dataset.simulationKey = 'speed';
+    const custom = document.createElement('label'); custom.hidden = true;
+    custom.append(this.customSpeed, 'km/h');
     this.speedValue.textContent = `${this.speedKmh} km/h`;
-    options.append(this.field('view', this.view), this.field('orientation', this.orientation),
-      this.field('speed', this.speed, this.speedValue), this.customSpeedField,
-      this.field('zoom', this.zoom), this.field('smooth', this.smooth));
+    speedRow.append(speedTitle, this.speedValue, custom); options.append(speedRow);
+    this.cards(options, 'speed', [...Object.keys(speedPresets), 'custom'], 'standard', key => {
+      this.customSpeed.disabled = custom.hidden = key !== 'custom'; this.speedValue.hidden = !custom.hidden;
+      if (custom.hidden) this.setSpeed(speedPresets[key as keyof typeof speedPresets]);
+      else { this.applyCustomSpeed(); this.customSpeed.focus(); this.customSpeed.select(); }
+    });
+    this.range(this.zoom, 14, 21, .1, 15.6);
+    this.smooth.type = 'checkbox'; this.smooth.checked = true;
+    this.smooth.setAttribute('role', 'switch');
+    const zoomValue = document.createElement('output'); zoomValue.value = this.zoom.value;
+    const tuning = document.createElement('div'); tuning.className = 'map-tuning';
+    tuning.append(this.field('zoom', this.zoom, zoomValue), this.field('smooth', this.smooth));
+    options.append(tuning);
     const settingsToggle = this.button('settings', () => {
       const expanded = this.settings.classList.toggle('expanded'); settingsToggle.setAttribute('aria-expanded', String(expanded));
     });
@@ -105,7 +125,10 @@ export class NavigationSimulation {
     this.settings.append(heading, options);
     this.turn.className = 'navigation-simulation-turn'; this.turn.setAttribute('aria-hidden', 'true');
     const maneuver = document.createElement('div'); maneuver.append(this.nextDistance, this.nextRoad);
+    this.afterTurn.className = 'map-after-turn';
     this.instruction.append(this.turn, maneuver);
+    this.guidance.className = 'map-guidance';
+    this.guidance.append(this.instruction, this.afterTurn);
     const metrics = document.createElement('div'); metrics.className = 'navigation-simulation-metrics';
     for (const [key, value] of [['remainingTime', this.remainingTime], ['remainingDistance', this.remainingDistance]] as const) {
       const item = document.createElement('div'), label = document.createElement('span'); label.dataset.simulationKey = key;
@@ -115,32 +138,35 @@ export class NavigationSimulation {
     this.play = this.button('pause', () => this.playing ? this.pause() : this.resume());
     delete this.play.dataset.simulationKey; this.play.className = 'navigation-simulation-play';
     this.followButton = this.button('follow', () => this.follow());
-    actions.append(this.play, this.button('restart', () => { this.pause(); this.seek(0); this.follow(); }),
-      this.button('overview', () => this.overview()), this.followButton, settingsToggle);
+    this.arrival.className = 'map-arrival'; metrics.append(this.arrival);
+    const extras = document.createElement('div'); extras.className = 'map-extras';
+    const dismiss = () => this.closeSettings();
+    const close = document.createElement('button');
+    close.type = 'button'; close.className = 'map-dismiss';
+    close.append(controlIcon('x')); close.onclick = dismiss; heading.append(close);
+    extras.append(this.button('restart', () => { dismiss(); this.pause(); this.seek(0); this.follow(); }),
+      this.button('overview', () => { dismiss(); this.overview(); }));
+    this.settings.append(extras);
+    this.map.on('click', this.dismissSettings);
+    const floating = document.createElement('aside'); floating.className = 'map-floating';
+    floating.append(this.settings, this.followButton, settingsToggle);
+    actions.append(this.play, exit);
     this.range(this.progress, 0, 1000, 1, 0); this.progress.className = 'navigation-simulation-progress';
     this.progress.style.setProperty('--navigation-completed-color', completedRouteColor);
     this.progress.dataset.simulationLabel = 'progress';
     this.footer.append(metrics, this.progress, actions);
     this.settings.hidden = this.instruction.hidden = this.footer.hidden = true;
-    root.append(this.settings, this.instruction, this.footer);
+    root.append(this.guidance, floating, this.footer);
     const element = document.createElement('div'); element.className = 'navigation-car';
     element.innerHTML = '<svg viewBox="0 0 36 42" width="36" height="42" aria-hidden="true"><path d="M18 3L32 36L18 29L4 36Z" stroke-width="3" stroke-linejoin="round"/></svg>';
     this.marker = new maplibregl.Marker({element, rotationAlignment: 'map', pitchAlignment: 'viewport'});
-    this.view.onchange = () => {
-      this.preview3d.setEnabled(this.view.value === 'buildings', false);
-      if (!this.following) this.map.easeTo({pitch: this.targetPitch(), duration: 250});
-      this.wake();
-    };
-    this.orientation.onchange = () => this.follow();
     this.smooth.onchange = () => this.wake();
-    this.speed.onchange = () => {
-      const custom = this.speed.value === 'custom'; this.customSpeedField.hidden = !custom;
-      if (custom) { this.applyCustomSpeed(); this.customSpeed.focus(); }
-      else this.setSpeed(speedPresets[this.speed.value as keyof typeof speedPresets]);
-    };
     this.customSpeed.oninput = () => this.applyCustomSpeed();
     this.customSpeed.onchange = () => this.customSpeed.reportValidity();
-    this.zoom.oninput = () => { this.follow(); this.map.setZoom(Number(this.zoom.value)); };
+    this.zoom.oninput = () => {
+      zoomValue.value = Number(this.zoom.value).toFixed(1);
+      this.follow(); this.map.setZoom(Number(this.zoom.value));
+    };
     this.progress.oninput = () => { if (this.track) this.seek(Number(this.progress.value)/1000*this.track.total); };
     map.on('pitchstart', this.mapGesture); map.on('dragstart', this.mapGesture); map.on('zoomstart', this.mapGesture); map.on('rotatestart', this.mapGesture);
     map.on('resize', this.resized);
@@ -149,6 +175,13 @@ export class NavigationSimulation {
   }
 
   get active(): boolean { return this.savedCamera !== null; }
+  private readonly dismissSettings = () => this.closeSettings();
+  closeSettings(): boolean {
+    if (!this.settings.classList.contains('expanded')) return false;
+    this.settings.classList.remove('expanded');
+    this.root.querySelector('.navigation-simulation-settings-toggle')!.setAttribute('aria-expanded','false');
+    return true;
+  }
   get followingCamera(): boolean { return this.active && this.following; }
 
   private setSpeed(speed: number): void {
@@ -166,9 +199,20 @@ export class NavigationSimulation {
     const b = document.createElement('button'); b.type = 'button'; b.dataset.simulationKey = key;
     setButtonContent(b, text(key), simulationIcons[key]); b.onclick = action; return b;
   }
-  private select(select: HTMLSelectElement, keys: string[]): void {
-    for (const key of keys) { const option = document.createElement('option'); option.value = key;
-      option.dataset.simulationKey = key; select.append(option); }
+  private cards(parent: HTMLFormElement, group: string, keys: string[], initial: string, change: (key: string) => void): RadioNodeList {
+    const field = document.createElement('fieldset'); field.dataset.simulationLabel = group;
+    field.className = 'map-cards';
+    for (const key of keys) {
+      const label = document.createElement('label'), input = document.createElement('input');
+      input.type = 'radio'; input.name = group; input.value = key; input.checked = key === initial;
+      input.onchange = () => change(key);
+      const caption = document.createElement('span'); caption.dataset.simulationKey = key;
+      const art = optionArt(key);
+      if (art) label.append(art);
+      label.append(input, caption); field.append(label);
+    }
+    parent.append(field);
+    return parent.elements.namedItem(group) as RadioNodeList;
   }
   private range(input: HTMLInputElement, min: number, max: number, step: number, value: number): void {
     input.type = 'range'; input.min = String(min); input.max = String(max); input.step = String(step); input.value = String(value);
@@ -184,7 +228,10 @@ export class NavigationSimulation {
       else el.textContent = text(key);
     }
     for (const el of this.root.querySelectorAll<HTMLElement>('[data-simulation-label]')) el.setAttribute('aria-label', text(el.dataset.simulationLabel!));
-    this.view.title = text('buildingHeight'); setButtonContent(this.startButton, text('start'), 'navigation'); this.updateUI();
+    this.settings.querySelector('.map-dismiss')!.setAttribute('aria-label', i18n.t('controls_close'));
+    delete this.afterTurn.dataset.kind;
+    this.settings.querySelector<HTMLElement>('[data-simulation-key=buildings]')!.title = text('buildingHeight');
+    setButtonContent(this.startButton, text('start'), 'navigation'); this.updateUI();
   }
 
   setRoute(route: RouteResult | null): void {
@@ -237,6 +284,7 @@ export class NavigationSimulation {
     this.marker.remove();
     this.preview3d.setEnabled(this.saved3D, false);
     this.root.classList.remove('navigation-simulation-active');
+    this.closeSettings();
     this.settings.hidden = this.instruction.hidden = this.footer.hidden = true;
     const camera = this.savedCamera!; this.savedCamera = null; this.map.stop();
     if (restoreCamera) this.map.jumpTo(camera);
@@ -280,16 +328,15 @@ export class NavigationSimulation {
     if (!this.route) return;
     this.detach(); this.view.value = 'flat'; this.preview3d.reset();
     const bounds = new maplibregl.LngLatBounds(); this.route.geometry.forEach(p => bounds.extend(geo(p)));
-    this.map.fitBounds(bounds, {bearing: 0, pitch: 0, maxZoom: 18, duration: 300,
-      padding: {top: 130, bottom: 210, left: window.innerWidth > 680 ? 330 : 35, right: 35}});
+    const padding = routePadding(this.map, this.guidance, this.footer);
+    if (padding) this.map.fitBounds(bounds, {bearing: 0, pitch: 0, maxZoom: 18, duration: 300, padding});
   }
   private targetPitch(): number { return this.view.value === 'flat' ? 0 : 52; }
   private targetZoom(): number {
     return approachZoom(Number(this.zoom.value), this.turnDistance);
   }
   private followPadding() {
-    return {top: this.map.getContainer().clientHeight*.16, bottom: 0,
-      left: window.innerWidth <= 680 ? 0 : 310, right: 0};
+    return {top: this.map.getContainer().clientHeight*.16, bottom: 0, left: 0, right: 0};
   }
   set3DEnabled(enabled: boolean): void {
     if (!this.active) return;
@@ -341,6 +388,9 @@ export class NavigationSimulation {
     this.turnDistance = this.track.straightAhead(this.meters, next.remainingM);
     const remaining = Math.max(0, this.track.total-this.meters), seconds = Math.ceil(remaining/(this.speedKmh/3.6));
     updateText(this.remainingDistance, guidanceDistance(remaining));
+    const eta = new Date(Date.now() + seconds * 1000);
+    const clock = [eta.getHours(),eta.getMinutes()].map(v => String(v).padStart(2,'0')).join(':');
+    updateText(this.arrival, remaining < .1 ? i18n.t('map_arrived') : i18n.t('map_eta', {time:clock}));
     updateText(this.remainingTime, seconds < 60 ? text('seconds', {seconds})
       : text('minutes', {minutes: Math.floor(seconds/60), seconds: seconds%60}));
     this.updateProgress();
@@ -348,6 +398,13 @@ export class NavigationSimulation {
     if (this.displayedTurn !== next.kind) {
       this.turn.replaceChildren(controlIcon(maneuverIcons[next.kind]));
       this.displayedTurn = next.kind;
+    }
+    const after = next.kind !== 'arrive' ? nextManeuver(this.route, this.meters + next.remainingM) : null;
+    this.afterTurn.hidden = !after;
+    if (after && this.afterTurn.dataset.kind !== after.kind) {
+      this.afterTurn.dataset.kind = after.kind;
+      this.afterTurn.replaceChildren(i18n.t('map_then'),controlIcon(maneuverIcons[after.kind]));
+      this.afterTurn.setAttribute('aria-label',i18n.t('map_then') + ' ' + (after.kind === 'uTurn' ? i18n.t('navigation_uTurn') : text(after.kind)));
     }
     updateText(this.nextDistance, remaining < .1 ? text('arrived') : guidanceDistance(next.remainingM));
     const instruction = next.kind === 'uTurn' ? i18n.t('navigation_uTurn') : text(next.kind);
@@ -379,6 +436,7 @@ export class NavigationSimulation {
   dispose(): void {
     this.stop(); this.settings.remove(); this.instruction.remove(); this.footer.remove();
     this.map.off('pitchstart', this.mapGesture); this.map.off('dragstart', this.mapGesture); this.map.off('zoomstart', this.mapGesture); this.map.off('rotatestart', this.mapGesture);
+    this.map.off('click', this.dismissSettings);
     this.map.off('resize', this.resized);
     document.removeEventListener('visibilitychange', this.visibilityChanged); i18n.off('languageChanged', this.languageChanged);
   }

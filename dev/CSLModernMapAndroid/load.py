@@ -15,29 +15,18 @@ adb = ['adb.exe', '-s', serial] if serial else ['adb.exe', '-e']
 
 
 def build_viewer(release, offline):
-    # 保持桌面 Viewer 和依赖锁文件不变，在构建目录叠加手机端源文件。
-    renderer = here.parent / 'CSLModernMapRenderer'
-    build = here / 'build'
-    viewer = build / 'viewer'
-    viewer.mkdir(parents=True, exist_ok=True)
-    for rel in ('csmodernmap/transit_badge_layout.py', 'resources/fonts/Tabler-LICENSE.txt'):
-        (build / rel).parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(renderer / rel, build / rel)
-    shared = renderer / 'viewer'
-    for name in ('package.json', 'package-lock.json', 'index.html', 'tsconfig.json', 'vite.config.ts', 'PScript-LICENSE.txt'):
-        shutil.copyfile(shared / name, viewer / name)
-    for name in ('public', 'src'):
-        shutil.copytree(shared / name, viewer / name, dirs_exist_ok=True)
-    shutil.copytree(here / 'viewer/src', viewer / 'src', dirs_exist_ok=True)
+    viewer = here.parent / 'CSLModernMapRenderer/viewer'
     lock = (viewer / 'package-lock.json').read_bytes()
     stamp = viewer / 'node_modules/.cmm-lock'
     if not stamp.exists() or stamp.read_bytes() != lock:
         subprocess.run(['npm.cmd', 'ci', *offline, '--ignore-scripts', '--no-audit', '--no-fund'], cwd=viewer, check=True)
         stamp.write_bytes(lock)
     env = dict(os.environ, VITE_CSLMM_NATIVE_CHECKS='0' if release else '1')
-    for task in ('typecheck', 'build'):
-        subprocess.run(['npm.cmd', 'run', task], cwd=viewer, env=env, check=True)
-    return viewer / 'dist'
+    subprocess.run(['npm.cmd', 'run', 'typecheck'], cwd=viewer, check=True)
+    # 调试探针只进安卓调试包，避免污染桌面导出使用的正式资源。
+    dist = viewer / 'dist' if release else here / 'build/debug-viewer'
+    subprocess.run(['npm.cmd', 'run', 'build', '--', '--outDir', str(dist)], cwd=viewer, env=env, check=True)
+    return dist
 
 
 def read(*args):

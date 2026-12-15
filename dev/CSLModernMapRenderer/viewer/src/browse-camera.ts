@@ -3,7 +3,7 @@ import type {SceneManifest} from './scene-resources';
 
 const mercator = MercatorCoordinate.fromLngLat;
 
-export function phoneCamera(map: MapLibreMap, geoBounds: SceneManifest['world']['geoBounds'], bearing: number) {
+export function browseCamera(map: MapLibreMap, geoBounds: SceneManifest['world']['geoBounds'], bearing: number) {
   const bounds = new LngLatBounds(geoBounds);
   const nw = mercator(bounds.getNorthWest()), se = mercator(bounds.getSouthEast());
   const center = new MercatorCoordinate((nw.x + se.x) / 2, (nw.y + se.y) / 2).toLngLat();

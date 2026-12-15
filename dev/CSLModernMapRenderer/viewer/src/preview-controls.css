@@ -46,7 +46,6 @@ html[data-ui-appearance="dark"] :is(.preview-controls, .preview-guide, .preview-
 .preview-search-heading:hover, .preview-search-more:hover, .preview-search-more[aria-selected="true"],
 .preview-search-group[aria-selected="true"] > .preview-search-heading { background: var(--preview-hover); }
 .preview-search-row .navigation-control { position: static; max-width: none; }
-.preview-search-row .navigation-panel { position: absolute; top: 36px; left: 0; width: 340px; max-width: calc(100vw - 24px); max-height: calc(100vh - 110px); }
 .preview-search-row:has(.navigation-simulation-active) .preview-search { display: none; }
 @media (min-width: 681px) {
   .preview-search-row .navigation-simulation-settings { position: absolute; top: 36px; left: 0; }
@@ -99,12 +98,10 @@ html[data-ui-appearance="dark"] .maplibregl-ctrl-icon { filter: invert(1); }
   .preview-search-row { right: 12px; }
   .preview-search { flex: 1; }
   .preview-search input { font-size: 16px; }
-  .preview-search-row .navigation-panel { position: fixed; top: auto; left: 8px; right: 8px; bottom: 30px; width: auto; max-width: none; max-height: 55vh; }
   .preview-guide-content { padding: 20px; }
 }
 @media (pointer: coarse) {
   :is(.preview-controls, .preview-view-actions) button, .preview-layer-panel label { min-height: 44px; }
-  .preview-search-row .navigation-panel { top: 46px; }
 }
 @media (forced-colors: active) {
   .preview-guide::backdrop { backdrop-filter: none; background: Canvas; opacity: .85; }
@@ -128,7 +125,6 @@ html[data-ui-appearance="dark"] .maplibregl-ctrl-icon { filter: invert(1); }
 .preview-controls-collapsed .preview-layers > button { display: none; }
 .preview-controls-collapsed .preview-layer-panel { bottom: 0; max-height: calc(100vh - 110px); }
 .preview-controls-collapsed .preview-search-results { max-height: min(400px, calc(100vh - 184px)); }
-.preview-controls-collapsed .preview-search-row .navigation-panel { max-height: calc(100vh - 154px); }
 .preview-controls-collapsed .maplibregl-ctrl-bottom-right > .preview-view-actions { margin-right: 0; align-items: end; }
 .preview-controls-collapsed .maplibregl-ctrl-bottom-right > .preview-3d { margin-right: 0; }
 .preview-controls-collapsed .preview-view-actions > :is(.preview-edge-tab, .preview-collapse-toggle) { border-radius: 4px 0 0 4px; }
@@ -138,6 +134,3 @@ html[data-ui-appearance="dark"] .maplibregl-ctrl-icon { filter: invert(1); }
 .preview-controls-collapsed:not([data-preview-open-group="view"]) .preview-rotation,
 .preview-controls-collapsed:not([data-preview-open-group="view"]) .preview-3d,
 .preview-controls-collapsed:not([data-preview-open-group="view"]) .preview-view-actions > :not(.preview-edge-tab, .preview-collapse-toggle) { display: none; }
-@media (max-width: 520px) {
-  .preview-search-row .navigation-panel, .preview-controls-collapsed .preview-search-row .navigation-panel { top: auto; max-height: 55vh; }
-}

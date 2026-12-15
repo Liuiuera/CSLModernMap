@@ -10,6 +10,7 @@ import {RoutingClient} from './client';
 import {cumulative, fromGeo, geo, pointAt} from './geometry';
 import {RoutingError} from './types';
 import {NavigationSimulation} from './simulation';
+import {routePadding} from './viewport';
 import {maneuverIcons} from './maneuver-icons';
 import type {Preview3D} from '../preview-3d';
 import {canSimplify, renderRouteFeatures} from './route-stroke';
@@ -46,7 +47,6 @@ export class NavigationControl {
   private panelOpened: () => void = () => {};
   onNavigationOpened: () => void = () => {};
   onRideSegmentsOnlyChanged: (route: RouteResult | null, stations: NavigationPackage['stationObjects']) => void = () => {};
-  private immersive = false;
   private readonly message = navElement('div', 'status');
   private readonly incompleteNotice = navElement('div', 'export-notice');
   private readonly summary = navElement('div', 'routes');
@@ -118,22 +118,7 @@ export class NavigationControl {
   private previewTimer = 0;
   private readonly languageChanged = () => this.translate();
   private readonly keydown = (event: KeyboardEvent) => {
-    if (event.key !== 'Escape' || event.defaultPrevented) return;
-    if (!this.modeOptions.hidden) {
-      this.setTransitOptionsOpen(false); this.modeOptionsButton.focus();
-      event.preventDefault(); return;
-    }
-    if (!this.preferences.hidden) {
-      this.setPreferencesOpen(false); this.preferencesButton.focus();
-      event.preventDefault(); return;
-    }
-    if (this.simulation.active) this.simulation.stop();
-    else if (this.detailsOpen) this.showTransitDetails(false);
-    else if (!this.immersive || this.picking || this.busy || this.popup?.isOpen()) this.cancel();
-    else if (!this.panel.hidden) {
-      this.hidePanel(); this.root.querySelector('button')?.focus();
-    } else return;
-    if (this.immersive) event.preventDefault();
+    if (event.key === 'Escape' && !event.defaultPrevented && this.handleBack(true)) event.preventDefault();
   };
 
   constructor(private readonly map: MapLibreMap,
@@ -206,6 +191,9 @@ export class NavigationControl {
     this.summary.setAttribute('role', 'group');
     const stepsTitle = document.createElement('summary'); stepsTitle.dataset.navigationKey = 'routeDetails';
     this.routeDetails.append(stepsTitle, this.steps); this.routeDetails.hidden = true;
+    this.panelSize.observe(this.panel);
+    this.panelSize.observe(endpointButtons);
+    this.panelSize.observe(map.getContainer());
     this.transitDetails.hidden = true;
     this.transitDetails.tabIndex = -1;
     this.transitDetails.append(this.transitSteps);
@@ -218,7 +206,10 @@ export class NavigationControl {
     this.rideSegmentsOnly.addEventListener('change', () => this.updateDetailView());
     const caption = document.createElement('span'); caption.dataset.navigationKey = 'hideOtherTransitLines';
     this.rideSegmentsLabel.append(this.rideSegmentsOnly, caption);
-    this.panel.append(heading, endpointButtons, this.modes, tools, this.preferences, this.modeOptions, this.placeResults, this.morePlaces, setupActions,
+    const search = navElement('div', 'search');
+    search.append(endpointButtons, this.placeResults, this.morePlaces);
+    this.root.append(search);
+    this.panel.append(heading, this.modes, tools, this.preferences, this.modeOptions, setupActions,
       this.rideSegmentsLabel, this.summary, this.transitDetails, this.resultActions, this.routeDetails);
     for (const name of ['click', 'dblclick', 'pointerdown', 'touchstart'] as const)
       this.panel.addEventListener(name, event => event.stopPropagation());
@@ -232,7 +223,7 @@ export class NavigationControl {
       if (event.points.length !== 1 || this.selectionActive() || !this.loader) return;
       this.longPress = window.setTimeout(() => this.menu(event.lngLat), 650);
     });
-    for (const name of ['touchmove', 'touchend', 'dragstart'] as const)
+    for (const name of ['touchmove', 'touchend', 'touchcancel', 'dragstart'] as const)
       map.on(name, () => window.clearTimeout(this.longPress));
     map.on('zoomend', () => {
       const source = map.getSource('navigation') as GeoJSONSource | undefined;
@@ -346,6 +337,7 @@ export class NavigationControl {
   }
 
   private submitPlace(candidate: Candidate): void {
+    if (this.picking) this.placeInputs[this.picking].blur();
     const feature = candidate.feature, geometry = feature.geometry;
     let anchor = feature.properties.navigationAnchor as number[] | undefined;
     let context = candidate.kind === 'road' ? 'roadReference' : candidate.kind === 'building' ? 'buildingReference' : 'areaReference';
@@ -372,6 +364,7 @@ export class NavigationControl {
   }
 
   hidePanel(): void {
+    this.setPreferencesOpen(false); this.setTransitOptionsOpen(false);
     if (this.panel.hidden) { this.cancel(); return; }
     this.panel.hidden = true; this.clearRoute();
     this.root.querySelector('button')?.setAttribute('aria-expanded', 'false');
@@ -453,6 +446,30 @@ export class NavigationControl {
   get selectingPoint(): boolean { return this.picking !== null; }
   get hasRoute(): boolean { return this.result !== null; }
   get isOpen(): boolean { return !this.panel.hidden; }
+  handleBack(keyboard = false): boolean {
+    if (this.popup?.isOpen()) this.popup.remove();
+    else if (this.simulation.active) {
+      if (!this.simulation.closeSettings()) this.simulation.stop();
+    } else if (!this.isOpen) return false;
+    else if (!this.placeResults.hidden) {
+      this.placeInputs.origin.blur(); this.placeInputs.destination.blur();
+      this.cancel();
+    } else if (!this.modeOptions.hidden) {
+      this.setTransitOptionsOpen(false);
+      if (keyboard) this.modeOptionsButton.focus();
+    } else if (!this.preferences.hidden) {
+      this.setPreferencesOpen(false);
+      if (keyboard) this.preferencesButton.focus();
+    } else if (this.detailsOpen) this.showTransitDetails(false);
+    else if (this.routeDetails.open) this.routeDetails.open = false;
+    else if (this.busy || (keyboard && this.picking)) this.cancel();
+    else {
+      this.hidePanel();
+      if (keyboard) this.root.querySelector('button')?.focus();
+    }
+    return true;
+  }
+
   get available(): boolean { return this.loader !== null; }
 
   async lineDirections(lineId: string): Promise<LineDirection[]> {
@@ -470,7 +487,6 @@ export class NavigationControl {
     void this.choose(fromGeo(location.toArray()), place);
   }
 
-  setImmersive(immersive: boolean): void { this.immersive = immersive; }
 
   private translate(): void {
     for (const element of this.root.querySelectorAll<HTMLElement>('[data-navigation-key]')) {
@@ -478,6 +494,8 @@ export class NavigationControl {
       if (element instanceof HTMLButtonElement && actionIcons[key]) setButtonContent(element, text(key), actionIcons[key]);
       else element.textContent = text(key);
     }
+    this.preferencesButton.setAttribute('aria-label', text('preferences'));
+    this.modeOptionsButton.setAttribute('aria-label', text('transitOptions'));
     this.root.setAttribute('aria-label', text('title'));
     for (const element of this.root.querySelectorAll<HTMLElement>('[data-navigation-label]')) element.setAttribute('aria-label', text(element.dataset.navigationLabel!));
     for (const button of this.panel.querySelectorAll<HTMLButtonElement>('button[data-navigation-label]')) button.title = button.getAttribute('aria-label')!;
@@ -524,6 +542,7 @@ export class NavigationControl {
   }
 
   dispose(): void {
+    this.panelSize.disconnect();
     this.clear(); this.simulation.dispose(); this.root.remove(); i18n.off('languageChanged', this.languageChanged);
     window.removeEventListener('keydown', this.keydown); window.clearTimeout(this.longPress);
   }
@@ -729,10 +748,12 @@ export class NavigationControl {
       this.renderCards(); this.draw(); this.displayResult();
       if (!this.result) this.message.textContent = text('NO_PATH');
       if (this.drivingRoutes.length) this.fitGeometry(this.drivingRoutes.flatMap(({route}) => route.geometry));
+      else if (this.result) this.fitRoute();
     });
   }
 
   private resetResults(busy = false): void {
+    this.routeDetails.open = false;
     this.detailsOpen = false; this.selectedLeg = null;
     this.transitRoutes = []; this.selectedCandidateId = null; this.transitSort = 'balanced';
     this.drivingRoutes = []; this.drivingSort = 'car-balanced'; this.noPath = false; this.busy = busy;
@@ -874,18 +895,31 @@ export class NavigationControl {
     }
   }
 
+  // 从模拟导航返回时会重新显示相同的面板，保留已经恢复的地图视角。
+  private routeInsets?: ReturnType<typeof routePadding>;
+
+  private readonly panelSize = new ResizeObserver(entries => {
+    if (!this.result || !this.panel.getClientRects().length || this.simulation.active || this.selectedLeg !== null) return;
+    if (entries.some(entry => entry.target === this.map.getContainer())) { this.fitRoute(); return; }
+    const padding = routePadding(this.map, this.startButton.parentElement!, this.panel);
+    if (padding && this.routeInsets && padding.left === this.routeInsets.left &&
+        padding.right === this.routeInsets.right && padding.top === this.routeInsets.top &&
+        padding.bottom === this.routeInsets.bottom) return;
+    this.fitRoute();
+  });
+
   private fitRoute(): void {
-    if (!this.result) return;
+    if (!this.result || this.picking || this.panel.hidden || this.simulation.active) return;
     this.fitGeometry(this.result.geometry);
   }
 
   private fitGeometry(points: XYZ[]): void {
+    const padding = routePadding(this.map, this.startButton.parentElement!, this.panel);
+    if (!padding) return;
+    this.routeInsets = padding;
     this.preview3d.reset();
     const bounds = new maplibregl.LngLatBounds(); points.forEach(p => bounds.extend(geo(p)));
-    const panel = this.panel.getBoundingClientRect(), canvas = this.map.getCanvas(), narrow = window.innerWidth <= 520;
-    this.map.fitBounds(bounds, {padding: {top: narrow ? 90 : 40, right: 40,
-      left: narrow ? 40 : Math.min(panel.right+24, canvas.clientWidth*.45),
-      bottom: narrow ? Math.min(panel.height+40, canvas.clientHeight*.65) : 40},
+    this.map.fitBounds(bounds, {padding,
       maxZoom: 18, bearing: this.map.getBearing(), duration: 300});
   }
 

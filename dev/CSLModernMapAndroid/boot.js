@@ -36,6 +36,7 @@ try {
   note("parsed", s.manifest.sceneId);
   window.__CSL_SCENE__=s;
   window.__CSL_SCENE_WORKER_SRC__=w;
+  window.cmmOpenMap = () => location.assign("./import");
   await import("./BUNDLE");
 } catch (error) {
   note("loadError", String(error));

@@ -35,7 +35,6 @@ html[data-interface-style="macos"][data-ui-appearance="dark"] {
 .preview-search { position: relative; }
 .preview-search > svg { position: absolute; z-index: 1; left: 11px; top: 12px; color: var(--preview-secondary); pointer-events: none; }
 .preview-search input { padding-inline-start: 35px; height: 40px; }
-.preview-search-row .navigation-panel { top: 40px; }
 .preview-transit-details {
   position: absolute; left: 0; top: 48px; width: min(340px, calc(100vw - 24px)); max-height: calc(100vh - 122px);
   display: flex; flex-direction: column; overflow: hidden; padding: 14px; font-family: var(--map-ui-font);
@@ -100,7 +99,6 @@ html[data-interface-style="winui"] .navigation-route-option[aria-pressed="true"]
   .preview-transit-details { width: min(340px, calc(100vw - 86px)); }
 }
 @media (max-width: 520px) {
-  .preview-search-row .navigation-panel { top: auto; }
   .preview-transit-details { max-height: min(45vh, calc(100vh - 110px)); }
 }
 @media (pointer: coarse) {

@@ -53,7 +53,6 @@ export function searchGroups(candidates: Candidate[], query: string): SearchGrou
   const normalize = (value: string) => value.normalize('NFKC').toLocaleLowerCase(i18n.language);
   query = normalize(query.trim());
   if (!query) return [];
-  const groups = new Map<string, SearchGroup>();
   const ranked = candidates.map(item => {
     const label = item.categoryName || i18n.t(`search_group_${item.kind}`);
     const ranks = item.names.map(normalize).map(name => name === query ? 0 : name.startsWith(query) ? 1
@@ -61,6 +60,11 @@ export function searchGroups(candidates: Candidate[], query: string): SearchGrou
     return {item, label, rank: Math.min(...ranks, normalize(label).includes(query) ? 3 : 4)};
   }).filter(item => item.rank < 4).sort((a, b) => a.rank - b.rank
     || a.item.name.localeCompare(b.item.name, i18n.language) || a.item.key.localeCompare(b.item.key));
+  return groupMatches(ranked);
+}
+
+function groupMatches(ranked: {item: Candidate; label: string}[]): SearchGroup[] {
+  const groups = new Map<string, SearchGroup>();
   // 按已排序结果首次出现的顺序建组，保留组内最佳匹配的优先级。
   for (const {item, label} of ranked) {
     const key = item.categoryId ? `category:${item.categoryId}` : item.kind;
@@ -71,4 +75,34 @@ export function searchGroups(candidates: Candidate[], query: string): SearchGrou
     group.items.push(item);
   }
   return [...groups.values()];
+}
+
+// 分类依据地图中的设施类型和名称，不依赖界面语言。
+const categories = [
+  ['navigation_placeMode_metro', 'rail', /metro|subway|地铁站|地鐵站/i],
+  ['map_park', 'park', /\bparks?\b|公园|公園/i],
+  ['map_health', 'health', /hospital|医院|醫院/i],
+  ['map_school', 'school', /school|学校|學校/i],
+  ['map_university', 'school', /university|大学|大學/i],
+  ['map_shop', 'shop', /shopping|\bmall\b|商场|商場/i],
+  ['map_plane', 'plane', /airport|机场|機場/i],
+  ['navigation_placeMode_train', 'rail', /train station|trainstation|stop:train|火车站|火車站/i],
+  ['map_hotel', 'hotel', /hotel|酒店/i],
+] as const;
+
+export function placeCategories(candidates: Candidate[]) {
+  const groups = categories.map(([key, icon, pattern]) => ({key, icon, pattern, items: [] as Candidate[]}));
+  for (const item of candidates) {
+    if (item.kind === 'road') continue;
+    const type = [item.categoryId, item.categoryName, item.iconKey, ...item.names].join(' ');
+    for (const group of groups) if (group.pattern.test(type)) group.items.push(item);
+  }
+  return groups.filter(group => group.items.length);
+}
+
+export function categoryGroups(items: Candidate[]) {
+  const groups = groupMatches(items.map(item => ({item, label:item.categoryName || i18n.t(`search_group_${item.kind}`)})));
+  for (const group of groups) group.items.sort((a,b) =>
+    Number(a.name === group.label) - Number(b.name === group.label) || a.name.localeCompare(b.name, i18n.language));
+  return groups;
 }

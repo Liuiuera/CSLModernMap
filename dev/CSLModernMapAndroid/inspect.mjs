@@ -75,7 +75,7 @@ try{
  }
  if(action==='state') console.log(await view(`(() => {
   const visible=s=>!!document.querySelector(s)?.getClientRects().length;
-  const state={sizes:'.phone-sizes',menu:'.phone-menu',layers:'#preview-layer-panel',search:'.preview-search-results',station:'.preview-transit-details',
+  const state={sizes:'.map-sizes',menu:'.map-menu',layers:'#preview-layer-panel',search:'.preview-search-results',station:'.preview-transit-details',
     navSettings:'.navigation-simulation-settings',simulate:'.navigation-simulation-footer',places:'.navigation-place-results',prefs:'.navigation-driving-preferences',
     busPrefs:'.navigation-transit-options',itinerary:'.navigation-transit-details',steps:'.navigation-steps[open]',plan:'.navigation-panel',
     drive:'.navigation-simulate',transit:'.navigation-choice',map:'.navigation-control > button:first-child'};

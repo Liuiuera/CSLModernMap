@@ -45,7 +45,7 @@ export class TransitDetails {
     this.highlight(null);
   }
 
-  private back(): void {
+  back(focusSearch = true): void {
     if (this.line && this.station) {
       const id = String(this.line.properties.lineId);
       this.line = undefined; this.render(false);
@@ -53,7 +53,7 @@ export class TransitDetails {
     }
     else {
       this.close();
-      document.querySelector<HTMLInputElement>('.preview-search input')?.focus();
+      if (focusSearch) document.querySelector<HTMLInputElement>('.preview-search input')?.focus();
     }
   }
 

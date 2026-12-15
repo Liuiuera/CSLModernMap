@@ -11,10 +11,10 @@
 
 ## 修改入口
 
-- `viewer/src/` 只存放手机端新增或改过的文件。页面样式在 `phone.css`，浏览控件和视角在 `phone.ts`、`phone-camera.ts`，路线与模拟导航在 `routing/`。
+- 独立 HTML、桌面内嵌预览和 Android 共用 `../CSLModernMapRenderer/viewer/src/`。布局在 `responsive.css`，浏览控件和视角在 `map-controls.ts`、`browse-camera.ts`，路线与模拟导航在 `routing/`。
 - `app/src/main/` 负责系统文件选择、扫码、接收、系统返回和 WebView 本地资源读取。`boot.js` 把场景交给 Viewer。
 - 桌面端入口在 `../CSLModernMapRenderer/winui/ExportWindow.Phone.cs`，单文件传输在 `csmodernmap/engine/phone_share.py`。WinUI 调试版另提供本机安卓模拟器地址，模拟器后置摄像头需开启。
-- `load.py` 将 `../CSLModernMapRenderer/viewer` 复制到 `build/viewer`，再覆盖手机端文件。请直接编辑源码。同步桌面 Viewer 时，检查 `main.ts`、`preview-controls.ts`、`transit-details.ts`、`routing/ui.ts` 和 `routing/simulation.ts` 的差异。
+- `load.py` 直接构建共享 Viewer。正式版使用桌面导出的同一套资源，调试版在 `build/debug-viewer` 输出带调试探针的资源。Android 仅替换启动入口，打包脚本、样式和地图线程文件。
 
 ## Windows 构建
 

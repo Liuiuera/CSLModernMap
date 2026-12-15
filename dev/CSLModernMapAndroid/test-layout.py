@@ -54,18 +54,22 @@ with sync_playwright() as tool:
         print('viewport', p.viewport_size, 'zoom', round(camera['zoom'],3), 'bounds', view,flush=True)
         assert all(bounds[0][i]-1e-7 <= view[0][i] < view[1][i] <= bounds[1][i]+1e-7 for i in (0,1))
     camera_inside()
-    tap('.phone-settings')
+    tap('.map-settings')
+    assert p.locator('[data-menu-key="map_open"]').is_visible()
     tap('button[aria-label=内容缩放]')
     for w,h in [(320,620),(412,830),(753,393),(360,720)]:
         p.set_viewport_size({'width':w,'height':h})
-        check(f'sizes-{w}', '.phone-sizes input,.phone-sizes button')
+        check(f'sizes-{w}', '.map-sizes input,.map-sizes button')
         camera_inside()
     assert p.evaluate('window.cmmBack() && window.cmmBack()')
-    tap('.phone-settings')
+    tap('.map-settings')
     tap('button[aria-label=回到初始视角]')
     p.wait_for_timeout(800)
     camera_inside()
-    check('home','.phone-settings,.phone-compass,#preview-layers>button,.navigation-control>button:first-child')
+    check('home','.map-settings,.map-compass,#preview-layers>button,.navigation-control>button:first-child')
+    tap('[data-category=map_park]')
+    p.wait_for_selector('.preview-search-option')
+    assert p.evaluate('window.cmmBack()') and not p.locator('.preview-search-results').is_visible()
     tap('.navigation-control>button')
     for key,value in [('origin','泉都大学'),('destination','泉都动物园')]:
         p.locator('#navigation-'+key).fill(value)
@@ -74,6 +78,13 @@ with sync_playwright() as tool:
     p.wait_for_selector('.navigation-simulate')
     controls='.navigation-heading-actions button,.navigation-modes button,.navigation-tools button,.navigation-pin'
     check('360car',controls+', .navigation-simulate')
+    for w,h in [(753,393),(1280,800),(360,720)]:
+        p.set_viewport_size({'width':w,'height':h})
+        check(f'route-{w}',controls+', .navigation-simulate')
+        assert p.locator('#navigation-origin').input_value()=='泉都大学'
+        assert p.locator('#navigation-destination').input_value()=='泉都动物园'
+        if w>=672:
+            assert p.locator('.navigation-panel').bounding_box()['width']<w/2
     tap('.navigation-preferences-toggle')
     check('360pref',controls)
     tap('[data-mode=transit]')
@@ -87,29 +98,29 @@ with sync_playwright() as tool:
     tap('.navigation-simulate')
     p.wait_for_timeout(1700)
     tap('.navigation-simulation-play')
-    check('320sim','.phone-exit,.navigation-simulation-play,.navigation-simulation-settings-toggle')
+    check('320sim','.map-exit,.navigation-simulation-play,.navigation-simulation-settings-toggle')
     camera_inside()
     tap('.navigation-simulation-settings-toggle')
-    check('320opts','.phone-dismiss,.navigation-simulation-settings-toggle,.phone-cards input,.phone-tuning input,.phone-extras button')
+    check('320opts','.map-dismiss,.navigation-simulation-settings-toggle,.map-cards input,.map-tuning input,.map-extras button')
     def card_settings():
         return p.evaluate("""() => {
           const root=document.querySelector('.navigation-simulation-settings');
           const values=Array.from(root.querySelectorAll('input[type=radio]:checked'),i=>i.value);
-          return [values,root.scrollWidth-root.clientWidth,root.scrollHeight-root.clientHeight,root.querySelector('.phone-speed output').value]
+          return [values,root.scrollWidth-root.clientWidth,root.scrollHeight-root.clientHeight,root.querySelector('.map-speed output').value]
         }""")
     assert card_settings()[:2] == [['tilt','heading','standard'],0]
     for key,speed in [('slow',150),('fast',600),('fastest',1200),('standard',300)]:
         tap('input[name=speed][value='+key+']')
         assert card_settings()[-1]==str(speed)+' km/h'
     tap('input[value=custom]')
-    custom=p.locator('.phone-speed input')
+    custom=p.locator('.map-speed input')
     custom.fill('0')
     assert not custom.evaluate('el=>el.checkValidity()')
     custom.fill('85.5')
     assert custom.evaluate('el=>el.checkValidity()') and card_settings()[-1]=='85.5 km/h'
     tap('input[value=standard]')
     assert not custom.is_visible()
-    tap('.phone-tuning input[type=checkbox]')
+    tap('.map-tuning input[type=checkbox]')
     tap('input[value=flat]')
     tap('input[value=north]')
     assert card_settings()[0]==['flat','north','standard']
@@ -117,10 +128,10 @@ with sync_playwright() as tool:
     tap('input[value=heading]')
     assert card_settings()[0]==['buildings','heading','standard']
     tap('input[value=tilt]')
-    tap('.phone-tuning input[type=checkbox]')
+    tap('.map-tuning input[type=checkbox]')
     for w,h in [(347,683),(412,830),(753,393),(360,425)]:
         p.set_viewport_size({'width':w,'height':h})
-        check(f'{w}x{h}', '.phone-dismiss,.navigation-simulation-settings-toggle,.phone-exit,.navigation-simulation-play')
+        check(f'{w}x{h}', '.map-dismiss,.navigation-simulation-settings-toggle,.map-exit,.navigation-simulation-play')
         print('cards',card_settings(),flush=True)
         assert card_settings()[1]==0
         camera_inside()
@@ -136,7 +147,7 @@ with sync_playwright() as tool:
     tap('[data-simulation-key=overview]')
     assert card_settings()[0][0]=='flat'
     p.wait_for_timeout(700)
-    check('landscape-overview','.navigation-pin,.navigation-simulation-settings-toggle,.phone-exit')
+    check('landscape-overview','.navigation-pin,.navigation-simulation-settings-toggle,.map-exit')
     print('page errors',errors,flush=True)
     assert not errors
     b.close()

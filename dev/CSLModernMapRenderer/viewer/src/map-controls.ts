@@ -1,38 +1,45 @@
 import type {Map as MapLibreMap} from 'maplibre-gl';
-import type {Preview3D} from './preview-3d';
+import {i18n} from './i18n';
 import {controlIcon, type ControlIcon} from './control-icons';
 import {readPreviewQuality, type PreviewQuality} from './preview-quality';
 
-declare global { interface Window { cmmBack: () => boolean } }
+declare global {
+  interface Window { cmmOpenMap?: () => void; cmmBack?: () => boolean }
+}
+
+const text = (key: string) => i18n.t('map_' + key);
 
 const sizeRows = [
-  ['textPercent', '文字', .5], ['linePercent', '线条', .75], ['iconPercent', '图标', .5],
+  ['textPercent', 'text', .5], ['linePercent', 'lines', .75], ['iconPercent', 'icons', .5],
 ] as const;
 
 export function savedSizes(base: PreviewQuality): PreviewQuality {
+  if (!window.cmmOpenMap) return base;
   const overrides = Object.fromEntries(sizeRows.map(([id]) => [id, Number(localStorage.getItem('cmm.'+id) ?? base[id])]));
   return readPreviewQuality(overrides, base);
 }
 
 function sizeEditor(quality: PreviewQuality, apply: (value: PreviewQuality) => void) {
   const panel = document.createElement('section');
-  panel.className = 'phone-sizes'; panel.hidden = true;
-  const title = button('返回地图设置', controlIcon('arrow-back-up'), () => { panel.hidden = true; });
-  title.append('内容缩放');
+  panel.className = 'map-sizes'; panel.hidden = true;
+  const title = button(i18n.t('controls_back'), controlIcon('arrow-back-up'), () => { panel.hidden = true; });
+  title.append(text('sizes'));
   const header = document.createElement('div');
-  header.innerHTML = '<span>内容</span><span>远景</span><span>中景</span><span>近景</span>';
+  for (const key of ['content','far','medium','near']) {
+    const cell = document.createElement('span'); cell.textContent = text(key); header.append(cell);
+  }
   panel.append(title, header);
   const values = {...quality};
   const reset = document.createElement('button');
-  reset.type = 'button'; reset.textContent = '恢复默认';
+  reset.type = 'button'; reset.textContent = text('reset');
   const sliders: HTMLInputElement[] = [];
   for (const [key, label, far] of sizeRows) {
     const row = document.createElement('label');
     const input = document.createElement('input');
     input.type = 'range'; input.min = '50'; input.max = '200'; input.step = '5';
-    input.setAttribute('aria-label',label + '中景比例'); input.name = key;
+    input.setAttribute('aria-label',text(label) + ' · ' + text('medium')); input.name = key;
     const [name, distant, mid, near] = Array.from({length:4}, () => document.createElement('span'));
-    name.textContent = label;
+    name.textContent = text(label);
     const render = () => {
       const n = input.valueAsNumber;
       distant.textContent = '≤' + n * far + '%';
@@ -43,13 +50,13 @@ function sizeEditor(quality: PreviewQuality, apply: (value: PreviewQuality) => v
     input.oninput = render;
     input.onchange = () => {
       values[key] = input.valueAsNumber;
-      apply({...values}); localStorage.setItem('cmm.'+key, input.value);
+      apply({...values}); if (window.cmmOpenMap) localStorage.setItem('cmm.'+key, input.value);
     };
     sliders.push(input); row.append(name,distant,mid,near,input); panel.append(row);
   }
   reset.onclick = () => {
     sizeRows.forEach(([key],i) => {
-      values[key] = 100; localStorage.removeItem('cmm.'+key);
+      values[key] = 100; if (window.cmmOpenMap) localStorage.removeItem('cmm.'+key);
       sliders[i].value = '100'; sliders[i].dispatchEvent(new Event('input'));
     });
     apply({...values});
@@ -70,7 +77,7 @@ const glyphs = {
   scale: 'M3 6V17H21V6M9 13V17M15 13V17',
 } as const;
 
-export function phoneIcon(key: keyof typeof glyphs) {
+export function mapIcon(key: keyof typeof glyphs) {
   const svg = document.createElementNS('http://www.w3.org/2000/svg','svg');
   svg.setAttribute('viewBox', '0 0 24 24'); svg.setAttribute('aria-hidden', 'true');
   svg.innerHTML = '<path fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round" d="'+glyphs[key]+'"/>';
@@ -83,62 +90,80 @@ function button(label: string, icon: SVGSVGElement, action: () => void) {
   return b;
 }
 
-// 顶部输入或指引与底部面板之间是地图可用区域。
-export function routePadding(map: MapLibreMap, header: HTMLElement, footer: HTMLElement) {
-  const frame = map.getContainer().getBoundingClientRect();
-  const top = header.getBoundingClientRect().bottom, bottom = footer.getBoundingClientRect().top;
-  if (bottom <= top) return null;
-  const margin = Math.min((bottom - top) / 4, 48);
-  return {top: top - frame.top + margin, bottom: frame.bottom - bottom + margin, left: 48, right: 48};
-}
-
-export function installPhoneControls(map: MapLibreMap, view: Preview3D, fit: () => void,
-  quality: PreviewQuality, apply: (value: PreviewQuality) => void, back: () => boolean) {
+export function installMapControls(map: MapLibreMap, fit: () => void,
+  quality: PreviewQuality | undefined, apply: (value: PreviewQuality) => void, back: () => boolean, showGuide: () => void) {
   const root = document.querySelector<HTMLElement>('.preview-controls')!;
   const search = root.querySelector<HTMLElement>('.preview-search')!;
   const compass = document.createElement('button');
-  compass.className = 'phone-compass'; compass.type = 'button'; compass.setAttribute('aria-label','恢复正北');
+  compass.className = 'map-compass'; compass.type = 'button';
   compass.innerHTML = '<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 1 22 16H10Z" fill="#e44442"/><path d="M16 31 10 16H22Z" fill="#687889"/><circle cx="16" cy="16" r="2.5" fill="white"/></svg>';
   compass.onclick = () => map.resetNorth();
   const orient = () => { compass.querySelector('svg')!.style.transform = 'rotate('+(-map.getBearing())+'deg)'; };
   map.on('rotate', orient); orient();
-  root.append(compass, document.querySelector('.preview-watermark')!);
+  root.append(compass);
+  if (quality) {
+    document.body.classList.add('map-browsing');
+    root.append(document.querySelector('.preview-watermark')!);
+  }
 
   const menu = document.createElement('section');
-  const sizes = sizeEditor(quality, apply);
-  menu.className = 'phone-menu'; menu.id = 'phone-menu'; menu.hidden = true;
-  const trigger = button('地图设置', phoneIcon('settings'), () => open(menu.hidden));
-  trigger.className = 'phone-settings'; trigger.setAttribute('aria-controls',menu.id);
+  const sizes = quality && sizeEditor(quality, apply);
+  menu.className = 'map-menu'; menu.id = 'map-menu'; menu.hidden = true;
+  const trigger = button('', mapIcon('settings'), () => open(menu.hidden));
+  trigger.className = 'map-settings'; trigger.setAttribute('aria-controls',menu.id);
+  const threeD = document.querySelector<HTMLButtonElement>('.preview-3d-toggle')!;
   const open = (show: boolean) => {
     menu.hidden = !show;
-    sizes.hidden = true;
+    if (sizes) sizes.hidden = true;
     trigger.setAttribute('aria-expanded',String(show));
     if (show) {
-      scene.setAttribute('aria-pressed', String(view.enabled));
+      scene.disabled = threeD.disabled;
+      scene.setAttribute('aria-pressed', threeD.getAttribute('aria-pressed')!);
       scale.setAttribute('aria-pressed',String(document.body.classList.contains('with-scale')));
     }
   };
-  const item = (title: string, icon: ControlIcon | 'scale', action: () => void) => {
-    const b = button(title, icon === 'scale' ? phoneIcon('scale') : controlIcon(icon), () => { action(); open(false); });
-    b.append(title); menu.append(b); return b;
+  const item = (key: string, icon: ControlIcon | 'scale', action: () => void) => {
+    const b = button('', icon === 'scale' ? mapIcon('scale') : controlIcon(icon), () => { action(); open(false); });
+    b.dataset.menuKey = key; menu.append(b); return b;
   };
-  item('打开地图', 'map', () => location.assign('https://appassets.androidplatform.net/import'));
-  item('回到初始视角', 'zoom-scan', fit);
-  const sizeButton = button('内容缩放',controlIcon('adjustments'), () => { sizes.hidden = false; });
-  sizeButton.append('内容缩放'); menu.append(sizeButton,sizes);
-  const scene = item('3D 视图','3d-cube-sphere', () => view.setEnabled(!view.enabled, true, 400));
-  const scale = item('比例尺', 'scale', () => document.body.classList.toggle('with-scale'));
-  item('放大', 'zoom-in', () => map.zoomIn());
-  item('缩小', 'zoom-out', () => map.zoomOut());
-  search.parentElement!.append(trigger, menu); open(false);
-  window.cmmBack = () => {
-    if (!sizes.hidden) sizes.hidden = true;
-    else if (!menu.hidden) open(false);
-    else {
-      const notice = document.querySelector<HTMLButtonElement>('.preview-3d-notice:not([hidden]) .preview-3d-notice-close');
-      if (!notice) return back();
-      notice.click();
+  if (window.cmmOpenMap) item('map_open', 'map', window.cmmOpenMap);
+  item(quality ? 'map_home' : 'controls_fit', 'zoom-scan', fit);
+  if (sizes) {
+    const edit = button(text('sizes'), controlIcon('adjustments'), () => { sizes.hidden = false; });
+    edit.append(text('sizes')); menu.append(edit, sizes);
+  }
+  const scene = item('map_scene', '3d-cube-sphere', () => threeD.click());
+  const scale = item('map_scale', 'scale', () => document.body.classList.toggle('with-scale'));
+  document.body.classList.toggle('with-scale', !quality);
+  item('controls_zoomIn', 'zoom-in', () => map.zoomIn());
+  item('controls_zoomOut', 'zoom-out', () => map.zoomOut());
+  item('controls_help', 'help', showGuide);
+  const translate = () => {
+    compass.setAttribute('aria-label', text('north'));
+    trigger.setAttribute('aria-label', text('settings'));
+    for (const b of menu.querySelectorAll<HTMLButtonElement>('[data-menu-key]')) {
+      const label = i18n.t(b.dataset.menuKey!);
+      b.setAttribute('aria-label', label); b.replaceChildren(b.firstElementChild!, label);
     }
+  };
+  translate(); i18n.on('languageChanged', translate);
+  search.parentElement!.append(trigger, menu); open(false);
+  const closeMenu = () => {
+    if (sizes && !sizes.hidden) sizes.hidden = true;
+    else if (!menu.hidden) open(false);
+    else return false;
+    return true;
+  };
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && !e.defaultPrevented && closeMenu()) {
+      e.preventDefault(); e.stopPropagation(); trigger.focus();
+    }
+  });
+  if (window.cmmOpenMap) window.cmmBack = () => {
+    if (closeMenu()) return true;
+    const notice = document.querySelector<HTMLButtonElement>('.preview-3d-notice:not([hidden]) .preview-3d-notice-close');
+    if (!notice) return back();
+    notice.click();
     return true;
   };
   // 系统侧滑返回会取消触摸，按下时就收起菜单会让一次返回关闭两层。
