@@ -1,6 +1,5 @@
 # 运行时依赖
 Pillow>=10.0
-fonttools>=4.0
 numpy>=1.24
 PyYAML>=6.0
 aggdraw

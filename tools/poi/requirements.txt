@@ -1,0 +1,3 @@
+# 仅用于 draw_map_icons.py 离线生成 POI 图标
+Pillow>=10.0
+fonttools>=4.0

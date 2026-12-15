@@ -20,14 +20,13 @@ from csmodernmap.fonts import (  # noqa: E402
 
 class FontOptionsTest(unittest.TestCase):
     def test_picker_uses_available_families_for_selection_and_fallback(self):
-        with patch.object(fonts, "_system_families", return_value={"arial": "Arial"}), \
-             patch.object(fonts, "_custom_font_records", return_value=({}, {"example": ("Example", "Custom")})):
+        with patch.object(fonts, "_system_families", return_value={"arial": "Arial", "example": "Example"}):
             picker = fonts.FontPicker()
             self.assertEqual(picker.select("example"), "Example")
             self.assertEqual(picker.select("Absent"), "Arial")
             self.assertEqual([item["value"] for item in picker.options], ["Arial", "Example"])
 
-    @unittest.skipUnless(sys.platform in ("darwin", "win32"), "requires native system fonts")
+    @unittest.skipUnless(fonts._DEFAULT, "requires native system fonts")
     def test_platform_default_is_a_selectable_system_family(self):
         self.assertIn(fonts._norm(fonts._DEFAULT), fonts._system_families())
         face = resolve_font_face()
@@ -37,8 +36,7 @@ class FontOptionsTest(unittest.TestCase):
         self.assertGreater(font.getlength("中文预览"), 0)
 
     def test_one_platform_substitution_for_unavailable_family(self):
-        with patch.object(fonts, "custom_font_path", return_value=None), \
-             patch.object(fonts, "_DEFAULT", "System"), \
+        with patch.object(fonts, "_DEFAULT", "System"), \
              patch.object(fonts, "_system_match", side_effect=[None, (Path("system.ttc"), 2)]) as match:
             face = resolve_font_face("Absent", bold=True)
             self.assertTrue(face.substituted)
@@ -46,8 +44,7 @@ class FontOptionsTest(unittest.TestCase):
 
     def test_collection_indices_distinguish_weights_in_layer_cache(self):
         cache = {}
-        with patch.object(fonts, "custom_font_path", return_value=None), \
-             patch.object(fonts, "_system_match", side_effect=lambda name, bold: (Path("shared.ttc"), 8 if bold else 2)), \
+        with patch.object(fonts, "_system_match", side_effect=lambda name, bold: (Path("shared.ttc"), 8 if bold else 2)), \
              patch.object(fonts.ImageFont, "truetype", side_effect=lambda *a, index: index) as load:
             for bold, expected in ((False, 2), (True, 8), (False, 2)):
                 self.assertEqual(load_pillow_font(20, "Example", bold, cache=cache), expected)

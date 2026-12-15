@@ -3,7 +3,6 @@
   "artwork_rendering_area": "Esperando que se actualice la vista actual",
   "main_ui_2bce5cc92a": "No se pudo inicializar el proceso de trabajo del mapa",
   "main_reportError_8a023d6da8": "Error de vista previa: {{p0}}",
-  "main_loadSceneFonts_1bbe594fcf": "Falta una fuente en la escena integrada: {{p0}}",
   "main_embeddedProvider_efba963919": "Faltan datos en la escena incorporada: {{p0}}",
   "main_embeddedProvider_9985ab4875": "Falta una imagen en la escena integrada: {{p0}}",
   "main_loadScene_2197b880cc": "Scene v{{p0}} no es compatible",

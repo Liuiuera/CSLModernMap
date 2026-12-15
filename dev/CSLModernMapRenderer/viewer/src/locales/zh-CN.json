@@ -3,7 +3,6 @@
   "artwork_rendering_area": "等待当前位置图像刷新",
   "main_ui_2bce5cc92a": "无法初始化地图 Worker",
   "main_reportError_8a023d6da8": "预览错误：{{p0}}",
-  "main_loadSceneFonts_1bbe594fcf": "内嵌场景缺少字体: {{p0}}",
   "main_embeddedProvider_efba963919": "内嵌场景缺少数据: {{p0}}",
   "main_embeddedProvider_9985ab4875": "内嵌场景缺少图片: {{p0}}",
   "main_loadScene_2197b880cc": "不支持 Scene v{{p0}}",

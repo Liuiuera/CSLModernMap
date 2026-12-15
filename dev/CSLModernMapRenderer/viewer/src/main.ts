@@ -20,7 +20,7 @@ import { showObjectCard } from './object-card';
 import type {SearchFeature} from './preview-search';
 import { queryRenderedFeatures, queryRenderedFeaturesOnce, setFeatureQueryErrorHandler } from './rendered-features';
 import {ArtworkView, type ArtworkDelivery, type ArtworkTool, type ArtworkObserveAction, type ArtworkPick} from './artwork-view';
-import {embeddedProvider, httpProvider, loadSceneFonts, type ResourceProvider,
+import {embeddedProvider, httpProvider, type ResourceProvider,
   type FullTheme, type SceneManifest, type EmbeddedPayload} from './scene-resources';
 import {LOCAL_METERS_PER_DEGREE, buildRoadLayers, roadFilter, roadColor, roadWidth,
   navigationWidth, navigationWidthMeters, trafficLayers, trafficStyles, trafficColor,
@@ -1607,12 +1607,10 @@ const baseTextLayers = [
   {id: 'road-labels', labelType: 'road'},
 ];
 function nativeTextFont(labelType: string): string[] {
-  const asset = currentManifest?.fonts?.[labelType];
   const label = token('label');
   const family = String(label.fonts?.[labelType] || label.font || 'Microsoft YaHei');
   const bold = Boolean(token('baseText')[labelType]?.bold);
-  return asset ? [asset.family, 'Microsoft YaHei']
-    : [...(bold ? [`${family} Bold`] : []), family, 'Microsoft YaHei'];
+  return [...(bold ? [`${family} Bold`] : []), family, 'Microsoft YaHei'];
 }
 let zoomingSymbols = false;
 function nativeTextSize(labelType: string, stroke: 'width' | 'blur' | null = null): NumericStyle {
@@ -2196,9 +2194,6 @@ async function loadScene(provider: ResourceProvider, requestedRevision: number,
   loadLayer();
   if (manifest.poiAtlas && (manifest.sources.pois || manifest.sources.transitViewPois)) schedule('poi-atlas', () => applySceneIcons(provider, manifest, current, signal).then(refreshDetails));
   schedule('interchange-icon', () => applyInterchangeIcon(manifest, current));
-  schedule('fonts', () => loadSceneFonts(manifest, provider, current, warn, () => {
-    labelLayoutKey = ''; scheduleLabels();
-  }));
   schedule('traffic', syncTraffic);
   // 多个图层可共用一份几何。首屏结果决定该任务的失败是局部警告还是加载失败。
   for (const key of geometry) {

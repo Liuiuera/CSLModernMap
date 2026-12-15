@@ -33,8 +33,8 @@ from .preview_geojson import (
 from .preview_road_order import VERSION as ROAD_ORDER_VERSION
 from .preview_server import poi_atlas_dir, PreviewSceneBundle, PreviewSceneServer as PreviewSceneServer
 from .preview_theme import (
-    preview_theme, road_theme as road_theme, _preview_font_assets,
-    _preview_font_inputs, _transit_label_style as _transit_label_style,
+    preview_theme, road_theme as road_theme,
+    _transit_label_style as _transit_label_style,
 )
 from .style import style_scalar
 from .view_settings import DEFAULT_STATION_MERGE_ENABLED, DEFAULT_STATION_MERGE_RANGE
@@ -243,9 +243,7 @@ def _built_surface(cfg):
 
 
 def prepare_source_signatures(style, options):
-    """一次性固定字体与分源签名，随本次任务传给编译线程。"""
-    fonts = options["fontInputs"] = _preview_font_inputs(style)
-    options["sourceSignatures"] = preview_source_signatures(style, options, font_inputs=fonts)
+    options["sourceSignatures"] = preview_source_signatures(style, options)
 
 
 def _road_signature_inputs(data):
@@ -263,7 +261,7 @@ def _require_present_scene(options):
         raise ValueError("Preview scenes only support growthStage=100. Use city growth replay for earlier stages.")
 
 
-def preview_source_signatures(style, options, *, font_inputs=None):
+def preview_source_signatures(style, options):
     """只把几何依赖计入数据身份，绘制和可见性变化不重新编译数据。"""
     _require_present_scene(options)
     data = getattr(style, "data", style)
@@ -359,7 +357,6 @@ def preview_source_signatures(style, options, *, font_inputs=None):
     # labels.geojson 始终携带完整的道路和行政区文字。显示开关由
     # preview_theme 的轻量展示状态控制，不能让开关文字触发场景重编译。
     dependencies["labels"] = {"schema": "native-street-lines-v5-owned-names"}
-    dependencies["labelFonts"] = _preview_font_inputs(data) if font_inputs is None else font_inputs
     dependencies["water"] = [water_geometry, options.get("bounds")]
     return {key: hashlib.sha256(_json_bytes(value)).hexdigest() for key, value in dependencies.items()}
 
@@ -765,7 +762,7 @@ def _reuse_sources(previous, root, sources, changed):
     if "builtArea" in changed:
         skip.add("built-area-surface.png")
     for path in previous.root.iterdir():
-        if path.name in skip or ("labelFonts" in changed and path.name.startswith("label-font-")):
+        if path.name in skip:
             continue
         try:
             os.link(path, root / path.name)
@@ -857,9 +854,6 @@ class PreviewSceneCompiler:
                     domain_scope=domain_scope)
             check_cancel()
 
-            fonts = previous_manifest.get("fonts", {})
-            if "labelFonts" in changed:
-                fonts = _preview_font_assets(root, options["fontInputs"])
             report(91, tr("gui.progress.scene.write"))
             from .export_region import document_bounds
             wx0, wz0, wx1, wz1 = options.get("bounds") or document_bounds(document)
@@ -903,7 +897,6 @@ class PreviewSceneCompiler:
                 # 此顺序与 PNG 渲染器的标准绘制顺序一致；预览器可拆分图层，但必须保留分组顺序。
                 "renderStack": list(_preview_render_stack()),
                 "theme": preview_theme(style, options),
-                "fonts": fonts,
                 "navigation": {"schemaVersion": 1, "url": "navigation.json"},
             }
             terrain = document.terrain
