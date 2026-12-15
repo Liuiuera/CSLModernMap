@@ -269,19 +269,19 @@ const terrain = new PreviewTerrain(map, () => {
 }, stage => preview3d.setStage(stage));
 function syncTerrain(): void {
   const manifest = currentManifest;
-  if (EMBEDDED || !manifest?.preview3d || !sceneProvider) {
+  if (!manifest?.preview3d || !sceneProvider) {
     terrain.clear();
     return;
   }
   const key = JSON.stringify([manifest.sceneId, manifest.world.bounds]);
-  if (!preview3d.enabled) {
+  if (preview3d.mode !== 'terrain') {
     terrain.clear(key);
     return;
   }
   void terrain.load(key, sceneProvider, manifest.preview3d.url)
     .catch(error => reportError(error, {sceneId: manifest.sceneId, revision: manifest.revision, stage: 'preview3d'}, false));
 }
-preview3d.onEnabledChanged = syncTerrain;
+preview3d.onViewChanged = syncTerrain;
 const navigation: NavigationControl = new NavigationControl(map,
   () => selectionMode || selectionStart !== null,
   navigationPlaceAt, {properties: navigationRoadStyle,
@@ -292,7 +292,6 @@ let rideRoute: RouteResult | null = null;
 let rideStopIds = new Set<string>(), rideLineIds = new Set<number>();
 let rideBuildingIds = new Set<string>();
 navigation.onRideSegmentsOnlyChanged = (route, stations) => {
-  syncBridgeStyle();
   if (route === rideRoute) return;
   rideRoute = route;
   const rides = route?.legs?.filter(leg => leg.mode === 'ride') ?? [];
@@ -303,7 +302,7 @@ navigation.onRideSegmentsOnlyChanged = (route, stations) => {
   updateTransitFilters(selectedTransitRouteIds());
   labelLayoutKey = ''; scheduleLabels();
 };
-preview3d.onToggle = enabled => navigation.simulation.set3DEnabled(enabled);
+preview3d.onToggle = mode => navigation.simulation.setView(mode);
 let quickLayersEnabled = EMBEDDED;
 let quickSymbolLayers: Record<string, boolean> | undefined;
 let quickLayerState: Record<string, boolean> | undefined;
@@ -352,7 +351,7 @@ function resetMapView(): void {
   if (browseView) { preview3d.reset(false); browseView.home(CAMERA_TRANSITION_MS); }
   else fitBounds(CAMERA_TRANSITION_MS);
 }
-installMapControls(map, resetMapView, browsing ? previewQuality : undefined,
+installMapControls(map, preview3d, resetMapView, browsing ? previewQuality : undefined,
   quality => void dispatch({type:'setPreviewQuality',quality}), () => previewControls.handleBack(), () => previewControls.showGuide(false));
 function updateZoomControls(): void {
   previewControls.setZoomAvailability(map.getZoom() < map.getMaxZoom(), map.getZoom() > map.getMinZoom());
@@ -465,10 +464,11 @@ function navigationRoadStyle(edge: Edge): Record<string, unknown> {
 let roadLayers: RoadLayer[] = [];
 let bridgeIds: number[] | undefined;
 function syncBridgeStyle(): void {
-  // 车标、导航线和路况仍是贴地图层，显示它们时暂时恢复原道路。
+  // 路况贴地绘制，保留对应的道路并淡化桥面，避免遮挡路况色。
   const traffic = currentManifest?.sources.traffic && currentManifest.layers.traffic !== false;
-  const ids = traffic || navigation.hasRoute ? undefined : terrain.ids;
-  terrain.bridges?.updatePaint(currentTheme?.road, ids && currentManifest?.layers.road !== false ? roadOpacity() : 0);
+  const ids = traffic ? undefined : terrain.ids;
+  const opacity = currentManifest?.layers.road === false ? 0 : roadOpacity();
+  terrain.bridges?.updatePaint(currentTheme?.road, traffic ? opacity * .45 : opacity);
   if (bridgeIds === ids) return;
   bridgeIds = ids;
   for (const layer of roadLayers) map.setFilter(layer.id, roadFilter(currentTheme?.road, layer, bridgeIds));
@@ -2085,6 +2085,7 @@ async function loadScene(provider: ResourceProvider, requestedRevision: number,
   }
   currentSceneId = manifest.sceneId; currentRevision = manifest.revision;
   currentManifest = manifest; currentTheme = manifest.theme; sceneProvider = provider;
+  preview3d.terrainAvailable = !!manifest.preview3d && !QUALITY_SAMPLE;
   preview3d.setAvailable(!preserveArtwork && (EMBEDDED || !manifest.exportRegion));
   labelLayoutKey = '';
   if (!coverMap) map.setMaxBounds(manifest.exportRegion ? manifest.world.geoBounds : null);

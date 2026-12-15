@@ -1,5 +1,7 @@
 import type {Map as MapLibreMap} from 'maplibre-gl';
 import {i18n} from './i18n';
+import {optionCards} from './map-cards';
+import {CAMERA_TRANSITION_MS, type Preview3D, type ViewMode} from './preview-3d';
 import {controlIcon, type ControlIcon} from './control-icons';
 import {readPreviewQuality, type PreviewQuality} from './preview-quality';
 
@@ -90,7 +92,7 @@ function button(label: string, icon: SVGSVGElement, action: () => void) {
   return b;
 }
 
-export function installMapControls(map: MapLibreMap, fit: () => void,
+export function installMapControls(map: MapLibreMap, preview3d: Preview3D, fit: () => void,
   quality: PreviewQuality | undefined, apply: (value: PreviewQuality) => void, back: () => boolean, showGuide: () => void) {
   const root = document.querySelector<HTMLElement>('.preview-controls')!;
   const search = root.querySelector<HTMLElement>('.preview-search')!;
@@ -117,8 +119,11 @@ export function installMapControls(map: MapLibreMap, fit: () => void,
     if (sizes) sizes.hidden = true;
     trigger.setAttribute('aria-expanded',String(show));
     if (show) {
-      scene.disabled = threeD.disabled;
-      scene.setAttribute('aria-pressed', threeD.getAttribute('aria-pressed')!);
+      views.hidden = threeD.disabled;
+      for (const input of views.querySelectorAll('input')) {
+        input.checked = input.value === preview3d.mode;
+        input.parentElement!.hidden = input.value === 'terrain' && !preview3d.canShowTerrain;
+      }
       scale.setAttribute('aria-pressed',String(document.body.classList.contains('with-scale')));
     }
   };
@@ -126,13 +131,18 @@ export function installMapControls(map: MapLibreMap, fit: () => void,
     const b = button('', icon === 'scale' ? mapIcon('scale') : controlIcon(icon), () => { action(); open(false); });
     b.dataset.menuKey = key; menu.append(b); return b;
   };
+  const views = optionCards('explore', ['flat', 'buildings', 'terrain'], preview3d.mode, mode => {
+    preview3d.setMode(mode as ViewMode, true, CAMERA_TRANSITION_MS);
+    open(false);
+  });
+  views.dataset.simulationLabel = 'view';
+  menu.append(views);
   if (window.cmmOpenMap) item('map_open', 'map', window.cmmOpenMap);
   item(quality ? 'map_home' : 'controls_fit', 'zoom-scan', fit);
   if (sizes) {
     const edit = button(text('sizes'), controlIcon('adjustments'), () => { sizes.hidden = false; });
     edit.append(text('sizes')); menu.append(edit, sizes);
   }
-  const scene = item('map_scene', '3d-cube-sphere', () => threeD.click());
   const scale = item('map_scale', 'scale', () => document.body.classList.toggle('with-scale'));
   document.body.classList.toggle('with-scale', !quality);
   item('controls_zoomIn', 'zoom-in', () => map.zoomIn());
@@ -141,6 +151,10 @@ export function installMapControls(map: MapLibreMap, fit: () => void,
   const translate = () => {
     compass.setAttribute('aria-label', text('north'));
     trigger.setAttribute('aria-label', text('settings'));
+    views.setAttribute('aria-label', i18n.t('simulation_view'));
+    for (const caption of views.querySelectorAll<HTMLElement>('[data-simulation-key]')) {
+      caption.textContent = i18n.t('simulation_' + caption.dataset.simulationKey);
+    }
     for (const b of menu.querySelectorAll<HTMLButtonElement>('[data-menu-key]')) {
       const label = i18n.t(b.dataset.menuKey!);
       b.setAttribute('aria-label', label); b.replaceChildren(b.firstElementChild!, label);

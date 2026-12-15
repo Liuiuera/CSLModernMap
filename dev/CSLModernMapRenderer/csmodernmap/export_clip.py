@@ -4,6 +4,7 @@ from __future__ import annotations
 import base64
 import copy
 import io
+import json
 import logging
 import math
 from urllib.parse import urlsplit
@@ -11,7 +12,7 @@ from urllib.parse import urlsplit
 import numpy as np
 from PIL import Image
 from shapely import make_valid
-from shapely.geometry import box, mapping, shape
+from shapely.geometry import LineString, Point, box, mapping, shape
 
 from .export_region import normalize_bounds
 
@@ -53,6 +54,51 @@ def _crop_image(source, fractions, encoding=None):
     return _uri(result), result.size
 
 
+def _clip_embedded_3d(source, bounds):
+    from .cmm import Grid, Terrain
+    from .preview_terrain import preview_3d_grid
+
+    data = json.loads(source) if isinstance(source, str) else source
+    grid = data["terrain"]
+    fields = {k: grid[k] for k in ("cols", "rows", "origin", "cell")}
+    heights = np.frombuffer(base64.b64decode(grid["heights"]), dtype="<f4").reshape(grid["rows"], grid["cols"])
+    terrain = Terrain(**fields, height=Grid(**fields, _values=heights))
+    data["terrain"] = preview_3d_grid(terrain, bounds)
+
+    data["bridges"] = clip_bridges(data["bridges"], bounds)
+    return json.dumps(data, separators=(",", ":"), allow_nan=False)
+
+
+def clip_bridges(originals, bounds):
+    # 在 XZ 平面裁剪，第三坐标随交点插值。切点独立成端，不能与原路口共用桥墩。
+    region = box(*bounds)
+    bridges = []
+    cut_node = min((min(b["start"], b["end"]) for b in originals), default=0)
+    for bridge in originals:
+        line = LineString((x, z, y) for x, y, z in bridge["points"])
+        if region.covers(line):
+            bridges.append(bridge)
+            continue
+        pieces = line.intersection(region)
+        for part in getattr(pieces, "geoms", [pieces]):
+            if part.geom_type != "LineString" or part.is_empty:
+                continue
+            first = line.project(Point(part.coords[0]))
+            last = first + part.length
+            clipped = dict(bridge, points=[[x, y, z] for x, z, y in part.coords])
+            if first > 1e-7:
+                cut_node -= 1
+                clipped.update(start=cut_node, groundStart=False)
+            if last < line.length - 1e-7:
+                cut_node -= 1
+                clipped.update(end=cut_node, groundEnd=False)
+            if "pierExclusions" in bridge:
+                clipped["pierExclusions"] = [[max(a, first)-first, min(b, last)-first]
+                                             for a, b in bridge["pierExclusions"] if a < last and b > first]
+            bridges.append(clipped)
+    return bridges
+
+
 def clip_scene_payload(payload, bounds):
     """返回仅包含指定范围内几何与纹理的深拷贝；源坐标保持地理坐标，纹理方向不变。"""
     result = copy.deepcopy(payload)
@@ -67,7 +113,12 @@ def clip_export_payload(result, bounds, originals, image_source):
     region = [x0, z0, x1, z1]
     geo = [[-z1/METERS, x0/METERS], [-z0/METERS, x1/METERS]]
     clip = box(geo[0][0], geo[0][1], geo[1][0], geo[1][1])
-    for source in result["embedded"]["sources"].values():
+    sources = result["embedded"]["sources"]
+    key_3d = manifest.get("preview3d", {}).get("url")
+    for name, source in sources.items():
+        if name == key_3d:
+            sources[name] = _clip_embedded_3d(source, region)
+            continue
         if source.get("type") != "FeatureCollection":
             continue
         kept = []

@@ -56,6 +56,12 @@ with sync_playwright() as tool:
     camera_inside()
     tap('.map-settings')
     assert p.locator('[data-menu-key="map_open"]').is_visible()
+    modes = ['flat', 'buildings']
+    if b'"preview3d":' in scene:
+        modes.append('terrain')
+    assert p.locator('.map-menu input[name=explore]:visible').evaluate_all(
+        'inputs => inputs.map(i=>i.value)') == modes
+    check('explore-views','.map-menu input[name=explore]')
     tap('button[aria-label=内容缩放]')
     for w,h in [(320,620),(412,830),(753,393),(360,720)]:
         p.set_viewport_size({'width':w,'height':h})
@@ -108,7 +114,9 @@ with sync_playwright() as tool:
           const values=Array.from(root.querySelectorAll('input[type=radio]:checked'),i=>i.value);
           return [values,root.scrollWidth-root.clientWidth,root.scrollHeight-root.clientHeight,root.querySelector('.map-speed output').value]
         }""")
-    assert card_settings()[:2] == [['tilt','heading','standard'],0]
+    assert card_settings()[:2] == [['buildings','heading','standard'],0]
+    assert p.locator('.navigation-simulation-options input[name=view]').evaluate_all(
+        'inputs => inputs.map(i=>i.value)') == ['flat', 'buildings']
     for key,speed in [('slow',150),('fast',600),('fastest',1200),('standard',300)]:
         tap('input[name=speed][value='+key+']')
         assert card_settings()[-1]==str(speed)+' km/h'
@@ -127,7 +135,6 @@ with sync_playwright() as tool:
     tap('input[value=buildings]')
     tap('input[value=heading]')
     assert card_settings()[0]==['buildings','heading','standard']
-    tap('input[value=tilt]')
     tap('.map-tuning input[type=checkbox]')
     for w,h in [(347,683),(412,830),(753,393),(360,425)]:
         p.set_viewport_size({'width':w,'height':h})

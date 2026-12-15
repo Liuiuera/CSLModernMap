@@ -129,7 +129,7 @@ export class NavigationControl {
     const toggle = this.button('title', () => {
       if (this.simulation.active) { this.simulation.stop(); return; }
       if (!this.panel.hidden) { this.hidePanel(); return; }
-      this.panel.hidden = false; this.popup?.remove();
+      this.showPanel(); this.popup?.remove();
       this.panelOpened(); this.onNavigationOpened(); this.activateMissingEndpoint();
       void this.withClient(client => client.initialize());
       this.syncRouteOptions();
@@ -363,10 +363,16 @@ export class NavigationControl {
     container.append(this.root); this.panelOpened = opened;
   }
 
+  private showPanel(): void {
+    this.panel.hidden = false;
+    this.preview3d.setRouting(true);
+  }
+
   hidePanel(): void {
     this.setPreferencesOpen(false); this.setTransitOptionsOpen(false);
     if (this.panel.hidden) { this.cancel(); return; }
     this.panel.hidden = true; this.clearRoute();
+    this.preview3d.setRouting(false);
     this.root.querySelector('button')?.setAttribute('aria-expanded', 'false');
   }
 
@@ -444,7 +450,6 @@ export class NavigationControl {
   }
 
   get selectingPoint(): boolean { return this.picking !== null; }
-  get hasRoute(): boolean { return this.result !== null; }
   get isOpen(): boolean { return !this.panel.hidden; }
   handleBack(keyboard = false): boolean {
     if (this.popup?.isOpen()) this.popup.remove();
@@ -527,7 +532,9 @@ export class NavigationControl {
   }
 
   clear(): void {
-    this.panel.hidden = true; this.clearRoute(); this.client?.stop();
+    this.panel.hidden = true; this.clearRoute();
+    this.preview3d.setRouting(false);
+    this.client?.stop();
     this.client = null; this.loading = null; this.loader = null; this.epoch++;
     this.loadAbort.abort(); this.loadAbort = new AbortController();
     this.excludedModes.clear();
@@ -584,7 +591,7 @@ export class NavigationControl {
   private begin(endpoint: 'origin' | 'destination'): void {
     this.simulation.stop();
     this.panelOpened();
-    this.cancel(); this.panel.hidden = false;
+    this.cancel(); this.showPanel();
     this.routePopup?.remove();
     this.startPicking(endpoint);
     this.updateDetailView();

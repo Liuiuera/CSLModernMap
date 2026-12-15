@@ -7,10 +7,10 @@ import {geo} from './geometry';
 import {advance, angularDelta, approachZoom, guidanceDistance, nextManeuver, routeTrack, turnToward} from './simulation-motion';
 import {maneuverIcons} from './maneuver-icons';
 import {routePadding} from './viewport';
-import {optionArt} from './simulation-cards';
+import {optionCards} from '../map-cards';
 import type {Maneuver, RouteResult} from './types';
 import './simulation.css';
-import type {Preview3D} from '../preview-3d';
+import type {Preview3D, ViewMode} from '../preview-3d';
 
 const text = (key: string, values: Record<string, number> = {}): string => i18n.t(`simulation_${key}`, values);
 const speedPresets = {slow: 150, standard: 300, fast: 600, fastest: 1200};
@@ -49,7 +49,7 @@ export class NavigationSimulation {
   private route: RouteResult | null = null;
   private track: ReturnType<typeof routeTrack> | null = null;
   private savedCamera: JumpToOptions | null = null;
-  private saved3D = false;
+  private savedView: ViewMode = 'flat';
   private meters = 0;
   private playing = false;
   private entering = false;
@@ -91,8 +91,8 @@ export class NavigationSimulation {
     heading.append(title);
     const options = document.createElement('form'); options.className = 'navigation-simulation-options';
     options.onsubmit = event => { event.preventDefault(); this.customSpeed.blur(); };
-    this.view = this.cards(options, 'view', ['flat', 'tilt', 'buildings'], 'tilt', mode => {
-      this.preview3d.setEnabled(mode === 'buildings', false);
+    this.view = this.cards(options, 'view', ['flat', 'buildings'], 'buildings', () => {
+      this.preview3d.setMode(this.view.value as ViewMode, false);
       if (!this.following) this.map.easeTo({pitch: this.targetPitch(), duration: 250});
       this.wake();
     });
@@ -200,18 +200,7 @@ export class NavigationSimulation {
     setButtonContent(b, text(key), simulationIcons[key]); b.onclick = action; return b;
   }
   private cards(parent: HTMLFormElement, group: string, keys: string[], initial: string, change: (key: string) => void): RadioNodeList {
-    const field = document.createElement('fieldset'); field.dataset.simulationLabel = group;
-    field.className = 'map-cards';
-    for (const key of keys) {
-      const label = document.createElement('label'), input = document.createElement('input');
-      input.type = 'radio'; input.name = group; input.value = key; input.checked = key === initial;
-      input.onchange = () => change(key);
-      const caption = document.createElement('span'); caption.dataset.simulationKey = key;
-      const art = optionArt(key);
-      if (art) label.append(art);
-      label.append(input, caption); field.append(label);
-    }
-    parent.append(field);
+    parent.append(optionCards(group, keys, initial, change));
     return parent.elements.namedItem(group) as RadioNodeList;
   }
   private range(input: HTMLInputElement, min: number, max: number, step: number, value: number): void {
@@ -257,10 +246,10 @@ export class NavigationSimulation {
   private start(): void {
     if (!this.track || this.active) return;
     this.map.stop();
-    this.saved3D = this.preview3d.enabled;
+    this.savedView = this.preview3d.mode;
     this.savedCamera = {center: this.map.getCenter(), zoom: this.map.getZoom(), bearing: this.map.getBearing(),
       pitch: this.map.getPitch(), padding: {...this.map.getPadding()}};
-    this.preview3d.setEnabled(this.view.value === 'buildings', false);
+    this.preview3d.setMode(this.view.value as ViewMode, false);
     this.root.classList.add('navigation-simulation-active');
     this.settings.hidden = this.instruction.hidden = this.footer.hidden = false;
     this.meters = 0; this.heading = this.track.heading(0);
@@ -282,7 +271,7 @@ export class NavigationSimulation {
     this.progressChanged(null);
     this.cancelEntry();
     this.marker.remove();
-    this.preview3d.setEnabled(this.saved3D, false);
+    this.preview3d.setMode(this.savedView, false);
     this.root.classList.remove('navigation-simulation-active');
     this.closeSettings();
     this.settings.hidden = this.instruction.hidden = this.footer.hidden = true;
@@ -338,9 +327,9 @@ export class NavigationSimulation {
   private followPadding() {
     return {top: this.map.getContainer().clientHeight*.16, bottom: 0, left: 0, right: 0};
   }
-  set3DEnabled(enabled: boolean): void {
+  setView(mode: ViewMode): void {
     if (!this.active) return;
-    this.view.value = enabled ? 'buildings' : 'flat'; this.detach();
+    this.view.value = mode; this.detach();
   }
   refreshBuildings(): void { this.preview3d.refresh(); }
   private render(dt: number): boolean {

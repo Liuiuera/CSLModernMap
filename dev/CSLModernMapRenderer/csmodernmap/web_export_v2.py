@@ -110,7 +110,6 @@ def payload_from_preview_bundle(bundle, *, theme: dict[str, Any] | None = None,
             sources[name] = data
 
     manifest = dict(bundle.manifest)
-    manifest.pop("preview3d", None)
     manifest["layers"] = effective_layers
     if not effective_layers.get("satellite", False):
         manifest["sources"] = {k: v for k, v in manifest["sources"].items() if k != "satellite"}
@@ -137,6 +136,14 @@ def payload_from_preview_bundle(bundle, *, theme: dict[str, Any] | None = None,
         if "surfaceFields" in manifest:
             manifest["surfaceFields"] = {key: dict(field) for key, field in manifest["surfaceFields"].items()}
         clip_export_payload(payload, region, rasters, lambda path: path)
+    if "preview3d" in manifest:
+        name = manifest["preview3d"]["url"]
+        if name not in sources:
+            data = bundle.preview3d_payload(manifest["world"]["bounds"] if region is not None else None)
+            if data is None:
+                raise RuntimeError("3D source requires a document session")
+            # 复用预览缓存，进入立体地形视图时再解析桥梁和高程。
+            sources[name] = data.decode("utf-8")
     images.update((name, _data_uri(path)) for name, path in rasters.items())
     _embed_poi_atlas(bundle, manifest, embedded)
     manifest["htmlQuality"] = validate_html_quality(html_quality)

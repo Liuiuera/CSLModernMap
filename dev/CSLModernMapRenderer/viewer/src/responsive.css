@@ -305,27 +305,6 @@ body .navigation-route-popup .maplibregl-popup-content { border-radius:13px; }
     font-size:13px; font-weight:500; font-variant-numeric:tabular-nums;
   }
   & .navigation-simulation-options output { color:var(--action-ink); font-size:13px; font-weight:600; grid-column:auto; }
-  & .map-cards {
-    border:0; padding:0; margin:0; min-width:0; display:grid; grid-auto-columns:minmax(0,1fr);
-    grid-auto-flow:column; gap:6px;
-  }
-  & .map-cards label {
-    display:flex; gap:5px; align-items:center; justify-content:center; position:relative; min-height:36px;
-    background:var(--tile-bg); color:var(--icon); border-radius:11px; overflow:hidden; overflow-wrap:anywhere;
-    text-align:center; cursor:pointer; font-size:clamp(12px,3.5vw,13px); line-height:1.3;
-  }
-  & .map-cards input {
-    position:absolute; inset:0; width:100%; height:100%; min-height:0; margin:0; padding:0; opacity:0; cursor:pointer;
-  }
-  & .map-cards label:has(:checked) { color:var(--cmm-toggle-text); background:var(--cmm-toggle); font-weight:700; }
-  & .map-cards label:has(:checked)::after {
-    content:''; position:absolute; inset:0; border:1.5px solid var(--cmm-accent); border-radius:inherit; pointer-events:none;
-  }
-  & .map-cards label:has(:focus-visible) { outline:2px solid var(--cmm-primary); outline-offset:1px; }
-  & .map-cards label:active { filter:brightness(.95); }
-  & .map-cards[data-simulation-label=view] label { flex-direction:column; padding-bottom:5px; }
-  & .map-cards[data-simulation-label=view] svg { width:100%; height:auto; }
-  & .map-cards[data-simulation-label=orientation] svg { width:17px; height:17px; flex:none; }
   & .map-speed, & .map-speed label, & .map-tuning, & .map-tuning label {
     display:flex; align-items:center; gap:6px; min-width:0;
   }
@@ -356,11 +335,37 @@ body .navigation-route-popup .maplibregl-popup-content { border-radius:13px; }
 }
 #preview-search-row .navigation-simulation-active .map-dismiss svg { width:19px; height:19px; }
 
+#preview-search-row :is(.navigation-simulation-active,.map-menu) {
+  & .map-cards {
+    border:0; padding:0; margin:0; min-width:0; display:grid; grid-auto-columns:minmax(0,1fr);
+    grid-auto-flow:column; gap:6px;
+  }
+  & .map-cards label {
+    display:flex; gap:5px; align-items:center; justify-content:center; position:relative; min-height:36px;
+    background:var(--tile-bg); color:var(--icon); border-radius:11px; overflow:hidden; overflow-wrap:anywhere;
+    text-align:center; cursor:pointer; font-size:clamp(12px,3.5vw,13px); line-height:1.3;
+  }
+  & .map-cards input {
+    position:absolute; inset:0; width:100%; height:100%; min-height:0; margin:0; padding:0; opacity:0; cursor:pointer;
+  }
+  & .map-cards label:has(:checked) { color:var(--cmm-toggle-text); background:var(--cmm-toggle); font-weight:700; }
+  & .map-cards label:has(:checked)::after {
+    content:''; position:absolute; inset:0; border:1.5px solid var(--cmm-accent); border-radius:inherit; pointer-events:none;
+  }
+  & .map-cards label:has(:focus-visible) { outline:2px solid var(--cmm-primary); outline-offset:1px; }
+  & .map-cards label:active { filter:brightness(.95); }
+  & .map-cards[data-simulation-label=view] label { flex-direction:column; justify-content:flex-start; padding-bottom:5px; }
+  & .map-cards[data-simulation-label=view] span { margin-block:auto; text-wrap:balance; }
+  & .map-cards[data-simulation-label=view] svg { width:100%; height:auto; max-height:clamp(34px,11dvh,52px); }
+  & .map-cards[data-simulation-label=orientation] svg { width:17px; height:17px; flex:none; }
+}
+#preview-search-row .map-menu .map-cards { width:min(290px,100%); margin:4px auto 6px; }
+#preview-search-row .map-menu:has(.map-cards:not([hidden])) { width:min(310px,100%); }
 #preview-search-row .map-menu:has(.map-sizes:not([hidden])) {
   grid-area:1 / 1 / -1; place-self:center; box-sizing:border-box;
   width:min(100%,340px); min-width:0; padding:var(--gap); overscroll-behavior:contain;
 }
-#preview-search-row .map-menu:has(.map-sizes:not([hidden])) > button { display:none; }
+#preview-search-row .map-menu:has(.map-sizes:not([hidden])) > :is(button,.map-cards) { display:none; }
 #preview-search-row .map-sizes {
   color:var(--ink); font-variant-numeric:tabular-nums;
   & > button:first-child { font-size:16px; font-weight:600; padding-inline:0; }
@@ -397,7 +402,7 @@ body:has(.navigation-simulation-active .navigation-simulation-settings.expanded)
 @media (min-width:42rem) and (min-height:28rem) {
   .maplibregl-ctrl-bottom-right { top:66px; bottom:auto; }
   body:has(.navigation-simulation-active) .maplibregl-ctrl-bottom-right { top:8px; }
-  #preview-search-row [data-menu-key^="controls_zoom"], #preview-search-row [data-menu-key="map_scene"],
+  #preview-search-row [data-menu-key^="controls_zoom"],
   #preview-search-row [data-menu-key="controls_help"] { display:none; }
 }
 

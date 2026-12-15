@@ -362,7 +362,11 @@ def test_camera_transitions_interrupt_navigation_entry_and_fit_from_current_view
     open_navigation(page, navigation_server)
     make_route(page)
     page.get_by_role('button', name='模拟导航', exact=True).click()
-    page.get_by_role('button', name='3D 预览', exact=True).click()
+    toggle = page.get_by_role('button', name='3D 预览', exact=True)
+    expect(toggle).to_have_attribute('aria-pressed', 'true')
+    toggle.click()
+    settle_camera(page, 0)
+    toggle.click()
     settle_camera(page, 52)
     expect(page.get_by_role('button', name='恢复跟随', exact=True)).to_be_visible()
     values = page.get_by_role('button', name='显示全图', exact=True).evaluate('''button=>{

@@ -5,7 +5,8 @@ import './preview-3d.css';
 
 export const BUILDINGS_3D = 'buildings-3d';
 export const CAMERA_TRANSITION_MS = 400;
-export type Preview3DState = {enabled: boolean; pitch: number; bearing: number};
+export type ViewMode = 'flat' | 'buildings' | 'terrain';
+export type Preview3DState = {mode: ViewMode; enabled: boolean; pitch: number; bearing: number};
 export type Preview3DStage = 'reading' | 'preparing' | 'rendering' | 'failed';
 const metersScale = (2 * Math.PI * 6378137 / 360) / 111195;
 const text = (key: 'title' | 'help' | 'missing' | Preview3DStage) => i18n.t(`preview3d_${key}`);
@@ -24,7 +25,9 @@ export class Preview3D implements IControl {
   private readonly retry = document.createElement('button');
   private stage?: Preview3DStage;
   private readonly abort = new AbortController();
-  private enabledValue = false;
+  private view: ViewMode = 'flat';
+  terrainAvailable = false;
+  private exploreView: ViewMode | null = null;
   private available = false;
   private missing = false;
   private noticeDismissed = false;
@@ -33,24 +36,26 @@ export class Preview3D implements IControl {
   private drag: {id: number; x: number; y: number; pitch: number; bearing: number} | null = null;
   private pending: PointerEvent | null = null;
   private frame = 0;
-  onToggle: (enabled: boolean) => void = () => {};
-  onEnabledChanged: () => void = () => {};
+  onToggle: (mode: ViewMode) => void = () => {};
+  onViewChanged: () => void = () => {};
 
   constructor(private readonly outputBearing: () => number) {}
-  get enabled(): boolean { return this.enabledValue; }
+  get canShowTerrain(): boolean { return this.terrainAvailable && this.exploreView === null; }
+  get mode(): ViewMode { return this.view; }
+  get enabled(): boolean { return this.view !== 'flat'; }
   get dragging(): boolean { return this.drag !== null; }
   snapshot(): Preview3DState {
-    return {enabled: this.enabled, pitch: this.map.getPitch(), bearing: this.map.getBearing()};
+    return {mode: this.view, enabled: this.enabled, pitch: this.map.getPitch(), bearing: this.map.getBearing()};
   }
   onAdd(map: MapLibreMap): HTMLElement {
     this.map = map;
     this.root.className = 'maplibregl-ctrl maplibregl-ctrl-group preview-3d';
     this.button.type = 'button'; this.button.className = 'preview-3d-toggle';
     this.button.onclick = () => {
-      const enabled = !this.enabled;
+      const mode = this.enabled ? 'flat' : this.canShowTerrain ? 'terrain' : 'buildings';
       // 先退出导航跟随，避免停止入场动画时取消新的镜头过渡。
-      this.onToggle(enabled);
-      this.setEnabled(enabled, true, CAMERA_TRANSITION_MS);
+      this.onToggle(mode);
+      this.setMode(mode, true, CAMERA_TRANSITION_MS);
     };
     this.notice.className = 'preview-3d-notice'; this.notice.setAttribute('role', 'status');
     this.closeNotice.type = 'button'; this.closeNotice.className = 'preview-3d-notice-close';
@@ -61,7 +66,7 @@ export class Preview3D implements IControl {
     this.statusText.id = 'preview-3d-stage';
     this.progress.setAttribute('aria-labelledby', this.statusText.id);
     this.retry.type = 'button';
-    this.retry.onclick = () => { this.button.focus(); this.onEnabledChanged(); };
+    this.retry.onclick = () => { this.button.focus(); this.onViewChanged(); };
     this.status.append(this.statusText, this.progress, this.retry);
     this.root.append(this.button, this.notice, this.status);
     const canvas = map.getCanvas(), options = {signal: this.abort.signal};
@@ -144,10 +149,22 @@ export class Preview3D implements IControl {
     });
     this.translate();
   }
-  setEnabled(enabled: boolean, camera = true, duration = 0): void {
-    const previous = this.enabled;
-    this.endDrag(); this.enabledValue = enabled && this.available;
-    if (previous !== this.enabled) this.onEnabledChanged();
+  setRouting(routing: boolean): void {
+    if (routing === (this.exploreView !== null)) return;
+    if (routing) {
+      this.exploreView = this.view;
+      if (this.view === 'terrain') this.setMode('buildings', false);
+    } else {
+      const mode = this.exploreView!;
+      this.exploreView = null;
+      if (mode !== this.view) this.setMode(mode, true, CAMERA_TRANSITION_MS);
+    }
+  }
+  setMode(mode: ViewMode, camera = true, duration = 0): void {
+    if (mode === 'terrain' && !this.canShowTerrain) return;
+    const previous = this.view;
+    this.endDrag(); this.view = this.available ? mode : 'flat';
+    if (previous !== this.view) this.onViewChanged();
     if (camera) {
       const target = this.enabled ? {pitch: 52} : {pitch: 0, bearing: this.outputBearing()};
       if (duration) this.map.easeTo({...target, duration});
@@ -155,14 +172,14 @@ export class Preview3D implements IControl {
     }
     this.refresh(); this.translate();
   }
-  reset(camera = true): void { this.suspended = null; this.setEnabled(false, camera); }
+  reset(camera = true): void { this.suspended = null; this.setMode('flat', camera); }
   restore(state: Preview3DState): void {
-    this.setEnabled(state.enabled, false);
+    this.setMode(state.mode, false);
     this.map.jumpTo({pitch: state.pitch, bearing: state.bearing});
   }
   suspendSelection(): void {
     if (!this.available || this.suspended) return;
-    this.suspended = this.snapshot(); this.setEnabled(false);
+    this.suspended = this.snapshot(); this.setMode('flat');
   }
   restoreSelection(): void {
     if (!this.suspended) return;
