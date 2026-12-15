@@ -9,6 +9,11 @@ See the [game mod notices](codemod/THIRD_PARTY_NOTICES.md) for the components us
 - Qt for Python / PySide6: Qt Project, LGPL-3.0-only or commercial/GPL alternatives. QtCore/QtGui remain runtime geometry dependencies even though the Qt viewer is excluded. Standalone distributions must preserve Qt/PySide notices and meet the applicable replacement/relinking requirements.
 - Microsoft Edge WebView2 Runtime and SDK assemblies (Windows build): Microsoft license terms shipped by their respective distributors.
 
+## Send to phone
+
+- [Segno](https://github.com/heuer/segno) 1.6.6 by Lars Heuer generates the desktop QR code. Preserve the BSD-3-Clause license supplied in the Python distribution.
+- The Android client uses [ZXing Android Embedded](https://github.com/journeyapps/zxing-android-embedded) 4.3.0 and [ZXing Core](https://github.com/zxing/zxing) 3.5.4 under Apache-2.0. The APK includes the license in `assets/THIRD_PARTY_LICENSES.txt`.
+
 ## POI icons
 
 The shared POI library under `assets/cn_icons/` includes 150 outlined glyphs from Scott de Jonge's [Map Icons](https://github.com/scottdejonge/Map-Icons), seven project-drawn symbols and one project default marker. The pinned upstream font is declared SIL OFL 1.1; upstream code is MIT. No font binary is bundled. Attribution, pinned source information and license details are preserved in `assets/map_icons_source/THIRD-PARTY.md`. The two retired artwork sets are no longer distributed.
