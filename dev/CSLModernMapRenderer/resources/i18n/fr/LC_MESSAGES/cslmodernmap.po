@@ -324,9 +324,6 @@ msgstr ""
 msgid "gui.error.pyyaml_missing"
 msgstr "PyYAML est requis : pip install pyyaml"
 
-msgid "gui.error.runtime_pyside"
-msgstr "La version de PySide6 est {actual}, mais la version requise est {expected}."
-
 msgid "gui.error.runtime_saribbon_missing"
 msgstr "Composant du ruban introuvable : {path}"
 

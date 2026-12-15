@@ -92,7 +92,6 @@
   "gui.error.preview_title": "Échec de l’aperçu en direct",
   "gui.error.preview_unavailable": "Impossible d’afficher l’aperçu de la carte.\n\n{error}\n\nVérifiez que le runtime WebView2 est installé et que les ressources d’aperçu de la carte ont été générées.",
   "gui.error.pyyaml_missing": "PyYAML est requis : pip install pyyaml",
-  "gui.error.runtime_pyside": "La version de PySide6 est {actual}, mais la version requise est {expected}.",
   "gui.error.runtime_saribbon_missing": "Composant du ruban introuvable : {path}",
   "gui.error.runtime_saribbon_stale": "Un ancien composant du ruban a été détecté ; il fait utiliser le processeur à l’application même au repos.",
   "gui.error.task_submit_failed": "Impossible d’envoyer la tâche de rendu : {error}",

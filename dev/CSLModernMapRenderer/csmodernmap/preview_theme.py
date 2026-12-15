@@ -2,10 +2,8 @@
 from __future__ import annotations
 
 import base64
-import hashlib
 from functools import lru_cache
 from io import BytesIO
-from pathlib import Path
 from typing import Any
 
 from . import pixel_sizes
@@ -38,13 +36,22 @@ def _interchange_icon() -> str:
     return "data:image/png;base64," + base64.b64encode(output.getvalue()).decode("ascii")
 
 
+def _text_style(section):
+    """仅向查看器传递字体族名，避免将旧主题的本机文件路径写入 HTML。"""
+    if isinstance(section, dict):
+        name = str(section.get("font") or "").strip()
+        if "/" in name or "\\" in name or name.lower().endswith((".ttf", ".otf", ".ttc", ".otc")):
+            return {**section, "font": ""}
+    return section
+
+
 def _transit_label_style(data: dict) -> dict:
     """公共交通标签与导出共用主题中已解析的像素尺寸。"""
     transport = data.get("transports") or data.get("transport") or {}
     # ``transit_view`` 与 ``label`` 都是 transports 段的子键（导出侧 cfg 即该段）；
     # 兼容主题把 ``transit_view`` 放在顶层的写法。
     view = transport.get("transit_view") or data.get("transit_view") or {}
-    label = transport.get("label") or {}
+    label = _text_style(transport.get("label") or {})
 
     size = style_scalar(view.get("label_size"), 15.0)
     from .transit_label_styles import PRESETS, badge_layout_options, palette, preview_icons
@@ -91,12 +98,12 @@ def preview_theme(style: Any, options: dict[str, Any] | None = None) -> dict:
     zone = data.get("zone", {})
     transport = data.get("transports", data.get("transport", data.get("transit", {})))
     labels = data.get("labels", data.get("label", {}))
-    labels = labels if isinstance(labels, dict) else {}
+    labels = {key: _text_style(cfg) for key, cfg in labels.items()} if isinstance(labels, dict) else {}
     label_default = labels.get("road", labels)
     label_sections = {key: labels.get(key, {}) for key in ("district", "road", "building", "stop")}
     strokes = {key: _label_stroke(section) for key, section in label_sections.items()}
     railway = data.get("railway", {})
-    poi = data.get("poi_icons", data.get("poi", {}))
+    poi = _text_style(data.get("poi_icons", data.get("poi", {})))
     snapshot = poi.get("visibility_snapshot") if isinstance(poi, dict) else None
     if snapshot and isinstance(snapshot, dict) and poi.get("active_profile"):
         # 地图符号开关会替换整个通道，保留任务快照不变。
@@ -189,7 +196,7 @@ def preview_theme(style: Any, options: dict[str, Any] | None = None) -> dict:
         "poi": {"size": style_scalar(poi.get("icon_size", poi.get("size")), 18.0),
                 "overlapAvoidance": (poi.get("active_profile") or {}).get("overlap_avoidance", True),
                 "transitOverlapAvoidance": (poi.get("transit_profile") or poi.get("active_profile") or {}).get("overlap_avoidance", True)},
-        "baseText": data.get("labels", {}),
+        "baseText": labels,
         "label": {"color": label_default.get("color", "#39424C"),
                   "size": style_scalar(label_default.get("size"), 12.0),
                   "metrics": {
@@ -199,7 +206,7 @@ def preview_theme(style: Any, options: dict[str, Any] | None = None) -> dict:
                       "strokeBlurs": {key: section.get("stroke_blur", 0)
                                       for key, section in label_sections.items()},
                       "poiStrokeWidth": poi_width,
-                      "station": (station.get("names") or {}),
+                      "station": _text_style(station.get("names") or {}),
                   },
                   # 文字开关属于展示状态，不属于数据源。Viewer 用这组值
                   # 即时重排标签，切换时无需重新生成整份预览场景。
@@ -238,46 +245,3 @@ def preview_theme(style: Any, options: dict[str, Any] | None = None) -> dict:
             "opacity": float(watermark.get("opacity", .4)),
         },
     }
-
-
-def _preview_font_inputs(style):
-    from .fonts import custom_font_path
-
-    data = getattr(style, "data", style) or {}
-    labels = data.get("labels", data.get("label", {}))
-    result = {}
-    for kind in ("road", "district"):
-        cfg = labels.get(kind, {})
-        family = str(cfg.get("font") or "").strip()
-        bold = bool(cfg.get("bold", False))
-        path = custom_font_path(family, bold) if family else None
-        if path:
-            info = path.stat()
-            result[kind] = {"path": str(path), "bold": bold,
-                            "mtime": info.st_mtime_ns, "size": info.st_size}
-    return result
-
-
-def _preview_font_assets(root, inputs):
-    # 浏览器字体需要单个 SFNT 字体面，用户提供 TTC 集合时也要提取。
-    assets = {}
-    files = {}
-    for kind, entry in inputs.items():
-        path = Path(entry["path"])
-        if path not in files:
-            raw = path.read_bytes()
-            digest = hashlib.sha256(raw).hexdigest()[:24]
-            filename = f"label-font-{digest}.{'otf' if path.suffix.lower() == '.otf' else 'ttf'}"
-            target = root / filename
-            if path.suffix.lower() in {".ttc", ".otc"}:
-                from fontTools.ttLib import TTFont
-
-                with TTFont(BytesIO(raw), fontNumber=0) as font:
-                    font.save(target)
-            else:
-                target.write_bytes(raw)
-            files[path] = (filename, digest)
-        filename, digest = files[path]
-        weight = "Bold" if entry["bold"] else "Regular"
-        assets[kind] = {"family": f"CSLPreview-{digest}-{weight}", "url": filename}
-    return assets

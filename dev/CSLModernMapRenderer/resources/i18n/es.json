@@ -92,7 +92,6 @@
   "gui.error.preview_title": "Error en la vista previa en tiempo real",
   "gui.error.preview_unavailable": "No se pudo mostrar la vista previa del mapa.\n\n{error}\n\nComprueba que esté instalado WebView2 Runtime y que se hayan generado los recursos de vista previa del mapa.",
   "gui.error.pyyaml_missing": "Se requiere PyYAML: pip install pyyaml",
-  "gui.error.runtime_pyside": "PySide6 es la versión {actual}; se requiere la versión {expected}.",
   "gui.error.runtime_saribbon_missing": "Falta el componente de la cinta: {path}",
   "gui.error.runtime_saribbon_stale": "Se detectó un componente antiguo de la cinta; hace que la aplicación siga usando CPU mientras está inactiva.",
   "gui.error.task_submit_failed": "No se pudo enviar la tarea de renderizado: {error}",

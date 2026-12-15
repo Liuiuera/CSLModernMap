@@ -92,7 +92,6 @@
   "gui.error.preview_title": "Live preview failed",
   "gui.error.preview_unavailable": "The map preview could not be shown.\n\n{error}\n\nCheck that the WebView2 Runtime is installed and that the map preview resources have been built.",
   "gui.error.pyyaml_missing": "PyYAML is required: pip install pyyaml",
-  "gui.error.runtime_pyside": "PySide6 is {actual}; version {expected} is required.",
   "gui.error.runtime_saribbon_missing": "The ribbon component is missing: {path}",
   "gui.error.runtime_saribbon_stale": "An outdated ribbon component was found; it makes the app use CPU while idle.",
   "gui.error.task_submit_failed": "The render task could not be submitted: {error}",

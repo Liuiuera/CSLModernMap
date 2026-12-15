@@ -23,6 +23,6 @@ The WinUI ribbon uses RibbonSpace.WinUI / RibbonSpace.Core 1.1.0 under MIT, copy
 
 ## 分发 / Distribution
 
-保留所有适用的版权声明与许可正文。分发修改后的 GPL 二进制时提供与该版本匹配的完整对应源码、锁文件、构建脚本及说明。打包 Python、Qt、GEOS、npm 和 NuGet 依赖时应检查最终包内的许可与必要的替换／重新链接条件。RMP 软件许可不代替字体、运营机构标识及图片使用条款。
+保留所有适用的版权声明与许可正文。分发修改后的 GPL 二进制时提供与该版本匹配的完整对应源码、锁文件、构建脚本及说明。打包 Python、GEOS、npm 和 NuGet 依赖时应检查最终包内的许可与必要的替换／重新链接条件。RMP 软件许可不代替字体、运营机构标识及图片使用条款。
 
-Preserve applicable copyrights and full license texts. Distributed modified GPL binaries require matching complete corresponding source, lockfiles, build scripts and instructions. Check final Python, Qt, GEOS, npm and NuGet packages for required notices and replacement/relinking conditions. RMP's software license does not replace font, operator-mark or image terms.
+Preserve applicable copyrights and full license texts. Distributed modified GPL binaries require matching complete corresponding source, lockfiles, build scripts and instructions. Check final Python, GEOS, npm and NuGet packages for required notices and replacement/relinking conditions. RMP's software license does not replace font, operator-mark or image terms.

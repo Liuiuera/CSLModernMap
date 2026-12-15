@@ -3,8 +3,7 @@ from __future__ import annotations
 import pytest
 
 from road_fixtures import scene_from_lines, rank_at, joined_surfaces, boundary_covers
-from PySide6.QtCore import QPointF
-from PySide6.QtGui import QPainterPathStroker
+import shapely as sh
 
 from csmodernmap.cmm import Polygon, Vec2
 from csmodernmap.preview_road_order import (
@@ -25,17 +24,17 @@ def test_consecutive_short_surface_cuts_preserve_ownership_and_perimeter(reverse
     for index, (start, end) in enumerate(zip(cuts, cuts[1:])):
         if index < len(cuts)-2:
             piece, remainder = _split_surface(remainder, road, start, end, {})
-            assert not remainder.contains(QPointF((start+end)*.5, 0))
+            assert not remainder.contains(sh.Point((start+end)*.5, 0))
         else:
             piece = remainder
-        assert piece.contains(QPointF((start+end)*.5, 0))
+        assert piece.contains(sh.Point((start+end)*.5, 0))
         for line in _clip_lines((tuple(perimeter + [perimeter[0]]),), piece, _rings(piece)):
             for a, b in zip(line, line[1:]):
                 x, z = (a[0]+b[0])*.5, (a[1]+b[1])*.5
                 assert abs(z) >= 2.99 or x <= 0 or x >= 100
-        combined = combined.united(piece)
-    assert not _rings(original.subtracted(combined))
-    assert not _rings(combined.subtracted(original))
+        combined = combined.union(piece)
+    assert not _rings(original.difference(combined))
+    assert not _rings(combined.difference(original))
 
 
 def test_four_surfaces_form_four_complete_painter_ranks():
@@ -66,17 +65,14 @@ def test_spatial_cycle_splits_without_losing_surface_or_adding_cut_edges():
         union = _path([])
         for piece in result.pieces[road.id]:
             for ring in piece.rings:
-                union = union.united(_path(ring))
+                union = union.union(_path(ring))
             # Every visible edge lies on the original perimeter, never on a cut.
-            stroke = QPainterPathStroker()
-            stroke.setWidth(.001)
-            perimeter = stroke.createStroke(original)
+            perimeter = original.boundary.buffer(.0005)
             for line in piece.boundaries:
                 for a, b in zip(line, line[1:]):
-                    assert perimeter.contains(QPointF((a[0]+b[0])*.5, (a[1]+b[1])*.5))
-        # Qt may retain zero-area collinear paths after a boolean operation.
-        assert not _rings(original.subtracted(union))
-        assert not _rings(union.subtracted(original))
+                    assert perimeter.contains(sh.Point((a[0]+b[0])*.5, (a[1]+b[1])*.5))
+        assert not _rings(original.difference(union))
+        assert not _rings(union.difference(original))
 
 
 def test_same_pair_can_reverse_order_at_two_crossings():

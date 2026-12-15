@@ -3,7 +3,6 @@
   "artwork_rendering_area": "In attesa dell’aggiornamento della vista corrente",
   "main_ui_2bce5cc92a": "Impossibile inizializzare il worker della mappa",
   "main_reportError_8a023d6da8": "Errore anteprima: {{p0}}",
-  "main_loadSceneFonts_1bbe594fcf": "Nel pacchetto Scene incorporato manca il carattere: {{p0}}",
   "main_embeddedProvider_efba963919": "La scena incorporata non contiene dati: {{p0}}",
   "main_embeddedProvider_9985ab4875": "Nel pacchetto Scene incorporato manca un'immagine: {{p0}}",
   "main_loadScene_2197b880cc": "Scene v{{p0}} non è supportato",

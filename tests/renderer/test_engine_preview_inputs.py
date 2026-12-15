@@ -70,27 +70,32 @@ def test_one_preparation_per_refresh(server, mode, monkeypatch):
         assert backend._preview_build.style["labels"] == expected["baseText"]
 
 
-def test_preview_fonts_follow_road_and_district_labels_only(server, tmp_path, monkeypatch):
-    from csmodernmap import fonts
-
-    for family in ("street", "district", "park"):
-        (tmp_path / family).write_bytes(b"test")
-    monkeypatch.setattr(fonts, "custom_font_path", lambda family, bold: tmp_path / family)
+def test_font_family_changes_only_affect_preview_theme(server):
     style = server.backend._preview_style()
-    labels = style["labels"]
-    labels["road"]["font"] = "street"
-    labels["district"]["font"] = "district"
-    labels["park"]["font"] = "park"
     options = server.backend._preview_source_options()
     preview_scene.prepare_source_signatures(style, options)
-    assert set(options["fontInputs"]) == {"road", "district"}
-    signature = options["sourceSignatures"]["labelFonts"]
-    labels["park"]["font"] = "street"
+    before = options["sourceSignatures"]
+    style["labels"]["road"]["font"] = "Example Sans"
+    style["labels"]["district"]["font"] = "Example Serif"
     preview_scene.prepare_source_signatures(style, options)
-    assert options["sourceSignatures"]["labelFonts"] == signature
-    labels["road"]["font"] = "park"
-    preview_scene.prepare_source_signatures(style, options)
-    assert options["sourceSignatures"]["labelFonts"] != signature
+    assert "fontInputs" not in options
+    assert "labelFonts" not in before
+    assert options["sourceSignatures"] == before
+    families = preview_scene.preview_theme(style, options)["label"]["fonts"]
+    assert families["road"] == "Example Sans"
+    assert families["district"] == "Example Serif"
+
+
+def test_preview_omits_local_font_paths_without_mutating_theme(server):
+    style = server.backend._preview_style()
+    style["labels"]["road"]["font"] = r"C:\Private\Road.TTF"
+    style["labels"]["district"]["font"] = "/Private/District.otf"
+    style["poi_icons"]["font"] = "Private.ttc"
+    style["transports"]["label"]["font"] = "Private.otc"
+    original = deepcopy(style)
+    theme = preview_scene.preview_theme(style)
+    assert "Private" not in str(theme)
+    assert style == original
 
 
 def test_draft_style_does_not_change_transit_defaults_or_share_inputs(server):

@@ -1,79 +1,63 @@
-"""用户自定义字体目录（custom_fonts/）自动识别与回退的单元测试。
-
-随包不再分发苹方等专有字体；用户把自行获取的字体放入 exe 旁的
-custom_fonts/，程序按族名/文件名自动识别并优先生效于系统字体。
-"""
-import os
-from unittest.mock import patch
-import shutil
+"""主题中的字体值只匹配系统字体族。"""
+from pathlib import Path
 
 import pytest
 
 from csmodernmap import fonts
 
 
-@pytest.fixture
-def custom_fonts(tmp_path, monkeypatch):
-    """把 fonts.user_fonts_dir 指向临时 custom_fonts/ 目录，并清空缓存。"""
-    d = tmp_path / "custom_fonts"
-    d.mkdir()
-    monkeypatch.setattr(fonts, "user_fonts_dir", lambda: d)
-    fonts._custom_fonts.cache_clear()
-    yield d
-    fonts._custom_fonts.cache_clear()
+@pytest.mark.parametrize("reference", ["family", "filename", "absolute"])
+def test_legacy_font_files_are_ignored(tmp_path, monkeypatch, reference):
+    directory = tmp_path / "custom_fonts"
+    directory.mkdir()
+    path = directory / "Private.ttf"
+    path.write_bytes(b"unreadable as font")
+    monkeypatch.chdir(directory)
+    monkeypatch.setattr(fonts, "_DEFAULT", "System")
+    monkeypatch.setattr(fonts, "_system_families", lambda: {"system": "System"})
+    monkeypatch.setattr(fonts, "_system_match",
+                        lambda name, bold: (Path("system.ttc"), 2) if name == "System" else None)
+    value = {"family": "Private", "filename": path.name, "absolute": str(path)}[reference]
+    picker = fonts.FontPicker()
+    assert picker.select(value) == "System"
+    assert picker.options == [{"value": "System", "label": "System"}]
+    assert fonts.resolve_font_face(value) == fonts.FontFace(Path("system.ttc"), 2, True)
+    assert path.read_bytes() == b"unreadable as font"
 
 
-def _windows_arial() -> str:
-    base = os.environ.get("WINDIR", r"C:\Windows")
-    return os.path.join(base, "Fonts", "arial.ttf")
+def test_linux_system_collection_uses_family_weight_and_index(monkeypatch):
+    from csmodernmap import _fonts_linux as linux
+
+    records = ("Example\t/system/regular.ttc\t3\t80\t0\n"
+               "Example\t/system/bold.ttc\t5\t200\t0\n"
+               "Example\t/system/italic.ttf\t0\t80\t100\n"
+               "Invalid\t/no.ttf\t-\t80\t0\n")
+    monkeypatch.setattr(linux.subprocess, "check_output", lambda *args, **kwargs: records)
+    monkeypatch.setattr(linux, "_faces", linux._faces.__wrapped__)
+    assert linux.families() == ("Example",)
+    assert linux.match("Example", False) == (Path("/system/regular.ttc"), 3)
+    assert linux.match("Example", True) == (Path("/system/bold.ttc"), 5)
+    assert linux.match("Missing", False) is None
 
 
-def _drop_arial(custom_fonts) -> str:
-    src = _windows_arial()
-    if not os.path.isfile(src):
-        pytest.skip(f"缺少系统字体 {src}")
-    target = custom_fonts / "MyArial-Regular.ttf"
-    shutil.copy(src, target)
-    return str(target)
+def test_no_fontconfig_uses_pillow_fallback(monkeypatch):
+    from csmodernmap import _fonts_linux as linux
+
+    def missing(*args, **kwargs):
+        raise FileNotFoundError
+
+    monkeypatch.setattr(linux.subprocess, "check_output", missing)
+    monkeypatch.setattr(linux, "_faces", linux._faces.__wrapped__)
+    assert linux.default_family() == ""
+    assert linux.families() == ()
 
 
-def test_resolve_custom_font_by_family(custom_fonts):
-    """用户放入字体后，按族名解析优先命中 custom_fonts/ 而非系统字体。"""
-    target = _drop_arial(custom_fonts)
-    assert fonts.resolve_font_face("arial").path == __import__("pathlib").Path(target)
+def test_html_export_ignores_font_files(tmp_path):
+    from types import SimpleNamespace
+    from csmodernmap.web_export_v2 import payload_from_preview_bundle
 
-
-def test_resolve_custom_font_by_filename(custom_fonts):
-    """主题直接写文件名时也能识别。"""
-    target = _drop_arial(custom_fonts)
-    path = fonts.resolve_font_face("MyArial-Regular.ttf").path
-    assert path is not None
-    assert str(path) == target
-
-
-def test_custom_font_bold_falls_back_to_regular(custom_fonts):
-    """未放入粗体字重时，粗体请求回退到同一族的常规字重。"""
-    target = _drop_arial(custom_fonts)
-    assert os.path.abspath(str(fonts.resolve_font_face("arial", bold=True).path)) == \
-        os.path.abspath(target)
-
-
-def test_custom_font_appears_in_options(custom_fonts):
-    """放入的字体族会出现在主题编辑器下拉中。"""
-    _drop_arial(custom_fonts)
-    labels = [item["label"] for item in fonts.FontPicker().options]
-    assert any("Arial" in lab for lab in labels)
-
-
-def test_custom_font_skips_system_matching(custom_fonts):
-    target = _drop_arial(custom_fonts)
-    with patch.object(fonts, "_system_match") as system:
-        face = fonts.resolve_font_face("Arial")
-        assert str(face.path) == target and not face.substituted
-        system.assert_not_called()
-
-
-def test_no_custom_font_falls_back_to_system(custom_fonts):
-    """未放入苹方时不再内附：解析结果绝不来自 custom_fonts/。"""
-    face = fonts.resolve_font_face("PingFang SC")
-    assert face is None or not str(face.path).startswith(str(custom_fonts))
+    (tmp_path / "label-font-private.ttf").write_bytes(b"private")
+    bundle = SimpleNamespace(root=tmp_path, manifest={"sources": {}, "layers": {}})
+    payload = payload_from_preview_bundle(bundle)
+    assert "fonts" not in payload["embedded"]
+    assert "fonts" not in payload["manifest"]

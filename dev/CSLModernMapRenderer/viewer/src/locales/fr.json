@@ -3,7 +3,6 @@
   "artwork_rendering_area": "En attente de l’actualisation de la vue actuelle",
   "main_ui_2bce5cc92a": "Impossible d’initialiser le processus Worker de la carte",
   "main_reportError_8a023d6da8": "Erreur d’aperçu : {{p0}}",
-  "main_loadSceneFonts_1bbe594fcf": "Police manquante dans la scène intégrée : {{p0}}",
   "main_embeddedProvider_efba963919": "Données manquantes dans la scène intégrée : {{p0}}",
   "main_embeddedProvider_9985ab4875": "Image manquante dans la scène intégrée : {{p0}}",
   "main_loadScene_2197b880cc": "Scene v{{p0}} n’est pas pris en charge",

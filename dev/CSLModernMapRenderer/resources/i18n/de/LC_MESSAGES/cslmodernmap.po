@@ -321,9 +321,6 @@ msgstr ""
 msgid "gui.error.pyyaml_missing"
 msgstr "PyYAML erforderlich: pip install pyyaml"
 
-msgid "gui.error.runtime_pyside"
-msgstr "PySide6-Version {actual}; benötigt wird {expected}."
-
 msgid "gui.error.runtime_saribbon_missing"
 msgstr "Menübandkomponente nicht gefunden: {path}"
 

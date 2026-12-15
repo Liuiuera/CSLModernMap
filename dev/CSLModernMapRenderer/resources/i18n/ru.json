@@ -92,7 +92,6 @@
   "gui.error.preview_title": "Не удалось создать предпросмотр в реальном времени",
   "gui.error.preview_unavailable": "Не удалось показать предпросмотр карты.\n\n{error}\n\nУбедитесь, что установлен WebView2 Runtime и собраны ресурсы предпросмотра карты.",
   "gui.error.pyyaml_missing": "Требуется PyYAML: pip install pyyaml",
-  "gui.error.runtime_pyside": "PySide6 версии {actual}; требуется версия {expected}.",
   "gui.error.runtime_saribbon_missing": "Не найден компонент панели команд: {path}",
   "gui.error.runtime_saribbon_stale": "Обнаружен старый компонент панели команд, из-за которого приложение непрерывно использует процессор в режиме простоя.",
   "gui.error.task_submit_failed": "Не удалось отправить задачу рендеринга: {error}",

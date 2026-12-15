@@ -638,19 +638,6 @@ def test_theme_metadata_matches_native_editor(tmp_path, macos):
         server._preview_files.cleanup()
 
 
-def test_picker_uses_custom_font_family_for_loading(tmp_path, monkeypatch):
-    from csmodernmap import fonts
-
-    path = tmp_path / "custom.ttf"
-    path.touch()
-    monkeypatch.setattr(fonts, "user_fonts_dir", lambda: tmp_path)
-    monkeypatch.setattr(fonts, "_custom_font_records", lambda: ({"local family": {False: path}},
-                                                               {"local family": ("Local Family", "Local Display")}))
-    picker = fonts.FontPicker()
-    assert {"value": "Local Family", "label": "Local Display"} in picker.options
-    assert fonts.resolve_font_face(picker.select("local family")).path == path
-
-
 @pytest.mark.parametrize("filename, family", [("msyh.ttc", "Microsoft YaHei"), ("PingFang.ttc", "PingFang SC")])
 def test_missing_font_resolved_before_editing(tmp_path, monkeypatch, filename, family):
     from csmodernmap import fonts
@@ -659,7 +646,6 @@ def test_missing_font_resolved_before_editing(tmp_path, monkeypatch, filename, f
     (tmp_path / filename).touch()
     monkeypatch.setattr(fonts, "_system_families", lambda: {fonts._norm(family): family})
     monkeypatch.setattr(fonts, "_system_match", lambda name, bold: (tmp_path / filename, 0) if name == family else None)
-    monkeypatch.setattr(fonts, "user_fonts_dir", lambda: tmp_path / "custom_fonts")
     backend = _guir_backend(tmp_path)
     server = EngineServer(io.StringIO(), io.StringIO(), backend)
     try:

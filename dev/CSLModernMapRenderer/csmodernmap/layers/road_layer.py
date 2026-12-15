@@ -90,10 +90,10 @@ class RoadLayer(Layer):
                         border = self._border_width(cfg)
                         if border == 0:
                             continue
-                        pen = aggdraw.Pen(color, border)
                         for line in region.boundaries:
-                            coords = tuple(v for x, z in line for v in ctx.transform(x, z))
-                            draw.line(coords, pen)
+                            points = [ctx.transform(x, z) for x, z in line]
+                            closed = line[0] == line[-1]
+                            self._stroke(draw, points, color, border, closed, False)
                 else:
                     cfg = self._cfg_record(piece.road)
                     color = hex_to_rgb(cfg.get("border", "#C3C8D2"))
@@ -104,8 +104,11 @@ class RoadLayer(Layer):
                 if self._has_footprint(piece.road):
                     for region in regions[piece.road.id, piece.index]:
                         cfg = self._cfg_record(region.road)
-                        self._draw_fast_polygons(draw, region.rings,
-                            hex_to_rgb(cfg.get("fill", "#FFFFFF")))
+                        color = hex_to_rgb(cfg.get("fill", "#FFFFFF"))
+                        if region.polygons:
+                            self._draw_surfaces(draw, region.polygons, color)
+                        else:
+                            self._draw_fast_polygons(draw, region.rings, color)
                 else:
                     cfg = self._cfg_record(piece.road)
                     color = hex_to_rgb(cfg.get("fill", "#FFFFFF"))
@@ -137,18 +140,22 @@ class RoadLayer(Layer):
         if len(points) < 2:
             return
         width = self._fill_width(piece.road) + (self._border_width(cfg) if casing else 0)
-        coords = tuple(v for point in points for v in point)
-        if casing and cfg.get("dash"):
-            self._draw_fast_dashed(draw, coords, color, width, cfg["dash"])
+        if width <= 0:
             return
-        draw.line(coords, aggdraw.Pen(color, width))
-        # 仅对真实端点和转角使用圆角；人为切口加圆帽会伸入其他等级片段并制造假接缝。
-        round_points = points[1:-1]
-        if piece.start <= 1e-6:
-            round_points.append(points[0])
-        if piece.end >= piece.road.length-1e-6:
-            round_points.append(points[-1])
-        self._draw_fast_circles(draw, round_points, width*.5, color)
+        if casing and cfg.get("dash"):
+            self._draw_fast_dashed(draw, points, color, width, cfg["dash"])
+            return
+        self._stroke(draw, points, color, width, piece.start <= 1e-6,
+                     piece.end >= piece.road.length-1e-6)
+
+    def _stroke(self, draw, points, color, width, round_start, round_end):
+        # 分段平切，转角补圆，避免锐角处的斜接尖刺。人为切口保留平头。
+        pen = aggdraw.Pen(color, width)
+        for a, b in zip(points, points[1:]):
+            draw.line((*a, *b), pen)
+        start = 0 if round_start else 1
+        stop = len(points) if round_end else len(points)-1
+        self._draw_fast_circles(draw, points[start:stop], width*.5, color)
 
     def _junctions(self, order, records, bbox):
         """保持仅有中心线的道路路口在 PNG 中的宽度过渡。"""
@@ -183,6 +190,21 @@ class RoadLayer(Layer):
                                     hex_to_rgb(cfg.get("fill", "#FFFFFF"))))
         return result
 
+    def _draw_surfaces(self, draw, polygons, color):
+        brush = aggdraw.Brush(color)
+        for polygon in polygons:
+            path = aggdraw.Path()
+            for index, ring in enumerate(polygon):
+                pixels = [self.ctx.transform(x, z) for x, z in ring]
+                area = sum(a[0]*b[1]-b[0]*a[1] for a, b in zip(pixels, pixels[1:]))
+                if (area > 0) != (index == 0):
+                    pixels.reverse()
+                path.moveto(*pixels[0])
+                for point in pixels[1:]:
+                    path.lineto(*point)
+                path.close()
+            draw.path(path, None, brush)
+
     def _draw_fast_polygons(self, draw, polygons, color) -> None:
         brush = aggdraw.Brush(color)
         for polygon in polygons:
@@ -206,32 +228,34 @@ class RoadLayer(Layer):
                 None, brush,
             )
 
-    def _draw_fast_dashed(self, draw, coords, color, width, dash) -> None:
+    def _draw_fast_dashed(self, draw, points, color, width, dash) -> None:
         scale = self._aa_k
         dash_len = float(dash[0]) * scale
         gap_len = float(dash[1]) * scale
         if dash_len <= 0 or gap_len <= 0:
             raise ValueError('Road dash and gap lengths must be positive')
         pen = aggdraw.Pen(color, width)
-        for index in range(0, len(coords) - 3, 2):
-            ax, ay, bx, by = coords[index:index + 4]
+        # Carry dash phase through bends instead of restarting at each vertex.
+        on, remaining = True, dash_len
+        for (ax, ay), (bx, by) in zip(points, points[1:]):
             dx, dy = bx - ax, by - ay
             length = math.hypot(dx, dy)
             if length <= 1e-7:
                 continue
             cursor = 0.0
-            on = True
             while cursor < length:
-                step = dash_len if on else gap_len
-                end = min(cursor + step, length)
+                end = min(cursor + remaining, length)
                 if on:
                     t0, t1 = cursor / length, end / length
                     draw.line((
                         ax + dx * t0, ay + dy * t0,
                         ax + dx * t1, ay + dy * t1,
                     ), pen)
+                remaining -= end - cursor
                 cursor = end
-                on = not on
+                if remaining <= 1e-7:
+                    on = not on
+                    remaining = dash_len if on else gap_len
 
     def _visible(self, record: RoadRecord) -> bool:
         return visible_at_abstract_level(

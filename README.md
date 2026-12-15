@@ -53,7 +53,7 @@ CSLModernMap 自有代码版权归 Liuiuera（少糖烧仙草）及相应贡献�
 
 ### 鸣谢
 
-感谢 CSLMapView 的城市数据导出工作，以及 [Rail Map Painter](https://github.com/railmapgen/rmp) 的线路图编辑器。感谢 MapLibre、PySide6、Shapely、Map Icons、Tabler Icons、Fluent UI System Icons、Noto Sans 及其他依赖项目的作者，也感谢提供翻译、问题反馈和城市数据验证的贡献者。许可与来源详见第三方说明。
+感谢 CSLMapView 的城市数据导出工作，以及 [Rail Map Painter](https://github.com/railmapgen/rmp) 的线路图编辑器。感谢 MapLibre、Shapely、Map Icons、Tabler Icons、Fluent UI System Icons、Noto Sans 及其他依赖项目的作者，也感谢提供翻译、问题反馈和城市数据验证的贡献者。许可与来源详见第三方说明。
 
 ## English
 
@@ -104,4 +104,4 @@ Cities: Skylines and related names and marks belong to their respective owners. 
 
 ### Acknowledgements
 
-Thanks to CSLMapView for its city export work and [Rail Map Painter](https://github.com/railmapgen/rmp) for its transit diagram editor. Thanks also to the authors of MapLibre, PySide6, Shapely, Map Icons, Tabler Icons, Fluent UI System Icons, Noto Sans and other dependencies, and to contributors who provide translations, issue reports and city data validation. See the third-party notices for licenses and provenance.
+Thanks to CSLMapView for its city export work and [Rail Map Painter](https://github.com/railmapgen/rmp) for its transit diagram editor. Thanks also to the authors of MapLibre, Shapely, Map Icons, Tabler Icons, Fluent UI System Icons, Noto Sans and other dependencies, and to contributors who provide translations, issue reports and city data validation. See the third-party notices for licenses and provenance.

@@ -1,6 +1,5 @@
 """Small authoritative road scenes shared by geometry and browser checks."""
-from PySide6.QtCore import QPointF
-from PySide6.QtGui import QPainterPathStroker
+import shapely as sh
 from cmm_test_factory import document_from_mapdata
 from csmodernmap.cmm import Polygon, Vec2
 from csmodernmap.data import MapData, Node, Point, Segment, SegmentType
@@ -20,10 +19,9 @@ def scene_from_lines(lines, *, surfaces=True, width=6):
     data._segment_by_id = {s.id: s for s in segments}
     document = document_from_mapdata(data)
     if surfaces:
-        stroker = QPainterPathStroker()
-        stroker.setWidth(width)
         for network in document.networks:
-            path = stroker.createStroke(_path([(p.x, p.z) for p in network.geometry.points], False))
+            line = sh.LineString([(p.x, p.z) for p in network.geometry.points])
+            path = line.buffer(width / 2, cap_style="square", join_style="bevel")
             network.footprint = Polygon(tuple(Vec2(*p) for p in _rings(path)[0]))
     return build_road_scene(document)
 
@@ -31,7 +29,7 @@ def scene_from_lines(lines, *, surfaces=True, width=6):
 
 def rank_at(order, road_id, x, z):
     return max(piece.rank for piece in order.pieces[road_id]
-               if any(_path(ring).contains(QPointF(x, z)) for ring in piece.rings))
+               if any(_path(ring).contains(sh.Point(x, z)) for ring in piece.rings))
 
 
 

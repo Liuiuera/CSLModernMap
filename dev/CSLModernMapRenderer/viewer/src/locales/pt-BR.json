@@ -3,7 +3,6 @@
   "artwork_rendering_area": "Aguardando a atualização da visualização atual",
   "main_ui_2bce5cc92a": "Não foi possível inicializar o worker do mapa",
   "main_reportError_8a023d6da8": "Erro da prévia: {{p0}}",
-  "main_loadSceneFonts_1bbe594fcf": "A cena incorporada não contém fontes: {{p0}}",
   "main_embeddedProvider_efba963919": "A cena incorporada não contém dados: {{p0}}",
   "main_embeddedProvider_9985ab4875": "A cena incorporada não contém imagens: {{p0}}",
   "main_loadScene_2197b880cc": "Scene v{{p0}} não é compatível",

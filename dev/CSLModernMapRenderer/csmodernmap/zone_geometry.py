@@ -4,13 +4,12 @@ from __future__ import annotations
 from collections import defaultdict
 from math import ceil
 
-from PySide6.QtCore import Qt
-from PySide6.QtGui import QPainterPath
-
-
 import contourpy
 import numpy as np
+import shapely as sh
 from PIL import Image, ImageFilter
+
+from .surface_geometry import polygon_rings, surface
 
 
 def district_grid_mask(items, cell, bounds, view):
@@ -69,7 +68,6 @@ def grid_rings(arr, val: int, cell: float, ox: float, oz: float, upscale: int, s
 
 def functional_zone_geometries(zones):
     """返回代表区域、含孔洞的多边形及全部源标识；仅处理边界区域，保留分离区域和孔洞。"""
-    from .services.poi.facility import _point_in_ring
 
     groups = defaultdict(list)
     for zone in zones:
@@ -79,36 +77,7 @@ def functional_zone_geometries(zones):
         groups[key].append(zone)
     for _key, members in sorted(groups.items()):
         members.sort(key=lambda item: int(item.id))
-        path = QPainterPath()
-        for zone in members:
-            points = zone.boundary.points
-            if len(points) < 3:
-                continue
-            part = QPainterPath()
-            part.setFillRule(Qt.FillRule.WindingFill)
-            part.moveTo(points[0].x, points[0].z)
-            for point in points[1:]:
-                part.lineTo(point.x, point.z)
-            part.closeSubpath()
-            path = path.united(part)
-        rings = [[(point.x(), point.y()) for point in polygon]
-                 for polygon in path.toSubpathPolygons() if len(polygon) >= 4]
-        def area(ring):
-            return abs(sum(a[0]*b[1] - b[0]*a[1]
-                           for a, b in zip(ring, ring[1:])))
-        rings.sort(key=area, reverse=True)
-        parents, depths, polygons, outer_indices = [], [], [], {}
-        for index, ring in enumerate(rings):
-            candidates = [i for i in range(index)
-                          if _point_in_ring(*ring[0], rings[i])]
-            parent = max(candidates) if candidates else None
-            depth = depths[parent] + 1 if parent is not None else 0
-            parents.append(parent)
-            depths.append(depth)
-            if depth % 2 == 0:
-                outer_indices[index] = len(polygons)
-                polygons.append([ring])
-            else:
-                polygons[outer_indices[parent]].append(ring)
+        shapes = [surface([(p.x, p.z) for p in zone.boundary.points]) for zone in members]
+        polygons = polygon_rings(sh.union_all(shapes))
         if polygons:
             yield members[0], polygons, [int(item.id) for item in members]

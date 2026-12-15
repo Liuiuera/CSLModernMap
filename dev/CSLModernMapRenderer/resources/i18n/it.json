@@ -92,7 +92,6 @@
   "gui.error.preview_title": "Anteprima in tempo reale non riuscita",
   "gui.error.preview_unavailable": "Impossibile mostrare l’anteprima della mappa.\n\n{error}\n\nVerifica che WebView2 Runtime sia installato e che le risorse di anteprima della mappa siano state compilate.",
   "gui.error.pyyaml_missing": "PyYAML richiesto: pip install pyyaml",
-  "gui.error.runtime_pyside": "Versione PySide6 {actual}; è richiesta la {expected}.",
   "gui.error.runtime_saribbon_missing": "Componente della barra multifunzione non trovato: {path}",
   "gui.error.runtime_saribbon_stale": "Rilevato un componente obsoleto della barra multifunzione, che mantiene alto l'uso della CPU quando l'app è inattiva.",
   "gui.error.task_submit_failed": "Invio dell’attività di rendering non riuscito: {error}",

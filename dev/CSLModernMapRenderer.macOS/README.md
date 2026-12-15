@@ -59,6 +59,6 @@ python3 dev/CSLModernMapRenderer.macOS/scripts/audit-bundle.py "$CSLMM_NATIVE_AP
 CSLMM_DMG_PYTHON="$PWD/.venv/bin/python" bash dev/CSLModernMapRenderer.macOS/scripts/make-dmg.sh
 ```
 
-打包只保留引擎所需的 QtCore、QtGui、QtDBus、平台插件和 Shiboken，不改动开发环境。DMG 沿用旧版 Finder 安装示意图，采用 ULMO 压缩，验证签名、挂载布局以及 100,000,000 字节上限，生成 SHA256。
+DMG 沿用旧版 Finder 安装示意图，采用 ULMO 压缩，验证签名、挂载布局以及 100,000,000 字节上限，生成 SHA256。
 
 DMG 内为 ad-hoc 签名应用。沿用已有 Bundle ID，正式版配置位于 `~/Library/Application Support/CSLModernMap/`，语言偏好沿用其 `preferences/` 子目录。已有城市旁的配置优先用于该城市；其他城市使用共享配置。主题格式迁移保留原文件备份，不从原生测试版目录覆盖正式版配置。

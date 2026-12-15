@@ -81,7 +81,6 @@ def payload_from_preview_bundle(bundle, *, theme: dict[str, Any] | None = None,
     images: dict[str, str] = {}
     # 在裁剪前只记录原始文件。裁掉的图无需读取，其余图只编码最终输出。
     rasters: dict[str, Path] = {}
-    fonts: dict[str, str] = {}
     source_files = {url.split("?")[0] for url in bundle.manifest.get("sources", {}).values()}
     if "traffic" in bundle.manifest.get("sources", {}):
         bundle.traffic_path()
@@ -95,9 +94,6 @@ def payload_from_preview_bundle(bundle, *, theme: dict[str, Any] | None = None,
             if name == "satellite.png" and not effective_layers.get("satellite", False):
                 continue
             rasters[name] = path
-        elif name.startswith("label-font-") and name.endswith((".ttf", ".otf")):
-            fonts[name] = "data:font/" + path.suffix[1:] + ";base64," + base64.b64encode(
-                path.read_bytes()).decode("ascii")
         elif name.endswith((".json", ".geojson")):
             if name.endswith(".geojson") and name not in source_files:
                 continue
@@ -127,7 +123,7 @@ def payload_from_preview_bundle(bundle, *, theme: dict[str, Any] | None = None,
         if navigation is not None:
             sources["navigation.json"] = navigation
     embedded = {
-        "sources": sources, "images": images, "fonts": fonts,
+        "sources": sources, "images": images,
         "poiAtlasIndex": {},
     }
     payload = {"manifest": manifest, "embedded": embedded}
