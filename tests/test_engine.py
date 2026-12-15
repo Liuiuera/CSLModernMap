@@ -31,7 +31,7 @@ class EngineTests(unittest.TestCase):
         self.source = self.work / "中文 城市.cmm"
         self.source.write_bytes((FIXTURES / "tiny-city.cmm").read_bytes())
         self.source_hash = hashlib.sha256(self.source.read_bytes()).hexdigest()
-        self.env = dict(os.environ, QT_QPA_PLATFORM="offscreen", PYTHONUTF8="1",
+        self.env = dict(os.environ, PYTHONUTF8="1",
                         CSLMM_USER_DATA_DIR=str(self.work / "settings"),
                         CSLMM_NATIVE_DATA_DIR=str(self.work / "settings"),
                         PYTHONDONTWRITEBYTECODE="1",

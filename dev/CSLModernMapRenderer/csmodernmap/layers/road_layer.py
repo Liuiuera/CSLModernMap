@@ -104,8 +104,11 @@ class RoadLayer(Layer):
                 if self._has_footprint(piece.road):
                     for region in regions[piece.road.id, piece.index]:
                         cfg = self._cfg_record(region.road)
-                        self._draw_fast_polygons(draw, region.rings,
-                            hex_to_rgb(cfg.get("fill", "#FFFFFF")))
+                        color = hex_to_rgb(cfg.get("fill", "#FFFFFF"))
+                        if region.polygons:
+                            self._draw_surfaces(draw, region.polygons, color)
+                        else:
+                            self._draw_fast_polygons(draw, region.rings, color)
                 else:
                     cfg = self._cfg_record(piece.road)
                     color = hex_to_rgb(cfg.get("fill", "#FFFFFF"))
@@ -182,6 +185,21 @@ class RoadLayer(Layer):
                 result[rank].append((mesh, hex_to_rgb(cfg.get("border", "#C3C8D2")),
                                     hex_to_rgb(cfg.get("fill", "#FFFFFF"))))
         return result
+
+    def _draw_surfaces(self, draw, polygons, color):
+        brush = aggdraw.Brush(color)
+        for polygon in polygons:
+            path = aggdraw.Path()
+            for index, ring in enumerate(polygon):
+                pixels = [self.ctx.transform(x, z) for x, z in ring]
+                area = sum(a[0]*b[1]-b[0]*a[1] for a, b in zip(pixels, pixels[1:]))
+                if (area > 0) != (index == 0):
+                    pixels.reverse()
+                path.moveto(*pixels[0])
+                for point in pixels[1:]:
+                    path.lineto(*point)
+                path.close()
+            draw.path(path, None, brush)
 
     def _draw_fast_polygons(self, draw, polygons, color) -> None:
         brush = aggdraw.Brush(color)

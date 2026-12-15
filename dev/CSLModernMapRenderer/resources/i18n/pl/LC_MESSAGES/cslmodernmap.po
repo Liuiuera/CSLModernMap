@@ -322,9 +322,6 @@ msgstr ""
 msgid "gui.error.pyyaml_missing"
 msgstr "Wymagany jest PyYAML: pip install pyyaml"
 
-msgid "gui.error.runtime_pyside"
-msgstr "Wersja PySide6 to {actual}; wymagana jest wersja {expected}."
-
 msgid "gui.error.runtime_saribbon_missing"
 msgstr "Brakuje składnika wstążki: {path}"
 

@@ -318,9 +318,6 @@ msgstr ""
 msgid "gui.error.pyyaml_missing"
 msgstr "PyYAML をインストールしてください：pip install pyyaml"
 
-msgid "gui.error.runtime_pyside"
-msgstr "PySide6 のバージョンは {actual} です。必要なバージョンは {expected} です。"
-
 msgid "gui.error.runtime_saribbon_missing"
 msgstr "リボンコンポーネントが見つかりません：{path}"
 

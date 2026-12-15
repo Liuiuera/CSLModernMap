@@ -92,7 +92,6 @@
   "gui.error.preview_title": "Falha na prévia em tempo real",
   "gui.error.preview_unavailable": "Não foi possível exibir a prévia do mapa.\n\n{error}\n\nVerifique se o WebView2 Runtime está instalado e se os recursos de prévia do mapa foram compilados.",
   "gui.error.pyyaml_missing": "PyYAML é necessário: pip install pyyaml",
-  "gui.error.runtime_pyside": "PySide6 está na versão {actual}; é necessária a versão {expected}.",
   "gui.error.runtime_saribbon_missing": "O componente da faixa de opções está ausente: {path}",
   "gui.error.runtime_saribbon_stale": "Foi encontrado um componente antigo da faixa de opções, que faz o aplicativo usar CPU continuamente quando está ocioso.",
   "gui.error.task_submit_failed": "Falha ao enviar a tarefa de renderização: {error}",

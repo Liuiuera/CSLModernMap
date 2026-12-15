@@ -14,7 +14,7 @@ Windows WinUI 和 macOS AppKit 查看器共用 Python 渲染引擎与网页预�
 
 Windows 界面使用 WinUI 可执行文件启动。[macOS 查看器](../CSLModernMapRenderer.macOS/README.md)提供单独的构建和启动说明。构建与资源维护工具位于 `tools/renderer/`。
 
-共享道路几何算法使用 PySide6 的 QtCore／QtGui。
+道路与分区几何使用 Shapely 和 GEOS。
 
 构建网页预览后，可从仓库根目录运行引擎自检。
 

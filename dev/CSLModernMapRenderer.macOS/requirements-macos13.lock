@@ -8,8 +8,6 @@ packaging==26.3
 pillow==13.0.0
 pluggy==1.7.0
 pygments==2.21.0
-pyside6-essentials==6.8.3
 pytest==9.1.1
 pyyaml==6.0.3
 shapely==2.2.0
-shiboken6==6.8.3

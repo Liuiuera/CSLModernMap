@@ -19,7 +19,6 @@ concurrency:
 
 env:
   PYTHONUTF8: "1"
-  QT_QPA_PLATFORM: offscreen
 
 jobs:
   winui:

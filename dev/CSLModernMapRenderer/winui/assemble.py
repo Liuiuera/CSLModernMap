@@ -84,7 +84,7 @@ def assemble(*, publish: bool, engine_source: Path | None, payload: bool = False
         raise FileNotFoundError(f"引擎目录不完整：{engine}")
     target = DIST / "winui" / "CSLModernMapRenderer"
     # Target is fixed under this script's dist/. Never accept a caller-supplied
-    # deletion path, and leave the Qt/Nuitka source directory untouched.
+    # deletion path, and leave the Nuitka source directory untouched.
     if target.exists():
         if not target.resolve().is_relative_to(DIST.resolve()):
             raise RuntimeError("装配目标超出 WinUI dist 目录")

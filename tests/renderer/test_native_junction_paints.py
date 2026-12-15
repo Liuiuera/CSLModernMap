@@ -2,8 +2,7 @@ from math import cos, sin, radians
 
 import numpy as np
 import pytest
-from PySide6.QtCore import QPointF
-from PySide6.QtGui import QPainterPathStroker
+import shapely as sh
 
 from csmodernmap.cmm import (MapDocument, Metadata, NetworkKind, NetworkNode,
     NetworkSegment, Origin, Polygon, Polyline, RoadLevel, SegmentMode,
@@ -52,17 +51,15 @@ def test_mixed_native_junction_recolors_tip_and_preserves_every_surface(game, an
     assert {region.road.id for region in piece.paints} == {11,12}
     original = _path([(p.x,p.z) for p in piece.road.footprint.points])
     combined = _path([])
-    perimeter_stroke = QPainterPathStroker()
-    perimeter_stroke.setWidth(.001)
-    perimeter = perimeter_stroke.createStroke(original)
+    perimeter = original.boundary.buffer(.0005)
     for region in piece.paints:
         for ring in region.rings:
-            combined = combined.united(_path(ring))
+            combined = combined.union(_path(ring))
         for line in region.boundaries:
             for a,b in zip(line,line[1:]):
-                assert perimeter.contains(QPointF((a[0]+b[0])*.5,(a[1]+b[1])*.5))
-    assert not _rings(original.subtracted(combined))
-    assert not _rings(combined.subtracted(original))
+                assert perimeter.contains(sh.Point((a[0]+b[0])*.5,(a[1]+b[1])*.5))
+    assert not _rings(original.difference(combined))
+    assert not _rings(combined.difference(original))
     features,_ = _ordered_road_features(scene,order,footprint_factors=footprint_factors(pixel_style({}).data['roads']))
     branch = [f for f in features if f['properties']['roadId'] == 12
               and f['properties']['geometryRole'] == 'road-surface']
@@ -83,14 +80,14 @@ def test_same_level_different_width_keeps_original_surface():
     assert not order.pieces[12][0].paints
 
 
-def test_qt_polygon_conversion_keeps_ring_holes_explicit():
+def test_polygon_conversion_keeps_ring_holes_explicit():
     outer = _path(((0,0),(100,0),(100,100),(0,100)))
     hole = _path(((20,20),(80,20),(80,80),(20,80)))
-    polygons = _polygons(outer.subtracted(hole))
+    polygons = _polygons(outer.difference(hole))
     assert len(polygons) == 1 and len(polygons[0]) == 2
-    restored = _path(polygons[0][0]).subtracted(_path(polygons[0][1]))
-    assert not restored.contains(QPointF(50,50))
-    assert restored.contains(QPointF(10,10))
+    restored = _path(polygons[0][0]).difference(_path(polygons[0][1]))
+    assert not restored.contains(sh.Point(50,50))
+    assert restored.contains(sh.Point(10,10))
 
 
 def roundabout_document():
@@ -116,7 +113,7 @@ def test_native_roundabout_hole_survives_core_clipping_in_png_and_vectors():
     for pieces in order.pieces.values():
         for piece in pieces:
             for region in piece.paint_regions:
-                assert not any(_path(ring).contains(QPointF(40,0)) for ring in region.rings)
+                assert not any(_path(ring).contains(sh.Point(40,0)) for ring in region.rings)
     image = render_junction(document)
     assert image.getpixel((256,round(256-40*512/220)))[:3] == (238,238,238)
 
