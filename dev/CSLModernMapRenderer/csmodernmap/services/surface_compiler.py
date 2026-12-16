@@ -91,6 +91,12 @@ def document_surface_fingerprint(document: MapDocument) -> str:
         digest.update(str(district.kind).encode("utf-8"))
         digest.update(str(district.zone_kind).encode("utf-8"))
         digest.update(np.asarray((district.grid_cell,), dtype="<f8").tobytes())
+        if district.grid_outline:
+            digest.update(b"grid_outline")
+            digest.update(np.asarray(district.grid_outline.origin, dtype="<f8").tobytes())
+            for ring in district.grid_outline.rings:
+                digest.update(len(ring).to_bytes(4, "little"))
+                digest.update(np.asarray(ring, dtype="<i8").tobytes())
         for point in district.grid_points:
             digest.update(np.asarray((point.x, point.z), dtype="<f8").tobytes())
         if district.boundary is not None:
@@ -191,6 +197,10 @@ def _draw_district(draw: ImageDraw.ImageDraw, district: District, transform: Wor
                    fill: int) -> None:
     cell = transform.cell_meters
     x, z = transform.origin_x, transform.origin_z
+    if district.grid_outline:
+        for x0, z0, x1, z1 in district.grid_outline.rectangles(district.grid_cell):
+            draw.rectangle(((x0-x)/cell, (z0-z)/cell, (x1-x)/cell, (z1-z)/cell), fill=fill)
+        return
     if district.boundary is not None:
         pixels = [((point.x - x) / cell, (point.z - z) / cell) for point in district.boundary.points]
         if len(pixels) >= 3:

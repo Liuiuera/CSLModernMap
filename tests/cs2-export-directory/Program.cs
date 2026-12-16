@@ -68,6 +68,13 @@ internal static class Program
                 "Invalid export hid a valid map with large metadata");
         }
         File.Delete(valid);
+        using (var archive = System.IO.Compression.ZipFile.Open(valid, System.IO.Compression.ZipArchiveMode.Create))
+        using (var city = archive.CreateEntry("city.json").Open())
+            System.Text.Json.JsonSerializer.Serialize(city,
+                new { schema_version = "cmm1.2", metadata = new { origin = new { game = "cs1" } } });
+        Check(RecentCmmExport.FindLatest(root, _ => { })?.Version == "CMM 1.2",
+            "Missing CS1 CMM 1.2 archive in recent exports");
+        File.Delete(valid);
         Check(RecentCmmExport.FindLatest(root, _ => { }) == null, "Selected an invalid export");
     }
 

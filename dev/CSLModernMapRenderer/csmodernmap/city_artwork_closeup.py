@@ -122,6 +122,27 @@ def city_artwork_closeup(session, job, section, *, road_level=None, label_type=N
                   if stop.id in stops)
     elif section in {'district', 'zone'}:
         districts = document.park_zones if section == "zone" else document.administrative_districts
+        if any(d.grid_outline for d in districts):
+            x0, z0, x1, z1 = bounds
+            blocks = []
+            for d in districts:
+                if not d.grid_outline:
+                    blocks.extend((p.x, p.z, 0, 1, 1) for p in d.grid_points
+                                  if x0 <= p.x <= x1 and z0 <= p.z <= z1)
+                    continue
+                cell = d.grid_cell
+                for a, b, c, e in d.grid_outline.rectangles(cell):
+                    x = a + (.5 + max(0, math.ceil((x0-a)/cell-.5)))*cell
+                    z = b + (.5 + max(0, math.ceil((z0-b)/cell-.5)))*cell
+                    cols = min(round((c-x)/cell+.5), math.floor((x1-x)/cell)+1)
+                    rows = min(round((e-z)/cell+.5), math.floor((z1-z)/cell)+1)
+                    if cols > 0 and rows > 0:
+                        blocks.append((x, z, cell, cols, rows))
+            if not blocks:
+                return None
+            index = _weighted_index([w*h for _, _, _, w, h in blocks], rng)
+            x, z, cell, w, h = blocks[index]
+            return _closeup_window((x+rng.randrange(w)*cell, z+rng.randrange(h)*cell), bounds, rng)
         points = ((p.x, p.z) for d in districts for p in d.grid_points)
     elif section == 'forest':
         points = ((forest.data[i], forest.data[i + 1]) for forest in document.forests

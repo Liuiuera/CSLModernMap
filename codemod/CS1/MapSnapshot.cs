@@ -45,9 +45,9 @@ namespace CSLModernMap.Exporter
             TerrainWater = depths;
         }
 
-        internal Dictionary<int, JArray> DistrictPoints;
+        internal Dictionary<int, JArray> DistrictRings;
         internal double DistrictCell;
-        internal Dictionary<int, JArray> ParkPoints;
+        internal Dictionary<int, JArray> ParkRings;
         internal double ParkCell;
 
         public string TrafficWarning;

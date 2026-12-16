@@ -162,11 +162,23 @@ def _feature_grid(mapdata: MapDocument, scene: str, grid: int,
         return _point_grid(xs, zs, grid, x0, z0, x1, z1)
     if scene == "zones":
         xs, zs = [], []
+        counts = np.zeros((grid, grid), dtype=float)
         for district in visible_administrative_districts(mapdata) + mapdata.park_zones:
+            if district.grid_outline:
+                # Count each axis independently; never expand the Cartesian product.
+                cell = district.grid_cell
+                for west, south, east, north in district.grid_outline.rectangles(cell):
+                    cols = west + (np.arange(round((east-west)/cell)) + .5)*cell
+                    rows = south + (np.arange(round((north-south)/cell)) + .5)*cell
+                    gx = np.clip(((cols-x0)/(x1-x0)*grid).astype(int), 0, grid-1)
+                    gz = np.clip(((rows-z0)/(z1-z0)*grid).astype(int), 0, grid-1)
+                    ix, nx = np.unique(gx, return_counts=True)
+                    iz, nz = np.unique(gz, return_counts=True)
+                    counts[np.ix_(iz, ix)] += nz[:, None]*nx
             for point in district.grid_points:
                 xs.append(point.x)
                 zs.append(point.z)
-        return _point_grid(xs, zs, grid, x0, z0, x1, z1)
+        return counts + _point_grid(xs, zs, grid, x0, z0, x1, z1)
     # overall：建筑为主、道路/轨道为辅的混合场（各特征归一后加权）
     b = _feature_grid(mapdata, "buildings", grid, x0, z0, x1, z1)
     out = b.astype(float)

@@ -70,6 +70,6 @@ class ZoneLayer(Layer):
                     path.close()
                 agg.path(path, pen, brush)
 
-        grid_parks = [park for park in parks if park.grid_points]
+        grid_parks = [park for park in parks if park.grid_points or park.grid_outline]
         draw_districts(agg, ctx, document, grid_parks, document.park_cell, cfg, [fill], fill_alpha, pen)
         agg.flush()
