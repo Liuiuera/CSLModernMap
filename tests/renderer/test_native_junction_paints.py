@@ -140,3 +140,28 @@ def test_png_core_color_matches_preview_owner_and_tiling():
     assert image.getpixel((round(256-60*512/220),256))[:3] == (216,74,74)
     tiled = render_junction(document,True)
     assert np.abs(np.asarray(image).astype(int)-np.asarray(tiled).astype(int)).max() <= 1
+
+
+@pytest.mark.parametrize("game", ["cs1", "cs2"])
+def test_progressive_reuses_masks_without_sharing_visible_seams(game, monkeypatch):
+    import pickle
+    from csmodernmap import preview_road_order as roads
+
+    session = DocumentSession(junction_document(game, angle=35))
+    base = session.road_order(accurate=False)
+    before = pickle.loads(pickle.dumps(base))
+    expected = build_road_order(session.road_scene())
+    geometry = session._pending_road_geometry
+    assert geometry.perimeters[12] is base.pieces[12][0].boundaries[0]
+    assert geometry.paint_areas[12]
+    with monkeypatch.context() as patch:
+        patch.setattr(roads, "_paint_areas", lambda *args: pytest.fail("rebuilt whole paint"))
+        exact = session.road_order()
+    assert exact == expected and base == before
+    assert exact.pieces[12][0].boundaries != base.pieces[12][0].boundaries
+    assert exact.pieces[12][0].paints[0].rings is base.pieces[12][0].paints[0].rings
+    assert not geometry.paint_areas and not geometry.perimeters
+    assert session._pending_road_geometry is None
+    assert session.for_background_render().road_order() is exact
+    session.clear_road_cache()
+    assert session.road_order() == expected
