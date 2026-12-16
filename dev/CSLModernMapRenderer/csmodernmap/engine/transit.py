@@ -3,6 +3,7 @@ from copy import deepcopy
 
 from ..i18n import tr
 from ..ribbon_schema import TRANSIT_TYPES
+from ..transit import normalize_type
 from ..transit_ui_schema import option_schema, validate_option
 from ..view_settings import default_view_settings, view_options
 
@@ -20,6 +21,13 @@ def _view(params, *, include_draft=True):
     if include_draft and params.get("draft"):
         return "draft"
     return "map" if params.get("map") else "transit"
+
+
+def _type_key(value):
+    key = normalize_type(value) if isinstance(value, str) else None
+    if not key:
+        raise ValueError(f"unknown transit type: {value}")
+    return key
 
 
 def _option(options, edit):
@@ -163,9 +171,7 @@ class Transit:
         return {"lineIds": ids}
 
     def set_type(self, params):
-        key, enabled = str(params["key"]), bool(params["enabled"])
-        if key not in dict(TRANSIT_TYPES):
-            raise ValueError(f"unknown transit type: {key}")
+        key, enabled = _type_key(params["key"]), bool(params["enabled"])
         # 单项类型命令沿用布尔 context，未指定时修改普通地图。
         view = _view({**params, "map": not params.get("context")})
         if view == "map":
@@ -200,9 +206,10 @@ class Transit:
                     continue
                 if key == "types":
                     values = edit["value"]
-                    if not isinstance(values, list) or not set(values) <= dict(TRANSIT_TYPES).keys():
+                    if not isinstance(values, list):
                         raise ValueError("Unknown transit type selection")
-                    value = [name for name, _ in TRANSIT_TYPES if name in values]
+                    selected = {_type_key(item) for item in values}
+                    value = [name for name, _ in TRANSIT_TYPES if name in selected]
                 elif key == "line_ids":
                     value = self._line_ids(edit["value"], view == "metro")
                 else:

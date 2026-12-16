@@ -108,7 +108,7 @@ def test_archive_keeps_geometry_with_invalid_growth_fields(city, tmp_path):
         archive.writestr("city.json", json.dumps(raw))
 
     document = load_document(path)
-    assert document.segment(road["id"]).geometry == session.document.segment(road["id"]).geometry
+    assert document.network(road["id"]).geometry == session.document.network(road["id"]).geometry
     assert document.building(building["id"]).footprint == session.document.building(building["id"]).footprint
     index = GrowthIndex.build(document)
     assert road["id"] not in index.segments and building["id"] not in index.buildings

@@ -213,11 +213,11 @@ class DocumentSession:
             self.document, options, fingerprint=self._surface_fingerprint or self.preview_id,
             keep_occupancy=False)
 
-    def facility_catalog(self, *, legacy: bool = False) -> Any:
+    def facility_catalog(self) -> Any:
         from ..services.poi.facility import build_facility_groups
         return self.service_cache.get_or_compute(
-            "facility_catalog", "legacy" if legacy else "native",
-            lambda: build_facility_groups(self._legacy_view() if legacy else self.document))
+            "facility_catalog", {},
+            lambda: build_facility_groups(self.document))
 
     def hillshade(self, params: dict[str, Any] | None = None) -> Any:
         """返回缓存的地形晕渲数组。"""
@@ -235,7 +235,7 @@ class DocumentSession:
     def station_name_index(self) -> Any:
         from ..services.transit.name import StationNameIndex
         return self.service_cache.get_or_compute(
-            "station_name_index", {}, lambda: StationNameIndex(self._legacy_view()))
+            "station_name_index", {}, lambda: StationNameIndex(self.document))
 
     def transit_model(self, params: JobParams | None = None) -> Any:
         """返回缓存的交通渲染上下文。"""
@@ -253,17 +253,9 @@ class DocumentSession:
         mapping = load_mapping_snapshot(override_path)
         return self.service_cache.get_or_compute(
             "poi_catalog", f"{params.fingerprint}:{mapping.fingerprint}",
-            lambda: produce(self._legacy_view(), params, direct=mapping.entries, session=self))
+            lambda: produce(self.document, params, direct=mapping.entries, session=self))
 
     # 内部辅助入口。
-
-    @measured("service._legacy_view")
-    def _legacy_view(self) -> Any:
-        """返回由标准文档支持的延迟 MapData 兼容视图；字段按需读取并在同文档渲染中共享。"""
-        from .document_view import MapDocumentView
-        return self.service_cache.get_or_compute(
-            "_legacy_view", {},
-            lambda: MapDocumentView(self.document))
 
     def _compute_hillshade(self, params: dict) -> Any:
         from ..terrain import hillshade as _hillshade
@@ -279,7 +271,7 @@ class DocumentSession:
 
     def _build_transit_model(self, params: JobParams) -> Any:
         from ..services.transit import build_transit_model
-        return build_transit_model(self._legacy_view(), params,
+        return build_transit_model(self.document, params,
                                    name_index_factory=self.station_name_index, facilities=False)
 
     # 会话生命周期管理。

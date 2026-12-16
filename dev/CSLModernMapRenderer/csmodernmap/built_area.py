@@ -22,6 +22,39 @@ CONTOUR_UPSCALE = 2
 DEFAULT_EXCLUDE_SERVICES = ("Electricity", "Water", "Road", "Beautification")
 
 
+def built_surface_options(cfg):
+    """PNG 和预览共享形状参数。公园与已扩张的建筑取并集，不能再整体扩张。"""
+    if str(cfg.get("backend", "surface")).casefold() == "legacy":
+        return None
+    parks = bool(cfg.get("include_parks"))
+    return {
+        "include_water": False, "include_districts": False,
+        "include_parks": parks,
+        "built_area_buffer_meters": float(cfg.get("buffer_meters", 60.0)) if parks else 0.0,
+        "cell_meters": float(cfg.get("surface_cell_meters", 8.0) or 8.0),
+        "exclude_services": tuple(cfg.get("exclude_services") or DEFAULT_EXCLUDE_SERVICES),
+    }
+
+
+def _chaikin(points, iterations):
+    """Chaikin 角点切割平滑（闭合多边形）。
+
+    numpy 向量化：原纯 Python 逐点拼接在 6 次迭代（点量 ×64）下
+    大环（数千~上万个顶点）耗时明显；向量化后每次迭代一次数组运算。
+    """
+    pts = np.asarray(points, dtype=np.float64)
+    for _ in range(iterations):
+        n = len(pts)
+        nxt = np.roll(pts, -1, axis=0)  # P[i+1]（闭合，末点回绕首点）
+        a = 0.75 * pts + 0.25 * nxt
+        b = 0.25 * pts + 0.75 * nxt
+        out = np.empty((2 * n, 2), dtype=np.float64)
+        out[0::2] = a
+        out[1::2] = b
+        pts = out
+    return pts.tolist()
+
+
 def _poly_area(poly) -> float:
     """多边形面积（世界坐标 m²）。"""
     points = np.asarray(poly, dtype=np.float64).reshape(-1, 2)
@@ -81,35 +114,11 @@ def _dilate_binary(arr: np.ndarray, r: int) -> np.ndarray:
 
 
 def _source_polys(source, include_parks):
-    """归一化输入：返回 (建筑多边形迭代器, 公园多边形列表)。
-
-    支持 :class:`MapDocument`（首选）与 legacy ``MapData``（过渡）。
-    建筑多边形为 ``(resolved_service, [(x, z), ...])``；
-    公园多边形为 ``[(x, z), ...]``。
-    """
-    from .cmm.model import MapDocument
-
-    if isinstance(source, MapDocument):
-        def building_polys():
-            for b in source.buildings:
-                service = (b.service or str(getattr(
-                    b.role, "value", b.role)).lower())
-                yield service, [(p.x, p.z) for p in b.footprint.points]
-        park_polys = [
-            [(p.x, p.z) for p in district.boundary.points]
-            for district in source.park_zones if district.boundary
-        ] if include_parks else []
-        return building_polys(), park_polys
-
-    def building_polys():
-        for b in source.buildings:
-            yield b.service, [(p.x, p.z) for p in b.points]
-
-    park_polys = [
-        [(p.x, p.z) for p in park.points]
-        for park in getattr(source, "parks", ()) or ()
-    ] if include_parks else []
-    return building_polys(), park_polys
+    buildings = ((b.service or b.role.value.lower(), [(p.x, p.z) for p in b.footprint.points])
+                 for b in source.buildings)
+    parks = [[(p.x, p.z) for p in district.boundary.points]
+             for district in source.park_zones if district.boundary] if include_parks else []
+    return buildings, parks
 
 
 def _build_area_mask(

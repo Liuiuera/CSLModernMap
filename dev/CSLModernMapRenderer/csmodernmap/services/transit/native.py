@@ -1,35 +1,22 @@
-"""将二代原生交通事实接入现有领域模型，不经网络节点重建站台。"""
+"""按游戏解析站点身份和线路访问顺序，迁移二代旧站点编辑。"""
 from __future__ import annotations
 
 from dataclasses import replace
 from pathlib import Path
 
 from ...cmm import StopKey, StationMergeParams
-from ...data import Transport, TransportStop
 
 
-def cs2_document(mapdata):
-    document = getattr(mapdata, "_document", None)
-    return document if document is not None and document.metadata.origin.game.casefold() == "cs2" else None
-
-
-def source_transports(document):
-    """兼容绘制接口中的 node_id 在此入口表示 Stop 身份，不是网络锚点。"""
-    by_stop = {stop.id: stop for stop in document.stops}
-    by_line = {}
-    for route in sorted(document.routes, key=lambda item: item.id):
-        by_line.setdefault(route.line_id, []).extend(route.stop_ids)
-    result = []
-    for line in document.transit_lines:
-        color = line.user_color
-        result.append(Transport(
-            id=line.id, name=line.name,
-            type=str(line.kind).title().replace("Cablecar", "CableCar"),
-            color=(color[3], *color[:3]) if color else (255, 255, 255, 255),
-            stops=[TransportStop(ident, by_stop[ident].name.text)
-                   for ident in by_line.get(line.id, ()) if ident in by_stop],
-        ))
-    return result
+def line_stop_ids(document, line_id: int) -> tuple[int, ...]:
+    """按访问顺序保留重复站。一代站点以网络节点为键，二代站台以自身 ID 为键。"""
+    if document.metadata.origin.game.casefold() == "cs2":
+        return tuple(ident for route in sorted(document.routes_of_line(line_id), key=lambda r: r.id)
+                     for ident in route.stop_ids if document.stop(ident) is not None)
+    route = document.primary_route(line_id)
+    if not route:
+        return ()
+    return tuple(stop.network_node_id for ident in route.stop_ids
+                 if (stop := document.stop(ident)) is not None and stop.network_node_id is not None)
 
 
 def station_constraints(stops, params: StationMergeParams):

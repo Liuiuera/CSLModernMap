@@ -5,7 +5,6 @@ import pytest
 from csmodernmap.cmm import (MapDocument, Metadata, NetworkKind, NetworkNode,
     NetworkSegment, Origin, Polyline, RoadLevel, SegmentMode, Terrain, TransitKind,
     Vec3, load_document)
-from csmodernmap.cmm.document_view import MapDocumentView
 from csmodernmap.services.transit.geometry import resolve_route_geometry
 
 
@@ -49,11 +48,10 @@ def test_production_cs1_transit_paths_roundtrip():
     document = load_document(path)
     assert not [issue for issue in document.validate() if issue.severity == 'error']
     assert document.network(111).path_segment_ids == [30, 10]
-    view = MapDocumentView(document)
     expected = {'bus': (10, 20, 40), 'tram': (10, 30, 30),
                 'trolleybus': (10, 20, 40)}
-    for transport in view.transports:
-        geometry = resolve_route_geometry(view, transport)
+    for transport in document.transit_lines:
+        geometry = resolve_route_geometry(document, transport)
         assert geometry.kind.value == 'path_chain'
-        assert geometry.path_segment_ids == expected[transport.type.casefold()]
-        assert len(geometry.points) > len(transport.stops)
+        assert geometry.path_segment_ids == expected[transport.kind.casefold()]
+        assert len(geometry.points) > len(document.stops_of_line(transport.id))

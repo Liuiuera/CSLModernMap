@@ -50,7 +50,6 @@ def test_same_values_and_idle_shutdown_never_write(tmp_path):
         backend.set_output_profile("normal_png", backend.get_output_profile("normal_png"))
         backend.set_poi_visibility_snapshot(backend.poi_visibility_snapshot())
         backend.set_layer_visibility("label", backend.layer_visibility["label"])
-        backend.set_size(backend.size)
         assert backend._pending_save.token is None
     finally:
         backend.close()

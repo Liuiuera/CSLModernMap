@@ -3,12 +3,13 @@ from __future__ import annotations
 
 import math
 from collections import defaultdict
-from typing import Dict, List, Optional, Tuple
+from typing import Dict, Optional, Tuple
 
 import numpy as np
 import shapely as sh
 
-from .data import MapData, Transport
+from .cmm import MapDocument, TransitModel
+from .services.transit.native import line_stop_ids
 from .line_topology import normalize_station_sequence
 from .schematic_types import SchematicLayoutError, SchematicResult, orient_world
 
@@ -105,21 +106,6 @@ def _grid_attempts(world, line_counts, spacing, adaptive, threshold):
             yield f"fine_{factor}", step, {}
 
 
-def _record_paths(result, line, chains):
-    """诊断路径只记录站位。RMP 按最终像素坐标连线，闭环只索引一次首站。"""
-    parts, indices = [], []
-    for chain in chains:
-        route = [result.node_grid[key] for key in chain]
-        closed = len(chain) > 1 and chain[0] == chain[-1]
-        anchors = list(range(len(chain) - int(closed)))
-        parts.append(route)
-        indices.append(anchors)
-    key = id(line)
-    result.routes[key], result.route_parts[key] = parts[0], parts[1:]
-    result.station_indices[key], result.part_station_indices[key] = indices[0], indices[1:]
-    result.source_chains[line.id] = tuple(chains)
-
-
 def _adaptive_axis_map(samples, scale, offset, strength):
     """密集区分得更多空间，固定两端，站点和水域共用同一条单调轴。"""
     lo = min(coord for coord, _ in samples)
@@ -143,26 +129,11 @@ def _adaptive_axis_map(samples, scale, offset, strength):
     return axis
 
 
-def _topologies(mapdata, lines, model, nodes, loop_overrides):
-    if model is None:
-        from .services.transit.topology import physical_legs
-        from .services.transit import normalize_transit
-        stops = normalize_transit(mapdata).stops
-        station_of = {stop.stop_key: nodes[stop.network_node_id]
-                      for stop in stops if stop.network_node_id in nodes}
-        cache = {}
-
-    for line in lines:
-        if model is not None:
-            topology = model.physical_topologies.get(line.id)
-            if topology is None:
-                raise SchematicLayoutError(f"Transport {line.id}: missing physical topology")
-        else:
-            legs, _ = physical_legs(mapdata, line, station_of, stops, cache)
-            sequence = [station for leg in legs for station in leg.stations]
-            if not sequence:
-                sequence = [nodes[s.node_id] for s in line.stops if s.node_id in nodes]
-            topology = normalize_station_sequence(sequence)
+def _topologies(model, loop_overrides):
+    for line in model.lines:
+        topology = model.physical_topologies.get(line.id)
+        if topology is None:
+            raise SchematicLayoutError(f"Transport {line.id}: missing physical topology")
         if not topology.chains:
             continue
         if line.id in loop_overrides and topology.simple_sequence is not None:
@@ -178,19 +149,14 @@ def _topologies(mapdata, lines, model, nodes, loop_overrides):
 
 
 def _station_data(stations, rotation):
-    world, nodes = {}, {}
+    world, nodes = {}, set()
     for station in stations:
         pos = station.position
         if pos is None:
             continue
         key = station.id
         world[key] = orient_world(pos.x, pos.z, rotation)
-        if hasattr(station, "member_stop_ids"):
-            for stop in station.member_stop_ids:
-                nodes.setdefault(int(stop), key)
-        else:
-            for stop in station.stops:
-                nodes.setdefault(int(stop.node_id), key)
+        nodes.update(station.member_stop_ids)
     if not world:
         raise SchematicLayoutError("no station positions for schematic layout")
     if not all(math.isfinite(coord) for point in world.values() for coord in point):
@@ -236,10 +202,8 @@ def _placement_metrics(result, world, manual):
 
 
 def schematic_layout(
-    mapdata: MapData,
-    transports: List[Transport],
-    merged_stations: list,
-    enabled_types: set,
+    mapdata: MapDocument,
+    transit_model: TransitModel,
     canvas: Tuple[int, int] = (4096, 4096),
     rotation: int = 0,
     spacing: float = 400.0,
@@ -247,7 +211,6 @@ def schematic_layout(
     adaptive_strength: float = 0.40,
     adaptive_max_expand: float = 2.0,
     adaptive_dense_threshold: float = 0.45,
-    transit_model=None,
     station_grid_overrides: Optional[Dict[object, Tuple[int, int]]] = None,
     line_loop_overrides: Optional[Dict[int, bool]] = None,
     *,
@@ -256,31 +219,29 @@ def schematic_layout(
 ) -> SchematicResult:
     """按物理站序为 RMP 布置站点；网格无解时可保留地理站位。"""
     check()
-    lines = [line for line in transports if line.type in enabled_types and line.stops]
+    lines = transit_model.lines
     if not lines:
         raise SchematicLayoutError("no transport lines for schematic layout")
     if not math.isfinite(spacing) or spacing <= 0:
         raise SchematicLayoutError("station spacing must be positive and finite")
-    world, nodes = _station_data(merged_stations, rotation)
-    entries = list(_topologies(mapdata, lines, transit_model, nodes, line_loop_overrides or {}))
+    world, nodes = _station_data(transit_model.stations, rotation)
+    entries = list(_topologies(transit_model, line_loop_overrides or {}))
     if not entries:
         raise SchematicLayoutError("no locatable stations in lines")
-    active = {line.id: id(line) for line, _, _ in entries}
-    groups = transit_model.groups if transit_model is not None else ()
-    aliases = {active[other.id]: active[group.primary.id]
-               for group in groups for other in group.aliases
+    active = {line.id for line, _, _ in entries}
+    aliases = {other.id: group.primary.id
+               for group in transit_model.groups for other in group.aliases
                if other.id in active and group.primary.id in active}
     result = SchematicResult(rotation=rotation, route_alias=aliases)
     neighbors = defaultdict(set)
     service = defaultdict(set)
     for line, topology, chains in entries:
-        tid = id(line)
-        result.topology_stats[tid] = (topology.kind, topology.raw_leg_count, topology.collapsed_leg_count)
+        result.source_chains[line.id] = tuple(chains)
         for chain in chains:
             for key in chain:
                 if key not in world:
                     raise SchematicLayoutError(f"Transport {line.id}: missing station {key}")
-                service[key].add(aliases.get(tid, tid))
+                service[key].add(aliases.get(line.id, line.id))
         for a, b in topology.edges:
             neighbors[a].add(b)
             neighbors[b].add(a)
@@ -311,9 +272,9 @@ def schematic_layout(
         if not allow_geographic:
             raise SchematicLayoutError("; ".join(failures))
         for line in lines:
-            for stop in line.stops:
-                if stop.node_id not in nodes:
-                    raise SchematicLayoutError(f"Transport {line.id}: no position for stop {stop.node_id}")
+            for ident in line_stop_ids(mapdata, line.id):
+                if ident not in nodes:
+                    raise SchematicLayoutError(f"Transport {line.id}: no position for stop {ident}")
         # 地理草稿不吸附，但站点与水域仍须使用相同的网格单位。
         result.fallback_strategy = "geographic"
         result.spacing_m = spacing
@@ -321,8 +282,4 @@ def schematic_layout(
         result.transform = _fit(result.node_grid.values(), canvas)
 
     result.layout_failures = tuple(failures)
-    for line, _, chains in entries:
-        check()
-        _record_paths(result, line, chains)
-    result.positions = {key: result.to_px(*result.node_grid[group]) for key, group in nodes.items()}
     return result

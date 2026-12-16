@@ -4,12 +4,10 @@
 """
 from __future__ import annotations
 
-import math
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Tuple
 
-from .data import MapData
-from .building_names import is_unresolved_building_name
+from .cmm import MapDocument, TransitKind, normalize_transit_kind
 
 # ---------------------------------------------------------------------------
 # 类型注册表
@@ -32,65 +30,6 @@ _STATION_SUBSRV = {
     "Airplane": ("PublicTransportPlane", "PublicTransportBlimp"),
     "Helicopter": ("PublicTransportHelicopter",),
 }
-
-_STATION_ICLS_KEYWORDS = (
-    "metro", "train", "station", "monorail", "tram", "cablecar",
-    # 机场 DLC 的一体化地铁站常把玩家名称保存在紧邻站台的航站楼
-    # （Airplane Facility）上，而不是 Stop.name / Metro Facility 上。
-    # station_building_name 仍要求建筑有实际显示名且位于 90m 内，
-    # 因而不会把无名机坪或远处机场设施误当作普通站名。
-    "airplane facility",
-)
-
-
-def _named_station_buildings(mapdata):
-    """按原建筑顺序返回有实际名称的车站候选及中心。"""
-    is_cs1 = getattr(mapdata, "game", "").lower() == "cs1"
-    for building in mapdata.buildings:
-        name = (building.custom_name or "").strip()
-        source = "custom" if name else ""
-        if not name:
-            display = getattr(building, "display_name", "")
-            name = str(getattr(display, "text", display) or "").strip()
-            source = str(getattr(display, "source", "") or
-                         getattr(building, "name_source", "") or "game")
-        if not name:
-            continue
-        if is_cs1 and is_unresolved_building_name(name, source):
-            continue
-        icls = (building.icls or "").lower()
-        if not any(keyword in icls for keyword in _STATION_ICLS_KEYWORDS):
-            continue
-        if not building.points:
-            continue
-        cx = sum(point.x for point in building.points) / len(building.points)
-        cz = sum(point.z for point in building.points) / len(building.points)
-        yield cx, cz, name, source if source in {"custom", "game"} else "game"
-
-
-def station_building_display_name(mapdata: MapData, node_id: int,
-                                  max_distance: float = 90.0) -> tuple[str, str]:
-    """返回邻近车站建筑的实际显示名及其来源。"""
-    node = mapdata.node(node_id)
-    if node is None:
-        return "", "empty"
-    best_name = ""
-    best_source = "empty"
-    best_distance = float(max_distance)
-    for cx, cz, name, source in _named_station_buildings(mapdata):
-        distance = math.hypot(cx - node.pos.x, cz - node.pos.z)
-        if distance < best_distance:
-            best_distance = distance
-            best_name = name
-            best_source = source
-    return best_name, best_source
-
-
-def station_building_name(mapdata: MapData, node_id: int,
-                          max_distance: float = 90.0) -> str:
-    """兼容旧调用：仅返回邻近车站建筑的实际显示文本。"""
-    return station_building_display_name(mapdata, node_id, max_distance)[0]
-
 
 @dataclass(frozen=True)
 class TransitLineType:
@@ -159,13 +98,12 @@ TYPE_REGISTRY: Dict[str, TransitLineType] = {
 }
 
 
-_TYPE_ALIASES = {key.casefold(): key for key in TYPE_REGISTRY}
-_TYPE_ALIASES.update({"plane": "Airplane", "blimp": "Airplane", "cable car": "CableCar"})
+_STYLE_KEYS = {TransitKind(key.upper()): key for key in TYPE_REGISTRY}
 
 
 def normalize_type(raw: str) -> Optional[str]:
-    """Mod 导出的 TransportType → 注册表键；未知类型返回 None。"""
-    return _TYPE_ALIASES.get((raw or "").casefold())
+    """将标准交通类型投影为主题键。"""
+    return _STYLE_KEYS.get(normalize_transit_kind(raw))
 
 
 def type_def(key: str) -> Optional[TransitLineType]:
@@ -207,29 +145,13 @@ DEFAULT_PALETTE: List[Tuple[int, int, int]] = [
     (160, 0, 100),    # 品红
 ]
 
-# 自动配色分组（参考 AutoTransportColoring：公交/电车一组、地铁一组、其他一组）
-def _is_user_color(color) -> bool:
-    """XML color 是否携带用户自定义色：纯白 (255,255,255,255) 视为无用户色。"""
-    if not color or len(color) < 3:
-        return False
-    return not (color[-3] == 255 and color[-2] == 255 and color[-1] == 255)
+def line_display_color(line):
+    """线路目录和站房使用玩家指定色，纯白表示未设置。"""
+    color = line.user_color
+    return color[:3] if color and color[:3] != (255, 255, 255) else None
 
 
-def line_display_color(tr, td=None):
-    """线路展示色（RGB 三元组）：玩家用户色 → 自动配色；都没有返回 None。
-
-    用于公共交通建筑/站点按线路色上色（transit 单元不读 YAML，类型默认色
-    由各图层从样式取）。
-    """
-    td = td or type_def(tr.type)
-    if _is_user_color(tr.color):
-        return (int(tr.color[-3]), int(tr.color[-2]), int(tr.color[-1]))
-    if tr.auto_color:
-        return tuple(int(c) for c in tr.auto_color)
-    return None
-
-
-def building_line_colors(mapdata: MapData) -> Dict[int, Tuple[int, int, int]]:
+def building_line_colors(mapdata: MapDocument) -> Dict[int, Tuple[int, int, int]]:
     """公共交通建筑（PublicTransport* 服务）→ 线路色（建筑轮廓内站点的线路）。
 
     地铁站/火车站/码头等站房建筑按其覆盖的站点节点所属线路取色，
@@ -238,21 +160,22 @@ def building_line_colors(mapdata: MapData) -> Dict[int, Tuple[int, int, int]]:
     """
     # node_id → 线路色集合
     node_colors: Dict[int, set] = {}
-    for tr in mapdata.transports:
+    for tr in mapdata.transit_lines:
         c = line_display_color(tr)
         if c is None:
             continue
-        for s in tr.stops:
-            node_colors.setdefault(s.node_id, set()).add(c)
+        for stop in mapdata.stops_of_line(tr.id):
+            if stop.network_node_id is not None:
+                node_colors.setdefault(stop.network_node_id, set()).add(c)
 
     out: Dict[int, Tuple[int, int, int]] = {}
     for b in mapdata.buildings:
         if not b.sub_service.lower().startswith("publictransport"):
             continue
-        if len(b.points) < 3:
+        if len(b.footprint.points) < 3:
             continue
-        xs = [p.x for p in b.points]
-        zs = [p.z for p in b.points]
+        xs = [p.x for p in b.footprint.points]
+        zs = [p.z for p in b.footprint.points]
         colors: set = set()
         for nid, cs in node_colors.items():
             n = mapdata.node(nid)

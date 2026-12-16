@@ -291,13 +291,10 @@ def run_render_task(
     if job.get("growthStage", 100) == 100 and job.get("satellite_filtered_path"):
         document._satellite_filtered = (tuple(job["satellite_filter_key"]),
                                         Path(job["satellite_filtered_path"]).read_bytes())
-    mapdata = session._legacy_view()
-    if mapdata.traffic is not None:
-        document.traffic = mapdata.traffic
     region, canvas_size = _resolve_region(job)
     renderer = _build_normal_renderer(
         job["ui"], job["style"], job["layers"], canvas_size,
-        job_kind=job.get("job_kind", "normal"),
+        job_kind="normal",
     )
     renderer.growth_frame = growth_frame
     renderer.cancel_check = check_cancel
@@ -416,7 +413,7 @@ def run_interchanges_task(job, *, session, progress, check_cancel):
     if "interchanges" in job:
         image, items = render_interchange_tiles(job["interchanges"], render_region, job["request"], progress)
     else:
-        image, items = render_interchange_request(session._legacy_view(), render_region, job["request"],
+        image, items = render_interchange_request(session.document, render_region, job["request"],
                                                  progress=progress)
     if image is None:
         raise ValueError(tr("gui.error.no_interchange"))
@@ -452,16 +449,13 @@ def run_transit_task(
     p_transit.supports_stage_progress = True
 
     document = session.document
-    mapdata = session._legacy_view()
     present_types = {
-        transit.normalize_type(item.type) for item in mapdata.transports
+        transit.normalize_type(item.kind) for item in document.transit_lines
     }
     types = [item for item in types if item in present_types]
     # 空选择只绘制底图；有选择但文档中没有对应交通数据时报告错误。
     if job["types"] and not types and opts.get("line_ids") != []:
         raise ValueError(tr("gui.transit.no_transport"))
-    if mapdata.traffic is not None:
-        document.traffic = mapdata.traffic
 
     region, canvas_size = _resolve_region(job)
     img, r_base = _render_transit_base(job, document, session, canvas_size, region,
@@ -479,7 +473,7 @@ def run_transit_task(
 
     if "watermark" in layers:
         WatermarkLayer.draw_on_image(
-            img, r_tr.style, mapdata,
+            img, r_tr.style, document,
             custom_text=watermark_text,
         )
     return {"image": img, "stats": stats}

@@ -21,31 +21,14 @@ def _combine(primary, members):
     return result
 
 
-def resolve_identities(mapdata, buildings, stops):
-    """按结构解析建筑身份而不跨越 POI 分组；实际站点与设施建筑保持独立候选对象。"""
-    raw = {int(b.id): b for b in getattr(mapdata, "buildings", ())}
-    pois = {int(p.source.id): p for p in buildings}
-    parent_ids = {}
-    for object_id, building in sorted(raw.items()):
-        value = getattr(building, "parent_id", None) or getattr(building, "parent_building_id", "")
-        try:
-            parent_ids[object_id] = int(value)
-        except (ValueError, TypeError):
-            pass
-    for object_id, building in sorted(raw.items()):
-        children = list(getattr(building, "child_ids", ()))
-        try:
-            children.append(int(getattr(building, "sub_building_id", "")))
-        except (ValueError, TypeError):
-            pass
-        for child_id in children:
-            if child_id in raw:
-                parent_ids.setdefault(child_id, object_id)
+def resolve_identities(buildings, parent_ids):
+    """按结构解析建筑身份，站点独立参与后续聚合。"""
+    pois = {item.source.id: item for item in buildings}
     groups = {}
     for child_id, poi in pois.items():
         root = child_id
         trail = [root]
-        while root in raw:
+        while root in parent_ids:
             parent = parent_ids.get(root)
             if parent not in pois or not _compatible(poi, pois[parent]):
                 break
@@ -55,5 +38,4 @@ def resolve_identities(mapdata, buildings, stops):
             trail.append(parent)
             root = parent
         groups.setdefault(root, []).append(poi)
-    facilities = [_combine(pois[root], members) for root, members in sorted(groups.items())]
-    return facilities, list(stops)
+    return [_combine(pois[root], members) for root, members in sorted(groups.items())]

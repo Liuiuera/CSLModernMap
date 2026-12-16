@@ -124,11 +124,11 @@ def _mark_derived_refs(document: MapDocument, removed_buildings: set[int]) -> No
         "route": {item.id for item in document.routes},
     }
     for poi in document.derived.pois:
-        ref = poi.primary_ref
+        ref = poi.source
         if ref.kind in core_ids and ref.id not in core_ids[ref.kind]:
-            poi.primary_ref = ObjectRef(ref.kind, ref.id, dropped=True)
+            poi.source = ObjectRef(ref.kind, ref.id, dropped=True)
         elif ref.kind == "building" and ref.id in removed_buildings:
-            poi.primary_ref = ObjectRef(ref.kind, ref.id, dropped=True)
+            poi.source = ObjectRef(ref.kind, ref.id, dropped=True)
     for label in document.derived.labels:
         ref = label.ref
         if ref.kind in core_ids and ref.id not in core_ids[ref.kind]:
@@ -241,7 +241,6 @@ def anonymize(
     for poi in result.derived.pois:
         poi.anchor = _v3(poi.anchor, dx, dz, quantize)
         poi.name = _anonymous_name(poi.name)
-        poi.name_pool_key = ""
         poi.pool_key = ""
     for body in result.derived.water_bodies:
         body.polygon = _polygon(body.polygon, dx, dz, quantize, keep_geometry)

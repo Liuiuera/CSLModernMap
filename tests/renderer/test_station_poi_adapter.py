@@ -22,9 +22,11 @@ def context(stations=True, names=False):
 def test_png_bus_and_metro_stops_use_the_same_circle():
     data = _fixture()
     for node in data.nodes[4:6]:
-        node.pos.z = -60
-    for line in data.transports[:3]:
-        line.color = (255, 32, 64, 128)
+        from dataclasses import replace
+        node.pos = replace(node.pos, z=-60)
+        data.stop(node.id).position = node.pos
+    for line in data.transit_lines[:3]:
+        line.user_color = (32, 64, 128, 255)
     ctx = context()
     ctx.style.data['transports'].update(auto_color=False, lines_visible=False)
     layer = TransportLayer(transit_view=True)

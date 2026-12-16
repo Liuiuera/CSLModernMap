@@ -7,6 +7,7 @@ import math
 from collections import defaultdict
 from typing import Any, Callable, Iterable
 
+from ..cmm.model import RoadLevel
 from ..path_model import normalize_angle
 from ..road_hierarchy import visible_at_abstract_level
 from .model import FilteredLabel, Label, LabelKind, PlacedLabel
@@ -38,7 +39,7 @@ def _resolve_size(value, raster_scale: float) -> float:
     return float(value) * raster_scale
 
 
-class LegacyBaseTextPlacer:
+class BaseTextPlacer:
     """为行政区和道路文字分配位置，避免道路文字覆盖已占用区域。"""
 
     def __init__(self, context: Any, mapdata: Any,
@@ -46,7 +47,7 @@ class LegacyBaseTextPlacer:
         self.ctx = context
         self.abstract_level = context.detail_policy.abstract_level
         self.has_highways = self.abstract_level > 2 and any(
-            value.highway for value in mapdata.segment_types.values())
+            item.level is RoadLevel.HIGHWAY for item in mapdata.networks)
         self.measure_text = measure_text
 
     def _in_canvas(self, x: float, y: float) -> bool:

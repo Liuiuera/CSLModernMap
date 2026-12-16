@@ -151,10 +151,7 @@ class LabelLayer(Layer):
         )
 
     def render(self, ctx: RenderContext, document) -> None:
-        # 标签管线经 MapDocumentView 从 CMM 惰性取数。
-        mapdata = ctx.session._legacy_view()
         self.ctx = ctx
-        self.mapdata = mapdata
         self.render_scale = ctx.zoom / ctx.final_zoom
         self._aa_k = ctx.zoom / ctx.final_zoom if ctx.final_zoom else 1.0
         self._font_cache.clear()
@@ -190,7 +187,7 @@ class LabelLayer(Layer):
                       if index.segments.get(c.id, 100) <= stage}
             collectors = {}
         else:
-            chains = {c.id: c for c in street_chains(mapdata)}
+            chains = {c.id: c for c in street_chains(document)}
             collectors = DEFAULT_COLLECTORS.copy()
         # 采样与候选收集使用同一批链，成长模式仍只收道路名。
         ctx.shared["street_chains"] = chains
@@ -198,7 +195,7 @@ class LabelLayer(Layer):
             data, params, chains=chains.values())
         pipeline = LabelPipeline(collectors=collectors)
         placements = pipeline.run(
-            mapdata,
+            document,
             job,
             ctx.style,
             detail_policy=ctx.detail_policy,

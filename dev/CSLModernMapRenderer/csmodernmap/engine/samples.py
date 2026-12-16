@@ -59,7 +59,7 @@ def _scene_layers(scene, registry, visibility):
 
 
 def style_preview_render(backend, style_data: dict, size: int, scene: str = "overall"):
-    from ..layers.registry import gui_layer_registry
+    from ..layers.registry import layer_directory
     from ..renderer import Renderer
     from ..style import Style, strip_retired_region_palette_fields
 
@@ -71,7 +71,8 @@ def style_preview_render(backend, style_data: dict, size: int, scene: str = "ove
     renderer = Renderer(style, width=size, height=size, rotation=backend.rotation)
     if scene == "satellite" and document._satellite_info is None:
         raise ValueError(tr("gui.satellite.unavailable"))
-    registry = {key: cls for key, cls, _, _ in gui_layer_registry()}
+    registry = {item.settings_key: item.layer_cls for item in layer_directory()
+                if item.key != "procedural_objects"}
     for key in _scene_layers(scene, registry, backend.layer_visibility):
         layer = registry[key]
         if key == "water":

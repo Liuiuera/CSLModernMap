@@ -97,7 +97,7 @@ def test_order_corridors_reduces_or_preserves_crossings():
 def test_build_bus_corridors_merges_shared_corridor_and_preserves_asymmetric_detour():
     doc = _make_bus_document()
     cfg = load_metro_style(str(resource_dir("styles"))).data["transports"]
-    model, _, _ = build_transit_context(DocumentSession(doc)._legacy_view(), cfg, ["Bus"], facilities=False)
+    model, _ = build_transit_context(doc, cfg, ["Bus"], facilities=False)
 
     layout = build_bus_corridors(doc, model)
     assert layout.corridors

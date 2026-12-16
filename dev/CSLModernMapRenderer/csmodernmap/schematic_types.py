@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Dict, List, Optional, Tuple
+from typing import Dict, Optional, Tuple
 
 
 def orient_world(x: float, z: float, rotation: int = 0) -> Tuple[float, float]:
@@ -32,20 +32,10 @@ class SchematicLayoutError(Exception):
 class SchematicResult:
     """站位、源站序与像素变换。地理草稿使用未吸附的网格坐标。"""
 
-    positions: Dict[int, Tuple[float, float]] = field(default_factory=dict)
-    # id(transport) → 诊断点列（轨道可含拐点，环线首尾闭合）
-    routes: Dict[int, List[Tuple[float, float]]] = field(default_factory=dict)
-    # id(transport) → 站点顶点索引（routes 下标，有序）
-    station_indices: Dict[int, List[int]] = field(default_factory=dict)
-    # 分支线路除主链外的独立几何部件；每个部件拥有自己的站点索引。
-    route_parts: Dict[int, List[List[Tuple[float, float]]]] = field(default_factory=dict)
-    part_station_indices: Dict[int, List[List[int]]] = field(default_factory=dict)
     # 逻辑组 id → 网格格点
     node_grid: Dict[object, Tuple[float, float]] = field(default_factory=dict)
-    # 对向线路对象 id → 主线对象 id
+    # 对向线路 ID → 主线 ID
     route_alias: Dict[int, int] = field(default_factory=dict)
-    # id(transport) → (拓扑类型, 原始腿数, 折叠腿数)
-    topology_stats: Dict[int, Tuple[str, int, int]] = field(default_factory=dict)
     # 网格 → 像素：px = gx*scale+ox, py = gy*scale+oz
     transform: Tuple[float, float, float] = (1.0, 0.0, 0.0)
     adaptive_x: Optional[Dict[int, float]] = None
@@ -59,8 +49,6 @@ class SchematicResult:
     source_chains: Dict[int, Tuple[Tuple[object, ...], ...]] = field(default_factory=dict)
     placement_metrics: dict = field(default_factory=dict)
     rotation: int = 0
-    # 实体站台可能不连续；绘图片段的停靠点独立于完整的源站序。
-    part_station_ids: Dict[int, List[List[str]]] = field(default_factory=dict)
 
     def to_px(self, gx: float, gy: float) -> Tuple[float, float]:
         s, ox, oz = self.transform

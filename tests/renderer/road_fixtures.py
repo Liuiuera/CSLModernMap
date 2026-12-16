@@ -1,24 +1,18 @@
 """Small authoritative road scenes shared by geometry and browser checks."""
 from PySide6.QtCore import QPointF
 from PySide6.QtGui import QPainterPathStroker
-from cmm_test_factory import document_from_mapdata
-from csmodernmap.cmm import Polygon, Vec2
-from csmodernmap.data import MapData, Node, Point, Segment, SegmentType
+from csmodernmap.cmm import MapDocument, Polygon, Vec2
 from csmodernmap.preview_road_order import _path, _rings
 from csmodernmap.road_geometry import build_road_scene
 
 def scene_from_lines(lines, *, surfaces=True, width=6):
     nodes, segments = [], []
     for i, coordinates in enumerate(lines):
-        points = [Point(*p) for p in coordinates]
         start, end = 2*i+1, 2*i+2
-        nodes.extend([Node(start, points[0]), Node(end, points[-1])])
-        segments.append(Segment(i+1, start, end, name='road', points=points))
-    data = MapData(nodes=nodes, segments=segments, segment_types={
-        'road': SegmentType(name='road', road=True, width=width)})
-    data._node_by_id = {n.id: n for n in nodes}
-    data._segment_by_id = {s.id: s for s in segments}
-    document = document_from_mapdata(data)
+        nodes.extend([dict(id=start, pos=coordinates[0]), dict(id=end, pos=coordinates[-1])])
+        segments.append(dict(id=i+1, start_id=start, end_id=end, kind="ROAD", name="road",
+                             geometry=coordinates, width=width, level="MAIN" if width >= 20 else "BRANCH"))
+    document = MapDocument.from_dict(dict(nodes=nodes, networks=segments))
     if surfaces:
         stroker = QPainterPathStroker()
         stroker.setWidth(width)

@@ -97,28 +97,17 @@ def painter_order_keys() -> tuple[str, ...]:
     return early + late
 
 
-def gui_layer_registry() -> list[tuple[str, type, bool, str]]:
-    """为旧界面调用方返回兼容元组，不复制图层事实。"""
-    return [(item.settings_key, item.layer_cls, item.gui_default_on, item.title)
-            for item in LAYER_DIRECTORY if item.key != "procedural_objects"]
-
-
-def layer_aliases() -> dict[str, str]:
-    result: dict[str, str] = {}
-    for item in LAYER_DIRECTORY:
-        result[item.key] = item.key
-        result[item.key.lower()] = item.key
-        result[item.settings_key] = item.key
-        for alias in item.aliases:
-            result[alias] = item.key
-            result[alias.lower()] = item.key
-    return result
+_LAYER_ALIASES = {
+    alias.casefold(): item.key
+    for item in LAYER_DIRECTORY
+    for alias in (item.key, item.settings_key, *item.aliases)
+}
 
 
 def canonical_layer_key(value: Any) -> str:
     """将设置或图层实例名称规范化为协议键。"""
     text = str(value or "").strip()
-    return layer_aliases().get(text, layer_aliases().get(text.lower(), text))
+    return _LAYER_ALIASES.get(text.casefold(), text)
 
 
 def default_layer_keys(mode: str = "normal") -> tuple[str, ...]:
