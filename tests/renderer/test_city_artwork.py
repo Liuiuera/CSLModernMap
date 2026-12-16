@@ -8,7 +8,6 @@ from PIL import Image
 
 from csmodernmap.artwork import ArtworkSnapshot, render_artwork
 from csmodernmap.city_artwork import build_city_artwork
-from csmodernmap.city_artwork_sizing import prepare_style
 from csmodernmap.cmm import DisplayName, DocumentSession
 from csmodernmap.gui_render_worker import _build_normal_renderer
 from csmodernmap.ui_contracts import ContextMode
@@ -136,16 +135,18 @@ def test_city_name_visibility_is_owned_by_original_layer_and_poi_switches(city_j
 
 
 def test_city_pixels_are_independent_of_bounds_and_resolution(city_job):
-    _, job, document, _ = city_job
+    engine, job, document, _ = city_job
+    job['ui']['elementScale'] = .75
     first = None
     for edge, cell in ((2048, 5760), (4096, 4800), (8192, 3200)):
         document.terrain = replace(document.terrain, cell=cell)
         renderer = _build_normal_renderer(job['ui'], job['style'], job['layers'], edge, 'normal')
-        actual = prepare_style(renderer.style, document, (edge, edge), element_scale=.75)
+        actual = renderer.pixel_sizing
+        assert renderer.pixel_sizing['scale'] == .75
         if first is None: first = actual
         assert actual == first
     with pytest.raises(ValueError, match='retired'):
-        prepare_style(renderer.style, document, (4096, 4096), sizing={'unit':'reference-px'})
+        engine.submit_artwork(job, sizing={'unit':'reference-px'})
 
 
 def test_city_engine_accepts_normal_jobs_and_exports_without_viewer(city_job, tmp_path):
@@ -211,7 +212,6 @@ def test_city_keeps_standard_transit_symbols_names_and_badges(transit_job):
     job, document, session = transit_job
     job['kind'] = 'normal'
     job['layers'] = ['metro']
-    job['ui']['transit_types'] = ['Metro', 'Bus']
     job['ui']['map_transport'].update(types=['Metro', 'Bus'], stations=True,
         station_name_placement='station', line_label_enabled=True)
     cfg = job['ui']['style_overrides'].setdefault(job['style'], {})

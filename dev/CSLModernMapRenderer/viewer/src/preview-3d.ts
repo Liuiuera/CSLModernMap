@@ -1,3 +1,4 @@
+import {metersScale} from './routing/geometry';
 import type {IControl, Map as MapLibreMap, ExpressionSpecification} from 'maplibre-gl';
 import {i18n} from './i18n';
 import {setButtonContent} from './control-icons';
@@ -7,7 +8,6 @@ export const BUILDINGS_3D = 'buildings-3d';
 export const CAMERA_TRANSITION_MS = 400;
 export type Preview3DState = {enabled: boolean; pitch: number; bearing: number};
 export type Preview3DStage = 'reading' | 'preparing' | 'rendering' | 'failed';
-const metersScale = (2 * Math.PI * 6378137 / 360) / 111195;
 const text = (key: 'title' | 'help' | 'missing' | Preview3DStage) => i18n.t(`preview3d_${key}`);
 
 /** 共享预览状态和建筑拉伸；导航只选择视图，不再拥有另一份建筑图层。 */

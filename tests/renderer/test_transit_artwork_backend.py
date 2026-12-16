@@ -12,7 +12,6 @@ from PIL import Image
 
 from csmodernmap.artwork import ArtworkState
 from csmodernmap.gui_render_worker import _build_transit_renderer
-from csmodernmap.transit_artwork_sizing import prepare_style
 from test_artwork import sample
 from test_transit_artwork import transit_job, build
 from test_png_session_export import setup_engine
@@ -35,15 +34,15 @@ def test_capture_precision_keeps_all_points_and_connections_with_subpixel_error(
 
 def test_pixels_are_independent_of_world_rotation_and_canvas(transit_job):
     job, document, session = transit_job
+    job['ui']['elementScale'] = .75
     first = None
     for dims in ((2048,1024),(4096,4096),(4096,8192)):
         document.terrain = replace(document.terrain, cell=3200)
-        renderer = _build_transit_renderer(job['ui'],job['style'],job['types'],dims,opts=job['opts'])
-        result = prepare_style(renderer.style, document, dims, session=session, element_scale=.75)
+        renderer = _build_transit_renderer(job['ui'],job['style'],job['opts'],dims)
+        result = renderer.pixel_sizing
+        assert renderer.pixel_sizing['scale'] == .75
         if first is None: first=result
         assert result == first
-    with pytest.raises(ValueError, match='retired'):
-        prepare_style(renderer.style, document, dims, sizing={'unit':'reference-px'})
 
 
 def test_effective_facility_owner_overrides_are_resolved_once(transit_job):

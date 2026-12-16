@@ -2,7 +2,8 @@ import {MercatorCoordinate, type CustomLayerInterface, type CustomRenderMethodIn
 import {bridgePiers, bridgeSections, bridgeShadowSection, pierDistances} from './bridge-geometry';
 import {BridgeShadowLayer} from './bridge-shadow';
 import type {Preview3DData} from './preview-terrain';
-import {LOCAL_METERS_PER_DEGREE, type RoadTheme} from './road-paint';
+import {geo} from './routing/geometry';
+import type {RoadTheme} from './road-paint';
 import {program, rgb} from './surface-distance-layer';
 
 type Span = {id: number; first: number; end: number; begin: number; limit: number;
@@ -30,11 +31,11 @@ function mesh(bridges: Bridges, ground: (x: number, z: number) => number, height
         const shadow = bridgeShadowSection(section, ground);
         // 每个横断面按左上、左下、右上、右下排列。第四分量供着色器区分侧壁和顶面。
         for (const [i,[x,y,z]] of section.entries()) {
-          const p = MercatorCoordinate.fromLngLat([-z/LOCAL_METERS_PER_DEGREE, x/LOCAL_METERS_PER_DEGREE], y);
+          const p = MercatorCoordinate.fromLngLat(geo([x, y, z]), y);
           const side = i === 0 ? -1 : 1;
           vertices.push(p.x-.5, p.y-.5, p.z, side, p.x-.5, p.y-.5, p.z-1.5*p.meterInMercatorCoordinateUnits(), side*2);
           const s = shadow[i];
-          const q = MercatorCoordinate.fromLngLat([-s.z/LOCAL_METERS_PER_DEGREE, s.x/LOCAL_METERS_PER_DEGREE]);
+          const q = MercatorCoordinate.fromLngLat(geo([s.x, 0, s.z]));
           shadows.push(q.x-.5, q.y-.5, side, s.opacity);
           // 重复首尾顶点，用退化三角形把同配色的多段投影连成一次绘制。
           if ((index === 0 && i === 0) || (index === sections.length-1 && i === 1)) {
@@ -61,7 +62,7 @@ function mesh(bridges: Bridges, ground: (x: number, z: number) => number, height
         if (!distances) continue;
         const piers = bridgePiers(sections, bridge.width, distances, ground);
         for (const [i,[x,y,z]] of piers.entries()) {
-          const p = MercatorCoordinate.fromLngLat([-z/LOCAL_METERS_PER_DEGREE, x/LOCAL_METERS_PER_DEGREE], y);
+          const p = MercatorCoordinate.fromLngLat(geo([x, y, z]), y);
           const k = vertices.length/4;
           vertices.push(p.x-.5, p.y-.5, p.z, 3);
           if (i%12 >= 8) continue;

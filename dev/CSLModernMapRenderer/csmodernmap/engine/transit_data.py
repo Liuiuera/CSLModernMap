@@ -10,7 +10,7 @@ from ..transit_ui_schema import STYLE_FIELDS
 from ..view_settings import apply_view_options, default_view_settings, view_options
 
 
-def build_line_catalog(session, progress=None, check_cancel=None) -> list[dict]:
+def build_line_catalog(session, progress=None, check_cancel=None, *, line_ids=None) -> list[dict]:
     """按完整线路几何计算长度，保留可取消的后台进度。"""
     from ..services.transit.geometry import resolve_route_geometry
     from ..services.transit.native import line_stop_ids
@@ -22,6 +22,8 @@ def build_line_catalog(session, progress=None, check_cancel=None) -> list[dict]:
         progress(0, tr("gui.progress.convert_data"))
     mapdata = session.document
     lines = mapdata.transit_lines
+    if line_ids is not None:
+        lines = [line for line in lines if line.id in line_ids]
     total = len(lines)
     last_report = time.monotonic()
 
@@ -80,9 +82,13 @@ def build_line_catalog(session, progress=None, check_cancel=None) -> list[dict]:
 
 def supported_lines(document):
     for line in getattr(document, "transit_lines", ()):
-        kind = normalize_type(str(line.kind))
+        kind = normalize_type(line.kind)
         if kind in TYPE_REGISTRY:
             yield line, kind
+
+
+def line_types_by_id(document):
+    return {line.id: kind for line, kind in supported_lines(document)}
 
 
 def transit_ids_by_type(backend):

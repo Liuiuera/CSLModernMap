@@ -62,16 +62,6 @@ def _polygon(value: Polygon | None, dx: float, dz: float,
     return Polygon(tuple(_v2(point, dx, dz, quantum) for point in value.points))
 
 
-def _polygon_area(value: Polygon) -> float:
-    points = value.points
-    if len(points) < 3:
-        return 0.0
-    return abs(sum(
-        points[index - 1].x * point.z - point.x * points[index - 1].z
-        for index, point in enumerate(points)
-    )) / 2.0
-
-
 def _all_coordinates(document: MapDocument) -> Iterable[tuple[float, float]]:
     for node in document.nodes:
         yield node.pos.x, node.pos.z
@@ -212,7 +202,7 @@ def anonymize(
     if drop_small_buildings:
         kept = []
         for building in result.buildings:
-            if _polygon_area(building.footprint) < _SMALL_BUILDING_AREA:
+            if building.footprint.area < _SMALL_BUILDING_AREA:
                 removed_buildings.add(building.id)
             else:
                 kept.append(building)

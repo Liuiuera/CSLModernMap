@@ -410,20 +410,31 @@ def test_archive_parses_city_once_and_saves_without_readback(tmp_path, monkeypat
 
     entries = members()
     source = package(tmp_path / 'source.cmm', entries)
-    parse = json.loads
+    import sys
     parsed = []
+    expected = entries['city.json']
 
-    def record_parse(text, *args, **kwargs):
-        if text == entries['city.json']:
-            parsed.append(text)
-        return parse(text, *args, **kwargs)
+    def observe(module, method):
+        parse = getattr(module, method)
 
-    monkeypatch.setattr(json, 'loads', record_parse)
+        def record_parse(text, *args, **kwargs):
+            if text == expected or text == expected.encode("utf8"):
+                parsed.append(expected)
+            return parse(text, *args, **kwargs)
+
+        monkeypatch.setattr(module, method, record_parse)
+
+    observe(json, "loads")
+    # Research runs can decode the original ZIP member directly. Count both
+    # decoders so a second parse or an unexpected fallback fails as well.
+    if "msgspec.json" in sys.modules:
+        observe(sys.modules["msgspec.json"], "decode")
     doc = MapDocument.from_json(source)
     assert parsed == [entries['city.json']]
     monkeypatch.setattr(archive, 'read_archive', lambda *_: pytest.fail('readback during save'))
     saved = tmp_path / 'saved.cmm'
     dump_json(doc, saved)
+    assert parsed == [expected]
     with zipfile.ZipFile(saved) as result:
         assert result.read('satellite.png') == entries['satellite.png']
 

@@ -189,7 +189,6 @@ class Config:
         options.update({key: scoped.get(key, value) for key, value in baseline.items()})
         options.update(changes)
         options.update(transit_changes)
-        job["types"] = list(options["types"])
         if options.get("abstract") or options.get("pure"):
             raise ValueError("Artwork requires a geographic transit job")
 

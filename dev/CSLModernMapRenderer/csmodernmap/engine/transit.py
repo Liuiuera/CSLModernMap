@@ -1,6 +1,7 @@
 """交通视图、线路选择与制图草稿的设置命令。"""
 from copy import deepcopy
 
+from .transit_data import line_types_by_id
 from ..i18n import tr
 from ..ribbon_schema import TRANSIT_TYPES
 from ..transit import normalize_type
@@ -159,7 +160,7 @@ class Transit:
         ids = {int(value) for value in values}
         if metro and not ids:
             raise ValueError(tr("ui.winui_engine.dispatch.9c2202a4e4"))
-        if ids and not ids <= {int(line["id"]) for line in self.backend.transit_line_catalog()}:
+        if ids and not ids <= line_types_by_id(self.backend.document).keys():
             raise ValueError("unknown transit line id")
         return sorted(ids)
 

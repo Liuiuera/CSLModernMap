@@ -37,11 +37,13 @@ def traffic_bundle(root, revision=1):
 def toggle(page, visible, layer="traffic"):
     page.evaluate("c => window.cslPreview.dispatch(c)", {
         "type": "setLayerVisibility", "layer": layer, "visible": visible})
-    page.wait_for_timeout(250)
+    wait_for_paint(page)
     assert not page.evaluate("window.events.filter(e => e.type === 'renderError')")
 
 
 def wait_for_paint(page):
+    # 主题变更会使矢量瓦片重新绘制，首次 idle 可能仍是上一帧。
+    page.wait_for_function("() => __testMap.loaded() && __testMap.areTilesLoaded()")
     page.evaluate("() => new Promise(done => {__testMap.once('idle', () => done()); __testMap.triggerRepaint()})")
 
 
@@ -103,7 +105,6 @@ def test_hidden_unloaded_reopen_and_revision_update(tmp_path, browser_page):
         hidden = screenshot(page, "traffic-hidden")
         for i in range(2):
             toggle(page, True)
-            wait_for_paint(page)
             assert len(requests) == i+1
             shown = screenshot(page, "traffic-shown")
             # Positive world z lies left of the northbound centreline.
@@ -120,7 +121,13 @@ def test_hidden_unloaded_reopen_and_revision_update(tmp_path, browser_page):
         toggle(page, True)
         assert "revision=2" in requests[-1]
         toggle(page, False, "road")
-        screenshot(page, "traffic-standalone")
+        standalone = screenshot(page, "traffic-standalone")
+        # 独立路况压缩道宽，跨瓦片的两侧车流都应内移并保持颜色。
+        for y in (215, 420):
+            for outer, inner in ((304, 315), (336, 325)):
+                color = shown.getpixel((outer, y))
+                assert standalone.getpixel((inner, y)) == color
+                assert standalone.getpixel((outer, y)) != color
         third = traffic_bundle(tmp_path / "third", 3)
         third.manifest["sceneId"] = "other-city"
         (third.root / "manifest.json").write_text(json.dumps(third.manifest))
@@ -134,6 +141,7 @@ def test_hidden_unloaded_reopen_and_revision_update(tmp_path, browser_page):
 @pytest.mark.parametrize("action", ["close", "switch"])
 def test_cancelled_fetch_does_not_restore_traffic(tmp_path, browser_page, action):
     page = browser_page
+    expose_map(page)
     server = PreviewSceneServer(VIEWER)
     server.replace_bundle(traffic_bundle(tmp_path / "scene"))
     try:
@@ -195,7 +203,7 @@ def test_offline_html_defers_parsing_and_keeps_toggle(tmp_path, browser_page, vi
     assert page.locator('input[data-layer="traffic"]').count() == 1
     assert page.evaluate("typeof window.__CSL_SCENE__.embedded.sources['traffic.geojson']") == "string"
     checkbox.check()
-    page.wait_for_timeout(250)
+    wait_for_paint(page)
     checkbox.uncheck()
     panel_button.click()
     wait_for_paint(page)
@@ -244,7 +252,6 @@ def test_traffic_has_no_signal_points_and_stays_an_overlay(tmp_path, browser_pag
         load(browser_page, server, 1)
         baseline = screenshot(browser_page, "traffic-crossing-off")
         toggle(browser_page, True)
-        wait_for_paint(browser_page)
         shown = screenshot(browser_page, "traffic-crossing-on")
         assert shown.getpixel((304, 240))[0] > shown.getpixel((304, 240))[1]*2
         # Traffic remains an overlay; no local height splitting is required.

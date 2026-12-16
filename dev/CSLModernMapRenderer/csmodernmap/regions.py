@@ -49,21 +49,18 @@ def _block_reduce(arr, origin_x: float, origin_z: float, cell: float,
     out = np.zeros((grid, grid), dtype=float)
     if rows == 0 or cols == 0 or cell <= 0:
         return out
-    for gz in range(grid):
-        za = int(np.floor((z0 + (z1 - z0) * gz / grid - origin_z) / cell))
-        zb = int(np.ceil((z0 + (z1 - z0) * (gz + 1) / grid - origin_z) / cell))
-        za = max(0, min(rows, za))
-        zb = max(0, min(rows, zb))
-        if zb <= za:
-            continue
-        for gx in range(grid):
-            xa = int(np.floor((x0 + (x1 - x0) * gx / grid - origin_x) / cell))
-            xb = int(np.ceil((x0 + (x1 - x0) * (gx + 1) / grid - origin_x) / cell))
-            xa = max(0, min(cols, xa))
-            xb = max(0, min(cols, xb))
-            if xb <= xa:
-                continue
-            out[gz, gx] = func(arr[za:zb, xa:xb])
+
+    def spans(start, end, origin, limit):
+        edges = [(start + (end - start) * i / grid - origin) / cell for i in range(grid + 1)]
+        return [(i, max(0, math.floor(a)), min(limit, math.ceil(b)))
+                for i, (a, b) in enumerate(zip(edges, edges[1:]))]
+
+    columns = spans(x0, x1, origin_x, cols)
+    for gz, za, zb in spans(z0, z1, origin_z, rows):
+        if zb > za:
+            for gx, xa, xb in columns:
+                if xb > xa:
+                    out[gz, gx] = func(arr[za:zb, xa:xb])
     return out
 
 
@@ -202,21 +199,27 @@ def closeup_region(
     w, h = x1 - x0, z1 - z0
     if w <= 0 or h <= 0:
         return None if require_features else (x0, z0, x1, z1)
-    feat = _feature_grid(mapdata, scene, grid, x0, z0, x1, z1)
-    if feat.sum() <= 0:
+    cell = _feature_cell(mapdata, scene, grid, (x0, z0, x1, z1), rng)
+    if cell is None:
         if require_features:
             return None
         gy = gx = grid // 2
     else:
-        cand = np.argwhere(feat > 0)
-        weights = feat[cand[:, 0], cand[:, 1]].astype(float)
-        pick = _weighted_index(weights, rng)
-        gy, gx = int(cand[pick, 0]), int(cand[pick, 1])
+        gy, gx = map(int, cell)
     cell_w = w / grid
     cx = x0 + (gx + rng.uniform(0.25, 0.75)) * cell_w
     cz = z0 + (gy + rng.uniform(0.25, 0.75)) * cell_w
     return _closeup_window((cx, cz), (x0, z0, x1, z1), rng,
                            span_frac=span_frac, span_range=span_range)
+
+
+def _feature_cell(mapdata, scene, grid, bounds, rng):
+    features = _feature_grid(mapdata, scene, grid, *bounds)
+    cells = np.argwhere(features > 0)
+    if not len(cells):
+        return None
+    weights = features[cells[:, 0], cells[:, 1]]
+    return cells[_weighted_index(weights, rng)]
 
 
 def _weighted_index(weights, rng):

@@ -97,13 +97,14 @@ def test_cache_uses_original_and_preview_png_html_share_pixels(tmp_path, monkeyp
 
 def test_satellite_crop_reports_embedded_texture_size(tmp_path):
     import base64
-    from csmodernmap.export_clip import clip_scene_payload, METERS
+    from csmodernmap.export_clip import clip_scene_payload
+    from csmodernmap.preview_geojson import METERS_PER_DEGREE
     from csmodernmap.preview_server import PreviewSceneBundle
     from csmodernmap.web_export_v2 import payload_from_preview_bundle
 
     with Image.new("RGB", (128, 128)) as source:
         source.save(tmp_path / "satellite.png")
-    edge = 400 / METERS
+    edge = 400 / METERS_PER_DEGREE
     manifest = {
         "world": {"bounds": [0, 0, 800, 800]},
         "layers": {"satellite": True},

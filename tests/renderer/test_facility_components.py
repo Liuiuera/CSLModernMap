@@ -40,7 +40,8 @@ def test_block_candidates_preserve_exact_gap_and_missing_footprints():
     for gap in (0, 1.99, 2, 20, 100):
         expected = {(i, j) for i, a in enumerate(members) for j, b in enumerate(members)
                     if i < j and geometry.near(a, b, gap)}
-        pairs = list(geometry.candidate_pairs(members, gap))
+        from csmodernmap.services.poi.merge import _footprint_pairs
+        pairs = list(_footprint_pairs(members, geometry, gap, gap + 2 * geometry.max_extent))
         actual = {tuple(sorted((i, j))) for i, j in pairs if geometry.near(members[i], members[j], gap)}
         assert expected == actual
         if gap == 2:
@@ -75,8 +76,13 @@ def test_building_links_are_canonical_for_poi_and_partial_rendering():
     assert catalog.building_parents == {3: 8, 4: 8}
     assert not any('999' in issue for issue in catalog.issues)
     layer = BuildingLayer()
-    assert layer._group_buildings(document.buildings, catalog) == [[root, child, other]]
-    assert layer._group_buildings([other, child], catalog) == [[child, other]]
+    from types import SimpleNamespace
+    from csmodernmap.cmm import DocumentSession
+    session = DocumentSession(document)
+    session._prepare_detail_policy = SimpleNamespace(building_min_area=0)
+    layer.prepare(session, None)
+    assert list(layer._group_buildings(document.buildings)) == [[root, child, other]]
+    assert list(layer._group_buildings([other, child])) == [[child, other]]
     assert root.to_dict()['sub_building_id'] == '3'
     assert child.to_dict()['parent_building_id'] == '8'
 

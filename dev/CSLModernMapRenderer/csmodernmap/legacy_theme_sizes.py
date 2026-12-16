@@ -232,14 +232,3 @@ def _size_parts(value, default_fixed: float, default_scaled: float) -> dict:
         return {"fixed": float(value.get("fixed", default_fixed)),
                 "scaled": float(value.get("scaled", default_scaled))}
     return {"fixed": float(value), "scaled": 0.0}
-
-def railway_kind_config(raw, kind: str) -> dict:
-    """按 PNG 图层的规则精确解析铁路类型。"""
-    root = raw if isinstance(raw, dict) else {}
-    cfg = root.get(kind) or {}
-    if not isinstance(cfg, dict):
-        cfg = {}
-    if not cfg and kind == "train":
-        cfg = {"line": root.get("line", "#C36E69"),
-               "dash": root.get("dash", "#FFFFFF")}
-    return cfg

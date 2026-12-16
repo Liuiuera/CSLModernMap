@@ -186,16 +186,6 @@ class _ZoneLookup:
         return found
 
 
-def _polygon_area(polygon: Polygon | None) -> float:
-    if polygon is None or len(polygon.points) < 3:
-        return 0.0
-    points = [(_xz(point) or (0.0, 0.0)) for point in polygon.points]
-    return abs(sum(
-        points[index][0] * points[(index + 1) % len(points)][1]
-        - points[(index + 1) % len(points)][0] * points[index][1]
-        for index in range(len(points))) * 0.5)
-
-
 def _centre(points: Iterable[Any], fallback: Any | None = None) -> Vec3:
     values = [xy for item in points or () if (xy := _xz(item)) is not None][:4]
     if values:
@@ -238,10 +228,7 @@ def _building_points(building: Any) -> tuple[Any, ...]:
     return building.footprint.points[:4]
 
 
-def facility_container_building_ids(
-    mapdata: Any,
-    catalog: FacilityGroupCatalog | None = None,
-) -> set[int]:
+def facility_container_building_ids(mapdata: Any) -> set[int]:
     """只隐藏明确导出且有替代结构的容器；旧文件缺少几何来源，不能猜测后删除占地。"""
     buildings = {int(item.id): item
                  for item in (getattr(mapdata, "buildings", ()) or ())}
@@ -251,8 +238,9 @@ def facility_container_building_ids(
         and any(
             getattr(buildings.get(int(child)), "geometry_source", "")
             == "cs2:mesh-bounds"
-            and _polygon_area(_polygon(_building_points(buildings[int(child)]))) > 0
-            for child in building.child_ids)
+            and (outline := _polygon(_building_points(buildings[int(child)]))) is not None
+            and outline.area > 0
+            for child in getattr(building, "child_ids", ()))
     }
 
 
@@ -406,7 +394,7 @@ def build_facility_groups(mapdata: Any) -> FacilityGroupCatalog:
         gid = f"{level.value.lower()}:{source}:{key[1]}"
         for owned_zone in owned_zones:
             zone_to_group[owned_zone.id] = gid
-        boundary_zone = max(owned_zones, key=lambda item: _polygon_area(item.boundary))
+        boundary_zone = max(owned_zones, key=lambda item: item.boundary.area if item.boundary else 0)
         named_zone = min(owned_zones, key=lambda item: (
             item.name_source != "custom", not bool(item.name), item.id))
         groups.append(FacilityGroup(

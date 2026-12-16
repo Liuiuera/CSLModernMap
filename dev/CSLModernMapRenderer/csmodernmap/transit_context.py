@@ -6,37 +6,35 @@ from .services.transit.color import hex_palette
 from .view_settings import station_merge_options
 
 
-def build_transit_view(mapdata: MapDocument, cfg: dict, enabled: list, *, facilities=False, session=None):
-    """构建当前渲染共用的交通视图。"""
+def transit_job_params(cfg, enabled, line_ids, *, merge, auto_color):
+    """预览、网页与栅格输出使用同一份线路筛选、分组和并站参数。"""
     st_cfg = cfg.get("station") or {}
     gcfg = cfg.get("grouping") or {}
     station_params = StationMergeParams(
-        **station_merge_options(st_cfg),
+        **merge,
         merge_bus_tram=bool(st_cfg.get("merge_bus_tram", True)),
         merge_train_metro=bool(st_cfg.get("merge_train_metro", False)),
     )
     grouping_params = GroupingParams(
         by_name=bool(gcfg.get("by_name", True)),
         sequence_fallback=bool(gcfg.get("sequence_fallback", True)),
-        share_ratio=float(gcfg.get("share_ratio", 0.0)),
+        share_ratio=float(gcfg.get("share_ratio") or 0.0),
         merge_partial_overlap=bool(
             gcfg.get("merge_partial_overlap", True)),
         share_corridors=bool(gcfg.get("share_corridors", False)),
     )
-    palette = tuple(hex_palette(cfg.get("palette") or ()))
-    line_selection = cfg.get(
-        "enabled_line_ids", cfg.get("line_ids"))
-    params = JobParams(
-        enabled_types=tuple(enabled),
-        enabled_line_ids=(
-            None if line_selection is None
-            else tuple(line_selection or ())),
-        view_all=False,
-        auto_color=bool(cfg.get("auto_color", False)),
-        palette=palette,
-        station_merge=station_params,
-        grouping=grouping_params,
+    return JobParams(
+        enabled_types=enabled, enabled_line_ids=line_ids, view_all=enabled is None,
+        auto_color=auto_color, palette=tuple(hex_palette(cfg.get("palette") or ())),
+        station_merge=station_params, grouping=grouping_params,
     )
+
+
+def build_transit_view(mapdata: MapDocument, cfg: dict, enabled: list, *, facilities=False, session=None):
+    st_cfg = cfg.get("station") or {}
+    params = transit_job_params(
+        cfg, enabled, cfg.get("enabled_line_ids", cfg.get("line_ids")),
+        merge=station_merge_options(st_cfg), auto_color=bool(cfg.get("auto_color", False)))
     # None 启用地图旁自动发现，显式路径原样传递，False 则关闭。
     station_fix = st_cfg.get("sidecar", st_cfg.get("station_fix"))
     facility_cfg = st_cfg.get("facilities") or {}

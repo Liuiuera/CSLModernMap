@@ -1,6 +1,7 @@
 """城市会话的读取、交接、离开与地图统计。"""
 from __future__ import annotations
 
+from itertools import pairwise
 import json
 import math
 from pathlib import Path
@@ -223,24 +224,13 @@ def leave_document(self) -> None:
     self.last_diagnostics = {}
 
 
-def _edges(points, *, closed=False):
-    iterator = iter(points)
-    first = previous = next(iterator, None)
-    for point in iterator:
-        yield previous, point
-        previous = point
-    if closed and first is not None:
-        yield previous, first
-
-
 def map_statistics(document, info, catalog):
     networks = getattr(document, "networks", ()) or ()
     buildings = getattr(document, "buildings", ()) or ()
     road = sum(math.hypot(float(b.x) - float(a.x), float(b.z) - float(a.z))
                for segment in networks if getattr(segment, "is_road", False)
-               for a, b in _edges(segment.geometry.points))
-    area = sum(abs(sum(float(a.x) * float(b.z) - float(b.x) * float(a.z)
-                       for a, b in _edges(building.footprint.points, closed=True))) / 2
+               for a, b in pairwise(segment.geometry.points))
+    area = sum(building.footprint.area
                for building in buildings if getattr(building, "parent_id", None) is None)
     return {
         "available": True, "name": str(info.get("name") or ""),

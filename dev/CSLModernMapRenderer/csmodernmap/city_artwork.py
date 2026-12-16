@@ -14,7 +14,6 @@ from PIL import Image, ImageDraw
 
 from .artwork import ArtworkSnapshot, artwork_identity_ui, artwork_layout, color
 from .artwork_capture import ArtworkCapture
-from .city_artwork_sizing import prepare_style
 from .cmm.session import DocumentSession
 from .gui_render_worker import _build_normal_renderer
 from .layers.base import RenderContext
@@ -60,12 +59,8 @@ class CityRenderPlan:
 
     def render_base(self, size, data):
         request = data['request']
-        sizing = data['sizing']
         renderer = _build_normal_renderer(request['ui'], request['style'], request['layers'],
-                                          size, 'normal')
-        from .pixel_sizes import prepare_style as resolve_pixels
-        resolve_pixels(renderer.style, sizing['elementScale'],
-                       output_scale=max(size) / sizing['longEdge'])
+                                          size, 'normal', output_scale=max(size) / data['longEdge'])
         renderer._layers = [layer for layer in renderer._layers if not isinstance(layer,
             (LabelLayer, POIIconLayer, TransportLayer, WatermarkLayer))]
         renderer.render_job = replace(renderer.render_job, canvas={'width': size[0], 'height': size[1]},
@@ -97,7 +92,7 @@ class CityRenderPlan:
 
 @font_resolution_scope()
 def build_city_artwork(job, document, *, document_epoch, revision,
-                       session=None, layout=None, progress=None, sizing=None, diagnostics=None, draft=False):
+                       session=None, layout=None, progress=None, diagnostics=None, draft=False):
     """进度为阶段内百分比；支持阶段的回调沿用 supports_stage_progress 约定。"""
     started = time.perf_counter()
     def report(percent, message, stage):
@@ -121,8 +116,7 @@ def build_city_artwork(job, document, *, document_epoch, revision,
     if renderer._resolve_parallel_workers() > 1 and renderer.tile_size == 0:
         renderer.tile_size = renderer._resolve_tile()
     renderer.parallel_workers = 1
-    sizing_record = prepare_style(renderer.style, document, size, sizing=sizing, session=session,
-                                  element_scale=artwork_job.derive_params['elementScale'])
+    sizing_record = renderer.pixel_sizing
     artwork_job = replace(artwork_job, layers=renderer.render_job.layers,
                           rule_overrides=renderer.render_job.rule_overrides)
     renderer.render_job = artwork_job
@@ -297,9 +291,7 @@ def build_city_artwork(job, document, *, document_epoch, revision,
         background=renderer.style.get('canvas.background', 'white') if draft else 'white',
         preview_base=preview_base)
     if draft:
-        reference = {'size_contract': 'pixel-v2', 'elementScale': sizing_record['scale'],
-                     'longEdge': max(size)}
-        plan = CityRenderPlan(json.dumps({'request': request, 'sizing': reference,
+        plan = CityRenderPlan(json.dumps({'request': request, 'longEdge': max(size),
             'resources': capture.export_resources, 'bindings': capture.export_bindings,
             'paths': capture.path_recipes},
             ensure_ascii=False, allow_nan=False).encode(), session)

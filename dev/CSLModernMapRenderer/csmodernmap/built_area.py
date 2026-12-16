@@ -36,25 +36,6 @@ def built_surface_options(cfg):
     }
 
 
-def _chaikin(points, iterations):
-    """Chaikin 角点切割平滑（闭合多边形）。
-
-    numpy 向量化：原纯 Python 逐点拼接在 6 次迭代（点量 ×64）下
-    大环（数千~上万个顶点）耗时明显；向量化后每次迭代一次数组运算。
-    """
-    pts = np.asarray(points, dtype=np.float64)
-    for _ in range(iterations):
-        n = len(pts)
-        nxt = np.roll(pts, -1, axis=0)  # P[i+1]（闭合，末点回绕首点）
-        a = 0.75 * pts + 0.25 * nxt
-        b = 0.25 * pts + 0.75 * nxt
-        out = np.empty((2 * n, 2), dtype=np.float64)
-        out[0::2] = a
-        out[1::2] = b
-        pts = out
-    return pts.tolist()
-
-
 def _poly_area(poly) -> float:
     """多边形面积（世界坐标 m²）。"""
     points = np.asarray(poly, dtype=np.float64).reshape(-1, 2)
@@ -178,7 +159,7 @@ def _build_area_mask(
             ]
             d2.polygon(pts, fill=255)
         for district in getattr(source, "park_zones", ()):
-            if district.is_background or district.boundary is not None:
+            if district.boundary is not None:
                 continue
             radius = max(float(district.grid_cell or cell_meters) * 0.5, 0.5)
             for point in district.grid_points:

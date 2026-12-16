@@ -98,12 +98,10 @@ TYPE_REGISTRY: Dict[str, TransitLineType] = {
 }
 
 
-_STYLE_KEYS = {TransitKind(key.upper()): key for key in TYPE_REGISTRY}
-
-
 def normalize_type(raw: str) -> Optional[str]:
-    """将标准交通类型投影为主题键。"""
-    return _STYLE_KEYS.get(normalize_transit_kind(raw))
+    """Mod 导出的 TransportType → 注册表键；未知类型返回 None。"""
+    kind = normalize_transit_kind(raw)
+    return None if kind is TransitKind.OTHER else kind.registry_key
 
 
 def type_def(key: str) -> Optional[TransitLineType]:

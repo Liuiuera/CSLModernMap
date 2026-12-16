@@ -11,6 +11,7 @@ from csmodernmap.preview_scene import PreviewSceneServer, preview_theme, road_th
 from test_preview_3d_browser import expose_map
 from browser_support import browser_page, expect_color, load, make_bundle, screenshot
 from road_fixtures import scene_from_lines
+from style_fixtures import complete_style
 from test_navigation_ui_browser import (
     navigation_page, navigation_bundle, navigation_server, open_navigation, make_route,
 )
@@ -39,7 +40,6 @@ def assert_road_opacity(page, opacity):
 
 
 def test_satellite_theme_tokens_defaults_scaling_and_alpha():
-    from style_fixtures import complete_style
     assert road_theme(complete_style({'roads': {'opacity': 1}}))['opacity'] == 1
     from csmodernmap.theme_contract import validate_theme_values
     for invalid in (-.5, 2):
@@ -166,9 +166,12 @@ def test_native_and_dom_halo_blur_updates(tmp_path, browser_page):
     bundle.manifest['renderStack'].extend(['poi', 'label'])
     theme = bundle.manifest['theme']
     theme['road']['background'] = '#FFFFFF'
-    theme['label'] = preview_theme({'labels': {'district': {
+    theme['label'] = preview_theme(complete_style({'labels': {'district': {
         'size': 32, 'color': '#20202080', 'stroke': '#FF000080',
-        'stroke_width': {'fixed': 1, 'scaled': .1}, 'stroke_blur': 0}}})['label']
+        'stroke_width': 3, 'stroke_blur': 0}}}))['label']
+    # 与下方设置的模糊半径一致，包括按道路等级覆盖的描边。
+    for level in theme['baseText']['road']['by_level'].values():
+        level['stroke_width'] = 3
     theme['label']['metrics']['sizes']['poi'] = 32
     for field in ('sizes', 'strokeWidths', 'strokeBlurs'):
         theme['label']['metrics'][field]['road'] = copy.deepcopy(theme['label']['metrics'][field]['district'])
@@ -203,10 +206,10 @@ def test_native_and_dom_halo_blur_updates(tmp_path, browser_page):
         label = page.locator('.map-label').filter(has_text='DOM halo')
         label.wait_for()
         assert label.evaluate("e => getComputedStyle(e).color") == 'rgba(32, 32, 32, 0.5)'
-        page.wait_for_function("__testMap.queryRenderedFeatures({layers:['district-labels']}).length > 0")
+        page.wait_for_function("() => __testMap.queryRenderedFeatures({layers:['district-labels']}).length > 0")
         sharp = screenshot(page, 'satellite-halo-sharp')
-        theme['label']['metrics']['strokeBlurs']['district'] = {'fixed': 1, 'scaled': .1}
-        theme['label']['metrics']['strokeBlurs']['road'] = {'fixed': 1, 'scaled': .1}
+        theme['label']['metrics']['strokeBlurs']['district'] = 3
+        theme['label']['metrics']['strokeBlurs']['road'] = 3
         theme['label']['strokes']['poi']['blur'] = 3
         dispatch(page, type='applyTheme', theme=theme)
         assert page.evaluate("__testMap.getPaintProperty('district-labels','text-halo-blur')") == page.evaluate(
@@ -217,7 +220,8 @@ def test_native_and_dom_halo_blur_updates(tmp_path, browser_page):
         assert page.evaluate("__testMap.getPaintProperty('district-labels','text-halo-color')") == '#FF000080'
         assert label.evaluate("e => e.classList.contains('map-label-blurred-halo')")
         assert label.evaluate("e => getComputedStyle(e).webkitTextStrokeWidth") == '0px'
-        assert label.evaluate("e => getComputedStyle(e,'::before').filter") == 'blur(3px)'
+        font_size = label.evaluate("e => parseFloat(getComputedStyle(e).fontSize)")
+        assert label.evaluate("e => getComputedStyle(e,'::before').filter") == f'blur({3 * font_size / 32:g}px)'
         assert label.evaluate("e => getComputedStyle(e,'::before').webkitTextStrokeColor") == 'rgba(255, 0, 0, 0.5)'
         blurred = screenshot(page, 'satellite-halo-blurred')
         # Both the native district label (lower half) and DOM label (upper half) change pixels.

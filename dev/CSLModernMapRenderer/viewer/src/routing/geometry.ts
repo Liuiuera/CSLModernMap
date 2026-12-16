@@ -2,9 +2,21 @@ import type {Edge, NavigationPackage, RouteResult, XYZ} from './types';
 
 export const distance = (a: XYZ, b: XYZ): number => Math.hypot(a[0]-b[0], a[1]-b[1], a[2]-b[2]);
 export const planarDistance = (a: XYZ, b: XYZ): number => Math.hypot(a[0]-b[0], a[2]-b[2]);
-const metersPerDegree = 111195;
+export const metersPerDegree = 111195;
+export const metersScale = (2 * Math.PI * 6378137 / 360) / metersPerDegree;
+// MapLibre 使用 512 像素瓦片。路线笔画保留历史 256 像素基准。
+export const metersPerPixelAtZero = 360 * metersPerDegree / 512;
 export const geo = (p: XYZ): [number, number] => [-p[2]/metersPerDegree, p[0]/metersPerDegree];
 export const fromGeo = ([lng, lat]: readonly number[]): XYZ => [lat*metersPerDegree, 0, -lng*metersPerDegree];
+
+export function geoBounds([x0, z0, x1, z1]: [number, number, number, number]): [[number, number], [number, number]] {
+  return [geo([x0, 0, z1]), geo([x1, 0, z0])];
+}
+
+export function geoCorners([x0, z0, x1, z1]: [number, number, number, number]):
+    [[number, number], [number, number], [number, number], [number, number]] {
+  return [geo([x1, 0, z1]), geo([x1, 0, z0]), geo([x0, 0, z0]), geo([x0, 0, z1])];
+}
 
 export function cumulative(points: XYZ[]): number[] {
   const result = [0];

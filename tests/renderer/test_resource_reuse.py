@@ -64,6 +64,12 @@ def test_html_does_not_stage_png_worker_files(engine, monkeypatch):
     assert len(calls) == 1
 
 
+def test_html_rotation_rejects_fractional_degrees(tmp_path):
+    bundle = PreviewSceneBundle(tmp_path, 'city', 1, {'sources': {}})
+    with pytest.raises(ValueError, match='rotation'):
+        payload_from_preview_bundle(bundle, rotation=90.5)
+
+
 def test_export_clip_has_private_geometry_and_manifest(tmp_path):
     manifest = {'world': {'bounds': [-100, -100, 100, 100]},
                 'sources': {'pois': 'pois.geojson', 'terrain': 'terrain.png'},

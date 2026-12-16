@@ -1,4 +1,4 @@
-"""Layer requests remain interactive while the native host applies them."""
+"""Layer requests stay in the current scene while the native host applies them."""
 import json
 import os
 
@@ -34,8 +34,6 @@ def test_layers_toggle_in_place_and_keep_host_ownership(navigation_page, navigat
     route = last_route(page)
     expect(page.locator('.preview-layers')).to_be_hidden()
     assert page.evaluate("events.filter(e=>e.type==='navigationOpened').length") == 1
-    page.locator('.navigation-control > button').click()
-    assert page.evaluate("events.filter(e=>e.type==='navigationOpened').length") == 1
     page.wait_for_function('()=>!__testMap.isMoving()')
     page.evaluate('window.savedMap=__testMap; window.savedCamera=__testMap.getCenter().toArray()')
     set_ui(page, enabled=True, layers={'road': True, 'traffic': True})
@@ -45,10 +43,12 @@ def test_layers_toggle_in_place_and_keep_host_ownership(navigation_page, navigat
     toggle.click()
     road = page.locator('input[data-layer="road"]')
     expect(road).to_be_enabled()
-    road.uncheck()
-    expect(road).to_be_enabled()
-    road.check()
-    road.uncheck()
+    for visible in [False, True, False]:
+        road.set_checked(visible)
+        expect(road).to_be_disabled()
+        set_ui(page, layers={'road': visible}, pendingLayers=[])
+        expect(road).to_be_enabled()
+        assert road.is_checked() == visible
     requests = page.evaluate("events.filter(e=>e.type==='requestLayerVisibility')")
     assert [item['visible'] for item in requests[-3:]] == [False, True, False]
     assert requests[-1] == {
@@ -61,6 +61,10 @@ def test_layers_toggle_in_place_and_keep_host_ownership(navigation_page, navigat
     set_ui(page, immersive=False)
     expect(toggle).to_be_hidden()
     expect(page.locator('.maplibregl-canvas')).to_be_focused()
+    assert last_route(page) == route
+    page.locator('.navigation-control > button').click()
+    assert page.evaluate("events.filter(e=>e.type==='navigationOpened').length") == 1
+    assert last_route(page) is None
     page.get_by_role('button', name='收起', exact=True).click()
     expect(page.locator('.preview-edge-layers')).to_be_hidden()
     set_ui(page, immersive=True)
@@ -71,7 +75,7 @@ def test_layers_toggle_in_place_and_keep_host_ownership(navigation_page, navigat
     expect(page.locator('.preview-layer-panel')).to_be_hidden()
     assert page.evaluate('savedMap===__testMap && JSON.stringify(savedCamera)===JSON.stringify(__testMap.getCenter().toArray())')
     assert page.evaluate("events.filter(e=>e.type==='sceneLoaded').length") == 1
-    assert last_route(page) == route
+    assert last_route(page) is None
     assert exit_count(page) == 0
 
 
@@ -119,7 +123,7 @@ def test_label_switches_load_pois_and_update_the_same_scene(navigation_page, tmp
                 "icons": icon_groups, "names": name_groups, "textOnly": text_only})
 
         toggle(icons, {"facility": False})
-        page.wait_for_function("__testMap.queryRenderedFeatures({layers: ['pois']}).length > 0")
+        page.wait_for_function("() => __testMap.queryRenderedFeatures({layers: ['pois']}).length > 0")
         expect(label).to_have_count(0)
         toggle(icons, names)
         expect(label).to_be_visible()

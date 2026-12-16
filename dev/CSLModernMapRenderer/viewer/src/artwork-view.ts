@@ -1,3 +1,4 @@
+import {fromGeo, geo, metersPerPixelAtZero} from './routing/geometry';
 // 已冻结作品的绘制与观察；相机和窗口变化不进入作品数据。
 import type {Map as MapLibreMap, BackgroundLayerSpecification, CameraOptions, VisibilitySpecification} from 'maplibre-gl';
 import {i18n} from './i18n';
@@ -260,8 +261,8 @@ export class ArtworkView {
     if (!this.renderMask.hidden) { this.pendingLocation = points; return; }
     const [a, b, c, d, e, f] = this.payload!.canvas.worldToArtwork;
     let left = Infinity, right = -Infinity, top = Infinity, bottom = -Infinity;
-    for (const [lng, lat] of points) {
-      const wx = lat*111195, wz = -lng*111195;
+    for (const point of points) {
+      const [wx, , wz] = fromGeo(point);
       const x = a*wx+c*wz+e, y = b*wx+d*wz+f;
       left = Math.min(left, x); right = Math.max(right, x);
       top = Math.min(top, y); bottom = Math.max(bottom, y);
@@ -534,7 +535,7 @@ export class ArtworkView {
 
   private cameraZoom(scale: number): number {
     const [a, b] = this.payload!.canvas.worldToArtwork;
-    const zoom = Math.log2(Math.hypot(a, b)*scale*111195*360/512);
+    const zoom = Math.log2(Math.hypot(a, b)*scale*metersPerPixelAtZero);
     if (zoom < this.map.getMinZoom() || zoom > this.map.getMaxZoom()) throw new Error('Artwork view exceeds map camera zoom limits');
     return zoom;
   }
@@ -549,10 +550,11 @@ export class ArtworkView {
     this.map.resize();
     const center = this.map.getCenter(), padding = this.map.getPadding();
     const bearing = -this.payload.job.derive_params.rotation;
-    if (Math.abs(center.lng+wz/111195) > 1e-10 || Math.abs(center.lat-wx/111195) > 1e-10 ||
+    const target = geo([wx, 0, wz]);
+    if (Math.abs(center.lng-target[0]) > 1e-10 || Math.abs(center.lat-target[1]) > 1e-10 ||
         Math.abs(this.map.getZoom()-zoom) > 1e-10 || this.map.getBearing() !== bearing ||
         this.map.getPitch() !== 0 || Object.values(padding).some(value => value !== 0)) {
-      this.map.jumpTo({center: [-wz/111195, wx/111195], zoom,
+      this.map.jumpTo({center: target, zoom,
         bearing, pitch: 0, padding: {top: 0, right: 0, bottom: 0, left: 0}});
       if (observe && this.payload.previewBase) {
         // 相机事件先于瓦片更新，绘制后才能检查当前视口所需的瓦片。

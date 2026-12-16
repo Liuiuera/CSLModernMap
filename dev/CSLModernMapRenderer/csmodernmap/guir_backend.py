@@ -190,7 +190,6 @@ class GuirBackend:
     apply_satellite_recommendations = visibility.apply_satellite_recommendations
     map_layer_visibility = visibility.map_layer_visibility
 
-    _region_renderable = staticmethod(selection.region_renderable)
     reset_region_selection = selection.reset_region_selection
     set_region_selection = selection.set_region_selection
 

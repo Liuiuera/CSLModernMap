@@ -1,7 +1,7 @@
 import {addProtocol, removeProtocol, type CanvasSourceSpecification, type ErrorEvent, type Map as MapLibreMap} from 'maplibre-gl';
 import {BridgeLayer} from './preview-bridges';
 import type {Preview3DStage} from './preview-3d';
-import {LOCAL_METERS_PER_DEGREE as UNIT} from './road-paint';
+import {geoCorners, metersPerDegree as UNIT} from './routing/geometry';
 import type {ResourceProvider} from './scene-resources';
 
 export type Preview3DData = {
@@ -92,7 +92,7 @@ function reliefSource({cols, rows, origin, cell}: Preview3DData['terrain'], grid
   }
   context.putImageData(image, 0, 0);
   return {type: 'canvas', canvas, animate: false,
-    coordinates: [[-z1/UNIT,x1/UNIT], [-z0/UNIT,x1/UNIT], [-z0/UNIT,x0/UNIT], [-z1/UNIT,x0/UNIT]]};
+    coordinates: geoCorners([x0, z0, x1, z1])};
 }
 
 export class PreviewTerrain {

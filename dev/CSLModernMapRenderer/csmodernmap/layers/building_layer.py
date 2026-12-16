@@ -25,11 +25,6 @@ from ..poi_color import (
     get_poi_color_resolver, mix_white, poi_tint_mix_white,
 )
 from ..cmm import SemanticLevel
-from ..services.poi.facility import (
-    FacilityGroupCatalog,
-    build_facility_groups,
-    facility_container_building_ids,
-)
 
 # 渲染类别 → YAML 颜色 key（对应 bright.cmvstyle 的 Building 色板）
 CATEGORIES = [
@@ -41,18 +36,6 @@ CATEGORIES = [
     "beautification",
     "public",
 ]
-
-# 缺省颜色（与 bright.cmvstyle 一致）
-DEFAULT_COLORS = {
-    "residential": "#EBEDF2",
-    "commercial": "#E9EBF0",
-    "industrial": "#E6E8EE",
-    "office": "#EDEFF4",
-    "publictransport": "#E8EAF0",
-    "beautification": "#D2EBC8",
-    "public": "#EEEBEE",
-}
-
 
 def _service_category(service: str) -> str:
     """服务类别 → 渲染类别（对应 BuildingRenderingManager.InternalServiceCategoryName）。"""
@@ -97,8 +80,13 @@ class BuildingLayer(Layer):
 
     def prepare(self, session, job) -> None:
         if session._prepare_detail_policy.building_min_area is not None:
-            self._container_ids = session.service_cache.get_or_compute(
-                "facility_container_ids", {}, lambda: facility_container_building_ids(session.document))
+            self._container_ids = session.facility_container_ids()
+            # 全城目录已处理父子链、断链和环。瓦片仅截取当前可见的结构成员。
+            catalog = session.facility_catalog()
+            self._composites = {
+                member: group for member, key in catalog.building_to_group.items()
+                if (group := catalog.by_id[key]).semantic_level is SemanticLevel.COMPOSITE_BUILDING
+            }
 
     def render(self, ctx: RenderContext, document) -> None:
         """按样式和 POI 语义绘制建筑占地。"""
@@ -123,8 +111,7 @@ class BuildingLayer(Layer):
         cfg = ctx.style.get("buildings", {})
         self.border_px = float(cfg['border_width']) * ctx.zoom / ctx.final_zoom
         self.border_color = hex_to_rgb(cfg.get("border", "#D7DAE1"))
-        default_color = hex_to_rgb(cfg.get("default", "#D8D2C6"))
-        self.colors = {cat: default_color for cat in CATEGORIES}
+        self.default_color = hex_to_rgb(cfg.get("default", "#D8D2C6"))
         self._category_colors = {}
         if cfg.get('color_mode') == 'category':
             categories = ctx.shared.get('building_categories')
@@ -159,21 +146,12 @@ class BuildingLayer(Layer):
             self.line_colors = cached
         self._agg = aggdraw.Draw(ctx.image)
 
-        # 1. 子建筑分组（对应 BuildingGrouping.GroupBySubBuilding）。
-        # 语义目录属于整个渲染上下文，分块不能把被裁剪的子对象误认成独立 POI。
-        facility_catalog = ctx.shared.get("facility_group_catalog")
-        if facility_catalog is None:
-            facility_catalog = (ctx.session.facility_catalog() if ctx.session is not None
-                                else build_facility_groups(document))
-            ctx.shared["facility_group_catalog"] = facility_catalog
-        groups = self._group_buildings(buildings, facility_catalog)
-
-        # 2. 普通建筑按类别收集，子建筑组立即绘制
+        # 普通建筑按类别收集，子建筑组立即绘制
         normals = {cat: [] for cat in CATEGORIES}
         priority_floor = ctx.detail_policy.important_building_priority
-        for group in groups:
+        for group in self._group_buildings(buildings):
             main = group[0]
-            if min_area > 0 and self._footprint_area(main) < min_area:
+            if min_area > 0 and main.footprint.area < min_area:
                 if priority_floor is None:
                     continue
                 priority, _ = classify_building_poi(
@@ -185,9 +163,8 @@ class BuildingLayer(Layer):
             else:
                 normals[_service_category(_resolved_service(main))].append(main)
 
-        # 3. 普通建筑逐类绘制（公共交通建筑 transit_colored 时按线路色）
+        # 普通建筑逐类绘制（公共交通建筑 transit_colored 时按线路色）
         for cat in CATEGORIES:
-            fill = self.colors[cat]
             bw_n = self._border_width(multi=False)
             for b in normals[cat]:
                 if self.transit_colored and b.id in self.line_colors:
@@ -195,7 +172,7 @@ class BuildingLayer(Layer):
                 else:
                     tint = self._poi_fill(b)
                     self._draw_building(
-                        b, tint if tint is not None else fill, bw_n)
+                        b, tint if tint is not None else self.default_color, bw_n)
 
         self._agg.flush()
 
@@ -211,41 +188,22 @@ class BuildingLayer(Layer):
 
     # ---- 分组 ----
 
-    def _group_buildings(
-        self, buildings: list,
-        facility_catalog: FacilityGroupCatalog,
-    ) -> list:
-        """复用全图的结构分组，瓦片内只绘制可见成员，设施本身不合并。"""
+    def _group_buildings(self, buildings):
         by_id = {b.id: b for b in buildings}
-        groups = []
         used = set()
-        for building in sorted(buildings, key=lambda item: item.id):
-            if building.id in used:
+        for ident in sorted(by_id):
+            group = self._composites.get(ident)
+            if group is None or group.id in used:
                 continue
-            group = facility_catalog.group_for_building(building.id)
-            if group is None or group.semantic_level is not SemanticLevel.COMPOSITE_BUILDING:
-                continue
-            members = [by_id[key] for key in group.member_building_ids if key in by_id and key not in used]
-            if not members:
-                continue
-            main = next((item for item in members if item.id in group.root_building_ids), members[0])
-            groups.append([main] + [item for item in members if item is not main])
-            used.update(item.id for item in members)
-        groups.extend([item] for item in buildings if item.id not in used)
-        return groups
+            used.add(group.id)
+            members = [by_id[key] for key in group.member_building_ids if key in by_id]
+            main = next((b for b in members if b.id in group.root_building_ids), members[0])
+            yield [main, *(b for b in members if b is not main)]
+        for building in buildings:
+            if building.id not in self._composites:
+                yield [building]
 
     # ---- 绘制 ----
-
-    def _footprint_area(self, b) -> float:
-        """建筑占地面积（世界单位²，完整轮廓的鞋带公式）。"""
-        pts = b.footprint.points
-        if len(pts) < 3:
-            return 0.0
-        s = 0.0
-        for i in range(len(pts)):
-            p1, p2 = pts[i], pts[(i + 1) % len(pts)]
-            s += p1.x * p2.z - p2.x * p1.z
-        return abs(s) / 2.0
 
     def _poly_pts(self, b):
         pts = [self.ctx.transform(p.x, p.z) for p in b.footprint.points]
@@ -292,7 +250,7 @@ class BuildingLayer(Layer):
             tint = next((value for b in group
                          if (value := self._poi_fill(b)) is not None), None)
             fill = (tint if tint is not None
-                    else self.colors[_service_category(_resolved_service(main))])
+                    else self.default_color)
             bw = self._border_width(multi=True)
             pen = aggdraw.Pen(self.border_color, bw) if bw > 0 else None
         brush = aggdraw.Brush(fill) if fill else None

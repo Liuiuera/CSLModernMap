@@ -8,7 +8,8 @@ import pytest
 from csmodernmap.cmm import MapDocument
 from csmodernmap.gui_render_worker import _build_normal_renderer, _build_transit_renderer
 from csmodernmap.guir_backend import GuirBackend
-from csmodernmap.preview_scene import _preview_transit_model, preview_source_signatures
+from csmodernmap.preview_scene import _preview_transit_params, preview_source_signatures
+from csmodernmap.services.transit import build_transit_model
 from csmodernmap.transit_context import build_transit_context
 from csmodernmap.winui_engine import EngineServer
 
@@ -59,10 +60,10 @@ def test_settings_reach_preview_and_png_station_groups(engine, kind, enabled, di
     options = backend._preview_source_options()
     assert options["station_merge_enabled"] is enabled
     assert options["station_merge_range"] == distance
-    preview = _preview_transit_model(data, backend._preview_style(), options)
+    preview_source_signatures(backend._preview_style(), options, prepare=True)
+    preview = build_transit_model(data, options["transitJob"])
     png_renderer = _build_transit_renderer(
-        backend._capture_ui_state(), backend.theme_stem, [kind], 1024,
-        opts=server.transit_options())
+        backend._capture_ui_state(), backend.theme_stem, {**server.transit_options(), "types": [kind]}, 1024)
     png, _ = build_transit_context(data, png_renderer.style.data["transports"], [kind])
     assert len(preview.stations) == len(png.stations) == count
     assert {tuple(s.member_stop_keys) for s in preview.stations} == {
@@ -108,25 +109,26 @@ def test_workers_and_preview_default_without_view_or_legacy_options(engine):
     _, backend = engine
     ui = backend._capture_ui_state()
     assert {"merge_overrides", "merge_enabled", "merge_distance"}.isdisjoint(ui)
-    del ui["map_transport"]
+    ui["map_transport"] = {"types": ["Metro"], "line_ids": None, "stations": True}
     theme = ui["style_overrides"][backend.theme_stem]
     theme["transports"]["station"].update(
         merge_enabled=False, merge_range=90,
         merge_overrides={"metro": {"enabled": False, "distance": 90}})
     for renderer in (_build_normal_renderer(ui, backend.theme_stem, ["metro"], 512, "normal"),
-                     _build_transit_renderer(ui, backend.theme_stem, ["Metro"], 512)):
+                     _build_transit_renderer(ui, backend.theme_stem, ui["map_transport"], 512)):
         model, _ = build_transit_context(MapDocument.from_dict({}), renderer.style.data["transports"], ["Metro"])
         merge = model.job_params.station_merge
         assert (merge.merge_enabled, merge.merge_range, merge.overrides) == (True, 48.0, {})
-    merge = _preview_transit_model(MapDocument.from_dict({}), theme, {}).job_params.station_merge
+    merge = _preview_transit_params(theme, {}).station_merge
     assert (merge.merge_enabled, merge.merge_range, merge.overrides) == (True, 48.0, {})
 
 
 def test_partial_export_options_inherit_saved_station_settings(engine):
     _, backend = engine
     backend.update_transit_options(False, {"merge_enabled": False, "merge_range": 72.0})
+    backend.document = MapDocument.from_dict({})
     job = backend.capture_png_export_job("transit", transit_options={"types": ["Metro"], "stations": True, "merge_range": 0})
-    renderer = _build_transit_renderer(job["ui"], job["style"], job["types"], 512, opts=job["opts"])
+    renderer = _build_transit_renderer(job["ui"], job["style"], job["opts"], 512)
     assert renderer.style.get("transports.station.merge_enabled") is False
     assert renderer.style.get("transports.station.merge_range") == 0
     assert backend.transit_options()["merge_range"] == 72.0
@@ -167,3 +169,21 @@ def test_merge_changes_preserve_other_view_and_poi_profiles(engine, metro):
         assert result["options"][key] == value
     assert backend.transit_options(not metro) == other_view
     assert _poi_profiles(backend) == profiles
+
+
+@pytest.mark.parametrize("ids", [None, [], [2, 1, 2]])
+def test_preview_line_selection_is_shared_by_stations_and_transit_icons(engine, ids):
+    _, backend = engine
+    options = {"transit_types": ["plane", "Cable car"], "transit_line_ids": ids}
+    preview_source_signatures(backend._preview_style(), options, prepare=True)
+    params = options["transitJob"]
+    icons = options["poiJobs"][1]
+    assert params.enabled_line_ids == icons.transit_line_ids == (None if ids is None else tuple(dict.fromkeys(ids)))
+    assert tuple(kind.registry_key for kind in params.enabled_types) == ("Airplane", "CableCar")
+    assert tuple(kind.value for kind in params.enabled_types) == icons.transit_types
+
+
+def test_all_and_empty_selection_have_distinct_cache_keys():
+    from csmodernmap.cmm import JobParams
+
+    assert JobParams().fingerprint != JobParams(enabled_types=()).fingerprint

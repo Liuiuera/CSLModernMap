@@ -6,8 +6,8 @@ from csmodernmap.layers import transport_layer
 
 
 def test_transport_font_cache_uses_final_pixel_size_family_and_weight(monkeypatch):
-    loader = Mock(side_effect=lambda: object())
-    monkeypatch.setattr(fonts, "resolve_font_face", lambda *_: None)
+    loader = Mock(side_effect=lambda *a, **kw: object())
+    monkeypatch.setattr(fonts, "resolve_font_face", lambda *a: None)
     monkeypatch.setattr(fonts.ImageFont, "load_default", loader)
     layer = transport_layer.TransportLayer()
     layer._font_family = "SimHei"

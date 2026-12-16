@@ -143,9 +143,11 @@ def lines(document, args):
             for line, kind in supported_lines(document)]
     rows.sort(key=lambda row: (row["type"], row["name"].casefold(), row["id"]))
     data = matching_page(rows, args)
-    if "length_m" in args.fields:
+    if "length_m" in args.fields and data["items"]:
         from ..engine.transit_data import build_line_catalog
-        lengths = {row["id"]: row["length_m"] for row in build_line_catalog(DocumentSession(document))}
+        ids = {row["id"] for row in data["items"]}
+        lengths = {row["id"]: row["length_m"]
+                   for row in build_line_catalog(DocumentSession(document), line_ids=ids)}
         for row in data["items"]:
             row["length_m"] = lengths.get(row["id"])
     if "stops" in args.fields:

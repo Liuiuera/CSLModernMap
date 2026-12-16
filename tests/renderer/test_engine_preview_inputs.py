@@ -82,14 +82,14 @@ def test_preview_fonts_follow_road_and_district_labels_only(server, tmp_path, mo
     labels["district"]["font"] = "district"
     labels["park"]["font"] = "park"
     options = server.backend._preview_source_options()
-    preview_scene.prepare_source_signatures(style, options)
+    preview_scene.preview_source_signatures(style, options, prepare=True)
     assert set(options["fontInputs"]) == {"road", "district"}
     signature = options["sourceSignatures"]["labelFonts"]
     labels["park"]["font"] = "street"
-    preview_scene.prepare_source_signatures(style, options)
+    preview_scene.preview_source_signatures(style, options, prepare=True)
     assert options["sourceSignatures"]["labelFonts"] == signature
     labels["road"]["font"] = "park"
-    preview_scene.prepare_source_signatures(style, options)
+    preview_scene.preview_source_signatures(style, options, prepare=True)
     assert options["sourceSignatures"]["labelFonts"] != signature
 
 
@@ -100,7 +100,7 @@ def test_draft_style_does_not_change_transit_defaults_or_share_inputs(server):
     draft["transports"]["width"] = 14
     expected = backend._preview_source_options(draft)
     prior = deepcopy(draft)
-    preview_scene.prepare_source_signatures(backend._preview_style(draft), expected)
+    preview_scene.preview_source_signatures(backend._preview_style(draft), expected, prepare=True)
     inputs = SimpleNamespace()
     inputs.style, inputs.options = preview_inputs.prepare(backend, draft)
     assert inputs.options == expected
@@ -154,3 +154,12 @@ def test_builtin_defaults_reuse_only_unmodified_theme(server, monkeypatch):
     raw["water"]["color"] = "#112233"
     backend.style_overrides[backend.theme_stem] = raw
     assert server.themes._defaults(backend.theme_stem, raw) == original
+
+
+def test_line_selection_does_not_rebuild_geometry_catalog(server, monkeypatch):
+    backend = server.backend
+    backend.document.transit_lines = [SimpleNamespace(id=12, kind="Bus")]
+    monkeypatch.setattr(backend, "transit_line_catalog", lambda: pytest.fail("geometry queried"))
+    assert server.dispatch("setTransitLines", {"lineIds": [12, 12]}) == {"lineIds": [12]}
+    with pytest.raises(ValueError, match="unknown transit line"):
+        server.dispatch("setTransitLines", {"lineIds": [99]})
