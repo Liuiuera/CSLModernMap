@@ -1,8 +1,7 @@
-import {legacyTiming, lineElapsedSeconds, waitSeconds} from './line-timing';
+import {lineElapsedSeconds, waitSeconds} from './line-timing';
 import type {Edge, NavigationPackage, Snap, RouteResult, TransitLeg, TransitPreference, TransitTimeModel} from './types';
 
 // AFObject/CSLModernMap d81a4eade3, time-planner.ts: walking, boarding and transfer estimates.
-export const WALK_SECONDS_PER_METER = legacyTiming.walkSecondsPerMeter;
 
 export function preferenceSeconds(route: RouteResult, preference: TransitPreference, model: TransitTimeModel): number {
   let cost = route.durationSeconds!;

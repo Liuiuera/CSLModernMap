@@ -336,7 +336,7 @@ def test_preview_built_area_geometry_and_paint_dependencies_are_separate() -> No
             != preview_source_signatures(complete_style(changed_shape).data, {})["builtArea"])
 
 
-def test_station_merge_options_only_invalidate_station_source() -> None:
+def test_station_merge_options_invalidate_stations_and_grouped_routes() -> None:
     style = complete_style({})
     base = preview_source_signatures(style, {})
     style.data["transports"]["station"].update(
@@ -351,8 +351,10 @@ def test_station_merge_options_only_invalidate_station_source() -> None:
         "station_merge_enabled": False, "station_merge_range": 80,
     })
 
+    # CS2 的线路分组和公交站台锚点都可能受并站影响。
     assert base["stations"] != changed["stations"]
-    assert base["transit"] == changed["transit"]
+    assert base["transit"] != changed["transit"]
+    assert base["roads"] == changed["roads"]
 
 
 def test_preview_bundle_uses_smoothed_built_area_geojson() -> None:

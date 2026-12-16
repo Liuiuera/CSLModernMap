@@ -6,6 +6,7 @@ import copy
 import json
 from html import escape
 import re
+import tempfile
 from pathlib import Path
 from typing import Any
 
@@ -62,10 +63,20 @@ def _embed_poi_atlas(bundle, manifest, embedded):
         embedded["poiAtlasIndex"]["poi-sprite.json"] = entries
 
 
+def _read_source(path):
+    data = json.loads(path.read_bytes())
+    if path.suffix == ".geojson":
+        # 离线地图不带生长回放；只去除本次导出副本的历史片段。
+        for feature in data.get("features", []):
+            feature.pop("growthStart", None)
+            feature.pop("growthParts", None)
+    return data
+
+
 def payload_from_preview_bundle(bundle, *, theme: dict[str, Any] | None = None,
                                 visibility: dict[str, bool] | None = None,
                                 region=None, rotation: Any = None, view: dict | None = None,
-                                navigation_enabled=True, html_quality="standard") -> dict:
+                                navigation_enabled=True, html_quality="standard", _defer=False) -> dict:
     """复用已发布的预览包，按范围裁剪导出副本并写入当前视图。"""
     from .output_profiles import validate_html_quality
 
@@ -76,6 +87,9 @@ def payload_from_preview_bundle(bundle, *, theme: dict[str, Any] | None = None,
     rasters: dict[str, Path] = {}
     fonts: dict[str, str] = {}
     source_files = {url.split("?")[0] for url in bundle.manifest.get("sources", {}).values()}
+    # 图集需要预先检查裁剪后可见的 POI。其他图层可延迟到写入时逐个载入。
+    atlas_files = {bundle.manifest.get("sources", {}).get(key, "").split("?")[0]
+                   for key in ("pois", "transitViewPois")}
     if "traffic" in bundle.manifest.get("sources", {}):
         bundle.traffic_path()
     for path in bundle.root.iterdir():
@@ -94,13 +108,8 @@ def payload_from_preview_bundle(bundle, *, theme: dict[str, Any] | None = None,
         elif name.endswith((".json", ".geojson")):
             if name.endswith(".geojson") and name not in source_files:
                 continue
-            data = json.loads(path.read_bytes())
-            if name.endswith(".geojson"):
-                # 历史分段可能跨出选区。只处理导出私有副本，桌面回放仍需原始数据。
-                for feature in data.get("features", []):
-                    feature.pop("growthStart", None)
-                    feature.pop("growthParts", None)
-            sources[name] = data
+            lazy = _defer and name.endswith(".geojson") and name not in atlas_files
+            sources[name] = path if lazy else _read_source(path)
 
     manifest = dict(bundle.manifest)
     manifest.pop("preview3d", None)
@@ -164,7 +173,48 @@ def viewer_assets(viewer_dist: Path) -> tuple[str, tuple[Path, Path, Path, Path]
 
 
 def render_export_html(payload: dict, viewer_dist: Path, city: str = "") -> str:
-    """把 payload 与 Viewer 组装成单文件 HTML（无 CSP meta）。"""
+    """内存和文件导出共同使用一个模板。"""
+    return "".join(_html_parts(payload, viewer_dist, city))
+
+
+def _json_parts(value, sources=None, geo=None):
+    """仅在完整的 JSON 项之间切分，保留字典顺序和数字精度。"""
+    if isinstance(value, list) and len(value) > 512:
+        yield "["
+        for start in range(0, len(value), 512):
+            if start:
+                yield ","
+            yield _json_text(value[start:start+512])[1:-1]
+        yield "]"
+    elif isinstance(value, dict) and (value is sources or (
+            len(value) <= 64 and all(isinstance(k, str) for k in value))):
+        yield "{"
+        for i, (key, item) in enumerate(value.items()):
+            if i:
+                yield ","
+            yield _json_text(key) + ":"
+            if value is sources:
+                yield from _source_parts(key, item, geo)
+            else:
+                yield from _json_parts(item, sources, geo)
+        yield "}"
+    else:
+        yield _json_text(value)
+
+
+def _source_parts(name, source, geo):
+    if isinstance(source, Path):
+        from .export_clip import clip_collection
+        source = _read_source(source)
+        if geo is not None:
+            clip_collection(source, geo)
+    if name == "traffic.geojson" and not isinstance(source, str):
+        # Viewer 仅在显示路况时解析这部分数据。
+        source = _json_text(source)
+    yield from _json_parts(source)
+
+
+def _html_parts(payload, viewer_dist, city):
     try:
         _, assets = viewer_assets(viewer_dist)
         js, css, worker, startup_errors = (p.read_text(encoding="utf-8") for p in assets)
@@ -172,12 +222,6 @@ def render_export_html(payload: dict, viewer_dist: Path, city: str = "") -> str:
         raise ViewerAssetsError(str(exc)) from exc
     title = i18n.tr('ui.web_export_v2.render_export_html.cee2179528', p0=city) if city else i18n.tr('ui.web_export_v2.render_export_html.0fe5c970b8')
     worker_json = _escape_script(json.dumps(worker, ensure_ascii=False))
-    # 离线资源必须保留，但隐藏路况无需常驻解析后的坐标数组。
-    sources = dict(payload["embedded"]["sources"])
-    if "traffic.geojson" in sources and not isinstance(sources["traffic.geojson"], str):
-        sources["traffic.geojson"] = _json_text(sources["traffic.geojson"])
-    embedded_payload = {**payload, "embedded": {**payload["embedded"], "sources": sources}}
-    payload_json = _escape_script(_json_text(embedded_payload))
     # 旧版预览器可能早于适配后的 Vellum 标注和此提示。
     notices = []
     for label, filename in (("Vellum", "VELLUM_LICENSE.txt"), ("i18next", "I18NEXT_LICENSE.txt"),
@@ -186,7 +230,7 @@ def render_export_html(payload: dict, viewer_dist: Path, city: str = "") -> str:
         notice = path.read_text(encoding="utf-8") if path.is_file() else ""
         notices.append(f"<!-- {label}\n{notice}\n-->")
     licenses = "\n".join(notices)
-    return f"""<!DOCTYPE html>
+    yield f"""<!DOCTYPE html>
 <html lang="{escape(i18n.LANG, quote=True)}">
 <head>
 {licenses}
@@ -203,7 +247,12 @@ def render_export_html(payload: dict, viewer_dist: Path, city: str = "") -> str:
 <div id="status" hidden></div>
 <script>{_escape_script(startup_errors)}</script>
 <script>window.__CSL_SCENE_WORKER_SRC__={worker_json};</script>
-<script>window.__CSL_SCENE__={payload_json};</script>
+<script>window.__CSL_SCENE__="""
+    manifest = payload["manifest"]
+    geo = manifest["world"]["geoBounds"] if "exportRegion" in manifest else None
+    for part in _json_parts(payload, payload["embedded"]["sources"], geo):
+        yield _escape_script(part)
+    yield f""";</script>
 <script type="module">{_escape_script(js)}</script>
 </body>
 </html>
@@ -218,10 +267,17 @@ def export_preview_bundle(bundle, city: str, out_path, *,
     """将当前中央预览保存为独立 HTML，不重新解析文档或编译场景。"""
     payload = payload_from_preview_bundle(
         bundle, theme=theme, visibility=visibility, region=region,
-        rotation=rotation, view=view, navigation_enabled=navigation_enabled, html_quality=html_quality)
+        rotation=rotation, view=view, navigation_enabled=navigation_enabled, html_quality=html_quality,
+        _defer=True)
     viewer_dist = resource_dir("viewer") / "dist"
-    html = render_export_html(payload, viewer_dist, city=city)
     out = Path(out_path)
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(html, encoding="utf-8")
+    stream = tempfile.NamedTemporaryFile("w", encoding="utf-8", dir=out.parent, delete=False)
+    temporary = Path(stream.name)
+    try:
+        with stream:
+            stream.writelines(_html_parts(payload, viewer_dist, city))
+        temporary.replace(out)
+    finally:
+        temporary.unlink(missing_ok=True)
     return str(out)

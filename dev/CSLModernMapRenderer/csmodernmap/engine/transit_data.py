@@ -1,7 +1,6 @@
 """线路目录及地图、交通和地铁视图的偏好。"""
 from collections import defaultdict
 import copy
-import math
 import time
 
 from ..i18n import tr
@@ -12,7 +11,6 @@ from ..view_settings import apply_view_options, default_view_settings, view_opti
 
 def build_line_catalog(session, progress=None, check_cancel=None, *, line_ids=None) -> list[dict]:
     """按完整线路几何计算长度，保留可取消的后台进度。"""
-    from ..services.transit.geometry import resolve_route_geometry
     from ..services.transit.native import line_stop_ids
     from ..transit import line_display_color
 
@@ -47,15 +45,7 @@ def build_line_catalog(session, progress=None, check_cancel=None, *, line_ids=No
         type_key = normalize_type(source_line.kind)
         if type_key not in TYPE_REGISTRY:
             continue
-        geometry = resolve_route_geometry(
-            mapdata, source_line, type_key, cache=geometry_cache)
-        parts = geometry.parts or (geometry.points,)
-        length_m = sum(
-            math.hypot(float(right.x) - float(left.x),
-                       float(right.z) - float(left.z))
-            for points in parts
-            for left, right in zip(points, points[1:])
-        )
+        geometry = session.route_geometry(source_line, geometry_cache)
         rgb = line_display_color(source_line)
         color = ("#%02X%02X%02X" % tuple(rgb)) if rgb else "#8A8F99"
         stop_ids = set(line_stop_ids(mapdata, source_line.id))
@@ -67,7 +57,7 @@ def build_line_catalog(session, progress=None, check_cancel=None, *, line_ids=No
                      or f"{type_key} {line_id}"),
             "color": color,
             "stops": len(stop_ids),
-            "length_m": float(length_m),
+            "length_m": float(geometry.length_m),
         })
     order = {key: index for index, key in enumerate(TYPE_REGISTRY)}
     result.sort(key=lambda item: (
@@ -175,8 +165,7 @@ def set_transit_type_enabled(backend, type_key, enabled):
         return False
     selected = set(backend.transit_types)
     (selected.add if enabled else selected.discard)(type_key)
-    backend.transit_types = [key for key in TYPE_REGISTRY if key in selected]
-    backend._schedule_settings_save()
+    update_map_transit_options(backend, {"types": [key for key in TYPE_REGISTRY if key in selected]})
     return True
 
 
@@ -217,11 +206,12 @@ def transit_options(backend, metro=False, *, theme=None, style=None):
     return options_for_view(section, metro=False, theme=theme, style=style, line_ids=backend._transit_line_ids)
 
 
-def update_transit_options(backend, metro, opts, *, theme=None):
+def update_transit_options(backend, metro, opts, *, theme=None, current=None):
     section = backend._view_section(metro)
     if not metro:
         theme = theme or backend.theme_stem
-        current = backend.transit_options(theme=theme)
+        if current is None:
+            current = backend.transit_options(theme=theme)
         sizes = {key: opts[key] for key in STYLE_FIELDS if key in opts and opts[key] != current[key]}
         if sizes:
             section.setdefault("themes", {}).setdefault(theme, {}).update(sizes)

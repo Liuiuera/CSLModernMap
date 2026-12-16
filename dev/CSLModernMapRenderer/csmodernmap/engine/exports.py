@@ -28,11 +28,14 @@ def source_warnings(document, include_read_info=True):
 
 def result_warnings(stats, road_order=None, bus_corridors=None):
     from ..schematic_water import water_warning
-    from ..preview_road_order import road_warning
     from ..carrier.bus_corridors import bus_warning
 
     water = water_warning(stats.get("transit_layout", {}).get("water", {}))
-    roads = road_warning(stats.get("road_order", {}) if road_order is None else road_order)
+    report = stats.get("road_order", {}) if road_order is None else road_order
+    roads = None
+    if report:
+        from ..preview_road_order import road_warning
+        roads = road_warning(report)
     bus = bus_warning(stats.get("bus_corridors", {}) if bus_corridors is None else bus_corridors)
     return [message for message in (water, roads, bus) if message]
 

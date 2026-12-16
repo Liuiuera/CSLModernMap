@@ -263,7 +263,7 @@ class Statistics:
 
         def calculate():
             try:
-                catalog = build_catalog(session.for_background_render(), check_cancel=check)
+                catalog = build_catalog(session, check_cancel=check)
                 check()
                 stats = map_statistics(session.document, info, catalog)
             except InterruptedError:

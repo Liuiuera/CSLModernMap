@@ -1553,6 +1553,13 @@ class ProceduralObject(_Serializable):
         )
 
 
+def _consume_records(rows):
+    """仅用于刚解码的私有 JSON 数组。逐个交出记录，避免保留整套原始几何。"""
+    for index, record in enumerate(rows):
+        rows[index] = None
+        yield record
+
+
 def _load_collections(owner, read_records):
     """每组记录只转换一次，文件恢复和直接构造共用同一组字段。"""
     recorder = current_recorder()
@@ -1974,7 +1981,7 @@ class MapDocument(_Serializable):
 
     @classmethod
     def from_dict(cls, value: Mapping[str, Any], *, read_records=None, recovery=None) -> "MapDocument":
-        if recovery is not None:
+        if recovery is not None and read_records is None:
             read_records = recovery.read
         with perf_span(None, "load.model.metadata"):
             metadata = Metadata.from_dict(value.get("metadata", {}))
@@ -2014,8 +2021,15 @@ class MapDocument(_Serializable):
             check_cmm(raw, recover_records=recover_records)
         from .read_recovery import ReadRecovery
         recovery = ReadRecovery() if recover_records else None
+
+        def read_owned(name, rows, model):
+            records = _consume_records(rows)
+            if recovery is not None:
+                return recovery.read(name, records, model)
+            return [model.from_dict(record) for record in records]
+
         with perf_span(None, "load.model"):
-            document = cls.from_dict(raw, recovery=recovery)
+            document = cls.from_dict(raw, recovery=recovery, read_records=read_owned)
             if recovery is not None:
                 recovery.finish(document)
             for warning in archive_warnings:

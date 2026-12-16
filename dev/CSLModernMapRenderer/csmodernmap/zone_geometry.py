@@ -4,8 +4,6 @@ from __future__ import annotations
 from collections import defaultdict
 from math import ceil
 
-from PySide6.QtCore import Qt
-from PySide6.QtGui import QPainterPath
 import contourpy
 import numpy as np
 from PIL import Image, ImageFilter
@@ -110,6 +108,10 @@ def functional_zone_geometries(zones):
             continue
         key = ("owner", zone.owner_building_id) if zone.owner_building_id else ("zone", zone.id)
         groups[key].append(zone)
+    if not groups:
+        return
+    from PySide6.QtCore import Qt
+    from PySide6.QtGui import QPainterPath
     for _key, members in sorted(groups.items()):
         members.sort(key=lambda item: int(item.id))
         path = QPainterPath()

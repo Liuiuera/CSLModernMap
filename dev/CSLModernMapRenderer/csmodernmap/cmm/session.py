@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import hashlib
 import json
-from dataclasses import asdict, dataclass, field
+from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, Callable
 from uuid import uuid4
 
@@ -31,8 +31,8 @@ def _fingerprint(params: dict[str, Any] | Any) -> str:
 
 
 def _road_order_params(accurate: bool):
-    from ..preview_road_order import VERSION
-    return {"version": VERSION, "accurate": accurate}
+    from ..road_geometry import ROAD_ORDER_VERSION
+    return {"version": ROAD_ORDER_VERSION, "accurate": accurate}
 
 
 class ServiceCache:
@@ -73,14 +73,21 @@ class ServiceCache:
         key = (service, _fingerprint(params))
         self._store[key] = value
 
+    def snapshot(self, services: set[str]) -> ServiceCache:
+        """仅复制已发布的只读结果。增删、统计和释放互不影响。"""
+        child = ServiceCache()
+        child._store = {key: value for key, value in self._store.copy().items()
+                        if key[0] in services}
+        return child
+
     def invalidate(self, service: str | None = None) -> None:
         """清除全部缓存项或指定服务的缓存项。"""
         if service is None:
             self._store.clear()
         else:
-            keys_to_remove = [k for k in self._store if k[0] == service]
-            for k in keys_to_remove:
-                del self._store[k]
+            for key in tuple(self._store):
+                if key[0] == service:
+                    self._store.pop(key, None)
 
     def invalidate_except(self, services: set[str]) -> None:
         """只保留明确不受本次变更影响的服务，未知依赖仍失效。"""
@@ -95,9 +102,9 @@ class ServiceCache:
         全网格数组；调用方可在写入新值前用它把该服务限制为 1 槽。
         """
         keep = (service, _fingerprint(params))
-        for key in [k for k in self._store
-                    if k[0] == service and k != keep]:
-            del self._store[key]
+        for key in tuple(self._store):
+            if key[0] == service and key != keep:
+                self._store.pop(key, None)
 
     @property
     def stats(self) -> dict[str, int]:
@@ -126,6 +133,7 @@ class DocumentSession:
     document: MapDocument
     service_cache: ServiceCache = field(default_factory=ServiceCache)
     preview_id: str = field(default_factory=lambda: uuid4().hex, init=False, repr=False, compare=False)
+    document_token: object = field(default_factory=object, init=False, repr=False, compare=False)
     _pending_road_geometry: Any = field(default=None, init=False, repr=False, compare=False)
     _surface_cache: Any = field(default=None, init=False, repr=False)
     _surface_fingerprint: str | None = field(default=None, init=False, repr=False)
@@ -137,19 +145,14 @@ class DocumentSession:
         from copy import copy
         document = copy(self.document)
         document.__dict__.pop("_session", None)
-        background = DocumentSession(document)
-        # 只读取已发布的文档级几何，像素变换、可见性和生长阶段由任务单独处理。
-        growth = self.service_cache.get("city_growth", {})
-        if growth is not None:
-            background.service_cache.put("city_growth", {}, growth)
-        scene = self.service_cache.get("road_scene", {})
-        if scene is not None:
-            background.service_cache.put("road_scene", {}, scene)
-            for accurate in (False, True):
-                params = _road_order_params(accurate)
-                order = self.service_cache.get("road_order", params)
-                if order is not None:
-                    background.service_cache.put("road_order", params, order)
+        # 路径、设施和世界坐标目录为只读结果。排除工作画布、临时文件和正在准备的道路。
+        cache = self.service_cache.snapshot({
+            "city_growth", "road_scene", "road_order", "road_anchors", "facility_catalog",
+            "facility_container_ids", "transit_model", "poi_catalog",
+            "transit_network", "route_geometry", "bus_corridors",
+        })
+        background = DocumentSession(document, cache)
+        background.document_token = self.document_token
         if self._surface_cache is not None:
             background._surface_cache = self._surface_cache.snapshot()
             background._surface_fingerprint = self._surface_fingerprint or self.preview_id
@@ -171,6 +174,7 @@ class DocumentSession:
         self._pending_road_geometry = None
         self.service_cache.invalidate("road_order")
         self.service_cache.invalidate("road_scene")
+        self.service_cache.invalidate("road_anchors")
 
     def road_order(self, *, accurate: bool = True) -> Any:
         """在预览和 PNG 之间共享特定模式的道路等级和边界。"""
@@ -242,23 +246,69 @@ class DocumentSession:
         return self.service_cache.get_or_compute(
             "station_name_index", {}, lambda: StationNameIndex(self.document))
 
-    def transit_model(self, params: JobParams | None = None) -> Any:
-        """返回缓存的交通渲染上下文。"""
-        params = params or JobParams()
+    def route_geometry(self, line, scratch):
+        """文档内一条原生线路对应一份几何。轨道图和搜索队列只在本批次保留。"""
+        from ..services.transit.geometry import resolve_route_geometry
         return self.service_cache.get_or_compute(
-            "transit_model", asdict(params),
-            lambda: self._build_transit_model(params))
+            "route_geometry", str(line.id),
+            lambda: resolve_route_geometry(self.document, line, cache=scratch))
 
-    def poi_catalog(self, params: POIJobParams | None = None, *, override_path: str | None = None) -> Any:
+    def bus_corridors(self, model):
+        """一代依赖公交线路集合，二代还使用合并后的站台位置。保留最近一份展示结果。"""
+        from ..carrier import build_bus_corridors
+        from .model import TransitKind
+        lines = [line.id for line in model.lines if line.kind is TransitKind.BUS]
+        if not lines:
+            return {}, {"missingJunctions": [], "originalLines": []}
+        stations = ()
+        if self.document.metadata.origin.game.casefold() == "cs2":
+            stations = [(station.id, station.member_stop_keys, station.position)
+                        for station in model.stations]
+        key = _fingerprint((lines, stations))
+
+        def compute():
+            layout = build_bus_corridors(self.document, model)
+            return layout.line_geometries(), layout.recovery_report()
+
+        self.service_cache.keep_only("bus_corridors", key)
+        return self.service_cache.get_or_compute("bus_corridors", key, compute)
+
+    def _station_fix(self):
+        from ..services.station import load_station_sidecar_if_present
+        return load_station_sidecar_if_present(self.document.metadata.source_path) or False
+
+    def transit_model(self, params: JobParams | None = None, *, station_fix=None) -> Any:
+        """按本次实际读取的站点修订隔离交通结果。False 明确关闭自动发现。"""
+        from ..services.transit import build_transit_model
+        params = params or JobParams()
+        if station_fix is None:
+            station_fix = self._station_fix()
+        key = params.fingerprint
+        if station_fix:
+            key += ":" + _fingerprint(station_fix.to_dict())
+        return self.service_cache.get_or_compute(
+            "transit_model", key,
+            lambda: build_transit_model(self.document, params, station_fix=station_fix,
+                                        session=self, facilities=False))
+
+    def poi_catalog(self, params: POIJobParams | None = None, *, override_path: str | None = None,
+                    mapping=None, station_fix=None) -> Any:
         """同一份映射即使冻结到不同的临时文件也共用目录。"""
         from ..services.poi.service import produce
         from ..services.poi.direct_mapping import load_mapping_snapshot
         from ..services.poi.model import POIJobParams
         params = params or POIJobParams()
-        mapping = load_mapping_snapshot(override_path)
+        if mapping is None:
+            mapping = load_mapping_snapshot(override_path)
+        if station_fix is None:
+            station_fix = self._station_fix() if self.document.stops else False
+        key = f"{params.fingerprint}:{mapping.fingerprint}"
+        if station_fix:
+            key += ":" + _fingerprint(station_fix.to_dict())
         return self.service_cache.get_or_compute(
-            "poi_catalog", f"{params.fingerprint}:{mapping.fingerprint}",
-            lambda: produce(self.document, params, direct=mapping.entries, session=self))
+            "poi_catalog", key,
+            lambda: produce(self.document, params, direct=mapping.entries, session=self,
+                            station_fix=station_fix))
 
     # 内部辅助入口。
 
@@ -273,11 +323,6 @@ class DocumentSession:
             k: v for k, v in params.items()
             if k in ("azimuth", "altitude", "exaggeration")
         })
-
-    def _build_transit_model(self, params: JobParams) -> Any:
-        from ..services.transit import build_transit_model
-        return build_transit_model(self.document, params,
-                                   name_index_factory=self.station_name_index, facilities=False)
 
     # 会话生命周期管理。
 

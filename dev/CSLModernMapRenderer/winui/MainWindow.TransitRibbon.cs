@@ -258,7 +258,7 @@ public sealed partial class MainWindow
         bool Current() => !_closing && generation == _documentGeneration && context == _context && CurrentDocumentAvailable;
         if (refresh) await RefreshSnapshotAsync();
         if (!Current()) return;
-        var schema = await _engine.RequestAsync("getTransitSchema", new { metro, map = context == "map" });
+        var schema = await _engine.RequestAsync("getTransitSchema", new { context });
         if (!Current()) return;
         ClearLayerPanel(SettingsPanel);
         _contextPanelToggles.Clear();

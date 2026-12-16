@@ -22,7 +22,7 @@ from .i18n import tr
 from .map_extent import layer_grid_bounds
 from .performance import perf_span, measured
 from .preview_geojson import (
-    METERS_PER_DEGREE, geo_bounds, world_to_geo, _feature,
+    METERS_PER_DEGREE, geo_bounds, world_to_geo, _feature, building_anchors, road_anchors,
     _json_bytes, _ordered_road_features, _polygon_geometry,
     _polygons, _preview_area_square_meters, _rail_features, _ring_geometries,
     _street_label_features, _write_geojson,
@@ -30,7 +30,7 @@ from .preview_geojson import (
     _road_chains as _road_chains, _road_surface_feature as _road_surface_feature,
     _traffic_collection as _traffic_collection, _traffic_features as _traffic_features,
 )
-from .preview_road_order import VERSION as ROAD_ORDER_VERSION
+from .road_geometry import ROAD_ORDER_VERSION
 from .preview_server import poi_atlas, PreviewSceneBundle, PreviewSceneServer as PreviewSceneServer
 from .preview_theme import (
     preview_theme, road_theme as road_theme, _preview_font_assets,
@@ -211,7 +211,8 @@ def preview_source_signatures(style, options, *, prepare=False):
     from .satellite_filter import image_key
     from .services.poi.direct_mapping import load_mapping_snapshot
     # 导出时用户映射可能冻结到临时目录。只让生效内容参与分源身份。
-    mapping = load_mapping_snapshot(data.get("_poi_mapping_override")).fingerprint
+    snapshot = load_mapping_snapshot(data.get("_poi_mapping_override"))
+    mapping = snapshot.fingerprint
     job = _preview_transit_params(style, options)
     built_cfg = data.get("built_area", {})
     surface = built_surface_options(built_cfg)
@@ -272,8 +273,9 @@ def preview_source_signatures(style, options, *, prepare=False):
         "transit": ["bus-corridors-v3", selection, options.get("transit_color_mode"),
                     (transport.get("transit_view") or {}).get("composite_corridors", True),
                     {key: cfg.get("color") for key, cfg in transport.get("types", {}).items()},
-                    transport.get("grouping", {})],
-        "stations": [selection, job.station_merge.__dict__],
+                    job.grouping.__dict__, job.station_merge.__dict__,
+                    job.auto_color, job.palette if job.auto_color else ()],
+        "stations": [selection, job.station_merge.__dict__, job.grouping.__dict__],
         "districts": [
             "navigation-anchor-v1",
             "district-palette-index-v1",
@@ -301,10 +303,17 @@ def preview_source_signatures(style, options, *, prepare=False):
     dependencies["labels"] = {"schema": "native-street-lines-v5-owned-names"}
     dependencies["labelFonts"] = _preview_font_inputs(data)
     dependencies["water"] = [water_geometry, options.get("bounds")]
+    from .services.station import load_station_sidecar_if_present
+    fix = load_station_sidecar_if_present(options.get("sourceMap")) or False
+    if fix:
+        correction = hashlib.sha256(_json_bytes(fix.to_dict())).hexdigest()
+        for key in ("stations", "transit", "pois", "transitViewPois"):
+            dependencies[key].append(correction)
     signatures = {key: hashlib.sha256(_json_bytes(value)).hexdigest() for key, value in dependencies.items()}
     if prepare:
         # 编译线程直接消费参与本次签名的参数，避免二次读取配置。
         options.update(sourceSignatures=signatures, fontInputs=dependencies["labelFonts"],
+                       mappingSnapshot=snapshot, stationFix=fix,
                        transitJob=job, poiJobs=(params, transit_params))
     return signatures
 
@@ -353,6 +362,7 @@ def _building_features(session, options, building_names, color_resolver):
             areaId=area_id, groupMemberCount=group_member_count,
             groupRootCount=group_root_count,
             geometryRole="building"))
+    building_anchors(buildings)
     index = GrowthIndex.for_session(session)
     if index.available:
         for feature in buildings:
@@ -436,10 +446,8 @@ def _water_features(document, raster_session):
 
 def _transit_features(session, model, options):
     from .services.transit.color import display_color, view_line_colors
-    from .services.transit.geometry import resolve_route_geometry
     from .transit import type_def
 
-    mapdata = session.document
     view_colors = view_line_colors(session.document.transit_lines, options.get("transit_color_mode", "game"))
     transit = []
     geometry_cache = {}
@@ -447,18 +455,14 @@ def _transit_features(session, model, options):
     bus_geometry = {}
     options["busCorridors"] = {}
     if (transport_cfg.get("transit_view") or {}).get("composite_corridors", True):
-        from .carrier import build_bus_corridors
-        layout = build_bus_corridors(session.document, model)
-        bus_geometry = layout.line_geometries()
-        options["busCorridors"] = layout.recovery_report()
+        bus_geometry, options["busCorridors"] = session.bus_corridors(model)
     stops_by_line = {}
     for route in model.routes:
         stops_by_line[route.line_id] = max(
             stops_by_line.get(route.line_id, 0), len(route.stop_ids))
     for line in model.lines:
         kind = line.kind
-        resolved = resolve_route_geometry(
-            mapdata, line, kind, cache=geometry_cache)
+        resolved = session.route_geometry(line, geometry_cache)
         parts = [part for part in resolved.parts or (resolved.points,) if len(part) >= 2]
         display_parts = bus_geometry[line.id].parts if line.id in bus_geometry else parts
         coordinates = [[world_to_geo(point.x, point.z) for point in part] for part in display_parts]
@@ -469,10 +473,6 @@ def _transit_features(session, model, options):
         type_cfg = transport_cfg.get("types", {}).get(td.key, {})
         color = display_color(line, model, type_cfg, td.style, view_colors)
         group = model.group_of.get(line_id)
-        route_length = sum(
-            ((float(a.x) - float(b.x)) ** 2
-             + (float(a.z) - float(b.z)) ** 2) ** .5
-            for part in parts for a, b in zip(part, part[1:]))
         transit.append(_feature(
             f"route:{line_id}",
             ({"type": "LineString", "coordinates": coordinates[0]} if len(coordinates) == 1
@@ -483,7 +483,7 @@ def _transit_features(session, model, options):
             kind=_enum_text(kind).lower(), pathKind=_enum_text(resolved.kind),
             color=color,
             stopCount=stops_by_line.get(line_id, 0),
-            lengthMeters=route_length,
+            lengthMeters=resolved.length_m,
             geometryRole="transit-line"))
     return transit
 
@@ -564,7 +564,6 @@ def _compile_pois(session, root, revision, sources, options, building_names, ico
     profile = cfg.get("active_profile", {})
     modern = isinstance(profile, dict) and bool(profile)
     params, transit_params = options["poiJobs"]
-    mapping = options["style"].get("_poi_mapping_override")
 
     @lru_cache(maxsize=None)
     def resolve(key):
@@ -577,7 +576,8 @@ def _compile_pois(session, root, revision, sources, options, building_names, ico
     def poi_features(key, policy):
         transit = key == "transitViewPois"
         prefix = "transit-view-poi" if transit else "poi"
-        catalog = session.poi_catalog(policy, override_path=mapping)
+        catalog = session.poi_catalog(policy, mapping=options["mappingSnapshot"],
+                                      station_fix=options["stationFix"])
         groups = {str(group.id): group for group in catalog.facility_groups}
         kinds = set(catalog.kinds)
         dependencies = icon_visibility_dependencies(catalog)
@@ -732,6 +732,13 @@ class PreviewSceneCompiler:
         check_cancel()
         _require_present_scene(options)
         document = session.document
+        if (previous and previous.navigation_session and
+                previous.navigation_session.document_token is not session.document_token):
+            previous = None
+        if "sourceMap" not in options:
+            options["sourceMap"] = document.metadata.source_path
+            if options["sourceMap"]:
+                options.pop("sourceSignatures", None)
         show_satellite = (visibility or {}).get("satellite", False)
         if show_satellite:
             from .satellite_image import ensure_satellite
@@ -782,11 +789,14 @@ class PreviewSceneCompiler:
                     index = GrowthIndex.for_session(session)
                     line_features, road_order = _ordered_road_features(
                         scene, session.road_order(accurate=accurate),
+                        anchors=session.service_cache.get_or_compute(
+                            "road_anchors", {}, lambda: road_anchors(scene)),
                         footprint_factors=pixel_sizes.footprint_factors(options['style']['roads']),
                         growth=index if index.available else None)
                 check_cancel()
                 options["roadOrder"] = road_order
                 _write_geojson(root, "roads", line_features, revision, sources)
+                del line_features
             report(26, tr("gui.progress.scene.layers"))
             with perf_span(performance, "preview.sources.domains"), ExitStack() as domain_scope:
                 terrain_corners = cls._compile_domain_sources(
@@ -886,6 +896,7 @@ class PreviewSceneCompiler:
             _, atlas = poi_atlas(cfg.get("appearance", "light"))
             resolver = POIColorResolver(
                 {**cfg, "_poi_mapping_override": style.get("_poi_mapping_override")},
+                mapping=options["mappingSnapshot"].entries,
                 colors={key: tuple(entry["color"]) for key, entry in atlas.items()})
         model = None
         report = options.get("progress", lambda _pct, _message: None)
@@ -948,7 +959,7 @@ class PreviewSceneCompiler:
             if key in changed:
                 start(key)
                 if model is None:
-                    model = session.transit_model(options["transitJob"])
+                    model = session.transit_model(options["transitJob"], station_fix=options["stationFix"])
                 write(key, _transit_features(session, model, options) if key == "transit" else _station_features(model))
         if "traffic" in changed:
             sources["traffic"] = f"traffic.geojson?revision={revision}"

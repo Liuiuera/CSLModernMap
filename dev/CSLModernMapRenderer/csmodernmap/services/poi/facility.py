@@ -52,6 +52,11 @@ class FacilityGroupCatalog:
         return {str(item.id): item for item in self.groups}
 
     @cached_property
+    def composites(self) -> dict[int, FacilityGroup]:
+        return {member: group for member, key in self.building_to_group.items()
+                if (group := self.by_id[key]).semantic_level is SemanticLevel.COMPOSITE_BUILDING}
+
+    @cached_property
     def _zone_lookup(self):
         return _ZoneLookup(self.zone_boundaries, self.zone_cells, self.zone_cell_sizes)
 

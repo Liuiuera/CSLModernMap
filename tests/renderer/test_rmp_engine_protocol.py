@@ -215,7 +215,7 @@ def test_rmp_session_skips_paint_geometry(monkeypatch):
 
     document = load_document(Path(__file__).parent / "fixtures/basan_rings.mmap")
     session = DocumentSession(document)
-    monkeypatch.setattr("csmodernmap.transit_context.resolve_route_geometry", unexpected)
+    monkeypatch.setattr("csmodernmap.transit_context.build_transit_context", unexpected)
     result = generate_rmp(document, {"types": ["Metro"], "facilities_enabled": False},
                           session=session)
     assert result["stations"] and result["lines"]

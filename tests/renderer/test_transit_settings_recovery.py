@@ -103,3 +103,54 @@ def test_legacy_transit_type_commands_share_modern_selection(tmp_path):
     finally:
         backend.close()
         engine._preview_files.cleanup()
+
+
+@pytest.mark.parametrize("context", ["map", "transit", "metro"])
+def test_single_transit_commands_share_context_with_batch(tmp_path, context):
+    from unittest.mock import patch
+    backend = _guir_backend(tmp_path)
+    engine = EngineServer(io.StringIO(), io.StringIO(), backend)
+    try:
+        legacy = {"map": context == "map", "metro": context == "metro"}
+        current = {"context": context}
+        for name in ("getTransitSchema", "getTransitLines"):
+            assert engine.dispatch(name, current) == engine.dispatch(name, legacy)
+        toggle = "facilities_enabled" if context == "metro" else "stations"
+        before = engine.transit._read(context)
+        value = not before[toggle]
+        result = engine.dispatch("setTransitOption", {**current, "key": toggle, "value": value})
+        assert result["options"][toggle] == value
+        with patch.object(backend, "transit_options", wraps=backend.transit_options) as read:
+            engine.dispatch("setTransitSettings", {**current, "documentEpoch": engine._document_epoch,
+                            "edits": [{"key": toggle, "value": before[toggle]}]})
+            if context == "transit":
+                # 一次取出原始选项，回复快照再读一次。
+                assert read.call_count == 3  # transit + snapshot (transit, metro)
+        assert engine.transit._read(context)[toggle] == before[toggle]
+        assert engine.dispatch("setTransitLines", {**current, "lineIds": None}) == {"lineIds": None}
+        turn_off = {"key": "Metro", "enabled": False}
+        assert engine.dispatch("setTransitType", {**current, **turn_off}) == engine.dispatch(
+            "setTransitType", {**legacy, "context": context == "transit", **turn_off})
+        with pytest.raises(ValueError, match="context"):
+            engine.dispatch("setTransitOption", {**current, "context": "metro", "draft": True,
+                                                 "key": toggle, "value": value})
+    finally:
+        backend.close()
+        engine._preview_files.cleanup()
+
+
+def test_context_draft_keeps_edits_separate_from_saved_view(tmp_path):
+    backend = _guir_backend(tmp_path)
+    engine = EngineServer(io.StringIO(), io.StringIO(), backend)
+    options = backend.transit_options()
+    engine._city_draft = {"job": {"kind": "transit", "opts": options.copy()}, "params": {}}
+    try:
+        request = {"context": "transit", "draft": True, "key": "stations", "value": not options["stations"]}
+        engine.dispatch("setTransitOption", request)
+        assert engine.transit.draft_options()["stations"] == request["value"]
+        assert backend.transit_options()["stations"] == options["stations"]
+        assert engine._city_draft["params"]["transitChanges"] == {"stations": request["value"]}
+    finally:
+        engine._city_draft = None
+        backend.close()
+        engine._preview_files.cleanup()

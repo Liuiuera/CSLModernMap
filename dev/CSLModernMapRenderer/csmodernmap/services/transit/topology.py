@@ -1,6 +1,7 @@
 """从导出的有向轨道 Path 推导物理站链。"""
 from __future__ import annotations
 
+from collections import defaultdict
 from dataclasses import dataclass, replace
 import math
 
@@ -64,8 +65,8 @@ def physical_legs(mapdata, transport, station_of, stops, cache):
                  or has_stop_line_closure(mapdata, nodes, transport.kind))):
         pairs.append((nodes[-1], nodes[0]))
     key_of = {stop.key.node_id: stop.stop_key for stop in stops
-              if transport.id in stop.serving_line_ids and stop.stop_key in station_of}
-    members = ([(stop.stop_key, stop.position) for stop in stops if stop.stop_key in key_of.values()]
+              if stop.stop_key in station_of}
+    members = ([(stop.stop_key, stop.position) for stop in stops if stop.stop_key in station_of]
                if cs2 else
                [(key, mapdata.node(node).pos) for node, key in key_of.items() if mapdata.node(node) is not None])
     native = []
@@ -133,7 +134,7 @@ def physical_legs(mapdata, transport, station_of, stops, cache):
 def _sequence(mapdata, legs, transport, station_of, stops):
     if legs:
         return [station for leg in legs for station in leg.stations]
-    keys = {stop.key.node_id: stop.stop_key for stop in stops if transport.id in stop.serving_line_ids}
+    keys = {stop.key.node_id: stop.stop_key for stop in stops}
     return [station_of[keys[i]] for i in line_stop_ids(mapdata, transport.id) if i in keys]
 
 
@@ -219,27 +220,30 @@ def _platform_pairs(mapdata, transport, legs, sequence, stations, params, stops=
     return tuple(tuple(sorted((*by_id[a].member_stop_keys, *by_id[b].member_stop_keys))) for a, b in pairs)
 
 
-def build_physical_topologies(mapdata, source_lines, stops, stations, group_of, params):
+def build_physical_topologies(mapdata, source_lines, stops, stations, group_of, params, cache):
     native = mapdata.metadata.origin.game.casefold() == "cs2"
     lines = sorted(((line.id, line) for line in source_lines), key=lambda pair: pair[0])
-    cache = {}
+    by_line = defaultdict(list)
+    for stop in stops:
+        for line_id in stop.serving_line_ids:
+            by_line[line_id].append(stop)
     station_of = {key: station.id for station in stations for key in station.member_stop_keys}
     legs_by_line, issues, merges = {}, [], []
     for ident, transport in lines:
-        legs, leg_issues = physical_legs(mapdata, transport, station_of, stops, cache)
+        legs, leg_issues = physical_legs(mapdata, transport, station_of, by_line[ident], cache)
         legs_by_line[ident] = legs
         issues.extend(leg_issues)
-        sequence = _sequence(mapdata, legs, transport, station_of, stops)
+        sequence = _sequence(mapdata, legs, transport, station_of, by_line[ident])
         # 多路线没有单一车辆轨迹，不把相邻路线接起来推测站台配对。
         if not native or len({leg.route_id for leg in legs}) <= 1:
-            merges.extend(_platform_pairs(mapdata, transport, legs, sequence, stations, params, stops))
+            merges.extend(_platform_pairs(mapdata, transport, legs, sequence, stations, params, by_line[ident]))
     if merges:
         effective = replace(params, forced_merges=tuple(dict.fromkeys((*params.forced_merges, *merges))))
         stations = group_stations(stops, group_of, effective)
         station_of = {key: station.id for station in stations for key in station.member_stop_keys}
         for ident, transport in lines:
-            legs_by_line[ident], _ = physical_legs(mapdata, transport, station_of, stops, cache)
-    topologies = {ident: normalize_station_sequence(_sequence(mapdata, legs_by_line[ident], transport, station_of, stops),
+            legs_by_line[ident], _ = physical_legs(mapdata, transport, station_of, by_line[ident], cache)
+    topologies = {ident: normalize_station_sequence(_sequence(mapdata, legs_by_line[ident], transport, station_of, by_line[ident]),
                      **({"connections": [(a, b) for leg in legs_by_line[ident]
                                           for a, b in zip(leg.stations, leg.stations[1:])]} if native else {}))
                   for ident, transport in lines}

@@ -144,6 +144,7 @@ def test_merge_settings_invalidate_station_source_and_persist(engine, tmp_path):
         signatures.append(preview_source_signatures(style, backend._preview_source_options()))
     for before, after in zip(signatures, signatures[1:]):
         assert before["stations"] != after["stations"]
+        assert before["transit"] != after["transit"]
         assert before["roads"] == after["roads"]
 
     reloaded = GuirBackend(backend.scheduler, settings_dir=tmp_path)

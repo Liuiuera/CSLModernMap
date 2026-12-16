@@ -28,6 +28,7 @@ from .road_hierarchy import (
 
 GRID_SIZE = 32.0
 HEIGHT_EPSILON = 1.5
+ROAD_ORDER_VERSION = 7
 _EPS = 1e-7
 
 

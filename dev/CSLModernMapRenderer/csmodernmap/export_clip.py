@@ -10,6 +10,8 @@ from urllib.parse import urlsplit
 
 import numpy as np
 from PIL import Image
+from pathlib import Path
+from shapely.ops import unary_union
 from shapely import make_valid
 from shapely.geometry import box, mapping, shape
 
@@ -57,42 +59,56 @@ def clip_scene_payload(payload, bounds):
     return clip_export_payload(result, bounds, images, _decode_uri)
 
 
+def clip_collection(source, geo):
+    """就地裁剪独占的 GeoJSON；点在矩形上的包含关系不需要构造 GEOS 对象。"""
+    if source.get("type") != "FeatureCollection":
+        return
+    (x0, y0), (x1, y1) = geo
+    clip = box(x0, y0, x1, y1)
+    kept = []
+    for feature in source.get("features", []):
+        if not feature.get("geometry"):
+            continue
+        raw = feature["geometry"]
+        if raw["type"] == "Point" and len(raw["coordinates"]) == 2:
+            x, y = raw["coordinates"]
+            if x0 <= x <= x1 and y0 <= y <= y1:
+                feature["geometry"] = {"type": "Point", "coordinates": (float(x), float(y))}
+                feature.pop("bbox", None)
+                kept.append(feature)
+            continue
+        geometry = shape(raw)
+        if not geometry.is_valid:
+            geometry = make_valid(geometry)
+        clipped = geometry.intersection(clip)
+        if clipped.is_empty:
+            continue
+        # 切线接触不构成线或多边形的可见部分。
+        family = feature["geometry"]["type"]
+        if "Polygon" in family:
+            parts = [g for g in getattr(clipped, "geoms", [clipped]) if g.geom_type in {"Polygon", "MultiPolygon"}]
+        elif "LineString" in family:
+            parts = [g for g in getattr(clipped, "geoms", [clipped]) if g.geom_type in {"LineString", "MultiLineString"}]
+        else:
+            parts = [clipped]
+        if not parts:
+            continue
+        feature["geometry"] = mapping(unary_union(parts))
+        feature.pop("bbox", None)
+        kept.append(feature)
+    source["features"] = kept
+    source.pop("bbox", None)
+
+
 def clip_export_payload(result, bounds, originals, image_source):
     """就地裁剪导出独占的要素与描述符。共享的导航图只读，裁剪后替换。"""
     manifest = result["manifest"]
     x0, z0, x1, z1 = normalize_bounds(bounds, manifest.get("world", {}).get("bounds"))
     region = [x0, z0, x1, z1]
     geo = geo_bounds(region)
-    clip = box(geo[0][0], geo[0][1], geo[1][0], geo[1][1])
     for source in result["embedded"]["sources"].values():
-        if source.get("type") != "FeatureCollection":
-            continue
-        kept = []
-        for feature in source.get("features", []):
-            if not feature.get("geometry"):
-                continue
-            geometry = shape(feature["geometry"])
-            if not geometry.is_valid:
-                geometry = make_valid(geometry)
-            clipped = geometry.intersection(clip)
-            if clipped.is_empty:
-                continue
-            # 切线接触不构成线或多边形的可见部分。
-            family = feature["geometry"]["type"]
-            if "Polygon" in family:
-                parts = [g for g in getattr(clipped, "geoms", [clipped]) if g.geom_type in {"Polygon", "MultiPolygon"}]
-            elif "LineString" in family:
-                parts = [g for g in getattr(clipped, "geoms", [clipped]) if g.geom_type in {"LineString", "MultiLineString"}]
-            else:
-                parts = [clipped]
-            if not parts:
-                continue
-            from shapely.ops import unary_union
-            feature["geometry"] = mapping(unary_union(parts))
-            feature.pop("bbox", None)
-            kept.append(feature)
-        source["features"] = kept
-        source.pop("bbox", None)
+        if not isinstance(source, Path):  # 延迟读取的文件在写入 HTML 时按同一选区裁剪。
+            clip_collection(source, geo)
 
     images = result["embedded"]["images"]
     fields = manifest.get("surfaceFields", {})

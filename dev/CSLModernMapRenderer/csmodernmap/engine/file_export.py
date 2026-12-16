@@ -73,10 +73,9 @@ def _web_scene(backend, request):
     options = backend._preview_source_options(data, transit_options=frozen["view"]["options"], bounds=bounds)
     symbols = frozen["view"]["mode"] == "map" if backend.split_map_symbols else None
     theme = backend._preview_theme(style, options, symbols)
-    compile_full = bundle is None or bundle.manifest.get("completion") == "base"
-    if not compile_full:
-        preview_source_signatures(style, options, prepare=True)
-        compile_full = bundle.manifest["sourceSignatures"] != options["sourceSignatures"]
+    preview_source_signatures(style, options, prepare=True)
+    compile_full = (bundle is None or bundle.manifest.get("completion") == "base"
+                    or bundle.manifest["sourceSignatures"] != options["sourceSignatures"])
     return {
         "bundle": bundle, "revision": bundle.revision if bundle is not None else backend._preview_revision,
         "style": style, "options": options, "theme": theme, "region": bounds,

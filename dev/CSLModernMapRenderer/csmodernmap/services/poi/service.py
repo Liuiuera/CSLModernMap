@@ -157,14 +157,14 @@ def _make_poi(
     )
 
 
-def _transport_stops(mapdata: Any, params: POIJobParams, *, session=None) -> tuple[Any, ...]:
+def _transport_stops(mapdata: Any, params: POIJobParams, *, session=None, station_fix=None) -> tuple[Any, ...]:
     """按线路筛选，保留同一节点上不同站台的实体 ID 和用户名称。"""
     if not mapdata.stops:
         return ()
     transit_params = TransitJobParams(view_all=True, enabled_types=params.transit_types,
                                       enabled_line_ids=params.transit_line_ids)
-    model = (session.transit_model(transit_params) if session is not None
-             else build_transit_model(mapdata, transit_params, facilities=False))
+    model = (session.transit_model(transit_params, station_fix=station_fix) if session is not None
+             else build_transit_model(mapdata, transit_params, station_fix=station_fix, facilities=False))
     stops = model.stops
     if abs(params.station_name_distance_m - 90.0) > 1e-9:
         stops = resolve_stop_names(
@@ -262,10 +262,10 @@ def _collect_buildings(mapdata, zones, game, params, facility_catalog) -> list[P
 
 
 def _collect_stops(
-    mapdata: Any, params: POIJobParams, *, session=None,
+    mapdata: Any, params: POIJobParams, *, session=None, station_fix=None,
 ) -> list[POI]:
     by_source: dict[tuple[int, int | None, str], list[POI]] = {}
-    for stop in _transport_stops(mapdata, params, session=session):
+    for stop in _transport_stops(mapdata, params, session=session, station_fix=station_fix):
         stop_id = _source_id(stop)
         node_id = stop.network_node_id
         kind = _kind_value(stop.kind)
@@ -445,7 +445,7 @@ def _collect_custom(
 
 
 def _collect_lights(
-    mapdata: Any, params: POIJobParams, *, session=None,
+    mapdata: Any, params: POIJobParams, *, session=None, station_fix=None,
 ) -> list[POI]:
     """从共享世界坐标目录推导有效交通灯 POI。"""
     if params.scope == "transit":
@@ -543,7 +543,7 @@ def produce(
     style: Mapping[str, Any] | None = None,
     override_path: str | None = None,
     direct: dict | None = None,
-    session=None,
+    session=None, station_fix=None,
 ) -> PoiCatalog:
     """生成 POI 目录，不修改源 MapDocument 或其实体。"""
     if job_params is None:
@@ -569,7 +569,7 @@ def produce(
         parks = _collect_parks(mapdata, zones, game, params, facility_catalog)
         facility_parents = _collect_facility_parents(mapdata, zones, game, params, facility_catalog)
     stops = _annotate_stop_groups(
-        _collect_stops(mapdata, params, session=session),
+        _collect_stops(mapdata, params, session=session, station_fix=station_fix),
         facility_catalog, params)
     lights = _collect_lights(mapdata, params, session=session)
     highway_gates = _collect_highway_gates(mapdata, params)

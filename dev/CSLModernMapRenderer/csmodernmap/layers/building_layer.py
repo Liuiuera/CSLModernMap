@@ -24,7 +24,6 @@ from ..building_categories import building_categories, category_palette
 from ..poi_color import (
     get_poi_color_resolver, mix_white, poi_tint_mix_white,
 )
-from ..cmm import SemanticLevel
 
 # 渲染类别 → YAML 颜色 key（对应 bright.cmvstyle 的 Building 色板）
 CATEGORIES = [
@@ -82,11 +81,7 @@ class BuildingLayer(Layer):
         if session._prepare_detail_policy.building_min_area is not None:
             self._container_ids = session.facility_container_ids()
             # 全城目录已处理父子链、断链和环。瓦片仅截取当前可见的结构成员。
-            catalog = session.facility_catalog()
-            self._composites = {
-                member: group for member, key in catalog.building_to_group.items()
-                if (group := catalog.by_id[key]).semantic_level is SemanticLevel.COMPOSITE_BUILDING
-            }
+            self._composites = session.facility_catalog().composites
 
     def render(self, ctx: RenderContext, document) -> None:
         """按样式和 POI 语义绘制建筑占地。"""

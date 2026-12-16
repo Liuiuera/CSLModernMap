@@ -12,12 +12,11 @@ from math import hypot, floor
 from PySide6.QtCore import QPointF, Qt
 from PySide6.QtGui import QPainterPath, QPainterPathStroker
 
-from .road_geometry import (HEIGHT_EPSILON, clip_polyline_span, _point_at_distance,
+from .road_geometry import (ROAD_ORDER_VERSION as VERSION, HEIGHT_EPSILON, clip_polyline_span, _point_at_distance,
                             scale_footprint_width,
                             build_junction_mesh, junction_primary)
 from .road_hierarchy import RoadLevel, road_level_rank
 
-VERSION = 7
 _EPS = 1e-6
 
 
@@ -644,6 +643,23 @@ def prepare_road_geometry(scene):
     return RoadGeometry(scene, paths, height_ranges, incidence, masks, seams)
 
 
+def _overlap_candidates(paths):
+    """仅枚举矩形真正相交的路面对。保留源顺序，避免反向裁剪改变顶点顺序。"""
+    import shapely as sh
+    if len(paths) < 2:
+        return
+    ids = list(paths)
+    bounds = [path.boundingRect() for path in paths.values()]
+    rectangles = sh.box(*zip(*(box.getCoords() for box in bounds)))
+    tree = sh.STRtree(rectangles)
+    for start in range(0, len(ids), 512):
+        left, right = tree.query(rectangles[start:start + 512])
+        for i, j in zip(left.tolist(), right.tolist()):
+            i += start
+            if i < j and bounds[i].intersects(bounds[j]):
+                yield ids[i], ids[j]
+
+
 def build_road_order(scene, *, accurate=True, geometry=None):
     """返回完全覆盖的片段及局部绘制顺序；无法消除的循环仅在强连通组内取消分层。"""
     roads = scene.roads_by_id
@@ -653,44 +669,30 @@ def build_road_order(scene, *, accurate=True, geometry=None):
     if geometry is None:
         geometry = prepare_road_geometry(scene)
     paths, paint_masks = geometry.paths, geometry.paint_masks
-    grid = defaultdict(list)
-    overlap_samples = 0
+    overlap_samples = candidate_pairs = 0
     projection_indexes = {}
-    seen = set()
     with perf_span(None, "roads.order.overlaps"):
         if accurate and scene.height_reliable:
-            for road_id, path in paths.items():
-                bbox = path.boundingRect()
-                for gx in range(floor(bbox.left()/256), floor(bbox.right()/256)+1):
-                    for gz in range(floor(bbox.top()/256), floor(bbox.bottom()/256)+1):
-                        grid[gx, gz].append(road_id)
-            for bucket in grid.values():
-                for i, aid in enumerate(bucket):
-                    for bid in bucket[i+1:]:
-                        pair = min(aid, bid), max(aid, bid)
-                        if pair in seen:
+            for aid, bid in _overlap_candidates(paths):
+                candidate_pairs += 1
+                a, b = roads[aid], roads[bid]
+                low_a, high_a = geometry.height_ranges[aid]
+                low_b, high_b = geometry.height_ranges[bid]
+                if max(high_a, high_b)-min(low_a, low_b) < HEIGHT_EPSILON-1e-9:
+                    continue
+                overlap = paths[aid].intersected(paths[bid])
+                for ring in _rings(overlap):
+                    # 顶点加内部边采样能发现宽重叠区域中的高度反转，而不只看中心。
+                    samples = list(ring[:-1])
+                    samples += [((p[0]+q[0])*.5, (p[1]+q[1])*.5)
+                                for p, q in zip(ring, ring[1:])]
+                    for x, z in samples:
+                        ay, ad = _projection(a, x, z, projection_indexes)
+                        by, bd = _projection(b, x, z, projection_indexes)
+                        if abs(ay-by) <= HEIGHT_EPSILON:
                             continue
-                        seen.add(pair)
-                        a, b = roads[aid], roads[bid]
-                        if not paths[aid].boundingRect().intersects(paths[bid].boundingRect()):
-                            continue
-                        low_a, high_a = geometry.height_ranges[aid]
-                        low_b, high_b = geometry.height_ranges[bid]
-                        if max(high_a, high_b)-min(low_a, low_b) < HEIGHT_EPSILON-1e-9:
-                            continue
-                        overlap = paths[aid].intersected(paths[bid])
-                        for ring in _rings(overlap):
-                            # 顶点加内部边采样能发现宽重叠区域中的高度反转，而不只看中心。
-                            samples = list(ring[:-1])
-                            samples += [((p[0]+q[0])*.5, (p[1]+q[1])*.5)
-                                        for p, q in zip(ring, ring[1:])]
-                            for x, z in samples:
-                                ay, ad = _projection(a, x, z, projection_indexes)
-                                by, bd = _projection(b, x, z, projection_indexes)
-                                if abs(ay-by) <= HEIGHT_EPSILON:
-                                    continue
-                                events.append((aid, ad, bid, bd) if ay < by else (bid, bd, aid, ad))
-                                overlap_samples += 1
+                        events.append((aid, ad, bid, bd) if ay < by else (bid, bd, aid, ad))
+                        overlap_samples += 1
     with perf_span(None, "roads.order.rank_constraints"):
         # 事件位置只为去重而量化，不参与高度排序。
         events = sorted(set((a, round(ad, 5), b, round(bd, 5)) for a, ad, b, bd in events))
@@ -801,8 +803,7 @@ def build_road_order(scene, *, accurate=True, geometry=None):
                        for group, pieces in sorted(flat_groups.items())],
     }
     if (recorder := current_recorder()) is not None:
-        recorder.set_counter("roads.order.grid_candidate_pairs", sum(len(v)*(len(v)-1)//2 for v in grid.values()))
-        recorder.set_counter("roads.order.unique_pairs", len(seen))
+        recorder.set_counter("roads.order.bbox_pairs", candidate_pairs)
         for key, value in result.diagnostics.items():
             if isinstance(value, (int, float)):
                 recorder.set_counter(f"roads.order.{key}", value)
