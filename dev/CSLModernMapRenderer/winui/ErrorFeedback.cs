@@ -36,7 +36,7 @@ internal static class ErrorFeedback
         copy.Click += (_, _) => copy.Content = UiLanguage.Text(Copy(error) ? "Failure_Copied" : "Failure_CopyFailed");
         if (retry is not null)
         {
-            var button = new Button { Content = UiLanguage.Text("Preview_Retry.Content") };
+            var button = new Button { Content = UiLanguage.Text("Preview_Retry/Content") };
             button.Click += async (_, _) =>
             {
                 button.IsEnabled = false;

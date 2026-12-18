@@ -5,7 +5,7 @@ import time
 
 from ..i18n import tr
 from ..ribbon_schema import FIELDS
-from ..transit import TYPE_REGISTRY, normalize_type, type_def
+from ..transit import TYPE_REGISTRY, normalize_type, resolve_enabled, type_def
 from ..transit_ui_schema import STYLE_FIELDS
 from ..view_settings import apply_view_options, default_view_settings, view_options
 
@@ -190,6 +190,8 @@ def update_map_transit_options(backend, changes):
 
 def options_for_view(section, *, metro, theme=None, style=None, line_ids=None):
     options = view_options(section, metro)
+    # 旧版选择器曾单列 Blimp，导出器将飞艇线路归入 Airplane。
+    options["types"] = resolve_enabled([kind for kind in options["types"] if isinstance(kind, str)])
     if not metro:
         if line_ids is not None:
             options["line_ids"] = list(line_ids)

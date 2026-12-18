@@ -246,7 +246,6 @@ def test_native_cs1_archive_cross_language(fixture_var, archive_version, gzip_ve
 def test_full_preview_satellite_is_independent_and_disabled_by_default(tmp_path, modern_style):
     from csmodernmap.cmm import DocumentSession
     from csmodernmap.preview_scene import PreviewSceneCompiler
-    from style_fixtures import pixel_style
     from csmodernmap.layers.water_layer import WaterLayer
     doc = load_document(package(tmp_path/'city.cmm', members()))
     # This fixture has no vector water; imagery no longer overrides terrain implicitly.
@@ -266,7 +265,6 @@ def test_full_preview_satellite_is_independent_and_disabled_by_default(tmp_path,
 def test_satellite_scene_incremental_and_html_omission(tmp_path, modern_style):
     from csmodernmap.cmm import DocumentSession
     from csmodernmap.preview_scene import PreviewSceneCompiler
-    from style_fixtures import pixel_style
     from csmodernmap.web_export_v2 import payload_from_preview_bundle
     doc = load_document(package(tmp_path/'city.cmm', members()))
     session = DocumentSession(doc)
@@ -373,11 +371,11 @@ def test_invalid_layered_archive(tmp_path, case):
 
 def test_png_renderer_satellite_corners_and_rotation(tmp_path):
     from csmodernmap.renderer import Renderer
-    from style_fixtures import pixel_style
+    from csmodernmap.style import Style
     from csmodernmap.layers.satellite_layer import SatelliteLayer
     doc = load_document(package(tmp_path/'city.cmm', members()))
     for angle in (0, 90, 180, 270):
-        renderer = Renderer(pixel_style({}), width=64, height=64, rotation=angle)
+        renderer = Renderer(Style({}), width=64, height=64, rotation=angle)
         renderer.add_layer(SatelliteLayer())
         image = renderer.render(doc, region=(0,0,4,4))
         assert image.size == (64,64)

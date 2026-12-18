@@ -8,6 +8,7 @@ ROOT = Path(__file__).resolve().parents[2]
 
 def main() -> int:
     files = sorted(ROOT.glob("*.md")) + sorted((ROOT / "docs").rglob("*.md"))
+    files += [ROOT / "tools/dualbay/README.md", *sorted((ROOT / "tests").glob("*/README.md"))]
     errors = []
     for source in files:
         text = re.sub(r"```.*?```", "", source.read_text(encoding="utf-8"), flags=re.S)

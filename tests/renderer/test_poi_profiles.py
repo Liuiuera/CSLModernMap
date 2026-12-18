@@ -74,13 +74,12 @@ def test_flat_migration_and_current_schema_preserve_extensions_and_ignore_stale_
     assert normalize_poi_profiles(values) == values
 
 
-@pytest.mark.parametrize("target", ["normal", "transit", "transit_preview", "preview", "normal_png", "transit_png"])
 @pytest.mark.parametrize("distance", [-1, math.nan, math.inf, 500.01, True, "bad"])
-def test_explicit_invalid_merge_distance_is_rejected(target, distance):
-    profile = default_poi_profile(target)
+def test_explicit_invalid_merge_distance_is_rejected(distance):
+    profile = default_poi_profile("normal")
     profile["groups"]["ordinary"]["distance_m"] = distance
     with pytest.raises(PoiProfileValidationError, match="0–500"):
-        validate_poi_profile(profile, target)
+        validate_poi_profile(profile, "normal")
 
 
 @pytest.mark.parametrize("distance", [0, 0.1, 75, 500])

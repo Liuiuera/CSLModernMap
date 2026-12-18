@@ -186,10 +186,14 @@ def test_editor_library_matches_standalone_pngs(poi, appearance):
 def test_builtin_classifier_and_session_poi_defaults():
     from csmodernmap.services.poi.classifier import classify_building_poi
     from csmodernmap.services.poi import POIJobParams
-    from test_surface_model import _document
 
     assert classify_building_poi('HealthCare Facility', '', '')[1] == 'hospital'
-    session = DocumentSession(_document())
+    doc = MapDocument.from_dict({
+        'metadata': {'origin': {'game': 'cs1'}},
+        'buildings': [{'id': 1, 'name': 'House', 'display_name': {'text': 'House', 'source': 'custom'},
+                       'position': [0, 0, 0], 'footprint': {'points': [[0, 0], [10, 0], [10, 10], [0, 10]]}}],
+    })
+    session = DocumentSession(doc)
     path = str(bundled_path())
     house, = session.poi_catalog(override_path=path).pois
     assert (house.kind, house.priority, house.min_zoom) == ('other', 50, 0.0)
