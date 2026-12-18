@@ -67,6 +67,38 @@ export function bridgeSections(bridge: Bridge, ground: (x: number, z: number) =>
   });
 }
 
+// 按中心线里程同时约束两侧路缘，保留接地端的第一段坡面。
+export function simplifyBridgeSections(sections: Section[], bridge: Bridge): Section[] {
+  if (sections.length <= 2) return sections;
+  const distance = [0];
+  for (let i = 1; i < sections.length; i++) {
+    const [a,b] = sections[i-1], [c,d] = sections[i];
+    const dx = c[0]-a[0]+d[0]-b[0], dz = c[2]-a[2]+d[2]-b[2];
+    distance.push(distance[i-1] + Math.hypot(dx,dz)/2);
+  }
+  const first = bridge.groundStart ? 1 : 0;
+  const last = sections.length - (bridge.groundEnd ? 2 : 1);
+  const result = sections.slice(0, first);
+  function simplify(start: number, end: number) {
+    if (start >= end) return;
+    let maxErrorSq = .1 ** 2, split = -1;
+    for (let i = start+1; i < end; i++) {
+      const t = (distance[i]-distance[start])/(distance[end]-distance[start]);
+      for (let side = 0; side < 2; side++) {
+        const a = sections[start][side], b = sections[end][side], p = sections[i][side];
+        let errorSq = 0;
+        for (let j = 0; j < 3; j++) errorSq += (p[j]-a[j]-(b[j]-a[j])*t)**2;
+        if (errorSq > maxErrorSq) { maxErrorSq = errorSq; split = i; }
+      }
+    }
+    if (split < 0) { result.push(sections[start]); return; }
+    simplify(start, split);
+    simplify(split, end);
+  }
+  simplify(first, last);
+  return result.concat(sections.slice(last));
+}
+
 /** 普通二度节点两侧共用一套墩距，避免短段连续的高架缺墩或接头处出现双墩。 */
 export function pierDistances(bridges: Bridge[]): Map<Bridge, number[]> {
   const nodes = new Map<number, Bridge[]>(), pending = new Set(bridges);

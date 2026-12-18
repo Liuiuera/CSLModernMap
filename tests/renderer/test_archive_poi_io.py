@@ -116,6 +116,34 @@ def test_ticket_cannot_overwrite_external_change_even_if_timestamp_preserved(poi
     assert path.read_bytes() == replacement
 
 
+def test_editor_saves_only_overrides_and_drops_reset_entries(poi):
+    path = poi.backend.poi_mapping_override
+    defaults = load_mapping(defaults=True)
+    key = 'cs1::stop:metro'
+    other = 'cs1::stop:bus'
+
+    def edit(key, **changes):
+        model = poi.open_editor({})
+        fields = {**model['entries'][key]['default'], **changes}
+        assert poi.save({'token': model['token'], 'changes': {key: fields}}) == {'saved': 1}
+        return json.loads(path.read_bytes())['entries']
+
+    changed = {**defaults[key], 'display': False}
+    assert edit(key, display=False) == [changed]
+    # Older versions saved the entire table, including unchanged rows.
+    legacy = {**defaults, key: changed}
+    path.write_text(json.dumps({'schema_version': 3, 'entries': list(legacy.values())}), encoding='utf-8')
+    custom = {**defaults[other], 'icons': {'cn_icons': ''}}
+    assert edit(other, icons=custom['icons']) == [changed, custom]
+    assert edit(key) == [custom]
+    assert edit(other) == []
+    assert load_mapping(path) == defaults
+    local, = edit('cs1::local-test', display=False)
+    assert local['id'] == 'local-test'
+    assert edit(key, display=False) == [changed, local]
+    assert edit('cs1::local-test') == [changed]
+
+
 def test_new_ticket_rejects_old_edits_and_preserves_overrides(poi):
     path = poi.backend.poi_mapping_override
     key = next(iter(load_mapping(defaults=True)))

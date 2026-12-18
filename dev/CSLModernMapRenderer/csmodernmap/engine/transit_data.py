@@ -5,6 +5,7 @@ import math
 import time
 
 from ..i18n import tr
+from ..ribbon_schema import FIELDS
 from ..transit import TYPE_REGISTRY, normalize_type, type_def
 from ..transit_ui_schema import STYLE_FIELDS
 from ..view_settings import apply_view_options, default_view_settings, view_options
@@ -135,7 +136,8 @@ def map_options(style, saved, types, line_ids, names, icons, symbols, poi_names=
     placement = "station" if station.get("names", {}).get("enabled") else "icon" if names else "hidden"
     options.update(transport_sizes(style, city=True))
     options.update(line_label_enabled=transport.get("label", {}).get("enabled", True),
-                   stations=station.get("enabled", False), station_name_placement=placement,
+                   stations=station.get("enabled", FIELDS["transport.stations"].default),
+                   station_name_placement=placement,
                    facilities_enabled=icons)
     options.update(copy.deepcopy(saved))
     options.update(types=list(types), line_ids=copy.deepcopy(line_ids))

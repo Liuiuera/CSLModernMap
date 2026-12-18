@@ -10,6 +10,7 @@ from csmodernmap.gui_render_worker import _build_normal_renderer, _build_transit
 from csmodernmap.guir_backend import GuirBackend
 from csmodernmap.preview_scene import _preview_transit_model, preview_source_signatures
 from csmodernmap.transit_context import build_transit_context
+from csmodernmap.ui_contracts import ContextMode
 from csmodernmap.winui_engine import EngineServer
 
 
@@ -71,6 +72,31 @@ def test_settings_reach_preview_and_png_station_groups(engine, kind, enabled, di
     assert backend.current_style_data() == theme
     assert backend.transit_options(True) == old_metro
     assert _poi_profiles(backend) == profiles
+
+
+def test_map_station_toggle_matches_preview_and_export(engine):
+    server, backend = engine
+    backend.document = MapDocument.from_dict({})
+    backend.set_layer_visibility("metro", True)
+
+    def check(expected):
+        model = server.dispatch("getTextIconSettings", {"target": "normal"})
+        assert model["fields"]["transport.stations"] is expected
+        state = server.snapshot()
+        assert state["fields"]["transport.stations"] is state["mapTransitOptions"]["stations"] is expected
+        html, _, _ = server._capture_output_snapshot(ContextMode.NORMAL, "HTML", {})
+        assert html["view"]["options"]["stations"] is expected
+        renderer = _build_normal_renderer(backend._capture_ui_state(), backend.theme_stem, ["metro"], 512, "normal")
+        assert renderer.style.get("transports.station.enabled") is expected
+
+    check(True)
+    server.dispatch("setField", {"key": "transport.stations", "value": False})
+    check(False)
+    server.dispatch("setTransitOption", {"map": True, "key": "stations", "value": True})
+    check(True)
+    server.dispatch("setTextIconSettings", {"target": "normal", "theme": backend.theme_stem,
+        "documentEpoch": 0, "fields": {"transport.stations": False}, "visibility": backend.poi_visibility_snapshot()})
+    check(False)
 
 
 def test_map_station_fields_use_views_and_preserve_poi_settings(engine, tmp_path):

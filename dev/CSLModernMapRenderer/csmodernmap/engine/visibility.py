@@ -45,6 +45,15 @@ _CHILDREN = {
 _SYMBOL_CHANNELS = {"poi_text": "names", "poi": "icons"}
 
 
+def _editor_visibility(target, values, current):
+    # 公交图只编辑设施和普通地点。重置和保存旧草稿时都保留普通地图专属开关。
+    if target == "transit":
+        for channel, groups in current.items():
+            for group in ("transit", "area"):
+                values[channel][group] = groups[group]
+    return values
+
+
 def map_symbol_visibility(backend):
     saved = backend._setting("map_symbol_visibility", {}) if backend.split_map_symbols else {}
     if not isinstance(saved, dict):
@@ -318,13 +327,14 @@ class Visibility:
         defaults = backend.theme_reset_defaults()
         style = backend.current_style_data()
         picker = FontPicker()
+        visibility = backend.poi_visibility_snapshot()
         model = {
             "theme": backend.theme_stem,
             "fields": picker.fields({k: backend.field_value(k, FIELDS[k].default, style_data=style) for k in fields}),
             "defaults": picker.fields({k: backend.theme_default_field_value(k, FIELDS[k].default, style_data=defaults)
                                        for k in fields}),
-            "visibility": backend.poi_visibility_snapshot(),
-            "visibilityDefaults": default_poi_visibility(),
+            "visibility": visibility,
+            "visibilityDefaults": _editor_visibility(target, default_poi_visibility(), visibility),
         }
         if backend.split_map_symbols:
             profile = policy_target("preview", target)
@@ -393,7 +403,7 @@ class Visibility:
                 backend.apply_view_field(key, value)
         if "profile" in params:
             backend.set_poi_profile(profile, checked_profile)
-        backend.commit_poi_visibility(visibility)
+        backend.commit_poi_visibility(_editor_visibility(target, visibility, backend.poi_visibility_snapshot()))
         if "enabled" in params:
             backend.set_layer_visibility("label", params["enabled"])
         if symbols:
