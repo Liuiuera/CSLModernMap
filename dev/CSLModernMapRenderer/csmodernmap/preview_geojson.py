@@ -475,11 +475,17 @@ def _ring_geometries(rings):
     from .built_area import _poly_area, _point_in_poly
     rings = sorted((np.asarray(r) for r in rings if len(r) >= 3),
                    key=_poly_area, reverse=True)
+    # 先排除空间上不可能包含探测点的环，仍按面积从小到大找最近的父环。
+    boxes = [(r[:, 0].min(), r[:, 0].max(), r[:, 1].min(), r[:, 1].max()) for r in rings]
     depths, regions = [], {}
     for i, ring in enumerate(rings):
         x, z = ring[0]
-        parent = next((j for j in range(i-1, -1, -1)
-                       if _point_in_poly(x, z, rings[j])), -1)
+        parent = -1
+        for j in range(i-1, -1, -1):
+            left, right, top, bottom = boxes[j]
+            if left <= x <= right and top <= z <= bottom and _point_in_poly(x, z, rings[j]):
+                parent = j
+                break
         depth = depths[parent] + 1 if parent >= 0 else 0
         depths.append(depth)
         if depth % 2 == 0:

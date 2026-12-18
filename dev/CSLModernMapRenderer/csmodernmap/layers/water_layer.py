@@ -189,20 +189,48 @@ def _extract_filled_contours(up):
         WATER_THRESHOLD, 1e9)
 
 
+def _shoreline_grid(water, upscale):
+    """Interpolate only mixed blocks. Keep one continuous grid for contourpy."""
+    height, width = water.shape
+    if upscale == 1:
+        return np.asarray(water, dtype=np.float64)
+    image = Image.fromarray(water)
+    # Power-of-two scales keep Pillow's sample centres identical after cropping.
+    if upscale not in (2, 4) or image.mode != "F" or max(height, width) < 128:
+        return np.asarray(image.resize((width*upscale, height*upscale), Image.BILINEAR),
+                          dtype=np.float64)
+
+    result = np.zeros((height*upscale, width*upscale), dtype=np.float64)
+    block = 64
+    for y in range(0, height, block):
+        end_y = min(y+block, height)
+        for x in range(0, width, block):
+            end_x = min(x+block, width)
+            # One input sample on each side covers the bilinear kernel and both
+            # endpoints of every output edge that could cross the water level.
+            left, top = max(0, x-1), max(0, y-1)
+            right, bottom = min(width, end_x+1), min(height, end_y+1)
+            source = water[top:bottom, left:right]
+            peak = float(source.max())
+            if peak < WATER_THRESHOLD - 1e-6:
+                continue
+            dest = result[y*upscale:end_y*upscale, x*upscale:end_x*upscale]
+            if peak < 1e9-128 and float(source.min()) > WATER_THRESHOLD + 1e-6:
+                dest.fill(1.)
+                continue
+            local = image.crop((left, top, right, bottom))
+            scaled = local.resize((local.width*upscale, local.height*upscale), Image.BILINEAR)
+            dx, dy = (x-left)*upscale, (y-top)*upscale
+            dest[:] = np.asarray(scaled)[dy:dy+dest.shape[0], dx:dx+dest.shape[1]]
+    return result
+
+
 def build_water_geometry(water, terrain, *, upscale, min_area):
     """提取水域轮廓几何。``terrain`` 为 CMM ``Terrain``（origin/cell）。"""
     gh, gw = water.shape
     if gh < 2 or gw < 2:
         return None
-    if upscale == 1:
-        up = np.asarray(water, dtype=np.float64)
-    else:
-        up = np.asarray(
-            Image.fromarray(water).resize(
-                (gw * upscale, gh * upscale), Image.BILINEAR
-            ),
-            dtype=np.float64,
-        )
+    up = _shoreline_grid(water, upscale)
     lines, offsets = _extract_filled_contours(up)
     del up
     polys = []
