@@ -1258,6 +1258,9 @@ function bridgeAt(point: {x: number; y: number}) {
     && item.rank === (feature.properties.rank ?? 0));
   if (layer) return {...feature, source: 'roads', layer: {id: layer.id}};
 }
+function featureById(features: GeoJSON.Feature[] | undefined, id: string) {
+  return features?.find(feature => String(feature.properties?.featureId ?? feature.id) === id);
+}
 function navigationPlaceAt(point: {x: number; y: number}): Endpoint['place'] {
   const layers = ['pois', 'transit-pois', 'tv-poi', 'stations', 'tv-station', 'tv-station-interchange', ROUTE_STOP_LAYER,
     BUILDINGS_3D, 'buildings', 'poi-area', ...roadLayers.map(layer => layer.id)];
@@ -1277,7 +1280,10 @@ function navigationPlaceAt(point: {x: number; y: number}): Endpoint['place'] {
     const road = bridgeAt(point) ?? features.find(f => f.properties?.roadId != null);
     if (!road) return undefined;
     const roadIds = featureIds(road.properties.roadIds);
-    return {name: String(road.properties.name || ''), geometry: road.geometry,
+    // Navigation keeps the full fragment even when the endpoint's tile leaves the viewport.
+    const id = road.properties.growthId ?? road.properties.featureId ?? road.id;
+    const fragment = featureById(sourceData.roads.features, String(id));
+    return {name: String(road.properties.name || ''), geometry: (fragment ?? road).geometry,
       target: roadIds.length ? {roadIds} : {roadId: String(road.properties.roadId)}};
   }
   const building = sourceData.buildings?.features?.find((f: any) =>
@@ -1363,9 +1369,9 @@ function restoreInspectorSelection(selection: any): void {
   const candidates = sourceKey ? (sourceData[sourceKey]?.features ?? []) : [];
   const identityKey = ['roadId', 'buildingId', 'poiId', 'stationId', 'lineId', 'areaId']
     .find(key => selection.properties?.[key] != null);
-  const feature = identityKey
-    ? candidates.find((f: any) => String(f.properties?.[identityKey]) === String(selection.properties[identityKey]))
-    : candidates.find((f: any) => String(f.properties?.featureId ?? f.id) === String(selection.featureId));
+  const exact = sourceKey === 'roads' || !identityKey ? featureById(candidates, String(selection.featureId)) : undefined;
+  const feature = exact ?? (identityKey && candidates.find((f: any) =>
+    String(f.properties?.[identityKey]) === String(selection.properties[identityKey])));
   if (!feature) { setInspectorHighlight(null); inspectorSelectedFeature = null; return; }
   inspectorSelectionId = String(feature.properties?.featureId ?? feature.id);
   inspectorSelectedFeature = feature;
@@ -1407,8 +1413,9 @@ function inspectFeature(feature: any, point: {x: number; y: number}, artwork?: A
   inspectorSelectionId = featureId;
   const originalSource = feature.source === 'map-pois-displaced' ? sourceData.pois
     : feature.source === 'transit-view-pois-displaced' ? sourceData.transitViewPois
+    : feature.source === 'buildings' ? sourceData.buildings
     : descriptor.objectType === 'water' ? sourceData.water : undefined;
-  const original = originalSource?.features.find((item: any) => String(item.properties?.featureId ?? item.id) === featureId) ?? feature;
+  const original = featureById(originalSource?.features, featureId) ?? feature;
   inspectorSelectedFeature = original;
   setInspectorHighlight(original);
   postEvent('objectSelected', {
@@ -1958,7 +1965,8 @@ function applySceneSource(manifest: SceneManifest, key: string, data: any): void
   const source = map.getSource(id) as maplibregl.GeoJSONSource | undefined;
   if (source) source.setData(data);
   else map.addSource(id, {type: 'geojson', data, maxzoom: key === 'labels' ? 14 : 18,
-    buffer: 256, tolerance: previewTolerance(key, previewQuality), promoteId: 'featureId'});
+    buffer: key === 'buildings' || key === 'roads' ? 128 : 256,
+    tolerance: previewTolerance(key, previewQuality), promoteId: 'featureId'});
 }
 
 async function applySceneIcons(provider: ResourceProvider, manifest: SceneManifest, current: () => boolean, signal: AbortSignal): Promise<void> {
