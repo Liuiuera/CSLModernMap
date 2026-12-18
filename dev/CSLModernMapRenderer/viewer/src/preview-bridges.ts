@@ -1,5 +1,5 @@
 import {MercatorCoordinate, type CustomLayerInterface, type CustomRenderMethodInput, type Map as MapLibreMap} from 'maplibre-gl';
-import {bridgePiers, bridgeSections, bridgeShadowSection, pierDistances} from './bridge-geometry';
+import {bridgePiers, bridgeSections, bridgeShadowSection, pierDistances, simplifyBridgeSections} from './bridge-geometry';
 import {BridgeShadowLayer} from './bridge-shadow';
 import type {Preview3DData} from './preview-terrain';
 import {LOCAL_METERS_PER_DEGREE, type RoadTheme} from './road-paint';
@@ -24,7 +24,8 @@ function mesh(bridges: Bridges, ground: (x: number, z: number) => number, height
     const offset = shadows.length/4;
     for (const bridge of group) {
       const start = indices.length, begin = vertices.length;
-      const sections = bridgeSections(bridge, ground, heightScale);
+      const dense = bridgeSections(bridge, ground, heightScale);
+      const sections = simplifyBridgeSections(dense, bridge);
       for (const [index,section] of sections.entries()) {
         const k = vertices.length/4;
         const shadow = bridgeShadowSection(section, ground);
@@ -59,7 +60,8 @@ function mesh(bridges: Bridges, ground: (x: number, z: number) => number, height
         // 和桥面同批绘制，在拾取范围之外追加墩身。
         const distances = stations.get(bridge);
         if (!distances) continue;
-        const piers = bridgePiers(sections, bridge.width, distances, ground);
+        // 简化后的直段可能跨过多个墩位，布墩仍用原始断面。
+        const piers = bridgePiers(dense, bridge.width, distances, ground);
         for (const [i,[x,y,z]] of piers.entries()) {
           const p = MercatorCoordinate.fromLngLat([-z/LOCAL_METERS_PER_DEGREE, x/LOCAL_METERS_PER_DEGREE], y);
           const k = vertices.length/4;
@@ -143,7 +145,11 @@ export class BridgeLayer implements CustomLayerInterface {
 
   constructor(bridges: Bridges, ground: (x: number, z: number) => number, heightScale: number) {
     this.data = mesh(bridges, ground, heightScale);
-    this.screen = new Float32Array(this.data.vertices.length);
+    let longest = 0;
+    for (const batch of this.data.batches) {
+      for (const span of batch.spans) longest = Math.max(longest, span.limit-span.begin);
+    }
+    this.screen = new Float32Array(longest);
   }
 
   updatePaint(theme: RoadTheme | undefined, opacity: number) {
@@ -218,15 +224,15 @@ export class BridgeLayer implements CustomLayerInterface {
       for (const span of spans) {
         if (!hitX(span) || !hitY(span)) continue;
         for (let i = span.begin; i < span.limit; i += 4) {
-          const a = vertices[i], b = vertices[i+1], c = vertices[i+2];
+          const k = i-span.begin, a = vertices[i], b = vertices[i+1], c = vertices[i+2];
           const w = m[3]*a + m[7]*b + m[11]*c + m[15];
-          if (w <= 0) { screen[i] = NaN; continue; }
-          screen[i] = (m[0]*a + m[4]*b + m[8]*c + m[12])/w - px;
-          screen[i+1] = (m[1]*a + m[5]*b + m[9]*c + m[13])/w - py;
-          screen[i+2] = (m[2]*a + m[6]*b + m[10]*c + m[14])/w;
+          if (w <= 0) { screen[k] = NaN; continue; }
+          screen[k] = (m[0]*a + m[4]*b + m[8]*c + m[12])/w - px;
+          screen[k+1] = (m[1]*a + m[5]*b + m[9]*c + m[13])/w - py;
+          screen[k+2] = (m[2]*a + m[6]*b + m[10]*c + m[14])/w;
         }
         for (let j = span.first; j < span.end; j += 3) {
-          const a = indices[j]*4, b = indices[j+1]*4, c = indices[j+2]*4;
+          const a = indices[j]*4-span.begin, b = indices[j+1]*4-span.begin, c = indices[j+2]*4-span.begin;
           const u = screen[b]*screen[c+1] - screen[c]*screen[b+1];
           const v = screen[c]*screen[a+1] - screen[a]*screen[c+1];
           const w = screen[a]*screen[b+1] - screen[b]*screen[a+1];
