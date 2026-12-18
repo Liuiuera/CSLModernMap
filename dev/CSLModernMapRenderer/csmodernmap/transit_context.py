@@ -1,7 +1,7 @@
 """普通交通绘制与示意工程共用的交通模型输入。"""
 from .cmm import GroupingParams, JobParams, StationMergeParams
-from .cmm import MapDocument
-from .services.transit import build_transit_model, resolve_route_geometry
+from .cmm import DocumentSession, MapDocument
+from .services.transit import build_transit_model
 from .services.transit.color import hex_palette
 from .view_settings import station_merge_options
 
@@ -41,17 +41,18 @@ def build_transit_view(mapdata: MapDocument, cfg: dict, enabled: list, *, facili
     with_facilities = facilities and facility_cfg.get("enabled", True)
     if session is not None and station_fix is None and not with_facilities:
         return session.transit_model(params)
-    return build_transit_model(mapdata, params, station_fix=station_fix,
+    return build_transit_model(mapdata, params, station_fix=station_fix, session=session,
                                facilities=with_facilities, facility_options=facility_cfg)
 
 
 def build_transit_context(mapdata: MapDocument, cfg: dict, enabled: list, *, facilities=False, session=None):
     """绘制端才需要逐线解析世界坐标几何。"""
+    if session is None:
+        session = DocumentSession(mapdata)
     model = build_transit_view(mapdata, cfg, enabled, facilities=facilities, session=session)
     geometry_cache = {}
     geometries = {
-        line.id: resolve_route_geometry(
-            mapdata, line, cache=geometry_cache)
+        line.id: session.route_geometry(line, geometry_cache)
         for line in model.lines
     }
     return model, geometries

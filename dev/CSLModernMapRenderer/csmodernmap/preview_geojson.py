@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+from itertools import chain
 from math import hypot, isfinite
 from pathlib import Path
 from typing import Any
@@ -11,7 +12,6 @@ import numpy as np
 from .city_growth import GrowthIndex
 from .cmm.model import NetworkKind
 from .performance import perf_span, measured, current_recorder
-from .preview_road_order import flat_piece_key, display_road_regions
 from .road_hierarchy import ROAD_LEVEL_RANK, RoadLevel
 from .traffic import DIRECTION_BACKWARD, DIRECTION_FORWARD
 
@@ -46,8 +46,45 @@ def _json_bytes(value: Any) -> bytes:
     ).encode("utf-8")
 
 
+def _coordinates(paths):
+    offsets = np.empty(len(paths) + 1, dtype=np.int64)
+    offsets[0] = 0
+    np.cumsum([len(path) for path in paths], out=offsets[1:])
+    return np.asarray(list(chain.from_iterable(paths)), dtype=np.float64), offsets
+
+
+@measured("preview.building_anchors")
+def building_anchors(features):
+    """建筑为单环；多环区域仍按完整的孔洞关系选择面内点。"""
+    import shapely as sh
+    for start in range(0, len(features), 4096):
+        batch = features[start:start + 4096]
+        coords, ends = _coordinates([item["geometry"]["coordinates"][0] for item in batch])
+        polygons = sh.from_ragged_array(sh.GeometryType.POLYGON, coords, (ends, np.arange(len(ends))))
+        points = sh.get_coordinates(sh.point_on_surface(polygons))
+        for feature, point in zip(batch, points.tolist(), strict=True):
+            feature["properties"]["navigationAnchor"] = point
+
+
+@measured("preview.road_anchors")
+def road_anchors(scene):
+    """有路面的道路使用完整中心线中点，绘制切片和精度均不影响它。"""
+    import shapely as sh
+    roads = [road for road in scene.roads if road.footprint and len(road.footprint.points) >= 3]
+    result = {}
+    for start in range(0, len(roads), 1024):
+        batch = roads[start:start + 1024]
+        paths = [[(p.x, p.z) for p in road.points] for road in batch]
+        coords, ends = _coordinates(paths)
+        lines = sh.from_ragged_array(sh.GeometryType.LINESTRING, coords, (ends,))
+        points = sh.get_coordinates(sh.line_interpolate_point(lines, .5, normalized=True))
+        for road, (x, z) in zip(batch, points.tolist(), strict=True):
+            result[road.id] = world_to_geo(x, z)
+    return result
+
+
 def _feature(feature_id: str, geometry: dict, **properties: Any) -> dict:
-    if properties.get("geometryRole") in ("building", "area"):
+    if properties.get("geometryRole") == "area":
         from shapely.geometry import shape
         anchor = shape(geometry).representative_point()
         properties["navigationAnchor"] = [anchor.x, anchor.y]
@@ -304,7 +341,10 @@ def _road_navigation_anchor(points):
 
 
 @measured("preview.roads.order_features")
-def _ordered_road_features(scene, order, *, footprint_factors, growth=None):
+def _ordered_road_features(scene, order, *, footprint_factors, growth=None, anchors=None):
+    from .preview_road_order import flat_piece_key, display_road_regions
+    if anchors is None:
+        anchors = road_anchors(scene)
     display = display_road_regions(scene, order, footprint_factors)
     flat_pieces = sorted((piece for pieces in order.pieces.values() for piece in pieces
                           if piece.flat_group is not None), key=flat_piece_key)
@@ -315,7 +355,7 @@ def _ordered_road_features(scene, order, *, footprint_factors, growth=None):
         pieces = order.pieces[road.id]
         surface = (road.footprint is not None
                    and len(road.footprint.points) >= 3)
-        navigation_anchor = _road_navigation_anchor(road.points) if surface else None
+        navigation_anchor = anchors.get(road.id)
         if not surface and len(pieces) == 1 and pieces[0].flat_group is None:
             fallback_by_rank.setdefault(pieces[0].rank, []).append(road)
             continue
@@ -458,16 +498,24 @@ def _preview_area_square_meters(geometry):
     return round(area * METERS_PER_DEGREE ** 2)
 
 
-@measured("preview.pois.atlas")
+@measured("preview.geojson")
 def _write_geojson(root: Path, name: str, features: list[dict],
                    revision: int, sources: dict) -> None:
     filename = f"{name}.geojson"
     recorder = current_recorder()
-    with perf_span(recorder, f"preview.serialize.{name}"):
-        payload = _json_bytes({"type": "FeatureCollection", "features": features})
-    with perf_span(recorder, f"preview.write.{name}"):
-        (root / filename).write_bytes(payload)
+    # 场景目录在整包完成后才发布。只为一批要素保留 JSON 字符串和 UTF-8 副本。
+    with (root / filename).open("wb") as stream:
+        stream.write(b'{"type":"FeatureCollection","features":[')
+        for start in range(0, len(features), 1024):
+            with perf_span(recorder, f"preview.serialize.{name}"):
+                batch = _json_bytes(features[start:start + 1024])
+            with perf_span(recorder, f"preview.write.{name}"):
+                if start:
+                    stream.write(b",")
+                stream.write(memoryview(batch)[1:-1])
+        stream.write(b"]}")
+        size = stream.tell()
     if recorder is not None:
         recorder.set_counter(f"source.{name}.features", len(features))
-        recorder.set_counter(f"source.{name}.bytes", len(payload))
+        recorder.set_counter(f"source.{name}.bytes", size)
     sources[name] = f"{filename}?revision={revision}"

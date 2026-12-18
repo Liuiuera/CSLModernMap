@@ -228,3 +228,34 @@ def test_crossing_search_keeps_only_constraints_outside_diagnostics(height, expe
         full = scene_from_lines(roads)
         assert len(full.crossings) == 1
     assert build_road_order(scene).diagnostics == build_road_order(full).diagnostics
+
+
+def test_overlap_candidates_agree_with_qt_across_batch_boundary():
+    from itertools import combinations
+    from csmodernmap.preview_road_order import _overlap_candidates
+    paths = {}
+    for i in range(521):
+        x = (i - 255) * 2
+        paths[1000-i] = _path([(x, 0), (x+4, 0), (x+4, 2), (x, 2)])
+    paths[2] = _path([(-1111, 1), (1111, 1), (1111, 3), (-1111, 3)])
+    paths[1] = _path([])
+    bounds = {key: path.boundingRect() for key, path in paths.items()}
+    expected = {(a, b) for a, b in combinations(paths, 2) if bounds[a].intersects(bounds[b])}
+    got = list(_overlap_candidates(paths))
+    assert len(got) == len(expected)
+    assert set(got) == expected
+
+
+def test_batched_navigation_anchors_match_original_geos_coordinates():
+    from shapely.geometry import shape
+    from csmodernmap.preview_geojson import building_anchors, road_anchors, _road_navigation_anchor
+
+    scene = scene_from_lines([[(-80, 0, 0), (-1, 0, 2), (110, 0, -3)], [(0, 10, -80), (0, 10, 80)]])
+    assert road_anchors(scene) == {r.id: _road_navigation_anchor(r.points) for r in scene.roads}
+    rings = [[(0, 0), (9, 0), (9, 1), (1, 1), (1, 8), (0, 8), (0, 0)],
+             [(0, 0), (0, 0), (2, 3), (0, 0)]]
+    features = [{"geometry": {"type": "Polygon", "coordinates": [ring]}, "properties": {}}
+                for ring in rings * 2050]
+    building_anchors(features)
+    expected = [list(shape(f["geometry"]).representative_point().coords[0]) for f in features[:2]]
+    assert [f["properties"]["navigationAnchor"] for f in features] == expected * 2050

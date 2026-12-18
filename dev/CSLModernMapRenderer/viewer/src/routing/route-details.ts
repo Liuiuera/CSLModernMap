@@ -2,8 +2,7 @@ import {i18n} from '../i18n';
 import {spaceMixedText} from '../text-spacing';
 import {timelineRow, walkingIcon} from '../transit-timeline';
 import {lineCapsule} from '../transit-line-label';
-import {WALK_SECONDS_PER_METER} from './journey-timing';
-import {waitSeconds} from './line-timing';
+import {snapshotTiming, waitSeconds} from './line-timing';
 import {edgesById, traversalPoints} from './geometry';
 import type {Endpoint, NavigationPackage, RouteResult, TransitCandidate, TransitLeg, XYZ} from './types';
 
@@ -69,7 +68,7 @@ function transitCard(card: HTMLButtonElement, candidate: TransitCandidate, route
   const via = navElement('span', 'via');
   card.append(navElement('span', 'distance', transitSubtitle(candidate)), via);
   const legs = candidate.legs!;
-  const pace = data.costModel?.timeModel?.walkSecondsPerMeter ?? WALK_SECONDS_PER_METER;
+  const pace = snapshotTiming(data).walkSecondsPerMeter;
   for (const [index, leg] of legs.entries()) {
     if (index) {
       const arrow = navElement('span', 'transfer-arrow', '▸');
@@ -124,7 +123,7 @@ export function renderTransitItinerary(result: RouteResult, data: TransitData,
   };
 
   const stationName = (name?: string) => name ? spaceMixedText(name) : text('unnamedStop');
-  const model = data.costModel?.timeModel;
+  const model = snapshotTiming(data);
   event('endpoint', 'transparent', neutral, text('timelineDepart'), start);
 
   for (const [index, leg] of legs.entries()) {
@@ -135,7 +134,7 @@ export function renderTransitItinerary(result: RouteResult, data: TransitData,
         (leg.walkKind === 'access' && rides[0] ? stationName(rides[0].fromStop) : end);
       event('walk', connector(previous?.color), connector(next?.color),
         text('timelineWalkTo', {place: destination}), text('timelineWalkDuration', {
-          distance: distanceLabel(leg.distanceM), time: timelineMinutes(leg.distanceM * (model?.walkSecondsPerMeter ?? WALK_SECONDS_PER_METER)),
+          distance: distanceLabel(leg.distanceM), time: timelineMinutes(leg.distanceM * model.walkSecondsPerMeter),
         }));
       continue;
     }

@@ -373,6 +373,25 @@ def test_cs1_and_cs2_semantic_station_chains_are_equivalent(sequence, legacy):
     assert project(one, 0) == project(two, 100)
 
 
+def test_native_preview_merge_changes_route_group_identity():
+    from csmodernmap.cmm import DocumentSession, MapDocument
+    from csmodernmap.preview_scene import _transit_features
+
+    raw = native_document(((101, 102, 103), (104, 105, 106))).to_dict()
+    raw["transit_lines"].append(dict(raw["transit_lines"][0], id=11, name="Second"))
+    raw["routes"][1]["line_id"] = 11
+    session = DocumentSession(MapDocument.from_dict(raw))
+
+    def line_groups(merge):
+        model = session.transit_model(JobParams(station_merge={"merge_enabled": merge}))
+        features = _transit_features(session, model, {"style": {}})
+        return {item["properties"]["groupId"] for item in features}
+
+    merged = line_groups(True)
+    assert len(merged) == 1 and len(line_groups(False)) == 2
+    assert line_groups(True) == merged
+
+
 def test_native_preview_keeps_separate_routes_without_drawing_a_bridge(tmp_path):
     import json
     from csmodernmap.cmm import DocumentSession
@@ -382,7 +401,7 @@ def test_native_preview_keeps_separate_routes_without_drawing_a_bridge(tmp_path)
     document = native_document(((101, 102), (105, 106)))
     with ExitStack() as scope:
         PreviewSceneCompiler._compile_domain_sources(document, DocumentSession(document), tmp_path, 1, {},
-            {"changed": {"transit"}, "style": {}, "transitJob": JobParams()}, domain_scope=scope)
+            {"changed": {"transit"}, "style": {}, "transitJob": JobParams(), "stationFix": False}, domain_scope=scope)
     feature, = json.loads((tmp_path / "transit.geojson").read_text(encoding="utf-8"))["features"]
     assert feature["geometry"]["type"] == "MultiLineString"
     assert [len(part) for part in feature["geometry"]["coordinates"]] == [2, 2]

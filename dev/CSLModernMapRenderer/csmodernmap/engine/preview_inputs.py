@@ -75,6 +75,7 @@ def source_options(backend, style_data=None, *, transit_options=None, bounds=Non
         bounds = backend.world_rect() if backend.preview_outside_terrain else document_city_bounds(backend.document)
     return {
         "bounds": bounds,
+        "sourceMap": backend.source_file,
         "satelliteReady": bool(has_satellite),
         "poi_transit_types": kinds if live_map else list(backend.transit_types),
         "poi_transit_line_ids": deepcopy(backend._map_line_ids),

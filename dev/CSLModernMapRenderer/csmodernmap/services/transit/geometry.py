@@ -4,6 +4,8 @@ from __future__ import annotations
 from collections import deque
 from collections.abc import Iterator
 from dataclasses import dataclass
+from functools import cached_property
+from math import hypot
 
 from ...cmm import GeomKind, Route, TransitKind, normalize_transit_kind
 from ...cmm import MapDocument, NetworkSegment, TransitLine, Vec3
@@ -28,6 +30,12 @@ class GeometryResult:
     path_segment_ids: tuple[int, ...] = ()
     points: tuple[WorldPoint, ...] = ()
     parts: tuple[tuple[WorldPoint, ...], ...] = ()
+
+    @cached_property
+    def length_m(self) -> float:
+        """只累计各连续线段内部的长度，展示走廊和断点均不产生额外里程。"""
+        return sum(hypot(b.x - a.x, b.z - a.z)
+                   for part in self.parts or (self.points,) for a, b in zip(part, part[1:]))
 
 
 def _same_xy(a: Vec3, b: Vec3) -> bool:

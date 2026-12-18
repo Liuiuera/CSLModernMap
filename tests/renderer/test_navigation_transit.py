@@ -341,6 +341,24 @@ def test_line_directions_require_identity_or_reversed_track(node_router, evidenc
     assert directions == ([[0, 1]] if evidence == "name" else [[0], [1]])
 
 
+def test_line_timing_compatibility_is_limited_to_old_snapshots(node_router):
+    package = compile_navigation(transit_document())
+    transit = package["transit"]
+
+    def inspect():
+        return node_router(package, [{"inspectTime": "1"}])["results"][0]
+
+    original = inspect()
+    assert original[0][-1] > 0
+    timing = transit["costModel"]["timeModel"]
+    timing["walkSecondsPerMeter"] = 0
+    assert inspect()["code"] == "DATA_INCOMPLETE"
+    del transit["costModel"]["timeModel"]
+    assert inspect()["code"] == "DATA_INCOMPLETE"
+    del transit["costModel"]
+    assert inspect() == original
+
+
 def test_visual_station_members_use_nearest_facility_and_exact_platform(node_router):
     package = compile_navigation(transit_document())
     start, end = [2990, 0, 10], [5900, 0, 10]

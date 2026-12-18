@@ -9,7 +9,6 @@ from PIL import Image, ImageDraw, ImageFont
 
 from .. import transit, transit_badge_layout
 from .._paths import resource_dir
-from ..cmm import TransitKind
 from ..cmm import MapDocument
 from ..services.transit.geometry import WorldPoint as Point, track_chain_points
 from ..fonts import load_pillow_font
@@ -410,16 +409,11 @@ class TransportLayer(Layer):
             ctx.shared[context_key] = build_transit_context(
                 document, cfg, enabled, facilities=False, session=ctx.session)
         self._transit_model, self._geometry_by_line_id = ctx.shared[context_key]
-        if (ctx.session is not None and lines_visible and composite
-                and any(line.kind == TransitKind.BUS for line in self._transit_model.lines)):
-            from ..carrier import build_bus_corridors
-
-            bus_key = ("transport.bus_corridors", context_key)
-            if bus_key not in ctx.shared:
-                layout = build_bus_corridors(ctx.session.document, self._transit_model)
-                ctx.shared[bus_key] = layout.line_geometries()
-                ctx.shared["bus_corridor_report"] = layout.recovery_report()
-            self._geometry_by_line_id = {**self._geometry_by_line_id, **ctx.shared[bus_key]}
+        if ctx.session is not None and lines_visible and composite:
+            buses, report = ctx.session.bus_corridors(self._transit_model)
+            ctx.shared["bus_corridor_report"] = report
+            if buses:
+                self._geometry_by_line_id = {**self._geometry_by_line_id, **buses}
 
         self._view_colors = {}
         if "line_color_mode" in cfg:
