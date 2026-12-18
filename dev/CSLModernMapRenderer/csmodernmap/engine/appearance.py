@@ -1,7 +1,7 @@
 """功能区外观字段的路径、控件单位和视图开关。"""
 from copy import deepcopy
 
-from ..ribbon_schema import LABEL_KINDS
+from ..ribbon_schema import FIELDS, LABEL_KINDS
 from ..road_hierarchy import RoadLevel, STYLE_ATTRIBUTES, road_style_owner
 from ..terrain import resolve_terrain_config
 from ..view_settings import station_merge_options
@@ -171,6 +171,11 @@ def transport_width_value(backend, default=3, style_data=None) -> float:
 
 
 def field_value(backend, field_key: str, default=None, *, style_data=None):
+    if field_key == "transport.stations":
+        saved = backend._saved_map_transit_options()
+        if "stations" in saved:
+            return saved["stations"]
+        default = FIELDS[field_key].default
     if field_key in _MAP_STATION_FIELDS:
         options = station_merge_options(backend._saved_map_transit_options())
         return options[_MAP_STATION_FIELDS[field_key]]
@@ -206,16 +211,20 @@ def apply_style_override(backend, field_key: str, value) -> None:
 
 
 def is_view_field(backend, key):
+    # 线路设置已有普通地图覆盖时，侧栏和文字图标窗口也编辑该覆盖。
+    if key == "transport.stations":
+        return "stations" in backend._saved_map_transit_options()
     return key in _VIEW_ATTRIBUTES or key in _MAP_STATION_FIELDS
 
 
 def apply_view_field(backend, key, value):
-    if backend.field_value(key) == value:
+    current = backend.field_value(key)
+    if current == value:
         return
-    if key in _MAP_STATION_FIELDS:
+    if key == "transport.stations" or key in _MAP_STATION_FIELDS:
         from ..transit_ui_schema import validate_option
-        option = _MAP_STATION_FIELDS[key]
-        backend.set_map_transit_option(option, validate_option(station_merge_options({}), option, value))
+        option = _MAP_STATION_FIELDS.get(key, "stations")
+        backend.set_map_transit_option(option, validate_option({option: current}, option, value))
         return
     if key == "road.accurate_intersections":
         if type(value) is not bool:
