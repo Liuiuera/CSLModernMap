@@ -225,6 +225,20 @@ def _dist2_anchor(left: POI, right: POI) -> float:
     return (left.anchor.x - right.anchor.x) ** 2 + (left.anchor.z - right.anchor.z) ** 2
 
 
+def _anchor_pairs(members, distance):
+    size = max(float(distance), 1.0)
+    distance_sq = float(distance) ** 2
+    cells = {}
+    for i, item in enumerate(members):
+        x, z = math.floor(item.anchor.x / size), math.floor(item.anchor.z / size)
+        for dx in (-1, 0, 1):
+            for dz in (-1, 0, 1):
+                for j in cells.get((x + dx, z + dz), ()):
+                    if _dist2_anchor(item, members[j]) <= distance_sq:
+                        yield i, j
+        cells.setdefault((x, z), []).append(i)
+
+
 def _union_cluster(
     members: Sequence[POI], distance: float, reason: str, *,
     on_member: bool = False, geometry=None,
@@ -239,23 +253,14 @@ def _union_cluster(
             value = parent[value]
         return value
 
-    cell_size = max(float(distance) + (geometry.max_extent * 2 if geometry else 0), 1.0)
-    distance_sq = float(distance) ** 2
-    cells: dict[tuple[int, int], list[int]] = {}
-    for index, item in enumerate(members):
-        cell = (math.floor(item.anchor.x / cell_size),
-                math.floor(item.anchor.z / cell_size))
-        for dx in (-1, 0, 1):
-            for dz in (-1, 0, 1):
-                for other in cells.get((cell[0] + dx, cell[1] + dz), ()):
-                    a, b = find(index), find(other)
-                    if a == b:
-                        continue
-                    matches = (geometry.near(item, members[other], distance) if geometry
-                               else _dist2_anchor(item, members[other]) <= distance_sq)
-                    if matches:
-                        parent[max(a, b)] = min(a, b)
-        cells.setdefault(cell, []).append(index)
+    if geometry:
+        pairs = geometry.candidate_pairs(members, distance)
+    else:
+        pairs = _anchor_pairs(members, distance)
+    for index, other in pairs:
+        a, b = find(index), find(other)
+        if a != b and (not geometry or geometry.near(members[index], members[other], distance)):
+            parent[max(a, b)] = min(a, b)
 
     components: dict[int, list[POI]] = {}
     for index, item in enumerate(members):

@@ -1,6 +1,4 @@
-"""定义可序列化的标准地图模型及其基础数据结构。
-
-CMM 与既有 MapData 并行存在；渲染器继续使用兼容模型，本模块保存后续迁移所需的稳定事实。"""
+"""定义可序列化的标准地图模型及其基础数据结构。"""
 from __future__ import annotations
 
 import base64
@@ -68,19 +66,17 @@ class TransitKind(_StringEnum):
     OTHER = "OTHER"
 
 
-class StopKind(_StringEnum):
-    BUS = "BUS"
-    TROLLEYBUS = "TROLLEYBUS"
-    TRAM = "TRAM"
-    METRO = "METRO"
-    TRAIN = "TRAIN"
-    MONORAIL = "MONORAIL"
-    CABLECAR = "CABLECAR"
-    SHIP = "SHIP"
-    FERRY = "FERRY"
-    AIRPLANE = "AIRPLANE"
-    HELICOPTER = "HELICOPTER"
-    OTHER = "OTHER"
+# 保留供外部 Python 调用方导入的名称，线路、停靠站和节点使用同一枚举。
+StopKind = TransitKind
+_TRANSIT_KINDS = {kind.value.casefold(): kind for kind in TransitKind}
+_TRANSIT_KINDS.update({"plane": TransitKind.AIRPLANE, "blimp": TransitKind.AIRPLANE,
+                       "cable car": TransitKind.CABLECAR})
+
+
+def normalize_transit_kind(value: TransitKind | str | None) -> TransitKind:
+    if isinstance(value, TransitKind):
+        return value
+    return _TRANSIT_KINDS.get(str(value or "").strip().casefold(), TransitKind.OTHER)
 
 
 class BuildingRole(_StringEnum):
@@ -520,7 +516,7 @@ class NetworkNode(_Serializable):
     id: int
     pos: Vec3
     mode_hint: SegmentMode = SegmentMode.GROUND
-    station_service: StopKind | None = None
+    station_service: TransitKind | None = None
     source_raw: str = ""
 
     def __post_init__(self) -> None:
@@ -531,9 +527,9 @@ class NetworkNode(_Serializable):
         self.mode_hint = _enum_value(SegmentMode, raw_mode, SegmentMode.GROUND)  # type: ignore[assignment]
         if self.station_service is not None:
             raw_service = self.station_service
-            self.station_service = _enum_value(StopKind, raw_service, StopKind.OTHER)
-            if (self.station_service is StopKind.OTHER and not self.source_raw and raw_service
-                    and not isinstance(raw_service, StopKind)):
+            self.station_service = normalize_transit_kind(raw_service)
+            if (self.station_service is TransitKind.OTHER and not self.source_raw and raw_service
+                    and not isinstance(raw_service, TransitKind)):
                 self.source_raw = str(raw_service)
 
     @classmethod
@@ -588,7 +584,7 @@ class NetworkSegment(_Serializable):
                 self._unknown_level = raw_level
         if self.transit_for is not None:
             raw_transit = self.transit_for
-            self.transit_for = _enum_value(TransitKind, raw_transit, TransitKind.OTHER)
+            self.transit_for = normalize_transit_kind(raw_transit)
             if (self.transit_for is TransitKind.OTHER and not self.source_raw and raw_transit
                     and not isinstance(raw_transit, TransitKind)):
                 self.source_raw = str(raw_transit)
@@ -674,7 +670,7 @@ class TransitLine(_Serializable):
     def __post_init__(self) -> None:
         self.id = int(self.id)
         raw_kind = self.kind
-        self.kind = _enum_value(TransitKind, raw_kind, TransitKind.OTHER)
+        self.kind = normalize_transit_kind(raw_kind)
         if (self.kind is TransitKind.OTHER and not self.source_raw and raw_kind
                 and not isinstance(raw_kind, TransitKind)):
             self.source_raw = str(raw_kind)
@@ -698,12 +694,12 @@ class TransitLine(_Serializable):
 class Stop(_Serializable):
     id: int
     network_node_id: int | None
-    kind: StopKind
+    kind: TransitKind
     name: DisplayName
     position: Vec3
     platform_hint: str = ""
     source_raw: str = ""
-    # 一个站点可属于多条源线路；迁移期间此字段保持独立，不改变 MapData 的权威地位。
+    # 一个站点可属于多条源线路。
     serving_line_ids: list[int] = field(default_factory=list)
     serving_group_ids: list[int] = field(default_factory=list)
     station_group: dict | None = None
@@ -716,9 +712,9 @@ class Stop(_Serializable):
         if self.network_node_id is not None:
             self.network_node_id = int(self.network_node_id)
         raw_kind = self.kind
-        self.kind = _enum_value(StopKind, raw_kind, StopKind.OTHER)
-        if (self.kind is StopKind.OTHER and not self.source_raw and raw_kind
-                and not isinstance(raw_kind, StopKind)):
+        self.kind = normalize_transit_kind(raw_kind)
+        if (self.kind is TransitKind.OTHER and not self.source_raw and raw_kind
+                and not isinstance(raw_kind, TransitKind)):
             self.source_raw = str(raw_kind)
         if not isinstance(self.name, DisplayName):
             self.name = DisplayName.from_dict(self.name)
@@ -752,7 +748,7 @@ class Stop(_Serializable):
         return cls(
             id=value.get("id", 0),
             network_node_id=value.get("network_node_id"),
-            kind=value.get("kind", StopKind.OTHER),
+            kind=value.get("kind", TransitKind.OTHER),
             name=DisplayName.from_dict(value.get("name")),
             position=Vec3.from_dict(value.get("position", [0, 0, 0])),
             platform_hint=value.get("platform_hint", ""),
@@ -894,6 +890,15 @@ class Station(_Serializable):
         )
 
 
+def _legacy_building_id(value) -> int | None:
+    if not value:
+        return None
+    try:
+        return int(value) or None
+    except (TypeError, ValueError, OverflowError):
+        return None
+
+
 @dataclass
 class Building(_Serializable):
     id: int
@@ -910,8 +915,6 @@ class Building(_Serializable):
     service: str = ""
     sub_service: str = ""
     icls: str = ""
-    sub_building_id: str = ""
-    parent_building_id: str = ""
     geometry_source: str = ""
     category_id: str = ""
     category_name: str = ""
@@ -946,19 +949,32 @@ class Building(_Serializable):
         elif not isinstance(self.height_source, str):
             self.height_source = ""
 
+    def to_dict(self) -> dict:
+        result = _dataclass_dict(self)
+        # 早期 CMM 读取器使用单个子建筑编号。不得重新引入已匿名化或清除的引用。
+        result["parent_building_id"] = str(self.parent_id) if self.parent_id else ""
+        result["sub_building_id"] = str(self.child_ids[0]) if self.child_ids else ""
+        return result
+
     @classmethod
     def from_dict(cls, value: Mapping[str, Any]) -> "Building":
         for key in ("category_id", "category_name", "category_locale", "growth_kind", "growth_use"):
             if key in value and not isinstance(value[key], str):
                 raise ValueError(f"building {value.get('id')}: {key} must be a string")
+        parent = value.get("parent_id")
+        if parent is None:
+            parent = _legacy_building_id(value.get("parent_building_id"))
+        children = value.get("child_ids", [])
+        if not children and (first := _legacy_building_id(value.get("sub_building_id"))):
+            children = [first]
         return cls(
             id=value.get("id", 0),
             name=value.get("name", ""),
             display_name=DisplayName.from_dict(value.get("display_name")),
             role=value.get("role", BuildingRole.OTHER),
             footprint=Polygon.from_dict(value.get("footprint", [])),
-            parent_id=value.get("parent_id"),
-            child_ids=value.get("child_ids", []),
+            parent_id=parent,
+            child_ids=children,
             area_id=value.get("area_id"),
             station_id=value.get("station_id"),
             **_growth_fields(value),
@@ -966,8 +982,6 @@ class Building(_Serializable):
             service=value.get("service", ""),
             sub_service=value.get("sub_service", ""),
             icls=value.get("icls", ""),
-            sub_building_id=value.get("sub_building_id", ""),
-            parent_building_id=value.get("parent_building_id", ""),
             geometry_source=value.get("geometry_source", ""),
             category_id=value.get("category_id", ""),
             category_name=value.get("category_name", ""),
@@ -980,122 +994,70 @@ class Building(_Serializable):
         )
 
 
-@dataclass(init=False)
+@dataclass(kw_only=True)
 class POI(_Serializable):
-    """定义兼容两代字段名称的可序列化 POI，并分离语义类型和最终图标键。"""
+    """目录和渲染共用的地点。分类、语义类型与最终图标可分别指定。"""
 
     id: int | str
-    category: str
-    name: DisplayName
-    anchor: Vec3
-    primary_ref: ObjectRef
-    priority: int
-    draw_name: bool
-    name_pool_key: str
-    dedupe_group: str
-    icon_key: str
-    min_zoom: float
-    derived_from: list[str]
     kind: str
-    pool_key: str
-    semantic_level: str
-    group_id: str
-    parent_poi_id: str
-    area_id: int | None
-    source_raw: str
-    serving_line_ids: list[int]
-    growth_kind: str
-    growth_use: str
+    source: ObjectRef
+    anchor: Vec3
+    category: str = ""
+    name: DisplayName = field(default_factory=DisplayName)
+    priority: int = 0
+    draw_name: bool = True
+    pool_key: str = ""
+    dedupe_group: str = ""
+    icon_key: str = ""
+    min_zoom: float = 0.8
+    derived_from: list[str] = field(default_factory=list)
+    semantic_level: str = SemanticLevel.BUILDING.value
+    group_id: str = ""
+    parent_poi_id: str = ""
+    area_id: int | None = None
+    source_raw: str = ""
+    serving_line_ids: list[int] = field(default_factory=list)
+    growth_kind: str = "unknown"
+    growth_use: str = ""
 
-    def __init__(
-        self,
-        id: int | str,
-        category: str = "",
-        name: DisplayName | Mapping[str, Any] | str | None = None,
-        anchor: Vec3 | Mapping[str, Any] | Sequence[Any] | None = None,
-        primary_ref: ObjectRef | Mapping[str, Any] | None = None,
-        priority: int = 0,
-        draw_name: bool = True,
-        name_pool_key: str = "",
-        dedupe_group: str = "",
-        *,
-        kind: str | None = None,
-        source: ObjectRef | Mapping[str, Any] | None = None,
-        icon_key: str = "",
-        min_zoom: float = 0.8,
-        pool_key: str | None = None,
-        derived_from: Sequence[str] | None = None,
-        semantic_level: str | SemanticLevel = SemanticLevel.BUILDING,
-        group_id: str = "",
-        parent_poi_id: str = "",
-        area_id: int | None = None,
-        source_raw: str = "",
-        serving_line_ids: Sequence[int] = (),
-        growth_kind: str = "unknown",
-        growth_use: str = "",
-    ) -> None:
-        self.id = id if isinstance(id, str) else int(id)
-        self.category = str(category or kind or "")
-        self.kind = str(kind or self.category)
+    def __post_init__(self) -> None:
         self.category = self.category or self.kind
-        self.name = name if isinstance(name, DisplayName) else DisplayName.from_dict(name)
-        self.anchor = anchor if isinstance(anchor, Vec3) else Vec3.from_dict(anchor or [0, 0, 0])
-        ref = source if source is not None else primary_ref
-        self.primary_ref = ref if isinstance(ref, ObjectRef) else ObjectRef.from_dict(ref or {})
-        self.priority = int(priority)
-        self.draw_name = bool(draw_name)
-        self.name_pool_key = str(name_pool_key if pool_key is None else pool_key)
-        self.pool_key = self.name_pool_key
-        self.dedupe_group = str(dedupe_group or "")
-        self.icon_key = str(icon_key or self.category)
-        self.min_zoom = float(min_zoom)
-        self.derived_from = [str(item) for item in (derived_from or ())]
-        self.semantic_level = str(getattr(semantic_level, "value", semantic_level)
-                                  or SemanticLevel.BUILDING.value)
-        self.group_id = str(group_id or "")
-        self.parent_poi_id = str(parent_poi_id or "")
-        self.area_id = None if area_id is None else int(area_id)
-        self.source_raw = str(source_raw or "")
-        self.serving_line_ids = sorted({int(value) for value in serving_line_ids})
-        self.growth_kind = growth_kind
-        self.growth_use = growth_use
-
-    @property
-    def source(self) -> ObjectRef:
-        """提供 CMM primary_ref 字段的新版名称。"""
-        return self.primary_ref
+        self.icon_key = self.icon_key or self.category
+        self.semantic_level = str(self.semantic_level)
+        self.serving_line_ids = sorted(set(self.serving_line_ids))
 
     def to_dict(self) -> dict:
+        # CMM 1.x 的读取器仍使用这两个字段，仅在序列化时展开。
         result = _dataclass_dict(self)
-        result["source"] = self.primary_ref.to_dict()
-        result["pool_key"] = self.pool_key
-        result["kind"] = self.kind
+        result["primary_ref"] = result["source"].copy()
+        result["name_pool_key"] = self.pool_key
         return result
 
     @classmethod
     def from_dict(cls, value: Mapping[str, Any]) -> "POI":
+        ident = value.get("id", 0)
+        category = str(value.get("category") or value.get("kind") or "")
+        pool = value.get("pool_key")
         return cls(
-            id=value.get("id", 0),
-            category=value.get("category", value.get("kind", "")),
-            kind=value.get("kind"),
+            id=ident if isinstance(ident, str) else int(ident),
+            category=category,
+            kind=str(value.get("kind") or category),
             name=DisplayName.from_dict(value.get("name")),
             anchor=Vec3.from_dict(value.get("anchor", [0, 0, 0])),
-            primary_ref=ObjectRef.from_dict(value.get("primary_ref", value.get("source", {}))),
-            source=ObjectRef.from_dict(value["source"]) if value.get("source") else None,
-            priority=value.get("priority", 0),
-            draw_name=value.get("draw_name", True),
-            name_pool_key=value.get("name_pool_key", value.get("pool_key", "")),
-            pool_key=value.get("pool_key"),
-            dedupe_group=value.get("dedupe_group", ""),
-            icon_key=value.get("icon_key", value.get("category", value.get("kind", ""))),
-            min_zoom=value.get("min_zoom", 0.8),
-            derived_from=value.get("derived_from", []),
-            semantic_level=value.get("semantic_level", SemanticLevel.BUILDING.value),
-            group_id=value.get("group_id", ""),
-            parent_poi_id=value.get("parent_poi_id", ""),
-            area_id=value.get("area_id"),
-            source_raw=value.get("source_raw", ""),
-            serving_line_ids=value.get("serving_line_ids", []),
+            source=ObjectRef.from_dict(value.get("source") or value.get("primary_ref", {})),
+            priority=int(value.get("priority", 0)),
+            draw_name=bool(value.get("draw_name", True)),
+            pool_key=str(value.get("name_pool_key", "") if pool is None else pool),
+            dedupe_group=str(value.get("dedupe_group") or ""),
+            icon_key=str(value.get("icon_key") or category),
+            min_zoom=float(value.get("min_zoom", 0.8)),
+            derived_from=[str(item) for item in value.get("derived_from") or ()],
+            semantic_level=value.get("semantic_level") or SemanticLevel.BUILDING.value,
+            group_id=str(value.get("group_id") or ""),
+            parent_poi_id=str(value.get("parent_poi_id") or ""),
+            area_id=None if value.get("area_id") is None else int(value["area_id"]),
+            source_raw=str(value.get("source_raw") or ""),
+            serving_line_ids=[int(item) for item in value.get("serving_line_ids", ())],
             growth_kind=value.get("growth_kind", "unknown"),
             growth_use=value.get("growth_use", ""),
         )
@@ -1170,6 +1132,17 @@ class District(_Serializable):
         """区划/功能区类型标签（源值优先，回退 ZoneKind 枚举值）。"""
         return self.source_raw or str(
             getattr(self.zone_kind, "value", self.zone_kind))
+
+    @property
+    def label_point(self) -> Vec2 | None:
+        if self.boundary and self.boundary.points:
+            return self.boundary.points[0]
+        if self.position is not None:
+            return self.position
+        if self.grid_points:
+            return Vec2(sum(p.x for p in self.grid_points) / len(self.grid_points),
+                        sum(p.z for p in self.grid_points) / len(self.grid_points))
+        return None
 
     @property
     def grid_points_xz(self) -> list[tuple[float, float]]:
@@ -1293,7 +1266,7 @@ class LabelAnchor(_Serializable):
 
 @dataclass
 class Label(_Serializable):
-    """定义项目中唯一的标准标注实体，并通过兼容属性暴露旧版 CMM 字段。"""
+    """地图标注实体。历史字段仅由 from_dict 读取。"""
 
     id: int
     type: str
@@ -1334,31 +1307,8 @@ class Label(_Serializable):
         self.ref_dropped = bool(self.ref_dropped)
 
     @property
-    def kind(self) -> str:
-        return self.type
-
-    @property
     def ref(self) -> ObjectRef:
         return ObjectRef(self.ref_kind, self.ref_id, self.ref_dropped)
-
-    @property
-    def geometry_hint(self) -> str:
-        return self.position.kind
-
-    @property
-    def suggested_layer(self) -> str:
-        return self.layer
-
-    @property
-    def visibility_condition(self) -> str:
-        return self.visibility
-
-    @property
-    def style_reference(self) -> str:
-        return self.style_ref
-
-    def source_object_id(self) -> tuple[str, int]:
-        return self.ref_kind, self.ref_id
 
     @classmethod
     def from_dict(cls, value: Mapping[str, Any]) -> "Label":
@@ -1413,9 +1363,9 @@ class LayerDef(_Serializable):
                    value.get("z", 0), value.get("modes", []), value.get("default_on", True))
 
 
-@dataclass(frozen=True, init=False)
+@dataclass(frozen=True)
 class RenderJob(_Serializable):
-    """定义各输出入口共用的渲染作业身份；detail_mode 保留旧版 Python 名称，detail 为只读协议别名。"""
+    """各输出入口共用的渲染作业。"""
 
     kind: str
     layers: tuple[str, ...]
@@ -1424,21 +1374,6 @@ class RenderJob(_Serializable):
     derive_params: dict = field(default_factory=dict)
     style_override: dict = field(default_factory=dict)
     rule_overrides: tuple[dict[str, Any], ...] = ()
-
-    def __init__(self, kind: str, layers: tuple[str, ...] | list[str],
-                 canvas: dict, detail_mode: str = "auto",
-                 derive_params: dict | None = None,
-                 style_override: dict | None = None,
-                 rule_overrides: tuple[dict[str, Any], ...] | list[dict[str, Any]] = (),
-                 *, detail: str | None = None) -> None:
-        object.__setattr__(self, "kind", kind)
-        object.__setattr__(self, "layers", layers)
-        object.__setattr__(self, "canvas", canvas)
-        object.__setattr__(self, "detail_mode", detail if detail is not None else detail_mode)
-        object.__setattr__(self, "derive_params", derive_params or {})
-        object.__setattr__(self, "style_override", style_override or {})
-        object.__setattr__(self, "rule_overrides", rule_overrides or ())
-        self.__post_init__()
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "kind", str(self.kind or "normal").strip().lower())
@@ -1453,23 +1388,6 @@ class RenderJob(_Serializable):
             "rule_overrides",
             tuple(dict(item) for item in (self.rule_overrides or ())),
         )
-
-    @property
-    def detail(self) -> str:
-        """为使用 detail 简称的协议消费者提供只读别名。"""
-        return self.detail_mode
-
-    def to_dict(self) -> dict[str, Any]:
-        return {
-            "kind": self.kind,
-            "layers": list(self.layers),
-            "canvas": dict(self.canvas),
-            "detail_mode": self.detail_mode,
-            "detail": self.detail_mode,
-            "derive_params": dict(self.derive_params),
-            "style_override": dict(self.style_override),
-            "rule_overrides": [dict(item) for item in self.rule_overrides],
-        }
 
     @classmethod
     def from_dict(cls, value: Mapping[str, Any]) -> "RenderJob":
@@ -1713,7 +1631,7 @@ class DocumentIndex:
     def _pois_by_ref(self):
         groups = {}
         for poi in self._pois:
-            groups.setdefault((poi.primary_ref.kind, poi.primary_ref.id), []).append(poi)
+            groups.setdefault((poi.source.kind, poi.source.id), []).append(poi)
         return {key: tuple(value) for key, value in groups.items()}
 
     @cached_property
@@ -1822,9 +1740,6 @@ class MapDocument(_Serializable):
     def network(self, object_id: int) -> NetworkSegment | None:
         return self.index.get("network", object_id)
 
-    def segment(self, object_id: int) -> NetworkSegment | None:
-        return self.network(object_id)
-
     def building(self, object_id: int) -> Building | None:
         return self.index.get("building", object_id)
 
@@ -1836,6 +1751,17 @@ class MapDocument(_Serializable):
 
     def route(self, object_id: int) -> Route | None:
         return self.index.get("route", object_id)
+
+    def primary_route(self, line_id: int) -> Route | None:
+        """单方向展示使用站序最长的路线，同长度取较小 ID。"""
+        return min(self.routes_of_line(line_id), key=lambda r: (-len(r.stop_ids), r.id), default=None)
+
+    def network_points(self, segment: NetworkSegment) -> tuple[Vec3, ...]:
+        """缺少中心线的路段使用已知端点。"""
+        if len(segment.geometry.points) >= 2:
+            return segment.geometry.points
+        return tuple(node.pos for key in (segment.start_id, segment.end_id)
+                     if (node := self.node(key)) is not None)
 
     def routes_of_stop(self, stop_id: int) -> tuple[Route, ...]:
         return self.index.routes_of_stop(stop_id)

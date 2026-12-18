@@ -54,7 +54,7 @@ def interchange_job_inputs(self, request):
     from ..interchanges import InterchangeRequest
 
     layout = InterchangeRequest.from_mapping(request)
-    job = self._build_job(layout.tile_size)
+    job = self._base_job(layout.tile_size)
     job.update(kind="interchanges", request=layout, aa=automatic_antialias())
     job["layers"] = [key for key in request.get("layers", job["layers"]) if key != "watermark"]
     self._attach_poi_render_config(job, "normal_png")

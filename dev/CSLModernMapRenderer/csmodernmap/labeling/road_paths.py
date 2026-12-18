@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from math import atan2, degrees, hypot, isfinite
 from typing import NamedTuple
 
-from ..road_hierarchy import classify_segment
+from ..road_geometry import network_level
 
 
 @dataclass(frozen=True)
@@ -18,27 +18,25 @@ class RoadChain:
     members: tuple[int, ...]
 
 
-def street_chains(mapdata, *, road_ids=None, stages=None):
+def street_chains(mapdata, *, stages=None):
     """将同名同类道路连接为可沿线排布文字的稳定链。"""
     segments = {}
     point_sets = {}
     groups = {}
-    types = mapdata.segment_types
-    for segment in mapdata.segments:
-        if road_ids is not None and segment.id not in road_ids:
+    for segment in mapdata.networks:
+        if not segment.is_road:
             continue
-        custom = str(segment.custom_name or "").strip()
-        text = custom or str(getattr(segment, "game_name", "") or "").strip()
-        definition = types.get(segment.name) or types.get(segment.icls)
-        if not text or definition is None:
+        custom = str(segment.display_name or "").strip()
+        text = custom or str(segment.game_name or "").strip()
+        if not text:
             continue
         points = []
-        for point in segment.points:
+        for point in mapdata.network_points(segment):
             if not points or (point.x, point.z) != (points[-1].x, points[-1].z):
                 points.append(point)
         if len(points) < 2:
             continue
-        level = classify_segment(segment, definition).value
+        level = network_level(segment).value
         first = stages.get(segment.id, 100) if stages is not None else 100
         key = (text, "CUSTOM" if custom else "GAME", level, first)
         groups.setdefault(key, []).append(segment.id)
@@ -49,7 +47,7 @@ def street_chains(mapdata, *, road_ids=None, stages=None):
         links = {}
         for id_ in ids:
             segment = segments[id_]
-            for node in (segment.start_node_id, segment.end_node_id):
+            for node in (segment.start_id, segment.end_id):
                 links.setdefault(node, []).append(id_)
         unused = set(ids)
         while unused:
@@ -58,7 +56,7 @@ def street_chains(mapdata, *, road_ids=None, stages=None):
             segment = segments[seed]
             points = list(point_sets[seed])
             members = [seed]
-            ends = [segment.start_node_id, segment.end_node_id]
+            ends = [segment.start_id, segment.end_id]
             for side in (0, 1):
                 while True:
                     best = None
@@ -67,16 +65,16 @@ def street_chains(mapdata, *, road_ids=None, stages=None):
                         other = segments[next_id]
                         extension = list(point_sets[next_id])
                         if side == 0:
-                            if other.start_node_id == ends[0]:
+                            if other.start_id == ends[0]:
                                 extension.reverse()
                             a, b, c = extension[-2], points[0], points[1]
-                            next_node = other.start_node_id if other.end_node_id == ends[0] else other.end_node_id
+                            next_node = other.start_id if other.end_id == ends[0] else other.end_id
                             joint = extension[-1]
                         else:
-                            if other.end_node_id == ends[1]:
+                            if other.end_id == ends[1]:
                                 extension.reverse()
                             a, b, c = points[-2], points[-1], extension[1]
-                            next_node = other.end_node_id if other.start_node_id == ends[1] else other.start_node_id
+                            next_node = other.end_id if other.start_id == ends[1] else other.start_id
                             joint = extension[0]
                         if hypot(joint.x-b.x, joint.z-b.z) > .01:
                             continue

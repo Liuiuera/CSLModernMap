@@ -5,7 +5,7 @@ from itertools import chain
 import math
 import re
 
-from ...cmm import DisplayName, FacilityKind, StationFacilityLink
+from ...cmm import Building, DisplayName, FacilityKind, StationFacilityLink
 
 
 _RULES = {
@@ -28,9 +28,11 @@ _PATTERNS = {
 
 
 def _text(item) -> str:
-    return " ".join(str(getattr(item, key, "") or "") for key in
-                    ("name", "custom_name", "icls", "service",
-                     "sub_service", "ptype", "source_raw")).lower()
+    if isinstance(item, Building):
+        custom = item.display_name.text if item.display_name.source == "custom" else ""
+        return " ".join((item.name, custom, item.icls or item.source_raw,
+                         item.service or item.role.value, item.sub_service)).lower()
+    return f"{item.name.text} {item.type_label}".lower()
 
 
 def _facility_kind(item) -> str | None:
@@ -47,31 +49,20 @@ def _facility_kind(item) -> str | None:
     return None
 
 
-def _points(item):
-    values = getattr(item, "points", None)
-    if values is not None:
-        return values
-    shape = getattr(item, "footprint", getattr(item, "boundary", None))
-    return getattr(shape, "points", ()) if shape is not None else ()
-
-
 def _centre(item) -> tuple[float, float] | None:
-    points = list(_points(item) or ())
-    if points:
-        return (sum(float(point.x) for point in points) / len(points),
-                sum(float(point.z) for point in points) / len(points))
-    position = getattr(item, "position", None)
-    if position is not None:
-        return float(position.x), float(position.z)
+    shape = item.footprint if isinstance(item, Building) else item.boundary
+    if shape and shape.points:
+        return (sum(p.x for p in shape.points) / len(shape.points),
+                sum(p.z for p in shape.points) / len(shape.points))
+    if not isinstance(item, Building) and (pos := item.label_point) is not None:
+        return pos.x, pos.z
     return None
 
 
 def _name(item) -> str:
-    custom = str(getattr(item, "custom_name", "") or "").strip()
-    if custom:
-        return custom
-    display = getattr(item, "display_name", None)
-    return str(getattr(display, "text", display) or getattr(item, "name", "") or "").strip()
+    if isinstance(item, Building):
+        return (item.display_name.text or item.name).strip()
+    return item.name.text.strip()
 
 
 def _merge_candidates(candidates, distances):
@@ -104,17 +95,9 @@ def _merge_candidates(candidates, distances):
     return merged
 
 
-def match_facilities(mapdata, stations, *, distances=None, merge_distances=None
-                     ) -> dict[str, StationFacilityLink]:
-    """将每个客运设施关联到最合适的单个 CMM 站点。"""
-    limits = {kind: float(rule["distance"]) for kind, rule in _RULES.items()}
-    limits.update({kind: float(value) for kind, value in (distances or {}).items()
-                   if kind in limits and float(value) > 0})
-    merge_limits = {"airport": 1200.0, "rail": 300.0, "port": 400.0}
-    merge_limits.update({kind: float(value) for kind, value in (merge_distances or {}).items()
-                         if kind in merge_limits and float(value) > 0})
-
-    sources = chain(mapdata.buildings, mapdata.parks)
+def match_facilities(mapdata, stations, *, visible=None, options=None) -> dict[str, StationFacilityLink]:
+    """全网默认匹配和可见子集匹配共用一次设施扫描。未命中时保留全网关联。"""
+    sources = chain(mapdata.buildings, mapdata.park_zones)
     candidates = []
     for item in sources:
         kind = _facility_kind(item)
@@ -122,9 +105,22 @@ def match_facilities(mapdata, stations, *, distances=None, merge_distances=None
             continue
         position = _centre(item)
         if position is not None:
-            raw_id = getattr(item, "id", None)
-            candidates.append((kind, position, _name(item),
-                               int(raw_id) if raw_id is not None else None))
+            candidates.append((kind, position, _name(item), item.id))
+    result = _match(candidates, stations)
+    if options is not None and visible and (len(visible) != len(stations)
+                                            or options.get("distances") or options.get("merge_distances")):
+        result.update(_match(candidates, visible, options.get("distances"), options.get("merge_distances")))
+    return result
+
+
+def _match(candidates, stations, distances=None, merge_distances=None):
+    limits = {kind: float(rule["distance"]) for kind, rule in _RULES.items()}
+    limits.update({kind: float(value) for kind, value in (distances or {}).items()
+                   if kind in limits and float(value) > 0})
+    merge_limits = {"airport": 1200.0, "rail": 300.0, "port": 400.0}
+    merge_limits.update({kind: float(value) for kind, value in (merge_distances or {}).items()
+                         if kind in merge_limits and float(value) > 0})
+
     candidates = _merge_candidates(candidates, merge_limits)
 
     matches = []
@@ -153,10 +149,3 @@ def match_facilities(mapdata, stations, *, distances=None, merge_distances=None
             distance=distance,
         )
     return result
-
-
-match_station_facilities = match_facilities
-
-
-class StationFacilityService:
-    match = staticmethod(match_facilities)

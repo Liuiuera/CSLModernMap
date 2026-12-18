@@ -18,7 +18,7 @@ def patch(engine, side, view, **changes):
 
 def test_station_icons_reach_both_preview_sources(city_job):
     from csmodernmap.cmm import DocumentSession
-    from csmodernmap.services.poi.direct_mapping import image_for
+    from csmodernmap.services.poi.direct_mapping import load_mapping
 
     backend = city_job[0].backend
     backend.document = transit_document()
@@ -32,7 +32,7 @@ def test_station_icons_reach_both_preview_sources(city_job):
             assert len(stops) == len(backend.document.stops)
             for stop in stops:
                 assert stop["iconStatus"] == "visible"
-                assert stop["iconImage"] == image_for("cs1::stop:metro", "cn_icons")
+                assert stop["iconImage"] == load_mapping()["cs1::stop:metro"]["icons"]["cn_icons"]
                 assert stop["visibleZooms"]
     finally:
         bundle.close()

@@ -29,23 +29,31 @@ class BlockGeometry:
         }
         self.polygons = {}
         self.bounds = {}
-        self.max_extent = 0.0
         for b in getattr(mapdata, "buildings", ()):
             if b.id not in wanted:
                 continue
-            points = getattr(b, "points", None)
-            if points is None:
-                points = getattr(getattr(b, "footprint", None), "points", ())
-            polygon = [(p.x, p.z) for p in points]
+            polygon = [(p.x, p.z) for p in b.footprint.points]
             if not polygon:
                 continue
             self.polygons[b.id] = polygon
             bounds = (min(p[0] for p in polygon), min(p[1] for p in polygon),
                       max(p[0] for p in polygon), max(p[1] for p in polygon))
             self.bounds[b.id] = bounds
-            # 搜索半径保守涵盖较大或旋转的建筑地块。
-            self.max_extent = max(self.max_extent, math.hypot(
-                bounds[2] - bounds[0], bounds[3] - bounds[1]))
+
+    def candidate_pairs(self, members, distance):
+        """按当前组的实际包围盒扫描，避免全图最大建筑决定所有分组的搜索半径。"""
+        bounds = []
+        for i, item in enumerate(members):
+            x, z = item.anchor.x, item.anchor.z
+            x0, z0, x1, z1 = self.bounds.get(item.source.id, (x, z, x, z))
+            bounds.append((x0, z0, x1, z1, i))
+        active = []
+        for x0, z0, x1, z1, i in sorted(bounds):
+            active = [box for box in active if box[0] + distance >= x0]
+            for _, low, high, j in active:
+                if high + distance >= z0 and z1 + distance >= low:
+                    yield i, j
+            active.append((x1, z0, z1, i))
 
     def near(self, left, right, distance):
         a, b = (left.anchor.x, left.anchor.z), (right.anchor.x, right.anchor.z)

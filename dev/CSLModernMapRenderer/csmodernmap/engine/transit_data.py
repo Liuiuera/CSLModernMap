@@ -14,16 +14,15 @@ from ..view_settings import apply_view_options, default_view_settings, view_opti
 def build_line_catalog(session, progress=None, check_cancel=None) -> list[dict]:
     """按完整线路几何计算长度，保留可取消的后台进度。"""
     from ..services.transit.geometry import resolve_route_geometry
-    from ..services.transit.native import cs2_document, source_transports
+    from ..services.transit.native import line_stop_ids
     from ..transit import line_display_color
 
     if check_cancel:
         check_cancel()
     if progress:
         progress(0, tr("gui.progress.convert_data"))
-    mapdata = session._legacy_view()
-    document = cs2_document(mapdata)
-    lines = source_transports(document) if document is not None else (getattr(mapdata, "transports", ()) or ())
+    mapdata = session.document
+    lines = mapdata.transit_lines
     total = len(lines)
     last_report = time.monotonic()
 
@@ -44,7 +43,7 @@ def build_line_catalog(session, progress=None, check_cancel=None) -> list[dict]:
         if now - last_report >= 0.3:
             report_lines(index)
             last_report = now
-        type_key = normalize_type(getattr(source_line, "type", ""))
+        type_key = normalize_type(source_line.kind)
         if type_key not in TYPE_REGISTRY:
             continue
         geometry = resolve_route_geometry(
@@ -58,8 +57,7 @@ def build_line_catalog(session, progress=None, check_cancel=None) -> list[dict]:
         )
         rgb = line_display_color(source_line)
         color = ("#%02X%02X%02X" % tuple(rgb)) if rgb else "#8A8F99"
-        stop_ids = {int(stop.node_id)
-                    for stop in (getattr(source_line, "stops", ()) or ())}
+        stop_ids = set(line_stop_ids(mapdata, source_line.id))
         line_id = int(source_line.id)
         result.append({
             "id": line_id,
@@ -195,27 +193,9 @@ def update_map_transit_options(backend, changes):
         backend._save_view_settings()
 
 
-def _saved_ids(values):
-    # 旧的地铁视图可能把编号写成浮点数或字符串。
-    if not isinstance(values, list):
-        return []
-    ids = []
-    for value in values:
-        try:
-            ids.append(int(float(str(value))))
-        except (TypeError, ValueError, OverflowError):
-            continue
-    return ids
-
-
 def options_for_view(section, *, metro, theme=None, style=None, line_ids=None):
     options = view_options(section, metro)
-    options["types"] = [kind for kind in options["types"] if kind in TYPE_REGISTRY]
-    if metro:
-        saved = options.pop("line_ids", None)
-        if saved is not None:
-            options["line_ids"] = _saved_ids(saved)
-    else:
+    if not metro:
         if line_ids is not None:
             options["line_ids"] = list(line_ids)
         options.update(transport_sizes(style))

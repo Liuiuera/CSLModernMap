@@ -27,7 +27,7 @@ def mapping_saved(backend):
             "satellite.export",
         })
     if backend.source_file and not backend._busy:
-        backend.quick_preview()
+        backend.compile_preview_scene()
 
 
 class Profiles:

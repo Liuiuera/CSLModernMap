@@ -5,8 +5,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from cmm_test_factory import cs1_mapdata, document_from_mapdata
-from csmodernmap.data import Node, Point, Transport, TransportStop
+from csmodernmap.cmm import MapDocument
 from csmodernmap.gui_render_worker import _build_normal_renderer, _build_transit_renderer
 from csmodernmap.guir_backend import GuirBackend
 from csmodernmap.preview_scene import _preview_transit_model, preview_source_signatures
@@ -40,15 +39,14 @@ def engine(tmp_path):
 ])
 def test_settings_reach_preview_and_png_station_groups(engine, kind, enabled, distance, count):
     server, backend = engine
-    data = cs1_mapdata(
-        nodes=[Node(i, Point(x, 0, 0), subsrv="PublicTransport" + kind)
-               for i, x in enumerate((0, 20, 400, 800), 1)],
-        transports=[
-            Transport(11, "A", kind, (255, 0, 0, 255), [TransportStop(1), TransportStop(3)]),
-            Transport(12, "B", kind, (0, 0, 255, 255), [TransportStop(2), TransportStop(4)]),
-        ],
-    )
-    backend.document = document_from_mapdata(data)
+    nodes = [dict(id=i, pos=[x, 0, 0]) for i, x in enumerate((0, 20, 400, 800), 1)]
+    data = MapDocument.from_dict(dict(metadata={"origin": {"game": "cs1"}}, nodes=nodes,
+        stops=[dict(id=i, network_node_id=i, kind=kind, position=n["pos"])
+               for i, n in enumerate(nodes, 1)],
+        transit_lines=[dict(id=11, name="A", kind=kind, user_color=[0, 0, 255, 255]),
+                       dict(id=12, name="B", kind=kind, user_color=[0, 255, 255, 0])],
+        routes=[dict(id=23, line_id=11, stop_ids=[1, 3]), dict(id=25, line_id=12, stop_ids=[2, 4])]))
+    backend.document = data
     theme = backend.current_style_data()
     overrides = {kind.lower(): {"enabled": not enabled, "distance": 5}}
     theme["transports"].setdefault("station", {}).update(
@@ -66,7 +64,7 @@ def test_settings_reach_preview_and_png_station_groups(engine, kind, enabled, di
     png_renderer = _build_transit_renderer(
         backend._capture_ui_state(), backend.theme_stem, [kind], 1024,
         opts=server.transit_options())
-    png, _, _ = build_transit_context(data, png_renderer.style.data["transports"], [kind])
+    png, _ = build_transit_context(data, png_renderer.style.data["transports"], [kind])
     assert len(preview.stations) == len(png.stations) == count
     assert {tuple(s.member_stop_keys) for s in preview.stations} == {
         tuple(s.member_stop_keys) for s in png.stations}
@@ -78,7 +76,7 @@ def test_settings_reach_preview_and_png_station_groups(engine, kind, enabled, di
 
 def test_map_station_toggle_matches_preview_and_export(engine):
     server, backend = engine
-    backend.document = document_from_mapdata(cs1_mapdata())
+    backend.document = MapDocument.from_dict({})
     backend.set_layer_visibility("metro", True)
 
     def check(expected):
@@ -106,7 +104,7 @@ def test_map_station_fields_use_views_and_preserve_poi_settings(engine, tmp_path
     server.dispatch("setPoiPolicy", {"documentEpoch": 0, "side": "preview", "view": "normal",
                                     "changes": {"groups.transit.merge_enabled": False,
                                                 "groups.transit.distance_m": 180}})
-    backend.document = document_from_mapdata(cs1_mapdata())
+    backend.document = MapDocument.from_dict({})
     profiles = _poi_profiles(backend)
     for field, option, default, value in (
         ("transport.merge", "merge_enabled", True, False),
@@ -143,17 +141,17 @@ def test_workers_and_preview_default_without_view_or_legacy_options(engine):
         merge_overrides={"metro": {"enabled": False, "distance": 90}})
     for renderer in (_build_normal_renderer(ui, backend.theme_stem, ["metro"], 512, "normal"),
                      _build_transit_renderer(ui, backend.theme_stem, ["Metro"], 512)):
-        model, _, _ = build_transit_context(cs1_mapdata(), renderer.style.data["transports"], ["Metro"])
+        model, _ = build_transit_context(MapDocument.from_dict({}), renderer.style.data["transports"], ["Metro"])
         merge = model.job_params.station_merge
         assert (merge.merge_enabled, merge.merge_range, merge.overrides) == (True, 48.0, {})
-    merge = _preview_transit_model(cs1_mapdata(), theme, {}).job_params.station_merge
+    merge = _preview_transit_model(MapDocument.from_dict({}), theme, {}).job_params.station_merge
     assert (merge.merge_enabled, merge.merge_range, merge.overrides) == (True, 48.0, {})
 
 
 def test_partial_export_options_inherit_saved_station_settings(engine):
     _, backend = engine
     backend.update_transit_options(False, {"merge_enabled": False, "merge_range": 72.0})
-    job = backend._build_transit_job(opts={"types": ["Metro"], "stations": True, "merge_range": 0})
+    job = backend.capture_png_export_job("transit", transit_options={"types": ["Metro"], "stations": True, "merge_range": 0})
     renderer = _build_transit_renderer(job["ui"], job["style"], job["types"], 512, opts=job["opts"])
     assert renderer.style.get("transports.station.merge_enabled") is False
     assert renderer.style.get("transports.station.merge_range") == 0
@@ -162,7 +160,7 @@ def test_partial_export_options_inherit_saved_station_settings(engine):
 
 def test_merge_settings_invalidate_station_source_and_persist(engine, tmp_path):
     server, backend = engine
-    backend.document = document_from_mapdata(cs1_mapdata())
+    backend.document = MapDocument.from_dict({})
     style = backend._preview_style()
     signatures = [preview_source_signatures(style, backend._preview_source_options())]
     for key, value in (("merge_range", 0), ("merge_enabled", False)):

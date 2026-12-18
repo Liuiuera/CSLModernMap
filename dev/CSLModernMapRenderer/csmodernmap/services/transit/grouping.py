@@ -5,19 +5,16 @@ from dataclasses import dataclass, replace
 from typing import Iterable
 
 from ...cmm import (
-    DisplayName,
+    MapDocument,
     JobParams,
     LineGroup,
     Route,
     Stop,
     TransitKind,
     TransitLine,
-    Vec3,
-    normalize_stop_kind,
-    normalize_transit_kind,
     stable_group_id,
 )
-from ...data import MapData, Transport
+from .native import line_stop_ids
 
 
 @dataclass(frozen=True)
@@ -25,54 +22,14 @@ class NormalizedTransit:
     lines: tuple[TransitLine, ...]
     stops: tuple[Stop, ...]
     routes: tuple[Route, ...]
-    source_lines: dict[int, Transport]
-    stop_by_key: dict[str, Stop]
 
 
-def _user_color(value) -> tuple[int, int, int, int] | None:
-    if not value or len(value) < 3:
-        return None
-    # 旧 XML 使用 RGBA，纯白表示玩家未指定颜色。
-    rgb = tuple(int(channel) for channel in value[-3:])
-    if rgb == (255, 255, 255):
-        return None
-    alpha = int(value[0]) if len(value) >= 4 else 255
-    return (*rgb, alpha)
-
-
-def _available_kinds(transports: Iterable[Transport]) -> tuple[TransitKind, ...]:
-    return tuple(dict.fromkeys(
-        normalize_transit_kind(item.type)
-        for item in transports
-        if normalize_transit_kind(item.type) is not TransitKind.OTHER
-    ))
-
-
-def _stop_kind(mapdata: MapData, transport: Transport, node_id: int):
-    map_node = mapdata.node(node_id)
-    if map_node is not None and map_node.subsrv:
-        kind = normalize_stop_kind(map_node.subsrv.replace("PublicTransport", ""))
-        if kind.value != "OTHER":
-            return kind
-    return normalize_stop_kind(transport.type)
-
-
-def normalize_transit(mapdata: MapData, params: JobParams | None = None) -> NormalizedTransit:
-    """按节点和类型创建语义站点，并保留稳定路线。"""
-    params = params or JobParams()
-    from .native import cs2_document, source_transports
-    document = cs2_document(mapdata)
-    if document is not None:
-        available = tuple(line.kind for line in document.transit_lines)
-        enabled = set(params.normalized_enabled(available))
-        lines = tuple(replace(line) for line in document.transit_lines
-                      if line.kind is not TransitKind.OTHER
-                      and (params.enabled_line_ids is None or line.id in params.enabled_line_ids)
-                      and (params.enabled_types is None and params.view_all or line.kind in enabled))
+def normalize_transit(document: MapDocument) -> NormalizedTransit:
+    """完整网络先分组再按作业筛选，避免选择改变线路组与换乘站身份。"""
+    lines = tuple(line for line in document.transit_lines if line.kind is not TransitKind.OTHER)
+    if document.metadata.origin.game.casefold() == "cs2":
         selected = {line.id for line in lines}
-        routes = tuple(replace(route, stop_ids=list(route.stop_ids),
-                               path_segment_ids=list(route.path_segment_ids))
-                       for route in document.routes if route.line_id in selected)
+        routes = tuple(replace(route) for route in document.routes if route.line_id in selected)
         serving = {}
         for route in routes:
             for ident in route.stop_ids:
@@ -80,76 +37,38 @@ def normalize_transit(mapdata: MapData, params: JobParams | None = None) -> Norm
         stops = tuple(replace(stop, _identity_space="cs2-stop",
                               serving_line_ids=sorted(serving[stop.id]))
                       for stop in document.stops if stop.id in serving)
-        return NormalizedTransit(lines, stops, routes,
-            {line.id: line for line in source_transports(document) if line.id in selected},
-            {stop.stop_key: stop for stop in stops})
-    transports = [item for item in mapdata.transports
-                  if normalize_transit_kind(item.type) is not TransitKind.OTHER]
-    if params.enabled_line_ids is not None:
-        enabled_line_ids = set(params.enabled_line_ids)
-        transports = [item for item in transports if int(item.id) in enabled_line_ids]
-    enabled = set(params.normalized_enabled(_available_kinds(transports)))
-    if params.enabled_types is not None or not params.view_all:
-        transports = [item for item in transports if normalize_transit_kind(item.type) in enabled]
-
-    lines: list[TransitLine] = []
-    stops_by_key: dict[str, Stop] = {}
-    routes: list[Route] = []
-    source_lines: dict[int, Transport] = {}
-    for transport in transports:
-        kind = normalize_transit_kind(transport.type)
-        line = TransitLine(
-            id=transport.id,
-            name=transport.name or "",
-            kind=kind,
-            user_color=_user_color(transport.color),
-            source_raw=transport.type or "",
-        )
-        lines.append(line)
-        source_lines[line.id] = transport
-        stop_ids: list[int] = []
-        for source_stop in transport.stops:
-            map_node = mapdata.node(source_stop.node_id)
-            if map_node is None:
+    else:
+        by_key = {}
+        routes = []
+        for line in lines:
+            route = document.primary_route(line.id)
+            if route is None:
                 continue
-            stop_kind = _stop_kind(mapdata, transport, source_stop.node_id)
-            key = f"{int(source_stop.node_id)}:{stop_kind.value}"
-            stop = stops_by_key.get(key)
-            if stop is None:
-                stop = Stop(
-                    id=source_stop.node_id,
-                    network_node_id=source_stop.node_id,
-                    kind=stop_kind,
-                    name=DisplayName(source_stop.name or "", "game" if source_stop.name else "empty"),
-                    position=Vec3(map_node.pos.x, map_node.pos.y, map_node.pos.z),
-                    source_raw=map_node.subsrv or transport.type or "",
-                )
-                stops_by_key[key] = stop
-            if line.id not in stop.serving_line_ids:
-                stop.serving_line_ids.append(line.id)
-            # 路线保留源站序列，包括表示闭环的重复首尾站；语义站点身份单独去重。
-            stop_ids.append(stop.id)
-        if stop_ids:
-            routes.append(Route(
-                id=(line.id * 2 + 1),
-                line_id=line.id,
-                direction="outbound",
-                stop_ids=stop_ids,
-                is_closed=len(stop_ids) > 2 and stop_ids[0] == stop_ids[-1],
-                geometry_kind="stop_direct",
-                source_raw=transport.type or "",
-            ))
-
-    return NormalizedTransit(
-        lines=tuple(sorted(lines, key=lambda item: item.id)),
-        stops=tuple(stops_by_key.values()),
-        routes=tuple(routes),
-        source_lines=source_lines,
-        stop_by_key=stops_by_key,
-    )
+            nodes = []
+            for ident in route.stop_ids:
+                source = document.stop(ident)
+                if source is None or source.network_node_id is None:
+                    continue
+                node = document.node(source.network_node_id)
+                if node is None:
+                    continue
+                kind = source.kind if source.kind is not TransitKind.OTHER else line.kind
+                key = (node.id, kind)
+                if key not in by_key:
+                    by_key[key] = replace(source, id=node.id, position=node.pos, kind=kind,
+                                          serving_line_ids=[])
+                stop = by_key[key]
+                if line.id not in stop.serving_line_ids:
+                    stop.serving_line_ids.append(line.id)
+                nodes.append(node.id)
+            if nodes:
+                routes.append(replace(route, stop_ids=nodes, source_raw=route.source_raw or line.source_raw))
+        stops = tuple(by_key.values())
+        lines = tuple(sorted(lines, key=lambda line: line.id))
+    return NormalizedTransit(lines, stops, tuple(routes))
 
 
-def build_line_groups(mapdata: MapData, normalized: NormalizedTransit,
+def build_line_groups(mapdata: MapDocument, normalized: NormalizedTransit,
                       params: JobParams | None = None, *, stations=None) -> tuple[LineGroup, ...]:
     """不调用旧渲染代码，确定性地构建 CMM 线路分组。"""
     params = params or JobParams()
@@ -161,15 +80,16 @@ def build_line_groups(mapdata: MapData, normalized: NormalizedTransit,
                                   station_constraints(normalized.stops, params.station_merge))
     if stations is not None and params.grouping.sequence_fallback:
         station_of = {ident: station.id for station in stations for ident in station.member_stop_ids}
+    visits = {line.id: line_stop_ids(mapdata, line.id) for line in normalized.lines}
     lines = sorted(
         normalized.lines,
-        key=lambda item: (-len(normalized.source_lines[item.id].stops), item.id),
+        key=lambda item: (-len(visits[item.id]), item.id),
     )
 
     def sequence(line: TransitLine) -> list[int]:
         values: list[int] = []
-        for stop in normalized.source_lines[line.id].stops:
-            value = station_of.get(stop.node_id, int(stop.node_id))
+        for ident in visits[line.id]:
+            value = station_of.get(ident, ident)
             if not values or values[-1] != value:
                 values.append(value)
         return values
@@ -283,10 +203,3 @@ def build_line_groups(mapdata: MapData, normalized: NormalizedTransit,
 
 def group_index(groups: Iterable[LineGroup]) -> dict[int, LineGroup]:
     return {line.id: group for group in groups for line in group.members}
-
-
-class LineGroupingService:
-    """为偏好对象接口的调用方提供具名服务入口。"""
-
-    normalize = staticmethod(normalize_transit)
-    build = staticmethod(build_line_groups)

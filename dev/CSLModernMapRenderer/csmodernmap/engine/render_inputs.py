@@ -10,37 +10,11 @@ from ..export_region import dimensions_from_spans, document_bounds, normalize_bo
 from ..layers.registry import layer_directory
 from ..map_extent import document_city_bounds, document_tile_grid
 from ..output_profiles import (
-    OUTPUT_PROFILE_SETTING_KEY, OUTPUT_PROFILE_TARGETS, OUTPUT_SIZE_MAX, OUTPUT_SIZE_MIN,
+    OUTPUT_PROFILE_SETTING_KEY, OUTPUT_PROFILE_TARGETS,
     update_output_profile, validate_output_profile,
 )
 from ..poi_profiles import canonical_profile_target, profile_side
 from ..terrain import terrain_ui_state
-
-PREVIEW_SIZE = 1024
-_LEGACY_SIZES = {"4k": 3840, "8k": 7680, "16k": 16384, "32k": 32768}
-
-
-def resolution_to_pixels(val: str) -> int:
-    """兼容旧下拉项中的括号、分隔点和 K 单位。"""
-    text = (val or "").strip().lower()
-    if "(" in text and ")" in text:
-        try:
-            return int(text[text.index("(") + 1:text.index(")")])
-        except ValueError:
-            pass
-    if text in _LEGACY_SIZES:
-        return _LEGACY_SIZES[text]
-    try:
-        if "·" in text:
-            pixels = int(text.rsplit("·", 1)[1])
-        elif text.endswith("k"):
-            pixels = int(float(text[:-1]) * 1024)
-        else:
-            pixels = int(text)
-    except ValueError:
-        return PREVIEW_SIZE
-    return max(OUTPUT_SIZE_MIN, min(OUTPUT_SIZE_MAX, pixels))
-
 
 def get_output_profile(self, target: str) -> dict:
     if target not in OUTPUT_PROFILE_TARGETS:
@@ -58,14 +32,6 @@ def set_output_profile(self, target: str, profile) -> dict:
         self._apply_rotation(updated["rotation"])
     self._schedule_settings_save()
     return updated.copy()
-
-
-def set_size(self, value, persist: bool = True) -> None:
-    pixels = resolution_to_pixels(str(value))
-    if pixels and pixels != self.size:
-        self.size = pixels
-        if persist:
-            self._schedule_settings_save()
 
 
 def set_rotation(self, value, persist: bool = True) -> None:
@@ -88,11 +54,6 @@ def apply_rotation(self, rotation: int) -> None:
     values["rotation_var"] = f"{rotation}°"
     for target in OUTPUT_PROFILE_TARGETS:
         values[OUTPUT_PROFILE_SETTING_KEY][target]["rotation"] = rotation
-
-
-def set_aa(self, enabled: bool) -> None:
-    self.aa = bool(enabled)
-    self._schedule_settings_save()
 
 
 def world_rect(self) -> tuple[float, float, float, float]:
@@ -171,23 +132,6 @@ def base_job(self, size: int) -> dict:
             "size": int(size), "ui": self._capture_ui_state()}
 
 
-def build_job(self, size: int) -> dict:
-    return {**self._base_job(size), "aa": bool(self.aa), "job_kind": "normal"}
-
-
-def build_transit_job(self, opts=None) -> dict:
-    job = self._base_job(self.size)
-    if opts:
-        stations = self._view_section(False)["stations"]
-        options = {"merge_enabled": stations["merge"], "merge_range": stations["merge_range"], **opts}
-    else:
-        options = self.transit_options(style=job["ui"]["style_overrides"][job["style"]])
-    job.update(kind="transit", types=list(options.get("types") or []), opts=options,
-               aa=2 if self._settings["values"][OUTPUT_PROFILE_SETTING_KEY]["transit_png"]["aa"] else 1,
-               watermark_text=job["ui"]["watermark_text"])
-    return job
-
-
 def export_bounds(document, region):
     if region is None:
         return document_city_bounds(document)
@@ -234,11 +178,18 @@ def build_png_export_job(self, profile_target, region, profile, *, transit_optio
                          include_satellite=True) -> dict:
     transit = profile_target == "transit_png"
     size = profile["size"]
-    job = (self._build_transit_job(transit_options) if transit
-           else self._build_job(size))
-    job.update(size=size, elementScale=profile["elementScale"],
-               aa=(2 if profile["aa"] else 1) if transit else profile["aa"])
+    job = self._base_job(size)
     ui = job["ui"]
+    job.update(kind="transit" if transit else "normal", elementScale=profile["elementScale"], aa=profile["aa"])
+    if transit:
+        if transit_options:
+            stations = self._view_section(False)["stations"]
+            options = {"merge_enabled": stations["merge"], "merge_range": stations["merge_range"],
+                       **transit_options}
+        else:
+            options = self.transit_options(style=ui["style_overrides"][job["style"]])
+        job.update(types=list(options.get("types") or ()), opts=options,
+                   aa=2 if profile["aa"] else 1, watermark_text=ui["watermark_text"])
     ui.update(rotation=profile["rotation"], elementScale=profile["elementScale"])
     job["region"] = export_bounds(self.document, region)
     spans = oriented_spans(job["region"], ui["rotation"])

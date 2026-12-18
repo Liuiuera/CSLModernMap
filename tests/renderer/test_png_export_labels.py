@@ -9,9 +9,8 @@ from PIL import Image
 
 from csmodernmap import guir_backend as backend_module
 from csmodernmap.cmm import District, DisplayName, DocumentSession, Vec2
-from csmodernmap.data import Building, MapData, Point, Segment, SegmentType
+from csmodernmap.cmm import MapDocument
 from csmodernmap.gui_render_worker import _build_normal_renderer, run_render_task
-from cmm_test_factory import document_from_mapdata
 from csmodernmap.ui_contracts import ExportRequest, RenderRegion
 
 
@@ -30,18 +29,13 @@ def backend(tmp_path):
 
 
 def named_document(game):
-    data = MapData(segments=[Segment(
-        1, 1, 2, name="Road", icls="Road", custom_name="Named Road",
-        points=[Point(-7000, 0, -4000), Point(7000, 0, -4000)])],
-        segment_types={"Road": SegmentType(name="Road", road=True, car_lane_count=2)},
-        buildings=[Building(2, name="Hospital", custom_name="Named Hospital",
-                            category_id=("BUILDING_TITLE[Hospital]" if game == 'cs1'
-                                         else 'Assets.NAME[Hospital01]'),
-                            service="HealthCare", icls="HealthCare Facility", points=[
-                                Point(-100, 0, -100), Point(100, 0, -100),
-                                Point(100, 0, 100), Point(-100, 0, 100)])])
-    document = document_from_mapdata(data)
-    document.metadata.origin.game = game
+    document = MapDocument.from_dict(dict(metadata={"origin": {"game": game}},
+        networks=[dict(id=1, start_id=1, end_id=2, name="Road", kind="ROAD", level="BRANCH",
+                       display_name="Named Road", geometry=[[-7000, 0, -4000], [7000, 0, -4000]])],
+        buildings=[dict(id=2, name="Hospital", display_name=dict(text="Named Hospital", source="custom"),
+                        category_id="BUILDING_TITLE[Hospital]" if game == "cs1" else "Assets.NAME[Hospital01]",
+                        service="HealthCare", icls="HealthCare Facility",
+                        footprint=[[-100, -100], [100, -100], [100, 100], [-100, 100]])]))
     document.districts = [
         District(3, DisplayName("Named District", "custom"), "DISTRICT", "ORDINARY",
                  [Vec2(-4000, 4000)], position=Vec2(-4000, 4000)),
@@ -54,7 +48,6 @@ def named_document(game):
 @pytest.mark.parametrize("game,size,aa", [("cs1", 512, False), ("cs2", 1024, True)])
 def test_png_contains_each_enabled_name_and_respects_switches(backend, tmp_path, game, size, aa):
     backend.source_file = "named.cmm"
-    backend.size, backend.aa = size, aa
     backend.layer_visibility = {"poi": True, "label": True}
     backend.road_names = backend.district_names = True
     colors = {"road": "#ef0102", "district": "#03ee04"}
@@ -166,7 +159,7 @@ def test_interchange_names_and_label_layer_are_independent(backend, monkeypatch)
 
 def test_export_snapshot_is_independent_of_later_live_settings(backend, monkeypatch):
     backend.source_file = "before.cmm"
-    backend.size, backend.aa, backend.rotation = 2048, True, 90
+    backend.set_rotation(90)
     backend.layer_visibility = {"label": True, "poi": True, "road": True}
     backend.road_names = True
     backend.poi_hidden_categories = {"school"}
@@ -223,7 +216,7 @@ def test_export_snapshot_is_independent_of_later_live_settings(backend, monkeypa
     assert renderer.style.get("poi_icons.visual_merge_distance") is None
     assert renderer.style.get("poi_icons.png_export") is None
     assert renderer.style.get("poi_icons.building.show_name") is True
-    assert "detail_mode" not in backend._build_job(512)
+    assert "detail_mode" not in backend._base_job(512)
 
 
 def test_base_label_rules_and_local_collectors():
@@ -243,7 +236,7 @@ def test_base_label_rules_and_local_collectors():
 
     collect = Mock(return_value=[])
     pipeline = labeling.LabelPipeline(collectors={"ROAD_NAME": collect})
-    data = MapData()
+    data = MapDocument.from_dict({})
     assert pipeline.collect(data, {"use_game_names": True}) == []
     collect.assert_called_once_with(data, {"use_game_names": True})
     assert labeling.LabelPipeline().collectors["ROAD_NAME"] is labeling.collect_road_names

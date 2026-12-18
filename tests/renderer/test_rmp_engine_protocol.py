@@ -220,7 +220,7 @@ def test_rmp_session_skips_paint_geometry(monkeypatch):
                           session=session)
     assert result["stations"] and result["lines"]
     assert result["facilities"] == []
-    assert session.service_cache.get("_legacy_view", {}) is not None
+    assert not hasattr(session, "_legacy_view")
 
 
 def test_legacy_layout_overrides_ignore_retired_shared_segments():

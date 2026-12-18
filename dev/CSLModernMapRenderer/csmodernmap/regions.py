@@ -6,7 +6,7 @@ import random
 
 import numpy as np
 
-from .data import MapData
+from .cmm.model import MapDocument, NetworkKind, RoadLevel, TransitKind
 from .layers.district_layer import visible_administrative_districts
 
 SCENE_FEATURES = (
@@ -15,22 +15,30 @@ SCENE_FEATURES = (
 )
 
 
-def _world_bounds(mapdata: MapData):
+def _world_bounds(mapdata: MapDocument):
     """地图世界范围 (x0, z0, x1, z1)：terrain 网格优先，兜底实体包围盒外扩。
 
     完整存档覆盖 -8640~8640；裁剪小存档按自身地形网格范围，保证特写窗口
     始终落在有效数据内。
     """
-    expanded = getattr(mapdata, "expanded_city_bounds", None)
-    if expanded is not None:
-        return expanded
+    from .export_region import document_bounds
+    from .map_extent import hundred_tiles_bounds
     t = mapdata.terrain
-    if t.width > 0 and t.height > 0 and t.cell > 0:
-        return (t.origin_x, t.origin_z,
-                t.origin_x + t.width * t.cell, t.origin_z + t.height * t.cell)
-    x0, z0, x1, z1 = mapdata.bounds_2d()
-    pad = 100.0
-    return (x0 - pad, z0 - pad, x1 + pad, z1 + pad)
+    if hundred_tiles_bounds(mapdata) is not None or (t.cols > 0 and t.rows > 0 and t.cell > 0):
+        return document_bounds(mapdata)
+    from itertools import chain
+    points = chain((n.pos for n in mapdata.nodes),
+                   (p for s in mapdata.networks for p in s.geometry.points),
+                   (p for b in mapdata.buildings for p in b.footprint.points),
+                   (p for d in mapdata.administrative_districts
+                    for p in (d.boundary.points if d.boundary and d.boundary.points else (d.label_point,))
+                    if p is not None))
+    xs, zs = [], []
+    for point in points:
+        xs.append(point.x)
+        zs.append(point.z)
+    return (min(xs, default=0.) - 100, min(zs, default=0.) - 100,
+            max(xs, default=0.) + 100, max(zs, default=0.) + 100)
 
 
 def _block_reduce(arr, origin_x: float, origin_z: float, cell: float,
@@ -71,19 +79,17 @@ def _point_grid(xs, zs, grid: int, x0: float, z0: float,
     return out
 
 
-def _seg_len_grid(mapdata: MapData, grid: int, x0: float, z0: float,
+def _seg_len_grid(mapdata: MapDocument, grid: int, x0: float, z0: float,
                   x1: float, z1: float, pred) -> np.ndarray:
     """线段折线长度网格：类型满足 pred 的段按中点归格、长度累加。"""
     acc = np.zeros((grid, grid), dtype=float)
     span_x, span_z = x1 - x0, z1 - z0
     if span_x <= 0 or span_z <= 0:
         return acc
-    for seg in mapdata.segments:
-        st = (mapdata.segment_types.get(seg.name)
-              or mapdata.segment_types.get(seg.icls))
-        if st is None or not pred(st):
+    for seg in mapdata.networks:
+        if not pred(seg):
             continue
-        pts = seg.points
+        pts = mapdata.network_points(seg)
         if len(pts) < 2:
             continue
         length = 0.0
@@ -105,39 +111,52 @@ def _seg_len_grid(mapdata: MapData, grid: int, x0: float, z0: float,
     return acc
 
 
-def _feature_grid(mapdata: MapData, scene: str, grid: int,
+def _feature_grid(mapdata: MapDocument, scene: str, grid: int,
                   x0: float, z0: float, x1: float, z1: float) -> np.ndarray:
     """场景键 → 特征网格（值越大越可能被特写）。"""
     t = mapdata.terrain
     if scene == "water":
-        if t.watermap is not None and t.watermap.size:
-            return _block_reduce(t.watermap, t.origin_x, t.origin_z, t.cell,
+        if t.water_depth.values is not None and t.water_depth.values.size:
+            return _block_reduce(t.water_depth.values, t.origin.x, t.origin.z, t.cell,
                                  x0, z0, x1, z1, grid, lambda a: (a > 0.2).mean())
         return np.zeros((grid, grid))
     if scene == "terrain":
-        if t.heightmap is not None and t.heightmap.size:
-            return _block_reduce(t.heightmap, t.origin_x, t.origin_z, t.cell,
-                                 x0, z0, x1, z1, grid, np.std)
+        if t.height.values is not None and t.height.values.size:
+            return _block_reduce(t.height.values, t.origin.x, t.origin.z, t.cell,
+                                 x0, z0, x1, z1, grid, lambda a: np.std(a, dtype=float))
         return np.zeros((grid, grid))
     if scene == "roads":
         return _seg_len_grid(mapdata, grid, x0, z0, x1, z1,
-                             lambda st: bool(st.road or st.highway))
+                             lambda st: st.kind is NetworkKind.ROAD or st.level is RoadLevel.HIGHWAY)
     if scene == "railway":
         return _seg_len_grid(mapdata, grid, x0, z0, x1, z1,
-                             lambda st: bool(st.is_rail))
-    if scene == "transports":
+                             lambda st: st.is_track or bool(st.track_kinds))
+    if scene in ("transports", "poi"):
         xs, zs = [], []
-        for tr in mapdata.transports:
-            for stop in tr.stops:
-                no = mapdata.node(stop.node_id)
-                if no is not None:
-                    xs.append(no.pos.x)
-                    zs.append(no.pos.z)
+        if scene == "poi":
+            for po in mapdata.procedural_objects:
+                xs.append(po.pos.x)
+                zs.append(po.pos.z)
+        native = mapdata.metadata.origin.game.casefold() == "cs2"
+        for line in mapdata.transit_lines:
+            if scene == "poi" and line.kind is not TransitKind.BUS:
+                continue
+            route = mapdata.primary_route(line.id)
+            if route is None:
+                continue
+            for ident in route.stop_ids:
+                stop = mapdata.stop(ident)
+                if stop is None:
+                    continue
+                node = mapdata.node(stop.network_node_id) if not native and stop.network_node_id is not None else None
+                pos = node.pos if node is not None else stop.position
+                xs.append(pos.x)
+                zs.append(pos.z)
         return _point_grid(xs, zs, grid, x0, z0, x1, z1)
     if scene == "buildings":
         xs, zs = [], []
         for b in mapdata.buildings:
-            pts = b.points
+            pts = b.footprint.points
             if not pts:
                 continue
             n = len(pts)
@@ -146,27 +165,10 @@ def _feature_grid(mapdata: MapData, scene: str, grid: int,
         return _point_grid(xs, zs, grid, x0, z0, x1, z1)
     if scene == "zones":
         xs, zs = [], []
-        for d in visible_administrative_districts(mapdata):
-            for gx_, gz_ in d.grid_points:
-                xs.append(gx_)
-                zs.append(gz_)
-        for pk in mapdata.parks:
-            for gx_, gz_ in pk.grid_points:
-                xs.append(gx_)
-                zs.append(gz_)
-        return _point_grid(xs, zs, grid, x0, z0, x1, z1)
-    if scene == "poi":
-        xs, zs = [], []
-        for po in mapdata.procedural_objects:
-            xs.append(po.pos.x)
-            zs.append(po.pos.z)
-        for tr in mapdata.transports:
-            if tr.type == "Bus":
-                for stop in tr.stops:
-                    no = mapdata.node(stop.node_id)
-                    if no is not None:
-                        xs.append(no.pos.x)
-                        zs.append(no.pos.z)
+        for district in visible_administrative_districts(mapdata) + mapdata.park_zones:
+            for point in district.grid_points:
+                xs.append(point.x)
+                zs.append(point.z)
         return _point_grid(xs, zs, grid, x0, z0, x1, z1)
     # overall：建筑为主、道路/轨道为辅的混合场（各特征归一后加权）
     b = _feature_grid(mapdata, "buildings", grid, x0, z0, x1, z1)
@@ -179,7 +181,7 @@ def _feature_grid(mapdata: MapData, scene: str, grid: int,
 
 
 def closeup_region(
-    mapdata: MapData,
+    mapdata: MapDocument,
     scene: str = "overall",
     rng: random.Random | None = None,
     grid: int = 24,

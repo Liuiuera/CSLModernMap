@@ -5,17 +5,17 @@ from . import i18n
 from .building_categories import building_categories
 from .building_names import BuildingNames
 from .preview_scene import _polygon_geometry, _building_category
-from .services.poi.facility import _components
+from .services.poi.facility import building_components
 
 
 class BuildingCatalog:
     def __init__(self, document, use_game_names=False):
         self.document = document
         self.use_game_names = use_game_names
-        self.groups, _ = _components(document.buildings)
+        self.names = BuildingNames(document.buildings, use_game_names)
+        self.groups, _, _ = building_components(self.names.buildings)
         self.roots = {item.id: root for root, items in self.groups.items() for item in items}
         self.categories = building_categories(document)
-        self.names = BuildingNames(document.buildings, use_game_names)
 
     def rows(self, style=None):
         from .poi_color import POIColorResolver

@@ -145,6 +145,7 @@ def preview_theme(style: Any, options: dict[str, Any] | None = None) -> dict:
         "built_area": {
             "fill": built_area.get("color", "#F1F0EB"),
             "opacity": float(built_area.get("opacity", 1)),
+            "includeParks": bool(built_area.get("include_parks")),
             "bufferMeters": float(built_area.get("buffer_meters", 60.0)),
             "edgeMeters": (float(built_area.get("edge_meters", 0.0) or 0.0)
                            if terrain["mode"] != "simple" else 0.0),

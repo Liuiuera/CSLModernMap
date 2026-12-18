@@ -10,14 +10,13 @@ from ...cmm import (
     Station,
     StationMergeParams,
     Stop,
-    StopKind,
     TransitKind,
     Vec3,
     normalize_transit_kind,
 )
 
 
-def _category(kind: StopKind | TransitKind | str) -> str:
+def _category(kind: TransitKind | str) -> str:
     value = normalize_transit_kind(kind).value.casefold()
     if value in {"bus", "trolleybus", "tram"}:
         return "bus"
@@ -259,8 +258,3 @@ def group_stations(stops: Iterable[Stop], group_of: Mapping[int, LineGroup] | No
 def is_transfer_station(station: Station) -> bool:
     """换乘语义依据两个逻辑分组，而非两条源线路。"""
     return len(set(station.serving_group_ids)) >= 2
-
-
-class StationGroupingService:
-    group = staticmethod(group_stations)
-    is_transfer = staticmethod(is_transfer_station)

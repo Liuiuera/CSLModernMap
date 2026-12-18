@@ -6,7 +6,7 @@
 1. 按建筑 footprint 的完整多边形闭合绘制
 2. 按 service 归一化为 7 类：Residential/Commercial/Industrial/Office/
    PublicTransport/Beautification(Monument)/Public
-3. 子建筑组（含 sub_building_id 的主建筑 + 其子建筑）合并绘制，边框加粗 ×2
+3. 子建筑组（主建筑及其子建筑）合并绘制，边框加粗 ×2
 4. 使用 aggdraw（AGG 矢量渲染）→ 抗锯齿，边缘清晰
 5. POI 建筑着色（buildings.color_mode=poi）：POI 及同街区关联建筑
    使用映射图标实际主色的淡化版本；无法解析时使用 buildings.default
@@ -19,7 +19,7 @@ import aggdraw
 
 from ..spatial import building_bbox, intersects
 from .base import Layer, RenderContext
-from ..detail import classify_building_poi
+from ..services.poi.classifier import classify_building_poi
 from ..building_categories import building_categories, category_palette
 from ..poi_color import (
     get_poi_color_resolver, mix_white, poi_tint_mix_white,
@@ -148,15 +148,13 @@ class BuildingLayer(Layer):
                 if resolved is not None:
                     self._poi_building_colors[building.id] = resolved[1]
         # 公共交通图：公共交通建筑 → 线路色映射（按渲染上下文缓存）。
-        # 线路色推导经 MapDocumentView 从 CMM 惰性取数。
         self.line_colors = {}
         if self.transit_colored:
             from .. import transit
             cache_key = "transit_building_colors"
             cached = ctx.shared.get(cache_key)
             if cached is None:
-                cached = transit.building_line_colors(
-                    ctx.session._legacy_view())
+                cached = transit.building_line_colors(document)
                 ctx.shared[cache_key] = cached
             self.line_colors = cached
         self._agg = aggdraw.Draw(ctx.image)
@@ -165,7 +163,8 @@ class BuildingLayer(Layer):
         # 语义目录属于整个渲染上下文，分块不能把被裁剪的子对象误认成独立 POI。
         facility_catalog = ctx.shared.get("facility_group_catalog")
         if facility_catalog is None:
-            facility_catalog = build_facility_groups(document)
+            facility_catalog = (ctx.session.facility_catalog() if ctx.session is not None
+                                else build_facility_groups(document))
             ctx.shared["facility_group_catalog"] = facility_catalog
         groups = self._group_buildings(buildings, facility_catalog)
 
@@ -214,70 +213,25 @@ class BuildingLayer(Layer):
 
     def _group_buildings(
         self, buildings: list,
-        facility_catalog: FacilityGroupCatalog | None = None,
+        facility_catalog: FacilityGroupCatalog,
     ) -> list:
-        """按 SubBuildingId / ParentBuildingId 分组（简化 GroupBySubBuilding）。
-
-        子建筑父索引按 parent_building_id 一次性建立（O(N)），主建筑沿索引
-        递归收集子建筑，替换旧版在 while 循环内对全量 buildings 的线性扫描
-        （O(N²)，超大存档子建筑多时是建筑层卡死主因）。
-        """
-        by_id = {int(b.id): b for b in buildings}
+        """复用全图的结构分组，瓦片内只绘制可见成员，设施本身不合并。"""
+        by_id = {b.id: b for b in buildings}
         groups = []
         used = set()
-
-        # 优先使用世界坐标语义组件，只有子对象占地进入分块时也适用；设施分组不在此合并。
-        if facility_catalog is not None:
-            semantic_groups = {}
-            for building in sorted(buildings, key=lambda item: int(item.id)):
-                group = facility_catalog.group_for_building(int(building.id))
-                if (group is None
-                        or group.semantic_level is not SemanticLevel.COMPOSITE_BUILDING
-                        or group.id in semantic_groups):
-                    continue
-                members = [by_id[item] for item in group.member_building_ids
-                           if item in by_id]
-                if not members:
-                    continue
-                roots = [item for item in members
-                         if int(item.id) in group.root_building_ids]
-                main = roots[0] if roots else members[0]
-                ordered = [main] + [item for item in members if item is not main]
-                semantic_groups[group.id] = ordered
-                used.update(int(item.id) for item in ordered)
-                groups.append(ordered)
-
-        children_by_parent: dict[str, list] = {}
-        for b in buildings:
-            parent_id = (b.parent_building_id or getattr(b, "parent_id", None))
-            if parent_id:
-                children_by_parent.setdefault(
-                    str(parent_id), []).append(b)
-        for b in buildings:
-            if b.id in used:
+        for building in sorted(buildings, key=lambda item: item.id):
+            if building.id in used:
                 continue
-            child_id = b.sub_building_id or (
-                str(b.child_ids[0]) if getattr(b, "child_ids", None) else "")
-            parent_id = b.parent_building_id or getattr(b, "parent_id", None)
-            if child_id and not parent_id:
-                # 主建筑：沿父索引收集其所有子建筑（含递归孙建筑）
-                group = [b]
-                used.add(b.id)
-                stack = [str(b.id)]
-                while stack:
-                    pid = stack.pop()
-                    for c in children_by_parent.get(str(pid), ()):
-                        if c.id in used:
-                            continue
-                        used.add(c.id)
-                        group.append(c)
-                        if (c.sub_building_id or getattr(c, "child_ids", None)):
-                            stack.append(str(c.id))
-                groups.append(group)
-            else:
-                # 无子建筑关系的普通建筑 / 父建筑未纳入当前瓦片的孤儿 → 单组
-                used.add(b.id)
-                groups.append([b])
+            group = facility_catalog.group_for_building(building.id)
+            if group is None or group.semantic_level is not SemanticLevel.COMPOSITE_BUILDING:
+                continue
+            members = [by_id[key] for key in group.member_building_ids if key in by_id and key not in used]
+            if not members:
+                continue
+            main = next((item for item in members if item.id in group.root_building_ids), members[0])
+            groups.append([main] + [item for item in members if item is not main])
+            used.update(item.id for item in members)
+        groups.extend([item] for item in buildings if item.id not in used)
         return groups
 
     # ---- 绘制 ----

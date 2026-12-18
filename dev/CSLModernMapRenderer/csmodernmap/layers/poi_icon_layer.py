@@ -27,7 +27,7 @@ from typing import Callable, List, Optional, Tuple
 
 from PIL import Image, ImageDraw, ImageFont
 
-from ..data import MapData
+from ..cmm import MapDocument
 from .._paths import cn_icons_dir, icons_library_dir
 from ..fonts import load_pillow_font
 from ..poi_color import dominant_icon_rgb
@@ -200,7 +200,7 @@ class POIIconLayer(Layer):
         return cache[key]
 
     def _service_poi_items(
-        self, mapdata: MapData, cfg: dict, min_priority: int,
+        self, mapdata: MapDocument, cfg: dict, min_priority: int,
         show_categories: set,
     ) -> List[POIItem]:
         """把世界坐标 POI 适配为图层使用的像素域对象。"""
@@ -352,7 +352,6 @@ class POIIconLayer(Layer):
             cfg = _sublayer_config(ctx.style.get("poi_icons", {}), self.sublayer, policy, self.force_detail)
             if cfg is None:
                 return
-        mapdata = ctx.session._legacy_view() if ctx.session is not None else document
         active_profile = _active_profile(cfg)
         static_profile = active_profile.get("target") in {"normal_png", "transit_png"}
 
@@ -395,7 +394,7 @@ class POIIconLayer(Layer):
         show_categories = set(cfg.get("categories", []))
 
         # 从统一世界坐标目录适配全部候选对象，源识别在目录阶段完成。
-        pois = self._collect_pois(mapdata, min_priority, show_categories)
+        pois = self._collect_pois(document, min_priority, show_categories)
         # 空白图标表示明确不绘制，聚类前移除以免抑制邻近符号。
         pois = [poi for poi in pois if self.icon_map.icon_status(poi.icon_id) in {"visible", "empty"}]
         if not pois:
@@ -481,7 +480,7 @@ class POIIconLayer(Layer):
 
     def _collect_pois(
         self,
-        mapdata: MapData,
+        mapdata: MapDocument,
         min_priority: int,
         show_categories: set,
         buildings: list | None = None,

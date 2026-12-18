@@ -182,7 +182,7 @@ class ReadRecovery:
             or not removed["district"].isdisjoint(item.source_zone_ids)
             or item.parent_group_id in removed["facility_group"])
         derived.pois = discard(derived.pois, "poi", lambda item:
-            lost(item.primary_ref.kind, item.primary_ref.id) or item.group_id in removed["facility_group"]
+            lost(item.source.kind, item.source.id) or item.group_id in removed["facility_group"]
             or item.parent_poi_id in removed["poi"])
         derived.labels = discard(derived.labels, "label", lambda item: lost(item.ref_kind, item.ref_id))
 

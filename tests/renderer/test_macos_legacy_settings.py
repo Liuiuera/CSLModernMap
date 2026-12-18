@@ -167,7 +167,7 @@ def test_split_map_display_retains_name_preferences_for_preview_and_png(tmp_path
         assert not backend.map_layer_visibility()["poi"]
         assert backend.preview_theme(map_symbols=False)["poiVisibility"] == saved
 
-        job = backend._build_job(2048)
+        job = backend._base_job(2048)
         backend._attach_poi_render_config(job, "normal_png")
         renderer = _build_normal_renderer(job["ui"], job["style"], job["layers"], job["size"], "normal")
         cfg = renderer.style.data["poi_icons"]

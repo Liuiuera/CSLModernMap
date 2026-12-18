@@ -10,7 +10,8 @@ from PIL import Image, ImageDraw, ImageFont
 from .. import transit, transit_badge_layout
 from .._paths import resource_dir
 from ..cmm import TransitKind
-from ..data import MapData, Point
+from ..cmm import MapDocument
+from ..services.transit.geometry import WorldPoint as Point, track_chain_points
 from ..fonts import load_pillow_font
 from ..path_model import bounded_offset, from_point_list, normalize_angle
 from ..performance import perf_span
@@ -194,7 +195,7 @@ def _stable_corridor_line_ids(line_ids, tr_by_id: dict) -> list[int]:
 
     def sort_key(tid):
         tr = tr_by_id.get(tid)
-        mode = ((transit.normalize_type(tr.type) or tr.type)
+        mode = ((transit.normalize_type(tr.kind) or tr.kind)
                 if tr is not None else "")
         return (
             mode_priority.get(mode, len(mode_priority)),
@@ -205,22 +206,22 @@ def _stable_corridor_line_ids(line_ids, tr_by_id: dict) -> list[int]:
     return sorted(dict.fromkeys(line_ids), key=sort_key)
 
 
-def _connected_segment_chains(mapdata: MapData,
+def _connected_segment_chains(mapdata: MapDocument,
                               segment_ids) -> list[tuple[list[int], int]]:
     """把同样式的实体线段追踪为最长无分支链。"""
     segments = {
-        int(segment_id): mapdata.segment(int(segment_id))
+        int(segment_id): mapdata.network(int(segment_id))
         for segment_id in dict.fromkeys(segment_ids)
-        if mapdata.segment(int(segment_id)) is not None
+        if mapdata.network(int(segment_id)) is not None
     }
     adjacency: dict[int, list[int]] = {}
     isolated = []
     for segment_id, segment in segments.items():
-        if segment.start_node_id == segment.end_node_id:
-            isolated.append(([segment_id], segment.start_node_id))
+        if segment.start_id == segment.end_id:
+            isolated.append(([segment_id], segment.start_id))
             continue
-        adjacency.setdefault(segment.start_node_id, []).append(segment_id)
-        adjacency.setdefault(segment.end_node_id, []).append(segment_id)
+        adjacency.setdefault(segment.start_id, []).append(segment_id)
+        adjacency.setdefault(segment.end_id, []).append(segment_id)
     for values in adjacency.values():
         values.sort()
 
@@ -235,9 +236,9 @@ def _connected_segment_chains(mapdata: MapData,
             unused.remove(segment_id)
             chain.append(segment_id)
             segment = segments[segment_id]
-            next_node = (segment.end_node_id
-                         if node == segment.start_node_id
-                         else segment.start_node_id)
+            next_node = (segment.end_id
+                         if node == segment.start_id
+                         else segment.start_id)
             candidates = [candidate
                           for candidate in adjacency.get(next_node, ())
                           if candidate in unused]
@@ -258,9 +259,9 @@ def _connected_segment_chains(mapdata: MapData,
     while unused:
         first_segment = min(unused)
         segment = segments[first_segment]
-        chain = follow(segment.start_node_id, first_segment)
+        chain = follow(segment.start_id, first_segment)
         if chain:
-            chains.append((chain, segment.start_node_id))
+            chains.append((chain, segment.start_id))
     return chains
 
 
@@ -378,7 +379,6 @@ class TransportLayer(Layer):
         self._artwork = None
 
     def render(self, ctx: RenderContext, document) -> None:
-        mapdata = ctx.session._legacy_view() if ctx.session is not None else document
         cfg = ctx.style.get("transports", {})
         if cfg.get("abstract") or cfg.get("pure"):
             raise ValueError("原生地铁 PNG 已退役，请使用 RMP 工程编辑器")
@@ -405,11 +405,11 @@ class TransportLayer(Layer):
 
         lines_visible = cfg.get("lines_visible", True)
         composite = (cfg.get("transit_view") or {}).get("composite_corridors", True)
-        context_key = ("transport.context", id(mapdata), id(cfg), tuple(enabled), self.transit_view)
+        context_key = ("transport.context", id(document), id(cfg), tuple(enabled), self.transit_view)
         if context_key not in ctx.shared:
             ctx.shared[context_key] = build_transit_context(
-                mapdata, cfg, enabled, facilities=False, session=ctx.session)
-        self._transit_model, self._render_lines, self._geometry_by_line_id = ctx.shared[context_key]
+                document, cfg, enabled, facilities=False, session=ctx.session)
+        self._transit_model, self._geometry_by_line_id = ctx.shared[context_key]
         if (ctx.session is not None and lines_visible and composite
                 and any(line.kind == TransitKind.BUS for line in self._transit_model.lines)):
             from ..carrier import build_bus_corridors
@@ -423,23 +423,22 @@ class TransportLayer(Layer):
 
         self._view_colors = {}
         if "line_color_mode" in cfg:
-            lines = ctx.session.document.transit_lines if ctx.session is not None else mapdata.transports
+            lines = document.transit_lines
             self._view_colors = view_line_colors(lines, cfg["line_color_mode"])
-        self._raw_line_by_id = {line.id: line for line in self._render_lines}
         self._line_by_id = {line.id: line for line in self._transit_model.lines}
         line_cfg = cfg.get("line") or {}
         self._halo_color = str(line_cfg.get("halo_color", "#FFFFFF"))
         self._halo_ratio = float(line_cfg.get("halo_ratio", 1.6))
         self._round_factor = float(line_cfg.get("round_factor", 3.0))
 
-        lines = self._render_lines if lines_visible else ()
+        lines = self._transit_model.lines if lines_visible else ()
         if lines:
             agg = aggdraw.Draw(ctx.image)
             if self.transit_view and composite:
-                self._draw_bundles(agg, self._bundle_plans(lines, mapdata))
+                self._draw_bundles(agg, self._bundle_plans(lines, document))
             else:
                 for index, line in enumerate(lines):
-                    ctx.report(index / len(lines), line.name or line.type)
+                    ctx.report(index / len(lines), line.name or line.kind)
                     if self._artwork is not None:
                         self._artwork.prefix = f"line:{line.id}"
                     self._draw_line(agg, line)
@@ -449,7 +448,7 @@ class TransportLayer(Layer):
         if lines and label.get("enabled", True) and ctx.zoom >= float(label.get("min_zoom", 0.5)):
             samples = max(int(cfg.get("smooth", 10) * ctx.zoom), 6)
             if self.transit_view:
-                draw_labels = partial(self._draw_line_labels_view, mapdata, samples)
+                draw_labels = partial(self._draw_line_labels_view, samples)
                 if self._artwork is None:
                     draw_labels()
                 else:
@@ -462,7 +461,7 @@ class TransportLayer(Layer):
                         self._draw_line_labels(line, pts, label, placed)
 
         station = cfg.get("station") or {}
-        if self._render_lines and station.get("enabled") and ctx.zoom >= float(station.get("min_zoom", 0.5)):
+        if self._transit_model.lines and station.get("enabled") and ctx.zoom >= float(station.get("min_zoom", 0.5)):
             from .poi_icon_layer import POIIconLayer
             items = self._station_poi_items(station)
             POIIconLayer().render_station_items(ctx, items)
@@ -480,7 +479,7 @@ class TransportLayer(Layer):
         # 徽章沿整条线路排布，不能按可见片段重新起算间距。
         geometry = self._geometry_by_line_id[line.id]
         pts = self._project(geometry.points)
-        td = transit.type_def(line.type)
+        td = transit.type_def(line.kind)
         if td.schematic_fallback and not td.track_flag:
             return _catmull_rom(pts, samples)
         return pts
@@ -510,7 +509,7 @@ class TransportLayer(Layer):
             return list(self._visible_paths(geometry.parts or (geometry.points,), width))
 
     def _lane(self, line):
-        td = transit.type_def(line.type)
+        td = transit.type_def(line.kind)
         return {"color": self._resolve_color(line, td), "width": self._resolve_width(td),
                 "dash": self._resolve_dash(td)}
 
@@ -532,13 +531,13 @@ class TransportLayer(Layer):
         # 同一逻辑线路的去返程共用一条色带。不同线路即使同色也保留各自的槽位。
         lanes = []
         seen = set()
-        for line_id in _stable_corridor_line_ids(occupants, self._raw_line_by_id):
+        for line_id in _stable_corridor_line_ids(occupants, self._line_by_id):
             group = self._transit_model.group_of.get(line_id)
             if group is not None:
                 if group.id in seen:
                     continue
                 seen.add(group.id)
-            lanes.append(self._lane(self._raw_line_by_id[line_id]))
+            lanes.append(self._lane(self._line_by_id[line_id]))
         return lanes
 
     def _bundle_plans(self, line_list, mapdata):
@@ -547,8 +546,8 @@ class TransportLayer(Layer):
         traced_lines = set()
 
         for index, tr in enumerate(line_list):
-            self.ctx.report(index / len(line_list), tr.name or tr.type)
-            td = transit.type_def(tr.type)
+            self.ctx.report(index / len(line_list), tr.name or tr.kind)
+            td = transit.type_def(tr.kind)
             if td is None or td.airborne:
                 continue
             if not (td.chain_preferred or td.schematic_fallback):
@@ -559,13 +558,10 @@ class TransportLayer(Layer):
             if geometry.parts:
                 continue  # 显式有向区间使用原生点列，不经旧网络节点重新定向。
             valid_ids = [segment_id for segment_id in geometry.path_segment_ids
-                         if mapdata.segment(segment_id) is not None]
+                         if mapdata.network(segment_id) is not None]
             if not valid_ids:
                 continue
-            first_node = next((node for stop in tr.stops
-                               if (node := mapdata.node(stop.node_id)) is not None), None)
-            if first_node is None or len(mapdata._chain_to_points(
-                    valid_ids, first_node.pos)) < 2:
+            if len(geometry.points) < 2:
                 continue
             traced_lines.add(tr.id)
             for segment_id in dict.fromkeys(valid_ids):
@@ -596,7 +592,7 @@ class TransportLayer(Layer):
                 node = mapdata.node(start_node)
                 if node is None:
                     continue
-                points = mapdata._chain_to_points(segment_ids, node.pos)
+                points = track_chain_points(mapdata, segment_ids, node.pos)
                 for pixels, _ in self._visible_paths((points,), width):
                     plans.append({
                         "points": pixels,
@@ -773,9 +769,9 @@ class TransportLayer(Layer):
             color = None
             if not transfer:
                 for line_id in station.serving_line_ids:
-                    line = self._raw_line_by_id.get(line_id)
+                    line = self._line_by_id.get(line_id)
                     if line is not None:
-                        color = self._resolve_color(line, transit.type_def(line.type))
+                        color = self._resolve_color(line, transit.type_def(line.kind))
                         break
             name_style = {
                 "name_size": font_size,
@@ -845,7 +841,7 @@ class TransportLayer(Layer):
         interval_px = float(cfg.get("repeat_interval", 600)) * layout_scale
         min_gap = float(cfg.get("min_gap", 350)) * layout_scale
         max_per_line = int(cfg.get("max_per_line", 4))
-        line_color = self._resolve_color(tr, transit.type_def(tr.type))
+        line_color = self._resolve_color(tr, transit.type_def(tr.kind))
         rgb = hex_to_rgb(line_color)
 
         # 累计弧长
@@ -906,7 +902,7 @@ class TransportLayer(Layer):
 
     # ---- 公共交通图：重合线路拼接标签（参考逆向 MergedLineNumbering） ----
 
-    def _draw_line_labels_view(self, mapdata, samples):
+    def _draw_line_labels_view(self, samples):
         """按共享预设放置沿线标签，并横向拼接相近的线路标签。"""
         layout_scale = self._pixel_aa
         raster_scale = 4 if self._artwork else 1
@@ -922,9 +918,9 @@ class TransportLayer(Layer):
         candidate_limit = max(int(lv['candidate_limit']), int(lv['max_per_line']))
         # 收集所有启用线路的沿线候选点
         cands: list = []
-        for tr in sorted(self._render_lines, key=lambda line: line.id) if self._artwork else self._render_lines:
-            td = transit.type_def(tr.type)
-            kind = transit.normalize_type(tr.type) or tr.type
+        for tr in sorted(self._transit_model.lines, key=lambda line: line.id) if self._artwork else self._transit_model.lines:
+            td = transit.type_def(tr.kind)
+            kind = transit.normalize_type(tr.kind) or tr.kind
 
             if not tr.name:
                 continue
@@ -941,28 +937,12 @@ class TransportLayer(Layer):
         obstacle_points = []
         seen_obstacles = set()
 
-        # CS2 的同一节点可服务多条线路，按线路和节点一次索引原生站点。
-        station_keys = {key for station in self._transit_model.stations for key in station.member_stop_keys}
-        stops = {}
         for stop in self._transit_model.stops:
-            if stop.stop_key in station_keys:
-                for line_id in stop.serving_line_ids:
-                    stops.setdefault((line_id, stop.key.node_id), stop)
-        for tr in self._render_lines:
-            for stop in tr.stops:
-                semantic = stops.get((tr.id, int(stop.node_id)))
-                if semantic is not None and semantic.key.namespace:
-                    position = semantic.position
-                else:
-                    node = mapdata.node(stop.node_id)
-                    position = node.pos if node is not None else None
-                if position is None:
-                    continue
-                px, py = self.ctx.transform(position.x, position.z)
-                key = (int(round(px)), int(round(py)))
-                if key not in seen_obstacles:
-                    seen_obstacles.add(key)
-                    obstacle_points.append((px, py))
+            px, py = self.ctx.transform(stop.position.x, stop.position.z)
+            key = (int(round(px)), int(round(py)))
+            if key not in seen_obstacles:
+                seen_obstacles.add(key)
+                obstacle_points.append((px, py))
 
         # 先生成所有实际尺寸的徽章，再综合评价：画布外溢、站点/POI
         # 冲突、当前交通图像素占用、最近净空。评分最低者优先放置。

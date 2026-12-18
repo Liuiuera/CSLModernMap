@@ -25,7 +25,7 @@ from ...services.station import (
 from .color import resolve_auto_colors
 from .facility import match_facilities
 from .geometry import resolve_route_geometry
-from .grouping import build_line_groups, normalize_transit
+from .grouping import build_line_groups, group_index, normalize_transit
 from .name import resolve_station_names, resolve_stop_names
 from .visibility import build_visibility
 from .topology import build_physical_topologies
@@ -81,29 +81,15 @@ def build_transit_model(
     job_params: JobParams | None = None,
     station_fix=None,
     *,
-    station_fix_path=None,
-    station_fixes=None,
-    fixes=None,
     name_index=None,
     name_index_factory=None,
     facilities=True,
+    facility_options=None,
 ) -> TransitModel:
-    """纯函数式规范化 MapData 并推导线路、路线、站点、颜色和细节等级，不修改源数据或渲染缓存。"""
-    provided = [value is not None for value in
-                (station_fix, station_fix_path, station_fixes, fixes)]
-    if sum(provided) > 1:
-        raise TypeError(
-            "only one of station_fix, station_fix_path, station_fixes, fixes may be supplied"
-        )
-    if station_fixes is not None:
-        station_fix = station_fixes
-    if fixes is not None:
-        station_fix = fixes
-    if station_fix_path is not None:
-        station_fix = station_fix_path
+    """纯函数式规范化 MapDocument 并推导线路、路线、站点、颜色和细节等级，不修改源数据或渲染缓存。"""
     params = job_params or JobParams()
-    from .native import cs2_document, station_constraints, migrate_sidecar
-    document = cs2_document(mapdata)
+    from .native import station_constraints, migrate_sidecar
+    cs2 = mapdata.metadata.origin.game.casefold() == "cs2"
     normalized = normalize_transit(mapdata)
     enabled = set(params.normalized_enabled([line.kind for line in normalized.lines]))
     allowed = None if params.enabled_line_ids is None else set(params.enabled_line_ids)
@@ -113,11 +99,11 @@ def build_transit_model(
                                      name_index_factory=name_index_factory)
     # CS2 线路分组按站点序列比较。先确定成员，服务组 ID 在确定线路组后再填。
     stations = None
-    if document is not None and params.grouping.sequence_fallback:
+    if cs2 and params.grouping.sequence_fallback:
         initial_merge = station_constraints(named_stops, params.station_merge)
         stations = group_stations(named_stops, None, initial_merge)
     groups = build_line_groups(mapdata, normalized, params, stations=stations)
-    group_of = {line.id: group for group in groups for line in group.members}
+    group_of = group_index(groups)
     named_stops = tuple(replace(
         stop,
         serving_group_ids=tuple(dict.fromkeys(
@@ -125,21 +111,17 @@ def build_transit_model(
             if line_id in group_of
         )),
     ) for stop in named_stops)
-    normalized = replace(normalized, stops=named_stops,
-                         stop_by_key={item.stop_key: item for item in named_stops})
+    stop_by_key = {item.stop_key: item for item in named_stops}
 
-    source_map = (getattr(mapdata, "_source_path", None)
-                  or getattr(mapdata, "source_path", None))
+    source_map = mapdata.metadata.source_path
     sidecar = station_fix
-    if sidecar is None:
-        sidecar = getattr(mapdata, "_station_fix_path", None)
     if not isinstance(sidecar, (StationSidecar, Mapping)) and sidecar is not False:
         sidecar = load_station_sidecar_if_present(source_map, sidecar)
     elif isinstance(sidecar, Mapping):
         from ...services.station import parse_station_sidecar
         sidecar = parse_station_sidecar(sidecar)
     sidecar_issues = []
-    if sidecar is not None and sidecar is not False and document is not None:
+    if sidecar is not None and sidecar is not False and cs2:
         try:
             sidecar = migrate_sidecar(sidecar, named_stops, source_map)
         except StationSidecarError as exc:
@@ -166,11 +148,11 @@ def build_transit_model(
                 group_of[line_id].id for line_id in station.serving_line_ids
             ))
     else:
-        if document is not None:
+        if cs2:
             params = replace(params, station_merge=station_constraints(named_stops, params.station_merge))
         stations = group_stations(named_stops, group_of, params.station_merge)
     stations, physical_topologies, physical_legs, topology_issues = build_physical_topologies(
-        mapdata, normalized.source_lines, named_stops, stations, group_of, params.station_merge)
+        mapdata, normalized.lines, named_stops, stations, group_of, params.station_merge)
     stations = resolve_station_names(mapdata, stations, named_stops, names_resolved=True)
     if sidecar is not None and sidecar is not False:
         applied = apply_station_fixes(
@@ -178,12 +160,6 @@ def build_transit_model(
         )
         stations = applied.stations
         sidecar_issues.extend(applied.issues)
-    if facilities and stations:
-        facility_map = match_facilities(mapdata, stations)
-        for station in stations:
-            link = facility_map.get(str(station.id))
-            if link is not None:
-                station.facilities = [link]
 
     visible_groups = []
     for group in groups:
@@ -193,22 +169,19 @@ def build_transit_model(
                                           overlay_ids=group.overlay_ids.intersection(selected_ids)))
     groups = tuple(visible_groups)
     derived_routes: list[Route] = []
-    if document is not None:
+    if cs2:
         derived_routes = [replace(route, group_id=group_of[route.line_id].id)
                           for route in normalized.routes if route.line_id in selected_ids]
     else:
         routes_by_line = {route.line_id: route for route in normalized.routes}
         geometry_cache: dict = {}
         for group in groups:
-            primary_source = normalized.source_lines.get(group.primary.id)
-            if primary_source is None:
-                continue
             primary_route = routes_by_line.get(group.primary.id)
             if primary_route is None:
                 continue
             loop = physical_topologies[group.primary.id].kind == "cycle"
             primary_geometry = resolve_route_geometry(
-                mapdata, primary_source, group.primary.kind, cache=geometry_cache)
+                mapdata, group.primary, cache=geometry_cache)
             if loop:
                 derived_routes.append(replace(
                     primary_route,
@@ -240,14 +213,20 @@ def build_transit_model(
         if selected_ids.isdisjoint(station.serving_line_ids):
             continue
         members = [key for key in station.member_stop_keys
-                   if not selected_ids.isdisjoint(normalized.stop_by_key[key].serving_line_ids)]
+                   if not selected_ids.isdisjoint(stop_by_key[key].serving_line_ids)]
         visible_stations.append(replace(
             station,
             member_stop_keys=members,
-            member_stop_ids=[normalized.stop_by_key[key].id for key in members],
+            member_stop_ids=[stop_by_key[key].id for key in members],
             serving_line_ids=[ident for ident in station.serving_line_ids if ident in selected_ids],
             serving_group_ids=[ident for ident in station.serving_group_ids if ident in visible_group_ids],
         ))
+    if facilities and visible_stations:
+        links = match_facilities(mapdata, stations, visible=visible_stations, options=facility_options)
+        for station in visible_stations:
+            link = links.get(str(station.id))
+            if link is not None:
+                station.facilities = [link]
     return TransitModel(
         job_params=params,
         lines=tuple(line for line in normalized.lines if line.id in selected_ids),
@@ -256,7 +235,7 @@ def build_transit_model(
         stops=tuple(replace(stop, serving_line_ids=[ident for ident in stop.serving_line_ids if ident in selected_ids])
                     for stop in named_stops if selected_ids.intersection(stop.serving_line_ids)),
         stations=tuple(visible_stations),
-        group_of={line.id: group for group in groups for line in group.members},
+        group_of=group_index(groups),
         auto_colors=auto_colors,
         visibility=visibility,
         issues=(*tuple(str(issue) for issue in sidecar_issues),
@@ -264,12 +243,7 @@ def build_transit_model(
                     issue.startswith((f"Line {ident}:", f"Line {ident},")) for ident in selected_ids))),
         physical_topologies={ident: value for ident, value in physical_topologies.items() if ident in selected_ids},
         physical_legs={ident: value for ident, value in physical_legs.items() if ident in selected_ids},
-        source_lines={ident: line for ident, line in normalized.source_lines.items() if ident in selected_ids},
         station_fix_applied=bool(
             isinstance(sidecar, StationSidecar) and sidecar.edits
         ),
     )
-
-
-# 保留站点领域的公开构建名称，让调用方无需知道后续推导属于哪个兼容模块。
-build_station_model = build_transit_model

@@ -202,7 +202,7 @@ def export_interchanges(backend, args, target, options, warnings):
     enabled = [item for item in layers(args.view) if visibility[item.settings_key]]
     job = file_export.interchange_job_inputs(backend, dict(options, layers=[item.settings_key for item in enabled]))
     layout = job["request"]
-    items = layout.select(backend.session._legacy_view())
+    items = layout.select(backend.session.document)
     if not items:
         raise CliError(3, "FEATURE_UNAVAILABLE", "该地图没有可识别的高速立交", feature="interchanges")
     cols, (width, height) = mosaic_layout(len(items), (layout.tile_size, layout.tile_size), layout.cols)

@@ -45,7 +45,7 @@ def build_transit_artwork(job, document, *, document_epoch, revision,
         raise ValueError("Artwork session belongs to another document")
     from . import transit
     from .i18n import tr
-    present = {transit.normalize_type(item.type) for item in session._legacy_view().transports}
+    present = {transit.normalize_type(item.kind) for item in session.document.transit_lines}
     types = [item for item in request["types"] if item in present]
     if request["types"] and not types and request["opts"].get("line_ids") != []:
         raise ValueError(tr("gui.transit.no_transport"))
@@ -145,7 +145,7 @@ def build_transit_artwork(job, document, *, document_epoch, revision,
     if "watermark" in request["layers"]:
         watermark = Image.new("RGBA", size)
         WatermarkLayer.draw_on_image(watermark,
-            overlay.style, session._legacy_view(),
+            overlay.style, session.document,
             custom_text=request.get("watermark_text"))
         box = watermark.getbbox()
         if box is not None:

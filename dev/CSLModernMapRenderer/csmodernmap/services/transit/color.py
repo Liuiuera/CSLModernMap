@@ -103,14 +103,6 @@ def display_color(line, model, type_style, type_default, view_colors):
     return "#%02X%02X%02X" % rgb
 
 
-assign_auto_colors = resolve_auto_colors
-
-
-class AutoColorService:
-    resolve = staticmethod(resolve_auto_colors)
-    effective = staticmethod(effective_color)
-
-
 def hex_palette(values: list[str]) -> list[tuple[int, int, int]]:
     """YAML 十六进制色板 → RGB 三元组列表（非法条目跳过）。"""
     out: list[tuple[int, int, int]] = []

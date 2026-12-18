@@ -17,7 +17,7 @@ from typing import Any, Callable, List, Mapping, Optional
 
 from PIL import Image
 
-from .data import MapData, Node, Segment
+from .cmm.model import MapDocument, NetworkNode, RoadLevel, SegmentMode
 from .i18n import tr
 
 EPS = 300.0      # 聚类半径（游戏单位）
@@ -71,33 +71,28 @@ class InterchangeRequest:
             "margin": self.margin, "min_dirs": self.min_dirs,
         }
 
-    def select(self, mapdata: MapData) -> list[dict]:
+    def select(self, mapdata: MapDocument) -> list[dict]:
         return detect_interchanges(mapdata, eps=self.eps, min_pts=self.min_pts,
                                    margin=self.margin, min_dirs=self.min_dirs)[:self.top_count]
 
 
 # ---- 识别 ----
 
-def _seg_type(mapdata: MapData, seg: Segment):
-    return mapdata.segment_types.get(seg.name) or mapdata.segment_types.get(seg.icls)
-
-
-def highway_junction_nodes(mapdata: MapData) -> List[Node]:
+def highway_junction_nodes(mapdata: MapDocument) -> List[NetworkNode]:
     """高速汇聚节点：≥3 段高速相连。"""
     counts: dict = {}
-    for s in mapdata.segments:
-        st = _seg_type(mapdata, s)
-        if not st or not st.highway:
+    for s in mapdata.networks:
+        if s.level is not RoadLevel.HIGHWAY:
             continue
-        counts[s.start_node_id] = counts.get(s.start_node_id, 0) + 1
-        counts[s.end_node_id] = counts.get(s.end_node_id, 0) + 1
+        counts[s.start_id] = counts.get(s.start_id, 0) + 1
+        counts[s.end_id] = counts.get(s.end_id, 0) + 1
     return [n for nid, cnt in counts.items() if cnt >= 3
             for n in [mapdata.node(nid)] if n]
 
 
-def _cluster_nodes(nodes: List[Node], eps: float = EPS) -> List[List[Node]]:
+def _cluster_nodes(nodes: List[NetworkNode], eps: float = EPS) -> List[List[NetworkNode]]:
     """贪心聚类：与任一已有簇中心距离 <= eps 则并入。"""
-    clusters: List[List[Node]] = []
+    clusters: List[List[NetworkNode]] = []
     centers: List[tuple] = []
     for n in nodes:
         best = -1
@@ -111,7 +106,6 @@ def _cluster_nodes(nodes: List[Node], eps: float = EPS) -> List[List[Node]]:
             best = len(clusters) - 1
         clusters[best].append(n)
         k = len(clusters[best])
-        clusters[best] = clusters[best]  # 占位
         centers[best] = (
             sum(q.pos.x for q in clusters[best]) / k,
             sum(q.pos.z for q in clusters[best]) / k,
@@ -119,27 +113,7 @@ def _cluster_nodes(nodes: List[Node], eps: float = EPS) -> List[List[Node]]:
     return clusters
 
 
-def _seg_len(seg: Segment) -> float:
-    pts = seg.points
-    if len(pts) < 2:
-        return 0.0
-    return sum(math.hypot(b.x - a.x, b.z - a.z) for a, b in zip(pts, pts[1:]))
-
-
-def _seg_mode(mapdata: MapData, seg: Segment) -> str:
-    """tunnel / elevated / ground（同 road_layer._mode）。"""
-    n0 = mapdata.node(seg.start_node_id)
-    n1 = mapdata.node(seg.end_node_id)
-    ug = (n0.ug if n0 else False) or (n1.ug if n1 else False)
-    og = (n0.og if n0 else True) and (n1.og if n1 else True)
-    if ug:
-        return "tunnel"
-    if not og:
-        return "elevated"
-    return "ground"
-
-
-def _cluster_strength(mapdata: MapData, nodes: List[Node],
+def _cluster_strength(mapdata: MapDocument, nodes: List[NetworkNode],
                       margin: float = MARGIN) -> dict:
     xs = [n.pos.x for n in nodes]
     zs = [n.pos.z for n in nodes]
@@ -150,34 +124,34 @@ def _cluster_strength(mapdata: MapData, nodes: List[Node],
 
     hw_len = el_len = 0.0
     hw_cnt = el_cnt = 0
-    for s in mapdata.segments:
-        st = _seg_type(mapdata, s)
-        if not st or not st.highway or not s.points:
+    for s in mapdata.networks:
+        if s.level is not RoadLevel.HIGHWAY:
             continue
-        pts = s.points
+        pts = mapdata.network_points(s)
+        if not pts:
+            continue
         mx = sum(p.x for p in pts) / len(pts)
         mz = sum(p.z for p in pts) / len(pts)
         if not (rx0 <= mx <= rx1 and rz0 <= mz <= rz1):
             continue
-        length = _seg_len(s)
+        length = sum(math.hypot(b.x - a.x, b.z - a.z) for a, b in zip(pts, pts[1:]))
         hw_len += length
         hw_cnt += 1
-        if _seg_mode(mapdata, s) == "elevated":
+        if s.mode is SegmentMode.ELEVATED:
             el_len += length
             el_cnt += 1
 
     # 方向数：汇聚节点相连高速段的方位角分桶
     angles = set()
     for n in nodes:
-        for s in mapdata.segments:
-            st = _seg_type(mapdata, s)
-            if not st or not st.highway:
+        for s in mapdata.networks_of_node(n.id):
+            if s.level is not RoadLevel.HIGHWAY:
                 continue
             other = None
-            if s.start_node_id == n.id:
-                other = mapdata.node(s.end_node_id)
-            elif s.end_node_id == n.id:
-                other = mapdata.node(s.start_node_id)
+            if s.start_id == n.id:
+                other = mapdata.node(s.end_id)
+            elif s.end_id == n.id:
+                other = mapdata.node(s.start_id)
             if other is None:
                 continue
             ang = math.degrees(math.atan2(other.pos.z - n.pos.z,
@@ -239,7 +213,7 @@ def _merge_overlapping(items: List[dict], margin: float = MARGIN) -> List[dict]:
 
 
 def detect_interchanges(
-    mapdata: MapData,
+    mapdata: MapDocument,
     eps: float = EPS,
     min_pts: int = MIN_PTS,
     margin: float = MARGIN,
@@ -293,7 +267,7 @@ def compose_mosaic(
 
 
 def render_interchange_mosaic(
-    mapdata: MapData,
+    mapdata: MapDocument,
     render_region: Callable[[tuple, int], object],
     tile_size: int = 1024,
     max_count: int = MAX_COUNT,
@@ -331,7 +305,7 @@ def render_interchange_tiles(interchanges, render_region, layout: InterchangeReq
 
 
 def render_interchange_request(
-    mapdata: MapData,
+    mapdata: MapDocument,
     render_region: Callable[[tuple, int], object],
     request: InterchangeRequest | Mapping[str, Any] | object | None = None,
     *,

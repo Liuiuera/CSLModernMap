@@ -127,5 +127,5 @@ class GrowthIndex:
     def street_chains(self, session):
         from .labeling.road_paths import street_chains
         return session.service_cache.get_or_compute("growth_streets", {}, lambda: street_chains(
-            session._legacy_view(), road_ids={s.id for s in session.document.networks if s.is_road},
+            session.document,
             stages=self.segments))

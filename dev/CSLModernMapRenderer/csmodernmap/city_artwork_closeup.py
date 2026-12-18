@@ -72,7 +72,7 @@ def city_artwork_closeup(session, job, section, *, road_level=None, label_type=N
                     or (ui.get('road_asset_names', False) and road.segment.game_name))), bounds, rng)
         from .labeling.collectors import collect_district_names
         points = ((label.position.x, label.position.z)
-                  for label in collect_district_names(session._legacy_view()))
+                  for label in collect_district_names(document))
         return _point_region(points, bounds, rng)
     if not layers.intersection(_SECTION_LAYERS.get(section, ())):
         return None
@@ -92,7 +92,7 @@ def city_artwork_closeup(session, job, section, *, road_level=None, label_type=N
         return _line_region((segment.world_points() for segment in snapshot.segments), bounds, rng)
     if section in {'terrain', 'water'}:
         grid = 24
-        features = _feature_grid(session._legacy_view(), section, grid, *bounds)
+        features = _feature_grid(session.document, section, grid, *bounds)
         cells = np.argwhere(features > 0)
         if not len(cells):
             return None

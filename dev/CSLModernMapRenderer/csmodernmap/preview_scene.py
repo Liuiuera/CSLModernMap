@@ -17,6 +17,7 @@ from PIL import Image
 
 from . import pixel_sizes
 from .building_categories import building_categories
+from .built_area import built_surface_options
 from .city_growth import GrowthIndex, validate_stage
 from .i18n import tr
 from .map_extent import layer_grid_bounds
@@ -233,15 +234,6 @@ def _preview_poi_params(data, options, selection):
         transit_line_ids=options.get("transit_view_line_ids"))
 
 
-def _built_surface(cfg):
-    from .built_area import DEFAULT_EXCLUDE_SERVICES
-
-    if str(cfg.get("backend", "surface")).lower() == "legacy" or cfg.get("include_parks"):
-        return None
-    return (float(cfg.get("surface_cell_meters", 8.0) or 8.0),
-            tuple(cfg.get("exclude_services") or DEFAULT_EXCLUDE_SERVICES))
-
-
 def prepare_source_signatures(style, options):
     """一次性固定字体与分源签名，随本次任务传给编译线程。"""
     fonts = options["fontInputs"] = _preview_font_inputs(style)
@@ -273,12 +265,12 @@ def preview_source_signatures(style, options, *, font_inputs=None):
     mapping = load_mapping_snapshot(data.get("_poi_mapping_override")).fingerprint
     transit_selection = _preview_transit_selection(style, options)
     built_cfg = data.get("built_area", {})
-    surface = _built_surface(built_cfg)
+    surface = built_surface_options(built_cfg)
     if surface is None:
         built = {k: v for k, v in built_cfg.items() if k not in {"color", "opacity", "enabled"}}
         built["webglChaikinMax"] = _BUILT_PREVIEW_CHAIKIN_MAX
     else:
-        built = {"surfaceSchema": "surface-v1", "cellMeters": surface[0], "excludeServices": surface[1]}
+        built = {"surfaceSchema": "surface-v1", **surface}
     from dataclasses import replace
     params, transit_params = _preview_poi_params(data, options, transit_selection)
     cfg = data.get("poi_icons", {})
@@ -417,12 +409,9 @@ def _building_features(session, options, building_names, color_resolver):
 
 def _compile_built_area(session, root, revision, sources, options):
     cfg = options["style"].get("built_area", {})
-    surface = _built_surface(cfg)
+    surface = built_surface_options(cfg)
     if surface:
-        model = session.surface_model({
-            "include_water": False, "include_districts": False,
-            "cell_meters": surface[0], "exclude_services": surface[1],
-        })
+        model = session.surface_model(surface)
         descriptor = _write_distance_texture(
             root, model.built_area_distance, revision)
         descriptor.update({
@@ -433,8 +422,7 @@ def _compile_built_area(session, root, revision, sources, options):
         options["surfaceFields"]["builtArea"] = descriptor
         sources.pop("builtArea", None)
     else:
-        from .built_area import _poly_area, built_area_outlines
-        from .layers.built_area_layer import _chaikin
+        from .built_area import _chaikin, _poly_area, built_area_outlines
         rings = built_area_outlines(
             session.document, **{key: cfg[key] for key in (
                 "cell_meters", "buffer_meters", "exclude_services",
@@ -497,7 +485,7 @@ def _transit_features(session, model, options):
     from .services.transit.geometry import resolve_route_geometry
     from .transit import type_def
 
-    mapdata = session._legacy_view()
+    mapdata = session.document
     view_colors = view_line_colors(session.document.transit_lines, options.get("transit_color_mode", "game"))
     transit = []
     geometry_cache = {}
@@ -509,25 +497,21 @@ def _transit_features(session, model, options):
         layout = build_bus_corridors(session.document, model)
         bus_geometry = layout.line_geometries()
         options["busCorridors"] = layout.recovery_report()
-    raw_by_id = model.source_lines
     stops_by_line = {}
     for route in model.routes:
         stops_by_line[route.line_id] = max(
             stops_by_line.get(route.line_id, 0), len(route.stop_ids))
     for line in model.lines:
-        source_line = raw_by_id.get(int(line.id))
-        if source_line is None:
-            continue
         kind = line.kind
         resolved = resolve_route_geometry(
-            mapdata, source_line, kind, cache=geometry_cache)
+            mapdata, line, kind, cache=geometry_cache)
         parts = [part for part in resolved.parts or (resolved.points,) if len(part) >= 2]
         display_parts = bus_geometry[line.id].parts if line.id in bus_geometry else parts
         coordinates = [[world_to_geo(point.x, point.z) for point in part] for part in display_parts]
         if not coordinates:
             continue
         line_id = int(line.id)
-        td = type_def(source_line.type)
+        td = type_def(kind)
         type_cfg = transport_cfg.get("types", {}).get(td.key, {})
         color = display_color(line, model, type_cfg, td.style, view_colors)
         group = model.group_of.get(line_id)
@@ -731,8 +715,7 @@ def _label_features(session):
         if (not item.is_background and item.position is not None and item.kind != "PARK_ZONE"
                 and item.name.text and item.name.text not in names):
             district(f"district:{item.id}", item.position, item.name.text, 90)
-    roads = {item.id for item in document.networks if item.is_road}
-    labels.extend(_street_label_features(street_chains(session._legacy_view(), road_ids=roads)))
+    labels.extend(_street_label_features(street_chains(document)))
     return labels
 
 
@@ -1009,7 +992,7 @@ class PreviewSceneCompiler:
             if key in changed:
                 start(key)
                 if model is None:
-                    model = _preview_transit_model(session._legacy_view(), style, options, session=session)
+                    model = _preview_transit_model(session.document, style, options, session=session)
                 write(key, _transit_features(session, model, options) if key == "transit" else _station_features(model))
         if "traffic" in changed:
             sources["traffic"] = f"traffic.geojson?revision={revision}"
