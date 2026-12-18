@@ -67,6 +67,8 @@ for (const query of input.queries) {
   try {
     if (query.combine) return await transitCandidates(query.combine, input.package.graphRevision,
       new Map(input.package.transit.edges.map(edge=>[edge.id,edge])), input.package.transit.costModel.preferences.balanced);
+    if (query.inspectTime) return inspectLineDirections(input.package.transit, query.inspectTime)
+      .map(direction => direction.elapsedSeconds);
     if (query.inspectLine) return inspectLineDirections(input.package.transit, query.inspectLine)
       .map(direction => direction.edges.map(edge => edge.fromStopIndex));
     if (query.ridePois) {

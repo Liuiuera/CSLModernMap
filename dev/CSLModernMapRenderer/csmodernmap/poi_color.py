@@ -73,7 +73,7 @@ def dominant_icon_rgb(image: Image.Image) -> tuple[int, int, int]:
 class POIColorResolver:
     """解析映射的图标标识及提取出的前景色。"""
 
-    def __init__(self, cfg: dict, *, colors: dict[str, tuple[int, int, int]] | None = None):
+    def __init__(self, cfg: dict, *, mapping=None, colors: dict[str, tuple[int, int, int]] | None = None):
         icon_utils_dir = os.path.normpath(cn_icons_dir())
         if icon_utils_dir not in sys.path:
             sys.path.insert(0, icon_utils_dir)
@@ -83,7 +83,8 @@ class POIColorResolver:
         self.icon_map = POIIconMap(os.path.join(self.icons_dir, "icons_map.json"),
                                    mapping_path=cfg.get("_poi_mapping_override"),
                                    appearance=cfg.get("appearance", "light"))
-        self.mapping = load_mapping(cfg.get("_poi_mapping_override"))
+        self.mapping = mapping if mapping is not None else load_mapping(cfg.get("_poi_mapping_override"))
+        self.icon_map.direct_mapping = self.mapping
         self._colors = colors if colors is not None else {}
 
     def icon_rgb(self, icon_id: str) -> tuple[int, int, int]:

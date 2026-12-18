@@ -1,6 +1,6 @@
 """收集首批迁移的地图标注候选对象。
 
-收集器只读取 MapData，并在进入渲染器专属的放置及绘制流程前统一处理名称回退。"""
+收集器只读取 MapDocument，并在进入渲染器专属的放置及绘制流程前统一处理名称回退。"""
 from __future__ import annotations
 
 from typing import Any, Callable, Mapping
@@ -11,26 +11,6 @@ from ..layers.district_layer import visible_administrative_districts
 
 
 INVALID_POS = -4915.2
-
-
-def _text(value: Any) -> str:
-    return str(value or "").strip()
-
-
-def _valid_point(point: Any) -> bool:
-    if point is None:
-        return False
-    try:
-        x, z = float(point.x), float(point.z)
-    except (AttributeError, TypeError, ValueError):
-        return False
-    return x != INVALID_POS or z != INVALID_POS
-
-
-def _first_point(entity: Any) -> Any | None:
-    points = getattr(entity, "points", ()) or ()
-    point = points[0] if points else None
-    return point if _valid_point(point) else None
 
 
 def _make(kind: str, source: str, text: str, ref_kind: str, ref_id: int,
@@ -56,9 +36,9 @@ def _make(kind: str, source: str, text: str, ref_kind: str, ref_id: int,
 def collect_district_names(mapdata: Any, params: Mapping[str, Any] | None = None) -> list[Label]:
     labels: list[Label] = []
     for district in visible_administrative_districts(mapdata):
-        text = _text(getattr(district, "name", ""))
-        point = _first_point(district)
-        if not text or point is None:
+        text = district.name.text.strip()
+        point = district.label_point
+        if not text or point is None or (point.x, point.z) == (INVALID_POS, INVALID_POS):
             continue
         labels.append(_make(
             LabelKind.DISTRICT_NAME, LabelSource.GAME, text, "district",

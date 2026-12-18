@@ -305,7 +305,7 @@ def test_transit_session_reuse_preserves_selection_and_station_identity(transit_
     from csmodernmap.transit_context import build_transit_context
     from csmodernmap.gui_render_worker import _load_ui_style
     job, _, session = transit_job
-    data = session._legacy_view()
+    data = session.document
     cfg = _load_ui_style(job['ui'], job['style']).get('transports')
     first = build_transit_context(data, cfg, ['Metro', 'Bus'], session=session)
     second = build_transit_context(data, cfg, ['Metro', 'Bus'], session=session)

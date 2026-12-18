@@ -11,7 +11,7 @@ from csmodernmap.layers.poi_density import filter_pois_by_distance
 from csmodernmap.layers.poi_icon_layer import (
     BuildingPOILayer, POIIconLayer, POIItem, _Occupancy,
 )
-from csmodernmap.data import Building, MapData
+from csmodernmap.cmm import MapDocument
 from csmodernmap.style import Style
 
 
@@ -198,7 +198,7 @@ def test_text_only_png_paints_the_name_without_reserving_an_icon(monkeypatch):
     layer = BuildingPOILayer(icon_map=_StubIcons())
     poi = replace(_item("school", "school", 60, name="School", source="custom"), py=64)
     monkeypatch.setattr(layer, "_collect_pois", lambda *_: [poi])
-    layer.render(ctx, MapData())
+    layer.render(ctx, MapDocument.from_dict({}))
     assert image.crop((52, 56, 63, 72)).getbbox() is None
     assert image.crop((63, 48, 160, 80)).getbbox() is not None
 
@@ -310,7 +310,7 @@ def test_production_png_uses_resolved_pixel_sizes_and_applies_aa_last(target, zo
     layer._collect_pois = lambda *args: [poi]
     sizes = []
     layer._draw_icon = lambda poi, size, circle, circle_size: sizes.append((size, circle_size))
-    layer.render(ctx, MapData())
+    layer.render(ctx, MapDocument.from_dict({}))
     assert sizes == [(24 * aa, 30 * aa)]
     fonts = []
     layer._get_font = lambda size, **kw: (fonts.append(size), ImageDraw.Draw(image).getfont())[1]
@@ -319,10 +319,8 @@ def test_production_png_uses_resolved_pixel_sizes_and_applies_aa_last(target, zo
 
 
 def test_visibility_snapshot_replaces_legacy_gates_but_keeps_shared_hidden_kinds():
-    from cmm_test_factory import document_from_mapdata
-
-    data = document_from_mapdata(MapData(buildings=[Building(
-        1, icls="CommercialBuildingAI", custom_name="Shop A")]))
+    data = MapDocument.from_dict(dict(metadata={"origin": {"game": "cs1"}}, buildings=[
+        dict(id=1, icls="CommercialBuildingAI", display_name=dict(text="Shop A", source="custom"))]))
     data.buildings[0].category_id = "ZONEDBUILDING_TITLE[CommercialLow]"
     profile = {
         "target": "normal_png",

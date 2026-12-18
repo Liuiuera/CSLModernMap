@@ -64,7 +64,7 @@ extension InterfaceController {
         guard ["transit", "metro"].contains(context) else { return }
         let target = context, generation = epoch, request = UUID()
         sidebarNavigation.requestID = request
-        let schema = try await engine.request("getTransitSchema", ["metro": target == "metro"])
+        let schema = try await engine.request("getTransitSchema", ["context": target])
         guard context == target, epoch == generation, sidebarNavigation.requestID == request else { return }
         let state = try await engine.request("getSnapshot")
         guard context == target, epoch == generation, sidebarNavigation.requestID == request else { return }
@@ -109,9 +109,9 @@ extension InterfaceController {
             guard let self = self, let form = form, self.context == target, self.epoch == generation, self.transitForm === form,
                   self.engineReady, !self.busy, !metro || !self.rmp.busy else { return }
             let value: Any = multiplier != 1 ? (changed as? Double ?? 0) / multiplier : changed
-            let patch: Any
-            if let child = child { patch = [child: value] } else { patch = value }
-            self.update("setTransitOption", ["metro": metro, "draft": self.cityDraft != nil, "key": key, "value": patch], refresh: !metro)
+            var edit: JSON = ["context": target, "draft": self.cityDraft != nil, "key": key, "value": value]
+            if let child { edit["child"] = child }
+            self.update("setTransitOption", edit, refresh: !metro)
         }
         field.view.identifier = NSUserInterfaceItemIdentifier((metro ? "metro." : "transit.") + key + (child.map { "." + $0 } ?? ""))
         if key == "line_label_style", let popup = field.popup {
@@ -145,7 +145,7 @@ extension InterfaceController {
                 let field = FieldControl(title, schema: ["kind": "toggle"], value: (currentTransitOptions(metro)["types"] as? [String] ?? []).contains(key)) { [weak self, weak form] value in
                     guard let self = self, let form = form, self.context == target, self.epoch == generation, self.transitForm === form,
                           self.engineReady, !self.busy, !metro || !self.rmp.busy else { return }
-                    self.update("setTransitType", ["key": key, "enabled": value, "metro": metro, "context": !metro, "draft": self.cityDraft != nil], refresh: !metro)
+                    self.update("setTransitType", ["key": key, "enabled": value, "context": target, "draft": self.cityDraft != nil], refresh: !metro)
                 }
                 field.view.identifier = NSUserInterfaceItemIdentifier((metro ? "metro.type." : "transit.type.") + key)
                 field.readValue = { [weak self] in (self?.currentTransitOptions(metro)["types"] as? [String] ?? []).contains(key) }

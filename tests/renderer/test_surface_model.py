@@ -152,7 +152,7 @@ def test_surface_preserves_park_holes_and_does_not_buffer_parks_or_excluded_buil
     assert included.building_occupancy.data[center, center] == 1
 
 
-def test_built_area_png_uses_surface_only_for_default_session_path(monkeypatch) -> None:
+def test_built_area_png_uses_surface_unless_contours_are_explicit(monkeypatch) -> None:
     document = _document()
     style = complete_style({"built_area": {
         "enabled": True, "color": "#FF0000", "buffer_meters": 60,
@@ -160,13 +160,13 @@ def test_built_area_png_uses_surface_only_for_default_session_path(monkeypatch) 
     }})
     calls = []
     monkeypatch.setattr("csmodernmap.layers.built_area_layer.composite_distance_fill",
-                        lambda *args, **kwargs: calls.append("surface"))
+                        lambda *args, **kwargs: calls.append(("surface", kwargs["buffer_meters"])))
     monkeypatch.setattr("csmodernmap.layers.built_area_layer.compute_built_area_rings",
                         lambda *args, **kwargs: ([], []))
 
     class Session:
         def surface_model(self, options):
-            calls.append(("model", options["cell_meters"]))
+            calls.append(("model", options["cell_meters"], options["built_area_buffer_meters"]))
             return SimpleNamespace(built_area_distance=object(),
                                    world_transform=object())
 
@@ -179,12 +179,15 @@ def test_built_area_png_uses_surface_only_for_default_session_path(monkeypatch) 
         BuiltAreaLayer().render(context, document)
 
     render(Session())
-    assert calls == [("model", 8.0), "surface"]
+    assert calls == [("model", 8.0, 0.0), ("surface", 60.0)]
     calls.clear()
     render(Session(), {"backend": "legacy"})
     assert calls == []
     render(Session(), {"include_parks": True})
-    assert calls == []
+    assert calls == [("model", 8.0, 60.0), ("surface", 0.0)]
+    calls.clear()
+    render(None, {"surface_cell_meters": 64})
+    assert calls == [("surface", 60.0)]
 
 
 def test_shape_parameters_change_cache_key_but_presentation_is_absent() -> None:
@@ -333,7 +336,7 @@ def test_preview_built_area_geometry_and_paint_dependencies_are_separate() -> No
             != preview_source_signatures(complete_style(changed_shape).data, {})["builtArea"])
 
 
-def test_station_merge_options_only_invalidate_station_source() -> None:
+def test_station_merge_options_invalidate_stations_and_grouped_routes() -> None:
     style = complete_style({})
     base = preview_source_signatures(style, {})
     style.data["transports"]["station"].update(
@@ -348,8 +351,10 @@ def test_station_merge_options_only_invalidate_station_source() -> None:
         "station_merge_enabled": False, "station_merge_range": 80,
     })
 
+    # CS2 的线路分组和公交站台锚点都可能受并站影响。
     assert base["stations"] != changed["stations"]
-    assert base["transit"] == changed["transit"]
+    assert base["transit"] != changed["transit"]
+    assert base["roads"] == changed["roads"]
 
 
 def test_preview_bundle_uses_smoothed_built_area_geojson() -> None:
@@ -420,3 +425,35 @@ def test_session_surface_skips_shared_compiler_document_hash_and_occupancy(monke
     assert actual.byte_size == actual.built_area_distance.data.nbytes
     assert np.array_equal(actual.built_area_distance.data, expected.built_area_distance.data)
     assert actual.cache_key != DocumentSession(document).surface_model(options).cache_key
+
+
+def test_grid_park_uses_same_unbuffered_surface_in_png_and_preview(tmp_path):
+    from csmodernmap.preview_scene import _compile_built_area
+
+    document = _document()
+    document.buildings.clear()
+    document.districts.append(District(
+        id=9, name=DisplayName("park", "game"), kind="PARK_ZONE", zone_kind=ZoneKind.OTHER,
+        grid_points=[Vec2(0, 0)], grid_cell=128, source_raw="PARK"))
+    session = DocumentSession(document)
+    style = complete_style({"built_area": {
+        "enabled": True, "color": "#FF0000", "buffer_meters": 160, "surface_cell_meters": 16,
+        "include_parks": True}})
+    image = Image.new("RGB", (512, 512))
+    ctx = RenderContext(image=image, draw=ImageDraw.Draw(image),
+                        transform=lambda x, z: (256-z, 256-x), style=style, session=session)
+    BuiltAreaLayer().render(ctx, document)
+    assert image.getpixel((256, 256)) == (255, 0, 0)
+    assert image.getpixel((256, 128)) == (0, 0, 0)
+    assert preview_theme(style)["built_area"]["includeParks"]
+    options = {"style": style.data, "surfaceFields": {}}
+    sources = {}
+    _compile_built_area(session, tmp_path, 5, sources, options)
+    assert "builtArea" not in sources
+    with Image.open(tmp_path / "built-area-surface.png") as texture:
+        mid = texture.width // 2
+        assert texture.getpixel((mid, mid))[0] < 128
+        assert texture.getpixel((mid + 8, mid))[0] >= 128
+    signature = preview_source_signatures(style.data, {})["builtArea"]
+    style.data["built_area"]["buffer_meters"] = 0
+    assert signature != preview_source_signatures(style.data, {})["builtArea"]

@@ -9,10 +9,54 @@ from csmodernmap.gui_render_worker import run_render_task
 from csmodernmap.services.poi import POIJobParams
 from csmodernmap.ui_contracts import ContextMode
 from test_city_artwork import city_job
+from test_preview_export_sizing import transit_document
 
 
 def patch(engine, side, view, **changes):
     return engine.dispatch("setPoiPolicy", {"documentEpoch": 0, "side": side, "view": view, "changes": changes})["profile"]
+
+
+def test_station_icons_reach_both_preview_sources(city_job):
+    from csmodernmap.cmm import DocumentSession
+    from csmodernmap.services.poi.direct_mapping import load_mapping
+
+    backend = city_job[0].backend
+    backend.document = transit_document()
+    backend.session = DocumentSession(backend.document)
+    bundle = PreviewSceneCompiler.compile_full(backend.session, backend._preview_style(), 1,
+                                               options=backend._preview_source_options())
+    try:
+        for source in ("pois", "transitViewPois"):
+            features = json.loads((bundle.root / f"{source}.geojson").read_bytes())["features"]
+            stops = [f["properties"] for f in features if f["properties"]["sourceKind"] == "stop"]
+            assert len(stops) == len(backend.document.stops)
+            for stop in stops:
+                assert stop["iconStatus"] == "visible"
+                assert stop["iconImage"] == load_mapping()["cs1::stop:metro"]["icons"]["cn_icons"]
+                assert stop["visibleZooms"]
+    finally:
+        bundle.close()
+
+
+@pytest.mark.parametrize("split", [False, True])
+def test_transit_reset_only_changes_editable_visibility(city_job, split):
+    engine = city_job[0]
+    backend = engine.backend
+    backend.split_map_symbols = split
+    defaults = engine.dispatch("getTextIconSettings", {"target": "normal"})["visibilityDefaults"]
+    previous = {channel: {group: not value for group, value in groups.items()}
+                for channel, groups in defaults.items()}
+    backend.set_poi_visibility_snapshot(previous)
+    model = engine.dispatch("getTextIconSettings", {"target": "transit"})
+    for channel, groups in model["visibilityDefaults"].items():
+        for group, value in groups.items():
+            expected = defaults if group in ("facility", "ordinary") else previous
+            assert value is expected[channel][group]
+    # Older clients send every default, including controls absent from the transit dialog.
+    engine.dispatch("setTextIconSettings", {"target": "transit", "documentEpoch": 0,
+        "theme": model["theme"], "fields": {}, "visibility": defaults,
+        "options": model["optionDefaults"]})
+    assert backend.poi_visibility_snapshot() == model["visibilityDefaults"]
 
 
 def test_preview_and_raster_outputs_are_independent(city_job):

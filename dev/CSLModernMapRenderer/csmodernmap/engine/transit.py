@@ -1,8 +1,10 @@
 """交通视图、线路选择与制图草稿的设置命令。"""
 from copy import deepcopy
 
+from .transit_data import line_types_by_id
 from ..i18n import tr
 from ..ribbon_schema import TRANSIT_TYPES
+from ..transit import normalize_type
 from ..transit_ui_schema import option_schema, validate_option
 from ..view_settings import default_view_settings, view_options
 
@@ -14,12 +16,34 @@ def reset_metro_options(options):
         options[key] = defaults[key]
 
 
-def _view(params, *, include_draft=True):
+def _context(context, draft):
+    if context not in ("map", "transit", "metro") or (draft and context != "transit"):
+        raise ValueError("Invalid transit settings context")
+    return "draft" if draft else context
+
+
+def _view(params, *, include_draft=True, type_toggle=False, draft_first=False):
+    context = params.get("context")
+    if isinstance(context, str):
+        return _context(context, include_draft and params.get("draft"))
+
+    # 旧宿主以布尔标记选视图，类型开关缺省指向地图，线路和选项写入优先草稿。
+    if draft_first and params.get("draft"):
+        return "draft"
     if params.get("metro"):
         return "metro"
     if include_draft and params.get("draft"):
         return "draft"
+    if type_toggle:
+        return "transit" if context else "map"
     return "map" if params.get("map") else "transit"
+
+
+def _type_key(value):
+    key = normalize_type(value) if isinstance(value, str) else None
+    if not key:
+        raise ValueError(f"unknown transit type: {value}")
+    return key
 
 
 def _option(options, edit):
@@ -118,7 +142,7 @@ class Transit:
         else:
             if options is None:
                 options = self._read(view)
-            self.backend.update_transit_options(view == "metro", {**options, **changes})
+            self.backend.update_transit_options(view == "metro", {**options, **changes}, current=options)
 
     def save_draft(self, params):
         draft = self._active_draft()
@@ -126,7 +150,7 @@ class Transit:
         if changes:
             theme = draft.get("themeId")
             options = self.backend.transit_options(theme=theme)
-            self.backend.update_transit_options(False, {**options, **changes}, theme=theme)
+            self.backend.update_transit_options(False, {**options, **changes}, theme=theme, current=options)
             changes.clear()
             prefs = self.backend.artwork_preferences("transit")
             prefs["transitChanges"] = {}
@@ -151,23 +175,20 @@ class Transit:
         ids = {int(value) for value in values}
         if metro and not ids:
             raise ValueError(tr("ui.winui_engine.dispatch.9c2202a4e4"))
-        if ids and not ids <= {int(line["id"]) for line in self.backend.transit_line_catalog()}:
+        if ids and not ids <= line_types_by_id(self.backend.document).keys():
             raise ValueError("unknown transit line id")
         return sorted(ids)
 
     def set_lines(self, params):
-        # 老宿主可能同时送来 metro 和 draft。写入对象仍是活动草稿。
-        view = "draft" if params.get("draft") else _view(params)
-        ids = self._line_ids(params.get("lineIds"), bool(params.get("metro")))
+        view = _view(params, draft_first=True)
+        metro = view == "metro" or (view == "draft" and bool(params.get("metro")))
+        ids = self._line_ids(params.get("lineIds"), metro)
         self._write(view, {"line_ids": ids})
         return {"lineIds": ids}
 
     def set_type(self, params):
-        key, enabled = str(params["key"]), bool(params["enabled"])
-        if key not in dict(TRANSIT_TYPES):
-            raise ValueError(f"unknown transit type: {key}")
-        # 单项类型命令沿用布尔 context，未指定时修改普通地图。
-        view = _view({**params, "map": not params.get("context")})
+        key, enabled = _type_key(params["key"]), bool(params["enabled"])
+        view = _view(params, type_toggle=True)
         if view == "map":
             self.backend.set_transit_type_enabled(key, enabled)
             return {"types": list(self.backend.transit_types)}
@@ -179,18 +200,16 @@ class Transit:
         return changes
 
     def set_option(self, params):
-        view = "draft" if params.get("draft") else _view(params)
+        view = _view(params, draft_first=True)
         options = self._read(view)
         self._write(view, {params["key"]: _option(options, params)}, options)
         return {"options": self._read(view)}
 
     def settings(self, params):
-        context, draft = params["context"], params.get("draft", False)
-        if context not in ("map", "transit", "metro") or (draft and context != "transit"):
-            raise ValueError("Invalid transit settings context")
-        view = "draft" if draft else context
-        options = deepcopy(self._read(view))
-        schema = option_schema(options)
+        view = _context(params["context"], params.get("draft"))
+        current = self._read(view)
+        # 每次编辑都替换整个字段，嵌套选项由 _option 合并。
+        options = current.copy()
         changes, warnings = {}, []
         for edit in params["edits"]:
             key = edit["key"]
@@ -200,9 +219,10 @@ class Transit:
                     continue
                 if key == "types":
                     values = edit["value"]
-                    if not isinstance(values, list) or not set(values) <= dict(TRANSIT_TYPES).keys():
+                    if not isinstance(values, list):
                         raise ValueError("Unknown transit type selection")
-                    value = [name for name, _ in TRANSIT_TYPES if name in values]
+                    selected = {_type_key(item) for item in values}
+                    value = [name for name, _ in TRANSIT_TYPES if name in selected]
                 elif key == "line_ids":
                     value = self._line_ids(edit["value"], view == "metro")
                 else:
@@ -210,13 +230,14 @@ class Transit:
             except (ValueError, TypeError, KeyError, OverflowError) as error:
                 label = (tr("gui.sidebar.transit_types_title") if key == "types" else
                          tr("gui.transit.line_select_title") if key == "line_ids" else
-                         schema.get(key, {}).get("label", key))
+                         option_schema(current).get(key, {}).get("label", key))
                 warnings.append({"key": key, "label": label, "reason": str(error)})
                 continue
             options[key] = value
-            if view in ("map", "draft"):
-                changes[key] = value
-        self._write(view, changes, options)
+            changes[key] = value
+        if view == "metro":
+            changes = options
+        self._write(view, changes, current)
         return {**self.snapshot(), "contextWriteWarnings": warnings}
 
     def reset_metro(self, params):

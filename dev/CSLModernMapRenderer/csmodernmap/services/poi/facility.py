@@ -2,12 +2,14 @@
 from __future__ import annotations
 
 from collections import defaultdict
+from copy import deepcopy
 from dataclasses import dataclass, field
 from functools import cached_property
 from math import ceil, floor
 from typing import Any, Iterable, Mapping
 
 from ...built_area import WORLD_MIN
+from ...cmm.grid_outline import GridOutline
 from ...cmm import DisplayName, FacilityGroup, Polygon, SemanticLevel, Vec2, Vec3
 from .classifier import functional_area_kind
 
@@ -36,6 +38,7 @@ class FacilityGroupCatalog:
     """保存确定性且只读的设施归属结果。"""
 
     groups: tuple[FacilityGroup, ...] = ()
+    building_parents: Mapping[int, int] = field(default_factory=dict)
     building_to_group: Mapping[int, str] = field(default_factory=dict)
     zone_to_group: Mapping[int, str] = field(default_factory=dict)
     building_zone_kind: Mapping[int, str] = field(default_factory=dict)
@@ -43,88 +46,21 @@ class FacilityGroupCatalog:
     zone_cells: Mapping[tuple[int, int], tuple[int, ...]] = field(default_factory=dict)
     zone_cell_sizes: Mapping[int, float] = field(default_factory=dict)
     zone_boundaries: Mapping[int, Polygon] = field(default_factory=dict)
+    zone_outlines: Mapping[int, GridOutline] = field(default_factory=dict)
     issues: tuple[str, ...] = ()
-
-    def __post_init__(self) -> None:
-        object.__setattr__(self, "groups", tuple(sorted(
-            self.groups, key=lambda item: str(item.id))))
-        object.__setattr__(self, "building_to_group", {
-            int(key): str(value) for key, value in self.building_to_group.items()
-        })
-        object.__setattr__(self, "zone_to_group", {
-            int(key): str(value) for key, value in self.zone_to_group.items()
-        })
-        object.__setattr__(self, "building_zone_kind", {
-            int(key): str(value) for key, value in self.building_zone_kind.items()
-        })
-        object.__setattr__(self, "building_zone_id", {
-            int(key): int(value) for key, value in self.building_zone_id.items()
-        })
-        object.__setattr__(self, "zone_cells", {
-            (int(key[0]), int(key[1])): tuple(sorted(set(int(item) for item in value)))
-            for key, value in self.zone_cells.items()
-        })
-        object.__setattr__(self, "zone_cell_sizes", {
-            int(key): float(value) for key, value in self.zone_cell_sizes.items()
-        })
-        object.__setattr__(self, "zone_boundaries", {
-            int(key): value if isinstance(value, Polygon) else Polygon.from_dict(value)
-            for key, value in self.zone_boundaries.items()
-        })
-        object.__setattr__(self, "issues", tuple(str(item) for item in self.issues))
 
     @cached_property
     def by_id(self) -> dict[str, FacilityGroup]:
         return {str(item.id): item for item in self.groups}
 
     @cached_property
+    def composites(self) -> dict[int, FacilityGroup]:
+        return {member: group for member, key in self.building_to_group.items()
+                if (group := self.by_id[key]).semantic_level is SemanticLevel.COMPOSITE_BUILDING}
+
+    @cached_property
     def _zone_lookup(self):
-        return _ZoneLookup(self.zone_boundaries, self.zone_cells, self.zone_cell_sizes)
-
-    def to_dict(self) -> dict[str, Any]:
-        return {
-            "groups": [item.to_dict() for item in self.groups],
-            "building_to_group": {str(key): value
-                                  for key, value in self.building_to_group.items()},
-            "zone_to_group": {str(key): value
-                              for key, value in self.zone_to_group.items()},
-            "building_zone_kind": {str(key): value
-                                    for key, value in self.building_zone_kind.items()},
-            "building_zone_id": {str(key): value
-                                  for key, value in self.building_zone_id.items()},
-            "zone_cells": {
-                f"{key[0]},{key[1]}": list(value)
-                for key, value in self.zone_cells.items()
-            },
-            "zone_cell_sizes": {str(key): value
-                                  for key, value in self.zone_cell_sizes.items()},
-            "zone_boundaries": {str(key): value.to_dict()
-                                for key, value in self.zone_boundaries.items()},
-            "issues": list(self.issues),
-        }
-
-    @classmethod
-    def from_dict(cls, value: Mapping[str, Any] | None) -> "FacilityGroupCatalog":
-        value = value or {}
-        cells = {}
-        for raw_key, cell_values in (value.get("zone_cells", {}) or {}).items():
-            try:
-                x, z = (int(item) for item in str(raw_key).split(",", 1))
-            except (TypeError, ValueError):
-                continue
-            cells[(x, z)] = tuple(cell_values or ())
-        return cls(
-            groups=tuple(FacilityGroup.from_dict(item)
-                         for item in value.get("groups", ())),
-            building_to_group=value.get("building_to_group", {}),
-            zone_to_group=value.get("zone_to_group", {}),
-            building_zone_kind=value.get("building_zone_kind", {}),
-            building_zone_id=value.get("building_zone_id", {}),
-            zone_cells=cells,
-            zone_cell_sizes=value.get("zone_cell_sizes", {}),
-            zone_boundaries=value.get("zone_boundaries", {}),
-            issues=tuple(value.get("issues", ())),
-        )
+        return _ZoneLookup(self.zone_boundaries, self.zone_cells, self.zone_cell_sizes, self.zone_outlines)
 
     def group_for_building(self, building_id: int) -> FacilityGroup | None:
         group_id = self.building_to_group.get(int(building_id))
@@ -155,6 +91,7 @@ class _Zone:
     cell: float
     owner_building_id: int | None
     name_source: str = "empty"
+    outline: GridOutline | None = None
 
 
 def _text(value: Any) -> str:
@@ -218,13 +155,14 @@ class _ZoneLookup:
     CELL = 256.0
     MAX_CELLS = 256
 
-    def __init__(self, boundaries, grid_cells, cell_sizes):
+    def __init__(self, boundaries, grid_cells, cell_sizes, outlines=None):
+        self.outlines = outlines or {}
         self.rings = {}
         self.buckets = defaultdict(list)
         self.large = []
         self.grid_cells = grid_cells
         self.cell_sizes = cell_sizes
-        self.grid_sizes = sorted({size for size in cell_sizes.values() if size > 0})
+        self.grid_sizes = sorted({size for size in cell_sizes.values() if size > 0}) if grid_cells else []
         for zone_id, boundary in boundaries.items():
             points = tuple(p for point in boundary.points if (p := _xz(point)) is not None)
             if len(points) < 3:
@@ -233,13 +171,22 @@ class _ZoneLookup:
             # 匹配包含边界的判断规则所用的取整容差。
             bounds = min(xs)-1e-6, min(zs)-1e-6, max(xs)+1e-6, max(zs)+1e-6
             self.rings[zone_id] = points, bounds
-            x0, z0, x1, z1 = (floor(v/self.CELL) for v in bounds)
-            if (x1-x0+1)*(z1-z0+1) > self.MAX_CELLS:
-                self.large.append(zone_id)
-            else:
-                for gx in range(x0, x1+1):
-                    for gz in range(z0, z1+1):
-                        self.buckets[gx, gz].append(zone_id)
+            self._index(zone_id, bounds)
+        for zone_id, outline in self.outlines.items():
+            x, z = outline.origin
+            cell = cell_sizes[zone_id]
+            xs, zs = zip(*(p for ring in outline.rings for p in ring))
+            self._index(zone_id, (x+min(xs)*cell-1e-6, z+min(zs)*cell-1e-6,
+                                  x+max(xs)*cell+1e-6, z+max(zs)*cell+1e-6))
+
+    def _index(self, zone_id, bounds):
+        x0, z0, x1, z1 = (floor(v/self.CELL) for v in bounds)
+        if (x1-x0+1)*(z1-z0+1) > self.MAX_CELLS:
+            self.large.append(zone_id)
+        else:
+            for gx in range(x0, x1+1):
+                for gz in range(z0, z1+1):
+                    self.buckets[gx, gz].append(zone_id)
 
     def containing(self, x, z):
         found = set()
@@ -251,20 +198,14 @@ class _ZoneLookup:
         for zone_id in (*candidates, *self.large):
             if zone_id in found:
                 continue
+            if zone_id in self.outlines:
+                if self.outlines[zone_id].contains(x, z, self.cell_sizes[zone_id]):
+                    found.add(zone_id)
+                continue
             points, (x0, z0, x1, z1) = self.rings[zone_id]
             if x0 <= x <= x1 and z0 <= z <= z1 and _point_in_ring(x, z, points):
                 found.add(zone_id)
         return found
-
-
-def _polygon_area(polygon: Polygon | None) -> float:
-    if polygon is None or len(polygon.points) < 3:
-        return 0.0
-    points = [(_xz(point) or (0.0, 0.0)) for point in polygon.points]
-    return abs(sum(
-        points[index][0] * points[(index + 1) % len(points)][1]
-        - points[(index + 1) % len(points)][0] * points[index][1]
-        for index in range(len(points))) * 0.5)
 
 
 def _centre(points: Iterable[Any], fallback: Any | None = None) -> Vec3:
@@ -276,24 +217,9 @@ def _centre(points: Iterable[Any], fallback: Any | None = None) -> Vec3:
     return Vec3(value[0], 0.0, value[1]) if value else Vec3(0, 0, 0)
 
 
-def _zone_values(mapdata: Any) -> Iterable[Any]:
-    document = getattr(mapdata, "_document", mapdata)
-    if hasattr(document, "park_zones"):
-        yield from (zone for zone in document.park_zones if not zone.is_background)
-        return
-    parks = getattr(mapdata, "parks", None)
-    if parks:
-        yield from parks
-        return
-    for item in getattr(mapdata, "districts", ()) or ():
-        if _compact(getattr(item, "kind", "")) == "parkzone":
-            yield item
-
-
 def _zone_from(value: Any, default_cell: float) -> _Zone | None:
-    zone_kind = getattr(value, "zone_kind", "")
-    raw_kind = (getattr(value, "ptype", "") or getattr(value, "source_raw", "")
-                or zone_kind or getattr(value, "type_label", ""))
+    zone_kind = value.zone_kind
+    raw_kind = value.type_label
     kind = functional_area_kind(raw_kind)
     if not kind and zone_kind and raw_kind != zone_kind:
         kind = functional_area_kind(zone_kind)
@@ -301,14 +227,10 @@ def _zone_from(value: Any, default_cell: float) -> _Zone | None:
     zone_id = int(value.id)
     if zone_id == 0:
         return None
-    boundary_value = getattr(value, "boundary", None)
-    points = getattr(value, "points", None)
-    if points is None and boundary_value is not None:
-        points = getattr(boundary_value, "points", ())
-    boundary = _polygon(points or ())
-    grid_values = tuple(xy for point in getattr(value, "grid_points", ()) or ()
-                        if (xy := _xz(point)) is not None)
-    fallback = getattr(value, "position", None)
+    boundary = value.boundary
+    points = boundary.points if boundary else ()
+    grid_values = tuple((point.x, point.z) for point in value.grid_points)
+    fallback = value.position or (value.label_point if value.grid_outline else None)
     anchor = (_centre((), fallback=fallback) if fallback is not None
               else _centre(points or grid_values))
     cell = float(getattr(value, "grid_cell", 0.0) or default_cell or 0.0)
@@ -316,30 +238,19 @@ def _zone_from(value: Any, default_cell: float) -> _Zone | None:
     name = _text(raw_name)
     if name.casefold().startswith("area_pattern"):
         name = ""
-    name_source = (_text(getattr(raw_name, "source", ""))
-                   or _text(getattr(value, "name_source", "")))
-    if not name:
-        name_source = "empty"
-    elif name_source not in {"custom", "game"}:
-        # 旧 MapData 的名称只是普通文本；维持旧版游戏名称解释，同时尊重 CMM 显式来源。
+    name_source = value.name.source if name else "empty"
+    if name and name_source not in {"custom", "game"}:
         name_source = "game"
     return _Zone(
         zone_id, kind, name, anchor, boundary, grid_values, cell,
-        _id(getattr(value, "owner_building_id", None)), name_source)
+        _id(getattr(value, "owner_building_id", None)), name_source, value.grid_outline)
 
 
 def _building_points(building: Any) -> tuple[Any, ...]:
-    points = getattr(building, "points", None)
-    if points is not None:
-        return tuple(points)[:4]
-    footprint = getattr(building, "footprint", None)
-    return tuple(getattr(footprint, "points", ()) or ())[:4]
+    return building.footprint.points[:4]
 
 
-def facility_container_building_ids(
-    mapdata: Any,
-    catalog: FacilityGroupCatalog | None = None,
-) -> set[int]:
+def facility_container_building_ids(mapdata: Any) -> set[int]:
     """只隐藏明确导出且有替代结构的容器；旧文件缺少几何来源，不能猜测后删除占地。"""
     buildings = {int(item.id): item
                  for item in (getattr(mapdata, "buildings", ()) or ())}
@@ -349,21 +260,17 @@ def facility_container_building_ids(
         and any(
             getattr(buildings.get(int(child)), "geometry_source", "")
             == "cs2:mesh-bounds"
-            and _polygon_area(_polygon(_building_points(buildings[int(child)]))) > 0
+            and (outline := _polygon(_building_points(buildings[int(child)]))) is not None
+            and outline.area > 0
             for child in getattr(building, "child_ids", ()))
     }
 
 
 def _building_display_name(building: Any) -> DisplayName:
-    custom = _text(getattr(building, "custom_name", ""))
-    if custom:
-        return DisplayName(custom, "custom")
-    display = getattr(building, "display_name", None)
-    text = _text(display)
+    text = building.display_name.text.strip()
     if not text:
         return DisplayName()
-    source = _text(getattr(display, "source", "")) or _text(
-        getattr(building, "name_source", ""))
+    source = building.display_name.source
     return DisplayName(text, source if source in {"custom", "game"} else "game")
 
 
@@ -385,26 +292,24 @@ def _grid_key(x: float, z: float, cell: float) -> tuple[int, int] | None:
             int(round((z - WORLD_MIN) / cell - 0.5)))
 
 
-def _components(by_id: dict[int, Any]) -> tuple[dict[int, list[Any]], list[str]]:
+def building_components(by_id):
+    """按建筑 ID 返回结构分组、直接父级和关系诊断。"""
     parents: dict[int, int] = {}
     issues: list[str] = []
     for bid, building in by_id.items():
-        raw_parent = (getattr(building, "parent_building_id", "")
-                      or getattr(building, "parent_id", None))
-        parent = _id(raw_parent)
-        if raw_parent and parent not in by_id:
-            issues.append(f"ORPHAN_PARENT:{bid}:{raw_parent}")
-        elif parent is not None and parent != bid:
+        parent = building.parent_id
+        if parent and parent not in by_id:
+            issues.append(f"ORPHAN_PARENT:{bid}:{parent}")
+        elif parent and parent != bid:
             parents[bid] = parent
-        for raw_child in (getattr(building, "sub_building_id", 0) or 0, *(getattr(building, "child_ids", ()) or ())):
-            child = _id(raw_child)
-            if child is None:
-                continue
+        for child in building.child_ids:
             if child not in by_id:
                 issues.append(f"ORPHAN_CHILD:{bid}:{child}")
-            elif child != bid and child not in parents:
-                parents[child] = bid
+            elif child != bid:
+                parents.setdefault(child, bid)
 
+    # POI 身份合并必须逐层判断名称与类型，保留压缩前的直接关系。
+    direct = parents.copy()
     # 全局按 ID 遍历一次，成员自然有序。已访问的子链直接指向根，环以最小 ID 为根。
     roots: dict[int, list[Any]] = defaultdict(list)
     for bid in sorted(by_id):
@@ -422,20 +327,20 @@ def _components(by_id: dict[int, Any]) -> tuple[dict[int, list[Any]], list[str]]
             if child != root:
                 parents[child] = root
         roots[root].append(by_id[bid])
-    return dict(roots), issues
+    return dict(roots), direct, issues
 
 
 def build_facility_groups(mapdata: Any) -> FacilityGroupCatalog:
     """根据导出网格、边界和所有者构建设施归属。"""
     buildings = getattr(mapdata, "buildings", ()) or ()
     by_id = {bid: item for item in buildings if (bid := _id(getattr(item, "id", 0))) is not None}
-    components, component_issues = _components(by_id)
+    components, parents, component_issues = building_components(by_id)
     default_cell = float(getattr(mapdata, "park_cell", 0.0) or 0.0)
-    zone_by_id = {zone.id: zone for item in _zone_values(mapdata)
+    zone_by_id = {zone.id: zone for item in mapdata.park_zones
                   if (zone := _zone_from(item, default_cell)) is not None}
     zones = sorted(zone_by_id.values(), key=lambda item: (KIND_PRIORITY.get(item.kind, 99), item.id))
     issues: list[str] = []
-    has_grid = any(zone.grid_points and zone.cell > 0 for zone in zones)
+    has_grid = any((zone.grid_points or zone.outline) and zone.cell > 0 for zone in zones)
     has_zone_geometry = has_grid or any(zone.boundary for zone in zones)
     if not has_zone_geometry:
         issues.append("PARK_GRID_MISSING")
@@ -443,7 +348,7 @@ def build_facility_groups(mapdata: Any) -> FacilityGroupCatalog:
         issues.extend(
             f"PARK_GRID_PARTIAL:{zone.id}"
             for zone in zones
-            if ((not zone.grid_points or zone.cell <= 0) and not zone.boundary)
+            if ((not zone.grid_points or zone.cell <= 0) and not zone.boundary and not zone.outline)
         )
 
     by_cell: dict[tuple[int, int], list[int]] = defaultdict(list)
@@ -459,7 +364,8 @@ def build_facility_groups(mapdata: Any) -> FacilityGroupCatalog:
                 by_cell[key].append(zone.id)
 
     boundaries = {zone.id: zone.boundary for zone in zones if zone.boundary is not None}
-    lookup = _ZoneLookup(boundaries, by_cell, zone_cell_sizes)
+    outlines = {zone.id: zone.outline for zone in zones if zone.outline}
+    lookup = _ZoneLookup(boundaries, by_cell, zone_cell_sizes, outlines)
     issues.extend(component_issues)
     component_zone: dict[int, _Zone] = {}
     owned_components: set[int] = set()
@@ -511,7 +417,7 @@ def build_facility_groups(mapdata: Any) -> FacilityGroupCatalog:
         gid = f"{level.value.lower()}:{source}:{key[1]}"
         for owned_zone in owned_zones:
             zone_to_group[owned_zone.id] = gid
-        boundary_zone = max(owned_zones, key=lambda item: _polygon_area(item.boundary))
+        boundary_zone = max(owned_zones, key=lambda item: item.boundary.area if item.boundary else 0)
         named_zone = min(owned_zones, key=lambda item: (
             item.name_source != "custom", not bool(item.name), item.id))
         groups.append(FacilityGroup(
@@ -573,10 +479,7 @@ def build_facility_groups(mapdata: Any) -> FacilityGroupCatalog:
             building_to_group[int(item.id)] = gid
 
     # 导出归属优先；按结构组件解析后重建全部索引，重叠空间成员也只能有唯一 POI 父级。
-    derived = getattr(mapdata, "derived", None)
-    exported_groups = [FacilityGroup.from_dict(item.to_dict())
-                       if isinstance(item, FacilityGroup) else FacilityGroup.from_dict(item)
-                       for item in (getattr(derived, "facility_groups", ()) or ())]
+    exported_groups = deepcopy(mapdata.derived.facility_groups) if mapdata.derived else []
     if exported_groups:
         authoritative = {item.id: item for item in exported_groups}
         local = {item.id: item for item in groups}
@@ -644,13 +547,15 @@ def build_facility_groups(mapdata: Any) -> FacilityGroupCatalog:
                     break
 
     return FacilityGroupCatalog(
-        groups=tuple(groups),
+        groups=tuple(sorted(groups, key=lambda item: item.id)),
+        building_parents=parents,
         building_to_group=building_to_group,
         zone_to_group=zone_to_group,
         building_zone_kind=building_zone_kind,
         building_zone_id=building_zone_id,
-        zone_cells=by_cell,
+        zone_cells={cell: tuple(sorted(set(ids))) for cell, ids in by_cell.items()},
         zone_cell_sizes=zone_cell_sizes,
         zone_boundaries=boundaries,
+        zone_outlines=outlines,
         issues=tuple(dict.fromkeys(issues)),
     )

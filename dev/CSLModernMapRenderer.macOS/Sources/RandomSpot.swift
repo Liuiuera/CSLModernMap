@@ -97,14 +97,7 @@ import AppKit
         bounds = selected
         owner.selectedBounds = selected
         if !owner.staticMode, !owner.sceneID.isEmpty {
-            owner.viewer.send(["type": "setSelection", "worldBounds": selected,
-                               "sceneId": owner.sceneID, "revision": owner.revision])
-            let metersPerDegree = 111195.0
-            let geoBounds = [
-                [-selected[3] / metersPerDegree, selected[0] / metersPerDegree],
-                [-selected[1] / metersPerDegree, selected[2] / metersPerDegree]
-            ]
-            owner.viewer.send(["type": "focusGeoBounds", "bounds": geoBounds,
+            owner.viewer.send(["type": "setSelection", "worldBounds": selected, "locate": true,
                                "sceneId": owner.sceneID, "revision": owner.revision])
         }
         status.stringValue = localized("已选择地图范围")

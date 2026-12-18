@@ -16,7 +16,7 @@ import pytest
 from csmodernmap.preview_scene import (
     PreviewSceneServer,
 )
-from csmodernmap.style import Style
+from style_fixtures import complete_style
 from road_fixtures import scene_from_lines, joined_surfaces
 
 pytestmark = [pytest.mark.browser, pytest.mark.skipif(os.environ.get('CSL_PREVIEW_BROWSER_TEST') != '1',
@@ -59,7 +59,7 @@ def test_native_mixed_junction_core_color_and_source_visibility(tmp_path, browse
         browser_page.evaluate('(theme) => window.cslPreview.dispatch({type:"applyTheme",theme})', theme)
         browser_page.wait_for_timeout(350)
         hidden = screenshot(browser_page, 'native-junction-branch-hidden')
-        assert hidden.getpixel((round(320-25*2.92),320)) == hidden.getpixel((40,40))
+        assert hidden.getpixel((round(320-25*2.92),320)) == tuple(bytes.fromhex(theme['road']['background'][1:]))
     finally:
         server.close()
 
@@ -138,7 +138,7 @@ def test_upper_casing_survives_lower_fill(tmp_path, browser_page):
     bundle = make_bundle(tmp_path/'border', scene)
     # Expose a 2 px edge outside the polygon so the overlap probe samples a
     # fully covered pixel, rather than the antialiased fringe of a 1 px edge.
-    bundle.manifest['theme']['road']['levels']['test:1']['borderFixedPx'] = 4
+    bundle.manifest['theme']['road']['levels']['test:1']['borderPx'] = 4
     (bundle.root/'manifest.json').write_text(json.dumps(bundle.manifest))
     server = PreviewSceneServer((Path(__file__).resolve().parents[2] / "dev/CSLModernMapRenderer")/'viewer/dist')
     server.replace_bundle(bundle)
@@ -269,7 +269,7 @@ def test_real_city_with_png_reference(tmp_path, browser_page):
         screenshot(browser_page, 'real-city-detail')
         assert bundle.manifest['roadOrder']['constraints'] > 0
         if directory := os.environ.get('CSL_PREVIEW_BROWSER_OUTPUT'):
-            renderer = Renderer(Style({}), width=640, height=640)
+            renderer = Renderer(complete_style({}), width=640, height=640)
             renderer.add_layer(RoadLayer())
             half = 200*640/584  # include the Viewer's 28px camera padding
             png = renderer.render(document, region=(cx-half, cz-half, cx+half, cz+half),
@@ -278,8 +278,10 @@ def test_real_city_with_png_reference(tmp_path, browser_page):
             (Path(directory)/'real-city.json').write_text(json.dumps({
                 'region': region, **bundle.manifest['roadOrder']}, indent=2))
         for preset, zoom in [('district', 15), ('region', 13), ('detail', 17)]:
-            browser_page.evaluate('zoom => { __testMap.easeTo({zoom, duration: 220}); }', zoom)
-            browser_page.wait_for_function('() => !__testMap.isMoving()')
+            browser_page.evaluate("""zoom => new Promise(done => {
+                __testMap.once('idle', () => done())
+                __testMap.easeTo({zoom, duration: 220})
+            })""", zoom)
             screenshot(browser_page, f'real-city-{preset}')
         assert not browser_page.evaluate("window.events.filter(e => e.type === 'renderError')")
     finally:

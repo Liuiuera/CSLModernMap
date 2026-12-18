@@ -1,28 +1,28 @@
 """线路目录及地图、交通和地铁视图的偏好。"""
 from collections import defaultdict
 import copy
-import math
 import time
 
 from ..i18n import tr
+from ..ribbon_schema import FIELDS
 from ..transit import TYPE_REGISTRY, normalize_type, type_def
 from ..transit_ui_schema import STYLE_FIELDS
 from ..view_settings import apply_view_options, default_view_settings, view_options
 
 
-def build_line_catalog(session, progress=None, check_cancel=None) -> list[dict]:
+def build_line_catalog(session, progress=None, check_cancel=None, *, line_ids=None) -> list[dict]:
     """按完整线路几何计算长度，保留可取消的后台进度。"""
-    from ..services.transit.geometry import resolve_route_geometry
-    from ..services.transit.native import cs2_document, source_transports
+    from ..services.transit.native import line_stop_ids
     from ..transit import line_display_color
 
     if check_cancel:
         check_cancel()
     if progress:
         progress(0, tr("gui.progress.convert_data"))
-    mapdata = session._legacy_view()
-    document = cs2_document(mapdata)
-    lines = source_transports(document) if document is not None else (getattr(mapdata, "transports", ()) or ())
+    mapdata = session.document
+    lines = mapdata.transit_lines
+    if line_ids is not None:
+        lines = [line for line in lines if line.id in line_ids]
     total = len(lines)
     last_report = time.monotonic()
 
@@ -43,22 +43,13 @@ def build_line_catalog(session, progress=None, check_cancel=None) -> list[dict]:
         if now - last_report >= 0.3:
             report_lines(index)
             last_report = now
-        type_key = normalize_type(getattr(source_line, "type", ""))
+        type_key = normalize_type(source_line.kind)
         if type_key not in TYPE_REGISTRY:
             continue
-        geometry = resolve_route_geometry(
-            mapdata, source_line, type_key, cache=geometry_cache)
-        parts = geometry.parts or (geometry.points,)
-        length_m = sum(
-            math.hypot(float(right.x) - float(left.x),
-                       float(right.z) - float(left.z))
-            for points in parts
-            for left, right in zip(points, points[1:])
-        )
+        geometry = session.route_geometry(source_line, geometry_cache)
         rgb = line_display_color(source_line)
         color = ("#%02X%02X%02X" % tuple(rgb)) if rgb else "#8A8F99"
-        stop_ids = {int(stop.node_id)
-                    for stop in (getattr(source_line, "stops", ()) or ())}
+        stop_ids = set(line_stop_ids(mapdata, source_line.id))
         line_id = int(source_line.id)
         result.append({
             "id": line_id,
@@ -67,7 +58,7 @@ def build_line_catalog(session, progress=None, check_cancel=None) -> list[dict]:
                      or f"{type_key} {line_id}"),
             "color": color,
             "stops": len(stop_ids),
-            "length_m": float(length_m),
+            "length_m": float(geometry.length_m),
         })
     order = {key: index for index, key in enumerate(TYPE_REGISTRY)}
     result.sort(key=lambda item: (
@@ -82,9 +73,13 @@ def build_line_catalog(session, progress=None, check_cancel=None) -> list[dict]:
 
 def supported_lines(document):
     for line in getattr(document, "transit_lines", ()):
-        kind = normalize_type(str(line.kind))
+        kind = normalize_type(line.kind)
         if kind in TYPE_REGISTRY:
             yield line, kind
+
+
+def line_types_by_id(document):
+    return {line.id: kind for line, kind in supported_lines(document)}
 
 
 def transit_ids_by_type(backend):
@@ -137,7 +132,8 @@ def map_options(style, saved, types, line_ids, names, icons, symbols, poi_names=
     placement = "station" if station.get("names", {}).get("enabled") else "icon" if names else "hidden"
     options.update(transport_sizes(style, city=True))
     options.update(line_label_enabled=transport.get("label", {}).get("enabled", True),
-                   stations=station.get("enabled", False), station_name_placement=placement,
+                   stations=station.get("enabled", FIELDS["transport.stations"].default),
+                   station_name_placement=placement,
                    facilities_enabled=icons)
     options.update(copy.deepcopy(saved))
     options.update(types=list(types), line_ids=copy.deepcopy(line_ids))
@@ -171,8 +167,7 @@ def set_transit_type_enabled(backend, type_key, enabled):
         return False
     selected = set(backend.transit_types)
     (selected.add if enabled else selected.discard)(type_key)
-    backend.transit_types = [key for key in TYPE_REGISTRY if key in selected]
-    backend._schedule_settings_save()
+    update_map_transit_options(backend, {"types": [key for key in TYPE_REGISTRY if key in selected]})
     return True
 
 
@@ -193,27 +188,9 @@ def update_map_transit_options(backend, changes):
         backend._save_view_settings()
 
 
-def _saved_ids(values):
-    # 旧的地铁视图可能把编号写成浮点数或字符串。
-    if not isinstance(values, list):
-        return []
-    ids = []
-    for value in values:
-        try:
-            ids.append(int(float(str(value))))
-        except (TypeError, ValueError, OverflowError):
-            continue
-    return ids
-
-
 def options_for_view(section, *, metro, theme=None, style=None, line_ids=None):
     options = view_options(section, metro)
-    options["types"] = [kind for kind in options["types"] if kind in TYPE_REGISTRY]
-    if metro:
-        saved = options.pop("line_ids", None)
-        if saved is not None:
-            options["line_ids"] = _saved_ids(saved)
-    else:
+    if not metro:
         if line_ids is not None:
             options["line_ids"] = list(line_ids)
         options.update(transport_sizes(style))
@@ -231,11 +208,12 @@ def transit_options(backend, metro=False, *, theme=None, style=None):
     return options_for_view(section, metro=False, theme=theme, style=style, line_ids=backend._transit_line_ids)
 
 
-def update_transit_options(backend, metro, opts, *, theme=None):
+def update_transit_options(backend, metro, opts, *, theme=None, current=None):
     section = backend._view_section(metro)
     if not metro:
         theme = theme or backend.theme_stem
-        current = backend.transit_options(theme=theme)
+        if current is None:
+            current = backend.transit_options(theme=theme)
         sizes = {key: opts[key] for key in STYLE_FIELDS if key in opts and opts[key] != current[key]}
         if sizes:
             section.setdefault("themes", {}).setdefault(theme, {}).update(sizes)

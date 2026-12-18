@@ -114,14 +114,13 @@ def test_outside_terrain_preview(tmp_path, game, span, heights, available):
 
 @pytest.mark.parametrize("game", ["cs1", "cs2"])
 def test_snapshot_identifies_loaded_game_for_facility_selection(tmp_path, game):
-    from cmm_test_factory import document_from_mapdata
-    from csmodernmap.data import MapData
+    from csmodernmap.cmm import MapDocument
 
     backend = _guir_backend(tmp_path)
     server = EngineServer(io.StringIO(), io.StringIO(), backend)
     try:
         assert server.snapshot()["sourceGame"] == ""
-        backend.document = document_from_mapdata(MapData())
+        backend.document = MapDocument.from_dict({"metadata": {"origin": {"game": "cs1"}}})
         backend.document.metadata.origin.game = game
         snapshot = server.snapshot()
         assert snapshot["hasDocument"] is True
@@ -1189,11 +1188,10 @@ def test_rmp_generation_failure_resolves_request_and_releases_backend(monkeypatc
 
 
 def test_interchange_completion_uses_current_document_for_winui_request(tmp_path):
-    from cmm_test_factory import document_from_mapdata
-    from csmodernmap.data import MapData
+    from csmodernmap.cmm import MapDocument
 
     backend = _guir_backend(tmp_path)
-    backend.document = document_from_mapdata(MapData())
+    backend.document = MapDocument.from_dict({"metadata": {"origin": {"game": "cs1"}}})
     server = EngineServer(io.StringIO(), io.StringIO(), backend)
     try:
         server._document_epoch = 4
@@ -1247,3 +1245,30 @@ def test_random_region_without_terrain_uses_entity_bounds():
     x0, z0, x1, z1 = bounds
     assert 2000 <= x0 < x1 <= 3000
     assert 3100 <= z0 < z1 <= 4200
+
+
+@pytest.mark.parametrize("label,pixels", [("4K", 3840), ("8K", 7680), ("8K · 8192", 8192),
+                                          ("custom (6144)", 6144), ("16K", 16384)])
+def test_legacy_size_command_updates_only_normal_profile(tmp_path, label, pixels):
+    from csmodernmap.output_profiles import normalize_output_profiles
+
+    assert normalize_output_profiles({"size_var": label})["output_profiles"]["normal_png"]["size"] == pixels
+    backend = _guir_backend(tmp_path)
+    engine = EngineServer(io.StringIO(), io.StringIO(), backend)
+    try:
+        transit = backend.get_output_profile("transit_png")
+        result = engine.dispatch("setOutputOption", {"key": "size", "value": label})
+        assert result["size"] == backend.get_output_profile("normal_png")["size"] == pixels
+        assert backend.get_output_profile("transit_png") == transit
+        with pytest.raises(ValueError):
+            engine.dispatch("setOutputOption", {"key": "size", "value": "unknown"})
+        assert engine.snapshot()["output"]["size"] == pixels
+    finally:
+        backend.close()
+        engine._preview_files.cleanup()
+    restored = _guir_backend(tmp_path)
+    try:
+        assert restored.get_output_profile("normal_png")["size"] == pixels
+        assert restored.get_output_profile("transit_png") == transit
+    finally:
+        restored.close()

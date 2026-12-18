@@ -9,7 +9,7 @@ import sys
 from .. import settings_store, theme_library, view_settings
 from .._paths import poi_mapping_override_path
 from ..i18n import AVAILABLE_LANGS
-from ..layers.registry import gui_layer_registry
+from ..layers.registry import layer_directory
 from ..output_profiles import OUTPUT_PROFILE_SETTING_KEY, normalize_output_profiles
 from ..ribbon_schema import normalize_terrain_mode
 from ..terrain import resolve_terrain_config
@@ -149,7 +149,7 @@ def encode(previous, fields, transit_types):
     for name in ("road_game_names", "road_asset_names"):
         values[name + "_var"] = bool(fields[name])
     values.update(
-        style_var=fields["theme_stem"], size_var=str(fields["size"]),
+        style_var=fields["theme_stem"],
         rotation_var=f"{fields['rotation']}°",
         performance_diagnostics_var=bool(fields["performance_diagnostics_enabled"]),
         poi_hidden_categories=sorted(fields["poi_hidden_categories"]),
@@ -163,23 +163,21 @@ def encode(previous, fields, transit_types):
 
 
 def _load_output(backend):
-    backend.set_size(backend._setting("size_var", "4K · 4096"), persist=False)
     values = normalize_output_profiles(backend._settings["values"])
     backend._settings["values"] = values
     output = values[OUTPUT_PROFILE_SETTING_KEY]["normal_png"]
     backend.rotation = output["rotation"]
-    backend.aa = output["aa"]
     backend.contrast = "standard"
 
 
 def _load_layers(backend):
     values = backend._settings["values"]
     layers = backend.layer_visibility
-    for key, _, default, _ in gui_layer_registry():
-        layers[key] = bool(read(values, "layer_" + key, default))
+    for item in layer_directory():
+        key = item.settings_key
+        layers[key] = bool(read(values, "layer_" + key, item.gui_default_on))
     layers["satellite"] = False
     layers["poi"] = any(values["poi_visibility"]["icons"].values())
-    layers["procedural_objects"] = read(values, "layer_procedural_objects", False)
     if backend.split_map_symbols and not layers["label"]:
         # 旧标签开关还隐藏了图标，迁移后用各独立开关保持同样的显示效果。
         layers["label"] = True
@@ -238,10 +236,7 @@ def load_persisted_state(backend) -> None:
 
 def reload_view_settings(backend) -> None:
     folder = backend._settings_dir
-    if view_settings.views_path(folder).is_file():
-        backend._view_settings = view_settings.load_view_settings(folder)
-    else:
-        backend._view_settings = view_settings.migrate_legacy_settings(backend._settings)
+    backend._view_settings = view_settings.load_view_settings(folder, settings=backend._settings)
 
 
 def save_view_settings(backend) -> None:

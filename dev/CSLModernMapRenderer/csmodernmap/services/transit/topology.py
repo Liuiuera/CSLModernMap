@@ -1,6 +1,7 @@
 """从导出的有向轨道 Path 推导物理站链。"""
 from __future__ import annotations
 
+from collections import defaultdict
 from dataclasses import dataclass, replace
 import math
 
@@ -8,9 +9,10 @@ from ...line_topology import normalize_station_sequence
 from ...services.station import group_stations
 from ...services.station.grouping import station_merge_policy
 from .geometry import WorldPoint, track_chain_points, track_path_index
+from .native import line_stop_ids
 from .loop import has_stop_line_closure
 
-RAIL_TYPES = {"Metro", "Train", "Monorail"}
+RAIL_TYPES = {"METRO", "TRAIN", "MONORAIL"}
 
 
 @dataclass(frozen=True)
@@ -53,24 +55,23 @@ def _projections(point, points, radius):
 
 
 def physical_legs(mapdata, transport, station_of, stops, cache):
-    from .native import cs2_document
-    document = cs2_document(mapdata)
-    nodes = [stop.node_id for stop in transport.stops]
-    keyword = transport.type.casefold()+" line"
-    index = track_path_index(mapdata, keyword, cache) if document is None and transport.type in RAIL_TYPES else {}
+    cs2 = mapdata.metadata.origin.game.casefold() == "cs2"
+    nodes = line_stop_ids(mapdata, transport.id) if not cs2 else ()
+    keyword = transport.kind.casefold()+" line"
+    index = track_path_index(mapdata, keyword, cache) if not cs2 and transport.kind in RAIL_TYPES else {}
     pairs = list(zip(nodes, nodes[1:]))
-    if (document is None and len(nodes) > 1 and nodes[0] != nodes[-1]
+    if (not cs2 and len(nodes) > 1 and nodes[0] != nodes[-1]
             and (any(c[1] == nodes[0] for c in index.get(nodes[-1], ()))
-                 or has_stop_line_closure(mapdata, nodes, transport.type))):
+                 or has_stop_line_closure(mapdata, nodes, transport.kind))):
         pairs.append((nodes[-1], nodes[0]))
     key_of = {stop.key.node_id: stop.stop_key for stop in stops
-              if transport.id in stop.serving_line_ids and stop.stop_key in station_of}
-    members = ([(stop.stop_key, stop.position) for stop in stops if stop.stop_key in key_of.values()]
-               if document is not None else
+              if stop.stop_key in station_of}
+    members = ([(stop.stop_key, stop.position) for stop in stops if stop.stop_key in station_of]
+               if cs2 else
                [(key, mapdata.node(node).pos) for node, key in key_of.items() if mapdata.node(node) is not None])
     native = []
-    if document is not None:
-        for route in sorted(document.routes_of_line(transport.id), key=lambda item: item.id):
+    if cs2:
+        for route in sorted(mapdata.routes_of_line(transport.id), key=lambda item: item.id):
             if route.legs is None:
                 pairs = list(zip(range(len(route.stop_ids) - 1), range(1, len(route.stop_ids))))
                 if (route.is_closed and len(route.stop_ids) > 1
@@ -92,16 +93,16 @@ def physical_legs(mapdata, transport, station_of, stops, cache):
         if not candidates:
             candidates = {tuple(reversed(c[2])) for c in index.get(end, ()) if c[1] == start}
         points, segments = (), ()
-        if document is not None:
+        if cs2:
             route, from_index, to_index, leg = native[pair_index]
             if leg is not None:
                 segments = tuple(leg.path_segment_ids)
-                leaves = [document.network(ident) for ident in segments]
+                leaves = [mapdata.network(ident) for ident in segments]
                 points = tuple(WorldPoint(p.x, p.y, p.z)
                                for leaf in leaves if leaf is not None for p in leaf.geometry.points)
         elif len(candidates) == 1:
             segments = next(iter(candidates))
-            if all(mapdata.segment(sid) is not None for sid in segments):
+            if all(mapdata.network(sid) is not None for sid in segments):
                 points = track_chain_points(mapdata, segments, mapdata.node(start).pos)
         elif len(candidates) > 1:
             issues.append(f"Line {transport.id}, leg {start}->{end}: ambiguous exported track paths")
@@ -115,7 +116,7 @@ def physical_legs(mapdata, transport, station_of, stops, cache):
                 _, projections = _projections(position, points, 20)
                 visits.extend((distance, station) for distance, _error in projections
                               if 20 < distance < length-20)
-        elif document is None and transport.type in RAIL_TYPES:
+        elif not cs2 and transport.kind in RAIL_TYPES:
             issues.append(f"Line {transport.id}, leg {start}->{end}: no verified exported track geometry")
         ordered = [(0.0, a), *sorted(set(visits)), (length, b)]
         station_ids, fractions = [], []
@@ -124,34 +125,35 @@ def physical_legs(mapdata, transport, station_of, stops, cache):
                 station_ids.append(station)
                 fractions.append(distance/length if length else (1.0 if station == b else 0.0))
         legs.append(PhysicalLeg(start, end, points, segments, tuple(station_ids), tuple(fractions),
-                               route.id if document is not None else None,
-                               from_index if document is not None else None,
-                               to_index if document is not None else None))
+                               route.id if cs2 else None,
+                               from_index if cs2 else None,
+                               to_index if cs2 else None))
     return tuple(legs), issues
 
 
-def _sequence(legs, transport, station_of, stops):
+def _sequence(mapdata, legs, transport, station_of, stops):
     if legs:
         return [station for leg in legs for station in leg.stations]
-    keys = {stop.key.node_id: stop.stop_key for stop in stops if transport.id in stop.serving_line_ids}
-    return [station_of[keys[s.node_id]] for s in transport.stops if s.node_id in keys]
+    keys = {stop.key.node_id: stop.stop_key for stop in stops}
+    return [station_of[keys[i]] for i in line_stop_ids(mapdata, transport.id) if i in keys]
 
 
 def _platform_pairs(mapdata, transport, legs, sequence, stations, params, stops=()):
-    if transport.type not in RAIL_TYPES or not params.merge_enabled:
+    if transport.kind not in RAIL_TYPES or not params.merge_enabled:
         return ()
     topology = normalize_station_sequence(sequence)
     core = list(topology.sequence)
     if len(core) > 1 and core[0] == core[-1]:
         core.pop()
     # 真正的单向环线没有重复折返站。
-    paired_terminal = (len(transport.stops) > 1
-        and transport.stops[0].node_id != transport.stops[-1].node_id
+    visits = line_stop_ids(mapdata, transport.id)
+    paired_terminal = (len(visits) > 1 and sequence
+        and visits[0] != visits[-1]
         and sequence[0] == sequence[-1])
     if topology.kind not in {"branch", "cycle"} or (len(set(core)) == len(core) and not paired_terminal):
         return ()
     by_id = {station.id: station for station in stations}
-    served_nodes = {stop.node_id for stop in transport.stops}
+    served_nodes = set(visits)
     positions = {}
     stop_positions = {stop.key.node_id: stop.position for stop in stops}
     if not any(stop.key.namespace for stop in stops):
@@ -188,20 +190,20 @@ def _platform_pairs(mapdata, transport, legs, sequence, stations, params, stops=
             if abs(lp.y-rp.y) > 12:
                 continue
             terrain = mapdata.terrain
-            water = terrain.water_array
+            water = terrain.water_depth.values
             if water is not None:
                 states = []
                 for i in range(9):
                     fraction = i/8
-                    x = int((lp.x+fraction*(rp.x-lp.x)-terrain.origin_x)/terrain.cell)
-                    z = int((lp.z+fraction*(rp.z-lp.z)-terrain.origin_z)/terrain.cell)
+                    x = int((lp.x+fraction*(rp.x-lp.x)-terrain.origin.x)/terrain.cell)
+                    z = int((lp.z+fraction*(rp.z-lp.z)-terrain.origin.z)/terrain.cell)
                     if 0 <= z < water.shape[0] and 0 <= x < water.shape[1]:
                         states.append(bool(water[z, x] > .2))
                 if len(set(states)) > 1:
                     continue
             if any(tuple(sorted((ka, kb))) in blocked for ka in left.member_stop_keys for kb in right.member_stop_keys):
                 continue
-            if not station_merge_policy(params, transport.type)[0]:
+            if not station_merge_policy(params, transport.kind)[0]:
                 continue
             if not all(u[0]*v[0]+u[1]*v[1] < -.7 for u in directions[a] for v in directions[b]):
                 continue
@@ -218,30 +220,33 @@ def _platform_pairs(mapdata, transport, legs, sequence, stations, params, stops=
     return tuple(tuple(sorted((*by_id[a].member_stop_keys, *by_id[b].member_stop_keys))) for a, b in pairs)
 
 
-def build_physical_topologies(mapdata, source_lines, stops, stations, group_of, params):
-    from .native import cs2_document
-    native = cs2_document(mapdata) is not None
-    cache = {}
+def build_physical_topologies(mapdata, source_lines, stops, stations, group_of, params, cache):
+    native = mapdata.metadata.origin.game.casefold() == "cs2"
+    lines = sorted(((line.id, line) for line in source_lines), key=lambda pair: pair[0])
+    by_line = defaultdict(list)
+    for stop in stops:
+        for line_id in stop.serving_line_ids:
+            by_line[line_id].append(stop)
     station_of = {key: station.id for station in stations for key in station.member_stop_keys}
     legs_by_line, issues, merges = {}, [], []
-    for ident, transport in sorted(source_lines.items()):
-        legs, leg_issues = physical_legs(mapdata, transport, station_of, stops, cache)
+    for ident, transport in lines:
+        legs, leg_issues = physical_legs(mapdata, transport, station_of, by_line[ident], cache)
         legs_by_line[ident] = legs
         issues.extend(leg_issues)
-        sequence = _sequence(legs, transport, station_of, stops)
+        sequence = _sequence(mapdata, legs, transport, station_of, by_line[ident])
         # 多路线没有单一车辆轨迹，不把相邻路线接起来推测站台配对。
         if not native or len({leg.route_id for leg in legs}) <= 1:
-            merges.extend(_platform_pairs(mapdata, transport, legs, sequence, stations, params, stops))
+            merges.extend(_platform_pairs(mapdata, transport, legs, sequence, stations, params, by_line[ident]))
     if merges:
         effective = replace(params, forced_merges=tuple(dict.fromkeys((*params.forced_merges, *merges))))
         stations = group_stations(stops, group_of, effective)
         station_of = {key: station.id for station in stations for key in station.member_stop_keys}
-        for ident, transport in sorted(source_lines.items()):
-            legs_by_line[ident], _ = physical_legs(mapdata, transport, station_of, stops, cache)
-    topologies = {ident: normalize_station_sequence(_sequence(legs_by_line[ident], transport, station_of, stops),
+        for ident, transport in lines:
+            legs_by_line[ident], _ = physical_legs(mapdata, transport, station_of, by_line[ident], cache)
+    topologies = {ident: normalize_station_sequence(_sequence(mapdata, legs_by_line[ident], transport, station_of, by_line[ident]),
                      **({"connections": [(a, b) for leg in legs_by_line[ident]
                                           for a, b in zip(leg.stations, leg.stations[1:])]} if native else {}))
-                  for ident, transport in sorted(source_lines.items())}
+                  for ident, transport in lines}
     issues.extend(f"Line {ident}: physical branch retained ({len(topology.chains)} chains)"
                   for ident, topology in topologies.items() if topology.kind == "branch")
     return stations, topologies, legs_by_line, tuple(issues)

@@ -142,15 +142,13 @@ class MetroEditDocument:
             result.lines[line_id] = LineEdit(line_id, loop)
         return result
 
-    def for_map(self, mapdata) -> "MetroEditDocument":
+    def for_map(self, document) -> "MetroEditDocument":
         """旧二代编辑只在同一源文件且节点唯一对应站台时于内存中转换。"""
-        from .services.transit.native import cs2_document
-        document = cs2_document(mapdata)
-        if document is None or self.identity_space == "cs2-stop":
+        if document.metadata.origin.game.casefold() != "cs2" or self.identity_space == "cs2-stop":
             return self
         if not (self.stations or self.lines):
             return replace(self, identity_space="cs2-stop")
-        source = getattr(mapdata, "_source_path", None)
+        source = document.metadata.source_path
         if not self.source or not source or Path(self.source).resolve() != Path(source).resolve():
             raise ValueError("旧二代地铁编辑与源文件不匹配，请重新指定；原编辑已保留")
         candidates = {}

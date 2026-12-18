@@ -2,13 +2,13 @@
 from copy import deepcopy
 
 from ..map_extent import document_city_bounds
-from ..preview_scene import preview_theme, prepare_source_signatures
+from .. import preview_scene
 from ..terrain import terrain_ui_state
 from ..transit import TYPE_REGISTRY
 
 
 def theme(backend, style, options, map_symbols):
-    result = preview_theme(style, options)
+    result = preview_scene.preview_theme(style, options)
     use_map = backend._preview_map_transport if map_symbols is None else map_symbols
     if use_map:
         text_only = backend.apply_map_symbol_visibility(result["poiVisibility"])
@@ -75,13 +75,12 @@ def source_options(backend, style_data=None, *, transit_options=None, bounds=Non
         bounds = backend.world_rect() if backend.preview_outside_terrain else document_city_bounds(backend.document)
     return {
         "bounds": bounds,
+        "sourceMap": backend.source_file,
         "satelliteReady": bool(has_satellite),
         "poi_transit_types": kinds if live_map else list(backend.transit_types),
         "poi_transit_line_ids": deepcopy(backend._map_line_ids),
         "transit_types": kinds,
         "transit_line_ids": lines,
-        "transit_view_types": kinds,
-        "transit_view_line_ids": deepcopy(lines),
         "transit_color_mode": transit_options["line_color_mode"],
         **display_options(backend, style_data),
         "poi_hidden_categories": sorted(backend.poi_hidden_categories),
@@ -98,5 +97,5 @@ def prepare(backend, style_data=None):
     data = current if style_data is None else style_data
     style = backend._preview_style(data)
     options = backend._preview_source_options(data, current=current)
-    prepare_source_signatures(style, options)
+    preview_scene.preview_source_signatures(style, options, prepare=True)
     return style, options

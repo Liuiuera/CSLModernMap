@@ -108,7 +108,7 @@ def test_archive_keeps_geometry_with_invalid_growth_fields(city, tmp_path):
         archive.writestr("city.json", json.dumps(raw))
 
     document = load_document(path)
-    assert document.segment(road["id"]).geometry == session.document.segment(road["id"]).geometry
+    assert document.network(road["id"]).geometry == session.document.network(road["id"]).geometry
     assert document.building(building["id"]).footprint == session.document.building(building["id"]).footprint
     index = GrowthIndex.build(document)
     assert road["id"] not in index.segments and building["id"] not in index.buildings
@@ -406,8 +406,10 @@ def test_stage_change_keeps_zoom_and_viewport(city, modern_style, browser_page):
             visibility={"built_area": False, "road": True, "building": True, "railway": False}))
         load(browser_page, server, 1)
         overview = browser_page.evaluate(camera)
-        browser_page.evaluate("""() => window.cslPreview.dispatch({type: 'focusGeoBounds',
-            bounds: [[-0.0012, -0.0012], [0.0012, 0.0012]]})""")
+        browser_page.evaluate("""() => window.cslPreview.dispatch({type: 'setSelection', locate: true,
+            worldBounds: [-133.434, -133.434, 133.434, 133.434]})""")
+        assert browser_page.locator("#selection").is_visible()
+        browser_page.evaluate("() => window.cslPreview.dispatch({type: 'clearSelection'})")
         frame = browser_page.evaluate(camera)
         assert frame[2] > overview[2]
         replay = server.growth_replay

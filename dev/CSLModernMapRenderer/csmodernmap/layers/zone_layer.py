@@ -14,22 +14,12 @@ SubArea 边界。前者经掩膜平滑，后者按游戏提供的精确多边形
 """
 from __future__ import annotations
 
-from ..zone_geometry import district_grid_mask, grid_rings
-from ..path_model import chaikin
+import aggdraw
 
 from ..style import hex_to_rgb
-
-import aggdraw
-import numpy as np
-
-from ..map_extent import layer_grid_bounds
+from ..zone_geometry import functional_zone_geometries
 from .base import Layer, RenderContext
-
-# Chaikin 平滑迭代次数（越大轮廓越圆润）
-SMOOTH_ITERS = 3
-
-# 掩膜 BILINEAR 放大倍数：放大后提取 50% 过渡带等值线，轮廓采样更密
-CONTOUR_UPSCALE = 2
+from .district_layer import draw_districts
 
 # 功能区基础填充色。各主题可通过 zone.fill 覆盖。
 DEFAULT_FILL = "#C8C8C8"
@@ -53,34 +43,19 @@ class ZoneLayer(Layer):
         cfg = ctx.style.get("zone", {})
         if not cfg or not cfg.get("enabled", True):
             return
-        # 跳过背景"非功能区"（游戏 AREA_PATTERN[None]，type=None，覆盖全图）：
-        # 它不是真实功能区，填充会让整图蒙上默认色、淹没真实功能区色块。
-        parks = [d for d in document.park_zones
-                 if (d.grid_points or self._boundary_points(d))
-                 and (d.type_label or "").strip()
-                 and (d.type_label or "").lower() not in ("none", "0")]
+        parks = document.park_zones
         if self.show_ids is not None:
             parks = [p for p in parks if p.id in self.show_ids]
         if not parks:
             return
 
-        grid_parks = [park for park in parks if park.grid_points]
-        boundary_parks = [park for park in parks
-                          if not park.grid_points and self._boundary_points(park)]
-
-        # 网格单元大小：优先用 Mod 导出的 'cell=' 值；旧存档回退按格点间距
-        # 推断（中位数，避免相邻区域格点互相污染最小值）
-        smooth_blur = float(cfg.get("smooth_blur", 1.0) or 0.0)
-        upscale = max(1, int(cfg.get("contour_upscale", CONTOUR_UPSCALE) or 1))
-        smooth_iters = int(cfg.get("smooth_iters", SMOOTH_ITERS) or 0)
-        border_color = hex_to_rgb(cfg.get("border", "#B08A5C"))
-        border_w = self._border_px(cfg.get("border_width", 1), ctx.zoom / ctx.final_zoom)
+        border_w = float(cfg.get("border_width", 1)) * (ctx.zoom / ctx.final_zoom)
+        pen = aggdraw.Pen(hex_to_rgb(cfg.get("border", "#B08A5C")), border_w) if border_w > 0 else None
         fill_alpha = int(cfg.get("fill_alpha", 100))
-        fill = hex_to_rgb(cfg.get("fill", DEFAULT_FILL))
-
+        fill = cfg.get("fill", DEFAULT_FILL)
+        brush = aggdraw.Brush(hex_to_rgb(fill), opacity=fill_alpha) if fill_alpha > 0 else None
         agg = aggdraw.Draw(ctx.image)
-        from ..zone_geometry import functional_zone_geometries
-        for _park, polygons, _source_ids in functional_zone_geometries(boundary_parks):
+        for _park, polygons, _source_ids in functional_zone_geometries(parks):
             for rings in polygons:
                 path = aggdraw.Path()
                 for ring_index, ring in enumerate(rings):
@@ -93,84 +68,8 @@ class ZoneLayer(Layer):
                     for point in pixels[1:]:
                         path.lineto(*point)
                     path.close()
-                agg.path(path,
-                         aggdraw.Pen(border_color, border_w) if border_w > 0 else None,
-                         aggdraw.Brush(fill, opacity=fill_alpha) if fill_alpha > 0 else None)
+                agg.path(path, pen, brush)
 
-        if not grid_parks:
-            agg.flush()
-            return
-
-        cell = float(document.park_cell or 0.0)
-        if cell <= 0:
-            cell = self._infer_cell(grid_parks)
-        if cell <= 0:
-            agg.flush()
-            return
-
-        # 1. 统一掩膜：每格 = 功能区序号 + 1（0 = 无功能区）
-        result = district_grid_mask(
-            grid_parks, cell, layer_grid_bounds(document),
-            (ctx.world_x0, ctx.world_z0, ctx.world_x1, ctx.world_z1))
-        if result is None:
-            agg.flush()
-            return
-        arr, ox, oz = result
-
-        # 2. 先画全部填充（所有功能区共用基础色）
-        if fill_alpha > 0:
-            for idx, _p in enumerate(grid_parks):
-                for pts in grid_rings(arr, idx + 1, cell, ox, oz,
-                                           upscale, smooth_blur):
-                    if len(pts) < 3:
-                        continue
-                    pix = [ctx.transform(float(p[0]), float(p[1])) for p in pts]
-                    pix = chaikin(pix, smooth_iters)
-                    if len(pix) >= 3:
-                        coords = tuple(v for xy in pix for v in xy)
-                        agg.polygon(coords, None,
-                                    aggdraw.Brush(fill, opacity=fill_alpha))
-
-        # 3. 再画边界线（盖在填充之上，相邻区域接缝清晰）
-        if border_w > 0:
-            for idx, p in enumerate(grid_parks):
-                for pts in grid_rings(arr, idx + 1, cell, ox, oz,
-                                           upscale, smooth_blur):
-                    if len(pts) < 3:
-                        continue
-                    pix = [ctx.transform(float(p[0]), float(p[1])) for p in pts]
-                    pix = chaikin(pix, smooth_iters)
-                    if len(pix) >= 3:
-                        coords = tuple(v for xy in pix for v in xy)
-                        agg.line(coords, aggdraw.Pen(border_color, border_w))
-
+        grid_parks = [park for park in parks if park.grid_points or park.grid_outline]
+        draw_districts(agg, ctx, document, grid_parks, document.park_cell, cfg, [fill], fill_alpha, pen)
         agg.flush()
-
-    @staticmethod
-    def _boundary_points(park):
-        boundary = getattr(park, "boundary", None)
-        points = getattr(boundary, "points", ()) if boundary is not None else ()
-        return tuple(points or ()) if len(points or ()) >= 3 else ()
-
-    # ---- 掩膜构建 ----
-
-    def _infer_cell(self, parks) -> float:
-        """从格线分布推断网格单元大小（米）。
-
-        取全部唯一 x 格线相邻间距的均值（跨度/数量）：取整坐标（F0）下
-        最近邻中位数会偏小（19.2 取整为 19/20 交替，中位数 19.0 ≠ 19.2），
-        均值能精确还原真实单元大小。
-        """
-        all_pts = []
-        for p in parks:
-            all_pts.extend(p.grid_points_xz)
-        if len(all_pts) < 2:
-            return 0.0
-        pts = np.asarray(all_pts, dtype=np.float64)
-        ux = np.unique(np.round(pts[:, 0], 1))
-        if len(ux) < 2:
-            return 0.0
-        return float((ux[-1] - ux[0]) / (len(ux) - 1))
-
-    def _border_px(self, val, raster_scale: float) -> float:
-        return float(val) * raster_scale

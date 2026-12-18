@@ -9,7 +9,7 @@ from itertools import combinations
 from pathlib import Path
 from typing import Any, Iterable, Mapping
 
-from ...cmm import DisplayName, Station, StationMergeParams, Stop, StopKey, TransitKind, normalize_stop_kind, normalize_transit_kind
+from ...cmm import DisplayName, Station, StationMergeParams, Stop, StopKey, TransitKind, normalize_transit_kind
 
 
 SCHEMA_VERSION = "station-fix/v1"
@@ -150,7 +150,7 @@ def _canonical_stop_key(value: Any, *, edit_id: str = "") -> str:
             "侧车中的 StopKey 使用了未知交通类型",
             (_issue("UNKNOWN_STOP_KIND", repr(value), edit_id),),
         )
-    return str(StopKey(node_id, normalize_stop_kind(kind)))
+    return str(StopKey(node_id, kind))
 
 
 def _int_tuple(value: Any, field_name: str, edit_id: str) -> tuple[int, ...]:
@@ -644,9 +644,7 @@ __all__ = [
     "StationSidecar",
     "StationSidecarError",
     "StationSidecarIssue",
-    "apply_sidecar",
     "apply_station_fixes",
-    "load_sidecar",
     "load_station_sidecar",
     "load_station_sidecar_if_present",
     "merge_params_with_sidecar",
@@ -654,12 +652,5 @@ __all__ = [
     "resolve_station_sidecar_path",
     "station_sidecar_to_json",
     "validate_station_invariants",
-    "validate_sidecar",
     "validate_station_sidecar",
 ]
-
-
-# 为以三种操作呈现协议的前端提供短名称，显式名称仍是首选公开接口。
-load_sidecar = load_station_sidecar
-validate_sidecar = validate_station_sidecar
-apply_sidecar = apply_station_fixes

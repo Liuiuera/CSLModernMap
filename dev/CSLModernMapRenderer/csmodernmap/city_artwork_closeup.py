@@ -4,12 +4,10 @@ from __future__ import annotations
 import math
 import random
 
-import numpy as np
-
-from .cmm import normalize_transit_kind
+from .cmm import JobParams
 from .layers.railway_layer import _KIND_BY_NETWORK
 from .layers.transport_layer import _clip_segment_to_box
-from .regions import _closeup_window, _feature_grid, _weighted_index
+from .regions import _closeup_window, _feature_cell, _weighted_index
 from .road_hierarchy import RoadLevel
 
 
@@ -72,7 +70,7 @@ def city_artwork_closeup(session, job, section, *, road_level=None, label_type=N
                     or (ui.get('road_asset_names', False) and road.segment.game_name))), bounds, rng)
         from .labeling.collectors import collect_district_names
         points = ((label.position.x, label.position.z)
-                  for label in collect_district_names(session._legacy_view()))
+                  for label in collect_district_names(document))
         return _point_region(points, bounds, rng)
     if not layers.intersection(_SECTION_LAYERS.get(section, ())):
         return None
@@ -92,11 +90,10 @@ def city_artwork_closeup(session, job, section, *, road_level=None, label_type=N
         return _line_region((segment.world_points() for segment in snapshot.segments), bounds, rng)
     if section in {'terrain', 'water'}:
         grid = 24
-        features = _feature_grid(session._legacy_view(), section, grid, *bounds)
-        cells = np.argwhere(features > 0)
-        if not len(cells):
+        cell = _feature_cell(session.document, section, grid, bounds, rng)
+        if cell is None:
             return None
-        gz, gx = cells[_weighted_index(features[cells[:, 0], cells[:, 1]], rng)]
+        gz, gx = cell
         x0, z0, x1, z1 = bounds
         cell_x, cell_z = (x1 - x0) / grid, (z1 - z0) / grid
         cx, cz = x0 + (gx + .5) * cell_x, z0 + (gz + .5) * cell_z
@@ -116,17 +113,36 @@ def city_artwork_closeup(session, job, section, *, road_level=None, label_type=N
                    sum(p.z for p in b.footprint.points) / len(b.footprint.points))
                   for b in buildings if b.footprint.points)
     elif section == 'transports':
-        enabled = {normalize_transit_kind(kind) for kind in ui['transit_types']}
-        line_ids = ui.get('transit_line_ids')
-        lines = {line.id for line in document.transit_lines if line.kind in enabled
-                 and (line_ids is None or line.id in line_ids)}
+        selection = ui['map_transport']
+        lines = JobParams(enabled_types=selection['types'],
+                          enabled_line_ids=selection['line_ids']).selected_line_ids(document.transit_lines)
         stops = {stop_id for route in document.routes
                  if route.line_id in lines for stop_id in route.stop_ids}
         points = ((stop.position.x, stop.position.z) for stop in document.stops
                   if stop.id in stops)
     elif section in {'district', 'zone'}:
-        districts = [d for d in document.districts if not d.is_background
-                     and (d.kind == 'PARK_ZONE') == (section == 'zone')]
+        districts = document.park_zones if section == "zone" else document.administrative_districts
+        if any(d.grid_outline for d in districts):
+            x0, z0, x1, z1 = bounds
+            blocks = []
+            for d in districts:
+                if not d.grid_outline:
+                    blocks.extend((p.x, p.z, 0, 1, 1) for p in d.grid_points
+                                  if x0 <= p.x <= x1 and z0 <= p.z <= z1)
+                    continue
+                cell = d.grid_cell
+                for a, b, c, e in d.grid_outline.rectangles(cell):
+                    x = a + (.5 + max(0, math.ceil((x0-a)/cell-.5)))*cell
+                    z = b + (.5 + max(0, math.ceil((z0-b)/cell-.5)))*cell
+                    cols = min(round((c-x)/cell+.5), math.floor((x1-x)/cell)+1)
+                    rows = min(round((e-z)/cell+.5), math.floor((z1-z)/cell)+1)
+                    if cols > 0 and rows > 0:
+                        blocks.append((x, z, cell, cols, rows))
+            if not blocks:
+                return None
+            index = _weighted_index([w*h for _, _, _, w, h in blocks], rng)
+            x, z, cell, w, h = blocks[index]
+            return _closeup_window((x+rng.randrange(w)*cell, z+rng.randrange(h)*cell), bounds, rng)
         points = ((p.x, p.z) for d in districts for p in d.grid_points)
     elif section == 'forest':
         points = ((forest.data[i], forest.data[i + 1]) for forest in document.forests
@@ -139,8 +155,8 @@ def city_artwork_closeup(session, job, section, *, road_level=None, label_type=N
         from .gui_render_worker import _load_ui_style
         style = _load_ui_style(ui, job['style']).data
         cfg = style.get('poi_icons', {})
-        transports = {**style.get('transports', {}), 'enabled': ui.get('transit_types', ()),
-                      'enabled_line_ids': ui.get('transit_line_ids')}
+        transports = {**style.get('transports', {}), 'enabled': ui['map_transport']['types'],
+                      'enabled_line_ids': ui['map_transport']['line_ids']}
         catalog = session.poi_catalog(POIJobParams.from_style(
             {'poi_icons': cfg, 'transports': transports}),
             override_path=ui.get('poi_mapping_override') or None)

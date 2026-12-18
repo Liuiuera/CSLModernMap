@@ -64,6 +64,12 @@ def test_html_does_not_stage_png_worker_files(engine, monkeypatch):
     assert len(calls) == 1
 
 
+def test_html_rotation_rejects_fractional_degrees(tmp_path):
+    bundle = PreviewSceneBundle(tmp_path, 'city', 1, {'sources': {}})
+    with pytest.raises(ValueError, match='rotation'):
+        payload_from_preview_bundle(bundle, rotation=90.5)
+
+
 def test_export_clip_has_private_geometry_and_manifest(tmp_path):
     manifest = {'world': {'bounds': [-100, -100, 100, 100]},
                 'sources': {'pois': 'pois.geojson', 'terrain': 'terrain.png'},
@@ -200,3 +206,83 @@ def test_satellite_size_matches_filtered_asset(tmp_path, modern_style, monkeypat
         assert len(bundle.manifest['satelliteCorners']) == 4
     finally:
         bundle.close()
+
+
+def test_streamed_export_matches_memory_and_keeps_old_file_on_error(tmp_path, monkeypatch):
+    from csmodernmap import web_export_v2 as web
+
+    root = tmp_path / "scene"
+    root.mkdir()
+    dist = tmp_path / "dist"
+    dist.mkdir()
+    script = dist / "asset"
+    script.write_text("/* viewer */")
+    monkeypatch.setattr(web, "resource_dir", lambda _: tmp_path)
+    monkeypatch.setattr(web, "viewer_assets", lambda _: ("", [script] * 4))
+    bundle = PreviewSceneBundle(root, "city", 1, {
+        "sources": {"roads": "roads.geojson", "traffic": "traffic.geojson"},
+        "layers": {}, "test": None,
+    })
+    raw = {"features": [{"growthStart": 1, "name": "</ScRiPt>", "id": i} for i in range(1025)]}
+    for name in bundle.manifest["sources"].values():
+        (root / name).write_text(json.dumps(raw))
+    out = tmp_path / "city.html"
+    web.export_preview_bundle(bundle, "city", out)
+    expected = web.render_export_html(payload_from_preview_bundle(bundle), dist, "city")
+    assert out.read_text("utf8") == expected
+    data = json.loads(expected.split("window.__CSL_SCENE__=")[1].split(";</script>")[0])
+    sources = data["embedded"]["sources"]
+    assert sources["roads.geojson"] == json.loads(sources["traffic.geojson"])
+    assert sources["roads.geojson"]["features"][-1] == {"name": "</ScRiPt>", "id": 1024}
+    assert "</ScRiPt>" not in expected
+    previous = set(tmp_path.iterdir())
+    (root / "roads.geojson").write_text("{")
+    with pytest.raises(json.JSONDecodeError):
+        web.export_preview_bundle(bundle, "city", out)
+    assert out.read_text("utf8") == expected
+    assert set(tmp_path.iterdir()) == previous
+
+
+def test_navigation_clip_preserves_distance_and_separate_spans():
+    from shapely.geometry import box
+    from csmodernmap.services.navigation import _clip_spans
+
+    bounds = (0, 0, 10, 10)
+    points = [[-5., 0., 0.], [0., 0., 0.], [0., 3., 0.], [15., 3., 0.],
+              [15., 3., 5.], [-5., 3., 5.]]
+    assert _clip_spans(points, bounds, box(*bounds)) == [
+        (5., 18., [[0., 0., 0.], [0., 3., 0.], [10., 3., 0.]]),
+        (33., 43., [[10., 3., 5.], [0., 3., 5.]])]
+
+
+def test_scene_reuse_across_background_copy_but_not_another_city(engine, modern_style):
+    from contextlib import ExitStack
+    from csmodernmap.preview_scene import PreviewSceneCompiler
+
+    session = engine.backend.session
+    with ExitStack() as cleanup:
+        def compile_scene(owner, revision, previous=None):
+            scene = PreviewSceneCompiler.compile_full(owner, modern_style, revision, previous=previous)
+            cleanup.callback(scene.close)
+            return scene
+
+        first = compile_scene(session, 1)
+        background = compile_scene(session.for_background_render(), 2, first)
+        assert background.manifest["sourceRevisions"] == first.manifest["sourceRevisions"]
+        separate = compile_scene(DocumentSession(deepcopy(session.document)), 3, first)
+        assert separate.manifest["sourceRevisions"]["roads"] != first.manifest["sourceRevisions"]["roads"]
+
+
+@pytest.mark.parametrize("count", [0, 1, 1024, 1025, 2049])
+def test_geojson_batches_keep_exact_bytes(tmp_path, count):
+    from csmodernmap.preview_geojson import _json_bytes, _write_geojson
+
+    features = [{"id": n, "name": "站点", "coordinates": [n / 17, -0.0]} for n in range(count)]
+    sources = {}
+    _write_geojson(tmp_path, "roads", features, 3, sources)
+    assert (tmp_path / "roads.geojson").read_bytes() == _json_bytes(
+        {"type": "FeatureCollection", "features": features})
+    assert sources == {"roads": "roads.geojson?revision=3"}
+    with pytest.raises(ValueError):
+        _write_geojson(tmp_path, "invalid", features + [{"x": float("nan")}], 3, sources)
+    assert "invalid" not in sources

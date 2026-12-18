@@ -14,65 +14,38 @@ from csmodernmap.cmm import (
     TransitLine,
     Vec3,
 )
-from csmodernmap.data import Building, MapData, Node, Point, Segment, SegmentType, Transport, TransportStop
+from csmodernmap.cmm import MapDocument
 from csmodernmap.services.station import group_stations, validate_station_invariants
 from csmodernmap.services.transit import (
     build_transit_model,
     effective_sequence,
-    match_station_facilities,
     resolve_route_geometry,
 )
 
 
-def _fixture() -> MapData:
-    nodes = [
-        Node(1, Point(0, 0, 0), subsrv="PublicTransportMetro"),
-        Node(2, Point(100, 0, 0), subsrv="PublicTransportMetro"),
-        Node(3, Point(100, 0, 100), subsrv="PublicTransportMetro"),
-        Node(4, Point(0, 0, 100), subsrv="PublicTransportMetro"),
-        Node(5, Point(0, 0, 0), subsrv="PublicTransportBus"),
-        Node(6, Point(100, 0, 0), subsrv="PublicTransportBus"),
-        Node(7, Point(300, 0, 0), subsrv="PublicTransportMetro"),
-        Node(8, Point(400, 0, 0), subsrv="PublicTransportMetro"),
-        Node(9, Point(500, 0, 0), subsrv="PublicTransportMetro"),
-    ]
-    segments = []
+def _fixture() -> MapDocument:
+    points = [(0, 0), (100, 0), (100, 100), (0, 100), (0, 0), (100, 0),
+              (300, 0), (400, 0), (500, 0)]
+    nodes = [dict(id=i, pos=[x, 0, z]) for i, (x, z) in enumerate(points, 1)]
+    networks = []
     for index, (a, b) in enumerate(((1, 2), (2, 3), (3, 4), (4, 1)), 101):
-        segments.append(Segment(
-            index, a, b, name="Metro Line",
-            points=[nodes[a - 1].pos, nodes[b - 1].pos],
-            path_seg_ids=[index + 100],
-        ))
-        segments.append(Segment(
-            index + 100, a, b, name="Metro Track",
-            points=[nodes[a - 1].pos, nodes[b - 1].pos],
-        ))
-    segment_types = {"Metro Track": SegmentType(name="Metro Track", metro=True)}
-    lines = [
-        Transport(1, "Circle", "Metro", (255, 255, 255, 255),
-                  [TransportStop(item) for item in (1, 2, 3, 4, 1)],
-                  auto_color=(9, 9, 9)),
-        Transport(2, "Circle", "Metro", (255, 255, 255, 255),
-                  [TransportStop(item) for item in (1, 4, 3, 2, 1)]),
-        Transport(3, "Bus loop", "Bus", (255, 255, 255, 255),
-                  [TransportStop(5), TransportStop(6)]),
-        Transport(4, "Branch", "Metro", (255, 20, 30, 40),
-                  [TransportStop(item) for item in (7, 8, 9)]),
-        Transport(5, "Return", "Metro", (255, 255, 255, 255),
-                  [TransportStop(item) for item in (7, 8, 7)]),
-    ]
-    return MapData(
-        nodes=nodes,
-        segments=segments,
-        segment_types=segment_types,
-        buildings=[Building(
-            id=50,
-            custom_name="Central Station",
-            icls="Train Station",
-            points=[Point(-5, 0, -5), Point(5, 0, -5), Point(5, 0, 5)],
-        )],
-        transports=lines,
-    )
+        segment = dict(start_id=a, end_id=b, geometry=[nodes[a-1]["pos"], nodes[b-1]["pos"]])
+        networks.extend([
+            dict(segment, id=index, kind="STOP_LINE", name="Metro Line", path_segment_ids=[index + 100]),
+            dict(segment, id=index + 100, kind="METRO", name="Metro Track"),
+        ])
+    sequences = [(1, 2, 3, 4, 1), (1, 4, 3, 2, 1), (5, 6), (7, 8, 9), (7, 8, 7)]
+    names = ["Circle", "Circle", "Bus loop", "Branch", "Return"]
+    return MapDocument.from_dict(dict(
+        metadata={"origin": {"game": "cs1"}}, nodes=nodes, networks=networks,
+        buildings=[dict(id=50, display_name=dict(text="Central Station", source="custom"),
+                        icls="Train Station", footprint=[[-5, -5], [5, -5], [5, 5]])],
+        stops=[dict(id=i, network_node_id=i, kind="BUS" if i in (5, 6) else "METRO", position=n["pos"])
+               for i, n in enumerate(nodes, 1)],
+        transit_lines=[dict(id=i, name=name, kind="BUS" if i == 3 else "METRO",
+                            user_color=[20, 30, 40, 255] if i == 4 else None)
+                       for i, name in enumerate(names, 1)],
+        routes=[dict(id=i*2+1, line_id=i, stop_ids=seq) for i, seq in enumerate(sequences, 1)]))
 
 
 def _projection(model):
@@ -104,7 +77,7 @@ def test_loop_round_trip_grouping_and_deterministic_model():
     assert circle_route.is_closed
     assert circle_route.geometry_kind.value == "path_chain"
     assert effective_sequence(next(route for route in first.routes if route.line_id == 4)) == (7, 8, 9)
-    assert data.transports[0].auto_color == (9, 9, 9)
+    assert data.transit_lines[0].user_color is None
 
 
 def test_line_allow_list_filters_lines_routes_and_stations_together():
@@ -151,10 +124,10 @@ def test_names_facilities_and_geometry_are_equivalent_without_side_effects():
     assert central.name.text == "Central Station"
     assert central.facilities
     assert central.facilities[0].kind.value == "OTHER" or central.facilities[0].kind.value == "RAIL"
-    assert data.transports[0].auto_color == before.transports[0].auto_color
+    assert data.to_dict() == before.to_dict()
     assert not hasattr(data, "_transit_line_index_cache")
 
-    geometry = resolve_route_geometry(data, data.transports[0], TransitKind.METRO)
+    geometry = resolve_route_geometry(data, data.transit_lines[0], TransitKind.METRO)
     assert geometry.path_segment_ids == (201, 202, 203, 204)
     assert geometry.kind.value == "path_chain"
 
@@ -207,3 +180,53 @@ def test_transit_pois_skip_building_identity_and_geometry(monkeypatch):
     monkeypatch.setattr(service, "BlockGeometry", unexpected)
     session = DocumentSession(native_document())
     assert len(session.poi_catalog(POIJobParams(scope="transit")).pois) == 3
+
+
+def test_line_stop_and_network_share_input_aliases_and_preserve_unknown_names():
+    from csmodernmap.transit import normalize_type
+
+    doc = MapDocument.from_dict(dict(
+        transit_lines=[dict(id=1, kind='Blimp'), dict(id=2, kind='future-service')],
+        stops=[dict(id=3, kind='Plane', position=[0, 0, 0])],
+        nodes=[dict(id=4, pos=[0, 0, 0], station_service=' cable car ')],
+        networks=[dict(id=5, transit_for='Blimp', start_id=4, end_id=4)]))
+    assert doc.transit_lines[0].kind is doc.stops[0].kind is doc.networks[0].transit_for is TransitKind.AIRPLANE
+    assert doc.nodes[0].station_service is TransitKind.CABLECAR
+    assert normalize_type(doc.stops[0].kind) == 'Airplane'
+    assert doc.transit_lines[1].kind is TransitKind.OTHER
+    assert doc.transit_lines[1].source_raw == 'future-service'
+    assert StopKind is TransitKind
+
+
+def test_visible_facility_override_scans_source_once_and_keeps_default(monkeypatch):
+    from unittest.mock import Mock
+    from csmodernmap.services.transit import facility
+    from csmodernmap.transit_context import build_transit_view
+
+    document = _fixture()
+    classify = Mock(wraps=facility._facility_kind)
+    monkeypatch.setattr(facility, "_facility_kind", classify)
+    # The visible pass has a very small radius. The full network match must survive.
+    config = {"station": {"facilities": {"distances": {"rail": 0.1}}}}
+    model = build_transit_view(document, config, ["Metro"], facilities=True)
+    assert classify.call_count == len(document.buildings)
+    central = next(station for station in model.stations if "1:Metro" in station.member_stop_keys)
+    assert central.facilities[0].building_ids == [50]
+    assert central.facilities[0].distance > .1
+
+
+def test_line_selection_for_both_games():
+    from cs2_native_transit_fixture import native_document
+
+    for source, ident in ((_fixture(), 1), (native_document(), 10)):
+        for params, expected in [
+            (JobParams(enabled_types=()), set()),
+            (JobParams(view_all=False), set()),
+            (JobParams(enabled_line_ids=()), set()),
+            (JobParams(enabled_types=('Bus',), enabled_line_ids=(ident,)), set()),
+            (JobParams(enabled_types=('Metro',), enabled_line_ids=(ident,)), {ident}),
+        ]:
+            assert params.selected_line_ids(source.transit_lines) == expected
+            model = build_transit_model(source, params)
+            assert {line.id for line in model.lines} == expected
+            assert {route.line_id for route in model.routes} == expected

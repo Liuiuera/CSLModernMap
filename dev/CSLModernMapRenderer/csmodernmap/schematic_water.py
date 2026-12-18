@@ -60,20 +60,6 @@ def water_surface(geometry):
                         for polygon, children in zip(wet, holes)])
 
 
-def source_water(session, mapdata):
-    if session is not None:
-        geometry = session.water_geometry()
-        return None if geometry is None else water_surface(geometry)
-    if mapdata.terrain.water_array is None:
-        return None
-    from .layers.water_layer import build_water_geometry, CONTOUR_UPSCALE, MIN_POLY_AREA
-    from .cmm import Terrain, Vec2
-    terrain = Terrain(origin=Vec2(mapdata.terrain.origin_x, mapdata.terrain.origin_z), cell=mapdata.terrain.cell)
-    geometry = build_water_geometry(mapdata.terrain.water_array, terrain,
-        upscale=CONTOUR_UPSCALE, min_area=MIN_POLY_AREA)
-    return None if geometry is None else water_surface(geometry)
-
-
 def _pixel_inverse(value, axis, scale, offset):
     if axis is None:
         return (value-offset)/scale
@@ -483,24 +469,23 @@ def generalize_water(water, layout, bounds, *, line_width_pixels=None, water_smo
     return result, report
 
 
-def layout_and_water(mapdata, lines, stations, enabled, *, session=None, water=None,
+def layout_and_water(session, model, *, water=None,
                      line_width_pixels=None, water_smoothing=0, check=lambda: None, **options):
     """先完成无水域布局；美化失败保留合法水面，没有可用投影才隐藏水面。"""
     from .schematic import schematic_layout
-    layout = schematic_layout(mapdata, lines, stations, enabled, check=check, **options)
+    layout = schematic_layout(session.document, model, check=check, **options)
     check()
-    if not stations or not lines:
-        return layout, None, {"status": "not_applicable", "displayed": False}
     try:
         if water is None:
-            water = source_water(session, mapdata)
+            geometry = session.water_geometry()
+            water = None if geometry is None else water_surface(geometry)
         if water is None or water.is_empty:
             return layout, None, {"status": "unavailable", "displayed": False}
         _check_display_surface(water)
         width, height = options.get("canvas", (1024, 1024))
         projected, report = generalize_water(water, layout, (0, 0, width, height),
             line_width_pixels=line_width_pixels, water_smoothing=water_smoothing,
-            source_cell=mapdata.terrain.cell, check=check)
+            source_cell=session.document.terrain.cell, check=check)
         return layout, projected, report
     except (SchematicWaterError, GEOSException) as exc:
         report = {"status": "unverified", "displayed": False, "failures": [str(exc)],

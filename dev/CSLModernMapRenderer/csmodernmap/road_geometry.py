@@ -19,6 +19,7 @@ from .cmm.model import (
 )
 from .road_hierarchy import (
     RoadLevel,
+    classify_segment,
     is_quay_network,
     road_level_rank,
     segment_physical_width,
@@ -27,6 +28,7 @@ from .road_hierarchy import (
 
 GRID_SIZE = 32.0
 HEIGHT_EPSILON = 1.5
+ROAD_ORDER_VERSION = 7
 _EPS = 1e-7
 
 
@@ -190,7 +192,7 @@ class _Edge:
     bbox: tuple[float, float, float, float]
 
 
-def _cmm_classify(network) -> RoadLevel:
+def network_level(network) -> RoadLevel:
     level = network.level
     if level is None:
         # 仅为绘图分级，保留归档中未知的道路等级。
@@ -204,7 +206,6 @@ def _cmm_classify(network) -> RoadLevel:
 
 def build_road_scene(source: MapDocument) -> RoadScene:
     """从标准地图文档构建道路、路口与局部高度事件。"""
-    nodes_by_id = {node.id: node for node in source.nodes}
     roads: list[RoadRecord] = []
     roads_by_id: dict[int, RoadRecord] = {}
     incidence: dict[int, list[int]] = {}
@@ -214,11 +215,7 @@ def build_road_scene(source: MapDocument) -> RoadScene:
     for network in source.networks:
         if network.kind not in (NetworkKind.ROAD, NetworkKind.BEAUTIFICATION):
             continue
-        pts = tuple(network.geometry.points)
-        if len(pts) < 2:
-            start = nodes_by_id.get(network.start_id)
-            end = nodes_by_id.get(network.end_id)
-            pts = tuple(item.pos for item in (start, end) if item is not None)
+        pts = source.network_points(network)
         if len(pts) < 2:
             continue
         xs = [p.x for p in pts]
@@ -245,7 +242,7 @@ def build_road_scene(source: MapDocument) -> RoadScene:
             mean_y=weighted_y,
             length=total,
             height_valid=height_valid,
-            level=_cmm_classify(network),
+            level=network_level(network),
         )
         roads.append(record)
         roads_by_id[network.id] = record
@@ -277,7 +274,7 @@ def build_road_scene(source: MapDocument) -> RoadScene:
         unique_ids = tuple(sorted(set(ids)))
         if len(unique_ids) < 2:
             continue
-        node = nodes_by_id.get(node_id)
+        node = source.node(node_id)
         if node is None:
             continue
         widths = [roads_by_id[i].width for i in unique_ids if i in roads_by_id]

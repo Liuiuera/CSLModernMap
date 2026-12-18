@@ -187,3 +187,58 @@ def test_palette_matches_searchsorted_at_exact_and_repeated_thresholds(bands):
                         np.full_like(thresholds, np.inf), np.full_like(thresholds, -np.inf)])
     expected = colors[np.clip(np.searchsorted(thresholds, values, side="left") - 1, 0, bands - 1)]
     np.testing.assert_array_equal(elevation_rasterizer(thresholds, colors, False)(values), expected)
+
+
+@pytest.mark.parametrize("kind", ["DISTRICT", "PARK_ZONE"])
+def test_grid_fill_and_stroke_share_one_contour_with_preview(monkeypatch, kind):
+    from csmodernmap import zone_geometry
+    from csmodernmap.cmm.model import District, DisplayName, Vec2
+    from csmodernmap.layers.base import RenderContext
+    from csmodernmap.layers.district_layer import DistrictLayer
+    from csmodernmap.layers.zone_layer import ZoneLayer
+    from csmodernmap.preview_scene import _area_features
+
+    document = _document()
+    district = District(7, DisplayName("grid"), kind, "PARK",
+                        [Vec2(x, z) for x in range(-45, 46, 10) for z in range(-45, 46, 10)])
+    document.districts = [district]
+    calls = []
+    original = zone_geometry.grid_rings
+
+    def record(mask, value, cell, *args, **kwargs):
+        calls.append((value, cell))
+        return original(mask, value, cell, *args, **kwargs)
+
+    monkeypatch.setattr(zone_geometry, "grid_rings", record)
+    layer = DistrictLayer() if kind == "DISTRICT" else ZoneLayer()
+    style = {layer.name: {"border_width": 2, "fill_alpha": 100}}
+    image = Image.new("RGB", (160, 160))
+    layer.render(RenderContext(image, None, lambda x, z: (80-z, 80-x), style,
+                               -80, -80, 80, 80), document)
+    assert image.getbbox() and calls == [(1, 10)]
+    inferred = _area_features(document, {"style": style})
+    assert len(inferred[kind == "PARK_ZONE"]) == 1
+    district.grid_cell = 10
+    assert inferred == _area_features(document, {"style": style})
+    assert calls == [(1, 10)] * 3
+
+
+@pytest.mark.parametrize("aa", [1, 2])
+def test_tiles_share_the_canvas_transform_and_final_zoom(modern_style, monkeypatch, aa):
+    from csmodernmap import renderer
+    from csmodernmap.layers.building_layer import BuildingLayer
+
+    calls = []
+    build = renderer._build_transform
+
+    def track(width, height, *args, **kwargs):
+        calls.append((width, height))
+        return build(width, height, *args, **kwargs)
+
+    monkeypatch.setattr(renderer, "_build_transform", track)
+    painter = renderer.Renderer(modern_style, 320, 192, rotation=90)
+    painter.tile_size = 96
+    painter.add_layer(BuildingLayer())
+    with painter.render(_document(), region=(-100, -60, 100, 60), aa_downsample=aa) as image:
+        assert image.size == (320, 192)
+    assert calls == ([(320, 192)] if aa == 1 else [(320, 192), (640, 384)])

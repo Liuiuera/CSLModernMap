@@ -8,18 +8,28 @@ OUTPUT_ROTATIONS = (0, 90, 180, 270)
 
 
 def output_rotation(value):
-    rotation = int(value or 0) % 360
+    try:
+        rotation = int(value.strip().rstrip("°") if isinstance(value, str) else value or 0) % 360
+    except (TypeError, ValueError) as exc:
+        raise ValueError("rotation must be 0/90/180/270") from exc
     if rotation not in OUTPUT_ROTATIONS:
         raise ValueError("rotation must be 0/90/180/270")
     return rotation
 
 
-def normalize_bounds(bounds, world=None):
-    values = tuple(float(v) for v in getattr(bounds, "bounds", bounds))
+def ordered_bounds(bounds):
+    try:
+        values = tuple(float(v) for v in bounds)
+    except (TypeError, ValueError) as exc:
+        raise ValueError("Selection must contain four numbers") from exc
     if len(values) != 4 or not all(math.isfinite(v) for v in values):
         raise ValueError("Selection must contain four finite coordinates")
     a, b, c, d = values
-    ordered = min(a, c), min(b, d), max(a, c), max(b, d)
+    return min(a, c), min(b, d), max(a, c), max(b, d)
+
+
+def normalize_bounds(bounds, world=None):
+    ordered = ordered_bounds(getattr(bounds, "bounds", bounds))
     return clip_bounds(ordered, normalize_bounds(world) if world is not None else None)
 
 

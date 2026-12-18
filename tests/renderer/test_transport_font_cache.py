@@ -1,12 +1,14 @@
 """Transport label fonts reuse one render's cache with the shared loader's signature."""
-from unittest.mock import create_autospec
+from unittest.mock import Mock
 
+from csmodernmap import fonts
 from csmodernmap.layers import transport_layer
 
 
 def test_transport_font_cache_uses_final_pixel_size_family_and_weight(monkeypatch):
-    loader = create_autospec(transport_layer.load_pillow_font, side_effect=lambda *a, **kw: object())
-    monkeypatch.setattr(transport_layer, "load_pillow_font", loader)
+    loader = Mock(side_effect=lambda *a, **kw: object())
+    monkeypatch.setattr(fonts, "resolve_font_face", lambda *a: None)
+    monkeypatch.setattr(fonts.ImageFont, "load_default", loader)
     layer = transport_layer.TransportLayer()
     layer._font_family = "SimHei"
     layer._font_cache = {}

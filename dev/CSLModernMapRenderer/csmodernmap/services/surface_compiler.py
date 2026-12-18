@@ -6,7 +6,6 @@ from ..performance import measured
 import hashlib
 import json
 from dataclasses import dataclass
-from typing import Iterable
 
 import numpy as np
 from PIL import Image, ImageDraw
@@ -15,7 +14,7 @@ from ..built_area import (
     DEFAULT_EXCLUDE_SERVICES,
     _build_mask,
 )
-from ..cmm.model import MapDocument
+from ..cmm.model import District, MapDocument
 from ..cmm.surface_model import (
     SURFACE_SCHEMA_VERSION,
     SurfaceField,
@@ -92,6 +91,12 @@ def document_surface_fingerprint(document: MapDocument) -> str:
         digest.update(str(district.kind).encode("utf-8"))
         digest.update(str(district.zone_kind).encode("utf-8"))
         digest.update(np.asarray((district.grid_cell,), dtype="<f8").tobytes())
+        if district.grid_outline:
+            digest.update(b"grid_outline")
+            digest.update(np.asarray(district.grid_outline.origin, dtype="<f8").tobytes())
+            for ring in district.grid_outline.rings:
+                digest.update(len(ring).to_bytes(4, "little"))
+                digest.update(np.asarray(ring, dtype="<i8").tobytes())
         for point in district.grid_points:
             digest.update(np.asarray((point.x, point.z), dtype="<f8").tobytes())
         if district.boundary is not None:
@@ -164,57 +169,47 @@ def _building_fields(document: MapDocument, transform: WorldTransform,
     # _build_mask 使用同一世界范围和网格，整图掩膜与 transform 对齐。
     inside = (np.asarray(got[0], dtype=np.uint8) > 127 if got is not None else
               np.zeros((transform.rows, transform.cols), dtype=bool))
-    if inside.any():
-        outside_distance = _chamfer_distance(
-            inside, transform.cell_meters, options.distance_clamp_meters)
-        inside_distance = _chamfer_distance(
-            ~inside, transform.cell_meters, options.distance_clamp_meters)
-        signed = np.where(inside, -inside_distance, outside_distance)
-    else:
-        signed = np.full(inside.shape, options.distance_clamp_meters, dtype=np.float32)
+    signed = _signed_distance(inside, transform.cell_meters, options.distance_clamp_meters)
     if options.include_parks:
-        signed = signed - options.built_area_buffer_meters
-        park_mask = Image.new("L", (transform.cols, transform.rows), 0)
-        park_draw = ImageDraw.Draw(park_mask)
-        for district in document.park_zones:
-            if district.is_background:
-                continue
-            if district.boundary is not None:
-                points = [((point.x - transform.origin_x) / transform.cell_meters,
-                           (point.z - transform.origin_z) / transform.cell_meters)
-                          for point in district.boundary.points]
-                if len(points) >= 3:
-                    park_draw.polygon(points, fill=1)
-                continue
-            radius = max(float(district.grid_cell or transform.cell_meters) * 0.5, 0.5)
-            for point in district.grid_points:
-                x0 = (point.x - radius - transform.origin_x) / transform.cell_meters
-                z0 = (point.z - radius - transform.origin_z) / transform.cell_meters
-                x1 = (point.x + radius - transform.origin_x) / transform.cell_meters
-                z1 = (point.z + radius - transform.origin_z) / transform.cell_meters
-                park_draw.rectangle((x0, z0, x1, z1), fill=1)
-        park_inside = np.asarray(park_mask, dtype=np.uint8) > 0
-        if park_inside.any():
-            park_outside = _chamfer_distance(
-                park_inside, transform.cell_meters,
-                options.distance_clamp_meters)
-            park_in = _chamfer_distance(
-                ~park_inside, transform.cell_meters,
-                options.distance_clamp_meters)
-            park_signed = np.where(park_inside, -park_in, park_outside)
-            signed = np.minimum(signed, park_signed)
+        # 仅建筑扩张，公园保持原轮廓。
+        signed -= options.built_area_buffer_meters
+        parks = document.park_zones
+        if parks:
+            park_mask = Image.new("L", (transform.cols, transform.rows), 0)
+            park_draw = ImageDraw.Draw(park_mask)
+            for district in parks:
+                _draw_district(park_draw, district, transform, 1)
+            park_inside = np.asarray(park_mask, dtype=np.uint8) > 0
+            park_signed = _signed_distance(park_inside, transform.cell_meters, options.distance_clamp_meters)
+            np.minimum(signed, park_signed, out=signed)
     return inside, np.rint(signed).clip(-32767, 32767).astype(np.int16)
 
 
-def _draw_polygon(draw: ImageDraw.ImageDraw, points: Iterable, transform: WorldTransform,
-                  fill: int) -> None:
-    pixels = [
-        ((point.x - transform.origin_x) / transform.cell_meters,
-         (point.z - transform.origin_z) / transform.cell_meters)
-        for point in points
-    ]
-    if len(pixels) >= 3:
-        draw.polygon(pixels, fill=fill)
+def _signed_distance(inside: np.ndarray, cell: float, clamp: float) -> np.ndarray:
+    if not inside.any():
+        return np.full(inside.shape, clamp, dtype=np.float32)
+    outside_distance = _chamfer_distance(inside, cell, clamp)
+    inside_distance = _chamfer_distance(~inside, cell, clamp)
+    return np.where(inside, -inside_distance, outside_distance)
+
+
+def _draw_district(draw: ImageDraw.ImageDraw, district: District, transform: WorldTransform,
+                   fill: int) -> None:
+    cell = transform.cell_meters
+    x, z = transform.origin_x, transform.origin_z
+    if district.grid_outline:
+        for x0, z0, x1, z1 in district.grid_outline.rectangles(district.grid_cell):
+            draw.rectangle(((x0-x)/cell, (z0-z)/cell, (x1-x)/cell, (z1-z)/cell), fill=fill)
+        return
+    if district.boundary is not None:
+        pixels = [((point.x - x) / cell, (point.z - z) / cell) for point in district.boundary.points]
+        if len(pixels) >= 3:
+            draw.polygon(pixels, fill=fill)
+        return
+    radius = max(float(district.grid_cell or cell) * 0.5, 0.5)
+    for point in district.grid_points:
+        draw.rectangle(((point.x - radius - x) / cell, (point.z - radius - z) / cell,
+                        (point.x + radius - x) / cell, (point.z + radius - z) / cell), fill=fill)
 
 
 @measured("surface.districts")
@@ -229,16 +224,7 @@ def _district_field(document: MapDocument, transform: WorldTransform
         if label > 65535:
             break
         label_to_id[label] = district.id
-        if district.boundary is not None:
-            _draw_polygon(draw, district.boundary.points, transform, label)
-            continue
-        radius = max(float(district.grid_cell or transform.cell_meters) * 0.5, 0.5)
-        for point in district.grid_points:
-            x0 = (point.x - radius - transform.origin_x) / transform.cell_meters
-            z0 = (point.z - radius - transform.origin_z) / transform.cell_meters
-            x1 = (point.x + radius - transform.origin_x) / transform.cell_meters
-            z1 = (point.z + radius - transform.origin_z) / transform.cell_meters
-            draw.rectangle((x0, z0, x1, z1), fill=label)
+        _draw_district(draw, district, transform, label)
     return np.asarray(image, dtype=np.uint16), label_to_id
 
 

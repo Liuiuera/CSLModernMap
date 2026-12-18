@@ -228,3 +228,111 @@ def test_crossing_search_keeps_only_constraints_outside_diagnostics(height, expe
         full = scene_from_lines(roads)
         assert len(full.crossings) == 1
     assert build_road_order(scene).diagnostics == build_road_order(full).diagnostics
+
+
+def test_overlap_candidates_agree_with_qt_across_batch_boundary():
+    from itertools import combinations
+    from csmodernmap.preview_road_order import _overlap_candidates
+    paths = {}
+    for i in range(521):
+        x = (i - 255) * 2
+        paths[1000-i] = _path([(x, 0), (x+4, 0), (x+4, 2), (x, 2)])
+    paths[2] = _path([(-1111, 1), (1111, 1), (1111, 3), (-1111, 3)])
+    paths[1] = _path([])
+    bounds = {key: path.boundingRect() for key, path in paths.items()}
+    expected = {(a, b) for a, b in combinations(paths, 2) if bounds[a].intersects(bounds[b])}
+    got = list(_overlap_candidates(paths))
+    assert len(got) == len(expected)
+    assert set(got) == expected
+
+
+def test_batched_navigation_anchors_match_original_geos_coordinates():
+    from shapely.geometry import shape
+    from csmodernmap.preview_geojson import building_anchors, road_anchors, _road_navigation_anchor
+
+    scene = scene_from_lines([[(-80, 0, 0), (-1, 0, 2), (110, 0, -3)], [(0, 10, -80), (0, 10, 80)]])
+    assert road_anchors(scene) == {r.id: _road_navigation_anchor(r.points) for r in scene.roads}
+    rings = [[(0, 0), (9, 0), (9, 1), (1, 1), (1, 8), (0, 8), (0, 0)],
+             [(0, 0), (0, 0), (2, 3), (0, 0)]]
+    features = [{"geometry": {"type": "Polygon", "coordinates": [ring]}, "properties": {}}
+                for ring in rings * 2050]
+    building_anchors(features)
+    expected = [list(shape(f["geometry"]).representative_point().coords[0]) for f in features[:2]]
+    assert [f["properties"]["navigationAnchor"] for f in features] == expected * 2050
+
+
+def test_contiguous_boundary_blocks_match_all_edges_with_holes_and_long_segments():
+    from itertools import pairwise
+    from random import Random
+    from csmodernmap.preview_road_order import _BoundaryIndex, _edge_cuts
+
+    rng = Random(68)
+    rings = [tuple((rng.uniform(-1000, 1000), rng.uniform(-1000, 1000)) for _ in range(n))
+             for n in (2, 16, 17, 18, 33, 167)]
+    rings.append(((1., .0000005), (1., 1.), (1., 1.), (100000., 99999.)))
+    edges = [edge for ring in rings for edge in pairwise(ring)]
+    index = _BoundaryIndex(rings)
+    for a, b in [((0., 0.), (2., 0.)), *edges]:
+        dx, dz = b[0]-a[0], b[1]-a[1]
+        assert _edge_cuts(a, dx, dz, index.candidates(a, b)) == _edge_cuts(a, dx, dz, edges)
+
+
+def test_clip_reuses_only_identical_directed_edges_and_rebuilds_runs(monkeypatch):
+    from csmodernmap import preview_road_order as roads
+    from unittest.mock import Mock
+
+    area = _path([(0, 0), (100, 0), (100, 100), (0, 100)])
+    area = area.subtracted(_path([(40, 40), (60, 40), (60, 60), (40, 60)]))
+    rings = _rings(area)
+    a, b, c, d = (-10., 50.), (80., 50.), (80., 70.), (120., 70.)
+    cache = {}
+    _clip_lines([(a, b, c, d)], area, rings, edge_cache=cache)
+    changed = [(a, b), (c, d), (b, a), (a, (20., 50.))]
+    expected = _clip_lines(changed, area, rings)
+    clip = Mock(wraps=roads._clip_parameters)
+    monkeypatch.setattr(roads, "_clip_parameters", clip)
+    result = _clip_lines(changed, area, rings, edge_cache=cache)
+    assert result == expected
+    assert [call.args[:2] for call in clip.call_args_list] == [(b, a), (a, (20., 50.))]
+    assert result[:2] == (((0., 50.), (40., 50.)), ((60., 50.), (80., 50.)))
+
+
+@pytest.mark.parametrize("reject_cut", [False, True])
+def test_exact_paint_follows_actual_cut_result(monkeypatch, reject_cut):
+    from csmodernmap import preview_road_order as roads
+    from csmodernmap.preview_road_order import prepare_road_geometry
+
+    scene = scene_from_lines([
+        [(-80, -30, 0), (80, 90, 0)],
+        [(-40, 10, -80), (-40, 10, 80)],
+        [(-100, 20, 60), (100, 20, -60)],
+    ])
+    # Only the precise overlap pass can see the cycle in this fixture.
+    scene.crossings.clear()
+
+    def prepare():
+        geometry = prepare_road_geometry(scene)
+        mask = _path([(-50, -50), (20, -50), (20, 50), (-50, 50)])
+        for i, road in enumerate(scene.roads):
+            geometry.paint_masks[road.id] = [(scene.roads[i-1], mask)]
+        return geometry
+
+    geometry = prepare()
+    base = build_road_order(scene, accurate=False, geometry=geometry)
+    assert not base.diagnostics["splitRoads"]
+    assert len(geometry.paint_areas) == len(scene.roads)
+    if reject_cut:
+        def reject(path, road, start, end, indexes, **kwargs):
+            raise roads.LocalRoadCutError(road.id, end, "test: no valid chord")
+
+        monkeypatch.setattr(roads, "_split_surface", reject)
+    exact = build_road_order(scene, geometry=geometry)
+    assert exact.diagnostics["paintRegions"]
+    if reject_cut:
+        assert not exact.diagnostics["splitRoads"]
+        assert exact.diagnostics["skippedCuts"] and exact.diagnostics["flatGroups"]
+        assert all(len(parts) == 1 and parts[0].polygons for parts in exact.pieces.values())
+    else:
+        assert exact.diagnostics["splitRoads"] and not exact.diagnostics["skippedCuts"]
+    assert exact == build_road_order(scene, geometry=prepare())
+    assert not geometry.paint_areas and not geometry.perimeters

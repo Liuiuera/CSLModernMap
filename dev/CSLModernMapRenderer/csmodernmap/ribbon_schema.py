@@ -186,7 +186,6 @@ TRANSIT_TYPES: tuple = (
     ('Ferry', 'gui.transit_type.Ferry'),
     ('Airplane', 'gui.transit_type.Airplane'),
     ('Helicopter', 'gui.transit_type.Helicopter'),
-    ('Blimp', 'gui.transit_type.Blimp'),
 )
 
 # 图层分组的显示名 → 翻译键。侧栏标题与主题编辑器共用同一份，避免两处各写一套。

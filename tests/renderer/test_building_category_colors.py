@@ -104,8 +104,10 @@ def test_category_changes_police_and_expansion_only_in_png_and_preview(tmp_path,
         point=(50+(i-1)*90,50)
         assert changed.getpixel(point)==original.getpixel(point)
     with ExitStack() as scope:
+        options = {'changed': {'buildings'}, 'style': cfg}
+        preview_source_signatures(cfg, options, prepare=True)
         PreviewSceneCompiler._compile_domain_sources(doc,DocumentSession(doc),tmp_path,1,{},
-            {'changed':{'buildings'},'style':cfg},domain_scope=scope)
+            options,domain_scope=scope)
     source=json.loads((tmp_path/'buildings.geojson').read_text(encoding='utf-8'))
     props={f['properties']['buildingId']:f['properties'] for f in source['features']}
     assert {i:p['colorCategory'] for i,p in props.items()} == building_categories(doc)

@@ -215,12 +215,12 @@ def test_rmp_session_skips_paint_geometry(monkeypatch):
 
     document = load_document(Path(__file__).parent / "fixtures/basan_rings.mmap")
     session = DocumentSession(document)
-    monkeypatch.setattr("csmodernmap.transit_context.resolve_route_geometry", unexpected)
+    monkeypatch.setattr("csmodernmap.transit_context.build_transit_context", unexpected)
     result = generate_rmp(document, {"types": ["Metro"], "facilities_enabled": False},
                           session=session)
     assert result["stations"] and result["lines"]
     assert result["facilities"] == []
-    assert session.service_cache.get("_legacy_view", {}) is not None
+    assert not hasattr(session, "_legacy_view")
 
 
 def test_legacy_layout_overrides_ignore_retired_shared_segments():

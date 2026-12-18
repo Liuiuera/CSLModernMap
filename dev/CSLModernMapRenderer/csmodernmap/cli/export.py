@@ -10,7 +10,7 @@ from ..cmm.file_format import file_warnings
 from ..engine import exports, file_export, file_jobs
 from ..engine.output import GrowthUnavailable, Output, format_capabilities
 from ..engine.theme_catalog import PRESET_LABELS
-from ..engine.transit_data import supported_lines
+from ..engine.transit_data import line_types_by_id
 from ..export import export_png
 from ..output_profiles import OUTPUT_SIZE_MAX, OUTPUT_SIZE_MIN, OutputProfileValidationError, OutputSizeError
 from ..ui_contracts import ContextMode, ExportRequest, RenderRegion
@@ -83,7 +83,7 @@ def configure_layers(backend, args):
 
 
 def select_lines(backend, args, warnings):
-    types = {line.id: kind for line, kind in supported_lines(backend.document)}
+    types = line_types_by_id(backend.document)
     ids = sorted(set(args.line or ()))
     missing = [key for key in ids if key not in types]
     if missing:
@@ -202,7 +202,7 @@ def export_interchanges(backend, args, target, options, warnings):
     enabled = [item for item in layers(args.view) if visibility[item.settings_key]]
     job = file_export.interchange_job_inputs(backend, dict(options, layers=[item.settings_key for item in enabled]))
     layout = job["request"]
-    items = layout.select(backend.session._legacy_view())
+    items = layout.select(backend.session.document)
     if not items:
         raise CliError(3, "FEATURE_UNAVAILABLE", "该地图没有可识别的高速立交", feature="interchanges")
     cols, (width, height) = mosaic_layout(len(items), (layout.tile_size, layout.tile_size), layout.cols)

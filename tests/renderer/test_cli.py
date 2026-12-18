@@ -561,3 +561,15 @@ def test_random_region_rejects_retired_ranking(invoke, tmp_path):
     result = invoke("export", LINES, "-o", target, "--random", "top", status=2)
     assert result["error"]["code"] == "INVALID_ARGUMENT"
     assert not target.exists()
+
+
+def test_line_length_only_resolves_geometry_for_requested_page(invoke, monkeypatch):
+    from unittest.mock import Mock
+    from csmodernmap.services.transit import geometry
+
+    resolve = Mock(wraps=geometry.resolve_route_geometry)
+    monkeypatch.setattr(geometry, "resolve_route_geometry", resolve)
+    page = invoke("list", "lines", LINES, "--fields", "id,length_m", "--limit", 1)["data"]
+    assert page["total"] > 1
+    assert [call.args[1].id for call in resolve.call_args_list] == [page["items"][0]["id"]]
+    assert page["items"][0]["length_m"] > 0

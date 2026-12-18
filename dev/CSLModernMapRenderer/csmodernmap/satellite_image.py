@@ -57,18 +57,16 @@ def ensure_satellite(document, progress=None):
 
 def compile_satellite(document, root, style=None, progress=None):
     """返回预览角点和旋转后写入 PNG 的尺寸。"""
-    from .preview_scene import world_to_geo
+    from .preview_geojson import image_corners
     from .satellite_filter import satellite_image
-    xmin, zmin, xmax, zmax = document._satellite_info["world_bounds_xz"]
+    bounds = document._satellite_info["world_bounds_xz"]
     path = root / "satellite.png"
     path.unlink(missing_ok=True)
     with Image.open(io.BytesIO(satellite_image(document, style, progress))) as source:
         with source.transpose(Image.Transpose.ROTATE_90) as image:
             image.save(path)
             size = list(image.size)
-    corners = [world_to_geo(xmax, zmax), world_to_geo(xmax, zmin),
-               world_to_geo(xmin, zmin), world_to_geo(xmin, zmax)]
-    return corners, size
+    return image_corners(bounds), size
 
 
 def render_satellite(ctx, document):

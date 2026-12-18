@@ -280,8 +280,8 @@ def test_catalog_counts_skipped_lines_and_throttles(monkeypatch, count):
         clock[0] += 0.11
         return clock[0]
     monkeypatch.setattr("csmodernmap.guir_backend.time.monotonic", now)
-    lines = [SimpleNamespace(type="unsupported") for _ in range(count)]
-    session = SimpleNamespace(_legacy_view=lambda: SimpleNamespace(transports=lines))
+    lines = [SimpleNamespace(kind="unsupported") for _ in range(count)]
+    session = SimpleNamespace(document=SimpleNamespace(transit_lines=lines))
     events = []
     result = _build_transit_line_catalog(session,
         progress=lambda pct, text: events.append((clock[0], pct, text)))

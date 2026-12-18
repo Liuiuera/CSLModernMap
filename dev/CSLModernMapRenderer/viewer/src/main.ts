@@ -22,7 +22,8 @@ import { queryRenderedFeatures, queryRenderedFeaturesOnce, setFeatureQueryErrorH
 import {ArtworkView, type ArtworkDelivery, type ArtworkTool, type ArtworkObserveAction, type ArtworkPick} from './artwork-view';
 import {embeddedProvider, httpProvider, loadSceneFonts, type ResourceProvider,
   type FullTheme, type SceneManifest, type EmbeddedPayload} from './scene-resources';
-import {LOCAL_METERS_PER_DEGREE, buildRoadLayers, roadFilter, roadColor, roadWidth,
+import {fromGeo, geoBounds, geoCorners} from './routing/geometry';
+import {buildRoadLayers, roadFilter, roadColor, roadWidth,
   navigationWidth, navigationWidthMeters, trafficLayers, trafficStyles, trafficColor,
   type RoadLayer} from './road-paint';
 import {applyPreviewQuality, htmlPreviewQuality, previewTolerance, readPreviewQuality, DEFAULT_PREVIEW_QUALITY,
@@ -74,7 +75,6 @@ type PreviewCommand = { type: string; inspectorSession?: number; sceneId?: strin
   tool?: ArtworkTool; action?: ArtworkObserveAction;
   quality?: PreviewQuality; requestId?: string;
   theme?: FullTheme; layer?: string; visible?: boolean; mode?: string;
-  bounds?: [[number, number], [number, number]];
   options?: Record<string, any>; appearance?: 'light' | 'dark';
   language?: string; rotation?: number; worldBounds?: [number, number, number, number];
   featureId?: string; selection?: any; locate?: boolean; data?: GeoJSON.FeatureCollection;
@@ -1273,6 +1273,9 @@ function bridgeAt(point: {x: number; y: number}) {
     && item.rank === (feature.properties.rank ?? 0));
   if (layer) return {...feature, source: 'roads', layer: {id: layer.id}};
 }
+function featureById(features: GeoJSON.Feature[] | undefined, id: string) {
+  return features?.find(feature => String(feature.properties?.featureId ?? feature.id) === id);
+}
 function navigationPlaceAt(point: {x: number; y: number}): Endpoint['place'] {
   const layers = ['pois', 'transit-pois', 'tv-poi', 'stations', 'tv-station', 'tv-station-interchange', ROUTE_STOP_LAYER,
     BUILDINGS_3D, 'buildings', 'poi-area', ...roadLayers.map(layer => layer.id)];
@@ -1292,7 +1295,10 @@ function navigationPlaceAt(point: {x: number; y: number}): Endpoint['place'] {
     const road = bridgeAt(point) ?? features.find(f => f.properties?.roadId != null);
     if (!road) return undefined;
     const roadIds = featureIds(road.properties.roadIds);
-    return {name: String(road.properties.name || ''), geometry: road.geometry,
+    // Navigation keeps the full fragment even when the endpoint's tile leaves the viewport.
+    const id = road.properties.growthId ?? road.properties.featureId ?? road.id;
+    const fragment = featureById(sourceData.roads.features, String(id));
+    return {name: String(road.properties.name || ''), geometry: (fragment ?? road).geometry,
       target: roadIds.length ? {roadIds} : {roadId: String(road.properties.roadId)}};
   }
   const building = sourceData.buildings?.features?.find((f: any) =>
@@ -1378,9 +1384,9 @@ function restoreInspectorSelection(selection: any): void {
   const candidates = sourceKey ? (sourceData[sourceKey]?.features ?? []) : [];
   const identityKey = ['roadId', 'buildingId', 'poiId', 'stationId', 'lineId', 'areaId']
     .find(key => selection.properties?.[key] != null);
-  const feature = identityKey
-    ? candidates.find((f: any) => String(f.properties?.[identityKey]) === String(selection.properties[identityKey]))
-    : candidates.find((f: any) => String(f.properties?.featureId ?? f.id) === String(selection.featureId));
+  const exact = sourceKey === 'roads' || !identityKey ? featureById(candidates, String(selection.featureId)) : undefined;
+  const feature = exact ?? (identityKey && candidates.find((f: any) =>
+    String(f.properties?.[identityKey]) === String(selection.properties[identityKey])));
   if (!feature) { setInspectorHighlight(null); inspectorSelectedFeature = null; return; }
   inspectorSelectionId = String(feature.properties?.featureId ?? feature.id);
   inspectorSelectedFeature = feature;
@@ -1422,8 +1428,9 @@ function inspectFeature(feature: any, point: {x: number; y: number}, artwork?: A
   inspectorSelectionId = featureId;
   const originalSource = feature.source === 'map-pois-displaced' ? sourceData.pois
     : feature.source === 'transit-view-pois-displaced' ? sourceData.transitViewPois
+    : feature.source === 'buildings' ? sourceData.buildings
     : descriptor.objectType === 'water' ? sourceData.water : undefined;
-  const original = originalSource?.features.find((item: any) => String(item.properties?.featureId ?? item.id) === featureId) ?? feature;
+  const original = featureById(originalSource?.features, featureId) ?? feature;
   inspectorSelectedFeature = original;
   setInspectorHighlight(original);
   postEvent('objectSelected', {
@@ -1464,11 +1471,7 @@ function outputBearing(rotation: number): number {
   return (360 - value) % 360;
 }
 function fitWorldBounds(bounds: [number, number, number, number], padding = 28, duration = 0): void {
-  const [x0, z0, x1, z1] = bounds;
-  map.fitBounds([
-    [-z1 / LOCAL_METERS_PER_DEGREE, x0 / LOCAL_METERS_PER_DEGREE],
-    [-z0 / LOCAL_METERS_PER_DEGREE, x1 / LOCAL_METERS_PER_DEGREE],
-  ], {padding, duration, pitch: 0, bearing: outputBearing(outputRotation), linear: true});
+  map.fitBounds(geoBounds(bounds), {padding, duration, pitch: 0, bearing: outputBearing(outputRotation), linear: true});
 }
 function fitBounds(duration = 0): void {
   navigation.simulation.stop(duration === 0);
@@ -1973,7 +1976,8 @@ function applySceneSource(manifest: SceneManifest, key: string, data: any): void
   const source = map.getSource(id) as maplibregl.GeoJSONSource | undefined;
   if (source) source.setData(data);
   else map.addSource(id, {type: 'geojson', data, maxzoom: key === 'labels' ? 14 : 18,
-    buffer: 256, tolerance: previewTolerance(key, previewQuality), promoteId: 'featureId'});
+    buffer: key === 'buildings' || key === 'roads' ? 128 : 256,
+    tolerance: previewTolerance(key, previewQuality), promoteId: 'featureId'});
 }
 
 async function applySceneIcons(provider: ResourceProvider, manifest: SceneManifest, current: () => boolean, signal: AbortSignal): Promise<void> {
@@ -2447,9 +2451,7 @@ async function dispatch(command: PreviewCommand): Promise<void> {
       const bounds = command.worldBounds;
       if (!bounds || bounds.length !== 4 || !bounds.every(Number.isFinite) || bounds[0] >= bounds[2] || bounds[1] >= bounds[3])
         throw new Error('Invalid artwork closeup bounds');
-      const [x0, z0, x1, z1] = bounds;
-      artworkView.locate([[x0,z0],[x0,z1],[x1,z1],[x1,z0]].map(([x,z]) =>
-        [-z/LOCAL_METERS_PER_DEGREE, x/LOCAL_METERS_PER_DEGREE]));
+      artworkView.locate(geoCorners(bounds));
     } else if (command.type === 'cancelArtworkLocate' && artworkView.matches(command.documentEpoch, command.artworkRevision)) {
       artworkView.cancelPendingLocation();
     }
@@ -2467,7 +2469,7 @@ async function dispatch(command: PreviewCommand): Promise<void> {
         'applyTheme', 'setLayerVisibility', 'setLabelVisibility', 'setOutputRotation', 'setContextMode',
         'beginSelection', 'clearSelection', 'setSelection', 'setInspectorSession', 'clearObjectSelection', 'restoreObjectSelection',
         'locateObject', 'selectCatalogBuilding', 'setBuildingHighlight', 'showMapInteractionGuide'].includes(command.type)) artworkView.leave();
-  if (['focusGeoBounds', 'beginSelection', 'locateObject', 'selectCatalogBuilding'].includes(command.type)) navigation.simulation.stop();
+  if (['beginSelection', 'locateObject', 'selectCatalogBuilding'].includes(command.type)) navigation.simulation.stop();
   switch (command.type) {
     case 'setSampleCamera':
       if (QUALITY_SAMPLE && command.options) map.jumpTo(command.options);
@@ -2533,10 +2535,16 @@ async function dispatch(command: PreviewCommand): Promise<void> {
       artworkView.keepOverlayLayersHidden();
       break;
     case 'setOutputRotation': applyOutputRotation(command.rotation ?? 0); break;
-    case 'focusGeoBounds': if (command.bounds) await focusGeoBounds(command.bounds); break;
     case 'beginSelection': artworkView.flushViewport(); preview3d.suspendSelection(); selectionMode = true; map.getCanvas().style.cursor = 'crosshair'; document.body.classList.add('selecting'); break;
     case 'clearSelection': clearWorldSelection(); break;
-    case 'setSelection': selectedWorldBounds = command.worldBounds ?? null; drawWorldSelection(); break;
+    case 'setSelection':
+      selectedWorldBounds = command.worldBounds ?? null;
+      drawWorldSelection();
+      if (command.locate && selectedWorldBounds) {
+        navigation.simulation.stop();
+        await focusGeoBounds(geoBounds(selectedWorldBounds));
+      }
+      break;
     case 'setInspectorSession':
       if (inspectorSession !== command.inspectorSession) objectCard?.remove();
       inspectorSession = command.inspectorSession!;
@@ -2594,13 +2602,9 @@ function clearWorldSelection(report = true): void {
   preview3d.restoreSelection();
   if (report) postEvent('selectionCleared');
 }
-function projectedRegion(bounds: [number, number, number, number]): {x: number; y: number}[] {
-  const [x0,z0,x1,z1] = bounds;
-  return [[x0,z0],[x0,z1],[x1,z1],[x1,z0]].map(([x,z]) => artworkView.project([-z/111195,x/111195]));
-}
 function drawWorldSelection(): void {
   if (!selectedWorldBounds || selectionStart) return;
-  const points = projectedRegion(selectedWorldBounds);
+  const points = geoCorners(selectedWorldBounds).map(point => artworkView.project(point));
   const left = Math.min(...points.map(p => p.x)), top = Math.min(...points.map(p => p.y));
   Object.assign(selection.style, {display: 'block', left: `${left}px`, top: `${top}px`,
     width: `${Math.max(...points.map(p => p.x))-left}px`, height: `${Math.max(...points.map(p => p.y))-top}px`});
@@ -2624,13 +2628,13 @@ window.addEventListener('mouseup', event => {
   if (Math.abs(event.clientX-selectionStart.x)<3 || Math.abs(event.clientY-selectionStart.y)<3) { clearWorldSelection(); return; }
   const points = [[selectionStart.x,selectionStart.y],[selectionStart.x,event.clientY],
     [event.clientX,event.clientY],[event.clientX,selectionStart.y]].map(([x,y]) => map.unproject([
-      Math.max(0,Math.min(rect.width,x-rect.left)),Math.max(0,Math.min(rect.height,y-rect.top))]));
+      Math.max(0,Math.min(rect.width,x-rect.left)),Math.max(0,Math.min(rect.height,y-rect.top))])).map(p => fromGeo(p.toArray()));
   const world = currentManifest?.world.bounds ?? [-8640,-8640,8640,8640];
   const bounds: [number,number,number,number] = [
-    Math.max(world[0],Math.min(...points.map(p=>p.lat*111195))),
-    Math.max(world[1],Math.min(...points.map(p=>-p.lng*111195))),
-    Math.min(world[2],Math.max(...points.map(p=>p.lat*111195))),
-    Math.min(world[3],Math.max(...points.map(p=>-p.lng*111195)))];
+    Math.max(world[0],Math.min(...points.map(p=>p[0]))),
+    Math.max(world[1],Math.min(...points.map(p=>p[2]))),
+    Math.min(world[2],Math.max(...points.map(p=>p[0]))),
+    Math.min(world[3],Math.max(...points.map(p=>p[2])))];
   selectionStart = null; selectionMode = false; suppressNextClick = true;
   map.dragPan.enable(); map.getCanvas().style.cursor = ''; document.body.classList.remove('selecting');
   if (!bounds.every(Number.isFinite) || bounds[2]-bounds[0]<=1e-6 || bounds[3]-bounds[1]<=1e-6) { clearWorldSelection(); return; }

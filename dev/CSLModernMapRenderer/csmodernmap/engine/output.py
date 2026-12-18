@@ -6,7 +6,7 @@ from ..export_region import clip_bounds
 from ..i18n import tr
 from ..map_extent import document_city_bounds
 from ..output_profiles import (OUTPUT_PROFILE_TARGETS, OutputProfileValidationError,
-                               default_output_profile, update_output_profile)
+                               default_output_profile, legacy_pixels, update_output_profile)
 from ..poi_profiles import canonical_profile_target, default_poi_profile, policy_target
 from ..theme_contract import sanitize_theme_data
 from ..ui_contracts import ContextMode, RenderRegion
@@ -53,8 +53,8 @@ class Output:
                 "setOutputOption": self.set_option}
 
     def settings(self):
-        backend = self.backend
-        return {"size": backend.size, "rotation": backend.rotation, "aa": backend.aa}
+        profile = self.backend.get_output_profile("normal_png")
+        return {key: profile[key] for key in ("size", "rotation", "aa")}
 
     def reset_fields(self, params):
         self.require_epoch(params)
@@ -91,7 +91,7 @@ class Output:
             return {"profileTarget": target, "profile": profile}
 
         if key == "size":
-            backend.set_size(value)
+            backend.set_output_profile("normal_png", {"size": legacy_pixels(value)})
         elif key == "rotation":
             backend.set_rotation(value)
         elif key == "rotationDelta":
@@ -230,15 +230,12 @@ class Output:
         job = backend.build_png_export_job(
             target, region, output,
             poi_profile=frozen_profile, poi_visibility_snapshot=visibility, poi_profile_target=poi_target,
-            include_satellite=stage == 100 and prepare_satellite and output_format != "HTML")
+            include_satellite=stage == 100 and prepare_satellite)
         job.update(output_profile=output, poi_visibility_snapshot=visibility,
                    profile_target=target, poi_profile_target=poi_target)
 
-        identity = backend.theme_stem
-        job["style"] = identity
-        overrides = job["ui"].setdefault("style_overrides", {})
-        theme = sanitize_theme_data(overrides.get(identity) or backend.current_style_data())
-        overrides[identity] = theme if draft_rotation is not None else deepcopy(theme)
+        overrides = job["ui"]["style_overrides"]
+        theme = overrides[job["style"]] = sanitize_theme_data(overrides[job["style"]])
         if growth:
             from .render_inputs import visible_layers
             layers = stage_visibility(layers, stage)

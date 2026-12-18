@@ -116,6 +116,34 @@ def test_ticket_cannot_overwrite_external_change_even_if_timestamp_preserved(poi
     assert path.read_bytes() == replacement
 
 
+def test_editor_saves_only_overrides_and_drops_reset_entries(poi):
+    path = poi.backend.poi_mapping_override
+    defaults = load_mapping(defaults=True)
+    key = 'cs1::stop:metro'
+    other = 'cs1::stop:bus'
+
+    def edit(key, **changes):
+        model = poi.open_editor({})
+        fields = {**model['entries'][key]['default'], **changes}
+        assert poi.save({'token': model['token'], 'changes': {key: fields}}) == {'saved': 1}
+        return json.loads(path.read_bytes())['entries']
+
+    changed = {**defaults[key], 'display': False}
+    assert edit(key, display=False) == [changed]
+    # Older versions saved the entire table, including unchanged rows.
+    legacy = {**defaults, key: changed}
+    path.write_text(json.dumps({'schema_version': 3, 'entries': list(legacy.values())}), encoding='utf-8')
+    custom = {**defaults[other], 'icons': {'cn_icons': ''}}
+    assert edit(other, icons=custom['icons']) == [changed, custom]
+    assert edit(key) == [custom]
+    assert edit(other) == []
+    assert load_mapping(path) == defaults
+    local, = edit('cs1::local-test', display=False)
+    assert local['id'] == 'local-test'
+    assert edit(key, display=False) == [changed, local]
+    assert edit('cs1::local-test') == [changed]
+
+
 def test_new_ticket_rejects_old_edits_and_preserves_overrides(poi):
     path = poi.backend.poi_mapping_override
     key = next(iter(load_mapping(defaults=True)))
@@ -156,7 +184,7 @@ def test_editor_library_matches_standalone_pngs(poi, appearance):
 
 
 def test_builtin_classifier_and_session_poi_defaults():
-    from csmodernmap.detail import classify_building_poi
+    from csmodernmap.services.poi.classifier import classify_building_poi
     from csmodernmap.services.poi import POIJobParams
     from test_surface_model import _document
 
@@ -171,3 +199,30 @@ def test_builtin_classifier_and_session_poi_defaults():
     changed, = session.poi_catalog(params, override_path=path).pois
     assert (changed.priority, changed.min_zoom) == (54, 1.25)
     assert changed.dedupe_group == 'facility:123m:kind+icon+name'
+
+
+def test_old_poi_aliases_are_resolved_once_and_written_for_archive_readers():
+    from csmodernmap.cmm.model import POI, ObjectRef
+
+    old = dict(id='facility:1', category='hospital', primary_ref={'kind': 'building', 'id': 3},
+               name_pool_key='clinic')
+    poi = POI.from_dict(old)
+    assert (poi.kind, poi.source, poi.pool_key) == ('hospital', ObjectRef('building', 3), 'clinic')
+    assert not {'primary_ref', 'name_pool_key'} & vars(poi).keys()
+    poi = POI.from_dict(dict(old, kind='facility', source={'kind': 'building', 'id': 4}, pool_key=''))
+    wire = poi.to_dict()
+    assert wire['primary_ref'] == wire['source'] == {'kind': 'building', 'id': 4}
+    assert wire['name_pool_key'] == wire['pool_key'] == ''
+    assert wire['category'] == 'hospital' and wire['kind'] == 'facility'
+    assert POI.from_dict(wire) == poi
+
+
+def test_old_label_and_render_job_fields_are_input_only():
+    from csmodernmap.cmm.model import Label, RenderJob
+
+    label = Label.from_dict(dict(kind='road', text={'text': 'Main'}, ref={'kind': 'network', 'id': 7}))
+    assert (label.type, label.ref_id, label.text) == ('ROAD', 7, 'Main')
+    assert Label.from_dict(label.to_dict()) == label
+    job = RenderJob.from_dict({'detail': 'detailed'})
+    assert job.detail_mode == 'detailed' and 'detail' not in job.to_dict()
+    assert RenderJob.from_dict({**job.to_dict(), 'detail': 'other'}) == job

@@ -11,8 +11,8 @@ import numpy as np
 from lxml import etree as LET
 
 from .. import __version__
-from ..data import SegmentType
 from ..parser import (
+    SegmentType,
     TERRAIN_SIZE,
     _load_element_tree,
     _parse_bool,
@@ -42,7 +42,8 @@ from .model import (
     Route,
     SegmentMode,
     Stop,
-    StopKind,
+    TransitKind,
+    normalize_transit_kind,
     Terrain,
     TransitLine,
     Vec2,
@@ -59,7 +60,6 @@ from .map_v41_common import (
 from ..i18n import tr
 from .file_format import MapFileError, check_cslmap
 from .read_recovery import ReadRecovery
-from .transit_domain import normalize_transit_kind
 
 
 CMM_FILE_SUFFIXES = (".cmm", ".cmm.gz", ".json")
@@ -166,8 +166,8 @@ def _read_buildings(root, recovery: ReadRecovery) -> list[Building]:
             icls = be.get("icls", "")
             parent_raw = be.get("prntb", be.get("ParentBuildingId", be.get("parentbld", "")))
             child_raw = be.get("subb", be.get("SubBuildingId", be.get("subbld", "")))
-            parent_id = _as_int(parent_raw)
-            child_id = _as_int(child_raw)
+            parent_id = _as_int(parent_raw) or None
+            child_id = _as_int(child_raw) or None
             custom_name = be.get("myname", "")
             game_name = be.get("displayname", "")
             buildings.append(Building(
@@ -184,8 +184,6 @@ def _read_buildings(root, recovery: ReadRecovery) -> list[Building]:
                 service=service,
                 sub_service=sub_service,
                 icls=icls,
-                sub_building_id=child_raw,
-                parent_building_id=parent_raw,
                 area_id=(-(int(be.get("park_id")) + 1) if be.get("park_id") not in (None, "0") else None),
                 category_id=be.get("category_id", ""),
                 category_name=be.get("category_name", ""),
@@ -245,7 +243,7 @@ def _read_transports(
 ) -> tuple[list[TransitLine], list[Stop], list[Route]]:
     lines: list[TransitLine] = []
     routes: list[Route] = []
-    stop_by_key: dict[tuple[int, StopKind], Stop] = {}
+    stop_by_key: dict[tuple[int, TransitKind], Stop] = {}
     used_stop_ids: set[int] = set()
     for record_index, te in enumerate(root.iterfind("Transports/Trans")):
         with recovery.record("line", te.get("id"), f"transport[{record_index}]"):
@@ -274,7 +272,7 @@ def _read_transports(
                 if stop is None:
                     stop_id = node_id
                     if stop_id in used_stop_ids:
-                        stop_id = node_id * 100 + list(StopKind).index(stop_kind) + 1
+                        stop_id = node_id * 100 + list(TransitKind).index(stop_kind) + 1
                         while stop_id in used_stop_ids:
                             stop_id += 1
                     stop = Stop(

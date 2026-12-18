@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import logging
 import mimetypes
 import os
@@ -9,6 +10,7 @@ import secrets
 import shutil
 import threading
 from dataclasses import dataclass, field
+from functools import lru_cache
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
@@ -25,6 +27,12 @@ def poi_atlas_dir(appearance: str) -> Path:
     if appearance not in ("light", "dark"):
         raise ValueError(f"Unknown POI appearance: {appearance}")
     return icons_library_dir("cn_icons") / "preview" / appearance
+
+
+@lru_cache(maxsize=2)
+def poi_atlas(appearance):
+    directory = poi_atlas_dir(appearance)
+    return directory, json.loads((directory / "poi-sprite.json").read_bytes())
 
 
 @dataclass
