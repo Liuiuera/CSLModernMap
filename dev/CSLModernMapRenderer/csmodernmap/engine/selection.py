@@ -2,7 +2,7 @@
 import uuid
 
 from ..i18n import tr
-from ..layers.district_layer import visible_administrative_districts
+from ..layers.district_layer import region_renderable, visible_administrative_districts
 from ..map_extent import document_city_bounds, square_region
 from ..map_overview import build_map_overview
 
@@ -12,15 +12,7 @@ def districts(document):
 
 
 def parks(document):
-    return (zone for zone in getattr(document, "park_zones", ())
-            if str(zone.type_label or "").strip().lower() not in {"", "none", "0"})
-
-
-def region_renderable(item):
-    if getattr(item, "grid_points", None):
-        return True
-    boundary = getattr(item, "boundary", None)
-    return len(getattr(boundary, "points", boundary) or ()) >= 3
+    return document.park_zones if document is not None else ()
 
 
 def region_catalog(document):

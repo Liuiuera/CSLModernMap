@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
-using ICSharpCode.SharpZipLib.Zip.Compression.Streams;
 using CSLModernMap.Export;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
@@ -64,21 +63,10 @@ namespace CSLModernMap.Exporter
                 new[] { "FARMING", "FORESTRY", "ORE", "OIL", "HIGH_DENSITY", "RESIDENTIAL", "COMMERCIAL", "INDUSTRIAL", "OFFICE", "CAMPUS", "AIRPORT", "INDUSTRY", "ZOO", "AMUSEMENT", "NATURE_RESERVE", "PARK" },
                 new[] { "farm", "forest", "ore", "oil", "highdensity|high density", "residential", "commercial", "industrial", "office|hightech|financial", "campus|university|liberalarts|tradeschool", "airport", "industry", "zoo", "amusement", "nature|reserve", "park|generic" });
         }
-        private static JObject Grid(byte[] data, XMLMapTileGrid tiles)
-        {
-            string encoded = null;
-            if (data != null)
-                using (MemoryStream buffer = new MemoryStream())
-                {
-                    using (DeflaterOutputStream compressor = new DeflaterOutputStream(buffer))
-                    { compressor.IsStreamOwner = false; compressor.Write(data, 0, data.Length); compressor.Finish(); }
-                    encoded = Convert.ToBase64String(buffer.ToArray());
-                }
-            return new JObject { { "rows", tiles.TerrainResolution }, { "cols", tiles.TerrainResolution },
-                { "origin", new JArray(tiles.TerrainOriginX, tiles.TerrainOriginZ) },
-                { "cell", tiles.TerrainCell }, { "axis", "rows=north;columns=east" },
-                { "encoding", encoded == null ? null : "base64+zlib+float32-row-major" }, { "data", encoded } };
-        }
+        private static JObject Grid(float[] data, XMLMapTileGrid tiles) =>
+            CmmGrid.Encode(data, tiles.TerrainResolution, tiles.TerrainResolution,
+                new JArray(tiles.TerrainOriginX, tiles.TerrainOriginZ), tiles.TerrainCell);
+
         private static Dictionary<int, JArray> ZoneGrid(string text, out double cell)
         {
             Dictionary<int, JArray> result = new Dictionary<int, JArray>();

@@ -9,7 +9,7 @@ using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using CS1 = CSLModernMap.Exporter.CmmWriter;
 using CS2 = CSLModernMap.Systems.CmmWriter;
-using CSLModernMap.Systems;
+using CSLModernMap;
 using CSLModernMap.Traffic;
 
 static void Require(bool valid, string message)
@@ -113,7 +113,12 @@ try
         var raw = new byte[count * sizeof(float)];
         new Random(count).NextBytes(raw);
         Buffer.BlockCopy(raw, 0, grid, 0, raw.Length);
-        using var compressed = new MemoryStream(Convert.FromBase64String(CmmGrid.Encode(grid)));
+        var encoded = CmmGrid.Encode(grid, 1, count, new JArray(-2, 3), 1.25f);
+        Require((int)encoded["cols"] == count && (int)encoded["rows"] == 1 &&
+            (string)encoded["encoding"] == "base64+zlib+float32-row-major" &&
+            (string)encoded["axis"] == "rows=north;columns=east" &&
+            (float)encoded["cell"] == 1.25f && (int)encoded["origin"][0] == -2, "Grid metadata changed");
+        using var compressed = new MemoryStream(Convert.FromBase64String((string)encoded["data"]));
         using var zlib = new ZLibStream(compressed, CompressionMode.Decompress);
         using var decoded = new MemoryStream();
         zlib.CopyTo(decoded);

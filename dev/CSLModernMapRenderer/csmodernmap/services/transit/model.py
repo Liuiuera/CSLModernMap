@@ -2,16 +2,14 @@
 from __future__ import annotations
 
 import hashlib
-from dataclasses import dataclass, replace
+from dataclasses import replace
 from collections.abc import Mapping
 
 from ...cmm import (
     Direction,
     JobParams,
     Route,
-    TransitKind,
     TransitModel,
-    normalize_transit_kind,
 )
 from ...services.station import (
     StationSidecar,
@@ -29,46 +27,6 @@ from .grouping import build_line_groups, group_index, normalize_transit
 from .name import resolve_station_names, resolve_stop_names
 from .visibility import build_visibility
 from .topology import build_physical_topologies
-
-
-@dataclass(frozen=True)
-class TransitSelection:
-    """定义渲染消费方共用的标准线路和类型选择；None 表示未筛选，空元组表示明确未选中任何项。"""
-
-    types: tuple[TransitKind, ...] | None = None
-    line_ids: tuple[int, ...] | None = None
-
-    def __post_init__(self) -> None:
-        if self.types is not None:
-            normalized = []
-            for value in self.types:
-                kind = normalize_transit_kind(value)
-                if kind is not TransitKind.OTHER and kind not in normalized:
-                    normalized.append(kind)
-            object.__setattr__(self, "types", tuple(normalized))
-        if self.line_ids is not None:
-            object.__setattr__(
-                self, "line_ids",
-                tuple(dict.fromkeys(int(value) for value in self.line_ids)),
-            )
-
-    def to_dict(self) -> dict:
-        return {
-            "types": (None if self.types is None
-                      else [item.value for item in self.types]),
-            "line_ids": (None if self.line_ids is None
-                         else list(self.line_ids)),
-        }
-
-    def to_job_params(self, **overrides) -> JobParams:
-        """构造 CMM 参数时保留 None 与空值的区别。"""
-        values = {
-            "enabled_types": self.types,
-            "enabled_line_ids": self.line_ids,
-            "view_all": True,
-        }
-        values.update(overrides)
-        return JobParams(**values)
 
 
 def _route_id(group_id: int, line_id: int, direction: Direction) -> int:
@@ -91,10 +49,7 @@ def build_transit_model(
     from .native import station_constraints, migrate_sidecar
     cs2 = mapdata.metadata.origin.game.casefold() == "cs2"
     normalized = normalize_transit(mapdata)
-    enabled = set(params.normalized_enabled([line.kind for line in normalized.lines]))
-    allowed = None if params.enabled_line_ids is None else set(params.enabled_line_ids)
-    selected_ids = {line.id for line in normalized.lines
-                    if line.kind in enabled and (allowed is None or line.id in allowed)}
+    selected_ids = params.selected_line_ids(normalized.lines)
     named_stops = resolve_stop_names(mapdata, normalized.stops, name_index=name_index,
                                      name_index_factory=name_index_factory)
     # CS2 线路分组按站点序列比较。先确定成员，服务组 ID 在确定线路组后再填。

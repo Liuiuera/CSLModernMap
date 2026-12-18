@@ -1,4 +1,4 @@
-"""计算设施导出分区多边形的精确并集。"""
+"""区划网格轮廓与设施边界并集。"""
 from __future__ import annotations
 
 from collections import defaultdict
@@ -6,11 +6,11 @@ from math import ceil
 
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QPainterPath
-
-
 import contourpy
 import numpy as np
 from PIL import Image, ImageFilter
+
+from .path_model import chaikin
 
 
 def district_grid_mask(items, cell, bounds, view):
@@ -67,6 +67,39 @@ def grid_rings(arr, val: int, cell: float, ox: float, oz: float, upscale: int, s
     return [(ox, oz) + (ring + 0.5) * step for ring in rings]
 
 
+def smooth_grid_rings(mask, value, cell, cfg, transform, *, default_blur=1.0):
+    array, ox, oz = mask
+    blur = float(cfg.get("smooth_blur", default_blur) or 0.0)
+    upscale = max(1, int(cfg.get("contour_upscale", 2) or 1))
+    iterations = int(cfg.get("smooth_iters", 3) or 0)
+    for ring in grid_rings(array, value, cell, ox, oz, upscale, blur):
+        # PNG 先换算为像素，预览在世界坐标中平滑，保留各自的浮点运算顺序。
+        if transform is not None:
+            ring = [transform(float(x), float(z)) for x, z in ring]
+        yield chaikin(ring, iterations)
+
+
+def district_contours(items, cell, cfg, bounds, view, transform=None):
+    """按原始顺序返回区划及其轮廓，保证填色序号不随视口变化。"""
+    mask = None
+    if any(item.grid_points for item in items):
+        if cell <= 0:
+            # 旧文件格心可能取整。用总跨度还原间距，避免把 19.2 算成 19。
+            xs = [p.x for item in items for p in item.grid_points]
+            xs = np.unique(np.round(xs, 1))
+            if len(xs) > 1:
+                cell = float((xs[-1] - xs[0]) / (len(xs) - 1))
+        if cell > 0:
+            mask = district_grid_mask(items, cell, bounds, view)
+    for index, item in enumerate(items):
+        if item.grid_points:
+            rings = smooth_grid_rings(mask, index + 1, cell, cfg, transform) if mask is not None else ()
+        else:
+            points = item.boundary.points
+            rings = ([transform(p.x, p.z) if transform else (p.x, p.z) for p in points],)
+        yield item, rings
+
+
 def functional_zone_geometries(zones):
     """返回代表区域、含孔洞的多边形及全部源标识；仅处理边界区域，保留分离区域和孔洞。"""
     from .services.poi.facility import _point_in_ring
@@ -97,13 +130,12 @@ def functional_zone_geometries(zones):
             return abs(sum(a[0]*b[1] - b[0]*a[1]
                            for a, b in zip(ring, ring[1:])))
         rings.sort(key=area, reverse=True)
-        parents, depths, polygons, outer_indices = [], [], [], {}
+        depths, polygons, outer_indices = [], [], {}
         for index, ring in enumerate(rings):
             candidates = [i for i in range(index)
                           if _point_in_ring(*ring[0], rings[i])]
             parent = max(candidates) if candidates else None
             depth = depths[parent] + 1 if parent is not None else 0
-            parents.append(parent)
             depths.append(depth)
             if depth % 2 == 0:
                 outer_indices[index] = len(polygons)

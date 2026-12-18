@@ -4,13 +4,14 @@ from dataclasses import replace
 
 import pytest
 
+from cs2_native_transit_fixture import native_document
+
 from csmodernmap.cmm import JobParams, MapDocument, StopKey
 from csmodernmap.services.transit.grouping import normalize_transit
 from csmodernmap.services.transit.model import build_transit_model
 from csmodernmap.services.transit.geometry import resolve_route_geometry
 from csmodernmap.services.transit.native import migrate_sidecar
 from csmodernmap.services.station import parse_station_sidecar
-from cs2_native_transit_fixture import native_document
 
 
 def test_native_stops_keep_identity_coordinates_and_repeated_visits():
@@ -381,7 +382,7 @@ def test_native_preview_keeps_separate_routes_without_drawing_a_bridge(tmp_path)
     document = native_document(((101, 102), (105, 106)))
     with ExitStack() as scope:
         PreviewSceneCompiler._compile_domain_sources(document, DocumentSession(document), tmp_path, 1, {},
-            {"changed": {"transit"}, "style": {}}, domain_scope=scope)
+            {"changed": {"transit"}, "style": {}, "transitJob": JobParams()}, domain_scope=scope)
     feature, = json.loads((tmp_path / "transit.geojson").read_text(encoding="utf-8"))["features"]
     assert feature["geometry"]["type"] == "MultiLineString"
     assert [len(part) for part in feature["geometry"]["coordinates"]] == [2, 2]

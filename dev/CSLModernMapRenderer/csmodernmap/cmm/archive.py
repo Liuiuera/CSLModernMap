@@ -54,6 +54,14 @@ def _check_size(name, size):
         raise ValueError("CMM member exceeds size limit: " + name)
 
 
+def _city_json(member, *, as_text):
+    """Keep the member size and CRC checks outside the decoder."""
+    with perf_span(None, "load.read_decompress_decode"):
+        city = member("city.json").decode("utf-8-sig")
+    with perf_span(None, "load.json_parse"):
+        return city if as_text else None, json.loads(city)
+
+
 def _read_zip(source, on_warning, *, as_text=False):
     try:
         with zipfile.ZipFile(source) as archive:
@@ -70,10 +78,7 @@ def _read_zip(source, on_warning, *, as_text=False):
                 except (*_ZIP_ERRORS, RuntimeError) as error:
                     raise ValueError(f"{name}: {error}") from error
 
-            with perf_span(None, "load.read_decompress_decode"):
-                city = member("city.json").decode("utf-8-sig")
-            with perf_span(None, "load.json_parse"):
-                raw = json.loads(city)
+            city, raw = _city_json(member, as_text=as_text)
             if as_text:
                 check_cmm_version(raw, archived=True)
             else:

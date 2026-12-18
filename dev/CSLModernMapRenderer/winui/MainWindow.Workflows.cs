@@ -30,9 +30,7 @@ public sealed partial class MainWindow
             if (result.GetProperty("bounds").ValueKind == JsonValueKind.Null) { SetError(UiLanguage.Text("MainWindow_Workflows_PickRandomRegionAsync_AE3F8C8A07")); return; }
             _selectedBounds = result.GetProperty("bounds").Clone();
             _selectedRegionSource = "random_spot";
-            var b = _selectedBounds.Value.EnumerateArray().Select(x => x.GetDouble()).ToArray();
-            SendViewer(new { type = "setSelection", worldBounds = b, sceneId = _sceneId, revision = _revision });
-            SendViewer(new { type = "focusGeoBounds", bounds = new[] { new[] { -b[3] / 111195.0, b[0] / 111195.0 }, new[] { -b[1] / 111195.0, b[2] / 111195.0 } } });
+            SendViewer(new { type = "setSelection", worldBounds = _selectedBounds.Value, locate = true, sceneId = _sceneId, revision = _revision });
             ShowNotice(UiLanguage.Text("MainWindow_Workflows_PickRandomRegionAsync_9AFF286573")); UpdateCommandStates();
         });
         var export = new Button { Content = UiLanguage.Text("MainWindow_Workflows_PickRandomRegionAsync_9B8845539A") }; export.Click += async (_, _) => await RunAsync(ExportSelectionAsync);

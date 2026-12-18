@@ -68,9 +68,9 @@ internal static class Program
         blocks[corner] = 256;
         water[corner].m_height = 128;
         snapshot.CaptureTerrain(heights, blocks, water);
-        Require(BitConverter.ToSingle(snapshot.TerrainHeight, 1201 * 4) == 2, "second row stride");
-        Require(BitConverter.ToSingle(snapshot.TerrainHeight, corner * 4) == 3, "last height sample");
-        Require(BitConverter.ToSingle(snapshot.TerrainWater, corner * 4) == 3, "last water sample");
+        Require(snapshot.TerrainHeight[1201] == 2, "second row stride");
+        Require(snapshot.TerrainHeight[corner] == 3, "last height sample");
+        Require(snapshot.TerrainWater[corner] == 3, "last water sample");
         var incompleteSnapshot = new MapSnapshot(tiles);
         for (int layer = 0; layer < 3; layer++)
         {

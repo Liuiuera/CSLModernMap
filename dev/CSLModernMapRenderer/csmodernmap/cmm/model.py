@@ -65,6 +65,10 @@ class TransitKind(_StringEnum):
     HELICOPTER = "HELICOPTER"
     OTHER = "OTHER"
 
+    @property
+    def registry_key(self) -> str:
+        return "CableCar" if self is TransitKind.CABLECAR else self.value.title()
+
 
 # 保留供外部 Python 调用方导入的名称，线路、停靠站和节点使用同一枚举。
 StopKind = TransitKind
@@ -298,6 +302,18 @@ class Polygon(_Serializable):
             tuple(point if isinstance(point, Vec2) else Vec2.from_dict(point)
                   for point in self.points),
         )
+
+    @property
+    def area(self) -> float:
+        """完整轮廓的世界坐标面积，单位为平方米。"""
+        points = self.points
+        if len(points) < 3:
+            return 0.0
+        twice = 0.0
+        for index, a in enumerate(points):
+            b = points[(index + 1) % len(points)]
+            twice += a.x * b.z - b.x * a.z
+        return abs(twice) / 2
 
     @classmethod
     def from_dict(cls, value: Mapping[str, Any] | Sequence[Any]) -> "Polygon":

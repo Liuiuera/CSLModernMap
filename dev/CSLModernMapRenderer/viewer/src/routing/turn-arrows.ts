@@ -1,10 +1,9 @@
-import {cumulative, distance, geo, pointAt, slice} from './geometry';
+import {cumulative, distance, geo, metersPerPixelAtZero, pointAt, slice} from './geometry';
 import type {RouteStroke} from './route-stroke';
 import type {Edge, NavigationPackage, RouteResult, XYZ} from './types';
 import type {ExpressionSpecification} from 'maplibre-gl';
 import polygonClipping from 'polygon-clipping';
 
-const metersPerPixelAtZero = 78271.51696402048*111195/(2*Math.PI*6378137/360);
 export const arrowOutlineWidth: ExpressionSpecification = ['interpolate', ['exponential', 2], ['zoom'],
   ...Array.from({length: 25}, (_, z) => [z, ['max', 2.5, ['*', ['get', 'arrowWidth'], .28*2**z/metersPerPixelAtZero]]]).flat()] as ExpressionSpecification;
 

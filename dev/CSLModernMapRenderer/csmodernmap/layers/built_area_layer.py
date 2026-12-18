@@ -6,7 +6,8 @@ from ..style import hex_to_rgb
 import numpy as np
 import aggdraw
 
-from ..built_area import CONTOUR_UPSCALE, _chaikin, _poly_centroid, built_surface_options, compute_built_area_rings
+from ..path_model import chaikin
+from ..built_area import CONTOUR_UPSCALE, _poly_centroid, built_surface_options, compute_built_area_rings
 from ..terrain import elevation_rgb, elevation_table
 from ..services.surface_renderer import composite_distance_fill
 from .base import Layer, RenderContext
@@ -96,7 +97,7 @@ class BuiltAreaLayer(Layer):
                 h = np.float32(float(heights[row, col]) - document.sea_level)
                 color = tuple(map(int, elevation_rgb(np.asarray(h), *table)))
             pts = [ctx.transform(float(p[0]), float(p[1])) for p in ring]
-            pts = _chaikin(pts, iterations=smooth_iters)
+            pts = chaikin(pts, iterations=smooth_iters)
             if len(pts) < 3:
                 continue
             coords = tuple(v for xy in pts for v in xy)

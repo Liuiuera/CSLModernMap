@@ -16,7 +16,6 @@ import aggdraw
 from PIL import Image, ImageColor
 
 from .cmm.model import RenderJob
-from .export_region import normalize_bounds, output_rotation
 from .renderer import _build_transform
 
 SCHEMA_VERSION = 1
@@ -153,9 +152,10 @@ def _validate(payload):
         raise ValueError("Invalid artwork dimensions")
     if (w, h) != (job.canvas["width"], job.canvas["height"]):
         raise ValueError("Artwork canvas and render job differ")
-    bounds = normalize_bounds(job.derive_params["world_bounds"])
-    rotation = output_rotation(job.derive_params["rotation"])
-    transform = _build_transform(w, h, bounds, rotation)
+    bounds = job.derive_params["world_bounds"]
+    if bounds is None:
+        raise ValueError("Artwork requires world bounds")
+    transform = _build_transform(w, h, bounds, job.derive_params["rotation"])
     a, b, c, d, e, f = _numbers(payload["canvas"]["worldToArtwork"], 6, "worldToArtwork")
     for x, z in ((0, 0), (1, 0), (0, 1)):
         expected = transform(x, z)

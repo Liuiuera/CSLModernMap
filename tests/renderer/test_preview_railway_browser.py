@@ -13,7 +13,7 @@ from csmodernmap.cmm import (DocumentSession, MapDocument, Metadata, NetworkNode
                              Origin, Polygon, Polyline, Terrain, Vec2, Vec3)
 from csmodernmap.layers.railway_layer import RailwayLayer
 from csmodernmap.layers.road_layer import RoadLayer
-from csmodernmap.pixel_sizes import prepare_style
+from csmodernmap.pixel_sizes import resolve
 from csmodernmap.preview_scene import METERS_PER_DEGREE, PreviewSceneCompiler, PreviewSceneServer, preview_theme
 from csmodernmap.renderer import Renderer
 from csmodernmap.style import Style, load_style
@@ -90,8 +90,8 @@ def test_physical_tracks_png_preview_and_offline_html(theme, browser_page, tmp_p
     scale = browser_page.evaluate('window.devicePixelRatio')
     document = mixed_track_document()
     style = load_style(str(resource_dir('styles') / (theme + '.yaml')))
-    raster_style = Style(style.data)
-    prepare_style(raster_style, element_scale=1, output_scale=scale)
+    data, _ = resolve(style.data, element_scale=1, output_scale=scale)
+    raster_style = Style(data)
     renderer = Renderer(raster_style, 640 * scale, 640 * scale, detail_mode='detailed')
     renderer.add_layer(RoadLayer())
     renderer.add_layer(RailwayLayer())

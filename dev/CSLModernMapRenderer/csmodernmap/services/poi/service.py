@@ -192,18 +192,15 @@ def _transport_stops(mapdata: Any, params: POIJobParams, *, session=None) -> tup
     return tuple(enriched)
 
 
-def _collect_buildings(
-    mapdata: Any, params: POIJobParams, facility_catalog: FacilityGroupCatalog,
-) -> list[POI]:
+def _collect_buildings(mapdata, zones, game, params, facility_catalog) -> list[POI]:
     result: list[POI] = []
-    game = game_for(mapdata)
     area_owners = {
-        owner for park in mapdata.park_zones
+        owner for park_id, park in zones.items()
         if (owner := getattr(park, "owner_building_id", None)) is not None
-        and _source_id(park) in facility_catalog.zone_to_group
+        and park_id in facility_catalog.zone_to_group
     }
     for building in mapdata.buildings:
-        building_id = _source_id(building)
+        building_id = building.id
         group = facility_catalog.group_for_building(building_id)
         if building_id in area_owners:
             continue
@@ -235,7 +232,6 @@ def _collect_buildings(
             if group.semantic_level is SemanticLevel.COMPOSITE_BUILDING:
                 derived_from = tuple(
                     f"building:{item}" for item in group.member_building_ids)
-            if group.semantic_level is SemanticLevel.COMPOSITE_BUILDING:
                 semantic_level = SemanticLevel.COMPOSITE_BUILDING
                 parent_poi_id = group.parent_group_id
             elif group.semantic_level in {SemanticLevel.FACILITY, SemanticLevel.AREA}:
@@ -342,13 +338,9 @@ def _park_name(park: Any) -> DisplayName:
     return DisplayName(name, source or "game")
 
 
-def _collect_parks(
-    mapdata: Any, params: POIJobParams, facility_catalog: FacilityGroupCatalog,
-) -> list[POI]:
+def _collect_parks(mapdata, zones, game, params, facility_catalog) -> list[POI]:
     result: list[POI] = []
-    game = game_for(mapdata)
-    for park in mapdata.park_zones:
-        park_id = _source_id(park)
+    for park_id, park in zones.items():
         owner_id = getattr(park, "owner_building_id", None)
         owner = mapdata.building(owner_id) if owner_id is not None else None
         group_id = facility_catalog.zone_to_group.get(park_id, "")
@@ -358,11 +350,12 @@ def _collect_parks(
         if cs2_owned_area and park_id != group.source_zone_id:
             continue
         native_id = _value_text(getattr(owner, "category_id", ""))
+        park_type = _park_type(park)
         if game == "cs1":
-            icon_key = entry_key(game, f"park:{_park_type(park)}")
+            icon_key = entry_key(game, f"park:{park_type}")
         else:
             icon_key = entry_key(game, native_id) if native_id else ""
-        kind = icon_key or _park_type(park)
+        kind = icon_key or park_type
         position = getattr(park, "position", None)
         if position is None:
             raise ValueError(f"功能区 {park_id} 缺少游戏默认名称位置，无法生成区域 POI。")
@@ -372,7 +365,7 @@ def _collect_parks(
             source_kind="park", source_id=park_id,
             anchor=_center((), fallback=position), explicit_name=_park_name(park),
             semantic_level=SemanticLevel.AREA, area_id=park_id,
-            source_raw=_park_type(park), icon_key=icon_key,
+            source_raw=park_type, icon_key=icon_key,
             group_id=group_id,
             parent_poi_id=group.parent_group_id if cs2_owned_area else "",
             derived_from=tuple(
@@ -385,16 +378,12 @@ def _collect_parks(
     return result
 
 
-def _collect_facility_parents(
-    mapdata: Any, facility_catalog: FacilityGroupCatalog,
-    params: POIJobParams,
-) -> list[POI]:
+def _collect_facility_parents(mapdata, zones, game, params, facility_catalog) -> list[POI]:
     result: list[POI] = []
-    parks = {_source_id(p): p for p in mapdata.park_zones}
     for group in facility_catalog.groups:
         zone_ids = tuple(group.source_zone_ids) or (
             (group.source_zone_id,) if group.source_zone_id is not None else ())
-        is_area = any(zone_id in parks for zone_id in zone_ids)
+        is_area = any(zone_id in zones for zone_id in zone_ids)
         if is_area or group.semantic_level is not SemanticLevel.FACILITY:
             continue
         zone_id = int(group.source_zone_id or 0)
@@ -402,7 +391,7 @@ def _collect_facility_parents(
                     if group.id.startswith('facility:building:') else None)
         owner = mapdata.building(owner_id) if owner_id is not None else None
         native_id = _value_text(getattr(owner, 'category_id', ''))
-        icon_key = entry_key(game_for(mapdata), native_id) if native_id else ""
+        icon_key = entry_key(game, native_id) if native_id else ""
         kind = icon_key
         explicit_name = group.name
         poi = _make_poi(
@@ -574,12 +563,11 @@ def produce(
     if params.scope == "transit":
         buildings, parks, facility_parents = [], [], []
     else:
-        buildings = _collect_buildings(
-            mapdata, params, facility_catalog)
-        parks = _collect_parks(
-            mapdata, params, facility_catalog)
-        facility_parents = _collect_facility_parents(
-            mapdata, facility_catalog, params)
+        zones = {_source_id(p): p for p in mapdata.park_zones}
+        game = game_for(mapdata)
+        buildings = _collect_buildings(mapdata, zones, game, params, facility_catalog)
+        parks = _collect_parks(mapdata, zones, game, params, facility_catalog)
+        facility_parents = _collect_facility_parents(mapdata, zones, game, params, facility_catalog)
     stops = _annotate_stop_groups(
         _collect_stops(mapdata, params, session=session),
         facility_catalog, params)
@@ -592,34 +580,20 @@ def produce(
         parks = [poi for poi in parks if poi.kind not in DECORATIVE_POI_KINDS]
         facility_parents = [poi for poi in facility_parents
                             if poi.kind not in DECORATIVE_POI_KINDS]
-    active_profile = params.active_profile
-    if active_profile:
-        profile = MergeProfile(
-            view=params.scope,
-            merge_enabled=bool(active_profile.get("merge_enabled", True)),
-            groups=dict(active_profile.get("groups", {}) or {}),
-            allow_different_station_names=bool(
-                active_profile.get("allow_different_station_names", False)),
-            building_merge_enabled=params.building_merge_enabled,
-            transit_merge_enabled=params.transit_merge_enabled,
-            block_gap_m=params.block_gap_m,
-            hub_core_m=params.hub_core_m,
-            block_geometry=(BlockGeometry(mapdata, buildings)
-                            if (buildings and params.building_merge_enabled
-                                and bool(active_profile.get("merge_enabled", True)))
-                            else None),
-        )
-    else:
-        profile = MergeProfile(
-            view=params.scope,
-            building_merge_enabled=params.building_merge_enabled,
-            transit_merge_enabled=params.transit_merge_enabled,
-            block_gap_m=params.block_gap_m,
-            hub_core_m=params.hub_core_m,
-            category_rules=dict(params.dedupe_overrides or {}),
-            block_geometry=BlockGeometry(mapdata, buildings)
-            if buildings and params.building_merge_enabled else None,
-        )
+    active_profile = params.active_profile or {}
+    merge_enabled = bool(active_profile.get("merge_enabled", True))
+    profile = MergeProfile(
+        view=params.scope, merge_enabled=merge_enabled,
+        groups=dict(active_profile.get("groups", {}) or {}),
+        allow_different_station_names=bool(active_profile.get("allow_different_station_names", False)),
+        category_rules={} if active_profile else dict(params.dedupe_overrides or {}),
+        building_merge_enabled=params.building_merge_enabled,
+        transit_merge_enabled=params.transit_merge_enabled,
+        block_gap_m=params.block_gap_m,
+        hub_core_m=params.hub_core_m,
+        block_geometry=(BlockGeometry(mapdata, buildings)
+                        if buildings and params.building_merge_enabled and merge_enabled else None),
+    )
     if buildings:
         buildings = resolve_identities(buildings, facility_catalog.building_parents)
     if params.transit_types is not None:

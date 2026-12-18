@@ -15,10 +15,10 @@ from .renderer import _build_transform
 
 
 def build_transit_artwork(job, document, *, document_epoch, revision,
-                          session=None, layout=None, progress=None, sizing=None, diagnostics=None, draft=False):
+                          session=None, layout=None, progress=None, diagnostics=None, draft=False):
     """复用交通最终布局；观察窗口和本次导出倍率不参与生成。"""
     from .gui_render_worker import (_build_transit_renderer, _load_ui_style,
-                                    _render_transit_base)
+                                    _render_transit_base, _transit_options)
     from .layers.watermark_layer import WatermarkLayer
     started = time.perf_counter()
 
@@ -43,18 +43,9 @@ def build_transit_artwork(job, document, *, document_epoch, revision,
         session = DocumentSession(document=document)
     elif session.document is not document:
         raise ValueError("Artwork session belongs to another document")
-    from . import transit
-    from .i18n import tr
-    present = {transit.normalize_type(item.kind) for item in session.document.transit_lines}
-    types = [item for item in request["types"] if item in present]
-    if request["types"] and not types and request["opts"].get("line_ids") != []:
-        raise ValueError(tr("gui.transit.no_transport"))
-
-    overlay = _build_transit_renderer(request["ui"], request["style"],
-        request['types'], size, stations=bool(request["opts"]["stations"]), opts=request["opts"])
-    from .transit_artwork_sizing import prepare_style
-    sizing_record = prepare_style(overlay.style, document, size, sizing=sizing, session=session,
-                                  element_scale=artwork_job.derive_params['elementScale'])
+    options = _transit_options(session.document, request["opts"])
+    overlay = _build_transit_renderer(request["ui"], request["style"], options, size)
+    sizing_record = overlay.pixel_sizing
     prepared = time.perf_counter()
 
     def base_tiles():
@@ -129,7 +120,7 @@ def build_transit_artwork(job, document, *, document_epoch, revision,
                     'ordinary': ordinary, 'mask': opts.get('transit_mask'),
                     'themeMask': style.get('transports', {}).get('transit_view', {}).get('mask_intensity')}
         overlay_key = {**common, 'mapping': mapping, 'transports': overlay.style.get('transports'),
-                       'poi': overlay.style.get('poi_icons'), 'types': types,
+                       'poi': overlay.style.get('poi_icons'),
                        'palette': palette(overlay.style.get('canvas.background', 'white'))}
     if draft:
         report(0, 'prepare transit base', 'layout')
@@ -146,13 +137,13 @@ def build_transit_artwork(job, document, *, document_epoch, revision,
         watermark = Image.new("RGBA", size)
         WatermarkLayer.draw_on_image(watermark,
             overlay.style, session.document,
-            custom_text=request.get("watermark_text"))
+            custom_text=request["ui"]["watermark_text"])
         box = watermark.getbbox()
         if box is not None:
             capture.image("watermark", watermark.crop(box), box)
     identity_ui = artwork_identity_ui(request)
     style_id = hashlib.sha256(json.dumps({'artworkSizing': sizing_record, "ui": identity_ui, "opts": request["opts"],
-        "types": request["types"], "layers": request["layers"], "style": request["style"]},
+        "layers": request["layers"], "style": request["style"]},
         ensure_ascii=False, sort_keys=True, allow_nan=False).encode()).hexdigest()
     snapshot = ArtworkSnapshot.create(artwork_job, document_epoch=document_epoch, revision=revision,
         objects=capture.objects, resources=capture.resources.values(), style_id=style_id)

@@ -36,10 +36,10 @@ def set_output_profile(self, target: str, profile) -> dict:
 
 def set_rotation(self, value, persist: bool = True) -> None:
     try:
-        rotation = output_rotation(int(str(value).strip().rstrip("°")))
-    except (TypeError, ValueError) as exc:
+        rotation = output_rotation(str(value))
+    except ValueError:
         if persist:
-            raise ValueError("rotation must be 0/90/180/270") from exc
+            raise
         return
     if rotation == self.rotation:
         return
@@ -102,9 +102,7 @@ def capture_ui_state(self) -> dict:
         poi_hidden_categories=sorted(self.poi_hidden_categories),
         show_decorative_pois=self.show_decorative_pois,
         facility_poi_overrides=dict(self.facility_poi_overrides),
-        transit_types=list(self.transit_types),
         map_transport=self.map_transit_options(render=True, style=style),
-        transit_line_ids=deepcopy(self._map_line_ids),
         district_ids=None if self.district_ids is None else sorted(self.district_ids),
         park_ids=None if self.park_ids is None else sorted(self.park_ids),
         road_asset_names=False,
@@ -185,11 +183,11 @@ def build_png_export_job(self, profile_target, region, profile, *, transit_optio
         if transit_options:
             stations = self._view_section(False)["stations"]
             options = {"merge_enabled": stations["merge"], "merge_range": stations["merge_range"],
-                       **transit_options}
+                       **deepcopy(transit_options)}
         else:
             options = self.transit_options(style=ui["style_overrides"][job["style"]])
-        job.update(types=list(options.get("types") or ()), opts=options,
-                   aa=2 if profile["aa"] else 1, watermark_text=ui["watermark_text"])
+        job.update(opts=options, aa=2 if profile["aa"] else 1)
+
     ui.update(rotation=profile["rotation"], elementScale=profile["elementScale"])
     job["region"] = export_bounds(self.document, region)
     spans = oriented_spans(job["region"], ui["rotation"])
@@ -203,4 +201,4 @@ def build_png_export_job(self, profile_target, region, profile, *, transit_optio
         visibility["icons"] = dict.fromkeys(visibility["icons"], False)
     if not transit and include_satellite and self.layer_visibility.get("satellite"):
         _attach_satellite(self, job)
-    return deepcopy(job)
+    return job

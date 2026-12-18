@@ -190,6 +190,7 @@ def test_export_snapshot_is_independent_of_later_live_settings(backend, monkeypa
     monkeypatch.setattr(backend, "_submit_image_file_job", lambda job, *_: (jobs.append(job), True)[1])
     assert backend.render_png_export(request)
     job = jobs[0]
+    assert job is request.render_snapshot
     assert job["file"] == "before.cmm"
     assert tuple(job["region"]) == region.bounds
     assert job["aa"] and job["ui"]["rotation"] == 90
@@ -265,7 +266,7 @@ def test_transit_renderers_build_only_their_own_phase(backend):
         base = worker._build_normal_renderer(
             ui, backend.theme_stem, ["road"], (512, 1024), "transit").render_job
         overlay = worker._build_transit_renderer(
-            ui, backend.theme_stem, ["Metro"], (512, 1024)).render_job
+            ui, backend.theme_stem, {"types": ["Metro"], "stations": True}, (512, 1024)).render_job
     assert build.call_count == 2
     assert base.layers == ("road",)
     assert overlay.layers == ("transit", "poi")
@@ -294,7 +295,7 @@ def test_transit_view_options_reach_the_png_consumers(backend):
     backend._attach_poi_render_config(
         {"ui": ui}, "transit_png", visibility_snapshot=_all_poi_visible())
     renderer = _build_transit_renderer(ui, backend.theme_stem,
-                                       ["Metro"], 512, opts=options)
+                                       {**options, "types": ["Metro"]}, 512)
     style = renderer.style
     assert style.get("transports.lines_visible") is False
     assert style.get("transports.width") == 9
@@ -316,3 +317,15 @@ def test_transit_view_options_reach_the_png_consumers(backend):
     assert style.get("poi_icons.transit.icon_size") == 32
     assert _transit_base_layers(["road", "water", "district", "zone", "poi", "label", "metro", "building"],
                                options) == ["building"]
+
+def test_png_submission_requires_a_captured_job(backend):
+    with pytest.raises(ValueError, match="captured render job"):
+        backend.render_png_export(ExportRequest())
+
+
+@pytest.mark.parametrize("layers, owners", [(["poi"], [None]), (["metro", "poi"], [None, "building"])])
+def test_only_a_separate_transit_overlay_takes_ownership_of_station_icons(backend, layers, owners):
+    from csmodernmap.layers.poi_icon_layer import POIIconLayer
+
+    renderer = _build_normal_renderer(backend._capture_ui_state(), backend.theme_stem, layers, 512, "normal")
+    assert [layer.sublayer for layer in renderer._layers if isinstance(layer, POIIconLayer)] == owners

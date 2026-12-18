@@ -36,11 +36,7 @@ class StopKey:
             raise ValueError(f"invalid stop key namespace: {self.namespace!r}")
 
     def __str__(self) -> str:
-        display = {
-            "CABLECAR": "CableCar",
-            "TROLLEYBUS": "Trolleybus",
-            "AIRPLANE": "Airplane",
-        }.get(self.kind.value, self.kind.value.title())
+        display = self.kind.registry_key
         prefix = f"{self.namespace}:" if self.namespace else ""
         return f"{prefix}{self.node_id}:{display}"
 
@@ -161,10 +157,18 @@ class JobParams:
             values = list(self.enabled_types)
         return tuple(dict.fromkeys(item for item in values if item is not TransitKind.OTHER))
 
+    def selected_line_ids(self, lines: Sequence[TransitLine]) -> set[int]:
+        allowed = None if self.enabled_line_ids is None else set(self.enabled_line_ids)
+        enabled = None if self.enabled_types is None and self.view_all else set(self.normalized_enabled())
+        return {line.id for line in lines
+                if line.kind is not TransitKind.OTHER
+                and (enabled is None or line.kind in enabled)
+                and (allowed is None or line.id in allowed)}
+
     @property
     def fingerprint(self) -> str:
         payload = {
-            "enabled_types": [item.value for item in self.enabled_types or ()],
+            "enabled_types": None if self.enabled_types is None else [item.value for item in self.enabled_types],
             "enabled_line_ids": (None if self.enabled_line_ids is None
                                  else list(self.enabled_line_ids)),
             "view_all": self.view_all,

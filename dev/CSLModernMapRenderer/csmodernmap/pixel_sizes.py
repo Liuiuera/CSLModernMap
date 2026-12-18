@@ -234,15 +234,6 @@ def resolve(data, element_scale, *, output_scale=1.0):
                  'outputScale': output_scale, 'lengths': lengths, 'footprints': footprints}
 
 
-def prepare_style(style, element_scale=1.0, *, output_scale=1.0):
-    """从基础主题解析，重复调用不在已经解析的长度上累乘。"""
-    base = getattr(style, '_pixel_base', style.data)
-    resolved, record = resolve(base, element_scale, output_scale=output_scale)
-    style._pixel_base = copy.deepcopy(base)
-    style.data = resolved
-    return record
-
-
 def footprint_factors(roads):
     """按道路类别及模式读取足迹横向宽度倍率。"""
     from .road_hierarchy import RoadLevel, road_style_config

@@ -20,8 +20,8 @@ namespace CSLModernMap.Exporter
         }
 
         public readonly Dictionary<int, NetworkFacts> Networks = new Dictionary<int, NetworkFacts>();
-        public byte[] TerrainHeight;
-        public byte[] TerrainWater;
+        public float[] TerrainHeight;
+        public float[] TerrainWater;
         internal void CaptureTerrain(ushort[] rawHeights, ushort[] blockHeights, WaterSimulation.Cell[] waterCells)
         {
             int side = MapTileGrid.TerrainResolution;
@@ -41,10 +41,8 @@ namespace CSLModernMap.Exporter
                 heights[i] = land / 64f;
                 depths[i] = waterValue / 64f;
             }
-            byte[] heightData = new byte[total * 4], waterData = new byte[total * 4];
-            Buffer.BlockCopy(heights, 0, heightData, 0, heightData.Length);
-            Buffer.BlockCopy(depths, 0, waterData, 0, waterData.Length);
-            TerrainHeight = heightData; TerrainWater = waterData;
+            TerrainHeight = heights;
+            TerrainWater = depths;
         }
 
         internal Dictionary<int, JArray> DistrictPoints;

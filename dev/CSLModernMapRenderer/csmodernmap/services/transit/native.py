@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from dataclasses import replace
+from itertools import combinations
 from pathlib import Path
 
 from ...cmm import StopKey, StationMergeParams
@@ -21,7 +22,7 @@ def line_stop_ids(document, line_id: int) -> tuple[int, ...]:
 
 def station_constraints(stops, params: StationMergeParams):
     """将原生车站身份转换成现有分组约束，用户规则优先。"""
-    from ..station.grouping import station_merge_policy
+    from ..station.grouping import join_stops, station_merge_policy, station_root
 
     stops = tuple(stops)
     grouped = {}
@@ -32,40 +33,27 @@ def station_constraints(stops, params: StationMergeParams):
     forced = list(params.forced_merges)
     parent = {stop.stop_key: stop.stop_key for stop in stops}
 
-    def root(key):
-        while parent[key] != key:
-            parent[key] = parent[parent[key]]
-            key = parent[key]
-        return key
-
-    def join(keys):
-        keys = [key for key in keys if key in parent]
-        if keys:
-            target = root(keys[0])
-            for key in keys[1:]:
-                parent[root(key)] = target
-
     for keys in params.forced_merges:
-        join(keys)
+        join_stops(parent, keys)
     # 阻止未知归属的近邻链间接合并不同车站；显式手工合并优先。
-    identified = [stop for stop in stops if stop.station_group is not None]
-    for index, left in enumerate(identified):
-        for right in identified[index + 1:]:
-            pair = tuple(sorted((left.stop_key, right.stop_key)))
-            if (left.station_group["entity_id"] != right.station_group["entity_id"]
-                    and left.kind == right.kind and root(left.stop_key) != root(right.stop_key)):
-                blocked.add(pair)
+    by_kind = {}
+    for (entity_id, kind), keys in grouped.items():
+        by_kind.setdefault(kind, []).extend((key, entity_id, station_root(parent, key)) for key in keys)
+    for identified in by_kind.values():
+        for (a, entity_a, root_a), (b, entity_b, root_b) in combinations(identified, 2):
+            if entity_a != entity_b and root_a != root_b:
+                blocked.add(tuple(sorted((a, b))))
     for (_, kind), keys in grouped.items():
         keys = tuple(sorted(keys))
         if len(keys) < 2 or not params.merge_enabled or not station_merge_policy(params, kind)[0]:
             continue
-        roots = {root(key) for key in keys}
+        roots = {station_root(parent, key) for key in keys}
         # 自动规则不能通过重叠的手工组件绕过拆站约束。
-        if any(root(a) in roots and root(b) in roots
+        if any(station_root(parent, a) in roots and station_root(parent, b) in roots
                for a, b in blocked if a in parent and b in parent):
             continue
         forced.append(keys)
-        join(keys)
+        join_stops(parent, keys)
     return replace(params, forced_merges=tuple(forced), blocked_pairs=tuple(sorted(blocked)))
 
 

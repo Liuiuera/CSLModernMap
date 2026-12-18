@@ -406,8 +406,10 @@ def test_stage_change_keeps_zoom_and_viewport(city, modern_style, browser_page):
             visibility={"built_area": False, "road": True, "building": True, "railway": False}))
         load(browser_page, server, 1)
         overview = browser_page.evaluate(camera)
-        browser_page.evaluate("""() => window.cslPreview.dispatch({type: 'focusGeoBounds',
-            bounds: [[-0.0012, -0.0012], [0.0012, 0.0012]]})""")
+        browser_page.evaluate("""() => window.cslPreview.dispatch({type: 'setSelection', locate: true,
+            worldBounds: [-133.434, -133.434, 133.434, 133.434]})""")
+        assert browser_page.locator("#selection").is_visible()
+        browser_page.evaluate("() => window.cslPreview.dispatch({type: 'clearSelection'})")
         frame = browser_page.evaluate(camera)
         assert frame[2] > overview[2]
         replay = server.growth_replay

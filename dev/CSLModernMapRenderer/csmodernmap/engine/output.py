@@ -230,15 +230,12 @@ class Output:
         job = backend.build_png_export_job(
             target, region, output,
             poi_profile=frozen_profile, poi_visibility_snapshot=visibility, poi_profile_target=poi_target,
-            include_satellite=stage == 100 and prepare_satellite and output_format != "HTML")
+            include_satellite=stage == 100 and prepare_satellite)
         job.update(output_profile=output, poi_visibility_snapshot=visibility,
                    profile_target=target, poi_profile_target=poi_target)
 
-        identity = backend.theme_stem
-        job["style"] = identity
-        overrides = job["ui"].setdefault("style_overrides", {})
-        theme = sanitize_theme_data(overrides.get(identity) or backend.current_style_data())
-        overrides[identity] = theme if draft_rotation is not None else deepcopy(theme)
+        overrides = job["ui"]["style_overrides"]
+        theme = overrides[job["style"]] = sanitize_theme_data(overrides[job["style"]])
         if growth:
             from .render_inputs import visible_layers
             layers = stage_visibility(layers, stage)

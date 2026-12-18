@@ -106,7 +106,7 @@ def test_empty_line_selection_keeps_valid_base_and_has_no_stale_transit_objects(
     if empty == 'lines':
         job['opts']['line_ids'] = []
     else:
-        job['types'] = []
+        job['opts']['types'] = []
     payload = build(transit_job).to_dict()
     assert not any(item['kind'] == 'polyline' for item in payload['objects'])
     assert not any(item['id'].startswith(('station:', 'line-label:')) for item in payload['objects'])
@@ -144,3 +144,17 @@ def test_view_colors_match_preview_and_both_artworks_after_filtering(transit_job
         strokes = {obj['stroke'].upper() for obj in snapshot.to_dict()['objects'] if obj['kind'] == 'polyline'}
         assert expected + 'FF' in strokes
     assert document.transit_lines[1].user_color == (210, 60, 40, 255)
+
+
+def test_missing_transport_selection_agrees_in_artwork_and_png(transit_job):
+    from csmodernmap.gui_render_worker import run_transit_task
+
+    job, _, session = transit_job
+    assert {"types", "watermark_text"}.isdisjoint(job)
+    assert {"transit_types", "transit_line_ids"}.isdisjoint(job["ui"])
+    job["opts"]["types"] = ["Train"]
+    with pytest.raises(ValueError) as artwork:
+        build(transit_job)
+    with pytest.raises(ValueError) as png:
+        run_transit_task(job, session=session)
+    assert str(artwork.value) == str(png.value)

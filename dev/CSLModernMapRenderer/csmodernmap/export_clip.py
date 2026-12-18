@@ -13,9 +13,8 @@ from PIL import Image
 from shapely import make_valid
 from shapely.geometry import box, mapping, shape
 
-from .export_region import normalize_bounds
-
-METERS = 111195.0
+from .export_region import clip_bounds, normalize_bounds
+from .preview_geojson import geo_bounds
 
 
 def _name(url):
@@ -44,10 +43,8 @@ def _crop_image(source, fractions, encoding=None):
         scalar = (rgb[..., 0]*256 + rgb[..., 1]).astype(np.float32)
         sampled = Image.fromarray(scalar).transform(
             size, Image.Transform.EXTENT, extent, Image.Resampling.BILINEAR)
-        values = np.clip(np.rint(np.asarray(sampled)), 0, 65535).astype(np.uint16)
-        packed = np.zeros((*values.shape, 3), dtype=np.uint8)
-        packed[..., 0], packed[..., 1] = values >> 8, values & 255
-        result = Image.fromarray(packed)
+        from .preview_terrain import encode_rg16
+        result = encode_rg16(np.rint(np.asarray(sampled)))
     else:
         result = image.transform(size, Image.Transform.EXTENT, extent, Image.Resampling.BILINEAR)
     return _uri(result), result.size
@@ -65,7 +62,7 @@ def clip_export_payload(result, bounds, originals, image_source):
     manifest = result["manifest"]
     x0, z0, x1, z1 = normalize_bounds(bounds, manifest.get("world", {}).get("bounds"))
     region = [x0, z0, x1, z1]
-    geo = [[-z1/METERS, x0/METERS], [-z0/METERS, x1/METERS]]
+    geo = geo_bounds(region)
     clip = box(geo[0][0], geo[0][1], geo[1][0], geo[1][1])
     for source in result["embedded"]["sources"].values():
         if source.get("type") != "FeatureCollection":
@@ -102,7 +99,7 @@ def clip_export_payload(result, bounds, originals, image_source):
     for key, descriptor in list(fields.items()):
         bx0, bz0, bx1, bz1 = descriptor["worldBounds"]
         try:
-            a, b, c, d = normalize_bounds(region, (bx0, bz0, bx1, bz1))
+            a, b, c, d = clip_bounds(region, descriptor["worldBounds"])
         except ValueError:
             fields.pop(key)
             if descriptor.get("url"):

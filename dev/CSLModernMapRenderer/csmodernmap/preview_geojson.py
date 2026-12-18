@@ -10,32 +10,34 @@ import numpy as np
 
 from .city_growth import GrowthIndex
 from .cmm.model import NetworkKind
-from .path_model import chaikin
 from .performance import perf_span, measured, current_recorder
 from .preview_road_order import flat_piece_key, display_road_regions
-from .road_hierarchy import RoadLevel
+from .road_hierarchy import ROAD_LEVEL_RANK, RoadLevel
 from .traffic import DIRECTION_BACKWARD, DIRECTION_FORWARD
-from .zone_geometry import district_grid_mask, grid_rings
 
 
 # 路况方向统计的属性前缀。
 _TRAFFIC_BANDS = ((DIRECTION_FORWARD, "forward"), (DIRECTION_BACKWARD, "backward"))
 
 METERS_PER_DEGREE = 111_195.0
-_LEVEL_RANK = {
-    RoadLevel.QUAY: 0,
-    RoadLevel.BEAUTIFICATION: 1,
-    RoadLevel.SPECIAL: 2,
-    RoadLevel.BRANCH: 3,
-    RoadLevel.MAIN: 4,
-    RoadLevel.HIGHWAY: 5,
-}
 _ROAD_WIDTH_EPSILON = 0.1
 
 
 def world_to_geo(x: float, z: float) -> list[float]:
     """与正式渲染器一致：屏幕向右是负 Z，向上是正 X。"""
     return [-float(z) / METERS_PER_DEGREE, float(x) / METERS_PER_DEGREE]
+
+
+def geo_bounds(bounds):
+    x0, z0, x1, z1 = bounds
+    return [world_to_geo(x0, z1), world_to_geo(x1, z0)]
+
+
+def image_corners(bounds):
+    """MapLibre 影像从左上角起顺时针排列。"""
+    x0, z0, x1, z1 = bounds
+    return [world_to_geo(x1, z1), world_to_geo(x1, z0),
+            world_to_geo(x0, z0), world_to_geo(x0, z1)]
 
 
 def _json_bytes(value: Any) -> bytes:
@@ -67,44 +69,6 @@ def _polygon_geometry(points) -> dict | None:
     if ring[0] != ring[-1]:
         ring.append(ring[0])
     return {"type": "Polygon", "coordinates": [ring]}
-
-
-def _grid_contour_geometries(items, cell: float, layer, cfg: dict, bounds) -> dict[int, list]:
-    """复用行政区和功能区 PNG 图层的平滑轮廓规则，避免预览暴露每个原始网格方块。"""
-    items = [item for item in items if item.grid_points]
-    if not items:
-        return {}
-    if cell <= 0:
-        cell = max((float(getattr(item, "grid_cell", 0.0) or 0.0)
-                    for item in items), default=0.0)
-    if cell <= 0:
-        cell = float(layer._infer_cell(items))
-    if cell <= 0:
-        return {}
-
-    result = district_grid_mask(items, cell, bounds, bounds)
-    if result is None:
-        return {}
-    mask, ox, oz = result
-    array = np.asarray(mask, dtype=np.int32)
-    blur = float(cfg.get("smooth_blur", 1.0) or 0.0)
-    upscale = max(1, int(cfg.get("contour_upscale", 2) or 1))
-    iterations = max(0, int(cfg.get("smooth_iters", 3) or 0))
-    output: dict[int, list] = {}
-    for index, item in enumerate(items):
-        polygons = []
-        for ring in grid_rings(
-                array, index + 1, cell, ox, oz, upscale, blur):
-            points = chaikin(ring, iterations)
-            geo_ring = [world_to_geo(x, z) for x, z in points]
-            if len(geo_ring) < 3:
-                continue
-            if geo_ring[0] != geo_ring[-1]:
-                geo_ring.append(geo_ring[0])
-            polygons.append([geo_ring])
-        if polygons:
-            output[int(item.id)] = polygons
-    return output
 
 
 def _line_geometry(points) -> dict | None:
@@ -205,7 +169,7 @@ def _road_sort_value(road, mean_y: float | None = None) -> float:
     """按实际高度确定道路绘制顺序；道路所属地面、高架或隧道模式不能单独决定交叉处上下关系。"""
     height = float(road.mean_y if mean_y is None else mean_y)
     mode_tie = {"tunnel": -1.0, "elevated": 1.0}.get(road.mode, 0.0)
-    return height * 1000.0 + _LEVEL_RANK.get(road.level, 0) + mode_tie
+    return height * 1000.0 + ROAD_LEVEL_RANK.get(road.level, 0) + mode_tie
 
 
 def _points_from_node(road, node_id):
@@ -423,7 +387,7 @@ def _street_label_features(chains):
                 coordinates.append(coord)
         if len(coordinates) >= 2:
             yield _feature(f"label:road:{chain.id}", {"type": "LineString", "coordinates": coordinates},
-                           text=chain.text, labelType="road", priority=35 + _LEVEL_RANK[RoadLevel(chain.level)],
+                           text=chain.text, labelType="road", priority=35 + ROAD_LEVEL_RANK[RoadLevel(chain.level)],
                            labelScope="road", roadLevel=chain.level, roadId=chain.id,
                            nameSource=chain.source.lower(), geometryRole="label")
 

@@ -213,6 +213,11 @@ class DocumentSession:
             self.document, options, fingerprint=self._surface_fingerprint or self.preview_id,
             keep_occupancy=False)
 
+    def facility_container_ids(self):
+        from ..services.poi.facility import facility_container_building_ids
+        return self.service_cache.get_or_compute(
+            "facility_container_ids", {}, lambda: facility_container_building_ids(self.document))
+
     def facility_catalog(self) -> Any:
         from ..services.poi.facility import build_facility_groups
         return self.service_cache.get_or_compute(

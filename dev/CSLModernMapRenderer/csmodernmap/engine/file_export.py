@@ -1,11 +1,10 @@
 """提交图像与单文件网页导出。兼容预览有独立的取消信号和文件生命周期。"""
 from __future__ import annotations
 
-from copy import deepcopy
 import threading
 
-from . import file_jobs, render_inputs, tasks
-from ..preview_scene import prepare_source_signatures
+from . import file_jobs, tasks
+from ..preview_scene import preview_source_signatures
 from ..system_info import automatic_antialias
 
 
@@ -31,22 +30,14 @@ def submit_image(backend, job, target, callbacks, preview_stop, encode):
     return task.start()
 
 
-def render_png_export(self, request, callbacks=None, *, transit_options=None, preview_stop=None) -> bool:
+def render_png_export(self, request, callbacks=None, *, preview_stop=None) -> bool:
     if getattr(request.context, "value", request.context) == "metro":
         raise ValueError("请从 RMP 工程编辑器导出已编辑工程")
-    if request.render_snapshot:
-        job = deepcopy(request.render_snapshot)
-    else:
-        job = self.capture_png_export_job(request.context, request.region, transit_options=transit_options)
+    job = request.render_snapshot
+    if not job:
+        raise ValueError("Image export requires a captured render job")
     if not job.get("file"):
         return False
-    theme = request.theme_snapshot
-    if theme.get("name"):
-        job["style"] = theme["name"]
-    if "data" in theme:
-        job["ui"]["style_overrides"][job["style"]] = deepcopy(theme["data"])
-    if request.layer_snapshot:
-        job["layers"] = render_inputs.visible_layers(request.layer_snapshot)
     return self._submit_image_file_job(job, request.target, callbacks, preview_stop)
 
 
@@ -84,7 +75,7 @@ def _web_scene(backend, request):
     theme = backend._preview_theme(style, options, symbols)
     compile_full = bundle is None or bundle.manifest.get("completion") == "base"
     if not compile_full:
-        prepare_source_signatures(style, options)
+        preview_source_signatures(style, options, prepare=True)
         compile_full = bundle.manifest["sourceSignatures"] != options["sourceSignatures"]
     return {
         "bundle": bundle, "revision": bundle.revision if bundle is not None else backend._preview_revision,

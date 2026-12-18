@@ -213,3 +213,20 @@ def test_visible_facility_override_scans_source_once_and_keeps_default(monkeypat
     central = next(station for station in model.stations if "1:Metro" in station.member_stop_keys)
     assert central.facilities[0].building_ids == [50]
     assert central.facilities[0].distance > .1
+
+
+def test_line_selection_for_both_games():
+    from cs2_native_transit_fixture import native_document
+
+    for source, ident in ((_fixture(), 1), (native_document(), 10)):
+        for params, expected in [
+            (JobParams(enabled_types=()), set()),
+            (JobParams(view_all=False), set()),
+            (JobParams(enabled_line_ids=()), set()),
+            (JobParams(enabled_types=('Bus',), enabled_line_ids=(ident,)), set()),
+            (JobParams(enabled_types=('Metro',), enabled_line_ids=(ident,)), {ident}),
+        ]:
+            assert params.selected_line_ids(source.transit_lines) == expected
+            model = build_transit_model(source, params)
+            assert {line.id for line in model.lines} == expected
+            assert {route.line_id for route in model.routes} == expected

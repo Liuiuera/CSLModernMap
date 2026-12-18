@@ -4,12 +4,13 @@
 
 from __future__ import annotations
 
-import math
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from enum import Enum
 from pathlib import Path
 from typing import Any
+
+from .export_region import ordered_bounds
 
 
 class ContextMode(str, Enum):
@@ -106,15 +107,7 @@ class RenderRegion:
     output_size: tuple[int, int] | None = None
 
     def __post_init__(self) -> None:
-        try:
-            raw = tuple(float(value) for value in self.bounds)
-        except (TypeError, ValueError) as exc:
-            raise ValueError("bounds must contain four numbers") from exc
-        if len(raw) != 4 or not all(math.isfinite(value) for value in raw):
-            raise ValueError("bounds must contain four finite numbers")
-        x0, z0, x1, z1 = raw
-        object.__setattr__(self, "bounds", (min(x0, x1), min(z0, z1),
-                                              max(x0, x1), max(z0, z1)))
+        object.__setattr__(self, "bounds", ordered_bounds(self.bounds))
 
         source = str(self.source or "map").strip().lower()
         if not source:
