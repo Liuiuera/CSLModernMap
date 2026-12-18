@@ -4668,7 +4668,7 @@ Mapa de la ciudad, mapa de transporte público y esquema de metro.
   <data name="Phone_Create" xml:space="preserve"><value>Crear código QR</value></data>
   <data name="Phone_Close" xml:space="preserve"><value>Cerrar</value></data>
   <data name="Phone_Hint" xml:space="preserve"><value>Escanea con CMM en el móvil. Usa solo una red local de confianza. La transferencia no está cifrada.</value></data>
-  <data name="Phone_Preparing" xml:space="preserve"><value>Preparando mapa…</value></data>
+  <data name="Phone_Preparing" xml:space="preserve"><value>Preparando el mapa…</value></data>
   <data name="Phone_Wait" xml:space="preserve"><value>{0:F1} MiB · Quedan {1} s para escanear</value></data>
   <data name="Phone_Sent" xml:space="preserve"><value>Mapa enviado. Comprueba el resultado en el móvil.</value></data>
   <data name="Phone_Expired" xml:space="preserve"><value>El código QR ha caducado. Crea otro.</value></data>

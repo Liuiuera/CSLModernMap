@@ -5,6 +5,7 @@ import android.app.*;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.util.Log;
 import android.view.*;
@@ -19,8 +20,7 @@ import com.journeyapps.barcodescanner.DefaultDecoderFactory;
 import java.io.*;
 import java.net.HttpURLConnection;
 import java.security.MessageDigest;
-import java.util.HexFormat;
-import java.util.List;
+import java.util.Collections;
 import java.util.concurrent.*;
 
 public final class ImportActivity extends Activity {
@@ -37,9 +37,7 @@ public final class ImportActivity extends Activity {
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         setContentView(R.layout.import_map);
-        getWindow().getInsetsController().setSystemBarsAppearance(
-            WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS,
-            WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS);
+        MainActivity.useLightSystemBars(getWindow());
         status = findViewById(R.id.status);
         actions = findViewById(R.id.actions);
         progress = findViewById(R.id.progress);
@@ -55,10 +53,18 @@ public final class ImportActivity extends Activity {
         findViewById(R.id.openFile).setOnClickListener(v -> startActivityForResult(
             new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("text/html"), HTML));
         cancel.setOnClickListener(v -> cancelJob());
-        getOnBackInvokedDispatcher().registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, () -> {
-            if (job != null) cancelJob();
-            else finish();
-        });
+        if (Build.VERSION.SDK_INT >= 33) {
+            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, () -> {
+                if (job != null) cancelJob();
+                else finish();
+            });
+        }
+    }
+
+    @SuppressWarnings("deprecation")
+    @Override public void onBackPressed() {
+        if (job != null) cancelJob();
+        else finish();
     }
 
     @Override public void onRequestPermissionsResult(int code, String[] permissions, int[] granted) {
@@ -71,7 +77,7 @@ public final class ImportActivity extends Activity {
     private void scan() {
         scanner = new Dialog(this, android.R.style.Theme_Material_NoActionBar);
         camera = new DecoratedBarcodeView(this);
-        camera.getBarcodeView().setDecoderFactory(new DefaultDecoderFactory(List.of(BarcodeFormat.QR_CODE)));
+        camera.getBarcodeView().setDecoderFactory(new DefaultDecoderFactory(Collections.singletonList(BarcodeFormat.QR_CODE)));
         camera.setStatusText("请扫描电脑端 CMM 的发送二维码");
         camera.getBarcodeView().addStateListener(new CameraPreview.StateListener() {
             public void previewSized() {}
@@ -197,7 +203,8 @@ public final class ImportActivity extends Activity {
         int last = -1;
         try (OutputStream output = new FileOutputStream(file)) {
             byte[] buffer = new byte[128 * 1024];
-            for (int n; (n = input.readNBytes(buffer, 0, buffer.length)) > 0;) {
+            for (int n; (n = input.read(buffer)) != -1;) {
+                if (n == 0) continue;
                 if (Thread.currentThread().isInterrupted()) throw new InterruptedIOException();
                 if (link != null && n > link.size - total) throw new IOException("地图大小与二维码不符");
                 scene.scan(buffer, n, total);
@@ -216,8 +223,19 @@ public final class ImportActivity extends Activity {
                 }
             }
         }
-        if (link != null && (total != link.size || !link.sha256.equals(HexFormat.of().formatHex(digest.digest()))))
+        if (link != null && (total != link.size || !link.sha256.equals(hex(digest.digest()))))
             throw new IOException("文件校验失败，请重新发送");
         scene.save(file);
+    }
+
+    private static String hex(byte[] bytes) {
+        char[] digits = "0123456789abcdef".toCharArray();
+        char[] out = new char[bytes.length * 2];
+        for (int i = 0; i < bytes.length; i++) {
+            int b = bytes[i] & 0xFF;
+            out[i * 2] = digits[b >>> 4];
+            out[i * 2 + 1] = digits[b & 0x0F];
+        }
+        return new String(out);
     }
 }

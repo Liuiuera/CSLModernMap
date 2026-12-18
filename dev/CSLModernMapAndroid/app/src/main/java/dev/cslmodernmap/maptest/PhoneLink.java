@@ -27,7 +27,7 @@ final class PhoneLink {
         sha256 = uri.getQueryParameter("sha256");
         token = uri.getQueryParameter("token");
         size = Long.parseLong(uri.getQueryParameter("size"));
-        if (name == null || name.isBlank() || name.length() > 160 || name.chars().anyMatch(Character::isISOControl)
+        if (name == null || name.trim().isEmpty() || name.length() > 160 || name.chars().anyMatch(Character::isISOControl)
                 || size <= 0 || sha256 == null || !sha256.matches("[0-9a-f]{64}")
                 || token == null || !token.matches("[A-Za-z0-9_-]{32}"))
             throw new IllegalArgumentException();

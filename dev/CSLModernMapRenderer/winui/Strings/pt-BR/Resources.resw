@@ -4668,7 +4668,7 @@ Shaotang Shaoxiancao Codex</value>
   <data name="Phone_Create" xml:space="preserve"><value>Gerar código QR</value></data>
   <data name="Phone_Close" xml:space="preserve"><value>Fechar</value></data>
   <data name="Phone_Hint" xml:space="preserve"><value>Leia o código com o CMM no celular. A transferência não é criptografada. Use apenas uma rede local confiável.</value></data>
-  <data name="Phone_Preparing" xml:space="preserve"><value>Preparando mapa…</value></data>
+  <data name="Phone_Preparing" xml:space="preserve"><value>Preparando o mapa…</value></data>
   <data name="Phone_Wait" xml:space="preserve"><value>{0:F1} MiB · Leia em até {1} s</value></data>
   <data name="Phone_Sent" xml:space="preserve"><value>Mapa enviado. Confira o resultado no celular.</value></data>
   <data name="Phone_Expired" xml:space="preserve"><value>O código QR expirou. Gere outro.</value></data>

@@ -2,13 +2,19 @@ package dev.cslmodernmap.maptest;
 
 import android.app.Activity;
 import android.content.Intent;
+import android.content.pm.PackageInfo;
 import android.graphics.Insets;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.SystemClock;
 import android.util.Log;
+import android.view.DisplayCutout;
 import android.view.MotionEvent;
+import android.view.View;
+import android.view.Window;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
+import android.view.inputmethod.InputMethodManager;
 import android.webkit.*;
 import android.widget.FrameLayout;
 import android.widget.Toast;
@@ -16,7 +22,7 @@ import android.window.OnBackInvokedDispatcher;
 import java.io.*;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
-import java.util.Map;
+import java.util.Collections;
 
 public final class MainActivity extends Activity {
     static final String BASE = "https://appassets.androidplatform.net/";
@@ -58,10 +64,38 @@ public final class MainActivity extends Activity {
         super.onPause();
     }
 
-    private void onMapBack(WebView web) {
-        if (web.getRootWindowInsets().isVisible(WindowInsets.Type.ime())) {
-            web.getWindowInsetsController().hide(WindowInsets.Type.ime());
+    @SuppressWarnings("deprecation")
+    static void useLightSystemBars(Window window) {
+        if (Build.VERSION.SDK_INT >= 30) {
+            WindowInsetsController controller = window.getInsetsController();
+            if (controller != null) {
+                int appearance = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
+                    | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+                controller.setSystemBarsAppearance(appearance, appearance);
+            }
             return;
+        }
+        View decor = window.getDecorView();
+        decor.setSystemUiVisibility(decor.getSystemUiVisibility()
+            | View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
+    }
+
+    @SuppressWarnings("deprecation")
+    @Override public void onBackPressed() {
+        onMapBack(web);
+    }
+
+    private void onMapBack(WebView web) {
+        if (Build.VERSION.SDK_INT >= 30) {
+            WindowInsets root = web.getRootWindowInsets();
+            if (root != null && root.isVisible(WindowInsets.Type.ime())) {
+                WindowInsetsController controller = web.getWindowInsetsController();
+                if (controller != null) controller.hide(WindowInsets.Type.ime());
+                return;
+            }
+        } else {
+            InputMethodManager imm = getSystemService(InputMethodManager.class);
+            if (imm != null && imm.hideSoftInputFromWindow(web.getWindowToken(), 0)) return;
         }
         web.evaluateJavascript("window.cmmBack?.() === true", handled -> {
             if (isFinishing() || isDestroyed() || !hasWindowFocus()) return;
@@ -86,9 +120,12 @@ public final class MainActivity extends Activity {
         web = new WebView(this);
         frame.addView(web);
         frame.setOnApplyWindowInsetsListener((v, insets) -> {
-            Insets edges = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.ime() | WindowInsets.Type.displayCutout());
-            v.setPadding(edges.left,edges.top,edges.right,edges.bottom);
-            return WindowInsets.CONSUMED;
+            if (Build.VERSION.SDK_INT >= 30) {
+                Insets edges = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.ime() | WindowInsets.Type.displayCutout());
+                v.setPadding(edges.left, edges.top, edges.right, edges.bottom);
+                return WindowInsets.CONSUMED;
+            }
+            return applyLegacyInsets(v, insets);
         });
         WebSettings settings = web.getSettings();
         settings.setJavaScriptEnabled(true);
@@ -123,7 +160,7 @@ public final class MainActivity extends Activity {
                             } else if (file.equals("discard")) {
                                 Files.deleteIfExists(incoming().toPath());
                             } else return blocked();
-                            return response("text/plain", InputStream.nullInputStream());
+                            return response("text/plain", new ByteArrayInputStream(new byte[0]));
                         }
                         if (!r.getMethod().equals("GET")) return blocked();
                         if (file.equals("map.json") || file.equals("incoming.json")) {
@@ -147,15 +184,27 @@ public final class MainActivity extends Activity {
             }
         });
         setContentView(frame);
-        getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
-                OnBackInvokedDispatcher.PRIORITY_DEFAULT, () -> onMapBack(web));
-        int appearance = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
-        getWindow().getInsetsController().setSystemBarsAppearance(appearance, appearance);
-        Log.i(TAG,"WebView " + WebView.getCurrentWebViewPackage().versionName);
+        if (Build.VERSION.SDK_INT >= 33) {
+            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
+                    OnBackInvokedDispatcher.PRIORITY_DEFAULT, () -> onMapBack(web));
+        }
+        useLightSystemBars(getWindow());
+        PackageInfo pkg = WebView.getCurrentWebViewPackage();
+        if (pkg != null) Log.i(TAG, "WebView " + pkg.versionName);
         if (currentMap().isFile()) web.loadUrl(BASE + "index.html");
         else if (state == null) chooseMap();
     }
+    @SuppressWarnings("deprecation")
+    private static WindowInsets applyLegacyInsets(View view, WindowInsets insets) {
+        DisplayCutout cutout = insets.getDisplayCutout();
+        int left = Math.max(insets.getSystemWindowInsetLeft(), cutout == null ? 0 : cutout.getSafeInsetLeft());
+        int top = Math.max(insets.getSystemWindowInsetTop(), cutout == null ? 0 : cutout.getSafeInsetTop());
+        int right = Math.max(insets.getSystemWindowInsetRight(), cutout == null ? 0 : cutout.getSafeInsetRight());
+        int bottom = Math.max(insets.getSystemWindowInsetBottom(), cutout == null ? 0 : cutout.getSafeInsetBottom());
+        view.setPadding(left, top, right, bottom);
+        return insets.consumeSystemWindowInsets();
+    }
     private WebResourceResponse response(String mime, InputStream stream) {
-        return new WebResourceResponse(mime,"UTF-8",200,"OK",Map.of("Cache-Control","no-store"),stream);
+        return new WebResourceResponse(mime, "UTF-8", 200, "OK", Collections.singletonMap("Cache-Control", "no-store"), stream);
     }
 }
