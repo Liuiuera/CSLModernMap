@@ -4,7 +4,8 @@ from __future__ import annotations
 import re
 
 from ...cmm import Route, TransitKind
-from ...data import MapData, Transport
+from ...cmm import MapDocument, TransitLine
+from .native import line_stop_ids
 from ...line_topology import normalize_station_sequence
 from ...transit import TYPE_REGISTRY, type_def
 
@@ -21,7 +22,7 @@ def effective_sequence(route_or_ids: Route | list[int] | tuple[int, ...]) -> tup
     return tuple(topology.sequence)
 
 
-def has_stop_line_closure(mapdata: MapData, stop_node_ids, kind: TransitKind | str) -> bool:
+def has_stop_line_closure(mapdata: MapDocument, stop_node_ids, kind: TransitKind | str) -> bool:
     if len(stop_node_ids) < 2:
         return False
     first, last = stop_node_ids[0], stop_node_ids[-1]
@@ -32,20 +33,15 @@ def has_stop_line_closure(mapdata: MapData, stop_node_ids, kind: TransitKind | s
     definition = type_def(kind)
     if definition is None or mapdata.node(first) is None or mapdata.node(last) is None:
         return False
-    for segment in mapdata.segments:
-        if segment.start_node_id == last and segment.end_node_id == first:
+    for segment in mapdata.networks_of_node(last):
+        if segment.start_id == last and segment.end_id == first:
             match = _LINE_NAME.search(segment.name or "")
             if match and match.group().casefold() == definition.line_network:
                 return True
     return False
 
 
-def is_loop_route(mapdata: MapData, transport: Transport,
+def is_loop_route(mapdata: MapDocument, transport: TransitLine,
                   kind: TransitKind | str | None = None) -> bool:
-    stops = [item.node_id for item in transport.stops]
-    return has_stop_line_closure(mapdata, stops, kind or transport.type)
-
-
-class LoopEvidenceService:
-    is_loop = staticmethod(is_loop_route)
-    effective_sequence = staticmethod(effective_sequence)
+    stops = line_stop_ids(mapdata, transport.id)
+    return has_stop_line_closure(mapdata, stops, kind or transport.kind)

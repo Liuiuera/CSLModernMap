@@ -22,7 +22,7 @@ public sealed partial class MainWindow
             var generation = _documentGeneration;
             var context = _context;
             var metro = context == "metro";
-            var data = await _engine.RequestAsync("getTransitLines", new { metro, map = context == "map", draft = IsTransitDraft });
+            var data = await _engine.RequestAsync("getTransitLines", new { context, draft = IsTransitDraft });
             bool Current() => !_closing && generation == _documentGeneration && context == _context && !_engineBusy;
             if (!Current()) return;
             var labels = TransitTypeLabels();

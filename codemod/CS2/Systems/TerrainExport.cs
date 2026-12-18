@@ -45,14 +45,8 @@ namespace CSLModernMap.Systems
                         }
                     }
 
-                    JObject Grid(float[] values) => new JObject
-                    {
-                        ["rows"] = rows, ["cols"] = cols,
-                        ["origin"] = new JArray(origin.x, origin.y), ["cell"] = cell,
-                        ["axis"] = "rows=north;columns=east",
-                        ["encoding"] = "base64+zlib+float32-row-major",
-                        ["data"] = CmmGrid.Encode(values)
-                    };
+                    JObject Grid(float[] values) =>
+                        CmmGrid.Encode(values, rows, cols, new JArray(origin.x, origin.y), cell);
 
                     var json = new JObject
                     {

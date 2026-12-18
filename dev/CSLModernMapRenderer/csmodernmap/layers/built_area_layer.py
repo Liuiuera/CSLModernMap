@@ -1,10 +1,4 @@
-"""建成区底色图层：把城市建成区铺统一底色（地形层之上、水域层之下）。
-
-常规 PNG 路径采样会话级 ``SurfaceModel.built_area_distance``，以与 WebGL
-相同的阈值和 smoothstep 公式合成；不提取轮廓，也不执行 Chaikin。旧的
-contourpy/aggdraw 实现保留给显式 ``backend: legacy``、无会话调用和当前
-尚未进入 Surface 语义的 ``include_parks`` 兼容模式。
-"""
+"""建成区底色图层。默认与预览共用距离场，显式指定 legacy 的主题保留矢量轮廓。"""
 from __future__ import annotations
 
 from ..style import hex_to_rgb
@@ -12,44 +6,15 @@ from ..style import hex_to_rgb
 import numpy as np
 import aggdraw
 
-from ..built_area import CONTOUR_UPSCALE, DEFAULT_EXCLUDE_SERVICES, compute_built_area_rings
+from ..path_model import chaikin
+from ..built_area import CONTOUR_UPSCALE, _poly_centroid, built_surface_options, compute_built_area_rings
 from ..terrain import elevation_rgb, elevation_table
 from ..services.surface_renderer import composite_distance_fill
 from .base import Layer, RenderContext
 from ..i18n import tr
 
-# Chaikin 角点切割迭代次数（越大轮廓越圆润，可在样式 built_area.smooth_iters 覆盖）
-SMOOTH_ITERS = 3
-
-
-def _poly_centroid(poly):
-    return (
-        float(np.mean(poly[:, 0])),
-        float(np.mean(poly[:, 1])),
-    )
-
-
-def _chaikin(points, iterations=SMOOTH_ITERS):
-    """Chaikin 角点切割平滑（闭合多边形）。
-
-    numpy 向量化：原纯 Python 逐点拼接在 6 次迭代（点量 ×64）下
-    大环（数千~上万个顶点）耗时明显；向量化后每次迭代一次数组运算。
-    """
-    pts = np.asarray(points, dtype=np.float64)
-    for _ in range(iterations):
-        n = len(pts)
-        nxt = np.roll(pts, -1, axis=0)  # P[i+1]（闭合，末点回绕首点）
-        a = 0.75 * pts + 0.25 * nxt
-        b = 0.25 * pts + 0.75 * nxt
-        out = np.empty((2 * n, 2), dtype=np.float64)
-        out[0::2] = a
-        out[1::2] = b
-        pts = out
-    return pts.tolist()
-
-
 class BuiltAreaLayer(Layer):
-    """共享距离场渲染器，带旧矢量实现的受控回退。"""
+    """分别支持距离场和显式选择的矢量样式。"""
 
     name = "built_area"
     # 水面尚未迁入 Surface 前保持连续底图顺序：terrain -> built -> water。
@@ -64,41 +29,22 @@ class BuiltAreaLayer(Layer):
         if not document.buildings and not cfg.get("include_parks", False):
             return
 
-        # 新常规路径：只采样共享距离场。直接调用图层而没有 session、显式
-        # legacy、或公园并入建成区时，保留旧轮廓路径作为兼容回退。
-        use_surface = (
-            ctx.session is not None
-            and str(cfg.get("backend", "surface")).lower() != "legacy"
-            and not bool(cfg.get("include_parks", False))
-        )
-        if use_surface:
-            surface_cell = float(cfg.get("surface_cell_meters", 8.0) or 8.0)
-            model = ctx.session.surface_model({
-                "include_water": False,
-                "include_districts": False,
-                "cell_meters": surface_cell,
-                "exclude_services": tuple(
-                    cfg.get("exclude_services") or DEFAULT_EXCLUDE_SERVICES),
-            })
-            if model.built_area_distance is not None:
-                fill_cfg = cfg.get("color") or ctx.style.get(
-                    "canvas.background", "#F6F7F9")
-                # 旧版轮廓路径使用 smooth_blur 平滑几何，表面图层不得将其变成透明度羽化。
-                edge_meters = float(cfg.get("edge_meters", 0.0) or 0.0)
-                if ctx.style.get("terrain.elevation_mode") != "continuous":
-                    edge_meters = 0.0
-                composite_distance_fill(
-                    ctx.image,
-                    model.built_area_distance,
-                    model.world_transform,
-                    ctx.transform,
-                    hex_to_rgb(str(fill_cfg)),
-                    buffer_meters=float(cfg.get("buffer_meters", 60.0)),
-                    edge_meters=edge_meters,
-                    opacity=float(cfg.get("opacity", 1.0)),
-                )
-                ctx.report(1.0, tr("gui.progress.built_area.surface"))
-                return
+        options = built_surface_options(cfg)
+        if options is not None:
+            from ..cmm import DocumentSession
+
+            model = (ctx.session or DocumentSession(document)).surface_model(options)
+            fill = cfg.get("color") or ctx.style.get("canvas.background", "#F6F7F9")
+            edge_meters = (float(cfg.get("edge_meters", 0.0) or 0.0)
+                           if ctx.style.get("terrain.elevation_mode") == "continuous" else 0.0)
+            composite_distance_fill(
+                ctx.image, model.built_area_distance, model.world_transform, ctx.transform,
+                hex_to_rgb(str(fill)),
+                buffer_meters=0.0 if options["include_parks"] else float(cfg.get("buffer_meters", 60.0)),
+                edge_meters=edge_meters, opacity=float(cfg.get("opacity", 1.0)),
+            )
+            ctx.report(1.0, tr("gui.progress.built_area.surface"))
+            return
 
         # 网格单元按输出密度自适应：小图用大 cell（整图计算快），大图用小 cell 保轮廓精度。
         # ctx.final_zoom = 输出边长/4096（1024→0.25、4096→1、16K→4）；
@@ -122,7 +68,7 @@ class BuiltAreaLayer(Layer):
         if not rings:
             return
         ctx.report(0.25, tr("gui.progress.built_area.outline"))
-        smooth_iters = int(cfg.get("smooth_iters", SMOOTH_ITERS) or 0)
+        smooth_iters = int(cfg.get("smooth_iters", 3) or 0)
 
         fill_cfg = cfg.get("color") or ctx.style.get("canvas.background", "#F6F7F9")
         fill = hex_to_rgb(str(fill_cfg))
@@ -151,7 +97,7 @@ class BuiltAreaLayer(Layer):
                 h = np.float32(float(heights[row, col]) - document.sea_level)
                 color = tuple(map(int, elevation_rgb(np.asarray(h), *table)))
             pts = [ctx.transform(float(p[0]), float(p[1])) for p in ring]
-            pts = _chaikin(pts, iterations=smooth_iters)
+            pts = chaikin(pts, iterations=smooth_iters)
             if len(pts) < 3:
                 continue
             coords = tuple(v for xy in pts for v in xy)

@@ -4,8 +4,8 @@ from pathlib import Path
 from . import i18n
 from .building_categories import building_categories
 from .building_names import BuildingNames
-from .preview_scene import _polygon_geometry, _building_category
-from .services.poi.facility import _components
+from .preview_scene import _polygon_geometry, _building_properties
+from .services.poi.facility import building_components
 
 
 class BuildingCatalog:
@@ -13,7 +13,7 @@ class BuildingCatalog:
         self.document = document
         self.use_game_names = use_game_names
         self.names = BuildingNames(document.buildings, use_game_names)
-        self.groups, _ = _components(self.names.buildings)
+        self.groups, _, _ = building_components(self.names.buildings)
         self.roots = {item.id: root for root, items in self.groups.items() for item in items}
         self.categories = building_categories(document)
 
@@ -60,19 +60,12 @@ class BuildingCatalog:
             raise ValueError("Unknown building ID")
         root = self.roots[building_id]
         item = self.names.buildings[root]
-        category = self.categories[root]
-        props = {"featureId": f"building:{root}", "buildingId": root,
-                 "name": self.names.building(item).text, "category": _building_category(item),
-                 "colorCategory": category, "categoryId": item.category_id,
-                 "categoryName": item.category_name, "categoryLocale": item.category_locale,
-                 "height_m": item.height_m, "base_elevation_m": item.base_elevation_m,
-                 "height_source": item.height_source, "stationId": item.station_id,
-                 "groupMemberCount": len(self.groups[root])}
         from .poi_color import POIColorResolver
-        color = POIColorResolver({**style.get("poi_icons", {}),
-                                 "_poi_mapping_override": style.get("_poi_mapping_override")}).building_color(
-                                     item, self.document.metadata.origin.game.lower())
-        props["poiColor"] = "#%02X%02X%02X" % tuple(color[1]) if color is not None else None
+        resolver = POIColorResolver({**style.get("poi_icons", {}),
+                                     "_poi_mapping_override": style.get("_poi_mapping_override")})
+        props = {"featureId": f"building:{root}", "groupMemberCount": len(self.groups[root]),
+                 **_building_properties(item, self.names.building(item).text, self.categories[root],
+                                        resolver, self.document.metadata.origin.game.lower())}
         feature = {"type": "Feature", "id": props["featureId"],
                    "properties": props, "geometry": self.geometry(root)}
         return {"objectType": "building", "styleLayer": "building", "source": "building-catalog",

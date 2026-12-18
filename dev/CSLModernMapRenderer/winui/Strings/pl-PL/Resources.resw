@@ -4662,4 +4662,15 @@ Mapy miast, mapy transportu publicznego i schematy metra.
   <data name="Growth_GifDescription" xml:space="preserve"><value>Eksportuj wybrany zakres</value></data>
   <data name="Growth_Limits" xml:space="preserve"><value>Istniejące budynki, drogi i tory pojawiają się w kolejności budowy. Przebudowane drogi, teren i woda mają stan z chwili eksportu. Nie można odtworzyć wyburzeń, przebiegu przebudowy ani dat z gry. W Cities: Skylines II kolejność budynków jest szacowana na podstawie ich obecnych połączeń drogowych.</value></data>
   <data name="Growth_DisplayFailed" xml:space="preserve"><value>Nie udało się wyświetlić mapy odtwarzania. Zwykła mapa jest znów dostępna.</value></data>
+  <data name="Phone_Send" xml:space="preserve"><value>Wyślij na telefon</value></data>
+  <data name="Phone_NoNetwork" xml:space="preserve"><value>Przed wysłaniem mapy na telefon połącz się z siecią lokalną.</value></data>
+  <data name="Phone_Emulator" xml:space="preserve"><value>Lokalny emulator Androida</value></data>
+  <data name="Phone_Create" xml:space="preserve"><value>Utwórz kod QR</value></data>
+  <data name="Phone_Close" xml:space="preserve"><value>Zamknij</value></data>
+  <data name="Phone_Hint" xml:space="preserve"><value>Zeskanuj w CMM na telefonie. Transfer nie jest szyfrowany. Używaj tylko zaufanej sieci lokalnej.</value></data>
+  <data name="Phone_Preparing" xml:space="preserve"><value>Przygotowywanie mapy…</value></data>
+  <data name="Phone_Wait" xml:space="preserve"><value>{0:F1} MiB · Pozostało {1} s na skanowanie</value></data>
+  <data name="Phone_Sent" xml:space="preserve"><value>Wysłano mapę. Sprawdź wynik na telefonie.</value></data>
+  <data name="Phone_Expired" xml:space="preserve"><value>Kod QR wygasł. Utwórz nowy.</value></data>
+  <data name="Phone_Failed" xml:space="preserve"><value>Transfer przerwany. Zeskanuj ponownie.</value></data>
 </root>

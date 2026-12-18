@@ -28,11 +28,14 @@ def source_warnings(document, include_read_info=True):
 
 def result_warnings(stats, road_order=None, bus_corridors=None):
     from ..schematic_water import water_warning
-    from ..preview_road_order import road_warning
     from ..carrier.bus_corridors import bus_warning
 
     water = water_warning(stats.get("transit_layout", {}).get("water", {}))
-    roads = road_warning(stats.get("road_order", {}) if road_order is None else road_order)
+    report = stats.get("road_order", {}) if road_order is None else road_order
+    roads = None
+    if report:
+        from ..preview_road_order import road_warning
+        roads = road_warning(report)
     bus = bus_warning(stats.get("bus_corridors", {}) if bus_corridors is None else bus_corridors)
     return [message for message in (water, roads, bus) if message]
 
@@ -63,13 +66,36 @@ class Exports:
         self.event = event
         self.check_target = check_target
         self.active = ExportState()
+        self.last_html = None
+        self.phone = None
 
     def commands(self):
         return {
             "export": self.submit,
+            "startPhoneShare": self.start_phone,
+            "phoneShareStatus": self.phone_status,
+            "stopPhoneShare": self.stop_phone,
             "openBrowserPreview": self.browser,
             "renderInterchanges": self.interchanges,
         }
+
+    def start_phone(self, params):
+        from .phone_share import PhoneShare
+        if self.last_html is None or self.last_html[0] != params["path"] or self.last_html[2] != self.epoch():
+            raise ValueError("Export the current map as HTML first.")
+        self.stop_phone()
+        path, name, _ = self.last_html
+        self.phone = PhoneShare(Path(path), name, params["address"])
+        return {**self.phone.status(), "qr": self.phone.qr}
+
+    def phone_status(self, params):
+        return self.phone.status() if self.phone else {"state": "cancelled"}
+
+    def stop_phone(self, params=None):
+        if self.phone is not None:
+            self.phone.cancel()
+            self.phone = None
+        return {"state": "cancelled"}
 
     def _available(self):
         return self.backend.has_document and not self.backend.busy and not self.active.request_id
@@ -108,6 +134,8 @@ class Exports:
             try:
                 warnings = result_warnings(stats or {}, road_order) + list(state.warnings)
                 warnings.extend(source_warnings(state.document))
+                if state.format == "HTML":
+                    self.last_html = (str(path), getattr(state.document, "city_name", ""), state.document_epoch)
                 self.event("exportDone", {**metadata, "path": str(path), "warnings": warnings})
             finally:
                 self.finish(state)

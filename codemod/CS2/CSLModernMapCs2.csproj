@@ -40,6 +40,8 @@
   </Target>
 
   <ItemGroup>
+    <Compile Include="../shared/CmmGrid.cs" Link="CmmGrid.cs" />
+    <Compile Include="../shared/CmmArchive.cs" Link="CmmArchive.cs" />
     <Compile Include="../shared/WindowsRenderer.cs" Link="WindowsRenderer.cs" />
     <Compile Include="../shared/GameExportDirectories.cs" Link="GameExportDirectories.cs" />
     <Compile Include="../tests/cs2-satellite-trials/*.cs"

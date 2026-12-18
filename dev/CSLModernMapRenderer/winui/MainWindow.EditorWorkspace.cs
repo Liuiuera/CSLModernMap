@@ -168,7 +168,7 @@ public sealed partial class MainWindow
         if (IsTransitDraft)
         {
             await RefreshSnapshotAsync();
-            var schema = await _engine.RequestAsync("getTransitSchema", new { metro = false });
+            var schema = await _engine.RequestAsync("getTransitSchema", new { context = "transit" });
             ShowPublicTransitSettings(schema, _artworkTransitPanel);
         }
         _settingsOpen = true;

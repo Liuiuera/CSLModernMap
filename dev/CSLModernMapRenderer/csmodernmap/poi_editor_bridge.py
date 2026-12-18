@@ -38,6 +38,7 @@ class PoiEditorBridge:
     def __init__(self, backend) -> None:
         self.backend=backend
         self.entries = None
+        self.defaults = None
         self.mapping_path=bundled_path()
         self.override_path=Path(getattr(backend,'poi_mapping_override',user_path()))
         if self.override_path.suffix.lower()!='.json':
@@ -60,6 +61,7 @@ class PoiEditorBridge:
             self.mapping_path, self.override_path, available, contents)
         warnings = self._add_document(entries)
         self.entries = entries
+        self.defaults = defaults
         libraries={}
         for library in LIBRARIES:
             directory=icons_library_dir(library)
@@ -108,6 +110,19 @@ class PoiEditorBridge:
     def save(self,changes) -> int:
         entries=self._validated(changes)
         if changes:
-            save_mapping(entries,self.override_path)
+            if self.override_path == self.mapping_path:
+                raise ValueError('不能覆盖内置图标映射')
+            defaults = self.defaults if self.defaults is not None else load_mapping(defaults=True)
+            overrides = {}
+            for key, entry in entries.items():
+                # 只比较编辑器允许修改的字段，旧版全量文件中的名称、来源不应锁定默认映射。
+                default = defaults.get(key)
+                if default is not None:
+                    if entry['icons'] == default['icons'] and entry['display'] == default['display']:
+                        continue
+                elif entry.get('source') == 'current document' and entry['display'] and not any(entry['icons'].values()):
+                    continue
+                overrides[key] = entry
+            save_mapping(overrides, self.override_path)
             self.backend.poi_mapping_saved()
         return len(changes)

@@ -276,6 +276,18 @@ def _fit_chain(points):
     return sorted(candidates, key=lambda path: (len(path), float(np.linalg.norm(np.diff(path, axis=0), axis=1).sum())))
 
 
+def _ring_obstacles(groups, group_index, ring_index, surface, bounds, tolerance):
+    """当前环以外的岸线和画布边界。先前修改过的环按最新位置参与碰撞检测。"""
+    obstacles = [LineString(np.vstack((ring, ring[0]))) for gi, group in enumerate(groups)
+                 for ri, ring in enumerate(group) if (gi, ri) != (group_index, ring_index)]
+    if bounds is not None:
+        x0, y0, x1, y1 = bounds
+        left, bottom, right, top = surface.bounds
+        obstacles.extend(LineString([(x, bottom-tolerance), (x, top+tolerance)]) for x in (x0, x1))
+        obstacles.extend(LineString([(left-tolerance, y), (right+tolerance, y)]) for y in (y0, y1))
+    return STRtree(obstacles)
+
+
 def fit_water_chains(surface, tolerance, *, bounds=None, origin=(0, 0), fixed_points=(),
                      check=lambda: None):
     """先合并长岸段，保留细颈附近无法安全替换的短边；每环至多两轮。"""
@@ -286,13 +298,7 @@ def fit_water_chains(surface, tolerance, *, bounds=None, origin=(0, 0), fixed_po
     for group_index, rings in enumerate(groups):
         for ring_index in range(len(rings)):
             points = rings[ring_index]
-            obstacles = [LineString(np.vstack((r, r[0]))) for gi, group in enumerate(groups)
-                         for ri, r in enumerate(group) if (gi, ri) != (group_index, ring_index)]
-            if bounds is not None:
-                left, bottom, right, top = surface.bounds
-                obstacles.extend([LineString([(x, bottom-tolerance), (x, top+tolerance)]) for x in (bounds[0], bounds[2])])
-                obstacles.extend([LineString([(left-tolerance, y), (right+tolerance, y)]) for y in (bounds[1], bounds[3])])
-            others = STRtree(obstacles)
+            others = _ring_obstacles(groups, group_index, ring_index, surface, bounds, tolerance)
             for _pass in range(2):
                 n = len(points)
                 if n <= 4:
@@ -351,9 +357,7 @@ def fit_water_chains(surface, tolerance, *, bounds=None, origin=(0, 0), fixed_po
                     rings[ring_index] = points
                     break
                 points = candidate_points
-            rings[ring_index] = points
-    result = _surface(groups)
-    return result
+    return _surface(groups)
 
 
 def _move(points, index, side):
@@ -426,14 +430,7 @@ def simplify_water_edges(surface, tolerance, *, bounds=None, origin=(0, 0), fixe
     for group_index, rings in enumerate(groups):
         for ring_index in range(len(rings)):
             points = rings[ring_index]
-            obstacles = [LineString(np.vstack((r, r[0]))) for gi, group in enumerate(groups)
-                         for ri, r in enumerate(group) if (gi, ri) != (group_index, ring_index)]
-            if bounds is not None:
-                x0, y0, x1, y1 = bounds
-                left, bottom, right, top = surface.bounds
-                obstacles.extend([LineString([(x, bottom-tolerance), (x, top+tolerance)]) for x in (x0, x1)])
-                obstacles.extend([LineString([(left-tolerance, y), (right+tolerance, y)]) for y in (y0, y1)])
-            others = STRtree(obstacles)
+            others = _ring_obstacles(groups, group_index, ring_index, surface, bounds, tolerance)
             # 批量执行互不干扰的操作，限定八轮，避免预览耗时随化简次数平方增长。
             for _pass in range(8):
                 if len(points) <= 4:
@@ -515,6 +512,4 @@ def simplify_water_edges(surface, tolerance, *, bounds=None, origin=(0, 0), fixe
                     rings[ring_index] = points
                     break
                 points = candidate_points
-            rings[ring_index] = points
-    result = _surface(groups)
-    return result
+    return _surface(groups)

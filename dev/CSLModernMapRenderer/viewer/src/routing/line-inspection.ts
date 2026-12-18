@@ -1,6 +1,6 @@
 // Direction and branch detection from AFObject/CSLModernMap, 7ea6115.
 import {cumulative, distance, geo, pointAt} from './geometry';
-import {lineElapsedSeconds} from './line-timing';
+import {lineElapsedSeconds, snapshotTiming} from './line-timing';
 import type {Edge, NavigationPackage} from './types';
 
 export type LineDirection = {edges: Edge[]; geometry: GeoJSON.LineString; elapsedSeconds: number[] | null};
@@ -72,8 +72,9 @@ export function inspectLineDirections(data: NonNullable<NavigationPackage['trans
     }
     splitDirections(route.slice(start));
   }
+  const timing = snapshotTiming(data);
   return directions.sort((a, b) => b.length - a.length).map(edges => ({
-    edges, elapsedSeconds: lineElapsedSeconds(edges, data.costModel?.timeModel), geometry: {type: 'LineString', coordinates: edges.flatMap(edge => {
+    edges, elapsedSeconds: lineElapsedSeconds(edges, timing), geometry: {type: 'LineString', coordinates: edges.flatMap(edge => {
       const points = data.geometries[edge.geometryRef];
       return edge.reverse ? [...points].reverse() : points;
     }).map(geo)},

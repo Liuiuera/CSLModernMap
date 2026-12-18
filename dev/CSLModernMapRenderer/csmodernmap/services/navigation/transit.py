@@ -118,7 +118,6 @@ def _station_objects(document, stops, nodes):
 
 
 def compile_transit(document, roads):
-    from ...cmm.document_view import MapDocumentView
     from ..transit.name import resolve_stop_names
     from ..transit.geometry import track_path_index, track_chain_points
     from ..transit.loop import has_stop_line_closure
@@ -129,10 +128,9 @@ def compile_transit(document, roads):
     cs1 = game == "cs1"
     used_stops = {str(s) for route in document.routes for s in route.stop_ids}
     if used_stops:
-        view = MapDocumentView(document)
         source_stops = (tuple(replace(stop, _identity_space="cs2-stop") for stop in document.stops)
                         if game == "cs2" else document.stops)
-        stops = {str(s.id): s for s in resolve_stop_names(view, source_stops)}
+        stops = {str(s.id): s for s in resolve_stop_names(document, source_stops)}
         road_shapes = [LineString([(p[0], p[2]) for p in road["points"]]) for road in roads]
         tree = STRtree(road_shapes)
     anchors = {}
@@ -230,10 +228,10 @@ def compile_transit(document, roads):
             closed = route.is_closed
             if cs1:
                 definition = type_def(line.kind)
-                index_by_node = track_path_index(view, definition.line_network, path_cache) if definition else {}
+                index_by_node = track_path_index(document, definition.line_network, path_cache) if definition else {}
                 if not closed:
                     source_nodes = [stops[str(s)].network_node_id for s in route.stop_ids if str(s) in stops]
-                    closed = len(source_nodes) == len(route.stop_ids) and has_stop_line_closure(view, source_nodes, line.kind)
+                    closed = len(source_nodes) == len(route.stop_ids) and has_stop_line_closure(document, source_nodes, line.kind)
             pairs = [(i, i+1, []) for i in range(len(route.stop_ids)-1)]
             if closed and len(route.stop_ids) > 1 and route.stop_ids[-1] != route.stop_ids[0]:
                 pairs.append((len(route.stop_ids)-1, 0, []))
@@ -263,7 +261,7 @@ def compile_transit(document, roads):
                 if len(paths) == 1:
                     chain = next(iter(paths))
                     if all(sid in networks for sid in chain):
-                        points = [[p.x, p.y, p.z] for p in track_chain_points(view, chain, first.position)]
+                        points = [[p.x, p.y, p.z] for p in track_chain_points(document, chain, first.position)]
             schematic = not points or not all(isfinite(v) for p in points for v in p)
             points = [nodes[start], nodes[end]] if schematic else _trim_ride(points, nodes[start], nodes[end])
             add(f"ride:{route.id}:{index}", start, end, points, mode="RIDE", name=line.name,

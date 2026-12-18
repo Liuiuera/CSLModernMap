@@ -53,28 +53,23 @@ def _number(value: Any, *, integer: bool = False) -> int | float | None:
     return int(number) if integer else number
 
 
-def _legacy_size(value: Any) -> int:
-    parsed = _number(value, integer=True)
-    if parsed is not None:
-        return parsed if OUTPUT_SIZE_MIN <= parsed <= OUTPUT_SIZE_MAX else 4096
-    text = str(value or "").strip()
+def legacy_pixels(value: Any) -> int:
+    """解析旧下拉菜单及无 profileTarget 的尺寸命令。"""
+    text = str(value).strip().casefold()
     if "(" in text and ")" in text:
-        text = text[text.find("(") + 1:text.find(")")].strip()
+        text = text.partition("(")[2].partition(")")[0].strip()
     elif "·" in text:
         text = text.rsplit("·", 1)[1].strip()
-    lowered = text.casefold()
-    legacy = {"4k": 3840, "8k": 7680, "16k": 16384, "32k": 32768}
-    if lowered in legacy:
-        return legacy[lowered]
-    if lowered.endswith("k"):
-        parsed_k = _number(lowered[:-1])
-        if parsed_k is not None:
-            parsed = int(parsed_k * 1024)
-            return parsed if OUTPUT_SIZE_MIN <= parsed <= OUTPUT_SIZE_MAX else 4096
-    parsed = _number(text, integer=True)
-    if parsed is None or not OUTPUT_SIZE_MIN <= parsed <= OUTPUT_SIZE_MAX:
-        return 4096
-    return parsed
+    if text in ("4k", "8k"):
+        return {"4k": 3840, "8k": 7680}[text]
+    if text.endswith("k"):
+        units = _number(text[:-1])
+        if units is not None and OUTPUT_SIZE_MIN <= units * 1024 <= OUTPUT_SIZE_MAX:
+            return int(units * 1024)
+    pixels = _number(text, integer=True)
+    if pixels is None or not OUTPUT_SIZE_MIN <= pixels <= OUTPUT_SIZE_MAX:
+        raise OutputSizeError(f"输出像素边长必须为 {OUTPUT_SIZE_MIN}–{OUTPUT_SIZE_MAX} 的整数")
+    return pixels
 
 
 def _read_profile(raw, target, *, strict, current=None):
@@ -144,7 +139,10 @@ def normalize_output_profiles(settings_values: Mapping[str, Any] | None) -> dict
             f"output profile schema version {version} is newer than supported "
             f"version {OUTPUT_PROFILE_SCHEMA_VERSION}")
 
-    size = _legacy_size(values.get("size_var", 4096))
+    try:
+        size = legacy_pixels(values.pop("size_var", 4096))
+    except OutputSizeError:
+        size = 4096
     rotation = _number(str(values.get("rotation_var", "0")).strip().rstrip("°"),
                        integer=True)
     if rotation is None:

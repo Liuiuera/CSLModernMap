@@ -1,0 +1,14 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
+    <uses-permission android:name="android.permission.INTERNET"/>
+    <application android:label="CSLModernMap" android:icon="@drawable/map_mark" android:allowBackup="false" android:usesCleartextTraffic="true"
+        android:hardwareAccelerated="true" android:theme="@style/CmmTheme">
+        <activity android:name="com.journeyapps.barcodescanner.CaptureActivity" tools:node="remove"/>
+        <activity android:name=".ImportActivity" android:exported="false" android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize"/>
+        <activity android:name=".MainActivity" android:exported="true" android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

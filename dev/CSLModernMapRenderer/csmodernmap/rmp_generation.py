@@ -38,7 +38,6 @@ def generate_rmp(document, options, *, session=None, progress=None, cancelled=No
 
     report(0, tr("gui.rmp.progress.model"))
     session = session if session is not None else DocumentSession(document)
-    mapdata = session._legacy_view()
     cfg = deepcopy(load_metro_style(str(resource_dir("styles"))).data["transports"])
     enabled = transit.resolve_enabled(options.get("types", cfg["enabled"]))
     cfg["enabled_line_ids"] = options.get("line_ids")
@@ -47,11 +46,12 @@ def generate_rmp(document, options, *, session=None, progress=None, cancelled=No
     st_cfg = cfg["station"]
     st_cfg.update(station_merge_options(options))
     st_cfg["facilities"]["enabled"] = bool(options.get("facilities_enabled", True))
-    model, lines = build_transit_view(mapdata, cfg, enabled, facilities=True, session=session)
+    model = build_transit_view(document, cfg, enabled, facilities=True, session=session)
+    lines = model.lines
     if not lines:
         raise RmpSelectionError(tr("gui.transit.no_lines_selected"))
     report(.15, tr("gui.rmp.progress.layout"))
-    canvas = metro_content_canvas_size(mapdata, enabled, recommended_metro_output_size(mapdata, enabled))
+    canvas = metro_content_canvas_size(document, enabled, recommended_metro_output_size(document, enabled))
     zoom = max(canvas) / 4096
     def size(value):
         return value.get("fixed", 0) + value.get("scaled", 0) * zoom if isinstance(value, dict) else float(value)
@@ -60,18 +60,18 @@ def generate_rmp(document, options, *, session=None, progress=None, cancelled=No
     raw_edits = options.get("metro_edits")
     if isinstance(raw_edits, dict):
         try:
-            edits = MetroEditDocument.from_dict(raw_edits).for_map(mapdata).compile(model.stations, lines)
+            edits = MetroEditDocument.from_dict(raw_edits).for_map(document).compile(model.stations, lines)
         except (KeyError, TypeError, ValueError) as exc:
             # 可选编辑覆盖失效时保留基础布局，并将原始问题交给编辑器。
             edits.issues.append(EditIssue("edit_document_invalid", str(exc), severity="error"))
     schematic = cfg["schematic"]
     adaptive = schematic["adaptive"]
     scale_options = options.get("schematic_options") or {}
-    widths = [max(size((cfg.get("types", {}).get(transit.type_def(line.type).key) or {}).get(
+    widths = [max(size((cfg.get("types", {}).get(transit.type_def(line.kind).key) or {}).get(
         "width", cfg["width"])) * cfg.get("transit_view", {}).get("width_scale", 1.7),
-        2 if transit.type_def(line.type).track_flag else 1.5) for line in lines]
+        2 if transit.type_def(line.kind).track_flag else 1.5) for line in lines]
     layout, water, water_report = layout_and_water(
-        mapdata, list(lines), model.stations, enabled, session=session, check=check,
+        session, model, check=check,
         water_smoothing=float(options.get("water_smoothing", cfg["schematic_water"]["smoothing"])),
         line_width_pixels=median(widths), canvas=canvas, rotation=0,
         spacing=float(options.get("spacing", schematic["spacing"])),
@@ -79,7 +79,7 @@ def generate_rmp(document, options, *, session=None, progress=None, cancelled=No
         adaptive_strength=float(scale_options.get("adaptive_strength", .85)),
         adaptive_max_expand=adaptive["max_expand"],
         adaptive_dense_threshold=adaptive["dense_threshold"],
-        transit_model=model, station_grid_overrides=edits.station_cells,
+        station_grid_overrides=edits.station_cells,
         line_loop_overrides=edits.line_loops)
     report(.85, tr("gui.rmp.progress.facilities"))
     stations, facilities = [], []
@@ -100,13 +100,12 @@ def generate_rmp(document, options, *, session=None, progress=None, cancelled=No
             facilities.append({"station_id": str(station.id), "kind": facility.kind.value.lower(),
                                "x": int(x + offset), "y": int(y - offset), "name": facility.name.text})
     display_water = bool(options.get("schematic_water", True)) and water is not None and not water.is_empty
-    model_lines = {line.id: line for line in model.lines}
     result = {
         "stations": stations,
-        "lines": [{"source_line_id": line.id, "source_name": model_lines[line.id].name,
-                   "source_color": model_lines[line.id].user_color,
+        "lines": [{"source_line_id": line.id, "source_name": line.name,
+                   "source_color": line.user_color,
                    "chains": [[str(ident) for ident in chain] for chain in layout.source_chains[line.id]]}
-                  for line in lines if id(line) not in layout.route_alias and layout.source_chains.get(line.id)],
+                  for line in lines if line.id not in layout.route_alias and layout.source_chains.get(line.id)],
         "water": mapping(water) if display_water else None, "facilities": facilities,
         "diagnostics": {
             "mode": layout.fallback_strategy, "failures": list(layout.layout_failures),

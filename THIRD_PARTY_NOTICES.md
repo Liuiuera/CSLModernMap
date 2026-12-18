@@ -9,6 +9,11 @@ See the [game mod notices](codemod/THIRD_PARTY_NOTICES.md) for the components us
 - Qt for Python / PySide6: Qt Project, LGPL-3.0-only or commercial/GPL alternatives. QtCore/QtGui remain runtime geometry dependencies even though the Qt viewer is excluded. Standalone distributions must preserve Qt/PySide notices and meet the applicable replacement/relinking requirements.
 - Microsoft Edge WebView2 Runtime and SDK assemblies (Windows build): Microsoft license terms shipped by their respective distributors.
 
+## Send to phone
+
+- [Segno](https://github.com/heuer/segno) 1.6.6 by Lars Heuer generates the desktop QR code. Preserve the BSD-3-Clause license supplied in the Python distribution.
+- The Android client uses [ZXing Android Embedded](https://github.com/journeyapps/zxing-android-embedded) 4.3.0 and [ZXing Core](https://github.com/zxing/zxing) 3.5.4 under Apache-2.0. The APK includes the license in `assets/THIRD_PARTY_LICENSES.txt`.
+
 ## POI icons
 
 The shared POI library under `assets/cn_icons/` includes 150 outlined glyphs from Scott de Jonge's [Map Icons](https://github.com/scottdejonge/Map-Icons), seven project-drawn symbols and one project default marker. The pinned upstream font is declared SIL OFL 1.1; upstream code is MIT. No font binary is bundled. Attribution, pinned source information and license details are preserved in `assets/map_icons_source/THIRD-PARTY.md`. The two retired artwork sets are no longer distributed.
@@ -64,4 +69,38 @@ The shared POI library under `assets/cn_icons/` includes 150 outlined glyphs fro
 
 ## Python engine
 
-Runtime dependencies are declared in `dev/CSLModernMapRenderer/requirements.txt`: Pillow (HPND), fonttools (MIT), NumPy (BSD-3-Clause), PyYAML (MIT), lxml (BSD-3-Clause with separately licensed bundled libxml2/libxslt), aggdraw (HPND), contourpy (BSD-3-Clause), Shapely (BSD-3-Clause) and PySide6-Essentials (LGPL/GPL/commercial alternatives). Python itself uses the PSF license. These summaries do not replace each installed distribution's notices. Except for PySide6-Essentials, versions are ranges; audit the actual frozen build, including native libraries, before binary distribution.
+Runtime dependencies are declared in `dev/CSLModernMapRenderer/requirements.txt`: Pillow (HPND), fonttools (MIT), NumPy (BSD-3-Clause), PyYAML (MIT), lxml (BSD-3-Clause with separately licensed bundled libxml2/libxslt), msgspec (BSD-3-Clause), aggdraw (HPND), contourpy (BSD-3-Clause), Shapely (BSD-3-Clause) and PySide6-Essentials (LGPL/GPL/commercial alternatives). Python itself uses the PSF license. These summaries do not replace each installed distribution's notices. The Windows runtime pins msgspec and PySide6-Essentials. Audit the frozen build and its native libraries before binary distribution.
+
+### msgspec 0.23.0
+
+https://github.com/msgspec/msgspec
+
+```text
+Copyright (c) 2021, Jim Crist-Harif
+All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are met:
+
+1. Redistributions of source code must retain the above copyright notice, this
+   list of conditions and the following disclaimer.
+
+2. Redistributions in binary form must reproduce the above copyright notice,
+   this list of conditions and the following disclaimer in the documentation
+   and/or other materials provided with the distribution.
+
+3. Neither the name of the copyright holder nor the names of its contributors
+  may be used to endorse or promote products derived from this software
+  without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS BE LIABLE
+FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+```

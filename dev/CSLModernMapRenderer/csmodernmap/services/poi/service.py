@@ -54,17 +54,6 @@ def _center(points: Sequence[Any], *, fallback: Any | None = None) -> Vec3:
     return Vec3(0.0, 0.0, 0.0)
 
 
-def _mapdata_node(mapdata: Any, node_id: int) -> Any | None:
-    try:
-        node = mapdata.node(int(node_id))
-    except (AttributeError, TypeError, ValueError):
-        node = None
-    if node is not None:
-        return node
-    return next((item for item in getattr(mapdata, "nodes", ())
-                 if int(getattr(item, "id", -1)) == int(node_id)), None)
-
-
 def _explicit_name(value: Any) -> str:
     if isinstance(value, DisplayName):
         return value.text.strip()
@@ -157,11 +146,9 @@ def _make_poi(
         priority=_priority(kind, params) if priority is None else int(priority),
         min_zoom=(params.min_zoom_overrides.get(kind, 0.0)
                   if min_zoom is None else float(min_zoom)),
-        pool_key="",
-        name_pool_key="",
         draw_name=source_kind not in {"traffic_light", "highway_gate"} and bool(resolved_name.text),
         dedupe_group=dedupe_group,
-        derived_from=tuple(derived_from) or (f"{source_kind}:{source_id}",),
+        derived_from=list(derived_from) or [f"{source_kind}:{source_id}"],
         semantic_level=semantic_level,
         group_id=group_id,
         parent_poi_id=parent_poi_id,
@@ -170,77 +157,50 @@ def _make_poi(
     )
 
 
-def _transport_stops(mapdata: Any, params: POIJobParams, *, session=None) -> tuple[Any, ...]:
-    """读取 MapData 对应的 T02 标准化且已解析名称的站点结果。"""
-    if session is not None or hasattr(mapdata, "transports"):
-        lines = session.document.transit_lines if session is not None else mapdata.transports
-        if not lines and not getattr(mapdata, "stops", ()):
-            return ()
-        transit_params = TransitJobParams(
-            view_all=True,
-            enabled_types=params.transit_types,
-            enabled_line_ids=params.transit_line_ids,
-        )
-        transit_model = (session.transit_model(transit_params) if session is not None
-                         else build_transit_model(mapdata, transit_params, facilities=False))
-        stops = transit_model.stops
-        if abs(params.station_name_distance_m - 90.0) > 1e-9:
-            stops = resolve_stop_names(
-                mapdata, stops, max_distance=params.station_name_distance_m,
-                name_index_factory=(session.station_name_index if session is not None else None),
-            )
-        # 旧线路投影会按网络节点和类型折叠站点；此处保留 CMM 源实体及不同的玩家名称。
-        # 源名称为空时仍可使用 T02 解析结果回退。
-        from ...cmm import normalize_stop_kind
+def _transport_stops(mapdata: Any, params: POIJobParams, *, session=None, station_fix=None) -> tuple[Any, ...]:
+    """按线路筛选，保留同一节点上不同站台的实体 ID 和用户名称。"""
+    if not mapdata.stops:
+        return ()
+    transit_params = TransitJobParams(view_all=True, enabled_types=params.transit_types,
+                                      enabled_line_ids=params.transit_line_ids)
+    model = (session.transit_model(transit_params, station_fix=station_fix) if session is not None
+             else build_transit_model(mapdata, transit_params, station_fix=station_fix, facilities=False))
+    stops = model.stops
+    if abs(params.station_name_distance_m - 90.0) > 1e-9:
+        stops = resolve_stop_names(
+            mapdata, stops, max_distance=params.station_name_distance_m,
+            name_index_factory=session.station_name_index if session is not None else None)
 
-        native_stops = tuple(getattr(mapdata, "stops", ()) or ())
-        identity_attr = "id" if game_for(mapdata) == "cs2" else "network_node_id"
-        if native_stops:
-            resolved_by_key = {}
-            for stop in stops:
-                key = (int(getattr(stop, identity_attr, -1)),
-                       normalize_stop_kind(
-                           getattr(stop, "kind", "")).value.casefold())
-                resolved_by_key.setdefault(key, stop)
-            enriched = []
-            selected_lines = {line.id for line in transit_model.lines}
-            for native in native_stops:
-                key = (int(getattr(native, identity_attr, -1)),
-                       normalize_stop_kind(
-                           getattr(native, "kind", "")).value.casefold())
-                resolved = resolved_by_key.get(key)
-                serving = tuple(native.serving_line_ids) or tuple(
-                    resolved.serving_line_ids if resolved is not None else ())
-                if serving:
-                    if not selected_lines.intersection(serving):
-                        continue
-                elif params.transit_line_ids is not None or params.transit_types is not None:
-                    continue
-                native_name = getattr(native, "name", DisplayName())
-                native_text = str(getattr(native_name, "text", native_name) or "").strip()
-                resolved_name = getattr(resolved, "name", DisplayName())
-                if not native_text and resolved is not None:
-                    enriched.append(replace(native, name=resolved_name, serving_line_ids=list(serving)))
-                else:
-                    enriched.append(replace(native, serving_line_ids=list(serving)))
-            stops = tuple(enriched)
-        return tuple(stops)
-    return tuple(getattr(mapdata, "stops", ()) or ())
+    cs2 = game_for(mapdata) == "cs2"
+
+    def key(stop):
+        return (stop.id if cs2 else stop.network_node_id, stop.kind)
+
+    resolved = {key(stop): stop for stop in stops}
+    selected = {line.id for line in model.lines}
+    enriched = []
+    for native in mapdata.stops:
+        stop = resolved.get(key(native))
+        serving = native.serving_line_ids or (stop.serving_line_ids if stop else [])
+        if serving:
+            if selected.isdisjoint(serving):
+                continue
+        elif params.transit_line_ids is not None or params.transit_types is not None:
+            continue
+        name = stop.name if stop and not native.name.text.strip() else native.name
+        enriched.append(replace(native, name=name, serving_line_ids=serving))
+    return tuple(enriched)
 
 
-def _collect_buildings(
-    mapdata: Any, params: POIJobParams, facility_catalog: FacilityGroupCatalog | None = None,
-) -> list[POI]:
-    facility_catalog = facility_catalog or FacilityGroupCatalog()
+def _collect_buildings(mapdata, zones, game, params, facility_catalog) -> list[POI]:
     result: list[POI] = []
-    game = game_for(mapdata)
     area_owners = {
-        owner for park in _park_values(mapdata)
+        owner for park_id, park in zones.items()
         if (owner := getattr(park, "owner_building_id", None)) is not None
-        and _source_id(park) in facility_catalog.zone_to_group
+        and park_id in facility_catalog.zone_to_group
     }
-    for building in getattr(mapdata, "buildings", ()) or ():
-        building_id = _source_id(building)
+    for building in mapdata.buildings:
+        building_id = building.id
         group = facility_catalog.group_for_building(building_id)
         if building_id in area_owners:
             continue
@@ -272,7 +232,6 @@ def _collect_buildings(
             if group.semantic_level is SemanticLevel.COMPOSITE_BUILDING:
                 derived_from = tuple(
                     f"building:{item}" for item in group.member_building_ids)
-            if group.semantic_level is SemanticLevel.COMPOSITE_BUILDING:
                 semantic_level = SemanticLevel.COMPOSITE_BUILDING
                 parent_poi_id = group.parent_group_id
             elif group.semantic_level in {SemanticLevel.FACILITY, SemanticLevel.AREA}:
@@ -303,18 +262,14 @@ def _collect_buildings(
 
 
 def _collect_stops(
-    mapdata: Any, params: POIJobParams, *, session=None,
+    mapdata: Any, params: POIJobParams, *, session=None, station_fix=None,
 ) -> list[POI]:
     by_source: dict[tuple[int, int | None, str], list[POI]] = {}
-    for stop in _transport_stops(mapdata, params, session=session):
+    for stop in _transport_stops(mapdata, params, session=session, station_fix=station_fix):
         stop_id = _source_id(stop)
-        node_id = getattr(stop, "network_node_id", getattr(stop, "node_id", stop_id))
-        kind = _kind_value(getattr(stop, "kind", ""))
-        node = _mapdata_node(mapdata, node_id) if node_id is not None else None
-        anchor = getattr(stop, "position", None)
-        if anchor is None and node is not None:
-            anchor = getattr(node, "pos", None)
-        anchor = anchor if isinstance(anchor, Vec3) else _center((), fallback=anchor)
+        node_id = stop.network_node_id
+        kind = _kind_value(stop.kind)
+        anchor = stop.position
         poi = _make_poi(
             params,
             poi_id=f"s:{stop_id}:{kind}", kind=kind,
@@ -368,21 +323,6 @@ def _annotate_stop_groups(
     return result
 
 
-def _park_values(mapdata: Any) -> Iterable[Any]:
-    document = getattr(mapdata, "_document", mapdata)
-    if hasattr(document, "park_zones"):
-        yield from (zone for zone in document.park_zones if not zone.is_background)
-        return
-    parks = getattr(mapdata, "parks", None)
-    if parks is not None:
-        yield from parks
-        return
-    # MapDocument 将公园并入 PARK_ZONE 区划；适配器只读并仅选择明确标记的公园。
-    for district in getattr(mapdata, "districts", ()) or ():
-        if _kind_value(getattr(district, "kind", "")) == "park_zone":
-            yield district
-
-
 def _park_type(park: Any) -> str:
     raw = _value_text(getattr(park, "ptype", ""))
     return (raw or _value_text(getattr(park, "source_raw", ""))
@@ -398,17 +338,11 @@ def _park_name(park: Any) -> DisplayName:
     return DisplayName(name, source or "game")
 
 
-def _collect_parks(
-    mapdata: Any, params: POIJobParams, facility_catalog: FacilityGroupCatalog | None = None,
-) -> list[POI]:
-    facility_catalog = facility_catalog or FacilityGroupCatalog()
+def _collect_parks(mapdata, zones, game, params, facility_catalog) -> list[POI]:
     result: list[POI] = []
-    game = game_for(mapdata)
-    buildings = {_source_id(item): item for item in getattr(mapdata, "buildings", ())}
-    for park in _park_values(mapdata):
-        park_id = _source_id(park)
+    for park_id, park in zones.items():
         owner_id = getattr(park, "owner_building_id", None)
-        owner = buildings.get(owner_id)
+        owner = mapdata.building(owner_id) if owner_id is not None else None
         group_id = facility_catalog.zone_to_group.get(park_id, "")
         group = facility_catalog.by_id.get(group_id)
         # CS2 SubArea 是主建筑的几何片段；按既有设施身份选主体，不受邻近合并开关影响。
@@ -416,11 +350,12 @@ def _collect_parks(
         if cs2_owned_area and park_id != group.source_zone_id:
             continue
         native_id = _value_text(getattr(owner, "category_id", ""))
+        park_type = _park_type(park)
         if game == "cs1":
-            icon_key = entry_key(game, f"park:{_park_type(park)}")
+            icon_key = entry_key(game, f"park:{park_type}")
         else:
             icon_key = entry_key(game, native_id) if native_id else ""
-        kind = icon_key or _park_type(park)
+        kind = icon_key or park_type
         position = getattr(park, "position", None)
         if position is None:
             raise ValueError(f"功能区 {park_id} 缺少游戏默认名称位置，无法生成区域 POI。")
@@ -430,7 +365,7 @@ def _collect_parks(
             source_kind="park", source_id=park_id,
             anchor=_center((), fallback=position), explicit_name=_park_name(park),
             semantic_level=SemanticLevel.AREA, area_id=park_id,
-            source_raw=_park_type(park), icon_key=icon_key,
+            source_raw=park_type, icon_key=icon_key,
             group_id=group_id,
             parent_poi_id=group.parent_group_id if cs2_owned_area else "",
             derived_from=tuple(
@@ -443,25 +378,20 @@ def _collect_parks(
     return result
 
 
-def _collect_facility_parents(
-    mapdata: Any, facility_catalog: FacilityGroupCatalog,
-    params: POIJobParams,
-) -> list[POI]:
+def _collect_facility_parents(mapdata, zones, game, params, facility_catalog) -> list[POI]:
     result: list[POI] = []
-    buildings = {_source_id(b): b for b in getattr(mapdata, 'buildings', ()) or ()}
-    parks = {_source_id(p): p for p in _park_values(mapdata)}
     for group in facility_catalog.groups:
         zone_ids = tuple(group.source_zone_ids) or (
             (group.source_zone_id,) if group.source_zone_id is not None else ())
-        is_area = any(zone_id in parks for zone_id in zone_ids)
+        is_area = any(zone_id in zones for zone_id in zone_ids)
         if is_area or group.semantic_level is not SemanticLevel.FACILITY:
             continue
         zone_id = int(group.source_zone_id or 0)
         owner_id = (int(group.id.rsplit(':', 1)[1])
                     if group.id.startswith('facility:building:') else None)
-        owner = buildings.get(owner_id)
+        owner = mapdata.building(owner_id) if owner_id is not None else None
         native_id = _value_text(getattr(owner, 'category_id', ''))
-        icon_key = entry_key(game_for(mapdata), native_id) if native_id else ""
+        icon_key = entry_key(game, native_id) if native_id else ""
         kind = icon_key
         explicit_name = group.name
         poi = _make_poi(
@@ -515,12 +445,13 @@ def _collect_custom(
 
 
 def _collect_lights(
-    mapdata: Any, params: POIJobParams,
+    mapdata: Any, params: POIJobParams, *, session=None, station_fix=None,
 ) -> list[POI]:
     """从共享世界坐标目录推导有效交通灯 POI。"""
     if params.scope == "transit":
         return []
-    traffic = getattr(mapdata, "traffic", None)
+    from ...traffic import ensure_snapshot
+    traffic = session.traffic_snapshot() if session is not None else ensure_snapshot(mapdata.traffic)
     lights = getattr(traffic, "lights", ()) if traffic is not None else ()
     result: list[POI] = []
     for index, light in enumerate(lights or ()):
@@ -547,41 +478,31 @@ def _collect_lights(
     return result
 
 
-def _segment_type(mapdata: Any, segment: Any) -> Any | None:
-    segment_types = getattr(mapdata, "segment_types", {}) or {}
-    return (segment_types.get(getattr(segment, "name", ""))
-            or segment_types.get(getattr(segment, "icls", "")))
-
-
 def _collect_highway_gates(
     mapdata: Any, params: POIJobParams,
 ) -> list[POI]:
     """为位图和 SVG 消费者统一推导高速公路出入口 POI。"""
     if params.scope == "transit":
         return []
-    segments = sorted(
-        getattr(mapdata, "segments", ()) or (),
-        key=lambda item: int(getattr(item, "id", 0)),
-    )
+    from ...cmm.model import NetworkKind, RoadLevel
     highway_count: dict[int, int] = {}
     road_count: dict[int, int] = {}
-    for segment in segments:
-        segment_type = _segment_type(mapdata, segment)
-        if segment_type is None:
+    highways = []
+    for segment in mapdata.networks:
+        if segment.level is RoadLevel.HIGHWAY:
+            highways.append(segment)
+            counter = highway_count
+        elif segment.kind is NetworkKind.ROAD:
+            counter = road_count
+        else:
             continue
-        targets = (int(segment.start_node_id), int(segment.end_node_id))
-        counter = highway_count if bool(getattr(segment_type, "highway", False)) else road_count
-        if bool(getattr(segment_type, "highway", False)) or bool(getattr(segment_type, "road", False)):
-            for node_id in targets:
-                counter[node_id] = counter.get(node_id, 0) + 1
+        for node_id in (segment.start_id, segment.end_id):
+            counter[node_id] = counter.get(node_id, 0) + 1
 
     gates: dict[int, str] = {}
-    for segment in segments:
-        segment_type = _segment_type(mapdata, segment)
-        if segment_type is None or not bool(getattr(segment_type, "highway", False)):
-            continue
-        start_id, end_id = int(segment.start_node_id), int(segment.end_node_id)
-        lane_dir = int(getattr(segment_type, "lane_dir", 0) or 0)
+    for segment in sorted(highways, key=lambda item: item.id):
+        start_id, end_id = segment.start_id, segment.end_id
+        lane_dir = segment.lane_summary.direction if segment.lane_summary else 0
         source_id, target_id = ((start_id, end_id) if lane_dir != -1 else (end_id, start_id))
         highway_at_source = highway_count.get(source_id, 0) - 1
         highway_at_target = highway_count.get(target_id, 0) - 1
@@ -594,7 +515,7 @@ def _collect_highway_gates(
 
     result: list[POI] = []
     for node_id, kind in sorted(gates.items()):
-        node = _mapdata_node(mapdata, node_id)
+        node = mapdata.node(node_id)
         position = getattr(node, "pos", None) if node is not None else None
         if position is None:
             continue
@@ -622,9 +543,9 @@ def produce(
     style: Mapping[str, Any] | None = None,
     override_path: str | None = None,
     direct: dict | None = None,
-    session=None,
+    session=None, station_fix=None,
 ) -> PoiCatalog:
-    """生成 POI 目录，不修改源 MapData 或其实体。"""
+    """生成 POI 目录，不修改源 MapDocument 或其实体。"""
     if job_params is None:
         params = POIJobParams.from_style(style) if style is not None else POIJobParams()
     elif isinstance(job_params, POIJobParams):
@@ -635,23 +556,22 @@ def produce(
     if direct is None:
         direct = load_mapping(override_path)
     # 当前 POI 配置只控制设施子对象的展示，身份与分类始终完整推导。
-    facility_catalog = (session.facility_catalog(legacy=True)
+    facility_catalog = (session.facility_catalog()
                         if session is not None else
                         build_facility_groups(mapdata))
     # 交通视图图标只来自线路站点；建筑仍供站名和设施服务使用。
     if params.scope == "transit":
         buildings, parks, facility_parents = [], [], []
     else:
-        buildings = _collect_buildings(
-            mapdata, params, facility_catalog)
-        parks = _collect_parks(
-            mapdata, params, facility_catalog)
-        facility_parents = _collect_facility_parents(
-            mapdata, facility_catalog, params)
+        zones = {_source_id(p): p for p in mapdata.park_zones}
+        game = game_for(mapdata)
+        buildings = _collect_buildings(mapdata, zones, game, params, facility_catalog)
+        parks = _collect_parks(mapdata, zones, game, params, facility_catalog)
+        facility_parents = _collect_facility_parents(mapdata, zones, game, params, facility_catalog)
     stops = _annotate_stop_groups(
-        _collect_stops(mapdata, params, session=session),
+        _collect_stops(mapdata, params, session=session, station_fix=station_fix),
         facility_catalog, params)
-    lights = _collect_lights(mapdata, params)
+    lights = _collect_lights(mapdata, params, session=session)
     highway_gates = _collect_highway_gates(mapdata, params)
     custom = _collect_custom(mapdata, params)
     if not params.show_decorative_pois:
@@ -660,36 +580,22 @@ def produce(
         parks = [poi for poi in parks if poi.kind not in DECORATIVE_POI_KINDS]
         facility_parents = [poi for poi in facility_parents
                             if poi.kind not in DECORATIVE_POI_KINDS]
-    active_profile = params.active_profile
-    if active_profile:
-        profile = MergeProfile(
-            view=params.scope,
-            merge_enabled=bool(active_profile.get("merge_enabled", True)),
-            groups=dict(active_profile.get("groups", {}) or {}),
-            allow_different_station_names=bool(
-                active_profile.get("allow_different_station_names", False)),
-            building_merge_enabled=params.building_merge_enabled,
-            transit_merge_enabled=params.transit_merge_enabled,
-            block_gap_m=params.block_gap_m,
-            hub_core_m=params.hub_core_m,
-            block_geometry=(BlockGeometry(mapdata, buildings)
-                            if (buildings and params.building_merge_enabled
-                                and bool(active_profile.get("merge_enabled", True)))
-                            else None),
-        )
-    else:
-        profile = MergeProfile(
-            view=params.scope,
-            building_merge_enabled=params.building_merge_enabled,
-            transit_merge_enabled=params.transit_merge_enabled,
-            block_gap_m=params.block_gap_m,
-            hub_core_m=params.hub_core_m,
-            category_rules=dict(params.dedupe_overrides or {}),
-            block_geometry=BlockGeometry(mapdata, buildings)
-            if buildings and params.building_merge_enabled else None,
-        )
+    active_profile = params.active_profile or {}
+    merge_enabled = bool(active_profile.get("merge_enabled", True))
+    profile = MergeProfile(
+        view=params.scope, merge_enabled=merge_enabled,
+        groups=dict(active_profile.get("groups", {}) or {}),
+        allow_different_station_names=bool(active_profile.get("allow_different_station_names", False)),
+        category_rules={} if active_profile else dict(params.dedupe_overrides or {}),
+        building_merge_enabled=params.building_merge_enabled,
+        transit_merge_enabled=params.transit_merge_enabled,
+        block_gap_m=params.block_gap_m,
+        hub_core_m=params.hub_core_m,
+        block_geometry=(BlockGeometry(mapdata, buildings)
+                        if buildings and params.building_merge_enabled and merge_enabled else None),
+    )
     if buildings:
-        buildings, stops = resolve_identities(mapdata, buildings, stops)
+        buildings = resolve_identities(buildings, facility_catalog.building_parents)
     if params.transit_types is not None:
         enabled = {_kind_value(kind) for kind in params.transit_types}
         stops = [p for p in stops if p.kind in enabled]

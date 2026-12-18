@@ -14,6 +14,11 @@ from pathlib import Path
 
 from PIL import Image
 
+try:
+    import msgspec
+except ModuleNotFoundError:  # 兼容尚未更新依赖的源码安装。
+    msgspec = None
+
 from ..performance import perf_span
 from .file_format import check_cmm, check_cmm_version
 
@@ -54,6 +59,21 @@ def _check_size(name, size):
         raise ValueError("CMM member exceeds size limit: " + name)
 
 
+def _city_json(member, *, as_text):
+    """Keep the member size and CRC checks outside the decoder."""
+    with perf_span(None, "load.read_decompress_decode"):
+        payload = member("city.json")
+    with perf_span(None, "load.json_parse"):
+        if not as_text and msgspec is not None:
+            try:
+                return None, msgspec.json.decode(payload.removeprefix(b"\xef\xbb\xbf"))
+            except (msgspec.DecodeError, RecursionError):
+                # 旧文件可含 NaN 等非标准数字。沿用原解码器的诊断及逐条恢复规则。
+                pass
+        text = payload.decode("utf-8-sig")
+        return text if as_text else None, json.loads(text)
+
+
 def _read_zip(source, on_warning, *, as_text=False):
     try:
         with zipfile.ZipFile(source) as archive:
@@ -70,10 +90,7 @@ def _read_zip(source, on_warning, *, as_text=False):
                 except (*_ZIP_ERRORS, RuntimeError) as error:
                     raise ValueError(f"{name}: {error}") from error
 
-            with perf_span(None, "load.read_decompress_decode"):
-                city = member("city.json").decode("utf-8-sig")
-            with perf_span(None, "load.json_parse"):
-                raw = json.loads(city)
+            city, raw = _city_json(member, as_text=as_text)
             if as_text:
                 check_cmm_version(raw, archived=True)
             else:

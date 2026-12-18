@@ -1,6 +1,4 @@
-"""定义交通线路与站点领域的数据对象。
-
-渲染器仍使用兼容的 MapData；这里保存并行生成的标准化事实和派生结果，不包含绘制回调或缓存。"""
+"""定义交通线路与站点领域的数据对象。"""
 from __future__ import annotations
 
 import hashlib
@@ -13,43 +11,10 @@ from .model import (
     Route,
     Station,
     Stop,
-    StopKind,
+    normalize_transit_kind,
     TransitKind,
     TransitLine,
 )
-
-
-_KIND_ALIASES = {
-    "bus": TransitKind.BUS,
-    "trolleybus": TransitKind.TROLLEYBUS,
-    "tram": TransitKind.TRAM,
-    "metro": TransitKind.METRO,
-    "train": TransitKind.TRAIN,
-    "monorail": TransitKind.MONORAIL,
-    "cablecar": TransitKind.CABLECAR,
-    "cable car": TransitKind.CABLECAR,
-    "ship": TransitKind.SHIP,
-    "ferry": TransitKind.FERRY,
-    "airplane": TransitKind.AIRPLANE,
-    "plane": TransitKind.AIRPLANE,
-    "blimp": TransitKind.AIRPLANE,
-    "helicopter": TransitKind.HELICOPTER,
-}
-
-
-def normalize_transit_kind(value: TransitKind | StopKind | str | None) -> TransitKind:
-    """把 XML 或旧版交通类型名称映射到标准 CMM 类型。"""
-    if isinstance(value, TransitKind):
-        return value
-    if isinstance(value, StopKind):
-        return TransitKind(value.value)
-    text = str(value or "").strip()
-    return _KIND_ALIASES.get(text.casefold(), TransitKind.OTHER)
-
-
-def normalize_stop_kind(value: TransitKind | StopKind | str | None) -> StopKind:
-    kind = normalize_transit_kind(value)
-    return StopKind(kind.value)
 
 
 def stable_group_id(line_ids: Sequence[int]) -> int:
@@ -61,21 +26,17 @@ def stable_group_id(line_ids: Sequence[int]) -> int:
 @dataclass(frozen=True, order=True)
 class StopKey:
     node_id: int
-    kind: StopKind
+    kind: TransitKind
     namespace: str = ""
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "node_id", int(self.node_id))
-        object.__setattr__(self, "kind", normalize_stop_kind(self.kind))
+        object.__setattr__(self, "kind", normalize_transit_kind(self.kind))
         if self.namespace not in {"", "cs2-stop"}:
             raise ValueError(f"invalid stop key namespace: {self.namespace!r}")
 
     def __str__(self) -> str:
-        display = {
-            "CABLECAR": "CableCar",
-            "TROLLEYBUS": "Trolleybus",
-            "AIRPLANE": "Airplane",
-        }.get(self.kind.value, self.kind.value.title())
+        display = self.kind.registry_key
         prefix = f"{self.namespace}:" if self.namespace else ""
         return f"{prefix}{self.node_id}:{display}"
 
@@ -86,8 +47,8 @@ class StopKey:
         node_id, _, kind = text.removeprefix("cs2-stop:").partition(":")
         if not node_id or not kind:
             raise ValueError(f"invalid stop key: {value!r}")
-        normalized = normalize_stop_kind(kind)
-        if normalized is StopKind.OTHER and not (namespace and kind.strip().casefold() == "other"):
+        normalized = normalize_transit_kind(kind)
+        if normalized is TransitKind.OTHER and not (namespace and kind.strip().casefold() == "other"):
             raise ValueError(f"unknown stop kind: {kind!r}")
         return cls(int(node_id), normalized, namespace)
 
@@ -135,7 +96,7 @@ class StationMergeParams:
         object.__setattr__(self, "forced_merges", tuple(tuple(str(item) for item in group)
                                                            for group in self.forced_merges))
 
-    def range_for(self, kind: TransitKind | StopKind | str) -> float:
+    def range_for(self, kind: TransitKind | str) -> float:
         canonical = normalize_transit_kind(kind).value
         for key in (canonical, str(kind), canonical.casefold()):
             if key in self.overrides:
@@ -196,10 +157,18 @@ class JobParams:
             values = list(self.enabled_types)
         return tuple(dict.fromkeys(item for item in values if item is not TransitKind.OTHER))
 
+    def selected_line_ids(self, lines: Sequence[TransitLine]) -> set[int]:
+        allowed = None if self.enabled_line_ids is None else set(self.enabled_line_ids)
+        enabled = None if self.enabled_types is None and self.view_all else set(self.normalized_enabled())
+        return {line.id for line in lines
+                if line.kind is not TransitKind.OTHER
+                and (enabled is None or line.kind in enabled)
+                and (allowed is None or line.id in allowed)}
+
     @property
     def fingerprint(self) -> str:
         payload = {
-            "enabled_types": [item.value for item in self.enabled_types or ()],
+            "enabled_types": None if self.enabled_types is None else [item.value for item in self.enabled_types],
             "enabled_line_ids": (None if self.enabled_line_ids is None
                                  else list(self.enabled_line_ids)),
             "view_all": self.view_all,
@@ -280,7 +249,6 @@ class TransitModel:
     station_fix_applied: bool = False
     physical_topologies: dict = field(default_factory=dict)
     physical_legs: dict = field(default_factory=dict)
-    source_lines: dict = field(default_factory=dict)
 
     def __post_init__(self) -> None:
         self.lines = tuple(sorted(self.lines, key=lambda item: item.id))

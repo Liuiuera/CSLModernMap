@@ -22,6 +22,20 @@ CONTOUR_UPSCALE = 2
 DEFAULT_EXCLUDE_SERVICES = ("Electricity", "Water", "Road", "Beautification")
 
 
+def built_surface_options(cfg):
+    """PNG 和预览共享形状参数。公园与已扩张的建筑取并集，不能再整体扩张。"""
+    if str(cfg.get("backend", "surface")).casefold() == "legacy":
+        return None
+    parks = bool(cfg.get("include_parks"))
+    return {
+        "include_water": False, "include_districts": False,
+        "include_parks": parks,
+        "built_area_buffer_meters": float(cfg.get("buffer_meters", 60.0)) if parks else 0.0,
+        "cell_meters": float(cfg.get("surface_cell_meters", 8.0) or 8.0),
+        "exclude_services": tuple(cfg.get("exclude_services") or DEFAULT_EXCLUDE_SERVICES),
+    }
+
+
 def _poly_area(poly) -> float:
     """多边形面积（世界坐标 m²）。"""
     points = np.asarray(poly, dtype=np.float64).reshape(-1, 2)
@@ -81,35 +95,11 @@ def _dilate_binary(arr: np.ndarray, r: int) -> np.ndarray:
 
 
 def _source_polys(source, include_parks):
-    """归一化输入：返回 (建筑多边形迭代器, 公园多边形列表)。
-
-    支持 :class:`MapDocument`（首选）与 legacy ``MapData``（过渡）。
-    建筑多边形为 ``(resolved_service, [(x, z), ...])``；
-    公园多边形为 ``[(x, z), ...]``。
-    """
-    from .cmm.model import MapDocument
-
-    if isinstance(source, MapDocument):
-        def building_polys():
-            for b in source.buildings:
-                service = (b.service or str(getattr(
-                    b.role, "value", b.role)).lower())
-                yield service, [(p.x, p.z) for p in b.footprint.points]
-        park_polys = [
-            [(p.x, p.z) for p in district.boundary.points]
-            for district in source.park_zones if district.boundary
-        ] if include_parks else []
-        return building_polys(), park_polys
-
-    def building_polys():
-        for b in source.buildings:
-            yield b.service, [(p.x, p.z) for p in b.points]
-
-    park_polys = [
-        [(p.x, p.z) for p in park.points]
-        for park in getattr(source, "parks", ()) or ()
-    ] if include_parks else []
-    return building_polys(), park_polys
+    buildings = ((b.service or b.role.value.lower(), [(p.x, p.z) for p in b.footprint.points])
+                 for b in source.buildings)
+    parks = [[(p.x, p.z) for p in district.boundary.points]
+             for district in source.park_zones if district.boundary] if include_parks else []
+    return buildings, parks
 
 
 def _build_area_mask(
@@ -169,7 +159,12 @@ def _build_area_mask(
             ]
             d2.polygon(pts, fill=255)
         for district in getattr(source, "park_zones", ()):
-            if district.is_background or district.boundary is not None:
+            if district.boundary is not None:
+                continue
+            if district.grid_outline:
+                for x0, z0, x1, z1 in district.grid_outline.rectangles(district.grid_cell):
+                    d2.rectangle(((x0-ox)/cell_meters-gx0, (z0-oz)/cell_meters-gz0,
+                                  (x1-ox)/cell_meters-gx0, (z1-oz)/cell_meters-gz0), fill=255)
                 continue
             radius = max(float(district.grid_cell or cell_meters) * 0.5, 0.5)
             for point in district.grid_points:

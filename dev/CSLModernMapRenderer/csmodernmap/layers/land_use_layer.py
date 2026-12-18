@@ -12,8 +12,7 @@
 """
 from __future__ import annotations
 
-from ..zone_geometry import grid_rings
-from ..path_model import chaikin
+from ..zone_geometry import smooth_grid_rings
 
 from ..style import hex_to_rgb
 
@@ -124,9 +123,6 @@ class LandUseLayer(Layer):
 
         detail = str(cfg.get("detail", "base"))
         cell = float(cfg.get("cell_meters", 16.0))
-        smooth_blur = float(cfg.get("smooth_blur", 1.5) or 0.0)
-        upscale = max(1, int(cfg.get("contour_upscale", 2) or 1))
-        smooth_iters = int(cfg.get("smooth_iters", 3) or 0)
         alpha = int(cfg.get("alpha", 110))
         colors_cfg = cfg.get("colors", {})
 
@@ -141,23 +137,13 @@ class LandUseLayer(Layer):
         if result is None:
             return
         mask, ox, oz = result
-        arr = np.asarray(mask, dtype=np.int32)
-
+        result = np.asarray(mask, dtype=np.int32), ox, oz
         agg = aggdraw.Draw(ctx.image)
-        # 注意：aggdraw 的 Brush 不支持 rgba 4 元组，半透明须用
-        # Brush(颜色3元组, opacity=透明度)（Polygon 需扁平坐标）。
         for idx, key in enumerate(keys):
             fill = hex_to_rgb(self._color_for(key, colors_cfg))
-            for pts in grid_rings(arr, idx + 1, cell, ox, oz,
-                                       upscale, smooth_blur):
-                if len(pts) < 3:
-                    continue
-                pix = [ctx.transform(float(p[0]), float(p[1])) for p in pts]
-                pix = chaikin(pix, smooth_iters)
-                if len(pix) >= 3:
-                    coords = tuple(v for xy in pix for v in xy)
-                    agg.polygon(coords, None,
-                                aggdraw.Brush(fill, opacity=alpha))
+            for ring in smooth_grid_rings(result, idx + 1, cell, cfg, ctx.transform, default_blur=1.5):
+                coords = tuple(v for xy in ring for v in xy)
+                agg.polygon(coords, None, aggdraw.Brush(fill, opacity=alpha))
         agg.flush()
 
     # ---- 分类 ----

@@ -4,8 +4,9 @@ from dataclasses import replace
 
 import pytest
 
+from cs2_native_transit_fixture import native_document
+
 from csmodernmap.cmm import JobParams, MapDocument, StopKey
-from csmodernmap.cmm.document_view import MapDocumentView
 from csmodernmap.services.transit.grouping import normalize_transit
 from csmodernmap.services.transit.model import build_transit_model
 from csmodernmap.services.transit.geometry import resolve_route_geometry
@@ -13,40 +14,10 @@ from csmodernmap.services.transit.native import migrate_sidecar
 from csmodernmap.services.station import parse_station_sidecar
 
 
-def native_document(sequences=((101, 102, 103, 102, 101),), *, mode="METRO", positions=None):
-    positions = positions or {101: (0, 0), 102: (1000, 0), 103: (2000, 0),
-                              104: (0, 6), 105: (1000, 6), 106: (2000, 6)}
-    stops, routes, networks = [], [], []
-    used = sorted({ident for seq in sequences for ident in seq})
-    for ident in used:
-        x, z = positions[ident]
-        stops.append({"id": ident, "network_node_id": 1, "kind": mode,
-                      "position": [x, 0, z], "name": {"text": str(ident), "source": "custom"}})
-    for index, sequence in enumerate(sequences):
-        legs = []
-        for stop_index, (a, b) in enumerate(zip(sequence, sequence[1:])):
-            ident = -(len(networks) + 1)
-            x1, z1 = positions[a]
-            x2, z2 = positions[b]
-            networks.append({"id": ident, "kind": "STOP_LINE", "transit_for": mode,
-                             "start_id": 1, "end_id": 1,
-                             "geometry": {"points": [[x1, 0, z1], [x2, 0, z2]]}})
-            legs.append({"from_stop_index": stop_index, "to_stop_index": stop_index + 1,
-                         "path_segment_ids": [ident]})
-        routes.append({"id": 20 + index, "line_id": 10, "stop_ids": sequence,
-                       "is_closed": sequence[0] == sequence[-1],
-                       "geometry_kind": "path_chain", "legs": legs,
-                       "path_segment_ids": [ident for leg in legs for ident in leg["path_segment_ids"]]})
-    return MapDocument.from_dict({"schema_version": "cmm-v1",
-        "metadata": {"origin": {"game": "cs2"}}, "nodes": [{"id": 1, "pos": [9000, 0, 9000]}],
-        "stops": stops, "transit_lines": [{"id": 10, "name": "Test", "kind": mode}],
-        "routes": routes, "networks": networks})
-
-
 def test_native_stops_keep_identity_coordinates_and_repeated_visits():
     document = native_document()
     original = copy.deepcopy(document.to_dict())
-    view = MapDocumentView(document)
+    view = document
     normalized = normalize_transit(view)
     assert len(normalized.stops) == 3
     assert normalized.routes[0].stop_ids == [101, 102, 103, 102, 101]
@@ -84,7 +55,7 @@ def test_multiple_routes_never_create_a_connection_between_routes(legacy):
         document.extensions.clear()
         for route in document.routes:
             route.legs = None
-    model = build_transit_model(MapDocumentView(document), station_fix=False)
+    model = build_transit_model(document, station_fix=False)
     assert [route.id for route in model.routes] == [20, 21]
     assert [route.stop_ids for route in model.routes] == [[101, 102], [105, 106]]
     assert model.routes[0].path_segment_ids != model.routes[1].path_segment_ids
@@ -97,8 +68,8 @@ def test_multiple_routes_never_create_a_connection_between_routes(legacy):
 @pytest.mark.parametrize("mode", ["METRO", "TRAIN", "TRAM", "BUS", "SHIP", "FERRY"])
 def test_native_directed_geometry_does_not_search_other_lines(mode):
     document = native_document(((103, 102, 101),), mode=mode)
-    view = MapDocumentView(document)
-    geometry = resolve_route_geometry(view, view.transports[0])
+    view = document
+    geometry = resolve_route_geometry(view, view.transit_lines[0])
     assert geometry.points[0].x == 2000
     assert geometry.points[-1].x == 0
     assert geometry.path_segment_ids == (-1, -2)
@@ -114,8 +85,8 @@ def test_missing_middle_leg_keeps_both_sides_and_the_closing_curve(flat_path, re
         route.legs[-1].to_stop_index = 0
     route.legs[1].path_segment_ids.clear()
     route.path_segment_ids = flat_path
-    view = MapDocumentView(document)
-    geometry = resolve_route_geometry(view, view.transports[0])
+    view = document
+    geometry = resolve_route_geometry(view, view.transit_lines[0])
     assert geometry.path_segment_ids == (-1, -3)
     assert [[p.x for p in part] for part in geometry.parts] == [[0, 1000], [2000, 0]]
 
@@ -123,8 +94,8 @@ def test_missing_middle_leg_keeps_both_sides_and_the_closing_curve(flat_path, re
 def test_old_route_without_legs_uses_the_flat_path():
     document = native_document(((101, 102, 103),))
     document.routes[0].legs = None
-    view = MapDocumentView(document)
-    geometry = resolve_route_geometry(view, view.transports[0])
+    view = document
+    geometry = resolve_route_geometry(view, view.transit_lines[0])
     assert geometry.path_segment_ids == (-1, -2)
     assert [p.x for p in geometry.points] == [0, 1000, 1000, 2000]
 
@@ -157,11 +128,11 @@ def test_version_and_status_are_not_generation_requirements(version, status):
             leg["status"] = status
     document = MapDocument.from_dict(raw)
     assert all("status" not in leg for leg in document.to_dict()["routes"][0]["legs"])
-    view = MapDocumentView(document)
+    view = document
     model = build_transit_model(view, station_fix=False)
     assert model.physical_topologies[10].kind == "path"
     assert model.effective_sequence(model.routes[0]) == (101, 102, 103)
-    geometry = resolve_route_geometry(view, model.source_lines[10])
+    geometry = resolve_route_geometry(view, view.line(10))
     assert geometry.path_segment_ids == (-1, -2, -3, -4)
 
 
@@ -174,11 +145,11 @@ def test_native_curve_sequence_is_used_without_distance_revalidation():
     document.rebuild_index()
     document.routes[0].legs[0].path_segment_ids.append(-99)
     document.routes[0].path_segment_ids = [ident for leg in document.routes[0].legs for ident in leg.path_segment_ids]
-    view = MapDocumentView(document)
+    view = document
     model = build_transit_model(view, station_fix=False)
     assert len(model.physical_topologies[10].edges) == 2
     assert [p.x for p in model.physical_legs[10][0].points] == [0, 1000, 1005, 1100]
-    geometry = resolve_route_geometry(view, model.source_lines[10])
+    geometry = resolve_route_geometry(view, view.line(10))
     assert len(geometry.parts) == 1
     assert [p.x for p in geometry.parts[0][:4]] == [0, 1000, 1005, 1100]
     assert not model.issues
@@ -192,10 +163,10 @@ def test_generation_does_not_repeat_document_validation(monkeypatch):
         pytest.fail("generation repeated file-boundary validation")
 
     monkeypatch.setattr(document, "validate_transit", unexpected_validation)
-    view = MapDocumentView(document)
+    view = document
     model = build_transit_model(view, station_fix=False)
     assert model.effective_sequence(model.routes[0]) == (101, 102, 103)
-    assert resolve_route_geometry(view, model.source_lines[10]).path_segment_ids == (-1, -2, -3, -4)
+    assert resolve_route_geometry(view, view.line(10)).path_segment_ids == (-1, -2, -3, -4)
 
 
 @pytest.mark.parametrize("damage,code", [
@@ -223,7 +194,7 @@ def test_native_stops_without_road_anchors_roundtrip_and_generate_pois(omit):
     document = MapDocument.from_dict(raw)
     assert not [issue for issue in document.validate() if issue.severity == "error"]
     document = MapDocument.from_dict(document.to_dict())
-    view = MapDocumentView(document)
+    view = document
     model = build_transit_model(view, station_fix=False)
     assert [stop.stop_key for stop in model.stops] == ["cs2-stop:101:Metro", "cs2-stop:102:Metro", "cs2-stop:103:Metro"]
     assert all(stop.network_node_id is None for stop in model.stops)
@@ -240,7 +211,7 @@ def test_native_stops_without_road_anchors_roundtrip_and_generate_pois(omit):
     from csmodernmap.style import load_style
 
     images = []
-    for source in (MapDocumentView(native_document()), view):
+    for source in (native_document(), view):
         image = Image.new("RGBA", (240, 120), "white")
         ctx = RenderContext(image, ImageDraw.Draw(image), lambda x, z: (20 + x / 10, 60 + z / 10),
             load_style(str(resource_dir("styles") / "modern.yaml")).merged({"transports": {"enabled": ["Metro"], "abstract": False,
@@ -258,7 +229,7 @@ def test_roundtrip_and_selection_preserve_native_identity():
     document.stops[0].name_entity_id = 400
     restored = MapDocument.from_dict(document.to_dict())
     assert restored.to_dict() == document.to_dict()
-    model = build_transit_model(MapDocumentView(restored), JobParams(enabled_line_ids=(10,)), station_fix=False)
+    model = build_transit_model(restored, JobParams(enabled_line_ids=(10,)), station_fix=False)
     assert model.stops[0].station_group == document.stops[0].station_group
 
 
@@ -267,7 +238,7 @@ def test_template_name_is_not_used_but_custom_text_is_preserved():
     document.stops[0].name_kind = "template"
     document.stops[1].name_kind = "template"
     document.stops[1].name = replace(document.stops[1].name, source="game")
-    model = build_transit_model(MapDocumentView(document), station_fix=False)
+    model = build_transit_model(document, station_fix=False)
     by_id = {stop.id: stop for stop in model.stops}
     assert by_id[101].name.text == "101"
     assert not by_id[102].name.text
@@ -276,7 +247,7 @@ def test_template_name_is_not_used_but_custom_text_is_preserved():
 def test_station_edit_roundtrips_a_native_platform_without_prefab_type():
     document = native_document()
     document.stops[0] = replace(document.stops[0], kind="OTHER", network_node_id=None)
-    stop = normalize_transit(MapDocumentView(document)).stops[0]
+    stop = normalize_transit(document).stops[0]
     assert stop.stop_key == "cs2-stop:101:Other"
     edit = parse_station_sidecar({"schema_version": "station-fix/v1", "scope": "stop-anchored",
         "source_map": "city.cmm.gz", "edits": [{"id": "rename", "kind": "rename_stop",
@@ -286,7 +257,7 @@ def test_station_edit_roundtrips_a_native_platform_without_prefab_type():
 
 def test_old_sidecar_ambiguous_mapping_is_retained_and_rejected():
     document = native_document()
-    stops = normalize_transit(MapDocumentView(document)).stops
+    stops = normalize_transit(document).stops
     sidecar = parse_station_sidecar({"schema_version": "station-fix/v1", "scope": "stop-anchored",
         "source_map": "city.cmm.gz", "edits": [{"id": "rename", "kind": "rename_stop", "stop_key": "1:Metro", "name": "Old"}]})
     with pytest.raises(ValueError, match="多个"):
@@ -305,7 +276,7 @@ def test_native_station_constraints_honor_disabled_kind_and_transitive_user_rule
     document = native_document()
     for stop, group in zip(document.stops, (400, 400, 500)):
         stop.station_group = {"entity_id": group, "source": "Owner"}
-    stops = normalize_transit(MapDocumentView(document)).stops
+    stops = normalize_transit(document).stops
     a, b, c = (stop.stop_key for stop in stops)
     disabled = station_constraints(stops, StationMergeParams(overrides={"metro": {"enabled": False}}))
     assert len(group_stations(stops, params=disabled)) == 3
@@ -326,7 +297,7 @@ def test_native_station_group_uses_entity_identity_across_evidence_sources():
     document = native_document(((101, 102),))
     document.stops[0].station_group = {"entity_id": 400, "source": "Owner"}
     document.stops[1].station_group = {"entity_id": 400, "source": "AccessRestriction"}
-    stops = normalize_transit(MapDocumentView(document)).stops
+    stops = normalize_transit(document).stops
     assert len(group_stations(stops, params=station_constraints(stops, StationMergeParams()))) == 1
     station = compile_transit(document, [])["stationObjects"]["400"]
     assert station == {"platforms": ["101", "102"], "buildingIds": []}
@@ -336,7 +307,7 @@ def test_old_metro_edits_require_same_file_and_unique_platform_mapping():
     from csmodernmap.metro_edit import MetroEditDocument
 
     document = native_document()
-    view = MapDocumentView(document)
+    view = document
     document.metadata.source_path = "city.cmm.gz"
     edits = MetroEditDocument(source="other.cmm.gz")
     edits.move_station([1], 2, 3)
@@ -369,26 +340,27 @@ def test_native_directed_route_cannot_be_reversed_without_geometry():
 ])
 @pytest.mark.parametrize("legacy", [False, True])
 def test_cs1_and_cs2_semantic_station_chains_are_equivalent(sequence, legacy):
-    from csmodernmap.data import MapData, Node, Point, Segment, Transport, TransportStop
 
     positions = {101: (0, 0), 102: (1000, 0), 103: (2000, 800), 104: (1000, -1000)}
     document = native_document((sequence,), positions=positions)
     if legacy:
         document.extensions.clear()
         document.routes[0].legs = None
-    nodes = [Node(stop.id - 100, Point(stop.position.x, 0, stop.position.z), subsrv="PublicTransportMetro")
-             for stop in document.stops]
-    segments = []
+    nodes = [{"id": stop.id - 100, "pos": stop.position.to_dict()} for stop in document.stops]
+    networks = []
     for index, (a, b) in enumerate(dict.fromkeys(zip(sequence, sequence[1:]))):
-        points = [Point(positions[ident][0], 0, positions[ident][1]) for ident in (a, b)]
-        segments.extend([
-            Segment(1000 + index, a - 100, b - 100, name="Metro Track", points=points),
-            Segment(2000 + index, a - 100, b - 100, name="Metro Line", path_seg_ids=[1000 + index]),
+        points = [[positions[i][0], 0, positions[i][1]] for i in (a, b)]
+        segment = dict(start_id=a - 100, end_id=b - 100)
+        networks.extend([
+            dict(segment, id=1000 + index, kind="METRO", name="Metro Track", geometry=points),
+            dict(segment, id=2000 + index, kind="STOP_LINE", name="Metro Line", path_segment_ids=[1000 + index]),
         ])
-    cs1 = MapData(nodes=nodes, segments=segments, transports=[Transport(10, "Test", "Metro",
-        stops=[TransportStop(ident - 100) for ident in sequence])])
+    cs1 = MapDocument.from_dict(dict(metadata={"origin": {"game": "cs1"}}, nodes=nodes,
+        networks=networks, transit_lines=[dict(id=10, name="Test", kind="METRO")],
+        stops=[dict(id=n["id"], network_node_id=n["id"], position=n["pos"], kind="METRO") for n in nodes],
+        routes=[dict(id=21, line_id=10, stop_ids=[i - 100 for i in sequence])]))
     one = build_transit_model(cs1, station_fix=False)
-    two = build_transit_model(MapDocumentView(document), station_fix=False)
+    two = build_transit_model(document, station_fix=False)
 
     def project(model, offset):
         members = {station.id: tuple(sorted(ident - offset for ident in station.member_stop_ids))
@@ -401,6 +373,25 @@ def test_cs1_and_cs2_semantic_station_chains_are_equivalent(sequence, legacy):
     assert project(one, 0) == project(two, 100)
 
 
+def test_native_preview_merge_changes_route_group_identity():
+    from csmodernmap.cmm import DocumentSession, MapDocument
+    from csmodernmap.preview_scene import _transit_features
+
+    raw = native_document(((101, 102, 103), (104, 105, 106))).to_dict()
+    raw["transit_lines"].append(dict(raw["transit_lines"][0], id=11, name="Second"))
+    raw["routes"][1]["line_id"] = 11
+    session = DocumentSession(MapDocument.from_dict(raw))
+
+    def line_groups(merge):
+        model = session.transit_model(JobParams(station_merge={"merge_enabled": merge}))
+        features = _transit_features(session, model, {"style": {}})
+        return {item["properties"]["groupId"] for item in features}
+
+    merged = line_groups(True)
+    assert len(merged) == 1 and len(line_groups(False)) == 2
+    assert line_groups(True) == merged
+
+
 def test_native_preview_keeps_separate_routes_without_drawing_a_bridge(tmp_path):
     import json
     from csmodernmap.cmm import DocumentSession
@@ -410,8 +401,18 @@ def test_native_preview_keeps_separate_routes_without_drawing_a_bridge(tmp_path)
     document = native_document(((101, 102), (105, 106)))
     with ExitStack() as scope:
         PreviewSceneCompiler._compile_domain_sources(document, DocumentSession(document), tmp_path, 1, {},
-            {"changed": {"transit"}, "style": {}}, domain_scope=scope)
+            {"changed": {"transit"}, "style": {}, "transitJob": JobParams(), "stationFix": False}, domain_scope=scope)
     feature, = json.loads((tmp_path / "transit.geojson").read_text(encoding="utf-8"))["features"]
     assert feature["geometry"]["type"] == "MultiLineString"
     assert [len(part) for part in feature["geometry"]["coordinates"]] == [2, 2]
     assert feature["properties"]["lengthMeters"] == 2000
+
+
+def test_closeup_counts_platform_visits_without_using_road_anchors():
+    from csmodernmap.regions import _feature_grid
+
+    document = native_document(mode="BUS")
+    document.stops[0].network_node_id = None
+    for scene in ("transports", "poi"):
+        grid = _feature_grid(document, scene, 3, 0, 0, 3000, 3000)
+        assert grid.tolist() == [[2, 2, 1], [0, 0, 0], [0, 0, 0]]

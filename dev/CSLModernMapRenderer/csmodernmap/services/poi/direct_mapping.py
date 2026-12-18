@@ -36,8 +36,7 @@ def localized_entry_name(entry: dict, language: str) -> str:
     return names.get(language) or names.get('zh-CN' if language.startswith('zh') else 'en', '')
 
 def game_for(source) -> str:
-    document = getattr(source, '_document', source)
-    metadata = getattr(document, 'metadata', None)
+    metadata = getattr(source, 'metadata', None)
     origin = getattr(metadata, 'origin', None)
     return str(getattr(origin, 'game', getattr(source, 'game', ''))).lower()
 
@@ -146,10 +145,6 @@ def load_mapping(path: str|Path|None=None, *, defaults: bool=False) -> dict:
 
 def clear_cache() -> None:
     _load.cache_clear()
-
-def image_for(key: str, library: str, *, path=None) -> str:
-    entry=load_mapping(path).get(key)
-    return entry['icons'][library] if entry and entry['display'] else ''
 
 def save_mapping(entries: dict, path: str|Path|None=None) -> None:
     available={library:icon_files(library) for library in LIBRARIES}

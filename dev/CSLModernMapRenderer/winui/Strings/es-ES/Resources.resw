@@ -4662,4 +4662,15 @@ Mapa de la ciudad, mapa de transporte público y esquema de metro.
   <data name="Growth_GifDescription" xml:space="preserve"><value>Exportar el intervalo seleccionado</value></data>
   <data name="Growth_Limits" xml:space="preserve"><value>Los edificios, las carreteras y las vías que aún existen aparecen en orden de construcción. Las carreteras remodeladas, el terreno y el agua se muestran tal como estaban al exportar. No se pueden recuperar las demoliciones, los procesos de remodelación ni las fechas del juego. En Cities: Skylines II se estima el orden de los edificios según sus conexiones viales actuales.</value></data>
   <data name="Growth_DisplayFailed" xml:space="preserve"><value>No se pudo mostrar el mapa de la reproducción. El mapa normal vuelve a estar disponible.</value></data>
+  <data name="Phone_Send" xml:space="preserve"><value>Enviar al móvil</value></data>
+  <data name="Phone_NoNetwork" xml:space="preserve"><value>Conéctate a una red local antes de enviar el mapa al móvil.</value></data>
+  <data name="Phone_Emulator" xml:space="preserve"><value>Emulador de Android local</value></data>
+  <data name="Phone_Create" xml:space="preserve"><value>Crear código QR</value></data>
+  <data name="Phone_Close" xml:space="preserve"><value>Cerrar</value></data>
+  <data name="Phone_Hint" xml:space="preserve"><value>Escanea con CMM en el móvil. Usa solo una red local de confianza. La transferencia no está cifrada.</value></data>
+  <data name="Phone_Preparing" xml:space="preserve"><value>Preparando el mapa…</value></data>
+  <data name="Phone_Wait" xml:space="preserve"><value>{0:F1} MiB · Quedan {1} s para escanear</value></data>
+  <data name="Phone_Sent" xml:space="preserve"><value>Mapa enviado. Comprueba el resultado en el móvil.</value></data>
+  <data name="Phone_Expired" xml:space="preserve"><value>El código QR ha caducado. Crea otro.</value></data>
+  <data name="Phone_Failed" xml:space="preserve"><value>Transferencia interrumpida. Vuelve a escanear.</value></data>
 </root>

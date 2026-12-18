@@ -61,7 +61,8 @@ def _calibration():
 
 
 def _legacy_defaults(data):
-    from .legacy_theme_sizes import railway_kind_config, _size_parts, TRANSIT_DEFAULTS
+    from .layers.railway_layer import railway_kind_config
+    from .legacy_theme_sizes import _size_parts, TRANSIT_DEFAULTS
     out = normalize_theme(data)
     from .legacy_theme_sizes import SECTION_DEFAULTS, TERRAIN_DEFAULTS
     out.setdefault('canvas', copy.deepcopy(SECTION_DEFAULTS['canvas']))

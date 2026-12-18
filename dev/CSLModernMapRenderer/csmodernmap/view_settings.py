@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Any
 
 from .settings_store import settings_path
+from .transit import TYPE_REGISTRY, resolve_enabled
 from .transit_label_styles import DEFAULT_PRESET
 from ._paths import user_data_dir
 
@@ -21,19 +22,7 @@ VIEWS_VERSION = 3
 DEFAULT_STATION_MERGE_ENABLED = True
 DEFAULT_STATION_MERGE_RANGE = 48.0
 
-DEFAULT_TRANSIT_TYPES = (
-    "Metro",
-    "Train",
-    "Monorail",
-    "Tram",
-    "CableCar",
-    "Ship",
-    "Ferry",
-    "Bus",
-    "Trolleybus",
-    "Airplane",
-    "Helicopter",
-)
+DEFAULT_TRANSIT_TYPES = tuple(TYPE_REGISTRY)
 DEFAULT_METRO_TYPES = ("Metro", "Train", "Monorail")
 
 
@@ -121,6 +110,8 @@ def view_options(section: Mapping[str, Any], metro: bool) -> dict:
             value = value[key]
         result[option] = deepcopy(value)
     if metro:
+        if result["line_ids"] is None:
+            del result["line_ids"]
         result.update(metro_edits=deepcopy(section.get("metro_edits")),
                       schematic_options={key: section["diagram"][key] for key in
                           ("adaptive_scale", "adaptive_strength")})
@@ -195,6 +186,22 @@ def _migrate_line_label_aliases(section: dict) -> None:
             labels.setdefault(key, labels.pop(option))
 
 
+def _line_ids(values):
+    # 旧版以浮点或字符串保存编号。直接解析整数，避免大编号丢失精度。
+    ids = []
+    for value in values if isinstance(values, list) else ():
+        try:
+            ids.append(int(str(value)))
+        except ValueError:
+            try:
+                number = float(str(value))
+            except ValueError:
+                continue
+            if number.is_integer():
+                ids.append(int(number))
+    return ids
+
+
 def _normalize_document(value: Mapping[str, Any]) -> dict[str, Any]:
     """填充当前版本缺失字段，不丢弃未知扩展字段。"""
     if not isinstance(value, Mapping):
@@ -214,6 +221,16 @@ def _normalize_document(value: Mapping[str, Any]) -> dict[str, Any]:
     raw = deepcopy(dict(raw))
     _migrate_line_label_aliases(raw.get("transit", {}))
     result = _deep_merge(DEFAULT_VIEW_SETTINGS, raw)
+    for name in ("transit", "metro"):
+        types = result[name]["types"]
+        if not isinstance(types, list):
+            types = DEFAULT_VIEW_SETTINGS[name]["types"]
+        result[name]["types"] = resolve_enabled(item for item in types if isinstance(item, str))
+    if result["metro"]["line_ids"] is not None:
+        result["metro"]["line_ids"] = _line_ids(result["metro"]["line_ids"])
+    # 交通图的线路选择只属于本次打开的城市。
+    result["transit"].pop("line_ids", None)
+    result["transit"].pop("station_line_ids", None)
     if result["transit"]["line_label"]["style"] == "classic":
         result["transit"]["line_label"]["style"] = DEFAULT_PRESET
     if raw.get("display_contract") != 2:
@@ -288,12 +305,6 @@ def _normalize_document(value: Mapping[str, Any]) -> dict[str, Any]:
     return _json_copy(result)
 
 
-def _settings_values(value: Mapping[str, Any]) -> dict[str, Any]:
-    if isinstance(value.get("values"), Mapping):
-        return _json_copy(value["values"])
-    return _json_copy(value)
-
-
 def _read_json(path: Path) -> dict[str, Any] | None:
     try:
         raw = json.loads(path.read_text(encoding="utf-8"))
@@ -302,162 +313,93 @@ def _read_json(path: Path) -> dict[str, Any] | None:
     return dict(raw) if isinstance(raw, Mapping) else None
 
 
-def _legacy_value(values: Mapping[str, Any], *keys: str) -> tuple[Any, bool]:
-    for key in keys:
-        if key in values:
-            return values[key], True
-    return None, False
+# 每行按优先级列出旧字段。只在读取历史设置时使用。
+_FLAT_OPTIONS = {
+    "transit": {
+        "mask": ("mask_strength",),
+        "base_layers.water": ("base_water",),
+        "base_layers.road": ("base_road",),
+        "base_layers.district": ("base_district",),
+        "types": ("types",),
+        "stations.enabled": ("stations",),
+        "stations.size": ("station_size",),
+        "stations.merge": ("station_merge", "station_merge_enabled"),
+        "stations.merge_range": ("station_merge_range",),
+        "facilities.names_enabled": ("facility_names_enabled", "station_names_enabled"),
+        "line_label.enabled": ("line_label_enabled", "line_names_enabled"),
+        "line_label.size": ("line_label_size",),
+        "line_label.interval": ("line_label_interval",),
+        "line_width": ("line_width",),
+        "auto_color": ("auto_color",),
+        "facilities.enabled": ("facilities_enabled",),
+        "facilities.icon_size": ("facility_icon_size",),
+        "ordinary_pois": ("ordinary_pois",),
+        **{f"presentation.{key}": (key,) for key in
+           ("label_scale", "icon_scale", "palette_index", "title_scale")},
+    },
+    "metro": {
+        "types": ("types",),
+        "line_ids": ("line_ids",),
+        "schematic_water": ("water",),
+        "water_smoothing": ("water_smoothing",),
+        "facilities.enabled": ("facilities_enabled",),
+        **{f"diagram.{key}": (key,) for key in ("adaptive_scale", "adaptive_strength", "spacing")},
+    },
+}
 
 
-def _put(section: dict[str, Any], path: tuple[str, ...], values: Mapping[str, Any],
-         *keys: str) -> None:
-    value, present = _legacy_value(values, *keys)
-    if not present:
-        return
-    target = section
-    for key in path[:-1]:
-        target = target.setdefault(key, {})
-    target[path[-1]] = _json_copy(value)
+def _flat_values(settings):
+    values = settings.get("values")
+    if not isinstance(values, Mapping):
+        values = settings
+    return {key: value for key, value in values.items()
+            if key.startswith(("transit_view_", "metro_view_"))}
 
 
-def _put_list(section: dict[str, Any], path: tuple[str, ...],
-              values: Mapping[str, Any], *keys: str) -> None:
-    value, present = _legacy_value(values, *keys)
-    if not present:
-        return
-    if value is None:
-        normalized = None
-    elif isinstance(value, (list, tuple)):
-        normalized = list(value)
-    else:
-        return
-    target = section
-    for key in path[:-1]:
-        target = target.setdefault(key, {})
-    target[path[-1]] = _json_copy(normalized)
-
-
-def _legacy_keys(values: Mapping[str, Any]) -> dict[str, Any]:
-    return {
-        str(key): _json_copy(value)
-        for key, value in values.items()
-        if str(key).startswith(("transit_view_", "metro_view_"))
-    }
-
-
-def migrate_legacy_settings(
-    settings: Mapping[str, Any],
-    *,
-    base: Mapping[str, Any] | None = None,
-) -> dict[str, Any]:
-    """把旧版扁平视图键转换为当前版本文档，不再保留运行时旧键。"""
-    if not isinstance(settings, Mapping):
-        raise TypeError("legacy settings must be a mapping")
-    values = _settings_values(settings)
-    legacy = _legacy_keys(values)
-
-    result = default_view_settings()
-    result["transit"].pop("line_color_mode")
-    result["transit"].pop("station_name_placement")
-    transit = result["transit"]
-    metro = result["metro"]
-
-    # 公共交通视图设置。
-    _put(transit, ("mask",), values, "transit_view_mask_strength")
-    _put(transit, ("base_layers", "water"), values,
-         "transit_view_base_water")
-    _put(transit, ("base_layers", "road"), values,
-         "transit_view_base_road")
-    _put(transit, ("base_layers", "district"), values,
-         "transit_view_base_district")
-    _put_list(transit, ("types",), values, "transit_view_types")
-    _put_list(transit, ("line_ids",), values, "transit_view_line_ids")
-    _put(transit, ("stations", "enabled"), values,
-         "transit_view_stations")
-    _put(transit, ("stations", "size"), values,
-         "transit_view_station_size")
-    _put(transit, ("stations", "merge"), values,
-         "transit_view_station_merge", "transit_view_station_merge_enabled")
-    _put(transit, ("stations", "merge_range"), values,
-         "transit_view_station_merge_range")
-    _put(transit, ("facilities", "names_enabled"), values,
-         "transit_view_facility_names_enabled",
-         "transit_view_station_names_enabled")
-    _put(transit, ("line_label", "enabled"), values,
-         "transit_view_line_label_enabled", "transit_view_line_names_enabled")
-    _put(transit, ("line_label", "size"), values,
-         "transit_view_line_label_size")
-    _put(transit, ("line_label", "interval"), values,
-         "transit_view_line_label_interval")
-    _put(transit, ("line_width",), values, "transit_view_line_width")
-    _put(transit, ("auto_color",), values, "transit_view_auto_color")
-    _put(transit, ("facilities", "enabled"), values,
-         "transit_view_facilities_enabled")
-    _put(transit, ("facilities", "icon_size"), values,
-         "transit_view_facility_icon_size")
-    _put(transit, ("facilities", "density"), values,
-         "transit_view_facility_density")
-    _put(transit, ("facilities", "min_zoom"), values,
-         "transit_view_facility_min_zoom")
-    _put(transit, ("ordinary_pois",), values,
-         "transit_view_ordinary_pois")
-    for old, new in (
-        ("transit_view_label_scale", "label_scale"),
-        ("transit_view_icon_scale", "icon_scale"),
-        ("transit_view_palette_index", "palette_index"),
-        ("transit_view_title_scale", "title_scale"),
-    ):
-        _put(transit, ("presentation", new), values, old)
-
-    # RMP 只迁移生成所需字段，旧展示设置退休。
-    _put_list(metro, ("types",), values, "metro_view_types")
-    _put_list(metro, ("line_ids",), values, "metro_view_line_ids")
-    for name in ("adaptive_scale", "adaptive_strength", "spacing"):
-        _put(metro, ("diagram", name), values, "metro_view_" + name)
-    _put(metro, ("schematic_water",), values, "metro_view_water")
-    _put(metro, ("water_smoothing",), values, "metro_view_water_smoothing")
-    _put(metro, ("facilities", "enabled"), values, "metro_view_facilities_enabled")
-
-    result["migrated"] = bool(legacy)
-    if legacy:
-        result.setdefault('migration', {}).setdefault('theme_sizes', {})['legacyDefaults'] = True
+def migrate_legacy_settings(settings: Mapping[str, Any], *, base=None) -> dict[str, Any]:
+    """现代视图字段覆盖旧扁平设置，未迁移的用户设置留在原文件。"""
+    values = _flat_values(settings)
+    if not values and base is None:
+        return default_view_settings()
+    result = {"migrated": bool(values), "version": VIEWS_VERSION}
+    for name, paths in _FLAT_OPTIONS.items():
+        section = result[name] = {}
+        for path, aliases in paths.items():
+            for alias in aliases:
+                key = f"{name}_view_{alias}"
+                if key in values:
+                    target = section
+                    *parents, leaf = path.split(".")
+                    for parent in parents:
+                        target = target.setdefault(parent, {})
+                    target[leaf] = values[key]
+                    break
+    if values:
+        result["migration"] = {"theme_sizes": {"legacyDefaults": True}}
     if base is not None:
         base = deepcopy(dict(base))
         _migrate_line_label_aliases(base.get("transit", {}))
         result = _deep_merge(result, base)
-    if base is None and legacy:
-        result.pop("schematic_contract", None)
-        result.pop("display_contract", None)
     return _normalize_document(result)
 
 
-def _read_legacy_values(directory: str | Path | None) -> dict[str, Any]:
-    raw = _read_json(settings_path(directory))
-    return {} if raw is None else _settings_values(raw)
-
-
-def load_view_settings(directory: str | Path | None = None) -> dict[str, Any]:
-    """加载当前版本视图设置，并在首次使用时迁移旧设置。"""
-    path = views_path(directory)
-    raw = _read_json(path) if path.exists() else None
-    if raw is not None:
-        try:
-            if raw.get("version", 1) == 1:
-                legacy = _read_legacy_values(directory)
-                legacy.update(raw.get("legacy", {}))
-                legacy.update(_legacy_keys(raw))
-                return migrate_legacy_settings(legacy, base=raw)
+def load_view_settings(directory: str | Path | None = None, *, settings=None) -> dict[str, Any]:
+    """仅在没有当前视图文档时使用旧设置，读取不写盘。"""
+    raw = _read_json(views_path(directory))
+    try:
+        if raw is not None and _version(raw.get("version", 1)) != 1:
             return _normalize_document(raw)
-        except (TypeError, ValueError):
-            # 损坏或较新版本的视图文件不能被覆盖；回退默认值，待显式保存时修复。
-            return default_view_settings()
-
-    legacy = _read_legacy_values(directory)
-    if _legacy_keys(legacy):
-        migrated = migrate_legacy_settings(legacy)
-        # 迁移尽力保存；目录只读时返回内存结果，保存成功后下次无需依赖旧设置。
-        return migrated
-    return default_view_settings()
+        if settings is None:
+            settings = _read_json(settings_path(directory)) or {}
+        if raw is None:
+            return migrate_legacy_settings(settings)
+        legacy = _flat_values(settings)
+        legacy.update(raw.get("legacy", {}))
+        legacy.update(_flat_values(raw))
+        return migrate_legacy_settings(legacy, base=raw)
+    except (TypeError, ValueError):
+        # 损坏或较新版本的文件保留原状。
+        return default_view_settings()
 
 
 def save_view_settings(settings: Mapping[str, Any],

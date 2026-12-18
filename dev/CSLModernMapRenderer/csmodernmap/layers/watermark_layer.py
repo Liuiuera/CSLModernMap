@@ -63,7 +63,7 @@ class WatermarkLayer(Layer):
     ) -> None:
         """直接在给定 PIL Image 上绘制水印（原地修改 image）。
 
-        document: MapDocument 或 legacy MapData（读取
+        document: MapDocument（读取
         city_name/generated/traffic 属性，两者同形）。
         raster_scale: 抗锯齿栅格倍率；主题已经解析元素倍率。
         custom_text: 自定义附加文字（优先级高于 style 内嵌）。

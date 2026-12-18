@@ -1,3 +1,4 @@
+import {fromGeo} from './routing/geometry';
 import {i18n} from './i18n';
 import {setButtonContent} from './control-icons';
 import type {SearchFeature} from './preview-search';
@@ -45,7 +46,7 @@ export class TransitDetails {
     this.highlight(null);
   }
 
-  private back(): void {
+  back(focusSearch = true): void {
     if (this.line && this.station) {
       const id = String(this.line.properties.lineId);
       this.line = undefined; this.render(false);
@@ -53,7 +54,7 @@ export class TransitDetails {
     }
     else {
       this.close();
-      document.querySelector<HTMLInputElement>('.preview-search input')?.focus();
+      if (focusSearch) document.querySelector<HTMLInputElement>('.preview-search input')?.focus();
     }
   }
 
@@ -81,7 +82,7 @@ export class TransitDetails {
       for (const side of ['origin', 'destination'] as const) {
         const button = document.createElement('button'); button.type = 'button';
         setButtonContent(button, navText(side === 'origin' ? 'start' : 'end'), side === 'origin' ? 'map-pin' : 'flag');
-        button.onclick = () => this.navigation.choosePlace(side, [lat*111195, 0, -lon*111195],
+        button.onclick = () => this.navigation.choosePlace(side, fromGeo([lon, lat]),
           {name: feature.properties.name || navText('station'), geometry: feature.geometry,
             target: {stopIds: stationStopIds(feature.properties)}});
         actions.append(button);

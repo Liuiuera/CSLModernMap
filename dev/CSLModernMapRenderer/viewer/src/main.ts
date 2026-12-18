@@ -22,13 +22,17 @@ import { queryRenderedFeatures, queryRenderedFeaturesOnce, setFeatureQueryErrorH
 import {ArtworkView, type ArtworkDelivery, type ArtworkTool, type ArtworkObserveAction, type ArtworkPick} from './artwork-view';
 import {embeddedProvider, httpProvider, loadSceneFonts, type ResourceProvider,
   type FullTheme, type SceneManifest, type EmbeddedPayload} from './scene-resources';
-import {LOCAL_METERS_PER_DEGREE, buildRoadLayers, roadFilter, roadColor, roadWidth,
+import {fromGeo, geoBounds, geoCorners} from './routing/geometry';
+import {buildRoadLayers, roadFilter, roadColor, roadWidth,
   navigationWidth, navigationWidthMeters, trafficLayers, trafficStyles, trafficColor,
   type RoadLayer} from './road-paint';
 import {applyPreviewQuality, htmlPreviewQuality, previewTolerance, readPreviewQuality, DEFAULT_PREVIEW_QUALITY,
   type PreviewQuality} from './preview-quality';
 import type { Edge, Endpoint, RouteResult } from './routing/types';
 import './interface-style.css';
+import {installMapControls, savedSizes} from './map-controls';
+import {browseCamera} from './browse-camera';
+import './responsive.css';
 
 // 单文件导出模式：整份场景（manifest + sources + 图片）已内联在
 // window.__CSL_SCENE__ 中，worker 源码由 __CSL_SCENE_WORKER_SRC__ 提供。
@@ -47,7 +51,10 @@ if (QUALITY_SAMPLE) {
   window.__CSL_SCENE_WORKER_SRC__ = worker;
   document.body.classList.add('quality-sample');
 }
-const EMBEDDED = !!(globalThis as any).__CSL_SCENE__;
+const EMBEDDED = !!window.__CSL_SCENE__;
+const browsing = EMBEDDED && !QUALITY_SAMPLE;
+// 导出时指定的初始区域有自己的取景和裁剪边界。
+const coverMap = browsing && !window.__CSL_SCENE__!.manifest.initialRegion;
 void setLanguage(document.documentElement.lang || 'zh-CN');
 if (EMBEDDED) {
   try {
@@ -68,7 +75,6 @@ type PreviewCommand = { type: string; inspectorSession?: number; sceneId?: strin
   tool?: ArtworkTool; action?: ArtworkObserveAction;
   quality?: PreviewQuality; requestId?: string;
   theme?: FullTheme; layer?: string; visible?: boolean; mode?: string;
-  bounds?: [[number, number], [number, number]];
   options?: Record<string, any>; appearance?: 'light' | 'dark';
   language?: string; rotation?: number; worldBounds?: [number, number, number, number];
   featureId?: string; selection?: any; locate?: boolean; data?: GeoJSON.FeatureCollection;
@@ -102,7 +108,7 @@ const sourceIds: Record<string, string> = { roads: 'roads',
   proceduralObjects: 'procedural-objects', inspectorSelection: 'inspector-selection', searchSelection: 'search-selection',
   buildingHighlight: 'building-highlight' };
 let initialQualityRecovery: string[] = [];
-let previewQuality = EMBEDDED ? htmlPreviewQuality(window.__CSL_SCENE__!.manifest.htmlQuality ?? 'standard')
+let previewQuality = EMBEDDED ? savedSizes(htmlPreviewQuality(window.__CSL_SCENE__!.manifest.htmlQuality ?? 'standard'))
   : readPreviewQuality(window.__CSL_PREVIEW_QUALITY__ ?? DEFAULT_PREVIEW_QUALITY,
       DEFAULT_PREVIEW_QUALITY, fields => { initialQualityRecovery = fields; });
 const railwayLayers: string[] = [];
@@ -263,19 +269,19 @@ const terrain = new PreviewTerrain(map, () => {
 }, stage => preview3d.setStage(stage));
 function syncTerrain(): void {
   const manifest = currentManifest;
-  if (EMBEDDED || !manifest?.preview3d || !sceneProvider) {
+  if (!manifest?.preview3d || !sceneProvider) {
     terrain.clear();
     return;
   }
   const key = JSON.stringify([manifest.sceneId, manifest.world.bounds]);
-  if (!preview3d.enabled) {
+  if (preview3d.mode !== 'terrain') {
     terrain.clear(key);
     return;
   }
   void terrain.load(key, sceneProvider, manifest.preview3d.url)
     .catch(error => reportError(error, {sceneId: manifest.sceneId, revision: manifest.revision, stage: 'preview3d'}, false));
 }
-preview3d.onEnabledChanged = syncTerrain;
+preview3d.onViewChanged = syncTerrain;
 const navigation: NavigationControl = new NavigationControl(map,
   () => selectionMode || selectionStart !== null,
   navigationPlaceAt, {properties: navigationRoadStyle,
@@ -286,7 +292,6 @@ let rideRoute: RouteResult | null = null;
 let rideStopIds = new Set<string>(), rideLineIds = new Set<number>();
 let rideBuildingIds = new Set<string>();
 navigation.onRideSegmentsOnlyChanged = (route, stations) => {
-  syncBridgeStyle();
   if (route === rideRoute) return;
   rideRoute = route;
   const rides = route?.legs?.filter(leg => leg.mode === 'ride') ?? [];
@@ -297,7 +302,7 @@ navigation.onRideSegmentsOnlyChanged = (route, stations) => {
   updateTransitFilters(selectedTransitRouteIds());
   labelLayoutKey = ''; scheduleLabels();
 };
-preview3d.onToggle = enabled => navigation.simulation.set3DEnabled(enabled);
+preview3d.onToggle = mode => navigation.simulation.setView(mode);
 let quickLayersEnabled = EMBEDDED;
 let quickSymbolLayers: Record<string, boolean> | undefined;
 let quickLayerState: Record<string, boolean> | undefined;
@@ -322,7 +327,7 @@ const previewControls = new PreviewControls(navigation, feature => {
   if (visible) hidden.delete(mode); else hidden.add(mode);
   updateTransitViewLayout();
   transitBadgeLayoutKey = ''; labelLayoutKey = ''; scheduleLabels();
-}, () => fitBounds(CAMERA_TRANSITION_MS), delta => {
+}, resetMapView, delta => {
   navigation.simulation.stop(); map.zoomTo(map.getZoom() + delta);
 }, type => {
   if (type === 'mapInteractionGuideOpened') navigation.simulation.stop();
@@ -339,6 +344,15 @@ const previewControls = new PreviewControls(navigation, feature => {
   !EMBEDDED && new URLSearchParams(location.search).get('desktopUi') === '1'
     ? delta => postEvent('requestMapRotation', {delta}) : undefined);
 map.addControl(previewControls.viewControl, 'bottom-right');
+let browseView: ReturnType<typeof browseCamera> | undefined;
+let interacted = false;
+if (coverMap) map.on('movestart', event => { if (event.originalEvent) interacted = true; });
+function resetMapView(): void {
+  if (browseView) { preview3d.reset(false); browseView.home(CAMERA_TRANSITION_MS); }
+  else fitBounds(CAMERA_TRANSITION_MS);
+}
+installMapControls(map, preview3d, resetMapView, browsing ? previewQuality : undefined,
+  quality => void dispatch({type:'setPreviewQuality',quality}), () => previewControls.handleBack(), () => previewControls.showGuide(false));
 function updateZoomControls(): void {
   previewControls.setZoomAvailability(map.getZoom() < map.getMaxZoom(), map.getZoom() > map.getMinZoom());
 }
@@ -417,8 +431,8 @@ function painterOrderedOpacity(value: number): ExpressionSpecification {
   return ['*', value, ['coalesce',
     ['number', ['get', '__csl_preview_water_opacity']], 1]] as ExpressionSpecification;
 }
-// 草稿按画布比例绘制，单文件地图沿用导出样式。
-function usesDistanceSizing(): boolean { return (!EMBEDDED || QUALITY_SAMPLE) && artworkBrowseTheme === null; }
+// 离线浏览沿用紧凑的标注比例，编辑预览及其质量样例使用宿主比例。
+function usesDistanceSizing(): boolean { return artworkBrowseTheme === null; }
 const distanceZooms = [11, 13, 15, 17] as const;
 function distanceSize(middle: number, zoom: number, farSize = middle * .75): number {
   const [far, start, end, near] = distanceZooms;
@@ -438,7 +452,7 @@ function scaledLine(width: NumericStyle): NumericStyle {
   return usesDistanceSizing() ? distanceExpression(z => ['*', lineScaleAt(z), width]) : width;
 }
 function previewFontSize(base: number, zoom: number): number {
-  const middle = base * previewQuality.textPercent / 100;
+  const middle = base * previewQuality.textPercent / 100 * (browsing ? .83 : 1);
   return usesDistanceSizing() ? distanceSize(middle, zoom, Math.min(middle * .5, 10)) : base;
 }
 function navigationRoadStyle(edge: Edge): Record<string, unknown> {
@@ -450,10 +464,11 @@ function navigationRoadStyle(edge: Edge): Record<string, unknown> {
 let roadLayers: RoadLayer[] = [];
 let bridgeIds: number[] | undefined;
 function syncBridgeStyle(): void {
-  // 车标、导航线和路况仍是贴地图层，显示它们时暂时恢复原道路。
+  // 路况贴地绘制，保留对应的道路并淡化桥面，避免遮挡路况色。
   const traffic = currentManifest?.sources.traffic && currentManifest.layers.traffic !== false;
-  const ids = traffic || navigation.hasRoute ? undefined : terrain.ids;
-  terrain.bridges?.updatePaint(currentTheme?.road, ids && currentManifest?.layers.road !== false ? roadOpacity() : 0);
+  const ids = traffic ? undefined : terrain.ids;
+  const opacity = currentManifest?.layers.road === false ? 0 : roadOpacity();
+  terrain.bridges?.updatePaint(currentTheme?.road, traffic ? opacity * .45 : opacity);
   if (bridgeIds === ids) return;
   bridgeIds = ids;
   for (const layer of roadLayers) map.setFilter(layer.id, roadFilter(currentTheme?.road, layer, bridgeIds));
@@ -696,8 +711,8 @@ function baseStationMetrics(): {outer: number; radius: number; stroke: number} {
 }
 function stationScale(outer: number, zoom: number): number {
   if (!usesDistanceSizing() || outer === 0) return 1;
-  const middle = outer * previewQuality.linePercent / 100;
-  return distanceSize(middle, zoom, Math.min(middle * .75, 3)) / outer;
+  const middle = outer * previewQuality.linePercent / 100 * (browsing ? .63 : 1);
+  return distanceSize(middle, zoom, Math.min(middle * .75, browsing ? 2 : 3)) / outer;
 }
 function stationRadius(): number {
   const {outer} = baseStationMetrics();
@@ -721,7 +736,7 @@ function updateStationSizes(): void {
 }
 function poiSize(transit: boolean, zoom: number): number {
   const base = transit ? Number(contextOptions.facility_icon_size ?? 24) : Number(token('poi').size ?? 18);
-  const middle = base * previewQuality.iconPercent / 100;
+  const middle = base * previewQuality.iconPercent / 100 * (browsing ? .78 : 1);
   return usesDistanceSizing() ? distanceSize(middle, zoom, Math.min(middle * .5, 12)) : base;
 }
 function poiStyle(transit: boolean): NumericStyle {
@@ -1258,6 +1273,9 @@ function bridgeAt(point: {x: number; y: number}) {
     && item.rank === (feature.properties.rank ?? 0));
   if (layer) return {...feature, source: 'roads', layer: {id: layer.id}};
 }
+function featureById(features: GeoJSON.Feature[] | undefined, id: string) {
+  return features?.find(feature => String(feature.properties?.featureId ?? feature.id) === id);
+}
 function navigationPlaceAt(point: {x: number; y: number}): Endpoint['place'] {
   const layers = ['pois', 'transit-pois', 'tv-poi', 'stations', 'tv-station', 'tv-station-interchange', ROUTE_STOP_LAYER,
     BUILDINGS_3D, 'buildings', 'poi-area', ...roadLayers.map(layer => layer.id)];
@@ -1277,7 +1295,10 @@ function navigationPlaceAt(point: {x: number; y: number}): Endpoint['place'] {
     const road = bridgeAt(point) ?? features.find(f => f.properties?.roadId != null);
     if (!road) return undefined;
     const roadIds = featureIds(road.properties.roadIds);
-    return {name: String(road.properties.name || ''), geometry: road.geometry,
+    // Navigation keeps the full fragment even when the endpoint's tile leaves the viewport.
+    const id = road.properties.growthId ?? road.properties.featureId ?? road.id;
+    const fragment = featureById(sourceData.roads.features, String(id));
+    return {name: String(road.properties.name || ''), geometry: (fragment ?? road).geometry,
       target: roadIds.length ? {roadIds} : {roadId: String(road.properties.roadId)}};
   }
   const building = sourceData.buildings?.features?.find((f: any) =>
@@ -1363,9 +1384,9 @@ function restoreInspectorSelection(selection: any): void {
   const candidates = sourceKey ? (sourceData[sourceKey]?.features ?? []) : [];
   const identityKey = ['roadId', 'buildingId', 'poiId', 'stationId', 'lineId', 'areaId']
     .find(key => selection.properties?.[key] != null);
-  const feature = identityKey
-    ? candidates.find((f: any) => String(f.properties?.[identityKey]) === String(selection.properties[identityKey]))
-    : candidates.find((f: any) => String(f.properties?.featureId ?? f.id) === String(selection.featureId));
+  const exact = sourceKey === 'roads' || !identityKey ? featureById(candidates, String(selection.featureId)) : undefined;
+  const feature = exact ?? (identityKey && candidates.find((f: any) =>
+    String(f.properties?.[identityKey]) === String(selection.properties[identityKey])));
   if (!feature) { setInspectorHighlight(null); inspectorSelectedFeature = null; return; }
   inspectorSelectionId = String(feature.properties?.featureId ?? feature.id);
   inspectorSelectedFeature = feature;
@@ -1407,8 +1428,9 @@ function inspectFeature(feature: any, point: {x: number; y: number}, artwork?: A
   inspectorSelectionId = featureId;
   const originalSource = feature.source === 'map-pois-displaced' ? sourceData.pois
     : feature.source === 'transit-view-pois-displaced' ? sourceData.transitViewPois
+    : feature.source === 'buildings' ? sourceData.buildings
     : descriptor.objectType === 'water' ? sourceData.water : undefined;
-  const original = originalSource?.features.find((item: any) => String(item.properties?.featureId ?? item.id) === featureId) ?? feature;
+  const original = featureById(originalSource?.features, featureId) ?? feature;
   inspectorSelectedFeature = original;
   setInspectorHighlight(original);
   postEvent('objectSelected', {
@@ -1449,11 +1471,7 @@ function outputBearing(rotation: number): number {
   return (360 - value) % 360;
 }
 function fitWorldBounds(bounds: [number, number, number, number], padding = 28, duration = 0): void {
-  const [x0, z0, x1, z1] = bounds;
-  map.fitBounds([
-    [-z1 / LOCAL_METERS_PER_DEGREE, x0 / LOCAL_METERS_PER_DEGREE],
-    [-z0 / LOCAL_METERS_PER_DEGREE, x1 / LOCAL_METERS_PER_DEGREE],
-  ], {padding, duration, pitch: 0, bearing: outputBearing(outputRotation), linear: true});
+  map.fitBounds(geoBounds(bounds), {padding, duration, pitch: 0, bearing: outputBearing(outputRotation), linear: true});
 }
 function fitBounds(duration = 0): void {
   navigation.simulation.stop(duration === 0);
@@ -1958,7 +1976,8 @@ function applySceneSource(manifest: SceneManifest, key: string, data: any): void
   const source = map.getSource(id) as maplibregl.GeoJSONSource | undefined;
   if (source) source.setData(data);
   else map.addSource(id, {type: 'geojson', data, maxzoom: key === 'labels' ? 14 : 18,
-    buffer: 256, tolerance: previewTolerance(key, previewQuality), promoteId: 'featureId'});
+    buffer: key === 'buildings' || key === 'roads' ? 128 : 256,
+    tolerance: previewTolerance(key, previewQuality), promoteId: 'featureId'});
 }
 
 async function applySceneIcons(provider: ResourceProvider, manifest: SceneManifest, current: () => boolean, signal: AbortSignal): Promise<void> {
@@ -2070,9 +2089,10 @@ async function loadScene(provider: ResourceProvider, requestedRevision: number,
   }
   currentSceneId = manifest.sceneId; currentRevision = manifest.revision;
   currentManifest = manifest; currentTheme = manifest.theme; sceneProvider = provider;
+  preview3d.terrainAvailable = !!manifest.preview3d && !QUALITY_SAMPLE;
   preview3d.setAvailable(!preserveArtwork && (EMBEDDED || !manifest.exportRegion));
   labelLayoutKey = '';
-  map.setMaxBounds(manifest.exportRegion ? manifest.world.geoBounds : null);
+  if (!coverMap) map.setMaxBounds(manifest.exportRegion ? manifest.world.geoBounds : null);
   const mark = (key: string) => appliedSources.set(key, sourceVersion(key));
   for (const key of Object.keys(sourceIds)) {
     if (key === 'traffic') continue;
@@ -2231,6 +2251,10 @@ async function loadScene(provider: ResourceProvider, requestedRevision: number,
       if (!current()) return;
       postEvent('scenePresentationReady', {...identity, performance: {
         completion:'idle', presentationMs: performance.now() - applied, totalMs: performance.now() - trace.origin}});
+      if (coverMap && !browseView) {
+        browseView = browseCamera(map, manifest.world.geoBounds, outputBearing(outputRotation));
+        browseView.open(!interacted && !navigation.isOpen && !preview3d.enabled);
+      }
       window.setTimeout(() => { if (current()) navigation.prewarm(); }, 0);
     };
     map.once('idle', presentationListener); map.triggerRepaint();
@@ -2427,9 +2451,7 @@ async function dispatch(command: PreviewCommand): Promise<void> {
       const bounds = command.worldBounds;
       if (!bounds || bounds.length !== 4 || !bounds.every(Number.isFinite) || bounds[0] >= bounds[2] || bounds[1] >= bounds[3])
         throw new Error('Invalid artwork closeup bounds');
-      const [x0, z0, x1, z1] = bounds;
-      artworkView.locate([[x0,z0],[x0,z1],[x1,z1],[x1,z0]].map(([x,z]) =>
-        [-z/LOCAL_METERS_PER_DEGREE, x/LOCAL_METERS_PER_DEGREE]));
+      artworkView.locate(geoCorners(bounds));
     } else if (command.type === 'cancelArtworkLocate' && artworkView.matches(command.documentEpoch, command.artworkRevision)) {
       artworkView.cancelPendingLocation();
     }
@@ -2447,7 +2469,7 @@ async function dispatch(command: PreviewCommand): Promise<void> {
         'applyTheme', 'setLayerVisibility', 'setLabelVisibility', 'setOutputRotation', 'setContextMode',
         'beginSelection', 'clearSelection', 'setSelection', 'setInspectorSession', 'clearObjectSelection', 'restoreObjectSelection',
         'locateObject', 'selectCatalogBuilding', 'setBuildingHighlight', 'showMapInteractionGuide'].includes(command.type)) artworkView.leave();
-  if (['focusGeoBounds', 'beginSelection', 'locateObject', 'selectCatalogBuilding'].includes(command.type)) navigation.simulation.stop();
+  if (['beginSelection', 'locateObject', 'selectCatalogBuilding'].includes(command.type)) navigation.simulation.stop();
   switch (command.type) {
     case 'setSampleCamera':
       if (QUALITY_SAMPLE && command.options) map.jumpTo(command.options);
@@ -2513,10 +2535,16 @@ async function dispatch(command: PreviewCommand): Promise<void> {
       artworkView.keepOverlayLayersHidden();
       break;
     case 'setOutputRotation': applyOutputRotation(command.rotation ?? 0); break;
-    case 'focusGeoBounds': if (command.bounds) await focusGeoBounds(command.bounds); break;
     case 'beginSelection': artworkView.flushViewport(); preview3d.suspendSelection(); selectionMode = true; map.getCanvas().style.cursor = 'crosshair'; document.body.classList.add('selecting'); break;
     case 'clearSelection': clearWorldSelection(); break;
-    case 'setSelection': selectedWorldBounds = command.worldBounds ?? null; drawWorldSelection(); break;
+    case 'setSelection':
+      selectedWorldBounds = command.worldBounds ?? null;
+      drawWorldSelection();
+      if (command.locate && selectedWorldBounds) {
+        navigation.simulation.stop();
+        await focusGeoBounds(geoBounds(selectedWorldBounds));
+      }
+      break;
     case 'setInspectorSession':
       if (inspectorSession !== command.inspectorSession) objectCard?.remove();
       inspectorSession = command.inspectorSession!;
@@ -2538,7 +2566,7 @@ async function dispatch(command: PreviewCommand): Promise<void> {
     case 'setPreviewUiState':
       if (!EMBEDDED && typeof command.immersive === 'boolean') {
         immersive = command.immersive;
-        previewControls.setImmersive(immersive); navigation.setImmersive(immersive);
+        previewControls.setImmersive(immersive);
       }
       if (command.layers) quickLayerState = {...quickLayerState, ...command.layers};
       if (command.pendingLayers) pendingQuickLayers = new Set(command.pendingLayers);
@@ -2561,7 +2589,9 @@ async function dispatch(command: PreviewCommand): Promise<void> {
 } }
 window.cslPreview = { dispatch };
 if (import.meta.env.VITE_CSLMM_NATIVE_CHECKS === '1') {
-  window.__CSL_NATIVE_CAMERA__ = () => ({...preview3d.snapshot(), moving: map.isMoving(), extrusion: !!map.getLayer(BUILDINGS_3D)});
+  window.__CSL_NATIVE_CAMERA__ = () => ({...preview3d.snapshot(), moving: map.isMoving(), extrusion: !!map.getLayer(BUILDINGS_3D),
+    zoom:map.getZoom(), center:map.getCenter().toArray(), visible:map.getBounds().toArray(),
+    limit:map.getMaxBounds()?.toArray(), quality:previewQuality});
 }
 window.chrome?.webview?.addEventListener('message', event => { const command = typeof event.data === 'string' ? JSON.parse(event.data) : event.data;
   void dispatch(command as PreviewCommand); });
@@ -2572,13 +2602,9 @@ function clearWorldSelection(report = true): void {
   preview3d.restoreSelection();
   if (report) postEvent('selectionCleared');
 }
-function projectedRegion(bounds: [number, number, number, number]): {x: number; y: number}[] {
-  const [x0,z0,x1,z1] = bounds;
-  return [[x0,z0],[x0,z1],[x1,z1],[x1,z0]].map(([x,z]) => artworkView.project([-z/111195,x/111195]));
-}
 function drawWorldSelection(): void {
   if (!selectedWorldBounds || selectionStart) return;
-  const points = projectedRegion(selectedWorldBounds);
+  const points = geoCorners(selectedWorldBounds).map(point => artworkView.project(point));
   const left = Math.min(...points.map(p => p.x)), top = Math.min(...points.map(p => p.y));
   Object.assign(selection.style, {display: 'block', left: `${left}px`, top: `${top}px`,
     width: `${Math.max(...points.map(p => p.x))-left}px`, height: `${Math.max(...points.map(p => p.y))-top}px`});
@@ -2602,13 +2628,13 @@ window.addEventListener('mouseup', event => {
   if (Math.abs(event.clientX-selectionStart.x)<3 || Math.abs(event.clientY-selectionStart.y)<3) { clearWorldSelection(); return; }
   const points = [[selectionStart.x,selectionStart.y],[selectionStart.x,event.clientY],
     [event.clientX,event.clientY],[event.clientX,selectionStart.y]].map(([x,y]) => map.unproject([
-      Math.max(0,Math.min(rect.width,x-rect.left)),Math.max(0,Math.min(rect.height,y-rect.top))]));
+      Math.max(0,Math.min(rect.width,x-rect.left)),Math.max(0,Math.min(rect.height,y-rect.top))])).map(p => fromGeo(p.toArray()));
   const world = currentManifest?.world.bounds ?? [-8640,-8640,8640,8640];
   const bounds: [number,number,number,number] = [
-    Math.max(world[0],Math.min(...points.map(p=>p.lat*111195))),
-    Math.max(world[1],Math.min(...points.map(p=>-p.lng*111195))),
-    Math.min(world[2],Math.max(...points.map(p=>p.lat*111195))),
-    Math.min(world[3],Math.max(...points.map(p=>-p.lng*111195)))];
+    Math.max(world[0],Math.min(...points.map(p=>p[0]))),
+    Math.max(world[1],Math.min(...points.map(p=>p[2]))),
+    Math.min(world[2],Math.max(...points.map(p=>p[0]))),
+    Math.min(world[3],Math.max(...points.map(p=>p[2])))];
   selectionStart = null; selectionMode = false; suppressNextClick = true;
   map.dragPan.enable(); map.getCanvas().style.cursor = ''; document.body.classList.remove('selecting');
   if (!bounds.every(Number.isFinite) || bounds[2]-bounds[0]<=1e-6 || bounds[3]-bounds[1]<=1e-6) { clearWorldSelection(); return; }

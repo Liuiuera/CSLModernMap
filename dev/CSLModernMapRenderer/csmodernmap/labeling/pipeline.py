@@ -7,7 +7,7 @@ from ..cmm.model import RenderJob
 from ..detail import resolve_detail_policy
 from .collectors import DEFAULT_COLLECTORS, collect_labels
 from .model import FilteredLabel, Label, PlacedLabel
-from .placers import LegacyBaseTextPlacer, PlaceSpace
+from .placers import BaseTextPlacer, PlaceSpace
 from .rules import RuleDecision, RuleTable, load_rule_table, _policy_source
 from .style_resolver import resolve_with_override
 
@@ -63,7 +63,7 @@ class LabelPipeline:
               measure_text: Callable) -> tuple[PlacedLabel, ...]:
         if not labels:
             return ()
-        placer = LegacyBaseTextPlacer(context, mapdata, measure_text)
+        placer = BaseTextPlacer(context, mapdata, measure_text)
         return tuple(placer.place_all(labels, PlaceSpace()))
 
     def run(self, mapdata: Any, job: RenderJob, style: Any, *,
