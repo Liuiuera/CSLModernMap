@@ -9,6 +9,7 @@ from math import ceil, floor
 from typing import Any, Iterable, Mapping
 
 from ...built_area import WORLD_MIN
+from ...cmm.grid_outline import GridOutline
 from ...cmm import DisplayName, FacilityGroup, Polygon, SemanticLevel, Vec2, Vec3
 from .classifier import functional_area_kind
 
@@ -45,6 +46,7 @@ class FacilityGroupCatalog:
     zone_cells: Mapping[tuple[int, int], tuple[int, ...]] = field(default_factory=dict)
     zone_cell_sizes: Mapping[int, float] = field(default_factory=dict)
     zone_boundaries: Mapping[int, Polygon] = field(default_factory=dict)
+    zone_outlines: Mapping[int, GridOutline] = field(default_factory=dict)
     issues: tuple[str, ...] = ()
 
     @cached_property
@@ -58,7 +60,7 @@ class FacilityGroupCatalog:
 
     @cached_property
     def _zone_lookup(self):
-        return _ZoneLookup(self.zone_boundaries, self.zone_cells, self.zone_cell_sizes)
+        return _ZoneLookup(self.zone_boundaries, self.zone_cells, self.zone_cell_sizes, self.zone_outlines)
 
     def group_for_building(self, building_id: int) -> FacilityGroup | None:
         group_id = self.building_to_group.get(int(building_id))
@@ -89,6 +91,7 @@ class _Zone:
     cell: float
     owner_building_id: int | None
     name_source: str = "empty"
+    outline: GridOutline | None = None
 
 
 def _text(value: Any) -> str:
@@ -152,13 +155,14 @@ class _ZoneLookup:
     CELL = 256.0
     MAX_CELLS = 256
 
-    def __init__(self, boundaries, grid_cells, cell_sizes):
+    def __init__(self, boundaries, grid_cells, cell_sizes, outlines=None):
+        self.outlines = outlines or {}
         self.rings = {}
         self.buckets = defaultdict(list)
         self.large = []
         self.grid_cells = grid_cells
         self.cell_sizes = cell_sizes
-        self.grid_sizes = sorted({size for size in cell_sizes.values() if size > 0})
+        self.grid_sizes = sorted({size for size in cell_sizes.values() if size > 0}) if grid_cells else []
         for zone_id, boundary in boundaries.items():
             points = tuple(p for point in boundary.points if (p := _xz(point)) is not None)
             if len(points) < 3:
@@ -167,13 +171,22 @@ class _ZoneLookup:
             # 匹配包含边界的判断规则所用的取整容差。
             bounds = min(xs)-1e-6, min(zs)-1e-6, max(xs)+1e-6, max(zs)+1e-6
             self.rings[zone_id] = points, bounds
-            x0, z0, x1, z1 = (floor(v/self.CELL) for v in bounds)
-            if (x1-x0+1)*(z1-z0+1) > self.MAX_CELLS:
-                self.large.append(zone_id)
-            else:
-                for gx in range(x0, x1+1):
-                    for gz in range(z0, z1+1):
-                        self.buckets[gx, gz].append(zone_id)
+            self._index(zone_id, bounds)
+        for zone_id, outline in self.outlines.items():
+            x, z = outline.origin
+            cell = cell_sizes[zone_id]
+            xs, zs = zip(*(p for ring in outline.rings for p in ring))
+            self._index(zone_id, (x+min(xs)*cell-1e-6, z+min(zs)*cell-1e-6,
+                                  x+max(xs)*cell+1e-6, z+max(zs)*cell+1e-6))
+
+    def _index(self, zone_id, bounds):
+        x0, z0, x1, z1 = (floor(v/self.CELL) for v in bounds)
+        if (x1-x0+1)*(z1-z0+1) > self.MAX_CELLS:
+            self.large.append(zone_id)
+        else:
+            for gx in range(x0, x1+1):
+                for gz in range(z0, z1+1):
+                    self.buckets[gx, gz].append(zone_id)
 
     def containing(self, x, z):
         found = set()
@@ -184,6 +197,10 @@ class _ZoneLookup:
         candidates = self.buckets.get((floor(x/self.CELL), floor(z/self.CELL)), ())
         for zone_id in (*candidates, *self.large):
             if zone_id in found:
+                continue
+            if zone_id in self.outlines:
+                if self.outlines[zone_id].contains(x, z, self.cell_sizes[zone_id]):
+                    found.add(zone_id)
                 continue
             points, (x0, z0, x1, z1) = self.rings[zone_id]
             if x0 <= x <= x1 and z0 <= z <= z1 and _point_in_ring(x, z, points):
@@ -213,7 +230,7 @@ def _zone_from(value: Any, default_cell: float) -> _Zone | None:
     boundary = value.boundary
     points = boundary.points if boundary else ()
     grid_values = tuple((point.x, point.z) for point in value.grid_points)
-    fallback = value.position
+    fallback = value.position or (value.label_point if value.grid_outline else None)
     anchor = (_centre((), fallback=fallback) if fallback is not None
               else _centre(points or grid_values))
     cell = float(getattr(value, "grid_cell", 0.0) or default_cell or 0.0)
@@ -226,7 +243,7 @@ def _zone_from(value: Any, default_cell: float) -> _Zone | None:
         name_source = "game"
     return _Zone(
         zone_id, kind, name, anchor, boundary, grid_values, cell,
-        _id(getattr(value, "owner_building_id", None)), name_source)
+        _id(getattr(value, "owner_building_id", None)), name_source, value.grid_outline)
 
 
 def _building_points(building: Any) -> tuple[Any, ...]:
@@ -323,7 +340,7 @@ def build_facility_groups(mapdata: Any) -> FacilityGroupCatalog:
                   if (zone := _zone_from(item, default_cell)) is not None}
     zones = sorted(zone_by_id.values(), key=lambda item: (KIND_PRIORITY.get(item.kind, 99), item.id))
     issues: list[str] = []
-    has_grid = any(zone.grid_points and zone.cell > 0 for zone in zones)
+    has_grid = any((zone.grid_points or zone.outline) and zone.cell > 0 for zone in zones)
     has_zone_geometry = has_grid or any(zone.boundary for zone in zones)
     if not has_zone_geometry:
         issues.append("PARK_GRID_MISSING")
@@ -331,7 +348,7 @@ def build_facility_groups(mapdata: Any) -> FacilityGroupCatalog:
         issues.extend(
             f"PARK_GRID_PARTIAL:{zone.id}"
             for zone in zones
-            if ((not zone.grid_points or zone.cell <= 0) and not zone.boundary)
+            if ((not zone.grid_points or zone.cell <= 0) and not zone.boundary and not zone.outline)
         )
 
     by_cell: dict[tuple[int, int], list[int]] = defaultdict(list)
@@ -347,7 +364,8 @@ def build_facility_groups(mapdata: Any) -> FacilityGroupCatalog:
                 by_cell[key].append(zone.id)
 
     boundaries = {zone.id: zone.boundary for zone in zones if zone.boundary is not None}
-    lookup = _ZoneLookup(boundaries, by_cell, zone_cell_sizes)
+    outlines = {zone.id: zone.outline for zone in zones if zone.outline}
+    lookup = _ZoneLookup(boundaries, by_cell, zone_cell_sizes, outlines)
     issues.extend(component_issues)
     component_zone: dict[int, _Zone] = {}
     owned_components: set[int] = set()
@@ -538,5 +556,6 @@ def build_facility_groups(mapdata: Any) -> FacilityGroupCatalog:
         zone_cells={cell: tuple(sorted(set(ids))) for cell, ids in by_cell.items()},
         zone_cell_sizes=zone_cell_sizes,
         zone_boundaries=boundaries,
+        zone_outlines=outlines,
         issues=tuple(dict.fromkeys(issues)),
     )

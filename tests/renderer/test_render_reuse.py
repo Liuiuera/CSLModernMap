@@ -205,9 +205,9 @@ def test_grid_fill_and_stroke_share_one_contour_with_preview(monkeypatch, kind):
     calls = []
     original = zone_geometry.grid_rings
 
-    def record(mask, value, cell, *args):
+    def record(mask, value, cell, *args, **kwargs):
         calls.append((value, cell))
-        return original(mask, value, cell, *args)
+        return original(mask, value, cell, *args, **kwargs)
 
     monkeypatch.setattr(zone_geometry, "grid_rings", record)
     layer = DistrictLayer() if kind == "DISTRICT" else ZoneLayer()

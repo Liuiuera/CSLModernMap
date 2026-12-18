@@ -16,6 +16,7 @@ from typing import Any, Mapping, Sequence
 import numpy as np
 
 from .file_format import CMM_VERSIONS, check_cmm
+from .grid_outline import GridOutline
 
 
 class _StringEnum(str, Enum):
@@ -1116,6 +1117,7 @@ class District(_Serializable):
     position: Vec2 | None = None
     source_raw: str = ""
     owner_building_id: int | None = None
+    grid_outline: GridOutline | None = None
 
     def __post_init__(self) -> None:
         self.id = int(self.id)
@@ -1129,6 +1131,11 @@ class District(_Serializable):
         self.grid_points = [point if isinstance(point, Vec2) else Vec2.from_dict(point)
                             for point in self.grid_points]
         self.grid_cell = float(self.grid_cell)
+        if self.grid_outline is not None:
+            if self.grid_points or self.boundary is not None:
+                raise ValueError("Ambiguous district geometry")
+            if not isfinite(self.grid_cell) or self.grid_cell <= 0:
+                raise ValueError("Grid outline requires a positive cell size")
         if self.boundary is not None and not isinstance(self.boundary, Polygon):
             self.boundary = Polygon.from_dict(self.boundary)
         if self.position is not None and not isinstance(self.position, Vec2):
@@ -1155,10 +1162,20 @@ class District(_Serializable):
             return self.boundary.points[0]
         if self.position is not None:
             return self.position
+        if self.grid_outline:
+            return Vec2(*self.grid_outline.centroid(self.grid_cell))
         if self.grid_points:
             return Vec2(sum(p.x for p in self.grid_points) / len(self.grid_points),
                         sum(p.z for p in self.grid_points) / len(self.grid_points))
         return None
+
+    def to_dict(self):
+        data = super().to_dict()
+        if self.grid_outline is None:
+            del data["grid_outline"]
+        else:
+            del data["grid_points"]
+        return data
 
     @property
     def grid_points_xz(self) -> list[tuple[float, float]]:
@@ -1173,6 +1190,8 @@ class District(_Serializable):
             kind=value.get("kind", "DISTRICT"),
             zone_kind=value.get("zone_kind", ZoneKind.OTHER),
             grid_points=value.get("grid_points", []),
+            grid_outline=(GridOutline.from_dict(value["grid_outline"])
+                          if "grid_outline" in value else None),
             grid_cell=float(value.get("grid_cell", 0)),
             boundary=(None if value.get("boundary") is None else Polygon.from_dict(value["boundary"])),
             position=(None if value.get("position") is None else Vec2.from_dict(value["position"])),
@@ -1965,7 +1984,8 @@ class MapDocument(_Serializable):
 
     def to_dict(self) -> dict:
         result = {
-            "schema_version": self.schema_version,
+            "schema_version": ("cmm1.2" if any(d.grid_outline for d in self.districts)
+                               else self.schema_version),
             "metadata": self.metadata.to_dict(),
             "sea_level": self.sea_level,
             "terrain": self.terrain.to_dict(),

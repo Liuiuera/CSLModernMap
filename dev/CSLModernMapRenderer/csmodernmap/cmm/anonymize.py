@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from typing import Iterable
+from dataclasses import replace
 
 from .model import (
     DisplayName,
@@ -72,6 +73,9 @@ def _all_coordinates(document: MapDocument) -> Iterable[tuple[float, float]]:
         for point in building.footprint.points:
             yield point.x, point.z
     for district in document.districts:
+        if district.grid_outline:
+            for x, z, _, _ in district.grid_outline.rectangles(district.grid_cell):
+                yield x, z
         for point in district.grid_points:
             yield point.x, point.z
         if district.boundary:
@@ -189,6 +193,10 @@ def anonymize(
         building.display_name = _anonymous_name(building.display_name)
         building.source_raw = ""
     for district in result.districts:
+        if district.grid_outline:
+            x, z = district.grid_outline.origin
+            origin = (_round_grid(x-dx, quantize), _round_grid(z-dz, quantize))
+            district.grid_outline = replace(district.grid_outline, origin=origin) if keep_geometry else None
         district.grid_points = [_v2(point, dx, dz, quantize)
                                 for point in district.grid_points]
         district.boundary = _polygon(

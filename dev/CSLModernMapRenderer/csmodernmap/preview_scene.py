@@ -285,9 +285,9 @@ def preview_source_signatures(style, options, *, prepare=False):
             options.get("district_ids") is None,
             options.get("park_ids") is None,
             {key: data.get("district", {}).get(key)
-             for key in ("smooth_blur", "smooth_iters", "contour_upscale")},
+             for key in ("smooth_blur", "smooth_iters", "contour_upscale", "vector_smoothing")},
             {key: data.get("zone", {}).get(key)
-             for key in ("smooth_blur", "smooth_iters", "contour_upscale")},
+             for key in ("smooth_blur", "smooth_iters", "contour_upscale", "vector_smoothing")},
         ],
     }
     dependencies["zones"] = dependencies["districts"]
@@ -534,18 +534,21 @@ def _area_features(document, options):
         zones.append(area(item, coordinates, sourceAreaIds=source_ids))
 
     bounds = layer_grid_bounds(document)
-    grid_parks = [item for item in functional if item.grid_points]
+    grid_parks = [item for item in functional if item.grid_points or item.grid_outline]
     for items, target, cell, key in (
             (administrative, districts, document.district_cell, "district"),
             (grid_parks, zones, document.park_cell, "zone")):
         contours = district_contours(items, cell, options["style"].get(key, {}), bounds, bounds)
-        for i, (item, rings) in enumerate(contours):
+        for i, (item, parts) in enumerate(contours):
             polygons = []
-            for ring in rings:
-                coordinates = [world_to_geo(x, z) for x, z in ring]
-                if coordinates[0] != coordinates[-1]:
-                    coordinates.append(coordinates[0])
-                polygons.append([coordinates])
+            for rings in parts:
+                polygon = []
+                for ring in rings:
+                    coordinates = [world_to_geo(x, z) for x, z in ring]
+                    if coordinates[0] != coordinates[-1]:
+                        coordinates.append(coordinates[0])
+                    polygon.append(coordinates)
+                polygons.append(polygon)
             # 预览保留旧文件中网格不可用时的边界。
             if not polygons and item.boundary:
                 geometry = _polygon_geometry(item.boundary.points)

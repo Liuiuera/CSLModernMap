@@ -58,7 +58,7 @@ def visible_administrative_districts(source) -> list:
 
 
 def region_renderable(item):
-    return bool(item.grid_points or (item.boundary and len(item.boundary.points) >= 3))
+    return bool(item.grid_outline or item.grid_points or (item.boundary and len(item.boundary.points) >= 3))
 
 
 def renderable_administrative_districts(source, show_ids=None) -> list:
@@ -74,17 +74,33 @@ def draw_districts(agg, ctx, document, items, cell, cfg, colors, alpha, pen):
     view = (ctx.world_x0, ctx.world_z0, ctx.world_x1, ctx.world_z1)
     contours = district_contours(items, cell, cfg, layer_grid_bounds(document), view, ctx.transform)
     borders = []
-    for index, (_, rings) in enumerate(contours):
-        for ring in rings:
-            coords = array("d", (v for xy in ring for v in xy))
-            if alpha > 0:
+    for index, (item, polygons) in enumerate(contours):
+        for rings in polygons:
+            if len(rings) > 1 and alpha > 0:
+                # One compound fill. Winding is opposite for holes even after rotation.
+                path = aggdraw.Path()
+                for i, ring in enumerate(rings):
+                    signed = sum(a[0]*b[1]-b[0]*a[1] for a, b in zip(ring, ring[1:]+ring[:1]))
+                    if (signed > 0) != (i == 0):
+                        ring = ring[::-1]
+                    path.moveto(*ring[0])
+                    for point in ring[1:]:
+                        path.lineto(*point)
+                    path.close()
                 fill = hex_to_rgb(colors[index % len(colors)])
-                agg.polygon(coords, None, aggdraw.Brush(fill, opacity=alpha))
-            if pen is not None:
-                if alpha > 0:
-                    borders.append(coords)
-                else:
-                    agg.line(coords, pen)
+                agg.path(path, None, aggdraw.Brush(fill, opacity=alpha))
+            for ring in rings:
+                coords = array("d", (v for xy in ring for v in xy))
+                if alpha > 0 and len(rings) == 1:
+                    fill = hex_to_rgb(colors[index % len(colors)])
+                    agg.polygon(coords, None, aggdraw.Brush(fill, opacity=alpha))
+                if pen is not None:
+                    if item.grid_outline and cfg.get("vector_smoothing"):
+                        coords.extend(coords[:2])
+                    if alpha > 0:
+                        borders.append(coords)
+                    else:
+                        agg.line(coords, pen)
     # 所有填色完成后再描边，复用同一批像素坐标。
     for coords in borders:
         agg.line(coords, pen)

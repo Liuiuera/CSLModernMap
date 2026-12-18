@@ -161,6 +161,11 @@ def _build_area_mask(
         for district in getattr(source, "park_zones", ()):
             if district.boundary is not None:
                 continue
+            if district.grid_outline:
+                for x0, z0, x1, z1 in district.grid_outline.rectangles(district.grid_cell):
+                    d2.rectangle(((x0-ox)/cell_meters-gx0, (z0-oz)/cell_meters-gz0,
+                                  (x1-ox)/cell_meters-gx0, (z1-oz)/cell_meters-gz0), fill=255)
+                continue
             radius = max(float(district.grid_cell or cell_meters) * 0.5, 0.5)
             for point in district.grid_points:
                 x0 = (point.x - radius - ox) / cell_meters - gx0

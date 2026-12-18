@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using CSLModernMap.Export;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
@@ -100,13 +101,18 @@ namespace CSLModernMap.Exporter
                 return new Dictionary<int, JArray>();
             }
         }
-        private static JObject District(int id, string name, string type, XMLVector3 position, Dictionary<int, JArray> grid, double cell, bool park)
+        private static JObject District(int id, string name, string type, XMLVector3 position, Dictionary<int, JArray> grid, double cell, bool park, XMLMapTileGrid tiles)
         {
             JArray points;
             if (!grid.TryGetValue(id, out points)) points = new JArray();
-            return new JObject { { "id", park ? -(id + 1) : id }, { "name", Name(name, "game") },
+            var area = new JObject { { "id", park ? -(id + 1) : id }, { "name", Name(name, "game") },
                 { "kind", park ? "PARK_ZONE" : "DISTRICT" }, { "zone_kind", Zone(type) },
-                { "grid_points", points }, { "grid_cell", cell }, { "position", position == null ? null : Xz(position) }, { "source_raw", type ?? "" } };
+                { "grid_cell", cell }, { "position", position == null ? null : Xz(position) }, { "source_raw", type ?? "" } };
+            if (tiles == null) area["grid_points"] = points; // legacy snapshot
+            else if (points.Count > 0)
+                area["grid_outline"] = new JObject {
+                    { "origin", new JArray(tiles.OriginX, tiles.OriginZ) }, { "rings", points } };
+            return area;
         }
         private static int? BuildingId(string text, HashSet<int> ids)
         {
@@ -216,14 +222,14 @@ namespace CSLModernMap.Exporter
             JArray districts = new JArray();
             double parkCell = snapshot.ParkCell;
             double districtCell = snapshot.DistrictCell;
-            // Older snapshots may still carry the text grid. Native capture supplies numeric points.
-            var districtGrid = snapshot.DistrictPoints ?? ReadZoneGrid(snapshot.DistrictGrid, "District", issues, out districtCell);
-            var parkGrid = snapshot.ParkPoints ?? ReadZoneGrid(snapshot.ParkGrid, "Park", issues, out parkCell);
+            // Older snapshots may still carry the text grid. Native capture supplies boundary rings.
+            var districtGrid = snapshot.DistrictRings ?? ReadZoneGrid(snapshot.DistrictGrid, "District", issues, out districtCell);
+            var parkGrid = snapshot.ParkRings ?? ReadZoneGrid(snapshot.ParkGrid, "Park", issues, out parkCell);
             JObject districtSources = new JObject();
-            foreach (XMLDistrict d in snapshot.DistrictList) districts.Add(District(d.Id, d.Name, d.Type, d.Position, districtGrid, districtCell, false));
+            foreach (XMLDistrict d in snapshot.DistrictList) districts.Add(District(d.Id, d.Name, d.Type, d.Position, districtGrid, districtCell, false, snapshot.DistrictRings == null ? null : snapshot.MapTileGrid));
             foreach (XMLDistrictPark p in snapshot.ParkList)
             {
-                JObject area = District(p.Id, p.Name, p.Type, p.Position, parkGrid, parkCell, true);
+                JObject area = District(p.Id, p.Name, p.Type, p.Position, parkGrid, parkCell, true, snapshot.ParkRings == null ? null : snapshot.MapTileGrid);
                 bool hasOwner = p.MainBuildingId != 0 && buildingIds.Contains(p.MainBuildingId);
                 area["owner_building_id"] = hasOwner ? new JValue(p.MainBuildingId) : JValue.CreateNull();
                 if (p.MainBuildingId != 0 && !hasOwner)
