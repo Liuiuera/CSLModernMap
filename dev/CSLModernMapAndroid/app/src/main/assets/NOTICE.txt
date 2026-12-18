@@ -1,0 +1,3 @@
+QR scanning uses ZXing Android Embedded 4.3.0 (Journey Mobile) and
+ZXing Core 3.5.4 (ZXing authors), licensed under the Apache License,
+Version 2.0. See THIRD_PARTY_LICENSES.txt in this directory.

@@ -9,6 +9,7 @@ import numpy as np
 import pytest
 
 from csmodernmap.cmm import DocumentSession, MapDocument, Terrain
+from csmodernmap.export_clip import clip_scene_payload
 from csmodernmap.preview_scene import PreviewSceneCompiler, PreviewSceneServer
 from csmodernmap.preview_geojson import _preview_3d_bridges
 from csmodernmap.preview_terrain import preview_3d_grid
@@ -25,7 +26,7 @@ def _heights(grid):
     return values.reshape(grid["rows"], grid["cols"])
 
 
-def test_scene_serves_3d_on_demand_and_excludes_it_from_html(city, modern_style, tmp_path, monkeypatch):
+def test_scene_serves_3d_on_demand_and_embeds_it_in_html(city, modern_style, tmp_path, monkeypatch):
     grid = dict(rows=3, cols=4, cell=100, origin=[-200, -150])
     city["terrain"] = dict(grid, height=dict(grid, data=list(range(12))))
     ground, bridge = city["networks"]
@@ -69,17 +70,30 @@ def test_scene_serves_3d_on_demand_and_excludes_it_from_html(city, modern_style,
             "pierExclusions": [[100, 140]],
         }]
         assert not (bundle.root / "preview3d.json").exists()
-        for region in (None, (-100, -100, 100, 100)):
-            html = payload_from_preview_bundle(bundle, region=region, navigation_enabled=False)
-            assert "preview3d" not in html and "preview3d" not in html["manifest"]
-            assert "preview3d.json" not in html["embedded"]["sources"]
-        assert "preview3d" in bundle.manifest
+        html = payload_from_preview_bundle(bundle, navigation_enabled=False)
+        assert html["manifest"]["preview3d"] == manifest["preview3d"]
+        assert json.loads(html["embedded"]["sources"]["preview3d.json"]) == payload
+        assert calls == [manifest["world"]["bounds"]]
+        region = [-100, -100, 100, 100]
+        cropped = payload_from_preview_bundle(bundle, region=region, navigation_enabled=False)
+        data = json.loads(cropped["embedded"]["sources"]["preview3d.json"])
+        assert calls[-1] == region
+        recropped = clip_scene_payload(html, region)
+        assert json.loads(recropped["embedded"]["sources"]["preview3d.json"]) == data
+        span, = data["bridges"]
+        assert span["points"] == [[0, 12, -100], [0, 12, 100]]
+        assert span["pierExclusions"] == [[80, 120]]
+        assert not span["groundStart"] and not span["groundEnd"]
+        assert span["start"] != span["end"]
+        assert json.loads(bundle.preview3d_payload()) == payload
 
         city["terrain"] = {}
         old = PreviewSceneCompiler.compile_full(
             DocumentSession(MapDocument.from_dict(city)), modern_style, 2, options={"phase": "base"})
         server.replace_bundle(old)
         assert "preview3d" not in old.manifest
+        legacy = payload_from_preview_bundle(old, navigation_enabled=False)
+        assert "preview3d.json" not in legacy["embedded"]["sources"]
         assert server.acknowledge_bundle(old.root.name)
         for unavailable in (url, urljoin(server.manifest_url, "preview3d.json")):
             with pytest.raises(HTTPError) as error:

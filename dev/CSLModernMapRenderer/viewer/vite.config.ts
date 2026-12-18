@@ -5,7 +5,7 @@ import { dirname, resolve } from 'node:path';
 
 const workerSource = resolve(
   'node_modules/maplibre-gl/dist/maplibre-gl-worker.mjs');
-const workerTarget = resolve('dist/assets/maplibre-gl-csp-worker.js');
+let dist: string;
 
 export default defineConfig({
   base: './',
@@ -26,7 +26,9 @@ export default defineConfig({
     },
   }, {
     name: 'copy-maplibre-csp-worker',
+    configResolved(config) { dist = config.build.outDir; },
     closeBundle() {
+      const workerTarget = resolve(dist, 'assets/maplibre-gl-csp-worker.js');
       mkdirSync(dirname(workerTarget), { recursive: true });
       copyFileSync(workerSource, workerTarget);
       const lock = JSON.parse(readFileSync('package-lock.json', 'utf8'));
@@ -40,8 +42,8 @@ export default defineConfig({
           }
         }
       }
-      writeFileSync('dist/THIRD_PARTY_LICENSES.txt', notices.join('\n\n'));
-      writeFileSync(resolve('dist/NAVIGATION_LICENSES.txt'), notices.join('\n\n')
+      writeFileSync(resolve(dist, 'THIRD_PARTY_LICENSES.txt'), notices.join('\n\n'));
+      writeFileSync(resolve(dist, 'NAVIGATION_LICENSES.txt'), notices.join('\n\n')
         + '\n\nPScript 0.8.1\n' + readFileSync(resolve('PScript-LICENSE.txt'), 'utf8')
         + '\n\nTabler Icons 2.47.0\n' + readFileSync(resolve('../resources/fonts/Tabler-LICENSE.txt'), 'utf8'));
     },

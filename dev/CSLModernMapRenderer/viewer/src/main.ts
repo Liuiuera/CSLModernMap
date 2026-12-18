@@ -30,6 +30,9 @@ import {applyPreviewQuality, htmlPreviewQuality, previewTolerance, readPreviewQu
   type PreviewQuality} from './preview-quality';
 import type { Edge, Endpoint, RouteResult } from './routing/types';
 import './interface-style.css';
+import {installMapControls, savedSizes} from './map-controls';
+import {browseCamera} from './browse-camera';
+import './responsive.css';
 
 // 单文件导出模式：整份场景（manifest + sources + 图片）已内联在
 // window.__CSL_SCENE__ 中，worker 源码由 __CSL_SCENE_WORKER_SRC__ 提供。
@@ -48,7 +51,10 @@ if (QUALITY_SAMPLE) {
   window.__CSL_SCENE_WORKER_SRC__ = worker;
   document.body.classList.add('quality-sample');
 }
-const EMBEDDED = !!(globalThis as any).__CSL_SCENE__;
+const EMBEDDED = !!window.__CSL_SCENE__;
+const browsing = EMBEDDED && !QUALITY_SAMPLE;
+// 导出时指定的初始区域有自己的取景和裁剪边界。
+const coverMap = browsing && !window.__CSL_SCENE__!.manifest.initialRegion;
 void setLanguage(document.documentElement.lang || 'zh-CN');
 if (EMBEDDED) {
   try {
@@ -102,7 +108,7 @@ const sourceIds: Record<string, string> = { roads: 'roads',
   proceduralObjects: 'procedural-objects', inspectorSelection: 'inspector-selection', searchSelection: 'search-selection',
   buildingHighlight: 'building-highlight' };
 let initialQualityRecovery: string[] = [];
-let previewQuality = EMBEDDED ? htmlPreviewQuality(window.__CSL_SCENE__!.manifest.htmlQuality ?? 'standard')
+let previewQuality = EMBEDDED ? savedSizes(htmlPreviewQuality(window.__CSL_SCENE__!.manifest.htmlQuality ?? 'standard'))
   : readPreviewQuality(window.__CSL_PREVIEW_QUALITY__ ?? DEFAULT_PREVIEW_QUALITY,
       DEFAULT_PREVIEW_QUALITY, fields => { initialQualityRecovery = fields; });
 const railwayLayers: string[] = [];
@@ -263,19 +269,19 @@ const terrain = new PreviewTerrain(map, () => {
 }, stage => preview3d.setStage(stage));
 function syncTerrain(): void {
   const manifest = currentManifest;
-  if (EMBEDDED || !manifest?.preview3d || !sceneProvider) {
+  if (!manifest?.preview3d || !sceneProvider) {
     terrain.clear();
     return;
   }
   const key = JSON.stringify([manifest.sceneId, manifest.world.bounds]);
-  if (!preview3d.enabled) {
+  if (preview3d.mode !== 'terrain') {
     terrain.clear(key);
     return;
   }
   void terrain.load(key, sceneProvider, manifest.preview3d.url)
     .catch(error => reportError(error, {sceneId: manifest.sceneId, revision: manifest.revision, stage: 'preview3d'}, false));
 }
-preview3d.onEnabledChanged = syncTerrain;
+preview3d.onViewChanged = syncTerrain;
 const navigation: NavigationControl = new NavigationControl(map,
   () => selectionMode || selectionStart !== null,
   navigationPlaceAt, {properties: navigationRoadStyle,
@@ -286,7 +292,6 @@ let rideRoute: RouteResult | null = null;
 let rideStopIds = new Set<string>(), rideLineIds = new Set<number>();
 let rideBuildingIds = new Set<string>();
 navigation.onRideSegmentsOnlyChanged = (route, stations) => {
-  syncBridgeStyle();
   if (route === rideRoute) return;
   rideRoute = route;
   const rides = route?.legs?.filter(leg => leg.mode === 'ride') ?? [];
@@ -297,7 +302,7 @@ navigation.onRideSegmentsOnlyChanged = (route, stations) => {
   updateTransitFilters(selectedTransitRouteIds());
   labelLayoutKey = ''; scheduleLabels();
 };
-preview3d.onToggle = enabled => navigation.simulation.set3DEnabled(enabled);
+preview3d.onToggle = mode => navigation.simulation.setView(mode);
 let quickLayersEnabled = EMBEDDED;
 let quickSymbolLayers: Record<string, boolean> | undefined;
 let quickLayerState: Record<string, boolean> | undefined;
@@ -322,7 +327,7 @@ const previewControls = new PreviewControls(navigation, feature => {
   if (visible) hidden.delete(mode); else hidden.add(mode);
   updateTransitViewLayout();
   transitBadgeLayoutKey = ''; labelLayoutKey = ''; scheduleLabels();
-}, () => fitBounds(CAMERA_TRANSITION_MS), delta => {
+}, resetMapView, delta => {
   navigation.simulation.stop(); map.zoomTo(map.getZoom() + delta);
 }, type => {
   if (type === 'mapInteractionGuideOpened') navigation.simulation.stop();
@@ -339,6 +344,15 @@ const previewControls = new PreviewControls(navigation, feature => {
   !EMBEDDED && new URLSearchParams(location.search).get('desktopUi') === '1'
     ? delta => postEvent('requestMapRotation', {delta}) : undefined);
 map.addControl(previewControls.viewControl, 'bottom-right');
+let browseView: ReturnType<typeof browseCamera> | undefined;
+let interacted = false;
+if (coverMap) map.on('movestart', event => { if (event.originalEvent) interacted = true; });
+function resetMapView(): void {
+  if (browseView) { preview3d.reset(false); browseView.home(CAMERA_TRANSITION_MS); }
+  else fitBounds(CAMERA_TRANSITION_MS);
+}
+installMapControls(map, preview3d, resetMapView, browsing ? previewQuality : undefined,
+  quality => void dispatch({type:'setPreviewQuality',quality}), () => previewControls.handleBack(), () => previewControls.showGuide(false));
 function updateZoomControls(): void {
   previewControls.setZoomAvailability(map.getZoom() < map.getMaxZoom(), map.getZoom() > map.getMinZoom());
 }
@@ -417,8 +431,8 @@ function painterOrderedOpacity(value: number): ExpressionSpecification {
   return ['*', value, ['coalesce',
     ['number', ['get', '__csl_preview_water_opacity']], 1]] as ExpressionSpecification;
 }
-// 草稿按画布比例绘制，单文件地图沿用导出样式。
-function usesDistanceSizing(): boolean { return (!EMBEDDED || QUALITY_SAMPLE) && artworkBrowseTheme === null; }
+// 离线浏览沿用紧凑的标注比例，编辑预览及其质量样例使用宿主比例。
+function usesDistanceSizing(): boolean { return artworkBrowseTheme === null; }
 const distanceZooms = [11, 13, 15, 17] as const;
 function distanceSize(middle: number, zoom: number, farSize = middle * .75): number {
   const [far, start, end, near] = distanceZooms;
@@ -438,7 +452,7 @@ function scaledLine(width: NumericStyle): NumericStyle {
   return usesDistanceSizing() ? distanceExpression(z => ['*', lineScaleAt(z), width]) : width;
 }
 function previewFontSize(base: number, zoom: number): number {
-  const middle = base * previewQuality.textPercent / 100;
+  const middle = base * previewQuality.textPercent / 100 * (browsing ? .83 : 1);
   return usesDistanceSizing() ? distanceSize(middle, zoom, Math.min(middle * .5, 10)) : base;
 }
 function navigationRoadStyle(edge: Edge): Record<string, unknown> {
@@ -450,10 +464,11 @@ function navigationRoadStyle(edge: Edge): Record<string, unknown> {
 let roadLayers: RoadLayer[] = [];
 let bridgeIds: number[] | undefined;
 function syncBridgeStyle(): void {
-  // 车标、导航线和路况仍是贴地图层，显示它们时暂时恢复原道路。
+  // 路况贴地绘制，保留对应的道路并淡化桥面，避免遮挡路况色。
   const traffic = currentManifest?.sources.traffic && currentManifest.layers.traffic !== false;
-  const ids = traffic || navigation.hasRoute ? undefined : terrain.ids;
-  terrain.bridges?.updatePaint(currentTheme?.road, ids && currentManifest?.layers.road !== false ? roadOpacity() : 0);
+  const ids = traffic ? undefined : terrain.ids;
+  const opacity = currentManifest?.layers.road === false ? 0 : roadOpacity();
+  terrain.bridges?.updatePaint(currentTheme?.road, traffic ? opacity * .45 : opacity);
   if (bridgeIds === ids) return;
   bridgeIds = ids;
   for (const layer of roadLayers) map.setFilter(layer.id, roadFilter(currentTheme?.road, layer, bridgeIds));
@@ -696,8 +711,8 @@ function baseStationMetrics(): {outer: number; radius: number; stroke: number} {
 }
 function stationScale(outer: number, zoom: number): number {
   if (!usesDistanceSizing() || outer === 0) return 1;
-  const middle = outer * previewQuality.linePercent / 100;
-  return distanceSize(middle, zoom, Math.min(middle * .75, 3)) / outer;
+  const middle = outer * previewQuality.linePercent / 100 * (browsing ? .63 : 1);
+  return distanceSize(middle, zoom, Math.min(middle * .75, browsing ? 2 : 3)) / outer;
 }
 function stationRadius(): number {
   const {outer} = baseStationMetrics();
@@ -721,7 +736,7 @@ function updateStationSizes(): void {
 }
 function poiSize(transit: boolean, zoom: number): number {
   const base = transit ? Number(contextOptions.facility_icon_size ?? 24) : Number(token('poi').size ?? 18);
-  const middle = base * previewQuality.iconPercent / 100;
+  const middle = base * previewQuality.iconPercent / 100 * (browsing ? .78 : 1);
   return usesDistanceSizing() ? distanceSize(middle, zoom, Math.min(middle * .5, 12)) : base;
 }
 function poiStyle(transit: boolean): NumericStyle {
@@ -2074,9 +2089,10 @@ async function loadScene(provider: ResourceProvider, requestedRevision: number,
   }
   currentSceneId = manifest.sceneId; currentRevision = manifest.revision;
   currentManifest = manifest; currentTheme = manifest.theme; sceneProvider = provider;
+  preview3d.terrainAvailable = !!manifest.preview3d && !QUALITY_SAMPLE;
   preview3d.setAvailable(!preserveArtwork && (EMBEDDED || !manifest.exportRegion));
   labelLayoutKey = '';
-  map.setMaxBounds(manifest.exportRegion ? manifest.world.geoBounds : null);
+  if (!coverMap) map.setMaxBounds(manifest.exportRegion ? manifest.world.geoBounds : null);
   const mark = (key: string) => appliedSources.set(key, sourceVersion(key));
   for (const key of Object.keys(sourceIds)) {
     if (key === 'traffic') continue;
@@ -2235,6 +2251,10 @@ async function loadScene(provider: ResourceProvider, requestedRevision: number,
       if (!current()) return;
       postEvent('scenePresentationReady', {...identity, performance: {
         completion:'idle', presentationMs: performance.now() - applied, totalMs: performance.now() - trace.origin}});
+      if (coverMap && !browseView) {
+        browseView = browseCamera(map, manifest.world.geoBounds, outputBearing(outputRotation));
+        browseView.open(!interacted && !navigation.isOpen && !preview3d.enabled);
+      }
       window.setTimeout(() => { if (current()) navigation.prewarm(); }, 0);
     };
     map.once('idle', presentationListener); map.triggerRepaint();
@@ -2546,7 +2566,7 @@ async function dispatch(command: PreviewCommand): Promise<void> {
     case 'setPreviewUiState':
       if (!EMBEDDED && typeof command.immersive === 'boolean') {
         immersive = command.immersive;
-        previewControls.setImmersive(immersive); navigation.setImmersive(immersive);
+        previewControls.setImmersive(immersive);
       }
       if (command.layers) quickLayerState = {...quickLayerState, ...command.layers};
       if (command.pendingLayers) pendingQuickLayers = new Set(command.pendingLayers);
@@ -2569,7 +2589,9 @@ async function dispatch(command: PreviewCommand): Promise<void> {
 } }
 window.cslPreview = { dispatch };
 if (import.meta.env.VITE_CSLMM_NATIVE_CHECKS === '1') {
-  window.__CSL_NATIVE_CAMERA__ = () => ({...preview3d.snapshot(), moving: map.isMoving(), extrusion: !!map.getLayer(BUILDINGS_3D)});
+  window.__CSL_NATIVE_CAMERA__ = () => ({...preview3d.snapshot(), moving: map.isMoving(), extrusion: !!map.getLayer(BUILDINGS_3D),
+    zoom:map.getZoom(), center:map.getCenter().toArray(), visible:map.getBounds().toArray(),
+    limit:map.getMaxBounds()?.toArray(), quality:previewQuality});
 }
 window.chrome?.webview?.addEventListener('message', event => { const command = typeof event.data === 'string' ? JSON.parse(event.data) : event.data;
   void dispatch(command as PreviewCommand); });

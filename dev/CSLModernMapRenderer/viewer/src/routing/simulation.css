@@ -27,14 +27,12 @@
 .navigation-simulation-options input[type="number"]:invalid { border-color: #c42b1c; }
 .navigation-control input[type="range"] { width: 100%; min-width: 0; padding: 0; border: 0; accent-color: var(--nav-accent); background: transparent; }
 .navigation-simulation-instruction {
-  position: fixed; top: 12px; left: 324px; width: 300px; max-width: calc(100vw - 340px);
   display: flex; gap: 16px; align-items: center; pointer-events: none;
 }
 .navigation-simulation-instruction strong { display: block; font-size: 24px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .navigation-simulation-instruction div > span { display: block; overflow-wrap: anywhere; color: var(--nav-secondary); }
 .navigation-simulation-turn { color: var(--nav-accent); }
 .navigation-simulation-turn .preview-icon { display: block; width: 36px; height: 36px; }
-.navigation-simulation-footer { position: fixed; left: 324px; right: var(--preview-controls-right, 128px); bottom: 36px; max-width: 520px; }
 .navigation-simulation-metrics { display: flex; gap: 28px; flex-wrap: wrap; }
 .navigation-simulation-metrics strong { display: block; font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .navigation-simulation-metrics span { display: block; font-size: 12px; color: var(--nav-secondary); }
@@ -60,20 +58,6 @@
 .navigation-car { width: 36px; height: 42px; pointer-events: none; filter: drop-shadow(0 2px 3px #0005); }
 .navigation-car path { fill: #0067c0; stroke: white; }
 html[data-ui-appearance="dark"] .navigation-car path { fill: #60cdff; stroke: #202020; }
-@media (max-width: 680px) {
-  .navigation-simulation-instruction { left: 8px; top: 58px; width: 280px; max-width: calc(100vw - 16px); padding: 12px; }
-  .navigation-simulation-footer { left: 8px; right: var(--preview-controls-right, 128px); bottom: 90px; max-width: none; padding: 12px;
-    max-height: calc(100vh - 250px); overflow: auto; }
-  .navigation-simulation-metrics { gap: 20px; }
-  .navigation-simulation-settings { display: none; position: fixed; top: 156px; left: 8px; right: var(--preview-controls-right, 128px);
-    width: auto; max-height: calc(100vh - 380px); margin: 0; z-index: 1; }
-  .navigation-simulation-settings.expanded { display: block; }
-  .navigation-control .navigation-simulation-settings-toggle { display: inline-flex; }
-}
-@media (max-width: 380px) {
-  .navigation-simulation-options label { grid-template-columns: minmax(0, 1fr); gap: 6px; }
-  .navigation-simulation-options output { grid-column: 1; }
-}
 @media (forced-colors: active) {
   .navigation-simulation-settings, .navigation-simulation-instruction, .navigation-simulation-footer { border: 1px solid CanvasText; }
   .navigation-car path { fill: Highlight; stroke: Canvas; }

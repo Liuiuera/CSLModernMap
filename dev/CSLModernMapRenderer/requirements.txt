@@ -1,5 +1,6 @@
 # 运行时依赖
 Pillow>=10.0
+segno==1.6.6
 fonttools>=4.0
 numpy>=1.24
 PyYAML>=6.0

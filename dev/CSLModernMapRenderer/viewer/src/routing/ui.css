@@ -218,7 +218,6 @@ html[data-ui-appearance="dark"] :is(.navigation-control, .navigation-route-popup
   --nav-destination: #f0909d;
 }
 @media (max-width: 520px) {
-  .navigation-panel { position: fixed; left: 8px; right: 8px; bottom: 30px; width: auto; max-width: none; max-height: 55vh; }
   .navigation-control input:not([type="checkbox"]) { font-size: 16px; }
 }
 @media (pointer: coarse) {

@@ -154,6 +154,38 @@ def last_route(page):
     }""")
 
 
+def test_shared_layout_reflows_without_reloading_or_replanning(navigation_page, navigation_server):
+    page = navigation_page
+    open_navigation(page, navigation_server)
+    make_route(page)
+    route = last_route(page)
+    assert route
+    page.evaluate('window.originalMap = __testMap')
+    for width, height in [(360, 720), (753, 393), (1280, 800)]:
+        page.set_viewport_size(dict(width=width, height=height))
+        page.wait_for_function('() => __testMap.getContainer().clientWidth === innerWidth')
+        page.wait_for_function('() => !__testMap.isMoving()')
+        endpoints = page.locator('.navigation-endpoints').bounding_box()
+        panel = page.locator('.navigation-panel').bounding_box()
+        if width == 360:
+            assert panel['y'] - endpoints['y'] - endpoints['height'] > 200
+        else:
+            assert panel['x'] + panel['width'] < width / 2
+            assert panel['x'] == endpoints['x']
+        assert page.locator('.navigation-simulate').evaluate('''el => {
+            const r = el.getBoundingClientRect();
+            return el.contains(document.elementFromPoint(r.x+r.width/2, r.y+r.height/2));
+        }''')
+        assert page.evaluate('originalMap === __testMap && routeQueries.length === 1')
+        assert page.evaluate("events.filter(e => e.type === 'sceneLoaded').length") == 1
+        assert last_route(page) == route
+    page.locator('.navigation-close').click()
+    page.locator('.map-settings').click()
+    expect(page.locator('[data-menu-key="map_open"], .map-sizes')).to_have_count(0)
+    page.keyboard.press('Escape')
+    expect(page.locator('.map-menu')).to_be_hidden()
+
+
 def test_driving_preference_collapses_and_recomputes_route(navigation_page, navigation_server, navigation_bundle):
     for road in navigation_bundle.navigation_session.document.networks:
         if road.id in (13, 14):

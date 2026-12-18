@@ -232,10 +232,12 @@ def test_navigation_and_offline_share_3d(navigation_page,navigation_bundle,navig
     toggle=page.get_by_role('button',name='3D 预览',exact=True);toggle.click();settle_camera(page,52);drag(page,30,50)
     before=camera(page)
     page.get_by_role('button',name='模拟导航',exact=True).click()
-    page.get_by_label('速度',exact=True).select_option('custom')
+    page.locator('.navigation-simulation-settings-toggle').click()
+    page.locator('input[name=speed][value=custom]').check()
     page.get_by_label('速度 (km/h)',exact=True).fill('36')
     page.wait_for_timeout(1700)
-    page.get_by_label('视图',exact=True).select_option('buildings')
+    page.locator('input[name=view][value=buildings]').check()
+    page.locator('.map-dismiss').click()
     expect(toggle).to_have_attribute('aria-pressed','true')
     drag(page,40,20)
     expect(page.get_by_role('button',name='恢复跟随',exact=True)).to_be_visible()
@@ -246,7 +248,7 @@ def test_navigation_and_offline_share_3d(navigation_page,navigation_bundle,navig
     page.get_by_role('button',name='恢复跟随',exact=True).click()
     expect(page.get_by_role('button',name='恢复跟随',exact=True)).to_be_hidden()
     toggle.click();settle_camera(page,0);assert camera(page)['pitch']==0
-    assert page.get_by_label('视图',exact=True).input_value()=='flat'
+    expect(page.locator('input[name=view][value=flat]')).to_be_checked()
     page.get_by_role('button',name='退出',exact=True).click()
     assert camera(page)==before
     expect(toggle).to_have_attribute('aria-pressed','true')
@@ -360,7 +362,11 @@ def test_camera_transitions_interrupt_navigation_entry_and_fit_from_current_view
     open_navigation(page, navigation_server)
     make_route(page)
     page.get_by_role('button', name='模拟导航', exact=True).click()
-    page.get_by_role('button', name='3D 预览', exact=True).click()
+    toggle = page.get_by_role('button', name='3D 预览', exact=True)
+    expect(toggle).to_have_attribute('aria-pressed', 'true')
+    toggle.click()
+    settle_camera(page, 0)
+    toggle.click()
     settle_camera(page, 52)
     expect(page.get_by_role('button', name='恢复跟随', exact=True)).to_be_visible()
     values = page.get_by_role('button', name='显示全图', exact=True).evaluate('''button=>{

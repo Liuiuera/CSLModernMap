@@ -4662,4 +4662,15 @@ Stadtkarten, ÖPNV-Karten und Metropläne.
   <data name="Growth_GifDescription" xml:space="preserve"><value>Gewählten Fortschrittsbereich exportieren</value></data>
   <data name="Growth_Limits" xml:space="preserve"><value>Bestehende Gebäude, Straßen und Gleise erscheinen in Baureihenfolge. Umgebaute Straßen, Gelände und Gewässer werden im Zustand beim Export gezeigt. Abrisse, Umbauten und Spieldaten lassen sich nicht rekonstruieren. In Cities: Skylines II wird die Gebäudereihenfolge anhand der aktuellen Zufahrtsstraßen geschätzt.</value></data>
   <data name="Growth_DisplayFailed" xml:space="preserve"><value>Die Wiedergabekarte konnte nicht angezeigt werden. Die normale Karte ist wieder verfügbar.</value></data>
+  <data name="Phone_Send" xml:space="preserve"><value>An Smartphone senden</value></data>
+  <data name="Phone_NoNetwork" xml:space="preserve"><value>Stelle vor dem Senden an dein Smartphone eine Verbindung mit einem lokalen Netzwerk her.</value></data>
+  <data name="Phone_Emulator" xml:space="preserve"><value>Lokaler Android-Emulator</value></data>
+  <data name="Phone_Create" xml:space="preserve"><value>QR-Code erstellen</value></data>
+  <data name="Phone_Close" xml:space="preserve"><value>Schließen</value></data>
+  <data name="Phone_Hint" xml:space="preserve"><value>Mit CMM auf dem Smartphone scannen. Nur in vertrauenswürdigen lokalen Netzen verwenden. Die Übertragung ist unverschlüsselt.</value></data>
+  <data name="Phone_Preparing" xml:space="preserve"><value>Karte wird vorbereitet…</value></data>
+  <data name="Phone_Wait" xml:space="preserve"><value>{0:F1} MiB · Noch {1} s zum Scannen</value></data>
+  <data name="Phone_Sent" xml:space="preserve"><value>Karte gesendet. Ergebnis auf dem Smartphone prüfen.</value></data>
+  <data name="Phone_Expired" xml:space="preserve"><value>QR-Code abgelaufen. Neuen Code erstellen.</value></data>
+  <data name="Phone_Failed" xml:space="preserve"><value>Übertragung unterbrochen. Erneut scannen.</value></data>
 </root>

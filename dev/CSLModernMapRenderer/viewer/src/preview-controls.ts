@@ -4,7 +4,7 @@ import {controlIcon, setButtonContent, type ControlIcon} from './control-icons';
 import type {NavigationControl} from './routing/ui';
 import {TransitDetails} from './transit-details';
 import {transitModeOptions} from './transit-mode-options';
-import {searchSourceKeys, searchCandidates, searchGroups, type Candidate, type SearchFeature as Feature,
+import {categoryGroups, placeCategories, searchSourceKeys, searchCandidates, searchGroups, type Candidate, type SearchFeature as Feature,
   type SearchSources as Sources, type SearchGroup} from './preview-search';
 import './preview-controls.css';
 
@@ -19,6 +19,7 @@ function text(key: TextKey): string {
   if (['search', 'searchHelp', 'empty', 'findHelp'].includes(key)) return i18n.t(`search_${key}`);
   return i18n.t(`controls_${key}`);
 }
+import {mapIcon} from './map-controls';
 export {text as previewControlText};
 
 const layerGroups: Array<{title: TextKey; items: Array<[TextKey, ControlIcon]>}> = [
@@ -33,6 +34,7 @@ const layerGroups: Array<{title: TextKey; items: Array<[TextKey, ControlIcon]>}>
 ];
 
 export class PreviewControls {
+  private readonly categories = document.createElement('div');
   private readonly transitDetails: TransitDetails;
   private readonly root = document.createElement('section');
   private readonly top = document.createElement('div');
@@ -53,11 +55,7 @@ export class PreviewControls {
   private readonly collapseToggle = document.createElement('button');
   private readonly edgeTabs = new Map<EdgeGroup, HTMLButtonElement>();
   private controlsCollapsed = false;
-  private immersive = false;
   private openGroup: EdgeGroup | null = null;
-  private readonly viewSize = new ResizeObserver(([entry]) => {
-    document.documentElement.style.setProperty('--preview-controls-right', `${Math.ceil(entry.contentRect.width) + 24}px`);
-  });
   private readonly help = document.createElement('button');
   private readonly fit = document.createElement('button');
   private readonly zoomIn = document.createElement('button');
@@ -105,6 +103,9 @@ export class PreviewControls {
     const hint = document.createElement('span'); hint.id = 'preview-search-help'; hint.className = 'preview-sr-only';
     this.transitDetails = new TransitDetails(navigation, highlightTransit);
     search.append(controlIcon('search'), this.input, hint, this.results, this.searchStatus);
+    this.categories.className = 'map-categories';
+    this.categories.setAttribute('role', 'group');
+    search.append(this.categories);
     this.top.append(search, this.transitDetails.panel);
     navigation.mount(this.top, () => {
       this.closeSearch(); this.transitDetails.close();
@@ -171,7 +172,7 @@ export class PreviewControls {
     this.layerPanel.addEventListener('keydown', event => {
       if (event.key === 'Escape') { event.stopPropagation(); this.closeLayers(true); }
     });
-    document.addEventListener('pointerdown', event => {
+    document.addEventListener('pointerup', event => {
       if (!this.layerPanel.hidden && !this.layers.contains(event.target as Node)) this.closeLayers();
       if (!search.contains(event.target as Node)) this.closeSearch();
       // 按下地图可能开始平移，保持正在查看的线路或路线可见。
@@ -225,7 +226,6 @@ export class PreviewControls {
       this.setOpenGroup(null); this.translateCollapse();
     };
     this.right.append(this.collapseToggle);
-    this.viewSize.observe(this.right);
     this.dialog.className = 'preview-guide'; this.dialog.setAttribute('aria-labelledby', 'preview-guide-title');
     this.dialog.setAttribute('aria-describedby', 'preview-guide-content');
     this.title.id = 'preview-guide-title'; const content = document.createElement('div');
@@ -247,7 +247,7 @@ export class PreviewControls {
     this.dialog.addEventListener('keydown', event => event.stopPropagation());
     this.root.append(this.top, this.layers); document.body.append(this.root, this.dialog);
     document.addEventListener('keydown', event => {
-      if (!this.immersive || event.key !== 'Escape' || event.defaultPrevented) return;
+      if (event.key !== 'Escape' || event.defaultPrevented) return;
       if (!this.layerPanel.hidden) this.closeLayers(true);
       else if (!this.results.hidden || !this.searchStatus.hidden) this.closeSearch();
       else return;
@@ -266,6 +266,7 @@ export class PreviewControls {
 
   deferSearch(sources: () => Sources): void {
     this.indexedInputs = undefined;
+    this.categories.replaceChildren();
     this.deferredSearch = sources;
     if (this.input === document.activeElement && this.input.value) this.search();
   }
@@ -279,9 +280,10 @@ export class PreviewControls {
     const indexed = this.indexedInputs;
     if (indexed && inputs.every((input, i) => input === indexed[i])) return;
     this.candidates = searchCandidates(sources);
+    this.renderCategories();
     this.indexedInputs = inputs;
     this.navigation.setSearchCandidates(this.candidates, this.locate);
-    if (preserveSearch && (!this.results.hidden || !this.searchStatus.hidden)) {
+    if (preserveSearch && !this.categories.querySelector('[aria-pressed=true]') && (!this.results.hidden || !this.searchStatus.hidden)) {
       this.groups = searchGroups(this.candidates, this.input.value);
       this.renderResults();
     }
@@ -305,6 +307,16 @@ export class PreviewControls {
 
   closeInspection(): void { this.transitDetails.close(); }
 
+  handleBack(): boolean {
+    if (this.dialog.open) this.dialog.close();
+    else if (!this.layerPanel.hidden) this.closeLayers();
+    else if (!this.results.hidden || !this.searchStatus.hidden || this.input === document.activeElement) {
+      this.input.blur(); this.closeSearch();
+    } else if (!this.transitDetails.panel.hidden) this.transitDetails.back(false);
+    else return this.navigation.handleBack();
+    return true;
+  }
+
   resetSearch(sceneChanged: boolean): void {
     this.deferredSearch = undefined;
     this.transitDetails.close();
@@ -315,7 +327,7 @@ export class PreviewControls {
     if (sceneChanged) {
       this.indexedInputs = undefined;
       this.sources = {};
-      this.candidates = [];
+      this.categories.replaceChildren(); this.candidates = [];
       this.navigation.setSearchCandidates([], this.locate);
     }
   }
@@ -325,7 +337,6 @@ export class PreviewControls {
   }
 
   setImmersive(immersive: boolean): void {
-    this.immersive = immersive;
     const visible = this.showLayers || immersive;
     const active = document.activeElement;
     const restoreFocus = !visible && (this.layers.contains(active) || this.edgeTabs.get('layers') === active);
@@ -389,6 +400,8 @@ export class PreviewControls {
 
   private translate(): void {
     this.transitDetails.render(false);
+    this.categories.setAttribute('aria-label', text('poi'));
+    this.renderCategories();
     this.input.placeholder = text('search'); this.input.setAttribute('aria-label', text('search'));
     this.results.setAttribute('aria-label', text('search'));
     this.root.querySelector('#preview-search-help')!.textContent = text('searchHelp');
@@ -410,10 +423,34 @@ export class PreviewControls {
     for (const {heading, key} of this.sections) heading.textContent = text(key);
     for (const row of this.guideRows) { row.title.textContent = text(row.key); row.description.textContent = text(row.help); }
     for (const [key, {label}] of this.checks) label.textContent = text(key as TextKey);
-    if (!this.results.hidden || !this.searchStatus.hidden) this.search();
+    if (!this.categories.querySelector('[aria-pressed=true]') && (!this.results.hidden || !this.searchStatus.hidden)) this.search();
+  }
+
+  private renderCategories(): void {
+    const selected = this.categories.querySelector<HTMLElement>('[aria-pressed=true]')?.dataset.category;
+    this.categories.replaceChildren();
+    for (const {key, icon, items} of placeCategories(this.candidates)) {
+      const chip = document.createElement('button');
+      chip.type = 'button'; chip.dataset.kind = icon; chip.setAttribute('aria-pressed','false');
+      chip.dataset.category = key; chip.append(mapIcon(icon), i18n.t(key));
+      const select = () => {
+        this.input.value = i18n.t(key);
+        this.groups = categoryGroups(items);
+        this.collapsed.clear(); this.limits.clear(); this.renderResults();
+        chip.setAttribute('aria-pressed', 'true');
+      };
+      chip.onclick = () => {
+        const active = chip.getAttribute('aria-pressed') === 'true';
+        this.closeSearch(); this.transitDetails.close(); this.input.blur();
+        if (!active) select();
+      };
+      this.categories.append(chip);
+      if (selected === key) select();
+    }
   }
 
   private search(): void {
+    this.categories.querySelector('[aria-pressed="true"]')?.setAttribute('aria-pressed','false');
     if (this.deferredSearch) {
       this.candidates = searchCandidates(this.deferredSearch());
       this.deferredSearch = undefined;
@@ -459,7 +496,12 @@ export class PreviewControls {
           const icon = document.createElement('canvas'); icon.width = pixels.width; icon.height = pixels.height;
           icon.getContext('2d')!.putImageData(pixels, 0, 0); icon.setAttribute('aria-hidden', 'true'); option.append(icon);
         } else option.append(controlIcon(item.kind === 'poi' ? 'map-pin' : item.kind === 'area' ? 'border-outer' : item.kind));
-        option.append(name); const activate = () => this.choose(item);
+        option.append(name);
+        if (item.context && item.context !== item.name) {
+          const context = document.createElement('small');
+          context.textContent = item.context; option.append(context);
+        }
+        const activate = () => this.choose(item);
         option.onclick = activate; addRow(option, activate, section); children.append(option);
       });
       if (limit < group.items.length) {
@@ -488,7 +530,7 @@ export class PreviewControls {
   }
 
   private choose(item: Candidate): void {
-    this.input.value = item.name; this.closeSearch();
+    this.closeSearch(); this.input.value = item.name; this.input.blur();
     this.locate(item.feature); this.inspectTransit(item.feature.properties);
   }
   private closeLayers(focus = false): void {
@@ -499,6 +541,8 @@ export class PreviewControls {
     }
   }
   private closeSearch(): void {
+    const selected = this.categories.querySelector('[aria-pressed=true]');
+    if (selected) { this.input.value = ''; selected.setAttribute('aria-pressed','false'); }
     this.results.hidden = true; this.searchStatus.hidden = true; this.rows = []; this.groups = []; this.selected = -1;
     this.input.setAttribute('aria-expanded', 'false'); this.input.removeAttribute('aria-activedescendant');
   }
@@ -507,7 +551,6 @@ export class PreviewControls {
     this.abort.abort();
     document.documentElement.classList.remove('preview-controls-collapsed');
     delete document.documentElement.dataset.previewOpenGroup;
-    this.viewSize.disconnect();
     i18n.off('languageChanged', this.languageChanged); this.root.remove(); this.dialog.remove();
   }
 }

@@ -10,7 +10,8 @@ from PIL import Image
 from browser_support import load, screenshot
 from test_navigation_ui_browser import (navigation_page, navigation_bundle, navigation_server,
                                         open_navigation, make_route, expect)
-from test_preview_3d_browser import buildings, expose_map, settle_camera
+from test_preview_3d_browser import buildings, expose_map, instrument, settle_camera, VIEWER
+from csmodernmap.web_export_v2 import payload_from_preview_bundle, render_export_html
 from csmodernmap.preview_scene import world_to_geo
 
 pytestmark = [pytest.mark.browser, pytest.mark.skipif(
@@ -255,18 +256,61 @@ def test_terrain_failure_can_retry(navigation_page, navigation_bundle, navigatio
     assert '正在绘制 3D 地图…' in stages
 
 
-def test_navigation_shows_original_roads(navigation_page, navigation_bundle, navigation_server):
+def test_route_and_navigation_only_show_buildings(navigation_page, navigation_bundle, navigation_server):
     page = navigation_page
     terrain_scene(page, navigation_bundle)
+    requests = []
+    page.on('request', lambda req: requests.append(req.url) if req.url.endswith('/slope.json') else None)
     open_navigation(page, navigation_server)
     make_route(page)
-    page.locator('.preview-3d-toggle').click()
-    wait_for_terrain(page)
-    tunnel_filter = ['!=', ['get', 'mode'], 'tunnel']
-    assert tunnel_filter not in page.evaluate('__testMap.getFilter("road-surface-fill")')
-    page.locator('.navigation-clear').click()
-    assert tunnel_filter in page.evaluate('__testMap.getFilter("road-surface-fill")')
+    toggle = page.locator('.preview-3d-toggle')
+    toggle.click()
+    settle_camera(page, 52)
+    assert page.evaluate('!!__testMap.getLayer("buildings-3d") && !__testMap.getTerrain()')
+    assert ['!=', ['get', 'mode'], 'tunnel'] not in page.evaluate('__testMap.getFilter("road-surface-fill")')
+    page.locator('.navigation-simulate').click()
+    page.locator('.navigation-simulation-settings-toggle').click()
+    expect(page.locator('input[name=view]')).to_have_count(2)
+    expect(page.locator('input[name=view][value=buildings]')).to_be_checked()
+    page.locator('input[name=view][value=flat]').check()
+    page.locator('input[name=view][value=buildings]').check()
+    assert page.evaluate('!!__testMap.getLayer("buildings-3d") && !__testMap.getTerrain()')
+    assert not requests
     assert not page.evaluate('events.filter(e=>e.type==="renderError")')
+
+
+@pytest.mark.parametrize('offline', [False, True])
+def test_exploration_view_cards_and_route_restore(navigation_page, navigation_bundle, navigation_server, tmp_path, offline):
+    page = navigation_page
+    terrain_scene(page, navigation_bundle)
+    if offline:
+        output = tmp_path / 'terrain.html'
+        payload = payload_from_preview_bundle(navigation_bundle)
+        output.write_text(instrument(render_export_html(payload, VIEWER)), encoding='utf-8')
+        page.context.set_offline(True)
+        page.goto(output.as_uri())
+    else:
+        load(page, navigation_server, 1)
+    page.locator('.map-settings').click()
+    expect(page.locator('.map-menu .map-cards span')).to_have_text(['2D', '3D', '3D 桥梁与地形'])
+    page.locator('input[name=explore][value=buildings]').check()
+    settle_camera(page, 52)
+    assert page.evaluate('!!__testMap.getLayer("buildings-3d") && !__testMap.getTerrain()')
+    page.locator('.map-settings').click()
+    page.locator('input[name=explore][value=terrain]').check()
+    wait_for_terrain(page)
+    assert page.evaluate('!!__testMap.getLayer("preview-bridges")')
+    page.locator('.navigation-control > button').click()
+    assert page.evaluate("""!!__testMap.getLayer("buildings-3d") && !__testMap.getTerrain()
+        && !__testMap.getLayer("preview-bridges") && !__testMap.getLayer("preview-bridge-shadow")""")
+    make_route(page)
+    page.locator('.navigation-close').click()
+    wait_for_terrain(page)
+    page.locator('.map-settings').click()
+    expect(page.locator('input[name=explore][value=terrain]')).to_be_checked()
+    page.locator('input[name=explore][value=flat]').check()
+    settle_camera(page, 0)
+    assert page.evaluate('!__testMap.getTerrain() && !__testMap.getLayer("buildings-3d")')
 
 
 def test_3d_custom_surfaces_follow_terrain(navigation_page, navigation_bundle, navigation_server):

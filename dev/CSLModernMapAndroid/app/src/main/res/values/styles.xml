@@ -1,0 +1,5 @@
+<resources>
+    <style name="CmmTheme" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:colorAccent">#25688F</item>
+    </style>
+</resources>

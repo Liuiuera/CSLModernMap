@@ -128,6 +128,8 @@ internal sealed partial class ExportWindow : UserControl
             return Task.FromResult(!_busy && !_choosing && !_savingSettings);
         };
         InitializeResults();
+        _sendPhone.Content = UiLanguage.Text("Phone_Send");
+        _sendPhone.Click += async (_, _) => await SendPhoneAsync();
         UpdateFormat();
     }
 
@@ -221,6 +223,8 @@ internal sealed partial class ExportWindow : UserControl
         _copyResult.Visibility = Visible(hasImage);
         _openResultFolder.Visibility = Visible(hasResult && _latestResultFormat != "RMG");
         _resultActions.Visibility = Visible(hasResult);
+        _sendPhone.Visibility = Visible(hasResult && _latestResultFormat == "HTML");
+        _sendPhone.IsEnabled = !_busy && !_engineFailed;
         _viewResult.Content = _latestResultFormat == "RMG" ? UiLanguage.Text("ExportWindow_UpdateResultActions_4A45AD491A") : UiLanguage.Text("ExportWindow_UpdateResultActions_D06BC6EFDD");
     }
 

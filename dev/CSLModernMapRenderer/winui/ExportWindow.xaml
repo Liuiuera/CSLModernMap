@@ -79,6 +79,7 @@
                     <Button x:Name="_viewResult"/>
                     <Button x:Name="_copyResult"/>
                     <Button x:Name="_openResultFolder"/>
+                    <Button x:Name="_sendPhone" Visibility="Collapsed" AutomationProperties.AutomationId="export.sendPhone"/>
                 </StackPanel>
                 <Grid ColumnSpacing="8">
                     <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>

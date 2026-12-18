@@ -51,17 +51,28 @@ class PreviewSceneBundle:
     _preview3d_lock: Any = field(default_factory=threading.Lock, repr=False)
     _preview3d: bytes | None = field(default=None, init=False, repr=False)
 
-    def preview3d_payload(self) -> bytes | None:
+    def _build_preview3d(self, bounds) -> bytes:
+        from .preview_terrain import preview_3d_grid
+
         session = self.navigation_session
-        if session is None or "preview3d" not in self.manifest:
+        bridges = _preview_3d_bridges(session.road_scene())
+        if bounds is not None:
+            from .export_clip import clip_bridges
+            bridges = clip_bridges(bridges, bounds)
+        return _json_bytes({
+            "terrain": preview_3d_grid(session.document.terrain, bounds or self.manifest["world"]["bounds"]),
+            "bridges": bridges,
+        })
+
+    def preview3d_payload(self, bounds=None) -> bytes | None:
+        if self.navigation_session is None or "preview3d" not in self.manifest:
             return None
+        # 导出选区直接从原始高程裁剪，避免先抽稀全图再放大局部。
+        if bounds is not None:
+            return self._build_preview3d(bounds)
         with self._preview3d_lock:
             if self._preview3d is None:
-                from .preview_terrain import preview_3d_grid
-                self._preview3d = _json_bytes({
-                    "terrain": preview_3d_grid(session.document.terrain, self.manifest["world"]["bounds"]),
-                    "bridges": _preview_3d_bridges(session.road_scene()),
-                })
+                self._preview3d = self._build_preview3d(None)
             return self._preview3d
 
     def traffic_path(self) -> Path:

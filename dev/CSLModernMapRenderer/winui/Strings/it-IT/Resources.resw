@@ -4662,4 +4662,15 @@ Codex di Shao Tang, dessert d'erba</value>
   <data name="Growth_GifDescription" xml:space="preserve"><value>Esporta l’intervallo selezionato</value></data>
   <data name="Growth_Limits" xml:space="preserve"><value>Gli edifici, le strade e i binari ancora presenti appaiono in ordine di costruzione. Le strade modificate, il terreno e l’acqua sono mostrati nello stato al momento dell’esportazione. Non è possibile ricostruire demolizioni, lavori di modifica o date di gioco. In Cities: Skylines II l’ordine degli edifici è stimato in base ai collegamenti stradali attuali.</value></data>
   <data name="Growth_DisplayFailed" xml:space="preserve"><value>Impossibile visualizzare la mappa della riproduzione. La mappa normale è di nuovo disponibile.</value></data>
+  <data name="Phone_Send" xml:space="preserve"><value>Invia al telefono</value></data>
+  <data name="Phone_NoNetwork" xml:space="preserve"><value>Connettiti a una rete locale prima di inviare la mappa al telefono.</value></data>
+  <data name="Phone_Emulator" xml:space="preserve"><value>Emulatore Android locale</value></data>
+  <data name="Phone_Create" xml:space="preserve"><value>Crea codice QR</value></data>
+  <data name="Phone_Close" xml:space="preserve"><value>Chiudi</value></data>
+  <data name="Phone_Hint" xml:space="preserve"><value>Scansiona con CMM sul telefono. Usa solo una rete locale attendibile. Il trasferimento non è cifrato.</value></data>
+  <data name="Phone_Preparing" xml:space="preserve"><value>Preparazione della mappa…</value></data>
+  <data name="Phone_Wait" xml:space="preserve"><value>{0:F1} MiB · Scansiona entro {1} s</value></data>
+  <data name="Phone_Sent" xml:space="preserve"><value>Mappa inviata. Verifica il risultato sul telefono.</value></data>
+  <data name="Phone_Expired" xml:space="preserve"><value>Codice QR scaduto. Creane un altro.</value></data>
+  <data name="Phone_Failed" xml:space="preserve"><value>Trasferimento interrotto. Scansiona di nuovo.</value></data>
 </root>
