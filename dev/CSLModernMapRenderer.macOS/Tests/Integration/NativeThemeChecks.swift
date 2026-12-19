@@ -35,7 +35,14 @@ import AppKit
         let defaults = UserDefaults.standard
         let previous = defaults.object(forKey: MapWorkflow.preferenceKey)
         defer { defaults.set(previous, forKey: MapWorkflow.preferenceKey) }
-        defaults.set(["theme": false, "export": true], forKey: MapWorkflow.preferenceKey)
+        defaults.set(["export": true], forKey: MapWorkflow.preferenceKey)
+        MapWorkflow.theme.remember(useDraft: false)
+        var checkedDraft = false
+        func unavailable() -> Bool { checkedDraft = true; return false }
+        try requireLayout(MapWorkflow.theme.savedChoice(canUseDraft: unavailable()) == false && !checkedDraft,
+                          "direct workflow skips draft availability")
+        try requireLayout(InterfaceController.displayVersion == Bundle.main.infoDictionary?["CSLModernMapVersion"] as? String,
+                          "About uses the macOS version")
         try requireLayout(MapWorkflow.export.savedChoice(canUseDraft: false) == nil, "unavailable draft asks for a choice")
         try requireLayout(MapWorkflow.export.savedChoice(canUseDraft: true) == true, "temporary unavailability retains draft choice")
         owner.execute("编辑主题")

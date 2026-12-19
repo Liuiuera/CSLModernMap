@@ -9,7 +9,7 @@ import plistlib
 import shutil
 import subprocess
 
-from install_launchers import install_launchers
+from install_launchers import install_launchers, install_version
 
 source = Path(__file__).resolve().parents[1]
 repo = source.parents[1]
@@ -112,13 +112,7 @@ for project in (repo / 'dev/CSLModernMapRenderer/viewer', repo / 'dev/third_part
                 dest = license_dir / project.name / src.relative_to(project / 'node_modules')
                 dest.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(src, dest)
-version = json.loads((repo / 'version.json').read_text())
-plist_path = app / 'Contents/Info.plist'
-plist = plistlib.loads(plist_path.read_bytes())
-plist['CFBundleShortVersionString'] = version['assembly_version'].rsplit('.', 1)[0]
-plist['CFBundleVersion'] = version['assembly_version']
-plist['CSLModernMapVersion'] = version.get('macos_version', version['version'])
-plist_path.write_bytes(plistlib.dumps(plist))
+version = install_version(app, repo)
 # Sign nested binaries first. Keep symlinks untouched.
 macho = []
 magic = {b'\xcf\xfa\xed\xfe', b'\xce\xfa\xed\xfe', b'\xca\xfe\xba\xbe', b'\xca\xfe\xba\xbf'}

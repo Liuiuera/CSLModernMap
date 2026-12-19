@@ -37,12 +37,18 @@ import WebKit
         return try jsonString(object(save["project"])["graph"] ?? [:])
     }
 
-    private func clickReturnToMap() async throws {
-        let band = (owner.band.subviews.first as? NSScrollView)?.documentView as? NSStackView
-        guard let back = band?.arrangedSubviews.compactMap({ $0 as? ActionButton }).first(where: { $0.identifier?.rawValue == "返回地图" }), back.isEnabled else {
+    private func clickReturnButton() throws {
+        guard let scroll = owner.band.subviews.first as? NSScrollView,
+              let toolbar = scroll.documentView as? NSStackView,
+              let back = toolbar.arrangedSubviews.first as? NSButton,
+              back.identifier?.rawValue == "返回地图", back.isEnabled else {
             throw AppFailure(message: "Missing enabled Return to Map button")
         }
         back.performClick(nil)
+    }
+
+    private func clickReturnToMap() async throws {
+        try clickReturnButton()
         try await waitForRmp("Return to Map button switches the visible workspace") {
             owner.context == "map" && owner.rmp.host.view.isHidden && !owner.viewer.view.isHidden
         }
@@ -236,6 +242,10 @@ import WebKit
         try await waitForRmp("AppKit Cmd+Z must only undo the native text") { nativeText.string.isEmpty }
         postRmpKey("z", code: 6, modifiers: [.command, .shift])
         try await waitForRmp("AppKit Shift+Cmd+Z must redo the native text") { nativeText.string == "x" }
+        // A pending title edit is independent of cancelling the next drawing tool.
+        try await waitForRmp("Edited title reaches the graph before testing Esc") {
+            try await rmpGraph().contains(title + "x")
+        }
         for tool in [RmpNativeCommand.legend, .text, .helper, .fill] {
             owner.runRmpTool(tool)
             try await waitForRmp("Drawing tool must be armed in RMP") { rmp.placementPending }
@@ -244,13 +254,16 @@ import WebKit
             postRmpKey("\u{1b}", code: 53)
             try await waitForRmp("Native Esc must cancel \(tool.rawValue)") { !rmp.placementPending }
             let afterEscape = try await rmpGraph()
-            try requireLayout(afterEscape == beforeEscape && owner.window.firstResponder === nativeText,
-                              "native Esc leaves the original graph and native input focus")
+            try requireLayout(afterEscape == beforeEscape, "native Esc leaves the original graph")
+            try requireLayout(owner.window.firstResponder === nativeText, "native Esc preserves native input focus")
         }
         checks.append("rmp-native-text-undo-and-escape-from-canvas-and-native-controls")
 
         let scratch = output.appendingPathComponent("commands.rmp.json")
         _ = try await rmp.save(to: scratch)
+        let sidecar = URL(fileURLWithPath: scratch.path + ".cmm-meta.json")
+        let originalProject = try Data(contentsOf: scratch)
+        let originalMetadata = try Data(contentsOf: sidecar)
         owner.window.makeFirstResponder(web)
         let openPanel = try await observeRmpFilePanel(key: "o", code: 31, modifiers: [.command])
         try requireLayout(openPanel.isOpen && rmp.path == scratch && !rmp.dirty, "Cmd+O opens the RMP file chooser and cancel keeps the project")
@@ -261,7 +274,14 @@ import WebKit
                           "Shift+Cmd+S opens a named save panel and cancel keeps the current path and changes")
         postRmpKey("s", code: 1, modifiers: [.command])
         try await waitForRmp("Cmd+S saves to the existing project path") { !rmp.dirty }
-        let persisted = object(try JSONSerialization.jsonObject(with: Data(contentsOf: scratch)))
+        let bytes = try Data(contentsOf: scratch)
+        let persisted = object(try JSONSerialization.jsonObject(with: bytes))
+        let provenance = object(try JSONSerialization.jsonObject(with: Data(contentsOf: sidecar)))
+        try requireLayout(provenance["projectHash"] as? String == RmpController.hash(bytes)
+                          && provenance["projectRevision"] as? Int == rmp.revision, "metadata matches saved project bytes and revision")
+        try requireLayout(try Data(contentsOf: scratch.appendingPathExtension("previous")) == originalProject
+                          && Data(contentsOf: sidecar.appendingPathExtension("previous")) == originalMetadata,
+                          "second save backs up both previous files")
         let savedGraph = try await rmpGraph()
         try requireLayout(try jsonString(persisted["graph"] ?? [:]) == savedGraph, "Cmd+S persisted the current graph")
         checks.append("rmp-native-file-panels-and-save-shortcuts")
@@ -278,7 +298,9 @@ import WebKit
         try await clickReturnToMap()
         try requireLayout(owner.rmpMenuItem?.isHidden == true && cityMenu?.keyEquivalent == "o",
                           "leaving metro restores the ordinary city shortcut and hides the metro menu")
-        try requireLayout(owner.tabs.window === owner.window && owner.metroToolbarTitle.window == nil, "leaving metro restores map tabs")
+        try await waitForRmp("leaving metro restores map tabs") {
+            owner.tabs.window === owner.window && owner.metroToolbarTitle.window == nil
+        }
         _ = try await web.evaluateJavaScript("window.cslRmp.dispatch = window.__cmmOriginalDispatch; delete window.__cmmOriginalDispatch; null")
         try await owner.openMetro()
         let restoredGraph = try await rmpGraph()
