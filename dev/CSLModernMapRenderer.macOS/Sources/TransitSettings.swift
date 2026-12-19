@@ -100,7 +100,7 @@ extension InterfaceController {
               let value = child.flatMap({ object(options[key])[$0] }) ?? (child == nil ? options[key] : nil) else { return }
         if child != nil { spec = ["kind": isBoolean(value) ? "toggle" : "number", "low": 0, "high": 1] }
         if !choices.isEmpty { spec["kind"] = "choice"; spec["choices"] = choices.map { ["value": $0.0, "label": localized($0.1)] } }
-        if textValue(spec["kind"]) == "font" { spec["choices"] = snapshot["fonts"] }
+        spec = withFontChoices(spec, from: snapshot)
         let displayed: Any = multiplier != 1 ? (value as? Double ?? 0) * multiplier : value
         if multiplier != 1 { spec["low"] = (spec["low"] as? Double ?? 0) * multiplier; spec["high"] = (spec["high"] as? Double ?? 1) * multiplier }
         if ["line_width", "facility_icon_size", "station_name_size", "spacing", "water_smoothing"].contains(key) || child == "adaptive_strength" { spec["slider"] = true }

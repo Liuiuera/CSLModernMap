@@ -8,11 +8,12 @@ import AppKit
     var revision = 0
     var operation = 0
     var viewerRevision = 0
-    var presented = 0
+    // Keep the visible revision until the viewer acknowledges its replacement.
+    private(set) var presented = 0
     var pending: JSON?
     private var draftWarnings: [String] = []
     private var shownWarnings: Set<String> = []
-    var displayedTheme = ""
+    var displayedTheme: JSON?
     var exportID = ""
     private static let categorySymbols = [
         "__basic__":"info.circle", "canvas":"rectangle", "satellite":"globe.americas", "terrain":"mountain.2",
@@ -42,6 +43,7 @@ import AppKit
         originalPanels = (owner.leftItem.isCollapsed, owner.rightItem.isCollapsed)
         epoch = owner.epoch
         editor = ThemeEditor(owner: owner, draft: theme)
+        displayedTheme = editor.data
         if owner.context == "transit" { editor.selectedSection = "transports" }
         super.init()
         categories.headerView = nil
@@ -63,7 +65,7 @@ import AppKit
         var values = params
         values["operationId"] = current
         values["documentEpoch"] = epoch
-        presented = 0; pending = nil
+        pending = nil
         if !creating && method != "beginCityArtwork" {
             refreshing = true
             owner.showStatus(localized("正在刷新草稿") + "…", kind: .progress)
@@ -237,11 +239,14 @@ import AppKit
     }
 
     func updateTheme(debounce: Bool = true) async throws {
-        let encoded = try jsonString(editor.data)
-        guard encoded != displayedTheme else { return }
-        displayedTheme = encoded
-        do { try await request("previewCityArtworkTheme", ["data": editor.data, "theme": editor.draft["theme"] ?? "", "debounce": debounce]) }
-        catch { if displayedTheme == encoded { displayedTheme = "" }; throw error }
+        let data = editor.data
+        guard displayedTheme.map({ ($0 as NSDictionary).isEqual(to: data) }) != true else { return }
+        displayedTheme = data
+        do { try await request("previewCityArtworkTheme", ["data": data, "theme": editor.draft["theme"] ?? "", "debounce": debounce]) }
+        catch {
+            if let sent = displayedTheme, (sent as NSDictionary).isEqual(to: data) { displayedTheme = nil }
+            throw error
+        }
     }
 
     func deliver() {
@@ -332,7 +337,7 @@ import AppKit
     func refreshCanvas() {
         guard !starting, !working else { return }
         restoreObservation = observation
-        pending = nil; presented = 0
+        pending = nil
         styleGeneration += 1; pendingCloseup = nil
         starting = true; owner.updateCommands()
         owner.run { [self] in
@@ -578,7 +583,6 @@ extension InterfaceController {
         options["incremental"] = true
         let session = CityDraft(owner: self, theme: theme)
         session.customResolution = options.removeValue(forKey: "customResolution") as? Bool ?? false
-        session.displayedTheme = try jsonString(session.editor.data)
         cityDraft = session
         session.creating = true
         showStatus(localized("正在创建草稿") + "…", kind: .progress)

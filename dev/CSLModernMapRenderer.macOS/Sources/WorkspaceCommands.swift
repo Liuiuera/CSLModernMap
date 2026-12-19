@@ -28,7 +28,8 @@ extension InterfaceController {
             if title == "导出…" || title == "导出" { return cityGrowth.canExport }
             if title == "导出网页…" { return false }
         }
-        if ["预览质量…","重新启动交互预览"].contains(title) { return engineReady && pendingQuality == nil && context != "metro" }
+        if title == "预览质量…" { return engineReady && !busy && !fieldWriting && pendingQuality == nil && context != "metro" }
+        if title == "重新启动交互预览" { return engineReady && pendingQuality == nil && context != "metro" }
         if ["兼容图像预览","在浏览器预览"].contains(title) { return engineReady && !busy && context != "metro" && snapshot["hasDocument"] as? Bool == true }
         if title == "创建地图草稿" { return engineReady && !staticMode && viewer.ready && !sceneID.isEmpty && !busy && context != "metro" }
         if context == "metro", ["撤销", "重做"].contains(title), let editor = nativeTextEditor {

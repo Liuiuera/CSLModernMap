@@ -273,6 +273,16 @@ import AppKit
         }
         let result:JSON=["success":success,"checks":checks,"error":error ?? "","diagnostics":owner.engine.diagnostics,"backingScale":owner.window.backingScaleFactor,"operatingSystem":ProcessInfo.processInfo.operatingSystemVersionString]
         try? JSONSerialization.data(withJSONObject:result,options:[.prettyPrinted,.sortedKeys]).write(to:output.appendingPathComponent("native-smoke.json"))
-        owner.viewer.view.takeSnapshot(with:nil){[weak self] image,_ in guard let self=self else{return};if let data=image?.tiffRepresentation,let bitmap=NSBitmapImageRep(data:data){try? bitmap.representation(using:.png,properties:[:])?.write(to:self.output.appendingPathComponent("native-map.png"))};self.owner.terminating=true;self.owner.engine.close();DispatchQueue.main.asyncAfter(deadline:.now()+1){NSApp.terminate(nil)}}
+        owner.viewer.view.takeSnapshot(with: nil) { [weak self] image, _ in
+            guard let self else { return }
+            if let data = image?.tiffRepresentation, let bitmap = NSBitmapImageRep(data: data) {
+                try? bitmap.representation(using: .png, properties: [:])?.write(to: self.output.appendingPathComponent("native-map.png"))
+            }
+            self.owner.terminating = true
+            self.owner.viewer.dispose()
+            self.owner.rmp.host.dispose()
+            self.owner.engine.close()
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1) { NSApp.terminate(nil) }
+        }
     }
 }

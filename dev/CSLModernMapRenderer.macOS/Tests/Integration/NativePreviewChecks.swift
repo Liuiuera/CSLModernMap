@@ -167,7 +167,30 @@ import WebKit
         checks.append("webkit-transit-toolbar-rotation-roundtrip")
     }
 
+    private func inspectQualitySwitch() async throws {
+        let defaults = UserDefaults.standard
+        let before = defaults.object(forKey: "previewQuality")
+        defer { defaults.set(before, forKey: "previewQuality") }
+        let initial = PreviewQuality.saved, scene = owner.previewIdentity
+        try owner.applyPreviewQuality(initial)
+        try requireLayout(owner.pendingQuality == nil, "unchanged quality needs no viewer request")
+        var next = initial
+        next.lineDetail = initial.lineDetail == "fine" ? "standard" : "fine"
+        next.textPercent = initial.textPercent == 110 ? 100 : 110
+        for quality in [next, initial] {
+            try owner.applyPreviewQuality(quality)
+            owner.viewerEvent(["type": "previewQualityApplied", "requestId": "old", "outcome": "applied"])
+            try requireLayout(owner.pendingQuality != nil && !owner.commandEnabled("预览质量…"), "ignore stale quality reply")
+            for _ in 0..<600 where owner.pendingQuality != nil { try await Task.sleep(nanoseconds: 50_000_000) }
+            try requireLayout(owner.pendingQuality == nil && PreviewQuality.saved == quality &&
+                              owner.commandEnabled("预览质量…") && owner.previewIdentity == scene,
+                              "viewer applies and confirms quality without replacing the scene")
+        }
+        checks.append("preview-quality-noop-ack-and-scene-preservation")
+    }
+
     func inspectPreviewIntegration() async throws {
+        try await inspectQualitySwitch()
         try await inspectMapToolbar()
         let scene = owner.previewIdentity
         var frame: JSON = ["sceneId":scene.scene, "revision":scene.revision, "type":"sceneLoaded",

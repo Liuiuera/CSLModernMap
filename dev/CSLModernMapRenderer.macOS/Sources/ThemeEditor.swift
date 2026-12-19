@@ -41,7 +41,6 @@ import AppKit
     var inputDirty = false
     var inputError = false
     var rebuilding = false
-    var savedData: String
     var undoStack: [JSON] = []
     var redoStack: [JSON] = []
     var extraControls: [(NSControl, String)] = []
@@ -49,14 +48,14 @@ import AppKit
 
     init(owner: InterfaceController, draft: JSON) {
         self.owner = owner; self.draft = draft
-        savedData = (try? jsonString(draft["savedData"] ?? draft["data"] ?? [:])) ?? ""
+        if draft["savedData"] == nil { self.draft["savedData"] = draft["data"] }
         super.init()
     }
     var data: JSON { object(draft["data"]) }
     var isEmbedded: Bool { owner.cityDraft?.editor === self }
     var isNew: Bool { draft["isNew"] as? Bool == true }
     var isBuiltin: Bool { draft["isBuiltin"] as? Bool == true }
-    var hasChanges: Bool { isNew || (try? jsonString(data)) != savedData }
+    var hasChanges: Bool { isNew || !(data as NSDictionary).isEqual(to: object(draft["savedData"])) }
     var documentCurrent: Bool {
         !closed && !invalidated && owner.epoch == (draft["documentEpoch"] as? Int ?? -1) &&
             (owner.snapshot["theme"] == nil || textValue(owner.snapshot["theme"]) == textValue(draft["theme"]))
@@ -265,7 +264,7 @@ import AppKit
         for (control, key) in extraControls { control.isEnabled = enabled && conditionAllows(key) }
     }
     func updateDirty() {
-        window.dirty = inputDirty || (!isEmbedded && isNew) || (try? jsonString(data)) != savedData
+        window.dirty = inputDirty || hasChanges
         if !isEmbedded { window.isDocumentEdited = window.dirty }
         refreshAvailability()
         if owner.cityDraft?.editor === self { owner.refreshBandActions() }
@@ -380,20 +379,23 @@ import AppKit
                     ["documentEpoch": params["documentEpoch"] ?? -1, "themeDraft": params])
                 guard !closed, !invalidated, owner.epoch == params["documentEpoch"] as? Int else { return false }
                 guard result["applied"] as? Bool == true else { throw AppFailure(message: localized("主题未能应用，请重试。")) }
+                guard result["saved"] as? Bool == true else { throw AppFailure(message: localized("主题未能保存，请重试。")) }
                 let updatedDraft = object(result["draft"])
                 if !updatedDraft.isEmpty {
                     draft = updatedDraft
                     owner.snapshot["theme"] = result["theme"]
-                } else { draft["settingsRevision"] = result["settingsRevision"] }
-                guard result["saved"] as? Bool == true else { throw AppFailure(message: localized("主题未能保存，请重试。")) }
-                savedData = try jsonString(draft["savedData"] ?? payload)
+                } else {
+                    draft["settingsRevision"] = result["settingsRevision"]
+                    draft["savedData"] = payload
+                    draft["isNew"] = false
+                }
                 inputDirty = false
                 updateDirty()
                 operationStatus.stringValue = localized("主题已保存并应用。")
                 do {
                     try await owner.refreshSnapshot()
                     guard documentCurrent, owner.cityDraft === session else { return false }
-                    session.displayedTheme = ""
+                    session.displayedTheme = nil
                     if refreshArtwork { try await session.updateTheme() }
                 } catch { owner.showError(error) }
                 return true
