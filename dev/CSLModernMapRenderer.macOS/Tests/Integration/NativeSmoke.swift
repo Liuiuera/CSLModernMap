@@ -46,6 +46,11 @@ import AppKit
         }
         owner.run{[self] in
         checks.append("engine-open-and-webkit-scene")
+        if CommandLine.arguments.contains("--scene-probe") {
+            try await inspectSceneReplacement()
+            finish(true, nil)
+            return
+        }
         if CommandLine.arguments.contains("--open-probe") {
             finish(true, nil)
             return
@@ -65,7 +70,10 @@ import AppKit
             finish(true, nil)
             return
         }
-        if CommandLine.arguments.contains("--preview-integration-probe") { try await inspectPreviewIntegration() }
+        if CommandLine.arguments.contains("--preview-integration-probe") {
+            try await inspectPreviewIntegration()
+            if CommandLine.arguments.contains("--preview-only") { finish(true, nil); return }
+        }
         if CommandLine.arguments.contains("--themes-probe") {
             try await inspectThemes(); finish(true, nil); return
         }

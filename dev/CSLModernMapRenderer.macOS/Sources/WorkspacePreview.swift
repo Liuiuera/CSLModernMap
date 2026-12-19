@@ -37,6 +37,24 @@ extension InterfaceController {
         (context == "map" || context == "transit") && previewControlsAvailable && !staticMode && mapPlaceholder.state == .ready
     }
 
+    func cancelMapLoading() {
+        guard pendingCityEditors == nil, cityDraft == nil, !staticMode else { cancelTask(); return }
+        let document = epoch
+        run { [self] in
+            guard document == epoch, case .loading = mapPlaceholder.state else { return }
+            let result = try await engine.request("cancel", ["preview": true])
+            guard document == epoch, case .loading = mapPlaceholder.state,
+                  let next = result["previewRevision"] as? Int, next > revision else { return }
+            // The engine advances the revision when it retires the current preview.
+            sceneID = ""; revision = next
+            presentedScene = nil; completePreviewScene = nil
+            previewLayerWrites.removeAll()
+            showMapState(.empty("预览已取消"))
+            showStatus(localized("任务已取消"), kind: .ready)
+            updateCommands()
+        }
+    }
+
     func sendMapLabelVisibility() {
         guard context == "map", cityDraft == nil, !staticMode, viewer.ready, !sceneID.isEmpty,
               var display = snapshot["mapPoiDisplay"] as? JSON else { return }

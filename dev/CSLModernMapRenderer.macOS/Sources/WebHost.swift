@@ -9,6 +9,7 @@ final class WebHost: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
     var ready = false
     private var queued: [JSON] = []
     private var origin: URL?
+    private var loadGeneration = 0
     private var diagnostics = ""
     init(channel: String) {
         self.channel = channel
@@ -28,6 +29,8 @@ final class WebHost: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
         view.setValue(false, forKey: "drawsBackground")
     }
     func load(_ url: URL) {
+        loadGeneration += 1
+        let generation = loadGeneration
         origin = url; ready = false; queued.removeAll()
         if channel == "cslPreview" {
             let settings = (try? jsonString(PreviewQuality.saved.message)) ?? "{}"
@@ -44,7 +47,7 @@ final class WebHost: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
         ]
         do {
             WKContentRuleListStore.default().compileContentRuleList(forIdentifier: "local-" + channel, encodedContentRuleList: try jsonString(rules)) { [weak self] rules, error in
-                guard let self = self, self.origin == url else { return }
+                guard let self = self, self.loadGeneration == generation else { return }
                 if let error = error { self.failed?(error); return }
                 self.view.configuration.userContentController.removeAllContentRuleLists()
                 if let rules = rules { self.view.configuration.userContentController.add(rules) }
@@ -52,7 +55,7 @@ final class WebHost: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
             }
         } catch { failed?(error) }
         DispatchQueue.main.asyncAfter(deadline: .now() + 45) { [weak self] in
-            guard let self = self, self.origin == url, !self.ready else { return }
+            guard let self = self, self.loadGeneration == generation, !self.ready else { return }
             self.failed?(AppFailure(message: "本地网页未能完成初始化"))
         }
     }
@@ -103,5 +106,5 @@ final class WebHost: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
     }
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) { failed?(error) }
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) { ready = false; failed?(AppFailure(message: "地图网页进程已退出，请重新打开应用。")) }
-    func dispose() { view.stopLoading(); view.configuration.userContentController.removeScriptMessageHandler(forName: channel); queued.removeAll() }
+    func dispose() { loadGeneration += 1; view.stopLoading(); view.configuration.userContentController.removeScriptMessageHandler(forName: channel); queued.removeAll() }
 }
