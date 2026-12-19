@@ -1,8 +1,21 @@
 """Install the engine and cmm entry points for development and packaged apps."""
 from pathlib import Path
 from shlex import quote
+import json
+import plistlib
 import shutil
 import sys
+
+
+def install_version(app, repo):
+    version = json.loads((repo / 'version.json').read_text())
+    plist_path = app / 'Contents/Info.plist'
+    plist = plistlib.loads(plist_path.read_bytes())
+    plist['CFBundleShortVersionString'] = version['assembly_version'].rsplit('.', 1)[0]
+    plist['CFBundleVersion'] = version['assembly_version']
+    plist['CSLModernMapVersion'] = version.get('macos_version', version['version'])
+    plist_path.write_bytes(plistlib.dumps(plist))
+    return version
 
 
 def install_launchers(app, repo, python=None):
@@ -29,4 +42,6 @@ def install_launchers(app, repo, python=None):
 
 
 if __name__ == '__main__':
-    install_launchers(Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3])
+    app, repo = Path(sys.argv[1]), Path(sys.argv[2])
+    install_version(app, repo)
+    install_launchers(app, repo, sys.argv[3])

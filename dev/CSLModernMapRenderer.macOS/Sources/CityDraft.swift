@@ -509,9 +509,19 @@ enum MapWorkflow: String, CaseIterable {
 
     static let preferenceKey = "mapWorkflowChoices"
 
-    func savedChoice(canUseDraft: Bool) -> Bool? {
+    func remember(useDraft: Bool) {
+        var choices = UserDefaults.standard.dictionary(forKey: Self.preferenceKey) ?? [:]
+        choices[rawValue] = useDraft
+        UserDefaults.standard.set(choices, forKey: Self.preferenceKey)
+    }
+
+    static func reset() {
+        UserDefaults.standard.removeObject(forKey: preferenceKey)
+    }
+
+    func savedChoice(canUseDraft: @autoclosure () -> Bool) -> Bool? {
         guard let saved = UserDefaults.standard.dictionary(forKey: Self.preferenceKey)?[rawValue] as? Bool,
-              !saved || canUseDraft else { return nil }
+              !saved || canUseDraft() else { return nil }
         return saved
     }
 }
@@ -522,13 +532,13 @@ extension InterfaceController {
         let generation = epoch, mode = context
         draftWorkflowOpen = true
         run { [self] in
-            defer { draftWorkflowOpen = false; updateCommands() }
-            guard epoch == generation, context == mode, cityDraft == nil else { return }
-            let canUseDraft = commandEnabled("创建地图草稿")
+            defer { draftWorkflowOpen = false; NSApp.mainMenu?.update() }
+            guard canPresentPanel(epoch: generation, context: mode), cityDraft == nil else { return }
             let useDraft: Bool
-            if let saved = workflow.savedChoice(canUseDraft: canUseDraft) {
+            if let saved = workflow.savedChoice(canUseDraft: commandEnabled("创建地图草稿")) {
                 useDraft = saved
             } else {
+                let canUseDraft = commandEnabled("创建地图草稿")
                 let exporting = workflow == .export
                 let alert = NSAlert()
                 alert.messageText = localized(exporting ? "选择导出方式" : "选择主题编辑器")
@@ -542,16 +552,11 @@ extension InterfaceController {
                 alert.accessoryView = remember
                 let choice = await alert.beginSheetModal(for: window)
                 guard choice == .alertFirstButtonReturn || choice == .alertSecondButtonReturn,
-                      epoch == generation, context == mode else { return }
+                      canPresentPanel(epoch: generation, context: mode), cityDraft == nil else { return }
                 useDraft = exporting ? choice == .alertSecondButtonReturn : choice == .alertFirstButtonReturn
                 guard !useDraft || commandEnabled("创建地图草稿") else { return }
-                if remember.state == .on {
-                    var choices = UserDefaults.standard.dictionary(forKey: MapWorkflow.preferenceKey) ?? [:]
-                    choices[workflow.rawValue] = useDraft
-                    UserDefaults.standard.set(choices, forKey: MapWorkflow.preferenceKey)
-                }
+                if remember.state == .on { workflow.remember(useDraft: useDraft) }
             }
-            guard epoch == generation, context == mode else { return }
             if useDraft { beginDraft() } else { direct() }
         }
     }

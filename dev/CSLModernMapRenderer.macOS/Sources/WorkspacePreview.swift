@@ -73,23 +73,28 @@ extension InterfaceController {
         viewer.send(display)
     }
 
-    func sendPreviewUiState() {
+    func sendPreviewUiState(force: Bool = false) {
         guard viewer.ready else { return }
         let symbols = Dictionary(uniqueKeysWithValues: MapSymbolCategory.allCases.map {
             ($0.rawValue, defaultVisibility($0.title))
         })
-        viewer.send(["type": "setPreviewUiState", "layers": viewerLayers(), "symbolLayers": symbols,
+        let state: JSON = ["type": "setPreviewUiState", "layers": viewerLayers(), "symbolLayers": symbols,
                      "enabled": previewControlsEnabled, "rotationEnabled": previewRotationEnabled, "guideAvailable": !sceneID.isEmpty,
                      "pendingLayers": previewLayerWrites.filter { $0.value == previewIdentity }.map { $0.key }.sorted(),
-                     "sceneId": sceneID, "revision": revision])
+                     "sceneId": sceneID, "revision": revision]
+        if !force, let previous = lastPreviewUiState, (previous as NSDictionary).isEqual(to: state) { return }
+        lastPreviewUiState = state
+        viewer.send(state)
     }
 
     func requestPreviewLayer(_ frame: JSON) {
         guard textValue(frame["sceneId"]) == sceneID, frame["revision"] as? Int == revision else { return }
         let layer = textValue(frame["layer"])
         let knownLayer = MapSymbolCategory(rawValue: layer) != nil || object(snapshot["layers"])[layer] is Bool
-        guard layer != "label", knownLayer, let visible = frame["visible"] as? Bool else { sendPreviewUiState(); return }
-        guard previewControlsEnabled else { sendPreviewUiState(); return }
+        guard layer != "label", knownLayer, let visible = frame["visible"] as? Bool, previewControlsEnabled else {
+            sendPreviewUiState(force: true)
+            return
+        }
         let identity = previewIdentity
         guard previewLayerWrites[layer] != identity else { return }
         previewLayerWrites[layer] = identity

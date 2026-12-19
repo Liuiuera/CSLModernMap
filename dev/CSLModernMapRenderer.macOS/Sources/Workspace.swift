@@ -82,8 +82,12 @@ let layerGroups: [(String, [(String, String)])] = [
     var epoch = 0
     var sceneID = ""
     var revision = 0
+    var lastPreviewUiState: JSON?
     var context = "map" {
-        didSet { if context != oldValue { cityGrowth.close() } }
+        didSet {
+            if context != oldValue { cityGrowth.close() }
+            if (context == "metro") != (oldValue == "metro") { updateFileOpenMenu() }
+        }
     }
     var engineReady = false
     var engineBusy = false
@@ -117,6 +121,8 @@ let layerGroups: [(String, [(String, String)])] = [
     var themeEditor: ThemeEditor?
     var openingThemeEditor = false
     var openingPoiEditor = false
+    var openingTextEditor = false
+    var openingExport = false
     var showingSatelliteGuidance = false
     var presentedThemeUpdate = ""
     var poiEditor: PoiEditor?
@@ -199,6 +205,10 @@ let layerGroups: [(String, [(String, String)])] = [
     var themes: [MapTheme] = []
     var gallery: NSPopover?
     private(set) var panels: [NSWindow] = []
+    func canPresentPanel(epoch generation: Int, context mode: String) -> Bool {
+        engineReady && !terminating && !terminationPending && pendingCityEditors == nil && epoch == generation && context == mode
+    }
+
     func registerPanel(_ panel: EditorWindow, retaining selector: AnyObject? = nil,
                        onClose: ((InterfaceController) -> Void)? = nil) {
         panels.append(panel)

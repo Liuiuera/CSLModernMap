@@ -233,6 +233,13 @@ import WebKit
           return window.__nativePreviewDispatch(command);
         }; null
         """)
+        owner.sendPreviewUiState(force: true)
+        owner.updateCommands()
+        owner.updateCommands()
+        owner.requestPreviewLayer(["sceneId": owner.sceneID, "revision": owner.revision, "layer": "unknown-layer", "visible": true])
+        let messages = try await owner.viewer.view.evaluateJavaScript("window.__nativePreviewStates.length")
+        try requireLayout(messages as? Int == 2, "unchanged UI updates coalesce and rejected requests resync")
+        checks.append("preview-ui-state-deduplication-and-resync")
         let layer = "watermark", previous = object(saved["layers"])["watermark"] as? Bool ?? false
         func post(_ visible: Bool, revision: Int? = nil, key: String = "watermark") async throws {
             let frame: JSON = ["type": "requestLayerVisibility", "sceneId": owner.sceneID, "revision": revision ?? owner.revision, "layer": key, "visible": visible]
