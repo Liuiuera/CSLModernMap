@@ -97,6 +97,18 @@ extension InterfaceController {
         changeLayerVisibility(layer, enabled: visible, previewScene: identity)
     }
 
+    func applyMapRotation(_ angle: Int) {
+        var output = object(snapshot["output"])
+        output["rotation"] = angle
+        snapshot["output"] = output
+        if staticMode {
+            run { [self] in
+                guard staticMode, object(snapshot["output"])["rotation"] as? Int == angle else { return }
+                try await renderStaticPreview()
+            }
+        } else { viewer.send(["type": "setOutputRotation", "rotation": angle]) }
+    }
+
     func requestMapRotation(_ frame: JSON) {
         guard previewRotationEnabled,
               textValue(frame["sceneId"]) == sceneID, frame["revision"] as? Int == revision,

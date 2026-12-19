@@ -12,7 +12,8 @@ import AppKit
             guard payload["completion"] as? String == "complete", !testing else { return }
             testing = true
             checks.append("settings-real-engine-open-without-webgl")
-            if CommandLine.arguments.contains("--fgh-probe") { try await inspectTransitWorkflow() }
+            if CommandLine.arguments.contains("--export-probe") { try await inspectExportLifecycle() }
+            else if CommandLine.arguments.contains("--fgh-probe") { try await inspectTransitWorkflow() }
             else if CommandLine.arguments.contains("--terrain-settings-probe") { try await inspectTerrainSettings() }
             else if CommandLine.arguments.contains("--text-icons-settings-probe") { try await inspectTextIconSettings() }
             else if CommandLine.arguments.contains("--labels-settings-probe") { try await inspectFriendlyNames() }

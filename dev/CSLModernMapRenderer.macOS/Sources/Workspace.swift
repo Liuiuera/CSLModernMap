@@ -173,6 +173,7 @@ let layerGroups: [(String, [(String, String)])] = [
     enum CanvasStatusKind { case message, progress, ready }
     private var statusKind: CanvasStatusKind = .message
     private var statusDismissed = true
+    private var statusMessage = ""
     var sidebarObservation: NSKeyValueObservation?
     var inspectorObservation: NSKeyValueObservation?
     lazy var layerNodes: [LayerNode] = zip(["base", "city", "transport", "labels", "regions", "other"], layerGroups).map { id, group in
@@ -610,11 +611,10 @@ let layerGroups: [(String, [(String, String)])] = [
     func showStatus(_ message: String, kind: CanvasStatusKind = .message, notice: String? = nil) {
         statusExpiry?.cancel()
         statusDismissed = false
-        status.stringValue = message
+        statusMessage = message
         statusNotice.stringValue = notice?.replacingOccurrences(of: "\n", with: " · ") ?? ""
         statusNotice.toolTip = notice
         statusKind = kind
-        statusIcon.isHidden = kind != .ready
         refreshStatusVisibility()
         guard kind == .ready, notice == nil else { return }
         statusExpiry = Task { @MainActor [weak self] in
@@ -633,18 +633,25 @@ let layerGroups: [(String, [(String, String)])] = [
     }
 
     func refreshStatusVisibility() {
-        statusDetails.isHidden = lastFailureDetails == nil || status.stringValue != localized("操作未完成")
-        statusCancel.isHidden = rmp.busy && context == "metro"
-            ? !rmp.canCancelGeneration : !busy || statusKind == .ready
+        let exporting = activeExport?.exporting == true
+        let showingExport = exporting && pendingCityEditors == nil && !fieldWriting && cityDraft?.working != true
+            && (mapPlaceholder.state == .ready || statusKind != .progress || statusDismissed)
+        let hidden = !showingExport && statusDismissed
+        let kind: CanvasStatusKind = showingExport ? .progress : statusKind
+        status.stringValue = showingExport ? activeExport?.taskTitle ?? "" : statusMessage
+        statusIcon.isHidden = kind != .ready
+        statusDetails.isHidden = showingExport || lastFailureDetails == nil || statusMessage != localized("操作未完成")
+        if exporting { statusCancel.isHidden = !showingExport || activeExport?.canCancel != true }
+        else { statusCancel.isHidden = rmp.busy && context == "metro" ? !rmp.canCancelGeneration : !busy || kind == .ready }
         let placementActive = rmpToolEnabled(.cancel)
         rmpPlacementLabel.superview?.isHidden = !placementActive
         if placementActive { rmpPlacementLabel.stringValue = rmp.placementHint }
-        status.superview?.isHidden = statusDismissed
-        statusNotice.isHidden = statusDismissed || statusNotice.stringValue.isEmpty
-        let canvasHidden = context == "metro" ? statusDismissed && !placementActive : statusDismissed
-            || (mapPlaceholder.state != .ready && statusDetails.isHidden && pendingCityEditors == nil && cityDraft?.working != true)
+        status.superview?.isHidden = hidden
+        statusNotice.isHidden = showingExport || hidden || statusNotice.stringValue.isEmpty
+        let canvasHidden = context == "metro" ? hidden && !placementActive : hidden
+            || (!showingExport && mapPlaceholder.state != .ready && statusDetails.isHidden && pendingCityEditors == nil && cityDraft?.working != true)
         canvasTools?.isHidden = canvasHidden
-        let showSpinner = statusKind == .progress && !statusDismissed && !canvasHidden
+        let showSpinner = kind == .progress && !hidden && !canvasHidden
         if statusSpinner.isHidden == showSpinner {
             statusSpinner.isHidden = !showSpinner
             if showSpinner { statusSpinner.startAnimation(nil) }
