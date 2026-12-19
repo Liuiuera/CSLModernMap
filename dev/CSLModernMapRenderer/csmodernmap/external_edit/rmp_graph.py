@@ -9,7 +9,7 @@ from shapely.errors import GEOSException
 from .. import i18n
 
 RMP_COMMIT = "401ddafeb869255d10a5b51e3fae1acb34322d57"
-RMP_GRAPH_VERSION = 12
+RMP_GRAPH_VERSION = 13
 
 
 class RmpWaterError(ValueError):
@@ -46,14 +46,17 @@ def build_editor_draft(scene, *, warnings=None):
     project["cmmDraft"] = {
         "version": 1,
         "stations": [{**{key: row[key] for key in ("id", "x", "y", "name", "transfer")},
-                      "name_source": row.get("name_source", "unknown")}
+                      "name_source": row.get("name_source", "unknown"),
+                      **({key: row[key] for key in ("virtual", "name_offset", "int_size") if key in row})}
                      for row in scene["stations"]],
         "lines": [{"source_line_id": row["source_line_id"], "name": row["source_name"], "chains": row["chains"],
                    "color": row["source_color"]}
                   for row in scene["lines"]],
         "water": [list(face.exterior.coords)[:-1] for face in _adapt_water(water, warnings)],
-        "facilities": [{key: row[key] for key in ("kind", "x", "y", "name")}
+        "facilities": [{**{key: row[key] for key in ("kind", "x", "y", "name")},
+                        **({key: row[key] for key in ("text_x", "text_y") if key in row})}
                        for row in scene.get("facilities", [])],
+        **({key: scene[key] for key in ("edge_orientations", "corridors", "river_style") if key in scene}),
     }
     return project
 
