@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import re
+from collections import defaultdict
 from .services.poi.mapping_registry import load_mapping_registry
 
 
@@ -126,6 +127,35 @@ def building_categories(document) -> dict[int, str]:
         for ident in chain:
             result[ident] = category
     return result
+
+
+def building_interiors(session) -> dict[int, tuple[int, int]]:
+    """同一组合建筑内，返回被完全覆盖的轮廓对应的最外层建筑 ID 和嵌套深度。"""
+    from shapely import Polygon, STRtree
+
+    composites = session.facility_catalog().composites
+    hidden = session.facility_container_ids()
+    groups = defaultdict(list)
+    for b in session.document.buildings:
+        if b.id in composites and b.id not in hidden and len(b.footprint.points) >= 3:
+            groups[composites[b.id].id].append(b)
+
+    interiors = {}
+    for members in groups.values():
+        if len(members) < 2:
+            continue
+        # 组首可能是堆箱或停机坪。按面积从大到小处理，重合的等大轮廓不互相减淡。
+        members.sort(key=lambda b: b.footprint.area, reverse=True)
+        shapes = [Polygon([(p.x, p.z) for p in b.footprint.points]) for b in members]
+        tree = STRtree(shapes)
+        for i, shape in enumerate(shapes):
+            parents = tree.query(shape, predicate="covered_by")
+            parent = max((j for j in parents if j < i and shapes[j].area > shape.area), default=None)
+            if parent is not None:
+                key = members[parent].id
+                outer, depth = interiors.get(key, (key, 0))
+                interiors[members[i].id] = (outer, depth + 1)
+    return interiors
 
 
 def category_palette(cfg: dict) -> dict[str, str]:

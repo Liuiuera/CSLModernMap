@@ -38,6 +38,7 @@ def sanitize_theme_data(raw: object) -> dict:
                     "publictransport", "beautification", "public"):
             buildings.pop(key, None)
         buildings.setdefault("color_mode", "poi")
+        buildings.setdefault("inner_lighten", field_default(("buildings", "inner_lighten")))
         buildings.setdefault("default", FIELDS["building.default"].default)
         tint = buildings.setdefault("poi_tint", {})
         if isinstance(tint, dict):

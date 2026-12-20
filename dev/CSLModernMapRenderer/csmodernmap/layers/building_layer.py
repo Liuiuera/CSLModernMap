@@ -14,6 +14,7 @@
 from __future__ import annotations
 
 from ..style import hex_to_rgb
+from ..theme_contract import field_default
 
 import aggdraw
 
@@ -82,6 +83,7 @@ class BuildingLayer(Layer):
             self._container_ids = session.facility_container_ids()
             # 全城目录已处理父子链、断链和环。瓦片仅截取当前可见的结构成员。
             self._composites = session.facility_catalog().composites
+            self._interiors = session.building_interiors()
 
     def render(self, ctx: RenderContext, document) -> None:
         """按样式和 POI 语义绘制建筑占地。"""
@@ -107,6 +109,7 @@ class BuildingLayer(Layer):
         self.border_px = float(cfg['border_width']) * ctx.zoom / ctx.final_zoom
         self.border_color = hex_to_rgb(cfg.get("border", "#D7DAE1"))
         self.default_color = hex_to_rgb(cfg.get("default", "#D8D2C6"))
+        self._inner_lighten = cfg.get("inner_lighten", field_default(("buildings", "inner_lighten")))
         self._category_colors = {}
         if cfg.get('color_mode') == 'category':
             categories = ctx.shared.get('building_categories')
@@ -233,26 +236,38 @@ class BuildingLayer(Layer):
         self._agg.polygon(coords, pen, brush)
 
     def _draw_group(self, group: list) -> None:
-        """子建筑组：合并绘制，边框加粗（对应 BuildingWithSubBuildingBorderPen ×2）。"""
+        """同组先填色再统一描边，避免后画的大轮廓抹去内部边线。"""
         main = group[0]
+        # 组首可能是停机坪等内部构件，优先沿用外层建筑的配色。
+        if self._inner_lighten:
+            ordered = [(self._interiors.get(b.id, (None, 0))[1], b) for b in group]
+            ordered.sort(key=lambda entry: entry[0])
+        else:
+            ordered = [(0, b) for b in group]
         if self.transit_colored and main.id in self.line_colors:
             fill = tuple(int(c * 0.85 + 255 * 0.15)
                          for c in self.line_colors[main.id])
             pen_c = tuple(int(c * 0.72) for c in self.line_colors[main.id])
-            bw = self._border_width(multi=True)
-            pen = aggdraw.Pen(pen_c, bw) if bw > 0 else None
         else:
-            tint = next((value for b in group
+            tint = next((value for _, b in ordered
                          if (value := self._poi_fill(b)) is not None), None)
             fill = (tint if tint is not None
                     else self.default_color)
-            bw = self._border_width(multi=True)
-            pen = aggdraw.Pen(self.border_color, bw) if bw > 0 else None
-        brush = aggdraw.Brush(fill) if fill else None
-        for b in group:
+            pen_c = self.border_color
+        bw = self._border_width(multi=True)
+        fills = {0: aggdraw.Brush(fill)}
+        outlines = []
+        for depth, b in ordered:
             pts = self._poly_pts(b)
             if pts is None:
                 continue
-            self._agg.polygon(
-                tuple(v for xy in pts for v in xy), pen, brush
-            )
+            coords = tuple(v for xy in pts for v in xy)
+            if depth not in fills:
+                amount = 1 - (1 - self._inner_lighten) ** depth
+                fills[depth] = aggdraw.Brush(mix_white(fill, amount))
+            self._agg.polygon(coords, None, fills[depth])
+            outlines.append(coords)
+        if bw > 0:
+            pen = aggdraw.Pen(pen_c, bw)
+            for coords in outlines:
+                self._agg.polygon(coords, pen, None)

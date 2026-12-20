@@ -1396,5 +1396,7 @@
   "gui.transit.bus_corridor_recovery": "已略过 {nodes} 个缺失路口，{lines} 条公交线路改用原有可用线路绘制。",
   "gui.poi.settings_recovered": "地点设置中的无效项目已恢复默认值：{fields}。原值已保留在设置备份中。",
   "gui.poi.settings_future": "地点设置来自较新版本，本次使用默认值，原设置保持不变；修改仅在本次会话有效。",
-  "gui.artwork.preferences_not_saved": "可以继续编辑，但本次编辑偏好未能保存，下次打开可能恢复原设置。"
+  "gui.artwork.preferences_not_saved": "可以继续编辑，但本次编辑偏好未能保存，下次打开可能恢复原设置。",
+  "gui.style_editor.field.inner_lighten": "内部建筑减淡比例",
+  "gui.style_editor.desc.buildings.inner_lighten": "同组内完全落在另一建筑轮廓里的部分，每深入一层就按此比例混入白色。0 保留原色，1 为纯白。"
 }

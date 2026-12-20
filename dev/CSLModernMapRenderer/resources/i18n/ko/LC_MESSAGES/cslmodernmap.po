@@ -4267,3 +4267,9 @@ msgstr "장소 설정이 더 최신 버전에서 생성되었습니다. 이번 �
 
 msgid "gui.artwork.preferences_not_saved"
 msgstr "편집을 계속할 수 있지만 이번 편집 환경설정을 저장하지 못했습니다. 다음에 열면 이전 설정으로 돌아갈 수 있습니다."
+
+msgid "gui.style_editor.field.inner_lighten"
+msgstr "내부 건물 밝기"
+
+msgid "gui.style_editor.desc.buildings.inner_lighten"
+msgstr "같은 그룹의 다른 건물 안에 완전히 들어간 부분은 안쪽 단계마다 이 비율로 흰색을 섞습니다. 0은 원래 색이고 1은 흰색입니다."
