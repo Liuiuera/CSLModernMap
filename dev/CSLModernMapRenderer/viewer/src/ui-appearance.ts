@@ -10,7 +10,11 @@ export function setUiAppearance(appearance: unknown): void {
 
 const platform = (navigator as Navigator & {userAgentData?: {platform: string}}).userAgentData?.platform
   || navigator.platform;
-document.documentElement.dataset.interfaceStyle = /^(mac|iphone|ipad|ipod)/i.test(platform) ? 'macos' : 'winui';
+// Android browsers without User-Agent Client Hints may report a Linux platform.
+const android = /^android$/i.test(platform) || /\bAndroid\b/i.test(navigator.userAgent);
+const interfaceStyle = android ? 'android'
+  : /^(mac|iphone|ipad|ipod)/i.test(platform) ? 'macos' : 'winui';
+document.documentElement.dataset.interfaceStyle ??= interfaceStyle;
 if (desktop) setUiAppearance(query.get('uiAppearance'));
 else {
   const scheme = matchMedia('(prefers-color-scheme: dark)');

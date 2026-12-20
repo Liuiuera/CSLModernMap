@@ -10,7 +10,7 @@ import {routePadding} from './viewport';
 import {optionCards} from '../map-cards';
 import type {Maneuver, RouteResult} from './types';
 import './simulation.css';
-import type {Preview3D, ViewMode} from '../preview-3d';
+import type {NavigationViewMode, Preview3D, ViewMode} from '../preview-3d';
 
 const text = (key: string, values: Record<string, number> = {}): string => i18n.t(`simulation_${key}`, values);
 const speedPresets = {slow: 150, standard: 300, fast: 600, fastest: 1200};
@@ -49,7 +49,7 @@ export class NavigationSimulation {
   private route: RouteResult | null = null;
   private track: ReturnType<typeof routeTrack> | null = null;
   private savedCamera: JumpToOptions | null = null;
-  private savedView: ViewMode = 'flat';
+  private savedView: ReturnType<Preview3D['snapshot']>['mode'] = 'flat';
   private meters = 0;
   private playing = false;
   private entering = false;
@@ -91,8 +91,8 @@ export class NavigationSimulation {
     heading.append(title);
     const options = document.createElement('form'); options.className = 'navigation-simulation-options';
     options.onsubmit = event => { event.preventDefault(); this.customSpeed.blur(); };
-    this.view = this.cards(options, 'view', ['flat', 'buildings'], 'buildings', () => {
-      this.preview3d.setMode(this.view.value as ViewMode, false);
+    this.view = this.cards(options, 'view', ['flat', 'tilt', 'buildings'], 'buildings', () => {
+      this.preview3d.setMode(this.view.value as NavigationViewMode, false);
       if (!this.following) this.map.easeTo({pitch: this.targetPitch(), duration: 250});
       this.wake();
     });
@@ -249,7 +249,7 @@ export class NavigationSimulation {
     this.savedView = this.preview3d.mode;
     this.savedCamera = {center: this.map.getCenter(), zoom: this.map.getZoom(), bearing: this.map.getBearing(),
       pitch: this.map.getPitch(), padding: {...this.map.getPadding()}};
-    this.preview3d.setMode(this.view.value as ViewMode, false);
+    this.preview3d.setMode(this.view.value as NavigationViewMode, false);
     this.root.classList.add('navigation-simulation-active');
     this.settings.hidden = this.instruction.hidden = this.footer.hidden = false;
     this.meters = 0; this.heading = this.track.heading(0);
@@ -315,7 +315,7 @@ export class NavigationSimulation {
   }
   private overview(): void {
     if (!this.route) return;
-    this.detach(); this.view.value = 'flat'; this.preview3d.reset();
+    this.detach(); this.view.value = 'flat'; this.preview3d.setMode('flat');
     const bounds = new maplibregl.LngLatBounds(); this.route.geometry.forEach(p => bounds.extend(geo(p)));
     const padding = routePadding(this.map, this.guidance, this.footer);
     if (padding) this.map.fitBounds(bounds, {bearing: 0, pitch: 0, maxZoom: 18, duration: 300, padding});
@@ -329,7 +329,7 @@ export class NavigationSimulation {
   }
   setView(mode: ViewMode): void {
     if (!this.active) return;
-    this.view.value = mode; this.detach();
+    this.view.value = mode === 'terrain' ? 'buildings' : mode; this.detach();
   }
   refreshBuildings(): void { this.preview3d.refresh(); }
   private render(dt: number): boolean {

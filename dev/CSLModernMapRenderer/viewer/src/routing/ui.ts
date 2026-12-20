@@ -924,7 +924,7 @@ export class NavigationControl {
     const padding = routePadding(this.map, this.startButton.parentElement!, this.panel);
     if (!padding) return;
     this.routeInsets = padding;
-    this.preview3d.reset();
+    this.preview3d.setMode('flat');
     const bounds = new maplibregl.LngLatBounds(); points.forEach(p => bounds.extend(geo(p)));
     this.map.fitBounds(bounds, {padding,
       maxZoom: 18, bearing: this.map.getBearing(), duration: 300});

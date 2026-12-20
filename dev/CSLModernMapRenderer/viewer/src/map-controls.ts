@@ -92,6 +92,11 @@ function button(label: string, icon: SVGSVGElement, action: () => void) {
   return b;
 }
 
+export type PreviewPanel = 'settings' | 'layers' | 'search' | 'navigation' | 'transit';
+export function openPreviewPanel(root: HTMLElement, panel: PreviewPanel): void {
+  root.dispatchEvent(new CustomEvent('previewpanelopen', {detail: panel}));
+}
+
 export function installMapControls(map: MapLibreMap, preview3d: Preview3D, fit: () => void,
   quality: PreviewQuality | undefined, apply: (value: PreviewQuality) => void, back: () => boolean, showGuide: () => void) {
   const root = document.querySelector<HTMLElement>('.preview-controls')!;
@@ -119,6 +124,7 @@ export function installMapControls(map: MapLibreMap, preview3d: Preview3D, fit: 
     if (sizes) sizes.hidden = true;
     trigger.setAttribute('aria-expanded',String(show));
     if (show) {
+      openPreviewPanel(root, 'settings');
       views.hidden = threeD.disabled;
       for (const input of views.querySelectorAll('input')) {
         input.checked = input.value === preview3d.mode;
@@ -162,6 +168,9 @@ export function installMapControls(map: MapLibreMap, preview3d: Preview3D, fit: 
   };
   translate(); i18n.on('languageChanged', translate);
   search.parentElement!.append(trigger, menu); open(false);
+  root.addEventListener('previewpanelopen', event => {
+    if ((event as CustomEvent<PreviewPanel>).detail !== 'settings') open(false);
+  });
   const closeMenu = () => {
     if (sizes && !sizes.hidden) sizes.hidden = true;
     else if (!menu.hidden) open(false);
