@@ -448,7 +448,7 @@ export class PreviewControls {
       chip.onclick = () => {
         openPreviewPanel(this.root, 'search');
         const active = chip.getAttribute('aria-pressed') === 'true';
-        this.closeSearch(); this.transitDetails.close(); this.input.blur();
+        this.closeSearch(); this.input.blur();
         if (!active) select();
       };
       this.categories.append(chip);

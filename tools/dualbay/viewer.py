@@ -94,9 +94,16 @@ def endpoint(page, key, name):
 
 
 def plan_route(page):
+    page.locator('.preview-controls').evaluate("""root => {
+        window.navigationOpens = 0;
+        root.addEventListener('previewpanelopen', event => {
+            if (event.detail === 'navigation') window.navigationOpens++;
+        });
+    }""")
     page.locator('[data-navigation-key="title"]').click()
     endpoint(page, "origin", "西门公交站")
     endpoint(page, "destination", "东门站")
+    assert page.evaluate('window.navigationOpens') == 1
     cards = page.locator(".navigation-route-card")
     expect(cards).to_have_count(3)
     return cards
