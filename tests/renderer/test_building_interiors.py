@@ -80,6 +80,35 @@ def preview_buildings(session):
     return {feature['properties']['buildingId']: feature['properties'] for feature in features}
 
 
+@pytest.mark.parametrize('lighten', [0, .2])
+def test_each_outer_uses_its_own_color_in_png_and_preview(modern_style, monkeypatch, lighten):
+    session = DocumentSession(MapDocument.from_dict({
+        'schema_version': 'cmm-v1', 'metadata': {'origin': {'game': 'cs2'}},
+        'buildings': [square(1, -20, -45, 40), square(2, -10, -35, 20, 1),
+                      square(3, -20, 5, 40, 1), square(4, -10, 15, 20, 3)]}))
+    # The first outer has its own color. The second borrows only from its own child.
+    colors = {1: (55, 105, 155), 2: (0, 0, 0), 4: (155, 105, 55)}
+    monkeypatch.setattr(POIColorResolver, 'building_color',
+                        lambda self, b, game: ('test', colors[b.id]) if b.id in colors else None)
+    cfg = modern_style.data['buildings']
+    cfg.update(color_mode='poi', poi_tint={'contrast': 1}, border_width=0)
+    if lighten:
+        cfg.pop('inner_lighten', None)  # Directly loaded legacy theme.
+    else:
+        cfg['inner_lighten'] = 0
+    props = preview_buildings(session)
+    renderer = Renderer(modern_style, 200, 200)
+    renderer.add_layer(BuildingLayer())
+    image = renderer.render(session.document, region=(-50, -50, 50, 50), session=session).convert('RGB')
+    for outer, inner, x, rgb in [(1, 2, 150, colors[1]), (3, 4, 50, colors[4])]:
+        assert props[inner]['outerPoiColor'] == props[outer]['poiColor'] == '#%02X%02X%02X' % rgb
+        assert image.getpixel((x, 70)) == rgb
+        assert image.getpixel((x, 100)) == tuple(round(c + (255 - c) * lighten) for c in rgb)
+    # The second child is outside this crop but still supplies the outer color.
+    crop = renderer.render(session.document, region=(12, 21, 18, 27), session=session).convert('RGB')
+    assert crop.getpixel((100, 100)) == colors[4]
+
+
 def test_rooftop_offsets_use_outer_base_once_and_clip_below_ground():
     session = scene()
     extension, roof, main, _ = session.document.buildings
@@ -127,12 +156,14 @@ def test_inspector_reports_inner_color_and_edits_theme_ratio(tmp_path, modern_st
     from csmodernmap.object_inspector import describe
     from test_theme_library_v31 import backend_at
 
-    modern_style.data['buildings'].update(default='#37699B', color_mode='uniform', inner_lighten=.2)
+    modern_style.data['buildings'].update(default='#37699B', color_mode='uniform')
+    modern_style.data['buildings'].pop('inner_lighten', None)
     frame = {'objectType': 'building', 'properties': {'innerDepth': 1, 'colorCategory': 'transport'}}
     with backend_at(tmp_path) as backend:
         model, bindings = describe(backend, frame, style_data=modern_style.data)
     assert '#5F87AF' in [fact['value'] for fact in model['summary']]
     assert bindings['building.inner_lighten']['path'] == ('buildings', 'inner_lighten')
+    assert bindings['building.inner_lighten']['default'] == .2
 
 
 def test_inner_lighten_theme(modern_style):

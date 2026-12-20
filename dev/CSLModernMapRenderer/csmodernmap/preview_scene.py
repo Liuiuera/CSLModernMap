@@ -15,7 +15,7 @@ import numpy as np
 from PIL import Image
 
 from . import pixel_sizes
-from .building_categories import building_categories
+from .building_categories import building_categories, inherit_outer_poi_colors
 from .built_area import built_surface_options
 from .city_growth import GrowthIndex, validate_stage
 from .i18n import tr
@@ -292,7 +292,7 @@ def preview_source_signatures(style, options, *, prepare=False):
     }
     dependencies["zones"] = dependencies["districts"]
     poi_icon_colors = {key: cfg[key] for key in (*poi_resources, "icon_overrides") if key in cfg}
-    dependencies["buildings"] = ["navigation-anchor-v1", "building-interiors-v2", poi_icon_colors,
+    dependencies["buildings"] = ["navigation-anchor-v1", "building-interiors-v3", poi_icon_colors,
                                  mapping, cfg.get("use_game_names", False)]
     dependencies["traffic"] = "edge-bands-v3"
     dependencies["railway"] = "physical-track-road-tram-v2"
@@ -387,18 +387,19 @@ def _order_building_interiors(buildings, interiors, game):
     if not interiors:
         return
     positions = {outer: [] for outer, _ in interiors.values()}
+    colors = {}
     for index, feature in enumerate(buildings):
         key = feature["properties"]["buildingId"]
         outer, depth = interiors.get(key, (key, 0))
         if outer in positions:
             positions[outer].append((index, depth, feature))
-    for members in positions.values():
+            if color := feature["properties"]["poiColor"]:
+                colors[key] = color
+    inherit_outer_poi_colors(interiors, colors)
+    for outer, members in positions.items():
         ordered = sorted(members, key=lambda item: item[1])
         base = ordered[0][2]["properties"]
-        # 外框有时只是无独立配色的接口，沿用同组中有颜色的站房。
-        if not base["poiColor"]:
-            colors = (f["properties"]["poiColor"] for _, _, f in ordered)
-            base["poiColor"] = next(filter(None, colors), None)
+        base["poiColor"] = colors.get(outer)
         for (index, _, _), (_, depth, feature) in zip(members, ordered):
             buildings[index] = feature
             if depth:

@@ -11,7 +11,7 @@ import re
 
 from . import i18n
 from .ribbon_schema import FIELDS
-from .theme_contract import field_default
+from .theme_contract import building_inner_lighten, field_default
 from .theme_metadata import ROAD_LEVEL_NAMES as LEVELS, ROAD_MODE_NAMES as MODES, describe_theme, ribbon_field_metadata, style_categories
 from .services.poi.direct_mapping import load_mapping, localized_entry_name
 
@@ -246,7 +246,7 @@ def describe(backend, frame, context='map', options=None, *, style_data=None, fo
             color, source = default_color, 'building.category.fallback'
         depth = props.get('innerDepth', 0)
         if depth:
-            amount = buildings.get('inner_lighten', field_default(('buildings', 'inner_lighten')))
+            amount = building_inner_lighten(buildings)
             color = '#%02X%02X%02X' % mix_white(ImageColor.getcolor(color, 'RGB'), 1 - (1 - amount) ** depth)
         fact('colorSource', i18n.tr('ui.object_inspector.describe.dcbc3f5adb'), value=i18n.tr(source))
         fact('poiColor', i18n.tr('ui.object_inspector.describe.4ff1d894c3'), value=display_color(color))

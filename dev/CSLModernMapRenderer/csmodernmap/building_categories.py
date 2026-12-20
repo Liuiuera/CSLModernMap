@@ -158,6 +158,14 @@ def building_interiors(session) -> dict[int, tuple[int, int]]:
     return interiors
 
 
+def inherit_outer_poi_colors(interiors, colors):
+    """无色外框只借用本框内的 POI 色，优先浅层，同层按建筑 ID 取色。"""
+    for key in sorted(interiors, key=lambda i: (interiors[i][1], i)):
+        if key in colors:
+            outer, _ = interiors[key]
+            colors.setdefault(outer, colors[key])
+
+
 def category_palette(cfg: dict) -> dict[str, str]:
     return {key: value.get('color', cfg.get('default', '#D8D2C6')) for key, value in cfg.get('category_colors', {}).items()
             if key in CATEGORIES and value.get('enabled', False)}
