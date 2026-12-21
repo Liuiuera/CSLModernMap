@@ -83,6 +83,7 @@
   "navigation_schematic": "схематично",
   "navigation_preparing": "Подготовка дорожных данных…",
   "navigation_computing": "Поиск дорожного маршрута…",
+  "navigation_drawing": "Отрисовка маршрутов…",
   "navigation_ready": "Выберите начало и цель на карте.",
   "navigation_origin": "Начало",
   "navigation_destination": "Цель",

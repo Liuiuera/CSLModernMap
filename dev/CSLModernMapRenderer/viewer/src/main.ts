@@ -285,8 +285,8 @@ preview3d.onViewChanged = syncTerrain;
 const navigation: NavigationControl = new NavigationControl(map,
   () => selectionMode || selectionStart !== null,
   navigationPlaceAt, {properties: navigationRoadStyle,
-    width: casing => navigationWidth(currentTheme?.road, casing),
-    widthMeters: edge => navigationWidthMeters(currentTheme?.road, navigationRoadStyle(edge))}, preview3d);
+    width: (casing, alternative) => navigationWidth(currentTheme?.road, casing, alternative),
+    widthMeters: properties => navigationWidthMeters(currentTheme?.road, properties)}, preview3d);
 navigation.onNavigationOpened = () => postEvent('navigationOpened');
 let rideRoute: RouteResult | null = null;
 let rideStopIds = new Set<string>(), rideLineIds = new Set<number>();
@@ -455,7 +455,7 @@ function previewFontSize(base: number, zoom: number): number {
   const middle = base * previewQuality.textPercent / 100 * (browsing ? .83 : 1);
   return usesDistanceSizing() ? distanceSize(middle, zoom, Math.min(middle * .5, 10)) : base;
 }
-function navigationRoadStyle(edge: Edge): Record<string, unknown> {
+function navigationRoadStyle(edge: Edge) {
   const properties = roadFeatures.get(edge.sourceSegmentId)?.properties;
   return {physicalWidth: properties?.physicalWidth ?? edge.widthM ?? 0,
     styleKey: properties?.styleKey ?? `${edge.level}:${edge.mode.toLowerCase()}`,

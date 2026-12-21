@@ -83,6 +83,7 @@
   "navigation_schematic": "schématique",
   "navigation_preparing": "Préparation des données routières…",
   "navigation_computing": "Recherche d’un itinéraire routier…",
+  "navigation_drawing": "Tracé des itinéraires…",
   "navigation_ready": "Choisissez un départ et une destination sur la carte.",
   "navigation_origin": "Départ",
   "navigation_destination": "Destination",

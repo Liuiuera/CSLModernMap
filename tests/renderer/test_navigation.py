@@ -37,13 +37,15 @@ def node_router(tmp_path_factory):
 const fs = require('node:fs'), path = require('node:path'), {pathToFileURL} = require('node:url');
 const viewer = process.argv[1], output = process.argv[2];
 const ts = require(path.join(viewer, 'node_modules/typescript'));
-const modules = {'ngraph.graph': 'ngraph.graph/index.js', 'ngraph.path': 'ngraph.path/dist/ngraph.path.es.js', 'flatbush': 'flatbush/index.js', 'flatqueue': 'flatqueue/index.js'};
-for (const name of ['types', 'geometry', 'itinerary', 'candidates', 'line-timing', 'journey-timing', 'time-planner', 'router', 'worker', 'line-inspection']) {
+const modules = {'polygon-clipping': 'polygon-clipping/dist/polygon-clipping.cjs.js', 'ngraph.graph': 'ngraph.graph/index.js', 'ngraph.path': 'ngraph.path/dist/ngraph.path.es.js', 'flatbush': 'flatbush/index.js', 'flatqueue': 'flatqueue/index.js'};
+for (const name of ['types', 'geometry', 'itinerary', 'candidates', 'line-timing', 'journey-timing', 'time-planner',
+    'router', 'worker', 'line-inspection', 'turn-arrows', 'route-geometry', 'route-stroke', '../traffic-paint']) {
   const source = fs.readFileSync(path.join(viewer, 'src/routing', name+'.ts'), 'utf8');
   let code = ts.transpileModule(source, {compilerOptions: {module: ts.ModuleKind.ES2022, target: ts.ScriptTarget.ES2022}}).outputText;
   code = code.replace(/from ['"]\.\/([\w-]+)['"]/g, "from './$1.mjs'");
   for (const [key, value] of Object.entries(modules)) code = code.replaceAll("'"+key+"'", JSON.stringify(pathToFileURL(path.join(viewer, 'node_modules', value)).href));
-  fs.writeFileSync(path.join(output, name+'.mjs'), code);
+  code = code.replace("'../traffic-paint'", "'./traffic-paint.mjs'");
+  fs.writeFileSync(path.join(output, path.basename(name)+'.mjs'), code);
 }
 const poiAnchors = fs.readFileSync(path.join(viewer, 'src/poi-anchors.ts'), 'utf8');
 fs.writeFileSync(path.join(output, 'poi-anchors.mjs'), ts.transpileModule(poiAnchors,

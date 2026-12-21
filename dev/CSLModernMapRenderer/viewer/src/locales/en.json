@@ -83,6 +83,7 @@
   "navigation_schematic": "schematic",
   "navigation_preparing": "Preparing road data…",
   "navigation_computing": "Finding a road route…",
+  "navigation_drawing": "Drawing routes…",
   "navigation_ready": "Choose a start and destination on the map.",
   "navigation_origin": "Start",
   "navigation_destination": "Destination",

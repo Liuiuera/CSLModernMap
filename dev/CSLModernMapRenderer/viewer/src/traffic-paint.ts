@@ -16,9 +16,14 @@ export function trafficColor(value: ExpressionSpecification, missingColor = miss
   return ['case', ['>=', value, 0], trafficRamp(value, ramp), missingColor];
 }
 
+export function trafficGrade(value: number): number {
+  for (let i = stops.length - 1; i >= 0; i--) if (value >= stops[i][0]) return i;
+  return -1;
+}
+
 export function mixedTrafficColor(value: number, neighbor: number, blend: number, missingColor = missing): string {
   const rgb = (congestion: number) => {
-    const hex = stops.filter(([threshold]) => congestion >= threshold).at(-1)?.[1] ?? missingColor;
+    const hex = stops[trafficGrade(congestion)]?.[1] ?? missingColor;
     return [1, 3, 5].map(start => parseInt(hex.slice(start, start+2), 16));
   };
   const a = rgb(value), b = rgb(neighbor);

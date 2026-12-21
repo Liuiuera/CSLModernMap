@@ -83,6 +83,7 @@
   "navigation_schematic": "개략",
   "navigation_preparing": "도로 데이터 준비 중…",
   "navigation_computing": "도로 경로 검색 중…",
+  "navigation_drawing": "경로를 그리는 중…",
   "navigation_ready": "지도에서 출발지와 목적지를 선택하세요.",
   "navigation_origin": "출발지",
   "navigation_destination": "목적지",
