@@ -4,6 +4,7 @@ from copy import deepcopy
 from .. import pixel_sizes, theme_library
 from ..fonts import FontPicker
 from ..i18n import tr
+from ..theme_contract import validate_theme_values
 
 DEFAULTS = {"sync": False, "manual": "ask", "system": "ask", "pairs": {}}
 ACTIONS = ("ask", "switch", "keep")
@@ -117,7 +118,8 @@ def resolve(backend, params):
     # 窗口提示的勾选框始终表示以后自动跟随，手选提示才记忆本次按钮。
     source = option(identity, "selected" if manual else "retain")
     matching = option(target, "matching" if manual else "use")
-    return {"options": [source, matching] if manual else [matching, source],
+    return {"theme": identity, "alternative": target,
+            "options": [source, matching] if manual else [matching, source],
             "title": label("manual_title", name=source["galleryName"]) if manual else label("system_title"),
             "message": (label("manual_message", mode=source["mode"], window=matching["mode"]) if manual else
                         label("system_message", window=matching["mode"], name=source["galleryName"], mode=source["mode"])),
@@ -207,6 +209,7 @@ def sync_edit(backend, values, identity, base_id, creating):
             target = target[key]
         else:
             target[field] = value
+    validate_theme_values(data)
     if creating:
         name = theme_library.unique_name(tr(PRESET_LABELS[sibling]) + " · " + tr("gui.theme.personal"),
                                          [record["name"] for record in records.values()])
