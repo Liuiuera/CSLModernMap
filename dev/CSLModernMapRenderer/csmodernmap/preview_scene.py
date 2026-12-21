@@ -30,7 +30,7 @@ from .preview_geojson import (
     _road_chains as _road_chains, _road_surface_feature as _road_surface_feature,
     _traffic_collection as _traffic_collection, _traffic_features as _traffic_features,
 )
-from .preview_road_order import VERSION as ROAD_ORDER_VERSION
+from .road_geometry import ROAD_ORDER_VERSION
 from .preview_server import poi_atlas_dir, PreviewSceneBundle, PreviewSceneServer as PreviewSceneServer
 from .preview_theme import (
     preview_theme, road_theme as road_theme,

@@ -12,12 +12,11 @@ from math import acos, ceil, floor, hypot, pi
 import shapely as sh
 
 from .surface_geometry import polygon_parts, polygon_rings as _polygons, surface as _path
-from .road_geometry import (HEIGHT_EPSILON, clip_polyline_span, _point_at_distance,
+from .road_geometry import (ROAD_ORDER_VERSION as VERSION, HEIGHT_EPSILON, clip_polyline_span, _point_at_distance,
                             scale_footprint_width,
                             build_junction_mesh, junction_primary)
 from .road_hierarchy import RoadLevel, road_level_rank
 
-VERSION = 9
 _EPS = 1e-6
 
 

@@ -31,8 +31,8 @@ def _fingerprint(params: dict[str, Any] | Any) -> str:
 
 
 def _road_order_params(accurate: bool):
-    from ..preview_road_order import VERSION
-    return {"version": VERSION, "accurate": accurate}
+    from ..road_geometry import ROAD_ORDER_VERSION
+    return {"version": ROAD_ORDER_VERSION, "accurate": accurate}
 
 
 class ServiceCache:
