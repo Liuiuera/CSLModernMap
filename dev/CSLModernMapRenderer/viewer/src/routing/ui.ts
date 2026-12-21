@@ -645,11 +645,11 @@ export class NavigationControl {
   }
 
   private selectDrivingProfile(profile: RoutingProfile): void {
-    this.finishReveal();
     if (this.profile === profile) return;
+    this.finishReveal();
     this.simulation.stop(); this.popup?.remove();
     this.profile = profile; this.selectedLeg = null;
-    showDrivingRoute(this.map, this.drivingGeometry!.profile);
+    this.revealDrivingRoute(this.drivingGeometry!);
     this.renderCards(); this.displayResult();
   }
 
@@ -780,11 +780,7 @@ export class NavigationControl {
       this.setPending(null); this.cancelButton.hidden = true;
       this.retryButton.hidden = this.result !== null;
       const geometry = this.drivingGeometry;
-      if (geometry) {
-        if (this.result!.distanceM > 0 && !matchMedia('(prefers-reduced-motion: reduce)').matches)
-          this.stopReveal = revealRoutes(this.map, this.prepared, geometry, () => this.showPrepared());
-        else showDrivingRoute(this.map, geometry.profile);
-      }
+      if (geometry) this.revealDrivingRoute(geometry);
       this.renderCards(); this.displayResult();
       if (!geometry) {
         this.draw();
@@ -792,6 +788,15 @@ export class NavigationControl {
         else this.message.textContent = text('NO_PATH');
       }
     });
+  }
+
+  private revealDrivingRoute(geometry: DrivingGeometry): void {
+    if (this.result!.distanceM <= 0 || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      showDrivingRoute(this.map, geometry.profile);
+      return;
+    }
+    showDrivingRoute(this.map, null);
+    this.stopReveal = revealRoutes(this.map, this.prepared, geometry, () => this.showPrepared());
   }
 
   private showPrepared(): void {

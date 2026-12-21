@@ -3,6 +3,7 @@ import {geo} from './geometry';
 import type {DrivingGeometry} from './route-geometry';
 
 const svg = 'http://www.w3.org/2000/svg';
+const revealDurationMs = 1100;
 
 // 展开时只更新 SVG 的描边进度，不修改已就绪的路线数据。
 export function revealRoutes(map: MapLibreMap, candidates: DrivingGeometry[], selected: DrivingGeometry,
@@ -59,7 +60,7 @@ export function revealRoutes(map: MapLibreMap, candidates: DrivingGeometry[], se
   const draw = (now: number) => {
     if (previous) elapsed += Math.min(80, now - previous);
     previous = now;
-    const t = Math.min(1, elapsed / 560);
+    const t = Math.min(1, elapsed / revealDurationMs);
     overlay.style.strokeDashoffset = String(1 - t*t*(3 - 2*t));
     if (t < 1) frame = requestAnimationFrame(draw);
     else {
