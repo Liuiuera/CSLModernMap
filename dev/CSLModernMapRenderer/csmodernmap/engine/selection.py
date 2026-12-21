@@ -131,8 +131,8 @@ class Selection:
         if paths is None or not all(path.is_file() for path in paths.values()):
             paths = {}
             for area in dict.fromkeys((city, world)):
-                path = self.folder / f"range-{uuid.uuid4().hex}.png"
-                build_map_overview(backend.document, area, style).save(path)
+                path = self.folder / f"range-{uuid.uuid4().hex}.pdf"
+                path.write_bytes(build_map_overview(backend.document, area, style))
                 paths[area] = path
             if cache is not None:
                 cache.keep_only("range.overviews", inputs)

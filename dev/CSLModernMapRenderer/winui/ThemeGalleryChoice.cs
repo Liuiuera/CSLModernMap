@@ -18,10 +18,20 @@ public sealed class ThemeGalleryChoice
         var previewId = item.PreviewId;
         if (previewId is not null)
         {
-            var uri = previewId.StartsWith("file:", StringComparison.OrdinalIgnoreCase)
-                ? new Uri(previewId) : new Uri($"ms-appx:///Assets/Themes/{previewId}.png");
-            Preview = new BitmapImage { CreateOptions = uri.IsFile ? BitmapCreateOptions.IgnoreImageCache : BitmapCreateOptions.None,
-                UriSource = uri };
+            bool external = previewId.StartsWith("file:", StringComparison.OrdinalIgnoreCase);
+            var uri = external ? new Uri(previewId)
+                : previewId == "satellite" ? new Uri("ms-appx:///Assets/Themes/satellite.png")
+                : new Uri(Path.Combine(AppContext.BaseDirectory, "Assets", "Themes", $"{previewId}.pdf"));
+            if (PreviewImages.IsVectorThumbnail(uri))
+            {
+                Preview = new BitmapImage();
+                VectorPreviewError = LoadVectorPreviewAsync(uri, Preview, external ? 608 : 304);
+            }
+            else
+            {
+                Preview = new BitmapImage { CreateOptions = uri.IsFile ? BitmapCreateOptions.IgnoreImageCache : BitmapCreateOptions.None,
+                    UriSource = uri };
+            }
         }
     }
 
@@ -38,4 +48,19 @@ public sealed class ThemeGalleryChoice
         _ => "ThemeEditor_Personal"
     });
     public BitmapImage? Preview { get; }
+    internal Task<string?>? VectorPreviewError { get; }
+
+    private static async Task<string?> LoadVectorPreviewAsync(Uri uri, BitmapImage bitmap, int edge)
+    {
+        try
+        {
+            await PreviewImages.LoadVectorThumbnailAsync(uri, bitmap, edge);
+            return null;
+        }
+        catch (Exception error)
+        {
+            return error.Message;
+        }
+    }
+
 }

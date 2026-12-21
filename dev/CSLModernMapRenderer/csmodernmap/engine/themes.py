@@ -375,7 +375,7 @@ class Themes:
     def resolve_appearance(self, params):
         result = theme_pairing.resolve(self.backend, params)
         for option in result.get("options", ()):
-            if not option["builtin"] and option["preview"] is None:
+            if not option["builtin"] and not (option["preview"] or "").endswith(".pdf"):
                 self.samples.queue_thumbnail(option["id"])
         return result
 

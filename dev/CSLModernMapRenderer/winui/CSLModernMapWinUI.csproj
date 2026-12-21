@@ -78,6 +78,16 @@
   <Target Name="BuildRmpEditor" BeforeTargets="PrepareForBuild" Condition="'$(DesignTimeBuild)' != 'true'" Inputs="@(RmpSource)" Outputs="..\..\third_party\rmp\dist-embed\build-info.json">
     <Exec Command="python &quot;$(MSBuildProjectDirectory)\..\..\..\tools\renderer\build_rmp_editor.py&quot;" />
   </Target>
+  <Target Name="CollectThemePreviews" BeforeTargets="AssignTargetPaths" Condition="'$(DesignTimeBuild)' != 'true'">
+    <PropertyGroup>
+      <_ThemePreviewsDir>$(IntermediateOutputPath)theme-previews</_ThemePreviewsDir>
+    </PropertyGroup>
+    <Exec Command="python -B &quot;$(MSBuildProjectDirectory)\..\..\..\tools\renderer\generate_winui_theme_previews.py&quot; --output &quot;$(_ThemePreviewsDir)&quot;" />
+    <ItemGroup>
+      <_ThemePreview Include="$(_ThemePreviewsDir)\*.pdf" />
+      <Content Include="@(_ThemePreview)" Link="Assets\Themes\%(_ThemePreview.Filename)%(_ThemePreview.Extension)" CopyToOutputDirectory="PreserveNewest" />
+    </ItemGroup>
+  </Target>
   <Target Name="CollectRmpEditor" BeforeTargets="AssignTargetPaths" DependsOnTargets="BuildRmpEditor">
     <ItemGroup>
       <!-- 限定元数据来源，避免按已有 Content 逐项重复收集整个 RMP 目录。 -->
