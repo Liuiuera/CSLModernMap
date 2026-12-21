@@ -100,6 +100,7 @@ export class PreviewTerrain {
   private prepared?: {key: string; ground: Ground; relief: CanvasSourceSpecification; bridges: BridgeLayer; ready: boolean};
   bridges?: BridgeLayer;
   ids?: number[];
+  get ground(): Ground | undefined { return this.bridges ? this.prepared?.ground : undefined; }
 
   constructor(private readonly map: MapLibreMap, private readonly changed: () => void,
               private readonly progress: (stage?: Preview3DStage) => void) {}

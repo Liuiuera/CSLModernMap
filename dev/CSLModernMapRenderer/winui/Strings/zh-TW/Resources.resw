@@ -4534,6 +4534,7 @@ Esc  取消正在進行的框選</value>
   <data name="PoiDirect_ImageSearch" xml:space="preserve"><value>搜尋圖片名稱或檔案名稱</value></data>
   <data name="PoiDirect_NoImage" xml:space="preserve"><value>不繪製圖示</value></data>
   <data name="PoiDirect_Count" xml:space="preserve"><value>{0} 個項目，{1} 項未儲存修改</value></data>
+  <data name="Forest_LayerTitle" xml:space="preserve"><value>林區</value></data>
   <data name="Satellite_LayerTitle" xml:space="preserve"><value>衛星影像</value></data>
   <data name="Satellite_Composing" xml:space="preserve"><value>正在合成衛星影像…</value></data>
   <data name="PreviewQuality_OutsideLabel" xml:space="preserve"><value>顯示外圍地形（擴充地圖）</value></data>

@@ -488,6 +488,30 @@ msgstr "字型、大小、顏色、外框依文字類別分別設定：「建築
 msgid "gui.label_detail.title"
 msgstr "標籤詳細設定"
 
+msgid "gui.layer.forest"
+msgstr "林區"
+
+msgid "style.forest.coverage.label"
+msgstr "林區顯示範圍"
+
+msgid "style.forest.coverage.desc"
+msgstr "提高檔位可將較稀疏的樹林也顯示為綠色區塊。"
+
+msgid "style.forest.coverage.value.minimal"
+msgstr "很少"
+
+msgid "style.forest.coverage.value.low"
+msgstr "較少"
+
+msgid "style.forest.coverage.value.standard"
+msgstr "標準"
+
+msgid "style.forest.coverage.value.high"
+msgstr "較多"
+
+msgid "style.forest.coverage.value.maximal"
+msgstr "很多"
+
 msgid "gui.layer.building"
 msgstr "建築物"
 

@@ -256,5 +256,8 @@
   "map_hotel": "호텔",
   "map_then": "이어서",
   "map_eta": "{{time}} 도착",
-  "map_arrived": "도착했습니다"
+  "map_arrived": "도착했습니다",
+  "controls_forest": "숲",
+  "map_trees3d": "3D 나무(근거리)",
+  "map_trees3dFailed": "3D 나무를 불러오지 못했습니다."
 }

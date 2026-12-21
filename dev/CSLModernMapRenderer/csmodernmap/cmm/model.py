@@ -17,6 +17,7 @@ import numpy as np
 
 from .file_format import CMM_VERSIONS, check_cmm
 from .grid_outline import GridOutline
+from .trees import TreeData
 
 
 class _StringEnum(str, Enum):
@@ -1741,6 +1742,7 @@ class MapDocument(_Serializable):
     _satellite_filtered: tuple | None = field(default=None, repr=False, compare=False)
     _satellite_info: dict | None = field(default=None, repr=False, compare=False)
     _archive_edits: dict | None = field(default=None, repr=False, compare=False)
+    trees: TreeData | None = field(default=None, repr=False)
     _index: DocumentIndex = field(default_factory=DocumentIndex, init=False, repr=False, compare=False)
     _index_built: bool = field(default=False, init=False, repr=False, compare=False)
     _issue_keys: set = field(default_factory=set, init=False, repr=False, compare=False)
@@ -1984,7 +1986,7 @@ class MapDocument(_Serializable):
 
     def to_dict(self) -> dict:
         result = {
-            "schema_version": ("cmm1.2" if any(d.grid_outline for d in self.districts)
+            "schema_version": ("cmm1.2" if self.trees is not None or any(d.grid_outline for d in self.districts)
                                else self.schema_version),
             "metadata": self.metadata.to_dict(),
             "sea_level": self.sea_level,
@@ -1995,12 +1997,17 @@ class MapDocument(_Serializable):
         }
         if self._satellite_info is not None:
             result["satellite"] = self._satellite_info
+        if self.trees is not None:
+            result["trees"] = self.trees.manifest()
         if self.traffic is not None:
             result["traffic"] = _json_value(self.traffic)
         return result
 
     @classmethod
-    def from_dict(cls, value: Mapping[str, Any], *, read_records=None, recovery=None) -> "MapDocument":
+    def from_dict(cls, value: Mapping[str, Any], *, read_records=None, recovery=None,
+                  trees: TreeData | None = None) -> "MapDocument":
+        if "trees" in value and trees is None:
+            raise ValueError("Missing trees.bin. Open the complete .cmm archive.")
         if recovery is not None and read_records is None:
             read_records = recovery.read
         with perf_span(None, "load.model.metadata"):
@@ -2015,10 +2022,13 @@ class MapDocument(_Serializable):
             schema_version=value.get("schema_version", "cmm-v1"),
             sea_level=value.get("sea_level", 0),
             traffic=value.get("traffic"),
+            trees=trees,
             extensions=value.get("extensions"),
         )
 
     def to_json(self, *, indent: int | None = 2) -> str:
+        if self.trees is not None:
+            raise ValueError("Use .cmm to preserve trees.bin")
         return json.dumps(self.to_dict(), ensure_ascii=False, sort_keys=True, indent=indent)
 
     @classmethod
@@ -2026,7 +2036,7 @@ class MapDocument(_Serializable):
         if isinstance(value, str) and not value.lstrip().startswith(("{", "[")) and Path(value).exists():
             value = Path(value)
 
-        attachments = None
+        attachments = trees = None
         archive_warnings = []
         if isinstance(value, Path):
             from .archive import read_document
@@ -2034,7 +2044,7 @@ class MapDocument(_Serializable):
             def warn(code, reason):
                 archive_warnings.append(MapIssue("warn", code, reason, []))
 
-            raw, attachments = read_document(value, on_warning=warn if recover_records else None)
+            raw, attachments, trees = read_document(value, on_warning=warn if recover_records else None)
         else:
             with perf_span(None, "load.json_parse"):
                 raw = json.loads(value)
@@ -2049,7 +2059,7 @@ class MapDocument(_Serializable):
             return [model.from_dict(record) for record in records]
 
         with perf_span(None, "load.model"):
-            document = cls.from_dict(raw, recovery=recovery, read_records=read_owned)
+            document = cls.from_dict(raw, recovery=recovery, read_records=read_owned, trees=trees)
             if recovery is not None:
                 recovery.finish(document)
             for warning in archive_warnings:

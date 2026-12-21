@@ -12,7 +12,7 @@ namespace CSLModernMap.Systems
     /// <summary>组装地图导出文档</summary>
     public sealed partial class MapExportUISystem
     {
-        private ExportResult CaptureCmmExport(out string[] text, string outputDirectory,
+        private ExportResult CaptureCmmExport(out string[] text, out CmmTrees trees, string outputDirectory,
             SatelliteCapture.Image satellite = null, string satelliteWarning = null)
         {
             var includeOutsideTerrain = Mod.Settings.IncludeOutsideTerrain;
@@ -45,6 +45,7 @@ namespace CSLModernMap.Systems
 
             var terrain = TerrainExport.Build(World, includeOutsideTerrain, issues);
             var transit = TransitExport.Build(World, EntityManager, GetPrefabName, exportedNetworks, derived, issues);
+            trees = CaptureTrees(issues);
             nodeCount += derived.NodeCount;
             networkCount += derived.NetworkCount;
 
@@ -78,6 +79,7 @@ namespace CSLModernMap.Systems
                 "{\"schema_version\":\"cmm1.2\",\"metadata\":", JsonConvert.SerializeObject(metadata),
                 ",\"sea_level\":", terrain.SeaLevel.ToString("R", CultureInfo.InvariantCulture),
                 ",\"terrain\":", terrain.Json, image,
+                trees == null ? "" : ",\"trees\":" + trees.Manifest().ToString(Formatting.None),
                 ",\"nodes\":[", nodeJson.ToString(),
                 "],\"networks\":[", networkJson.ToString(),
                 "],\"buildings\":[", buildingJson.ToString(),

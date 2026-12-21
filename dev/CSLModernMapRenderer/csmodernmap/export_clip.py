@@ -154,11 +154,20 @@ def clip_export_payload(result, bounds, originals, image_source):
     geo = geo_bounds(region)
     sources = result["embedded"]["sources"]
     key_3d = manifest.get("preview3d", {}).get("url")
+    trees = manifest.get("trees3d", {}).get("url")
+    tree_data = sources.pop(trees, None)
     for name, source in sources.items():
         if name == key_3d:
             sources[name] = _clip_embedded_3d(source, region)
         elif not isinstance(source, Path):  # 延迟读取的文件在写入 HTML 时按同一选区裁剪。
             clip_collection(source, geo)
+    if tree_data is not None:
+        from .preview_trees import clip_embedded_trees
+        clipped = clip_embedded_trees(tree_data, region)
+        if clipped is None:
+            del manifest["trees3d"]
+        else:
+            sources[trees] = clipped
 
     images = result["embedded"]["images"]
     fields = manifest.get("surfaceFields", {})

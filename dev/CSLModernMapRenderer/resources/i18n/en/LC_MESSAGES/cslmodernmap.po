@@ -497,6 +497,30 @@ msgstr ""
 msgid "gui.label_detail.title"
 msgstr "Label details"
 
+msgid "gui.layer.forest"
+msgstr "Forests"
+
+msgid "style.forest.coverage.label"
+msgstr "Forest coverage"
+
+msgid "style.forest.coverage.desc"
+msgstr "Higher levels also show sparser woodland as green areas."
+
+msgid "style.forest.coverage.value.minimal"
+msgstr "Very low"
+
+msgid "style.forest.coverage.value.low"
+msgstr "Low"
+
+msgid "style.forest.coverage.value.standard"
+msgstr "Standard"
+
+msgid "style.forest.coverage.value.high"
+msgstr "High"
+
+msgid "style.forest.coverage.value.maximal"
+msgstr "Very high"
+
 msgid "gui.layer.building"
 msgstr "Buildings"
 

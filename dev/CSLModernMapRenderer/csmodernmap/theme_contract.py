@@ -32,6 +32,10 @@ def sanitize_theme_data(raw: object) -> dict:
         raise ValueError("theme data must be an object")
     from .ribbon_schema import FIELDS
     data = copy.deepcopy(raw)
+    forest = data.setdefault("forest", {})
+    if not isinstance(forest, dict):
+        raise ValueError("forest: expected an object")
+    forest.setdefault("coverage", FIELDS["forest.coverage"].default)
     buildings = data.setdefault("buildings", {})
     if isinstance(buildings, dict):
         for key in ("residential", "commercial", "industrial", "office",
@@ -76,11 +80,21 @@ def validate_theme_values(data: dict) -> None:
     validate_theme_appearance(data)
 
 
+def validate_forest(config: dict) -> None:
+    from .services.forest import DEFAULT_COVERAGE, THRESHOLDS
+    if not isinstance(config, dict):
+        raise ValueError("forest: expected an object")
+    level = config.get("coverage", DEFAULT_COVERAGE)
+    if not isinstance(level, str) or level not in THRESHOLDS:
+        raise ValueError(f"Invalid forest.coverage: {level!r}")
+
+
 def validate_theme_appearance(data: dict) -> None:
     """像素尺寸校验已拒绝非有限值。这里检查配色、透明度和渐变结构。"""
     from .building_categories import validate_category_colors
     from .satellite_filter import image_key
     image_key(data)
+    validate_forest(data.get("forest", {}))
     buildings = data.get("buildings")
     if isinstance(buildings, dict):
         validate_category_colors(buildings)

@@ -6,6 +6,7 @@
   <ItemGroup>
     <Compile Include="../../codemod/shared/CmmGrid.cs" Link="CmmGrid.cs" />
     <Compile Include="../../codemod/shared/CmmArchive.cs" Link="CmmArchive.cs" />
+    <Compile Include="../../codemod/shared/CmmTrees.cs" Link="CmmTrees.cs" />
     <Compile Include="../../codemod/CS1/CmmWriter.cs" Link="CS1/CmmWriter.cs" />
     <Compile Include="../../codemod/CS1/ExportProgress.cs" Link="CS1/ExportProgress.cs" />
     <Compile Include="../../codemod/CS1/TrafficSnapshotExport.cs" Link="CS1/TrafficSnapshotExport.cs" />

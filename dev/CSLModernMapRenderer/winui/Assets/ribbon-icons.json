@@ -82,6 +82,7 @@
   "layer.road": ["road", "PRIMARY"],
   "layer.building": ["building", "PRIMARY"],
   "layer.railway": ["train", "PRIMARY"],
+  "layer.forest": ["trees", "PRIMARY"],
   "layer.built_area": ["layers-subtract", "PRIMARY"],
   "layer.poi_area": ["color-swatch", "PRIMARY"],
   "layer.traffic": ["traffic-lights", "PRIMARY"],

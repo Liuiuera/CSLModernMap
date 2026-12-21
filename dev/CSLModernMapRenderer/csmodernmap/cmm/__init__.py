@@ -1,6 +1,7 @@
 """公开标准地图模型的核心接口。"""
 
 from .anonymize import anonymize
+from .trees import TreeData, TreeOwner, TreeType
 from .model import (
     Bounds,
     Building,
@@ -84,7 +85,7 @@ __all__ = [
     "DisplayName", "NetworkNode", "NetworkSegment", "TransitLine", "Route", "RouteLeg", "Stop",
     "Station", "StationFacilityLink", "Building", "POI", "Terrain", "WaterBody",
     "District", "Label", "LabelAnchor", "LabelKind", "LabelSource", "LayerDef", "RenderJob",
-    "DerivedCatalog", "Forest", "ProceduralObject",
+    "DerivedCatalog", "Forest", "ProceduralObject", "TreeData", "TreeOwner", "TreeType",
     "FacilityGroup", "SemanticLevel",
     "DocumentSession", "ServiceCache",
     "SURFACE_SCHEMA_VERSION", "SurfaceField", "SurfaceModel", "WorldTransform",

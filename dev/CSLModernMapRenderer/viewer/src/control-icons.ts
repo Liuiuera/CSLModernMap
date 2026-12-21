@@ -3,6 +3,7 @@ import {iconPaths} from './control-icon-paths';
 import './control-icons.css';
 
 const outlinePaths = {
+  trees: 'M9 3 3 12h3l-4 6h14l-4-6h3ZM9 18v4M16 4l5 8h-2l3 6h-4m-1 0v3',
   swap: 'M8 20V4m-4 4 4-4 4 4m4-4v16m-4-4 4 4 4-4',
   sort: 'M4 7h16M4 12h12M4 17h8',
   'chevron-down': 'm6 9 6 6 6-6',

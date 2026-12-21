@@ -256,5 +256,8 @@
   "map_hotel": "Hoteles",
   "map_then": "Luego",
   "map_eta": "Llegada {{time}}",
-  "map_arrived": "Has llegado"
+  "map_arrived": "Has llegado",
+  "controls_forest": "Bosques",
+  "map_trees3d": "Árboles 3D de cerca",
+  "map_trees3dFailed": "No se pudieron cargar los árboles 3D."
 }

@@ -508,6 +508,30 @@ msgstr ""
 msgid "gui.label_detail.title"
 msgstr "Détails des libellés"
 
+msgid "gui.layer.forest"
+msgstr "Forêts"
+
+msgid "style.forest.coverage.label"
+msgstr "Couverture forestière"
+
+msgid "style.forest.coverage.desc"
+msgstr "Les niveaux supérieurs affichent aussi les bois clairsemés en vert."
+
+msgid "style.forest.coverage.value.minimal"
+msgstr "Très faible"
+
+msgid "style.forest.coverage.value.low"
+msgstr "Faible"
+
+msgid "style.forest.coverage.value.standard"
+msgstr "Standard"
+
+msgid "style.forest.coverage.value.high"
+msgstr "Élevée"
+
+msgid "style.forest.coverage.value.maximal"
+msgstr "Très élevée"
+
 msgid "gui.layer.building"
 msgstr "Bâtiments"
 

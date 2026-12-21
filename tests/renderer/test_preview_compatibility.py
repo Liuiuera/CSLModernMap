@@ -33,6 +33,27 @@ def engine(tmp_path):
         server._preview_files.cleanup()
 
 
+def test_forest_coverage_and_layer_visibility(engine):
+    from csmodernmap.services.forest import THRESHOLDS
+
+    server, backend, *_ = engine
+    initial = server.snapshot()
+    assert initial["fields"]["forest.coverage"] == "standard"
+    assert "forest" in backend._enabled_layers()
+    draft = server.dispatch("getThemeDraft", {})
+    choices = draft["fields"]["forest.coverage"]["choices"]
+    assert [choice["value"] for choice in choices] == list(THRESHOLDS)
+    server.dispatch("setField", {"key": "forest.coverage", "value": "high"})
+    assert backend.theme_stem != initial["theme"]
+    for visible in (False, True):
+        server.dispatch("setLayerVisibility", {"key": "forest", "enabled": visible})
+        assert ("forest" in backend._enabled_layers()) == visible
+        assert server.snapshot()["fields"]["forest.coverage"] == "high"
+    with pytest.raises(ValueError, match="forest.coverage"):
+        server.dispatch("setField", {"key": "forest.coverage", "value": "invalid"})
+    assert backend.current_style_data()["forest"]["coverage"] == "high"
+
+
 def test_missing_file_clears_document_and_rejects_previous_edits(engine, tmp_path):
     server, backend, scheduler, events = engine
     assert server.dispatch("openDocument", {"path": str(tmp_path / "missing.cmm")})["started"]

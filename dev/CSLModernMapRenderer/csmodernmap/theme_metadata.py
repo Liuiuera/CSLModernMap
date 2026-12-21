@@ -345,7 +345,7 @@ def numeric_spec(path: tuple):
 # 这些是主题值，不是功能区的百分比或可见性字段。
 FIELD_KINDS = {
     "canvas.background": "color", "water.color": "color", "water.border": "color",
-    "water.border_width": "size", "forest.color": "color",
+    "water.border_width": "size", "forest.color": "color", "forest.coverage": "choice",
     "terrain.mode": "choice", "terrain.elevation_mode": "choice", "terrain.*colors": "ramp",
     "terrain.*colors.*.color": "color",
     "terrain.ground.enabled": "toggle", "terrain.ground.near_green": "color",

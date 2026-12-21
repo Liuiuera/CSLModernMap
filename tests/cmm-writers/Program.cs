@@ -75,27 +75,35 @@ try
     var layers = new Dictionary<string, byte[]> { ["land"] = new byte[1024], ["water"] = new byte[2048] };
     var path = Path.Combine(folder.FullName, "cs1.cmm");
     CheckFailure(path, report => CS1.Write(document, path, (n, _) => report(n)));
+    var trees = new CmmTrees(2);
+    var pine = trees.AddPlantType("Pine01Winter");
+    trees.Add(-1.5f, 10, 100, pine, 3.25f, false);
+    byte[] treeBytes = { 0, 0, 192, 191, 0, 0, 32, 65, 0, 0, 200, 66, 0, 0, 7, 0 };
     var progress = new List<int>();
-    CS1.Write(document, path, (n, _) => progress.Add(n), layers, 2048);
+    CS1.Write(document, path, (n, _) => progress.Add(n), layers, 2048, trees);
     CheckProgress(progress);
     using (var zip = ZipFile.OpenRead(path))
     {
         CheckEntry(zip, "city.json", Encoding.UTF8.GetBytes(document.ToString(Formatting.None)));
+        CheckEntry(zip, "trees.bin", treeBytes);
+        Require((string)document["trees"]["types"][0]["form"] == "conifer", "Missing tree manifest");
         foreach (var pair in layers) CheckEntry(zip, "satellite/" + pair.Key + ".png", pair.Value, true);
     }
 
     // Surrogate pairs cross both a writer buffer boundary and a section boundary.
-    string[] parts = { "{\"city\":\"", new string('a', 65535) + "😀", "", data, "\uD83C", "\uDFD9\"}" };
+    string[] parts = { "{\"city\":\"", new string('a', 65535) + "😀", "", data, "\uD83C", "\uDFD9\"",
+                       ",\"trees\":", trees.Manifest().ToString(Formatting.None), "}" };
     path = Path.Combine(folder.FullName, "cs2.cmm");
-    CheckFailure(path, report => CS2.Write(path, parts, report));
+    CheckFailure(path, report => CS2.Write(path, parts, report, trees: trees));
     File.Delete(path);
     progress.Clear();
-    CS2.Write(path, parts, progress.Add, layers["land"]);
+    CS2.Write(path, parts, progress.Add, layers["land"], trees);
     CheckProgress(progress);
     using (var zip = ZipFile.OpenRead(path))
     {
         CheckEntry(zip, "city.json", Encoding.UTF8.GetBytes(string.Concat(parts)));
         CheckEntry(zip, "satellite.png", layers["land"], true);
+        CheckEntry(zip, "trees.bin", treeBytes);
     }
     var before = File.ReadAllBytes(path);
     try

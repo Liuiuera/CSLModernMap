@@ -488,6 +488,30 @@ msgstr "글꼴, 크기, 색상 및 테두리는 텍스트 유형별로 설정합
 msgid "gui.label_detail.title"
 msgstr "레이블 세부 정보"
 
+msgid "gui.layer.forest"
+msgstr "숲"
+
+msgid "style.forest.coverage.label"
+msgstr "숲 표시 범위"
+
+msgid "style.forest.coverage.desc"
+msgstr "단계를 높이면 나무가 드문 곳도 녹색 영역으로 표시됩니다."
+
+msgid "style.forest.coverage.value.minimal"
+msgstr "매우 적게"
+
+msgid "style.forest.coverage.value.low"
+msgstr "적게"
+
+msgid "style.forest.coverage.value.standard"
+msgstr "표준"
+
+msgid "style.forest.coverage.value.high"
+msgstr "많이"
+
+msgid "style.forest.coverage.value.maximal"
+msgstr "매우 많이"
+
 msgid "gui.layer.building"
 msgstr "건물"
 

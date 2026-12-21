@@ -21,7 +21,8 @@ namespace CSLModernMap.Systems
             }
         }
 
-        internal static void Write(string path, string[] text, Action<int> progress, byte[] satellitePng = null)
+        internal static void Write(string path, string[] text, Action<int> progress, byte[] satellitePng = null,
+            CmmTrees trees = null)
         {
             CmmArchive.Write(path, replace: false, zip =>
             {
@@ -29,6 +30,7 @@ namespace CSLModernMap.Systems
                 zip.PutNextEntry(new ZipEntry("city.json") { IsUnicodeText = true });
                 WriteText(zip, text, progress);
                 zip.CloseEntry();
+                trees?.Write(zip);
                 if (satellitePng != null)
                     CmmArchive.WritePng(zip, "satellite.png", satellitePng);
             });

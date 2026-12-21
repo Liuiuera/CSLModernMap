@@ -19,6 +19,7 @@
 from dataclasses import dataclass
 
 from csmodernmap.i18n import tr
+from csmodernmap.services.forest import DEFAULT_COVERAGE, THRESHOLDS
 from csmodernmap.terrain import TERRAIN_MODES, normalize_terrain_mode
 
 
@@ -74,6 +75,7 @@ FIELDS = {
  'terrain.mode': choice('terrain.mode', *TERRAIN_MODES),
  'terrain.color': color('terrain.color', '#EBF0CF'),
  'terrain.forest': color('terrain.forest', '#BFE89D'),
+ 'forest.coverage': Field('forest.coverage', DEFAULT_COVERAGE, choices=tuple(THRESHOLDS)),
  'terrain.shade': number('terrain.shade', 30, 0, 100),
  'terrain.sun': number('terrain.sun', 315, 0, 360),
  'water.color': color('water.color', '#8DDBF6'),
@@ -192,6 +194,7 @@ TRANSIT_TYPES: tuple = (
 LAYER_TITLE_KEYS = {
  'satellite': 'gui.layer.title.satellite',
  'terrain': 'gui.layer.title.terrain',
+ 'forest': 'gui.layer.forest',
  'water': 'gui.layer.title.water',
  'road': 'gui.layer.title.road',
  'building': 'gui.layer.title.building',

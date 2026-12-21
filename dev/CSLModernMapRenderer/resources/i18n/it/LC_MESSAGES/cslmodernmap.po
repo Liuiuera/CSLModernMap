@@ -502,6 +502,30 @@ msgstr ""
 msgid "gui.label_detail.title"
 msgstr "Impostazioni dettagliate etichette"
 
+msgid "gui.layer.forest"
+msgstr "Boschi"
+
+msgid "style.forest.coverage.label"
+msgstr "Copertura forestale"
+
+msgid "style.forest.coverage.desc"
+msgstr "I livelli più alti mostrano in verde anche i boschi più radi."
+
+msgid "style.forest.coverage.value.minimal"
+msgstr "Molto bassa"
+
+msgid "style.forest.coverage.value.low"
+msgstr "Bassa"
+
+msgid "style.forest.coverage.value.standard"
+msgstr "Standard"
+
+msgid "style.forest.coverage.value.high"
+msgstr "Alta"
+
+msgid "style.forest.coverage.value.maximal"
+msgstr "Molto alta"
+
 msgid "gui.layer.building"
 msgstr "Edifici"
 

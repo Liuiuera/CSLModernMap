@@ -4509,6 +4509,7 @@ Shaotang Shaoxiancao Codex</value>
   <data name="BuildingCategory_Help" xml:space="preserve"><value>Выберите «Свои цвета по категориям» и включите «Задать цвет категории» у нужных категорий.</value></data>
   <data name="BuildingCategory_Basis" xml:space="preserve"><value>Категории определяются по объектам и типам служб, экспортированным из игры. Связанные пристройки наследуют категорию главного здания.</value></data>
   <data name="BuildingCategory_Priority" xml:space="preserve"><value>Приоритет цветов: заданный цвет → автоматический цвет POI → резервный цвет.</value></data>
+  <data name="Forest_LayerTitle" xml:space="preserve"><value>Леса</value></data>
   <data name="Satellite_LayerTitle" xml:space="preserve"><value>Спутниковый снимок</value></data>
   <data name="Satellite_Composing" xml:space="preserve"><value>Создание спутникового снимка…</value></data>
   <data name="PreviewQuality_OutsideLabel" xml:space="preserve"><value>Показывать рельеф за пределами города (расширенные карты)</value></data>

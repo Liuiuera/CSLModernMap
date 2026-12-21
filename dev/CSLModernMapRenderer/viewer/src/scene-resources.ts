@@ -4,7 +4,7 @@ import type {RoadTheme} from './road-paint';
 import type {SurfaceDistanceSpec} from './surface-distance-layer';
 
 export type FullTheme = Record<string, any> & { road: RoadTheme };
-export type SceneManifest = { preview3d?: {url: string}; performanceDiagnostics?: boolean; schemaVersion: number; sceneId: string; revision: number;
+export type SceneManifest = { trees3d?: {url: string}; preview3d?: {url: string}; performanceDiagnostics?: boolean; schemaVersion: number; sceneId: string; revision: number;
   htmlQuality?: string; completion?: 'base' | 'complete';
   roadOrder?: {flatGroups?: unknown[]};
   world: { bounds?: [number, number, number, number]; geoBounds: [[number, number], [number, number]] }; sources: Record<string, string>;
@@ -23,6 +23,7 @@ export type SceneManifest = { preview3d?: {url: string}; performanceDiagnostics?
   areaSurfaces?: boolean;
   surfaceFields?: {
     builtArea?: SurfaceDistanceSpec & { url: string; color?: string; bufferMeters?: number; edgeMeters?: number };
+    forest?: SurfaceDistanceSpec & { url: string; edgeMeters: number; coverage: string };
   };
   layers: Record<string, boolean>; renderStack?: string[]; theme: FullTheme };
 // 单文件导出：整份场景内联数据的结构（与 web_export_v2.py 的 payload 对应）
