@@ -9,7 +9,7 @@ from shapely.errors import GEOSException
 from .. import i18n
 
 RMP_COMMIT = "401ddafeb869255d10a5b51e3fae1acb34322d57"
-RMP_GRAPH_VERSION = 13
+RMP_GRAPH_VERSION = 12
 
 
 class RmpWaterError(ValueError):

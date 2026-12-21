@@ -101,21 +101,19 @@ def generate_rmp(document, options, *, session=None, progress=None, cancelled=No
             facilities.append({"station_id": str(station.id), "kind": facility.kind.value.lower(),
                                "x": int(x + offset), "y": int(y - offset), "name": facility.name.text})
     display_water = bool(options.get("schematic_water", True)) and water is not None and not water.is_empty
-    # 手动定位的站点必须保留已指定的网格坐标。
-    river = None
+    out_lines = [{"source_line_id": line.id, "source_name": line.name,
+                  "source_color": line.user_color,
+                  "chains": [[str(ident) for ident in chain] for chain in layout.source_chains[line.id]]}
+                 for line in lines if line.id not in layout.route_alias and layout.source_chains.get(line.id)]
+    river_extra = {}
     if not edits.station_cells:
         river = apply_river_layout(
             session, model, layout, water, stations, facilities,
             display_water=display_water, check=check,
         )
-    if river is not None:
-        stations, out_lines, water, facilities, river_extra = river
-    else:
-        river_extra = {}
-        out_lines = [{"source_line_id": line.id, "source_name": line.name,
-                      "source_color": line.user_color,
-                      "chains": [[str(ident) for ident in chain] for chain in layout.source_chains[line.id]]}
-                     for line in lines if line.id not in layout.route_alias and layout.source_chains.get(line.id)]
+        if river is not None:
+            stations, out_lines, water, facilities, river_extra = river
+            display_water = bool(options.get("schematic_water", True)) and water is not None and not water.is_empty
     result = {
         "stations": stations,
         "lines": out_lines,

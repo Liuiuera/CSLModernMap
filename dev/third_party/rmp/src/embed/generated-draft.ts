@@ -1,5 +1,4 @@
 import { MultiDirectedGraph } from 'graphology';
-import { nanoid } from 'nanoid';
 import { MonoColour } from '@railmapgen/rmg-palette-resources';
 import { EdgeAttributes, NodeAttributes, NodeType, Theme } from '../constants/constants';
 import { LinePathType, LineStyleType } from '../constants/lines';
@@ -91,6 +90,7 @@ export function materializeDraft(project: RMPSave & { cmmDraft?: GeneratedDraft 
     const parallel = new Map<string, number>();
     draft.lines.forEach((line, number) => {
         const style = structuredClone(lineStyles[LineStyleType.Generic].defaultAttrs);
+        let hexColor: string | null = null;
         if (line.color !== null) {
             const color =
                 typeof line.color === 'string'
@@ -101,18 +101,18 @@ export function materializeDraft(project: RMPSave & { cmmDraft?: GeneratedDraft 
                           .map(v => v.toString(16).padStart(2, '0'))
                           .join('');
             if (!/^#[0-9a-f]{6}$/i.test(color)) throw new Error('Invalid source line colour');
+            hexColor = color;
             style.layers[0].color = ['other', 'other', color, MonoColour.white] as Theme;
         }
-        if (draft.river_style) {
+        if (draft.river_style && style.layers[0]) {
             style.layers[0].linecap = 'round';
-            const topColor = style.layers[0].color[2];
+            const topColor = hexColor ?? style.layers[0].color[2];
             if (typeof topColor === 'string' && /^#[0-9a-f]{6}$/i.test(topColor)) {
                 const r = parseInt(topColor.slice(1, 3), 16);
                 const g = parseInt(topColor.slice(3, 5), 16);
                 const b = parseInt(topColor.slice(5, 7), 16);
                 if (0.2126 * r + 0.7152 * g + 0.0722 * b > 201) {
                     const outline = structuredClone(style.layers[0]);
-                    outline.id = nanoid(10);
                     outline.width = 6.9;
                     outline.color = ['other', 'other', '#59687a', MonoColour.white] as Theme;
                     style.layers.unshift(outline);

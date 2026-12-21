@@ -5,6 +5,7 @@ from collections import defaultdict
 from copy import deepcopy
 from itertools import combinations
 import logging
+import math
 
 import numpy as np
 import shapely as sh
@@ -54,15 +55,14 @@ def _flow(points, start, delta, steps=8):
 
 
 class _Network:
-    """按站对合并几何边，分别保留每条源线路的站序和穿站关系。"""
-
-    def __init__(self, stations, chains, anchors, wet, legs, track_water, water_geom):
+    def __init__(self, stations, chains, anchors, wet, legs, track_water, facility_stations, water_geom):
         self.stations = stations
         self.chains = chains
         self.anchors = anchors
         self.wet = wet
         self.legs = legs
         self.track_water = track_water
+        self.facility_stations = facility_stations
         self.water_geom = water_geom
 
         self.index = {r["id"]: i for i, r in enumerate(stations)}
@@ -71,7 +71,7 @@ class _Network:
         self.through = set()
         for key, line_chains in chains.items():
             for chain in line_chains:
-                c = [self.index[s] for s in chain]
+                c = [self.index[s] for s in chain if s in self.index]
                 for a, b in zip(c, c[1:]):
                     if a != b:
                         self.lines[tuple(sorted((a, b)))].add(int(key))
@@ -96,7 +96,6 @@ class _Network:
         self.default = np.array([stations[i]["id"] > stations[j]["id"] for i, j in self.edges], dtype=bool)
 
     def smooth(self):
-        """平衡站距和原始站位，逐轮把线路方向拉近到八个方向。"""
         eye = np.eye(len(self.ref))
         a, b = self.edges.T
         incidence = eye[b] - eye[a]
@@ -115,7 +114,6 @@ class _Network:
         return x
 
     def lattice(self, seed, sweeps=5, river=None, check=None):
-        """在每个候选站位同时选择相邻边的折向，优先避免重叠出线和穿站。"""
         ref = self.ref * STEP
         x = np.rint(seed * STEP)
         flip = self.default.copy()
@@ -229,7 +227,6 @@ class _Network:
 
 
 def _expand_corridors(n: _Network):
-    """只在连续共轨且分支唯一时插入绘图辅助点，保留各线实际站序。"""
     tracks = defaultdict(list)
     for key, legs in n.legs.items():
         for stops, segments in legs:
@@ -282,7 +279,7 @@ def _expand_corridors(n: _Network):
                 return n, {}
         detail[ident] = {"root": u, "segments": list(segments), "exits": [list(p) for p in sorted(exits)]}
     expanded = _Network(
-        stations, chains, n.anchors, n.wet, n.legs, n.track_water, n.water_geom
+        stations, chains, n.anchors, n.wet, n.legs, n.track_water, n.facility_stations, n.water_geom
     )
     return expanded, detail
 
@@ -560,7 +557,6 @@ def _label_candidates(x, y, w, h, facility):
 
 
 def _pair_descent(cost, group, i, j):
-    """成对调整相邻的文字框，计入与其他已选文字框的冲突。"""
     ids = [np.flatnonzero(group == q) for q in range(int(group.max()) + 1)]
     chosen = np.array([v[cost[v].argmin()] for v in ids])
     penalty = np.zeros(len(cost))
@@ -667,7 +663,7 @@ def apply_river_layout(
     facilities,
     *,
     display_water: bool,
-    check,
+    check=None,
 ):
     """在基础布局之上运行 river 八向格网、涉水岸线协调与成对标注排布。
 
@@ -712,21 +708,25 @@ def apply_river_layout(
             tw.append(round(float(track.intersection(ref_water).length), 2))
         track_water[k] = tw
 
-    water_geom = water if display_water else None
-    source = _Network(stations, chains, anchors, wet, legs_map, track_water, water_geom)
+    facility_stations = [f["station_id"] for f in facilities]
+    water_geom = water if (display_water and water is not None and not water.is_empty) else None
+    source = _Network(
+        deepcopy(stations), chains, anchors, wet, legs_map, track_water, facility_stations, water_geom
+    )
     if len(source.edges) == 0 or source.median <= 1e-6:
         return None
 
     try:
         n, detail = _expand_corridors(source)
-        river = _River(source, n) if display_water else None
+        river = _River(source, n) if (water_geom is not None and not water_geom.is_empty) else None
         x, flip = n.lattice(n.smooth(), river=river, check=check)
         x = x * UNIT
-    except (ValueError, np.linalg.LinAlgError, sh.errors.GEOSException) as exc:
+    except Exception as exc:
+        if type(exc).__name__ == "RmpCancelled":
+            raise
         LOG.warning("RMP river layout fell back to baseline: %s", exc)
         return None
 
-    check()
     out_stations = deepcopy(n.stations)
     for row, pos in zip(out_stations, x):
         row["x"] = round(float(pos[0]), 2)
@@ -755,7 +755,7 @@ def apply_river_layout(
             fac["y"] = round(float(py - 26.0), 2)
 
     out_water = water
-    if display_water:
+    if water_geom is not None and not water_geom.is_empty:
         try:
             real_x = x[: len(source.index)]
             wet_arr = np.array([source.wet.get(k, False) for k in source.index], dtype=bool)
@@ -774,11 +774,10 @@ def apply_river_layout(
                 if _penalty(fixed) < _penalty(g):
                     g = fixed
             out_water = _harmonize(source, n, x, flip, g, detail)
-        except (ValueError, sh.errors.GEOSException) as exc:
+        except Exception as exc:
             LOG.warning("RMP river water harmonization fell back: %s", exc)
             out_water = sh.transform(water_geom, lambda p: p * (UNIT / source.median))
 
-    check()
     routes = sh.linestrings(_path(x[n.edges[:, 0]], x[n.edges[:, 1]], flip))
     _place_labels(out_stations, out_facilities, n, x, routes, int_sizes)
 
