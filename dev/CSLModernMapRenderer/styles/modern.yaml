@@ -372,6 +372,7 @@ transports:
     light_outline:
       width: 2.4
 poi_icons:
+  appearance: light
   enabled: true
   icons_dir: cn_icons
   icon_size: 24.0

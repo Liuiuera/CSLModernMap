@@ -36,9 +36,7 @@ public sealed partial class MainWindow : Window
     private bool _closing;
     private ThemeGalleryBinding? _themeGalleries;
     private RibbonGallery? _poiGallery;
-    private readonly ObservableCollection<PoiStyleChoice> _poiChoices =
-        [new PoiStyleChoice("modern", UiLanguage.Text("MainWindow_File_BuildFileMenu_AA0819DFC4")),
-         new PoiStyleChoice("modern-dark", UiLanguage.Text("MainWindow_File_BuildFileMenu_A6B75D0680"))];
+    private readonly ObservableCollection<PoiStyleChoice> _poiChoices = new();
     private readonly ObservableCollection<ThemeGalleryChoice> _themeChoices = new();
     private bool _syncingPoiGallery;
     private MenuFlyout? _recentMenu;
@@ -239,8 +237,12 @@ public sealed partial class MainWindow : Window
         var styleEditing = Group(style, UiLanguage.Text("MainWindow_xaml_BuildRibbon_AB98197175"));
         AddButton(styleEditing, UiLanguage.Text("Artwork_Enter"), CreateCityArtworkAsync, "map.edit_city", true);
         AddButton(styleEditing, UiLanguage.Text("MainWindow_xaml_BuildRibbon_74F45217E6"), ChooseThemeEditorAsync, "style.edit_theme", true);
-        _poiGallery = new RibbonGallery { ItemWidth = 88, ItemHeight = 82, MaxColumns = 1,
-            Width = 96, HorizontalAlignment = HorizontalAlignment.Left,
+        const double poiCardWidth = 88;
+        const int poiGalleryColumns = 3;
+        // 三列之外还需要为卡片间距、翻页按钮和边框留出空间。
+        _poiGallery = new RibbonGallery { ItemWidth = poiCardWidth, ItemHeight = 82,
+            MinColumns = poiGalleryColumns, MaxColumns = poiGalleryColumns, DropDownColumns = poiGalleryColumns,
+            Width = poiCardWidth * poiGalleryColumns + 28, HorizontalAlignment = HorizontalAlignment.Left,
             Label = UiLanguage.Text("MainWindow_xaml_BuildRibbon_5DFB5B81F2"),
             Size = RibbonItemSize.Large,
             ItemTemplate = (DataTemplate)Root.Resources["PoiStylePreviewTemplate"], ItemsSource = _poiChoices };
@@ -484,6 +486,13 @@ public sealed partial class MainWindow : Window
         }
         if (_poiGallery is not null)
         {
+            if (_poiChoices.Count == 0)
+            {
+                var choices = _snapshot.GetProperty("fieldSchema").GetProperty("poi.set").GetProperty("choices");
+                foreach (var option in choices.EnumerateArray())
+                    _poiChoices.Add(new PoiStyleChoice(option.GetProperty("value").GetString()!,
+                        option.GetProperty("label").GetString()!));
+            }
             var id = _snapshot.GetProperty("fields").GetProperty("poi.set").GetString();
             var choice = _poiChoices.FirstOrDefault(item => item.Id == id);
             if (!ReferenceEquals(_poiGallery.SelectedItem, choice))

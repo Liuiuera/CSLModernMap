@@ -1917,6 +1917,16 @@
           {
             "path": [
               "poi_icons",
+              "appearance"
+            ],
+            "beforeExists": false,
+            "afterExists": true,
+            "before": null,
+            "after": "line"
+          },
+          {
+            "path": [
+              "poi_icons",
               "bg_circle_size"
             ],
             "beforeExists": true,
@@ -2348,5 +2358,5 @@
       }
     }
   },
-  "revision": "d3f1f3b7b2571f308e57d096f1367fd3616d2aeaad90455663c4df93dde26de3"
+  "revision": "7db5f8448163fa1f76eac93ead06b47856996703b5bbffa6a4e0f4a691feca75"
 }

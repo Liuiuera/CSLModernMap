@@ -21,15 +21,16 @@ from .preview_geojson import _json_bytes, _preview_3d_bridges, _traffic_collecti
 
 
 _TRANSFER_CHUNK = 1024 * 1024
+_POI_APPEARANCES = ("light", "dark", "line")
 
 
 def poi_atlas_dir(appearance: str) -> Path:
-    if appearance not in ("light", "dark"):
+    if appearance not in _POI_APPEARANCES:
         raise ValueError(f"Unknown POI appearance: {appearance}")
     return icons_library_dir("cn_icons") / "preview" / appearance
 
 
-@lru_cache(maxsize=2)
+@lru_cache(maxsize=len(_POI_APPEARANCES))
 def poi_atlas(appearance):
     directory = poi_atlas_dir(appearance)
     return directory, json.loads((directory / "poi-sprite.json").read_bytes())
@@ -142,7 +143,7 @@ class _PreviewRequestHandler(BaseHTTPRequestHandler):
             return self.send_error(404)
         if len(parts) == 1 or parts[1] == "viewer":
             return self._file(owner.viewer_dir, parts[2:] or ["index.html"])
-        if (len(parts) == 4 and parts[1] == "poi" and parts[2] in ("light", "dark")
+        if (len(parts) == 4 and parts[1] == "poi" and parts[2] in _POI_APPEARANCES
                 and parts[3] in ("poi-sprite.png", "poi-sprite.json")):
             return self._file(poi_atlas_dir(parts[2]), parts[3:])
         if len(parts) == 3 and parts[1] == "growth":

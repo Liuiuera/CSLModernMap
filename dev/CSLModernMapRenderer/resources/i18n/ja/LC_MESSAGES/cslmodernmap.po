@@ -2813,6 +2813,9 @@ msgstr "場所名の縁取り色"
 msgid "style.poi.name_stroke_ratio.label"
 msgstr "施設名のアウトライン幅"
 
+msgid "gui.style_editor.field.icon_theme"
+msgstr "アイコンテーマ"
+
 msgid "style.poi.set.label"
 msgstr "アイコンのスタイル"
 
@@ -3756,6 +3759,9 @@ msgstr "建物用途別の色分け"
 
 msgid "style.poi.set.value.modern-dark"
 msgstr "ダーク"
+
+msgid "style.poi.set.value.line"
+msgstr "線画"
 
 msgid "style.poi.set.value.modern"
 msgstr "ライト"

@@ -2943,6 +2943,9 @@ msgstr "Couleur du contour des noms de lieux"
 msgid "style.poi.name_stroke_ratio.label"
 msgstr "Largeur du contour des noms de lieux"
 
+msgid "gui.style_editor.field.icon_theme"
+msgstr "Thème d’icônes"
+
 msgid "style.poi.set.label"
 msgstr "Style des icônes"
 
@@ -3906,6 +3909,9 @@ msgstr "Couleurs selon l’usage du bâtiment"
 
 msgid "style.poi.set.value.modern-dark"
 msgstr "Foncé"
+
+msgid "style.poi.set.value.line"
+msgstr "Contour"
 
 msgid "style.poi.set.value.modern"
 msgstr "Clair"

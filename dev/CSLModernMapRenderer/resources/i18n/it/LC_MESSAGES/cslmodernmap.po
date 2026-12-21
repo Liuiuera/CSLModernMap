@@ -2927,6 +2927,9 @@ msgstr "Colore del contorno del nome del luogo"
 msgid "style.poi.name_stroke_ratio.label"
 msgstr "Larghezza del contorno dei nomi dei luoghi"
 
+msgid "gui.style_editor.field.icon_theme"
+msgstr "Tema delle icone"
+
 msgid "style.poi.set.label"
 msgstr "Stile icona"
 
@@ -3893,6 +3896,9 @@ msgstr "Colora gli edifici in base alla funzione"
 
 msgid "style.poi.set.value.modern-dark"
 msgstr "Scuro"
+
+msgid "style.poi.set.value.line"
+msgstr "Contorno"
 
 msgid "style.poi.set.value.modern"
 msgstr "Chiaro"

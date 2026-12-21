@@ -2814,6 +2814,9 @@ msgstr "地点名称描边颜色"
 msgid "style.poi.name_stroke_ratio.label"
 msgstr "地点名称描边宽度"
 
+msgid "gui.style_editor.field.icon_theme"
+msgstr "图标主题"
+
 msgid "style.poi.set.label"
 msgstr "图标风格"
 
@@ -4011,6 +4014,9 @@ msgstr "建筑用途上色"
 
 msgid "gui.poi_shared.no_image"
 msgstr "不显示图标"
+
+msgid "style.poi.set.value.line"
+msgstr "线条"
 
 msgid "style.poi.set.value.modern"
 msgstr "浅色"

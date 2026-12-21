@@ -2910,6 +2910,9 @@ msgstr "Kolor obrysu nazwy miejsca"
 msgid "style.poi.name_stroke_ratio.label"
 msgstr "Szerokość obrysu nazw miejsc"
 
+msgid "gui.style_editor.field.icon_theme"
+msgstr "Motyw ikon"
+
 msgid "style.poi.set.label"
 msgstr "Styl ikon"
 
@@ -3866,6 +3869,9 @@ msgstr "Kolory według przeznaczenia budynków"
 
 msgid "style.poi.set.value.modern-dark"
 msgstr "Ciemny"
+
+msgid "style.poi.set.value.line"
+msgstr "Kontur"
 
 msgid "style.poi.set.value.modern"
 msgstr "Jasny"

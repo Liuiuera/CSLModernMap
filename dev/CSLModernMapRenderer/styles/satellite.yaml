@@ -408,6 +408,7 @@ watermark:
     traffic_time: true
     custom_text: false
 poi_icons:
+  appearance: light
   name_color: '#F7F4EA'
   name_stroke: '#25231F'
   font: SimHei

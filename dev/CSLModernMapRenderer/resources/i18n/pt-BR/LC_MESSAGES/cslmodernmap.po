@@ -2916,6 +2916,9 @@ msgstr "Cor do contorno do nome do local"
 msgid "style.poi.name_stroke_ratio.label"
 msgstr "Largura do contorno do nome do local"
 
+msgid "gui.style_editor.field.icon_theme"
+msgstr "Tema de ícones"
+
 msgid "style.poi.set.label"
 msgstr "Estilo do ícone"
 
@@ -3878,6 +3881,9 @@ msgstr "Cores por uso do edifício"
 
 msgid "style.poi.set.value.modern-dark"
 msgstr "Escuro"
+
+msgid "style.poi.set.value.line"
+msgstr "Contorno"
 
 msgid "style.poi.set.value.modern"
 msgstr "Claro"

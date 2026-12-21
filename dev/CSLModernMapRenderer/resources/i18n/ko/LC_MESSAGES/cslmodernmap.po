@@ -2817,6 +2817,9 @@ msgstr "장소 이름 테두리 색상"
 msgid "style.poi.name_stroke_ratio.label"
 msgstr "장소 이름 윤곽선 너비"
 
+msgid "gui.style_editor.field.icon_theme"
+msgstr "아이콘 테마"
+
 msgid "style.poi.set.label"
 msgstr "아이콘 스타일"
 
@@ -3760,6 +3763,9 @@ msgstr "건물 용도별 색상"
 
 msgid "style.poi.set.value.modern-dark"
 msgstr "어두움"
+
+msgid "style.poi.set.value.line"
+msgstr "윤곽선"
 
 msgid "style.poi.set.value.modern"
 msgstr "밝게"

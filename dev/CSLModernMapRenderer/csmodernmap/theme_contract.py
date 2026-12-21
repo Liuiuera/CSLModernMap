@@ -56,6 +56,7 @@ def sanitize_theme_data(raw: object) -> dict:
     if isinstance(icons, dict):
         for key in _POI_ICON_PROCESSING_KEYS:
             icons.pop(key, None)
+        icons.setdefault("appearance", "light")
         icons.setdefault("font", "SimHei")
         for owner in ('building', 'transit'):
             if isinstance(icons.get(owner), dict):
@@ -89,8 +90,8 @@ def validate_theme_appearance(data: dict) -> None:
     from .satellite_filter import image_key
     image_key(data)
     icons = data.get("poi_icons", {})
-    if isinstance(icons, dict) and icons.get("appearance", "light") not in ("light", "dark"):
-        raise ValueError("poi_icons.appearance: expected light or dark")
+    if isinstance(icons, dict) and icons.get("appearance", "light") not in ("light", "dark", "line"):
+        raise ValueError("poi_icons.appearance: expected light, dark, or line")
     buildings = data.get("buildings")
     if isinstance(buildings, dict):
         validate_category_colors(buildings)

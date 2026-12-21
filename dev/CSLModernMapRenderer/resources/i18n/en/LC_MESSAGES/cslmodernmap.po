@@ -2891,6 +2891,9 @@ msgstr "Place name outline color"
 msgid "style.poi.name_stroke_ratio.label"
 msgstr "Place name outline width"
 
+msgid "gui.style_editor.field.icon_theme"
+msgstr "Icon theme"
+
 msgid "style.poi.set.label"
 msgstr "Icon style"
 
@@ -3852,6 +3855,9 @@ msgstr "Building use colours"
 
 msgid "gui.poi_shared.no_image"
 msgstr "No icon"
+
+msgid "style.poi.set.value.line"
+msgstr "Outline"
 
 msgid "style.poi.set.value.modern"
 msgstr "Light"
