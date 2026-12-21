@@ -2295,6 +2295,39 @@ msgstr "°"
 msgid "gui.theme.choice.bright"
 msgstr "Светлая карта"
 
+msgid "gui.theme.choice.modern_dark"
+msgstr "Минимализм (Тёмный)"
+
+msgid "gui.theme.choice.urban_white_dark"
+msgstr "Город в белом (Тёмный)"
+
+msgid "gui.theme.choice.bright_dark"
+msgstr "Светлая карта (Тёмный)"
+
+msgid "gui.theme.choice.warm_natural_dark"
+msgstr "Тёплый природный (Тёмный)"
+
+msgid "gui.theme.choice.vintage_dark"
+msgstr "Винтажный стиль (Тёмный)"
+
+msgid "gui.style_editor.field.dark_overlays"
+msgstr "Цвета слоёв для тёмных карт"
+
+msgid "gui.style_editor.field.no_data_color"
+msgstr "Цвет при отсутствии данных о движении"
+
+msgid "gui.style_editor.field.halo_color"
+msgstr "Цвет обводки линии"
+
+msgid "gui.style_editor.field.transfer_color"
+msgstr "Цвет названий пересадочных станций"
+
+msgid "gui.style_editor.field.stroke_fill"
+msgstr "Цвет обводки названий станций"
+
+msgid "gui.style_editor.field.name_color"
+msgstr "Цвет названий мест"
+
 msgid "gui.theme.choice.modern"
 msgstr "Минимализм"
 
@@ -4383,3 +4416,93 @@ msgstr "Осветление внутренних зданий"
 
 msgid "gui.style_editor.desc.buildings.inner_lighten"
 msgstr "Доля белого, добавляемая на каждом уровне, полностью вложенном в контур другого здания той же группы. 0 сохраняет исходный цвет, 1 даёт белый."
+
+msgid "gui.theme.pair.title"
+msgstr "Оформление карты"
+
+msgid "gui.theme.pair.light"
+msgstr "Светлая"
+
+msgid "gui.theme.pair.dark"
+msgstr "Тёмная"
+
+msgid "gui.theme.pair.sync"
+msgstr "Синхронизировать правки обеих тем"
+
+msgid "gui.theme.pair.hint"
+msgstr "Синхронизируются только новые изменения размеров и шрифтов. Цвета независимы. При правке парной предустановки создаются две личные копии."
+
+msgid "gui.theme.pair.manual"
+msgstr "Если выбранная карта отличается от окна"
+
+msgid "gui.theme.pair.system"
+msgstr "При изменении оформления окна"
+
+msgid "gui.theme.pair.remember"
+msgstr "Запомнить выбор"
+
+msgid "gui.theme.pair.reset"
+msgstr "Восстановить исходные настройки"
+
+msgid "gui.theme.pair.none"
+msgstr "Без пары"
+
+msgid "gui.theme.pair.partner"
+msgstr "Парная тема"
+
+msgid "gui.theme.pair.current"
+msgstr "Оформление текущей темы"
+
+msgid "gui.theme.pair.save"
+msgstr "Сохранить"
+
+msgid "gui.theme.pair.cancel"
+msgstr "Отмена"
+
+msgid "gui.theme.pair.system_ask"
+msgstr "Спрашивать, менять ли также карту"
+
+msgid "gui.theme.pair.system_switch"
+msgstr "Автоматически следовать оформлению окна"
+
+msgid "gui.theme.pair.system_keep"
+msgstr "Не менять оформление карты"
+
+msgid "gui.theme.pair.manual_ask"
+msgstr "Спрашивать, какую версию использовать"
+
+msgid "gui.theme.pair.manual_keep"
+msgstr "Всегда использовать выбранную версию"
+
+msgid "gui.theme.pair.manual_switch"
+msgstr "Использовать версию в тон окну"
+
+msgid "gui.theme.pair.system_title"
+msgstr "Изменить и оформление карты?"
+
+msgid "gui.theme.pair.system_message"
+msgstr "Теперь у окна тема «{window}». Текущая карта — {name} ({mode})."
+
+msgid "gui.theme.pair.manual_title"
+msgstr "Какую версию «{name}» использовать?"
+
+msgid "gui.theme.pair.manual_message"
+msgstr "Ваш выбор — «{mode}». Тема окна — «{window}»."
+
+msgid "gui.theme.pair.use"
+msgstr "Применить «{mode}»"
+
+msgid "gui.theme.pair.retain"
+msgstr "Оставить «{mode}»"
+
+msgid "gui.theme.pair.selected"
+msgstr "Мой выбор ({mode})"
+
+msgid "gui.theme.pair.matching"
+msgstr "Как у окна ({mode})"
+
+msgid "gui.theme.pair.follow"
+msgstr "В дальнейшем следовать оформлению окна"
+
+msgid "gui.theme.pair.unavailable"
+msgstr "Нет миниатюры"

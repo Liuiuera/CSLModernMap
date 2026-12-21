@@ -13,15 +13,14 @@ from .services.poi.direct_mapping import load_mapping, entry_key
 _RESOLVER_KEY = "poi_color_resolver"
 
 
-def mix_white(rgb, amount: float):
-    """将 RGB 颜色按指定比例与白色混合。"""
+def mix_color(rgb, amount: float, target=(255, 255, 255)):
+    """将 RGB 颜色按指定比例混向目标色，默认提亮到白色。"""
     amount = min(max(float(amount), 0.0), 1.0)
-    factor, white = 1.0 - amount, 255 * amount
-    return tuple(round(c * factor + white) for c in rgb)
+    return tuple(round(c * (1 - amount) + t * amount) for c, t in zip(rgb, target))
 
 
 def poi_contrast(buildings_cfg: dict) -> float:
-    """返回 POI 共用的色调对比度，零为白色，一为图标原色。"""
+    """零为底色，一为图标原色。"""
     tint = (buildings_cfg or {}).get("poi_tint", {}) or {}
     try:
         value = float(tint.get("contrast", 0.30))
@@ -30,9 +29,11 @@ def poi_contrast(buildings_cfg: dict) -> float:
     return min(max(value, 0.0), 1.0)
 
 
-def poi_tint_mix_white(buildings_cfg: dict) -> float:
-    """把对比度转换为渲染器的白色混合系数。"""
-    return 1.0 - poi_contrast(buildings_cfg)
+def poi_tint_base(style: dict) -> str:
+    """深色底图用建筑默认色柔化图标颜色，旧主题保持混白。"""
+    if style.get("canvas", {}).get("dark_overlays"):
+        return style["buildings"]["default"]
+    return "#FFFFFF"
 
 
 def dominant_icon_rgb(image: Image.Image) -> tuple[int, int, int]:

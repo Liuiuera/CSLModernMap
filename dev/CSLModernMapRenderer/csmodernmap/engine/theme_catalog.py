@@ -3,21 +3,19 @@ from copy import deepcopy
 import hashlib
 import logging
 
-from .. import i18n, pixel_sizes, theme_library, theme_preset_update
+from .. import i18n, pixel_sizes, theme_library, theme_preset_update, theme_thumbnail
 from ..i18n import tr
+from . import theme_pairing
 from ..style import Style, canonical_theme_id, strip_retired_region_palette_fields
 
 
 # 只存翻译键，显示时翻译；地铁图主题不参与选择。
-THEME_CHOICES = (
-    ("gui.theme.choice.modern", "modern"),
-    ("gui.theme.choice.urban_white", "urban_white"),
-    ("gui.theme.choice.bright", "bright"),
-    ("gui.theme.choice.warm_natural", "warm_natural"),
-    ("gui.theme.choice.satellite", "satellite"),
-    ("gui.theme.choice.dark", "dark"),
-    ("gui.theme.choice.vintage", "vintage"),
-)
+THEME_CHOICES = tuple(("gui.theme.choice." + key, key) for key in (
+    "modern", "modern_dark", "urban_white", "urban_white_dark", "bright", "bright_dark",
+    "warm_natural", "warm_natural_dark", "satellite", "dark", "vintage", "vintage_dark",
+))
+DARK_BASES = {key: key.removesuffix("_dark") for _, key in THEME_CHOICES if key.endswith("_dark")}
+BUILTIN_PAIRS = {light: dark for dark, light in DARK_BASES.items()}
 
 # 旧配置可能保存任一语言的显示名，读取时不能依赖当前界面语言。
 _LEGACY_THEME_NAMES = {
@@ -69,9 +67,22 @@ def _theme_stem_for(value: str) -> str | None:
     return None
 
 
+def theme_choice(backend, key):
+    if key in PRESET_LABELS:
+        name = tr(PRESET_LABELS[key])
+        return {"id": key, "name": name, "builtin": True, "preview": key,
+                "group": "dark" if key == "dark" or key in DARK_BASES else "light",
+                "galleryName": tr(PRESET_LABELS[DARK_BASES[key]]) if key in DARK_BASES else name}
+    record = backend.user_themes[key]
+    return {"id": key, "name": record["name"], "builtin": False, "group": "personal",
+            "galleryName": record["name"],
+            "preview": theme_thumbnail.preview_url(backend._settings_dir, key, record.get("data", {}))}
+
+
 def theme_choices(backend):
-    return theme_library.choices(backend.user_themes, THEME_CHOICES, backend._settings_dir,
-                                 migration_aborted=backend._theme_migration_aborted)
+    personal = [theme_choice(backend, key) for key, record in backend.user_themes.items()
+                if not backend._theme_migration_aborted or pixel_sizes.is_pixel_theme(record.get("data", {}))]
+    return personal + [theme_choice(backend, key) for key in PRESET_LABELS]
 
 
 def theme_display(backend):
@@ -234,7 +245,7 @@ def save_theme_library(backend, values, identity):
     backend._style_dirty.clear()
 
 
-def save_personal_theme(backend, data, *, identity, base_id, name, source=None):
+def save_personal_theme(backend, data, *, identity, base_id, name, source=None, replay=None):
     _check_personal_theme(backend, identity, creating=identity is None)
     existing = backend.user_themes.get(identity)
     name = validate_personal_name(backend, name, identity)
@@ -252,6 +263,10 @@ def save_personal_theme(backend, data, *, identity, base_id, name, source=None):
         record["sourceFile"] = path
         values["theme_file_imports"][path] = {"theme": identity, "sha256": digest}
     values["user_themes"][identity] = record
+    if replay is not None:
+        theme_pairing.replay_edit(values, identity, replay)
+    elif source is None:
+        theme_pairing.sync_edit(backend, values, identity, base_id, existing is None)
     values["style_var"] = identity
     backend._save_theme_library(values, identity)
     return identity
@@ -261,13 +276,14 @@ def delete_personal_theme(backend, identity):
     _check_personal_theme(backend, identity)
     values = backend._collect_settings_values()
     values["user_themes"].pop(identity)
+    theme_pairing.unlink(values, identity)
     values["style_var"] = theme_preset_origin(backend, identity) or "modern"
     values["theme_file_imports"] = {key: item for key, item in values["theme_file_imports"].items()
                                     if item.get("theme") != identity}
     backend._save_theme_library(values, identity)
 
 
-def commit_current_theme(backend, data, name=None):
+def commit_current_theme(backend, data, name=None, *, replay=None):
     current = backend.current_style_data()
     if name is None:
         name = data["name"]
@@ -276,7 +292,8 @@ def commit_current_theme(backend, data, name=None):
     identity = backend.theme_stem if backend.theme_stem in backend.user_themes else None
     if identity is None and name in (current.get("name"), backend.theme_display()):
         name = personal_name(backend, name)
-    backend.save_personal_theme(data, identity=identity, base_id=None if identity else backend.theme_stem, name=name)
+    backend.save_personal_theme(data, identity=identity, base_id=None if identity else backend.theme_stem,
+                                name=name, replay=replay)
     return True
 
 

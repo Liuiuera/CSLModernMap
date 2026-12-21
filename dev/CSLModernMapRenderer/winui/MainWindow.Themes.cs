@@ -23,6 +23,11 @@ public sealed partial class MainWindow
             gallery.FooterItems.Add(button);
             _themeGalleryCommands.Add((button, key == "Delete"));
         }
+        var appearance = new RibbonButton { Icon = new SymbolIcon(Symbol.Setting) };
+        AutomationProperties.SetAutomationId(appearance, "theme.gallery.appearance");
+        appearance.Click += async (_, _) => { gallery.CloseDropDown(); await RunAsync(ShowThemeAppearanceAsync); };
+        gallery.FooterItems.Add(appearance);
+        _themeAppearanceButtons.Add(appearance);
     }
 
     private void UpdateThemeGalleryCommands()
@@ -56,7 +61,10 @@ public sealed partial class MainWindow
         var choice = _themeChoices.FirstOrDefault(item => item.Id == identity);
         if (choice is not null)
         {
-            _themeChoices[_themeChoices.IndexOf(choice)] = new ThemeGalleryChoice(choice.Id, choice.Name, choice.PreviewId);
+            var refreshed = new ThemeGalleryChoice(choice.Item);
+            _themeChoices[_themeChoices.IndexOf(choice)] = refreshed;
+            if (refreshed.Preview is not null && _pendingAppearancePreviews.Remove(identity, out var display))
+                display(refreshed);
             _themeGalleries!.Synchronize(_artworkEditor?.SelectedThemeId ?? _snapshot.GetProperty("theme").GetString());
         }
     }

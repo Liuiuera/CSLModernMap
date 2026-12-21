@@ -511,8 +511,8 @@ function buildingBaseColor(inner: boolean): ExpressionSpecification {
   const poiColor = ['get', inner ? 'outerPoiColor' : 'poiColor'] as ExpressionSpecification;
   const automatic = ['case', ['==', poiColor, null], fallback,
     ['interpolate', ['linear'], ['literal', Number(
-      building.poiTintMixWhite ?? .7)],
-    0, ['to-color', poiColor], 1, '#ffffff']] as ExpressionSpecification;
+      building.poiTintMix ?? building.poiTintMixWhite ?? .7)],
+    0, ['to-color', poiColor], 1, building.poiTintBase ?? '#ffffff']] as ExpressionSpecification;
   const colors = Object.entries(building.categoryColors ?? {});
   if (building.colorMode !== 'category' || colors.length === 0) return automatic;
   return ['match', ['get', inner ? 'outerColorCategory' : 'colorCategory'],
@@ -1106,6 +1106,9 @@ function applyTheme(theme: FullTheme, {deferContext = false} = {}): void {
   labelLayoutKey = '';
   const wm = token('watermark'); watermark.textContent = String(wm.text ?? 'CSLModernMap');
   watermark.style.opacity = String(wm.opacity ?? .4);
+  const dark = token('terrain').darkOverlays;
+  watermark.style.color = dark ? wm.color : '';
+  watermark.style.webkitTextStrokeColor = dark ? theme.road.background : '';
   watermark.classList.toggle('preview-watermark-left', wm.position === 'bl');
   updateMarkers(true);
   if (!deferContext) applyContextStyling();

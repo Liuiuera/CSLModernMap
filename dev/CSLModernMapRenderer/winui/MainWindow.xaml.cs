@@ -133,6 +133,12 @@ public sealed partial class MainWindow : Window
         Closed += (_, _) => { _closing = true; _growthPreparation?.Cancel(); _growthTimer?.Stop(); CloseBuildingList(); _previewInstance++; _previewWait?.Cancel(); _contextWriteDelay?.Cancel(); _contextWriteDelay?.Dispose(); MapView.Close(); _rmpView?.Dispose(); _ = _engine.CloseAsync(); };
         Root.Loaded += async (_, _) =>
         {
+            _lastWindowDark = WindowDark;
+            Root.ActualThemeChanged += (_, _) =>
+            {
+                if (!_closing && !_appearancePending && _lastWindowDark != WindowDark)
+                    _ = RunAsync(HandleWindowAppearanceAsync);
+            };
             Root.XamlRoot.Changed += (_, _) => UpdateScaleAndLayout();
             UpdateScaleAndLayout();
 
@@ -297,16 +303,14 @@ public sealed partial class MainWindow : Window
     {
         if (_themeGalleries is null) return;
         var themes = _artworkEditor?.ThemeGalleryChoices ?? _snapshot.GetProperty("themes").EnumerateArray()
-            .Select(theme => (Id: theme.GetProperty("id").GetString()!, Name: theme.GetProperty("name").GetString()!,
-                Preview: theme.GetProperty("preview").GetString()));
+            .Select(ThemeGalleryItem.Read);
         _themeGalleries.Synchronize(_artworkEditor?.SelectedThemeId ?? _snapshot.GetProperty("theme").GetString(), () =>
         {
             var index = 0;
-            foreach (var (id, name, preview) in themes)
+            foreach (var item in themes.OrderBy(t => ThemeGalleryChoice.GroupOrder(t.Group)))
             {
-                if (index >= _themeChoices.Count) _themeChoices.Add(new ThemeGalleryChoice(id, name, preview));
-                else if (_themeChoices[index].Id != id || _themeChoices[index].Name != name || _themeChoices[index].PreviewId != preview)
-                    _themeChoices[index] = new ThemeGalleryChoice(id, name, preview);
+                if (index >= _themeChoices.Count) _themeChoices.Add(new ThemeGalleryChoice(item));
+                else if (_themeChoices[index].Item != item) _themeChoices[index] = new ThemeGalleryChoice(item);
                 index++;
             }
             while (_themeChoices.Count > index) _themeChoices.RemoveAt(_themeChoices.Count - 1);
@@ -444,6 +448,10 @@ public sealed partial class MainWindow : Window
             revision.GetString() != previous.GetString();
         var previousSnapshot = _snapshot;
         _snapshot = snapshot;
+        var title = snapshot.GetProperty("themeAppearanceTitle").GetString()!;
+        _themeAppearanceMenu.Text = title;
+        _themeAppearanceMenu.IsEnabled = true;
+        foreach (var button in _themeAppearanceButtons) button.Label = title;
         UpdateInspectorHeading();
         if (GrowthOpen) UpdateGrowthBar();
         RefreshOutsideTerrainControls();
@@ -492,7 +500,7 @@ public sealed partial class MainWindow : Window
             RenderInspectorCategory();
         if ((_artworkEditor ?? _themeEditor) is { } editor && revision.ValueKind == JsonValueKind.String)
             await editor.SynchronizeThemeAsync(revision.GetString()!);
-        RefreshMapOverview();
+        RefreshMapOverview(forceSelection: themeChanged);
         await RefreshBuildingCatalogAsync();
     }
 
@@ -855,7 +863,7 @@ public sealed partial class MainWindow : Window
         finally { _pendingFieldWrites--; ApplyPendingSettingsSnapshot(); }
     }
 
-    private async Task SetMapThemeAsync(string theme)
+    private async Task SetMapThemeAsync(string theme, bool resolved = false)
     {
         if (_artworkEditor is { } embedded) { await embedded.SelectThemeByIdAsync(theme); return; }
         var generation = _documentGeneration;
@@ -870,6 +878,12 @@ public sealed partial class MainWindow : Window
             }
             finally { _updatingOverview = false; }
             return;
+        }
+        if (!resolved && theme != previousTheme)
+        {
+            theme = await ResolveAppearanceAsync(theme, "manual", Root.XamlRoot, _engineDocumentEpoch);
+            if (_closing || generation != _documentGeneration) return;
+            if (theme == previousTheme) { UpdateThemeGalleries(); RefreshMapOverview(forceSelection: true); return; }
         }
         if (theme == "satellite" && previousTheme != theme &&
             !_snapshot.GetProperty("layers").GetProperty("satellite").GetBoolean())

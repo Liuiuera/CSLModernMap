@@ -2223,6 +2223,39 @@ msgstr "°"
 msgid "gui.theme.choice.bright"
 msgstr "明亮地图"
 
+msgid "gui.theme.choice.modern_dark"
+msgstr "轻简现代（深色）"
+
+msgid "gui.theme.choice.urban_white_dark"
+msgstr "城市白图（深色）"
+
+msgid "gui.theme.choice.bright_dark"
+msgstr "明亮地图（深色）"
+
+msgid "gui.theme.choice.warm_natural_dark"
+msgstr "暖色自然（深色）"
+
+msgid "gui.theme.choice.vintage_dark"
+msgstr "复古风格（深色）"
+
+msgid "gui.style_editor.field.dark_overlays"
+msgstr "深色底图叠加配色"
+
+msgid "gui.style_editor.field.no_data_color"
+msgstr "无路况数据颜色"
+
+msgid "gui.style_editor.field.halo_color"
+msgstr "线路外描边颜色"
+
+msgid "gui.style_editor.field.transfer_color"
+msgstr "换乘站名颜色"
+
+msgid "gui.style_editor.field.stroke_fill"
+msgstr "站名描边颜色"
+
+msgid "gui.style_editor.field.name_color"
+msgstr "地点名称颜色"
+
 msgid "gui.theme.choice.modern"
 msgstr "轻简现代"
 
@@ -4513,3 +4546,93 @@ msgstr "内部建筑减淡比例"
 
 msgid "gui.style_editor.desc.buildings.inner_lighten"
 msgstr "同组内完全落在另一建筑轮廓里的部分，每深入一层就按此比例混入白色。0 保留原色，1 为纯白。"
+
+msgid "gui.theme.pair.title"
+msgstr "地图外观"
+
+msgid "gui.theme.pair.light"
+msgstr "浅色"
+
+msgid "gui.theme.pair.dark"
+msgstr "深色"
+
+msgid "gui.theme.pair.sync"
+msgstr "同步编辑深浅主题"
+
+msgid "gui.theme.pair.hint"
+msgstr "同步道路宽度、字体、字号和图标大小等设置。两种版本分别保留自己的配色。编辑配对预设会创建两个个人副本。"
+
+msgid "gui.theme.pair.manual"
+msgstr "手动选择不同外观的地图时"
+
+msgid "gui.theme.pair.system"
+msgstr "窗口外观变化时"
+
+msgid "gui.theme.pair.remember"
+msgstr "记住我的选择"
+
+msgid "gui.theme.pair.reset"
+msgstr "恢复默认设置"
+
+msgid "gui.theme.pair.none"
+msgstr "不配对"
+
+msgid "gui.theme.pair.partner"
+msgstr "配对主题"
+
+msgid "gui.theme.pair.current"
+msgstr "当前主题的外观"
+
+msgid "gui.theme.pair.save"
+msgstr "确定"
+
+msgid "gui.theme.pair.cancel"
+msgstr "取消"
+
+msgid "gui.theme.pair.system_ask"
+msgstr "询问是否同步切换地图"
+
+msgid "gui.theme.pair.system_switch"
+msgstr "自动跟随窗口外观"
+
+msgid "gui.theme.pair.system_keep"
+msgstr "保持地图外观不变"
+
+msgid "gui.theme.pair.manual_ask"
+msgstr "询问使用哪个版本"
+
+msgid "gui.theme.pair.manual_keep"
+msgstr "始终使用我选择的版本"
+
+msgid "gui.theme.pair.manual_switch"
+msgstr "自动使用与窗口一致的版本"
+
+msgid "gui.theme.pair.system_title"
+msgstr "是否同时切换地图外观？"
+
+msgid "gui.theme.pair.system_message"
+msgstr "窗口已切换为{window}模式，当前地图为{name}（{mode}）。"
+
+msgid "gui.theme.pair.manual_title"
+msgstr "使用哪个版本的{name}？"
+
+msgid "gui.theme.pair.manual_message"
+msgstr "你选择了{mode}版本，当前窗口使用{window}模式。"
+
+msgid "gui.theme.pair.use"
+msgstr "使用{mode}地图"
+
+msgid "gui.theme.pair.retain"
+msgstr "保留{mode}地图"
+
+msgid "gui.theme.pair.selected"
+msgstr "使用所选{mode}版"
+
+msgid "gui.theme.pair.matching"
+msgstr "使用对应{mode}版"
+
+msgid "gui.theme.pair.follow"
+msgstr "以后自动跟随窗口外观"
+
+msgid "gui.theme.pair.unavailable"
+msgstr "暂无缩略图"

@@ -5,11 +5,15 @@ struct MapTheme: Equatable {
     let id: String
     let name: String
     let preview: String?
+    let group: String
+    let galleryName: String
 
     init?(_ record: JSON) {
         guard let id = record["id"] as? String, !id.isEmpty,
               let name = record["name"] as? String, !name.isEmpty else { return nil }
         self.id = id; self.name = name; self.preview = record["preview"] as? String
+        group = textValue(record["group"])
+        galleryName = textValue(record["galleryName"])
     }
 
     var thumbnail: NSImage? {
@@ -61,10 +65,11 @@ extension ThemeEditor {
     func updateThemeChoices() {
         themeChoice.removeAllItems()
         let choices = array(draft["themes"])
-        for builtin in [false, true] {
-            let group = choices.filter { $0["builtin"] as? Bool == builtin }
-            guard !group.isEmpty || (!builtin && isNew) else { continue }
-            let heading = NSMenuItem(title: localized(builtin ? "预设" : "我的主题"), action: nil, keyEquivalent: "")
+        let titles = object(owner.snapshot["themeGroupLabels"])
+        for key in ["personal", "light", "dark"] {
+            let group = choices.filter { textValue($0["group"]) == key }
+            guard !group.isEmpty || (key == "personal" && isNew) else { continue }
+            let heading = NSMenuItem(title: textValue(titles[key]), action: nil, keyEquivalent: "")
             heading.isEnabled = false
             themeChoice.menu?.addItem(heading)
             for choice in group {
@@ -74,7 +79,7 @@ extension ThemeEditor {
                 themeChoice.menu?.addItem(item)
                 if !isNew, textValue(choice["id"]) == textValue(draft["theme"]) { themeChoice.select(item) }
             }
-            if !builtin && isNew {
+            if key == "personal" && isNew {
                 let item = NSMenuItem(title: textValue(data["name"]), action: nil, keyEquivalent: "")
                 item.indentationLevel = 1
                 themeChoice.menu?.addItem(item)
@@ -94,10 +99,12 @@ extension ThemeEditor {
         return runThemeAction { [self] in
             defer { updateThemeChoices() }
             let generation = owner.epoch
-            let result = try await owner.engine.request("setTheme", ["theme": identity, "documentEpoch": generation])
+            let target = try await owner.resolveAppearance(identity, reason: "manual", parent: window)
+            guard !closed, !invalidated, generation == owner.epoch else { return false }
+            let result = try await owner.engine.request("setTheme", ["theme": target, "documentEpoch": generation])
             guard !closed, !invalidated, generation == owner.epoch else { return false }
             let state = object(result["snapshot"])
-            guard textValue(state["theme"]) == identity else { throw AppFailure(message: localized("主题未能应用，请重试。")) }
+            guard textValue(state["theme"]) == target else { throw AppFailure(message: localized("主题未能应用，请重试。")) }
             owner.applySnapshot(state)
             let next = try await owner.engine.request("getThemeDraft")
             guard !closed, !invalidated, generation == owner.epoch, next["documentEpoch"] as? Int == generation else { return false }
@@ -427,6 +434,167 @@ extension InterfaceController {
             #if CMM_INTEGRATION_CHECKS
             smoke?.satelliteAlert = alert
             #endif
+        }
+    }
+}
+
+extension InterfaceController {
+    var windowDark: Bool { root.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua }
+
+    func windowAppearanceChanged() {
+        guard !appearancePending, windowDark != lastWindowDark else { return }
+        appearancePending = true
+        run { [self] in
+            defer { appearancePending = false }
+            while windowDark != lastWindowDark {
+                try await Task.sleep(nanoseconds: 350_000_000)
+                guard engineReady else { lastWindowDark = windowDark; return }
+                guard !busy, !fieldWriting, !appearanceDialog, themeEditor == nil, cityDraft == nil,
+                      window.attachedSheet == nil, let theme = currentTheme else { continue }
+                let generation = epoch, dark = windowDark
+                guard dark != lastWindowDark else { return }
+                let target = try await resolveAppearance(theme.id, reason: "system", parent: window)
+                guard generation == epoch, dark == windowDark, currentTheme?.id == theme.id else { continue }
+                lastWindowDark = dark
+                if target != theme.id { update("setTheme", ["theme": target]) }
+            }
+        }
+    }
+
+    func resolveAppearance(_ identity: String, reason: String, parent: NSWindow) async throws -> String {
+        let generation = epoch, dark = windowDark
+        let result = try await engine.request("resolveThemeAppearance", [
+            "theme": identity, "reason": reason, "dark": dark, "documentEpoch": generation])
+        guard generation == epoch, dark == windowDark else { return identity }
+        let options = array(result["options"])
+        guard !options.isEmpty else { return textValue(result["theme"]) }
+        guard !appearanceDialog else { return identity }
+        appearanceDialog = true
+        defer {
+            pendingAppearancePreviews.removeAll()
+            appearanceDialog = false
+        }
+        let alert = NSAlert()
+        alert.messageText = textValue(result["title"])
+        alert.informativeText = textValue(result["message"])
+        let cards = options.map { option -> NSView in
+            let preview = NSImageView()
+            preview.image = MapTheme(option)?.thumbnail
+            preview.imageScaling = .scaleProportionallyUpOrDown
+            preview.wantsLayer = true
+            preview.layer?.cornerRadius = 6
+            preview.layer?.masksToBounds = true
+            if preview.image == nil {
+                let placeholder = label(textValue(result["unavailable"]), 12, .regular, .secondaryLabelColor)
+                placeholder.translatesAutoresizingMaskIntoConstraints = false
+                preview.addSubview(placeholder)
+                placeholder.centerXAnchor.constraint(equalTo: preview.centerXAnchor).isActive = true
+                placeholder.centerYAnchor.constraint(equalTo: preview.centerYAnchor).isActive = true
+                pendingAppearancePreviews[textValue(option["id"])] = (preview, placeholder)
+            }
+            preview.widthAnchor.constraint(equalToConstant: 168).isActive = true
+            preview.heightAnchor.constraint(equalToConstant: 84).isActive = true
+            let caption = NSTextField(wrappingLabelWithString: textValue(option["galleryName"]) + " · " + textValue(option["mode"]))
+            caption.widthAnchor.constraint(equalToConstant: 168).isActive = true
+            caption.alignment = .center
+            return column([preview, caption], gap: 6)
+        }
+        // AppKit 将默认按钮放在右边。
+        let previews = row(Array(cards.reversed()), gap: 12)
+        previews.alignment = .top
+        previews.frame.size = previews.fittingSize
+        alert.accessoryView = previews
+        for option in options { alert.addButton(withTitle: textValue(option["button"])) }
+        alert.showsSuppressionButton = true
+        alert.suppressionButton?.title = textValue(result["remember"])
+        let answer = await alert.beginSheetModal(for: parent)
+        guard generation == epoch, dark == windowDark,
+              answer == .alertFirstButtonReturn || answer == .alertSecondButtonReturn else { return identity }
+        let selected = options[answer == .alertFirstButtonReturn ? 0 : 1]
+        if alert.suppressionButton?.state == .on {
+            let preference = textValue(selected["preference"])
+            _ = try await engine.request("setThemeAppearance", ["documentEpoch": generation, reason: preference])
+        }
+        return textValue(selected["id"])
+    }
+
+    func showThemeAppearance() {
+        guard !appearanceDialog else { return }
+        appearanceDialog = true
+        run { [self] in
+            defer { appearanceDialog = false }
+            let generation = epoch
+            let state = try await engine.request("getThemeAppearance")
+            guard generation == epoch else { return }
+            let labels = object(state["labels"])
+            func title(_ key: String) -> String { textValue(labels[key]) }
+            let alert = NSAlert()
+            alert.messageText = title("title")
+            var views: [NSView] = []
+            func policy(_ key: String, _ actions: [String]) -> [NSButton] {
+                let buttons = actions.map { action -> NSButton in
+                    let button = NSButton(radioButtonWithTitle: title(key + "_" + action), target: nil, action: nil)
+                    button.identifier = NSUserInterfaceItemIdentifier(action)
+                    button.state = action == textValue(state[key]) ? .on : .off
+                    return button
+                }
+                views.append(label(title(key), 13, .semibold))
+                views.append(column(buttons, gap: 4))
+                return buttons
+            }
+            let system = policy("system", ["ask", "switch", "keep"])
+            let manual = policy("manual", ["ask", "keep", "switch"])
+            let sync = NSSwitch()
+            sync.setAccessibilityLabel(title("sync"))
+            sync.state = state["sync"] as? Bool == true ? .on : .off
+            views.append(row([label(title("sync"), 13, .semibold), sync]))
+            let hint = NSTextField(wrappingLabelWithString: title("hint"))
+            hint.font = .systemFont(ofSize: 12)
+            hint.textColor = .secondaryLabelColor
+            hint.preferredMaxLayoutWidth = 360
+            views.append(hint)
+            func menu(_ heading: String, _ items: [String], _ index: Int) -> NSPopUpButton {
+                let box = NSPopUpButton(frame: .zero, pullsDown: false)
+                box.addItems(withTitles: items)
+                box.selectItem(at: index)
+                box.widthAnchor.constraint(lessThanOrEqualToConstant: 360).isActive = true
+                views.append(label(heading))
+                views.append(box)
+                return box
+            }
+            let personal = state["personal"] as? Bool == true
+            let candidates = array(state["candidates"])
+            var role: NSPopUpButton?, partner: NSPopUpButton?
+            if personal {
+                role = menu(title("current") + " · " + textValue(state["name"]),
+                            [title("light"), title("dark")], state["dark"] as? Bool == true ? 1 : 0)
+                let index = candidates.firstIndex { textValue($0["id"]) == textValue(state["partner"]) }
+                partner = menu(title("partner"), [title("none")] + candidates.map { textValue($0["name"]) },
+                               (index ?? -1) + 1)
+            }
+            views.append(ActionButton(title("reset")) {
+                for group in [manual, system] {
+                    for (index, button) in group.enumerated() { button.state = index == 0 ? .on : .off }
+                }
+                sync.state = .off
+            })
+            let content = column(views, gap: 6)
+            content.frame.size = content.fittingSize
+            alert.accessoryView = content
+            alert.addButton(withTitle: title("save"))
+            alert.addButton(withTitle: title("cancel"))
+            guard await alert.beginSheetModal(for: window) == .alertFirstButtonReturn, generation == epoch else { return }
+            guard let manualAction = manual.first(where: { $0.state == .on })?.identifier?.rawValue,
+                  let systemAction = system.first(where: { $0.state == .on })?.identifier?.rawValue else { return }
+            var settings: JSON = ["documentEpoch": generation, "sync": sync.state == .on,
+                                  "manual": manualAction, "system": systemAction]
+            if let role, let partner {
+                settings["theme"] = state["theme"]
+                settings["dark"] = role.indexOfSelectedItem == 1
+                let index = partner.indexOfSelectedItem
+                settings["partner"] = index > 0 ? textValue(candidates[index - 1]["id"]) : ""
+            }
+            _ = try await engine.request("setThemeAppearance", settings)
         }
     }
 }

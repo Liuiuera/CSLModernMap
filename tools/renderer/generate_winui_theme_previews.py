@@ -1,4 +1,4 @@
-"""Generate WinUI theme gallery images from the shared theme palette."""
+"""Generate the shared Windows and macOS theme gallery images."""
 
 import sys
 from pathlib import Path
@@ -6,6 +6,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 sys.path.insert(0, str((Path(__file__).resolve().parents[2] / "dev/CSLModernMapRenderer")))
 
 import os
+import shutil
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
@@ -121,11 +122,13 @@ def _paint_roads(painter: QPainter, colors: dict) -> None:
 
 def main() -> None:
     app = QGuiApplication.instance() or QGuiApplication([])
-    output = render_dir.parent / "CSLModernMapRenderer" / "winui" / "Assets" / "Themes"
+    output = render_dir / "winui" / "Assets" / "Themes"
+    mac = render_dir.parent / "CSLModernMapRenderer.macOS" / "Resources" / "Themes"
     output.mkdir(parents=True, exist_ok=True)
     for _, stem in THEME_CHOICES:
         if not theme_thumb(stem).save(str(output / f"{stem}.png"), "PNG"):
             raise RuntimeError(f"Could not save theme preview: {stem}")
+        shutil.copyfile(output / f"{stem}.png", mac / f"{stem}.png")
     app.quit()
 
 

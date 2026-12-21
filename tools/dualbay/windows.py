@@ -218,6 +218,7 @@ def main():
             entries = ["empty-picker", "ribbon-picker", "file-menu-picker", "ctrl-o", "recent-ribbon", "recent-menu"]
             cases = [] if upgrade_only else [*((entry, []) for entry in entries), ("latest-export", ["gui"]),
                                              ("path", [CITY.name]), ("gui-path", ["gui", CITY.name]),
+                                             ("appearance", [CITY.name]),
                                              ("broken", ["broken.cmm"])]
             for name, args in [*cases, ("recent-upgrade", []), ("upgrade-restart", [])]:
                 try:

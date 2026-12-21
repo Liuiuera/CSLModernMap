@@ -289,7 +289,10 @@ extension InterfaceController {
         run { [self] in
             guard await closeEditors(), generation == epoch else { return }
             gallery?.close()
-            update("setTheme", ["theme": theme.id])
+            guard theme.id != currentTheme?.id else { return }
+            let target = try await resolveAppearance(theme.id, reason: "manual", parent: window)
+            guard generation == epoch, target != currentTheme?.id else { return }
+            update("setTheme", ["theme": target])
         }
     }
     @objc func showPoiStyles(_ sender:NSButton) {

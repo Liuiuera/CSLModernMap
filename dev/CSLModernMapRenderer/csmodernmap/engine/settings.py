@@ -7,6 +7,7 @@ from pathlib import Path
 import sys
 
 from .. import settings_store, theme_library, view_settings
+from . import theme_pairing
 from .._paths import poi_mapping_override_path
 from ..i18n import AVAILABLE_LANGS
 from ..layers.registry import layer_directory
@@ -208,6 +209,8 @@ def _read_preferences(backend):
         finally:
             reload_view_settings(backend)
         backend.user_themes, backend._theme_file_imports = theme_library.read_records(backend._settings["values"])
+        if "theme_appearance" in backend._settings["values"]:
+            theme_pairing.validate(backend._settings["values"]["theme_appearance"], backend.user_themes)
         migrate(backend)
     except (OSError, ValueError, TypeError, KeyError, AttributeError) as error:
         backend._theme_migration_aborted = True

@@ -69,6 +69,12 @@ LABELS = {
     "width": "gui.style_editor.field.width",
     "height": "gui.style_editor.field.height",
     "background": "gui.style_editor.field.background",
+    "dark_overlays": "gui.style_editor.field.dark_overlays",
+    "no_data_color": "gui.style_editor.field.no_data_color",
+    "halo_color": "gui.style_editor.field.halo_color",
+    "transfer_color": "gui.style_editor.field.transfer_color",
+    "stroke_fill": "gui.style_editor.field.stroke_fill",
+    "name_color": "gui.style_editor.field.name_color",
     "elevation_colors": "gui.style_editor.field.elevation_colors",
     "elevation_mode": "gui.style_editor.field.elevation_mode",
     "threshold": "gui.style_editor.field.threshold",
@@ -346,6 +352,11 @@ def numeric_spec(path: tuple):
 
 # 这些是主题值，不是功能区的百分比或可见性字段。
 FIELD_KINDS = {
+    "canvas.dark_overlays": "toggle",
+    "traffic.no_data_color": "color", "transports.line.halo_color": "color",
+    "transports.station.names.color": "color", "transports.station.names.transfer_color": "color",
+    "transports.station.names.stroke_fill": "color", "poi_icons.name_color": "color",
+    "poi_icons.appearance": "choice",
     "canvas.background": "color", "water.color": "color", "water.border": "color",
     "water.border_width": "size", "forest.color": "color",
     "terrain.mode": "choice", "terrain.elevation_mode": "choice", "terrain.*colors": "ramp",
@@ -526,6 +537,8 @@ def field_key_for(path: tuple) -> str | None:
 
 def field_label(key: str, path: tuple = ()) -> str:
     """字段显示名：schema 的字段键优先（style.<key>.label），回退到叶子名兜底表。"""
+    if path == ('poi_icons', 'appearance'):
+        return tr('style.poi.set.label')
     if path[:2] == ('buildings', 'category_colors'):
         if len(path) == 2:
             return tr('building.category.table')
@@ -729,6 +742,9 @@ def describe_theme(data: dict, *, values=None, host=None) -> dict:
                 details["allowAlpha"] = path[:2] != ("buildings", "category_colors")
             elif key == "font":
                 details['kind'] = 'font'
+            elif dotted == "poi_icons.appearance":
+                details.update(kind="choice", choices=[{"value": v, "label": tr("gui.appearance." + v)}
+                                                        for v in ("light", "dark")])
             elif dotted in options:
                 details.update(kind="choice", choices=[{"value": v, "label": tr(f"gui.style_editor.value.{v}")}
                                                         for v in options[dotted]])

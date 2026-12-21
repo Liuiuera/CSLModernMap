@@ -2300,6 +2300,39 @@ msgstr "°"
 msgid "gui.theme.choice.bright"
 msgstr "Mapa claro"
 
+msgid "gui.theme.choice.modern_dark"
+msgstr "Moderno minimalista (Escuro)"
+
+msgid "gui.theme.choice.urban_white_dark"
+msgstr "Branco urbano (Escuro)"
+
+msgid "gui.theme.choice.bright_dark"
+msgstr "Mapa claro (Escuro)"
+
+msgid "gui.theme.choice.warm_natural_dark"
+msgstr "Natural quente (Escuro)"
+
+msgid "gui.theme.choice.vintage_dark"
+msgstr "Estilo vintage (Escuro)"
+
+msgid "gui.style_editor.field.dark_overlays"
+msgstr "Cores de sobreposição em mapas escuros"
+
+msgid "gui.style_editor.field.no_data_color"
+msgstr "Cor sem dados de trânsito"
+
+msgid "gui.style_editor.field.halo_color"
+msgstr "Cor do contorno das linhas"
+
+msgid "gui.style_editor.field.transfer_color"
+msgstr "Cor dos nomes de estações de integração"
+
+msgid "gui.style_editor.field.stroke_fill"
+msgstr "Cor do contorno dos nomes de estações"
+
+msgid "gui.style_editor.field.name_color"
+msgstr "Cor dos nomes de lugares"
+
 msgid "gui.theme.choice.modern"
 msgstr "Moderno minimalista"
 
@@ -4392,3 +4425,93 @@ msgstr "Clareamento de edifícios internos"
 
 msgid "gui.style_editor.desc.buildings.inner_lighten"
 msgstr "Proporção de branco adicionada a cada nível totalmente contido em outro edifício do grupo. 0 mantém a cor original e 1 resulta em branco puro."
+
+msgid "gui.theme.pair.title"
+msgstr "Aparência do mapa"
+
+msgid "gui.theme.pair.light"
+msgstr "Claro"
+
+msgid "gui.theme.pair.dark"
+msgstr "Escuro"
+
+msgid "gui.theme.pair.sync"
+msgstr "Sincronizar a edição dos dois temas"
+
+msgid "gui.theme.pair.hint"
+msgstr "Só as próximas mudanças de tamanho e fonte serão sincronizadas. As cores ficam separadas. Editar uma predefinição pareada cria duas cópias pessoais."
+
+msgid "gui.theme.pair.manual"
+msgstr "Ao escolher um mapa diferente da janela"
+
+msgid "gui.theme.pair.system"
+msgstr "Quando a aparência da janela mudar"
+
+msgid "gui.theme.pair.remember"
+msgstr "Lembrar minha escolha"
+
+msgid "gui.theme.pair.reset"
+msgstr "Restaurar padrões"
+
+msgid "gui.theme.pair.none"
+msgstr "Sem par"
+
+msgid "gui.theme.pair.partner"
+msgstr "Tema pareado"
+
+msgid "gui.theme.pair.current"
+msgstr "Aparência do tema atual"
+
+msgid "gui.theme.pair.save"
+msgstr "Salvar"
+
+msgid "gui.theme.pair.cancel"
+msgstr "Cancelar"
+
+msgid "gui.theme.pair.system_ask"
+msgstr "Perguntar se o mapa também deve mudar"
+
+msgid "gui.theme.pair.system_switch"
+msgstr "Seguir a janela automaticamente"
+
+msgid "gui.theme.pair.system_keep"
+msgstr "Manter a aparência do mapa"
+
+msgid "gui.theme.pair.manual_ask"
+msgstr "Perguntar qual versão usar"
+
+msgid "gui.theme.pair.manual_keep"
+msgstr "Sempre usar a versão escolhida"
+
+msgid "gui.theme.pair.manual_switch"
+msgstr "Usar a versão que combina com a janela"
+
+msgid "gui.theme.pair.system_title"
+msgstr "Alterar também a aparência do mapa?"
+
+msgid "gui.theme.pair.system_message"
+msgstr "A janela mudou para o modo {window}. O mapa atual é {name} ({mode})."
+
+msgid "gui.theme.pair.manual_title"
+msgstr "Qual versão de {name} usar?"
+
+msgid "gui.theme.pair.manual_message"
+msgstr "Você escolheu o modo {mode}. A janela usa o modo {window}."
+
+msgid "gui.theme.pair.use"
+msgstr "Usar mapa {mode}"
+
+msgid "gui.theme.pair.retain"
+msgstr "Manter mapa {mode}"
+
+msgid "gui.theme.pair.selected"
+msgstr "Minha escolha ({mode})"
+
+msgid "gui.theme.pair.matching"
+msgstr "Como a janela ({mode})"
+
+msgid "gui.theme.pair.follow"
+msgstr "Seguir a janela automaticamente daqui em diante"
+
+msgid "gui.theme.pair.unavailable"
+msgstr "Prévia indisponível"

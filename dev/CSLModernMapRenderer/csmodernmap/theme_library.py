@@ -30,21 +30,6 @@ def read_records(values: dict) -> tuple[dict, dict]:
     return dict(records), dict(imports)
 
 
-def choices(records, presets, directory, *, migration_aborted):
-    from .pixel_sizes import is_pixel_theme
-    from .theme_thumbnail import preview_url
-
-    options = []
-    for identity, record in records.items():
-        data = record.get("data", {})
-        if migration_aborted and not is_pixel_theme(data):
-            continue
-        options.append({"id": identity, "name": record["name"], "builtin": False,
-                        "preview": preview_url(directory, identity, data)})
-    options.extend({"id": stem, "name": tr(label), "builtin": True, "preview": stem} for label, stem in presets)
-    return options
-
-
 def defaults(identity: str, record: dict | None, load_preset) -> dict:
     import yaml
     from ._paths import resource_dir

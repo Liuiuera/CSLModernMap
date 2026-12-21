@@ -2222,6 +2222,39 @@ msgstr "°"
 msgid "gui.theme.choice.bright"
 msgstr "明るい地図"
 
+msgid "gui.theme.choice.modern_dark"
+msgstr "ミニマルモダン（ダーク）"
+
+msgid "gui.theme.choice.urban_white_dark"
+msgstr "アーバンホワイト（ダーク）"
+
+msgid "gui.theme.choice.bright_dark"
+msgstr "明るい地図（ダーク）"
+
+msgid "gui.theme.choice.warm_natural_dark"
+msgstr "暖色系ナチュラル（ダーク）"
+
+msgid "gui.theme.choice.vintage_dark"
+msgstr "レトロスタイル（ダーク）"
+
+msgid "gui.style_editor.field.dark_overlays"
+msgstr "暗い地図用の重ね合わせ配色"
+
+msgid "gui.style_editor.field.no_data_color"
+msgstr "交通データがない区間の色"
+
+msgid "gui.style_editor.field.halo_color"
+msgstr "路線の縁取り色"
+
+msgid "gui.style_editor.field.transfer_color"
+msgstr "乗換駅名の色"
+
+msgid "gui.style_editor.field.stroke_fill"
+msgstr "駅名の縁取り色"
+
+msgid "gui.style_editor.field.name_color"
+msgstr "地点名の色"
+
 msgid "gui.theme.choice.modern"
 msgstr "ミニマルモダン"
 
@@ -4267,3 +4300,93 @@ msgstr "内部の建物の明るさ"
 
 msgid "gui.style_editor.desc.buildings.inner_lighten"
 msgstr "同じグループの別の建物に完全に含まれる部分は、内側の階層ごとにこの割合で白を混ぜます。0 は元の色、1 は白です。"
+
+msgid "gui.theme.pair.title"
+msgstr "地図の外観"
+
+msgid "gui.theme.pair.light"
+msgstr "ライト"
+
+msgid "gui.theme.pair.dark"
+msgstr "ダーク"
+
+msgid "gui.theme.pair.sync"
+msgstr "ライトとダークの編集を同期"
+
+msgid "gui.theme.pair.hint"
+msgstr "今後変更するサイズとフォントのみ同期し、配色は個別に保持します。ペアのプリセットを編集すると個人用コピーが 2 つ作成されます。"
+
+msgid "gui.theme.pair.manual"
+msgstr "ウィンドウと異なる外観の地図を選んだとき"
+
+msgid "gui.theme.pair.system"
+msgstr "ウィンドウの外観が変わったとき"
+
+msgid "gui.theme.pair.remember"
+msgstr "選択を記憶する"
+
+msgid "gui.theme.pair.reset"
+msgstr "既定値に戻す"
+
+msgid "gui.theme.pair.none"
+msgstr "ペアなし"
+
+msgid "gui.theme.pair.partner"
+msgstr "ペアのテーマ"
+
+msgid "gui.theme.pair.current"
+msgstr "現在のテーマの外観"
+
+msgid "gui.theme.pair.save"
+msgstr "保存"
+
+msgid "gui.theme.pair.cancel"
+msgstr "キャンセル"
+
+msgid "gui.theme.pair.system_ask"
+msgstr "地図も切り替えるか確認する"
+
+msgid "gui.theme.pair.system_switch"
+msgstr "自動的にウィンドウに合わせる"
+
+msgid "gui.theme.pair.system_keep"
+msgstr "地図の外観を変えない"
+
+msgid "gui.theme.pair.manual_ask"
+msgstr "どちらを使うか確認する"
+
+msgid "gui.theme.pair.manual_keep"
+msgstr "常に選択したバージョンを使う"
+
+msgid "gui.theme.pair.manual_switch"
+msgstr "ウィンドウに合うバージョンを使う"
+
+msgid "gui.theme.pair.system_title"
+msgstr "地図の外観も切り替えますか？"
+
+msgid "gui.theme.pair.system_message"
+msgstr "ウィンドウが{window}モードになりました。現在の地図は「{name}」（{mode}）です。"
+
+msgid "gui.theme.pair.manual_title"
+msgstr "「{name}」のどちらを使いますか？"
+
+msgid "gui.theme.pair.manual_message"
+msgstr "選択したのは{mode}版です。ウィンドウは{window}モードです。"
+
+msgid "gui.theme.pair.use"
+msgstr "{mode}の地図を使う"
+
+msgid "gui.theme.pair.retain"
+msgstr "{mode}の地図を維持"
+
+msgid "gui.theme.pair.selected"
+msgstr "選択した{mode}版"
+
+msgid "gui.theme.pair.matching"
+msgstr "対応する{mode}版"
+
+msgid "gui.theme.pair.follow"
+msgstr "今後は自動的にウィンドウに合わせる"
+
+msgid "gui.theme.pair.unavailable"
+msgstr "プレビューなし"

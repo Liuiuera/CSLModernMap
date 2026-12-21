@@ -563,7 +563,7 @@ poi_icons:
   min_priority: 10
   categories: []
   bg_circle: false
-  bg_circle_size: 34.0
+  bg_circle_size: 26.0
   show_name: true
   name_size: 13.0
   name_offset: 3.0
