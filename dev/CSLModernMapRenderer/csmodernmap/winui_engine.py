@@ -41,7 +41,7 @@ _REQUIRED_EPOCH = _OPEN_CITY | {
     "getPoiPolicy", "setPoiPolicy", "applySatelliteRecommendations",
     "setTransitSettings", "saveDraftTransitOptions",
     "getObjectInspector", "undoEdit", "redoEdit", "deleteTheme",
-    "acknowledgeThemeUpdate", "renderThemeTextSample",
+    "acknowledgeThemeUpdate", "renderThemeTextSample", "setThemeAppearance", "resolveThemeAppearance",
     "export", "openBrowserPreview",
     "renderCompatibilityPreview", "setPreviewOutsideTerrain",
     "getCityGrowth", "prepareCityGrowth", "cityGrowthProgress", "cancelCityGrowth",

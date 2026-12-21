@@ -2279,6 +2279,39 @@ msgstr "°"
 msgid "gui.theme.choice.bright"
 msgstr "Bright Map"
 
+msgid "gui.theme.choice.modern_dark"
+msgstr "Minimal Modern (Dark)"
+
+msgid "gui.theme.choice.urban_white_dark"
+msgstr "Urban White (Dark)"
+
+msgid "gui.theme.choice.bright_dark"
+msgstr "Bright Map (Dark)"
+
+msgid "gui.theme.choice.warm_natural_dark"
+msgstr "Warm Natural (Dark)"
+
+msgid "gui.theme.choice.vintage_dark"
+msgstr "Vintage Style (Dark)"
+
+msgid "gui.style_editor.field.dark_overlays"
+msgstr "Overlay colors for dark maps"
+
+msgid "gui.style_editor.field.no_data_color"
+msgstr "No traffic data color"
+
+msgid "gui.style_editor.field.halo_color"
+msgstr "Line casing color"
+
+msgid "gui.style_editor.field.transfer_color"
+msgstr "Interchange name color"
+
+msgid "gui.style_editor.field.stroke_fill"
+msgstr "Station name outline color"
+
+msgid "gui.style_editor.field.name_color"
+msgstr "Place name color"
+
 msgid "gui.theme.choice.modern"
 msgstr "Minimal Modern"
 
@@ -4357,3 +4390,93 @@ msgstr "Interior building lightening"
 
 msgid "gui.style_editor.desc.buildings.inner_lighten"
 msgstr "Blend this share of white into the fill at each level fully enclosed by another building in the same group. 0 keeps the original color and 1 gives pure white."
+
+msgid "gui.theme.pair.title"
+msgstr "Map appearance"
+
+msgid "gui.theme.pair.light"
+msgstr "Light"
+
+msgid "gui.theme.pair.dark"
+msgstr "Dark"
+
+msgid "gui.theme.pair.sync"
+msgstr "Sync light and dark theme edits"
+
+msgid "gui.theme.pair.hint"
+msgstr "Only future size and font edits sync. Colors stay independent. Editing a paired preset creates two personal copies."
+
+msgid "gui.theme.pair.manual"
+msgstr "When I choose a map that differs from the window"
+
+msgid "gui.theme.pair.system"
+msgstr "When the window appearance changes"
+
+msgid "gui.theme.pair.remember"
+msgstr "Remember my choice"
+
+msgid "gui.theme.pair.reset"
+msgstr "Restore defaults"
+
+msgid "gui.theme.pair.none"
+msgstr "Unpaired"
+
+msgid "gui.theme.pair.partner"
+msgstr "Paired theme"
+
+msgid "gui.theme.pair.current"
+msgstr "Current theme appearance"
+
+msgid "gui.theme.pair.save"
+msgstr "Save"
+
+msgid "gui.theme.pair.cancel"
+msgstr "Cancel"
+
+msgid "gui.theme.pair.system_ask"
+msgstr "Ask whether to switch the map too"
+
+msgid "gui.theme.pair.system_switch"
+msgstr "Automatically match the window"
+
+msgid "gui.theme.pair.system_keep"
+msgstr "Leave the map unchanged"
+
+msgid "gui.theme.pair.manual_ask"
+msgstr "Ask which version to use"
+
+msgid "gui.theme.pair.manual_keep"
+msgstr "Always use the version I chose"
+
+msgid "gui.theme.pair.manual_switch"
+msgstr "Use the version that matches the window"
+
+msgid "gui.theme.pair.system_title"
+msgstr "Switch the map appearance too?"
+
+msgid "gui.theme.pair.system_message"
+msgstr "The window switched to {window}. The current map is {name} ({mode})."
+
+msgid "gui.theme.pair.manual_title"
+msgstr "Which version of {name} should be used?"
+
+msgid "gui.theme.pair.manual_message"
+msgstr "You chose {mode}. The window is in {window} mode."
+
+msgid "gui.theme.pair.use"
+msgstr "Use {mode} map"
+
+msgid "gui.theme.pair.retain"
+msgstr "Keep {mode} map"
+
+msgid "gui.theme.pair.selected"
+msgstr "Use selected ({mode})"
+
+msgid "gui.theme.pair.matching"
+msgstr "Match window ({mode})"
+
+msgid "gui.theme.pair.follow"
+msgstr "Automatically match the window from now on"
+
+msgid "gui.theme.pair.unavailable"
+msgstr "Preview unavailable"

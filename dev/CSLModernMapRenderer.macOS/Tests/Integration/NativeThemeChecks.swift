@@ -2,10 +2,16 @@ import AppKit
 
 @MainActor extension NativeSmoke {
     func inspectThemes() async throws {
-        let expected = ["modern", "urban_white", "bright", "warm_natural", "satellite", "dark", "vintage"]
+        let expected = ["modern", "modern_dark", "urban_white", "urban_white_dark",
+                        "bright", "bright_dark", "warm_natural", "warm_natural_dark",
+                        "satellite", "dark", "vintage", "vintage_dark"]
         let builtins = array(owner.snapshot["themes"]).filter { $0["builtin"] as? Bool == true }
-        try requireLayout(builtins.map { textValue($0["id"]) } == expected, "seven canonical themes")
-        try requireLayout(owner.themes.filter { expected.contains($0.id) }.allSatisfy { $0.thumbnail != nil }, "seven theme thumbnails")
+        try requireLayout(builtins.map { textValue($0["id"]) } == expected, "canonical themes and dark variants")
+        try requireLayout(expected.allSatisfy { id in owner.themes.contains { $0.id == id && $0.thumbnail != nil } }, "built-in theme thumbnails")
+        let lightNames = owner.themes.filter { $0.group == "light" }.map { $0.galleryName }
+        let darkNames = owner.themes.filter { $0.group == "dark" }.map { $0.galleryName }
+        try requireLayout(lightNames.count == 6 && darkNames.count == 6 &&
+                          Set(lightNames).intersection(darkNames).count == 5, "paired light and dark gallery groups")
         owner.window.makeKeyAndOrderFront(nil); NSApp.activate(ignoringOtherApps: true)
         try await settleLayout()
         try openThemeGallery()
@@ -21,7 +27,7 @@ import AppKit
             try NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])?.write(to: output.appendingPathComponent("themes-gallery.png"))
         }
         owner.gallery?.close()
-        checks.append("seven-native-themes-and-gallery")
+        checks.append("native-themes-and-gallery")
 
         let original = textValue(owner.snapshot["theme"])
         for identity in expected {
@@ -29,7 +35,7 @@ import AppKit
             try await owner.refreshSnapshot(); try await settleSettingsWrites()
             try requireLayout(owner.currentTheme?.id == identity, "theme selection " + identity)
         }
-        checks.append("seven-theme-selection-roundtrip")
+        checks.append("theme-selection-roundtrip")
         _ = try await owner.engine.request("setTheme", ["theme": "modern", "documentEpoch": owner.epoch])
         try await owner.refreshSnapshot(); try await settleSettingsWrites()
         let defaults = UserDefaults.standard

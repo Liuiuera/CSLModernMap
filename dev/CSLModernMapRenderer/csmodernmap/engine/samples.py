@@ -143,9 +143,19 @@ class Samples:
         return {"started": True}
 
     def thumbnail(self, identity):
+        from .theme_pairing import partner, preferences
+        self.queue_thumbnail(identity)
+        other = partner(preferences(self.backend._settings["values"]), identity)
+        if other:
+            self.queue_thumbnail(other)
+
+    def queue_thumbnail(self, identity):
         backend = self.backend
         with self.lock:
             if self._closed or identity not in backend.user_themes or backend.session is None:
+                return
+            pending = self._thumbnails.get(identity)
+            if pending and pending.epoch == self.epoch() and pending.session is backend.session and pending.data == backend.user_themes[identity]["data"]:
                 return
             data = deepcopy(backend.user_themes[identity]["data"])
             render = partial(theme_thumbnail.render, data, backend.session, dict(backend.layer_visibility),

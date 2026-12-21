@@ -116,6 +116,12 @@ extension InterfaceController {
             || textValue(object(snapshot["cityInfo"])["name"]) != textValue(object(state["cityInfo"])["name"])
             || !(object(snapshot["stats"]) as NSDictionary).isEqual(to: object(state["stats"]))
         snapshot = state; themes = incomingThemes
+        for theme in incomingThemes where pendingAppearancePreviews[theme.id] != nil {
+            if let image = theme.thumbnail, let (view, placeholder) = pendingAppearancePreviews.removeValue(forKey: theme.id) {
+                view.image = image
+                placeholder.removeFromSuperview()
+            }
+        }
         if let generation = state["documentEpoch"] as? Int { epoch = generation }
         let info = object(state["cityInfo"]); window.title = textValue(info["name"]).isEmpty ? localized("城市地图") : textValue(info["name"])
         engineBusy = state["busy"] as? Bool ?? false

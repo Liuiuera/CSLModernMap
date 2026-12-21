@@ -102,6 +102,130 @@ public sealed partial class MainWindow
             Record(new { city, scene = _sceneId, revision = _revision });
         }
 
+        async Task CheckAppearance()
+        {
+            stage = "theme-groups";
+            var groups = _themeChoices.GroupBy(item => item.Category).Select(group => group.Count()).ToArray();
+            if (!groups.SequenceEqual(new[] { 6, 6 }) || _themeChoices[0].GalleryName != _themeChoices[6].GalleryName)
+                throw new InvalidDataException("Unexpected light/dark gallery groups");
+            Record(groups);
+
+            IEnumerable<DependencyObject> Controls() => VisualTreeHelper.GetOpenPopupsForXamlRoot(Root.XamlRoot)
+                .SelectMany(popup => Descendants(popup.Child));
+            async Task<Button> ButtonFor(string name)
+            {
+                Button? target = null;
+                await Wait(() => (target = Controls().OfType<Button>().FirstOrDefault(b =>
+                    b.Name == name && b.IsEnabled && b.ActualWidth > 0)) is not null);
+                return target!;
+            }
+            async Task Settings(bool reset)
+            {
+                var action = ShowThemeAppearanceAsync();
+                var target = await ButtonFor("PrimaryButton");
+                var sync = Controls().OfType<ToggleSwitch>().Single();
+                var policies = Controls().OfType<RadioButton>().ToArray();
+                if (policies.Length != 6 || policies.Count(b => b.IsChecked == true) != 2)
+                    throw new InvalidDataException("Missing prompt preferences");
+                if (reset)
+                {
+                    var menus = Controls().OfType<ComboBox>().ToArray();
+                    if (menus.Length != 2 || menus[1].SelectedIndex < 1) throw new InvalidDataException("Missing personal partner");
+                    var state = await _engine.RequestAsync("getThemeAppearance");
+                    var label = state.GetProperty("labels").GetProperty("reset").GetString();
+                    DualBay.Invoke(Controls().OfType<Button>().Single(b => b.Content?.ToString() == label));
+                    await Wait(() => !sync.IsOn && policies.Count(b => b.IsChecked == true && (string)b.Tag == "ask") == 2);
+                }
+                else sync.IsOn = true;
+                DualBay.Invoke(target);
+                await action;
+                Record();
+            }
+            async Task Answer(string button, bool remember, string first, string second)
+            {
+                var target = await ButtonFor(button);
+                Image[] images = [];
+                await Wait(() => (images = Controls().OfType<Image>().ToArray()).Length == 2 &&
+                    images.All(img => img.ActualWidth > 0 && img.Source is Microsoft.UI.Xaml.Media.Imaging.BitmapImage { PixelWidth: > 0 }));
+                var ids = images.Select(img => {
+                    var uri = ((Microsoft.UI.Xaml.Media.Imaging.BitmapImage)img.Source).UriSource;
+                    return uri.IsFile ? _themeChoices.Single(t => t.Preview?.UriSource == uri).Id :
+                        Path.GetFileNameWithoutExtension(uri.AbsolutePath);
+                }).ToArray();
+                if (!ids.SequenceEqual(new[] { first, second })) throw new InvalidDataException("Wrong preview order");
+                var primary = (await ButtonFor("PrimaryButton")).Content?.ToString();
+                var secondary = (await ButtonFor("SecondaryButton")).Content?.ToString();
+                if (string.IsNullOrEmpty(primary) || string.IsNullOrEmpty(secondary) || primary == secondary)
+                    throw new InvalidDataException("Ambiguous map choice");
+                Controls().OfType<CheckBox>().Single().IsChecked = remember;
+                Record(new { primary, secondary, ids, button });
+                DualBay.Invoke(target);
+                await Wait(() => !_appearanceDialog && !_appearancePending);
+            }
+            Task Applied(string id) => Wait(() => !_mapTask.Active && !_appearancePending &&
+                _snapshot.GetProperty("theme").GetString() == id);
+            stage = "theme-appearance-settings";
+            await Settings(false);
+            var initial = WindowDark ? ElementTheme.Dark : ElementTheme.Light;
+            var opposite = WindowDark ? ElementTheme.Light : ElementTheme.Dark;
+            var match = WindowDark ? "bright_dark" : "bright";
+            var mismatch = WindowDark ? "bright" : "bright_dark";
+            stage = "theme-manual-match";
+            var action = SetMapThemeAsync(mismatch);
+            await Answer("SecondaryButton", false, mismatch, match);
+            await action;
+            await Applied(match);
+            stage = "theme-window-keep";
+            Root.RequestedTheme = opposite;
+            await Answer("SecondaryButton", false, mismatch, match);
+            await Applied(match);
+            stage = "theme-window-already-matches";
+            Root.RequestedTheme = initial;
+            await Wait(() => Root.ActualTheme == initial && _lastWindowDark == WindowDark && !_appearancePending);
+            stage = "theme-window-switch";
+            Root.RequestedTheme = opposite;
+            await Answer("PrimaryButton", true, mismatch, match);
+            await Applied(mismatch);
+            stage = "theme-window-auto";
+            Root.RequestedTheme = initial;
+            await Applied(match);
+            Record(match);
+            stage = "theme-manual-keep";
+            action = SetMapThemeAsync(mismatch);
+            await Answer("PrimaryButton", true, mismatch, match);
+            await action;
+            await Applied(mismatch);
+            var settings = await _engine.RequestAsync("getThemeAppearance");
+            if (!settings.GetProperty("sync").GetBoolean() || settings.GetProperty("manual").GetString() != "keep"
+                || settings.GetProperty("system").GetString() != "switch")
+                throw new InvalidDataException("Appearance settings did not persist");
+            stage = "theme-remembered";
+            await SetMapThemeAsync(match);
+            await Applied(match);
+            await SetMapThemeAsync(mismatch);
+            await Applied(mismatch);
+            Record(mismatch);
+            stage = "theme-personal-pair";
+            await _engine.RequestAsync("setField", new { key = "label.size.road", value = 16, documentEpoch = _engineDocumentEpoch });
+            await RefreshSnapshotAsync();
+            if (_themeChoices.Count(t => t.Group == "personal") != 2)
+                throw new InvalidDataException("Expected two personal themes");
+            await Settings(true);
+            settings = await _engine.RequestAsync("getThemeAppearance");
+            if (settings.GetProperty("manual").GetString() != "ask" || settings.GetProperty("system").GetString() != "ask"
+                || settings.GetProperty("sync").GetBoolean() || string.IsNullOrEmpty(settings.GetProperty("partner").GetString()))
+                throw new InvalidDataException("Reset did not restore preferences or changed the personal pair");
+            stage = "theme-personal-previews";
+            var personal = settings.GetProperty("theme").GetString()!;
+            var partner = settings.GetProperty("partner").GetString()!;
+            await SetMapThemeAsync(match);
+            await Applied(match);
+            action = SetMapThemeAsync(personal);
+            await Answer("SecondaryButton", false, personal, partner);
+            await action;
+            await Applied(partner);
+        }
+
         async Task Inspect()
         {
             stage = "zoom";
@@ -280,7 +404,8 @@ public sealed partial class MainWindow
             else
             {
                 await Open(args.Length == 1 ? "path" : "gui-path");
-                if (args.Length == 2) await ExploreMap();
+                if (Path.GetFileName(DualBay.Directory) == "appearance") await CheckAppearance();
+                else if (args.Length == 2) await ExploreMap();
                 else
                 {
                     stage = "buildings-off";

@@ -2320,6 +2320,39 @@ msgstr "°"
 msgid "gui.theme.choice.bright"
 msgstr "Carte lumineuse"
 
+msgid "gui.theme.choice.modern_dark"
+msgstr "Moderne épuré (Foncé)"
+
+msgid "gui.theme.choice.urban_white_dark"
+msgstr "Blanc urbain (Foncé)"
+
+msgid "gui.theme.choice.bright_dark"
+msgstr "Carte lumineuse (Foncé)"
+
+msgid "gui.theme.choice.warm_natural_dark"
+msgstr "Nature chaleureuse (Foncé)"
+
+msgid "gui.theme.choice.vintage_dark"
+msgstr "Style rétro (Foncé)"
+
+msgid "gui.style_editor.field.dark_overlays"
+msgstr "Couleurs de superposition sur fond sombre"
+
+msgid "gui.style_editor.field.no_data_color"
+msgstr "Couleur en l’absence de données de trafic"
+
+msgid "gui.style_editor.field.halo_color"
+msgstr "Couleur du contour des lignes"
+
+msgid "gui.style_editor.field.transfer_color"
+msgstr "Couleur des noms de correspondance"
+
+msgid "gui.style_editor.field.stroke_fill"
+msgstr "Couleur du contour des noms de station"
+
+msgid "gui.style_editor.field.name_color"
+msgstr "Couleur des noms de lieux"
+
 msgid "gui.theme.choice.modern"
 msgstr "Moderne épuré"
 
@@ -4420,3 +4453,93 @@ msgstr "Éclaircissement des bâtiments intérieurs"
 
 msgid "gui.style_editor.desc.buildings.inner_lighten"
 msgstr "Part de blanc ajoutée à chaque niveau entièrement inclus dans un autre bâtiment du groupe. 0 conserve la couleur d’origine et 1 donne du blanc pur."
+
+msgid "gui.theme.pair.title"
+msgstr "Apparence de la carte"
+
+msgid "gui.theme.pair.light"
+msgstr "Clair"
+
+msgid "gui.theme.pair.dark"
+msgstr "Sombre"
+
+msgid "gui.theme.pair.sync"
+msgstr "Synchroniser les modifications des deux thèmes"
+
+msgid "gui.theme.pair.hint"
+msgstr "Seuls les futurs changements de taille et de police sont synchronisés. Les couleurs restent distinctes. Modifier un préréglage associé crée deux copies personnelles."
+
+msgid "gui.theme.pair.manual"
+msgstr "Si la carte choisie diffère de la fenêtre"
+
+msgid "gui.theme.pair.system"
+msgstr "Quand l’apparence de la fenêtre change"
+
+msgid "gui.theme.pair.remember"
+msgstr "Mémoriser mon choix"
+
+msgid "gui.theme.pair.reset"
+msgstr "Rétablir les réglages par défaut"
+
+msgid "gui.theme.pair.none"
+msgstr "Sans association"
+
+msgid "gui.theme.pair.partner"
+msgstr "Thème associé"
+
+msgid "gui.theme.pair.current"
+msgstr "Apparence du thème actuel"
+
+msgid "gui.theme.pair.save"
+msgstr "Enregistrer"
+
+msgid "gui.theme.pair.cancel"
+msgstr "Annuler"
+
+msgid "gui.theme.pair.system_ask"
+msgstr "Demander s’il faut aussi changer la carte"
+
+msgid "gui.theme.pair.system_switch"
+msgstr "Suivre automatiquement la fenêtre"
+
+msgid "gui.theme.pair.system_keep"
+msgstr "Conserver l’apparence de la carte"
+
+msgid "gui.theme.pair.manual_ask"
+msgstr "Demander quelle version utiliser"
+
+msgid "gui.theme.pair.manual_keep"
+msgstr "Toujours utiliser mon choix"
+
+msgid "gui.theme.pair.manual_switch"
+msgstr "Utiliser la version adaptée à la fenêtre"
+
+msgid "gui.theme.pair.system_title"
+msgstr "Modifier aussi l’apparence de la carte ?"
+
+msgid "gui.theme.pair.system_message"
+msgstr "La fenêtre est passée en mode {window}. La carte actuelle est {name} ({mode})."
+
+msgid "gui.theme.pair.manual_title"
+msgstr "Quelle version de {name} utiliser ?"
+
+msgid "gui.theme.pair.manual_message"
+msgstr "Vous avez choisi le mode {mode}. La fenêtre est en mode {window}."
+
+msgid "gui.theme.pair.use"
+msgstr "Utiliser le mode {mode}"
+
+msgid "gui.theme.pair.retain"
+msgstr "Garder le mode {mode}"
+
+msgid "gui.theme.pair.selected"
+msgstr "Mon choix ({mode})"
+
+msgid "gui.theme.pair.matching"
+msgstr "Comme la fenêtre ({mode})"
+
+msgid "gui.theme.pair.follow"
+msgstr "Suivre automatiquement la fenêtre à l’avenir"
+
+msgid "gui.theme.pair.unavailable"
+msgstr "Aperçu indisponible"

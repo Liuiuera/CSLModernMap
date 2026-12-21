@@ -193,6 +193,10 @@ let layerGroups: [(String, [(String, String)])] = [
     var rightItem: NSSplitViewItem!
     var page = 0
     var themes: [MapTheme] = []
+    var lastWindowDark = false
+    var appearancePending = false
+    var appearanceDialog = false
+    var pendingAppearancePreviews: [String: (NSImageView, NSTextField)] = [:]
     var gallery: NSPopover?
     private(set) var panels: [NSWindow] = []
     func registerPanel(_ panel: EditorWindow, retaining selector: AnyObject? = nil,
@@ -258,10 +262,14 @@ let layerGroups: [(String, [(String, String)])] = [
         window.isReleasedWhenClosed = false; window.toolbarStyle = .unified
         window.titlebarAppearsTransparent = true
         root.wantsLayer = true
-        root.appearanceChanged = { [weak self] in self?.updateViewerAppearance() }
+        window.contentView = root
+        lastWindowDark = windowDark
+        root.appearanceChanged = { [weak self] in
+            self?.updateViewerAppearance()
+            self?.windowAppearanceChanged()
+        }
         window.isOpaque = false
         window.backgroundColor = .clear
-        window.contentView = root
         pin(material(.underWindowBackground, blending: .behindWindow), in: root)
         tabs.selectedSegment = 0; tabs.segmentStyle = .texturedRounded
         tabs.target = self; tabs.action = #selector(changePage)
@@ -680,19 +688,34 @@ let layerGroups: [(String, [(String, String)])] = [
     @objc func showThemes(_ sender: NSButton) {
         let popover = NSPopover(); popover.behavior = .transient
         let vc = NSViewController()
-        var cards: [NSView] = []
-        for theme in themes {
-            let selected = theme.id == currentTheme?.id
-            let b = button(theme.name + (selected ? "  ✓" : ""), nil, #selector(selectTheme(_:)))
-            b.identifier = NSUserInterfaceItemIdentifier("theme:" + theme.id)
-            b.image = theme.thumbnail; b.image?.size = NSSize(width: 106, height: 72)
-            b.imagePosition = .imageAbove; b.bezelStyle = .regularSquare
-            b.setButtonType(.toggle); b.state = selected ? .on : .off
-            b.widthAnchor.constraint(equalToConstant: 126).isActive = true; b.heightAnchor.constraint(equalToConstant: 106).isActive = true
-            cards.append(b)
+        let settings = ActionButton(textValue(snapshot["themeAppearanceTitle"])) { [weak self] in
+            self?.gallery?.close()
+            self?.showThemeAppearance()
         }
-        let rows = stride(from: 0, to: cards.count, by: 3).map { row(Array(cards[$0..<min($0 + 3, cards.count)])) }
-        let content = column([label("地图主题", 14, .semibold)] + rows, gap: 12)
+        var rows: [NSView] = [row([label("地图主题", 14, .semibold), settings])]
+        let headings = object(snapshot["themeGroupLabels"])
+        for group in ["light", "dark", "personal"] {
+            let options = themes.filter { $0.group == group }
+            guard !options.isEmpty else { continue }
+            rows.append(label(textValue(headings[group]), 12, .semibold))
+            let cards: [NSView] = options.map { theme in
+                let selected = theme.id == currentTheme?.id
+                let b = NSButton(title: theme.galleryName + (selected ? "  ✓" : ""), target: self, action: #selector(selectTheme(_:)))
+                b.identifier = NSUserInterfaceItemIdentifier("theme:" + theme.id)
+                b.toolTip = theme.name
+                b.setAccessibilityLabel(theme.name)
+                b.image = theme.thumbnail; b.image?.size = NSSize(width: 106, height: 72)
+                b.imagePosition = .imageAbove; b.bezelStyle = .regularSquare
+                b.setButtonType(.toggle); b.state = selected ? .on : .off
+                b.widthAnchor.constraint(equalToConstant: 126).isActive = true
+                b.heightAnchor.constraint(equalToConstant: 106).isActive = true
+                return b
+            }
+            for start in stride(from: 0, to: cards.count, by: 3) {
+                rows.append(row(Array(cards[start..<min(start + 3, cards.count)])))
+            }
+        }
+        let content = column(rows, gap: 12)
         let scroll = NSScrollView(); scroll.drawsBackground = false; scroll.hasVerticalScroller = true; scroll.autohidesScrollers = true
         scroll.contentView = TopAlignedClipView(); scroll.contentView.drawsBackground = false
         content.edgeInsets = NSEdgeInsets(top: 18, left: 18, bottom: 18, right: 18)

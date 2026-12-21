@@ -2305,6 +2305,39 @@ msgstr "°"
 msgid "gui.theme.choice.bright"
 msgstr "Helle Karte"
 
+msgid "gui.theme.choice.modern_dark"
+msgstr "Minimalistisch modern (Dunkel)"
+
+msgid "gui.theme.choice.urban_white_dark"
+msgstr "Stadt in Weiß (Dunkel)"
+
+msgid "gui.theme.choice.bright_dark"
+msgstr "Helle Karte (Dunkel)"
+
+msgid "gui.theme.choice.warm_natural_dark"
+msgstr "Warm und natürlich (Dunkel)"
+
+msgid "gui.theme.choice.vintage_dark"
+msgstr "Vintage-Stil (Dunkel)"
+
+msgid "gui.style_editor.field.dark_overlays"
+msgstr "Überlagerungsfarben für dunkle Karten"
+
+msgid "gui.style_editor.field.no_data_color"
+msgstr "Farbe bei fehlenden Verkehrsdaten"
+
+msgid "gui.style_editor.field.halo_color"
+msgstr "Farbe der Linienumrandung"
+
+msgid "gui.style_editor.field.transfer_color"
+msgstr "Farbe der Umsteigebahnhofsnamen"
+
+msgid "gui.style_editor.field.stroke_fill"
+msgstr "Umrandungsfarbe der Stationsnamen"
+
+msgid "gui.style_editor.field.name_color"
+msgstr "Farbe der Ortsnamen"
+
 msgid "gui.theme.choice.modern"
 msgstr "Minimalistisch modern"
 
@@ -4399,3 +4432,93 @@ msgstr "Aufhellung innen liegender Gebäude"
 
 msgid "gui.style_editor.desc.buildings.inner_lighten"
 msgstr "Für jede vollständig umschlossene Ebene derselben Gebäudegruppe wird dieser Weißanteil zugemischt. 0 behält die Originalfarbe bei, 1 ergibt Weiß."
+
+msgid "gui.theme.pair.title"
+msgstr "Kartendarstellung"
+
+msgid "gui.theme.pair.light"
+msgstr "Hell"
+
+msgid "gui.theme.pair.dark"
+msgstr "Dunkel"
+
+msgid "gui.theme.pair.sync"
+msgstr "Helle und dunkle Designs synchron bearbeiten"
+
+msgid "gui.theme.pair.hint"
+msgstr "Nur neue Größen- und Schriftänderungen werden synchronisiert. Farben bleiben getrennt. Beim Bearbeiten gekoppelter Vorlagen entstehen zwei eigene Kopien."
+
+msgid "gui.theme.pair.manual"
+msgstr "Bei abweichender manueller Kartenauswahl"
+
+msgid "gui.theme.pair.system"
+msgstr "Wenn sich die Fensterdarstellung ändert"
+
+msgid "gui.theme.pair.remember"
+msgstr "Auswahl merken"
+
+msgid "gui.theme.pair.reset"
+msgstr "Standardwerte wiederherstellen"
+
+msgid "gui.theme.pair.none"
+msgstr "Nicht gekoppelt"
+
+msgid "gui.theme.pair.partner"
+msgstr "Gekoppeltes Design"
+
+msgid "gui.theme.pair.current"
+msgstr "Darstellung des aktuellen Designs"
+
+msgid "gui.theme.pair.save"
+msgstr "Speichern"
+
+msgid "gui.theme.pair.cancel"
+msgstr "Abbrechen"
+
+msgid "gui.theme.pair.system_ask"
+msgstr "Fragen, ob die Karte mitwechseln soll"
+
+msgid "gui.theme.pair.system_switch"
+msgstr "Automatisch dem Fenster folgen"
+
+msgid "gui.theme.pair.system_keep"
+msgstr "Karte unverändert lassen"
+
+msgid "gui.theme.pair.manual_ask"
+msgstr "Nach der gewünschten Variante fragen"
+
+msgid "gui.theme.pair.manual_keep"
+msgstr "Immer meine Auswahl verwenden"
+
+msgid "gui.theme.pair.manual_switch"
+msgstr "Die zum Fenster passende Variante verwenden"
+
+msgid "gui.theme.pair.system_title"
+msgstr "Kartendarstellung auch wechseln?"
+
+msgid "gui.theme.pair.system_message"
+msgstr "Das Fenster verwendet jetzt „{window}“. Aktuelle Karte „{name}“ ({mode})."
+
+msgid "gui.theme.pair.manual_title"
+msgstr "Welche Variante von „{name}“ verwenden?"
+
+msgid "gui.theme.pair.manual_message"
+msgstr "Ihre Wahl ist „{mode}“. Das Fenster verwendet „{window}“."
+
+msgid "gui.theme.pair.use"
+msgstr "Karte auf „{mode}“ setzen"
+
+msgid "gui.theme.pair.retain"
+msgstr "„{mode}“ beibehalten"
+
+msgid "gui.theme.pair.selected"
+msgstr "Auswahl ({mode})"
+
+msgid "gui.theme.pair.matching"
+msgstr "Wie Fenster ({mode})"
+
+msgid "gui.theme.pair.follow"
+msgstr "Künftig automatisch dem Fenster folgen"
+
+msgid "gui.theme.pair.unavailable"
+msgstr "Keine Vorschau"

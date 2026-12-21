@@ -691,7 +691,7 @@
       "min_priority": 10,
       "categories": [],
       "bg_circle": false,
-      "bg_circle_size": 34.0,
+      "bg_circle_size": 26.0,
       "show_name": true,
       "name_size": 13.0,
       "name_offset": 3.0,
@@ -742,6 +742,773 @@
       "free": "#61A96A",
       "slow": "#E6B54D",
       "busy": "#D85B4A"
+    },
+    "size_contract": "pixel-v2"
+  },
+  "bright_dark": {
+    "name": "明亮地图（深色）",
+    "description": "与轻简现代深色版共用地表、水系和建筑色，提亮道路与路名，分别表现高架和隧道。",
+    "canvas": {
+      "width": 4096,
+      "height": 4096,
+      "background": "#232D3B",
+      "dark_overlays": true
+    },
+    "terrain": {
+      "elevation_colors": [
+        {
+          "threshold": 0,
+          "color": "#232D3B"
+        },
+        {
+          "threshold": 80,
+          "color": "#22363F"
+        },
+        {
+          "threshold": 220,
+          "color": "#223F44"
+        },
+        {
+          "threshold": 400,
+          "color": "#214848"
+        },
+        {
+          "threshold": 600,
+          "color": "#214C4A"
+        },
+        {
+          "threshold": 900,
+          "color": "#335E5D"
+        },
+        {
+          "threshold": 1300,
+          "color": "#456D6E"
+        }
+      ],
+      "mode": "simple",
+      "elevation_mode": "stepped",
+      "hillshade": {
+        "enabled": false,
+        "intensity": 0.35,
+        "azimuth": 315,
+        "altitude": 45,
+        "large_scale_meters": 320.0,
+        "small_scale_meters": 0.0,
+        "large_scale_weight": 0.35,
+        "small_scale_weight": 0.65
+      }
+    },
+    "built_area": {
+      "enabled": true,
+      "cell_meters": 8.0,
+      "color": "#293445",
+      "buffer_meters": 60.0,
+      "smooth_blur": 2.0,
+      "smooth_iters": 6,
+      "contour_upscale": 2,
+      "edge_meters": 8.0
+    },
+    "land_use": {
+      "enabled": true,
+      "detail": "base",
+      "cell_meters": 16.0,
+      "smooth_blur": 1.5,
+      "smooth_iters": 3,
+      "contour_upscale": 2,
+      "alpha": 110,
+      "colors": {
+        "green": "#21504C",
+        "public": "#5B5C76",
+        "residential": "#465D67",
+        "industrial": "#645E5B",
+        "office": "#4D617C",
+        "publictransport": "#43677C",
+        "commercial": "#60576B"
+      },
+      "sub": {
+        "res_low": "#F5D9A8",
+        "res_high": "#E8B65C",
+        "com_low": "#F5B08C",
+        "com_high": "#E88A5E",
+        "off_generic": "#8FB8E0",
+        "off_hightech": "#6FA0D0",
+        "ind_generic": "#C9A7CC",
+        "ind_ore": "#B89BC4",
+        "ind_forestry": "#A8C49B",
+        "ind_farming": "#C4D89B",
+        "ind_oil": "#8FA8C4"
+      }
+    },
+    "water": {
+      "color": "#174C69",
+      "border": "#337292",
+      "border_width": 1.0
+    },
+    "forest": {
+      "color": "#21504C"
+    },
+    "district": {
+      "enabled": true,
+      "border": "#AEBED0",
+      "border_width": 1.5,
+      "fill_alpha": 90,
+      "fill_colors": [
+        "#496051",
+        "#625A4B",
+        "#435B79",
+        "#65536F",
+        "#64634B",
+        "#3D626A",
+        "#664E53",
+        "#545373"
+      ],
+      "smooth_blur": 1.0,
+      "smooth_iters": 3,
+      "contour_upscale": 2
+    },
+    "zone": {
+      "enabled": true,
+      "border": "#93A5BA",
+      "border_width": 1.5,
+      "fill_alpha": 180,
+      "fill": "#264D4E",
+      "smooth_blur": 1.0,
+      "smooth_iters": 3,
+      "contour_upscale": 2
+    },
+    "roads": {
+      "highway": {
+        "fill": "#A3B7CD",
+        "border": "#273447",
+        "border_width": 3.3,
+        "line_width": 3.8,
+        "footprint_scale": 1.0
+      },
+      "main": {
+        "fill": "#7F93AA",
+        "border": "#233042",
+        "border_width": 2.9000000000000004,
+        "line_width": 5.3,
+        "footprint_scale": 1.0
+      },
+      "branch": {
+        "fill": "#607792",
+        "border": "#1F2C3F",
+        "border_width": 2.6,
+        "line_width": 2.9,
+        "footprint_scale": 1.0
+      },
+      "special": {
+        "fill": "#4D5C71",
+        "border": "#1C293B",
+        "border_width": 1.6,
+        "line_width": 8.90003,
+        "footprint_scale": 1.0
+      },
+      "beautification": {
+        "fill": "#465367",
+        "border": "#1B283A",
+        "border_width": 1.6,
+        "line_width": 1.697,
+        "footprint_scale": 1.0
+      },
+      "main_elevated": {
+        "fill": "#8C9FB4",
+        "border": "#243144",
+        "border_width": 3.6999999999999997,
+        "line_width": 5.3,
+        "footprint_scale": 1.0
+      },
+      "branch_elevated": {
+        "fill": "#70869F",
+        "border": "#212E41",
+        "border_width": 3.4000000000000004,
+        "line_width": 2.9,
+        "footprint_scale": 1.0
+      },
+      "highway_elevated": {
+        "fill": "#ABBED3",
+        "border": "#283548",
+        "border_width": 4.0,
+        "line_width": 3.8,
+        "footprint_scale": 1.0
+      },
+      "beautification_elevated": {
+        "fill": "#5A6679",
+        "border": "#1E2A3C",
+        "border_width": 2.0,
+        "line_width": 1.697,
+        "footprint_scale": 1.0
+      },
+      "main_tunnel": {
+        "fill": "#566578",
+        "border": "#1D2A3C",
+        "border_width": 2.9000000000000004,
+        "dash": [
+          1.5,
+          2.0
+        ],
+        "line_width": 5.3,
+        "footprint_scale": 1.0
+      },
+      "branch_tunnel": {
+        "fill": "#45566B",
+        "border": "#1B283A",
+        "border_width": 2.6,
+        "dash": [
+          1.5,
+          2.0
+        ],
+        "line_width": 2.9,
+        "footprint_scale": 1.0
+      },
+      "highway_tunnel": {
+        "fill": "#69798B",
+        "border": "#202C3E",
+        "border_width": 3.3,
+        "dash": [
+          1.5,
+          2.0
+        ],
+        "line_width": 3.8,
+        "footprint_scale": 1.0
+      },
+      "beautification_tunnel": {
+        "fill": "#364253",
+        "border": "#192537",
+        "border_width": 1.6,
+        "dash": [
+          1.5,
+          2.0
+        ],
+        "line_width": 1.697,
+        "footprint_scale": 1.0
+      },
+      "quay": {
+        "fill": "#465367",
+        "border": "#1B283A",
+        "border_width": 1.6,
+        "footprint_scale": 0.5,
+        "line_width": 5.688888888888889
+      },
+      "special_elevated": {
+        "fill": "#606E82",
+        "border": "#1F2B3D",
+        "border_width": 3.4000000000000004,
+        "line_width": 8.90003,
+        "footprint_scale": 1.0
+      },
+      "quay_elevated": {
+        "fill": "#5A6679",
+        "border": "#1E2A3C",
+        "border_width": 2.0,
+        "footprint_scale": 0.5,
+        "line_width": 5.688888888888889
+      },
+      "special_tunnel": {
+        "fill": "#3A4759",
+        "border": "#1A2638",
+        "border_width": 2.6,
+        "dash": [
+          1.5,
+          2.0
+        ],
+        "line_width": 8.90003,
+        "footprint_scale": 1.0
+      },
+      "quay_tunnel": {
+        "fill": "#364253",
+        "border": "#192537",
+        "border_width": 1.6,
+        "footprint_scale": 0.5,
+        "dash": [
+          1.5,
+          2.0
+        ],
+        "line_width": 5.688888888888889
+      },
+      "opacity": 1.0
+    },
+    "transports": {
+      "enabled": [
+        "Metro",
+        "Train",
+        "Monorail",
+        "Tram",
+        "CableCar",
+        "Ship",
+        "Ferry",
+        "Bus",
+        "Trolleybus",
+        "Airplane",
+        "Helicopter"
+      ],
+      "auto_color": false,
+      "width": 2.55,
+      "smooth": 10,
+      "octilinear": true,
+      "schematic": {
+        "spacing": 400,
+        "parallel_gap": 1.8
+      },
+      "transit_view": {
+        "mask_intensity": 0.6,
+        "composite_corridors": true,
+        "composite_stripe_ratio": 0.46,
+        "composite_min_stripe": 1.15,
+        "label_candidate_interval": 110.0,
+        "label_candidate_limit": 72,
+        "label_clearance_padding": 14.0,
+        "label_size": 15.0,
+        "label_padding": 36.0,
+        "label_border_width": 8.0,
+        "label_seam_width": 12.0,
+        "label_outer_border_color": "#101828",
+        "label_outer_border_alpha": 0.55,
+        "label_text_on_light": "#101828",
+        "label_text_on_dark": "#FFFFFF",
+        "label_luminance_threshold": 165.0,
+        "label_merge_dist": 40.0
+      },
+      "types": {
+        "Metro": {
+          "width": 2.55,
+          "dash": []
+        },
+        "Train": {
+          "width": 2.7,
+          "dash": []
+        },
+        "Monorail": {
+          "width": 2.25,
+          "dash": []
+        },
+        "Tram": {
+          "width": 2.1,
+          "dash": []
+        },
+        "CableCar": {
+          "width": 2.1,
+          "dash": []
+        },
+        "Ship": {
+          "width": 2.325,
+          "dash": [
+            8.0,
+            6.0
+          ],
+          "color": "#62B3ED"
+        },
+        "Ferry": {
+          "width": 2.325,
+          "dash": [
+            8.0,
+            6.0
+          ],
+          "color": "#62B3ED"
+        },
+        "Bus": {
+          "width": 1.875,
+          "dash": [],
+          "color": "#91ABBD"
+        },
+        "Trolleybus": {
+          "width": 1.875,
+          "dash": [
+            4.0,
+            4.0
+          ],
+          "color": "#9CB8A2"
+        },
+        "Airplane": {
+          "width": 2.1,
+          "dash": [
+            10.0,
+            8.0
+          ],
+          "color": "#B7B1D5"
+        },
+        "Helicopter": {
+          "width": 1.6500000000000001,
+          "dash": [
+            6.0,
+            6.0
+          ],
+          "color": "#B7B1D5"
+        }
+      },
+      "label": {
+        "enabled": true,
+        "font": "Microsoft YaHei",
+        "min_zoom": 0.5,
+        "size": 14.0,
+        "padding": 8.5,
+        "border_width": 1.5,
+        "bg": "#364457",
+        "repeat_interval": 600.0,
+        "min_gap": 350.0,
+        "max_per_line": 4,
+        "capture_padding": 3.0,
+        "title_size": 76.0,
+        "gap": 28.0,
+        "column_gap": 84.0,
+        "swatch_width": 132.0,
+        "swatch_height": 48.0,
+        "border_radius": 27.0,
+        "margin": 70.0,
+        "shadow_blur": 21.0,
+        "shadow_offset": 10.0,
+        "border": "#607792"
+      },
+      "station": {
+        "enabled": false,
+        "merge_enabled": true,
+        "min_zoom": 0.5,
+        "merge_range": 48.0,
+        "merge_bus_tram": true,
+        "merge_train_metro": false,
+        "outline": "#97A8BD",
+        "fill": "#ECF3FC",
+        "border_width": 2,
+        "names": {
+          "size": 11.0,
+          "gap": 5.0,
+          "stroke_width": 1.0,
+          "color": "#CEDAE9",
+          "transfer_color": "#ECF3FC",
+          "stroke_fill": "#152133"
+        },
+        "diameter": 15.0
+      },
+      "line": {
+        "light_outline": {
+          "width": 2.4
+        },
+        "halo_color": "#4A5563"
+      }
+    },
+    "buildings": {
+      "default": "#364457",
+      "border": "#2A3749",
+      "poi_tint": {
+        "contrast": 0.38
+      },
+      "border_width": 1.0,
+      "shadow": {
+        "enabled": true,
+        "offset": [
+          2.0,
+          2.0
+        ],
+        "color": "#00000012"
+      },
+      "color_mode": "category",
+      "category_colors": {
+        "residential": {
+          "enabled": true,
+          "color": "#364457"
+        },
+        "commercial": {
+          "enabled": true,
+          "color": "#3D4C5F"
+        },
+        "office": {
+          "enabled": true,
+          "color": "#3F4E63"
+        },
+        "industrial": {
+          "enabled": true,
+          "color": "#424A57"
+        },
+        "police": {
+          "enabled": true,
+          "color": "#364457"
+        },
+        "prison": {
+          "enabled": true,
+          "color": "#364457"
+        },
+        "fire": {
+          "enabled": true,
+          "color": "#364457"
+        },
+        "healthcare": {
+          "enabled": true,
+          "color": "#464A5C"
+        },
+        "deathcare": {
+          "enabled": true,
+          "color": "#364457"
+        },
+        "education": {
+          "enabled": true,
+          "color": "#454E58"
+        },
+        "administration": {
+          "enabled": true,
+          "color": "#364457"
+        },
+        "transport": {
+          "enabled": true,
+          "color": "#3B4D62"
+        },
+        "parking": {
+          "enabled": true,
+          "color": "#364457"
+        },
+        "post_telecom": {
+          "enabled": true,
+          "color": "#364457"
+        },
+        "electricity": {
+          "enabled": true,
+          "color": "#364457"
+        },
+        "water": {
+          "enabled": true,
+          "color": "#364457"
+        },
+        "garbage": {
+          "enabled": true,
+          "color": "#364457"
+        },
+        "maintenance": {
+          "enabled": true,
+          "color": "#364457"
+        },
+        "park": {
+          "enabled": true,
+          "color": "#344656"
+        },
+        "amusement": {
+          "enabled": true,
+          "color": "#364457"
+        },
+        "culture": {
+          "enabled": true,
+          "color": "#424B60"
+        },
+        "decoration": {
+          "enabled": true,
+          "color": "#364457"
+        },
+        "unclassified": {
+          "enabled": true,
+          "color": "#364457"
+        }
+      },
+      "inner_lighten": 0.045
+    },
+    "procedural_objects": {
+      "colors": {
+        "geometry": "#2E3B4C",
+        "building": "#364457",
+        "prop": "#475467",
+        "tree": "#21504C",
+        "street_furn": "#46586D",
+        "sign": "#7B6C59",
+        "unknown": "#364457"
+      },
+      "border": "#2A3749",
+      "border_width": 0.28,
+      "custom_color_alpha": 0.85
+    },
+    "railway": {
+      "enabled": true,
+      "train": {
+        "line": "#606978",
+        "dash": "#C0C9DA",
+        "width": 4.0,
+        "dash_width": 2.3,
+        "pattern": [
+          2,
+          4
+        ],
+        "station_width": 7.2
+      },
+      "tram": {
+        "line": "#6E5E50",
+        "dash": "#D5B99D",
+        "width": 3.0,
+        "dash_width": 1.8,
+        "pattern": [
+          2,
+          4
+        ],
+        "station_width": 5.7
+      },
+      "metro": {
+        "line": "#65556F",
+        "dash": "#C7ACCB",
+        "width": 3.7,
+        "dash_width": 2.0,
+        "pattern": [
+          2,
+          4
+        ],
+        "station_width": 7.2
+      },
+      "monorail": {
+        "line": "#4A6A70",
+        "width": 2.0,
+        "decoration_span": 27.0,
+        "decoration_length": 2.0,
+        "decoration_width": 1.2,
+        "station_width": 2.0,
+        "dash_width": 2.0
+      },
+      "cablecar": {
+        "line": "#81807D",
+        "width": 0.7,
+        "decoration_span": 16.0,
+        "decoration_length": 0.7,
+        "decoration_width": 0.35,
+        "station_width": 0.7,
+        "dash_width": 2.0
+      }
+    },
+    "labels": {
+      "district": {
+        "font": "SimHei",
+        "size": 20.4,
+        "color": "#ECF3FC",
+        "stroke": "#152133",
+        "stroke_width": 3.2,
+        "stroke_blur": 0.0
+      },
+      "road": {
+        "font": "SimHei",
+        "size": 5.8,
+        "color": "#CEDAE9",
+        "stroke": "#152133",
+        "stroke_width": 1.2,
+        "name_z": {
+          "highway": 0.8,
+          "main": 1.2,
+          "branch": 1.6,
+          "special": 2.4,
+          "beautification": 2.4
+        },
+        "stroke_blur": 0.0,
+        "by_level": {
+          "highway": {
+            "size": 9.28,
+            "stroke_width": 1.92
+          },
+          "main": {
+            "size": 7.25,
+            "stroke_width": 1.5
+          },
+          "special": {
+            "size": 4.35,
+            "stroke_width": 0.8999999999999999
+          },
+          "beautification": {
+            "size": 4.35,
+            "stroke_width": 0.8999999999999999
+          },
+          "quay": {
+            "size": 4.35,
+            "stroke_width": 0.8999999999999999
+          }
+        }
+      },
+      "road_repeat": 420.0,
+      "road_repeat_ratio": 3,
+      "road_min_gap": 240,
+      "park": {
+        "font": "SimHei",
+        "size": 15.0,
+        "color": "#ABCFB6",
+        "stroke": "#152133",
+        "stroke_width": 3.2
+      },
+      "building": {
+        "font": "SimHei",
+        "size": 15.6,
+        "color": "#CEDAE9",
+        "stroke": "#152133",
+        "stroke_width": 2.4
+      },
+      "stop": {
+        "font": "SimHei",
+        "size": 24.0,
+        "color": "#A5CEEC",
+        "stroke": "#152133",
+        "stroke_width": 3.0
+      },
+      "padding": 4.0
+    },
+    "poi_icons": {
+      "enabled": true,
+      "merge_enabled": true,
+      "merge_distance": 48.0,
+      "facility_hierarchy": {
+        "enabled": true,
+        "children_enabled": true,
+        "child_min_zoom": 1.0,
+        "area_labels_enabled": true
+      },
+      "icon_size": 24.0,
+      "grid_size": 120.0,
+      "max_per_cell": 2,
+      "min_priority": 10,
+      "categories": [],
+      "bg_circle": false,
+      "bg_circle_size": 26.0,
+      "show_name": true,
+      "name_size": 13.0,
+      "name_offset": 3.0,
+      "name_stroke": "#152133",
+      "font": "SimHei",
+      "icon_gap": 3.0,
+      "symbol_padding": 2.0,
+      "name_padding": 4.0,
+      "name_stroke_width": 2,
+      "icons_dir": "cn_icons",
+      "appearance": "dark",
+      "name_color": "#BDDFF9"
+    },
+    "watermark": {
+      "enabled": true,
+      "mod_name": "CSLModernMap",
+      "position": "left_bottom",
+      "font_size": 12,
+      "separator": " · ",
+      "margin": {
+        "x": 20.0,
+        "y": 20.0
+      },
+      "padding": {
+        "x": 12.0,
+        "y": 6.0
+      },
+      "border_radius": 6.0,
+      "background": "transparent",
+      "time_format": "%Y-%m-%d %H:%M:%S",
+      "city_color": "#ECF3FC",
+      "info_color": "#CEDAE9",
+      "meta_color": "#ACB7C6",
+      "content": {
+        "mod_name": true,
+        "city_name": true,
+        "render_time": true,
+        "style_name": true,
+        "resolution": true,
+        "traffic_time": true,
+        "custom_text": false
+      }
+    },
+    "satellite": {
+      "preset": "original",
+      "intensity": 100,
+      "quality": "original"
+    },
+    "traffic": {
+      "free": "#49C58A",
+      "slow": "#F0C252",
+      "busy": "#F5685F",
+      "no_data_color": "#4B5E74"
     },
     "size_contract": "pixel-v2"
   },
@@ -1320,7 +2087,7 @@
     },
     "poi_icons": {
       "icon_size": 22.0,
-      "bg_circle_size": 30.0,
+      "bg_circle_size": 24.0,
       "name_size": 13.0,
       "name_offset": 3.0,
       "grid_size": 90.0,
@@ -1811,7 +2578,7 @@
       "max_per_cell": 2,
       "min_priority": 10,
       "bg_circle": false,
-      "bg_circle_size": 34.0,
+      "bg_circle_size": 26.0,
       "show_name": true,
       "name_size": 13.0,
       "name_offset": 3.0,
@@ -1935,6 +2702,629 @@
       "free": "#61A96A",
       "slow": "#E6B54D",
       "busy": "#D85B4A"
+    },
+    "size_contract": "pixel-v2"
+  },
+  "modern_dark": {
+    "name": "轻简现代（深色）",
+    "description": "深蓝灰地表和青蓝水面衬托分级道路，商铺、住宅与公共设施用相近色调区分。",
+    "canvas": {
+      "width": 4096,
+      "height": 4096,
+      "background": "#232D3B",
+      "dark_overlays": true
+    },
+    "terrain": {
+      "elevation_colors": [
+        {
+          "threshold": 0,
+          "color": "#232D3B"
+        },
+        {
+          "threshold": 80,
+          "color": "#22363F"
+        },
+        {
+          "threshold": 220,
+          "color": "#223F44"
+        },
+        {
+          "threshold": 400,
+          "color": "#214848"
+        },
+        {
+          "threshold": 600,
+          "color": "#214C4A"
+        },
+        {
+          "threshold": 900,
+          "color": "#335E5D"
+        },
+        {
+          "threshold": 1300,
+          "color": "#456D6E"
+        }
+      ],
+      "mode": "simple",
+      "elevation_mode": "stepped",
+      "hillshade": {
+        "enabled": false,
+        "intensity": 0.3,
+        "azimuth": 315.0,
+        "altitude": 45.0,
+        "large_scale_meters": 320.0,
+        "small_scale_meters": 0.0,
+        "large_scale_weight": 0.35,
+        "small_scale_weight": 0.65
+      }
+    },
+    "water": {
+      "color": "#174C69",
+      "border": "#337292",
+      "border_width": 1.0
+    },
+    "built_area": {
+      "enabled": true,
+      "cell_meters": 8.0,
+      "color": "#293445",
+      "buffer_meters": 60.0,
+      "smooth_blur": 2.0,
+      "smooth_iters": 6,
+      "contour_upscale": 2,
+      "edge_meters": 8.0
+    },
+    "forest": {
+      "color": "#21504C"
+    },
+    "land_use": {
+      "enabled": false,
+      "detail": "base",
+      "cell_meters": 16.0,
+      "smooth_blur": 1.5,
+      "smooth_iters": 3,
+      "contour_upscale": 2,
+      "alpha": 110,
+      "colors": {
+        "green": "#21504C",
+        "public": "#5B5C76",
+        "residential": "#465D67",
+        "industrial": "#645E5B",
+        "office": "#4D617C",
+        "publictransport": "#43677C",
+        "commercial": "#60576B"
+      }
+    },
+    "district": {
+      "enabled": false,
+      "border": "#A3B4C9",
+      "border_width": 1.5,
+      "fill_alpha": 90,
+      "fill_colors": [
+        "#496051",
+        "#625A4B",
+        "#435B79",
+        "#65536F",
+        "#64634B",
+        "#3D626A",
+        "#664E53",
+        "#545373"
+      ],
+      "smooth_blur": 1.0,
+      "smooth_iters": 3,
+      "contour_upscale": 2
+    },
+    "zone": {
+      "enabled": true,
+      "border": "#8699B0",
+      "border_width": 0.0,
+      "fill_alpha": 180,
+      "fill": "#264D4E",
+      "smooth_blur": 1.0,
+      "smooth_iters": 3,
+      "contour_upscale": 2
+    },
+    "roads": {
+      "highway": {
+        "fill": "#99AFC6",
+        "border": "#263346",
+        "border_width": 1.5,
+        "line_width": 3.8,
+        "footprint_scale": 1.0
+      },
+      "main": {
+        "fill": "#71869E",
+        "border": "#212E41",
+        "border_width": 1.2,
+        "line_width": 5.3,
+        "footprint_scale": 1.0
+      },
+      "branch": {
+        "fill": "#556D89",
+        "border": "#1C283B",
+        "border_width": 0.8,
+        "line_width": 2.9,
+        "footprint_scale": 1.0
+      },
+      "special": {
+        "fill": "#405066",
+        "border": "#1B273A",
+        "border_width": 1.0,
+        "line_width": 8.90003,
+        "footprint_scale": 1.0
+      },
+      "beautification": {
+        "fill": "#39465B",
+        "border": "#1A2638",
+        "border_width": 0.5,
+        "line_width": 1.697,
+        "footprint_scale": 1.0
+      },
+      "quay": {
+        "fill": "#39465B",
+        "border": "#1A2638",
+        "border_width": 0.5,
+        "footprint_scale": 0.5,
+        "line_width": 5.688888888888889
+      },
+      "opacity": 1.0
+    },
+    "buildings": {
+      "default": "#364457",
+      "border": "#2A3749",
+      "poi_tint": {
+        "contrast": 0.38
+      },
+      "border_width": 1.0,
+      "shadow": {
+        "enabled": true,
+        "offset": [
+          2.0,
+          2.0
+        ],
+        "color": "#00000012"
+      },
+      "color_mode": "category",
+      "category_colors": {
+        "residential": {
+          "enabled": true,
+          "color": "#364457"
+        },
+        "commercial": {
+          "enabled": true,
+          "color": "#3D4C5F"
+        },
+        "office": {
+          "enabled": true,
+          "color": "#3F4E63"
+        },
+        "industrial": {
+          "enabled": true,
+          "color": "#424A57"
+        },
+        "police": {
+          "enabled": true,
+          "color": "#364457"
+        },
+        "prison": {
+          "enabled": true,
+          "color": "#364457"
+        },
+        "fire": {
+          "enabled": true,
+          "color": "#364457"
+        },
+        "healthcare": {
+          "enabled": true,
+          "color": "#464A5C"
+        },
+        "deathcare": {
+          "enabled": true,
+          "color": "#364457"
+        },
+        "education": {
+          "enabled": true,
+          "color": "#454E58"
+        },
+        "administration": {
+          "enabled": true,
+          "color": "#364457"
+        },
+        "transport": {
+          "enabled": true,
+          "color": "#3B4D62"
+        },
+        "parking": {
+          "enabled": true,
+          "color": "#364457"
+        },
+        "post_telecom": {
+          "enabled": true,
+          "color": "#364457"
+        },
+        "electricity": {
+          "enabled": true,
+          "color": "#364457"
+        },
+        "water": {
+          "enabled": true,
+          "color": "#364457"
+        },
+        "garbage": {
+          "enabled": true,
+          "color": "#364457"
+        },
+        "maintenance": {
+          "enabled": true,
+          "color": "#364457"
+        },
+        "park": {
+          "enabled": true,
+          "color": "#344656"
+        },
+        "amusement": {
+          "enabled": true,
+          "color": "#364457"
+        },
+        "culture": {
+          "enabled": true,
+          "color": "#424B60"
+        },
+        "decoration": {
+          "enabled": true,
+          "color": "#364457"
+        },
+        "unclassified": {
+          "enabled": true,
+          "color": "#364457"
+        }
+      },
+      "inner_lighten": 0.045
+    },
+    "procedural_objects": {
+      "colors": {
+        "geometry": "#2E3B4C",
+        "building": "#364457",
+        "prop": "#465467",
+        "tree": "#21504C",
+        "street_furn": "#405268",
+        "sign": "#7B6C59",
+        "unknown": "#364457"
+      },
+      "border": "#2A3749",
+      "border_width": 0.8999999999999999,
+      "custom_color_alpha": 0.85
+    },
+    "railway": {
+      "train": {
+        "line": "#606978",
+        "dash": "#BDC7D8",
+        "width": 2.7,
+        "station_width": 4.4,
+        "dash_width": 1.2,
+        "pattern": [
+          3,
+          4
+        ],
+        "station_core": true
+      },
+      "tram": {
+        "line": "#6E5E50",
+        "dash": "#D2B69B",
+        "width": 1.1,
+        "station_width": 2.0,
+        "dash_width": 0.65,
+        "pattern": [
+          3,
+          7
+        ],
+        "road_casing": "#152133",
+        "road_casing_width": 2.1
+      },
+      "metro": {
+        "line": "#65556F",
+        "dash": "#C3A9CA",
+        "width": 1.9,
+        "station_width": 3.4,
+        "dash_width": 0.85,
+        "pattern": [
+          2.5,
+          3
+        ]
+      },
+      "monorail": {
+        "line": "#4A6A70",
+        "dash": "#9AC8CC",
+        "width": 2.5,
+        "station_width": 3.8,
+        "dash_width": 0.85,
+        "continuous_core": true,
+        "station_core": true
+      },
+      "cablecar": {
+        "line": "#81807D",
+        "width": 1.0,
+        "station_width": 2.2,
+        "dash_width": 2.0,
+        "decoration_span": 14.0,
+        "decoration_length": 2.2,
+        "decoration_width": 1.0
+      }
+    },
+    "transports": {
+      "enabled": [
+        "Metro",
+        "Train",
+        "Monorail",
+        "Tram",
+        "CableCar",
+        "Ship",
+        "Ferry",
+        "Bus",
+        "Trolleybus",
+        "Airplane",
+        "Helicopter"
+      ],
+      "auto_color": false,
+      "width": 2.55,
+      "smooth": 10,
+      "transit_view": {
+        "mask_intensity": 0.6,
+        "label_size": 15.0,
+        "label_merge_dist": 40.0,
+        "label_candidate_interval": 110.0,
+        "label_clearance_padding": 14.0
+      },
+      "types": {
+        "Metro": {
+          "width": 2.55,
+          "dash": []
+        },
+        "Train": {
+          "width": 2.7,
+          "dash": []
+        },
+        "Monorail": {
+          "width": 2.25,
+          "dash": []
+        },
+        "Tram": {
+          "width": 2.1,
+          "dash": []
+        },
+        "CableCar": {
+          "width": 2.1,
+          "dash": []
+        },
+        "Ship": {
+          "width": 2.325,
+          "dash": [
+            8.0,
+            6.0
+          ],
+          "color": "#62B3ED"
+        },
+        "Ferry": {
+          "width": 2.325,
+          "dash": [
+            8.0,
+            6.0
+          ],
+          "color": "#62B3ED"
+        },
+        "Bus": {
+          "width": 1.875,
+          "dash": [],
+          "color": "#91ABBD"
+        },
+        "Trolleybus": {
+          "width": 1.875,
+          "dash": [
+            4.0,
+            4.0
+          ],
+          "color": "#9CB8A2"
+        },
+        "Airplane": {
+          "width": 2.1,
+          "dash": [
+            10.0,
+            8.0
+          ],
+          "color": "#B7B1D5"
+        },
+        "Helicopter": {
+          "width": 1.6500000000000001,
+          "dash": [
+            6.0,
+            6.0
+          ],
+          "color": "#B7B1D5"
+        }
+      },
+      "label": {
+        "enabled": true,
+        "font": "SimHei",
+        "min_zoom": 0.5,
+        "size": 14.0,
+        "padding": 8.5,
+        "border_width": 1.5,
+        "bg": "#364457",
+        "repeat_interval": 600.0,
+        "min_gap": 350.0,
+        "max_per_line": 4,
+        "capture_padding": 3.0,
+        "title_size": 76.0,
+        "gap": 28.0,
+        "column_gap": 84.0,
+        "swatch_width": 132.0,
+        "swatch_height": 48.0,
+        "border_radius": 27.0,
+        "margin": 70.0,
+        "shadow_blur": 21.0,
+        "shadow_offset": 10.0,
+        "border": "#556D89"
+      },
+      "station": {
+        "border_width": 2,
+        "names": {
+          "size": 11.0,
+          "gap": 5.0,
+          "stroke_width": 1.0,
+          "color": "#C4D3E5",
+          "transfer_color": "#E8F1FB",
+          "stroke_fill": "#152133"
+        },
+        "diameter": 15.0,
+        "fill": "#E8F1FB",
+        "outline": "#8A9DB3"
+      },
+      "line": {
+        "light_outline": {
+          "width": 2.4
+        },
+        "halo_color": "#485362"
+      }
+    },
+    "poi_icons": {
+      "enabled": true,
+      "icons_dir": "cn_icons",
+      "icon_size": 24.0,
+      "grid_size": 120.0,
+      "max_per_cell": 2,
+      "min_priority": 10,
+      "bg_circle": false,
+      "bg_circle_size": 26.0,
+      "show_name": true,
+      "name_size": 13.0,
+      "name_offset": 3.0,
+      "merge_enabled": true,
+      "merge_distance": 48.0,
+      "facility_hierarchy": {
+        "enabled": true,
+        "children_enabled": true,
+        "child_min_zoom": 1.0,
+        "area_labels_enabled": true
+      },
+      "categories": [],
+      "hidden_categories": [
+        "traffic_light",
+        "highway_entrance",
+        "highway_exit"
+      ],
+      "font": "SimHei",
+      "icon_gap": 3.0,
+      "symbol_padding": 2.0,
+      "name_padding": 4.0,
+      "name_stroke_width": 2,
+      "appearance": "dark",
+      "name_color": "#B0D8F6",
+      "name_stroke": "#152133"
+    },
+    "labels": {
+      "district": {
+        "font": "PingFang SC",
+        "size": 20.4,
+        "color": "#E8F1FB",
+        "stroke": "#152133",
+        "stroke_width": 3.2,
+        "bold": true,
+        "stroke_blur": 0.0
+      },
+      "road": {
+        "font": "PingFang SC",
+        "size": 7.0,
+        "color": "#C4D3E5",
+        "stroke": "#152133",
+        "stroke_width": 1.0,
+        "stroke_blur": 0.0,
+        "by_level": {
+          "highway": {
+            "size": 11.200000000000001,
+            "stroke_width": 1.6
+          },
+          "main": {
+            "size": 8.75,
+            "stroke_width": 1.25
+          },
+          "special": {
+            "size": 5.25,
+            "stroke_width": 0.75
+          },
+          "beautification": {
+            "size": 5.25,
+            "stroke_width": 0.75
+          },
+          "quay": {
+            "size": 5.25,
+            "stroke_width": 0.75
+          }
+        }
+      },
+      "building": {
+        "font": "PingFang SC",
+        "size": 16.0,
+        "color": "#C4D3E5",
+        "stroke": "#152133",
+        "stroke_width": 1.5
+      },
+      "park": {
+        "font": "PingFang SC",
+        "size": 14.0,
+        "color": "#9AC5A7",
+        "stroke": "#152133",
+        "stroke_width": 1.5
+      },
+      "stop": {
+        "font": "PingFang SC",
+        "size": 20.0,
+        "color": "#92C4E8",
+        "stroke": "#152133",
+        "stroke_width": 1.5
+      },
+      "road_repeat": 400.0,
+      "padding": 4.0
+    },
+    "watermark": {
+      "enabled": true,
+      "mod_name": "CSLModernMap",
+      "font": "PingFang SC",
+      "position": "left_bottom",
+      "font_size": 12,
+      "separator": " · ",
+      "margin": {
+        "x": 20.0,
+        "y": 20.0
+      },
+      "padding": {
+        "x": 12.0,
+        "y": 6.0
+      },
+      "border_radius": 6.0,
+      "background": "transparent",
+      "time_format": "%Y-%m-%d %H:%M:%S",
+      "city_color": "#E8F1FB",
+      "info_color": "#C4D3E5",
+      "meta_color": "#A4B2C3",
+      "content": {
+        "mod_name": true,
+        "city_name": true,
+        "render_time": true,
+        "style_name": true,
+        "resolution": true,
+        "traffic_time": true,
+        "custom_text": false
+      }
+    },
+    "satellite": {
+      "preset": "original",
+      "intensity": 100,
+      "quality": "original"
+    },
+    "traffic": {
+      "free": "#49C58A",
+      "slow": "#F0C252",
+      "busy": "#F5685F",
+      "no_data_color": "#465870"
     },
     "size_contract": "pixel-v2"
   },
@@ -2459,7 +3849,7 @@
       "name_stroke": "#25231F",
       "font": "SimHei",
       "icon_size": 22.0,
-      "bg_circle_size": 30.0,
+      "bg_circle_size": 24.0,
       "name_size": 13.0,
       "name_offset": 3.0,
       "grid_size": 90.0,
@@ -2932,7 +4322,7 @@
       "max_per_cell": 2,
       "min_priority": 10,
       "bg_circle": false,
-      "bg_circle_size": 34.0,
+      "bg_circle_size": 26.0,
       "show_name": true,
       "name_size": 13.0,
       "name_offset": 3.0,
@@ -3056,6 +4446,608 @@
       "free": "#61A96A",
       "slow": "#E6B54D",
       "busy": "#D85B4A"
+    },
+    "size_contract": "pixel-v2"
+  },
+  "urban_white_dark": {
+    "name": "城市白图（深色）",
+    "description": "保留城市白图的单色建筑和灰阶道路，以蓝色水域和深绿林地辅助定位。",
+    "canvas": {
+      "width": 4096,
+      "height": 4096,
+      "background": "#17191C",
+      "dark_overlays": true
+    },
+    "terrain": {
+      "elevation_colors": [
+        {
+          "threshold": 0,
+          "color": "#17191C"
+        }
+      ],
+      "mode": "simple",
+      "elevation_mode": "stepped",
+      "hillshade": {
+        "enabled": false,
+        "intensity": 0.3,
+        "azimuth": 315.0,
+        "altitude": 45.0,
+        "large_scale_meters": 320.0,
+        "small_scale_meters": 0.0,
+        "large_scale_weight": 0.35,
+        "small_scale_weight": 0.65
+      }
+    },
+    "water": {
+      "color": "#183749",
+      "border": "#29536A",
+      "border_width": 0.0
+    },
+    "built_area": {
+      "enabled": true,
+      "cell_meters": 8.0,
+      "color": "#1A1C1F",
+      "buffer_meters": 60.0,
+      "smooth_blur": 2.0,
+      "smooth_iters": 6,
+      "contour_upscale": 2,
+      "edge_meters": 8.0
+    },
+    "forest": {
+      "color": "#263C32"
+    },
+    "land_use": {
+      "enabled": false,
+      "detail": "base",
+      "cell_meters": 16.0,
+      "smooth_blur": 1.5,
+      "smooth_iters": 3,
+      "contour_upscale": 2,
+      "alpha": 110,
+      "colors": {
+        "green": "#263C32",
+        "public": "#524B5B",
+        "residential": "#3C4A48",
+        "industrial": "#5C4E40",
+        "office": "#445060",
+        "publictransport": "#3A5763",
+        "commercial": "#57464F"
+      }
+    },
+    "district": {
+      "enabled": false,
+      "border": "#B4BBC0",
+      "border_width": 1.5,
+      "fill_alpha": 90,
+      "fill_colors": [
+        "#41543F",
+        "#5B4E39",
+        "#3B4F67",
+        "#5E475D",
+        "#5D5738",
+        "#365658",
+        "#5F4240",
+        "#4D4760"
+      ],
+      "smooth_blur": 1.0,
+      "smooth_iters": 3,
+      "contour_upscale": 2
+    },
+    "zone": {
+      "enabled": false,
+      "border": "#9EA6AD",
+      "border_width": 0.0,
+      "fill_alpha": 180,
+      "fill": "#273832",
+      "smooth_blur": 1.0,
+      "smooth_iters": 3,
+      "contour_upscale": 2
+    },
+    "roads": {
+      "highway": {
+        "fill": "#C0C6CA",
+        "border": "#C0C6CA",
+        "border_width": 1.5,
+        "line_width": 3.8,
+        "footprint_scale": 1.0
+      },
+      "main": {
+        "fill": "#8E979F",
+        "border": "#8E979F",
+        "border_width": 1.2,
+        "line_width": 5.3,
+        "footprint_scale": 1.0
+      },
+      "branch": {
+        "fill": "#50585E",
+        "border": "#50585E",
+        "border_width": 0.8,
+        "line_width": 2.9,
+        "footprint_scale": 1.0
+      },
+      "special": {
+        "fill": "#42494E",
+        "border": "#181C20",
+        "border_width": 0.8,
+        "line_width": 8.90003,
+        "footprint_scale": 1.0
+      },
+      "beautification": {
+        "fill": "#343A3D",
+        "border": "#161A1E",
+        "border_width": 0.5,
+        "line_width": 1.697,
+        "footprint_scale": 1.0
+      },
+      "quay": {
+        "fill": "#343A3D",
+        "border": "#161A1E",
+        "border_width": 0.5,
+        "footprint_scale": 0.5,
+        "line_width": 5.688888888888889
+      },
+      "opacity": 1.0
+    },
+    "buildings": {
+      "default": "#292C30",
+      "border": "#202327",
+      "poi_tint": {
+        "contrast": 0.38
+      },
+      "border_width": 0.8,
+      "shadow": {
+        "enabled": false,
+        "offset": [
+          2.0,
+          2.0
+        ],
+        "color": "#00000012"
+      },
+      "color_mode": "uniform",
+      "category_colors": {
+        "residential": {
+          "enabled": false,
+          "color": "#292C30"
+        },
+        "commercial": {
+          "enabled": false,
+          "color": "#3E4246"
+        },
+        "office": {
+          "enabled": false,
+          "color": "#3E4651"
+        },
+        "industrial": {
+          "enabled": false,
+          "color": "#443F39"
+        },
+        "police": {
+          "enabled": false,
+          "color": "#292C30"
+        },
+        "prison": {
+          "enabled": false,
+          "color": "#292C30"
+        },
+        "fire": {
+          "enabled": false,
+          "color": "#292C30"
+        },
+        "healthcare": {
+          "enabled": false,
+          "color": "#4B3D43"
+        },
+        "deathcare": {
+          "enabled": false,
+          "color": "#292C30"
+        },
+        "education": {
+          "enabled": false,
+          "color": "#4A453C"
+        },
+        "administration": {
+          "enabled": false,
+          "color": "#292C30"
+        },
+        "transport": {
+          "enabled": false,
+          "color": "#364450"
+        },
+        "parking": {
+          "enabled": false,
+          "color": "#292C30"
+        },
+        "post_telecom": {
+          "enabled": false,
+          "color": "#292C30"
+        },
+        "electricity": {
+          "enabled": false,
+          "color": "#292C30"
+        },
+        "water": {
+          "enabled": false,
+          "color": "#292C30"
+        },
+        "garbage": {
+          "enabled": false,
+          "color": "#292C30"
+        },
+        "maintenance": {
+          "enabled": false,
+          "color": "#292C30"
+        },
+        "park": {
+          "enabled": false,
+          "color": "#283030"
+        },
+        "amusement": {
+          "enabled": false,
+          "color": "#292C30"
+        },
+        "culture": {
+          "enabled": false,
+          "color": "#44404A"
+        },
+        "decoration": {
+          "enabled": false,
+          "color": "#292C30"
+        },
+        "unclassified": {
+          "enabled": false,
+          "color": "#292C30"
+        }
+      },
+      "inner_lighten": 0.045
+    },
+    "procedural_objects": {
+      "colors": {
+        "geometry": "#222428",
+        "building": "#292C30",
+        "prop": "#3B3E42",
+        "tree": "#263C32",
+        "street_furn": "#383E42",
+        "sign": "#746146",
+        "unknown": "#292C30"
+      },
+      "border": "#202327",
+      "border_width": 0.8999999999999999,
+      "custom_color_alpha": 0.0
+    },
+    "railway": {
+      "train": {
+        "line": "#595D66",
+        "dash": "#C0C7D2",
+        "width": 2.7,
+        "station_width": 4.4,
+        "dash_width": 1.2,
+        "pattern": [
+          3,
+          4
+        ],
+        "station_core": true
+      },
+      "tram": {
+        "line": "#67523E",
+        "dash": "#D5B696",
+        "width": 1.1,
+        "station_width": 2.0,
+        "dash_width": 0.65,
+        "pattern": [
+          3,
+          7
+        ],
+        "road_casing": "#121519",
+        "road_line": {
+          "highway": "#FFFFFF"
+        },
+        "road_casing_width": 2.3
+      },
+      "metro": {
+        "line": "#5E495C",
+        "dash": "#C7A9C4",
+        "width": 1.9,
+        "station_width": 3.4,
+        "dash_width": 0.85,
+        "pattern": [
+          2.5,
+          3
+        ]
+      },
+      "monorail": {
+        "line": "#425E5E",
+        "dash": "#9EC8C6",
+        "width": 2.5,
+        "station_width": 3.8,
+        "dash_width": 0.85,
+        "continuous_core": true,
+        "station_core": true
+      },
+      "cablecar": {
+        "line": "#7D7872",
+        "width": 1.0,
+        "station_width": 2.2,
+        "dash_width": 2.0,
+        "decoration_span": 14.0,
+        "decoration_length": 2.2,
+        "decoration_width": 1.0
+      }
+    },
+    "transports": {
+      "enabled": [
+        "Metro",
+        "Train",
+        "Monorail",
+        "Tram",
+        "CableCar",
+        "Ship",
+        "Ferry",
+        "Bus",
+        "Trolleybus",
+        "Airplane",
+        "Helicopter"
+      ],
+      "auto_color": false,
+      "width": 2.55,
+      "smooth": 10,
+      "transit_view": {
+        "mask_intensity": 0.6,
+        "label_size": 15.0,
+        "label_merge_dist": 40.0,
+        "label_candidate_interval": 110.0,
+        "label_clearance_padding": 14.0
+      },
+      "types": {
+        "Metro": {
+          "width": 2.55,
+          "dash": []
+        },
+        "Train": {
+          "width": 2.7,
+          "dash": []
+        },
+        "Monorail": {
+          "width": 2.25,
+          "dash": []
+        },
+        "Tram": {
+          "width": 2.1,
+          "dash": []
+        },
+        "CableCar": {
+          "width": 2.1,
+          "dash": []
+        },
+        "Ship": {
+          "width": 2.325,
+          "dash": [
+            8.0,
+            6.0
+          ],
+          "color": "#62B3ED"
+        },
+        "Ferry": {
+          "width": 2.325,
+          "dash": [
+            8.0,
+            6.0
+          ],
+          "color": "#62B3ED"
+        },
+        "Bus": {
+          "width": 1.875,
+          "dash": [],
+          "color": "#91ABBD"
+        },
+        "Trolleybus": {
+          "width": 1.875,
+          "dash": [
+            4.0,
+            4.0
+          ],
+          "color": "#9CB8A2"
+        },
+        "Airplane": {
+          "width": 2.1,
+          "dash": [
+            10.0,
+            8.0
+          ],
+          "color": "#B7B1D5"
+        },
+        "Helicopter": {
+          "width": 1.6500000000000001,
+          "dash": [
+            6.0,
+            6.0
+          ],
+          "color": "#B7B1D5"
+        }
+      },
+      "label": {
+        "enabled": true,
+        "font": "SimHei",
+        "min_zoom": 0.5,
+        "size": 14.0,
+        "padding": 8.5,
+        "border_width": 1.5,
+        "bg": "#292C30",
+        "repeat_interval": 600.0,
+        "min_gap": 350.0,
+        "max_per_line": 4,
+        "capture_padding": 3.0,
+        "title_size": 76.0,
+        "gap": 28.0,
+        "column_gap": 84.0,
+        "swatch_width": 132.0,
+        "swatch_height": 48.0,
+        "border_radius": 27.0,
+        "margin": 70.0,
+        "shadow_blur": 21.0,
+        "shadow_offset": 10.0,
+        "border": "#50585E"
+      },
+      "station": {
+        "border_width": 2,
+        "names": {
+          "size": 11.0,
+          "gap": 5.0,
+          "stroke_width": 1.0,
+          "color": "#CED3D6",
+          "transfer_color": "#F1F3F4",
+          "stroke_fill": "#121519"
+        },
+        "diameter": 15.0,
+        "fill": "#F1F3F4",
+        "outline": "#A1A9B0"
+      },
+      "line": {
+        "light_outline": {
+          "width": 2.4
+        },
+        "halo_color": "#414447"
+      }
+    },
+    "poi_icons": {
+      "enabled": true,
+      "icons_dir": "cn_icons",
+      "icon_size": 24.0,
+      "grid_size": 120.0,
+      "max_per_cell": 2,
+      "min_priority": 10,
+      "bg_circle": false,
+      "bg_circle_size": 26.0,
+      "show_name": true,
+      "name_size": 13.0,
+      "name_offset": 3.0,
+      "merge_enabled": true,
+      "merge_distance": 48.0,
+      "facility_hierarchy": {
+        "enabled": true,
+        "children_enabled": true,
+        "child_min_zoom": 1.0,
+        "area_labels_enabled": true
+      },
+      "categories": [],
+      "hidden_categories": [
+        "traffic_light",
+        "highway_entrance",
+        "highway_exit"
+      ],
+      "font": "SimHei",
+      "icon_gap": 3.0,
+      "symbol_padding": 2.0,
+      "name_padding": 4.0,
+      "name_stroke_width": 2,
+      "appearance": "dark",
+      "name_color": "#C3CACE",
+      "name_stroke": "#121519"
+    },
+    "labels": {
+      "district": {
+        "font": "PingFang SC",
+        "size": 20.4,
+        "color": "#F1F3F4",
+        "stroke": "#121519",
+        "stroke_width": 3.2,
+        "bold": true,
+        "stroke_blur": 0.0
+      },
+      "road": {
+        "font": "PingFang SC",
+        "size": 7.0,
+        "color": "#CED3D6",
+        "stroke": "#121519",
+        "stroke_width": 1.0,
+        "stroke_blur": 0.0,
+        "by_level": {
+          "highway": {
+            "size": 11.200000000000001,
+            "stroke_width": 1.6
+          },
+          "main": {
+            "size": 8.75,
+            "stroke_width": 1.25
+          },
+          "special": {
+            "size": 5.25,
+            "stroke_width": 0.75
+          },
+          "beautification": {
+            "size": 5.25,
+            "stroke_width": 0.75
+          },
+          "quay": {
+            "size": 5.25,
+            "stroke_width": 0.75
+          }
+        }
+      },
+      "building": {
+        "font": "PingFang SC",
+        "size": 16.0,
+        "color": "#CED3D6",
+        "stroke": "#121519",
+        "stroke_width": 1.5
+      },
+      "park": {
+        "font": "PingFang SC",
+        "size": 14.0,
+        "color": "#9AC5A7",
+        "stroke": "#121519",
+        "stroke_width": 1.5
+      },
+      "stop": {
+        "font": "PingFang SC",
+        "size": 20.0,
+        "color": "#92C4E8",
+        "stroke": "#121519",
+        "stroke_width": 1.5
+      },
+      "road_repeat": 400.0,
+      "padding": 4.0
+    },
+    "watermark": {
+      "enabled": true,
+      "mod_name": "CSLModernMap",
+      "font": "PingFang SC",
+      "position": "left_bottom",
+      "font_size": 12,
+      "separator": " · ",
+      "margin": {
+        "x": 20.0,
+        "y": 20.0
+      },
+      "padding": {
+        "x": 12.0,
+        "y": 6.0
+      },
+      "border_radius": 6.0,
+      "background": "transparent",
+      "time_format": "%Y-%m-%d %H:%M:%S",
+      "city_color": "#F1F3F4",
+      "info_color": "#CED3D6",
+      "meta_color": "#A9AEB1",
+      "content": {
+        "mod_name": true,
+        "city_name": true,
+        "render_time": true,
+        "style_name": true,
+        "resolution": true,
+        "traffic_time": true,
+        "custom_text": false
+      }
+    },
+    "satellite": {
+      "preset": "original",
+      "intensity": 100,
+      "quality": "original"
+    },
+    "traffic": {
+      "free": "#49C58A",
+      "slow": "#F0C252",
+      "busy": "#F5685F",
+      "no_data_color": "#3C4247"
     },
     "size_contract": "pixel-v2"
   },
@@ -3592,7 +5584,7 @@
     },
     "poi_icons": {
       "icon_size": 22.0,
-      "bg_circle_size": 30.0,
+      "bg_circle_size": 24.0,
       "name_size": 13.0,
       "name_offset": 3.0,
       "grid_size": 90.0,
@@ -3601,6 +5593,577 @@
       "name_padding": 4.0,
       "name_stroke_width": 2,
       "icons_dir": "cn_icons"
+    },
+    "size_contract": "pixel-v2"
+  },
+  "vintage_dark": {
+    "name": "复古风格（深色）",
+    "description": "棕色地表搭配铜色道路、青绿河道和米色文字，建筑采用统一填色。",
+    "canvas": {
+      "width": 4096,
+      "height": 4096,
+      "background": "#2E2422",
+      "dark_overlays": true
+    },
+    "terrain": {
+      "elevation_colors": [
+        {
+          "threshold": 0,
+          "color": "#2E2422"
+        },
+        {
+          "threshold": 80,
+          "color": "#312C26"
+        },
+        {
+          "threshold": 120,
+          "color": "#34332A"
+        },
+        {
+          "threshold": 250,
+          "color": "#373B2E"
+        },
+        {
+          "threshold": 600,
+          "color": "#383E30"
+        },
+        {
+          "threshold": 1200,
+          "color": "#4C503D"
+        }
+      ],
+      "mode": "simple",
+      "elevation_mode": "stepped",
+      "hillshade": {
+        "enabled": false,
+        "intensity": 0.3,
+        "azimuth": 315,
+        "altitude": 45,
+        "large_scale_meters": 320.0,
+        "small_scale_meters": 0.0,
+        "large_scale_weight": 0.35,
+        "small_scale_weight": 0.65
+      }
+    },
+    "water": {
+      "color": "#1C383A",
+      "border": "#436059",
+      "border_width": 1.0
+    },
+    "forest": {
+      "color": "#394131"
+    },
+    "land_use": {
+      "enabled": true,
+      "detail": "base",
+      "cell_meters": 16.0,
+      "smooth_blur": 1.5,
+      "smooth_iters": 3,
+      "contour_upscale": 2,
+      "alpha": 90,
+      "colors": {
+        "green": "#394131",
+        "public": "#69545B",
+        "residential": "#575448",
+        "industrial": "#735640",
+        "office": "#5C5960",
+        "publictransport": "#516063",
+        "commercial": "#6F4F4F"
+      }
+    },
+    "district": {
+      "enabled": true,
+      "border": "#C2A078",
+      "border_width": 1.5,
+      "fill_alpha": 90,
+      "fill_colors": [
+        "#4F5A42",
+        "#69543C",
+        "#49556A",
+        "#6C4D60",
+        "#6A5E3C",
+        "#445D5B",
+        "#6D4944",
+        "#5B4D64"
+      ],
+      "smooth_blur": 1.0,
+      "smooth_iters": 3,
+      "contour_upscale": 2
+    },
+    "zone": {
+      "enabled": true,
+      "border": "#A77D58",
+      "border_width": 1.5,
+      "fill_alpha": 180,
+      "fill": "#3D3F31",
+      "smooth_blur": 1.0,
+      "smooth_iters": 3,
+      "contour_upscale": 2
+    },
+    "roads": {
+      "highway": {
+        "fill": "#C59354",
+        "border": "#3A2B22",
+        "border_width": 1.5,
+        "line_width": 3.8,
+        "footprint_scale": 1.0
+      },
+      "main": {
+        "fill": "#936441",
+        "border": "#33241F",
+        "border_width": 1.2,
+        "line_width": 5.3,
+        "footprint_scale": 1.0
+      },
+      "special": {
+        "fill": "#584232",
+        "border": "#2C201D",
+        "border_width": 1.0,
+        "line_width": 8.90003,
+        "footprint_scale": 1.0
+      },
+      "branch": {
+        "fill": "#684B38",
+        "border": "#2E211E",
+        "border_width": 0.8,
+        "line_width": 2.9,
+        "footprint_scale": 1.0
+      },
+      "beautification": {
+        "fill": "#49382D",
+        "border": "#2A1F1C",
+        "border_width": 0.5,
+        "line_width": 1.697,
+        "footprint_scale": 1.0
+      },
+      "quay": {
+        "fill": "#49382D",
+        "border": "#2A1F1C",
+        "border_width": 0.5,
+        "footprint_scale": 0.5,
+        "line_width": 5.688888888888889
+      },
+      "opacity": 1.0
+    },
+    "buildings": {
+      "default": "#4B3930",
+      "border": "#382B25",
+      "border_width": 1.0,
+      "shadow": {
+        "enabled": true,
+        "offset": [
+          2.0,
+          2.0
+        ],
+        "color": "#00000014"
+      },
+      "color_mode": "uniform",
+      "category_colors": {
+        "residential": {
+          "enabled": false,
+          "color": "#4B3930"
+        },
+        "commercial": {
+          "enabled": false,
+          "color": "#5C4635"
+        },
+        "office": {
+          "enabled": false,
+          "color": "#585051"
+        },
+        "industrial": {
+          "enabled": false,
+          "color": "#5E4939"
+        },
+        "police": {
+          "enabled": false,
+          "color": "#4B3930"
+        },
+        "prison": {
+          "enabled": false,
+          "color": "#4B3930"
+        },
+        "fire": {
+          "enabled": false,
+          "color": "#4B3930"
+        },
+        "healthcare": {
+          "enabled": false,
+          "color": "#654643"
+        },
+        "deathcare": {
+          "enabled": false,
+          "color": "#4B3930"
+        },
+        "education": {
+          "enabled": false,
+          "color": "#644F3C"
+        },
+        "administration": {
+          "enabled": false,
+          "color": "#4B3930"
+        },
+        "transport": {
+          "enabled": false,
+          "color": "#504E50"
+        },
+        "parking": {
+          "enabled": false,
+          "color": "#4B3930"
+        },
+        "post_telecom": {
+          "enabled": false,
+          "color": "#4B3930"
+        },
+        "electricity": {
+          "enabled": false,
+          "color": "#4B3930"
+        },
+        "water": {
+          "enabled": false,
+          "color": "#4B3930"
+        },
+        "garbage": {
+          "enabled": false,
+          "color": "#4B3930"
+        },
+        "maintenance": {
+          "enabled": false,
+          "color": "#4B3930"
+        },
+        "park": {
+          "enabled": false,
+          "color": "#473B30"
+        },
+        "amusement": {
+          "enabled": false,
+          "color": "#4B3930"
+        },
+        "culture": {
+          "enabled": false,
+          "color": "#5E4A4A"
+        },
+        "decoration": {
+          "enabled": false,
+          "color": "#4B3930"
+        },
+        "unclassified": {
+          "enabled": false,
+          "color": "#4B3930"
+        }
+      },
+      "inner_lighten": 0.045,
+      "poi_tint": {
+        "contrast": 0.3
+      }
+    },
+    "procedural_objects": {
+      "colors": {
+        "geometry": "#3F312A",
+        "building": "#4B3930",
+        "prop": "#5C493C",
+        "tree": "#394131",
+        "street_furn": "#503B2F",
+        "sign": "#856746",
+        "unknown": "#4B3930"
+      },
+      "border": "#382B25",
+      "border_width": 0.9,
+      "custom_color_alpha": 0.85
+    },
+    "railway": {
+      "train": {
+        "line": "#676469",
+        "dash": "#C8C2BC",
+        "width": 3.2,
+        "station_width": 7.2,
+        "dash_width": 2.0
+      },
+      "tram": {
+        "width": 3.2,
+        "station_width": 7.2,
+        "dash_width": 2.0,
+        "line": "#755841"
+      },
+      "metro": {
+        "width": 3.2,
+        "station_width": 7.2,
+        "dash_width": 2.0,
+        "line": "#6B5060"
+      },
+      "monorail": {
+        "width": 3.2,
+        "station_width": 7.2,
+        "dash_width": 2.0,
+        "line": "#506462"
+      },
+      "cablecar": {
+        "width": 3.2,
+        "station_width": 7.2,
+        "dash_width": 2.0,
+        "line": "#857D74"
+      }
+    },
+    "transports": {
+      "enabled": [
+        "Metro",
+        "Train",
+        "Monorail",
+        "Tram",
+        "CableCar",
+        "Ship",
+        "Ferry",
+        "Bus",
+        "Trolleybus",
+        "Airplane",
+        "Helicopter"
+      ],
+      "auto_color": false,
+      "width": 2.55,
+      "smooth": 10,
+      "transit_view": {
+        "mask_intensity": 0.6,
+        "label_repeat_interval": 300.0,
+        "label_min_gap": 180.0,
+        "label_max_per_line": 12,
+        "label_size": 21.0,
+        "label_padding": 16.0,
+        "label_border_width": 2.2,
+        "label_merge_dist": 40.0,
+        "label_candidate_interval": 110.0,
+        "label_clearance_padding": 14.0
+      },
+      "types": {
+        "Metro": {
+          "width": 2.55,
+          "dash": []
+        },
+        "Train": {
+          "width": 2.7,
+          "dash": []
+        },
+        "Monorail": {
+          "width": 2.25,
+          "dash": []
+        },
+        "Tram": {
+          "width": 2.1,
+          "dash": []
+        },
+        "CableCar": {
+          "width": 2.1,
+          "dash": []
+        },
+        "Ship": {
+          "width": 2.325,
+          "dash": [
+            8.0,
+            6.0
+          ],
+          "color": "#62B3ED"
+        },
+        "Ferry": {
+          "width": 2.325,
+          "dash": [
+            8.0,
+            6.0
+          ],
+          "color": "#62B3ED"
+        },
+        "Bus": {
+          "width": 1.875,
+          "dash": [],
+          "color": "#91ABBD"
+        },
+        "Trolleybus": {
+          "width": 1.875,
+          "dash": [
+            4.0,
+            4.0
+          ],
+          "color": "#9CB8A2"
+        },
+        "Airplane": {
+          "width": 2.1,
+          "dash": [
+            10.0,
+            8.0
+          ],
+          "color": "#B7B1D5"
+        },
+        "Helicopter": {
+          "width": 1.6500000000000001,
+          "dash": [
+            6.0,
+            6.0
+          ],
+          "color": "#B7B1D5"
+        }
+      },
+      "label": {
+        "enabled": true,
+        "font": "SimHei",
+        "min_zoom": 0.5,
+        "size": 14.0,
+        "padding": 8.5,
+        "border_width": 1.5,
+        "bg": "#4B3930",
+        "repeat_interval": 600.0,
+        "min_gap": 350.0,
+        "max_per_line": 4,
+        "capture_padding": 3.0,
+        "title_size": 76.0,
+        "gap": 28.0,
+        "column_gap": 84.0,
+        "swatch_width": 132.0,
+        "swatch_height": 48.0,
+        "border_radius": 27.0,
+        "margin": 70.0,
+        "shadow_blur": 21.0,
+        "shadow_offset": 10.0,
+        "border": "#684B38"
+      },
+      "station": {
+        "border_width": 2,
+        "names": {
+          "size": 11.0,
+          "gap": 5.0,
+          "stroke_width": 1.0,
+          "color": "#E2C89C",
+          "transfer_color": "#F9E1B8",
+          "stroke_fill": "#251B1A"
+        },
+        "diameter": 15.0,
+        "fill": "#F9E1B8",
+        "outline": "#AB825C"
+      },
+      "line": {
+        "light_outline": {
+          "width": 2.4
+        },
+        "halo_color": "#574A3E"
+      }
+    },
+    "labels": {
+      "district": {
+        "font": "SimHei",
+        "size": 28.0,
+        "color": "#F9E1B8",
+        "stroke": "#251B1A",
+        "stroke_width": 1.5,
+        "stroke_blur": 0.0
+      },
+      "road": {
+        "font": "SimHei",
+        "size": 7.0,
+        "color": "#E2C89C",
+        "stroke": "#251B1A",
+        "stroke_width": 1.0,
+        "stroke_blur": 0.0,
+        "by_level": {
+          "highway": {
+            "size": 11.200000000000001,
+            "stroke_width": 1.6
+          },
+          "main": {
+            "size": 8.75,
+            "stroke_width": 1.25
+          },
+          "special": {
+            "size": 5.25,
+            "stroke_width": 0.75
+          },
+          "beautification": {
+            "size": 5.25,
+            "stroke_width": 0.75
+          },
+          "quay": {
+            "size": 5.25,
+            "stroke_width": 0.75
+          }
+        }
+      },
+      "building": {
+        "font": "SimHei",
+        "size": 16.0,
+        "color": "#E2C89C",
+        "stroke": "#251B1A",
+        "stroke_width": 1.5
+      },
+      "park": {
+        "font": "SimHei",
+        "size": 14.0,
+        "color": "#9AC5A7",
+        "stroke": "#251B1A",
+        "stroke_width": 1.5
+      },
+      "stop": {
+        "font": "SimHei",
+        "size": 20.0,
+        "color": "#92C4E8",
+        "stroke": "#251B1A",
+        "stroke_width": 1.5
+      },
+      "road_repeat": 400.0,
+      "padding": 4.0
+    },
+    "watermark": {
+      "enabled": true,
+      "mod_name": "CSLModernMap",
+      "position": "left_bottom",
+      "font_size": 12,
+      "separator": " · ",
+      "margin": {
+        "x": 20.0,
+        "y": 20.0
+      },
+      "padding": {
+        "x": 12.0,
+        "y": 6.0
+      },
+      "border_radius": 6.0,
+      "background": "transparent",
+      "time_format": "%Y-%m-%d %H:%M:%S",
+      "city_color": "#F9E1B8",
+      "info_color": "#E2C89C",
+      "meta_color": "#BEA784",
+      "content": {
+        "mod_name": true,
+        "city_name": true,
+        "render_time": true,
+        "style_name": true,
+        "resolution": true,
+        "traffic_time": true,
+        "custom_text": false
+      }
+    },
+    "satellite": {
+      "preset": "original",
+      "intensity": 100,
+      "quality": "original"
+    },
+    "traffic": {
+      "free": "#49C58A",
+      "slow": "#F0C252",
+      "busy": "#F5685F",
+      "no_data_color": "#5A4234"
+    },
+    "poi_icons": {
+      "icon_size": 22.0,
+      "bg_circle_size": 24.0,
+      "name_size": 13.0,
+      "name_offset": 3.0,
+      "grid_size": 90.0,
+      "icon_gap": 3.0,
+      "symbol_padding": 2.0,
+      "name_padding": 4.0,
+      "name_stroke_width": 2,
+      "icons_dir": "cn_icons",
+      "font": "SimHei",
+      "appearance": "dark",
+      "bg_circle": false,
+      "name_color": "#E6C28F",
+      "name_stroke": "#251B1A"
     },
     "size_contract": "pixel-v2"
   },
@@ -4132,7 +6695,7 @@
     },
     "poi_icons": {
       "icon_size": 22.0,
-      "bg_circle_size": 30.0,
+      "bg_circle_size": 24.0,
       "name_size": 13.0,
       "name_offset": 3.0,
       "grid_size": 90.0,
@@ -4141,6 +6704,572 @@
       "name_padding": 4.0,
       "name_stroke_width": 2,
       "icons_dir": "cn_icons"
+    },
+    "size_contract": "pixel-v2"
+  },
+  "warm_natural_dark": {
+    "name": "暖色自然（深色）",
+    "description": "橄榄色地表和深绿山林中，以琥珀色高速公路和暖灰街巷勾勒路网。",
+    "canvas": {
+      "width": 4096,
+      "height": 4096,
+      "background": "#252823",
+      "dark_overlays": true
+    },
+    "terrain": {
+      "elevation_colors": [
+        {
+          "threshold": 0,
+          "color": "#252823"
+        },
+        {
+          "threshold": 80,
+          "color": "#242F29"
+        },
+        {
+          "threshold": 120,
+          "color": "#24362E"
+        },
+        {
+          "threshold": 250,
+          "color": "#233C34"
+        },
+        {
+          "threshold": 600,
+          "color": "#233F37"
+        },
+        {
+          "threshold": 1200,
+          "color": "#385246"
+        }
+      ],
+      "mode": "simple",
+      "elevation_mode": "stepped",
+      "hillshade": {
+        "enabled": false,
+        "intensity": 0.25,
+        "azimuth": 315,
+        "altitude": 45,
+        "large_scale_meters": 320.0,
+        "small_scale_meters": 0.0,
+        "large_scale_weight": 0.35,
+        "small_scale_weight": 0.65
+      }
+    },
+    "water": {
+      "color": "#112329",
+      "border": "#315356",
+      "border_width": 1.0
+    },
+    "forest": {
+      "color": "#234239"
+    },
+    "land_use": {
+      "enabled": true,
+      "detail": "base",
+      "cell_meters": 16.0,
+      "smooth_blur": 1.5,
+      "smooth_iters": 3,
+      "contour_upscale": 2,
+      "alpha": 110,
+      "colors": {
+        "green": "#234239",
+        "public": "#625A61",
+        "residential": "#4E5A4E",
+        "industrial": "#6B5C45",
+        "office": "#545F66",
+        "publictransport": "#4A6568",
+        "commercial": "#675555"
+      }
+    },
+    "district": {
+      "enabled": true,
+      "border": "#C5B290",
+      "border_width": 1.5,
+      "fill_alpha": 90,
+      "fill_colors": [
+        "#4A5D43",
+        "#63573D",
+        "#44586B",
+        "#675061",
+        "#65603D",
+        "#3F5F5C",
+        "#674B44",
+        "#555064"
+      ],
+      "smooth_blur": 1.0,
+      "smooth_iters": 3,
+      "contour_upscale": 2
+    },
+    "zone": {
+      "enabled": true,
+      "border": "#AF9873",
+      "border_width": 1.5,
+      "fill_alpha": 180,
+      "fill": "#294239",
+      "smooth_blur": 1.0,
+      "smooth_iters": 3,
+      "contour_upscale": 2
+    },
+    "roads": {
+      "highway": {
+        "fill": "#D3A05F",
+        "border": "#373026",
+        "border_width": 1.5,
+        "line_width": 3.8,
+        "footprint_scale": 1.0
+      },
+      "main": {
+        "fill": "#9F865E",
+        "border": "#312C25",
+        "border_width": 1.2,
+        "line_width": 5.3,
+        "footprint_scale": 1.0
+      },
+      "special": {
+        "fill": "#545447",
+        "border": "#272622",
+        "border_width": 1.0,
+        "line_width": 8.90003,
+        "footprint_scale": 1.0
+      },
+      "branch": {
+        "fill": "#615E51",
+        "border": "#282724",
+        "border_width": 0.8,
+        "line_width": 2.9,
+        "footprint_scale": 1.0
+      },
+      "beautification": {
+        "fill": "#48493D",
+        "border": "#252421",
+        "border_width": 0.5,
+        "line_width": 1.697,
+        "footprint_scale": 1.0
+      },
+      "quay": {
+        "fill": "#48493D",
+        "border": "#252421",
+        "border_width": 0.5,
+        "footprint_scale": 0.5,
+        "line_width": 5.688888888888889
+      },
+      "opacity": 1.0
+    },
+    "buildings": {
+      "default": "#404138",
+      "border": "#30312B",
+      "border_width": 1.0,
+      "shadow": {
+        "enabled": true,
+        "offset": [
+          2.0,
+          2.0
+        ],
+        "color": "#00000018"
+      },
+      "color_mode": "category",
+      "category_colors": {
+        "residential": {
+          "enabled": true,
+          "color": "#404138"
+        },
+        "commercial": {
+          "enabled": true,
+          "color": "#554E3D"
+        },
+        "office": {
+          "enabled": true,
+          "color": "#505657"
+        },
+        "industrial": {
+          "enabled": true,
+          "color": "#564F3F"
+        },
+        "police": {
+          "enabled": true,
+          "color": "#404138"
+        },
+        "prison": {
+          "enabled": true,
+          "color": "#404138"
+        },
+        "fire": {
+          "enabled": true,
+          "color": "#404138"
+        },
+        "healthcare": {
+          "enabled": true,
+          "color": "#5D4D49"
+        },
+        "deathcare": {
+          "enabled": true,
+          "color": "#404138"
+        },
+        "education": {
+          "enabled": true,
+          "color": "#5C5542"
+        },
+        "administration": {
+          "enabled": true,
+          "color": "#404138"
+        },
+        "transport": {
+          "enabled": true,
+          "color": "#485456"
+        },
+        "parking": {
+          "enabled": true,
+          "color": "#404138"
+        },
+        "post_telecom": {
+          "enabled": true,
+          "color": "#404138"
+        },
+        "electricity": {
+          "enabled": true,
+          "color": "#404138"
+        },
+        "water": {
+          "enabled": true,
+          "color": "#404138"
+        },
+        "garbage": {
+          "enabled": true,
+          "color": "#404138"
+        },
+        "maintenance": {
+          "enabled": true,
+          "color": "#404138"
+        },
+        "park": {
+          "enabled": true,
+          "color": "#394138"
+        },
+        "amusement": {
+          "enabled": true,
+          "color": "#404138"
+        },
+        "culture": {
+          "enabled": true,
+          "color": "#555050"
+        },
+        "decoration": {
+          "enabled": true,
+          "color": "#404138"
+        },
+        "unclassified": {
+          "enabled": true,
+          "color": "#404138"
+        }
+      },
+      "inner_lighten": 0.045,
+      "poi_tint": {
+        "contrast": 0.3
+      }
+    },
+    "procedural_objects": {
+      "colors": {
+        "geometry": "#353730",
+        "building": "#404138",
+        "prop": "#515145",
+        "tree": "#234239",
+        "street_furn": "#48473E",
+        "sign": "#806B4A",
+        "unknown": "#404138"
+      },
+      "border": "#30312B",
+      "border_width": 0.9,
+      "custom_color_alpha": 0.85
+    },
+    "railway": {
+      "train": {
+        "line": "#61666A",
+        "dash": "#C6C5C5",
+        "width": 3.2,
+        "station_width": 7.2,
+        "dash_width": 2.0
+      },
+      "tram": {
+        "width": 3.2,
+        "station_width": 7.2,
+        "dash_width": 2.0,
+        "line": "#6F5B42"
+      },
+      "metro": {
+        "width": 3.2,
+        "station_width": 7.2,
+        "dash_width": 2.0,
+        "line": "#665260"
+      },
+      "monorail": {
+        "width": 3.2,
+        "station_width": 7.2,
+        "dash_width": 2.0,
+        "line": "#4B6762"
+      },
+      "cablecar": {
+        "width": 3.2,
+        "station_width": 7.2,
+        "dash_width": 2.0,
+        "line": "#827E74"
+      }
+    },
+    "transports": {
+      "enabled": [
+        "Metro",
+        "Train",
+        "Monorail",
+        "Tram",
+        "CableCar",
+        "Ship",
+        "Ferry",
+        "Bus",
+        "Trolleybus",
+        "Airplane",
+        "Helicopter"
+      ],
+      "auto_color": false,
+      "width": 2.55,
+      "smooth": 10,
+      "transit_view": {
+        "mask_intensity": 0.6,
+        "label_size": 15.0,
+        "label_merge_dist": 40.0,
+        "label_candidate_interval": 110.0,
+        "label_clearance_padding": 14.0
+      },
+      "types": {
+        "Metro": {
+          "width": 2.55,
+          "dash": []
+        },
+        "Train": {
+          "width": 2.7,
+          "dash": []
+        },
+        "Monorail": {
+          "width": 2.25,
+          "dash": []
+        },
+        "Tram": {
+          "width": 2.1,
+          "dash": []
+        },
+        "CableCar": {
+          "width": 2.1,
+          "dash": []
+        },
+        "Ship": {
+          "width": 2.325,
+          "dash": [
+            8.0,
+            6.0
+          ],
+          "color": "#62B3ED"
+        },
+        "Ferry": {
+          "width": 2.325,
+          "dash": [
+            8.0,
+            6.0
+          ],
+          "color": "#62B3ED"
+        },
+        "Bus": {
+          "width": 1.875,
+          "dash": [],
+          "color": "#91ABBD"
+        },
+        "Trolleybus": {
+          "width": 1.875,
+          "dash": [
+            4.0,
+            4.0
+          ],
+          "color": "#9CB8A2"
+        },
+        "Airplane": {
+          "width": 2.1,
+          "dash": [
+            10.0,
+            8.0
+          ],
+          "color": "#B7B1D5"
+        },
+        "Helicopter": {
+          "width": 1.6500000000000001,
+          "dash": [
+            6.0,
+            6.0
+          ],
+          "color": "#B7B1D5"
+        }
+      },
+      "label": {
+        "enabled": true,
+        "font": "SimHei",
+        "min_zoom": 0.5,
+        "size": 14.0,
+        "padding": 8.5,
+        "border_width": 1.5,
+        "bg": "#404138",
+        "repeat_interval": 600.0,
+        "min_gap": 350.0,
+        "max_per_line": 4,
+        "capture_padding": 3.0,
+        "title_size": 76.0,
+        "gap": 28.0,
+        "column_gap": 84.0,
+        "swatch_width": 132.0,
+        "swatch_height": 48.0,
+        "border_radius": 27.0,
+        "margin": 70.0,
+        "shadow_blur": 21.0,
+        "shadow_offset": 10.0,
+        "border": "#615E51"
+      },
+      "station": {
+        "border_width": 2,
+        "names": {
+          "size": 11.0,
+          "gap": 5.0,
+          "stroke_width": 1.0,
+          "color": "#DECFB2",
+          "transfer_color": "#F8EBD1",
+          "stroke_fill": "#201F1D"
+        },
+        "diameter": 15.0,
+        "fill": "#F8EBD1",
+        "outline": "#B29C77"
+      },
+      "line": {
+        "light_outline": {
+          "width": 2.4
+        },
+        "halo_color": "#504E44"
+      }
+    },
+    "labels": {
+      "district": {
+        "font": "SimHei",
+        "size": 28.0,
+        "color": "#F8EBD1",
+        "stroke": "#201F1D",
+        "stroke_width": 1.5,
+        "stroke_blur": 0.0
+      },
+      "road": {
+        "font": "SimHei",
+        "size": 7.0,
+        "color": "#DECFB2",
+        "stroke": "#201F1D",
+        "stroke_width": 1.0,
+        "stroke_blur": 0.0,
+        "by_level": {
+          "highway": {
+            "size": 11.200000000000001,
+            "stroke_width": 1.6
+          },
+          "main": {
+            "size": 8.75,
+            "stroke_width": 1.25
+          },
+          "special": {
+            "size": 5.25,
+            "stroke_width": 0.75
+          },
+          "beautification": {
+            "size": 5.25,
+            "stroke_width": 0.75
+          },
+          "quay": {
+            "size": 5.25,
+            "stroke_width": 0.75
+          }
+        }
+      },
+      "building": {
+        "font": "SimHei",
+        "size": 16.0,
+        "color": "#DECFB2",
+        "stroke": "#201F1D",
+        "stroke_width": 1.5
+      },
+      "park": {
+        "font": "SimHei",
+        "size": 14.0,
+        "color": "#9AC5A7",
+        "stroke": "#201F1D",
+        "stroke_width": 1.5
+      },
+      "stop": {
+        "font": "SimHei",
+        "size": 20.0,
+        "color": "#92C4E8",
+        "stroke": "#201F1D",
+        "stroke_width": 1.5
+      },
+      "road_repeat": 400.0,
+      "padding": 4.0
+    },
+    "watermark": {
+      "enabled": true,
+      "mod_name": "CSLModernMap",
+      "position": "left_bottom",
+      "font_size": 12,
+      "separator": " · ",
+      "margin": {
+        "x": 20.0,
+        "y": 20.0
+      },
+      "padding": {
+        "x": 12.0,
+        "y": 6.0
+      },
+      "border_radius": 6.0,
+      "background": "transparent",
+      "time_format": "%Y-%m-%d %H:%M:%S",
+      "city_color": "#F8EBD1",
+      "info_color": "#DECFB2",
+      "meta_color": "#B9AE95",
+      "content": {
+        "mod_name": true,
+        "city_name": true,
+        "render_time": true,
+        "style_name": true,
+        "resolution": true,
+        "traffic_time": true,
+        "custom_text": false
+      }
+    },
+    "satellite": {
+      "preset": "original",
+      "intensity": 100,
+      "quality": "original"
+    },
+    "traffic": {
+      "free": "#49C58A",
+      "slow": "#F0C252",
+      "busy": "#F5685F",
+      "no_data_color": "#505044"
+    },
+    "poi_icons": {
+      "icon_size": 22.0,
+      "bg_circle_size": 24.0,
+      "name_size": 13.0,
+      "name_offset": 3.0,
+      "grid_size": 90.0,
+      "icon_gap": 3.0,
+      "symbol_padding": 2.0,
+      "name_padding": 4.0,
+      "name_stroke_width": 2,
+      "icons_dir": "cn_icons",
+      "font": "SimHei",
+      "appearance": "dark",
+      "bg_circle": false,
+      "name_color": "#EAD5AA",
+      "name_stroke": "#201F1D"
     },
     "size_contract": "pixel-v2"
   }

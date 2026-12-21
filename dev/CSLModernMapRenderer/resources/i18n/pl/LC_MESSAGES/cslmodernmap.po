@@ -2298,6 +2298,39 @@ msgstr "°"
 msgid "gui.theme.choice.bright"
 msgstr "Jasna mapa"
 
+msgid "gui.theme.choice.modern_dark"
+msgstr "Lekki nowoczesny (Ciemny)"
+
+msgid "gui.theme.choice.urban_white_dark"
+msgstr "Miejska biel (Ciemny)"
+
+msgid "gui.theme.choice.bright_dark"
+msgstr "Jasna mapa (Ciemny)"
+
+msgid "gui.theme.choice.warm_natural_dark"
+msgstr "Ciepły naturalny (Ciemny)"
+
+msgid "gui.theme.choice.vintage_dark"
+msgstr "Styl retro (Ciemny)"
+
+msgid "gui.style_editor.field.dark_overlays"
+msgstr "Kolory nakładek na ciemnej mapie"
+
+msgid "gui.style_editor.field.no_data_color"
+msgstr "Kolor przy braku danych o ruchu"
+
+msgid "gui.style_editor.field.halo_color"
+msgstr "Kolor obrysu linii"
+
+msgid "gui.style_editor.field.transfer_color"
+msgstr "Kolor nazw stacji przesiadkowych"
+
+msgid "gui.style_editor.field.stroke_fill"
+msgstr "Kolor obrysu nazw stacji"
+
+msgid "gui.style_editor.field.name_color"
+msgstr "Kolor nazw miejsc"
+
 msgid "gui.theme.choice.modern"
 msgstr "Lekki nowoczesny"
 
@@ -4380,3 +4413,93 @@ msgstr "Rozjaśnienie budynków wewnętrznych"
 
 msgid "gui.style_editor.desc.buildings.inner_lighten"
 msgstr "Udział bieli dodawanej na każdym poziomie w całości zawartym w innym budynku z tej samej grupy. 0 zachowuje oryginalny kolor, a 1 daje czystą biel."
+
+msgid "gui.theme.pair.title"
+msgstr "Wygląd mapy"
+
+msgid "gui.theme.pair.light"
+msgstr "Jasny"
+
+msgid "gui.theme.pair.dark"
+msgstr "Ciemny"
+
+msgid "gui.theme.pair.sync"
+msgstr "Synchronizuj edycję obu motywów"
+
+msgid "gui.theme.pair.hint"
+msgstr "Synchronizowane są tylko przyszłe zmiany rozmiarów i czcionek. Kolory pozostają osobne. Edycja sparowanego szablonu tworzy dwie kopie osobiste."
+
+msgid "gui.theme.pair.manual"
+msgstr "Gdy wybrana mapa różni się od wyglądu okna"
+
+msgid "gui.theme.pair.system"
+msgstr "Gdy zmienia się wygląd okna"
+
+msgid "gui.theme.pair.remember"
+msgstr "Zapamiętaj wybór"
+
+msgid "gui.theme.pair.reset"
+msgstr "Przywróć domyślne"
+
+msgid "gui.theme.pair.none"
+msgstr "Bez pary"
+
+msgid "gui.theme.pair.partner"
+msgstr "Sparowany motyw"
+
+msgid "gui.theme.pair.current"
+msgstr "Wygląd bieżącego motywu"
+
+msgid "gui.theme.pair.save"
+msgstr "Zapisz"
+
+msgid "gui.theme.pair.cancel"
+msgstr "Anuluj"
+
+msgid "gui.theme.pair.system_ask"
+msgstr "Zapytaj, czy zmienić też mapę"
+
+msgid "gui.theme.pair.system_switch"
+msgstr "Automatycznie dopasuj do okna"
+
+msgid "gui.theme.pair.system_keep"
+msgstr "Nie zmieniaj wyglądu mapy"
+
+msgid "gui.theme.pair.manual_ask"
+msgstr "Zapytaj, której wersji użyć"
+
+msgid "gui.theme.pair.manual_keep"
+msgstr "Zawsze używaj wybranej wersji"
+
+msgid "gui.theme.pair.manual_switch"
+msgstr "Używaj wersji pasującej do okna"
+
+msgid "gui.theme.pair.system_title"
+msgstr "Zmienić też wygląd mapy?"
+
+msgid "gui.theme.pair.system_message"
+msgstr "Nowy wygląd okna to „{window}”. Obecna mapa to {name} ({mode})."
+
+msgid "gui.theme.pair.manual_title"
+msgstr "Której wersji mapy {name} użyć?"
+
+msgid "gui.theme.pair.manual_message"
+msgstr "Twój wybór to „{mode}”. Wygląd okna to „{window}”."
+
+msgid "gui.theme.pair.use"
+msgstr "Użyj mapy ({mode})"
+
+msgid "gui.theme.pair.retain"
+msgstr "Zachowaj ({mode})"
+
+msgid "gui.theme.pair.selected"
+msgstr "Mój wybór ({mode})"
+
+msgid "gui.theme.pair.matching"
+msgstr "Jak okno ({mode})"
+
+msgid "gui.theme.pair.follow"
+msgstr "Od teraz dopasowuj automatycznie do okna"
+
+msgid "gui.theme.pair.unavailable"
+msgstr "Brak podglądu"

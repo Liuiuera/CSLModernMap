@@ -110,7 +110,7 @@ def preview_theme(style: Any, options: dict[str, Any] | None = None) -> dict:
     po = data.get("procedural_objects", {})
     elevation_colors = data.get("terrain", {}).get("elevation_colors") or []
     built_area = data.get("built_area", {})
-    from .poi_color import poi_tint_mix_white
+    from .poi_color import poi_contrast, poi_tint_base
     from .theme_contract import building_inner_lighten
     station = transport["station"]
     line_label = transport.get("label", {})
@@ -125,6 +125,7 @@ def preview_theme(style: Any, options: dict[str, Any] | None = None) -> dict:
     return {
         "road": road_theme(data),
         "terrain": {
+            "darkOverlays": data.get("canvas", {}).get("dark_overlays", False),
             "color": (elevation_colors[0].get("color") if elevation_colors else
                       data.get("canvas", {}).get("background", "#F6F7F9")),
             "opacity": 1.0,
@@ -139,7 +140,8 @@ def preview_theme(style: Any, options: dict[str, Any] | None = None) -> dict:
             "border": buildings.get("border", "#B9B2A5"),
             "width": style_scalar(buildings.get("border_width"), 1.0),
             "colorMode": str(buildings.get("color_mode", "poi")),
-            "poiTintMixWhite": poi_tint_mix_white(buildings),
+            "poiTintMix": 1 - poi_contrast(buildings),
+            "poiTintBase": poi_tint_base(data),
             "innerLighten": building_inner_lighten(buildings),
             "categoryColors": category_palette(buildings),
         },
@@ -234,6 +236,7 @@ def preview_theme(style: Any, options: dict[str, Any] | None = None) -> dict:
             "fill": po.get("color", po.get("colors", {}).get("unknown", "#D8D2C6")),
             "border": po.get("border", "#8E877C")},
         "watermark": {
+            "color": watermark.get("city_color"),
             "text": watermark.get(
                 "text", watermark.get("mod_name", "CSLModernMap")),
             "position": ("bl" if watermark.get(

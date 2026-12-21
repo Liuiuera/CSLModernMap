@@ -10,7 +10,7 @@ public sealed partial class MainWindow
 {
     private StackPanel? _overview;
     private ComboBox? _overviewTheme;
-    private (string? Id, string? Name, bool Builtin)[]? _overviewThemes;
+    private (string? Id, string? Name, string Group)[]? _overviewThemes;
     private readonly Dictionary<string, TextBlock> _overviewStats = new();
     private bool _updatingOverview;
     private JsonElement? _mapStatistics;
@@ -93,23 +93,23 @@ public sealed partial class MainWindow
         UpdateCommandStates();
     }
 
-    private void RefreshMapOverview()
+    private void RefreshMapOverview(bool forceSelection = false)
     {
         if (_overview is null || !SettingsPanel.Children.Contains(_overview) || _snapshot.ValueKind != JsonValueKind.Object) return;
-        if (HasFocusedField(_overview)) return;
+        if (!forceSelection && HasFocusedField(_overview)) return;
         _updatingOverview = true;
         try
         {
             var themes = _snapshot.GetProperty("themes").EnumerateArray().Select(theme =>
                 (Id: theme.GetProperty("id").GetString(), Name: theme.GetProperty("name").GetString(),
-                 Builtin: theme.GetProperty("builtin").GetBoolean()));
+                 Group: theme.GetProperty("group").GetString()!));
             if (_overviewThemes is null || !_overviewThemes.SequenceEqual(themes))
             {
                 _overviewTheme!.Items.Clear();
                 _overviewThemes = themes.ToArray();
-                foreach (var group in _overviewThemes.GroupBy(theme => theme.Builtin).OrderByDescending(group => group.Key))
+                foreach (var group in _overviewThemes.GroupBy(theme => theme.Group).OrderBy(group => ThemeGalleryChoice.GroupOrder(group.Key)))
                 {
-                    _overviewTheme.Items.Add(new ComboBoxItem { Content = UiLanguage.Text(group.Key ? "ThemeEditor_Builtins" : "ThemeEditor_Personal"), IsEnabled = false });
+                    _overviewTheme.Items.Add(new ComboBoxItem { Content = ThemeGalleryChoice.GroupTitle(group.Key), IsEnabled = false });
                     foreach (var theme in group)
                         _overviewTheme.Items.Add(new ComboBoxItem { Content = theme.Name, Tag = theme.Id });
                 }
