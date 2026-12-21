@@ -173,6 +173,8 @@ def _traffic_collection(session) -> dict:
 
 
 def _preview_3d_bridges(scene) -> list[dict]:
+    from .preview_bridge_decks import attach_junction_decks
+
     ground_nodes = {
         node for road in scene.roads
         if road.segment.kind is NetworkKind.ROAD and road.mode == "ground"
@@ -187,7 +189,7 @@ def _preview_3d_bridges(scene) -> list[dict]:
             continue
         d, r = crossing.upper_distance, crossing.span * .5
         exclusions.setdefault(upper.id, []).append((d - r, d + r))
-    return [{
+    bridges = [{
         "id": road.id, "start": road.start_node_id, "end": road.end_node_id,
         "groundStart": road.start_node_id in ground_nodes,
         "groundEnd": road.end_node_id in ground_nodes,
@@ -196,6 +198,8 @@ def _preview_3d_bridges(scene) -> list[dict]:
         **({"pierExclusions": exclusions[road.id]} if road.id in exclusions else {}),
     } for road in scene.roads
         if road.segment.kind is NetworkKind.ROAD and road.mode == "elevated" and road.width > 0]
+    attach_junction_decks(bridges, scene.roads_by_id)
+    return bridges
 
 
 def _road_style_key(road) -> str:
