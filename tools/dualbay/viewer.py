@@ -248,6 +248,17 @@ def platform_styles(engine, browser, city):
         if platform == "winui":
             expect(popup).to_have_css("border-radius", "8px")
             expect(popup.locator("label").first).to_have_css("border-radius", "4px")
+            session = page.context.new_cdp_session(page)
+            for scheme, rgb, alpha in (("light", "255, 255, 255", "0.8"), ("dark", "54, 54, 54", "0.86")):
+                for preference in ("no-preference", "reduce"):
+                    session.send("Emulation.setEmulatedMedia", {"features": [
+                        {"name": "prefers-color-scheme", "value": scheme},
+                        {"name": "prefers-reduced-transparency", "value": preference},
+                    ]})
+                    reduced = preference == "reduce"
+                    expect(popup).to_have_css("backdrop-filter", "none" if reduced else "blur(12px)")
+                    expect(popup).to_have_css("background-color", f"rgb({rgb})" if reduced else f"rgba({rgb}, {alpha})")
+            session.detach()
             page.keyboard.press("Escape")
             plan_route(page)
             selected = page.locator('.navigation-route-card[aria-pressed="true"]')

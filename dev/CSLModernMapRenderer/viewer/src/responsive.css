@@ -474,7 +474,17 @@ body:has(.navigation-simulation-active .navigation-simulation-settings.expanded)
 }
 /* Shared geometry stays responsive. Platform rules only change the controls' presentation. */
 html:not([data-interface-style="winui"]) .navigation-routes .navigation-route-card[aria-pressed=true]::before { display:none; }
+html:is([data-interface-style="winui"],[data-interface-style="macos"]) :is(
+  #preview-3d-menu,.map-menu,.map-categories button,.navigation-simulation-settings,
+  .navigation-simulation-footer,.navigation-endpoints,.navigation-place-results) {
+  -webkit-backdrop-filter:var(--map-blur); backdrop-filter:var(--map-blur);
+}
 html[data-interface-style="winui"] {
+  & .preview-3d.maplibregl-ctrl-group { background:transparent; }
+  & :is(.map-compass,#preview-layers > button,.preview-view-actions > button,.preview-map-pill,
+      .preview-3d-toggle,.preview-3d-notice,.preview-3d-progress,.navigation-simulation-settings-toggle) {
+    backdrop-filter:var(--map-blur);
+  }
   & #preview-search-row .navigation-routes .navigation-route-card[aria-pressed=true] {
     background:var(--cmm-hover); border-color:var(--divider);
     &::before { background:var(--cmm-accent); }
@@ -511,10 +521,6 @@ html[data-interface-style="android"] {
   }
 }
 html[data-interface-style="macos"] {
-  & :is(#preview-3d-menu,.map-menu,.map-categories button,.navigation-simulation-settings,
-      .navigation-simulation-footer,.navigation-endpoints,.navigation-place-results) {
-    -webkit-backdrop-filter:var(--map-blur); backdrop-filter:var(--map-blur);
-  }
   & #preview-search-row .map-menu button { min-height:32px; gap:9px; border-radius:8px; font-size:13px; }
   & #preview-search-row .map-menu button:hover { background:var(--cmm-primary); color:white; }
   & #preview-search-row .navigation-panel > .navigation-actions { border-radius:var(--map-pill-radius); }

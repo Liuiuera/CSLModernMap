@@ -70,6 +70,17 @@ html[data-interface-style="winui"][data-ui-appearance="dark"] {
 html[data-interface-style="winui"][data-ui-appearance="dark"] .preview-search-more {
   color: var(--action-ink);
 }
+@media not (prefers-reduced-transparency: reduce) {
+  html[data-interface-style="winui"] {
+    --map-blur: blur(12px);
+    --map-panel: rgb(251 251 251 / 80%);
+    --map-control-bg: rgb(255 255 255 / 80%);
+  }
+  html[data-interface-style="winui"][data-ui-appearance="dark"] {
+    --map-panel: rgb(44 44 44 / 86%);
+    --map-control-bg: rgb(54 54 54 / 86%);
+  }
+}
 html[data-interface-style="android"] {
   --map-control-bg: #f3f8fc;
   --cmm-accent: #25688f;
