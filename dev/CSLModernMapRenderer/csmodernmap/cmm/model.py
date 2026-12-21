@@ -15,6 +15,7 @@ from typing import Any, Mapping, Sequence
 
 import numpy as np
 
+from .an_road_names import AnRoadNames
 from .file_format import CMM_VERSIONS, check_cmm
 from .grid_outline import GridOutline
 from .trees import TreeData
@@ -1743,6 +1744,7 @@ class MapDocument(_Serializable):
     _satellite_info: dict | None = field(default=None, repr=False, compare=False)
     _archive_edits: dict | None = field(default=None, repr=False, compare=False)
     trees: TreeData | None = field(default=None, repr=False)
+    an_road_names: AnRoadNames | None = field(default=None, init=False, repr=False)
     _index: DocumentIndex = field(default_factory=DocumentIndex, init=False, repr=False, compare=False)
     _index_built: bool = field(default=False, init=False, repr=False, compare=False)
     _issue_keys: set = field(default_factory=set, init=False, repr=False, compare=False)
@@ -2005,7 +2007,9 @@ class MapDocument(_Serializable):
 
     @classmethod
     def from_dict(cls, value: Mapping[str, Any], *, read_records=None, recovery=None,
-                  trees: TreeData | None = None) -> "MapDocument":
+                  trees: TreeData | None = None, an_names=None) -> "MapDocument":
+        if "an_road_names" in value and an_names is None:
+            raise ValueError("Missing an-road-names.json. Open the complete .cmm archive.")
         if "trees" in value and trees is None:
             raise ValueError("Missing trees.bin. Open the complete .cmm archive.")
         if recovery is not None and read_records is None:
@@ -2016,7 +2020,7 @@ class MapDocument(_Serializable):
             terrain = Terrain.from_dict(value.get("terrain", {}), recovery=recovery)
         with perf_span(None, "load.model.derived"):
             derived = DerivedCatalog.from_dict(value.get("derived"), read_records=read_records)
-        return cls(
+        document = cls(
             **{name: value.get(name, []) for name in cls._collections},
             _read_records=read_records, metadata=metadata, terrain=terrain, derived=derived,
             schema_version=value.get("schema_version", "cmm-v1"),
@@ -2025,8 +2029,13 @@ class MapDocument(_Serializable):
             trees=trees,
             extensions=value.get("extensions"),
         )
+        if an_names is not None:
+            document.an_road_names = AnRoadNames.apply(document, an_names)
+        return document
 
     def to_json(self, *, indent: int | None = 2) -> str:
+        if self.an_road_names is not None:
+            raise ValueError("Use .cmm to preserve an-road-names.json")
         if self.trees is not None:
             raise ValueError("Use .cmm to preserve trees.bin")
         return json.dumps(self.to_dict(), ensure_ascii=False, sort_keys=True, indent=indent)
@@ -2060,7 +2069,8 @@ class MapDocument(_Serializable):
 
         with perf_span(None, "load.model"):
             document = cls.from_dict(raw, recovery=recovery, read_records=read_owned,
-                                     trees=attachments[4] if attachments else None)
+                                     trees=attachments[4] if attachments else None,
+                                     an_names=attachments[5] if attachments else None)
             if recovery is not None:
                 recovery.finish(document)
             for warning in archive_warnings:

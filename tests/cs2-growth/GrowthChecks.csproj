@@ -10,6 +10,7 @@
     <Compile Include="../../codemod/CS2/Systems/CmmJson.cs" />
     <Compile Include="../../codemod/CS2/Systems/TransitRouteIntervals.cs" />
     <Compile Include="../../codemod/CS2/Systems/TreeCapture.cs" />
+    <Compile Include="../../codemod/CS2/Systems/AnRoadNames.cs" />
     <Compile Include="../../codemod/CS2/Systems/CmmWriter.cs" />
     <Compile Include="../../codemod/shared/CmmTrees.cs" />
     <Compile Include="../../codemod/shared/CmmArchive.cs" />
