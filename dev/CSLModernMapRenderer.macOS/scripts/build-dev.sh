@@ -48,6 +48,7 @@ cp "$SOURCE_DIR/Resources/NativeSchemaStrings.json" "$APP_DIR/Contents/Resources
 cp "$SOURCE_DIR/Info.plist" "$APP_DIR/Contents/Info.plist"
 /usr/libexec/PlistBuddy -c "Add :CMMIntegrationChecks bool $with_checks" "$APP_DIR/Contents/Info.plist"
 engine_python="${CSLMM_ENGINE_PYTHON:-$REPO_DIR/.venv/bin/python}"
+"$engine_python" -B "$REPO_DIR/tools/renderer/generate_winui_theme_previews.py" --output "$APP_DIR/Contents/Resources/Themes"
 cat > "$APP_DIR/Contents/Resources/engine/run-engine" <<LAUNCH
 #!/bin/bash
 exec "$engine_python" "$REPO_DIR/dev/CSLModernMapRenderer/main.py" engine

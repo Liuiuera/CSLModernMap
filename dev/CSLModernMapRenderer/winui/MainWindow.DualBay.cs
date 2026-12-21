@@ -162,11 +162,7 @@ public sealed partial class MainWindow
                 Image[] images = [];
                 await Wait(() => (images = Controls().OfType<Image>().ToArray()).Length == 2 &&
                     images.All(img => img.ActualWidth > 0 && img.Source is Microsoft.UI.Xaml.Media.Imaging.BitmapImage { PixelWidth: > 0 }));
-                var ids = images.Select(img => {
-                    var uri = ((Microsoft.UI.Xaml.Media.Imaging.BitmapImage)img.Source).UriSource;
-                    return uri.IsFile ? _themeChoices.Single(t => t.Preview?.UriSource == uri).Id :
-                        Path.GetFileNameWithoutExtension(uri.AbsolutePath);
-                }).ToArray();
+                var ids = images.Select(img => (string)img.Tag).ToArray();
                 if (!ids.SequenceEqual(new[] { first, second })) throw new InvalidDataException("Wrong preview order");
                 var primary = (await ButtonFor("PrimaryButton")).Content?.ToString();
                 var secondary = (await ButtonFor("SecondaryButton")).Content?.ToString();
@@ -179,6 +175,25 @@ public sealed partial class MainWindow
             }
             Task Applied(string id) => Wait(() => !_mapTask.Active && !_appearancePending &&
                 _snapshot.GetProperty("theme").GetString() == id);
+            stage = "theme-preset-previews";
+            var presets = _themeChoices.Where(choice => choice.Group != "personal").ToArray();
+            foreach (var choice in presets)
+            {
+                if (choice.Id == "satellite")
+                {
+                    if (choice.Preview?.UriSource?.AbsolutePath != "/Assets/Themes/satellite.png")
+                        throw new InvalidDataException("Expected the bundled satellite PNG");
+                    continue;
+                }
+                if (choice.VectorPreviewError is not { } loading)
+                    throw new InvalidDataException($"Expected a vector preview for {choice.Id}");
+                if (await loading is { } error)
+                    throw new InvalidDataException($"Could not load {choice.Id}: {error}");
+                if (choice.Preview is not { PixelWidth: 304, PixelHeight: 152 })
+                    throw new InvalidDataException($"Unexpected preview dimensions for {choice.Id}");
+            }
+            Record(new { count = presets.Length });
+
             stage = "theme-appearance-settings";
             await Settings(false);
             var initial = WindowDark ? ElementTheme.Dark : ElementTheme.Light;

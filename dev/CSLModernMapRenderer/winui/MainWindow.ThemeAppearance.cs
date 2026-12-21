@@ -64,7 +64,7 @@ public sealed partial class MainWindow
                 HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
             async void Display(ThemeGalleryChoice entry)
             {
-                var image = new Image { Stretch = Stretch.UniformToFill };
+                var image = new Image { Stretch = Stretch.UniformToFill, Tag = entry.Id };
                 image.ImageFailed += (_, _) => Unavailable();
                 image.Source = entry.Preview;
                 thumbnail.Child = image;

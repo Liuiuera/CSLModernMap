@@ -18,12 +18,14 @@ public sealed class ThemeGalleryChoice
         var previewId = item.PreviewId;
         if (previewId is not null)
         {
-            var uri = previewId.StartsWith("file:", StringComparison.OrdinalIgnoreCase)
-                ? new Uri(previewId) : new Uri($"ms-appx:///Assets/Themes/{previewId}.png");
+            bool external = previewId.StartsWith("file:", StringComparison.OrdinalIgnoreCase);
+            var uri = external ? new Uri(previewId)
+                : previewId == "satellite" ? new Uri("ms-appx:///Assets/Themes/satellite.png")
+                : new Uri(Path.Combine(AppContext.BaseDirectory, "Assets", "Themes", $"{previewId}.pdf"));
             if (PreviewImages.IsVectorThumbnail(uri))
             {
                 Preview = new BitmapImage();
-                VectorPreviewError = LoadVectorPreviewAsync(uri, Preview);
+                VectorPreviewError = LoadVectorPreviewAsync(uri, Preview, external ? 608 : 304);
             }
             else
             {
@@ -48,11 +50,11 @@ public sealed class ThemeGalleryChoice
     public BitmapImage? Preview { get; }
     internal Task<string?>? VectorPreviewError { get; }
 
-    private static async Task<string?> LoadVectorPreviewAsync(Uri uri, BitmapImage bitmap)
+    private static async Task<string?> LoadVectorPreviewAsync(Uri uri, BitmapImage bitmap, int edge)
     {
         try
         {
-            await PreviewImages.LoadVectorThumbnailAsync(uri, bitmap, 608);
+            await PreviewImages.LoadVectorThumbnailAsync(uri, bitmap, edge);
             return null;
         }
         catch (Exception error)

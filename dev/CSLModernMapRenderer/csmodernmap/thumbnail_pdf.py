@@ -31,6 +31,16 @@ class ThumbnailPage:
         else:
             self.commands.append(f"q {width} 0 0 {-height} 0 {height} cm /Background Do Q")
 
+    def fill_path(self, path, color, *, border=None, width=0):
+        """Paint a PDF path that can contain curves and rectangles."""
+        if border is None:
+            self.commands.append(f"{_rgb(color)} rg {path} f")
+        else:
+            self.commands.append(f"{_rgb(color)} rg {_rgb(border)} RG {width:g} w 2 j {path} B")
+
+    def stroke_path(self, path, color, width):
+        self.commands.append(f"{_rgb(color)} RG {width:g} w 1 J 1 j {path} S")
+
     def fill(self, polygons, color, *, border=None, width=0):
         self.commands.append(f"{_rgb(color)} rg")
         if border is not None and width > 0:
