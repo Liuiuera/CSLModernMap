@@ -288,11 +288,11 @@ function syncTerrain(): void {
 const treeNotice = document.createElement('div');
 treeNotice.className = 'query-notice'; treeNotice.hidden = true;
 treeNotice.setAttribute('role', 'status'); document.body.appendChild(treeNotice);
-function syncTrees(): void {
+function syncTrees(duration = CAMERA_TRANSITION_MS): void {
   treeNotice.hidden = true;
   const manifest = currentManifest;
   if (!manifest || !sceneProvider || QUALITY_SAMPLE) return trees.clear();
-  void trees.sync(manifest, sceneProvider, preview3d.mode, terrain.ground).catch(error => {
+  void trees.sync(manifest, sceneProvider, preview3d.mode, terrain.ground, duration).catch(error => {
     trees.clear();
     reportError(error, {sceneId: manifest.sceneId, revision: manifest.revision, stage: 'trees3d'}, false);
     treeNotice.textContent = i18n.t('map_trees3dFailed');
@@ -303,7 +303,7 @@ preview3d.onViewChanged = () => { syncTerrain(); syncTrees(); };
 let nearTrees = map.getZoom() >= TREE_MIN_ZOOM;
 map.on('zoom', () => {
   const near = map.getZoom() >= TREE_MIN_ZOOM;
-  if (near !== nearTrees) { nearTrees = near; syncTrees(); }
+  if (near !== nearTrees) { nearTrees = near; syncTrees(0); }
 });
 const navigation: NavigationControl = new NavigationControl(map,
   () => selectionMode || selectionStart !== null,
@@ -379,7 +379,7 @@ const refreshTrees = installMapControls(map, preview3d, resetMapView, browsing ?
   {
     available: () => !!currentManifest?.trees3d && !QUALITY_SAMPLE,
     enabled: () => trees.enabled,
-    toggle: () => { trees.enabled = !trees.enabled; syncTrees(); },
+    toggle: () => { trees.enabled = !trees.enabled; syncTrees(300); },
   });
 function updateZoomControls(): void {
   previewControls.setZoomAvailability(map.getZoom() < map.getMaxZoom(), map.getZoom() > map.getMinZoom());

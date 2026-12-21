@@ -62,9 +62,10 @@ export const treeFragment = `#version 300 es
 precision highp float;
 in vec3 color;
 in vec3 surface;
+uniform float treeOpacity;
 out vec4 pixel;
 void main() {
   vec3 n = normalize(cross(dFdx(surface), dFdy(surface)));
   float light = .83 + .30 * dot(n, normalize(vec3(-.5,.35,.82)));
-  pixel = vec4(color * light, 1.);
+  pixel = vec4(color * light * treeOpacity, treeOpacity);
 }`;
