@@ -1,13 +1,12 @@
 import type {ExpressionSpecification, Map as MapLibreMap} from 'maplibre-gl';
 import {completedRouteColor, missingRouteTrafficColor, trafficColor} from '../traffic-paint';
 import {arrowOutlineWidth} from './turn-arrows';
-import type {RoadProperties} from './route-stroke';
 import type {DrivingProfile, Edge} from './types';
 
 export type NavigationRoadStyle = {
-  properties: (edge: Edge) => RoadProperties;
+  properties: (edge: Edge) => Record<string, unknown>;
   width: (casing: boolean, alternative?: boolean) => ExpressionSpecification;
-  widthMeters: (properties: RoadProperties) => number;
+  widthMeters: (edge: Edge) => number;
 };
 
 const currentRouteColor: ExpressionSpecification = ['case',
@@ -42,6 +41,12 @@ export function selectableLayers(profile: DrivingProfile): string[] {
   return [casing, road, ...alternatives.map(([id]) => id)];
 }
 const round = {'line-cap': 'round', 'line-join': 'round'} as const;
+export function routeRoadLine(style: NavigationRoadStyle, casing: boolean,
+  color: string | ExpressionSpecification = missingRouteTrafficColor) {
+  return {type: 'line' as const, layout: round, paint: {
+    'line-color': casing ? '#195ba5' : color, 'line-width': style.width(casing),
+  }};
+}
 const roads = ['GROUND', 'ELEVATED', 'TUNNEL'];
 const mode = (name: string): ExpressionSpecification => ['==', ['get', 'mode'], name];
 
@@ -59,10 +64,10 @@ export function addDrivingLayers(map: MapLibreMap, style: NavigationRoadStyle, d
   for (const {profile, casing, road, turn, outline} of drivingLayers) {
     const match: ExpressionSpecification = ['==', ['get', 'routeProfile'], profile];
     const filter: ExpressionSpecification = ['all', match, roadFilter];
-    map.addLayer({id: casing, type: 'line', source, filter, layout: round,
-      paint: {...line, 'line-color': '#195ba5', 'line-width': style.width(true)}});
-    map.addLayer({id: road, type: 'line', source, filter, layout: round,
-      paint: {...line, 'line-color': currentRouteColor, 'line-width': style.width(false)}});
+    for (const [id, outer] of [[casing, true], [road, false]] as const) {
+      const stroke = routeRoadLine(style, outer, currentRouteColor);
+      map.addLayer({id, source, filter, ...stroke, paint: {...stroke.paint, ...line}});
+    }
     const arrow: ExpressionSpecification = ['all', match, mode('TURN_ARROW'), ['>=', ['zoom'], ['get', 'minZoom']]];
     map.addLayer({id: turn, type: 'fill', source, filter: arrow,
       paint: {'fill-color': '#ffffff', 'fill-opacity': 0, 'fill-opacity-transition': {duration: 0}}});

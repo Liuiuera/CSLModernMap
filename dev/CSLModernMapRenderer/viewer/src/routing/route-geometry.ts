@@ -1,13 +1,13 @@
 import {cumulative, geo, edgesById, traversalPoints} from './geometry';
-import {overviewStrokes, routeStrokeFeatures, type RoadProperties, type RouteStroke} from './route-stroke';
+import {overviewStrokes, routeStrokeFeatures, type RouteStroke} from './route-stroke';
 import {turnArrowFeatures} from './turn-arrows';
 import type {DrivingCandidate, DrivingProfile, Edge, NavigationPackage, RouteResult} from './types';
 
-type RoutePaint = {properties: RoadProperties; width: number};
+type RoutePaint = {properties: Record<string, unknown>; width: number};
 export type RoutePaints = Map<string, RoutePaint>;
 
 function routeParts(data: Pick<NavigationPackage, 'edges' | 'geometries'>, route: RouteResult,
-                    properties: (edge: Edge) => RoadProperties): RouteStroke[] {
+                    properties: (edge: Edge) => Record<string, unknown>): RouteStroke[] {
   const byId = edgesById(data.edges);
   return route.traversals.map(traversal => {
     const edge = byId.get(traversal.edgeId)!;
@@ -19,7 +19,7 @@ function routeParts(data: Pick<NavigationPackage, 'edges' | 'geometries'>, route
 }
 
 export function transitGeometry(network: NavigationPackage, route: RouteResult,
-                                properties: (edge: Edge) => RoadProperties): GeoJSON.Feature[] {
+                                properties: (edge: Edge) => Record<string, unknown>): GeoJSON.Feature[] {
   const data = network.transit!;
   const parts = routeParts(data, route, properties);
   const features: GeoJSON.Feature[] = [];
@@ -40,10 +40,9 @@ export function prepareDrivingRoutes(network: NavigationPackage, candidates: Dri
   return candidates.map(({route}) => {
     const profile = route.costProfile;
     const parts = routeParts(network, route, edge => paints.get(edge.id)!.properties);
-    const lengths = cumulative(route.geometry);
-    const arrows = turnArrowFeatures(network, route, lengths, parts, edge => paints.get(edge.id)!.width);
+    const arrows = turnArrowFeatures(network, route, parts, edge => paints.get(edge.id)!.width);
     // 只有模拟导航需要每两米更新一次进度。选线时保留路况和路宽过渡即可。
     const strokes = routeStrokeFeatures(parts);
-    return {profile, parts, strokes, overview: overviewStrokes(route, lengths, strokes), arrows};
+    return {profile, parts, strokes, overview: overviewStrokes(route.geometry, strokes), arrows};
   });
 }

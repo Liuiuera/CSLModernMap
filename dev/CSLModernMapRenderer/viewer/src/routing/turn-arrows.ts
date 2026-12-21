@@ -106,12 +106,12 @@ export function arrowPolygons(input: Point[], width: number): Point[][][] {
   return polygonClipping.union([ring]);
 }
 
-export function turnArrowFeatures(data: NavigationPackage, route: RouteResult, lengths: number[],
+export function turnArrowFeatures(data: NavigationPackage, route: RouteResult,
   strokes: RouteStroke[], widthMeters: (edge: Edge) => number): GeoJSON.Feature[] {
   if (strokes.length < 2) return [];
   const turns = routeTurns(data, strokes);
   if (!turns.length) return [];
-  const total = lengths.at(-1)!;
+  const lengths = cumulative(route.geometry), total = lengths.at(-1)!;
   return turns.flatMap((turn, i) => {
     const incoming = strokes[turn.edgeIndex-1].edge, outgoing = strokes[turn.edgeIndex].edge;
     const width = Math.max(widthMeters(incoming), widthMeters(outgoing))*1.35;

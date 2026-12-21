@@ -1,5 +1,4 @@
 import {metersPerPixelAtZero} from './routing/geometry';
-import type {RoadProperties} from './routing/route-stroke';
 import type {ExpressionSpecification as Expr} from 'maplibre-gl';
 import {trafficRamp} from './traffic-paint';
 
@@ -89,10 +88,10 @@ export function navigationWidth(theme: Theme, casing: boolean, alternative = fal
       ['*', alternative ? 1.3 : 1.6, ['case', ['>', ['get', 'surfaceWidth'], 0],
         ['*', ['get', 'surfaceWidth'], pixelsPerMeter(z)], width]]]]]);
 }
-export function navigationWidthMeters(theme: Theme, properties: RoadProperties): number {
-  if (properties.surfaceWidth > 0) return properties.surfaceWidth/2;
-  const paint = theme?.levels[properties.styleKey];
-  return (paint?.lineWidth ?? 0)/(pixelsPerMeter(18)*2);
+export function navigationWidthMeters(theme: Theme, properties: Record<string, unknown>): number {
+  if (Number(properties.surfaceWidth) > 0) return Number(properties.surfaceWidth)/2;
+  const paint = theme?.levels?.[String(properties.styleKey)];
+  return Number(paint?.lineWidth ?? 0)/(pixelsPerMeter(18)*2);
 }
 
 type TrafficLayer = {id: string; direction?: 'forward' | 'backward'; casing: boolean};

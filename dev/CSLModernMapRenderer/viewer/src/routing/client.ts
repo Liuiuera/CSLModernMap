@@ -71,8 +71,8 @@ export class RoutingClient {
     const edges = edgesById(this.data.edges), paints: RoutePaints = new Map();
     for (const {route} of candidates) for (const {edgeId} of route.traversals) {
       if (paints.has(edgeId)) continue;
-      const properties = style.properties(edges.get(edgeId)!);
-      paints.set(edgeId, {properties, width: style.widthMeters(properties)});
+      const edge = edges.get(edgeId)!;
+      paints.set(edgeId, {properties: style.properties(edge), width: style.widthMeters(edge)});
     }
     return await this.send('prepareDrivingRoutes', {candidates, paints}, 20000) as DrivingGeometry[];
   }

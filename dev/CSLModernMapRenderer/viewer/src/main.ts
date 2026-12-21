@@ -286,7 +286,7 @@ const navigation: NavigationControl = new NavigationControl(map,
   () => selectionMode || selectionStart !== null,
   navigationPlaceAt, {properties: navigationRoadStyle,
     width: (casing, alternative) => navigationWidth(currentTheme?.road, casing, alternative),
-    widthMeters: properties => navigationWidthMeters(currentTheme?.road, properties)}, preview3d);
+    widthMeters: edge => navigationWidthMeters(currentTheme?.road, navigationRoadStyle(edge))}, preview3d);
 navigation.onNavigationOpened = () => postEvent('navigationOpened');
 let rideRoute: RouteResult | null = null;
 let rideStopIds = new Set<string>(), rideLineIds = new Set<number>();

@@ -95,6 +95,11 @@ for (const query of input.queries) {
       if (workerReply.status !== 'ok') return workerReply;
       await handleWorkerMessage({data: {...identity, type: 'drivingCandidatesQuery', requestId: 2,
         origin: snap(query.origin), destination: snap(query.destination), ...query.preferences}});
+      if (query.prepare && workerReply.status === 'ok') {
+        const paints = new Map(input.package.edges.map(edge => [edge.id, {properties: {physicalWidth: 12}, width: 6}]));
+        await handleWorkerMessage({data: {...identity, type: 'prepareDrivingRoutes', requestId: 3,
+          candidates: workerReply.result, paints}});
+      }
       return workerReply;
     }
     router ??= new Router(input.package);
@@ -387,6 +392,38 @@ def test_driving_candidates_merge_paths_and_preserve_highway_preference(node_rou
     for candidates, avoid in ((all_routes, False), (local_routes, True)):
         for candidate in candidates:
             assert candidate['route'].get('avoidHighways', False) is avoid
+
+
+def test_worker_prepares_distinct_driving_routes_without_simulation_cuts(node_router):
+    source = driving_alternatives((20, 'BRANCH', None), (21, 'HIGHWAY', [50, 0, 30]))
+    source.networks[1].car_speed.update(forward=5)
+    source.networks[2].car_speed.update(forward=30)
+    package = compile_navigation(source)
+    options = {**query([10, .5], [30, .5]), 'worker': True}
+    candidates, prepared = node_router(package, [options, {**options, 'prepare': True}])['results']
+    assert prepared['status'] == 'ok' and prepared['requestId'] == 3
+    assert len(prepared['result']) == 2
+    for candidate, drawing in zip(candidates['result'], prepared['result'], strict=True):
+        route = candidate['route']
+        assert drawing['profile'] == route['costProfile']
+        assert [part['edge']['id'] for part in drawing['parts']] == route['edgeIds']
+        assert len(drawing['strokes']) == 3
+        assert drawing['strokes'][-1]['properties']['routeEnd'] == pytest.approx(route['distanceM'])
+        assert all(f['properties']['routeProfile'] == drawing['profile'] for f in drawing['strokes'] + drawing['arrows'])
+
+
+def test_driving_overview_simplifies_across_traffic_boundary(node_router):
+    nodes = {1: [0, 0, 0], 2: [50, 0, 5], 3: [100, 0, 0], 4: [100, 0, 100]}
+    source = driving_document([(11, 1, 2, True), (12, 2, 3, True), (13, 3, 4, True)], nodes)
+    source.traffic['segments'][0]['lanes'][0]['congestion'] = .9
+    options = {**query([11, 0], [13, 1]), 'worker': True, 'prepare': True}
+    route = node_router(compile_navigation(source), [options])['results'][0]['result'][0]
+    first, second = route['overview']
+    a, b = first['geometry']['coordinates'], second['geometry']['coordinates']
+    assert [first['properties']['congestion'], second['properties']['congestion']] == [.9, 0]
+    assert a[-1] == b[0] and a[-1][0] == 0
+    assert b[-2][0] == 0 and b[-1][0] < 0  # 保留直角转弯
+    assert route['parts'][0]['points'][-1] == nodes[2]
 
 
 def driving_alternatives(*roads):
