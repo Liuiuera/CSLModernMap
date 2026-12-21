@@ -537,7 +537,7 @@ export class PreviewControls {
         option.onpointerenter = () => this.searchMap.hover(start + index);
         option.onpointerleave = () => this.searchMap.hover(-1);
         option.append(name);
-        if (item.context) {
+        if (item.context && item.context !== item.name) {
           const context = document.createElement('small');
           context.textContent = item.context; name.append(context);
         }
@@ -574,15 +574,13 @@ export class PreviewControls {
     this.searchMap.hover(index);
     this.results.querySelector('.pin-hover')?.classList.remove('pin-hover');
     if (index < 0) return;
-    let count = index + 1;
-    for (const group of this.groups) {
-      if (count > group.items.length) { count -= group.items.length; continue; }
-      const limit = this.limits.get(group.key) ?? 5;
-      if (this.collapsed.delete(group.key) || count > limit) {
-        this.limits.set(group.key, Math.max(count, limit));
-        this.renderResults();
-      }
-      break;
+    const item = this.matches[index];
+    const group = this.groups.find(group => group.items.includes(item))!;
+    const count = group.items.indexOf(item) + 1;
+    const expanded = this.collapsed.delete(group.key);
+    if (expanded || count > (this.limits.get(group.key) ?? 5)) {
+      this.limits.set(group.key, Math.max(count, this.limits.get(group.key) ?? 5));
+      this.renderResults();
     }
     const row = this.results.querySelector<HTMLElement>(`[data-index="${index}"]`)!;
     row.classList.add('pin-hover'); row.scrollIntoView({block: 'nearest'});
@@ -634,9 +632,8 @@ export class PreviewControls {
 
   pickResult(props?: Feature['properties']): boolean {
     if (this.results.hidden) return false;
-    const item = props && this.matches.find(item => item.kind === 'road'
-      ? props.roadId != null && item.name === props.name
-      : item.feature.properties.featureId === props.featureId);
+    const item = props && this.matches.find(item => item.feature.properties.featureId === props.featureId
+      || (props.roadId != null && item.roadParts?.some(part => part.properties.roadId === props.roadId)));
     if (item) this.choose(item);
     return true;
   }

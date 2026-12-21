@@ -49,7 +49,7 @@ function roadReference(parts: SearchFeature[]) {
 export function searchCandidates(sources: SearchSources): Candidate[] {
   const unique = new Map<string, Candidate>();
   const add = (key: string, kind: Candidate['kind'], feature: SearchFeature, poi = false) => {
-    const props = feature.properties, name = props.name?.trim();
+    const props = feature.properties, name = String(props.name ?? '').trim();
     if (kind === 'road') {
       if (!name || props.geometryRole === 'road-boundary') return;
       key = 'roads:' + name;
