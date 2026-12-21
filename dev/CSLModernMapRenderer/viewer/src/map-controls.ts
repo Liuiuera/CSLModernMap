@@ -116,15 +116,24 @@ export function installMapControls(map: MapLibreMap, preview3d: Preview3D, fit: 
   const menu = document.createElement('section');
   const sizes = quality && sizeEditor(quality, apply);
   menu.className = 'map-menu'; menu.id = 'map-menu'; menu.hidden = true;
-  const trigger = button('', mapIcon('settings'), () => open(menu.hidden));
+  const trigger = button('', mapIcon('settings'), () => open(menu.hidden ? menu : null));
   trigger.className = 'map-settings'; trigger.setAttribute('aria-controls',menu.id);
   const threeD = document.querySelector<HTMLButtonElement>('.preview-3d-toggle')!;
-  const open = (show: boolean) => {
-    menu.hidden = !show;
+  const popup = document.createElement('section');
+  popup.id = 'preview-3d-menu';
+  threeD.after(popup);
+  threeD.setAttribute('aria-controls', popup.id);
+  threeD.onclick = () => open(popup.hidden ? popup : null);
+  const open = (target: HTMLElement | null) => {
+    menu.hidden = target !== menu;
+    popup.hidden = target !== popup;
     if (sizes) sizes.hidden = true;
-    trigger.setAttribute('aria-expanded',String(show));
-    if (show) {
+    trigger.setAttribute('aria-expanded', String(!menu.hidden));
+    threeD.setAttribute('aria-expanded', String(!popup.hidden));
+    if (target) {
       openPreviewPanel(root, 'settings');
+      // 两个入口共用同一组视图卡片。
+      target.prepend(views);
       views.hidden = threeD.disabled;
       for (const input of views.querySelectorAll('input')) {
         input.checked = input.value === preview3d.mode;
@@ -134,15 +143,19 @@ export function installMapControls(map: MapLibreMap, preview3d: Preview3D, fit: 
     }
   };
   const item = (key: string, icon: ControlIcon | 'scale', action: () => void) => {
-    const b = button('', icon === 'scale' ? mapIcon('scale') : controlIcon(icon), () => { action(); open(false); });
+    const b = button('', icon === 'scale' ? mapIcon('scale') : controlIcon(icon), () => { action(); open(null); });
     b.dataset.menuKey = key; menu.append(b); return b;
   };
   const views = optionCards('explore', ['flat', 'buildings', 'terrain'], preview3d.mode, mode => {
+    // 先退出导航跟随，避免停止入场动画时取消新的镜头过渡。
+    preview3d.onToggle(mode as ViewMode);
     preview3d.setMode(mode as ViewMode, true, CAMERA_TRANSITION_MS);
-    open(false);
+    open(null);
   });
   views.dataset.simulationLabel = 'view';
-  menu.append(views);
+  views.onclick = event => {
+    if (event.target instanceof HTMLInputElement && event.target.value === preview3d.mode) open(null);
+  };
   if (window.cmmOpenMap) item('map_open', 'map', window.cmmOpenMap);
   item(quality ? 'map_home' : 'controls_fit', 'zoom-scan', fit);
   if (sizes) {
@@ -167,19 +180,23 @@ export function installMapControls(map: MapLibreMap, preview3d: Preview3D, fit: 
     }
   };
   translate(); i18n.on('languageChanged', translate);
-  search.parentElement!.append(trigger, menu); open(false);
+  search.parentElement!.append(trigger, menu); open(null);
+  map.on('resize', () => {
+    if (!popup.hidden && !threeD.getClientRects().length) open(null);
+  });
   root.addEventListener('previewpanelopen', event => {
-    if ((event as CustomEvent<PreviewPanel>).detail !== 'settings') open(false);
+    if ((event as CustomEvent<PreviewPanel>).detail !== 'settings') open(null);
   });
   const closeMenu = () => {
     if (sizes && !sizes.hidden) sizes.hidden = true;
-    else if (!menu.hidden) open(false);
+    else if (!menu.hidden || !popup.hidden) open(null);
     else return false;
     return true;
   };
   document.addEventListener('keydown', e => {
+    const opener = popup.hidden ? trigger : threeD;
     if (e.key === 'Escape' && !e.defaultPrevented && closeMenu()) {
-      e.preventDefault(); e.stopPropagation(); trigger.focus();
+      e.preventDefault(); e.stopPropagation(); opener.focus();
     }
   });
   if (window.cmmOpenMap) window.cmmBack = () => {
@@ -191,6 +208,8 @@ export function installMapControls(map: MapLibreMap, preview3d: Preview3D, fit: 
   };
   // 系统侧滑返回会取消触摸，按下时就收起菜单会让一次返回关闭两层。
   document.addEventListener('pointerup', e => {
-    if (!menu.hidden && !menu.contains(e.target as Node) && !trigger.contains(e.target as Node)) open(false);
+    const target = e.target as Node;
+    if (!menu.hidden && !menu.contains(target) && !trigger.contains(target)) open(null);
+    if (!popup.hidden && !popup.contains(target) && !threeD.contains(target)) open(null);
   }, true);
 }

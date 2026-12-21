@@ -54,12 +54,6 @@ export class Preview3D implements IControl {
     this.map = map;
     this.root.className = 'maplibregl-ctrl maplibregl-ctrl-group preview-3d';
     this.button.type = 'button'; this.button.className = 'preview-3d-toggle';
-    this.button.onclick = () => {
-      const mode = this.enabled ? 'flat' : this.canShowTerrain ? 'terrain' : 'buildings';
-      // 先退出导航跟随，避免停止入场动画时取消新的镜头过渡。
-      this.onToggle(mode);
-      this.setMode(mode, true, CAMERA_TRANSITION_MS);
-    };
     this.notice.className = 'preview-3d-notice'; this.notice.setAttribute('role', 'status');
     this.closeNotice.type = 'button'; this.closeNotice.className = 'preview-3d-notice-close';
     this.closeNotice.textContent = '×';

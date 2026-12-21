@@ -27,10 +27,17 @@ import WebKit
         if (!fit) throw new Error('Missing fit map button');
         fit.click();
         const before = (await settle(0)).state;
-        button.click();
+        const choose = mode => {
+            const before = camera().mode;
+            button.click();
+            const menu = document.querySelector('#preview-3d-menu');
+            if (menu.hidden || camera().mode !== before) throw new Error('3D menu changed the camera');
+            menu.querySelector('input[value="' + mode + '"]').click();
+        };
+        choose('buildings');
         const raised = await settle(52);
         const pressed = button.getAttribute('aria-pressed');
-        button.click();
+        choose('flat');
         const lowered = await settle(0);
         return {before, raised, lowered, pressed, finalPressed: button.getAttribute('aria-pressed'),
                 reducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches};
