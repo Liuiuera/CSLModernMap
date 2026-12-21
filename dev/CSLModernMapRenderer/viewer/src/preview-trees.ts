@@ -7,7 +7,6 @@ import {treeFragment, treeModel, treeVertex} from './tree-models';
 
 const BLOCK = 256;
 export const TREE_MIN_ZOOM = 16;
-const TREE_FULL_ZOOM = 16.5;
 const ID = 'preview-trees';
 type Ground = (x: number, z: number) => number;
 type Block = {x: number; z: number; start: number; end: number};
@@ -46,12 +45,24 @@ class TreeLayer implements CustomLayerInterface {
   private matrix!: WebGLUniformLocation | null;
   private form!: WebGLUniformLocation | null;
   private opacityUniform!: WebGLUniformLocation | null;
-  opacity = 0;
+  private opacity = 0;
+  private target = 0;
+  private lastFrame = 0;
   private readonly local = new Float32Array(16);
   private batches: Batch[] = [];
   private area = '';
 
-  constructor(private readonly data: ReturnType<typeof decode>, private ground?: Ground) {}
+  constructor(private readonly data: ReturnType<typeof decode>, private ground: Ground | undefined,
+              private readonly fadeDuration: number, private readonly onHidden: () => void) {}
+
+  setVisible(visible: boolean) {
+    const target = visible ? 1 : 0;
+    if (target === this.target) return;
+    this.target = target;
+    this.lastFrame = performance.now();
+    if (!this.fadeDuration || matchMedia('(prefers-reduced-motion: reduce)').matches) this.opacity = target;
+    this.map.triggerRepaint();
+  }
 
   setGround(ground?: Ground) {
     if (ground === this.ground) return;
@@ -128,34 +139,33 @@ class TreeLayer implements CustomLayerInterface {
   }
 
   render(gl: WebGL2RenderingContext, options: CustomRenderMethodInput) {
-    const zoom = (this.map.getZoom() - TREE_MIN_ZOOM) / (TREE_FULL_ZOOM - TREE_MIN_ZOOM);
-    const alpha = this.opacity * Math.min(1, zoom);
-    if (alpha <= 0) return;
-    this.update(gl);
+    if (this.opacity !== this.target) {
+      const now = performance.now(), step = (now - this.lastFrame) / this.fadeDuration;
+      this.lastFrame = now;
+      this.opacity = this.target ? Math.min(1, this.opacity + step) : Math.max(0, this.opacity - step);
+      if (this.opacity !== this.target) this.map.triggerRepaint();
+    }
+    if (!this.opacity) {
+      // 等地图绘制完本帧再卸载，避免在遍历图层时修改图层列表。
+      if (!this.target) this.map.once('render', this.onHidden);
+      return;
+    }
+    // 缩远淡出时沿用当前批次，不为即将隐藏的树木扩展视口。
+    if (this.target || !this.area) this.update(gl);
     const m = options.defaultProjectionData.mainMatrix;
     this.local.set(m);
     for (let i = 0; i < 4; i++) this.local[12+i] = m[12+i] + .5*(m[i]+m[i+4]);
     gl.disable(gl.CULL_FACE);
     gl.useProgram(this.draw);
     gl.uniformMatrix4fv(this.matrix, false, this.local);
-    gl.uniform1f(this.opacityUniform, alpha);
-    if (alpha < 1) {
-      // 先写入最近表面的深度，避免树冠和背面反复混色。
-      gl.colorMask(false, false, false, false);
-      this.drawBatches(gl);
-      gl.colorMask(true, true, true, true);
-    }
-    this.drawBatches(gl);
-    gl.bindVertexArray(null);
-  }
-
-  private drawBatches(gl: WebGL2RenderingContext) {
+    gl.uniform1f(this.opacityUniform, this.opacity);
     this.batches.forEach((batch, form) => {
       if (!batch.count) return;
       gl.bindVertexArray(batch.vao);
       gl.uniform1i(this.form, form);
       gl.drawArraysInstanced(gl.TRIANGLES, 0, batch.vertices, batch.count);
     });
+    gl.bindVertexArray(null);
   }
 
   onRemove(_map: MapLibreMap, gl: WebGL2RenderingContext) {
@@ -174,14 +184,10 @@ export class PreviewTrees {
   private request?: {controller: AbortController; ground?: Ground; provider: ResourceProvider};
   private data?: ReturnType<typeof decode>;
   private layer?: TreeLayer;
-  private frame = 0;
-  private target = 0;
 
-  constructor(private readonly map: MapLibreMap) {}
+  constructor(private readonly map: MapLibreMap, private readonly fadeDuration: number) {}
 
   clear(keepKey?: string) {
-    cancelAnimationFrame(this.frame);
-    this.target = 0;
     this.request?.controller.abort();
     this.request = undefined;
     if (this.layer && this.map.getLayer(ID)) this.map.removeLayer(ID);
@@ -190,32 +196,16 @@ export class PreviewTrees {
     this.key = keepKey;
   }
 
-  private fade(layer: TreeLayer, target: 0 | 1, duration: number) {
-    if (target === this.target) return;
-    this.target = target;
-    cancelAnimationFrame(this.frame);
-    const from = layer.opacity, start = performance.now();
-    const ms = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : duration * Math.abs(target - from);
-    const step = () => {
-      const t = ms ? Math.min(1, (performance.now() - start) / ms) : 1;
-      layer.opacity = from + (target - from) * t;
-      if (t < 1) this.frame = requestAnimationFrame(step);
-      else if (!target) return this.clear(this.key);
-      this.map.triggerRepaint();
-    };
-    step();
-  }
-
-  async sync(manifest: SceneManifest, provider: ResourceProvider, mode: Preview3D['mode'], ground: Ground | undefined, duration: number) {
+  async sync(manifest: SceneManifest, provider: ResourceProvider, mode: Preview3D['mode'], ground?: Ground) {
     const source = manifest.trees3d;
     if (!source) return this.clear();
     const key = JSON.stringify([manifest.sceneId, manifest.world.bounds, source.url]);
-    if (this.map.getZoom() < TREE_MIN_ZOOM) return this.clear(key);
-    const show = this.enabled && (mode === 'buildings' || (mode === 'terrain' && !!ground));
+    const show = this.enabled && this.map.getZoom() >= TREE_MIN_ZOOM &&
+      (mode === 'buildings' || (mode === 'terrain' && !!ground));
     if (key === this.key) {
       if (this.layer) {
         this.layer.setGround(ground);
-        return this.fade(this.layer, show ? 1 : 0, duration);
+        return this.layer.setVisible(show);
       }
       if (show && this.request?.provider === provider && this.request.ground === ground) return;
     }
@@ -235,8 +225,11 @@ export class PreviewTrees {
         if (this.request?.controller === controller) this.request = undefined;
       }
     }
-    this.layer = new TreeLayer(this.data, ground);
-    this.map.addLayer(this.layer);
-    this.fade(this.layer, 1, duration);
+    const layer = new TreeLayer(this.data, ground, this.fadeDuration, () => {
+      if (this.layer === layer) this.clear(key);
+    });
+    this.layer = layer;
+    this.map.addLayer(layer);
+    layer.setVisible(true);
   }
 }
