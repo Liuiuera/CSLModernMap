@@ -104,6 +104,21 @@ public sealed partial class MainWindow
 
         async Task CheckAppearance()
         {
+            stage = "range-previews";
+            var profile = await _engine.RequestAsync("getRangeProfile");
+            var previews = profile.GetProperty("previews");
+            foreach (var key in new[] { "city", "world" })
+            {
+                var url = previews.GetProperty(key).GetString()!;
+                var bitmap = await PreviewImages.LoadAsync(url);
+                if (!PreviewImages.IsVectorThumbnail(new Uri(url)) || bitmap.PixelWidth <= 0 || bitmap.PixelHeight <= 0)
+                    throw new InvalidDataException($"Missing vector range preview for {key}");
+            }
+            var range = new MapRangePreview(176);
+            await range.LoadAsync(profile, () => true, () => { });
+            if (!range.HasMap) throw new InvalidDataException("Range overview did not load");
+            Record();
+
             stage = "theme-groups";
             var groups = _themeChoices.GroupBy(item => item.Category).Select(group => group.Count()).ToArray();
             if (!groups.SequenceEqual(new[] { 6, 6 }) || _themeChoices[0].GalleryName != _themeChoices[6].GalleryName)

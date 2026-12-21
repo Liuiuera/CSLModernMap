@@ -20,8 +20,16 @@ public sealed class ThemeGalleryChoice
         {
             var uri = previewId.StartsWith("file:", StringComparison.OrdinalIgnoreCase)
                 ? new Uri(previewId) : new Uri($"ms-appx:///Assets/Themes/{previewId}.png");
-            Preview = new BitmapImage { CreateOptions = uri.IsFile ? BitmapCreateOptions.IgnoreImageCache : BitmapCreateOptions.None,
-                UriSource = uri };
+            if (PreviewImages.IsVectorThumbnail(uri))
+            {
+                Preview = new BitmapImage();
+                VectorPreviewError = LoadVectorPreviewAsync(uri, Preview);
+            }
+            else
+            {
+                Preview = new BitmapImage { CreateOptions = uri.IsFile ? BitmapCreateOptions.IgnoreImageCache : BitmapCreateOptions.None,
+                    UriSource = uri };
+            }
         }
     }
 
@@ -38,4 +46,19 @@ public sealed class ThemeGalleryChoice
         _ => "ThemeEditor_Personal"
     });
     public BitmapImage? Preview { get; }
+    internal Task<string?>? VectorPreviewError { get; }
+
+    private static async Task<string?> LoadVectorPreviewAsync(Uri uri, BitmapImage bitmap)
+    {
+        try
+        {
+            await PreviewImages.LoadVectorThumbnailAsync(uri, bitmap, 608);
+            return null;
+        }
+        catch (Exception error)
+        {
+            return error.Message;
+        }
+    }
+
 }
