@@ -24,6 +24,9 @@ def theme_previews(tmp_path_factory):
     output = tmp_path_factory.mktemp("theme-previews")
     generator = Path(__file__).parents[2] / "tools/renderer/generate_winui_theme_previews.py"
     subprocess.run([sys.executable, "-B", str(generator), "--output", str(output)], check=True)
+    icons = {path.stem: path.read_bytes() for path in output.glob("*.pdf")}
+    assert icons.keys() == PRESET_LABELS.keys() - {"satellite"}
+    assert len(set(icons.values())) == len(icons)
     return output
 
 

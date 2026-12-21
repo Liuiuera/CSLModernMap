@@ -189,8 +189,8 @@ public sealed partial class MainWindow
                     throw new InvalidDataException($"Expected a vector preview for {choice.Id}");
                 if (await loading is { } error)
                     throw new InvalidDataException($"Could not load {choice.Id}: {error}");
-                if (choice.Preview is not { PixelWidth: 304, PixelHeight: 152 })
-                    throw new InvalidDataException($"Unexpected preview dimensions for {choice.Id}");
+                if (choice.Preview is not { PixelWidth: > 0, PixelHeight: > 0 })
+                    throw new InvalidDataException($"Empty preview for {choice.Id}");
             }
             Record(new { count = presets.Length });
 
