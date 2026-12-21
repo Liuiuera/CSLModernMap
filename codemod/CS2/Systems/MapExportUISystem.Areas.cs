@@ -12,6 +12,8 @@ namespace CSLModernMap.Systems
     /// <summary>采集区域和行政区数据</summary>
     public sealed partial class MapExportUISystem
     {
+        private static int AreaId(Entity area) => area.Index + 1;
+
         private sealed class AreaExportResult
         {
             internal int AreaCount;
@@ -70,7 +72,7 @@ namespace CSLModernMap.Systems
                 var name = GetRenderedDisplayName(names, owner == Entity.Null ? area : owner, "areas", out var custom);
                 entries.Add(new AreaEntry
                 {
-                    Id = area.Index + 1,
+                    Id = AreaId(area),
                     Owner = owner == Entity.Null ? (int?)null : owner.Index,
                     Zone = zone,
                     Name = name.Length > 0 ? name : asset,

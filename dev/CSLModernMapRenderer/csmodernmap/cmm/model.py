@@ -942,6 +942,10 @@ class Building(_Serializable):
     base_elevation_m: float | None = None
     height_source: str = ""
     growth_initial: bool = False
+    district_id: int | None = None
+    access_segment_id: int | None = None  # CS1 接入路段
+    address: str = ""  # CS2 按游戏语言格式化的街道和门牌，不含行政区或商户
+    brand_name: str = ""
 
     def __post_init__(self) -> None:
         self.id = int(self.id)
@@ -956,6 +960,8 @@ class Building(_Serializable):
             self.footprint = Polygon.from_dict(self.footprint)
         self.parent_id = None if self.parent_id is None else int(self.parent_id)
         self.area_id = None if self.area_id is None else int(self.area_id)
+        self.district_id = None if self.district_id is None else int(self.district_id)
+        self.access_segment_id = None if self.access_segment_id is None else int(self.access_segment_id)
         self.station_id = None if self.station_id is None else int(self.station_id)
         self.child_ids = [int(item) for item in self.child_ids]
         # 不完整的高度数据不影响平面轮廓。
@@ -971,11 +977,15 @@ class Building(_Serializable):
         # 早期 CMM 读取器使用单个子建筑编号。不得重新引入已匿名化或清除的引用。
         result["parent_building_id"] = str(self.parent_id) if self.parent_id else ""
         result["sub_building_id"] = str(self.child_ids[0]) if self.child_ids else ""
+        for key in ("district_id", "access_segment_id", "address", "brand_name"):
+            if result[key] in (None, ""):
+                del result[key]
         return result
 
     @classmethod
     def from_dict(cls, value: Mapping[str, Any]) -> "Building":
-        for key in ("category_id", "category_name", "category_locale", "growth_kind", "growth_use"):
+        for key in ("category_id", "category_name", "category_locale", "growth_kind", "growth_use",
+                    "address", "brand_name"):
             if key in value and not isinstance(value[key], str):
                 raise ValueError(f"building {value.get('id')}: {key} must be a string")
         parent = value.get("parent_id")
@@ -993,6 +1003,10 @@ class Building(_Serializable):
             parent_id=parent,
             child_ids=children,
             area_id=value.get("area_id"),
+            district_id=value.get("district_id"),
+            access_segment_id=value.get("access_segment_id"),
+            address=value.get("address", "").strip(),
+            brand_name=value.get("brand_name", "").strip(),
             station_id=value.get("station_id"),
             **_growth_fields(value),
             source_raw=value.get("source_raw", ""),

@@ -369,6 +369,9 @@ def _ordered_road_features(scene, order, *, footprint_factors, growth=None, anch
                     coordinates = [[[world_to_geo(x, z) for x, z in ring]
                                     for ring in polygon] for polygon in polygons]
                     feature = _road_surface_feature(road, navigation_anchor, geometry=_polygons(coordinates))
+                    # 搜索沿中心线高亮。放在要素顶层，避免复制到路面边界属性中。
+                    if feature["properties"]["name"]:
+                        feature["searchLine"] = _line_geometry(piece.points if len(pieces) > 1 else road.points)
                     feature['properties'].update(styleKey=_road_style_key(region.road),
                         styleOwnerId=region.road.id)
                     if piece.paints:

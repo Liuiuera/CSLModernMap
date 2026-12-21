@@ -20,6 +20,8 @@
   "search_group_road": "Дороги",
   "search_group_area": "Районы",
   "search_group_poi": "Другие места",
+  "place_height": "Высота здания",
+  "place_footprint": "Площадь застройки",
   "search_more": "Показать ещё",
   "search_count": "({{number}})",
   "satellite_texture_limit": "Размер спутникового снимка ({{size}}) превышает предельный размер текстуры устройства ({{limit}}).",

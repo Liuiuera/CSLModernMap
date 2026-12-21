@@ -20,6 +20,8 @@
   "search_group_road": "Straßen",
   "search_group_area": "Gebiete",
   "search_group_poi": "Weitere Orte",
+  "place_height": "Gebäudehöhe",
+  "place_footprint": "Grundfläche",
   "search_more": "Mehr anzeigen",
   "search_count": "({{number}})",
   "satellite_texture_limit": "Die Größe des Satellitenbilds ({{size}}) überschreitet das Texturlimit des Geräts ({{limit}}).",

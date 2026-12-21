@@ -20,6 +20,8 @@
   "search_group_road": "도로",
   "search_group_area": "구역",
   "search_group_poi": "기타 장소",
+  "place_height": "건물 높이",
+  "place_footprint": "건축 면적",
   "search_more": "더 보기",
   "search_count": "({{number}})",
   "satellite_texture_limit": "위성 이미지 크기({{size}})가 기기의 텍스처 한도({{limit}})를 초과합니다.",

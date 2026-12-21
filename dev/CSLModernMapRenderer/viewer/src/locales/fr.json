@@ -20,6 +20,8 @@
   "search_group_road": "Routes",
   "search_group_area": "Zones",
   "search_group_poi": "Autres lieux",
+  "place_height": "Hauteur du bâtiment",
+  "place_footprint": "Emprise au sol",
   "search_more": "Afficher plus",
   "search_count": "({{number}})",
   "satellite_texture_limit": "L’image satellite ({{size}}) dépasse la taille maximale des textures de cet appareil ({{limit}}).",

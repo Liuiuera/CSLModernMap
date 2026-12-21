@@ -91,7 +91,7 @@ body:not(.with-scale) .maplibregl-ctrl-scale { display:none; }
   }
   & :is(.preview-search-results,.preview-search-status,.map-categories) { pointer-events:auto; }
   & .preview-search-option { min-height:39px; padding:7px 12px; font-size:14px; }
-  & .preview-search-option small { margin-left:auto; max-width:45%; color:var(--muted); text-overflow:ellipsis; overflow:hidden; white-space:nowrap; }
+  & .preview-search-option small { display:block; margin-top:3px; color:var(--muted); }
   & .preview-search-option :is(svg,canvas) { flex-basis:20px; width:20px; height:20px; }
   & .preview-search-heading { padding:8px 11px; color:var(--muted); font-size:12px; }
   & .preview-transit-details { position:fixed; inset:auto 0 0; width:100%; max-width:none; border-radius:22px 22px 0 0; }

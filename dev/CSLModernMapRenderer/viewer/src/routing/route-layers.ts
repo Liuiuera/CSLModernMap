@@ -68,20 +68,29 @@ export function routeGeometry(network: NavigationPackage, selected: RouteResult,
   return {features, strokes: selectedStrokes, arrows};
 }
 
+export const searchRoadLayers = [['search-road-casing', true], ['search-road-fill', false]] as const;
+const round = {'line-cap': 'round', 'line-join': 'round'} as const;
+
+export function routeRoadLine(style: NavigationRoadStyle, casing: boolean,
+                              color: ExpressionSpecification | string = casing ? '#195ba5' : missingRouteTrafficColor) {
+  return {type: 'line' as const, layout: round, paint: {
+    'line-color': color, 'line-width': style.width(casing), 'line-color-transition': {duration: 0},
+  }};
+}
+
 export function addRouteLayers(map: MapLibreMap, style: NavigationRoadStyle): void {
-  const round = {'line-cap': 'round', 'line-join': 'round'} as const;
   const mode = (name: string): ExpressionSpecification => ['==', ['get', 'mode'], name];
   const roads = ['GROUND', 'ELEVATED', 'TUNNEL'];
   for (const [id, casing] of alternativeLayers)
     map.addLayer({id, type: 'line', source: 'navigation', filter: ['==', ['get', 'alternative'], true],
       layout: round, paint: {'line-color': casing ? '#869AAE' : alternativeRouteColor, 'line-opacity': 1,
         'line-color-transition': {duration: 0}, 'line-width': style.width(casing)}});
-  for (const [id, casing] of activeLayers)
-    map.addLayer({id, type: 'line', source: 'navigation', layout: round,
+  for (const [id, casing] of activeLayers) {
+    const color: ExpressionSpecification = casing ? ['case', mode('RIDE'), '#ffffff', '#195ba5'] : currentRouteColor;
+    map.addLayer({id, source: 'navigation', ...routeRoadLine(style, casing, color),
       filter: ['all', ['!=', ['get', 'alternative'], true],
-        ['in', ['get', 'mode'], ['literal', casing ? [...roads, 'RIDE'] : roads]]],
-      paint: casing ? {'line-color': ['case', mode('RIDE'), '#ffffff', '#195ba5'], 'line-width': style.width(true)}
-        : {'line-color': currentRouteColor, 'line-color-transition': {duration: 0}, 'line-width': style.width(false)}});
+        ['in', ['get', 'mode'], ['literal', casing ? [...roads, 'RIDE'] : roads]]]});
+  }
   map.addLayer({id: ids.access, type: 'line', source: 'navigation', filter: mode('ACCESS'), paint: {'line-color': '#64748b', 'line-width': 2, 'line-dasharray': [2, 2]}});
   map.addLayer({id: ids.building, type: 'fill', source: 'navigation', filter: mode('BUILDING'), paint: {'fill-color': ['get', 'color'], 'fill-opacity': .25}});
   map.addLayer({id: ids.outline, type: 'line', source: 'navigation', filter: mode('BUILDING'), paint: {'line-color': ['get', 'color'], 'line-width': 3}});
