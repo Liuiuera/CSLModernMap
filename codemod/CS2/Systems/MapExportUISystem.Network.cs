@@ -34,7 +34,7 @@ namespace CSLModernMap.Systems
         private int AppendNetworks(
             StringBuilder json, HashSet<Entity> exportedNodes, HashSet<Entity> exportedNetworks,
             TrafficExport traffic, CmmIssueCollector issues,
-            out Dictionary<int, int> networkGrowth)
+            out Dictionary<int, int> networkGrowth, out string anRoadNames)
         {
             m_NetCompositionCache.Clear();
             m_RoadSizeClassCache.Clear();
@@ -45,6 +45,14 @@ namespace CSLModernMap.Systems
             Array.Sort(sorted, (a, b) => a.Index.CompareTo(b.Index));
             var nameSystem = World.GetOrCreateSystemManaged<Game.UI.NameSystem>();
             var names = new Dictionary<Entity, (string Custom, string Game)>();
+            var an = AnRoadNames.Find(AppDomain.CurrentDomain.GetAssemblies(), issues);
+            Func<Entity, (string, bool)> readAnName = owner =>
+            {
+                var custom = nameSystem.TryGetCustomName(owner, out var name) && !string.IsNullOrEmpty(name);
+                // 手动命名的高速仍要读取 A&N 绘制的编号和方向。
+                var label = nameSystem.GetRenderedLabelName(owner);
+                return (custom && string.IsNullOrEmpty(label) ? name : label, custom);
+            };
             var context = new Cs2Geometry.RoadGeometryContext(EntityManager);
             var written = 0;
             foreach (var entity in sorted)
@@ -81,6 +89,7 @@ namespace CSLModernMap.Systems
                     }
                     displayName = pair.Custom;
                     gameName = pair.Game;
+                    an?.Add(EntityManager, entity, readAnName);
                 }
 
                 exportedNetworks.Add(entity);
@@ -118,6 +127,7 @@ namespace CSLModernMap.Systems
                 }
                 json.Append('}');
             }
+            anRoadNames = an?.Finish(names);
             if (traffic.SegmentCount > 0 && traffic.ValidSegmentCount == 0)
                 issues.Warn("TRAFFIC_UNAVAILABLE", "没有可用的道路拥堵数据，地图仍可正常使用。");
             return written;

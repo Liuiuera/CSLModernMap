@@ -20,12 +20,13 @@ except ModuleNotFoundError:  # 兼容尚未更新依赖的源码安装。
     msgspec = None
 
 from ..performance import perf_span
+from .an_road_names import MEMBER as AN_MEMBER
 from .file_format import check_cmm, check_cmm_version
 from .trees import MAX_BYTES as MAX_TREE_BYTES, MEMBER as TREE_MEMBER, TreeData
 
 _LAYERS = ("land", "water", "water_color_reference", "water_black_reference", "water_white_reference")
 _LIMITS = {"city.json": 512 << 20, "edits.json": 64 << 20, "satellite.png": 256 << 20,
-           TREE_MEMBER: MAX_TREE_BYTES,
+           TREE_MEMBER: MAX_TREE_BYTES, AN_MEMBER: 32 << 20,
            **{f"satellite/{name}.png": 256 << 20 for name in _LAYERS}}
 _MAX_SIDE = 8192
 _ZIP_ERRORS = (zipfile.BadZipFile, zlib.error, EOFError)
@@ -105,6 +106,15 @@ def _read_zip(source, on_warning, *, as_text=False):
                     raise ValueError("CMM trees require both a manifest and trees.bin")
                 trees = TreeData.read(raw["trees"], archive.getinfo(TREE_MEMBER).file_size, member)
 
+            an_names = None
+            if "an_road_names" in raw or AN_MEMBER in names:
+                if raw.get("an_road_names") != AN_MEMBER:
+                    raise ValueError(f"Missing or invalid declaration for {AN_MEMBER}")
+                try:
+                    an_names = json.loads(member(AN_MEMBER).decode("utf-8-sig"))
+                except (ValueError, RecursionError) as error:
+                    raise ValueError(f"{AN_MEMBER}: {error}") from error
+
             edits = None
             if "edits.json" in names:
                 try:
@@ -118,13 +128,13 @@ def _read_zip(source, on_warning, *, as_text=False):
                     on_warning("READ_EDITS_SKIPPED", f"edits.json: {error}")
             try:
                 png, info, layers = _satellite(raw.get("satellite"),
-                                               names.keys() - {"city.json", "edits.json", TREE_MEMBER}, member)
+                                               names.keys() - {"city.json", "edits.json", TREE_MEMBER, AN_MEMBER}, member)
             except (ValueError, OSError, SyntaxError, OverflowError, Image.DecompressionBombError) as error:
                 if on_warning is None:
                     raise
                 on_warning("READ_SATELLITE_SKIPPED", str(error))
                 png, info, layers = None, None, {}
-            return city, (png, info, edits, layers, trees)
+            return city, (png, info, edits, layers, trees, an_names)
     except _ZIP_ERRORS as error:
         raise ValueError("Invalid CMM archive") from error
 
@@ -177,6 +187,8 @@ def write_archive(document, path):
     """只写一次。关闭 ZIP 成功后才替换目标文件。"""
     path = Path(path)
     raw = document.to_dict()
+    if document.an_road_names is not None:
+        document.an_road_names.restore(raw)
     if raw["schema_version"] != "cmm1.2" and any(
         item.build_index is not None or item.growth_initial
         for item in chain(document.networks, document.buildings)
@@ -198,6 +210,8 @@ def write_archive(document, path):
                 archive.writestr(name, data, compress_type=zipfile.ZIP_DEFLATED if is_json else zipfile.ZIP_STORED)
 
             write("city.json", raw)
+            if document.an_road_names is not None:
+                write(AN_MEMBER, {"version": 1, "roads": document.an_road_names.roads})
             if document.trees is not None:
                 payload = document.trees.payload
                 _check_size(TREE_MEMBER, len(payload))
