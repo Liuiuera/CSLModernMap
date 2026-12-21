@@ -1,34 +1,37 @@
-# CSLModernMap 使用指南
+# CMM 使用指南
 
-CSLModernMap 把《城市：天际线》和《城市：天际线 II》中的城市数据绘制成地图。你可以查看城市、调整主题和图层，再导出图片、网页地图或线路项目。
+把《城市：天际线》或《城市：天际线 II》中的城市画成地图。第一次使用时，先在游戏中保存一份地图文件。之后就可以在查看器中反复取景、换配色和出图。
 
-游戏内模组负责导出城市数据，电脑上的查看器负责浏览、调整和出图。城市有了变化后，再从游戏导出一份数据即可更新地图。
+**[制作第一张地图](Quick-Start.md)**　·　[已有地图文件](Workspace-and-Files.md)　·　[English](Getting-Started.md)
 
-## 入门
+本指南以 **CMM 6.8 开发版**（主线提交 `2c1cfb2`）为基线。核对的构建仍显示 6.7.5。中文步骤按 Windows 经典模式编排。使用 Mac 时，请参阅 [Mac 上的 CMM](Mac.md)。[查看核对范围](../maintenance/CMM-6.8.md)
 
-第一次使用，建议按下面的顺序阅读：
+## 浏览城市
 
-1. [开始使用](Quick-Start.md)：安装、导出数据、做出第一张地图。
-2. [认识界面与文件](Workspace-and-Files.md)：查看器、城市数据和导出结果各是什么。
-3. [主题、图层与文字](Themes-and-Layers.md)：调整地图的内容和外观。
-4. [选择范围与导出](Export.md)：全城、局部、PNG 和网页地图。
+- [选择从游戏导出哪些数据](Game-Export.md)，包括外围地形和卫星图。
+- [搜索地图或规划路线](Navigation.md)，沿街道模拟行驶。
+- [查找建筑和更换图标](Buildings.md)，查看组合建筑的各个部分。
+- [回放城市生长](City-Growth.md)，将一段建设过程保存为 GIF。
 
-按需要继续阅读：
+## 设计地图
 
-- [公共交通图](Public-Transit.md)：查看线路、站点与真实走向。
-- [地铁示意图与线路项目](Transit-Diagrams.md)：生成线网、调整排版、保存项目。
-- [随机特写与立交合集](Close-Ups.md)：选择城市片段，整理立交图片。
-- [常见问题](FAQ.md)：名称、图标、预览和导出问题。
-- [English guide](Getting-Started.md)。
+- [选择主题、显示或隐藏图层](Themes-and-Layers.md)，保存自己的配色。
+- [调整图层参数](Layer-Settings.md)或[查找主题参数](Theme-Parameters.md)，为道路、建筑和文字选择样式。
+- [调整预览画质和地点显示](Preview-and-Places.md)，减少挤在一起的图标。
+- [创建草稿](Drafts.md)，按成品比例检查版面。
 
-## 开发
+## 制作交通图
 
-[开发文档](Development.md)将在后续补充。
+- 想看公交车经过哪些街道？[制作公共交通图](Public-Transit.md)。
+- 想把换乘关系画得更清楚？[制作地铁示意图](Transit-Diagrams.md)，保存可继续编辑的工程。
 
-## 项目入口
+## 保存与分享
 
-- [渲染器源码](https://github.com/Liuiuera/CSLModernMap)
-- [CS1 和 CS2 游戏内模组源码](https://github.com/Liuiuera/CSLModernMap/tree/main/codemod)
-- [问题反馈](https://github.com/Liuiuera/CSLModernMap/issues)
+- [框选街区或导出全城](Export.md)，保存 PNG 图片，或[分享和浏览 HTML 地图](Export.md#浏览别人分享的网页地图)。
+- [选取随机特写或制作立交合集](Close-Ups.md)，将多个路口排在一张图上。
 
-本组入门文档以当前 Windows WinUI 查看器为准。旧版 macOS 查看器的界面和操作路径有所不同。
+## 查找帮助
+
+想知道某个选项的初始值？查阅[功能区设置](Control-Index.md)，或按名称搜索[主题字段和图片对照](Field-Index.md)。
+
+[常见问题](FAQ.md)　·　[功能百科](Reference.md)　·　[术语词典](Glossary.md)　·　[命令行指南](../CLI.md)　·　[开发与核验指南](Development.md)　·　[反馈问题](https://github.com/Liuiuera/CSLModernMap/issues)
