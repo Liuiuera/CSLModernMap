@@ -24,8 +24,12 @@ def connect(engine, page):
         window.framesReceived = []
         window.webkit = {messageHandlers: {cslPreview: {postMessage: e => framesReceived.push(e)}}}
     """)
-    page.goto(engine.call("startPreview")["viewerUrl"])
+    page.goto(engine.call("startPreview")["viewerUrl"] + "?desktopUi=winui&uiAppearance=dark")
     receive(page, "ready")
+    expect(page.locator("html")).to_have_attribute("data-ui-appearance", "dark")
+    send(page, "setUiAppearance", appearance="light")
+    expect(page.locator("html")).to_have_attribute("data-ui-appearance", "light")
+    engine.record("viewer", "host-appearance")
     engine.call("setPreviewEnabled", enabled=True)
     assert engine.call("compilePreview")["started"]
     scene = engine.wait("sceneReady", documentEpoch=engine.epoch, completion="complete")
@@ -223,6 +227,50 @@ def transit(engine, page):
         engine.record("exclude", mode, result=cards.first.inner_text())
 
 
+def platform_styles(engine, browser, city):
+    for platform, agent, radius in (("winui", "Win32", "4px"), ("android", "Android", "12px"),
+                                     ("macos", "MacIntel", "13px")):
+        page = browser.new_page(locale="zh-CN", offline=True, has_touch=platform == "android",
+                                user_agent=f"Mozilla/5.0 ({agent}) AppleWebKit/537.36 Chrome/130.0.0.0")
+        # 模拟不提供 Client Hints 的浏览器，避免测试机的系统信息覆盖模拟的平台。
+        page.add_init_script(f"""
+            Object.defineProperty(navigator, 'userAgentData', {{value: undefined}});
+            Object.defineProperty(navigator, 'platform', {{value: '{agent}'}});
+        """)
+        page.goto(city.as_uri())
+        expect(page.locator("html")).to_have_attribute("data-interface-style", platform)
+        button = page.locator(".preview-3d-toggle")
+        button.focus()
+        button.press("Enter")
+        popup = page.locator("#preview-3d-menu")
+        expect(popup).to_be_visible()
+        expect(button).to_have_css("border-radius", radius)
+        if platform == "winui":
+            expect(popup).to_have_css("border-radius", "8px")
+            expect(popup.locator("label").first).to_have_css("border-radius", "4px")
+            page.keyboard.press("Escape")
+            plan_route(page)
+            selected = page.locator('.navigation-route-card[aria-pressed="true"]')
+            assert selected.evaluate("e => getComputedStyle(e, '::before').display") == "block"
+        elif platform == "macos":
+            expect(popup).to_have_css("backdrop-filter", "blur(8px)")
+        else:
+            page.set_viewport_size({"width": 390, "height": 844})
+            expect(popup).to_be_hidden()
+            page.locator(".map-settings").tap()
+            menu = page.locator("#map-menu")
+            expect(menu).to_be_visible()
+            bounds = menu.bounding_box()
+            assert 820 <= bounds["y"] + bounds["height"] <= 844, bounds
+            assert menu.locator("button:visible").first.bounding_box()["height"] >= 48
+        page.emulate_media(color_scheme="dark")
+        expect(page.locator("html")).to_have_attribute("data-ui-appearance", "dark")
+        send(page, "setUiAppearance", appearance="light")
+        expect(page.locator("html")).to_have_attribute("data-ui-appearance", "dark")
+        page.close()
+        engine.record("offline", platform, radius=radius)
+
+
 def offline(engine, browser):
     def export(name, context, **output):
         path = engine.folder / name
@@ -249,6 +297,7 @@ def offline(engine, browser):
     with Image.open(png) as image:
         assert image.size == (1024, 1024) and visible_lines(image) == {4004}
     engine.record("offline", "transit-png", lineIds=[4004], size=1024)
+    platform_styles(engine, browser, city)
 
     with browser.new_context(locale="zh-CN", offline=True) as context:
         # 额外拦住本机 HTTP 服务，避免导出文件借用其他进程的资源。

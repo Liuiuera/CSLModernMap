@@ -67,7 +67,11 @@ public sealed partial class MainWindow : Window
         Title = "CSLModernMap";
         SizeInitialWindow();
         // 主题变化通知中避免重写功能区资源。
-        Root.ActualThemeChanged += (_, _) => Root.DispatcherQueue.TryEnqueue(ApplyRibbonColors);
+        Root.ActualThemeChanged += (_, _) => Root.DispatcherQueue.TryEnqueue(() =>
+        {
+            ApplyRibbonColors();
+            SendPreviewAppearance();
+        });
         ExtendsContentIntoTitleBar = true;
         SetTitleBar(AppTitleBar);
         AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "app.ico"));
@@ -1272,6 +1276,7 @@ public sealed partial class MainWindow : Window
             {
                 if (_viewerReady) return;
                 _viewerReady = true;
+                SendPreviewAppearance();
                 SendInspectorSession();
                 SendViewer(new { type = "setLanguage", language = UiLanguage.Language });
                 SendViewer(new { type = "setPreviewQuality",

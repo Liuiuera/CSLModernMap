@@ -12,8 +12,8 @@
   --map-panel-radius: 8px;
   --map-sheet-radius: 8px;
   --map-floating-radius: 4px;
-  --map-pill-radius: 8px;
-  --map-card-radius: 8px;
+  --map-pill-radius: 4px;
+  --map-card-radius: 4px;
   --map-control-radius: 4px;
   --map-panel: #fbfbfb;
   --map-edge: #cfcfcf;
@@ -33,6 +33,7 @@ html[data-ui-appearance="dark"] {
   --map-panel: #2c2c2c; --map-edge: #515151; --map-control-bg: #363636; --map-ink: #f3f3f3;
 }
 html[data-interface-style="winui"] {
+  /* Fluent geometry: 4px controls, 8px flyouts. */
   --cmm-primary: #0067c0;
   --cmm-deep: #005a9e;
   --cmm-accent: #0078d4;
@@ -45,7 +46,7 @@ html[data-interface-style="winui"] {
   --muted: #616161;
   --icon: #424242;
   --divider: #dedede;
-  --lift: var(--map-shadow);
+  --lift: 0 0 0 1px var(--map-edge), var(--map-shadow);
   --soft: #ececec;
   --tile-bg: #f5f5f5;
 }
@@ -70,6 +71,8 @@ html[data-interface-style="winui"][data-ui-appearance="dark"] .preview-search-mo
   color: var(--action-ink);
 }
 html[data-interface-style="android"] {
+  --map-control-bg: #f3f8fc;
+  --cmm-accent: #25688f;
   --map-panel-radius: 22px;
   --map-sheet-radius: 24px;
   --map-floating-radius: 999px;
@@ -83,12 +86,16 @@ html[data-interface-style="android"] {
   --map-ui-font: Roboto, 'Noto Sans', sans-serif;
 }
 html[data-interface-style="android"][data-ui-appearance="dark"] {
+  --cmm-accent: #86cff8;
   --map-panel: #293640;
   --map-edge: #4b5e6c;
   --map-control-bg: #303e49;
   --map-ink: #edf5fa;
 }
 html[data-interface-style="macos"] {
+  --cmm-primary: #0867d1;
+  --cmm-deep: #0057b7;
+  --cmm-accent: #0875e8;
   --map-panel-radius: 17px;
   --map-sheet-radius: 18px;
   --map-floating-radius: 14px;
@@ -112,13 +119,14 @@ html[data-interface-style="macos"] {
   --map-shadow: 0 5px 16px #24304226;
   --map-blur: blur(8px);
   --map-ink: #293747;
-  --map-control-bg: #f4f6f7f2;
+  --map-control-bg: #f4f6f7e0;
   --map-ui-font: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', sans-serif;
 }
 html[data-interface-style="macos"][data-ui-appearance="dark"] {
+  --cmm-accent: #66b6ff;
   --map-panel: #282e38e6;
   --map-edge: #ffffff24;
-  --map-control-bg: #363e48f2;
+  --map-control-bg: #303742e6;
   --map-ink: #f0f4fa;
   --muted: #bac7d8;
   --icon: #cbd8e8;
@@ -187,12 +195,6 @@ html[data-interface-style="macos"][data-ui-appearance="dark"] {
 .preview-view-actions .preview-map-pill button:hover:not(:disabled) { background: var(--preview-hover); }
 .navigation-control .navigation-route-option { width: 100%; display: block; text-align: start; position: relative; padding: 10px 14px; }
 .navigation-control .navigation-route-card, .navigation-control .navigation-route-option { border-radius: var(--map-card-radius); }
-html[data-interface-style="macos"] :is(.navigation-route-option, .navigation-route-card) { border-color: transparent; background: var(--nav-hover); }
-html[data-interface-style="macos"] .navigation-control [data-profile][aria-pressed="true"] { background: var(--nav-selected); }
-html[data-interface-style="macos"] .navigation-route-card[aria-pressed="true"]::before { display: none; }
-html[data-interface-style="winui"] .navigation-route-option[aria-pressed="true"]::before {
-  content: ''; position: absolute; inset-inline-start: 0; top: 25%; height: 50%; width: 3px; border-radius: 2px; background: var(--nav-accent);
-}
 @media (min-width: 681px) and (min-height: 450px) {
   .maplibregl-ctrl-bottom-right { top: 10px; bottom: auto; }
 }
