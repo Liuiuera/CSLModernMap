@@ -1232,6 +1232,7 @@
   "gui.layer.poi_area_desc": "复用建筑轮廓和颜色，仅填充建筑内部，不绘制边框。可独立于建筑图层显示。",
   "gui.layer.title.poi_area": "建筑用途上色",
   "gui.poi_shared.no_image": "不显示图标",
+  "style.poi.set.value.line": "线条",
   "style.poi.set.value.modern": "浅色",
   "style.poi.set.value.modern-dark": "深色",
   "ui.export.possible_memory_exhaustion": "可能是内存不足，渲染进程已意外退出。如果游戏仍在运行，请先关闭游戏，并关闭其他占用内存较多的程序，或减小导出尺寸后重试。",

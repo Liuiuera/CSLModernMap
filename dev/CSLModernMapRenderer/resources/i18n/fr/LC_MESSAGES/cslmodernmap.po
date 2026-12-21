@@ -3907,6 +3907,9 @@ msgstr "Couleurs selon l’usage du bâtiment"
 msgid "style.poi.set.value.modern-dark"
 msgstr "Foncé"
 
+msgid "style.poi.set.value.line"
+msgstr "Contour"
+
 msgid "style.poi.set.value.modern"
 msgstr "Clair"
 

@@ -1229,6 +1229,7 @@
   "gui.layer.poi_area_desc": "Reutiliza las formas y colores de los edificios para rellenar su interior sin bordes. Funciona sin la capa de edificios.Colorea los edificios por uso (residencial, comercial, industrial, oficinas, etc.). También debes activar la capa «Edificios» para ver los colores.",
   "gui.layer.title.poi_area": "Colorear por uso del edificio",
   "style.poi.set.value.modern-dark": "Oscuro",
+  "style.poi.set.value.line": "Contorno",
   "style.poi.set.value.modern": "Claro",
   "ui.export.possible_memory_exhaustion": "El proceso de renderizado se cerró inesperadamente, posiblemente por falta de memoria. Si el juego sigue abierto, ciérrelo junto con otras aplicaciones que consuman mucha memoria, o reduzca el tamaño de exportación y vuelva a intentarlo.",
   "gui.progress.convert_data": "Convirtiendo datos del mapa…",

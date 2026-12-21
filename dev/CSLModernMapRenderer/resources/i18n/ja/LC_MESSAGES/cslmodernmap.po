@@ -3757,6 +3757,9 @@ msgstr "建物用途別の色分け"
 msgid "style.poi.set.value.modern-dark"
 msgstr "ダーク"
 
+msgid "style.poi.set.value.line"
+msgstr "線画"
+
 msgid "style.poi.set.value.modern"
 msgstr "ライト"
 

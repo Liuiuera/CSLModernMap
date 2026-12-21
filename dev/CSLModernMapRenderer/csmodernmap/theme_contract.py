@@ -89,8 +89,8 @@ def validate_theme_appearance(data: dict) -> None:
     from .satellite_filter import image_key
     image_key(data)
     icons = data.get("poi_icons", {})
-    if isinstance(icons, dict) and icons.get("appearance", "light") not in ("light", "dark"):
-        raise ValueError("poi_icons.appearance: expected light or dark")
+    if isinstance(icons, dict) and icons.get("appearance", "light") not in ("light", "dark", "line"):
+        raise ValueError("poi_icons.appearance: expected light, dark, or line")
     buildings = data.get("buildings")
     if isinstance(buildings, dict):
         validate_category_colors(buildings)

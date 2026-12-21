@@ -3898,6 +3898,9 @@ msgstr "Colorear por uso del edificio"
 msgid "style.poi.set.value.modern-dark"
 msgstr "Oscuro"
 
+msgid "style.poi.set.value.line"
+msgstr "Contorno"
+
 msgid "style.poi.set.value.modern"
 msgstr "Claro"
 

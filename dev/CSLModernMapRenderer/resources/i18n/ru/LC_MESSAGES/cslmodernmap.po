@@ -3870,6 +3870,9 @@ msgstr "Цвета по назначению здания"
 msgid "style.poi.set.value.modern-dark"
 msgstr "Тёмный"
 
+msgid "style.poi.set.value.line"
+msgstr "Контур"
+
 msgid "style.poi.set.value.modern"
 msgstr "Светлый"
 

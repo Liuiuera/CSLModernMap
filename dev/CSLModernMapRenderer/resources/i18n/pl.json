@@ -1229,6 +1229,7 @@
   "gui.layer.poi_area_desc": "Wypełnia obrysy budynków ich kolorami, bez rysowania krawędzi. Działa niezależnie od warstwy budynków.Koloruj budynki według przeznaczenia (mieszkalne, handlowe, przemysłowe, biurowe itp.). Aby wyświetlić kolory, włącz również warstwę „Budynki”.",
   "gui.layer.title.poi_area": "Kolory według przeznaczenia budynków",
   "style.poi.set.value.modern-dark": "Ciemny",
+  "style.poi.set.value.line": "Kontur",
   "style.poi.set.value.modern": "Jasny",
   "ui.export.possible_memory_exhaustion": "Proces renderowania zakończył się nieoczekiwanie, prawdopodobnie z powodu braku pamięci. Jeśli gra nadal działa, zamknij ją i inne programy zużywające dużo pamięci albo zmniejsz rozmiar eksportu i spróbuj ponownie.",
   "gui.progress.convert_data": "Konwertowanie danych mapy…",

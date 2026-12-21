@@ -1229,6 +1229,7 @@
   "gui.layer.poi_area_desc": "建物の形状と色を再利用し、輪郭線なしで内部のみを塗ります。建物レイヤーとは独立して表示できます。",
   "gui.layer.title.poi_area": "建物用途別の色分け",
   "style.poi.set.value.modern-dark": "ダーク",
+  "style.poi.set.value.line": "線画",
   "style.poi.set.value.modern": "ライト",
   "ui.export.possible_memory_exhaustion": "メモリ不足の可能性があり、描画プロセスが予期せず終了しました。ゲームが起動中の場合は、ゲームやメモリを多く使用するアプリを終了するか、出力サイズを小さくして再試行してください。",
   "gui.progress.convert_data": "マップデータを変換中…",

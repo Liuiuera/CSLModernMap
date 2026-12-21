@@ -1229,6 +1229,7 @@
   "gui.layer.poi_area_desc": "Réutilise les contours et les couleurs des bâtiments pour remplir leur intérieur sans bordure. Fonctionne sans le calque des bâtiments.Colore les bâtiments selon leur usage (résidentiel, commercial, industriel, bureaux, etc.). La couche Bâtiments doit aussi être activée pour afficher les couleurs.",
   "gui.layer.title.poi_area": "Couleurs selon l’usage du bâtiment",
   "style.poi.set.value.modern-dark": "Foncé",
+  "style.poi.set.value.line": "Contour",
   "style.poi.set.value.modern": "Clair",
   "ui.export.possible_memory_exhaustion": "Le processus de rendu s’est arrêté de manière inattendue, peut-être par manque de mémoire. Si le jeu est encore ouvert, fermez-le ainsi que les autres applications gourmandes en mémoire, ou réduisez la taille d’exportation, puis réessayez.",
   "gui.progress.convert_data": "Conversion des données de la carte…",

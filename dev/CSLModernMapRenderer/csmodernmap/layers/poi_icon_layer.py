@@ -30,7 +30,7 @@ from PIL import Image, ImageDraw, ImageFont
 from ..cmm import MapDocument
 from .._paths import cn_icons_dir, icons_library_dir
 from ..fonts import load_pillow_font
-from ..poi_color import dominant_icon_rgb
+from ..poi_color import dominant_icon_rgb, get_poi_color_resolver
 from ..services.poi import POIJobParams
 from ..services.poi.service import produce as produce_poi_catalog
 from ..services.poi.ownership import POI_GROUPS, poi_group_for, poi_visibility_group_for, sublayer_for_group
@@ -381,7 +381,7 @@ class POIIconLayer(Layer):
         icon_size_value = _resolve_size(cfg['icon_size'], size_zoom)
         self._logical_icon_size = icon_size_value if static_profile else None
         icon_size = max(int(round(icon_size_value * raster_scale)), 1)
-        bg_circle = cfg.get("bg_circle", True)
+        bg_circle = cfg.get("bg_circle", True) and cfg.get("appearance") != "line"
         bg_circle_size_value = _resolve_size(cfg.get("bg_circle_size", float(cfg["icon_size"]) + 2), size_zoom)
         self._logical_bg_circle_size = bg_circle_size_value if static_profile else None
         bg_circle_size = max(int(round(bg_circle_size_value * raster_scale)), 1)
@@ -670,14 +670,14 @@ class POIIconLayer(Layer):
         if icon_id in self._color_cache:
             return self._color_cache[icon_id]
         try:
-            raw = self.icon_map.render_icon(icon_id)
+            if self._poi_cfg.get("appearance") == "line":
+                rgb = get_poi_color_resolver(self.ctx).icon_rgb(icon_id)
+            else:
+                raw = self.icon_map.render_icon(icon_id)
+                rgb = dominant_icon_rgb(raw) if raw is not None else (80, 85, 100)
         except FileNotFoundError:
             LOGGER.warning("Missing POI icon asset: %s", icon_id)
-            raw = None
-        if raw is None:
-            self._color_cache[icon_id] = "#505564"
-            return self._color_cache[icon_id]
-        rgb = dominant_icon_rgb(raw)
+            rgb = (80, 85, 100)
         # 文字可读性：过亮则压深
         lum = 0.299 * rgb[0] + 0.587 * rgb[1] + 0.114 * rgb[2]
         if lum > 200:

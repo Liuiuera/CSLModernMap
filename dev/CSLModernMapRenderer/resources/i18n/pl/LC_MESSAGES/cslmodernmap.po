@@ -3867,6 +3867,9 @@ msgstr "Kolory według przeznaczenia budynków"
 msgid "style.poi.set.value.modern-dark"
 msgstr "Ciemny"
 
+msgid "style.poi.set.value.line"
+msgstr "Kontur"
+
 msgid "style.poi.set.value.modern"
 msgstr "Jasny"
 

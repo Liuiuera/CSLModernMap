@@ -102,7 +102,7 @@ FIELDS = {
  'transport.merge': toggle('transport.merge'),
  'transport.distance': number('transport.distance', 48, 0, 200),
  'transport.mask': number('transport.mask', 70, 0, 100),
- 'poi.set': choice('poi.set', 'modern', 'modern-dark'),
+ 'poi.set': choice('poi.set', 'modern', 'modern-dark', 'line'),
  'poi.size': number('poi.size', 24, 0, 1e300),
  'poi.game_names': toggle('poi.game_names', False),
  'poi.font': Field('poi.font', 'SimHei', 'font'),

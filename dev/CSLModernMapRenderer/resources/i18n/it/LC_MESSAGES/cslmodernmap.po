@@ -3894,6 +3894,9 @@ msgstr "Colora gli edifici in base alla funzione"
 msgid "style.poi.set.value.modern-dark"
 msgstr "Scuro"
 
+msgid "style.poi.set.value.line"
+msgstr "Contorno"
+
 msgid "style.poi.set.value.modern"
 msgstr "Chiaro"
 

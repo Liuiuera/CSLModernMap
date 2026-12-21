@@ -30,11 +30,8 @@ class BuildingCatalog:
             building = self.names.buildings[root]
             key = entry_key(game, building.category_id)
             if key not in icons:
-                entry = resolver.mapping.get(key)
-                filename = entry["icons"].get(resolver.icon_map.library, "") if entry and entry["display"] else ""
-                info = resolver.icon_map.get_icon(filename) if filename else None
-                icons[key] = ((Path(resolver.icons_dir) / ("dark" if resolver.icon_map.appearance == "dark" else "")
-                               / info["file"]).resolve().as_uri() if info and not info.get("hidden", False) else "")
+                filename = resolver.icon_map.icon_path(key)
+                icons[key] = Path(filename).as_uri() if filename else ""
             name = self.names.building(building)
             category = self.categories[root]
             rows.append({

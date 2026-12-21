@@ -4012,6 +4012,9 @@ msgstr "建筑用途上色"
 msgid "gui.poi_shared.no_image"
 msgstr "不显示图标"
 
+msgid "style.poi.set.value.line"
+msgstr "线条"
+
 msgid "style.poi.set.value.modern"
 msgstr "浅色"
 

@@ -3853,6 +3853,9 @@ msgstr "Building use colours"
 msgid "gui.poi_shared.no_image"
 msgstr "No icon"
 
+msgid "style.poi.set.value.line"
+msgstr "Outline"
+
 msgid "style.poi.set.value.modern"
 msgstr "Light"
 

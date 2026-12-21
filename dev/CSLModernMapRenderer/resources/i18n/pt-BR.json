@@ -1229,6 +1229,7 @@
   "gui.layer.poi_area_desc": "Reutiliza as formas e cores dos edifícios para preencher o interior sem contornos. Funciona sem a camada de edifícios.Colorir edifícios pelo uso (residencial, comercial, industrial, escritórios etc.). A camada “Edifícios” também precisa estar ativada para exibir as cores.",
   "gui.layer.title.poi_area": "Cores por uso do edifício",
   "style.poi.set.value.modern-dark": "Escuro",
+  "style.poi.set.value.line": "Contorno",
   "style.poi.set.value.modern": "Claro",
   "ui.export.possible_memory_exhaustion": "O processo de renderização foi encerrado inesperadamente, possivelmente por falta de memória. Se o jogo ainda estiver aberto, feche-o e outros aplicativos que consomem muita memória ou reduza o tamanho da exportação e tente novamente.",
   "gui.progress.convert_data": "Convertendo dados do mapa…",

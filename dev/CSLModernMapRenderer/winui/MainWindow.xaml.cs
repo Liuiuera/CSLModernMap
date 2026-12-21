@@ -36,9 +36,7 @@ public sealed partial class MainWindow : Window
     private bool _closing;
     private ThemeGalleryBinding? _themeGalleries;
     private RibbonGallery? _poiGallery;
-    private readonly ObservableCollection<PoiStyleChoice> _poiChoices =
-        [new PoiStyleChoice("modern", UiLanguage.Text("MainWindow_File_BuildFileMenu_AA0819DFC4")),
-         new PoiStyleChoice("modern-dark", UiLanguage.Text("MainWindow_File_BuildFileMenu_A6B75D0680"))];
+    private readonly ObservableCollection<PoiStyleChoice> _poiChoices = new();
     private readonly ObservableCollection<ThemeGalleryChoice> _themeChoices = new();
     private bool _syncingPoiGallery;
     private MenuFlyout? _recentMenu;
@@ -484,6 +482,13 @@ public sealed partial class MainWindow : Window
         }
         if (_poiGallery is not null)
         {
+            if (_poiChoices.Count == 0)
+            {
+                var choices = _snapshot.GetProperty("fieldSchema").GetProperty("poi.set").GetProperty("choices");
+                foreach (var option in choices.EnumerateArray())
+                    _poiChoices.Add(new PoiStyleChoice(option.GetProperty("value").GetString()!,
+                        option.GetProperty("label").GetString()!));
+            }
             var id = _snapshot.GetProperty("fields").GetProperty("poi.set").GetString();
             var choice = _poiChoices.FirstOrDefault(item => item.Id == id);
             if (!ReferenceEquals(_poiGallery.SelectedItem, choice))

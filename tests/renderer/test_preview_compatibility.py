@@ -1,4 +1,6 @@
 """Place policies passed to compatibility images and standalone HTML."""
+import base64
+from urllib.request import urlopen
 import io
 import json
 import time
@@ -15,12 +17,12 @@ from csmodernmap.preview_server import poi_atlas
 from csmodernmap.winui_engine import EngineServer, LoopScheduler
 
 
-@pytest.mark.parametrize("appearance", ["light", "dark"])
+@pytest.mark.parametrize("appearance", ["light", "dark", "line"])
 def test_preview_and_html_keep_original_icon_outline(appearance):
     directory, index = poi_atlas(appearance)
     library = directory.parents[1]
-    if appearance == "dark":
-        library /= "dark"
+    if appearance != "light":
+        library /= appearance
     with Image.open(directory / "poi-sprite.png") as atlas:
         for filename, entry in index.items():
             x, y = entry["x"], entry["y"]
@@ -196,3 +198,36 @@ def test_export_captures_explicit_scale_without_browser_measurements(engine):
     assert job['ui']['elementScale'] == .75
     assert 'preview_sizing' not in job['ui']
     assert 'station_size' not in job['opts']
+
+
+def test_outline_style_uses_the_same_icon_in_preview_and_html(engine):
+    from csmodernmap.building_catalog import BuildingCatalog
+    from csmodernmap.preview_scene import PreviewSceneCompiler
+    from csmodernmap.web_export_v2 import payload_from_preview_bundle
+
+    server, backend, *_ = engine
+    backend.document.buildings[0].category_id = "Assets.NAME[Hospital01]"
+    server.dispatch("setField", {"key": "poi.set", "value": "line"})
+    snapshot = server.snapshot()
+    assert snapshot["fields"]["poi.set"] == "line"
+    assert {"value": "line", "label": "线条"} in snapshot["fieldSchema"]["poi.set"]["choices"]
+    style = backend.current_style_data()
+    filename = "mi-hospital.png"
+    [building] = BuildingCatalog(backend.document).rows(style)
+    assert building["iconPath"].endswith(f"/cn_icons/line/{filename}")
+
+    bundle = PreviewSceneCompiler.compile_full(DocumentSession(backend.document), style, 1)
+    try:
+        atlas = bundle.manifest["poiAtlas"]
+        assert atlas["appearance"] == "line"
+        backend._preview_server.start()
+        image_url = backend._preview_server.base_url + "/" + atlas["image"].removeprefix("../../")
+        with urlopen(image_url, timeout=5) as response:
+            preview_png = response.read()
+
+        embedded = payload_from_preview_bundle(bundle)["embedded"]
+        assert filename in embedded["poiAtlasIndex"]["poi-sprite.json"]
+        _, data = embedded["images"]["poi-sprite.png"].split(",", 1)
+        assert base64.b64decode(data) == preview_png == (poi_atlas("line")[0] / "poi-sprite.png").read_bytes()
+    finally:
+        bundle.close()
