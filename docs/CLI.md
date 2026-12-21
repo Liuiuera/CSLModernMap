@@ -134,9 +134,11 @@ cmm list themes
 cmm list layers
 cmm list layers --view transit
 cmm export $city -o "路网.png" --theme urban_white --hide building --hide built_area
+cmm export $city -o "轻简现代深色.html" --theme modern_dark --show poi
 ```
 
 - 参数使用第一列的 ID。默认主题是 `modern`。每次运行都从引擎初始配置开始，不读取个人主题和上次选区，不改写偏好或最近文件。
+- 轻简现代、城市白图、明亮地图、暖色自然、复古风格的深色版依次为 `modern_dark`、`urban_white_dark`、`bright_dark`、`warm_natural_dark`、`vintage_dark`。原有的暗黑风格继续使用 `dark`。
 - 同一个图层不能同时 `--show` 和 `--hide`。显示地点图标 `poi` 会打开标注 `label`。交通视图单独管理线路、站点和标注，支持的图层以该视图的清单为准。
 - 先用 `cmm info $city --fields features` 查看是否有路况或卫星影像。缺少数据时，显式请求 `--show traffic` 或 `--show satellite` 会报错。
 - `--theme satellite` 只选择配色。要显示影像，请加 `--show satellite`。这会关闭遮挡影像的地形、水域、建筑等图层。需要叠加建筑时，可同时加 `--show building`。地形与影像不能同时开启。
