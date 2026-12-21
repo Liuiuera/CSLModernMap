@@ -917,6 +917,7 @@
   "style.poi.name_size.label": "Schriftgröße der Ortsnamen",
   "style.poi.name_stroke.label": "Konturfarbe für Ortsnamen",
   "style.poi.name_stroke_ratio.label": "Konturbreite der Ortsnamen",
+  "gui.style_editor.field.icon_theme": "Symbolthema",
   "style.poi.set.label": "Symbolstil",
   "style.poi.set.value.color": "Farbige Symbole",
   "style.poi.set.value.simple": "Einfache Symbole",

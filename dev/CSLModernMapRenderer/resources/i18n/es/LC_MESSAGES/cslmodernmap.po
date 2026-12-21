@@ -2935,6 +2935,9 @@ msgstr "Color del contorno del nombre del lugar"
 msgid "style.poi.name_stroke_ratio.label"
 msgstr "Ancho del contorno del nombre del lugar"
 
+msgid "gui.style_editor.field.icon_theme"
+msgstr "Tema de iconos"
+
 msgid "style.poi.set.label"
 msgstr "Estilo de iconos"
 

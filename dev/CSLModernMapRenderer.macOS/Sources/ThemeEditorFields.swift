@@ -64,7 +64,7 @@ import AppKit
             "buildings": ["color_mode", "default", "border", "border_width"],
             "procedural_objects": ["colors", "border", "border_width"], "railway": ["line", "dash"],
             "traffic": ["free", "slow", "busy"], "transports": ["enabled", "auto_color", "width"],
-            "poi_icons": ["icon_size", "name_size", "bg_circle", "bg_circle_size", "font"],
+            "poi_icons": ["appearance", "icon_size", "name_size", "bg_circle", "bg_circle_size", "font"],
             "watermark": ["enabled", "position", "content"]
         ]
         if selectedSection == "roads" {

@@ -549,6 +549,7 @@ labels:
     stroke_width: 3.0
   padding: 4.0
 poi_icons:
+  appearance: light
   enabled: true
   merge_enabled: true
   merge_distance: 48.0

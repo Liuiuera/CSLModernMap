@@ -2909,6 +2909,9 @@ msgstr "Цвет обводки названия места"
 msgid "style.poi.name_stroke_ratio.label"
 msgstr "Толщина обводки названия места"
 
+msgid "gui.style_editor.field.icon_theme"
+msgstr "Тема значков"
+
 msgid "style.poi.set.label"
 msgstr "Стиль значков"
 

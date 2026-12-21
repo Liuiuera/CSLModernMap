@@ -917,6 +917,7 @@
   "style.poi.name_size.label": "Place name size",
   "style.poi.name_stroke.label": "Place name outline color",
   "style.poi.name_stroke_ratio.label": "Place name outline width",
+  "gui.style_editor.field.icon_theme": "Icon theme",
   "style.poi.set.label": "Icon style",
   "style.poi.set.value.color": "Color icons",
   "style.poi.set.value.simple": "Simple icons",

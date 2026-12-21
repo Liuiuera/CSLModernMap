@@ -1,5 +1,6 @@
 """Place policies passed to compatibility images and standalone HTML."""
 import base64
+from urllib.parse import urljoin
 from urllib.request import urlopen
 import io
 import json
@@ -8,6 +9,7 @@ from pathlib import Path
 
 from PIL import Image, ImageChops, ImageOps
 import pytest
+import yaml
 
 from csmodernmap import gui_render_worker
 from csmodernmap.cmm import DocumentSession, load_document
@@ -53,6 +55,78 @@ def engine(tmp_path):
     finally:
         backend.close()
         server._preview_files.cleanup()
+
+
+@pytest.mark.parametrize("appearance", [None, "light", "dark", "line"])
+def test_icon_theme_is_explicit_on_export_and_preserves_the_icon(engine, tmp_path, appearance):
+    from csmodernmap.poi_color import POIColorResolver
+
+    server, backend, *_ = engine
+    data = backend.current_style_data()
+    data["name"] = "Icon theme"
+    icons = data["poi_icons"]
+    if appearance is None:
+        icons.pop("appearance")
+    else:
+        icons["appearance"] = appearance
+    original = yaml.safe_dump(data).encode("utf-8")
+    source = tmp_path / "original.yaml"
+    source.write_bytes(original)
+
+    draft = server.dispatch("importThemeDraft", {"path": str(source)})
+    field = draft["fields"]["poi_icons.appearance"]
+    assert field["label"] == "图标主题"
+    assert [option["value"] for option in field["choices"]] == ["light", "dark", "line"]
+    expected = appearance or "light"
+    assert draft["data"]["poi_icons"]["appearance"] == expected
+
+    exported = tmp_path / "exported.yaml"
+    server.dispatch("exportThemeDraft", {"path": str(exported), "data": draft["data"]})
+    written = yaml.safe_load(exported.read_bytes())
+    assert written["poi_icons"]["appearance"] == expected
+    restored = server.dispatch("importThemeDraft", {"path": str(exported)})
+    assert restored["data"]["poi_icons"]["appearance"] == expected
+    assert source.read_bytes() == original
+
+    before = POIColorResolver(icons).icon_map.render_icon("mi-hospital.png")
+    after = POIColorResolver(restored["data"]["poi_icons"]).icon_map.render_icon("mi-hospital.png")
+    assert before.size == after.size
+    assert before.tobytes() == after.tobytes()
+
+
+def test_switching_map_theme_reloads_the_preview_icon_atlas(engine):
+    server, backend, scheduler, events = engine
+    backend.document.buildings[0].category_id = "Assets.NAME[Hospital01]"
+    server.dispatch("startPreview", {})
+    server.dispatch("setPreviewEnabled", {"enabled": True})
+
+    for theme, appearance in (("modern", "light"), ("urban_white", "line"),
+                              ("modern_dark", "dark"), ("modern", "light")):
+        events.clear()
+        selected = server.dispatch("setTheme", {"theme": theme})
+        assert selected["snapshot"]["theme"] == theme
+        assert server.dispatch("refreshPreview", {})["started"]
+
+        deadline = time.monotonic() + 10
+        complete = None
+        while complete is None and time.monotonic() < deadline:
+            scheduler.pump()
+            errors = [payload for name, payload in events if name == "error"]
+            assert not errors
+            complete = next((payload for name, payload in events
+                             if name == "sceneReady" and payload["completion"] == "complete"), None)
+            if complete is None:
+                time.sleep(0.01)
+        assert complete is not None, f"Preview did not complete for {theme}"
+
+        manifest_url = complete["manifestUrl"]
+        with urlopen(manifest_url, timeout=4) as response:
+            scene = json.load(response)
+        assert "pois" in scene["sources"]
+        atlas = scene["poiAtlas"]
+        assert atlas["appearance"] == appearance
+        with urlopen(urljoin(manifest_url, atlas["image"]), timeout=4) as response:
+            assert response.read() == (poi_atlas(appearance)[0] / "poi-sprite.png").read_bytes()
 
 
 def test_missing_file_clears_document_and_rejects_previous_edits(engine, tmp_path):

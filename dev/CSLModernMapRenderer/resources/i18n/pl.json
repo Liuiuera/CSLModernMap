@@ -917,6 +917,7 @@
   "style.poi.name_size.label": "Rozmiar nazw miejsc",
   "style.poi.name_stroke.label": "Kolor obrysu nazwy miejsca",
   "style.poi.name_stroke_ratio.label": "Szerokość obrysu nazw miejsc",
+  "gui.style_editor.field.icon_theme": "Motyw ikon",
   "style.poi.set.label": "Styl ikon",
   "style.poi.set.value.color": "Kolorowe ikony",
   "style.poi.set.value.simple": "Proste ikony",

@@ -917,6 +917,7 @@
   "style.poi.name_size.label": "地点名称字号",
   "style.poi.name_stroke.label": "地点名称描边颜色",
   "style.poi.name_stroke_ratio.label": "地点名称描边宽度",
+  "gui.style_editor.field.icon_theme": "图标主题",
   "style.poi.set.label": "图标风格",
   "style.poi.set.value.color": "彩色图标",
   "style.poi.set.value.simple": "简约图标",

@@ -56,6 +56,7 @@ def sanitize_theme_data(raw: object) -> dict:
     if isinstance(icons, dict):
         for key in _POI_ICON_PROCESSING_KEYS:
             icons.pop(key, None)
+        icons.setdefault("appearance", "light")
         icons.setdefault("font", "SimHei")
         for owner in ('building', 'transit'):
             if isinstance(icons.get(owner), dict):

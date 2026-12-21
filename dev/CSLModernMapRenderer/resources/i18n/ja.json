@@ -917,6 +917,7 @@
   "style.poi.name_size.label": "施設名のサイズ",
   "style.poi.name_stroke.label": "場所名の縁取り色",
   "style.poi.name_stroke_ratio.label": "施設名のアウトライン幅",
+  "gui.style_editor.field.icon_theme": "アイコンテーマ",
   "style.poi.set.label": "アイコンのスタイル",
   "style.poi.set.value.color": "カラーアイコン",
   "style.poi.set.value.simple": "シンプルなアイコン",

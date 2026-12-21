@@ -2921,6 +2921,9 @@ msgstr "Konturfarbe für Ortsnamen"
 msgid "style.poi.name_stroke_ratio.label"
 msgstr "Konturbreite der Ortsnamen"
 
+msgid "gui.style_editor.field.icon_theme"
+msgstr "Symbolthema"
+
 msgid "style.poi.set.label"
 msgstr "Symbolstil"
 

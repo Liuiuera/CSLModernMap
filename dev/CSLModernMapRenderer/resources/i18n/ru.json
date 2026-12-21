@@ -917,6 +917,7 @@
   "style.poi.name_size.label": "Размер названия места",
   "style.poi.name_stroke.label": "Цвет обводки названия места",
   "style.poi.name_stroke_ratio.label": "Толщина обводки названия места",
+  "gui.style_editor.field.icon_theme": "Тема значков",
   "style.poi.set.label": "Стиль значков",
   "style.poi.set.value.color": "Цветные значки",
   "style.poi.set.value.simple": "Простые значки",

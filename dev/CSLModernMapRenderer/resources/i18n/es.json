@@ -917,6 +917,7 @@
   "style.poi.name_size.label": "Tamaño del texto de los nombres de lugar",
   "style.poi.name_stroke.label": "Color del contorno del nombre del lugar",
   "style.poi.name_stroke_ratio.label": "Ancho del contorno del nombre del lugar",
+  "gui.style_editor.field.icon_theme": "Tema de iconos",
   "style.poi.set.label": "Estilo de iconos",
   "style.poi.set.value.color": "Iconos en color",
   "style.poi.set.value.simple": "Iconos sencillos",
