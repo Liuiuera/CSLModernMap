@@ -6,6 +6,7 @@ using Newtonsoft.Json.Linq;
 
 namespace CSLModernMap
 {
+    internal enum TreeOwner : byte { Independent = 0, Road = 1, Building = 2, Other = 3, Unknown = 4 }
     internal enum VegetationKind { Unknown, Tree, Shrub, Grass }
     internal enum TreeForm { Unknown, Broadleaf, Conifer, Palm, Bamboo }
 
@@ -30,12 +31,16 @@ namespace CSLModernMap
             flags = new byte[capacity];
         }
 
-        private ushort AddType(string asset, VegetationKind kind, TreeForm form)
+        internal ushort AddType(string asset, VegetationKind kind, TreeForm form, string foliageColor = null)
         {
             ushort index = checked((ushort)types.Count);
+            if (string.IsNullOrEmpty(asset) || asset.Trim().Length == 0)
+                throw new InvalidDataException("Missing tree asset name.");
+            if (foliageColor != null && !Regex.IsMatch(foliageColor, @"\A#[0-9a-fA-F]{6}\z"))
+                throw new InvalidDataException("Expected #RRGGBB foliage color.");
             types.Add(new JObject {
                 { "asset", asset }, { "kind", kind.ToString().ToLowerInvariant() },
-                { "form", form.ToString().ToLowerInvariant() }, { "foliage_color", JValue.CreateNull() }
+                { "form", form.ToString().ToLowerInvariant() }, { "foliage_color", foliageColor }
             });
             return index;
         }
@@ -74,20 +79,26 @@ namespace CSLModernMap
         }
 
         internal void Add(float worldX, float worldZ, float worldY, ushort typeId,
-                          float? heightMeters, bool dead)
+                          float? heightMeters, TreeOwner owner, bool dead)
         {
             if (!Finite(worldX) || !Finite(worldZ) || !Finite(worldY))
                 throw new InvalidDataException("Invalid tree position.");
-            float meters = heightMeters.GetValueOrDefault();
-            byte height = !heightMeters.HasValue ? (byte)0 : meters > 127f ? (byte)255
-                : (byte)Math.Max(1, (int)(meters * 2 + 0.5f));
+            if (typeId >= types.Count || owner > TreeOwner.Unknown)
+                throw new InvalidDataException("Invalid tree type or owner.");
+            byte height = 0;
+            if (heightMeters.HasValue)
+            {
+                float meters = heightMeters.Value;
+                if (!Finite(meters) || meters <= 0)
+                    throw new InvalidDataException("Invalid tree height.");
+                height = meters > 127f ? (byte)255 : (byte)Math.Max(1, (int)(meters * 2 + 0.5f));
+            }
             x[Count] = worldX;
             z[Count] = worldZ;
             y[Count] = worldY;
             typeIds[Count] = typeId;
             heights[Count] = height;
-            // 两代只采集独立植被，归属位为零。
-            flags[Count] = dead ? (byte)8 : (byte)0;
+            flags[Count] = (byte)((byte)owner | (dead ? 8 : 0));
             Count++;
         }
 

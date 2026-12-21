@@ -45,15 +45,15 @@ def read_document(path: Path, *, on_warning=None):
     with perf_span(None, "load.json_parse"):
         raw = json.loads(text)
     check_cmm(raw, recover_records=on_warning is not None)
-    return raw, None, None
+    return raw, None
 
 
 def read_archive(path, *, on_warning=None):
     """保留归档工具使用的原文与附件接口。"""
     with open(path, "rb") as source:
         if source.peek(2).startswith(b"PK"):
-            text, media, _ = _read_zip(source, on_warning, as_text=True)
-            return text, *media
+            text, media = _read_zip(source, on_warning, as_text=True)
+            return text, *media[:4]
 
 
 def _check_size(name, size):
@@ -100,9 +100,9 @@ def _read_zip(source, on_warning, *, as_text=False):
                 city = raw
 
             trees = None
-            if ("trees" in raw) != (TREE_MEMBER in names):
-                raise ValueError("CMM trees require both a manifest and trees.bin")
-            if TREE_MEMBER in names:
+            if "trees" in raw or TREE_MEMBER in names:
+                if "trees" not in raw or TREE_MEMBER not in names:
+                    raise ValueError("CMM trees require both a manifest and trees.bin")
                 trees = TreeData.read(raw["trees"], archive.getinfo(TREE_MEMBER).file_size, member)
 
             edits = None
@@ -124,7 +124,7 @@ def _read_zip(source, on_warning, *, as_text=False):
                     raise
                 on_warning("READ_SATELLITE_SKIPPED", str(error))
                 png, info, layers = None, None, {}
-            return city, (png, info, edits, layers), trees
+            return city, (png, info, edits, layers, trees)
     except _ZIP_ERRORS as error:
         raise ValueError("Invalid CMM archive") from error
 

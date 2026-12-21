@@ -81,12 +81,8 @@ def validate_theme_values(data: dict) -> None:
 
 
 def validate_forest(config: dict) -> None:
-    from .services.forest import DEFAULT_COVERAGE, THRESHOLDS
-    if not isinstance(config, dict):
-        raise ValueError("forest: expected an object")
-    level = config.get("coverage", DEFAULT_COVERAGE)
-    if not isinstance(level, str) or level not in THRESHOLDS:
-        raise ValueError(f"Invalid forest.coverage: {level!r}")
+    from .services.forest import coverage
+    coverage(config)
 
 
 def validate_theme_appearance(data: dict) -> None:

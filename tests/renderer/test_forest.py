@@ -13,7 +13,7 @@ from csmodernmap.layers.forest_layer import ForestLayer
 from csmodernmap.layers.registry import painter_order_keys
 from csmodernmap.preview_scene import PreviewSceneCompiler
 from csmodernmap.renderer import Renderer
-from csmodernmap.services.forest import DEFAULT_COVERAGE, THRESHOLDS, forest_surface
+from csmodernmap.services.forest import THRESHOLDS, coverage, forest_surface
 from csmodernmap.web_export_v2 import payload_from_preview_bundle
 
 
@@ -30,7 +30,9 @@ def city(spacing=16, row=False):
 
 
 def test_filter_and_coverage():
-    assert THRESHOLDS[DEFAULT_COVERAGE] == (26, 12)
+    assert coverage({}) == "standard" and THRESHOLDS["standard"] == (26, 12)
+    with pytest.raises(ValueError, match="forest.coverage"):
+        coverage({"coverage": "other"})
     assert forest_surface(DocumentSession(city(8, row=True)), "maximal")[0].data.min() > 0
     session = DocumentSession(city())
     previous = None

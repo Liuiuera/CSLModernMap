@@ -68,7 +68,7 @@ def _point_grid(xs, zs, grid: int, x0: float, z0: float,
                 x1: float, z1: float) -> np.ndarray:
     """点集 → grid×grid 计数网格（行=z，列=x）。"""
     out = np.zeros((grid, grid), dtype=float)
-    if len(xs) == 0:
+    if not xs:
         return out
     gx = np.clip(((np.asarray(xs) - x0) / (x1 - x0) * grid).astype(int), 0, grid - 1)
     gz = np.clip(((np.asarray(zs) - z0) / (z1 - z0) * grid).astype(int), 0, grid - 1)
@@ -117,7 +117,8 @@ def _feature_grid(mapdata: MapDocument, scene: str, grid: int,
         if not trees or not trees.count:
             return np.zeros((grid, grid))
         valid = trees.independent_tree_mask((x0, z0, x1, z1))
-        return _point_grid(trees.x[valid], trees.z[valid], grid, x0, z0, x1, z1)
+        return np.histogram2d(trees.z[valid], trees.x[valid], bins=grid,
+                              range=((z0, z1), (x0, x1)))[0]
     if scene == "water":
         if t.water_depth.values is not None and t.water_depth.values.size:
             return _block_reduce(t.water_depth.values, t.origin.x, t.origin.z, t.cell,

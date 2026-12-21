@@ -27,8 +27,10 @@ namespace CSLModernMap.Exporter
             }
             CmmArchive.Write(path, replace: true, zip =>
             {
-                if (trees != null) document["trees"] = trees.Manifest();
-                byte[] city = Encoding.UTF8.GetBytes(document.ToString(Formatting.None));
+                byte[] city;
+                if (trees != null) document.Add("trees", trees.Manifest());
+                try { city = Encoding.UTF8.GetBytes(document.ToString(Formatting.None)); }
+                finally { if (trees != null) document.Remove("trees"); }
                 zip.PutNextEntry(new ZipEntry("city.json") { IsUnicodeText = true, Size = city.Length });
                 zip.Write(city, 0, city.Length);
                 zip.CloseEntry();

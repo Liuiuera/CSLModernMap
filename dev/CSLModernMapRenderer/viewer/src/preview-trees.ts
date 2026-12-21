@@ -26,6 +26,10 @@ function decode({v, blocks, count, data}: {v: number; blocks: number; count: num
     if ((!k && first) || first >= next || next > count) throw new Error('Invalid trees3d index');
     tiles.push({x, z, start: blocks*8 + first*6, end: blocks*8 + next*6});
   }
+  for (let p = blocks*8; p < raw.length; p += 6) {
+    if (bytes[p+1] > 15 || bytes[p+3] > 15 || bytes[p+5] > 4) throw new Error('Invalid trees3d instance');
+    if (bytes[p+5] === 4) bytes[p+5] = 0; // 竹类沿用通用树冠。
+  }
   return {view, tiles};
 }
 

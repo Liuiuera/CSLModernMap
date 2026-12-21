@@ -79,7 +79,6 @@ namespace CSLModernMap.Systems
                 "{\"schema_version\":\"cmm1.2\",\"metadata\":", JsonConvert.SerializeObject(metadata),
                 ",\"sea_level\":", terrain.SeaLevel.ToString("R", CultureInfo.InvariantCulture),
                 ",\"terrain\":", terrain.Json, image,
-                trees == null ? "" : ",\"trees\":" + trees.Manifest().ToString(Formatting.None),
                 ",\"nodes\":[", nodeJson.ToString(),
                 "],\"networks\":[", networkJson.ToString(),
                 "],\"buildings\":[", buildingJson.ToString(),

@@ -18,6 +18,15 @@ THRESHOLDS = {
 }
 
 
+def coverage(config):
+    if not isinstance(config, dict):
+        raise ValueError("forest: expected an object")
+    value = config.get("coverage", DEFAULT_COVERAGE)
+    if not isinstance(value, str) or value not in THRESHOLDS:
+        raise ValueError(f"Invalid forest.coverage: {value!r}")
+    return value
+
+
 def forest_grid(document):
     x, z, x1, z1 = layer_grid_bounds(document)
     return WorldTransform(x, z, CELL, ceil((z1-z)/CELL), ceil((x1-x)/CELL))

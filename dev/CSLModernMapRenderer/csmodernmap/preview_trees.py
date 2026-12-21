@@ -8,8 +8,7 @@ import numpy as np
 
 from .cmm.trees import TreeData
 
-# 竹类与未知树形共用通用树冠。Viewer 只接收实际绘制的四种模型。
-_MODELS = {"unknown": 0, "broadleaf": 1, "conifer": 2, "palm": 3, "bamboo": 0}
+_FORMS = ("unknown", "broadleaf", "conifer", "palm", "bamboo")
 _BLOCK = np.dtype([("x", "<i2"), ("z", "<i2"), ("first", "<u4")])
 _TREE = np.dtype([("x", "<u2"), ("z", "<u2"), ("height", "u1"), ("form", "u1")])
 
@@ -30,6 +29,8 @@ def _encode(blocks, records):
 
 
 def pack_trees(trees: TreeData, bounds) -> str | None:
+    if not trees.count:
+        return None
     ids = np.flatnonzero(trees.independent_tree_mask(bounds))
     if not ids.size:
         return None
@@ -47,7 +48,7 @@ def pack_trees(trees: TreeData, bounds) -> str | None:
         records[name] = np.minimum(np.rint((coord - tile * 256) * 16), 4095)[order]
     ids = ids[order]
     records["height"] = trees.height[ids]
-    forms = np.array([_MODELS[item.form] for item in trees.types], dtype="u1")
+    forms = np.array([_FORMS.index(item.form) for item in trees.types], dtype="u1")
     records["form"] = forms[trees.type_id[ids]]
     return _encode(blocks, records)
 

@@ -2036,7 +2036,7 @@ class MapDocument(_Serializable):
         if isinstance(value, str) and not value.lstrip().startswith(("{", "[")) and Path(value).exists():
             value = Path(value)
 
-        attachments = trees = None
+        attachments = None
         archive_warnings = []
         if isinstance(value, Path):
             from .archive import read_document
@@ -2044,7 +2044,7 @@ class MapDocument(_Serializable):
             def warn(code, reason):
                 archive_warnings.append(MapIssue("warn", code, reason, []))
 
-            raw, attachments, trees = read_document(value, on_warning=warn if recover_records else None)
+            raw, attachments = read_document(value, on_warning=warn if recover_records else None)
         else:
             with perf_span(None, "load.json_parse"):
                 raw = json.loads(value)
@@ -2059,14 +2059,15 @@ class MapDocument(_Serializable):
             return [model.from_dict(record) for record in records]
 
         with perf_span(None, "load.model"):
-            document = cls.from_dict(raw, recovery=recovery, read_records=read_owned, trees=trees)
+            document = cls.from_dict(raw, recovery=recovery, read_records=read_owned,
+                                     trees=attachments[4] if attachments else None)
             if recovery is not None:
                 recovery.finish(document)
             for warning in archive_warnings:
                 document._append_issue(warning)
             if attachments:
                 (document._satellite_png, document._satellite_info,
-                 document._archive_edits, document._satellite_layers) = attachments
+                 document._archive_edits, document._satellite_layers) = attachments[:4]
             return document
 
 
