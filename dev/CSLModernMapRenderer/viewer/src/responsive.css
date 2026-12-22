@@ -267,7 +267,7 @@ body .navigation-route-popup .maplibregl-popup-content { border-radius:var(--map
   & .map-exit svg, & :is(.navigation-simulation-footer,.map-floating > button) .preview-button-label:not(.map-exit *) {
     position:absolute; clip-path:inset(50%); width:1px; height:1px; overflow:hidden;
   }
-  & .navigation-simulation-settings-toggle, & [data-simulation-key=follow] {
+  & [data-simulation-key=follow] {
     color:var(--ink); background:var(--map-control-bg); box-shadow:var(--lift);
   }
   & .navigation-simulation-settings-toggle[aria-expanded=true] { background:var(--cmm-primary); color:white; }
@@ -482,7 +482,7 @@ html:is([data-interface-style="winui"],[data-interface-style="macos"]) :is(
 html[data-interface-style="winui"] {
   & .preview-3d.maplibregl-ctrl-group { background:transparent; }
   & :is(.map-compass,#preview-layers > button,.preview-view-actions > button,.preview-map-pill,
-      .preview-3d-toggle,.preview-3d-notice,.preview-3d-progress,.navigation-simulation-settings-toggle) {
+      .preview-3d-toggle,.preview-3d-notice,.preview-3d-progress) {
     backdrop-filter:var(--map-blur);
   }
   & #preview-search-row .navigation-routes .navigation-route-card[aria-pressed=true] {
