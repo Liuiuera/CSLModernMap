@@ -1102,12 +1102,20 @@ export class NavigationControl {
     }
   }
 
+  // 模拟分段在 worker 中异步切片。切换前保留规划路线，避免首帧断线。
+  private readonly simulationReady = () => {
+    if (!this.map.isSourceLoaded('navigation')) return;
+    this.map.off('render', this.simulationReady);
+    showDrivingRoute(this.map, null);
+  };
+
   private drawProgress(meters: number | null): void {
     if (this.progressMeters === meters) return;
     this.finishReveal();
     const starting = this.progressMeters === null;
     this.progressMeters = meters;
     if (meters === null) {
+      this.map.off('render', this.simulationReady);
       this.routeStrokes = this.routeArrows = [];
       this.writeRoute(this.baseFeatures);
       if (this.drivingGeometry) showDrivingRoute(this.map, this.drivingGeometry.profile);
@@ -1115,7 +1123,7 @@ export class NavigationControl {
       return;
     }
     if (starting) {
-      showDrivingRoute(this.map, null);
+      this.map.on('render', this.simulationReady);
       this.updateRoutePopup();
       this.prepareSimulation(this.drivingGeometry!);
     }
