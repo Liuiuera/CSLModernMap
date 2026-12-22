@@ -91,3 +91,64 @@ def test_gzip_stream_preserves_html_and_reports_original_bytes(tmp_path):
     finally:
         client.close()
         share.cancel()
+
+def test_install_code_serves_only_bundled_apk_and_allows_browser_retries(tmp_path, monkeypatch):
+    from csmodernmap import _paths
+
+    monkeypatch.setattr(_paths, "is_bundled", lambda: True)
+    monkeypatch.setattr(_paths, "bundle_root", lambda: tmp_path)
+    exports = Exports(None, lambda: 1, tmp_path, None, None, None, None)
+    commands = exports.commands()
+    params = {"address": "127.0.0.1", "path": str(tmp_path / "unrelated.html")}
+    with pytest.raises(FileNotFoundError):
+        commands["startApkShare"](params)
+    content = b"PK" + bytes(range(256)) * 4000
+    (tmp_path / "CMM.apk").write_bytes(content)
+    info = commands["startApkShare"](params)
+    share = exports.phone
+    try:
+        assert 120 < info["seconds"] <= 300 and info["size"] == len(content)
+        assert base64.b64decode(info["qr"]).startswith(b"\x89PNG")
+        guide = f"/{share.token}/"
+        client = HTTPConnection(*share.server_address, timeout=3)
+        try:
+            client.request("GET", guide)
+            response = client.getresponse()
+            page = response.read().decode("utf-8")
+            assert response.status == 200 and "下载 Android 版" in page
+            assert share.apk_path in page and "安装指引" in page
+        finally:
+            client.close()
+        for path in ("/map", "/CMM.apk", "/wrong/CMM.apk", "/favicon.ico"):
+            assert download(share, path, share.token)[0] == 404
+        for method in ("HEAD", "GET", "GET"):
+            client = HTTPConnection(*share.server_address, timeout=3)
+            try:
+                client.request(method, f"/{share.token}/CMM.apk", headers={"Accept-Encoding": "gzip"})
+                response = client.getresponse()
+                assert response.status == 200
+                assert response.getheader("Content-Type") == "application/vnd.android.package-archive"
+                assert response.getheader("Content-Disposition") == 'attachment; filename="CMM.apk"'
+                assert response.getheader("Content-Length") == str(len(content))
+                assert response.getheader("Content-Encoding") is None
+                assert response.read() == (b"" if method == "HEAD" else content)
+            finally:
+                client.close()
+        assert share.status()["state"] == "waiting"
+        html = tmp_path / "map.html"
+        html.write_bytes(b"map")
+        exports.last_html = (str(html), "City", 1)
+        commands["startPhoneShare"]({"address": "127.0.0.1", "path": str(html)})
+        assert share.file.closed and share.socket.fileno() == -1
+        assert download(exports.phone, "/map", exports.phone.token) == (200, b"map")
+    finally:
+        commands["stopPhoneShare"]({})
+
+
+def test_install_code_expires(tmp_path):
+    apk = tmp_path / "CMM.apk"
+    apk.write_bytes(b"PK")
+    share = PhoneShare(apk, None, "127.0.0.1", apk=True, lifetime=0.05)
+    share.worker.join(2)
+    assert share.status()["state"] == "expired"
+    assert share.file.closed and share.socket.fileno() == -1

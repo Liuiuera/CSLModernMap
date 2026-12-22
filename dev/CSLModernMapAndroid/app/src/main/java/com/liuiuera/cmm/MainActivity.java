@@ -1,4 +1,4 @@
-package dev.cslmodernmap.maptest;
+package com.liuiuera.cmm;
 
 import android.app.Activity;
 import android.content.Intent;

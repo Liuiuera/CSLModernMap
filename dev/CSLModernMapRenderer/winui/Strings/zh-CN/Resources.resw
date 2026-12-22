@@ -4737,12 +4737,24 @@ Esc  取消正在进行的框选</value>
   <data name="Growth_GifDescription" xml:space="preserve"><value>导出所选进度区间</value></data>
   <data name="Growth_Limits" xml:space="preserve"><value>按建造顺序逐步显示现存建筑、道路和轨道。改建道路按导出时的样子显示，地形和水体始终使用导出时的状态。无法还原拆除、改建过程或游戏日期。二代建筑的出现顺序根据当前接入道路估算。</value></data>
   <data name="Growth_DisplayFailed" xml:space="preserve"><value>无法显示城市生长回放，已返回普通地图。</value></data>
+  <data name="Phone_Install" xml:space="preserve"><value>安装 CMM</value></data>
+  <data name="Phone_InstallGuide" xml:space="preserve"><value>用手机相机扫描安装码，下载并安装 CMM。已安装的用户可直接发送地图。</value></data>
+  <data name="Phone_AndroidVersion" xml:space="preserve"><value>Android 10 及以上</value></data>
+  <data name="Phone_CreateApk" xml:space="preserve"><value>生成安装码</value></data>
+  <data name="Phone_Shortcut" xml:space="preserve"><value>添加快捷指令</value></data>
+  <data name="Phone_ShortcutGuide" xml:space="preserve"><value>用相机扫描快捷指令码，在「快捷指令」中添加 CMM。</value></data>
+  <data name="Phone_ShortcutPending" xml:space="preserve"><value>暂未提供快捷指令码</value></data>
+  <data name="Phone_Map" xml:space="preserve"><value>发送地图</value></data>
+  <data name="Phone_AndroidGuide" xml:space="preserve"><value>在 CMM 中选择「扫码连接电脑」，扫描地图码后点「接收并打开」。</value></data>
+  <data name="Phone_IosGuide" xml:space="preserve"><value>运行 CMM 快捷指令，扫描地图码，接收后在 Safari 中浏览。</value></data>
+  <data name="Phone_IosPending" xml:space="preserve"><value>暂不支持向 iOS 发送地图</value></data>
+  <data name="Phone_Network" xml:space="preserve"><value>局域网地址</value></data>
   <data name="Phone_Send" xml:space="preserve"><value>发送到手机</value></data>
   <data name="Phone_NoNetwork" xml:space="preserve"><value>请先连接局域网，再发送到手机。</value></data>
   <data name="Phone_Emulator" xml:space="preserve"><value>本机安卓模拟器</value></data>
-  <data name="Phone_Create" xml:space="preserve"><value>生成二维码</value></data>
+  <data name="Phone_Create" xml:space="preserve"><value>生成地图码</value></data>
   <data name="Phone_Close" xml:space="preserve"><value>关闭</value></data>
-  <data name="Phone_Hint" xml:space="preserve"><value>请用手机端 CMM 扫码。传输未加密，仅在可信局域网使用。</value></data>
+  <data name="Phone_Hint" xml:space="preserve"><value>请将手机和电脑连接到同一局域网。传输未加密，请仅在可信网络中使用。</value></data>
   <data name="Phone_Preparing" xml:space="preserve"><value>正在准备地图…</value></data>
   <data name="Phone_Wait" xml:space="preserve"><value>{0:F1} MiB · 等待扫码，还剩 {1} 秒</value></data>
   <data name="Phone_Sent" xml:space="preserve"><value>地图已发出，请在手机上查看校验结果。</value></data>

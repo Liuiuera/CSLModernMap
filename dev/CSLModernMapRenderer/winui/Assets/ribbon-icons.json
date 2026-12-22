@@ -61,6 +61,7 @@
   "tools.diagnostics": ["activity", "TOOL"],
   "tools.clear_cache": ["trash", "DANGER"],
   "tools.help": ["help", "TOOL"],
+  "map.send_phone": ["device-mobile", "SHARE"],
   "create.web_map": ["world", "SHARE"],
   "create.random_spot": ["dice", "CREATE"],
   "create.city_growth": ["timeline", "CREATE"],

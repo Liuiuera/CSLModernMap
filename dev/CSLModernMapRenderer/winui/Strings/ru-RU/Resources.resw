@@ -4662,10 +4662,22 @@ Shaotang Shaoxiancao Codex</value>
   <data name="Growth_GifDescription" xml:space="preserve"><value>Экспорт выбранного диапазона</value></data>
   <data name="Growth_Limits" xml:space="preserve"><value>Сохранившиеся здания, дороги и пути появляются в порядке строительства. Перестроенные дороги, рельеф и водоёмы показаны в состоянии на момент экспорта. Снос, ход перестройки и игровые даты восстановить нельзя. В Cities: Skylines II порядок зданий оценивается по их текущим дорожным соединениям.</value></data>
   <data name="Growth_DisplayFailed" xml:space="preserve"><value>Не удалось отобразить карту воспроизведения. Обычная карта снова доступна.</value></data>
+  <data name="Phone_Install" xml:space="preserve"><value>Установка CMM</value></data>
+  <data name="Phone_InstallGuide" xml:space="preserve"><value>Отсканируйте код камерой и установите CMM. Если приложение уже установлено, переходите к шагу 2.</value></data>
+  <data name="Phone_AndroidVersion" xml:space="preserve"><value>Android 10 и новее</value></data>
+  <data name="Phone_CreateApk" xml:space="preserve"><value>Создать QR-код установки</value></data>
+  <data name="Phone_Shortcut" xml:space="preserve"><value>Добавление команды</value></data>
+  <data name="Phone_ShortcutGuide" xml:space="preserve"><value>Отсканируйте код камерой и добавьте CMM в приложение «Команды».</value></data>
+  <data name="Phone_ShortcutPending" xml:space="preserve"><value>Код команды недоступен</value></data>
+  <data name="Phone_Map" xml:space="preserve"><value>Отправка карты</value></data>
+  <data name="Phone_AndroidGuide" xml:space="preserve"><value>Отсканируйте код карты в CMM, примите и откройте карту.</value></data>
+  <data name="Phone_IosGuide" xml:space="preserve"><value>Запустите команду CMM и отсканируйте код, чтобы получить карту и открыть её в Safari.</value></data>
+  <data name="Phone_IosPending" xml:space="preserve"><value>Отправка на iOS пока недоступна.</value></data>
+  <data name="Phone_Network" xml:space="preserve"><value>Адрес в локальной сети</value></data>
   <data name="Phone_Send" xml:space="preserve"><value>Отправить на телефон</value></data>
   <data name="Phone_NoNetwork" xml:space="preserve"><value>Перед отправкой на телефон подключитесь к локальной сети.</value></data>
   <data name="Phone_Emulator" xml:space="preserve"><value>Локальный эмулятор Android</value></data>
-  <data name="Phone_Create" xml:space="preserve"><value>Создать QR-код</value></data>
+  <data name="Phone_Create" xml:space="preserve"><value>Создать QR-код карты</value></data>
   <data name="Phone_Close" xml:space="preserve"><value>Закрыть</value></data>
   <data name="Phone_Hint" xml:space="preserve"><value>Отсканируйте код в CMM на телефоне. Передача не шифруется. Используйте только доверенную локальную сеть.</value></data>
   <data name="Phone_Preparing" xml:space="preserve"><value>Подготовка карты…</value></data>

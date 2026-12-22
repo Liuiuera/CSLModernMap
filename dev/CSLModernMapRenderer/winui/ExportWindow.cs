@@ -129,7 +129,12 @@ internal sealed partial class ExportWindow : UserControl
         };
         InitializeResults();
         _sendPhone.Content = UiLanguage.Text("Phone_Send");
-        _sendPhone.Click += async (_, _) => await SendPhoneAsync();
+        _sendPhone.Click += async (_, _) =>
+        {
+            if (_latestResultPath is not { } path || _latestResultFormat != "HTML" || _busy) return;
+            try { await new PhoneWindow(_window, _engine, _documentEpoch, path).ShowAsync(); }
+            catch (Exception error) { ShowFailure(error); }
+        };
         UpdateFormat();
     }
 

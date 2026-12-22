@@ -2,7 +2,7 @@ import {execFileSync} from 'node:child_process';
 const device = process.env.ANDROID_SERIAL ? ['-s', process.env.ANDROID_SERIAL] : ['-e'];
 const adb = (...args) => execFileSync('adb.exe', [...device, ...args], {encoding: 'utf8'}).trim();
 if (adb('shell', 'getprop', 'ro.kernel.qemu') !== '1') throw Error('Expected an Android emulator');
-const pid=adb("shell","pidof","dev.cslmodernmap.maptest");
+const pid=adb("shell","pidof","com.liuiuera.cmm.debug");
 const port=adb("forward","tcp:0","localabstract:webview_devtools_remote_"+pid);
 let ws;
 try{

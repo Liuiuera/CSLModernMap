@@ -4662,10 +4662,22 @@ Shaotang Shaoxiancao Codex</value>
   <data name="Growth_GifDescription" xml:space="preserve"><value>Exporter la plage sélectionnée</value></data>
   <data name="Growth_Limits" xml:space="preserve"><value>Les bâtiments, routes et voies ferrées encore présents apparaissent dans leur ordre de construction. Les routes remaniées, le relief et les plans d’eau sont affichés tels qu’à l’exportation. Les démolitions, les étapes des travaux et les dates en jeu ne peuvent pas être reconstituées. Dans Cities: Skylines II, l’ordre des bâtiments est estimé à partir de leurs raccordements routiers actuels.</value></data>
   <data name="Growth_DisplayFailed" xml:space="preserve"><value>La carte de la relecture n’a pas pu s’afficher. La carte normale est de nouveau disponible.</value></data>
+  <data name="Phone_Install" xml:space="preserve"><value>Installer CMM</value></data>
+  <data name="Phone_InstallGuide" xml:space="preserve"><value>Scannez le code avec l’appareil photo pour installer CMM. Déjà installé ? Passez à l’étape 2.</value></data>
+  <data name="Phone_AndroidVersion" xml:space="preserve"><value>Android 10 ou version ultérieure</value></data>
+  <data name="Phone_CreateApk" xml:space="preserve"><value>Créer le QR code d’installation</value></data>
+  <data name="Phone_Shortcut" xml:space="preserve"><value>Ajouter un raccourci</value></data>
+  <data name="Phone_ShortcutGuide" xml:space="preserve"><value>Scannez le code avec l’appareil photo et ajoutez CMM à Raccourcis.</value></data>
+  <data name="Phone_ShortcutPending" xml:space="preserve"><value>Code du raccourci indisponible</value></data>
+  <data name="Phone_Map" xml:space="preserve"><value>Envoyer la carte</value></data>
+  <data name="Phone_AndroidGuide" xml:space="preserve"><value>Scannez le code de la carte dans CMM pour la recevoir et l’ouvrir.</value></data>
+  <data name="Phone_IosGuide" xml:space="preserve"><value>Lancez le raccourci CMM et scannez le code pour recevoir la carte et l’ouvrir dans Safari.</value></data>
+  <data name="Phone_IosPending" xml:space="preserve"><value>L’envoi vers iOS est indisponible pour le moment.</value></data>
+  <data name="Phone_Network" xml:space="preserve"><value>Adresse réseau locale</value></data>
   <data name="Phone_Send" xml:space="preserve"><value>Envoyer au téléphone</value></data>
   <data name="Phone_NoNetwork" xml:space="preserve"><value>Connectez-vous à un réseau local avant l’envoi au téléphone.</value></data>
   <data name="Phone_Emulator" xml:space="preserve"><value>Émulateur Android local</value></data>
-  <data name="Phone_Create" xml:space="preserve"><value>Créer un code QR</value></data>
+  <data name="Phone_Create" xml:space="preserve"><value>Créer le QR code de la carte</value></data>
   <data name="Phone_Close" xml:space="preserve"><value>Fermer</value></data>
   <data name="Phone_Hint" xml:space="preserve"><value>Scannez avec CMM sur votre téléphone. Utilisez un réseau local de confiance. Le transfert est en clair.</value></data>
   <data name="Phone_Preparing" xml:space="preserve"><value>Préparation de la carte…</value></data>
