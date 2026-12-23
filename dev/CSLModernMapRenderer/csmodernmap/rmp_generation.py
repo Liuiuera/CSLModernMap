@@ -10,6 +10,7 @@ from ._paths import resource_dir
 from .cmm import DocumentSession
 from .metro_edit import CompiledEdits, EditIssue, MetroEditDocument
 from .metro_features import recommended_metro_output_size, metro_content_canvas_size
+from .rmp_river import apply_river_layout
 from .schematic_water import layout_and_water
 from .i18n import tr
 from .style import load_metro_style
@@ -100,13 +101,24 @@ def generate_rmp(document, options, *, session=None, progress=None, cancelled=No
             facilities.append({"station_id": str(station.id), "kind": facility.kind.value.lower(),
                                "x": int(x + offset), "y": int(y - offset), "name": facility.name.text})
     display_water = bool(options.get("schematic_water", True)) and water is not None and not water.is_empty
+    out_lines = [{"source_line_id": line.id, "source_name": line.name,
+                  "source_color": line.user_color,
+                  "chains": [[str(ident) for ident in chain] for chain in layout.source_chains[line.id]]}
+                 for line in lines if line.id not in layout.route_alias and layout.source_chains.get(line.id)]
+    river_extra = {}
+    if not edits.station_cells:
+        river = apply_river_layout(
+            session, model, layout, water, stations, facilities,
+            display_water=display_water, check=check,
+        )
+        if river is not None:
+            stations, out_lines, water, facilities, river_extra = river
+            display_water = bool(options.get("schematic_water", True)) and water is not None and not water.is_empty
     result = {
         "stations": stations,
-        "lines": [{"source_line_id": line.id, "source_name": line.name,
-                   "source_color": line.user_color,
-                   "chains": [[str(ident) for ident in chain] for chain in layout.source_chains[line.id]]}
-                  for line in lines if line.id not in layout.route_alias and layout.source_chains.get(line.id)],
+        "lines": out_lines,
         "water": mapping(water) if display_water else None, "facilities": facilities,
+        **river_extra,
         "diagnostics": {
             "mode": layout.fallback_strategy, "failures": list(layout.layout_failures),
             "needs_visual_adjustment": layout.needs_visual_adjustment or layout.fallback_strategy != "requested",

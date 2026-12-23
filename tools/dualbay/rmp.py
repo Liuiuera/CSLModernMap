@@ -28,6 +28,8 @@ def run(engine):
     draft = engine.wait("rmpProjectReady", requestId="rail", documentEpoch=engine.epoch)["draft"]
     data = draft["project"]["cmmDraft"]
     stations = data["stations"]
+    assert data["river_style"] and data["water"]
+    assert len({(s["x"], s["y"]) for s in stations}) == len(stations)
     assert len(stations) == 6 and [s["name"] for s in stations if s["transfer"]] == ["中央站"]
     chains = {line["source_line_id"]: line["chains"][0] for line in data["lines"]}
     assert set(chains) == {4001, 4002} and len(set(chains[4001])) == len(chains[4001]) == 3
@@ -67,6 +69,18 @@ def run(engine):
             return send("saveProject", "project")["project"]
 
         before = save()["graph"]
+        nodes = {n["key"]: n["attributes"] for n in before["nodes"]}
+        for station in stations:
+            attrs = nodes["stn_cmm_" + station["id"]]
+            assert attrs[attrs["type"]]["preciseNameOffsets"] == station["name_offset"]
+        edges = [e for e in before["edges"] if "cmmSourceLineId" in e["attributes"]]
+        assert len(edges) == 6
+        for edge in edges:
+            a, b = (edge[key].removeprefix("stn_cmm_") for key in ("source", "target"))
+            orientations = data["edge_orientations"]
+            flip = orientations[f"{a}|{b}"] if f"{a}|{b}" in orientations else not orientations[f"{b}|{a}"]
+            assert edge["attributes"]["diagonal"]["startFrom"] == ("to" if flip else "from")
+        engine.record("rmp", "river-layout", edges=len(edges))
         tools = send("getTools", "tools")["tools"]
         modes = [item["id"] for item in tools["stations"] + tools["elements"]]
         modes += [f"line-{path}/{style['id']}" for style in tools["styles"] for path in style["paths"]]
