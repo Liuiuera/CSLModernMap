@@ -83,6 +83,7 @@
   "navigation_schematic": "示意",
   "navigation_preparing": "正在準備道路資料…",
   "navigation_computing": "正在尋找道路路線…",
+  "navigation_drawing": "正在繪製路線…",
   "navigation_ready": "請在地圖上選擇起點和終點。",
   "navigation_origin": "起點",
   "navigation_destination": "終點",
