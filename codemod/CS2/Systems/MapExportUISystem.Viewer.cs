@@ -39,7 +39,7 @@ namespace CSLModernMap.Systems
             try
             {
                 s_RendererError = null;
-                var status = Renderer.Status(WindowsRenderer.Cmm12MinimumVersion);
+                var status = Renderer.Status();
                 s_RendererStatusKey = status == PackageStatus.Ready ? "CSLModernMap.UI.Msix.Ready"
                     : status == PackageStatus.Update ? "CSLModernMap.UI.Msix.Update" : "CSLModernMap.UI.Msix.Missing";
                 return status;
@@ -99,11 +99,10 @@ namespace CSLModernMap.Systems
             var status = RefreshRendererStatus();
             if (status == PackageStatus.Ready) return null;
             if (status == null) return s_RendererError;
-            if (status == PackageStatus.Update) return ModText.Get("CSLModernMap.UI.Msix.ExportWarning");
 
             var install = Mod.Settings.GetOptionLabelLocaleID(nameof(CSLModernMapSettings.InstallRenderer));
             var save = Mod.Settings.GetOptionLabelLocaleID(nameof(CSLModernMapSettings.ExportCurrentCity));
-            const string prompt = "CSLModernMap.UI.Msix.InstallPrompt";
+            string prompt = status == PackageStatus.Update ? "CSLModernMap.UI.Msix.Update" : "CSLModernMap.UI.Msix.InstallPrompt";
             if (await Confirm(game, install, prompt, install, save) == 0)
             {
                 var error = InstallRenderer();
@@ -148,14 +147,14 @@ namespace CSLModernMap.Systems
             {
                 Renderer.Launch(mapPath);
                 s_RendererError = null;
-                s_RendererStatusKey = "CSLModernMap.UI.Msix.Opened";
+                s_Instance?.ShowNotification(RendererNoticeId, ModText.Get("CSLModernMap.UI.Msix.Opened"));
             }
             catch (Exception error)
             {
                 Mod.log.Error("[renderer] MSIX activation: " + error);
                 s_RendererError = mapPath == null ? error.Message : error.Message + "\n" + mapPath;
+                s_Instance?.ShowNotification(RendererNoticeId, RendererStatus);
             }
-            s_Instance?.ShowNotification(RendererNoticeId, RendererStatus);
         }
     }
 }

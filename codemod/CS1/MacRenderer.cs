@@ -8,6 +8,7 @@ namespace CSLModernMap.UI
 {
     internal sealed class MacRenderer
     {
+        private static readonly Version Cmm12MinimumVersion = new Version(6, 7, 5, 0);
         internal readonly string PathName;
         internal readonly string DisplayVersion;
         private readonly Version version;
@@ -31,9 +32,9 @@ namespace CSLModernMap.UI
             catch (OverflowException) { return null; }
         }
 
-        internal bool NeedsUpdate(Version required)
+        internal bool NeedsUpdate()
         {
-            return version == null || version < required;
+            return version == null || version < Cmm12MinimumVersion;
         }
 
         internal static MacRenderer Find(string outputDirectory)

@@ -185,7 +185,7 @@ namespace CSLModernMap.UI
             {
                 if (!SameCity()) return;
                 string warning = null;
-                bool launchAfterExport = status == PackageStatus.Ready;
+                bool launchAfterExport = openViewer && status == PackageStatus.Ready;
                 if (openViewer && !launchAfterExport)
                 {
                     warning = Translations.Translate(status == PackageStatus.Update ? "VIEWER_UPDATE_WARNING" : "VIEWER_EXPORT_WARNING");
@@ -207,7 +207,7 @@ namespace CSLModernMap.UI
             }
 
             PackageStatus? installed = RefreshRendererStatus(out macAppPath);
-            if (installed == PackageStatus.Ready || (!IsMacClient && installed == PackageStatus.Update))
+            if (installed == PackageStatus.Ready)
             {
                 ContinueExport(installed);
                 return;
@@ -353,9 +353,9 @@ namespace CSLModernMap.UI
                     var app = MacRenderer.Find(CSLModernMapConfig.LoadOrDefault().GetOutputDirPath());
                     macAppPath = app?.PathName;
                     status = app == null ? PackageStatus.Missing :
-                        app.NeedsUpdate(WindowsRenderer.Cmm12MinimumVersion) ? PackageStatus.Update : PackageStatus.Ready;
+                        app.NeedsUpdate() ? PackageStatus.Update : PackageStatus.Ready;
                 }
-                else status = new WindowsRenderer(GetModDirPath()).Status(WindowsRenderer.Cmm12MinimumVersion);
+                else status = new WindowsRenderer(GetModDirPath()).Status();
 
                 _rendererStatusMessage = Translations.Translate(status == PackageStatus.Ready ? "RENDERER_INSTALLED"
                     : status == PackageStatus.Update ? "RENDERER_UPDATE_AVAILABLE" : "RENDERER_NOT_INSTALLED");

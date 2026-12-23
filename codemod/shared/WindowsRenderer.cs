@@ -3,7 +3,6 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
-using System.Text;
 
 namespace CSLModernMap
 {
@@ -12,10 +11,9 @@ namespace CSLModernMap
     internal sealed class WindowsRenderer
     {
         internal const string PackageFile = "CSLModernMapRenderer.msix";
-        internal static readonly Version Cmm12MinimumVersion = new Version(6, 7, 5, 0);
         private readonly string directory;
         private readonly string appId;
-        private readonly Version version;
+        private readonly Version bundledVersion;
 
         internal WindowsRenderer(string directory)
         {
@@ -24,12 +22,11 @@ namespace CSLModernMap
             if (identity.Length != 2 || identity[0].IndexOf('!') <= 0 || !identity[0].EndsWith("!Renderer", StringComparison.Ordinal))
                 throw new InvalidDataException("Invalid renderer-package.txt");
             appId = identity[0];
-            version = new Version(identity[1]);
+            bundledVersion = new Version(identity[1]);
         }
 
-        internal PackageStatus Status(Version minimumVersion = null)
+        internal PackageStatus Status()
         {
-            Version requiredVersion = minimumVersion ?? version;
             string family = appId.Substring(0, appId.IndexOf('!'));
             uint count = 0, length = 0;
             int result = GetPackagesByPackageFamily(family, ref count, null, ref length, IntPtr.Zero);
@@ -48,9 +45,7 @@ namespace CSLModernMap
                             string fullName = Marshal.PtrToStringUni(names[i]);
                             string[] parts = fullName.Split('_');
                             if (parts.Length != 5 || parts[3].Length != 0) continue;
-                            if (new Version(parts[1]) >= requiredVersion &&
-                                (minimumVersion == null || SupportsExport(ReadProductVersion(fullName), requiredVersion)))
-                                return PackageStatus.Ready;
+                            if (new Version(parts[1]) >= bundledVersion) return PackageStatus.Ready;
                             status = PackageStatus.Update;
                         }
                         return status;
@@ -73,37 +68,6 @@ namespace CSLModernMap
         {
             Activate(appId, string.IsNullOrEmpty(mapPath) ? "" : "\"" + Path.GetFullPath(mapPath) + "\"");
         }
-
-        private static string ReadProductVersion(string fullName)
-        {
-            uint length = 0;
-            int result = GetPackagePathByFullName(fullName, ref length, null);
-            if (result != 122) throw new Win32Exception(result);
-            var path = new StringBuilder(checked((int)length));
-            result = GetPackagePathByFullName(fullName, ref length, path);
-            if (result != 0) throw new Win32Exception(result);
-            return FileVersionInfo.GetVersionInfo(Path.Combine(path.ToString(), "CSLModernMapRenderer.dll")).ProductVersion;
-        }
-
-        internal static bool SupportsExport(string productVersion, Version minimumVersion)
-        {
-            // Store packaging can raise FileVersion and the package identity independently of the app release.
-            if (string.IsNullOrEmpty(productVersion)) return false;
-            int suffix = productVersion.IndexOfAny(new[] { 'f', '+' });
-            try
-            {
-                var release = new Version(suffix < 0 ? productVersion : productVersion.Substring(0, suffix));
-                return release.Build >= 0 &&
-                    new Version(release.Major, release.Minor, release.Build, Math.Max(release.Revision, 0)) >= minimumVersion;
-            }
-            catch (Exception error) when (error is ArgumentException || error is FormatException || error is OverflowException)
-            {
-                return false;
-            }
-        }
-
-        [DllImport("kernel32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
-        private static extern int GetPackagePathByFullName(string fullName, ref uint pathLength, StringBuilder path);
 
         [DllImport("kernel32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
         private static extern int GetPackagesByPackageFamily(string family, ref uint count, [Out] IntPtr[] names,
