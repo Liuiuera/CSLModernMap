@@ -286,7 +286,7 @@ function syncTerrain(): void {
 preview3d.onViewChanged = syncTerrain;
 const routeStyle: NavigationRoadStyle = {
   properties: edge => navigationRoadStyle(roadFeatures.get(edge.sourceSegmentId)?.properties, edge),
-  width: casing => navigationWidth(currentTheme?.road, casing),
+  width: (casing, alternative) => navigationWidth(currentTheme?.road, casing, alternative),
   widthMeters: edge => navigationWidthMeters(currentTheme?.road, routeStyle.properties(edge)),
 };
 const navigation: NavigationControl = new NavigationControl(map,

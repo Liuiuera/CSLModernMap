@@ -85,6 +85,7 @@
   "navigation_schematic": "schematisch",
   "navigation_preparing": "Straßendaten werden vorbereitet…",
   "navigation_computing": "Straßenroute wird gesucht…",
+  "navigation_drawing": "Routen werden gezeichnet…",
   "navigation_ready": "Wählen Sie Start und Ziel auf der Karte.",
   "navigation_origin": "Start",
   "navigation_destination": "Ziel",

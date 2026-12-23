@@ -85,6 +85,7 @@
   "navigation_schematic": "示意",
   "navigation_preparing": "正在准备道路数据…",
   "navigation_computing": "正在查找道路路线…",
+  "navigation_drawing": "正在绘制路线…",
   "navigation_ready": "请在地图上选择起点和终点。",
   "navigation_origin": "起点",
   "navigation_destination": "终点",

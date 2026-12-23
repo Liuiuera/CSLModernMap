@@ -80,12 +80,12 @@ const zoomStops = Array.from({length: 25}, (_, z) => z);
 function byZoom(value: (z: number) => Expr): Expr {
   return ['interpolate', ['exponential', 2], ['zoom'], ...zoomStops.flatMap(z => [z, value(z)])] as Expr;
 }
-export function navigationWidth(theme: Theme, casing: boolean): Expr {
-  const alternative: Expr = ['==', ['get', 'alternative'], true];
+export function navigationWidth(theme: Theme, casing: boolean, alternative = false): Expr {
   const width = roadToken(theme, 'lineWidth', 0);
   return byZoom(z => ['case', ['==', ['get', 'mode'], 'RIDE'], casing ? 10 : 6,
-    ['+', casing ? 6 : 0, ['max', ['case', alternative, 5, 8],
-      ['*', ['case', alternative, 1.3, 1.6], ['case', ['>', ['get', 'surfaceWidth'], 0],
+    ['==', ['get', 'mode'], 'OVERVIEW'], (casing ? 6 : 0) + (alternative ? 5 : 8),
+    ['+', casing ? 6 : 0, ['max', alternative ? 5 : 8,
+      ['*', alternative ? 1.3 : 1.6, ['case', ['>', ['get', 'surfaceWidth'], 0],
         ['*', ['get', 'surfaceWidth'], pixelsPerMeter(z)], width]]]]]);
 }
 export function navigationWidthMeters(theme: Theme, properties: Record<string, unknown>): number {

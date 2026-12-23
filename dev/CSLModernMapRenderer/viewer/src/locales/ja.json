@@ -85,6 +85,7 @@
   "navigation_schematic": "概略",
   "navigation_preparing": "道路データを準備中…",
   "navigation_computing": "道路経路を検索中…",
+  "navigation_drawing": "経路を描画中…",
   "navigation_ready": "地図上で出発地と目的地を選んでください。",
   "navigation_origin": "出発地",
   "navigation_destination": "目的地",

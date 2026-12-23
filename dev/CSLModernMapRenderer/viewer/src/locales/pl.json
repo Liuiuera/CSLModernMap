@@ -85,6 +85,7 @@
   "navigation_schematic": "schematycznie",
   "navigation_preparing": "Przygotowywanie danych dróg…",
   "navigation_computing": "Wyszukiwanie trasy drogowej…",
+  "navigation_drawing": "Rysowanie tras…",
   "navigation_ready": "Wybierz początek i cel na mapie.",
   "navigation_origin": "Początek",
   "navigation_destination": "Cel",

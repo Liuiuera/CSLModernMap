@@ -85,6 +85,7 @@
   "navigation_schematic": "esquemático",
   "navigation_preparing": "Preparando datos de carreteras…",
   "navigation_computing": "Buscando una ruta por carretera…",
+  "navigation_drawing": "Dibujando rutas…",
   "navigation_ready": "Elige un inicio y un destino en el mapa.",
   "navigation_origin": "Inicio",
   "navigation_destination": "Destino",
