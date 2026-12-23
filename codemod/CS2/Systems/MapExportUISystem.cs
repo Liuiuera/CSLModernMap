@@ -33,6 +33,7 @@ namespace CSLModernMap.Systems
         private EntityQuery m_NodeQuery;
         private EntityQuery m_EdgeQuery;
         private EntityQuery m_BuildingQuery;
+        private EntityQuery m_TreeQuery;
         private EntityQuery m_DistrictQuery;
         private EntityQuery? m_LeisureDistrictQuery;
 
@@ -54,6 +55,7 @@ namespace CSLModernMap.Systems
 
             m_NodeQuery = CreateStableQuery(ComponentType.ReadOnly<Game.Net.Node>());
             m_EdgeQuery = CreateStableQuery(ComponentType.ReadOnly<Game.Net.Edge>());
+            m_TreeQuery = CreateTreeQuery();
 
             m_BuildingQuery = GetEntityQuery(new EntityQueryDesc
             {
@@ -169,8 +171,8 @@ namespace CSLModernMap.Systems
                 }
 
                 MarkExportStarted("CSLModernMap.UI.ExportProgress.CapturingCity");
-                var result = CaptureCmmExport(out var text, directory);
-                BeginExportWrite(result, text);
+                var result = CaptureCmmExport(out var text, out var trees, directory);
+                BeginExportWrite(result, text, trees);
             }
             catch (Exception e)
             {
@@ -178,14 +180,14 @@ namespace CSLModernMap.Systems
             }
         }
 
-        private void BeginExportWrite(ExportResult result, string[] text, byte[] satellitePng = null)
+        private void BeginExportWrite(ExportResult result, string[] text, CmmTrees trees, byte[] satellitePng = null)
         {
             ExportReport.BeginWriting();
 
             // 后台只处理已采集的数据，不访问 ECS、游戏系统或 UI。
             m_ExportTask = Task.Run(() =>
             {
-                CmmWriter.Write(result.Path, text, ExportReport.ReportProgress, satellitePng);
+                CmmWriter.Write(result.Path, text, ExportReport.ReportProgress, satellitePng, trees);
                 return result;
             });
         }

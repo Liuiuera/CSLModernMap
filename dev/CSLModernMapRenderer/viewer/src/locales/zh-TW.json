@@ -256,5 +256,8 @@
   "map_hotel": "飯店",
   "map_then": "然後",
   "map_eta": "{{time}} 抵達",
-  "map_arrived": "已抵達"
+  "map_arrived": "已抵達",
+  "controls_forest": "林區",
+  "map_trees3d": "3D 樹木（近景）",
+  "map_trees3dFailed": "無法載入 3D 樹木。"
 }

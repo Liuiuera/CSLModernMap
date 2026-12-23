@@ -40,6 +40,7 @@
 "EXPORT_PROGRESS_AREAS","行政区画と公園を取得中…",""
 "EXPORT_PROGRESS_TRANSIT","公共交通を取得中…",""
 "EXPORT_PROGRESS_FORESTS","森林を取得中…",""
+"EXPORT_PROGRESS_TREES","樹木を取得中…",""
 "EXPORT_PROGRESS_TRAFFIC","交通統計を取得中…",""
 "TRAFFIC_NO_SAMPLES","交通状況のデータを取得できませんでした。地図はエクスポートされました。",""
 "EXPORT_PROGRESS_SURFACES","道路と交差点の面を構築中…",""

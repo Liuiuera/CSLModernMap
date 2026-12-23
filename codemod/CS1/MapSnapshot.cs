@@ -56,6 +56,7 @@ namespace CSLModernMap.Exporter
         public readonly List<string> Information = new List<string>();
         public bool SimulationPaused;
         internal RoadGeometry.SurfaceCapture Surfaces;
+        internal CmmTrees Trees;
     }
 
     public sealed class NetworkFacts

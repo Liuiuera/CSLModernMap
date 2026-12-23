@@ -41,6 +41,7 @@
 "EXPORT_PROGRESS_TRANSIT","采集公共交通…",""
 "EXPORT_PROGRESS_FORESTS","采集森林…",""
 "TRAFFIC_NO_SAMPLES","未采集到路况数据，地图已导出。",""
+"EXPORT_PROGRESS_TREES","采集树木…",""
 "EXPORT_PROGRESS_TRAFFIC","采集交通统计…",""
 "EXPORT_PROGRESS_SURFACES","计算道路与路口轮廓…",""
 "EXPORT_PROGRESS_MAPPING","整理 CMM 数据…",""

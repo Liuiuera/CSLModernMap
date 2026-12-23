@@ -97,8 +97,15 @@ export function openPreviewPanel(root: HTMLElement, panel: PreviewPanel): void {
   root.dispatchEvent(new CustomEvent('previewpanelopen', {detail: panel}));
 }
 
+type TreeToggle = {
+  available: () => boolean;
+  enabled: () => boolean;
+  toggle: () => void;
+};
+
 export function installMapControls(map: MapLibreMap, preview3d: Preview3D, fit: () => void,
-  quality: PreviewQuality | undefined, apply: (value: PreviewQuality) => void, back: () => boolean, showGuide: () => void) {
+  quality: PreviewQuality | undefined, apply: (value: PreviewQuality) => void, back: () => boolean, showGuide: () => void,
+  trees: TreeToggle) {
   const root = document.querySelector<HTMLElement>('.preview-controls')!;
   const search = root.querySelector<HTMLElement>('.preview-search')!;
   const compass = document.createElement('button');
@@ -133,7 +140,8 @@ export function installMapControls(map: MapLibreMap, preview3d: Preview3D, fit: 
     if (target) {
       openPreviewPanel(root, 'settings');
       // 两个入口共用同一组视图卡片。
-      target.prepend(views);
+      target.prepend(views, treeRow);
+      refreshTrees();
       views.hidden = threeD.disabled;
       for (const input of views.querySelectorAll('input')) {
         input.checked = input.value === preview3d.mode;
@@ -156,6 +164,18 @@ export function installMapControls(map: MapLibreMap, preview3d: Preview3D, fit: 
   views.onclick = event => {
     if (event.target instanceof HTMLInputElement && event.target.value === preview3d.mode) open(null);
   };
+  const treeRow = document.createElement('label');
+  treeRow.className = 'preview-layer-row map-trees';
+  const treeLabel = document.createElement('span');
+  const treeSwitch = document.createElement('input');
+  treeSwitch.type = 'checkbox'; treeSwitch.setAttribute('role', 'switch');
+  treeSwitch.className = 'preview-layer-switch';
+  treeSwitch.onchange = () => trees.toggle();
+  treeRow.append(mapIcon('park'), treeLabel, treeSwitch);
+  const refreshTrees = () => {
+    treeRow.hidden = threeD.disabled || !trees.available();
+    treeSwitch.checked = trees.enabled();
+  };
   if (window.cmmOpenMap) item('map_open', 'map', window.cmmOpenMap);
   item(quality ? 'map_home' : 'controls_fit', 'zoom-scan', fit);
   if (sizes) {
@@ -168,6 +188,7 @@ export function installMapControls(map: MapLibreMap, preview3d: Preview3D, fit: 
   item('controls_zoomOut', 'zoom-out', () => map.zoomOut());
   item('controls_help', 'help', showGuide);
   const translate = () => {
+    treeLabel.textContent = text('trees3d');
     compass.setAttribute('aria-label', text('north'));
     trigger.setAttribute('aria-label', text('settings'));
     views.setAttribute('aria-label', i18n.t('simulation_view'));
@@ -212,4 +233,5 @@ export function installMapControls(map: MapLibreMap, preview3d: Preview3D, fit: 
     if (!menu.hidden && !menu.contains(target) && !trigger.contains(target)) open(null);
     if (!popup.hidden && !popup.contains(target) && !threeD.contains(target)) open(null);
   }, true);
+  return refreshTrees;
 }

@@ -40,6 +40,7 @@
 "EXPORT_PROGRESS_AREAS","Pobieranie dzielnic i parków…",""
 "EXPORT_PROGRESS_TRANSIT","Pobierz dane transportu publicznego…",""
 "EXPORT_PROGRESS_FORESTS","Pobierz lasy…",""
+"EXPORT_PROGRESS_TREES","Pobieranie danych o drzewach…",""
 "EXPORT_PROGRESS_TRAFFIC","Pobieranie statystyk ruchu…",""
 "TRAFFIC_NO_SAMPLES","Nie zebrano danych o ruchu drogowym. Mapa została wyeksportowana.",""
 "EXPORT_PROGRESS_SURFACES","Obliczanie obrysów dróg i skrzyżowań…",""

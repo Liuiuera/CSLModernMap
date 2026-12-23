@@ -30,6 +30,7 @@ import {applyPreviewQuality, htmlPreviewQuality, previewTolerance, readPreviewQu
   type PreviewQuality} from './preview-quality';
 import type { Edge, Endpoint, RouteResult } from './routing/types';
 import './interface-style.css';
+import {PreviewTrees, TREE_MIN_ZOOM} from './preview-trees';
 import {installMapControls, savedSizes} from './map-controls';
 import {browseCamera} from './browse-camera';
 import './responsive.css';
@@ -113,7 +114,7 @@ let previewQuality = EMBEDDED ? savedSizes(htmlPreviewQuality(window.__CSL_SCENE
       DEFAULT_PREVIEW_QUALITY, fields => { initialQualityRecovery = fields; });
 const railwayLayers: string[] = [];
 const groups: Record<string, string[]> = {
-  satellite: ['satellite'], terrain: ['terrain', SHADE, 'forest'], built_area: ['built-area', 'built-area-surface'], poi_area: ['poi-area'], land_use: ['land-use'],
+  satellite: ['satellite'], terrain: ['terrain', SHADE, 'forest'], built_area: ['built-area', 'built-area-surface'], forest: ['forest-surface'], poi_area: ['poi-area'], land_use: ['land-use'],
   water: ['water-fill', 'water-shore'], building: ['buildings', 'buildings-outline'],
   road: [], railway: railwayLayers, traffic: ['traffic-base', 'traffic-forward-casing', 'traffic-backward-casing',
       'traffic-forward-fill', 'traffic-backward-fill'],
@@ -123,7 +124,7 @@ const groups: Record<string, string[]> = {
   poi: ['pois', 'transit-pois'], label: ['district-labels', 'road-labels'], procedural_objects: ['procedural-objects'], watermark: [] };
 // 后端分组只用于绘制顺序；可见性和上下文分组有独立语义，不能成为第二套图层堆叠。
 const renderGroups: Record<string, string[]> = {
-  satellite: ['satellite'], terrain: ['terrain', SHADE, 'forest'], built_area: ['built-area', 'built-area-surface'],
+  satellite: ['satellite'], terrain: ['terrain', SHADE, 'forest'], built_area: ['built-area', 'built-area-surface'], forest: ['forest-surface'],
   poi_area: ['poi-area'], land_use: ['land-use'],
   water: ['water-fill', 'water-shore'], building: ['buildings', 'buildings-outline'],
   road: [],
@@ -185,6 +186,7 @@ let contextMode: 'map' | 'transit' = 'map';
 const hiddenMapTransitModes = {map: new Set<string>(), transit: new Set<string>()};
 let contextOptions: Record<string, any> = {};
 let builtSurfaceLayer: SurfaceDistanceLayer | null = null;
+let forestSurfaceLayer: SurfaceDistanceLayer | null = null;
 const areaSources = {district: 'districts', zone: 'zones'} as const;
 const areaKinds = ['district', 'zone'] as const;
 const areaSurfaces: Partial<Record<keyof typeof areaSources, AreaSurfaceLayer>> = {};
@@ -260,7 +262,9 @@ const artworkView = new ArtworkView(map,
 map.addControl(new maplibregl.ScaleControl({ maxWidth: 140, unit: 'metric' }), 'bottom-left');
 const preview3d = new Preview3D(() => outputBearing(outputRotation));
 map.addControl(preview3d, 'bottom-right');
+const trees = new PreviewTrees(map, symbolFadeDuration);
 const terrain = new PreviewTerrain(map, () => {
+  syncTrees();
   syncBridgeStyle();
   if (!terrain.bridges) return;
   map.setLayoutProperty(SHADE, 'visibility', currentManifest?.layers.terrain === false ? 'none' : 'visible');
@@ -281,7 +285,26 @@ function syncTerrain(): void {
   void terrain.load(key, sceneProvider, manifest.preview3d.url)
     .catch(error => reportError(error, {sceneId: manifest.sceneId, revision: manifest.revision, stage: 'preview3d'}, false));
 }
-preview3d.onViewChanged = syncTerrain;
+const treeNotice = document.createElement('div');
+treeNotice.className = 'query-notice'; treeNotice.hidden = true;
+treeNotice.setAttribute('role', 'status'); document.body.appendChild(treeNotice);
+function syncTrees(): void {
+  treeNotice.hidden = true;
+  const manifest = currentManifest;
+  if (!manifest || !sceneProvider || QUALITY_SAMPLE) return trees.clear();
+  void trees.sync(manifest, sceneProvider, preview3d.mode, terrain.ground).catch(error => {
+    trees.clear();
+    reportError(error, {sceneId: manifest.sceneId, revision: manifest.revision, stage: 'trees3d'}, false);
+    treeNotice.textContent = i18n.t('map_trees3dFailed');
+    treeNotice.hidden = false;
+  });
+}
+preview3d.onViewChanged = () => { syncTerrain(); syncTrees(); };
+let nearTrees = map.getZoom() >= TREE_MIN_ZOOM;
+map.on('zoom', () => {
+  const near = map.getZoom() >= TREE_MIN_ZOOM;
+  if (near !== nearTrees) { nearTrees = near; syncTrees(); }
+});
 const navigation: NavigationControl = new NavigationControl(map,
   () => selectionMode || selectionStart !== null,
   navigationPlaceAt, {properties: navigationRoadStyle,
@@ -351,8 +374,13 @@ function resetMapView(): void {
   if (browseView) { preview3d.reset(false); browseView.home(CAMERA_TRANSITION_MS); }
   else fitBounds(CAMERA_TRANSITION_MS);
 }
-installMapControls(map, preview3d, resetMapView, browsing ? previewQuality : undefined,
-  quality => void dispatch({type:'setPreviewQuality',quality}), () => previewControls.handleBack(), () => previewControls.showGuide(false));
+const refreshTrees = installMapControls(map, preview3d, resetMapView, browsing ? previewQuality : undefined,
+  quality => void dispatch({type:'setPreviewQuality',quality}), () => previewControls.handleBack(), () => previewControls.showGuide(false),
+  {
+    available: () => !!currentManifest?.trees3d && !QUALITY_SAMPLE,
+    enabled: () => trees.enabled,
+    toggle: () => { trees.enabled = !trees.enabled; syncTrees(); },
+  });
 function updateZoomControls(): void {
   previewControls.setZoomAvailability(map.getZoom() < map.getMaxZoom(), map.getZoom() > map.getMinZoom());
 }
@@ -373,6 +401,7 @@ function updateQuickLayers(): void {
   if (currentManifest.terrainCorners?.length) available.add('terrain');
   if (currentManifest.satelliteAvailable || sources.satellite) available.add('satellite');
   if (currentManifest.surfaceFields?.builtArea) available.add('built_area');
+  if (currentManifest.surfaceFields?.forest) available.add('forest');
   if (quickSymbolLayers) {
     available.delete('label');
     for (const key of ['poi_text', 'road_text', 'district_text']) available.add(key);
@@ -971,6 +1000,11 @@ function addDomains(): void {
   }
 }
 
+function forestPaint() {
+  const color = token('terrain').forest ?? '#B8DCA0';
+  return {color, opacity: color.length === 9 ? parseInt(color.slice(7), 16) / 255 : 1};
+}
+
 // Compare geometry and layer options separately from paints that can be applied in place.
 function basePaintOptions(theme: FullTheme) {
   const {background, opacity, levels, ...road} = theme.road;
@@ -1033,6 +1067,7 @@ function applyBaseColors(previous?: FullTheme): void {
     for (const layer of trafficLayers) map.setPaintProperty(layer.id, 'line-color', trafficColor(layer, token('traffic')));
   if (changed('terrain')) {
     set('forest', 'circle-color', token('terrain').forest);
+    forestSurfaceLayer?.updatePaint(forestPaint());
     set('terrain', 'raster-opacity', Number(token('terrain').opacity ?? 1) * contextFade());
   }
   if (changed('land_use')) {
@@ -1125,7 +1160,7 @@ async function setLayerVisibility(layer: string, visible: boolean,
   if (EMBEDDED && layer === 'satellite' && currentManifest && visible !== currentManifest.layers.satellite) {
     if (visible) {
       satellitePreviousLayers = {...currentManifest.layers};
-      for (const name of ['terrain', 'water', 'building', 'built_area', 'land_use', 'poi_area', 'procedural_objects', 'road', 'railway', 'traffic'])
+      for (const name of ['terrain', 'water', 'building', 'built_area', 'forest', 'land_use', 'poi_area', 'procedural_objects', 'road', 'railway', 'traffic'])
         await setLayerVisibility(name, false);
     } else if (satellitePreviousLayers) {
       const previous = satellitePreviousLayers; satellitePreviousLayers = null;
@@ -1166,6 +1201,7 @@ function applyContextStyling(): void {
   for (const kind of areaKinds) updateAreaSurfacePaint(kind);
   if (!map.getLayer('transit')) return;
   builtSurfaceLayer?.setFade(fade);
+  forestSurfaceLayer?.setFade(fade);
   const set = (id: string, prop: PaintProperty, value: any) => {
     if (map.getLayer(id)) map.setPaintProperty(id, prop, value);
   };
@@ -1532,6 +1568,7 @@ async function focusGeoBounds(bounds: [[number, number], [number, number]]): Pro
   await easeCameraTo(closeup, 1120, easeOutCubic, generation);
 }
 function clearScene(): void {
+  trees.clear();
   releaseTraffic(); navigation.clear(); preview3d.reset(); cancelLabelLayout(); satellitePreviousLayers = null;
   for (const item of markers.values()) item.marker.remove();
   markers.clear(); transitBadgeLayoutKey = ''; poiAnchorInputs = []; labelWidths.clear();
@@ -1545,7 +1582,7 @@ function clearScene(): void {
   transitStationDisplayFeatures = []; mapPoiDisplayFeatures = []; transitPoiDisplayFeatures = [];
   for (const layer of roadLayers) delete selectableObjects[layer.id];
   roadLayers = [];
-  builtSurfaceLayer = null;
+  builtSurfaceLayer = null; forestSurfaceLayer = null;
   for (const kind of areaKinds) delete areaSurfaces[kind];
 }
 function stationVisibility(ids: ReadonlySet<number>): (feature: any) => boolean {
@@ -2057,7 +2094,7 @@ async function loadScene(provider: ResourceProvider, requestedRevision: number,
   if (EMBEDDED && !('metro' in manifest.layers) && 'transit' in manifest.layers) manifest.layers.metro = manifest.layers.transit;
   trace.enabled = !!manifest.performanceDiagnostics;
   trace.record('manifest', trace.origin);
-  const sourceVersion = (key: string) => manifest.sourceRevisions[key === 'builtSurface' ? 'builtArea' : key] ?? requestedRevision;
+  const sourceVersion = (key: string) => manifest.sourceRevisions[key === 'builtSurface' ? 'builtArea' : key === 'forestSurface' ? 'forest' : key] ?? requestedRevision;
   const needs = (key: string) => currentSceneId !== manifest.sceneId ||
     appliedSources.get(key) !== sourceVersion(key);
   const changed = currentSceneId !== manifest.sceneId;
@@ -2102,7 +2139,7 @@ async function loadScene(provider: ResourceProvider, requestedRevision: number,
     }
   }
   if (changed) addDomains();
-  syncTerrain();
+  syncTerrain(); syncTrees(); refreshTrees();
   if (changed) preview3d.setBuildings([], manifest.sceneId);
   if (preserveArtwork) artworkView.restorePaint();
   applyRenderStack();
@@ -2157,25 +2194,43 @@ async function loadScene(provider: ResourceProvider, requestedRevision: number,
     if (geometry.includes(key) && data.features.length) showGeometry();
     refreshDetails();
   });
-  const loadSurface = () => schedule('built-area-surface', async () => {
-    const spec = manifest.surfaceFields?.builtArea;
-    if (!spec || !needs('builtSurface')) return;
-    const bitmap = await provider.image(spec.url, trace, signal);
-    try {
-      if (!current()) return;
-      const layer = new SurfaceDistanceLayer('built-area-surface', bitmap, spec, {
-        color: spec.color ?? token('built_area').fill ?? '#F1F0EB', opacity: Number(token('built_area').opacity ?? 1),
-        bufferMeters: Number(spec.bufferMeters ?? (token('built_area').includeParks ? 0 : token('built_area').bufferMeters ?? 60)),
-        edgeMeters: Number(spec.edgeMeters ?? token('built_area').edgeMeters ?? 0)});
-      if (map.getLayer('built-area-surface')) map.removeLayer('built-area-surface');
-      map.addLayer(layer, map.getLayer('land-use') ? 'land-use' : undefined);
-      builtSurfaceLayer = layer;
-      if (map.getLayer('built-area')) map.removeLayer('built-area');
-      if (!customLayers.includes('built-area-surface')) customLayers.push('built-area-surface');
-      mark('builtSurface'); await setLayerVisibility('built_area', manifest.layers.built_area !== false);
-      refreshDetails();
-    } finally { bitmap.close(); }
-  });
+  function loadSurface(group: 'forest' | 'built_area') {
+    const forest = group === 'forest';
+    const key = forest ? 'forestSurface' : 'builtSurface';
+    const id = forest ? 'forest-surface' : 'built-area-surface';
+    const spec = forest ? manifest.surfaceFields?.forest : manifest.surfaceFields?.builtArea;
+    if (!spec || !needs(key)) return;
+    schedule(id, async () => {
+      const bitmap = await provider.image(spec.url, trace, signal);
+      try {
+        if (!current()) return;
+        const built = token('built_area');
+        const layer = new SurfaceDistanceLayer(id, bitmap, spec, 'coverage' in spec ? {
+          ...forestPaint(), bufferMeters: 0, edgeMeters: spec.edgeMeters,
+        } : {
+          color: spec.color ?? built.fill ?? '#F1F0EB', opacity: Number(built.opacity ?? 1),
+          bufferMeters: Number(spec.bufferMeters ?? (built.includeParks ? 0 : built.bufferMeters ?? 60)),
+          edgeMeters: Number(spec.edgeMeters ?? built.edgeMeters ?? 0),
+        });
+        if (map.getLayer(id)) map.removeLayer(id);
+        const before = !forest && map.getLayer('forest-surface') ? 'forest-surface' : 'land-use';
+        map.addLayer(layer, map.getLayer(before) ? before : undefined);
+        if (forest) forestSurfaceLayer = layer;
+        else {
+          builtSurfaceLayer = layer;
+          if (map.getLayer('built-area')) map.removeLayer('built-area');
+        }
+        if (!customLayers.includes(id)) customLayers.push(id);
+        mark(key); await setLayerVisibility(group, manifest.layers[group] !== false);
+        refreshDetails();
+      } finally { bitmap.close(); }
+    });
+  }
+  if (needs('forestSurface') || !manifest.surfaceFields?.forest) {
+    if (map.getLayer('forest-surface')) map.removeLayer('forest-surface');
+    forestSurfaceLayer = null;
+    appliedSources.delete('forestSurface');
+  }
   if (needs('builtSurface') || !manifest.surfaceFields?.builtArea) {
     builtAreaFill();
     void setLayerVisibility('built_area', manifest.layers.built_area !== false).catch(warn);
@@ -2208,7 +2263,8 @@ async function loadScene(provider: ResourceProvider, requestedRevision: number,
       if (!(layer ? sourceGroups[layer] : visible)?.includes(key)) continue;
       loadSource(key);
     }
-    if (layer === 'built_area' || !layer && manifest.layers.built_area !== false) loadSurface();
+    if (layer === 'built_area' || !layer && manifest.layers.built_area !== false) loadSurface('built_area');
+    if (layer === 'forest' || !layer && manifest.layers.forest !== false) loadSurface('forest');
     for (const key of ['satellite', 'terrain'] as const)
       if (key === layer || !layer && manifest.layers[key] !== false) loadRaster(key);
   }
@@ -2578,7 +2634,7 @@ async function dispatch(command: PreviewCommand): Promise<void> {
       updateQuickLayers();
       previewControls.setGuideAvailable(command.guideAvailable !== false); break;
     case 'showMapInteractionGuide': previewControls.showGuide(true); break;
-    case 'dispose': ++loadGeneration; sceneRequests.abort(); artworkView.dispose(); releaseTraffic(); previewControls.dispose(); navigation.dispose(); terrain.clear(); cancelLabelLayout(); map.remove(); break;
+    case 'dispose': ++loadGeneration; sceneRequests.abort(); artworkView.dispose(); releaseTraffic(); previewControls.dispose(); navigation.dispose(); terrain.clear(); trees.clear(); cancelLabelLayout(); map.remove(); break;
   }
 } catch (error) {
   const identity = {sceneId: command.sceneId, revision: command.revision, stage: command.type};

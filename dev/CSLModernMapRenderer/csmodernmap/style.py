@@ -118,7 +118,9 @@ def load_style(path: str) -> Style:
     strip_retired_region_palette_fields(data)
     if Path(path).name != METRO_STYLE_FILE:
         from .pixel_sizes import validate
+        from .theme_contract import validate_forest
         validate(data)
+        validate_forest(data.get("forest", {}))
     return Style(data)
 
 

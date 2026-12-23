@@ -95,6 +95,7 @@ namespace CSLModernMap.Systems
             ExportResult result;
             int failedSamples;
             string[] city;
+            CmmTrees trees;
             try
             {
                 simulation.selectedSpeed = 0;
@@ -102,7 +103,7 @@ namespace CSLModernMap.Systems
                 yield return null;
                 if (simulation.selectedSpeed != 0)
                     throw new InvalidOperationException("Unable to pause simulation for satellite trials.");
-                result = CaptureCmmExport(out city, root);
+                result = CaptureCmmExport(out city, out trees, root);
                 var targets = new SatelliteLodTargets(EntityManager, m_BuildingQuery, m_EdgeQuery, GetPrefabName);
                 using var trials = new SatelliteCapture(World, game);
                 var images = trials.RunTrials(World, root, targets);
@@ -122,7 +123,7 @@ namespace CSLModernMap.Systems
                 simulation.selectedSpeed = previousSpeed;
             }
 
-            var write = Task.Run(() => CmmWriter.Write(result.Path, city, null));
+            var write = Task.Run(() => CmmWriter.Write(result.Path, city, null, trees: trees));
             while (!write.IsCompleted)
                 yield return null;
             write.GetAwaiter().GetResult();

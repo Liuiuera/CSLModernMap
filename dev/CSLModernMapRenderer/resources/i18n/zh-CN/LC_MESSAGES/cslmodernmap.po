@@ -489,6 +489,30 @@ msgstr "字体、字号、颜色、描边按文字类别分开设：“建筑 / 
 msgid "gui.label_detail.title"
 msgstr "标签详细设置"
 
+msgid "gui.layer.forest"
+msgstr "林区"
+
+msgid "style.forest.coverage.label"
+msgstr "林区显示范围"
+
+msgid "style.forest.coverage.desc"
+msgstr "档位越高，越稀疏的树林也会显示为绿色区块。"
+
+msgid "style.forest.coverage.value.minimal"
+msgstr "很少"
+
+msgid "style.forest.coverage.value.low"
+msgstr "较少"
+
+msgid "style.forest.coverage.value.standard"
+msgstr "标准"
+
+msgid "style.forest.coverage.value.high"
+msgstr "较多"
+
+msgid "style.forest.coverage.value.maximal"
+msgstr "很多"
+
 msgid "gui.layer.building"
 msgstr "建筑"
 

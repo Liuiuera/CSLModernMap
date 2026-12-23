@@ -1,6 +1,6 @@
 import AppKit
 
-let layerKeys = ["卫星影像":"satellite", "地形":"terrain", "水域":"water", "道路":"road", "建筑":"building", "铁路":"railway", "建成区":"built_area", "区域上色":"poi_area", "路况":"traffic", "公共交通":"metro", "行政区划":"district", "功能区划":"zone", "规划网格":"land_use", "PO对象":"procedural_objects", "水印":"watermark"]
+let layerKeys = ["卫星影像":"satellite", "地形":"terrain", "林区":"forest", "水域":"water", "道路":"road", "建筑":"building", "铁路":"railway", "建成区":"built_area", "区域上色":"poi_area", "路况":"traffic", "公共交通":"metro", "行政区划":"district", "功能区划":"zone", "规划网格":"land_use", "PO对象":"procedural_objects", "水印":"watermark"]
     .merging(Dictionary(uniqueKeysWithValues: MapSymbolCategory.allCases.map { ($0.title, $0.rawValue) })) { current, _ in current }
 
 extension InterfaceController {

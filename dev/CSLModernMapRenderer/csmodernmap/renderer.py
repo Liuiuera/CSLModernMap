@@ -52,7 +52,7 @@ _TILE_WORKER_BASE_ARRAY = None
 
 
 _LAYER_CN_NAMES = {
-    "terrain": "地形", "water": "水面", "built_area": "建成区",
+    "terrain": "地形", "water": "水面", "built_area": "建成区", "forest": "林区",
     "poi_area": "POI足迹",
     "road": "道路", "railway": "铁路", "traffic": "交通",
     "building": "建筑", "po": "PO魔物", "transport": "交通线路",

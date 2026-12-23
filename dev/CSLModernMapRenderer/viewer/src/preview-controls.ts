@@ -10,7 +10,7 @@ import './preview-controls.css';
 
 type TextKey = 'search' | 'searchHelp' | 'empty' | 'building' | 'road' | 'area' | 'layers' | 'fit' | 'help'
   | 'title' | 'move' | 'moveHelp' | 'view' | 'viewHelp' | 'find' | 'findHelp' | 'navigate' | 'navigateHelp'
-  | 'gotIt' | 'satellite' | 'terrain' | 'built_area' | 'land_use' | 'water' | 'railway' | 'traffic' | 'metro' | 'transit'
+  | 'gotIt' | 'satellite' | 'terrain' | 'built_area' | 'forest' | 'land_use' | 'water' | 'railway' | 'traffic' | 'metro' | 'transit'
   | 'poi' | 'label' | 'poi_text' | 'road_text' | 'district_text' | 'district' | 'zone' | 'watermark' | 'poi_area' | 'procedural_objects' | 'baseMap'
   | 'transportFacilities' | 'labelsOther' | 'close' | 'zoomIn' | 'zoomOut' | 'collapse' | 'expand'
   | 'searchRoutes' | 'actions' | 'rotateCounterclockwise' | 'rotateClockwise';
@@ -23,7 +23,7 @@ import {mapIcon, openPreviewPanel, type PreviewPanel} from './map-controls';
 export {text as previewControlText};
 
 const layerGroups: Array<{title: TextKey; items: Array<[TextKey, ControlIcon]>}> = [
-  {title: 'baseMap', items: [['satellite', 'map'], ['terrain', 'mountain'], ['built_area', 'building-community'], ['land_use', 'map'],
+  {title: 'baseMap', items: [['satellite', 'map'], ['terrain', 'mountain'], ['built_area', 'building-community'], ['forest', 'trees'], ['land_use', 'map'],
     ['water', 'droplet'], ['road', 'road'], ['building', 'building'], ['railway', 'track']]},
   {title: 'transportFacilities', items: [['traffic', 'traffic-lights'], ['metro', 'train'], ['transit', 'train'],
     ['poi_area', 'border-outer']]},

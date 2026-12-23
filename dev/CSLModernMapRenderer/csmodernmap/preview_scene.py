@@ -17,6 +17,7 @@ from PIL import Image
 from . import pixel_sizes
 from .building_categories import building_categories
 from .built_area import built_surface_options
+from .services.forest import DEFAULT_COVERAGE, EDGE as FOREST_EDGE, forest_grid
 from .city_growth import GrowthIndex, validate_stage
 from .i18n import tr
 from .map_extent import layer_grid_bounds
@@ -296,8 +297,8 @@ def preview_source_signatures(style, options, *, prepare=False):
                                  mapping, cfg.get("use_game_names", False)]
     dependencies["traffic"] = "edge-bands-v3"
     dependencies["railway"] = "physical-track-road-tram-v2"
-    for key in ("forest", "proceduralObjects"):
-        dependencies[key] = 1
+    dependencies["forest"] = ["forest-v1", data.get("forest", {}).get("coverage", DEFAULT_COVERAGE)]
+    dependencies["proceduralObjects"] = 1
     # labels.geojson 始终携带完整的道路和行政区文字。显示开关由
     # preview_theme 的轻量展示状态控制，不能让开关文字触发场景重编译。
     dependencies["labels"] = {"schema": "native-street-lines-v5-owned-names"}
@@ -697,10 +698,12 @@ def _object_features(document):
 
 def _reuse_sources(previous, root, sources, changed):
     # 只链接将复用的文件，避免复制后立即删除，也不能原地覆写硬链接。
-    skip = {"manifest.json", "traffic.tmp", "road-junctions.geojson", "landUse.geojson"}
+    skip = {"manifest.json", "traffic.tmp", "forest-surface.tmp", "road-junctions.geojson", "landUse.geojson"}
     skip.update(sources[key].split("?")[0] for key in changed if key in sources)
     if "builtArea" in changed:
         skip.add("built-area-surface.png")
+    if "forest" in changed:
+        skip.add("forest-surface.png")
     for path in previous.root.iterdir():
         if path.name in skip or ("labelFonts" in changed and path.name.startswith("label-font-")):
             continue
@@ -809,7 +812,8 @@ class PreviewSceneCompiler:
                 fonts = _preview_font_assets(root, options["fontInputs"])
             report(91, tr("gui.progress.scene.write"))
             from .export_region import document_bounds
-            world = list(options.get("bounds") or document_bounds(document))
+            full_bounds = list(document_bounds(document))
+            world = list(options.get("bounds") or full_bounds)
             source_revision = revision * 2 + (phase == "full") if "phase" in options else revision
             old_revisions = previous_manifest.get("sourceRevisions", {})
             manifest = {
@@ -842,7 +846,7 @@ class PreviewSceneCompiler:
                 "poiAtlas": {"appearance": appearance, "image": f"../../poi/{appearance}/poi-sprite.png",
                              "index": f"../../poi/{appearance}/poi-sprite.json"},
                 "layers": {"satellite": False, **{key: True for key in (
-                    "terrain", "built_area", "poi_area", "land_use", "water",
+                    "terrain", "built_area", "forest", "poi_area", "land_use", "water",
                     "building", "road", "railway", "traffic",
                     "procedural_objects", "transit", "district", "zone", "poi",
                     "label", "watermark")}, **(visibility or {}), "road": bool(visible)},
@@ -852,6 +856,20 @@ class PreviewSceneCompiler:
                 "fonts": fonts,
                 "navigation": {"schemaVersion": 1, "url": "navigation.json"},
             }
+            from .preview_trees import has_trees
+            surface_fields.pop("forest", None)
+            # 林区按整图提取再裁剪。即使选区内没有树干，林缘也可能伸入选区。
+            has_forest_source = session.service_cache.get_or_compute(
+                "independent_trees", None, lambda: has_trees(document.trees, full_bounds))
+            if has_forest_source and (world == full_bounds or has_trees(document.trees, world)):
+                manifest["trees3d"] = {"url": "trees3d.json"}
+            if has_forest_source and "forest" in signatures:
+                surface_fields["forest"] = {
+                    "url": f"forest-surface.png?revision={manifest['sourceRevisions']['forest']}",
+                    "encoding": "signed-distance-rg16", "zero": 32768, "stepMeters": 1,
+                    "sampling": "linear", "edgeMeters": FOREST_EDGE, "worldBounds": list(forest_grid(document).bounds),
+                    "coverage": options["style"].get("forest", {}).get("coverage", DEFAULT_COVERAGE),
+                }
             terrain = document.terrain
             if (terrain.height.values is not None and terrain.cell > 0
                     and min(terrain.rows, terrain.cols) >= 2):
@@ -942,7 +960,7 @@ class PreviewSceneCompiler:
         if "forest" in changed:
             start("forest")
             cells = set()
-            for forest in document.forests:
+            for forest in document.forests if document.trees is None else ():
                 data = forest.data
                 for i in range(0, len(data) - 1, 2):
                     cells.add((int(data[i] // 64), int(data[i + 1] // 64)))

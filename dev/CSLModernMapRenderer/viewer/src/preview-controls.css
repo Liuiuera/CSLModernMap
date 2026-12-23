@@ -1,13 +1,13 @@
-.preview-controls, .preview-guide, .preview-view-actions {
+.preview-controls, .preview-guide, .preview-view-actions, #preview-3d-menu .map-trees {
   --preview-surface: #fff; --preview-footer: #f3f3f3; --preview-text: #1b1b1b; --preview-secondary: #595959;
   --preview-border: #d8d8d8; --preview-hover: #f1f1f1; --preview-accent: #005fb8; --preview-on-accent: #fff;
   font: 14px/1.5 'Segoe UI Variable Text', 'Segoe UI', 'Microsoft YaHei UI', sans-serif; color: var(--preview-text);
 }
-html[data-ui-appearance="dark"] :is(.preview-controls, .preview-guide, .preview-view-actions) {
+html[data-ui-appearance="dark"] :is(.preview-controls, .preview-guide, .preview-view-actions, #preview-3d-menu .map-trees) {
   --preview-surface: #2c2c2c; --preview-footer: #202020; --preview-text: #f4f4f4; --preview-secondary: #c6c6c6;
   --preview-border: #494949; --preview-hover: #383838; --preview-accent: #99caff; --preview-on-accent: #00325c;
 }
-.preview-controls *, .preview-guide * { box-sizing: border-box; }
+.preview-controls *, .preview-guide *, .map-trees, .map-trees * { box-sizing: border-box; }
 .preview-controls [hidden], .preview-controls[hidden] { display: none !important; }
 .preview-controls button, .preview-guide button, .preview-view-actions button {
   font: inherit; color: inherit; background: var(--preview-surface); border: 1px solid var(--preview-border);

@@ -40,6 +40,7 @@
 "EXPORT_PROGRESS_AREAS","Bezirke und Parks werden erfasst…",""
 "EXPORT_PROGRESS_TRANSIT","ÖPNV wird erfasst…",""
 "EXPORT_PROGRESS_FORESTS","Wälder werden erfasst…",""
+"EXPORT_PROGRESS_TREES","Bäume werden erfasst…",""
 "EXPORT_PROGRESS_TRAFFIC","Verkehrsstatistiken werden erfasst…",""
 "TRAFFIC_NO_SAMPLES","Es wurden keine Verkehrsdaten erfasst. Die Karte wurde exportiert.",""
 "EXPORT_PROGRESS_SURFACES","Straßen- und Kreuzungsflächen werden berechnet…",""

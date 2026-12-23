@@ -40,6 +40,7 @@
 "EXPORT_PROGRESS_AREAS","Сбор районов и парков…",""
 "EXPORT_PROGRESS_TRANSIT","Сбор общественного транспорта…",""
 "EXPORT_PROGRESS_FORESTS","Сбор лесов…",""
+"EXPORT_PROGRESS_TREES","Сбор данных о деревьях…",""
 "EXPORT_PROGRESS_TRAFFIC","Сбор статистики движения…",""
 "TRAFFIC_NO_SAMPLES","Данные о дорожном движении не собраны. Карта экспортирована.",""
 "EXPORT_PROGRESS_SURFACES","Расчёт поверхностей дорог и перекрёстков…",""

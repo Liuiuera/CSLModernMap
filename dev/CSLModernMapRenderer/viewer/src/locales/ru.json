@@ -256,5 +256,8 @@
   "map_hotel": "Отели",
   "map_then": "Затем",
   "map_eta": "Прибытие в {{time}}",
-  "map_arrived": "Вы прибыли"
+  "map_arrived": "Вы прибыли",
+  "controls_forest": "Леса",
+  "map_trees3d": "Деревья 3D вблизи",
+  "map_trees3dFailed": "Не удалось загрузить деревья 3D."
 }

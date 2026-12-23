@@ -4274,6 +4274,7 @@ Esc  取消正在进行的框选</value>
   <data name="Poi_ShowDecorative" xml:space="preserve"><value>显示装饰物 POI</value></data>
   <data name="Poi_ShowDecorativeHint" xml:space="preserve"><value>控制已收录装饰物的图标与名称，保留建筑和地物。</value></data>
   <data name="MetroSettings_Reset" xml:space="preserve"><value>恢复默认</value></data>
+  <data name="Forest_LayerTitle" xml:space="preserve"><value>林区</value></data>
   <data name="Satellite_LayerTitle" xml:space="preserve"><value>卫星影像</value></data>
   <data name="Satellite_Composing" xml:space="preserve"><value>正在合成卫星影像…</value></data>
   <data name="Preview_Failed" xml:space="preserve"><value>交互预览加载失败</value></data>

@@ -256,5 +256,8 @@
   "map_hotel": "Hotel",
   "map_then": "Poi",
   "map_eta": "Arrivo alle {{time}}",
-  "map_arrived": "A destinazione"
+  "map_arrived": "A destinazione",
+  "controls_forest": "Boschi",
+  "map_trees3d": "Alberi 3D da vicino",
+  "map_trees3dFailed": "Impossibile caricare gli alberi 3D."
 }

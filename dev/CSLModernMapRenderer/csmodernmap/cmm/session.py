@@ -149,7 +149,7 @@ class DocumentSession:
         cache = self.service_cache.snapshot({
             "city_growth", "road_scene", "road_order", "road_anchors", "facility_catalog",
             "facility_container_ids", "transit_model", "poi_catalog",
-            "transit_network", "route_geometry", "bus_corridors",
+            "transit_network", "route_geometry", "bus_corridors", "forest", "independent_trees",
         })
         background = DocumentSession(document, cache)
         background.document_token = self.document_token
