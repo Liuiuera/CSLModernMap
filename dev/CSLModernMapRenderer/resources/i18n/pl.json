@@ -1396,5 +1396,7 @@
   "gui.transit.bus_corridor_recovery": "Pominięto brakujące skrzyżowania: {nodes}. Linie autobusowe ({lines}) używają dostępnej oryginalnej geometrii.",
   "gui.poi.settings_recovered": "Nieprawidłowe ustawienia miejsc przywrócono do wartości domyślnych: {fields}. Oryginalne wartości zachowano w kopii zapasowej ustawień.",
   "gui.poi.settings_future": "Ustawienia miejsc pochodzą z nowszej wersji. Wartości domyślne i zmiany obowiązują tylko w tej sesji; oryginalne ustawienia są zachowane.",
-  "gui.artwork.preferences_not_saved": "Możesz kontynuować edycję, ale nie udało się zapisać tych preferencji edytora. Przy następnym otwarciu mogą powrócić poprzednie ustawienia."
+  "gui.artwork.preferences_not_saved": "Możesz kontynuować edycję, ale nie udało się zapisać tych preferencji edytora. Przy następnym otwarciu mogą powrócić poprzednie ustawienia.",
+  "gui.style_editor.field.inner_lighten": "Rozjaśnienie budynków wewnętrznych",
+  "gui.style_editor.desc.buildings.inner_lighten": "Udział bieli dodawanej na każdym poziomie w całości zawartym w innym budynku z tej samej grupy. 0 zachowuje oryginalny kolor, a 1 daje czystą biel."
 }

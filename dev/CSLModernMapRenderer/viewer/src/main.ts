@@ -504,19 +504,28 @@ function rebuildRoadLayers(): void {
   addRoads();
 }
 
-function buildingColor(): ExpressionSpecification {
+function buildingBaseColor(inner: boolean): ExpressionSpecification {
   const building = token('building');
-  const fallback = building.fill ?? '#D8D2C6';
+  const fallback = ['to-color', building.fill ?? '#D8D2C6'] as ExpressionSpecification;
   if (building.colorMode === 'uniform') return fallback;
-  const poiColor = ['get', 'poiColor'] as ExpressionSpecification;
+  const poiColor = ['get', inner ? 'outerPoiColor' : 'poiColor'] as ExpressionSpecification;
   const automatic = ['case', ['==', poiColor, null], fallback,
     ['interpolate', ['linear'], ['literal', Number(
       building.poiTintMixWhite ?? .7)],
     0, ['to-color', poiColor], 1, '#ffffff']] as ExpressionSpecification;
   const colors = Object.entries(building.categoryColors ?? {});
   if (building.colorMode !== 'category' || colors.length === 0) return automatic;
-  return ['match', ['get', 'colorCategory'],
-    ...colors.flatMap(([category, color]) => [category, color]), automatic] as unknown as ExpressionSpecification;
+  return ['match', ['get', inner ? 'outerColorCategory' : 'colorCategory'],
+    ...colors.flatMap(([category, color]) => [category, ['to-color', color]]), automatic] as unknown as ExpressionSpecification;
+}
+function buildingColor(): ExpressionSpecification {
+  const base = buildingBaseColor(false);
+  const amount = token('building').innerLighten;
+  if (amount == null) return base;
+  return ['case', ['has', 'innerDepth'],
+    ['interpolate', ['linear'], ['-', 1, ['^', 1 - amount, ['get', 'innerDepth']]],
+      0, buildingBaseColor(true), 1, '#ffffff'],
+    base] as ExpressionSpecification;
 }
 function showsTransportOverlay(): boolean {
   return contextMode === 'transit' || (currentManifest?.layers.metro === true && !!contextOptions.layers);

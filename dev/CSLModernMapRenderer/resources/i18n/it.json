@@ -1396,5 +1396,7 @@
   "gui.transit.bus_corridor_recovery": "Ignorati {nodes} incroci mancanti; {lines} linee di autobus usano la geometria originale disponibile.",
   "gui.poi.settings_recovered": "Le impostazioni dei luoghi non valide sono state ripristinate ai valori predefiniti: {fields}. I valori originali sono conservati nel backup.",
   "gui.poi.settings_future": "Le impostazioni dei luoghi provengono da una versione più recente. Valori predefiniti e modifiche valgono solo per questa sessione; le impostazioni originali sono conservate.",
-  "gui.artwork.preferences_not_saved": "Puoi continuare a modificare, ma non è stato possibile salvare queste preferenze dell’editor. Alla prossima apertura potrebbero tornare le impostazioni precedenti."
+  "gui.artwork.preferences_not_saved": "Puoi continuare a modificare, ma non è stato possibile salvare queste preferenze dell’editor. Alla prossima apertura potrebbero tornare le impostazioni precedenti.",
+  "gui.style_editor.field.inner_lighten": "Schiarimento degli edifici interni",
+  "gui.style_editor.desc.buildings.inner_lighten": "Quota di bianco aggiunta a ogni livello interamente compreso in un altro edificio del gruppo. 0 mantiene il colore originale e 1 dà il bianco puro."
 }

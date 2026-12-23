@@ -111,6 +111,7 @@ def preview_theme(style: Any, options: dict[str, Any] | None = None) -> dict:
     elevation_colors = data.get("terrain", {}).get("elevation_colors") or []
     built_area = data.get("built_area", {})
     from .poi_color import poi_tint_mix_white
+    from .theme_contract import building_inner_lighten
     station = transport["station"]
     line_label = transport.get("label", {})
     watermark = data.get("watermark", {})
@@ -139,6 +140,7 @@ def preview_theme(style: Any, options: dict[str, Any] | None = None) -> dict:
             "width": style_scalar(buildings.get("border_width"), 1.0),
             "colorMode": str(buildings.get("color_mode", "poi")),
             "poiTintMixWhite": poi_tint_mix_white(buildings),
+            "innerLighten": building_inner_lighten(buildings),
             "categoryColors": category_palette(buildings),
         },
         "poiVisibility": poi_visibility,

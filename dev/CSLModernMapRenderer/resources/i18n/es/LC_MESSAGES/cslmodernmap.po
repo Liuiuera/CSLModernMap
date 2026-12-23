@@ -4405,3 +4405,9 @@ msgstr "Los ajustes de lugares son de una versión más reciente. Se usan valore
 
 msgid "gui.artwork.preferences_not_saved"
 msgstr "Puede seguir editando, pero no se pudieron guardar estas preferencias del editor. La próxima vez podrían volver los ajustes anteriores."
+
+msgid "gui.style_editor.field.inner_lighten"
+msgstr "Aclarado de edificios interiores"
+
+msgid "gui.style_editor.desc.buildings.inner_lighten"
+msgstr "Proporción de blanco que se añade en cada nivel completamente contenido en otro edificio del grupo. 0 conserva el color original y 1 da blanco puro."

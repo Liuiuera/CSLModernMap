@@ -15,7 +15,7 @@ import numpy as np
 from PIL import Image
 
 from . import pixel_sizes
-from .building_categories import building_categories
+from .building_categories import building_categories, inherit_outer_poi_colors
 from .built_area import built_surface_options
 from .city_growth import GrowthIndex, validate_stage
 from .i18n import tr
@@ -292,7 +292,7 @@ def preview_source_signatures(style, options, *, prepare=False):
     }
     dependencies["zones"] = dependencies["districts"]
     poi_icon_colors = {key: cfg[key] for key in (*poi_resources, "icon_overrides") if key in cfg}
-    dependencies["buildings"] = ["navigation-anchor-v1", "building-categories-v1", poi_icon_colors,
+    dependencies["buildings"] = ["navigation-anchor-v1", "building-interiors-v3", poi_icon_colors,
                                  mapping, cfg.get("use_game_names", False)]
     dependencies["traffic"] = "edge-bands-v3"
     dependencies["railway"] = "physical-track-road-tram-v2"
@@ -328,8 +328,17 @@ def _building_properties(item, name, color_category, resolver, game):
                 poiColor="#%02X%02X%02X" % tuple(resolved[1]) if resolved is not None else None)
 
 
+# 二代原始对象名。保留地面填色和选择轮廓，只跳过三维拉伸。
+_CS2_GROUND_ONLY = frozenset({
+    "CargoHarbor01 mesh 0",
+    "FootballField01", "FootballFieldDecal01",
+    "AmericanFootballField01", "AmericanFootballFieldDecal01",
+})
+
+
 def _building_features(session, options, building_names, color_resolver):
     document = session.document
+    game = document.metadata.origin.game.lower()
     with perf_span(options.get("performance"), "preview.facilities.catalog"):
         catalog = session.facility_catalog()
     facility_container_ids = session.facility_container_ids()
@@ -353,21 +362,57 @@ def _building_features(session, options, building_names, color_resolver):
             semantic_level, group_id, parent_poi_id = "BUILDING", "", ""
             area_id = catalog.building_zone_id.get(item.id)
             group_member_count = group_root_count = 0
+        props = _building_properties(item, selected_name.text, categories[item.id], color_resolver, game)
+        if game == "cs2" and item.name in _CS2_GROUND_ONLY:
+            props["extrusionTop"] = 0
         buildings.append(_feature(
             f"building:{item.id}", geometry,
-            **_building_properties(item, selected_name.text, categories[item.id], color_resolver,
-                                   document.metadata.origin.game.lower()),
+            **props,
             role=_enum_text(item.role), nameSource=selected_name.source, semanticLevel=semantic_level,
             groupId=group_id, parentPoiId=parent_poi_id,
             areaId=area_id, groupMemberCount=group_member_count,
             groupRootCount=group_root_count,
             geometryRole="building"))
+    _order_building_interiors(buildings, session.building_interiors(), game)
     building_anchors(buildings)
     index = GrowthIndex.for_session(session)
     if index.available:
         for feature in buildings:
             feature["growthStart"] = index.buildings.get(feature["properties"]["buildingId"], 100)
     return buildings
+
+
+def _order_building_interiors(buildings, interiors, game):
+    """仅在同一外框占用的位置内调整填色顺序，保留各建筑自己的标识和语义。"""
+    if not interiors:
+        return
+    positions = {outer: [] for outer, _ in interiors.values()}
+    colors = {}
+    for index, feature in enumerate(buildings):
+        key = feature["properties"]["buildingId"]
+        outer, depth = interiors.get(key, (key, 0))
+        if outer in positions:
+            positions[outer].append((index, depth, feature))
+            if color := feature["properties"]["poiColor"]:
+                colors[key] = color
+    inherit_outer_poi_colors(interiors, colors)
+    for outer, members in positions.items():
+        ordered = sorted(members, key=lambda item: item[1])
+        base = ordered[0][2]["properties"]
+        base["poiColor"] = colors.get(outer)
+        for (index, _, _), (_, depth, feature) in zip(members, ordered):
+            buildings[index] = feature
+            if depth:
+                props = feature["properties"]
+                props.update(innerDepth=depth, outerPoiColor=base["poiColor"],
+                             outerColorCategory=base["colorCategory"])
+                # 地形已提供地面高程。构件只叠加相对最外层的标高差，地面框不作基座。
+                if (game == "cs2" and base.get("extrusionTop", base["height_m"])
+                        and props.get("extrusionTop", props["height_m"])):
+                    offset = props["base_elevation_m"] - base["base_elevation_m"]
+                    if offset:
+                        props["extrusionBase"] = max(0, offset)
+                        props["extrusionTop"] = max(0, offset + props["height_m"])
 
 
 def _compile_built_area(session, root, revision, sources, options):
