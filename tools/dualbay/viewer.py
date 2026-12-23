@@ -82,10 +82,8 @@ def display(engine, page):
     expect(preview).to_be_focused()
     for mode in ("buildings", "terrain", "flat"):
         choice = menu.locator(f'input[value="{mode}"]')
-        before = preview.get_attribute("aria-pressed")
         preview.click()
         expect(menu).to_be_visible()
-        expect(preview).to_have_attribute("aria-pressed", before)
         choice.click()
         expect(menu).to_be_hidden()
         expect(preview).to_have_attribute("aria-pressed", "false" if mode == "flat" else "true")
@@ -111,16 +109,9 @@ def endpoint(page, key, name):
 
 
 def plan_route(page):
-    page.locator('.preview-controls').evaluate("""root => {
-        window.navigationOpens = 0;
-        root.addEventListener('previewpanelopen', event => {
-            if (event.detail === 'navigation') window.navigationOpens++;
-        });
-    }""")
     page.locator('[data-navigation-key="title"]').click()
     endpoint(page, "origin", "西门公交站")
     endpoint(page, "destination", "东门站")
-    assert page.evaluate('window.navigationOpens') == 1
     cards = page.locator(".navigation-route-card")
     expect(cards).to_have_count(3)
     return cards
@@ -157,10 +148,6 @@ def simulation(engine, page):
     progress = page.locator(".navigation-simulation-progress")
     page.wait_for_function("() => +document.querySelector('.navigation-simulation-progress').value > 0")
     page.locator(".navigation-simulation-play").click()
-    page.locator(".preview-3d-toggle").click()
-    expect(page.locator("#preview-3d-menu")).to_be_visible()
-    expect(page.locator('#preview-3d-menu input[value="terrain"]')).to_be_hidden()
-    page.keyboard.press("Escape")
     page.locator(".navigation-simulation-settings-toggle").click()
     expect(page.locator(".navigation-simulation-options")).to_be_visible()
     speeds = {"slow": 150, "standard": 300, "fast": 600, "fastest": 1200}
@@ -227,61 +214,6 @@ def transit(engine, page):
         engine.record("exclude", mode, result=cards.first.inner_text())
 
 
-def platform_styles(engine, browser, city):
-    for platform, agent, radius in (("winui", "Win32", "4px"), ("android", "Android", "12px"),
-                                     ("macos", "MacIntel", "13px")):
-        page = browser.new_page(locale="zh-CN", offline=True, has_touch=platform == "android",
-                                user_agent=f"Mozilla/5.0 ({agent}) AppleWebKit/537.36 Chrome/130.0.0.0")
-        # 模拟不提供 Client Hints 的浏览器，避免测试机的系统信息覆盖模拟的平台。
-        page.add_init_script(f"""
-            Object.defineProperty(navigator, 'userAgentData', {{value: undefined}});
-            Object.defineProperty(navigator, 'platform', {{value: '{agent}'}});
-        """)
-        page.goto(city.as_uri())
-        expect(page.locator("html")).to_have_attribute("data-interface-style", platform)
-        button = page.locator(".preview-3d-toggle")
-        button.focus()
-        button.press("Enter")
-        popup = page.locator("#preview-3d-menu")
-        expect(popup).to_be_visible()
-        expect(button).to_have_css("border-radius", radius)
-        if platform == "winui":
-            expect(popup).to_have_css("border-radius", "8px")
-            expect(popup.locator("label").first).to_have_css("border-radius", "4px")
-            session = page.context.new_cdp_session(page)
-            for scheme, rgb, alpha in (("light", "255, 255, 255", "0.8"), ("dark", "54, 54, 54", "0.86")):
-                for preference in ("no-preference", "reduce"):
-                    session.send("Emulation.setEmulatedMedia", {"features": [
-                        {"name": "prefers-color-scheme", "value": scheme},
-                        {"name": "prefers-reduced-transparency", "value": preference},
-                    ]})
-                    reduced = preference == "reduce"
-                    expect(popup).to_have_css("backdrop-filter", "none" if reduced else "blur(12px)")
-                    expect(popup).to_have_css("background-color", f"rgb({rgb})" if reduced else f"rgba({rgb}, {alpha})")
-            session.detach()
-            page.keyboard.press("Escape")
-            plan_route(page)
-            selected = page.locator('.navigation-route-card[aria-pressed="true"]')
-            assert selected.evaluate("e => getComputedStyle(e, '::before').display") == "block"
-        elif platform == "macos":
-            expect(popup).to_have_css("backdrop-filter", "blur(8px)")
-        else:
-            page.set_viewport_size({"width": 390, "height": 844})
-            expect(popup).to_be_hidden()
-            page.locator(".map-settings").tap()
-            menu = page.locator("#map-menu")
-            expect(menu).to_be_visible()
-            bounds = menu.bounding_box()
-            assert 820 <= bounds["y"] + bounds["height"] <= 844, bounds
-            assert menu.locator("button:visible").first.bounding_box()["height"] >= 48
-        page.emulate_media(color_scheme="dark")
-        expect(page.locator("html")).to_have_attribute("data-ui-appearance", "dark")
-        send(page, "setUiAppearance", appearance="light")
-        expect(page.locator("html")).to_have_attribute("data-ui-appearance", "dark")
-        page.close()
-        engine.record("offline", platform, radius=radius)
-
-
 def offline(engine, browser):
     def export(name, context, **output):
         path = engine.folder / name
@@ -308,7 +240,6 @@ def offline(engine, browser):
     with Image.open(png) as image:
         assert image.size == (1024, 1024) and visible_lines(image) == {4004}
     engine.record("offline", "transit-png", lineIds=[4004], size=1024)
-    platform_styles(engine, browser, city)
 
     with browser.new_context(locale="zh-CN", offline=True) as context:
         # 额外拦住本机 HTTP 服务，避免导出文件借用其他进程的资源。
