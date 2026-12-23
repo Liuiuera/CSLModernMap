@@ -140,6 +140,10 @@ def clip_collection(source, geo):
         if not parts:
             continue
         feature["geometry"] = mapping(unary_union(parts))
+        if line := feature.pop("searchLine", None):
+            center = shape(line).intersection(clip)
+            if not center.is_empty and center.geom_type in {"LineString", "MultiLineString"}:
+                feature["searchLine"] = mapping(center)
         feature.pop("bbox", None)
         kept.append(feature)
     source["features"] = kept

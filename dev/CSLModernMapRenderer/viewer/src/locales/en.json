@@ -21,6 +21,8 @@
   "search_group_road": "Roads",
   "search_group_area": "Areas",
   "search_group_poi": "Other places",
+  "place_height": "Building height",
+  "place_footprint": "Footprint",
   "search_more": "Show more",
   "search_count": "({{number}})",
   "satellite_texture_limit": "Satellite image size {{size}} exceeds the device texture limit {{limit}}",

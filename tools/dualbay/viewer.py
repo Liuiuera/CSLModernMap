@@ -96,10 +96,23 @@ def display(engine, page):
 
 def hospital(page):
     search = page.locator(".preview-search input")
+    # 两段同名道路合为一项，两家同名书店保持独立。
+    for name, count in (("站前路", 1), ("双湾书店", 2)):
+        search.fill(name)
+        expect(page.locator(".preview-search-option")).to_have_count(count)
     search.fill("双湾医")
     page.locator(".preview-search-option").filter(has_text="双湾医院").first.click()
     expect(search).to_have_value("双湾医院")
     expect(search).to_have_attribute("aria-expanded", "false")
+    card = page.locator(".preview-place-details")
+    expect(card.locator("h2")).to_have_text("双湾医院")
+    expect(card).to_contain_text("39 m")
+    card.get_by_role("button", name="返回").click()
+    expect(search).to_have_value("双湾医")
+    pin = page.locator(".search-pin").filter(has_text="1")
+    pin.click()
+    card.get_by_role("button", name="关闭").click()
+    expect(page.locator(".search-pin")).to_have_count(0)
 
 
 def endpoint(page, key, name):

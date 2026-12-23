@@ -32,7 +32,9 @@ html[data-ui-appearance="dark"] :is(.preview-controls, .preview-guide, .preview-
   box-shadow: 0 3px 10px #0002; padding: 6px; overflow: auto;
 }
 .preview-search-results { max-height: min(400px, calc(100vh - 140px)); width: 340px;
-  max-width: calc(100vw - 24px); overscroll-behavior: contain; }
+  max-width: calc(100vw - 24px); overscroll-behavior: contain;
+  /* 限制滚动层的合成范围，避免 Chromium 在列表下方漏绘地图，同时保留阴影。 */
+  clip-path: inset(-16px round 24px); }
 .preview-search-status { padding: 12px; }
 .preview-search-option { display: flex; align-items: center; gap: 10px; padding: 8px; cursor: pointer; overflow-wrap: anywhere; }
 .preview-search-option:hover, .preview-search-option[aria-selected="true"] { background: var(--preview-hover); }
@@ -134,3 +136,47 @@ html[data-ui-appearance="dark"] .maplibregl-ctrl-icon { filter: invert(1); }
 .preview-controls-collapsed:not([data-preview-open-group="view"]) .preview-rotation,
 .preview-controls-collapsed:not([data-preview-open-group="view"]) .preview-3d,
 .preview-controls-collapsed:not([data-preview-open-group="view"]) .preview-view-actions > :not(.preview-edge-tab, .preview-collapse-toggle) { display: none; }
+
+.search-pins { position:absolute; inset:0; pointer-events:none; z-index:5; }
+.search-pin {
+  --pin:#175dc4;
+  position:absolute; left:0; top:0; pointer-events:auto; cursor:pointer;
+  display:flex; align-items:center; gap:5px; padding:3px 9px 3px 3px;
+  border-radius:20px; border:2px solid white; background:var(--pin); color:white;
+  font:700 14px/1 var(--map-ui-font); font-variant-numeric:tabular-nums;
+  filter:drop-shadow(0 2px 3px #102c5144); margin-top:-8px;
+}
+.search-pins.compact .search-pin { font-size:12px; gap:3px; padding:2px 5px 2px 2px; }
+.search-pins.compact :is(canvas,svg) { width:18px; height:18px; }
+.search-pin::before, .search-pin::after {
+  content:''; position:absolute; left:50%; top:100%; transform:translateX(-50%);
+  border:9px solid transparent; border-bottom:0; border-top:11px solid white;
+}
+.search-pin::after { border-width:7px 7px 0; border-top:9px solid var(--pin); margin-top:-2px; }
+.search-pin :is(svg,canvas) { width:24px; height:24px; flex:none; border-radius:50%; background:white; color:var(--pin); }
+.search-pin svg { padding:3px; box-sizing:border-box; }
+.search-pin:is(.active,:hover,:focus-visible) { --pin:#be411b; z-index:1; filter:drop-shadow(0 2px 5px #531e1770); }
+.search-number {
+  min-width:22px; padding:0 5px; color:white; background:#175dc4; border-radius:12px;
+  font:600 12px/22px var(--map-ui-font); text-align:center; font-variant-numeric:tabular-nums;
+}
+.preview-search-option:is(:hover,.pin-hover,[aria-selected=true]) .search-number { background:#be411b; }
+.preview-search-option.pin-hover { background:var(--preview-hover); }
+.preview-place-details .preview-detail-heading h2 { flex:1; outline:none; }
+.preview-place-details .preview-detail-heading > :is(canvas,svg) { width:34px; height:34px; flex:none; color:var(--action-ink); }
+.preview-place-details .preview-detail-heading button { padding:5px; min-width:32px; }
+.preview-place-details .preview-detail-heading .preview-button-label { position:absolute; clip-path:inset(50%); }
+.place-category { display:inline-block; padding:3px 9px; border-radius:8px; color:var(--action-ink); background:var(--nav-selected); }
+.place-location { display:flex; align-items:center; gap:6px; color:var(--muted); margin:10px 0; }
+.place-location svg { flex:none; width:17px; height:17px; }
+.preview-place-details dl {
+  display:grid; grid-template-columns:1fr auto; gap:6px; padding-block:11px;
+  border-block:1px solid var(--divider); font-size:14px;
+}
+.preview-place-details dt { color:var(--muted); }
+.preview-place-details dd { margin:0; text-align:end; font-variant-numeric:tabular-nums; }
+.preview-place-details .place-edit { width:100%; margin-top:8px; }
+@media (max-width:47.99rem), (max-height:29.99rem) {
+  #preview-search-row .preview-search .preview-search-results { max-height:36dvh; }
+  #preview-search-row .preview-transit-details.preview-place-details { max-height:46dvh; }
+}

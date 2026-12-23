@@ -27,6 +27,7 @@ const ids = {
 export const ROUTE_STOP_LAYER = ids.stops;
 export const routeLayerIds = Object.values(ids);
 const activeLayers = [[ids.casing, true], [ids.road, false]] as const;
+export const searchRoadLayers = [['search-road-casing', true], ['search-road-fill', false]] as const;
 export const drivingSource = 'navigation-driving';
 const profiles: DrivingProfile[] = ['car-balanced', 'car-fastest', 'car-shortest'];
 const drivingLayers = profiles.map(profile => ({
@@ -34,7 +35,7 @@ const drivingLayers = profiles.map(profile => ({
   turn: `navigation-turn-${profile}`, outline: `navigation-outline-${profile}`,
 }));
 const alternatives = [['navigation-alternative-casing', true], ['navigation-alternative-road', false]] as const;
-const roadLayers = [...activeLayers, ...drivingLayers.flatMap(({casing, road}) => [[casing, true], [road, false]] as const)];
+const roadLayers = [...activeLayers, ...searchRoadLayers, ...drivingLayers.flatMap(({casing, road}) => [[casing, true], [road, false]] as const)];
 // MapLibre 也会拾取透明图层，隐藏的主线不应扩大备选线的点击范围。
 export function selectableLayers(profile: DrivingProfile): string[] {
   const {casing, road} = drivingLayers.find(layer => layer.profile === profile)!;

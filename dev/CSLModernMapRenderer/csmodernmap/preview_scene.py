@@ -192,7 +192,7 @@ def _preview_poi_params(data, options, selection):
 def _road_signature_inputs(data):
     roads = data["roads"]
     return {
-        "pixelGeometryVersion": 1, "orderVersion": ROAD_ORDER_VERSION,
+        "pixelGeometryVersion": 2, "orderVersion": ROAD_ORDER_VERSION,
         "accurateIntersections": bool(roads.get("accurate_intersections", True)),
         "footprintFactors": sorted((f"{level}:{mode}", factor) for (level, mode), factor
                                    in pixel_sizes.footprint_factors(roads).items()),
@@ -255,7 +255,7 @@ def preview_source_signatures(style, options, *, prepare=False):
         "terrain": [data.get("terrain", {}), options.get("terrain", {}), options.get("bounds")],
         "roads": _road_signature_inputs(data),
         "builtArea": built,
-        "pois": ["line-membership-v3", "search-category-v1", poi,
+        "pois": ["line-membership-v3", "search-place-v2", poi,
                  selection,
                  options.get("poi_transit_types"), options.get("poi_transit_line_ids"),
                  options.get("poi_hidden_categories"),
@@ -266,7 +266,7 @@ def preview_source_signatures(style, options, *, prepare=False):
             cfg.get("use_game_names", False),
             cfg.get("facility_selection", {}),
             cfg.get("facility_hierarchy", {}),
-            "line-stop-icons-v4", "search-category-v1",
+            "line-stop-icons-v4", "search-place-v2",
             mapping,
             poi_resources,
         ],
@@ -292,7 +292,7 @@ def preview_source_signatures(style, options, *, prepare=False):
     }
     dependencies["zones"] = dependencies["districts"]
     poi_icon_colors = {key: cfg[key] for key in (*poi_resources, "icon_overrides") if key in cfg}
-    dependencies["buildings"] = ["navigation-anchor-v1", "building-categories-v1", poi_icon_colors,
+    dependencies["buildings"] = ["navigation-anchor-v1", "search-place-v2", poi_icon_colors,
                                  mapping, cfg.get("use_game_names", False)]
     dependencies["traffic"] = "edge-bands-v3"
     dependencies["railway"] = "physical-track-road-tram-v2"
@@ -328,13 +328,40 @@ def _building_properties(item, name, color_category, resolver, game):
                 poiColor="#%02X%02X%02X" % tuple(resolved[1]) if resolved is not None else None)
 
 
+def _place_properties(document, names):
+    """搜索和详情共用原生名称及地址，不受地图文字开关影响。"""
+    areas = {d.id: d.name.text for d in document.districts if not d.is_background}
+
+    def properties(item):
+        title = names.building(item, use_game_names=True).text
+        address = item.address
+        if item.access_segment_id is not None:
+            road = document.network(item.access_segment_id)
+            if road is not None:
+                address = road.display_name or road.game_name
+        props = {}
+        if title:
+            props["placeName"] = title
+        if address:
+            props["address"] = address
+        if district := areas.get(item.district_id):
+            props["districtName"] = district
+        if area := areas.get(item.area_id):
+            props["areaName"] = area
+        return props
+
+    return properties
+
+
 def _building_features(session, options, building_names, color_resolver):
     document = session.document
+    game = document.metadata.origin.game.lower()
     with perf_span(options.get("performance"), "preview.facilities.catalog"):
         catalog = session.facility_catalog()
     facility_container_ids = session.facility_container_ids()
     buildings = []
     categories = building_categories(document)
+    place_properties = _place_properties(document, building_names)
     for item in document.buildings:
         if int(item.id) in facility_container_ids:
             continue
@@ -353,10 +380,16 @@ def _building_features(session, options, building_names, color_resolver):
             semantic_level, group_id, parent_poi_id = "BUILDING", "", ""
             area_id = catalog.building_zone_id.get(item.id)
             group_member_count = group_root_count = 0
+        props = _building_properties(item, selected_name.text, categories[item.id], color_resolver, game)
+        # 二代模型拆出的几何部件与隐藏的主楼是同一个地点。
+        if item.geometry_source == "cs2:mesh-bounds" and item.parent_id in facility_container_ids:
+            props["placeBuildingId"] = item.parent_id
+            props.update(place_properties(building_names.buildings[item.parent_id]))
+        else:
+            props.update(place_properties(item))
         buildings.append(_feature(
             f"building:{item.id}", geometry,
-            **_building_properties(item, selected_name.text, categories[item.id], color_resolver,
-                                   document.metadata.origin.game.lower()),
+            **props,
             role=_enum_text(item.role), nameSource=selected_name.source, semanticLevel=semantic_level,
             groupId=group_id, parentPoiId=parent_poi_id,
             areaId=area_id, groupMemberCount=group_member_count,
@@ -561,6 +594,7 @@ def _area_features(document, options):
 
 def _compile_pois(session, root, revision, sources, options, building_names, icons, atlas):
     cfg = options["style"].get("poi_icons", {})
+    place_properties = _place_properties(session.document, building_names)
     from .services.poi.visibility import visible_pois, icon_visibility_dependencies
     from .services.poi.ownership import poi_group_for, poi_visibility_group_for
     visibility = cfg.get("visibility_snapshot")
@@ -627,6 +661,7 @@ def _compile_pois(session, root, revision, sources, options, building_names, ico
                 props = feature["properties"]
                 props.update(categoryId=building.category_id, categoryName=building.category_name,
                              categoryLocale=building.category_locale)
+                props.update(place_properties(building))
                 if str(building.role) == "TRANSIT_STATION":
                     props["stationBuilding"] = True
             features.append(feature)

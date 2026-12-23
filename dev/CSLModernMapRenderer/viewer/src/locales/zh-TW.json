@@ -20,6 +20,8 @@
   "search_group_road": "道路",
   "search_group_area": "區域",
   "search_group_poi": "其他地點",
+  "place_height": "建築高度",
+  "place_footprint": "占地面積",
   "search_more": "顯示更多",
   "search_count": "({{number}})",
   "satellite_texture_limit": "衛星影像尺寸 {{size}} 超過裝置紋理限制 {{limit}}",

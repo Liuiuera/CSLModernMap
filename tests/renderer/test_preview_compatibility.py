@@ -33,6 +33,26 @@ def engine(tmp_path):
         server._preview_files.cleanup()
 
 
+def test_search_centerline_survives_html_crop_without_navigation(engine, modern_style):
+    from csmodernmap.cmm.model import Polygon
+    from csmodernmap.preview_scene import PreviewSceneCompiler, world_to_geo
+    from csmodernmap.web_export_v2 import payload_from_preview_bundle
+
+    doc = engine[1].document
+    doc.network(10).footprint = Polygon(((-120, -10), (120, -10), (120, 10), (-120, 10)))
+    bundle = PreviewSceneCompiler.compile_full(DocumentSession(doc), modern_style, 1)
+    try:
+        payload = payload_from_preview_bundle(bundle, region=(-60, -50, 60, 50), navigation_enabled=False)
+        sources = payload["embedded"]["sources"]
+        assert "navigation.json" not in sources
+        roads = sources["roads.geojson"]["features"]
+        line = next(f["searchLine"] for f in roads if f["properties"]["geometryRole"] == "road-surface")
+        assert line["type"] == "LineString"
+        assert list(map(list, line["coordinates"])) == [world_to_geo(-60, 0), world_to_geo(60, 0)]
+    finally:
+        bundle.close()
+
+
 def test_missing_file_clears_document_and_rejects_previous_edits(engine, tmp_path):
     server, backend, scheduler, events = engine
     assert server.dispatch("openDocument", {"path": str(tmp_path / "missing.cmm")})["started"]

@@ -4,7 +4,6 @@ import {i18n} from '../i18n';
 import {distanceLabel, durationLabel, navElement, renderTransitItinerary, text, transitChoice} from './route-details';
 import {transitModeOptions} from '../transit-mode-options';
 import {inspectLineDirections, type LineDirection} from './line-inspection';
-import {stationStopIds} from '../poi-anchors';
 import {controlIcon, setButtonContent, type ControlIcon} from '../control-icons';
 import {RoutingClient} from './client';
 import {cumulative, fromGeo, geo, pointAt} from './geometry';
@@ -19,7 +18,7 @@ import {addRouteLayers, markProgress, routeLayerIds, selectableLayers, addDrivin
   drivingSource, showDrivingRoute, refreshRoadWidths, type NavigationRoadStyle} from './route-layers';
 import {transitGeometry, type DrivingGeometry} from './route-geometry';
 import type {DrivingCandidate, DrivingPreferences, DrivingProfile, Edge, Endpoint, NavigationPackage, RouteResult, RoutingProfile, XYZ} from './types';
-import {searchGroups, type Candidate, type SearchFeature} from '../preview-search';
+import {navigationPlace, searchGroups, type Candidate, type SearchFeature} from '../preview-search';
 import {compareCandidates} from './candidates';
 import {queryRenderedFeatures} from '../rendered-features';
 import type {TransitCandidate, TransitPreference} from './types';
@@ -366,11 +365,7 @@ export class NavigationControl {
     }
     this.closePlaces();
     if (!anchor) { this.invalidate(); this.locatePlace(feature); this.message.textContent = text('mapPointRequired'); return; }
-    void this.choose(fromGeo(anchor), {name: candidate.name, geometry,
-      key: candidate.key, kind: candidate.kind, context: context || undefined,
-      target: {roadId: feature.properties.roadId?.toString(), roadIds: feature.properties.roadIds?.map(String),
-        stopIds: stationStopIds(feature.properties),
-        buildingId: feature.properties.buildingId?.toString() ?? (feature.properties.sourceKind === 'building' ? String(feature.properties.sourceId) : undefined)}});
+    void this.choose(fromGeo(anchor), {...navigationPlace(candidate), context: context || undefined});
   }
 
   private activateMissingEndpoint(): void {

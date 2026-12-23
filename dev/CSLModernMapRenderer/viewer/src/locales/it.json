@@ -20,6 +20,8 @@
   "search_group_road": "Strade",
   "search_group_area": "Aree",
   "search_group_poi": "Altri luoghi",
+  "place_height": "Altezza edificio",
+  "place_footprint": "Superficie coperta",
   "search_more": "Mostra altro",
   "search_count": "({{number}})",
   "satellite_texture_limit": "La dimensione dell'immagine satellitare ({{size}}) supera il limite delle texture del dispositivo ({{limit}}).",

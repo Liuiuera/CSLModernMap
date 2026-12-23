@@ -20,6 +20,8 @@
   "search_group_road": "Drogi",
   "search_group_area": "Obszary",
   "search_group_poi": "Inne miejsca",
+  "place_height": "Wysokość budynku",
+  "place_footprint": "Powierzchnia zabudowy",
   "search_more": "Pokaż więcej",
   "search_count": "({{number}})",
   "satellite_texture_limit": "Rozmiar zdjęcia satelitarnego ({{size}}) przekracza limit tekstur urządzenia ({{limit}}).",
