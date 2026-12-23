@@ -19,7 +19,7 @@ function text(key: TextKey): string {
   if (['search', 'searchHelp', 'empty', 'findHelp'].includes(key)) return i18n.t(`search_${key}`);
   return i18n.t(`controls_${key}`);
 }
-import {mapIcon} from './map-controls';
+import {mapIcon, openPreviewPanel, type PreviewPanel} from './map-controls';
 export {text as previewControlText};
 
 const layerGroups: Array<{title: TextKey; items: Array<[TextKey, ControlIcon]>}> = [
@@ -107,8 +107,14 @@ export class PreviewControls {
     this.categories.setAttribute('role', 'group');
     search.append(this.categories);
     this.top.append(search, this.transitDetails.panel);
+    this.root.addEventListener('previewpanelopen', event => {
+      const panel = (event as CustomEvent<PreviewPanel>).detail;
+      if (panel !== 'layers') this.closeLayers();
+      if (panel !== 'search') this.closeSearch();
+      if (panel !== 'transit') this.transitDetails.close();
+    });
     navigation.mount(this.top, () => {
-      this.closeSearch(); this.transitDetails.close();
+      openPreviewPanel(this.root, 'navigation');
       if (this.controlsCollapsed && this.openGroup !== 'search') this.setOpenGroup('search', false);
     });
     if (rotateMap) {
@@ -126,7 +132,7 @@ export class PreviewControls {
       this.root.append(rotation);
     }
     this.input.addEventListener('input', () => { navigation.hidePanel(); this.search(); });
-    this.input.addEventListener('focus', () => { this.transitDetails.close(); navigation.hidePanel(); this.search(); });
+    this.input.addEventListener('focus', () => { openPreviewPanel(this.root, 'search'); navigation.hidePanel(); this.search(); });
     this.results.onmousedown = event => event.preventDefault();
     this.input.addEventListener('keydown', event => {
       if (event.key === 'Escape') { event.stopPropagation(); this.closeSearch(); }
@@ -167,7 +173,7 @@ export class PreviewControls {
     this.layerToggle.onclick = () => {
       this.layerPanel.hidden = !this.layerPanel.hidden;
       this.layerToggle.setAttribute('aria-expanded', String(!this.layerPanel.hidden));
-      if (!this.layerPanel.hidden) this.layerClose.focus();
+      if (!this.layerPanel.hidden) { openPreviewPanel(this.root, 'layers'); this.layerClose.focus(); }
     };
     this.layerPanel.addEventListener('keydown', event => {
       if (event.key === 'Escape') { event.stopPropagation(); this.closeLayers(true); }
@@ -300,7 +306,7 @@ export class PreviewControls {
     else if (props?.sourceKind === 'stop')
       feature = stations.find(station => station.properties.memberStopIds?.some((id: unknown) => String(id) === String(props.sourceId)));
     if (!feature) { this.closeInspection(); return; }
-    this.closeSearch(); this.navigation.hidePanel();
+    openPreviewPanel(this.root, 'transit'); this.navigation.hidePanel();
     if (this.controlsCollapsed && this.openGroup !== 'search') this.setOpenGroup('search', false);
     this.transitDetails.open(feature, lines);
   }
@@ -440,8 +446,9 @@ export class PreviewControls {
         chip.setAttribute('aria-pressed', 'true');
       };
       chip.onclick = () => {
+        openPreviewPanel(this.root, 'search');
         const active = chip.getAttribute('aria-pressed') === 'true';
-        this.closeSearch(); this.transitDetails.close(); this.input.blur();
+        this.closeSearch(); this.input.blur();
         if (!active) select();
       };
       this.categories.append(chip);

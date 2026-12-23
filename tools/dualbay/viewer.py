@@ -24,8 +24,12 @@ def connect(engine, page):
         window.framesReceived = []
         window.webkit = {messageHandlers: {cslPreview: {postMessage: e => framesReceived.push(e)}}}
     """)
-    page.goto(engine.call("startPreview")["viewerUrl"])
+    page.goto(engine.call("startPreview")["viewerUrl"] + "?desktopUi=winui&uiAppearance=dark")
     receive(page, "ready")
+    expect(page.locator("html")).to_have_attribute("data-ui-appearance", "dark")
+    send(page, "setUiAppearance", appearance="light")
+    expect(page.locator("html")).to_have_attribute("data-ui-appearance", "light")
+    engine.record("viewer", "host-appearance")
     engine.call("setPreviewEnabled", enabled=True)
     assert engine.call("compilePreview")["started"]
     scene = engine.wait("sceneReady", documentEpoch=engine.epoch, completion="complete")
@@ -69,9 +73,20 @@ def display(engine, page):
         engine.record("layer", key, restored=initial)
     toggle.click()
     preview = page.locator(".preview-3d-toggle")
-    for state in ("true", "false"):
+    menu = page.locator("#preview-3d-menu")
+    preview.click()
+    expect(menu).to_be_visible()
+    expect(preview).to_have_attribute("aria-pressed", "false")
+    page.keyboard.press("Escape")
+    expect(menu).to_be_hidden()
+    expect(preview).to_be_focused()
+    for mode in ("buildings", "terrain", "flat"):
+        choice = menu.locator(f'input[value="{mode}"]')
         preview.click()
-        expect(preview).to_have_attribute("aria-pressed", state)
+        expect(menu).to_be_visible()
+        choice.click()
+        expect(menu).to_be_hidden()
+        expect(preview).to_have_attribute("aria-pressed", "false" if mode == "flat" else "true")
         expect(page.locator(".preview-3d-progress")).to_be_hidden(timeout=15000)
     engine.record("viewer", "3d")
 
@@ -133,21 +148,22 @@ def simulation(engine, page):
     progress = page.locator(".navigation-simulation-progress")
     page.wait_for_function("() => +document.querySelector('.navigation-simulation-progress').value > 0")
     page.locator(".navigation-simulation-play").click()
+    page.locator(".navigation-simulation-settings-toggle").click()
     expect(page.locator(".navigation-simulation-options")).to_be_visible()
     speeds = {"slow": 150, "standard": 300, "fast": 600, "fastest": 1200}
     for key, required in (("view", {"flat", "tilt", "buildings"}), ("orientation", {"north", "heading"}),
                           ("speed", {*speeds, "custom"})):
-        select = page.locator(f'select[data-simulation-label="{key}"]')
-        values = select.locator("option").evaluate_all("options => options.map(o => o.value)")
+        cards = page.locator(f'.navigation-simulation-options input[name="{key}"]')
+        values = cards.evaluate_all("options => options.map(o => o.value)")
         assert required.issubset(values), (key, values)
-        for value in values:
-            select.select_option(value)
-            expect(select).to_have_value(value)
+        for choice, value in zip(cards.all(), values):
+            choice.check()
+            expect(choice).to_be_checked()
             if value in speeds:
-                expect(page.locator(".navigation-simulation-options output")).to_have_text(f"{speeds[value]} km/h")
+                expect(page.locator(".map-speed output")).to_have_text(f"{speeds[value]} km/h")
             if value == "custom":
                 page.locator('[data-simulation-label="customSpeed"]').fill("88")
-                expect(page.locator(".navigation-simulation-options output")).to_have_text("88 km/h")
+                expect(page.locator(".map-speed output")).to_have_text("88 km/h")
         engine.record("simulation", key, values=values)
     page.locator('[data-simulation-label="smooth"]').uncheck()
     zoom = page.locator('[data-simulation-label="zoom"]')
@@ -178,12 +194,12 @@ def transit(engine, page):
     steps = page.locator(".navigation-itinerary")
     for text in ("西门站", "M1 东西线", "中央站", "M2 环线", "北站"):
         expect(steps).to_contain_text(text)
-    rides = page.locator(".navigation-ride-segments input")
-    rides.check()
-    expect(rides).to_be_checked()
     page.locator(".navigation-back").click()
     engine.record("transit", "transfer", station="中央站")
     page.locator(".navigation-transit-filter").click()
+    rides = page.locator(".navigation-ride-segments input")
+    rides.check()
+    expect(rides).to_be_checked()
     for mode in ("METRO", "TRAIN", "FERRY", "BUS"):
         box = page.locator(f'.navigation-transit-options input[value="{mode}"]')
         box.locator("..").click()
