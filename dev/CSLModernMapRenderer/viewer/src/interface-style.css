@@ -1,6 +1,19 @@
 /* Map chrome adapted from AFObject/CSLModernMap (offline-map-improvements, d81a4eade3). */
 :root {
+  /* CMM 浅色界面沿用 csmodernmap/ui_palette.py 的配色。 */
+  --cmm-primary:#2f7faf; --cmm-deep:#25688f; --cmm-accent:#69b7e6;
+  --cmm-selected:#dceffa; --cmm-hover:#edf7fc; --cmm-tile:#e1f2fb;
+  --cmm-toggle:#d5eaf7; --cmm-toggle-text:#245f84;
+  --ink:#25313a; --muted:#65737e; --icon:#405b6b; --divider:#dce5eb;
+  --lift:0 1px 3px #0b22352b, 0 3px 12px #0b22351f;
+  --soft:#e8eef2; --tile-bg:#f7fafc;
+  --action-ink: var(--cmm-deep);
+  --emphasis: var(--cmm-primary);
   --map-panel-radius: 8px;
+  --map-sheet-radius: 8px;
+  --map-floating-radius: 4px;
+  --map-pill-radius: 8px;
+  --map-card-radius: 8px;
   --map-control-radius: 4px;
   --map-panel: #fbfbfb;
   --map-edge: #cfcfcf;
@@ -11,21 +24,130 @@
   --map-ui-font: 'Segoe UI Variable Text', 'Segoe UI', 'Microsoft YaHei UI', sans-serif;
 }
 html[data-ui-appearance="dark"] {
+  --ink:var(--map-ink); --muted:#becdd7; --icon:#cde2ef; --divider:var(--map-edge);
+  --soft:#414e59; --tile-bg:#34414c; --cmm-primary:#3587b6; --cmm-deep:#225f83;
+  --cmm-accent:#69b7e6; --cmm-selected:#234763; --cmm-hover:#3a4854;
+  --cmm-tile:#28495f; --cmm-toggle:#30536c; --cmm-toggle-text:#bae4ff;
+  --action-ink: #addffd;
+  --emphasis: #86cff8;
   --map-panel: #2c2c2c; --map-edge: #515151; --map-control-bg: #363636; --map-ink: #f3f3f3;
 }
+html[data-interface-style="winui"] {
+  /* Fluent geometry: 4px controls, 8px flyouts. */
+  --cmm-primary: #0067c0;
+  --cmm-deep: #005a9e;
+  --cmm-accent: #0078d4;
+  --cmm-selected: #dbeafe;
+  --cmm-hover: #f0f0f0;
+  --cmm-tile: #e9f2fc;
+  --cmm-toggle: #dcecff;
+  --cmm-toggle-text: #004f91;
+  --ink: var(--map-ink);
+  --muted: #616161;
+  --icon: #424242;
+  --divider: #dedede;
+  --lift: 0 0 0 1px var(--map-edge), var(--map-shadow);
+  --soft: #ececec;
+  --tile-bg: #f5f5f5;
+}
+html[data-interface-style="winui"][data-ui-appearance="dark"] {
+  --cmm-primary: #005fb8;
+  --cmm-deep: #005a9e;
+  --cmm-accent: #60cdff;
+  --cmm-selected: #214465;
+  --cmm-hover: #414141;
+  --cmm-tile: #263c50;
+  --cmm-toggle: #254d70;
+  --cmm-toggle-text: #b9e5ff;
+  --muted: #c5c5c5;
+  --icon: #dedede;
+  --divider: var(--map-edge);
+  --soft: #474747;
+  --tile-bg: #383838;
+  --action-ink: #99dcff;
+  --emphasis: #99dcff;
+}
+html[data-interface-style="winui"][data-ui-appearance="dark"] .preview-search-more {
+  color: var(--action-ink);
+}
+@media not (prefers-reduced-transparency: reduce) {
+  html[data-interface-style="winui"] {
+    --map-blur: blur(12px);
+    --map-panel: rgb(251 251 251 / 80%);
+    --map-control-bg: rgb(255 255 255 / 80%);
+  }
+  html[data-interface-style="winui"][data-ui-appearance="dark"] {
+    --map-panel: rgb(44 44 44 / 86%);
+    --map-control-bg: rgb(54 54 54 / 86%);
+  }
+}
+html[data-interface-style="android"] {
+  --map-control-bg: #f3f8fc;
+  --cmm-accent: #25688f;
+  --map-panel-radius: 22px;
+  --map-sheet-radius: 24px;
+  --map-floating-radius: 999px;
+  --map-control-radius: 12px;
+  --map-pill-radius: 999px;
+  --map-card-radius: 18px;
+  --map-panel: #f7fafc;
+  --map-edge: #dce5eb;
+  --map-ink: #25313a;
+  --map-shadow: var(--lift);
+  --map-ui-font: Roboto, 'Noto Sans', sans-serif;
+}
+html[data-interface-style="android"][data-ui-appearance="dark"] {
+  --cmm-accent: #86cff8;
+  --map-panel: #293640;
+  --map-edge: #4b5e6c;
+  --map-control-bg: #303e49;
+  --map-ink: #edf5fa;
+}
 html[data-interface-style="macos"] {
+  --cmm-primary: #0867d1;
+  --cmm-deep: #0057b7;
+  --cmm-accent: #0875e8;
   --map-panel-radius: 17px;
+  --map-sheet-radius: 18px;
+  --map-floating-radius: 14px;
+  --map-pill-radius: 999px;
+  --map-card-radius: 14px;
+  --ink: var(--map-ink);
+  --muted: #546578;
+  --icon: #43566d;
+  --divider: var(--map-edge);
+  --lift: var(--map-shadow);
+  --soft: #43566d16;
+  --tile-bg: #eef2f5e8;
+  --cmm-hover: #405f8114;
+  --cmm-selected: #cfe4f7;
+  --cmm-tile: #dbeaf7;
+  --cmm-toggle: #d4e6f7;
+  --cmm-toggle-text: #255579;
   --map-control-radius: 13px;
-  --map-panel: #fbfcf9f2;
+  --map-panel: #fbfcf9e6;
   --map-edge: #45566b26;
   --map-shadow: 0 5px 16px #24304226;
   --map-blur: blur(8px);
   --map-ink: #293747;
-  --map-control-bg: #f4f6f7;
+  --map-control-bg: #f4f6f7f2;
   --map-ui-font: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', sans-serif;
 }
 html[data-interface-style="macos"][data-ui-appearance="dark"] {
-  --map-panel: #282e38f5; --map-edge: #ffffff24; --map-control-bg: #363e48; --map-ink: #f0f4fa;
+  --cmm-accent: #66b6ff;
+  --map-panel: #282e38e6;
+  --map-edge: #ffffff24;
+  --map-control-bg: #363e48f2;
+  --map-ink: #f0f4fa;
+  --muted: #bac7d8;
+  --icon: #cbd8e8;
+  --soft: #ffffff20;
+  --tile-bg: #3b4654e8;
+  --cmm-hover: #ffffff16;
+  --cmm-selected: #344f6a;
+  --cmm-tile: #364b62;
+  --cmm-toggle: #405d79;
+  --cmm-toggle-text: #d3e9ff;
 }
 :is(.preview-controls, .preview-guide, .preview-view-actions, .navigation-control, .navigation-route-popup) {
   font-family: var(--map-ui-font);
@@ -74,16 +196,16 @@ html[data-interface-style="macos"][data-ui-appearance="dark"] {
 .preview-3d.maplibregl-ctrl-group { border-radius: var(--map-control-radius); box-shadow: none; }
 .preview-map-pill {
   display: grid; gap: 1px; padding: 2px; box-sizing: border-box;
-  background: var(--map-panel); border: 1px solid var(--map-edge); border-radius: var(--map-control-radius);
+  background: var(--map-panel); border: 1px solid var(--map-edge); border-radius: var(--map-pill-radius);
   box-shadow: var(--map-shadow);
 }
 .preview-view-actions .preview-map-pill button {
   display: grid; place-items: center; width: 34px; height: 34px; padding: 0; min-width: 0;
-  color: var(--map-ink); background: transparent; border: 0; border-radius: max(2px, calc(var(--map-control-radius) - 3px));
+  color: var(--map-ink); background: transparent; border: 0; border-radius: max(2px, calc(var(--map-pill-radius) - 3px));
 }
 .preview-view-actions .preview-map-pill button:hover:not(:disabled) { background: var(--preview-hover); }
 .navigation-control .navigation-route-option { width: 100%; display: block; text-align: start; position: relative; padding: 10px 14px; }
-.navigation-control .navigation-route-card, .navigation-control .navigation-route-option { border-radius: var(--map-control-radius); }
+.navigation-control .navigation-route-card, .navigation-control .navigation-route-option { border-radius: var(--map-card-radius); }
 html[data-interface-style="macos"] :is(.navigation-route-option, .navigation-route-card) { border-color: transparent; background: var(--nav-hover); }
 html[data-interface-style="macos"] .navigation-control [data-profile][aria-pressed="true"] { background: var(--nav-selected); }
 html[data-interface-style="macos"] .navigation-route-card[aria-pressed="true"]::before { display: none; }
@@ -107,6 +229,6 @@ html[data-interface-style="winui"] .navigation-route-option[aria-pressed="true"]
   .preview-view-actions .preview-map-pill button { width: 44px; height: 44px; }
 }
 @media (prefers-reduced-transparency: reduce) {
-  html[data-interface-style="macos"] { --map-blur: none; --map-panel: #fbfcf9; }
-  html[data-interface-style="macos"][data-ui-appearance="dark"] { --map-panel: #282e38; }
+  html[data-interface-style="macos"] { --map-blur: none; --map-panel: #fbfcf9; --map-control-bg: #f4f6f7; --tile-bg: #eef2f5; }
+  html[data-interface-style="macos"][data-ui-appearance="dark"] { --map-panel: #282e38; --map-control-bg: #363e48; --tile-bg: #3b4654; }
 }

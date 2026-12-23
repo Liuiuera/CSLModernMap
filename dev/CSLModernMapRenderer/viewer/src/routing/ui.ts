@@ -146,7 +146,7 @@ export class NavigationControl {
       if (this.simulation.active) { this.simulation.stop(); return; }
       if (!this.panel.hidden) { this.hidePanel(); return; }
       this.showPanel(); this.popup?.remove();
-      this.panelOpened(); this.onNavigationOpened(); this.activateMissingEndpoint();
+      this.onNavigationOpened(); this.activateMissingEndpoint();
       void this.withClient(client => client.initialize());
       this.syncRouteOptions();
     });
@@ -377,8 +377,10 @@ export class NavigationControl {
   }
 
   private showPanel(): void {
+    if (!this.panel.hidden) return;
     this.panel.hidden = false;
     this.preview3d.setRouting(true);
+    this.panelOpened();
   }
 
   hidePanel(): void {
@@ -605,7 +607,6 @@ export class NavigationControl {
 
   private begin(endpoint: 'origin' | 'destination'): void {
     this.simulation.stop();
-    this.panelOpened();
     this.cancel(); this.showPanel();
     this.routePopup?.remove();
     this.startPicking(endpoint);

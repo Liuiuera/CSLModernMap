@@ -1705,8 +1705,16 @@ function updateZoomSymbols(moving: boolean): void {
   for (const {id, labelType} of baseTextLayers)
     if (map.getLayer(id)) map.setLayoutProperty(id, 'text-size', nativeTextSize(labelType));
 }
-map.on('zoomstart', () => updateZoomSymbols(true));
-map.on('zoomend', () => updateZoomSymbols(false));
+// 跟随相机逐帧 jumpTo，每帧都会发出一对缩放事件。连续缩放共用插值样式，
+// 停稳后再精确布局一次，避免反复重载文字和图标瓦片。
+let zoomEndTimer: number;
+map.on('zoomstart', () => {
+  clearTimeout(zoomEndTimer);
+  if (!zoomingSymbols) updateZoomSymbols(true);
+});
+map.on('zoomend', () => {
+  zoomEndTimer = window.setTimeout(() => updateZoomSymbols(false), 200);
+});
 function baseTextFilter(scope: string): ExpressionSpecification {
   const visibility = token('label').visibility ?? {};
   const filter: ExpressionSpecification = ['all', ['==', ['get', 'labelScope'], scope]];
