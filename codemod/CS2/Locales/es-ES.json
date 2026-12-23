@@ -64,6 +64,7 @@
   "CSLModernMap.UI.Msix.Opened": "Se ha solicitado abrir el visor.",
   "CSLModernMap.UI.Msix.InstallHint": "Completa la instalación en Windows. Vuelve a pulsar el botón de instalación para reinstalar el visor.",
   "CSLModernMap.UI.Msix.InstallPrompt": "No se ha encontrado el visor. ¿Quieres instalarlo primero o continuar con la exportación?",
+  "CSLModernMap.UI.Msix.UpdatePrompt": "Hay una actualización del visor. ¿Quieres actualizarlo y abrir el mapa o solo exportar el mapa?",
   "CSLModernMap.UI.Msix.InstallDone": "Tras la instalación, selecciona «Listo» para comprobarla y abrir el mapa exportado. También puedes exportar sin abrir el mapa.",
   "CSLModernMap.UI.Msix.ExportWarning": "El mapa se ha guardado sin abrirse. Instala o actualiza el visor para abrirlo manualmente.",
   "CSLModernMap.UI.Msix.Continue": "Listo"

@@ -64,6 +64,7 @@
   "CSLModernMap.UI.Msix.Opened": "뷰어 실행을 요청했습니다.",
   "CSLModernMap.UI.Msix.InstallHint": "Windows에서 설치를 완료하세요. 설치 버튼을 다시 누르면 뷰어를 재설치할 수 있습니다.",
   "CSLModernMap.UI.Msix.InstallPrompt": "뷰어를 찾을 수 없습니다. 먼저 설치하시겠습니까? 바로 지도를 내보낼 수도 있습니다.",
+  "CSLModernMap.UI.Msix.UpdatePrompt": "뷰어의 새 버전이 있습니다. 업데이트한 뒤 지도를 열까요, 아니면 지도만 내보낼까요?",
   "CSLModernMap.UI.Msix.InstallDone": "설치가 끝나면 ‘완료’를 선택해 설치를 확인하고 내보낸 지도를 여세요. 지도를 열지 않고 내보내기만 할 수도 있습니다.",
   "CSLModernMap.UI.Msix.ExportWarning": "지도가 저장되었지만 자동으로 열리지 않았습니다. 뷰어를 설치하거나 업데이트한 후 직접 열어 주세요.",
   "CSLModernMap.UI.Msix.Continue": "완료"

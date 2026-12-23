@@ -102,7 +102,7 @@ namespace CSLModernMap.Systems
 
             var install = Mod.Settings.GetOptionLabelLocaleID(nameof(CSLModernMapSettings.InstallRenderer));
             var save = Mod.Settings.GetOptionLabelLocaleID(nameof(CSLModernMapSettings.ExportCurrentCity));
-            string prompt = status == PackageStatus.Update ? "CSLModernMap.UI.Msix.Update" : "CSLModernMap.UI.Msix.InstallPrompt";
+            string prompt = status == PackageStatus.Update ? "CSLModernMap.UI.Msix.UpdatePrompt" : "CSLModernMap.UI.Msix.InstallPrompt";
             if (await Confirm(game, install, prompt, install, save) == 0)
             {
                 var error = InstallRenderer();
