@@ -2,6 +2,47 @@ import AppKit
 import WebKit
 
 @MainActor extension NativeSmoke {
+    func inspectSceneReplacement() async throws {
+        let first = owner.previewIdentity
+        try requireLayout(owner.completePreviewScene == first && owner.presentedScene == first, "complete scene presented")
+        let version = owner.snapshotVersion
+        owner.viewerEvent(["type": "sceneLoaded", "sceneId": first.scene, "revision": first.revision,
+                           "completion": "base", "performance": ["completion": "applied"]])
+        owner.viewerEvent(["type": "scenePresentationReady", "sceneId": first.scene, "revision": first.revision])
+        try await settleLayout()
+        try requireLayout(owner.snapshotVersion == version && owner.completePreviewScene == first,
+                          "late base and idle events leave the complete scene unchanged")
+        checks.append("complete-scene-ignores-late-base-and-idle")
+
+        if let path = ProcessInfo.processInfo.environment["CSLMM_TEST_CANCEL_CITY"] {
+            try await owner.openCity(URL(fileURLWithPath: path))
+            owner.cancelMapLoading()
+            for _ in 0..<200 {
+                if owner.pendingCityEditors == nil { break }
+                try await Task.sleep(nanoseconds: 50_000_000)
+            }
+            try requireLayout(owner.mapPlaceholder.state == .empty("尚未打开城市") && !owner.commandEnabled("导出…")
+                              && owner.commandEnabled("打开城市…") && owner.presentedScene == nil, "cancel clears old document")
+            checks.append("cancel-open-clears-previous-city")
+        }
+        let next = ProcessInfo.processInfo.environment["CSLMM_TEST_SECOND_CITY"] ?? source
+        try await owner.openCity(URL(fileURLWithPath: next))
+        try requireLayout(owner.epoch > first.epoch, "city replacement advances the document epoch")
+        owner.engineEvent("mapStatistics", ["documentEpoch": first.epoch, "stats": ["oldCity": true]])
+        owner.viewerEvent(["type": "selectionChanged", "sceneId": first.scene, "revision": first.revision,
+                           "bounds": [0.0, 0.0, 1.0, 1.0]])
+        try requireLayout(owner.mapStatistics?["oldCity"] == nil && owner.selectedBounds == nil, "old events ignored")
+        for _ in 0..<2400 {
+            if owner.completePreviewScene == owner.previewIdentity && owner.presentedScene == owner.previewIdentity
+                && owner.mapPlaceholder.state == .ready && owner.snapshot["documentEpoch"] as? Int == owner.epoch {
+                checks.append("city-replacement-and-stale-event-isolation")
+                return
+            }
+            try await Task.sleep(nanoseconds: 100_000_000)
+        }
+        throw AppFailure(message: "Second city did not finish loading")
+    }
+
     func inspectCamera() async throws {
         let result = try await owner.viewer.view.callAsyncJavaScript("""
         const camera = window.__CSL_NATIVE_CAMERA__;
@@ -83,7 +124,8 @@ import WebKit
             const zoom = Array.from(document.querySelectorAll('[data-preview-icon="zoom-in"], [data-preview-icon="zoom-out"]'));
             if (rotation.length !== 2 || zoom.length !== 2 || !collapse || !search || !searchTab || !viewTab || !scale) return false;
             const [upper, lower] = rotation.map(button => button.getBoundingClientRect());
-            if (Math.abs(upper.left - 12) > 2 || upper.left !== lower.left || upper.right !== lower.right
+            const edge = parseFloat(getComputedStyle(document.querySelector('.preview-controls')).paddingLeft);
+            if (!Number.isFinite(edge) || Math.abs(upper.left - edge) > 2 || upper.left !== lower.left || upper.right !== lower.right
                 || upper.bottom >= lower.top || lower.bottom >= scale.getBoundingClientRect().top
                 || rotation.some(button => !button.textContent.includes('90°'))) return false;
             search.focus();
