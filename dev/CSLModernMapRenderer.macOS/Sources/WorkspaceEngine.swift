@@ -154,9 +154,9 @@ extension InterfaceController {
             default: break
             }
         }
-        activeExport?.event(name, payload)
         rmp.engineEvent(name, payload)
         if let value = payload["documentEpoch"] as? Int, name != "documentOpening", value != epoch { return }
+        activeExport?.event(name, payload)
         previewOutput(name, payload)
         cityDraft?.engineEvent(name, payload)
         themeEditor?.event(name, payload)
@@ -197,13 +197,12 @@ extension InterfaceController {
             if busy != wasBusy { updateCommands() }
             drainFieldQueue()
         case "progress":
-            guard cityDraft?.working != true else { break }
+            guard cityDraft?.working != true, payload["format"] == nil else { break }
             let stage = textValue(payload["message"])
-            if let percent = payload["percent"] as? Double, percent.isFinite, (0...100).contains(percent) {
+            if let percent = (payload["percent"] as? NSNumber)?.doubleValue, percent.isFinite, (0...100).contains(percent) {
                 if taskID.isEmpty { mapPlaceholder.showProgress(percent, stage: stage) }
                 showStatus("\(Int(percent))%  \(stage)", kind: .progress)
             } else if !stage.isEmpty { showStatus(stage, kind: .progress) }
-        case "exportDone", "externalExportDone": run { try await self.refreshSnapshot(); try await self.applySceneState() }
         case "mapStatistics":
             mapStatistics = payload["stats"] as? JSON
             if snapshot["documentEpoch"] as? Int == epoch, let mapStatistics,
@@ -419,11 +418,11 @@ extension InterfaceController {
             var satelliteVisible = object(snapshot["layers"])["satellite"] as? Bool == true
             var selectedTheme = textValue(snapshot["theme"])
             var viewerLayerCommands: [JSON] = []
+            var needsSnapshot = false
             var finalSnapshot: JSON?
             while let write = fieldQueue.popFirst() {
                 // Release the slice's consumed entries as soon as the batch drains.
                 if fieldQueue.isEmpty { fieldQueue = [] }
-                finalSnapshot = nil
                 if ["setLayerVisibility", "setLabelChild"].contains(write.method), let identity = write.previewScene {
                     completedPreviewWrites.append((textValue(write.params["key"]), identity))
                 }
@@ -451,8 +450,13 @@ extension InterfaceController {
                             in: write.context, selectedTheme: selectedTheme, imageryVisible: satelliteVisible),
                           write.epoch == epoch else { continue }
                     if rotating, write.previewScene == previewIdentity, write.context == context, let angle = result["rotation"] as? Int {
-                        viewer.send(["type": "setOutputRotation", "rotation": angle])
+                        finalSnapshot = nil
+                        applyMapRotation(angle)
+                        activeExport?.mapRotationChanged(angle)
+                        continue
                     }
+                    needsSnapshot = true
+                    finalSnapshot = nil
                     if method == "setLayerVisibility" {
                         let layerKey = visibility ? key : "satellite"
                         if !visibility { updatedLayer = localized("卫星影像") }
@@ -489,7 +493,7 @@ extension InterfaceController {
                 }
             }
             if let finalSnapshot { applySnapshot(finalSnapshot) }
-            else { try await refreshSnapshot() }
+            else if needsSnapshot { try await refreshSnapshot() }
             guard generation == epoch else { return }
             if !staticMode {
                 if satelliteChanged {
@@ -550,6 +554,7 @@ extension InterfaceController {
         for editor in editors where editor.isVisible { editor.dirty = false; editor.close() }
     }
     func cancelTask() {
+        if let activeExport, activeExport.exporting { activeExport.cancel(); return }
         if rmp.cancelGeneration() { return }
         run { [self] in
             if pendingCityEditors != nil {
@@ -562,12 +567,12 @@ extension InterfaceController {
                 }
                 return
             }
+            guard activeExport?.exporting != true else { return }
             let result = try await engine.request("cancel")
             showStatus(result["cancelled"] as? Bool == true ? localized("任务已取消") : textValue(result["message"]))
             if result["cancelled"] as? Bool == true {
                 if case .loading = mapPlaceholder.state { showMapState(.empty("预览已取消")) }
                 toolTasks.removeAll()
-                activeExport?.cancelled()
             }
             try await refreshSnapshot()
         }
