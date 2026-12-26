@@ -54,7 +54,8 @@ def build_cli(target: Path) -> None:
     shutil.copy2(REPO / "examples/cli-lines.cmm", target / "examples")
 
 
-def assemble(*, publish: bool, engine_source: Path | None, payload: bool = False) -> Path:
+def assemble(*, publish: bool, engine_source: Path | None, payload: bool = False,
+             android: bool = True) -> Path:
     published = DIST / "publish"
     if publish:
         # publish 不会移除已退役依赖，避免旧 DLL 混入新发行目录。
@@ -82,6 +83,10 @@ def assemble(*, publish: bool, engine_source: Path | None, payload: bool = False
     engine = engine_source or source_engine()
     if not complete_engine(engine):
         raise FileNotFoundError(f"引擎目录不完整：{engine}")
+    if android:
+        project = REPO / "dev/CSLModernMapAndroid"
+        subprocess.run([sys.executable, project / "load.py", "--release"], cwd=project, check=True)
+        apk = project / "app/build/outputs/apk/release/CMM.apk"
     target = DIST / "winui" / "CSLModernMapRenderer"
     # Target is fixed under this script's dist/. Never accept a caller-supplied
     # deletion path, and leave the Qt/Nuitka source directory untouched.
@@ -91,6 +96,8 @@ def assemble(*, publish: bool, engine_source: Path | None, payload: bool = False
         shutil.rmtree(target)
     shutil.copytree(published, target)
     shutil.copytree(engine, target / "engine")
+    if android:
+        shutil.copy2(apk, target / "engine/CMM.apk")
     build_cli(target)
     if payload:
         sys.path.insert(0, str(REPO))
@@ -110,8 +117,11 @@ def main() -> int:
     parser.add_argument("--publish", action="store_true", help="先构建 WinUI Release 产物")
     parser.add_argument("--payload", action="store_true", help="生成随模组分发的查看器 ZIP 与校验值")
     parser.add_argument("--engine-source", type=Path, help="已有 Nuitka standalone 引擎目录")
+    parser.add_argument("--skip-android", action="store_true", help="仅供本地开发，跳过 Android 构建和装配")
     args = parser.parse_args()
-    assemble(publish=args.publish, engine_source=args.engine_source, payload=args.payload)
+    if args.skip_android and args.payload:
+        parser.error("模组发行载荷需要正式签名的 CMM.apk")
+    assemble(publish=args.publish, engine_source=args.engine_source, payload=args.payload, android=not args.skip_android)
     return 0
 
 

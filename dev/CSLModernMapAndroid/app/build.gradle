@@ -8,12 +8,15 @@ dependencies {
 }
 
 android {
-    namespace = 'dev.cslmodernmap.maptest'
+    namespace = 'com.liuiuera.cmm'
     compileSdk = 36
     sourceSets.main {
         assets.srcDir rootProject.file('build/phone/assets')
     }
     buildTypes {
+        debug {
+            applicationIdSuffix '.debug'
+        }
         release {
             minifyEnabled true
             shrinkResources true
@@ -25,7 +28,7 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     defaultConfig {
-        applicationId = 'dev.cslmodernmap.maptest'
+        applicationId = 'com.liuiuera.cmm'
         minSdk = 29
         targetSdk = 36
         versionCode = 1

@@ -4662,10 +4662,22 @@ Stadtkarten, ÖPNV-Karten und Metropläne.
   <data name="Growth_GifDescription" xml:space="preserve"><value>Gewählten Fortschrittsbereich exportieren</value></data>
   <data name="Growth_Limits" xml:space="preserve"><value>Bestehende Gebäude, Straßen und Gleise erscheinen in Baureihenfolge. Umgebaute Straßen, Gelände und Gewässer werden im Zustand beim Export gezeigt. Abrisse, Umbauten und Spieldaten lassen sich nicht rekonstruieren. In Cities: Skylines II wird die Gebäudereihenfolge anhand der aktuellen Zufahrtsstraßen geschätzt.</value></data>
   <data name="Growth_DisplayFailed" xml:space="preserve"><value>Die Wiedergabekarte konnte nicht angezeigt werden. Die normale Karte ist wieder verfügbar.</value></data>
+  <data name="Phone_Install" xml:space="preserve"><value>CMM installieren</value></data>
+  <data name="Phone_InstallGuide" xml:space="preserve"><value>Installationscode mit der Kamera scannen und CMM installieren. Schon installiert? Weiter mit Schritt 2.</value></data>
+  <data name="Phone_AndroidVersion" xml:space="preserve"><value>Ab Android 10</value></data>
+  <data name="Phone_CreateApk" xml:space="preserve"><value>Installations-QR-Code erstellen</value></data>
+  <data name="Phone_Shortcut" xml:space="preserve"><value>Kurzbefehl hinzufügen</value></data>
+  <data name="Phone_ShortcutGuide" xml:space="preserve"><value>Code mit der Kamera scannen und CMM zu Kurzbefehle hinzufügen.</value></data>
+  <data name="Phone_ShortcutPending" xml:space="preserve"><value>Code für Kurzbefehl nicht verfügbar</value></data>
+  <data name="Phone_Map" xml:space="preserve"><value>Karte senden</value></data>
+  <data name="Phone_AndroidGuide" xml:space="preserve"><value>Kartencode in CMM scannen, Karte empfangen und öffnen.</value></data>
+  <data name="Phone_IosGuide" xml:space="preserve"><value>CMM-Kurzbefehl starten und Kartencode scannen, um die Karte in Safari zu öffnen.</value></data>
+  <data name="Phone_IosPending" xml:space="preserve"><value>Senden an iOS noch nicht verfügbar.</value></data>
+  <data name="Phone_Network" xml:space="preserve"><value>Lokale Netzwerkadresse</value></data>
   <data name="Phone_Send" xml:space="preserve"><value>An Smartphone senden</value></data>
   <data name="Phone_NoNetwork" xml:space="preserve"><value>Stelle vor dem Senden an dein Smartphone eine Verbindung mit einem lokalen Netzwerk her.</value></data>
   <data name="Phone_Emulator" xml:space="preserve"><value>Lokaler Android-Emulator</value></data>
-  <data name="Phone_Create" xml:space="preserve"><value>QR-Code erstellen</value></data>
+  <data name="Phone_Create" xml:space="preserve"><value>Karten-QR-Code erstellen</value></data>
   <data name="Phone_Close" xml:space="preserve"><value>Schließen</value></data>
   <data name="Phone_Hint" xml:space="preserve"><value>Mit CMM auf dem Smartphone scannen. Nur in vertrauenswürdigen lokalen Netzen verwenden. Die Übertragung ist unverschlüsselt.</value></data>
   <data name="Phone_Preparing" xml:space="preserve"><value>Karte wird vorbereitet…</value></data>

@@ -4737,12 +4737,24 @@ Do you want to save your current changes?</value></data>
   <data name="Growth_GifDescription" xml:space="preserve"><value>Export the selected progress range</value></data>
   <data name="Growth_Limits" xml:space="preserve"><value>See surviving buildings, roads, and tracks appear in construction order. Rebuilt roads, terrain, and water use their state at export. Demolitions, rebuilding, and in-game dates cannot be recovered. In Cities: Skylines II, building order is estimated from current road connections.</value></data>
   <data name="Growth_DisplayFailed" xml:space="preserve"><value>The replay map could not be displayed. The normal map is available again.</value></data>
+  <data name="Phone_Install" xml:space="preserve"><value>Install CMM</value></data>
+  <data name="Phone_InstallGuide" xml:space="preserve"><value>Scan the installation code with your camera to install CMM. Already installed? Skip to step 2.</value></data>
+  <data name="Phone_AndroidVersion" xml:space="preserve"><value>Android 10 or later</value></data>
+  <data name="Phone_CreateApk" xml:space="preserve"><value>Create installation QR code</value></data>
+  <data name="Phone_Shortcut" xml:space="preserve"><value>Add shortcut</value></data>
+  <data name="Phone_ShortcutGuide" xml:space="preserve"><value>Scan the shortcut code with your camera and add CMM to Shortcuts.</value></data>
+  <data name="Phone_ShortcutPending" xml:space="preserve"><value>Shortcut code unavailable</value></data>
+  <data name="Phone_Map" xml:space="preserve"><value>Send map</value></data>
+  <data name="Phone_AndroidGuide" xml:space="preserve"><value>Open the scanner in CMM, scan the map code, then receive and open the map.</value></data>
+  <data name="Phone_IosGuide" xml:space="preserve"><value>Run the CMM shortcut and scan the map code to receive the map and view it in Safari.</value></data>
+  <data name="Phone_IosPending" xml:space="preserve"><value>Sending to iOS is not available yet.</value></data>
+  <data name="Phone_Network" xml:space="preserve"><value>Local network address</value></data>
   <data name="Phone_Send" xml:space="preserve"><value>Send to phone</value></data>
   <data name="Phone_NoNetwork" xml:space="preserve"><value>Connect to a local network before sending to your phone.</value></data>
   <data name="Phone_Emulator" xml:space="preserve"><value>Local Android emulator</value></data>
-  <data name="Phone_Create" xml:space="preserve"><value>Create QR code</value></data>
+  <data name="Phone_Create" xml:space="preserve"><value>Create map QR code</value></data>
   <data name="Phone_Close" xml:space="preserve"><value>Close</value></data>
-  <data name="Phone_Hint" xml:space="preserve"><value>Scan with CMM on your phone. Use a trusted local network only. Transfers are unencrypted.</value></data>
+  <data name="Phone_Hint" xml:space="preserve"><value>Connect both devices to the same trusted local network. Transfers are unencrypted.</value></data>
   <data name="Phone_Preparing" xml:space="preserve"><value>Preparing map…</value></data>
   <data name="Phone_Wait" xml:space="preserve"><value>{0:F1} MiB · Scan within {1} s</value></data>
   <data name="Phone_Sent" xml:space="preserve"><value>Map sent. Check the result on your phone.</value></data>

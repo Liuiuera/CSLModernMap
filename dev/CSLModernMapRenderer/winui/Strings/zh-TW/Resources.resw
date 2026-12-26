@@ -4680,10 +4680,22 @@ Esc  取消正在進行的框選</value>
   <data name="Growth_GifDescription" xml:space="preserve"><value>匯出所選進度區間</value></data>
   <data name="Growth_Limits" xml:space="preserve"><value>依建造順序逐步顯示現存建築、道路及軌道。改建道路顯示匯出時的樣貌，地形與水體一律採用匯出時的狀態。無法還原拆除、改建過程或遊戲日期。二代建築的出現順序依目前連接的道路估算。</value></data>
   <data name="Growth_DisplayFailed" xml:space="preserve"><value>無法顯示城市生長回放，已返回一般地圖。</value></data>
+  <data name="Phone_Install" xml:space="preserve"><value>安裝 CMM</value></data>
+  <data name="Phone_InstallGuide" xml:space="preserve"><value>用手機相機掃描安裝碼，下載並安裝 CMM。已安裝可直接傳送地圖。</value></data>
+  <data name="Phone_AndroidVersion" xml:space="preserve"><value>Android 10 以上</value></data>
+  <data name="Phone_CreateApk" xml:space="preserve"><value>產生安裝碼</value></data>
+  <data name="Phone_Shortcut" xml:space="preserve"><value>加入捷徑</value></data>
+  <data name="Phone_ShortcutGuide" xml:space="preserve"><value>用相機掃描捷徑碼，在「捷徑」中加入 CMM。</value></data>
+  <data name="Phone_ShortcutPending" xml:space="preserve"><value>尚未提供捷徑碼</value></data>
+  <data name="Phone_Map" xml:space="preserve"><value>傳送地圖</value></data>
+  <data name="Phone_AndroidGuide" xml:space="preserve"><value>在 CMM 中掃碼連接電腦，接收並開啟地圖。</value></data>
+  <data name="Phone_IosGuide" xml:space="preserve"><value>執行 CMM 捷徑，掃描地圖碼，接收後在 Safari 中瀏覽。</value></data>
+  <data name="Phone_IosPending" xml:space="preserve"><value>尚不支援傳送至 iOS</value></data>
+  <data name="Phone_Network" xml:space="preserve"><value>區域網路位址</value></data>
   <data name="Phone_Send" xml:space="preserve"><value>傳送到手機</value></data>
   <data name="Phone_NoNetwork" xml:space="preserve"><value>請先連線至區域網路，再傳送到手機。</value></data>
   <data name="Phone_Emulator" xml:space="preserve"><value>本機 Android 模擬器</value></data>
-  <data name="Phone_Create" xml:space="preserve"><value>產生 QR 碼</value></data>
+  <data name="Phone_Create" xml:space="preserve"><value>產生地圖碼</value></data>
   <data name="Phone_Close" xml:space="preserve"><value>關閉</value></data>
   <data name="Phone_Hint" xml:space="preserve"><value>請用手機版 CMM 掃碼。傳輸未加密，僅限可信任的區域網路。</value></data>
   <data name="Phone_Preparing" xml:space="preserve"><value>正在準備地圖…</value></data>

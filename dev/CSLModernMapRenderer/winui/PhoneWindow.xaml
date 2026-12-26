@@ -1,0 +1,106 @@
+<UserControl
+    x:Class="CSLModernMapWinUI.PhoneWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <UserControl.Resources>
+        <Style x:Key="StepCard" TargetType="Border">
+            <Setter Property="Background" Value="{ThemeResource CardBackgroundFillColorDefaultBrush}"/>
+            <Setter Property="BorderBrush" Value="{ThemeResource CardStrokeColorDefaultBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="8"/>
+            <Setter Property="Padding" Value="20"/>
+        </Style>
+        <Style x:Key="Guide" TargetType="TextBlock">
+            <Setter Property="TextWrapping" Value="Wrap"/>
+            <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}"/>
+        </Style>
+    </UserControl.Resources>
+    <Grid>
+        <VisualStateManager.VisualStateGroups>
+            <VisualStateGroup>
+                <VisualState x:Name="Wide">
+                    <VisualState.StateTriggers>
+                        <AdaptiveTrigger MinWindowWidth="640"/>
+                    </VisualState.StateTriggers>
+                    <VisualState.Setters>
+                        <Setter Target="SecondColumn.Width" Value="*"/>
+                        <Setter Target="SendCard.(Grid.Row)" Value="0"/>
+                        <Setter Target="SendCard.(Grid.Column)" Value="1"/>
+                        <Setter Target="Steps.RowSpacing" Value="0"/>
+                    </VisualState.Setters>
+                </VisualState>
+            </VisualStateGroup>
+        </VisualStateManager.VisualStateGroups>
+        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollMode="Disabled">
+            <StackPanel Spacing="12" MaxWidth="920" Padding="4">
+                <RadioButtons x:Name="PlatformChoice" MaxColumns="2" SelectedIndex="0" HorizontalAlignment="Center">
+                    <RadioButton Content="Android"/>
+                    <RadioButton Content="iOS"/>
+                </RadioButtons>
+                <Grid x:Name="Steps" ColumnSpacing="12" RowSpacing="12">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition/>
+                        <ColumnDefinition x:Name="SecondColumn" Width="0"/>
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+                    <Border Style="{StaticResource StepCard}">
+                        <StackPanel Spacing="12">
+                            <Grid ColumnSpacing="10">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition/>
+                                </Grid.ColumnDefinitions>
+                                <Border Width="28" Height="28" CornerRadius="14" Background="{ThemeResource AccentFillColorDefaultBrush}">
+                                    <TextBlock Text="1" FontWeight="SemiBold" Foreground="{ThemeResource TextOnAccentFillColorPrimaryBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                </Border>
+                                <TextBlock Grid.Column="1" x:Name="SetupTitle" Style="{StaticResource SubtitleTextBlockStyle}" TextWrapping="Wrap"/>
+                            </Grid>
+                            <TextBlock x:Name="SetupGuide" Style="{StaticResource Guide}"/>
+                            <StackPanel Spacing="12">
+                                <FontIcon x:Name="SetupIcon" FontSize="40" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"/>
+                                <Image x:Name="ApkQr" Width="208" Height="208" Visibility="Collapsed"/>
+                                <TextBlock x:Name="SetupStatus" TextAlignment="Center" Style="{StaticResource Guide}"/>
+                            </StackPanel>
+                            <Button x:Name="CreateApk" HorizontalAlignment="Stretch"/>
+                        </StackPanel>
+                    </Border>
+                    <Border Grid.Row="1" x:Name="SendCard" Style="{StaticResource StepCard}">
+                        <StackPanel Spacing="12">
+                            <Grid ColumnSpacing="10">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition/>
+                                </Grid.ColumnDefinitions>
+                                <Border Width="28" Height="28" CornerRadius="14" Background="{ThemeResource AccentFillColorDefaultBrush}">
+                                    <TextBlock Text="2" FontWeight="SemiBold" Foreground="{ThemeResource TextOnAccentFillColorPrimaryBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                </Border>
+                                <TextBlock Grid.Column="1" x:Name="SendTitle" Style="{StaticResource SubtitleTextBlockStyle}" TextWrapping="Wrap"/>
+                            </Grid>
+                            <TextBlock x:Name="SendGuide" Style="{StaticResource Guide}"/>
+                            <TextBlock x:Name="IosStatus" Margin="0,22,0,0" Style="{StaticResource Guide}"/>
+                            <TextBlock x:Name="MapName" TextWrapping="Wrap" FontWeight="SemiBold"/>
+                            <Image x:Name="Qr" Width="208" Height="208" Visibility="Collapsed"/>
+                            <ProgressBar x:Name="Progress" Visibility="Collapsed"/>
+                            <TextBlock x:Name="Status" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
+                            <Button x:Name="CreateCode" HorizontalAlignment="Stretch" Style="{StaticResource AccentButtonStyle}"/>
+                        </StackPanel>
+                    </Border>
+                </Grid>
+                <StackPanel x:Name="NetworkPanel" Spacing="8">
+                    <TextBlock x:Name="Hint" Style="{StaticResource Guide}"/>
+                    <Grid ColumnSpacing="8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <ComboBox x:Name="Network" HorizontalAlignment="Stretch"/>
+                        <Button x:Name="Refresh" Grid.Column="1"><FontIcon Glyph="&#xE72C;" FontSize="16"/></Button>
+                    </Grid>
+                </StackPanel>
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
+</UserControl>

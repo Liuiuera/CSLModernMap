@@ -4662,10 +4662,22 @@ Mapy miast, mapy transportu publicznego i schematy metra.
   <data name="Growth_GifDescription" xml:space="preserve"><value>Eksportuj wybrany zakres</value></data>
   <data name="Growth_Limits" xml:space="preserve"><value>Istniejące budynki, drogi i tory pojawiają się w kolejności budowy. Przebudowane drogi, teren i woda mają stan z chwili eksportu. Nie można odtworzyć wyburzeń, przebiegu przebudowy ani dat z gry. W Cities: Skylines II kolejność budynków jest szacowana na podstawie ich obecnych połączeń drogowych.</value></data>
   <data name="Growth_DisplayFailed" xml:space="preserve"><value>Nie udało się wyświetlić mapy odtwarzania. Zwykła mapa jest znów dostępna.</value></data>
+  <data name="Phone_Install" xml:space="preserve"><value>Zainstaluj CMM</value></data>
+  <data name="Phone_InstallGuide" xml:space="preserve"><value>Zeskanuj kod aparatem i zainstaluj CMM. Masz już aplikację? Przejdź do kroku 2.</value></data>
+  <data name="Phone_AndroidVersion" xml:space="preserve"><value>Android 10 lub nowszy</value></data>
+  <data name="Phone_CreateApk" xml:space="preserve"><value>Utwórz kod QR instalacji</value></data>
+  <data name="Phone_Shortcut" xml:space="preserve"><value>Dodaj skrót</value></data>
+  <data name="Phone_ShortcutGuide" xml:space="preserve"><value>Zeskanuj kod aparatem i dodaj CMM do aplikacji Skróty.</value></data>
+  <data name="Phone_ShortcutPending" xml:space="preserve"><value>Kod skrótu niedostępny</value></data>
+  <data name="Phone_Map" xml:space="preserve"><value>Wyślij mapę</value></data>
+  <data name="Phone_AndroidGuide" xml:space="preserve"><value>Zeskanuj kod mapy w CMM, odbierz i otwórz mapę.</value></data>
+  <data name="Phone_IosGuide" xml:space="preserve"><value>Uruchom skrót CMM i zeskanuj kod, aby odebrać mapę i otworzyć ją w Safari.</value></data>
+  <data name="Phone_IosPending" xml:space="preserve"><value>Wysyłanie do iOS jest jeszcze niedostępne.</value></data>
+  <data name="Phone_Network" xml:space="preserve"><value>Adres w sieci lokalnej</value></data>
   <data name="Phone_Send" xml:space="preserve"><value>Wyślij na telefon</value></data>
   <data name="Phone_NoNetwork" xml:space="preserve"><value>Przed wysłaniem mapy na telefon połącz się z siecią lokalną.</value></data>
   <data name="Phone_Emulator" xml:space="preserve"><value>Lokalny emulator Androida</value></data>
-  <data name="Phone_Create" xml:space="preserve"><value>Utwórz kod QR</value></data>
+  <data name="Phone_Create" xml:space="preserve"><value>Utwórz kod QR mapy</value></data>
   <data name="Phone_Close" xml:space="preserve"><value>Zamknij</value></data>
   <data name="Phone_Hint" xml:space="preserve"><value>Zeskanuj w CMM na telefonie. Transfer nie jest szyfrowany. Używaj tylko zaufanej sieci lokalnej.</value></data>
   <data name="Phone_Preparing" xml:space="preserve"><value>Przygotowywanie mapy…</value></data>

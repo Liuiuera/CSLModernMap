@@ -72,12 +72,23 @@ class Exports:
     def commands(self):
         return {
             "export": self.submit,
+            "startApkShare": self.start_apk,
             "startPhoneShare": self.start_phone,
             "phoneShareStatus": self.phone_status,
             "stopPhoneShare": self.stop_phone,
             "openBrowserPreview": self.browser,
             "renderInterchanges": self.interchanges,
         }
+
+    def start_apk(self, params):
+        from .._paths import bundle_root, is_bundled
+        from .phone_share import PhoneShare
+        root = bundle_root()
+        apk = (root / "CMM.apk" if is_bundled() else
+               root.parent / "CSLModernMapAndroid/app/build/outputs/apk/release/CMM.apk")
+        self.stop_phone()
+        self.phone = PhoneShare(apk, None, params["address"], lifetime=300, apk=True)
+        return {**self.phone.status(), "qr": self.phone.qr}
 
     def start_phone(self, params):
         from .phone_share import PhoneShare

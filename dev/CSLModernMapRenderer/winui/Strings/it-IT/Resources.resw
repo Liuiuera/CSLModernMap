@@ -4662,10 +4662,22 @@ Codex di Shao Tang, dessert d'erba</value>
   <data name="Growth_GifDescription" xml:space="preserve"><value>Esporta l’intervallo selezionato</value></data>
   <data name="Growth_Limits" xml:space="preserve"><value>Gli edifici, le strade e i binari ancora presenti appaiono in ordine di costruzione. Le strade modificate, il terreno e l’acqua sono mostrati nello stato al momento dell’esportazione. Non è possibile ricostruire demolizioni, lavori di modifica o date di gioco. In Cities: Skylines II l’ordine degli edifici è stimato in base ai collegamenti stradali attuali.</value></data>
   <data name="Growth_DisplayFailed" xml:space="preserve"><value>Impossibile visualizzare la mappa della riproduzione. La mappa normale è di nuovo disponibile.</value></data>
+  <data name="Phone_Install" xml:space="preserve"><value>Installa CMM</value></data>
+  <data name="Phone_InstallGuide" xml:space="preserve"><value>Scansiona il codice con la fotocamera per installare CMM. Se è già installato, vai al punto 2.</value></data>
+  <data name="Phone_AndroidVersion" xml:space="preserve"><value>Android 10 o successivo</value></data>
+  <data name="Phone_CreateApk" xml:space="preserve"><value>Crea QR per l’installazione</value></data>
+  <data name="Phone_Shortcut" xml:space="preserve"><value>Aggiungi comando rapido</value></data>
+  <data name="Phone_ShortcutGuide" xml:space="preserve"><value>Scansiona il codice con la fotocamera e aggiungi CMM a Comandi Rapidi.</value></data>
+  <data name="Phone_ShortcutPending" xml:space="preserve"><value>Codice non disponibile</value></data>
+  <data name="Phone_Map" xml:space="preserve"><value>Invia mappa</value></data>
+  <data name="Phone_AndroidGuide" xml:space="preserve"><value>Scansiona il codice della mappa in CMM per riceverla e aprirla.</value></data>
+  <data name="Phone_IosGuide" xml:space="preserve"><value>Esegui il comando rapido CMM e scansiona il codice per ricevere la mappa e aprirla in Safari.</value></data>
+  <data name="Phone_IosPending" xml:space="preserve"><value>Invio a iOS non ancora disponibile.</value></data>
+  <data name="Phone_Network" xml:space="preserve"><value>Indirizzo di rete locale</value></data>
   <data name="Phone_Send" xml:space="preserve"><value>Invia al telefono</value></data>
   <data name="Phone_NoNetwork" xml:space="preserve"><value>Connettiti a una rete locale prima di inviare la mappa al telefono.</value></data>
   <data name="Phone_Emulator" xml:space="preserve"><value>Emulatore Android locale</value></data>
-  <data name="Phone_Create" xml:space="preserve"><value>Crea codice QR</value></data>
+  <data name="Phone_Create" xml:space="preserve"><value>Crea QR per la mappa</value></data>
   <data name="Phone_Close" xml:space="preserve"><value>Chiudi</value></data>
   <data name="Phone_Hint" xml:space="preserve"><value>Scansiona con CMM sul telefono. Usa solo una rete locale attendibile. Il trasferimento non è cifrato.</value></data>
   <data name="Phone_Preparing" xml:space="preserve"><value>Preparazione della mappa…</value></data>
