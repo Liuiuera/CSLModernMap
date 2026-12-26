@@ -108,6 +108,9 @@ public sealed partial class MainWindow
         try
         {
             var file = await Task.Run(() => RecentCmmExport.FindLatest(
+#if DEBUG
+                DualBay.Directory is { } directory ? Path.Combine(directory, "ExportDirectories") :
+#endif
                 GameExportDirectories.RegistryDirectory, StartupTrace.Write));
             if (_closing || generation != _mapTask.Generation || !CanOpenRecentExport) return;
             _recentExport = file;

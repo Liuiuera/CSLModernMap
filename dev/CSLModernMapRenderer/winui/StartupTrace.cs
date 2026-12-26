@@ -6,6 +6,9 @@ internal static class StartupTrace
     private const long MaxLogBytes = 1024 * 1024;
     private static readonly object LogLock = new();
     private static readonly string LogPath = Path.Combine(
+#if DEBUG
+        DualBay.Directory ??
+#endif
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
         "CSLModernMap", "logs", "winui-startup.log");
 

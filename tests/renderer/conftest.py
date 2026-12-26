@@ -7,6 +7,7 @@ from csmodernmap import i18n
 @pytest.fixture(autouse=True)
 def isolated_user_data(monkeypatch, tmp_path):
     monkeypatch.setenv("CSLMM_USER_DATA_DIR", str(tmp_path / "UserData"))
+    monkeypatch.setenv("CSLMM_NATIVE_DATA_DIR", str(tmp_path / "UserData"))
     language = i18n.LANG
     i18n.set_lang("zh-CN")
     yield

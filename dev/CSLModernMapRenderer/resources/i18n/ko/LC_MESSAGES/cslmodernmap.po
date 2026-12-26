@@ -318,6 +318,9 @@ msgstr ""
 msgid "gui.error.pyyaml_missing"
 msgstr "PyYAML이 필요합니다: pip install pyyaml"
 
+msgid "gui.error.runtime_pyside"
+msgstr "PySide6 버전은 {actual}입니다. 필요한 버전은 {expected}입니다."
+
 msgid "gui.error.runtime_saribbon_missing"
 msgstr "리본 구성 요소를 찾을 수 없습니다: {path}"
 

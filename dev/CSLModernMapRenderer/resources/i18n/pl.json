@@ -92,6 +92,7 @@
   "gui.error.preview_title": "Podgląd na żywo nie powiódł się",
   "gui.error.preview_unavailable": "Nie można wyświetlić podglądu mapy.\n\n{error}\n\nUpewnij się, że zainstalowano WebView2 Runtime i zbudowano zasoby podglądu mapy.",
   "gui.error.pyyaml_missing": "Wymagany jest PyYAML: pip install pyyaml",
+  "gui.error.runtime_pyside": "Wersja PySide6 to {actual}; wymagana jest wersja {expected}.",
   "gui.error.runtime_saribbon_missing": "Brakuje składnika wstążki: {path}",
   "gui.error.runtime_saribbon_stale": "Wykryto nieaktualny składnik wstążki, który stale obciąża procesor, gdy program jest bezczynny.",
   "gui.error.task_submit_failed": "Nie udało się wysłać zadania renderowania: {error}",

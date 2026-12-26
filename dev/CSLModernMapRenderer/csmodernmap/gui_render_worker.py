@@ -69,6 +69,7 @@ def _build_normal_renderer(
     job_kind: str,
     *,
     poi_sublayer: str | None = None,
+    output_scale: float = 1.0,
 ) -> Renderer:
     canvas_w, canvas_h = size_pair(render_size)
     edge = max(canvas_w, canvas_h)
@@ -85,14 +86,15 @@ def _build_normal_renderer(
     renderer.parallel_workers = 0
     renderer.disk_backing = True
     _apply_poi_display_settings(s.data["poi_icons"], ui)
-    transports_cfg = s.data.setdefault("transports", {})
-    transports_cfg["enabled"] = list(ui["transit_types"])
-    transports_cfg["enabled_line_ids"] = ui.get("transit_line_ids")
-    map_options = ui.get("map_transport") if job_kind != "transit" and "metro" in layers else None
-    if map_options is not None:
-        _configure_transport(s, map_options["types"], map_options, map_options["stations"])
+    map_options = ui["map_transport"]
+    overlay = job_kind != "transit" and "metro" in layers
+    if overlay:
+        _configure_transport(s, map_options)
     else:
-        transports_cfg.setdefault("station", {}).update(station_merge_options({}))
+        cfg = s.data.setdefault("transports", {})
+        cfg["enabled"] = map_options["types"]
+        cfg["enabled_line_ids"] = map_options["line_ids"]
+        cfg.setdefault("station", {}).update(station_merge_options({}))
     for name in layers:
         cls = _CLASS_BY_KEY[name]
         if cls is WaterLayer:
@@ -115,10 +117,10 @@ def _build_normal_renderer(
                     "road_asset_names": ui.get("road_asset_names", False),
                 },
             ))
-        elif cls is TransportLayer and map_options is not None:
+        elif cls is TransportLayer and overlay:
             _add_transport_overlay(renderer)
         elif cls is POIIconLayer:
-            renderer.add_layer(POIIconLayer(sublayer="building" if map_options is not None else poi_sublayer))
+            renderer.add_layer(POIIconLayer(sublayer="building" if overlay else poi_sublayer))
         else:
             layer = cls()
             if cls is WatermarkLayer:
@@ -132,7 +134,7 @@ def _build_normal_renderer(
         zoom=edge / 4096.0, detail_mode="detailed", element_scale=scale,
         derive_params={"phase": "base"} if job_kind == "transit" else None,
     )
-    pixel_sizes.prepare_style(s, scale)
+    s.data, renderer.pixel_sizing = pixel_sizes.resolve(s.data, scale, output_scale=output_scale)
     return renderer
 
 
@@ -161,9 +163,9 @@ def _add_transport_overlay(renderer):
     renderer.add_layer(POIIconLayer(transit_only=True, force_detail=True))
 
 
-def _configure_transport(style, types, opts, stations):
+def _configure_transport(style, opts):
     cfg = style.data.setdefault("transports", {})
-    cfg["enabled"] = list(types)
+    cfg["enabled"] = opts["types"]
     if "line_width" in opts:
         previous = cfg.get("width", 3)
         width = cfg["width"] = opts["line_width"]
@@ -190,7 +192,7 @@ def _configure_transport(style, types, opts, stations):
     cfg["line_color_mode"] = opts.get("line_color_mode", "game")
     cfg["auto_color"] = False
     station_cfg = dict(cfg.get("station") or {})
-    station_cfg["enabled"] = bool(stations) and bool(opts.get("stations", True))
+    station_cfg["enabled"] = bool(opts["stations"])
     station_cfg["min_zoom"] = 0.0
     if "station_diameter" in opts:
         station_cfg["diameter"] = opts["station_diameter"]
@@ -218,20 +220,21 @@ def _configure_transport(style, types, opts, stations):
     cfg["transit_view"] = transit_view_cfg
 
 
-def _build_transit_renderer(
-    ui: dict,
-    style: str,
-    types: list,
-    render_size,
-    stations: bool = True,
-    opts: dict | None = None,
-) -> Renderer:
+def _transit_options(mapdata, opts):
+    present = {transit.normalize_type(item.kind) for item in mapdata.transit_lines}
+    types = [kind for kind in opts["types"] if kind in present]
+    # 空选择只绘制底图，明确清空线路时仍可显示设施。
+    if opts["types"] and not types and opts.get("line_ids") != []:
+        raise ValueError(tr("gui.transit.no_transport"))
+    return {**opts, "types": types}
+
+
+def _build_transit_renderer(ui, style, opts, render_size) -> Renderer:
     from . import pixel_sizes
     canvas_w, canvas_h = size_pair(render_size)
     edge = max(canvas_w, canvas_h)
-    opts = opts or {}
     s = _load_ui_style(ui, style)
-    _configure_transport(s, types, opts, stations)
+    _configure_transport(s, opts)
     s.data["poi_icons"]["enabled"] = True
     _apply_poi_display_settings(s.data["poi_icons"], ui)
     renderer = Renderer(
@@ -249,7 +252,7 @@ def _build_transit_renderer(
     for key in ('label_scale', 'icon_scale', 'legend_scale'):
         if key in opts:
             raise ValueError(f'{key} is retired; update the theme settings')
-    pixel_sizes.prepare_style(s, scale)
+    s.data, renderer.pixel_sizing = pixel_sizes.resolve(s.data, scale)
     return renderer
 
 
@@ -281,23 +284,19 @@ def run_render_task(
     document = session.document
     growth_frame = None
     if job.get("growthStage", 100) < 100:
-        from .city_growth import GROWTH_LAYERS, GrowthIndex
+        from .city_growth import GrowthIndex
         if growth_index is None:
             growth_index = GrowthIndex.for_session(session)
-            job = {**job, "layers": [layer for layer in job["layers"] if layer in GROWTH_LAYERS]}
         growth_frame = growth_index, job["growthStage"]
     elif job.get("satellite_composite_path"):
         document._satellite_composite = Path(job["satellite_composite_path"]).read_bytes()
     if job.get("growthStage", 100) == 100 and job.get("satellite_filtered_path"):
         document._satellite_filtered = (tuple(job["satellite_filter_key"]),
                                         Path(job["satellite_filtered_path"]).read_bytes())
-    mapdata = session._legacy_view()
-    if mapdata.traffic is not None:
-        document.traffic = mapdata.traffic
     region, canvas_size = _resolve_region(job)
     renderer = _build_normal_renderer(
         job["ui"], job["style"], job["layers"], canvas_size,
-        job_kind=job.get("job_kind", "normal"),
+        job_kind="normal",
     )
     renderer.growth_frame = growth_frame
     renderer.cancel_check = check_cancel
@@ -314,12 +313,11 @@ def run_render_task(
 
 
 def write_growth_gif(job, target, *, session, progress, check_cancel):
-    from .city_growth import GROWTH_LAYERS, GrowthIndex
+    from .city_growth import GrowthIndex
 
     growth_index = GrowthIndex.for_session(session)
     start, end, duration_ms = job["growthPlayback"]
     stages = (*range(start, end, 5), end)
-    job = {**job, "layers": [layer for layer in job["layers"] if layer in GROWTH_LAYERS]}
     frames = []
 
     def render(stage, index):
@@ -416,7 +414,7 @@ def run_interchanges_task(job, *, session, progress, check_cancel):
     if "interchanges" in job:
         image, items = render_interchange_tiles(job["interchanges"], render_region, job["request"], progress)
     else:
-        image, items = render_interchange_request(session._legacy_view(), render_region, job["request"],
+        image, items = render_interchange_request(session.document, render_region, job["request"],
                                                  progress=progress)
     if image is None:
         raise ValueError(tr("gui.error.no_interchange"))
@@ -432,13 +430,11 @@ def run_transit_task(
     """公共交通图由底图和透明线路图层合成。"""
     ui = job["ui"]
     style = job["style"]
-    types = list(job["types"])
-    opts = job["opts"] or {}
+    opts = job["opts"]
     if opts.get("pure") or opts.get("abstract"):
         raise ValueError("原生地铁 PNG 已退役，请使用 RMP 工程编辑器")
     layers = list(job["layers"])
     aa_rate = int(job.get("aa") or 1)
-    watermark_text = job.get("watermark_text")
 
     def p_render(pct: float, msg: str, stage=None) -> None:
         if progress is not None:
@@ -452,25 +448,14 @@ def run_transit_task(
     p_transit.supports_stage_progress = True
 
     document = session.document
-    mapdata = session._legacy_view()
-    present_types = {
-        transit.normalize_type(item.type) for item in mapdata.transports
-    }
-    types = [item for item in types if item in present_types]
-    # 空选择只绘制底图；有选择但文档中没有对应交通数据时报告错误。
-    if job["types"] and not types and opts.get("line_ids") != []:
-        raise ValueError(tr("gui.transit.no_transport"))
-    if mapdata.traffic is not None:
-        document.traffic = mapdata.traffic
+    opts = _transit_options(document, opts)
 
     region, canvas_size = _resolve_region(job)
     img, r_base = _render_transit_base(job, document, session, canvas_size, region,
                                       progress=p_render)
     stats = dict(r_base.last_stats)
     # 空线路选择仍允许没有服务线路的设施。
-    r_tr = _build_transit_renderer(
-        ui, style, types, canvas_size,
-        stations=bool(opts["stations"]), opts=opts)
+    r_tr = _build_transit_renderer(ui, style, opts, canvas_size)
     img_tr = r_tr.render(document, region=region, aa_downsample=aa_rate,
                          progress=p_transit, session=session)
     img = img.convert("RGBA")
@@ -479,7 +464,7 @@ def run_transit_task(
 
     if "watermark" in layers:
         WatermarkLayer.draw_on_image(
-            img, r_tr.style, mapdata,
-            custom_text=watermark_text,
+            img, r_tr.style, document,
+            custom_text=ui["watermark_text"],
         )
     return {"image": img, "stats": stats}

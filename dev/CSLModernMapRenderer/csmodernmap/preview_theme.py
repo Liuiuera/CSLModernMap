@@ -97,7 +97,7 @@ def preview_theme(style: Any, options: dict[str, Any] | None = None) -> dict:
     district_colors = district.get("fill_colors") or DEFAULT_FILL_COLORS
     zone = data.get("zone", {})
     transport = data.get("transports", data.get("transport", data.get("transit", {})))
-    labels = data.get("labels", data.get("label", {}))
+    labels = _text_style(data.get("labels", data.get("label", {})))
     labels = {key: _text_style(cfg) for key, cfg in labels.items()} if isinstance(labels, dict) else {}
     label_default = labels.get("road", labels)
     label_sections = {key: labels.get(key, {}) for key in ("district", "road", "building", "stop")}
@@ -152,6 +152,7 @@ def preview_theme(style: Any, options: dict[str, Any] | None = None) -> dict:
         "built_area": {
             "fill": built_area.get("color", "#F1F0EB"),
             "opacity": float(built_area.get("opacity", 1)),
+            "includeParks": bool(built_area.get("include_parks")),
             "bufferMeters": float(built_area.get("buffer_meters", 60.0)),
             "edgeMeters": (float(built_area.get("edge_meters", 0.0) or 0.0)
                            if terrain["mode"] != "simple" else 0.0),

@@ -14,22 +14,14 @@
 """
 from __future__ import annotations
 
-from ..zone_geometry import district_grid_mask, grid_rings
-from ..path_model import chaikin
-
-from ..style import hex_to_rgb
+from array import array
 
 import aggdraw
-import numpy as np
 
 from ..map_extent import layer_grid_bounds
+from ..style import hex_to_rgb
+from ..zone_geometry import district_contours
 from .base import Layer, RenderContext
-
-# Chaikin 平滑迭代次数（越大轮廓越圆润）
-SMOOTH_ITERS = 3
-
-# 掩膜 BILINEAR 放大倍数：放大后提取 50% 过渡带等值线，轮廓采样更密
-CONTOUR_UPSCALE = 2
 
 # 区划填充默认调色板（每区划按序取色，循环使用）
 DEFAULT_FILL_COLORS = [
@@ -65,43 +57,53 @@ def visible_administrative_districts(source) -> list:
             if not is_base_district(district, cell, x1 - x0)]
 
 
+def region_renderable(item):
+    return bool(item.grid_outline or item.grid_points or (item.boundary and len(item.boundary.points) >= 3))
+
+
 def renderable_administrative_districts(source, show_ids=None) -> list:
     """预览与正式输出共用区域筛选顺序，调色板按此顺序循环。"""
     return [district for district in visible_administrative_districts(source)
             if (show_ids is None or district.id in show_ids)
-            and (district.grid_points or
-                 (district.boundary and len(district.boundary.points) >= 3))]
+            and region_renderable(district)]
 
 
-def _poly_area(poly) -> float:
-    """多边形面积（世界坐标 m²）。"""
-    s = 0.0
-    n = len(poly)
-    for i in range(n):
-        x1, z1 = poly[i][0], poly[i][1]
-        x2, z2 = poly[(i + 1) % n][0], poly[(i + 1) % n][1]
-        s += x1 * z2 - x2 * z1
-    return abs(s) / 2.0
-
-
-def _poly_centroid(poly):
-    return (float(np.mean(poly[:, 0])), float(np.mean(poly[:, 1])))
-
-
-def _point_in_poly(px: float, pz: float, poly) -> bool:
-    """射线法判断点 (px,pz) 是否在多边形内。poly = (N,2) 的 (x,z)。"""
-    inside = False
-    n = len(poly)
-    j = n - 1
-    for i in range(n):
-        xi, zi = poly[i][0], poly[i][1]
-        xj, zj = poly[j][0], poly[j][1]
-        if (zi > pz) != (zj > pz) and px < (xj - xi) * (pz - zi) / (
-            (zj - zi) or 1e-12
-        ) + xi:
-            inside = not inside
-        j = i
-    return inside
+def draw_districts(agg, ctx, document, items, cell, cfg, colors, alpha, pen):
+    if not items or (alpha <= 0 and pen is None):
+        return
+    view = (ctx.world_x0, ctx.world_z0, ctx.world_x1, ctx.world_z1)
+    contours = district_contours(items, cell, cfg, layer_grid_bounds(document), view, ctx.transform)
+    borders = []
+    for index, (item, polygons) in enumerate(contours):
+        for rings in polygons:
+            if len(rings) > 1 and alpha > 0:
+                # One compound fill. Winding is opposite for holes even after rotation.
+                path = aggdraw.Path()
+                for i, ring in enumerate(rings):
+                    signed = sum(a[0]*b[1]-b[0]*a[1] for a, b in zip(ring, ring[1:]+ring[:1]))
+                    if (signed > 0) != (i == 0):
+                        ring = ring[::-1]
+                    path.moveto(*ring[0])
+                    for point in ring[1:]:
+                        path.lineto(*point)
+                    path.close()
+                fill = hex_to_rgb(colors[index % len(colors)])
+                agg.path(path, None, aggdraw.Brush(fill, opacity=alpha))
+            for ring in rings:
+                coords = array("d", (v for xy in ring for v in xy))
+                if alpha > 0 and len(rings) == 1:
+                    fill = hex_to_rgb(colors[index % len(colors)])
+                    agg.polygon(coords, None, aggdraw.Brush(fill, opacity=alpha))
+                if pen is not None:
+                    if item.grid_outline and cfg.get("vector_smoothing"):
+                        coords.extend(coords[:2])
+                    if alpha > 0:
+                        borders.append(coords)
+                    else:
+                        agg.line(coords, pen)
+    # 所有填色完成后再描边，复用同一批像素坐标。
+    for coords in borders:
+        agg.line(coords, pen)
 
 
 class DistrictLayer(Layer):
@@ -126,81 +128,9 @@ class DistrictLayer(Layer):
         if not districts:
             return
 
-        # 网格单元大小：优先用 Mod 导出的 'cell=' 值；旧存档回退按格点
-        # 间距推断（中位数，避免相邻区划格点互相污染最小值）
-        cell = float(document.district_cell or 0.0)
-        grid_districts = [d for d in districts if d.grid_points]
-        if cell <= 0 and grid_districts:
-            cell = self._infer_cell(grid_districts)
-        smooth_blur = float(cfg.get("smooth_blur", 1.0) or 0.0)
-        upscale = max(1, int(cfg.get("contour_upscale", CONTOUR_UPSCALE) or 1))
-        smooth_iters = int(cfg.get("smooth_iters", SMOOTH_ITERS) or 0)
-        border_color = hex_to_rgb(cfg.get("border", "#B0B0B0"))
-        border_w = self._border_px(cfg.get("border_width", 1), ctx.zoom / ctx.final_zoom)
-        fill_alpha = int(cfg.get("fill_alpha", 64))
-        fill_colors = cfg.get("fill_colors") or DEFAULT_FILL_COLORS
-        # 1. 统一掩膜：每格 = 区划序号 + 1（0 = 无区划）
-        mask_result = district_grid_mask(
-            districts, cell, layer_grid_bounds(document),
-            (ctx.world_x0, ctx.world_z0, ctx.world_x1, ctx.world_z1)) if grid_districts and cell > 0 else None
-        if mask_result is not None:
-            mask, ox, oz = mask_result
-            arr = np.asarray(mask, dtype=np.int32)
-
-        def polygons():
-            for idx, district in enumerate(districts):
-                if district.grid_points:
-                    if mask_result is None:
-                        continue
-                    for points in grid_rings(arr, idx + 1, cell, ox, oz,
-                                             upscale, smooth_blur):
-                        if len(points) < 3:
-                            continue
-                        pixels = [ctx.transform(float(x), float(z)) for x, z in points]
-                        pixels = chaikin(pixels, smooth_iters)
-                        if len(pixels) >= 3:
-                            yield idx, pixels
-                else:
-                    yield idx, [ctx.transform(point.x, point.z) for point in district.boundary.points]
-
+        border_w = float(cfg.get("border_width", 1)) * (ctx.zoom / ctx.final_zoom)
+        pen = aggdraw.Pen(hex_to_rgb(cfg.get("border", "#B0B0B0")), border_w) if border_w > 0 else None
         agg = aggdraw.Draw(ctx.image)
-
-        # 2. 先画全部填充（各区划互不重叠，顺序无关）
-        # 注意：aggdraw 的 Brush 不支持 rgba 4 元组，半透明须用
-        # Brush(颜色3元组, opacity=透明度)（Polygon 需扁平坐标）。
-        if fill_alpha > 0:
-            for idx, pix in polygons():
-                fill = hex_to_rgb(fill_colors[idx % len(fill_colors)])
-                coords = tuple(v for xy in pix for v in xy)
-                agg.polygon(coords, None, aggdraw.Brush(fill, opacity=fill_alpha))
-
-        # 3. 再画边界线（盖在填充之上，相邻区划接缝清晰）
-        if border_w > 0:
-            for _idx, pix in polygons():
-                coords = tuple(v for xy in pix for v in xy)
-                agg.line(coords, aggdraw.Pen(border_color, border_w))
-
+        draw_districts(agg, ctx, document, districts, document.district_cell, cfg,
+                       cfg.get("fill_colors") or DEFAULT_FILL_COLORS, int(cfg.get("fill_alpha", 64)), pen)
         agg.flush()
-
-    # ---- 掩膜构建 ----
-
-    def _infer_cell(self, districts) -> float:
-        """从格线分布推断网格单元大小（米）。
-
-        取全部唯一 x 格线相邻间距的均值（跨度/数量）：取整坐标（F0）下
-        最近邻中位数会偏小（19.2 取整为 19/20 交替，中位数 19.0 ≠ 19.2），
-        均值能精确还原真实单元大小。
-        """
-        all_pts = []
-        for d in districts:
-            all_pts.extend(d.grid_points_xz)
-        if len(all_pts) < 2:
-            return 0.0
-        pts = np.asarray(all_pts, dtype=np.float64)
-        ux = np.unique(np.round(pts[:, 0], 1))
-        if len(ux) < 2:
-            return 0.0
-        return float((ux[-1] - ux[0]) / (len(ux) - 1))
-
-    def _border_px(self, val, raster_scale: float) -> float:
-        return float(val) * raster_scale

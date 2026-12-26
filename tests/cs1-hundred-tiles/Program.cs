@@ -38,7 +38,57 @@ internal static class Program
     {
         if (args.Length != 1) throw new ArgumentException("Expected a fixture output directory.");
         Directory.CreateDirectory(args[0]);
+        VerifyZoneOutline();
         VerifyHundredTiles(args[0]);
+    }
+
+    private static void VerifyZoneOutline()
+    {
+        // Compare traced cycles against a grid oracle, including diagonal-only
+        // contact, holes inside islands, disjoint regions and map corners.
+        const int n = 24;
+        var random = new Random(68);
+        var cells = new bool[n + 2, n + 2];
+        for (int trial = 0; trial < 64; ++trial)
+        {
+            var outline = new ZoneOutline(n);
+            for (int y = 1; y <= n; ++y)
+                for (int x = 1; x <= n; ++x)
+                {
+                    int radius = Math.Max(Math.Abs(x-12), Math.Abs(y-12));
+                    cells[y, x] = trial == 0 ? radius <= 3 || radius >= 9 :
+                        trial == 1 ? (x+y)%2 == 0 : random.Next(100) < trial+20;
+                }
+            for (int y = 0; y < n; ++y)
+                for (int x = 0; x < n; ++x)
+                {
+                    if (!cells[y+1, x+1]) continue;
+                    if (!cells[y, x+1]) outline.Add(x, y, 0);
+                    if (!cells[y+1, x+2]) outline.Add(x+1, y, 1);
+                    if (!cells[y+2, x+1]) outline.Add(x+1, y+1, 2);
+                    if (!cells[y+1, x]) outline.Add(x, y+1, 3);
+                }
+            var decoded = new bool[n, n];
+            foreach (JArray ring in outline.Trace())
+            {
+                var seen = new HashSet<int>();
+                Require(ring.Count >= 4, "empty ring");
+                for (int i = 0; i < ring.Count; ++i)
+                {
+                    var a = ring[i];
+                    var b = ring[(i+1) % ring.Count];
+                    int x = (int)a[0], z = (int)a[1], end = (int)b[1];
+                    Require(seen.Add(z*(n+1)+x), "self-touch in ring");
+                    Require((x == (int)b[0]) != (z == end), "invalid grid edge");
+                    for (int j = Math.Min(z, end); j < Math.Max(z, end); ++j)
+                        for (int col = 0; col < x; ++col)
+                            decoded[j, col] ^= true;
+                }
+            }
+            for (int y = 0; y < n; ++y)
+                for (int x = 0; x < n; ++x)
+                    Require(decoded[y,x] == cells[y+1,x+1], "grid round trip " + trial);
+        }
     }
 
     private static void VerifyHundredTiles(string output)
@@ -50,10 +100,10 @@ internal static class Program
         fallback.ParkList.Add(new XMLDistrictPark { Id = 1, Type = "Park" });
         CaptureZone(fallback, "CaptureDistrictGrid", 900, 899, 1);
         CaptureZone(fallback, "CaptureParkGrid", 900, 899, 1);
-        Require(fallback.DistrictCell == 19.2 && JToken.DeepEquals(fallback.DistrictPoints[1],
-            new JArray { new JArray(8630.4, 8630.4) }), "standard district edge");
-        Require(fallback.ParkCell == 19.2 && JToken.DeepEquals(fallback.ParkPoints[1],
-            fallback.DistrictPoints[1]), "standard park edge");
+        Require(fallback.DistrictCell == 19.2 && JToken.DeepEquals(fallback.DistrictRings[1],
+            JArray.Parse("[[[899,899],[900,899],[900,900],[899,900]]]")), "standard district edge");
+        Require(fallback.ParkCell == 19.2 && JToken.DeepEquals(fallback.ParkRings[1],
+            fallback.DistrictRings[1]), "standard park edge");
         var tiles = XMLMapTileGrid.ForCity(true, 100);
         Require(tiles.IsHundredTiles && tiles.TerrainResolution == 1201, "enabled mod in expanded city");
 
@@ -68,9 +118,9 @@ internal static class Program
         blocks[corner] = 256;
         water[corner].m_height = 128;
         snapshot.CaptureTerrain(heights, blocks, water);
-        Require(BitConverter.ToSingle(snapshot.TerrainHeight, 1201 * 4) == 2, "second row stride");
-        Require(BitConverter.ToSingle(snapshot.TerrainHeight, corner * 4) == 3, "last height sample");
-        Require(BitConverter.ToSingle(snapshot.TerrainWater, corner * 4) == 3, "last water sample");
+        Require(snapshot.TerrainHeight[1201] == 2, "second row stride");
+        Require(snapshot.TerrainHeight[corner] == 3, "last height sample");
+        Require(snapshot.TerrainWater[corner] == 3, "last water sample");
         var incompleteSnapshot = new MapSnapshot(tiles);
         for (int layer = 0; layer < 3; layer++)
         {
@@ -91,8 +141,8 @@ internal static class Program
         snapshot.DistrictList.Add(new XMLDistrict { Id = 1, Name = "Outer District", Type = "Residential", Position = P(9600, 0, 9600) });
         snapshot.ParkList.Add(new XMLDistrictPark { Id = 1, Name = "Outer Park", Type = "Park", Position = P(9750, 0, 9750) });
         CaptureZone(snapshot, "CaptureDistrictGrid", 1000, 999, 1);
-        Require(snapshot.DistrictCell == 19.2 && snapshot.DistrictPoints[1].Count == 1
-            && (double)snapshot.DistrictPoints[1][0][0] == 10550.4, "last district cell");
+        Require(snapshot.DistrictCell == 19.2 && snapshot.DistrictRings[1].Count == 1
+            && JToken.DeepEquals(snapshot.DistrictRings[1], JArray.Parse("[[[999,999],[1000,999],[1000,1000],[999,1000]]]")), "last district cell");
         try
         {
             CaptureZone(incompleteSnapshot, "CaptureParkGrid", 900, 999, 1);
@@ -101,7 +151,7 @@ internal static class Program
         catch (TargetInvocationException ex)
         {
             Require(ex.InnerException is InvalidDataException && ex.InnerException.Message.Contains("900x900")
-                && incompleteSnapshot.ParkPoints == null, "invalid park grid size");
+                && incompleteSnapshot.ParkRings == null, "invalid park grid size");
         }
         CaptureZone(snapshot, "CaptureDistrictGrid", 1000, 946, 8);
         CaptureZone(snapshot, "CaptureParkGrid", 1000, 954, 8);
@@ -112,6 +162,9 @@ internal static class Program
         snapshot.SegmentList.Add(road);
         snapshot.Networks.Add(road.Id, new NetworkFacts { Kind = "ROAD", Mode = "GROUND", CarLaneCount = 2 });
         var document = CmmMapper.Map(snapshot);
+        Require((string)document["schema_version"] == "cmm1.2"
+            && document["districts"][0]["grid_points"] == null
+            && ((JArray)document["districts"][0]["grid_outline"]["rings"][0]).Count == 4, "outline archive");
         foreach (string name in new[] { "height", "water_depth" })
         {
             JToken grid = document["terrain"][name];

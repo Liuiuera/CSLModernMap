@@ -4,8 +4,7 @@ from __future__ import annotations
 from dataclasses import asdict, dataclass
 from typing import Any
 
-from .model import BuildingRole, DisplayName, NetworkKind, StopKind, TransitKind, ZoneKind
-from .transit_domain import normalize_stop_kind
+from .model import BuildingRole, DisplayName, NetworkKind, TransitKind, ZoneKind, normalize_transit_kind
 
 
 _LINE_KEYWORDS = (
@@ -84,13 +83,13 @@ def _display_name(value: str) -> DisplayName:
     return DisplayName(text, "game" if text else "empty")
 
 
-def _stop_kind(raw: str, fallback: TransitKind | None = None) -> StopKind:
+def _stop_kind(raw: str, fallback: TransitKind | None = None) -> TransitKind:
     service = _compact(raw)
     if service.startswith("publictransport"):
-        kind = normalize_stop_kind(service.removeprefix("publictransport"))
-        if kind is not StopKind.OTHER:
+        kind = normalize_transit_kind(service.removeprefix("publictransport"))
+        if kind is not TransitKind.OTHER:
             return kind
-    return normalize_stop_kind(fallback)
+    return normalize_transit_kind(fallback)
 
 
 def _network_kind(segment, segment_type) -> tuple[NetworkKind, TransitKind | None]:

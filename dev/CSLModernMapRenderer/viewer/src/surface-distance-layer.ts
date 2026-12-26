@@ -1,3 +1,4 @@
+import {geo} from './routing/geometry';
 // 使用距离场绘制预览地图的表面图层。
 import { i18n } from './i18n';
 import * as maplibregl from 'maplibre-gl';
@@ -154,7 +155,7 @@ export class SurfaceDistanceLayer implements CustomLayerInterface {
       [minX, minZ, 0, 0], [maxX, minZ, 1, 0],
       [minX, maxZ, 0, 1], [maxX, maxZ, 1, 1],
     ].flatMap(([x, z, u, v]) => {
-      const p = maplibregl.MercatorCoordinate.fromLngLat({lng: -z / 111195, lat: x / 111195});
+      const p = maplibregl.MercatorCoordinate.fromLngLat(geo([x, 0, z]));
       return [p.x, p.y, u, v];
     });
     this.buffer = gl.createBuffer() ?? undefined;

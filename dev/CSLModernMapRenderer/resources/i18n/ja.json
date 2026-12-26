@@ -92,6 +92,7 @@
   "gui.error.preview_title": "ライブプレビューに失敗しました",
   "gui.error.preview_unavailable": "地図プレビューを表示できません。\n\n{error}\n\nWebView2 Runtime がインストールされ、地図プレビューのリソースがビルドされていることを確認してください。",
   "gui.error.pyyaml_missing": "PyYAML をインストールしてください：pip install pyyaml",
+  "gui.error.runtime_pyside": "PySide6 のバージョンは {actual} です。必要なバージョンは {expected} です。",
   "gui.error.runtime_saribbon_missing": "リボンコンポーネントが見つかりません：{path}",
   "gui.error.runtime_saribbon_stale": "古いリボンコンポーネントが見つかりました。アプリがアイドル中も CPU を使い続ける原因になります。",
   "gui.error.task_submit_failed": "レンダリングタスクを送信できませんでした：{error}",

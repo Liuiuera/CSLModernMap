@@ -323,6 +323,9 @@ msgstr ""
 msgid "gui.error.pyyaml_missing"
 msgstr "PyYAML é necessário: pip install pyyaml"
 
+msgid "gui.error.runtime_pyside"
+msgstr "PySide6 está na versão {actual}; é necessária a versão {expected}."
+
 msgid "gui.error.runtime_saribbon_missing"
 msgstr "O componente da faixa de opções está ausente: {path}"
 

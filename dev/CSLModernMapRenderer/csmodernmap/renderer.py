@@ -130,6 +130,7 @@ class _TileGrid:
     aa: int
     internal_w: int
     internal_h: int
+    final_zoom: float
 
 
 def _tile_worker_init(state: dict | tuple[str, int], base_shm_name: str | None,
@@ -182,7 +183,7 @@ def _tile_worker_render(idx: int) -> tuple:
     bounds, crop = renderer._render_tile(
         idx, state["grid"], state["transform"], _TILE_WORKER_BASE_ARRAY,
         document=state["document"], layers=state["layers"],
-        region=state["region"], progress=None,
+        progress=None,
     )
     return (
         idx, *bounds, crop.mode, crop.size, crop.tobytes(),
@@ -375,6 +376,8 @@ class Renderer:
 
         # 底图和矢量瓦片按抗锯齿倍率放大，后期图层直接使用成品尺寸。
         internal_w, internal_h = self.width * aa, self.height * aa
+        final = _build_transform(self.width, self.height, region, self.rotation)
+        sampling = final if aa == 1 else _build_transform(internal_w, internal_h, final.region, self.rotation)
 
         station_pois = bool(self.style.get("transports.station.enabled", False))
         early, late = [], []
@@ -395,8 +398,7 @@ class Renderer:
             session._prepare_style = self.style
             from .detail import resolve_detail_policy
 
-            prepare_zoom = self._output_zoom(region)
-            session._prepare_detail_policy = resolve_detail_policy(self.detail_mode, prepare_zoom)
+            session._prepare_detail_policy = resolve_detail_policy(self.detail_mode, final.zoom)
         for layer in self._layers:
             self.cancel_check()
             if layer.supports(document):
@@ -422,7 +424,7 @@ class Renderer:
                 document=document,
                 img_w=internal_w,
                 img_h=internal_h,
-                region=region,
+                transform=sampling, final_zoom=final.zoom,
                 layers=early,
                 progress=progress,
                 progress_start=0.0,
@@ -434,7 +436,7 @@ class Renderer:
                 document=document,
                 layers=early,
                 progress=progress,
-                region=region,
+                final=final, sampling=sampling,
                 tile_size=self._resolve_tile(),
                 bleed=self.tile_bleed,
                 aa_downsample=aa,
@@ -446,7 +448,7 @@ class Renderer:
         result = self._render_late(
             image=image,
             document=document,
-            region=region,
+            transform=final,
             layers=late,
             progress=progress,
             done_layers=len(early),
@@ -458,10 +460,6 @@ class Renderer:
             if callable(finalize):
                 result = finalize(result, document, session)
         return result
-
-    def _output_zoom(self, region) -> float:
-        """线宽和细节等级以最终整图的像素密度为准，与瓦片尺寸无关。"""
-        return _build_transform(self.width, self.height, region, rotation=self.rotation).zoom
 
     def _render_context(self, image, transform, *, final_zoom) -> RenderContext:
         x0, z0, x1, z1 = getattr(transform, "region_tile", transform.region)
@@ -519,13 +517,12 @@ class Renderer:
         document,
         img_w: int,
         img_h: int,
-        region: tuple | None,
+        transform, final_zoom: float,
         layers: list,
         progress: ProgressCallback,
         progress_start: float,
         progress_total: float,
         aa_downsample: int = 1,
-        preset_transform=None,
         preset_background=None,
     ) -> Image.Image:
         """绘制整图或带扩边的瓦片，在当前画布内完成抗锯齿下采样。"""
@@ -540,10 +537,6 @@ class Renderer:
                 (img_w, img_h),
                 self.style.get("canvas.background", "#F6F7F9"),
             )
-        transform = preset_transform
-        if transform is None:
-            transform = _build_transform(img_w, img_h, region, rotation=self.rotation)
-        final_zoom = self._output_zoom(region) if aa_downsample > 1 else transform.zoom
         ctx = self._render_context(image, transform, final_zoom=final_zoom)
         self._render_layers(
             ctx, document, layers, progress, phase="layer",
@@ -562,7 +555,7 @@ class Renderer:
     # ------------------------------------------------------------------
     def _render_base_onto(
         self, canvas: Image.Image, *,
-        document, region, base_layers: list,
+        document, transform, base_layers: list,
         progress: ProgressCallback, early_share: float,
     ) -> None:
         """整图一次性渲染 full_canvas 图层（地形/水面）到合并画布作为底图。
@@ -570,7 +563,6 @@ class Renderer:
         连续场图层（等值线闭合、采样相位对齐、岛湖层级正确）必须整图渲染，
         否则瓦片化会产生接缝/碎裂；之后瓦片只画矢量图层并以底图区域为底色。
         """
-        transform = _build_transform(canvas.width, canvas.height, region, rotation=self.rotation)
         ctx = self._render_context(canvas, transform, final_zoom=transform.zoom)
         self._render_layers(
             ctx, document, base_layers, progress, phase="base_layer",
@@ -598,7 +590,7 @@ class Renderer:
 
     def _render_tile(
         self, idx: int, grid: _TileGrid, full_transform, base: Image.Image | np.ndarray | None,
-        *, document, layers, region, progress: ProgressCallback,
+        *, document, layers, progress: ProgressCallback,
     ) -> tuple[tuple[int, int, int, int], Image.Image]:
         """串行与并行共用同一套瓦片边界、超采样和裁切规则。"""
         col, row = idx % grid.columns, idx // grid.columns
@@ -615,10 +607,10 @@ class Renderer:
             full_transform, grid.internal_w, grid.internal_h, left, top, width, height)
         patch = self._tile_base_patch(base, (left, top, right, bottom), aa) if base is not None else None
         image = self._render_early_onto(
-            document=document, img_w=width, img_h=height, region=region,
+            document=document, img_w=width, img_h=height,
             layers=layers, progress=progress,
             progress_start=0.0, progress_total=1.0,
-            aa_downsample=aa, preset_transform=transform,
+            aa_downsample=aa, transform=transform, final_zoom=grid.final_zoom,
             preset_background=patch,
         )
         # 已在瓦片内部下采样，按最终像素裁去扩边。
@@ -780,7 +772,7 @@ class Renderer:
         document,
         layers: list,
         progress: ProgressCallback,
-        region: tuple | None,
+        final, sampling,
         tile_size: int,
         bleed: int,
         aa_downsample: int,
@@ -791,7 +783,7 @@ class Renderer:
         W, H = self.width, self.height
         cols, rows = math.ceil(W / tile_size), math.ceil(H / tile_size)
         n_tiles = cols * rows
-        grid = _TileGrid(cols, tile_size, bleed, aa_downsample, internal_w, internal_h)
+        grid = _TileGrid(cols, tile_size, bleed, aa_downsample, internal_w, internal_h, final.zoom)
         # early 图层共 len(layers) 项，整体进度占比按 [early / all] 估算
         early_share = max(len(layers), 1) / max(len(self._layers), 1)
         # full_canvas 图层（地形/建成区/水面等连续场）与矢量图层分组：
@@ -809,7 +801,7 @@ class Renderer:
             canvas = Image.new(
                 "RGB", (W, H), self.style.get("canvas.background", "#F6F7F9"))
             self._render_base_onto(
-                canvas, document=document, region=region,
+                canvas, document=document, transform=final,
                 base_layers=base_layers,
                 progress=progress, early_share=early_share * base_frac,
             )
@@ -829,13 +821,12 @@ class Renderer:
 
         if self._render_tiles_parallel(
             canvas=canvas, document=document, layers=tile_layers,
-            region=region, grid=grid,
+            region=final.region, grid=grid,
             n_tiles=n_tiles, early_share=early_share,
             base_frac=base_frac, use_base=use_base, progress=progress,
         ):
             return canvas
 
-        full_transform = _build_transform(internal_w, internal_h, region, rotation=self.rotation)
         # 连续底图保持不可变；从部分合成结果裁剪会使后续分块边缘带入已绘制的道路或图标。
         base_canvas = canvas.copy() if use_base else None
         for idx in range(n_tiles):
@@ -855,8 +846,8 @@ class Renderer:
 
             with perf_span(None, "render.tile"):
                 bounds, crop = self._render_tile(
-                    idx, grid, full_transform, base_canvas, document=document,
-                    layers=tile_layers, region=region,
+                    idx, grid, sampling, base_canvas, document=document,
+                    layers=tile_layers,
                     progress=tile_progress,
                 )
             self._paste_tile(canvas, bounds, crop)
@@ -880,7 +871,7 @@ class Renderer:
         *,
         image: Image.Image | np.memmap,
         document,
-        region: tuple | None,
+        transform,
         layers: list,
         progress: ProgressCallback,
         done_layers: int,
@@ -891,10 +882,7 @@ class Renderer:
             self._drop_disk_canvas()
         if not layers:
             return image
-        f_transform = _build_transform(
-            image.width, image.height, region, rotation=self.rotation
-        )
-        ctx = self._render_context(image, f_transform, final_zoom=f_transform.zoom)
+        ctx = self._render_context(image, transform, final_zoom=transform.zoom)
         self._render_layers(ctx, document, layers, progress, phase="late_layer", done_layers=done_layers)
         return image
 
@@ -918,15 +906,14 @@ def _build_transform(
     旋转在像素坐标层施加（绕画布中心），所有图层经 transform 后自动跟随旋转，
     文字/图标在各自图层内按同一旋转量重新渲染，保证清晰不失真。
     """
-    from .export_region import normalize_bounds, DEFAULT_WORLD, output_rotation
-    x0, z0, x1, z1 = normalize_bounds(region or DEFAULT_WORLD)
+    from .export_region import canvas_scale, DEFAULT_WORLD, normalize_bounds, oriented_spans, output_rotation
+    bounds = DEFAULT_WORLD if region is None else normalize_bounds(region)
+    x0, z0, x1, z1 = bounds
     rot = output_rotation(rotation)
     pcx, pcy = width / 2.0, height / 2.0
     cx, cz = (x0 + x1) / 2.0, (z0 + z1) / 2.0
     c, s = {0: (1, 0), 90: (0, 1), 180: (-1, 0), 270: (0, -1)}[rot]
-    span_w = abs(c) * (z1-z0) + abs(s) * (x1-x0)
-    span_h = abs(s) * (z1-z0) + abs(c) * (x1-x0)
-    scale = min(width / span_w, height / span_h)
+    scale, zoom = canvas_scale(width, height, oriented_spans(bounds, rot))
 
     def transform(x: float, z: float):
         dx, dy = -(z-cz)*scale, -(x-cx)*scale
@@ -939,10 +926,10 @@ def _build_transform(
     transform.inverse = inverse
     transform.scale = scale
     # 画布实际覆盖的世界范围（精确区域，无扩方）
-    transform.region = (x0, z0, x1, z1)
+    transform.region = bounds
     # 放大倍数 = 像素密度 / 全图 4096 基准密度。全图渲染时 = min(w,h)/4096；
     # 区域渲染时反映真实放大倍数，供图层等比放大线宽/字号/图标。
-    transform.zoom = scale / (4096.0 / 17280.0)
+    transform.zoom = zoom
     return transform
 
 

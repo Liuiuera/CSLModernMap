@@ -29,7 +29,3 @@ def build_visibility(params: JobParams | None = None, available=()) -> TransitVi
         station_min_zoom=params.station_min_zoom,
         svg_visibility=svg,
     )
-
-
-class VisibilityService:
-    build = staticmethod(build_visibility)

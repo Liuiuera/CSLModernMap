@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
-using ICSharpCode.SharpZipLib.Zip.Compression.Streams;
+using System.Linq;
 using CSLModernMap.Export;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
@@ -64,21 +64,10 @@ namespace CSLModernMap.Exporter
                 new[] { "FARMING", "FORESTRY", "ORE", "OIL", "HIGH_DENSITY", "RESIDENTIAL", "COMMERCIAL", "INDUSTRIAL", "OFFICE", "CAMPUS", "AIRPORT", "INDUSTRY", "ZOO", "AMUSEMENT", "NATURE_RESERVE", "PARK" },
                 new[] { "farm", "forest", "ore", "oil", "highdensity|high density", "residential", "commercial", "industrial", "office|hightech|financial", "campus|university|liberalarts|tradeschool", "airport", "industry", "zoo", "amusement", "nature|reserve", "park|generic" });
         }
-        private static JObject Grid(byte[] data, XMLMapTileGrid tiles)
-        {
-            string encoded = null;
-            if (data != null)
-                using (MemoryStream buffer = new MemoryStream())
-                {
-                    using (DeflaterOutputStream compressor = new DeflaterOutputStream(buffer))
-                    { compressor.IsStreamOwner = false; compressor.Write(data, 0, data.Length); compressor.Finish(); }
-                    encoded = Convert.ToBase64String(buffer.ToArray());
-                }
-            return new JObject { { "rows", tiles.TerrainResolution }, { "cols", tiles.TerrainResolution },
-                { "origin", new JArray(tiles.TerrainOriginX, tiles.TerrainOriginZ) },
-                { "cell", tiles.TerrainCell }, { "axis", "rows=north;columns=east" },
-                { "encoding", encoded == null ? null : "base64+zlib+float32-row-major" }, { "data", encoded } };
-        }
+        private static JObject Grid(float[] data, XMLMapTileGrid tiles) =>
+            CmmGrid.Encode(data, tiles.TerrainResolution, tiles.TerrainResolution,
+                new JArray(tiles.TerrainOriginX, tiles.TerrainOriginZ), tiles.TerrainCell);
+
         private static Dictionary<int, JArray> ZoneGrid(string text, out double cell)
         {
             Dictionary<int, JArray> result = new Dictionary<int, JArray>();
@@ -112,13 +101,18 @@ namespace CSLModernMap.Exporter
                 return new Dictionary<int, JArray>();
             }
         }
-        private static JObject District(int id, string name, string type, XMLVector3 position, Dictionary<int, JArray> grid, double cell, bool park)
+        private static JObject District(int id, string name, string type, XMLVector3 position, Dictionary<int, JArray> grid, double cell, bool park, XMLMapTileGrid tiles)
         {
             JArray points;
             if (!grid.TryGetValue(id, out points)) points = new JArray();
-            return new JObject { { "id", park ? -(id + 1) : id }, { "name", Name(name, "game") },
+            var area = new JObject { { "id", park ? -(id + 1) : id }, { "name", Name(name, "game") },
                 { "kind", park ? "PARK_ZONE" : "DISTRICT" }, { "zone_kind", Zone(type) },
-                { "grid_points", points }, { "grid_cell", cell }, { "position", position == null ? null : Xz(position) }, { "source_raw", type ?? "" } };
+                { "grid_cell", cell }, { "position", position == null ? null : Xz(position) }, { "source_raw", type ?? "" } };
+            if (tiles == null) area["grid_points"] = points; // legacy snapshot
+            else if (points.Count > 0)
+                area["grid_outline"] = new JObject {
+                    { "origin", new JArray(tiles.OriginX, tiles.OriginZ) }, { "rings", points } };
+            return area;
         }
         private static int? BuildingId(string text, HashSet<int> ids)
         {
@@ -213,7 +207,7 @@ namespace CSLModernMap.Exporter
                 if (string.IsNullOrEmpty(b.CategoryId) || string.IsNullOrEmpty(b.CategoryName) || string.IsNullOrEmpty(b.CategoryLocale))
                     issues.Add(Issue("MISSING_BUILDING_CATEGORY", "Building " + b.Id
                         + " has no complete official category localization; category label omitted.", b.Id, "building", "info"));
-                buildings.Add(new JObject { { "id", b.Id }, { "name", b.Name ?? "" }, { "display_name", Name(display, string.IsNullOrEmpty(b.MyName) ? "game" : "custom") },
+                var building = new JObject { { "id", b.Id }, { "name", b.Name ?? "" }, { "display_name", Name(display, string.IsNullOrEmpty(b.MyName) ? "game" : "custom") },
                     { "category_id", b.CategoryId ?? "" }, { "category_name", b.CategoryName ?? "" }, { "category_locale", b.CategoryLocale ?? "" },
                     { "build_index", b.BuildIndex }, { "growth_initial", b.GrowthInitial },
                     { "growth_kind", b.GrowthKind ?? "unknown" }, { "growth_use", b.GrowthUse ?? "" },
@@ -222,20 +216,24 @@ namespace CSLModernMap.Exporter
                     { "height_source", b.HeightMeters.HasValue ? "cs1:generated-bounds" : "" },
                     { "role", BuildingRole(b) }, { "footprint", Points(b.Points, true) }, { "parent_id", BuildingId(b.ParentBuildingId, buildingIds) },
                     { "child_ids", childIds }, { "area_id", areaId }, { "service", b.Service ?? "" }, { "sub_service", b.SubService ?? "" }, { "icls", b.ItemClass ?? "" },
-                    { "sub_building_id", b.SubBuildingId ?? "" }, { "parent_building_id", b.ParentBuildingId ?? "" }, { "geometry_source", "cs1-building-bounds" } });
+                    { "sub_building_id", b.SubBuildingId ?? "" }, { "parent_building_id", b.ParentBuildingId ?? "" }, { "geometry_source", "cs1-building-bounds" } };
+                if (b.DistrictId != 0) building["district_id"] = b.DistrictId;
+                if (b.AccessSegmentId != 0 && networkMap.ContainsKey(b.AccessSegmentId))
+                    building["access_segment_id"] = b.AccessSegmentId;
+                buildings.Add(building);
             }
             ExportStages.Report(progress, 71, "EXPORT_PROGRESS_MAPPING");
             JArray districts = new JArray();
             double parkCell = snapshot.ParkCell;
             double districtCell = snapshot.DistrictCell;
-            // Older snapshots may still carry the text grid. Native capture supplies numeric points.
-            var districtGrid = snapshot.DistrictPoints ?? ReadZoneGrid(snapshot.DistrictGrid, "District", issues, out districtCell);
-            var parkGrid = snapshot.ParkPoints ?? ReadZoneGrid(snapshot.ParkGrid, "Park", issues, out parkCell);
+            // Older snapshots may still carry the text grid. Native capture supplies boundary rings.
+            var districtGrid = snapshot.DistrictRings ?? ReadZoneGrid(snapshot.DistrictGrid, "District", issues, out districtCell);
+            var parkGrid = snapshot.ParkRings ?? ReadZoneGrid(snapshot.ParkGrid, "Park", issues, out parkCell);
             JObject districtSources = new JObject();
-            foreach (XMLDistrict d in snapshot.DistrictList) districts.Add(District(d.Id, d.Name, d.Type, d.Position, districtGrid, districtCell, false));
+            foreach (XMLDistrict d in snapshot.DistrictList) districts.Add(District(d.Id, d.Name, d.Type, d.Position, districtGrid, districtCell, false, snapshot.DistrictRings == null ? null : snapshot.MapTileGrid));
             foreach (XMLDistrictPark p in snapshot.ParkList)
             {
-                JObject area = District(p.Id, p.Name, p.Type, p.Position, parkGrid, parkCell, true);
+                JObject area = District(p.Id, p.Name, p.Type, p.Position, parkGrid, parkCell, true, snapshot.ParkRings == null ? null : snapshot.MapTileGrid);
                 bool hasOwner = p.MainBuildingId != 0 && buildingIds.Contains(p.MainBuildingId);
                 area["owner_building_id"] = hasOwner ? new JValue(p.MainBuildingId) : JValue.CreateNull();
                 if (p.MainBuildingId != 0 && !hasOwner)

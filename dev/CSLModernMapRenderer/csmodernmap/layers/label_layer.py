@@ -8,9 +8,9 @@ from dataclasses import replace
 from copy import deepcopy
 import math
 
-import numpy as np
 from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
 
+from ..artwork_sampling import sample_path
 from ..fonts import load_pillow_font
 from ..cmm.model import RenderJob
 from ..labeling import LabelPipeline, visibility_overrides
@@ -65,7 +65,7 @@ def _straight_transform(strips, th):
         elif not distance < limit:
             return None
     # 末条带可能只有一个像素宽，不能假定 u 中点等于整段文字宽度的一半。
-    return x0 + dx/2, y0 + dy/2, u0 + arc/2, c, s
+    return StraightRun(x0 + dx/2, y0 + dy/2, u0 + arc/2, c, s)
 
 
 def _text_image(font, text, bbox, stroke, fill, stroke_fill, pad, blur):
@@ -151,10 +151,7 @@ class LabelLayer(Layer):
         )
 
     def render(self, ctx: RenderContext, document) -> None:
-        # 标签管线经 MapDocumentView 从 CMM 惰性取数。
-        mapdata = ctx.session._legacy_view()
         self.ctx = ctx
-        self.mapdata = mapdata
         self.render_scale = ctx.zoom / ctx.final_zoom
         self._aa_k = ctx.zoom / ctx.final_zoom if ctx.final_zoom else 1.0
         self._font_cache.clear()
@@ -190,7 +187,7 @@ class LabelLayer(Layer):
                       if index.segments.get(c.id, 100) <= stage}
             collectors = {}
         else:
-            chains = {c.id: c for c in street_chains(mapdata)}
+            chains = {c.id: c for c in street_chains(document)}
             collectors = DEFAULT_COLLECTORS.copy()
         # 采样与候选收集使用同一批链，成长模式仍只收道路名。
         ctx.shared["street_chains"] = chains
@@ -198,7 +195,7 @@ class LabelLayer(Layer):
             data, params, chains=chains.values())
         pipeline = LabelPipeline(collectors=collectors)
         placements = pipeline.run(
-            mapdata,
+            document,
             job,
             ctx.style,
             detail_policy=ctx.detail_policy,
@@ -280,63 +277,25 @@ class LabelLayer(Layer):
         pad = math.ceil(3 * stroke_blur)
         run = _text_image(font, text, bbox, stroke, fill, stroke_fill, pad, stroke_blur)
         bleed = 0 if capture is not None else math.ceil(pad * math.sqrt(2))
-        left, top = int(np.floor(bounds[0]))-bleed, int(np.floor(bounds[1]))-bleed
-        right, bottom = int(np.ceil(bounds[2]))+bleed, int(np.ceil(bounds[3]))+bleed
-        if capture is not None and capture.draft:
-            from ..artwork import image_resource
-            from ..artwork_sampling import sample_path
-            patch = sample_path(run, strips, (left, top, right, bottom), th, pad, 1)
-            box = (left/4, top/4, right/4, bottom/4)
-            recipe = {'source': image_resource(run, preview=False), 'strips': strips,
-                      'bounds': (left, top, right, bottom), 'textHeight': th, 'pad': pad}
-            capture.image(f'label:{self._artwork_label.id}', patch, box,
-                          title=text, path_recipe=recipe)
-            run.close()
-            patch.close()
-            return
-        yy, xx = np.mgrid[top:bottom, left:right].astype(float)
-        transform = strips if isinstance(strips, StraightRun) else None
-        if transform is None and capture is None:
-            transform = _straight_transform(strips, th)
-        if transform is not None:
-            x, y, u_mid, c, s = transform
-            dx, dy = xx-x, yy-y
-            u = u_mid + dx*c + dy*s
-            v = th/2 - dx*s + dy*c
-        else:
-            best = np.full(xx.shape, np.inf)
-            u = np.zeros(xx.shape)
-            v = np.zeros(xx.shape)
-            # 逆向采样保留已经排版的文字和字距；单张栅格可避免旋转条带之间的接缝。
-            for x, y, angle, offset, span in strips:
-                dx, dy = xx-x, yy-y
-                distance = dx*dx+dy*dy
-                chosen = distance < best
-                a = np.radians(angle)
-                u[chosen] = offset+span/2 + dx[chosen]*np.cos(a)+dy[chosen]*np.sin(a)
-                v[chosen] = th/2 - dx[chosen]*np.sin(a)+dy[chosen]*np.cos(a)
-                best[chosen] = distance[chosen]
-        u += pad
-        v += pad
-        tw, th = run.size
-        valid = (u >= 0) & (v >= 0) & (u < tw-1) & (v < th-1)
-        sx, sy = np.clip(u, 0, tw-1), np.clip(v, 0, th-1)
-        ix, iy = sx.astype(int), sy.astype(int)
-        fx, fy = (sx-ix)[..., None], (sy-iy)[..., None]
-        pixels = np.asarray(run, dtype=float)
-        # 对预乘透明度插值，使透明边缘保留原色。
-        pixels[..., :3] *= pixels[..., 3:4]/255
-        jx, jy = np.minimum(ix+1, tw-1), np.minimum(iy+1, th-1)
-        out = ((pixels[iy, ix]*(1-fx)+pixels[iy, jx]*fx)*(1-fy)
-               +(pixels[jy, ix]*(1-fx)+pixels[jy, jx]*fx)*fy)
-        alpha = out[..., 3:4]
-        out[..., :3] = np.divide(out[..., :3]*255, alpha,
-                                 out=np.zeros_like(out[..., :3]), where=alpha > 0)
-        out[~valid] = 0
-        patch = Image.fromarray(np.uint8(np.clip(out, 0, 255)))
+        left, top = math.floor(bounds[0])-bleed, math.floor(bounds[1])-bleed
+        right, bottom = math.ceil(bounds[2])+bleed, math.ceil(bounds[3])+bleed
+        bounds = left, top, right, bottom
+        if capture is None and not isinstance(strips, StraightRun):
+            strips = _straight_transform(strips, th) or strips
+        draft = capture is not None and capture.draft
+        patch = sample_path(run, strips, bounds, th, pad, density=1 if draft else 4)
         if capture is not None:
             box = (left/4, top/4, right/4, bottom/4)
-            capture.image(f'label:{self._artwork_label.id}', patch, box, title=text)
+            if draft:
+                from ..artwork import image_resource
+                recipe = {'source': image_resource(run, preview=False), 'strips': strips,
+                          'bounds': bounds, 'textHeight': th, 'pad': pad}
+                capture.image(f'label:{self._artwork_label.id}', patch, box,
+                              title=text, path_recipe=recipe)
+                run.close()
+                patch.close()
+            else:
+                capture.image(f'label:{self._artwork_label.id}', patch, box, title=text)
             return
         if self.ctx.image.mode == "RGB":
             self.ctx.image.paste(patch, (left, top), patch)

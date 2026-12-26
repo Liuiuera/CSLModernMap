@@ -14,6 +14,14 @@ from .style import Style
 from .performance import perf_span
 
 
+def encode_rg16(values):
+    """将量化后的距离写入纹理的红、绿通道，分别保存高、低字节。"""
+    packed = np.clip(values, 0, 65535).astype(np.uint16)
+    image = np.zeros((*packed.shape, 3), dtype=np.uint8)
+    image[..., 0], image[..., 1] = packed >> 8, packed & 255
+    return Image.fromarray(image)
+
+
 def _raster_window(terrain, bounds):
     """裁剪采样网格，保留一圈邻点供插值和水域轮廓使用。"""
     x0, z0, x1, z1 = bounds
@@ -80,7 +88,7 @@ def raster_session_for_bounds(session, bounds):
 class PreviewTerrainCompiler:
     @staticmethod
     def compile(session, style, state, root, bounds=None):
-        from .preview_scene import world_to_geo
+        from .preview_geojson import image_corners
 
         document = session.document
         terrain = session.document.terrain
@@ -111,5 +119,4 @@ class PreviewTerrainCompiler:
             TerrainLayer().render(ctx, session.document)
         with perf_span(None, "preview.terrain.png"):
             image.save(root / "terrain.png")
-        return [world_to_geo(x1, z1), world_to_geo(x1, z0),
-                world_to_geo(x0, z0), world_to_geo(x0, z1)]
+        return image_corners((x0, z0, x1, z1))

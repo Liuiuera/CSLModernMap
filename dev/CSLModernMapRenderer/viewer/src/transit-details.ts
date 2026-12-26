@@ -1,3 +1,4 @@
+import {fromGeo} from './routing/geometry';
 import {i18n} from './i18n';
 import {setButtonContent} from './control-icons';
 import type {SearchFeature} from './preview-search';
@@ -15,6 +16,7 @@ const stopName = (name?: string) => name?.trim() ? spaceMixedText(name) : navTex
 
 export class TransitDetails {
   readonly panel = document.createElement('section');
+  private returnToResults?: () => void;
   private station?: SearchFeature;
   private line?: SearchFeature;
   private lines: SearchFeature[] = [];
@@ -32,7 +34,8 @@ export class TransitDetails {
     });
   }
 
-  open(feature: SearchFeature, lines: SearchFeature[]): void {
+  open(feature: SearchFeature, lines: SearchFeature[], back?: () => void): void {
+    this.returnToResults = back;
     this.lines = lines;
     this.station = feature.properties.geometryRole === 'station' ? feature : undefined;
     this.line = this.station ? undefined : feature;
@@ -42,18 +45,21 @@ export class TransitDetails {
   close(): void {
     if (this.panel.hidden) return;
     this.panel.hidden = true; this.station = this.line = undefined; this.lines = [];
+    this.returnToResults = undefined;
     this.highlight(null);
   }
 
-  private back(): void {
+  back(focusSearch = true): void {
     if (this.line && this.station) {
       const id = String(this.line.properties.lineId);
       this.line = undefined; this.render(false);
       this.body.querySelector<HTMLButtonElement>(`[data-line-id="${CSS.escape(id)}"]`)?.focus();
     }
     else {
+      const restore = this.returnToResults;
       this.close();
-      document.querySelector<HTMLInputElement>('.preview-search input')?.focus();
+      if (restore) restore();
+      else if (focusSearch) document.querySelector<HTMLInputElement>('.preview-search input')?.focus();
     }
   }
 
@@ -64,7 +70,7 @@ export class TransitDetails {
     const name = feature.properties.name || (this.line ? '#' + feature.properties.lineId : navText('station'));
     this.heading.replaceChildren(this.line ? lineCapsule(name, feature.properties.color) : spaceMixedText(name));
     const close = document.createElement('button'); close.type = 'button';
-    const returns = !!this.line && !!this.station;
+    const returns = !!this.returnToResults || !!this.line && !!this.station;
     setButtonContent(close, i18n.t(returns ? 'controls_back' : 'controls_close'), returns ? 'arrow-back-up' : 'x');
     close.onclick = () => this.back();
     bar.append(this.heading, close); this.body.replaceChildren(); this.body.scrollTop = 0;
@@ -81,7 +87,7 @@ export class TransitDetails {
       for (const side of ['origin', 'destination'] as const) {
         const button = document.createElement('button'); button.type = 'button';
         setButtonContent(button, navText(side === 'origin' ? 'start' : 'end'), side === 'origin' ? 'map-pin' : 'flag');
-        button.onclick = () => this.navigation.choosePlace(side, [lat*111195, 0, -lon*111195],
+        button.onclick = () => this.navigation.choosePlace(side, fromGeo([lon, lat]),
           {name: feature.properties.name || navText('station'), geometry: feature.geometry,
             target: {stopIds: stationStopIds(feature.properties)}});
         actions.append(button);

@@ -164,20 +164,13 @@ def image_job(job, target, session, post, callbacks, stop, finish, encode, *, pr
 
 def web_job(post, callbacks, stop, finish, *, bundle, compile_session, style, options, revision,
             document, region, target, theme, visibility, rotation, view, quality):
-    frozen = compile_session is not None and "_poi_mapping_override" in style
-    content = mapping.freeze(style["_poi_mapping_override"]) if frozen else None
-
     def write(task):
         from ..web_export_v2 import export_preview_bundle
 
         scene = bundle
         if compile_session is not None:
-            local = style
-            if frozen:
-                path = task.resources.enter_context(mapping.materialize(content))
-                local = {**style, "_poi_mapping_override": path}
             scene = PreviewSceneCompiler.compile_full(
-                compile_session, local, revision, visibility=visibility,
+                compile_session, style, revision, visibility=visibility,
                 options={**options, "phase": "full", "check_cancel": task.check_cancel}, previous=bundle)
             if scene is not bundle:
                 task.resources.callback(scene.close)

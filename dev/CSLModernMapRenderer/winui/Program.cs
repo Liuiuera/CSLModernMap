@@ -18,6 +18,9 @@ public static class Program
             _ => false,
         };
         if (!openWindow) return 2;
+#if DEBUG
+        DualBay.Configure(args);
+#endif
 
         WinRT.ComWrappersSupport.InitializeComWrappers();
         Application.Start(_ =>

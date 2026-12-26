@@ -73,7 +73,10 @@ let layerGroups: [(String, [(String, String)])] = [
     let viewer = WebHost(channel: "cslPreview")
     lazy var rmp = RmpController(owner: self)
     lazy var cityGrowth = CityGrowthController(owner: self)
-    var snapshot: JSON = [:]
+    private(set) var snapshotVersion = 0
+    var snapshot: JSON = [:] { didSet { snapshotVersion += 1 } }
+    var mapReadWarnings: [String] = []
+    weak var mapReadNotice: NSTextView?
     var mapStatistics: JSON?
     var metadata: JSON = [:]
     var epoch = 0
@@ -176,7 +179,7 @@ let layerGroups: [(String, [(String, String)])] = [
         LayerNode(id: id, title: group.0, children: group.1.map { LayerNode(id: layerKeys[$0.0]!, title: $0.0, icon: $0.1) })
     }
     lazy var mapPlaceholder = PreviewPlaceholder(open: { [weak self] in self?.execute("打开城市…") },
-        cancel: { [weak self] in self?.cancelTask() },
+        cancel: { [weak self] in self?.cancelMapLoading() },
         retry: { [weak self] in self?.execute("重新启动交互预览") })
     private weak var canvasTools: NSView?
     let left = material(.sidebar, blending: .behindWindow)
@@ -447,7 +450,6 @@ let layerGroups: [(String, [(String, String)])] = [
             content.append(group)
         }
         bandContent(content)
-        updateCommands()
     }
     func buildSidebar() {
         prepareSidebar("map.layers")

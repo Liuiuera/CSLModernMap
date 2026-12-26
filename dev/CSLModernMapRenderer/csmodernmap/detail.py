@@ -110,12 +110,3 @@ def resolve_detail_policy(mode, final_zoom: float) -> DetailPolicy:
             DetailMode.OVERVIEW: 2,
         }[normalized]
     return _policy_for_level(normalized, level)
-
-
-def classify_building_poi(
-    item_class: str, service: str, sub_service: str,
-) -> tuple[int, str]:
-    """为目录驱动的分类器提供兼容入口。"""
-    from .services.poi.classifier import classify_building_poi as _classify
-
-    return _classify(item_class, service, sub_service)

@@ -246,7 +246,6 @@ def test_native_cs1_archive_cross_language(fixture_var, archive_version, gzip_ve
 def test_full_preview_satellite_is_independent_and_disabled_by_default(tmp_path, modern_style):
     from csmodernmap.cmm import DocumentSession
     from csmodernmap.preview_scene import PreviewSceneCompiler
-    from style_fixtures import pixel_style
     from csmodernmap.layers.water_layer import WaterLayer
     doc = load_document(package(tmp_path/'city.cmm', members()))
     # This fixture has no vector water; imagery no longer overrides terrain implicitly.
@@ -266,7 +265,6 @@ def test_full_preview_satellite_is_independent_and_disabled_by_default(tmp_path,
 def test_satellite_scene_incremental_and_html_omission(tmp_path, modern_style):
     from csmodernmap.cmm import DocumentSession
     from csmodernmap.preview_scene import PreviewSceneCompiler
-    from style_fixtures import pixel_style
     from csmodernmap.web_export_v2 import payload_from_preview_bundle
     doc = load_document(package(tmp_path/'city.cmm', members()))
     session = DocumentSession(doc)
@@ -373,11 +371,11 @@ def test_invalid_layered_archive(tmp_path, case):
 
 def test_png_renderer_satellite_corners_and_rotation(tmp_path):
     from csmodernmap.renderer import Renderer
-    from style_fixtures import pixel_style
+    from csmodernmap.style import Style
     from csmodernmap.layers.satellite_layer import SatelliteLayer
     doc = load_document(package(tmp_path/'city.cmm', members()))
     for angle in (0, 90, 180, 270):
-        renderer = Renderer(pixel_style({}), width=64, height=64, rotation=angle)
+        renderer = Renderer(Style({}), width=64, height=64, rotation=angle)
         renderer.add_layer(SatelliteLayer())
         image = renderer.render(doc, region=(0,0,4,4))
         assert image.size == (64,64)
@@ -410,20 +408,31 @@ def test_archive_parses_city_once_and_saves_without_readback(tmp_path, monkeypat
 
     entries = members()
     source = package(tmp_path / 'source.cmm', entries)
-    parse = json.loads
+    import sys
     parsed = []
+    expected = entries['city.json']
 
-    def record_parse(text, *args, **kwargs):
-        if text == entries['city.json']:
-            parsed.append(text)
-        return parse(text, *args, **kwargs)
+    def observe(module, method):
+        parse = getattr(module, method)
 
-    monkeypatch.setattr(json, 'loads', record_parse)
+        def record_parse(text, *args, **kwargs):
+            if text == expected or text == expected.encode("utf8"):
+                parsed.append(expected)
+            return parse(text, *args, **kwargs)
+
+        monkeypatch.setattr(module, method, record_parse)
+
+    observe(json, "loads")
+    # Research runs can decode the original ZIP member directly. Count both
+    # decoders so a second parse or an unexpected fallback fails as well.
+    if "msgspec.json" in sys.modules:
+        observe(sys.modules["msgspec.json"], "decode")
     doc = MapDocument.from_json(source)
     assert parsed == [entries['city.json']]
     monkeypatch.setattr(archive, 'read_archive', lambda *_: pytest.fail('readback during save'))
     saved = tmp_path / 'saved.cmm'
     dump_json(doc, saved)
+    assert parsed == [expected]
     with zipfile.ZipFile(saved) as result:
         assert result.read('satellite.png') == entries['satellite.png']
 
@@ -473,3 +482,42 @@ def test_grid_coordinate_y_fallback_is_rounded_and_checked_on_import():
     assert [district.id for district in doc.districts] == [1]
     assert doc.districts[0].grid_points[0].z == 2.346
     assert any(issue.code == 'READ_RECORD_SKIPPED' for issue in doc.issues)
+
+
+@pytest.mark.parametrize("raw, error", [(b'{"x":', json.JSONDecodeError), (b'{"x":"\xff"}', UnicodeDecodeError)])
+def test_city_byte_reader_preserves_syntax_and_encoding_errors(tmp_path, raw, error):
+    path = package(tmp_path / "invalid.cmm", {"city.json": raw})
+    with pytest.raises(error):
+        MapDocument.from_json(path, recover_records=True)
+
+
+def test_raw_lists_belong_to_the_caller_but_decoded_rows_can_be_released():
+    from csmodernmap.cmm.model import _consume_records
+    from csmodernmap.cmm.read_recovery import ReadRecovery
+    rows = [{"id": 1, "pos": [1, 2, 3]}, {"id": 2, "pos": [2, 3, 4]}]
+    snapshot = json.dumps(rows)
+    MapDocument.from_dict({"nodes": rows}, recovery=ReadRecovery())
+    assert json.dumps(rows) == snapshot
+    records = _consume_records(rows)
+    assert next(records)["id"] == 1
+    assert rows == [None, {"id": 2, "pos": [2, 3, 4]}]
+
+
+def test_byte_reader_keeps_bom_large_ids_and_recovery(tmp_path, monkeypatch):
+    from csmodernmap.cmm import archive
+
+    entries = members()
+    raw = json.loads(entries["city.json"])
+    raw["extensions"] = {"exact": 10**40, "value": 1.2345678901234567}
+    raw["nodes"] = [{"id": 1, "pos": [4, 5, 6]}]
+    for value in (1.25, float("nan"), float("inf")):
+        raw["nodes"][0]["pos"][0] = value
+        entries["city.json"] = json.dumps(raw).encode("utf-8-sig")
+        path = package(tmp_path / "reader.cmm", entries)
+        loaded = MapDocument.from_json(path, recover_records=True)
+        with monkeypatch.context() as patch:
+            patch.setattr(archive, "msgspec", None)
+            standard = MapDocument.from_json(path, recover_records=True)
+        assert loaded.to_dict() == standard.to_dict()
+        assert loaded.extensions["exact"] == 10**40
+        assert bool(loaded.nodes) == (value == 1.25)

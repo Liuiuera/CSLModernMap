@@ -122,8 +122,20 @@ extension InterfaceController {
         if overviewChanged, selectedObject == nil, cityDraft == nil, context != "metro" { buildInspector() }
         syncLayerCheckboxes()
         if themesChanged || previousTheme != currentTheme { gallery?.close(); rebuildBand() }
-        updateCommands()
+        else { updateCommands() }
         presentThemeUpdateIfNeeded()
+    }
+    private func updateMapReadNotice(_ warnings: [String]?) {
+        guard let warnings, warnings != mapReadWarnings else { return }
+        mapReadWarnings = warnings
+        if warnings.isEmpty {
+            mapReadNotice?.window?.close()
+            mapReadNotice = nil
+        } else if let notice = mapReadNotice, notice.window?.isVisible == true {
+            notice.string = warnings.joined(separator: "\n\n")
+        } else {
+            mapReadNotice = showTextWindow("文件读取提示", warnings.joined(separator: "\n\n"))
+        }
     }
     func engineEvent(_ name: String, _ payload: JSON) {
         let taskID = textValue(payload["requestId"])
@@ -150,24 +162,40 @@ extension InterfaceController {
         themeEditor?.event(name, payload)
         switch name {
         case "documentOpening":
+            updateMapReadNotice([])
             mapStatistics = nil
             cityGrowth.close()
             closeApprovedEditors(pendingCityEditors ?? [])
             pendingCityEditors = []
+            epoch = payload["documentEpoch"] as? Int ?? epoch
+            snapshot["hasDocument"] = false
+            snapshot.removeValue(forKey: "cityInfo")
+            snapshot.removeValue(forKey: "stats")
+            window.title = localized("城市地图")
+            sceneID = ""; revision = 0
+            presentedScene = nil; completePreviewScene = nil
+            previewLayerWrites.removeAll(); pendingQuality = nil
+            selectedBounds = nil; selectedObject = nil
             if !staticMode, let url = viewer.view.url { viewer.load(url) }
             rmp.hasProject = false; rmp.dirty = false; rmp.path = nil; rmp.state = [:]; rmp.projectID = UUID().uuidString
             metroAppliedFingerprint = nil; sidebarNavigation.requestID = UUID()
             sidebarNavigation.positions.removeAll()
-            context = "map"; rmp.hide(); staticPreview.isHidden = false; viewer.view.isHidden = false; buildSidebar(); rebuildBand()
+            context = "map"; rmp.hide(); staticPreview.isHidden = false; viewer.view.isHidden = false
             mapPlaceholder.clearProgress()
             showMapState(.loading("正在绘制地图…"))
             staticPreview.image = nil
-            buildingList?.window.close(); staticRefreshPending = false; staticPreviewID = nil; staticPreview.removeFromSuperview(); cityDraft = nil; presentedScene = nil; epoch = payload["documentEpoch"] as? Int ?? epoch; sceneID = ""; revision = 0; previewLayerWrites.removeAll(); selectedBounds = nil; selectedObject = nil; buildInspector(); updateCommands()
+            buildingList?.window.close(); staticRefreshPending = false; staticPreviewID = nil
+            staticPreview.removeFromSuperview(); cityDraft = nil
+            buildSidebar(); buildInspector(); rebuildBand()
         case "documentOpenFailed":
             finishCityRead()
             showMapState(.empty("尚未打开城市"))
             showError(AppFailure(payload: payload))
-        case "busy": engineBusy = payload["value"] as? Bool ?? false; updateCommands(); drainFieldQueue()
+        case "busy":
+            let wasBusy = busy
+            engineBusy = payload["value"] as? Bool ?? false
+            if busy != wasBusy { updateCommands() }
+            drainFieldQueue()
         case "progress":
             guard cityDraft?.working != true else { break }
             let stage = textValue(payload["message"])
@@ -178,18 +206,16 @@ extension InterfaceController {
         case "exportDone", "externalExportDone": run { try await self.refreshSnapshot(); try await self.applySceneState() }
         case "mapStatistics":
             mapStatistics = payload["stats"] as? JSON
-            if snapshot["documentEpoch"] as? Int == epoch {
+            if snapshot["documentEpoch"] as? Int == epoch, let mapStatistics,
+               !(mapStatistics as NSDictionary).isEqual(to: object(snapshot["stats"])) {
                 snapshot["stats"] = mapStatistics
                 if selectedObject == nil, cityDraft == nil, context != "metro" { buildInspector() }
             }
         case "meta", "themeThumbnailReady":
             if name == "meta", textValue(payload["source"]) == "open" {
                 finishCityRead()
+                updateMapReadNotice(payload["warnings"] as? [String] ?? object(payload["info"])["fileWarnings"] as? [String])
                 run { _ = try await self.engine.request("getMapStatistics") }
-            }
-            if name == "meta", textValue(payload["source"]) == "open",
-               let warnings = object(payload["info"])["fileWarnings"] as? [String], !warnings.isEmpty {
-                showTextWindow("文件读取提示", warnings.joined(separator: "\n\n"))
             }
             run {
                 try await self.refreshSnapshot()
@@ -197,13 +223,18 @@ extension InterfaceController {
             }
         case "sceneReady":
             let incoming = payload["revision"] as? Int ?? 0
-            if textValue(payload["sceneId"]) == sceneID && incoming < revision { return }
-            cityGrowth.close()
-            if !staticMode, case .loading = mapPlaceholder.state { showMapState(.loading("正在绘制地图…")) }
-            presentedScene = nil
-            completePreviewScene = nil
-            sceneID = textValue(payload["sceneId"]); revision = incoming
-            previewLayerWrites = previewLayerWrites.filter { $0.value == previewIdentity }
+            let scene = textValue(payload["sceneId"])
+            guard !staticMode, !scene.isEmpty, incoming >= revision else { return }
+            if scene != sceneID || incoming != revision {
+                cityGrowth.close()
+                presentedScene = nil
+                completePreviewScene = nil
+                sceneID = scene; revision = incoming
+                previewLayerWrites.removeAll()
+            } else if payload["completion"] as? String == "base", completePreviewScene == previewIdentity {
+                return
+            }
+            updateMapReadNotice(payload["warnings"] as? [String])
             viewer.send(["type":"loadScene", "manifestUrl":payload["manifestUrl"] ?? "", "sceneId":sceneID,
                          "revision":revision, "preserveArtwork":cityDraft != nil])
             #if CMM_INTEGRATION_CHECKS
@@ -230,18 +261,30 @@ extension InterfaceController {
             cityGrowth.receive(type, frame)
             return
         }
-        if ["sceneLoaded","selectionChanged","selectionCleared","objectSelected","objectSelectionCleared"].contains(type) {
-            guard textValue(frame["sceneId"]) == sceneID, frame["revision"] as? Int == revision else { return }
+        let scene = previewIdentity
+        if ["sceneLoaded", "scenePresentationReady", "selectionChanged", "selectionCleared",
+            "objectSelected", "objectSelectionCleared"].contains(type) {
+            guard !staticMode, !scene.scene.isEmpty, textValue(frame["sceneId"]) == scene.scene,
+                  frame["revision"] as? Int == scene.revision else { return }
         }
-        if type == "sceneLoaded", frame["completion"] as? String == "complete" {
-            completePreviewScene = previewIdentity
+        let wasComplete = completePreviewScene == scene
+        if type == "sceneLoaded" {
+            if let bundle = frame["bundleId"] as? String {
+                run { [self] in
+                    _ = try await engine.request("previewPresented", ["bundleId": bundle, "revision": scene.revision,
+                        "completion": frame["completion"] ?? "complete", "performance": frame["performance"] ?? [:]])
+                }
+            }
+            if frame["completion"] as? String == "base" {
+                if wasComplete { return }
+            } else { completePreviewScene = scene }
         }
-        if previewIdentity.isPresented(by: frame) {
-            if !staticMode, cityDraft == nil, case .loading = mapPlaceholder.state { showMapState(.ready) }
-            if type == "sceneLoaded" && cityDraft == nil && mapPlaceholder.state == .ready && !staticMode && context != "metro" {
+        if scene.isPresented(by: frame), presentedScene != scene || (!wasComplete && completePreviewScene == scene) {
+            presentedScene = scene
+            if cityDraft == nil, case .loading = mapPlaceholder.state { showMapState(.ready) }
+            if completePreviewScene == scene, cityDraft == nil, context != "metro" {
                 showStatus(localized("就绪"), kind: .ready)
             }
-            presentedScene = previewIdentity
             cityDraft?.deliver()
             updateCommands()
         }
@@ -275,14 +318,11 @@ extension InterfaceController {
                 draft.previewFailed(); showError(AppFailure(message: textValue(frame["message"])))
             }
         case "sceneLoaded":
-            let generation = epoch, loadedScene = sceneID, loadedRevision = revision
             run { [self] in
-                guard generation == epoch, loadedScene == sceneID, loadedRevision == revision else { return }
-                _ = try await engine.request("previewPresented", ["bundleId":frame["bundleId"] ?? "", "revision":loadedRevision,"completion":frame["completion"] ?? "complete", "performance":frame["performance"] ?? [:]])
-                guard generation == epoch, loadedScene == sceneID, loadedRevision == revision else { return }
-                try await refreshSnapshot(); try await applySceneState()
+                guard scene == previewIdentity, !staticMode else { return }
+                try await applySceneState(presentation: frame["completion"] as? String ?? "complete")
                 #if CMM_INTEGRATION_CHECKS
-                guard generation == epoch, loadedScene == sceneID, loadedRevision == revision else { return }
+                guard scene == previewIdentity, !staticMode else { return }
                 smoke?.sceneLoaded(frame)
                 #endif
             }
@@ -296,7 +336,8 @@ extension InterfaceController {
             selectedObject = nil; buildInspector()
         case "requestLayerVisibility": requestPreviewLayer(frame)
         case "requestMapRotation": requestMapRotation(frame)
-        case "sceneDetailError", "renderError":
+        case "sceneDiscarded" where frame["outcome"] as? String == "stale": break
+        case "sceneDetailError", "renderError", "sceneDiscarded":
             if frame["sceneId"] != nil && (textValue(frame["sceneId"]) != sceneID || frame["revision"] as? Int != revision) { return }
             if type == "sceneDetailError" || frame["fatal"] as? Bool == false { showStatus(textValue(frame["message"])); return }
             let error = AppFailure(payload: frame)
@@ -305,14 +346,23 @@ extension InterfaceController {
         default: break
         }
     }
-    func applySceneState(theme suppliedTheme: JSON? = nil, waitForPaint: Bool = false) async throws {
-        guard cityDraft == nil else { return }
-        let generation = epoch, targetScene = sceneID, targetRevision = revision, targetContext = context
+    func applySceneState(theme suppliedTheme: JSON? = nil, waitForPaint: Bool = false, presentation: String? = nil) async throws {
+        let scene = previewIdentity, targetContext = context, version = snapshotVersion
+        func current() -> Bool {
+            scene == previewIdentity && targetContext == context && cityDraft == nil && !staticMode
+                && !(presentation == "base" && completePreviewScene == scene)
+        }
+        guard current() else { return }
         let theme: JSON
         if let suppliedTheme { theme = suppliedTheme }
         else { theme = try await engine.request("getPreviewTheme", ["map":targetContext == "map"]) }
-        guard generation == epoch, targetScene == sceneID, targetRevision == revision,
-              targetContext == context, cityDraft == nil else { return }
+        guard current() else { return }
+        if presentation != nil {
+            let state = try await engine.request("getSnapshot")
+            guard current(), state["documentEpoch"] as? Int == epoch else { return }
+            // Match WinUI: refresh scene settings without rebuilding the window or overwriting a newer edit.
+            if snapshotVersion == version { snapshot = state }
+        }
         var commands: [JSON] = [["type":"applyTheme","theme":theme,"sceneId":sceneID,"revision":revision]]
         for (key,value) in viewerLayers() {
             commands.append(["type":"setLayerVisibility","layer":key,"visible":value,"sceneId":sceneID,"revision":revision])
@@ -324,11 +374,12 @@ extension InterfaceController {
         commands.append(["type":"setOutputRotation","rotation":object(snapshot["output"])["rotation"] ?? 0])
         if waitForPaint {
             try await viewer.applyAndPresent(commands)
-            guard generation == epoch, targetScene == sceneID, targetRevision == revision, targetContext == context else { return }
+            guard current() else { return }
         } else {
             for command in commands { viewer.send(command) }
         }
         sendPreviewUiState()
+        if presentation != nil { sendMapLabelVisibility() }
     }
     func viewerLayers() -> JSON {
         var layers = object(snapshot["layers"])
@@ -502,9 +553,11 @@ extension InterfaceController {
         if rmp.cancelGeneration() { return }
         run { [self] in
             if pendingCityEditors != nil {
+                let document = epoch
                 let result = try await engine.request("cancelDocumentOpen")
-                if result["cancelled"] as? Bool == true {
+                if document == epoch, result["cancelled"] as? Bool == true {
                     finishCityRead()
+                    showMapState(.empty("尚未打开城市"))
                     showStatus(localized("任务已取消"), kind: .ready)
                 }
                 return

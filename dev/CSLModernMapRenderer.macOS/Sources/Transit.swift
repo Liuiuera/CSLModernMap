@@ -81,7 +81,7 @@ extension InterfaceController {
               !rmp.busy, snapshot["hasDocument"] as? Bool == true else { return }
         run { [self] in
             let draft = cityDraft
-            let response = try await engine.request("getTransitLines", ["metro": metro, "draft": draft != nil])
+            let response = try await engine.request("getTransitLines", ["context": target, "draft": draft != nil])
             guard epoch == generation, context == target, engineReady, !busy, !rmp.busy,
                   !fieldWriting, fieldQueue.isEmpty,
                   let documentEpoch = response["documentEpoch"] as? Int, documentEpoch == generation else { return }
@@ -107,7 +107,7 @@ extension InterfaceController {
                     if let reason = selector.unavailableReason?() { throw AppFailure(message: reason) }
                     let reservation = draft?.reserveTransitRefresh()
                     defer { if let reservation { draft?.clearUnusedTransitRefresh(reservation) } }
-                    _ = try await self.engine.request("setTransitLines", ["metro": metro,
+                    _ = try await self.engine.request("setTransitLines", ["context": target,
                         "documentEpoch": documentEpoch, "lineIds": selector.selection.payload, "draft": draft != nil])
                     selector.window.dirty = false; selector.window.saving = false; selector.window.close()
                     guard self.epoch == documentEpoch else { return }

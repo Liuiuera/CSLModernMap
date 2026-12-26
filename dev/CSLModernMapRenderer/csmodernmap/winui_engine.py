@@ -436,6 +436,7 @@ class EngineServer:
         try:
             return self.transport.serve(self.handle)
         finally:
+            self.exports.stop_phone()
             self._flush_settings()
             self.samples.close()
             self.preview.close()

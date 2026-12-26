@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from typing import Iterable
+from dataclasses import replace
 
 from .model import (
     DisplayName,
@@ -62,16 +63,6 @@ def _polygon(value: Polygon | None, dx: float, dz: float,
     return Polygon(tuple(_v2(point, dx, dz, quantum) for point in value.points))
 
 
-def _polygon_area(value: Polygon) -> float:
-    points = value.points
-    if len(points) < 3:
-        return 0.0
-    return abs(sum(
-        points[index - 1].x * point.z - point.x * points[index - 1].z
-        for index, point in enumerate(points)
-    )) / 2.0
-
-
 def _all_coordinates(document: MapDocument) -> Iterable[tuple[float, float]]:
     for node in document.nodes:
         yield node.pos.x, node.pos.z
@@ -82,6 +73,9 @@ def _all_coordinates(document: MapDocument) -> Iterable[tuple[float, float]]:
         for point in building.footprint.points:
             yield point.x, point.z
     for district in document.districts:
+        if district.grid_outline:
+            for x, z, _, _ in district.grid_outline.rectangles(district.grid_cell):
+                yield x, z
         for point in district.grid_points:
             yield point.x, point.z
         if district.boundary:
@@ -124,11 +118,11 @@ def _mark_derived_refs(document: MapDocument, removed_buildings: set[int]) -> No
         "route": {item.id for item in document.routes},
     }
     for poi in document.derived.pois:
-        ref = poi.primary_ref
+        ref = poi.source
         if ref.kind in core_ids and ref.id not in core_ids[ref.kind]:
-            poi.primary_ref = ObjectRef(ref.kind, ref.id, dropped=True)
+            poi.source = ObjectRef(ref.kind, ref.id, dropped=True)
         elif ref.kind == "building" and ref.id in removed_buildings:
-            poi.primary_ref = ObjectRef(ref.kind, ref.id, dropped=True)
+            poi.source = ObjectRef(ref.kind, ref.id, dropped=True)
     for label in document.derived.labels:
         ref = label.ref
         if ref.kind in core_ids and ref.id not in core_ids[ref.kind]:
@@ -197,8 +191,13 @@ def anonymize(
             building.footprint, dx, dz, quantize, keep_geometry)
         building.name = ""
         building.display_name = _anonymous_name(building.display_name)
+        building.address = building.brand_name = ""
         building.source_raw = ""
     for district in result.districts:
+        if district.grid_outline:
+            x, z = district.grid_outline.origin
+            origin = (_round_grid(x-dx, quantize), _round_grid(z-dz, quantize))
+            district.grid_outline = replace(district.grid_outline, origin=origin) if keep_geometry else None
         district.grid_points = [_v2(point, dx, dz, quantize)
                                 for point in district.grid_points]
         district.boundary = _polygon(
@@ -212,7 +211,7 @@ def anonymize(
     if drop_small_buildings:
         kept = []
         for building in result.buildings:
-            if _polygon_area(building.footprint) < _SMALL_BUILDING_AREA:
+            if building.footprint.area < _SMALL_BUILDING_AREA:
                 removed_buildings.add(building.id)
             else:
                 kept.append(building)
@@ -241,7 +240,6 @@ def anonymize(
     for poi in result.derived.pois:
         poi.anchor = _v3(poi.anchor, dx, dz, quantize)
         poi.name = _anonymous_name(poi.name)
-        poi.name_pool_key = ""
         poi.pool_key = ""
     for body in result.derived.water_bodies:
         body.polygon = _polygon(body.polygon, dx, dz, quantize, keep_geometry)

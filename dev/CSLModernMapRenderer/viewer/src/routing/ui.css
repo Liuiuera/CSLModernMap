@@ -1,8 +1,5 @@
 .navigation-control, .navigation-route-popup, .preview-transit-details {
-  --nav-surface: #fbfbfb; --nav-control: #fff; --nav-text: #202020; --nav-secondary: #666;
-  --nav-border: #dedede; --nav-hover: #f3f3f3; --nav-selected: #edf3f8;
-  --nav-accent: #0067c0; --nav-on-accent: #fff; --nav-shadow: #0002;
-  font: 14px/1.45 'Segoe UI Variable Text', 'Segoe UI', 'Microsoft YaHei UI', sans-serif;
+  --nav-on-accent: #fff; --nav-shadow: #0002;
   color: var(--nav-text);
 }
 .navigation-control { position: absolute; top: 12px; left: 12px; z-index: 10; max-width: calc(100% - 24px); }
@@ -122,6 +119,21 @@
 .navigation-endpoint:nth-child(2) .navigation-endpoint-label { color: var(--nav-destination, #b34556); }
 .navigation-endpoint-label, .navigation-route-label { display: flex; align-items: center; gap: 8px; }
 .navigation-status, .navigation-export-notice { margin: 2px 4px; color: var(--nav-secondary); font-size: 12px; }
+.navigation-reveal {
+  position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none;
+  fill: none; stroke-linecap: round; stroke-linejoin: round;
+  stroke-dasharray: 1 1; stroke-dashoffset: 1;
+}
+.navigation-status.is-busy { display: flex; align-items: center; gap: 9px; color: var(--nav-text); }
+.navigation-status.is-busy::before {
+  content: ''; flex: none; width: 16px; height: 16px; border: 2px solid var(--nav-border);
+  border-top-color: var(--nav-accent); border-right-color: var(--nav-accent);
+  border-radius: 50%; animation: navigation-wait .8s linear infinite;
+}
+@keyframes navigation-wait { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .navigation-status.is-busy::before { animation: none; }
+}
 .navigation-setup-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
 .navigation-setup-actions .navigation-status:not(:empty) { flex: 1 1 125px; min-width: 0; }
 .navigation-setup-actions:not(:has(> :not(.navigation-status, [hidden]), > .navigation-status:not(:empty))) { display: none; }
@@ -212,13 +224,10 @@
   background: #0067c0; color: white; font: 600 12px/1.4 'Segoe UI', sans-serif; cursor: grab; box-shadow: 0 1px 5px #0007; }
 .navigation-pin.destination { background: #c52a3a; }
 html[data-ui-appearance="dark"] :is(.navigation-control, .navigation-route-popup, .preview-transit-details) {
-  --nav-surface: #2c2c2c; --nav-control: #323232; --nav-text: #f5f5f5; --nav-secondary: #bcbcbc;
-  --nav-border: #494949; --nav-hover: #3a3a3a; --nav-selected: #313e47;
-  --nav-accent: #60cdff; --nav-on-accent: #17242c; --nav-shadow: #0005;
+  --nav-on-accent: #17242c; --nav-shadow: #0005;
   --nav-destination: #f0909d;
 }
 @media (max-width: 520px) {
-  .navigation-panel { position: fixed; left: 8px; right: 8px; bottom: 30px; width: auto; max-width: none; max-height: 55vh; }
   .navigation-control input:not([type="checkbox"]) { font-size: 16px; }
 }
 @media (pointer: coarse) {

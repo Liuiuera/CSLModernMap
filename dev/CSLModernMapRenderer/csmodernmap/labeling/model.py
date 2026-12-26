@@ -1,6 +1,6 @@
 """定义标注候选对象和渲染作业数据结构。
 
-这些对象承载标注身份，不包含 Pillow 对象、字体或放置状态；渲染器仍使用兼容的 MapData。"""
+这些对象承载标注身份，不包含 Pillow 对象、字体或放置状态。"""
 from __future__ import annotations
 
 from dataclasses import dataclass, field

@@ -15,12 +15,10 @@ from .engine import (appearance, artwork_config, artwork_queue, document as docu
                      settings as preferences, tasks, theme_catalog, transit_data, visibility)
 from .engine.appearance import STYLE_FIELD_PATHS, road_level_read, road_level_style_key
 from .engine.document import city_info as _extract_city_info
-from .engine.render_inputs import PREVIEW_SIZE, resolution_to_pixels as _resolution_to_pixels
 from .engine.settings import RECENT_MAX
 from .engine.theme_catalog import THEME_CHOICES, _LEGACY_THEME_NAMES, _theme_stem_for
 from .engine.transit_data import build_line_catalog as _build_transit_line_catalog
 from .export import export_png
-from .output_profiles import normalize_output_profiles
 from .performance import PerformanceRecorder, debug_performance_enabled
 from .preview_scene import PreviewSceneServer
 from .regions import closeup_region
@@ -62,7 +60,6 @@ class GuirBackend:
         self.theme_migration_issues: list[str] = []
         self.theme_load_error = ""
         self._preset_updates = None
-        self.size = 4096
         self.watermark_text = ""
         self.facility_poi_overrides: dict[str, dict] = {}
         self._map_line_ids = None
@@ -193,7 +190,6 @@ class GuirBackend:
     apply_satellite_recommendations = visibility.apply_satellite_recommendations
     map_layer_visibility = visibility.map_layer_visibility
 
-    _region_renderable = staticmethod(selection.region_renderable)
     reset_region_selection = selection.reset_region_selection
     set_region_selection = selection.set_region_selection
 
@@ -266,12 +262,8 @@ class GuirBackend:
         """只选择一次局部范围，让 WebGL 和导出共用相同边界。"""
         if self.session is None:
             return None
-        return closeup_region(self.session._legacy_view(), scene, rng=random.Random(seed),
+        return closeup_region(self.session.document, scene, rng=random.Random(seed),
                               require_features=require_features)
-
-    def quick_preview(self, callbacks: dict | None = None) -> bool:
-        """兼容旧调用名：中央预览现在重新编译完整 Scene。"""
-        return self.compile_preview_scene(callbacks)
 
     def start_preview_server(self) -> str:
         """启动仅监听 loopback 的 Viewer/Scene 同源服务。"""
@@ -296,10 +288,8 @@ class GuirBackend:
 
     get_output_profile = render_inputs.get_output_profile
     set_output_profile = render_inputs.set_output_profile
-    set_size = render_inputs.set_size
     set_rotation = render_inputs.set_rotation
     _apply_rotation = render_inputs.apply_rotation
-    set_aa = render_inputs.set_aa
     world_rect = render_inputs.world_rect
     range_tile_grid = render_inputs.range_tile_grid
     has_outside_terrain = render_inputs.has_outside_terrain
@@ -308,8 +298,6 @@ class GuirBackend:
     _capture_ui_state = render_inputs.capture_ui_state
     _attach_poi_render_config = render_inputs.attach_poi_render_config
     _base_job = render_inputs.base_job
-    _build_job = render_inputs.build_job
-    _build_transit_job = render_inputs.build_transit_job
     capture_png_export_job = render_inputs.capture_png_export_job
     build_png_export_job = render_inputs.build_png_export_job
 

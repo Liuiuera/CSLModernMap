@@ -21,7 +21,7 @@ from .model import (
 # RenderJob 仅为旧版标注调用方保留导出，标准值对象位于 CMM；此别名计划于 2027 年 6 月 30 日移除。
 from .pipeline import LabelPipeline
 from .placers import (
-    LegacyBaseTextPlacer,
+    BaseTextPlacer,
     PlaceSpace,
     normalize_angle,
 )
@@ -50,7 +50,7 @@ __all__ = [
     "Label", "LabelAnchor", "LabelKind", "LabelSource", "PlacedLabel",
     "RenderJob", "derive_label_id", "label_id", "stable_label_id",
     "LabelPipeline",
-    "LegacyBaseTextPlacer", "PlaceSpace", "normalize_angle",
+    "BaseTextPlacer", "PlaceSpace", "normalize_angle",
     "RuleDecision", "RuleSet", "RuleTable", "load_rule_table", "load_rules",
     "rules_path", "visibility_overrides", "STYLE_REFERENCES", "resolve",
     "resolve_for_type", "resolve_with_override", "style_ref_for",

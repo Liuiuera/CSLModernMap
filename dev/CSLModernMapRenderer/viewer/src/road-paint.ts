@@ -1,3 +1,4 @@
+import {metersPerPixelAtZero} from './routing/geometry';
 import type {ExpressionSpecification as Expr} from 'maplibre-gl';
 import {trafficRamp} from './traffic-paint';
 
@@ -74,19 +75,17 @@ export function roadWidth(theme: Theme, layer: RoadLayer): Expr {
   return layer.paint === 'border' ? ['+', width, roadToken(theme, 'borderPx', 0)] : width;
 }
 
-export const LOCAL_METERS_PER_DEGREE = 111195;
-// 路线宽度使用 256px 瓦片基准，MapLibre 实际投影与路况层使用 512px。
-const pixelsPerMeter = (z: number) => 2 ** z / 156543.03392804097 * (2 * Math.PI * 6378137 / 360) / LOCAL_METERS_PER_DEGREE;
+const pixelsPerMeter = (z: number) => 2 ** z / (2 * metersPerPixelAtZero);
 const zoomStops = Array.from({length: 25}, (_, z) => z);
 function byZoom(value: (z: number) => Expr): Expr {
   return ['interpolate', ['exponential', 2], ['zoom'], ...zoomStops.flatMap(z => [z, value(z)])] as Expr;
 }
-export function navigationWidth(theme: Theme, casing: boolean): Expr {
-  const alternative: Expr = ['==', ['get', 'alternative'], true];
+export function navigationWidth(theme: Theme, casing: boolean, alternative = false): Expr {
   const width = roadToken(theme, 'lineWidth', 0);
   return byZoom(z => ['case', ['==', ['get', 'mode'], 'RIDE'], casing ? 10 : 6,
-    ['+', casing ? 6 : 0, ['max', ['case', alternative, 5, 8],
-      ['*', ['case', alternative, 1.3, 1.6], ['case', ['>', ['get', 'surfaceWidth'], 0],
+    ['==', ['get', 'mode'], 'OVERVIEW'], (casing ? 6 : 0) + (alternative ? 5 : 8),
+    ['+', casing ? 6 : 0, ['max', alternative ? 5 : 8,
+      ['*', alternative ? 1.3 : 1.6, ['case', ['>', ['get', 'surfaceWidth'], 0],
         ['*', ['get', 'surfaceWidth'], pixelsPerMeter(z)], width]]]]]);
 }
 export function navigationWidthMeters(theme: Theme, properties: Record<string, unknown>): number {

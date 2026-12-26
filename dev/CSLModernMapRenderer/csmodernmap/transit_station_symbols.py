@@ -6,10 +6,6 @@ from PIL import Image
 from ._paths import resource_dir
 
 
-def station_circle_metrics(diameter: float) -> tuple[float, float]:
-    return diameter / 2, min(1.5, diameter / 8)
-
-
 @lru_cache(maxsize=1)
 def interchange_master() -> Image.Image:
     with Image.open(resource_dir('resources')/'icons/rmp/chongqingrt-int.png') as source:

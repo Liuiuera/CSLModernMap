@@ -37,13 +37,15 @@ def node_router(tmp_path_factory):
 const fs = require('node:fs'), path = require('node:path'), {pathToFileURL} = require('node:url');
 const viewer = process.argv[1], output = process.argv[2];
 const ts = require(path.join(viewer, 'node_modules/typescript'));
-const modules = {'ngraph.graph': 'ngraph.graph/index.js', 'ngraph.path': 'ngraph.path/dist/ngraph.path.es.js', 'flatbush': 'flatbush/index.js', 'flatqueue': 'flatqueue/index.js'};
-for (const name of ['types', 'geometry', 'itinerary', 'candidates', 'line-timing', 'journey-timing', 'time-planner', 'router', 'worker', 'line-inspection']) {
+const modules = {'polygon-clipping': 'polygon-clipping/dist/polygon-clipping.cjs.js', 'ngraph.graph': 'ngraph.graph/index.js', 'ngraph.path': 'ngraph.path/dist/ngraph.path.es.js', 'flatbush': 'flatbush/index.js', 'flatqueue': 'flatqueue/index.js'};
+for (const name of ['types', 'geometry', 'itinerary', 'candidates', 'line-timing', 'journey-timing', 'time-planner',
+    'router', 'worker', 'line-inspection', 'turn-arrows', 'route-geometry', 'route-stroke', '../traffic-paint']) {
   const source = fs.readFileSync(path.join(viewer, 'src/routing', name+'.ts'), 'utf8');
   let code = ts.transpileModule(source, {compilerOptions: {module: ts.ModuleKind.ES2022, target: ts.ScriptTarget.ES2022}}).outputText;
   code = code.replace(/from ['"]\.\/([\w-]+)['"]/g, "from './$1.mjs'");
   for (const [key, value] of Object.entries(modules)) code = code.replaceAll("'"+key+"'", JSON.stringify(pathToFileURL(path.join(viewer, 'node_modules', value)).href));
-  fs.writeFileSync(path.join(output, name+'.mjs'), code);
+  code = code.replace("'../traffic-paint'", "'./traffic-paint.mjs'");
+  fs.writeFileSync(path.join(output, path.basename(name)+'.mjs'), code);
 }
 const poiAnchors = fs.readFileSync(path.join(viewer, 'src/poi-anchors.ts'), 'utf8');
 fs.writeFileSync(path.join(output, 'poi-anchors.mjs'), ts.transpileModule(poiAnchors,
@@ -67,6 +69,8 @@ for (const query of input.queries) {
   try {
     if (query.combine) return await transitCandidates(query.combine, input.package.graphRevision,
       new Map(input.package.transit.edges.map(edge=>[edge.id,edge])), input.package.transit.costModel.preferences.balanced);
+    if (query.inspectTime) return inspectLineDirections(input.package.transit, query.inspectTime)
+      .map(direction => direction.elapsedSeconds);
     if (query.inspectLine) return inspectLineDirections(input.package.transit, query.inspectLine)
       .map(direction => direction.edges.map(edge => edge.fromStopIndex));
     if (query.ridePois) {
@@ -91,6 +95,11 @@ for (const query of input.queries) {
       if (workerReply.status !== 'ok') return workerReply;
       await handleWorkerMessage({data: {...identity, type: 'drivingCandidatesQuery', requestId: 2,
         origin: snap(query.origin), destination: snap(query.destination), ...query.preferences}});
+      if (query.prepare && workerReply.status === 'ok') {
+        const paints = new Map(input.package.edges.map(edge => [edge.id, {properties: {physicalWidth: 12}, width: 6}]));
+        await handleWorkerMessage({data: {...identity, type: 'prepareDrivingRoutes', requestId: 3,
+          candidates: workerReply.result, paints}});
+      }
       return workerReply;
     }
     router ??= new Router(input.package);
@@ -383,6 +392,38 @@ def test_driving_candidates_merge_paths_and_preserve_highway_preference(node_rou
     for candidates, avoid in ((all_routes, False), (local_routes, True)):
         for candidate in candidates:
             assert candidate['route'].get('avoidHighways', False) is avoid
+
+
+def test_worker_prepares_distinct_driving_routes_without_simulation_cuts(node_router):
+    source = driving_alternatives((20, 'BRANCH', None), (21, 'HIGHWAY', [50, 0, 30]))
+    source.networks[1].car_speed.update(forward=5)
+    source.networks[2].car_speed.update(forward=30)
+    package = compile_navigation(source)
+    options = {**query([10, .5], [30, .5]), 'worker': True}
+    candidates, prepared = node_router(package, [options, {**options, 'prepare': True}])['results']
+    assert prepared['status'] == 'ok' and prepared['requestId'] == 3
+    assert len(prepared['result']) == 2
+    for candidate, drawing in zip(candidates['result'], prepared['result'], strict=True):
+        route = candidate['route']
+        assert drawing['profile'] == route['costProfile']
+        assert [part['edge']['id'] for part in drawing['parts']] == route['edgeIds']
+        assert len(drawing['strokes']) == 3
+        assert drawing['strokes'][-1]['properties']['routeEnd'] == pytest.approx(route['distanceM'])
+        assert all(f['properties']['routeProfile'] == drawing['profile'] for f in drawing['strokes'] + drawing['arrows'])
+
+
+def test_driving_overview_simplifies_across_traffic_boundary(node_router):
+    nodes = {1: [0, 0, 0], 2: [50, 0, 5], 3: [100, 0, 0], 4: [100, 0, 100]}
+    source = driving_document([(11, 1, 2, True), (12, 2, 3, True), (13, 3, 4, True)], nodes)
+    source.traffic['segments'][0]['lanes'][0]['congestion'] = .9
+    options = {**query([11, 0], [13, 1]), 'worker': True, 'prepare': True}
+    route = node_router(compile_navigation(source), [options])['results'][0]['result'][0]
+    first, second = route['overview']
+    a, b = first['geometry']['coordinates'], second['geometry']['coordinates']
+    assert [first['properties']['congestion'], second['properties']['congestion']] == [.9, 0]
+    assert a[-1] == b[0] and a[-1][0] == 0
+    assert b[-2][0] == 0 and b[-1][0] < 0  # 保留直角转弯
+    assert route['parts'][0]['points'][-1] == nodes[2]
 
 
 def driving_alternatives(*roads):

@@ -67,7 +67,11 @@ public sealed partial class MainWindow : Window
         Title = "CSLModernMap";
         SizeInitialWindow();
         // 主题变化通知中避免重写功能区资源。
-        Root.ActualThemeChanged += (_, _) => Root.DispatcherQueue.TryEnqueue(ApplyRibbonColors);
+        Root.ActualThemeChanged += (_, _) => Root.DispatcherQueue.TryEnqueue(() =>
+        {
+            ApplyRibbonColors();
+            SendPreviewAppearance();
+        });
         ExtendsContentIntoTitleBar = true;
         SetTitleBar(AppTitleBar);
         AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "app.ico"));
@@ -137,6 +141,9 @@ public sealed partial class MainWindow : Window
             UpdateScaleAndLayout();
 
             await InitializeAsync(startupError);
+#if DEBUG
+            if (DualBay.Directory is not null) await RunDualBayAsync();
+#endif
         };
         Root.SizeChanged += (_, _) => UpdateScaleAndLayout();
     }
@@ -523,6 +530,9 @@ public sealed partial class MainWindow : Window
 
     private async Task OpenCityAsync()
     {
+#if DEBUG
+        if (DualBay.Directory is not null) { await OpenPathAsync(DualBay.Map); return; }
+#endif
         var picker = new FileOpenPicker();
         WinRT.Interop.InitializeWithWindow.Initialize(picker, WinRT.Interop.WindowNative.GetWindowHandle(this));
         picker.FileTypeFilter.Add(".mmap");
@@ -1266,6 +1276,7 @@ public sealed partial class MainWindow : Window
             {
                 if (_viewerReady) return;
                 _viewerReady = true;
+                SendPreviewAppearance();
                 SendInspectorSession();
                 SendViewer(new { type = "setLanguage", language = UiLanguage.Language });
                 SendViewer(new { type = "setPreviewQuality",

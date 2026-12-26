@@ -33,17 +33,13 @@ class BlockGeometry:
         for b in getattr(mapdata, "buildings", ()):
             if b.id not in wanted:
                 continue
-            points = getattr(b, "points", None)
-            if points is None:
-                points = getattr(getattr(b, "footprint", None), "points", ())
-            polygon = [(p.x, p.z) for p in points]
+            polygon = [(p.x, p.z) for p in b.footprint.points]
             if not polygon:
                 continue
             self.polygons[b.id] = polygon
             bounds = (min(p[0] for p in polygon), min(p[1] for p in polygon),
                       max(p[0] for p in polygon), max(p[1] for p in polygon))
             self.bounds[b.id] = bounds
-            # 搜索半径保守涵盖较大或旋转的建筑地块。
             self.max_extent = max(self.max_extent, math.hypot(
                 bounds[2] - bounds[0], bounds[3] - bounds[1]))
 

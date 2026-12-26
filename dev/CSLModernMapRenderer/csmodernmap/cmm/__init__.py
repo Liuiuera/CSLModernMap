@@ -45,6 +45,7 @@ from .model import (
     StopKind,
     Terrain,
     TransitKind,
+    normalize_transit_kind,
     TransitLine,
     Vec2,
     Vec3,
@@ -73,8 +74,6 @@ from .transit_domain import (
     StopKey,
     TransitModel,
     TransitVisibility,
-    normalize_stop_kind,
-    normalize_transit_kind,
     stable_group_id,
 )
 
@@ -93,7 +92,7 @@ __all__ = [
     "NetworkKind", "RoadLevel", "SegmentMode", "TransitKind", "StopKind", "BuildingRole",
     "ZoneKind", "FacilityKind", "Direction", "GeomKind",
     "StopKey", "LineGroup", "StationMergeParams", "GroupingParams", "JobParams",
-    "TransitVisibility", "RouteView", "TransitModel", "normalize_stop_kind",
+    "TransitVisibility", "RouteView", "TransitModel",
     "normalize_transit_kind",
     "stable_group_id", "anonymize",
 ]

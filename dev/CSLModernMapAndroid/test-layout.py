@@ -1,0 +1,160 @@
+from playwright.sync_api import sync_playwright
+from mmap import mmap, ACCESS_READ
+import os
+from pathlib import Path
+from urllib.parse import urlparse
+base = Path(__file__).resolve().parent
+out = base/'build/screenshots'
+out.mkdir(parents=True, exist_ok=True)
+index = base/'build/phone/assets'
+if not os.environ.get('CMM_QUAN_HTML'):
+    raise SystemExit('Set CMM_QUAN_HTML to a local 泉都 HTML export before running layout checks.')
+with Path(os.environ['CMM_QUAN_HTML']).open('rb') as src:
+    with mmap(src.fileno(), 0, access=ACCESS_READ) as html:
+        marker = b'<script>window.__CSL_SCENE__='
+        start = html.find(marker)
+        assert start >= 0
+        start += len(marker)
+        end = html.find(b';</script>', start)
+        assert end > start
+        scene = html[start:end]
+def local(r):
+    u=urlparse(r.request.url)
+    k=u.path.lstrip('/')
+    if u.netloc!='appassets.androidplatform.net': return r.abort()
+    if k=='map.json': return r.fulfill(content_type='application/json',body=scene)
+    if k in ['index.html','preview-errors.js','boot.js','assets/phone.js','assets/phone.css','assets/maplibre-gl-csp-worker.js']: return r.fulfill(path=index/k)
+    r.abort()
+with sync_playwright() as tool:
+    b=tool.chromium.launch(args=['--enable-unsafe-swiftshader'])
+    p=b.new_page(viewport={'width':360,'height':720},is_mobile=True,has_touch=True,locale='zh-CN',device_scale_factor=1,service_workers='block')
+    p.route('**/*',local)
+    p.set_default_timeout(30000)
+    p.on('console',lambda m:print(m.text[:120], flush=True) if m.text.startswith("CMM") or m.type=='error' else None)
+    p.on('pageerror',lambda m:print(str(m)[:150], flush=True))
+    errors=[]
+    p.on('pageerror',lambda e:errors.append(str(e)[:150]))
+    p.goto('https://appassets.androidplatform.net/index.html')
+    tap=lambda s:p.locator(s).first.tap()
+    def check(name,selectors):
+        p.wait_for_timeout(480)
+        data=p.evaluate("""s=>[...document.querySelectorAll(s)].filter(it=>it.getClientRects().length).map(it=>{
+          const r=it.getBoundingClientRect();return [it.ariaLabel||it.innerText.slice(0,14),r.left>=-1&&r.right<=innerWidth+1&&r.top>=-1&&r.bottom<=innerHeight+1&&it.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)),Math.round(r.width),Math.round(it.scrollWidth)]})""",selectors)
+        print(name,data,flush=True)
+        p.screenshot(path=out/('width-'+name+'.png'))
+        assert all(r[1] for r in data) and data
+    p.wait_for_selector('.navigation-control>button', timeout=120000)
+    for _ in range(240):
+        if p.evaluate("window.__CSL_NATIVE_CAMERA__?.().limit != null"): break
+        p.wait_for_timeout(250)
+    else: raise AssertionError('Map camera did not lock')
+    def camera_inside():
+        camera = p.evaluate('window.__CSL_NATIVE_CAMERA__()')
+        bounds, view = camera['limit'], camera['visible']
+        print('viewport', p.viewport_size, 'zoom', round(camera['zoom'],3), 'bounds', view,flush=True)
+        assert all(bounds[0][i]-1e-7 <= view[0][i] < view[1][i] <= bounds[1][i]+1e-7 for i in (0,1))
+    camera_inside()
+    tap('.map-settings')
+    assert p.locator('[data-menu-key="map_open"]').is_visible()
+    modes = ['flat', 'buildings']
+    if b'"preview3d":' in scene:
+        modes.append('terrain')
+    assert p.locator('.map-menu input[name=explore]:visible').evaluate_all(
+        'inputs => inputs.map(i=>i.value)') == modes
+    check('explore-views','.map-menu input[name=explore]')
+    tap('button[aria-label=内容缩放]')
+    for w,h in [(320,620),(412,830),(753,393),(360,720)]:
+        p.set_viewport_size({'width':w,'height':h})
+        check(f'sizes-{w}', '.map-sizes input,.map-sizes button')
+        camera_inside()
+    assert p.evaluate('window.cmmBack() && window.cmmBack()')
+    tap('.map-settings')
+    tap('button[aria-label=回到初始视角]')
+    p.wait_for_timeout(800)
+    camera_inside()
+    check('home','.map-settings,.map-compass,#preview-layers>button,.navigation-control>button:first-child')
+    tap('[data-category=map_park]')
+    p.wait_for_selector('.preview-search-option')
+    assert p.evaluate('window.cmmBack()') and not p.locator('.preview-search-results').is_visible()
+    tap('.navigation-control>button')
+    for key,value in [('origin','泉都大学'),('destination','泉都动物园')]:
+        p.locator('#navigation-'+key).fill(value)
+        tap('#navigation-place-results [role=option]')
+        p.wait_for_timeout(700)
+    p.wait_for_selector('.navigation-simulate')
+    controls='.navigation-heading-actions button,.navigation-modes button,.navigation-tools button,.navigation-pin'
+    check('360car',controls+', .navigation-simulate')
+    for w,h in [(753,393),(1280,800),(360,720)]:
+        p.set_viewport_size({'width':w,'height':h})
+        check(f'route-{w}',controls+', .navigation-simulate')
+        assert p.locator('#navigation-origin').input_value()=='泉都大学'
+        assert p.locator('#navigation-destination').input_value()=='泉都动物园'
+        if w>=672:
+            assert p.locator('.navigation-panel').bounding_box()['width']<w/2
+    tap('.navigation-preferences-toggle')
+    check('360pref',controls)
+    tap('[data-mode=transit]')
+    p.wait_for_selector('.navigation-choice')
+    check('360bus',controls)
+    p.set_viewport_size({'width':320,'height':620})
+    tap('.navigation-fit')
+    check('320bus',controls)
+    tap('[data-mode=drivingMode]')
+    p.wait_for_selector('.navigation-simulate')
+    tap('.navigation-simulate')
+    p.wait_for_timeout(1700)
+    tap('.navigation-simulation-play')
+    check('320sim','.map-exit,.navigation-simulation-play,.navigation-simulation-settings-toggle')
+    camera_inside()
+    tap('.navigation-simulation-settings-toggle')
+    check('320opts','.map-dismiss,.navigation-simulation-settings-toggle,.map-cards input,.map-tuning input,.map-extras button')
+    def card_settings():
+        return p.evaluate("""() => {
+          const root=document.querySelector('.navigation-simulation-settings');
+          const values=Array.from(root.querySelectorAll('input[type=radio]:checked'),i=>i.value);
+          return [values,root.scrollWidth-root.clientWidth,root.scrollHeight-root.clientHeight,root.querySelector('.map-speed output').value]
+        }""")
+    assert card_settings()[:2] == [['buildings','heading','standard'],0]
+    assert p.locator('.navigation-simulation-options input[name=view]').evaluate_all(
+        'inputs => inputs.map(i=>i.value)') == ['flat', 'buildings']
+    for key,speed in [('slow',150),('fast',600),('fastest',1200),('standard',300)]:
+        tap('input[name=speed][value='+key+']')
+        assert card_settings()[-1]==str(speed)+' km/h'
+    tap('input[value=custom]')
+    custom=p.locator('.map-speed input')
+    custom.fill('0')
+    assert not custom.evaluate('el=>el.checkValidity()')
+    custom.fill('85.5')
+    assert custom.evaluate('el=>el.checkValidity()') and card_settings()[-1]=='85.5 km/h'
+    tap('input[value=standard]')
+    assert not custom.is_visible()
+    tap('.map-tuning input[type=checkbox]')
+    tap('input[value=flat]')
+    tap('input[value=north]')
+    assert card_settings()[0]==['flat','north','standard']
+    tap('input[value=buildings]')
+    tap('input[value=heading]')
+    assert card_settings()[0]==['buildings','heading','standard']
+    tap('.map-tuning input[type=checkbox]')
+    for w,h in [(347,683),(412,830),(753,393),(360,425)]:
+        p.set_viewport_size({'width':w,'height':h})
+        check(f'{w}x{h}', '.map-dismiss,.navigation-simulation-settings-toggle,.map-exit,.navigation-simulation-play')
+        print('cards',card_settings(),flush=True)
+        assert card_settings()[1]==0
+        camera_inside()
+        if w>=672:
+            assert card_settings()[2] == 0
+        assert p.evaluate("""() => {
+          const [header,settings,footer]=['.navigation-simulation-instruction','.navigation-simulation-settings','.navigation-simulation-footer'].map(s=>document.querySelector(s).getBoundingClientRect());
+          const separate=r=>r.bottom<=settings.top || settings.bottom<=r.top || r.right<=settings.left;
+          return separate(header) && separate(footer) && footer.bottom <= innerHeight + 1 &&
+            settings.top>=0 && settings.bottom<=innerHeight && settings.left>=0 && settings.right<=innerWidth;
+        }""")
+    p.set_viewport_size({'width':753,'height':393})
+    tap('[data-simulation-key=overview]')
+    assert card_settings()[0][0]=='flat'
+    p.wait_for_timeout(700)
+    check('landscape-overview','.navigation-pin,.navigation-simulation-settings-toggle,.map-exit')
+    print('page errors',errors,flush=True)
+    assert not errors
+    b.close()

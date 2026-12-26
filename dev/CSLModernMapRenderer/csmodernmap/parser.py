@@ -24,43 +24,74 @@ XML 结构（版本 4.1）：
 """
 from __future__ import annotations
 
+from dataclasses import dataclass
 import gzip
+import io
+import re
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-from .data import MapData, Point, SegmentType
+
+@dataclass
+class SegmentType:
+    """道路/轨道类型定义（对应 XML SegmentTypes/ST）。
+
+    由车道数据推导（对应 CSLMapView SegmentManager.Init）：
+    - highway: ST highway="true"
+    - road: 车道含 Car 车辆
+    - beautification: 纯步行/自行车道（Pedestrian/Bicycle）
+    - rail/tram/metro/monorail/cablecar: 车道 vType 分别含
+      Train/Tram/Metro/Monorail/CableCar（对应 WayType 轨道位）
+    - width: 车道总宽度（游戏内米），= max(最右lane右缘 - 最左lane左缘, 3)
+    """
+
+    name: str = ""
+    highway: bool = False
+    road: bool = False
+    beautification: bool = False
+    width: float = 0.0
+    # Vehicle + Car 车道数；道路层级以此为第一判据，旧数据缺失时为 0。
+    car_lane_count: int = 0
+    # 车道交通方向（相对段方向 sn→en）：1=单向 Forward，-1=单向 Backward，0=双向/未知。
+    # 由 ST Lanes 的 dir 属性推导（匝道等单向段用）：高速出入口方向判定依赖此值，
+    # 否则把"段方向=交通方向"当作假设（mod 匝道/游戏纠正方向时会判定反）。
+    lane_dir: int = 0
+    rail: bool = False          # 火车铁路（WayType.Rail）
+    tram: bool = False          # 有轨电车（WayType.Tram）
+    metro: bool = False         # 地铁轨道（WayType.Metro）
+    monorail: bool = False      # 单轨（WayType.Monorail）
+    cablecar: bool = False      # 缆车（WayType.CableCar）
+
+    @property
+    def is_rail(self) -> bool:
+        """是否任意轨道类型。"""
+        return self.rail or self.tram or self.metro or self.monorail or self.cablecar
 
 
 def _load_element_tree(path: str) -> ET.Element:
-    """以二进制流读取 .mmap 或 .mmap.gz，由 XML 声明决定编码。"""
+    """从二进制流读取，保留 XML 声明的编码与 gzip 支持。"""
     p = Path(path)
     with (gzip.open(p, "rb") if p.suffix.lower() == ".gz" else p.open("rb")) as stream:
+        # Expat 不直接支持旧版东亚多字节编码。只转码明确声明的文本编码。
+        header = stream.read(512)
+        stream.seek(0)
+        declared = re.match(br"""<\?xml\s+[^?]*?encoding\s*=\s*["']([\w.-]+)["']""", header)
+        if declared:
+            encoding = declared[1].decode("ascii").lower().replace("-", "_")
+            if encoding in {"gbk", "gb2312", "gb18030", "big5", "cp936", "cp950",
+                            "shift_jis", "cp932", "euc_jp", "euc_kr", "cp949"}:
+                with io.TextIOWrapper(stream, encoding=encoding) as text:
+                    return ET.parse(text, parser=ET.XMLParser(encoding="utf-8")).getroot()
         return ET.parse(stream).getroot()
-
-
-def _parse_pos(elem: ET.Element) -> Point:
-    return Point(
-        x=float(elem.get("x", 0)),
-        y=float(elem.get("y", 0)),
-        z=float(elem.get("z", 0)),
-    )
-
-
-def _parse_points(parent: ET.Element) -> list:
-    """解析父元素下的所有坐标点（P 元素）。"""
-    points = []
-    for pe in parent.findall("P"):
-        points.append(_parse_pos(pe))
-    return points
 
 
 def _parse_bool(val: str) -> bool:
     return val.strip().lower() == "true"
 
 
-def parse_segment_types(root: ET.Element, mapdata: MapData | None = None) -> dict[str, SegmentType] | None:
-    """读取道路类型。旧调用写入 MapData，CMM 加载器直接使用返回的字典。"""
-    result = {} if mapdata is None else mapdata.segment_types
+def parse_segment_types(root: ET.Element) -> dict[str, SegmentType]:
+    """从 XML 车道定义推导输入路段类型。"""
+    result = {}
     for st in root.iterfind("SegmentTypes/ST"):
         vehicles = set()
         directions = set()
@@ -103,8 +134,7 @@ def parse_segment_types(root: ET.Element, mapdata: MapData | None = None) -> dic
         if not (info.road or info.highway or info.is_rail):
             info.beautification = pedestrian or "Bicycle" in vehicles
         result[name] = info
-    if mapdata is None:
-        return result
+    return result
 
 
 def _parse_zone_grid(text: str):
@@ -144,7 +174,7 @@ TERRAIN_SIZE = 1081
 
 
 def parse_document(path: str, progress=None, *, validate: bool = True):
-    """在应用边界直接将源 XML 解析为标准 CMM 文档，不经过旧版 MapData 往返转换。"""
+    """在应用边界直接将源 XML 解析为标准 CMM 文档。"""
     from .cmm.loader import load_document
 
     return load_document(path, progress=progress, validate=validate)

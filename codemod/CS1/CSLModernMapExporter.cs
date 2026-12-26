@@ -135,7 +135,7 @@ namespace CSLModernMap.Exporter
             ExportStages.Report(progress, 20, "EXPORT_PROGRESS_TERRAIN"); yield return null;
             CaptureLayer(xml, "Terrain and water", delegate { ExportTerrain(xml, terrainManager); });
             ExportStages.Report(progress, 24, "EXPORT_PROGRESS_BUILDINGS"); yield return null;
-            CaptureLayer(xml, "Buildings", delegate { ExportBuildings(xml, buildingManager); });
+            CaptureLayer(xml, "Buildings", delegate { ExportBuildings(xml, buildingManager, districtManager); });
             ExportStages.Report(progress, 28, "EXPORT_PROGRESS_AREAS"); yield return null;
             CaptureLayer(xml, "Districts", delegate { ExportDistricts(xml, districtManager); });
             CaptureLayer(xml, "District grid", delegate { ExportDistrictGrid(xml, districtManager); });
@@ -346,7 +346,7 @@ namespace CSLModernMap.Exporter
         }
 
 
-        private void ExportBuildings(MapSnapshot xml, BuildingManager buildingManager)
+        private void ExportBuildings(MapSnapshot xml, BuildingManager buildingManager, DistrictManager districtManager)
         {
             Building[] buffer = buildingManager.m_buildings.m_buffer;
             for (int i = 0; i < buffer.Length; i++)
@@ -373,9 +373,11 @@ namespace CSLModernMap.Exporter
 
                     XMLBuilding xb = new XMLBuilding();
                     xb.Id = i;
+                    xb.DistrictId = districtManager.GetDistrict(position);
+                    xb.AccessSegmentId = building.m_accessSegment;
                     xb.BuildIndex = building.m_buildIndex;
                     xb.GrowthInitial = (building.m_flags & Building.Flags.Original) != 0;
-                    try { xb.ParkId = GetBuildingArea((ushort)i, ref building, info.m_buildingAI); }
+                    try { xb.ParkId = GetBuildingArea((ushort)i, ref building, info.m_buildingAI, districtManager); }
                     catch (Exception) { xb.ParkId = 0; }
                     xb.Name = info.name;
                     var generated = info.m_generatedInfo;
@@ -433,7 +435,7 @@ namespace CSLModernMap.Exporter
         }
 
 
-        private static byte GetBuildingArea(ushort buildingId, ref Building building, BuildingAI ai)
+        private static byte GetBuildingArea(ushort buildingId, ref Building building, BuildingAI ai, DistrictManager districts)
         {
             var campus = ai as CampusBuildingAI;
             if (campus != null)
@@ -450,6 +452,9 @@ namespace CSLModernMap.Exporter
             var cargoGate = ai as AirportCargoGateAI;
             if (cargoGate != null)
                 return cargoGate.GetArea(buildingId, ref building);
+
+            if (ai is ParkBuildingAI || ai is ParkGateAI || ai is MainCampusBuildingAI || ai is IndustryBuildingAI)
+                return districts.GetPark(building.m_position);
 
             return 0;
         }
@@ -518,12 +523,12 @@ namespace CSLModernMap.Exporter
 
         private void CaptureDistrictGrid(MapSnapshot xml, Array grid, ZoneSampler sample)
         {
-            var points = new Dictionary<int, JArray>();
+            var rings = new Dictionary<int, JArray>();
             foreach (XMLDistrict district in xml.DistrictList)
-                if (district.Id != 0) points.Add(district.Id, new JArray());
+                if (district.Id != 0) rings.Add(district.Id, null);
 
-            xml.DistrictCell = SampleZonePoints(xml, "district", grid, sample, points);
-            xml.DistrictPoints = points;
+            xml.DistrictCell = SampleZoneOutlines(xml, "district", grid, sample, rings);
+            xml.DistrictRings = rings;
         }
 
         private void ExportParkGrid(MapSnapshot xml, DistrictManager manager)
@@ -534,36 +539,56 @@ namespace CSLModernMap.Exporter
 
         private void CaptureParkGrid(MapSnapshot xml, Array grid, ZoneSampler sample)
         {
-            var points = new Dictionary<int, JArray>();
+            var rings = new Dictionary<int, JArray>();
             foreach (XMLDistrictPark park in xml.ParkList)
-                if (park.Id != 0 && park.Type != "None") points.Add(park.Id, new JArray());
+                if (park.Id != 0 && park.Type != "None") rings.Add(park.Id, null);
 
-            xml.ParkCell = SampleZonePoints(xml, "park", grid, sample, points);
-            xml.ParkPoints = points;
+            xml.ParkCell = SampleZoneOutlines(xml, "park", grid, sample, rings);
+            xml.ParkRings = rings;
         }
 
-        private static double SampleZonePoints(MapSnapshot xml, string context, Array grid,
-            ZoneSampler sample, Dictionary<int, JArray> points)
+        private static double SampleZoneOutlines(MapSnapshot xml, string context, Array grid,
+            ZoneSampler sample, Dictionary<int, JArray> rings)
         {
             int side = ZoneGridSide(xml, context, grid);
             float cell = xml.MapTileGrid.WorldSize / side;
-            bool hasPoints = false;
-            for (int row = 0; row < side; row++)
+            var zones = new ZoneOutline[256];
+            foreach (int id in rings.Keys) zones[id] = new ZoneOutline(side);
+            var previous = new ZoneOutline[side];
+            // The sentinel column and row close regions that meet the map edge.
+            for (int row = 0; row <= side; row++)
             {
                 float z = xml.MapTileGrid.OriginZ + (row + 0.5f) * cell;
-                for (int col = 0; col < side; col++)
+                ZoneOutline left = null;
+                for (int col = 0; col <= side; col++)
                 {
-                    float x = xml.MapTileGrid.OriginX + (col + 0.5f) * cell;
-                    byte id = sample(new Vector3(x, 0f, z));
-                    JArray zonePoints;
-                    if (points.TryGetValue(id, out zonePoints))
+                    ZoneOutline current = null;
+                    if (row < side && col < side)
                     {
-                        zonePoints.Add(new JArray(Math.Round((double)x, 1), Math.Round((double)z, 1)));
-                        hasPoints = true;
+                        float x = xml.MapTileGrid.OriginX + (col + 0.5f) * cell;
+                        current = zones[sample(new Vector3(x, 0f, z))];
                     }
+                    if (current != left)
+                    {
+                        if (left != null) left.Add(col, row, 1);
+                        if (current != null) current.Add(col, row + 1, 3);
+                    }
+                    if (col < side && current != previous[col])
+                    {
+                        if (previous[col] != null) previous[col].Add(col + 1, row, 2);
+                        if (current != null) current.Add(col, row, 0);
+                        previous[col] = current;
+                    }
+                    left = current;
                 }
             }
-            return hasPoints ? Math.Round((double)cell, 1) : 0;
+            bool any = false;
+            foreach (int id in new List<int>(rings.Keys))
+            {
+                rings[id] = zones[id].Trace();
+                any |= rings[id].Count > 0;
+            }
+            return any ? Math.Round((double)cell, 1) : 0;
         }
 
         private static int ZoneGridSide(MapSnapshot xml, string context, Array grid)

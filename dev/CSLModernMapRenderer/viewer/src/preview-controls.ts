@@ -2,9 +2,11 @@
 import {i18n} from './i18n';
 import {controlIcon, setButtonContent, type ControlIcon} from './control-icons';
 import type {NavigationControl} from './routing/ui';
+import {SearchMap, placeIcon} from './search-map';
+import {renderPlace} from './place-details';
 import {TransitDetails} from './transit-details';
 import {transitModeOptions} from './transit-mode-options';
-import {searchSourceKeys, searchCandidates, searchGroups, type Candidate, type SearchFeature as Feature,
+import {categoryGroups, placeCategories, placeContext, searchSourceKeys, searchCandidates, searchGroups, type Candidate, type SearchFeature as Feature,
   type SearchSources as Sources, type SearchGroup} from './preview-search';
 import './preview-controls.css';
 
@@ -19,6 +21,7 @@ function text(key: TextKey): string {
   if (['search', 'searchHelp', 'empty', 'findHelp'].includes(key)) return i18n.t(`search_${key}`);
   return i18n.t(`controls_${key}`);
 }
+import {mapIcon, openPreviewPanel, type PreviewPanel} from './map-controls';
 export {text as previewControlText};
 
 const layerGroups: Array<{title: TextKey; items: Array<[TextKey, ControlIcon]>}> = [
@@ -33,6 +36,12 @@ const layerGroups: Array<{title: TextKey; items: Array<[TextKey, ControlIcon]>}>
 ];
 
 export class PreviewControls {
+  private readonly categories = document.createElement('div');
+  private readonly place = document.createElement('section');
+  private currentPlace?: {item: Candidate; edit?: () => void};
+  private releasePlace?: () => void;
+  private previous?: {query: string; scroll: number};
+  private matches: Candidate[] = [];
   private readonly transitDetails: TransitDetails;
   private readonly root = document.createElement('section');
   private readonly top = document.createElement('div');
@@ -53,11 +62,7 @@ export class PreviewControls {
   private readonly collapseToggle = document.createElement('button');
   private readonly edgeTabs = new Map<EdgeGroup, HTMLButtonElement>();
   private controlsCollapsed = false;
-  private immersive = false;
   private openGroup: EdgeGroup | null = null;
-  private readonly viewSize = new ResizeObserver(([entry]) => {
-    document.documentElement.style.setProperty('--preview-controls-right', `${Math.ceil(entry.contentRect.width) + 24}px`);
-  });
   private readonly help = document.createElement('button');
   private readonly fit = document.createElement('button');
   private readonly zoomIn = document.createElement('button');
@@ -81,6 +86,8 @@ export class PreviewControls {
   private readonly languageChanged = () => this.translate();
 
   constructor(private readonly navigation: NavigationControl,
+    private readonly searchMap: SearchMap,
+    private readonly loadPlaces: () => void,
     private readonly locate: (feature: Feature) => void,
     private readonly requestLayer: (layer: string, visible: boolean) => void,
     private readonly setMapTransitMode: (mode: string, visible: boolean) => void,
@@ -105,9 +112,22 @@ export class PreviewControls {
     const hint = document.createElement('span'); hint.id = 'preview-search-help'; hint.className = 'preview-sr-only';
     this.transitDetails = new TransitDetails(navigation, highlightTransit);
     search.append(controlIcon('search'), this.input, hint, this.results, this.searchStatus);
-    this.top.append(search, this.transitDetails.panel);
+    this.categories.className = 'map-categories';
+    this.categories.setAttribute('role', 'group');
+    search.append(this.categories);
+    this.place.className = 'preview-transit-details preview-place-details';
+    this.place.hidden = true;
+    searchMap.onChoose = item => this.choose(item);
+    searchMap.onHover = index => this.hover(index);
+    this.top.append(search, this.transitDetails.panel, this.place);
+    this.root.addEventListener('previewpanelopen', event => {
+      const panel = (event as CustomEvent<PreviewPanel>).detail;
+      if (panel !== 'layers') this.closeLayers();
+      if (panel !== 'search' || this.previous || this.showingPlace) this.closeSearch();
+      if (panel !== 'transit') this.transitDetails.close();
+    });
     navigation.mount(this.top, () => {
-      this.closeSearch(); this.transitDetails.close();
+      openPreviewPanel(this.root, 'navigation');
       if (this.controlsCollapsed && this.openGroup !== 'search') this.setOpenGroup('search', false);
     });
     if (rotateMap) {
@@ -124,11 +144,15 @@ export class PreviewControls {
       }
       this.root.append(rotation);
     }
-    this.input.addEventListener('input', () => { navigation.hidePanel(); this.search(); });
-    this.input.addEventListener('focus', () => { this.transitDetails.close(); navigation.hidePanel(); this.search(); });
+    this.input.addEventListener('input', event => {
+      if (!(event as InputEvent).isComposing) { navigation.hidePanel(); this.search(); }
+    });
+    this.input.addEventListener('compositionend', () => this.search());
+    this.input.addEventListener('focus', () => { this.loadPlaces(); openPreviewPanel(this.root, 'search'); navigation.hidePanel(); this.search(); });
     this.results.onmousedown = event => event.preventDefault();
     this.input.addEventListener('keydown', event => {
-      if (event.key === 'Escape') { event.stopPropagation(); this.closeSearch(); }
+      if (event.isComposing) return;
+      if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); this.input.blur(); this.closeSearch(); }
       else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
         event.preventDefault(); if (!this.rows.length) return;
         const down = event.key === 'ArrowDown';
@@ -147,10 +171,7 @@ export class PreviewControls {
       } else if (event.key === 'Enter' && this.rows.length) {
         event.preventDefault();
         if (this.selected >= 0) this.rows[this.selected].activate();
-        else {
-          const first = this.rows.find(row => row.element.classList.contains('preview-search-option'));
-          (first ?? this.rows[0]).activate();
-        }
+        else { this.input.blur(); this.searchMap.fit(); }
       }
     });
     this.layers.className = 'preview-layers'; this.layerPanel.className = 'preview-layer-panel';
@@ -166,16 +187,16 @@ export class PreviewControls {
     this.layerToggle.onclick = () => {
       this.layerPanel.hidden = !this.layerPanel.hidden;
       this.layerToggle.setAttribute('aria-expanded', String(!this.layerPanel.hidden));
-      if (!this.layerPanel.hidden) this.layerClose.focus();
+      if (!this.layerPanel.hidden) { openPreviewPanel(this.root, 'layers'); this.layerClose.focus(); }
     };
     this.layerPanel.addEventListener('keydown', event => {
       if (event.key === 'Escape') { event.stopPropagation(); this.closeLayers(true); }
     });
-    document.addEventListener('pointerdown', event => {
+    document.addEventListener('pointerup', event => {
       if (!this.layerPanel.hidden && !this.layers.contains(event.target as Node)) this.closeLayers();
-      if (!search.contains(event.target as Node)) this.closeSearch();
+      if (!this.searchStatus.hidden && !search.contains(event.target as Node)) this.closeSearch();
       // 按下地图可能开始平移，保持正在查看的线路或路线可见。
-      if (this.controlsCollapsed && this.openGroup && !navigation.isOpen && this.transitDetails.panel.hidden
+      if (this.controlsCollapsed && this.openGroup && !navigation.isOpen && this.transitDetails.panel.hidden && !this.showingPlace && this.results.hidden
         && (event.target as Element).classList.contains('maplibregl-canvas')) this.setOpenGroup(null);
     }, {signal: this.abort.signal});
     for (const group of layerGroups) {
@@ -225,7 +246,6 @@ export class PreviewControls {
       this.setOpenGroup(null); this.translateCollapse();
     };
     this.right.append(this.collapseToggle);
-    this.viewSize.observe(this.right);
     this.dialog.className = 'preview-guide'; this.dialog.setAttribute('aria-labelledby', 'preview-guide-title');
     this.dialog.setAttribute('aria-describedby', 'preview-guide-content');
     this.title.id = 'preview-guide-title'; const content = document.createElement('div');
@@ -247,8 +267,10 @@ export class PreviewControls {
     this.dialog.addEventListener('keydown', event => event.stopPropagation());
     this.root.append(this.top, this.layers); document.body.append(this.root, this.dialog);
     document.addEventListener('keydown', event => {
-      if (!this.immersive || event.key !== 'Escape' || event.defaultPrevented) return;
+      if (event.key !== 'Escape' || event.defaultPrevented) return;
       if (!this.layerPanel.hidden) this.closeLayers(true);
+      else if (this.showingPlace) this.backPlace();
+      else if (!this.transitDetails.panel.hidden) this.transitDetails.back(false);
       else if (!this.results.hidden || !this.searchStatus.hidden) this.closeSearch();
       else return;
       event.preventDefault(); event.stopPropagation();
@@ -266,8 +288,10 @@ export class PreviewControls {
 
   deferSearch(sources: () => Sources): void {
     this.indexedInputs = undefined;
+    this.categories.replaceChildren();
     this.deferredSearch = sources;
-    if (this.input === document.activeElement && this.input.value) this.search();
+    if (this.previous || this.showingPlace) this.closeSearch();
+    if ((!this.results.hidden || this.input === document.activeElement) && this.input.value) this.search();
   }
 
   rebuild(sources: Sources, preserveSearch = false): void {
@@ -279,15 +303,21 @@ export class PreviewControls {
     const indexed = this.indexedInputs;
     if (indexed && inputs.every((input, i) => input === indexed[i])) return;
     this.candidates = searchCandidates(sources);
+    if (this.currentPlace) {
+      const item = this.currentPlace.item;
+      this.currentPlace.item = this.candidates.find(candidate => candidate.key === item.key) ?? item;
+      this.renderCurrentPlace();
+    }
+    this.renderCategories();
     this.indexedInputs = inputs;
     this.navigation.setSearchCandidates(this.candidates, this.locate);
-    if (preserveSearch && (!this.results.hidden || !this.searchStatus.hidden)) {
+    if (preserveSearch && !this.categories.querySelector('[aria-pressed=true]') && (!this.results.hidden || !this.searchStatus.hidden)) {
       this.groups = searchGroups(this.candidates, this.input.value);
-      this.renderResults();
+      this.showResults();
     }
   }
 
-  inspectTransit(props?: Feature['properties']): void {
+  inspectTransit(props?: Feature['properties'], back?: () => void): boolean {
     const lines = this.sources.transit?.features ?? [];
     const stations = this.sources.stations?.features ?? [];
     let feature: Feature | undefined;
@@ -297,13 +327,26 @@ export class PreviewControls {
       feature = stations.find(station => String(station.properties.stationId) === String(props.stationId));
     else if (props?.sourceKind === 'stop')
       feature = stations.find(station => station.properties.memberStopIds?.some((id: unknown) => String(id) === String(props.sourceId)));
-    if (!feature) { this.closeInspection(); return; }
-    this.closeSearch(); this.navigation.hidePanel();
+    if (!feature) { this.closeInspection(); return false; }
+    if (!back) openPreviewPanel(this.root, 'transit');
+    this.navigation.hidePanel();
     if (this.controlsCollapsed && this.openGroup !== 'search') this.setOpenGroup('search', false);
-    this.transitDetails.open(feature, lines);
+    this.transitDetails.open(feature, lines, back);
+    return true;
   }
 
   closeInspection(): void { this.transitDetails.close(); }
+
+  handleBack(): boolean {
+    if (this.dialog.open) this.dialog.close();
+    else if (!this.layerPanel.hidden) this.closeLayers();
+    else if (this.showingPlace) this.backPlace();
+    else if (!this.results.hidden || !this.searchStatus.hidden || this.input === document.activeElement) {
+      this.input.blur(); this.closeSearch();
+    } else if (!this.transitDetails.panel.hidden) this.transitDetails.back(false);
+    else return this.navigation.handleBack();
+    return true;
+  }
 
   resetSearch(sceneChanged: boolean): void {
     this.deferredSearch = undefined;
@@ -315,17 +358,16 @@ export class PreviewControls {
     if (sceneChanged) {
       this.indexedInputs = undefined;
       this.sources = {};
-      this.candidates = [];
+      this.categories.replaceChildren(); this.candidates = [];
       this.navigation.setSearchCandidates([], this.locate);
     }
   }
   setSearchIcons(icons: Map<string, ImageData>): void {
-    this.icons = icons;
+    this.icons = icons; this.searchMap.setIcons(icons); this.renderCurrentPlace();
     if (!this.results.hidden) this.renderResults();
   }
 
   setImmersive(immersive: boolean): void {
-    this.immersive = immersive;
     const visible = this.showLayers || immersive;
     const active = document.activeElement;
     const restoreFocus = !visible && (this.layers.contains(active) || this.edgeTabs.get('layers') === active);
@@ -388,7 +430,9 @@ export class PreviewControls {
   }
 
   private translate(): void {
-    this.transitDetails.render(false);
+    this.transitDetails.render(false); this.renderCurrentPlace();
+    this.categories.setAttribute('aria-label', text('poi'));
+    this.renderCategories();
     this.input.placeholder = text('search'); this.input.setAttribute('aria-label', text('search'));
     this.results.setAttribute('aria-label', text('search'));
     this.root.querySelector('#preview-search-help')!.textContent = text('searchHelp');
@@ -410,17 +454,52 @@ export class PreviewControls {
     for (const {heading, key} of this.sections) heading.textContent = text(key);
     for (const row of this.guideRows) { row.title.textContent = text(row.key); row.description.textContent = text(row.help); }
     for (const [key, {label}] of this.checks) label.textContent = text(key as TextKey);
-    if (!this.results.hidden || !this.searchStatus.hidden) this.search();
+    if (!this.categories.querySelector('[aria-pressed=true]') && (!this.results.hidden || !this.searchStatus.hidden)) this.search();
+  }
+
+  private renderCategories(): void {
+    const selected = this.categories.querySelector<HTMLElement>('[aria-pressed=true]')?.dataset.category;
+    this.categories.replaceChildren();
+    for (const {key, icon, items} of placeCategories(this.candidates)) {
+      const chip = document.createElement('button');
+      chip.type = 'button'; chip.dataset.kind = icon; chip.setAttribute('aria-pressed','false');
+      chip.dataset.category = key; chip.append(mapIcon(icon), i18n.t(key));
+      const select = () => {
+        this.input.value = i18n.t(key);
+        this.groups = categoryGroups(items);
+        this.collapsed.clear(); this.limits.clear(); this.showResults();
+        chip.setAttribute('aria-pressed', 'true');
+      };
+      chip.onclick = () => {
+        openPreviewPanel(this.root, 'search');
+        const active = chip.getAttribute('aria-pressed') === 'true';
+        this.closeSearch(); this.input.blur();
+        if (!active) { this.loadPlaces(); select(); }
+      };
+      this.categories.append(chip);
+      if (selected === key) {
+        if (this.previous) chip.setAttribute('aria-pressed', 'true');
+        else select();
+      }
+    }
   }
 
   private search(): void {
+    this.categories.querySelector('[aria-pressed="true"]')?.setAttribute('aria-pressed','false');
     if (this.deferredSearch) {
       this.candidates = searchCandidates(this.deferredSearch());
       this.deferredSearch = undefined;
       this.navigation.setSearchCandidates(this.candidates, this.locate);
     }
     this.groups = searchGroups(this.candidates, this.input.value);
-    this.collapsed.clear(); this.limits.clear(); this.renderResults();
+    this.collapsed.clear(); this.limits.clear(); this.showResults(200);
+  }
+
+  private showResults(delay = 0): void {
+    this.matches = this.groups.flatMap(group => group.items);
+    this.renderResults();
+    this.results.scrollTop = 0;
+    this.searchMap.show(this.matches, this.results, delay);
   }
 
   private renderResults(focusId?: string): void {
@@ -429,7 +508,9 @@ export class PreviewControls {
       element.setAttribute('role', 'treeitem'); element.setAttribute('aria-selected', 'false');
       this.rows.push({element, activate, parent});
     };
+    let offset = 0;
     this.groups.forEach((group, groupIndex) => {
+      const start = offset; offset += group.items.length;
       const section = document.createElement('div'), heading = document.createElement('div');
       section.id = `preview-search-group-${groupIndex}`; section.className = 'preview-search-group';
       const expanded = !this.collapsed.has(group.key);
@@ -454,12 +535,18 @@ export class PreviewControls {
         const option = document.createElement('div'); option.id = `${section.id}-item-${index}`;
         option.className = 'preview-search-option';
         const name = document.createElement('span'); name.textContent = item.name;
-        const pixels = item.iconKey ? this.icons.get(item.iconKey) : undefined;
-        if (pixels) {
-          const icon = document.createElement('canvas'); icon.width = pixels.width; icon.height = pixels.height;
-          icon.getContext('2d')!.putImageData(pixels, 0, 0); icon.setAttribute('aria-hidden', 'true'); option.append(icon);
-        } else option.append(controlIcon(item.kind === 'poi' ? 'map-pin' : item.kind === 'area' ? 'border-outer' : item.kind));
-        option.append(name); const activate = () => this.choose(item);
+        const number = document.createElement('b'); number.className = 'search-number';
+        number.textContent = String(start + index + 1);
+        option.dataset.index = String(start + index);
+        option.append(number, placeIcon(item, this.icons));
+        option.onpointerenter = () => this.searchMap.hover(start + index);
+        option.onpointerleave = () => this.searchMap.hover(-1);
+        option.append(name);
+        if (item.context && item.context !== item.name) {
+          const context = document.createElement('small');
+          context.textContent = item.context; name.append(context);
+        }
+        const activate = () => this.choose(item);
         option.onclick = activate; addRow(option, activate, section); children.append(option);
       });
       if (limit < group.items.length) {
@@ -481,16 +568,98 @@ export class PreviewControls {
   private updateSelected(): void {
     this.rows.forEach(({element}, index) => element.setAttribute('aria-selected', String(index === this.selected)));
     const selected = this.rows[this.selected]?.element;
+    this.searchMap.hover(Number(selected?.dataset.index ?? -1));
     if (selected) {
       this.input.setAttribute('aria-activedescendant', selected.id);
       (selected.querySelector('.preview-search-heading') ?? selected).scrollIntoView({block: 'nearest'});
     }
   }
 
-  private choose(item: Candidate): void {
-    this.input.value = item.name; this.closeSearch();
-    this.locate(item.feature); this.inspectTransit(item.feature.properties);
+  private hover(index: number): void {
+    this.searchMap.hover(index);
+    this.results.querySelector('.pin-hover')?.classList.remove('pin-hover');
+    if (index < 0) return;
+    const item = this.matches[index];
+    const group = this.groups.find(group => group.items.includes(item))!;
+    const count = group.items.indexOf(item) + 1;
+    const expanded = this.collapsed.delete(group.key);
+    if (expanded || count > (this.limits.get(group.key) ?? 5)) {
+      this.limits.set(group.key, Math.max(count, this.limits.get(group.key) ?? 5));
+      this.renderResults();
+    }
+    const row = this.results.querySelector<HTMLElement>(`[data-index="${index}"]`)!;
+    row.classList.add('pin-hover'); row.scrollIntoView({block: 'nearest'});
   }
+
+  private choose(item: Candidate): void {
+    this.previous = {query: this.input.value, scroll: this.results.scrollTop};
+    this.input.blur(); this.input.value = item.name;
+    this.results.hidden = true; this.input.setAttribute('aria-expanded', 'false');
+    this.hover(-1);
+    if (this.inspectTransit(item.feature.properties, () => this.backPlace())) {
+      this.searchMap.detail(item, this.transitDetails.panel);
+      return;
+    }
+    this.openPlace(item);
+  }
+
+  get showingPlace(): boolean { return !this.place.hidden; }
+
+  private openPlace(item: Candidate, edit?: () => void): void {
+    this.currentPlace = {item, edit};
+    this.renderCurrentPlace();
+    this.searchMap.detail(item, this.place);
+  }
+
+  private renderCurrentPlace(): void {
+    if (!this.currentPlace) return;
+    const {item, edit} = this.currentPlace;
+    renderPlace(this.place, item, this.icons, this.sources.districts?.features ?? [], this.navigation,
+      this.previous ? () => this.backPlace() : undefined, () => this.closeSearch(), edit);
+  }
+
+  inspectBuilding(feature: Feature, edit: (() => void) | undefined, release: () => void): boolean {
+    const p = feature.properties;
+    const id = p.geometryRole === 'building' ? p.placeBuildingId ?? p.buildingId : p.sourceKind === 'building' ? p.sourceId : undefined;
+    if (id == null || p.stationId != null) return false;
+    const key = 'buildings:' + id;
+    const item = this.candidates.find(candidate => candidate.key === key);
+    if (item?.feature.properties.stationId != null) return false;
+    openPreviewPanel(this.root, 'search'); this.navigation.hidePanel();
+    if (this.controlsCollapsed && this.openGroup !== 'search') this.setOpenGroup('search', false);
+    this.loadPlaces(); this.releasePlace = release;
+    const name = p.placeName || p.name || p.categoryName || text('building');
+    this.openPlace(item ?? {key, feature, name, names: [], context: placeContext(p, name),
+      kind: 'building', categoryId: p.categoryId, categoryName: p.categoryName,
+      categoryLocale: p.categoryLocale, iconKey: p.iconImage ?? p.iconKey}, edit);
+    return true;
+  }
+
+  pickResult(props?: Feature['properties']): boolean {
+    if (this.results.hidden) return false;
+    const item = props && this.matches.find(item => item.feature.properties.featureId === props.featureId
+      || item.roadParts?.some(part => part.properties.roadId === props.roadId));
+    if (item) this.choose(item);
+    return true;
+  }
+
+  dismissInspectorPlace(): void {
+    if (!this.releasePlace) return;
+    this.releasePlace = undefined; this.closeSearch();
+  }
+
+  closePlace(): void {
+    if (this.showingPlace || this.previous) this.closeSearch();
+  }
+
+  private backPlace(): void {
+    if (!this.previous) { this.closeSearch(); return; }
+    this.place.hidden = true; this.place.replaceChildren(); this.currentPlace = undefined;
+    this.results.hidden = false; this.results.scrollTop = this.previous.scroll;
+    this.input.value = this.previous.query; this.input.setAttribute('aria-expanded', 'true');
+    this.previous = undefined; this.searchMap.back();
+  }
+
   private closeLayers(focus = false): void {
     this.layerPanel.hidden = true; this.layerToggle.setAttribute('aria-expanded', 'false');
     if (focus) {
@@ -499,15 +668,21 @@ export class PreviewControls {
     }
   }
   private closeSearch(): void {
-    this.results.hidden = true; this.searchStatus.hidden = true; this.rows = []; this.groups = []; this.selected = -1;
+    if (this.previous) this.transitDetails.close();
+    this.previous = undefined;
+    this.place.hidden = true; this.place.replaceChildren(); this.currentPlace = undefined;
+    this.releasePlace?.(); this.releasePlace = undefined;
+    this.searchMap.clear(); this.matches = [];
+    const selected = this.categories.querySelector('[aria-pressed=true]');
+    if (selected) { this.input.value = ''; selected.setAttribute('aria-pressed','false'); }
+    this.results.replaceChildren(); this.results.hidden = true; this.searchStatus.hidden = true; this.rows = []; this.groups = []; this.selected = -1;
     this.input.setAttribute('aria-expanded', 'false'); this.input.removeAttribute('aria-activedescendant');
   }
 
   dispose(): void {
-    this.abort.abort();
+    this.closeSearch(); this.abort.abort();
     document.documentElement.classList.remove('preview-controls-collapsed');
     delete document.documentElement.dataset.previewOpenGroup;
-    this.viewSize.disconnect();
     i18n.off('languageChanged', this.languageChanged); this.root.remove(); this.dialog.remove();
   }
 }

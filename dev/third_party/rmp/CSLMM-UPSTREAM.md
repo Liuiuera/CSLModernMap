@@ -14,8 +14,6 @@ it does not require `--legacy-peer-deps`.
 
 Unused upstream canvas-size, mime-types and react-router-dom packages and
 their type packages are removed. Canvas sizing uses the local workspace hook.
-Both Vite entries build without the legacy plugin and the Babel env, React
-and TypeScript presets, so these are omitted from the development dependencies.
 
 The embedded editor rejects Image and Master nodes in project files and
 clipboard data. Their renderers, IndexedDB image storage, formula evaluator

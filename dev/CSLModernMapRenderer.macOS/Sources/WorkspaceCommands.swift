@@ -246,12 +246,13 @@ extension InterfaceController {
             }
         }
     }
-    func showTextWindow(_ title:String,_ text:String) {
+    @discardableResult
+    func showTextWindow(_ title:String,_ text:String) -> NSTextView? {
         let diagnostic = title == "报错详情"
         let panel = EditorWindow(title, width: diagnostic ? 740 : 540, height: diagnostic ? 500 : 280)
         if !diagnostic { panel.minSize = NSSize(width: 420, height: 220) }
         let scroll = NSTextView.scrollableTextView()
-        guard let content = scroll.documentView as? NSTextView else { return }
+        guard let content = scroll.documentView as? NSTextView else { return nil }
         content.isEditable = false
         content.isSelectable = true
         content.textContainerInset = NSSize(width: 20, height: 18)
@@ -272,6 +273,7 @@ extension InterfaceController {
         registerPanel(panel)
         panel.center()
         panel.makeKeyAndOrderFront(nil)
+        return content
     }
     func showLanguage() {
         let languages = metadata["languages"] as? [String] ?? []

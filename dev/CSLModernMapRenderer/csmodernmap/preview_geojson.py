@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+from itertools import chain
 from math import hypot, isfinite
 from pathlib import Path
 from typing import Any
@@ -10,26 +11,15 @@ import numpy as np
 
 from .city_growth import GrowthIndex
 from .cmm.model import NetworkKind
-from .path_model import chaikin
 from .performance import perf_span, measured, current_recorder
-from .preview_road_order import flat_piece_key, display_road_regions
-from .road_hierarchy import RoadLevel
+from .road_hierarchy import ROAD_LEVEL_RANK, RoadLevel
 from .traffic import DIRECTION_BACKWARD, DIRECTION_FORWARD
-from .zone_geometry import district_grid_mask, grid_rings
 
 
 # 路况方向统计的属性前缀。
 _TRAFFIC_BANDS = ((DIRECTION_FORWARD, "forward"), (DIRECTION_BACKWARD, "backward"))
 
 METERS_PER_DEGREE = 111_195.0
-_LEVEL_RANK = {
-    RoadLevel.QUAY: 0,
-    RoadLevel.BEAUTIFICATION: 1,
-    RoadLevel.SPECIAL: 2,
-    RoadLevel.BRANCH: 3,
-    RoadLevel.MAIN: 4,
-    RoadLevel.HIGHWAY: 5,
-}
 _ROAD_WIDTH_EPSILON = 0.1
 
 
@@ -38,14 +28,63 @@ def world_to_geo(x: float, z: float) -> list[float]:
     return [-float(z) / METERS_PER_DEGREE, float(x) / METERS_PER_DEGREE]
 
 
+def geo_bounds(bounds):
+    x0, z0, x1, z1 = bounds
+    return [world_to_geo(x0, z1), world_to_geo(x1, z0)]
+
+
+def image_corners(bounds):
+    """MapLibre 影像从左上角起顺时针排列。"""
+    x0, z0, x1, z1 = bounds
+    return [world_to_geo(x1, z1), world_to_geo(x1, z0),
+            world_to_geo(x0, z0), world_to_geo(x0, z1)]
+
+
 def _json_bytes(value: Any) -> bytes:
     return json.dumps(
         value, ensure_ascii=False, separators=(",", ":"), allow_nan=False,
     ).encode("utf-8")
 
 
+def _coordinates(paths):
+    offsets = np.empty(len(paths) + 1, dtype=np.int64)
+    offsets[0] = 0
+    np.cumsum([len(path) for path in paths], out=offsets[1:])
+    return np.asarray(list(chain.from_iterable(paths)), dtype=np.float64), offsets
+
+
+@measured("preview.building_anchors")
+def building_anchors(features):
+    """建筑为单环；多环区域仍按完整的孔洞关系选择面内点。"""
+    import shapely as sh
+    for start in range(0, len(features), 4096):
+        batch = features[start:start + 4096]
+        coords, ends = _coordinates([item["geometry"]["coordinates"][0] for item in batch])
+        polygons = sh.from_ragged_array(sh.GeometryType.POLYGON, coords, (ends, np.arange(len(ends))))
+        points = sh.get_coordinates(sh.point_on_surface(polygons))
+        for feature, point in zip(batch, points.tolist(), strict=True):
+            feature["properties"]["navigationAnchor"] = point
+
+
+@measured("preview.road_anchors")
+def road_anchors(scene):
+    """有路面的道路使用完整中心线中点，绘制切片和精度均不影响它。"""
+    import shapely as sh
+    roads = [road for road in scene.roads if road.footprint and len(road.footprint.points) >= 3]
+    result = {}
+    for start in range(0, len(roads), 1024):
+        batch = roads[start:start + 1024]
+        paths = [[(p.x, p.z) for p in road.points] for road in batch]
+        coords, ends = _coordinates(paths)
+        lines = sh.from_ragged_array(sh.GeometryType.LINESTRING, coords, (ends,))
+        points = sh.get_coordinates(sh.line_interpolate_point(lines, .5, normalized=True))
+        for road, (x, z) in zip(batch, points.tolist(), strict=True):
+            result[road.id] = world_to_geo(x, z)
+    return result
+
+
 def _feature(feature_id: str, geometry: dict, **properties: Any) -> dict:
-    if properties.get("geometryRole") in ("building", "area"):
+    if properties.get("geometryRole") == "area":
         from shapely.geometry import shape
         anchor = shape(geometry).representative_point()
         properties["navigationAnchor"] = [anchor.x, anchor.y]
@@ -67,44 +106,6 @@ def _polygon_geometry(points) -> dict | None:
     if ring[0] != ring[-1]:
         ring.append(ring[0])
     return {"type": "Polygon", "coordinates": [ring]}
-
-
-def _grid_contour_geometries(items, cell: float, layer, cfg: dict, bounds) -> dict[int, list]:
-    """复用行政区和功能区 PNG 图层的平滑轮廓规则，避免预览暴露每个原始网格方块。"""
-    items = [item for item in items if item.grid_points]
-    if not items:
-        return {}
-    if cell <= 0:
-        cell = max((float(getattr(item, "grid_cell", 0.0) or 0.0)
-                    for item in items), default=0.0)
-    if cell <= 0:
-        cell = float(layer._infer_cell(items))
-    if cell <= 0:
-        return {}
-
-    result = district_grid_mask(items, cell, bounds, bounds)
-    if result is None:
-        return {}
-    mask, ox, oz = result
-    array = np.asarray(mask, dtype=np.int32)
-    blur = float(cfg.get("smooth_blur", 1.0) or 0.0)
-    upscale = max(1, int(cfg.get("contour_upscale", 2) or 1))
-    iterations = max(0, int(cfg.get("smooth_iters", 3) or 0))
-    output: dict[int, list] = {}
-    for index, item in enumerate(items):
-        polygons = []
-        for ring in grid_rings(
-                array, index + 1, cell, ox, oz, upscale, blur):
-            points = chaikin(ring, iterations)
-            geo_ring = [world_to_geo(x, z) for x, z in points]
-            if len(geo_ring) < 3:
-                continue
-            if geo_ring[0] != geo_ring[-1]:
-                geo_ring.append(geo_ring[0])
-            polygons.append([geo_ring])
-        if polygons:
-            output[int(item.id)] = polygons
-    return output
 
 
 def _line_geometry(points) -> dict | None:
@@ -205,7 +206,7 @@ def _road_sort_value(road, mean_y: float | None = None) -> float:
     """按实际高度确定道路绘制顺序；道路所属地面、高架或隧道模式不能单独决定交叉处上下关系。"""
     height = float(road.mean_y if mean_y is None else mean_y)
     mode_tie = {"tunnel": -1.0, "elevated": 1.0}.get(road.mode, 0.0)
-    return height * 1000.0 + _LEVEL_RANK.get(road.level, 0) + mode_tie
+    return height * 1000.0 + ROAD_LEVEL_RANK.get(road.level, 0) + mode_tie
 
 
 def _points_from_node(road, node_id):
@@ -340,7 +341,10 @@ def _road_navigation_anchor(points):
 
 
 @measured("preview.roads.order_features")
-def _ordered_road_features(scene, order, *, footprint_factors, growth=None):
+def _ordered_road_features(scene, order, *, footprint_factors, growth=None, anchors=None):
+    from .preview_road_order import flat_piece_key, display_road_regions
+    if anchors is None:
+        anchors = road_anchors(scene)
     display = display_road_regions(scene, order, footprint_factors)
     flat_pieces = sorted((piece for pieces in order.pieces.values() for piece in pieces
                           if piece.flat_group is not None), key=flat_piece_key)
@@ -351,7 +355,7 @@ def _ordered_road_features(scene, order, *, footprint_factors, growth=None):
         pieces = order.pieces[road.id]
         surface = (road.footprint is not None
                    and len(road.footprint.points) >= 3)
-        navigation_anchor = _road_navigation_anchor(road.points) if surface else None
+        navigation_anchor = anchors.get(road.id)
         if not surface and len(pieces) == 1 and pieces[0].flat_group is None:
             fallback_by_rank.setdefault(pieces[0].rank, []).append(road)
             continue
@@ -365,6 +369,9 @@ def _ordered_road_features(scene, order, *, footprint_factors, growth=None):
                     coordinates = [[[world_to_geo(x, z) for x, z in ring]
                                     for ring in polygon] for polygon in polygons]
                     feature = _road_surface_feature(road, navigation_anchor, geometry=_polygons(coordinates))
+                    # 搜索沿中心线高亮。放在要素顶层，避免复制到路面边界属性中。
+                    if feature["properties"]["name"]:
+                        feature["searchLine"] = _line_geometry(piece.points if len(pieces) > 1 else road.points)
                     feature['properties'].update(styleKey=_road_style_key(region.road),
                         styleOwnerId=region.road.id)
                     if piece.paints:
@@ -423,7 +430,7 @@ def _street_label_features(chains):
                 coordinates.append(coord)
         if len(coordinates) >= 2:
             yield _feature(f"label:road:{chain.id}", {"type": "LineString", "coordinates": coordinates},
-                           text=chain.text, labelType="road", priority=35 + _LEVEL_RANK[RoadLevel(chain.level)],
+                           text=chain.text, labelType="road", priority=35 + ROAD_LEVEL_RANK[RoadLevel(chain.level)],
                            labelScope="road", roadLevel=chain.level, roadId=chain.id,
                            nameSource=chain.source.lower(), geometryRole="label")
 
@@ -471,11 +478,17 @@ def _ring_geometries(rings):
     from .built_area import _poly_area, _point_in_poly
     rings = sorted((np.asarray(r) for r in rings if len(r) >= 3),
                    key=_poly_area, reverse=True)
+    # 先排除空间上不可能包含探测点的环，仍按面积从小到大找最近的父环。
+    boxes = [(r[:, 0].min(), r[:, 0].max(), r[:, 1].min(), r[:, 1].max()) for r in rings]
     depths, regions = [], {}
     for i, ring in enumerate(rings):
         x, z = ring[0]
-        parent = next((j for j in range(i-1, -1, -1)
-                       if _point_in_poly(x, z, rings[j])), -1)
+        parent = -1
+        for j in range(i-1, -1, -1):
+            left, right, top, bottom = boxes[j]
+            if left <= x <= right and top <= z <= bottom and _point_in_poly(x, z, rings[j]):
+                parent = j
+                break
         depth = depths[parent] + 1 if parent >= 0 else 0
         depths.append(depth)
         if depth % 2 == 0:
@@ -494,16 +507,24 @@ def _preview_area_square_meters(geometry):
     return round(area * METERS_PER_DEGREE ** 2)
 
 
-@measured("preview.pois.atlas")
+@measured("preview.geojson")
 def _write_geojson(root: Path, name: str, features: list[dict],
                    revision: int, sources: dict) -> None:
     filename = f"{name}.geojson"
     recorder = current_recorder()
-    with perf_span(recorder, f"preview.serialize.{name}"):
-        payload = _json_bytes({"type": "FeatureCollection", "features": features})
-    with perf_span(recorder, f"preview.write.{name}"):
-        (root / filename).write_bytes(payload)
+    # 场景目录在整包完成后才发布。只为一批要素保留 JSON 字符串和 UTF-8 副本。
+    with (root / filename).open("wb") as stream:
+        stream.write(b'{"type":"FeatureCollection","features":[')
+        for start in range(0, len(features), 1024):
+            with perf_span(recorder, f"preview.serialize.{name}"):
+                batch = _json_bytes(features[start:start + 1024])
+            with perf_span(recorder, f"preview.write.{name}"):
+                if start:
+                    stream.write(b",")
+                stream.write(memoryview(batch)[1:-1])
+        stream.write(b"]}")
+        size = stream.tell()
     if recorder is not None:
         recorder.set_counter(f"source.{name}.features", len(features))
-        recorder.set_counter(f"source.{name}.bytes", len(payload))
+        recorder.set_counter(f"source.{name}.bytes", size)
     sources[name] = f"{filename}?revision={revision}"

@@ -92,6 +92,7 @@
   "gui.error.preview_title": "即時預覽失敗",
   "gui.error.preview_unavailable": "無法顯示地圖預覽。\n\n{error}\n\n請確認已安裝 WebView2 Runtime，且已建置地圖預覽資源。",
   "gui.error.pyyaml_missing": "需要 PyYAML：pip install pyyaml",
+  "gui.error.runtime_pyside": "PySide6 版本為 {actual}，需要的版本為 {expected}。",
   "gui.error.runtime_saribbon_missing": "找不到功能區元件：{path}",
   "gui.error.runtime_saribbon_stale": "偵測到舊版功能區元件，會導致程式閒置時持續使用 CPU。",
   "gui.error.task_submit_failed": "無法送出算圖工作：{error}",

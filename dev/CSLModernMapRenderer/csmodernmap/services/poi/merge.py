@@ -225,6 +225,29 @@ def _dist2_anchor(left: POI, right: POI) -> float:
     return (left.anchor.x - right.anchor.x) ** 2 + (left.anchor.z - right.anchor.z) ** 2
 
 
+# 小组沿用原网格，避免排序开销。
+_SWEEP_MIN = 16
+
+
+def _footprint_pairs(members, geometry, distance, cell_size):
+    """扫描相距不超过阈值的占地包围框，保留原锚点网格的限制和精判方向。"""
+    boxes, cells = [], []
+    for item in members:
+        x, z = item.anchor.x, item.anchor.z
+        boxes.append(geometry.bounds.get(item.source.id, (x, z, x, z)))
+        cells.append((math.floor(x / cell_size), math.floor(z / cell_size)))
+    active = []
+    for i in sorted(range(len(boxes)), key=lambda index: boxes[index][0]):
+        left, bottom, _, top = boxes[i]
+        active = [j for j in active if left - boxes[j][2] <= distance]
+        for j in active:
+            if bottom - boxes[j][3] > distance or boxes[j][1] - top > distance:
+                continue
+            if abs(cells[i][0] - cells[j][0]) <= 1 and abs(cells[i][1] - cells[j][1]) <= 1:
+                yield (i, j) if i > j else (j, i)
+        active.append(i)
+
+
 def _union_cluster(
     members: Sequence[POI], distance: float, reason: str, *,
     on_member: bool = False, geometry=None,
@@ -241,21 +264,27 @@ def _union_cluster(
 
     cell_size = max(float(distance) + (geometry.max_extent * 2 if geometry else 0), 1.0)
     distance_sq = float(distance) ** 2
-    cells: dict[tuple[int, int], list[int]] = {}
-    for index, item in enumerate(members):
-        cell = (math.floor(item.anchor.x / cell_size),
-                math.floor(item.anchor.z / cell_size))
-        for dx in (-1, 0, 1):
-            for dz in (-1, 0, 1):
-                for other in cells.get((cell[0] + dx, cell[1] + dz), ()):
-                    a, b = find(index), find(other)
-                    if a == b:
-                        continue
-                    matches = (geometry.near(item, members[other], distance) if geometry
-                               else _dist2_anchor(item, members[other]) <= distance_sq)
-                    if matches:
-                        parent[max(a, b)] = min(a, b)
-        cells.setdefault(cell, []).append(index)
+    if geometry and len(members) >= _SWEEP_MIN:
+        for index, other in _footprint_pairs(members, geometry, distance, cell_size):
+            a, b = find(index), find(other)
+            if a != b and geometry.near(members[index], members[other], distance):
+                parent[max(a, b)] = min(a, b)
+    else:
+        cells: dict[tuple[int, int], list[int]] = {}
+        for index, item in enumerate(members):
+            cell = (math.floor(item.anchor.x / cell_size),
+                    math.floor(item.anchor.z / cell_size))
+            for dx in (-1, 0, 1):
+                for dz in (-1, 0, 1):
+                    for other in cells.get((cell[0] + dx, cell[1] + dz), ()):
+                        a, b = find(index), find(other)
+                        if a == b:
+                            continue
+                        matches = (geometry.near(item, members[other], distance) if geometry
+                                   else _dist2_anchor(item, members[other]) <= distance_sq)
+                        if matches:
+                            parent[max(a, b)] = min(a, b)
+            cells.setdefault(cell, []).append(index)
 
     components: dict[int, list[POI]] = {}
     for index, item in enumerate(members):

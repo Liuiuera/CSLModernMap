@@ -5,16 +5,45 @@ from dataclasses import replace
 from math import floor, hypot
 from typing import Iterable
 
-from ...cmm import DisplayName, Station, Stop
-from ...data import MapData
-from ...transit import _named_station_buildings
+from ...building_names import is_unresolved_building_name
+from ...cmm import DisplayName, MapDocument, Station, Stop
+
+
+_STATION_ICLS_KEYWORDS = (
+    "metro", "train", "station", "monorail", "tram", "cablecar",
+    # 机场 DLC 的一体化地铁站常把玩家名称保存在紧邻站台的航站楼
+    # （Airplane Facility）上，而不是 Stop.name / Metro Facility 上。
+    # StationNameIndex 仍要求建筑有实际显示名且位于 90m 内，
+    # 因而不会把无名机坪或远处机场设施误当作普通站名。
+    "airplane facility",
+)
+
+
+def _named_station_buildings(mapdata):
+    """按原建筑顺序返回有实际名称的车站候选及中心。"""
+    is_cs1 = mapdata.metadata.origin.game.casefold() == "cs1"
+    for building in mapdata.buildings:
+        name = building.display_name.text.strip()
+        source = building.display_name.source
+        if not name:
+            continue
+        if is_cs1 and is_unresolved_building_name(name, source):
+            continue
+        icls = (building.icls or building.source_raw).lower()
+        if not any(keyword in icls for keyword in _STATION_ICLS_KEYWORDS):
+            continue
+        if not building.footprint.points:
+            continue
+        cx = sum(point.x for point in building.footprint.points) / len(building.footprint.points)
+        cz = sum(point.z for point in building.footprint.points) / len(building.footprint.points)
+        yield cx, cz, name, source if source in {"custom", "game"} else "game"
 
 
 class StationNameIndex:
     """保存单个不可变文档的局部候选网格和已解析名称。"""
 
     def __init__(self, mapdata):
-        self._nodes = {item.id: item for item in mapdata.nodes}
+        self._document = mapdata
         self._grid = {}
         self._names = {}
         self._cell = 90.0
@@ -31,7 +60,7 @@ class StationNameIndex:
         return result
 
     def _resolve(self, node_id: int, max_distance: float) -> tuple[str, str]:
-        node = self._nodes.get(node_id)
+        node = self._document.node(node_id)
         if node is None:
             return "", "empty"
         x, z = node.pos.x, node.pos.z
@@ -51,7 +80,7 @@ class StationNameIndex:
         return best_name, best_source
 
 
-def resolve_stop_names(mapdata: MapData, stops: Iterable[Stop],
+def resolve_stop_names(mapdata: MapDocument, stops: Iterable[Stop],
                        *, max_distance: float = 90.0,
                        name_index: StationNameIndex | None = None,
                        name_index_factory=None) -> tuple[Stop, ...]:
@@ -76,7 +105,7 @@ def resolve_stop_names(mapdata: MapData, stops: Iterable[Stop],
     return tuple(result)
 
 
-def resolve_station_names(mapdata: MapData, stations: Iterable[Station],
+def resolve_station_names(mapdata: MapDocument, stations: Iterable[Station],
                           stops: Iterable[Stop], *,
                           max_distance: float = 90.0,
                           name_index: StationNameIndex | None = None,
@@ -90,8 +119,3 @@ def resolve_station_names(mapdata: MapData, stations: Iterable[Station],
                      if key in named_stops and named_stops[key].name.text), None)
         result.append(replace(station, name=name or station.name))
     return tuple(result)
-
-
-class NameResolutionService:
-    stops = staticmethod(resolve_stop_names)
-    stations = staticmethod(resolve_station_names)

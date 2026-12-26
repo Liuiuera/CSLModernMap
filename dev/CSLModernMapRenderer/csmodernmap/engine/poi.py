@@ -27,7 +27,7 @@ def mapping_saved(backend):
             "satellite.export",
         })
     if backend.source_file and not backend._busy:
-        backend.quick_preview()
+        backend.compile_preview_scene()
 
 
 class Profiles:
@@ -220,7 +220,7 @@ class Poi:
         version = _version(editor, contents=contents)
         data = editor.read(contents)
         token = uuid.uuid4().hex
-        self.ticket = token, version, editor.entries
+        self.ticket = token, version, editor.entries, editor.defaults
         return {**data, "token": token}
 
     def _editor(self, params):
@@ -229,7 +229,7 @@ class Poi:
         editor = PoiEditorBridge(self.backend)
         if _version(editor) != self.ticket[1]:
             raise RuntimeError(tr("ui.winui_engine.dispatch.6f6dff2c57"))
-        editor.entries = self.ticket[2]
+        editor.entries, editor.defaults = self.ticket[2:]
         return editor
 
     def validate(self, params):

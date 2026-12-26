@@ -1,4 +1,4 @@
-"""计算设施导出分区多边形的精确并集。"""
+"""区划网格轮廓与设施边界并集。"""
 from __future__ import annotations
 
 from collections import defaultdict
@@ -6,10 +6,9 @@ from math import ceil
 
 import contourpy
 import numpy as np
-import shapely as sh
 from PIL import Image, ImageFilter
 
-from .surface_geometry import polygon_rings, surface
+from .path_model import chaikin
 
 
 def district_grid_mask(items, cell, bounds, view):
@@ -22,6 +21,21 @@ def district_grid_mask(items, cell, bounds, view):
     mask = np.zeros((row1 - row0 + 1, col1 - col0 + 1), dtype=np.int32)
     # 按绝对格心索引定位，局部范围和坐标取整过的旧文件仍使用同一格线。
     for index, item in enumerate(items):
+        if item.grid_outline:
+            outline = item.grid_outline
+            if item.grid_cell != cell:
+                raise ValueError("District outlines use inconsistent grid sizes")
+            dx = round((outline.origin[0]-x)/cell)
+            dz = round((outline.origin[1]-z)/cell)
+            for top, bottom, xs in outline.bands:
+                lo, hi = max(top+dz, row0), min(bottom+dz, row1+1)
+                if lo >= hi:
+                    continue
+                for left, right in zip(xs[::2], xs[1::2]):
+                    start, end = max(left+dx, col0), min(right+dx, col1+1)
+                    if start < end:
+                        mask[lo-row0:hi-row0, start-col0:end-col0] = index + 1
+            continue
         if not item.grid_points:
             continue
         points = np.asarray(item.grid_points_xz, dtype=np.float64)
@@ -32,7 +46,7 @@ def district_grid_mask(items, cell, bounds, view):
     return mask, x + col0 * cell, z + row0 * cell
 
 
-def grid_rings(arr, val: int, cell: float, ox: float, oz: float, upscale: int, smooth_blur: float):
+def grid_rings(arr, val: int, cell: float, ox: float, oz: float, upscale: int, smooth_blur: float, *, grouped=False):
     """按掩膜值提取世界坐标轮廓，保留外环、孔洞和半格偏移。"""
     selected = arr == val
     rows = np.flatnonzero(selected.any(axis=1))
@@ -56,14 +70,104 @@ def grid_rings(arr, val: int, cell: float, ox: float, oz: float, upscale: int, s
     lines = res[0] if isinstance(res[0], (list, tuple)) else (res[0],)
     pointss = res[1] if isinstance(res[1], (list, tuple)) else (res[1],)
     rings = []
+    step = cell / upscale
     for ln, offs in zip(lines, pointss):
+        polygon = []
         offs = np.asarray(offs)
         for i in range(len(offs) - 1):
             ring = ln[offs[i]:offs[i + 1]]
             if len(ring) >= 3:
-                rings.append(ring)
-    step = cell / upscale
-    return [(ox, oz) + (ring + 0.5) * step for ring in rings]
+                polygon.append((ox, oz) + (ring + 0.5) * step)
+        if polygon:
+            if grouped:
+                rings.append(polygon)
+            else:
+                rings.extend(polygon)
+    return rings
+
+
+def smooth_grid_rings(mask, value, cell, cfg, transform, *, default_blur=1.0, grouped=False):
+    array, ox, oz = mask
+    blur = float(cfg.get("smooth_blur", default_blur) or 0.0)
+    upscale = max(1, int(cfg.get("contour_upscale", 2) or 1))
+    iterations = int(cfg.get("smooth_iters", 3) or 0)
+
+    def smooth(ring):
+        # PNG 先换算为像素，预览在世界坐标中平滑，保留各自的浮点运算顺序。
+        if transform is not None:
+            ring = [transform(float(x), float(z)) for x, z in ring]
+        return chaikin(ring, iterations)
+
+    for part in grid_rings(array, value, cell, ox, oz, upscale, blur, grouped=grouped):
+        yield [smooth(ring) for ring in part] if grouped else smooth(part)
+
+
+def _round_corners(ring, cfg):
+    """Quadratic fillets in grid units. Neighbouring corners never share a tangent."""
+    corners = np.asarray(ring, dtype=np.float64)
+    iterations = int(cfg.get("smooth_iters", 3) or 0)
+    blur = float(cfg.get("smooth_blur", 1.) or 0.)
+    if iterations <= 0 or blur <= 0:
+        return corners
+    # Confine each bend to its own half-cell. Keep long straight reaches straight.
+    radius = min(.49, blur * .45)
+    a = radius * np.sign(np.roll(corners, 1, axis=0) - corners)
+    b = radius * np.sign(np.roll(corners, -1, axis=0) - corners)
+    t = np.linspace(0., 1., 1 + 2**min(iterations, 5))[None, :, None]
+    curve = corners[:, None, :] + a[:, None, :]*(1.-t)**2 + b[:, None, :]*t**2
+    return curve.reshape(-1, 2)
+
+
+def _vector_polygons(outline, cell, cfg, transform):
+    """Integer rings may have disconnected exteriors and islands inside holes."""
+    from shapely import Polygon, STRtree
+
+    rings = [_round_corners(ring, cfg)*cell + outline.origin for ring in outline.rings]
+    if len(rings) == 1:
+        groups = [[0]]
+    else:
+        shapes = [Polygon(r) for r in rings]
+        areas = [poly.area for poly in shapes]
+        tree = STRtree(shapes)
+        outers = {}
+        groups = []
+        for i in sorted(range(len(shapes)), key=areas.__getitem__, reverse=True):
+            containers = tree.query(shapes[i], predicate="covered_by")
+            parent = min((j for j in containers if areas[j] > areas[i]),
+                         key=areas.__getitem__, default=None)
+            if parent in outers:
+                outers[parent].append(i)
+            else:
+                outers[i] = [i]
+                groups.append(outers[i])
+    for indices in groups:
+        yield [[transform(float(x), float(z)) for x, z in rings[i]]
+               if transform else rings[i].tolist() for i in indices]
+
+
+def district_contours(items, cell, cfg, bounds, view, transform=None):
+    """Yield each district's list of polygons, one exterior followed by its holes."""
+    mask = None
+    vector = cfg.get("vector_smoothing", False)
+    if any(item.grid_points or (item.grid_outline and not vector) for item in items):
+        if cell <= 0:
+            # 旧文件格心可能取整。用总跨度还原间距，避免把 19.2 算成 19。
+            xs = [p.x for item in items for p in item.grid_points]
+            xs = np.unique(np.round(xs, 1))
+            if len(xs) > 1:
+                cell = float((xs[-1] - xs[0]) / (len(xs) - 1))
+        if cell > 0:
+            mask = district_grid_mask(items, cell, bounds, view)
+    for index, item in enumerate(items):
+        if item.grid_outline and vector:
+            polygons = _vector_polygons(item.grid_outline, item.grid_cell, cfg, transform)
+        elif item.grid_points or item.grid_outline:
+            polygons = (smooth_grid_rings(mask, index + 1, cell, cfg, transform, grouped=True)
+                        if mask is not None else ())
+        else:
+            ring = [transform(p.x, p.z) if transform else (p.x, p.z) for p in item.boundary.points]
+            polygons = ((ring,),)
+        yield item, polygons
 
 
 def functional_zone_geometries(zones):
@@ -75,6 +179,11 @@ def functional_zone_geometries(zones):
             continue
         key = ("owner", zone.owner_building_id) if zone.owner_building_id else ("zone", zone.id)
         groups[key].append(zone)
+    if not groups:
+        return
+    import shapely as sh
+    from .surface_geometry import polygon_rings, surface
+
     for _key, members in sorted(groups.items()):
         members.sort(key=lambda item: int(item.id))
         shapes = [surface([(p.x, p.z) for p in zone.boundary.points]) for zone in members]

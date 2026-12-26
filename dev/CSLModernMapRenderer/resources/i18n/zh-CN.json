@@ -92,6 +92,7 @@
   "gui.error.preview_title": "实时预览失败",
   "gui.error.preview_unavailable": "无法显示地图预览。\n\n{error}\n\n请确认已安装 WebView2 Runtime，并已构建地图预览资源。",
   "gui.error.pyyaml_missing": "需要安装 PyYAML：pip install pyyaml",
+  "gui.error.runtime_pyside": "PySide6 版本为 {actual}，需要 {expected}。",
   "gui.error.runtime_saribbon_missing": "找不到功能区组件：{path}",
   "gui.error.runtime_saribbon_stale": "检测到旧版功能区组件，它会导致程序空闲时持续占用 CPU。",
   "gui.error.task_submit_failed": "提交渲染任务失败：{error}",

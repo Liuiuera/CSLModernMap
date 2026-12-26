@@ -321,6 +321,9 @@ msgstr ""
 msgid "gui.error.pyyaml_missing"
 msgstr "PyYAML is required: pip install pyyaml"
 
+msgid "gui.error.runtime_pyside"
+msgstr "PySide6 is {actual}; version {expected} is required."
+
 msgid "gui.error.runtime_saribbon_missing"
 msgstr "The ribbon component is missing: {path}"
 

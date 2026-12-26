@@ -4,6 +4,8 @@ import math
 import numpy as np
 from PIL import Image
 
+from .labeling.road_paths import StraightRun
+
 
 def sample_path(run, strips, bounds, text_height, pad, density=4):
     left, top, right, bottom = bounds
@@ -11,16 +13,23 @@ def sample_path(run, strips, bounds, text_height, pad, density=4):
     height = max(1, math.ceil((bottom-top)*density/4))
     xx, yy = np.meshgrid(left+(np.arange(width)+.5)*(right-left)/width-.5,
                         top+(np.arange(height)+.5)*(bottom-top)/height-.5)
-    best = np.full(xx.shape, np.inf)
-    u, v = np.zeros(xx.shape), np.zeros(xx.shape)
-    for x, y, angle, offset, span in strips:
+    if isinstance(strips, StraightRun):
+        x, y, u_mid, c, s = strips
         dx, dy = xx-x, yy-y
-        distance = dx*dx+dy*dy
-        chosen = distance < best
-        a = np.radians(angle)
-        u[chosen] = offset+span/2 + dx[chosen]*np.cos(a)+dy[chosen]*np.sin(a)
-        v[chosen] = text_height/2 - dx[chosen]*np.sin(a)+dy[chosen]*np.cos(a)
-        best[chosen] = distance[chosen]
+        u = u_mid + dx*c + dy*s
+        v = text_height/2 - dx*s + dy*c
+    else:
+        # 逐像素选择最近条带，避免转弯处出现接缝。
+        best = np.full(xx.shape, np.inf)
+        u, v = np.zeros(xx.shape), np.zeros(xx.shape)
+        for x, y, angle, offset, span in strips:
+            dx, dy = xx-x, yy-y
+            distance = dx*dx+dy*dy
+            chosen = distance < best
+            a = np.radians(angle)
+            u[chosen] = offset+span/2 + dx[chosen]*np.cos(a)+dy[chosen]*np.sin(a)
+            v[chosen] = text_height/2 - dx[chosen]*np.sin(a)+dy[chosen]*np.cos(a)
+            best[chosen] = distance[chosen]
     u += pad
     v += pad
     tw, th = run.size

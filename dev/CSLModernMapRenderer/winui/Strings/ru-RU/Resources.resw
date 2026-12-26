@@ -4662,4 +4662,15 @@ Shaotang Shaoxiancao Codex</value>
   <data name="Growth_GifDescription" xml:space="preserve"><value>Экспорт выбранного диапазона</value></data>
   <data name="Growth_Limits" xml:space="preserve"><value>Сохранившиеся здания, дороги и пути появляются в порядке строительства. Перестроенные дороги, рельеф и водоёмы показаны в состоянии на момент экспорта. Снос, ход перестройки и игровые даты восстановить нельзя. В Cities: Skylines II порядок зданий оценивается по их текущим дорожным соединениям.</value></data>
   <data name="Growth_DisplayFailed" xml:space="preserve"><value>Не удалось отобразить карту воспроизведения. Обычная карта снова доступна.</value></data>
+  <data name="Phone_Send" xml:space="preserve"><value>Отправить на телефон</value></data>
+  <data name="Phone_NoNetwork" xml:space="preserve"><value>Перед отправкой на телефон подключитесь к локальной сети.</value></data>
+  <data name="Phone_Emulator" xml:space="preserve"><value>Локальный эмулятор Android</value></data>
+  <data name="Phone_Create" xml:space="preserve"><value>Создать QR-код</value></data>
+  <data name="Phone_Close" xml:space="preserve"><value>Закрыть</value></data>
+  <data name="Phone_Hint" xml:space="preserve"><value>Отсканируйте код в CMM на телефоне. Передача не шифруется. Используйте только доверенную локальную сеть.</value></data>
+  <data name="Phone_Preparing" xml:space="preserve"><value>Подготовка карты…</value></data>
+  <data name="Phone_Wait" xml:space="preserve"><value>{0:F1} MiB · Осталось {1} с для сканирования</value></data>
+  <data name="Phone_Sent" xml:space="preserve"><value>Карта отправлена. Проверьте результат на телефоне.</value></data>
+  <data name="Phone_Expired" xml:space="preserve"><value>Срок действия QR-кода истёк. Создайте новый.</value></data>
+  <data name="Phone_Failed" xml:space="preserve"><value>Передача прервана. Отсканируйте код снова.</value></data>
 </root>

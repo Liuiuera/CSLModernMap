@@ -11,7 +11,6 @@ import math
 import aggdraw
 from PIL import Image
 
-from ..preview_road_order import flat_piece_key, pixel_road_geometry
 from ..road_geometry import RoadRecord, build_junction_mesh, junction_primary, road_sort_key
 from ..road_hierarchy import RoadLevel, road_style_config, visible_at_abstract_level
 from .base import Layer, RenderContext
@@ -49,6 +48,7 @@ class RoadLayer(Layer):
         """按局部高度等级绘制道路表面与边界。"""
         if self.order is None:
             return
+        from ..preview_road_order import flat_piece_key, pixel_road_geometry
         scene, order, opacity = self.scene, self.order, self.opacity
         ctx.shared['road_order_report'] = order.diagnostics
 

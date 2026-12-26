@@ -92,6 +92,7 @@
   "gui.error.preview_title": "실시간 미리보기에 실패했습니다",
   "gui.error.preview_unavailable": "지도 미리보기를 표시할 수 없습니다.\n\n{error}\n\nWebView2 Runtime이 설치되어 있고 지도 미리보기 리소스가 빌드되었는지 확인하세요.",
   "gui.error.pyyaml_missing": "PyYAML이 필요합니다: pip install pyyaml",
+  "gui.error.runtime_pyside": "PySide6 버전은 {actual}입니다. 필요한 버전은 {expected}입니다.",
   "gui.error.runtime_saribbon_missing": "리본 구성 요소를 찾을 수 없습니다: {path}",
   "gui.error.runtime_saribbon_stale": "오래된 리본 구성 요소가 감지되었습니다. 앱이 유휴 상태일 때 CPU를 계속 사용하게 만듭니다.",
   "gui.error.task_submit_failed": "렌더링 작업을 제출하지 못했습니다: {error}",

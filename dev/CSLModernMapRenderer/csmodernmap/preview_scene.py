@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import hashlib
-import json
 import os
 import shutil
 import tempfile
@@ -17,12 +16,13 @@ from PIL import Image
 
 from . import pixel_sizes
 from .building_categories import building_categories
+from .built_area import built_surface_options
 from .city_growth import GrowthIndex, validate_stage
 from .i18n import tr
 from .map_extent import layer_grid_bounds
 from .performance import perf_span, measured
 from .preview_geojson import (
-    METERS_PER_DEGREE, world_to_geo, _feature, _grid_contour_geometries,
+    METERS_PER_DEGREE, geo_bounds, world_to_geo, _feature, building_anchors, road_anchors,
     _json_bytes, _ordered_road_features, _polygon_geometry,
     _polygons, _preview_area_square_meters, _rail_features, _ring_geometries,
     _street_label_features, _write_geojson,
@@ -31,7 +31,7 @@ from .preview_geojson import (
     _traffic_collection as _traffic_collection, _traffic_features as _traffic_features,
 )
 from .road_geometry import ROAD_ORDER_VERSION
-from .preview_server import poi_atlas_dir, PreviewSceneBundle, PreviewSceneServer as PreviewSceneServer
+from .preview_server import poi_atlas, PreviewSceneBundle, PreviewSceneServer as PreviewSceneServer
 from .preview_theme import (
     preview_theme, road_theme as road_theme,
     _transit_label_style as _transit_label_style,
@@ -62,9 +62,8 @@ def _enum_text(value: Any) -> str:
     return str(getattr(value, "value", value) or "")
 
 
-def _preview_transit_selection(style: Any, options: dict[str, Any]):
-    """为全部预览交通使用方解析同一线路选择。"""
-    from .services.transit import TransitSelection
+def _preview_transit_params(style, options):
+    from .transit_context import transit_job_params
 
     data = getattr(style, "data", style) or {}
     transport_cfg = data.get("transports", {}) or {}
@@ -76,44 +75,11 @@ def _preview_transit_selection(style: Any, options: dict[str, Any]):
          if key in options),
         transport_cfg.get("enabled_line_ids", transport_cfg.get("line_ids")),
     )
-    return TransitSelection(types=raw_types, line_ids=raw_lines)
-
-
-def _preview_station_merge(station_cfg, options):
-    return {
-        "merge_enabled": bool(options.get("station_merge_enabled", DEFAULT_STATION_MERGE_ENABLED)),
-        "merge_range": float(options.get("station_merge_range", DEFAULT_STATION_MERGE_RANGE)),
-        "merge_bus_tram": bool(station_cfg.get("merge_bus_tram", True)),
-        "merge_train_metro": bool(station_cfg.get("merge_train_metro", False)),
-    }
-
-
-def _preview_transit_model(mapdata, style: Any, options: dict[str, Any], *, session=None):
-    """构建线路、站点和 POI 共用的已筛选 CMM 模型。"""
-    from .cmm import GroupingParams, StationMergeParams
-    from .services.transit import build_transit_model
-
-    data = getattr(style, "data", style) or {}
-    transport_cfg = data.get("transports", {}) or {}
-    station_cfg = transport_cfg.get("station", {}) or {}
-    grouping_cfg = transport_cfg.get("grouping", {}) or {}
-    selection = _preview_transit_selection(style, options)
-    from .services.transit.color import hex_palette
-    params = selection.to_job_params(
-        station_merge=StationMergeParams(**_preview_station_merge(station_cfg, options)),
-        grouping=GroupingParams(
-            by_name=bool(grouping_cfg.get("by_name", True)),
-            sequence_fallback=bool(grouping_cfg.get("sequence_fallback", True)),
-            share_ratio=float(grouping_cfg.get("share_ratio", 0.0) or 0.0),
-            merge_partial_overlap=bool(
-                grouping_cfg.get("merge_partial_overlap", True)),
-            share_corridors=bool(grouping_cfg.get("share_corridors", False)),
-        ),
-        auto_color="transit_color_mode" not in options and bool(transport_cfg.get("auto_color", True)),
-        palette=tuple(hex_palette(transport_cfg.get("palette", ()))),
-    )
-    return (session.transit_model(params) if session is not None
-            else build_transit_model(mapdata, params))
+    return transit_job_params(
+        transport_cfg, raw_types, raw_lines,
+        merge={"merge_enabled": bool(options.get("station_merge_enabled", DEFAULT_STATION_MERGE_ENABLED)),
+               "merge_range": float(options.get("station_merge_range", DEFAULT_STATION_MERGE_RANGE))},
+        auto_color="transit_color_mode" not in options and bool(transport_cfg.get("auto_color", True)))
 
 
 def _preview_water_upscale(document) -> int:
@@ -130,11 +96,6 @@ def _poi_stop_members(item) -> dict:
         if len(members) > 1:
             return {"memberStopIds": members}
     return {}
-
-
-@lru_cache(maxsize=2)
-def _poi_atlas_index(appearance):
-    return json.loads((poi_atlas_dir(appearance) / "poi-sprite.json").read_bytes())
 
 
 def _apply_poi_density(features, cfg):
@@ -196,16 +157,11 @@ def _building_category(building) -> str:
 @measured("preview.builtArea.texture")
 def _write_distance_texture(root: Path, field, revision: int) -> dict:
     """写出可供 WebGL 线性采样的有符号距离纹理。"""
+    from .preview_terrain import encode_rg16
     step_meters = 1.0
     distance = np.asarray(field.data, dtype=np.float32)
-    packed = np.clip(
-        np.rint(distance / step_meters) + 32768.0, 0, 65535,
-    ).astype(np.uint16)
-    encoded = np.zeros((*packed.shape, 3), dtype=np.uint8)
-    encoded[..., 0] = (packed >> 8).astype(np.uint8)
-    encoded[..., 1] = (packed & 255).astype(np.uint8)
     filename = "built-area-surface.png"
-    Image.fromarray(encoded, mode="RGB").save(
+    encode_rg16(np.rint(distance / step_meters) + 32768.0).save(
         root / filename, format="PNG", compress_level=3)
     return {
         "url": f"{filename}?revision={revision}",
@@ -223,33 +179,20 @@ def _preview_poi_params(data, options, selection):
     cfg = data.get("poi_icons", {})
     params = POIJobParams.from_style(data)
     params = replace(params,
-        transit_types=options.get("poi_transit_types", selection.types),
-        transit_line_ids=options.get("poi_transit_line_ids", selection.line_ids))
+        transit_types=options.get("poi_transit_types", selection.enabled_types),
+        transit_line_ids=options.get("poi_transit_line_ids", selection.enabled_line_ids))
     transit_cfg = {**cfg, "active_profile": cfg.get("transit_profile", cfg.get("active_profile"))}
     transit_params = POIJobParams.from_style({**data, "poi_icons": transit_cfg}, scope="transit")
     return params, replace(transit_params,
         min_priority=0, categories=(),
-        transit_types=options.get("transit_view_types"),
-        transit_line_ids=options.get("transit_view_line_ids"))
-
-
-def _built_surface(cfg):
-    from .built_area import DEFAULT_EXCLUDE_SERVICES
-
-    if str(cfg.get("backend", "surface")).lower() == "legacy" or cfg.get("include_parks"):
-        return None
-    return (float(cfg.get("surface_cell_meters", 8.0) or 8.0),
-            tuple(cfg.get("exclude_services") or DEFAULT_EXCLUDE_SERVICES))
-
-
-def prepare_source_signatures(style, options):
-    options["sourceSignatures"] = preview_source_signatures(style, options)
+        transit_types=selection.enabled_types,
+        transit_line_ids=selection.enabled_line_ids)
 
 
 def _road_signature_inputs(data):
     roads = data["roads"]
     return {
-        "pixelGeometryVersion": 1, "orderVersion": ROAD_ORDER_VERSION,
+        "pixelGeometryVersion": 2, "orderVersion": ROAD_ORDER_VERSION,
         "accurateIntersections": bool(roads.get("accurate_intersections", True)),
         "footprintFactors": sorted((f"{level}:{mode}", factor) for (level, mode), factor
                                    in pixel_sizes.footprint_factors(roads).items()),
@@ -261,24 +204,25 @@ def _require_present_scene(options):
         raise ValueError("Preview scenes only support growthStage=100. Use city growth replay for earlier stages.")
 
 
-def preview_source_signatures(style, options):
+def preview_source_signatures(style, options, *, prepare=False):
     """只把几何依赖计入数据身份，绘制和可见性变化不重新编译数据。"""
     _require_present_scene(options)
     data = getattr(style, "data", style)
     from .satellite_filter import image_key
     from .services.poi.direct_mapping import load_mapping_snapshot
     # 导出时用户映射可能冻结到临时目录。只让生效内容参与分源身份。
-    mapping = load_mapping_snapshot(data.get("_poi_mapping_override")).fingerprint
-    transit_selection = _preview_transit_selection(style, options)
+    snapshot = load_mapping_snapshot(data.get("_poi_mapping_override"))
+    mapping = snapshot.fingerprint
+    job = _preview_transit_params(style, options)
     built_cfg = data.get("built_area", {})
-    surface = _built_surface(built_cfg)
+    surface = built_surface_options(built_cfg)
     if surface is None:
         built = {k: v for k, v in built_cfg.items() if k not in {"color", "opacity", "enabled"}}
         built["webglChaikinMax"] = _BUILT_PREVIEW_CHAIKIN_MAX
     else:
-        built = {"surfaceSchema": "surface-v1", "cellMeters": surface[0], "excludeServices": surface[1]}
+        built = {"surfaceSchema": "surface-v1", **surface}
     from dataclasses import replace
-    params, transit_params = _preview_poi_params(data, options, transit_selection)
+    params, transit_params = _preview_poi_params(data, options, job)
     cfg = data.get("poi_icons", {})
     poi_resources = {key: cfg.get(key) for key in ("icons_dir", "appearance", "sprite")}
     poi_density = {key: cfg.get(key) for key in (
@@ -304,15 +248,14 @@ def preview_source_signatures(style, options):
                       "chaikin": _WATER_PREVIEW_CHAIKIN,
                       "minArea": _WATER_PREVIEW_MIN_AREA}
     transport = data.get("transports") or {}
-    station_cfg = transport.get("station") or {}
-    selection = transit_selection.to_dict()
+    selection = {"types": job.enabled_types, "line_ids": job.enabled_line_ids}
     satellite = options.get("satelliteReady", False)
     dependencies = {
         "satellite": [satellite, image_key(data) if satellite else None],
         "terrain": [data.get("terrain", {}), options.get("terrain", {}), options.get("bounds")],
         "roads": _road_signature_inputs(data),
         "builtArea": built,
-        "pois": ["line-membership-v3", "search-category-v1", poi,
+        "pois": ["line-membership-v3", "search-place-v2", poi,
                  selection,
                  options.get("poi_transit_types"), options.get("poi_transit_line_ids"),
                  options.get("poi_hidden_categories"),
@@ -323,15 +266,16 @@ def preview_source_signatures(style, options):
             cfg.get("use_game_names", False),
             cfg.get("facility_selection", {}),
             cfg.get("facility_hierarchy", {}),
-            "line-stop-icons-v4", "search-category-v1",
+            "line-stop-icons-v4", "search-place-v2",
             mapping,
             poi_resources,
         ],
         "transit": ["bus-corridors-v3", selection, options.get("transit_color_mode"),
                     (transport.get("transit_view") or {}).get("composite_corridors", True),
                     {key: cfg.get("color") for key, cfg in transport.get("types", {}).items()},
-                    transport.get("grouping", {})],
-        "stations": [selection, _preview_station_merge(station_cfg, options)],
+                    job.grouping.__dict__, job.station_merge.__dict__,
+                    job.auto_color, job.palette if job.auto_color else ()],
+        "stations": [selection, job.station_merge.__dict__, job.grouping.__dict__],
         "districts": [
             "navigation-anchor-v1",
             "district-palette-index-v1",
@@ -341,14 +285,14 @@ def preview_source_signatures(style, options):
             options.get("district_ids") is None,
             options.get("park_ids") is None,
             {key: data.get("district", {}).get(key)
-             for key in ("smooth_blur", "smooth_iters", "contour_upscale")},
+             for key in ("smooth_blur", "smooth_iters", "contour_upscale", "vector_smoothing")},
             {key: data.get("zone", {}).get(key)
-             for key in ("smooth_blur", "smooth_iters", "contour_upscale")},
+             for key in ("smooth_blur", "smooth_iters", "contour_upscale", "vector_smoothing")},
         ],
     }
     dependencies["zones"] = dependencies["districts"]
     poi_icon_colors = {key: cfg[key] for key in (*poi_resources, "icon_overrides") if key in cfg}
-    dependencies["buildings"] = ["navigation-anchor-v1", "building-categories-v1", poi_icon_colors,
+    dependencies["buildings"] = ["navigation-anchor-v1", "search-place-v2", poi_icon_colors,
                                  mapping, cfg.get("use_game_names", False)]
     dependencies["traffic"] = "edge-bands-v3"
     dependencies["railway"] = "physical-track-road-tram-v2"
@@ -358,24 +302,71 @@ def preview_source_signatures(style, options):
     # preview_theme 的轻量展示状态控制，不能让开关文字触发场景重编译。
     dependencies["labels"] = {"schema": "native-street-lines-v5-owned-names"}
     dependencies["water"] = [water_geometry, options.get("bounds")]
-    return {key: hashlib.sha256(_json_bytes(value)).hexdigest() for key, value in dependencies.items()}
+    from .services.station import load_station_sidecar_if_present
+    fix = load_station_sidecar_if_present(options.get("sourceMap")) or False
+    if fix:
+        correction = hashlib.sha256(_json_bytes(fix.to_dict())).hexdigest()
+        for key in ("stations", "transit", "pois", "transitViewPois"):
+            dependencies[key].append(correction)
+    signatures = {key: hashlib.sha256(_json_bytes(value)).hexdigest() for key, value in dependencies.items()}
+    if prepare:
+        # 编译线程直接消费参与本次签名的参数，避免二次读取配置。
+        options.update(sourceSignatures=signatures,
+                       mappingSnapshot=snapshot, stationFix=fix,
+                       transitJob=job, poiJobs=(params, transit_params))
+    return signatures
+
+
+def _building_properties(item, name, color_category, resolver, game):
+    resolved = resolver.building_color(item, game)
+    return dict(buildingId=item.id, category=_building_category(item), name=name,
+                categoryId=item.category_id, categoryName=item.category_name,
+                categoryLocale=item.category_locale, colorCategory=color_category,
+                height_m=item.height_m, base_elevation_m=item.base_elevation_m,
+                height_source=item.height_source, stationId=item.station_id,
+                poiColor="#%02X%02X%02X" % tuple(resolved[1]) if resolved is not None else None)
+
+
+def _place_properties(document, names):
+    """搜索和详情共用原生名称及地址，不受地图文字开关影响。"""
+    areas = {d.id: d.name.text for d in document.districts if not d.is_background}
+
+    def properties(item):
+        title = names.building(item, use_game_names=True).text
+        address = item.address
+        if item.access_segment_id is not None:
+            road = document.network(item.access_segment_id)
+            if road is not None:
+                address = road.display_name or road.game_name
+        props = {}
+        if title:
+            props["placeName"] = title
+        if address:
+            props["address"] = address
+        if district := areas.get(item.district_id):
+            props["districtName"] = district
+        if area := areas.get(item.area_id):
+            props["areaName"] = area
+        return props
+
+    return properties
 
 
 def _building_features(session, options, building_names, color_resolver):
     document = session.document
+    game = document.metadata.origin.game.lower()
     with perf_span(options.get("performance"), "preview.facilities.catalog"):
         catalog = session.facility_catalog()
-    from .services.poi import facility_container_building_ids
-    facility_container_ids = facility_container_building_ids(document)
+    facility_container_ids = session.facility_container_ids()
     buildings = []
     categories = building_categories(document)
+    place_properties = _place_properties(document, building_names)
     for item in document.buildings:
         if int(item.id) in facility_container_ids:
             continue
         geometry = _polygon_geometry(item.footprint.points)
         if geometry is None:
             continue
-        category = _building_category(item)
         selected_name = building_names.building(item)
         group = catalog.group_for_building(item.id)
         if group:
@@ -388,23 +379,22 @@ def _building_features(session, options, building_names, color_resolver):
             semantic_level, group_id, parent_poi_id = "BUILDING", "", ""
             area_id = catalog.building_zone_id.get(item.id)
             group_member_count = group_root_count = 0
-        resolved_color = color_resolver.building_color(item, document.metadata.origin.game.lower())
-        poi_color = ("#%02X%02X%02X" % tuple(resolved_color[1])
-                     if resolved_color is not None else None)
+        props = _building_properties(item, selected_name.text, categories[item.id], color_resolver, game)
+        # 二代模型拆出的几何部件与隐藏的主楼是同一个地点。
+        if item.geometry_source == "cs2:mesh-bounds" and item.parent_id in facility_container_ids:
+            props["placeBuildingId"] = item.parent_id
+            props.update(place_properties(building_names.buildings[item.parent_id]))
+        else:
+            props.update(place_properties(item))
         buildings.append(_feature(
-            f"building:{item.id}", geometry, buildingId=int(item.id),
-            category=category, role=_enum_text(item.role), name=selected_name.text,
-            nameSource=selected_name.source, categoryId=item.category_id,
-            categoryName=item.category_name, categoryLocale=item.category_locale,
-            colorCategory=categories[item.id],
-            height_m=item.height_m, base_elevation_m=item.base_elevation_m,
-            height_source=item.height_source,
-            poiColor=poi_color,
-            stationId=item.station_id, semanticLevel=semantic_level,
+            f"building:{item.id}", geometry,
+            **props,
+            role=_enum_text(item.role), nameSource=selected_name.source, semanticLevel=semantic_level,
             groupId=group_id, parentPoiId=parent_poi_id,
             areaId=area_id, groupMemberCount=group_member_count,
             groupRootCount=group_root_count,
             geometryRole="building"))
+    building_anchors(buildings)
     index = GrowthIndex.for_session(session)
     if index.available:
         for feature in buildings:
@@ -414,12 +404,9 @@ def _building_features(session, options, building_names, color_resolver):
 
 def _compile_built_area(session, root, revision, sources, options):
     cfg = options["style"].get("built_area", {})
-    surface = _built_surface(cfg)
+    surface = built_surface_options(cfg)
     if surface:
-        model = session.surface_model({
-            "include_water": False, "include_districts": False,
-            "cell_meters": surface[0], "exclude_services": surface[1],
-        })
+        model = session.surface_model(surface)
         descriptor = _write_distance_texture(
             root, model.built_area_distance, revision)
         descriptor.update({
@@ -431,7 +418,7 @@ def _compile_built_area(session, root, revision, sources, options):
         sources.pop("builtArea", None)
     else:
         from .built_area import _poly_area, built_area_outlines
-        from .layers.built_area_layer import _chaikin
+        from .path_model import chaikin
         rings = built_area_outlines(
             session.document, **{key: cfg[key] for key in (
                 "cell_meters", "buffer_meters", "exclude_services",
@@ -441,7 +428,7 @@ def _compile_built_area(session, root, revision, sources, options):
             _BUILT_PREVIEW_CHAIKIN_MAX,
             max(0, int(cfg.get("smooth_iters", 4) or 0)))
         rings = [smooth for ring in rings
-                 for smooth in (_chaikin(ring, smooth_iters),)
+                 for smooth in (chaikin(ring, smooth_iters),)
                  if _poly_area(smooth) > 1e-6]
         built = [_feature(
             f"built:{i}", geometry, geometryRole="built-area")
@@ -491,10 +478,8 @@ def _water_features(document, raster_session):
 
 def _transit_features(session, model, options):
     from .services.transit.color import display_color, view_line_colors
-    from .services.transit.geometry import resolve_route_geometry
     from .transit import type_def
 
-    mapdata = session._legacy_view()
     view_colors = view_line_colors(session.document.transit_lines, options.get("transit_color_mode", "game"))
     transit = []
     geometry_cache = {}
@@ -502,36 +487,24 @@ def _transit_features(session, model, options):
     bus_geometry = {}
     options["busCorridors"] = {}
     if (transport_cfg.get("transit_view") or {}).get("composite_corridors", True):
-        from .carrier import build_bus_corridors
-        layout = build_bus_corridors(session.document, model)
-        bus_geometry = layout.line_geometries()
-        options["busCorridors"] = layout.recovery_report()
-    raw_by_id = model.source_lines
+        bus_geometry, options["busCorridors"] = session.bus_corridors(model)
     stops_by_line = {}
     for route in model.routes:
         stops_by_line[route.line_id] = max(
             stops_by_line.get(route.line_id, 0), len(route.stop_ids))
     for line in model.lines:
-        source_line = raw_by_id.get(int(line.id))
-        if source_line is None:
-            continue
         kind = line.kind
-        resolved = resolve_route_geometry(
-            mapdata, source_line, kind, cache=geometry_cache)
+        resolved = session.route_geometry(line, geometry_cache)
         parts = [part for part in resolved.parts or (resolved.points,) if len(part) >= 2]
         display_parts = bus_geometry[line.id].parts if line.id in bus_geometry else parts
         coordinates = [[world_to_geo(point.x, point.z) for point in part] for part in display_parts]
         if not coordinates:
             continue
         line_id = int(line.id)
-        td = type_def(source_line.type)
+        td = type_def(kind)
         type_cfg = transport_cfg.get("types", {}).get(td.key, {})
         color = display_color(line, model, type_cfg, td.style, view_colors)
         group = model.group_of.get(line_id)
-        route_length = sum(
-            ((float(a.x) - float(b.x)) ** 2
-             + (float(a.z) - float(b.z)) ** 2) ** .5
-            for part in parts for a, b in zip(part, part[1:]))
         transit.append(_feature(
             f"route:{line_id}",
             ({"type": "LineString", "coordinates": coordinates[0]} if len(coordinates) == 1
@@ -542,7 +515,7 @@ def _transit_features(session, model, options):
             kind=_enum_text(kind).lower(), pathKind=_enum_text(resolved.kind),
             color=color,
             stopCount=stops_by_line.get(line_id, 0),
-            lengthMeters=route_length,
+            lengthMeters=resolved.length_m,
             geometryRole="transit-line"))
     return transit
 
@@ -574,9 +547,8 @@ def _station_features(model):
 
 
 def _area_features(document, options):
-    from .layers.district_layer import DistrictLayer, renderable_administrative_districts
-    from .layers.zone_layer import ZoneLayer
-    from .zone_geometry import functional_zone_geometries
+    from .layers.district_layer import renderable_administrative_districts
+    from .zone_geometry import district_contours, functional_zone_geometries
 
     def area(item, polygons, *, palette=None, **extra):
         geometry = _polygons(polygons)
@@ -587,24 +559,29 @@ def _area_features(document, options):
 
     administrative = renderable_administrative_districts(document, options.get("district_ids"))
     park_ids = options.get("park_ids")
-    functional = [item for item in document.districts if item.kind == "PARK_ZONE"
-                  and str(item.type_label or "").strip().lower() not in ("", "none", "0")
-                  and (park_ids is None or item.id in park_ids)]
+    functional = [item for item in document.park_zones if park_ids is None or item.id in park_ids]
     districts, zones = [], []
     for item, polygons, source_ids in functional_zone_geometries(functional):
         coordinates = [[[world_to_geo(x, z) for x, z in ring] for ring in rings] for rings in polygons]
         zones.append(area(item, coordinates, sourceAreaIds=source_ids))
 
     bounds = layer_grid_bounds(document)
-    for items, target, cell, layer, key in (
-            (administrative, districts, document.district_cell, DistrictLayer(), "district"),
-            (functional, zones, document.park_cell, ZoneLayer(), "zone")):
-        contours = _grid_contour_geometries(items, cell, layer, options["style"].get(key, {}), bounds)
-        for i, item in enumerate(items):
-            if key == "zone" and not item.grid_points:
-                continue
-            polygons = contours.get(item.id)
-            # 与 PNG 相同，仅在无法生成有效网格时使用旧边界。
+    grid_parks = [item for item in functional if item.grid_points or item.grid_outline]
+    for items, target, cell, key in (
+            (administrative, districts, document.district_cell, "district"),
+            (grid_parks, zones, document.park_cell, "zone")):
+        contours = district_contours(items, cell, options["style"].get(key, {}), bounds, bounds)
+        for i, (item, parts) in enumerate(contours):
+            polygons = []
+            for rings in parts:
+                polygon = []
+                for ring in rings:
+                    coordinates = [world_to_geo(x, z) for x, z in ring]
+                    if coordinates[0] != coordinates[-1]:
+                        coordinates.append(coordinates[0])
+                    polygon.append(coordinates)
+                polygons.append(polygon)
+            # 预览保留旧文件中网格不可用时的边界。
             if not polygons and item.boundary:
                 geometry = _polygon_geometry(item.boundary.points)
                 if geometry:
@@ -616,14 +593,13 @@ def _area_features(document, options):
 
 def _compile_pois(session, root, revision, sources, options, building_names, icons, atlas):
     cfg = options["style"].get("poi_icons", {})
+    place_properties = _place_properties(session.document, building_names)
     from .services.poi.visibility import visible_pois, icon_visibility_dependencies
     from .services.poi.ownership import poi_group_for, poi_visibility_group_for
     visibility = cfg.get("visibility_snapshot")
     profile = cfg.get("active_profile", {})
     modern = isinstance(profile, dict) and bool(profile)
-    selection = _preview_transit_selection(options["style"], options)
-    params, transit_params = _preview_poi_params(options["style"], options, selection)
-    mapping = options["style"].get("_poi_mapping_override")
+    params, transit_params = options["poiJobs"]
 
     @lru_cache(maxsize=None)
     def resolve(key):
@@ -636,9 +612,9 @@ def _compile_pois(session, root, revision, sources, options, building_names, ico
     def poi_features(key, policy):
         transit = key == "transitViewPois"
         prefix = "transit-view-poi" if transit else "poi"
-        catalog = session.poi_catalog(policy, override_path=mapping)
+        catalog = session.poi_catalog(policy, mapping=options["mappingSnapshot"],
+                                      station_fix=options["stationFix"])
         groups = {str(group.id): group for group in catalog.facility_groups}
-        kinds = set(catalog.kinds)
         dependencies = icon_visibility_dependencies(catalog)
         settings = {
             "facility_hierarchy": cfg.get("facility_hierarchy", {}),
@@ -655,8 +631,6 @@ def _compile_pois(session, root, revision, sources, options, building_names, ico
             status, image, color = resolve(item.icon_key)
             if status == "hidden":
                 continue
-            if item.kind not in kinds:
-                status = "orphan"
             name = building_names.poi(item, groups)
             group = groups.get(item.group_id)
             group_name = poi_group_for(item)
@@ -686,6 +660,7 @@ def _compile_pois(session, root, revision, sources, options, building_names, ico
                 props = feature["properties"]
                 props.update(categoryId=building.category_id, categoryName=building.category_name,
                              categoryLocale=building.category_locale)
+                props.update(place_properties(building))
                 if str(building.role) == "TRANSIT_STATION":
                     props["stationBuilding"] = True
             features.append(feature)
@@ -731,8 +706,7 @@ def _label_features(session):
         if (not item.is_background and item.position is not None and item.kind != "PARK_ZONE"
                 and item.name.text and item.name.text not in names):
             district(f"district:{item.id}", item.position, item.name.text, 90)
-    roads = {item.id for item in document.networks if item.is_road}
-    labels.extend(_street_label_features(street_chains(session._legacy_view(), road_ids=roads)))
+    labels.extend(_street_label_features(street_chains(document)))
     return labels
 
 
@@ -792,6 +766,13 @@ class PreviewSceneCompiler:
         check_cancel()
         _require_present_scene(options)
         document = session.document
+        if (previous and previous.navigation_session and
+                previous.navigation_session.document_token is not session.document_token):
+            previous = None
+        if "sourceMap" not in options:
+            options["sourceMap"] = document.metadata.source_path
+            if options["sourceMap"]:
+                options.pop("sourceSignatures", None)
         show_satellite = (visibility or {}).get("satellite", False)
         if show_satellite:
             from .satellite_image import ensure_satellite
@@ -805,7 +786,7 @@ class PreviewSceneCompiler:
         root = Path(tempfile.mkdtemp(prefix="csl-preview-scene-"))
         try:
             if "sourceSignatures" not in options:
-                prepare_source_signatures(options["style"], options)
+                preview_source_signatures(options["style"], options, prepare=True)
             signatures = options["sourceSignatures"]
             if phase == "base":
                 # 基础阶段只改了道路精度，建筑复用提交时的身份。
@@ -842,11 +823,14 @@ class PreviewSceneCompiler:
                     index = GrowthIndex.for_session(session)
                     line_features, road_order = _ordered_road_features(
                         scene, session.road_order(accurate=accurate),
+                        anchors=session.service_cache.get_or_compute(
+                            "road_anchors", {}, lambda: road_anchors(scene)),
                         footprint_factors=pixel_sizes.footprint_factors(options['style']['roads']),
                         growth=index if index.available else None)
                 check_cancel()
                 options["roadOrder"] = road_order
                 _write_geojson(root, "roads", line_features, revision, sources)
+                del line_features
             report(26, tr("gui.progress.scene.layers"))
             with perf_span(performance, "preview.sources.domains"), ExitStack() as domain_scope:
                 terrain_corners = cls._compile_domain_sources(
@@ -856,7 +840,7 @@ class PreviewSceneCompiler:
 
             report(91, tr("gui.progress.scene.write"))
             from .export_region import document_bounds
-            wx0, wz0, wx1, wz1 = options.get("bounds") or document_bounds(document)
+            world = list(options.get("bounds") or document_bounds(document))
             source_revision = revision * 2 + (phase == "full") if "phase" in options else revision
             old_revisions = previous_manifest.get("sourceRevisions", {})
             manifest = {
@@ -867,9 +851,8 @@ class PreviewSceneCompiler:
                 "phase": phase,
                 "completion": "base" if phase == "base" else "complete",
                 "world": {
-                    "bounds": [wx0, wz0, wx1, wz1],
-                    "geoBounds": [[-wz1 / METERS_PER_DEGREE, wx0 / METERS_PER_DEGREE],
-                                  [-wz0 / METERS_PER_DEGREE, wx1 / METERS_PER_DEGREE]],
+                    "bounds": world,
+                    "geoBounds": geo_bounds(world),
                     "projection": "csl-local-v1",
                     "orientation": "screen-right=-z;screen-up=+x",
                     "worldToGeo": {"lng": "-z/111195", "lat": "x/111195"},
@@ -940,9 +923,10 @@ class PreviewSceneCompiler:
             from .poi_color import POIColorResolver
             cfg = style.get("poi_icons", {})
             names = BuildingNames(document.buildings, cfg.get("use_game_names", False))
-            atlas = _poi_atlas_index(cfg.get("appearance", "light"))
+            _, atlas = poi_atlas(cfg.get("appearance", "light"))
             resolver = POIColorResolver(
                 {**cfg, "_poi_mapping_override": style.get("_poi_mapping_override")},
+                mapping=options["mappingSnapshot"].entries,
                 colors={key: tuple(entry["color"]) for key, entry in atlas.items()})
         model = None
         report = options.get("progress", lambda _pct, _message: None)
@@ -1005,7 +989,7 @@ class PreviewSceneCompiler:
             if key in changed:
                 start(key)
                 if model is None:
-                    model = _preview_transit_model(session._legacy_view(), style, options, session=session)
+                    model = session.transit_model(options["transitJob"], station_fix=options["stationFix"])
                 write(key, _transit_features(session, model, options) if key == "transit" else _station_features(model))
         if "traffic" in changed:
             sources["traffic"] = f"traffic.geojson?revision={revision}"

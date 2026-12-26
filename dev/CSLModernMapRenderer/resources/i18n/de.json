@@ -92,6 +92,7 @@
   "gui.error.preview_title": "Live-Vorschau fehlgeschlagen",
   "gui.error.preview_unavailable": "Kartenvorschau konnte nicht angezeigt werden.\n\n{error}\n\nPrüfe, ob die WebView2 Runtime installiert ist und die Ressourcen für die Kartenvorschau erstellt wurden.",
   "gui.error.pyyaml_missing": "PyYAML erforderlich: pip install pyyaml",
+  "gui.error.runtime_pyside": "PySide6-Version {actual}; benötigt wird {expected}.",
   "gui.error.runtime_saribbon_missing": "Menübandkomponente nicht gefunden: {path}",
   "gui.error.runtime_saribbon_stale": "Eine veraltete Menübandkomponente wurde gefunden; sie belastet die CPU auch im Leerlauf.",
   "gui.error.task_submit_failed": "Renderauftrag konnte nicht übermittelt werden: {error}",

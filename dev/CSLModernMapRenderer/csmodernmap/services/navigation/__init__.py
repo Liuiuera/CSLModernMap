@@ -200,9 +200,46 @@ def compile_navigation(document) -> dict:
     }
 
 
-def clip_navigation(package: dict, bounds) -> dict:
+def _clip_spans(xyz, bounds, region):
+    from shapely.geometry import LineString, Point
+    x0, z0, x1, z1 = bounds
+    spans = []
+    traversed = 0.0
+    for p, q in zip(xyz, xyz[1:]):
+        length = dist(p, q)
+        if (p[0] < x0 and q[0] < x0 or p[0] > x1 and q[0] > x1 or
+                p[2] < z0 and q[2] < z0 or p[2] > z1 and q[2] > z1):
+            traversed += length
+            continue
+        if p[0] == q[0] and p[2] == q[2]:
+            clipped_points = [p[:], q[:]]
+        elif (x0 <= p[0] <= x1 and z0 <= p[2] <= z1 and
+              x0 <= q[0] <= x1 and z0 <= q[2] <= z1):
+            # 矩形是凸集。保留旧端点插值的浮点运算顺序和独立坐标副本。
+            clipped_points = [p[:], [a + (b - a) for a, b in zip(p, q)]]
+        else:
+            line = LineString([(p[0], p[2]), (q[0], q[2])])
+            clipped = line.intersection(region)
+            clipped_points = []
+            if clipped.geom_type == "LineString" and not clipped.is_empty:
+                for coordinate in clipped.coords:
+                    t = line.project(Point(coordinate)) / line.length
+                    clipped_points.append([p[k] + t*(q[k]-p[k]) for k in range(3)])
+        if len(clipped_points) >= 2:
+            a = traversed + dist(p, clipped_points[0])
+            b = traversed + dist(p, clipped_points[-1])
+            if spans and abs(spans[-1][1]-a) <= 1e-7:
+                spans[-1][2].extend(clipped_points[1:])
+                spans[-1] = (spans[-1][0], b, spans[-1][2])
+            else:
+                spans.append((a, b, clipped_points))
+        traversed += length
+    return spans
+
+
+def clip_navigation(package: dict, bounds, *, _road_spans=None) -> dict:
     """边界只终止道路，不为切点建立共享路口。"""
-    from shapely.geometry import LineString, Point, box
+    from shapely.geometry import Point, box
 
     region = box(bounds[0], bounds[1], bounds[2], bounds[3])
     result = {**package, "nodes": {}, "geometries": {}, "edges": [],
@@ -224,30 +261,14 @@ def clip_navigation(package: dict, bounds) -> dict:
                 station_centers[owner] = [sum(p[i] for p in inside)/len(inside) for i in range(3)]
     parts_by_ref = {}
     for ref, xyz in geometries.items():
-        spans = []
-        traversed = 0.0
-        for p, q in zip(xyz, xyz[1:]):
-            length = dist(p, q)
-            if p[0] == q[0] and p[2] == q[2]:
-                clipped_points = [p[:], q[:]] if region.covers(Point(p[0], p[2])) else []
-            else:
-                line = LineString([(p[0], p[2]), (q[0], q[2])])
-                clipped = line.intersection(region)
-                clipped_points = []
-                if clipped.geom_type == "LineString" and not clipped.is_empty:
-                    for coordinate in clipped.coords:
-                        t = line.project(Point(coordinate)) / line.length
-                        clipped_points.append([p[k] + t*(q[k]-p[k]) for k in range(3)])
-            if len(clipped_points) >= 2:
-                a = traversed + dist(p, clipped_points[0])
-                b = traversed + dist(p, clipped_points[-1])
-                if spans and abs(spans[-1][1]-a) <= 1e-7:
-                    spans[-1][2].extend(clipped_points[1:])
-                    spans[-1] = (spans[-1][0], b, spans[-1][2])
-                else:
-                    spans.append((a, b, clipped_points))
-            traversed += length
-        parts_by_ref[ref] = spans
+        # 未被站点切开的步行边与驾车边引用同一条中心线。
+        if _road_spans and ref.startswith("walk:") and ref.endswith(":0"):
+            _, segment, _ = ref.split(":")
+            original, spans = _road_spans
+            if xyz is original.get(segment):
+                parts_by_ref[ref] = spans[segment]
+                continue
+        parts_by_ref[ref] = _clip_spans(xyz, bounds, region)
     for edge in package["edges"]:
         ref = edge["geometryRef"]
         original = geometries.get(ref)
@@ -299,7 +320,7 @@ def clip_navigation(package: dict, bounds) -> dict:
     if "transit" in package:
         network = {**package, **package["transit"]}
         del network["transit"]
-        clipped = clip_navigation(network, bounds)
+        clipped = clip_navigation(network, bounds, _road_spans=(geometries, parts_by_ref))
         result["transit"] = {key: clipped[key] for key in ("nodes", "geometries", "edges", "costModel", "stationObjects") if key in clipped}
         missing_edges += clipped["diagnostics"].get("missingClipEdges", 0)
     if missing_edges:

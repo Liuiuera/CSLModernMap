@@ -322,6 +322,9 @@ msgstr ""
 msgid "gui.error.pyyaml_missing"
 msgstr "PyYAML richiesto: pip install pyyaml"
 
+msgid "gui.error.runtime_pyside"
+msgstr "Versione PySide6 {actual}; è richiesta la {expected}."
+
 msgid "gui.error.runtime_saribbon_missing"
 msgstr "Componente della barra multifunzione non trovato: {path}"
 

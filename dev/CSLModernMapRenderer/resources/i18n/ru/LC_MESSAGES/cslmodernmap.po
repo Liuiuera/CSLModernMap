@@ -323,6 +323,9 @@ msgstr ""
 msgid "gui.error.pyyaml_missing"
 msgstr "Требуется PyYAML: pip install pyyaml"
 
+msgid "gui.error.runtime_pyside"
+msgstr "PySide6 версии {actual}; требуется версия {expected}."
+
 msgid "gui.error.runtime_saribbon_missing"
 msgstr "Не найден компонент панели команд: {path}"
 

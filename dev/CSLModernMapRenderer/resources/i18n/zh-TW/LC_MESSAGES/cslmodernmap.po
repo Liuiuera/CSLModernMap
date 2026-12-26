@@ -318,6 +318,9 @@ msgstr ""
 msgid "gui.error.pyyaml_missing"
 msgstr "需要 PyYAML：pip install pyyaml"
 
+msgid "gui.error.runtime_pyside"
+msgstr "PySide6 版本為 {actual}，需要的版本為 {expected}。"
+
 msgid "gui.error.runtime_saribbon_missing"
 msgstr "找不到功能區元件：{path}"
 

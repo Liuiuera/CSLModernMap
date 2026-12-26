@@ -1,0 +1,2 @@
+# Browser checks only. Keep Playwright out of the renderer runtime.
+playwright==1.62.0
