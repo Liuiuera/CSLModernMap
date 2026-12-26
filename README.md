@@ -20,7 +20,7 @@ Windows 查看器使用 WinUI，macOS 查看器使用 AppKit 和 WKWebView。两
 2. 在 Mod 的设置页面选择导出城市数据，或选择“导出并打开”。
 3. 在查看器中打开导出的文件，调整主题、图层和显示范围，再选择所需的导出格式。
 
-使用说明见[入门指南](docs/wiki/Home.md)。使用 [cmm 命令行](docs/CLI.md)可以查询城市数据、调整主题并导出图片、离线网页或 RMG 工程。
+阅读 [CMM 使用指南](docs/wiki/Home.md)，或查阅[功能百科](docs/wiki/Reference.md)和[术语词典](docs/wiki/Glossary.md)。使用 [cmm 命令行](docs/CLI.md)可以查询城市数据、调整主题并导出图片、离线网页或 RMG 工程。
 
 macOS 构建及运行说明见 [macOS 查看器](dev/CSLModernMapRenderer.macOS/README.md)。
 

@@ -1,0 +1,1267 @@
+{
+  "targetVersion": "6.8",
+  "observedVersion": "6.7.5",
+  "commit": "2c1cfb28103cf179abfaaf824fec7af412610be9",
+  "guide": "../wiki/Development.md",
+  "presets": {
+    "modern": "轻简现代",
+    "urban_white": "城市白图",
+    "bright": "明亮地图",
+    "warm_natural": "暖色自然",
+    "satellite": "卫星暖色",
+    "dark": "暗黑风格",
+    "vintage": "复古风格"
+  },
+  "initialTheme": "modern",
+  "layers": {
+    "satellite": false,
+    "terrain": true,
+    "built_area": true,
+    "poi_area": false,
+    "land_use": false,
+    "water": true,
+    "zone": false,
+    "building": true,
+    "road": true,
+    "railway": false,
+    "traffic": false,
+    "metro": false,
+    "district": false,
+    "poi": true,
+    "label": false,
+    "watermark": false,
+    "procedural_objects": false
+  },
+  "labelChildren": {
+    "transit_icon_text": true,
+    "road_text": false,
+    "district_text": false,
+    "area_icon": true,
+    "area_icon_text": true,
+    "transit_icon": true,
+    "facility_icon": true,
+    "facility_icon_text": false,
+    "ordinary_icon": true,
+    "ordinary_icon_text": false
+  },
+  "poiVisibility": {
+    "icons": {
+      "transit": true,
+      "facility": true,
+      "ordinary": true,
+      "area": true
+    },
+    "names": {
+      "transit": true,
+      "facility": false,
+      "ordinary": false,
+      "area": true
+    }
+  },
+  "showDecorativePois": true,
+  "mapTransitOptions": {
+    "types": [
+      "Metro",
+      "Train",
+      "Monorail",
+      "Tram",
+      "CableCar",
+      "Ship",
+      "Ferry",
+      "Bus",
+      "Trolleybus",
+      "Airplane",
+      "Helicopter"
+    ],
+    "stations": false,
+    "merge_enabled": true,
+    "merge_range": 48.0,
+    "station_name_placement": "icon",
+    "line_color_mode": "game",
+    "layers": {
+      "lines": true
+    },
+    "line_label_enabled": true,
+    "line_label_style": "split-sign",
+    "facilities_enabled": true,
+    "line_width": 2.55,
+    "station_diameter": 15.0,
+    "station_name_size": 11.0,
+    "line_label_size": 14.0,
+    "line_label_interval": 600.0,
+    "facility_icon_size": 24.0,
+    "line_ids": null
+  },
+  "transitOptions": {
+    "types": [
+      "Metro",
+      "Train",
+      "Monorail",
+      "Tram",
+      "CableCar",
+      "Ship",
+      "Ferry",
+      "Bus",
+      "Trolleybus",
+      "Airplane",
+      "Helicopter"
+    ],
+    "stations": true,
+    "merge_enabled": true,
+    "merge_range": 48.0,
+    "station_name_placement": "icon",
+    "line_color_mode": "game",
+    "layers": {
+      "lines": true
+    },
+    "transit_mask": 0.6,
+    "base_water": true,
+    "base_road": true,
+    "base_district": true,
+    "line_label_enabled": true,
+    "line_label_style": "split-sign",
+    "facilities_enabled": true,
+    "ordinary_pois": "hidden",
+    "line_width": 2.55,
+    "station_diameter": 15.0,
+    "station_name_size": 11.0,
+    "line_label_size": 15.0,
+    "line_label_interval": 240.0,
+    "facility_icon_size": 24.0
+  },
+  "metroOptions": {
+    "types": [
+      "Metro",
+      "Train",
+      "Monorail"
+    ],
+    "merge_enabled": true,
+    "merge_range": 48.0,
+    "spacing": 281,
+    "schematic_water": true,
+    "water_smoothing": 8.0,
+    "facilities_enabled": true,
+    "metro_edits": null,
+    "schematic_options": {
+      "adaptive_scale": true,
+      "adaptive_strength": 0.85
+    }
+  },
+  "mapLayers": {
+    "satellite": false,
+    "terrain": true,
+    "built_area": true,
+    "poi_area": false,
+    "land_use": false,
+    "water": true,
+    "zone": false,
+    "building": true,
+    "road": true,
+    "railway": false,
+    "traffic": false,
+    "metro": false,
+    "district": false,
+    "poi": false,
+    "label": false,
+    "watermark": false,
+    "procedural_objects": false
+  },
+  "poiPolicies": {
+    "normal": {
+      "preview": {
+        "merge_enabled": true,
+        "groups": {
+          "transit": {
+            "merge_enabled": true,
+            "distance_m": 80.0
+          },
+          "facility": {
+            "merge_enabled": true
+          },
+          "ordinary": {
+            "merge_enabled": true,
+            "distance_m": 24.0
+          },
+          "area": {
+            "merge_enabled": true,
+            "distance_m": 100.0
+          }
+        },
+        "allow_different_station_names": false,
+        "density_enabled": true,
+        "density_tier": "standard",
+        "overlap_avoidance": true,
+        "children_min_zoom": 1.0
+      },
+      "png": {
+        "merge_enabled": true,
+        "groups": {
+          "transit": {
+            "merge_enabled": true,
+            "distance_m": 80.0
+          },
+          "facility": {
+            "merge_enabled": true
+          },
+          "ordinary": {
+            "merge_enabled": true,
+            "distance_m": 24.0
+          },
+          "area": {
+            "merge_enabled": true,
+            "distance_m": 100.0
+          }
+        },
+        "allow_different_station_names": false,
+        "density_enabled": true,
+        "density_tier": "standard",
+        "overlap_avoidance": true,
+        "png_internal_buildings": false,
+        "distance_filters": {
+          "transit": {
+            "distance_filter_enabled": false,
+            "distance_m": 150.0
+          },
+          "ordinary": {
+            "distance_filter_enabled": false,
+            "distance_m": 150.0
+          },
+          "facility": {
+            "distance_filter_enabled": false,
+            "distance_m": 150.0
+          }
+        }
+      }
+    },
+    "transit": {
+      "preview": {
+        "merge_enabled": true,
+        "groups": {
+          "transit": {
+            "merge_enabled": true,
+            "distance_m": 80.0
+          },
+          "facility": {
+            "merge_enabled": true
+          },
+          "ordinary": {
+            "merge_enabled": true,
+            "distance_m": 24.0
+          },
+          "area": {
+            "merge_enabled": true,
+            "distance_m": 100.0
+          }
+        },
+        "allow_different_station_names": false,
+        "density_enabled": true,
+        "density_tier": "standard",
+        "overlap_avoidance": true,
+        "children_min_zoom": 1.0
+      },
+      "png": {
+        "merge_enabled": true,
+        "groups": {
+          "transit": {
+            "merge_enabled": true,
+            "distance_m": 80.0
+          },
+          "facility": {
+            "merge_enabled": true
+          },
+          "ordinary": {
+            "merge_enabled": true,
+            "distance_m": 24.0
+          },
+          "area": {
+            "merge_enabled": true,
+            "distance_m": 100.0
+          }
+        },
+        "allow_different_station_names": false,
+        "density_enabled": true,
+        "density_tier": "standard",
+        "overlap_avoidance": true,
+        "png_internal_buildings": false,
+        "distance_filters": {
+          "transit": {
+            "distance_filter_enabled": false,
+            "distance_m": 150.0
+          },
+          "ordinary": {
+            "distance_filter_enabled": false,
+            "distance_m": 150.0
+          },
+          "facility": {
+            "distance_filter_enabled": false,
+            "distance_m": 150.0
+          }
+        }
+      }
+    }
+  },
+  "textIconSettings": {
+    "normal": {
+      "theme": "modern",
+      "fields": {
+        "label.roads": false,
+        "label.districts": false,
+        "road.game_names": false,
+        "poi.game_names": false,
+        "transport.stations": true,
+        "transport.station_names": false,
+        "poi.set": "modern",
+        "poi.size": 24.0,
+        "poi.font": "SimHei",
+        "poi.name_size": 13.0,
+        "poi.name_stroke": "#FFFFFF",
+        "poi.name_stroke_width": 2,
+        "label.font.road": "Microsoft YaHei",
+        "label.size.road": 7.0,
+        "label.color.road": "#566579",
+        "label.stroke_width.road": 1.0,
+        "label.stroke_color.road": "#FFFFFF",
+        "label.font.district": "Microsoft YaHei",
+        "label.size.district": 20.4,
+        "label.color.district": "#344054",
+        "label.stroke_width.district": 3.2,
+        "label.stroke_color.district": "#FFFFFF"
+      },
+      "defaults": {
+        "label.roads": true,
+        "label.districts": true,
+        "road.game_names": false,
+        "poi.game_names": false,
+        "transport.stations": true,
+        "transport.station_names": false,
+        "poi.set": "modern",
+        "poi.size": 24.0,
+        "poi.font": "SimHei",
+        "poi.name_size": 13.0,
+        "poi.name_stroke": "#FFFFFF",
+        "poi.name_stroke_width": 2,
+        "label.font.road": "Microsoft YaHei",
+        "label.size.road": 7.0,
+        "label.color.road": "#566579",
+        "label.stroke_width.road": 1.0,
+        "label.stroke_color.road": "#FFFFFF",
+        "label.font.district": "Microsoft YaHei",
+        "label.size.district": 20.4,
+        "label.color.district": "#344054",
+        "label.stroke_width.district": 3.2,
+        "label.stroke_color.district": "#FFFFFF"
+      },
+      "visibility": {
+        "icons": {
+          "transit": true,
+          "facility": true,
+          "ordinary": true,
+          "area": true
+        },
+        "names": {
+          "transit": true,
+          "facility": false,
+          "ordinary": false,
+          "area": true
+        }
+      },
+      "visibilityDefaults": {
+        "icons": {
+          "transit": true,
+          "facility": true,
+          "ordinary": true,
+          "area": true
+        },
+        "names": {
+          "transit": true,
+          "facility": false,
+          "ordinary": false,
+          "area": true
+        }
+      },
+      "enabled": false
+    },
+    "transit": {
+      "theme": "modern",
+      "fields": {
+        "poi.game_names": false,
+        "poi.set": "modern",
+        "poi.size": 24.0,
+        "poi.font": "SimHei",
+        "poi.name_size": 13.0,
+        "poi.name_stroke": "#FFFFFF",
+        "poi.name_stroke_width": 2
+      },
+      "defaults": {
+        "poi.game_names": false,
+        "poi.set": "modern",
+        "poi.size": 24.0,
+        "poi.font": "SimHei",
+        "poi.name_size": 13.0,
+        "poi.name_stroke": "#FFFFFF",
+        "poi.name_stroke_width": 2
+      },
+      "visibility": {
+        "icons": {
+          "transit": true,
+          "facility": true,
+          "ordinary": true,
+          "area": true
+        },
+        "names": {
+          "transit": true,
+          "facility": false,
+          "ordinary": false,
+          "area": true
+        }
+      },
+      "visibilityDefaults": {
+        "icons": {
+          "transit": true,
+          "facility": true,
+          "ordinary": true,
+          "area": true
+        },
+        "names": {
+          "transit": true,
+          "facility": false,
+          "ordinary": false,
+          "area": true
+        }
+      },
+      "options": {
+        "stations": true,
+        "facilities_enabled": true,
+        "station_name_placement": "icon",
+        "station_name_size": 11.0
+      },
+      "optionDefaults": {
+        "stations": true,
+        "facilities_enabled": true,
+        "station_name_placement": "icon",
+        "station_name_size": 11.0
+      },
+      "optionSchema": {
+        "station_name_size": {
+          "label": "字号",
+          "value": 11.0,
+          "kind": "number",
+          "choices": [],
+          "low": 0,
+          "high": 1e+300
+        }
+      }
+    }
+  },
+  "engineExport": {
+    "normal": {
+      "formats": [
+        "PNG",
+        "HTML"
+      ],
+      "formatCapabilities": {
+        "PNG": {
+          "targetKind": "file",
+          "outputProfileTarget": "normal_png",
+          "outputFields": [
+            "size",
+            "rotation",
+            "elementScale"
+          ],
+          "showsRange": true,
+          "showsPoiProfile": true
+        },
+        "HTML": {
+          "targetKind": "file",
+          "outputProfileTarget": "normal_png",
+          "outputFields": [
+            "rotation",
+            "htmlQuality"
+          ],
+          "showsRange": true,
+          "showsPoiProfile": false
+        }
+      },
+      "output": {
+        "format": "PNG",
+        "size": 4096,
+        "elementScale": 1.0,
+        "rotation": 0,
+        "aa": true,
+        "htmlQuality": "standard",
+        "rangeSource": "city"
+      }
+    },
+    "transit": {
+      "formats": [
+        "PNG",
+        "HTML"
+      ],
+      "formatCapabilities": {
+        "PNG": {
+          "targetKind": "file",
+          "outputProfileTarget": "transit_png",
+          "outputFields": [
+            "size",
+            "rotation",
+            "elementScale"
+          ],
+          "showsRange": true,
+          "showsPoiProfile": true
+        },
+        "HTML": {
+          "targetKind": "file",
+          "outputProfileTarget": "transit_png",
+          "outputFields": [
+            "rotation",
+            "htmlQuality"
+          ],
+          "showsRange": true,
+          "showsPoiProfile": false
+        }
+      },
+      "output": {
+        "format": "PNG",
+        "size": 4096,
+        "elementScale": 1.0,
+        "rotation": 0,
+        "aa": true,
+        "htmlQuality": "standard",
+        "rangeSource": "city"
+      }
+    },
+    "metro": {
+      "formats": [
+        "RMG"
+      ],
+      "formatCapabilities": {
+        "RMG": {
+          "targetKind": "directory",
+          "outputProfileTarget": null,
+          "outputFields": [],
+          "showsRange": false,
+          "showsPoiProfile": false
+        }
+      }
+    },
+    "selection": {
+      "formats": [
+        "PNG",
+        "HTML"
+      ],
+      "formatCapabilities": {
+        "PNG": {
+          "targetKind": "file",
+          "outputProfileTarget": "normal_png",
+          "outputFields": [
+            "size",
+            "rotation",
+            "elementScale"
+          ],
+          "showsRange": true,
+          "showsPoiProfile": true
+        },
+        "HTML": {
+          "targetKind": "file",
+          "outputProfileTarget": "normal_png",
+          "outputFields": [
+            "rotation",
+            "htmlQuality"
+          ],
+          "showsRange": true,
+          "showsPoiProfile": false
+        }
+      },
+      "output": {
+        "format": "PNG",
+        "size": 4096,
+        "elementScale": 1.0,
+        "rotation": 0,
+        "aa": true,
+        "htmlQuality": "standard",
+        "rangeSource": "city"
+      }
+    },
+    "random_spot": {
+      "formats": [
+        "PNG",
+        "HTML"
+      ],
+      "formatCapabilities": {
+        "PNG": {
+          "targetKind": "file",
+          "outputProfileTarget": "normal_png",
+          "outputFields": [
+            "size",
+            "rotation",
+            "elementScale"
+          ],
+          "showsRange": true,
+          "showsPoiProfile": true
+        },
+        "HTML": {
+          "targetKind": "file",
+          "outputProfileTarget": "normal_png",
+          "outputFields": [
+            "rotation",
+            "htmlQuality"
+          ],
+          "showsRange": true,
+          "showsPoiProfile": false
+        }
+      },
+      "output": {
+        "format": "PNG",
+        "size": 4096,
+        "elementScale": 1.0,
+        "rotation": 0,
+        "aa": true,
+        "htmlQuality": "standard",
+        "rangeSource": "city"
+      }
+    },
+    "growth": {
+      "formats": [
+        "PNG",
+        "GIF"
+      ],
+      "formatCapabilities": {
+        "PNG": {
+          "targetKind": "file",
+          "outputProfileTarget": "normal_png",
+          "outputFields": [
+            "size",
+            "rotation",
+            "elementScale"
+          ],
+          "showsRange": true,
+          "showsPoiProfile": true
+        },
+        "GIF": {
+          "targetKind": "file",
+          "outputProfileTarget": "normal_png",
+          "outputFields": [
+            "size",
+            "rotation"
+          ],
+          "showsRange": true,
+          "showsPoiProfile": true,
+          "sizePresets": [
+            512,
+            1024,
+            2048
+          ],
+          "defaultSize": 1024
+        }
+      },
+      "output": {
+        "format": "PNG",
+        "size": 4096,
+        "elementScale": 1.0,
+        "rotation": 0,
+        "aa": true,
+        "htmlQuality": "standard",
+        "rangeSource": "city"
+      }
+    }
+  },
+  "presetValuesOutsideEditorRanges": {
+    "built_area.buffer_meters": {
+      "modern": 60.0,
+      "urban_white": 60.0,
+      "bright": 60.0,
+      "dark": 60.0
+    },
+    "transports.label.swatch_width": {
+      "modern": 132.0,
+      "urban_white": 132.0,
+      "bright": 132.0,
+      "warm_natural": 132.0,
+      "satellite": 132.0,
+      "dark": 132.0,
+      "vintage": 132.0
+    },
+    "transports.label.margin": {
+      "modern": 70.0,
+      "urban_white": 70.0,
+      "bright": 70.0,
+      "warm_natural": 70.0,
+      "satellite": 70.0,
+      "dark": 70.0,
+      "vintage": 70.0
+    },
+    "transports.schematic.parallel_gap": {
+      "bright": 1.8
+    },
+    "transports.transit_view.label_luminance_threshold": {
+      "bright": 165.0
+    },
+    "labels.road_repeat_ratio": {
+      "bright": 3
+    }
+  },
+  "ribbon": {
+    "building.border": {"label": "建筑轮廓", "kind": "color", "themePath": "buildings.border", "value": "#B7BDB2"},
+    "building.color_mode": {"label": "建筑填色方式", "kind": "choice", "choices": [{"value": "poi", "label": "自动 POI 取色"}, {"value": "category", "label": "分类自定义上色"}, {"value": "uniform", "label": "统一颜色"}], "themePath": "buildings.color_mode", "value": "poi"},
+    "building.default": {"label": "统一建筑颜色", "kind": "color", "themePath": "buildings.default", "value": "#DADCD5"},
+    "building.poi_tint.contrast": {"label": "地点着色对比度", "kind": "number", "low": 0, "high": 100, "themePath": "buildings.poi_tint.contrast", "value": 38.0},
+    "built_area.color": {"label": "建成区填色", "kind": "color", "themePath": "built_area.color", "value": "#F1F0EB"},
+    "district.color": {"label": "边界颜色", "kind": "color", "themePath": "district.border", "value": "#A6A6AD"},
+    "district.opacity": {"label": "区域填色", "kind": "number", "low": 0, "high": 100, "themePath": "district.fill_alpha", "value": 45.09803921568628},
+    "district.width": {"label": "边界粗细", "kind": "number", "low": 0, "themePath": "district.border_width", "value": 1.5},
+    "label.color.building": {"label": "建筑文字颜色", "kind": "color", "themePath": "labels.building.color", "value": "#596574"},
+    "label.color.district": {"label": "区划文字颜色", "kind": "color", "themePath": "labels.district.color", "value": "#344054"},
+    "label.color.park": {"label": "园区文字颜色", "kind": "color", "themePath": "labels.park.color", "value": "#557D52"},
+    "label.color.road": {"label": "道路文字颜色", "kind": "color", "themePath": "labels.road.color", "value": "#566579"},
+    "label.color.stop": {"label": "站点文字颜色", "kind": "color", "themePath": "labels.stop.color", "value": "#2F6FA3"},
+    "label.districts": {"label": "区划名称", "kind": "toggle", "themePath": null, "value": false},
+    "label.font.building": {"label": "建筑字体", "kind": "font", "themePath": "labels.building.font", "value": "Microsoft YaHei"},
+    "label.font.district": {"label": "行政区字体", "kind": "font", "themePath": "labels.district.font", "value": "Microsoft YaHei"},
+    "label.font.park": {"label": "园区字体", "kind": "font", "themePath": "labels.park.font", "value": "Microsoft YaHei"},
+    "label.font.road": {"label": "道路字体", "kind": "font", "themePath": "labels.road.font", "value": "Microsoft YaHei"},
+    "label.font.stop": {"label": "站点字体", "kind": "font", "themePath": "labels.stop.font", "value": "Microsoft YaHei"},
+    "label.outline.building": {"label": "建筑文字描边", "kind": "toggle", "themePath": "labels.building.stroke_width", "value": false},
+    "label.outline.district": {"label": "区划文字描边", "kind": "toggle", "themePath": "labels.district.stroke_width", "value": true},
+    "label.outline.park": {"label": "园区文字描边", "kind": "toggle", "themePath": "labels.park.stroke_width", "value": true},
+    "label.outline.road": {"label": "道路文字描边", "kind": "toggle", "themePath": "labels.road.stroke_width", "value": true},
+    "label.outline.stop": {"label": "站点文字描边", "kind": "toggle", "themePath": "labels.stop.stroke_width", "value": false},
+    "label.roads": {"label": "道路名称", "kind": "toggle", "themePath": null, "value": false},
+    "label.size.building": {"label": "建筑文字字号", "kind": "number", "low": 0, "themePath": "labels.building.size", "value": 16.0},
+    "label.size.district": {"label": "区划文字字号", "kind": "number", "low": 0, "themePath": "labels.district.size", "value": 20.4},
+    "label.size.park": {"label": "园区文字字号", "kind": "number", "low": 0, "themePath": "labels.park.size", "value": 14.0},
+    "label.size.road": {"label": "道路文字字号", "kind": "number", "low": 0, "themePath": "labels.road.size", "value": 7.0},
+    "label.size.stop": {"label": "站点文字字号", "kind": "number", "low": 0, "themePath": "labels.stop.size", "value": 20.0},
+    "label.stroke_color.building": {"label": "建筑文字描边颜色", "kind": "color", "themePath": "labels.building.stroke", "value": "#FFFFFF"},
+    "label.stroke_color.district": {"label": "行政区文字描边颜色", "kind": "color", "themePath": "labels.district.stroke", "value": "#FFFFFF"},
+    "label.stroke_color.park": {"label": "功能区文字描边颜色", "kind": "color", "themePath": "labels.park.stroke", "value": "#FFFFFF"},
+    "label.stroke_color.road": {"label": "道路文字描边颜色", "kind": "color", "themePath": "labels.road.stroke", "value": "#FFFFFF"},
+    "label.stroke_color.stop": {"label": "站点文字描边颜色", "kind": "color", "themePath": "labels.stop.stroke", "value": "#FFFFFF"},
+    "label.stroke_width.building": {"label": "建筑文字描边宽度", "kind": "number", "low": 0, "themePath": "labels.building.stroke_width", "value": 2},
+    "label.stroke_width.district": {"label": "行政区文字描边宽度", "kind": "number", "low": 0, "themePath": "labels.district.stroke_width", "value": 3.2},
+    "label.stroke_width.park": {"label": "功能区文字描边宽度", "kind": "number", "low": 0, "themePath": "labels.park.stroke_width", "value": 1.5},
+    "label.stroke_width.road": {"label": "道路文字描边宽度", "kind": "number", "low": 0, "themePath": "labels.road.stroke_width", "value": 1.0},
+    "label.stroke_width.stop": {"label": "站点文字描边宽度", "kind": "number", "low": 0, "themePath": "labels.stop.stroke_width", "value": 2},
+    "land_use.grid": {"label": "显示规划网格", "kind": "toggle", "themePath": "land_use.enabled", "value": false},
+    "land_use.opacity": {"label": "规划网格浓度", "kind": "number", "low": 0, "high": 100, "themePath": "land_use.alpha", "value": 43.13725490196079},
+    "poi.font": {"label": "地点名称字体", "kind": "font", "themePath": "poi_icons.font", "value": "SimHei"},
+    "poi.game_names": {"label": "使用游戏自动建筑名", "kind": "toggle", "themePath": null, "value": false},
+    "poi.name_size": {"label": "地点名称字号", "kind": "number", "low": 0, "themePath": "poi_icons.name_size", "value": 13.0},
+    "poi.name_stroke": {"label": "地点名称描边颜色", "kind": "color", "themePath": "poi_icons.name_stroke", "value": "#FFFFFF"},
+    "poi.name_stroke_width": {"label": "名称描边（px）", "kind": "number", "low": 0, "themePath": "poi_icons.name_stroke_width", "value": 2},
+    "poi.set": {"label": "图标风格", "kind": "choice", "choices": [{"value": "modern", "label": "浅色"}, {"value": "modern-dark", "label": "深色"}], "themePath": "poi_icons.appearance", "value": "modern"},
+    "poi.size": {"label": "图标大小", "kind": "number", "low": 0, "themePath": "poi_icons.icon_size", "value": 24.0},
+    "procedural_objects.border": {"label": "显示轮廓", "kind": "toggle", "themePath": "procedural_objects.border_width", "value": true},
+    "procedural_objects.color": {"label": "物体填色", "kind": "color", "themePath": "procedural_objects.border", "value": "#BDBDB5"},
+    "railway.color": {"label": "轨道颜色", "kind": "color", "themePath": "railway.line", "value": "#707780"},
+    "railway.sleepers": {"label": "显示枕木", "kind": "toggle", "themePath": "railway.sleepers", "value": true},
+    "road.accurate_intersections": {"label": "准确交叉关系", "kind": "toggle", "themePath": null, "value": true},
+    "road.bridge": {"label": "显示桥梁", "kind": "toggle", "themePath": "roads.bridge.enabled", "value": true},
+    "road.game_names": {"label": "使用游戏自动道路名", "kind": "toggle", "themePath": null, "value": false},
+    "road.level.beautification.border": {"label": "边框颜色", "kind": "color", "themePath": "roads.beautification.border", "value": "#D5D5CE"},
+    "road.level.beautification.border_width": {"label": "边框宽度", "kind": "number", "low": 0, "themePath": "roads.beautification.border_width", "value": 0.5},
+    "road.level.beautification.fill": {"label": "填充色", "kind": "color", "themePath": "roads.beautification.fill", "value": "#E6E5DD"},
+    "road.level.beautification.footprint_scale": {"label": "轮廓宽度倍率", "kind": "number", "low": 1e-06, "themePath": "roads.beautification.footprint_scale", "value": 1.0},
+    "road.level.beautification.line_width": {"label": "无轮廓时的线宽（px）", "kind": "number", "low": 1e-06, "themePath": "roads.beautification.line_width", "value": 1.697},
+    "road.level.branch.border": {"label": "边框颜色", "kind": "color", "themePath": "roads.branch.border", "value": "#C4C8C0"},
+    "road.level.branch.border_width": {"label": "边框宽度", "kind": "number", "low": 0, "themePath": "roads.branch.border_width", "value": 0.8},
+    "road.level.branch.fill": {"label": "填充色", "kind": "color", "themePath": "roads.branch.fill", "value": "#FFFFFF"},
+    "road.level.branch.footprint_scale": {"label": "轮廓宽度倍率", "kind": "number", "low": 1e-06, "themePath": "roads.branch.footprint_scale", "value": 1.0},
+    "road.level.branch.line_width": {"label": "无轮廓时的线宽（px）", "kind": "number", "low": 1e-06, "themePath": "roads.branch.line_width", "value": 2.9},
+    "road.level.highway.border": {"label": "边框颜色", "kind": "color", "themePath": "roads.highway.border", "value": "#8995A7"},
+    "road.level.highway.border_width": {"label": "边框宽度", "kind": "number", "low": 0, "themePath": "roads.highway.border_width", "value": 1.5},
+    "road.level.highway.fill": {"label": "填充色", "kind": "color", "themePath": "roads.highway.fill", "value": "#A4ADBD"},
+    "road.level.highway.footprint_scale": {"label": "轮廓宽度倍率", "kind": "number", "low": 1e-06, "themePath": "roads.highway.footprint_scale", "value": 1.0},
+    "road.level.highway.line_width": {"label": "无轮廓时的线宽（px）", "kind": "number", "low": 1e-06, "themePath": "roads.highway.line_width", "value": 3.8},
+    "road.level.main.border": {"label": "边框颜色", "kind": "color", "themePath": "roads.main.border", "value": "#ADB6C2"},
+    "road.level.main.border_width": {"label": "边框宽度", "kind": "number", "low": 0, "themePath": "roads.main.border_width", "value": 1.2},
+    "road.level.main.fill": {"label": "填充色", "kind": "color", "themePath": "roads.main.fill", "value": "#D1D7DF"},
+    "road.level.main.footprint_scale": {"label": "轮廓宽度倍率", "kind": "number", "low": 1e-06, "themePath": "roads.main.footprint_scale", "value": 1.0},
+    "road.level.main.line_width": {"label": "无轮廓时的线宽（px）", "kind": "number", "low": 1e-06, "themePath": "roads.main.line_width", "value": 5.3},
+    "road.level.quay.border": {"label": "边框颜色", "kind": "color", "themePath": "roads.quay.border", "value": "#D5D5CE"},
+    "road.level.quay.border_width": {"label": "边框宽度", "kind": "number", "low": 0, "themePath": "roads.quay.border_width", "value": 0.5},
+    "road.level.quay.fill": {"label": "填充色", "kind": "color", "themePath": "roads.quay.fill", "value": "#E6E5DD"},
+    "road.level.quay.footprint_scale": {"label": "轮廓宽度倍率", "kind": "number", "low": 1e-06, "themePath": "roads.quay.footprint_scale", "value": 0.5},
+    "road.level.quay.line_width": {"label": "无轮廓时的线宽（px）", "kind": "number", "low": 1e-06, "themePath": "roads.quay.line_width", "value": 5.688888888888889},
+    "road.level.special.border": {"label": "边框颜色", "kind": "color", "themePath": "roads.special.border", "value": "#C3C8D2"},
+    "road.level.special.border_width": {"label": "边框宽度", "kind": "number", "low": 0, "themePath": "roads.special.border_width", "value": 1.0},
+    "road.level.special.fill": {"label": "填充色", "kind": "color", "themePath": "roads.special.fill", "value": "#FFFFFF"},
+    "road.level.special.footprint_scale": {"label": "轮廓宽度倍率", "kind": "number", "low": 1e-06, "themePath": "roads.special.footprint_scale", "value": 1.0},
+    "road.level.special.line_width": {"label": "无轮廓时的线宽（px）", "kind": "number", "low": 1e-06, "themePath": "roads.special.line_width", "value": 8.90003},
+    "road.names": {"label": "显示道路名", "kind": "toggle", "themePath": null, "value": false},
+    "road.tunnel": {"label": "显示隧道", "kind": "toggle", "themePath": "roads.tunnel.enabled", "value": true},
+    "satellite.intensity": {"label": "质感强度（%）", "kind": "number", "low": 0, "high": 100, "themePath": "satellite.intensity", "value": 100},
+    "satellite.preset": {"label": "影像质感", "kind": "choice", "choices": [{"value": "original", "label": "原图"}, {"value": "haze", "label": "薄雾与散射"}, {"value": "grain", "label": "感光颗粒"}, {"value": "resolution", "label": "模糊与采样损失"}, {"value": "distortion", "label": "成像失真"}, {"value": "combined", "label": "组合成像"}], "themePath": "satellite.preset", "value": "original"},
+    "satellite.quality": {"label": "图像质量", "kind": "choice", "choices": [{"value": "original", "label": "原始（原图分辨率）"}, {"value": "smooth", "label": "流畅（最长边 2048 像素）"}, {"value": "standard", "label": "标准（最长边 4096 像素）"}], "themePath": "satellite.quality", "value": "original"},
+    "terrain.color": {"label": "陆地颜色", "kind": "color", "themePath": "terrain.elevation_colors.0.color", "value": "#F2F0E6"},
+    "terrain.forest": {"label": "植被颜色", "kind": "color", "themePath": "forest.color", "value": "#BFE89D"},
+    "terrain.mode": {"label": "地形表现", "kind": "choice", "choices": [{"value": "simple", "label": "分层设色"}, {"value": "continuous", "label": "连续过渡"}, {"value": "shade", "label": "连续过渡加光影"}], "themePath": "terrain.mode", "value": "simple"},
+    "terrain.shade": {"label": "山影强度", "kind": "number", "low": 0, "high": 100, "themePath": "terrain.hillshade.intensity", "value": 30.0},
+    "terrain.sun": {"label": "光照方向", "kind": "number", "low": 0, "high": 360, "themePath": "terrain.hillshade.azimuth", "value": 315.0},
+    "traffic.busy": {"label": "拥堵", "kind": "color", "themePath": "traffic.busy", "value": "#D85B4A"},
+    "traffic.free": {"label": "畅通", "kind": "color", "themePath": "traffic.free", "value": "#61A96A"},
+    "traffic.slow": {"label": "缓行", "kind": "color", "themePath": "traffic.slow", "value": "#E6B54D"},
+    "transport.diameter": {"label": "站点直径 (px)", "kind": "number", "low": 1e-06, "themePath": "transports.station.diameter", "value": 15.0},
+    "transport.distance": {"label": "合并距离 (m)", "kind": "number", "low": 0, "high": 200, "themePath": null, "value": 48.0},
+    "transport.mask": {"label": "底图淡化", "kind": "number", "low": 0, "high": 100, "themePath": "transports.transit_view.mask_intensity", "value": 0.6},
+    "transport.merge": {"label": "合并邻近站点", "kind": "toggle", "themePath": null, "value": true},
+    "transport.names": {"label": "显示站名", "kind": "toggle", "themePath": null, "value": true},
+    "transport.station_names": {"label": "站名", "kind": "toggle", "themePath": "transports.station.names.enabled", "value": false},
+    "transport.stations": {"label": "站点圆圈", "kind": "toggle", "themePath": "transports.station.enabled", "value": true},
+    "transport.width": {"label": "线路粗细", "kind": "number", "low": 0, "themePath": "transports.width", "value": 2.55},
+    "water.border": {"label": "岸线颜色", "kind": "color", "themePath": "water.border", "value": "#72C3E2"},
+    "water.color": {"label": "水域填色", "kind": "color", "themePath": "water.color", "value": "#8DDBF6"},
+    "water.width": {"label": "岸线宽度", "kind": "number", "low": 0, "themePath": "water.border_width", "value": 1.0},
+    "watermark.opacity": {"label": "水印透明度", "kind": "number", "low": 0, "high": 100, "themePath": "watermark.opacity", "value": 40},
+    "watermark.position": {"label": "水印位置", "kind": "choice", "choices": [{"value": "br", "label": "右下角"}, {"value": "bl", "label": "左下角"}], "themePath": "watermark.position", "value": "bl"},
+    "watermark.text": {"label": "水印内容", "kind": "text", "themePath": null, "value": ""},
+    "zone.color": {"label": "边界颜色", "kind": "color", "themePath": "zone.border", "value": "#A89880"},
+    "zone.opacity": {"label": "区域填色", "kind": "number", "low": 0, "high": 100, "themePath": "zone.fill_alpha", "value": 100.0}
+  },
+  "themeFields": {
+    "buildings.border": {"spec": {"label": "建筑轮廓", "kind": "color", "allowAlpha": true}, "values": {"modern": "#B7BDB2", "urban_white": "#BEC4C0", "bright": "#D7DAE1", "warm_natural": "#C9C5B8", "satellite": "#C9C5B8", "dark": "#3A3D42", "vintage": "#A8946A"}},
+    "buildings.border_width": {"spec": {"label": "边框宽度", "kind": "number", "low": 0, "unit": "px", "step": 0.1, "pixelLength": true}, "values": {"modern": 1.0, "urban_white": 0.8, "bright": 0.35, "warm_natural": 1.0, "satellite": 1.0, "dark": 1.0, "vintage": 1.0}},
+    "buildings.category_colors.administration.color": {"spec": {"label": "自定义颜色", "kind": "color", "allowAlpha": false}, "values": {"modern": "#DADCD5", "urban_white": "#E1E4E2", "bright": "#D8D2C6", "warm_natural": "#EFECE3", "satellite": "#EFECE3", "dark": "#26282D", "vintage": "#E8DEC0"}},
+    "buildings.category_colors.administration.enabled": {"spec": {"label": "指定建筑类别上色", "kind": "toggle"}, "values": {"modern": false, "urban_white": false, "bright": false, "warm_natural": false, "satellite": false, "dark": false, "vintage": false}},
+    "buildings.category_colors.amusement.color": {"spec": {"label": "自定义颜色", "kind": "color", "allowAlpha": false}, "values": {"modern": "#DADCD5", "urban_white": "#E1E4E2", "bright": "#D8D2C6", "warm_natural": "#EFECE3", "satellite": "#EFECE3", "dark": "#26282D", "vintage": "#E8DEC0"}},
+    "buildings.category_colors.amusement.enabled": {"spec": {"label": "指定建筑类别上色", "kind": "toggle"}, "values": {"modern": false, "urban_white": false, "bright": false, "warm_natural": false, "satellite": false, "dark": false, "vintage": false}},
+    "buildings.category_colors.commercial.color": {"spec": {"label": "自定义颜色", "kind": "color", "allowAlpha": false}, "values": {"modern": "#DADCD5", "urban_white": "#E1E4E2", "bright": "#D8D2C6", "warm_natural": "#EFECE3", "satellite": "#EFECE3", "dark": "#26282D", "vintage": "#E8DEC0"}},
+    "buildings.category_colors.commercial.enabled": {"spec": {"label": "指定建筑类别上色", "kind": "toggle"}, "values": {"modern": false, "urban_white": false, "bright": false, "warm_natural": false, "satellite": false, "dark": false, "vintage": false}},
+    "buildings.category_colors.culture.color": {"spec": {"label": "自定义颜色", "kind": "color", "allowAlpha": false}, "values": {"modern": "#DADCD5", "urban_white": "#E1E4E2", "bright": "#D8D2C6", "warm_natural": "#EFECE3", "satellite": "#EFECE3", "dark": "#26282D", "vintage": "#E8DEC0"}},
+    "buildings.category_colors.culture.enabled": {"spec": {"label": "指定建筑类别上色", "kind": "toggle"}, "values": {"modern": false, "urban_white": false, "bright": false, "warm_natural": false, "satellite": false, "dark": false, "vintage": false}},
+    "buildings.category_colors.deathcare.color": {"spec": {"label": "自定义颜色", "kind": "color", "allowAlpha": false}, "values": {"modern": "#DADCD5", "urban_white": "#E1E4E2", "bright": "#D8D2C6", "warm_natural": "#EFECE3", "satellite": "#EFECE3", "dark": "#26282D", "vintage": "#E8DEC0"}},
+    "buildings.category_colors.deathcare.enabled": {"spec": {"label": "指定建筑类别上色", "kind": "toggle"}, "values": {"modern": false, "urban_white": false, "bright": false, "warm_natural": false, "satellite": false, "dark": false, "vintage": false}},
+    "buildings.category_colors.decoration.color": {"spec": {"label": "自定义颜色", "kind": "color", "allowAlpha": false}, "values": {"modern": "#DADCD5", "urban_white": "#E1E4E2", "bright": "#D8D2C6", "warm_natural": "#EFECE3", "satellite": "#EFECE3", "dark": "#26282D", "vintage": "#E8DEC0"}},
+    "buildings.category_colors.decoration.enabled": {"spec": {"label": "指定建筑类别上色", "kind": "toggle"}, "values": {"modern": false, "urban_white": false, "bright": false, "warm_natural": false, "satellite": false, "dark": false, "vintage": false}},
+    "buildings.category_colors.education.color": {"spec": {"label": "自定义颜色", "kind": "color", "allowAlpha": false}, "values": {"modern": "#DADCD5", "urban_white": "#E1E4E2", "bright": "#D8D2C6", "warm_natural": "#EFECE3", "satellite": "#EFECE3", "dark": "#26282D", "vintage": "#E8DEC0"}},
+    "buildings.category_colors.education.enabled": {"spec": {"label": "指定建筑类别上色", "kind": "toggle"}, "values": {"modern": false, "urban_white": false, "bright": false, "warm_natural": false, "satellite": false, "dark": false, "vintage": false}},
+    "buildings.category_colors.electricity.color": {"spec": {"label": "自定义颜色", "kind": "color", "allowAlpha": false}, "values": {"modern": "#DADCD5", "urban_white": "#E1E4E2", "bright": "#D8D2C6", "warm_natural": "#EFECE3", "satellite": "#EFECE3", "dark": "#26282D", "vintage": "#E8DEC0"}},
+    "buildings.category_colors.electricity.enabled": {"spec": {"label": "指定建筑类别上色", "kind": "toggle"}, "values": {"modern": false, "urban_white": false, "bright": false, "warm_natural": false, "satellite": false, "dark": false, "vintage": false}},
+    "buildings.category_colors.fire.color": {"spec": {"label": "自定义颜色", "kind": "color", "allowAlpha": false}, "values": {"modern": "#DADCD5", "urban_white": "#E1E4E2", "bright": "#D8D2C6", "warm_natural": "#EFECE3", "satellite": "#EFECE3", "dark": "#26282D", "vintage": "#E8DEC0"}},
+    "buildings.category_colors.fire.enabled": {"spec": {"label": "指定建筑类别上色", "kind": "toggle"}, "values": {"modern": false, "urban_white": false, "bright": false, "warm_natural": false, "satellite": false, "dark": false, "vintage": false}},
+    "buildings.category_colors.garbage.color": {"spec": {"label": "自定义颜色", "kind": "color", "allowAlpha": false}, "values": {"modern": "#DADCD5", "urban_white": "#E1E4E2", "bright": "#D8D2C6", "warm_natural": "#EFECE3", "satellite": "#EFECE3", "dark": "#26282D", "vintage": "#E8DEC0"}},
+    "buildings.category_colors.garbage.enabled": {"spec": {"label": "指定建筑类别上色", "kind": "toggle"}, "values": {"modern": false, "urban_white": false, "bright": false, "warm_natural": false, "satellite": false, "dark": false, "vintage": false}},
+    "buildings.category_colors.healthcare.color": {"spec": {"label": "自定义颜色", "kind": "color", "allowAlpha": false}, "values": {"modern": "#DADCD5", "urban_white": "#E1E4E2", "bright": "#D8D2C6", "warm_natural": "#EFECE3", "satellite": "#EFECE3", "dark": "#26282D", "vintage": "#E8DEC0"}},
+    "buildings.category_colors.healthcare.enabled": {"spec": {"label": "指定建筑类别上色", "kind": "toggle"}, "values": {"modern": false, "urban_white": false, "bright": false, "warm_natural": false, "satellite": false, "dark": false, "vintage": false}},
+    "buildings.category_colors.industrial.color": {"spec": {"label": "自定义颜色", "kind": "color", "allowAlpha": false}, "values": {"modern": "#DADCD5", "urban_white": "#E1E4E2", "bright": "#D8D2C6", "warm_natural": "#EFECE3", "satellite": "#EFECE3", "dark": "#26282D", "vintage": "#E8DEC0"}},
+    "buildings.category_colors.industrial.enabled": {"spec": {"label": "指定建筑类别上色", "kind": "toggle"}, "values": {"modern": false, "urban_white": false, "bright": false, "warm_natural": false, "satellite": false, "dark": false, "vintage": false}},
+    "buildings.category_colors.maintenance.color": {"spec": {"label": "自定义颜色", "kind": "color", "allowAlpha": false}, "values": {"modern": "#DADCD5", "urban_white": "#E1E4E2", "bright": "#D8D2C6", "warm_natural": "#EFECE3", "satellite": "#EFECE3", "dark": "#26282D", "vintage": "#E8DEC0"}},
+    "buildings.category_colors.maintenance.enabled": {"spec": {"label": "指定建筑类别上色", "kind": "toggle"}, "values": {"modern": false, "urban_white": false, "bright": false, "warm_natural": false, "satellite": false, "dark": false, "vintage": false}},
+    "buildings.category_colors.office.color": {"spec": {"label": "自定义颜色", "kind": "color", "allowAlpha": false}, "values": {"modern": "#DADCD5", "urban_white": "#E1E4E2", "bright": "#D8D2C6", "warm_natural": "#EFECE3", "satellite": "#EFECE3", "dark": "#26282D", "vintage": "#E8DEC0"}},
+    "buildings.category_colors.office.enabled": {"spec": {"label": "指定建筑类别上色", "kind": "toggle"}, "values": {"modern": false, "urban_white": false, "bright": false, "warm_natural": false, "satellite": false, "dark": false, "vintage": false}},
+    "buildings.category_colors.park.color": {"spec": {"label": "自定义颜色", "kind": "color", "allowAlpha": false}, "values": {"modern": "#DADCD5", "urban_white": "#E1E4E2", "bright": "#D8D2C6", "warm_natural": "#EFECE3", "satellite": "#EFECE3", "dark": "#26282D", "vintage": "#E8DEC0"}},
+    "buildings.category_colors.park.enabled": {"spec": {"label": "指定建筑类别上色", "kind": "toggle"}, "values": {"modern": false, "urban_white": false, "bright": false, "warm_natural": false, "satellite": false, "dark": false, "vintage": false}},
+    "buildings.category_colors.parking.color": {"spec": {"label": "自定义颜色", "kind": "color", "allowAlpha": false}, "values": {"modern": "#DADCD5", "urban_white": "#E1E4E2", "bright": "#D8D2C6", "warm_natural": "#EFECE3", "satellite": "#EFECE3", "dark": "#26282D", "vintage": "#E8DEC0"}},
+    "buildings.category_colors.parking.enabled": {"spec": {"label": "指定建筑类别上色", "kind": "toggle"}, "values": {"modern": false, "urban_white": false, "bright": false, "warm_natural": false, "satellite": false, "dark": false, "vintage": false}},
+    "buildings.category_colors.police.color": {"spec": {"label": "自定义颜色", "kind": "color", "allowAlpha": false}, "values": {"modern": "#DADCD5", "urban_white": "#E1E4E2", "bright": "#D8D2C6", "warm_natural": "#EFECE3", "satellite": "#EFECE3", "dark": "#26282D", "vintage": "#E8DEC0"}},
+    "buildings.category_colors.police.enabled": {"spec": {"label": "指定建筑类别上色", "kind": "toggle"}, "values": {"modern": false, "urban_white": false, "bright": false, "warm_natural": false, "satellite": false, "dark": false, "vintage": false}},
+    "buildings.category_colors.post_telecom.color": {"spec": {"label": "自定义颜色", "kind": "color", "allowAlpha": false}, "values": {"modern": "#DADCD5", "urban_white": "#E1E4E2", "bright": "#D8D2C6", "warm_natural": "#EFECE3", "satellite": "#EFECE3", "dark": "#26282D", "vintage": "#E8DEC0"}},
+    "buildings.category_colors.post_telecom.enabled": {"spec": {"label": "指定建筑类别上色", "kind": "toggle"}, "values": {"modern": false, "urban_white": false, "bright": false, "warm_natural": false, "satellite": false, "dark": false, "vintage": false}},
+    "buildings.category_colors.prison.color": {"spec": {"label": "自定义颜色", "kind": "color", "allowAlpha": false}, "values": {"modern": "#DADCD5", "urban_white": "#E1E4E2", "bright": "#D8D2C6", "warm_natural": "#EFECE3", "satellite": "#EFECE3", "dark": "#26282D", "vintage": "#E8DEC0"}},
+    "buildings.category_colors.prison.enabled": {"spec": {"label": "指定建筑类别上色", "kind": "toggle"}, "values": {"modern": false, "urban_white": false, "bright": false, "warm_natural": false, "satellite": false, "dark": false, "vintage": false}},
+    "buildings.category_colors.residential.color": {"spec": {"label": "自定义颜色", "kind": "color", "allowAlpha": false}, "values": {"modern": "#DADCD5", "urban_white": "#E1E4E2", "bright": "#D8D2C6", "warm_natural": "#EFECE3", "satellite": "#EFECE3", "dark": "#26282D", "vintage": "#E8DEC0"}},
+    "buildings.category_colors.residential.enabled": {"spec": {"label": "指定建筑类别上色", "kind": "toggle"}, "values": {"modern": false, "urban_white": false, "bright": false, "warm_natural": false, "satellite": false, "dark": false, "vintage": false}},
+    "buildings.category_colors.transport.color": {"spec": {"label": "自定义颜色", "kind": "color", "allowAlpha": false}, "values": {"modern": "#DADCD5", "urban_white": "#E1E4E2", "bright": "#D8D2C6", "warm_natural": "#EFECE3", "satellite": "#EFECE3", "dark": "#26282D", "vintage": "#E8DEC0"}},
+    "buildings.category_colors.transport.enabled": {"spec": {"label": "指定建筑类别上色", "kind": "toggle"}, "values": {"modern": false, "urban_white": false, "bright": false, "warm_natural": false, "satellite": false, "dark": false, "vintage": false}},
+    "buildings.category_colors.unclassified.color": {"spec": {"label": "自定义颜色", "kind": "color", "allowAlpha": false}, "values": {"modern": "#DADCD5", "urban_white": "#E1E4E2", "bright": "#D8D2C6", "warm_natural": "#EFECE3", "satellite": "#EFECE3", "dark": "#26282D", "vintage": "#E8DEC0"}},
+    "buildings.category_colors.unclassified.enabled": {"spec": {"label": "指定建筑类别上色", "kind": "toggle"}, "values": {"modern": false, "urban_white": false, "bright": false, "warm_natural": false, "satellite": false, "dark": false, "vintage": false}},
+    "buildings.category_colors.water.color": {"spec": {"label": "自定义颜色", "kind": "color", "allowAlpha": false}, "values": {"modern": "#DADCD5", "urban_white": "#E1E4E2", "bright": "#D8D2C6", "warm_natural": "#EFECE3", "satellite": "#EFECE3", "dark": "#26282D", "vintage": "#E8DEC0"}},
+    "buildings.category_colors.water.enabled": {"spec": {"label": "指定建筑类别上色", "kind": "toggle"}, "values": {"modern": false, "urban_white": false, "bright": false, "warm_natural": false, "satellite": false, "dark": false, "vintage": false}},
+    "buildings.color_mode": {"spec": {"label": "建筑填色方式", "kind": "choice", "choices": [{"value": "uniform", "label": "统一填充"}, {"value": "poi", "label": "自动 POI 取色"}, {"value": "category", "label": "分类自定义上色"}]}, "values": {"modern": "poi", "urban_white": "uniform", "bright": "poi", "warm_natural": "poi", "satellite": "poi", "dark": "poi", "vintage": "poi"}},
+    "buildings.default": {"spec": {"label": "统一建筑颜色", "kind": "color", "allowAlpha": true}, "values": {"modern": "#DADCD5", "urban_white": "#E1E4E2", "bright": "#D8D2C6", "warm_natural": "#EFECE3", "satellite": "#EFECE3", "dark": "#26282D", "vintage": "#E8DEC0"}},
+    "buildings.poi_tint.contrast": {"spec": {"label": "地点着色对比度", "kind": "number", "low": 0.0, "high": 1.0, "unit": "ratio", "step": 0.01}, "values": {"modern": 0.38, "urban_white": 0.38, "bright": 0.3, "warm_natural": 0.3, "satellite": 0.3, "dark": 0.3, "vintage": 0.3}},
+    "built_area.buffer_meters": {"spec": {"label": "范围外扩", "kind": "number", "low": 0.0, "high": 50.0, "unit": "meter", "step": 0.1}, "values": {"modern": 60.0, "urban_white": 60.0, "bright": 60.0, "dark": 60.0}},
+    "built_area.cell_meters": {"spec": {"label": "边界精度", "kind": "number", "low": 4.0, "high": 64.0, "unit": "meter", "step": 1.0}, "values": {"modern": 8.0, "urban_white": 8.0, "bright": 8.0, "dark": 8.0}},
+    "built_area.color": {"spec": {"label": "建成区填色", "kind": "color", "allowAlpha": true}, "values": {"modern": "#F1F0EB", "urban_white": "#FCFCFC", "bright": "#F6F7F9", "dark": "#1C1E22"}},
+    "built_area.contour_upscale": {"spec": {"label": "边界精细度", "kind": "number", "low": 1, "high": 8, "unit": "count", "step": 1}, "values": {"modern": 2, "urban_white": 2, "bright": 4, "dark": 4}},
+    "built_area.edge_meters": {"spec": {"label": "边框宽度", "kind": "number", "low": 0.0, "high": 50.0, "unit": "", "step": 0.1}, "values": {"modern": 8.0, "urban_white": 8.0}},
+    "built_area.enabled": {"spec": {"label": "启用", "kind": "toggle"}, "values": {"modern": true, "urban_white": true, "bright": true, "dark": true}},
+    "built_area.exclude_services": {"spec": {"label": "排除的设施", "kind": "strings"}, "values": {"bright": ["Electricity", "Water", "Road", "Beautification"], "dark": ["Electricity", "Water", "Road", "Beautification"]}},
+    "built_area.include_parks": {"spec": {"label": "包含公园", "kind": "toggle"}, "values": {"bright": false, "dark": false}},
+    "built_area.smooth_blur": {"spec": {"label": "模糊半径", "kind": "number", "low": 0.0, "high": 8.0, "unit": "samples", "step": 0.1}, "values": {"modern": 2.0, "urban_white": 2.0, "bright": 2.0, "dark": 2.0}},
+    "built_area.smooth_iters": {"spec": {"label": "平滑次数", "kind": "number", "low": 0, "high": 16, "unit": "count", "step": 1}, "values": {"modern": 6, "urban_white": 6, "bright": 6, "dark": 6}},
+    "canvas.background": {"spec": {"label": "背景色", "kind": "color", "allowAlpha": true}, "values": {"modern": "#F2F0E6", "urban_white": "#FFFFFF", "bright": "#F6F7F9", "warm_natural": "#F2F0E9", "satellite": "#F2F0E9", "dark": "#1C1E22", "vintage": "#F1E8D0"}},
+    "description": {"spec": {"label": "主题描述", "kind": "text"}, "values": {"modern": "一种现代化、优雅美观的地图风格。", "urban_white": "白色画布、黑灰路网与浅灰建筑肌理，以蓝色水系和绿色植被突出城市结构。", "bright": "干净明亮的浅色底图配色，适合中国城市与日常浏览", "warm_natural": "暖米色陆地、淡蓝水域与橙黄高速，配色自然温和", "satellite": "暖色半透明道路与暖白标注，适合叠加卫星影像", "dark": "深色底地图，适合夜间使用", "vintage": "复古纸质地图风格（泛黄底色、棕褐线条）"}},
+    "district.border": {"spec": {"label": "边界颜色", "kind": "color", "allowAlpha": true}, "values": {"modern": "#A6A6AD", "urban_white": "#C9CCCF", "bright": "#C9A45C", "warm_natural": "#A5A5A5", "satellite": "#A5A5A5", "dark": "#8A8578", "vintage": "#9C8A62"}},
+    "district.border_width": {"spec": {"label": "边界粗细", "kind": "number", "low": 0, "unit": "px", "step": 0.1, "pixelLength": true}, "values": {"modern": 1.5, "urban_white": 1.5, "bright": 1.5, "warm_natural": 1.5, "satellite": 1.5, "dark": 1.5, "vintage": 1.5}},
+    "district.contour_upscale": {"spec": {"label": "边界精细度", "kind": "number", "low": 0, "high": 200, "unit": "", "step": 1}, "values": {"modern": 2, "urban_white": 2, "bright": 2, "warm_natural": 2, "satellite": 2, "dark": 2, "vintage": 2}},
+    "district.enabled": {"spec": {"label": "启用", "kind": "toggle"}, "values": {"modern": false, "urban_white": false, "bright": true, "warm_natural": true, "satellite": true, "dark": true, "vintage": true}},
+    "district.fill_alpha": {"spec": {"label": "区域填色", "kind": "number", "low": 0, "high": 255, "unit": "alpha255", "step": 1}, "values": {"modern": 115, "urban_white": 115, "bright": 115, "warm_natural": 115, "satellite": 0, "dark": 85, "vintage": 105}},
+    "district.fill_colors": {"spec": {"label": "区划色板", "kind": "colors"}, "values": {"modern": ["#E0E9D6", "#EAE7DA", "#D9E1EB", "#E6DCE8", "#E8E6D2", "#D5E6E3", "#EADAD6", "#DDD7E8"], "urban_white": ["#FCFCFC"], "bright": ["#D9E8CC", "#E8DCC8", "#CCD8E8", "#E8D4E8", "#E8E8CC", "#CCE8E8", "#E8CCCC", "#D4CCE8"], "warm_natural": ["#D9E8CC", "#E8DCC8", "#CCD8E8", "#E8D4E8", "#E8E8CC", "#CCE8E8", "#E8CCCC", "#D4CCE8"], "satellite": ["#D9E8CC", "#E8DCC8", "#CCD8E8", "#E8D4E8", "#E8E8CC", "#CCE8E8", "#E8CCCC", "#D4CCE8"], "dark": ["#3A4640", "#46403A", "#3A404A", "#463A44", "#40463A", "#3A4646", "#46403F", "#403A46"], "vintage": ["#D8D8C0", "#D8CCB8", "#BCC8D8", "#D8C0D8", "#D8D8B8", "#B8D8D8", "#D8C0B8", "#C4B8D8"]}},
+    "district.smooth_blur": {"spec": {"label": "模糊半径", "kind": "number", "low": 0.0, "high": 50.0, "unit": "px", "step": 0.1}, "values": {"modern": 1.0, "urban_white": 1.0, "bright": 1.0, "warm_natural": 1.0, "satellite": 1.0, "dark": 1.0, "vintage": 1.0}},
+    "district.smooth_iters": {"spec": {"label": "平滑次数", "kind": "number", "low": 0, "high": 200, "unit": "", "step": 1}, "values": {"modern": 3, "urban_white": 3, "bright": 3, "warm_natural": 3, "satellite": 3, "dark": 3, "vintage": 3}},
+    "forest.color": {"spec": {"label": "植被颜色", "kind": "color", "allowAlpha": true}, "values": {"modern": "#BFE89D", "urban_white": "#ACD89B", "bright": "#B8DCA0", "warm_natural": "#CFE3B8", "satellite": "#CFE3B8", "dark": "#1E2E1E", "vintage": "#D3D9A8"}},
+    "labels.building.color": {"spec": {"label": "建筑文字颜色", "kind": "color", "allowAlpha": true}, "values": {"modern": "#596574", "urban_white": "#555A5E", "bright": "#50505A", "warm_natural": "#8C8C8C", "satellite": "#F7F4EA", "dark": "#7A7E84", "vintage": "#8A7A58"}},
+    "labels.building.font": {"spec": {"label": "建筑字体", "kind": "font"}, "values": {"modern": "Microsoft YaHei", "urban_white": "Microsoft YaHei", "bright": "SimHei", "warm_natural": "SimHei", "satellite": "SimHei", "dark": "SimHei", "vintage": "SimHei"}},
+    "labels.building.size": {"spec": {"label": "建筑文字字号", "kind": "number", "low": 0, "unit": "px", "step": 0.1, "pixelLength": true}, "values": {"modern": 16.0, "urban_white": 16.0, "bright": 15.6, "warm_natural": 16.0, "satellite": 16.0, "dark": 16.0, "vintage": 16.0}},
+    "labels.building.stroke": {"spec": {"label": "建筑文字描边颜色", "kind": "color", "allowAlpha": true}, "values": {"bright": "#FFFFFF"}},
+    "labels.building.stroke_width": {"spec": {"label": "建筑文字描边宽度", "kind": "number", "low": 0, "unit": "px", "step": 0.1, "pixelLength": true}, "values": {"bright": 2.4}},
+    "labels.district.bold": {"spec": {"label": "加粗", "kind": "toggle"}, "values": {"modern": true, "urban_white": true}},
+    "labels.district.color": {"spec": {"label": "区划文字颜色", "kind": "color", "allowAlpha": true}, "values": {"modern": "#344054", "urban_white": "#555A5E", "bright": "#32415A", "warm_natural": "#7A7A7A", "satellite": "#F7F4EA", "dark": "#C8CDD2", "vintage": "#6B5A3A"}},
+    "labels.district.font": {"spec": {"label": "行政区字体", "kind": "font"}, "values": {"modern": "Microsoft YaHei", "urban_white": "Microsoft YaHei", "bright": "SimHei", "warm_natural": "SimHei", "satellite": "SimHei", "dark": "SimHei", "vintage": "SimHei"}},
+    "labels.district.size": {"spec": {"label": "区划文字字号", "kind": "number", "low": 0, "unit": "px", "step": 0.1, "pixelLength": true}, "values": {"modern": 20.4, "urban_white": 20.4, "bright": 20.4, "warm_natural": 28.0, "satellite": 28.0, "dark": 28.0, "vintage": 28.0}},
+    "labels.district.stroke": {"spec": {"label": "行政区文字描边颜色", "kind": "color", "allowAlpha": true}, "values": {"modern": "#FFFFFF", "urban_white": "#FFFFFF", "bright": "#FFFFFF", "warm_natural": "#FFFFFF", "satellite": "#25231FBF", "dark": "#1C1E22", "vintage": "#F1E8D0"}},
+    "labels.district.stroke_blur": {"spec": {"label": "光晕柔化", "kind": "number", "low": 0, "unit": "px", "step": 0.1, "pixelLength": true}, "values": {"modern": 0.0, "urban_white": 0.0, "bright": 0.0, "warm_natural": 0.0, "satellite": 0.6, "dark": 0.0, "vintage": 0.0}},
+    "labels.district.stroke_width": {"spec": {"label": "行政区文字描边宽度", "kind": "number", "low": 0, "unit": "px", "step": 0.1, "pixelLength": true}, "values": {"modern": 3.2, "urban_white": 3.2, "bright": 3.2, "warm_natural": 1.5, "satellite": 1.5, "dark": 1.5, "vintage": 1.5}},
+    "labels.padding": {"spec": {"label": "内边距", "kind": "number", "low": 0, "unit": "px", "step": 0.1, "pixelLength": true}, "values": {"modern": 4.0, "urban_white": 4.0, "bright": 4.0, "warm_natural": 4.0, "satellite": 4.0, "dark": 4.0, "vintage": 4.0}},
+    "labels.park.color": {"spec": {"label": "园区文字颜色", "kind": "color", "allowAlpha": true}, "values": {"modern": "#557D52", "urban_white": "#6F9361", "bright": "#328246", "warm_natural": "#6A9E5A", "satellite": "#D6E8BF", "dark": "#6E9E5E", "vintage": "#6E8A4A"}},
+    "labels.park.font": {"spec": {"label": "园区字体", "kind": "font"}, "values": {"modern": "Microsoft YaHei", "urban_white": "Microsoft YaHei", "bright": "SimHei", "warm_natural": "SimHei", "satellite": "SimHei", "dark": "SimHei", "vintage": "SimHei"}},
+    "labels.park.size": {"spec": {"label": "园区文字字号", "kind": "number", "low": 0, "unit": "px", "step": 0.1, "pixelLength": true}, "values": {"modern": 14.0, "urban_white": 14.0, "bright": 15.0, "warm_natural": 14.0, "satellite": 14.0, "dark": 14.0, "vintage": 14.0}},
+    "labels.park.stroke": {"spec": {"label": "功能区文字描边颜色", "kind": "color", "allowAlpha": true}, "values": {"modern": "#FFFFFF", "urban_white": "#FFFFFF", "bright": "#FFFFFF", "warm_natural": "#FFFFFF", "satellite": "#25231F", "dark": "#FFFFFF", "vintage": "#FFFFFF"}},
+    "labels.park.stroke_width": {"spec": {"label": "功能区文字描边宽度", "kind": "number", "low": 0, "unit": "px", "step": 0.1, "pixelLength": true}, "values": {"modern": 1.5, "urban_white": 1.5, "bright": 3.2, "warm_natural": 1.5, "satellite": 1.5, "dark": 1.5, "vintage": 1.5}},
+    "labels.road.by_level.beautification.size": {"spec": {"label": "文字大小", "kind": "number", "low": 0, "unit": "px", "step": 0.1, "pixelLength": true}, "values": {"modern": 5.25, "urban_white": 5.25, "bright": 4.35, "warm_natural": 5.25, "satellite": 5.25, "dark": 5.25, "vintage": 5.25}},
+    "labels.road.by_level.beautification.stroke_width": {"spec": {"label": "描边宽度", "kind": "number", "low": 0, "unit": "px", "step": 0.1, "pixelLength": true}, "values": {"modern": 0.75, "urban_white": 0.75, "bright": 0.8999999999999999, "warm_natural": 0.75, "satellite": 0.8999999999999999, "dark": 0.75, "vintage": 0.75}},
+    "labels.road.by_level.highway.size": {"spec": {"label": "文字大小", "kind": "number", "low": 0, "unit": "px", "step": 0.1, "pixelLength": true}, "values": {"modern": 11.200000000000001, "urban_white": 11.200000000000001, "bright": 9.28, "warm_natural": 11.200000000000001, "satellite": 11.200000000000001, "dark": 11.200000000000001, "vintage": 11.200000000000001}},
+    "labels.road.by_level.highway.stroke_width": {"spec": {"label": "描边宽度", "kind": "number", "low": 0, "unit": "px", "step": 0.1, "pixelLength": true}, "values": {"modern": 1.6, "urban_white": 1.6, "bright": 1.92, "warm_natural": 1.6, "satellite": 1.92, "dark": 1.6, "vintage": 1.6}},
+    "labels.road.by_level.main.size": {"spec": {"label": "文字大小", "kind": "number", "low": 0, "unit": "px", "step": 0.1, "pixelLength": true}, "values": {"modern": 8.75, "urban_white": 8.75, "bright": 7.25, "warm_natural": 8.75, "satellite": 8.75, "dark": 8.75, "vintage": 8.75}},
+    "labels.road.by_level.main.stroke_width": {"spec": {"label": "描边宽度", "kind": "number", "low": 0, "unit": "px", "step": 0.1, "pixelLength": true}, "values": {"modern": 1.25, "urban_white": 1.25, "bright": 1.5, "warm_natural": 1.25, "satellite": 1.5, "dark": 1.25, "vintage": 1.25}},
+    "labels.road.by_level.quay.size": {"spec": {"label": "文字大小", "kind": "number", "low": 0, "unit": "px", "step": 0.1, "pixelLength": true}, "values": {"modern": 5.25, "urban_white": 5.25, "bright": 4.35, "warm_natural": 5.25, "satellite": 5.25, "dark": 5.25, "vintage": 5.25}},
+    "labels.road.by_level.quay.stroke_width": {"spec": {"label": "描边宽度", "kind": "number", "low": 0, "unit": "px", "step": 0.1, "pixelLength": true}, "values": {"modern": 0.75, "urban_white": 0.75, "bright": 0.8999999999999999, "warm_natural": 0.75, "satellite": 0.8999999999999999, "dark": 0.75, "vintage": 0.75}},
+    "labels.road.by_level.special.size": {"spec": {"label": "文字大小", "kind": "number", "low": 0, "unit": "px", "step": 0.1, "pixelLength": true}, "values": {"modern": 5.25, "urban_white": 5.25, "bright": 4.35, "warm_natural": 5.25, "satellite": 5.25, "dark": 5.25, "vintage": 5.25}},
+    "labels.road.by_level.special.stroke_width": {"spec": {"label": "描边宽度", "kind": "number", "low": 0, "unit": "px", "step": 0.1, "pixelLength": true}, "values": {"modern": 0.75, "urban_white": 0.75, "bright": 0.8999999999999999, "warm_natural": 0.75, "satellite": 0.8999999999999999, "dark": 0.75, "vintage": 0.75}},
+    "labels.road.color": {"spec": {"label": "道路文字颜色", "kind": "color", "allowAlpha": true}, "values": {"modern": "#566579", "urban_white": "#555A5E", "bright": "#505564", "warm_natural": "#6E6E6E", "satellite": "#F7F4EA", "dark": "#9A9EA4", "vintage": "#7A6A48"}},
+    "labels.road.font": {"spec": {"label": "道路字体", "kind": "font"}, "values": {"modern": "Microsoft YaHei", "urban_white": "Microsoft YaHei", "bright": "SimHei", "warm_natural": "SimHei", "satellite": "SimHei", "dark": "SimHei", "vintage": "SimHei"}},
+    "labels.road.name_z.beautification": {"spec": {"label": "步行/自行车道", "kind": "number", "low": 0.0, "high": 50.0, "unit": "", "step": 0.1}, "values": {"bright": 2.4}},
+    "labels.road.name_z.branch": {"spec": {"label": "支路", "kind": "number", "low": 0.0, "high": 50.0, "unit": "", "step": 0.1}, "values": {"bright": 1.6}},
+    "labels.road.name_z.highway": {"spec": {"label": "高速/快速路", "kind": "number", "low": 0.0, "high": 50.0, "unit": "", "step": 0.1}, "values": {"bright": 0.8}},
+    "labels.road.name_z.main": {"spec": {"label": "主路", "kind": "number", "low": 0.0, "high": 50.0, "unit": "", "step": 0.1}, "values": {"bright": 1.2}},
+    "labels.road.name_z.special": {"spec": {"label": "特殊道路", "kind": "number", "low": 0.0, "high": 50.0, "unit": "", "step": 0.1}, "values": {"bright": 2.4}},
+    "labels.road.size": {"spec": {"label": "道路文字字号", "kind": "number", "low": 0, "unit": "px", "step": 0.1, "pixelLength": true}, "values": {"modern": 7.0, "urban_white": 7.0, "bright": 5.8, "warm_natural": 7.0, "satellite": 7.0, "dark": 7.0, "vintage": 7.0}},
+    "labels.road.stroke": {"spec": {"label": "道路文字描边颜色", "kind": "color", "allowAlpha": true}, "values": {"modern": "#FFFFFF", "urban_white": "#FFFFFF", "bright": "#FFFFFF", "warm_natural": "#FFFFFF", "satellite": "#25231FBF", "dark": "#1C1E22", "vintage": "#F1E8D0"}},
+    "labels.road.stroke_blur": {"spec": {"label": "光晕柔化", "kind": "number", "low": 0, "unit": "px", "step": 0.1, "pixelLength": true}, "values": {"modern": 0.0, "urban_white": 0.0, "bright": 0.0, "warm_natural": 0.0, "satellite": 0.6, "dark": 0.0, "vintage": 0.0}},
+    "labels.road.stroke_width": {"spec": {"label": "道路文字描边宽度", "kind": "number", "low": 0, "unit": "px", "step": 0.1, "pixelLength": true}, "values": {"modern": 1.0, "urban_white": 1.0, "bright": 1.2, "warm_natural": 1.0, "satellite": 1.2, "dark": 1.0, "vintage": 1.0}},
+    "labels.road_min_gap": {"spec": {"label": "路名最小间距", "kind": "number", "low": 10, "high": 20000, "unit": "", "step": 10}, "values": {"bright": 240}},
+    "labels.road_repeat": {"spec": {"label": "路名间隔", "kind": "number", "low": 0, "unit": "px", "step": 0.1, "pixelLength": true}, "values": {"modern": 400.0, "urban_white": 400.0, "bright": 420.0, "warm_natural": 400.0, "satellite": 400.0, "dark": 400.0, "vintage": 400.0}},
+    "labels.road_repeat_ratio": {"spec": {"label": "路名间隔系数", "kind": "number", "low": 10, "high": 20000, "unit": "", "step": 10}, "values": {"bright": 3}},
+    "labels.stop.color": {"spec": {"label": "站点文字颜色", "kind": "color", "allowAlpha": true}, "values": {"modern": "#2F6FA3", "urban_white": "#555A5E", "bright": "#1E6EC8", "warm_natural": "#1B6AC6", "satellite": "#F7F4EA", "dark": "#4A9AE8", "vintage": "#4A6A9A"}},
+    "labels.stop.font": {"spec": {"label": "站点字体", "kind": "font"}, "values": {"modern": "Microsoft YaHei", "urban_white": "Microsoft YaHei", "bright": "SimHei", "warm_natural": "SimHei", "satellite": "SimHei", "dark": "SimHei", "vintage": "SimHei"}},
+    "labels.stop.size": {"spec": {"label": "站点文字字号", "kind": "number", "low": 0, "unit": "px", "step": 0.1, "pixelLength": true}, "values": {"modern": 20.0, "urban_white": 20.0, "bright": 24.0, "warm_natural": 20.0, "satellite": 20.0, "dark": 20.0, "vintage": 20.0}},
+    "labels.stop.stroke": {"spec": {"label": "站点文字描边颜色", "kind": "color", "allowAlpha": true}, "values": {"bright": "#FFFFFF"}},
+    "labels.stop.stroke_width": {"spec": {"label": "站点文字描边宽度", "kind": "number", "low": 0, "unit": "px", "step": 0.1, "pixelLength": true}, "values": {"bright": 3.0}},
+    "land_use.alpha": {"spec": {"label": "规划网格浓度", "kind": "number", "low": 0, "high": 255, "unit": "alpha255", "step": 1}, "values": {"modern": 110, "urban_white": 110, "bright": 110, "warm_natural": 110, "satellite": 110, "dark": 90, "vintage": 90}},
+    "land_use.cell_meters": {"spec": {"label": "边界精度", "kind": "number", "low": 0.0, "high": 50.0, "unit": "meter", "step": 0.1}, "values": {"modern": 16.0, "urban_white": 16.0, "bright": 16.0, "warm_natural": 16.0, "satellite": 16.0, "dark": 16.0, "vintage": 16.0}},
+    "land_use.colors.commercial": {"spec": {"label": "商业", "kind": "color", "allowAlpha": true}, "values": {"modern": "#EFE3D8", "urban_white": "#FCFCFC", "bright": "#F2A07E", "warm_natural": "#F5B8A0", "satellite": "#F5B8A0", "dark": "#5C3326", "vintage": "#E0A88A"}},
+    "land_use.colors.green": {"spec": {"label": "绿地", "kind": "color", "allowAlpha": true}, "values": {"modern": "#D6ECB4", "urban_white": "#ACD89B", "bright": "#B8DCA0", "warm_natural": "#CFE3B8", "satellite": "#CFE3B8", "dark": "#243B24", "vintage": "#D3D9A8"}},
+    "land_use.colors.industrial": {"spec": {"label": "工业", "kind": "color", "allowAlpha": true}, "values": {"modern": "#E4E3E9", "urban_white": "#FCFCFC", "bright": "#C9A7CC", "warm_natural": "#D5C3D8", "satellite": "#D5C3D8", "dark": "#46324E", "vintage": "#C8B0CC"}},
+    "land_use.colors.office": {"spec": {"label": "办公", "kind": "color", "allowAlpha": true}, "values": {"modern": "#DFE6EF", "urban_white": "#FCFCFC", "bright": "#8FB8E0", "warm_natural": "#A8C8E8", "satellite": "#A8C8E8", "dark": "#2C4258", "vintage": "#A8C0D8"}},
+    "land_use.colors.public": {"spec": {"label": "公共", "kind": "color", "allowAlpha": true}, "values": {"modern": "#EAEAE6", "urban_white": "#FCFCFC", "bright": "#D8D0C8", "warm_natural": "#E3DDD5", "satellite": "#E3DDD5", "dark": "#3A3A3A", "vintage": "#D8D2C0"}},
+    "land_use.colors.publictransport": {"spec": {"label": "公共交通", "kind": "color", "allowAlpha": true}, "values": {"modern": "#D6E8DE", "urban_white": "#FCFCFC", "bright": "#A0D4B0", "warm_natural": "#A8D8C0", "satellite": "#A8D8C0", "dark": "#27453A", "vintage": "#A8CCB0"}},
+    "land_use.colors.residential": {"spec": {"label": "住宅", "kind": "color", "allowAlpha": true}, "values": {"modern": "#F1F0EB", "urban_white": "#FCFCFC", "bright": "#F2C97E", "warm_natural": "#F5D5A8", "satellite": "#F5D5A8", "dark": "#5C4A26", "vintage": "#E8C98A"}},
+    "land_use.contour_upscale": {"spec": {"label": "边界精细度", "kind": "number", "low": 0, "high": 200, "unit": "", "step": 1}, "values": {"modern": 2, "urban_white": 2, "bright": 2, "warm_natural": 2, "satellite": 2, "dark": 2, "vintage": 2}},
+    "land_use.detail": {"spec": {"label": "分类精细度", "kind": "choice", "choices": [{"value": "base", "label": "基础分类"}, {"value": "detailed", "label": "详细分类"}]}, "values": {"modern": "base", "urban_white": "base", "bright": "base", "warm_natural": "base", "satellite": "base", "dark": "base", "vintage": "base"}},
+    "land_use.enabled": {"spec": {"label": "显示规划网格", "kind": "toggle"}, "values": {"modern": false, "urban_white": false, "bright": true, "warm_natural": true, "satellite": true, "dark": true, "vintage": true}},
+    "land_use.smooth_blur": {"spec": {"label": "模糊半径", "kind": "number", "low": 0.0, "high": 50.0, "unit": "px", "step": 0.1}, "values": {"modern": 1.5, "urban_white": 1.5, "bright": 1.5, "warm_natural": 1.5, "satellite": 1.5, "dark": 1.5, "vintage": 1.5}},
+    "land_use.smooth_iters": {"spec": {"label": "平滑次数", "kind": "number", "low": 0, "high": 200, "unit": "", "step": 1}, "values": {"modern": 3, "urban_white": 3, "bright": 3, "warm_natural": 3, "satellite": 3, "dark": 3, "vintage": 3}},
+    "land_use.sub.com_high": {"spec": {"label": "com_high", "kind": "color", "allowAlpha": true}, "values": {"bright": "#E88A5E"}},
+    "land_use.sub.com_low": {"spec": {"label": "com_low", "kind": "color", "allowAlpha": true}, "values": {"bright": "#F5B08C"}},
+    "land_use.sub.ind_farming": {"spec": {"label": "ind_farming", "kind": "color", "allowAlpha": true}, "values": {"bright": "#C4D89B"}},
+    "land_use.sub.ind_forestry": {"spec": {"label": "ind_forestry", "kind": "color", "allowAlpha": true}, "values": {"bright": "#A8C49B"}},
+    "land_use.sub.ind_generic": {"spec": {"label": "ind_generic", "kind": "color", "allowAlpha": true}, "values": {"bright": "#C9A7CC"}},
+    "land_use.sub.ind_oil": {"spec": {"label": "ind_oil", "kind": "color", "allowAlpha": true}, "values": {"bright": "#8FA8C4"}},
+    "land_use.sub.ind_ore": {"spec": {"label": "ind_ore", "kind": "color", "allowAlpha": true}, "values": {"bright": "#B89BC4"}},
+    "land_use.sub.off_generic": {"spec": {"label": "off_generic", "kind": "color", "allowAlpha": true}, "values": {"bright": "#8FB8E0"}},
+    "land_use.sub.off_hightech": {"spec": {"label": "off_hightech", "kind": "color", "allowAlpha": true}, "values": {"bright": "#6FA0D0"}},
+    "land_use.sub.res_high": {"spec": {"label": "res_high", "kind": "color", "allowAlpha": true}, "values": {"bright": "#E8B65C"}},
+    "land_use.sub.res_low": {"spec": {"label": "res_low", "kind": "color", "allowAlpha": true}, "values": {"bright": "#F5D9A8"}},
+    "name": {"spec": {"label": "主题名称", "kind": "text"}, "values": {"modern": "轻简现代", "urban_white": "城市白图", "bright": "明亮地图", "warm_natural": "暖色自然", "satellite": "卫星暖色", "dark": "暗黑风格", "vintage": "复古风格"}},
+    "poi_icons.bg_circle": {"spec": {"label": "绘制白底圆点", "kind": "toggle"}, "values": {"modern": false, "urban_white": false, "bright": false}},
+    "poi_icons.bg_circle_size": {"spec": {"label": "白底圆点直径", "kind": "number", "low": 0, "unit": "px", "step": 0.1, "pixelLength": true}, "values": {"modern": 34.0, "urban_white": 34.0, "bright": 34.0, "warm_natural": 30.0, "satellite": 30.0, "dark": 30.0, "vintage": 30.0}},
+    "poi_icons.font": {"spec": {"label": "地点名称字体", "kind": "font"}, "values": {"modern": "SimHei", "urban_white": "SimHei", "bright": "SimHei", "warm_natural": "SimHei", "satellite": "SimHei", "dark": "SimHei", "vintage": "SimHei"}},
+    "poi_icons.icon_gap": {"spec": {"label": "icon_gap", "kind": "number", "low": 0, "unit": "px", "step": 0.1, "pixelLength": true}, "values": {"modern": 3.0, "urban_white": 3.0, "bright": 3.0, "warm_natural": 3.0, "satellite": 3.0, "dark": 3.0, "vintage": 3.0}},
+    "poi_icons.icon_size": {"spec": {"label": "图标大小", "kind": "number", "low": 0, "unit": "px", "step": 0.1, "pixelLength": true}, "values": {"modern": 24.0, "urban_white": 24.0, "bright": 24.0, "warm_natural": 22.0, "satellite": 22.0, "dark": 22.0, "vintage": 22.0}},
+    "poi_icons.name_color": {"spec": {"label": "name_color", "kind": "color", "allowAlpha": true}, "values": {"satellite": "#F7F4EA"}},
+    "poi_icons.name_offset": {"spec": {"label": "名称偏移", "kind": "number", "unit": "px", "step": 0.1, "pixelLength": true}, "values": {"modern": 3.0, "urban_white": 3.0, "bright": 3.0, "warm_natural": 3.0, "satellite": 3.0, "dark": 3.0, "vintage": 3.0}},
+    "poi_icons.name_padding": {"spec": {"label": "name_padding", "kind": "number", "low": 0, "unit": "px", "step": 0.1, "pixelLength": true}, "values": {"modern": 4.0, "urban_white": 4.0, "bright": 4.0, "warm_natural": 4.0, "satellite": 4.0, "dark": 4.0, "vintage": 4.0}},
+    "poi_icons.name_size": {"spec": {"label": "地点名称字号", "kind": "number", "low": 0, "unit": "px", "step": 0.1, "pixelLength": true}, "values": {"modern": 13.0, "urban_white": 13.0, "bright": 13.0, "warm_natural": 13.0, "satellite": 13.0, "dark": 13.0, "vintage": 13.0}},
+    "poi_icons.name_stroke": {"spec": {"label": "地点名称描边颜色", "kind": "color", "allowAlpha": true}, "values": {"bright": "#FFFFFF", "satellite": "#25231F"}},
+    "poi_icons.name_stroke_width": {"spec": {"label": "名称描边（px）", "kind": "number", "low": 0, "unit": "px", "step": 0.1, "pixelLength": true}, "values": {"modern": 2, "urban_white": 2, "bright": 2, "warm_natural": 2, "satellite": 2, "dark": 2, "vintage": 2}},
+    "poi_icons.symbol_padding": {"spec": {"label": "symbol_padding", "kind": "number", "low": 0, "unit": "px", "step": 0.1, "pixelLength": true}, "values": {"modern": 2.0, "urban_white": 2.0, "bright": 2.0, "warm_natural": 2.0, "satellite": 2.0, "dark": 2.0, "vintage": 2.0}},
+    "procedural_objects.border": {"spec": {"label": "物体填色", "kind": "color", "allowAlpha": true}, "values": {"modern": "#BDBDB5", "urban_white": "#C9CCCF", "bright": "#C6CAD3", "warm_natural": "#B8B4A4", "satellite": "#B8B4A4", "dark": "#484B50", "vintage": "#9A8554"}},
+    "procedural_objects.border_width": {"spec": {"label": "显示轮廓", "kind": "number", "low": 0, "unit": "px", "step": 0.1, "pixelLength": true}, "values": {"modern": 0.8999999999999999, "urban_white": 0.8999999999999999, "bright": 0.28, "warm_natural": 0.9, "satellite": 0.9, "dark": 0.8, "vintage": 0.9}},
+    "procedural_objects.colors.building": {"spec": {"label": "建筑名", "kind": "color", "allowAlpha": true}, "values": {"modern": "#EAEAE5", "urban_white": "#F8F9F8", "bright": "#E4E6EC", "warm_natural": "#E6E2D4", "satellite": "#E6E2D4", "dark": "#2E3136", "vintage": "#E9DEB8"}},
+    "procedural_objects.colors.geometry": {"spec": {"label": "几何", "kind": "color", "allowAlpha": true}, "values": {"modern": "#DEDED8", "urban_white": "#F8F9F8", "bright": "#C9D1DD", "warm_natural": "#D9D7CC", "satellite": "#D9D7CC", "dark": "#35383E", "vintage": "#D8CB9F"}},
+    "procedural_objects.colors.prop": {"spec": {"label": "物件", "kind": "color", "allowAlpha": true}, "values": {"modern": "#E0E0D9", "urban_white": "#F8F9F8", "bright": "#D5D9E1", "warm_natural": "#DCD9CA", "satellite": "#DCD9CA", "dark": "#323439", "vintage": "#DCD0A8"}},
+    "procedural_objects.colors.sign": {"spec": {"label": "标牌", "kind": "color", "allowAlpha": true}, "values": {"modern": "#D9BE8A", "urban_white": "#F8F9F8", "bright": "#F5D58B", "warm_natural": "#E8B865", "satellite": "#E8B865", "dark": "#8A7130", "vintage": "#C79B4A"}},
+    "procedural_objects.colors.street_furn": {"spec": {"label": "街道设施", "kind": "color", "allowAlpha": true}, "values": {"modern": "#D8D8D1", "urban_white": "#F8F9F8", "bright": "#CFD3DB", "warm_natural": "#D3D0C2", "satellite": "#D3D0C2", "dark": "#3A3C40", "vintage": "#CFBF90"}},
+    "procedural_objects.colors.tree": {"spec": {"label": "树木", "kind": "color", "allowAlpha": true}, "values": {"modern": "#AFDC8C", "urban_white": "#ACD89B", "bright": "#D2EBC8", "warm_natural": "#A7CD8F", "satellite": "#A7CD8F", "dark": "#2A4838", "vintage": "#C2CFA2"}},
+    "procedural_objects.colors.unknown": {"spec": {"label": "未知", "kind": "color", "allowAlpha": true}, "values": {"modern": "#DCDCD5", "urban_white": "#F8F9F8", "bright": "#D0D4DD", "warm_natural": "#D8D5C7", "satellite": "#D8D5C7", "dark": "#34363B", "vintage": "#D8CBA0"}},
+    "procedural_objects.custom_color_alpha": {"spec": {"label": "着色浓度", "kind": "number", "low": 0.0, "high": 1.0, "unit": "ratio", "step": 0.01}, "values": {"modern": 0.85, "urban_white": 0.0, "bright": 0.85, "warm_natural": 0.85, "satellite": 0.85, "dark": 0.85, "vintage": 0.85}},
+    "railway.cablecar.dash": {"spec": {"label": "颜色", "kind": "color", "allowAlpha": true}, "values": {"modern": "#FFFFFF", "urban_white": "#FFFFFF", "bright": "#FFFFFF", "warm_natural": "#FFFFFF", "satellite": "#FFFFFF", "dark": "#FFFFFF", "vintage": "#FFFFFF"}},
+    "railway.cablecar.dash_width": {"spec": {"label": "虚线笔宽", "kind": "number", "low": 0, "unit": "px", "step": 0.1, "pixelLength": true}, "values": {"modern": 2.0, "urban_white": 2.0, "bright": 2.0, "warm_natural": 2.0, "satellite": 2.0, "dark": 2.0, "vintage": 2.0}},
+    "railway.cablecar.decoration_length": {"spec": {"label": "装饰长度", "kind": "number", "low": 0, "unit": "px", "step": 0.1, "pixelLength": true}, "values": {"modern": 2.2, "urban_white": 2.2, "bright": 0.7, "dark": 2.2}},
+    "railway.cablecar.decoration_span": {"spec": {"label": "装饰间距", "kind": "number", "low": 0, "unit": "px", "step": 0.1, "pixelLength": true}, "values": {"modern": 14.0, "urban_white": 14.0, "bright": 16.0, "dark": 14.0}},
+    "railway.cablecar.decoration_width": {"spec": {"label": "装饰宽度", "kind": "number", "low": 0, "unit": "px", "step": 0.1, "pixelLength": true}, "values": {"modern": 1.0, "urban_white": 1.0, "bright": 0.35, "dark": 1.0}},
+    "railway.cablecar.line": {"spec": {"label": "线条色", "kind": "color", "allowAlpha": true}, "values": {"modern": "#182023", "urban_white": "#192226", "bright": "#8C8C96", "warm_natural": "#C36E69", "satellite": "#C36E69", "dark": "#C6D5D9", "vintage": "#C36E69"}},
+    "railway.cablecar.station_width": {"spec": {"label": "车站线宽", "kind": "number", "low": 0, "unit": "px", "step": 0.1, "pixelLength": true}, "values": {"modern": 2.2, "urban_white": 2.2, "bright": 0.7, "warm_natural": 7.2, "satellite": 7.2, "dark": 2.2, "vintage": 7.2}},
+    "railway.cablecar.width": {"spec": {"label": "宽度", "kind": "number", "low": 0, "unit": "px", "step": 0.1, "pixelLength": true}, "values": {"modern": 1.0, "urban_white": 1.0, "bright": 0.7, "warm_natural": 3.2, "satellite": 3.2, "dark": 1.0, "vintage": 3.2}},
+    "railway.enabled": {"spec": {"label": "启用", "kind": "toggle"}, "values": {"bright": true, "dark": true}},
+    "railway.metro.dash": {"spec": {"label": "颜色", "kind": "color", "allowAlpha": true}, "values": {"modern": "#F4DCEA", "urban_white": "#ECEFF2", "bright": "#FFFFFF", "warm_natural": "#FFFFFF", "satellite": "#FFFFFF", "dark": "#50325E", "vintage": "#FFFFFF"}},
+    "railway.metro.dash_width": {"spec": {"label": "虚线笔宽", "kind": "number", "low": 0, "unit": "px", "step": 0.1, "pixelLength": true}, "values": {"modern": 0.85, "urban_white": 0.85, "bright": 2.0, "warm_natural": 2.0, "satellite": 2.0, "dark": 0.85, "vintage": 2.0}},
+    "railway.metro.line": {"spec": {"label": "线条色", "kind": "color", "allowAlpha": true}, "values": {"modern": "#714269", "urban_white": "#555D66", "warm_natural": "#C36E69", "satellite": "#C36E69", "vintage": "#C36E69"}},
+    "railway.metro.line.alpha": {"spec": {"label": "透明度", "kind": "number", "low": 0, "high": 255, "unit": "alpha255", "step": 1}, "values": {"bright": 180, "dark": 255}},
+    "railway.metro.line.color": {"spec": {"label": "颜色", "kind": "color", "allowAlpha": true}, "values": {"bright": "#AA82AA", "dark": "#D4B5F3"}},
+    "railway.metro.pattern": {"spec": {"label": "虚线间隔", "kind": "numbers"}, "values": {"modern": [2.5, 3], "urban_white": [2.5, 3], "bright": [2, 4], "dark": [2.5, 3]}},
+    "railway.metro.station_width": {"spec": {"label": "车站线宽", "kind": "number", "low": 0, "unit": "px", "step": 0.1, "pixelLength": true}, "values": {"modern": 3.4, "urban_white": 3.4, "bright": 7.2, "warm_natural": 7.2, "satellite": 7.2, "dark": 3.4, "vintage": 7.2}},
+    "railway.metro.width": {"spec": {"label": "宽度", "kind": "number", "low": 0, "unit": "px", "step": 0.1, "pixelLength": true}, "values": {"modern": 1.9, "urban_white": 1.9, "bright": 3.7, "warm_natural": 3.2, "satellite": 3.2, "dark": 1.9, "vintage": 3.2}},
+    "railway.monorail.continuous_core": {"spec": {"label": "continuous_core", "kind": "toggle"}, "values": {"modern": true, "urban_white": true, "dark": true}},
+    "railway.monorail.dash": {"spec": {"label": "颜色", "kind": "color", "allowAlpha": true}, "values": {"modern": "#ADC4C2", "urban_white": "#DFE4E4", "bright": "#FFFFFF", "warm_natural": "#FFFFFF", "satellite": "#FFFFFF", "dark": "#283B48", "vintage": "#FFFFFF"}},
+    "railway.monorail.dash_width": {"spec": {"label": "虚线笔宽", "kind": "number", "low": 0, "unit": "px", "step": 0.1, "pixelLength": true}, "values": {"modern": 0.85, "urban_white": 0.85, "bright": 2.0, "warm_natural": 2.0, "satellite": 2.0, "dark": 0.85, "vintage": 2.0}},
+    "railway.monorail.decoration_length": {"spec": {"label": "装饰长度", "kind": "number", "low": 0, "unit": "px", "step": 0.1, "pixelLength": true}, "values": {"bright": 2.0}},
+    "railway.monorail.decoration_span": {"spec": {"label": "装饰间距", "kind": "number", "low": 0, "unit": "px", "step": 0.1, "pixelLength": true}, "values": {"bright": 27.0}},
+    "railway.monorail.decoration_width": {"spec": {"label": "装饰宽度", "kind": "number", "low": 0, "unit": "px", "step": 0.1, "pixelLength": true}, "values": {"bright": 1.2}},
+    "railway.monorail.line": {"spec": {"label": "线条色", "kind": "color", "allowAlpha": true}, "values": {"modern": "#263F4A", "urban_white": "#41474B", "bright": "#A08C9B", "warm_natural": "#C36E69", "satellite": "#C36E69", "dark": "#C3DCE5", "vintage": "#C36E69"}},
+    "railway.monorail.station_core": {"spec": {"label": "station_core", "kind": "toggle"}, "values": {"modern": true, "urban_white": true, "dark": true}},
+    "railway.monorail.station_width": {"spec": {"label": "车站线宽", "kind": "number", "low": 0, "unit": "px", "step": 0.1, "pixelLength": true}, "values": {"modern": 3.8, "urban_white": 3.8, "bright": 2.0, "warm_natural": 7.2, "satellite": 7.2, "dark": 3.8, "vintage": 7.2}},
+    "railway.monorail.width": {"spec": {"label": "宽度", "kind": "number", "low": 0, "unit": "px", "step": 0.1, "pixelLength": true}, "values": {"modern": 2.5, "urban_white": 2.5, "bright": 2.0, "warm_natural": 3.2, "satellite": 3.2, "dark": 2.5, "vintage": 3.2}},
+    "railway.train.dash": {"spec": {"label": "颜色", "kind": "color", "allowAlpha": true}, "values": {"modern": "#FFFDF3", "urban_white": "#FFFFFF", "bright": "#FFFFFF", "warm_natural": "#6E6E6E", "satellite": "#6E6E6E", "dark": "#3C322E", "vintage": "#5C4F38"}},
+    "railway.train.dash_width": {"spec": {"label": "虚线笔宽", "kind": "number", "low": 0, "unit": "px", "step": 0.1, "pixelLength": true}, "values": {"modern": 1.2, "urban_white": 1.2, "bright": 2.3, "warm_natural": 2.0, "satellite": 2.0, "dark": 1.2, "vintage": 2.0}},
+    "railway.train.line": {"spec": {"label": "线条色", "kind": "color", "allowAlpha": true}, "values": {"modern": "#495963", "urban_white": "#414549", "bright": "#3A3A3A", "warm_natural": "#DCDCDC", "satellite": "#DCDCDC", "dark": "#DECBB1", "vintage": "#C8BCA0"}},
+    "railway.train.pattern": {"spec": {"label": "虚线间隔", "kind": "numbers"}, "values": {"modern": [3, 4], "urban_white": [3, 4], "bright": [2, 4], "dark": [3, 4]}},
+    "railway.train.station_core": {"spec": {"label": "station_core", "kind": "toggle"}, "values": {"modern": true, "urban_white": true, "dark": true}},
+    "railway.train.station_width": {"spec": {"label": "车站线宽", "kind": "number", "low": 0, "unit": "px", "step": 0.1, "pixelLength": true}, "values": {"modern": 4.4, "urban_white": 4.4, "bright": 7.2, "warm_natural": 7.2, "satellite": 7.2, "dark": 4.4, "vintage": 7.2}},
+    "railway.train.width": {"spec": {"label": "宽度", "kind": "number", "low": 0, "unit": "px", "step": 0.1, "pixelLength": true}, "values": {"modern": 2.7, "urban_white": 2.7, "bright": 4.0, "warm_natural": 3.2, "satellite": 3.2, "dark": 2.7, "vintage": 3.2}},
+    "railway.tram.dash": {"spec": {"label": "颜色", "kind": "color", "allowAlpha": true}, "values": {"modern": "#F2D0A2", "urban_white": "#DBDFE3", "bright": "#FFFFFF", "warm_natural": "#FFFFFF", "satellite": "#FFFFFF", "dark": "#402D20", "vintage": "#FFFFFF"}},
+    "railway.tram.dash_width": {"spec": {"label": "虚线笔宽", "kind": "number", "low": 0, "unit": "px", "step": 0.1, "pixelLength": true}, "values": {"modern": 0.65, "urban_white": 0.65, "bright": 1.8, "warm_natural": 2.0, "satellite": 2.0, "dark": 0.65, "vintage": 2.0}},
+    "railway.tram.line": {"spec": {"label": "线条色", "kind": "color", "allowAlpha": true}, "values": {"modern": "#31200F", "urban_white": "#16191C", "bright": "#A08CA0", "warm_natural": "#C36E69", "satellite": "#C36E69", "dark": "#FFEBC9", "vintage": "#C36E69"}},
+    "railway.tram.pattern": {"spec": {"label": "虚线间隔", "kind": "numbers"}, "values": {"modern": [3, 7], "urban_white": [3, 7], "bright": [2, 4], "dark": [3, 7]}},
+    "railway.tram.road_casing": {"spec": {"label": "road_casing", "kind": "color", "allowAlpha": true}, "values": {"modern": "#392A21", "urban_white": "#454D54", "dark": "#9B8264"}},
+    "railway.tram.road_casing_width": {"spec": {"label": "road_casing_width", "kind": "number", "low": 0, "unit": "px", "step": 0.1, "pixelLength": true}, "values": {"modern": 2.1, "urban_white": 2.3, "dark": 2.1}},
+    "railway.tram.road_line.highway": {"spec": {"label": "高速/快速路", "kind": "color", "allowAlpha": true}, "values": {"urban_white": "#FFFFFF"}},
+    "railway.tram.station_width": {"spec": {"label": "车站线宽", "kind": "number", "low": 0, "unit": "px", "step": 0.1, "pixelLength": true}, "values": {"modern": 2.0, "urban_white": 2.0, "bright": 5.7, "warm_natural": 7.2, "satellite": 7.2, "dark": 2.0, "vintage": 7.2}},
+    "railway.tram.width": {"spec": {"label": "宽度", "kind": "number", "low": 0, "unit": "px", "step": 0.1, "pixelLength": true}, "values": {"modern": 1.1, "urban_white": 1.1, "bright": 3.0, "warm_natural": 3.2, "satellite": 3.2, "dark": 1.1, "vintage": 3.2}},
+    "roads.beautification.border": {"spec": {"label": "边框颜色", "kind": "color", "allowAlpha": true}, "values": {"modern": "#D5D5CE", "urban_white": "#D9DDDA", "bright": "#E1E3E9", "warm_natural": "#E2DED2", "satellite": "#49463E", "dark": "#36383D", "vintage": "#CDBE9C"}},
+    "roads.beautification.border_width": {"spec": {"label": "边框宽度", "kind": "number", "low": 0, "unit": "px", "step": 0.1, "pixelLength": true}, "values": {"modern": 0.5, "urban_white": 0.5, "bright": 1.6, "warm_natural": 0.5, "satellite": 0.5, "dark": 0.5, "vintage": 0.5}},
+    "roads.beautification.fill": {"spec": {"label": "填充色", "kind": "color", "allowAlpha": true}, "values": {"modern": "#E6E5DD", "urban_white": "#F3F4F3", "bright": "#F0F2F5", "warm_natural": "#F5F3EC", "satellite": "#F5F3EC", "dark": "#24262A", "vintage": "#F2E9D0"}},
+    "roads.beautification.footprint_scale": {"spec": {"label": "轮廓宽度倍率", "kind": "number", "low": 1e-06, "unit": "ratio", "step": 0.05}, "values": {"modern": 1.0, "urban_white": 1.0, "bright": 1.0, "warm_natural": 1.0, "satellite": 1.0, "dark": 1.0, "vintage": 1.0}},
+    "roads.beautification.line_width": {"spec": {"label": "无轮廓时的线宽（px）", "kind": "number", "low": 1e-06, "unit": "px", "step": 0.1, "pixelLength": true}, "values": {"modern": 1.697, "urban_white": 1.697, "bright": 1.697, "warm_natural": 1.697, "satellite": 1.697, "dark": 1.697, "vintage": 1.697}},
+    "roads.beautification_elevated.border": {"spec": {"label": "边框颜色", "kind": "color", "allowAlpha": true}, "values": {"bright": "#E1E3E9"}},
+    "roads.beautification_elevated.border_width": {"spec": {"label": "边框宽度", "kind": "number", "low": 0, "unit": "px", "step": 0.1, "pixelLength": true}, "values": {"bright": 2.0}},
+    "roads.beautification_elevated.fill": {"spec": {"label": "填充色", "kind": "color", "allowAlpha": true}, "values": {"bright": "#F2F4F7"}},
+    "roads.beautification_elevated.footprint_scale": {"spec": {"label": "轮廓宽度倍率", "kind": "number", "low": 1e-06, "unit": "ratio", "step": 0.05}, "values": {"bright": 1.0}},
+    "roads.beautification_elevated.line_width": {"spec": {"label": "line_width", "kind": "number", "low": 1e-06, "unit": "px", "step": 0.1, "pixelLength": true}, "values": {"bright": 1.697}},
+    "roads.beautification_tunnel.border": {"spec": {"label": "边框颜色", "kind": "color", "allowAlpha": true}, "values": {"bright": "#E1E3E9"}},
+    "roads.beautification_tunnel.border_width": {"spec": {"label": "边框宽度", "kind": "number", "low": 0, "unit": "px", "step": 0.1, "pixelLength": true}, "values": {"bright": 1.6}},
+    "roads.beautification_tunnel.dash": {"spec": {"label": "虚线（实线/空白）", "kind": "numbers"}, "values": {"bright": [1.5, 2.0]}},
+    "roads.beautification_tunnel.fill": {"spec": {"label": "填充色", "kind": "color", "allowAlpha": true}, "values": {"bright": "#EEF0F3"}},
+    "roads.beautification_tunnel.footprint_scale": {"spec": {"label": "轮廓宽度倍率", "kind": "number", "low": 1e-06, "unit": "ratio", "step": 0.05}, "values": {"bright": 1.0}},
+    "roads.beautification_tunnel.line_width": {"spec": {"label": "line_width", "kind": "number", "low": 1e-06, "unit": "px", "step": 0.1, "pixelLength": true}, "values": {"bright": 1.697}},
+    "roads.branch.border": {"spec": {"label": "边框颜色", "kind": "color", "allowAlpha": true}, "values": {"modern": "#C4C8C0", "urban_white": "#ADB2B6", "bright": "#C3C8D2", "warm_natural": "#E2DED2", "satellite": "#49463E", "dark": "#3E4046", "vintage": "#C8B894"}},
+    "roads.branch.border_width": {"spec": {"label": "边框宽度", "kind": "number", "low": 0, "unit": "px", "step": 0.1, "pixelLength": true}, "values": {"modern": 0.8, "urban_white": 0.8, "bright": 2.6, "warm_natural": 0.8, "satellite": 0.6, "dark": 0.8, "vintage": 0.8}},
+    "roads.branch.fill": {"spec": {"label": "填充色", "kind": "color", "allowAlpha": true}, "values": {"modern": "#FFFFFF", "urban_white": "#ADB2B6", "bright": "#FFFFFF", "warm_natural": "#FFFFFF", "satellite": "#FFFFFF", "dark": "#2A2C30", "vintage": "#F6EDD2"}},
+    "roads.branch.footprint_scale": {"spec": {"label": "轮廓宽度倍率", "kind": "number", "low": 1e-06, "unit": "ratio", "step": 0.05}, "values": {"modern": 1.0, "urban_white": 1.0, "bright": 1.0, "warm_natural": 1.0, "satellite": 1.0, "dark": 1.0, "vintage": 1.0}},
+    "roads.branch.line_width": {"spec": {"label": "无轮廓时的线宽（px）", "kind": "number", "low": 1e-06, "unit": "px", "step": 0.1, "pixelLength": true}, "values": {"modern": 2.9, "urban_white": 2.9, "bright": 2.9, "warm_natural": 2.9, "satellite": 2.9, "dark": 2.9, "vintage": 2.9}},
+    "roads.branch_elevated.border": {"spec": {"label": "边框颜色", "kind": "color", "allowAlpha": true}, "values": {"bright": "#B9BEC8"}},
+    "roads.branch_elevated.border_width": {"spec": {"label": "边框宽度", "kind": "number", "low": 0, "unit": "px", "step": 0.1, "pixelLength": true}, "values": {"bright": 3.4000000000000004}},
+    "roads.branch_elevated.fill": {"spec": {"label": "填充色", "kind": "color", "allowAlpha": true}, "values": {"bright": "#FFFFFF"}},
+    "roads.branch_elevated.footprint_scale": {"spec": {"label": "轮廓宽度倍率", "kind": "number", "low": 1e-06, "unit": "ratio", "step": 0.05}, "values": {"bright": 1.0}},
+    "roads.branch_elevated.line_width": {"spec": {"label": "line_width", "kind": "number", "low": 1e-06, "unit": "px", "step": 0.1, "pixelLength": true}, "values": {"bright": 2.9}},
+    "roads.branch_tunnel.border": {"spec": {"label": "边框颜色", "kind": "color", "allowAlpha": true}, "values": {"bright": "#C3C8D2"}},
+    "roads.branch_tunnel.border_width": {"spec": {"label": "边框宽度", "kind": "number", "low": 0, "unit": "px", "step": 0.1, "pixelLength": true}, "values": {"bright": 2.6}},
+    "roads.branch_tunnel.dash": {"spec": {"label": "虚线（实线/空白）", "kind": "numbers"}, "values": {"bright": [1.5, 2.0]}},
+    "roads.branch_tunnel.fill": {"spec": {"label": "填充色", "kind": "color", "allowAlpha": true}, "values": {"bright": "#FAFAFC"}},
+    "roads.branch_tunnel.footprint_scale": {"spec": {"label": "轮廓宽度倍率", "kind": "number", "low": 1e-06, "unit": "ratio", "step": 0.05}, "values": {"bright": 1.0}},
+    "roads.branch_tunnel.line_width": {"spec": {"label": "line_width", "kind": "number", "low": 1e-06, "unit": "px", "step": 0.1, "pixelLength": true}, "values": {"bright": 2.9}},
+    "roads.highway.border": {"spec": {"label": "边框颜色", "kind": "color", "allowAlpha": true}, "values": {"modern": "#8995A7", "urban_white": "#454B50", "bright": "#AFB1B7", "warm_natural": "#F5CD90", "satellite": "#49463E", "dark": "#6B5F3E", "vintage": "#B98F3E"}},
+    "roads.highway.border_width": {"spec": {"label": "边框宽度", "kind": "number", "low": 0, "unit": "px", "step": 0.1, "pixelLength": true}, "values": {"modern": 1.5, "urban_white": 1.5, "bright": 3.3, "warm_natural": 1.5, "satellite": 0.6, "dark": 1.5, "vintage": 1.5}},
+    "roads.highway.fill": {"spec": {"label": "填充色", "kind": "color", "allowAlpha": true}, "values": {"modern": "#A4ADBD", "urban_white": "#454B50", "bright": "#CDCFD5", "warm_natural": "#FFE1A8", "satellite": "#FFE1A8", "dark": "#4A4436", "vintage": "#E8C170"}},
+    "roads.highway.footprint_scale": {"spec": {"label": "轮廓宽度倍率", "kind": "number", "low": 1e-06, "unit": "ratio", "step": 0.05}, "values": {"modern": 1.0, "urban_white": 1.0, "bright": 1.0, "warm_natural": 1.0, "satellite": 1.0, "dark": 1.0, "vintage": 1.0}},
+    "roads.highway.line_width": {"spec": {"label": "无轮廓时的线宽（px）", "kind": "number", "low": 1e-06, "unit": "px", "step": 0.1, "pixelLength": true}, "values": {"modern": 3.8, "urban_white": 3.8, "bright": 3.8, "warm_natural": 3.8, "satellite": 3.8, "dark": 3.8, "vintage": 3.8}},
+    "roads.highway_elevated.border": {"spec": {"label": "边框颜色", "kind": "color", "allowAlpha": true}, "values": {"bright": "#AFB1B7"}},
+    "roads.highway_elevated.border_width": {"spec": {"label": "边框宽度", "kind": "number", "low": 0, "unit": "px", "step": 0.1, "pixelLength": true}, "values": {"bright": 4.0}},
+    "roads.highway_elevated.fill": {"spec": {"label": "填充色", "kind": "color", "allowAlpha": true}, "values": {"bright": "#CDCFD5"}},
+    "roads.highway_elevated.footprint_scale": {"spec": {"label": "轮廓宽度倍率", "kind": "number", "low": 1e-06, "unit": "ratio", "step": 0.05}, "values": {"bright": 1.0}},
+    "roads.highway_elevated.line_width": {"spec": {"label": "line_width", "kind": "number", "low": 1e-06, "unit": "px", "step": 0.1, "pixelLength": true}, "values": {"bright": 3.8}},
+    "roads.highway_tunnel.border": {"spec": {"label": "边框颜色", "kind": "color", "allowAlpha": true}, "values": {"bright": "#AFB1B7"}},
+    "roads.highway_tunnel.border_width": {"spec": {"label": "边框宽度", "kind": "number", "low": 0, "unit": "px", "step": 0.1, "pixelLength": true}, "values": {"bright": 3.3}},
+    "roads.highway_tunnel.dash": {"spec": {"label": "虚线（实线/空白）", "kind": "numbers"}, "values": {"bright": [1.5, 2.0]}},
+    "roads.highway_tunnel.fill": {"spec": {"label": "填充色", "kind": "color", "allowAlpha": true}, "values": {"bright": "#D2D4D9"}},
+    "roads.highway_tunnel.footprint_scale": {"spec": {"label": "轮廓宽度倍率", "kind": "number", "low": 1e-06, "unit": "ratio", "step": 0.05}, "values": {"bright": 1.0}},
+    "roads.highway_tunnel.line_width": {"spec": {"label": "line_width", "kind": "number", "low": 1e-06, "unit": "px", "step": 0.1, "pixelLength": true}, "values": {"bright": 3.8}},
+    "roads.main.border": {"spec": {"label": "边框颜色", "kind": "color", "allowAlpha": true}, "values": {"modern": "#ADB6C2", "urban_white": "#62696E", "bright": "#BAC0CA", "warm_natural": "#E8C769", "satellite": "#49463E", "dark": "#5A5E66", "vintage": "#B8A062"}},
+    "roads.main.border_width": {"spec": {"label": "边框宽度", "kind": "number", "low": 0, "unit": "px", "step": 0.1, "pixelLength": true}, "values": {"modern": 1.2, "urban_white": 1.2, "bright": 2.9000000000000004, "warm_natural": 1.2, "satellite": 0.6, "dark": 1.2, "vintage": 1.2}},
+    "roads.main.fill": {"spec": {"label": "填充色", "kind": "color", "allowAlpha": true}, "values": {"modern": "#D1D7DF", "urban_white": "#62696E", "bright": "#ECEEF2", "warm_natural": "#FDE293", "satellite": "#FDE293", "dark": "#3C3E44", "vintage": "#F0DFA8"}},
+    "roads.main.footprint_scale": {"spec": {"label": "轮廓宽度倍率", "kind": "number", "low": 1e-06, "unit": "ratio", "step": 0.05}, "values": {"modern": 1.0, "urban_white": 1.0, "bright": 1.0, "warm_natural": 1.0, "satellite": 1.0, "dark": 1.0, "vintage": 1.0}},
+    "roads.main.line_width": {"spec": {"label": "无轮廓时的线宽（px）", "kind": "number", "low": 1e-06, "unit": "px", "step": 0.1, "pixelLength": true}, "values": {"modern": 5.3, "urban_white": 5.3, "bright": 5.3, "warm_natural": 5.3, "satellite": 5.3, "dark": 5.3, "vintage": 5.3}},
+    "roads.main_elevated.border": {"spec": {"label": "边框颜色", "kind": "color", "allowAlpha": true}, "values": {"bright": "#B5BBC5"}},
+    "roads.main_elevated.border_width": {"spec": {"label": "边框宽度", "kind": "number", "low": 0, "unit": "px", "step": 0.1, "pixelLength": true}, "values": {"bright": 3.6999999999999997}},
+    "roads.main_elevated.fill": {"spec": {"label": "填充色", "kind": "color", "allowAlpha": true}, "values": {"bright": "#ECEEF2"}},
+    "roads.main_elevated.footprint_scale": {"spec": {"label": "轮廓宽度倍率", "kind": "number", "low": 1e-06, "unit": "ratio", "step": 0.05}, "values": {"bright": 1.0}},
+    "roads.main_elevated.line_width": {"spec": {"label": "line_width", "kind": "number", "low": 1e-06, "unit": "px", "step": 0.1, "pixelLength": true}, "values": {"bright": 5.3}},
+    "roads.main_tunnel.border": {"spec": {"label": "边框颜色", "kind": "color", "allowAlpha": true}, "values": {"bright": "#BAC0CA"}},
+    "roads.main_tunnel.border_width": {"spec": {"label": "边框宽度", "kind": "number", "low": 0, "unit": "px", "step": 0.1, "pixelLength": true}, "values": {"bright": 2.9000000000000004}},
+    "roads.main_tunnel.dash": {"spec": {"label": "虚线（实线/空白）", "kind": "numbers"}, "values": {"bright": [1.5, 2.0]}},
+    "roads.main_tunnel.fill": {"spec": {"label": "填充色", "kind": "color", "allowAlpha": true}, "values": {"bright": "#F0F1F4"}},
+    "roads.main_tunnel.footprint_scale": {"spec": {"label": "轮廓宽度倍率", "kind": "number", "low": 1e-06, "unit": "ratio", "step": 0.05}, "values": {"bright": 1.0}},
+    "roads.main_tunnel.line_width": {"spec": {"label": "line_width", "kind": "number", "low": 1e-06, "unit": "px", "step": 0.1, "pixelLength": true}, "values": {"bright": 5.3}},
+    "roads.opacity": {"spec": {"label": "道路不透明度", "kind": "number", "low": 0.0, "high": 1.0, "unit": "ratio", "step": 0.01}, "values": {"modern": 1.0, "urban_white": 1.0, "bright": 1.0, "warm_natural": 1.0, "satellite": 0.6, "dark": 1.0, "vintage": 1.0}},
+    "roads.quay.border": {"spec": {"label": "边框颜色", "kind": "color", "allowAlpha": true}, "values": {"modern": "#D5D5CE", "urban_white": "#D9DDDA", "bright": "#E1E3E9", "warm_natural": "#E2DED2", "satellite": "#49463E", "dark": "#36383D", "vintage": "#CDBE9C"}},
+    "roads.quay.border_width": {"spec": {"label": "边框宽度", "kind": "number", "low": 0, "unit": "px", "step": 0.1, "pixelLength": true}, "values": {"modern": 0.5, "urban_white": 0.5, "bright": 1.6, "warm_natural": 0.5, "satellite": 0.5, "dark": 0.5, "vintage": 0.5}},
+    "roads.quay.fill": {"spec": {"label": "填充色", "kind": "color", "allowAlpha": true}, "values": {"modern": "#E6E5DD", "urban_white": "#F3F4F3", "bright": "#F0F2F5", "warm_natural": "#F5F3EC", "satellite": "#F5F3EC", "dark": "#24262A", "vintage": "#F2E9D0"}},
+    "roads.quay.footprint_scale": {"spec": {"label": "轮廓宽度倍率", "kind": "number", "low": 1e-06, "unit": "ratio", "step": 0.05}, "values": {"modern": 0.5, "urban_white": 0.5, "bright": 0.5, "warm_natural": 0.5, "satellite": 0.5, "dark": 0.5, "vintage": 0.5}},
+    "roads.quay.line_width": {"spec": {"label": "无轮廓时的线宽（px）", "kind": "number", "low": 1e-06, "unit": "px", "step": 0.1, "pixelLength": true}, "values": {"modern": 5.688888888888889, "urban_white": 5.688888888888889, "bright": 5.688888888888889, "warm_natural": 5.688888888888889, "satellite": 5.688888888888889, "dark": 5.688888888888889, "vintage": 5.688888888888889}},
+    "roads.quay_elevated.border": {"spec": {"label": "边框颜色", "kind": "color", "allowAlpha": true}, "values": {"bright": "#E1E3E9"}},
+    "roads.quay_elevated.border_width": {"spec": {"label": "边框宽度", "kind": "number", "low": 0, "unit": "px", "step": 0.1, "pixelLength": true}, "values": {"bright": 2.0}},
+    "roads.quay_elevated.fill": {"spec": {"label": "填充色", "kind": "color", "allowAlpha": true}, "values": {"bright": "#F2F4F7"}},
+    "roads.quay_elevated.footprint_scale": {"spec": {"label": "轮廓宽度倍率", "kind": "number", "low": 1e-06, "unit": "ratio", "step": 0.05}, "values": {"bright": 0.5}},
+    "roads.quay_elevated.line_width": {"spec": {"label": "line_width", "kind": "number", "low": 1e-06, "unit": "px", "step": 0.1, "pixelLength": true}, "values": {"bright": 5.688888888888889}},
+    "roads.quay_tunnel.border": {"spec": {"label": "边框颜色", "kind": "color", "allowAlpha": true}, "values": {"bright": "#E1E3E9"}},
+    "roads.quay_tunnel.border_width": {"spec": {"label": "边框宽度", "kind": "number", "low": 0, "unit": "px", "step": 0.1, "pixelLength": true}, "values": {"bright": 1.6}},
+    "roads.quay_tunnel.dash": {"spec": {"label": "虚线（实线/空白）", "kind": "numbers"}, "values": {"bright": [1.5, 2.0]}},
+    "roads.quay_tunnel.fill": {"spec": {"label": "填充色", "kind": "color", "allowAlpha": true}, "values": {"bright": "#EEF0F3"}},
+    "roads.quay_tunnel.footprint_scale": {"spec": {"label": "轮廓宽度倍率", "kind": "number", "low": 1e-06, "unit": "ratio", "step": 0.05}, "values": {"bright": 0.5}},
+    "roads.quay_tunnel.line_width": {"spec": {"label": "line_width", "kind": "number", "low": 1e-06, "unit": "px", "step": 0.1, "pixelLength": true}, "values": {"bright": 5.688888888888889}},
+    "roads.special.border": {"spec": {"label": "边框颜色", "kind": "color", "allowAlpha": true}, "values": {"modern": "#C3C8D2", "urban_white": "#C9CCCF", "bright": "#E1E3E9", "warm_natural": "#D6D2C4", "satellite": "#49463E", "dark": "#4A4D54", "vintage": "#BFAF82"}},
+    "roads.special.border_width": {"spec": {"label": "边框宽度", "kind": "number", "low": 0, "unit": "px", "step": 0.1, "pixelLength": true}, "values": {"modern": 1.0, "urban_white": 0.8, "bright": 1.6, "warm_natural": 1.0, "satellite": 0.6, "dark": 1.0, "vintage": 1.0}},
+    "roads.special.fill": {"spec": {"label": "填充色", "kind": "color", "allowAlpha": true}, "values": {"modern": "#FFFFFF", "urban_white": "#F8F9F8", "bright": "#F0F2F5", "warm_natural": "#FFFFFF", "satellite": "#FFFFFF", "dark": "#313338", "vintage": "#F4E9C8"}},
+    "roads.special.footprint_scale": {"spec": {"label": "轮廓宽度倍率", "kind": "number", "low": 1e-06, "unit": "ratio", "step": 0.05}, "values": {"modern": 1.0, "urban_white": 1.0, "bright": 1.0, "warm_natural": 1.0, "satellite": 1.0, "dark": 1.0, "vintage": 1.0}},
+    "roads.special.line_width": {"spec": {"label": "无轮廓时的线宽（px）", "kind": "number", "low": 1e-06, "unit": "px", "step": 0.1, "pixelLength": true}, "values": {"modern": 8.90003, "urban_white": 8.90003, "bright": 8.90003, "warm_natural": 8.90003, "satellite": 8.90003, "dark": 8.90003, "vintage": 8.90003}},
+    "roads.special_elevated.border": {"spec": {"label": "边框颜色", "kind": "color", "allowAlpha": true}, "values": {"bright": "#B9BEC8"}},
+    "roads.special_elevated.border_width": {"spec": {"label": "边框宽度", "kind": "number", "low": 0, "unit": "px", "step": 0.1, "pixelLength": true}, "values": {"bright": 3.4000000000000004}},
+    "roads.special_elevated.fill": {"spec": {"label": "填充色", "kind": "color", "allowAlpha": true}, "values": {"bright": "#FFFFFF"}},
+    "roads.special_elevated.footprint_scale": {"spec": {"label": "轮廓宽度倍率", "kind": "number", "low": 1e-06, "unit": "ratio", "step": 0.05}, "values": {"bright": 1.0}},
+    "roads.special_elevated.line_width": {"spec": {"label": "line_width", "kind": "number", "low": 1e-06, "unit": "px", "step": 0.1, "pixelLength": true}, "values": {"bright": 8.90003}},
+    "roads.special_tunnel.border": {"spec": {"label": "边框颜色", "kind": "color", "allowAlpha": true}, "values": {"bright": "#C3C8D2"}},
+    "roads.special_tunnel.border_width": {"spec": {"label": "边框宽度", "kind": "number", "low": 0, "unit": "px", "step": 0.1, "pixelLength": true}, "values": {"bright": 2.6}},
+    "roads.special_tunnel.dash": {"spec": {"label": "虚线（实线/空白）", "kind": "numbers"}, "values": {"bright": [1.5, 2.0]}},
+    "roads.special_tunnel.fill": {"spec": {"label": "填充色", "kind": "color", "allowAlpha": true}, "values": {"bright": "#FAFAFC"}},
+    "roads.special_tunnel.footprint_scale": {"spec": {"label": "轮廓宽度倍率", "kind": "number", "low": 1e-06, "unit": "ratio", "step": 0.05}, "values": {"bright": 1.0}},
+    "roads.special_tunnel.line_width": {"spec": {"label": "line_width", "kind": "number", "low": 1e-06, "unit": "px", "step": 0.1, "pixelLength": true}, "values": {"bright": 8.90003}},
+    "satellite.intensity": {"spec": {"label": "质感强度（%）", "kind": "number", "low": 0.0, "high": 100.0, "unit": "ratio", "step": 1}, "values": {"modern": 100, "urban_white": 100, "bright": 100, "warm_natural": 100, "satellite": 100, "dark": 100, "vintage": 100}},
+    "satellite.preset": {"spec": {"label": "影像质感", "kind": "choice", "choices": [{"value": "original", "label": "原图"}, {"value": "haze", "label": "薄雾与散射"}, {"value": "grain", "label": "感光颗粒"}, {"value": "resolution", "label": "模糊与采样损失"}, {"value": "distortion", "label": "成像失真"}, {"value": "combined", "label": "组合成像"}]}, "values": {"modern": "original", "urban_white": "original", "bright": "original", "warm_natural": "original", "satellite": "original", "dark": "original", "vintage": "original"}},
+    "satellite.quality": {"spec": {"label": "图像质量", "kind": "choice", "choices": [{"value": "original", "label": "原始（原图分辨率）"}, {"value": "smooth", "label": "流畅（最长边 2048 像素）"}, {"value": "standard", "label": "标准（最长边 4096 像素）"}]}, "values": {"modern": "original", "urban_white": "original", "bright": "original", "warm_natural": "original", "satellite": "original", "dark": "original", "vintage": "original"}},
+    "terrain.elevation_colors": {"spec": {"label": "海拔颜色分级（阈值越低越靠下）", "kind": "ramp"}, "values": {"modern": [{"threshold": 0, "color": "#F2F0E6"}, {"threshold": 80, "color": "#EEF0DF"}, {"threshold": 220, "color": "#E2EBC2"}, {"threshold": 400, "color": "#CEE3A6"}, {"threshold": 600, "color": "#B9D88F"}, {"threshold": 900, "color": "#E7EDD7"}, {"threshold": 1300, "color": "#F1F0E7"}], "urban_white": [{"threshold": 0, "color": "#FFFFFF"}], "bright": [{"threshold": 0, "color": "#F6F7F9"}, {"threshold": 80, "color": "#AADD90"}, {"threshold": 200, "color": "#8CC978"}, {"threshold": 400, "color": "#6AB055"}, {"threshold": 850, "color": "#417837"}], "warm_natural": [{"threshold": 0, "color": "#F2F0E9"}, {"threshold": 80, "color": "#F2F0E9"}, {"threshold": 120, "color": "#E7E2D4"}, {"threshold": 250, "color": "#DAD3BC"}, {"threshold": 600, "color": "#C9BFA3"}, {"threshold": 1200, "color": "#B0A88F"}], "satellite": [{"threshold": 0, "color": "#F2F0E9"}, {"threshold": 80, "color": "#F2F0E9"}, {"threshold": 120, "color": "#E7E2D4"}, {"threshold": 250, "color": "#DAD3BC"}, {"threshold": 600, "color": "#C9BFA3"}, {"threshold": 1200, "color": "#B0A88F"}], "dark": [{"threshold": 0, "color": "#1C1E22"}, {"threshold": 80, "color": "#1C1E22"}, {"threshold": 120, "color": "#23262B"}, {"threshold": 250, "color": "#2A2E34"}, {"threshold": 600, "color": "#33383F"}, {"threshold": 1200, "color": "#3E444C"}], "vintage": [{"threshold": 0, "color": "#F1E8D0"}, {"threshold": 80, "color": "#F1E8D0"}, {"threshold": 120, "color": "#E9DFC2"}, {"threshold": 250, "color": "#E0D3AF"}, {"threshold": 600, "color": "#D2C094"}, {"threshold": 1200, "color": "#BFAA7A"}]}},
+    "terrain.hillshade.altitude": {"spec": {"label": "光照仰角", "kind": "number", "low": 0, "high": 90, "unit": "degree", "step": 1}, "values": {"modern": 45.0, "urban_white": 45.0, "bright": 45, "warm_natural": 45, "satellite": 45, "dark": 45, "vintage": 45}},
+    "terrain.hillshade.azimuth": {"spec": {"label": "光照方向", "kind": "number", "low": 0.0, "high": 360.0, "unit": "degree", "step": 0.01}, "values": {"modern": 315.0, "urban_white": 315.0, "bright": 315, "warm_natural": 315, "satellite": 315, "dark": 315, "vintage": 315}, "specOverrides": {"bright": {"label": "光照方向", "kind": "number", "low": 0.0, "high": 360.0, "unit": "degree", "step": 1}, "warm_natural": {"label": "光照方向", "kind": "number", "low": 0.0, "high": 360.0, "unit": "degree", "step": 1}, "satellite": {"label": "光照方向", "kind": "number", "low": 0.0, "high": 360.0, "unit": "degree", "step": 1}, "dark": {"label": "光照方向", "kind": "number", "low": 0.0, "high": 360.0, "unit": "degree", "step": 1}, "vintage": {"label": "光照方向", "kind": "number", "low": 0.0, "high": 360.0, "unit": "degree", "step": 1}}},
+    "terrain.hillshade.intensity": {"spec": {"label": "山影强度", "kind": "number", "low": 0.0, "high": 1.0, "unit": "ratio", "step": 0.01}, "values": {"modern": 0.3, "urban_white": 0.3, "bright": 0.35, "warm_natural": 0.25, "satellite": 0.25, "dark": 0.3, "vintage": 0.3}},
+    "terrain.hillshade.large_scale_meters": {"spec": {"label": "大尺度山影半径", "kind": "number", "low": 0, "high": 5000, "unit": "meter", "step": 10}, "values": {"modern": 320.0, "urban_white": 320.0, "bright": 320.0, "warm_natural": 320.0, "satellite": 320.0, "dark": 320.0, "vintage": 320.0}},
+    "terrain.hillshade.large_scale_weight": {"spec": {"label": "大尺度山影占比", "kind": "number", "low": 0.0, "high": 1.0, "unit": "ratio", "step": 0.05}, "values": {"modern": 0.35, "urban_white": 0.35, "bright": 0.35, "warm_natural": 0.35, "satellite": 0.35, "dark": 0.35, "vintage": 0.35}},
+    "terrain.hillshade.small_scale_meters": {"spec": {"label": "小尺度山影半径", "kind": "number", "low": 0, "high": 5000, "unit": "meter", "step": 10}, "values": {"modern": 0.0, "urban_white": 0.0, "bright": 0.0, "warm_natural": 0.0, "satellite": 0.0, "dark": 0.0, "vintage": 0.0}},
+    "terrain.hillshade.small_scale_weight": {"spec": {"label": "小尺度山影占比", "kind": "number", "low": 0.0, "high": 1.0, "unit": "ratio", "step": 0.05}, "values": {"modern": 0.65, "urban_white": 0.65, "bright": 0.65, "warm_natural": 0.65, "satellite": 0.65, "dark": 0.65, "vintage": 0.65}},
+    "terrain.mode": {"spec": {"label": "地形表现", "kind": "choice", "choices": [{"value": "simple", "label": "分层设色"}, {"value": "continuous", "label": "连续过渡"}, {"value": "shade", "label": "连续过渡加光影"}]}, "values": {"modern": "simple", "urban_white": "simple", "bright": "simple", "warm_natural": "simple", "satellite": "simple", "dark": "simple", "vintage": "simple"}},
+    "traffic.busy": {"spec": {"label": "拥堵", "kind": "color", "allowAlpha": true}, "values": {"modern": "#D85B4A", "urban_white": "#D85B4A", "bright": "#D85B4A", "warm_natural": "#D85B4A", "satellite": "#D85B4A", "dark": "#D85B4A", "vintage": "#D85B4A"}},
+    "traffic.free": {"spec": {"label": "畅通", "kind": "color", "allowAlpha": true}, "values": {"modern": "#61A96A", "urban_white": "#61A96A", "bright": "#61A96A", "warm_natural": "#61A96A", "satellite": "#61A96A", "dark": "#61A96A", "vintage": "#61A96A"}},
+    "traffic.slow": {"spec": {"label": "缓行", "kind": "color", "allowAlpha": true}, "values": {"modern": "#E6B54D", "urban_white": "#E6B54D", "bright": "#E6B54D", "warm_natural": "#E6B54D", "satellite": "#E6B54D", "dark": "#E6B54D", "vintage": "#E6B54D"}},
+    "transports.auto_color": {"spec": {"label": "自动配色", "kind": "toggle"}, "values": {"modern": false, "urban_white": false, "bright": false, "warm_natural": false, "satellite": false, "dark": false, "vintage": false}},
+    "transports.enabled": {"spec": {"label": "启用", "kind": "types", "choices": [{"value": "Metro", "label": "地铁"}, {"value": "Train", "label": "火车"}, {"value": "Monorail", "label": "单轨"}, {"value": "Tram", "label": "电车"}, {"value": "Bus", "label": "公交"}, {"value": "Trolleybus", "label": "无轨电车"}, {"value": "CableCar", "label": "缆车"}, {"value": "Ship", "label": "渡轮"}, {"value": "Ferry", "label": "渡轮"}, {"value": "Airplane", "label": "飞机"}, {"value": "Helicopter", "label": "直升机"}, {"value": "Blimp", "label": "飞艇"}]}, "values": {"modern": ["Metro", "Train", "Monorail", "Tram", "CableCar", "Ship", "Ferry", "Bus", "Trolleybus", "Airplane", "Helicopter"], "urban_white": ["Metro", "Train", "Monorail", "Tram", "CableCar", "Ship", "Ferry", "Bus", "Trolleybus", "Airplane", "Helicopter"], "bright": ["Metro", "Train", "Monorail", "Tram", "CableCar", "Ship", "Ferry", "Bus", "Trolleybus", "Airplane", "Helicopter"], "warm_natural": ["Metro", "Train", "Monorail", "Tram", "CableCar", "Ship", "Ferry", "Bus", "Trolleybus", "Airplane", "Helicopter"], "satellite": ["Metro", "Train", "Monorail", "Tram", "CableCar", "Ship", "Ferry", "Bus", "Trolleybus", "Airplane", "Helicopter"], "dark": ["Metro", "Train", "Monorail", "Tram", "CableCar", "Ship", "Ferry", "Bus", "Trolleybus", "Airplane", "Helicopter"], "vintage": ["Metro", "Train", "Monorail", "Tram", "CableCar", "Ship", "Ferry", "Bus", "Trolleybus", "Airplane", "Helicopter"]}},
+    "transports.label.bg": {"spec": {"label": "底色", "kind": "color", "allowAlpha": true}, "values": {"modern": "#FFFFFF", "urban_white": "#FFFFFF", "bright": "#FFFFFF", "warm_natural": "#FFFFFF", "satellite": "#FFFFFF", "dark": "#FFFFFF", "vintage": "#FFFFFF"}},
+    "transports.label.border_radius": {"spec": {"label": "圆角", "kind": "number", "low": 0.0, "high": 50.0, "unit": "px", "step": 0.1}, "values": {"modern": 27.0, "urban_white": 27.0, "bright": 27.0, "warm_natural": 27.0, "satellite": 27.0, "dark": 27.0, "vintage": 27.0}},
+    "transports.label.border_width": {"spec": {"label": "边框宽度", "kind": "number", "low": 0, "unit": "px", "step": 0.1, "pixelLength": true}, "values": {"modern": 1.5, "urban_white": 1.5, "bright": 1.5, "warm_natural": 1.5, "satellite": 1.5, "dark": 1.5, "vintage": 1.5}},
+    "transports.label.capture_padding": {"spec": {"label": "capture_padding", "kind": "number", "low": 0, "unit": "px", "step": 0.1, "pixelLength": true}, "values": {"modern": 3.0, "urban_white": 3.0, "bright": 3.0, "warm_natural": 3.0, "satellite": 3.0, "dark": 3.0, "vintage": 3.0}},
+    "transports.label.column_gap": {"spec": {"label": "column_gap", "kind": "number", "low": 10, "high": 20000, "unit": "", "step": 10}, "values": {"modern": 84.0, "urban_white": 84.0, "bright": 84.0, "warm_natural": 84.0, "satellite": 84.0, "dark": 84.0, "vintage": 84.0}},
+    "transports.label.enabled": {"spec": {"label": "启用", "kind": "toggle"}, "values": {"modern": true, "urban_white": true, "bright": true, "warm_natural": true, "satellite": true, "dark": true, "vintage": true}},
+    "transports.label.font": {"spec": {"label": "字体", "kind": "font"}, "values": {"modern": "SimHei", "urban_white": "SimHei", "bright": "Microsoft YaHei", "warm_natural": "SimHei", "satellite": "SimHei", "dark": "SimHei", "vintage": "SimHei"}},
+    "transports.label.gap": {"spec": {"label": "间距", "kind": "number", "low": 10, "high": 20000, "unit": "", "step": 10}, "values": {"modern": 28.0, "urban_white": 28.0, "bright": 28.0, "warm_natural": 28.0, "satellite": 28.0, "dark": 28.0, "vintage": 28.0}},
+    "transports.label.margin": {"spec": {"label": "外边距", "kind": "number", "low": 0.0, "high": 50.0, "unit": "", "step": 0.1}, "values": {"modern": 70.0, "urban_white": 70.0, "bright": 70.0, "warm_natural": 70.0, "satellite": 70.0, "dark": 70.0, "vintage": 70.0}},
+    "transports.label.max_per_line": {"spec": {"label": "单线最多徽章", "kind": "number", "low": 0, "high": 200, "unit": "count", "step": 1}, "values": {"modern": 4, "urban_white": 4, "bright": 4, "warm_natural": 4, "satellite": 4, "dark": 4, "vintage": 4}},
+    "transports.label.min_gap": {"spec": {"label": "最小间距", "kind": "number", "low": 0, "unit": "px", "step": 0.1, "pixelLength": true}, "values": {"modern": 350.0, "urban_white": 350.0, "bright": 350.0, "warm_natural": 350.0, "satellite": 350.0, "dark": 350.0, "vintage": 350.0}},
+    "transports.label.min_zoom": {"spec": {"label": "显示缩放门槛", "kind": "number", "low": 0.0, "high": 50.0, "unit": "", "step": 0.1}, "values": {"modern": 0.5, "urban_white": 0.5, "bright": 0.5, "warm_natural": 0.5, "satellite": 0.5, "dark": 0.5, "vintage": 0.5}},
+    "transports.label.padding": {"spec": {"label": "内边距", "kind": "number", "low": 0, "unit": "px", "step": 0.1, "pixelLength": true}, "values": {"modern": 8.5, "urban_white": 8.5, "bright": 8.5, "warm_natural": 8.5, "satellite": 8.5, "dark": 8.5, "vintage": 8.5}},
+    "transports.label.repeat_interval": {"spec": {"label": "重复间隔", "kind": "number", "low": 0, "unit": "px", "step": 0.1, "pixelLength": true}, "values": {"modern": 600.0, "urban_white": 600.0, "bright": 600.0, "warm_natural": 600.0, "satellite": 600.0, "dark": 600.0, "vintage": 600.0}},
+    "transports.label.shadow_blur": {"spec": {"label": "shadow_blur", "kind": "number", "low": 0.0, "high": 50.0, "unit": "", "step": 0.1}, "values": {"modern": 21.0, "urban_white": 21.0, "bright": 21.0, "warm_natural": 21.0, "satellite": 21.0, "dark": 21.0, "vintage": 21.0}},
+    "transports.label.shadow_offset": {"spec": {"label": "shadow_offset", "kind": "number", "low": 0.0, "high": 50.0, "unit": "", "step": 0.1}, "values": {"modern": 10.0, "urban_white": 10.0, "bright": 10.0, "warm_natural": 10.0, "satellite": 10.0, "dark": 10.0, "vintage": 10.0}},
+    "transports.label.size": {"spec": {"label": "文字大小", "kind": "number", "low": 0, "unit": "px", "step": 0.1, "pixelLength": true}, "values": {"modern": 14.0, "urban_white": 14.0, "bright": 14.0, "warm_natural": 14.0, "satellite": 14.0, "dark": 14.0, "vintage": 14.0}},
+    "transports.label.swatch_height": {"spec": {"label": "swatch_height", "kind": "number", "low": 0.0, "high": 50.0, "unit": "", "step": 0.1}, "values": {"modern": 48.0, "urban_white": 48.0, "bright": 48.0, "warm_natural": 48.0, "satellite": 48.0, "dark": 48.0, "vintage": 48.0}},
+    "transports.label.swatch_width": {"spec": {"label": "swatch_width", "kind": "number", "low": 0.0, "high": 50.0, "unit": "", "step": 0.1}, "values": {"modern": 132.0, "urban_white": 132.0, "bright": 132.0, "warm_natural": 132.0, "satellite": 132.0, "dark": 132.0, "vintage": 132.0}},
+    "transports.label.title_size": {"spec": {"label": "title_size", "kind": "number", "low": 0, "high": 200, "unit": "", "step": 1}, "values": {"modern": 76.0, "urban_white": 76.0, "bright": 76.0, "warm_natural": 76.0, "satellite": 76.0, "dark": 76.0, "vintage": 76.0}},
+    "transports.line.light_outline.width": {"spec": {"label": "宽度", "kind": "number", "low": 0.0, "high": 50.0, "unit": "px", "step": 0.1}, "values": {"modern": 2.4, "urban_white": 2.4, "bright": 2.4, "warm_natural": 2.4, "satellite": 2.4, "dark": 2.4, "vintage": 2.4}},
+    "transports.octilinear": {"spec": {"label": "octilinear", "kind": "toggle"}, "values": {"bright": true}},
+    "transports.schematic.parallel_gap": {"spec": {"label": "平行间距", "kind": "number", "low": 10, "high": 20000, "unit": "", "step": 10}, "values": {"bright": 1.8}},
+    "transports.schematic.spacing": {"spec": {"label": "站距", "kind": "number", "low": 0, "high": 2000, "unit": "", "step": 1}, "values": {"bright": 400}},
+    "transports.smooth": {"spec": {"label": "弯曲平滑度（采样数）", "kind": "number", "low": 0, "high": 200, "unit": "samples", "step": 1}, "values": {"modern": 10, "urban_white": 10, "bright": 10, "warm_natural": 10, "satellite": 10, "dark": 10, "vintage": 10}},
+    "transports.station.border_width": {"spec": {"label": "边框宽度", "kind": "number", "low": 0, "unit": "px", "step": 0.1, "pixelLength": true}, "values": {"modern": 2, "urban_white": 2, "bright": 2, "warm_natural": 2, "satellite": 2, "dark": 2, "vintage": 2}},
+    "transports.station.diameter": {"spec": {"label": "站点直径 (px)", "kind": "number", "low": 1e-06, "unit": "px", "step": 0.1, "pixelLength": true}, "values": {"modern": 15.0, "urban_white": 15.0, "bright": 15.0, "warm_natural": 15.0, "satellite": 15.0, "dark": 15.0, "vintage": 15.0}},
+    "transports.station.enabled": {"spec": {"label": "站点圆圈", "kind": "toggle"}, "values": {"bright": false}},
+    "transports.station.fill": {"spec": {"label": "填充色", "kind": "color", "allowAlpha": true}, "values": {"bright": "#FFFFFF"}},
+    "transports.station.merge_bus_tram": {"spec": {"label": "合并公交电车", "kind": "toggle"}, "values": {"bright": true}},
+    "transports.station.merge_enabled": {"spec": {"label": "就近合并", "kind": "toggle"}, "values": {"bright": true}},
+    "transports.station.merge_range": {"spec": {"label": "合并半径", "kind": "number", "low": 0.0, "high": 50.0, "unit": "meter", "step": 0.1}, "values": {"bright": 48.0}},
+    "transports.station.merge_train_metro": {"spec": {"label": "合并火车地铁", "kind": "toggle"}, "values": {"bright": false}},
+    "transports.station.min_zoom": {"spec": {"label": "显示缩放门槛", "kind": "number", "low": 0.0, "high": 50.0, "unit": "", "step": 0.1}, "values": {"bright": 0.5}},
+    "transports.station.names.gap": {"spec": {"label": "间距", "kind": "number", "low": 0, "unit": "px", "step": 0.1, "pixelLength": true}, "values": {"modern": 5.0, "urban_white": 5.0, "bright": 5.0, "warm_natural": 5.0, "satellite": 5.0, "dark": 5.0, "vintage": 5.0}},
+    "transports.station.names.size": {"spec": {"label": "文字大小", "kind": "number", "low": 0, "unit": "px", "step": 0.1, "pixelLength": true}, "values": {"modern": 11.0, "urban_white": 11.0, "bright": 11.0, "warm_natural": 11.0, "satellite": 11.0, "dark": 11.0, "vintage": 11.0}},
+    "transports.station.names.stroke_width": {"spec": {"label": "描边宽度", "kind": "number", "low": 0, "unit": "px", "step": 0.1, "pixelLength": true}, "values": {"modern": 1.0, "urban_white": 1.0, "bright": 1.0, "warm_natural": 1.0, "satellite": 1.0, "dark": 1.0, "vintage": 1.0}},
+    "transports.station.outline": {"spec": {"label": "描边色", "kind": "color", "allowAlpha": true}, "values": {"bright": "#3A3F4A"}},
+    "transports.transit_view.composite_corridors": {"spec": {"label": "composite_corridors", "kind": "toggle"}, "values": {"bright": true}},
+    "transports.transit_view.composite_min_stripe": {"spec": {"label": "composite_min_stripe", "kind": "number", "low": 0, "unit": "px", "step": 0.1, "pixelLength": true}, "values": {"bright": 1.15}},
+    "transports.transit_view.composite_stripe_ratio": {"spec": {"label": "composite_stripe_ratio", "kind": "number", "low": 0.0, "high": 50.0, "unit": "", "step": 0.1}, "values": {"bright": 0.46}},
+    "transports.transit_view.label_border_width": {"spec": {"label": "label_border_width", "kind": "number", "low": 0, "unit": "px", "step": 0.1, "pixelLength": true}, "values": {"bright": 8.0, "vintage": 2.2}},
+    "transports.transit_view.label_candidate_interval": {"spec": {"label": "label_candidate_interval", "kind": "number", "low": 0, "unit": "px", "step": 0.1, "pixelLength": true}, "values": {"modern": 110.0, "urban_white": 110.0, "bright": 110.0, "warm_natural": 110.0, "satellite": 110.0, "dark": 110.0, "vintage": 110.0}},
+    "transports.transit_view.label_candidate_limit": {"spec": {"label": "label_candidate_limit", "kind": "number", "low": 0, "high": 2000, "unit": "", "step": 1}, "values": {"bright": 72}},
+    "transports.transit_view.label_clearance_padding": {"spec": {"label": "label_clearance_padding", "kind": "number", "low": 0, "unit": "px", "step": 0.1, "pixelLength": true}, "values": {"modern": 14.0, "urban_white": 14.0, "bright": 14.0, "warm_natural": 14.0, "satellite": 14.0, "dark": 14.0, "vintage": 14.0}},
+    "transports.transit_view.label_luminance_threshold": {"spec": {"label": "label_luminance_threshold", "kind": "number", "low": 0.0, "high": 50.0, "unit": "", "step": 0.1}, "values": {"bright": 165.0}},
+    "transports.transit_view.label_max_per_line": {"spec": {"label": "label_max_per_line", "kind": "number", "low": 0, "high": 2000, "unit": "", "step": 1}, "values": {"vintage": 12}},
+    "transports.transit_view.label_merge_dist": {"spec": {"label": "label_merge_dist", "kind": "number", "low": 0, "unit": "px", "step": 0.1, "pixelLength": true}, "values": {"modern": 40.0, "urban_white": 40.0, "bright": 40.0, "warm_natural": 40.0, "satellite": 40.0, "dark": 40.0, "vintage": 40.0}},
+    "transports.transit_view.label_min_gap": {"spec": {"label": "label_min_gap", "kind": "number", "low": 0, "unit": "px", "step": 0.1, "pixelLength": true}, "values": {"vintage": 180.0}},
+    "transports.transit_view.label_outer_border_alpha": {"spec": {"label": "label_outer_border_alpha", "kind": "number", "low": 0.0, "high": 50.0, "unit": "", "step": 0.1}, "values": {"bright": 0.55}},
+    "transports.transit_view.label_outer_border_color": {"spec": {"label": "label_outer_border_color", "kind": "color", "allowAlpha": true}, "values": {"bright": "#101828"}},
+    "transports.transit_view.label_padding": {"spec": {"label": "label_padding", "kind": "number", "low": 0, "unit": "px", "step": 0.1, "pixelLength": true}, "values": {"bright": 36.0, "vintage": 16.0}},
+    "transports.transit_view.label_repeat_interval": {"spec": {"label": "label_repeat_interval", "kind": "number", "low": 0, "unit": "px", "step": 0.1, "pixelLength": true}, "values": {"vintage": 300.0}},
+    "transports.transit_view.label_seam_width": {"spec": {"label": "label_seam_width", "kind": "number", "low": 0, "unit": "px", "step": 0.1, "pixelLength": true}, "values": {"bright": 12.0}},
+    "transports.transit_view.label_size": {"spec": {"label": "label_size", "kind": "number", "low": 0, "unit": "px", "step": 0.1, "pixelLength": true}, "values": {"modern": 15.0, "urban_white": 15.0, "bright": 15.0, "warm_natural": 15.0, "satellite": 15.0, "dark": 15.0, "vintage": 21.0}},
+    "transports.transit_view.label_text_on_dark": {"spec": {"label": "label_text_on_dark", "kind": "color", "allowAlpha": true}, "values": {"bright": "#FFFFFF"}},
+    "transports.transit_view.label_text_on_light": {"spec": {"label": "label_text_on_light", "kind": "color", "allowAlpha": true}, "values": {"bright": "#101828"}},
+    "transports.transit_view.mask_intensity": {"spec": {"label": "底图淡化", "kind": "number", "low": 0.0, "high": 1.0, "unit": "ratio", "step": 0.05}, "values": {"modern": 0.6, "urban_white": 0.6, "bright": 0.6, "warm_natural": 0.6, "satellite": 0.6, "dark": 0.6, "vintage": 0.6}},
+    "transports.types.Airplane.color": {"spec": {"label": "颜色", "kind": "color", "allowAlpha": true}, "values": {"modern": "#8F98A6", "urban_white": "#8F98A6", "bright": "#8A94A6", "warm_natural": "#8A94A6", "satellite": "#8A94A6", "dark": "#8A94A6", "vintage": "#8A94A6"}},
+    "transports.types.Airplane.dash": {"spec": {"label": "虚线（实线/空白）", "kind": "numbers"}, "values": {"modern": [10.0, 8.0], "urban_white": [10.0, 8.0], "bright": [10.0, 8.0], "warm_natural": [10.0, 8.0], "satellite": [10.0, 8.0], "dark": [10.0, 8.0], "vintage": [10.0, 8.0]}},
+    "transports.types.Airplane.width": {"spec": {"label": "宽度", "kind": "number", "low": 0, "unit": "px", "step": 0.1, "pixelLength": true}, "values": {"modern": 2.1, "urban_white": 2.1, "bright": 2.1, "warm_natural": 2.1, "satellite": 2.1, "dark": 2.1, "vintage": 2.1}},
+    "transports.types.Bus.color": {"spec": {"label": "颜色", "kind": "color", "allowAlpha": true}, "values": {"modern": "#5C6670", "urban_white": "#5C6670", "bright": "#5A6472", "warm_natural": "#5A6472", "satellite": "#5A6472", "dark": "#5A6472", "vintage": "#5A6472"}},
+    "transports.types.Bus.dash": {"spec": {"label": "虚线（实线/空白）", "kind": "numbers"}, "values": {"modern": [], "urban_white": [], "bright": [], "warm_natural": [], "satellite": [], "dark": [], "vintage": []}},
+    "transports.types.Bus.width": {"spec": {"label": "宽度", "kind": "number", "low": 0, "unit": "px", "step": 0.1, "pixelLength": true}, "values": {"modern": 1.875, "urban_white": 1.875, "bright": 1.875, "warm_natural": 1.875, "satellite": 1.875, "dark": 1.875, "vintage": 1.875}},
+    "transports.types.CableCar.dash": {"spec": {"label": "虚线（实线/空白）", "kind": "numbers"}, "values": {"modern": [], "urban_white": [], "bright": [], "warm_natural": [], "satellite": [], "dark": [], "vintage": []}},
+    "transports.types.CableCar.width": {"spec": {"label": "宽度", "kind": "number", "low": 0, "unit": "px", "step": 0.1, "pixelLength": true}, "values": {"modern": 2.1, "urban_white": 2.1, "bright": 2.1, "warm_natural": 2.1, "satellite": 2.1, "dark": 2.1, "vintage": 2.1}},
+    "transports.types.Ferry.color": {"spec": {"label": "颜色", "kind": "color", "allowAlpha": true}, "values": {"modern": "#3F7FBF", "urban_white": "#3F7FBF", "bright": "#2E86AB", "warm_natural": "#2E86AB", "satellite": "#2E86AB", "dark": "#2E86AB", "vintage": "#2E86AB"}},
+    "transports.types.Ferry.dash": {"spec": {"label": "虚线（实线/空白）", "kind": "numbers"}, "values": {"modern": [8.0, 6.0], "urban_white": [8.0, 6.0], "bright": [8.0, 6.0], "warm_natural": [8.0, 6.0], "satellite": [8.0, 6.0], "dark": [8.0, 6.0], "vintage": [8.0, 6.0]}},
+    "transports.types.Ferry.width": {"spec": {"label": "宽度", "kind": "number", "low": 0, "unit": "px", "step": 0.1, "pixelLength": true}, "values": {"modern": 2.325, "urban_white": 2.325, "bright": 2.325, "warm_natural": 2.325, "satellite": 2.325, "dark": 2.325, "vintage": 2.325}},
+    "transports.types.Helicopter.color": {"spec": {"label": "颜色", "kind": "color", "allowAlpha": true}, "values": {"modern": "#8F98A6", "urban_white": "#8F98A6", "bright": "#8A94A6", "warm_natural": "#8A94A6", "satellite": "#8A94A6", "dark": "#8A94A6", "vintage": "#8A94A6"}},
+    "transports.types.Helicopter.dash": {"spec": {"label": "虚线（实线/空白）", "kind": "numbers"}, "values": {"modern": [6.0, 6.0], "urban_white": [6.0, 6.0], "bright": [6.0, 6.0], "warm_natural": [6.0, 6.0], "satellite": [6.0, 6.0], "dark": [6.0, 6.0], "vintage": [6.0, 6.0]}},
+    "transports.types.Helicopter.width": {"spec": {"label": "宽度", "kind": "number", "low": 0, "unit": "px", "step": 0.1, "pixelLength": true}, "values": {"modern": 1.6500000000000001, "urban_white": 1.6500000000000001, "bright": 1.6500000000000001, "warm_natural": 1.6500000000000001, "satellite": 1.6500000000000001, "dark": 1.6500000000000001, "vintage": 1.6500000000000001}},
+    "transports.types.Metro.dash": {"spec": {"label": "虚线（实线/空白）", "kind": "numbers"}, "values": {"modern": [], "urban_white": [], "bright": [], "warm_natural": [], "satellite": [], "dark": [], "vintage": []}},
+    "transports.types.Metro.width": {"spec": {"label": "宽度", "kind": "number", "low": 0, "unit": "px", "step": 0.1, "pixelLength": true}, "values": {"modern": 2.55, "urban_white": 2.55, "bright": 2.55, "warm_natural": 2.55, "satellite": 2.55, "dark": 2.55, "vintage": 2.55}},
+    "transports.types.Monorail.dash": {"spec": {"label": "虚线（实线/空白）", "kind": "numbers"}, "values": {"modern": [], "urban_white": [], "bright": [], "warm_natural": [], "satellite": [], "dark": [], "vintage": []}},
+    "transports.types.Monorail.width": {"spec": {"label": "宽度", "kind": "number", "low": 0, "unit": "px", "step": 0.1, "pixelLength": true}, "values": {"modern": 2.25, "urban_white": 2.25, "bright": 2.25, "warm_natural": 2.25, "satellite": 2.25, "dark": 2.25, "vintage": 2.25}},
+    "transports.types.Ship.color": {"spec": {"label": "颜色", "kind": "color", "allowAlpha": true}, "values": {"modern": "#3F7FBF", "urban_white": "#3F7FBF", "bright": "#2E86AB", "warm_natural": "#2E86AB", "satellite": "#2E86AB", "dark": "#2E86AB", "vintage": "#2E86AB"}},
+    "transports.types.Ship.dash": {"spec": {"label": "虚线（实线/空白）", "kind": "numbers"}, "values": {"modern": [8.0, 6.0], "urban_white": [8.0, 6.0], "bright": [8.0, 6.0], "warm_natural": [8.0, 6.0], "satellite": [8.0, 6.0], "dark": [8.0, 6.0], "vintage": [8.0, 6.0]}},
+    "transports.types.Ship.width": {"spec": {"label": "宽度", "kind": "number", "low": 0, "unit": "px", "step": 0.1, "pixelLength": true}, "values": {"modern": 2.325, "urban_white": 2.325, "bright": 2.325, "warm_natural": 2.325, "satellite": 2.325, "dark": 2.325, "vintage": 2.325}},
+    "transports.types.Train.dash": {"spec": {"label": "虚线（实线/空白）", "kind": "numbers"}, "values": {"modern": [], "urban_white": [], "bright": [], "warm_natural": [], "satellite": [], "dark": [], "vintage": []}},
+    "transports.types.Train.width": {"spec": {"label": "宽度", "kind": "number", "low": 0, "unit": "px", "step": 0.1, "pixelLength": true}, "values": {"modern": 2.7, "urban_white": 2.7, "bright": 2.7, "warm_natural": 2.7, "satellite": 2.7, "dark": 2.7, "vintage": 2.7}},
+    "transports.types.Tram.dash": {"spec": {"label": "虚线（实线/空白）", "kind": "numbers"}, "values": {"modern": [], "urban_white": [], "bright": [], "warm_natural": [], "satellite": [], "dark": [], "vintage": []}},
+    "transports.types.Tram.width": {"spec": {"label": "宽度", "kind": "number", "low": 0, "unit": "px", "step": 0.1, "pixelLength": true}, "values": {"modern": 2.1, "urban_white": 2.1, "bright": 2.1, "warm_natural": 2.1, "satellite": 2.1, "dark": 2.1, "vintage": 2.1}},
+    "transports.types.Trolleybus.color": {"spec": {"label": "颜色", "kind": "color", "allowAlpha": true}, "values": {"modern": "#7C8590", "urban_white": "#7C8590", "bright": "#7A8391", "warm_natural": "#7A8391", "satellite": "#7A8391", "dark": "#7A8391", "vintage": "#7A8391"}},
+    "transports.types.Trolleybus.dash": {"spec": {"label": "虚线（实线/空白）", "kind": "numbers"}, "values": {"modern": [4.0, 4.0], "urban_white": [4.0, 4.0], "bright": [4.0, 4.0], "warm_natural": [4.0, 4.0], "satellite": [4.0, 4.0], "dark": [4.0, 4.0], "vintage": [4.0, 4.0]}},
+    "transports.types.Trolleybus.width": {"spec": {"label": "宽度", "kind": "number", "low": 0, "unit": "px", "step": 0.1, "pixelLength": true}, "values": {"modern": 1.875, "urban_white": 1.875, "bright": 1.875, "warm_natural": 1.875, "satellite": 1.875, "dark": 1.875, "vintage": 1.875}},
+    "transports.width": {"spec": {"label": "线路粗细", "kind": "number", "low": 0, "unit": "px", "step": 0.1, "pixelLength": true}, "values": {"modern": 2.55, "urban_white": 2.55, "bright": 2.55, "warm_natural": 2.55, "satellite": 2.55, "dark": 2.55, "vintage": 2.55}},
+    "water.border": {"spec": {"label": "岸线颜色", "kind": "color", "allowAlpha": true}, "values": {"modern": "#72C3E2", "urban_white": "#8CBAEA", "bright": "#60C0E8", "warm_natural": "#89BED6", "satellite": "#89BED6", "dark": "#1D4057", "vintage": "#8FAFB4"}},
+    "water.border_width": {"spec": {"label": "岸线宽度", "kind": "number", "low": 0, "unit": "px", "step": 0.1, "pixelLength": true}, "values": {"modern": 1.0, "urban_white": 0.0, "bright": 1.0, "warm_natural": 1.0, "satellite": 1.0, "dark": 1.0, "vintage": 1.0}},
+    "water.color": {"spec": {"label": "水域填色", "kind": "color", "allowAlpha": true}, "values": {"modern": "#8DDBF6", "urban_white": "#8CBAEA", "bright": "#80D4FE", "warm_natural": "#A8D5E8", "satellite": "#A8D5E8", "dark": "#12293B", "vintage": "#BBD3D6"}},
+    "watermark.background": {"spec": {"label": "背景色", "kind": "text"}, "values": {"modern": "transparent", "urban_white": "transparent", "bright": "transparent", "warm_natural": "transparent", "satellite": "transparent", "dark": "transparent", "vintage": "transparent"}},
+    "watermark.border_radius": {"spec": {"label": "圆角", "kind": "number", "low": 0, "unit": "px", "step": 0.1, "pixelLength": true}, "values": {"modern": 6.0, "urban_white": 6.0, "bright": 6.0, "warm_natural": 6.0, "satellite": 6.0, "dark": 6.0, "vintage": 6.0}},
+    "watermark.city_color": {"spec": {"label": "城市文字色", "kind": "color", "allowAlpha": true}, "values": {"modern": "#1D1D1F", "urban_white": "#555A5E", "bright": "#1A1A1A", "warm_natural": "#1A1A1A", "satellite": "#F7F4EA", "dark": "#F0F0F0", "vintage": "#4A3E28"}},
+    "watermark.content.city_name": {"spec": {"label": "城市名", "kind": "toggle"}, "values": {"modern": true, "urban_white": true, "bright": true, "warm_natural": true, "satellite": true, "dark": true, "vintage": true}},
+    "watermark.content.custom_text": {"spec": {"label": "自定义文字", "kind": "toggle"}, "values": {"modern": false, "urban_white": false, "bright": false, "warm_natural": false, "satellite": false, "dark": false, "vintage": false}},
+    "watermark.content.mod_name": {"spec": {"label": "水印内容", "kind": "toggle"}, "values": {"modern": true, "urban_white": true, "bright": true, "warm_natural": true, "satellite": true, "dark": true, "vintage": true}},
+    "watermark.content.render_time": {"spec": {"label": "渲染时间", "kind": "toggle"}, "values": {"modern": true, "urban_white": true, "bright": true, "warm_natural": true, "satellite": true, "dark": true, "vintage": true}},
+    "watermark.content.resolution": {"spec": {"label": "分辨率", "kind": "toggle"}, "values": {"modern": true, "urban_white": true, "bright": true, "warm_natural": true, "satellite": true, "dark": true, "vintage": true}},
+    "watermark.content.style_name": {"spec": {"label": "主题名", "kind": "toggle"}, "values": {"modern": true, "urban_white": true, "bright": true, "warm_natural": true, "satellite": true, "dark": true, "vintage": true}},
+    "watermark.content.traffic_time": {"spec": {"label": "路况时间", "kind": "toggle"}, "values": {"modern": true, "urban_white": true, "bright": true, "warm_natural": true, "satellite": true, "dark": true, "vintage": true}},
+    "watermark.enabled": {"spec": {"label": "启用", "kind": "toggle"}, "values": {"modern": true, "urban_white": true, "bright": true, "warm_natural": true, "satellite": true, "dark": true, "vintage": true}},
+    "watermark.font": {"spec": {"label": "字体", "kind": "font"}, "values": {"modern": "Microsoft YaHei", "urban_white": "Microsoft YaHei"}},
+    "watermark.font_size": {"spec": {"label": "字号", "kind": "number", "low": 0, "unit": "px", "step": 0.1, "pixelLength": true}, "values": {"modern": 12, "urban_white": 12, "bright": 12, "warm_natural": 12, "satellite": 12, "dark": 12, "vintage": 12}},
+    "watermark.info_color": {"spec": {"label": "信息文字色", "kind": "color", "allowAlpha": true}, "values": {"modern": "#3A3A3C", "urban_white": "#555A5E", "bright": "#3A3A3A", "warm_natural": "#3A3A3A", "satellite": "#F7F4EA", "dark": "#C8CDD2", "vintage": "#6B5A3A"}},
+    "watermark.margin.x": {"spec": {"label": "横向", "kind": "number", "low": 0, "unit": "px", "step": 0.1, "pixelLength": true}, "values": {"modern": 20.0, "urban_white": 20.0, "bright": 20.0, "warm_natural": 20.0, "satellite": 20.0, "dark": 20.0, "vintage": 20.0}},
+    "watermark.margin.y": {"spec": {"label": "纵向", "kind": "number", "low": 0, "unit": "px", "step": 0.1, "pixelLength": true}, "values": {"modern": 20.0, "urban_white": 20.0, "bright": 20.0, "warm_natural": 20.0, "satellite": 20.0, "dark": 20.0, "vintage": 20.0}},
+    "watermark.meta_color": {"spec": {"label": "元数据文字色", "kind": "color", "allowAlpha": true}, "values": {"modern": "#8E8E93", "urban_white": "#ADB2B6", "bright": "#6A6A6A", "warm_natural": "#6A6A6A", "satellite": "#D5D2CA", "dark": "#8A8F96", "vintage": "#8A7A58"}},
+    "watermark.mod_name": {"spec": {"label": "水印内容", "kind": "text"}, "values": {"modern": "CSLModernMap", "urban_white": "CSLModernMap", "bright": "CSLModernMap", "warm_natural": "CSLModernMap", "satellite": "CSLModernMap", "dark": "CSLModernMap", "vintage": "CSLModernMap"}},
+    "watermark.padding.x": {"spec": {"label": "横向", "kind": "number", "low": 0, "unit": "px", "step": 0.1, "pixelLength": true}, "values": {"modern": 12.0, "urban_white": 12.0, "bright": 12.0, "warm_natural": 12.0, "satellite": 12.0, "dark": 12.0, "vintage": 12.0}},
+    "watermark.padding.y": {"spec": {"label": "纵向", "kind": "number", "low": 0, "unit": "px", "step": 0.1, "pixelLength": true}, "values": {"modern": 6.0, "urban_white": 6.0, "bright": 6.0, "warm_natural": 6.0, "satellite": 6.0, "dark": 6.0, "vintage": 6.0}},
+    "watermark.position": {"spec": {"label": "位置", "kind": "choice", "choices": [{"value": "left_top", "label": "左上角"}, {"value": "right_top", "label": "右上角"}, {"value": "left_bottom", "label": "左下角"}, {"value": "right_bottom", "label": "右下角"}]}, "values": {"modern": "left_bottom", "urban_white": "left_bottom", "bright": "left_bottom", "warm_natural": "left_bottom", "satellite": "left_bottom", "dark": "left_bottom", "vintage": "left_bottom"}},
+    "watermark.separator": {"spec": {"label": "间隔符", "kind": "text"}, "values": {"modern": " · ", "urban_white": " · ", "bright": " · ", "warm_natural": " · ", "satellite": " · ", "dark": " · ", "vintage": " · "}},
+    "watermark.time_format": {"spec": {"label": "时间格式", "kind": "text"}, "values": {"modern": "%Y-%m-%d %H:%M:%S", "urban_white": "%Y-%m-%d %H:%M:%S", "bright": "%Y-%m-%d %H:%M:%S", "warm_natural": "%Y-%m-%d %H:%M:%S", "satellite": "%Y-%m-%d %H:%M:%S", "dark": "%Y-%m-%d %H:%M:%S", "vintage": "%Y-%m-%d %H:%M:%S"}},
+    "zone.border": {"spec": {"label": "边界颜色", "kind": "color", "allowAlpha": true}, "values": {"modern": "#A89880", "urban_white": "#C9CCCF", "bright": "#B08A5C", "warm_natural": "#B08A5C", "satellite": "#B08A5C", "dark": "#7A6A50", "vintage": "#9C8A62"}},
+    "zone.border_width": {"spec": {"label": "边框宽度", "kind": "number", "low": 0, "unit": "px", "step": 0.1, "pixelLength": true}, "values": {"modern": 0.0, "urban_white": 0.0, "bright": 1.5, "warm_natural": 1.5, "satellite": 1.5, "dark": 1.5, "vintage": 1.5}},
+    "zone.contour_upscale": {"spec": {"label": "边界精细度", "kind": "number", "low": 0, "high": 200, "unit": "", "step": 1}, "values": {"modern": 2, "urban_white": 2, "bright": 2, "warm_natural": 2, "satellite": 2, "dark": 2, "vintage": 2}},
+    "zone.enabled": {"spec": {"label": "启用", "kind": "toggle"}, "values": {"modern": true, "urban_white": false, "bright": true, "warm_natural": true, "satellite": true, "dark": true, "vintage": true}},
+    "zone.fill": {"spec": {"label": "填充色", "kind": "color", "allowAlpha": true}, "values": {"modern": "#E0DFDA", "urban_white": "#FCFCFC", "bright": "#C8C8C8", "warm_natural": "#C8C8C8", "satellite": "#C8C8C8", "dark": "#404040", "vintage": "#B8B8B8"}},
+    "zone.fill_alpha": {"spec": {"label": "区域填色", "kind": "number", "low": 0, "high": 255, "unit": "alpha255", "step": 1}, "values": {"modern": 255, "urban_white": 255, "bright": 100, "warm_natural": 100, "satellite": 0, "dark": 80, "vintage": 90}},
+    "zone.smooth_blur": {"spec": {"label": "模糊半径", "kind": "number", "low": 0.0, "high": 50.0, "unit": "px", "step": 0.1}, "values": {"modern": 1.0, "urban_white": 1.0, "bright": 1.0, "warm_natural": 1.0, "satellite": 1.0, "dark": 1.0, "vintage": 1.0}},
+    "zone.smooth_iters": {"spec": {"label": "平滑次数", "kind": "number", "low": 0, "high": 200, "unit": "", "step": 1}, "values": {"modern": 3, "urban_white": 3, "bright": 3, "warm_natural": 3, "satellite": 3, "dark": 3, "vintage": 3}}
+  }
+}
