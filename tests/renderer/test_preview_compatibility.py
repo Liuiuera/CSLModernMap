@@ -53,6 +53,24 @@ def test_search_centerline_survives_html_crop_without_navigation(engine, modern_
         bundle.close()
 
 
+def test_legacy_font_paths_stay_out_of_shared_maps(engine, modern_style):
+    from csmodernmap.preview_scene import PreviewSceneCompiler
+    from csmodernmap.web_export_v2 import payload_from_preview_bundle
+
+    labels = modern_style.data["labels"]
+    labels["font"] = "/home/old-user/fonts/City.ttf"
+    labels["road"]["font"] = r"C:\Users\old-user\City.ttc"
+    labels["district"]["font"] = "Arial"
+    bundle = PreviewSceneCompiler.compile_full(engine[1].session, modern_style, 1)
+    try:
+        payload = payload_from_preview_bundle(bundle)
+        shared = json.dumps(payload)
+        assert "old-user" not in shared and "data:font/" not in shared
+        assert payload["manifest"]["theme"]["label"]["fonts"]["district"] == "Arial"
+    finally:
+        bundle.close()
+
+
 def test_missing_file_clears_document_and_rejects_previous_edits(engine, tmp_path):
     server, backend, scheduler, events = engine
     assert server.dispatch("openDocument", {"path": str(tmp_path / "missing.cmm")})["started"]

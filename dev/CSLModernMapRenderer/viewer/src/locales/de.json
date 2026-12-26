@@ -3,7 +3,6 @@
   "artwork_rendering_area": "Warten auf die Aktualisierung der aktuellen Ansicht",
   "main_ui_2bce5cc92a": "Karten-Worker konnte nicht initialisiert werden",
   "main_reportError_8a023d6da8": "Vorschaufehler: {{p0}}",
-  "main_loadSceneFonts_1bbe594fcf": "Der eingebetteten Szene fehlt eine Schriftart: {{p0}}",
   "main_embeddedProvider_efba963919": "Der eingebetteten Szene fehlen Daten: {{p0}}",
   "main_embeddedProvider_9985ab4875": "Der eingebetteten Szene fehlt ein Bild: {{p0}}",
   "main_loadScene_2197b880cc": "Scene v{{p0}} wird nicht unterstützt",

@@ -68,7 +68,7 @@ The shared POI library under `assets/cn_icons/` includes 150 outlined glyphs fro
 
 ## Python engine
 
-Runtime dependencies are declared in `dev/CSLModernMapRenderer/requirements.txt`: Pillow (HPND), fonttools (MIT), NumPy (BSD-3-Clause), PyYAML (MIT), msgspec (BSD-3-Clause), aggdraw (HPND), contourpy (BSD-3-Clause) and Shapely (BSD-3-Clause). Python itself uses the PSF license. These summaries do not replace each installed distribution's notices. The Windows runtime pins msgspec. Audit the frozen build and its native libraries before binary distribution.
+Runtime dependencies are declared in `dev/CSLModernMapRenderer/requirements.txt`: Pillow (HPND), NumPy (BSD-3-Clause), PyYAML (MIT), msgspec (BSD-3-Clause), aggdraw (HPND), contourpy (BSD-3-Clause) and Shapely (BSD-3-Clause). Python itself uses the PSF license. These summaries do not replace each installed distribution's notices. The Windows runtime pins msgspec. Audit the frozen build and its native libraries before binary distribution.
 
 ### msgspec 0.23.0
 

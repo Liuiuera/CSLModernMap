@@ -3,7 +3,6 @@
   "artwork_rendering_area": "等待目前位置影像重新整理",
   "main_ui_2bce5cc92a": "無法初始化地圖工作程序",
   "main_reportError_8a023d6da8": "預覽錯誤：{{p0}}",
-  "main_loadSceneFonts_1bbe594fcf": "內嵌場景缺少字型：{{p0}}",
   "main_embeddedProvider_efba963919": "內嵌場景缺少資料：{{p0}}",
   "main_embeddedProvider_9985ab4875": "內嵌場景缺少圖片：{{p0}}",
   "main_loadScene_2197b880cc": "不支援 Scene v{{p0}}",

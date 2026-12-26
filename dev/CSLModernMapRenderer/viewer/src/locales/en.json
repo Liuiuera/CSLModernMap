@@ -3,7 +3,6 @@
   "artwork_rendering_area": "Waiting for the current view to refresh",
   "main_ui_2bce5cc92a": "Could not initialize map worker",
   "main_reportError_8a023d6da8": "Preview error: {{p0}}",
-  "main_loadSceneFonts_1bbe594fcf": "Embedded scene is missing font: {{p0}}",
   "main_embeddedProvider_efba963919": "Embedded scene is missing data: {{p0}}",
   "main_embeddedProvider_9985ab4875": "Embedded scene is missing image: {{p0}}",
   "main_loadScene_2197b880cc": "Scene v{{p0}} is not supported",

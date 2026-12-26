@@ -3,7 +3,6 @@
   "artwork_rendering_area": "현재 보기 새로 고침 대기 중",
   "main_ui_2bce5cc92a": "지도 워커를 초기화하지 못했습니다",
   "main_reportError_8a023d6da8": "미리보기 오류: {{p0}}",
-  "main_loadSceneFonts_1bbe594fcf": "포함된 장면에 글꼴이 없습니다: {{p0}}",
   "main_embeddedProvider_efba963919": "포함된 장면에 데이터가 없습니다: {{p0}}",
   "main_embeddedProvider_9985ab4875": "포함된 장면에 이미지가 없습니다: {{p0}}",
   "main_loadScene_2197b880cc": "Scene v{{p0}}은(는) 지원되지 않습니다",

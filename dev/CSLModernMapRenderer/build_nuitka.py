@@ -85,8 +85,7 @@ def _build_command(mode: str, console: bool = False,
         _data_option(ROOT / "viewer" / "dist", "viewer/dist"),
         # resources 只打包运行时必需部分：i18n / RMP PNG / Tabler 字体；
         # 示例存档、参考截图等开发素材不入包（预览均基于用户导入的地图）。
-        # 地图文字字体仍由用户放入 custom_fonts/；这里只分发 MIT 许可的
-        # Tabler UI 图标字体及其码点表。
+        # 地图文字使用系统字体，仅分发 Tabler UI 图标字体及其码点表。
         _data_option(ROOT / "resources" / "i18n", "resources/i18n"),
         *[f"--include-data-file={ROOT / 'resources' / name}=resources/{name}"
           for name in ("theme-pixel-defaults.json", "theme-sizing-calibration.json")],
