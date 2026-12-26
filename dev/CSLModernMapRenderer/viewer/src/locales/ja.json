@@ -3,7 +3,6 @@
   "artwork_rendering_area": "現在の表示範囲の更新を待っています",
   "main_ui_2bce5cc92a": "地図ワーカーを初期化できませんでした",
   "main_reportError_8a023d6da8": "プレビューエラー：{{p0}}",
-  "main_loadSceneFonts_1bbe594fcf": "埋め込みシーンにフォントがありません: {{p0}}",
   "main_embeddedProvider_efba963919": "埋め込みシーンのデータがありません：{{p0}}",
   "main_embeddedProvider_9985ab4875": "埋め込みシーンに画像がありません: {{p0}}",
   "main_loadScene_2197b880cc": "Scene v{{p0}} はサポートされていません",

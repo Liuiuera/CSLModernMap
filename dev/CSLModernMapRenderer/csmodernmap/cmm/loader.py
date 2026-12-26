@@ -5,10 +5,11 @@ from pathlib import Path
 from typing import Callable, Mapping, NamedTuple
 import gzip
 import json
+import re
 import zlib
+from xml.etree.ElementTree import ParseError
 
 import numpy as np
-from lxml import etree as LET
 
 from .. import __version__
 from ..parser import (
@@ -296,6 +297,41 @@ def _read_transports(
     return lines, list(stop_by_key.values()), routes
 
 
+# 常规导出值可安全写入 int32。分块验证分隔符，避免 fromstring 静默接受残缺数据。
+_TERRAIN_PAIR = r"-?[0-9]{1,9}:-?[0-9]{1,9}"
+_TERRAIN_CHUNK = re.compile(rf"{_TERRAIN_PAIR}(?:,{_TERRAIN_PAIR})*")
+
+
+def _terrain_pairs(text: str, rows: int, cols: int) -> np.ndarray:
+    count = rows * cols
+    if text.count(",") + 1 != count:
+        raise ValueError("terrain size mismatch")
+    pairs = np.empty((count, 2), dtype=np.int32)
+    start = offset = 0
+    while start < len(text):
+        end = text.find(",", start + 65536)
+        if end < 0:
+            end = len(text)
+        chunk = text[start:end]
+        if _TERRAIN_CHUNK.fullmatch(chunk):
+            values = np.fromstring(chunk.replace(":", ","), dtype=np.int32, sep=",").reshape(-1, 2)
+            pairs[offset:offset + len(values)] = values
+            offset += len(values)
+        else:
+            # 兼容旧地图中的空白、正号和十位整数，保留原有的严格数值检查。
+            bounds = np.iinfo(np.int32)
+            for pair in chunk.split(","):
+                height, depth = map(int, pair.split(":"))
+                if not (bounds.min <= height <= bounds.max and bounds.min <= depth <= bounds.max):
+                    raise ValueError("terrain value outside int32 range")
+                pairs[offset] = height, depth
+                offset += 1
+        start = end + 1
+    if offset != count:
+        raise ValueError("incomplete terrain")
+    return pairs.reshape(rows, cols, 2)
+
+
 def _read_terrain(root) -> Terrain:
     """地形直接写入 numpy float32 数组，不产生百万级 Python float tuple。"""
     origin = Vec2(-8640.0, -8640.0)
@@ -315,13 +351,7 @@ def _read_terrain(root) -> Terrain:
         if rows <= 0 or cols <= 0 or cell <= 0:
             raise ValueError("rows, cols and cell must be positive")
 
-        def components():
-            for pair in (ter_elem.text or "").strip().split(","):
-                height, depth = pair.split(":")
-                yield int(height)
-                yield int(depth)
-
-        pairs = np.fromiter(components(), dtype=np.int32).reshape(rows, cols, 2)
+        pairs = _terrain_pairs(ter_elem.text or "", rows, cols)
     except (TypeError, ValueError, OverflowError) as error:
         raise ValueError(f"Invalid Terrains/Ter: {error}") from error
 
@@ -404,8 +434,15 @@ class MapV41Loader:
         report(0.02, tr("gui.progress.load.xml"))
         try:
             root = _load_element_tree(str(source_path))
-        except LET.XMLSyntaxError as error:
+        except (ParseError, LookupError, ValueError) as error:
             raise MapFileError("invalid_xml") from error
+
+        # 各分区按依赖顺序读取，转换完成后及时释放 XML 子树。
+        def release(*tags: str) -> None:
+            for tag in tags:
+                for section in root.iterfind(tag):
+                    section.clear()
+
         format_issue = check_cslmap(root)
         issues.append(MapIssue("warn", format_issue, tr("gui.file.unversioned_xml"
             if format_issue == "MISSING_XML_VERSION" else "gui.file.legacy_xml")))
@@ -415,31 +452,40 @@ class MapV41Loader:
 
         report(0.15, tr("gui.progress.load.road_types"))
         segment_types = parse_segment_types(root)
+        release("SegmentTypes")
 
         report(0.25, tr("gui.progress.load.nodes"))
         nodes, nodes_by_id = _read_nodes(root, recovery)
+        release("Nodes")
 
         report(0.40, tr("gui.progress.load.segments"))
         networks = _read_segments(root, segment_types, nodes_by_id, recovery)
+        release("Segments")
 
         report(0.55, tr("gui.progress.load.buildings"))
         buildings = _read_buildings(root, recovery)
+        release("Buildings")
 
         report(0.65, tr("gui.progress.load.zones"))
         districts, district_cell, park_cell = _read_districts(root, recovery)
+        release("Districts", "DistrictGrid", "Parks", "ParkGrid")
 
         report(0.75, tr("gui.progress.load.transit"))
         lines, stops, routes = _read_transports(root, nodes_by_id, recovery)
+        release("Transports")
 
         report(0.82, tr("gui.progress.load.terrain"))
         try:
             terrain = _read_terrain(root)
         except ValueError as error:
             raise MapFileError("invalid_terrain") from error
+        release("Terrains")
 
         report(0.90, tr("gui.progress.load.props"))
         forests = _read_forests(root, recovery)
+        release("Forests")
         procedural_objects = _read_procedural_objects(root, recovery)
+        release("ProceduralObjects")
 
         traffic = None
         json_text = root.findtext("TrafficSnapshotJson", "").strip()

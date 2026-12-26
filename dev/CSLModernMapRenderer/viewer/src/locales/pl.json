@@ -3,7 +3,6 @@
   "artwork_rendering_area": "Oczekiwanie na odświeżenie bieżącego widoku",
   "main_ui_2bce5cc92a": "Nie można zainicjować procesu Worker mapy",
   "main_reportError_8a023d6da8": "Błąd podglądu: {{p0}}",
-  "main_loadSceneFonts_1bbe594fcf": "W osadzonej scenie brakuje czcionki: {{p0}}",
   "main_embeddedProvider_efba963919": "Brak danych sceny osadzonej: {{p0}}",
   "main_embeddedProvider_9985ab4875": "W osadzonej scenie brakuje obrazu: {{p0}}",
   "main_loadScene_2197b880cc": "Wersja Scene v{{p0}} nie jest obsługiwana",

@@ -8,11 +8,11 @@ from .performance import perf_span, current_recorder
 from collections import defaultdict, deque
 from dataclasses import dataclass, field
 from itertools import pairwise
-from math import hypot, floor
+from math import acos, ceil, floor, hypot, pi
 
-from PySide6.QtCore import QPointF, Qt
-from PySide6.QtGui import QPainterPath, QPainterPathStroker
+import shapely as sh
 
+from .surface_geometry import polygon_parts, polygon_rings as _polygons, surface as _path
 from .road_geometry import (ROAD_ORDER_VERSION as VERSION, HEIGHT_EPSILON, clip_polyline_span, _point_at_distance,
                             scale_footprint_width,
                             build_junction_mesh, junction_primary)
@@ -33,27 +33,17 @@ def road_warning(report):
     return i18n.tr("gui.roads.local_flat_fallback") if report.get("flatGroups") else None
 
 
-def _path(points, closed=True):
-    path = QPainterPath()
-    path.setFillRule(Qt.FillRule.WindingFill)
-    if points:
-        path.moveTo(*points[0])
-        for point in points[1:]:
-            path.lineTo(*point)
-        if closed:
-            path.closeSubpath()
-    return path
-
-
 def _rings(path):
-    result = []
-    # 查找物理边界前先移除环绕规则产生的重叠和回绕边，避免描边连接内的三角形内环。
-    for polygon in path.simplified().toFillPolygons():
-        ring = tuple((p.x(), p.y()) for p in polygon)
-        area = sum(a[0]*b[1]-b[0]*a[1] for a, b in zip(ring, ring[1:]))
-        if len(ring) >= 4 and abs(area) > _EPS:
-            result.append(ring)
-    return result
+    return [ring for polygon in _polygons(path) for ring in polygon
+            if abs(sum(a[0]*b[1]-a[1]*b[0] for a, b in zip(ring, ring[1:]))) > _EPS]
+
+
+def _centerline_surface(road):
+    """Physical overlap only. Keep arc sagitta below 1 cm in world space."""
+    radius = max(road.width, .1) / 2
+    segments = ceil(pi / (4 * acos(1 - .01 / radius)))
+    line = sh.LineString([(p.x, p.z) for p in road.points])
+    return line.buffer(radius, quad_segs=segments, cap_style="round", join_style="round")
 
 
 class _ProjectionIndex:
@@ -111,11 +101,11 @@ def _cut(road, distance):
     return ((a.x+b.x)*.5, (a.z+b.z)*.5), (b.x-a.x, b.z-a.z)
 
 
-def _split_surface(path, road, start, end, indexes, *, rings=None):
+def _split_surface(path, road, start, end, indexes):
     """沿最近的横向边界弦切分，而非无限直线，以免切到发夹弯的另一支。"""
     point, normal = _cut(road, end)
-    if rings is None:
-        rings = _rings(path)
+    surfaces = list(polygon_parts(path))
+    rings = [tuple(poly.exterior.coords) for poly in surfaces]
     hits = []
     for ring_index, ring in enumerate(rings):
         for index, (a, b) in enumerate(zip(ring, ring[1:])):
@@ -143,17 +133,22 @@ def _split_surface(path, road, start, end, indexes, *, rings=None):
 
     first, second = _path(arc(left, right)), _path(arc(right, left))
     x, z, _, _ = _point_at_distance(road.points, (start+end)*.5)
-    if second.contains(QPointF(x, z)):
+    if sh.contains_xy(second, x, z):
         first, second = second, first
+    # 横向切口可能穿过孔洞，两段都须裁回原路面。
+    source = surfaces[left[1]]
+    if source.interiors:
+        first = first.intersection(source)
+        second = second.intersection(source)
     for index, other in enumerate(rings):
         if index == left[1]:
             continue
         # 不连通的占地区块仍保持各自的局部弧长归属。
         distance = _projection(road, *other[0], indexes)[1]
         if distance < end:
-            first = first.united(_path(other))
+            first = first.union(surfaces[index])
         else:
-            second = second.united(_path(other))
+            second = second.union(surfaces[index])
     return first, second
 
 
@@ -169,10 +164,8 @@ def _clip_parameters(a, b, region, index):
     for t0, t1 in zip(values, values[1:]):
         t = (t0+t1)*.5
         x, z = a[0]+t*dx, a[1]+t*dz
-        # Qt contains 是半开判断，保留边界重合时原有的四向微探测。
-        inside = (region.contains(QPointF(x, z))
-                  or region.contains(QPointF(x+_EPS, z)) or region.contains(QPointF(x-_EPS, z))
-                  or region.contains(QPointF(x, z+_EPS)) or region.contains(QPointF(x, z-_EPS)))
+        # 保留边界重合的源边，容忍求交舍入误差。
+        inside = sh.intersects_xy(region, x, z) or sh.dwithin(region, sh.Point(x, z), _EPS)
         if len(values) == 2:
             return _FULL_EDGE if inside else _OUTSIDE
         intervals.append((t0, t1) if inside else None)
@@ -299,26 +292,6 @@ class RoadOrder:
     diagnostics: dict = field(default_factory=dict)
 
 
-def _polygons(path):
-    """为 GeoJSON 显式保留孔洞；PNG 使用 Qt 重排方向的填充环。"""
-    rings = [tuple((p.x(), p.y()) for p in polygon)
-             for polygon in path.simplified().toSubpathPolygons()]
-    rings = [ring for ring in rings if len(ring) >= 4]
-    rings.sort(key=lambda ring: abs(sum(a[0]*b[1]-b[0]*a[1]
-                                     for a, b in zip(ring, ring[1:]))), reverse=True)
-    polygons = []
-    for ring in rings:
-        point = QPointF(*ring[0])
-        containing = [index for index, polygon in enumerate(polygons)
-                      if _path(polygon[0]).contains(point)]
-        if containing and not any(_path(hole).contains(point)
-                                  for index in containing for hole in polygons[index][1:]):
-            polygons[containing[-1]].append(ring)
-        else:
-            polygons.append([ring])
-    return tuple(tuple(polygon) for polygon in polygons)
-
-
 def _junction_paint_masks(scene, paths, height_ranges):
     masks = defaultdict(list)
     seams = defaultdict(list)
@@ -326,7 +299,7 @@ def _junction_paint_masks(scene, paths, height_ranges):
         modes = defaultdict(list)
         for sid in junction.segment_ids:
             road = scene.roads_by_id[sid]
-            if road.footprint is not None:
+            if road.footprint is not None and len(road.footprint.points) >= 3:
                 endpoint = road.points[0] if road.start_node_id == junction.node_id else road.points[-1]
                 modes[road.mode].append((endpoint.y, road))
         for candidates in modes.values():
@@ -348,15 +321,13 @@ def _junction_paint_masks(scene, paths, height_ranges):
                                         junction.x, junction.z, junction.mean_y, junction.bbox)
                 primary = junction_primary(scene, active)
                 mesh = build_junction_mesh(scene, active, lambda road: road.width, lambda road: 0)
-                mask, surface = QPainterPath(), QPainterPath()
-                for ring in mesh.inner:
-                    mask = mask.united(_path(ring))
-                for road in roads:
-                    surface = surface.united(paths[road.id])
-                mask = mask.intersected(surface)
-                for index, road in enumerate(roads):
-                    for other in roads[index+1:]:
-                        seams[min(road.id, other.id), max(road.id, other.id)].append(mask)
+                mask = sh.union_all([_path(ring) for ring in mesh.inner])
+                # 同层路段按各自路面裁色即可。只有跨坡接缝需要路口的联合范围。
+                if not same_grade:
+                    mask = mask.intersection(sh.union_all([paths[road.id] for road in roads]))
+                    for index, road in enumerate(roads):
+                        for other in roads[index+1:]:
+                            seams[min(road.id, other.id), max(road.id, other.id)].append(mask)
                 for road in roads:
                     if road.level is not primary.level:
                         masks[road.id].append((primary, mask))
@@ -368,9 +339,9 @@ def _junction_paint_masks(scene, paths, height_ranges):
 
 @dataclass
 class _PaintArea:
-    """Qt 区域只在同一份 RoadGeometry 内交接，公开的 RoadPaint 不持有它。"""
+    """分色区域只在同一份 RoadGeometry 内交接，公开的 RoadPaint 不持有它。"""
     owner: object
-    path: QPainterPath
+    path: sh.Geometry
     rings: tuple
     polygons: tuple
     edges: dict | None
@@ -387,13 +358,13 @@ def _paint_areas(road, region, masks, retain):
     remaining = region
     result = []
     for primary, mask in masks:
-        painted = remaining.intersected(mask)
-        if painted.isEmpty():
+        painted = remaining.intersection(mask)
+        if painted.area <= _EPS:
             continue
         # 只转移样式，各片段保持局部深度等级，包括坡道和桥梁落地点。
         result.append(area(primary, painted))
-        remaining = remaining.subtracted(painted)
-    if result and not remaining.isEmpty():
+        remaining = remaining.difference(painted)
+    if result and remaining.area > _EPS:
         result.insert(0, area(road, remaining))
     return result
 
@@ -576,26 +547,27 @@ def _outer_boundaries(road, original, geometry, neighbor_cache, projection_index
     neighbor_ids = set(incidence[road.start_node_id]) | set(incidence[road.end_node_id])
     for other_id in sorted(neighbor_ids - {road.id}):
         other = scene.roads_by_id[other_id]
-        if other.footprint is None:
+        if other.footprint is None or len(other.footprint.points) < 3:
             continue
         if other_id not in neighbor_cache:
-            stroke = QPainterPathStroker()
-            stroke.setWidth(.1)
-            # 仅需判断点是否在路面或描边内，不构造整块多边形并集。
-            surface = paths[other_id]
-            border = stroke.createStroke(surface)
-            bbox = surface.boundingRect().united(border.boundingRect())
+            # 只对接缝探测扩张 5 cm，覆盖路面和边界。
+            border = paths[other_id].buffer(.05, join_style="bevel")
+            sh.prepare(border)
             # 切点仍由真实外轮廓确定，不能用扩张后的描边缩短路肩。
             rings = geometry.surface_rings(other_id)
-            neighbor_cache[other_id] = (border, _BoundaryIndex(rings),
-                                        (bbox.left(), bbox.top(), bbox.right(), bbox.bottom()))
+            neighbor_cache[other_id] = (border, _BoundaryIndex(rings), border.bounds)
         border, edges, bbox = neighbor_cache[other_id]
         pair = min(road.id, other.id), max(road.id, other.id)
         low_b, high_b = geometry.height_ranges[other.id]
         same_grade = max(high_a, high_b)-min(low_a, low_b) < HEIGHT_EPSILON-1e-9
         neighbors.append((other, border, edges, bbox, same_grade,
                           geometry.seams.get(pair, ())))
+    if not neighbors:
+        return (original,)
     own = paths[road.id]
+    # 简单环的内侧由方向确定。修复后的复杂面仍按局部两侧判定。
+    simple = own.geom_type == "Polygon" and not own.is_empty and not own.interiors
+    inside_left = sh.is_ccw(own.exterior) if simple else None
     # 相邻跨度共享端点。只保留本路面上真正需要高度判断的投影。
     heights = {}
 
@@ -606,16 +578,11 @@ def _outer_boundaries(road, original, geometry, neighbor_cache, projection_index
         return heights[key]
 
     for a, b in zip(original, original[1:]):
-        x0, z0 = a
-        x1, z1 = b
-        length = hypot(x1-x0, z1-z0)
+        length = hypot(b[0]-a[0], b[1]-a[1])
         if length <= _EPS:
             continue
-        if x0 > x1:
-            x0, x1 = x1, x0
-        if z0 > z1:
-            z0, z1 = z1, z0
-        x0, x1, z0, z1 = x0-.1, x1+.1, z0-.1, z1+.1
+        x0, x1 = min(a[0], b[0])-.1, max(a[0], b[0])+.1
+        z0, z1 = min(a[1], b[1])-.1, max(a[1], b[1])+.1
         nearby = [entry for entry in neighbors
                   if entry[3][0] < x1 and entry[3][2] > x0
                   and entry[3][1] < z1 and entry[3][3] > z0]
@@ -627,37 +594,37 @@ def _outer_boundaries(road, original, geometry, neighbor_cache, projection_index
         boundaries = [edge for _, _, edges, _, _, _ in nearby
                       for edge in edges.candidates(a, b, (x0, x1, z0, z1))]
         # 探测距离须超过圆角扩张量，避免把重合的外边界误判为内部接缝。
-        normal = None
         for start, end in _edge_spans(a, b, boundaries):
             mx, mz = (start[0]+end[0])*.5, (start[1]+end[1])*.5
-            middle = outward = None
+            outward = None
             internal = False
             for other, border, _, bbox, pair_grade, seams in nearby:
                 if not (bbox[0] <= mx <= bbox[2] and bbox[1] <= mz <= bbox[3]):
                     continue
-                if middle is None:
-                    middle = QPointF(mx, mz)
-                surface = paths[other.id]
-                if not (surface.contains(middle) or border.contains(middle)):
+                if not sh.intersects_xy(border, mx, mz):
                     continue
-                # 外侧只依赖本路段。首次命中邻路才需要探测，之后可复用。
                 if outward is None:
-                    if normal is None:
-                        normal = QPointF(-(b[1]-a[1])*.1/length, (b[0]-a[0])*.1/length)
-                    left, right = middle+normal, middle-normal
-                    inside = own.contains(left)
-                    if inside == own.contains(right):
-                        break
+                    nx, nz = -(b[1]-a[1])*.1/length, (b[0]-a[0])*.1/length
+                    left, right = (mx+nx, mz+nz), (mx-nx, mz-nz)
+                    inside = inside_left
+                    if inside is None:
+                        inside = sh.contains_xy(own, *left)
+                        if inside == sh.contains_xy(own, *right):
+                            break
                     outward = right if inside else left
-                if not (surface.contains(outward) or border.contains(outward)):
+                if not sh.intersects_xy(border, *outward):
                     continue
                 # 所有插值高度都落在端点高度范围内。
                 # 若整对地面道路已证明处于同一高度容差内，无须最近路段查询。
                 # 兼容的共用节点即使位于坡上仍拥有原生核心，不能投影到两条分离中心线后判断高度。
-                same_grade = pair_grade or any(mask.contains(middle) for mask in seams)
+                same_grade = pair_grade or any(sh.intersects_xy(mask, mx, mz) for mask in seams)
                 if scene.height_reliable and not same_grade:
-                    if any(abs(height(road, p)-height(other, p)) > HEIGHT_EPSILON
-                           for p in (start, (mx, mz), end)):
+                    separated = False
+                    for p in (start, (mx, mz), end):
+                        if abs(height(road, p)-height(other, p)) > HEIGHT_EPSILON:
+                            separated = True
+                            break
+                    if separated:
                         continue
                 internal = True
                 break
@@ -683,11 +650,7 @@ def prepare_road_geometry(scene):
             if road.footprint is not None and len(road.footprint.points) >= 3:
                 path = _path([(p.x, p.z) for p in road.footprint.points])
             else:
-                stroke = QPainterPathStroker()
-                stroke.setWidth(max(road.width, .1))
-                stroke.setCapStyle(Qt.PenCapStyle.RoundCap)
-                stroke.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
-                path = stroke.createStroke(_path([(p.x, p.z) for p in road.points], False))
+                path = _centerline_surface(road)
             paths[road.id] = path
             incidence[road.start_node_id].append(road.id)
             incidence[road.end_node_id].append(road.id)
@@ -697,19 +660,15 @@ def prepare_road_geometry(scene):
 
 
 def _overlap_candidates(paths):
-    """仅枚举矩形真正相交的路面对。保留源顺序，避免反向裁剪改变顶点顺序。"""
-    import shapely as sh
-    if len(paths) < 2:
-        return
+    """分批查询包围框，按源序仅处理一次。"""
     ids = list(paths)
-    bounds = [path.boundingRect() for path in paths.values()]
-    rectangles = sh.box(*zip(*(box.getCoords() for box in bounds)))
-    tree = sh.STRtree(rectangles)
+    surfaces = list(paths.values())
+    tree = sh.STRtree(surfaces)
     for start in range(0, len(ids), 512):
-        left, right = tree.query(rectangles[start:start + 512])
+        left, right = tree.query(surfaces[start:start + 512])
         for i, j in zip(left.tolist(), right.tolist()):
             i += start
-            if i < j and bounds[i].intersects(bounds[j]):
+            if i < j:
                 yield ids[i], ids[j]
 
 
@@ -734,7 +693,9 @@ def build_road_order(scene, *, accurate=True, geometry=None):
                 low_b, high_b = geometry.height_ranges[bid]
                 if max(high_a, high_b)-min(low_a, low_b) < HEIGHT_EPSILON-1e-9:
                     continue
-                overlap = paths[aid].intersected(paths[bid])
+                overlap = paths[aid].intersection(paths[bid])
+                if overlap.area <= _EPS:
+                    continue
                 for ring in _rings(overlap):
                     # 顶点加内部边采样能发现宽重叠区域中的高度反转，而不只看中心。
                     samples = list(ring[:-1])
@@ -787,7 +748,7 @@ def build_road_order(scene, *, accurate=True, geometry=None):
         for road in scene.roads:
             bounds = [0.0, *cuts[road.id], road.length]
             remainder = paths[road.id]
-            original = geometry.perimeter(road, retain) if road.footprint else ()
+            original = geometry.perimeter(road, retain) if road.footprint and len(road.footprint.points) >= 3 else ()
             boundaries = ()
             if original:
                 boundaries = (_outer_boundaries(road, original, geometry, neighbor_cache, projection_indexes)
@@ -798,9 +759,7 @@ def build_road_order(scene, *, accurate=True, geometry=None):
                 region = remainder
                 if original and end != road.length:
                     try:
-                        rings = geometry.surface_rings(road.id) if remainder is paths[road.id] else None
-                        region, remainder = _split_surface(
-                            remainder, road, start, end, projection_indexes, rings=rings)
+                        region, remainder = _split_surface(remainder, road, start, end, projection_indexes)
                     except LocalRoadCutError as error:
                         skipped_cuts.append({'roadId': road.id, 'distance': end,
                                              'reason': error.reason})
@@ -811,6 +770,8 @@ def build_road_order(scene, *, accurate=True, geometry=None):
                 if original:
                     piece.rings = (geometry.surface_rings(road.id)
                                    if region is paths[road.id] else tuple(_rings(region)))
+                    if region.geom_type != "Polygon" or region.interiors:
+                        piece.polygons = _polygons(region)
                     piece.boundaries = _clip_lines(boundaries, region, piece.rings) if cuts[road.id] else boundaries
                     if road.id in paint_masks:
                         piece.paints = geometry.paint(road, region, piece.boundaries, retain)
@@ -824,23 +785,15 @@ def build_road_order(scene, *, accurate=True, geometry=None):
     if skipped_cuts or cyclic:
         constraints = {(key(a, ad), key(b, bd)) for a, ad, b, bd in events}
         ranks, flat = _local_ranks(nodes, constraints)
-    merged = set()
     for skipped in skipped_cuts:
         node = key(skipped['roadId'], skipped['distance'])
         piece = result.pieces[node[0]][node[1]]
         skipped.update(fragmentIndex=piece.index, start=piece.start, end=piece.end)
-        merged.add(node)
     flat_groups = defaultdict(list)
     for road_id, pieces in result.pieces.items():
         for piece in pieces:
             node = road_id, piece.index
             piece.rank, piece.flat_group = ranks[node], flat.get(node)
-            if node in merged or piece.flat_group is not None:
-                # Qt 填充环可能通过回绕边连接孔洞；恢复片段对 GeoJSON 显式保留孔洞。
-                surface = _path([])
-                for ring in piece.rings:
-                    surface.addPath(_path(ring))
-                piece.polygons = _polygons(surface)
             if piece.flat_group is not None:
                 flat_groups[piece.flat_group].append({'roadId': road_id, 'fragmentIndex': piece.index,
                                                      'start': piece.start, 'end': piece.end})

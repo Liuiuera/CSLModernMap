@@ -46,7 +46,6 @@ jobs:
     timeout-minutes: 20
     env:
       PYTHONUTF8: '1'
-      QT_QPA_PLATFORM: offscreen
       CSLMM_MACOS_BUILD: '1'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

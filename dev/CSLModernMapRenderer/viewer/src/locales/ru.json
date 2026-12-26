@@ -3,7 +3,6 @@
   "artwork_rendering_area": "Ожидание обновления текущего вида",
   "main_ui_2bce5cc92a": "Не удалось запустить Worker карты",
   "main_reportError_8a023d6da8": "Ошибка предпросмотра: {{p0}}",
-  "main_loadSceneFonts_1bbe594fcf": "Во встроенной сцене отсутствуют шрифты: {{p0}}",
   "main_embeddedProvider_efba963919": "Во встроенной сцене отсутствуют данные: {{p0}}",
   "main_embeddedProvider_9985ab4875": "Во встроенной сцене отсутствуют изображения: {{p0}}",
   "main_loadScene_2197b880cc": "Версия Scene v{{p0}} не поддерживается",
