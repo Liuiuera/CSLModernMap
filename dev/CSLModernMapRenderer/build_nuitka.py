@@ -54,18 +54,10 @@ def _build_command(mode: str, console: bool = False,
         f"--mode={mode}",
         # 运行时不读取 Python 文档字符串；保留界面文案与错误消息。
         "--python-flag=no_docstrings",
-        "--enable-plugin=pyside6",
-        # Qt 只用于 QtCore/QtGui 路径几何，不创建窗口或用 Qt 解码图片。
-        *[f"--noinclude-qt-plugins={family}" for family in (
-            "imageformats", "iconengines", "mediaservice", "printsupport",
-            "platforms", "platformthemes", "styles", "tls",
-        )],
-        "--nofollow-import-to=PySide6.QtWidgets,PySide6.QtNetwork,PySide6.QtSvg,PySide6.QtPdf,PySide6.QtPrintSupport",
         f"--windows-console-mode={'force' if console else 'disable'}",
         "--assume-yes-for-downloads",
         f"--output-dir={DIST_ROOT}",
         f"--output-filename={OUTPUT_NAME}",
-        # 无窗口引擎不设置 exe 图标：Nuitka 会为 Qt 图标注入 QtWidgets。
         f"--product-version={_version('assembly_version')}",
         f"--file-description=CSLModernMap Engine {_version()}+{BUILD_TIMESTAMP}",
         "--remove-output",
@@ -81,8 +73,6 @@ def _build_command(mode: str, console: bool = False,
         "--include-module=msgspec",
         "--include-distribution-metadata=msgspec",
         "--nofollow-import-to=webview,pythonnet",
-        "--nofollow-import-to=lxml.objectify,lxml.builder,lxml.sax,lxml.html,lxml.isoschematron",
-        "--include-module=lxml.etree",
         "--include-module=poi_icon_utils",
         "--nofollow-import-to=tkinter",
         # cn_icons 不是 Python package，运行时由资源路径工具定位；
