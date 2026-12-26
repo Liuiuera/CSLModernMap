@@ -176,3 +176,24 @@ def test_export_captures_explicit_scale_without_browser_measurements(engine):
     assert job['ui']['elementScale'] == .75
     assert 'preview_sizing' not in job['ui']
     assert 'station_size' not in job['opts']
+
+
+@pytest.mark.parametrize("phase", ["base", "complete"])
+def test_draft_suspends_only_unfinished_preview_work(engine, phase):
+    _, backend, scheduler, _ = engine
+    backend.start_preview_server()
+    backend.preview_enabled = True
+    published = []
+
+    def scene_ready(bundle, _url):
+        completion = bundle.manifest.get("completion", "complete")
+        published.append(completion)
+        if completion == phase:
+            # Starting an artwork job synchronously suspends the map compiler.
+            backend.suspend_preview_compile()
+
+    assert backend.compile_preview_scene({"scene_ready": scene_ready})
+    backend._preview_compile_thread.join(10)
+    scheduler.pump()
+    assert published == (["base"] if phase == "base" else ["base", "complete"])
+    assert (backend._pending_preview is not None) == (phase == "base")

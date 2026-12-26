@@ -119,7 +119,7 @@ import AppKit
             field.controlTextDidChange(Notification(name: NSControl.textDidChangeNotification, object: input))
         }
         try await waitForDraft("Final focused input was not presented") {
-            textValue(draft.editor.data["description"]) == "final draft text" && draft.presented > 0 && draft.revision > (snapshot["revision"] as? Int ?? 0)
+            textValue(draft.editor.data["description"]) == "final draft text" && draft.presented == draft.revision && draft.presented > (snapshot["revision"] as? Int ?? 0)
         }
         try await waitForDraft("Draft undo did not become available after rendering") { owner.commandEnabled("撤销") }
         owner.execute("撤销")
@@ -229,7 +229,8 @@ import AppKit
         revision = draft.presented
         owner.execute("撤销")
         try await waitForDraft("Restored canvas color was not presented") { draft.presented > revision && !draft.working }
-        try requireLayout(!draft.hasChanges, "undo clears the final draft edit")
+        try requireLayout(!draft.hasChanges && textValue(pathValue(draft.editor.data, colorPath)) == original,
+                          "undo restores the original color and clears the final edit after export")
         try requireLayout(try await draft.finish(leaving: true) && owner.cityDraft == nil && owner.context == "map"
                           && owner.leftItem.isCollapsed, "ordinary draft restores the original map and sidebar")
         checks.append("native-return-to-original-map")

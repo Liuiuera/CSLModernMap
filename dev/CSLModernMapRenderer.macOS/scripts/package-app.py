@@ -9,6 +9,8 @@ import plistlib
 import shutil
 import subprocess
 
+from install_launchers import install_launchers
+
 source = Path(__file__).resolve().parents[1]
 repo = source.parents[1]
 workspace = Path(os.environ.get('CSLMM_WORKSPACE_DIR', repo)).resolve()
@@ -95,29 +97,7 @@ copy_tree(repo / 'dev/third_party/rmp/dist-embed', renderer / 'viewer/dist/rmp')
 copy_tree(repo / 'assets/cn_icons', engine / 'project/assets/cn_icons')
 shutil.copy2(renderer_source / 'main.py', renderer / 'main.py')
 shutil.copy2(repo / 'version.json', engine / 'project/version.json')
-launcher = engine / 'run-engine'
-launcher.write_text('''#!/bin/bash
-set -euo pipefail
-ENGINE_DIR="$(cd "$(dirname "$0")" && pwd)"
-export PYTHONNOUSERSITE=1
-export PYTHONDONTWRITEBYTECODE=1
-unset PYTHONPATH PYTHONHOME
-exec "$ENGINE_DIR/python/bin/python3.13" "$ENGINE_DIR/project/dev/CSLModernMapRenderer/main.py" engine
-''')
-launcher.chmod(0o755)
-cli = app / 'Contents/MacOS/cmm'
-cli.write_text('''#!/bin/bash
-set -euo pipefail
-ENGINE_DIR="$(cd "$(dirname "$0")/../Resources/engine" && pwd)"
-export PYTHONNOUSERSITE=1
-export PYTHONDONTWRITEBYTECODE=1
-unset PYTHONPATH PYTHONHOME
-exec "$ENGINE_DIR/python/bin/python3.13" "$ENGINE_DIR/project/dev/CSLModernMapRenderer/main.py" cli "$@"
-''')
-cli.chmod(0o755)
-shutil.copy2(repo / 'docs/CLI.md', resources / 'CLI.md')
-(resources / 'examples').mkdir(exist_ok=True)
-shutil.copy2(repo / 'examples/cli-lines.cmm', resources / 'examples')
+install_launchers(app, repo)
 license_dir = resources / 'Licenses'
 license_dir.mkdir(exist_ok=True)
 shutil.copy2(repo / 'LICENSE', license_dir / 'CSLModernMap-LICENSE')

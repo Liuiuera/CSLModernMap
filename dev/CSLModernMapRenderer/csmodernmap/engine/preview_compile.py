@@ -212,6 +212,9 @@ class _Build:
                 _write(*trace)
             backend._preview_bundle = bundle
             backend._preview_bundle_session = self.session
+            # scene_ready 可同步启动草稿并暂停预览，已发布的完整场景无需重新编译。
+            if phase == "full" and backend._preview_build is self:
+                backend._preview_build = None
             self.emit("scene_ready", bundle, backend._preview_server.manifest_url)
         except Exception as error:
             bundle.close()
@@ -219,9 +222,6 @@ class _Build:
             backend.invalidate_preview_compile()
             if failed := self.handlers.get("scene_error"):
                 failed(error)
-        else:
-            if phase == "full" and self.current():
-                backend._preview_build = None
 
     def fail(self, base, error):
         if not self.current():
