@@ -1,8 +1,10 @@
 import {MercatorCoordinate, type CustomLayerInterface, type CustomRenderMethodInput, type Map as MapLibreMap} from 'maplibre-gl';
-import {bridgePiers, bridgeSections, bridgeShadowSection, pierDistances, simplifyBridgeSections} from './bridge-geometry';
+import {bridgePiers, bridgeSections, bridgeShadowSection, deckHeight, joinBridgeEnds, junctionDecks,
+  pierDistances, simplifyBridgeSections} from './bridge-geometry';
 import {BridgeShadowLayer} from './bridge-shadow';
 import type {Preview3DData} from './preview-terrain';
 import {geo} from './routing/geometry';
+import type {XYZ} from './routing/types';
 import type {RoadTheme} from './road-paint';
 import {program, rgb} from './surface-distance-layer';
 
@@ -11,11 +13,67 @@ type Span = {id: number; first: number; end: number; begin: number; limit: numbe
 type Batch = {key: string; first: number; count: number; spans: Span[]};
 type Bridges = Preview3DData['bridges'];
 
+function appendDeck(vertices: number[], indices: number[], deck: NonNullable<Bridges[number]['deck']>, ring: XYZ[]) {
+  const {triangles} = deck, n = ring.length, inner = new Set(deck.inner);
+  const points = ring.map(p => MercatorCoordinate.fromLngLat(geo(p), p[1]));
+  const cache = new Map<number, number>();
+  // 第四分量沿用普通桥面的着色约定。只有外缘两端取 1，内部三角边不产生描边。
+  function vertex(i: number, edge: number) {
+    const key = 3*i+edge;
+    let index = cache.get(key);
+    if (index === undefined) {
+      const p = points[i];
+      index = vertices.length/4;
+      vertices.push(p.x-.5, p.y-.5, edge === 2 ? p.z-1.5*p.meterInMercatorCoordinateUnits() : p.z, edge);
+      cache.set(key, index);
+    }
+    return index;
+  }
+  function outer(i: number, j: number) {
+    return ((i+1)%n === j && !inner.has(i)) || ((j+1)%n === i && !inner.has(j));
+  }
+  for (let i = 0; i < triangles.length; i += 3) {
+    const a = triangles[i], b = triangles[i+1], c = triangles[i+2];
+    const ab = outer(a,b), bc = outer(b,c), ca = outer(c,a);
+    if (Number(ab)+Number(bc)+Number(ca) <= 1) {
+      indices.push(vertex(a, ab || ca ? 1 : 0), vertex(b, ab || bc ? 1 : 0), vertex(c, bc || ca ? 1 : 0));
+    } else {
+      // 尖角的两条外边不能共用同一个插值量，否则整个三角形都会变成描边。
+      const center = vertices.length/4;
+      const p = points[a], q = points[b], r = points[c];
+      vertices.push((p.x+q.x+r.x)/3-.5, (p.y+q.y+r.y)/3-.5, (p.z+q.z+r.z)/3, 0);
+      for (const [u,v] of [[a,b],[b,c],[c,a]]) {
+        const edge = outer(u,v) ? 1 : 0;
+        indices.push(vertex(u,edge), vertex(v,edge), center);
+      }
+    }
+  }
+  for (let i = 0; i < n; i++) {
+    if (inner.has(i)) continue;
+    const j = (i+1)%n;
+    indices.push(vertex(i,1), vertex(i,2), vertex(j,1), vertex(j,1), vertex(i,2), vertex(j,2));
+  }
+}
+
+function appendStrip(vertices: number[], indices: number[], sections: [XYZ, XYZ][]) {
+  for (const [index, section] of sections.entries()) {
+    const k = vertices.length/4;
+    // 每个横断面按左上、左下、右上、右下排列。第四分量供着色器区分侧壁和顶面。
+    for (const [i,[x,y,z]] of section.entries()) {
+      const side = i === 0 ? -1 : 1;
+      const p = MercatorCoordinate.fromLngLat(geo([x, y, z]), y);
+      vertices.push(p.x-.5, p.y-.5, p.z, side, p.x-.5, p.y-.5, p.z-1.5*p.meterInMercatorCoordinateUnits(), side*2);
+    }
+    if (index > 0) indices.push(k-4,k-2,k, k,k-2,k+2, k-4,k-3,k, k,k-3,k+1, k-2,k-1,k+2, k+2,k-1,k+3);
+  }
+}
+
 function mesh(bridges: Bridges, ground: (x: number, z: number) => number, heightScale: number) {
   const vertices: number[] = [], indices: number[] = [], batches: Batch[] = [], ids = new Set<number>();
   const shadows: number[] = [], strips = [];
   const groups = new Map<string, Bridges>();
   const stations = pierDistances(bridges);
+  const {decks, caps} = junctionDecks(bridges, ground, heightScale);
   for (const bridge of bridges) {
     if (!groups.has(bridge.styleKey)) groups.set(bridge.styleKey, []);
     groups.get(bridge.styleKey)!.push(bridge);
@@ -25,17 +83,21 @@ function mesh(bridges: Bridges, ground: (x: number, z: number) => number, height
     const offset = shadows.length/4;
     for (const bridge of group) {
       const start = indices.length, begin = vertices.length;
-      const dense = bridgeSections(bridge, ground, heightScale);
-      const sections = simplifyBridgeSections(dense, bridge);
+      const deck = decks.get(bridge);
+      const dense = deck?.dense ?? bridgeSections(bridge, ground, heightScale);
+      const simplified = simplifyBridgeSections(dense, bridge);
+      const sections = deck ? simplified : joinBridgeEnds(simplified, bridge, caps);
+      // 局部重建的轮廓与尾段属于同一个可拾取路段。投影和桥墩仍按整座桥各生成一次。
+      if (deck) {
+        appendDeck(vertices, indices, bridge.deck!, deck.ring);
+        if (deck.tail) appendStrip(vertices, indices, deck.tail);
+      } else {
+        appendStrip(vertices, indices, sections);
+      }
       for (const [index,section] of sections.entries()) {
-        const k = vertices.length/4;
         const shadow = bridgeShadowSection(section, ground);
-        // 每个横断面按左上、左下、右上、右下排列。第四分量供着色器区分侧壁和顶面。
-        for (const [i,[x,y,z]] of section.entries()) {
-          const p = MercatorCoordinate.fromLngLat(geo([x, y, z]), y);
+        for (const [i,s] of shadow.entries()) {
           const side = i === 0 ? -1 : 1;
-          vertices.push(p.x-.5, p.y-.5, p.z, side, p.x-.5, p.y-.5, p.z-1.5*p.meterInMercatorCoordinateUnits(), side*2);
-          const s = shadow[i];
           const q = MercatorCoordinate.fromLngLat(geo([s.x, 0, s.z]));
           shadows.push(q.x-.5, q.y-.5, side, s.opacity);
           // 重复首尾顶点，用退化三角形把同配色的多段投影连成一次绘制。
@@ -43,8 +105,6 @@ function mesh(bridges: Bridges, ground: (x: number, z: number) => number, height
             shadows.push(q.x-.5, q.y-.5, side, s.opacity);
           }
         }
-        if (index === 0) continue;
-        indices.push(k-4,k-2,k, k,k-2,k+2, k-4,k-3,k, k,k-3,k+1, k-2,k-1,k+2, k+2,k-1,k+3);
       }
       if (indices.length !== start) {
         // 以首尾路缘的中点作包围球中心，鼠标移动时只投影附近的桥面。
@@ -62,7 +122,8 @@ function mesh(bridges: Bridges, ground: (x: number, z: number) => number, height
         const distances = stations.get(bridge);
         if (!distances) continue;
         // 简化后的直段可能跨过多个墩位，布墩仍用原始断面。
-        const piers = bridgePiers(dense, bridge.width, distances, ground);
+        const piers = bridgePiers(dense, bridge.width, distances, ground,
+          deck && deckHeight(deck.ring, bridge.deck!.triangles));
         for (const [i,[x,y,z]] of piers.entries()) {
           const p = MercatorCoordinate.fromLngLat(geo([x, y, z]), y);
           const k = vertices.length/4;
