@@ -77,8 +77,8 @@ export function roadWidth(theme: Theme, layer: RoadLayer): Expr {
 
 const pixelsPerMeter = (z: number) => 2 ** z / (2 * metersPerPixelAtZero);
 const zoomStops = Array.from({length: 25}, (_, z) => z);
-function byZoom(value: (z: number) => Expr): Expr {
-  return ['interpolate', ['exponential', 2], ['zoom'], ...zoomStops.flatMap(z => [z, value(z)])] as Expr;
+function byZoom(value: (z: number) => Expr, stops = zoomStops): Expr {
+  return ['interpolate', ['exponential', 2], ['zoom'], ...stops.flatMap(z => [z, value(z)])] as Expr;
 }
 export function navigationWidth(theme: Theme, casing: boolean, alternative = false): Expr {
   const width = roadToken(theme, 'lineWidth', 0);
@@ -105,29 +105,62 @@ export function trafficColor(layer: TrafficLayer, paint: Record<string, any>): s
   if (!layer.direction) return paint.noDataColor;
   return layer.casing ? '#52635B' : trafficRamp(['get', `${layer.direction}Congestion`], paint.ramp);
 }
-export function trafficStyles(theme: Theme, hideRoads: boolean, lineScaleAt: (z: number) => number) {
-  // 各方向的内芯和外沿共享宽度，偏移只随行驶方向改变。
-  const width = roadToken(theme, 'lineWidth', 0);
-  const split: Expr = ['==', ['get', 'splitDirections'], true];
+
+// 有路面的路段按米宽分组，其余保留主题键，换主题时无需重建数据源。单向路居中。
+export type TrafficProfile = {width: number | string; side: number};
+type TrafficProperties = {
+  surface: boolean; physicalWidth: number; styleKey: string;
+  splitDirections: boolean; forwardSide?: number; trafficProfile?: number;
+};
+export function indexTrafficProfiles(features: {properties: TrafficProperties}[]): TrafficProfile[] {
+  const indices = new Map<string, number>();
+  const profiles: TrafficProfile[] = [];
+  for (const {properties: p} of features) {
+    const width = p.surface ? p.physicalWidth : p.styleKey;
+    const side = p.splitDirections ? p.forwardSide ?? 1 : 0;
+    const key = JSON.stringify([width, side]);
+    let index = indices.get(key);
+    if (index === undefined) {
+      index = profiles.length;
+      indices.set(key, index);
+      profiles.push({width, side});
+    }
+    p.trafficProfile = index;
+  }
+  return profiles;
+}
+
+export function trafficStyles(profiles: TrafficProfile[], theme: Theme, hideRoads: boolean,
+                              lineScaleAt: (z: number) => number) {
+  // MapLibre 会随每个瓦片回传复合表达式。预先计算各组线宽和偏移，让表达式只做查表和插值。
   const stops = zoomStops.map(z => {
-    const scale = lineScaleAt(z);
-    const raw: Expr = ['case', ['==', ['get', 'surface'], true],
-      ['*', ['get', 'physicalWidth'], pixelsPerMeter(z)*2], ['*', scale, width]];
-    const road: Expr = hideRoads ? ['min', 14*scale, raw] : raw;
-    const band: Expr = ['case', split, ['min', 6*scale, ['max', .5*scale, ['*', .34, road]]],
-      ['min', 10*scale, ['max', .8*scale, ['*', .8, road]]]];
-    const outline: Expr = ['min', .65*scale, ['*', .2, band]];
-    const outer: Expr = ['+', band, ['*', 2, outline]];
-    return {road, band, outer};
+    const scale = lineScaleAt(z), pxPerMeter = pixelsPerMeter(z)*2;
+    return profiles.map(({width, side}) => {
+      const raw = typeof width === 'number' ? width * pxPerMeter : scale * (theme?.levels[width]?.lineWidth ?? 0);
+      const road = hideRoads ? Math.min(14*scale, raw) : raw;
+      const band = side ? Math.min(6*scale, Math.max(.5*scale, .34*road))
+        : Math.min(10*scale, Math.max(.8*scale, .8*road));
+      const outer = band + 2*Math.min(.65*scale, .2*band);
+      const offset = side * Math.max(0, (road-outer)/2);
+      return {road, band, outer, forward: -offset, backward: offset};
+    });
   });
+  function curve(field: keyof typeof stops[number][number]): Expr | number {
+    if (!profiles.length) return 0;
+    const values = stops.map(row => row.map(entry => entry[field]));
+    // 底数为 2 时，所有组的相邻增量都恰好翻倍才可省略中间节点。
+    const keys = zoomStops.filter(z => z === 0 || z === values.length-1 ||
+      values[z].some((v, i) => values[z+1][i] - v !== 2*(v - values[z-1][i])));
+    return byZoom(z => ['at', ['get', 'trafficProfile'], ['literal', values[z]]], keys);
+  }
+  const base = curve('road'), outer = curve('outer'), band = curve('band');
+  const offsets = {forward: curve('forward'), backward: curve('backward')};
   return trafficLayers.map(layer => {
     const {direction, casing} = layer;
     const filter: Expr = ['all', enabled(theme), ['==', ['get', 'geometryRole'], 'traffic']];
     if (direction) filter.push(['>=', ['get', `${direction}Congestion`], 0]);
-    const side: Expr = ['*', direction === 'forward' ? -1 : 1, ['coalesce', ['get', 'forwardSide'], 1]];
     return {layer, filter,
-      width: byZoom(z => stops[z][direction ? casing ? 'outer' : 'band' : 'road']),
-      offset: direction ? byZoom(z => ['case', split,
-        ['*', side, ['max', 0, ['/', ['-', stops[z].road, stops[z].outer], 2]]], 0]) : 0};
+      width: direction ? casing ? outer : band : base,
+      offset: direction ? offsets[direction] : 0};
   });
 }

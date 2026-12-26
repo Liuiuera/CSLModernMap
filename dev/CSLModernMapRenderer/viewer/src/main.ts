@@ -26,8 +26,8 @@ import {embeddedProvider, httpProvider, type ResourceProvider,
   type FullTheme, type SceneManifest, type EmbeddedPayload} from './scene-resources';
 import {fromGeo, geoBounds, geoCorners} from './routing/geometry';
 import {buildRoadLayers, roadFilter, roadColor, roadWidth,
-  navigationWidth, navigationWidthMeters, trafficLayers, trafficStyles, trafficColor,
-  type RoadLayer} from './road-paint';
+  navigationWidth, navigationWidthMeters, trafficLayers, indexTrafficProfiles, trafficStyles, trafficColor,
+  type RoadLayer, type TrafficProfile} from './road-paint';
 import {applyPreviewQuality, htmlPreviewQuality, previewTolerance, readPreviewQuality, DEFAULT_PREVIEW_QUALITY,
   type PreviewQuality} from './preview-quality';
 import type { Edge, Endpoint, RouteResult } from './routing/types';
@@ -155,7 +155,7 @@ let transitPoiDisplayFeatures: any[] = [];
 const roadFeatures = new Map<string, GeoJSON.Feature<GeoJSON.Geometry, Record<string, any>>>();
 let sceneProvider: ResourceProvider | null = null;
 let trafficRequest: AbortController | null = null;
-let trafficSourceRevision: number | null = null;
+let trafficSource: {revision: number; profiles: TrafficProfile[]} | null = null;
 let transitStationDisplayFeatures: any[] = [];
 let registeredIcons = new Map<string, ImageData>();
 let sharedAtlasUrl: string | undefined;
@@ -808,9 +808,9 @@ function transitBadgeMetrics() {
 }
 
 function updateTrafficPaint(creating = false): void {
-  if (!map.getSource('traffic')) return;
+  if (!trafficSource) return;
   const hideRoads = currentManifest?.layers.road === false;
-  const styles = trafficStyles(currentTheme?.road, hideRoads, lineScaleAt);
+  const styles = trafficStyles(trafficSource.profiles, currentTheme?.road, hideRoads, lineScaleAt);
   for (const {layer, filter, width, offset} of styles) {
     const {id, direction} = layer;
     const visibility = direction || hideRoads ? 'visible' : 'none';
@@ -827,7 +827,7 @@ function updateTrafficPaint(creating = false): void {
   }
 }
 function releaseTraffic(): void {
-  trafficRequest?.abort(); trafficRequest = null; trafficSourceRevision = null;
+  trafficRequest?.abort(); trafficRequest = null; trafficSource = null;
   for (const {id} of trafficLayers) removeCustomLayer(id);
   if (map.getSource('traffic')) map.removeSource('traffic');
 }
@@ -836,16 +836,18 @@ async function syncTraffic(): Promise<void> {
   if (!manifest || !provider || manifest.layers.traffic === false || !manifest.sources.traffic) {
     releaseTraffic(); return;
   }
-  if (trafficSourceRevision === manifest.sourceRevisions.traffic) return;
+  const revision = manifest.sourceRevisions.traffic;
+  if (trafficSource && trafficSource.revision === revision) return;
   releaseTraffic();
   const request = new AbortController(); trafficRequest = request;
   const generation = loadGeneration;
   try {
     const data = await provider.json(new URL(manifest.sources.traffic, provider.base), undefined, request.signal);
     if (request.signal.aborted || generation !== loadGeneration || currentManifest !== manifest) return;
+    const profiles = indexTrafficProfiles(data.features);
     map.addSource('traffic', {type: 'geojson', data, maxzoom: 18, buffer: 32,
       tolerance: .375, promoteId: 'featureId'});
-    trafficSourceRevision = manifest.sourceRevisions.traffic;
+    trafficSource = {revision, profiles};
     updateTrafficPaint(true); applyRenderStack(); applyContextStyling();
   } catch (error) {
     if (!request.signal.aborted) reportError(error, {sceneId: manifest.sceneId, revision: manifest.revision, stage: 'traffic'}, false);
