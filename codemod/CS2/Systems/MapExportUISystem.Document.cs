@@ -12,7 +12,7 @@ namespace CSLModernMap.Systems
     /// <summary>组装地图导出文档</summary>
     public sealed partial class MapExportUISystem
     {
-        private ExportResult CaptureCmmExport(out string[] text, string outputDirectory,
+        private ExportResult CaptureCmmExport(out string[] text, out (CmmTrees Trees, string AnRoadNames) attachments, string outputDirectory,
             SatelliteCapture.Image satellite = null, string satelliteWarning = null)
         {
             var includeOutsideTerrain = Mod.Settings.IncludeOutsideTerrain;
@@ -37,14 +37,16 @@ namespace CSLModernMap.Systems
             var derived = new Cs2DerivedNetworkState(nodeJson, networkJson);
             var nodeCount = AppendNodes(nodeJson, exportedNodes, traffic);
             var networkCount = AppendNetworks(
-                networkJson, exportedNodes, exportedNetworks, traffic, issues, out var networkGrowth);
-            var (buildingCount, areas) = AppendBuildings(buildingJson, areaJson, issues, networkGrowth, exportedNetworks);
+                networkJson, exportedNodes, exportedNetworks, traffic, issues, out var networkGrowth, out var roadNames, out var anRoadNames);
+            var (buildingCount, areas) = AppendBuildings(
+                buildingJson, areaJson, issues, networkGrowth, exportedNetworks, roadNames);
 
             if (areas.Partial)
                 issues.Warn("CS2_AREA_GEOMETRY_PARTIAL", "部分区域缺少完整几何数据");
 
             var terrain = TerrainExport.Build(World, includeOutsideTerrain, issues);
             var transit = TransitExport.Build(World, EntityManager, GetPrefabName, exportedNetworks, derived, issues);
+            attachments = (CaptureTrees(issues), anRoadNames);
             nodeCount += derived.NodeCount;
             networkCount += derived.NetworkCount;
 

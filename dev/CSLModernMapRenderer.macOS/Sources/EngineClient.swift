@@ -53,7 +53,6 @@ final class EngineClient {
         child.currentDirectoryURL = launcher.deletingLastPathComponent()
         var env = ProcessInfo.processInfo.environment
         env["PYTHONIOENCODING"] = "utf-8"
-        env["QT_QPA_PLATFORM"] = "offscreen"
         try FileManager.default.createDirectory(at: dataDirectory, withIntermediateDirectories: true)
         env["CSLMM_USER_DATA_DIR"] = dataDirectory.path
         env["CSLMM_NATIVE_DATA_DIR"] = dataDirectory.path

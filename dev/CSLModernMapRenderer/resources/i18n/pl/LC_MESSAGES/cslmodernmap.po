@@ -498,6 +498,30 @@ msgstr ""
 msgid "gui.label_detail.title"
 msgstr "Szczegóły etykiet"
 
+msgid "gui.layer.forest"
+msgstr "Lasy"
+
+msgid "style.forest.coverage.label"
+msgstr "Zasięg lasów"
+
+msgid "style.forest.coverage.desc"
+msgstr "Wyższe poziomy pokazują na zielono także rzadsze lasy."
+
+msgid "style.forest.coverage.value.minimal"
+msgstr "Bardzo mały"
+
+msgid "style.forest.coverage.value.low"
+msgstr "Mały"
+
+msgid "style.forest.coverage.value.standard"
+msgstr "Standardowy"
+
+msgid "style.forest.coverage.value.high"
+msgstr "Duży"
+
+msgid "style.forest.coverage.value.maximal"
+msgstr "Bardzo duży"
+
 msgid "gui.layer.building"
 msgstr "Budynki"
 

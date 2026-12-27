@@ -54,6 +54,8 @@ def build_network(part_nodes) -> dict:
         if one_way:
             prefab = "Small Road Oneway"
         record = segment("ROAD", points, prefab, width, mode, stage)
+        if name == "站前路":
+            record["display_name"] = name
         footprint = LineString([p[:2] for p in points]).buffer(width / 2, cap_style="flat", join_style="mitre")
         mps = speed / 3.6
         record.update(

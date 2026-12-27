@@ -172,3 +172,120 @@ import AppKit
         }
     }
 }
+
+@MainActor extension NativeSmoke {
+    func inspectExportLifecycle() async throws {
+        func profile(_ context: String) async throws -> JSON {
+            try await owner.engine.request("getExportProfile", ["context": context])
+        }
+        func wait(_ dialog: ExportController) async throws {
+            try await awaitSettings("Export did not finish", timeout: 180) { !dialog.exporting }
+            try requireLayout(dialog.requestID.isEmpty && dialog.indicator.isHidden, "terminal export state")
+        }
+        let initial = try await profile("normal")
+        let transit = try await profile("transit")
+        let dialog = ExportController(owner: owner, profile: initial, format: "PNG", rmp: false)
+        owner.activeExport = dialog
+        dialog.show()
+        dialog.autoOpen = false
+        try requireLayout(dialog.form.fields.contains { $0.values as? [Int] == [2048, 4096, 8192, -1] },
+                          "PNG presets include custom edge")
+        try requireLayout(dialog.poiView == "normal", "normal PNG place settings")
+        dialog.changeSize(768)
+        dialog.changeOption("rotation", 90)
+        let file = output.appendingPathComponent("map.png")
+        dialog.target = file
+        try await dialog.submit()
+        try requireLayout(dialog.exporting && dialog.canCancel && !dialog.indicator.isHidden, "running export")
+        let id = dialog.requestID
+        var frame: JSON = ["requestId": id, "documentEpoch": owner.epoch, "format":"PNG", "context":"normal",
+                           "target": file.path, "percent": 35, "message": "test stage"]
+        owner.engineEvent("progress", frame)
+        try requireLayout(!dialog.indicator.isIndeterminate && dialog.indicator.doubleValue == 35, "determinate progress")
+        frame["documentEpoch"] = owner.epoch - 1
+        owner.engineEvent("exportCancelled", frame)
+        frame["documentEpoch"] = owner.epoch
+        frame["requestId"] = "other"
+        owner.engineEvent("exportCancelled", frame)
+        owner.showStatus(localized("就绪"), kind: .ready)
+        try requireLayout(dialog.requestID == id && owner.status.stringValue == dialog.taskTitle,
+                          "foreign events and late preview status cannot complete the export")
+        try await wait(dialog)
+        let bitmap = try NSBitmapImageRep(data: Data(contentsOf: file))
+        try requireLayout(max(bitmap?.pixelsWide ?? 0, bitmap?.pixelsHigh ?? 0) == 768, "actual PNG long edge")
+        let saved = object(try await profile("normal")["output"])
+        let other = object(try await profile("transit")["output"])
+        try requireLayout(saved["size"] as? Int == 768 && saved["rotation"] as? Int == 90 &&
+                          saved["elementScale"] as? Double == 768.0 / 4096 &&
+                          other["size"] as? Int == object(transit["output"])["size"] as? Int, "size, scale and rotation")
+        checks.append("png-custom-size-scale-rotation-and-event-isolation")
+
+        dialog.changeFormat("HTML")
+        try requireLayout(dialog.poiView == nil && dialog.target == nil, "HTML hides PNG settings and clears target")
+        dialog.changeOption("htmlQuality", "fine")
+        let html = output.appendingPathComponent("map.html")
+        dialog.target = html
+        try await dialog.submit()
+        try await wait(dialog)
+        let quality = object(try await profile("normal")["output"])["htmlQuality"] as? String
+        try requireLayout(quality == "fine" && FileManager.default.fileExists(atPath: html.path), "HTML file and quality")
+        await dialog.resetOutputProfile()
+        let restored = object(try await profile("normal")["output"])
+        try requireLayout(restored["htmlQuality"] as? String == "standard" && restored["rotation"] as? Int == 0 &&
+                          restored["size"] as? Int == 768 && restored["elementScale"] as? Double == 768.0 / 4096,
+                          "reset only visible HTML fields")
+        checks.append("html-quality-format-switch-and-scoped-reset")
+
+        dialog.changeFormat("PNG")
+        dialog.target = output.appendingPathComponent("cancel.png")
+        dialog.changeSize(2048)
+        try await dialog.submit()
+        owner.cancelTask()
+        try requireLayout(dialog.exporting && !dialog.canCancel && !dialog.requestID.isEmpty, "cancel waits for terminal event")
+        try await wait(dialog)
+        try requireLayout(dialog.progress.stringValue == localized("导出已取消") ||
+                          FileManager.default.fileExists(atPath: dialog.target!.path), "cancel or concurrent completion")
+        checks.append("targeted-cancel-and-terminal-race")
+
+        dialog.changeSize(512)
+        dialog.target = output.appendingPathComponent("map.png/invalid.png")
+        do { try await dialog.submit() } catch { /* Synchronous rejection and worker failure both reach the dialog. */ }
+        try await wait(dialog)
+        try requireLayout(dialog.details?.isEmpty == false && !dialog.progress.stringValue.isEmpty, "inspectable failure")
+        dialog.target = output.appendingPathComponent("retry.png")
+        try await dialog.submit()
+        try await wait(dialog)
+        try requireLayout(FileManager.default.fileExists(atPath: dialog.target!.path), "retry writes a PNG")
+        checks.append("export-error-details-and-retry")
+        dialog.changeSize(8192)
+        await dialog.resetOutputProfile()
+        let reset = object(try await profile("normal")["output"])
+        try requireLayout(reset["size"] as? Int == 4096 && dialog.output["elementScale"] as? Double == 1,
+                          "PNG reset follows pending writes")
+        checks.append("png-reset-after-pending-size-write")
+
+        let preview = try await poiPolicy("preview", "normal")
+        let normalPlaces = try await poiPolicy("png", "normal")
+        let transitPlaces = try await poiPolicy("png", "transit")
+        _ = try await togglePngInternalBuildings()
+        let normalChanged = try await poiPolicy("png", "normal")
+        let transitUnchanged = try await poiPolicy("png", "transit")
+        try requireLayout(normalChanged["png_internal_buildings"] as? Bool != normalPlaces["png_internal_buildings"] as? Bool &&
+                          (transitPlaces as NSDictionary).isEqual(to: transitUnchanged), "normal PNG leaves transit places unchanged")
+        dialog.window.close()
+
+        let bus = ExportController(owner: owner, profile: transit, format: "PNG", rmp: false)
+        owner.activeExport = bus
+        bus.show()
+        try requireLayout(bus.poiView == "transit", "transit PNG place settings")
+        _ = try await togglePngInternalBuildings()
+        let transitChanged = try await poiPolicy("png", "transit")
+        let normalUnchanged = try await poiPolicy("png", "normal")
+        let previewUnchanged = try await poiPolicy("preview", "normal")
+        try requireLayout(transitChanged["png_internal_buildings"] as? Bool != transitPlaces["png_internal_buildings"] as? Bool &&
+                          (normalChanged as NSDictionary).isEqual(to: normalUnchanged) &&
+                          (preview as NSDictionary).isEqual(to: previewUnchanged), "transit leaves map and preview places unchanged")
+        bus.window.close()
+        checks.append("map-transit-and-preview-place-isolation")
+    }
+}

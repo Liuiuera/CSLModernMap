@@ -8,6 +8,10 @@ export type Preview3DData = {
   terrain: {cols: number; rows: number; origin: [number, number]; cell: number; heights: string};
   bridges: Array<{id: number; start: number; end: number; width: number; styleKey: string;
     points: [number, number, number][]; groundStart: boolean; groundEnd: boolean;
+    // 逆时针开环。inner 是不画侧壁和描边的边起点，cap 为与普通断面相接的节点和边起点。
+    deck?: {group: number; ring: [number, number][]; inner: number[]; triangles: number[]; cap?: [number, number];
+      // 段内切口的边起点。start 表示真实轮廓位于道路起点一侧。
+      splice?: {index: number; start: boolean}};
     pierExclusions?: [number, number][]}>;
 };
 const HEIGHT_SCALE = .75;
@@ -100,6 +104,7 @@ export class PreviewTerrain {
   private prepared?: {key: string; ground: Ground; relief: CanvasSourceSpecification; bridges: BridgeLayer; ready: boolean};
   bridges?: BridgeLayer;
   ids?: number[];
+  get ground(): Ground | undefined { return this.bridges ? this.prepared?.ground : undefined; }
 
   constructor(private readonly map: MapLibreMap, private readonly changed: () => void,
               private readonly progress: (stage?: Preview3DStage) => void) {}

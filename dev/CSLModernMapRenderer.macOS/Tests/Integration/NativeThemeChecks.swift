@@ -41,7 +41,14 @@ import AppKit
         let defaults = UserDefaults.standard
         let previous = defaults.object(forKey: MapWorkflow.preferenceKey)
         defer { defaults.set(previous, forKey: MapWorkflow.preferenceKey) }
-        defaults.set(["theme": false, "export": true], forKey: MapWorkflow.preferenceKey)
+        defaults.set(["export": true], forKey: MapWorkflow.preferenceKey)
+        MapWorkflow.theme.remember(useDraft: false)
+        var checkedDraft = false
+        func unavailable() -> Bool { checkedDraft = true; return false }
+        try requireLayout(MapWorkflow.theme.savedChoice(canUseDraft: unavailable()) == false && !checkedDraft,
+                          "direct workflow skips draft availability")
+        try requireLayout(InterfaceController.displayVersion == Bundle.main.infoDictionary?["CSLModernMapVersion"] as? String,
+                          "About uses the macOS version")
         try requireLayout(MapWorkflow.export.savedChoice(canUseDraft: false) == nil, "unavailable draft asks for a choice")
         try requireLayout(MapWorkflow.export.savedChoice(canUseDraft: true) == true, "temporary unavailability retains draft choice")
         owner.execute("编辑主题")
@@ -66,11 +73,25 @@ import AppKit
             try requireLayout(owner.currentTheme?.id == identity && editor.documentCurrent, "theme selector switches the live map and editor")
         }
 
+        let fonts = array(draft["fonts"])
+        guard let family = fonts.first?["value"] as? String else { throw AppFailure(message: "Engine font catalog empty") }
+        let fontField = FieldControl("字体", schema: withFontChoices(["kind": "font"], from: draft),
+                                     value: "missing-font", change: { _ in })
+        guard let menu = fontField.popup?.menu else { throw AppFailure(message: "Missing theme font menu") }
+        fontField.menuNeedsUpdate(menu)
+        try requireLayout(menu.items.count == fonts.count && fontField.popup?.indexOfSelectedItem == 0 &&
+                          fontField.values.first as? String == family && menu.items.contains { $0.attributedTitle != nil },
+                          "font preview preserves engine order, family and fallback")
+        let undoCount = editor.undoStack.count
         let initialColor = engineColor(draft)
+        editor.change("water.color", initialColor)
+        try requireLayout(editor.flushInputs() && editor.undoStack.count == undoCount && !editor.hasChanges,
+                          "unchanged fields create no undo history")
+        checks.append("theme-font-catalog-and-unchanged-fields")
         let initialPersonalCount = array(draft["themes"]).filter { $0["builtin"] as? Bool == false }.count
         editor.change("water.color", "#13579B")
         editor.undoButton.performClick(nil)
-        try requireLayout(engineColor(editor.draft) == initialColor && editor.redoButton.isEnabled, "standalone undo restores the local draft")
+        try requireLayout(engineColor(editor.draft) == initialColor && editor.redoButton.isEnabled && !editor.window.dirty, "standalone undo restores the local draft")
         editor.redoButton.performClick(nil)
         try requireLayout(engineColor(editor.draft) == "#13579B", "standalone redo restores the local edit")
         try selectThemeSection(editor, "water")

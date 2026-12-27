@@ -26,14 +26,11 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 import gzip
+import io
+import re
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-from lxml import etree as LET
-
-
-# 地形文本节点可超过默认大小限制。
-_LXML_PARSER = LET.XMLParser(huge_tree=True)
 
 @dataclass
 class SegmentType:
@@ -72,15 +69,20 @@ class SegmentType:
 
 
 def _load_element_tree(path: str) -> ET.Element:
-    """读取 .mmap 或 .mmap.gz 文件，返回根元素。
-
-    使用必需依赖 lxml，保留大文本节点与 gzip 支持。
-    """
+    """从二进制流读取，保留 XML 声明的编码与 gzip 支持。"""
     p = Path(path)
-    if p.suffix.lower() == ".gz":
-        with gzip.open(p, "rb") as f:
-            return LET.parse(f, parser=_LXML_PARSER).getroot()
-    return LET.parse(str(p), parser=_LXML_PARSER).getroot()
+    with (gzip.open(p, "rb") if p.suffix.lower() == ".gz" else p.open("rb")) as stream:
+        # Expat 不直接支持旧版东亚多字节编码。只转码明确声明的文本编码。
+        header = stream.read(512)
+        stream.seek(0)
+        declared = re.match(br"""<\?xml\s+[^?]*?encoding\s*=\s*["']([\w.-]+)["']""", header)
+        if declared:
+            encoding = declared[1].decode("ascii").lower().replace("-", "_")
+            if encoding in {"gbk", "gb2312", "gb18030", "big5", "cp936", "cp950",
+                            "shift_jis", "cp932", "euc_jp", "euc_kr", "cp949"}:
+                with io.TextIOWrapper(stream, encoding=encoding) as text:
+                    return ET.parse(text, parser=ET.XMLParser(encoding="utf-8")).getroot()
+        return ET.parse(stream).getroot()
 
 
 def _parse_bool(val: str) -> bool:

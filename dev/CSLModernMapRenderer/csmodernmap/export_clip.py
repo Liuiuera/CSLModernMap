@@ -72,10 +72,16 @@ def clip_bridges(originals, bounds):
     # 在 XZ 平面裁剪，第三坐标随交点插值。切点独立成端，不能与原路口共用桥墩。
     region = box(*bounds)
     bridges = []
+    cut_decks = set()
     cut_node = min((min(b["start"], b["end"]) for b in originals), default=0)
     for bridge in originals:
         line = LineString((x, z, y) for x, y, z in bridge["points"])
-        if region.covers(line):
+        inside = region.covers(line)
+        if deck := bridge.get("deck"):
+            if not inside or any(x < bounds[0] or x > bounds[2] or z < bounds[1] or z > bounds[3]
+                                 for x, z in deck["ring"]):
+                cut_decks.add(deck["group"])
+        if inside:
             bridges.append(bridge)
             continue
         pieces = line.intersection(region)
@@ -95,6 +101,12 @@ def clip_bridges(originals, bounds):
                 clipped["pierExclusions"] = [[max(a, first)-first, min(b, last)-first]
                                              for a, b in bridge["pierExclusions"] if a < last and b > first]
             bridges.append(clipped)
+    # 同组后面的桥也可能被裁断，收齐组号后再移除不完整的桥面，保留源数据。
+    if cut_decks:
+        for i, bridge in enumerate(bridges):
+            if "deck" in bridge and bridge["deck"]["group"] in cut_decks:
+                bridges[i] = bridge.copy()
+                del bridges[i]["deck"]
     return bridges
 
 
@@ -140,6 +152,10 @@ def clip_collection(source, geo):
         if not parts:
             continue
         feature["geometry"] = mapping(unary_union(parts))
+        if line := feature.pop("searchLine", None):
+            center = shape(line).intersection(clip)
+            if not center.is_empty and center.geom_type in {"LineString", "MultiLineString"}:
+                feature["searchLine"] = mapping(center)
         feature.pop("bbox", None)
         kept.append(feature)
     source["features"] = kept
@@ -154,11 +170,20 @@ def clip_export_payload(result, bounds, originals, image_source):
     geo = geo_bounds(region)
     sources = result["embedded"]["sources"]
     key_3d = manifest.get("preview3d", {}).get("url")
+    trees = manifest.get("trees3d", {}).get("url")
+    tree_data = sources.pop(trees, None)
     for name, source in sources.items():
         if name == key_3d:
             sources[name] = _clip_embedded_3d(source, region)
         elif not isinstance(source, Path):  # 延迟读取的文件在写入 HTML 时按同一选区裁剪。
             clip_collection(source, geo)
+    if tree_data is not None:
+        from .preview_trees import clip_embedded_trees
+        clipped = clip_embedded_trees(tree_data, region)
+        if clipped is None:
+            del manifest["trees3d"]
+        else:
+            sources[trees] = clipped
 
     images = result["embedded"]["images"]
     fields = manifest.get("surfaceFields", {})

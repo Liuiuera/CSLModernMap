@@ -52,6 +52,9 @@ def test_standard_grid_fallback_retains_outer_road_track_and_building(modern_sty
         buildings = json.loads((bundle.root / "buildings.geojson").read_text())["features"]
         tracks = json.loads((bundle.root / "railway.geojson").read_text())["features"]
         assert roads and buildings
+        place = buildings[0]["properties"]
+        assert (place["placeName"], place["districtName"], place["address"]) == (
+            "East School", "East End", "East Road")
         assert any(track["properties"]["railType"] == "tram" for track in tracks)
     finally:
         bundle.close()

@@ -251,7 +251,7 @@ internal sealed partial class ThemeEditorDialog
         var common = _section switch
         {
             "satellite" => new[] { "quality", "preset", "intensity" },
-            "canvas" => new[] { "background" }, "water" => new[] { "color", "border", "border_width" }, "forest" => new[] { "color" },
+            "canvas" => new[] { "background" }, "water" => new[] { "color", "border", "border_width" }, "forest" => new[] { "color", "coverage" },
             "built_area" => new[] { "enabled", "color" }, "buildings" => new[] { "color_mode", "default", "border", "border_width" },
             "zone" => new[] { "enabled", "border", "border_width", "fill", "fill_alpha" },
             "district" => new[] { "enabled", "border", "border_width", "fill_alpha", "fill_colors" },

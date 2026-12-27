@@ -200,6 +200,8 @@ namespace CSLModernMap.Export
 
     public class XMLBuilding
     {
+        [XmlIgnore] public int DistrictId { get; set; }
+        [XmlIgnore] public int AccessSegmentId { get; set; }
         [XmlIgnore] public uint? BuildIndex { get; set; }
         [XmlIgnore] public bool GrowthInitial { get; set; }
         [XmlIgnore]

@@ -149,7 +149,7 @@ class DocumentSession:
         cache = self.service_cache.snapshot({
             "city_growth", "road_scene", "road_order", "road_anchors", "facility_catalog",
             "facility_container_ids", "building_interiors", "transit_model", "poi_catalog",
-            "transit_network", "route_geometry", "bus_corridors",
+            "transit_network", "route_geometry", "bus_corridors", "forest", "independent_trees",
         })
         background = DocumentSession(document, cache)
         background.document_token = self.document_token
@@ -183,7 +183,7 @@ class DocumentSession:
         @measured("roads.build_order")
         def compute():
             scene = self.road_scene()
-            # Qt 几何仅从基础预览移交给同一会话的精确阶段，不传入后台或瓦片进程。
+            # 道路几何仅从基础预览移交给同一会话的精确阶段，不传入后台或瓦片进程。
             geometry, self._pending_road_geometry = self._pending_road_geometry, None
             if geometry is None or geometry.scene is not scene:
                 geometry = prepare_road_geometry(scene)
