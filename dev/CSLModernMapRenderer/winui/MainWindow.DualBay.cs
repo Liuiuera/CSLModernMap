@@ -104,6 +104,21 @@ public sealed partial class MainWindow
 
         async Task CheckAppearance()
         {
+            stage = "range-previews";
+            var profile = await _engine.RequestAsync("getRangeProfile");
+            var previews = profile.GetProperty("previews");
+            foreach (var key in new[] { "city", "world" })
+            {
+                var url = previews.GetProperty(key).GetString()!;
+                var bitmap = await PreviewImages.LoadAsync(url);
+                if (!PreviewImages.IsVectorThumbnail(new Uri(url)) || bitmap.PixelWidth <= 0 || bitmap.PixelHeight <= 0)
+                    throw new InvalidDataException($"Missing vector range preview for {key}");
+            }
+            var range = new MapRangePreview(176);
+            await range.LoadAsync(profile, () => true, () => { });
+            if (!range.HasMap) throw new InvalidDataException("Range overview did not load");
+            Record();
+
             stage = "theme-groups";
             var groups = _themeChoices.GroupBy(item => item.Category).Select(group => group.Count()).ToArray();
             if (!groups.SequenceEqual(new[] { 6, 6 }) || _themeChoices[0].GalleryName != _themeChoices[6].GalleryName)
@@ -147,11 +162,7 @@ public sealed partial class MainWindow
                 Image[] images = [];
                 await Wait(() => (images = Controls().OfType<Image>().ToArray()).Length == 2 &&
                     images.All(img => img.ActualWidth > 0 && img.Source is Microsoft.UI.Xaml.Media.Imaging.BitmapImage { PixelWidth: > 0 }));
-                var ids = images.Select(img => {
-                    var uri = ((Microsoft.UI.Xaml.Media.Imaging.BitmapImage)img.Source).UriSource;
-                    return uri.IsFile ? _themeChoices.Single(t => t.Preview?.UriSource == uri).Id :
-                        Path.GetFileNameWithoutExtension(uri.AbsolutePath);
-                }).ToArray();
+                var ids = images.Select(img => (string)img.Tag).ToArray();
                 if (!ids.SequenceEqual(new[] { first, second })) throw new InvalidDataException("Wrong preview order");
                 var primary = (await ButtonFor("PrimaryButton")).Content?.ToString();
                 var secondary = (await ButtonFor("SecondaryButton")).Content?.ToString();
@@ -164,6 +175,25 @@ public sealed partial class MainWindow
             }
             Task Applied(string id) => Wait(() => !_mapTask.Active && !_appearancePending &&
                 _snapshot.GetProperty("theme").GetString() == id);
+            stage = "theme-preset-previews";
+            var presets = _themeChoices.Where(choice => choice.Group != "personal").ToArray();
+            foreach (var choice in presets)
+            {
+                if (choice.Id == "satellite")
+                {
+                    if (choice.Preview?.UriSource?.AbsolutePath != "/Assets/Themes/satellite.png")
+                        throw new InvalidDataException("Expected the bundled satellite PNG");
+                    continue;
+                }
+                if (choice.VectorPreviewError is not { } loading)
+                    throw new InvalidDataException($"Expected a vector preview for {choice.Id}");
+                if (await loading is { } error)
+                    throw new InvalidDataException($"Could not load {choice.Id}: {error}");
+                if (choice.Preview is not { PixelWidth: > 0, PixelHeight: > 0 })
+                    throw new InvalidDataException($"Empty preview for {choice.Id}");
+            }
+            Record(new { count = presets.Length });
+
             stage = "theme-appearance-settings";
             await Settings(false);
             var initial = WindowDark ? ElementTheme.Dark : ElementTheme.Light;

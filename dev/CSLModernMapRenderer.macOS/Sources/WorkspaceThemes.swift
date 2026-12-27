@@ -19,6 +19,9 @@ struct MapTheme: Equatable {
     var thumbnail: NSImage? {
         if let raw = preview, let url = URL(string:raw), url.isFileURL, let image = NSImage(contentsOf:url) { return image }
         let key = preview ?? id
+        if let url = Bundle.main.url(forResource: key, withExtension: "pdf", subdirectory: "Themes") {
+            return NSImage(contentsOf: url)
+        }
         return resourceImage(key, folder: "Themes") ?? (key == "modern" ? resourceImage("apple_maps", folder: "Themes") : nil)
     }
 }

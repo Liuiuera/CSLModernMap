@@ -62,12 +62,14 @@ public sealed partial class MainWindow
             var thumbnail = new Border { Height = 88, CornerRadius = new CornerRadius(6) };
             void Unavailable() => thumbnail.Child = new TextBlock { Text = Text("unavailable"),
                 HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
-            void Display(ThemeGalleryChoice entry)
+            async void Display(ThemeGalleryChoice entry)
             {
-                var image = new Image { Stretch = Stretch.UniformToFill };
+                var image = new Image { Stretch = Stretch.UniformToFill, Tag = entry.Id };
                 image.ImageFailed += (_, _) => Unavailable();
                 image.Source = entry.Preview;
                 thumbnail.Child = image;
+                if (entry.VectorPreviewError is { } loading && await loading is not null && thumbnail.Child == image)
+                    Unavailable();
             }
             if (choice.Preview is null)
             {
