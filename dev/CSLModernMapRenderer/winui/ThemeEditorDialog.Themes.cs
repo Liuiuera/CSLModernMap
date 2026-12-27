@@ -18,14 +18,14 @@ internal sealed partial class ThemeEditorDialog
         try
         {
             _themeChoice.Items.Clear();
-            foreach (var builtin in new[] { false, true })
+            foreach (var group in new[] { "personal", "light", "dark" })
             {
-                var choices = _metadata.GetProperty("themes").EnumerateArray().Where(item => item.GetProperty("builtin").GetBoolean() == builtin).ToArray();
-                if (choices.Length == 0 && (builtin || !_isNew)) continue;
-                var title = UiLanguage.Text(builtin ? "ThemeEditor_Builtins" : "ThemeEditor_Personal");
+                var choices = _metadata.GetProperty("themes").EnumerateArray().Where(item => item.GetProperty("group").GetString() == group).ToArray();
+                if (choices.Length == 0 && (group != "personal" || !_isNew)) continue;
+                var title = ThemeGalleryChoice.GroupTitle(group);
                 var heading = new ComboBoxItem { Content = new TextBlock { Text = title, FontSize = 12,
                     FontWeight = Microsoft.UI.Text.FontWeights.SemiBold }, IsEnabled = false };
-                Name(heading, title, builtin ? "theme.group.presets" : "theme.group.personal");
+                Name(heading, title, "theme.group." + group);
                 _themeChoice.Items.Add(heading);
                 foreach (var choice in choices)
                 {
@@ -33,7 +33,7 @@ internal sealed partial class ThemeEditorDialog
                     _themeChoice.Items.Add(item);
                     if (!_isNew && (string?)item.Tag == _theme) _themeChoice.SelectedItem = item;
                 }
-                if (!builtin && _isNew)
+                if (group == "personal" && _isNew)
                 {
                     var draft = new ComboBoxItem { Content = _working["name"]?.GetValue<string>(), Tag = "__draft__" };
                     _themeChoice.Items.Add(draft); _themeChoice.SelectedItem = draft;
@@ -101,7 +101,9 @@ internal sealed partial class ThemeEditorDialog
         SetBusy(true);
         try
         {
-            await _engine.RequestAsync("setTheme", new { theme = themeId });
+            themeId = await _owner.ResolveAppearanceAsync(themeId, "manual", DialogRoot, _documentEpoch);
+            if (_invalidated) return false;
+            await _engine.RequestAsync("setTheme", new { theme = themeId, documentEpoch = _documentEpoch });
             _needsPreview = true;
             LoadDraft(await _engine.RequestAsync("getThemeDraft"));
             await NotifyThemeChangedAsync();

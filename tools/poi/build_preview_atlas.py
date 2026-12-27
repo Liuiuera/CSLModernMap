@@ -3,7 +3,7 @@ import json
 import sys
 from pathlib import Path
 
-from PIL import Image, ImageFilter, ImageOps
+from PIL import Image, ImageOps
 
 ROOT = Path(__file__).resolve().parents[2]
 LIBRARY = ROOT / "assets" / "cn_icons"
@@ -23,14 +23,8 @@ def build(appearance):
         color = rgb = dominant_icon_rgb(icon)
         if .299 * rgb[0] + .587 * rgb[1] + .114 * rgb[2] > 200:
             rgb = tuple(int(value * .7) for value in rgb)
+        # 原图已有圆形描边和阴影。保留两侧留白，避免重复扩边把圆弧裁平。
         icon = ImageOps.contain(icon, (side - 4, side - 4), Image.Resampling.LANCZOS)
-        if not icons.get_icon(key).get("borderless"):
-            halo = Image.new("RGBA", icon.size, (115, 119, 128) if appearance == "dark" else "white")
-            halo.putalpha(icon.getchannel("A").filter(ImageFilter.MaxFilter(5)))
-            outlined = Image.new("RGBA", icon.size)
-            outlined.alpha_composite(halo)
-            outlined.alpha_composite(icon)
-            icon = outlined
         x, y = n % columns * side, n // columns * side
         atlas.paste(icon, (x + (side - icon.width) // 2, y + (side - icon.height) // 2))
         index[key] = dict(x=x, y=y, width=side, height=side, pixelRatio=2,

@@ -97,6 +97,9 @@ def validate_theme_appearance(data: dict) -> None:
     from .building_categories import validate_category_colors
     from .satellite_filter import image_key
     image_key(data)
+    icons = data.get("poi_icons", {})
+    if isinstance(icons, dict) and icons.get("appearance", "light") not in ("light", "dark"):
+        raise ValueError("poi_icons.appearance: expected light or dark")
     validate_forest(data.get("forest", {}))
     buildings = data.get("buildings")
     if isinstance(buildings, dict):

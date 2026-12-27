@@ -382,8 +382,7 @@ class POIIconLayer(Layer):
         self._logical_icon_size = icon_size_value if static_profile else None
         icon_size = max(int(round(icon_size_value * raster_scale)), 1)
         bg_circle = cfg.get("bg_circle", True)
-        bg_circle_size_value = (_resolve_size(cfg.get("bg_circle_size", 30), size_zoom)
-                               )
+        bg_circle_size_value = _resolve_size(cfg.get("bg_circle_size", float(cfg["icon_size"]) + 2), size_zoom)
         self._logical_bg_circle_size = bg_circle_size_value if static_profile else None
         bg_circle_size = max(int(round(bg_circle_size_value * raster_scale)), 1)
         min_priority = int(cfg.get("min_priority", 15))

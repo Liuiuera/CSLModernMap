@@ -68,6 +68,8 @@ public sealed partial class MainWindow
             appearance.Items.Add(item);
         }
         file.Items.Add(appearance);
+        _themeAppearanceMenu.Click += async (_, _) => await RunAsync(ShowThemeAppearanceAsync);
+        file.Items.Add(_themeAppearanceMenu);
         var configuration = new MenuFlyoutItem
         {
             Text = UiLanguage.Text("MainWindow_File_OpenConfigurationFolder"),

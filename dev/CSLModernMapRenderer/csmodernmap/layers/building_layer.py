@@ -23,7 +23,7 @@ from .base import Layer, RenderContext
 from ..services.poi.classifier import classify_building_poi
 from ..building_categories import building_categories, category_palette, inherit_outer_poi_colors
 from ..poi_color import (
-    get_poi_color_resolver, mix_white, poi_tint_mix_white,
+    get_poi_color_resolver, mix_color, poi_contrast, poi_tint_base,
 )
 
 # 渲染类别 → YAML 颜色 key（对应 bright.cmvstyle 的 Building 色板）
@@ -119,7 +119,8 @@ class BuildingLayer(Layer):
             self._categories = categories
             self._category_colors = {key: hex_to_rgb(color) for key, color in category_palette(cfg).items()}
         # 建筑着色直接使用映射图标的颜色，不受图标可见性影响。
-        self._poi_mix_white = poi_tint_mix_white(cfg)
+        self._poi_mix = 1 - poi_contrast(cfg)
+        self._poi_base = hex_to_rgb(poi_tint_base(ctx.style.data))
         self._poi_building_colors = {}
         if str(cfg.get("color_mode", "poi")).casefold() != "uniform":
             # 先确定完整外框的颜色，避免切片时借色构件落在相邻瓦片。
@@ -180,7 +181,7 @@ class BuildingLayer(Layer):
             if override is not None:
                 return override
         rgb = self._poi_building_colors.get(ident)
-        return mix_white(rgb, self._poi_mix_white) if rgb is not None else self.default_color
+        return mix_color(rgb, self._poi_mix, self._poi_base) if rgb is not None else self.default_color
 
     # ---- 分组 ----
 
@@ -255,7 +256,7 @@ class BuildingLayer(Layer):
             if (outer, depth) not in fills:
                 fill = line_fill or self._poi_fill(outer)
                 if depth:
-                    fill = mix_white(fill, 1 - (1 - self._inner_lighten) ** depth)
+                    fill = mix_color(fill, 1 - (1 - self._inner_lighten) ** depth)
                 fills[outer, depth] = aggdraw.Brush(fill)
             self._agg.polygon(coords, None, fills[outer, depth])
             outlines.append(coords)

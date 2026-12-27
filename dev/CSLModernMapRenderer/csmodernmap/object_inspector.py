@@ -223,7 +223,7 @@ def describe(backend, frame, context='map', options=None, *, style_data=None, fo
     elif kind == 'building':
         from PIL import ImageColor
         from .building_categories import CATEGORIES, category_palette
-        from .poi_color import mix_white, poi_tint_mix_white
+        from .poi_color import mix_color, poi_contrast, poi_tint_base
 
         color_category = props.get('outerColorCategory', props.get('colorCategory'))
         category_label = i18n.tr('building.category.' + color_category) if color_category in CATEGORIES else None
@@ -240,14 +240,15 @@ def describe(backend, frame, context='map', options=None, *, style_data=None, fo
             color, source = default_color, 'ui.object_inspector.describe.9659c81207'
         elif poi_color := props.get('outerPoiColor', props.get('poiColor')):
             rgb = ImageColor.getcolor(poi_color, 'RGB')
-            color = '#%02X%02X%02X' % mix_white(rgb, poi_tint_mix_white(buildings))
+            base = ImageColor.getcolor(poi_tint_base(style), 'RGB')
+            color = '#%02X%02X%02X' % mix_color(rgb, 1 - poi_contrast(buildings), base)
             source = 'ui.object_inspector.describe.1a1ef51c8d'
         else:
             color, source = default_color, 'building.category.fallback'
         depth = props.get('innerDepth', 0)
         if depth:
             amount = building_inner_lighten(buildings)
-            color = '#%02X%02X%02X' % mix_white(ImageColor.getcolor(color, 'RGB'), 1 - (1 - amount) ** depth)
+            color = '#%02X%02X%02X' % mix_color(ImageColor.getcolor(color, 'RGB'), 1 - (1 - amount) ** depth)
         fact('colorSource', i18n.tr('ui.object_inspector.describe.dcbc3f5adb'), value=i18n.tr(source))
         fact('poiColor', i18n.tr('ui.object_inspector.describe.4ff1d894c3'), value=display_color(color))
         category_fact('ui.object_inspector.describe.72c55cb5e7')

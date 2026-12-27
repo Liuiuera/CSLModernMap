@@ -46,7 +46,9 @@ def main() -> None:
     output = render_dir / "winui" / "Assets" / "Themes"
     output.mkdir(parents=True, exist_ok=True)
     for _, stem in THEME_CHOICES:
-        theme_thumb(stem).save(output / f"{stem}.png")
+        image = theme_thumb(stem)
+        image.save(output / f"{stem}.png")
+        image.save(render_dir.parent / "CSLModernMapRenderer.macOS" / "Resources" / "Themes" / f"{stem}.png")
 
 
 if __name__ == "__main__":

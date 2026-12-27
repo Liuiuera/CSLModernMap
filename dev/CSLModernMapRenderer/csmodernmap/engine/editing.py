@@ -4,6 +4,7 @@ from dataclasses import dataclass
 
 from .. import object_inspector as inspector
 from ..fonts import FontPicker
+from . import theme_pairing
 from ..i18n import tr
 from ..ribbon_schema import FIELDS
 from ..theme_metadata import style_categories
@@ -16,6 +17,7 @@ class _Edit:
     after: object
     binding: dict | None = None
     context: str = "map"
+    paired: tuple = ()
 
 
 _FIELD_COMMANDS = {"setField", "resetFields"}
@@ -71,6 +73,7 @@ class Editing:
         identity = self.backend.theme_stem
         before = self.backend.current_style_data()
         revision = None if identity in self.backend.user_themes else self.themes.revision(before)
+        previous = self.backend.user_themes
         result = invoke(method, params)
         after = self.backend.current_style_data()
         if not (commit and params.get("new")):
@@ -80,7 +83,8 @@ class Editing:
                 self.themes.preset_edit = (identity, revision, active)
                 before["name"] = after["name"]
             if before != after:
-                self._record(_Edit(("theme", active), before, after))
+                self._record(_Edit(("theme", active), before, after,
+                                   paired=theme_pairing.paired_history(self.backend, previous)))
                 if method in _THUMBNAIL_COMMANDS:
                     self.samples.thumbnail(active)
         if method == "acknowledgeThemeUpdate":
@@ -136,7 +140,11 @@ class Editing:
         if current != expected:
             raise RuntimeError(tr("ui.winui_engine.dispatch.8d612deac2"))
         if edit.binding is None:
-            self.backend.commit_current_theme(value)
+            replay = edit.paired
+            if replay and not redo:
+                other, before, after = replay
+                replay = other, after, before
+            self.backend.commit_current_theme(value, replay=replay)
             self.samples.thumbnail(self.backend.theme_stem)
         else:
             inspector.set_preference(self.backend, edit.binding, value, options)

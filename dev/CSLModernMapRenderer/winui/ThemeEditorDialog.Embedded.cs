@@ -29,13 +29,17 @@ internal sealed partial class ThemeEditorDialog
     public FrameworkElement NavigationContent => _navigationArea;
     public FrameworkElement PropertiesContent => IsEmbedded ? _embeddedProperties : _fieldsPanel;
     public string SelectedThemeId => _isNew ? "user_draft" : _theme;
-    public IEnumerable<(string Id, string Name, string? Preview)> ThemeGalleryChoices
+    internal IEnumerable<ThemeGalleryItem> ThemeGalleryChoices
     {
         get
         {
             foreach (var theme in _metadata.GetProperty("themes").EnumerateArray())
-                yield return (theme.GetProperty("id").GetString()!, theme.GetProperty("name").GetString()!, theme.GetProperty("preview").GetString());
-            if (_isNew) yield return (SelectedThemeId, _working["name"]!.GetValue<string>(), _baseTheme);
+                yield return ThemeGalleryItem.Read(theme);
+            if (_isNew)
+            {
+                var name = _working["name"]!.GetValue<string>();
+                yield return new ThemeGalleryItem(SelectedThemeId, name, _baseTheme, "personal", name);
+            }
         }
     }
     public event EventHandler? StateChanged;

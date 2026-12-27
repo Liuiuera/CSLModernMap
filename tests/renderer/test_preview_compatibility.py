@@ -4,14 +4,34 @@ import json
 import time
 from pathlib import Path
 
-from PIL import Image
+from PIL import Image, ImageChops, ImageOps
 import pytest
 
 from csmodernmap import gui_render_worker
 from csmodernmap.cmm import DocumentSession, load_document
 from csmodernmap.ui_contracts import ContextMode
 from csmodernmap.guir_backend import GuirBackend
+from csmodernmap.preview_server import poi_atlas
 from csmodernmap.winui_engine import EngineServer, LoopScheduler
+
+
+@pytest.mark.parametrize("appearance", ["light", "dark"])
+def test_preview_and_html_keep_original_icon_outline(appearance):
+    directory, index = poi_atlas(appearance)
+    library = directory.parents[1]
+    if appearance == "dark":
+        library /= "dark"
+    with Image.open(directory / "poi-sprite.png") as atlas:
+        for filename, entry in index.items():
+            x, y = entry["x"], entry["y"]
+            assert (entry["width"], entry["height"], entry["pixelRatio"]) == (48, 48, 2)
+            tile = atlas.crop((x, y, x + 48, y + 48))
+            with Image.open(library / filename) as source:
+                icon = ImageOps.contain(source.convert("RGBA"), (44, 44), Image.Resampling.LANCZOS)
+            # The artwork already includes its rim. A second halo clips the four sides.
+            alpha = Image.new("L", tile.size)
+            alpha.paste(icon.getchannel("A"), ((48 - icon.width) // 2, (48 - icon.height) // 2))
+            assert ImageChops.difference(tile.getchannel("A"), alpha).getextrema()[1] <= 1, filename
 
 
 @pytest.fixture

@@ -7,6 +7,7 @@ from pathlib import Path
 import uuid
 
 from .. import theme_library
+from . import theme_pairing
 from .theme_catalog import PRESET_LABELS, personal_name, validate_personal_name
 from ..fonts import FontPicker
 from ..i18n import tr
@@ -130,6 +131,9 @@ class Themes:
             "commitThemeDraft": self.commit,
             "deleteTheme": self.delete,
             "setTheme": self.select,
+            "getThemeAppearance": lambda p: theme_pairing.info(self.backend),
+            "setThemeAppearance": lambda p: theme_pairing.configure(self.backend, p),
+            "resolveThemeAppearance": self.resolve_appearance,
             "getThemeUpdate": lambda p: {"notice": self.notice(include_handled=True, identity=p.get("theme"))},
             "acknowledgeThemeUpdate": self.acknowledge,
         }
@@ -166,6 +170,8 @@ class Themes:
         result = {
             "theme": backend.theme_stem, "themes": backend.theme_choices(),
             "themeRevision": self.revision(style),
+            "themeAppearanceTitle": tr("gui.theme.pair.title"),
+            "themeGroupLabels": {key: tr("gui.theme.pair." + key) for key in ("light", "dark")} | {"personal": tr("gui.theme.personal")},
             "themeLoadError": backend.theme_load_error, "themeUpdate": notice,
             "fields": fields, "fonts": picker.options,
             "fieldSchema": {key: ribbon_field_metadata(style, key) for key in FIELDS},
@@ -365,6 +371,13 @@ class Themes:
             self.backend.delete_personal_theme(identity)
             self.samples.forget(identity)
         return {"deleted": identity, "draft": self.draft()}
+
+    def resolve_appearance(self, params):
+        result = theme_pairing.resolve(self.backend, params)
+        for option in result.get("options", ()):
+            if not option["builtin"] and option["preview"] is None:
+                self.samples.queue_thumbnail(option["id"])
+        return result
 
     def select(self, params):
         changed = self.backend.set_theme(str(params["theme"]))

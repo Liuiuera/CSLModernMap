@@ -1,10 +1,20 @@
 {
   "schemaVersion": 1,
   "fromVersion": "6.7.3",
-  "toVersion": "6.7.5",
+  "toVersion": "6.8",
   "sourceRevision": "e0d7044c55331fa17f5c886bd862c7c888b25d0d",
   "themes": {
     "bright": [
+      {
+        "path": [
+          "poi_icons",
+          "bg_circle_size"
+        ],
+        "beforeExists": true,
+        "afterExists": true,
+        "before": 34.0,
+        "after": 26.0
+      },
       {
         "path": [
           "terrain",
@@ -57,6 +67,16 @@
         "afterExists": true,
         "before": "#EBF0CF",
         "after": "#F2F0E6"
+      },
+      {
+        "path": [
+          "poi_icons",
+          "bg_circle_size"
+        ],
+        "beforeExists": true,
+        "afterExists": true,
+        "before": 34.0,
+        "after": 26.0
       },
       {
         "path": [
@@ -533,6 +553,16 @@
     "dark": [
       {
         "path": [
+          "poi_icons",
+          "bg_circle_size"
+        ],
+        "beforeExists": true,
+        "afterExists": true,
+        "before": 30.0,
+        "after": 24.0
+      },
+      {
+        "path": [
           "railway",
           "cablecar",
           "decoration_length"
@@ -965,6 +995,16 @@
     "warm_natural": [
       {
         "path": [
+          "poi_icons",
+          "bg_circle_size"
+        ],
+        "beforeExists": true,
+        "afterExists": true,
+        "before": 30.0,
+        "after": 24.0
+      },
+      {
+        "path": [
           "terrain",
           "elevation_mode"
         ],
@@ -996,6 +1036,16 @@
       }
     ],
     "vintage": [
+      {
+        "path": [
+          "poi_icons",
+          "bg_circle_size"
+        ],
+        "beforeExists": true,
+        "afterExists": true,
+        "before": 30.0,
+        "after": 24.0
+      },
       {
         "path": [
           "terrain",
@@ -1033,8 +1083,29 @@
     "6.7.4": {
       "sourceRevision": "a92179a48438ab5d71c0d4eac73edbf97bfa0ec8",
       "themes": {
-        "bright": [],
+        "bright": [
+          {
+            "path": [
+              "poi_icons",
+              "bg_circle_size"
+            ],
+            "beforeExists": true,
+            "afterExists": true,
+            "before": 34.0,
+            "after": 26.0
+          }
+        ],
         "dark": [
+          {
+            "path": [
+              "poi_icons",
+              "bg_circle_size"
+            ],
+            "beforeExists": true,
+            "afterExists": true,
+            "before": 30.0,
+            "after": 24.0
+          },
           {
             "path": [
               "railway",
@@ -1438,6 +1509,16 @@
         "modern": [
           {
             "path": [
+              "poi_icons",
+              "bg_circle_size"
+            ],
+            "beforeExists": true,
+            "afterExists": true,
+            "before": 34.0,
+            "after": 26.0
+          },
+          {
+            "path": [
               "railway",
               "cablecar",
               "decoration_length"
@@ -1820,8 +1901,29 @@
             "after": 1.1
           }
         ],
-        "satellite": [],
+        "satellite": [
+          {
+            "path": [
+              "poi_icons",
+              "bg_circle_size"
+            ],
+            "beforeExists": true,
+            "afterExists": true,
+            "before": 30.0,
+            "after": 24.0
+          }
+        ],
         "urban_white": [
+          {
+            "path": [
+              "poi_icons",
+              "bg_circle_size"
+            ],
+            "beforeExists": true,
+            "afterExists": true,
+            "before": 34.0,
+            "after": 26.0
+          },
           {
             "path": [
               "railway",
@@ -2219,10 +2321,121 @@
             "after": 1.1
           }
         ],
-        "vintage": [],
-        "warm_natural": []
+        "vintage": [
+          {
+            "path": [
+              "poi_icons",
+              "bg_circle_size"
+            ],
+            "beforeExists": true,
+            "afterExists": true,
+            "before": 30.0,
+            "after": 24.0
+          }
+        ],
+        "warm_natural": [
+          {
+            "path": [
+              "poi_icons",
+              "bg_circle_size"
+            ],
+            "beforeExists": true,
+            "afterExists": true,
+            "before": 30.0,
+            "after": 24.0
+          }
+        ]
+      }
+    },
+    "6.7.5": {
+      "sourceRevision": "de714a82f653d574cc39311232ff9032e43d15b7",
+      "themes": {
+        "bright": [
+          {
+            "path": [
+              "poi_icons",
+              "bg_circle_size"
+            ],
+            "beforeExists": true,
+            "afterExists": true,
+            "before": 34.0,
+            "after": 26.0
+          }
+        ],
+        "dark": [
+          {
+            "path": [
+              "poi_icons",
+              "bg_circle_size"
+            ],
+            "beforeExists": true,
+            "afterExists": true,
+            "before": 30.0,
+            "after": 24.0
+          }
+        ],
+        "modern": [
+          {
+            "path": [
+              "poi_icons",
+              "bg_circle_size"
+            ],
+            "beforeExists": true,
+            "afterExists": true,
+            "before": 34.0,
+            "after": 26.0
+          }
+        ],
+        "satellite": [
+          {
+            "path": [
+              "poi_icons",
+              "bg_circle_size"
+            ],
+            "beforeExists": true,
+            "afterExists": true,
+            "before": 30.0,
+            "after": 24.0
+          }
+        ],
+        "urban_white": [
+          {
+            "path": [
+              "poi_icons",
+              "bg_circle_size"
+            ],
+            "beforeExists": true,
+            "afterExists": true,
+            "before": 34.0,
+            "after": 26.0
+          }
+        ],
+        "vintage": [
+          {
+            "path": [
+              "poi_icons",
+              "bg_circle_size"
+            ],
+            "beforeExists": true,
+            "afterExists": true,
+            "before": 30.0,
+            "after": 24.0
+          }
+        ],
+        "warm_natural": [
+          {
+            "path": [
+              "poi_icons",
+              "bg_circle_size"
+            ],
+            "beforeExists": true,
+            "afterExists": true,
+            "before": 30.0,
+            "after": 24.0
+          }
+        ]
       }
     }
   },
-  "revision": "bdc97dc94179d53b5b5eee7c6e74b78d3064d9a7f43962d2a32903ceaac735a1"
+  "revision": "cda1f073bb6d4c5ea46742521dbfde0142929bc2c41c2dd61e05f2dd9e59de01"
 }

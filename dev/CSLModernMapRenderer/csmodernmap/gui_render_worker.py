@@ -396,7 +396,9 @@ def _render_transit_base(job, document, session, canvas_size, region, *, progres
             mask = 0.0
     mask = max(0.0, min(1.0, mask))
     if mask > 0:
-        image = Image.blend(image, Image.new("RGB", image.size, (255, 255, 255)), mask)
+        canvas = renderer.style.data.get("canvas", {})
+        mask_color = canvas["background"] if canvas.get("dark_overlays") else "white"
+        image = Image.blend(image, Image.new("RGB", image.size, mask_color), mask)
     if ordinary_mode == "visible" and ordinary_image is not None:
         image = Image.alpha_composite(image.convert("RGBA"), ordinary_image.convert("RGBA")).convert("RGB")
     return image, renderer

@@ -458,7 +458,7 @@ traffic:
   busy: '#D85B4A'
 poi_icons:
   icon_size: 22.0
-  bg_circle_size: 30.0
+  bg_circle_size: 24.0
   name_size: 13.0
   name_offset: 3.0
   grid_size: 90.0

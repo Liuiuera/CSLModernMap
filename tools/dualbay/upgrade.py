@@ -94,28 +94,30 @@ def public_profile(parent, key, profile, *, apply=False):
                 assert theme["railway"]["train"]["width"] == 6.25
 
         notice = state["themeUpdate"]
-        if key == "6.7.5":
-            assert notice is None
-        else:
-            assert notice["theme"] == identity and notice["toVersion"] == "6.7.5"
-            if legacy:
-                assert notice["fromVersion"] == "6.7.3"
-            else:
-                assert notice["fromVersion"] == "6.7.4" and len(notice["changes"]) == 34
-            if chained:
-                assert not any(row["conflict"] for row in notice["changes"])
-            elif not legacy:
-                conflict, = [row for row in notice["changes"] if row["conflict"]]
-                assert conflict["path"] == ["railway", "train", "width"]
-                assert (conflict["before"], conflict["after"]) == (6.25, 2.7)
-            engine.call("acknowledgeThemeUpdate", apply=apply, theme=identity,
-                        revision=notice["revision"], sourceDigest=notice["sourceDigest"])
-            assert engine.snapshot()["themeUpdate"] is None
+        latest = key.startswith("6.7.5-")
+        origin = "6.7.3" if legacy else "6.7.5" if latest else "6.7.4"
+        assert notice["theme"] == identity and notice["toVersion"] == "6.8"
+        assert notice["fromVersion"] == origin
+        changes = {tuple(row["path"]): row for row in notice["changes"]}
+        if latest:
+            # 6.7.5 已采用新版铁路样式，不能再次提议覆盖玩家的线宽。
+            assert not any(path[0] == "railway" for path in changes)
+        elif not legacy and not chained:
+            width = changes["railway", "train", "width"]
+            assert width["conflict"] and (width["before"], width["after"]) == (6.25, 2.7)
+        if not legacy:
+            circle = changes["poi_icons", "bg_circle_size"]
+            assert circle["after"] == 26 and circle["conflict"] == chained
+        engine.call("acknowledgeThemeUpdate", apply=apply, theme=identity,
+                    revision=notice["revision"], sourceDigest=notice["sourceDigest"])
+        assert engine.snapshot()["themeUpdate"] is None
 
         expected = deepcopy(theme)
         if apply:
-            expected["railway"] = engine.call("getThemeDraft", theme="modern")["data"]["railway"]
-            assert expected["railway"]["train"]["width"] == 2.7
+            expected["poi_icons"]["bg_circle_size"] = 26
+            if not latest:
+                expected["railway"] = engine.call("getThemeDraft", theme="modern")["data"]["railway"]
+                assert expected["railway"]["train"]["width"] == 2.7
         assert engine.call("getThemeDraft")["data"] == expected
         with Image.open(engine.png("迁移后", 1024)) as image:
             assert image.size == (1024, 1024) and image.convert("RGB").getpixel((572, 469)) == (18, 95, 173)
@@ -132,7 +134,11 @@ def public_profile(parent, key, profile, *, apply=False):
         old = source["user_themes"][identity]["data"]
         if apply:
             assert yaml.safe_load(copies[0].read_bytes()) == old
-            assert saved["data"] == dict(old, railway=expected["railway"])
+            updated = deepcopy(old)
+            updated["poi_icons"]["bg_circle_size"] = 26
+            if not latest:
+                updated["railway"] = expected["railway"]
+            assert saved["data"] == updated
         else:
             assert saved["data"] == old
 
@@ -209,7 +215,8 @@ def bad_origin(parent, profile):
         engine.start()
         state = engine.snapshot()
         assert state["theme"] == values["style_var"] and state["themeUpdate"] is None
-        assert len([p for p in state["themes"] if p["builtin"]]) == 7 and not state["layers"]["building"]
+        assert {"modern", "modern_dark"} <= {p["id"] for p in state["themes"] if p["builtin"]}
+        assert not state["layers"]["building"]
         assert state["fields"]["water.color"] == "#125FAD"
     assert read(user / "settings.json")["values"]["user_themes"] == values["user_themes"]
     parent.record("upgrade", "invalid-origin", gallery=True, preserved=True)
@@ -218,7 +225,7 @@ def bad_origin(parent, profile):
 def run(engine):
     profiles = json.loads(gzip.decompress(PROFILES.read_bytes()))
     for version in ("6.7.2f4", "6.7.3", "6.7.3-via-6.7.4f1", "6.7.4f1", "6.7.5"):
-        choices = ("keep", "apply") if version == "6.7.4f1" else ("",)
+        choices = ("keep", "apply") if version in ("6.7.4f1", "6.7.5") else ("",)
         for choice in choices:
             key = f"{version}-{choice}" if choice else version
             try:

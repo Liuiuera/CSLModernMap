@@ -3,25 +3,39 @@ using Microsoft.UI.Xaml.Media.Imaging;
 
 namespace CSLModernMapWinUI;
 
+internal readonly record struct ThemeGalleryItem(string Id, string Name, string? PreviewId, string Group, string GalleryName)
+{
+    public static ThemeGalleryItem Read(System.Text.Json.JsonElement theme) => new(
+        theme.GetProperty("id").GetString()!, theme.GetProperty("name").GetString()!, theme.GetProperty("preview").GetString(),
+        theme.GetProperty("group").GetString()!, theme.GetProperty("galleryName").GetString()!);
+}
+
 public sealed class ThemeGalleryChoice
 {
-    public ThemeGalleryChoice(string id, string name, string? previewId)
+    internal ThemeGalleryChoice(ThemeGalleryItem item)
     {
-        Id = id;
-        Name = name;
-        PreviewId = previewId ?? (id.StartsWith("user_", StringComparison.Ordinal) ? null : id);
-        if (PreviewId is not null)
+        Item = item;
+        var previewId = item.PreviewId;
+        if (previewId is not null)
         {
-            var uri = PreviewId.StartsWith("file:", StringComparison.OrdinalIgnoreCase)
-                ? new Uri(PreviewId) : new Uri($"ms-appx:///Assets/Themes/{PreviewId}.png");
+            var uri = previewId.StartsWith("file:", StringComparison.OrdinalIgnoreCase)
+                ? new Uri(previewId) : new Uri($"ms-appx:///Assets/Themes/{previewId}.png");
             Preview = new BitmapImage { CreateOptions = uri.IsFile ? BitmapCreateOptions.IgnoreImageCache : BitmapCreateOptions.None,
                 UriSource = uri };
         }
     }
 
-    public string Id { get; }
-    public string Name { get; }
-    public string Category => UiLanguage.Text(Id.StartsWith("user_", StringComparison.Ordinal) ? "ThemeEditor_Personal" : "ThemeEditor_Builtins");
-    public string? PreviewId { get; }
+    internal ThemeGalleryItem Item { get; }
+    public string Id => Item.Id;
+    public string Name => Item.Name;
+    public string Group => Item.Group;
+    public string GalleryName => Item.GalleryName;
+    public string Category => GroupTitle(Group);
+    internal static int GroupOrder(string group) => group switch { "light" => 0, "dark" => 1, _ => 2 };
+    internal static string GroupTitle(string group) => UiLanguage.Text(group switch {
+        "light" => "MainWindow_File_BuildFileMenu_AA0819DFC4",
+        "dark" => "MainWindow_File_BuildFileMenu_A6B75D0680",
+        _ => "ThemeEditor_Personal"
+    });
     public BitmapImage? Preview { get; }
 }

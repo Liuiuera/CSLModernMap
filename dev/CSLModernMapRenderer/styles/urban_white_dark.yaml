@@ -1,0 +1,493 @@
+name: 城市白图（深色）
+description: 保留城市白图的单色建筑和灰阶道路，以蓝色水域和深绿林地辅助定位。
+canvas:
+  width: 4096
+  height: 4096
+  background: '#17191C'
+  dark_overlays: true
+terrain:
+  elevation_colors:
+  - threshold: 0
+    color: '#17191C'
+  mode: simple
+  elevation_mode: stepped
+  hillshade:
+    enabled: false
+    intensity: 0.3
+    azimuth: 315.0
+    altitude: 45.0
+    large_scale_meters: 320.0
+    small_scale_meters: 0.0
+    large_scale_weight: 0.35
+    small_scale_weight: 0.65
+water:
+  color: '#183749'
+  border: '#29536A'
+  border_width: 0.0
+built_area:
+  enabled: true
+  cell_meters: 8.0
+  color: '#1A1C1F'
+  buffer_meters: 60.0
+  smooth_blur: 2.0
+  smooth_iters: 6
+  contour_upscale: 2
+  edge_meters: 8.0
+forest:
+  color: '#263C32'
+land_use:
+  enabled: false
+  detail: base
+  cell_meters: 16.0
+  smooth_blur: 1.5
+  smooth_iters: 3
+  contour_upscale: 2
+  alpha: 110
+  colors:
+    green: '#263C32'
+    public: '#524B5B'
+    residential: '#3C4A48'
+    industrial: '#5C4E40'
+    office: '#445060'
+    publictransport: '#3A5763'
+    commercial: '#57464F'
+district:
+  enabled: false
+  border: '#B4BBC0'
+  border_width: 1.5
+  fill_alpha: 90
+  fill_colors:
+  - '#41543F'
+  - '#5B4E39'
+  - '#3B4F67'
+  - '#5E475D'
+  - '#5D5738'
+  - '#365658'
+  - '#5F4240'
+  - '#4D4760'
+  smooth_blur: 1.0
+  smooth_iters: 3
+  contour_upscale: 2
+zone:
+  enabled: false
+  border: '#9EA6AD'
+  border_width: 0.0
+  fill_alpha: 180
+  fill: '#273832'
+  smooth_blur: 1.0
+  smooth_iters: 3
+  contour_upscale: 2
+roads:
+  highway:
+    fill: '#C0C6CA'
+    border: '#C0C6CA'
+    border_width: 1.5
+    line_width: 3.8
+    footprint_scale: 1.0
+  main:
+    fill: '#8E979F'
+    border: '#8E979F'
+    border_width: 1.2
+    line_width: 5.3
+    footprint_scale: 1.0
+  branch:
+    fill: '#50585E'
+    border: '#50585E'
+    border_width: 0.8
+    line_width: 2.9
+    footprint_scale: 1.0
+  special:
+    fill: '#42494E'
+    border: '#181C20'
+    border_width: 0.8
+    line_width: 8.90003
+    footprint_scale: 1.0
+  beautification:
+    fill: '#343A3D'
+    border: '#161A1E'
+    border_width: 0.5
+    line_width: 1.697
+    footprint_scale: 1.0
+  quay:
+    fill: '#343A3D'
+    border: '#161A1E'
+    border_width: 0.5
+    footprint_scale: 0.5
+    line_width: 5.688888888888889
+  opacity: 1.0
+buildings:
+  default: '#292C30'
+  border: '#202327'
+  poi_tint:
+    contrast: 0.38
+  border_width: 0.8
+  shadow:
+    enabled: false
+    offset:
+    - 2.0
+    - 2.0
+    color: '#00000012'
+  color_mode: uniform
+  category_colors:
+    residential:
+      enabled: false
+      color: '#292C30'
+    commercial:
+      enabled: false
+      color: '#3E4246'
+    office:
+      enabled: false
+      color: '#3E4651'
+    industrial:
+      enabled: false
+      color: '#443F39'
+    police:
+      enabled: false
+      color: '#292C30'
+    prison:
+      enabled: false
+      color: '#292C30'
+    fire:
+      enabled: false
+      color: '#292C30'
+    healthcare:
+      enabled: false
+      color: '#4B3D43'
+    deathcare:
+      enabled: false
+      color: '#292C30'
+    education:
+      enabled: false
+      color: '#4A453C'
+    administration:
+      enabled: false
+      color: '#292C30'
+    transport:
+      enabled: false
+      color: '#364450'
+    parking:
+      enabled: false
+      color: '#292C30'
+    post_telecom:
+      enabled: false
+      color: '#292C30'
+    electricity:
+      enabled: false
+      color: '#292C30'
+    water:
+      enabled: false
+      color: '#292C30'
+    garbage:
+      enabled: false
+      color: '#292C30'
+    maintenance:
+      enabled: false
+      color: '#292C30'
+    park:
+      enabled: false
+      color: '#283030'
+    amusement:
+      enabled: false
+      color: '#292C30'
+    culture:
+      enabled: false
+      color: '#44404A'
+    decoration:
+      enabled: false
+      color: '#292C30'
+    unclassified:
+      enabled: false
+      color: '#292C30'
+  inner_lighten: 0.045
+procedural_objects:
+  colors:
+    geometry: '#222428'
+    building: '#292C30'
+    prop: '#3B3E42'
+    tree: '#263C32'
+    street_furn: '#383E42'
+    sign: '#746146'
+    unknown: '#292C30'
+  border: '#202327'
+  border_width: 0.8999999999999999
+  custom_color_alpha: 0.0
+railway:
+  train:
+    line: '#595D66'
+    dash: '#C0C7D2'
+    width: 2.7
+    station_width: 4.4
+    dash_width: 1.2
+    pattern:
+    - 3
+    - 4
+    station_core: true
+  tram:
+    line: '#67523E'
+    dash: '#D5B696'
+    width: 1.1
+    station_width: 2.0
+    dash_width: 0.65
+    pattern:
+    - 3
+    - 7
+    road_casing: '#121519'
+    road_line:
+      highway: '#FFFFFF'
+    road_casing_width: 2.3
+  metro:
+    line: '#5E495C'
+    dash: '#C7A9C4'
+    width: 1.9
+    station_width: 3.4
+    dash_width: 0.85
+    pattern:
+    - 2.5
+    - 3
+  monorail:
+    line: '#425E5E'
+    dash: '#9EC8C6'
+    width: 2.5
+    station_width: 3.8
+    dash_width: 0.85
+    continuous_core: true
+    station_core: true
+  cablecar:
+    line: '#7D7872'
+    width: 1.0
+    station_width: 2.2
+    dash_width: 2.0
+    decoration_span: 14.0
+    decoration_length: 2.2
+    decoration_width: 1.0
+transports:
+  enabled:
+  - Metro
+  - Train
+  - Monorail
+  - Tram
+  - CableCar
+  - Ship
+  - Ferry
+  - Bus
+  - Trolleybus
+  - Airplane
+  - Helicopter
+  auto_color: false
+  width: 2.55
+  smooth: 10
+  transit_view:
+    mask_intensity: 0.6
+    label_size: 15.0
+    label_merge_dist: 40.0
+    label_candidate_interval: 110.0
+    label_clearance_padding: 14.0
+  types:
+    Metro:
+      width: 2.55
+      dash: []
+    Train:
+      width: 2.7
+      dash: []
+    Monorail:
+      width: 2.25
+      dash: []
+    Tram:
+      width: 2.1
+      dash: []
+    CableCar:
+      width: 2.1
+      dash: []
+    Ship:
+      width: 2.325
+      dash:
+      - 8.0
+      - 6.0
+      color: '#62B3ED'
+    Ferry:
+      width: 2.325
+      dash:
+      - 8.0
+      - 6.0
+      color: '#62B3ED'
+    Bus:
+      width: 1.875
+      dash: []
+      color: '#91ABBD'
+    Trolleybus:
+      width: 1.875
+      dash:
+      - 4.0
+      - 4.0
+      color: '#9CB8A2'
+    Airplane:
+      width: 2.1
+      dash:
+      - 10.0
+      - 8.0
+      color: '#B7B1D5'
+    Helicopter:
+      width: 1.6500000000000001
+      dash:
+      - 6.0
+      - 6.0
+      color: '#B7B1D5'
+  label:
+    enabled: true
+    font: SimHei
+    min_zoom: 0.5
+    size: 14.0
+    padding: 8.5
+    border_width: 1.5
+    bg: '#292C30'
+    repeat_interval: 600.0
+    min_gap: 350.0
+    max_per_line: 4
+    capture_padding: 3.0
+    title_size: 76.0
+    gap: 28.0
+    column_gap: 84.0
+    swatch_width: 132.0
+    swatch_height: 48.0
+    border_radius: 27.0
+    margin: 70.0
+    shadow_blur: 21.0
+    shadow_offset: 10.0
+    border: '#50585E'
+  station:
+    border_width: 2
+    names:
+      size: 11.0
+      gap: 5.0
+      stroke_width: 1.0
+      color: '#CED3D6'
+      transfer_color: '#F1F3F4'
+      stroke_fill: '#121519'
+    diameter: 15.0
+    fill: '#F1F3F4'
+    outline: '#A1A9B0'
+  line:
+    light_outline:
+      width: 2.4
+    halo_color: '#414447'
+poi_icons:
+  enabled: true
+  icons_dir: cn_icons
+  icon_size: 24.0
+  grid_size: 120.0
+  max_per_cell: 2
+  min_priority: 10
+  bg_circle: false
+  bg_circle_size: 26.0
+  show_name: true
+  name_size: 13.0
+  name_offset: 3.0
+  merge_enabled: true
+  merge_distance: 48.0
+  facility_hierarchy:
+    enabled: true
+    children_enabled: true
+    child_min_zoom: 1.0
+    area_labels_enabled: true
+  categories: []
+  hidden_categories:
+  - traffic_light
+  - highway_entrance
+  - highway_exit
+  font: SimHei
+  icon_gap: 3.0
+  symbol_padding: 2.0
+  name_padding: 4.0
+  name_stroke_width: 2
+  appearance: dark
+  name_color: '#C3CACE'
+  name_stroke: '#121519'
+labels:
+  district:
+    font: PingFang SC
+    size: 20.4
+    color: '#F1F3F4'
+    stroke: '#121519'
+    stroke_width: 3.2
+    bold: true
+    stroke_blur: 0.0
+  road:
+    font: PingFang SC
+    size: 7.0
+    color: '#CED3D6'
+    stroke: '#121519'
+    stroke_width: 1.0
+    stroke_blur: 0.0
+    by_level:
+      highway:
+        size: 11.200000000000001
+        stroke_width: 1.6
+      main:
+        size: 8.75
+        stroke_width: 1.25
+      special:
+        size: 5.25
+        stroke_width: 0.75
+      beautification:
+        size: 5.25
+        stroke_width: 0.75
+      quay:
+        size: 5.25
+        stroke_width: 0.75
+  building:
+    font: PingFang SC
+    size: 16.0
+    color: '#CED3D6'
+    stroke: '#121519'
+    stroke_width: 1.5
+  park:
+    font: PingFang SC
+    size: 14.0
+    color: '#9AC5A7'
+    stroke: '#121519'
+    stroke_width: 1.5
+  stop:
+    font: PingFang SC
+    size: 20.0
+    color: '#92C4E8'
+    stroke: '#121519'
+    stroke_width: 1.5
+  road_repeat: 400.0
+  padding: 4.0
+watermark:
+  enabled: true
+  mod_name: CSLModernMap
+  font: PingFang SC
+  position: left_bottom
+  font_size: 12
+  separator: ' · '
+  margin:
+    x: 20.0
+    y: 20.0
+  padding:
+    x: 12.0
+    y: 6.0
+  border_radius: 6.0
+  background: transparent
+  time_format: '%Y-%m-%d %H:%M:%S'
+  city_color: '#F1F3F4'
+  info_color: '#CED3D6'
+  meta_color: '#A9AEB1'
+  content:
+    mod_name: true
+    city_name: true
+    render_time: true
+    style_name: true
+    resolution: true
+    traffic_time: true
+    custom_text: false
+satellite:
+  preset: original
+  intensity: 100
+  quality: original
+traffic:
+  free: '#49C58A'
+  slow: '#F0C252'
+  busy: '#F5685F'
+  no_data_color: '#3C4247'
+size_contract: pixel-v2
