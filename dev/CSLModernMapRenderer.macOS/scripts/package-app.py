@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build a relocatable Intel test bundle without changing the Qt environment."""
+"""Build a relocatable Intel test bundle."""
 from pathlib import Path
 import argparse
 import hashlib
@@ -8,6 +8,8 @@ import os
 import plistlib
 import shutil
 import subprocess
+
+from install_launchers import install_launchers, install_version
 
 source = Path(__file__).resolve().parents[1]
 repo = source.parents[1]
@@ -44,42 +46,17 @@ def copy_tree(src, dest, *, skip_root=()):
         return result
     shutil.copytree(src, dest, symlinks=True, ignore=ignore)
 
-def copy_pyside_runtime(src, dest):
-    # The shared engine needs geometry only. Keep the complete linked
-    # frameworks and platform plugins, not Qt's GUI development toolchain.
-    paths = [
-        '__init__.py', '_config.py', '_git_pyside_version.py', 'support',
-        'QtCore.abi3.so', 'QtGui.abi3.so', 'QtCore.pyi', 'QtGui.pyi',
-        '__feature__.pyi', 'py.typed', 'PySide6_Essentials.json',
-        'Qt/lib/QtCore.framework', 'Qt/lib/QtGui.framework',
-        'Qt/lib/QtDBus.framework', 'Qt/plugins/platforms',
-    ]
-    libraries = list(src.glob('libpyside6.abi3.*.dylib'))
-    if len(libraries) != 1:
-        raise RuntimeError('Expected exactly one PySide6 runtime library.')
-    paths.append(libraries[0].name)
-    for name in paths:
-        item = src / name
-        target = dest / name
-        target.parent.mkdir(parents=True, exist_ok=True)
-        if item.is_dir():
-            copy_tree(item, target)
-        else:
-            shutil.copy2(item, target)
-
 copy_tree(args.runtime.resolve(), engine / 'python')
 packages = engine / 'python/lib/python3.13/site-packages'
 packages.mkdir(parents=True, exist_ok=True)
 # Include distribution license/metadata alongside every dependency.
-excluded = {'nuitka', '_pytest', 'pytest', 'pygments', 'iniconfig', 'pluggy', 'ordered_set', 'zstandard', 'playwright', 'greenlet', 'pyee', 'ds_store', 'mac_alias'}
+excluded = {'pyside6', 'pyside6_essentials', 'pyside6_addons', 'shiboken6', 'nuitka', '_pytest', 'pytest', 'pygments', 'iniconfig', 'pluggy', 'ordered_set', 'zstandard', 'playwright', 'greenlet', 'pyee', 'ds_store', 'mac_alias'}
 for item in args.site_packages.resolve().iterdir():
     key = item.name.lower().split('-')[0].split('.')[0]
     if key in excluded or item.name == '__pycache__':
         continue
     dest = packages / item.name
-    if item.name == 'PySide6':
-        copy_pyside_runtime(item, dest)
-    elif item.is_dir():
+    if item.is_dir():
         copy_tree(item, dest)
     else:
         shutil.copy2(item, dest)
@@ -95,29 +72,7 @@ copy_tree(repo / 'dev/third_party/rmp/dist-embed', renderer / 'viewer/dist/rmp')
 copy_tree(repo / 'assets/cn_icons', engine / 'project/assets/cn_icons')
 shutil.copy2(renderer_source / 'main.py', renderer / 'main.py')
 shutil.copy2(repo / 'version.json', engine / 'project/version.json')
-launcher = engine / 'run-engine'
-launcher.write_text('''#!/bin/bash
-set -euo pipefail
-ENGINE_DIR="$(cd "$(dirname "$0")" && pwd)"
-export PYTHONNOUSERSITE=1
-export PYTHONDONTWRITEBYTECODE=1
-unset PYTHONPATH PYTHONHOME
-exec "$ENGINE_DIR/python/bin/python3.13" "$ENGINE_DIR/project/dev/CSLModernMapRenderer/main.py" engine
-''')
-launcher.chmod(0o755)
-cli = app / 'Contents/MacOS/cmm'
-cli.write_text('''#!/bin/bash
-set -euo pipefail
-ENGINE_DIR="$(cd "$(dirname "$0")/../Resources/engine" && pwd)"
-export PYTHONNOUSERSITE=1
-export PYTHONDONTWRITEBYTECODE=1
-unset PYTHONPATH PYTHONHOME
-exec "$ENGINE_DIR/python/bin/python3.13" "$ENGINE_DIR/project/dev/CSLModernMapRenderer/main.py" cli "$@"
-''')
-cli.chmod(0o755)
-shutil.copy2(repo / 'docs/CLI.md', resources / 'CLI.md')
-(resources / 'examples').mkdir(exist_ok=True)
-shutil.copy2(repo / 'examples/cli-lines.cmm', resources / 'examples')
+install_launchers(app, repo)
 license_dir = resources / 'Licenses'
 license_dir.mkdir(exist_ok=True)
 shutil.copy2(repo / 'LICENSE', license_dir / 'CSLModernMap-LICENSE')
@@ -132,13 +87,7 @@ for project in (repo / 'dev/CSLModernMapRenderer/viewer', repo / 'dev/third_part
                 dest = license_dir / project.name / src.relative_to(project / 'node_modules')
                 dest.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(src, dest)
-version = json.loads((repo / 'version.json').read_text())
-plist_path = app / 'Contents/Info.plist'
-plist = plistlib.loads(plist_path.read_bytes())
-plist['CFBundleShortVersionString'] = version['assembly_version'].rsplit('.', 1)[0]
-plist['CFBundleVersion'] = version['assembly_version']
-plist['CSLModernMapVersion'] = version.get('macos_version', version['version'])
-plist_path.write_bytes(plistlib.dumps(plist))
+version = install_version(app, repo)
 # Sign nested binaries first. Keep symlinks untouched.
 macho = []
 magic = {b'\xcf\xfa\xed\xfe', b'\xce\xfa\xed\xfe', b'\xca\xfe\xba\xbe', b'\xca\xfe\xba\xbf'}

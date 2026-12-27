@@ -1,3 +1,6 @@
+import {edgesById} from './geometry';
+import type {DrivingGeometry, RoutePaints} from './route-geometry';
+import type {NavigationRoadStyle} from './route-layers';
 import RoutingWorker from './worker?worker&inline';
 import {RoutingError} from './types';
 import type {DrivingCandidate, DrivingPreferences, Identity, NavigationPackage, RoutingProfile, Snap, SnapTarget, TransitCandidate, XYZ} from './types';
@@ -60,6 +63,18 @@ export class RoutingClient {
   async drivingCandidates(origin: Snap, destination: Snap, preferences: DrivingPreferences = {}): Promise<DrivingCandidate[]> {
     await this.initialize();
     return await this.send('drivingCandidatesQuery', {...preferences, origin, destination}, 20000) as DrivingCandidate[];
+  }
+
+  async prepareDrivingRoutes(candidates: DrivingCandidate[], style: NavigationRoadStyle): Promise<DrivingGeometry[]> {
+    await this.initialize();
+    // Worker 已持有路网，只传候选路线涉及的道路样式。
+    const edges = edgesById(this.data.edges), paints: RoutePaints = new Map();
+    for (const {route} of candidates) for (const {edgeId} of route.traversals) {
+      if (paints.has(edgeId)) continue;
+      const edge = edges.get(edgeId)!;
+      paints.set(edgeId, {properties: style.properties(edge), width: style.widthMeters(edge)});
+    }
+    return await this.send('prepareDrivingRoutes', {candidates, paints}, 20000) as DrivingGeometry[];
   }
 
   cancel(): void {

@@ -9,6 +9,7 @@ from math import ceil, floor
 from typing import Any, Iterable, Mapping
 
 from ...built_area import WORLD_MIN
+from ...building_names import game_building_name
 from ...cmm.grid_outline import GridOutline
 from ...cmm import DisplayName, FacilityGroup, Polygon, SemanticLevel, Vec2, Vec3
 from .classifier import functional_area_kind
@@ -266,14 +267,6 @@ def facility_container_building_ids(mapdata: Any) -> set[int]:
     }
 
 
-def _building_display_name(building: Any) -> DisplayName:
-    text = building.display_name.text.strip()
-    if not text:
-        return DisplayName()
-    source = building.display_name.source
-    return DisplayName(text, source if source in {"custom", "game"} else "game")
-
-
 def _samples(buildings: Iterable[Any]) -> tuple[tuple[float, float], ...]:
     result = []
     for building in buildings:
@@ -454,7 +447,7 @@ def build_facility_groups(mapdata: Any) -> FacilityGroupCatalog:
             owner_id = zone_by_id[group.source_zone_id].owner_building_id
             owner = by_id.get(owner_id)
             if owner is not None:
-                group.name = _building_display_name(owner)
+                group.name = game_building_name(owner)
 
     for root, members in components.items():
         if len(members) <= 1:
@@ -463,7 +456,7 @@ def build_facility_groups(mapdata: Any) -> FacilityGroupCatalog:
         parent_gid = (zone_to_group.get(zone.id, "") if zone is not None
                       and root in owned_components else "")
         gid = f"composite:building:{int(root)}"
-        root_name = _building_display_name(by_id[root])
+        root_name = game_building_name(by_id[root])
         groups.append(FacilityGroup(
             id=gid,
             semantic_level=SemanticLevel.COMPOSITE_BUILDING,

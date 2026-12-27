@@ -41,6 +41,7 @@
     "smooth_blur": 1.0
   },
   "buildings": {
+    "inner_lighten": 0.2,
     "border": "#D7DAE1",
     "border_width": 0.35,
     "color_mode": "poi",

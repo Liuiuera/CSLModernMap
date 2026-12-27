@@ -207,7 +207,7 @@ namespace CSLModernMap.Exporter
                 if (string.IsNullOrEmpty(b.CategoryId) || string.IsNullOrEmpty(b.CategoryName) || string.IsNullOrEmpty(b.CategoryLocale))
                     issues.Add(Issue("MISSING_BUILDING_CATEGORY", "Building " + b.Id
                         + " has no complete official category localization; category label omitted.", b.Id, "building", "info"));
-                buildings.Add(new JObject { { "id", b.Id }, { "name", b.Name ?? "" }, { "display_name", Name(display, string.IsNullOrEmpty(b.MyName) ? "game" : "custom") },
+                var building = new JObject { { "id", b.Id }, { "name", b.Name ?? "" }, { "display_name", Name(display, string.IsNullOrEmpty(b.MyName) ? "game" : "custom") },
                     { "category_id", b.CategoryId ?? "" }, { "category_name", b.CategoryName ?? "" }, { "category_locale", b.CategoryLocale ?? "" },
                     { "build_index", b.BuildIndex }, { "growth_initial", b.GrowthInitial },
                     { "growth_kind", b.GrowthKind ?? "unknown" }, { "growth_use", b.GrowthUse ?? "" },
@@ -216,7 +216,11 @@ namespace CSLModernMap.Exporter
                     { "height_source", b.HeightMeters.HasValue ? "cs1:generated-bounds" : "" },
                     { "role", BuildingRole(b) }, { "footprint", Points(b.Points, true) }, { "parent_id", BuildingId(b.ParentBuildingId, buildingIds) },
                     { "child_ids", childIds }, { "area_id", areaId }, { "service", b.Service ?? "" }, { "sub_service", b.SubService ?? "" }, { "icls", b.ItemClass ?? "" },
-                    { "sub_building_id", b.SubBuildingId ?? "" }, { "parent_building_id", b.ParentBuildingId ?? "" }, { "geometry_source", "cs1-building-bounds" } });
+                    { "sub_building_id", b.SubBuildingId ?? "" }, { "parent_building_id", b.ParentBuildingId ?? "" }, { "geometry_source", "cs1-building-bounds" } };
+                if (b.DistrictId != 0) building["district_id"] = b.DistrictId;
+                if (b.AccessSegmentId != 0 && networkMap.ContainsKey(b.AccessSegmentId))
+                    building["access_segment_id"] = b.AccessSegmentId;
+                buildings.Add(building);
             }
             ExportStages.Report(progress, 71, "EXPORT_PROGRESS_MAPPING");
             JArray districts = new JArray();

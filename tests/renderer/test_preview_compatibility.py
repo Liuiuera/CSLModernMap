@@ -33,6 +33,44 @@ def engine(tmp_path):
         server._preview_files.cleanup()
 
 
+def test_search_centerline_survives_html_crop_without_navigation(engine, modern_style):
+    from csmodernmap.cmm.model import Polygon
+    from csmodernmap.preview_scene import PreviewSceneCompiler, world_to_geo
+    from csmodernmap.web_export_v2 import payload_from_preview_bundle
+
+    doc = engine[1].document
+    doc.network(10).footprint = Polygon(((-120, -10), (120, -10), (120, 10), (-120, 10)))
+    bundle = PreviewSceneCompiler.compile_full(DocumentSession(doc), modern_style, 1)
+    try:
+        payload = payload_from_preview_bundle(bundle, region=(-60, -50, 60, 50), navigation_enabled=False)
+        sources = payload["embedded"]["sources"]
+        assert "navigation.json" not in sources
+        roads = sources["roads.geojson"]["features"]
+        line = next(f["searchLine"] for f in roads if f["properties"]["geometryRole"] == "road-surface")
+        assert line["type"] == "LineString"
+        assert list(map(list, line["coordinates"])) == [world_to_geo(-60, 0), world_to_geo(60, 0)]
+    finally:
+        bundle.close()
+
+
+def test_legacy_font_paths_stay_out_of_shared_maps(engine, modern_style):
+    from csmodernmap.preview_scene import PreviewSceneCompiler
+    from csmodernmap.web_export_v2 import payload_from_preview_bundle
+
+    labels = modern_style.data["labels"]
+    labels["font"] = "/home/old-user/fonts/City.ttf"
+    labels["road"]["font"] = r"C:\Users\old-user\City.ttc"
+    labels["district"]["font"] = "Arial"
+    bundle = PreviewSceneCompiler.compile_full(engine[1].session, modern_style, 1)
+    try:
+        payload = payload_from_preview_bundle(bundle)
+        shared = json.dumps(payload)
+        assert "old-user" not in shared and "data:font/" not in shared
+        assert payload["manifest"]["theme"]["label"]["fonts"]["district"] == "Arial"
+    finally:
+        bundle.close()
+
+
 def test_forest_coverage_and_layer_visibility(engine):
     from csmodernmap.services.forest import THRESHOLDS
 
@@ -197,3 +235,24 @@ def test_export_captures_explicit_scale_without_browser_measurements(engine):
     assert job['ui']['elementScale'] == .75
     assert 'preview_sizing' not in job['ui']
     assert 'station_size' not in job['opts']
+
+
+@pytest.mark.parametrize("phase", ["base", "complete"])
+def test_draft_suspends_only_unfinished_preview_work(engine, phase):
+    _, backend, scheduler, _ = engine
+    backend.start_preview_server()
+    backend.preview_enabled = True
+    published = []
+
+    def scene_ready(bundle, _url):
+        completion = bundle.manifest.get("completion", "complete")
+        published.append(completion)
+        if completion == phase:
+            # Starting an artwork job synchronously suspends the map compiler.
+            backend.suspend_preview_compile()
+
+    assert backend.compile_preview_scene({"scene_ready": scene_ready})
+    backend._preview_compile_thread.join(10)
+    scheduler.pump()
+    assert published == (["base"] if phase == "base" else ["base", "complete"])
+    assert (backend._pending_preview is not None) == (phase == "base")

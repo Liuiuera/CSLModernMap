@@ -34,7 +34,7 @@ namespace CSLModernMap.Systems
         private int AppendNetworks(
             StringBuilder json, HashSet<Entity> exportedNodes, HashSet<Entity> exportedNetworks,
             TrafficExport traffic, CmmIssueCollector issues,
-            out Dictionary<int, int> networkGrowth, out string anRoadNames)
+            out Dictionary<int, int> networkGrowth, out Dictionary<Entity, (string Custom, string Game)> names, out string anRoadNames)
         {
             m_NetCompositionCache.Clear();
             m_RoadSizeClassCache.Clear();
@@ -44,7 +44,7 @@ namespace CSLModernMap.Systems
             networkGrowth = ReadGrowthLayer("Network", issues, () => ReadNetworkGrowth(sorted, issues));
             Array.Sort(sorted, (a, b) => a.Index.CompareTo(b.Index));
             var nameSystem = World.GetOrCreateSystemManaged<Game.UI.NameSystem>();
-            var names = new Dictionary<Entity, (string Custom, string Game)>();
+            names = new Dictionary<Entity, (string Custom, string Game)>();
             var an = AnRoadNames.Find(AppDomain.CurrentDomain.GetAssemblies(), issues);
             Func<Entity, (string, bool)> readAnName = owner =>
             {

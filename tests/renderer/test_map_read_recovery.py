@@ -30,6 +30,88 @@ def write_city(tmp_path, raw, format="json"):
     return path
 
 
+@pytest.mark.parametrize("game", ["cs2", "cs1"])
+def test_helipad_airspace_blacklist_only_matches_cs2_prefabs(tmp_path, game):
+    raw = raw_city()
+    raw["metadata"]["origin"]["game"] = game
+    raw["metadata"]["counters"] = {"buildings": 5}
+    raw["buildings"] = [
+        {"id": 1, "name": "Hospital01 Helipad", "child_ids": [2, 3, 4, 5]},
+        {"id": 2, "parent_id": 1, "name": "Helipad Airspace - Small"},
+        {"id": 3, "parent_id": 1, "name": "Helipad Airspace - Medium"},
+        {"id": 4, "parent_id": 1, "name": "Helipad Airspace - Large"},
+        {"id": 5, "parent_id": 1, "name": "Hospital01 Helipad mesh 0",
+         "display_name": {"text": "Helipad Airspace - Small", "source": "custom"}},
+    ]
+    raw["derived"]["facility_groups"] = [
+        {"id": "hospital", "root_building_ids": [1], "member_building_ids": [1, 2, 3, 4, 5]},
+    ]
+    source = write_city(tmp_path, raw, "zip")
+    original = source.read_bytes()
+    document = load_document(source)
+    expected = [1, 5] if game == "cs2" else [1, 2, 3, 4, 5]
+    assert [b.id for b in document.buildings] == expected
+    assert document.building(1).child_ids == expected[1:]
+    assert document.derived.facility_groups[0].member_building_ids == expected
+    assert document.metadata.counters["buildings"] == len(expected)
+    assert source.read_bytes() == original
+
+
+def test_cs2_building_blacklist_removes_confirmed_duplicate_lot_upgrades(tmp_path):
+    from csmodernmap.cmm.loader import _CS2_BUILDING_BLACKLIST
+
+    confirmed = [
+        "Airport01 Services",
+        "BusDepot01 Electric Bus Maintenance",
+        "CoalPowerPlant01 Advanced Furnace",
+        "CoalPowerPlant01 Exhaust Filter",
+        "Crematorium01 Refrigerator Expansion",
+        "GasPowerPlant01 Advanced Furnace",
+        "GasPowerPlant01 Exhaust Filter",
+        "GeothermalPowerPlant01 Binary Cycle Power Station",
+        "GroundwaterPumpingStation01 Advanced Filtering System",
+        "Hospital01 Trauma Center",
+        "Landfill01 Waste Recycling Unit",
+        "Pack7-BusDepot01_Ext01",
+        "Pack7-TramStation02_Ext01",
+        "ParkingHall01 Car Wash",
+        "PostSortingFacility01 Automated Sorting",
+        "RadioMast01 Bandwidth Increase",
+        "ServerFarm01 Fiber Optic Cable",
+        "ServerFarm01 Server Upgrade",
+        "SewageOutlet01 Chemical Purification",
+        "TaxiDepot01 Dispatch Center",
+        "TaxiDepot01 Electric Taxis",
+        "TechnicalUniversity01 Workshop Upgrade",
+        "TrainStation01 Subway Interface",
+        "WindTurbine01 Advanced Rotor System",
+    ]
+    assert set(confirmed).issubset(_CS2_BUILDING_BLACKLIST)
+    assert len(set(confirmed)) == 24
+
+    raw = raw_city()
+    raw["metadata"]["origin"]["game"] = "cs2"
+    raw["metadata"]["counters"] = {"buildings": len(confirmed) + 2}
+    raw["buildings"] = [
+        {"id": 1, "name": "Hospital01", "child_ids": [*range(2, 27)]},
+        *({"id": i + 2, "parent_id": 1, "name": name} for i, name in enumerate(confirmed)),
+        {"id": 26, "parent_id": 1, "name": "Hospital01 Trauma Center mesh 0"},
+    ]
+    raw["derived"]["facility_groups"] = [
+        {"id": "facility", "root_building_ids": [1],
+         "member_building_ids": [1, *range(2, 27)]},
+    ]
+    source = write_city(tmp_path, raw, "json")
+    original = source.read_bytes()
+    document = load_document(source)
+
+    assert [building.id for building in document.buildings] == [1, 26]
+    assert document.building(1).child_ids == [26]
+    assert document.derived.facility_groups[0].member_building_ids == [1, 26]
+    assert document.metadata.counters["buildings"] == 2
+    assert source.read_bytes() == original
+
+
 @pytest.mark.parametrize("format", ["json", "gzip", "zip"])
 def test_bad_records_are_skipped_and_valid_neighbors_preserved(tmp_path, format):
     raw = raw_city()

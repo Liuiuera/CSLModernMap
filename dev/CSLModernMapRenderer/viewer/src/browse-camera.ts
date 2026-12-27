@@ -17,7 +17,9 @@ export function browseCamera(map: MapLibreMap, geoBounds: SceneManifest['world']
   function home(duration: number) {
     map.easeTo({center, zoom:cover(), pitch:0, bearing, duration});
   }
+  let searching = false;
   function lock() {
+    if (searching) return;
     map.setMaxBounds(bounds);
     // maxBounds 在平面视图下直接限制拖动。旋转或倾斜时，用实际四角投影补足视野。
     map.setTransformCameraUpdate(next => {
@@ -38,6 +40,12 @@ export function browseCamera(map: MapLibreMap, geoBounds: SceneManifest['world']
   }
   return {
     home,
+    // 搜索结果需要留出面板空间，退出后恢复整屏覆盖与拖动边界。
+    search(active: boolean) {
+      searching = active;
+      if (active) map.setTransformCameraUpdate(null);
+      else lock();
+    },
     open(animate: boolean) {
       if (!animate) { lock(); return; }
       map.once('moveend', lock);

@@ -10,9 +10,13 @@ namespace CSLModernMap.Systems
     public sealed partial class MapExportUISystem
     {
         private (int Count, AreaExportResult Areas) AppendBuildings(StringBuilder json, StringBuilder areaJson, CmmIssueCollector issues,
-            Dictionary<int, int> networkGrowth, HashSet<Entity> exportedNetworks)
+            Dictionary<int, int> networkGrowth, HashSet<Entity> exportedNetworks,
+            Dictionary<Entity, (string Custom, string Game)> roadNames)
         {
             var nameSystem = World.GetOrCreateSystemManaged<Game.UI.NameSystem>();
+            var labels = Game.SceneFlow.GameManager.instance.localizationManager.activeDictionary;
+            if (!labels.TryGetValue("Assets.ADDRESS_NAME_FORMAT", out var addressFormat))
+                issues.Warn("ADDRESS_FORMAT_MISSING", "Missing Assets.ADDRESS_NAME_FORMAT; street addresses omitted.");
             var candidates = CollectBuildingEntities(out var structuralParents);
             var entities = new List<Entity>(candidates.Count);
             var prefabs = new Dictionary<Entity, BuildingPrefab>();
@@ -114,6 +118,7 @@ namespace CSLModernMap.Systems
                     : (hasCustomName ? "custom" : "game"));
                 json.Append('}');
                 AppendBuildingCategory(json, category);
+                AppendBuildingPlace(json, entity, classification.Role, nameSystem, roadNames, addressFormat);
                 AppendObjectHeight(json, info, transform);
                 var zoned = info.Zone;
                 CmmJson.AppendProperty(json, "growth_kind", zoned.Role != null ? "zoned" : "placed");
@@ -161,6 +166,43 @@ namespace CSLModernMap.Systems
 
             var areas = AppendAreas(areaJson, candidates, included, RootBuilding, childrenByParent, nameSystem);
             return (written, areas);
+        }
+
+        private void AppendBuildingPlace(StringBuilder json, Entity entity, string role, Game.UI.NameSystem names,
+            Dictionary<Entity, (string Custom, string Game)> roadNames, string addressFormat)
+        {
+            if (EntityManager.HasComponent<Game.Areas.CurrentDistrict>(entity))
+            {
+                var district = EntityManager.GetComponentData<Game.Areas.CurrentDistrict>(entity).m_District;
+                if (district != Entity.Null) json.Append(", \"district_id\": ").Append(AreaId(district));
+            }
+
+            // GetAddress 返回整条道路的 Aggregate，与道路名称缓存使用同一实体。
+            if (!string.IsNullOrEmpty(addressFormat)
+                && Game.Buildings.BuildingUtils.GetAddress(EntityManager, entity, out var road, out var number))
+            {
+                var street = roadNames.TryGetValue(road, out var pair)
+                    ? (pair.Custom.Length > 0 ? pair.Custom : pair.Game)
+                    : GetRenderedDisplayName(names, road, "networks", out _);
+                if (street.Length > 0)
+                    CmmJson.AppendProperty(json, "address", addressFormat.Replace("{NUMBER}", number.ToString())
+                        .Replace("{ROAD}", street));
+            }
+
+            // 沿用游戏的租户顺序，住宅不使用底商名称。
+            if (role != "COMMERCIAL" && role != "INDUSTRIAL" && role != "OFFICE") return;
+            if (!EntityManager.HasBuffer<Game.Buildings.Renter>(entity)) return;
+            var renters = EntityManager.GetBuffer<Game.Buildings.Renter>(entity, true);
+            for (int i = 0; i < renters.Length; i++)
+            {
+                var renter = renters[i].m_Renter;
+                if (!EntityManager.HasComponent<Game.Companies.CompanyData>(renter)) continue;
+                var brand = EntityManager.GetComponentData<Game.Companies.CompanyData>(renter).m_Brand;
+                var label = GetRenderedDisplayName(names, brand, "brands", out _);
+                if (label.Length == 0 || label.StartsWith("Assets.NAME[", StringComparison.Ordinal)) continue;
+                CmmJson.AppendProperty(json, "brand_name", label);
+                break;
+            }
         }
 
         private static void AppendBuildingFootprint(

@@ -18,6 +18,9 @@ _ref = c_void_p
 _UTF8 = 0x08000100
 _ITALIC, _BOLD = 1, 2
 _URL = _ref.in_dll(_ct, "kCTFontURLAttribute")
+_NAME = _ref.in_dll(_ct, "kCTFontNameAttribute")
+_descriptors = _bind(_ct, "CTFontManagerCreateFontDescriptorsFromURL", _ref, _ref)
+_descriptor_attribute = _bind(_ct, "CTFontDescriptorCopyAttribute", _ref, _ref, _ref)
 _release = _bind(_cf, "CFRelease", None, _ref)
 _count = _bind(_cf, "CFArrayGetCount", c_long, _ref)
 _at = _bind(_cf, "CFArrayGetValueAtIndex", _ref, _ref, c_long)
@@ -70,11 +73,14 @@ def match(name: str, bold: bool) -> tuple[Path, int] | None:
         path = Path(_text(filename))
         if path.suffix.lower() not in (".ttc", ".otc"):
             return path, 0
-        postscript = _text(own(_postscript(face)))
-
-    from fontTools.ttLib import TTCollection
-    with path.open("rb") as stream:
-        for index, font in enumerate(TTCollection(stream, lazy=True).fonts):
-            if font["name"].getDebugName(6) == postscript:
+        # 在同一个 TTC/OTC 文件内按 PostScript 名称区分语言和字重。
+        postscript = own(_postscript(face))
+        descriptors = own(_descriptors(url))
+        if not postscript or not descriptors:
+            return None
+        wanted = _text(postscript)
+        for index in range(_count(descriptors)):
+            name = own(_descriptor_attribute(_at(descriptors, index), _NAME))
+            if name and _text(name) == wanted:
                 return path, index
     return None

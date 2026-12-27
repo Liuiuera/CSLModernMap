@@ -68,7 +68,18 @@ export class NavigationSimulation {
     if (document.hidden) { this.pause(); cancelAnimationFrame(this.frame); this.frame = 0; }
     else this.wake();
   };
-  private readonly resized = () => this.wake();
+  private readonly zoomValue = document.createElement('output');
+  private zoomOffset = 0;
+  private baseZoom(): number {
+    // 以地图 CSS 高度维持前方视距。限制自动基准，手动偏移在此范围之外仍生效。
+    const height = this.map.getContainer().clientHeight;
+    return Math.max(15.7, Math.min(16.6, 16.3 + Math.log2(height / 800)));
+  }
+  private readonly resized = () => {
+    this.zoom.value = (this.baseZoom() + this.zoomOffset).toFixed(1);
+    this.zoomValue.value = Number(this.zoom.value).toFixed(1);
+    this.wake();
+  };
   private readonly entered = () => {
     this.entering = false; this.previousTime = performance.now();
     this.bearing = this.map.getBearing(); this.pitch = this.map.getPitch(); this.wake();
@@ -111,12 +122,12 @@ export class NavigationSimulation {
       if (custom.hidden) this.setSpeed(speedPresets[key as keyof typeof speedPresets]);
       else { this.applyCustomSpeed(); this.customSpeed.focus(); this.customSpeed.select(); }
     });
-    this.range(this.zoom, 14, 21, .1, 15.6);
+    this.range(this.zoom, 14, 21, .1, this.baseZoom());
     this.smooth.type = 'checkbox'; this.smooth.checked = true;
     this.smooth.setAttribute('role', 'switch');
-    const zoomValue = document.createElement('output'); zoomValue.value = this.zoom.value;
+    this.zoomValue.value = Number(this.zoom.value).toFixed(1);
     const tuning = document.createElement('div'); tuning.className = 'map-tuning';
-    tuning.append(this.field('zoom', this.zoom, zoomValue), this.field('smooth', this.smooth));
+    tuning.append(this.field('zoom', this.zoom, this.zoomValue), this.field('smooth', this.smooth));
     options.append(tuning);
     const settingsToggle = this.button('settings', () => {
       const expanded = this.settings.classList.toggle('expanded'); settingsToggle.setAttribute('aria-expanded', String(expanded));
@@ -149,8 +160,8 @@ export class NavigationSimulation {
     this.settings.append(extras);
     this.map.on('click', this.dismissSettings);
     const floating = document.createElement('aside'); floating.className = 'map-floating';
-    floating.append(this.settings, this.followButton, settingsToggle);
-    actions.append(this.play, exit);
+    floating.append(this.settings, this.followButton);
+    actions.append(settingsToggle, this.play, exit);
     this.range(this.progress, 0, 1000, 1, 0); this.progress.className = 'navigation-simulation-progress';
     this.progress.style.setProperty('--navigation-completed-color', completedRouteColor);
     this.progress.dataset.simulationLabel = 'progress';
@@ -164,7 +175,8 @@ export class NavigationSimulation {
     this.customSpeed.oninput = () => this.applyCustomSpeed();
     this.customSpeed.onchange = () => this.customSpeed.reportValidity();
     this.zoom.oninput = () => {
-      zoomValue.value = Number(this.zoom.value).toFixed(1);
+      this.zoomOffset = Number(this.zoom.value) - this.baseZoom();
+      this.zoomValue.value = Number(this.zoom.value).toFixed(1);
       this.follow(); this.map.setZoom(Number(this.zoom.value));
     };
     this.progress.oninput = () => { if (this.track) this.seek(Number(this.progress.value)/1000*this.track.total); };
