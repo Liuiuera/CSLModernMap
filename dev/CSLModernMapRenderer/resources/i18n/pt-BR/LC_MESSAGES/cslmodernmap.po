@@ -501,6 +501,30 @@ msgstr ""
 msgid "gui.label_detail.title"
 msgstr "Detalhes dos rótulos"
 
+msgid "gui.layer.forest"
+msgstr "Florestas"
+
+msgid "style.forest.coverage.label"
+msgstr "Cobertura florestal"
+
+msgid "style.forest.coverage.desc"
+msgstr "Níveis mais altos também mostram matas menos densas como áreas verdes."
+
+msgid "style.forest.coverage.value.minimal"
+msgstr "Muito baixa"
+
+msgid "style.forest.coverage.value.low"
+msgstr "Baixa"
+
+msgid "style.forest.coverage.value.standard"
+msgstr "Padrão"
+
+msgid "style.forest.coverage.value.high"
+msgstr "Alta"
+
+msgid "style.forest.coverage.value.maximal"
+msgstr "Muito alta"
+
 msgid "gui.layer.building"
 msgstr "Edifícios"
 

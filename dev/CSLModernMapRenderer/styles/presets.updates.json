@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "fromVersion": "6.7.3",
-  "toVersion": "6.7.5",
+  "toVersion": "6.8",
   "sourceRevision": "e0d7044c55331fa17f5c886bd862c7c888b25d0d",
   "themes": {
     "bright": [
@@ -2356,7 +2356,106 @@
           }
         ]
       }
+    },
+    "6.7.5": {
+      "sourceRevision": "de714a82f653d574cc39311232ff9032e43d15b7",
+      "themes": {
+        "bright": [
+          {
+            "path": [
+              "poi_icons",
+              "bg_circle_size"
+            ],
+            "beforeExists": true,
+            "afterExists": true,
+            "before": 34.0,
+            "after": 26.0
+          }
+        ],
+        "dark": [
+          {
+            "path": [
+              "poi_icons",
+              "bg_circle_size"
+            ],
+            "beforeExists": true,
+            "afterExists": true,
+            "before": 30.0,
+            "after": 24.0
+          }
+        ],
+        "modern": [
+          {
+            "path": [
+              "poi_icons",
+              "bg_circle_size"
+            ],
+            "beforeExists": true,
+            "afterExists": true,
+            "before": 34.0,
+            "after": 26.0
+          }
+        ],
+        "satellite": [
+          {
+            "path": [
+              "poi_icons",
+              "bg_circle_size"
+            ],
+            "beforeExists": true,
+            "afterExists": true,
+            "before": 30.0,
+            "after": 24.0
+          }
+        ],
+        "urban_white": [
+          {
+            "path": [
+              "poi_icons",
+              "appearance"
+            ],
+            "beforeExists": false,
+            "afterExists": true,
+            "before": null,
+            "after": "line"
+          },
+          {
+            "path": [
+              "poi_icons",
+              "bg_circle_size"
+            ],
+            "beforeExists": true,
+            "afterExists": true,
+            "before": 34.0,
+            "after": 26.0
+          }
+        ],
+        "vintage": [
+          {
+            "path": [
+              "poi_icons",
+              "bg_circle_size"
+            ],
+            "beforeExists": true,
+            "afterExists": true,
+            "before": 30.0,
+            "after": 24.0
+          }
+        ],
+        "warm_natural": [
+          {
+            "path": [
+              "poi_icons",
+              "bg_circle_size"
+            ],
+            "beforeExists": true,
+            "afterExists": true,
+            "before": 30.0,
+            "after": 24.0
+          }
+        ]
+      }
     }
   },
-  "revision": "7db5f8448163fa1f76eac93ead06b47856996703b5bbffa6a4e0f4a691feca75"
+  "revision": "fa67a6126060b9276f58e499f01d29113a95042988d00381c6f63db9a1497d19"
 }

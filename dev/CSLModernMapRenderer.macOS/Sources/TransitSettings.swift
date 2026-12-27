@@ -22,7 +22,10 @@ enum TransitSettingsLayout {
         let pair = row(controls, gap: 8)
         addArrangedSubview(pair); pair.widthAnchor.constraint(equalTo: widthAnchor).isActive = true
         for control in controls {
-            fullWidths.append(control.widthAnchor.constraint(equalTo: pair.widthAnchor))
+            // AppKit may keep horizontal spacing constraints until the next layout pass.
+            let full = control.widthAnchor.constraint(equalTo: pair.widthAnchor)
+            full.priority = NSLayoutConstraint.Priority(999)
+            fullWidths.append(full)
             halfWidths.append(control.widthAnchor.constraint(equalTo: pair.widthAnchor, multiplier: 0.5, constant: -4))
             if let button = control as? NSButton {
                 let height = button.heightAnchor.constraint(greaterThanOrEqualToConstant: 22); height.isActive = true
@@ -36,17 +39,16 @@ enum TransitSettingsLayout {
         let width = bounds.width > 0 ? bounds.width : 300
         let longest = heights.map { ($0.0.title as NSString).size(withAttributes: [.font: $0.0.font ?? NSFont.systemFont(ofSize: 13)]).width + 28 }.max() ?? 0
         let vertical = width < max(230, longest * 2 + 8)
-        // Wrap long labels into a single column.
-        if (vertical ? fullWidths : halfWidths).first?.isActive != true {
+        // Change the stack axis before giving each button the full row width.
+        let widths = vertical ? fullWidths : halfWidths
+        if widths.first?.isActive != true {
             NSLayoutConstraint.deactivate(vertical ? halfWidths : fullWidths)
-            NSLayoutConstraint.activate(vertical ? fullWidths : halfWidths)
-        }
-        for case let pair as NSStackView in arrangedSubviews {
-            if pair.orientation != (vertical ? .vertical : .horizontal) {
+            for case let pair as NSStackView in arrangedSubviews {
                 pair.orientation = vertical ? .vertical : .horizontal
                 pair.alignment = vertical ? .leading : .centerY
                 pair.distribution = .fill
             }
+            NSLayoutConstraint.activate(widths)
         }
         for (button, height) in heights {
             let textWidth = max(30, (vertical ? width : (width - 8) / 2) - 28)
@@ -100,7 +102,7 @@ extension InterfaceController {
               let value = child.flatMap({ object(options[key])[$0] }) ?? (child == nil ? options[key] : nil) else { return }
         if child != nil { spec = ["kind": isBoolean(value) ? "toggle" : "number", "low": 0, "high": 1] }
         if !choices.isEmpty { spec["kind"] = "choice"; spec["choices"] = choices.map { ["value": $0.0, "label": localized($0.1)] } }
-        if textValue(spec["kind"]) == "font" { spec["choices"] = snapshot["fonts"] }
+        spec = withFontChoices(spec, from: snapshot)
         let displayed: Any = multiplier != 1 ? (value as? Double ?? 0) * multiplier : value
         if multiplier != 1 { spec["low"] = (spec["low"] as? Double ?? 0) * multiplier; spec["high"] = (spec["high"] as? Double ?? 1) * multiplier }
         if ["line_width", "facility_icon_size", "station_name_size", "spacing", "water_smoothing"].contains(key) || child == "adaptive_strength" { spec["slider"] = true }

@@ -20,7 +20,7 @@ parser.add_argument('--extended', action='store_true')
 parser.add_argument('--alternate-city', type=Path)
 a = parser.parse_args()
 out = a.output.resolve(); out.mkdir(parents=True, exist_ok=True)
-env = os.environ | {'QT_QPA_PLATFORM': 'offscreen', 'PYTHONIOENCODING': 'utf-8', 'CSLMM_SPLIT_MAP_SYMBOLS': '1',
+env = os.environ | {'PYTHONIOENCODING': 'utf-8', 'CSLMM_SPLIT_MAP_SYMBOLS': '1',
                     'CSLMM_NATIVE_DATA_DIR': str(out / 'data'), 'CSLMM_USER_DATA_DIR': str(out / 'data')}
 checks = []
 report = {'success': False, 'checks': checks}

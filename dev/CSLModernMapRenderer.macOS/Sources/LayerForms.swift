@@ -2,9 +2,7 @@ import AppKit
 
 extension InterfaceController {
     func schema(_ key:String) -> JSON {
-        var field=object(object(snapshot["fieldSchema"])[key])
-        if field["kind"] as? String == "font" { field["choices"]=snapshot["fonts"] }
-        return field
+        withFontChoices(object(object(snapshot["fieldSchema"])[key]), from: snapshot)
     }
     func showLayer(_ name:String) {
         guard let key=layerKeys[name] else{return}
@@ -40,12 +38,19 @@ extension InterfaceController {
         if let category {
             buildMapSymbolSidebar(form, category: category, page: page)
         } else {
+            let values = object(snapshot["fields"])
             for group in SidebarLayout.layerGroups(key) {
-                let keys = group.fields.filter { !schema($0).isEmpty && object(snapshot["fields"])[$0] != nil }
-                guard !keys.isEmpty else { continue }
-                resetKeys.append(contentsOf: keys)
+                let fields = group.fields.compactMap { fieldKey -> (String, JSON, Any)? in
+                    let spec = schema(fieldKey)
+                    guard !spec.isEmpty, let value = values[fieldKey] else { return nil }
+                    return (fieldKey, spec, value)
+                }
+                guard !fields.isEmpty else { continue }
                 form.section(group.title, key: "layer.\(key).\(group.id)", expanded: group.expanded)
-                for fieldKey in keys { addSchemaField(form: form, key: fieldKey, spec: schema(fieldKey), value: object(snapshot["fields"])[fieldKey]!) }
+                for (fieldKey, spec, value) in fields {
+                    resetKeys.append(fieldKey)
+                    addSchemaField(form: form, key: fieldKey, spec: spec, value: value)
+                }
             }
         }
         if key == "poi" {
@@ -222,7 +227,7 @@ extension InterfaceController {
             let scope=NSTextField(wrappingLabelWithString:textValue(group["scope"]))
             scope.font = .systemFont(ofSize:11);scope.textColor = .secondaryLabelColor;form.add(scope)
             for field in array(group["fields"]) {
-                var spec=field;if spec["kind"] as? String=="font"{spec["choices"]=model["fonts"]}
+                let spec = withFontChoices(field, from: model)
                 form.field(textValue(field["label"]),spec,field["value"] ?? "") { [weak self, weak form] value in self?.run {
                     guard let self, let form, self.inspectorForm === form, !self.busy, self.epoch == generation else { return }
                     let mode = self.context

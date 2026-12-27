@@ -358,7 +358,7 @@ FIELD_KINDS = {
     "transports.station.names.stroke_fill": "color", "poi_icons.name_color": "color",
     "poi_icons.appearance": "choice",
     "canvas.background": "color", "water.color": "color", "water.border": "color",
-    "water.border_width": "size", "forest.color": "color",
+    "water.border_width": "size", "forest.color": "color", "forest.coverage": "choice",
     "terrain.mode": "choice", "terrain.elevation_mode": "choice", "terrain.*colors": "ramp",
     "terrain.*colors.*.color": "color",
     "terrain.ground.enabled": "toggle", "terrain.ground.near_green": "color",

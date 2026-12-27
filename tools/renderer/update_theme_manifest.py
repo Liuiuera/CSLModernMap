@@ -41,7 +41,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--from-ref', help='Git commit for an older release; omit to verify the shipped upgrade manifest')
     parser.add_argument('--from-version', default='6.7.3')
-    parser.add_argument('--to-version', default='6.7.5')
+    parser.add_argument('--to-version', default='6.8')
     parser.add_argument('--history', action='append', metavar='VERSION=REF',
                         help='include an additional verified release as an upgrade source')
     parser.add_argument('--working-tree', action='store_true',
@@ -100,7 +100,9 @@ def main():
     history = {}
     sources = args.history
     if sources is None:
-        sources = ['6.7.4=v6.7.4'] if (args.from_version, args.to_version) == ('6.7.3', '6.7.5') else []
+        # 6.7.5 的正式预设在铁路样式提交中定稿，早于 6.8 的主题改动。
+        sources = ['6.7.4=a92179a48438ab5d71c0d4eac73edbf97bfa0ec8',
+                   '6.7.5=de714a82f653d574cc39311232ff9032e43d15b7'] if (args.from_version, args.to_version) == ('6.7.3', '6.8') else []
     for argument in sources:
         version, separator, ref = argument.partition('=')
         if not separator or not version or not ref or version in {*history, args.from_version, args.to_version}:

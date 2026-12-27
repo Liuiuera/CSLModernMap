@@ -499,6 +499,30 @@ msgstr ""
 msgid "gui.label_detail.title"
 msgstr "Beschriftungsdetails"
 
+msgid "gui.layer.forest"
+msgstr "Wälder"
+
+msgid "style.forest.coverage.label"
+msgstr "Waldabdeckung"
+
+msgid "style.forest.coverage.desc"
+msgstr "Höhere Stufen zeigen auch lichte Wälder als grüne Flächen."
+
+msgid "style.forest.coverage.value.minimal"
+msgstr "Sehr gering"
+
+msgid "style.forest.coverage.value.low"
+msgstr "Gering"
+
+msgid "style.forest.coverage.value.standard"
+msgstr "Standard"
+
+msgid "style.forest.coverage.value.high"
+msgstr "Hoch"
+
+msgid "style.forest.coverage.value.maximal"
+msgstr "Sehr hoch"
+
 msgid "gui.layer.building"
 msgstr "Gebäude"
 

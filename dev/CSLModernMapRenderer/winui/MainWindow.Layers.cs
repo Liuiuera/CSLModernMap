@@ -517,6 +517,7 @@ public sealed partial class MainWindow
             AddLabelChild(options, panel, "road_text");
             AddViewPreference(options, "road.accurate_intersections", layer);
         }
+        else if (layer == "forest") AddViewPreference(panel, "forest.coverage", layer);
         else if (layer == "watermark") AddViewPreference(panel, "watermark.text", layer);
         if (layer is "building" or "road" or "railway")
         {

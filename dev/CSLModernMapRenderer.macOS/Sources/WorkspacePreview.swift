@@ -37,6 +37,24 @@ extension InterfaceController {
         (context == "map" || context == "transit") && previewControlsAvailable && !staticMode && mapPlaceholder.state == .ready
     }
 
+    func cancelMapLoading() {
+        guard pendingCityEditors == nil, cityDraft == nil, !staticMode else { cancelTask(); return }
+        let document = epoch
+        run { [self] in
+            guard document == epoch, case .loading = mapPlaceholder.state else { return }
+            let result = try await engine.request("cancel", ["preview": true])
+            guard document == epoch, case .loading = mapPlaceholder.state,
+                  let next = result["previewRevision"] as? Int, next > revision else { return }
+            // The engine advances the revision when it retires the current preview.
+            sceneID = ""; revision = next
+            presentedScene = nil; completePreviewScene = nil
+            previewLayerWrites.removeAll()
+            showMapState(.empty("预览已取消"))
+            showStatus(localized("任务已取消"), kind: .ready)
+            updateCommands()
+        }
+    }
+
     func sendMapLabelVisibility() {
         guard context == "map", cityDraft == nil, !staticMode, viewer.ready, !sceneID.isEmpty,
               var display = snapshot["mapPoiDisplay"] as? JSON else { return }
@@ -55,28 +73,45 @@ extension InterfaceController {
         viewer.send(display)
     }
 
-    func sendPreviewUiState() {
+    func sendPreviewUiState(force: Bool = false) {
         guard viewer.ready else { return }
         let symbols = Dictionary(uniqueKeysWithValues: MapSymbolCategory.allCases.map {
             ($0.rawValue, defaultVisibility($0.title))
         })
-        viewer.send(["type": "setPreviewUiState", "layers": viewerLayers(), "symbolLayers": symbols,
+        let state: JSON = ["type": "setPreviewUiState", "layers": viewerLayers(), "symbolLayers": symbols,
                      "enabled": previewControlsEnabled, "rotationEnabled": previewRotationEnabled, "guideAvailable": !sceneID.isEmpty,
                      "pendingLayers": previewLayerWrites.filter { $0.value == previewIdentity }.map { $0.key }.sorted(),
-                     "sceneId": sceneID, "revision": revision])
+                     "sceneId": sceneID, "revision": revision]
+        if !force, let previous = lastPreviewUiState, (previous as NSDictionary).isEqual(to: state) { return }
+        lastPreviewUiState = state
+        viewer.send(state)
     }
 
     func requestPreviewLayer(_ frame: JSON) {
         guard textValue(frame["sceneId"]) == sceneID, frame["revision"] as? Int == revision else { return }
         let layer = textValue(frame["layer"])
         let knownLayer = MapSymbolCategory(rawValue: layer) != nil || object(snapshot["layers"])[layer] is Bool
-        guard layer != "label", knownLayer, let visible = frame["visible"] as? Bool else { sendPreviewUiState(); return }
-        guard previewControlsEnabled else { sendPreviewUiState(); return }
+        guard layer != "label", knownLayer, let visible = frame["visible"] as? Bool, previewControlsEnabled else {
+            sendPreviewUiState(force: true)
+            return
+        }
         let identity = previewIdentity
         guard previewLayerWrites[layer] != identity else { return }
         previewLayerWrites[layer] = identity
         sendPreviewUiState()
         changeLayerVisibility(layer, enabled: visible, previewScene: identity)
+    }
+
+    func applyMapRotation(_ angle: Int) {
+        var output = object(snapshot["output"])
+        output["rotation"] = angle
+        snapshot["output"] = output
+        if staticMode {
+            run { [self] in
+                guard staticMode, object(snapshot["output"])["rotation"] as? Int == angle else { return }
+                try await renderStaticPreview()
+            }
+        } else { viewer.send(["type": "setOutputRotation", "rotation": angle]) }
     }
 
     func requestMapRotation(_ frame: JSON) {

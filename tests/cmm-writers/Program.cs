@@ -51,9 +51,66 @@ static void CheckFailure(string path, Action<Action<int>> write)
     Require(!Directory.EnumerateFiles(Path.GetDirectoryName(path), "*.tmp").Any(), "Temporary file leaked");
 }
 
+static void CheckTrees(string dir)
+{
+    var trees = new CmmTrees(5);
+    var pine = trees.AddType("松", VegetationKind.Tree, TreeForm.Conifer, "#517a40");
+    var bush = trees.AddType("Bush", VegetationKind.Shrub, TreeForm.Unknown);
+    trees.Add(-1.5f, 10, 100, pine, 3.25f, TreeOwner.Road, false);
+    trees.Add(2, -20, 200, bush, null, TreeOwner.Building, true);
+    trees.Add(3, 30, -5, pine, 128, TreeOwner.Unknown, false);
+    var expected = new MemoryStream();
+    using (var writer = new BinaryWriter(expected, Encoding.UTF8, true))
+    {
+        foreach (var v in new float[] { -1.5f, 2, 3, 10, -20, 30, 100, 200, -5 }) writer.Write(v);
+        writer.Write(new byte[] { 0, 0, 1, 0, 0, 0, 7, 0, 255, 1, 10, 4 });
+    }
+    foreach (string game in new[] { "cs1", "cs2" })
+    {
+        var doc = JObject.FromObject(new { schema_version = "cmm1.2", metadata = new { origin = new { game } } });
+        var path = Path.Combine(dir, game + "-trees.cmm");
+        if (game == "cs1") CS1.Write(doc, path, trees: trees);
+        else
+        {
+            var json = doc.ToString(Formatting.None);
+            CS2.Write(path, new[] { json[..^3], json[^3..] }, null, trees: trees);
+        }
+        using var zip = ZipFile.OpenRead(path);
+        CheckEntry(zip, "trees.bin", expected.ToArray());
+        using var input = new StreamReader(zip.GetEntry("city.json").Open());
+        var actual = JObject.Parse(input.ReadToEnd());
+        var header = actual["trees"];
+        Require((int)header["version"] == 1 && (int)header["count"] == 3 &&
+            (string)header["member"] == "trees.bin" && (string)header["types"][0]["asset"] == "松" &&
+            (string)header["types"][0]["form"] == "conifer" && (string)header["types"][1]["kind"] == "shrub" &&
+            header["types"][1]["foliage_color"].Type == JTokenType.Null, "Invalid trees manifest");
+        actual.Remove("trees");
+        Require(JToken.DeepEquals(actual, doc), "Tree writer changed city data");
+    }
+    var empty = Path.Combine(dir, "empty-trees.cmm");
+    CS1.Write(JObject.FromObject(new { schema_version = "cmm1.2", metadata = new { origin = new { game = "cs1" } } }),
+              empty, trees: new CmmTrees(0));
+    using var zero = ZipFile.OpenRead(empty);
+    CheckEntry(zero, "trees.bin", Array.Empty<byte>());
+
+    // Uneven length and a filtered tail exercise the last partial block of each column.
+    const int count = 1_000_003;
+    var large = new CmmTrees(count + 1);
+    var type = large.AddType("PineTree01", VegetationKind.Tree, TreeForm.Conifer);
+    for (int i = 0; i < count; i++)
+        large.Add(i % 8000, -(i % 5000), i % 1000, type, i % 254 * 0.5f + 0.5f,
+                  (TreeOwner)(i % 5), (i & 1) != 0);
+    var largePath = Path.Combine(dir, "large-trees.cmm");
+    CS1.Write(JObject.FromObject(new { schema_version = "cmm1.2", metadata = new { origin = new { game = "cs1" } } }),
+              largePath, trees: large);
+    using var archive = ZipFile.OpenRead(largePath);
+    Require(archive.GetEntry("trees.bin").Length == count * 16, "Unexpected large tree payload size");
+}
+
 var folder = Directory.CreateTempSubdirectory();
 try
 {
+    CheckTrees(args.Length == 0 ? folder.FullName : args[0]);
     var data = new string('木', 100000) + "🏙️";
     var snapshot = new TrafficSnapshotExport();
     snapshot.lights.Add(new NodeLightExport { nodeId = 7, position = new Vec3(5, 4, 3), active = true });
@@ -124,6 +181,6 @@ try
         zlib.CopyTo(decoded);
         Require(decoded.ToArray().SequenceEqual(raw), "Grid failed zlib round trip");
     }
-    Console.WriteLine("Both archive writers, failure cleanup and CS2 grid encoding passed.");
+    Console.WriteLine("Both archive writers, trees v1, failure cleanup and CS2 grid encoding passed.");
 }
 finally { folder.Delete(true); }

@@ -202,14 +202,14 @@ internal static class UserData
             foreach (var name in new[] { "views.json", "poi_mapping.override.yaml", "poi_mapping.yaml" })
                 Copy(Path.Combine(configurationRoot, name), Path.Combine(target, name), name != "views.json" || !preserveLegacy);
         foreach (var root in roots)
-            foreach (var name in new[] { "custom_fonts", "user_icon_libraries" })
-            {
-                var from = Path.Combine(root, name);
-                if (!Directory.Exists(from)) continue;
-                var options = new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true };
-                foreach (var path in Directory.EnumerateFiles(from, "*", options))
-                    Copy(path, Path.Combine(target, name, Path.GetRelativePath(from, path)), true);
-            }
+        {
+            const string icons = "user_icon_libraries";
+            var from = Path.Combine(root, icons);
+            if (!Directory.Exists(from)) continue;
+            var options = new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true };
+            foreach (var path in Directory.EnumerateFiles(from, "*", options))
+                Copy(path, Path.Combine(target, icons, Path.GetRelativePath(from, path)), true);
+        }
 
         var staged = Path.Combine(target, Path.GetRandomFileName());
         try

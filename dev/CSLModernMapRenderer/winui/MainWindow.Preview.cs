@@ -18,6 +18,8 @@ public sealed partial class MainWindow
     private bool PreviewInteractive => _viewerReady && _mapTask.HasMap && !_loadingDocument;
 
     private bool IsCurrentPreview(int instance) => !_closing && instance == _previewInstance;
+    private string PreviewAppearance => Root.ActualTheme == ElementTheme.Dark ? "dark" : "light";
+    private void SendPreviewAppearance() => SendViewer(new { type = "setUiAppearance", appearance = PreviewAppearance });
 
     private async Task InitializePreviewAsync(bool recovering = false)
     {
@@ -89,7 +91,8 @@ public sealed partial class MainWindow
                     _ = FailPreviewAsync(error, "browserProcess");
                 }
             };
-            MapView.Source = new Uri(preview.GetProperty("viewerUrl").GetString()!);
+            MapView.Source = new Uri(preview.GetProperty("viewerUrl").GetString()! +
+                $"?desktopUi=winui&uiAppearance={PreviewAppearance}");
         }
         catch (Exception error)
         {

@@ -506,6 +506,30 @@ msgstr ""
 msgid "gui.label_detail.title"
 msgstr "Configuración detallada de etiquetas"
 
+msgid "gui.layer.forest"
+msgstr "Bosques"
+
+msgid "style.forest.coverage.label"
+msgstr "Cobertura forestal"
+
+msgid "style.forest.coverage.desc"
+msgstr "Los niveles superiores también muestran los bosques menos densos como zonas verdes."
+
+msgid "style.forest.coverage.value.minimal"
+msgstr "Muy baja"
+
+msgid "style.forest.coverage.value.low"
+msgstr "Baja"
+
+msgid "style.forest.coverage.value.standard"
+msgstr "Estándar"
+
+msgid "style.forest.coverage.value.high"
+msgstr "Alta"
+
+msgid "style.forest.coverage.value.maximal"
+msgstr "Muy alta"
+
 msgid "gui.layer.building"
 msgstr "Edificios"
 
