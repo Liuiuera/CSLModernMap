@@ -289,24 +289,7 @@ extension InterfaceController {
         }
         switch type {
         case "ready": viewer.send(["type":"setLanguage","language":metadata["language"] ?? "zh-CN"]);updateViewerAppearance();sendPreviewUiState()
-        case "previewQualityApplied":
-            guard let (id, quality) = pendingQuality, id == frame["requestId"] as? String else { return }
-            pendingQuality = nil
-            guard frame["outcome"] as? String == "applied" else {
-                showError(AppFailure(message: textValue(frame["message"])))
-                return
-            }
-            run {
-                let applied: PreviewQuality
-                if let raw = frame["quality"] {
-                    let data = try JSONSerialization.data(withJSONObject: raw, options: [.fragmentsAllowed])
-                    applied = try JSONDecoder().decode(PreviewQuality.self, from: data)
-                } else {
-                    applied = quality
-                }
-                guard applied.isValid else { throw AppFailure(message: "地图未确认预览质量设置。") }
-                try applied.save()
-            }
+        case "previewQualityApplied": previewQualityApplied(frame)
         case "requestLeaveArtwork": if frame["documentEpoch"] as? Int == epoch { cityDraft?.leave() }
         case "artworkSnapshotNeeded": cityDraft?.supplySnapshot(frame)
         case "artworkPresented": cityDraft?.acknowledge(frame)

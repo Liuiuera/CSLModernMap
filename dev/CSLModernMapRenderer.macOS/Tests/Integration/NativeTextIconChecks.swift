@@ -160,7 +160,6 @@ import AppKit
         normal.window.close()
         let theme = try await owner.engine.request("getThemeDraft")
         let draft = CityDraft(owner: owner, theme: theme)
-        draft.displayedTheme = try jsonString(draft.editor.data)
         owner.cityDraft = draft
         try await draft.request("beginCityArtwork", ["kind":"normal", "longEdge":512, "rotation":90, "elementScale":0.5])
         draft.starting = false

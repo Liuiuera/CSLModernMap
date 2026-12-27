@@ -99,7 +99,7 @@ extension ThemeEditor {
             let state = object(result["snapshot"])
             guard textValue(state["theme"]) == identity else { throw AppFailure(message: localized("主题未能应用，请重试。")) }
             owner.applySnapshot(state)
-            let next = try await owner.engine.request("getThemeDraft")
+            let next = try await owner.engine.request("getThemeDraft", ["documentEpoch": generation])
             guard !closed, !invalidated, generation == owner.epoch, next["documentEpoch"] as? Int == generation else { return false }
             loadStandaloneDraft(next)
             needsMapRefresh = true
@@ -251,7 +251,7 @@ extension ThemeEditor {
             cancelPreview()
             draft = next
             undoStack.removeAll(); redoStack.removeAll()
-            savedData = ""; inputDirty = false
+            inputDirty = false
             sections = next["sections"] as? [String] ?? []
             section.removeAllItems(); section.addItems(withTitles: sections.map(sectionTitle))
             selectedSection = sections.first ?? ""; selectedStyleDetail = nil; window.saving = false
@@ -262,7 +262,6 @@ extension ThemeEditor {
 
     func loadStandaloneDraft(_ next: JSON) {
         draft = next
-        savedData = (try? jsonString(next["savedData"] ?? data)) ?? ""
         undoStack.removeAll()
         redoStack.removeAll()
         inputDirty = false
