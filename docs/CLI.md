@@ -11,6 +11,8 @@ cmm export "泉都.cmm.gz" -o "泉都夜景.html" --theme dark --quality fine
 
 [找到命令](#找到命令) · [按线路出图](#按线路出图) · [随机特写与立交拼图](#随机特写与立交拼图) · [范围与图层](#范围与图层) · [主题字段](#主题字段) · [地图查询](#地图查询) · [城市发展与轨道工程](#城市发展与轨道工程) · [参数速查](#参数速查) · [脚本与 AI](#脚本与-ai) · [错误处理](#错误处理)
 
+本页沿用命令行帮助中的名称。“城市发展”对应查看器的[城市生长](wiki/City-Growth.md)，“立交拼图”对应[立交合集](wiki/Close-Ups.md)。参阅[使用指南](wiki/Home.md)和[术语词典](wiki/Glossary.md)。
+
 ## 找到命令
 
 | 使用方式 | 从哪里运行 |
@@ -91,9 +93,11 @@ cmm export $city -o "道路特写.png" --random roads --seed 42 --size 1024
 | 想看什么 | `--random` 后接的场景 |
 |---|---|
 | 综合城区、建筑密集区、道路 | `overall`、`buildings`、`roads` |
-| 公交站点、水域、兴趣点 | `transports`、`water`、`poi` |
+| 公共交通站点、水域、PO 对象和公交站点 | `transports`、`water`、`poi` |
 
-每次选一个范围。普通地图和公共交通图都能用，支持 PNG 和 HTML。场景决定取景位置，图层决定画面内容。地图缺少相应要素时会提示无法取景。
+每次选一个范围。普通地图和公共交通图都能用，支持 PNG 和 HTML。场景决定取景位置，图层决定画面内容。地图缺少相应要素时会提示无法取景（`FEATURE_UNAVAILABLE`）。
+
+在 6.8 开发版中，有的地图在 `transports` 和 `poi` 场景会返回 `INTERNAL_ERROR`，其中包含 `NoneType`。可以先用 `--random roads` 预检，或去掉 `--random` 和 `--seed`，用 `--bounds` 指定范围。
 
 **复现取景**　同一版本、同一地图、同一场景和种子会选中相同范围。省略 `--seed` 会自动生成种子，预检后请带上返回的种子再导出。也可以把结果中的四个坐标直接交给 `--bounds`，此时去掉 `--random` 和 `--seed`。
 
@@ -130,12 +134,33 @@ cmm list themes
 cmm list layers
 cmm list layers --view transit
 cmm export $city -o "路网.png" --theme urban_white --hide building --hide built_area
+cmm export $city -o "轻简现代深色.html" --theme modern_dark --show poi
 ```
 
 - 参数使用第一列的 ID。默认主题是 `modern`。每次运行都从引擎初始配置开始，不读取个人主题和上次选区，不改写偏好或最近文件。
+- 轻简现代、城市白图、明亮地图、暖色自然、复古风格的深色版依次为 `modern_dark`、`urban_white_dark`、`bright_dark`、`warm_natural_dark`、`vintage_dark`。原有的暗黑风格继续使用 `dark`。
 - 同一个图层不能同时 `--show` 和 `--hide`。显示地点图标 `poi` 会打开标注 `label`。交通视图单独管理线路、站点和标注，支持的图层以该视图的清单为准。
 - 先用 `cmm info $city --fields features` 查看是否有路况或卫星影像。缺少数据时，显式请求 `--show traffic` 或 `--show satellite` 会报错。
 - `--theme satellite` 只选择配色。要显示影像，请加 `--show satellite`。这会关闭遮挡影像的地形、水域、建筑等图层。需要叠加建筑时，可同时加 `--show building`。地形与影像不能同时开启。
+
+### 按图层 ID 查找开关
+
+例如，要在普通地图上叠加公共交通线路，请加 `--show transit`。要单独制作公共交通图，请改用 `--view transit`。在这个视图里，线路由 `--line` 和 `--transit-types` 控制，再加 `--show transit` 会得到 `UNKNOWN_LAYER`。
+
+下表按 `cmm list layers --view 视图名` 的结果列出初始状态。“无”表示这个视图没有该图层开关。实际显示还取决于地图数据、主题和导出阶段。
+
+| Windows 查看器中的内容 | 命令行 ID | 普通地图 | 公共交通图 | 立交拼图 |
+| --- | --- | --- | --- | --- |
+| 地形、水域、建筑、道路 | `terrain`、`water`、`building`、`road` | 开 | 开 | 开 |
+| 建成区 | `built_area` | 开 | 开 | 无 |
+| 区域上色、规划网格 | `poi_area`、`land_use` | 关 | 关 | 无 |
+| 铁路、路况 | `railway`、`traffic` | 关 | 关 | 无 |
+| 行政区划、功能区划 | `district`、`zone` | 关 | 关 | 无 |
+| PO 对象、水印 | `procedural_objects`、`watermark` | 关 | 关 | 无 |
+| 卫星影像、公共交通 | `satellite`、`transit` | 关 | 无 | 无 |
+| 地点图标、标注 | `poi`、`label` | 关 | 无 | 开 |
+
+在简体中文命令行中，“建筑区上色”对应区域上色，“区划边界”对应行政区划，“区域边界”对应功能区划，“PO 魔物”对应 PO 对象。“区划名、道路名”使用 `label`，这个开关也会影响地点图标。
 
 ### 加上自定义水印
 
@@ -169,6 +194,22 @@ cmm export $city -o "道路文字.png" --show label `
 
 每个 `--set` 改一个字段，只影响当前命令。字体请使用本机列出的 ID。`--show label` 用于显示标注。若某级道路有独立字号，修改对应的 `labels.road.by_level` 子项，例如 `labels.road.by_level.highway.size`。导出 PNG 时，文字大小还会受 `--element-scale` 影响。
 
+### 核对命令行能修改哪些字段
+
+1. 用 `cmm theme get modern --json` 读取当前主题。换用其他主题时，把 `modern` 换成对应的 ID 或文件路径。
+2. 在 `data.fields` 里查找路径。`--section water` 会列出水域分组，`--section water.color` 只查水域填色。没有匹配项时返回 `UNKNOWN_THEME_FIELD`。
+3. 用 `theme get` 加上 `--set` 试改。查看 `themeOverrides` 和改动后字段的 `value`，再决定是否保存。对同一路径重复传入有效值时，最后一个值生效。
+
+**修改色板**　数组下标从 0 开始。例如，输入以下命令可试改行政区划色板中的第一种颜色。
+
+```powershell
+cmm theme get modern --section district.fill_colors.0 --set "district.fill_colors.0=#001122" --json
+```
+
+在同一条命令中改整组色板和其中一个颜色会返回 `THEME_FIELD_CONFLICT`。一次只用一种写法。
+
+**如果字体原值无法使用**　主题文件可以保留另一台电脑上的字体名。指定 `--set` 时，必须使用当前电脑上 `cmm list fonts` 返回的字体 ID。例如，某些预设记录的是 `PingFang SC`。如果这台电脑没有该字体，请先查询可用字体，或省略字体修改。
+
 ### 另存一份可复用的主题
 
 ```powershell
@@ -181,7 +222,7 @@ cmm export $city -o "湖畔.html" --theme "湖畔.yaml"
 `theme save` 把完整主题写入 YAML，可在桌面端导入。`theme get`、`theme save` 和 `export --theme` 都能读取内置 ID 或 `.yaml`、`.yml` 文件。不会自动安装主题，也不会修改桌面偏好。可加 `--dry-run` 预检另存目标。
 
 - 颜色使用 `"#RRGGBB"`，允许透明度的字段也可填 `"#RRGGBBAA"`。布尔值写 `true` 或 `false`。数组使用 JSON，整组与单项分开修改。
-- 例如，要把**所有商业建筑**设为红色，先启用按类别配色，再启用商业类别并设置颜色。建筑 ID 用于查询，不能用来给单栋建筑单独着色。图标密度不属于本次开放的主题字段。
+- 例如，要把**所有商业建筑**设为红色，先启用按类别配色，再启用商业类别并设置颜色。建筑 ID 用于查询，不能用来给单栋建筑单独着色。要调整成品中的图标密度，请使用查看器的[地点显示](wiki/Preview-and-Places.md)。命令行能读写 `poi_icons.grid_size`，但它不能代替地点显示中的密度选项。
 
 ```powershell
 cmm export "泉都.cmm.gz" -o "商业建筑.png" --show building `
@@ -205,6 +246,36 @@ cmm list traffic $map --id 20 --fields id,name,congestion,vehicles
 
 `stats` 按道路等级、建筑服务、交通类型计数，并给出路况路段数和信号灯数。路况按路段 ID 排列，`congestion` 在 0 到 1 之间，缺测为 `null`。没有路况记录时列表为空。
 
+### 按名称查找并选取字段
+
+用 `--search` 查找一行中的文字。输入英文时不区分大小写，也可以只输入名称或资产名中的一部分。`--fields` 决定显示哪些列。即使没有显示资产名，仍可按它搜索。已知数字 ID 时请使用 `--id`。
+
+| 命令 | 默认返回的字段 | 怎样读结果 |
+| --- | --- | --- |
+| `info` | `name`、`game`、`version`、`exportedAt`、`bounds`、`worldBounds`、`counts`、`features` | `version` 是地图格式版本。`features` 中的 `satellite`、`traffic`、`growth` 分别表示卫星影像、路况和城市生长是否可用。需统计分类时加 `--fields stats`。 |
+| `list themes`、`list fonts` | `id`、`name` | 将 `id` 交给 `--theme` 或字体字段。字体可以搜索和分页。 |
+| `list layers` | `id`、`name`、`default`、`formats` | `default` 是初始开关。`formats` 列出该视图的常规图片和网页格式，阶段图和 GIF 另有限制。 |
+| `list lines` | `id`、`name`、`type`、`stops` | `stops` 是站点数。另可选 `length_m`（米）和 `color`（红、绿、蓝、透明通道）。 |
+| `list districts` | `id`、`name`、`type`、`available` | `available` 表示有可供绘制的网格点或至少 3 个边界点。 |
+| `list buildings` | `id`、`name`、`category`、`service`、`asset`、`parentId` | 依次为编号、显示名、分类、游戏服务、资产名和主建筑编号。`parentId` 为空时没有记录上级建筑。 |
+| `list roads` | `id`、`name`、`level`、`mode`、`width_m`、`asset`、`class`、`startId`、`endId` | 可查道路等级、敷设方式、宽度（米）、资产、类别和两端节点编号。 |
+| `list traffic` | `id`、`name`、`congestion`、`directions`、`vehicles` | 对照同一 ID 的道路，查看加权拥堵程度、分方向拥堵程度和车辆数。 |
+
+### 为什么数量对不上
+
+先确认你在数什么。`info` 统计地图中的记录，`list` 只列出符合查询条件的对象。以双湾市测试地图为例。
+
+- **道路**　`counts.networks` 有 226 条记录。`list roads` 列出 198 条道路，其余 28 条是 20 段站间线路路径、6 段地铁轨道和 2 段铁路。
+- **行政区**　`counts.districts` 为 6。`list districts` 列出 4 个行政区。北岸校园和双湾港属于功能区，另在查看器中选择。
+- **建筑**　`list buildings` 分别列出北岸大学和校史馆。校史馆的 `parentId` 为 101，指向北岸大学。能正常加载[建筑列表](wiki/Buildings.md)的查看器会将这两栋建筑合为一项。
+
+要核对一栋附属建筑，可以先查它的 `parentId`，再按该编号查询主建筑。请将 `$map` 指向双湾市测试地图，或把下面的 ID 改为自己地图里的编号。
+
+```powershell
+cmm list buildings $map --id 102 --fields id,name,parentId
+cmm list buildings $map --id 101 --fields id,name,asset
+```
+
 ## 城市发展与轨道工程
 
 ### 导出阶段图片和动画
@@ -219,7 +290,7 @@ cmm export $city -o "发展.gif" --size 512 `
   --growth-start 35 --growth-end 65 --duration-ms 2000
 ```
 
-上述命令可以用随附样本试跑。换成自己的城市后，可用 `--bounds` 限制范围，或加 `--set "water.color=#679FBC"` 调整水色。建设进度不足 100% 时只使用该阶段可用的图层。
+随附样本在这段区间内的变化较少。实测导出的 GIF 只有两帧，总时长仍为 2 秒。换成自己的城市后，可用 `--bounds` 限制范围，或加 `--set "water.color=#679FBC"` 调整水色。建设进度不足 100% 的 PNG 和回放 GIF 可用 `terrain`、`water`、`road`、`building`、`railway`、`label`、`poi`、`watermark`。例如，在 50% 的阶段图中加 `--show traffic` 会返回 `OPTION_NOT_APPLICABLE`。
 
 ### 导出轨道工程
 
