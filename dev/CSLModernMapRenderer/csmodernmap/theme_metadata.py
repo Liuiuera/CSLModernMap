@@ -17,7 +17,7 @@ from __future__ import annotations
 import re
 from fnmatch import fnmatchcase
 
-from csmodernmap.engine.appearance import STYLE_FIELD_PATHS, road_level_style_key
+from csmodernmap.engine.appearance import POI_STYLE_APPEARANCES, STYLE_FIELD_PATHS, road_level_style_key
 from csmodernmap.i18n import catalog_keys, tr
 from csmodernmap.ribbon_schema import FIELDS, LAYER_TITLE_KEYS, TRANSIT_TYPES, layer_title
 
@@ -538,7 +538,7 @@ def field_key_for(path: tuple) -> str | None:
 def field_label(key: str, path: tuple = ()) -> str:
     """字段显示名：schema 的字段键优先（style.<key>.label），回退到叶子名兜底表。"""
     if path == ('poi_icons', 'appearance'):
-        return tr('style.poi.set.label')
+        return tr('gui.style_editor.field.icon_theme')
     if path[:2] == ('buildings', 'category_colors'):
         if len(path) == 2:
             return tr('building.category.table')
@@ -743,8 +743,10 @@ def describe_theme(data: dict, *, values=None, host=None) -> dict:
             elif key == "font":
                 details['kind'] = 'font'
             elif dotted == "poi_icons.appearance":
-                details.update(kind="choice", choices=[{"value": v, "label": tr("gui.appearance." + v)}
-                                                        for v in ("light", "dark")])
+                details.update(kind="choice", choices=[
+                    {"value": appearance, "label": FIELDS["poi.set"].option_label(style)}
+                    for style, appearance in POI_STYLE_APPEARANCES.items()
+                ])
             elif dotted in options:
                 details.update(kind="choice", choices=[{"value": v, "label": tr(f"gui.style_editor.value.{v}")}
                                                         for v in options[dotted]])

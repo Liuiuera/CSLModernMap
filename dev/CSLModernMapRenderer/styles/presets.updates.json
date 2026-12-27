@@ -1917,6 +1917,16 @@
           {
             "path": [
               "poi_icons",
+              "appearance"
+            ],
+            "beforeExists": false,
+            "afterExists": true,
+            "before": null,
+            "after": "line"
+          },
+          {
+            "path": [
+              "poi_icons",
               "bg_circle_size"
             ],
             "beforeExists": true,
@@ -2402,6 +2412,16 @@
           {
             "path": [
               "poi_icons",
+              "appearance"
+            ],
+            "beforeExists": false,
+            "afterExists": true,
+            "before": null,
+            "after": "line"
+          },
+          {
+            "path": [
+              "poi_icons",
               "bg_circle_size"
             ],
             "beforeExists": true,
@@ -2437,5 +2457,5 @@
       }
     }
   },
-  "revision": "cda1f073bb6d4c5ea46742521dbfde0142929bc2c41c2dd61e05f2dd9e59de01"
+  "revision": "fa67a6126060b9276f58e499f01d29113a95042988d00381c6f63db9a1497d19"
 }

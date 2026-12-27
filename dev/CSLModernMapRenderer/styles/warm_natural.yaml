@@ -416,6 +416,7 @@ traffic:
   slow: '#E6B54D'
   busy: '#D85B4A'
 poi_icons:
+  appearance: light
   icon_size: 22.0
   bg_circle_size: 24.0
   name_size: 13.0

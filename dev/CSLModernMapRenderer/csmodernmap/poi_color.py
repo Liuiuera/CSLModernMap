@@ -81,18 +81,23 @@ class POIColorResolver:
         from poi_icon_utils import POIIconMap
 
         self.icons_dir = os.path.normpath(str(icons_library_dir("cn_icons")))
-        self.icon_map = POIIconMap(os.path.join(self.icons_dir, "icons_map.json"),
+        catalog = os.path.join(self.icons_dir, "icons_map.json")
+        appearance = cfg.get("appearance", "light")
+        self.icon_map = POIIconMap(catalog,
                                    mapping_path=cfg.get("_poi_mapping_override"),
-                                   appearance=cfg.get("appearance", "light"))
+                                   appearance=appearance)
+        # 单色线条仅用于图案，建筑与区域仍使用类别色。
+        self._color_map = POIIconMap(catalog) if appearance == "line" else self.icon_map
         self.mapping = mapping if mapping is not None else load_mapping(cfg.get("_poi_mapping_override"))
         self.icon_map.direct_mapping = self.mapping
+        self._color_map.direct_mapping = self.mapping
         self._colors = colors if colors is not None else {}
 
     def icon_rgb(self, icon_id: str) -> tuple[int, int, int]:
         cached = self._colors.get(icon_id)
         if cached is not None:
             return cached
-        raw = self.icon_map.render_icon(icon_id)
+        raw = self._color_map.render_icon(icon_id)
         rgb = dominant_icon_rgb(raw) if raw is not None else (80, 85, 100)
         self._colors[icon_id] = rgb
         return rgb

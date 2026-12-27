@@ -47,6 +47,7 @@
     <TextIconSampleAsset Include="mi-bus-station;mi-hospital;mi-book-store;mi-park" />
     <Content Include="@(TextIconSampleAsset->'..\..\..\assets\cn_icons\%(Identity).png')" Link="Assets\TextIconSamples\modern\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="@(TextIconSampleAsset->'..\..\..\assets\cn_icons\dark\%(Identity).png')" Link="Assets\TextIconSamples\modern-dark\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="@(TextIconSampleAsset->'..\..\..\assets\cn_icons\line\%(Identity).png')" Link="Assets\TextIconSamples\line\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="Assets\TransitLabels\*.png" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="Assets\Themes\*.png" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="Assets\BuildingCategories\*.png" CopyToOutputDirectory="PreserveNewest" />

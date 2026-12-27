@@ -7,7 +7,7 @@ from PIL import Image
 
 class POIIconMap:
     def __init__(self, json_path, mapping_path=None, appearance="light"):
-        if appearance not in ("light", "dark"):
+        if appearance not in ("light", "dark", "line"):
             raise ValueError("Unknown icon appearance: " + str(appearance))
         with open(json_path, "r", encoding="utf-8") as f:
             data = json.load(f)
@@ -53,14 +53,20 @@ class POIIconMap:
             return "missing"
         return "hidden" if info.get("hidden", False) else "visible"
 
-    def render_icon(self, icon_id):
+    def icon_path(self, icon_id):
         info = self.get_icon(icon_id)
         if not info or info.get("hidden", False):
             return None
 
-        directory = os.path.join(self.base_dir, "dark") if self.appearance == "dark" else self.base_dir
+        directory = self.base_dir if self.appearance == "light" else os.path.join(self.base_dir, self.appearance)
         filename = os.path.abspath(os.path.join(directory, info["file"]))
         if os.path.commonpath([self.base_dir, filename]) != self.base_dir:
             raise ValueError("Icon file escapes library directory")
+        return filename
+
+    def render_icon(self, icon_id):
+        filename = self.icon_path(icon_id)
+        if filename is None:
+            return None
         with Image.open(filename) as source:
             return source.convert("RGBA")

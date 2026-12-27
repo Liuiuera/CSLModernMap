@@ -676,6 +676,7 @@
       "padding": 4.0
     },
     "poi_icons": {
+      "appearance": "light",
       "enabled": true,
       "merge_enabled": true,
       "merge_distance": 48.0,
@@ -2086,6 +2087,7 @@
       "busy": "#D85B4A"
     },
     "poi_icons": {
+      "appearance": "light",
       "icon_size": 22.0,
       "bg_circle_size": 24.0,
       "name_size": 13.0,
@@ -2571,6 +2573,7 @@
       }
     },
     "poi_icons": {
+      "appearance": "light",
       "enabled": true,
       "icons_dir": "cn_icons",
       "icon_size": 24.0,
@@ -3845,6 +3848,7 @@
       }
     },
     "poi_icons": {
+      "appearance": "light",
       "name_color": "#F7F4EA",
       "name_stroke": "#25231F",
       "font": "SimHei",
@@ -4315,6 +4319,7 @@
       }
     },
     "poi_icons": {
+      "appearance": "line",
       "enabled": true,
       "icons_dir": "cn_icons",
       "icon_size": 24.0,
@@ -5583,6 +5588,7 @@
       "busy": "#D85B4A"
     },
     "poi_icons": {
+      "appearance": "light",
       "icon_size": 22.0,
       "bg_circle_size": 24.0,
       "name_size": 13.0,
@@ -6694,6 +6700,7 @@
       "busy": "#D85B4A"
     },
     "poi_icons": {
+      "appearance": "light",
       "icon_size": 22.0,
       "bg_circle_size": 24.0,
       "name_size": 13.0,

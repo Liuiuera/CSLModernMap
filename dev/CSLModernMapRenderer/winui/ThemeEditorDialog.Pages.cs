@@ -257,7 +257,7 @@ internal sealed partial class ThemeEditorDialog
             "district" => new[] { "enabled", "border", "border_width", "fill_alpha", "fill_colors" },
             "land_use" => new[] { "enabled", "detail", "alpha", "colors" }, "procedural_objects" => new[] { "colors", "border", "border_width" },
             "railway" => new[] { "line", "dash" }, "traffic" => new[] { "free", "slow", "busy" }, "transports" => new[] { "enabled", "auto_color", "width" },
-            "poi_icons" => new[] { "icon_size", "name_size", "bg_circle", "bg_circle_size", "font" },
+            "poi_icons" => new[] { "appearance", "icon_size", "name_size", "bg_circle", "bg_circle_size", "font" },
             "watermark" => new[] { "enabled", "position", "content" }, _ => Array.Empty<string>(),
         };
         foreach (var key in common)

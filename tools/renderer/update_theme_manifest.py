@@ -10,6 +10,16 @@ import sys
 MISSING = object()
 
 
+def preset_update_data(data):
+    """Treat explicit light icons like the historical default in upgrade history."""
+    icons = data.get('poi_icons', {})
+    if icons.get('appearance') == 'light':
+        icons = dict(icons)
+        del icons['appearance']
+        return dict(data, poi_icons=icons)
+    return data
+
+
 def release_changes(previous, current, path=()):
     from csmodernmap.theme_library import comparison_value
 
@@ -51,6 +61,7 @@ def main():
     baseline = {path.stem: load_style(str(path)).data for path in sorted(styles.glob("*.yaml"))
                 if path.stem != "metro_map"}
     (styles / "presets.current.json").write_text(json.dumps(baseline, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    update_baseline = {identity: preset_update_data(data) for identity, data in baseline.items()}
     def git(*arguments):
         return subprocess.run(['git', *arguments], cwd=repository, check=True, capture_output=True).stdout
     prefix = 'dev/CSLModernMapRenderer/styles/'
@@ -66,12 +77,12 @@ def main():
             if identity in changes:
                 raise ValueError(f'{ref}: duplicate preset {identity}')
             previous = convert_theme(yaml.safe_load(git('show', revision + ':' + path)))
-            changes[identity] = release_changes(previous, baseline[identity])
+            changes[identity] = release_changes(preset_update_data(previous), update_baseline[identity])
         if not changes:
             raise ValueError(f'{ref}: no historic release presets found')
         return {'sourceRevision': revision, 'themes': changes}
 
-    revision_digest = hashlib.sha256(json.dumps({'version': args.to_version, 'themes': baseline}, sort_keys=True).encode()).hexdigest()
+    revision_digest = hashlib.sha256(json.dumps({'version': args.to_version, 'themes': update_baseline}, sort_keys=True).encode()).hexdigest()
     if not args.from_ref:
         if args.history or args.working_tree:
             parser.error('--history and --working-tree require --from-ref')

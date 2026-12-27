@@ -1,47 +1,47 @@
 {
   "bright.yaml": {
-    "sha256": "b9c51413527dc04b43f360680bfe1fef1dd1ff53abf46b1ed31c2245d1d45ea3",
-    "content": "924a754eb99a9bea7c13d5a58630a41e5c5b400d7c31d5037f16cc6630ced3f9"
+    "sha256": "65e0621d7227ed7f91f62dbbbe00421710cd2215d9664c0f18dbd75766c57279",
+    "content": "1edbe733c7fbc212bad9e81840dc9f426480e59af0ecf69a88dba6c0b614e3fe"
   },
   "bright_dark.yaml": {
     "sha256": "2b073a40465c4bade28cf5434a9bde7874674434144e28fbe681cc7ad6efa325",
     "content": "289247f413a869aefa59f9151095d503a37fa36908bd242bcb0321c4580446b0"
   },
   "dark.yaml": {
-    "sha256": "c381515045839027c117805d9b7f31af9b0085f0b7f9f097b9c7a46af4efa3d6",
-    "content": "942ada3370ce189d673c2e8207c890054cb483ccefe808ed160e72c58eae657e"
+    "sha256": "bdfaf5558f525bfdff138a531bb531055e4990ed7f62823a3b314cabfd9b544a",
+    "content": "8ea13e414d75866963aa83146761ae4995b75b08ad845e757f16dce484a1c850"
   },
   "modern.yaml": {
-    "sha256": "cae36e36ea35946f366c589295a9296cf06fe42ebb5c7bd66a3cf771b9b04351",
-    "content": "631d5ac523c2c6f77493b7fa97617a511b9b2d608175559f7ff209bb83f2fc88"
+    "sha256": "058279978a3aeda11e81c8745c8f1a453d21d930ec69a22e9b30a059ef6b02b3",
+    "content": "a9f965d789dd21cc820a1093ff5ff4a3715f135bb1b6748b0673eabc82784b68"
   },
   "modern_dark.yaml": {
     "sha256": "520b514b57ddcf57deab6d2ec35543a1234e3a69cbad6263e5495c893c67bc46",
     "content": "3b24128f7b824fc018203c8c125385abcd72f4d7b0858e104852458a1ecd615b"
   },
   "satellite.yaml": {
-    "sha256": "7db901ba059de3147bcd5a3f8ca82f8d88ef405d4c875a397611af2c0fdd1da9",
-    "content": "1cd699eebb718cc77fd8eff7b3466317eb43ee3474d01b0392148e55aec36262"
+    "sha256": "5aee3a64f8d8ecee4937701ffb2a53f28cb6f2a2db23edcb3393ebe738a90e7c",
+    "content": "6450af71287243bfcb3a3395ce264d6922f12c68209aa4424cb19ffe907d0b2b"
   },
   "urban_white.yaml": {
-    "sha256": "05b94fe24361f8c674844a48630ced859fae086a4f75a193b396aa046df421b3",
-    "content": "5bcab4d9958ebb79a5f7c75a0d678ada53417a74d42e58bc77100f22f6446f7e"
+    "sha256": "8c154c7d95cffee4f40ce4d8f99d87cc8dece58fda08d57dc0699563f83b6f82",
+    "content": "d613154b5556ed794eb5c004fed965e31134145e4a84067c052a0fdee1d4830a"
   },
   "urban_white_dark.yaml": {
     "sha256": "7481ce277b7414f9db6b30169fba566829592bd9915f44502ab73ebabbce6483",
     "content": "8b99bf6b50919ebf7f95ce37e5901ae5c3b301ef0ce4b618c21c61e4ac3a368b"
   },
   "vintage.yaml": {
-    "sha256": "9159cd820115172066dece322977fa9529e3725131b90d9740821d751f4af6c9",
-    "content": "a5e612d898d1dcfefe762dffd80c3ce85d0904b26a255f2676f0728803a7a7b4"
+    "sha256": "6573d4aa29acbe735e89c8f686bb1131aac44281c8bff05b879e2454d602879d",
+    "content": "cf76e62d19837e19decfb8d63e5fc68808c16abd69843b2f1ae2b070ead563af"
   },
   "vintage_dark.yaml": {
     "sha256": "e752d1c675702719a399165aab3177b65de603bfb6b4c1a4271a1913f695c03c",
     "content": "0b451f138ab2efdd7ecda6d818562b91273ec6cc882750006be68657fa6b1bb8"
   },
   "warm_natural.yaml": {
-    "sha256": "ecffcb5b14b2db3bf311bb558a208065e0506d53d549523e539db1db3a559d20",
-    "content": "3c4c2f1cebae9eb16fc4b8c229ec61facdd7ccd2756d8051e94f888d6f4d0ff6"
+    "sha256": "ef9004bc55937b1fdbce05691031a4b3dd135a6ea92def5babb892b5c67dd0ef",
+    "content": "b725446800ea57b25b6a5cb8985114da568207ae270f654c381c00373c7c977e"
   },
   "warm_natural_dark.yaml": {
     "sha256": "59ba5c91d0b1b0d02a61628b5f8bf3f3da9995b70addb624091ef6f4a5efdeae",
