@@ -171,8 +171,8 @@ namespace CSLModernMap.Systems
                 }
 
                 MarkExportStarted("CSLModernMap.UI.ExportProgress.CapturingCity");
-                var result = CaptureCmmExport(out var text, out var trees, directory);
-                BeginExportWrite(result, text, trees);
+                var result = CaptureCmmExport(out var text, out var attachments, directory);
+                BeginExportWrite(result, text, attachments);
             }
             catch (Exception e)
             {
@@ -180,14 +180,16 @@ namespace CSLModernMap.Systems
             }
         }
 
-        private void BeginExportWrite(ExportResult result, string[] text, CmmTrees trees, byte[] satellitePng = null)
+        private void BeginExportWrite(ExportResult result, string[] text,
+            (CmmTrees Trees, string AnRoadNames) attachments, byte[] satellitePng = null)
         {
             ExportReport.BeginWriting();
 
             // 后台只处理已采集的数据，不访问 ECS、游戏系统或 UI。
             m_ExportTask = Task.Run(() =>
             {
-                CmmWriter.Write(result.Path, text, ExportReport.ReportProgress, satellitePng, trees);
+                CmmWriter.Write(result.Path, text, ExportReport.ReportProgress, satellitePng,
+                    attachments.Trees, attachments.AnRoadNames);
                 return result;
             });
         }

@@ -62,6 +62,7 @@ public sealed partial class MapExportUISystem
     private static void Main(string[] args)
     {
         TreeCaptureChecks.Run(args.Length == 0 ? null : args[0]);
+        AnRoadNameChecks.Run(args.Length > 1 ? args[1] : null);
         CheckRouteIntervals();
         var system = new MapExportUISystem();
         var components = system.EntityManager;
