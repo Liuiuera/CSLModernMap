@@ -191,9 +191,11 @@ export class Preview3D implements IControl {
       && map.getLayoutProperty('buildings', 'visibility') !== 'none';
     if (!visible) { if (map.getLayer(BUILDINGS_3D)) map.removeLayer(BUILDINGS_3D); return; }
     const color = map.getPaintProperty('buildings', 'fill-color') as string | ExpressionSpecification;
+    const top: ExpressionSpecification = ['coalesce', ['get', 'extrusionTop'], ['get', 'height_m'], 0];
     if (!map.getLayer(BUILDINGS_3D)) map.addLayer({id: BUILDINGS_3D, type: 'fill-extrusion', source: 'buildings',
-      filter: ['>', ['coalesce', ['get', 'height_m'], 0], 0],
-      paint: {'fill-extrusion-height': ['*', ['get', 'height_m'], metersScale], 'fill-extrusion-base': 0,
+      filter: ['>', top, 0],
+      paint: {'fill-extrusion-height': ['*', top, metersScale],
+        'fill-extrusion-base': ['*', ['coalesce', ['get', 'extrusionBase'], 0], metersScale],
         'fill-extrusion-color': color, 'fill-extrusion-opacity': 1}});
     else map.setPaintProperty(BUILDINGS_3D, 'fill-extrusion-color', color);
     map.moveLayer(BUILDINGS_3D);

@@ -4386,3 +4386,9 @@ msgstr "As configurações de locais são de uma versão mais recente. Os padrõ
 
 msgid "gui.artwork.preferences_not_saved"
 msgstr "Você pode continuar editando, mas estas preferências do editor não puderam ser salvas. As configurações anteriores podem voltar na próxima abertura."
+
+msgid "gui.style_editor.field.inner_lighten"
+msgstr "Clareamento de edifícios internos"
+
+msgid "gui.style_editor.desc.buildings.inner_lighten"
+msgstr "Proporção de branco adicionada a cada nível totalmente contido em outro edifício do grupo. 0 mantém a cor original e 1 resulta em branco puro."

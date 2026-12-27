@@ -4414,3 +4414,9 @@ msgstr "Les paramètres de lieux proviennent d’une version plus récente. Les 
 
 msgid "gui.artwork.preferences_not_saved"
 msgstr "Vous pouvez continuer à modifier, mais ces préférences de l’éditeur n’ont pas pu être enregistrées. Les anciens paramètres pourraient être rétablis à la prochaine ouverture."
+
+msgid "gui.style_editor.field.inner_lighten"
+msgstr "Éclaircissement des bâtiments intérieurs"
+
+msgid "gui.style_editor.desc.buildings.inner_lighten"
+msgstr "Part de blanc ajoutée à chaque niveau entièrement inclus dans un autre bâtiment du groupe. 0 conserve la couleur d’origine et 1 donne du blanc pur."

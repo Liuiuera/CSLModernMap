@@ -1396,5 +1396,7 @@
   "gui.transit.bus_corridor_recovery": "{nodes} intersections manquantes ignorées ; {lines} lignes de bus utilisent leur géométrie d’origine disponible.",
   "gui.poi.settings_recovered": "Les paramètres de lieux non valides ont été rétablis par défaut : {fields}. Les valeurs originales sont conservées dans la sauvegarde des paramètres.",
   "gui.poi.settings_future": "Les paramètres de lieux proviennent d’une version plus récente. Les valeurs par défaut et les modifications s’appliquent uniquement à cette session ; les paramètres originaux sont conservés.",
-  "gui.artwork.preferences_not_saved": "Vous pouvez continuer à modifier, mais ces préférences de l’éditeur n’ont pas pu être enregistrées. Les anciens paramètres pourraient être rétablis à la prochaine ouverture."
+  "gui.artwork.preferences_not_saved": "Vous pouvez continuer à modifier, mais ces préférences de l’éditeur n’ont pas pu être enregistrées. Les anciens paramètres pourraient être rétablis à la prochaine ouverture.",
+  "gui.style_editor.field.inner_lighten": "Éclaircissement des bâtiments intérieurs",
+  "gui.style_editor.desc.buildings.inner_lighten": "Part de blanc ajoutée à chaque niveau entièrement inclus dans un autre bâtiment du groupe. 0 conserve la couleur d’origine et 1 donne du blanc pur."
 }

@@ -14,13 +14,14 @@
 from __future__ import annotations
 
 from ..style import hex_to_rgb
+from ..theme_contract import building_inner_lighten
 
 import aggdraw
 
 from ..spatial import building_bbox, intersects
 from .base import Layer, RenderContext
 from ..services.poi.classifier import classify_building_poi
-from ..building_categories import building_categories, category_palette
+from ..building_categories import building_categories, category_palette, inherit_outer_poi_colors
 from ..poi_color import (
     get_poi_color_resolver, mix_white, poi_tint_mix_white,
 )
@@ -82,6 +83,7 @@ class BuildingLayer(Layer):
             self._container_ids = session.facility_container_ids()
             # 全城目录已处理父子链、断链和环。瓦片仅截取当前可见的结构成员。
             self._composites = session.facility_catalog().composites
+            self._interiors = session.building_interiors()
 
     def render(self, ctx: RenderContext, document) -> None:
         """按样式和 POI 语义绘制建筑占地。"""
@@ -107,28 +109,28 @@ class BuildingLayer(Layer):
         self.border_px = float(cfg['border_width']) * ctx.zoom / ctx.final_zoom
         self.border_color = hex_to_rgb(cfg.get("border", "#D7DAE1"))
         self.default_color = hex_to_rgb(cfg.get("default", "#D8D2C6"))
+        self._inner_lighten = building_inner_lighten(cfg)
         self._category_colors = {}
         if cfg.get('color_mode') == 'category':
             categories = ctx.shared.get('building_categories')
             if categories is None:
                 categories = building_categories(document)
                 ctx.shared['building_categories'] = categories
-            palette = category_palette(cfg)
-            self._category_colors = {
-                b.id: hex_to_rgb(palette[categories[b.id]]) for b in buildings
-                if categories[b.id] in palette
-            }
+            self._categories = categories
+            self._category_colors = {key: hex_to_rgb(color) for key, color in category_palette(cfg).items()}
         # 建筑着色直接使用映射图标的颜色，不受图标可见性影响。
-        self._poi_tint_enabled = str(cfg.get("color_mode", "poi")).casefold() != "uniform"
         self._poi_mix_white = poi_tint_mix_white(cfg)
         self._poi_building_colors = {}
-        if self._poi_tint_enabled:
-            resolver = get_poi_color_resolver(ctx)
-            game = document.metadata.origin.game.lower()
-            for building in buildings:
-                resolved = resolver.building_color(building, game)
-                if resolved is not None:
-                    self._poi_building_colors[building.id] = resolved[1]
+        if str(cfg.get("color_mode", "poi")).casefold() != "uniform":
+            # 先确定完整外框的颜色，避免切片时借色构件落在相邻瓦片。
+            if "building_poi_colors" not in ctx.shared:
+                resolver = get_poi_color_resolver(ctx)
+                game = document.metadata.origin.game.lower()
+                colors = {b.id: resolved[1] for b in document.buildings
+                          if b.id not in self._container_ids and (resolved := resolver.building_color(b, game))}
+                inherit_outer_poi_colors(self._interiors, colors)
+                ctx.shared["building_poi_colors"] = colors
+            self._poi_building_colors = ctx.shared["building_poi_colors"]
         # 公共交通图：公共交通建筑 → 线路色映射（按渲染上下文缓存）。
         self.line_colors = {}
         if self.transit_colored:
@@ -153,7 +155,7 @@ class BuildingLayer(Layer):
                     _resolved_icls(main), _resolved_service(main), main.sub_service)
                 if priority < priority_floor:
                     continue
-            if len(group) > 1:
+            if len(group) > 1 or main.id in self._interiors:
                 self._draw_group(group)
             else:
                 normals[_service_category(_resolved_service(main))].append(main)
@@ -165,21 +167,20 @@ class BuildingLayer(Layer):
                 if self.transit_colored and b.id in self.line_colors:
                     self._draw_building_line(b, self.line_colors[b.id], bw_n)
                 else:
-                    tint = self._poi_fill(b)
-                    self._draw_building(
-                        b, tint if tint is not None else self.default_color, bw_n)
+                    self._draw_building(b, self._poi_fill(b.id), bw_n)
 
         self._agg.flush()
 
     # ---- POI 淡色足迹 ----
 
-    def _poi_fill(self, b):
+    def _poi_fill(self, ident):
         """优先返回指定类别色，否则返回 POI 图标的柔和化颜色。"""
-        override = self._category_colors.get(b.id)
-        if override is not None:
-            return override
-        rgb = self._poi_building_colors.get(b.id)
-        return mix_white(rgb, self._poi_mix_white) if rgb is not None else None
+        if self._category_colors:
+            override = self._category_colors.get(self._categories[ident])
+            if override is not None:
+                return override
+        rgb = self._poi_building_colors.get(ident)
+        return mix_white(rgb, self._poi_mix_white) if rgb is not None else self.default_color
 
     # ---- 分组 ----
 
@@ -233,26 +234,32 @@ class BuildingLayer(Layer):
         self._agg.polygon(coords, pen, brush)
 
     def _draw_group(self, group: list) -> None:
-        """子建筑组：合并绘制，边框加粗（对应 BuildingWithSubBuildingBorderPen ×2）。"""
+        """同组先填色再统一描边，避免后画的大轮廓抹去内部边线。"""
         main = group[0]
+        ordered = [(self._interiors.get(b.id, (b.id, 0)), b) for b in group]
+        ordered.sort(key=lambda entry: entry[0][1])
+        line_fill = None
         if self.transit_colored and main.id in self.line_colors:
-            fill = tuple(int(c * 0.85 + 255 * 0.15)
-                         for c in self.line_colors[main.id])
+            line_fill = tuple(int(c * 0.85 + 255 * 0.15) for c in self.line_colors[main.id])
             pen_c = tuple(int(c * 0.72) for c in self.line_colors[main.id])
-            bw = self._border_width(multi=True)
-            pen = aggdraw.Pen(pen_c, bw) if bw > 0 else None
         else:
-            tint = next((value for b in group
-                         if (value := self._poi_fill(b)) is not None), None)
-            fill = (tint if tint is not None
-                    else self.default_color)
-            bw = self._border_width(multi=True)
-            pen = aggdraw.Pen(self.border_color, bw) if bw > 0 else None
-        brush = aggdraw.Brush(fill) if fill else None
-        for b in group:
+            pen_c = self.border_color
+        bw = self._border_width(multi=True)
+        fills = {}
+        outlines = []
+        for (outer, depth), b in ordered:
             pts = self._poly_pts(b)
             if pts is None:
                 continue
-            self._agg.polygon(
-                tuple(v for xy in pts for v in xy), pen, brush
-            )
+            coords = tuple(v for xy in pts for v in xy)
+            if (outer, depth) not in fills:
+                fill = line_fill or self._poi_fill(outer)
+                if depth:
+                    fill = mix_white(fill, 1 - (1 - self._inner_lighten) ** depth)
+                fills[outer, depth] = aggdraw.Brush(fill)
+            self._agg.polygon(coords, None, fills[outer, depth])
+            outlines.append(coords)
+        if bw > 0:
+            pen = aggdraw.Pen(pen_c, bw)
+            for coords in outlines:
+                self._agg.polygon(coords, pen, None)

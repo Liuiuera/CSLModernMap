@@ -1396,5 +1396,7 @@
   "gui.transit.bus_corridor_recovery": "Ignoradas {nodes} interseções ausentes; {lines} linhas de ônibus usam a geometria original disponível.",
   "gui.poi.settings_recovered": "Configurações de locais inválidas foram restauradas para os padrões: {fields}. Os valores originais foram preservados no backup das configurações.",
   "gui.poi.settings_future": "As configurações de locais são de uma versão mais recente. Os padrões e as alterações valem apenas nesta sessão; as configurações originais são preservadas.",
-  "gui.artwork.preferences_not_saved": "Você pode continuar editando, mas estas preferências do editor não puderam ser salvas. As configurações anteriores podem voltar na próxima abertura."
+  "gui.artwork.preferences_not_saved": "Você pode continuar editando, mas estas preferências do editor não puderam ser salvas. As configurações anteriores podem voltar na próxima abertura.",
+  "gui.style_editor.field.inner_lighten": "Clareamento de edifícios internos",
+  "gui.style_editor.desc.buildings.inner_lighten": "Proporção de branco adicionada a cada nível totalmente contido em outro edifício do grupo. 0 mantém a cor original e 1 resulta em branco puro."
 }

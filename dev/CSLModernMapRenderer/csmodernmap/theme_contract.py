@@ -17,6 +17,12 @@ def field_default(path):
         value = value[key]
     return copy.deepcopy(value)
 
+def building_inner_lighten(buildings: dict) -> float:
+    """旧主题也可通过 load_style 直接渲染，缺省时沿用主题规格。"""
+    if "inner_lighten" in buildings:
+        return buildings["inner_lighten"]
+    return _defaults()["buildings"]["inner_lighten"]
+
 _POI_ICON_PROCESSING_KEYS = {
     "show_decorative_pois",
     "enabled", "merge_enabled", "merge_distance", "facility_hierarchy",
@@ -38,6 +44,7 @@ def sanitize_theme_data(raw: object) -> dict:
                     "publictransport", "beautification", "public"):
             buildings.pop(key, None)
         buildings.setdefault("color_mode", "poi")
+        buildings["inner_lighten"] = building_inner_lighten(buildings)
         buildings.setdefault("default", FIELDS["building.default"].default)
         tint = buildings.setdefault("poi_tint", {})
         if isinstance(tint, dict):

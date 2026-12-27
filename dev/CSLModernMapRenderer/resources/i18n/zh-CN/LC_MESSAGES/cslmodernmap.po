@@ -4507,3 +4507,9 @@ msgstr "地点设置来自较新版本，本次使用默认值，原设置保持
 
 msgid "gui.artwork.preferences_not_saved"
 msgstr "可以继续编辑，但本次编辑偏好未能保存，下次打开可能恢复原设置。"
+
+msgid "gui.style_editor.field.inner_lighten"
+msgstr "内部建筑减淡比例"
+
+msgid "gui.style_editor.desc.buildings.inner_lighten"
+msgstr "同组内完全落在另一建筑轮廓里的部分，每深入一层就按此比例混入白色。0 保留原色，1 为纯白。"

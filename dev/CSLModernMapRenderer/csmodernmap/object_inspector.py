@@ -11,7 +11,7 @@ import re
 
 from . import i18n
 from .ribbon_schema import FIELDS
-from .theme_contract import field_default
+from .theme_contract import building_inner_lighten, field_default
 from .theme_metadata import ROAD_LEVEL_NAMES as LEVELS, ROAD_MODE_NAMES as MODES, describe_theme, ribbon_field_metadata, style_categories
 from .services.poi.direct_mapping import load_mapping, localized_entry_name
 
@@ -225,7 +225,7 @@ def describe(backend, frame, context='map', options=None, *, style_data=None, fo
         from .building_categories import CATEGORIES, category_palette
         from .poi_color import mix_white, poi_tint_mix_white
 
-        color_category = props.get('colorCategory')
+        color_category = props.get('outerColorCategory', props.get('colorCategory'))
         category_label = i18n.tr('building.category.' + color_category) if color_category in CATEGORIES else None
         if category_label:
             building_category = color_category
@@ -238,12 +238,16 @@ def describe(backend, frame, context='map', options=None, *, style_data=None, fo
             color, source = override, 'building.category.color'
         elif mode == 'uniform':
             color, source = default_color, 'ui.object_inspector.describe.9659c81207'
-        elif props.get('poiColor'):
-            rgb = ImageColor.getcolor(props['poiColor'], 'RGB')
+        elif poi_color := props.get('outerPoiColor', props.get('poiColor')):
+            rgb = ImageColor.getcolor(poi_color, 'RGB')
             color = '#%02X%02X%02X' % mix_white(rgb, poi_tint_mix_white(buildings))
             source = 'ui.object_inspector.describe.1a1ef51c8d'
         else:
             color, source = default_color, 'building.category.fallback'
+        depth = props.get('innerDepth', 0)
+        if depth:
+            amount = building_inner_lighten(buildings)
+            color = '#%02X%02X%02X' % mix_white(ImageColor.getcolor(color, 'RGB'), 1 - (1 - amount) ** depth)
         fact('colorSource', i18n.tr('ui.object_inspector.describe.dcbc3f5adb'), value=i18n.tr(source))
         fact('poiColor', i18n.tr('ui.object_inspector.describe.4ff1d894c3'), value=display_color(color))
         category_fact('ui.object_inspector.describe.72c55cb5e7')
@@ -255,6 +259,10 @@ def describe(backend, frame, context='map', options=None, *, style_data=None, fo
         field(group, 'building.color_mode', i18n.tr('ui.object_inspector.describe.836cbed510'))
         field(group, 'building.default' if mode == 'uniform' else 'building.poi_tint.contrast',
               i18n.tr('ui.object_inspector.describe.711617512b') if mode == 'uniform' else i18n.tr('ui.object_inspector.describe.e55e6f2bac'), '' if mode == 'uniform' else '%')
+        if depth:
+            path = ('buildings', 'inner_lighten')
+            path_field(group, 'building.inner_lighten', i18n.tr('gui.style_editor.field.inner_lighten'),
+                       path, field_default(path), 'number', '', 0, 1)
         field(group, 'building.border', i18n.tr('ui.object_inspector.describe.5e3f198ad9'))
         width_path = ('buildings', 'border_width')
         default_width = field_default(width_path)

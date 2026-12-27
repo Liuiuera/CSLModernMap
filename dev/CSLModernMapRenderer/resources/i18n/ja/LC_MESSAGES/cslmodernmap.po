@@ -4261,3 +4261,9 @@ msgstr "地点設定は新しいバージョンのものです。このセッシ
 
 msgid "gui.artwork.preferences_not_saved"
 msgstr "編集は続けられますが、今回の編集設定を保存できませんでした。次回は以前の設定に戻る可能性があります。"
+
+msgid "gui.style_editor.field.inner_lighten"
+msgstr "内部の建物の明るさ"
+
+msgid "gui.style_editor.desc.buildings.inner_lighten"
+msgstr "同じグループの別の建物に完全に含まれる部分は、内側の階層ごとにこの割合で白を混ぜます。0 は元の色、1 は白です。"

@@ -1396,5 +1396,7 @@
   "gui.transit.bus_corridor_recovery": "Skipped {nodes} missing junctions; {lines} bus lines use their original available geometry.",
   "gui.poi.settings_recovered": "Invalid place settings were restored to defaults: {fields}. The original values are kept in the settings backup.",
   "gui.poi.settings_future": "Place settings are from a newer version. Defaults are used for this session, the original settings are preserved, and edits apply only to this session.",
-  "gui.artwork.preferences_not_saved": "You can keep editing, but these editor preferences could not be saved. The previous settings may return next time."
+  "gui.artwork.preferences_not_saved": "You can keep editing, but these editor preferences could not be saved. The previous settings may return next time.",
+  "gui.style_editor.field.inner_lighten": "Interior building lightening",
+  "gui.style_editor.desc.buildings.inner_lighten": "Blend this share of white into the fill at each level fully enclosed by another building in the same group. 0 keeps the original color and 1 gives pure white."
 }

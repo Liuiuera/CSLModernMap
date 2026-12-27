@@ -1396,5 +1396,7 @@
   "gui.transit.bus_corridor_recovery": "{nodes} fehlende Knoten übersprungen; {lines} Buslinien verwenden ihre ursprüngliche verfügbare Geometrie.",
   "gui.poi.settings_recovered": "Ungültige Orteinstellungen wurden auf Standardwerte zurückgesetzt: {fields}. Die ursprünglichen Werte bleiben in der Einstellungssicherung erhalten.",
   "gui.poi.settings_future": "Die Orteinstellungen stammen aus einer neueren Version. Für diese Sitzung gelten Standardwerte und Änderungen; die ursprünglichen Einstellungen bleiben erhalten.",
-  "gui.artwork.preferences_not_saved": "Sie können weiter bearbeiten, aber diese Editor-Einstellungen konnten nicht gespeichert werden. Beim nächsten Öffnen gelten möglicherweise die vorherigen Einstellungen."
+  "gui.artwork.preferences_not_saved": "Sie können weiter bearbeiten, aber diese Editor-Einstellungen konnten nicht gespeichert werden. Beim nächsten Öffnen gelten möglicherweise die vorherigen Einstellungen.",
+  "gui.style_editor.field.inner_lighten": "Aufhellung innen liegender Gebäude",
+  "gui.style_editor.desc.buildings.inner_lighten": "Für jede vollständig umschlossene Ebene derselben Gebäudegruppe wird dieser Weißanteil zugemischt. 0 behält die Originalfarbe bei, 1 ergibt Weiß."
 }

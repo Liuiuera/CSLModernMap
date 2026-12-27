@@ -1396,5 +1396,7 @@
   "gui.transit.bus_corridor_recovery": "欠落した交差点 {nodes} 件をスキップし、バス路線 {lines} 本を利用可能な元の形状で描画しました。",
   "gui.poi.settings_recovered": "無効な地点設定を既定値に戻しました：{fields}。元の値は設定のバックアップに保存されています。",
   "gui.poi.settings_future": "地点設定は新しいバージョンのものです。このセッションでは既定値を使用し、変更も今回のみ有効です。元の設定は保持されます。",
-  "gui.artwork.preferences_not_saved": "編集は続けられますが、今回の編集設定を保存できませんでした。次回は以前の設定に戻る可能性があります。"
+  "gui.artwork.preferences_not_saved": "編集は続けられますが、今回の編集設定を保存できませんでした。次回は以前の設定に戻る可能性があります。",
+  "gui.style_editor.field.inner_lighten": "内部の建物の明るさ",
+  "gui.style_editor.desc.buildings.inner_lighten": "同じグループの別の建物に完全に含まれる部分は、内側の階層ごとにこの割合で白を混ぜます。0 は元の色、1 は白です。"
 }

@@ -4393,3 +4393,9 @@ msgstr "Die Orteinstellungen stammen aus einer neueren Version. Für diese Sitzu
 
 msgid "gui.artwork.preferences_not_saved"
 msgstr "Sie können weiter bearbeiten, aber diese Editor-Einstellungen konnten nicht gespeichert werden. Beim nächsten Öffnen gelten möglicherweise die vorherigen Einstellungen."
+
+msgid "gui.style_editor.field.inner_lighten"
+msgstr "Aufhellung innen liegender Gebäude"
+
+msgid "gui.style_editor.desc.buildings.inner_lighten"
+msgstr "Für jede vollständig umschlossene Ebene derselben Gebäudegruppe wird dieser Weißanteil zugemischt. 0 behält die Originalfarbe bei, 1 ergibt Weiß."

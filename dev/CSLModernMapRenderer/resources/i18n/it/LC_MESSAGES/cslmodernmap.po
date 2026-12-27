@@ -4401,3 +4401,9 @@ msgstr "Le impostazioni dei luoghi provengono da una versione più recente. Valo
 
 msgid "gui.artwork.preferences_not_saved"
 msgstr "Puoi continuare a modificare, ma non è stato possibile salvare queste preferenze dell’editor. Alla prossima apertura potrebbero tornare le impostazioni precedenti."
+
+msgid "gui.style_editor.field.inner_lighten"
+msgstr "Schiarimento degli edifici interni"
+
+msgid "gui.style_editor.desc.buildings.inner_lighten"
+msgstr "Quota di bianco aggiunta a ogni livello interamente compreso in un altro edificio del gruppo. 0 mantiene il colore originale e 1 dà il bianco puro."

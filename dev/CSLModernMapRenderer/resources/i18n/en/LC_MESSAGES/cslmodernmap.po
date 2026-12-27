@@ -4351,3 +4351,9 @@ msgstr "Place settings are from a newer version. Defaults are used for this sess
 
 msgid "gui.artwork.preferences_not_saved"
 msgstr "You can keep editing, but these editor preferences could not be saved. The previous settings may return next time."
+
+msgid "gui.style_editor.field.inner_lighten"
+msgstr "Interior building lightening"
+
+msgid "gui.style_editor.desc.buildings.inner_lighten"
+msgstr "Blend this share of white into the fill at each level fully enclosed by another building in the same group. 0 keeps the original color and 1 gives pure white."
