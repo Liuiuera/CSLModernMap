@@ -72,10 +72,16 @@ def clip_bridges(originals, bounds):
     # 在 XZ 平面裁剪，第三坐标随交点插值。切点独立成端，不能与原路口共用桥墩。
     region = box(*bounds)
     bridges = []
+    cut_decks = set()
     cut_node = min((min(b["start"], b["end"]) for b in originals), default=0)
     for bridge in originals:
         line = LineString((x, z, y) for x, y, z in bridge["points"])
-        if region.covers(line):
+        inside = region.covers(line)
+        if deck := bridge.get("deck"):
+            if not inside or any(x < bounds[0] or x > bounds[2] or z < bounds[1] or z > bounds[3]
+                                 for x, z in deck["ring"]):
+                cut_decks.add(deck["group"])
+        if inside:
             bridges.append(bridge)
             continue
         pieces = line.intersection(region)
@@ -95,6 +101,12 @@ def clip_bridges(originals, bounds):
                 clipped["pierExclusions"] = [[max(a, first)-first, min(b, last)-first]
                                              for a, b in bridge["pierExclusions"] if a < last and b > first]
             bridges.append(clipped)
+    # 同组后面的桥也可能被裁断，收齐组号后再移除不完整的桥面，保留源数据。
+    if cut_decks:
+        for i, bridge in enumerate(bridges):
+            if "deck" in bridge and bridge["deck"]["group"] in cut_decks:
+                bridges[i] = bridge.copy()
+                del bridges[i]["deck"]
     return bridges
 
 
