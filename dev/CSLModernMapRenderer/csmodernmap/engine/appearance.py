@@ -19,6 +19,7 @@ STYLE_FIELD_PATHS = {
     "satellite.intensity": ("satellite", "intensity"),
     "terrain.color": ("terrain", "elevation_colors", "0", "color"),
     "terrain.forest": ("forest", "color"),
+    "forest.coverage": ("forest", "coverage"),
     "water.color": ("water", "color"),
     "water.border": ("water", "border"),
     "water.width": ("water", "border_width"),
@@ -241,6 +242,9 @@ def edit_style_field(backend, data: dict, field_key: str, value, *, default=None
     key = str(field_key or "").strip()
     if not key:
         return
+    if key == "forest.coverage":
+        from ..theme_contract import validate_forest
+        validate_forest({"coverage": value})
     if key in {"satellite.quality", "satellite.preset", "satellite.intensity"}:
         from ..satellite_filter import image_key
         image_key({"satellite": {**data.get("satellite", {}), key.split(".")[1]: value}})

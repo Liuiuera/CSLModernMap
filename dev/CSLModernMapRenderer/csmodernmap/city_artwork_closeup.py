@@ -16,7 +16,7 @@ _SECTION_LAYERS = {
     'buildings': {'building'}, 'railway': {'railway'},
     'transports': {'transit', 'metro'}, 'zone': {'zone'},
     'district': {'district'}, 'poi_icons': {'poi'},
-    'forest': {'terrain'}, 'procedural_objects': {'procedural_objects'},
+    'forest': {'forest', 'terrain'}, 'procedural_objects': {'procedural_objects'},
     'built_area': {'built_area'}, 'land_use': {'land_use'}, 'traffic': {'traffic'},
 }
 
@@ -88,7 +88,9 @@ def city_artwork_closeup(session, job, section, *, road_level=None, label_type=N
         if snapshot is None:
             return None
         return _line_region((segment.world_points() for segment in snapshot.segments), bounds, rng)
-    if section in {'terrain', 'water'}:
+    if section == 'forest' and ('terrain' if document.trees is None else 'forest') not in layers:
+        return None
+    if section in {'terrain', 'water'} or section == 'forest' and document.trees is not None:
         grid = 24
         cell = _feature_cell(session.document, section, grid, bounds, rng)
         if cell is None:

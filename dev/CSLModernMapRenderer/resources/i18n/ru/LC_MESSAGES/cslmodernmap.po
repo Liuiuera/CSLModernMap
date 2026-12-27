@@ -503,6 +503,30 @@ msgstr ""
 msgid "gui.label_detail.title"
 msgstr "Подробные настройки подписей"
 
+msgid "gui.layer.forest"
+msgstr "Леса"
+
+msgid "style.forest.coverage.label"
+msgstr "Отображение лесов"
+
+msgid "style.forest.coverage.desc"
+msgstr "Чем выше уровень, тем более редкие леса показаны зелёным цветом."
+
+msgid "style.forest.coverage.value.minimal"
+msgstr "Минимум"
+
+msgid "style.forest.coverage.value.low"
+msgstr "Меньше"
+
+msgid "style.forest.coverage.value.standard"
+msgstr "Стандартно"
+
+msgid "style.forest.coverage.value.high"
+msgstr "Больше"
+
+msgid "style.forest.coverage.value.maximal"
+msgstr "Максимум"
+
 msgid "gui.layer.building"
 msgstr "Здания"
 

@@ -8,6 +8,24 @@ from PIL import Image
 from csmodernmap.cmm import load_document
 
 
+def test_native_hundred_tiles_trees():
+    path = os.environ.get("CS1_HUNDRED_TILES_FIXTURE")
+    if not path:
+        pytest.skip("Set CS1_HUNDRED_TILES_FIXTURE to the C# HundredTiles test archive")
+    doc = load_document(path, validate=True)
+    trees = doc.trees
+    assert trees.count == 3 and not doc.forests
+    assert [(t.asset, t.kind, t.form, t.foliage_color) for t in trees.types] == [
+        ("Pine01Winter", "tree", "conifer", None), ("Bush02", "shrub", "unknown", None)]
+    assert trees.x.tolist() == [-7, 22, 9600]
+    assert trees.z.tolist() == [-21, -21, -21]
+    assert trees.y.tolist() == [3.5, 3.5, 3.5]
+    assert trees.type_id.tolist() == [0, 1, 0]
+    # Game scale for slots 5 and 262145, with unknown shrub height in between.
+    assert trees.height.tolist() == [26, 0, 15]
+    assert trees.flags.tolist() == [0, 0, 0]
+
+
 @pytest.mark.parametrize("region", [(-8640, -8640, 10560, 10560), (8640, 8640, 10560, 10560)])
 def test_native_hundred_tiles_render(region, tmp_path, modern_style):
     import base64

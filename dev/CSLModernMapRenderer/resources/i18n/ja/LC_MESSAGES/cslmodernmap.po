@@ -488,6 +488,30 @@ msgstr "フォント、サイズ、色、縁取りは文字の種類ごとに設
 msgid "gui.label_detail.title"
 msgstr "ラベルの詳細設定"
 
+msgid "gui.layer.forest"
+msgstr "森林"
+
+msgid "style.forest.coverage.label"
+msgstr "森林の表示範囲"
+
+msgid "style.forest.coverage.desc"
+msgstr "レベルを上げると、木の少ない林も緑の領域として表示されます。"
+
+msgid "style.forest.coverage.value.minimal"
+msgstr "最小"
+
+msgid "style.forest.coverage.value.low"
+msgstr "少なめ"
+
+msgid "style.forest.coverage.value.standard"
+msgstr "標準"
+
+msgid "style.forest.coverage.value.high"
+msgstr "多め"
+
+msgid "style.forest.coverage.value.maximal"
+msgstr "最大"
+
 msgid "gui.layer.building"
 msgstr "建物"
 

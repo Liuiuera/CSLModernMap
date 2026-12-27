@@ -59,8 +59,9 @@ public sealed partial class MapExportUISystem
             throw new Exception("Repeated terminal gained an extra interval");
     }
 
-    private static void Main()
+    private static void Main(string[] args)
     {
+        TreeCaptureChecks.Run(args.Length == 0 ? null : args[0]);
         CheckRouteIntervals();
         var system = new MapExportUISystem();
         var components = system.EntityManager;

@@ -94,7 +94,7 @@ namespace CSLModernMap.Exporter
             string fileName = SanitizeFileName(snapshot.City);
             fileName += SharedTimestamp.Value.ToString("-yyyyMMdd-HHmmss", CultureInfo.InvariantCulture);
             string path = Path.Combine(TargetDirectory, fileName + ".cmm");
-            string result = CmmWriter.Write(document, path, progress, SatelliteLayers, SatelliteOutputSize);
+            string result = CmmWriter.Write(document, path, progress, SatelliteLayers, SatelliteOutputSize, snapshot.Trees);
             Summary = ExportSummary.FromDocument(document, result, SharedTimestamp.Value);
             Debug.Log("[CSLModernMap] Native CMM exported: " + result);
             return result;
@@ -146,6 +146,9 @@ namespace CSLModernMap.Exporter
             }
             ExportStages.Report(progress, 32, "EXPORT_PROGRESS_TRANSIT"); yield return null;
             CaptureLayer(xml, "Transport lines", delegate { ExportTransports(xml, transportManager, netManager.m_nodes.m_buffer); });
+            ExportStages.Report(progress, 34, "EXPORT_PROGRESS_TREES"); yield return null;
+            IEnumerator trees = TreeCapture.Capture(xml, progress);
+            while (AdvanceLayer(xml, "Trees", trees)) yield return null;
             if (tmpeAvailable)
             {
                 ExportStages.Report(progress, 38, "EXPORT_PROGRESS_TRAFFIC");

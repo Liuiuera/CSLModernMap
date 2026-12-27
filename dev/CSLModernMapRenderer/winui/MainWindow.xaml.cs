@@ -208,7 +208,7 @@ public sealed partial class MainWindow : Window
         _layerContextGroup.Items.Add(_returnToMapLayers);
         RegisterRibbonColors(_returnToMapLayers, _returnToMapLayers.Icon, "PRIMARY");
         _layerContextGroup.IsGroupVisible = false;
-        AddLayerGroup(layers, UiLanguage.Text("MainWindow_xaml_BuildRibbon_4E162D443D"), ("satellite", UiLanguage.Text("Satellite_LayerTitle")), ("terrain", UiLanguage.Text("MainWindow_xaml_BuildRibbon_51695AD45A")), ("water", UiLanguage.Text("MainWindow_xaml_BuildRibbon_207E6D1CF5")));
+        AddLayerGroup(layers, UiLanguage.Text("MainWindow_xaml_BuildRibbon_4E162D443D"), ("satellite", UiLanguage.Text("Satellite_LayerTitle")), ("terrain", UiLanguage.Text("MainWindow_xaml_BuildRibbon_51695AD45A")), ("water", UiLanguage.Text("MainWindow_xaml_BuildRibbon_207E6D1CF5")), ("forest", UiLanguage.Text("Forest_LayerTitle")));
         AddLayerGroup(layers, UiLanguage.Text("MainWindow_xaml_BuildRibbon_ED84A1665F"), ("road", UiLanguage.Text("MainWindow_xaml_BuildRibbon_A44C7BA211")), ("building", UiLanguage.Text("MainWindow_xaml_BuildRibbon_5B46860A8E")),
             ("railway", UiLanguage.Text("MainWindow_xaml_BuildRibbon_97492A0E5D")), ("built_area", UiLanguage.Text("MainWindow_xaml_BuildRibbon_433091EABE")), ("poi_area", UiLanguage.Text("MainWindow_xaml_BuildRibbon_AD68267D54")), ("traffic", UiLanguage.Text("MainWindow_xaml_BuildRibbon_18B9E17D3D")));
         AddLayerGroup(layers, UiLanguage.Text("MainWindow_xaml_BuildRibbon_57F78BA1F9"), ("metro", UiLanguage.Text("MainWindow_xaml_BuildRibbon_1AB216CC0D")));
@@ -357,7 +357,7 @@ public sealed partial class MainWindow : Window
         var group = Group(tab, title);
         foreach (var (key, label) in layers)
         {
-            var large = key is not ("built_area" or "poi_area" or "traffic" or "land_use" or "procedural_objects" or "watermark");
+            var large = key is not ("forest" or "built_area" or "poi_area" or "traffic" or "land_use" or "procedural_objects" or "watermark");
             var button = LayerRibbonButton.Create(label, IconForLayer(key, large), large,
                 () => ToggleLayerAsync(key), error => SetError(error));
             var flyout = new MenuFlyout();

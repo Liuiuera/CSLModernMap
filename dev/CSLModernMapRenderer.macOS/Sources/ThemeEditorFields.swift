@@ -57,7 +57,7 @@ import AppKit
         let common: [String: [String]] = [
             "__basic__": ["name", "description"], "canvas": ["background"],
             "terrain": ["mode", "elevation_colors", "hillshade.intensity"],
-            "water": ["color", "border", "border_width"], "forest": ["color"],
+            "water": ["color", "border", "border_width"], "forest": ["color", "coverage"],
             "built_area": ["enabled", "color"], "zone": ["enabled", "border", "border_width", "fill", "fill_alpha"],
             "district": ["enabled", "border", "border_width", "fill_alpha", "fill_colors"],
             "land_use": ["enabled", "detail", "alpha", "colors"],

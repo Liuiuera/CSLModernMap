@@ -9,6 +9,11 @@
     <Compile Include="../../codemod/CS2/Systems/CmmIssueCollector.cs" />
     <Compile Include="../../codemod/CS2/Systems/CmmJson.cs" />
     <Compile Include="../../codemod/CS2/Systems/TransitRouteIntervals.cs" />
+    <Compile Include="../../codemod/CS2/Systems/TreeCapture.cs" />
+    <Compile Include="../../codemod/CS2/Systems/CmmWriter.cs" />
+    <Compile Include="../../codemod/shared/CmmTrees.cs" />
+    <Compile Include="../../codemod/shared/CmmArchive.cs" />
+    <Reference Include="ICSharpCode.SharpZipLib"><HintPath>$(GameManagedPath)/ICSharpCode.SharpZipLib.dll</HintPath></Reference>
     <Reference Include="Game"><HintPath>$(GameManagedPath)/Game.dll</HintPath></Reference>
     <Reference Include="Unity.Entities"><HintPath>$(GameManagedPath)/Unity.Entities.dll</HintPath></Reference>
     <Reference Include="Unity.Mathematics"><HintPath>$(GameManagedPath)/Unity.Mathematics.dll</HintPath></Reference>

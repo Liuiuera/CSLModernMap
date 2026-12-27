@@ -145,7 +145,10 @@ def anonymize(
     if quantize is not None and float(quantize) < 0:
         raise ValueError("quantize must be non-negative or None")
     factor = max(1, int(terrain_subsample))
-    result = MapDocument.from_dict(document.to_dict())
+    raw = document.to_dict()
+    # 树木附件含原始世界坐标和资产名，匿名子集不携带它的清单。
+    raw.pop("trees", None)
+    result = MapDocument.from_dict(raw)
 
     coords = list(_all_coordinates(result))
     dx = min((item[0] for item in coords), default=0.0)

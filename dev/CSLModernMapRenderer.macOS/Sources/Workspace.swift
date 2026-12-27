@@ -49,7 +49,7 @@ func resourceImage(_ name: String, folder: String? = nil) -> NSImage? {
     Bundle.main.url(forResource: name, withExtension: "png", subdirectory: folder).flatMap { NSImage(contentsOf: $0) }
 }
 let layerGroups: [(String, [(String, String)])] = [
-    ("底图", [("卫星影像", "globe.americas"), ("地形", "mountain.2"), ("水域", "water.waves")]),
+    ("底图", [("卫星影像", "globe.americas"), ("地形", "mountain.2"), ("水域", "water.waves"), ("林区", "leaf")]),
     ("城市", [("道路", "road.lanes"), ("建筑", "building.2"), ("铁路", "tram"), ("建成区", "square.dashed"), ("区域上色", "paintpalette"), ("路况", "car")]),
     ("交通", [("公共交通", "bus")]),
     ("文字与图标", MapSymbolCategory.allCases.map { ($0.title, $0.symbolName) }),
