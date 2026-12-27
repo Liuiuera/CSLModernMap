@@ -12,8 +12,8 @@ import CryptoKit
     var metadata: JSON = [:]
     var path: URL?
     var hasProject = false
-    var busy = false { didSet { syncHost(); owner.updateCommands() } }
-    var opening = false { didSet { owner.updateCommands() } }
+    var busy = false { didSet { if busy != oldValue { syncHost(); owner.updateCommands() } } }
+    var opening = false { didSet { if opening != oldValue { owner.updateCommands() } } }
     var initialized = false
     var generationID = ""
     var generationEpoch = 0
@@ -119,7 +119,13 @@ import CryptoKit
                 revision = frame["revision"] as? Int ?? revision; dirty = true
                 if owner.context == "metro", !host.view.isHidden { owner.window.isDocumentEdited = true }
             }
-            if type == "editorState" { state = object(frame["state"]); owner.updateCommands() }
+            if type == "editorState" {
+                let next = object(frame["state"])
+                if !(state as NSDictionary).isEqual(to: next) {
+                    state = next
+                    owner.updateCommands()
+                }
+            }
             if type == "commandRequested" { command(textValue(frame["command"])) }
         }
         if let id = frame["requestId"] as? String, let continuation = pending.removeValue(forKey: id) {
@@ -300,7 +306,6 @@ import CryptoKit
     static func hash(_ data: Data) -> String { SHA256.hash(data: data).map { String(format: "%02X", $0) }.joined() }
     func save(asNew: Bool) async throws -> Bool {
         guard hasProject, !busy, !placing else { return false }
-        try await focusEditor()
         var destination = path
         if asNew || destination == nil {
             let chooser = NSSavePanel(); chooser.allowedFileTypes = ["json"]
@@ -312,9 +317,12 @@ import CryptoKit
     }
     func save(to destination: URL) async throws -> Bool {
         guard hasProject, !busy, !placing else { return false }
+        let savingProject = projectID
         try await focusEditor()
+        guard projectID == savingProject, !busy, !placing else { return false }
         busy = true; defer { busy = false }
         let result = try await request("saveProject")
+        guard projectID == savingProject else { return false }
         let bytes = try JSONSerialization.data(withJSONObject: object(result["project"]), options: [.sortedKeys, .withoutEscapingSlashes])
         let savedRevision = result["revision"] as? Int ?? revision
         var provenance = metadata; provenance["projectHash"] = Self.hash(bytes); provenance["projectRevision"] = savedRevision

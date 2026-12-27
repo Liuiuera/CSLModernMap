@@ -189,7 +189,9 @@ enum ExportNaming {
             return !self.choosingRange && self.window.attachedSheet == nil
         }
         owner.registerPanel(window) { [weak self] owner in
-            if owner.activeExport === self { owner.activeExport = nil }
+            guard owner.activeExport === self else { return }
+            owner.activeExport = nil
+            owner.updateCommands()
         }
         rebuild(); window.center(); window.makeKeyAndOrderFront(nil)
         if draft == nil && capabilities["showsRange"] as? Bool == true {
@@ -682,8 +684,11 @@ extension InterfaceController {
     @objc func showWebExport(){presentExport(format:"HTML",exportContext:context=="map" ? "normal":context)}
     func presentExport(format: String, exportContext: String, entryBounds: [Double]? = nil, growth: GrowthExport? = nil) {
         if let existing=activeExport{existing.window.makeKeyAndOrderFront(nil);return}
+        guard !openingExport else { return }
         let draft = cityDraft, generation = epoch, mode = context
-        run{[self] in
+        openingExport = true
+        run { [self] in
+            defer { openingExport = false }
             var state: JSON = [:]
             if let draft {
                 guard draft.editor.flushInputs() else { return }
@@ -694,7 +699,7 @@ extension InterfaceController {
             var params: JSON = ["context": exportContext]
             if let growth { params["growthStage"] = growth.stage }
             let profile=try await engine.request("getExportProfile",params)
-            guard activeExport == nil, cityDraft === draft, epoch == generation, context == mode else { return }
+            guard activeExport == nil, cityDraft === draft, canPresentPanel(epoch: generation, context: mode) else { return }
             let editor = ExportController(owner: self, profile: profile, format: format,
                                           rmp: exportContext == "metro" && format != "RMG",
                                           draft: draft, draftState: state, entryBounds: entryBounds, growth: growth)

@@ -374,11 +374,12 @@ extension InterfaceController {
     func showThemeEditor() {
         if let editor = themeEditor { editor.window.makeKeyAndOrderFront(nil); return }
         guard engineReady, !busy, !openingThemeEditor else { return }
-        let generation = epoch; openingThemeEditor = true
+        let generation = epoch, mode = context
+        openingThemeEditor = true
         run { [self] in
             defer { openingThemeEditor = false }
             let draft = try await engine.request("getThemeDraft")
-            guard engineReady, epoch == generation, draft["documentEpoch"] as? Int == epoch else { return }
+            guard canPresentPanel(epoch: generation, context: mode), draft["documentEpoch"] as? Int == generation else { return }
             let editor = ThemeEditor(owner: self, draft: draft); themeEditor = editor; editor.show()
         }
     }
@@ -390,7 +391,7 @@ extension InterfaceController {
         run { [self] in
             defer { openingPoiEditor = false }
             let model = try await engine.request("getPoiEditor")
-            guard epoch == generation, context == mode, pendingCityEditors == nil, !terminating else { return }
+            guard canPresentPanel(epoch: generation, context: mode) else { return }
             let editor = PoiEditor(owner: self, model: model)
             poiEditor = editor
             editor.show()
@@ -412,10 +413,14 @@ extension InterfaceController {
             guard editor.window.permitClose() else { return }
             editor.window.close()
         }
+        guard !openingTextEditor else { return }
+        let generation = epoch, mode = context
+        openingTextEditor = true
         run { [self] in
-            let target = context == "map" ? "normal" : context, generation = epoch, targetContext = context
+            defer { openingTextEditor = false }
+            let target = mode == "map" ? "normal" : mode
             let model = try await engine.request("getTextIconSettings", ["target": target])
-            guard epoch == generation, context == targetContext, textEditor == nil else { return }
+            guard canPresentPanel(epoch: generation, context: mode), textEditor == nil else { return }
             let editor = TextIconEditor(owner: self, model: model, target: target, category: category)
             editor.page = (page.flatMap { item in editor.pages.contains { $0.0 == item } ? item : nil }) ?? textEditorPages[editor.pageKey] ?? "display"
             textEditor = editor; editor.show()

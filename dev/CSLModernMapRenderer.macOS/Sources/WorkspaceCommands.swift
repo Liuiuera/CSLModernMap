@@ -1,6 +1,11 @@
 import AppKit
 
 extension InterfaceController {
+    static let displayVersion: String = {
+        let info = Bundle.main.infoDictionary
+        return info?["CSLModernMapVersion"] as? String ?? info?["CFBundleShortVersionString"] as? String ?? ""
+    }()
+
     @objc func commandAction(_ sender: Any) {
         let title = (sender as? NSButton)?.identifier?.rawValue ?? (sender as? NSMenuItem)?.identifier?.rawValue ?? (sender as? NSButton)?.title ?? (sender as? NSMenuItem)?.title ?? ""
         execute(title)
@@ -73,7 +78,6 @@ extension InterfaceController {
         themeEditor?.refreshAvailability()
         cityDraft?.editor.refreshAvailability()
         refreshLineSelectionSummary(); refreshMetroSettingsStatus()
-        updateFileOpenMenu()
         NSApp.mainMenu?.update()
         sendPreviewUiState()
     }
@@ -137,7 +141,7 @@ extension InterfaceController {
             if themeEditor != nil { showThemeEditor() }
             else { chooseDraftWorkflow(.theme) { [weak self] in self?.showThemeEditor() } }
         case "重置主题编辑和导出方式":
-            UserDefaults.standard.removeObject(forKey: MapWorkflow.preferenceKey)
+            MapWorkflow.reset()
             showStatus(localized("已重置主题编辑和导出方式"), kind: .ready)
         case "图标映射", "图标映射…": showPoiEditor()
         case "文字", "图标文字": showTextIconEditor()
@@ -160,7 +164,7 @@ extension InterfaceController {
         case "诊断信息": showDiagnostics()
         case "打开配置文件夹": openFolder(engine.dataDirectory, failure: "无法打开配置文件夹")
         case "界面语言…": showLanguage()
-        case "关于 CSLModernMap": NSApp.orderFrontStandardAboutPanel(options: [.applicationName:"CSLModernMap", .applicationVersion:Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") ?? ""])
+        case "关于 CSLModernMap": NSApp.orderFrontStandardAboutPanel(options: [.applicationName:"CSLModernMap", .applicationVersion:Self.displayVersion])
         case "帮助": showTextWindow("帮助", "打开 CMM 城市文件后，在左侧调整图层；选择地图对象查看右侧属性。\n\n样式页可编辑主题、地点图标及映射。创建与工具提供公共交通、地铁、随机特写和立交合集。\n\n导出窗口按当前地图模式提供支持的格式。地铁编辑器使用独立的 RMP 项目保存。")
         default: showError(AppFailure(message:localized("此操作暂不可用。")))
         }
@@ -233,7 +237,7 @@ extension InterfaceController {
         let wp=NSMenuItem();wp.submenu=windows;main.addItem(wp);NSApp.windowsMenu=windows
         add("帮助",[("帮助",""),("诊断信息","")]);NSApp.mainMenu=main
     }
-    private func updateFileOpenMenu() {
+    func updateFileOpenMenu() {
         let metro = context == "metro"
         rmpMenuItem?.isHidden = !metro
         openProjectMenuItem?.isHidden = !metro

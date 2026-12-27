@@ -56,7 +56,12 @@ extension InterfaceController {
         }
     }
     func run(_ action: @escaping @MainActor () async throws -> Void) {
-        Task { @MainActor in do { try await action() } catch is CancellationError {} catch { showError(error) } }
+        Task { @MainActor in
+            guard !terminating else { return }
+            do { try await action() }
+            catch is CancellationError {}
+            catch { if !terminating { showError(error) } }
+        }
     }
     func showPreviewError(_ error: Error, forceUnavailable: Bool = false) {
         cityGrowth.close()
@@ -288,7 +293,7 @@ extension InterfaceController {
             updateCommands()
         }
         switch type {
-        case "ready": viewer.send(["type":"setLanguage","language":metadata["language"] ?? "zh-CN"]);updateViewerAppearance();sendPreviewUiState()
+        case "ready": viewer.send(["type":"setLanguage","language":metadata["language"] ?? "zh-CN"]);updateViewerAppearance();sendPreviewUiState(force: true)
         case "previewQualityApplied": previewQualityApplied(frame)
         case "requestLeaveArtwork": if frame["documentEpoch"] as? Int == epoch { cityDraft?.leave() }
         case "artworkSnapshotNeeded": cityDraft?.supplySnapshot(frame)
@@ -360,7 +365,7 @@ extension InterfaceController {
         } else {
             for command in commands { viewer.send(command) }
         }
-        sendPreviewUiState()
+        sendPreviewUiState(force: true)
         if presentation != nil { sendMapLabelVisibility() }
     }
     func viewerLayers() -> JSON {
