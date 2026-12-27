@@ -226,6 +226,7 @@ LABELS = {
     "traffic_time": "gui.style_editor.field.traffic_time",
     "custom_text": "gui.style_editor.field.custom_text",
     "poi_tint": "gui.style_editor.field.poi_tint",
+    "inner_lighten": "gui.style_editor.field.inner_lighten",
     "mix_white": "gui.style_editor.field.mix_white",
     "link_meters": "gui.style_editor.field.link_meters",
     "road_width_scale": "gui.style_editor.field.road_width_scale",
@@ -321,6 +322,7 @@ NUMERIC_FIELD_SPECS = {
     "built_area.smooth_blur": ((0.0, 8.0, 0.1), "samples"),
     "built_area.opacity": ((0.0, 1.0, 0.01), "ratio"),
     "buildings.poi_tint.contrast": ((0.0, 1.0, 0.01), "ratio"),
+    "buildings.inner_lighten": ((0.0, 1.0, 0.01), "ratio"),
     "procedural_objects.custom_color_alpha": ((0.0, 1.0, 0.01), "ratio"),
 
     "roads.*.line_width": ((0.01, 2000.0, 0.1), "px"),
@@ -357,6 +359,7 @@ FIELD_KINDS = {
     "roads.*.footprint_scale": "number", "roads.*.line_width": "size",
     "buildings.color_mode": "choice", "buildings.default": "color", "buildings.border": "color",
     "buildings.border_width": "size", "buildings.poi_tint.contrast": "number",
+    "buildings.inner_lighten": "number",
     "buildings.shadow.enabled": "toggle",
     "district.border": "color", "district.border_width": "size", "district.fill_colors": "colors",
     "zone.border": "color", "zone.fill": "color", "zone.border_width": "size",
@@ -480,6 +483,7 @@ FIELD_DESC_FALLBACK = {
     # 挂在分组（dict）路径上时，由 theme_editor 的分组标题 tooltip 显示。
     "canvas": "gui.style_editor.desc.canvas",
     "buildings.default": "gui.style_editor.desc.buildings.default",
+    "buildings.inner_lighten": "gui.style_editor.desc.buildings.inner_lighten",
     "buildings.border_width": "gui.style_editor.desc.buildings.border_width",
     "buildings.shadow": "gui.style_editor.desc.buildings.shadow",
     "district.border_width": "gui.style_editor.desc.district.border_width",

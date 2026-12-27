@@ -30,11 +30,15 @@ python3 dev/CSLModernMapRenderer.macOS/scripts/generate-native-localization.py -
 
 ## 集成检查和打包
 
-`package-app.py` 将 [cmm 命令行](../../docs/CLI.md) 放在应用包的 `Contents/MacOS/cmm`。指南和示例地图位于 `Contents/Resources/CLI.md` 与 `Contents/Resources/examples/cli-lines.cmm`。
+开发构建和独立打包均将 [cmm 命令行](../../docs/CLI.md) 放在应用包的 `Contents/MacOS/cmm`。指南和示例地图位于 `Contents/Resources/CLI.md` 与 `Contents/Resources/examples/cli-lines.cmm`。
 
 `macOS CI` 只编译 Intel 客户端，并执行基础引擎和原生逻辑检查，不影响 Windows 的构建任务。完整打包仍按下面的步骤进行。
 
 `build-dev.sh --with-checks` 生成可执行 `--smoke <城市文件> <结果目录>` 的测试应用。追加 `--open-probe` 可单独验证引擎打开文件及 WKWebView 显示场景。测试时用 `CSLMM_NATIVE_DATA_DIR` 指定独立配置目录。
+
+追加 `--scene-probe` 可检查分阶段加载、切城和旧事件隔离。用 `CSLMM_TEST_SECOND_CITY` 指定第二座城市，默认重新打开原文件。可另用 `CSLMM_TEST_CANCEL_CITY` 指定一份读取时间较长的地图，检查中途取消后能否继续打开城市。使用 `--preview-integration-probe --preview-only` 可单独检查画质切换、工具栏、旋转和图层交互。追加 `--themes-probe` 可验证字体列表、主题切换、撤销和个人主题保存。
+
+追加 `--settings-probe --export-probe` 可检查 PNG 尺寸、倍率和方向、HTML 质量、按格式恢复参数、地点设置隔离、进度、取消和失败重试。此检查会写入导出配置，请使用独立配置目录。
 
 对带建造顺序的 CMM 1.2 地图，追加 `--growth-probe` 可验证城市生长时间轴、阶段 PNG 和区间 GIF。对没有建造顺序的地图，追加 `--growth-unavailable-probe` 检查提示和普通地图的状态。
 
@@ -59,6 +63,6 @@ python3 dev/CSLModernMapRenderer.macOS/scripts/audit-bundle.py "$CSLMM_NATIVE_AP
 CSLMM_DMG_PYTHON="$PWD/.venv/bin/python" bash dev/CSLModernMapRenderer.macOS/scripts/make-dmg.sh
 ```
 
-打包只保留引擎所需的 QtCore、QtGui、QtDBus、平台插件和 Shiboken，不改动开发环境。DMG 沿用旧版 Finder 安装示意图，采用 ULMO 压缩，验证签名、挂载布局以及 100,000,000 字节上限，生成 SHA256。
+DMG 沿用旧版 Finder 安装示意图，采用 ULMO 压缩，验证签名、挂载布局以及 100,000,000 字节上限，生成 SHA256。
 
 DMG 内为 ad-hoc 签名应用。沿用已有 Bundle ID，正式版配置位于 `~/Library/Application Support/CSLModernMap/`，语言偏好沿用其 `preferences/` 子目录。已有城市旁的配置优先用于该城市；其他城市使用共享配置。主题格式迁移保留原文件备份，不从原生测试版目录覆盖正式版配置。

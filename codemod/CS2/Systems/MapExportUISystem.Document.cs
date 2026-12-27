@@ -37,8 +37,9 @@ namespace CSLModernMap.Systems
             var derived = new Cs2DerivedNetworkState(nodeJson, networkJson);
             var nodeCount = AppendNodes(nodeJson, exportedNodes, traffic);
             var networkCount = AppendNetworks(
-                networkJson, exportedNodes, exportedNetworks, traffic, issues, out var networkGrowth);
-            var (buildingCount, areas) = AppendBuildings(buildingJson, areaJson, issues, networkGrowth, exportedNetworks);
+                networkJson, exportedNodes, exportedNetworks, traffic, issues, out var networkGrowth, out var roadNames);
+            var (buildingCount, areas) = AppendBuildings(
+                buildingJson, areaJson, issues, networkGrowth, exportedNetworks, roadNames);
 
             if (areas.Partial)
                 issues.Warn("CS2_AREA_GEOMETRY_PARTIAL", "部分区域缺少完整几何数据");

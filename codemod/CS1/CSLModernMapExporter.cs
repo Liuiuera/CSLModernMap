@@ -135,7 +135,7 @@ namespace CSLModernMap.Exporter
             ExportStages.Report(progress, 20, "EXPORT_PROGRESS_TERRAIN"); yield return null;
             CaptureLayer(xml, "Terrain and water", delegate { ExportTerrain(xml, terrainManager); });
             ExportStages.Report(progress, 24, "EXPORT_PROGRESS_BUILDINGS"); yield return null;
-            CaptureLayer(xml, "Buildings", delegate { ExportBuildings(xml, buildingManager); });
+            CaptureLayer(xml, "Buildings", delegate { ExportBuildings(xml, buildingManager, districtManager); });
             ExportStages.Report(progress, 28, "EXPORT_PROGRESS_AREAS"); yield return null;
             CaptureLayer(xml, "Districts", delegate { ExportDistricts(xml, districtManager); });
             CaptureLayer(xml, "District grid", delegate { ExportDistrictGrid(xml, districtManager); });
@@ -349,7 +349,7 @@ namespace CSLModernMap.Exporter
         }
 
 
-        private void ExportBuildings(MapSnapshot xml, BuildingManager buildingManager)
+        private void ExportBuildings(MapSnapshot xml, BuildingManager buildingManager, DistrictManager districtManager)
         {
             Building[] buffer = buildingManager.m_buildings.m_buffer;
             for (int i = 0; i < buffer.Length; i++)
@@ -376,9 +376,11 @@ namespace CSLModernMap.Exporter
 
                     XMLBuilding xb = new XMLBuilding();
                     xb.Id = i;
+                    xb.DistrictId = districtManager.GetDistrict(position);
+                    xb.AccessSegmentId = building.m_accessSegment;
                     xb.BuildIndex = building.m_buildIndex;
                     xb.GrowthInitial = (building.m_flags & Building.Flags.Original) != 0;
-                    try { xb.ParkId = GetBuildingArea((ushort)i, ref building, info.m_buildingAI); }
+                    try { xb.ParkId = GetBuildingArea((ushort)i, ref building, info.m_buildingAI, districtManager); }
                     catch (Exception) { xb.ParkId = 0; }
                     xb.Name = info.name;
                     var generated = info.m_generatedInfo;
@@ -436,7 +438,7 @@ namespace CSLModernMap.Exporter
         }
 
 
-        private static byte GetBuildingArea(ushort buildingId, ref Building building, BuildingAI ai)
+        private static byte GetBuildingArea(ushort buildingId, ref Building building, BuildingAI ai, DistrictManager districts)
         {
             var campus = ai as CampusBuildingAI;
             if (campus != null)
@@ -453,6 +455,9 @@ namespace CSLModernMap.Exporter
             var cargoGate = ai as AirportCargoGateAI;
             if (cargoGate != null)
                 return cargoGate.GetArea(buildingId, ref building);
+
+            if (ai is ParkBuildingAI || ai is ParkGateAI || ai is MainCampusBuildingAI || ai is IndustryBuildingAI)
+                return districts.GetPark(building.m_position);
 
             return 0;
         }

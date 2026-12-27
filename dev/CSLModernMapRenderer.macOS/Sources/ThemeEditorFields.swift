@@ -4,8 +4,8 @@ import AppKit
     static let roadStyleLevels = ["highway", "main", "branch", "special", "beautification", "elevated", "tunnel", "quay"]
     func spec(_ key: String) -> JSON {
         let fields = object(draft["fields"])
-        let wildcard = key.components(separatedBy: ".").map { Int($0) == nil ? $0 : "*" }.joined(separator: ".")
-        var result = NativePresentation.themeSpec(key, object(fields[key] ?? fields[wildcard]))
+        let raw = fields[key] ?? fields[key.split(separator: ".").map { Int($0) == nil ? String($0) : "*" }.joined(separator: ".")]
+        var result = NativePresentation.themeSpec(key, object(raw))
         if key == "name" || key == "description" { result["supported"] = true }
         return result
     }
@@ -43,8 +43,8 @@ import AppKit
         let offset = scrollPositions[selectedSection] ?? 0
         renderedSection = selectedSection
         form.reset(); extraControls.removeAll(); rampBands.removeAll()
+        let prefix = selectedSection + (selectedStyleDetail.map { "." + $0 } ?? "")
         let all = entries().filter {
-            let prefix = selectedSection + (selectedStyleDetail.map { "." + $0 } ?? "")
             return (selectedSection == "__basic__" ? !$0.contains(".") : $0.hasPrefix(prefix + ".")) && matchesSearch($0)
         }
         var remaining = Set(all)
@@ -93,19 +93,16 @@ import AppKit
         form.restoreScroll(offset); updateDirty()
     }
     func makeField(_ key: String, _ value: Any, title: String? = nil, hexInput: Bool = false) -> FieldControl {
-        var fieldSpec = spec(key)
+        var fieldSpec = withFontChoices(spec(key), from: draft)
         let allowsAlpha = fieldSpec["allowAlpha"] as? Bool ?? true
         if hexInput { fieldSpec["kind"] = "string" }
-        if textValue(fieldSpec["kind"]) == "font" { fieldSpec["choices"] = draft["fonts"] }
         let fields = object(draft["fields"])
         let name = title ?? NativePresentation.themeTitle(key, fields: fields)
+        let discrete = ["toggle", "bool", "choice", "enum", "font"].contains(textValue(fieldSpec["kind"]))
         let control = FieldControl(name, schema: fieldSpec, value: value) { [weak self] value in
             guard let self = self, self.editable, !self.rebuilding else { return }
-            let discrete = ["toggle", "bool", "choice", "enum", "font"].contains(textValue(fieldSpec["kind"]))
             self.change(key, value, immediate: self.isEmbedded && discrete)
-            if discrete {
-                self.refreshAvailability(); self.refreshBands()
-            } else if value is [Any] {
+            if !discrete, value is [Any] {
                 DispatchQueue.main.async { [weak self] in guard let self = self, !self.closed else { return }; self.rebuild() }
             }
         }
@@ -215,16 +212,21 @@ import AppKit
             band.needsDisplay = true
         }
     }
+    private func sameThemeValue(_ old: Any?, _ new: Any) -> Bool {
+        // Foundation treats true and 1 as equal. They are distinct theme values.
+        isBoolean(old ?? NSNull()) == isBoolean(new) && (old as? NSObject)?.isEqual(new) == true
+    }
+
     func change(_ key: String, _ value: Any, immediate: Bool = false) {
-        let path = key.components(separatedBy: ".")
-        guard (try? jsonString(pathValue(data, path) ?? NSNull())) != (try? jsonString(value)) else { return }
-        undoStack.append(data); redoStack.removeAll()
-        draft["data"] = replacingPath(data, path, value)
+        guard applyEdits([(key, value)]) else { return }
         inputError = false; inputRecoveryNotice = nil; operationStatus.stringValue = ""; updateDirty(); refreshBands()
-        for field in form.fields {
-            let identifier = field.view.identifier?.rawValue
-            let syncColor = !isEmbedded && ((field.view is NSColorWell && identifier == key) || identifier == key + ".hex")
-            field.refresh(enabled: editable, synchronize: syncColor)
+        if !isEmbedded {
+            for field in form.fields {
+                let identifier = field.view.identifier?.rawValue
+                if (field.view is NSColorWell && identifier == key) || identifier == key + ".hex" {
+                    field.refresh(enabled: editable)
+                }
+            }
         }
         schedulePreview(immediate: immediate)
     }
@@ -233,11 +235,12 @@ import AppKit
         guard editable else { return !inputDirty }
         flushing = true
         if !isEmbedded {
-            for field in form.fields where (field.view as? NSControl)?.isEnabled == true {
+            let pending = inputDirty
+            for field in form.fields where (field.view as? NSTextField)?.isEnabled == true {
                 commitStandaloneInput(field)
             }
             flushing = false
-            schedulePreview()
+            if pending { schedulePreview() }
             return true
         }
         defer { flushing = false }
@@ -247,11 +250,7 @@ import AppKit
             for field in form.fields where (field.view as? NSControl)?.isEnabled == true {
                 if let value = try field.pendingInputValue(), let key = field.view.identifier?.rawValue { updates.append((key, value)) }
             }
-            var next: Any = data
-            for (key, value) in updates { next = replacingPath(next, key.components(separatedBy: "."), value) }
-            if try jsonString(next) != jsonString(data) {
-                undoStack.append(data); redoStack.removeAll(); draft["data"] = next
-            }
+            applyEdits(updates)
             inputDirty = false
             if inputError { operationStatus.stringValue = ""; inputError = false }
             updateDirty(); refreshBands()
@@ -267,7 +266,9 @@ import AppKit
         let key = field.themeHexWithAlpha == nil ? identifier : String(identifier.dropLast(4))
         let hadPendingInput = inputDirty
         do {
-            if let value = try field.pendingInputValue() { change(key, value) }
+            guard let value = try field.pendingInputValue() else { return }
+            if sameThemeValue(field.readValue?(), value) && !hadPendingInput { return }
+            change(key, value)
         } catch {
             guard let previous = field.readValue?() else { return }
             let restored = field.structured ? (try? jsonString(previous)) ?? "[]" : textValue(previous)
@@ -289,19 +290,33 @@ import AppKit
         if hadPendingInput { schedulePreview() }
     }
 
+    // A batch of validated fields is one undo step. Unchanged paths keep their existing values.
+    @discardableResult private func applyEdits(_ edits: [(String, Any)]) -> Bool {
+        var next: Any = data
+        var changed = false
+        for (key, value) in edits {
+            let path = key.components(separatedBy: ".")
+            guard !sameThemeValue(pathValue(next, path), value) else { continue }
+            next = replacingPath(next, path, value)
+            changed = true
+        }
+        guard changed else { return false }
+        undoStack.append(data)
+        redoStack.removeAll()
+        draft["data"] = next
+        return true
+    }
+
     func restore(all: Bool) {
         guard editable, flushInputs() else { return }
         let keys = entries().filter { key in
             all || ((selectedSection == "__basic__" ? !key.contains(".") : key.hasPrefix(selectedSection + ".")) && matchesSearch(key))
         }
-        var next: Any = data
-        for key in keys {
-            if let value = pathValue(draft["defaults"] ?? [:], key.components(separatedBy: ".")) {
-                next = replacingPath(next, key.components(separatedBy: "."), value)
-            }
+        let defaults = draft["defaults"] ?? [:]
+        let edits = keys.compactMap { key in
+            pathValue(defaults, key.components(separatedBy: ".")).map { (key, $0) }
         }
-        guard (try? jsonString(next)) != (try? jsonString(data)) else { return }
-        undoStack.append(data); redoStack.removeAll(); draft["data"] = next
+        guard applyEdits(edits) else { return }
         inputError = false; inputRecoveryNotice = nil; operationStatus.stringValue = ""
         rebuild(); schedulePreview()
     }

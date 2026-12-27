@@ -64,6 +64,7 @@
   "CSLModernMap.UI.Msix.Opened": "Ouverture de la visionneuse demandée.",
   "CSLModernMap.UI.Msix.InstallHint": "Terminez l’installation dans Windows. Pour réinstaller la visionneuse, cliquez à nouveau sur le bouton d’installation.",
   "CSLModernMap.UI.Msix.InstallPrompt": "La visionneuse est introuvable. Voulez-vous l’installer ou exporter directement la carte ?",
+  "CSLModernMap.UI.Msix.UpdatePrompt": "Une mise à jour de la visionneuse est disponible. Voulez-vous la mettre à jour et ouvrir la carte, ou simplement exporter la carte ?",
   "CSLModernMap.UI.Msix.InstallDone": "Une fois l’installation terminée, sélectionnez « Terminé » pour la vérifier et ouvrir la carte exportée. Vous pouvez aussi exporter la carte sans l’ouvrir.",
   "CSLModernMap.UI.Msix.ExportWarning": "Carte enregistrée sans ouverture automatique. Installez ou mettez à jour la visionneuse pour l’ouvrir manuellement.",
   "CSLModernMap.UI.Msix.Continue": "Terminé"

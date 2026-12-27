@@ -118,16 +118,44 @@ extension InterfaceController {
         alert.accessoryView = form
         alert.addButton(withTitle:localized("应用")); alert.addButton(withTitle:localized("取消"))
         guard alert.runModal() == .alertFirstButtonReturn else { return }
-        let quality = selected()
-        if !viewer.ready { run { try quality.save() }; return }
+        do { try applyPreviewQuality(selected()) }
+        catch { showError(error) }
+    }
+
+    func applyPreviewQuality(_ quality: PreviewQuality) throws {
+        guard quality.isValid else { throw AppFailure(message: "地图未确认预览质量设置。") }
+        guard pendingQuality == nil, !busy, !fieldWriting, activeExport?.exporting != true else {
+            throw AppFailure(message: "请等待当前操作完成。")
+        }
+        guard quality != PreviewQuality.saved else { return }
+        guard viewer.ready, !staticMode else { try quality.save(); return }
         let id = UUID().uuidString
-        pendingQuality = (id,quality)
+        pendingQuality = (id, quality)
+        updateCommands()
         viewer.send(["type":"setPreviewQuality","requestId":id,"quality":quality.message])
         DispatchQueue.main.asyncAfter(deadline:.now()+30) { [weak self] in
             guard let self = self, self.pendingQuality?.0 == id else { return }
             self.pendingQuality = nil
+            self.updateCommands()
             self.showError(AppFailure(message:localized("地图未确认预览质量设置。")))
         }
+    }
+
+    func previewQualityApplied(_ frame: JSON) {
+        guard let (id, requested) = pendingQuality, frame["requestId"] as? String == id else { return }
+        defer { pendingQuality = nil; updateCommands() }
+        do {
+            guard frame["outcome"] as? String == "applied" else {
+                throw AppFailure(message: frame["message"] as? String ?? "地图未确认预览质量设置。")
+            }
+            let applied: PreviewQuality
+            if let raw = frame["quality"] {
+                let data = try JSONSerialization.data(withJSONObject: raw, options: [.fragmentsAllowed])
+                applied = try JSONDecoder().decode(PreviewQuality.self, from: data)
+            } else { applied = requested }
+            guard applied.isValid else { throw AppFailure(message: "地图未确认预览质量设置。") }
+            try applied.save()
+        } catch { showError(error) }
     }
 
     func startInteractivePreview() async throws {

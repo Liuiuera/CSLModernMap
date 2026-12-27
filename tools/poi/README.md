@@ -3,6 +3,7 @@
 `draw_map_icons.py` 从固定版本的 Map Icons 字体及项目自绘坐标生成图标。输入清单为 `map_icons_catalog.json`；版权说明为 `map_icons_NOTICE.md`。
 
 ```powershell
+python -m pip install -r tools/poi/requirements.txt
 python tools/poi/draw_map_icons.py --help
 ```
 
