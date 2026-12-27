@@ -70,7 +70,14 @@ func replacingPath(_ root:Any,_ path:[String],_ value:Any) -> Any {
     func save(validateOnly:Bool){owner.run{[self] in window.saving=true;defer{window.saving=false}
         let result=try await owner.engine.request(validateOnly ? "validatePoiMapping" : "savePoiMapping",["token":model["token"] ?? "","changes":changes])
         if validateOnly{let count=array(result["issues"]).count;owner.showStatus(count == 0 ? localized("图标映射校验通过。") : String(format:localized("图标映射有 %d 个问题，请检查后保存。"),count))}
-        else{window.dirty=false;changes.removeAll();model=try await owner.engine.request("getPoiEditor");selectEntry();_=try await owner.engine.request("refreshPreview");try await owner.refreshSnapshot()}
+        else {
+            window.dirty = false
+            changes.removeAll()
+            model = try await owner.engine.request("getPoiEditor")
+            selectEntry()
+            try await owner.refreshSnapshot()
+            try await owner.refreshMapPreview()
+        }
     }}
 }
 

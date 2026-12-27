@@ -7,9 +7,10 @@ extension InterfaceController {
     }
     func commandEnabled(_ title: String) -> Bool {
         if ["关于 CSLModernMap","帮助","诊断信息","打开配置文件夹"].contains(title) { return true }
-        if ["打开城市…", "最近打开"].contains(title) { return engineReady && cityDraft == nil }
+        if ["打开城市…", "最近打开"].contains(title) { return engineReady && cityDraft == nil && activeExport?.exporting != true }
         guard pendingCityEditors == nil, !draftSettingsOpen else { return false }
         if title == "重置主题编辑和导出方式" { return engineReady && !draftWorkflowOpen }
+        if activeExport?.exporting == true { return false }
         if let draft = cityDraft {
             guard draft.exportID.isEmpty, !draft.starting, !draft.finishing, !draft.editor.window.saving else { return false }
             switch title {

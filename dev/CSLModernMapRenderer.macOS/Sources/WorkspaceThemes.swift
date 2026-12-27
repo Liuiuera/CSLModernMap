@@ -302,7 +302,7 @@ extension InterfaceController {
                     _ = try await self.engine.request("setFacilitySelection", ["documentEpoch":generation,
                         "ids":selector.selected.sorted().map { textValue(catalog[$0]["id"]) }])
                     selector.window.dirty = false; selector.window.saving = false; selector.window.close()
-                    _ = try await self.engine.request("refreshPreview")
+                    try await self.refreshMapPreview()
                 }
             }
             registerPanel(selector.window, retaining: selector)
