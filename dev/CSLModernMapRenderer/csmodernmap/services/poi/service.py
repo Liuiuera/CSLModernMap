@@ -5,7 +5,7 @@ from dataclasses import replace
 from typing import Any, Iterable, Mapping, Sequence
 
 from ...cmm import DisplayName, JobParams as TransitJobParams, ObjectRef, POI, SemanticLevel, Vec3
-from ...building_names import is_unresolved_building_name
+from ...building_names import game_building_name, is_unresolved_building_name
 from ..transit import build_transit_model
 from ..transit.name import resolve_stop_names
 from .direct_mapping import GENERIC_BUILDING_ICON, document_warnings, entry_key, game_for, load_mapping
@@ -14,7 +14,7 @@ from .merge import MergeProfile, merge, strong_name_key
 from .model import POIJobParams, PoiCatalog
 from .identity import resolve_identities
 from .block_geometry import BlockGeometry
-from .facility import FacilityGroupCatalog, build_facility_groups, _building_display_name, _building_points
+from .facility import FacilityGroupCatalog, build_facility_groups, _building_points
 
 
 FORMAL_SOURCES = frozenset({"building", "stop", "park"})
@@ -214,7 +214,7 @@ def _collect_buildings(mapdata, zones, game, params, facility_catalog) -> list[P
                 and group.semantic_level is SemanticLevel.COMPOSITE_BUILDING
                 and building_id not in group.root_building_ids):
             continue
-        name = _building_display_name(building)
+        name = game_building_name(building)
         if game == "cs1" and is_unresolved_building_name(name.text, name.source):
             continue
         native_id = _value_text(getattr(building, "category_id", ""))

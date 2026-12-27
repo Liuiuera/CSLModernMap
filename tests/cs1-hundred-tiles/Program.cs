@@ -161,6 +161,7 @@ internal static class Program
         road.Points.AddRange(new[] { P(8600, 0, 9400), P(9700, 0, 9400) });
         snapshot.SegmentList.Add(road);
         snapshot.Networks.Add(road.Id, new NetworkFacts { Kind = "ROAD", Mode = "GROUND", CarLaneCount = 2 });
+        TreeCaptureChecks.Run(snapshot);
         var document = CmmMapper.Map(snapshot);
         Require((string)document["schema_version"] == "cmm1.2"
             && document["districts"][0]["grid_points"] == null
@@ -188,7 +189,7 @@ internal static class Program
                 layers.Add(layer, bytes.ToArray());
             }
         }
-        CmmWriter.Write(document, Path.Combine(output, "hundred-tiles.cmm"), null, layers, 4096);
+        CmmWriter.Write(document, Path.Combine(output, "hundred-tiles.cmm"), null, layers, 4096, snapshot.Trees);
         var bounds = (JArray)document["satellite"]["world_bounds_xz"];
         Require((double)bounds[0] == -8640 && (double)bounds[1] == -8640 &&
             (double)bounds[2] == 10560 && (double)bounds[3] == 10560, "satellite world bounds");

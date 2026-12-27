@@ -10,7 +10,7 @@ from .cmm.model import MapDocument, NetworkKind, RoadLevel, TransitKind
 from .layers.district_layer import visible_administrative_districts
 
 SCENE_FEATURES = (
-    "overall", "terrain", "water", "roads", "railway",
+    "overall", "terrain", "forest", "water", "roads", "railway",
     "transports", "buildings", "zones", "poi",
 )
 
@@ -112,6 +112,13 @@ def _feature_grid(mapdata: MapDocument, scene: str, grid: int,
                   x0: float, z0: float, x1: float, z1: float) -> np.ndarray:
     """场景键 → 特征网格（值越大越可能被特写）。"""
     t = mapdata.terrain
+    if scene == "forest":
+        trees = mapdata.trees
+        if not trees or not trees.count:
+            return np.zeros((grid, grid))
+        valid = trees.independent_tree_mask((x0, z0, x1, z1))
+        return np.histogram2d(trees.z[valid], trees.x[valid], bins=grid,
+                              range=((z0, z1), (x0, x1)))[0]
     if scene == "water":
         if t.water_depth.values is not None and t.water_depth.values.size:
             return _block_reduce(t.water_depth.values, t.origin.x, t.origin.z, t.cell,

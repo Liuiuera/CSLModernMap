@@ -11,38 +11,47 @@ def is_unresolved_building_name(text: str, source: str) -> bool:
     return source != "custom" and re.fullmatch(r"BUILDING_TITLE\[.+\]:[0-9]+", text) is not None
 
 
+def game_building_name(building):
+    """沿用游戏专名。住宅只用自身名称或门牌，不以楼内商铺命名。"""
+    name = building.display_name
+    if name.source == "custom":
+        return name
+    text = name.text.strip()
+    if building.role == "RESIDENTIAL":
+        if building.address and (not text or text == building.category_name):
+            return DisplayName(building.address, "game")
+    elif building.brand_name:
+        return DisplayName(building.brand_name, "game")
+    return DisplayName(text, "game") if text else DisplayName()
+
+
 class BuildingNames:
     def __init__(self, buildings, use_game_names=False):
-        self.buildings = {int(item.id): item for item in buildings}
+        self.buildings = {item.id: item for item in buildings}
         self.use_game_names = bool(use_game_names)
         self.missing_categories = {
             item.id for item in self.buildings.values()
-            if not all(getattr(item, key, "").strip() for key in
-                       ("category_id", "category_name", "category_locale"))
+            if not (item.category_id.strip() and item.category_name.strip() and item.category_locale.strip())
         }
         self.warned_groups = set()
         if not self.use_game_names:
             missing = sorted(
                 item.id for item in self.buildings.values()
                 if item.id in self.missing_categories
-                and not getattr(item, "custom_name", "")
-                and getattr(item.display_name, "source",
-                            getattr(item, "name_source", "empty")) != "custom")
+                and item.display_name.source != "custom")
             if missing:
                 LOGGER.warning(
                     "%d 栋建筑缺少游戏官方分类数据，已跳过分类名称（建筑 ID：%s%s）",
                     len(missing), ", ".join(map(str, missing[:20])),
                     "…" if len(missing) > 20 else "")
 
-    def building(self, building):
-        name = building.display_name
-        text = str(getattr(name, "text", name) or "").strip()
-        source = str(getattr(name, "source", getattr(building, "name_source", "empty")))
-        custom = str(getattr(building, "custom_name", "") or "").strip()
-        if custom or source == "custom":
-            return DisplayName(custom or text, "custom")
-        if self.use_game_names:
-            return DisplayName(text, source)
+    def building(self, building, *, use_game_names=None):
+        if use_game_names is None:
+            use_game_names = self.use_game_names
+        if use_game_names or building.display_name.source == "custom":
+            name = game_building_name(building)
+            if name.text and not is_unresolved_building_name(name.text, name.source):
+                return name
         if building.id in self.missing_categories:
             return DisplayName()
         return DisplayName(building.category_name, "category")

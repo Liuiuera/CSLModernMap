@@ -4274,6 +4274,7 @@ Do you want to save your current changes?</value></data>
   <data name="Poi_ShowDecorative" xml:space="preserve"><value>Show decorative POIs</value></data>
   <data name="Poi_ShowDecorativeHint" xml:space="preserve"><value>Show icons and names for listed decorations. Buildings and map features remain visible.</value></data>
   <data name="MetroSettings_Reset" xml:space="preserve"><value>Restore defaults</value></data>
+  <data name="Forest_LayerTitle" xml:space="preserve"><value>Forests</value></data>
   <data name="Satellite_LayerTitle" xml:space="preserve"><value>Satellite imagery</value></data>
   <data name="Satellite_Composing" xml:space="preserve"><value>Compositing satellite imagery…</value></data>
   <data name="Preview_Failed" xml:space="preserve"><value>The interactive preview failed to load</value></data>

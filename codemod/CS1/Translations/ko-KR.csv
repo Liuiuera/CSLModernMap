@@ -40,6 +40,7 @@
 "EXPORT_PROGRESS_AREAS","구역과 공원 캡처 중…",""
 "EXPORT_PROGRESS_TRANSIT","대중교통 수집 중…",""
 "EXPORT_PROGRESS_FORESTS","숲 가져오는 중…",""
+"EXPORT_PROGRESS_TREES","나무 수집 중…",""
 "EXPORT_PROGRESS_TRAFFIC","교통 통계 수집 중…",""
 "TRAFFIC_NO_SAMPLES","교통 데이터를 수집하지 못했습니다. 지도를 내보냈습니다.",""
 "EXPORT_PROGRESS_SURFACES","도로 및 교차로 면을 구성하는 중…",""

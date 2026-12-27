@@ -85,13 +85,14 @@ def payload_from_preview_bundle(bundle, *, theme: dict[str, Any] | None = None,
     images: dict[str, str] = {}
     # 在裁剪前只记录原始文件。裁掉的图无需读取，其余图只编码最终输出。
     rasters: dict[str, Path] = {}
-    fonts: dict[str, str] = {}
     source_files = {url.split("?")[0] for url in bundle.manifest.get("sources", {}).values()}
     # 图集需要预先检查裁剪后可见的 POI。其他图层可延迟到写入时逐个载入。
     atlas_files = {bundle.manifest.get("sources", {}).get(key, "").split("?")[0]
                    for key in ("pois", "transitViewPois")}
     if "traffic" in bundle.manifest.get("sources", {}):
         bundle.traffic_path()
+    if "forest" in bundle.manifest.get("surfaceFields", {}):
+        bundle.forest_path()
     for path in bundle.root.iterdir():
         if path.is_dir():
             continue
@@ -99,12 +100,11 @@ def payload_from_preview_bundle(bundle, *, theme: dict[str, Any] | None = None,
         if name in {"manifest.json", "poi-sprite.png", "poi-sprite.json"}:
             continue
         if name.endswith(".png"):
+            if name == "forest-surface.png" and "forest" not in bundle.manifest.get("surfaceFields", {}):
+                continue
             if name == "satellite.png" and not effective_layers.get("satellite", False):
                 continue
             rasters[name] = path
-        elif name.startswith("label-font-") and name.endswith((".ttf", ".otf")):
-            fonts[name] = "data:font/" + path.suffix[1:] + ";base64," + base64.b64encode(
-                path.read_bytes()).decode("ascii")
         elif name.endswith((".json", ".geojson")):
             if name.endswith(".geojson") and name not in source_files:
                 continue
@@ -128,7 +128,7 @@ def payload_from_preview_bundle(bundle, *, theme: dict[str, Any] | None = None,
         if navigation is not None:
             sources["navigation.json"] = navigation
     embedded = {
-        "sources": sources, "images": images, "fonts": fonts,
+        "sources": sources, "images": images,
         "poiAtlasIndex": {},
     }
     payload = {"manifest": manifest, "embedded": embedded}
@@ -138,6 +138,13 @@ def payload_from_preview_bundle(bundle, *, theme: dict[str, Any] | None = None,
         if "surfaceFields" in manifest:
             manifest["surfaceFields"] = {key: dict(field) for key, field in manifest["surfaceFields"].items()}
         clip_export_payload(payload, region, rasters, lambda path: path)
+    if "trees3d" in manifest:
+        name = manifest["trees3d"]["url"]
+        data = bundle.trees3d_payload(manifest["world"]["bounds"] if region is not None else None)
+        if data is None:
+            del manifest["trees3d"]
+        else:
+            sources[name] = data.decode("ascii")
     if "preview3d" in manifest:
         name = manifest["preview3d"]["url"]
         if name not in sources:

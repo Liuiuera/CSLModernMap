@@ -15,8 +15,10 @@ from typing import Any, Mapping, Sequence
 
 import numpy as np
 
+from .an_road_names import AnRoadNames
 from .file_format import CMM_VERSIONS, check_cmm
 from .grid_outline import GridOutline
+from .trees import TreeData
 
 
 class _StringEnum(str, Enum):
@@ -942,6 +944,10 @@ class Building(_Serializable):
     base_elevation_m: float | None = None
     height_source: str = ""
     growth_initial: bool = False
+    district_id: int | None = None
+    access_segment_id: int | None = None  # CS1 接入路段
+    address: str = ""  # CS2 按游戏语言格式化的街道和门牌，不含行政区或商户
+    brand_name: str = ""
 
     def __post_init__(self) -> None:
         self.id = int(self.id)
@@ -956,6 +962,8 @@ class Building(_Serializable):
             self.footprint = Polygon.from_dict(self.footprint)
         self.parent_id = None if self.parent_id is None else int(self.parent_id)
         self.area_id = None if self.area_id is None else int(self.area_id)
+        self.district_id = None if self.district_id is None else int(self.district_id)
+        self.access_segment_id = None if self.access_segment_id is None else int(self.access_segment_id)
         self.station_id = None if self.station_id is None else int(self.station_id)
         self.child_ids = [int(item) for item in self.child_ids]
         # 不完整的高度数据不影响平面轮廓。
@@ -971,11 +979,15 @@ class Building(_Serializable):
         # 早期 CMM 读取器使用单个子建筑编号。不得重新引入已匿名化或清除的引用。
         result["parent_building_id"] = str(self.parent_id) if self.parent_id else ""
         result["sub_building_id"] = str(self.child_ids[0]) if self.child_ids else ""
+        for key in ("district_id", "access_segment_id", "address", "brand_name"):
+            if result[key] in (None, ""):
+                del result[key]
         return result
 
     @classmethod
     def from_dict(cls, value: Mapping[str, Any]) -> "Building":
-        for key in ("category_id", "category_name", "category_locale", "growth_kind", "growth_use"):
+        for key in ("category_id", "category_name", "category_locale", "growth_kind", "growth_use",
+                    "address", "brand_name"):
             if key in value and not isinstance(value[key], str):
                 raise ValueError(f"building {value.get('id')}: {key} must be a string")
         parent = value.get("parent_id")
@@ -993,6 +1005,10 @@ class Building(_Serializable):
             parent_id=parent,
             child_ids=children,
             area_id=value.get("area_id"),
+            district_id=value.get("district_id"),
+            access_segment_id=value.get("access_segment_id"),
+            address=value.get("address", "").strip(),
+            brand_name=value.get("brand_name", "").strip(),
             station_id=value.get("station_id"),
             **_growth_fields(value),
             source_raw=value.get("source_raw", ""),
@@ -1741,6 +1757,8 @@ class MapDocument(_Serializable):
     _satellite_filtered: tuple | None = field(default=None, repr=False, compare=False)
     _satellite_info: dict | None = field(default=None, repr=False, compare=False)
     _archive_edits: dict | None = field(default=None, repr=False, compare=False)
+    trees: TreeData | None = field(default=None, repr=False)
+    an_road_names: AnRoadNames | None = field(default=None, init=False, repr=False)
     _index: DocumentIndex = field(default_factory=DocumentIndex, init=False, repr=False, compare=False)
     _index_built: bool = field(default=False, init=False, repr=False, compare=False)
     _issue_keys: set = field(default_factory=set, init=False, repr=False, compare=False)
@@ -1984,7 +2002,7 @@ class MapDocument(_Serializable):
 
     def to_dict(self) -> dict:
         result = {
-            "schema_version": ("cmm1.2" if any(d.grid_outline for d in self.districts)
+            "schema_version": ("cmm1.2" if self.trees is not None or any(d.grid_outline for d in self.districts)
                                else self.schema_version),
             "metadata": self.metadata.to_dict(),
             "sea_level": self.sea_level,
@@ -1995,12 +2013,19 @@ class MapDocument(_Serializable):
         }
         if self._satellite_info is not None:
             result["satellite"] = self._satellite_info
+        if self.trees is not None:
+            result["trees"] = self.trees.manifest()
         if self.traffic is not None:
             result["traffic"] = _json_value(self.traffic)
         return result
 
     @classmethod
-    def from_dict(cls, value: Mapping[str, Any], *, read_records=None, recovery=None) -> "MapDocument":
+    def from_dict(cls, value: Mapping[str, Any], *, read_records=None, recovery=None,
+                  trees: TreeData | None = None, an_names=None) -> "MapDocument":
+        if "an_road_names" in value and an_names is None:
+            raise ValueError("Missing an-road-names.json. Open the complete .cmm archive.")
+        if "trees" in value and trees is None:
+            raise ValueError("Missing trees.bin. Open the complete .cmm archive.")
         if recovery is not None and read_records is None:
             read_records = recovery.read
         with perf_span(None, "load.model.metadata"):
@@ -2009,16 +2034,24 @@ class MapDocument(_Serializable):
             terrain = Terrain.from_dict(value.get("terrain", {}), recovery=recovery)
         with perf_span(None, "load.model.derived"):
             derived = DerivedCatalog.from_dict(value.get("derived"), read_records=read_records)
-        return cls(
+        document = cls(
             **{name: value.get(name, []) for name in cls._collections},
             _read_records=read_records, metadata=metadata, terrain=terrain, derived=derived,
             schema_version=value.get("schema_version", "cmm-v1"),
             sea_level=value.get("sea_level", 0),
             traffic=value.get("traffic"),
+            trees=trees,
             extensions=value.get("extensions"),
         )
+        if an_names is not None:
+            document.an_road_names = AnRoadNames.apply(document, an_names)
+        return document
 
     def to_json(self, *, indent: int | None = 2) -> str:
+        if self.an_road_names is not None:
+            raise ValueError("Use .cmm to preserve an-road-names.json")
+        if self.trees is not None:
+            raise ValueError("Use .cmm to preserve trees.bin")
         return json.dumps(self.to_dict(), ensure_ascii=False, sort_keys=True, indent=indent)
 
     @classmethod
@@ -2049,14 +2082,16 @@ class MapDocument(_Serializable):
             return [model.from_dict(record) for record in records]
 
         with perf_span(None, "load.model"):
-            document = cls.from_dict(raw, recovery=recovery, read_records=read_owned)
+            document = cls.from_dict(raw, recovery=recovery, read_records=read_owned,
+                                     trees=attachments[4] if attachments else None,
+                                     an_names=attachments[5] if attachments else None)
             if recovery is not None:
                 recovery.finish(document)
             for warning in archive_warnings:
                 document._append_issue(warning)
             if attachments:
                 (document._satellite_png, document._satellite_info,
-                 document._archive_edits, document._satellite_layers) = attachments
+                 document._archive_edits, document._satellite_layers) = attachments[:4]
             return document
 
 

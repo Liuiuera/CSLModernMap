@@ -76,7 +76,19 @@ import WebKit
         export.autoOpen = false
 
         try await inspectGrowthExport(export, format: "PNG")
+        export.changeFormat("GIF")
+        try requireLayout(export.poiView == "normal" && export.output["size"] as? Int == 1024,
+                          "growth GIF uses map places and engine default size")
+        export.changeSize(2048)
+        export.changeFormat("PNG")
+        try requireLayout(export.output["size"] as? Int == 512, "growth PNG size preserved across GIF switch")
         try await inspectGrowthExport(export, format: "GIF")
+        let current = try await owner.engine.request("getExportProfile", ["context": "normal"])
+        let before = object(export.profile["output"]), after = object(current["output"])
+        try requireLayout(before["size"] as? Int == after["size"] as? Int &&
+                          before["elementScale"] as? Double == after["elementScale"] as? Double,
+                          "growth export leaves normal size and scale unchanged")
+        checks.append("growth-format-switch-and-profile-isolation")
         export.window.close()
     }
 

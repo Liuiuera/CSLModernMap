@@ -6,7 +6,6 @@ See the [game mod notices](codemod/THIRD_PARTY_NOTICES.md) for the components us
 
 ## Desktop and rendering dependencies
 
-- Qt for Python / PySide6: Qt Project, LGPL-3.0-only or commercial/GPL alternatives. QtCore/QtGui remain runtime geometry dependencies even though the Qt viewer is excluded. Standalone distributions must preserve Qt/PySide notices and meet the applicable replacement/relinking requirements.
 - Microsoft Edge WebView2 Runtime and SDK assemblies (Windows build): Microsoft license terms shipped by their respective distributors.
 
 ## Send to phone
@@ -69,7 +68,7 @@ The shared POI library under `assets/cn_icons/` includes 150 outlined glyphs fro
 
 ## Python engine
 
-Runtime dependencies are declared in `dev/CSLModernMapRenderer/requirements.txt`: Pillow (HPND), fonttools (MIT), NumPy (BSD-3-Clause), PyYAML (MIT), lxml (BSD-3-Clause with separately licensed bundled libxml2/libxslt), msgspec (BSD-3-Clause), aggdraw (HPND), contourpy (BSD-3-Clause), Shapely (BSD-3-Clause) and PySide6-Essentials (LGPL/GPL/commercial alternatives). Python itself uses the PSF license. These summaries do not replace each installed distribution's notices. The Windows runtime pins msgspec and PySide6-Essentials. Audit the frozen build and its native libraries before binary distribution.
+Runtime dependencies are declared in `dev/CSLModernMapRenderer/requirements.txt`: Pillow (HPND), NumPy (BSD-3-Clause), PyYAML (MIT), msgspec (BSD-3-Clause), aggdraw (HPND), contourpy (BSD-3-Clause) and Shapely (BSD-3-Clause). Python itself uses the PSF license. These summaries do not replace each installed distribution's notices. The Windows runtime pins msgspec. Audit the frozen build and its native libraries before binary distribution.
 
 ### msgspec 0.23.0
 

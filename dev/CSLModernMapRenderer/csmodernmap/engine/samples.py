@@ -18,6 +18,7 @@ from ..i18n import tr
 _BASE = ("terrain", "water", "road")
 _SCENE_LAYERS = {
     "terrain": ("terrain",),
+    "forest": ("terrain", "forest", "water", "road"),
     "water": ("terrain", "water"),
     "roads": _BASE,
     "labels": (*_BASE, "label"),
