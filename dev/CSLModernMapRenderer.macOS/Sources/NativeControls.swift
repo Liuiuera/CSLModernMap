@@ -55,10 +55,18 @@ func resizedAppearanceValue(_ value: Any, to total: Double) -> Any {
     }
     @objc func invoke() { perform?() }
 }
-@MainActor final class FieldControl: NSObject, NSTextFieldDelegate {
+func withFontChoices(_ field: JSON, from model: JSON) -> JSON {
+    guard field["kind"] as? String == "font" else { return field }
+    var result = field
+    result["choices"] = model["fonts"]
+    return result
+}
+
+@MainActor final class FieldControl: NSObject, NSTextFieldDelegate, NSMenuDelegate {
     let view: NSView
     var change: (Any) -> Void
     var popup: NSPopUpButton?
+    private var fontPicker = false
     var values: [Any] = []
     var available = true
     var numeric = false
@@ -86,13 +94,17 @@ func resizedAppearanceValue(_ value: Any, to total: Double) -> Any {
         super.init()
         if let p = view as? NSPopUpButton {
             popup = p
+            fontPicker = kind == "font"
+            p.autoenablesItems = false
             for item in array(schema["choices"]) {
-                values.append(item["value"] ?? ""); p.addItem(withTitle: kind == "font" ? textValue(item["label"] ?? item["value"]) : NativePresentation.choice(item))
+                values.append(item["value"] ?? "")
+                let title = fontPicker ? textValue(item["label"] ?? item["value"]) : NativePresentation.choice(item)
+                // Distinct font families may have the same display name.
+                p.menu?.addItem(NSMenuItem(title: title, action: nil, keyEquivalent: ""))
             }
-            if let index = values.firstIndex(where: { textValue($0) == textValue(value) }) { p.selectItem(at: index) }
-            else if kind == "font", !values.isEmpty { p.selectItem(at: 0) }
+            if fontPicker { p.menu?.delegate = self }
+            selectChoice(value)
             p.target = self; p.action = #selector(changed)
-            p.isEnabled = !values.isEmpty
         } else if let b = view as? NSButton { b.state = (value as? Bool == true) ? .on : .off; b.target = self; b.action = #selector(changed) }
         else if let c = view as? NSColorWell {
             colorIncludesAlpha = schema["alpha"] as? Bool == true || textValue(value).count == 9
@@ -107,6 +119,22 @@ func resizedAppearanceValue(_ value: Any, to total: Double) -> Any {
         (view as? NSControl)?.isEnabled = available
         view.toolTip = localized(title)
     }
+    private func selectChoice(_ value: Any) {
+        let key = textValue(value)
+        if let index = values.firstIndex(where: { textValue($0) == key }) { popup?.selectItem(at: index) }
+        else if fontPicker, !values.isEmpty { popup?.selectItem(at: 0) }
+    }
+
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        // Resolve previews only when opening the menu. The engine owns the stored family names.
+        menu.delegate = nil
+        for (item, value) in zip(menu.items, values) {
+            if let font = NSFontManager.shared.font(withFamily: textValue(value), traits: [], weight: 5, size: NSFont.systemFontSize) {
+                item.attributedTitle = NSAttributedString(string: item.title, attributes: [.font: font])
+            }
+        }
+    }
+
     static func color(_ hex: String) -> NSColor {
         let raw = hex.trimmingCharacters(in: CharacterSet(charactersIn: "#"))
         guard let n = UInt64(raw, radix: 16), raw.count == 6 || raw.count == 8 else { return .labelColor }
@@ -189,8 +217,8 @@ func resizedAppearanceValue(_ value: Any, to total: Double) -> Any {
         slider?.isEnabled = (view as? NSControl)?.isEnabled == true
         // Preserve active edits during snapshot updates.
         guard synchronize, (view as? NSTextField)?.currentEditor() == nil, let value = readValue?() else { return }
-        if let popup = popup {
-            if let index = values.firstIndex(where: { textValue($0) == textValue(value) }) { popup.selectItem(at: index) }
+        if popup != nil {
+            selectChoice(value)
         } else if let button = view as? NSButton { button.state = value as? Bool == true ? .on : .off }
         else if let color = view as? NSColorWell { if !color.isActive { color.color = Self.color(textValue(value)) } }
         else if let input = view as? NSTextField {

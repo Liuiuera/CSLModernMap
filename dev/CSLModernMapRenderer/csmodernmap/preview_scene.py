@@ -33,8 +33,8 @@ from .preview_geojson import (
 from .road_geometry import ROAD_ORDER_VERSION
 from .preview_server import poi_atlas, PreviewSceneBundle, PreviewSceneServer as PreviewSceneServer
 from .preview_theme import (
-    preview_theme, road_theme as road_theme, _preview_font_assets,
-    _preview_font_inputs, _transit_label_style as _transit_label_style,
+    preview_theme, road_theme as road_theme,
+    _transit_label_style as _transit_label_style,
 )
 from .style import style_scalar
 from .view_settings import DEFAULT_STATION_MERGE_ENABLED, DEFAULT_STATION_MERGE_RANGE
@@ -192,7 +192,7 @@ def _preview_poi_params(data, options, selection):
 def _road_signature_inputs(data):
     roads = data["roads"]
     return {
-        "pixelGeometryVersion": 1, "orderVersion": ROAD_ORDER_VERSION,
+        "pixelGeometryVersion": 2, "orderVersion": ROAD_ORDER_VERSION,
         "accurateIntersections": bool(roads.get("accurate_intersections", True)),
         "footprintFactors": sorted((f"{level}:{mode}", factor) for (level, mode), factor
                                    in pixel_sizes.footprint_factors(roads).items()),
@@ -255,7 +255,7 @@ def preview_source_signatures(style, options, *, prepare=False):
         "terrain": [data.get("terrain", {}), options.get("terrain", {}), options.get("bounds")],
         "roads": _road_signature_inputs(data),
         "builtArea": built,
-        "pois": ["line-membership-v3", "search-category-v1", poi,
+        "pois": ["line-membership-v3", "search-place-v2", poi,
                  selection,
                  options.get("poi_transit_types"), options.get("poi_transit_line_ids"),
                  options.get("poi_hidden_categories"),
@@ -266,7 +266,7 @@ def preview_source_signatures(style, options, *, prepare=False):
             cfg.get("use_game_names", False),
             cfg.get("facility_selection", {}),
             cfg.get("facility_hierarchy", {}),
-            "line-stop-icons-v4", "search-category-v1",
+            "line-stop-icons-v4", "search-place-v2",
             mapping,
             poi_resources,
         ],
@@ -292,7 +292,7 @@ def preview_source_signatures(style, options, *, prepare=False):
     }
     dependencies["zones"] = dependencies["districts"]
     poi_icon_colors = {key: cfg[key] for key in (*poi_resources, "icon_overrides") if key in cfg}
-    dependencies["buildings"] = ["navigation-anchor-v1", "building-interiors-v3", poi_icon_colors,
+    dependencies["buildings"] = ["navigation-anchor-v1", "search-place-v2", "building-interiors-v3", poi_icon_colors,
                                  mapping, cfg.get("use_game_names", False)]
     dependencies["traffic"] = "edge-bands-v3"
     dependencies["railway"] = "physical-track-road-tram-v2"
@@ -301,7 +301,6 @@ def preview_source_signatures(style, options, *, prepare=False):
     # labels.geojson 始终携带完整的道路和行政区文字。显示开关由
     # preview_theme 的轻量展示状态控制，不能让开关文字触发场景重编译。
     dependencies["labels"] = {"schema": "native-street-lines-v5-owned-names"}
-    dependencies["labelFonts"] = _preview_font_inputs(data)
     dependencies["water"] = [water_geometry, options.get("bounds")]
     from .services.station import load_station_sidecar_if_present
     fix = load_station_sidecar_if_present(options.get("sourceMap")) or False
@@ -312,7 +311,7 @@ def preview_source_signatures(style, options, *, prepare=False):
     signatures = {key: hashlib.sha256(_json_bytes(value)).hexdigest() for key, value in dependencies.items()}
     if prepare:
         # 编译线程直接消费参与本次签名的参数，避免二次读取配置。
-        options.update(sourceSignatures=signatures, fontInputs=dependencies["labelFonts"],
+        options.update(sourceSignatures=signatures,
                        mappingSnapshot=snapshot, stationFix=fix,
                        transitJob=job, poiJobs=(params, transit_params))
     return signatures
@@ -328,6 +327,29 @@ def _building_properties(item, name, color_category, resolver, game):
                 poiColor="#%02X%02X%02X" % tuple(resolved[1]) if resolved is not None else None)
 
 
+def _place_properties(document, names):
+    """搜索和详情共用原生名称及地址，不受地图文字开关影响。"""
+    areas = {d.id: d.name.text for d in document.districts if not d.is_background}
+
+    def properties(item):
+        title = names.building(item, use_game_names=True).text
+        address = item.address
+        if item.access_segment_id is not None:
+            road = document.network(item.access_segment_id)
+            if road is not None:
+                address = road.display_name or road.game_name
+        props = {}
+        if title:
+            props["placeName"] = title
+        if address:
+            props["address"] = address
+        if district := areas.get(item.district_id):
+            props["districtName"] = district
+        if area := areas.get(item.area_id):
+            props["areaName"] = area
+        return props
+
+    return properties
 # 二代原始对象名。保留地面填色和选择轮廓，只跳过三维拉伸。
 _CS2_GROUND_ONLY = frozenset({
     "CargoHarbor01 mesh 0",
@@ -344,6 +366,7 @@ def _building_features(session, options, building_names, color_resolver):
     facility_container_ids = session.facility_container_ids()
     buildings = []
     categories = building_categories(document)
+    place_properties = _place_properties(document, building_names)
     for item in document.buildings:
         if int(item.id) in facility_container_ids:
             continue
@@ -363,6 +386,12 @@ def _building_features(session, options, building_names, color_resolver):
             area_id = catalog.building_zone_id.get(item.id)
             group_member_count = group_root_count = 0
         props = _building_properties(item, selected_name.text, categories[item.id], color_resolver, game)
+        # 二代模型拆出的几何部件与隐藏的主楼是同一个地点。
+        if item.geometry_source == "cs2:mesh-bounds" and item.parent_id in facility_container_ids:
+            props["placeBuildingId"] = item.parent_id
+            props.update(place_properties(building_names.buildings[item.parent_id]))
+        else:
+            props.update(place_properties(item))
         if game == "cs2" and item.name in _CS2_GROUND_ONLY:
             props["extrusionTop"] = 0
         buildings.append(_feature(
@@ -606,6 +635,7 @@ def _area_features(document, options):
 
 def _compile_pois(session, root, revision, sources, options, building_names, icons, atlas):
     cfg = options["style"].get("poi_icons", {})
+    place_properties = _place_properties(session.document, building_names)
     from .services.poi.visibility import visible_pois, icon_visibility_dependencies
     from .services.poi.ownership import poi_group_for, poi_visibility_group_for
     visibility = cfg.get("visibility_snapshot")
@@ -672,6 +702,7 @@ def _compile_pois(session, root, revision, sources, options, building_names, ico
                 props = feature["properties"]
                 props.update(categoryId=building.category_id, categoryName=building.category_name,
                              categoryLocale=building.category_locale)
+                props.update(place_properties(building))
                 if str(building.role) == "TRANSIT_STATION":
                     props["stationBuilding"] = True
             features.append(feature)
@@ -747,7 +778,7 @@ def _reuse_sources(previous, root, sources, changed):
     if "builtArea" in changed:
         skip.add("built-area-surface.png")
     for path in previous.root.iterdir():
-        if path.name in skip or ("labelFonts" in changed and path.name.startswith("label-font-")):
+        if path.name in skip:
             continue
         try:
             os.link(path, root / path.name)
@@ -849,9 +880,6 @@ class PreviewSceneCompiler:
                     domain_scope=domain_scope)
             check_cancel()
 
-            fonts = previous_manifest.get("fonts", {})
-            if "labelFonts" in changed:
-                fonts = _preview_font_assets(root, options["fontInputs"])
             report(91, tr("gui.progress.scene.write"))
             from .export_region import document_bounds
             world = list(options.get("bounds") or document_bounds(document))
@@ -894,7 +922,6 @@ class PreviewSceneCompiler:
                 # 此顺序与 PNG 渲染器的标准绘制顺序一致；预览器可拆分图层，但必须保留分组顺序。
                 "renderStack": list(_preview_render_stack()),
                 "theme": preview_theme(style, options),
-                "fonts": fonts,
                 "navigation": {"schemaVersion": 1, "url": "navigation.json"},
             }
             terrain = document.terrain

@@ -191,6 +191,7 @@ def anonymize(
             building.footprint, dx, dz, quantize, keep_geometry)
         building.name = ""
         building.display_name = _anonymous_name(building.display_name)
+        building.address = building.brand_name = ""
         building.source_raw = ""
     for district in result.districts:
         if district.grid_outline:

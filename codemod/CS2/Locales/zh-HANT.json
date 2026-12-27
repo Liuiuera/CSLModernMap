@@ -64,6 +64,7 @@
   "CSLModernMap.UI.Msix.Opened": "已請求開啟檢視器。",
   "CSLModernMap.UI.Msix.InstallHint": "請在 Windows 安裝視窗完成安裝。再次點選「安裝 / 更新檢視器」即可重新安裝。",
   "CSLModernMap.UI.Msix.InstallPrompt": "未偵測到檢視器。要先安裝嗎？也可以直接匯出地圖。",
+  "CSLModernMap.UI.Msix.UpdatePrompt": "有新版檢視器可用。要先更新並開啟地圖，還是僅匯出地圖？",
   "CSLModernMap.UI.Msix.InstallDone": "安裝完成後，按「已完成，繼續」檢查安裝並開啟匯出的地圖。也可以選擇「僅匯出」。",
   "CSLModernMap.UI.Msix.ExportWarning": "地圖已儲存，未自動開啟。安裝或更新檢視器後即可手動開啟。",
   "CSLModernMap.UI.Msix.Continue": "已完成，繼續"

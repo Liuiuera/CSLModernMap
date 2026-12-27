@@ -61,11 +61,13 @@ internal static class Program
             snapshot.NodeList.Add(new XMLNode { Id = 1, OnGround = true, Position = P(9500, 9300) });
             snapshot.NodeList.Add(new XMLNode { Id = 2, OnGround = true, Position = P(11000, 9500) });
             snapshot.SegmentList.Add(new XMLSegment { Id = 7, StartNodeId = 1, EndNodeId = 2,
-                Name = "Outer Road", Width = 16, GrowthInitial = true, BuildIndex = 0,
+                Name = "Outer Road", GameName = "East Road", Width = 16, GrowthInitial = true, BuildIndex = 0,
                 Points = new List<XMLVector3> { P(9500, 9300), P(11000, 9500) } });
             snapshot.Networks.Add(7, new NetworkFacts { Kind = "ROAD", Mode = "GROUND", CarLaneCount = 2,
                 CarForward = true, CarBackward = true, Tracks = { "TRAM" } });
+            snapshot.DistrictList.Add(new XMLDistrict { Id = 3, Name = "East End", Position = P(11000, 9800) });
             snapshot.BuildingList.Add(new XMLBuilding { Id = 8, Name = "Outer School", Service = "Education",
+                DistrictId = 3, AccessSegmentId = 7, MyName = "East School",
                 Points = new List<XMLVector3> { P(10900, 9700), P(11100, 9700), P(11100, 9900), P(10900, 9900) } });
             JObject document = CmmMapper.Map(snapshot);
             Require(((JArray)document["networks"]).Count == 1 && ((JArray)document["buildings"]).Count == 1, "City objects survive");

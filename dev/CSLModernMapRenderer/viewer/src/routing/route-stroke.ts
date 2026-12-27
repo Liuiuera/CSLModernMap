@@ -1,4 +1,5 @@
-import {distance, geo, slice} from './geometry';
+import {trafficGrade} from '../traffic-paint';
+import {cumulative, distance, geo, slice} from './geometry';
 import type {Edge, XYZ} from './types';
 
 export type RouteStroke = {edge: Edge; points: XYZ[]; lengths: number[]; properties: Record<string, unknown>};
@@ -10,26 +11,50 @@ export function canSimplify(feature: GeoJSON.Feature): feature is GeoJSON.Featur
     && roadModes.has(String(feature.properties?.mode));
 }
 
+// 本地地图位于赤道附近；经纬度距离对应屏幕距离。保留原始下标，以便按里程定位路况。
+function simplify(points: GeoJSON.Position[], zoom: number, pixels: number): number[] {
+  const toleranceSquared = (pixels * 360 / (512 * 2**Math.floor(zoom)))**2;
+  const last = points.length-1, keep = new Set([0, last]), pending = [[0, last]];
+  while (pending.length) {
+    const [start, end] = pending.pop()!, a = points[start], b = points[end];
+    const dx = b[0]-a[0], dy = b[1]-a[1], span = dx*dx+dy*dy;
+    let maximum = toleranceSquared, furthest = -1;
+    for (let i = start+1; i < end; i++) {
+      const p = points[i], t = span ? Math.max(0, Math.min(1, ((p[0]-a[0])*dx+(p[1]-a[1])*dy)/span)) : 0;
+      const distanceSquared = (p[0]-a[0]-t*dx)**2+(p[1]-a[1]-t*dy)**2;
+      if (distanceSquared > maximum) { maximum = distanceSquared; furthest = i; }
+    }
+    if (furthest >= 0) { keep.add(furthest); pending.push([start, furthest], [furthest, end]); }
+  }
+  return [...keep].sort((a, b) => a-b);
+}
+
 export function renderRouteFeatures(features: GeoJSON.Feature[], zoom: number): GeoJSON.Feature[] {
-  // 本地地图位于赤道附近；经纬度距离对应屏幕距离。只简化中间点，不能丢弃短线段。
-  const toleranceSquared = (.375 * 360 / (512 * 2**Math.floor(zoom)))**2;
   return features.map(feature => {
     if (!canSimplify(feature)) return feature;
-    const points = feature.geometry.coordinates, last = points.length-1;
-    const keep = new Set([0, last]), pending = [[0, last]];
-    while (pending.length) {
-      const [start, end] = pending.pop()!, a = points[start], b = points[end];
-      const dx = b[0]-a[0], dy = b[1]-a[1], span = dx*dx+dy*dy;
-      let maximum = toleranceSquared, furthest = -1;
-      for (let i = start+1; i < end; i++) {
-        const p = points[i], t = span ? Math.max(0, Math.min(1, ((p[0]-a[0])*dx+(p[1]-a[1])*dy)/span)) : 0;
-        const distanceSquared = (p[0]-a[0]-t*dx)**2+(p[1]-a[1]-t*dy)**2;
-        if (distanceSquared > maximum) { maximum = distanceSquared; furthest = i; }
-      }
-      if (furthest >= 0) { keep.add(furthest); pending.push([start, furthest], [furthest, end]); }
-    }
-    return {...feature, geometry: {...feature.geometry, coordinates: points.filter((_, i) => keep.has(i))}};
+    const points = feature.geometry.coordinates;
+    return {...feature, geometry: {...feature.geometry, coordinates: simplify(points, zoom, .375).map(i => points[i])}};
   });
+}
+
+// 远景先简化整条路线，再按原始里程切出同色段。路口和路况边界不会把细小偏移固定在折线上。
+export function overviewStrokes(geometry: XYZ[], strokes: GeoJSON.Feature[]): GeoJSON.Feature<GeoJSON.LineString>[] {
+  const lengths = cumulative(geometry), total = lengths.at(-1)!;
+  if (!total) return [];
+  const runs: {start: number; end: number; congestion: number}[] = [];
+  for (const stroke of strokes) {
+    const {routeStart, routeEnd, congestion} = stroke.properties!, last = runs.at(-1);
+    if (last && trafficGrade(last.congestion) === trafficGrade(congestion)) last.end = routeEnd;
+    else runs.push({start: routeStart, end: routeEnd, congestion});
+  }
+  const indices = simplify(geometry.map(geo), 13, 1.25);
+  const points = indices.map(i => geometry[i]), meters = indices.map(i => lengths[i]);
+  return runs.map(({start, end, congestion}) => ({
+    type: 'Feature',
+    properties: {mode: 'OVERVIEW', routeProfile: strokes[0].properties!.routeProfile,
+      routeStart: start, routeEnd: end, congestion, trafficNeighbor: congestion, trafficBlend: 0},
+    geometry: {type: 'LineString', coordinates: slice(points, meters, start/total, end/total).map(geo)},
+  }));
 }
 
 export function routeStrokeFeatures(parts: RouteStroke[], maxLength = Infinity): GeoJSON.Feature[] {
@@ -63,8 +88,10 @@ export function routeStrokeFeatures(parts: RouteStroke[], maxLength = Infinity):
     if (tail) for (let i = 0; i < 8; i++) cuts.push(total-tail+tail*i/8);
     // 两侧各自从原色混到交界的等比例混色；短路段保留中间的原色。
     const colorSpan = Math.min(30, total*.45);
-    const colorHead = previous && previous.properties.congestion !== congestion ? colorSpan : 0;
-    const colorTail = next && next.properties.congestion !== congestion ? colorSpan : 0;
+    // 原始拥堵值不同但显示为同一等级时，交界处无需切出同色渐变。
+    const grade = trafficGrade(Number(congestion));
+    const colorHead = previous && trafficGrade(Number(previous.properties.congestion)) !== grade ? colorSpan : 0;
+    const colorTail = next && trafficGrade(Number(next.properties.congestion)) !== grade ? colorSpan : 0;
     if (colorHead) for (let i = 1; i <= 16; i++) cuts.push(colorHead*i/16);
     if (colorTail) for (let i = 0; i < 16; i++) cuts.push(total-colorTail+colorTail*i/16);
     const sorted = [...new Set(cuts)].sort((a, b) => a-b);

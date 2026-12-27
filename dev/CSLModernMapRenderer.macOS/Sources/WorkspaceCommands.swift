@@ -1,15 +1,21 @@
 import AppKit
 
 extension InterfaceController {
+    static let displayVersion: String = {
+        let info = Bundle.main.infoDictionary
+        return info?["CSLModernMapVersion"] as? String ?? info?["CFBundleShortVersionString"] as? String ?? ""
+    }()
+
     @objc func commandAction(_ sender: Any) {
         let title = (sender as? NSButton)?.identifier?.rawValue ?? (sender as? NSMenuItem)?.identifier?.rawValue ?? (sender as? NSButton)?.title ?? (sender as? NSMenuItem)?.title ?? ""
         execute(title)
     }
     func commandEnabled(_ title: String) -> Bool {
         if ["关于 CSLModernMap","帮助","诊断信息","打开配置文件夹"].contains(title) { return true }
-        if ["打开城市…", "最近打开"].contains(title) { return engineReady && cityDraft == nil }
+        if ["打开城市…", "最近打开"].contains(title) { return engineReady && cityDraft == nil && activeExport?.exporting != true }
         guard pendingCityEditors == nil, !draftSettingsOpen else { return false }
         if title == "重置主题编辑和导出方式" { return engineReady && !draftWorkflowOpen }
+        if activeExport?.exporting == true { return false }
         if let draft = cityDraft {
             guard draft.exportID.isEmpty, !draft.starting, !draft.finishing, !draft.editor.window.saving else { return false }
             switch title {
@@ -27,7 +33,8 @@ extension InterfaceController {
             if title == "导出…" || title == "导出" { return cityGrowth.canExport }
             if title == "导出网页…" { return false }
         }
-        if ["预览质量…","重新启动交互预览"].contains(title) { return engineReady && pendingQuality == nil && context != "metro" }
+        if title == "预览质量…" { return engineReady && !busy && !fieldWriting && pendingQuality == nil && context != "metro" }
+        if title == "重新启动交互预览" { return engineReady && pendingQuality == nil && context != "metro" }
         if ["兼容图像预览","在浏览器预览"].contains(title) { return engineReady && !busy && context != "metro" && snapshot["hasDocument"] as? Bool == true }
         if title == "创建地图草稿" { return engineReady && !staticMode && viewer.ready && !sceneID.isEmpty && !busy && context != "metro" }
         if context == "metro", ["撤销", "重做"].contains(title), let editor = nativeTextEditor {
@@ -71,7 +78,6 @@ extension InterfaceController {
         themeEditor?.refreshAvailability()
         cityDraft?.editor.refreshAvailability()
         refreshLineSelectionSummary(); refreshMetroSettingsStatus()
-        updateFileOpenMenu()
         NSApp.mainMenu?.update()
         sendPreviewUiState()
     }
@@ -135,7 +141,7 @@ extension InterfaceController {
             if themeEditor != nil { showThemeEditor() }
             else { chooseDraftWorkflow(.theme) { [weak self] in self?.showThemeEditor() } }
         case "重置主题编辑和导出方式":
-            UserDefaults.standard.removeObject(forKey: MapWorkflow.preferenceKey)
+            MapWorkflow.reset()
             showStatus(localized("已重置主题编辑和导出方式"), kind: .ready)
         case "图标映射", "图标映射…": showPoiEditor()
         case "文字", "图标文字": showTextIconEditor()
@@ -158,7 +164,7 @@ extension InterfaceController {
         case "诊断信息": showDiagnostics()
         case "打开配置文件夹": openFolder(engine.dataDirectory, failure: "无法打开配置文件夹")
         case "界面语言…": showLanguage()
-        case "关于 CSLModernMap": NSApp.orderFrontStandardAboutPanel(options: [.applicationName:"CSLModernMap", .applicationVersion:Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") ?? ""])
+        case "关于 CSLModernMap": NSApp.orderFrontStandardAboutPanel(options: [.applicationName:"CSLModernMap", .applicationVersion:Self.displayVersion])
         case "帮助": showTextWindow("帮助", "打开 CMM 城市文件后，在左侧调整图层；选择地图对象查看右侧属性。\n\n样式页可编辑主题、地点图标及映射。创建与工具提供公共交通、地铁、随机特写和立交合集。\n\n导出窗口按当前地图模式提供支持的格式。地铁编辑器使用独立的 RMP 项目保存。")
         default: showError(AppFailure(message:localized("此操作暂不可用。")))
         }
@@ -231,7 +237,7 @@ extension InterfaceController {
         let wp=NSMenuItem();wp.submenu=windows;main.addItem(wp);NSApp.windowsMenu=windows
         add("帮助",[("帮助",""),("诊断信息","")]);NSApp.mainMenu=main
     }
-    private func updateFileOpenMenu() {
+    func updateFileOpenMenu() {
         let metro = context == "metro"
         rmpMenuItem?.isHidden = !metro
         openProjectMenuItem?.isHidden = !metro
@@ -246,12 +252,13 @@ extension InterfaceController {
             }
         }
     }
-    func showTextWindow(_ title:String,_ text:String) {
+    @discardableResult
+    func showTextWindow(_ title:String,_ text:String) -> NSTextView? {
         let diagnostic = title == "报错详情"
         let panel = EditorWindow(title, width: diagnostic ? 740 : 540, height: diagnostic ? 500 : 280)
         if !diagnostic { panel.minSize = NSSize(width: 420, height: 220) }
         let scroll = NSTextView.scrollableTextView()
-        guard let content = scroll.documentView as? NSTextView else { return }
+        guard let content = scroll.documentView as? NSTextView else { return nil }
         content.isEditable = false
         content.isSelectable = true
         content.textContainerInset = NSSize(width: 20, height: 18)
@@ -272,6 +279,7 @@ extension InterfaceController {
         registerPanel(panel)
         panel.center()
         panel.makeKeyAndOrderFront(nil)
+        return content
     }
     func showLanguage() {
         let languages = metadata["languages"] as? [String] ?? []

@@ -97,9 +97,10 @@ def prepare_upgrade(folder, restart):
             (folder / name).write_text(json.dumps(value), encoding="utf-8")
         # Only inert text files are needed to check transfer and conflicting resources.
         for path, content in (("custom_fonts/NOTICE.txt", b"license"),
+                              ("user_icon_libraries/city/LICENSE.txt", b"license"),
                               ("user_icon_libraries/city/NOTICE.txt", b"old"),
                               ("UserData/user_icon_libraries/city/NOTICE.txt", b"current")):
-            (folder / path).parent.mkdir(parents=True)
+            (folder / path).parent.mkdir(parents=True, exist_ok=True)
             (folder / path).write_bytes(content)
         (folder / "preferences").mkdir()
     language = "fr" if restart else "en"
@@ -129,13 +130,16 @@ def check_upgrade(folder, row, restart):
     assert theme["legacyBase"] == "bright" and diameter == 9, "Wrong theme or station size"
     for name, value in upgrade_files(folder).items():
         assert json.loads((folder / name).read_bytes()) == value, f"Old {name} not preserved"
-    assert not (folder / "custom_fonts/NOTICE.txt").exists(), "Font notice not moved"
-    assert (data / "custom_fonts/NOTICE.txt").read_bytes() == b"license", "Font notice changed"
+    assert (folder / "custom_fonts/NOTICE.txt").read_bytes() == b"license", "Old font notice changed"
+    assert not (data / "custom_fonts/NOTICE.txt").exists(), "Unexpected font migration"
+    assert not (folder / "user_icon_libraries/city/LICENSE.txt").exists(), "Icon license not moved"
+    assert (data / "user_icon_libraries/city/LICENSE.txt").read_bytes() == b"license", "Icon license changed"
     assert (folder / "user_icon_libraries/city/NOTICE.txt").read_bytes() == b"old", "Old icon notice changed"
     assert (data / "user_icon_libraries/city/NOTICE.txt").read_bytes() == b"current", "New icon notice changed"
     row["upgrade"] = {"source": "6.7.3 (8e5ea8e)", "restart": restart, "settings": settings["version"],
                       "views": views["version"], "theme": values["style_var"], "stationDiameter": diameter,
-                      "moved": "custom_fonts/NOTICE.txt", "conflictPreserved": "user_icon_libraries/city/NOTICE.txt"}
+                      "moved": "user_icon_libraries/city/LICENSE.txt",
+                      "untouched": "custom_fonts/NOTICE.txt", "conflictPreserved": "user_icon_libraries/city/NOTICE.txt"}
 
 
 def prepare(folder, name):

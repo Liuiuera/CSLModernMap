@@ -16,6 +16,7 @@ const stopName = (name?: string) => name?.trim() ? spaceMixedText(name) : navTex
 
 export class TransitDetails {
   readonly panel = document.createElement('section');
+  private returnToResults?: () => void;
   private station?: SearchFeature;
   private line?: SearchFeature;
   private lines: SearchFeature[] = [];
@@ -33,7 +34,8 @@ export class TransitDetails {
     });
   }
 
-  open(feature: SearchFeature, lines: SearchFeature[]): void {
+  open(feature: SearchFeature, lines: SearchFeature[], back?: () => void): void {
+    this.returnToResults = back;
     this.lines = lines;
     this.station = feature.properties.geometryRole === 'station' ? feature : undefined;
     this.line = this.station ? undefined : feature;
@@ -43,6 +45,7 @@ export class TransitDetails {
   close(): void {
     if (this.panel.hidden) return;
     this.panel.hidden = true; this.station = this.line = undefined; this.lines = [];
+    this.returnToResults = undefined;
     this.highlight(null);
   }
 
@@ -53,8 +56,10 @@ export class TransitDetails {
       this.body.querySelector<HTMLButtonElement>(`[data-line-id="${CSS.escape(id)}"]`)?.focus();
     }
     else {
+      const restore = this.returnToResults;
       this.close();
-      if (focusSearch) document.querySelector<HTMLInputElement>('.preview-search input')?.focus();
+      if (restore) restore();
+      else if (focusSearch) document.querySelector<HTMLInputElement>('.preview-search input')?.focus();
     }
   }
 
@@ -65,7 +70,7 @@ export class TransitDetails {
     const name = feature.properties.name || (this.line ? '#' + feature.properties.lineId : navText('station'));
     this.heading.replaceChildren(this.line ? lineCapsule(name, feature.properties.color) : spaceMixedText(name));
     const close = document.createElement('button'); close.type = 'button';
-    const returns = !!this.line && !!this.station;
+    const returns = !!this.returnToResults || !!this.line && !!this.station;
     setButtonContent(close, i18n.t(returns ? 'controls_back' : 'controls_close'), returns ? 'arrow-back-up' : 'x');
     close.onclick = () => this.back();
     bar.append(this.heading, close); this.body.replaceChildren(); this.body.scrollTop = 0;
