@@ -12,7 +12,7 @@ type Point = [number, number];
 const gap = (a: Point, b: Point) => Math.hypot(a[0]-b[0], a[1]-b[1]);
 const mix = (a: Point, b: Point, t: number): Point => [a[0]+(b[0]-a[0])*t, a[1]+(b[1]-a[1])*t];
 
-function routeTurns(data: NavigationPackage, strokes: RouteStroke[]): RouteTurn[] {
+function junctionIndex(data: NavigationPackage) {
   const arms = new Map<string, Set<string>>(), outgoing = new Map<string, Edge[]>();
   for (const edge of data.edges) {
     for (const node of [edge.fromNode, edge.toNode]) {
@@ -22,6 +22,13 @@ function routeTurns(data: NavigationPackage, strokes: RouteStroke[]): RouteTurn[
     if (!outgoing.has(edge.fromNode)) outgoing.set(edge.fromNode, []);
     outgoing.get(edge.fromNode)!.push(edge);
   }
+  return {arms, outgoing};
+}
+
+const indexes = new WeakMap<NavigationPackage, ReturnType<typeof junctionIndex>>();
+function routeTurns(data: NavigationPackage, strokes: RouteStroke[]): RouteTurn[] {
+  if (!indexes.has(data)) indexes.set(data, junctionIndex(data));
+  const {arms, outgoing} = indexes.get(data)!;
   const turns: RouteTurn[] = [];
   let meters = 0;
   for (const [edgeIndex, {edge, points, lengths: afterLengths}] of strokes.entries()) {
@@ -115,7 +122,8 @@ export function turnArrowFeatures(data: NavigationPackage, route: RouteResult,
     if (!polygons.length) return [];
     // 小比例尺下让出路网；放大后由原生投影恢复，不在相机事件中写源。
     const minZoom = Math.max(15, Math.ceil(Math.log2(8*metersPerPixelAtZero/width)));
-    return [{type: 'Feature' as const, id: `turn-${i}`, properties: {mode: 'TURN_ARROW', passedAt: turn.meters+width*.5, minZoom, arrowWidth: width},
+    return [{type: 'Feature' as const, id: `${route.costProfile}:turn-${i}`,
+      properties: {mode: 'TURN_ARROW', routeProfile: route.costProfile, passedAt: turn.meters+width*.5, minZoom, arrowWidth: width},
       geometry: {type: 'MultiPolygon' as const, coordinates: polygons.map(polygon => polygon.map(outline =>
         outline.map(p => geo([p[0], 0, p[1]]))))}}];
   });

@@ -36,9 +36,7 @@ public sealed partial class MainWindow : Window
     private bool _closing;
     private ThemeGalleryBinding? _themeGalleries;
     private RibbonGallery? _poiGallery;
-    private readonly ObservableCollection<PoiStyleChoice> _poiChoices =
-        [new PoiStyleChoice("modern", UiLanguage.Text("MainWindow_File_BuildFileMenu_AA0819DFC4")),
-         new PoiStyleChoice("modern-dark", UiLanguage.Text("MainWindow_File_BuildFileMenu_A6B75D0680"))];
+    private readonly ObservableCollection<PoiStyleChoice> _poiChoices = new();
     private readonly ObservableCollection<ThemeGalleryChoice> _themeChoices = new();
     private bool _syncingPoiGallery;
     private MenuFlyout? _recentMenu;
@@ -67,7 +65,11 @@ public sealed partial class MainWindow : Window
         Title = "CSLModernMap";
         SizeInitialWindow();
         // 主题变化通知中避免重写功能区资源。
-        Root.ActualThemeChanged += (_, _) => Root.DispatcherQueue.TryEnqueue(ApplyRibbonColors);
+        Root.ActualThemeChanged += (_, _) => Root.DispatcherQueue.TryEnqueue(() =>
+        {
+            ApplyRibbonColors();
+            SendPreviewAppearance();
+        });
         ExtendsContentIntoTitleBar = true;
         SetTitleBar(AppTitleBar);
         AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "app.ico"));
@@ -133,6 +135,12 @@ public sealed partial class MainWindow : Window
         Closed += (_, _) => { _closing = true; _growthPreparation?.Cancel(); _growthTimer?.Stop(); CloseBuildingList(); _previewInstance++; _previewWait?.Cancel(); _contextWriteDelay?.Cancel(); _contextWriteDelay?.Dispose(); MapView.Close(); _rmpView?.Dispose(); _ = _engine.CloseAsync(); };
         Root.Loaded += async (_, _) =>
         {
+            _lastWindowDark = WindowDark;
+            Root.ActualThemeChanged += (_, _) =>
+            {
+                if (!_closing && !_appearancePending && _lastWindowDark != WindowDark)
+                    _ = RunAsync(HandleWindowAppearanceAsync);
+            };
             Root.XamlRoot.Changed += (_, _) => UpdateScaleAndLayout();
             UpdateScaleAndLayout();
 
@@ -204,7 +212,7 @@ public sealed partial class MainWindow : Window
         _layerContextGroup.Items.Add(_returnToMapLayers);
         RegisterRibbonColors(_returnToMapLayers, _returnToMapLayers.Icon, "PRIMARY");
         _layerContextGroup.IsGroupVisible = false;
-        AddLayerGroup(layers, UiLanguage.Text("MainWindow_xaml_BuildRibbon_4E162D443D"), ("satellite", UiLanguage.Text("Satellite_LayerTitle")), ("terrain", UiLanguage.Text("MainWindow_xaml_BuildRibbon_51695AD45A")), ("water", UiLanguage.Text("MainWindow_xaml_BuildRibbon_207E6D1CF5")));
+        AddLayerGroup(layers, UiLanguage.Text("MainWindow_xaml_BuildRibbon_4E162D443D"), ("satellite", UiLanguage.Text("Satellite_LayerTitle")), ("terrain", UiLanguage.Text("MainWindow_xaml_BuildRibbon_51695AD45A")), ("water", UiLanguage.Text("MainWindow_xaml_BuildRibbon_207E6D1CF5")), ("forest", UiLanguage.Text("Forest_LayerTitle")));
         AddLayerGroup(layers, UiLanguage.Text("MainWindow_xaml_BuildRibbon_ED84A1665F"), ("road", UiLanguage.Text("MainWindow_xaml_BuildRibbon_A44C7BA211")), ("building", UiLanguage.Text("MainWindow_xaml_BuildRibbon_5B46860A8E")),
             ("railway", UiLanguage.Text("MainWindow_xaml_BuildRibbon_97492A0E5D")), ("built_area", UiLanguage.Text("MainWindow_xaml_BuildRibbon_433091EABE")), ("poi_area", UiLanguage.Text("MainWindow_xaml_BuildRibbon_AD68267D54")), ("traffic", UiLanguage.Text("MainWindow_xaml_BuildRibbon_18B9E17D3D")));
         AddLayerGroup(layers, UiLanguage.Text("MainWindow_xaml_BuildRibbon_57F78BA1F9"), ("metro", UiLanguage.Text("MainWindow_xaml_BuildRibbon_1AB216CC0D")));
@@ -233,8 +241,12 @@ public sealed partial class MainWindow : Window
         var styleEditing = Group(style, UiLanguage.Text("MainWindow_xaml_BuildRibbon_AB98197175"));
         AddButton(styleEditing, UiLanguage.Text("Artwork_Enter"), CreateCityArtworkAsync, "map.edit_city", true);
         AddButton(styleEditing, UiLanguage.Text("MainWindow_xaml_BuildRibbon_74F45217E6"), ChooseThemeEditorAsync, "style.edit_theme", true);
-        _poiGallery = new RibbonGallery { ItemWidth = 88, ItemHeight = 82, MaxColumns = 1,
-            Width = 96, HorizontalAlignment = HorizontalAlignment.Left,
+        const double poiCardWidth = 88;
+        const int poiGalleryColumns = 3;
+        // 三列之外还需要为卡片间距、翻页按钮和边框留出空间。
+        _poiGallery = new RibbonGallery { ItemWidth = poiCardWidth, ItemHeight = 82,
+            MinColumns = poiGalleryColumns, MaxColumns = poiGalleryColumns, DropDownColumns = poiGalleryColumns,
+            Width = poiCardWidth * poiGalleryColumns + 28, HorizontalAlignment = HorizontalAlignment.Left,
             Label = UiLanguage.Text("MainWindow_xaml_BuildRibbon_5DFB5B81F2"),
             Size = RibbonItemSize.Large,
             ItemTemplate = (DataTemplate)Root.Resources["PoiStylePreviewTemplate"], ItemsSource = _poiChoices };
@@ -297,16 +309,14 @@ public sealed partial class MainWindow : Window
     {
         if (_themeGalleries is null) return;
         var themes = _artworkEditor?.ThemeGalleryChoices ?? _snapshot.GetProperty("themes").EnumerateArray()
-            .Select(theme => (Id: theme.GetProperty("id").GetString()!, Name: theme.GetProperty("name").GetString()!,
-                Preview: theme.GetProperty("preview").GetString()));
+            .Select(ThemeGalleryItem.Read);
         _themeGalleries.Synchronize(_artworkEditor?.SelectedThemeId ?? _snapshot.GetProperty("theme").GetString(), () =>
         {
             var index = 0;
-            foreach (var (id, name, preview) in themes)
+            foreach (var item in themes.OrderBy(t => ThemeGalleryChoice.GroupOrder(t.Group)))
             {
-                if (index >= _themeChoices.Count) _themeChoices.Add(new ThemeGalleryChoice(id, name, preview));
-                else if (_themeChoices[index].Id != id || _themeChoices[index].Name != name || _themeChoices[index].PreviewId != preview)
-                    _themeChoices[index] = new ThemeGalleryChoice(id, name, preview);
+                if (index >= _themeChoices.Count) _themeChoices.Add(new ThemeGalleryChoice(item));
+                else if (_themeChoices[index].Item != item) _themeChoices[index] = new ThemeGalleryChoice(item);
                 index++;
             }
             while (_themeChoices.Count > index) _themeChoices.RemoveAt(_themeChoices.Count - 1);
@@ -353,7 +363,7 @@ public sealed partial class MainWindow : Window
         var group = Group(tab, title);
         foreach (var (key, label) in layers)
         {
-            var large = key is not ("built_area" or "poi_area" or "traffic" or "land_use" or "procedural_objects" or "watermark");
+            var large = key is not ("forest" or "built_area" or "poi_area" or "traffic" or "land_use" or "procedural_objects" or "watermark");
             var button = LayerRibbonButton.Create(label, IconForLayer(key, large), large,
                 () => ToggleLayerAsync(key), error => SetError(error));
             var flyout = new MenuFlyout();
@@ -444,6 +454,10 @@ public sealed partial class MainWindow : Window
             revision.GetString() != previous.GetString();
         var previousSnapshot = _snapshot;
         _snapshot = snapshot;
+        var title = snapshot.GetProperty("themeAppearanceTitle").GetString()!;
+        _themeAppearanceMenu.Text = title;
+        _themeAppearanceMenu.IsEnabled = true;
+        foreach (var button in _themeAppearanceButtons) button.Label = title;
         UpdateInspectorHeading();
         if (GrowthOpen) UpdateGrowthBar();
         RefreshOutsideTerrainControls();
@@ -476,6 +490,13 @@ public sealed partial class MainWindow : Window
         }
         if (_poiGallery is not null)
         {
+            if (_poiChoices.Count == 0)
+            {
+                var choices = _snapshot.GetProperty("fieldSchema").GetProperty("poi.set").GetProperty("choices");
+                foreach (var option in choices.EnumerateArray())
+                    _poiChoices.Add(new PoiStyleChoice(option.GetProperty("value").GetString()!,
+                        option.GetProperty("label").GetString()!));
+            }
             var id = _snapshot.GetProperty("fields").GetProperty("poi.set").GetString();
             var choice = _poiChoices.FirstOrDefault(item => item.Id == id);
             if (!ReferenceEquals(_poiGallery.SelectedItem, choice))
@@ -492,7 +513,7 @@ public sealed partial class MainWindow : Window
             RenderInspectorCategory();
         if ((_artworkEditor ?? _themeEditor) is { } editor && revision.ValueKind == JsonValueKind.String)
             await editor.SynchronizeThemeAsync(revision.GetString()!);
-        RefreshMapOverview();
+        RefreshMapOverview(forceSelection: themeChanged);
         await RefreshBuildingCatalogAsync();
     }
 
@@ -855,7 +876,7 @@ public sealed partial class MainWindow : Window
         finally { _pendingFieldWrites--; ApplyPendingSettingsSnapshot(); }
     }
 
-    private async Task SetMapThemeAsync(string theme)
+    private async Task SetMapThemeAsync(string theme, bool resolved = false)
     {
         if (_artworkEditor is { } embedded) { await embedded.SelectThemeByIdAsync(theme); return; }
         var generation = _documentGeneration;
@@ -870,6 +891,12 @@ public sealed partial class MainWindow : Window
             }
             finally { _updatingOverview = false; }
             return;
+        }
+        if (!resolved && theme != previousTheme)
+        {
+            theme = await ResolveAppearanceAsync(theme, "manual", Root.XamlRoot, _engineDocumentEpoch);
+            if (_closing || generation != _documentGeneration) return;
+            if (theme == previousTheme) { UpdateThemeGalleries(); RefreshMapOverview(forceSelection: true); return; }
         }
         if (theme == "satellite" && previousTheme != theme &&
             !_snapshot.GetProperty("layers").GetProperty("satellite").GetBoolean())
@@ -1272,6 +1299,7 @@ public sealed partial class MainWindow : Window
             {
                 if (_viewerReady) return;
                 _viewerReady = true;
+                SendPreviewAppearance();
                 SendInspectorSession();
                 SendViewer(new { type = "setLanguage", language = UiLanguage.Language });
                 SendViewer(new { type = "setPreviewQuality",

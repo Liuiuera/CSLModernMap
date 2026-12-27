@@ -10,7 +10,8 @@ namespace CSLModernMap.Exporter
 {
     internal static class CmmWriter
     {
-        public static string Write(JObject document, string path, ExportProgress progress = null, Dictionary<string, byte[]> satelliteLayers = null, int satelliteOutputSize = 0)
+        public static string Write(JObject document, string path, ExportProgress progress = null,
+            Dictionary<string, byte[]> satelliteLayers = null, int satelliteOutputSize = 0, CmmTrees trees = null)
         {
             path = Path.GetFullPath(path);
             Directory.CreateDirectory(Path.GetDirectoryName(path));
@@ -26,10 +27,14 @@ namespace CSLModernMap.Exporter
             }
             CmmArchive.Write(path, replace: true, zip =>
             {
-                byte[] city = Encoding.UTF8.GetBytes(document.ToString(Formatting.None));
+                byte[] city;
+                if (trees != null) document.Add("trees", trees.Manifest());
+                try { city = Encoding.UTF8.GetBytes(document.ToString(Formatting.None)); }
+                finally { if (trees != null) document.Remove("trees"); }
                 zip.PutNextEntry(new ZipEntry("city.json") { IsUnicodeText = true, Size = city.Length });
                 zip.Write(city, 0, city.Length);
                 zip.CloseEntry();
+                if (trees != null) trees.Write(zip);
                 ExportStages.Report(progress, satelliteLayers == null ? 98 : 88, "EXPORT_PROGRESS_WRITING");
                 if (satelliteLayers != null)
                 {

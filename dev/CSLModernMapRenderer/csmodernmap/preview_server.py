@@ -21,15 +21,16 @@ from .preview_geojson import _json_bytes, _preview_3d_bridges, _traffic_collecti
 
 
 _TRANSFER_CHUNK = 1024 * 1024
+_POI_APPEARANCES = ("light", "dark", "line")
 
 
 def poi_atlas_dir(appearance: str) -> Path:
-    if appearance not in ("light", "dark"):
+    if appearance not in _POI_APPEARANCES:
         raise ValueError(f"Unknown POI appearance: {appearance}")
     return icons_library_dir("cn_icons") / "preview" / appearance
 
 
-@lru_cache(maxsize=2)
+@lru_cache(maxsize=len(_POI_APPEARANCES))
 def poi_atlas(appearance):
     directory = poi_atlas_dir(appearance)
     return directory, json.loads((directory / "poi-sprite.json").read_bytes())
@@ -50,6 +51,27 @@ class PreviewSceneBundle:
 
     _preview3d_lock: Any = field(default_factory=threading.Lock, repr=False)
     _preview3d: bytes | None = field(default=None, init=False, repr=False)
+
+    _forest_lock: Any = field(default_factory=threading.Lock, repr=False)
+    _trees_lock: Any = field(default_factory=threading.Lock, repr=False)
+    _trees: bytes | None = field(default=None, init=False, repr=False)
+
+    def trees3d_payload(self, bounds=None) -> bytes | None:
+        from .preview_trees import pack_trees
+
+        if "trees3d" not in self.manifest:
+            return None
+        trees = self.navigation_session.document.trees
+        if bounds is not None:
+            data = pack_trees(trees, bounds)
+            return data.encode("ascii") if data else None
+        with self._trees_lock:
+            if self._trees is None:
+                data = pack_trees(trees, self.manifest["world"]["bounds"])
+                if not data:
+                    raise ValueError("Empty 3D tree source")
+                self._trees = data.encode("ascii")
+            return self._trees
 
     def _build_preview3d(self, bounds) -> bytes:
         from .preview_terrain import preview_3d_grid
@@ -74,6 +96,20 @@ class PreviewSceneBundle:
             if self._preview3d is None:
                 self._preview3d = self._build_preview3d(None)
             return self._preview3d
+
+    def forest_path(self) -> Path:
+        """首次显示或导出时才编译选定档位。"""
+        path = self.root / "forest-surface.png"
+        with self._forest_lock:
+            if not path.exists():
+                from .preview_terrain import encode_rg16
+                from .services.forest import forest_surface
+                level = self.manifest["surfaceFields"]["forest"]["coverage"]
+                field, _ = forest_surface(self.navigation_session, level)
+                temporary = path.with_suffix(".tmp")
+                encode_rg16(field.data.astype("f4") + 32768).save(temporary, format="PNG", compress_level=3)
+                temporary.replace(path)
+        return path
 
     def traffic_path(self) -> Path:
         path = self.root / "traffic.geojson"
@@ -142,7 +178,7 @@ class _PreviewRequestHandler(BaseHTTPRequestHandler):
             return self.send_error(404)
         if len(parts) == 1 or parts[1] == "viewer":
             return self._file(owner.viewer_dir, parts[2:] or ["index.html"])
-        if (len(parts) == 4 and parts[1] == "poi" and parts[2] in ("light", "dark")
+        if (len(parts) == 4 and parts[1] == "poi" and parts[2] in _POI_APPEARANCES
                 and parts[3] in ("poi-sprite.png", "poi-sprite.json")):
             return self._file(poi_atlas_dir(parts[2]), parts[3:])
         if len(parts) == 3 and parts[1] == "growth":
@@ -160,6 +196,14 @@ class _PreviewRequestHandler(BaseHTTPRequestHandler):
             return self.send_error(404)
         try:
             relative = parts[3:] or ["manifest.json"]
+            if relative == ["forest-surface.png"]:
+                if "forest" not in bundle.manifest.get("surfaceFields", {}):
+                    return self.send_error(404)
+                try:
+                    bundle.forest_path()
+                except Exception:
+                    logging.getLogger(__name__).exception("Forest source generation failed")
+                    return self.send_error(500, "Forest source generation failed")
             if relative == ["traffic.geojson"]:
                 try:
                     source = bundle.traffic_path().open("rb")
@@ -169,9 +213,9 @@ class _PreviewRequestHandler(BaseHTTPRequestHandler):
                 with source:
                     self._data_headers(os.fstat(source.fileno()).st_size, "application/geo+json; charset=utf-8")
                     return shutil.copyfileobj(source, self.wfile, length=_TRANSFER_CHUNK)
-            if relative == ["preview3d.json"]:
+            if relative in (["preview3d.json"], ["trees3d.json"]):
                 try:
-                    body = bundle.preview3d_payload()
+                    body = bundle.trees3d_payload() if relative[0] == "trees3d.json" else bundle.preview3d_payload()
                 except ValueError:
                     logging.getLogger(__name__).exception("3D preview generation failed")
                     return self.send_error(500, "3D preview generation failed")

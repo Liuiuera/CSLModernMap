@@ -408,11 +408,12 @@ watermark:
     traffic_time: true
     custom_text: false
 poi_icons:
+  appearance: light
   name_color: '#F7F4EA'
   name_stroke: '#25231F'
   font: SimHei
   icon_size: 22.0
-  bg_circle_size: 30.0
+  bg_circle_size: 24.0
   name_size: 13.0
   name_offset: 3.0
   grid_size: 90.0

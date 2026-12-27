@@ -2,7 +2,7 @@
 
 [使用指南](Home.md) · [功能百科](Reference.md) · [术语词典](Glossary.md) · [核验记录](../maintenance/CMM-6.8.md)
 
-这里说明如何从玩家看到的选项追溯到数据、设置和成品。本指南以 6.8 开发阶段已合入主线的 `2c1cfb2` 为基线。[版本文件](../../version.json)仍标为 Windows 6.7.5 和 macOS 6.7.5m。请按提交识别本次开发版。正式发布前需再次核对发行构建。
+这里说明如何从玩家看到的选项追溯到数据、设置和成品。本指南以 6.8 开发阶段已合入主线的 `9d4b7e5f` 为基线。[版本文件](../../version.json)仍标为 Windows 6.7.5 和 macOS 6.7.5m。请按提交识别本次开发版。正式发布前需再次核对发行构建。
 
 ## 先确定问题发生在哪里
 
@@ -35,8 +35,8 @@
 | `poiPolicies` | 按 `normal / transit` 和 `preview / png` 分组。HTML 沿用预览的地点设置。草稿的本次修改另行保存到草稿。 |
 | `textIconSettings` | 两种地图中“文字与图标”的当前值和恢复默认所用值。公共交通图另有站点选项。 |
 | `engineExport` | 按入口列出格式、目标类型、输出字段和初始参数。`growth` 以阶段 50 演示。未带入实际选框，省略样本坐标。`metro` 这里只列引擎的 RMG，RMP 另在编辑器中导出。 |
-| `ribbon` | 115 个字段。键为功能区字段名，`value` 为初始读数，`themePath` 为对应主题路径。空路径表示该表未给出直接映射。并非每项都有常驻按钮。 |
-| `themeFields` | 按完整字段路径合并 7 套预设的 445 个不同路径、2,293 项取值。`values` 按预设 ID 查找。缺少预设键表示这次遍历没有该项，不能填成零或推断该项无效。列表按整项记录。 |
+| `ribbon` | 116 个字段。键为功能区字段名，`value` 为初始读数，`themePath` 为对应主题路径。空路径表示该表未给出直接映射。并非每项都有常驻按钮。 |
+| `themeFields` | 按完整字段路径合并 12 套预设的 455 个不同路径、4,070 项取值。`values` 按预设 ID 查找。缺少预设键表示这次遍历没有该项，不能填成零或推断该项无效。列表按整项记录。 |
 | `spec`、`specOverrides` | 先查特定预设的覆盖记录，否则用通用说明。`kind` 是类型，`choices` 区分存储值和显示文字。数值另列单位、步长和上下限。省略无实际限制的极大占位值。 |
 | `presetValuesOutsideEditorRanges` | 原值超出编辑器范围的 6 个字段。原值可保留。用 Windows 数字框输入新值时，按编辑器范围校验。见 [ThemeFieldRow.cs](../../dev/CSLModernMapRenderer/winui/ThemeFieldRow.cs)。 |
 
@@ -61,7 +61,7 @@ $catalog.presetValuesOutsideEditorRanges
 - **先看返回结构。** 在终端中运行 `cmm --version --json` 和 `cmm export --help --json`。命令行的 `schemaVersion`、地图的 `schema_version` 和桌面协议版本分别演进。`--size` 的一般默认值属于 PNG。对 GIF 请查同一选项的 `gifChoices` 和 `gifDefault`，再用预检结果确认。
 - **查对象时保留 ID。** [列表查询](../../dev/CSLModernMapRenderer/csmodernmap/cli/queries.py)先按 ID 和文本筛选，再按偏移量取页，最后裁去未选的列。`counts.networks` 包含所有路网段，`list roads` 只取[模型](../../dev/CSLModernMapRenderer/csmodernmap/cmm/model.py)中 `is_road` 为真的 `ROAD` 和 `BEAUTIFICATION`。`list districts` 使用行政区目录，排除默认区。参阅[数量差异示例](../CLI.md#为什么数量对不上)。
 - **确认目标视图。** 普通地图叠加线路的命令行 ID 是 `transit`，引擎中相应的图层键是 `metro`。命令行的 `--view transit` 切换到公共交通图。请按[视图图层表](../CLI.md#按图层-id-查找开关)选取开关。用 `--dry-run --json` 读取 `data.layers`，再检查实际成品。
-- **按当前主题读取字段。** `theme get` 在七套预设中合计列出 510 个不同路径，其中 444 个也出现在[桌面主题表](Field-Index.md)。命令行另列出 65 个数组元素或元素属性，以及 `poi_icons.grid_size`。桌面表中的 `railway.cablecar.dash` 在此版命令行中返回 `UNKNOWN_THEME_FIELD`。按[命令行主题实现](../../dev/CSLModernMapRenderer/csmodernmap/cli/themes.py)核对实际可用路径，不能用 `supported` 单独推断 `--set` 是否可用。例如 `district.fill_colors.0` 返回 `supported: false`，但可以改为 `#001122`。
+- **按当前主题读取字段。** `theme get` 在十二套预设中合计列出 520 个不同路径，其中 454 个也出现在[桌面主题表](Field-Index.md)。命令行另列出 65 个数组元素或元素属性，以及 `poi_icons.grid_size`。桌面表中的 `railway.cablecar.dash` 在此版命令行中返回 `UNKNOWN_THEME_FIELD`。按[命令行主题实现](../../dev/CSLModernMapRenderer/csmodernmap/cli/themes.py)核对实际可用路径，不能用 `supported` 单独推断 `--set` 是否可用。例如 `district.fill_colors.0` 返回 `supported: false`，但可以改为 `#001122`。
 - **区分主题和绘制参数。** [地点图标绘制](../../dev/CSLModernMapRenderer/csmodernmap/layers/poi_icon_layer.py)在有任务配置时使用该配置中的密度开关和档位。无任务配置时另有从主题取网格值的分支。读回 `poi_icons.grid_size` 的修改不足以证明实际出图的图标疏密改变。参阅[命令行核验记录](../maintenance/CMM-6.8.md#命令行查询与出图)。
 
 ## 从入口追到实际行为

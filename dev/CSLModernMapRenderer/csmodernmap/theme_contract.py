@@ -17,6 +17,12 @@ def field_default(path):
         value = value[key]
     return copy.deepcopy(value)
 
+def building_inner_lighten(buildings: dict) -> float:
+    """旧主题也可通过 load_style 直接渲染，缺省时沿用主题规格。"""
+    if "inner_lighten" in buildings:
+        return buildings["inner_lighten"]
+    return _defaults()["buildings"]["inner_lighten"]
+
 _POI_ICON_PROCESSING_KEYS = {
     "show_decorative_pois",
     "enabled", "merge_enabled", "merge_distance", "facility_hierarchy",
@@ -32,12 +38,17 @@ def sanitize_theme_data(raw: object) -> dict:
         raise ValueError("theme data must be an object")
     from .ribbon_schema import FIELDS
     data = copy.deepcopy(raw)
+    forest = data.setdefault("forest", {})
+    if not isinstance(forest, dict):
+        raise ValueError("forest: expected an object")
+    forest.setdefault("coverage", FIELDS["forest.coverage"].default)
     buildings = data.setdefault("buildings", {})
     if isinstance(buildings, dict):
         for key in ("residential", "commercial", "industrial", "office",
                     "publictransport", "beautification", "public"):
             buildings.pop(key, None)
         buildings.setdefault("color_mode", "poi")
+        buildings["inner_lighten"] = building_inner_lighten(buildings)
         buildings.setdefault("default", FIELDS["building.default"].default)
         tint = buildings.setdefault("poi_tint", {})
         if isinstance(tint, dict):
@@ -49,6 +60,7 @@ def sanitize_theme_data(raw: object) -> dict:
     if isinstance(icons, dict):
         for key in _POI_ICON_PROCESSING_KEYS:
             icons.pop(key, None)
+        icons.setdefault("appearance", "light")
         icons.setdefault("font", "SimHei")
         for owner in ('building', 'transit'):
             if isinstance(icons.get(owner), dict):
@@ -76,11 +88,20 @@ def validate_theme_values(data: dict) -> None:
     validate_theme_appearance(data)
 
 
+def validate_forest(config: dict) -> None:
+    from .services.forest import coverage
+    coverage(config)
+
+
 def validate_theme_appearance(data: dict) -> None:
     """像素尺寸校验已拒绝非有限值。这里检查配色、透明度和渐变结构。"""
     from .building_categories import validate_category_colors
     from .satellite_filter import image_key
     image_key(data)
+    icons = data.get("poi_icons", {})
+    if isinstance(icons, dict) and icons.get("appearance", "light") not in ("light", "dark", "line"):
+        raise ValueError("poi_icons.appearance: expected light, dark, or line")
+    validate_forest(data.get("forest", {}))
     buildings = data.get("buildings")
     if isinstance(buildings, dict):
         validate_category_colors(buildings)

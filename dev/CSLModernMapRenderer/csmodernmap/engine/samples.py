@@ -18,6 +18,7 @@ from ..i18n import tr
 _BASE = ("terrain", "water", "road")
 _SCENE_LAYERS = {
     "terrain": ("terrain",),
+    "forest": ("terrain", "forest", "water", "road"),
     "water": ("terrain", "water"),
     "roads": _BASE,
     "labels": (*_BASE, "label"),
@@ -143,20 +144,30 @@ class Samples:
         return {"started": True}
 
     def thumbnail(self, identity):
+        from .theme_pairing import partner, preferences
+        self.queue_thumbnail(identity)
+        other = partner(preferences(self.backend._settings["values"]), identity)
+        if other:
+            self.queue_thumbnail(other)
+
+    def queue_thumbnail(self, identity):
         backend = self.backend
         with self.lock:
             if self._closed or identity not in backend.user_themes or backend.session is None:
                 return
+            pending = self._thumbnails.get(identity)
+            if pending and pending.epoch == self.epoch() and pending.session is backend.session and pending.data == backend.user_themes[identity]["data"]:
+                return
             data = deepcopy(backend.user_themes[identity]["data"])
             render = partial(theme_thumbnail.render, data, backend.session, dict(backend.layer_visibility),
-                             backend.rotation, str(backend.poi_mapping_override))
+                             backend.rotation)
             self._thumbnails[identity] = _Job(self.epoch(), backend.session, identity, data, render)
             self._start("themeThumbnail", self._thumbnails)
 
     def _prune(self, identity, keep=None):
         directory = self.backend._settings_dir / "theme-previews"
-        for path in directory.glob(theme_thumbnail.cache_prefix(identity) + "*.png"):
-            if path != keep:
+        for path in directory.glob(theme_thumbnail.cache_prefix(identity) + "*"):
+            if path != keep and path.suffix in {".png", ".pdf"}:
                 path.unlink()
 
     def forget(self, identity):
@@ -222,7 +233,7 @@ class Samples:
         path.parent.mkdir(parents=True, exist_ok=True)
         temporary = path.with_suffix(f".{uuid4().hex}.tmp")
         try:
-            image.save(temporary, format="PNG")
+            temporary.write_bytes(image)
             temporary.replace(path)
         finally:
             temporary.unlink(missing_ok=True)

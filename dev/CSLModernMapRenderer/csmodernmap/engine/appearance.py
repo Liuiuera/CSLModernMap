@@ -8,6 +8,8 @@ from ..view_settings import station_merge_options
 
 
 _MAP_STATION_FIELDS = {"transport.merge": "merge_enabled", "transport.distance": "merge_range"}
+POI_STYLE_APPEARANCES = {"modern": "light", "modern-dark": "dark", "line": "line"}
+_POI_STYLE_BY_APPEARANCE = {appearance: style for style, appearance in POI_STYLE_APPEARANCES.items()}
 
 # 主题编辑器也按这些路径反查字段。
 STYLE_FIELD_PATHS = {
@@ -19,6 +21,7 @@ STYLE_FIELD_PATHS = {
     "satellite.intensity": ("satellite", "intensity"),
     "terrain.color": ("terrain", "elevation_colors", "0", "color"),
     "terrain.forest": ("forest", "color"),
+    "forest.coverage": ("forest", "coverage"),
     "water.color": ("water", "color"),
     "water.border": ("water", "border"),
     "water.width": ("water", "border_width"),
@@ -155,7 +158,7 @@ def _style_value(data, key, default):
         kind = key.rsplit(".", 1)[-1]
         return _width_enabled(data.get("labels", {}).get(kind, {}).get("stroke_width", 0))
     if key == "poi.set":
-        return "modern-dark" if data.get("poi_icons", {}).get("appearance") == "dark" else "modern"
+        return _POI_STYLE_BY_APPEARANCE.get(data.get("poi_icons", {}).get("appearance"), "modern")
     if key in _ROAD_FIELDS:
         level, attr = _ROAD_FIELDS[key]
         return road_level_read(data.get("roads") or {}, level, attr, default)
@@ -241,6 +244,9 @@ def edit_style_field(backend, data: dict, field_key: str, value, *, default=None
     key = str(field_key or "").strip()
     if not key:
         return
+    if key == "forest.coverage":
+        from ..theme_contract import validate_forest
+        validate_forest({"coverage": value})
     if key in {"satellite.quality", "satellite.preset", "satellite.intensity"}:
         from ..satellite_filter import image_key
         image_key({"satellite": {**data.get("satellite", {}), key.split(".")[1]: value}})
@@ -299,8 +305,7 @@ def _procedural_border(backend, data, value):
 
 
 def _poi_set(backend, data, value):
-    appearance = "dark" if value == "modern-dark" else "light"
-    data.setdefault("poi_icons", {}).update(icons_dir="cn_icons", appearance=appearance)
+    data.setdefault("poi_icons", {}).update(icons_dir="cn_icons", appearance=POI_STYLE_APPEARANCES[value])
 
 
 def _watermark_position(backend, data, value):

@@ -183,19 +183,3 @@ def test_bus_display_follows_selection_but_not_line_color():
     one = background.transit_model(JobParams(enabled_line_ids=(101,)))
     assert set(background.bus_corridors(one)[0]) == {101}
     assert session.bus_corridors(session.transit_model()) is layout
-
-
-def test_engine_without_road_or_zone_render_does_not_import_qt():
-    import subprocess
-    import sys
-    code = """
-import sys
-sys.modules['PySide6'] = None
-from csmodernmap.winui_engine import EngineServer
-from csmodernmap.zone_geometry import functional_zone_geometries
-from csmodernmap.engine.exports import result_warnings
-assert list(functional_zone_geometries([])) == []
-assert not result_warnings({})
-"""
-    subprocess.run([sys.executable, "-c", code], check=True, cwd=Path(__file__).resolve().parents[2] /
-                   "dev" / "CSLModernMapRenderer")

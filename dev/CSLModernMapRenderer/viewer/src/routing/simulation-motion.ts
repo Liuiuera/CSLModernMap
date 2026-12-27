@@ -11,7 +11,7 @@ export const advance = (meters: number, kmh: number, seconds: number, total: num
 
 export function approachZoom(base: number, turnDistance: number): number {
   const t = Math.max(0, Math.min(1, (turnDistance-120)/480));
-  return Math.max(14, base-1.2*t*t*(3-2*t));
+  return Math.max(14, base-.6*t*t*(3-2*t));
 }
 
 export function routeTrack(points: XYZ[]) {

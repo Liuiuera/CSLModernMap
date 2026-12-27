@@ -17,7 +17,7 @@ from __future__ import annotations
 import re
 from fnmatch import fnmatchcase
 
-from csmodernmap.engine.appearance import STYLE_FIELD_PATHS, road_level_style_key
+from csmodernmap.engine.appearance import POI_STYLE_APPEARANCES, STYLE_FIELD_PATHS, road_level_style_key
 from csmodernmap.i18n import catalog_keys, tr
 from csmodernmap.ribbon_schema import FIELDS, LAYER_TITLE_KEYS, TRANSIT_TYPES, layer_title
 
@@ -69,6 +69,12 @@ LABELS = {
     "width": "gui.style_editor.field.width",
     "height": "gui.style_editor.field.height",
     "background": "gui.style_editor.field.background",
+    "dark_overlays": "gui.style_editor.field.dark_overlays",
+    "no_data_color": "gui.style_editor.field.no_data_color",
+    "halo_color": "gui.style_editor.field.halo_color",
+    "transfer_color": "gui.style_editor.field.transfer_color",
+    "stroke_fill": "gui.style_editor.field.stroke_fill",
+    "name_color": "gui.style_editor.field.name_color",
     "elevation_colors": "gui.style_editor.field.elevation_colors",
     "elevation_mode": "gui.style_editor.field.elevation_mode",
     "threshold": "gui.style_editor.field.threshold",
@@ -226,6 +232,7 @@ LABELS = {
     "traffic_time": "gui.style_editor.field.traffic_time",
     "custom_text": "gui.style_editor.field.custom_text",
     "poi_tint": "gui.style_editor.field.poi_tint",
+    "inner_lighten": "gui.style_editor.field.inner_lighten",
     "mix_white": "gui.style_editor.field.mix_white",
     "link_meters": "gui.style_editor.field.link_meters",
     "road_width_scale": "gui.style_editor.field.road_width_scale",
@@ -321,6 +328,7 @@ NUMERIC_FIELD_SPECS = {
     "built_area.smooth_blur": ((0.0, 8.0, 0.1), "samples"),
     "built_area.opacity": ((0.0, 1.0, 0.01), "ratio"),
     "buildings.poi_tint.contrast": ((0.0, 1.0, 0.01), "ratio"),
+    "buildings.inner_lighten": ((0.0, 1.0, 0.01), "ratio"),
     "procedural_objects.custom_color_alpha": ((0.0, 1.0, 0.01), "ratio"),
 
     "roads.*.line_width": ((0.01, 2000.0, 0.1), "px"),
@@ -344,8 +352,13 @@ def numeric_spec(path: tuple):
 
 # 这些是主题值，不是功能区的百分比或可见性字段。
 FIELD_KINDS = {
+    "canvas.dark_overlays": "toggle",
+    "traffic.no_data_color": "color", "transports.line.halo_color": "color",
+    "transports.station.names.color": "color", "transports.station.names.transfer_color": "color",
+    "transports.station.names.stroke_fill": "color", "poi_icons.name_color": "color",
+    "poi_icons.appearance": "choice",
     "canvas.background": "color", "water.color": "color", "water.border": "color",
-    "water.border_width": "size", "forest.color": "color",
+    "water.border_width": "size", "forest.color": "color", "forest.coverage": "choice",
     "terrain.mode": "choice", "terrain.elevation_mode": "choice", "terrain.*colors": "ramp",
     "terrain.*colors.*.color": "color",
     "terrain.ground.enabled": "toggle", "terrain.ground.near_green": "color",
@@ -357,6 +370,7 @@ FIELD_KINDS = {
     "roads.*.footprint_scale": "number", "roads.*.line_width": "size",
     "buildings.color_mode": "choice", "buildings.default": "color", "buildings.border": "color",
     "buildings.border_width": "size", "buildings.poi_tint.contrast": "number",
+    "buildings.inner_lighten": "number",
     "buildings.shadow.enabled": "toggle",
     "district.border": "color", "district.border_width": "size", "district.fill_colors": "colors",
     "zone.border": "color", "zone.fill": "color", "zone.border_width": "size",
@@ -480,6 +494,7 @@ FIELD_DESC_FALLBACK = {
     # 挂在分组（dict）路径上时，由 theme_editor 的分组标题 tooltip 显示。
     "canvas": "gui.style_editor.desc.canvas",
     "buildings.default": "gui.style_editor.desc.buildings.default",
+    "buildings.inner_lighten": "gui.style_editor.desc.buildings.inner_lighten",
     "buildings.border_width": "gui.style_editor.desc.buildings.border_width",
     "buildings.shadow": "gui.style_editor.desc.buildings.shadow",
     "district.border_width": "gui.style_editor.desc.district.border_width",
@@ -522,6 +537,8 @@ def field_key_for(path: tuple) -> str | None:
 
 def field_label(key: str, path: tuple = ()) -> str:
     """字段显示名：schema 的字段键优先（style.<key>.label），回退到叶子名兜底表。"""
+    if path == ('poi_icons', 'appearance'):
+        return tr('gui.style_editor.field.icon_theme')
     if path[:2] == ('buildings', 'category_colors'):
         if len(path) == 2:
             return tr('building.category.table')
@@ -725,6 +742,11 @@ def describe_theme(data: dict, *, values=None, host=None) -> dict:
                 details["allowAlpha"] = path[:2] != ("buildings", "category_colors")
             elif key == "font":
                 details['kind'] = 'font'
+            elif dotted == "poi_icons.appearance":
+                details.update(kind="choice", choices=[
+                    {"value": appearance, "label": FIELDS["poi.set"].option_label(style)}
+                    for style, appearance in POI_STYLE_APPEARANCES.items()
+                ])
             elif dotted in options:
                 details.update(kind="choice", choices=[{"value": v, "label": tr(f"gui.style_editor.value.{v}")}
                                                         for v in options[dotted]])

@@ -1,17 +1,41 @@
 """Place policies passed to compatibility images and standalone HTML."""
+import base64
+from urllib.parse import urljoin
+from urllib.request import urlopen
 import io
 import json
 import time
 from pathlib import Path
 
-from PIL import Image
+from PIL import Image, ImageChops, ImageOps
 import pytest
+import yaml
 
 from csmodernmap import gui_render_worker
 from csmodernmap.cmm import DocumentSession, load_document
 from csmodernmap.ui_contracts import ContextMode
 from csmodernmap.guir_backend import GuirBackend
+from csmodernmap.preview_server import poi_atlas
 from csmodernmap.winui_engine import EngineServer, LoopScheduler
+
+
+@pytest.mark.parametrize("appearance", ["light", "dark", "line"])
+def test_preview_and_html_keep_original_icon_outline(appearance):
+    directory, index = poi_atlas(appearance)
+    library = directory.parents[1]
+    if appearance != "light":
+        library /= appearance
+    with Image.open(directory / "poi-sprite.png") as atlas:
+        for filename, entry in index.items():
+            x, y = entry["x"], entry["y"]
+            assert (entry["width"], entry["height"], entry["pixelRatio"]) == (48, 48, 2)
+            tile = atlas.crop((x, y, x + 48, y + 48))
+            with Image.open(library / filename) as source:
+                icon = ImageOps.contain(source.convert("RGBA"), (44, 44), Image.Resampling.LANCZOS)
+            # The artwork already includes its rim. A second halo clips the four sides.
+            alpha = Image.new("L", tile.size)
+            alpha.paste(icon.getchannel("A"), ((48 - icon.width) // 2, (48 - icon.height) // 2))
+            assert ImageChops.difference(tile.getchannel("A"), alpha).getextrema()[1] <= 1, filename
 
 
 @pytest.fixture
@@ -31,6 +55,137 @@ def engine(tmp_path):
     finally:
         backend.close()
         server._preview_files.cleanup()
+
+
+@pytest.mark.parametrize("appearance", [None, "light", "dark", "line"])
+def test_icon_theme_is_explicit_on_export_and_preserves_the_icon(engine, tmp_path, appearance):
+    from csmodernmap.poi_color import POIColorResolver
+
+    server, backend, *_ = engine
+    data = backend.current_style_data()
+    data["name"] = "Icon theme"
+    icons = data["poi_icons"]
+    if appearance is None:
+        icons.pop("appearance")
+    else:
+        icons["appearance"] = appearance
+    original = yaml.safe_dump(data).encode("utf-8")
+    source = tmp_path / "original.yaml"
+    source.write_bytes(original)
+
+    draft = server.dispatch("importThemeDraft", {"path": str(source)})
+    field = draft["fields"]["poi_icons.appearance"]
+    assert field["label"] == "图标主题"
+    assert [option["value"] for option in field["choices"]] == ["light", "dark", "line"]
+    expected = appearance or "light"
+    assert draft["data"]["poi_icons"]["appearance"] == expected
+
+    exported = tmp_path / "exported.yaml"
+    server.dispatch("exportThemeDraft", {"path": str(exported), "data": draft["data"]})
+    written = yaml.safe_load(exported.read_bytes())
+    assert written["poi_icons"]["appearance"] == expected
+    restored = server.dispatch("importThemeDraft", {"path": str(exported)})
+    assert restored["data"]["poi_icons"]["appearance"] == expected
+    assert source.read_bytes() == original
+
+    before = POIColorResolver(icons).icon_map.render_icon("mi-hospital.png")
+    after = POIColorResolver(restored["data"]["poi_icons"]).icon_map.render_icon("mi-hospital.png")
+    assert before.size == after.size
+    assert before.tobytes() == after.tobytes()
+
+
+def test_switching_map_theme_reloads_the_preview_icon_atlas(engine):
+    server, backend, scheduler, events = engine
+    backend.document.buildings[0].category_id = "Assets.NAME[Hospital01]"
+    server.dispatch("startPreview", {})
+    server.dispatch("setPreviewEnabled", {"enabled": True})
+
+    for theme, appearance in (("modern", "light"), ("urban_white", "line"),
+                              ("modern_dark", "dark"), ("modern", "light")):
+        events.clear()
+        selected = server.dispatch("setTheme", {"theme": theme})
+        assert selected["snapshot"]["theme"] == theme
+        assert server.dispatch("refreshPreview", {})["started"]
+
+        deadline = time.monotonic() + 10
+        complete = None
+        while complete is None and time.monotonic() < deadline:
+            scheduler.pump()
+            errors = [payload for name, payload in events if name == "error"]
+            assert not errors
+            complete = next((payload for name, payload in events
+                             if name == "sceneReady" and payload["completion"] == "complete"), None)
+            if complete is None:
+                time.sleep(0.01)
+        assert complete is not None, f"Preview did not complete for {theme}"
+
+        manifest_url = complete["manifestUrl"]
+        with urlopen(manifest_url, timeout=4) as response:
+            scene = json.load(response)
+        assert "pois" in scene["sources"]
+        atlas = scene["poiAtlas"]
+        assert atlas["appearance"] == appearance
+        with urlopen(urljoin(manifest_url, atlas["image"]), timeout=4) as response:
+            assert response.read() == (poi_atlas(appearance)[0] / "poi-sprite.png").read_bytes()
+
+
+def test_search_centerline_survives_html_crop_without_navigation(engine, modern_style):
+    from csmodernmap.cmm.model import Polygon
+    from csmodernmap.preview_scene import PreviewSceneCompiler, world_to_geo
+    from csmodernmap.web_export_v2 import payload_from_preview_bundle
+
+    doc = engine[1].document
+    doc.network(10).footprint = Polygon(((-120, -10), (120, -10), (120, 10), (-120, 10)))
+    bundle = PreviewSceneCompiler.compile_full(DocumentSession(doc), modern_style, 1)
+    try:
+        payload = payload_from_preview_bundle(bundle, region=(-60, -50, 60, 50), navigation_enabled=False)
+        sources = payload["embedded"]["sources"]
+        assert "navigation.json" not in sources
+        roads = sources["roads.geojson"]["features"]
+        line = next(f["searchLine"] for f in roads if f["properties"]["geometryRole"] == "road-surface")
+        assert line["type"] == "LineString"
+        assert list(map(list, line["coordinates"])) == [world_to_geo(-60, 0), world_to_geo(60, 0)]
+    finally:
+        bundle.close()
+
+
+def test_legacy_font_paths_stay_out_of_shared_maps(engine, modern_style):
+    from csmodernmap.preview_scene import PreviewSceneCompiler
+    from csmodernmap.web_export_v2 import payload_from_preview_bundle
+
+    labels = modern_style.data["labels"]
+    labels["font"] = "/home/old-user/fonts/City.ttf"
+    labels["road"]["font"] = r"C:\Users\old-user\City.ttc"
+    labels["district"]["font"] = "Arial"
+    bundle = PreviewSceneCompiler.compile_full(engine[1].session, modern_style, 1)
+    try:
+        payload = payload_from_preview_bundle(bundle)
+        shared = json.dumps(payload)
+        assert "old-user" not in shared and "data:font/" not in shared
+        assert payload["manifest"]["theme"]["label"]["fonts"]["district"] == "Arial"
+    finally:
+        bundle.close()
+
+
+def test_forest_coverage_and_layer_visibility(engine):
+    from csmodernmap.services.forest import THRESHOLDS
+
+    server, backend, *_ = engine
+    initial = server.snapshot()
+    assert initial["fields"]["forest.coverage"] == "standard"
+    assert "forest" in backend._enabled_layers()
+    draft = server.dispatch("getThemeDraft", {})
+    choices = draft["fields"]["forest.coverage"]["choices"]
+    assert [choice["value"] for choice in choices] == list(THRESHOLDS)
+    server.dispatch("setField", {"key": "forest.coverage", "value": "high"})
+    assert backend.theme_stem != initial["theme"]
+    for visible in (False, True):
+        server.dispatch("setLayerVisibility", {"key": "forest", "enabled": visible})
+        assert ("forest" in backend._enabled_layers()) == visible
+        assert server.snapshot()["fields"]["forest.coverage"] == "high"
+    with pytest.raises(ValueError, match="forest.coverage"):
+        server.dispatch("setField", {"key": "forest.coverage", "value": "invalid"})
+    assert backend.current_style_data()["forest"]["coverage"] == "high"
 
 
 def test_missing_file_clears_document_and_rejects_previous_edits(engine, tmp_path):
@@ -176,3 +331,57 @@ def test_export_captures_explicit_scale_without_browser_measurements(engine):
     assert job['ui']['elementScale'] == .75
     assert 'preview_sizing' not in job['ui']
     assert 'station_size' not in job['opts']
+
+
+def test_outline_style_uses_the_same_icon_in_preview_and_html(engine):
+    from csmodernmap.building_catalog import BuildingCatalog
+    from csmodernmap.preview_scene import PreviewSceneCompiler
+    from csmodernmap.web_export_v2 import payload_from_preview_bundle
+
+    server, backend, *_ = engine
+    backend.document.buildings[0].category_id = "Assets.NAME[Hospital01]"
+    server.dispatch("setField", {"key": "poi.set", "value": "line"})
+    snapshot = server.snapshot()
+    assert snapshot["fields"]["poi.set"] == "line"
+    assert {"value": "line", "label": "线条"} in snapshot["fieldSchema"]["poi.set"]["choices"]
+    style = backend.current_style_data()
+    filename = "mi-hospital.png"
+    [building] = BuildingCatalog(backend.document).rows(style)
+    assert building["iconPath"].endswith(f"/cn_icons/line/{filename}")
+
+    bundle = PreviewSceneCompiler.compile_full(DocumentSession(backend.document), style, 1)
+    try:
+        atlas = bundle.manifest["poiAtlas"]
+        assert atlas["appearance"] == "line"
+        backend._preview_server.start()
+        image_url = backend._preview_server.base_url + "/" + atlas["image"].removeprefix("../../")
+        with urlopen(image_url, timeout=5) as response:
+            preview_png = response.read()
+
+        embedded = payload_from_preview_bundle(bundle)["embedded"]
+        assert filename in embedded["poiAtlasIndex"]["poi-sprite.json"]
+        _, data = embedded["images"]["poi-sprite.png"].split(",", 1)
+        assert base64.b64decode(data) == preview_png == (poi_atlas("line")[0] / "poi-sprite.png").read_bytes()
+    finally:
+        bundle.close()
+
+
+@pytest.mark.parametrize("phase", ["base", "complete"])
+def test_draft_suspends_only_unfinished_preview_work(engine, phase):
+    _, backend, scheduler, _ = engine
+    backend.start_preview_server()
+    backend.preview_enabled = True
+    published = []
+
+    def scene_ready(bundle, _url):
+        completion = bundle.manifest.get("completion", "complete")
+        published.append(completion)
+        if completion == phase:
+            # Starting an artwork job synchronously suspends the map compiler.
+            backend.suspend_preview_compile()
+
+    assert backend.compile_preview_scene({"scene_ready": scene_ready})
+    backend._preview_compile_thread.join(10)
+    scheduler.pump()
+    assert published == (["base"] if phase == "base" else ["base", "complete"])
+    assert (backend._pending_preview is not None) == (phase == "base")

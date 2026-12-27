@@ -30,6 +30,7 @@ def _directory() -> tuple[LayerRegistration, ...]:
     from .building_layer import BuildingLayer
     from .built_area_layer import BuiltAreaLayer
     from .district_layer import DistrictLayer
+    from .forest_layer import ForestLayer
     from .label_layer import LabelLayer
     from .land_use_layer import LandUseLayer
     from .poi_area_layer import POIAreaLayer
@@ -49,6 +50,7 @@ def _directory() -> tuple[LayerRegistration, ...]:
         ("satellite", "gui.layer.satellite", "satellite", False, False, SatelliteLayer, ("卫星影像",)),
         ("terrain", "gui.layer.terrain", "terrain", True, True, TerrainLayer, ("地形",)),
         ("built_area", "gui.layer.built_area", "built_area", True, True, BuiltAreaLayer, ("建成区",)),
+        ("forest", "gui.layer.forest", "forest", True, True, ForestLayer, ("林区", "森林")),
         ("poi_area", "gui.layer.poi_area", "poi_area", True, False, POIAreaLayer, ("POI足迹",)),
         ("land_use", "gui.layer.land_use", "land_use", False, False, LandUseLayer, ("用地类型",)),
         ("water", "gui.layer.water", "water", True, True, WaterLayer, ("水域",)),
@@ -113,7 +115,7 @@ def canonical_layer_key(value: Any) -> str:
 def default_layer_keys(mode: str = "normal") -> tuple[str, ...]:
     mode = str(mode or "normal").lower()
     if mode == "transit":
-        return ("terrain", "built_area", "water", "building", "road", "railway",
+        return ("terrain", "built_area", "forest", "water", "building", "road", "railway",
                 "traffic", "procedural_objects", "district", "zone")
     if mode != "normal":
         raise ValueError(f"unknown layer mode: {mode!r}")

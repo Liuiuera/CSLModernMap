@@ -32,10 +32,12 @@
             </Grid>
         </DataTemplate>
         <DataTemplate x:Key="ThemePreviewTemplate">
-            <StackPanel HorizontalAlignment="Center" Spacing="2">
+            <StackPanel HorizontalAlignment="Center" Spacing="2" AutomationProperties.Name="{Binding Name}"
+                        ToolTipService.ToolTip="{Binding Name}">
                 <Image Source="{Binding Preview}" Width="76" Height="38" />
-                <TextBlock Text="{Binding Name}" FontSize="11" TextAlignment="Center"
-                           TextTrimming="CharacterEllipsis" MaxWidth="82" />
+                <TextBlock Text="{Binding GalleryName}" FontSize="11" TextAlignment="Center"
+                           TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis"
+                           MaxWidth="82" />
             </StackPanel>
         </DataTemplate>
         <DataTemplate x:Key="PoiStylePreviewTemplate">

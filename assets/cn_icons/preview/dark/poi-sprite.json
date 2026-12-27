@@ -1,12 +1,12 @@
 {
   "mi-abseiling.png": {
     "color": [
-      83,
-      155,
+      82,
+      153,
       96
     ],
     "height": 48,
-    "labelColor": "#539B60",
+    "labelColor": "#529960",
     "pixelRatio": 2,
     "width": 48,
     "x": 0,
@@ -14,12 +14,12 @@
   },
   "mi-accounting.png": {
     "color": [
-      129,
-      134,
+      130,
+      135,
       143
     ],
     "height": 48,
-    "labelColor": "#81868F",
+    "labelColor": "#82878F",
     "pixelRatio": 2,
     "width": 48,
     "x": 48,
@@ -27,12 +27,12 @@
   },
   "mi-airport.png": {
     "color": [
-      68,
-      118,
-      181
+      73,
+      120,
+      180
     ],
     "height": 48,
-    "labelColor": "#4476B5",
+    "labelColor": "#4978B4",
     "pixelRatio": 2,
     "width": 48,
     "x": 96,
@@ -40,12 +40,12 @@
   },
   "mi-amusement-park.png": {
     "color": [
-      172,
-      106,
-      158
+      170,
+      109,
+      157
     ],
     "height": 48,
-    "labelColor": "#AC6A9E",
+    "labelColor": "#AA6D9D",
     "pixelRatio": 2,
     "width": 48,
     "x": 144,
@@ -53,12 +53,12 @@
   },
   "mi-aquarium.png": {
     "color": [
-      63,
-      150,
-      168
+      66,
+      149,
+      166
     ],
     "height": 48,
-    "labelColor": "#3F96A8",
+    "labelColor": "#4295A6",
     "pixelRatio": 2,
     "width": 48,
     "x": 192,
@@ -67,11 +67,11 @@
   "mi-archery.png": {
     "color": [
       83,
-      155,
-      97
+      153,
+      96
     ],
     "height": 48,
-    "labelColor": "#539B61",
+    "labelColor": "#539960",
     "pixelRatio": 2,
     "width": 48,
     "x": 240,
@@ -79,915 +79,18 @@
   },
   "mi-art-gallery.png": {
     "color": [
-      125,
-      107,
-      98
+      131,
+      115,
+      107
     ],
     "height": 48,
-    "labelColor": "#7D6B62",
+    "labelColor": "#83736B",
     "pixelRatio": 2,
     "width": 48,
     "x": 288,
     "y": 0
   },
   "mi-assistive-listening-system.png": {
-    "color": [
-      123,
-      129,
-      138
-    ],
-    "height": 48,
-    "labelColor": "#7B818A",
-    "pixelRatio": 2,
-    "width": 48,
-    "x": 336,
-    "y": 0
-  },
-  "mi-atm.png": {
-    "color": [
-      171,
-      148,
-      59
-    ],
-    "height": 48,
-    "labelColor": "#AB943B",
-    "pixelRatio": 2,
-    "width": 48,
-    "x": 384,
-    "y": 0
-  },
-  "mi-audio-description.png": {
-    "color": [
-      127,
-      132,
-      141
-    ],
-    "height": 48,
-    "labelColor": "#7F848D",
-    "pixelRatio": 2,
-    "width": 48,
-    "x": 432,
-    "y": 0
-  },
-  "mi-bakery.png": {
-    "color": [
-      181,
-      122,
-      67
-    ],
-    "height": 48,
-    "labelColor": "#B57A43",
-    "pixelRatio": 2,
-    "width": 48,
-    "x": 480,
-    "y": 0
-  },
-  "mi-bank.png": {
-    "color": [
-      168,
-      145,
-      54
-    ],
-    "height": 48,
-    "labelColor": "#A89136",
-    "pixelRatio": 2,
-    "width": 48,
-    "x": 528,
-    "y": 0
-  },
-  "mi-bar.png": {
-    "color": [
-      182,
-      125,
-      72
-    ],
-    "height": 48,
-    "labelColor": "#B67D48",
-    "pixelRatio": 2,
-    "width": 48,
-    "x": 576,
-    "y": 0
-  },
-  "mi-baseball.png": {
-    "color": [
-      80,
-      153,
-      94
-    ],
-    "height": 48,
-    "labelColor": "#50995E",
-    "pixelRatio": 2,
-    "width": 48,
-    "x": 624,
-    "y": 0
-  },
-  "mi-beauty-salon.png": {
-    "color": [
-      172,
-      149,
-      61
-    ],
-    "height": 48,
-    "labelColor": "#AC953D",
-    "pixelRatio": 2,
-    "width": 48,
-    "x": 672,
-    "y": 0
-  },
-  "mi-bicycle-store.png": {
-    "color": [
-      171,
-      149,
-      59
-    ],
-    "height": 48,
-    "labelColor": "#AB953B",
-    "pixelRatio": 2,
-    "width": 48,
-    "x": 720,
-    "y": 0
-  },
-  "mi-bicycling.png": {
-    "color": [
-      171,
-      148,
-      58
-    ],
-    "height": 48,
-    "labelColor": "#AB943A",
-    "pixelRatio": 2,
-    "width": 48,
-    "x": 0,
-    "y": 48
-  },
-  "mi-boat-ramp.png": {
-    "color": [
-      76,
-      123,
-      184
-    ],
-    "height": 48,
-    "labelColor": "#4C7BB8",
-    "pixelRatio": 2,
-    "width": 48,
-    "x": 48,
-    "y": 48
-  },
-  "mi-boat-tour.png": {
-    "color": [
-      68,
-      153,
-      170
-    ],
-    "height": 48,
-    "labelColor": "#4499AA",
-    "pixelRatio": 2,
-    "width": 48,
-    "x": 96,
-    "y": 48
-  },
-  "mi-boating.png": {
-    "color": [
-      62,
-      149,
-      167
-    ],
-    "height": 48,
-    "labelColor": "#3E95A7",
-    "pixelRatio": 2,
-    "width": 48,
-    "x": 144,
-    "y": 48
-  },
-  "mi-book-store.png": {
-    "color": [
-      171,
-      150,
-      64
-    ],
-    "height": 48,
-    "labelColor": "#AB9640",
-    "pixelRatio": 2,
-    "width": 48,
-    "x": 192,
-    "y": 48
-  },
-  "mi-bowling-alley.png": {
-    "color": [
-      88,
-      157,
-      101
-    ],
-    "height": 48,
-    "labelColor": "#589D65",
-    "pixelRatio": 2,
-    "width": 48,
-    "x": 240,
-    "y": 48
-  },
-  "mi-braille.png": {
-    "color": [
-      123,
-      129,
-      138
-    ],
-    "height": 48,
-    "labelColor": "#7B818A",
-    "pixelRatio": 2,
-    "width": 48,
-    "x": 288,
-    "y": 48
-  },
-  "mi-bus-station.png": {
-    "color": [
-      76,
-      123,
-      183
-    ],
-    "height": 48,
-    "labelColor": "#4C7BB7",
-    "pixelRatio": 2,
-    "width": 48,
-    "x": 336,
-    "y": 48
-  },
-  "mi-cafe.png": {
-    "color": [
-      182,
-      125,
-      72
-    ],
-    "height": 48,
-    "labelColor": "#B67D48",
-    "pixelRatio": 2,
-    "width": 48,
-    "x": 384,
-    "y": 48
-  },
-  "mi-campground.png": {
-    "color": [
-      82,
-      154,
-      95
-    ],
-    "height": 48,
-    "labelColor": "#529A5F",
-    "pixelRatio": 2,
-    "width": 48,
-    "x": 432,
-    "y": 48
-  },
-  "mi-canoe.png": {
-    "color": [
-      66,
-      151,
-      169
-    ],
-    "height": 48,
-    "labelColor": "#4297A9",
-    "pixelRatio": 2,
-    "width": 48,
-    "x": 480,
-    "y": 48
-  },
-  "mi-car-dealer.png": {
-    "color": [
-      124,
-      130,
-      139
-    ],
-    "height": 48,
-    "labelColor": "#7C828B",
-    "pixelRatio": 2,
-    "width": 48,
-    "x": 528,
-    "y": 48
-  },
-  "mi-car-rental.png": {
-    "color": [
-      75,
-      122,
-      183
-    ],
-    "height": 48,
-    "labelColor": "#4B7AB7",
-    "pixelRatio": 2,
-    "width": 48,
-    "x": 576,
-    "y": 48
-  },
-  "mi-car-repair.png": {
-    "color": [
-      124,
-      129,
-      138
-    ],
-    "height": 48,
-    "labelColor": "#7C818A",
-    "pixelRatio": 2,
-    "width": 48,
-    "x": 624,
-    "y": 48
-  },
-  "mi-car-wash.png": {
-    "color": [
-      132,
-      137,
-      146
-    ],
-    "height": 48,
-    "labelColor": "#848992",
-    "pixelRatio": 2,
-    "width": 48,
-    "x": 672,
-    "y": 48
-  },
-  "mi-casino.png": {
-    "color": [
-      175,
-      113,
-      162
-    ],
-    "height": 48,
-    "labelColor": "#AF71A2",
-    "pixelRatio": 2,
-    "width": 48,
-    "x": 720,
-    "y": 48
-  },
-  "mi-cemetery.png": {
-    "color": [
-      120,
-      125,
-      135
-    ],
-    "height": 48,
-    "labelColor": "#787D87",
-    "pixelRatio": 2,
-    "width": 48,
-    "x": 0,
-    "y": 96
-  },
-  "mi-chairlift.png": {
-    "color": [
-      71,
-      120,
-      183
-    ],
-    "height": 48,
-    "labelColor": "#4778B7",
-    "pixelRatio": 2,
-    "width": 48,
-    "x": 48,
-    "y": 96
-  },
-  "mi-church.png": {
-    "color": [
-      127,
-      109,
-      100
-    ],
-    "height": 48,
-    "labelColor": "#7F6D64",
-    "pixelRatio": 2,
-    "width": 48,
-    "x": 96,
-    "y": 96
-  },
-  "mi-city-hall.png": {
-    "color": [
-      107,
-      123,
-      174
-    ],
-    "height": 48,
-    "labelColor": "#6B7BAE",
-    "pixelRatio": 2,
-    "width": 48,
-    "x": 144,
-    "y": 96
-  },
-  "mi-climbing.png": {
-    "color": [
-      89,
-      157,
-      103
-    ],
-    "height": 48,
-    "labelColor": "#599D67",
-    "pixelRatio": 2,
-    "width": 48,
-    "x": 192,
-    "y": 96
-  },
-  "mi-closed-captioning.png": {
-    "color": [
-      122,
-      127,
-      137
-    ],
-    "height": 48,
-    "labelColor": "#7A7F89",
-    "pixelRatio": 2,
-    "width": 48,
-    "x": 240,
-    "y": 96
-  },
-  "mi-clothing-store.png": {
-    "color": [
-      168,
-      145,
-      55
-    ],
-    "height": 48,
-    "labelColor": "#A89137",
-    "pixelRatio": 2,
-    "width": 48,
-    "x": 288,
-    "y": 96
-  },
-  "mi-convenience-store.png": {
-    "color": [
-      172,
-      150,
-      63
-    ],
-    "height": 48,
-    "labelColor": "#AC963F",
-    "pixelRatio": 2,
-    "width": 48,
-    "x": 336,
-    "y": 96
-  },
-  "mi-courthouse.png": {
-    "color": [
-      102,
-      119,
-      172
-    ],
-    "height": 48,
-    "labelColor": "#6677AC",
-    "pixelRatio": 2,
-    "width": 48,
-    "x": 384,
-    "y": 96
-  },
-  "mi-cross-country-skiing.png": {
-    "color": [
-      85,
-      155,
-      98
-    ],
-    "height": 48,
-    "labelColor": "#559B62",
-    "pixelRatio": 2,
-    "width": 48,
-    "x": 432,
-    "y": 96
-  },
-  "mi-default-gray.png": {
-    "color": [
-      109,
-      117,
-      135
-    ],
-    "height": 48,
-    "labelColor": "#6D7587",
-    "pixelRatio": 2,
-    "width": 48,
-    "x": 480,
-    "y": 96
-  },
-  "mi-dentist.png": {
-    "color": [
-      175,
-      81,
-      114
-    ],
-    "height": 48,
-    "labelColor": "#AF5172",
-    "pixelRatio": 2,
-    "width": 48,
-    "x": 528,
-    "y": 96
-  },
-  "mi-department-store.png": {
-    "color": [
-      169,
-      147,
-      61
-    ],
-    "height": 48,
-    "labelColor": "#A9933D",
-    "pixelRatio": 2,
-    "width": 48,
-    "x": 576,
-    "y": 96
-  },
-  "mi-diving.png": {
-    "color": [
-      61,
-      149,
-      167
-    ],
-    "height": 48,
-    "labelColor": "#3D95A7",
-    "pixelRatio": 2,
-    "width": 48,
-    "x": 624,
-    "y": 96
-  },
-  "mi-doctor.png": {
-    "color": [
-      176,
-      87,
-      118
-    ],
-    "height": 48,
-    "labelColor": "#B05776",
-    "pixelRatio": 2,
-    "width": 48,
-    "x": 672,
-    "y": 96
-  },
-  "mi-electrician.png": {
-    "color": [
-      120,
-      126,
-      135
-    ],
-    "height": 48,
-    "labelColor": "#787E87",
-    "pixelRatio": 2,
-    "width": 48,
-    "x": 720,
-    "y": 96
-  },
-  "mi-electronics-store.png": {
-    "color": [
-      169,
-      147,
-      56
-    ],
-    "height": 48,
-    "labelColor": "#A99338",
-    "pixelRatio": 2,
-    "width": 48,
-    "x": 0,
-    "y": 144
-  },
-  "mi-embassy.png": {
-    "color": [
-      100,
-      118,
-      171
-    ],
-    "height": 48,
-    "labelColor": "#6476AB",
-    "pixelRatio": 2,
-    "width": 48,
-    "x": 48,
-    "y": 144
-  },
-  "mi-female.png": {
-    "color": [
-      122,
-      127,
-      137
-    ],
-    "height": 48,
-    "labelColor": "#7A7F89",
-    "pixelRatio": 2,
-    "width": 48,
-    "x": 96,
-    "y": 144
-  },
-  "mi-finance.png": {
-    "color": [
-      171,
-      149,
-      59
-    ],
-    "height": 48,
-    "labelColor": "#AB953B",
-    "pixelRatio": 2,
-    "width": 48,
-    "x": 144,
-    "y": 144
-  },
-  "mi-fire-station.png": {
-    "color": [
-      176,
-      83,
-      115
-    ],
-    "height": 48,
-    "labelColor": "#B05373",
-    "pixelRatio": 2,
-    "width": 48,
-    "x": 192,
-    "y": 144
-  },
-  "mi-fish-cleaning.png": {
-    "color": [
-      61,
-      149,
-      167
-    ],
-    "height": 48,
-    "labelColor": "#3D95A7",
-    "pixelRatio": 2,
-    "width": 48,
-    "x": 240,
-    "y": 144
-  },
-  "mi-fishing-pier.png": {
-    "color": [
-      67,
-      152,
-      170
-    ],
-    "height": 48,
-    "labelColor": "#4398AA",
-    "pixelRatio": 2,
-    "width": 48,
-    "x": 288,
-    "y": 144
-  },
-  "mi-fishing.png": {
-    "color": [
-      63,
-      150,
-      168
-    ],
-    "height": 48,
-    "labelColor": "#3F96A8",
-    "pixelRatio": 2,
-    "width": 48,
-    "x": 336,
-    "y": 144
-  },
-  "mi-florist.png": {
-    "color": [
-      170,
-      148,
-      60
-    ],
-    "height": 48,
-    "labelColor": "#AA943C",
-    "pixelRatio": 2,
-    "width": 48,
-    "x": 384,
-    "y": 144
-  },
-  "mi-food.png": {
-    "color": [
-      183,
-      127,
-      74
-    ],
-    "height": 48,
-    "labelColor": "#B77F4A",
-    "pixelRatio": 2,
-    "width": 48,
-    "x": 432,
-    "y": 144
-  },
-  "mi-funeral-home.png": {
-    "color": [
-      121,
-      127,
-      136
-    ],
-    "height": 48,
-    "labelColor": "#797F88",
-    "pixelRatio": 2,
-    "width": 48,
-    "x": 480,
-    "y": 144
-  },
-  "mi-furniture-store.png": {
-    "color": [
-      172,
-      150,
-      64
-    ],
-    "height": 48,
-    "labelColor": "#AC9640",
-    "pixelRatio": 2,
-    "width": 48,
-    "x": 528,
-    "y": 144
-  },
-  "mi-gas-station.png": {
-    "color": [
-      82,
-      127,
-      185
-    ],
-    "height": 48,
-    "labelColor": "#527FB9",
-    "pixelRatio": 2,
-    "width": 48,
-    "x": 576,
-    "y": 144
-  },
-  "mi-general-contractor.png": {
-    "color": [
-      125,
-      131,
-      140
-    ],
-    "height": 48,
-    "labelColor": "#7D838C",
-    "pixelRatio": 2,
-    "width": 48,
-    "x": 624,
-    "y": 144
-  },
-  "mi-golf.png": {
-    "color": [
-      80,
-      153,
-      94
-    ],
-    "height": 48,
-    "labelColor": "#50995E",
-    "pixelRatio": 2,
-    "width": 48,
-    "x": 672,
-    "y": 144
-  },
-  "mi-grocery-or-supermarket.png": {
-    "color": [
-      170,
-      147,
-      57
-    ],
-    "height": 48,
-    "labelColor": "#AA9339",
-    "pixelRatio": 2,
-    "width": 48,
-    "x": 720,
-    "y": 144
-  },
-  "mi-gym.png": {
-    "color": [
-      82,
-      154,
-      95
-    ],
-    "height": 48,
-    "labelColor": "#529A5F",
-    "pixelRatio": 2,
-    "width": 48,
-    "x": 0,
-    "y": 192
-  },
-  "mi-hair-care.png": {
-    "color": [
-      169,
-      146,
-      55
-    ],
-    "height": 48,
-    "labelColor": "#A99237",
-    "pixelRatio": 2,
-    "width": 48,
-    "x": 48,
-    "y": 192
-  },
-  "mi-hang-gliding.png": {
-    "color": [
-      80,
-      153,
-      94
-    ],
-    "height": 48,
-    "labelColor": "#50995E",
-    "pixelRatio": 2,
-    "width": 48,
-    "x": 96,
-    "y": 192
-  },
-  "mi-hardware-store.png": {
-    "color": [
-      169,
-      145,
-      52
-    ],
-    "height": 48,
-    "labelColor": "#A99134",
-    "pixelRatio": 2,
-    "width": 48,
-    "x": 144,
-    "y": 192
-  },
-  "mi-health.png": {
-    "color": [
-      175,
-      83,
-      116
-    ],
-    "height": 48,
-    "labelColor": "#AF5374",
-    "pixelRatio": 2,
-    "width": 48,
-    "x": 192,
-    "y": 192
-  },
-  "mi-hindu-temple.png": {
-    "color": [
-      128,
-      110,
-      101
-    ],
-    "height": 48,
-    "labelColor": "#806E65",
-    "pixelRatio": 2,
-    "width": 48,
-    "x": 240,
-    "y": 192
-  },
-  "mi-horse-riding.png": {
-    "color": [
-      85,
-      155,
-      98
-    ],
-    "height": 48,
-    "labelColor": "#559B62",
-    "pixelRatio": 2,
-    "width": 48,
-    "x": 288,
-    "y": 192
-  },
-  "mi-hospital.png": {
-    "color": [
-      174,
-      80,
-      113
-    ],
-    "height": 48,
-    "labelColor": "#AE5071",
-    "pixelRatio": 2,
-    "width": 48,
-    "x": 336,
-    "y": 192
-  },
-  "mi-ice-fishing.png": {
-    "color": [
-      64,
-      150,
-      168
-    ],
-    "height": 48,
-    "labelColor": "#4096A8",
-    "pixelRatio": 2,
-    "width": 48,
-    "x": 384,
-    "y": 192
-  },
-  "mi-ice-skating.png": {
-    "color": [
-      83,
-      154,
-      96
-    ],
-    "height": 48,
-    "labelColor": "#539A60",
-    "pixelRatio": 2,
-    "width": 48,
-    "x": 432,
-    "y": 192
-  },
-  "mi-industrial.png": {
-    "color": [
-      124,
-      129,
-      138
-    ],
-    "height": 48,
-    "labelColor": "#7C818A",
-    "pixelRatio": 2,
-    "width": 48,
-    "x": 480,
-    "y": 192
-  },
-  "mi-inline-skating.png": {
-    "color": [
-      82,
-      154,
-      96
-    ],
-    "height": 48,
-    "labelColor": "#529A60",
-    "pixelRatio": 2,
-    "width": 48,
-    "x": 528,
-    "y": 192
-  },
-  "mi-insurance-agency.png": {
     "color": [
       123,
       128,
@@ -997,413 +100,192 @@
     "labelColor": "#7B8089",
     "pixelRatio": 2,
     "width": 48,
-    "x": 576,
-    "y": 192
+    "x": 336,
+    "y": 0
   },
-  "mi-jet-skiing.png": {
+  "mi-atm.png": {
     "color": [
-      66,
-      151,
-      169
-    ],
-    "height": 48,
-    "labelColor": "#4297A9",
-    "pixelRatio": 2,
-    "width": 48,
-    "x": 624,
-    "y": 192
-  },
-  "mi-jewelry-store.png": {
-    "color": [
-      172,
-      150,
-      63
-    ],
-    "height": 48,
-    "labelColor": "#AC963F",
-    "pixelRatio": 2,
-    "width": 48,
-    "x": 672,
-    "y": 192
-  },
-  "mi-kayaking.png": {
-    "color": [
-      64,
-      151,
-      168
-    ],
-    "height": 48,
-    "labelColor": "#4097A8",
-    "pixelRatio": 2,
-    "width": 48,
-    "x": 720,
-    "y": 192
-  },
-  "mi-laundry.png": {
-    "color": [
-      172,
-      151,
-      66
-    ],
-    "height": 48,
-    "labelColor": "#AC9742",
-    "pixelRatio": 2,
-    "width": 48,
-    "x": 0,
-    "y": 240
-  },
-  "mi-lawyer.png": {
-    "color": [
-      125,
-      130,
-      139
-    ],
-    "height": 48,
-    "labelColor": "#7D828B",
-    "pixelRatio": 2,
-    "width": 48,
-    "x": 48,
-    "y": 240
-  },
-  "mi-library.png": {
-    "color": [
-      126,
-      108,
-      98
-    ],
-    "height": 48,
-    "labelColor": "#7E6C62",
-    "pixelRatio": 2,
-    "width": 48,
-    "x": 96,
-    "y": 240
-  },
-  "mi-liquor-store.png": {
-    "color": [
-      183,
-      127,
-      75
-    ],
-    "height": 48,
-    "labelColor": "#B77F4B",
-    "pixelRatio": 2,
-    "width": 48,
-    "x": 144,
-    "y": 240
-  },
-  "mi-local-government.png": {
-    "color": [
-      108,
-      124,
-      174
-    ],
-    "height": 48,
-    "labelColor": "#6C7CAE",
-    "pixelRatio": 2,
-    "width": 48,
-    "x": 192,
-    "y": 240
-  },
-  "mi-locksmith.png": {
-    "color": [
-      170,
-      148,
+      168,
+      146,
       61
     ],
     "height": 48,
-    "labelColor": "#AA943D",
-    "pixelRatio": 2,
-    "width": 48,
-    "x": 240,
-    "y": 240
-  },
-  "mi-lodging.png": {
-    "color": [
-      139,
-      107,
-      178
-    ],
-    "height": 48,
-    "labelColor": "#8B6BB2",
-    "pixelRatio": 2,
-    "width": 48,
-    "x": 288,
-    "y": 240
-  },
-  "mi-low-vision-access.png": {
-    "color": [
-      122,
-      127,
-      137
-    ],
-    "height": 48,
-    "labelColor": "#7A7F89",
-    "pixelRatio": 2,
-    "width": 48,
-    "x": 336,
-    "y": 240
-  },
-  "mi-male.png": {
-    "color": [
-      122,
-      128,
-      137
-    ],
-    "height": 48,
-    "labelColor": "#7A8089",
+    "labelColor": "#A8923D",
     "pixelRatio": 2,
     "width": 48,
     "x": 384,
-    "y": 240
+    "y": 0
   },
-  "mi-marina.png": {
+  "mi-audio-description.png": {
     "color": [
-      73,
-      121,
-      183
+      130,
+      134,
+      142
     ],
     "height": 48,
-    "labelColor": "#4979B7",
+    "labelColor": "#82868E",
     "pixelRatio": 2,
     "width": 48,
     "x": 432,
-    "y": 240
+    "y": 0
   },
-  "mi-mosque.png": {
+  "mi-bakery.png": {
     "color": [
-      127,
-      109,
-      99
+      180,
+      124,
+      72
     ],
     "height": 48,
-    "labelColor": "#7F6D63",
+    "labelColor": "#B47C48",
     "pixelRatio": 2,
     "width": 48,
     "x": 480,
-    "y": 240
+    "y": 0
   },
-  "mi-motobike-trail.png": {
+  "mi-bank.png": {
     "color": [
-      126,
-      132,
-      141
+      168,
+      146,
+      61
     ],
     "height": 48,
-    "labelColor": "#7E848D",
+    "labelColor": "#A8923D",
     "pixelRatio": 2,
     "width": 48,
     "x": 528,
-    "y": 240
+    "y": 0
   },
-  "mi-movie-rental.png": {
+  "mi-bar.png": {
     "color": [
-      173,
-      108,
-      159
+      180,
+      129,
+      83
     ],
     "height": 48,
-    "labelColor": "#AD6C9F",
+    "labelColor": "#B48153",
     "pixelRatio": 2,
     "width": 48,
     "x": 576,
-    "y": 240
+    "y": 0
   },
-  "mi-movie-theater.png": {
+  "mi-baseball.png": {
     "color": [
-      174,
-      112,
-      161
+      81,
+      152,
+      95
     ],
     "height": 48,
-    "labelColor": "#AE70A1",
+    "labelColor": "#51985F",
     "pixelRatio": 2,
     "width": 48,
     "x": 624,
-    "y": 240
+    "y": 0
   },
-  "mi-moving-company.png": {
+  "mi-beauty-salon.png": {
     "color": [
-      122,
-      127,
-      137
+      168,
+      146,
+      59
     ],
     "height": 48,
-    "labelColor": "#7A7F89",
+    "labelColor": "#A8923B",
     "pixelRatio": 2,
     "width": 48,
     "x": 672,
-    "y": 240
+    "y": 0
   },
-  "mi-museum.png": {
+  "mi-bicycle-store.png": {
     "color": [
-      129,
-      111,
-      102
+      168,
+      145,
+      56
     ],
     "height": 48,
-    "labelColor": "#816F66",
+    "labelColor": "#A89138",
     "pixelRatio": 2,
     "width": 48,
     "x": 720,
-    "y": 240
+    "y": 0
   },
-  "mi-natural-feature.png": {
+  "mi-bicycling.png": {
     "color": [
-      131,
-      114,
-      105
+      168,
+      145,
+      56
     ],
     "height": 48,
-    "labelColor": "#837269",
+    "labelColor": "#A89138",
     "pixelRatio": 2,
     "width": 48,
     "x": 0,
-    "y": 288
+    "y": 48
   },
-  "mi-night-club.png": {
+  "mi-boat-ramp.png": {
     "color": [
-      172,
-      105,
-      158
+      78,
+      123,
+      180
     ],
     "height": 48,
-    "labelColor": "#AC699E",
+    "labelColor": "#4E7BB4",
     "pixelRatio": 2,
     "width": 48,
     "x": 48,
-    "y": 288
+    "y": 48
   },
-  "mi-office.png": {
+  "mi-boat-tour.png": {
     "color": [
-      125,
-      130,
-      139
+      68,
+      149,
+      166
     ],
     "height": 48,
-    "labelColor": "#7D828B",
+    "labelColor": "#4495A6",
     "pixelRatio": 2,
     "width": 48,
     "x": 96,
-    "y": 288
+    "y": 48
   },
-  "mi-open-captioning.png": {
+  "mi-boating.png": {
     "color": [
-      122,
-      127,
-      137
+      63,
+      148,
+      165
     ],
     "height": 48,
-    "labelColor": "#7A7F89",
+    "labelColor": "#3F94A5",
     "pixelRatio": 2,
     "width": 48,
     "x": 144,
-    "y": 288
+    "y": 48
   },
-  "mi-painter.png": {
+  "mi-book-store.png": {
     "color": [
-      121,
-      127,
-      136
+      169,
+      148,
+      69
     ],
     "height": 48,
-    "labelColor": "#797F88",
+    "labelColor": "#A99445",
     "pixelRatio": 2,
     "width": 48,
     "x": 192,
-    "y": 288
+    "y": 48
   },
-  "mi-park.png": {
+  "mi-bowling-alley.png": {
     "color": [
-      90,
-      138,
-      99
+      91,
+      155,
+      103
     ],
     "height": 48,
-    "labelColor": "#5A8A63",
+    "labelColor": "#5B9B67",
     "pixelRatio": 2,
     "width": 48,
     "x": 240,
-    "y": 288
+    "y": 48
   },
-  "mi-parking.png": {
-    "color": [
-      71,
-      120,
-      182
-    ],
-    "height": 48,
-    "labelColor": "#4778B6",
-    "pixelRatio": 2,
-    "width": 48,
-    "x": 288,
-    "y": 288
-  },
-  "mi-pet-store.png": {
-    "color": [
-      170,
-      147,
-      58
-    ],
-    "height": 48,
-    "labelColor": "#AA933A",
-    "pixelRatio": 2,
-    "width": 48,
-    "x": 336,
-    "y": 288
-  },
-  "mi-pharmacy.png": {
-    "color": [
-      175,
-      78,
-      112
-    ],
-    "height": 48,
-    "labelColor": "#AF4E70",
-    "pixelRatio": 2,
-    "width": 48,
-    "x": 384,
-    "y": 288
-  },
-  "mi-physiotherapist.png": {
-    "color": [
-      177,
-      84,
-      117
-    ],
-    "height": 48,
-    "labelColor": "#B15475",
-    "pixelRatio": 2,
-    "width": 48,
-    "x": 432,
-    "y": 288
-  },
-  "mi-place-of-worship.png": {
-    "color": [
-      131,
-      113,
-      104
-    ],
-    "height": 48,
-    "labelColor": "#837168",
-    "pixelRatio": 2,
-    "width": 48,
-    "x": 480,
-    "y": 288
-  },
-  "mi-playground.png": {
-    "color": [
-      170,
-      148,
-      57
-    ],
-    "height": 48,
-    "labelColor": "#AA9439",
-    "pixelRatio": 2,
-    "width": 48,
-    "x": 528,
-    "y": 288
-  },
-  "mi-plumber.png": {
+  "mi-braille.png": {
     "color": [
       121,
       126,
@@ -1413,10 +295,894 @@
     "labelColor": "#797E88",
     "pixelRatio": 2,
     "width": 48,
-    "x": 576,
-    "y": 288
+    "x": 288,
+    "y": 48
   },
-  "mi-police.png": {
+  "mi-bus-station.png": {
+    "color": [
+      80,
+      124,
+      180
+    ],
+    "height": 48,
+    "labelColor": "#507CB4",
+    "pixelRatio": 2,
+    "width": 48,
+    "x": 336,
+    "y": 48
+  },
+  "mi-cafe.png": {
+    "color": [
+      180,
+      129,
+      81
+    ],
+    "height": 48,
+    "labelColor": "#B48151",
+    "pixelRatio": 2,
+    "width": 48,
+    "x": 384,
+    "y": 48
+  },
+  "mi-campground.png": {
+    "color": [
+      85,
+      153,
+      98
+    ],
+    "height": 48,
+    "labelColor": "#559962",
+    "pixelRatio": 2,
+    "width": 48,
+    "x": 432,
+    "y": 48
+  },
+  "mi-canoe.png": {
+    "color": [
+      69,
+      150,
+      166
+    ],
+    "height": 48,
+    "labelColor": "#4596A6",
+    "pixelRatio": 2,
+    "width": 48,
+    "x": 480,
+    "y": 48
+  },
+  "mi-car-dealer.png": {
+    "color": [
+      126,
+      131,
+      140
+    ],
+    "height": 48,
+    "labelColor": "#7E838C",
+    "pixelRatio": 2,
+    "width": 48,
+    "x": 528,
+    "y": 48
+  },
+  "mi-car-rental.png": {
+    "color": [
+      78,
+      122,
+      180
+    ],
+    "height": 48,
+    "labelColor": "#4E7AB4",
+    "pixelRatio": 2,
+    "width": 48,
+    "x": 576,
+    "y": 48
+  },
+  "mi-car-repair.png": {
+    "color": [
+      126,
+      131,
+      139
+    ],
+    "height": 48,
+    "labelColor": "#7E838B",
+    "pixelRatio": 2,
+    "width": 48,
+    "x": 624,
+    "y": 48
+  },
+  "mi-car-wash.png": {
+    "color": [
+      133,
+      137,
+      145
+    ],
+    "height": 48,
+    "labelColor": "#858991",
+    "pixelRatio": 2,
+    "width": 48,
+    "x": 672,
+    "y": 48
+  },
+  "mi-casino.png": {
+    "color": [
+      171,
+      115,
+      159
+    ],
+    "height": 48,
+    "labelColor": "#AB739F",
+    "pixelRatio": 2,
+    "width": 48,
+    "x": 720,
+    "y": 48
+  },
+  "mi-cemetery.png": {
+    "color": [
+      135,
+      139,
+      146
+    ],
+    "height": 48,
+    "labelColor": "#878B92",
+    "pixelRatio": 2,
+    "width": 48,
+    "x": 0,
+    "y": 96
+  },
+  "mi-chairlift.png": {
+    "color": [
+      70,
+      118,
+      180
+    ],
+    "height": 48,
+    "labelColor": "#4676B4",
+    "pixelRatio": 2,
+    "width": 48,
+    "x": 48,
+    "y": 96
+  },
+  "mi-church.png": {
+    "color": [
+      130,
+      114,
+      106
+    ],
+    "height": 48,
+    "labelColor": "#82726A",
+    "pixelRatio": 2,
+    "width": 48,
+    "x": 96,
+    "y": 96
+  },
+  "mi-city-hall.png": {
+    "color": [
+      107,
+      123,
+      171
+    ],
+    "height": 48,
+    "labelColor": "#6B7BAB",
+    "pixelRatio": 2,
+    "width": 48,
+    "x": 144,
+    "y": 96
+  },
+  "mi-climbing.png": {
+    "color": [
+      94,
+      156,
+      106
+    ],
+    "height": 48,
+    "labelColor": "#5E9C6A",
+    "pixelRatio": 2,
+    "width": 48,
+    "x": 192,
+    "y": 96
+  },
+  "mi-closed-captioning.png": {
+    "color": [
+      123,
+      128,
+      137
+    ],
+    "height": 48,
+    "labelColor": "#7B8089",
+    "pixelRatio": 2,
+    "width": 48,
+    "x": 240,
+    "y": 96
+  },
+  "mi-clothing-store.png": {
+    "color": [
+      168,
+      147,
+      64
+    ],
+    "height": 48,
+    "labelColor": "#A89340",
+    "pixelRatio": 2,
+    "width": 48,
+    "x": 288,
+    "y": 96
+  },
+  "mi-convenience-store.png": {
+    "color": [
+      169,
+      149,
+      69
+    ],
+    "height": 48,
+    "labelColor": "#A99545",
+    "pixelRatio": 2,
+    "width": 48,
+    "x": 336,
+    "y": 96
+  },
+  "mi-courthouse.png": {
+    "color": [
+      101,
+      118,
+      171
+    ],
+    "height": 48,
+    "labelColor": "#6576AB",
+    "pixelRatio": 2,
+    "width": 48,
+    "x": 384,
+    "y": 96
+  },
+  "mi-cross-country-skiing.png": {
+    "color": [
+      85,
+      153,
+      98
+    ],
+    "height": 48,
+    "labelColor": "#559962",
+    "pixelRatio": 2,
+    "width": 48,
+    "x": 432,
+    "y": 96
+  },
+  "mi-default-gray.png": {
+    "color": [
+      113,
+      120,
+      137
+    ],
+    "height": 48,
+    "labelColor": "#717889",
+    "pixelRatio": 2,
+    "width": 48,
+    "x": 480,
+    "y": 96
+  },
+  "mi-dentist.png": {
+    "color": [
+      174,
+      88,
+      118
+    ],
+    "height": 48,
+    "labelColor": "#AE5876",
+    "pixelRatio": 2,
+    "width": 48,
+    "x": 528,
+    "y": 96
+  },
+  "mi-department-store.png": {
+    "color": [
+      169,
+      150,
+      75
+    ],
+    "height": 48,
+    "labelColor": "#A9964B",
+    "pixelRatio": 2,
+    "width": 48,
+    "x": 576,
+    "y": 96
+  },
+  "mi-diving.png": {
+    "color": [
+      61,
+      148,
+      165
+    ],
+    "height": 48,
+    "labelColor": "#3D94A5",
+    "pixelRatio": 2,
+    "width": 48,
+    "x": 624,
+    "y": 96
+  },
+  "mi-doctor.png": {
+    "color": [
+      174,
+      96,
+      124
+    ],
+    "height": 48,
+    "labelColor": "#AE607C",
+    "pixelRatio": 2,
+    "width": 48,
+    "x": 672,
+    "y": 96
+  },
+  "mi-electrician.png": {
+    "color": [
+      126,
+      131,
+      140
+    ],
+    "height": 48,
+    "labelColor": "#7E838C",
+    "pixelRatio": 2,
+    "width": 48,
+    "x": 720,
+    "y": 96
+  },
+  "mi-electronics-store.png": {
+    "color": [
+      168,
+      146,
+      59
+    ],
+    "height": 48,
+    "labelColor": "#A8923B",
+    "pixelRatio": 2,
+    "width": 48,
+    "x": 0,
+    "y": 144
+  },
+  "mi-embassy.png": {
+    "color": [
+      104,
+      120,
+      171
+    ],
+    "height": 48,
+    "labelColor": "#6878AB",
+    "pixelRatio": 2,
+    "width": 48,
+    "x": 48,
+    "y": 144
+  },
+  "mi-female.png": {
+    "color": [
+      123,
+      128,
+      137
+    ],
+    "height": 48,
+    "labelColor": "#7B8089",
+    "pixelRatio": 2,
+    "width": 48,
+    "x": 96,
+    "y": 144
+  },
+  "mi-finance.png": {
+    "color": [
+      168,
+      145,
+      57
+    ],
+    "height": 48,
+    "labelColor": "#A89139",
+    "pixelRatio": 2,
+    "width": 48,
+    "x": 144,
+    "y": 144
+  },
+  "mi-fire-station.png": {
+    "color": [
+      174,
+      90,
+      119
+    ],
+    "height": 48,
+    "labelColor": "#AE5A77",
+    "pixelRatio": 2,
+    "width": 48,
+    "x": 192,
+    "y": 144
+  },
+  "mi-fish-cleaning.png": {
+    "color": [
+      63,
+      148,
+      165
+    ],
+    "height": 48,
+    "labelColor": "#3F94A5",
+    "pixelRatio": 2,
+    "width": 48,
+    "x": 240,
+    "y": 144
+  },
+  "mi-fishing-pier.png": {
+    "color": [
+      64,
+      149,
+      166
+    ],
+    "height": 48,
+    "labelColor": "#4095A6",
+    "pixelRatio": 2,
+    "width": 48,
+    "x": 288,
+    "y": 144
+  },
+  "mi-fishing.png": {
+    "color": [
+      65,
+      149,
+      166
+    ],
+    "height": 48,
+    "labelColor": "#4195A6",
+    "pixelRatio": 2,
+    "width": 48,
+    "x": 336,
+    "y": 144
+  },
+  "mi-florist.png": {
+    "color": [
+      168,
+      148,
+      68
+    ],
+    "height": 48,
+    "labelColor": "#A89444",
+    "pixelRatio": 2,
+    "width": 48,
+    "x": 384,
+    "y": 144
+  },
+  "mi-food.png": {
+    "color": [
+      180,
+      126,
+      75
+    ],
+    "height": 48,
+    "labelColor": "#B47E4B",
+    "pixelRatio": 2,
+    "width": 48,
+    "x": 432,
+    "y": 144
+  },
+  "mi-funeral-home.png": {
+    "color": [
+      131,
+      135,
+      143
+    ],
+    "height": 48,
+    "labelColor": "#83878F",
+    "pixelRatio": 2,
+    "width": 48,
+    "x": 480,
+    "y": 144
+  },
+  "mi-furniture-store.png": {
+    "color": [
+      168,
+      148,
+      67
+    ],
+    "height": 48,
+    "labelColor": "#A89443",
+    "pixelRatio": 2,
+    "width": 48,
+    "x": 528,
+    "y": 144
+  },
+  "mi-gas-station.png": {
+    "color": [
+      83,
+      125,
+      180
+    ],
+    "height": 48,
+    "labelColor": "#537DB4",
+    "pixelRatio": 2,
+    "width": 48,
+    "x": 576,
+    "y": 144
+  },
+  "mi-general-contractor.png": {
+    "color": [
+      130,
+      135,
+      143
+    ],
+    "height": 48,
+    "labelColor": "#82878F",
+    "pixelRatio": 2,
+    "width": 48,
+    "x": 624,
+    "y": 144
+  },
+  "mi-golf.png": {
+    "color": [
+      80,
+      152,
+      94
+    ],
+    "height": 48,
+    "labelColor": "#50985E",
+    "pixelRatio": 2,
+    "width": 48,
+    "x": 672,
+    "y": 144
+  },
+  "mi-grocery-or-supermarket.png": {
+    "color": [
+      168,
+      147,
+      62
+    ],
+    "height": 48,
+    "labelColor": "#A8933E",
+    "pixelRatio": 2,
+    "width": 48,
+    "x": 720,
+    "y": 144
+  },
+  "mi-gym.png": {
+    "color": [
+      83,
+      153,
+      96
+    ],
+    "height": 48,
+    "labelColor": "#539960",
+    "pixelRatio": 2,
+    "width": 48,
+    "x": 0,
+    "y": 192
+  },
+  "mi-hair-care.png": {
+    "color": [
+      168,
+      146,
+      61
+    ],
+    "height": 48,
+    "labelColor": "#A8923D",
+    "pixelRatio": 2,
+    "width": 48,
+    "x": 48,
+    "y": 192
+  },
+  "mi-hang-gliding.png": {
+    "color": [
+      81,
+      152,
+      95
+    ],
+    "height": 48,
+    "labelColor": "#51985F",
+    "pixelRatio": 2,
+    "width": 48,
+    "x": 96,
+    "y": 192
+  },
+  "mi-hardware-store.png": {
+    "color": [
+      167,
+      145,
+      54
+    ],
+    "height": 48,
+    "labelColor": "#A79136",
+    "pixelRatio": 2,
+    "width": 48,
+    "x": 144,
+    "y": 192
+  },
+  "mi-health.png": {
+    "color": [
+      174,
+      93,
+      122
+    ],
+    "height": 48,
+    "labelColor": "#AE5D7A",
+    "pixelRatio": 2,
+    "width": 48,
+    "x": 192,
+    "y": 192
+  },
+  "mi-hindu-temple.png": {
+    "color": [
+      126,
+      109,
+      100
+    ],
+    "height": 48,
+    "labelColor": "#7E6D64",
+    "pixelRatio": 2,
+    "width": 48,
+    "x": 240,
+    "y": 192
+  },
+  "mi-horse-riding.png": {
+    "color": [
+      88,
+      154,
+      100
+    ],
+    "height": 48,
+    "labelColor": "#589A64",
+    "pixelRatio": 2,
+    "width": 48,
+    "x": 288,
+    "y": 192
+  },
+  "mi-hospital.png": {
+    "color": [
+      174,
+      92,
+      121
+    ],
+    "height": 48,
+    "labelColor": "#AE5C79",
+    "pixelRatio": 2,
+    "width": 48,
+    "x": 336,
+    "y": 192
+  },
+  "mi-ice-fishing.png": {
+    "color": [
+      67,
+      149,
+      166
+    ],
+    "height": 48,
+    "labelColor": "#4395A6",
+    "pixelRatio": 2,
+    "width": 48,
+    "x": 384,
+    "y": 192
+  },
+  "mi-ice-skating.png": {
+    "color": [
+      83,
+      153,
+      97
+    ],
+    "height": 48,
+    "labelColor": "#539961",
+    "pixelRatio": 2,
+    "width": 48,
+    "x": 432,
+    "y": 192
+  },
+  "mi-industrial.png": {
+    "color": [
+      130,
+      135,
+      143
+    ],
+    "height": 48,
+    "labelColor": "#82878F",
+    "pixelRatio": 2,
+    "width": 48,
+    "x": 480,
+    "y": 192
+  },
+  "mi-inline-skating.png": {
+    "color": [
+      83,
+      153,
+      96
+    ],
+    "height": 48,
+    "labelColor": "#539960",
+    "pixelRatio": 2,
+    "width": 48,
+    "x": 528,
+    "y": 192
+  },
+  "mi-insurance-agency.png": {
+    "color": [
+      130,
+      134,
+      142
+    ],
+    "height": 48,
+    "labelColor": "#82868E",
+    "pixelRatio": 2,
+    "width": 48,
+    "x": 576,
+    "y": 192
+  },
+  "mi-jet-skiing.png": {
+    "color": [
+      67,
+      149,
+      166
+    ],
+    "height": 48,
+    "labelColor": "#4395A6",
+    "pixelRatio": 2,
+    "width": 48,
+    "x": 624,
+    "y": 192
+  },
+  "mi-jewelry-store.png": {
+    "color": [
+      168,
+      147,
+      63
+    ],
+    "height": 48,
+    "labelColor": "#A8933F",
+    "pixelRatio": 2,
+    "width": 48,
+    "x": 672,
+    "y": 192
+  },
+  "mi-kayaking.png": {
+    "color": [
+      65,
+      148,
+      166
+    ],
+    "height": 48,
+    "labelColor": "#4194A6",
+    "pixelRatio": 2,
+    "width": 48,
+    "x": 720,
+    "y": 192
+  },
+  "mi-laundry.png": {
+    "color": [
+      169,
+      149,
+      73
+    ],
+    "height": 48,
+    "labelColor": "#A99549",
+    "pixelRatio": 2,
+    "width": 48,
+    "x": 0,
+    "y": 240
+  },
+  "mi-lawyer.png": {
+    "color": [
+      122,
+      127,
+      136
+    ],
+    "height": 48,
+    "labelColor": "#7A7F88",
+    "pixelRatio": 2,
+    "width": 48,
+    "x": 48,
+    "y": 240
+  },
+  "mi-library.png": {
+    "color": [
+      129,
+      112,
+      103
+    ],
+    "height": 48,
+    "labelColor": "#817067",
+    "pixelRatio": 2,
+    "width": 48,
+    "x": 96,
+    "y": 240
+  },
+  "mi-liquor-store.png": {
+    "color": [
+      180,
+      128,
+      81
+    ],
+    "height": 48,
+    "labelColor": "#B48051",
+    "pixelRatio": 2,
+    "width": 48,
+    "x": 144,
+    "y": 240
+  },
+  "mi-local-government.png": {
+    "color": [
+      111,
+      127,
+      172
+    ],
+    "height": 48,
+    "labelColor": "#6F7FAC",
+    "pixelRatio": 2,
+    "width": 48,
+    "x": 192,
+    "y": 240
+  },
+  "mi-locksmith.png": {
+    "color": [
+      169,
+      149,
+      71
+    ],
+    "height": 48,
+    "labelColor": "#A99547",
+    "pixelRatio": 2,
+    "width": 48,
+    "x": 240,
+    "y": 240
+  },
+  "mi-lodging.png": {
+    "color": [
+      137,
+      106,
+      175
+    ],
+    "height": 48,
+    "labelColor": "#896AAF",
+    "pixelRatio": 2,
+    "width": 48,
+    "x": 288,
+    "y": 240
+  },
+  "mi-low-vision-access.png": {
+    "color": [
+      122,
+      127,
+      136
+    ],
+    "height": 48,
+    "labelColor": "#7A7F88",
+    "pixelRatio": 2,
+    "width": 48,
+    "x": 336,
+    "y": 240
+  },
+  "mi-male.png": {
+    "color": [
+      122,
+      127,
+      136
+    ],
+    "height": 48,
+    "labelColor": "#7A7F88",
+    "pixelRatio": 2,
+    "width": 48,
+    "x": 384,
+    "y": 240
+  },
+  "mi-marina.png": {
+    "color": [
+      73,
+      120,
+      180
+    ],
+    "height": 48,
+    "labelColor": "#4978B4",
+    "pixelRatio": 2,
+    "width": 48,
+    "x": 432,
+    "y": 240
+  },
+  "mi-mosque.png": {
+    "color": [
+      129,
+      113,
+      105
+    ],
+    "height": 48,
+    "labelColor": "#817169",
+    "pixelRatio": 2,
+    "width": 48,
+    "x": 480,
+    "y": 240
+  },
+  "mi-motobike-trail.png": {
     "color": [
       124,
       129,
@@ -1424,6 +1190,240 @@
     ],
     "height": 48,
     "labelColor": "#7C818A",
+    "pixelRatio": 2,
+    "width": 48,
+    "x": 528,
+    "y": 240
+  },
+  "mi-movie-rental.png": {
+    "color": [
+      171,
+      111,
+      158
+    ],
+    "height": 48,
+    "labelColor": "#AB6F9E",
+    "pixelRatio": 2,
+    "width": 48,
+    "x": 576,
+    "y": 240
+  },
+  "mi-movie-theater.png": {
+    "color": [
+      171,
+      118,
+      160
+    ],
+    "height": 48,
+    "labelColor": "#AB76A0",
+    "pixelRatio": 2,
+    "width": 48,
+    "x": 624,
+    "y": 240
+  },
+  "mi-moving-company.png": {
+    "color": [
+      126,
+      131,
+      139
+    ],
+    "height": 48,
+    "labelColor": "#7E838B",
+    "pixelRatio": 2,
+    "width": 48,
+    "x": 672,
+    "y": 240
+  },
+  "mi-museum.png": {
+    "color": [
+      129,
+      112,
+      104
+    ],
+    "height": 48,
+    "labelColor": "#817068",
+    "pixelRatio": 2,
+    "width": 48,
+    "x": 720,
+    "y": 240
+  },
+  "mi-natural-feature.png": {
+    "color": [
+      134,
+      120,
+      112
+    ],
+    "height": 48,
+    "labelColor": "#867870",
+    "pixelRatio": 2,
+    "width": 48,
+    "x": 0,
+    "y": 288
+  },
+  "mi-night-club.png": {
+    "color": [
+      170,
+      105,
+      156
+    ],
+    "height": 48,
+    "labelColor": "#AA699C",
+    "pixelRatio": 2,
+    "width": 48,
+    "x": 48,
+    "y": 288
+  },
+  "mi-office.png": {
+    "color": [
+      135,
+      139,
+      146
+    ],
+    "height": 48,
+    "labelColor": "#878B92",
+    "pixelRatio": 2,
+    "width": 48,
+    "x": 96,
+    "y": 288
+  },
+  "mi-open-captioning.png": {
+    "color": [
+      123,
+      128,
+      137
+    ],
+    "height": 48,
+    "labelColor": "#7B8089",
+    "pixelRatio": 2,
+    "width": 48,
+    "x": 144,
+    "y": 288
+  },
+  "mi-painter.png": {
+    "color": [
+      124,
+      129,
+      138
+    ],
+    "height": 48,
+    "labelColor": "#7C818A",
+    "pixelRatio": 2,
+    "width": 48,
+    "x": 192,
+    "y": 288
+  },
+  "mi-park.png": {
+    "color": [
+      104,
+      144,
+      112
+    ],
+    "height": 48,
+    "labelColor": "#689070",
+    "pixelRatio": 2,
+    "width": 48,
+    "x": 240,
+    "y": 288
+  },
+  "mi-parking.png": {
+    "color": [
+      78,
+      122,
+      180
+    ],
+    "height": 48,
+    "labelColor": "#4E7AB4",
+    "pixelRatio": 2,
+    "width": 48,
+    "x": 288,
+    "y": 288
+  },
+  "mi-pet-store.png": {
+    "color": [
+      168,
+      148,
+      65
+    ],
+    "height": 48,
+    "labelColor": "#A89441",
+    "pixelRatio": 2,
+    "width": 48,
+    "x": 336,
+    "y": 288
+  },
+  "mi-pharmacy.png": {
+    "color": [
+      174,
+      80,
+      112
+    ],
+    "height": 48,
+    "labelColor": "#AE5070",
+    "pixelRatio": 2,
+    "width": 48,
+    "x": 384,
+    "y": 288
+  },
+  "mi-physiotherapist.png": {
+    "color": [
+      174,
+      86,
+      116
+    ],
+    "height": 48,
+    "labelColor": "#AE5674",
+    "pixelRatio": 2,
+    "width": 48,
+    "x": 432,
+    "y": 288
+  },
+  "mi-place-of-worship.png": {
+    "color": [
+      130,
+      114,
+      106
+    ],
+    "height": 48,
+    "labelColor": "#82726A",
+    "pixelRatio": 2,
+    "width": 48,
+    "x": 480,
+    "y": 288
+  },
+  "mi-playground.png": {
+    "color": [
+      168,
+      147,
+      58
+    ],
+    "height": 48,
+    "labelColor": "#A8933A",
+    "pixelRatio": 2,
+    "width": 48,
+    "x": 528,
+    "y": 288
+  },
+  "mi-plumber.png": {
+    "color": [
+      124,
+      129,
+      138
+    ],
+    "height": 48,
+    "labelColor": "#7C818A",
+    "pixelRatio": 2,
+    "width": 48,
+    "x": 576,
+    "y": 288
+  },
+  "mi-police.png": {
+    "color": [
+      133,
+      137,
+      145
+    ],
+    "height": 48,
+    "labelColor": "#858991",
     "pixelRatio": 2,
     "width": 48,
     "x": 624,
@@ -1431,12 +1431,12 @@
   },
   "mi-political.png": {
     "color": [
-      111,
-      127,
-      176
+      109,
+      125,
+      172
     ],
     "height": 48,
-    "labelColor": "#6F7FB0",
+    "labelColor": "#6D7DAC",
     "pixelRatio": 2,
     "width": 48,
     "x": 672,
@@ -1444,12 +1444,12 @@
   },
   "mi-post-box.png": {
     "color": [
-      121,
-      127,
-      136
+      128,
+      133,
+      141
     ],
     "height": 48,
-    "labelColor": "#797F88",
+    "labelColor": "#80858D",
     "pixelRatio": 2,
     "width": 48,
     "x": 720,
@@ -1457,12 +1457,12 @@
   },
   "mi-post-office.png": {
     "color": [
-      124,
-      129,
-      138
+      131,
+      136,
+      143
     ],
     "height": 48,
-    "labelColor": "#7C818A",
+    "labelColor": "#83888F",
     "pixelRatio": 2,
     "width": 48,
     "x": 0,
@@ -1470,12 +1470,12 @@
   },
   "mi-rafting.png": {
     "color": [
-      72,
-      155,
-      172
+      69,
+      150,
+      166
     ],
     "height": 48,
-    "labelColor": "#489BAC",
+    "labelColor": "#4596A6",
     "pixelRatio": 2,
     "width": 48,
     "x": 48,
@@ -1483,12 +1483,12 @@
   },
   "mi-real-estate-agency.png": {
     "color": [
-      172,
-      150,
-      63
+      168,
+      147,
+      64
     ],
     "height": 48,
-    "labelColor": "#AC963F",
+    "labelColor": "#A89340",
     "pixelRatio": 2,
     "width": 48,
     "x": 96,
@@ -1496,12 +1496,12 @@
   },
   "mi-residential-high.png": {
     "color": [
-      119,
-      126,
-      143
+      127,
+      133,
+      147
     ],
     "height": 48,
-    "labelColor": "#777E8F",
+    "labelColor": "#7F8593",
     "pixelRatio": 2,
     "width": 48,
     "x": 144,
@@ -1509,12 +1509,12 @@
   },
   "mi-residential-low.png": {
     "color": [
-      114,
       121,
-      139
+      127,
+      143
     ],
     "height": 48,
-    "labelColor": "#72798B",
+    "labelColor": "#797F8F",
     "pixelRatio": 2,
     "width": 48,
     "x": 192,
@@ -1522,12 +1522,12 @@
   },
   "mi-restaurant.png": {
     "color": [
-      183,
+      180,
       124,
-      70
+      72
     ],
     "height": 48,
-    "labelColor": "#B77C46",
+    "labelColor": "#B47C48",
     "pixelRatio": 2,
     "width": 48,
     "x": 240,
@@ -1536,11 +1536,11 @@
   "mi-roofing-contractor.png": {
     "color": [
       119,
-      124,
+      125,
       134
     ],
     "height": 48,
-    "labelColor": "#777C86",
+    "labelColor": "#777D86",
     "pixelRatio": 2,
     "width": 48,
     "x": 288,
@@ -1548,12 +1548,12 @@
   },
   "mi-rv-park.png": {
     "color": [
-      83,
-      155,
-      97
+      87,
+      154,
+      100
     ],
     "height": 48,
-    "labelColor": "#539B61",
+    "labelColor": "#579A64",
     "pixelRatio": 2,
     "width": 48,
     "x": 336,
@@ -1561,12 +1561,12 @@
   },
   "mi-sailing.png": {
     "color": [
-      68,
-      152,
-      170
+      70,
+      150,
+      167
     ],
     "height": 48,
-    "labelColor": "#4498AA",
+    "labelColor": "#4696A7",
     "pixelRatio": 2,
     "width": 48,
     "x": 384,
@@ -1574,12 +1574,12 @@
   },
   "mi-school.png": {
     "color": [
-      130,
-      112,
-      103
+      134,
+      120,
+      112
     ],
     "height": 48,
-    "labelColor": "#827067",
+    "labelColor": "#867870",
     "pixelRatio": 2,
     "width": 48,
     "x": 432,
@@ -1587,12 +1587,12 @@
   },
   "mi-scuba-diving.png": {
     "color": [
-      59,
-      148,
-      167
+      60,
+      147,
+      165
     ],
     "height": 48,
-    "labelColor": "#3B94A7",
+    "labelColor": "#3C93A5",
     "pixelRatio": 2,
     "width": 48,
     "x": 480,
@@ -1600,12 +1600,12 @@
   },
   "mi-shopping-mall.png": {
     "color": [
-      170,
-      148,
-      58
+      168,
+      146,
+      60
     ],
     "height": 48,
-    "labelColor": "#AA943A",
+    "labelColor": "#A8923C",
     "pixelRatio": 2,
     "width": 48,
     "x": 528,
@@ -1613,12 +1613,12 @@
   },
   "mi-sign-language.png": {
     "color": [
-      124,
-      129,
+      125,
+      130,
       138
     ],
     "height": 48,
-    "labelColor": "#7C818A",
+    "labelColor": "#7D828A",
     "pixelRatio": 2,
     "width": 48,
     "x": 576,
@@ -1627,11 +1627,11 @@
   "mi-skateboarding.png": {
     "color": [
       82,
-      154,
-      96
+      152,
+      95
     ],
     "height": 48,
-    "labelColor": "#529A60",
+    "labelColor": "#52985F",
     "pixelRatio": 2,
     "width": 48,
     "x": 624,
@@ -1640,11 +1640,11 @@
   "mi-ski-jumping.png": {
     "color": [
       80,
-      153,
+      152,
       94
     ],
     "height": 48,
-    "labelColor": "#50995E",
+    "labelColor": "#50985E",
     "pixelRatio": 2,
     "width": 48,
     "x": 672,
@@ -1652,12 +1652,12 @@
   },
   "mi-skiing.png": {
     "color": [
-      81,
-      154,
-      95
+      82,
+      152,
+      96
     ],
     "height": 48,
-    "labelColor": "#519A5F",
+    "labelColor": "#529860",
     "pixelRatio": 2,
     "width": 48,
     "x": 720,
@@ -1665,12 +1665,12 @@
   },
   "mi-sledding.png": {
     "color": [
-      82,
-      154,
+      83,
+      153,
       96
     ],
     "height": 48,
-    "labelColor": "#529A60",
+    "labelColor": "#539960",
     "pixelRatio": 2,
     "width": 48,
     "x": 0,
@@ -1679,11 +1679,11 @@
   "mi-snow-shoeing.png": {
     "color": [
       84,
-      155,
-      98
+      153,
+      97
     ],
     "height": 48,
-    "labelColor": "#549B62",
+    "labelColor": "#549961",
     "pixelRatio": 2,
     "width": 48,
     "x": 48,
@@ -1691,12 +1691,12 @@
   },
   "mi-snowboarding.png": {
     "color": [
-      84,
-      155,
+      85,
+      153,
       98
     ],
     "height": 48,
-    "labelColor": "#549B62",
+    "labelColor": "#559962",
     "pixelRatio": 2,
     "width": 48,
     "x": 96,
@@ -1704,12 +1704,12 @@
   },
   "mi-snowmobile.png": {
     "color": [
-      84,
-      155,
-      98
+      87,
+      154,
+      100
     ],
     "height": 48,
-    "labelColor": "#549B62",
+    "labelColor": "#579A64",
     "pixelRatio": 2,
     "width": 48,
     "x": 144,
@@ -1718,11 +1718,11 @@
   "mi-spa.png": {
     "color": [
       67,
-      152,
-      170
+      149,
+      166
     ],
     "height": 48,
-    "labelColor": "#4398AA",
+    "labelColor": "#4395A6",
     "pixelRatio": 2,
     "width": 48,
     "x": 192,
@@ -1730,12 +1730,12 @@
   },
   "mi-stadium.png": {
     "color": [
-      84,
-      155,
-      97
+      87,
+      154,
+      100
     ],
     "height": 48,
-    "labelColor": "#549B61",
+    "labelColor": "#579A64",
     "pixelRatio": 2,
     "width": 48,
     "x": 240,
@@ -1743,12 +1743,12 @@
   },
   "mi-storage.png": {
     "color": [
-      127,
-      132,
-      142
+      136,
+      140,
+      147
     ],
     "height": 48,
-    "labelColor": "#7F848E",
+    "labelColor": "#888C93",
     "pixelRatio": 2,
     "width": 48,
     "x": 288,
@@ -1756,12 +1756,12 @@
   },
   "mi-store.png": {
     "color": [
-      172,
-      149,
-      61
+      168,
+      146,
+      60
     ],
     "height": 48,
-    "labelColor": "#AC953D",
+    "labelColor": "#A8923C",
     "pixelRatio": 2,
     "width": 48,
     "x": 336,
@@ -1769,12 +1769,12 @@
   },
   "mi-subway-station.png": {
     "color": [
-      79,
+      82,
       125,
-      184
+      180
     ],
     "height": 48,
-    "labelColor": "#4F7DB8",
+    "labelColor": "#527DB4",
     "pixelRatio": 2,
     "width": 48,
     "x": 384,
@@ -1783,11 +1783,11 @@
   "mi-surfing.png": {
     "color": [
       61,
-      149,
-      167
+      147,
+      165
     ],
     "height": 48,
-    "labelColor": "#3D95A7",
+    "labelColor": "#3D93A5",
     "pixelRatio": 2,
     "width": 48,
     "x": 432,
@@ -1796,11 +1796,11 @@
   "mi-swimming.png": {
     "color": [
       126,
-      107,
-      98
+      109,
+      100
     ],
     "height": 48,
-    "labelColor": "#7E6B62",
+    "labelColor": "#7E6D64",
     "pixelRatio": 2,
     "width": 48,
     "x": 480,
@@ -1810,10 +1810,10 @@
     "color": [
       127,
       109,
-      99
+      100
     ],
     "height": 48,
-    "labelColor": "#7F6D63",
+    "labelColor": "#7F6D64",
     "pixelRatio": 2,
     "width": 48,
     "x": 528,
@@ -1821,12 +1821,12 @@
   },
   "mi-taxi-stand.png": {
     "color": [
-      76,
-      122,
-      183
+      82,
+      125,
+      180
     ],
     "height": 48,
-    "labelColor": "#4C7AB7",
+    "labelColor": "#527DB4",
     "pixelRatio": 2,
     "width": 48,
     "x": 576,
@@ -1834,12 +1834,12 @@
   },
   "mi-tennis.png": {
     "color": [
-      83,
-      155,
+      84,
+      153,
       97
     ],
     "height": 48,
-    "labelColor": "#539B61",
+    "labelColor": "#549961",
     "pixelRatio": 2,
     "width": 48,
     "x": 624,
@@ -1847,12 +1847,12 @@
   },
   "mi-toilet.png": {
     "color": [
-      130,
-      135,
-      144
+      129,
+      133,
+      142
     ],
     "height": 48,
-    "labelColor": "#828790",
+    "labelColor": "#81858E",
     "pixelRatio": 2,
     "width": 48,
     "x": 672,
@@ -1873,12 +1873,12 @@
   },
   "mi-trail-walking.png": {
     "color": [
-      83,
-      155,
+      84,
+      153,
       97
     ],
     "height": 48,
-    "labelColor": "#539B61",
+    "labelColor": "#549961",
     "pixelRatio": 2,
     "width": 48,
     "x": 0,
@@ -1886,12 +1886,12 @@
   },
   "mi-train-station.png": {
     "color": [
-      72,
+      76,
       121,
-      182
+      180
     ],
     "height": 48,
-    "labelColor": "#4879B6",
+    "labelColor": "#4C79B4",
     "pixelRatio": 2,
     "width": 48,
     "x": 48,
@@ -1899,12 +1899,12 @@
   },
   "mi-transit-station.png": {
     "color": [
-      76,
-      123,
-      184
+      75,
+      121,
+      180
     ],
     "height": 48,
-    "labelColor": "#4C7BB8",
+    "labelColor": "#4B79B4",
     "pixelRatio": 2,
     "width": 48,
     "x": 96,
@@ -1912,12 +1912,12 @@
   },
   "mi-travel-agency.png": {
     "color": [
-      140,
-      110,
-      178
+      144,
+      118,
+      176
     ],
     "height": 48,
-    "labelColor": "#8C6EB2",
+    "labelColor": "#9076B0",
     "pixelRatio": 2,
     "width": 48,
     "x": 144,
@@ -1925,12 +1925,12 @@
   },
   "mi-unisex.png": {
     "color": [
-      123,
-      128,
-      138
+      122,
+      127,
+      136
     ],
     "height": 48,
-    "labelColor": "#7B808A",
+    "labelColor": "#7A7F88",
     "pixelRatio": 2,
     "width": 48,
     "x": 192,
@@ -1938,12 +1938,12 @@
   },
   "mi-university.png": {
     "color": [
-      126,
-      109,
-      99
+      132,
+      116,
+      108
     ],
     "height": 48,
-    "labelColor": "#7E6D63",
+    "labelColor": "#84746C",
     "pixelRatio": 2,
     "width": 48,
     "x": 240,
@@ -1951,12 +1951,12 @@
   },
   "mi-veterinary-care.png": {
     "color": [
-      176,
-      83,
-      116
+      174,
+      87,
+      118
     ],
     "height": 48,
-    "labelColor": "#B05374",
+    "labelColor": "#AE5776",
     "pixelRatio": 2,
     "width": 48,
     "x": 288,
@@ -1964,12 +1964,12 @@
   },
   "mi-viewing.png": {
     "color": [
-      128,
-      109,
-      100
+      126,
+      108,
+      99
     ],
     "height": 48,
-    "labelColor": "#806D64",
+    "labelColor": "#7E6C63",
     "pixelRatio": 2,
     "width": 48,
     "x": 336,
@@ -1977,12 +1977,12 @@
   },
   "mi-volume-control-telephone.png": {
     "color": [
-      123,
-      128,
-      138
+      122,
+      127,
+      136
     ],
     "height": 48,
-    "labelColor": "#7B808A",
+    "labelColor": "#7A7F88",
     "pixelRatio": 2,
     "width": 48,
     "x": 384,
@@ -1990,12 +1990,12 @@
   },
   "mi-walking.png": {
     "color": [
-      81,
-      153,
+      82,
+      152,
       95
     ],
     "height": 48,
-    "labelColor": "#51995F",
+    "labelColor": "#52985F",
     "pixelRatio": 2,
     "width": 48,
     "x": 432,
@@ -2004,11 +2004,11 @@
   "mi-waterskiing.png": {
     "color": [
       63,
-      151,
-      168
+      148,
+      166
     ],
     "height": 48,
-    "labelColor": "#3F97A8",
+    "labelColor": "#3F94A6",
     "pixelRatio": 2,
     "width": 48,
     "x": 480,
@@ -2016,12 +2016,12 @@
   },
   "mi-whale-watching.png": {
     "color": [
-      61,
-      149,
-      167
+      63,
+      148,
+      166
     ],
     "height": 48,
-    "labelColor": "#3D95A7",
+    "labelColor": "#3F94A6",
     "pixelRatio": 2,
     "width": 48,
     "x": 528,
@@ -2029,12 +2029,12 @@
   },
   "mi-wheelchair.png": {
     "color": [
-      122,
+      123,
       128,
       137
     ],
     "height": 48,
-    "labelColor": "#7A8089",
+    "labelColor": "#7B8089",
     "pixelRatio": 2,
     "width": 48,
     "x": 576,
@@ -2042,12 +2042,12 @@
   },
   "mi-wind-surfing.png": {
     "color": [
-      67,
-      152,
-      170
+      69,
+      150,
+      166
     ],
     "height": 48,
-    "labelColor": "#4398AA",
+    "labelColor": "#4596A6",
     "pixelRatio": 2,
     "width": 48,
     "x": 624,
@@ -2055,12 +2055,12 @@
   },
   "mi-zoo.png": {
     "color": [
-      172,
+      170,
       105,
-      157
+      156
     ],
     "height": 48,
-    "labelColor": "#AC699D",
+    "labelColor": "#AA699C",
     "pixelRatio": 2,
     "width": 48,
     "x": 672,

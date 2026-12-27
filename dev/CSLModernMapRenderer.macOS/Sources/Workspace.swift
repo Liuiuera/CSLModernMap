@@ -49,7 +49,7 @@ func resourceImage(_ name: String, folder: String? = nil) -> NSImage? {
     Bundle.main.url(forResource: name, withExtension: "png", subdirectory: folder).flatMap { NSImage(contentsOf: $0) }
 }
 let layerGroups: [(String, [(String, String)])] = [
-    ("底图", [("卫星影像", "globe.americas"), ("地形", "mountain.2"), ("水域", "water.waves")]),
+    ("底图", [("卫星影像", "globe.americas"), ("地形", "mountain.2"), ("水域", "water.waves"), ("林区", "leaf")]),
     ("城市", [("道路", "road.lanes"), ("建筑", "building.2"), ("铁路", "tram"), ("建成区", "square.dashed"), ("区域上色", "paintpalette"), ("路况", "car")]),
     ("交通", [("公共交通", "bus")]),
     ("文字与图标", MapSymbolCategory.allCases.map { ($0.title, $0.symbolName) }),
@@ -73,14 +73,21 @@ let layerGroups: [(String, [(String, String)])] = [
     let viewer = WebHost(channel: "cslPreview")
     lazy var rmp = RmpController(owner: self)
     lazy var cityGrowth = CityGrowthController(owner: self)
-    var snapshot: JSON = [:]
+    private(set) var snapshotVersion = 0
+    var snapshot: JSON = [:] { didSet { snapshotVersion += 1 } }
+    var mapReadWarnings: [String] = []
+    weak var mapReadNotice: NSTextView?
     var mapStatistics: JSON?
     var metadata: JSON = [:]
     var epoch = 0
     var sceneID = ""
     var revision = 0
+    var lastPreviewUiState: JSON?
     var context = "map" {
-        didSet { if context != oldValue { cityGrowth.close() } }
+        didSet {
+            if context != oldValue { cityGrowth.close() }
+            if (context == "metro") != (oldValue == "metro") { updateFileOpenMenu() }
+        }
     }
     var engineReady = false
     var engineBusy = false
@@ -114,6 +121,8 @@ let layerGroups: [(String, [(String, String)])] = [
     var themeEditor: ThemeEditor?
     var openingThemeEditor = false
     var openingPoiEditor = false
+    var openingTextEditor = false
+    var openingExport = false
     var showingSatelliteGuidance = false
     var presentedThemeUpdate = ""
     var poiEditor: PoiEditor?
@@ -170,13 +179,14 @@ let layerGroups: [(String, [(String, String)])] = [
     enum CanvasStatusKind { case message, progress, ready }
     private var statusKind: CanvasStatusKind = .message
     private var statusDismissed = true
+    private var statusMessage = ""
     var sidebarObservation: NSKeyValueObservation?
     var inspectorObservation: NSKeyValueObservation?
     lazy var layerNodes: [LayerNode] = zip(["base", "city", "transport", "labels", "regions", "other"], layerGroups).map { id, group in
         LayerNode(id: id, title: group.0, children: group.1.map { LayerNode(id: layerKeys[$0.0]!, title: $0.0, icon: $0.1) })
     }
     lazy var mapPlaceholder = PreviewPlaceholder(open: { [weak self] in self?.execute("打开城市…") },
-        cancel: { [weak self] in self?.cancelTask() },
+        cancel: { [weak self] in self?.cancelMapLoading() },
         retry: { [weak self] in self?.execute("重新启动交互预览") })
     private weak var canvasTools: NSView?
     let left = material(.sidebar, blending: .behindWindow)
@@ -193,8 +203,16 @@ let layerGroups: [(String, [(String, String)])] = [
     var rightItem: NSSplitViewItem!
     var page = 0
     var themes: [MapTheme] = []
+    var lastWindowDark = false
+    var appearancePending = false
+    var appearanceDialog = false
+    var pendingAppearancePreviews: [String: (NSImageView, NSTextField)] = [:]
     var gallery: NSPopover?
     private(set) var panels: [NSWindow] = []
+    func canPresentPanel(epoch generation: Int, context mode: String) -> Bool {
+        engineReady && !terminating && !terminationPending && pendingCityEditors == nil && epoch == generation && context == mode
+    }
+
     func registerPanel(_ panel: EditorWindow, retaining selector: AnyObject? = nil,
                        onClose: ((InterfaceController) -> Void)? = nil) {
         panels.append(panel)
@@ -258,10 +276,14 @@ let layerGroups: [(String, [(String, String)])] = [
         window.isReleasedWhenClosed = false; window.toolbarStyle = .unified
         window.titlebarAppearsTransparent = true
         root.wantsLayer = true
-        root.appearanceChanged = { [weak self] in self?.updateViewerAppearance() }
+        window.contentView = root
+        lastWindowDark = windowDark
+        root.appearanceChanged = { [weak self] in
+            self?.updateViewerAppearance()
+            self?.windowAppearanceChanged()
+        }
         window.isOpaque = false
         window.backgroundColor = .clear
-        window.contentView = root
         pin(material(.underWindowBackground, blending: .behindWindow), in: root)
         tabs.selectedSegment = 0; tabs.segmentStyle = .texturedRounded
         tabs.target = self; tabs.action = #selector(changePage)
@@ -447,7 +469,6 @@ let layerGroups: [(String, [(String, String)])] = [
             content.append(group)
         }
         bandContent(content)
-        updateCommands()
     }
     func buildSidebar() {
         prepareSidebar("map.layers")
@@ -608,11 +629,10 @@ let layerGroups: [(String, [(String, String)])] = [
     func showStatus(_ message: String, kind: CanvasStatusKind = .message, notice: String? = nil) {
         statusExpiry?.cancel()
         statusDismissed = false
-        status.stringValue = message
+        statusMessage = message
         statusNotice.stringValue = notice?.replacingOccurrences(of: "\n", with: " · ") ?? ""
         statusNotice.toolTip = notice
         statusKind = kind
-        statusIcon.isHidden = kind != .ready
         refreshStatusVisibility()
         guard kind == .ready, notice == nil else { return }
         statusExpiry = Task { @MainActor [weak self] in
@@ -631,18 +651,25 @@ let layerGroups: [(String, [(String, String)])] = [
     }
 
     func refreshStatusVisibility() {
-        statusDetails.isHidden = lastFailureDetails == nil || status.stringValue != localized("操作未完成")
-        statusCancel.isHidden = rmp.busy && context == "metro"
-            ? !rmp.canCancelGeneration : !busy || statusKind == .ready
+        let exporting = activeExport?.exporting == true
+        let showingExport = exporting && pendingCityEditors == nil && !fieldWriting && cityDraft?.working != true
+            && (mapPlaceholder.state == .ready || statusKind != .progress || statusDismissed)
+        let hidden = !showingExport && statusDismissed
+        let kind: CanvasStatusKind = showingExport ? .progress : statusKind
+        status.stringValue = showingExport ? activeExport?.taskTitle ?? "" : statusMessage
+        statusIcon.isHidden = kind != .ready
+        statusDetails.isHidden = showingExport || lastFailureDetails == nil || statusMessage != localized("操作未完成")
+        if exporting { statusCancel.isHidden = !showingExport || activeExport?.canCancel != true }
+        else { statusCancel.isHidden = rmp.busy && context == "metro" ? !rmp.canCancelGeneration : !busy || kind == .ready }
         let placementActive = rmpToolEnabled(.cancel)
         rmpPlacementLabel.superview?.isHidden = !placementActive
         if placementActive { rmpPlacementLabel.stringValue = rmp.placementHint }
-        status.superview?.isHidden = statusDismissed
-        statusNotice.isHidden = statusDismissed || statusNotice.stringValue.isEmpty
-        let canvasHidden = context == "metro" ? statusDismissed && !placementActive : statusDismissed
-            || (mapPlaceholder.state != .ready && statusDetails.isHidden && pendingCityEditors == nil && cityDraft?.working != true)
+        status.superview?.isHidden = hidden
+        statusNotice.isHidden = showingExport || hidden || statusNotice.stringValue.isEmpty
+        let canvasHidden = context == "metro" ? hidden && !placementActive : hidden
+            || (!showingExport && mapPlaceholder.state != .ready && statusDetails.isHidden && pendingCityEditors == nil && cityDraft?.working != true)
         canvasTools?.isHidden = canvasHidden
-        let showSpinner = statusKind == .progress && !statusDismissed && !canvasHidden
+        let showSpinner = kind == .progress && !hidden && !canvasHidden
         if statusSpinner.isHidden == showSpinner {
             statusSpinner.isHidden = !showSpinner
             if showSpinner { statusSpinner.startAnimation(nil) }
@@ -680,19 +707,34 @@ let layerGroups: [(String, [(String, String)])] = [
     @objc func showThemes(_ sender: NSButton) {
         let popover = NSPopover(); popover.behavior = .transient
         let vc = NSViewController()
-        var cards: [NSView] = []
-        for theme in themes {
-            let selected = theme.id == currentTheme?.id
-            let b = button(theme.name + (selected ? "  ✓" : ""), nil, #selector(selectTheme(_:)))
-            b.identifier = NSUserInterfaceItemIdentifier("theme:" + theme.id)
-            b.image = theme.thumbnail; b.image?.size = NSSize(width: 106, height: 72)
-            b.imagePosition = .imageAbove; b.bezelStyle = .regularSquare
-            b.setButtonType(.toggle); b.state = selected ? .on : .off
-            b.widthAnchor.constraint(equalToConstant: 126).isActive = true; b.heightAnchor.constraint(equalToConstant: 106).isActive = true
-            cards.append(b)
+        let settings = ActionButton(textValue(snapshot["themeAppearanceTitle"])) { [weak self] in
+            self?.gallery?.close()
+            self?.showThemeAppearance()
         }
-        let rows = stride(from: 0, to: cards.count, by: 3).map { row(Array(cards[$0..<min($0 + 3, cards.count)])) }
-        let content = column([label("地图主题", 14, .semibold)] + rows, gap: 12)
+        var rows: [NSView] = [row([label("地图主题", 14, .semibold), settings])]
+        let headings = object(snapshot["themeGroupLabels"])
+        for group in ["light", "dark", "personal"] {
+            let options = themes.filter { $0.group == group }
+            guard !options.isEmpty else { continue }
+            rows.append(label(textValue(headings[group]), 12, .semibold))
+            let cards: [NSView] = options.map { theme in
+                let selected = theme.id == currentTheme?.id
+                let b = NSButton(title: theme.galleryName + (selected ? "  ✓" : ""), target: self, action: #selector(selectTheme(_:)))
+                b.identifier = NSUserInterfaceItemIdentifier("theme:" + theme.id)
+                b.toolTip = theme.name
+                b.setAccessibilityLabel(theme.name)
+                b.image = theme.thumbnail; b.image?.size = NSSize(width: 106, height: 72)
+                b.imagePosition = .imageAbove; b.bezelStyle = .regularSquare
+                b.setButtonType(.toggle); b.state = selected ? .on : .off
+                b.widthAnchor.constraint(equalToConstant: 126).isActive = true
+                b.heightAnchor.constraint(equalToConstant: 106).isActive = true
+                return b
+            }
+            for start in stride(from: 0, to: cards.count, by: 3) {
+                rows.append(row(Array(cards[start..<min(start + 3, cards.count)])))
+            }
+        }
+        let content = column(rows, gap: 12)
         let scroll = NSScrollView(); scroll.drawsBackground = false; scroll.hasVerticalScroller = true; scroll.autohidesScrollers = true
         scroll.contentView = TopAlignedClipView(); scroll.contentView.drawsBackground = false
         content.edgeInsets = NSEdgeInsets(top: 18, left: 18, bottom: 18, right: 18)

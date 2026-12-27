@@ -1,13 +1,11 @@
 import type {ExpressionSpecification, Map as MapLibreMap} from 'maplibre-gl';
 import {completedRouteColor, missingRouteTrafficColor, trafficColor} from '../traffic-paint';
-import {cumulative, geo, edgesById, traversalPoints} from './geometry';
-import {routeStrokeFeatures, type RouteStroke} from './route-stroke';
-import {arrowOutlineWidth, turnArrowFeatures} from './turn-arrows';
-import type {DrivingCandidate, Edge, NavigationPackage, RouteResult} from './types';
+import {arrowOutlineWidth} from './turn-arrows';
+import type {DrivingProfile, Edge} from './types';
 
 export type NavigationRoadStyle = {
   properties: (edge: Edge) => Record<string, unknown>;
-  width: (casing: boolean) => ExpressionSpecification;
+  width: (casing: boolean, alternative?: boolean) => ExpressionSpecification;
   widthMeters: (edge: Edge) => number;
 };
 
@@ -25,61 +23,86 @@ const ids = {
   building: 'navigation-building', outline: 'navigation-building-outline', transit: 'navigation-transit',
   walk: 'navigation-walk', schematic: 'navigation-schematic', stops: 'navigation-stops',
   turn: 'navigation-turn-fill', turnOutline: 'navigation-turn-outline',
-  alternativeCasing: 'navigation-alternative-casing', alternativeRoad: 'navigation-alternative-road',
 };
 export const ROUTE_STOP_LAYER = ids.stops;
 export const routeLayerIds = Object.values(ids);
 const activeLayers = [[ids.casing, true], [ids.road, false]] as const;
-export const alternativeLayers = [[ids.alternativeCasing, true], [ids.alternativeRoad, false]] as const;
-export const roadLayers = [...activeLayers, ...alternativeLayers];
-export const selectableLayers = roadLayers.map(([id]) => id);
+export const searchRoadLayers = [['search-road-casing', true], ['search-road-fill', false]] as const;
+export const drivingSource = 'navigation-driving';
+const profiles: DrivingProfile[] = ['car-balanced', 'car-fastest', 'car-shortest'];
+const drivingLayers = profiles.map(profile => ({
+  profile, casing: `navigation-casing-${profile}`, road: `navigation-road-${profile}`,
+  turn: `navigation-turn-${profile}`, outline: `navigation-outline-${profile}`,
+}));
+const alternatives = [['navigation-alternative-casing', true], ['navigation-alternative-road', false]] as const;
+const roadLayers = [...activeLayers, ...searchRoadLayers, ...drivingLayers.flatMap(({casing, road}) => [[casing, true], [road, false]] as const)];
+// MapLibre 也会拾取透明图层，隐藏的主线不应扩大备选线的点击范围。
+export function selectableLayers(profile: DrivingProfile): string[] {
+  const {casing, road} = drivingLayers.find(layer => layer.profile === profile)!;
+  return [casing, road, ...alternatives.map(([id]) => id)];
+}
+const round = {'line-cap': 'round', 'line-join': 'round'} as const;
+export function routeRoadLine(style: NavigationRoadStyle, casing: boolean,
+  color: string | ExpressionSpecification = missingRouteTrafficColor) {
+  return {type: 'line' as const, layout: round, paint: {
+    'line-color': casing ? '#195ba5' : color, 'line-width': style.width(casing),
+  }};
+}
+const roads = ['GROUND', 'ELEVATED', 'TUNNEL'];
+const mode = (name: string): ExpressionSpecification => ['==', ['get', 'mode'], name];
 
-export function routeGeometry(network: NavigationPackage, selected: RouteResult, candidates: DrivingCandidate[],
-                              style: NavigationRoadStyle) {
-  const transit = selected.costProfile === 'transit';
-  const features: GeoJSON.Feature[] = [];
-  let selectedStrokes: GeoJSON.Feature[] = [], arrows: GeoJSON.Feature[] = [];
-  const data = transit ? network.transit! : network;
-  const byId = edgesById(data.edges);
-  const alternatives = transit ? [] : candidates.map(({route}) => route).filter(route => route !== selected);
-  for (const route of [...alternatives, selected]) {
-    const alternative = route !== selected;
-    const driving = !alternative && !transit;
-    const strokes: RouteStroke[] = [];
-    for (const traversal of route.traversals) {
-      const edge = byId.get(traversal.edgeId)!;
-      const points = traversalPoints(data, edge, traversal);
-      strokes.push({properties: {...style.properties(edge), alternative, routeProfile: route.costProfile,
-        mode: edge.mode, color: edge.color, schematic: edge.schematic ?? false, congestion: edge.congestion ?? -1},
-        edge, points, lengths: cumulative(points)});
-      if (edge.mode === 'RIDE') for (const [node, name] of [[edge.fromNode, edge.fromStop], [edge.toNode, edge.toStop]] as const)
-        features.push({type: 'Feature', properties: {mode: 'STOP', color: edge.color, sourceKind: 'stop', sourceId: node.slice(5), name},
-          geometry: {type: 'Point', coordinates: geo(data.nodes[node])}});
+// 图层筛选固定，切换只改常量透明度，不触发重新切片。主线覆盖下方更窄的备选线。
+export function addDrivingLayers(map: MapLibreMap, style: NavigationRoadStyle, data: GeoJSON.FeatureCollection): void {
+  const source = drivingSource;
+  map.addSource(source, {type: 'geojson', data, tolerance: 0});
+  const line = {'line-opacity': 0, 'line-opacity-transition': {duration: 0}};
+  // 随瓦片缩放级别选取预制线，缩放和切换候选都不重写数据源。
+  const roadFilter: ExpressionSpecification = ['case', ['<', ['zoom'], 15], mode('OVERVIEW'),
+    ['in', ['get', 'mode'], ['literal', roads]]];
+  for (const [id, casing] of alternatives)
+    map.addLayer({id, type: 'line', source, filter: roadFilter, layout: round,
+      paint: {...line, 'line-color': casing ? '#869AAE' : alternativeRouteColor, 'line-width': style.width(casing, true)}});
+  for (const {profile, casing, road, turn, outline} of drivingLayers) {
+    const match: ExpressionSpecification = ['==', ['get', 'routeProfile'], profile];
+    const filter: ExpressionSpecification = ['all', match, roadFilter];
+    for (const [id, outer] of [[casing, true], [road, false]] as const) {
+      const stroke = routeRoadLine(style, outer, currentRouteColor);
+      map.addLayer({id, source, filter, ...stroke, paint: {...stroke.paint, ...line}});
     }
-    const roadFeatures = routeStrokeFeatures(strokes, driving ? 2 : Infinity)
-      .map((feature, id) => ({...feature, id: alternative ? `${route.costProfile}:${id}` : id}));
-    features.push(...roadFeatures);
-    if (driving) {
-      selectedStrokes = roadFeatures;
-      arrows = turnArrowFeatures(network, selected, strokes, style.widthMeters);
-    }
+    const arrow: ExpressionSpecification = ['all', match, mode('TURN_ARROW'), ['>=', ['zoom'], ['get', 'minZoom']]];
+    map.addLayer({id: turn, type: 'fill', source, filter: arrow,
+      paint: {'fill-color': '#ffffff', 'fill-opacity': 0, 'fill-opacity-transition': {duration: 0}}});
+    map.addLayer({id: outline, type: 'line', source, filter: arrow, layout: {'line-join': 'round'},
+      paint: {...line, 'line-color': '#195ba5', 'line-width': arrowOutlineWidth}});
   }
-  features.push(...arrows);
-  return {features, strokes: selectedStrokes, arrows};
+}
+
+export function showDrivingRoute(map: MapLibreMap, selected: DrivingProfile | null): void {
+  for (const [id] of alternatives) map.setPaintProperty(id, 'line-opacity', selected ? 1 : 0);
+  for (const {profile, casing, road, turn, outline} of drivingLayers) {
+    const opacity = profile === selected ? 1 : 0;
+    for (const id of [casing, road, outline]) map.setPaintProperty(id, 'line-opacity', opacity);
+    map.setPaintProperty(turn, 'fill-opacity', opacity);
+  }
+}
+
+export function removeDrivingLayers(map: MapLibreMap): void {
+  for (const [id] of alternatives) map.removeLayer(id);
+  for (const {casing, road, turn, outline} of drivingLayers)
+    for (const id of [casing, road, turn, outline]) map.removeLayer(id);
+  map.removeSource(drivingSource);
+}
+
+export function refreshRoadWidths(map: MapLibreMap, style: NavigationRoadStyle): void {
+  for (const layers of [roadLayers, alternatives])
+    for (const [id, casing] of layers)
+      if (map.getLayer(id)) map.setPaintProperty(id, 'line-width', style.width(casing, layers === alternatives));
 }
 
 export function addRouteLayers(map: MapLibreMap, style: NavigationRoadStyle): void {
-  const round = {'line-cap': 'round', 'line-join': 'round'} as const;
-  const mode = (name: string): ExpressionSpecification => ['==', ['get', 'mode'], name];
-  const roads = ['GROUND', 'ELEVATED', 'TUNNEL'];
-  for (const [id, casing] of alternativeLayers)
-    map.addLayer({id, type: 'line', source: 'navigation', filter: ['==', ['get', 'alternative'], true],
-      layout: round, paint: {'line-color': casing ? '#869AAE' : alternativeRouteColor, 'line-opacity': 1,
-        'line-color-transition': {duration: 0}, 'line-width': style.width(casing)}});
   for (const [id, casing] of activeLayers)
     map.addLayer({id, type: 'line', source: 'navigation', layout: round,
-      filter: ['all', ['!=', ['get', 'alternative'], true],
-        ['in', ['get', 'mode'], ['literal', casing ? [...roads, 'RIDE'] : roads]]],
+      filter: ['in', ['get', 'mode'], ['literal', casing ? [...roads, 'RIDE'] : roads]],
       paint: casing ? {'line-color': ['case', mode('RIDE'), '#ffffff', '#195ba5'], 'line-width': style.width(true)}
         : {'line-color': currentRouteColor, 'line-color-transition': {duration: 0}, 'line-width': style.width(false)}});
   map.addLayer({id: ids.access, type: 'line', source: 'navigation', filter: mode('ACCESS'), paint: {'line-color': '#64748b', 'line-width': 2, 'line-dasharray': [2, 2]}});

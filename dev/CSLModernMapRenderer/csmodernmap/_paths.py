@@ -153,7 +153,7 @@ def legacy_macos_writable_dir() -> Path | None:
 _MACOS_MIGRATE_FILES = (
     "settings.json", "views.json", "poi_mapping.override.yaml",
 )
-_MACOS_MIGRATE_DIRS = ("custom_fonts", "user_icon_libraries")
+_MACOS_MIGRATE_DIRS = ("user_icon_libraries",)
 
 _MACOS_MIGRATION_DONE = False
 
@@ -205,8 +205,3 @@ def writable_dir() -> Path:
             _migrate_macos_writable_files(target)
         return target
     return _outer_program_dir()
-
-
-def user_fonts_dir() -> Path:
-    """用户自定义字体目录，可写且不随 Windows 程序版本变化。"""
-    return user_data_dir() / "custom_fonts"

@@ -19,6 +19,7 @@
 from dataclasses import dataclass
 
 from csmodernmap.i18n import tr
+from csmodernmap.services.forest import DEFAULT_COVERAGE, THRESHOLDS
 from csmodernmap.terrain import TERRAIN_MODES, normalize_terrain_mode
 
 
@@ -74,6 +75,7 @@ FIELDS = {
  'terrain.mode': choice('terrain.mode', *TERRAIN_MODES),
  'terrain.color': color('terrain.color', '#EBF0CF'),
  'terrain.forest': color('terrain.forest', '#BFE89D'),
+ 'forest.coverage': Field('forest.coverage', DEFAULT_COVERAGE, choices=tuple(THRESHOLDS)),
  'terrain.shade': number('terrain.shade', 30, 0, 100),
  'terrain.sun': number('terrain.sun', 315, 0, 360),
  'water.color': color('water.color', '#8DDBF6'),
@@ -102,7 +104,7 @@ FIELDS = {
  'transport.merge': toggle('transport.merge'),
  'transport.distance': number('transport.distance', 48, 0, 200),
  'transport.mask': number('transport.mask', 70, 0, 100),
- 'poi.set': choice('poi.set', 'modern', 'modern-dark'),
+ 'poi.set': choice('poi.set', 'modern', 'modern-dark', 'line'),
  'poi.size': number('poi.size', 24, 0, 1e300),
  'poi.game_names': toggle('poi.game_names', False),
  'poi.font': Field('poi.font', 'SimHei', 'font'),
@@ -192,6 +194,7 @@ TRANSIT_TYPES: tuple = (
 LAYER_TITLE_KEYS = {
  'satellite': 'gui.layer.title.satellite',
  'terrain': 'gui.layer.title.terrain',
+ 'forest': 'gui.layer.forest',
  'water': 'gui.layer.title.water',
  'road': 'gui.layer.title.road',
  'building': 'gui.layer.title.building',

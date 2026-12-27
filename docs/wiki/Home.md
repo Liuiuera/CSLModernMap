@@ -4,7 +4,7 @@
 
 **[制作第一张地图](Quick-Start.md)**　·　[已有地图文件](Workspace-and-Files.md)　·　[English](Getting-Started.md)
 
-本指南以 **CMM 6.8 开发版**（主线提交 `2c1cfb2`）为基线。核对的构建仍显示 6.7.5。中文步骤按 Windows 经典模式编排。使用 Mac 时，请参阅 [Mac 上的 CMM](Mac.md)。[查看核对范围](../maintenance/CMM-6.8.md)
+本指南以 **CMM 6.8 开发版**（主线提交 `9d4b7e5f`）为基线。核对的构建仍显示 6.7.5。中文步骤按 Windows 经典模式编排。使用 Mac 时，请参阅 [Mac 上的 CMM](Mac.md)。[查看核对范围](../maintenance/CMM-6.8.md)
 
 ## 浏览城市
 

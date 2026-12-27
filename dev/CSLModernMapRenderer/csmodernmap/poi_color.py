@@ -13,15 +13,14 @@ from .services.poi.direct_mapping import load_mapping, entry_key
 _RESOLVER_KEY = "poi_color_resolver"
 
 
-def mix_white(rgb, amount: float):
-    """将 RGB 颜色按指定比例与白色混合。"""
+def mix_color(rgb, amount: float, target=(255, 255, 255)):
+    """将 RGB 颜色按指定比例混向目标色，默认提亮到白色。"""
     amount = min(max(float(amount), 0.0), 1.0)
-    factor, white = 1.0 - amount, 255 * amount
-    return tuple(round(c * factor + white) for c in rgb)
+    return tuple(round(c * (1 - amount) + t * amount) for c, t in zip(rgb, target))
 
 
 def poi_contrast(buildings_cfg: dict) -> float:
-    """返回 POI 共用的色调对比度，零为白色，一为图标原色。"""
+    """零为底色，一为图标原色。"""
     tint = (buildings_cfg or {}).get("poi_tint", {}) or {}
     try:
         value = float(tint.get("contrast", 0.30))
@@ -30,9 +29,11 @@ def poi_contrast(buildings_cfg: dict) -> float:
     return min(max(value, 0.0), 1.0)
 
 
-def poi_tint_mix_white(buildings_cfg: dict) -> float:
-    """把对比度转换为渲染器的白色混合系数。"""
-    return 1.0 - poi_contrast(buildings_cfg)
+def poi_tint_base(style: dict) -> str:
+    """深色底图用建筑默认色柔化图标颜色，旧主题保持混白。"""
+    if style.get("canvas", {}).get("dark_overlays"):
+        return style["buildings"]["default"]
+    return "#FFFFFF"
 
 
 def dominant_icon_rgb(image: Image.Image) -> tuple[int, int, int]:
@@ -80,18 +81,23 @@ class POIColorResolver:
         from poi_icon_utils import POIIconMap
 
         self.icons_dir = os.path.normpath(str(icons_library_dir("cn_icons")))
-        self.icon_map = POIIconMap(os.path.join(self.icons_dir, "icons_map.json"),
+        catalog = os.path.join(self.icons_dir, "icons_map.json")
+        appearance = cfg.get("appearance", "light")
+        self.icon_map = POIIconMap(catalog,
                                    mapping_path=cfg.get("_poi_mapping_override"),
-                                   appearance=cfg.get("appearance", "light"))
+                                   appearance=appearance)
+        # 单色线条仅用于图案，建筑与区域仍使用类别色。
+        self._color_map = POIIconMap(catalog) if appearance == "line" else self.icon_map
         self.mapping = mapping if mapping is not None else load_mapping(cfg.get("_poi_mapping_override"))
         self.icon_map.direct_mapping = self.mapping
+        self._color_map.direct_mapping = self.mapping
         self._colors = colors if colors is not None else {}
 
     def icon_rgb(self, icon_id: str) -> tuple[int, int, int]:
         cached = self._colors.get(icon_id)
         if cached is not None:
             return cached
-        raw = self.icon_map.render_icon(icon_id)
+        raw = self._color_map.render_icon(icon_id)
         rgb = dominant_icon_rgb(raw) if raw is not None else (80, 85, 100)
         self._colors[icon_id] = rgb
         return rgb

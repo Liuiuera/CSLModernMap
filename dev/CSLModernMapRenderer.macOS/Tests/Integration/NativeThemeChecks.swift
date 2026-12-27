@@ -2,10 +2,16 @@ import AppKit
 
 @MainActor extension NativeSmoke {
     func inspectThemes() async throws {
-        let expected = ["modern", "urban_white", "bright", "warm_natural", "satellite", "dark", "vintage"]
+        let expected = ["modern", "modern_dark", "urban_white", "urban_white_dark",
+                        "bright", "bright_dark", "warm_natural", "warm_natural_dark",
+                        "satellite", "dark", "vintage", "vintage_dark"]
         let builtins = array(owner.snapshot["themes"]).filter { $0["builtin"] as? Bool == true }
-        try requireLayout(builtins.map { textValue($0["id"]) } == expected, "seven canonical themes")
-        try requireLayout(owner.themes.filter { expected.contains($0.id) }.allSatisfy { $0.thumbnail != nil }, "seven theme thumbnails")
+        try requireLayout(builtins.map { textValue($0["id"]) } == expected, "canonical themes and dark variants")
+        try requireLayout(expected.allSatisfy { id in owner.themes.contains { $0.id == id && $0.thumbnail != nil } }, "built-in theme thumbnails")
+        let lightNames = owner.themes.filter { $0.group == "light" }.map { $0.galleryName }
+        let darkNames = owner.themes.filter { $0.group == "dark" }.map { $0.galleryName }
+        try requireLayout(lightNames.count == 6 && darkNames.count == 6 &&
+                          Set(lightNames).intersection(darkNames).count == 5, "paired light and dark gallery groups")
         owner.window.makeKeyAndOrderFront(nil); NSApp.activate(ignoringOtherApps: true)
         try await settleLayout()
         try openThemeGallery()
@@ -21,7 +27,7 @@ import AppKit
             try NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])?.write(to: output.appendingPathComponent("themes-gallery.png"))
         }
         owner.gallery?.close()
-        checks.append("seven-native-themes-and-gallery")
+        checks.append("native-themes-and-gallery")
 
         let original = textValue(owner.snapshot["theme"])
         for identity in expected {
@@ -29,13 +35,20 @@ import AppKit
             try await owner.refreshSnapshot(); try await settleSettingsWrites()
             try requireLayout(owner.currentTheme?.id == identity, "theme selection " + identity)
         }
-        checks.append("seven-theme-selection-roundtrip")
+        checks.append("theme-selection-roundtrip")
         _ = try await owner.engine.request("setTheme", ["theme": "modern", "documentEpoch": owner.epoch])
         try await owner.refreshSnapshot(); try await settleSettingsWrites()
         let defaults = UserDefaults.standard
         let previous = defaults.object(forKey: MapWorkflow.preferenceKey)
         defer { defaults.set(previous, forKey: MapWorkflow.preferenceKey) }
-        defaults.set(["theme": false, "export": true], forKey: MapWorkflow.preferenceKey)
+        defaults.set(["export": true], forKey: MapWorkflow.preferenceKey)
+        MapWorkflow.theme.remember(useDraft: false)
+        var checkedDraft = false
+        func unavailable() -> Bool { checkedDraft = true; return false }
+        try requireLayout(MapWorkflow.theme.savedChoice(canUseDraft: unavailable()) == false && !checkedDraft,
+                          "direct workflow skips draft availability")
+        try requireLayout(InterfaceController.displayVersion == Bundle.main.infoDictionary?["CSLModernMapVersion"] as? String,
+                          "About uses the macOS version")
         try requireLayout(MapWorkflow.export.savedChoice(canUseDraft: false) == nil, "unavailable draft asks for a choice")
         try requireLayout(MapWorkflow.export.savedChoice(canUseDraft: true) == true, "temporary unavailability retains draft choice")
         owner.execute("编辑主题")
@@ -60,11 +73,25 @@ import AppKit
             try requireLayout(owner.currentTheme?.id == identity && editor.documentCurrent, "theme selector switches the live map and editor")
         }
 
+        let fonts = array(draft["fonts"])
+        guard let family = fonts.first?["value"] as? String else { throw AppFailure(message: "Engine font catalog empty") }
+        let fontField = FieldControl("字体", schema: withFontChoices(["kind": "font"], from: draft),
+                                     value: "missing-font", change: { _ in })
+        guard let menu = fontField.popup?.menu else { throw AppFailure(message: "Missing theme font menu") }
+        fontField.menuNeedsUpdate(menu)
+        try requireLayout(menu.items.count == fonts.count && fontField.popup?.indexOfSelectedItem == 0 &&
+                          fontField.values.first as? String == family && menu.items.contains { $0.attributedTitle != nil },
+                          "font preview preserves engine order, family and fallback")
+        let undoCount = editor.undoStack.count
         let initialColor = engineColor(draft)
+        editor.change("water.color", initialColor)
+        try requireLayout(editor.flushInputs() && editor.undoStack.count == undoCount && !editor.hasChanges,
+                          "unchanged fields create no undo history")
+        checks.append("theme-font-catalog-and-unchanged-fields")
         let initialPersonalCount = array(draft["themes"]).filter { $0["builtin"] as? Bool == false }.count
         editor.change("water.color", "#13579B")
         editor.undoButton.performClick(nil)
-        try requireLayout(engineColor(editor.draft) == initialColor && editor.redoButton.isEnabled, "standalone undo restores the local draft")
+        try requireLayout(engineColor(editor.draft) == initialColor && editor.redoButton.isEnabled && !editor.window.dirty, "standalone undo restores the local draft")
         editor.redoButton.performClick(nil)
         try requireLayout(engineColor(editor.draft) == "#13579B", "standalone redo restores the local edit")
         try selectThemeSection(editor, "water")

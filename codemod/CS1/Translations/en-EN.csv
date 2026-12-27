@@ -41,6 +41,7 @@
 "EXPORT_PROGRESS_TRANSIT","Capturing public transport…",""
 "EXPORT_PROGRESS_FORESTS","Capturing forests…",""
 "TRAFFIC_NO_SAMPLES","No traffic samples were collected. The map was exported.",""
+"EXPORT_PROGRESS_TREES","Capturing trees…",""
 "EXPORT_PROGRESS_TRAFFIC","Capturing traffic statistics…",""
 "EXPORT_PROGRESS_SURFACES","Building road and junction surfaces…",""
 "EXPORT_PROGRESS_MAPPING","Mapping CMM data…",""

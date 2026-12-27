@@ -1,4 +1,4 @@
-"""Generate approved gradient POI artwork from a pinned Map-Icons font."""
+"""Generate POI artwork from a pinned Map-Icons font."""
 from __future__ import annotations
 
 import argparse
@@ -18,8 +18,10 @@ from fontTools.pens.svgPathPen import SVGPathPen
 ROOT = Path(__file__).resolve().parents[2]
 CATALOG = Path(__file__).with_name('map_icons_catalog.json')
 DARK_RING = '#737780'
+DARK_GLYPH = '#BDBDBD'
 DARK_MIX = '#20242B'
 DARK_WEIGHT = 0.30
+LINE_STROKE = 2.5
 
 
 def darken(rgb):
@@ -102,10 +104,28 @@ class Artwork:
                        for name in ('map-icons.ttf', 'map-icons.css')}
 
     def render(self, key, color, name, appearance='light'):
+        svg_start = f'<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 96 96"><title>{html.escape(name)}</title>'
         if key == 'traffic-light':
-            image = Image.new('RGBA', (768, 768))
-            svg = f'<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 96 96"><title>{html.escape(name)}</title></svg>\n'
-            return image, svg, None, None, None
+            return Image.new('RGBA', (768, 768)), svg_start + '</svg>\n', None, None, None
+
+        fill = DARK_GLYPH if appearance == 'dark' else '#fff'
+        mask, path, glyph_mask = self.center_glyph(key, fill)
+        if appearance == 'line':
+            # Draw at 2x before downsampling. Expanding the alpha keeps the white
+            # silhouette intact, including the edges of its internal cutouts.
+            alpha = mask.resize((192, 192), Image.Resampling.LANCZOS)
+            radius = round(LINE_STROKE * 2)
+            outline = Image.new('RGBA', alpha.size, 'black')
+            outline.putalpha(alpha.filter(ImageFilter.MaxFilter(2 * radius + 1)))
+            glyph = Image.new('RGBA', alpha.size, 'white')
+            glyph.putalpha(alpha)
+            outline.alpha_composite(glyph)
+            svg = (svg_start + f'<defs><filter id="outline" filterUnits="userSpaceOnUse" x="0" y="0" width="96" height="96">'
+                   f'<feMorphology in="SourceAlpha" operator="dilate" radius="{LINE_STROKE}" result="stroke"/>'
+                   '<feMerge><feMergeNode in="stroke"/><feMergeNode in="SourceGraphic"/></feMerge>'
+                   f'</filter></defs><g filter="url(#outline)">{path}</g></svg>\n')
+            return outline, svg, None, None, glyph_mask
+
         image = Image.new('RGBA', (768, 768))
         ImageDraw.Draw(image).ellipse((16, 22, 752, 758), fill=(15, 23, 42, 40))
         image = image.filter(ImageFilter.GaussianBlur(10))
@@ -126,12 +146,18 @@ class Artwork:
         circle = Image.new('L', image.size)
         ImageDraw.Draw(circle).ellipse((48, 48, 720, 720), fill=255)
         image.paste(gradient, (0, 0), circle)
+        image.paste(fill, (0, 0), mask)
+        top_hex, bottom_hex = ('#'+''.join(f'{c:02x}' for c in rgb) for rgb in (top, bottom))
+        ring = DARK_RING if appearance == 'dark' else '#fff'
+        svg = svg_start + f'''<defs><linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="{top_hex}"/><stop offset="1" stop-color="{bottom_hex}"/></linearGradient><filter id="shadow" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="0.75" stdDeviation="1.25" flood-color="#0f172a" flood-opacity="0.16"/></filter></defs><circle cx="48" cy="48" r="46" fill="{ring}" filter="url(#shadow)"/><circle cx="48" cy="48" r="42" fill="url(#bg)"/>{path}</svg>\n'''
+        return image, svg, top_hex, bottom_hex, glyph_mask
+
+    def center_glyph(self, key, color):
+        mask = Image.new('L', (768, 768))
         if key == 'default-gray':
-            ImageDraw.Draw(image).ellipse((288, 288, 480, 480), fill='white')
-            path = '<circle cx="48" cy="48" r="12" fill="#fff"/>'
-            glyph_mask = None
-        elif key in CUSTOM_GLYPHS:
-            mask = Image.new('L', image.size)
+            ImageDraw.Draw(mask).ellipse((288, 288, 480, 480), fill=255)
+            return mask, f'<circle cx="48" cy="48" r="12" fill="{color}"/>', None
+        if key in CUSTOM_GLYPHS:
             pen = ImageDraw.Draw(mask)
             shapes = []
             for kind, coordinates, fill in CUSTOM_GLYPHS[key]:
@@ -147,9 +173,8 @@ class Artwork:
                     x0, y0, x1, y1 = coordinates
                     pen.rectangle((x0*8, y0*8, x1*8-1, y1*8-1), fill=fill)
                     shapes.append(f'<rect x="{x0}" y="{y0}" width="{x1-x0}" height="{y1-y0}" fill="rgb({fill},{fill},{fill})"/>')
-            image.paste('white', (0, 0), mask)
             glyph_mask = mask.crop(mask.getbbox())
-            path = '<defs><mask id="glyph">'+''.join(shapes)+'</mask></defs><rect width="96" height="96" fill="#fff" mask="url(#glyph)"/>'
+            path = '<defs><mask id="glyph">'+''.join(shapes)+f'</mask></defs><rect width="96" height="96" fill="{color}" mask="url(#glyph)"/>'
         else:
             code = int(self.codes[key], 16)
             glyph = self.glyphs[self.cmap[code]]
@@ -159,19 +184,15 @@ class Artwork:
             pen = SVGPathPen(self.glyphs)
             glyph.draw(pen)
             scale = min(52/(x1-x0), 52/(y1-y0))
-            path = f'<path fill="#fff" d="{pen.getCommands()}" transform="translate(48 48) scale({scale:.8f} {-scale:.8f}) translate({-(x0+x1)/2:g} {-(y0+y1)/2:g})"/>'
+            path = f'<path fill="{color}" d="{pen.getCommands()}" transform="translate(48 48) scale({scale:.8f} {-scale:.8f}) translate({-(x0+x1)/2:g} {-(y0+y1)/2:g})"/>'
             char = chr(code)
             box = self.raster_font.getbbox(char)
-            mask = Image.new('L', (box[2]-box[0], box[3]-box[1]))
-            ImageDraw.Draw(mask).text((-box[0], -box[1]), char, font=self.raster_font, fill=255)
-            mask = mask.crop(mask.getbbox())
-            mask.thumbnail((416, 416), Image.Resampling.LANCZOS)
-            image.paste('white', ((768-mask.width)//2, (768-mask.height)//2), mask)
-            glyph_mask = mask
-        top_hex, bottom_hex = ('#'+''.join(f'{c:02x}' for c in rgb) for rgb in (top, bottom))
-        ring = DARK_RING if appearance == 'dark' else '#fff'
-        svg = f'''<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 96 96"><title>{html.escape(name)}</title><defs><linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="{top_hex}"/><stop offset="1" stop-color="{bottom_hex}"/></linearGradient><filter id="shadow" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="0.75" stdDeviation="1.25" flood-color="#0f172a" flood-opacity="0.16"/></filter></defs><circle cx="48" cy="48" r="46" fill="{ring}" filter="url(#shadow)"/><circle cx="48" cy="48" r="42" fill="url(#bg)"/>{path}</svg>\n'''
-        return image, svg, top_hex, bottom_hex, glyph_mask
+            glyph_mask = Image.new('L', (box[2]-box[0], box[3]-box[1]))
+            ImageDraw.Draw(glyph_mask).text((-box[0], -box[1]), char, font=self.raster_font, fill=255)
+            glyph_mask = glyph_mask.crop(glyph_mask.getbbox())
+            glyph_mask.thumbnail((416, 416), Image.Resampling.LANCZOS)
+            mask.paste(glyph_mask, ((768-glyph_mask.width)//2, (768-glyph_mask.height)//2))
+        return mask, path, glyph_mask
 
 
 def check_catalog(catalog, codes):
@@ -197,9 +218,12 @@ def contact_sheet(batch, records, output, font_path, appearance='light'):
     def font(size):
         return ImageFont.truetype(str(font_path), size)
     draw.text((24, 18), batch['name']+f' · {len(records)} 枚', font=font(27), fill=text)
-    subtitle = ('Map-Icons · 深色渐变 / 灰色外圈 / 白色符号 · 大图 96 px，下排 24 / 32 px'
-                if appearance == 'dark' else
-                'Map-Icons · 灰圈参考渐变 / 白色符号 / 柔和阴影 · 大图 96 px，下排 24 / 32 px')
+    description = {
+        'light': '渐变圆底 / 白色符号',
+        'dark': '深色渐变 / 灰色外圈 / 灰色符号',
+        'line': '白色符号 / 黑色描边 / 透明背景',
+    }[appearance]
+    subtitle = f'Map-Icons · {description} · 大图 96 px，下排 24 / 32 px'
     draw.text((24, 60), subtitle, font=font(15), fill=muted)
     for i, record in enumerate(records):
         x, y = 20+(i%columns)*width, 100+(i//columns)*height
@@ -234,9 +258,11 @@ def gallery(catalog, records, output, appearance='light'):
                          ('background:white', 'background:'+card),
                          ('#e4e9ee', small_background), ('#245dc0', '#9ABEFF')):
             page = page.replace(old, new)
-        page = page.replace('新 POI 图库', '深色 POI 图库')
-        page = page.replace('图标加入 cn_icons 时使用 mi- 前缀。',
-                            '与现有图标逐一对应，保留 mi- 文件名；本套仅供资源预览，尚未接入主题。')
+    if appearance != 'light':
+        style = {'dark': '深色', 'line': '线条'}[appearance]
+        page = page.replace('新 POI 图库', f'{style} POI 图库')
+        page = page.replace('图标加入 cn_icons 时使用 mi- 前缀。绘制完成不代表语义映射已确认，默认灰圈保持独立。',
+                            '与浅色图标逐一对应，使用相同的文件名和地点映射。')
     (output / 'index.html').write_text(page, encoding='utf-8')
 
 
@@ -245,12 +271,10 @@ def main():
     parser.add_argument('--source', type=Path, required=True)
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--label-font', type=Path, required=True)
-    parser.add_argument('--appearance', choices=('light', 'dark'), default='light')
+    parser.add_argument('--appearance', choices=('light', 'dark', 'line'), default='light')
     parser.add_argument('--install', action='store_true', help='Install the shared POI library without changing POI mappings')
     parser.add_argument('--center-glyphs', action='store_true', help='Also export transparent monochrome POI centers')
     args = parser.parse_args()
-    if args.appearance == 'dark' and args.install:
-        parser.error('--install is only supported for light artwork')
     catalog = json.loads(CATALOG.read_text('utf-8'))
     source_commit = json.loads((args.source / 'commit.json').read_text('utf-8'))['sha']
     if source_commit != catalog['upstream_commit']:
@@ -295,13 +319,29 @@ def main():
     if args.appearance == 'dark':
         manifest['appearance'] = {'mode': 'dark', 'ring': DARK_RING,
                                   'mix_color': DARK_MIX, 'mix_weight': DARK_WEIGHT,
-                                  'mix_space': 'RGB', 'glyph': '#FFFFFF'}
+                                  'mix_space': 'RGB', 'glyph': DARK_GLYPH}
+    elif args.appearance == 'line':
+        manifest['appearance'] = {'mode': 'line', 'glyph': '#FFFFFF', 'stroke': '#000000',
+                                  'stroke_width': LINE_STROKE}
     write_json(output / 'catalog.json', manifest)
     gallery(catalog, records, output, args.appearance)
     for filename, target in [('README.md', 'README-upstream.md'), ('LICENSE', 'LICENSE-upstream-MIT.txt')]:
         shutil.copyfile(args.source / filename, output / target)
     shutil.copyfile(Path(__file__).with_name('map_icons_NOTICE.md'), output / 'THIRD-PARTY.md')
-    if args.install:
+    if args.install and args.appearance != 'light':
+        library = ROOT / 'assets/cn_icons'
+        shared = json.loads((library / 'icons_map.json').read_text('utf-8'))
+        if {row['file'] for row in records} != {row['file'] for row in shared['icons']}:
+            raise ValueError('Variant filenames must match the shared POI catalog')
+        directory = library / args.appearance
+        directory.mkdir(exist_ok=True)
+        for record in records:
+            filename = record['file']
+            shutil.copyfile(output / 'png-96' / filename, directory / filename)
+        if args.appearance == 'dark':
+            shutil.copyfile(output / 'catalog.json', directory / 'catalog.json')
+        print(f'Installed {len(records)} {args.appearance} POI PNGs.', flush=True)
+    elif args.install:
         directory = ROOT / 'assets/cn_icons'
         manifest_path = directory / 'icons_map.json'
         manifest = json.loads(manifest_path.read_text('utf-8'))

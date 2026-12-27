@@ -103,7 +103,7 @@ enum SidebarLayout {
                 }
         case "satellite": return [LayerSettingsGroup(id: "appearance", title: "影像设置", fields: ["satellite.quality", "satellite.preset", "satellite.intensity"])]
         case "terrain": return [
-            LayerSettingsGroup(id: "appearance", title: "地形表现", fields: ["terrain.mode", "terrain.color", "terrain.forest"]),
+            LayerSettingsGroup(id: "appearance", title: "地形表现", fields: ["terrain.mode", "terrain.color"]),
             LayerSettingsGroup(id: "hillshade", title: "山体阴影", fields: ["terrain.shade", "terrain.sun"], expanded: false)]
         case "water": return [LayerSettingsGroup(id: "appearance", title: "水域外观", fields: ["water.color", "water.border", "water.width"])]
         case "building": return [
@@ -112,6 +112,7 @@ enum SidebarLayout {
             LayerSettingsGroup(id: "lines", title: "线路与站点", fields: ["transport.width", "transport.stations", "transport.station_names", "transport.diameter"]),
             LayerSettingsGroup(id: "merge", title: "站点合并", fields: ["transport.merge", "transport.distance"], expanded: false)]
         case "railway": return [LayerSettingsGroup(id: "appearance", title: "铁路外观", fields: ["railway.color", "railway.sleepers"])]
+        case "forest": return [LayerSettingsGroup(id: "appearance", title: "林区", fields: ["forest.coverage", "terrain.forest"])]
         case "built_area": return [LayerSettingsGroup(id: "appearance", title: "建成区外观", fields: ["built_area.color"])]
         case "traffic": return [LayerSettingsGroup(id: "appearance", title: "路况颜色", fields: ["traffic.free", "traffic.slow", "traffic.busy"])]
         case "district": return [LayerSettingsGroup(id: "appearance", title: "边界与填色", fields: ["district.color", "district.width", "district.opacity"])]

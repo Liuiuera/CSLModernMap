@@ -4,7 +4,7 @@
 
 在 Windows 中打开“图层”或“样式”。查找一个设置的名称，再对照它在“轻简现代”中的初始值。例如，搜索“区域填色”会找到行政区划和功能区划两项。先找到你在编辑的区域类型，再看数值。
 
-表中列出引擎提供的 115 项设置。部分设置只在特定窗口或视图中提供，有的只供内部调用。用[功能百科](Reference.md)查界面入口。数值范围取自字段说明，具体输入框可能另有限制。使用全新配置打开双湾市后逐项改值并读回。测试值只用于比较图片。每次改一项，再检查普通地图 1024 px PNG 的像素是否改变。“相同”只适用于本次[测试条件](../maintenance/CMM-6.8.md#图片对照)。
+表中列出引擎提供的 116 项设置。部分设置只在特定窗口或视图中提供，有的只供内部调用。用[功能百科](Reference.md)查界面入口。数值范围取自字段说明，具体输入框可能另有限制。图片对照和测试值来自 `2c1cfb2`，初始值按 `9d4b7e5f` 更新。“—”表示没有对应的历史对照。使用全新配置打开双湾市后逐项改值并读回。测试值只用于比较图片。每次改一项，再检查普通地图 1024 px PNG 的像素是否改变。“相同”只适用于本次[测试条件](../maintenance/CMM-6.8.md#图片对照)。
 
 **怎样对照主题**　箭头指向引擎报告的主题路径。“未列出”表示没有报告路径。一个开关可能对应数值，一个主题字段也可能由两个控件共同修改。部分路径只在运行时补充。写入前请查明单位，勿将控件值直接复制到主题文件。
 
@@ -85,7 +85,7 @@
 
 ## 地点
 
-图标风格使用浅色和深色两种显示名。名称描边字段按参考像素读取，部分窗口标成百分比。参阅[地点显示](Preview-and-Places.md)。
+浅色、深色、线条在功能区分别对应 `modern`、`modern-dark`、`line`，在主题中对应 `light`、`dark`、`line`。名称描边字段按参考像素读取，部分窗口标成百分比。参阅[地点显示](Preview-and-Places.md)。
 
 | 设置 | 初始值 | 类型或范围 | 功能区字段与主题路径 | 测试值 | 图片 |
 | --- | --- | --- | --- | --- | --- |
@@ -94,7 +94,7 @@
 | 地点名称字号 | `13` | ≥ 0 | `poi.name_size`<br>→ `poi_icons.name_size` | `14` | **有变化** |
 | 地点名称描边颜色 | `#FFFFFF` | 颜色 | `poi.name_stroke`<br>→ `poi_icons.name_stroke` | `#125FAD` | 相同 |
 | 名称描边（px） | `2` | ≥ 0 | `poi.name_stroke_width`<br>→ `poi_icons.name_stroke_width` | `3` | **有变化** |
-| 图标风格 | 浅色 `modern` | 浅色、深色 | `poi.set`<br>→ `poi_icons.appearance` | 深色 `modern-dark` | **有变化** |
+| 图标风格 | 浅色 `modern` | 浅色、深色、线条 | `poi.set`<br>→ `poi_icons.appearance` | 深色 `modern-dark` | **有变化** |
 | 图标大小 | `24` | ≥ 0 | `poi.size`<br>→ `poi_icons.icon_size` | `25` | **有变化** |
 
 ## PO 对象
@@ -171,6 +171,7 @@
 | --- | --- | --- | --- | --- | --- |
 | 陆地颜色 | `#F2F0E6` | 颜色 | `terrain.color`<br>→ `terrain.elevation_colors.0.color` | `#125FAD` | **有变化** |
 | 植被颜色 | `#BFE89D` | 颜色 | `terrain.forest`<br>→ `forest.color` | `#125FAD` | 相同 |
+| 林区显示范围 | 标准 `standard` | 很少、较少、标准、较多、很多 | `forest.coverage`<br>→ `forest.coverage` | — | — |
 | 地形表现 | 分层设色 `simple` | 分层设色、连续过渡、连续过渡加光影 | `terrain.mode`<br>→ `terrain.mode` | 连续过渡 `continuous` | **有变化** |
 | 山影强度 | `30` | 0 至 100 | `terrain.shade`<br>→ `terrain.hillshade.intensity` | `31` | 相同 |
 | 光照方向 | `315` | 0 至 360 | `terrain.sun`<br>→ `terrain.hillshade.azimuth` | `316` | 相同 |

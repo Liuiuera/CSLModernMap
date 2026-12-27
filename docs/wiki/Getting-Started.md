@@ -94,7 +94,7 @@ Related tools include [Rail Map Painter](https://railmapgen.github.io/rmp/) and 
 
 **Random close-up** chooses an area using the selected preference, such as buildings, water, roads or transport. Inspect the selection, adjust it if needed, then export. Use the same city data, preference, version and seed to repeat a selection. If a transport or park close-up fails, select a road close-up or draw the area by hand.
 
-**Interchange collection** arranges detected interchanges in a collage. Choose how many interchanges to include, the tile size and the layers to show. You can hide place names while keeping place icons visible. To highlight the road layout, turn off the text layer too.
+**Interchange collection** arranges detected interchanges in a collage. Choose how many interchanges to include, the tile size and the layers to show. To keep place icons visible, leave the text and icons layer on and hide only place names. To focus on roads, turn off the entire layer.
 
 ## When something looks wrong
 

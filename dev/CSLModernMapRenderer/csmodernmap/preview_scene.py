@@ -15,8 +15,9 @@ import numpy as np
 from PIL import Image
 
 from . import pixel_sizes
-from .building_categories import building_categories
+from .building_categories import building_categories, inherit_outer_poi_colors
 from .built_area import built_surface_options
+from .services.forest import DEFAULT_COVERAGE, EDGE as FOREST_EDGE, forest_grid
 from .city_growth import GrowthIndex, validate_stage
 from .i18n import tr
 from .map_extent import layer_grid_bounds
@@ -33,8 +34,8 @@ from .preview_geojson import (
 from .road_geometry import ROAD_ORDER_VERSION
 from .preview_server import poi_atlas, PreviewSceneBundle, PreviewSceneServer as PreviewSceneServer
 from .preview_theme import (
-    preview_theme, road_theme as road_theme, _preview_font_assets,
-    _preview_font_inputs, _transit_label_style as _transit_label_style,
+    preview_theme, road_theme as road_theme,
+    _transit_label_style as _transit_label_style,
 )
 from .style import style_scalar
 from .view_settings import DEFAULT_STATION_MERGE_ENABLED, DEFAULT_STATION_MERGE_RANGE
@@ -192,7 +193,7 @@ def _preview_poi_params(data, options, selection):
 def _road_signature_inputs(data):
     roads = data["roads"]
     return {
-        "pixelGeometryVersion": 1, "orderVersion": ROAD_ORDER_VERSION,
+        "pixelGeometryVersion": 2, "orderVersion": ROAD_ORDER_VERSION,
         "accurateIntersections": bool(roads.get("accurate_intersections", True)),
         "footprintFactors": sorted((f"{level}:{mode}", factor) for (level, mode), factor
                                    in pixel_sizes.footprint_factors(roads).items()),
@@ -255,7 +256,7 @@ def preview_source_signatures(style, options, *, prepare=False):
         "terrain": [data.get("terrain", {}), options.get("terrain", {}), options.get("bounds")],
         "roads": _road_signature_inputs(data),
         "builtArea": built,
-        "pois": ["line-membership-v3", "search-category-v1", poi,
+        "pois": ["line-membership-v3", "search-place-v2", poi,
                  selection,
                  options.get("poi_transit_types"), options.get("poi_transit_line_ids"),
                  options.get("poi_hidden_categories"),
@@ -266,7 +267,7 @@ def preview_source_signatures(style, options, *, prepare=False):
             cfg.get("use_game_names", False),
             cfg.get("facility_selection", {}),
             cfg.get("facility_hierarchy", {}),
-            "line-stop-icons-v4", "search-category-v1",
+            "line-stop-icons-v4", "search-place-v2",
             mapping,
             poi_resources,
         ],
@@ -292,16 +293,15 @@ def preview_source_signatures(style, options, *, prepare=False):
     }
     dependencies["zones"] = dependencies["districts"]
     poi_icon_colors = {key: cfg[key] for key in (*poi_resources, "icon_overrides") if key in cfg}
-    dependencies["buildings"] = ["navigation-anchor-v1", "building-categories-v1", poi_icon_colors,
+    dependencies["buildings"] = ["navigation-anchor-v1", "search-place-v2", "building-interiors-v3", poi_icon_colors,
                                  mapping, cfg.get("use_game_names", False)]
     dependencies["traffic"] = "edge-bands-v3"
     dependencies["railway"] = "physical-track-road-tram-v2"
-    for key in ("forest", "proceduralObjects"):
-        dependencies[key] = 1
+    dependencies["forest"] = ["forest-v1", data.get("forest", {}).get("coverage", DEFAULT_COVERAGE)]
+    dependencies["proceduralObjects"] = 1
     # labels.geojson 始终携带完整的道路和行政区文字。显示开关由
     # preview_theme 的轻量展示状态控制，不能让开关文字触发场景重编译。
     dependencies["labels"] = {"schema": "native-street-lines-v5-owned-names"}
-    dependencies["labelFonts"] = _preview_font_inputs(data)
     dependencies["water"] = [water_geometry, options.get("bounds")]
     from .services.station import load_station_sidecar_if_present
     fix = load_station_sidecar_if_present(options.get("sourceMap")) or False
@@ -312,7 +312,7 @@ def preview_source_signatures(style, options, *, prepare=False):
     signatures = {key: hashlib.sha256(_json_bytes(value)).hexdigest() for key, value in dependencies.items()}
     if prepare:
         # 编译线程直接消费参与本次签名的参数，避免二次读取配置。
-        options.update(sourceSignatures=signatures, fontInputs=dependencies["labelFonts"],
+        options.update(sourceSignatures=signatures,
                        mappingSnapshot=snapshot, stationFix=fix,
                        transitJob=job, poiJobs=(params, transit_params))
     return signatures
@@ -328,13 +328,46 @@ def _building_properties(item, name, color_category, resolver, game):
                 poiColor="#%02X%02X%02X" % tuple(resolved[1]) if resolved is not None else None)
 
 
+def _place_properties(document, names):
+    """搜索和详情共用原生名称及地址，不受地图文字开关影响。"""
+    areas = {d.id: d.name.text for d in document.districts if not d.is_background}
+
+    def properties(item):
+        title = names.building(item, use_game_names=True).text
+        address = item.address
+        if item.access_segment_id is not None:
+            road = document.network(item.access_segment_id)
+            if road is not None:
+                address = road.display_name or road.game_name
+        props = {}
+        if title:
+            props["placeName"] = title
+        if address:
+            props["address"] = address
+        if district := areas.get(item.district_id):
+            props["districtName"] = district
+        if area := areas.get(item.area_id):
+            props["areaName"] = area
+        return props
+
+    return properties
+# 二代原始对象名。保留地面填色和选择轮廓，只跳过三维拉伸。
+_CS2_GROUND_ONLY = frozenset({
+    "CargoHarbor01 mesh 0",
+    "FootballField01", "FootballFieldDecal01",
+    "AmericanFootballField01", "AmericanFootballFieldDecal01",
+})
+
+
 def _building_features(session, options, building_names, color_resolver):
     document = session.document
+    game = document.metadata.origin.game.lower()
     with perf_span(options.get("performance"), "preview.facilities.catalog"):
         catalog = session.facility_catalog()
     facility_container_ids = session.facility_container_ids()
     buildings = []
     categories = building_categories(document)
+    place_properties = _place_properties(document, building_names)
     for item in document.buildings:
         if int(item.id) in facility_container_ids:
             continue
@@ -353,21 +386,63 @@ def _building_features(session, options, building_names, color_resolver):
             semantic_level, group_id, parent_poi_id = "BUILDING", "", ""
             area_id = catalog.building_zone_id.get(item.id)
             group_member_count = group_root_count = 0
+        props = _building_properties(item, selected_name.text, categories[item.id], color_resolver, game)
+        # 二代模型拆出的几何部件与隐藏的主楼是同一个地点。
+        if item.geometry_source == "cs2:mesh-bounds" and item.parent_id in facility_container_ids:
+            props["placeBuildingId"] = item.parent_id
+            props.update(place_properties(building_names.buildings[item.parent_id]))
+        else:
+            props.update(place_properties(item))
+        if game == "cs2" and item.name in _CS2_GROUND_ONLY:
+            props["extrusionTop"] = 0
         buildings.append(_feature(
             f"building:{item.id}", geometry,
-            **_building_properties(item, selected_name.text, categories[item.id], color_resolver,
-                                   document.metadata.origin.game.lower()),
+            **props,
             role=_enum_text(item.role), nameSource=selected_name.source, semanticLevel=semantic_level,
             groupId=group_id, parentPoiId=parent_poi_id,
             areaId=area_id, groupMemberCount=group_member_count,
             groupRootCount=group_root_count,
             geometryRole="building"))
+    _order_building_interiors(buildings, session.building_interiors(), game)
     building_anchors(buildings)
     index = GrowthIndex.for_session(session)
     if index.available:
         for feature in buildings:
             feature["growthStart"] = index.buildings.get(feature["properties"]["buildingId"], 100)
     return buildings
+
+
+def _order_building_interiors(buildings, interiors, game):
+    """仅在同一外框占用的位置内调整填色顺序，保留各建筑自己的标识和语义。"""
+    if not interiors:
+        return
+    positions = {outer: [] for outer, _ in interiors.values()}
+    colors = {}
+    for index, feature in enumerate(buildings):
+        key = feature["properties"]["buildingId"]
+        outer, depth = interiors.get(key, (key, 0))
+        if outer in positions:
+            positions[outer].append((index, depth, feature))
+            if color := feature["properties"]["poiColor"]:
+                colors[key] = color
+    inherit_outer_poi_colors(interiors, colors)
+    for outer, members in positions.items():
+        ordered = sorted(members, key=lambda item: item[1])
+        base = ordered[0][2]["properties"]
+        base["poiColor"] = colors.get(outer)
+        for (index, _, _), (_, depth, feature) in zip(members, ordered):
+            buildings[index] = feature
+            if depth:
+                props = feature["properties"]
+                props.update(innerDepth=depth, outerPoiColor=base["poiColor"],
+                             outerColorCategory=base["colorCategory"])
+                # 地形已提供地面高程。构件只叠加相对最外层的标高差，地面框不作基座。
+                if (game == "cs2" and base.get("extrusionTop", base["height_m"])
+                        and props.get("extrusionTop", props["height_m"])):
+                    offset = props["base_elevation_m"] - base["base_elevation_m"]
+                    if offset:
+                        props["extrusionBase"] = max(0, offset)
+                        props["extrusionTop"] = max(0, offset + props["height_m"])
 
 
 def _compile_built_area(session, root, revision, sources, options):
@@ -561,6 +636,7 @@ def _area_features(document, options):
 
 def _compile_pois(session, root, revision, sources, options, building_names, icons, atlas):
     cfg = options["style"].get("poi_icons", {})
+    place_properties = _place_properties(session.document, building_names)
     from .services.poi.visibility import visible_pois, icon_visibility_dependencies
     from .services.poi.ownership import poi_group_for, poi_visibility_group_for
     visibility = cfg.get("visibility_snapshot")
@@ -627,6 +703,7 @@ def _compile_pois(session, root, revision, sources, options, building_names, ico
                 props = feature["properties"]
                 props.update(categoryId=building.category_id, categoryName=building.category_name,
                              categoryLocale=building.category_locale)
+                props.update(place_properties(building))
                 if str(building.role) == "TRANSIT_STATION":
                     props["stationBuilding"] = True
             features.append(feature)
@@ -697,12 +774,14 @@ def _object_features(document):
 
 def _reuse_sources(previous, root, sources, changed):
     # 只链接将复用的文件，避免复制后立即删除，也不能原地覆写硬链接。
-    skip = {"manifest.json", "traffic.tmp", "road-junctions.geojson", "landUse.geojson"}
+    skip = {"manifest.json", "traffic.tmp", "forest-surface.tmp", "road-junctions.geojson", "landUse.geojson"}
     skip.update(sources[key].split("?")[0] for key in changed if key in sources)
     if "builtArea" in changed:
         skip.add("built-area-surface.png")
+    if "forest" in changed:
+        skip.add("forest-surface.png")
     for path in previous.root.iterdir():
-        if path.name in skip or ("labelFonts" in changed and path.name.startswith("label-font-")):
+        if path.name in skip:
             continue
         try:
             os.link(path, root / path.name)
@@ -804,12 +883,10 @@ class PreviewSceneCompiler:
                     domain_scope=domain_scope)
             check_cancel()
 
-            fonts = previous_manifest.get("fonts", {})
-            if "labelFonts" in changed:
-                fonts = _preview_font_assets(root, options["fontInputs"])
             report(91, tr("gui.progress.scene.write"))
             from .export_region import document_bounds
-            world = list(options.get("bounds") or document_bounds(document))
+            full_bounds = list(document_bounds(document))
+            world = list(options.get("bounds") or full_bounds)
             source_revision = revision * 2 + (phase == "full") if "phase" in options else revision
             old_revisions = previous_manifest.get("sourceRevisions", {})
             manifest = {
@@ -842,16 +919,29 @@ class PreviewSceneCompiler:
                 "poiAtlas": {"appearance": appearance, "image": f"../../poi/{appearance}/poi-sprite.png",
                              "index": f"../../poi/{appearance}/poi-sprite.json"},
                 "layers": {"satellite": False, **{key: True for key in (
-                    "terrain", "built_area", "poi_area", "land_use", "water",
+                    "terrain", "built_area", "forest", "poi_area", "land_use", "water",
                     "building", "road", "railway", "traffic",
                     "procedural_objects", "transit", "district", "zone", "poi",
                     "label", "watermark")}, **(visibility or {}), "road": bool(visible)},
                 # 此顺序与 PNG 渲染器的标准绘制顺序一致；预览器可拆分图层，但必须保留分组顺序。
                 "renderStack": list(_preview_render_stack()),
                 "theme": preview_theme(style, options),
-                "fonts": fonts,
                 "navigation": {"schemaVersion": 1, "url": "navigation.json"},
             }
+            from .preview_trees import has_trees
+            surface_fields.pop("forest", None)
+            # 林区按整图提取再裁剪。即使选区内没有树干，林缘也可能伸入选区。
+            has_forest_source = session.service_cache.get_or_compute(
+                "independent_trees", None, lambda: has_trees(document.trees, full_bounds))
+            if has_forest_source and (world == full_bounds or has_trees(document.trees, world)):
+                manifest["trees3d"] = {"url": "trees3d.json"}
+            if has_forest_source and "forest" in signatures:
+                surface_fields["forest"] = {
+                    "url": f"forest-surface.png?revision={manifest['sourceRevisions']['forest']}",
+                    "encoding": "signed-distance-rg16", "zero": 32768, "stepMeters": 1,
+                    "sampling": "linear", "edgeMeters": FOREST_EDGE, "worldBounds": list(forest_grid(document).bounds),
+                    "coverage": options["style"].get("forest", {}).get("coverage", DEFAULT_COVERAGE),
+                }
             terrain = document.terrain
             if (terrain.height.values is not None and terrain.cell > 0
                     and min(terrain.rows, terrain.cols) >= 2):
@@ -942,7 +1032,7 @@ class PreviewSceneCompiler:
         if "forest" in changed:
             start("forest")
             cells = set()
-            for forest in document.forests:
+            for forest in document.forests if document.trees is None else ():
                 data = forest.data
                 for i in range(0, len(data) - 1, 2):
                     cells.add((int(data[i] // 64), int(data[i + 1] // 64)))

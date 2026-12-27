@@ -40,6 +40,7 @@
 "EXPORT_PROGRESS_AREAS","Capture des districts et des parcs…",""
 "EXPORT_PROGRESS_TRANSIT","Capture des transports en commun…",""
 "EXPORT_PROGRESS_FORESTS","Capture des forêts…",""
+"EXPORT_PROGRESS_TREES","Capture des arbres…",""
 "EXPORT_PROGRESS_TRAFFIC","Capture des statistiques de trafic…",""
 "TRAFFIC_NO_SAMPLES","Aucune donnée de trafic n’a été recueillie. La carte a été exportée.",""
 "EXPORT_PROGRESS_SURFACES","Calcul des surfaces des routes et des intersections…",""
