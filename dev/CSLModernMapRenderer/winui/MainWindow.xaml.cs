@@ -466,17 +466,11 @@ public sealed partial class MainWindow : Window
         ApplySharedRotation();
         SetDocumentEnabled(_snapshot.GetProperty("hasDocument").GetBoolean());
         RefreshRecentMenus(_snapshot.GetProperty("recentFiles"));
-        var layers = _snapshot.GetProperty("layers");
         var visibleSuffix = UiLanguage.Text("MainWindow_xaml_RefreshSnapshotAsync_645432A5BF");
         var hiddenSuffix = UiLanguage.Text("MainWindow_xaml_RefreshSnapshotAsync_96E5815C15");
         foreach (var (key, button) in _layerButtons)
         {
-            if (key == "natural_landscape")
-                // 后端只在 CS1 快照中登记该键。以 layers 作为唯一入口依据，避免
-                // 游戏元数据缺失或旧文件迁移时把 CS1 的入口永久折叠。
-                button.Visibility = layers.TryGetProperty(key, out _)
-                    ? Visibility.Visible : Visibility.Collapsed;
-            var visible = layers.TryGetProperty(key, out _) && LayerVisible(key);
+            var visible = button.Visibility == Visibility.Visible && LayerVisible(key);
             if (button.IsChecked != visible) button.IsChecked = visible;
             // 点击时勾选状态可能已经更新，无障碍名称仍需独立同步。
             var name = (button.Label ?? key) + (visible ? visibleSuffix : hiddenSuffix);
@@ -529,8 +523,16 @@ public sealed partial class MainWindow : Window
         enabled = enabled && !_engineUnavailable;
         enabled &= !_loadingDocument;
         foreach (var control in _documentControls) control.IsEnabled = enabled;
-        foreach (var (key, button) in _layerButtons) button.IsEnabled = enabled && _context == "map" &&
-            (key != "satellite" || (_snapshot.TryGetProperty("satelliteAvailable", out var available) && available.GetBoolean()));
+        foreach (var (key, button) in _layerButtons)
+        {
+            // 后端只为支持自然景观的地图提供此图层。
+            if (key == "natural_landscape")
+                button.Visibility = _snapshot.ValueKind == JsonValueKind.Object &&
+                    _snapshot.GetProperty("layers").TryGetProperty(key, out _)
+                    ? Visibility.Visible : Visibility.Collapsed;
+            button.IsEnabled = enabled && _context == "map" && button.Visibility == Visibility.Visible &&
+                (key != "satellite" || (_snapshot.TryGetProperty("satelliteAvailable", out var available) && available.GetBoolean()));
+        }
         foreach (var button in _mapLayerSettingsButtons) button.IsEnabled = enabled && _context == "map";
         if (_poiGallery is not null) _poiGallery.IsEnabled = enabled && _context == "map";
         _documentEnabled = enabled;
