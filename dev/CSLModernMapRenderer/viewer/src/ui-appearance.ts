@@ -13,8 +13,12 @@ const platform = (navigator as Navigator & {userAgentData?: {platform: string}})
   || navigator.platform;
 // Android browsers without User-Agent Client Hints may report a Linux platform.
 const android = /^android$/i.test(platform) || /\bAndroid\b/i.test(navigator.userAgent);
+const ios = document.documentElement.hasAttribute('data-cmm-ios') || /iPhone|iPad|iPod/.test(navigator.userAgent)
+  || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+document.documentElement.dataset.iconStyle = ios ? 'ionicons' : android ? 'material'
+  : /^mac/i.test(platform) ? 'tabler' : 'fluent';
 const interfaceStyle = android ? 'android'
-  : /^(mac|iphone|ipad|ipod)/i.test(platform) ? 'macos' : 'winui';
+  : ios || /^mac/i.test(platform) ? 'macos' : 'winui';
 document.documentElement.dataset.interfaceStyle ??= interfaceStyle;
 if (desktop) setUiAppearance(query.get('uiAppearance'));
 else {

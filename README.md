@@ -10,6 +10,8 @@ CSLModernMap 渲染器用于查看和绘制《城市：天际线》和《城市�
 
 两代游戏的[导出模组](codemod/README.zh-CN.md)负责从游戏中导出城市数据。查看器读取导出的地图，支持浏览和出图。
 
+离线 HTML 的压缩图层需要浏览器支持 `DecompressionStream('gzip')`。该接口从 Chrome / Edge 80、Firefox 113、Safari / iOS 16.4 起提供。打开地图还需要 WebGL 2 和对网页脚本的支持。桌面应用的普通预览不依赖此解压接口。
+
 Windows 查看器使用 WinUI，macOS 查看器使用 AppKit 和 WKWebView。两端共用渲染引擎，支持 `.cmm`、`.cmm.gz` 及历史 `.mmap`、`.mmap.gz` 文件。可以导出 PNG 图片、HTML 网页地图、RMG 和 RMP 线路项目；内嵌的 Rail Map Painter（RMP）用于编辑线路图。
 
 本项目包含由 OpenAI Codex 辅助生成的代码。
@@ -62,6 +64,8 @@ CSLModernMap 自有代码版权归 Liuiuera（少糖烧仙草）及相应贡献�
 The CSLModernMap renderer displays and renders city maps exported from Cities: Skylines and Cities: Skylines II.
 
 The [in-game mods](codemod/README.md) export city data. The viewer reads those files to display and export maps.
+
+Compressed layers in offline HTML require `DecompressionStream('gzip')`, available from Chrome / Edge 80, Firefox 113 and Safari / iOS 16.4. The map also requires WebGL 2 and JavaScript support. The desktop app's normal preview does not use this decompression API.
 
 The Windows viewer uses WinUI; the macOS viewer uses AppKit and WKWebView. Both share the rendering engine and read `.cmm`, `.cmm.gz`, and legacy `.mmap` and `.mmap.gz` files. Outputs include PNG images, HTML web maps, and RMG and RMP transit projects. An embedded Rail Map Painter (RMP) editor lets you edit transit diagrams.
 

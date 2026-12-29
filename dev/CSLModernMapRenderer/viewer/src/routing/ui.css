@@ -151,7 +151,6 @@
 .navigation-route-popup.maplibregl-popup-anchor-bottom .maplibregl-popup-tip { border-top-color: var(--nav-surface); }
 .navigation-map-card { display: flex; align-items: center; gap: 10px; padding: 8px 10px; }
 .navigation-control .navigation-route-card[aria-pressed="true"] { background: var(--nav-selected); }
-.navigation-route-card[aria-pressed="true"]::before { content: ''; position: absolute; width: 3px; top: 25%; height: 50%; left: 0; background: var(--nav-accent); border-radius: 2px; }
 .navigation-duration, .navigation-distance, .navigation-via { display: block; }
 .navigation-route-label { font-size: 12px; color: var(--nav-secondary); }
 .navigation-route-card[aria-pressed="true"] .navigation-route-label { color: var(--nav-accent); }

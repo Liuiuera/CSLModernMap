@@ -17,6 +17,7 @@ def test_session_snapshot_owns_its_entries_but_not_another_map_or_task(tmp_path)
     early = source.for_background_render()
     model = source.transit_model()
     facilities = source.facility_catalog()
+    navigation = source.navigation()
     params = POIJobParams()
     mapping = tmp_path / "mapping.json"
     mapping.write_bytes(bundled_path().read_bytes())
@@ -28,11 +29,14 @@ def test_session_snapshot_owns_its_entries_but_not_another_map_or_task(tmp_path)
     assert child.transit_model(JobParams(enabled_line_ids=())).lines == ()
     assert child.facility_catalog() is facilities
     assert child.facility_catalog().composites is facilities.composites
+    assert child.navigation() is navigation
     assert child.poi_catalog(params, override_path=bundled_path()) is pois
     assert child.poi_catalog(replace(params, transit_line_ids=()), override_path=mapping) is not pois
     assert early.poi_catalog(params, override_path=mapping) is not pois
+    assert early.navigation() is not navigation
     assert DocumentSession(native_document()).transit_model() is not model
     child.release()
+    assert source.navigation() is navigation
     assert source.poi_catalog(params, override_path=mapping) is pois
     later = source.for_background_render()
     source.release()
@@ -183,3 +187,19 @@ def test_bus_display_follows_selection_but_not_line_color():
     one = background.transit_model(JobParams(enabled_line_ids=(101,)))
     assert set(background.bus_corridors(one)[0]) == {101}
     assert session.bus_corridors(session.transit_model()) is layout
+
+
+def test_engine_without_road_or_zone_render_does_not_import_qt():
+    import subprocess
+    import sys
+    code = """
+import sys
+sys.modules['PySide6'] = None
+from csmodernmap.winui_engine import EngineServer
+from csmodernmap.zone_geometry import functional_zone_geometries
+from csmodernmap.engine.exports import result_warnings
+assert list(functional_zone_geometries([])) == []
+assert not result_warnings({})
+"""
+    subprocess.run([sys.executable, "-c", code], check=True, cwd=Path(__file__).resolve().parents[2] /
+                   "dev" / "CSLModernMapRenderer")

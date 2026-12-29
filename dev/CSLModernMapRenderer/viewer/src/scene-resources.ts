@@ -5,7 +5,7 @@ import type {SurfaceDistanceSpec} from './surface-distance-layer';
 
 export type FullTheme = Record<string, any> & { road: RoadTheme };
 export type SceneManifest = { trees3d?: {url: string}; preview3d?: {url: string}; performanceDiagnostics?: boolean; schemaVersion: number; sceneId: string; revision: number;
-  htmlQuality?: string; completion?: 'base' | 'complete';
+  distanceDetail?: boolean; htmlQuality?: string; completion?: 'base' | 'complete';
   roadOrder?: {flatGroups?: unknown[]};
   world: { bounds?: [number, number, number, number]; geoBounds: [[number, number], [number, number]] }; sources: Record<string, string>;
   sourceRevisions: Record<string, number>; poiAtlas?: { appearance?: 'light' | 'dark'; image: string; index: string };
@@ -65,6 +65,16 @@ export function httpProvider(base: string): ResourceProvider {
   };
 }
 
+async function unpackSource(encoded: string) {
+  if (typeof DecompressionStream !== 'function')
+    throw new Error(i18n.t('main_gzipRequired'));
+  const binary = atob(encoded);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < bytes.length; i++) bytes[i] = binary.charCodeAt(i);
+  const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
+  return new Response(stream).json();
+}
+
 export function embeddedProvider({manifest, embedded}: EmbeddedPayload): ResourceProvider {
   const filename = (url: string) => url.split('?')[0].split('/').pop()!;
   function imageUrlFor(url: string) {
@@ -80,6 +90,13 @@ export function embeddedProvider({manifest, embedded}: EmbeddedPayload): Resourc
       if (key === 'manifest.json') return manifest;
       const value = embedded.sources[key] ?? embedded.poiAtlasIndex[key];
       if (value === undefined) throw new Error(i18n.t("main_embeddedProvider_efba963919", {p0: url.pathname}));
+      if (typeof value.gzip === 'string') {
+        // Share concurrent loads and release the encoded copy once decoded.
+        const pending = unpackSource(value.gzip);
+        embedded.sources[key] = pending;
+        try { return embedded.sources[key] = await pending; }
+        catch (error) { embedded.sources[key] = value; throw error; }
+      }
       return typeof value === 'string' ? JSON.parse(value) : value;
     },
     async image(url) {

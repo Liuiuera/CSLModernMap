@@ -1,10 +1,9 @@
 import { defineConfig } from 'vite';
-import { copyFileSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { dirname, resolve } from 'node:path';
 
-const workerSource = resolve(
-  'node_modules/maplibre-gl/dist/maplibre-gl-worker.mjs');
+import {buildWorker} from './build-worker.ts';
 let dist: string;
 
 export default defineConfig({
@@ -27,10 +26,10 @@ export default defineConfig({
   }, {
     name: 'copy-maplibre-csp-worker',
     configResolved(config) { dist = config.build.outDir; },
-    closeBundle() {
+    async closeBundle() {
       const workerTarget = resolve(dist, 'assets/maplibre-gl-csp-worker.js');
       mkdirSync(dirname(workerTarget), { recursive: true });
-      copyFileSync(workerSource, workerTarget);
+      await buildWorker(workerTarget);
       const lock = JSON.parse(readFileSync('package-lock.json', 'utf8'));
       const notices: string[] = [];
       for (const [path, entry] of Object.entries(lock.packages) as [string, { dev?: boolean; version?: string; license?: string }][]) {
@@ -42,6 +41,8 @@ export default defineConfig({
           }
         }
       }
+      notices.push(readFileSync(resolve('MAP_ICONS_LICENSES.txt'), 'utf8'),
+        readFileSync(resolve('../resources/ios/IONICONS-LICENSE.txt'), 'utf8'));
       writeFileSync(resolve(dist, 'THIRD_PARTY_LICENSES.txt'), notices.join('\n\n'));
       writeFileSync(resolve(dist, 'NAVIGATION_LICENSES.txt'), notices.join('\n\n')
         + '\n\nPScript 0.8.1\n' + readFileSync(resolve('PScript-LICENSE.txt'), 'utf8')

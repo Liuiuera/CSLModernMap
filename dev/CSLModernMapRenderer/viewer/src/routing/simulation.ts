@@ -32,7 +32,6 @@ export class NavigationSimulation {
   private readonly orientation: RadioNodeList;
   private readonly customSpeed = document.createElement('input');
   private readonly zoom = document.createElement('input');
-  private readonly smooth = document.createElement('input');
   private readonly progress = document.createElement('input');
   private readonly speedValue = document.createElement('output');
   private readonly turn = document.createElement('span');
@@ -123,11 +122,9 @@ export class NavigationSimulation {
       else { this.applyCustomSpeed(); this.customSpeed.focus(); this.customSpeed.select(); }
     });
     this.range(this.zoom, 14, 21, .1, this.baseZoom());
-    this.smooth.type = 'checkbox'; this.smooth.checked = true;
-    this.smooth.setAttribute('role', 'switch');
     this.zoomValue.value = Number(this.zoom.value).toFixed(1);
     const tuning = document.createElement('div'); tuning.className = 'map-tuning';
-    tuning.append(this.field('zoom', this.zoom, this.zoomValue), this.field('smooth', this.smooth));
+    tuning.append(this.field('zoom', this.zoom, this.zoomValue));
     options.append(tuning);
     const settingsToggle = this.button('settings', () => {
       const expanded = this.settings.classList.toggle('expanded'); settingsToggle.setAttribute('aria-expanded', String(expanded));
@@ -171,7 +168,6 @@ export class NavigationSimulation {
     const element = document.createElement('div'); element.className = 'navigation-car';
     element.innerHTML = '<svg viewBox="0 0 36 42" width="36" height="42" aria-hidden="true"><path d="M18 3L32 36L18 29L4 36Z" stroke-width="3" stroke-linejoin="round"/></svg>';
     this.marker = new maplibregl.Marker({element, rotationAlignment: 'map', pitchAlignment: 'viewport'});
-    this.smooth.onchange = () => this.wake();
     this.customSpeed.oninput = () => this.applyCustomSpeed();
     this.customSpeed.onchange = () => this.customSpeed.reportValidity();
     this.zoom.oninput = () => {
@@ -346,19 +342,18 @@ export class NavigationSimulation {
   refreshBuildings(): void { this.preview3d.refresh(); }
   private render(dt: number): boolean {
     if (!this.track) return false;
-    const smooth = this.smooth.checked, center = geo(this.track.at(this.meters));
-    const targetHeading = this.track.heading(this.meters, smooth ? 18 : 2);
-    this.heading = smooth ? turnToward(this.heading, targetHeading, dt, .12, 180) : targetHeading;
-    const headingPending = smooth && Math.abs(angularDelta(this.heading, targetHeading)) > .01;
+    const center = geo(this.track.at(this.meters));
+    const targetHeading = this.track.heading(this.meters, 18);
+    this.heading = turnToward(this.heading, targetHeading, dt, .12, 180);
+    const headingPending = Math.abs(angularDelta(this.heading, targetHeading)) > .01;
     if (!headingPending) this.heading = targetHeading;
     const markerCenter = this.marker.getLngLat();
     if (markerCenter.lng !== center[0] || markerCenter.lat !== center[1]) this.marker.setLngLat(center);
     if (this.marker.getRotation() !== this.heading) this.marker.setRotation(this.heading);
     if (!this.following || this.entering) return headingPending;
-    const target = this.orientation.value === 'north' ? 0
-      : smooth ? this.track.heading(this.meters+8, 24) : targetHeading;
-    this.bearing = smooth ? turnToward(this.bearing, target, dt) : target;
-    const bearingPending = smooth && Math.abs(angularDelta(this.bearing, target)) > .01;
+    const target = this.orientation.value === 'north' ? 0 : this.track.heading(this.meters+8, 24);
+    this.bearing = turnToward(this.bearing, target, dt);
+    const bearingPending = Math.abs(angularDelta(this.bearing, target)) > .01;
     if (!bearingPending) this.bearing = target;
     const targetPitch = this.targetPitch();
     this.pitch += (targetPitch-this.pitch)*(1-Math.exp(-dt/.22));

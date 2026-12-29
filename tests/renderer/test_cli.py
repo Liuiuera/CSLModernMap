@@ -1,5 +1,7 @@
 """Exercise the CLI through its public responses and actual writers."""
+import base64
 from contextlib import closing
+import gzip
 import json
 import os
 from pathlib import Path
@@ -422,7 +424,8 @@ def test_html_scene(view, invoke, tmp_path):
         assert manifest["view"]["options"]["line_ids"] == [1]
         assert manifest["view"]["options"]["types"] == ["Bus"]
         assert manifest["view"]["options"]["transit_mask"] == 0.37
-        features = scene["embedded"]["sources"]["transit.geojson"]["features"]
+        packed = scene["embedded"]["sources"]["transit.geojson"]["gzip"]
+        features = json.loads(gzip.decompress(base64.b64decode(packed)))["features"]
         assert any(f["properties"]["lineId"] == 1 and f["geometry"]["coordinates"] for f in features)
     assert not (tmp_path / "UserData").exists()
 

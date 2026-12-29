@@ -11,6 +11,9 @@ export class RoutingClient {
   private worker: Worker | null = null;
   private readonly pending = new Map<number, Pending>();
   private requestId = 0;
+  get initialized(): boolean {
+    return this.ready !== null && ![...this.pending.values()].some(request => request.type === 'routingInit');
+  }
   private ready: Promise<unknown> | null = null;
 
   constructor(readonly data: NavigationPackage, readonly epoch: number) {}

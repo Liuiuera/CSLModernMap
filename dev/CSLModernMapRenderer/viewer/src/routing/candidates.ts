@@ -1,3 +1,4 @@
+import {sha256} from '@noble/hashes/sha2';
 import {isBoarding} from './itinerary';
 import type {Edge, RouteResult, TransitCandidate, TransitCost, TransitGenerator, TransitPreference} from './types';
 
@@ -13,8 +14,10 @@ export function trajectorySignature(route: RouteResult): string {
 }
 
 export async function candidateId(graphRevision: string, signature: string): Promise<string> {
-  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`${graphRevision}\n${signature}`));
-  return 'transit:' + [...new Uint8Array(digest)].map(byte => byte.toString(16).padStart(2, '0')).join('');
+  // LAN HTTP workers lack SubtleCrypto. Preserve identical IDs for the same traversal.
+  const bytes = new TextEncoder().encode(`${graphRevision}\n${signature}`);
+  const digest = crypto.subtle ? new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)) : sha256(bytes);
+  return 'transit:' + [...digest].map(byte => byte.toString(16).padStart(2, '0')).join('');
 }
 
 export function itinerarySignature(route: RouteResult): string {

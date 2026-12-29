@@ -8,8 +8,8 @@ from csmodernmap.cmm import load_document
 from csmodernmap.cmm.file_format import MapFileError
 
 
-@pytest.mark.parametrize("encoding", ["UTF-16", "GBK", "Big5"])
-def test_legacy_xml_section_order_and_signed_terrain(tmp_path, encoding):
+@pytest.mark.parametrize("encoding,compressed", [("UTF-16", False), ("UTF-16", True), ("GBK", True), ("Big5", True)])
+def test_legacy_xml_section_order_and_signed_terrain(tmp_path, encoding, compressed):
     xml = f"""<?xml version="1.0" encoding="{encoding}"?>
     <CSLExportXML version="4.1">
         <City>河口</City>
@@ -17,8 +17,8 @@ def test_legacy_xml_section_order_and_signed_terrain(tmp_path, encoding):
         <Terrains rows="1" cols="2"><Ter> -64: +32, 128:0 </Ter></Terrains>
         <Nodes><Node id="1"><Pos x="12"/></Node><Node id="2"><Pos x="16"/></Node></Nodes>
     </CSLExportXML>""".encode(encoding)
-    path = tmp_path / "河口.mmap.GZ"
-    path.write_bytes(gzip.compress(xml))
+    path = tmp_path / ("河口.mmap.GZ" if compressed else "河口.mmap")
+    path.write_bytes(gzip.compress(xml) if compressed else xml)
     doc = load_document(path)
     assert doc.metadata.origin.source_name == "河口"
     assert [point.x for point in doc.networks[0].geometry.points] == [12, 16]
@@ -45,7 +45,7 @@ def test_legacy_large_terrain_text(tmp_path):
 
 
 @pytest.mark.parametrize("text", [
-    "1:2,3:4x", "1:2", "1:2,2147483648:4",
+    "1:2,", "1,2:3:4", "1:2,3:4x", "1:2,3:", "1:2", "1:2,3:4,", "1:2,2147483648:4",
 ])
 def test_invalid_terrain_does_not_silently_truncate(tmp_path, text):
     path = tmp_path / "invalid.mmap"
@@ -59,6 +59,7 @@ def test_invalid_terrain_does_not_silently_truncate(tmp_path, text):
 @pytest.mark.parametrize("data,code", [
     (gzip.compress(b"<CSLExportXML>"), "invalid_xml"),
     (gzip.compress(b'<?xml version="1.0" encoding="unknown-charset"?><City/>'), "invalid_xml"),
+    (b"broken", "invalid_gzip"),
     (gzip.compress(b"<CSLExportXML><City/></CSLExportXML>")[:-4], "invalid_gzip"),
 ])
 def test_legacy_xml_gzip_errors(tmp_path, data, code):

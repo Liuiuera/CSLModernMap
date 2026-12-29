@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import base64
 import copy
+import gzip
 import json
 from html import escape
 import re
@@ -80,6 +81,7 @@ def payload_from_preview_bundle(bundle, *, theme: dict[str, Any] | None = None,
     """复用已发布的预览包，按范围裁剪导出副本并写入当前视图。"""
     from .output_profiles import validate_html_quality
 
+    quality = validate_html_quality(html_quality)
     effective_layers = {**bundle.manifest.get("layers", {}), **(visibility or {})}
     sources: dict[str, Any] = {}
     images: dict[str, str] = {}
@@ -87,8 +89,20 @@ def payload_from_preview_bundle(bundle, *, theme: dict[str, Any] | None = None,
     rasters: dict[str, Path] = {}
     source_files = {url.split("?")[0] for url in bundle.manifest.get("sources", {}).values()}
     # 图集需要预先检查裁剪后可见的 POI。其他图层可延迟到写入时逐个载入。
-    atlas_files = {bundle.manifest.get("sources", {}).get(key, "").split("?")[0]
+    eager_files = {bundle.manifest.get("sources", {}).get(key, "").split("?")[0]
                    for key in ("pois", "transitViewPois")}
+    road_detail = False
+    if quality == "smooth":
+        from .export_region import document_bounds, normalize_bounds
+
+        eager_files.add("buildings.geojson")
+        if navigation_enabled and bundle.manifest.get("navigation"):
+            # The CLI passes explicit bounds even for an entire city.
+            session = bundle.navigation_session
+            road_detail = region is None or (
+                session is not None and normalize_bounds(region) == tuple(document_bounds(session.document)))
+        if road_detail:
+            eager_files.update(("transit.geojson", "roads.geojson", "traffic.geojson"))
     if "traffic" in bundle.manifest.get("sources", {}):
         bundle.traffic_path()
     if "forest" in bundle.manifest.get("surfaceFields", {}):
@@ -108,7 +122,7 @@ def payload_from_preview_bundle(bundle, *, theme: dict[str, Any] | None = None,
         elif name.endswith((".json", ".geojson")):
             if name.endswith(".geojson") and name not in source_files:
                 continue
-            lazy = _defer and name.endswith(".geojson") and name not in atlas_files
+            lazy = _defer and name.endswith(".geojson") and name not in eager_files
             sources[name] = path if lazy else _read_source(path)
 
     manifest = dict(bundle.manifest)
@@ -155,7 +169,11 @@ def payload_from_preview_bundle(bundle, *, theme: dict[str, Any] | None = None,
             sources[name] = data.decode("utf-8")
     images.update((name, _data_uri(path)) for name, path in rasters.items())
     _embed_poi_atlas(bundle, manifest, embedded)
-    manifest["htmlQuality"] = validate_html_quality(html_quality)
+    manifest["htmlQuality"] = quality
+    if quality == "smooth":
+        from .display_distance import tag_detail
+        if tag_detail(sources, road_detail=road_detail):
+            manifest["distanceDetail"] = True
     if theme is not None:
         manifest["theme"] = theme
     manifest["rotation"] = output_rotation(str(rotation) if rotation is not None else 0)
@@ -222,10 +240,10 @@ def _source_parts(name, source, geo):
         source = _read_source(source)
         if geo is not None:
             clip_collection(source, geo)
-    if name == "traffic.geojson" and not isinstance(source, str):
-        # Viewer 仅在显示路况时解析这部分数据。
-        source = _json_text(source)
-    yield from _json_parts(source)
+    # Compress each source independently. The viewer opens optional layers on demand.
+    raw = source if isinstance(source, str) else _json_text(source)
+    packed = gzip.compress(raw.encode("utf-8"), compresslevel=3, mtime=0)
+    yield '{"gzip":"' + base64.b64encode(packed).decode("ascii") + '"}'
 
 
 def _html_parts(payload, viewer_dist, city):

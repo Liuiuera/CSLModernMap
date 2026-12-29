@@ -29,6 +29,7 @@ def test_native_hundred_tiles_trees():
 @pytest.mark.parametrize("region", [(-8640, -8640, 10560, 10560), (8640, 8640, 10560, 10560)])
 def test_native_hundred_tiles_render(region, tmp_path, modern_style):
     import base64
+    import gzip
     import json
     from csmodernmap.cmm import DocumentSession
     from csmodernmap.export_region import document_bounds
@@ -83,10 +84,14 @@ def test_native_hundred_tiles_render(region, tmp_path, modern_style):
         assert satellite.size == ((4096, 4096) if region == full else (410, 410))
         # The white reference square in the native land image rotates into the northeast corner.
         assert satellite.convert("L").point(lambda v: 255 if v > 180 else 0).getbbox() == (185, 184, 217, 216)
-    roads = embedded["sources"]["roads.geojson"]["features"]
+    def features(name):
+        packed = embedded["sources"][name + ".geojson"]["gzip"]
+        return json.loads(gzip.decompress(base64.b64decode(packed)))["features"]
+
+    roads = features("roads")
     assert any(feature["properties"]["roadId"] == 28154 for feature in roads)
     for name in ("buildings", "districts", "zones"):
-        assert payload["embedded"]["sources"][name + ".geojson"]["features"], name
+        assert features(name), name
 
 
 @pytest.mark.parametrize(("fixture_var", "archive_version", "gzip_version"), [

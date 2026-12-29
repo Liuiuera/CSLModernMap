@@ -1,6 +1,34 @@
-import type {ExpressionSpecification} from 'maplibre-gl';
+import type {ExpressionSpecification, GeoJSONSource, GeoJSONFeatureDiff} from 'maplibre-gl';
 
 type PointFeature = GeoJSON.Feature<GeoJSON.Point, Record<string, any>>;
+
+type PoiFeature = GeoJSON.Feature<GeoJSON.Geometry, Record<string, any>>;
+// A new scene creates new sources. Keep the previous snapshot with its source.
+const poiSnapshots = new WeakMap<GeoJSONSource, Map<string, PoiFeature>>();
+
+export function syncPoiSource(source: GeoJSONSource | undefined, features: PoiFeature[]) {
+  if (!source) return;
+  const previous = poiSnapshots.get(source);
+  if (!previous && !features.length) return;
+  const next = new Map<string, PoiFeature>();
+  for (const feature of features) next.set(feature.properties.featureId, feature);
+  poiSnapshots.set(source, next);
+  if (!previous) {
+    source.setData({type: 'FeatureCollection', features});
+    return;
+  }
+  const add: PoiFeature[] = [], remove: string[] = [], update: GeoJSONFeatureDiff[] = [];
+  for (const id of previous.keys()) if (!next.has(id)) remove.push(id);
+  for (const [id, feature] of next) {
+    const old = previous.get(id);
+    if (!old) add.push(feature);
+    else if (old !== feature && JSON.stringify(old) !== JSON.stringify(feature)) {
+      update.push({id, newGeometry: feature.geometry, removeAllProperties: true,
+        addOrUpdateProperties: Object.entries(feature.properties).map(([key, value]) => ({key, value}))});
+    }
+  }
+  if (add.length || remove.length || update.length) source.updateData({add, remove, update});
+}
 
 export function featureIds(value: unknown): string[] {
   // MapLibre can return GeoJSON array properties as JSON strings in rendered hits.
