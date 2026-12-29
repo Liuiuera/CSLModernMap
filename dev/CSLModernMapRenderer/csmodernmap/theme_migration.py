@@ -17,10 +17,35 @@ from .theme_size_update import convert_sizes
 from .view_settings import save_view_settings
 
 JOURNAL = 'theme-migration-3.1.pending.json'
+_LEGACY_PRESET_HIDDEN_LAYERS = {
+    'modern': ('district',),
+    'modern_dark': ('district',),
+    'urban_white': ('district', 'zone'),
+    'urban_white_dark': ('district', 'zone'),
+}
 
 
 def convert_theme(data, *, view_sizes=None):
     return Style(convert_sizes(data, view_sizes=view_sizes)).data
+
+
+def _migrate_region_layers(values, selected, theme):
+    # Fold the selected theme's former drawing gate into the existing layer preferences once.
+    if values.get('region_layer_contract') == 2:
+        return False
+    if theme is None:
+        hidden = _LEGACY_PRESET_HIDDEN_LAYERS.get(selected, ())
+    else:
+        hidden = [key for key in ('district', 'zone')
+                  if isinstance(theme.get(key), dict) and theme[key].get('enabled') is False]
+    changed = False
+    for key in hidden:
+        setting = 'layer_' + key
+        if values.get(setting) is True:
+            values[setting] = False
+            changed = True
+    values['region_layer_contract'] = 2
+    return changed
 
 
 def _publish(path, raw):
@@ -81,19 +106,24 @@ def migrate(backend):
     source_settings = directory / 'settings.json'
     fresh = not source_settings.exists()
     paths = list(_sources(backend)) if fresh or backend._settings['version'] < SETTINGS_VERSION else []
+    values = backend._settings['values'].copy()
+    selected = str(values.get('style_var', 'modern')).split('·', 1)[0].strip()
+    selected_stem = _theme_stem_for(selected) or selected
     if backend._settings['version'] == SETTINGS_VERSION and not paths and not backend._view_settings.get('migration', {}).get('theme_sizes'):
         for record in backend.user_themes.values():
             validate(record['data'])
+        record = backend.user_themes.get(selected)
+        if _migrate_region_layers(values, selected_stem, record['data'] if record else None):
+            if not save_settings(values, directory, SETTINGS_VERSION):
+                raise OSError('Could not save migrated region layer visibility')
+        backend._settings['values'] = values
         return
     if paths and fresh:
         backend._settings['version'] = 3
 
-    values = backend._settings['values'].copy()
     records = {}
     imports = backend._theme_file_imports.copy()
     names = [record['name'] for record in backend.user_themes.values()]
-    selected = str(values.get('style_var', 'modern')).split('·', 1)[0].strip()
-    selected_stem = _theme_stem_for(selected) or selected
     builtins = {item['id'] for item in backend.theme_choices() if item['builtin']}
     originals = {name: (directory / name).read_bytes() if (directory / name).is_file() else None
                  for name in ('settings.json', 'views.json')}
@@ -184,6 +214,7 @@ def migrate(backend):
         selected = selected_sources.get(selected, selected_sources.get(selected_stem, selected_stem))
     if selected not in records and selected not in builtins:
         raise ValueError(f'Unknown historic selected theme: {selected}')
+    _migrate_region_layers(values, selected, records[selected]['data'] if selected in records else None)
     views = backend._view_settings
     view_sizes = views.get('migration', {}).get('theme_sizes')
     if view_sizes and selected not in records:
