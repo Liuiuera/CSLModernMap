@@ -111,7 +111,8 @@ if (!standalone) {
 const skin = '{{viewer}}';
 // This runs inside the opaque sandbox, ahead of any export script. Only emit
 // fixed milestones and error categories. Never relay stack, URL or map text.
-function monitorViewer() {
+function monitorViewer(mapSizes) {
+  window.__cmmMapSizes = mapSizes;
   const sent = new Set();
   const mark = code => {
     if (sent.has(code)) return;
@@ -339,7 +340,7 @@ function streamViewer() {
   parent.postMessage('cmm-bootstrap','*');
 }
 const policy = `<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' blob:; style-src 'unsafe-inline'; font-src data:; worker-src blob: data:; connect-src data: blob:; img-src data: blob:; frame-src 'none'; object-src 'none'; form-action 'none'; base-uri 'none'">`;
-const sandboxHead = fn => '<!doctype html>' + policy + '<script>(' + lockPageZoom + ')();(' + fn + ')()<\/script>';
+const sandboxHead = (fn, args = '') => '<!doctype html>' + policy + '<script>(' + lockPageZoom + ')();(' + fn + ')(' + args + ')<\/script>';
 const stages = new Map(Object.entries({
   observing:'已连接原地图引擎', tile:'收到含内容的地图瓦片', drawn:'瓦片到达后已渲染首帧',
   detailError:'部分场景资源加载失败', legacy:'此导出未提供帧观测入口',
@@ -539,8 +540,20 @@ window.addEventListener('message', event => {
     pendingBlob = null;
     if ($('#home').hidden) resume();
     try {
-      frame.contentWindow.postMessage({cmmFile:file, prefix:sandboxHead(monitorViewer), skin}, '*', file.buffer ? [file.buffer] : []);
+      const prefix = sandboxHead(monitorViewer, JSON.stringify(mapSizes));
+      frame.contentWindow.postMessage({cmmFile:file, prefix, skin}, '*', file.buffer ? [file.buffer] : []);
     } catch { record('streamFail'); }
+  } else if (event.data?.cmmMapSizes && frame.dataset.ready === 'true') {
+    for (const key of mapSizeKeys) {
+      const value = event.data.cmmMapSizes[key];
+      if (value === null) {
+        delete mapSizes[key];
+        try { localStorage.removeItem('cmm.' + key); } catch {}
+      } else if (isMapSize(value)) {
+        mapSizes[key] = value;
+        try { localStorage.setItem('cmm.' + key, value); } catch {}
+      }
+    }
   } else if (event.data?.cmmMetrics) {
     metrics(event.data.cmmMetrics);
   } else if (Number.isSafeInteger(event.data?.cmmBytes)) {
@@ -692,6 +705,15 @@ setCode('');
 const autoFind = $('#autoFind');
 const autoOpen = $('#autoOpen');
 const autoCache = $('#autoCache');
+const mapSizeKeys = ['textPercent', 'linePercent', 'iconPercent'];
+const isMapSize = value => Number.isInteger(value) && value >= 50 && value <= 200;
+const mapSizes = {};
+try {
+  for (const key of mapSizeKeys) {
+    const value = Number(localStorage.getItem('cmm.' + key));
+    if (isMapSize(value)) mapSizes[key] = value;
+  }
+} catch {}
 for (const toggle of [autoFind, autoOpen, autoCache]) {
   try {
     const saved = localStorage.getItem(toggle.id);

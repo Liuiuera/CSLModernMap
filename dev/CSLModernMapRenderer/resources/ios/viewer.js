@@ -5,7 +5,6 @@
   root.dataset.interfaceStyle = 'ios';
   root.dataset.iconStyle = 'ionicons';
   const openLibrary = () => parent.postMessage('cmm-library', '*');
-  window.cmmOpenMap = openLibrary;
 
   let city = '';
   let iosApi;

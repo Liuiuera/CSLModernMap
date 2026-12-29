@@ -13,6 +13,7 @@ declare global {
   interface Window {
     cmmOpenMap?: () => void;
     cmmBack?: () => boolean;
+    __cmmMapSizes?: MapSizes;
     __cmmIosReady?: (api: {setCity: (name: string) => void; enableHome: (open: () => void) => void}) => void;
     __cmmIosApi?: {setCity: (name: string) => void; enableHome: (open: () => void) => void};
   }
@@ -23,11 +24,24 @@ const text = (key: string) => i18n.t('map_' + key);
 const sizeRows = [
   ['textPercent', 'text', .5], ['linePercent', 'lines', .75], ['iconPercent', 'icons', .5],
 ] as const;
+type MapSizes = Partial<Record<typeof sizeRows[number][0], number | null>>;
 
 export function savedSizes(base: PreviewQuality): PreviewQuality {
+  if (window.__cmmMapSizes) return readPreviewQuality(window.__cmmMapSizes, base);
   if (!window.cmmOpenMap) return base;
   const overrides = Object.fromEntries(sizeRows.map(([id]) => [id, Number(localStorage.getItem('cmm.'+id) ?? base[id])]));
   return readPreviewQuality(overrides, base);
+}
+
+function saveSizes(changes: MapSizes) {
+  if (window.__cmmMapSizes) {
+    parent.postMessage({cmmMapSizes: changes}, '*');
+  } else if (window.cmmOpenMap) {
+    for (const [key, value] of Object.entries(changes)) {
+      if (value === null) localStorage.removeItem('cmm.' + key);
+      else localStorage.setItem('cmm.' + key, String(value));
+    }
+  }
 }
 
 function compassIcon(): SVGSVGElement {
@@ -75,16 +89,18 @@ function sizeEditor(quality: PreviewQuality, apply: (value: PreviewQuality) => v
     input.oninput = render;
     input.onchange = () => {
       values[key] = input.valueAsNumber;
-      apply({...values}); if (window.cmmOpenMap) localStorage.setItem('cmm.'+key, input.value);
+      apply({...values});
+      saveSizes({[key]: values[key]});
     };
     sliders.push({input, name, label}); row.append(name, distant, mid, near, input); panel.append(row);
   }
   reset.onclick = () => {
     sizeRows.forEach(([key], i) => {
-      values[key] = 100; if (window.cmmOpenMap) localStorage.removeItem('cmm.'+key);
+      values[key] = 100;
       sliders[i].input.value = '100'; sliders[i].input.dispatchEvent(new Event('input'));
     });
     apply({...values});
+    saveSizes(Object.fromEntries(sizeRows.map(([key]) => [key, null])));
   };
   panel.append(reset);
   const translate = () => {
