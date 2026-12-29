@@ -511,6 +511,12 @@ msgstr "Détails des libellés"
 msgid "gui.layer.forest"
 msgstr "Forêts"
 
+msgid "style.building.area_coverage.label"
+msgstr "Étendue des secteurs fonctionnels"
+
+msgid "style.building.area_coverage.desc"
+msgstr "Les niveaux élevés regroupent les bâtiments de même type plus éloignés les uns des autres."
+
 msgid "style.forest.coverage.label"
 msgstr "Couverture forestière"
 
@@ -531,6 +537,9 @@ msgstr "Élevée"
 
 msgid "style.forest.coverage.value.maximal"
 msgstr "Très élevée"
+
+msgid "gui.layer.natural_landscape"
+msgstr "Paysage naturel"
 
 msgid "gui.layer.building"
 msgstr "Bâtiments"
@@ -563,12 +572,6 @@ msgstr ""
 "Noms des routes, districts et lieux. Si les libellés sont trop denses, désactivez des catégories "
 "dans « Réglages détaillés des libellés… »."
 
-msgid "gui.layer.land_use"
-msgstr "Occupation du sol"
-
-msgid "gui.layer.land_use_desc"
-msgstr "Coloré selon le type de zone (résidentielle / commerciale / industrielle)"
-
 msgid "gui.layer.metro"
 msgstr "Métro"
 
@@ -577,12 +580,6 @@ msgstr ""
 "Dessine les lignes de bus, de tramway et de métro ainsi que les arrêts sur la carte standard. "
 "Pour un plan de lignes autonome, utilisez la Vue des transports en commun."
 
-msgid "gui.layer.po"
-msgstr "Objets POI"
-
-msgid "gui.layer.po_desc"
-msgstr "Objets personnalisés du mod Procedural Objects"
-
 msgid "gui.layer.poi"
 msgstr "Icônes des lieux"
 
@@ -590,9 +587,6 @@ msgid "gui.layer.poi_desc"
 msgstr ""
 "Icônes des hôpitaux, écoles, stations et autres lieux. Le texte des icônes se règle séparément "
 "dans « Libellés textuels »."
-
-msgid "gui.layer.procedural_objects"
-msgstr "Objets PO"
 
 msgid "gui.layer.railway"
 msgstr "Voies ferrées"
@@ -652,17 +646,11 @@ msgstr "Districts"
 msgid "gui.layer.title.label"
 msgstr "Libellés textuels"
 
-msgid "gui.layer.title.land_use"
-msgstr "Grille de zonage"
-
 msgid "gui.layer.title.metro"
 msgstr "Transports en commun"
 
 msgid "gui.layer.title.poi"
 msgstr "Icônes des lieux"
-
-msgid "gui.layer.title.procedural_objects"
-msgstr "Objets personnalisés"
 
 msgid "gui.layer.title.railway"
 msgstr "Voies ferrées"
@@ -1444,9 +1432,6 @@ msgstr "Couleur des limites des districts"
 msgid "gui.style_editor.desc.district.border_width"
 msgstr "Épaisseur du trait de délimitation des districts."
 
-msgid "gui.style_editor.desc.district.enabled"
-msgstr "Dessiner les districts ?"
-
 msgid "gui.style_editor.desc.district.fill_alpha"
 msgstr "Opacité des aplats de district"
 
@@ -1479,18 +1464,6 @@ msgstr "Intervalle de répétition des noms de routes"
 
 msgid "gui.style_editor.desc.labels.stop"
 msgstr "Texte des noms d’arrêts : police, taille, couleur et contour."
-
-msgid "gui.style_editor.desc.land_use.alpha"
-msgstr "Opacité des couleurs fonctionnelles"
-
-msgid "gui.style_editor.desc.land_use.colors"
-msgstr "Couleurs des zones fonctionnelles"
-
-msgid "gui.style_editor.desc.land_use.detail"
-msgstr "Granularité du regroupement fonctionnel"
-
-msgid "gui.style_editor.desc.land_use.enabled"
-msgstr "Colorer les zones selon leur fonction ?"
 
 msgid "gui.style_editor.desc.poi_icons.bg_circle"
 msgstr "Ajouter un cercle blanc sous les icônes ?"
@@ -1525,12 +1498,6 @@ msgstr "Taille de police des noms d’icônes (pixels)."
 
 msgid "gui.style_editor.desc.poi_icons.show_name"
 msgstr "Afficher les noms de lieux à côté des icônes ?"
-
-msgid "gui.style_editor.desc.procedural_objects.border"
-msgstr "Couleur du contour des objets personnalisés"
-
-msgid "gui.style_editor.desc.procedural_objects.custom_color_alpha"
-msgstr "Intensité de la teinte des objets personnalisés"
 
 msgid "gui.style_editor.desc.roads.highway.fill"
 msgstr "Couleur des autoroutes / voies express"
@@ -1674,9 +1641,6 @@ msgstr "Couleur de la limite de zone"
 
 msgid "gui.style_editor.desc.zone.border_width"
 msgstr "Épaisseur du trait de délimitation des zones."
-
-msgid "gui.style_editor.desc.zone.enabled"
-msgstr "Dessiner les parcs et les zones industrielles ?"
 
 msgid "gui.style_editor.desc.zone.fill"
 msgstr "Couleur de remplissage de base des zones"
@@ -2242,14 +2206,8 @@ msgstr "Forêt"
 msgid "gui.style_editor.section.labels"
 msgstr "Libellés / texte"
 
-msgid "gui.style_editor.section.land_use"
-msgstr "Occupation du sol"
-
 msgid "gui.style_editor.section.poi_icons"
 msgstr "Icônes des lieux"
-
-msgid "gui.style_editor.section.procedural_objects"
-msgstr "Procedural Objects"
 
 msgid "gui.style_editor.section.railway"
 msgstr "Chemin de fer"
@@ -2946,12 +2904,6 @@ msgstr "Épaisseur du contour du texte des routes"
 msgid "style.label.stroke_width.stop.label"
 msgstr "Largeur du contour du texte des arrêts"
 
-msgid "style.land_use.grid.label"
-msgstr "Afficher la grille de zonage"
-
-msgid "style.land_use.opacity.label"
-msgstr "Opacité du quadrillage de zonage"
-
 msgid "style.poi.font.label"
 msgstr "Police des noms de lieux"
 
@@ -2981,12 +2933,6 @@ msgstr "Icônes simples"
 
 msgid "style.poi.size.label"
 msgstr "Taille de l’icône"
-
-msgid "style.procedural_objects.border.label"
-msgstr "Afficher les contours"
-
-msgid "style.procedural_objects.color.label"
-msgstr "Remplissage de l’objet"
 
 msgid "style.railway.color.label"
 msgstr "Couleur des voies"
@@ -3919,17 +3865,13 @@ msgid "style.road.game_names.label"
 msgstr "Utiliser les noms de routes générés par le jeu"
 
 msgid "gui.layer.poi_area"
-msgstr "Coloration de l’emprise des lieux"
+msgstr "Secteurs fonctionnels"
 
 msgid "gui.layer.poi_area_desc"
-msgstr ""
-"Réutilise les contours et les couleurs des bâtiments pour remplir leur intérieur sans bordure. "
-"Fonctionne sans le calque des bâtiments.Colore les bâtiments selon leur usage (résidentiel, "
-"commercial, industriel, bureaux, etc.). La couche Bâtiments doit aussi être activée pour afficher"
-" les couleurs."
+msgstr "Regroupe les bâtiments voisins par usage pour former des secteurs continus."
 
 msgid "gui.layer.title.poi_area"
-msgstr "Couleurs selon l’usage du bâtiment"
+msgstr "Secteurs fonctionnels"
 
 msgid "style.poi.set.value.modern-dark"
 msgstr "Foncé"
@@ -4065,7 +4007,7 @@ msgid "gui.satellite.guidance.title"
 msgstr "Conseils d’affichage de la carte satellite"
 
 msgid "gui.satellite.guidance.body"
-msgstr "Utilisez le thème Satellite chaud avec les routes, les icônes et le texte activés.\n\nLes voies ferrées, les transports en commun et le trafic sont facultatifs. L’application des conseils conserve leurs sélections actuelles.\n\nLes bâtiments, le terrain, l’eau, les zones bâties, l’occupation du sol, les emprises des POI et les objets PO peuvent masquer l’image satellite et sont déconseillés. L’application des conseils désactive ces couches."
+msgstr "Utilisez le thème Satellite chaud avec les routes, les icônes et le texte activés.\n\nLes voies ferrées, les transports en commun et le trafic sont facultatifs. L’application des conseils conserve leurs sélections actuelles.\n\nLes bâtiments, le terrain, l’eau, les zones bâties, les forêts et les secteurs fonctionnels peuvent masquer l’image satellite et sont déconseillés. L’application des conseils désactive ces couches."
 
 msgid "gui.satellite.guidance.apply"
 msgstr "Appliquer les réglages conseillés"
@@ -4478,6 +4420,9 @@ msgstr "Les paramètres de lieux proviennent d’une version plus récente. Les 
 msgid "gui.artwork.preferences_not_saved"
 msgstr "Vous pouvez continuer à modifier, mais ces préférences de l’éditeur n’ont pas pu être enregistrées. Les anciens paramètres pourraient être rétablis à la prochaine ouverture."
 
+msgid "gui.style_editor.field.area_lighten"
+msgstr "Atténuation des secteurs fonctionnels"
+
 msgid "gui.style_editor.field.inner_lighten"
 msgstr "Éclaircissement des bâtiments intérieurs"
 
@@ -4497,7 +4442,7 @@ msgid "gui.theme.pair.sync"
 msgstr "Synchroniser les modifications des deux thèmes"
 
 msgid "gui.theme.pair.hint"
-msgstr "Seuls les futurs changements de taille et de police sont synchronisés. Les couleurs restent distinctes. Modifier un préréglage associé crée deux copies personnelles."
+msgstr "Seuls les futurs changements de taille et de police sont synchronisés. Les couleurs restent distinctes."
 
 msgid "gui.theme.pair.manual"
 msgstr "Si la carte choisie diffère de la fenêtre"

@@ -18,6 +18,7 @@
 """
 from dataclasses import dataclass
 
+from csmodernmap.functional_areas import AREA_COVERAGE
 from csmodernmap.i18n import tr
 from csmodernmap.services.forest import DEFAULT_COVERAGE, THRESHOLDS
 from csmodernmap.terrain import TERRAIN_MODES, normalize_terrain_mode
@@ -45,7 +46,8 @@ class Field:
         return tr(self.label_key)
 
     def option_key(self, value) -> str:
-        return f"style.{self.key}.value.{value}"
+        key = "forest.coverage" if self.key == "building.area_coverage" else self.key
+        return f"style.{key}.value.{value}"
 
     def option_label(self, value) -> str:
         """下拉项显示名（当前语言）。"""
@@ -86,6 +88,7 @@ FIELDS = {
  'road.names': toggle('road.names', False),
  'road.game_names': toggle('road.game_names', False),
  'road.accurate_intersections': toggle('road.accurate_intersections', True),
+ 'building.area_coverage': Field('building.area_coverage', 'standard', choices=tuple(AREA_COVERAGE)),
  'building.color_mode': choice('building.color_mode', 'poi', 'category', 'uniform'),
  'building.default': color('building.default', '#D8D2C6'),
  'building.poi_tint.contrast': number('building.poi_tint.contrast', 30, 0, 100),
@@ -123,13 +126,9 @@ FIELDS = {
  'district.opacity': number('district.opacity', 45, 0, 100),
  'zone.color': color('zone.color', '#A89880'),
  'zone.opacity': number('zone.opacity', 70, 0, 100),
- 'land_use.opacity': number('land_use.opacity', 45, 0, 100),
- 'land_use.grid': toggle('land_use.grid'),
  'watermark.text': Field('watermark.text', '', 'text'),
  'watermark.position': choice('watermark.position', 'br', 'bl'),
  'watermark.opacity': number('watermark.opacity', 40, 0, 100),
- 'procedural_objects.color': color('procedural_objects.color', '#D8D2C6'),
- 'procedural_objects.border': toggle('procedural_objects.border'),
 }
 
 # 快捷字段按文字类别登记，沿用快照中道路描边、各类文字、其余描边的顺序。
@@ -201,14 +200,12 @@ LAYER_TITLE_KEYS = {
  'built_area': 'gui.layer.title.built_area',
  'poi_area': 'gui.layer.title.poi_area',
  'traffic': 'gui.layer.title.traffic',
- 'procedural_objects': 'gui.layer.title.procedural_objects',
  'railway': 'gui.layer.title.railway',
  'poi': 'gui.layer.title.poi',
  'label': 'gui.layer.title.label',
  'watermark': 'gui.layer.title.watermark',
  'district': 'gui.layer.title.district',
  'zone': 'gui.layer.title.zone',
- 'land_use': 'gui.layer.title.land_use',
  'metro': 'gui.layer.title.metro',
 }
 

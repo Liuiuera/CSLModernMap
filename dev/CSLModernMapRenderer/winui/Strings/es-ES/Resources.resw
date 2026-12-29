@@ -2222,10 +2222,6 @@ Esc  Cancelar la selección del área</value>
     <value>Zonas funcionales</value>
     <comment>MainWindow.xaml.cs:165</comment>
   </data>
-  <data name="MainWindow_xaml_BuildRibbon_87FC97C6B8" xml:space="preserve">
-    <value>Procedural Objects</value>
-    <comment>MainWindow.xaml.cs:167</comment>
-  </data>
   <data name="MainWindow_xaml_BuildRibbon_8A0BB16307" xml:space="preserve">
     <value>Tema del mapa</value>
     <comment>MainWindow.xaml.cs:181; MainWindow.xaml.cs:189</comment>
@@ -2271,7 +2267,7 @@ Esc  Cancelar la selección del área</value>
     <comment>MainWindow.xaml.cs:190</comment>
   </data>
   <data name="MainWindow_xaml_BuildRibbon_AD68267D54" xml:space="preserve">
-    <value>Color de las áreas</value>
+    <value>Áreas funcionales</value>
     <comment>MainWindow.xaml.cs:159</comment>
   </data>
   <data name="MainWindow_xaml_BuildRibbon_B2FD2E2A88" xml:space="preserve">
@@ -2313,10 +2309,6 @@ Esc  Cancelar la selección del área</value>
   <data name="MainWindow_xaml_BuildRibbon_D2BB025A2E" xml:space="preserve">
     <value>Inicio</value>
     <comment>MainWindow.xaml.cs:128</comment>
-  </data>
-  <data name="MainWindow_xaml_BuildRibbon_D84EBADC9F" xml:space="preserve">
-    <value>Cuadrícula de zonificación</value>
-    <comment>MainWindow.xaml.cs:166</comment>
   </data>
   <data name="MainWindow_xaml_BuildRibbon_ED84A1665F" xml:space="preserve">
     <value>Ciudad</value>
@@ -3083,10 +3075,6 @@ Mapa de la ciudad, mapa de transporte público y esquema de metro.
     <value>Zonas funcionales</value>
     <comment>RibbonIcons.cs:42</comment>
   </data>
-  <data name="RibbonIcons_LayerTitle_87FC97C6B8" xml:space="preserve">
-    <value>Procedural Objects</value>
-    <comment>RibbonIcons.cs:42</comment>
-  </data>
   <data name="RibbonIcons_LayerTitle_97492A0E5D" xml:space="preserve">
     <value>Tren</value>
     <comment>RibbonIcons.cs:40</comment>
@@ -3104,12 +3092,8 @@ Mapa de la ciudad, mapa de transporte público y esquema de metro.
     <comment>RibbonIcons.cs:42</comment>
   </data>
   <data name="RibbonIcons_LayerTitle_AD68267D54" xml:space="preserve">
-    <value>Color de las áreas</value>
+    <value>Áreas funcionales</value>
     <comment>RibbonIcons.cs:40</comment>
-  </data>
-  <data name="RibbonIcons_LayerTitle_D84EBADC9F" xml:space="preserve">
-    <value>Cuadrícula de zonificación</value>
-    <comment>RibbonIcons.cs:42</comment>
   </data>
   <data name="ThemeEditorDialog_Change_285A8966FE" xml:space="preserve">
     <value>Cambios sin aplicar</value>
@@ -3747,10 +3731,6 @@ Mapa de la ciudad, mapa de transporte público y esquema de metro.
     <value>Zonas funcionales</value>
     <comment>ThemeEditorDialog.cs:24</comment>
   </data>
-  <data name="ThemeEditorDialog_SectionNames_87FC97C6B8" xml:space="preserve">
-    <value>Procedural Objects</value>
-    <comment>ThemeEditorDialog.cs:25</comment>
-  </data>
   <data name="ThemeEditorDialog_SectionNames_97492A0E5D" xml:space="preserve">
     <value>Tren</value>
     <comment>ThemeEditorDialog.cs:26</comment>
@@ -3766,10 +3746,6 @@ Mapa de la ciudad, mapa de transporte público y esquema de metro.
   <data name="ThemeEditorDialog_SectionNames_AA9F217C81" xml:space="preserve">
     <value>Marca de agua</value>
     <comment>ThemeEditorDialog.cs:27</comment>
-  </data>
-  <data name="ThemeEditorDialog_SectionNames_D84EBADC9F" xml:space="preserve">
-    <value>Cuadrícula de zonificación</value>
-    <comment>ThemeEditorDialog.cs:24</comment>
   </data>
   <data name="ThemeEditorDialog_UpdateStatus_94B3E39B5C" xml:space="preserve">
     <value>Entrada no válida; corrige los ajustes marcados</value>
@@ -4314,7 +4290,7 @@ Mapa de la ciudad, mapa de transporte público y esquema de metro.
   <data name="SatelliteGuidance_DisableLayers" xml:space="preserve"><value>Edificios, terreno, agua y otras capas superpuestas</value></data>
   <data name="SatelliteGuidance_Preserve" xml:space="preserve"><value>Se conserva la selección actual</value></data>
   <data name="SatelliteGuidance_Details" xml:space="preserve"><value>Ver detalles de los cambios</value></data>
-  <data name="SatelliteGuidance_DetailBody" xml:space="preserve"><value>Edificios, terreno, agua, zonas edificadas, uso del suelo, áreas de POI y objetos PO pueden ocultar la imagen satelital y no se recomiendan. Al aplicar las sugerencias se desactivan estas capas.</value></data>
+  <data name="SatelliteGuidance_DetailBody" xml:space="preserve"><value>Edificios, terreno, agua, zonas edificadas, bosques y áreas funcionales pueden ocultar la imagen satelital y no se recomiendan. Al aplicar las sugerencias se desactivan estas capas.</value></data>
   <data name="Preview_Compatibility.Content" xml:space="preserve"><value>Vista compatible</value></data>
   <data name="Preview_CompatibilityNotice.Text" xml:space="preserve"><value>Modo compatible: vista de imagen; algunas funciones no están disponibles.</value></data>
   <data name="Preview_Interactive.Content" xml:space="preserve"><value>Volver a la vista interactiva</value></data>
@@ -4674,4 +4650,7 @@ Mapa de la ciudad, mapa de transporte público y esquema de metro.
   <data name="Phone_Sent" xml:space="preserve"><value>Mapa enviado. Comprueba el resultado en el móvil.</value></data>
   <data name="Phone_Expired" xml:space="preserve"><value>El código QR ha caducado. Crea otro.</value></data>
   <data name="Phone_Failed" xml:space="preserve"><value>Transferencia interrumpida. Vuelve a escanear.</value></data>
+  <data name="Layer_NaturalLandscape" xml:space="preserve">
+    <value>Paisaje natural</value>
+  </data>
 </root>

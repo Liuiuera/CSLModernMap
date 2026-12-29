@@ -74,11 +74,17 @@ class BuildingLayer(Layer):
 
     name = "building"
 
-    def __init__(self, transit_colored: bool = False, *, fill_only: bool = False):
+    def __init__(self, transit_colored: bool = False, *, fill_only: bool = False,
+                 landscape_only: bool = False):
         self.transit_colored = transit_colored
         self.fill_only = fill_only
+        self.landscape_only = landscape_only
 
     def prepare(self, session, job) -> None:
+        from ..natural_landscape import is_natural_landscape
+
+        game = session.document.metadata.origin.game.lower()
+        self._landscape_ids = {b.id for b in session.document.buildings if is_natural_landscape(b, game)}
         if session._prepare_detail_policy.building_min_area is not None:
             self._container_ids = session.facility_container_ids()
             # 全城目录已处理父子链、断链和环。瓦片仅截取当前可见的结构成员。
@@ -94,7 +100,9 @@ class BuildingLayer(Layer):
         wx0, wz0, wx1, wz1 = (ctx.world_x0, ctx.world_z0,
                               ctx.world_x1, ctx.world_z1)
         buildings = [b for b in document.buildings
-                     if b.id not in self._container_ids and intersects(building_bbox(b), wx0, wz0, wx1, wz1)]
+                     if b.id not in self._container_ids
+                     and (b.id in self._landscape_ids if self.landscape_only else b.id not in self._landscape_ids)
+                     and intersects(building_bbox(b), wx0, wz0, wx1, wz1)]
         if growth := ctx.shared.get("city_growth"):
             index, stage = growth
             buildings = [b for b in buildings if index.buildings.get(b.id, 100) <= stage]

@@ -38,7 +38,6 @@ from .model import (
     Origin,
     Polygon,
     Polyline,
-    ProceduralObject,
     RoadLevel,
     Route,
     SegmentMode,
@@ -403,33 +402,6 @@ def _read_forests(root, recovery: ReadRecovery) -> list[Forest]:
     return forests
 
 
-def _read_procedural_objects(root, recovery: ReadRecovery) -> list[ProceduralObject]:
-    items = []
-    for record_index, pe in enumerate(root.iterfind("ProceduralObjects/PO")):
-        with recovery.record("procedural_object", pe.get("id"), f"procedural_object[{record_index}]"):
-            x = float(pe.get("x", 0))
-            z = float(pe.get("z", 0))
-            scale = float(pe.get("s", "1"))
-            try:
-                color = tuple(int(pe.get(channel)) & 0xFF for channel in ("cr", "cg", "cb"))
-            except (ValueError, TypeError):
-                color = None
-            items.append(ProceduralObject(
-                id=int(pe.get("id", 0)),
-                pos=Vec3(x, pe.get("y", 0), z),
-                center_x=pe.get("cx") or x,
-                center_z=pe.get("cz") or z,
-                extent_x=pe.get("ex") or 0.5,
-                extent_z=pe.get("ez") or 0.5,
-                rotation_y=pe.get("ry", 0),
-                scale=1.0 if scale < 0.01 else scale,
-                prefab_name=pe.get("pfn", ""),
-                source_type=pe.get("src", ""),
-                color_rgb=color,
-            ))
-    return items
-
-
 def _as_int(value: str) -> int | None:
     try:
         return int(value)
@@ -515,7 +487,6 @@ class MapV41Loader:
         report(0.90, tr("gui.progress.load.props"))
         forests = _read_forests(root, recovery)
         release("Forests")
-        procedural_objects = _read_procedural_objects(root, recovery)
         release("ProceduralObjects")
 
         traffic = None
@@ -573,7 +544,6 @@ class MapV41Loader:
             routes=routes,
             terrain=terrain,
             forests=forests,
-            procedural_objects=procedural_objects,
             traffic=traffic,
             issues=issues,
             extensions=extensions,

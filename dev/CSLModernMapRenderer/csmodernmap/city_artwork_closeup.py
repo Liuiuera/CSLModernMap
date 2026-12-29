@@ -16,8 +16,8 @@ _SECTION_LAYERS = {
     'buildings': {'building'}, 'railway': {'railway'},
     'transports': {'transit', 'metro'}, 'zone': {'zone'},
     'district': {'district'}, 'poi_icons': {'poi'},
-    'forest': {'forest', 'terrain'}, 'procedural_objects': {'procedural_objects'},
-    'built_area': {'built_area'}, 'land_use': {'land_use'}, 'traffic': {'traffic'},
+    'forest': {'forest', 'terrain'},
+    'built_area': {'built_area'}, 'traffic': {'traffic'},
 }
 
 
@@ -105,12 +105,8 @@ def city_artwork_closeup(session, job, section, *, road_level=None, label_type=N
                 max(z0, min(region[1], cz - cell_z / 2)),
                 min(x1, max(region[2], cx + cell_x / 2)),
                 min(z1, max(region[3], cz + cell_z / 2)))
-    if section in {'buildings', 'built_area', 'land_use'}:
+    if section in {'buildings', 'built_area'}:
         buildings = document.buildings
-        if section == 'land_use':
-            from .layers.land_use_layer import LandUseLayer
-            buildings = (b for group in LandUseLayer()._categorize(document, 'base').values()
-                         for b in group)
         points = ((sum(p.x for p in b.footprint.points) / len(b.footprint.points),
                    sum(p.z for p in b.footprint.points) / len(b.footprint.points))
                   for b in buildings if b.footprint.points)
@@ -149,8 +145,6 @@ def city_artwork_closeup(session, job, section, *, road_level=None, label_type=N
     elif section == 'forest':
         points = ((forest.data[i], forest.data[i + 1]) for forest in document.forests
                   for i in range(0, len(forest.data) - 1, 2))
-    elif section == 'procedural_objects':
-        points = ((obj.pos.x, obj.pos.z) for obj in document.procedural_objects)
     else:  # poi_icons
         from .services.poi.model import POIJobParams
         from .services.poi.visibility import visible_pois

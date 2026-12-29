@@ -504,6 +504,12 @@ msgstr "Detalhes dos rótulos"
 msgid "gui.layer.forest"
 msgstr "Florestas"
 
+msgid "style.building.area_coverage.label"
+msgstr "Cobertura das áreas funcionais"
+
+msgid "style.building.area_coverage.desc"
+msgstr "Níveis mais altos agrupam edifícios do mesmo tipo a distâncias maiores."
+
 msgid "style.forest.coverage.label"
 msgstr "Cobertura florestal"
 
@@ -524,6 +530,9 @@ msgstr "Alta"
 
 msgid "style.forest.coverage.value.maximal"
 msgstr "Muito alta"
+
+msgid "gui.layer.natural_landscape"
+msgstr "Paisagem natural"
 
 msgid "gui.layer.building"
 msgstr "Edifícios"
@@ -556,12 +565,6 @@ msgstr ""
 "Nomes de vias, distritos, locais e outros textos do mapa. Se houver muitos, desative categorias "
 "em “Configurações detalhadas de rótulos…”."
 
-msgid "gui.layer.land_use"
-msgstr "Uso do solo"
-
-msgid "gui.layer.land_use_desc"
-msgstr "Colorido por tipo de área (residencial / comercial / industrial)"
-
 msgid "gui.layer.metro"
 msgstr "Metrô"
 
@@ -570,12 +573,6 @@ msgstr ""
 "Desenha as linhas e paradas de ônibus, bonde e metrô no mapa normal. Para um diagrama de linhas "
 "separado, use “Visualização do transporte público”."
 
-msgid "gui.layer.po"
-msgstr "PO Objects"
-
-msgid "gui.layer.po_desc"
-msgstr "Objetos personalizados do mod Procedural Objects"
-
 msgid "gui.layer.poi"
 msgstr "Marcadores de locais"
 
@@ -583,9 +580,6 @@ msgid "gui.layer.poi_desc"
 msgstr ""
 "Ícones para hospitais, escolas, estações e outros locais. O texto nos ícones é configurado "
 "separadamente em Rótulos de texto."
-
-msgid "gui.layer.procedural_objects"
-msgstr "PO Objects"
 
 msgid "gui.layer.railway"
 msgstr "Ferrovias"
@@ -645,17 +639,11 @@ msgstr "Distritos"
 msgid "gui.layer.title.label"
 msgstr "Rótulos de texto"
 
-msgid "gui.layer.title.land_use"
-msgstr "Grade de zoneamento"
-
 msgid "gui.layer.title.metro"
 msgstr "Transporte público"
 
 msgid "gui.layer.title.poi"
 msgstr "Ícones de locais"
-
-msgid "gui.layer.title.procedural_objects"
-msgstr "Objetos personalizados"
 
 msgid "gui.layer.title.railway"
 msgstr "Trilhos"
@@ -1424,9 +1412,6 @@ msgstr "Cor do contorno dos distritos"
 msgid "gui.style_editor.desc.district.border_width"
 msgstr "Espessura da linha de contorno do distrito."
 
-msgid "gui.style_editor.desc.district.enabled"
-msgstr "Desenhar distritos"
-
 msgid "gui.style_editor.desc.district.fill_alpha"
 msgstr "Opacidade das cores dos distritos"
 
@@ -1459,18 +1444,6 @@ msgstr "Intervalo de repetição do nome da via"
 
 msgid "gui.style_editor.desc.labels.stop"
 msgstr "Texto dos nomes das paradas: fonte, tamanho, cor e contorno."
-
-msgid "gui.style_editor.desc.land_use.alpha"
-msgstr "Opacidade das cores funcionais"
-
-msgid "gui.style_editor.desc.land_use.colors"
-msgstr "Cores usadas nas zonas funcionais"
-
-msgid "gui.style_editor.desc.land_use.detail"
-msgstr "Nível de detalhe das zonas funcionais"
-
-msgid "gui.style_editor.desc.land_use.enabled"
-msgstr "Colorir blocos por zona funcional"
 
 msgid "gui.style_editor.desc.poi_icons.bg_circle"
 msgstr "Adicionar círculo branco sob os ícones"
@@ -1505,12 +1478,6 @@ msgstr "Tamanho da fonte do nome do ícone, em pixels."
 
 msgid "gui.style_editor.desc.poi_icons.show_name"
 msgstr "Mostrar nomes de locais ao lado dos marcadores"
-
-msgid "gui.style_editor.desc.procedural_objects.border"
-msgstr "Cor do contorno de objetos personalizados"
-
-msgid "gui.style_editor.desc.procedural_objects.custom_color_alpha"
-msgstr "Intensidade da coloração de objetos personalizados"
 
 msgid "gui.style_editor.desc.roads.highway.fill"
 msgstr "Cor das rodovias e vias expressas"
@@ -1654,9 +1621,6 @@ msgstr "Cor do contorno da zona"
 
 msgid "gui.style_editor.desc.zone.border_width"
 msgstr "Espessura da linha de contorno da zona."
-
-msgid "gui.style_editor.desc.zone.enabled"
-msgstr "Desenhar zonas de parques e indústrias"
 
 msgid "gui.style_editor.desc.zone.fill"
 msgstr "Cor de preenchimento base das zonas funcionais"
@@ -2222,14 +2186,8 @@ msgstr "Floresta"
 msgid "gui.style_editor.section.labels"
 msgstr "Rótulos e texto"
 
-msgid "gui.style_editor.section.land_use"
-msgstr "Uso do solo"
-
 msgid "gui.style_editor.section.poi_icons"
 msgstr "Marcadores de locais"
-
-msgid "gui.style_editor.section.procedural_objects"
-msgstr "Procedural Objects"
 
 msgid "gui.style_editor.section.railway"
 msgstr "Ferrovia"
@@ -2919,12 +2877,6 @@ msgstr "Largura do contorno do texto das vias"
 msgid "style.label.stroke_width.stop.label"
 msgstr "Largura do contorno do texto das paradas"
 
-msgid "style.land_use.grid.label"
-msgstr "Mostrar grade de zoneamento"
-
-msgid "style.land_use.opacity.label"
-msgstr "Opacidade da grade de zoneamento"
-
 msgid "style.poi.font.label"
 msgstr "Fonte dos nomes dos locais"
 
@@ -2954,12 +2906,6 @@ msgstr "Ícones simples"
 
 msgid "style.poi.size.label"
 msgstr "Tamanho do ícone"
-
-msgid "style.procedural_objects.border.label"
-msgstr "Mostrar contornos"
-
-msgid "style.procedural_objects.color.label"
-msgstr "Preenchimento do objeto"
 
 msgid "style.railway.color.label"
 msgstr "Cor dos trilhos"
@@ -3892,16 +3838,13 @@ msgid "style.road.game_names.label"
 msgstr "Usar nomes de vias gerados pelo jogo"
 
 msgid "gui.layer.poi_area"
-msgstr "Coloração das áreas de edifícios"
+msgstr "Áreas funcionais"
 
 msgid "gui.layer.poi_area_desc"
-msgstr ""
-"Reutiliza as formas e cores dos edifícios para preencher o interior sem contornos. Funciona sem a"
-" camada de edifícios.Colorir edifícios pelo uso (residencial, comercial, industrial, escritórios "
-"etc.). A camada “Edifícios” também precisa estar ativada para exibir as cores."
+msgstr "Agrupa edifícios próximos por uso em áreas contínuas."
 
 msgid "gui.layer.title.poi_area"
-msgstr "Cores por uso do edifício"
+msgstr "Áreas funcionais"
 
 msgid "style.poi.set.value.modern-dark"
 msgstr "Escuro"
@@ -4037,7 +3980,7 @@ msgid "gui.satellite.guidance.title"
 msgstr "Sugestões para o mapa de satélite"
 
 msgid "gui.satellite.guidance.body"
-msgstr "Use o tema Satélite quente com as camadas de vias, ícones e texto ativadas.\n\nFerrovias, transporte público e trânsito são opcionais. Aplicar as sugestões mantém as seleções atuais.\n\nEdifícios, terreno, água, áreas construídas, uso do solo, áreas de POI e objetos PO podem cobrir a imagem de satélite e não são recomendados. Aplicar as sugestões desativa essas camadas."
+msgstr "Use o tema Satélite quente com as camadas de vias, ícones e texto ativadas.\n\nFerrovias, transporte público e trânsito são opcionais. Aplicar as sugestões mantém as seleções atuais.\n\nEdifícios, terreno, água, áreas construídas, florestas e áreas funcionais podem cobrir a imagem de satélite e não são recomendados. Aplicar as sugestões desativa essas camadas."
 
 msgid "gui.satellite.guidance.apply"
 msgstr "Aplicar configurações sugeridas"
@@ -4450,6 +4393,9 @@ msgstr "As configurações de locais são de uma versão mais recente. Os padrõ
 msgid "gui.artwork.preferences_not_saved"
 msgstr "Você pode continuar editando, mas estas preferências do editor não puderam ser salvas. As configurações anteriores podem voltar na próxima abertura."
 
+msgid "gui.style_editor.field.area_lighten"
+msgstr "Clarear áreas funcionais"
+
 msgid "gui.style_editor.field.inner_lighten"
 msgstr "Clareamento de edifícios internos"
 
@@ -4469,7 +4415,7 @@ msgid "gui.theme.pair.sync"
 msgstr "Sincronizar a edição dos dois temas"
 
 msgid "gui.theme.pair.hint"
-msgstr "Só as próximas mudanças de tamanho e fonte serão sincronizadas. As cores ficam separadas. Editar uma predefinição pareada cria duas cópias pessoais."
+msgstr "Só as próximas mudanças de tamanho e fonte serão sincronizadas. As cores ficam separadas."
 
 msgid "gui.theme.pair.manual"
 msgstr "Ao escolher um mapa diferente da janela"

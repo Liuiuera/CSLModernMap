@@ -148,7 +148,6 @@ def test_bad_records_are_skipped_and_valid_neighbors_preserved(tmp_path, format)
     ("nodes", {"id": 2, "pos": [0]}),
     ("networks", {"id": 2, "lane_summary": 5}),
     ("routes", {"id": 2, "legs": [{}]}),
-    ("procedural_objects", {"id": 2, "pos": [float("nan"), 0, 0]}),
 ])
 def test_record_shape_errors_do_not_escape_as_programming_errors(tmp_path, collection, bad):
     raw = raw_city()
@@ -309,8 +308,7 @@ def test_legacy_recovery_is_atomic_for_buildings_and_transport(tmp_path):
     assert len(document.stops) == 1 and document.stops[0].name.text == "Right"
     assert len(document.routes) == 1 and document.routes[0].line_id == 11
     assert len(document.forests) == 1
-    assert [item.id for item in document.procedural_objects] == [21]
-    assert len([issue for issue in document.issues if issue.code == "READ_RECORD_SKIPPED"]) == 5
+    assert len([issue for issue in document.issues if issue.code == "READ_RECORD_SKIPPED"]) == 4
 
 
 def test_model_construction_remains_strict_and_unexpected_errors_propagate(tmp_path, monkeypatch):

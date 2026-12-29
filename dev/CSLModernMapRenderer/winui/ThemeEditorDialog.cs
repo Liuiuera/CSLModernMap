@@ -18,8 +18,8 @@ internal sealed partial class ThemeEditorDialog : IDisposable
     {
         ["__basic__"] = UiLanguage.Text("ThemeEditorDialog_SectionNames_72F87EFABB"), ["canvas"] = UiLanguage.Text("ThemeEditorDialog_SectionNames_3906276FD1"), ["terrain"] = UiLanguage.Text("ThemeEditorDialog_SectionNames_51695AD45A"), ["water"] = UiLanguage.Text("ThemeEditorDialog_SectionNames_207E6D1CF5"),
         ["forest"] = UiLanguage.Text("ThemeEditorDialog_SectionNames_3FDE320BE3"), ["built_area"] = UiLanguage.Text("ThemeEditorDialog_SectionNames_433091EABE"),
-        ["zone"] = UiLanguage.Text("ThemeEditorDialog_SectionNames_8592878D7E"), ["land_use"] = UiLanguage.Text("ThemeEditorDialog_SectionNames_D84EBADC9F"), ["district"] = UiLanguage.Text("ThemeEditorDialog_SectionNames_0983E2CCDD"),
-        ["roads"] = UiLanguage.Text("ThemeEditorDialog_SectionNames_A44C7BA211"), ["buildings"] = UiLanguage.Text("ThemeEditorDialog_SectionNames_5B46860A8E"), ["procedural_objects"] = UiLanguage.Text("ThemeEditorDialog_SectionNames_87FC97C6B8"),
+        ["zone"] = UiLanguage.Text("ThemeEditorDialog_SectionNames_8592878D7E"), ["district"] = UiLanguage.Text("ThemeEditorDialog_SectionNames_0983E2CCDD"),
+        ["roads"] = UiLanguage.Text("ThemeEditorDialog_SectionNames_A44C7BA211"), ["buildings"] = UiLanguage.Text("ThemeEditorDialog_SectionNames_5B46860A8E"),
         ["railway"] = UiLanguage.Text("ThemeEditorDialog_SectionNames_97492A0E5D"), ["traffic"] = RibbonIcons.LayerTitle("traffic"), ["transports"] = UiLanguage.Text("ThemeEditorDialog_SectionNames_1AB216CC0D"), ["poi_icons"] = UiLanguage.Text("ThemeEditorDialog_SectionNames_9FC7D0CF1D"),
         ["labels"] = UiLanguage.Text("ThemeEditorDialog_SectionNames_655D4E9C75"), ["watermark"] = UiLanguage.Text("ThemeEditorDialog_SectionNames_AA9F217C81"),
     };

@@ -491,6 +491,12 @@ msgstr "標籤詳細設定"
 msgid "gui.layer.forest"
 msgstr "林區"
 
+msgid "style.building.area_coverage.label"
+msgstr "功能片區顯示範圍"
+
+msgid "style.building.area_coverage.desc"
+msgstr "範圍越大，分布較稀疏的同類建築也越容易連成片區。"
+
 msgid "style.forest.coverage.label"
 msgstr "林區顯示範圍"
 
@@ -511,6 +517,9 @@ msgstr "較多"
 
 msgid "style.forest.coverage.value.maximal"
 msgstr "很多"
+
+msgid "gui.layer.natural_landscape"
+msgstr "自然景觀"
 
 msgid "gui.layer.building"
 msgstr "建築物"
@@ -539,32 +548,17 @@ msgstr "區劃名、道路名"
 msgid "gui.layer.label_desc"
 msgstr "地圖上的道路名、區劃名、地點名等文字。文字太密時，可在「標籤詳細設定…」中逐類關閉。"
 
-msgid "gui.layer.land_use"
-msgstr "土地使用"
-
-msgid "gui.layer.land_use_desc"
-msgstr "依地區類型上色（住宅／商業／工業）"
-
 msgid "gui.layer.metro"
 msgstr "地鐵"
 
 msgid "gui.layer.metro_desc"
 msgstr "在一般地圖上繪出公車、電車、地鐵路線和站點。若要建立獨立路線圖，請使用「大眾運輸檢視」。"
 
-msgid "gui.layer.po"
-msgstr "PO 物件"
-
-msgid "gui.layer.po_desc"
-msgstr "Procedural Objects 模組的自訂物件"
-
 msgid "gui.layer.poi"
 msgstr "地點圖示"
 
 msgid "gui.layer.poi_desc"
 msgstr "醫院、學校、車站等地點圖示；圖示上的文字由「文字標籤」個別控制。"
-
-msgid "gui.layer.procedural_objects"
-msgstr "PO 物件"
 
 msgid "gui.layer.railway"
 msgstr "鐵路"
@@ -620,17 +614,11 @@ msgstr "行政區"
 msgid "gui.layer.title.label"
 msgstr "文字標籤"
 
-msgid "gui.layer.title.land_use"
-msgstr "土地使用網格"
-
 msgid "gui.layer.title.metro"
 msgstr "大眾運輸"
 
 msgid "gui.layer.title.poi"
 msgstr "地點圖示"
-
-msgid "gui.layer.title.procedural_objects"
-msgstr "自訂物件"
 
 msgid "gui.layer.title.railway"
 msgstr "軌道"
@@ -1358,9 +1346,6 @@ msgstr "行政區邊界顏色"
 msgid "gui.style_editor.desc.district.border_width"
 msgstr "區劃邊界線的粗細。"
 
-msgid "gui.style_editor.desc.district.enabled"
-msgstr "是否繪製行政區"
-
 msgid "gui.style_editor.desc.district.fill_alpha"
 msgstr "區劃色塊不透明度"
 
@@ -1394,18 +1379,6 @@ msgstr "道路名稱重複間距"
 msgid "gui.style_editor.desc.labels.stop"
 msgstr "站點名稱文字：字型、大小、顏色與外框。"
 
-msgid "gui.style_editor.desc.land_use.alpha"
-msgstr "功能色塊的不透明度"
-
-msgid "gui.style_editor.desc.land_use.colors"
-msgstr "功能區配色"
-
-msgid "gui.style_editor.desc.land_use.detail"
-msgstr "功能分類細緻度"
-
-msgid "gui.style_editor.desc.land_use.enabled"
-msgstr "是否依功能分區鋪設色塊"
-
 msgid "gui.style_editor.desc.poi_icons.bg_circle"
 msgstr "是否在圖示下方加上白色圓底"
 
@@ -1435,12 +1408,6 @@ msgstr "圖示名稱的字型大小（像素）。"
 
 msgid "gui.style_editor.desc.poi_icons.show_name"
 msgstr "是否在圖示旁顯示地名"
-
-msgid "gui.style_editor.desc.procedural_objects.border"
-msgstr "自訂物件的外框顏色"
-
-msgid "gui.style_editor.desc.procedural_objects.custom_color_alpha"
-msgstr "自訂物件著色強度"
 
 msgid "gui.style_editor.desc.roads.highway.fill"
 msgstr "高速公路與快速道路顏色"
@@ -1576,9 +1543,6 @@ msgstr "分區邊界顏色"
 
 msgid "gui.style_editor.desc.zone.border_width"
 msgstr "分區邊界線的粗細。"
-
-msgid "gui.style_editor.desc.zone.enabled"
-msgstr "是否繪製公園與產業功能區"
 
 msgid "gui.style_editor.desc.zone.fill"
 msgstr "功能分區底色"
@@ -2144,14 +2108,8 @@ msgstr "森林"
 msgid "gui.style_editor.section.labels"
 msgstr "標籤／文字"
 
-msgid "gui.style_editor.section.land_use"
-msgstr "土地使用"
-
 msgid "gui.style_editor.section.poi_icons"
 msgstr "地點圖示"
-
-msgid "gui.style_editor.section.procedural_objects"
-msgstr "PO 物件"
 
 msgid "gui.style_editor.section.railway"
 msgstr "鐵路"
@@ -2816,12 +2774,6 @@ msgstr "道路文字外框寬度"
 msgid "style.label.stroke_width.stop.label"
 msgstr "站點文字描邊寬度"
 
-msgid "style.land_use.grid.label"
-msgstr "顯示土地使用網格"
-
-msgid "style.land_use.opacity.label"
-msgstr "土地使用網格不透明度"
-
 msgid "style.poi.font.label"
 msgstr "地點名稱字型"
 
@@ -2851,12 +2803,6 @@ msgstr "簡約圖示"
 
 msgid "style.poi.size.label"
 msgstr "圖示大小"
-
-msgid "style.procedural_objects.border.label"
-msgstr "顯示輪廓"
-
-msgid "style.procedural_objects.color.label"
-msgstr "物件填色"
 
 msgid "style.railway.color.label"
 msgstr "軌道顏色"
@@ -3773,13 +3719,13 @@ msgid "style.road.game_names.label"
 msgstr "使用遊戲自動道路名稱"
 
 msgid "gui.layer.poi_area"
-msgstr "建築區上色"
+msgstr "功能片區"
 
 msgid "gui.layer.poi_area_desc"
-msgstr "重用建築輪廓和顏色，僅填滿建築內部，不繪製邊框。可獨立於建築圖層顯示。"
+msgstr "依建築用途和分布繪製連續片區，可與建築圖層分別開關。"
 
 msgid "gui.layer.title.poi_area"
-msgstr "建築用途著色"
+msgstr "功能片區"
 
 msgid "style.poi.set.value.modern-dark"
 msgstr "深色"
@@ -4023,7 +3969,7 @@ msgid "gui.satellite.guidance.title"
 msgstr "衛星地圖顯示建議"
 
 msgid "gui.satellite.guidance.body"
-msgstr "建議搭配「衛星暖色」主題，並開啟道路、圖示和文字圖層。\n\n鐵路、大眾運輸和路況圖層可按需要開啟，套用建議設定會保留它們目前的選擇。\n\n建築、地形、水域、建成區、土地利用、POI 範圍和 PO 物件可能遮擋衛星影像，不建議開啟。套用建議設定會關閉這些圖層。"
+msgstr "建議搭配「衛星暖色」主題，並開啟道路、圖示和文字圖層。\n\n鐵路、大眾運輸和路況圖層可按需要開啟，套用建議設定會保留它們目前的選擇。\n\n建築、地形、水域、建成區、林區和功能片區可能遮擋衛星影像，不建議開啟。套用建議設定會關閉這些圖層。"
 
 msgid "gui.satellite.guidance.apply"
 msgstr "套用建議設定"
@@ -4325,6 +4271,9 @@ msgstr "地點設定來自較新版本，本次使用預設值，原設定保持
 msgid "gui.artwork.preferences_not_saved"
 msgstr "可以繼續編輯，但本次編輯偏好未能儲存，下次開啟可能恢復原設定。"
 
+msgid "gui.style_editor.field.area_lighten"
+msgstr "功能片區顏色淡化"
+
 msgid "gui.style_editor.field.inner_lighten"
 msgstr "內部建築淡化比例"
 
@@ -4344,7 +4293,7 @@ msgid "gui.theme.pair.sync"
 msgstr "同步編輯深淺主題"
 
 msgid "gui.theme.pair.hint"
-msgstr "同步道路寬度、字型、字級和圖示大小等設定。兩種版本各自保留配色。編輯配對預設會建立兩份個人副本。"
+msgstr "同步尺寸和字型設定，配色各自保留。"
 
 msgid "gui.theme.pair.manual"
 msgstr "手動選擇不同外觀的地圖時"

@@ -4,6 +4,7 @@ from pathlib import Path
 from . import i18n
 from .building_categories import building_categories
 from .building_names import BuildingNames
+from .natural_landscape import is_natural_landscape
 from .preview_scene import _polygon_geometry, _building_properties
 from .services.poi.facility import building_components
 
@@ -14,6 +15,9 @@ class BuildingCatalog:
         self.use_game_names = use_game_names
         self.names = BuildingNames(document.buildings, use_game_names)
         self.groups, _, _ = building_components(self.names.buildings)
+        game = document.metadata.origin.game.lower()
+        self.groups = {root: items for root, items in self.groups.items()
+                       if not is_natural_landscape(self.names.buildings[root], game)}
         self.roots = {item.id: root for root, items in self.groups.items() for item in items}
         self.categories = building_categories(document)
 

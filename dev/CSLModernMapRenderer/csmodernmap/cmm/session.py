@@ -222,6 +222,11 @@ class DocumentSession:
         return self.service_cache.get_or_compute(
             "facility_container_ids", {}, lambda: facility_container_building_ids(self.document))
 
+    def functional_areas(self, coverage="standard"):
+        from ..functional_areas import functional_areas
+        return self.service_cache.get_or_compute(
+            "functional_areas", {"coverage": coverage}, lambda: list(functional_areas(self, coverage)))
+
     def building_interiors(self) -> dict[int, tuple[int, int]]:
         from ..building_categories import building_interiors
         return self.service_cache.get_or_compute(

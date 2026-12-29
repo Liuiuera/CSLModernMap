@@ -54,11 +54,13 @@ class Style:
             poi = {**data["poi_icons"], "icons_dir": "cn_icons"}
             poi.pop("sprite", None)
             data = {**data, "poi_icons": poi}
-        self.data = data
+        from .theme_contract import strip_retired_layer_fields
+        self.data = dict(data)
+        strip_retired_layer_fields(self.data)
         terrain = data.get("terrain")
         if isinstance(terrain, dict) and "ground" in terrain and "elevation_colors" not in terrain:
             from .theme_contract import migrate_terrain_colors
-            self.data = {**data, "terrain": migrate_terrain_colors(terrain)}
+            self.data = {**self.data, "terrain": migrate_terrain_colors(terrain)}
         if isinstance(terrain, dict):
             from .terrain import resolve_terrain_config
             self.data = {**self.data, "terrain": resolve_terrain_config(self.data["terrain"])}
@@ -85,6 +87,8 @@ def strip_retired_region_palette_fields(data: dict) -> dict:
     if not isinstance(data, dict):
         return data
 
+    from .theme_contract import strip_retired_layer_fields
+    strip_retired_layer_fields(data)
     district = data.get("district")
     if isinstance(district, dict):
         district.pop("specialization", None)

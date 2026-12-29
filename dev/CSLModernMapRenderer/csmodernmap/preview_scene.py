@@ -7,7 +7,7 @@ import shutil
 import tempfile
 from contextlib import ExitStack
 from functools import lru_cache
-from math import cos, hypot, log2, sin
+from math import hypot, log2
 from pathlib import Path
 from typing import Any
 
@@ -17,6 +17,7 @@ from PIL import Image
 from . import pixel_sizes
 from .building_categories import building_categories, inherit_outer_poi_colors
 from .built_area import built_surface_options
+from .theme_contract import area_coverage
 from .services.forest import DEFAULT_COVERAGE, EDGE as FOREST_EDGE, forest_grid
 from .city_growth import GrowthIndex, validate_stage
 from .i18n import tr
@@ -25,14 +26,14 @@ from .performance import perf_span, measured
 from .preview_geojson import (
     METERS_PER_DEGREE, geo_bounds, world_to_geo, _feature, building_anchors, road_anchors,
     _json_bytes, _ordered_road_features, _polygon_geometry,
-    _polygons, _preview_area_square_meters, _rail_features, _ring_geometries,
+    _polygons, _region_geometry, _preview_area_square_meters, _rail_features, _ring_geometries,
     _street_label_features, _write_geojson,
     _line_geometry as _line_geometry, _road_chain_feature as _road_chain_feature,
     _road_chains as _road_chains, _road_surface_feature as _road_surface_feature,
     _traffic_collection as _traffic_collection, _traffic_features as _traffic_features,
 )
 from .road_geometry import ROAD_ORDER_VERSION
-from .preview_server import poi_atlas, PreviewSceneBundle, PreviewSceneServer as PreviewSceneServer
+from .preview_server import PreviewSceneBundle, PreviewSceneServer as PreviewSceneServer
 from .preview_theme import (
     preview_theme, road_theme as road_theme,
     _transit_label_style as _transit_label_style,
@@ -142,8 +143,9 @@ def _apply_poi_density(features, cfg):
             item.props["visibleZooms"].append(zoom)
 
 
-def _building_category(building) -> str:
-    text = f"{getattr(building, 'service', '')} {_enum_text(getattr(building, 'role', ''))}".lower()
+def _building_detail_category(building) -> str:
+    """离线简洁画质按建筑用途保留较远处的地标。"""
+    text = f"{building.service} {_enum_text(building.role)}".lower()
     for needle, category in (("residential", "residential"),
                              ("commercial", "commercial"),
                              ("industrial", "industrial"),
@@ -295,10 +297,14 @@ def preview_source_signatures(style, options, *, prepare=False):
     poi_icon_colors = {key: cfg[key] for key in (*poi_resources, "icon_overrides") if key in cfg}
     dependencies["buildings"] = ["navigation-anchor-v1", "search-place-v2", "building-interiors-v3", poi_icon_colors,
                                  mapping, cfg.get("use_game_names", False)]
+    dependencies["functionalAreas"] = [
+        "density-v1", area_coverage(data.get("buildings", {})), poi_icon_colors, mapping]
+    dependencies["naturalLandscape"] = "cs1-allowlist-v1"
+    for key in ("buildings", "pois", "functionalAreas"):
+        dependencies[key].append("natural-landscape-v1")
     dependencies["traffic"] = "edge-bands-v3"
     dependencies["railway"] = "physical-track-road-tram-v2"
     dependencies["forest"] = ["forest-v1", data.get("forest", {}).get("coverage", DEFAULT_COVERAGE)]
-    dependencies["proceduralObjects"] = 1
     # labels.geojson 始终携带完整的道路和行政区文字。显示开关由
     # preview_theme 的轻量展示状态控制，不能让开关文字触发场景重编译。
     dependencies["labels"] = {"schema": "native-street-lines-v5-owned-names"}
@@ -318,14 +324,18 @@ def preview_source_signatures(style, options, *, prepare=False):
     return signatures
 
 
-def _building_properties(item, name, color_category, resolver, game):
+def _building_icon_color(item, resolver, game):
     resolved = resolver.building_color(item, game)
-    return dict(buildingId=item.id, category=_building_category(item), name=name,
+    return "#%02X%02X%02X" % resolved[1] if resolved else None
+
+
+def _building_properties(item, name, color_category, resolver, game):
+    return dict(buildingId=item.id, category=_building_detail_category(item), name=name,
                 categoryId=item.category_id, categoryName=item.category_name,
                 categoryLocale=item.category_locale, colorCategory=color_category,
                 height_m=item.height_m, base_elevation_m=item.base_elevation_m,
                 height_source=item.height_source, stationId=item.station_id,
-                poiColor="#%02X%02X%02X" % tuple(resolved[1]) if resolved is not None else None)
+                poiColor=_building_icon_color(item, resolver, game))
 
 
 def _place_properties(document, names):
@@ -360,6 +370,8 @@ _CS2_GROUND_ONLY = frozenset({
 
 
 def _building_features(session, options, building_names, color_resolver):
+    from .natural_landscape import is_natural_landscape
+
     document = session.document
     game = document.metadata.origin.game.lower()
     with perf_span(options.get("performance"), "preview.facilities.catalog"):
@@ -369,7 +381,7 @@ def _building_features(session, options, building_names, color_resolver):
     categories = building_categories(document)
     place_properties = _place_properties(document, building_names)
     for item in document.buildings:
-        if int(item.id) in facility_container_ids:
+        if int(item.id) in facility_container_ids or is_natural_landscape(item, game):
             continue
         geometry = _polygon_geometry(item.footprint.points)
         if geometry is None:
@@ -753,29 +765,11 @@ def _label_features(session):
     return labels
 
 
-def _object_features(document):
-    objects = []
-    for item in document.procedural_objects:
-        angle = float(item.rotation_y)
-        c, s = cos(angle), sin(angle)
-        cx, cz = item.center_x, item.center_z
-        ex, ez = item.extent_x, item.extent_z
-        ring = []
-        for dx, dz in ((-ex, -ez), (ex, -ez), (ex, ez), (-ex, ez), (-ex, -ez)):
-            x = cx + dx*c + dz*s
-            z = cz - dx*s + dz*c
-            ring.append(world_to_geo(x, z))
-        objects.append(_feature(
-            f"po:{item.id}", {"type": "Polygon", "coordinates": [ring]},
-            objectId=int(item.id), name=item.prefab_name,
-            geometryRole="procedural-object"))
-    return objects
-
-
 def _reuse_sources(previous, root, sources, changed):
     # 只链接将复用的文件，避免复制后立即删除，也不能原地覆写硬链接。
-    skip = {"manifest.json", "traffic.tmp", "forest-surface.tmp", "road-junctions.geojson", "landUse.geojson"}
-    skip.update(sources[key].split("?")[0] for key in changed if key in sources)
+    skip = {"manifest.json", "traffic.tmp", "forest-surface.tmp", "road-junctions.geojson"}
+    skip.update(url.split("?")[0] for key, url in previous.manifest.get("sources", {}).items()
+                if key in changed or key not in sources)
     if "builtArea" in changed:
         skip.add("built-area-surface.png")
     if "forest" in changed:
@@ -848,12 +842,12 @@ class PreviewSceneCompiler:
                 performance.update_metadata(preview_force_rebuild=force)
             if force:
                 changed = set(signatures)
-            sources = dict(previous_manifest.get("sources", {}))
+            sources = {key: url for key, url in previous_manifest.get("sources", {}).items()
+                       if key not in {"landUse", "proceduralObjects"}}
             surface_fields = dict(previous_manifest.get("surfaceFields", {}))
             if previous:
                 _reuse_sources(previous, root, sources, changed)
                 sources.pop("roadJunctions", None)
-                sources.pop("landUse", None)
             options["changed"] = changed
             appearance = options["style"].get("poi_icons", {}).get("appearance", "light")
             options["terrainCorners"] = previous_manifest.get("terrainCorners")
@@ -918,16 +912,20 @@ class PreviewSceneCompiler:
                 "areaSurfaces": True,
                 "poiAtlas": {"appearance": appearance, "image": f"../../poi/{appearance}/poi-sprite.png",
                              "index": f"../../poi/{appearance}/poi-sprite.json"},
-                "layers": {"satellite": False, **{key: True for key in (
-                    "terrain", "built_area", "forest", "poi_area", "land_use", "water",
+                "layers": {"satellite": False, "poi_area": False, **{key: True for key in (
+                    "terrain", "built_area", "forest", "water",
                     "building", "road", "railway", "traffic",
-                    "procedural_objects", "transit", "district", "zone", "poi",
+                    "transit", "district", "zone", "poi",
                     "label", "watermark")}, **(visibility or {}), "road": bool(visible)},
                 # 此顺序与 PNG 渲染器的标准绘制顺序一致；预览器可拆分图层，但必须保留分组顺序。
                 "renderStack": list(_preview_render_stack()),
                 "theme": preview_theme(style, options),
                 "navigation": {"schemaVersion": 1, "url": "navigation.json"},
             }
+            if document.metadata.origin.game.lower() == "cs1":
+                manifest["layers"].setdefault("natural_landscape", True)
+            else:
+                manifest["layers"].pop("natural_landscape", None)
             from .preview_trees import has_trees
             surface_fields.pop("forest", None)
             # 林区按整图提取再裁剪。即使选区内没有树干，林缘也可能伸入选区。
@@ -979,23 +977,23 @@ class PreviewSceneCompiler:
         terrain_corners = options.get("terrainCorners")
         if changed & {"terrain", "water"}:
             raster_session = raster_session_for_bounds(session, options.get("bounds"))
-        if changed & {"buildings", "pois", "transitViewPois"}:
+        if changed & {"buildings", "naturalLandscape", "functionalAreas", "pois", "transitViewPois"}:
             from .poi_color import POIColorResolver
+            from .building_categories import building_categories
             cfg = style.get("poi_icons", {})
             names = BuildingNames(document.buildings, cfg.get("use_game_names", False))
-            _, atlas = poi_atlas(cfg.get("appearance", "light"))
+            categories = building_categories(document)
             resolver = POIColorResolver(
                 {**cfg, "_poi_mapping_override": style.get("_poi_mapping_override")},
-                mapping=options["mappingSnapshot"].entries,
-                colors={key: tuple(entry["color"]) for key, entry in atlas.items()})
+                mapping=options["mappingSnapshot"].entries)
         model = None
         report = options.get("progress", lambda _pct, _message: None)
         performance = options.get("performance")
         labels = {
-            "terrain": "地形纹理", "buildings": "建筑与用地", "builtArea": "建成区", "forest": "森林",
+            "terrain": "地形纹理", "buildings": "建筑", "naturalLandscape": "自然景观",
+            "functionalAreas": "功能片区", "builtArea": "建成区", "forest": "森林",
             "water": "平滑水域", "railway": "铁路", "transit": "公共交通", "stations": "站点",
             "traffic": "交通状态", "districts": "区划", "pois": "兴趣点", "labels": "文字标注",
-            "proceduralObjects": "程序化物体",
         }
         active = [key for key in labels if key in changed]
         progress = {key: 28 + 64 * i / len(active) for i, key in enumerate(active)}
@@ -1026,6 +1024,32 @@ class PreviewSceneCompiler:
         if "buildings" in changed:
             start("buildings")
             write("buildings", _building_features(session, options, names, resolver))
+        if "naturalLandscape" in changed and document.metadata.origin.game.lower() == "cs1":
+            from .natural_landscape import is_natural_landscape
+
+            start("naturalLandscape")
+            features = []
+            for item in document.buildings:
+                if not is_natural_landscape(item, "cs1"):
+                    continue
+                points = item.footprint.points
+                geometry = _polygon_geometry(points)
+                if geometry is None:
+                    continue
+                selected_name = names.building(item)
+                props = _building_properties(item, selected_name.text, categories[item.id], resolver, "cs1")
+                features.append(_feature(f"landscape:{item.id}", geometry, **props,
+                                         geometryRole="building"))
+            write("naturalLandscape", features)
+        if "functionalAreas" in changed:
+            start("functionalAreas")
+            coverage = area_coverage(options["style"].get("buildings", {}))
+            game = document.metadata.origin.game.lower()
+            write("functionalAreas", [
+                _feature(f"area:{i}", _region_geometry({"outer": 0, "holes": range(1, len(rings))}, rings),
+                         colorCategory=category, poiColor=_building_icon_color(b, resolver, game))
+                for i, (category, rings, b) in enumerate(session.functional_areas(coverage))
+            ])
         if "builtArea" in changed:
             start("builtArea")
             _compile_built_area(session, root, revision, sources, options)
@@ -1060,11 +1084,8 @@ class PreviewSceneCompiler:
             write("zones", zones)
         if {"pois", "transitViewPois"} & changed:
             start("pois")
-            _compile_pois(session, root, revision, sources, options, names, resolver.icon_map, atlas)
+            _compile_pois(session, root, revision, sources, options, names, resolver.icon_map, resolver.atlas)
         if "labels" in changed:
             start("labels")
             write("labels", _label_features(session))
-        if "proceduralObjects" in changed:
-            start("proceduralObjects")
-            write("proceduralObjects", _object_features(document))
         return terrain_corners

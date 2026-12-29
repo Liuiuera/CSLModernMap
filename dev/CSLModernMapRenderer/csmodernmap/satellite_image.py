@@ -6,8 +6,7 @@ from PIL import Image
 from .i18n import tr
 
 
-COVERING_LAYERS = ("terrain", "water", "building", "built_area", "forest", "land_use",
-                   "poi_area", "procedural_objects")
+COVERING_LAYERS = ("terrain", "water", "building", "built_area", "forest", "poi_area")
 
 
 def ensure_satellite(document, progress=None):

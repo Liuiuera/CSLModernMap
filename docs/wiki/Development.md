@@ -100,7 +100,7 @@ $catalog.presetValuesOutsideEditorRanges
 - **公交时间**　[交通参数](../../dev/CSLModernMapRenderer/csmodernmap/services/navigation/transit.py)按交通方式给出最高时速、加速度、制动减速度、中途停站、上车等待和行车时间系数。火车、地铁、单轨、公交的加速和制动分别为 0.8/0.8、1/1、1/1、0.8/1 m/s²。[站间行车](../../dev/CSLModernMapRenderer/viewer/src/routing/line-timing.ts)按加减速距离决定能否达到最高速度，公交行车时间乘 1.5，另三种乘 1.1。对照[选路权重](../../dev/CSLModernMapRenderer/viewer/src/routing/time-planner.ts)、[行程计时](../../dev/CSLModernMapRenderer/viewer/src/routing/journey-timing.ts)和[玩家看到的用时](Navigation.md#看懂公交用时)，区分排序代价和实际显示的秒数。
 - **线网编号**　`Ship` 和 `Ferry` 在本次中文示意图面板中同名。基线仍列出 `Blimp`，实际交通类型归一化会映射至 `Airplane`。查选中的类型时用内部 ID。公交路线的“最快”排序对应 `balanced`，不能套用驾车的 `car-fastest`。
 - **界面恢复默认**　[多选控件](../../dev/CSLModernMapRenderer/winui/FilteredMultiSelector.cs)省略默认集合时使用全部可用项。区域选择显式传入空集合。首次打开文档时区域选中全部，点击“恢复默认选择”时清空。
-- **旧字段和重名**　[功能区映射](../../dev/CSLModernMapRenderer/csmodernmap/engine/appearance.py)中的 `procedural_objects.color` 写入 `procedural_objects.border`。[PNG 绘制](../../dev/CSLModernMapRenderer/csmodernmap/layers/po_layer.py)用它设置轮廓笔，内部颜色另按对象分类和染色计算。`label.roads` 和 `road.names` 都指向 `road_names`。`transport.names` 属于视图，`transport.station_names` 另有主题路径。不要凭相似名称替换。
+- **旧字段和重名**　`label.roads` 和 `road.names` 都指向 `road_names`。`transport.names` 属于视图，`transport.station_names` 另有主题路径。不要凭相似名称替换。
 - **参数是否生效**　`describeThemeDraft` 返回输入表示能描述草稿。提交要再核对 `commitThemeDraft`、重开后的值以及实际绘制。一个字段只有经过当前视图和输出分支消费，才可据此解释成品差异。
 
 **另请参阅**　[如何维护 Wiki](../maintenance/Wiki维护.md) · [核验记录和待复核项](../maintenance/CMM-6.8.md)

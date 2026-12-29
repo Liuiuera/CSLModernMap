@@ -181,7 +181,7 @@ internal sealed class SatelliteChecks : App
             Require(Guidance() is null, "Apply does not reopen guidance");
             foreach (var key in new[] { "satellite", "road", "poi", "label" })
                 Require(Snapshot().GetProperty("layers").GetProperty(key).GetBoolean(), "Recommended enabled: " + key);
-            foreach (var key in new[] { "terrain", "water", "building", "built_area", "land_use", "poi_area", "procedural_objects" })
+            foreach (var key in new[] { "terrain", "water", "building", "built_area", "poi_area" })
                 Require(!Snapshot().GetProperty("layers").GetProperty(key).GetBoolean(), "Recommended disabled: " + key);
             foreach (var (key, enabled) in optional)
                 Require(Snapshot().GetProperty("layers").GetProperty(key).GetBoolean() == enabled, "Optional layer preserved: " + key);

@@ -69,8 +69,6 @@ enum NativePresentation {
         let parts = key.components(separatedBy: ".")
         func name(_ path: String) -> String {
             if path == "transports.station.names.mode" { return localized("站名显示范围") }
-            if path == "procedural_objects.border" { return localized("对象轮廓颜色") }
-            if path == "procedural_objects.border_width" { return localized("对象轮廓宽度") }
             let leaf = path.components(separatedBy: ".").last!
             if let index = Int(leaf) { return String(format: localized("第 %d 项"), index + 1) }
             let title = textValue(object(fields[path])["label"])

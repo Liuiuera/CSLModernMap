@@ -248,7 +248,7 @@ def test_sidebar_excludes_unbound_shortcuts_and_preserves_hidden_theme_data(tmp_
         for group in ("fields", "fieldSchema"):
             assert retired.isdisjoint(state[group])
             assert {"label.size.road", "label.color.road", "label.outline.road",
-                    "transport.names", "transport.mask", "land_use.grid"} <= state[group].keys()
+                    "transport.names", "transport.mask"} <= state[group].keys()
         assert state["fieldSchema"]["label.outline.road"]["path"] == "labels.road.stroke_width"
         for key in retired:
             with pytest.raises(ValueError, match="Unknown field"):

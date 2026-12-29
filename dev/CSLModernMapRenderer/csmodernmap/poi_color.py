@@ -74,7 +74,7 @@ def dominant_icon_rgb(image: Image.Image) -> tuple[int, int, int]:
 class POIColorResolver:
     """解析映射的图标标识及提取出的前景色。"""
 
-    def __init__(self, cfg: dict, *, mapping=None, colors: dict[str, tuple[int, int, int]] | None = None):
+    def __init__(self, cfg: dict, *, mapping=None):
         icon_utils_dir = os.path.normpath(cn_icons_dir())
         if icon_utils_dir not in sys.path:
             sys.path.insert(0, icon_utils_dir)
@@ -86,21 +86,14 @@ class POIColorResolver:
         self.icon_map = POIIconMap(catalog,
                                    mapping_path=cfg.get("_poi_mapping_override"),
                                    appearance=appearance)
-        # 单色线条仅用于图案，建筑与区域仍使用类别色。
-        self._color_map = POIIconMap(catalog) if appearance == "line" else self.icon_map
         self.mapping = mapping if mapping is not None else load_mapping(cfg.get("_poi_mapping_override"))
         self.icon_map.direct_mapping = self.mapping
-        self._color_map.direct_mapping = self.mapping
-        self._colors = colors if colors is not None else {}
+        from .preview_server import poi_atlas
+        _, self.atlas = poi_atlas(appearance)
 
     def icon_rgb(self, icon_id: str) -> tuple[int, int, int]:
-        cached = self._colors.get(icon_id)
-        if cached is not None:
-            return cached
-        raw = self._color_map.render_icon(icon_id)
-        rgb = dominant_icon_rgb(raw) if raw is not None else (80, 85, 100)
-        self._colors[icon_id] = rgb
-        return rgb
+        filename = icon_id if icon_id in self.atlas else self.icon_map.get_icon(icon_id)["file"]
+        return tuple(self.atlas[filename]["color"])
 
     def building_color(self, building, game=""):
         key = entry_key(game, getattr(building, "category_id", ""))

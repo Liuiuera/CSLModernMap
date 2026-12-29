@@ -26,7 +26,7 @@ export type SceneManifest = { trees3d?: {url: string}; preview3d?: {url: string}
   };
   layers: Record<string, boolean>; renderStack?: string[]; theme: FullTheme };
 // 单文件导出：整份场景内联数据的结构（与 web_export_v2.py 的 payload 对应）
-export type EmbeddedPayload = {
+type EmbeddedScene = {
   manifest: SceneManifest;
   embedded: {
     sources: Record<string, any>;          // 文件名(无查询串) -> FeatureCollection
@@ -34,6 +34,7 @@ export type EmbeddedPayload = {
     poiAtlasIndex: Record<string, any>;    // 文件名 -> 解析后的 atlas 索引
   };
 };
+export type EmbeddedPayload = EmbeddedScene & { pairedTheme?: EmbeddedScene & {dark: boolean} };
 
 export type ResourceProvider = {
   base: string;
@@ -75,10 +76,21 @@ async function unpackSource(encoded: string) {
   return new Response(stream).json();
 }
 
-export function embeddedProvider({manifest, embedded}: EmbeddedPayload): ResourceProvider {
+async function readEmbeddedSource(sources: EmbeddedScene['embedded']['sources'], key: string) {
+  const value = sources[key];
+  if (typeof value.gzip !== 'string') return typeof value === 'string' ? JSON.parse(value) : await value;
+  // Share concurrent loads and release the encoded copy once decoded.
+  const pending = unpackSource(value.gzip);
+  sources[key] = pending;
+  try { return sources[key] = await pending; }
+  catch (error) { sources[key] = value; throw error; }
+}
+
+export function embeddedProvider({manifest, embedded}: EmbeddedScene, alternative?: EmbeddedScene): ResourceProvider {
   const filename = (url: string) => url.split('?')[0].split('/').pop()!;
   function imageUrlFor(url: string) {
-    const data = embedded.images[filename(url)];
+    const key = filename(url);
+    const data = alternative?.embedded.images[key] ?? embedded.images[key];
     if (data === undefined) throw new Error(i18n.t("main_embeddedProvider_9985ab4875", {p0: url}));
     return data;
   }
@@ -88,16 +100,22 @@ export function embeddedProvider({manifest, embedded}: EmbeddedPayload): Resourc
     async json(url) {
       const key = filename(url.href);
       if (key === 'manifest.json') return manifest;
-      const value = embedded.sources[key] ?? embedded.poiAtlasIndex[key];
-      if (value === undefined) throw new Error(i18n.t("main_embeddedProvider_efba963919", {p0: url.pathname}));
-      if (typeof value.gzip === 'string') {
-        // Share concurrent loads and release the encoded copy once decoded.
-        const pending = unpackSource(value.gzip);
-        embedded.sources[key] = pending;
-        try { return embedded.sources[key] = await pending; }
-        catch (error) { embedded.sources[key] = value; throw error; }
+      const variantSources = alternative?.embedded.sources;
+      if (variantSources && key in variantSources) {
+        const variant = await readEmbeddedSource(variantSources, key);
+        if (!variant.featureColorField) return variant;
+        const base = await readEmbeddedSource(embedded.sources, key);
+        const field: string = variant.featureColorField;
+        const colors: (string | null)[] = variant.colors;
+        return {...base, features: base.features.map((feature: GeoJSON.Feature, index: number) =>
+          feature.properties && field in feature.properties
+            ? {...feature, properties: {...feature.properties, [field]: colors[index]}}
+            : feature)};
       }
-      return typeof value === 'string' ? JSON.parse(value) : value;
+      if (key in embedded.sources) return readEmbeddedSource(embedded.sources, key);
+      const atlas = alternative?.embedded.poiAtlasIndex[key] ?? embedded.poiAtlasIndex[key];
+      if (atlas !== undefined) return atlas;
+      throw new Error(i18n.t("main_embeddedProvider_efba963919", {p0: url.pathname}));
     },
     async image(url) {
       const image = new Image();

@@ -2222,10 +2222,6 @@ Esc  영역 선택 취소</value>
     <value>기능 구역</value>
     <comment>MainWindow.xaml.cs:165</comment>
   </data>
-  <data name="MainWindow_xaml_BuildRibbon_87FC97C6B8" xml:space="preserve">
-    <value>PO 객체</value>
-    <comment>MainWindow.xaml.cs:167</comment>
-  </data>
   <data name="MainWindow_xaml_BuildRibbon_8A0BB16307" xml:space="preserve">
     <value>지도 테마</value>
     <comment>MainWindow.xaml.cs:181; MainWindow.xaml.cs:189</comment>
@@ -2271,7 +2267,7 @@ Esc  영역 선택 취소</value>
     <comment>MainWindow.xaml.cs:190</comment>
   </data>
   <data name="MainWindow_xaml_BuildRibbon_AD68267D54" xml:space="preserve">
-    <value>지역별 색상</value>
+    <value>용도별 구역</value>
     <comment>MainWindow.xaml.cs:159</comment>
   </data>
   <data name="MainWindow_xaml_BuildRibbon_B2FD2E2A88" xml:space="preserve">
@@ -2313,10 +2309,6 @@ Esc  영역 선택 취소</value>
   <data name="MainWindow_xaml_BuildRibbon_D2BB025A2E" xml:space="preserve">
     <value>홈</value>
     <comment>MainWindow.xaml.cs:128</comment>
-  </data>
-  <data name="MainWindow_xaml_BuildRibbon_D84EBADC9F" xml:space="preserve">
-    <value>용도 지역 격자</value>
-    <comment>MainWindow.xaml.cs:166</comment>
   </data>
   <data name="MainWindow_xaml_BuildRibbon_ED84A1665F" xml:space="preserve">
     <value>도시</value>
@@ -3083,10 +3075,6 @@ Esc  영역 선택 취소</value>
     <value>기능 구역</value>
     <comment>RibbonIcons.cs:42</comment>
   </data>
-  <data name="RibbonIcons_LayerTitle_87FC97C6B8" xml:space="preserve">
-    <value>PO 객체</value>
-    <comment>RibbonIcons.cs:42</comment>
-  </data>
   <data name="RibbonIcons_LayerTitle_97492A0E5D" xml:space="preserve">
     <value>열차</value>
     <comment>RibbonIcons.cs:40</comment>
@@ -3104,12 +3092,8 @@ Esc  영역 선택 취소</value>
     <comment>RibbonIcons.cs:42</comment>
   </data>
   <data name="RibbonIcons_LayerTitle_AD68267D54" xml:space="preserve">
-    <value>지역별 색상</value>
+    <value>용도별 구역</value>
     <comment>RibbonIcons.cs:40</comment>
-  </data>
-  <data name="RibbonIcons_LayerTitle_D84EBADC9F" xml:space="preserve">
-    <value>용도 지역 격자</value>
-    <comment>RibbonIcons.cs:42</comment>
   </data>
   <data name="ThemeEditorDialog_Change_285A8966FE" xml:space="preserve">
     <value>변경 사항이 적용되지 않음</value>
@@ -3747,10 +3731,6 @@ Esc  영역 선택 취소</value>
     <value>기능 구역</value>
     <comment>ThemeEditorDialog.cs:24</comment>
   </data>
-  <data name="ThemeEditorDialog_SectionNames_87FC97C6B8" xml:space="preserve">
-    <value>PO 객체</value>
-    <comment>ThemeEditorDialog.cs:25</comment>
-  </data>
   <data name="ThemeEditorDialog_SectionNames_97492A0E5D" xml:space="preserve">
     <value>열차</value>
     <comment>ThemeEditorDialog.cs:26</comment>
@@ -3766,10 +3746,6 @@ Esc  영역 선택 취소</value>
   <data name="ThemeEditorDialog_SectionNames_AA9F217C81" xml:space="preserve">
     <value>워터마크</value>
     <comment>ThemeEditorDialog.cs:27</comment>
-  </data>
-  <data name="ThemeEditorDialog_SectionNames_D84EBADC9F" xml:space="preserve">
-    <value>용도 지역 격자</value>
-    <comment>ThemeEditorDialog.cs:24</comment>
   </data>
   <data name="ThemeEditorDialog_UpdateStatus_94B3E39B5C" xml:space="preserve">
     <value>입력이 올바르지 않습니다. 표시된 설정을 수정하세요</value>
@@ -4314,7 +4290,7 @@ Esc  영역 선택 취소</value>
   <data name="SatelliteGuidance_DisableLayers" xml:space="preserve"><value>건물, 지형, 수역 등 위성을 가리는 레이어</value></data>
   <data name="SatelliteGuidance_Preserve" xml:space="preserve"><value>현재 선택 유지</value></data>
   <data name="SatelliteGuidance_Details" xml:space="preserve"><value>변경 내용 보기</value></data>
-  <data name="SatelliteGuidance_DetailBody" xml:space="preserve"><value>건물, 지형, 수역, 시가지, 토지 이용, POI 영역과 PO 객체는 위성 이미지를 가릴 수 있어 권장하지 않습니다. 권장 설정을 적용하면 이 레이어들이 꺼집니다.</value></data>
+  <data name="SatelliteGuidance_DetailBody" xml:space="preserve"><value>건물, 지형, 수역, 시가지, 산림과 용도별 구역은 위성 이미지를 가릴 수 있어 권장하지 않습니다. 권장 설정을 적용하면 이 레이어들이 꺼집니다.</value></data>
   <data name="Preview_Compatibility.Content" xml:space="preserve"><value>호환 미리 보기</value></data>
   <data name="Preview_CompatibilityNotice.Text" xml:space="preserve"><value>호환 모드: 이미지 미리 보기로 일부 기능을 사용할 수 없습니다.</value></data>
   <data name="Preview_Interactive.Content" xml:space="preserve"><value>대화형 미리 보기로 전환</value></data>
@@ -4674,4 +4650,7 @@ Esc  영역 선택 취소</value>
   <data name="Phone_Sent" xml:space="preserve"><value>지도를 전송했습니다. 휴대폰에서 결과를 확인하세요.</value></data>
   <data name="Phone_Expired" xml:space="preserve"><value>QR 코드가 만료되었습니다. 다시 만드세요.</value></data>
   <data name="Phone_Failed" xml:space="preserve"><value>전송이 중단되었습니다. 다시 스캔하세요.</value></data>
+  <data name="Layer_NaturalLandscape" xml:space="preserve">
+    <value>자연 경관</value>
+  </data>
 </root>

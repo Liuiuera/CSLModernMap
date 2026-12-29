@@ -68,9 +68,9 @@
 
 ## 区域
 
-建成区是从建筑分布推算的范围。网格越细，能保留的局部变化越多。规划网格的细分颜色需要详细分类和相应的土地用途。区划轮廓的精细度、模糊半径和平滑次数只在使用相应轮廓算法时有意义。参阅[区域筛选](Layer-Settings.md#只显示选中的区域)。
+建成区是从建筑分布推算的范围。网格越细，能保留的局部变化越多。区划轮廓的精细度、模糊半径和平滑次数只在使用相应轮廓算法时有意义。参阅[区域筛选](Layer-Settings.md#只显示选中的区域)。
 
-末列为 2048 px 的复测结果。打开规划网格，选择详细分类。空白表示没有复测。
+末列为 2048 px 的复测结果。空白表示没有复测。
 
 | 参数与主题路径 | 预设与原值 | 类型或范围 | 测试值 | 1024 px | 2048 px |
 | --- | --- | --- | --- | --- | --- |
@@ -87,40 +87,13 @@
 | 行政区划 · 边界颜色<br>`district.border` | 轻简现代<br>`#A6A6AD` | 颜色 | `#125FAD` | 相同 |  |
 | 行政区划 · 边界粗细<br>`district.border_width` | 轻简现代<br>`1.5` | ≥ 0 px | `2.5` | 相同 |  |
 | 行政区划 · 边界精细度<br>`district.contour_upscale` | 轻简现代<br>`2` | 0 至 200 | `3` | 相同 |  |
-| 行政区划 · 启用<br>`district.enabled` | 轻简现代<br>关 | 开关 | 开 | **有变化** |  |
 | 行政区划 · 区域填色<br>`district.fill_alpha` | 轻简现代<br>`115` | 0 至 255 （不透明度） | `116` | 相同 |  |
 | 行政区划 · 区划色板<br>`district.fill_colors` | 轻简现代<br>`#E0E9D6`、`#EAE7DA`、`#D9E1EB`、`#E6DCE8`、`#E8E6D2`、`#D5E6E3`、`#EADAD6`、`#DDD7E8` | 色板 | `#EAE7DA`、`#D9E1EB`、`#E6DCE8`、`#E8E6D2`、`#D5E6E3`、`#EADAD6`、`#DDD7E8`、`#125FAD` | 相同 |  |
 | 行政区划 · 模糊半径<br>`district.smooth_blur` | 轻简现代<br>`1` | 0 至 50 px | `2` | 相同 |  |
 | 行政区划 · 平滑次数<br>`district.smooth_iters` | 轻简现代<br>`3` | 0 至 200 | `4` | 相同 |  |
-| 规划网格 · 规划网格浓度<br>`land_use.alpha` | 轻简现代<br>`110` | 0 至 255 （不透明度） | `111` | 相同 |  |
-| 规划网格 · 边界精度<br>`land_use.cell_meters` | 轻简现代<br>`16` | 0 至 50 米 | `17` | 相同 |  |
-| 规划网格 · 商业<br>`land_use.colors.commercial` | 轻简现代<br>`#EFE3D8` | 颜色 | `#125FAD` | 相同 |  |
-| 规划网格 · 绿地<br>`land_use.colors.green` | 轻简现代<br>`#D6ECB4` | 颜色 | `#125FAD` | 相同 |  |
-| 规划网格 · 工业<br>`land_use.colors.industrial` | 轻简现代<br>`#E4E3E9` | 颜色 | `#125FAD` | 相同 |  |
-| 规划网格 · 办公<br>`land_use.colors.office` | 轻简现代<br>`#DFE6EF` | 颜色 | `#125FAD` | 相同 |  |
-| 规划网格 · 公共<br>`land_use.colors.public` | 轻简现代<br>`#EAEAE6` | 颜色 | `#125FAD` | 相同 |  |
-| 规划网格 · 公共交通<br>`land_use.colors.publictransport` | 轻简现代<br>`#D6E8DE` | 颜色 | `#125FAD` | 相同 |  |
-| 规划网格 · 住宅<br>`land_use.colors.residential` | 轻简现代<br>`#F1F0EB` | 颜色 | `#125FAD` | 相同 |  |
-| 规划网格 · 边界精细度<br>`land_use.contour_upscale` | 轻简现代<br>`2` | 0 至 200 | `3` | 相同 |  |
-| 规划网格 · 分类精细度<br>`land_use.detail` | 轻简现代<br>基础分类 `base` | 基础分类、详细分类 | 详细分类 `detailed` | 相同 |  |
-| 规划网格 · 显示规划网格<br>`land_use.enabled` | 轻简现代<br>关 | 开关 | 开 | **有变化** |  |
-| 规划网格 · 模糊半径<br>`land_use.smooth_blur` | 轻简现代<br>`1.5` | 0 至 50 px | `2.5` | 相同 |  |
-| 规划网格 · 平滑次数<br>`land_use.smooth_iters` | 轻简现代<br>`3` | 0 至 200 | `4` | 相同 |  |
-| 规划网格 · 高密度商业<br>`land_use.sub.com_high` | 明亮地图<br>`#E88A5E` | 颜色 | `#125FAD` | 相同 | 相同 |
-| 规划网格 · 低密度商业<br>`land_use.sub.com_low` | 明亮地图<br>`#F5B08C` | 颜色 | `#125FAD` | 相同 | 相同 |
-| 规划网格 · 农业<br>`land_use.sub.ind_farming` | 明亮地图<br>`#C4D89B` | 颜色 | `#125FAD` | 相同 | 相同 |
-| 规划网格 · 林业<br>`land_use.sub.ind_forestry` | 明亮地图<br>`#A8C49B` | 颜色 | `#125FAD` | 相同 | 相同 |
-| 规划网格 · 一般工业<br>`land_use.sub.ind_generic` | 明亮地图<br>`#C9A7CC` | 颜色 | `#125FAD` | 相同 | 相同 |
-| 规划网格 · 石油工业<br>`land_use.sub.ind_oil` | 明亮地图<br>`#8FA8C4` | 颜色 | `#125FAD` | 相同 | 相同 |
-| 规划网格 · 矿业<br>`land_use.sub.ind_ore` | 明亮地图<br>`#B89BC4` | 颜色 | `#125FAD` | 相同 | 相同 |
-| 规划网格 · 一般办公<br>`land_use.sub.off_generic` | 明亮地图<br>`#8FB8E0` | 颜色 | `#125FAD` | 相同 | 相同 |
-| 规划网格 · 高科技办公<br>`land_use.sub.off_hightech` | 明亮地图<br>`#6FA0D0` | 颜色 | `#125FAD` | 相同 | 相同 |
-| 规划网格 · 高密度住宅<br>`land_use.sub.res_high` | 明亮地图<br>`#E8B65C` | 颜色 | `#125FAD` | 相同 | 相同 |
-| 规划网格 · 低密度住宅<br>`land_use.sub.res_low` | 明亮地图<br>`#F5D9A8` | 颜色 | `#125FAD` | 相同 | 相同 |
 | 功能区划 · 边界颜色<br>`zone.border` | 轻简现代<br>`#A89880` | 颜色 | `#125FAD` | 相同 |  |
 | 功能区划 · 边框宽度<br>`zone.border_width` | 轻简现代<br>`0` | ≥ 0 px | `1` | **有变化** |  |
 | 功能区划 · 边界精细度<br>`zone.contour_upscale` | 轻简现代<br>`2` | 0 至 200 | `3` | 相同 |  |
-| 功能区划 · 启用<br>`zone.enabled` | 轻简现代<br>开 | 开关 | 关 | **有变化** |  |
 | 功能区划 · 填充色<br>`zone.fill` | 轻简现代<br>`#E0DFDA` | 颜色 | `#125FAD` | **有变化** |  |
 | 功能区划 · 区域填色<br>`zone.fill_alpha` | 轻简现代<br>`255` | 0 至 255 （不透明度） | `254` | 相同 |  |
 | 功能区划 · 模糊半径<br>`zone.smooth_blur` | 轻简现代<br>`1` | 0 至 50 px | `2` | 相同 |  |
@@ -185,23 +158,6 @@
 | 建筑填色方式<br>`buildings.color_mode` | 轻简现代<br>自动 POI 取色 `poi` | 统一填充、自动 POI 取色、分类自定义上色 | 统一填充 `uniform` | **有变化** |  |
 | 统一建筑颜色<br>`buildings.default` | 轻简现代<br>`#DADCD5` | 颜色 | `#125FAD` | 相同 | **有变化** |
 | 地点着色对比度<br>`buildings.poi_tint.contrast` | 轻简现代<br>`0.38` | 0 至 1 比例 | `0.88` | **有变化** |  |
-
-## PO 对象
-
-这里的“物体填色”写入 `border`，在 PNG 中用于轮廓。“显示轮廓”在主题中是宽度。要调内部颜色，请更改对应类别的颜色。对象本身有染色时，还要看“着色浓度”。参阅[主题参数](Theme-Parameters.md#建筑和-po-对象)。
-
-| 参数与主题路径 | 预设与原值 | 类型或范围 | 测试值 | 1024 px |
-| --- | --- | --- | --- | --- |
-| 物体填色<br>`procedural_objects.border` | 轻简现代<br>`#BDBDB5` | 颜色 | `#125FAD` | 相同 |
-| 显示轮廓<br>`procedural_objects.border_width` | 轻简现代<br>约 0.9 | ≥ 0 px | `1.9` | 相同 |
-| 建筑名<br>`procedural_objects.colors.building` | 轻简现代<br>`#EAEAE5` | 颜色 | `#125FAD` | 相同 |
-| 几何<br>`procedural_objects.colors.geometry` | 轻简现代<br>`#DEDED8` | 颜色 | `#125FAD` | 相同 |
-| 物件<br>`procedural_objects.colors.prop` | 轻简现代<br>`#E0E0D9` | 颜色 | `#125FAD` | 相同 |
-| 标牌<br>`procedural_objects.colors.sign` | 轻简现代<br>`#D9BE8A` | 颜色 | `#125FAD` | 相同 |
-| 街道设施<br>`procedural_objects.colors.street_furn` | 轻简现代<br>`#D8D8D1` | 颜色 | `#125FAD` | 相同 |
-| 树木<br>`procedural_objects.colors.tree` | 轻简现代<br>`#AFDC8C` | 颜色 | `#125FAD` | 相同 |
-| 未知<br>`procedural_objects.colors.unknown` | 轻简现代<br>`#DCDCD5` | 颜色 | `#125FAD` | 相同 |
-| 着色浓度<br>`procedural_objects.custom_color_alpha` | 轻简现代<br>`0.85` | 0 至 1 比例 | `0.35` | 相同 |
 
 ## 道路
 

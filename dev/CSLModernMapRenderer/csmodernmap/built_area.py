@@ -6,6 +6,7 @@ import contourpy
 from PIL import Image, ImageDraw, ImageFilter
 
 from .map_extent import grid_window, layer_grid_bounds
+from .natural_landscape import is_natural_landscape
 
 WORLD_MIN = -8640.0
 
@@ -95,8 +96,9 @@ def _dilate_binary(arr: np.ndarray, r: int) -> np.ndarray:
 
 
 def _source_polys(source, include_parks):
+    game = source.metadata.origin.game.lower()
     buildings = ((b.service or b.role.value.lower(), [(p.x, p.z) for p in b.footprint.points])
-                 for b in source.buildings)
+                 for b in source.buildings if not is_natural_landscape(b, game))
     parks = [[(p.x, p.z) for p in district.boundary.points]
              for district in source.park_zones if district.boundary] if include_parks else []
     return buildings, parks
@@ -188,15 +190,16 @@ def _extract_rings(arr: np.ndarray, cell: float, origin_x: float,
     """
     # 归一化 0..1，filled 提取 50% 过渡带等值线（几何位置与硬边一致）
     z = arr.astype(np.float32) / 255.0
-    lines, offsets = contourpy.contour_generator(z=z).filled(0.5, 1.5)
-    step = cell / upscale
-    rings = []
+    return [ring for polygon in _mask_polygons(z, cell / upscale, origin_x, origin_z)
+            for ring in polygon if _poly_area(ring) >= MIN_POLY_AREA]
+
+
+def _mask_polygons(values, step, origin_x, origin_z):
+    """保留等值线生成器给出的外环和孔洞关系，坐标对齐栅格中心。"""
+    lines, offsets = contourpy.contour_generator(z=values).filled(0.5, 1.5)
     for line, stops in zip(lines, offsets):
-        for start, end in zip(stops, stops[1:]):
-            points = (line[start:end] + 0.5) * step + (origin_x, origin_z)
-            if _poly_area(points) >= MIN_POLY_AREA:
-                rings.append(points)
-    return rings
+        points = (line + 0.5) * step + (origin_x, origin_z)
+        yield [points[a:b] for a, b in zip(stops, stops[1:])]
 
 
 def _group_regions(rings: list[np.ndarray]) -> list[dict]:

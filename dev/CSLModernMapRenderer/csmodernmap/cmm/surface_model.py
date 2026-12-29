@@ -77,7 +77,6 @@ class SurfaceModel:
     district_labels: SurfaceField | None = None
     district_boundary_field: SurfaceField | None = None
     zone_labels: SurfaceField | None = None
-    land_use_labels: SurfaceField | None = None
     metadata: dict[str, Any] = field(default_factory=dict)
     lod_levels: tuple["SurfaceModel", ...] = ()
     schema_version: str = SURFACE_SCHEMA_VERSION
@@ -87,7 +86,6 @@ class SurfaceModel:
         for name in (
             "water_field", "building_occupancy", "built_area_distance",
             "district_labels", "district_boundary_field", "zone_labels",
-            "land_use_labels",
         ):
             value = getattr(self, name)
             if value is not None and value.data.shape != shape:
@@ -103,7 +101,6 @@ class SurfaceModel:
                 self.water_field, self.building_occupancy,
                 self.built_area_distance, self.district_labels,
                 self.district_boundary_field, self.zone_labels,
-                self.land_use_labels,
             )
             if value is not None
         )

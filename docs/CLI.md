@@ -93,7 +93,7 @@ cmm export $city -o "道路特写.png" --random roads --seed 42 --size 1024
 | 想看什么 | `--random` 后接的场景 |
 |---|---|
 | 综合城区、建筑密集区、道路 | `overall`、`buildings`、`roads` |
-| 公共交通站点、水域、PO 对象和公交站点 | `transports`、`water`、`poi` |
+| 公共交通站点、水域和公交站点 | `transports`、`water`、`poi` |
 
 每次选一个范围。普通地图和公共交通图都能用，支持 PNG 和 HTML。场景决定取景位置，图层决定画面内容。地图缺少相应要素时会提示无法取景（`FEATURE_UNAVAILABLE`）。
 
@@ -153,14 +153,14 @@ cmm export $city -o "轻简现代深色.html" --theme modern_dark --show poi
 | --- | --- | --- | --- | --- |
 | 地形、水域、建筑、道路 | `terrain`、`water`、`building`、`road` | 开 | 开 | 开 |
 | 建成区 | `built_area` | 开 | 开 | 无 |
-| 区域上色、规划网格 | `poi_area`、`land_use` | 关 | 关 | 无 |
+| 功能片区 | `poi_area` | 关 | 关 | 无 |
 | 铁路、路况 | `railway`、`traffic` | 关 | 关 | 无 |
 | 行政区划、功能区划 | `district`、`zone` | 关 | 关 | 无 |
-| PO 对象、水印 | `procedural_objects`、`watermark` | 关 | 关 | 无 |
+| 水印 | `watermark` | 关 | 关 | 无 |
 | 卫星影像、公共交通 | `satellite`、`transit` | 关 | 无 | 无 |
 | 地点图标、标注 | `poi`、`label` | 关 | 无 | 开 |
 
-在简体中文命令行中，“建筑区上色”对应区域上色，“区划边界”对应行政区划，“区域边界”对应功能区划，“PO 魔物”对应 PO 对象。“区划名、道路名”使用 `label`，这个开关也会影响地点图标。
+在简体中文命令行中，“建筑区上色”对应功能片区，“区划边界”对应行政区划，“区域边界”对应功能区划。“区划名、道路名”使用 `label`，这个开关也会影响地点图标。
 
 ### 加上自定义水印
 

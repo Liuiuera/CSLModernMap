@@ -212,7 +212,8 @@ public sealed partial class MainWindow : Window
         _layerContextGroup.Items.Add(_returnToMapLayers);
         RegisterRibbonColors(_returnToMapLayers, _returnToMapLayers.Icon, "PRIMARY");
         _layerContextGroup.IsGroupVisible = false;
-        AddLayerGroup(layers, UiLanguage.Text("MainWindow_xaml_BuildRibbon_4E162D443D"), ("satellite", UiLanguage.Text("Satellite_LayerTitle")), ("terrain", UiLanguage.Text("MainWindow_xaml_BuildRibbon_51695AD45A")), ("water", UiLanguage.Text("MainWindow_xaml_BuildRibbon_207E6D1CF5")), ("forest", UiLanguage.Text("Forest_LayerTitle")));
+        AddLayerGroup(layers, UiLanguage.Text("MainWindow_xaml_BuildRibbon_4E162D443D"), ("satellite", UiLanguage.Text("Satellite_LayerTitle")), ("terrain", UiLanguage.Text("MainWindow_xaml_BuildRibbon_51695AD45A")), ("water", UiLanguage.Text("MainWindow_xaml_BuildRibbon_207E6D1CF5")), ("forest", UiLanguage.Text("Forest_LayerTitle")),
+            ("natural_landscape", UiLanguage.Text("Layer_NaturalLandscape")));
         AddLayerGroup(layers, UiLanguage.Text("MainWindow_xaml_BuildRibbon_ED84A1665F"), ("road", UiLanguage.Text("MainWindow_xaml_BuildRibbon_A44C7BA211")), ("building", UiLanguage.Text("MainWindow_xaml_BuildRibbon_5B46860A8E")),
             ("railway", UiLanguage.Text("MainWindow_xaml_BuildRibbon_97492A0E5D")), ("built_area", UiLanguage.Text("MainWindow_xaml_BuildRibbon_433091EABE")), ("poi_area", UiLanguage.Text("MainWindow_xaml_BuildRibbon_AD68267D54")), ("traffic", UiLanguage.Text("MainWindow_xaml_BuildRibbon_18B9E17D3D")));
         AddLayerGroup(layers, UiLanguage.Text("MainWindow_xaml_BuildRibbon_57F78BA1F9"), ("metro", UiLanguage.Text("MainWindow_xaml_BuildRibbon_1AB216CC0D")));
@@ -220,9 +221,8 @@ public sealed partial class MainWindow : Window
         _facilitySelectionGroup = Group(layers, UiLanguage.Text("MainWindow_xaml_BuildRibbon_4593C85D33"));
         _facilitySelectionGroup.IsGroupVisible = false;
         AddButton(_facilitySelectionGroup, UiLanguage.Text("MainWindow_xaml_BuildRibbon_803AA8753F"), ShowFacilitiesAsync, "layer.poi.facilities");
-        AddLayerGroup(layers, UiLanguage.Text("MainWindow_xaml_BuildRibbon_62AEEB8B65"), ("district", UiLanguage.Text("MainWindow_xaml_BuildRibbon_0983E2CCDD")), ("zone", UiLanguage.Text("MainWindow_xaml_BuildRibbon_8592878D7E")),
-            ("land_use", UiLanguage.Text("MainWindow_xaml_BuildRibbon_D84EBADC9F")));
-        AddLayerGroup(layers, UiLanguage.Text("MainWindow_xaml_BuildRibbon_D2909F1647"), ("procedural_objects", UiLanguage.Text("MainWindow_xaml_BuildRibbon_87FC97C6B8")), ("watermark", UiLanguage.Text("MainWindow_xaml_BuildRibbon_AA9F217C81")));
+        AddLayerGroup(layers, UiLanguage.Text("MainWindow_xaml_BuildRibbon_62AEEB8B65"), ("district", UiLanguage.Text("MainWindow_xaml_BuildRibbon_0983E2CCDD")), ("zone", UiLanguage.Text("MainWindow_xaml_BuildRibbon_8592878D7E")));
+        AddLayerGroup(layers, UiLanguage.Text("MainWindow_xaml_BuildRibbon_D2909F1647"), ("watermark", UiLanguage.Text("MainWindow_xaml_BuildRibbon_AA9F217C81")));
         Ribbon.Tabs.Add(layers);
 
         var style = new RibbonTab { Header = UiLanguage.Text("MainWindow_xaml_BuildRibbon_C8FFBDF157") };
@@ -363,7 +363,7 @@ public sealed partial class MainWindow : Window
         var group = Group(tab, title);
         foreach (var (key, label) in layers)
         {
-            var large = key is not ("forest" or "built_area" or "poi_area" or "traffic" or "land_use" or "procedural_objects" or "watermark");
+            var large = key is not ("forest" or "built_area" or "poi_area" or "traffic" or "watermark");
             var button = LayerRibbonButton.Create(label, IconForLayer(key, large), large,
                 () => ToggleLayerAsync(key), error => SetError(error));
             var flyout = new MenuFlyout();
@@ -380,10 +380,11 @@ public sealed partial class MainWindow : Window
                 else ShowLayerOptions(key);
             });
             flyout.Items.Add(details);
-            button.Flyout = flyout;
+            if (key != "natural_landscape") button.Flyout = flyout;
             group.Items.Add(button);
             _layerButtons[key] = button;
-            RegisterRibbonColors(button, button.Icon, "PRIMARY", large, () => LayerVisible(key));
+            RegisterRibbonColors(button, button.Icon, "PRIMARY", large,
+                () => button.Visibility == Visibility.Visible && LayerVisible(key));
             ToolTipService.SetToolTip(button, label + UiLanguage.Text("MainWindow_xaml_AddLayerGroup_9AE3E30C84"));
             _documentControls.Add(button);
             if (key == "label") AddRibbonLabelChildren(group);
@@ -401,7 +402,8 @@ public sealed partial class MainWindow : Window
     }
 
 
-    private static IconElement IconForLayer(string key, bool large = false) => RibbonIcons.Create("layer." + (key == "satellite" ? "terrain" : key), large);
+    private static IconElement IconForLayer(string key, bool large = false)
+        => RibbonIcons.Create("layer." + (key is "satellite" or "natural_landscape" ? "terrain" : key), large);
 
     private async Task InitializeAsync(Exception? startupError)
     {
@@ -469,6 +471,11 @@ public sealed partial class MainWindow : Window
         var hiddenSuffix = UiLanguage.Text("MainWindow_xaml_RefreshSnapshotAsync_96E5815C15");
         foreach (var (key, button) in _layerButtons)
         {
+            if (key == "natural_landscape")
+                // 后端只在 CS1 快照中登记该键。以 layers 作为唯一入口依据，避免
+                // 游戏元数据缺失或旧文件迁移时把 CS1 的入口永久折叠。
+                button.Visibility = layers.TryGetProperty(key, out _)
+                    ? Visibility.Visible : Visibility.Collapsed;
             var visible = layers.TryGetProperty(key, out _) && LayerVisible(key);
             if (button.IsChecked != visible) button.IsChecked = visible;
             // 点击时勾选状态可能已经更新，无障碍名称仍需独立同步。

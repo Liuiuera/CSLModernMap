@@ -172,13 +172,11 @@ public sealed partial class MainWindow
         panel.Children.Add(new TextBlock { Text = LayerTitle(layer), FontSize = 18,
             FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
         if (_snapshot.ValueKind != JsonValueKind.Object) return;
-        if (layer != "poi_area")
-        {
-            AddThemeHistory(panel);
-            var edit = new Button { Content = UiLanguage.Text("ObjectInspectorPanel_Render_33A982C362") };
-            edit.Click += async (_, _) => await RunAsync(() => EditThemeAsync(path));
-            panel.Children.Add(edit);
-        }
+        AddThemeHistory(panel);
+        var edit = new Button { Content = UiLanguage.Text(layer == "poi_area"
+            ? "BuildingCategory_EditAreaColors" : "ObjectInspectorPanel_Render_33A982C362") };
+        edit.Click += async (_, _) => await RunAsync(() => EditThemeAsync(layer == "poi_area" ? "buildings" : path));
+        panel.Children.Add(edit);
     }
 
     private void ShowThemeCategory(string categoryPath, JsonElement category)

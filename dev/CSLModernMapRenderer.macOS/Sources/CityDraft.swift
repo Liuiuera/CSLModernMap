@@ -18,8 +18,8 @@ import AppKit
     private static let categorySymbols = [
         "__basic__":"info.circle", "canvas":"rectangle", "satellite":"globe.americas", "terrain":"mountain.2",
         "water":"water.waves", "forest":"leaf", "built_area":"square.dashed", "zone":"square.on.square",
-        "land_use":"grid", "district":"map", "roads":"road.lanes", "buildings":"building.2",
-        "procedural_objects":"cube", "railway":"tram", "traffic":"car", "transports":"bus",
+        "district":"map", "roads":"road.lanes", "buildings":"building.2",
+        "railway":"tram", "traffic":"car", "transports":"bus",
         "poi_icons":"mappin.and.ellipse", "labels":"textformat", "watermark":"signature"
     ]
     private let categories = NSTableView()

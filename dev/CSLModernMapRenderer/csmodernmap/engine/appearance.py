@@ -27,6 +27,7 @@ STYLE_FIELD_PATHS = {
     "water.width": ("water", "border_width"),
     "road.tunnel": ("roads", "tunnel", "enabled"),
     "road.bridge": ("roads", "bridge", "enabled"),
+    "building.area_coverage": ("buildings", "area_coverage"),
     "building.color_mode": ("buildings", "color_mode"),
     "building.default": ("buildings", "default"),
     "building.poi_tint.contrast": ("buildings", "poi_tint", "contrast"),
@@ -65,10 +66,6 @@ STYLE_FIELD_PATHS = {
     "district.opacity": ("district", "fill_alpha"),
     "zone.color": ("zone", "border"),
     "zone.opacity": ("zone", "fill_alpha"),
-    "land_use.opacity": ("land_use", "alpha"),
-    "land_use.grid": ("land_use", "enabled"),
-    "procedural_objects.color": ("procedural_objects", "border"),
-    "procedural_objects.border": ("procedural_objects", "border_width"),
     **{f"label.{attr}.{kind}": ("labels", kind, path)
        for kind in LABEL_KINDS
        for attr, path in (("stroke_width", "stroke_width"), ("stroke_color", "stroke"))},
@@ -79,7 +76,7 @@ _ROAD_FIELDS = {f"road.level.{level}.{attr}": (level, attr)
                 for level in _ROAD_LEVEL_ENUM for attr in STYLE_ATTRIBUTES}
 _WATERMARK_POS = {"br": "right_bottom", "bl": "left_bottom"}
 _WATERMARK_KEYS = {value: key for key, value in _WATERMARK_POS.items()}
-_ALPHA255_STYLE_FIELDS = {"district.opacity", "zone.opacity", "land_use.opacity"}
+_ALPHA255_STYLE_FIELDS = {"district.opacity", "zone.opacity"}
 _PERCENT_STYLE_FIELDS = _ALPHA255_STYLE_FIELDS | {"terrain.shade", "building.poi_tint.contrast", "watermark.opacity"}
 _TERRAIN_OPTIONS = {"terrain.mode", "terrain.shade", "terrain.sun"}
 
@@ -152,8 +149,6 @@ def _style_value(data, key, default):
         return min(colors, key=lambda stop: stop["threshold"])["color"] if colors else default
     if key == "watermark.position":
         return _WATERMARK_KEYS.get(data.get("watermark", {}).get("position"), default)
-    if key == "procedural_objects.border":
-        return _width_enabled(data.get("procedural_objects", {}).get("border_width", 0))
     if key.startswith("label.outline."):
         kind = key.rsplit(".", 1)[-1]
         return _width_enabled(data.get("labels", {}).get(kind, {}).get("stroke_width", 0))
@@ -244,6 +239,9 @@ def edit_style_field(backend, data: dict, field_key: str, value, *, default=None
     key = str(field_key or "").strip()
     if not key:
         return
+    if key == "building.area_coverage":
+        from ..theme_contract import area_coverage
+        area_coverage({"area_coverage": value})
     if key == "forest.coverage":
         from ..theme_contract import validate_forest
         validate_forest({"coverage": value})
@@ -295,15 +293,6 @@ _VIEW_ATTRIBUTES = {
 }
 
 
-def _procedural_border(backend, data, value):
-    section = data.setdefault("procedural_objects", {})
-    if not value:
-        section["border_width"] = 0
-    elif not _width_enabled(section.get("border_width", 0)):
-        width = backend.theme_reset_defaults().get("procedural_objects", {}).get("border_width", 0.2)
-        section["border_width"] = deepcopy(width) if _width_enabled(width) else 0.2
-
-
 def _poi_set(backend, data, value):
     data.setdefault("poi_icons", {}).update(icons_dir="cn_icons", appearance=POI_STYLE_APPEARANCES[value])
 
@@ -318,7 +307,6 @@ def _transport_width(backend, data, value):
 
 
 STYLE_FIELD_HANDLERS = {
-    "procedural_objects.border": _procedural_border,
     "poi.set": _poi_set,
     "watermark.position": _watermark_position,
     "transport.width": _transport_width,
