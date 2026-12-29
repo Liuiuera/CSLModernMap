@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CMM · 前端测试台</title>
+<link rel="icon" href="data:,">
+<style>
+*{box-sizing:border-box}
+:root{font:14px/1.5 "Segoe UI","Microsoft YaHei UI",sans-serif;color:#172c3e;--blue:#0869d6;--line:#dce3ea;--muted:#596e81}
+body{margin:0;background:#f9fafc;display:grid;height:100dvh;grid-template:56px minmax(0,1fr)/296px minmax(0,1fr)}
+button,select,input{font:inherit;color:inherit;border:1px solid #ccd6df;border-radius:8px;background:white;min-width:0;height:36px;padding:0 9px}
+button,select{cursor:pointer}
+button{white-space:nowrap;font-size:13px}
+button:hover,select:hover{background:#f2f7fc;border-color:#94adc7}
+button:active{background:#dfedff}
+button:disabled{cursor:default;opacity:.5}
+:focus-visible{outline:3px solid #469dff;outline-offset:2px}
+select{width:100%;font-size:13px}
+input{width:100%;font-variant-numeric:tabular-nums}
+svg{display:block;width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.icon{display:grid;place-items:center;min-width:36px;padding:0}
+.bar,.row{display:flex;align-items:center;gap:8px}
+header{grid-column:1/-1;display:flex;align-items:center;padding:0 18px;gap:12px;background:white;border-bottom:1px solid var(--line)}
+h1{display:flex;align-items:center;gap:10px;font-size:16px;margin:0;white-space:nowrap;font-weight:650}
+h1 svg{background:#0869d6;color:white;border-radius:9px;width:32px;height:32px;padding:5px}
+#state{margin-right:auto;color:var(--muted);font-size:12px}
+#state::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:#d79721;margin:0 7px 1px}
+#state[data-ok=true]::before{background:#1caa7b}
+nav{display:flex;gap:5px}
+nav button{border-color:transparent}
+aside{grid-column:1;overflow:auto;padding:0 18px 18px;scrollbar-width:thin;border-right:1px solid var(--line);background:#fff}
+section{padding:15px 0;border-bottom:1px solid var(--line);display:grid;gap:10px}
+h2{font-size:14px;margin:0;font-weight:650;display:flex;justify-content:space-between;align-items:center}
+small,.note{font-size:12px;line-height:1.55;color:var(--muted);font-weight:400;margin:0}
+.text{padding:0;height:auto;background:none;color:var(--blue);border:0;font-size:12px}
+#styles{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+#styles button{font-size:12px}
+button[aria-pressed=true]{border-color:var(--blue);background:#eaf4ff;color:#0058b8;box-shadow:inset 0 0 0 .5px var(--blue);font-weight:600}
+.row{gap:6px}
+.row label{display:flex;gap:6px;align-items:center;color:var(--muted);font-size:12px;flex:1;min-width:0;white-space:nowrap}
+.row input{font-size:14px;color:#172c3e;padding:0 6px}
+#ratio{flex:1}
+.choice{display:flex;gap:5px}
+.choice button{flex:1}
+main{grid-column:2;display:grid;grid-template-rows:48px minmax(0,1fr) 33px;background:#ecf1f6;min-height:0}
+.bar{padding:0 15px;border-bottom:1px solid #d1dde7;background:#f7f9fc}
+#size{font-size:14px;font-weight:650;font-variant-numeric:tabular-nums}
+#meta{margin-right:auto}
+.bar select{width:auto;height:32px}
+#canvas{position:relative;overflow:auto;background:radial-gradient(#bac7d586 .8px,transparent .95px) center/16px 16px}
+#desk{min-width:100%;min-height:100%;width:max-content;display:grid;place-items:center;padding:24px}
+#device{position:relative;background:white;box-shadow:0 0 0 1px #152d4733,0 6px 26px #24364a27}
+iframe{display:block;border:0;transform-origin:top left;position:absolute;inset:0;max-width:none}
+#clip{position:absolute;inset:0;overflow:hidden}
+#grip{position:absolute;right:-18px;bottom:-18px;width:26px;height:26px;padding:0;background:none;border:0;cursor:nwse-resize;color:#496680;touch-action:none}
+#grip svg{width:24px;height:24px}
+#notice{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:#fff;box-shadow:0 4px 22px #1a39552e;border-radius:12px;padding:12px 16px;font-size:13px;max-height:90%;width:max-content;max-width:95%;overflow:auto;overflow-wrap:anywhere}
+footer{padding:0 14px;display:flex;align-items:center;justify-content:space-between;gap:8px;border-top:1px solid var(--line);background:#f7f9fc}
+body.wide{grid-template-columns:0 minmax(0,1fr)}
+.wide aside{display:none}
+#toast{position:fixed;bottom:42px;left:50%;transform:translateX(-50%);z-index:5;color:white;background:#172c3e;border-radius:8px;max-width:90vw;padding:10px 16px}
+#custom{display:flex}
+[hidden]{display:none!important}
+@media(max-width:940px){#meta,#state,footer small:last-child{display:none}#size,h1{margin-right:auto}header{gap:6px;padding:0 10px}}
+@media(max-width:760px){
+body{grid-template-columns:0 minmax(0,1fr)}
+aside{position:fixed;left:0;top:56px;bottom:0;width:min(308px,92vw);z-index:3;box-shadow:4px 6px 25px #172c3e33}
+h1{font-size:0;gap:0}nav{gap:0}nav button{padding:0 6px}.bar{padding:0 9px;gap:5px}#zoomLabel{display:none}
+}
+@media(max-width:420px){h1{display:none}nav{margin:auto}#fullscreen{display:none}}
+</style>
+<header>
+  <button id="sidebar" class="icon" aria-label="切换控制栏" title="切换控制栏"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M10 4v16"/></svg></button>
+  <h1><svg viewBox="0 0 24 24"><path d="m2 6 7-3 6 3 7-3v15l-7 3-6-3-7 3zM9 3v15m6-12v15"/></svg>CMM 前端测试台</h1>
+  <small id="state" role="status">加载中</small>
+  <nav aria-label="打开地图菜单">
+    <button data-panel="settings">设置</button><button data-panel="layers">图层</button><button data-panel="more">更多图层</button>
+  </nav>
+  <button id="refresh" class="icon" title="重新加载地图" aria-label="重新加载地图"><svg viewBox="0 0 24 24"><path d="M20 10a8 8 0 1 0 0 5M20 4v6h-6"/></svg></button>
+  <button id="fullscreen" class="icon" title="切换全屏" aria-label="切换全屏"><svg viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></svg></button>
+</header>
+<aside>
+  <section>
+    <h2><label for="sample">地图样本</label><button class="text" id="open">打开本地 HTML</button></h2>
+    <input id="file" type="file" accept=".html,.htm" hidden>
+    <select id="sample">
+      <option value="satellite">双湾市 · 双主题 + 卫星影像</option>
+      <option value="city">双湾市 · 双主题</option>
+      <option value="paired">泉都 · 双主题</option>
+      <option value="single">泉都 · 单主题</option>
+    </select>
+  </section>
+  <section>
+    <h2><label for="preset">屏幕尺寸</label><small>CSS 像素</small></h2>
+    <div class="row">
+      <button class="icon" id="prev" aria-label="上一尺寸" title="上一尺寸"><svg viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg></button>
+      <select id="preset"><option value="">自定义尺寸</option></select>
+      <button class="icon" id="next" aria-label="下一尺寸" title="下一尺寸"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button>
+    </div>
+    <div class="row">
+      <label>宽<input id="w" type="number" min="120" max="8192" required></label>
+      <label>高<input id="h" type="number" min="120" max="8192" required></label>
+      <button id="rotate" class="icon" title="横竖屏互换" aria-label="横竖屏互换"><svg viewBox="0 0 24 24"><rect x="4" y="8" width="16" height="9" rx="1.5" transform="rotate(45 12 12)"/><path d="M13 2a9 9 0 0 1 9 9m0 0-3-3M11 22a9 9 0 0 1-9-9m0 0 3 3"/></svg></button>
+    </div>
+    <div class="row">
+      <select id="ratio" aria-label="屏幕比例"><option value="">选择比例</option></select>
+      <button id="define">自定比例</button>
+    </div>
+    <div class="row" id="custom" hidden>
+      <input id="rx" type="number" min=".01" step="any" value="16" aria-label="比例宽">
+      <span>∶</span><input id="ry" type="number" min=".01" step="any" value="9" aria-label="比例高">
+      <button id="apply">应用</button>
+    </div>
+    <div class="row"><label>安全区<select id="safe">
+      <option value="none">无</option><option value="notch">手机 · 刘海屏</option><option value="island">手机 · 灵动岛</option>
+      <option value="bars">手机 · 状态栏 / 手势条</option><option value="pad">平板</option>
+    </select></label></div>
+  </section>
+  <section>
+    <h2>设备风格<button id="native" class="text">当前浏览器</button></h2>
+    <div id="styles">
+      <button data-style="win">Windows</button><button data-style="mac">macOS</button>
+      <button data-style="iphone">iPhone 网页</button><button data-style="ipad">iPad 网页</button>
+      <button data-style="android">Android 网页</button><button data-style="app">Android 应用</button>
+      <button data-style="ios">iOS 独立地图</button>
+    </div>
+    <p class="note">切换风格会重新加载地图，尺寸保持不变。</p>
+  </section>
+  <section>
+    <h2>浏览器颜色<button id="follow" class="text">恢复地图跟随</button></h2>
+    <div class="choice">
+      <button data-color="system">跟随系统</button><button data-color="light">浅色</button><button data-color="dark">深色</button>
+    </div>
+    <p class="note" id="appearance"></p>
+  </section>
+  <section>
+    <button id="copy">复制当前配置链接</button>
+    <p class="note">模拟网页布局、图标和触控样式。浏览器引擎、字体、像素密度和输入设备沿用本机。</p>
+  </section>
+</aside>
+<main>
+  <div class="bar">
+    <span id="size"></span><small id="meta"></small>
+    <small id="zoomLabel"></small>
+    <select id="zoom" aria-label="预览缩放">
+      <option value="fit">适应窗口</option><option value=".25">25%</option><option value=".5">50%</option>
+      <option value=".75">75%</option><option value="1">100%</option><option value="1.25">125%</option><option value="1.5">150%</option>
+    </select>
+  </div>
+  <div id="canvas"><div id="desk"><div id="device">
+    <div id="clip"><iframe id="viewer" title="地图前端"></iframe></div>
+    <button id="grip" title="拖动调整屏幕尺寸" aria-label="拖动调整屏幕尺寸" tabindex="-1"><svg viewBox="0 0 24 24"><path d="M6 16h7a3 3 0 0 0 3-3V6"/></svg></button>
+    <div id="notice" role="status">正在加载地图…</div>
+  </div></div></div>
+  <footer><small id="info"></small><small>拖动右下角调整尺寸</small></footer>
+</main>
+<div id="toast" hidden role="status"></div>
+<script type="module" src="/lab.js"></script>
+</html>
