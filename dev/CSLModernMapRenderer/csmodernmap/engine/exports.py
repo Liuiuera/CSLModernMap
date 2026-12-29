@@ -202,7 +202,8 @@ class Exports:
         state = self._begin(params, request.context.value, request.format, target)
         if request.format == "RMG":
             return self._start(state, lambda callbacks: self.external.start(request, state, callbacks, self.finish))
-        return self._start(state, lambda callbacks: self._render(request, params, formats[request.format], callbacks))
+        return self._start(state, lambda callbacks: self._render(request, params, formats[request.format], callbacks,
+                                                                 preview=preview))
 
     def _start(self, state, launch):
         started = False
@@ -214,10 +215,10 @@ class Exports:
                 state.finished = True
                 self.active = ExportState()
 
-    def _render(self, request, params, capability, callbacks):
+    def _render(self, request, params, capability, callbacks, *, preview=False):
         region = self.output.normalize_region(request.region)
         request = self.output.capture_request(replace(request, region=region), params, capability=capability,
                                               request_id=self.active.request_id)
         if request.format == "HTML":
-            return self.backend.export_web(request, callbacks)
+            return self.backend.export_web(request, callbacks, include_paired_theme=not preview)
         return self.backend.render_png_export(request, callbacks)

@@ -83,7 +83,7 @@ def visible_layers(visibility):
 
 
 def enabled_layers(self) -> list[str]:
-    return visible_layers(self.layer_visibility)
+    return visible_layers(self.map_layer_visibility())
 
 
 _SWITCHES = (

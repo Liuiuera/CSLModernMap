@@ -163,7 +163,7 @@ def image_job(job, target, session, post, callbacks, stop, finish, encode, *, pr
 
 
 def web_job(post, callbacks, stop, finish, *, bundle, compile_session, style, options, revision,
-            document, region, target, theme, visibility, rotation, view, quality):
+            document, region, target, theme, visibility, rotation, view, quality, alternative=None):
     def write(task):
         from ..web_export_v2 import export_preview_bundle
 
@@ -175,11 +175,23 @@ def web_job(post, callbacks, stop, finish, *, bundle, compile_session, style, op
             if scene is not bundle:
                 task.resources.callback(scene.close)
         task.check_cancel()
+        paired_scene = None
+        if alternative is not None:
+            variant_style, variant_options, variant_theme, dark = alternative
+            other = scene
+            if variant_options["sourceSignatures"] != scene.manifest["sourceSignatures"]:
+                other = PreviewSceneCompiler.compile_full(
+                    compile_session or scene.navigation_session.for_background_render(),
+                    variant_style, revision + 1, visibility=visibility, previous=scene,
+                    options={**variant_options, "phase": "full", "check_cancel": task.check_cancel})
+                task.resources.callback(other.close)
+            paired_scene = (other, variant_theme, dark)
+            task.check_cancel()
         city = getattr(document, "city_name", "") or ""
         task.stage(target)
         export_preview_bundle(scene, city, str(task.output), theme=theme, visibility=visibility,
                               region=region, rotation=rotation, view=view, navigation_enabled=True,
-                              html_quality=quality)
+                              html_quality=quality, alternative=paired_scene, check_cancel=task.check_cancel)
         return scene.manifest.get("roadOrder", {})
 
     task = FileJob("html", write, post, callbacks, stop, finish)

@@ -171,6 +171,7 @@ class Themes:
             "theme": backend.theme_stem, "themes": backend.theme_choices(),
             "themeRevision": self.revision(style),
             "themeAppearanceTitle": tr("gui.theme.pair.title"),
+            "themePairingTitle": tr("gui.theme.pair.partner") if theme_pairing.choice_needed(backend) else "",
             "themeGroupLabels": {key: tr("gui.theme.pair." + key) for key in ("light", "dark")} | {"personal": tr("gui.theme.personal")},
             "themeLoadError": backend.theme_load_error, "themeUpdate": notice,
             "fields": fields, "fonts": picker.options,
@@ -243,7 +244,25 @@ class Themes:
             sections.extend(key for key in names if key not in SECTION_ORDER)
             result.update(sections=sections, sectionNames=names)
         else:
-            result.update(styleCategories=style_categories(data, defaults, host="winui"),
+            partner = ""
+            needs_choice = False
+            if not new and identity == backend.theme_stem:
+                pair = theme_pairing.appearance_pair(backend, identity)
+                if pair:
+                    other = pair[0] if identity == pair[1] else pair[1]
+                    partner = next((choice["name"] for choice in choices if choice["id"] == other), "")
+                elif record:
+                    pairs = theme_pairing.preferences(backend._settings["values"])["pairs"]
+                    match = theme_pairing.unpaired_match(backend, pairs, identity)
+                    if match:
+                        _, _, candidates = match
+                        if len(candidates) == 1:
+                            partner = backend.user_themes[candidates[0]]["name"]
+                        needs_choice = len(candidates) > 1
+            result.update(themeAppearanceTitle=tr("gui.theme.pair.title"),
+                          themePairingTitle=tr("gui.theme.pair.partner") if partner or needs_choice else "",
+                          themePairingPartner=partner,
+                          styleCategories=style_categories(data, defaults, host="winui"),
                           canUndo=self.can_edit(False), canRedo=self.can_edit(True))
         return result
 

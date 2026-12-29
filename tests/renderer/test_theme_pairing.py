@@ -55,16 +55,18 @@ def test_prompt_only_reads_the_two_paired_previews(tmp_path, monkeypatch):
 
     with backend_at(tmp_path) as backend:
         call = protocol(backend)
+        call("setThemeAppearance", sync=False)
         a, b, _ = [backend.save_personal_theme(backend.theme_data(key), identity=None, base_id=key, name=key + " copy")
                    for key in ("modern", "modern_dark", "vintage")]
         backend.set_theme(a)
-        call("setThemeAppearance", theme=a, partner=b, dark=False)
         requested = []
         monkeypatch.setattr(theme_thumbnail, "preview_url", lambda directory, key, data: requested.append(key))
         call("resolveThemeAppearance", reason="manual", dark=True, theme="bright")
         assert not requested
-        call("resolveThemeAppearance", reason="system", dark=True, theme=a)
+        assert call("resolveThemeAppearance", reason="system", dark=True, theme=a)["pairingChanged"]
         assert requested == [a, b]
+        assert call("getThemeAppearance")["partner"] == b
+        assert backend._settings["values"]["theme_appearance"]["pairs"] == {a: b}
 
 
 def test_remember_reset_independently_and_reject_stale_events(tmp_path):
@@ -81,7 +83,11 @@ def test_remember_reset_independently_and_reject_stale_events(tmp_path):
         for invalid in ({"manual": True}, {"system": "invalid"}, {"sync": 1}):
             with pytest.raises(ValueError):
                 call("setThemeAppearance", **invalid)
-        assert call("getThemeAppearance")["manual"] == "keep"
+        appearance = call("getThemeAppearance")
+        assert appearance["manual"] == "keep" and appearance["system"] == "switch"
+        for reason in ("manual", "system"):
+            assert all(appearance["labels"][key] for key in (reason, *(f"{reason}_{action}"
+                       for action in ("ask", "switch", "keep"))))
         call("setThemeAppearance", manual="ask", system="ask")
         for reason in ("manual", "system"):
             assert "options" in call("resolveThemeAppearance", theme="bright_dark", dark=False, reason=reason)
@@ -92,8 +98,7 @@ def test_paired_commit_creates_two_copies_and_propagates_only_new_edits(tmp_path
     with backend_at(tmp_path) as backend:
         backend.set_theme(start)
         call = protocol(backend)
-        assert not call("getThemeAppearance")["sync"]
-        call("setThemeAppearance", sync=True)
+        assert call("getThemeAppearance")["sync"]
         draft = call("getThemeDraft")
         edit = deepcopy(draft["data"])
         edit["roads"]["main"]["line_width"] = 12.75
@@ -147,9 +152,11 @@ def test_paired_commit_creates_two_copies_and_propagates_only_new_edits(tmp_path
 def test_sync_does_not_create_partial_roads_in_a_different_theme(tmp_path):
     with backend_at(tmp_path) as backend:
         call = protocol(backend)
+        call("setThemeAppearance", sync=False)
         a = backend.save_personal_theme(backend.theme_data("bright"), identity=None, base_id="bright", name="Day")
         b = backend.save_personal_theme(backend.theme_data("modern_dark"), identity=None, base_id="modern_dark", name="Night")
-        call("setThemeAppearance", theme=b, dark=True, partner=a, sync=True)
+        backend._settings["values"]["theme_appearance"]["pairs"] = {a: b}
+        call("setThemeAppearance", sync=True)
         backend.set_theme(a)
         edit = backend.current_style_data()
         edit["roads"]["main_tunnel"]["line_width"] = 29
@@ -158,27 +165,65 @@ def test_sync_does_not_create_partial_roads_in_a_different_theme(tmp_path):
         assert "main_tunnel" not in backend.theme_data(b)["roads"]
         assert backend.theme_data(b)["roads"]["main"]["line_width"] == 24
         assert backend.set_theme(b)
+        assert call("getThemeAppearance")["partner"] == a
 
 
-def test_manual_pair_preserves_both_themes_and_failure_is_atomic(tmp_path, monkeypatch):
+@pytest.mark.parametrize("creating", [False, True])
+def test_edit_reuses_unique_personal_counterpart(tmp_path, creating):
     with backend_at(tmp_path) as backend:
         call = protocol(backend)
-        ids = [backend.save_personal_theme(backend.theme_data(key), identity=None, base_id=key, name=key+" copy")
-               for key in ("modern", "bright_dark", "bright")]
-        first, second, third = ids
+        call("setThemeAppearance", sync=False)
+        edit = backend.theme_data("modern_dark")
+        edit["roads"]["main"]["fill"] = "#ED7654"
+        dark = backend.save_personal_theme(edit, identity=None, base_id="modern_dark", name="Night")
+        if creating:
+            backend.set_theme("modern")
+        else:
+            backend.save_personal_theme(backend.theme_data("modern"), identity=None, base_id="modern", name="Day")
+        call("setThemeAppearance", sync=True)
+        edit = backend.current_style_data()
+        edit["roads"]["main"]["line_width"] = 24
+        backend.commit_current_theme(edit)
+        assert set(backend.user_themes) == {dark, backend.theme_stem}
+        assert call("getThemeAppearance")["partner"] == dark
+        assert backend.theme_data(dark)["roads"]["main"]["line_width"] == 24
+        assert backend.theme_data(dark)["roads"]["main"]["fill"] == "#ED7654"
+
+
+def test_ambiguous_pair_requires_choice_and_preserves_both_themes(tmp_path, monkeypatch):
+    with backend_at(tmp_path) as backend:
+        call = protocol(backend)
+        call("setThemeAppearance", sync=False)
+        first, second, unrelated, light = [
+            backend.save_personal_theme(backend.theme_data(key), identity=None, base_id=key, name=name)
+            for key, name in (("modern_dark", "Night 1"), ("modern_dark", "Night 2"),
+                              ("bright_dark", "Other"), ("modern", "Day"))
+        ]
+        call("setThemeAppearance", sync=True)
+        assert call("resolveThemeAppearance", theme=light, dark=True, reason="manual") == {"theme": light}
+        assert call("getSnapshot")["themePairingTitle"]
+        assert call("getThemeDraft")["themePairingTitle"]
+        assert not call("newThemeDraft", baseTheme="modern")["themePairingTitle"]
+        assert [item["id"] for item in call("getThemeAppearance")["candidates"]] == [first, second]
+        edit = backend.current_style_data()
+        edit["roads"]["main"]["line_width"] = 24
         before = deepcopy(backend.user_themes)
-        call("setThemeAppearance", theme=third, partner=second, dark=False, sync=True)
-        assert before == backend.user_themes
-        backend.set_theme(first)
-        assert call("getThemeAppearance")["candidates"] == []
-        for invalid in (first, third, "modern", "missing"):
+        backend.commit_current_theme(edit)
+        assert all(before[key] == backend.user_themes[key] for key in (first, second, unrelated))
+        before = deepcopy(backend.user_themes)
+        for invalid in (light, unrelated, "modern_dark", "missing", ""):
             with pytest.raises(ValueError):
-                call("setThemeAppearance", theme=first, partner=invalid, dark=True)
-        backend.set_theme(second)
-        assert call("getThemeAppearance")["partner"] == third
-        call("setThemeAppearance", theme=second, partner="", dark=True)
-        call("setThemeAppearance", theme=second, partner=first, dark=True)
-        assert call("getThemeAppearance")["partner"] == first
+                call("setThemeAppearance", theme=light, partner=invalid)
+        call("setThemeAppearance", theme=light, partner=second)
+        assert call("getThemeAppearance")["partner"] == second and not call("getSnapshot")["themePairingTitle"]
+        draft = call("getThemeDraft")
+        assert draft["themePairingTitle"] and draft["themePairingPartner"] == "Night 2"
+        assert before == backend.user_themes
+        with pytest.raises(ValueError):
+            call("setThemeAppearance", theme=light, partner=first)
+    with backend_at(tmp_path) as backend:
+        call = protocol(backend)
+        assert call("getThemeAppearance")["partner"] == second
         edit = backend.current_style_data()
         edit["roads"]["main"]["line_width"] = 23
         monkeypatch.setattr(backend, "_write_settings", lambda *_: False)
@@ -187,7 +232,7 @@ def test_manual_pair_preserves_both_themes_and_failure_is_atomic(tmp_path, monke
         assert before == backend.user_themes
 
 
-def test_undo_restores_individual_sizes_and_ignores_unpaired_history(tmp_path):
+def test_undo_restores_individual_sizes_and_respects_sync_off(tmp_path):
     with backend_at(tmp_path) as backend:
         call = protocol(backend)
         backend.set_theme("bright")
@@ -208,6 +253,6 @@ def test_undo_restores_individual_sizes_and_ignores_unpaired_history(tmp_path):
         assert sizes() == [13, 19]
         call("redoEdit", settingsRevision=call("getThemeDraft")["settingsRevision"])
         assert sizes() == [21, 21]
-        call("setThemeAppearance", theme=first, partner="", dark=False)
+        call("setThemeAppearance", sync=False)
         call("undoEdit", settingsRevision=call("getThemeDraft")["settingsRevision"])
         assert sizes() == [13, 21]

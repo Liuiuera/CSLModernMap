@@ -27,6 +27,9 @@ internal sealed partial class ThemeEditorDialog
     private readonly Dictionary<string, NavigationViewItem> _navItems = new();
     private readonly Dictionary<string, NavigationViewItem> _navSections = new();
     private readonly ComboBox _themeChoice = new() { HorizontalAlignment = HorizontalAlignment.Stretch, MinWidth = 0 };
+    private readonly Button _themeSettings = new() { VerticalAlignment = VerticalAlignment.Bottom };
+    private readonly Button _pairTheme = new() { Visibility = Visibility.Collapsed };
+    private readonly TextBlock _pairThemeName = new() { Visibility = Visibility.Collapsed, TextWrapping = TextWrapping.Wrap };
     private readonly TextBlock _dirtyMark = new() { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0) };
     private FrameworkElement _editingSurface = null!, _previewSurface = null!;
     private Border _sampleSurface = null!;
@@ -164,8 +167,11 @@ internal sealed partial class ThemeEditorDialog
         var picker = new Grid();
         picker.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         picker.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        picker.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         _themeChoice.Header = UiLanguage.Text("ThemeEditor_Select");
         picker.Children.Add(_themeChoice); Grid.SetColumn(_dirtyMark, 1); picker.Children.Add(_dirtyMark);
+        BuildThemeSettings();
+        Grid.SetColumn(_themeSettings, 2); picker.Children.Add(_themeSettings);
         _previewLayout.Children.Add(picker);
         Grid.SetRow(_commands, 1); _previewLayout.Children.Add(_commands);
         Grid.SetRow(_historyCommands, 2); _previewLayout.Children.Add(_historyCommands);
@@ -179,6 +185,41 @@ internal sealed partial class ThemeEditorDialog
         var sampleBorder = _sampleSurface = Surface(_samplePanel, "LayerFillColorDefaultBrush", new Thickness(12));
         sampleBorder.BorderThickness = new Thickness(1); sampleBorder.CornerRadius = new CornerRadius(5);
         Grid.SetRow(sampleBorder, 6); _previewLayout.Children.Add(sampleBorder);
+    }
+
+    private void BuildThemeSettings()
+    {
+        var title = _metadata.GetProperty("themeAppearanceTitle").GetString()!;
+        _themeSettings.Content = title;
+        Name(_themeSettings, title, "theme.settings");
+        _themeSettings.Click += async (_, _) => await RunThemeSettingsAsync(() => _owner.ShowThemeAppearanceAsync(DialogRoot));
+        _pairTheme.Click += async (_, _) => await RunThemeSettingsAsync(async () =>
+        {
+            var partner = await _owner.ShowThemePairingAsync(DialogRoot, _theme);
+            if (partner is not null && !_invalidated) UpdateThemePairingCommand(partner);
+        });
+        UpdateThemePairingCommand();
+    }
+
+    private void UpdateThemePairingCommand(string? partner = null)
+    {
+        if (IsEmbedded) return;
+        var title = _metadata.GetProperty("themePairingTitle").GetString()!;
+        partner ??= _metadata.GetProperty("themePairingPartner").GetString()!;
+        _pairTheme.Content = title;
+        Name(_pairTheme, title, "theme.pairing");
+        _pairTheme.Visibility = title.Length > 0 && partner.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+        _pairThemeName.Text = partner.Length > 0 ? $"{title} · {partner}" : "";
+        _pairThemeName.Visibility = partner.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private async Task RunThemeSettingsAsync(Func<Task> show)
+    {
+        if (_invalidated || _busy) return;
+        SetBusy(true);
+        try { await show(); }
+        catch (InvalidOperationException error) { Notice(error.Message); }
+        finally { SetBusy(false); }
     }
     private void ArrangeCommands()
     {

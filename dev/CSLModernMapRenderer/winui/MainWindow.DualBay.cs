@@ -107,13 +107,12 @@ public sealed partial class MainWindow
             stage = "range-previews";
             var profile = await _engine.RequestAsync("getRangeProfile");
             var previews = profile.GetProperty("previews");
-            foreach (var key in new[] { "city", "world" })
-            {
-                var url = previews.GetProperty(key).GetString()!;
-                var bitmap = await PreviewImages.LoadAsync(url);
-                if (!PreviewImages.IsVectorThumbnail(new Uri(url)) || bitmap.PixelWidth <= 0 || bitmap.PixelHeight <= 0)
-                    throw new InvalidDataException($"Missing vector range preview for {key}");
-            }
+            var city = previews.GetProperty("city").GetString()!;
+            var world = previews.GetProperty("world").GetString()!;
+            if (!PreviewImages.IsVectorThumbnail(new Uri(city)) || !PreviewImages.IsVectorThumbnail(new Uri(world)))
+                throw new InvalidDataException("Expected vector range previews");
+            if (city != world && await PreviewImages.LoadAsync(city) is not { PixelWidth: > 0, PixelHeight: > 0 })
+                throw new InvalidDataException("City range preview did not load");
             var range = new MapRangePreview(176);
             await range.LoadAsync(profile, () => true, () => { });
             if (!range.HasMap) throw new InvalidDataException("Range overview did not load");

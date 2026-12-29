@@ -37,6 +37,11 @@ internal sealed partial class ThemeEditorDialog
             if (_working[key] is { } value && Matches(value, [key])) _fieldsPanel.Children.Add(MakeField(value, [key]));
         foreach (var (key, value) in _working.Where(pair => pair.Value is not JsonObject && pair.Key is not "name" and not "description"))
             if (value is not null && Matches(value, [key])) _fieldsPanel.Children.Add(MakeField(value, [key]));
+        if (!IsEmbedded)
+        {
+            _fieldsPanel.Children.Add(_pairTheme);
+            _fieldsPanel.Children.Add(_pairThemeName);
+        }
     }
     private void BuildRoadsPage()
     {

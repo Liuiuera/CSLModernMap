@@ -4,6 +4,8 @@ from urllib.parse import urljoin
 from urllib.request import urlopen
 import io
 import json
+import shutil
+import subprocess
 import time
 from pathlib import Path
 
@@ -17,6 +19,40 @@ from csmodernmap.ui_contracts import ContextMode
 from csmodernmap.guir_backend import GuirBackend
 from csmodernmap.preview_server import poi_atlas
 from csmodernmap.winui_engine import EngineServer, LoopScheduler
+
+
+def test_incremental_poi_replacement_keeps_symbol_properties_in_tiles():
+    viewer = Path(__file__).resolve().parents[2] / "dev/CSLModernMapRenderer/viewer"
+    if not shutil.which("node") or not (viewer / "node_modules/@maplibre/geojson-vt").is_dir():
+        pytest.skip("Viewer Node dependencies are required")
+    script = """
+import assert from 'node:assert/strict';
+import {GeoJSONVT} from '@maplibre/geojson-vt';
+import {syncPoiSource} from './src/poi-anchors.ts';
+
+const options = {promoteId: 'featureId', updateable: true};
+let index;
+const source = {
+  setData: data => { index = new GeoJSONVT(data, options); },
+  updateData: diff => index.updateData(diff),
+};
+const before = {
+  type: 'Feature', geometry: {type: 'Point', coordinates: [10, 10]},
+  properties: {featureId: 'poi:test', minZoom: 8, visibleZooms: [10], iconImage: 'old', stationAnchor: true},
+};
+const after = {
+  ...before, properties: {featureId: 'poi:test', minZoom: 8, visibleZooms: [10], iconImage: 'new'},
+};
+syncPoiSource(source, [before]);
+assert.equal(index.getTile(0, 0, 0).features[0].tags.iconImage, 'old');
+syncPoiSource(source, [after]);
+assert.deepEqual(index.getTile(0, 0, 0).features.map(feature => feature.tags), [after.properties]);
+syncPoiSource(source, []);
+assert.equal(index.getTile(0, 0, 0)?.features.length ?? 0, 0);
+"""
+    result = subprocess.run(["node", "--input-type=module", "-"], input=script, cwd=viewer,
+                            capture_output=True, text=True)
+    assert result.returncode == 0, result.stderr
 
 
 @pytest.mark.parametrize("appearance", ["light", "dark", "line"])
@@ -221,14 +257,15 @@ def _set_opposite_overlap_policies(server):
                 "changes": {"overlap_avoidance": avoid}})
 
 
-def _assert_html_preview_policies(path):
+def _assert_html_preview_policies(path, *, paired=False):
     html = path.read_text(encoding="utf-8")
     assert html.startswith("<!DOCTYPE html>")
     payload, _ = json.JSONDecoder().raw_decode(html.split("<script>window.__CSL_SCENE__=", 1)[1])
-    assert set(payload) == {"manifest", "embedded"}
-    poi = payload["manifest"]["theme"]["poi"]
-    assert poi["overlapAvoidance"] is False
-    assert poi["transitOverlapAvoidance"] is True
+    assert set(payload) == ({"manifest", "embedded", "pairedTheme"} if paired else {"manifest", "embedded"})
+    for entry in [payload, payload["pairedTheme"]] if paired else [payload]:
+        poi = entry["manifest"]["theme"]["poi"]
+        assert poi["overlapAvoidance"] is False
+        assert poi["transitOverlapAvoidance"] is True
 
 
 @pytest.mark.parametrize("context", ["normal", "transit"])
@@ -243,7 +280,7 @@ def test_html_exports_without_preview_server_or_bundle(engine, tmp_path, context
     scheduler.pump()
     assert not backend._preview_server._server
     assert getattr(backend, "_preview_bundle", None) is None
-    _assert_html_preview_policies(target)
+    _assert_html_preview_policies(target, paired=True)
     assert not backend.busy
     assert any(name == "exportDone" for name, _ in events)
 

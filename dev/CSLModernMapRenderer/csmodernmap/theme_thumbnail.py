@@ -24,13 +24,11 @@ def preview_url(directory: Path, identity: str, data: dict) -> str | None:
     return path.resolve().as_uri() if path.is_file() else None
 
 
-def render(data, session, visibility, rotation):
-    from .export_region import output_rotation
+def render(data, session, visibility, rotation: int):
     from .map_overview import build_map_overview
     from .regions import closeup_region
 
     document = session.document
-    rotation = output_rotation(rotation)
     x0, z0, x1, z1 = closeup_region(document, 'overall', rng=random.Random(0))
     cx, cz = (x0 + x1) / 2, (z0 + z1) / 2
     if rotation in (90, 270):

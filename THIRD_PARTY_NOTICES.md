@@ -48,6 +48,8 @@ The shared POI library under `assets/cn_icons/` includes 150 outlined glyphs fro
 - RibbonSpace.WinUI / RibbonSpace.Core 1.1.0: copyright 2026 Wiesław Šoltés, MIT.
 - Upstream: https://github.com/wieslawsoltes/RibbonSpace
 - Full license: `LICENSES/RibbonSpace-MIT.txt`, bundled as `Assets/Licenses/RibbonSpace-MIT.txt`.
+- Microsoft.Graphics.Win2D 1.4.0: used for the WinUI text and icon samples.
+- Upstream source and MIT notice: https://github.com/microsoft/Win2D. The notice is bundled as `Assets/Licenses/Win2D-MIT.txt`.
 - The native viewer requires no commercial ribbon license key.
 
 ## Tabler Icons and Fluent UI System Icons

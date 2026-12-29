@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import base64
 import copy
+from filecmp import cmp
 import gzip
 import json
 from html import escape
@@ -18,6 +19,8 @@ from .export_region import output_rotation
 # Vite 哈希产物文件名（index-*.js / index-*.css / maplibre-gl-csp-worker.js）
 _JS_RE = re.compile(r'src="\./assets/(index-[^"]+\.js)"')
 _CSS_RE = re.compile(r'href="\./assets/(index-[^"]+\.css)"')
+_FEATURE_COLOR_FIELDS = {"buildings.geojson": "poiColor", "pois.geojson": "labelColor",
+                         "transitViewPois.geojson": "labelColor"}
 
 
 def _json_text(value: Any) -> str:
@@ -83,6 +86,8 @@ def payload_from_preview_bundle(bundle, *, theme: dict[str, Any] | None = None,
 
     quality = validate_html_quality(html_quality)
     effective_layers = {**bundle.manifest.get("layers", {}), **(visibility or {})}
+    if "naturalLandscape" not in bundle.manifest.get("sources", {}):
+        effective_layers.pop("natural_landscape", None)
     sources: dict[str, Any] = {}
     images: dict[str, str] = {}
     # 在裁剪前只记录原始文件。裁掉的图无需读取，其余图只编码最终输出。
@@ -209,8 +214,9 @@ def render_export_html(payload: dict, viewer_dist: Path, city: str = "") -> str:
     return "".join(_html_parts(payload, viewer_dist, city))
 
 
-def _json_parts(value, sources=None, geo=None):
+def _json_parts(value, sources=(), geo=None):
     """仅在完整的 JSON 项之间切分，保留字典顺序和数字精度。"""
+    is_source_table = any(value is table for table in sources)
     if isinstance(value, list) and len(value) > 512:
         yield "["
         for start in range(0, len(value), 512):
@@ -218,14 +224,14 @@ def _json_parts(value, sources=None, geo=None):
                 yield ","
             yield _json_text(value[start:start+512])[1:-1]
         yield "]"
-    elif isinstance(value, dict) and (value is sources or (
+    elif isinstance(value, dict) and (is_source_table or (
             len(value) <= 64 and all(isinstance(k, str) for k in value))):
         yield "{"
         for i, (key, item) in enumerate(value.items()):
             if i:
                 yield ","
             yield _json_text(key) + ":"
-            if value is sources:
+            if is_source_table:
                 yield from _source_parts(key, item, geo)
             else:
                 yield from _json_parts(item, sources, geo)
@@ -234,12 +240,17 @@ def _json_parts(value, sources=None, geo=None):
         yield _json_text(value)
 
 
-def _source_parts(name, source, geo):
+def _export_source(source, geo):
     if isinstance(source, Path):
         from .export_clip import clip_collection
         source = _read_source(source)
         if geo is not None:
             clip_collection(source, geo)
+    return source
+
+
+def _source_parts(name, source, geo):
+    source = _export_source(source, geo)
     # Compress each source independently. The viewer opens optional layers on demand.
     raw = source if isinstance(source, str) else _json_text(source)
     packed = gzip.compress(raw.encode("utf-8"), compresslevel=3, mtime=0)
@@ -282,7 +293,10 @@ def _html_parts(payload, viewer_dist, city):
 <script>window.__CSL_SCENE__="""
     manifest = payload["manifest"]
     geo = manifest["world"]["geoBounds"] if "exportRegion" in manifest else None
-    for part in _json_parts(payload, payload["embedded"]["sources"], geo):
+    sources = (payload["embedded"]["sources"],)
+    if paired := payload.get("pairedTheme"):
+        sources += (paired["embedded"]["sources"],)
+    for part in _json_parts(payload, sources, geo):
         yield _escape_script(part)
     yield f""";</script>
 <script type="module">{_escape_script(js)}</script>
@@ -291,16 +305,73 @@ def _html_parts(payload, viewer_dist, city):
 """
 
 
+def _same_resource(first, second):
+    if isinstance(first, Path) and isinstance(second, Path):
+        return first.samefile(second) or cmp(first, second, shallow=False)
+    return first == second
+
+
+def _feature_color_override(shared, alternate, field, geo):
+    shared = _export_source(shared, geo)
+    alternate = _export_source(alternate, geo)
+    base_features = shared["features"]
+    other_features = alternate["features"]
+    if len(base_features) != len(other_features):
+        return alternate
+    if {k: v for k, v in shared.items() if k != "features"} != {
+            k: v for k, v in alternate.items() if k != "features"}:
+        return alternate
+    colors = []
+    for base, other in zip(base_features, other_features):
+        if {k: v for k, v in base.items() if k != "properties"} != {
+                k: v for k, v in other.items() if k != "properties"}:
+            return alternate
+        base_props, other_props = base["properties"], other["properties"]
+        if base_props.keys() != other_props.keys() or any(
+                value != other_props[k] for k, value in base_props.items() if k != field):
+            return alternate
+        colors.append(other_props.get(field))
+    return {"featureColorField": field, "colors": colors}
+
+
+def _add_paired_theme(payload, alternate, dark):
+    manifest = payload["manifest"]
+    geo = manifest["world"]["geoBounds"] if "exportRegion" in manifest else None
+    alternate["manifest"]["sceneId"] = manifest["sceneId"]
+    for section, resources in alternate["embedded"].items():
+        shared = payload["embedded"][section]
+        differences = {}
+        for name, data in resources.items():
+            if name in shared:
+                if _same_resource(data, shared[name]):
+                    continue
+                if section == "sources" and name in _FEATURE_COLOR_FIELDS:
+                    data = _feature_color_override(shared[name], data, _FEATURE_COLOR_FIELDS[name], geo)
+            differences[name] = data
+        alternate["embedded"][section] = differences
+    payload["pairedTheme"] = {"dark": dark, **alternate}
+
+
 def export_preview_bundle(bundle, city: str, out_path, *,
                           theme: dict[str, Any] | None = None,
                           visibility: dict[str, bool] | None = None,
                           region=None, rotation: Any = None, view: dict | None = None,
-                          navigation_enabled=True, html_quality="standard") -> str:
-    """将当前中央预览保存为独立 HTML，不重新解析文档或编译场景。"""
-    payload = payload_from_preview_bundle(
-        bundle, theme=theme, visibility=visibility, region=region,
+                          navigation_enabled=True, html_quality="standard", alternative=None,
+                          check_cancel=lambda: None) -> str:
+    """将编译好的场景保存为独立 HTML。"""
+    options = dict(visibility=visibility, region=region,
         rotation=rotation, view=view, navigation_enabled=navigation_enabled, html_quality=html_quality,
         _defer=True)
+    payload = payload_from_preview_bundle(bundle, theme=theme, **options)
+    if alternative is not None:
+        check_cancel()
+        other, variant_theme, dark = alternative
+        if other is bundle:
+            variant = {"manifest": dict(payload["manifest"], theme=variant_theme),
+                       "embedded": {section: {} for section in payload["embedded"]}}
+        else:
+            variant = payload_from_preview_bundle(other, theme=variant_theme, **options)
+        _add_paired_theme(payload, variant, dark)
     viewer_dist = resource_dir("viewer") / "dist"
     out = Path(out_path)
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -308,7 +379,9 @@ def export_preview_bundle(bundle, city: str, out_path, *,
     temporary = Path(stream.name)
     try:
         with stream:
-            stream.writelines(_html_parts(payload, viewer_dist, city))
+            for part in _html_parts(payload, viewer_dist, city):
+                check_cancel()
+                stream.write(part)
         temporary.replace(out)
     finally:
         temporary.unlink(missing_ok=True)

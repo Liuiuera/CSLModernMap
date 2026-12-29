@@ -19,19 +19,19 @@ from test_theme_library_v31 import backend_at
 PAIRED = ("modern", "urban_white", "bright", "warm_natural", "vintage")
 
 
-@pytest.fixture(scope="module")
-def theme_previews(tmp_path_factory):
-    output = tmp_path_factory.mktemp("theme-previews")
+def test_preset_previews_are_vector_pdfs_with_distinct_palettes(tmp_path):
     generator = Path(__file__).parents[2] / "tools/renderer/generate_winui_theme_previews.py"
-    subprocess.run([sys.executable, "-B", str(generator), "--output", str(output)], check=True)
-    icons = {path.stem: path.read_bytes() for path in output.glob("*.pdf")}
+    subprocess.run([sys.executable, "-B", str(generator), "--output", str(tmp_path)], check=True)
+    icons = {path.stem: path.read_bytes() for path in tmp_path.glob("*.pdf")}
     assert icons.keys() == PRESET_LABELS.keys() - {"satellite"}
+    for stem, icon in icons.items():
+        assert icon.startswith(b"%PDF-"), stem
+        assert b"/MediaBox [0 0 76 38]" in icon, stem
     assert len(set(icons.values())) == len(icons)
-    return output
 
 
 @pytest.mark.parametrize("day", PAIRED)
-def test_dark_presets_in_the_gallery_and_editable_exports(day, theme_previews):
+def test_dark_presets_in_the_gallery_and_editable_exports(day):
     identity = day + "_dark"
     ids = list(PRESET_LABELS)
     assert ids[ids.index(day) + 1] == identity
@@ -39,10 +39,6 @@ def test_dark_presets_in_the_gallery_and_editable_exports(day, theme_previews):
         name = i18n.tr_for(language, PRESET_LABELS[identity])
         assert name != PRESET_LABELS[identity]
         assert _theme_stem_for(name) == identity
-    for stem in (day, identity):
-        icon = (theme_previews / f"{stem}.pdf").read_bytes()
-        assert icon.startswith(b"%PDF-") and b"/MediaBox [0 0 76 38]" in icon
-
     data = load_theme(identity)
     assert parse_theme_file(yaml.safe_dump(data).encode()) == data
     assert data["poi_icons"]["appearance"] == "dark"

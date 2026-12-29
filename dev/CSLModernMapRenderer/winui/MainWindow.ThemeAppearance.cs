@@ -48,6 +48,12 @@ public sealed partial class MainWindow
         var dark = WindowDark;
         var result = await _engine.RequestAsync("resolveThemeAppearance", new { theme, reason, dark, documentEpoch });
         if (_closing || documentEpoch != _engineDocumentEpoch || dark != WindowDark || _appearanceDialog) return theme;
+        if (result.TryGetProperty("pairingChanged", out _)
+            && !string.IsNullOrEmpty(_snapshot.GetProperty("themePairingTitle").GetString()))
+        {
+            await RefreshSnapshotAsync();
+            if (_closing || documentEpoch != _engineDocumentEpoch || dark != WindowDark || _appearanceDialog) return theme;
+        }
         if (!result.TryGetProperty("options", out var options)) return result.GetProperty("theme").GetString()!;
         string Text(string key) => result.GetProperty(key).GetString()!;
         var remember = new CheckBox { Content = Text("remember") };
@@ -109,7 +115,9 @@ public sealed partial class MainWindow
         }
     }
 
-    private async Task ShowThemeAppearanceAsync()
+    private Task ShowThemeAppearanceAsync() => ShowThemeAppearanceAsync(Root.XamlRoot);
+
+    internal async Task ShowThemeAppearanceAsync(XamlRoot root)
     {
         if (_appearanceDialog || _closing) return;
         _appearanceDialog = true;
@@ -119,80 +127,76 @@ public sealed partial class MainWindow
             var state = await _engine.RequestAsync("getThemeAppearance");
             if (_closing || documentEpoch != _engineDocumentEpoch) return;
             string Text(string key) => state.GetProperty("labels").GetProperty(key).GetString()!;
-            var panel = new StackPanel { Spacing = 12, MinWidth = 310 };
-            RadioButton[] Policy(string key, params string[] actions)
+            ComboBox Policy(string reason, params string[] actions)
             {
-                var group = new StackPanel { Spacing = 2 };
-                group.Children.Add(new TextBlock { Text = Text(key), TextWrapping = TextWrapping.Wrap,
-                    FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
-                var buttons = actions.Select(action => new RadioButton {
-                    Content = new TextBlock { Text = Text(key + "_" + action), TextWrapping = TextWrapping.Wrap },
-                    GroupName = key, Tag = action, IsChecked = action == state.GetProperty(key).GetString()
-                }).ToArray();
-                foreach (var button in buttons) group.Children.Add(button);
-                panel.Children.Add(group);
-                return buttons;
+                var choices = new ComboBox { Header = Text(reason), HorizontalAlignment = HorizontalAlignment.Stretch };
+                foreach (var action in actions)
+                {
+                    var item = new ComboBoxItem { Content = Text(reason + "_" + action), Tag = action };
+                    choices.Items.Add(item);
+                    if (action == state.GetProperty(reason).GetString()) choices.SelectedItem = item;
+                }
+                return choices;
             }
-            static string ActionOf(RadioButton[] group) => (string)group.Single(item => item.IsChecked == true).Tag;
             var system = Policy("system", "ask", "switch", "keep");
             var manual = Policy("manual", "ask", "keep", "switch");
-            var sync = new ToggleSwitch { IsOn = state.GetProperty("sync").GetBoolean(),
-                OnContent = "", OffContent = "", MinWidth = 0, HorizontalAlignment = HorizontalAlignment.Right };
-            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(sync, Text("sync"));
-            var syncRow = new Grid { ColumnSpacing = 10 };
-            syncRow.ColumnDefinitions.Add(new ColumnDefinition());
-            syncRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            syncRow.Children.Add(new TextBlock { Text = Text("sync"), TextWrapping = TextWrapping.Wrap,
-                VerticalAlignment = VerticalAlignment.Center, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
-            Grid.SetColumn(sync, 1);
-            syncRow.Children.Add(sync);
-            panel.Children.Add(syncRow);
-            panel.Children.Add(new TextBlock { Text = Text("hint"), TextWrapping = TextWrapping.Wrap, FontSize = 12 });
-            ComboBox Choices(string header, string selected, IEnumerable<(string Key, string Name)> choices)
-            {
-                var box = new ComboBox { Header = header, HorizontalAlignment = HorizontalAlignment.Stretch };
-                foreach (var (key, name) in choices)
-                {
-                    var item = new ComboBoxItem { Content = name, Tag = key };
-                    box.Items.Add(item);
-                    if (key == selected) box.SelectedItem = item;
-                }
-                panel.Children.Add(box);
-                return box;
-            }
-            static string Selected(ComboBox box) => (string)((ComboBoxItem)box.SelectedItem).Tag;
-            ComboBox? role = null, partner = null;
-            if (state.GetProperty("personal").GetBoolean())
-            {
-                role = Choices(Text("current") + " · " + state.GetProperty("name").GetString(),
-                    state.GetProperty("dark").GetBoolean() ? "dark" : "light",
-                    [("light", Text("light")), ("dark", Text("dark"))]);
-                partner = Choices(Text("partner"), state.GetProperty("partner").GetString()!,
-                    state.GetProperty("candidates").EnumerateArray().Select(item =>
-                        (item.GetProperty("id").GetString()!, item.GetProperty("name").GetString()!)).Prepend(("", Text("none"))));
-                role.IsEnabled = partner.SelectedIndex > 0;
-                partner.SelectionChanged += (_, _) => role.IsEnabled = partner.SelectedIndex > 0;
-            }
+            var sync = new ToggleSwitch { Header = Text("sync"), IsOn = state.GetProperty("sync").GetBoolean(),
+                OnContent = "", OffContent = "" };
+            var editing = new StackPanel { Spacing = 4 };
+            editing.Children.Add(sync);
+            editing.Children.Add(new TextBlock { Text = Text("hint"), TextWrapping = TextWrapping.Wrap, FontSize = 12 });
             var reset = new Button { Content = Text("reset") };
             reset.Click += (_, _) =>
             {
-                manual[0].IsChecked = system[0].IsChecked = true;
-                sync.IsOn = false;
+                system.SelectedIndex = manual.SelectedIndex = 0;
+                sync.IsOn = true;
             };
-            panel.Children.Add(reset);
-            var dialog = new ContentDialog { XamlRoot = Root.XamlRoot, RequestedTheme = Root.ActualTheme,
+            var panel = new StackPanel { Spacing = 12, MinWidth = 300 };
+            panel.Children.Add(system); panel.Children.Add(manual); panel.Children.Add(editing); panel.Children.Add(reset);
+            var dialog = new ContentDialog { XamlRoot = root, RequestedTheme = Root.ActualTheme,
                 Title = Text("title"), Content = new ScrollViewer { Content = panel },
                 PrimaryButtonText = Text("save"), CloseButtonText = Text("cancel") };
             if (await dialog.ShowAsync() != ContentDialogResult.Primary || _closing || documentEpoch != _engineDocumentEpoch) return;
-            var settings = new Dictionary<string, object> { ["documentEpoch"] = documentEpoch,
-                ["sync"] = sync.IsOn, ["manual"] = ActionOf(manual), ["system"] = ActionOf(system) };
-            if (role is not null && partner is not null)
+            static string Selected(ComboBox choices) => (string)((ComboBoxItem)choices.SelectedItem).Tag;
+            await _engine.RequestAsync("setThemeAppearance", new { documentEpoch,
+                system = Selected(system), manual = Selected(manual), sync = sync.IsOn });
+        }
+        finally { _appearanceDialog = false; }
+    }
+
+    private Task ShowThemePairingAsync() => ShowThemePairingAsync(Root.XamlRoot);
+
+    internal async Task<string?> ShowThemePairingAsync(XamlRoot root, string? editorTheme = null)
+    {
+        if (_appearanceDialog || _closing) return null;
+        _appearanceDialog = true;
+        try
+        {
+            int documentEpoch = _engineDocumentEpoch;
+            var state = await _engine.RequestAsync("getThemeAppearance");
+            if (_closing || documentEpoch != _engineDocumentEpoch) return null;
+            var theme = state.GetProperty("theme").GetString();
+            var candidates = state.GetProperty("candidates");
+            if (candidates.GetArrayLength() < 2 || (editorTheme is not null && editorTheme != theme)) return null;
+
+            string Text(string key) => state.GetProperty("labels").GetProperty(key).GetString()!;
+            var choices = new ComboBox { Header = state.GetProperty("name").GetString(), MinWidth = 300,
+                HorizontalAlignment = HorizontalAlignment.Stretch };
+            foreach (var candidate in candidates.EnumerateArray())
+                choices.Items.Add(new ComboBoxItem { Content = candidate.GetProperty("name").GetString(),
+                    Tag = candidate.GetProperty("id").GetString() });
+            var dialog = new ContentDialog { XamlRoot = root, RequestedTheme = Root.ActualTheme,
+                Title = Text("partner"), Content = choices, IsPrimaryButtonEnabled = false,
+                PrimaryButtonText = Text("save"), CloseButtonText = Text("cancel") };
+            choices.SelectionChanged += (_, _) => dialog.IsPrimaryButtonEnabled = choices.SelectedIndex >= 0;
+            if (await dialog.ShowAsync() != ContentDialogResult.Primary || _closing || documentEpoch != _engineDocumentEpoch
+                || choices.SelectedItem is not ComboBoxItem item) return null;
+            await _engine.RequestAsync("setThemeAppearance", new
             {
-                settings["theme"] = state.GetProperty("theme").GetString()!;
-                settings["dark"] = Selected(role) == "dark";
-                settings["partner"] = Selected(partner);
-            }
-            await _engine.RequestAsync("setThemeAppearance", settings);
+                documentEpoch, theme, partner = (string)item.Tag
+            });
+            await RefreshSnapshotAsync();
+            return (string)item.Content;
         }
         finally { _appearanceDialog = false; }
     }
