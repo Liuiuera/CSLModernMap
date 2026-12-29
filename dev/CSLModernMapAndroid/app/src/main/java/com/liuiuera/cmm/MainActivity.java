@@ -1,15 +1,15 @@
-package dev.cslmodernmap.maptest;
+package com.liuiuera.cmm;
 
 import android.app.Activity;
+import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageInfo;
+import android.content.res.Configuration;
 import android.graphics.Insets;
 import android.os.Build;
 import android.os.Bundle;
-import android.os.SystemClock;
 import android.util.Log;
 import android.view.DisplayCutout;
-import android.view.MotionEvent;
 import android.view.View;
 import android.view.Window;
 import android.view.WindowInsets;
@@ -17,7 +17,6 @@ import android.view.WindowInsetsController;
 import android.view.inputmethod.InputMethodManager;
 import android.webkit.*;
 import android.widget.FrameLayout;
-import android.widget.Toast;
 import android.window.OnBackInvokedDispatcher;
 import java.io.*;
 import java.nio.file.Files;
@@ -27,57 +26,57 @@ import java.util.Collections;
 public final class MainActivity extends Activity {
     static final String BASE = "https://appassets.androidplatform.net/";
     static final String TAG = "CMMMap";
-    private long exitUntil;
-    private Toast exitHint;
+    private static final int REQUEST_CMM_HOME = 2;
     private WebView web;
 
-    private File currentMap() { return new File(getFilesDir(), "map.html"); }
+    private volatile File selectedMap;
+    private File importedMap() { return new File(getFilesDir(), "map.html"); }
     private File incoming() { return new File(getCacheDir(), "incoming.part"); }
 
     private void chooseMap() {
         startActivityForResult(new Intent(this, ImportActivity.class), 1);
     }
 
+    private void openCmmHome() {
+        Intent intent = new Intent(this, ImportActivity.class);
+        if (selectedMap != null) intent.putExtra("activeMap", selectedMap.getName());
+        startActivityForResult(intent, REQUEST_CMM_HOME);
+    }
+
     @Override protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
-        if (request != 1) return;
-        if (result == RESULT_OK) web.loadUrl(BASE + "index.html?import");
-        else if (!currentMap().isFile()) finish();
-    }
-
-    private void resetExit() {
-        exitUntil = 0;
-        if (exitHint != null) {
-            exitHint.cancel();
-            exitHint = null;
+        if (request != 1 && request != REQUEST_CMM_HOME) return;
+        if (result != RESULT_OK) {
+            if (request == 1 && selectedMap == null) finish();
+            return;
         }
+        String saved = data == null ? null : data.getStringExtra("savedMap");
+        selectedMap = saved == null ? importedMap() : new File(getFilesDir(), saved);
+        web.loadUrl(BASE + (saved == null ? "index.html?import" : "index.html"));
     }
 
-    @Override public boolean dispatchTouchEvent(MotionEvent event) {
-        // 系统边缘返回会取消传给页面的触摸，只在页面手势完成后取消退出确认。
-        if (event.getActionMasked() == MotionEvent.ACTION_UP) resetExit();
-        return super.dispatchTouchEvent(event);
-    }
-
-    @Override protected void onPause() {
-        resetExit();
-        super.onPause();
+    @Override protected void onSaveInstanceState(Bundle state) {
+        super.onSaveInstanceState(state);
+        if (selectedMap != null) state.putString("savedMap", selectedMap.getName());
     }
 
     @SuppressWarnings("deprecation")
-    static void useLightSystemBars(Window window) {
+    static void applySystemBars(Window window, Context context) {
+        boolean night = (context.getResources().getConfiguration().uiMode
+            & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
         if (Build.VERSION.SDK_INT >= 30) {
             WindowInsetsController controller = window.getInsetsController();
             if (controller != null) {
-                int appearance = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
+                int mask = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
                     | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
-                controller.setSystemBarsAppearance(appearance, appearance);
+                controller.setSystemBarsAppearance(night ? 0 : mask, mask);
             }
             return;
         }
         View decor = window.getDecorView();
-        decor.setSystemUiVisibility(decor.getSystemUiVisibility()
-            | View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
+        int flags = decor.getSystemUiVisibility();
+        int light = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+        decor.setSystemUiVisibility(night ? (flags & ~light) : (flags | light));
     }
 
     @SuppressWarnings("deprecation")
@@ -99,25 +98,24 @@ public final class MainActivity extends Activity {
         }
         web.evaluateJavascript("window.cmmBack?.() === true", handled -> {
             if (isFinishing() || isDestroyed() || !hasWindowFocus()) return;
-            if ("true".equals(handled)) {
-                resetExit();
-                return;
-            }
-            long now = SystemClock.elapsedRealtime();
-            if (now < exitUntil) {
-                resetExit();
-                finish();
-                return;
-            }
-            exitUntil = now + 2000;
-            exitHint = Toast.makeText(this, "再按一次退出", Toast.LENGTH_SHORT);
-            exitHint.show();
+            if ("true".equals(handled)) return;
+            // Viewer has no panel left to consume. The first Android back from
+            // a map always returns to the CMM home screen. ImportActivity owns
+            // the subsequent two-press exit behavior while it is visible.
+            openCmmHome();
         });
+    }
+
+    private final class CmmBridge {
+        @JavascriptInterface public void openMain() {
+            runOnUiThread(MainActivity.this::openCmmHome);
+        }
     }
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         FrameLayout frame = new FrameLayout(this);
         web = new WebView(this);
+        web.addJavascriptInterface(new CmmBridge(), "CMM");
         frame.addView(web);
         frame.setOnApplyWindowInsetsListener((v, insets) -> {
             if (Build.VERSION.SDK_INT >= 30) {
@@ -144,7 +142,7 @@ public final class MainActivity extends Activity {
         web.setWebViewClient(new WebViewClient() {
             @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
                 if (r.isForMainFrame() && r.hasGesture() && (BASE + "import").equals(r.getUrl().toString()))
-                    chooseMap();
+                    openCmmHome();
                 return true;
             }
             @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
@@ -155,7 +153,7 @@ public final class MainActivity extends Activity {
                         // Viewer 成功载入后才替换上次地图。
                         if (r.getMethod().equals("POST")) {
                             if (file.equals("accept")) {
-                                Files.move(incoming().toPath(), currentMap().toPath(),
+                                Files.move(incoming().toPath(), importedMap().toPath(),
                                     StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
                             } else if (file.equals("discard")) {
                                 Files.deleteIfExists(incoming().toPath());
@@ -164,7 +162,7 @@ public final class MainActivity extends Activity {
                         }
                         if (!r.getMethod().equals("GET")) return blocked();
                         if (file.equals("map.json") || file.equals("incoming.json")) {
-                            File html = file.equals("map.json") ? currentMap() : incoming();
+                            File html = file.equals("map.json") ? selectedMap : incoming();
                             return response("application/json", MapFile.open(html));
                         }
                         if (file.equals("index.html?import")) file = "index.html";
@@ -188,11 +186,16 @@ public final class MainActivity extends Activity {
             getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
                     OnBackInvokedDispatcher.PRIORITY_DEFAULT, () -> onMapBack(web));
         }
-        useLightSystemBars(getWindow());
+        applySystemBars(getWindow(), this);
         PackageInfo pkg = WebView.getCurrentWebViewPackage();
         if (pkg != null) Log.i(TAG, "WebView " + pkg.versionName);
-        if (currentMap().isFile()) web.loadUrl(BASE + "index.html");
-        else if (state == null) chooseMap();
+        if (state == null) {
+            chooseMap();
+        } else if (state.containsKey("savedMap")) {
+            selectedMap = new File(getFilesDir(), state.getString("savedMap"));
+            if (selectedMap.isFile()) web.loadUrl(BASE + "index.html");
+            else chooseMap();
+        }
     }
     @SuppressWarnings("deprecation")
     private static WindowInsets applyLegacyInsets(View view, WindowInsets insets) {

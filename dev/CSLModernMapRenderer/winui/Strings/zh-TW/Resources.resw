@@ -4657,18 +4657,25 @@ Esc  取消正在進行的框選</value>
   <data name="Growth_GifDescription" xml:space="preserve"><value>匯出所選進度區間</value></data>
   <data name="Growth_Limits" xml:space="preserve"><value>依建造順序逐步顯示現存建築、道路及軌道。改建道路顯示匯出時的樣貌，地形與水體一律採用匯出時的狀態。無法還原拆除、改建過程或遊戲日期。二代建築的出現順序依目前連接的道路估算。</value></data>
   <data name="Growth_DisplayFailed" xml:space="preserve"><value>無法顯示城市生長回放，已返回一般地圖。</value></data>
+  <data name="Phone_Install" xml:space="preserve"><value>安裝 CMM</value></data>
+  <data name="Phone_Network" xml:space="preserve"><value>區域網路位址</value></data>
   <data name="Phone_Send" xml:space="preserve"><value>傳送到手機</value></data>
   <data name="Phone_NoNetwork" xml:space="preserve"><value>請先連線至區域網路，再傳送到手機。</value></data>
   <data name="Phone_Emulator" xml:space="preserve"><value>本機 Android 模擬器</value></data>
-  <data name="Phone_Create" xml:space="preserve"><value>產生 QR 碼</value></data>
   <data name="Phone_Close" xml:space="preserve"><value>關閉</value></data>
-  <data name="Phone_Hint" xml:space="preserve"><value>請用手機版 CMM 掃碼。傳輸未加密，僅限可信任的區域網路。</value></data>
   <data name="Phone_Preparing" xml:space="preserve"><value>正在準備地圖…</value></data>
-  <data name="Phone_Wait" xml:space="preserve"><value>{0:F1} MiB · 等待掃碼，剩餘 {1} 秒</value></data>
-  <data name="Phone_Sent" xml:space="preserve"><value>地圖已送出，請在手機上查看驗證結果。</value></data>
-  <data name="Phone_Expired" xml:space="preserve"><value>QR 碼已過期，請重新產生。</value></data>
-  <data name="Phone_Failed" xml:space="preserve"><value>傳輸中斷，請重新掃碼。</value></data>
   <data name="Layer_NaturalLandscape" xml:space="preserve">
     <value>自然景觀</value>
   </data>
+  <data name="BuildingCategory_EditAreaColors" xml:space="preserve"><value>編輯區域色彩</value></data>
+  <data name="Phone_InstallGuide" xml:space="preserve"><value>使用手機相機掃碼安裝 CMM</value></data>
+  <data name="Phone_Hint" xml:space="preserve"><value>手機和電腦需連上相同區域網路，並保持此視窗開啟。</value></data>
+  <data name="Phone_Connect" xml:space="preserve"><value>在手機 CMM 輸入連線碼，或選擇這台電腦。</value></data>
+  <data name="Phone_Waiting" xml:space="preserve"><value>等待手機連線</value></data>
+  <data name="Phone_Sent" xml:space="preserve"><value>地圖已傳送</value></data>
+  <data name="Phone_Failed" xml:space="preserve"><value>傳輸中斷，請在手機上重試</value></data>
+  <data name="Phone_Retry" xml:space="preserve"><value>重試</value></data>
+  <data name="Phone_Back" xml:space="preserve"><value>返回傳送</value></data>
+  <data name="Phone_Generating" xml:space="preserve"><value>正在產生地圖…</value></data>
+  <data name="Phone_Packing" xml:space="preserve"><value>正在封裝地圖…</value></data>
 </root>

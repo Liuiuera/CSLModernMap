@@ -72,6 +72,7 @@ class Exports:
     def commands(self):
         return {
             "export": self.submit,
+            "openPhoneShare": self.open_phone,
             "startPhoneShare": self.start_phone,
             "phoneShareStatus": self.phone_status,
             "stopPhoneShare": self.stop_phone,
@@ -79,14 +80,25 @@ class Exports:
             "renderInterchanges": self.interchanges,
         }
 
-    def start_phone(self, params):
+    def open_phone(self, params):
+        from .._paths import bundle_root, is_bundled
         from .phone_share import PhoneShare
+        root = bundle_root()
+        variant = "debug/app-debug.apk" if params.get("debugApk") else "release/CMM.apk"
+        apk = (root / "CMM.apk" if is_bundled() else
+               root.parent / "CSLModernMapAndroid/app/build/outputs/apk" / variant)
+        self.stop_phone()
+        self.phone = PhoneShare(params["address"], prefix=params.get("prefix"), apk=apk)
+        return {"qr": self.phone.qr, "url": self.phone.url}
+
+    def start_phone(self, params):
         if self.last_html is None or self.last_html[0] != params["path"] or self.last_html[2] != self.epoch():
             raise ValueError("Export the current map as HTML first.")
-        self.stop_phone()
-        path, name, _ = self.last_html
-        self.phone = PhoneShare(Path(path), name, params["address"])
-        return {**self.phone.status(), "qr": self.phone.qr}
+        if self.phone is None:
+            raise ValueError("Open the phone window first.")
+        path, name, _, summary = self.last_html
+        self.phone.publish(Path(path), name, summary=summary)
+        return self.phone.status()
 
     def phone_status(self, params):
         return self.phone.status() if self.phone else {"state": "cancelled"}
@@ -135,7 +147,9 @@ class Exports:
                 warnings = result_warnings(stats or {}, road_order) + list(state.warnings)
                 warnings.extend(source_warnings(state.document))
                 if state.format == "HTML":
-                    self.last_html = (str(path), getattr(state.document, "city_name", ""), state.document_epoch)
+                    from ..web_export_v2 import city_summary
+                    self.last_html = (str(path), getattr(state.document, "city_name", ""),
+                                      state.document_epoch, city_summary(state.document))
                 self.event("exportDone", {**metadata, "path": str(path), "warnings": warnings})
             finally:
                 self.finish(state)
@@ -220,5 +234,8 @@ class Exports:
         request = self.output.capture_request(replace(request, region=region), params, capability=capability,
                                               request_id=self.active.request_id)
         if request.format == "HTML":
+            if preview and self.phone is not None:
+                metadata = self.active.metadata()
+                callbacks["packing"] = lambda: self.event("phonePacking", metadata)
             return self.backend.export_web(request, callbacks, include_paired_theme=not preview)
         return self.backend.render_png_export(request, callbacks)

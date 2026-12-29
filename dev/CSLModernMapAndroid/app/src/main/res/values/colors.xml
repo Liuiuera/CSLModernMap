@@ -1,0 +1,18 @@
+<resources>
+    <color name="cmm_bg">#F6F9FC</color>
+    <color name="cmm_surface">#FFFFFF</color>
+    <color name="cmm_surface_variant">#E6EFF7</color>
+    <color name="cmm_code_slot">#FFFFFF</color>
+    <color name="cmm_outline">#D3E0EC</color>
+    <color name="cmm_ink">#172330</color>
+    <color name="cmm_secondary">#526474</color>
+    <color name="cmm_muted">#7B8E9F</color>
+    <color name="cmm_primary">#1B6294</color>
+    <color name="cmm_on_primary">#FFFFFF</color>
+    <color name="cmm_primary_container">#DCEFFA</color>
+    <color name="cmm_tonal_text">#1A4A6B</color>
+    <color name="cmm_danger">#C62828</color>
+    <color name="cmm_danger_container">#FCECEC</color>
+    <color name="cmm_success">#1B7A4B</color>
+    <color name="cmm_success_container">#E5F5EC</color>
+</resources>

@@ -4639,18 +4639,25 @@ Shaotang Shaoxiancao Codex</value>
   <data name="Growth_GifDescription" xml:space="preserve"><value>Exportar o intervalo selecionado</value></data>
   <data name="Growth_Limits" xml:space="preserve"><value>Os edifícios, as vias e os trilhos que ainda existem aparecem em ordem de construção. Vias reformadas, terreno e água são exibidos no estado em que estavam na exportação. Não é possível recuperar demolições, etapas das reformas ou datas do jogo. Em Cities: Skylines II, a ordem dos edifícios é estimada pelas conexões viárias atuais.</value></data>
   <data name="Growth_DisplayFailed" xml:space="preserve"><value>Não foi possível mostrar o mapa da reprodução. O mapa normal está disponível novamente.</value></data>
+  <data name="Phone_Install" xml:space="preserve"><value>Instalar o CMM</value></data>
+  <data name="Phone_Network" xml:space="preserve"><value>Endereço de rede local</value></data>
   <data name="Phone_Send" xml:space="preserve"><value>Enviar para o celular</value></data>
   <data name="Phone_NoNetwork" xml:space="preserve"><value>Conecte-se a uma rede local antes de enviar o mapa para o celular.</value></data>
   <data name="Phone_Emulator" xml:space="preserve"><value>Emulador Android local</value></data>
-  <data name="Phone_Create" xml:space="preserve"><value>Gerar código QR</value></data>
   <data name="Phone_Close" xml:space="preserve"><value>Fechar</value></data>
-  <data name="Phone_Hint" xml:space="preserve"><value>Leia o código com o CMM no celular. A transferência não é criptografada. Use apenas uma rede local confiável.</value></data>
   <data name="Phone_Preparing" xml:space="preserve"><value>Preparando o mapa…</value></data>
-  <data name="Phone_Wait" xml:space="preserve"><value>{0:F1} MiB · Leia em até {1} s</value></data>
-  <data name="Phone_Sent" xml:space="preserve"><value>Mapa enviado. Confira o resultado no celular.</value></data>
-  <data name="Phone_Expired" xml:space="preserve"><value>O código QR expirou. Gere outro.</value></data>
-  <data name="Phone_Failed" xml:space="preserve"><value>Transferência interrompida. Leia o código novamente.</value></data>
   <data name="Layer_NaturalLandscape" xml:space="preserve">
     <value>Paisagem natural</value>
   </data>
+  <data name="BuildingCategory_EditAreaColors" xml:space="preserve"><value>Editar cores das áreas</value></data>
+  <data name="Phone_InstallGuide" xml:space="preserve"><value>Escaneie com a câmera do celular para instalar o CMM</value></data>
+  <data name="Phone_Hint" xml:space="preserve"><value>Mantenha esta janela aberta e os dois dispositivos na mesma rede.</value></data>
+  <data name="Phone_Connect" xml:space="preserve"><value>Digite o código no CMM do celular ou selecione este computador.</value></data>
+  <data name="Phone_Waiting" xml:space="preserve"><value>Aguardando conexão</value></data>
+  <data name="Phone_Sent" xml:space="preserve"><value>Mapa enviado</value></data>
+  <data name="Phone_Failed" xml:space="preserve"><value>Transferência interrompida. Tente novamente no celular.</value></data>
+  <data name="Phone_Retry" xml:space="preserve"><value>Tentar novamente</value></data>
+  <data name="Phone_Back" xml:space="preserve"><value>Voltar</value></data>
+  <data name="Phone_Generating" xml:space="preserve"><value>Gerando mapa…</value></data>
+  <data name="Phone_Packing" xml:space="preserve"><value>Empacotando mapa…</value></data>
 </root>

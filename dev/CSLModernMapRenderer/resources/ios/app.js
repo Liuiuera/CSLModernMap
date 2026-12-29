@@ -1,0 +1,1023 @@
+'use strict';
+const $ = selector => document.querySelector(selector);
+const body = document.body;
+let frame = $('iframe');
+const apple = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
+  (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const standalone = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+const installing = location.pathname === '/install' && !standalone;
+const mb = n => (n / 1048576).toFixed(1) + ' MB';
+const timeFormat = new Intl.DateTimeFormat('zh-CN', {
+  year:'numeric', month:'numeric', day:'numeric', hour:'2-digit', minute:'2-digit', hour12:false
+});
+function cityStats({population, buildings}) {
+  const items = [];
+  if (Number.isSafeInteger(population) && population >= 0) items.push('人口 ' + population.toLocaleString('zh-CN'));
+  if (Number.isSafeInteger(buildings) && buildings >= 0) items.push('建筑 ' + buildings.toLocaleString('zh-CN'));
+  return items.join(' · ');
+}
+// Cancel browser zoom, leaving one-finger scrolling and the map's own
+// touch handlers in the separate viewer document intact.
+function lockPageZoom() {
+  for (const type of ['gesturestart','gesturechange','touchmove']) {
+    document.addEventListener(type, e => {
+      if (e.cancelable && (!e.touches || e.touches.length > 1)) e.preventDefault();
+    }, {passive:false});
+  }
+}
+lockPageZoom();
+
+async function info(outerSignal) {
+  const controller = new AbortController();
+  const abort = () => controller.abort();
+  if (outerSignal) {
+    if (outerSignal.aborted) throw new DOMException('Aborted', 'AbortError');
+    outerSignal.addEventListener('abort', abort, {once:true});
+  }
+  const timer = setTimeout(abort, 4000);
+  try {
+    const response = await fetch('/info', {cache:'no-store', redirect:'error', signal:controller.signal});
+    if (!response.ok) throw new Error('无法连接电脑');
+    return await response.json();
+  } finally {
+    clearTimeout(timer);
+    outerSignal?.removeEventListener('abort', abort);
+  }
+}
+
+function welcome(manualAndroid = false) {
+  $('#welcome').hidden = false;
+  function platform(name) {
+    for (const id of ['embedded','android','platform']) $('#' + id).hidden = name !== id;
+  }
+  function appleGuide() {
+    history.replaceState(null, '', '/');
+    // /install is never cached. Refresh the actual Home Screen URL while
+    // the computer is reachable. Offline reuse still depends on the browser.
+    fetch('/', {cache:'reload'}).catch(() => {});
+    $('#welcome').hidden = true;
+    $('main').hidden = false;
+    $('#installation').showModal();
+  }
+  async function android() {
+    platform('android');
+    try {
+      const {apkSize} = await info();
+      if (!apkSize) {
+        $('#version').textContent = '这台电脑没有提供 Android 安装包。';
+        return;
+      }
+      $('#version').textContent = 'Android 10 及以上 · ' + mb(apkSize) + '。若未自动下载，请点上方按钮。';
+      $('#apk').hidden = false;
+      $('#apk').click();
+    } catch { $('#version').textContent = '无法连接电脑，请保持分享窗口打开并刷新。'; }
+  }
+  $('#switchApple').onclick = $('#chooseApple').onclick = appleGuide;
+  $('#chooseAndroid').onclick = android;
+  if (manualAndroid) android();
+  else if (/MicroMessenger|QQ\/|Weibo|DingTalk|AlipayClient|FBAN|Instagram|; wv\)/i.test(navigator.userAgent)) {
+    platform('embedded');
+    $('#url').value = location.href;
+    $('#copyUrl').onclick = () => {
+      $('#url').select();
+      $('#copyUrl').textContent = document.execCommand('copy') ? '已复制' : '请长按上方地址复制';
+    };
+  } else if (apple) appleGuide();
+  else if (/Android/i.test(navigator.userAgent)) android();
+  else platform('platform');
+}
+$('main').hidden = installing;
+startApp();
+if (installing) welcome();
+
+function startApp() {
+for (const b of document.querySelectorAll('[data-open]')) {
+  b.onclick = () => {
+    if (b.dataset.open === 'diagnostics') inspectMap();
+    document.getElementById(b.dataset.open).showModal();
+  };
+}
+for (const b of document.querySelectorAll('.close')) b.onclick = () => b.closest('dialog').close();
+if (!standalone) {
+  $('#installApp').hidden = !apple;
+  $('#switchAndroid').onclick = () => {
+    $('#installation').close();
+    $('main').hidden = true;
+    welcome(true);
+  };
+  $('#installApp').onclick = () => $('#installation').showModal();
+}
+
+const skin = '{{viewer}}';
+// This runs inside the opaque sandbox, ahead of any export script. Only emit
+// fixed milestones and error categories. Never relay stack, URL or map text.
+function monitorViewer() {
+  const sent = new Set();
+  const mark = code => {
+    if (sent.has(code)) return;
+    sent.add(code);
+    parent.postMessage({cmmStage:code}, '*');
+  };
+  mark('probe');
+  // Listen to the existing CMM presentation events when this is an ordinary
+  // web document. Never override a real native message handler.
+  try {
+    const listener = {postMessage(event) {
+      if (event?.type === 'sceneLoaded') {
+        mark('applied');
+        const perf = event.performance;
+        if (perf) parent.postMessage({cmmMetrics:[2,Math.round(perf.manifestMs),
+          Math.round(perf.resourcesMs),perf.workerCount]},'*');
+      }
+      if (event?.type === 'sceneDetailError') mark('detailError');
+      if (event?.type === 'scenePresentationReady') mark('presented');
+      if (event?.type === 'renderError' && event.fatal) mark('viewerError');
+    }};
+    if (!window.webkit) window.webkit = {messageHandlers:{cslPreview:listener}};
+    if (window.webkit?.messageHandlers?.cslPreview !== listener) mark('noBridge');
+  } catch { mark('noBridge'); }
+  // The compatibility loader passes the existing MapLibre instance. It is
+  // never posted to the outer page. Listen only until a tile has been drawn.
+  window.__cmmObserve = map => {
+    // Files may contain an earlier Viewer. Suspend its browse-only limits
+    // while routing so fitBounds can place edge routes above/beside the sheet.
+    const panel = document.querySelector('.navigation-panel');
+    if (panel) {
+      let saved;
+      const sync = () => {
+        if (!panel.hidden && !saved) {
+          // MapLibre exposes a setter but no getter for the rotation constraint.
+          saved = {bounds:map.getMaxBounds(), update:map._camera?.transformCameraUpdate};
+          if (saved.update) map.setTransformCameraUpdate(null);
+          if (saved.bounds) map.setMaxBounds(null);
+        } else if (panel.hidden && saved) {
+          map.stop();
+          if (saved.bounds) map.setMaxBounds(saved.bounds);
+          if (saved.update) map.setTransformCameraUpdate(saved.update);
+          saved = null;
+        }
+      };
+      new MutationObserver(sync).observe(panel,{attributes:true,attributeFilter:['hidden']});
+      sync();
+    }
+    const canvas = map.getCanvas();
+    const nativeScale = map.getPixelRatio() / devicePixelRatio;
+    const send = (...values) => parent.postMessage({cmmMetrics:values}, '*');
+    const snapshot = () => send(0, Math.round(devicePixelRatio*100), canvas.width, canvas.height,
+      +map.isMoving(), +map.loaded(), +map.areTilesLoaded(), +map.isStyleLoaded(),
+      Math.round(map.getPixelRatio()*100), +document.documentElement.hasAttribute('data-solid'));
+    // A terrain image can precede all street geometry. Wait for a content
+    // tile in that case. A terrain-only export can have empty vector tiles.
+    const manifest = window.__CSL_SCENE__?.manifest;
+    const geometry = [['road','roads'],['building','buildings'],['water','water']]
+      .filter(([layer,key])=>manifest?.sources?.[key] && manifest.layers?.[layer] !== false);
+    let background = false;
+    function tile(e) {
+      if (e.tile?.state === 'loaded' && (e.tile.texture || Object.keys(e.tile.buckets || {}).length)) {
+        if (e.sourceId === 'terrain-image' || e.sourceId === 'built-area' || e.sourceId === 'forest')
+          background = true;
+        else return paint();
+      }
+      if (background && geometry.every(([,key])=>map.getSource(key) && map.isSourceLoaded(key))) paint();
+    }
+    function paint() {
+      map.off('sourcedata',tile);
+      mark('tile');
+      map.once('render', () => requestAnimationFrame(() => {
+        mark('drawn');
+        snapshot();
+      }));
+    }
+    map.on('sourcedata',tile);
+    mark('observing');
+    let active = false;
+    function sample() {
+      if (active) return;
+      active = true;
+      const start = performance.now(), raf = [], frames = [];
+      let moving = 0, zooming = 0;
+      const render = () => {
+        frames.push(performance.now());
+        if (map.isMoving()) moving++;
+        if (map.isZooming()) zooming++;
+      };
+      const summary = times => {
+        const gaps = times.slice(1).map((t,i)=>t-times[i]).sort((a,b)=>a-b);
+        return [times.length, Math.round(gaps[Math.ceil(gaps.length*.95)-1] || 0),
+          Math.round(gaps.at(-1) || 0), gaps.filter(n=>n>50).length];
+      };
+      const stop = () => {
+        map.off('render',render);
+        document.removeEventListener('visibilitychange',stop);
+        active = false;
+      };
+      const tick = () => {
+        if (!active) return;
+        const now = performance.now();
+        raf.push(now);
+        if (now-start < 8000) return requestAnimationFrame(tick);
+        stop();
+        snapshot();
+        send(1,Math.round(now-start),...summary(raf),...summary(frames),moving,zooming);
+      };
+      map.on('render',render);
+      document.addEventListener('visibilitychange',stop);
+      requestAnimationFrame(tick);
+    }
+    addEventListener('message', async e => {
+      if (e.source !== parent) return;
+      if (e.data === 'cmm-stats') snapshot();
+      if (e.data === 'cmm-sample') sample();
+      if (typeof e.data?.cmmSmooth === 'boolean') {
+        // Only change the public pixelScale field. Keep source tolerances,
+        // layer visibility, icon, line and text sizes from the original.
+        const pixelScale = e.data.cmmSmooth ? Math.min(.75,nativeScale) : nativeScale;
+        await window.cslPreview.dispatch({type:'setPreviewQuality',quality:{pixelScale}});
+        snapshot();
+      }
+    });
+  };
+  addEventListener('error', e => {
+    if (e.target !== window) return mark(e.target instanceof HTMLScriptElement ? 'scriptFail' : 'resourceFail');
+    mark('error');
+    const category = e.error?.name;
+    if (['SyntaxError','SecurityError','TypeError','RangeError','ReferenceError'].includes(category)) mark(category);
+  }, true);
+  addEventListener('unhandledrejection', () => mark('rejection'));
+  addEventListener('securitypolicyviolation', e => {
+    const key = e.effectiveDirective?.split('-')[0];
+    mark(['script','worker','img','connect','frame'].includes(key) ? 'csp-'+key : 'csp');
+  });
+  document.addEventListener('webglcontextlost', () => mark('glLost'), true);
+  document.addEventListener('webglcontextrestored', () => mark('glRestored'), true);
+  document.addEventListener('webglcontextcreationerror', () => mark('glFail'), true);
+  const canvas = HTMLCanvasElement.prototype;
+  const get = canvas.getContext;
+  canvas.getContext = function (...args) {
+    if (!/^(experimental-)?webgl2?$/.test(args[0])) return Reflect.apply(get,this,args);
+    canvas.getContext = get;
+    try {
+      const gl = Reflect.apply(get,this,args);
+      mark(!gl ? 'glFail' : args[0] === 'webgl2' ? 'gl2' : 'gl1');
+      return gl;
+    } catch (e) { mark('glFail'); throw e; }
+  };
+  if (!window.Worker) mark('noWorker');
+  else window.Worker = new Proxy(window.Worker, {
+    construct(target,args,newTarget) {
+      try {
+        const w = Reflect.construct(target,args,newTarget);
+        mark('worker');
+        w.addEventListener('error', () => mark('workerError'));
+        w.addEventListener('message', () => mark('workerReply'), {once:true});
+        return w;
+      } catch (e) { mark('workerFail'); throw e; }
+    }
+  });
+  document.addEventListener('DOMContentLoaded', () => {
+    mark('dom');
+    if (window.__CSL_SCENE__) mark('scene');
+    if (window.cslPreview) mark('viewer');
+    if (document.querySelector('.maplibregl-canvas')) mark('canvas');
+    const status = document.getElementById('status');
+    if (status) {
+      const check = () => { if (!status.hidden && status.textContent.trim()) mark('viewerError'); };
+      new MutationObserver(check).observe(status,{childList:true,subtree:true,attributes:true,attributeFilter:['hidden']});
+      check();
+    }
+  });
+  addEventListener('load', () => mark('load'));
+}
+
+// A trusted, tiny srcdoc bootstraps a *new* sandbox. WebKit can finish a
+// sandboxed blob: navigation with an empty document and still fire load.
+// Keep the export out of the parent's DOM and decode at most 1 MiB per step.
+function streamViewer() {
+  async function receive(event) {
+    if (event.source !== parent || !event.data?.cmmFile) return;
+    const {cmmFile:file, prefix, skin} = event.data;
+    try {
+      document.open();
+      document.write(prefix);
+      const decoder = new TextDecoder('utf-8',{fatal:true});
+      const data = file.buffer && new Uint8Array(file.buffer);
+      const read = (start, end) => data ? data.subarray(start, end) : file.slice(start, end).arrayBuffer();
+      const step = 1048576;
+      let offset = 15;
+      while (file.size - offset > step + 8192) {
+        const bytes = await read(offset, offset + step);
+        document.write(decoder.decode(bytes,{stream:true}));
+        offset += step;
+        parent.postMessage({cmmBytes:offset},'*');
+      }
+      const end = decoder.decode(await read(offset));
+      const close = /(?:<\/body>\s*)?<\/html>\s*$/i.exec(end);
+      if (!close) throw new Error();
+      // Current standalone exports end their module by registering the
+      // embedded-scene load listener. Subscribe in that lexical scope only;
+      // never evaluate a file expression or expose the map to the parent.
+      const tail = end.slice(0,close.index);
+      const binding = /\b([a-zA-Z_$][\w$]*)\.once\(\s*[`'"]load[`'"][^;]{0,400}window\.__CSL_SCENE__[\s\S]{0,600}?(<\/script>\s*)$/i.exec(tail);
+      if (tail.includes('__cmmObserve')) {
+        document.write(tail);
+      } else if (binding) {
+        document.write(tail.slice(0,-binding[2].length));
+        document.write('\n;window.__cmmObserve?.(' + binding[1] + ');\n' + binding[2]);
+      } else {
+        document.write(tail);
+        parent.postMessage({cmmStage:'legacy'},'*');
+      }
+      document.write(skin);
+      document.write(close[0]);
+      parent.postMessage({cmmStage:'parsed'},'*');
+      document.close();
+    } catch {
+      parent.postMessage({cmmStage:'streamFail'},'*');
+    }
+  }
+  addEventListener('message',receive);
+  parent.postMessage('cmm-bootstrap','*');
+}
+const policy = `<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' blob:; style-src 'unsafe-inline'; font-src data:; worker-src blob: data:; connect-src data: blob:; img-src data: blob:; frame-src 'none'; object-src 'none'; form-action 'none'; base-uri 'none'">`;
+const sandboxHead = fn => '<!doctype html>' + policy + '<script>(' + lockPageZoom + ')();(' + fn + ')()<\/script>';
+const stages = new Map(Object.entries({
+  observing:'已连接原地图引擎', tile:'收到含内容的地图瓦片', drawn:'瓦片到达后已渲染首帧',
+  detailError:'部分场景资源加载失败', legacy:'此导出未提供帧观测入口',
+  start:'准备打开地图', navigating:'正在打开隔离页', bootstrap:'隔离页已启动', probe:'开始解析地图',
+  parsed:'已读完文件，等待地图模块', applied:'首批场景已应用，等待绘制',
+  presented:'场景资源任务已结束，地图引擎已空闲', noBridge:'当前环境无画面就绪通知',
+  skin:'适配脚本启动', mount:'挂载工具', dom:'文档解析完成', scene:'场景数据已加载',
+  viewer:'地图模块启动', canvas:'地图画布已创建', load:'文档 load', frameLoad:'子页面 load',
+  gl2:'WebGL 2 已创建', gl1:'WebGL 1 已创建', worker:'Worker 已创建',
+  workerReply:'Worker 已回应', ready:'地图控件就绪', slow:'10 秒仍在等待控件',
+  streamFail:'无法读取地图，请从“文件”选择完整的 CMM 地图。', frameFail:'子页面加载失败',
+  error:'脚本异常', scriptFail:'脚本加载失败', resourceFail:'资源加载失败', rejection:'Promise 未处理',
+  glFail:'WebGL 创建失败', glLost:'WebGL 上下文丢失', glRestored:'WebGL 已恢复',
+  noWorker:'无 Worker 支持', workerFail:'Worker 创建失败', workerError:'Worker 运行异常',
+  viewerError:'地图引擎显示错误', csp:'安全策略拦截'
+}));
+for (const code of ['SyntaxError','SecurityError','TypeError','RangeError','ReferenceError',
+                    'csp-script','csp-worker','csp-img','csp-connect','csp-frame']) stages.set(code,code);
+// Only bounded integer counters may cross from an untrusted file. Do not
+// accept formatted diagnostic strings, feature data or names.
+function metrics(data) {
+  if (!Array.isArray(data) || data.length > 12 ||
+      !data.every(n=>Number.isSafeInteger(n) && n>=0 && n<=1000000)) return;
+  if (data[0] === 0 && data.length === 10) {
+    const [,ratio,w,h,moving,loaded,tiles,style,pixels,solid] = data;
+    const line = 'DPR '+ratio/100+' · 画布 '+w+'×'+h+' · 渲染倍率 '+pixels/100+
+      (solid ? ' · 实底托盘' : '')+'\n'+(moving?'移动中':'静止')+
+      ' · 地图/瓦片/样式就绪 '+[loaded,tiles,style].map(v=>v?'是':'否').join('/');
+    $('#canvasInfo').textContent = line;
+  } else if (data[0] === 1 && data.length === 12 && data[1] > 0) {
+    const [_,ms,raf,p95,max,long,n,p,m,l,moving,zooming] = data;
+    const fps = num => (num*1000/ms).toFixed(1);
+    const line = (ms/1000).toFixed(1)+' 秒 · 地图渲染 '+fps(n)+' 帧/秒 · 移动 '+moving+' 帧（含缩放 '+zooming+'）'+
+      '\n地图间隔 P95 / 最长 '+(n<2?'样本不足':p+' / '+m+' ms · >50 ms '+l+' 次')+
+      '\n页面 rAF '+fps(raf)+' 次/秒 · P95 / 最长 '+p95+' / '+max+' ms · >50 ms '+long+' 次';
+    $('#sampleResult').textContent = line;
+    $('#report').value += '\n'+$('#canvasInfo').textContent+'\n'+line;
+    $('#sampling').textContent = '测量完成 · 查看';
+    $('#sample').disabled = false;
+  } else if (data[0] === 2 && data.length === 4) {
+    $('#report').value += '\n引擎清单 '+data[1]+' ms · 首批资源 '+data[2]+' ms · 配置 Worker '+data[3];
+  }
+}
+function inspectMap() {
+  if (!frame.hidden) frame.contentWindow.postMessage('cmm-stats','*');
+  $('#sampling').hidden = true;
+}
+$('#smooth').onchange = () => frame.contentWindow.postMessage({cmmSmooth:$('#smooth').checked},'*');
+$('#sample').onclick = () => {
+  $('#diagnostics').close();
+  resume();
+  $('#sample').disabled = true;
+  $('#sampling').textContent = '正在测量 · 请拖动或缩放';
+  $('#sampling').hidden = false;
+  frame.contentWindow.postMessage('cmm-sample','*');
+};
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && $('#sample').disabled) {
+    $('#sample').disabled = false;
+    $('#sampling').hidden = true;
+    $('#sampleResult').textContent = '切换到后台，已取消本轮测量。';
+  }
+});
+let began, entries, pendingBlob, recoveryTimer, clock, totalBytes;
+let activeCacheKey = null;
+function duration() {
+  $('#elapsed').textContent = ((performance.now()-began)/1000).toFixed(1) + ' 秒';
+}
+function bytes(progress, label, n, total, title) {
+  progress.max = total;
+  progress.value = n;
+  label.textContent = title + ' ' + mb(n) + ' / ' + mb(total);
+}
+const failures = new Set(['error','rejection','glFail','glLost','workerFail','workerError','noWorker',
+  'viewerError','scriptFail','streamFail','frameFail','csp-script','csp-worker']);
+function record(code) {
+  if (!entries || !stages.has(code) || entries.has(code)) return;
+  entries.add(code);
+  const label = stages.get(code);
+  $('#report').value += '\n' + Math.round(performance.now()-began) + ' ms  ' + label;
+  const bad = failures.has(code);
+  if (bad || code === 'slow') {
+    if (!frame.dataset.issue) $('#problem').textContent = label;
+    if (bad) {
+      frame.dataset.issue = 'true';
+      clearInterval(clock);
+      duration();
+      $('#progress').hidden = true;
+    }
+    if ($('#home').hidden) $('#startup').hidden = false;
+  } else if (!frame.dataset.issue && !['frameLoad','load','dom','noBridge'].includes(code)) {
+    $('#stage').textContent = label;
+    $('#progress').removeAttribute('value');
+  }
+  if (code === 'observing') $('#tools').hidden = false;
+  if (entries.has('ready') && (entries.has('drawn') ||
+      (entries.has('legacy') && (entries.has('workerReply') || entries.has('presented')))) && !frame.dataset.issue) {
+    if (!frame.dataset.dismissed) {
+      clearInterval(clock);
+      duration();
+      $('#startup').hidden = true;
+      frame.dataset.dismissed = 'true';
+    }
+    $('#background').textContent = entries.has('detailError') ? '部分资源加载失败，请查看诊断。' :
+      entries.has('presented') ? '场景资源任务已结束，地图引擎已空闲。' :
+      entries.has('drawn') ? '地图可操作，后台尚未报告空闲。' :
+      '控件和 Worker 已响应，此导出暂时无法确认首帧。';
+  }
+}
+function begin(file,mode) {
+  began = performance.now();
+  totalBytes = file.size;
+  $('#problem').textContent = '';
+  $('#progress').hidden = false;
+  clearInterval(clock);
+  duration();
+  clock = setInterval(duration,250);
+  entries = new Set();
+  $('#report').value = 'CMM R7.1 · ' + (apple ? 'iOS' : '桌面') + (standalone ? ' 独立' : ' 浏览器') +
+    ' · ' + mode + ' · ' + mb(file.size);
+  record('start');
+  record('navigating');
+}
+$('#copy').onclick = async () => {
+  const field = $('#report');
+  field.focus();
+  field.select();
+  field.setSelectionRange(0,field.value.length);
+  let copied = false;
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(field.value);
+      copied = true;
+    } else copied = document.execCommand('copy');
+  } catch {}
+  $('#copyResult').textContent = copied ? '已复制' : '长按上方文字，全选并复制。';
+};
+$('#diagnostics').onclose = () => { $('#copyResult').textContent = ''; };
+
+function syncViewer() {
+  if (!frame.hidden && frame.dataset.ready === 'true') frame.contentWindow.postMessage({
+    cmmTheme:true, city:frame.title,
+    keyboard:keyboardInset(),
+    insets:['Top','Right','Bottom','Left'].map(edge => getComputedStyle($('main'))['padding'+edge])
+  }, '*');
+}
+
+function keyboardInset() {
+  const vv = window.visualViewport;
+  if (!vv || vv.scale !== 1) return 0;
+  return Math.max(0, innerHeight - vv.height - vv.offsetTop);
+}
+function resize() {
+  document.documentElement.style.setProperty('--keyboard',keyboardInset()+'px');
+  syncViewer();
+}
+window.addEventListener('resize', resize);
+window.visualViewport?.addEventListener('resize',resize);
+window.visualViewport?.addEventListener('scroll',resize);
+function showFiles() {
+  $('#home').hidden = false;
+  listMaps();
+  discover();
+  frame.inert = true;
+  $('#diagnose').hidden = $('#session').hidden = $('#resume').hidden = frame.hidden;
+  $('#session span').textContent = frame.title;
+  $('#startup').hidden = true;
+  if (history.state?.map) history.back();
+}
+function resume() {
+  if (!pendingBlob && !history.state?.map) history.pushState({map:true},'');
+  $('#home').hidden = true;
+  frame.inert = false;
+  $('#startup').hidden = frame.dataset.dismissed === 'true' && !frame.dataset.issue;
+}
+$('#resume').onclick = resume;
+$('#recovery').onclick = showFiles;
+$('#dismiss').onclick = () => {
+  $('#startup').hidden = true;
+  frame.dataset.dismissed = 'true';
+  clearInterval(clock);
+};
+window.addEventListener('popstate', () => {
+  if ($('#home').hidden && !history.state?.map) {
+    const dialog = $('dialog[open]');
+    if (!dialog && frame.dataset.ready !== 'true') return showFiles();
+    resume();
+    if (dialog) dialog.close();
+    else frame.contentWindow.postMessage('cmm-back','*');
+  }
+});
+window.addEventListener('message', event => {
+  if (event.source !== frame.contentWindow || frame.hidden || event.origin !== 'null') return;
+  if (event.data === 'cmm-bootstrap' && pendingBlob) {
+    record('bootstrap');
+    const file = pendingBlob;
+    pendingBlob = null;
+    if ($('#home').hidden) resume();
+    try {
+      frame.contentWindow.postMessage({cmmFile:file, prefix:sandboxHead(monitorViewer), skin}, '*', file.buffer ? [file.buffer] : []);
+    } catch { record('streamFail'); }
+  } else if (event.data?.cmmMetrics) {
+    metrics(event.data.cmmMetrics);
+  } else if (Number.isSafeInteger(event.data?.cmmBytes)) {
+    if (!frame.dataset.issue && event.data.cmmBytes > 0 && event.data.cmmBytes <= totalBytes) {
+      bytes($('#progress'),$('#stage'),event.data.cmmBytes,totalBytes,'读入地图');
+    }
+  } else if (typeof event.data?.cmmStage === 'string') {
+    record(event.data.cmmStage);
+  } else if (event.data === 'cmm-ready') {
+    record('ready');
+    frame.dataset.ready = 'true';
+    clearTimeout(recoveryTimer);
+    $('#dismiss').hidden = false;
+    if (!frame.dataset.issue) $('#problem').textContent = '';
+    syncViewer();
+  } else if (event.data === 'cmm-library') showFiles();
+});
+function replaceFrame(loading = false) {
+  // A fresh browsing context both destroys the old map and rejects late
+  // messages from a previous file via the source check above.
+  const next = document.createElement('iframe');
+  next.setAttribute('sandbox','allow-scripts');
+  next.title = '互动地图';
+  next.hidden = true;
+  // Start the initial navigation while detached. A subsequent change to
+  // srcdoc can otherwise add a blank frame to joint session history.
+  if (loading) next.srcdoc = sandboxHead(streamViewer);
+  frame.replaceWith(next);
+  frame = next;
+  activeCacheKey = null;
+  $('#tools').hidden = $('#sampling').hidden = true;
+  $('#smooth').checked = $('#sample').disabled = false;
+  $('#canvasInfo').textContent = $('#background').textContent = $('#sampleResult').textContent = '';
+  clearInterval(clock);
+  pendingBlob = null;
+  clearTimeout(recoveryTimer);
+}
+function unload() {
+  $('#diagnose').hidden = $('#session').hidden = true;
+  replaceFrame();
+  body.classList.remove('viewing');
+  $('#resume').hidden = $('#startup').hidden = true;
+  listMaps();
+  clearTimeout(recoveryTimer);
+}
+$('#release').onclick = unload;
+$('#open').onclick = () => $('#picker').click();
+$('#picker').onchange = event => {
+  const file = event.target.files[0];
+  event.target.value = '';
+  if (!file) return;
+  if (!file.size || !/\.html?$/i.test(file.name)) {
+    $('#notice').textContent = '请选择 CMM 导出的 HTML 地图。';
+    return;
+  }
+  showMap(file,'文件');
+};
+function showMap(blob,source,cacheKey = null) {
+  resetReceive();
+  replaceFrame(true);
+  activeCacheKey = cacheKey;
+  begin(blob,source);
+  pendingBlob = blob;
+  frame.title = blob.name.replace(/\.html?$/i,'');
+  frame.dataset.ready = 'false';
+  frame.onload = () => record('frameLoad');
+  frame.onerror = () => record('frameFail');
+  frame.hidden = false;
+  $('#dismiss').hidden = true;
+  resume();
+  body.classList.add('viewing');
+  recoveryTimer = setTimeout(() => {
+    if (frame.dataset.ready !== 'true') record('slow');
+  }, 10000);
+}
+
+const receiveStates = ['connect', 'transfer', 'received', 'failed'];
+function showReceiveState(state) {
+  for (const id of receiveStates) $('#' + id).hidden = id !== state;
+  $('#homeActions').hidden = state !== 'connect';
+  $('[data-open="settings"]').hidden = state !== 'connect';
+  if (state !== 'connect') {
+    $('#switchHostBox').hidden = true;
+    $('#home').scrollTop = 0;
+  }
+}
+
+async function download(signal) {
+  const response = await fetch('/map', {method:'POST', redirect:'error', signal});
+  if (!response.ok) throw new Error('无法接收地图，请在电脑上重新打开分享窗口。');
+  const size = Number(response.headers.get('Content-Length'));
+  const city = decodeURIComponent(response.headers.get('X-CMM-City') || '');
+  if (!city || !size) throw new Error('电脑未提供地图名称或大小。');
+  const reader = response.body.getReader();
+  // Compact network chunks into Blob segments so the JS heap does not retain
+  // the whole export as typed arrays while creating the final Blob.
+  const parts = [], segments = [];
+  let buffered = 0;
+  let lastPercent = -1, received = 0;
+  $('#transfer progress').max = size;
+  while (true) {
+    const {done, value} = await reader.read();
+    if (done) break;
+    parts.push(value);
+    buffered += value.byteLength;
+    if (buffered >= 2 * 1024 * 1024) {
+      segments.push(new Blob(parts));
+      parts.length = buffered = 0;
+    }
+    received += value.length;
+    $('#transfer progress').value = received;
+    const percent = Math.floor(100 * received / size);
+    if (percent !== lastPercent) {
+      lastPercent = percent;
+      $('#transferDetail').textContent = mb(received) + ' / ' + mb(size) + ' · ' + percent + '%';
+    }
+  }
+  if (received !== size) throw new Error('接收中断，请重试。');
+  const blob = new Blob([...segments, ...parts], {type:'text/html;charset=utf-8'});
+  return new File([blob],city.replace(/[\\/\u0000-\u001f\u202a-\u202e\u2066-\u2069]/g,'_')+'.html',{type:'text/html'});
+}
+let receivedFile, receivedCacheKey = null;
+const link = $('#download');
+$('#temporary').onclick = () => {
+  showMap(receivedFile, receivedCacheKey ? '本机缓存' : '临时打开', receivedCacheKey);
+};
+$('#shareFile').onclick = async () => {
+  try { await navigator.share({files:[receivedFile]}); }
+  catch (error) {
+    if (error.name !== 'AbortError') $('#receivedNote').textContent = '分享不可用，请尝试下载。';
+  }
+};
+link.onclick = () => { $('#receivedNote').textContent = '请在“文件”中查看下载的地图。'; };
+let pending;
+const code = $('#code');
+const codeBox = $('#codeBox');
+const digits = document.querySelectorAll('#digits span');
+function setCode(value, error = '') {
+  code.value = value;
+  codeBox.classList.toggle('error', Boolean(error));
+  $('#codeError').textContent = error;
+  digits.forEach((slot, i) => {
+    slot.textContent = value[i] || '—';
+    slot.classList.toggle('filled', i < value.length);
+    slot.classList.toggle('active', !error && (i === value.length || (value.length === 6 && i === 5)));
+  });
+}
+setCode('');
+const autoFind = $('#autoFind');
+const autoOpen = $('#autoOpen');
+const autoCache = $('#autoCache');
+for (const toggle of [autoFind, autoOpen, autoCache]) {
+  try {
+    const saved = localStorage.getItem(toggle.id);
+    if (saved !== null) toggle.checked = saved === 'true';
+  } catch {}
+  toggle.onchange = () => {
+    try { localStorage.setItem(toggle.id, toggle.checked); } catch {}
+    if (toggle === autoFind) discover();
+  };
+}
+// Keep the map payload out of the startup path. Keys alone populate the list.
+function mapCache(mode, action) {
+  return new Promise((resolve, reject) => {
+    const connection = indexedDB.open('cmm-maps', 1);
+    connection.onupgradeneeded = () => connection.result.createObjectStore('maps');
+    connection.onerror = () => reject(connection.error);
+    connection.onsuccess = () => {
+      const db = connection.result;
+      try {
+        const tx = db.transaction('maps', mode);
+        const request = action(tx.objectStore('maps'));
+        tx.oncomplete = () => resolve(request.result);
+        tx.onabort = () => reject(tx.error);
+      } catch (error) {
+        reject(error);
+      } finally {
+        db.close();
+      }
+    };
+  });
+}
+
+let removeAction = null;
+$('#confirmRemoveBtn').onclick = async () => {
+  const action = removeAction;
+  removeAction = null;
+  $('#confirmRemove').close();
+  if (action) await action();
+};
+$('#confirmRemove').onclose = () => { removeAction = null; };
+function promptRemove(city, action) {
+  removeAction = action;
+  $('#removeMessage').textContent = '从本机移除「' + city + '」的缓存？';
+  $('#confirmRemove').showModal();
+}
+
+const mapIconTemplate = document.createElement('template');
+mapIconTemplate.innerHTML = '{{icon.map}}';
+
+async function listMaps() {
+  const list = $('#maps');
+  try {
+    const keys = await mapCache('readonly', store => store.getAllKeys());
+    list.replaceChildren();
+    for (const key of keys.reverse()) {
+      const [time, name, size, stats] = key;
+      const keyId = JSON.stringify(key);
+      const city = name.replace(/\.html$/i, '');
+      const row = document.createElement('div');
+      row.className = 'row';
+      const open = document.createElement('button');
+      open.className = 'map-open';
+      const icon = mapIconTemplate.content.firstElementChild.cloneNode(true);
+      const infoBox = document.createElement('span');
+      infoBox.className = 'map-info';
+      const heading = document.createElement('span');
+      heading.className = 'map-heading';
+      const title = document.createElement('strong');
+      title.textContent = city;
+      heading.append(title);
+      if (!frame.hidden && activeCacheKey === keyId) {
+        const pill = document.createElement('span');
+        pill.className = 'active-pill';
+        pill.textContent = '当前打开';
+        heading.append(pill);
+      }
+      infoBox.append(heading);
+      if (stats) {
+        const counts = document.createElement('small');
+        counts.className = 'map-stats';
+        counts.textContent = stats;
+        infoBox.append(counts);
+      }
+      const detail = document.createElement('small');
+      detail.className = 'map-meta';
+      detail.textContent = timeFormat.format(new Date(time)) + ' · ' + mb(size);
+      infoBox.append(detail);
+      open.append(icon, infoBox);
+      open.onclick = async () => {
+        open.disabled = true;
+        try {
+          const bytes = await mapCache('readonly', store => store.get(key));
+          if (!bytes || bytes.byteLength !== size) throw new Error();
+          if ($('#connect').hidden || $('#home').hidden) return;
+          showMap({name, size, buffer:bytes}, '本机缓存', keyId);
+        } catch {
+          $('#notice').textContent = '无法读取缓存，请重新接收或从“文件”打开。';
+        } finally {
+          open.disabled = false;
+        }
+      };
+      const remove = document.createElement('button');
+      remove.className = 'map-remove';
+      remove.textContent = '移除';
+      remove.onclick = () => promptRemove(city, async () => {
+        try {
+          await mapCache('readwrite', store => store.delete(key));
+          row.remove();
+          const count = list.children.length;
+          $('#cached').hidden = !count;
+          $('#mapCount').textContent = count ? count + ' 张' : '';
+        } catch {
+          $('#notice').textContent = '无法移除地图缓存。';
+        }
+      });
+      row.append(open, remove);
+      list.append(row);
+    }
+    $('#cached').hidden = !keys.length;
+    $('#mapCount').textContent = keys.length ? keys.length + ' 张' : '';
+  } catch {
+    $('#notice').textContent = '无法读取本机地图，可从“文件”打开。';
+  }
+}
+
+$('#manual').onclick = $('#addressButton').onclick = () => {
+  $('#settings').close();
+  $('#ipError').textContent = '';
+  $('#address').showModal();
+  $('#ip').focus();
+};
+function privateAddress(ip) {
+  return /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(ip) &&
+    ip.split('.').length === 4 && ip.split('.').every(x => /^(0|[1-9]\d{0,2})$/.test(x) && +x <= 255);
+}
+$('#visit').onclick = () => {
+  const ip = $('#ip').value.trim();
+  if (!privateAddress(ip)) {
+    $('#ipError').textContent = '请输入有效的局域网地址。';
+    return;
+  }
+  location.assign('http://' + ip + ':6868/');
+};
+$('#ip').onkeydown = e => { if (e.key === 'Enter') $('#visit').click(); };
+// Five base-31 characters index 10/8, 172.16/12 and 192.168/16 in order.
+// Compare the whole code, including the share digit, against /info.
+function addressFromCode(value) {
+  if (value.length !== 6 || !/[2-9]$/.test(value)) return null;
+  const alphabet = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+  let n = 0;
+  for (const letter of value.slice(0,5)) {
+    const digit = alphabet.indexOf(letter);
+    if (digit < 0) return null;
+    n = n * alphabet.length + digit;
+  }
+  if (n >= 0x1110000) return null;
+  const prefix = n < 0x1000000 ? '10.' + (n >> 16)
+    : n < 0x1100000 ? '172.' + (16 + ((n >> 16) & 15)) : '192.168';
+  return [prefix,(n >> 8) & 255,n & 255].join('.');
+}
+const switchHostBox = $('#switchHostBox');
+const switchHost = $('#switchHost');
+let refreshTimer, current, attempt = 0;
+async function discover(manual = false) {
+  clearTimeout(refreshTimer);
+  $('#nearby').hidden = !autoFind.checked;
+  if (!autoFind.checked || $('#connect').hidden || document.hidden || $('main').hidden || $('#home').hidden) return;
+  const computer = $('#computer');
+  if (manual) {
+    current = null;
+    computer.hidden = true;
+    $('#discovery').textContent = '正在查找电脑…';
+  } else if (!current && !$('#discovery').textContent) {
+    $('#discovery').textContent = '正在查找电脑…';
+  }
+  try {
+    current = await info();
+    computer.hidden = !current.code;
+    $('#computer strong').textContent = current.computer;
+    $('#computer small').textContent = [current.city + ' · ' + mb(current.size), cityStats(current)].filter(Boolean).join('\n');
+    $('#discovery').textContent = current.code ? '' : '电脑正在准备地图…';
+  } catch {
+    current = null;
+    computer.hidden = true;
+    $('#discovery').textContent = '没有找到当前电脑，请确认已连接同一网络或输入连接码。';
+  }
+  clearTimeout(refreshTimer);
+  refreshTimer = setTimeout(() => discover(false), current?.code ? 6000 : 2000);
+}
+$('#refresh').onclick = () => discover(true);
+document.addEventListener('visibilitychange', () => discover(false));
+$('#installation').addEventListener('close', () => discover(false));
+$('#computer').onclick = () => connect(current?.code);
+code.oninput = () => {
+  const cleaned = code.value.replace(/[^a-z0-9]/gi, '').toUpperCase().slice(0, 6);
+  setCode(cleaned);
+  switchHostBox.hidden = true;
+  attempt++;
+  if (cleaned.length !== 6) return;
+  const expected = cleaned;
+  const host = addressFromCode(expected);
+  if (!host) {
+    setCode(expected, '请检查电脑上的六位连接码。');
+    code.select();
+  } else if (host === location.hostname || location.hostname === '127.0.0.1') {
+    connect(expected);
+  } else {
+    // A different origin replaces this page. Let the user check the destination
+    // before leaving the offline viewer, without waiting for the old host.
+    code.blur();
+    $('#switchHostHint').textContent = '此连接码指向局域网地址 ' + host + '，轻点下方按钮切换连接。';
+    switchHost.textContent = '连接 ' + host;
+    switchHost.onclick = () => location.assign('http://' + host + ':6868/#receive=' + expected);
+    switchHostBox.hidden = false;
+  }
+};
+
+function showFailure(reason, retryAction) {
+  $('#failedReason').textContent = reason;
+  $('#retry').onclick = retryAction;
+  showReceiveState('failed');
+}
+
+async function connect(expected) {
+  const id = ++attempt;
+  pending?.abort();
+  const controller = pending = new AbortController();
+  code.blur();
+  showReceiveState('transfer');
+  $('#transfer h1').textContent = '正在连接电脑…';
+  $('#transfer progress').removeAttribute('value');
+  $('#transferDetail').textContent = '';
+  $('#cancel').hidden = false;
+  try {
+    const peer = await info(controller.signal);
+    if (id !== attempt || controller.signal.aborted) return;
+    if (!peer.code || peer.code !== expected) {
+      if (pending === controller) pending = null;
+      showFailure(
+        peer.code ? '连接码不匹配，请检查电脑上的六位连接码。' : '电脑正在准备地图，请稍后重试。',
+        () => connect(expected)
+      );
+      return;
+    }
+    await receive(peer, controller, id);
+  } catch (error) {
+    if (id !== attempt || controller.signal.aborted) return;
+    if (pending === controller) pending = null;
+    showFailure('无法连接电脑，请检查网络和电脑上的发送窗口。', () => connect(expected));
+  }
+}
+
+function resetReceive() {
+  ++attempt;
+  pending?.abort();
+  pending = null;
+  if (link.hasAttribute('href')) URL.revokeObjectURL(link.href);
+  link.removeAttribute('href');
+  receivedFile = null;
+  receivedCacheKey = null;
+  switchHostBox.hidden = true;
+  showReceiveState('connect');
+  setCode('');
+  $('#transferDetail').textContent = $('#receivedNote').textContent = $('#failedReason').textContent = $('#notice').textContent = '';
+  discover(false);
+}
+$('#again').onclick = $('#cancel').onclick = $('#failedBack').onclick = resetReceive;
+
+async function receive(peer, controller, id) {
+  $('#transfer h1').textContent = '正在接收 ' + peer.city;
+  $('#transfer progress').removeAttribute('value');
+  $('#transferDetail').textContent = '';
+  try {
+    const file = await download(controller.signal);
+    if (id !== attempt || controller.signal.aborted) return;
+    const stats = cityStats(peer);
+    let saved = false;
+    let cacheFailed = false;
+    let savedKey = null;
+    if (autoCache.checked) {
+      $('#transfer h1').textContent = '正在保存到本机…';
+      $('#transfer progress').removeAttribute('value');
+      $('#transferDetail').textContent = '';
+      $('#cancel').hidden = true;
+      try {
+        // WebKit can reject Blob/File values in IndexedDB.
+        const bytes = await file.arrayBuffer();
+        const key = [file.lastModified, file.name, file.size, stats];
+        await mapCache('readwrite', store => store.put(bytes, key));
+        saved = true;
+        savedKey = JSON.stringify(key);
+        listMaps();
+      } catch {
+        cacheFailed = true;
+      } finally {
+        $('#cancel').hidden = false;
+      }
+      if (id !== attempt || controller.signal.aborted) return;
+    }
+    receivedFile = file;
+    receivedCacheKey = savedKey;
+    link.href = URL.createObjectURL(file.slice(0, file.size, 'application/octet-stream'));
+    link.download = file.name;
+    $('#received h1').textContent = peer.city;
+    const receipt = (saved ? '已缓存到本机 · ' : '已接收 · ') + mb(file.size);
+    $('#size').textContent = [stats, receipt].filter(Boolean).join('\n');
+    $('#receivedNote').textContent = cacheFailed ? '本机缓存失败，可直接打开或下载到“文件”。' : '';
+    $('#shareFile').hidden = true;
+    try { $('#shareFile').hidden = !(navigator.share && navigator.canShare?.({files:[file]})); } catch {}
+    showReceiveState('received');
+    if (autoOpen.checked && !cacheFailed) showMap(file, saved ? '本机缓存' : '临时打开', savedKey);
+  } catch (error) {
+    if (id !== attempt || controller.signal.aborted) return;
+    showFailure(
+      error instanceof TypeError ? '连接中断，请检查电脑和手机的网络。' : error.message,
+      () => connect(peer.code)
+    );
+  } finally {
+    if (pending === controller) pending = null;
+  }
+}
+if (!installing || apple) listMaps();
+const entry = /^#receive=([A-Z0-9]{6})$/.exec(location.hash);
+if (entry && !installing && addressFromCode(entry[1]) === location.hostname) {
+  history.replaceState(null, '', '/');
+  setCode(entry[1]);
+  connect(code.value);
+} else discover(false);
+}

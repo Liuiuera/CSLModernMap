@@ -50,13 +50,16 @@ namespace CSLModernMap.Systems
             nodeCount += derived.NodeCount;
             networkCount += derived.NetworkCount;
 
+            var city = World.GetExistingSystemManaged<Game.Simulation.CitySystem>()?.City ?? Entity.Null;
+            int? population = EntityManager.HasComponent<Game.City.Population>(city)
+                ? EntityManager.GetComponentData<Game.City.Population>(city).m_Population : null;
             var metadata = new
             {
                 origin = new { game = "cs2", exporter = "CSLModernMapCs2", source_name = cityName },
                 exported_at = now.ToString("o", CultureInfo.InvariantCulture),
                 counters = new
                 {
-                    nodes = nodeCount, networks = networkCount, buildings = buildingCount,
+                    nodes = nodeCount, networks = networkCount, buildings = buildingCount, population,
                     districts = areas.AreaCount, facility_groups = areas.OwnerCount,
                     stops = transit.StopCount, transit_lines = transit.LineCount, routes = transit.RouteCount
                 },

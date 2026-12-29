@@ -22,7 +22,7 @@ def validate_application(app: Path) -> None:
         "Assets/Rmp/licenses/dependencies.json", "Assets/Rmp/licenses/RMP-LICENSE.txt",
         "Assets/Licenses/LICENSE", "Assets/Licenses/LICENSING.md",
         "Assets/Licenses/THIRD_PARTY_NOTICES.md", "Assets/Licenses/RibbonSpace-MIT.txt",
-        "engine/CSLModernMapEngine.exe", "engine/viewer/dist/index.html",
+        "engine/CSLModernMapEngine.exe", "engine/viewer/dist/index.html", "engine/CMM.apk",
         "engine/viewer/dist/THIRD_PARTY_LICENSES.txt", "engine/licenses/LICENSE",
         "engine/licenses/LICENSING.md", "engine/licenses/THIRD_PARTY_NOTICES.md",
     )

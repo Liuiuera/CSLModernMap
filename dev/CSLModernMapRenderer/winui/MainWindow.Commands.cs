@@ -389,6 +389,7 @@ public sealed partial class MainWindow
         if (id == "map.select_region") return _documentEnabled && PreviewInteractive && _context != "metro";
         if (id == "create.city_growth") return _documentEnabled && _context == "map" && !_cityArtwork
             && PreviewInteractive && _completeScene == (_sceneId, _revision) && !_compatibilityPreview && !busy;
+        if (id == "map.send_phone") return _documentEnabled && _context == "map" && !busy && !_cityArtwork;
         if (id == "create.web_map") return _documentEnabled && _context == "map";
         if (id is "map.render_selection" or "map.clear_selection") return _documentEnabled && _selectedBounds is not null && _context != "metro";
         return true;

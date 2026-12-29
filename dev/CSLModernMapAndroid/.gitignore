@@ -2,3 +2,7 @@
 /local.properties
 /build/
 /app/build/
+*.keystore
+*.jks
+*.p12
+*.dpapi

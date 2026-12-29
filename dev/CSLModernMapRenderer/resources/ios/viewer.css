@@ -1,0 +1,12 @@
+/* Host-only overrides when the shared Viewer runs inside the iOS PWA sandbox. */
+html[data-cmm-ios] {
+  --safe-top: max(var(--gap, 10px), var(--host-safe-top, env(safe-area-inset-top, 0px)));
+  --safe-right: max(var(--edge, 12px), var(--host-safe-right, env(safe-area-inset-right, 0px)));
+  --safe-bottom: max(var(--gap, 10px), var(--host-safe-bottom, env(safe-area-inset-bottom, 0px)), calc(var(--keyboard, 0px) + 6px));
+  --safe-left: max(var(--edge, 12px), var(--host-safe-left, env(safe-area-inset-left, 0px)));
+}
+/* Opaque surfaces avoid live backdrop capture during camera movement on WebKit. */
+html[data-solid] :is(.preview-controls, .preview-controls *) {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}

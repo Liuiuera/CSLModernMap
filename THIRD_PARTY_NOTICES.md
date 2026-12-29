@@ -11,7 +11,6 @@ See the [game mod notices](codemod/THIRD_PARTY_NOTICES.md) for the components us
 ## Send to phone
 
 - [Segno](https://github.com/heuer/segno) 1.6.6 by Lars Heuer generates the desktop QR code. Preserve the BSD-3-Clause license supplied in the Python distribution.
-- The Android client uses [ZXing Android Embedded](https://github.com/journeyapps/zxing-android-embedded) 4.3.0 and [ZXing Core](https://github.com/zxing/zxing) 3.5.4 under Apache-2.0. The APK includes the license in `assets/THIRD_PARTY_LICENSES.txt`.
 
 ## POI icons
 

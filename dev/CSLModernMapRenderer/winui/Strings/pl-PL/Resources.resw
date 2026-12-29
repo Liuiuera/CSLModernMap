@@ -4639,18 +4639,25 @@ Mapy miast, mapy transportu publicznego i schematy metra.
   <data name="Growth_GifDescription" xml:space="preserve"><value>Eksportuj wybrany zakres</value></data>
   <data name="Growth_Limits" xml:space="preserve"><value>Istniejące budynki, drogi i tory pojawiają się w kolejności budowy. Przebudowane drogi, teren i woda mają stan z chwili eksportu. Nie można odtworzyć wyburzeń, przebiegu przebudowy ani dat z gry. W Cities: Skylines II kolejność budynków jest szacowana na podstawie ich obecnych połączeń drogowych.</value></data>
   <data name="Growth_DisplayFailed" xml:space="preserve"><value>Nie udało się wyświetlić mapy odtwarzania. Zwykła mapa jest znów dostępna.</value></data>
+  <data name="Phone_Install" xml:space="preserve"><value>Zainstaluj CMM</value></data>
+  <data name="Phone_Network" xml:space="preserve"><value>Adres w sieci lokalnej</value></data>
   <data name="Phone_Send" xml:space="preserve"><value>Wyślij na telefon</value></data>
   <data name="Phone_NoNetwork" xml:space="preserve"><value>Przed wysłaniem mapy na telefon połącz się z siecią lokalną.</value></data>
   <data name="Phone_Emulator" xml:space="preserve"><value>Lokalny emulator Androida</value></data>
-  <data name="Phone_Create" xml:space="preserve"><value>Utwórz kod QR</value></data>
   <data name="Phone_Close" xml:space="preserve"><value>Zamknij</value></data>
-  <data name="Phone_Hint" xml:space="preserve"><value>Zeskanuj w CMM na telefonie. Transfer nie jest szyfrowany. Używaj tylko zaufanej sieci lokalnej.</value></data>
   <data name="Phone_Preparing" xml:space="preserve"><value>Przygotowywanie mapy…</value></data>
-  <data name="Phone_Wait" xml:space="preserve"><value>{0:F1} MiB · Pozostało {1} s na skanowanie</value></data>
-  <data name="Phone_Sent" xml:space="preserve"><value>Wysłano mapę. Sprawdź wynik na telefonie.</value></data>
-  <data name="Phone_Expired" xml:space="preserve"><value>Kod QR wygasł. Utwórz nowy.</value></data>
-  <data name="Phone_Failed" xml:space="preserve"><value>Transfer przerwany. Zeskanuj ponownie.</value></data>
   <data name="Layer_NaturalLandscape" xml:space="preserve">
     <value>Krajobraz naturalny</value>
   </data>
+  <data name="BuildingCategory_EditAreaColors" xml:space="preserve"><value>Edytuj kolory obszarów</value></data>
+  <data name="Phone_InstallGuide" xml:space="preserve"><value>Zeskanuj aparatem telefonu, aby zainstalować CMM</value></data>
+  <data name="Phone_Hint" xml:space="preserve"><value>Pozostaw okno otwarte i połącz urządzenia z tą samą siecią.</value></data>
+  <data name="Phone_Connect" xml:space="preserve"><value>Wpisz kod w CMM na telefonie lub wybierz ten komputer.</value></data>
+  <data name="Phone_Waiting" xml:space="preserve"><value>Oczekiwanie na telefon</value></data>
+  <data name="Phone_Sent" xml:space="preserve"><value>Wysłano mapę</value></data>
+  <data name="Phone_Failed" xml:space="preserve"><value>Przerwano przesyłanie. Spróbuj ponownie na telefonie.</value></data>
+  <data name="Phone_Retry" xml:space="preserve"><value>Ponów</value></data>
+  <data name="Phone_Back" xml:space="preserve"><value>Wróć</value></data>
+  <data name="Phone_Generating" xml:space="preserve"><value>Tworzenie mapy…</value></data>
+  <data name="Phone_Packing" xml:space="preserve"><value>Pakowanie mapy…</value></data>
 </root>

@@ -92,6 +92,7 @@ declare global { interface Window { cslPreview: { dispatch: (command: PreviewCom
   chrome?: { webview?: { postMessage: (message: string) => void;
     addEventListener: (name: string, listener: (event: MessageEvent) => void) => void } };
   webkit?: { messageHandlers?: { cslPreview?: { postMessage: (message: unknown) => void } } };
+  __cmmObserve?: (map: MapLibreMap) => void;
   __CSL_SCENE__?: EmbeddedPayload; __CSL_SCENE_WORKER_SRC__?: string;
   __CSL_PREVIEW_QUALITY__?: PreviewQuality;
   __CSL_NATIVE_CAMERA__?: () => {enabled: boolean; pitch: number; bearing: number; moving: boolean; extrusion: boolean} } }
@@ -3063,3 +3064,5 @@ map.once('load', () => {
     initialQualityRecovery = [];
   }
 });
+// Hand the same map to the local iOS host before the embedded scene starts.
+if (EMBEDDED) window.__cmmObserve?.(map);

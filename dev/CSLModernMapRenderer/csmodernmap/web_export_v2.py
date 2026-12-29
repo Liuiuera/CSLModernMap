@@ -257,7 +257,15 @@ def _source_parts(name, source, geo):
     yield '{"gzip":"' + base64.b64encode(packed).decode("ascii") + '"}'
 
 
-def _html_parts(payload, viewer_dist, city):
+def city_summary(document):
+    counters = getattr(getattr(document, "metadata", None), "counters", {})
+    buildings = getattr(document, "buildings", None)
+    values = {"population": counters.get("population"),
+              "buildings": len(buildings) if buildings else counters.get("buildings")}
+    return {key: value for key, value in values.items() if type(value) is int and value >= 0}
+
+
+def _html_parts(payload, viewer_dist, city, summary=None):
     try:
         _, assets = viewer_assets(viewer_dist)
         js, css, worker, startup_errors = (p.read_text(encoding="utf-8") for p in assets)
@@ -273,11 +281,14 @@ def _html_parts(payload, viewer_dist, city):
         notice = path.read_text(encoding="utf-8") if path.is_file() else ""
         notices.append(f"<!-- {label}\n{notice}\n-->")
     licenses = "\n".join(notices)
+    # Keep the city details in the first block so a local library can read them without loading the scene.
+    details = _json_text({"city": city, **(summary or {})}).replace("<", "\\u003c")
     yield f"""<!DOCTYPE html>
 <html lang="{escape(i18n.LANG, quote=True)}">
 <head>
-{licenses}
 <meta charset="UTF-8">
+<script type="application/json" id="cmm-city">{details}</script>
+{licenses}
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>{escape(title)}</title>
 <style>
@@ -352,7 +363,7 @@ def _add_paired_theme(payload, alternate, dark):
     payload["pairedTheme"] = {"dark": dark, **alternate}
 
 
-def export_preview_bundle(bundle, city: str, out_path, *,
+def export_preview_bundle(bundle, city: str, out_path, *, summary=None,
                           theme: dict[str, Any] | None = None,
                           visibility: dict[str, bool] | None = None,
                           region=None, rotation: Any = None, view: dict | None = None,
@@ -379,7 +390,7 @@ def export_preview_bundle(bundle, city: str, out_path, *,
     temporary = Path(stream.name)
     try:
         with stream:
-            for part in _html_parts(payload, viewer_dist, city):
+            for part in _html_parts(payload, viewer_dist, city, summary):
                 check_cancel()
                 stream.write(part)
         temporary.replace(out)

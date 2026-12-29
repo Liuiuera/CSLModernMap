@@ -1,0 +1,19 @@
+<resources>
+    <style name="CmmTheme" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:colorAccent">@color/cmm_primary</item>
+        <item name="android:windowBackground">@color/cmm_bg</item>
+        <item name="android:statusBarColor">@color/cmm_bg</item>
+        <item name="android:navigationBarColor">@color/cmm_bg</item>
+    </style>
+    <style name="TextAction" parent="@android:style/Widget.Material.Button.Borderless">
+        <item name="android:textColor">@color/cmm_primary</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:background">@drawable/btn_text_action</item>
+        <item name="android:stateListAnimator">@null</item>
+        <item name="android:paddingStart">14dp</item>
+        <item name="android:paddingEnd">14dp</item>
+        <item name="android:minHeight">48dp</item>
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+    </style>
+</resources>

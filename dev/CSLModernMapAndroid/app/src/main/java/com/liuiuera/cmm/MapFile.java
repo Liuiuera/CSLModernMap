@@ -1,4 +1,4 @@
-package dev.cslmodernmap.maptest;
+package com.liuiuera.cmm;
 
 import android.content.res.AssetFileDescriptor;
 import android.os.ParcelFileDescriptor;
@@ -8,8 +8,13 @@ import android.system.OsConstants;
 import java.io.*;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
+import java.util.Locale;
+import java.util.StringJoiner;
+import org.json.JSONException;
+import org.json.JSONObject;
 
 final class MapFile {
+    private static final String CITY = "<script type=\"application/json\" id=\"cmm-city\">";
     private static final String RANGE = "user.cmm.scene";
     private static final byte[] START = "<script>window.__CSL_SCENE__=".getBytes(StandardCharsets.US_ASCII);
     private static final byte[] END = ";</script>".getBytes(StandardCharsets.US_ASCII);
@@ -63,6 +68,54 @@ final class MapFile {
                 scene.scan(block, n, position);
         }
         return scene.save(file);
+    }
+
+    static String formatStats(JSONObject data) {
+        if (data == null) return "";
+        long population = data.isNull("population") ? -1 : data.optLong("population", -1);
+        long buildings = data.isNull("buildings") ? -1 : data.optLong("buildings", -1);
+        StringJoiner stats = new StringJoiner(" · ");
+        if (population >= 0) stats.add(String.format(Locale.CHINA, "人口 %,d", population));
+        if (buildings >= 0) stats.add(String.format(Locale.CHINA, "建筑 %,d", buildings));
+        return stats.toString();
+    }
+
+    static final class Summary {
+        final String city;
+        final String stats;
+
+        Summary(String city, String stats) {
+            this.city = city;
+            this.stats = stats;
+        }
+
+        String withSize(String detail) {
+            return stats.isEmpty() ? detail : stats + "\n" + detail;
+        }
+    }
+
+    static Summary summary(File file, String fallback) {
+        Summary title = new Summary(fallback, "");
+        try (InputStream in = new FileInputStream(file)) {
+            byte[] head = new byte[8192];
+            int count = 0;
+            while (count < head.length) {
+                int n = in.read(head, count, head.length - count);
+                if (n < 0) break;
+                count += n;
+            }
+            if (count <= 0) return title;
+            String text = new String(head, 0, count, StandardCharsets.UTF_8);
+            int start = text.indexOf(CITY);
+            if (start < 0) return title;
+            int end = text.indexOf("</script>", start);
+            if (end < 0) return title;
+            JSONObject data = new JSONObject(text.substring(start + CITY.length(), end));
+            String city = data.isNull("city") ? "" : data.optString("city", "").trim();
+            return new Summary(city.isEmpty() ? fallback : city, formatStats(data));
+        } catch (IOException | JSONException e) {
+            return title;
+        }
     }
 
     static InputStream open(File file) throws IOException {

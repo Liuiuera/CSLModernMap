@@ -36,7 +36,13 @@ try {
   note("parsed", s.manifest.sceneId);
   window.__CSL_SCENE__=s;
   window.__CSL_SCENE_WORKER_SRC__=w;
-  window.cmmOpenMap = () => location.assign("./import");
+  // Android uses the native host so the CMM home screen is placed on the
+  // activity stack. The URL fallback keeps the same entry usable in the
+  // standalone Android preview and local layout harness.
+  window.cmmOpenMap = () => {
+    if (window.CMM?.openMain) window.CMM.openMain();
+    else location.assign("./import");
+  };
   await import("./BUNDLE");
 } catch (error) {
   note("loadError", String(error));

@@ -4639,18 +4639,25 @@ Shaotang Shaoxiancao Codex</value>
   <data name="Growth_GifDescription" xml:space="preserve"><value>Exporter la plage sélectionnée</value></data>
   <data name="Growth_Limits" xml:space="preserve"><value>Les bâtiments, routes et voies ferrées encore présents apparaissent dans leur ordre de construction. Les routes remaniées, le relief et les plans d’eau sont affichés tels qu’à l’exportation. Les démolitions, les étapes des travaux et les dates en jeu ne peuvent pas être reconstituées. Dans Cities: Skylines II, l’ordre des bâtiments est estimé à partir de leurs raccordements routiers actuels.</value></data>
   <data name="Growth_DisplayFailed" xml:space="preserve"><value>La carte de la relecture n’a pas pu s’afficher. La carte normale est de nouveau disponible.</value></data>
+  <data name="Phone_Install" xml:space="preserve"><value>Installer CMM</value></data>
+  <data name="Phone_Network" xml:space="preserve"><value>Adresse réseau locale</value></data>
   <data name="Phone_Send" xml:space="preserve"><value>Envoyer au téléphone</value></data>
   <data name="Phone_NoNetwork" xml:space="preserve"><value>Connectez-vous à un réseau local avant l’envoi au téléphone.</value></data>
   <data name="Phone_Emulator" xml:space="preserve"><value>Émulateur Android local</value></data>
-  <data name="Phone_Create" xml:space="preserve"><value>Créer un code QR</value></data>
   <data name="Phone_Close" xml:space="preserve"><value>Fermer</value></data>
-  <data name="Phone_Hint" xml:space="preserve"><value>Scannez avec CMM sur votre téléphone. Utilisez un réseau local de confiance. Le transfert est en clair.</value></data>
   <data name="Phone_Preparing" xml:space="preserve"><value>Préparation de la carte…</value></data>
-  <data name="Phone_Wait" xml:space="preserve"><value>{0:F1} MiB · Scannez dans les {1} s</value></data>
-  <data name="Phone_Sent" xml:space="preserve"><value>Carte envoyée. Vérifiez le résultat sur votre téléphone.</value></data>
-  <data name="Phone_Expired" xml:space="preserve"><value>Code QR expiré. Créez-en un autre.</value></data>
-  <data name="Phone_Failed" xml:space="preserve"><value>Transfert interrompu. Scannez à nouveau.</value></data>
   <data name="Layer_NaturalLandscape" xml:space="preserve">
     <value>Paysage naturel</value>
   </data>
+  <data name="BuildingCategory_EditAreaColors" xml:space="preserve"><value>Modifier les couleurs des zones</value></data>
+  <data name="Phone_InstallGuide" xml:space="preserve"><value>Scannez avec votre téléphone pour installer CMM</value></data>
+  <data name="Phone_Hint" xml:space="preserve"><value>Gardez cette fenêtre ouverte et les deux appareils sur le même réseau.</value></data>
+  <data name="Phone_Connect" xml:space="preserve"><value>Entrez le code dans CMM sur votre téléphone ou sélectionnez cet ordinateur.</value></data>
+  <data name="Phone_Waiting" xml:space="preserve"><value>En attente du téléphone</value></data>
+  <data name="Phone_Sent" xml:space="preserve"><value>Carte envoyée</value></data>
+  <data name="Phone_Failed" xml:space="preserve"><value>Transfert interrompu. Réessayez sur le téléphone.</value></data>
+  <data name="Phone_Retry" xml:space="preserve"><value>Réessayer</value></data>
+  <data name="Phone_Back" xml:space="preserve"><value>Retour</value></data>
+  <data name="Phone_Generating" xml:space="preserve"><value>Création de la carte…</value></data>
+  <data name="Phone_Packing" xml:space="preserve"><value>Assemblage de la carte…</value></data>
 </root>

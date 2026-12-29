@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="CMM">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" sizes="180x180" href="/icon.png?v=2">
+<link rel="icon" href="/icon.png?v=2">
+<title>CMM</title>
+<style>{{app.css}}</style>
+<body>
+<section id="welcome" hidden>
+  <img class="app-icon" src="/icon.png?v=2" alt="" width="80" height="80">
+  <h1>CMM</h1>
+  <p id="intro">随时随地浏览你的城市</p>
+  <div id="embedded" hidden>
+    <h2>请在浏览器中打开</h2>
+    <p>轻点右上角的「…」<br>选择「在浏览器中打开」</p>
+    <input readonly id="url" aria-label="安装地址">
+    <button class="primary" id="copyUrl">复制安装地址</button>
+  </div>
+  <div id="android" hidden>
+    <a class="primary" href="/CMM.apk" download id="apk" hidden>下载 Android 版</a>
+    <p id="version" role="status">正在获取安装包…</p>
+    <h2>安装方法</h2>
+    <ol>
+      <li>打开下载列表中的 <b>CMM.apk</b>。</li>
+      <li>按系统提示完成安装。</li>
+      <li>打开 CMM，输入电脑上的六位连接码。</li>
+    </ol>
+    <button id="switchApple">使用 iPhone 或 iPad？</button>
+  </div>
+  <div id="platform" hidden>
+    <button class="primary" id="chooseAndroid">Android</button>
+    <button id="chooseApple">iPhone 或 iPad</button>
+  </div>
+</section>
+<dialog id="installation">
+<header><button class="close">直接使用</button><strong>安装 CMM</strong></header>
+<section id="guide">
+  <h1>将 CMM 添加到主屏幕</h1>
+  <p>在 Safari 中完成以下操作。</p>
+  <ol>
+    <li>轻点 Safari 地址栏左侧的菜单
+      <img src="/install-1.png" width="1179" height="257" alt="地址栏内的三条横线，位于返回键右侧">
+    </li>
+    <li>在 Safari 菜单中轻点「共享」
+      <img src="/install-2.png" width="1179" height="520" alt="共享图标是一个向上箭头穿出方框">
+    </li>
+    <li>在系统共享菜单中选择「添加到主屏幕」
+      <img src="/install-3.png" width="1179" height="522" alt="向上滑动列表，找到带加号的添加到主屏幕">
+    </li>
+    <li>开启「作为网页 App 打开」，再轻点右上角的「添加」
+      <img src="/install-4.png" width="1179" height="963" alt="开关应为绿色，添加按钮在右上角">
+    </li>
+  </ol>
+  <div class="next"><img src="/icon.png?v=2" width="50" height="50" alt="">
+    <div><strong>从主屏幕打开 CMM</strong><p>输入电脑上的六位连接码，或轻点电脑名称接收地图。</p></div>
+  </div>
+  <button id="switchAndroid">使用 Android？</button>
+</section>
+</dialog>
+<main hidden>
+  <iframe title="互动地图" sandbox="allow-scripts" hidden></iframe>
+  <section id="startup" hidden>
+    <p role="status"><span id="stage"></span> · <span id="elapsed"></span></p>
+    <progress id="progress" aria-label="地图启动进度"></progress>
+    <p id="problem" role="alert"></p>
+    <button id="recovery">返回文件</button>
+    <button data-open="diagnostics">查看诊断</button>
+    <button id="dismiss" hidden>收起</button>
+  </section>
+  <button id="sampling" data-open="diagnostics" hidden></button>
+  <section id="home">
+    <header>
+      <button id="resume" hidden aria-label="返回地图">{{icon.arrow-back-up}}地图</button>
+      <button data-open="settings" aria-label="设置">{{icon.settings}}</button>
+    </header>
+    <section id="receive">
+      <div id="connect">
+        <img class="app-icon" src="/icon.png?v=2" alt="" width="68" height="68">
+        <h1>接收地图</h1>
+        <p>输入电脑「发送到手机」中的连接码</p>
+        <div id="codeBox">
+          <div id="digits" aria-hidden="true"><span>—</span><span>—</span><span>—</span><span>—</span><span>—</span><span>—</span></div>
+          <input id="code" autocapitalize="characters" autocorrect="off" spellcheck="false" autocomplete="off" aria-label="六位连接码">
+        </div>
+        <p id="codeError" role="status"></p>
+        <div id="switchHostBox" hidden>
+          <p id="switchHostHint"></p>
+          <button id="switchHost" class="primary"></button>
+        </div>
+        <section id="nearby">
+          <div class="section-title"><span>当前电脑</span><button id="refresh">刷新</button></div>
+          <button id="computer" class="row" hidden>{{icon.receive}}<span><strong></strong><small></small></span></button>
+          <p id="discovery" role="status"></p>
+        </section>
+        <button id="manual">手动输入电脑地址</button>
+        <section id="cached" hidden>
+          <div class="section-title"><span>本机地图</span><span id="mapCount"></span></div>
+          <div id="maps" class="grouped-list"></div>
+        </section>
+      </div>
+      <div id="transfer" hidden>
+        <div class="status-badge transfer">{{icon.receive}}</div>
+        <h1>正在连接电脑…</h1>
+        <progress aria-label="接收地图"></progress>
+        <p id="transferDetail" role="status"></p>
+        <button id="cancel">取消接收</button>
+      </div>
+      <div id="received" hidden>
+        <div class="status-badge success">{{icon.check}}</div>
+        <h1></h1>
+        <p id="size"></p>
+        <p id="receivedNote" role="status"></p>
+        <button id="temporary" class="primary">打开地图</button>
+        <a id="download">下载到“文件”</a>
+        <button id="shareFile" hidden>共享文件</button>
+        <button id="again">接收其他地图</button>
+      </div>
+      <div id="failed" hidden>
+        <div class="status-badge error">{{icon.alert}}</div>
+        <h1>接收失败</h1>
+        <p id="failedReason" role="alert"></p>
+        <button id="retry" class="primary">重试</button>
+        <button id="failedBack">返回</button>
+      </div>
+    </section>
+    <div id="homeActions">
+      <input id="picker" type="file" accept=".html,.htm,text/html" hidden>
+      <button class="action row" id="open">{{icon.library}}<span>从“文件”打开地图</span></button>
+      <button class="action row" id="installApp" hidden>{{icon.receive}}<span>添加到主屏幕</span></button>
+      <p id="notice" role="alert"></p>
+      <div id="session" hidden><span></span><button id="release">关闭地图</button></div>
+      <button id="diagnose" data-open="diagnostics" hidden>启动诊断</button>
+    </div>
+  </section>
+</main>
+<dialog id="diagnostics">
+  <header><button class="close">完成</button><strong>启动诊断</strong></header>
+  <p id="background" role="status"></p>
+  <section id="tools" hidden>
+    <p id="canvasInfo"></p>
+    <label>流畅优先<input type="checkbox" id="smooth"></label>
+    <p>仅本次地图降低渲染分辨率。关闭恢复导出画质。</p>
+    <button class="primary" id="sample">测量 8 秒 · 拖动或缩放</button>
+    <p id="sampleResult"></p>
+  </section>
+  <p>记录只在本页保留。控件就绪不代表画面已完成。</p>
+  <textarea aria-label="诊断记录" id="report" readonly>CMM R7.1 · 尚未打开地图</textarea>
+  <button id="copy" class="primary">复制诊断</button>
+  <p id="copyResult" role="status"></p>
+</dialog>
+<dialog id="settings">
+  <header><button class="close">完成</button><strong>接收设置</strong></header>
+  <h2>连接</h2>
+  <label>自动查找当前电脑<input type="checkbox" role="switch" id="autoFind" checked></label>
+  <button class="row" id="addressButton">手动输入电脑地址</button>
+  <p>手机和电脑需连接同一局域网。更换电脑时，可在电脑的「局域网地址」中查看地址。</p>
+  <h2>接收后</h2>
+  <label>自动打开地图<input type="checkbox" role="switch" id="autoOpen"></label>
+  <label>缓存到本机<input type="checkbox" role="switch" id="autoCache" checked></label>
+  <p>缓存的地图可从首页离线打开。缓存按电脑地址分别保存，长期保留可下载到“文件”。</p>
+</dialog>
+<dialog id="address">
+  <header><button class="close">取消</button><strong>连接电脑</strong></header>
+  <p>输入电脑发送窗口中的局域网地址。</p>
+  <input id="ip" placeholder="192.168.0.104" inputmode="decimal" aria-label="局域网地址">
+  <p id="ipError" role="alert"></p>
+  <button id="visit" class="primary">连接电脑</button>
+</dialog>
+<dialog id="confirmRemove">
+  <header><button class="close">取消</button><strong>移除本机地图</strong></header>
+  <p id="removeMessage"></p>
+  <button id="confirmRemoveBtn" class="primary destructive">移除</button>
+</dialog>
+<script>{{app.js}}</script>
+</body></html>

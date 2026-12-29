@@ -87,6 +87,7 @@ def _build_command(mode: str, console: bool = False,
         # 示例存档、参考截图等开发素材不入包（预览均基于用户导入的地图）。
         # 地图文字使用系统字体，仅分发 Tabler UI 图标字体及其码点表。
         _data_option(ROOT / "resources" / "i18n", "resources/i18n"),
+        _data_option(ROOT / "resources" / "ios", "resources/ios"),
         *[f"--include-data-file={ROOT / 'resources' / name}=resources/{name}"
           for name in ("theme-pixel-defaults.json", "theme-sizing-calibration.json")],
         *[f"--include-data-file={path}=resources/icons/rmp/{path.name}"
