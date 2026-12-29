@@ -2,7 +2,6 @@ import {metersScale} from './routing/geometry';
 import type {IControl, Map as MapLibreMap, ExpressionSpecification} from 'maplibre-gl';
 import {fadeByZoom} from './building-detail';
 import {i18n} from './i18n';
-import {setButtonContent} from './control-icons';
 import './preview-3d.css';
 
 export const BUILDINGS_3D = 'buildings-3d';
@@ -21,7 +20,6 @@ const text = (key: 'title' | 'help' | 'missing' | Preview3DStage) => i18n.t(`pre
 export class Preview3D implements IControl {
   private map!: MapLibreMap;
   private readonly root = document.createElement('div');
-  private readonly button = document.createElement('button');
   private readonly notice = document.createElement('div');
   private readonly noticeText = document.createElement('span');
   private readonly closeNotice = document.createElement('button');
@@ -44,10 +42,12 @@ export class Preview3D implements IControl {
   private frame = 0;
   private tilted = false;
   onToggle: (mode: ViewMode) => void = () => {};
+  onOptionsChanged: () => void = () => {};
   onViewChanged: () => void = () => {};
 
   constructor(private readonly outputBearing: () => number,
               private readonly byDistance: (filter: ExpressionSpecification) => ExpressionSpecification) {}
+  get canChooseView(): boolean { return this.available && !this.suspended; }
   get canShowTerrain(): boolean { return this.terrainAvailable && this.exploreView === null; }
   get mode(): DisplayMode { return this.view; }
   get enabled(): boolean { return this.view !== 'flat'; }
@@ -59,19 +59,18 @@ export class Preview3D implements IControl {
   onAdd(map: MapLibreMap): HTMLElement {
     this.map = map;
     this.root.className = 'maplibregl-ctrl maplibregl-ctrl-group preview-3d';
-    this.button.type = 'button'; this.button.className = 'preview-3d-toggle map-toolbar-button';
     this.notice.className = 'preview-3d-notice'; this.notice.setAttribute('role', 'status');
     this.closeNotice.type = 'button'; this.closeNotice.className = 'preview-3d-notice-close';
     this.closeNotice.textContent = '×';
-    this.closeNotice.onclick = () => { this.noticeDismissed = true; this.translate(); this.button.focus(); };
+    this.closeNotice.onclick = () => { this.noticeDismissed = true; this.translate(); map.getCanvas().focus(); };
     this.notice.append(this.noticeText, this.closeNotice);
     this.status.className = 'preview-3d-progress'; this.status.setAttribute('role', 'status');
     this.statusText.id = 'preview-3d-stage';
     this.progress.setAttribute('aria-labelledby', this.statusText.id);
     this.retry.type = 'button';
-    this.retry.onclick = () => { this.button.focus(); this.onViewChanged(); };
+    this.retry.onclick = () => { map.getCanvas().focus(); this.onViewChanged(); };
     this.status.append(this.statusText, this.progress, this.retry);
-    this.root.append(this.button, this.notice, this.status);
+    this.root.append(this.notice, this.status);
     const canvas = map.getCanvas(), options = {signal: this.abort.signal};
     canvas.addEventListener('pointerdown', event => {
       if (event.button !== 1 || !this.enabled || !this.available || this.suspended) return;
@@ -129,10 +128,6 @@ export class Preview3D implements IControl {
     canvas.style.cursor = '';
   };
   private readonly translate = (): void => {
-    setButtonContent(this.button, text('title'), '3d-cube-sphere'); this.button.title = text('help');
-    this.button.setAttribute('aria-label', text('title'));
-    this.button.setAttribute('aria-pressed', String(this.enabled));
-    this.button.disabled = !this.available || this.suspended !== null;
     this.noticeText.textContent = text('missing');
     this.closeNotice.setAttribute('aria-label', i18n.t('controls_close')); this.closeNotice.title = i18n.t('controls_close');
     this.retry.textContent = i18n.t('navigation_retry');
@@ -150,7 +145,7 @@ export class Preview3D implements IControl {
     if (this.available === available) return;
     this.available = available;
     if (!available) this.reset();
-    else this.translate();
+    else this.onOptionsChanged();
   }
   setBuildings(features: Array<{properties?: Record<string, unknown>}>, sceneId: string): void {
     if (sceneId !== this.buildingSceneId) this.noticeDismissed = false;
@@ -166,6 +161,7 @@ export class Preview3D implements IControl {
     if (routing) {
       this.exploreView = this.snapshot();
       if (this.view === 'terrain') this.setMode('buildings', false);
+      else this.onOptionsChanged();
     } else {
       const state = this.exploreView!;
       this.exploreView = null;
@@ -185,7 +181,7 @@ export class Preview3D implements IControl {
       if (duration) this.map.easeTo({...target, duration});
       else this.map.jumpTo(target);
     }
-    this.refresh(); this.translate();
+    this.refresh(); this.translate(); this.onOptionsChanged();
   }
   reset(camera = true): void { this.suspended = null; this.setMode('flat', camera); }
   restore(state: Preview3DState): void {

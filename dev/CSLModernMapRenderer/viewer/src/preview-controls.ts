@@ -1,4 +1,5 @@
 // 桌面与离线地图共用的搜索、快捷图层和操作说明。
+import {optionCards} from './map-cards';
 import {i18n} from './i18n';
 import {controlIcon, setButtonContent, type ControlIcon} from './control-icons';
 import type {NavigationControl} from './routing/ui';
@@ -8,6 +9,15 @@ import {TransitDetails} from './transit-details';
 import {transitModeOptions} from './transit-mode-options';
 import {categoryGroups, placeCategories, placeContext, searchSourceKeys, searchCandidates, searchGroups, type Candidate, type SearchFeature as Feature,
   type SearchSources as Sources, type SearchGroup} from './preview-search';
+import metroLineIcon from '../../../../assets/cn_icons/line/mi-subway-station.png?inline';
+import parkLineIcon from '../../../../assets/cn_icons/line/mi-park.png?inline';
+import hospitalLineIcon from '../../../../assets/cn_icons/line/mi-hospital.png?inline';
+import schoolLineIcon from '../../../../assets/cn_icons/line/mi-school.png?inline';
+import universityLineIcon from '../../../../assets/cn_icons/line/mi-university.png?inline';
+import shopLineIcon from '../../../../assets/cn_icons/line/mi-shopping-mall.png?inline';
+import airportLineIcon from '../../../../assets/cn_icons/line/mi-airport.png?inline';
+import trainLineIcon from '../../../../assets/cn_icons/line/mi-train-station.png?inline';
+import hotelLineIcon from '../../../../assets/cn_icons/line/mi-lodging.png?inline';
 import './preview-controls.css';
 
 type TextKey = 'search' | 'searchHelp' | 'empty' | 'building' | 'road' | 'area' | 'layers' | 'fit' | 'help'
@@ -26,27 +36,19 @@ import {openPreviewPanel, type PreviewPanel} from './map-controls';
 export {text as previewControlText};
 
 type LayerGroup = {title: TextKey; items: Array<[TextKey, ControlIcon]>};
-const layerGroups: LayerGroup[] = [
+const commonLayers: LayerGroup[] = [
+  {title: 'transportFacilities', items: [['metro', 'train'], ['transit', 'train']]},
+];
+const moreLayers: LayerGroup[] = [
   {title: 'baseMap', items: [['satellite', 'map'], ['terrain', 'mountain'], ['built_area', 'building-community'], ['forest', 'trees'],
     ['water', 'droplet'], ['road', 'road'], ['building', 'building'], ['natural_landscape', 'mountain'], ['railway', 'track']]},
-  {title: 'transportFacilities', items: [['traffic', 'traffic-lights'], ['metro', 'train'], ['transit', 'train'],
-    ['poi_area', 'border-outer']]},
+  {title: 'transportFacilities', items: [['traffic', 'traffic-lights'], ['poi_area', 'border-outer']]},
   {title: 'labelsOther', items: [['label', 'typography'], ['road_text', 'road'], ['district_text', 'border-outer'],
     ['poi', 'map-pin'], ['poi_text', 'typography'],
     ['district', 'border-outer'], ['zone', 'border-all'], ['watermark', 'copyright']]},
 ];
 
-const exportedLayerGroups: LayerGroup[] = [
-  {title: 'baseMap', items: [['satellite', 'map'], ['terrain', 'mountain'], ['label', 'typography']]},
-  {title: 'transportFacilities', items: [['traffic', 'traffic-lights'], ['metro', 'train'], ['transit', 'train']]},
-];
-const advancedLayerGroups: LayerGroup[] = [
-  {title: 'baseMap', items: [['water', 'droplet'], ['forest', 'trees'], ['road', 'road'], ['building', 'building'], ['natural_landscape', 'mountain'],
-    ['railway', 'track'], ['built_area', 'building-community'], ['poi_area', 'border-outer']]},
-  {title: 'labelsOther', items: [['poi', 'map-pin'], ['poi_text', 'typography'], ['road_text', 'road'], ['district_text', 'border-outer'],
-    ['district', 'border-outer'], ['zone', 'border-all'], ['watermark', 'copyright']]},
-];
-const layerPresets = {standard: 'standardMap', satellite: 'satellite', traffic: 'traffic', transit: 'metro', default: 'exportDefaults'} as const;
+const layerPresets = {standard: 'standardMap', traffic: 'traffic', transit: 'metro', satellite: 'satellite', default: 'exportDefaults'} as const;
 export type LayerPreset = keyof typeof layerPresets;
 
 export function mapSwitch(icon: ControlIcon, onChange: (checked: boolean) => void) {
@@ -55,6 +57,7 @@ export function mapSwitch(icon: ControlIcon, onChange: (checked: boolean) => voi
   const input = document.createElement('input');
   row.className = 'preview-layer-row';
   input.type = 'checkbox';
+  input.setAttribute('switch', '');
   input.setAttribute('role', 'switch');
   input.className = 'preview-layer-switch';
   input.onchange = () => onChange(input.checked);
@@ -90,6 +93,67 @@ function viewCommand(key: string, icon: ControlIcon, run: () => void) {
   };
 }
 
+const categoryLineIcons: Record<string, string> = {
+  navigation_placeMode_metro: metroLineIcon,
+  map_park: parkLineIcon,
+  map_health: hospitalLineIcon,
+  map_school: schoolLineIcon,
+  map_university: universityLineIcon,
+  map_shop: shopLineIcon,
+  map_plane: airportLineIcon,
+  navigation_placeMode_train: trainLineIcon,
+  map_hotel: hotelLineIcon,
+};
+
+const lineIconMasks = new Map<string, Promise<string>>();
+
+function loadLineIconMask(src: string): Promise<string> {
+  let cached = lineIconMasks.get(src);
+  if (cached) return cached;
+  cached = new Promise<string>(resolve => {
+    const img = new Image();
+    img.onload = () => {
+      const canvas = document.createElement('canvas');
+      canvas.width = img.naturalWidth || 96;
+      canvas.height = img.naturalHeight || 96;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) { resolve(src); return; }
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      const image = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      const data = image.data;
+      // Extract the filled white silhouette glyph from CMM's white-fill + black-stroke line icon
+      // into a pure-alpha mask so CSS background-color fills the glyph cleanly across light, dark, and selected states.
+      for (let i = 0; i < data.length; i += 4) {
+        const a = data[i + 3];
+        if (!a) continue;
+        const luma = (data[i] + data[i + 1] + data[i + 2]) / 765;
+        data[i] = data[i + 1] = data[i + 2] = 255;
+        data[i + 3] = Math.round(a * luma);
+      }
+      ctx.putImageData(image, 0, 0);
+      resolve(canvas.toDataURL('image/png'));
+    };
+    img.onerror = () => resolve(src);
+    img.src = src;
+  });
+  lineIconMasks.set(src, cached);
+  return cached;
+}
+
+function categoryIcon(key: string, fallback: ControlIcon): HTMLElement | SVGSVGElement {
+  const src = categoryLineIcons[key];
+  if (!src) return controlIcon(fallback);
+  const el = document.createElement('span');
+  el.className = 'map-category-icon';
+  el.setAttribute('aria-hidden', 'true');
+  void loadLineIconMask(src).then(maskUrl => {
+    const value = `url("${maskUrl}")`;
+    el.style.maskImage = value;
+    (el.style as CSSStyleDeclaration & {webkitMaskImage?: string}).webkitMaskImage = value;
+  });
+  return el;
+}
+
 export class PreviewControls {
   private readonly categories = document.createElement('div');
   private readonly place = document.createElement('section');
@@ -108,11 +172,14 @@ export class PreviewControls {
   private readonly layerToggle = document.createElement('button');
   private readonly layerClose = document.createElement('button');
   private readonly layerTitle = document.createElement('h2');
-  private translateThemeToggle?: () => void;
-  private readonly advancedLayers = document.createElement('details');
-  private readonly advancedTitle = document.createElement('summary');
+  private readonly layerHome = document.createElement('div');
+  private readonly advancedLayers = document.createElement('div');
+  private readonly moreButton = document.createElement('button');
+  private readonly layerBack = document.createElement('button');
   private readonly presetTitle = document.createElement('h3');
-  private readonly presetButtons = new Map<LayerPreset, HTMLButtonElement>();
+  private readonly viewTitle = document.createElement('h3');
+  private readonly presetButtons = new Map<LayerPreset, HTMLInputElement>();
+  private placeViewOptions?: () => void;
   private readonly transitModes = document.createElement('details');
   private readonly transitModesTitle = document.createElement('summary');
   private readonly transitModeList = document.createElement('div');
@@ -240,16 +307,22 @@ export class PreviewControls {
     this.layerPanel.setAttribute('aria-labelledby', this.layerTitle.id);
     const layerHeading = document.createElement('div'); layerHeading.className = 'preview-layer-heading';
     this.layerClose.type = 'button'; this.layerClose.onclick = () => this.closeLayers(true);
-    layerHeading.append(this.layerTitle, this.layerClose); this.layerPanel.append(layerHeading);
+    this.layerBack.type = this.moreButton.type = 'button';
+    this.layerBack.className = 'preview-layer-back';
+    this.moreButton.className = 'preview-layer-more';
+    this.layerBack.onclick = () => this.showMore(false);
+    this.moreButton.onclick = () => this.showMore(true);
+    this.advancedLayers.id = 'preview-layer-advanced';
+    this.moreButton.setAttribute('aria-controls', this.advancedLayers.id);
+    this.layerBack.hidden = this.advancedLayers.hidden = true;
+    layerHeading.append(this.layerBack, this.layerTitle, this.layerClose);
+    this.layerPanel.append(layerHeading, this.layerHome, this.advancedLayers);
     this.layerToggle.type = 'button'; this.layerToggle.setAttribute('aria-controls', this.layerPanel.id);
     this.layerToggle.setAttribute('aria-expanded', 'false');
     this.layerToggle.onclick = () => {
       if (this.layerPanel.hidden) this.openLayers();
       else this.closeLayers();
     };
-    this.layerPanel.addEventListener('keydown', event => {
-      if (event.key === 'Escape') { event.stopPropagation(); this.closeLayers(true); }
-    });
     document.addEventListener('pointerup', event => {
       if (!this.layerPanel.hidden && !this.layers.contains(event.target as Node)) this.closeLayers();
       if (!this.searchStatus.hidden && !search.contains(event.target as Node)) this.closeSearch();
@@ -258,25 +331,23 @@ export class PreviewControls {
         && (event.target as Element).classList.contains('maplibregl-canvas')) this.setOpenGroup(null);
     }, {signal: this.abort.signal});
     if (this.applyLayerPreset) {
-      const presets = document.createElement('section'), buttons = document.createElement('div');
-      presets.className = 'preview-layer-group';
       this.presetTitle.id = 'preview-layer-presets';
-      presets.setAttribute('aria-labelledby', this.presetTitle.id);
-      buttons.className = 'preview-layer-presets';
-      for (const key of Object.keys(layerPresets) as LayerPreset[]) {
-        const button = document.createElement('button');
-        button.type = 'button'; button.dataset.layerPreset = key;
-        button.onclick = () => this.applyLayerPreset!(key);
-        this.presetButtons.set(key, button); buttons.append(button);
+      const cards = optionCards('preset', Object.keys(layerPresets), 'default',
+        key => this.applyLayerPreset!(key as LayerPreset));
+      cards.setAttribute('aria-labelledby', this.presetTitle.id);
+      for (const input of cards.querySelectorAll('input')) {
+        input.dataset.layerPreset = input.value;
+        this.presetButtons.set(input.value as LayerPreset, input);
       }
-      presets.append(this.presetTitle, buttons);
-      this.layerPanel.append(presets);
-      this.appendLayerGroups(this.layerPanel, exportedLayerGroups, 'common-');
-      this.advancedLayers.className = 'preview-layer-advanced';
-      this.advancedLayers.append(this.advancedTitle);
-      this.appendLayerGroups(this.advancedLayers, advancedLayerGroups, 'advanced-');
-      this.layerPanel.append(this.advancedLayers);
-    } else this.appendLayerGroups(this.layerPanel, layerGroups);
+      this.layerHome.append(this.presetTitle, cards);
+    }
+    this.layerHome.append(this.viewTitle);
+    this.appendLayerGroups(this.layerHome, commonLayers, 'common-');
+    this.transitModes.className = 'preview-map-transit-modes';
+    this.transitModes.hidden = true;
+    this.transitModes.append(this.transitModesTitle, this.transitModeList);
+    this.layerHome.append(this.transitModes, this.moreButton);
+    this.appendLayerGroups(this.advancedLayers, moreLayers, 'advanced-');
     this.layers.append(this.layerPanel, this.layerToggle);
     this.right.className = 'maplibregl-ctrl preview-view-actions';
     const actions = this.actions = {
@@ -335,7 +406,7 @@ export class PreviewControls {
     this.root.append(this.top, this.layers); document.body.append(this.root, this.dialog);
     document.addEventListener('keydown', event => {
       if (event.key !== 'Escape' || event.defaultPrevented) return;
-      if (!this.layerPanel.hidden) this.closeLayers(true);
+      if (!this.layerPanel.hidden) this.backLayers();
       else if (this.showingPlace) this.backPlace();
       else if (!this.transitDetails.panel.hidden) this.transitDetails.back(false);
       else if (!this.results.hidden || !this.searchStatus.hidden) this.closeSearch();
@@ -355,12 +426,35 @@ export class PreviewControls {
         const {row, label, input} = mapSwitch(icon, checked => this.requestLayer(key, checked));
         input.dataset.layer = key;
         section.append(row); this.checks.set(key, {label, input});
-        if (key === 'transit') {
-          this.transitModes.className = 'preview-map-transit-modes'; this.transitModes.hidden = true;
-          this.transitModes.append(this.transitModesTitle, this.transitModeList); section.append(this.transitModes);
-        }
       }
     }
+  }
+
+  installViewOptions(menu: HTMLElement, views: HTMLElement, trees: HTMLElement): void {
+    // Native hosts expose layer controls only in immersive mode.
+    const baseGroup = this.advancedLayers.querySelector<HTMLElement>('.preview-layer-group');
+    this.placeViewOptions = () => {
+      this.viewTitle.hidden = this.layers.hidden;
+      if (this.layers.hidden) menu.prepend(views, trees);
+      else {
+        this.viewTitle.after(views);
+        (baseGroup ?? this.advancedLayers).append(trees);
+      }
+    };
+    this.placeViewOptions();
+  }
+
+  private showMore(more: boolean): void {
+    this.layerHome.hidden = more;
+    this.layerBack.hidden = this.advancedLayers.hidden = !more;
+    this.layerTitle.textContent = text(more ? 'advancedLayers' : 'layers');
+    this.layerPanel.scrollTop = 0;
+    (more ? this.layerBack : this.moreButton).focus();
+  }
+
+  private backLayers(): void {
+    if (this.layerHome.hidden) this.showMore(false);
+    else this.closeLayers(true);
   }
 
   openLayers(opener = this.layerToggle): void {
@@ -371,6 +465,7 @@ export class PreviewControls {
   }
 
   private showLayerPanel(): void {
+    if (this.layerHome.hidden) this.showMore(false);
     this.layerPanel.hidden = false;
     this.layerPanel.scrollTop = 0;
     this.layerToggle.setAttribute('aria-expanded', 'true');
@@ -438,7 +533,7 @@ export class PreviewControls {
 
   handleBack(): boolean {
     if (this.dialog.open) this.dialog.close();
-    else if (!this.layerPanel.hidden) this.closeLayers();
+    else if (!this.layerPanel.hidden) this.backLayers();
     else if (this.showingPlace) this.backPlace();
     else if (!this.results.hidden || !this.searchStatus.hidden || this.input === document.activeElement) {
       this.input.blur(); this.closeSearch();
@@ -468,6 +563,7 @@ export class PreviewControls {
 
   setImmersive(immersive: boolean): void {
     const visible = this.showLayers || immersive;
+    if (this.layers.hidden === !visible) return;
     const active = document.activeElement;
     const restoreFocus = !visible && (this.layers.contains(active) || this.edgeTabs.get('layers') === active);
     if (!visible) {
@@ -475,26 +571,23 @@ export class PreviewControls {
       if (this.openGroup === 'layers') this.setOpenGroup(null, false);
     }
     this.layers.hidden = !visible;
+    this.placeViewOptions?.();
     this.edgeTabs.get('layers')!.hidden = !visible;
     if (restoreFocus) this.focusMap();
   }
 
-  setLayers(layers: Record<string, boolean>, available: Set<string>, enabled: boolean, pending: Set<string>, locked: string[]): void {
+  setLayers(layers: Record<string, boolean>, available: Set<string>, enabled: boolean, pending: Set<string>, locked: string[], preset?: LayerPreset): void {
     for (const [key, {input}] of this.checks) {
       input.parentElement!.hidden = !available.has(key) || !(key in layers);
       input.checked = layers[key] !== false; input.disabled = !enabled || pending.has(key) || locked.includes(key);
     }
     for (const {section} of this.sections) section.hidden = !section.querySelector(':scope > label:not([hidden])');
-    if (this.applyLayerPreset) {
-      const transit = available.has('transit') ? 'transit' : 'metro';
-      const row = this.checks.get(transit)!.input.parentElement!;
-      if (row.nextElementSibling !== this.transitModes) row.after(this.transitModes);
-      this.advancedLayers.hidden = !this.advancedLayers.querySelector('section:not([hidden])');
-      for (const [key, button] of this.presetButtons) {
-        const layer = key === 'transit' ? transit : key;
-        button.hidden = key !== 'default' && key !== 'standard' && (!available.has(layer) || !(layer in layers));
-        button.disabled = !enabled;
-      }
+    const transit = available.has('transit') ? 'transit' : 'metro';
+    for (const [key, input] of this.presetButtons) {
+      const layer = key === 'transit' ? transit : key;
+      input.parentElement!.hidden = key !== 'default' && key !== 'standard' && (!available.has(layer) || !(layer in layers));
+      input.disabled = !enabled;
+      input.checked = key === preset;
     }
   }
 
@@ -545,15 +638,18 @@ export class PreviewControls {
     this.input.placeholder = text('search'); this.input.setAttribute('aria-label', text('search'));
     this.results.setAttribute('aria-label', text('search'));
     this.root.querySelector('#preview-search-help')!.textContent = text('searchHelp');
-    setButtonContent(this.layerToggle, text('layers'), 'stack-2'); this.layerTitle.textContent = text('layers');
-    this.presetTitle.textContent = text('layerPresets'); this.advancedTitle.textContent = text('advancedLayers');
-    for (const [key, button] of this.presetButtons) button.textContent = text(layerPresets[key]);
+    setButtonContent(this.layerToggle, text('layers'), 'stack-2');
+    this.layerTitle.textContent = text(this.layerHome.hidden ? 'advancedLayers' : 'layers');
+    this.presetTitle.textContent = text('layerPresets');
+    this.viewTitle.textContent = i18n.t('simulation_view');
+    this.moreButton.textContent = text('advancedLayers');
+    setButtonContent(this.layerBack, i18n.t('controls_back'), 'arrow-back-up');
+    for (const [key, input] of this.presetButtons) input.nextElementSibling!.textContent = text(layerPresets[key]);
     this.transitModesTitle.textContent = i18n.t('navigation_transitOptions');
     for (const caption of this.transitModeList.querySelectorAll<HTMLElement>('[data-navigation-key]'))
       caption.textContent = i18n.t('navigation_' + caption.dataset.navigationKey);
     setButtonContent(this.layerClose, text('close'), 'x');
     for (const action of [this.actions.zoomIn, this.actions.zoomOut, this.actions.help]) action.translate();
-    this.translateThemeToggle?.();
     this.layerToggle.title = text('layers');
     for (const {caption, key} of this.rotationButtons) caption.textContent = text(key);
     this.translateCollapse();
@@ -563,28 +659,8 @@ export class PreviewControls {
     this.title.textContent = text('title'); setButtonContent(this.confirm, text('gotIt'), 'check');
     for (const {heading, key} of this.sections) heading.textContent = text(key);
     for (const row of this.guideRows) { row.title.textContent = text(row.key); row.description.textContent = text(row.help); }
-    for (const [key, {label}] of this.checks) label.textContent = text(this.applyLayerPreset && key === 'transit' ? 'metro' : key as TextKey);
+    for (const [key, {label}] of this.checks) label.textContent = text(key === 'transit' ? 'metro' : key as TextKey);
     if (!this.categories.querySelector('[aria-pressed=true]') && (!this.results.hidden || !this.searchStatus.hidden)) this.search();
-  }
-
-  addMapThemeToggle(run: () => void): (dark: boolean, busy?: boolean) => void {
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.className = 'map-toolbar-button';
-    button.dataset.command = 'map-theme';
-    button.onclick = run;
-    this.right.insertBefore(button, this.actions.help.toolbar);
-    this.translateThemeToggle = () => {
-      const label = i18n.t(button.dataset.theme === 'dark' ? 'controls_mapThemeLight' : 'controls_mapThemeDark');
-      setButtonContent(button, label, 'map');
-      button.title = label;
-      button.setAttribute('aria-label', label);
-    };
-    return (dark, busy = false) => {
-      button.dataset.theme = dark ? 'dark' : 'light';
-      button.disabled = busy;
-      this.translateThemeToggle!();
-    };
   }
 
   private renderCategories(): void {
@@ -593,7 +669,7 @@ export class PreviewControls {
     for (const {key, icon, items} of placeCategories(this.candidates)) {
       const chip = document.createElement('button');
       chip.type = 'button'; chip.dataset.kind = icon; chip.setAttribute('aria-pressed','false');
-      chip.dataset.category = key; chip.append(controlIcon(icon), i18n.t(key));
+      chip.dataset.category = key; chip.append(categoryIcon(key, icon), i18n.t(key));
       const select = () => {
         this.input.value = i18n.t(key);
         this.groups = categoryGroups(items);

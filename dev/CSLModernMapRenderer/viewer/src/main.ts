@@ -12,7 +12,7 @@ import { PreviewPerformance } from './performance';
 import {GrowthTrack, growthGeometry, growthSources, type GrowthSource, type GrowthBounds, type GrowthFeature} from './growth-replay';
 import {BRIDGE_SHADOW_BEFORE, PreviewTerrain, SHADE} from './preview-terrain';
 import {syncPoiSource, featureIds, ridePoiFilter, ridePoiVisible, stationAnchors, stationFacilityOffset, stationIconOffset, stationStopIds} from './poi-anchors';
-import { setUiAppearance } from './ui-appearance';
+import { setUiAppearance, prefersDark, observeMapAppearance } from './ui-appearance';
 import { SurfaceDistanceLayer } from './surface-distance-layer';
 import { AreaSurfaceLayer } from './area-surface-layer';
 import { NavigationControl, ROUTE_STOP_LAYER } from './routing/ui';
@@ -354,6 +354,7 @@ navigation.onRideSegmentsOnlyChanged = (route, stations) => {
 preview3d.onToggle = mode => navigation.simulation.setView(mode);
 let quickLayersEnabled = EMBEDDED;
 let changingExportLayers = false;
+let lastPreset: LayerPreset = 'default';
 let exportedLayerDefaults: Record<string, boolean> | undefined;
 let quickSymbolLayers: Record<string, boolean> | undefined;
 let quickLayerState: Record<string, boolean> | undefined;
@@ -399,6 +400,7 @@ const previewControls = new PreviewControls(navigation, searchMap, () => {
 }, (mode, visible) => {
   const hidden = hiddenMapTransitModes[contextMode];
   if (visible) hidden.delete(mode); else hidden.add(mode);
+  updateQuickLayers();
   updateTransitViewLayout();
   transitBadgeLayoutKey = ''; labelLayoutKey = ''; scheduleLabels();
 }, browsing ? 'map_home' : 'controls_fit', resetMapView, delta => {
@@ -426,14 +428,14 @@ function resetMapView(): void {
   if (browseView) { preview3d.reset(false); browseView.home(CAMERA_TRANSITION_MS); }
   else fitBounds(CAMERA_TRANSITION_MS);
 }
-const refreshViews = installMapControls(map, preview3d, previewControls.actions, browsing ? previewQuality : undefined,
+const refreshViews = installMapControls(map, preview3d, previewControls, browsing ? previewQuality : undefined,
   quality => void dispatch({type:'setPreviewQuality',quality}), () => previewControls.handleBack(),
   {
     available: () => !!currentManifest?.trees3d && !QUALITY_SAMPLE,
     enabled: () => trees.enabled,
     setEnabled: enabled => { trees.enabled = enabled; syncTrees(); },
   });
-preview3d.onViewChanged = () => { syncTerrain(); syncTrees(); refreshViews(); };
+preview3d.onViewChanged = () => { syncTerrain(); syncTrees(); };
 function updateZoomControls(): void {
   previewControls.setZoomAvailability(map.getZoom() < map.getMaxZoom(), map.getZoom() > map.getMinZoom(true));
 }
@@ -463,8 +465,18 @@ function updateQuickLayers(): void {
     for (const key of ['poi_text', 'road_text', 'district_text']) available.add(key);
   }
   const layers = {...currentManifest.layers, ...quickLayerState, ...quickSymbolLayers};
-  previewControls.setLayers(layers, available, quickLayersEnabled && !changingExportLayers, pendingQuickLayers, lockedQuickLayers);
   const parent = contextMode === 'transit' ? 'transit' : 'metro';
+  let active: LayerPreset | undefined;
+  if (browsing && exportedLayerDefaults) {
+    const presets: LayerPreset[] = [lastPreset, 'default', 'standard', 'traffic', 'transit', 'satellite'];
+    active = presets.find(key => {
+      if ((key === 'transit' || key === 'default') && hiddenMapTransitModes[contextMode].size) return false;
+      const layer = key === 'transit' ? parent : key;
+      if (key !== 'standard' && key !== 'default' && (!available.has(layer) || !(layer in layers))) return false;
+      return Object.entries(presetLayers(key)).every(([id, value]) => layers[id] === value);
+    });
+  }
+  previewControls.setLayers(layers, available, quickLayersEnabled && !changingExportLayers, pendingQuickLayers, lockedQuickLayers, active);
   const modes = new Set(contextTransitLines().map(line => String(line.properties.kind ?? '').toUpperCase()).filter(Boolean));
   previewControls.setMapTransitModes(modes, hiddenMapTransitModes[contextMode],
     quickLayersEnabled && available.has(parent) && layers[parent] === true);
@@ -1258,8 +1270,7 @@ async function changeExportLayers(change: () => Promise<void>): Promise<void> {
   finally { changingExportLayers = false; updateQuickLayers(); }
 }
 
-async function applyLayerPreset(preset: LayerPreset): Promise<void> {
-  if (!currentManifest || !exportedLayerDefaults) return;
+function presetLayers(preset: LayerPreset): Record<string, boolean> {
   const layers = {...exportedLayerDefaults};
   const transit = contextMode === 'transit' ? 'transit' : 'metro';
   if (preset !== 'default') {
@@ -1269,6 +1280,12 @@ async function applyLayerPreset(preset: LayerPreset): Promise<void> {
     const overrides = {...base, satellite, road: true, label: true, traffic: preset === 'traffic', [transit]: preset === 'transit'};
     for (const [layer, visible] of Object.entries(overrides)) if (layer in layers) layers[layer] = visible;
   }
+  return layers;
+}
+
+async function applyLayerPreset(preset: LayerPreset): Promise<void> {
+  if (!currentManifest || !exportedLayerDefaults) return;
+  const layers = presetLayers(preset);
   const current = currentManifest.layers;
   if ('satellite' in layers && current.satellite !== layers.satellite) {
     await setLayerVisibility('satellite', layers.satellite);
@@ -1276,6 +1293,7 @@ async function applyLayerPreset(preset: LayerPreset): Promise<void> {
   }
   for (const [layer, visible] of Object.entries(layers))
     if (layer !== 'satellite' && current[layer] !== visible) await setLayerVisibility(layer, visible);
+  lastPreset = preset;
   if (preset === 'default' || preset === 'transit') {
     hiddenMapTransitModes[contextMode].clear();
     updateTransitViewLayout();
@@ -2340,7 +2358,7 @@ async function loadScene(provider: ResourceProvider, requestedRevision: number,
   if (preserveArtwork) artworkView.prepareSceneChange();
   else artworkView.leave();
   trafficRequest?.abort();
-  if (changed || currentRevision !== requestedRevision) {
+  if (!embeddedThemeSwitch && (changed || currentRevision !== requestedRevision)) {
     previewControls.resetSearch(changed); setFeatureHighlight('search-selection', []);
   }
   if (changed) {
@@ -2996,36 +3014,40 @@ window.addEventListener('keydown', event => {
 async function loadEmbeddedScene(payload: EmbeddedPayload): Promise<void> {
   const revision = payload.manifest.revision;
   currentRevision = Math.max(currentRevision, revision);
-  await loadScene(embeddedProvider(payload), revision);
+  const paired = payload.pairedTheme;
+  let alternate = paired?.dark === prefersDark();
+  // Start with the matching resources so the first frame already has the requested colors.
+  const provider = (useAlternate: boolean, revision: number, layers: Record<string, boolean>) => {
+    const variant = useAlternate ? paired : undefined;
+    const manifest = {...(variant ?? payload).manifest, revision, layers: {...layers}};
+    return embeddedProvider({...payload, manifest}, variant);
+  };
+  await loadScene(provider(alternate, revision, payload.manifest.layers), revision);
   // 单文件导出：角度随 manifest 一起来（导出页没有宿主在旁边发命令）。
   // 下面这次适配也带上朝向，否则刚设好的角度会被 fitBounds 按正北抹掉。
   if (payload.manifest.view) setContextMode(payload.manifest.view.mode, payload.manifest.view.options);
   applyOutputRotation(Number(payload.manifest.rotation ?? 0));
   fitBounds();
-  if (payload.pairedTheme) addEmbeddedThemeToggle(payload, payload.pairedTheme);
-}
-
-function addEmbeddedThemeToggle(payload: EmbeddedPayload, alternative: NonNullable<EmbeddedPayload['pairedTheme']>): void {
-  let alternateActive = false;
-  const darkMode = () => alternateActive ? alternative.dark : !alternative.dark;
-  const update = previewControls.addMapThemeToggle(() => void changeTheme());
-  async function changeTheme() {
-    update(darkMode(), true);
-    const next = alternateActive ? payload : alternative;
-    const revision = currentRevision + 1;
-    const manifest = {...next.manifest, revision, layers: {...currentManifest!.layers}};
+  if (!paired) return;
+  let switching = false;
+  observeMapAppearance(async () => {
+    if (switching) return;
+    switching = true;
     try {
-      await loadScene(embeddedProvider({...payload, manifest}, alternateActive ? undefined : alternative),
-        revision, undefined, false, '', true);
-      alternateActive = !alternateActive;
+      // A second preference change can arrive while the previous scene is loading.
+      while (alternate !== (paired.dark === prefersDark())) {
+        const next = currentRevision + 1;
+        await loadScene(provider(!alternate, next, currentManifest!.layers), next, undefined, false, '', true);
+        alternate = !alternate;
+      }
     } catch (error) {
       reportError(error, undefined, false);
     } finally {
-      update(darkMode());
+      switching = false;
     }
-  }
-  update(darkMode());
+  });
 }
+
 function reportQualityRecovery(fields: string[]): void {
   postEvent('renderError', {stage: 'previewQuality', fatal: false, severity: 'info',
     message: i18n.t('preview_quality_restored'), details: JSON.stringify({fields, quality: previewQuality})});

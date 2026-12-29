@@ -12,18 +12,48 @@ export function setUiAppearance(appearance: unknown): void {
 const platform = (navigator as Navigator & {userAgentData?: {platform: string}}).userAgentData?.platform
   || navigator.platform;
 // Android browsers without User-Agent Client Hints may report a Linux platform.
-const android = /^android$/i.test(platform) || /\bAndroid\b/i.test(navigator.userAgent);
-const ios = document.documentElement.hasAttribute('data-cmm-ios') || /iPhone|iPad|iPod/.test(navigator.userAgent)
+export const isAndroid = /^android$/i.test(platform) || /\bAndroid\b/i.test(navigator.userAgent);
+export const isIos = document.documentElement.hasAttribute('data-cmm-ios') || /iPhone|iPad|iPod/.test(navigator.userAgent)
   || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-document.documentElement.dataset.iconStyle = ios ? 'ionicons' : android ? 'material'
+document.documentElement.dataset.iconStyle = isIos ? 'ionicons' : isAndroid ? 'material'
   : /^mac/i.test(platform) ? 'tabler' : 'fluent';
-const interfaceStyle = android ? 'android'
-  : ios || /^mac/i.test(platform) ? 'macos' : 'winui';
-document.documentElement.dataset.interfaceStyle ??= interfaceStyle;
+const interfaceStyle = isIos ? 'ios' : isAndroid ? 'android'
+  : /^mac/i.test(platform) ? 'macos' : 'winui';
+if (isIos) document.documentElement.dataset.interfaceStyle = 'ios';
+else document.documentElement.dataset.interfaceStyle ??= interfaceStyle;
+export const appearances = ['auto', 'light', 'dark'] as const;
+type Appearance = typeof appearances[number];
+const storageKey = 'cmm.appearance';
+const scheme = matchMedia('(prefers-color-scheme: dark)');
+let preference: Appearance = 'auto';
+let onChange: (() => void) | undefined;
+
+export const appearancePreference = () => preference;
+export const prefersDark = () => preference === 'auto' ? scheme.matches : preference === 'dark';
+function syncAppearance(): void {
+  document.documentElement.dataset.uiAppearance = prefersDark() ? 'dark' : 'light';
+  onChange?.();
+}
+
+export function selectAppearance(value: Appearance): void {
+  preference = value;
+  try { localStorage.setItem(storageKey, value); } catch { /* Private file viewers may block storage. */ }
+  syncAppearance();
+}
+
+export function observeMapAppearance(sync: () => void): void {
+  onChange = sync;
+  sync();
+}
+
 if (desktop) setUiAppearance(query.get('uiAppearance'));
 else {
-  const scheme = matchMedia('(prefers-color-scheme: dark)');
-  const syncScheme = () => { document.documentElement.dataset.uiAppearance = scheme.matches ? 'dark' : 'light'; };
-  syncScheme();
-  scheme.addEventListener('change', syncScheme);
+  if ((globalThis as any).__CSL_SCENE__) {
+    try {
+      const saved = localStorage.getItem(storageKey);
+      if (saved === 'light' || saved === 'dark') preference = saved;
+    } catch { /* Use the browser preference for this session. */ }
+  }
+  syncAppearance();
+  scheme.addEventListener('change', () => { if (preference === 'auto') syncAppearance(); });
 }

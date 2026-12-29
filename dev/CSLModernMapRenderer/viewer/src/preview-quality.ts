@@ -9,6 +9,9 @@ export type PreviewQuality = {
   iconPercent: number;
 };
 
+export const previewQualityPresets = ['smooth', 'standard', 'fine'] as const;
+export type PreviewQualityPreset = typeof previewQualityPresets[number];
+
 export const DEFAULT_PREVIEW_QUALITY: PreviewQuality = {
   pixelScale: 1, lineDetail: 'standard', polygonDetail: 'standard', textPercent: 100, linePercent: 100, iconPercent: 100,
 };
@@ -19,6 +22,20 @@ export function htmlPreviewQuality(preset: string): PreviewQuality {
     case 'fine': return {...DEFAULT_PREVIEW_QUALITY, pixelScale: 1.25, lineDetail: 'fine', polygonDetail: 'fine'};
     default: return {...DEFAULT_PREVIEW_QUALITY};
   }
+}
+
+export function previewQualityForPreset(preset: PreviewQualityPreset, previous = DEFAULT_PREVIEW_QUALITY): PreviewQuality {
+  const next = htmlPreviewQuality(preset);
+  return {...previous, pixelScale: next.pixelScale, lineDetail: next.lineDetail, polygonDetail: next.polygonDetail};
+}
+
+export function previewQualityPreset(quality: PreviewQuality): PreviewQualityPreset | 'custom' {
+  for (const preset of previewQualityPresets) {
+    const candidate = previewQualityForPreset(preset, quality);
+    if (candidate.pixelScale === quality.pixelScale && candidate.lineDetail === quality.lineDetail &&
+        candidate.polygonDetail === quality.polygonDetail) return preset;
+  }
+  return 'custom';
 }
 
 export function readPreviewQuality(value: unknown, previous = DEFAULT_PREVIEW_QUALITY,

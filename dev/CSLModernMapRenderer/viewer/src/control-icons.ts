@@ -13,6 +13,10 @@ const outlinePaths = {
   'turn-right': 'M7 21v-9a4 4 0 0 1 4-4h9m-5-5 5 5-5 5',
   'turn-around': 'M6 20V9a6 6 0 0 1 12 0v10m-4-4 4 4 4-4',
   arrive: 'M5 21V4m0 1c5-4 9 4 14 0v10c-5 4-9-4-14 0',
+  menu: 'M4 6h16M4 12h16M4 18h16',
+  sun: 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8Zm0-5v2m0 14v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M3 12h2m14 0h2M4.93 19.07l1.41-1.41m11.32-11.32 1.41-1.41',
+  moon: 'M19.5 14.5A7.5 7.5 0 0 1 9.5 4.5a7.5 7.5 0 1 0 10 10Z',
+  monitor: 'M3 5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5Zm5 16h8m-4-4v4',
 } as const;
 
 export type ControlIcon = keyof typeof fluent | keyof typeof outlinePaths;
@@ -28,10 +32,24 @@ export function controlIcon(name: ControlIcon): SVGSVGElement {
     if (style === 'ionicons') {
       svg.setAttribute('viewBox', '0 0 512 512');
       svg.innerHTML = ionicons[key];
-    } else if (style === 'tabler' && name in iconPaths) {
-      svg.setAttribute('viewBox', '0 0 1000 1000');
-      svg.innerHTML = '<path d="' + iconPaths[name as keyof typeof iconPaths] + '"/>';
-    } else svg.innerHTML = style === 'material' ? material[key] : fluent[key];
+      return svg;
+    }
+    if (style === 'tabler') {
+      if (name in iconPaths) {
+        svg.setAttribute('viewBox', '0 0 1000 1000');
+        svg.innerHTML = '<path d="' + iconPaths[name as keyof typeof iconPaths] + '"/>';
+        return svg;
+      }
+      if (name in outlinePaths) {
+        const path = document.createElementNS(svg.namespaceURI, 'path');
+        path.setAttribute('d', outlinePaths[name as keyof typeof outlinePaths]);
+        path.setAttribute('fill', 'none'); path.setAttribute('stroke', 'currentColor');
+        path.setAttribute('stroke-width', '1.8'); path.setAttribute('stroke-linecap', 'round');
+        path.setAttribute('stroke-linejoin', 'round');
+        svg.append(path); return svg;
+      }
+    }
+    svg.innerHTML = style === 'material' ? material[key] : fluent[key];
     return svg;
   }
   // Keep the directional geometry used by simulation instructions.
