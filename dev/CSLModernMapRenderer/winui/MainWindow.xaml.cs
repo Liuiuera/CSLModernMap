@@ -363,7 +363,7 @@ public sealed partial class MainWindow : Window
         var group = Group(tab, title);
         foreach (var (key, label) in layers)
         {
-            var large = key is not ("forest" or "built_area" or "poi_area" or "traffic" or "watermark");
+            var large = key is not ("forest" or "natural_landscape" or "built_area" or "poi_area" or "traffic" or "watermark");
             var button = LayerRibbonButton.Create(label, IconForLayer(key, large), large,
                 () => ToggleLayerAsync(key), error => SetError(error));
             var flyout = new MenuFlyout();
