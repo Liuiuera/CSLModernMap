@@ -1,8 +1,8 @@
 {
-  "version": "6.7.5",
-  "changenote": "v6.7.5\nThe viewer opens CMM 1.2 maps from both games. The Windows viewer can replay city growth with maps that include construction order and export a stage as PNG or a range as GIF.",
-  "changenote_en": "v6.7.5\nThe viewer opens CMM 1.2 maps from both games. The Windows viewer can replay city growth with maps that include construction order and export a stage as PNG or a range as GIF.",
-  "changenote_zh": "v6.7.5\n查看器支持打开两代游戏导出的 CMM 1.2 地图。Windows 查看器可回放含建设顺序的城市地图，并导出指定阶段的 PNG 或一段回放的 GIF。",
-  "assembly_version": "6.7.5.0",
-  "macos_version": "6.7.5m"
+  "version": "6.8.0",
+  "changenote": "v6.8.0\nBoth game mods detect Windows viewer updates by comparing the installed MSIX version with the bundled version.",
+  "changenote_en": "v6.8.0\nBoth game mods detect Windows viewer updates by comparing the installed MSIX version with the bundled version.",
+  "changenote_zh": "v6.8.0\n两代 Mod 按已安装和随包附带的 MSIX 版本号检测 Windows 查看器更新。",
+  "assembly_version": "6.8.0.0",
+  "macos_version": "6.8.0m"
 }

@@ -12,7 +12,7 @@ namespace CSLModernMap
 {
     public class CSLModernMap : OptionsMod<global::CSLModernMap.UI.CSLModernMapOptionsPanel>, IUserMod
     {
-        public const string MOD_VERSION = "6.7.5";
+        public const string MOD_VERSION = "6.8.0";
 
         // Content Manager cannot initialize AlgernonCommons while enumerating plugins.
         private static readonly ResourceManager ChineseMetadata = new ResourceManager(
