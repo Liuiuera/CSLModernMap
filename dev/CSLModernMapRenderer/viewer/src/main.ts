@@ -354,8 +354,7 @@ navigation.onRideSegmentsOnlyChanged = (route, stations) => {
 preview3d.onToggle = mode => navigation.simulation.setView(mode);
 let quickLayersEnabled = EMBEDDED;
 let changingExportLayers = false;
-let lastPreset: LayerPreset = 'default';
-let exportedLayerDefaults: Record<string, boolean> | undefined;
+let lastPreset: LayerPreset = 'standard';
 let quickSymbolLayers: Record<string, boolean> | undefined;
 let quickLayerState: Record<string, boolean> | undefined;
 let pendingQuickLayers = new Set<string>();
@@ -448,7 +447,7 @@ const sourceGroups: Record<string, string[]> = {
   satellite: ['satellite'], terrain: ['terrain', 'forest'], built_area: ['builtArea'], water: ['water'],
   road: ['roads'], building: ['buildings'], natural_landscape: ['naturalLandscape'], railway: ['railway'], traffic: ['traffic'],
   metro: ['transit', 'stations'], transit: ['transit', 'stations'], poi_area: ['functionalAreas'],
-  label: ['labels'], poi: ['pois', 'transitViewPois'], district: ['districts'], zone: ['zones'],
+  label: ['labels'], district_text: ['labels'], poi: ['pois', 'transitViewPois'], district: ['districts'], zone: ['zones'],
 };
 function updateQuickLayers(): void {
   if (!currentManifest) return;
@@ -460,6 +459,7 @@ function updateQuickLayers(): void {
   if (currentManifest.satelliteAvailable || sources.satellite) available.add('satellite');
   if (currentManifest.surfaceFields?.builtArea) available.add('built_area');
   if (currentManifest.surfaceFields?.forest) available.add('forest');
+  if (!browsing) available.delete('district_text');
   if (quickSymbolLayers) {
     available.delete('label');
     for (const key of ['poi_text', 'road_text', 'district_text']) available.add(key);
@@ -467,12 +467,12 @@ function updateQuickLayers(): void {
   const layers = {...currentManifest.layers, ...quickLayerState, ...quickSymbolLayers};
   const parent = contextMode === 'transit' ? 'transit' : 'metro';
   let active: LayerPreset | undefined;
-  if (browsing && exportedLayerDefaults) {
-    const presets: LayerPreset[] = [lastPreset, 'default', 'standard', 'traffic', 'transit', 'satellite'];
+  if (browsing) {
+    const presets: LayerPreset[] = [lastPreset, 'standard', 'traffic', 'transit'];
     active = presets.find(key => {
-      if ((key === 'transit' || key === 'default') && hiddenMapTransitModes[contextMode].size) return false;
+      if (key === 'transit' && hiddenMapTransitModes[contextMode].size) return false;
       const layer = key === 'transit' ? parent : key;
-      if (key !== 'standard' && key !== 'default' && (!available.has(layer) || !(layer in layers))) return false;
+      if (key !== 'standard' && (!available.has(layer) || !(layer in layers))) return false;
       return Object.entries(presetLayers(key)).every(([id, value]) => layers[id] === value);
     });
   }
@@ -1270,21 +1270,23 @@ async function changeExportLayers(change: () => Promise<void>): Promise<void> {
   finally { changingExportLayers = false; updateQuickLayers(); }
 }
 
-function presetLayers(preset: LayerPreset): Record<string, boolean> {
-  const layers = {...exportedLayerDefaults};
+function presetLayers(preset: LayerPreset, manifest = currentManifest): Record<string, boolean> {
+  if (!manifest) return {};
   const transit = contextMode === 'transit' ? 'transit' : 'metro';
-  if (preset !== 'default') {
-    const satellite = preset === 'satellite';
-    const base = satellite ? Object.fromEntries(satelliteBaseLayers.map(layer => [layer, false]))
-      : {terrain: true, water: true, building: true};
-    const overrides = {...base, satellite, road: true, label: true, traffic: preset === 'traffic', [transit]: preset === 'transit'};
-    for (const [layer, visible] of Object.entries(overrides)) if (layer in layers) layers[layer] = visible;
-  }
-  return layers;
+  const defaults: Record<string, boolean> = {
+    terrain: true, built_area: true, forest: true, water: true, building: true,
+    natural_landscape: true, road: true, railway: true, poi: true, label: true, district_text: true,
+    satellite: false, district: false, zone: false, poi_area: false,
+    traffic: preset === 'traffic', metro: false, transit: false, [transit]: preset === 'transit',
+  };
+  return Object.fromEntries(Object.entries(defaults).filter(([key]) => key in manifest.layers ||
+    key === 'metro' && 'transit' in manifest.layers ||
+    key === 'district_text' && !!manifest.sources.labels ||
+    key === 'natural_landscape' && !!manifest.sources.naturalLandscape));
 }
 
 async function applyLayerPreset(preset: LayerPreset): Promise<void> {
-  if (!currentManifest || !exportedLayerDefaults) return;
+  if (!currentManifest) return;
   const layers = presetLayers(preset);
   const current = currentManifest.layers;
   if ('satellite' in layers && current.satellite !== layers.satellite) {
@@ -1294,7 +1296,7 @@ async function applyLayerPreset(preset: LayerPreset): Promise<void> {
   for (const [layer, visible] of Object.entries(layers))
     if (layer !== 'satellite' && current[layer] !== visible) await setLayerVisibility(layer, visible);
   lastPreset = preset;
-  if (preset === 'default' || preset === 'transit') {
+  if (preset === 'transit') {
     hiddenMapTransitModes[contextMode].clear();
     updateTransitViewLayout();
     transitBadgeLayoutKey = ''; labelLayoutKey = ''; scheduleLabels();
@@ -1348,7 +1350,7 @@ async function setLayerVisibility(layer: string, visible: boolean,
   }
   if (layer === 'road') updateTrafficPaint();
   if (!deferContext && (layer === 'poi' || layer === 'metro' || (browsing && layer === 'transit'))) applyContextStyling();
-  if (layer === 'label') {
+  if (layer === 'label' || layer === 'district_text') {
     updateBaseTextLayers();
     if (browsing) syncPoiLayerVisibility();
   }
@@ -1915,7 +1917,8 @@ function updateBaseTextVisibility(): void {
   const visibility = token('label').visibility ?? {};
   for (const {id, labelType} of baseTextLayers) {
     if (!map.getLayer(id)) continue;
-    const enabled = contextMode === 'map' && currentManifest?.layers.label !== false
+    const layer = browsing && labelType === 'district' ? 'district_text' : 'label';
+    const enabled = contextMode === 'map' && currentManifest?.layers[layer] !== false
       && visibility[labelType] !== false;
     map.setLayoutProperty(id, 'visibility', enabled ? 'visible' : 'none');
     map.setFilter(id, baseTextFilter(labelType));
@@ -2335,7 +2338,6 @@ async function loadScene(provider: ResourceProvider, requestedRevision: number,
       currentRevision === requestedRevision && currentManifest.completion === 'complete') return;
   if (manifest.schemaVersion !== 1) throw new Error(i18n.t("main_loadScene_2197b880cc", { p0: manifest.schemaVersion }));
   if (EMBEDDED && !('metro' in manifest.layers) && 'transit' in manifest.layers) manifest.layers.metro = manifest.layers.transit;
-  if (browsing && !embeddedThemeSwitch) exportedLayerDefaults = {...manifest.layers};
   trace.enabled = !!manifest.performanceDiagnostics;
   trace.record('manifest', trace.origin);
   const sourceVersion = (key: string) => manifest.sourceRevisions[key === 'builtSurface' ? 'builtArea' : key === 'forestSurface' ? 'forest' : key] ?? requestedRevision;
@@ -2369,6 +2371,15 @@ async function loadScene(provider: ResourceProvider, requestedRevision: number,
     appliedSources.clear();
   }
   currentSceneId = manifest.sceneId; currentRevision = manifest.revision;
+  if (browsing) {
+    const label = manifest.theme.label ?? {};
+    const poi = manifest.theme.poiVisibility ?? {};
+    manifest.theme = {...manifest.theme,
+      label: {...label, visibility: {...label.visibility, road: true, roadPlayer: true, gameNames: true, district: true}},
+      poiVisibility: {...poi, textOnly: false, names: {...poi.names, transit: true, facility: true, ordinary: true, area: true},
+        icons: {...poi.icons, transit: true, facility: true, ordinary: true, area: true}},
+    };
+  }
   currentManifest = manifest; currentTheme = manifest.theme; sceneProvider = provider;
   preview3d.terrainAvailable = !!manifest.preview3d && !QUALITY_SAMPLE;
   preview3d.setAvailable(!preserveArtwork && (EMBEDDED || !manifest.exportRegion));
@@ -2411,8 +2422,8 @@ async function loadScene(provider: ResourceProvider, requestedRevision: number,
     }, 0);
   };
   const visible = Object.entries(sourceGroups)
-    .filter(([layer]) => layer === 'poi' && showsPoiTextOnly()
-      || (manifest.layers[layer] ?? !['poi_area', 'transit'].includes(layer)))
+    .filter(([layer]) => layer === 'district_text' ? browsing && manifest.layers.district_text === true
+      : layer === 'poi' && showsPoiTextOnly() || (manifest.layers[layer] ?? !['poi_area', 'transit'].includes(layer)))
     .flatMap(([, keys]) => keys);
   const geometry = hasMap ? ['roads', 'buildings'] :
     visible.filter(key => !['labels', 'pois', 'transitViewPois', 'traffic'].includes(key));
@@ -3012,7 +3023,8 @@ window.addEventListener('keydown', event => {
   } else clearInspectorSelection();
 });
 async function loadEmbeddedScene(payload: EmbeddedPayload): Promise<void> {
-  const revision = payload.manifest.revision;
+  const baseManifest = payload.manifest;
+  const revision = baseManifest.revision;
   currentRevision = Math.max(currentRevision, revision);
   const paired = payload.pairedTheme;
   let alternate = paired?.dark === prefersDark();
@@ -3022,7 +3034,9 @@ async function loadEmbeddedScene(payload: EmbeddedPayload): Promise<void> {
     const manifest = {...(variant ?? payload).manifest, revision, layers: {...layers}};
     return embeddedProvider({...payload, manifest}, variant);
   };
-  await loadScene(provider(alternate, revision, payload.manifest.layers), revision);
+  const initialLayers = browsing ? {...baseManifest.layers, ...presetLayers('standard', baseManifest)} : baseManifest.layers;
+  if (browsing && baseManifest.view?.mode === 'transit') initialLayers.transit = true;
+  await loadScene(provider(alternate, revision, initialLayers), revision);
   // 单文件导出：角度随 manifest 一起来（导出页没有宿主在旁边发命令）。
   // 下面这次适配也带上朝向，否则刚设好的角度会被 fitBounds 按正北抹掉。
   if (payload.manifest.view) setContextMode(payload.manifest.view.mode, payload.manifest.view.options);

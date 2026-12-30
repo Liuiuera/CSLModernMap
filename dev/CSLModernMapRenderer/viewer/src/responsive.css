@@ -395,9 +395,6 @@ html[data-ui-appearance=dark] .map-cards[data-simulation-label=view] svg {
 }
 #preview-layer-panel .map-cards[data-simulation-label=preset] {
   grid-auto-flow:row; grid-template-columns:repeat(3,minmax(0,1fr));
-  &:has(> label:nth-child(4 of :not([hidden]))):not(:has(> label:nth-child(5 of :not([hidden])))) {
-    grid-template-columns:repeat(2,minmax(0,1fr));
-  }
 }
 #preview-layer-panel .map-cards[data-simulation-label] { margin-bottom:12px; }
 #preview-search-row .map-menu .map-cards[data-simulation-label=appearance] {
