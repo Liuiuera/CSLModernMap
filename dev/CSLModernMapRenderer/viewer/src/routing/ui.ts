@@ -1,5 +1,6 @@
 import * as maplibregl from 'maplibre-gl';
 import type {GeoJSONSource, Map as MapLibreMap, MapMouseEvent} from 'maplibre-gl';
+import {isAndroid, isIos} from '../ui-appearance';
 import {i18n} from '../i18n';
 import {distanceLabel, durationLabel, navElement, renderTransitItinerary, text, transitChoice} from './route-details';
 import {transitModeOptions} from '../transit-mode-options';
@@ -47,6 +48,7 @@ export class NavigationControl {
   private readonly root = navElement('section', 'control');
   private readonly toggle: HTMLButtonElement;
   private readonly panel = navElement('div', 'panel');
+  private readonly tray = isIos || isAndroid ? navElement('div', 'tray') : null;
   private panelOpened: () => void = () => {};
   onNavigationOpened: () => void = () => {};
   onRideSegmentsOnlyChanged: (route: RouteResult | null, stations: NavigationPackage['stationObjects']) => void = () => {};
@@ -229,7 +231,9 @@ export class NavigationControl {
     this.transitDetails.append(this.transitSteps);
     this.resultActions.hidden = true;
     this.simulation = new NavigationSimulation(map, this.root, meters => this.drawProgress(meters), preview3d);
-    this.resultActions.append(this.button('fit', () => this.fitRoute()), this.simulation.startButton);
+    if (!this.tray) {
+      this.resultActions.append(this.button('fit', () => this.fitRoute()), this.simulation.startButton);
+    }
     const setupActions = navElement('div', 'setup-actions');
     setupActions.append(this.message, this.cancelButton, this.retryButton);
     this.rideSegmentsOnly.type = 'checkbox';
@@ -245,7 +249,26 @@ export class NavigationControl {
       this.panel.addEventListener(name, event => event.stopPropagation());
     this.root.prepend(this.toggle);
     heading.after(this.incompleteNotice);
-    this.root.append(this.panel); document.body.append(this.root);
+    const tray = this.tray;
+    if (tray) {
+      const grip = document.createElement('button');
+      grip.type = 'button';
+      grip.className = 'route-grip';
+      grip.dataset.navigationLabel = 'title';
+      grip.setAttribute('aria-controls', this.panel.id);
+      grip.setAttribute('aria-expanded', 'true');
+      grip.addEventListener('click', () => {
+        tray.scrollTo({top: tray.scrollTop > 1 ? 0 : this.panel.offsetTop});
+      });
+      tray.addEventListener('scroll', () => {
+        const expanded = String(tray.scrollTop > 1);
+        if (grip.getAttribute('aria-expanded') !== expanded) grip.setAttribute('aria-expanded', expanded);
+      }, {passive: true});
+      this.panel.prepend(grip);
+      tray.append(this.panel);
+      this.root.append(tray);
+    } else this.root.append(this.panel);
+    document.body.append(this.root);
     this.translate(); i18n.on('languageChanged', this.languageChanged);
     window.addEventListener('keydown', this.keydown);
     map.on('contextmenu', event => { if (!this.selectionActive() && this.loader) { event.preventDefault(); this.menu(event.lngLat); } });
@@ -389,8 +412,13 @@ export class NavigationControl {
     container.append(this.root); this.panelOpened = opened;
   }
 
+  private expandTray(): void {
+    this.tray?.scrollTo({top: this.panel.offsetTop, behavior: 'instant'});
+  }
+
   private setPanelOpen(open: boolean): void {
     this.panel.hidden = !open;
+    if (open) this.expandTray();
     this.toggle.setAttribute('aria-expanded', String(open));
   }
 
@@ -790,6 +818,7 @@ export class NavigationControl {
       const geometry = this.drivingGeometry;
       if (geometry) this.revealDrivingRoute(geometry);
       this.renderCards(); this.displayResult();
+      this.expandTray();
       if (!geometry) {
         this.draw();
         if (this.result) this.fitRoute();
@@ -949,7 +978,11 @@ export class NavigationControl {
         this.selectDrivingProfile(profile);
         this.summary.querySelector<HTMLButtonElement>(`[data-profile="${profile}"]`)?.focus();
       });
-      this.summary.append(card);
+      if (this.tray && result && profile === this.profile) {
+        const row = navElement('div', 'chosen-drive');
+        row.append(card, this.simulation.startButton);
+        this.summary.append(row);
+      } else this.summary.append(card);
     }
     this.updateRoutePopup();
   }
@@ -979,7 +1012,8 @@ export class NavigationControl {
     this.summary.hidden = !this.transitDetails.hidden;
     this.sortControl.hidden = !this.transitDetails.hidden || (this.profile === 'transit' ? this.transitRoutes : this.drivingRoutes).length < 2;
     this.transitSummary.hidden = this.backButton.hidden = this.transitDetails.hidden;
-    this.rideSegmentsLabel.hidden = this.fitButton.hidden = result?.costProfile !== 'transit';
+    this.rideSegmentsLabel.hidden = result?.costProfile !== 'transit';
+    this.fitButton.hidden = this.tray ? !result : this.rideSegmentsLabel.hidden;
     this.onRideSegmentsOnlyChanged(!this.rideSegmentsLabel.hidden && this.rideSegmentsOnly.checked ? result : null,
       this.client?.data.transit?.stationObjects);
     this.panel.classList.toggle('navigation-details-open', !this.transitDetails.hidden);
@@ -990,6 +1024,7 @@ export class NavigationControl {
     this.detailsOpen = open;
     this.updateDetailView();
     this.displayResult();
+    this.expandTray();
     if (open) { this.panel.scrollTop = 0; this.backButton.focus({preventScroll: true}); }
     else {
       this.panel.scrollTop = this.listScroll;

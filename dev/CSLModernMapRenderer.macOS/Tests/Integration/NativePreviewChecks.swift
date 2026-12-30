@@ -46,9 +46,10 @@ import WebKit
     func inspectCamera() async throws {
         let result = try await owner.viewer.view.callAsyncJavaScript("""
         const camera = window.__CSL_NATIVE_CAMERA__;
-        const button = document.querySelector('.preview-3d-toggle');
-        if (typeof camera !== 'function' || !button || button.disabled)
-            throw new Error('Camera probe requires the debug viewer and an available 3D button');
+        const button = document.querySelector('.map-settings');
+        const views = document.querySelector('#map-menu input[name=explore]')?.closest('fieldset');
+        if (typeof camera !== 'function' || !views || views.hidden)
+            throw new Error('Camera probe requires the debug viewer and available view options');
         const pause = () => new Promise(resolve => {
             const timer = setTimeout(resolve, 50);
             requestAnimationFrame(() => { clearTimeout(timer); resolve(); });
@@ -64,23 +65,22 @@ import WebKit
             }
             throw new Error('Camera failed to settle: ' + JSON.stringify(state));
         };
-        const fit = document.querySelector('#preview-view-actions > button:first-child');
+        const fit = document.querySelector('#map-menu [data-command=controls_fit]');
         if (!fit) throw new Error('Missing fit map button');
+        button.click();
         fit.click();
         const before = (await settle(0)).state;
-        const choose = mode => {
-            const before = camera().mode;
-            button.click();
-            const menu = document.querySelector('#preview-3d-menu');
-            if (menu.hidden || camera().mode !== before) throw new Error('3D menu changed the camera');
-            menu.querySelector('input[value="' + mode + '"]').click();
-        };
-        choose('buildings');
+        button.click();
+        if (!views.getClientRects().length || camera().mode !== before.mode) throw new Error('Opening view options changed the camera');
+        const buildings = views.querySelector('[value=buildings]');
+        buildings.click();
         const raised = await settle(52);
-        const pressed = button.getAttribute('aria-pressed');
-        choose('flat');
+        const pressed = buildings.checked;
+        const flat = views.querySelector('[value=flat]');
+        flat.click();
         const lowered = await settle(0);
-        return {before, raised, lowered, pressed, finalPressed: button.getAttribute('aria-pressed'),
+        button.click();
+        return {before, raised, lowered, pressed, flatChecked: flat.checked,
                 reducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches};
         """, arguments: [:], in: nil, contentWorld: .page)
         let model = object(result)
@@ -88,8 +88,8 @@ import WebKit
         let raised = object(object(model["raised"])["state"])
         let lowered = object(object(model["lowered"])["state"])
         let before = object(model["before"])
-        try requireLayout(raised["enabled"] as? Bool == true && model["pressed"] as? String == "true", "3D camera enabled")
-        try requireLayout(lowered["enabled"] as? Bool == false && model["finalPressed"] as? String == "false", "2D camera restored")
+        try requireLayout(raised["enabled"] as? Bool == true && model["pressed"] as? Bool == true, "3D camera enabled")
+        try requireLayout(lowered["enabled"] as? Bool == false && model["flatChecked"] as? Bool == true, "2D camera restored")
         try requireLayout(abs((raised["pitch"] as? Double ?? -1) - 52) < 0.001 && abs(lowered["pitch"] as? Double ?? -1) < 0.001, "actual camera pitch is 52° then 0°")
         try requireLayout(abs((before["bearing"] as? Double ?? -1000) - (lowered["bearing"] as? Double ?? 1000)) < 0.001, "2D camera bearing restored")
         try requireLayout(lowered["extrusion"] as? Bool == false, "3D extrusion removed in 2D")

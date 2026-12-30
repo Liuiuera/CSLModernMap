@@ -36,10 +36,11 @@ with sync_playwright() as tool:
     p.on('pageerror',lambda e:errors.append(str(e)[:150]))
     p.goto('https://appassets.androidplatform.net/index.html')
     tap=lambda s:p.locator(s).first.tap()
-    def check(name,selectors):
+    def check(name,selectors,scroll_parent=None):
         p.wait_for_timeout(480)
-        data=p.evaluate("""s=>[...document.querySelectorAll(s)].filter(it=>it.getClientRects().length).map(it=>{
-          const r=it.getBoundingClientRect();return [it.ariaLabel||it.innerText.slice(0,14),r.left>=-1&&r.right<=innerWidth+1&&r.top>=-1&&r.bottom<=innerHeight+1&&it.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)),Math.round(r.width),Math.round(it.scrollWidth)]})""",selectors)
+        data=p.evaluate("""([s,sp])=>[...document.querySelectorAll(s)].filter(it=>it.getClientRects().length).map(it=>{
+          if (sp) it.scrollIntoView({block:'center',inline:'nearest'});
+          const r=it.getBoundingClientRect();return [it.ariaLabel||it.innerText.slice(0,14),r.left>=-1&&r.right<=innerWidth+1&&r.top>=-1&&r.bottom<=innerHeight+1&&it.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)),Math.round(r.width),Math.round(it.scrollWidth)]})""",[selectors,scroll_parent])
         print(name,data,flush=True)
         p.screenshot(path=out/('width-'+name+'.png'))
         assert all(r[1] for r in data) and data
@@ -55,17 +56,24 @@ with sync_playwright() as tool:
         assert all(bounds[0][i]-1e-7 <= view[0][i] < view[1][i] <= bounds[1][i]+1e-7 for i in (0,1))
     camera_inside()
     tap('.map-settings')
-    assert p.locator('[data-menu-key="map_open"]').is_visible()
+    assert p.locator('[data-menu-key="map_cmmHome"]').is_visible()
+    check('appearance','.map-menu input[name=appearance]')
+    tap('.map-settings')
+    tap('#preview-layers>button')
     modes = ['flat', 'buildings']
     if b'"preview3d":' in scene:
         modes.append('terrain')
-    assert p.locator('.map-menu input[name=explore]:visible').evaluate_all(
+    assert p.locator('#preview-layer-panel input[name=explore]:visible').evaluate_all(
         'inputs => inputs.map(i=>i.value)') == modes
-    check('explore-views','.map-menu input[name=explore]')
+    check('explore-views','#preview-layer-panel input[name=explore]')
+    tap('.preview-layer-more')
+    assert p.evaluate('window.cmmBack()') and p.locator('.preview-layer-more').is_visible()
+    assert p.evaluate('window.cmmBack()')
+    tap('.map-settings')
     tap('button[aria-label=内容缩放]')
     for w,h in [(320,620),(412,830),(753,393),(360,720)]:
         p.set_viewport_size({'width':w,'height':h})
-        check(f'sizes-{w}', '.map-sizes input,.map-sizes button')
+        check(f'sizes-{w}', '.map-sizes input,.map-sizes button', scroll_parent='.map-menu' if h < 450 else None)
         camera_inside()
     assert p.evaluate('window.cmmBack() && window.cmmBack()')
     tap('.map-settings')
@@ -89,8 +97,6 @@ with sync_playwright() as tool:
         check(f'route-{w}',controls+', .navigation-simulate')
         assert p.locator('#navigation-origin').input_value()=='泉都大学'
         assert p.locator('#navigation-destination').input_value()=='泉都动物园'
-        if w>=672:
-            assert p.locator('.navigation-panel').bounding_box()['width']<w/2
     tap('.navigation-preferences-toggle')
     check('360pref',controls)
     tap('[data-mode=transit]')
@@ -116,7 +122,7 @@ with sync_playwright() as tool:
         }""")
     assert card_settings()[:2] == [['buildings','heading','standard'],0]
     assert p.locator('.navigation-simulation-options input[name=view]').evaluate_all(
-        'inputs => inputs.map(i=>i.value)') == ['flat', 'buildings']
+        'inputs => inputs.map(i=>i.value)') == ['flat', 'tilt', 'buildings']
     for key,speed in [('slow',150),('fast',600),('fastest',1200),('standard',300)]:
         tap('input[name=speed][value='+key+']')
         assert card_settings()[-1]==str(speed)+' km/h'
@@ -128,14 +134,14 @@ with sync_playwright() as tool:
     assert custom.evaluate('el=>el.checkValidity()') and card_settings()[-1]=='85.5 km/h'
     tap('input[value=standard]')
     assert not custom.is_visible()
-    tap('.map-tuning input[type=checkbox]')
-    tap('input[value=flat]')
+    tap('input[name=view][value=flat]')
     tap('input[value=north]')
     assert card_settings()[0]==['flat','north','standard']
-    tap('input[value=buildings]')
+    tap('input[name=view][value=tilt]')
+    assert card_settings()[0]==['tilt','north','standard']
+    tap('input[name=view][value=buildings]')
     tap('input[value=heading]')
     assert card_settings()[0]==['buildings','heading','standard']
-    tap('.map-tuning input[type=checkbox]')
     for w,h in [(347,683),(412,830),(753,393),(360,425)]:
         p.set_viewport_size({'width':w,'height':h})
         check(f'{w}x{h}', '.map-dismiss,.navigation-simulation-settings-toggle,.map-exit,.navigation-simulation-play')

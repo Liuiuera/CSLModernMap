@@ -40,7 +40,7 @@ import WebKit
         try await inspectGrowthTimeline(growth)
         try await inspectGrowthExports(growth)
         growth.close()
-        try await waitForNavigation("document.querySelector('.preview-3d-toggle')?.disabled === false", "Returning to present did not re-enable 3D")
+        try await waitForNavigation("document.querySelector('input[name=explore]')?.closest('fieldset').hidden === false", "Returning to present did not re-enable 3D")
         try requireLayout(growth.view.isHidden && !growth.isActive, "Timeline closes")
         checks.append("growth-close-restores-present")
     }
@@ -53,7 +53,7 @@ import WebKit
         try await waitForGrowth("WebKit did not acknowledge the final slider position") {
             growth.canExport && growth.presentedStage == 34
         }
-        let historical = try await owner.viewer.view.evaluateJavaScript("document.querySelector('.preview-3d-toggle')?.disabled") as? Bool
+        let historical = try await owner.viewer.view.evaluateJavaScript("document.querySelector('input[name=explore]')?.closest('fieldset').hidden") as? Bool
         try requireLayout(historical == true, "3D unavailable at a historical stage")
         checks.append("growth-webkit-serial-seek-34")
         try await capture("growth-timeline")

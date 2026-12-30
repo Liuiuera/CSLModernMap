@@ -94,73 +94,128 @@ export function navigationWidthMeters(theme: Theme, properties: Record<string, u
   return Number(paint?.lineWidth ?? 0)/(pixelsPerMeter(18)*2);
 }
 
-type TrafficLayer = {id: string; direction?: 'forward' | 'backward'; casing: boolean};
-export const trafficLayers: TrafficLayer[] = [
-  {id: 'traffic-base', casing: false},
-  ...[true, false].flatMap(casing => (['forward', 'backward'] as const).map(direction => ({
-    id: `traffic-${direction}-${casing ? 'casing' : 'fill'}`, direction, casing,
-  }))),
-];
-export function trafficColor(layer: TrafficLayer, paint: Record<string, any>): string | Expr {
-  if (!layer.direction) return paint.noDataColor;
-  return layer.casing ? '#52635B' : trafficRamp(['get', `${layer.direction}Congestion`], paint.ramp);
-}
-
-// 有路面的路段按米宽分组，其余保留主题键，换主题时无需重建数据源。单向路居中。
-export type TrafficProfile = {width: number | string; side: number};
-type TrafficProperties = {
-  surface: boolean; physicalWidth: number; styleKey: string;
-  splitDirections: boolean; forwardSide?: number; trafficProfile?: number;
+export type TrafficLayer = {
+  id: string;
+  role: 'base' | 'overview' | 'district' | 'forward' | 'backward';
+  minzoom?: number;
+  maxzoom?: number;
+  cap: 'round' | 'butt';
+  join: 'round' | 'bevel';
+  sortField?: 'trafficSortMax' | 'trafficSortForward' | 'trafficSortBackward';
 };
-export function indexTrafficProfiles(features: {properties: TrafficProperties}[]): TrafficProfile[] {
-  const indices = new Map<string, number>();
-  const profiles: TrafficProfile[] = [];
+
+// 远景按拥堵程度绘制中心线，近景按行车方向分带。
+export const trafficLayers: TrafficLayer[] = [
+  {id: 'traffic-base', role: 'base', cap: 'round', join: 'round'},
+  {id: 'traffic-overview', role: 'overview', maxzoom: 12.5, cap: 'round', join: 'round', sortField: 'trafficSortMax'},
+  {id: 'traffic-district', role: 'district', minzoom: 12.5, maxzoom: 14.5, cap: 'round', join: 'round', sortField: 'trafficSortMax'},
+  {id: 'traffic-forward-fill', role: 'forward', minzoom: 14.5, cap: 'butt', join: 'bevel', sortField: 'trafficSortForward'},
+  {id: 'traffic-backward-fill', role: 'backward', minzoom: 14.5, cap: 'butt', join: 'bevel', sortField: 'trafficSortBackward'},
+];
+
+const TRAFFIC_LEVEL_RANK = {highway: 3, main: 2, branch: 1, quay: 1, beautification: 1, special: 0};
+
+export type TrafficProperties = {
+  level: keyof typeof TRAFFIC_LEVEL_RANK;
+  splitDirections: boolean; forwardSide: number;
+  forwardCongestion: number; backwardCongestion: number;
+  trafficMaxCongestion?: number; trafficArterial?: boolean;
+  trafficSplit?: boolean; trafficDirSign?: number;
+  trafficSortMax?: number; trafficSortForward?: number; trafficSortBackward?: number;
+};
+
+export function prepareTrafficFeatures(features: {properties: TrafficProperties}[]): void {
   for (const {properties: p} of features) {
-    const width = p.surface ? p.physicalWidth : p.styleKey;
-    const side = p.splitDirections ? p.forwardSide ?? 1 : 0;
-    const key = JSON.stringify([width, side]);
-    let index = indices.get(key);
-    if (index === undefined) {
-      index = profiles.length;
-      indices.set(key, index);
-      profiles.push({width, side});
-    }
-    p.trafficProfile = index;
+    const {forwardCongestion: fc, backwardCongestion: bc, level} = p;
+    const maxC = Math.max(fc, bc);
+    const rank = TRAFFIC_LEVEL_RANK[level];
+    const split = p.splitDirections && fc >= 0 && bc >= 0;
+    p.trafficMaxCongestion = maxC;
+    p.trafficArterial = level === 'highway' || level === 'main';
+    p.trafficSplit = split;
+    p.trafficDirSign = split ? p.forwardSide : 0;
+    p.trafficSortMax = Math.round(Math.max(0, maxC) * 100) + rank * 18;
+    p.trafficSortForward = Math.round(Math.max(0, fc) * 100) + rank * 18;
+    p.trafficSortBackward = Math.round(Math.max(0, bc) * 100) + rank * 18;
   }
-  return profiles;
 }
 
-export function trafficStyles(profiles: TrafficProfile[], theme: Theme, hideRoads: boolean,
-                              lineScaleAt: (z: number) => number) {
-  // MapLibre 会随每个瓦片回传复合表达式。预先计算各组线宽和偏移，让表达式只做查表和插值。
-  const stops = zoomStops.map(z => {
-    const scale = lineScaleAt(z), pxPerMeter = pixelsPerMeter(z)*2;
-    return profiles.map(({width, side}) => {
-      const raw = typeof width === 'number' ? width * pxPerMeter : scale * (theme?.levels[width]?.lineWidth ?? 0);
-      const road = hideRoads ? Math.min(14*scale, raw) : raw;
-      const band = side ? Math.min(6*scale, Math.max(.5*scale, .34*road))
-        : Math.min(10*scale, Math.max(.8*scale, .8*road));
-      const outer = band + 2*Math.min(.65*scale, .2*band);
-      const offset = side * Math.max(0, (road-outer)/2);
-      return {road, band, outer, forward: -offset, backward: offset};
-    });
-  });
-  function curve(field: keyof typeof stops[number][number]): Expr | number {
-    if (!profiles.length) return 0;
-    const values = stops.map(row => row.map(entry => entry[field]));
-    // 底数为 2 时，所有组的相邻增量都恰好翻倍才可省略中间节点。
-    const keys = zoomStops.filter(z => z === 0 || z === values.length-1 ||
-      values[z].some((v, i) => values[z+1][i] - v !== 2*(v - values[z-1][i])));
-    return byZoom(z => ['at', ['get', 'trafficProfile'], ['literal', values[z]]], keys);
+export function trafficColor(layer: TrafficLayer, paint: Record<string, any>, dark = false): string | Expr {
+  if (layer.role === 'base') return paint.noDataColor ?? (dark ? '#44556B' : '#DCDFD9');
+  const field = layer.role === 'forward' || layer.role === 'backward'
+    ? `${layer.role}Congestion` : 'trafficMaxCongestion';
+  return trafficRamp(['get', field], paint.ramp);
+}
+
+export function trafficOpacity(layer: TrafficLayer, dark = false, fade = 1): number | Expr {
+  if (layer.role === 'base') return fade;
+  const free = (dark ? .84 : .88) * fade;
+  const busy = (dark ? .96 : .97) * fade;
+  const mid = (free + busy) * .55;
+  const field = layer.role === 'forward' || layer.role === 'backward'
+    ? `${layer.role}Congestion` : 'trafficMaxCongestion';
+  const cong: Expr = ['interpolate', ['linear'], ['get', field], 0, free, .3, mid, .55, busy];
+  if (layer.role === 'overview') return cong;
+  if (layer.role === 'district') {
+    return ['interpolate', ['linear'], ['zoom'],
+      12.5, ['case', ['get', 'trafficArterial'], cong, 0],
+      13.4, ['case', ['get', 'trafficArterial'], cong, ['*', cong, .8]],
+      14.5, ['case', ['get', 'trafficArterial'], cong, ['*', cong, .92]]] as Expr;
   }
-  const base = curve('road'), outer = curve('outer'), band = curve('band');
-  const offsets = {forward: curve('forward'), backward: curve('backward')};
+  return ['case', ['get', 'trafficArterial'], cong, ['*', cong, .88]] as Expr;
+}
+
+const trafficLevelFactor: Expr = ['match', ['get', 'level'], 'highway', 1, 'main', .94, 'branch', .78, .72];
+function clampExpr(expr: Expr, lo: number, hi: number): Expr { return ['min', hi, ['max', lo, expr]]; }
+
+export function trafficStyles(theme: Theme, hideRoads: boolean, lineScaleAt: (z: number) => number) {
+  const roadAt = (z: number): Expr => {
+    const scale = lineScaleAt(z);
+    const raw: Expr = ['case', ['==', ['get', 'surface'], true],
+      ['*', ['get', 'physicalWidth'], pixelsPerMeter(z) * 2],
+      ['*', scale, roadToken(theme, 'lineWidth', 4)]];
+    return hideRoads ? ['min', 14 * scale, raw] : raw;
+  };
+  const nearBandAt = (z: number): Expr => {
+    const scale = lineScaleAt(z), rp = roadAt(z);
+    const dual = clampExpr(['*', rp, ['*', .27, trafficLevelFactor]], 1.25 * scale, 4.6 * scale);
+    const single = clampExpr(['*', rp, ['*', .54, trafficLevelFactor]], 1.8 * scale, 6.4 * scale);
+    return ['case', ['get', 'trafficSplit'], dual, single];
+  };
+  const nearOffsetAt = (z: number, sign: -1 | 1): Expr => {
+    const scale = lineScaleAt(z), band = nearBandAt(z);
+    const sep: Expr = ['min', ['+', ['*', band, .6], .55 * scale], ['*', roadAt(z), .24]];
+    return ['case', ['get', 'trafficSplit'], ['*', sign, ['get', 'trafficDirSign'], sep], 0];
+  };
+
+  const baseWidth: Expr = ['interpolate', ['linear'], ['zoom'],
+    10.5, ['*', lineScaleAt(10.5), ['match', ['get', 'level'], 'highway', 2.4, 'main', 1.7, 1.1]],
+    12.5, ['*', lineScaleAt(12.5), ['match', ['get', 'level'], 'highway', 3.2, 'main', 2.2, 1.5]],
+    14.5, roadAt(14.5), 16, roadAt(16), 18, roadAt(18)];
+  const overviewWidth: Expr = ['interpolate', ['linear'], ['zoom'],
+    10.5, ['*', lineScaleAt(10.5), ['match', ['get', 'level'], 'highway', 2, 'main', 1.35, .85]],
+    12.5, ['*', lineScaleAt(12.5), ['match', ['get', 'level'], 'highway', 2.7, 'main', 1.85, 1.2]]];
+  const districtWidth: Expr = ['interpolate', ['linear'], ['zoom'],
+    12.5, ['*', lineScaleAt(12.5), ['match', ['get', 'level'], 'highway', 2.7, 'main', 1.85, 1.2]],
+    13.8, ['*', lineScaleAt(13.8), ['match', ['get', 'level'], 'highway', 3.9, 'main', 2.75, 1.75]],
+    14.5, clampExpr(['*', roadAt(14.5), ['match', ['get', 'level'], 'highway', .46, 'main', .42, .35]],
+      1.8 * lineScaleAt(14.5), 5.4 * lineScaleAt(14.5))];
+  const nearZ = [14.5, 16, 18] as const;
+  const nearWidth: Expr = ['interpolate', ['linear'], ['zoom'], ...nearZ.flatMap(z => [z, nearBandAt(z)])] as Expr;
+  const offsets: Record<'forward' | 'backward', Expr> = {
+    forward: ['interpolate', ['linear'], ['zoom'], ...nearZ.flatMap(z => [z, nearOffsetAt(z, -1)])] as Expr,
+    backward: ['interpolate', ['linear'], ['zoom'], ...nearZ.flatMap(z => [z, nearOffsetAt(z, 1)])] as Expr,
+  };
+
   return trafficLayers.map(layer => {
-    const {direction, casing} = layer;
     const filter: Expr = ['all', enabled(theme), ['==', ['get', 'geometryRole'], 'traffic']];
-    if (direction) filter.push(['>=', ['get', `${direction}Congestion`], 0]);
-    return {layer, filter,
-      width: direction ? casing ? outer : band : base,
-      offset: direction ? offsets[direction] : 0};
+    if (layer.role === 'overview') filter.push(['>=', ['get', 'trafficMaxCongestion'], 0], ['==', ['get', 'trafficArterial'], true]);
+    else if (layer.role === 'district') filter.push(['>=', ['get', 'trafficMaxCongestion'], 0]);
+    else if (layer.role === 'forward' || layer.role === 'backward') filter.push(['>=', ['get', `${layer.role}Congestion`], 0]);
+    const width = layer.role === 'base' ? baseWidth
+      : layer.role === 'overview' ? overviewWidth
+      : layer.role === 'district' ? districtWidth : nearWidth;
+    const offset = layer.role === 'forward' || layer.role === 'backward' ? offsets[layer.role] : 0;
+    return {layer, filter, width, offset};
   });
 }

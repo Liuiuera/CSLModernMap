@@ -1,0 +1,653 @@
+/* Unified Apple Maps native layout & controls for all iOS views (iPhone Web, iPad Web, iOS App). */
+html.ios {
+  --ios-sheet-peek: 68px;
+  --ios-panel-solid: #f7f7f9;
+}
+
+html.ios[data-ui-appearance="dark"] {
+  --ios-panel-solid: #1c1c1e;
+}
+
+html.ios :is(.preview-view-actions, .maplibregl-ctrl-bottom-right, .preview-rotation) {
+  display: none !important;
+}
+
+html.ios .preview-controls {
+  display: block;
+  padding: 0;
+}
+
+/* Unified vertical tool pill: North (with N) + Layers/3D + Settings. */
+html.ios .ios-tools {
+  position: fixed;
+  right: var(--safe-right);
+  top: var(--safe-top);
+  bottom: auto;
+  z-index: 22;
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  width: var(--map-control-size);
+  border-radius: var(--map-floating-radius);
+  background: var(--map-control-bg);
+  box-shadow: var(--map-shadow);
+  -webkit-backdrop-filter: var(--map-blur);
+  backdrop-filter: var(--map-blur);
+  overflow: hidden;
+}
+
+html.ios .ios-tools > button {
+  position: static !important;
+  inset: auto !important;
+  margin: 0 !important;
+  width: var(--map-control-size) !important;
+  min-width: var(--map-control-size) !important;
+  height: var(--map-control-size) !important;
+  min-height: var(--map-control-size) !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent;
+  box-shadow: none !important;
+  color: var(--ink);
+  display: grid;
+  place-items: center;
+  transition: background-color var(--motion-fast) var(--ease-standard), color var(--motion-fast) var(--ease-standard), transform var(--motion-fast) var(--ease-standard);
+}
+
+html.ios .ios-tools > button:active:not(:disabled) {
+  transform: scale(.93);
+}
+
+html.ios .ios-tools > button::before {
+  display: none;
+}
+
+html.ios .ios-tools > button + button {
+  border-top: .5px solid var(--divider) !important;
+}
+
+html.ios .ios-tools > button:hover:not(:disabled) {
+  background: var(--cmm-hover);
+}
+
+html.ios .ios-tools > button:is([aria-expanded="true"], [aria-pressed="true"]):not(:disabled) {
+  background: var(--cmm-selected);
+  color: var(--action-ink);
+}
+
+html.ios .ios-tools > button svg {
+  width: var(--map-control-icon);
+  height: var(--map-control-icon);
+}
+
+html.ios :is(.ios-tools, .ios-search-bar) .preview-button-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+html.ios .ios-tools > .map-compass .map-compass-dial {
+  width: calc(var(--map-control-icon) + 4px);
+  height: calc(var(--map-control-icon) + 4px);
+}
+
+/* Keep .ios-tools visible when #map-menu is open so Settings stays anchored to its trigger. */
+html.ios .preview-controls:has(
+  .navigation-panel:not([hidden]),
+  .navigation-simulation-active,
+  #preview-layer-panel:not([hidden]),
+  .preview-transit-details:not([hidden])
+) .ios-tools {
+  display: none !important;
+}
+
+/* Portrait phone: native CSS scroll-snap bottom sheet (handle at top). */
+@media (orientation: portrait) and (max-width: 739px) {
+  html.ios .ios-tools {
+    top: auto;
+    bottom: calc(var(--ios-sheet-peek) + var(--safe-bottom) + 14px);
+  }
+  html.ios .preview-controls:has(.preview-search.raised) .ios-tools {
+    top: var(--safe-top);
+    bottom: auto;
+  }
+
+  html.ios .ios-tray {
+    position: fixed;
+    inset: 0;
+    z-index: 15;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    scroll-snap-type: y mandatory;
+    overscroll-behavior: contain;
+    scrollbar-width: none;
+    pointer-events: none;
+  }
+  html.ios .ios-tray::-webkit-scrollbar { display: none; }
+  html.ios .ios-tray::before {
+    content: '';
+    display: block;
+    height: calc(100dvh - var(--ios-sheet-peek) - var(--safe-bottom));
+    scroll-snap-align: start;
+    pointer-events: none;
+  }
+  html.ios .ios-tray::after { display: none; }
+  html.ios .preview-controls:has(.navigation-panel:not([hidden]), .navigation-simulation-active, .preview-transit-details:not([hidden])) .ios-tray {
+    display: none !important;
+  }
+
+  html.ios #preview-search-row .preview-search {
+    pointer-events: auto;
+    position: relative;
+    width: 100%;
+    min-height: min(60dvh, calc(100dvh - var(--safe-top) - 16px));
+    max-height: calc(100dvh - var(--safe-top) - 12px);
+    display: flex;
+    flex-direction: column;
+    scroll-snap-align: end;
+    background: var(--map-panel);
+    border-radius: var(--map-sheet-radius) var(--map-sheet-radius) 0 0;
+    box-shadow: 0 -2px 22px rgba(0, 0, 0, .16);
+    -webkit-backdrop-filter: var(--map-blur);
+    backdrop-filter: var(--map-blur);
+    padding: 0 14px calc(var(--safe-bottom) + 12px);
+  }
+  html.ios .ios-grab {
+    order: -1;
+    cursor: grab;
+  }
+  /* Hide body cleanly while resting at peek so nothing enters the bottom home-indicator band. */
+  html.ios #preview-search-row .preview-search:not(.raised):not(.peeking) .ios-sheet-body {
+    opacity: 0;
+    pointer-events: none;
+  }
+  html.ios #preview-search-row .preview-search .ios-sheet-body {
+    transition: opacity var(--motion-fast) var(--ease-standard);
+  }
+  html.ios .preview-watermark {
+    position: fixed;
+    left: var(--safe-left);
+    bottom: calc(var(--ios-sheet-peek) + var(--safe-bottom) + 10px);
+    z-index: 12;
+  }
+  html.ios .preview-controls:has(.preview-search.raised, #preview-layer-panel:not([hidden])) .preview-watermark {
+    display: none;
+  }
+}
+
+/* Landscape (phone & tablet) and iPad portrait: native CSS scroll-snap top-left card with handle ONLY at bottom. */
+@media (orientation: landscape), (min-width: 740px) {
+  html.ios .ios-tray {
+    position: fixed;
+    top: var(--safe-top);
+    left: var(--safe-left);
+    z-index: 15;
+    width: min(364px, calc(100vw - var(--safe-left) - var(--safe-right) - var(--map-control-size) - 20px));
+    height: calc(100dvh - var(--safe-top) - var(--safe-bottom));
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    scroll-snap-type: y mandatory;
+    overscroll-behavior: contain;
+    scrollbar-width: none;
+    pointer-events: none;
+    border-radius: var(--map-panel-radius);
+    filter: drop-shadow(0 4px 16px rgba(0, 0, 0, .18));
+  }
+  html.ios .ios-tray::-webkit-scrollbar { display: none; }
+  html.ios .ios-tray::before { display: none; }
+  html.ios .ios-tray::after {
+    content: '';
+    display: block;
+    height: calc(100% - 70px);
+    scroll-snap-align: end;
+    pointer-events: none;
+  }
+  html.ios .preview-controls:has(.navigation-panel:not([hidden]), .navigation-simulation-active, .preview-transit-details:not([hidden])) .ios-tray {
+    display: none !important;
+  }
+  html.ios #preview-search-row .preview-search {
+    pointer-events: auto;
+    position: relative;
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    background: var(--ios-panel-solid);
+    border-radius: var(--map-panel-radius);
+    box-shadow: inset 0 0 0 .5px var(--map-edge);
+    padding: 0 12px;
+    scroll-snap-align: start;
+  }
+  html.ios .ios-search-bar {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    padding: 10px 0 0;
+    background: var(--ios-panel-solid);
+    border-radius: var(--map-panel-radius) var(--map-panel-radius) 0 0;
+  }
+  html.ios .ios-sheet-body {
+    min-height: 112px;
+    max-height: calc(100dvh - var(--safe-top) - var(--safe-bottom) - 72px);
+  }
+  html.ios .ios-grab {
+    order: 10;
+    position: relative;
+    z-index: 2;
+    background: var(--ios-panel-solid);
+    border-radius: 0 0 var(--map-panel-radius) var(--map-panel-radius);
+    cursor: ns-resize;
+  }
+  html.ios .preview-watermark {
+    position: fixed;
+    left: var(--safe-left);
+    bottom: var(--safe-bottom);
+    z-index: 12;
+  }
+}
+
+/* Grab handle: touch-action: pan-y lets native touch scrolling flow directly through the handle. */
+html.ios .ios-grab {
+  flex: none;
+  width: 100%;
+  height: 22px;
+  min-height: 0;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  display: grid;
+  place-items: center;
+  touch-action: pan-y;
+}
+html.ios .ios-grab:hover,
+html.ios .ios-grab:active {
+  background: transparent;
+  transform: none;
+}
+html.ios .ios-grab::before {
+  content: '';
+  width: 36px;
+  height: 5px;
+  border-radius: 999px;
+  background: var(--muted);
+  opacity: .42;
+  transition: opacity var(--motion-fast) var(--ease-standard), transform var(--motion-fast) var(--ease-standard);
+}
+html.ios .ios-grab:hover::before,
+html.ios .ios-grab:active::before {
+  opacity: .72;
+  transform: scaleX(1.18);
+}
+
+/* Search bar inside iOS card / sheet. */
+html.ios .ios-search-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  order: 1;
+}
+
+html.ios .ios-search-field {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+}
+
+html.ios #preview-search-row .preview-search .ios-search-field > svg {
+  position: absolute;
+  left: 11px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 17px;
+  height: 17px;
+  color: var(--muted);
+  pointer-events: none;
+}
+
+html.ios #preview-search-row .preview-search .ios-search-field input {
+  width: 100%;
+  height: 38px;
+  padding: 0 12px 0 34px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--soft);
+  color: var(--ink);
+  box-shadow: none;
+  font: 400 16px/1.25 var(--map-ui-font);
+}
+
+html.ios #preview-search-row .preview-search .ios-search-field input:focus {
+  box-shadow: 0 0 0 2px var(--cmm-primary);
+}
+
+html.ios .ios-close {
+  display: none;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: var(--soft);
+  color: var(--muted);
+  place-items: center;
+  transition: transform var(--motion-fast) var(--ease-standard), background-color var(--motion-fast) var(--ease-standard);
+}
+
+html.ios .ios-close:active {
+  transform: scale(.92);
+}
+
+html.ios .preview-search.raised .ios-close {
+  display: grid;
+}
+
+html.ios .ios-close svg {
+  width: 16px;
+  height: 16px;
+}
+
+/* Route button inside collapsed search bar vs expanded sheet body. */
+html.ios #preview-search-row .ios-search-bar .ios-route {
+  position: static !important;
+  inset: auto !important;
+  margin: 0 !important;
+  flex: none;
+  width: 38px !important;
+  min-width: 38px !important;
+  height: 38px !important;
+  min-height: 0 !important;
+  padding: 0 !important;
+  border: 0;
+  border-radius: 999px !important;
+  background: var(--cmm-primary);
+  color: #fff;
+  box-shadow: none;
+  display: grid;
+  place-items: center;
+}
+
+html.ios #preview-search-row .ios-search-bar .ios-route svg {
+  width: 19px !important;
+  height: 19px !important;
+}
+
+html.ios .preview-search.raised .ios-search-bar .ios-route {
+  display: none;
+}
+
+html.ios .ios-sheet-body {
+  order: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  padding: 10px 0 4px;
+}
+
+html.ios .ios-sheet-body::-webkit-scrollbar { display: none; }
+
+html.ios .ios-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 2px;
+}
+
+html.ios .ios-heading:has(.ios-city:empty),
+html.ios .preview-search.showing .ios-heading {
+  display: none;
+}
+
+html.ios .ios-city {
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -.3px;
+  color: var(--ink);
+}
+
+html.ios #preview-search-row .ios-sheet-body .ios-route {
+  position: static !important;
+  inset: auto !important;
+  margin: 0 !important;
+  flex: none;
+  width: 100% !important;
+  height: 42px !important;
+  min-height: 42px !important;
+  padding: 0 16px !important;
+  border: 0;
+  border-radius: 12px !important;
+  background: var(--cmm-primary);
+  color: #fff;
+  box-shadow: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+html.ios #preview-search-row .ios-sheet-body .ios-route .preview-button-label {
+  position: static;
+  width: auto;
+  height: auto;
+  clip-path: none;
+  overflow: visible;
+}
+
+html.ios #preview-search-row .ios-sheet-body .ios-route svg {
+  width: 19px !important;
+  height: 19px !important;
+}
+
+/* 2-column Apple Maps POI category grid using real CMM POI icons. */
+html.ios #preview-search-row .preview-search .map-categories {
+  margin: 0;
+  padding: 0;
+  overflow: visible;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  mask-image: none;
+}
+
+html.ios #preview-search-row .preview-search.showing .map-categories {
+  display: none;
+}
+
+html.ios #preview-search-row .preview-search .map-categories button {
+  height: 44px;
+  padding: 0 12px;
+  border-radius: 12px;
+  border: .5px solid var(--divider);
+  background: var(--tile-bg);
+  color: var(--ink);
+  box-shadow: none;
+  justify-content: flex-start;
+  gap: 10px;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+html.ios #preview-search-row .preview-search .map-categories button::before {
+  display: none;
+}
+
+html.ios #preview-search-row .preview-search .map-categories button[aria-pressed="true"] {
+  background: var(--cmm-primary);
+  color: #fff;
+  border-color: transparent;
+}
+
+html.ios #preview-search-row .preview-search :is(.preview-search-results, .preview-search-status) {
+  background: var(--tile-bg);
+  border: .5px solid var(--divider);
+  box-shadow: none;
+  border-radius: 12px;
+  max-height: none;
+  clip-path: none;
+}
+
+/* iOS Layer panel (bottom sheet on portrait phone, top-right floating card on landscape/tablet). */
+html.ios #preview-layers {
+  display: none;
+}
+
+html.ios #preview-layers:has(#preview-layer-panel:not([hidden])) {
+  display: flex;
+  flex-direction: column;
+  position: fixed;
+  z-index: 25;
+  margin: 0;
+}
+
+@media (orientation: portrait) and (max-width: 739px) {
+  html.ios #preview-layers:has(#preview-layer-panel:not([hidden])) {
+    inset: auto 0 0 0;
+    width: 100%;
+    max-width: none;
+  }
+  html.ios #preview-layers #preview-layer-panel {
+    width: 100%;
+    max-height: min(74dvh, calc(100dvh - var(--safe-top) - 16px));
+    border-radius: var(--map-sheet-radius) var(--map-sheet-radius) 0 0;
+    padding: 14px 16px calc(var(--safe-bottom) + 12px);
+    border-bottom: 0;
+  }
+}
+
+@media (orientation: landscape), (min-width: 740px) {
+  html.ios #preview-layers:has(#preview-layer-panel:not([hidden])) {
+    top: var(--safe-top);
+    right: var(--safe-right);
+    left: auto;
+    bottom: auto;
+    width: min(352px, calc(100vw - var(--safe-left) - var(--safe-right)));
+    max-height: calc(100dvh - var(--safe-top) - var(--safe-bottom));
+  }
+  html.ios #preview-layers #preview-layer-panel {
+    width: 100%;
+    max-height: calc(100dvh - var(--safe-top) - var(--safe-bottom));
+    border-radius: var(--map-panel-radius);
+    padding: 12px 14px;
+  }
+}
+
+/* Fallback Apple-style switches when Safari 17.4+ native input[switch] is unavailable. */
+html.ios .preview-layer-row .preview-layer-switch {
+  width: 44px;
+  height: 26px;
+  border-radius: 999px;
+  border: 0;
+  background: var(--soft);
+}
+
+html.ios .preview-layer-row .preview-layer-switch::before {
+  top: 2px;
+  left: 2px;
+  width: 22px;
+  height: 22px;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, .24);
+}
+
+html.ios .preview-layer-row .preview-layer-switch:checked {
+  background: #34c759;
+}
+
+html.ios .preview-layer-row .preview-layer-switch:checked::before {
+  transform: translateX(18px);
+  background: #fff;
+}
+
+html.ios .preview-layer-row {
+  grid-template-columns: 18px minmax(0, 1fr) auto;
+}
+
+html.ios #preview-search-row .navigation-control .navigation-panel {
+  background: var(--map-panel);
+  -webkit-backdrop-filter: var(--map-blur);
+  backdrop-filter: var(--map-blur);
+}
+
+@media (orientation: landscape), (min-width: 740px) {
+  html.ios #preview-search-row .navigation-control .navigation-tray:not(:has(.navigation-panel[hidden])) {
+    display: block;
+    position: fixed;
+    inset: var(--safe-top) auto var(--safe-bottom) var(--safe-left);
+    width: min(364px, 46vw);
+    z-index: 16;
+    overflow: visible;
+    scroll-snap-type: none;
+    pointer-events: none;
+  }
+  html.ios #preview-search-row .navigation-control:not(.navigation-simulation-active) .navigation-tray .navigation-panel {
+    margin: 0;
+    max-height: calc(100dvh - var(--safe-top) - var(--safe-bottom));
+    border-radius: var(--map-panel-radius);
+    box-shadow: var(--map-shadow);
+    padding: 10px 14px 12px;
+    pointer-events: auto;
+  }
+}
+
+html.ios .navigation-modes button[aria-pressed="true"] svg .outline,
+html.ios .navigation-modes button:not([aria-pressed="true"]) svg .filled {
+  display: none;
+}
+
+html.ios .navigation-chosen-drive > .navigation-simulate {
+  border-radius: 12px;
+  background: #34c759;
+}
+
+/* Native Popover toast when resetting north. */
+.ios-feedback {
+  position: fixed;
+  inset: auto;
+  top: calc(var(--safe-top) + 6px);
+  left: 50%;
+  margin: 0;
+  border: 0;
+  transform: translateX(-50%) translateY(-6px);
+  opacity: 0;
+  z-index: 30;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: var(--map-control-bg);
+  color: var(--ink);
+  box-shadow: var(--map-shadow);
+  -webkit-backdrop-filter: var(--map-blur);
+  backdrop-filter: var(--map-blur);
+  font: 600 13px/1.3 var(--map-ui-font);
+  pointer-events: none;
+  transition: opacity var(--motion-fast) var(--ease-standard), transform var(--motion-fast) var(--ease-standard), display var(--motion-fast) allow-discrete, overlay var(--motion-fast) allow-discrete;
+}
+
+.ios-feedback:popover-open,
+.ios-feedback:not([popover]):not([hidden]) {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+@starting-style {
+  .ios-feedback:popover-open,
+  .ios-feedback:not([popover]):not([hidden]) {
+    opacity: 0;
+    transform: translateX(-50%) translateY(-6px);
+  }
+}
