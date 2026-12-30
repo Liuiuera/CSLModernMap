@@ -69,8 +69,8 @@ def test_native_hundred_tiles_render(region, tmp_path, modern_style):
         export_preview_bundle(bundle, "HundredTiles fixture", html, region=region, navigation_enabled=False)
     finally:
         bundle.close()
-    payload = json.loads(html.read_text(encoding="utf-8").split(
-        "<script>window.__CSL_SCENE__=", 1)[1].split(";</script>", 1)[0])
+    from csmodernmap.web_export_v2 import read_export_html
+    payload = read_export_html(html.read_text(encoding="utf-8"))
     manifest = payload["manifest"]
     assert tuple(manifest["world"]["bounds"]) == tuple(manifest["initialRegion"]) == region
     assert tuple(manifest["surfaceFields"]["builtArea"]["worldBounds"]) == region

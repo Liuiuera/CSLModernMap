@@ -255,12 +255,19 @@ def test_export_embeds_navigation_and_escapes_road_names(tmp_path):
     for name in ("index-test.js", "index-test.css", "maplibre-gl-csp-worker.js"):
         (assets / name).write_text("", encoding="utf8")
     (viewer / "preview-errors.js").write_text("", encoding="utf8")
+    payload["manifest"]["watermark"] = {"text": '</SCRIPT><script>alert("wm")</script>'}
     class Parser(HTMLParser):
-        count = 0
+        scripts = []
         def handle_starttag(self, tag, attrs):
-            self.count += tag == "script"
-    parser = Parser(); parser.feed(render_export_html(payload, viewer))
-    assert parser.count == 4
+            if tag == "script":
+                self.scripts.append(dict(attrs))
+    html_out = render_export_html(payload, viewer, city='</SCRIPT><script>alert("city")</script>')
+    parser = Parser(); parser.feed(html_out)
+    assert "<script>alert(" not in html_out
+    assert [s.get("type") for s in parser.scripts] == [
+        "application/json", None, None, "application/json", "application/octet-stream", "module",
+    ]
+    assert parser.scripts[4].get("data-cmm-chunk") == "source:navigation.json"
 
 
 @pytest.mark.parametrize("region", [None, [30, -10, 90, 10]])

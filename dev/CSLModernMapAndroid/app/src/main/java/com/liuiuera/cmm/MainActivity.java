@@ -161,9 +161,17 @@ public final class MainActivity extends Activity {
                             return response("text/plain", new ByteArrayInputStream(new byte[0]));
                         }
                         if (!r.getMethod().equals("GET")) return blocked();
-                        if (file.equals("map.json") || file.equals("incoming.json")) {
-                            File html = file.equals("map.json") ? selectedMap : incoming();
-                            return response("application/json", MapFile.open(html));
+                        if (file.equals("current/scene.json") || file.equals("incoming/scene.json")) {
+                            File html = file.startsWith("incoming/") && incoming().isFile() ? incoming() : selectedMap;
+                            return response("application/json", MapFile.openScene(html));
+                        }
+                        if (file.startsWith("current/chunks/") || file.startsWith("incoming/chunks/")) {
+                            boolean fromIncoming = file.startsWith("incoming/");
+                            File html = fromIncoming && incoming().isFile() ? incoming() : selectedMap;
+                            String rawChunk = android.net.Uri.decode(file.substring(fromIncoming ? 16 : 15));
+                            boolean isImage = rawChunk.startsWith("image:") || rawChunk.startsWith("paired-image:");
+                            String mime = isImage ? "image/png" : "application/json";
+                            return response(mime, MapFile.openChunk(html, rawChunk, !isImage));
                         }
                         if (file.equals("index.html?import")) file = "index.html";
                         if (file.equals("index.html") || file.equals("boot.js") || file.equals("preview-errors.js")

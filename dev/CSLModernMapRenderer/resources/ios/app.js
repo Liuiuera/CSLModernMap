@@ -169,9 +169,10 @@ function monitorViewer(mapSizes) {
       Math.round(map.getPixelRatio()*100), +document.documentElement.hasAttribute('data-solid'));
     // A terrain image can precede all street geometry. Wait for a content
     // tile in that case. A terrain-only export can have empty vector tiles.
-    const manifest = window.__CSL_SCENE__?.manifest;
-    const geometry = [['road','roads'],['building','buildings'],['water','water']]
-      .filter(([layer,key])=>manifest?.sources?.[key] && manifest.layers?.[layer] !== false);
+    const manifest = window.__CSL_CHUNK_SCENE__?.manifest ?? window.__CSL_SCENE__?.manifest;
+    const geometry = [['road','roads'],['water','water'],['building','buildings']]
+      .filter(([layer,key])=>manifest?.sources?.[key] && manifest.layers?.[layer] !== false
+        && (key !== 'buildings' || map.getZoom() >= 12.2 || (!manifest.sources.roads && !manifest.sources.water)));
     let background = false;
     function tile(e) {
       if (e.tile?.state === 'loaded' && (e.tile.texture || Object.keys(e.tile.buckets || {}).length)) {
@@ -277,7 +278,7 @@ function monitorViewer(mapSizes) {
   });
   document.addEventListener('DOMContentLoaded', () => {
     mark('dom');
-    if (window.__CSL_SCENE__) mark('scene');
+    if (window.__CSL_CHUNK_SCENE__ || window.__CSL_SCENE__ || document.getElementById('cmm-scene')) mark('scene');
     if (window.cslPreview) mark('viewer');
     if (document.querySelector('.maplibregl-canvas')) mark('canvas');
     const status = document.getElementById('status');
@@ -298,38 +299,160 @@ function streamViewer() {
     if (event.source !== parent || !event.data?.cmmFile) return;
     const {cmmFile:file, prefix, skin} = event.data;
     try {
+      const data = file.buffer && new Uint8Array(file.buffer);
+      const readBytes = async (start, end) => data
+        ? data.subarray(start, end)
+        : new Uint8Array(await file.slice(start, end).arrayBuffer());
+      const ascii = str => Uint8Array.from(str, c => c.charCodeAt(0));
+      const SCENE_OPEN = ascii('<script type="application/json" id="cmm-scene">');
+      const SCRIPT_CLOSE = ascii('<\/script>');
+      const CHUNK_OPEN = ascii('<script type="application/octet-stream" data-cmm-chunk="');
+      const MODULE_OPEN = ascii('<script type="module">');
+      const latin1 = new TextDecoder('latin1');
+      const utf8 = new TextDecoder('utf-8', {fatal:true});
+
+      function findBytes(buf, needle, from = 0) {
+        const first = needle[0], limit = buf.length - needle.length;
+        for (let i = buf.indexOf(first, from); i >= 0 && i <= limit; i = buf.indexOf(first, i + 1)) {
+          let ok = true;
+          for (let j = 1; j < needle.length; j++) {
+            if (buf[i + j] !== needle[j]) { ok = false; break; }
+          }
+          if (ok) return i;
+        }
+        return -1;
+      }
+
+      // Scan file in 2 MiB windows without writing raw Base64 chunks into the DOM.
+      const win = 2 * 1048576;
+      async function locateMarker(needle, startPos) {
+        let pos = startPos;
+        const overlap = needle.length + 8;
+        while (pos < file.size) {
+          const endPos = Math.min(file.size, pos + win);
+          const buf = await readBytes(pos, endPos);
+          const hit = findBytes(buf, needle, 0);
+          if (hit >= 0) return pos + hit;
+          if (endPos >= file.size) break;
+          pos = endPos - overlap;
+        }
+        return -1;
+      }
+
+      async function indexScene() {
+        const sceneTagPos = await locateMarker(SCENE_OPEN, 0);
+        if (sceneTagPos < 0) {
+          const legacy = ascii('<script>window.__CSL_SCENE__=');
+          if (await locateMarker(legacy, 0) < 0) throw new Error();
+          return null;
+        }
+        const sceneJsonStart = sceneTagPos + SCENE_OPEN.length;
+        const sceneClosePos = await locateMarker(SCRIPT_CLOSE, sceneJsonStart);
+        if (sceneClosePos < 0) throw new Error();
+        const sceneMetaText = utf8.decode(await readBytes(sceneJsonStart, sceneClosePos));
+        const sceneMeta = JSON.parse(sceneMetaText);
+        const afterScenePos = sceneClosePos + SCRIPT_CLOSE.length;
+
+        // Index all data-cmm-chunk byte ranges using vectorized indexOf(0x3C '<').
+        const chunkRanges = new Map();
+        let cursor = afterScenePos;
+        while (cursor < file.size) {
+          const peek = await readBytes(cursor, Math.min(file.size, cursor + 256));
+          let ws = 0;
+          while (ws < peek.length && (peek[ws] === 10 || peek[ws] === 13 || peek[ws] === 32 || peek[ws] === 9)) ws++;
+          cursor += ws;
+          const head = await readBytes(cursor, Math.min(file.size, cursor + 256));
+          if (findBytes(head, CHUNK_OPEN, 0) !== 0) break;
+          const idStart = CHUNK_OPEN.length;
+          const quoteIdx = head.indexOf(34, idStart); // '"'
+          if (quoteIdx < 0 || head[quoteIdx + 1] !== 62) throw new Error(); // '">'
+          const chunkId = latin1.decode(head.subarray(idStart, quoteIdx));
+          const b64Start = cursor + quoteIdx + 2;
+          // Base64 never contains '<' (0x3C), so the very first '<' is '<\/script>'.
+          let scan = b64Start, b64End = -1;
+          while (scan < file.size) {
+            const endScan = Math.min(file.size, scan + win);
+            const block = await readBytes(scan, endScan);
+            const lt = block.indexOf(60);
+            if (lt >= 0) { b64End = scan + lt; break; }
+            scan = endScan;
+            parent.postMessage({cmmBytes:scan},'*');
+          }
+          if (b64End <= b64Start || chunkRanges.has(chunkId) ||
+              findBytes(await readBytes(b64End, b64End + SCRIPT_CLOSE.length), SCRIPT_CLOSE) !== 0) throw new Error();
+          chunkRanges.set(chunkId, [b64Start, b64End]);
+          cursor = b64End + SCRIPT_CLOSE.length;
+        }
+
+        const modulePos = await locateMarker(MODULE_OPEN, cursor);
+        if (modulePos < 0) throw new Error();
+
+        const transport = {
+          async readJson(chunkId) {
+            const range = chunkRanges.get(chunkId);
+            if (!range) throw new Error('Missing chunk: ' + chunkId);
+            const [start, end] = range;
+            const step = 1048576; // divisible by 4 Base64 chars
+            let pos = start;
+            const raw = new ReadableStream({
+              async pull(controller) {
+                if (pos >= end) { controller.close(); return; }
+                const next = Math.min(end, pos + step);
+                const sliceBytes = await readBytes(pos, next);
+                pos = next;
+                const b64 = latin1.decode(sliceBytes);
+                if (!b64) return;
+                const bin = atob(b64);
+                const out = new Uint8Array(bin.length);
+                for (let i = 0; i < out.length; i++) out[i] = bin.charCodeAt(i);
+                controller.enqueue(out);
+              }
+            });
+            return new Response(raw.pipeThrough(new DecompressionStream('gzip'))).json();
+          },
+          async readImageUrl(chunkId, mime) {
+            const range = chunkRanges.get(chunkId);
+            if (!range) throw new Error('Missing image chunk: ' + chunkId);
+            const b64 = latin1.decode(await readBytes(range[0], range[1]));
+            return 'data:' + mime + ';base64,' + b64;
+          }
+        };
+        return {sceneTagPos, modulePos, sceneMeta, transport};
+      }
+
+      const scene = await indexScene();
       document.open();
       document.write(prefix);
-      const decoder = new TextDecoder('utf-8',{fatal:true});
-      const data = file.buffer && new Uint8Array(file.buffer);
-      const read = (start, end) => data ? data.subarray(start, end) : file.slice(start, end).arrayBuffer();
       const step = 1048576;
-      let offset = 15;
-      while (file.size - offset > step + 8192) {
-        const bytes = await read(offset, offset + step);
-        document.write(decoder.decode(bytes,{stream:true}));
-        offset += step;
-        parent.postMessage({cmmBytes:offset},'*');
+      if (scene) {
+        window.__CSL_CHUNK_SCENE__ = scene.sceneMeta;
+        window.__CSL_CHUNK_TRANSPORT__ = scene.transport;
+        const {sceneTagPos} = scene;
+        const decoder = new TextDecoder('utf-8', {fatal:true});
+        let offset = 15;
+        while (sceneTagPos - offset > step) {
+          const bytes = await readBytes(offset, offset + step);
+          document.write(decoder.decode(bytes, {stream:true}));
+          offset += step;
+        }
+        document.write(decoder.decode(await readBytes(offset, sceneTagPos)));
+
       }
-      const end = decoder.decode(await read(offset));
+      const tailDecoder = new TextDecoder('utf-8', {fatal:true});
+      let tOff = scene?.modulePos ?? 15;
+      while (file.size - tOff > step + 8192) {
+        const bytes = await readBytes(tOff, tOff + step);
+        document.write(tailDecoder.decode(bytes, {stream:true}));
+        tOff += step;
+      }
+      const end = tailDecoder.decode(await readBytes(tOff, file.size));
       const close = /(?:<\/body>\s*)?<\/html>\s*$/i.exec(end);
       if (!close) throw new Error();
-      // Current standalone exports end their module by registering the
-      // embedded-scene load listener. Subscribe in that lexical scope only;
-      // never evaluate a file expression or expose the map to the parent.
-      const tail = end.slice(0,close.index);
-      const binding = /\b([a-zA-Z_$][\w$]*)\.once\(\s*[`'"]load[`'"][^;]{0,400}window\.__CSL_SCENE__[\s\S]{0,600}?(<\/script>\s*)$/i.exec(tail);
-      if (tail.includes('__cmmObserve')) {
-        document.write(tail);
-      } else if (binding) {
-        document.write(tail.slice(0,-binding[2].length));
-        document.write('\n;window.__cmmObserve?.(' + binding[1] + ');\n' + binding[2]);
-      } else {
-        document.write(tail);
-        parent.postMessage({cmmStage:'legacy'},'*');
-      }
+      const tail = end.slice(0, close.index);
+      document.write(tail);
       document.write(skin);
       document.write(close[0]);
+      parent.postMessage({cmmBytes:file.size},'*');
       parent.postMessage({cmmStage:'parsed'},'*');
       document.close();
     } catch {

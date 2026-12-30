@@ -1,7 +1,12 @@
 """The installation and Home Screen pages use the same LAN origin."""
+import base64
+import gzip
 from http.client import HTTPConnection
 from io import BytesIO
 
+from pathlib import Path
+
+import pytest
 from PIL import Image
 
 from csmodernmap.engine.phone_share import PhoneShare
@@ -46,3 +51,28 @@ def test_scan_url_then_receive_repeatedly(tmp_path):
     finally:
         share.cancel()
     assert share.file.closed and not share.worker.is_alive()
+
+
+def test_file_picker_reads_chunk_in_sandbox(tmp_path):
+    playwright = pytest.importorskip("playwright.sync_api")
+    chunk = base64.b64encode(gzip.compress('"泉都"'.encode())).decode()
+    path = tmp_path / "city.html"
+    path.write_text(f"""<!DOCTYPE html><html><body>
+<script type="application/json" id="cmm-scene">{{"format":"cmm-chunks-v1","manifest":{{}}}}</script>
+<script type="application/octet-stream" data-cmm-chunk="source:city">{chunk}</script>
+<script type="module">
+document.body.dataset.city = await window.__CSL_CHUNK_TRANSPORT__.readJson("source:city");
+</script></body></html>""", encoding="utf8")
+    with playwright.sync_playwright() as pw:
+        if not Path(pw.chromium.executable_path).exists():
+            pytest.skip("Chromium is required for the iOS file picker")
+        share = PhoneShare("127.0.0.1", port=0)
+        try:
+            browser = pw.chromium.launch(headless=True)
+            page = browser.new_page()
+            page.goto(share.origin)
+            page.set_input_files("#picker", path)
+            page.frame_locator("iframe").locator('body[data-city="泉都"]').wait_for(state="attached", timeout=5000)
+            browser.close()
+        finally:
+            share.cancel()

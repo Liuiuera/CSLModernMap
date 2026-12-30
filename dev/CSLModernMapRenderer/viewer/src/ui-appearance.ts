@@ -2,7 +2,17 @@
 // 此模块不依赖地图数据，也不修改场景或主题。
 const query = new URLSearchParams(location.search);
 const host = query.get('desktopUi');
-const desktop = (host === '1' || host === 'winui') && !(globalThis as any).__CSL_SCENE__;
+export function isOfflineEmbedded(): boolean {
+  const g = globalThis as any;
+  return Boolean(
+    g.__CSL_SCENE__ ||
+    g.__CSL_CHUNK_SCENE__ ||
+    (typeof document !== 'undefined' && document.getElementById('cmm-scene'))
+  );
+}
+
+const offlineEmbedded = isOfflineEmbedded();
+const desktop = (host === '1' || host === 'winui') && !offlineEmbedded;
 
 export function setUiAppearance(appearance: unknown): void {
   if (!desktop) return;
@@ -48,7 +58,7 @@ export function observeMapAppearance(sync: () => void): void {
 
 if (desktop) setUiAppearance(query.get('uiAppearance'));
 else {
-  if ((globalThis as any).__CSL_SCENE__) {
+  if (offlineEmbedded) {
     try {
       const saved = localStorage.getItem(storageKey);
       if (saved === 'light' || saved === 'dark') preference = saved;

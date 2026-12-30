@@ -2,7 +2,9 @@ from playwright.sync_api import sync_playwright
 from mmap import mmap, ACCESS_READ
 import os
 from pathlib import Path
-from urllib.parse import urlparse
+import base64
+import gzip
+from urllib.parse import unquote, urlparse
 base = Path(__file__).resolve().parent
 out = base/'build/screenshots'
 out.mkdir(parents=True, exist_ok=True)
@@ -11,18 +13,39 @@ if not os.environ.get('CMM_QUAN_HTML'):
     raise SystemExit('Set CMM_QUAN_HTML to a local 泉都 HTML export before running layout checks.')
 with Path(os.environ['CMM_QUAN_HTML']).open('rb') as src:
     with mmap(src.fileno(), 0, access=ACCESS_READ) as html:
-        marker = b'<script>window.__CSL_SCENE__='
+        marker = b'<script type="application/json" id="cmm-scene">'
         start = html.find(marker)
         assert start >= 0
         start += len(marker)
-        end = html.find(b';</script>', start)
+        end = html.find(b'</script>', start)
         assert end > start
-        scene = html[start:end]
+        scene = bytes(html[start:end])
+        chunks = {}
+        chunk_open = b'<script type="application/octet-stream" data-cmm-chunk="'
+        pos = end + len(b'</script>')
+        while True:
+            c_start = html.find(chunk_open, pos)
+            if c_start < 0:
+                break
+            id_start = c_start + len(chunk_open)
+            id_end = html.find(b'">', id_start)
+            c_id = bytes(html[id_start:id_end]).decode('ascii')
+            b_start = id_end + 2
+            b_end = html.find(b'</script>', b_start)
+            chunks[c_id] = bytes(html[b_start:b_end])
+            pos = b_end + len(b'</script>')
 def local(r):
     u=urlparse(r.request.url)
     k=u.path.lstrip('/')
     if u.netloc!='appassets.androidplatform.net': return r.abort()
-    if k=='map.json': return r.fulfill(content_type='application/json',body=scene)
+    if k in ('current/scene.json', 'incoming/scene.json'): return r.fulfill(content_type='application/json',body=scene)
+    if k.startswith(('current/chunks/', 'incoming/chunks/')):
+        cid = unquote(k.split('/chunks/', 1)[1])
+        if cid not in chunks: return r.abort()
+        raw = base64.b64decode(chunks[cid])
+        if cid.startswith(('image:', 'paired-image:')):
+            return r.fulfill(content_type='image/png', body=raw)
+        return r.fulfill(content_type='application/json', body=gzip.decompress(raw))
     if k in ['index.html','preview-errors.js','boot.js','assets/phone.js','assets/phone.css','assets/maplibre-gl-csp-worker.js']: return r.fulfill(path=index/k)
     r.abort()
 with sync_playwright() as tool:

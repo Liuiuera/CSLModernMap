@@ -19,12 +19,25 @@ from .export_region import output_rotation
 # Vite 哈希产物文件名（index-*.js / index-*.css / maplibre-gl-csp-worker.js）
 _JS_RE = re.compile(r'src="\./assets/(index-[^"]+\.js)"')
 _CSS_RE = re.compile(r'href="\./assets/(index-[^"]+\.css)"')
-_FEATURE_COLOR_FIELDS = {"buildings.geojson": "poiColor", "pois.geojson": "labelColor",
-                         "transitViewPois.geojson": "labelColor"}
+_FEATURE_COLOR_FIELDS = {
+    "buildings.geojson": ("poiColor", "outerPoiColor"),
+    "functionalAreas.geojson": ("poiColor",),
+    "pois.geojson": ("labelColor",),
+    "transitViewPois.geojson": ("labelColor",),
+}
+_CHUNK_RE = re.compile(
+    r'<script\s+type="application/octet-stream"\s+data-cmm-chunk="([^"]+)">([A-Za-z0-9+/=]*)</script>'
+)
+_SCENE_TAG_START = '<script type="application/json" id="cmm-scene">'
 
 
 def _json_text(value: Any) -> str:
     return json.dumps(value, ensure_ascii=False, separators=(",", ":"))
+
+
+def _safe_json_script(value: Any) -> str:
+    """生成合法 RFC 8259 JSON 并转义 '<'，既可安全内联于 <script type=application/json> 又可按原始字节流直读。"""
+    return _json_text(value).replace("<", "\\u003c")
 
 
 def _escape_script(text: str) -> str:
@@ -214,32 +227,6 @@ def render_export_html(payload: dict, viewer_dist: Path, city: str = "") -> str:
     return "".join(_html_parts(payload, viewer_dist, city))
 
 
-def _json_parts(value, sources=(), geo=None):
-    """仅在完整的 JSON 项之间切分，保留字典顺序和数字精度。"""
-    is_source_table = any(value is table for table in sources)
-    if isinstance(value, list) and len(value) > 512:
-        yield "["
-        for start in range(0, len(value), 512):
-            if start:
-                yield ","
-            yield _json_text(value[start:start+512])[1:-1]
-        yield "]"
-    elif isinstance(value, dict) and (is_source_table or (
-            len(value) <= 64 and all(isinstance(k, str) for k in value))):
-        yield "{"
-        for i, (key, item) in enumerate(value.items()):
-            if i:
-                yield ","
-            yield _json_text(key) + ":"
-            if is_source_table:
-                yield from _source_parts(key, item, geo)
-            else:
-                yield from _json_parts(item, sources, geo)
-        yield "}"
-    else:
-        yield _json_text(value)
-
-
 def _export_source(source, geo):
     if isinstance(source, Path):
         from .export_clip import clip_collection
@@ -249,12 +236,18 @@ def _export_source(source, geo):
     return source
 
 
-def _source_parts(name, source, geo):
+def _encode_source_gzip_b64(source: Any, geo) -> str:
     source = _export_source(source, geo)
-    # Compress each source independently. The viewer opens optional layers on demand.
     raw = source if isinstance(source, str) else _json_text(source)
     packed = gzip.compress(raw.encode("utf-8"), compresslevel=3, mtime=0)
-    yield '{"gzip":"' + base64.b64encode(packed).decode("ascii") + '"}'
+    return base64.b64encode(packed).decode("ascii")
+
+
+def _strip_data_uri_b64(data_uri: str) -> tuple[str, str]:
+    if data_uri.startswith("data:") and ";base64," in data_uri:
+        header, b64 = data_uri.split(";base64,", 1)
+        return header[5:], b64
+    return "image/png", data_uri
 
 
 def city_summary(document):
@@ -282,7 +275,41 @@ def _html_parts(payload, viewer_dist, city, summary=None):
         notices.append(f"<!-- {label}\n{notice}\n-->")
     licenses = "\n".join(notices)
     # Keep the city details in the first block so a local library can read them without loading the scene.
-    details = _json_text({"city": city, **(summary or {})}).replace("<", "\\u003c")
+    details = _safe_json_script({"city": city, **(summary or {})})
+    manifest = payload["manifest"]
+    geo = manifest["world"]["geoBounds"] if "exportRegion" in manifest else None
+    embedded = payload["embedded"]
+    image_mimes: dict[str, str] = {}
+    image_chunks: list[tuple[str, str]] = []
+    for img_name, uri in embedded["images"].items():
+        mime, b64 = _strip_data_uri_b64(uri)
+        image_mimes[img_name] = mime
+        image_chunks.append((f"image:{img_name}", b64))
+
+    scene_meta: dict[str, Any] = {
+        "format": "cmm-chunks-v1",
+        "manifest": manifest,
+        "poiAtlasIndex": embedded["poiAtlasIndex"],
+        "sources": list(embedded["sources"].keys()),
+        "images": image_mimes,
+    }
+    paired = payload.get("pairedTheme")
+    paired_image_chunks: list[tuple[str, str]] = []
+    if paired:
+        p_emb = paired["embedded"]
+        p_img_mimes: dict[str, str] = {}
+        for img_name, uri in p_emb["images"].items():
+            mime, b64 = _strip_data_uri_b64(uri)
+            p_img_mimes[img_name] = mime
+            paired_image_chunks.append((f"paired-image:{img_name}", b64))
+        scene_meta["pairedTheme"] = {
+            "dark": paired["dark"],
+            "manifest": paired["manifest"],
+            "poiAtlasIndex": p_emb["poiAtlasIndex"],
+            "sources": list(p_emb["sources"].keys()),
+            "images": p_img_mimes,
+        }
+
     yield f"""<!DOCTYPE html>
 <html lang="{escape(i18n.LANG, quote=True)}">
 <head>
@@ -301,19 +328,69 @@ def _html_parts(payload, viewer_dist, city, summary=None):
 <div id="status" hidden></div>
 <script>{_escape_script(startup_errors)}</script>
 <script>window.__CSL_SCENE_WORKER_SRC__={worker_json};</script>
-<script>window.__CSL_SCENE__="""
-    manifest = payload["manifest"]
-    geo = manifest["world"]["geoBounds"] if "exportRegion" in manifest else None
-    sources = (payload["embedded"]["sources"],)
-    if paired := payload.get("pairedTheme"):
-        sources += (paired["embedded"]["sources"],)
-    for part in _json_parts(payload, sources, geo):
-        yield _escape_script(part)
-    yield f""";</script>
-<script type="module">{_escape_script(js)}</script>
+{_SCENE_TAG_START}{_safe_json_script(scene_meta)}</script>
+"""
+    for name, src in embedded["sources"].items():
+        b64 = _encode_source_gzip_b64(src, geo)
+        yield f'<script type="application/octet-stream" data-cmm-chunk="source:{escape(name, quote=True)}">{b64}</script>\n'
+    for chunk_id, b64 in image_chunks:
+        yield f'<script type="application/octet-stream" data-cmm-chunk="{escape(chunk_id, quote=True)}">{b64}</script>\n'
+    if paired:
+        for name, src in paired["embedded"]["sources"].items():
+            b64 = _encode_source_gzip_b64(src, geo)
+            yield f'<script type="application/octet-stream" data-cmm-chunk="paired-source:{escape(name, quote=True)}">{b64}</script>\n'
+        for chunk_id, b64 in paired_image_chunks:
+            yield f'<script type="application/octet-stream" data-cmm-chunk="{escape(chunk_id, quote=True)}">{b64}</script>\n'
+    yield f"""<script type="module">{_escape_script(js)}</script>
 </body>
 </html>
 """
+
+
+def read_export_html(html: str | bytes) -> dict[str, Any]:
+    """从分块离线 HTML 中还原逻辑场景结构（供测试与诊断工具校验）。"""
+    text = html if isinstance(html, str) else bytes(html).decode("utf-8")
+    start = text.find(_SCENE_TAG_START)
+    if start < 0:
+        marker = "<script>window.__CSL_SCENE__="
+        start = text.find(marker)
+        end = text.find(";</script>", start + len(marker))
+        if start < 0 or end < 0:
+            raise ValueError("Missing cmm-scene metadata block")
+        return json.loads(text[start + len(marker):end])
+    start += len(_SCENE_TAG_START)
+    end = text.find("</script>", start)
+    if end < 0:
+        raise ValueError("Unterminated cmm-scene metadata block")
+    meta = json.loads(text[start:end])
+    chunks = dict(_CHUNK_RE.findall(text[end:]))
+
+    def build_embedded(info: dict[str, Any], prefix: str) -> dict[str, Any]:
+        src_prefix = f"{prefix}source:"
+        img_prefix = f"{prefix}image:"
+        sources = {name: {"gzip": chunks[src_prefix + name]} for name in info.get("sources", ())}
+        images = {
+            name: f"data:{mime};base64,{chunks[img_prefix + name]}"
+            for name, mime in info.get("images", {}).items()
+        }
+        return {
+            "sources": sources,
+            "images": images,
+            "poiAtlasIndex": info.get("poiAtlasIndex", {}),
+        }
+
+    result: dict[str, Any] = {
+        "manifest": meta["manifest"],
+        "embedded": build_embedded(meta, ""),
+    }
+    if "pairedTheme" in meta:
+        p_meta = meta["pairedTheme"]
+        result["pairedTheme"] = {
+            "dark": p_meta["dark"],
+            "manifest": p_meta["manifest"],
+            "embedded": build_embedded(p_meta, "paired-"),
+        }
+    return result
 
 
 def _same_resource(first, second):
@@ -322,7 +399,9 @@ def _same_resource(first, second):
     return first == second
 
 
-def _feature_color_override(shared, alternate, field, geo):
+def _feature_color_override(shared, alternate, fields, geo):
+    if isinstance(fields, str):
+        fields = (fields,)
     shared = _export_source(shared, geo)
     alternate = _export_source(alternate, geo)
     base_features = shared["features"]
@@ -332,17 +411,32 @@ def _feature_color_override(shared, alternate, field, geo):
     if {k: v for k, v in shared.items() if k != "features"} != {
             k: v for k, v in alternate.items() if k != "features"}:
         return alternate
-    colors = []
+    field_set = set(fields)
     for base, other in zip(base_features, other_features):
         if {k: v for k, v in base.items() if k != "properties"} != {
                 k: v for k, v in other.items() if k != "properties"}:
             return alternate
         base_props, other_props = base["properties"], other["properties"]
-        if base_props.keys() != other_props.keys() or any(
-                value != other_props[k] for k, value in base_props.items() if k != field):
+        if (base_props.keys() - field_set) != (other_props.keys() - field_set):
             return alternate
-        colors.append(other_props.get(field))
-    return {"featureColorField": field, "colors": colors}
+        if any(base_props[k] != other_props[k] for k in (base_props.keys() - field_set)):
+            return alternate
+    changed_fields = [
+        f for f in fields
+        if any(b["properties"].get(f) != o["properties"].get(f)
+               for b, o in zip(base_features, other_features))
+    ]
+    if not changed_fields:
+        return None
+    if len(changed_fields) == 1:
+        field = changed_fields[0]
+        return {"featureColorField": field, "colors": [o["properties"].get(field) for o in other_features]}
+    return {
+        "featureColorFields": {
+            field: [o["properties"].get(field) for o in other_features]
+            for field in changed_fields
+        }
+    }
 
 
 def _add_paired_theme(payload, alternate, dark):
@@ -358,6 +452,8 @@ def _add_paired_theme(payload, alternate, dark):
                     continue
                 if section == "sources" and name in _FEATURE_COLOR_FIELDS:
                     data = _feature_color_override(shared[name], data, _FEATURE_COLOR_FIELDS[name], geo)
+                    if data is None:
+                        continue
             differences[name] = data
         alternate["embedded"][section] = differences
     payload["pairedTheme"] = {"dark": dark, **alternate}

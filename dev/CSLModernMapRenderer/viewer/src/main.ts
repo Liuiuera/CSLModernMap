@@ -24,8 +24,8 @@ import {SearchMap} from './search-map';
 import type {SearchFeature} from './preview-search';
 import { queryRenderedFeatures, queryRenderedFeaturesOnce, setFeatureQueryErrorHandler } from './rendered-features';
 import {ArtworkView, type ArtworkDelivery, type ArtworkTool, type ArtworkObserveAction, type ArtworkPick} from './artwork-view';
-import {embeddedProvider, httpProvider, type ResourceProvider,
-  type FullTheme, type SceneManifest, type EmbeddedPayload} from './scene-resources';
+import {chunkedProvider, embeddedProvider, httpProvider, resolveOfflineBoot, type ResourceProvider,
+  type FullTheme, type SceneManifest, type EmbeddedPayload, type ChunkedSceneMeta, type ChunkTransport, type ResolvedOfflineBoot} from './scene-resources';
 import {fromGeo, geoBounds, geoCorners} from './routing/geometry';
 import {buildRoadLayers, roadFilter, roadColor, roadWidth,
   navigationWidth, navigationWidthMeters, trafficLayers, indexTrafficProfiles, trafficStyles, trafficColor,
@@ -39,8 +39,6 @@ import {installMapControls, savedSizes} from './map-controls';
 import {browseCamera} from './browse-camera';
 import './responsive.css';
 
-// 单文件导出模式：整份场景（manifest + sources + 图片）已内联在
-// window.__CSL_SCENE__ 中，worker 源码由 __CSL_SCENE_WORKER_SRC__ 提供。
 const QUALITY_SAMPLE = new URLSearchParams(window.location.search).has('qualitySample');
 if (QUALITY_SAMPLE) {
   const read = async (path: string) => {
@@ -56,10 +54,11 @@ if (QUALITY_SAMPLE) {
   window.__CSL_SCENE_WORKER_SRC__ = worker;
   document.body.classList.add('quality-sample');
 }
-const EMBEDDED = !!window.__CSL_SCENE__;
+const offlineBoot = resolveOfflineBoot();
+const EMBEDDED = offlineBoot !== null;
 const browsing = EMBEDDED && !QUALITY_SAMPLE;
 // 导出时指定的初始区域有自己的取景和裁剪边界。
-const coverMap = browsing && !window.__CSL_SCENE__!.manifest.initialRegion;
+const coverMap = browsing && !offlineBoot!.manifest.initialRegion;
 void setLanguage(document.documentElement.lang || 'zh-CN');
 if (EMBEDDED) {
   try {
@@ -93,6 +92,7 @@ declare global { interface Window { cslPreview: { dispatch: (command: PreviewCom
     addEventListener: (name: string, listener: (event: MessageEvent) => void) => void } };
   webkit?: { messageHandlers?: { cslPreview?: { postMessage: (message: unknown) => void } } };
   __cmmObserve?: (map: MapLibreMap) => void;
+  __CSL_CHUNK_SCENE__?: ChunkedSceneMeta; __CSL_CHUNK_TRANSPORT__?: ChunkTransport;
   __CSL_SCENE__?: EmbeddedPayload; __CSL_SCENE_WORKER_SRC__?: string;
   __CSL_PREVIEW_QUALITY__?: PreviewQuality;
   __CSL_NATIVE_CAMERA__?: () => {enabled: boolean; pitch: number; bearing: number; moving: boolean; extrusion: boolean} } }
@@ -114,7 +114,7 @@ const sourceIds: Record<string, string> = { roads: 'roads',
   inspectorSelection: 'inspector-selection', searchSelection: 'search-selection',
   buildingHighlight: 'building-highlight' };
 let initialQualityRecovery: string[] = [];
-let previewQuality = EMBEDDED ? savedSizes(htmlPreviewQuality(window.__CSL_SCENE__!.manifest.htmlQuality ?? 'standard'))
+let previewQuality = EMBEDDED ? savedSizes(htmlPreviewQuality(offlineBoot!.manifest.htmlQuality ?? 'standard'))
   : readPreviewQuality(window.__CSL_PREVIEW_QUALITY__ ?? DEFAULT_PREVIEW_QUALITY,
       DEFAULT_PREVIEW_QUALITY, fields => { initialQualityRecovery = fields; });
 const railwayLayers: string[] = [];
@@ -240,7 +240,7 @@ function reportQueryFailure(error: unknown): void {
 }
 setFeatureQueryErrorHandler(reportQueryFailure);
 i18n.on('languageChanged', () => { queryNotice.textContent = i18n.t('viewer_query_skipped'); });
-const smooth = browsing && window.__CSL_SCENE__!.manifest.htmlQuality === 'smooth';
+const smooth = browsing && offlineBoot!.manifest.htmlQuality === 'smooth';
 const transparentOutline = 'rgba(0,0,0,0)';
 const fastBuildingOutline = () => smooth && !artworkBrowseTheme;
 const mobileSmooth = smooth && matchMedia('(pointer: coarse)').matches;
@@ -2515,7 +2515,9 @@ async function loadScene(provider: ResourceProvider, requestedRevision: number,
     if (!needs(key)) return;
     schedule(key, async () => {
       const id = key + '-image';
-      const image = {url: provider.imageUrlFor(url), coordinates: corners as [[number,number],[number,number],[number,number],[number,number]]};
+      const resolvedUrl = await provider.imageUrlFor(url);
+      if (!current()) return;
+      const image = {url: resolvedUrl, coordinates: corners as [[number,number],[number,number],[number,number],[number,number]]};
       const source = map.getSource(id) as maplibregl.ImageSource | undefined;
       if (source) source.updateImage(image); else map.addSource(id, {type:'image', ...image});
       if (!map.getLayer(key)) {
@@ -3012,31 +3014,35 @@ window.addEventListener('keydown', event => {
     if (!event.repeat) { event.preventDefault(); postEvent('exitImmersive'); }
   } else clearInspectorSelection();
 });
-async function loadEmbeddedScene(payload: EmbeddedPayload): Promise<void> {
-  const revision = payload.manifest.revision;
+async function loadOfflineBoot(boot: ResolvedOfflineBoot): Promise<void> {
+  const baseManifest = boot.manifest;
+  const revision = baseManifest.revision;
   currentRevision = Math.max(currentRevision, revision);
-  const paired = payload.pairedTheme;
-  let alternate = paired?.dark === prefersDark();
-  // Start with the matching resources so the first frame already has the requested colors.
-  const provider = (useAlternate: boolean, revision: number, layers: Record<string, boolean>) => {
-    const variant = useAlternate ? paired : undefined;
-    const manifest = {...(variant ?? payload).manifest, revision, layers: {...layers}};
-    return embeddedProvider({...payload, manifest}, variant);
+  outputRotation = ((Number(baseManifest.rotation) || 0) % 360 + 360) % 360;
+  const pairedDark = boot.kind === 'chunked' ? boot.meta.pairedTheme?.dark : boot.payload.pairedTheme?.dark;
+  const hasPaired = pairedDark !== undefined;
+  let alternate = hasPaired && pairedDark === prefersDark();
+  const provider = (useAlternate: boolean, rev: number, layers: Record<string, boolean>) => {
+    if (boot.kind === 'chunked') {
+      const target = useAlternate && boot.meta.pairedTheme ? boot.meta.pairedTheme : boot.meta;
+      const manifest = {...target.manifest, revision: rev, layers: {...layers}};
+      return chunkedProvider(boot.meta, boot.transport, useAlternate, manifest);
+    }
+    const variant = useAlternate ? boot.payload.pairedTheme : undefined;
+    const manifest = {...(variant ?? boot.payload).manifest, revision: rev, layers: {...layers}};
+    return embeddedProvider({...boot.payload, manifest}, variant);
   };
-  await loadScene(provider(alternate, revision, payload.manifest.layers), revision);
-  // 单文件导出：角度随 manifest 一起来（导出页没有宿主在旁边发命令）。
-  // 下面这次适配也带上朝向，否则刚设好的角度会被 fitBounds 按正北抹掉。
-  if (payload.manifest.view) setContextMode(payload.manifest.view.mode, payload.manifest.view.options);
-  applyOutputRotation(Number(payload.manifest.rotation ?? 0));
+  await loadScene(provider(alternate, revision, baseManifest.layers), revision);
+  if (baseManifest.view) setContextMode(baseManifest.view.mode, baseManifest.view.options);
+  map.setBearing(outputBearing(outputRotation));
   fitBounds();
-  if (!paired) return;
+  if (!hasPaired) return;
   let switching = false;
   observeMapAppearance(async () => {
     if (switching) return;
     switching = true;
     try {
-      // A second preference change can arrive while the previous scene is loading.
-      while (alternate !== (paired.dark === prefersDark())) {
+      while (alternate !== (pairedDark === prefersDark())) {
         const next = currentRevision + 1;
         await loadScene(provider(!alternate, next, currentManifest!.layers), next, undefined, false, '', true);
         alternate = !alternate;
@@ -3055,8 +3061,8 @@ function reportQualityRecovery(fields: string[]): void {
 }
 map.once('load', () => {
   mapStarted = true;
-  if (EMBEDDED && window.__CSL_SCENE__) {
-    void loadEmbeddedScene(window.__CSL_SCENE__).catch(reportError);
+  if (EMBEDDED && offlineBoot) {
+    void loadOfflineBoot(offlineBoot).catch(reportError);
   } else {
     setError('');
     postEvent('ready');

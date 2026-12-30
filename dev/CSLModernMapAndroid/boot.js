@@ -1,5 +1,6 @@
 const note = (what, data = "") => console.info("CMM", what, Math.round(performance.now()), data);
 let importing = location.search === "?import";
+let activePrefix = importing ? "./incoming" : "./current";
 async function showError(message, discard = importing) {
   if (discard) {
     importing = false;
@@ -21,24 +22,37 @@ window.webkit = {messageHandlers:{cslPreview:{postMessage(e) {
   if (e.type === "renderError" && e.fatal) showError(e.message);
   if (importing && e.type === "sceneLoaded") {
     importing = false;
-    read("./accept", {method: "POST"}).then(() => history.replaceState(null, "", "./index.html"))
-      .catch(() => showError("无法保存地图，请检查储存空间。", true));
+    read("./accept", {method: "POST"}).then(() => {
+      activePrefix = "./current";
+      history.replaceState(null, "", "./index.html");
+    }).catch(() => showError("无法保存地图，请检查储存空间。", true));
   }
 }}}};
 async function read(path, options) {
-  const r=await fetch(path, options);
-  if (!r.ok) throw Error(path+" HTTP "+r.status);
+  const r = await fetch(path, options);
+  if (!r.ok) throw Error(path + " HTTP " + r.status);
   return r;
 }
 note("viewport", [innerWidth,innerHeight,devicePixelRatio].join(" x "));
 try {
-  const [s,w] = await Promise.all([read(importing ? "./incoming.json" : "./map.json").then(r=>r.json()),read("./assets/maplibre-gl-csp-worker.js").then(r=>r.text())]);
-  note("parsed", s.manifest.sceneId);
-  window.__CSL_SCENE__=s;
-  window.__CSL_SCENE_WORKER_SRC__=w;
-  // Android uses the native host so the CMM home screen is placed on the
-  // activity stack. The URL fallback keeps the same entry usable in the
-  // standalone Android preview and local layout harness.
+  const [meta, w] = await Promise.all([
+    read(activePrefix + "/scene.json").then(r => r.json()),
+    read("./assets/maplibre-gl-csp-worker.js").then(r => r.text()),
+  ]);
+  note("parsed", meta.manifest.sceneId);
+  if (meta.embedded) {
+    window.__CSL_SCENE__ = meta;
+  } else {
+    if (meta.format !== 'cmm-chunks-v1') throw Error("Unsupported map format");
+    window.__CSL_CHUNK_SCENE__ = meta;
+    window.__CSL_CHUNK_TRANSPORT__ = {
+      readJson: (chunkId, signal) =>
+        read(`${activePrefix}/chunks/${encodeURIComponent(chunkId)}`, {signal}).then(r => r.json()),
+      readImageUrl: chunkId =>
+        `${activePrefix}/chunks/${encodeURIComponent(chunkId)}`,
+    };
+  }
+  window.__CSL_SCENE_WORKER_SRC__ = w;
   window.cmmOpenMap = () => {
     if (window.CMM?.openMain) window.CMM.openMain();
     else location.assign("./import");

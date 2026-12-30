@@ -412,8 +412,9 @@ def test_html_scene(view, theme, alternate_dark, invoke, tmp_path):
         args.extend(["--line", 1, "--transit-types", "Bus", "--transit-mask", 0.37])
     result = invoke(*args)["data"]
     assert result["bytes"] == target.stat().st_size and result["quality"] == "fine"
+    from csmodernmap.web_export_v2 import read_export_html
     text = target.read_text(encoding="utf-8")
-    scene, _ = json.JSONDecoder().raw_decode(text.split("<script>window.__CSL_SCENE__=", 1)[1])
+    scene = read_export_html(text)
     manifest = scene["manifest"]
     assert manifest["completion"] == "complete"
     assert manifest["theme"]["water"]["fill"] == "#00AA77" and manifest["theme"]["label"]["size"] == 16
