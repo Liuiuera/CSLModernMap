@@ -4915,18 +4915,3 @@ msgstr "地圖引擎回報錯誤"
 
 msgid "ios.phone.stage.csp"
 msgstr "遭內容安全政策封鎖"
-
-msgid "ios.phone.stage.legacy"
-msgstr "此匯出檔未提供影格觀測功能"
-
-msgid "ios.phone.map_usable"
-msgstr "地圖可操作，引擎尚未回報閒置。"
-
-msgid "ios.phone.legacy_ready"
-msgstr "控制項和 Worker 已回應。此匯出檔無法確認第一幀。"
-
-msgid "ios.phone.map_reading"
-msgstr "讀取地圖"
-
-msgid "ios.phone.dismiss"
-msgstr "收合"

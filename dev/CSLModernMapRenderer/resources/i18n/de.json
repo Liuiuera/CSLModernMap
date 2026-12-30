@@ -1614,10 +1614,5 @@
   "ios.phone.stage.workerFail": "Worker konnte nicht erstellt werden",
   "ios.phone.stage.workerError": "Worker-Fehler",
   "ios.phone.stage.viewerError": "Karten-Engine meldet einen Fehler",
-  "ios.phone.stage.csp": "Durch Inhaltssicherheitsrichtlinie blockiert",
-  "ios.phone.stage.legacy": "Dieser Export kann gerenderte Frames nicht melden",
-  "ios.phone.map_usable": "Die Karte ist bedienbar. Die Engine hat noch keinen Leerlauf gemeldet.",
-  "ios.phone.legacy_ready": "Bedienelemente und Worker haben geantwortet. Dieser Export kann den ersten Frame nicht bestätigen.",
-  "ios.phone.map_reading": "Karte wird gelesen",
-  "ios.phone.dismiss": "Ausblenden"
+  "ios.phone.stage.csp": "Durch Inhaltssicherheitsrichtlinie blockiert"
 }

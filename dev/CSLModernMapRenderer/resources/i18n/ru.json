@@ -1614,10 +1614,5 @@
   "ios.phone.stage.workerFail": "Не удалось создать поток Worker",
   "ios.phone.stage.workerError": "Ошибка потока Worker",
   "ios.phone.stage.viewerError": "Движок карты сообщил об ошибке",
-  "ios.phone.stage.csp": "Заблокировано политикой безопасности содержимого",
-  "ios.phone.stage.legacy": "Этот экспорт не сообщает об отрисованных кадрах",
-  "ios.phone.map_usable": "Картой можно пользоваться. Движок ещё не сообщил о переходе в режим ожидания.",
-  "ios.phone.legacy_ready": "Управление и Worker ответили. Этот экспорт не может подтвердить первый кадр.",
-  "ios.phone.map_reading": "Чтение карты",
-  "ios.phone.dismiss": "Скрыть"
+  "ios.phone.stage.csp": "Заблокировано политикой безопасности содержимого"
 }

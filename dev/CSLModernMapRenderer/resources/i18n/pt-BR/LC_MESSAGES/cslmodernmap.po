@@ -5037,18 +5037,3 @@ msgstr "O motor do mapa relatou um erro"
 
 msgid "ios.phone.stage.csp"
 msgstr "Bloqueado pela política de segurança de conteúdo"
-
-msgid "ios.phone.stage.legacy"
-msgstr "Esta exportação não informa os quadros renderizados"
-
-msgid "ios.phone.map_usable"
-msgstr "O mapa pode ser usado. O motor ainda não informou que está ocioso."
-
-msgid "ios.phone.legacy_ready"
-msgstr "Os controles e o worker responderam. Esta exportação não pode confirmar o primeiro quadro."
-
-msgid "ios.phone.map_reading"
-msgstr "Lendo o mapa"
-
-msgid "ios.phone.dismiss"
-msgstr "Ocultar"

@@ -4915,18 +4915,3 @@ msgstr "マップエンジンでエラーが発生しました"
 
 msgid "ios.phone.stage.csp"
 msgstr "コンテンツセキュリティポリシーによりブロックされました"
-
-msgid "ios.phone.stage.legacy"
-msgstr "この書き出し形式では描画済みのフレームを通知できません"
-
-msgid "ios.phone.map_usable"
-msgstr "マップは操作できます。エンジンの待機状態はまだ通知されていません。"
-
-msgid "ios.phone.legacy_ready"
-msgstr "操作コントロールと Worker が応答しました。この書き出し形式では最初のフレームを確認できません。"
-
-msgid "ios.phone.map_reading"
-msgstr "マップを読み込み中"
-
-msgid "ios.phone.dismiss"
-msgstr "閉じる"

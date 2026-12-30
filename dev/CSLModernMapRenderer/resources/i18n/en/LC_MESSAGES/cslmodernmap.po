@@ -5002,18 +5002,3 @@ msgstr "Map engine reported an error"
 
 msgid "ios.phone.stage.csp"
 msgstr "Blocked by the content security policy"
-
-msgid "ios.phone.stage.legacy"
-msgstr "This export cannot report rendered frames"
-
-msgid "ios.phone.map_usable"
-msgstr "The map can be used. The engine has not reported that it is idle."
-
-msgid "ios.phone.legacy_ready"
-msgstr "The controls and worker responded. This export cannot confirm the first frame."
-
-msgid "ios.phone.map_reading"
-msgstr "Reading map"
-
-msgid "ios.phone.dismiss"
-msgstr "Hide"

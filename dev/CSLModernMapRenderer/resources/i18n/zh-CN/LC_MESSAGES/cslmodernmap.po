@@ -5161,18 +5161,3 @@ msgstr "地图引擎显示错误"
 
 msgid "ios.phone.stage.csp"
 msgstr "安全策略拦截"
-
-msgid "ios.phone.stage.legacy"
-msgstr "此导出未提供帧观测入口"
-
-msgid "ios.phone.map_usable"
-msgstr "地图可操作，后台尚未报告空闲。"
-
-msgid "ios.phone.legacy_ready"
-msgstr "控件和 Worker 已响应，此导出暂时无法确认首帧。"
-
-msgid "ios.phone.map_reading"
-msgstr "读入地图"
-
-msgid "ios.phone.dismiss"
-msgstr "收起"

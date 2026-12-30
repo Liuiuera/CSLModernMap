@@ -1614,10 +1614,5 @@
   "ios.phone.stage.workerFail": "Worker creation failed",
   "ios.phone.stage.workerError": "Worker error",
   "ios.phone.stage.viewerError": "Map engine reported an error",
-  "ios.phone.stage.csp": "Blocked by the content security policy",
-  "ios.phone.stage.legacy": "This export cannot report rendered frames",
-  "ios.phone.map_usable": "The map can be used. The engine has not reported that it is idle.",
-  "ios.phone.legacy_ready": "The controls and worker responded. This export cannot confirm the first frame.",
-  "ios.phone.map_reading": "Reading map",
-  "ios.phone.dismiss": "Hide"
+  "ios.phone.stage.csp": "Blocked by the content security policy"
 }

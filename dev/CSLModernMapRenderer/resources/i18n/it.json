@@ -1614,10 +1614,5 @@
   "ios.phone.stage.workerFail": "Creazione del worker non riuscita",
   "ios.phone.stage.workerError": "Errore del worker",
   "ios.phone.stage.viewerError": "Il motore della mappa ha segnalato un errore",
-  "ios.phone.stage.csp": "Bloccato dai criteri di sicurezza dei contenuti",
-  "ios.phone.stage.legacy": "Questa esportazione non segnala i fotogrammi renderizzati",
-  "ios.phone.map_usable": "La mappa è utilizzabile. Il motore non ha ancora segnalato di essere inattivo.",
-  "ios.phone.legacy_ready": "I comandi e il worker hanno risposto. Questa esportazione non può confermare il primo fotogramma.",
-  "ios.phone.map_reading": "Lettura della mappa",
-  "ios.phone.dismiss": "Nascondi"
+  "ios.phone.stage.csp": "Bloccato dai criteri di sicurezza dei contenuti"
 }

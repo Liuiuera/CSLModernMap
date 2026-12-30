@@ -5056,18 +5056,3 @@ msgstr "El motor de mapas notificó un error"
 
 msgid "ios.phone.stage.csp"
 msgstr "Bloqueado por la política de seguridad del contenido"
-
-msgid "ios.phone.stage.legacy"
-msgstr "Esta exportación no puede notificar los fotogramas renderizados"
-
-msgid "ios.phone.map_usable"
-msgstr "El mapa se puede usar. El motor aún no ha indicado que esté en reposo."
-
-msgid "ios.phone.legacy_ready"
-msgstr "Los controles y el worker respondieron. Esta exportación no puede confirmar el primer fotograma."
-
-msgid "ios.phone.map_reading"
-msgstr "Leyendo el mapa"
-
-msgid "ios.phone.dismiss"
-msgstr "Ocultar"

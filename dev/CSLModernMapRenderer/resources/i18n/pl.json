@@ -1614,10 +1614,5 @@
   "ios.phone.stage.workerFail": "Nie udało się utworzyć workera",
   "ios.phone.stage.workerError": "Błąd workera",
   "ios.phone.stage.viewerError": "Silnik mapy zgłosił błąd",
-  "ios.phone.stage.csp": "Zablokowane przez zasady bezpieczeństwa treści",
-  "ios.phone.stage.legacy": "Ten eksport nie zgłasza wyrenderowanych klatek",
-  "ios.phone.map_usable": "Z mapy można korzystać. Silnik jeszcze nie zgłosił bezczynności.",
-  "ios.phone.legacy_ready": "Sterowanie i worker odpowiedziały. Ten eksport nie może potwierdzić pierwszej klatki.",
-  "ios.phone.map_reading": "Odczytywanie mapy",
-  "ios.phone.dismiss": "Ukryj"
+  "ios.phone.stage.csp": "Zablokowane przez zasady bezpieczeństwa treści"
 }

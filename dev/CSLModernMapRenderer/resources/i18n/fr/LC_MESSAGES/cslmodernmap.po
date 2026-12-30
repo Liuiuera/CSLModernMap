@@ -5064,18 +5064,3 @@ msgstr "Le moteur de carte a signalé une erreur"
 
 msgid "ios.phone.stage.csp"
 msgstr "Bloqué par la politique de sécurité du contenu"
-
-msgid "ios.phone.stage.legacy"
-msgstr "Cet export ne signale pas les images rendues"
-
-msgid "ios.phone.map_usable"
-msgstr "La carte est utilisable. Le moteur n’a pas encore signalé qu’il était inactif."
-
-msgid "ios.phone.legacy_ready"
-msgstr "Les commandes et le worker ont répondu. Cet export ne peut pas confirmer le rendu de la première image."
-
-msgid "ios.phone.map_reading"
-msgstr "Lecture de la carte"
-
-msgid "ios.phone.dismiss"
-msgstr "Masquer"
