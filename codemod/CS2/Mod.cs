@@ -46,6 +46,7 @@ namespace CSLModernMap
             else directory = System.IO.Path.GetDirectoryName(typeof(Mod).Assembly.Location);
             Systems.MapExportUISystem.InitializeRenderer(directory);
             updateSystem.UpdateAt<Systems.MapExportUISystem>(SystemUpdatePhase.UIUpdate);
+            updateSystem.UpdateAt<Systems.WhatsNew>(SystemUpdatePhase.UIUpdate);
 
             Settings = new CSLModernMapSettings(this);
             AssetDatabase.global.LoadSettings(nameof(CSLModernMap), Settings, new CSLModernMapSettings(this));

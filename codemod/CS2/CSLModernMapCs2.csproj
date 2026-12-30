@@ -48,6 +48,7 @@
     <Compile Include="../tests/cs2-satellite-trials/*.cs"
              Condition="'$(SatelliteTrials)' == 'true'" />
     <EmbeddedResource Include="Locales\*.json" LogicalName="CSLModernMap.Locales.%(Filename)%(Extension)" />
+    <None Update="CSLModernMapCs2.mjs;CSLModernMapCs2.css" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\LICENSE" Link="LICENSE.txt" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\THIRD_PARTY_NOTICES.md" Link="THIRD_PARTY_NOTICES.md" CopyToOutputDirectory="PreserveNewest" />
     <!-- 仅编译期使用；不随 Mod 分发 -->

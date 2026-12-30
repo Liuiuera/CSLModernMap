@@ -1,4 +1,10 @@
 {
+  "OptionLabel.ViewUpdateNotes": "Что нового",
+  "OptionDesc.ViewUpdateNotes": "Посмотреть изменения в текущей версии.",
+  "OptionLabel.ShowUpdateNotes": "Показывать список изменений автоматически",
+  "OptionDesc.ShowUpdateNotes": "Показывать список изменений при первом открытии города после обновления.",
+  "CSLModernMap.UI.WhatsNew.OK": "Понятно",
+  "CSLModernMap.UI.WhatsNew.Later": "Прочитать позже",
   "CSLModernMap.UI.ExportProgress.Waiting": "Ожидание запуска…",
   "CSLModernMap.UI.ExportProgress.CapturingCity": "Сбор данных города…",
   "CSLModernMap.UI.ExportProgress.CapturingCityWithoutSatellite": "Не удалось сделать спутниковый снимок. Экспорт карты без снимка…",

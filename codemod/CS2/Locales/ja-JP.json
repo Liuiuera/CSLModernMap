@@ -1,4 +1,10 @@
 {
+  "OptionLabel.ViewUpdateNotes": "更新内容を表示",
+  "OptionDesc.ViewUpdateNotes": "現在のバージョンの更新内容を確認します。",
+  "OptionLabel.ShowUpdateNotes": "更新内容を自動表示",
+  "OptionDesc.ShowUpdateNotes": "アップデート後に初めて都市を開いたときに更新内容を表示します。",
+  "CSLModernMap.UI.WhatsNew.OK": "確認しました",
+  "CSLModernMap.UI.WhatsNew.Later": "後で読む",
   "CSLModernMap.UI.ExportProgress.Waiting": "開始を待機中…",
   "CSLModernMap.UI.ExportProgress.CapturingCity": "都市データを取得中…",
   "CSLModernMap.UI.ExportProgress.CapturingCityWithoutSatellite": "衛星画像の撮影に失敗しました。衛星画像なしでマップをエクスポート中…",

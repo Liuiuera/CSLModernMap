@@ -117,8 +117,26 @@ namespace CSLModernMap.Settings
         [SettingsUISection(RendererTab, AboutGroup)]
         public string Version => "CSLModernMap " + Mod.ModVersion;
 
+        [SettingsUISection(RendererTab, AboutGroup)]
+        [SettingsUIButton]
+        [SettingsUIHideByCondition(typeof(CSLModernMapSettings), nameof(HasNoUpdateNotes))]
+        [SettingsUIDisableByCondition(typeof(CSLModernMapSettings), nameof(IsExportBusy))]
+        public bool ViewUpdateNotes
+        {
+            set => Systems.WhatsNew.Show();
+        }
+
+        [SettingsUISection(RendererTab, AboutGroup)]
+        public bool ShowUpdateNotes { get; set; } = true;
+
+        [SettingsUIHidden]
+        public string LastReadVersion { get; set; } = string.Empty;
+
+        public bool HasNoUpdateNotes => !Systems.WhatsNew.HasNotes;
+
         public override void SetDefaults()
         {
+            ShowUpdateNotes = true;
             IncludeOutsideTerrain = false;
             IncludeSatelliteImage = false;
             ExportDirectory = Systems.ExportPaths.DefaultDirectory;

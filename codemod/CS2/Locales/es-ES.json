@@ -1,4 +1,10 @@
 {
+  "OptionLabel.ViewUpdateNotes": "Ver notas de la versión",
+  "OptionDesc.ViewUpdateNotes": "Consulta las novedades de esta versión.",
+  "OptionLabel.ShowUpdateNotes": "Mostrar las novedades automáticamente",
+  "OptionDesc.ShowUpdateNotes": "Muestra las novedades al abrir una ciudad por primera vez tras una actualización.",
+  "CSLModernMap.UI.WhatsNew.OK": "Entendido",
+  "CSLModernMap.UI.WhatsNew.Later": "Leer más tarde",
   "CSLModernMap.UI.ExportProgress.Waiting": "Esperando para iniciar…",
   "CSLModernMap.UI.ExportProgress.CapturingCity": "Recopilando datos de la ciudad…",
   "CSLModernMap.UI.ExportProgress.CapturingCityWithoutSatellite": "No se pudo capturar la imagen satelital. Exportando el mapa sin la imagen…",

@@ -10,6 +10,7 @@ namespace CSLModernMap.Settings
     /// <summary>提供模组设置和动态消息的游戏原生本地化源</summary>
     internal sealed class SettingsLocale : IDictionarySource
     {
+        private static readonly Dictionary<string, string> s_English = LoadCatalog("en-US");
         private readonly CSLModernMapSettings m_Settings;
         private readonly Dictionary<string, string> m_Entries;
 #if CS2_SATELLITE_TRIALS
@@ -19,14 +20,24 @@ namespace CSLModernMap.Settings
         internal SettingsLocale(CSLModernMapSettings settings, string localeId)
         {
             m_Settings = settings;
+            bool chinese = localeId == "zh-HANS" || localeId == "zh-HANT";
 #if CS2_SATELLITE_TRIALS
-            m_Chinese = localeId == "zh-HANS" || localeId == "zh-HANT";
+            m_Chinese = chinese;
 #endif
+            m_Entries = localeId == "en-US" ? s_English : LoadCatalog(localeId);
+            // 仅更新日志正文共用英文，按钮和设置仍使用游戏当前语言。
+            if (!chinese && localeId != "en-US" &&
+                s_English.TryGetValue(Systems.WhatsNew.MessageKey, out var notes))
+                m_Entries[Systems.WhatsNew.MessageKey] = notes;
+        }
+
+        private static Dictionary<string, string> LoadCatalog(string localeId)
+        {
             string resource = "CSLModernMap.Locales." + localeId + ".json";
             using var stream = typeof(SettingsLocale).Assembly.GetManifestResourceStream(resource)
                 ?? throw new FileNotFoundException("Missing mod language catalog", resource);
             using var reader = new StreamReader(stream);
-            m_Entries = JsonConvert.DeserializeObject<Dictionary<string, string>>(reader.ReadToEnd());
+            return JsonConvert.DeserializeObject<Dictionary<string, string>>(reader.ReadToEnd());
         }
 
         public IEnumerable<KeyValuePair<string, string>> ReadEntries(
@@ -69,6 +80,10 @@ namespace CSLModernMap.Settings
                 { m_Settings.GetOptionDescLocaleID(nameof(CSLModernMapSettings.InstallRenderer)), m_Entries["OptionDesc.InstallRenderer"] },
                 { m_Settings.GetOptionLabelLocaleID(nameof(CSLModernMapSettings.Version)), m_Entries["OptionLabel.Version"] },
                 { m_Settings.GetOptionDescLocaleID(nameof(CSLModernMapSettings.Version)), m_Entries["OptionDesc.Version"] },
+                { m_Settings.GetOptionLabelLocaleID(nameof(CSLModernMapSettings.ViewUpdateNotes)), m_Entries["OptionLabel.ViewUpdateNotes"] },
+                { m_Settings.GetOptionDescLocaleID(nameof(CSLModernMapSettings.ViewUpdateNotes)), m_Entries["OptionDesc.ViewUpdateNotes"] },
+                { m_Settings.GetOptionLabelLocaleID(nameof(CSLModernMapSettings.ShowUpdateNotes)), m_Entries["OptionLabel.ShowUpdateNotes"] },
+                { m_Settings.GetOptionDescLocaleID(nameof(CSLModernMapSettings.ShowUpdateNotes)), m_Entries["OptionDesc.ShowUpdateNotes"] },
                 { m_Settings.GetOptionLabelLocaleID(nameof(CSLModernMapSettings.ExportAndOpen)), m_Entries["OptionLabel.ExportAndOpen"] },
                 { m_Settings.GetOptionDescLocaleID(nameof(CSLModernMapSettings.ExportAndOpen)), m_Entries["OptionDesc.ExportAndOpen"] },
                 { m_Settings.GetOptionLabelLocaleID(nameof(CSLModernMapSettings.ExportCurrentCity)), m_Entries["OptionLabel.ExportCurrentCity"] },

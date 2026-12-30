@@ -1,4 +1,10 @@
 {
+  "OptionLabel.ViewUpdateNotes": "업데이트 내역 보기",
+  "OptionDesc.ViewUpdateNotes": "현재 버전의 업데이트 내역을 확인합니다.",
+  "OptionLabel.ShowUpdateNotes": "업데이트 내역 자동 표시",
+  "OptionDesc.ShowUpdateNotes": "업데이트 후 처음 도시를 열 때 업데이트 내역을 표시합니다.",
+  "CSLModernMap.UI.WhatsNew.OK": "확인",
+  "CSLModernMap.UI.WhatsNew.Later": "나중에 읽기",
   "CSLModernMap.UI.ExportProgress.Waiting": "시작 대기 중…",
   "CSLModernMap.UI.ExportProgress.CapturingCity": "도시 데이터 수집 중…",
   "CSLModernMap.UI.ExportProgress.CapturingCityWithoutSatellite": "위성 이미지 캡처에 실패했습니다. 위성 이미지 없이 지도를 내보내는 중…",

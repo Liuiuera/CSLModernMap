@@ -1,4 +1,11 @@
 {
+  "OptionLabel.ViewUpdateNotes": "查看更新日志",
+  "OptionDesc.ViewUpdateNotes": "查看当前版本的更新内容。",
+  "OptionLabel.ShowUpdateNotes": "自动显示更新日志",
+  "OptionDesc.ShowUpdateNotes": "更新后首次进入城市时显示更新内容。",
+  "CSLModernMap.UI.WhatsNew.OK": "知道了",
+  "CSLModernMap.UI.WhatsNew.Later": "稍后查看",
+  "CSLModernMap.UI.WhatsNew.6.8.0": "CMM6.8\n\n本次更新可以将城市地图带到手机浏览，新增 3D 地形、树林和深色地图主题，改进了地点搜索、地铁示意图和大型城市的浏览体验，并修复了公共交通导航及地图加载中的一些问题。",
   "CSLModernMap.UI.ExportProgress.Waiting": "等待开始…",
   "CSLModernMap.UI.ExportProgress.CapturingCity": "正在采集城市数据…",
   "CSLModernMap.UI.ExportProgress.CapturingCityWithoutSatellite": "卫星图采集失败，正在导出普通地图…",
