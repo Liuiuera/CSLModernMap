@@ -28,8 +28,8 @@ import {chunkedProvider, embeddedProvider, httpProvider, resolveOfflineBoot, typ
   type FullTheme, type SceneManifest, type EmbeddedPayload, type ChunkedSceneMeta, type ChunkTransport, type ResolvedOfflineBoot} from './scene-resources';
 import {fromGeo, geoBounds, geoCorners} from './routing/geometry';
 import {buildRoadLayers, roadFilter, roadColor, roadWidth,
-  navigationWidth, navigationWidthMeters, trafficLayers, indexTrafficProfiles, trafficStyles, trafficColor,
-  type RoadLayer, type TrafficProfile} from './road-paint';
+  navigationWidth, navigationWidthMeters, trafficLayers, prepareTrafficFeatures,
+  trafficStyles, trafficColor, trafficOpacity, type RoadLayer} from './road-paint';
 import {applyPreviewQuality, htmlPreviewQuality, previewTolerance, readPreviewQuality, DEFAULT_PREVIEW_QUALITY,
   type PreviewQuality} from './preview-quality';
 import type { Edge, Endpoint, RouteResult } from './routing/types';
@@ -122,8 +122,7 @@ const groups: Record<string, string[]> = {
   satellite: ['satellite'], terrain: ['terrain', SHADE, 'forest'], built_area: ['built-area', 'built-area-surface'], forest: ['forest-surface'], poi_area: ['poi-area'],
   water: ['water-fill', 'water-shore'], building: ['buildings', 'buildings-outline'],
   natural_landscape: ['natural-landscape-fill', 'natural-landscape-outline'],
-  road: [], railway: railwayLayers, traffic: ['traffic-base', 'traffic-forward-casing', 'traffic-backward-casing',
-      'traffic-forward-fill', 'traffic-backward-fill'],
+  road: [], railway: railwayLayers, traffic: trafficLayers.map(layer => layer.id),
   transit: ['tv-line', 'tv-station', 'tv-station-interchange', 'tv-poi'],
   metro: ['transit', 'stations'],
   district: ['district-fill', 'district-border'], zone: ['zone-fill', 'zone-border'],
@@ -161,8 +160,7 @@ let transitPoiDisplayFeatures: any[] = [];
 const roadFeatures = new Map<string, GeoJSON.Feature<GeoJSON.Geometry, Record<string, any>>>();
 let sceneProvider: ResourceProvider | null = null;
 let trafficRequest: AbortController | null = null;
-let trafficSource: {revision: number; profiles: TrafficProfile[];
-  noData: GeoJSON.Feature[]; standalone: boolean} | null = null;
+let trafficSource: {revision: number; noData: GeoJSON.Feature[]; standalone: boolean} | null = null;
 let transitStationDisplayFeatures: any[] = [];
 let registeredIcons = new Map<string, ImageData>();
 let sharedAtlasUrl: string | undefined;
@@ -895,6 +893,8 @@ function transitBadgeMetrics() {
 function updateTrafficPaint(creating = false): void {
   if (!trafficSource) return;
   const hideRoads = currentManifest?.layers.road === false;
+  const dark = Boolean(currentTheme?.terrain?.darkOverlays);
+  const fade = contextFade();
   // Only the standalone grey underlay needs segments without measurements.
   if (trafficSource.standalone !== hideRoads) {
     const {noData} = trafficSource;
@@ -902,19 +902,26 @@ function updateTrafficPaint(creating = false): void {
       ? {add: noData} : {remove: noData.map(feature => feature.properties!.featureId)});
     trafficSource.standalone = hideRoads;
   }
-  const styles = trafficStyles(trafficSource.profiles, currentTheme?.road, hideRoads, lineScaleAt);
+  const styles = trafficStyles(currentTheme?.road, hideRoads, lineScaleAt);
   for (const {layer, filter, width, offset} of styles) {
-    const {id, direction} = layer;
-    const visibility = direction || hideRoads ? 'visible' : 'none';
+    const {id, role, minzoom, maxzoom, cap, join, sortField} = layer;
+    const visibility = role !== 'base' || hideRoads ? 'visible' : 'none';
+    const color = trafficColor(layer, token('traffic'), dark);
+    const opacity = trafficOpacity(layer, dark, fade);
     if (creating) {
       add({id, type: 'line', source: 'traffic', filter,
-        layout: {'line-cap': 'round', 'line-join': 'round', visibility},
-        paint: {'line-color': trafficColor(layer, token('traffic')), 'line-width': width, 'line-offset': offset}});
-    } else {
+        ...(minzoom !== undefined ? {minzoom} : {}),
+        ...(maxzoom !== undefined ? {maxzoom} : {}),
+        layout: {'line-cap': cap, 'line-join': join,
+          ...(sortField ? {'line-sort-key': ['get', sortField]} : {}), visibility},
+        paint: {'line-color': color, 'line-width': width, 'line-offset': offset, 'line-opacity': opacity}});
+    } else if (map.getLayer(id)) {
       map.setLayoutProperty(id, 'visibility', visibility);
       map.setFilter(id, byDistance(filter));
+      map.setPaintProperty(id, 'line-color', color);
       map.setPaintProperty(id, 'line-width', width);
-      if (direction) map.setPaintProperty(id, 'line-offset', offset);
+      map.setPaintProperty(id, 'line-opacity', opacity);
+      if (role === 'forward' || role === 'backward') map.setPaintProperty(id, 'line-offset', offset);
     }
   }
 }
@@ -929,14 +936,16 @@ async function syncTraffic(): Promise<void> {
     releaseTraffic(); return;
   }
   const revision = manifest.sourceRevisions.traffic;
-  if (trafficSource && trafficSource.revision === revision) return;
+  if (trafficSource && trafficSource.revision === revision) {
+    updateTrafficPaint(); return;
+  }
   releaseTraffic();
   const request = new AbortController(); trafficRequest = request;
   const generation = loadGeneration;
   try {
     const data = await provider.json(new URL(manifest.sources.traffic, provider.base), undefined, request.signal);
     if (request.signal.aborted || generation !== loadGeneration || currentManifest !== manifest) return;
-    const profiles = indexTrafficProfiles(data.features);
+    prepareTrafficFeatures(data.features);
     const standalone = manifest.layers.road === false;
     const measured: GeoJSON.Feature[] = [], noData: GeoJSON.Feature[] = [];
     for (const feature of data.features) {
@@ -947,7 +956,7 @@ async function syncTraffic(): Promise<void> {
     map.addSource('traffic', {type: 'geojson', data: standalone ? data : {...data, features: measured},
       maxzoom: 18, buffer: 32,
       tolerance: .375, promoteId: 'featureId'});
-    trafficSource = {revision, profiles, noData, standalone};
+    trafficSource = {revision, noData, standalone};
     updateTrafficPaint(true); applyRenderStack(); applyContextStyling();
   } catch (error) {
     if (!request.signal.aborted) reportError(error, {sceneId: manifest.sceneId, revision: manifest.revision, stage: 'traffic'}, false);
@@ -1188,8 +1197,14 @@ function applyBaseColors(previous?: FullTheme): void {
       setGeometryOpacity(s.id, 'line-opacity', s.opacity * contextFade());
     }
   }
-  if (changed('traffic') && map.getSource('traffic'))
-    for (const layer of trafficLayers) map.setPaintProperty(layer.id, 'line-color', trafficColor(layer, token('traffic')));
+  if ((changed('traffic') || changed('terrain')) && map.getSource('traffic')) {
+    const dark = Boolean(currentTheme?.terrain?.darkOverlays);
+    const fade = contextFade();
+    for (const layer of trafficLayers) {
+      set(layer.id, 'line-color', trafficColor(layer, token('traffic'), dark));
+      set(layer.id, 'line-opacity', trafficOpacity(layer, dark, fade));
+    }
+  }
   if (changed('terrain')) {
     set('forest', 'circle-color', token('terrain').forest);
     forestSurfaceLayer?.updatePaint(forestPaint());
@@ -1333,6 +1348,7 @@ async function setLayerVisibility(layer: string, visible: boolean,
   }
   for (const id of groups[layer] ?? []) if (map.getLayer(id)) {
     if (id === 'buildings-outline') continue;
+    if (id === 'traffic-base' && currentManifest?.layers.road !== false) continue;
     map.setLayoutProperty(id, 'visibility', visible ? 'visible' : 'none');
   }
   if (layer === 'district' || layer === 'zone') {
@@ -1390,7 +1406,8 @@ function applyContextStyling(): void {
   setGeometryOpacity('buildings', 'fill-opacity', fade, artworkBrowseTheme ? undefined : BUILDING_FILL_ZOOM);
   setGeometryOpacity('buildings-outline', 'line-opacity', fade, artworkBrowseTheme ? undefined : BUILDING_OUTLINE_ZOOM);
   for (const stroke of railStrokes()) setGeometryOpacity(stroke.id, 'line-opacity', stroke.opacity * fade);
-  for (const layer of trafficLayers) set(layer.id, 'line-opacity', fade);
+  const darkTraffic = Boolean(currentTheme?.terrain?.darkOverlays);
+  for (const layer of trafficLayers) set(layer.id, 'line-opacity', trafficOpacity(layer, darkTraffic, fade));
   for (const layer of roadLayers) setGeometryOpacity(layer.id, `${layer.type}-opacity`, roadOpacity());
   const ordinaryPoiMode = String(contextOptions.ordinary_pois ?? 'hidden');
   set('pois', 'icon-opacity', active ? ordinaryPoiMode === 'visible' ? 1 : ordinaryPoiMode === 'dim' ? fade : 0 : 1);
