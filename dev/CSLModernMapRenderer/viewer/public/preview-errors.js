@@ -2,7 +2,14 @@
 (() => {
   const report = (message) => {
     const status = document.getElementById('status');
-    if (status) { status.textContent = message; status.hidden = false; }
+    if (status) {
+      if (status.dataset.loadFailed) {
+        console.error(message);
+        delete status.dataset.loading;
+      }
+      status.textContent = status.dataset.loadFailed || message;
+      status.hidden = false;
+    }
     const event = {type: 'renderError', stage: 'viewerScript', fatal: true, message};
     if (window.chrome?.webview) window.chrome.webview.postMessage(JSON.stringify(event));
     else window.webkit?.messageHandlers?.cslPreview?.postMessage(event);

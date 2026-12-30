@@ -24,8 +24,6 @@ html[data-ui-appearance="dark"] #status {
 html[data-ui-appearance="dark"] .maplibregl-ctrl-scale {
   border-color: #adb9c6; color: #e8edf3; background: #2a3440;
 }
-/* 错误条：顶部居中。原来是 left/bottom 12px，正好压在左下角的比例尺上
-   （PM 截图反馈）。现在只剩报错会用它，所以顺便改成醒目的告警色。 */
 #status {
   position: absolute; top: 12px; left: 50%; transform: translateX(-50%);
   max-width: 76%; z-index: 12;
@@ -33,6 +31,8 @@ html[data-ui-appearance="dark"] .maplibregl-ctrl-scale {
   background: rgba(255,255,255,.94); box-shadow: 0 1px 5px rgba(0,0,0,.18);
   font-size: 12px; pointer-events: none;
 }
+#status[data-loading] { color: #263c50; }
+html[data-ui-appearance="dark"] #status[data-loading] { color: #e8edf3; }
 #selection {
   display: none; position: absolute; z-index: 20; pointer-events: none;
   border: 2px solid #2772e2; background: rgba(39,114,226,.18);

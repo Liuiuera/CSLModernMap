@@ -242,6 +242,22 @@ def city_summary(document):
     return {key: value for key, value in values.items() if type(value) is int and value >= 0}
 
 
+_MAP_LOADING = {
+    "en": ("Opening the map…", "Preparing the map…", "Almost done…", "Could not open the map."),
+    "zh-CN": ("正在打开地图…", "正在准备地图…", "即将完成…", "无法打开地图。"),
+    "zh-TW": ("正在開啟地圖…", "正在準備地圖…", "即將完成…", "無法開啟地圖。"),
+    "de": ("Karte wird geöffnet…", "Karte wird vorbereitet…", "Fast fertig…", "Die Karte konnte nicht geöffnet werden."),
+    "es": ("Abriendo el mapa…", "Preparando el mapa…", "Ya casi está…", "No se pudo abrir el mapa."),
+    "fr": ("Ouverture de la carte…", "Préparation de la carte…", "Presque terminé…", "Impossible d’ouvrir la carte."),
+    "it": ("Apertura della mappa…", "Preparazione della mappa…", "Quasi fatto…", "Impossibile aprire la mappa."),
+    "ja": ("地図を開いています…", "地図を準備しています…", "まもなく完了します…", "地図を開けませんでした。"),
+    "ko": ("지도를 여는 중…", "지도를 준비하는 중…", "곧 완료됩니다…", "지도를 열 수 없습니다."),
+    "pl": ("Otwieranie mapy…", "Przygotowywanie mapy…", "Prawie gotowe…", "Nie udało się otworzyć mapy."),
+    "pt-BR": ("Abrindo o mapa…", "Preparando o mapa…", "Quase pronto…", "Não foi possível abrir o mapa."),
+    "ru": ("Открываем карту…", "Подготавливаем карту…", "Почти готово…", "Не удалось открыть карту."),
+}
+
+
 def _html_parts(payload, viewer_dist, city, summary=None):
     try:
         _, assets = viewer_assets(viewer_dist)
@@ -260,6 +276,7 @@ def _html_parts(payload, viewer_dist, city, summary=None):
     licenses = "\n".join(notices)
     # Keep the city details in the first block so a local library can read them without loading the scene.
     details = _safe_json_script({"city": city, **(summary or {})})
+    opening, preparing, finishing, failed = map(escape, _MAP_LOADING.get(i18n.LANG, _MAP_LOADING["en"]))
     manifest = payload["manifest"]
     geo = manifest["world"]["geoBounds"] if "exportRegion" in manifest else None
     embedded = payload["embedded"]
@@ -309,7 +326,8 @@ def _html_parts(payload, viewer_dist, city, summary=None):
 <body>
 <div id="map"></div>
 <div id="selection" aria-hidden="true"></div>
-<div id="status" hidden></div>
+<div id="status" role="status" data-loading data-load-preparing="{preparing}"
+     data-load-finishing="{finishing}" data-load-failed="{failed}">{opening}</div>
 <script>{_escape_script(startup_errors)}</script>
 <script>window.__CSL_SCENE_WORKER_SRC__={worker_json};</script>
 {_SCENE_TAG_START}{_safe_json_script(scene_meta)}</script>

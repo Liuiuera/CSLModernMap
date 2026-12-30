@@ -1,8 +1,10 @@
 """Bundle the phone viewer and its installation guide."""
 from io import BytesIO
 import json
+import re
 
 from .._paths import bundle_root
+from ..i18n import AVAILABLE_LANGS, has_translation, tr_for
 
 
 def _assets():
@@ -10,8 +12,18 @@ def _assets():
     root = bundle_root() / "resources"
     folder = root / "ios"
     html = (folder / "index.html").read_text("utf-8")
-    for name in ("app.css", "app.js"):
-        html = html.replace("{{" + name + "}}", (folder / name).read_text("utf-8"))
+    script = (folder / "app.js").read_text("utf-8")
+    keys = set(re.findall(r'data-i18n(?:-aria-label|-title)?="([^"]+)"', html))
+    keys.update(re.findall(r"\bt\('([^']+)'", script))
+    keys = sorted(keys)
+    phone_text = {}
+    for language in AVAILABLE_LANGS:
+        missing = [key for key in keys if not has_translation(key, language)]
+        if missing:
+            raise ValueError(f"Missing phone web translations for {language}: {', '.join(missing)}")
+        phone_text[language] = {key: tr_for(language, key) for key in keys}
+    script = script.replace("'{{phone-text}}'", json.dumps(phone_text, ensure_ascii=False).replace("</", "<\\/"))
+    html = html.replace("{{app.css}}", (folder / "app.css").read_text("utf-8")).replace("{{app.js}}", script)
     html = html.replace("<title>", "<!-- Ionicons 8.1.1\n" +
                         (folder / "IONICONS-LICENSE.txt").read_text("utf-8") + "\n--><title>")
     icons = (folder / "ionicons.json").read_text("utf-8")

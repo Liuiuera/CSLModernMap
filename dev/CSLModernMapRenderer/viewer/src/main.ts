@@ -100,8 +100,11 @@ declare global { interface Window { cslPreview: { dispatch: (command: PreviewCom
   __CSL_NATIVE_CAMERA__?: () => {enabled: boolean; pitch: number; bearing: number; moving: boolean; extrusion: boolean} } }
 
 const status = document.querySelector<HTMLDivElement>('#status')!;
+let offlineStarting = EMBEDDED;
+let offlineFailed = false;
 
 function setError(text: string): void {
+  delete status.dataset.loading;
   status.textContent = text;
   status.hidden = text === '';
 }
@@ -221,7 +224,11 @@ function errorDetails(error: unknown) {
 }
 function reportError(error: unknown, identity?: {sceneId?: string; revision?: number; stage?: string}, fatal = true): void {
   const failure = errorDetails(error);
-  if (fatal) setError(i18n.t("main_reportError_8a023d6da8", { p0: failure.message }));
+  if (fatal && offlineStarting) {
+    offlineFailed = true;
+    console.error(error);
+    setError(status.dataset.loadFailed ?? 'Could not open the map.');
+  } else if (fatal) setError(i18n.t("main_reportError_8a023d6da8", { p0: failure.message }));
   postEvent('renderError', {...failure, fatal, ...identity});
 }
 const queryNotice = document.createElement('div');
@@ -268,7 +275,7 @@ else window.addEventListener('resize', () => {
   if (map.getPixelRatio() !== ratio) map.setPixelRatio(ratio);
 });
 let mapStarted = false;
-map.on('error', event => reportError(event.error, undefined, !mapStarted));
+map.on('error', event => reportError(event.error, undefined, !mapStarted || offlineStarting));
 map.on('webglcontextlost', () => postEvent('previewContextLost'));
 map.on('webglcontextrestored', () => postEvent('previewContextRestored'));
 const artworkView = new ArtworkView(map,
@@ -2520,6 +2527,7 @@ async function loadScene(provider: ResourceProvider, requestedRevision: number,
     };
   }
   currentManifest = manifest; currentTheme = manifest.theme; sceneProvider = provider;
+  if (offlineStarting && manifest.view) setContextMode(manifest.view.mode, manifest.view.options);
   preview3d.terrainAvailable = !!manifest.preview3d && !QUALITY_SAMPLE;
   preview3d.setAvailable(!preserveArtwork && (EMBEDDED || !manifest.exportRegion));
   labelLayoutKey = '';
@@ -2715,19 +2723,19 @@ async function loadScene(provider: ResourceProvider, requestedRevision: number,
   requestLayerSources = layer => { if (current()) loadLayer(layer); };
   loadLayer();
   if (cityTiles && manifest.sources.buildings && !sourceData.buildings) {
-    schedule('building-categories', async () => {
-      const data = await provider.json(new URL('building-categories.json', manifestUrl), undefined, signal);
+    void provider.json(new URL('building-categories.json', manifestUrl), undefined, signal).then(data => {
       if (current() && !vectorIndexes.has('buildings')) {
         sourceData.buildings = data;
         refreshDetails();
       }
-    });
+    }).catch(warn);
   }
   if (manifest.poiAtlas && (manifest.sources.pois || manifest.sources.transitViewPois)
     || embeddedThemeSwitch && previous?.poiAtlas && !manifest.poiAtlas)
     schedule('poi-atlas', () => applySceneIcons(provider, manifest, current, signal).then(refreshDetails));
   schedule('interchange-icon', () => applyInterchangeIcon(manifest, current));
   schedule('traffic', syncTraffic);
+  const presentationTasks = [...pending.values()];
   // 多个图层可共用一份几何。首屏结果决定该任务的失败是局部警告还是加载失败。
   for (const key of geometry) {
     const task = pending.get(key);
@@ -2753,19 +2761,39 @@ async function loadScene(provider: ResourceProvider, requestedRevision: number,
     resourcesMs: applied - manifestReady, totalMs: applied - trace.origin}});
 
   refreshDetails();
-  void Promise.allSettled(pending.values()).then(() => {
-    if (!current()) return;
-    presentationListener = () => {
-      if (!current()) return;
-      postEvent('scenePresentationReady', {...identity, performance: {
-        completion:'idle', presentationMs: performance.now() - applied, totalMs: performance.now() - trace.origin}});
+  void Promise.allSettled(presentationTasks).then(results => {
+    if (!current() || offlineFailed) return;
+    const failed = results.find(result => result.status === 'rejected');
+    if (offlineStarting && failed) {
+      reportError(failed.reason, {...identity, stage: 'resource'});
+      return;
+    }
+    if (offlineStarting && status.hasAttribute('data-loading'))
+      status.textContent = status.dataset.loadFinishing ?? 'Almost done…';
+    const onPresented = () => {
+      if (!current() || offlineFailed) return;
       if (coverMap && !browseView) {
+        // The opening camera move may request a different set of visible tiles.
         browseView = browseCamera(map, manifest.world.geoBounds, outputBearing(outputRotation));
         if (searchFocus) browseView.search(true);
         else browseView.open(!interacted && !navigation.isOpen && !preview3d.enabled);
+        map.once('idle', onPresented);
+        map.triggerRepaint();
+        return;
       }
+      if (offlineStarting) {
+        if (labelDirty && labelTimer) {
+          window.clearTimeout(labelTimer); labelTimer = 0; labelDirty = false;
+          layoutLabels();
+        }
+        offlineStarting = false;
+        if (status.hasAttribute('data-loading')) setError('');
+      }
+      postEvent('scenePresentationReady', {...identity, performance: {
+        completion:'idle', presentationMs: performance.now() - applied, totalMs: performance.now() - trace.origin}});
     };
-    map.once('idle', presentationListener); map.triggerRepaint();
+    presentationListener = onPresented;
+    map.once('idle', onPresented); map.triggerRepaint();
   });
 }
 function growthPainted(job: string, stage: number, event: string) {
@@ -3217,10 +3245,8 @@ async function loadOfflineBoot(boot: ResolvedOfflineBoot): Promise<void> {
   };
   const initialLayers = browsing ? {...baseManifest.layers, ...presetLayers('standard', baseManifest)} : baseManifest.layers;
   if (browsing && baseManifest.view?.mode === 'transit') initialLayers.transit = true;
-  await loadScene(provider(alternate, revision, initialLayers), revision);
-  if (baseManifest.view) setContextMode(baseManifest.view.mode, baseManifest.view.options);
   map.setBearing(outputBearing(outputRotation));
-  fitBounds();
+  await loadScene(provider(alternate, revision, initialLayers), revision);
   if (!hasPaired) return;
   let switching = false;
   observeMapAppearance(async () => {
@@ -3247,7 +3273,9 @@ function reportQualityRecovery(fields: string[]): void {
 map.once('load', () => {
   mapStarted = true;
   if (EMBEDDED && offlineBoot) {
-    void loadOfflineBoot(offlineBoot).catch(reportError);
+    if (status.hasAttribute('data-loading'))
+      status.textContent = status.dataset.loadPreparing ?? 'Preparing the map…';
+    void loadOfflineBoot(offlineBoot).catch(error => reportError(error));
   } else {
     setError('');
     postEvent('ready');
