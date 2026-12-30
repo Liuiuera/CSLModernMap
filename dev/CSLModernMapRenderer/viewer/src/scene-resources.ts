@@ -21,7 +21,6 @@ export type SceneManifest = {
   schemaVersion: number;
   sceneId: string;
   revision: number;
-  distanceDetail?: boolean;
   vectorTiles?: VectorTiles;
   htmlQuality?: string;
   completion?: 'base' | 'complete';

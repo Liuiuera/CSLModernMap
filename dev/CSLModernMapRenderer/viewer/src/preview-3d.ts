@@ -47,8 +47,7 @@ export class Preview3D implements IControl {
   onOptionsChanged: () => void = () => {};
   onViewChanged: () => void = () => {};
 
-  constructor(private readonly outputBearing: () => number,
-              private readonly byDistance: (filter: ExpressionSpecification) => ExpressionSpecification) {}
+  constructor(private readonly outputBearing: () => number) {}
   get canChooseView(): boolean { return this.available && !this.suspended; }
   get canShowTerrain(): boolean { return this.terrainAvailable && this.exploreView === null; }
   get mode(): DisplayMode { return this.view; }
@@ -215,21 +214,16 @@ export class Preview3D implements IControl {
     const footprint = map.getLayer('buildings')!;
     const vector = footprint.source === CITY_SOURCE;
     const top: ExpressionSpecification = ['coalesce', ['get', 'extrusionTop'], ['get', 'height_m'], 0];
-    const filter = this.byDistance(['>', top, 0]);
     if (!map.getLayer(BUILDINGS_3D)) {
       map.addLayer({id: BUILDINGS_3D, type: 'fill-extrusion', source: footprint.source,
         ...(vector && {'source-layer': footprint.sourceLayer}),
-        minzoom: vector ? footprint.minzoom : EXTRUSION_ZOOM[0], filter,
+        minzoom: vector ? footprint.minzoom : EXTRUSION_ZOOM[0], filter: ['>', top, 0],
         paint: {'fill-extrusion-height': ['*', top, metersScale],
           'fill-extrusion-base': ['*', ['coalesce', ['get', 'extrusionBase'], 0], metersScale],
           'fill-extrusion-color': color,
           ...(vector && {'fill-extrusion-opacity-transition': BUILDING_TRANSITION}),
           'fill-extrusion-opacity': vector ? this.tileOpacity : fadeByZoom(EXTRUSION_ZOOM, 0, 1)}});
-    }
-    else {
-      map.setFilter(BUILDINGS_3D, filter);
-      map.setPaintProperty(BUILDINGS_3D, 'fill-extrusion-color', color);
-    }
+    } else map.setPaintProperty(BUILDINGS_3D, 'fill-extrusion-color', color);
     map.moveLayer(BUILDINGS_3D);
     for (const layer of map.getStyle().layers) if (layer.type === 'symbol') map.moveLayer(layer.id);
   }
