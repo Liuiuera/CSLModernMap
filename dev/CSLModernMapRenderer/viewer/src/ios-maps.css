@@ -578,88 +578,15 @@ html.ios .preview-layer-row {
   grid-template-columns: 18px minmax(0, 1fr) auto;
 }
 
-/* iOS Route Sheet using native 3-stop CSS scroll-snap in portrait phone mode. */
-html.ios .ios-route-tray:has(.navigation-panel[hidden]) {
-  display: none;
-}
-
 html.ios #preview-search-row .navigation-control .navigation-panel {
   background: var(--map-panel);
   -webkit-backdrop-filter: var(--map-blur);
   backdrop-filter: var(--map-blur);
 }
 
-html.ios #preview-search-row .navigation-control .navigation-panel::before {
-  display: none;
-}
-
-html.ios .route-grip {
-  position: relative;
-  flex: 1 1 auto;
-  text-align: start;
-  padding: 12px 0 4px;
-  border: 0;
-  background: transparent;
-  font-size: 20px;
-  font-weight: 700;
-  color: var(--ink);
-  min-height: 0;
-  touch-action: pan-y;
-}
-
-html.ios .route-grip:active {
-  transform: none;
-}
-
-html.ios .route-grip::before {
-  content: '';
-  position: absolute;
-  top: 2px;
-  left: 50%;
-  transform: translateX(-50%);
-  width: 36px;
-  height: 5px;
-  border-radius: 999px;
-  background: var(--muted);
-  opacity: .42;
-}
-
-@media (orientation: portrait) and (max-width: 739px) {
-  html.ios .ios-route-tray {
-    position: fixed;
-    inset: 0;
-    z-index: 16;
-    overflow-y: auto;
-    -webkit-overflow-scrolling: touch;
-    scroll-snap-type: y mandatory;
-    scroll-padding-top: calc(var(--safe-top) + 12px);
-    overscroll-behavior: contain;
-    scrollbar-width: none;
-    pointer-events: none;
-  }
-  html.ios .ios-route-tray::-webkit-scrollbar { display: none; }
-  html.ios .ios-route-peek-gap {
-    height: calc(50dvh - 122px - var(--safe-bottom));
-    scroll-snap-align: start;
-    pointer-events: none;
-  }
-  html.ios .ios-route-half-gap {
-    height: 50dvh;
-    scroll-snap-align: start;
-    pointer-events: none;
-  }
-  html.ios #preview-search-row .navigation-control .navigation-panel {
-    margin: 0;
-    max-height: none;
-    min-height: calc(100dvh - var(--safe-top) - 12px);
-    scroll-snap-align: start;
-    pointer-events: auto;
-    padding-bottom: calc(var(--safe-bottom) + 16px);
-  }
-}
-
 @media (orientation: landscape), (min-width: 740px) {
-  html.ios .ios-route-tray {
+  html.ios #preview-search-row .navigation-control .navigation-tray:not(:has(.navigation-panel[hidden])) {
+    display: block;
     position: fixed;
     inset: var(--safe-top) auto var(--safe-bottom) var(--safe-left);
     width: min(364px, 46vw);
@@ -668,23 +595,13 @@ html.ios .route-grip::before {
     scroll-snap-type: none;
     pointer-events: none;
   }
-  html.ios .ios-route-peek-gap,
-  html.ios .ios-route-half-gap {
-    display: none;
-  }
-  html.ios #preview-search-row .navigation-control .navigation-panel {
+  html.ios #preview-search-row .navigation-control:not(.navigation-simulation-active) .navigation-tray .navigation-panel {
     margin: 0;
     max-height: calc(100dvh - var(--safe-top) - var(--safe-bottom));
     border-radius: var(--map-panel-radius);
     box-shadow: var(--map-shadow);
     padding: 10px 14px 12px;
     pointer-events: auto;
-  }
-  html.ios .route-grip::before {
-    display: none;
-  }
-  html.ios .route-grip {
-    padding-top: 2px;
   }
 }
 
@@ -693,24 +610,9 @@ html.ios .navigation-modes button:not([aria-pressed="true"]) svg .filled {
   display: none;
 }
 
-html.ios .chosen-drive {
-  display: flex;
-  align-items: stretch;
-  gap: 8px;
-}
-
-html.ios .chosen-drive > .navigation-route-option {
-  flex: 1 1 auto;
-}
-
-html.ios .chosen-drive > .navigation-simulate {
-  flex: none;
+html.ios .navigation-chosen-drive > .navigation-simulate {
   border-radius: 12px;
   background: #34c759;
-  color: #fff;
-  border: 0;
-  font-weight: 600;
-  padding: 0 14px;
 }
 
 /* Native Popover toast when resetting north. */
