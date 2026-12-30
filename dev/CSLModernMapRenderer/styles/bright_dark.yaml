@@ -41,34 +41,6 @@ built_area:
   smooth_iters: 6
   contour_upscale: 2
   edge_meters: 8.0
-land_use:
-  enabled: true
-  detail: base
-  cell_meters: 16.0
-  smooth_blur: 1.5
-  smooth_iters: 3
-  contour_upscale: 2
-  alpha: 110
-  colors:
-    green: '#21504C'
-    public: '#5B5C76'
-    residential: '#465D67'
-    industrial: '#645E5B'
-    office: '#4D617C'
-    publictransport: '#43677C'
-    commercial: '#60576B'
-  sub:
-    res_low: '#F5D9A8'
-    res_high: '#E8B65C'
-    com_low: '#F5B08C'
-    com_high: '#E88A5E'
-    off_generic: '#8FB8E0'
-    off_hightech: '#6FA0D0'
-    ind_generic: '#C9A7CC'
-    ind_ore: '#B89BC4'
-    ind_forestry: '#A8C49B'
-    ind_farming: '#C4D89B'
-    ind_oil: '#8FA8C4'
 water:
   color: '#174C69'
   border: '#337292'
@@ -76,7 +48,6 @@ water:
 forest:
   color: '#21504C'
 district:
-  enabled: true
   border: '#AEBED0'
   border_width: 1.5
   fill_alpha: 90
@@ -93,7 +64,6 @@ district:
   smooth_iters: 3
   contour_upscale: 2
 zone:
-  enabled: true
   border: '#93A5BA'
   border_width: 1.5
   fill_alpha: 180
@@ -445,18 +415,6 @@ buildings:
       enabled: true
       color: '#364457'
   inner_lighten: 0.045
-procedural_objects:
-  colors:
-    geometry: '#2E3B4C'
-    building: '#364457'
-    prop: '#475467'
-    tree: '#21504C'
-    street_furn: '#46586D'
-    sign: '#7B6C59'
-    unknown: '#364457'
-  border: '#2A3749'
-  border_width: 0.28
-  custom_color_alpha: 0.85
 railway:
   enabled: true
   train:

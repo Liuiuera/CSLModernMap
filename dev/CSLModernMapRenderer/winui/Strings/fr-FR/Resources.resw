@@ -2222,10 +2222,6 @@ Ctrl+P  Actualiser l’aperçu de la carte
     <value>Zones fonctionnelles</value>
     <comment>MainWindow.xaml.cs:165</comment>
   </data>
-  <data name="MainWindow_xaml_BuildRibbon_87FC97C6B8" xml:space="preserve">
-    <value>Procedural Objects</value>
-    <comment>MainWindow.xaml.cs:167</comment>
-  </data>
   <data name="MainWindow_xaml_BuildRibbon_8A0BB16307" xml:space="preserve">
     <value>Thème cartographique</value>
     <comment>MainWindow.xaml.cs:181; MainWindow.xaml.cs:189</comment>
@@ -2271,7 +2267,7 @@ Ctrl+P  Actualiser l’aperçu de la carte
     <comment>MainWindow.xaml.cs:190</comment>
   </data>
   <data name="MainWindow_xaml_BuildRibbon_AD68267D54" xml:space="preserve">
-    <value>Coloration des zones</value>
+    <value>Secteurs fonctionnels</value>
     <comment>MainWindow.xaml.cs:159</comment>
   </data>
   <data name="MainWindow_xaml_BuildRibbon_B2FD2E2A88" xml:space="preserve">
@@ -2313,10 +2309,6 @@ Ctrl+P  Actualiser l’aperçu de la carte
   <data name="MainWindow_xaml_BuildRibbon_D2BB025A2E" xml:space="preserve">
     <value>Accueil</value>
     <comment>MainWindow.xaml.cs:128</comment>
-  </data>
-  <data name="MainWindow_xaml_BuildRibbon_D84EBADC9F" xml:space="preserve">
-    <value>Grille de zonage</value>
-    <comment>MainWindow.xaml.cs:166</comment>
   </data>
   <data name="MainWindow_xaml_BuildRibbon_ED84A1665F" xml:space="preserve">
     <value>Ville</value>
@@ -3083,10 +3075,6 @@ Shaotang Shaoxiancao Codex</value>
     <value>Zones fonctionnelles</value>
     <comment>RibbonIcons.cs:42</comment>
   </data>
-  <data name="RibbonIcons_LayerTitle_87FC97C6B8" xml:space="preserve">
-    <value>Procedural Objects</value>
-    <comment>RibbonIcons.cs:42</comment>
-  </data>
   <data name="RibbonIcons_LayerTitle_97492A0E5D" xml:space="preserve">
     <value>Train</value>
     <comment>RibbonIcons.cs:40</comment>
@@ -3104,12 +3092,8 @@ Shaotang Shaoxiancao Codex</value>
     <comment>RibbonIcons.cs:42</comment>
   </data>
   <data name="RibbonIcons_LayerTitle_AD68267D54" xml:space="preserve">
-    <value>Coloration des zones</value>
+    <value>Secteurs fonctionnels</value>
     <comment>RibbonIcons.cs:40</comment>
-  </data>
-  <data name="RibbonIcons_LayerTitle_D84EBADC9F" xml:space="preserve">
-    <value>Grille de zonage</value>
-    <comment>RibbonIcons.cs:42</comment>
   </data>
   <data name="ThemeEditorDialog_Change_285A8966FE" xml:space="preserve">
     <value>Modifications non appliquées</value>
@@ -3747,10 +3731,6 @@ Shaotang Shaoxiancao Codex</value>
     <value>Zones fonctionnelles</value>
     <comment>ThemeEditorDialog.cs:24</comment>
   </data>
-  <data name="ThemeEditorDialog_SectionNames_87FC97C6B8" xml:space="preserve">
-    <value>Procedural Objects</value>
-    <comment>ThemeEditorDialog.cs:25</comment>
-  </data>
   <data name="ThemeEditorDialog_SectionNames_97492A0E5D" xml:space="preserve">
     <value>Train</value>
     <comment>ThemeEditorDialog.cs:26</comment>
@@ -3766,10 +3746,6 @@ Shaotang Shaoxiancao Codex</value>
   <data name="ThemeEditorDialog_SectionNames_AA9F217C81" xml:space="preserve">
     <value>Filigrane</value>
     <comment>ThemeEditorDialog.cs:27</comment>
-  </data>
-  <data name="ThemeEditorDialog_SectionNames_D84EBADC9F" xml:space="preserve">
-    <value>Grille de zonage</value>
-    <comment>ThemeEditorDialog.cs:24</comment>
   </data>
   <data name="ThemeEditorDialog_UpdateStatus_94B3E39B5C" xml:space="preserve">
     <value>Entrée non valide. Corrigez les paramètres signalés.</value>
@@ -4314,7 +4290,7 @@ Shaotang Shaoxiancao Codex</value>
   <data name="SatelliteGuidance_DisableLayers" xml:space="preserve"><value>Bâtiments, terrain, eau et autres couches superposées</value></data>
   <data name="SatelliteGuidance_Preserve" xml:space="preserve"><value>Sélections actuelles conservées</value></data>
   <data name="SatelliteGuidance_Details" xml:space="preserve"><value>Voir le détail des modifications</value></data>
-  <data name="SatelliteGuidance_DetailBody" xml:space="preserve"><value>Les bâtiments, le terrain, l’eau, les zones bâties, l’occupation du sol, les emprises des POI et les objets PO peuvent masquer l’image satellite et sont déconseillés. L’application des conseils désactive ces couches.</value></data>
+  <data name="SatelliteGuidance_DetailBody" xml:space="preserve"><value>Les bâtiments, le terrain, l’eau, les zones bâties, les forêts et les secteurs fonctionnels peuvent masquer l’image satellite et sont déconseillés. L’application des conseils désactive ces couches.</value></data>
   <data name="Preview_Compatibility.Content" xml:space="preserve"><value>Aperçu compatible</value></data>
   <data name="Preview_CompatibilityNotice.Text" xml:space="preserve"><value>Mode compatible : aperçu en image ; certaines fonctions sont indisponibles.</value></data>
   <data name="Preview_Interactive.Content" xml:space="preserve"><value>Revenir à l’aperçu interactif</value></data>
@@ -4674,4 +4650,7 @@ Shaotang Shaoxiancao Codex</value>
   <data name="Phone_Sent" xml:space="preserve"><value>Carte envoyée. Vérifiez le résultat sur votre téléphone.</value></data>
   <data name="Phone_Expired" xml:space="preserve"><value>Code QR expiré. Créez-en un autre.</value></data>
   <data name="Phone_Failed" xml:space="preserve"><value>Transfert interrompu. Scannez à nouveau.</value></data>
+  <data name="Layer_NaturalLandscape" xml:space="preserve">
+    <value>Paysage naturel</value>
+  </data>
 </root>

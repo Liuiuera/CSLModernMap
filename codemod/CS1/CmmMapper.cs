@@ -297,7 +297,7 @@ namespace CSLModernMap.Exporter
                     { "counters", new JObject { { "nodes", nodes.Count }, { "networks", networks.Count }, { "buildings", buildings.Count }, { "footprints", CountFootprints(networks) } } } } },
                 { "sea_level", snapshot.SeaLevel }, { "terrain", terrain },
                 { "nodes", nodes }, { "networks", networks }, { "buildings", buildings }, { "districts", districts },
-                { "transit_lines", lines }, { "stops", stops }, { "routes", routes }, { "forests", new JArray() }, { "procedural_objects", new JArray() },
+                { "transit_lines", lines }, { "stops", stops }, { "routes", routes }, { "forests", new JArray() },
                 { "derived", new JObject() }, { "issues", issues }, { "extensions", extensions } };
             if (terrain.Count == 0)
             { document.Remove("terrain"); document.Remove("sea_level"); }

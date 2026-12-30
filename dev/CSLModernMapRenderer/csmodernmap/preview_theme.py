@@ -8,6 +8,7 @@ from typing import Any
 
 from . import pixel_sizes
 from .building_categories import category_palette
+from .theme_contract import area_lighten
 from .road_hierarchy import RoadLevel, road_style_config
 from .style import Style, style_scalar
 
@@ -91,7 +92,6 @@ def preview_theme(style: Any, options: dict[str, Any] | None = None) -> dict:
     from .terrain import resolve_terrain_config
     terrain = resolve_terrain_config(data.get("terrain", {}), options.get("terrain"))
     buildings = data.get("buildings", {})
-    land_use = data.get("land_use", {})
     district = data.get("district", {})
     from .layers.district_layer import DEFAULT_FILL_COLORS
     district_colors = district.get("fill_colors") or DEFAULT_FILL_COLORS
@@ -114,7 +114,6 @@ def preview_theme(style: Any, options: dict[str, Any] | None = None) -> dict:
         if isinstance(snapshot, dict):
             for channel, groups in poi_visibility.items():
                 groups.update(snapshot.get(channel, {}))
-    po = data.get("procedural_objects", {})
     elevation_colors = data.get("terrain", {}).get("elevation_colors") or []
     built_area = data.get("built_area", {})
     from .poi_color import poi_contrast, poi_tint_base
@@ -151,6 +150,7 @@ def preview_theme(style: Any, options: dict[str, Any] | None = None) -> dict:
             "poiTintBase": poi_tint_base(data),
             "innerLighten": building_inner_lighten(buildings),
             "categoryColors": category_palette(buildings),
+            "areaLighten": area_lighten(buildings),
         },
         "poiVisibility": poi_visibility,
         "built_area": {
@@ -161,8 +161,6 @@ def preview_theme(style: Any, options: dict[str, Any] | None = None) -> dict:
             "edgeMeters": (float(built_area.get("edge_meters", 0.0) or 0.0)
                            if terrain["mode"] != "simple" else 0.0),
         },
-        "land_use": {"opacity": float(land_use.get("alpha", 110)) / 255.0,
-                     "colors": land_use.get("colors", {})},
         "railway": resolve_railway_style(railway),
         "traffic": {"ramp": traffic["ramp"],
                     "noDataColor": traffic["no_data_color"],
@@ -195,8 +193,7 @@ def preview_theme(style: Any, options: dict[str, Any] | None = None) -> dict:
                      "opacity": float(district.get("fill_alpha", 90)) / 255.0},
         "zone": {"border": zone.get("border", "#A89880"),
                  "width": style_scalar(zone.get("border_width"), 1.0),
-                 "fill": zone.get("fill",
-                     zone.get("colors", {}).get("default", "#C8C8C8")),
+                 "fill": zone.get("fill", "#C8C8C8"),
                  "opacity": float(zone.get("fill_alpha", 90)) / 255.0},
         "poi": {"size": style_scalar(poi.get("icon_size", poi.get("size")), 18.0),
                 "overlapAvoidance": (poi.get("active_profile") or {}).get("overlap_avoidance", True),
@@ -239,9 +236,6 @@ def preview_theme(style: Any, options: dict[str, Any] | None = None) -> dict:
                       "color": str(poi.get("name_stroke", "#FFFFFF") or "#FFFFFF"),
                       "width": poi_width,
                   }}},
-        "procedural_objects": {
-            "fill": po.get("color", po.get("colors", {}).get("unknown", "#D8D2C6")),
-            "border": po.get("border", "#8E877C")},
         "watermark": {
             "color": watermark.get("city_color"),
             "text": watermark.get(

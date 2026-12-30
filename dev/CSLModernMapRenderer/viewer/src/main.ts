@@ -106,11 +106,11 @@ const selection = document.querySelector<HTMLDivElement>('#selection')!;
 type PaintProperty = Parameters<MapLibreMap['setPaintProperty']>[1];
 
 const sourceIds: Record<string, string> = { roads: 'roads',
-  buildings: 'buildings', builtArea: 'built-area', forest: 'forest',
+  buildings: 'buildings', naturalLandscape: 'natural-landscape', functionalAreas: 'functional-areas', builtArea: 'built-area', forest: 'forest',
   water: 'water', railway: 'railway', transit: 'transit', stations: 'stations', traffic: 'traffic',
   districts: 'districts', zones: 'zones', pois: 'pois',
   transitViewPois: 'transit-view-pois', labels: 'labels',
-  proceduralObjects: 'procedural-objects', inspectorSelection: 'inspector-selection', searchSelection: 'search-selection',
+  inspectorSelection: 'inspector-selection', searchSelection: 'search-selection',
   buildingHighlight: 'building-highlight' };
 let initialQualityRecovery: string[] = [];
 let previewQuality = EMBEDDED ? savedSizes(htmlPreviewQuality(window.__CSL_SCENE__!.manifest.htmlQuality ?? 'standard'))
@@ -118,22 +118,24 @@ let previewQuality = EMBEDDED ? savedSizes(htmlPreviewQuality(window.__CSL_SCENE
       DEFAULT_PREVIEW_QUALITY, fields => { initialQualityRecovery = fields; });
 const railwayLayers: string[] = [];
 const groups: Record<string, string[]> = {
-  satellite: ['satellite'], terrain: ['terrain', SHADE, 'forest'], built_area: ['built-area', 'built-area-surface'], forest: ['forest-surface'], poi_area: ['poi-area'], land_use: ['land-use'],
+  satellite: ['satellite'], terrain: ['terrain', SHADE, 'forest'], built_area: ['built-area', 'built-area-surface'], forest: ['forest-surface'], poi_area: ['poi-area'],
   water: ['water-fill', 'water-shore'], building: ['buildings', 'buildings-outline'],
+  natural_landscape: ['natural-landscape-fill', 'natural-landscape-outline'],
   road: [], railway: railwayLayers, traffic: ['traffic-base', 'traffic-forward-casing', 'traffic-backward-casing',
       'traffic-forward-fill', 'traffic-backward-fill'],
   transit: ['tv-line', 'tv-station', 'tv-station-interchange', 'tv-poi'],
   metro: ['transit', 'stations'],
   district: ['district-fill', 'district-border'], zone: ['zone-fill', 'zone-border'],
-  poi: ['pois', 'transit-pois'], label: ['district-labels', 'road-labels'], procedural_objects: ['procedural-objects'], watermark: [] };
+  poi: ['pois', 'transit-pois'], label: ['district-labels', 'road-labels'], watermark: [] };
 // 后端分组只用于绘制顺序；可见性和上下文分组有独立语义，不能成为第二套图层堆叠。
 const renderGroups: Record<string, string[]> = {
   satellite: ['satellite'], terrain: ['terrain', SHADE, 'forest'], built_area: ['built-area', 'built-area-surface'], forest: ['forest-surface'],
-  poi_area: ['poi-area'], land_use: ['land-use'],
+  poi_area: ['poi-area'],
   water: ['water-fill', 'water-shore'], building: ['buildings', 'buildings-outline'],
+  natural_landscape: groups.natural_landscape,
   road: [],
   railway: railwayLayers, traffic: trafficLayers.map(layer => layer.id),
-  procedural_objects: ['procedural-objects'], district: ['district-fill', 'district-border', 'district-surface'],
+  district: ['district-fill', 'district-border', 'district-surface'],
   zone: ['zone-fill', 'zone-border', 'zone-surface'],
   transit: ['transit', 'stations', 'tv-line', 'tv-station', 'tv-station-interchange'],
   poi: ['pois', 'transit-pois', 'tv-poi'], label: ['district-labels', 'road-labels'], watermark: [],
@@ -238,7 +240,6 @@ function reportQueryFailure(error: unknown): void {
 setFeatureQueryErrorHandler(reportQueryFailure);
 i18n.on('languageChanged', () => { queryNotice.textContent = i18n.t('viewer_query_skipped'); });
 const smooth = browsing && window.__CSL_SCENE__!.manifest.htmlQuality === 'smooth';
-const buildingFillLayers = ['buildings', 'poi-area', 'land-use'] as const;
 const transparentOutline = 'rgba(0,0,0,0)';
 const fastBuildingOutline = () => smooth && !artworkBrowseTheme;
 const mobileSmooth = smooth && matchMedia('(pointer: coarse)').matches;
@@ -442,10 +443,10 @@ map.on('moveend', updateZoomControls);
 updateZoomControls();
 
 const sourceGroups: Record<string, string[]> = {
-  satellite: ['satellite'], terrain: ['terrain', 'forest'], built_area: ['builtArea'], land_use: ['buildings'], water: ['water'],
-  road: ['roads'], building: ['buildings'], railway: ['railway'], traffic: ['traffic'],
-  metro: ['transit', 'stations'], transit: ['transit', 'stations'], poi_area: ['buildings'],
-  label: ['labels'], poi: ['pois', 'transitViewPois'], district: ['districts'], zone: ['zones'], procedural_objects: ['proceduralObjects'],
+  satellite: ['satellite'], terrain: ['terrain', 'forest'], built_area: ['builtArea'], water: ['water'],
+  road: ['roads'], building: ['buildings'], natural_landscape: ['naturalLandscape'], railway: ['railway'], traffic: ['traffic'],
+  metro: ['transit', 'stations'], transit: ['transit', 'stations'], poi_area: ['functionalAreas'],
+  label: ['labels'], poi: ['pois', 'transitViewPois'], district: ['districts'], zone: ['zones'],
 };
 function updateQuickLayers(): void {
   if (!currentManifest) return;
@@ -492,14 +493,6 @@ function applyRenderStack(): void {
   const overlay = map.getLayer('inspector-selection-fill')
     ? 'inspector-selection-fill' : undefined;
   const ordered = [...stack, ...Object.keys(renderGroups).filter(key => !stack.includes(key))];
-  // 预览分区目前从建筑占地推导；若按栅格顺序绘制，会被不透明建筑完全覆盖。
-  // 因此作为半透明主题覆盖层绘制在建筑上方。
-  const landUseIndex = ordered.indexOf('land_use');
-  const buildingIndex = ordered.indexOf('building');
-  if (landUseIndex >= 0 && buildingIndex >= 0 && landUseIndex < buildingIndex) {
-    ordered.splice(landUseIndex, 1);
-    ordered.splice(ordered.indexOf('building') + 1, 0, 'land_use');
-  }
   for (const key of ordered) {
     for (const id of renderGroups[key] ?? []) {
       if (map.getLayer(id)) map.moveLayer(id, overlay);
@@ -508,10 +501,6 @@ function applyRenderStack(): void {
   if (terrain.bridges?.ids.size) map.moveLayer(terrain.bridges.shadow.id, BRIDGE_SHADOW_BEFORE);
   if (terrain.bridges) map.moveLayer(terrain.bridges.id);
   preview3d.refresh();
-}
-function categoryColor(values: Record<string, unknown>, fallback: string): string | ExpressionSpecification {
-  const entries = Object.entries(values ?? {});
-  return entries.length ? ['match', ['get', 'category'], ...entries.flat(), fallback] as unknown as ExpressionSpecification : fallback;
 }
 function districtFillColor(): ExpressionSpecification {
   const district = token('district');
@@ -606,7 +595,7 @@ function buildingBaseColor(inner: boolean): ExpressionSpecification {
       building.poiTintMix ?? building.poiTintMixWhite ?? .7)],
     0, ['to-color', poiColor], 1, building.poiTintBase ?? '#ffffff']] as ExpressionSpecification;
   const colors = Object.entries(building.categoryColors ?? {});
-  if (building.colorMode !== 'category' || colors.length === 0) return automatic;
+  if ((building.colorMode !== 'category') || colors.length === 0) return automatic;
   return ['match', ['get', inner ? 'outerColorCategory' : 'colorCategory'],
     ...colors.flatMap(([category, color]) => [category, ['to-color', color]]), automatic] as unknown as ExpressionSpecification;
 }
@@ -986,13 +975,6 @@ function syncRailways(): void {
   }
   if (orderChanged) applyRenderStack();
 }
-function addLandUseLayer(): void {
-  const use = token('land_use');
-  add({id: 'land-use', type: 'fill', source: 'buildings',
-    minzoom: artworkBrowseTheme ? 0 : BUILDING_FILL_ZOOM[0], paint: {
-    'fill-color': categoryColor(use.colors ?? {}, '#D8D0C8'),
-    'fill-opacity': use.opacity ?? .35}});
-}
 function addDomains(): void {
   const land = token('terrain'), water = token('water'), building = token('building');
   const district = token('district'), zone = token('zone');
@@ -1019,9 +1001,8 @@ function addDomains(): void {
     'circle-opacity': .58 } });
   if (map.getSource('built-area')) add({ id: 'built-area', type: 'fill', source: 'built-area', paint: {
     'fill-color': token('built_area').fill ?? '#F1F0EB', 'fill-opacity': token('built_area').opacity ?? 1 } });
-  addLandUseLayer();
-  add({ id: 'poi-area', type: 'fill', source: 'buildings', minzoom: artworkBrowseTheme ? 0 : BUILDING_FILL_ZOOM[0], paint: {
-    'fill-color': buildingColor(), 'fill-outline-color': 'rgba(0,0,0,0)' } });
+  add({ id: 'poi-area', type: 'fill', source: 'functional-areas', paint: {
+    'fill-color': areaColor(), 'fill-outline-color': 'rgba(0,0,0,0)' } });
   add({ id: 'water-fill', type: 'fill', source: 'water', filter: ['==', ['get', 'geometryRole'], 'water'],
     paint: { 'fill-color': water.fill ?? '#80D4FE',
       'fill-opacity': painterOrderedOpacity(1) } });
@@ -1039,11 +1020,11 @@ function addDomains(): void {
     add({ id: 'district-fill', type: 'fill', source: 'districts', paint: {
       'fill-color': districtFillColor(), 'fill-opacity': district.opacity ?? .3 } });
     add({ id: 'district-border', type: 'line', source: 'districts', paint: {
-      'line-color': district.border ?? '#A6A6AD', 'line-width': 1.2 } });
+      'line-color': district.border ?? '#A6A6AD', 'line-width': district.width ?? 1 } });
     add({ id: 'zone-fill', type: 'fill', source: 'zones', paint: {
       'fill-color': zone.fill ?? '#C8C8C8', 'fill-opacity': zone.opacity ?? .35 } });
     add({ id: 'zone-border', type: 'line', source: 'zones', paint: {
-      'line-color': zone.border ?? '#A89880', 'line-width': 1.2 } });
+      'line-color': zone.border ?? '#A89880', 'line-width': zone.width ?? 1 } });
   }
   add({ id: 'buildings', type: 'fill', source: 'buildings', minzoom: artworkBrowseTheme ? 0 : BUILDING_FILL_ZOOM[0], paint: {
     'fill-color': buildingColor(),
@@ -1052,9 +1033,12 @@ function addDomains(): void {
     type: 'line', source: 'buildings', layout: {
       'line-join': 'round', visibility: fastBuildingOutline() ? 'none' : 'visible'},
     paint: { 'line-color': building.border ?? '#B9B2A5', 'line-width': building.width ?? 1 } });
-  add({ id: 'procedural-objects', type: 'fill', source: 'procedural-objects', paint: {
-    'fill-color': token('procedural_objects').fill ?? '#D8D2C6',
-    'fill-outline-color': token('procedural_objects').border ?? '#8E877C' } });
+  const landscape = 'natural-landscape';
+  const polygon = ['==', ['geometry-type'], 'Polygon'] as const;
+  add({id: 'natural-landscape-fill', type: 'fill', source: landscape, filter: [...polygon],
+    paint: {'fill-color': buildingColor(), 'fill-outline-color': 'rgba(0,0,0,0)'}});
+  add({id: 'natural-landscape-outline', type: 'line', source: landscape, filter: [...polygon],
+    paint: {'line-color': building.border ?? '#B9B2A5', 'line-width': building.width ?? 1}});
   addRoads();
   add({ id: 'transit', type: 'line', source: 'transit', layout: { 'line-cap': 'round', 'line-join': 'round' },
     paint: { 'line-color': ['get', 'color'], 'line-width': transit.width ?? 3 } });
@@ -1144,8 +1128,13 @@ function setGeometryOpacity(id: string, prop: 'fill-opacity' | 'line-opacity', o
   map.setPaintProperty(id, prop, zoomRange ? fadeByZoom(zoomRange, 0, shown) : shown);
 }
 
-function buildingFillOpacity(opacity: number): number | ExpressionSpecification {
-  return artworkBrowseTheme ? opacity : fadeByZoom(BUILDING_FILL_ZOOM, 0, opacity);
+function areaColor(): ExpressionSpecification {
+  const building = token('building');
+  const colors = Object.entries(building.categoryColors ?? {});
+  const icon = ['coalesce', ['get', 'poiColor'], building.fill];
+  const color = colors.length ? ['match', ['get', 'colorCategory'], ...colors.flat(), icon] : icon;
+  return ['interpolate', ['linear'], ['literal', building.areaLighten], 0, ['to-color', color],
+    1, building.poiTintBase] as ExpressionSpecification;
 }
 
 function setBuildingOutlineVisibility(visible: boolean): void {
@@ -1169,7 +1158,7 @@ function applyBaseColors(previous?: FullTheme): void {
   }
   if (changed('building')) {
     const fill = buildingColor();
-    set('buildings', 'fill-color', fill); set('poi-area', 'fill-color', fill);
+    set('buildings', 'fill-color', fill); set('poi-area', 'fill-color', areaColor());
     const building = token('building');
     const border = building.border ?? '#B9B2A5';
     set('buildings', 'fill-outline-color', fastBuildingOutline() && (building.width ?? 1) > 0
@@ -1193,10 +1182,6 @@ function applyBaseColors(previous?: FullTheme): void {
     forestSurfaceLayer?.updatePaint(forestPaint());
     set('terrain', 'raster-opacity', Number(token('terrain').opacity ?? 1) * contextFade());
   }
-  if (changed('land_use')) {
-    set('land-use', 'fill-color', categoryColor(token('land_use').colors ?? {}, '#D8D0C8'));
-    set('land-use', 'fill-opacity', buildingFillOpacity(Number(token('land_use').opacity ?? .35) * contextFade()));
-  }
   if (changed('built_area')) {
     const paint = token('built_area');
     set('built-area', 'fill-color', paint.fill);
@@ -1211,10 +1196,6 @@ function applyBaseColors(previous?: FullTheme): void {
     const fade = contextMode === 'transit' && contextOptions.base_district === false ? 0 : contextFade();
     set(kind+'-fill', 'fill-opacity', Number(paint.opacity ?? (kind === 'district' ? .3 : .35)) * fade);
     updateAreaSurfacePaint(kind);
-  }
-  if (changed('procedural_objects')) {
-    set('procedural-objects', 'fill-color', token('procedural_objects').fill);
-    set('procedural-objects', 'fill-outline-color', token('procedural_objects').border);
   }
 }
 
@@ -1264,8 +1245,8 @@ function applyTheme(theme: FullTheme, {deferContext = false} = {}): void {
   navigation.refreshStyle();
   scheduleLabels();
 }
-const satelliteBaseLayers = ['terrain', 'water', 'building', 'built_area', 'forest', 'land_use', 'poi_area',
-  'procedural_objects', 'road', 'railway', 'traffic'];
+const satelliteBaseLayers = ['terrain', 'water', 'building', 'built_area', 'forest', 'poi_area',
+  'road', 'railway', 'traffic'];
 let satellitePreviousLayers: Record<string, boolean> | null = null;
 
 async function changeExportLayers(change: () => Promise<void>): Promise<void> {
@@ -1333,7 +1314,6 @@ async function setLayerVisibility(layer: string, visible: boolean,
     if (id === 'buildings-outline') continue;
     map.setLayoutProperty(id, 'visibility', visible ? 'visible' : 'none');
   }
-  if (layer === 'building') setBuildingOutlineVisibility(visible);
   if (layer === 'district' || layer === 'zone') {
     const surface = areaSurfaces[layer];
     if (surface) { surface.visible = visible; map.triggerRepaint(); }
@@ -1341,6 +1321,7 @@ async function setLayerVisibility(layer: string, visible: boolean,
   for (const item of markers.values()) if (item.group === layer) item.marker.getElement().style.display = visible ? '' : 'none';
   if (layer === 'watermark') watermark.style.display = visible ? '' : 'none';
   if (currentManifest) currentManifest.layers[layer] = visible;
+  if (layer === 'building') setBuildingOutlineVisibility(visible);
   if (layer === 'traffic' || layer === 'road') syncBridgeStyle();
   if (visible) requestLayerSources?.(layer);
   if (layer === 'traffic') {
@@ -1376,8 +1357,7 @@ function applyContextStyling(): void {
   set(SHADE, 'raster-opacity', Number(token('terrain').opacity ?? 1) * fade);
   set('forest', 'circle-opacity', .58 * fade);
   set('built-area', 'fill-opacity', Number(token('built_area').opacity ?? 1) * fade);
-  set('land-use', 'fill-opacity', buildingFillOpacity(Number(token('land_use').opacity ?? .35) * fade));
-  set('poi-area', 'fill-opacity', buildingFillOpacity(fade));
+  set('poi-area', 'fill-opacity', fade);
   const waterFade = active && contextOptions.base_water === false ? 0 : fade;
   const districtFade = active && contextOptions.base_district === false ? 0 : fade;
   set('water-fill', 'fill-opacity', painterOrderedOpacity(waterFade));
@@ -1388,7 +1368,6 @@ function applyContextStyling(): void {
   }
   setGeometryOpacity('buildings', 'fill-opacity', fade, artworkBrowseTheme ? undefined : BUILDING_FILL_ZOOM);
   setGeometryOpacity('buildings-outline', 'line-opacity', fade, artworkBrowseTheme ? undefined : BUILDING_OUTLINE_ZOOM);
-  set('procedural-objects', 'fill-opacity', fade);
   for (const stroke of railStrokes()) setGeometryOpacity(stroke.id, 'line-opacity', stroke.opacity * fade);
   for (const layer of trafficLayers) set(layer.id, 'line-opacity', fade);
   for (const layer of roadLayers) setGeometryOpacity(layer.id, `${layer.type}-opacity`, roadOpacity());
@@ -1462,7 +1441,6 @@ const selectableObjects: Record<string, { objectType: string; styleLayer: string
   'road-transition-fill': {objectType: 'road', styleLayer: 'road', priority: 75},
   'road-fill': {objectType: 'road', styleLayer: 'road', priority: 74},
   buildings: {objectType: 'building', styleLayer: 'building', priority: 60},
-  'poi-area': {objectType: 'building', styleLayer: 'building', priority: 60},
   'zone-fill': {objectType: 'zone', styleLayer: 'zone', priority: 50},
   'district-fill': {objectType: 'district', styleLayer: 'district', priority: 40},
   'water-fill': {objectType: 'water', styleLayer: 'water', priority: 30},
@@ -1481,7 +1459,7 @@ function featureById(features: GeoJSON.Feature[] | undefined, id: string) {
 }
 function navigationPlaceAt(point: {x: number; y: number}): Endpoint['place'] {
   const layers = ['pois', 'transit-pois', 'tv-poi', 'stations', 'tv-station', 'tv-station-interchange', ROUTE_STOP_LAYER,
-    BUILDINGS_3D, 'buildings', 'poi-area', ...roadLayers.map(layer => layer.id)];
+    BUILDINGS_3D, 'buildings', ...roadLayers.map(layer => layer.id)];
   const features = queryRenderedFeatures(map, layers, [point.x, point.y]);
   if (features === null) return undefined;
   for (const station of features) {
@@ -2202,7 +2180,7 @@ let presentationListener: (() => void) | undefined;
 function refreshBuildingDetail() {
   const distanceDetail = currentManifest?.distanceDetail && sourceData.buildings;
   if (distanceDetail) applySceneSource(currentManifest!, 'buildings', sourceData.buildings);
-  for (const id of [...buildingFillLayers, 'buildings-outline']) {
+  for (const id of ['buildings', 'buildings-outline']) {
     const layer = map.getLayer(id);
     if (!layer) continue;
     const [min] = id === 'buildings-outline' ? BUILDING_OUTLINE_ZOOM : BUILDING_FILL_ZOOM;
@@ -2259,7 +2237,13 @@ function applySceneSource(manifest: SceneManifest, key: string, data: any): void
 
 async function applySceneIcons(provider: ResourceProvider, manifest: SceneManifest, current: () => boolean, signal: AbortSignal): Promise<void> {
   const atlasInfo = manifest.poiAtlas;
-  if (!atlasInfo) return;
+  if (!atlasInfo) {
+    for (const id of registeredIcons.keys()) if (map.hasImage(id)) map.removeImage(id);
+    registeredIcons.clear();
+    sharedAtlasUrl = undefined;
+    previewControls.setSearchIcons(registeredIcons);
+    return;
+  }
   const url = new URL(atlasInfo.index, provider.base);
   if (atlasInfo.appearance && sharedAtlasUrl === url.href) return;
   const atlasIndex = await provider.json(url, undefined, signal);
@@ -2303,12 +2287,12 @@ function builtAreaFill(): void {
   if (!map.getLayer('built-area') && map.getSource('built-area'))
     map.addLayer({id: 'built-area', type: 'fill', source: 'built-area', paint: {
       'fill-color': token('built_area').fill ?? '#F1F0EB', 'fill-opacity': token('built_area').opacity ?? 1}},
-      map.getLayer('land-use') ? 'land-use' : undefined);
+      map.getLayer('poi-area') ? 'poi-area' : undefined);
   if (!customLayers.includes('built-area')) customLayers.push('built-area');
 }
 
 async function loadScene(provider: ResourceProvider, requestedRevision: number,
-  trace = new PreviewPerformance(), preserveArtwork = false, scene = ''): Promise<void> {
+  trace = new PreviewPerformance(), preserveArtwork = false, scene = '', embeddedThemeSwitch = false): Promise<void> {
   if (requestedRevision < requestedSceneRevision) return;
   // Base and complete may arrive out of order for the same revision.
   if (requestedScene !== scene || requestedSceneRevision !== requestedRevision) {
@@ -2333,7 +2317,7 @@ async function loadScene(provider: ResourceProvider, requestedRevision: number,
       currentRevision === requestedRevision && currentManifest.completion === 'complete') return;
   if (manifest.schemaVersion !== 1) throw new Error(i18n.t("main_loadScene_2197b880cc", { p0: manifest.schemaVersion }));
   if (EMBEDDED && !('metro' in manifest.layers) && 'transit' in manifest.layers) manifest.layers.metro = manifest.layers.transit;
-  if (browsing) exportedLayerDefaults = {...manifest.layers};
+  if (browsing && !embeddedThemeSwitch) exportedLayerDefaults = {...manifest.layers};
   trace.enabled = !!manifest.performanceDiagnostics;
   trace.record('manifest', trace.origin);
   const sourceVersion = (key: string) => manifest.sourceRevisions[key === 'builtSurface' ? 'builtArea' : key === 'forestSurface' ? 'forest' : key] ?? requestedRevision;
@@ -2410,7 +2394,7 @@ async function loadScene(provider: ResourceProvider, requestedRevision: number,
   };
   const visible = Object.entries(sourceGroups)
     .filter(([layer]) => layer === 'poi' && showsPoiTextOnly()
-      || (manifest.layers[layer] ?? !['land_use', 'poi_area', 'transit'].includes(layer)))
+      || (manifest.layers[layer] ?? !['poi_area', 'transit'].includes(layer)))
     .flatMap(([, keys]) => keys);
   const geometry = hasMap ? ['roads', 'buildings'] :
     visible.filter(key => !['labels', 'pois', 'transitViewPois', 'traffic'].includes(key));
@@ -2478,7 +2462,7 @@ async function loadScene(provider: ResourceProvider, requestedRevision: number,
           edgeMeters: Number(spec.edgeMeters ?? built.edgeMeters ?? 0),
         });
         if (map.getLayer(id)) map.removeLayer(id);
-        const before = !forest && map.getLayer('forest-surface') ? 'forest-surface' : 'land-use';
+        const before = !forest && map.getLayer('forest-surface') ? 'forest-surface' : 'poi-area';
         map.addLayer(layer, map.getLayer(before) ? before : undefined);
         if (forest) forestSurfaceLayer = layer;
         else {
@@ -2535,7 +2519,9 @@ async function loadScene(provider: ResourceProvider, requestedRevision: number,
   }
   requestLayerSources = layer => { if (current()) loadLayer(layer); };
   loadLayer();
-  if (manifest.poiAtlas && (manifest.sources.pois || manifest.sources.transitViewPois)) schedule('poi-atlas', () => applySceneIcons(provider, manifest, current, signal).then(refreshDetails));
+  if (manifest.poiAtlas && (manifest.sources.pois || manifest.sources.transitViewPois)
+    || embeddedThemeSwitch && previous?.poiAtlas && !manifest.poiAtlas)
+    schedule('poi-atlas', () => applySceneIcons(provider, manifest, current, signal).then(refreshDetails));
   schedule('interchange-icon', () => applyInterchangeIcon(manifest, current));
   schedule('traffic', syncTraffic);
   // 多个图层可共用一份几何。首屏结果决定该任务的失败是局部警告还是加载失败。
@@ -2581,7 +2567,7 @@ async function loadScene(provider: ResourceProvider, requestedRevision: number,
 function growthPainted(job: string, stage: number, event: string) {
   cancelGrowthPaint?.();
   const identity = {sceneId: currentSceneId, revision: currentRevision, job};
-  const layerGroups = {roads: ['road'], buildings: ['building', 'poi_area', 'land_use'], railway: ['railway']};
+  const layerGroups = {roads: ['road'], buildings: ['building'], railway: ['railway']};
   // A disabled layer can have no tiles to draw even though its source is still preparing.
   const pending = () => growthGeometry.filter(key => {
     const source = sourceIds[key];
@@ -3016,6 +3002,29 @@ async function loadEmbeddedScene(payload: EmbeddedPayload): Promise<void> {
   if (payload.manifest.view) setContextMode(payload.manifest.view.mode, payload.manifest.view.options);
   applyOutputRotation(Number(payload.manifest.rotation ?? 0));
   fitBounds();
+  if (payload.pairedTheme) addEmbeddedThemeToggle(payload, payload.pairedTheme);
+}
+
+function addEmbeddedThemeToggle(payload: EmbeddedPayload, alternative: NonNullable<EmbeddedPayload['pairedTheme']>): void {
+  let alternateActive = false;
+  const darkMode = () => alternateActive ? alternative.dark : !alternative.dark;
+  const update = previewControls.addMapThemeToggle(() => void changeTheme());
+  async function changeTheme() {
+    update(darkMode(), true);
+    const next = alternateActive ? payload : alternative;
+    const revision = currentRevision + 1;
+    const manifest = {...next.manifest, revision, layers: {...currentManifest!.layers}};
+    try {
+      await loadScene(embeddedProvider({...payload, manifest}, alternateActive ? undefined : alternative),
+        revision, undefined, false, '', true);
+      alternateActive = !alternateActive;
+    } catch (error) {
+      reportError(error, undefined, false);
+    } finally {
+      update(darkMode());
+    }
+  }
+  update(darkMode());
 }
 function reportQualityRecovery(fields: string[]): void {
   postEvent('renderError', {stage: 'previewQuality', fatal: false, severity: 'info',

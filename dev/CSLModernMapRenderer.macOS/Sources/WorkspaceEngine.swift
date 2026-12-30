@@ -1,6 +1,6 @@
 import AppKit
 
-let layerKeys = ["卫星影像":"satellite", "地形":"terrain", "林区":"forest", "水域":"water", "道路":"road", "建筑":"building", "铁路":"railway", "建成区":"built_area", "区域上色":"poi_area", "路况":"traffic", "公共交通":"metro", "行政区划":"district", "功能区划":"zone", "规划网格":"land_use", "PO对象":"procedural_objects", "水印":"watermark"]
+let layerKeys = ["卫星影像":"satellite", "地形":"terrain", "林区":"forest", "水域":"water", "道路":"road", "建筑":"building", "自然景观":"natural_landscape", "铁路":"railway", "建成区":"built_area", "功能片区":"poi_area", "路况":"traffic", "公共交通":"metro", "行政区划":"district", "功能区划":"zone", "水印":"watermark"]
     .merging(Dictionary(uniqueKeysWithValues: MapSymbolCategory.allCases.map { ($0.title, $0.rawValue) })) { current, _ in current }
 
 extension InterfaceController {
@@ -116,6 +116,7 @@ extension InterfaceController {
         let previousTheme = currentTheme
         let incomingThemes = array(state["themes"]).compactMap(MapTheme.init)
         let themesChanged = themes != incomingThemes
+        let layerAvailabilityChanged = textValue(snapshot["sourceGame"]) != textValue(state["sourceGame"])
         let overviewChanged = snapshot["documentEpoch"] as? Int != state["documentEpoch"] as? Int
             || snapshot["hasDocument"] as? Bool != state["hasDocument"] as? Bool
             || textValue(object(snapshot["cityInfo"])["name"]) != textValue(object(state["cityInfo"])["name"])
@@ -131,6 +132,7 @@ extension InterfaceController {
         let info = object(state["cityInfo"]); window.title = textValue(info["name"]).isEmpty ? localized("城市地图") : textValue(info["name"])
         engineBusy = state["busy"] as? Bool ?? false
         if overviewChanged, selectedObject == nil, cityDraft == nil, context != "metro" { buildInspector() }
+        if layerAvailabilityChanged { table.reloadData() }
         syncLayerCheckboxes()
         if themesChanged || previousTheme != currentTheme { gallery?.close(); rebuildBand() }
         else { updateCommands() }

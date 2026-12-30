@@ -2222,10 +2222,6 @@ Esc  Bereichsauswahl abbrechen</value>
     <value>Funktionszonen</value>
     <comment>MainWindow.xaml.cs:165</comment>
   </data>
-  <data name="MainWindow_xaml_BuildRibbon_87FC97C6B8" xml:space="preserve">
-    <value>PO-Objekte</value>
-    <comment>MainWindow.xaml.cs:167</comment>
-  </data>
   <data name="MainWindow_xaml_BuildRibbon_8A0BB16307" xml:space="preserve">
     <value>Kartenthema</value>
     <comment>MainWindow.xaml.cs:181; MainWindow.xaml.cs:189</comment>
@@ -2271,7 +2267,7 @@ Esc  Bereichsauswahl abbrechen</value>
     <comment>MainWindow.xaml.cs:190</comment>
   </data>
   <data name="MainWindow_xaml_BuildRibbon_AD68267D54" xml:space="preserve">
-    <value>Bereich einfärben</value>
+    <value>Nutzungsgebiete</value>
     <comment>MainWindow.xaml.cs:159</comment>
   </data>
   <data name="MainWindow_xaml_BuildRibbon_B2FD2E2A88" xml:space="preserve">
@@ -2313,10 +2309,6 @@ Esc  Bereichsauswahl abbrechen</value>
   <data name="MainWindow_xaml_BuildRibbon_D2BB025A2E" xml:space="preserve">
     <value>Startseite</value>
     <comment>MainWindow.xaml.cs:128</comment>
-  </data>
-  <data name="MainWindow_xaml_BuildRibbon_D84EBADC9F" xml:space="preserve">
-    <value>Zoning-Raster</value>
-    <comment>MainWindow.xaml.cs:166</comment>
   </data>
   <data name="MainWindow_xaml_BuildRibbon_ED84A1665F" xml:space="preserve">
     <value>Stadt</value>
@@ -3083,10 +3075,6 @@ Stadtkarten, ÖPNV-Karten und Metropläne.
     <value>Funktionszonen</value>
     <comment>RibbonIcons.cs:42</comment>
   </data>
-  <data name="RibbonIcons_LayerTitle_87FC97C6B8" xml:space="preserve">
-    <value>PO-Objekte</value>
-    <comment>RibbonIcons.cs:42</comment>
-  </data>
   <data name="RibbonIcons_LayerTitle_97492A0E5D" xml:space="preserve">
     <value>Zug</value>
     <comment>RibbonIcons.cs:40</comment>
@@ -3104,12 +3092,8 @@ Stadtkarten, ÖPNV-Karten und Metropläne.
     <comment>RibbonIcons.cs:42</comment>
   </data>
   <data name="RibbonIcons_LayerTitle_AD68267D54" xml:space="preserve">
-    <value>Bereich einfärben</value>
+    <value>Nutzungsgebiete</value>
     <comment>RibbonIcons.cs:40</comment>
-  </data>
-  <data name="RibbonIcons_LayerTitle_D84EBADC9F" xml:space="preserve">
-    <value>Zoning-Raster</value>
-    <comment>RibbonIcons.cs:42</comment>
   </data>
   <data name="ThemeEditorDialog_Change_285A8966FE" xml:space="preserve">
     <value>Änderungen noch nicht angewendet</value>
@@ -3747,10 +3731,6 @@ Stadtkarten, ÖPNV-Karten und Metropläne.
     <value>Funktionszonen</value>
     <comment>ThemeEditorDialog.cs:24</comment>
   </data>
-  <data name="ThemeEditorDialog_SectionNames_87FC97C6B8" xml:space="preserve">
-    <value>PO-Objekte</value>
-    <comment>ThemeEditorDialog.cs:25</comment>
-  </data>
   <data name="ThemeEditorDialog_SectionNames_97492A0E5D" xml:space="preserve">
     <value>Zug</value>
     <comment>ThemeEditorDialog.cs:26</comment>
@@ -3766,10 +3746,6 @@ Stadtkarten, ÖPNV-Karten und Metropläne.
   <data name="ThemeEditorDialog_SectionNames_AA9F217C81" xml:space="preserve">
     <value>Wasserzeichen</value>
     <comment>ThemeEditorDialog.cs:27</comment>
-  </data>
-  <data name="ThemeEditorDialog_SectionNames_D84EBADC9F" xml:space="preserve">
-    <value>Zoning-Raster</value>
-    <comment>ThemeEditorDialog.cs:24</comment>
   </data>
   <data name="ThemeEditorDialog_UpdateStatus_94B3E39B5C" xml:space="preserve">
     <value>Ungültige Eingabe. Markierte Einstellungen korrigieren.</value>
@@ -4314,7 +4290,7 @@ Stadtkarten, ÖPNV-Karten und Metropläne.
   <data name="SatelliteGuidance_DisableLayers" xml:space="preserve"><value>Gebäude, Gelände, Wasser und weitere überdeckende Ebenen</value></data>
   <data name="SatelliteGuidance_Preserve" xml:space="preserve"><value>Aktuelle Auswahl bleibt erhalten</value></data>
   <data name="SatelliteGuidance_Details" xml:space="preserve"><value>Details zu den Änderungen</value></data>
-  <data name="SatelliteGuidance_DetailBody" xml:space="preserve"><value>Gebäude, Gelände, Wasser, bebaute Flächen, Flächennutzung, POI-Flächen und PO-Objekte können das Satellitenbild verdecken und werden nicht empfohlen. Beim Anwenden werden diese Ebenen deaktiviert.</value></data>
+  <data name="SatelliteGuidance_DetailBody" xml:space="preserve"><value>Gebäude, Gelände, Wasser, bebaute Flächen, Wald und Nutzungsgebiete können das Satellitenbild verdecken und werden nicht empfohlen. Beim Anwenden werden diese Ebenen deaktiviert.</value></data>
   <data name="Preview_Compatibility.Content" xml:space="preserve"><value>Kompatibilitätsvorschau</value></data>
   <data name="Preview_CompatibilityNotice.Text" xml:space="preserve"><value>Kompatibilitätsmodus: Bildvorschau; einige Funktionen sind nicht verfügbar.</value></data>
   <data name="Preview_Interactive.Content" xml:space="preserve"><value>Zur interaktiven Vorschau</value></data>
@@ -4674,4 +4650,7 @@ Stadtkarten, ÖPNV-Karten und Metropläne.
   <data name="Phone_Sent" xml:space="preserve"><value>Karte gesendet. Ergebnis auf dem Smartphone prüfen.</value></data>
   <data name="Phone_Expired" xml:space="preserve"><value>QR-Code abgelaufen. Neuen Code erstellen.</value></data>
   <data name="Phone_Failed" xml:space="preserve"><value>Übertragung unterbrochen. Erneut scannen.</value></data>
+  <data name="Layer_NaturalLandscape" xml:space="preserve">
+    <value>Naturlandschaft</value>
+  </data>
 </root>

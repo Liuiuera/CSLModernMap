@@ -45,15 +45,10 @@ SECTION_DEFAULTS = {
     "zone": {"border": "#B08A5C", "border_width": 1, "fill_alpha": 100,
              "fill": "#C8C8C8", "smooth_blur": 1.0, "smooth_iters": 3,
              "contour_upscale": 2},
-    "land_use": {"detail": "base", "cell_meters": 16.0,
-                 "smooth_blur": 1.5, "smooth_iters": 3, "contour_upscale": 2,
-                 "alpha": 110},
     "built_area": {"cell_meters": 8.0, "buffer_meters": 60.0,
                    "smooth_blur": 1.0},
     "buildings": {"border": "#D7DAE1", "border_width": {"fixed": 0.25, "scaled": 0.1}},
     "poi_icons": {"font": "SimHei"},
-    "procedural_objects": {"border": "#C6CAD3", "border_width": {"fixed": 0.20, "scaled": 0.08},
-                           "custom_color_alpha": 1.0},
     "watermark": {"font_size": {"fixed": 11, "scaled": 1.5},
                   "separator": " · ", "margin": {"x": 20, "y": 20},
                   "padding": {"x": 12, "y": 6}, "border_radius": 6,
@@ -77,6 +72,8 @@ LABEL_DEFAULTS = {
 def normalize_theme(data: dict) -> dict:
     """按旧版字段和别名补齐换算所需的默认值。"""
     out = copy.deepcopy(data)
+    from .theme_contract import strip_retired_layer_fields
+    strip_retired_layer_fields(out)
     out.pop("poi_area", None)
     buildings = out.get("buildings")
     if isinstance(buildings, dict):
@@ -202,7 +199,7 @@ def normalize_theme(data: dict) -> dict:
                 shade.setdefault(key, value)
     for section, defaults in SECTION_DEFAULTS.items():
         current = out.get(section)
-        if section in ('buildings', 'procedural_objects', 'district', 'zone', 'watermark'):
+        if section in ('buildings', 'district', 'zone', 'watermark'):
             current = out.setdefault(section, {})
         elif not current:
             continue

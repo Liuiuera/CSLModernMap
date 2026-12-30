@@ -15,7 +15,6 @@ LENGTH_FIELDS = {
     'roads.*.line_width': 'pixel', 'roads.*.border_width': 'world',
     'roads.*.dash.*': 'world',
     'buildings.border_width': 'world', 'buildings.shadow.offset.*': 'pixel',
-    'procedural_objects.border_width': 'world',
     'district.border_width': 'world', 'zone.border_width': 'world',
     'labels.*.size': 'world', 'labels.*.stroke_width': 'world',
     'labels.*.stroke_blur': 'world', 'labels.road_repeat': 'world-distance',
@@ -141,8 +140,8 @@ def validate(data):
     if not isinstance(data, dict) or not is_pixel_theme(data):
         raise ValueError('Theme requires an explicit pixel-v2 size contract; update the old theme first')
     def check_nodes(value, path=''):
-        if path == 'buildings.inner_lighten' and (type(value) not in (int, float) or not 0 <= value <= 1):
-            raise ValueError('buildings.inner_lighten: expected a number between 0 and 1')
+        if path in ('buildings.inner_lighten', 'buildings.area_lighten') and (type(value) not in (int, float) or not 0 <= value <= 1):
+            raise ValueError(f'{path}: expected a number between 0 and 1')
         if any(fnmatchcase(path, pattern) for pattern in RETIRED_FIELDS):
             raise ValueError(f'{path}: retired theme setting')
         if isinstance(value, dict):

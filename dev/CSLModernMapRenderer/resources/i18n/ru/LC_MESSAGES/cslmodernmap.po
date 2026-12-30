@@ -506,6 +506,12 @@ msgstr "Подробные настройки подписей"
 msgid "gui.layer.forest"
 msgstr "Леса"
 
+msgid "style.building.area_coverage.label"
+msgstr "Охват функциональных районов"
+
+msgid "style.building.area_coverage.desc"
+msgstr "Чем выше уровень, тем дальше друг от друга могут находиться здания одного типа в одном районе."
+
 msgid "style.forest.coverage.label"
 msgstr "Отображение лесов"
 
@@ -526,6 +532,9 @@ msgstr "Больше"
 
 msgid "style.forest.coverage.value.maximal"
 msgstr "Максимум"
+
+msgid "gui.layer.natural_landscape"
+msgstr "Природный ландшафт"
 
 msgid "gui.layer.building"
 msgstr "Здания"
@@ -558,12 +567,6 @@ msgstr ""
 "Названия дорог, районов, мест и другие подписи карты. Если они слишком плотные, отключите "
 "категории в «Подробных настройках подписей…»."
 
-msgid "gui.layer.land_use"
-msgstr "Землепользование"
-
-msgid "gui.layer.land_use_desc"
-msgstr "Окраска по типу зоны (жилая / коммерческая / промышленная)"
-
 msgid "gui.layer.metro"
 msgstr "Метро"
 
@@ -572,12 +575,6 @@ msgstr ""
 "Показывает автобусные, трамвайные и линии метро с остановками на обычной карте. Для отдельной "
 "схемы используйте «Вид общественного транспорта»."
 
-msgid "gui.layer.po"
-msgstr "PO Objects"
-
-msgid "gui.layer.po_desc"
-msgstr "Пользовательские объекты из мода Procedural Objects"
-
 msgid "gui.layer.poi"
 msgstr "Маркеры POI"
 
@@ -585,9 +582,6 @@ msgid "gui.layer.poi_desc"
 msgstr ""
 "Значки больниц, школ, станций и других мест. Текст на значках настраивается отдельно в разделе "
 "«Текстовые подписи»."
-
-msgid "gui.layer.procedural_objects"
-msgstr "PO Objects"
 
 msgid "gui.layer.railway"
 msgstr "Железные дороги"
@@ -647,17 +641,11 @@ msgstr "Районы"
 msgid "gui.layer.title.label"
 msgstr "Текстовые подписи"
 
-msgid "gui.layer.title.land_use"
-msgstr "Сетка зонирования"
-
 msgid "gui.layer.title.metro"
 msgstr "Общественный транспорт"
 
 msgid "gui.layer.title.poi"
 msgstr "Значки мест"
-
-msgid "gui.layer.title.procedural_objects"
-msgstr "Пользовательские объекты"
 
 msgid "gui.layer.title.railway"
 msgstr "Рельсы"
@@ -1423,9 +1411,6 @@ msgstr "Цвет границ районов"
 msgid "gui.style_editor.desc.district.border_width"
 msgstr "Толщина линии границы района."
 
-msgid "gui.style_editor.desc.district.enabled"
-msgstr "Показывать районы"
-
 msgid "gui.style_editor.desc.district.fill_alpha"
 msgstr "Непрозрачность цветов районов"
 
@@ -1459,18 +1444,6 @@ msgstr "Интервал повторения названий дорог"
 msgid "gui.style_editor.desc.labels.stop"
 msgstr "Текст названий остановок: шрифт, размер, цвет и обводка."
 
-msgid "gui.style_editor.desc.land_use.alpha"
-msgstr "Непрозрачность цветов функциональных зон"
-
-msgid "gui.style_editor.desc.land_use.colors"
-msgstr "Цвета функциональных зон"
-
-msgid "gui.style_editor.desc.land_use.detail"
-msgstr "Степень детализации функциональных зон"
-
-msgid "gui.style_editor.desc.land_use.enabled"
-msgstr "Окрашивать зоны по назначению"
-
 msgid "gui.style_editor.desc.poi_icons.bg_circle"
 msgstr "Добавлять белый круг под значком"
 
@@ -1502,12 +1475,6 @@ msgstr "Размер шрифта названия значка в пиксел�
 
 msgid "gui.style_editor.desc.poi_icons.show_name"
 msgstr "Показывать названия мест рядом с маркерами"
-
-msgid "gui.style_editor.desc.procedural_objects.border"
-msgstr "Цвет обводки пользовательских объектов"
-
-msgid "gui.style_editor.desc.procedural_objects.custom_color_alpha"
-msgstr "Интенсивность тонирования пользовательских объектов"
 
 msgid "gui.style_editor.desc.roads.highway.fill"
 msgstr "Цвет шоссе и скоростных дорог"
@@ -1649,9 +1616,6 @@ msgstr "Цвет границы функциональной зоны"
 
 msgid "gui.style_editor.desc.zone.border_width"
 msgstr "Толщина линии границы функциональной зоны."
-
-msgid "gui.style_editor.desc.zone.enabled"
-msgstr "Рисовать зоны парков и промышленных территорий"
 
 msgid "gui.style_editor.desc.zone.fill"
 msgstr "Базовый цвет заливки функциональных зон"
@@ -2217,14 +2181,8 @@ msgstr "Лес"
 msgid "gui.style_editor.section.labels"
 msgstr "Подписи / текст"
 
-msgid "gui.style_editor.section.land_use"
-msgstr "Землепользование"
-
 msgid "gui.style_editor.section.poi_icons"
 msgstr "Маркеры POI"
-
-msgid "gui.style_editor.section.procedural_objects"
-msgstr "Procedural Objects"
 
 msgid "gui.style_editor.section.railway"
 msgstr "Железная дорога"
@@ -2912,12 +2870,6 @@ msgstr "Толщина обводки текста дорог"
 msgid "style.label.stroke_width.stop.label"
 msgstr "Толщина обводки текста остановок"
 
-msgid "style.land_use.grid.label"
-msgstr "Показывать сетку зонирования"
-
-msgid "style.land_use.opacity.label"
-msgstr "Непрозрачность сетки зонирования"
-
 msgid "style.poi.font.label"
 msgstr "Шрифт названий мест"
 
@@ -2947,12 +2899,6 @@ msgstr "Простые значки"
 
 msgid "style.poi.size.label"
 msgstr "Размер значка"
-
-msgid "style.procedural_objects.border.label"
-msgstr "Показывать контуры"
-
-msgid "style.procedural_objects.color.label"
-msgstr "Заливка объектов"
 
 msgid "style.railway.color.label"
 msgstr "Цвет путей"
@@ -3883,16 +3829,13 @@ msgid "style.road.game_names.label"
 msgstr "Использовать названия дорог, созданные игрой"
 
 msgid "gui.layer.poi_area"
-msgstr "Заливка участков зданий"
+msgstr "Функциональные районы"
 
 msgid "gui.layer.poi_area_desc"
-msgstr ""
-"Использует геометрию и цвета зданий для заливки без обводки. Работает независимо от слоя "
-"зданий.Раскрашивает здания по назначению (жилые, коммерческие, промышленные, офисные и т. д.). "
-"Чтобы увидеть цвета, включите слой «Здания»."
+msgstr "Объединяет соседние здания по назначению в сплошные районы."
 
 msgid "gui.layer.title.poi_area"
-msgstr "Цвета по назначению здания"
+msgstr "Функциональные районы"
 
 msgid "style.poi.set.value.modern-dark"
 msgstr "Тёмный"
@@ -4028,7 +3971,7 @@ msgid "gui.satellite.guidance.title"
 msgstr "Рекомендации для спутниковой карты"
 
 msgid "gui.satellite.guidance.body"
-msgstr "Используйте тёплую спутниковую тему с включёнными дорогами, значками и текстом.\n\nЖелезные дороги, общественный транспорт и дорожная обстановка включаются по желанию. Применение рекомендаций сохраняет их текущий выбор.\n\nЗдания, рельеф, вода, застроенные территории, землепользование, области POI и объекты PO могут закрывать спутниковый снимок и не рекомендуются. При применении рекомендаций эти слои отключаются."
+msgstr "Используйте тёплую спутниковую тему с включёнными дорогами, значками и текстом.\n\nЖелезные дороги, общественный транспорт и дорожная обстановка включаются по желанию. Применение рекомендаций сохраняет их текущий выбор.\n\nЗдания, рельеф, вода, застроенные территории, леса и функциональные районы могут закрывать спутниковый снимок и не рекомендуются. При применении рекомендаций эти слои отключаются."
 
 msgid "gui.satellite.guidance.apply"
 msgstr "Применить рекомендации"
@@ -4441,6 +4384,9 @@ msgstr "Настройки мест созданы в более новой ве
 msgid "gui.artwork.preferences_not_saved"
 msgstr "Редактирование можно продолжить, но сохранить эти настройки редактора не удалось. При следующем открытии могут вернуться прежние настройки."
 
+msgid "gui.style_editor.field.area_lighten"
+msgstr "Осветление функциональных районов"
+
 msgid "gui.style_editor.field.inner_lighten"
 msgstr "Осветление внутренних зданий"
 
@@ -4460,7 +4406,7 @@ msgid "gui.theme.pair.sync"
 msgstr "Синхронизировать правки обеих тем"
 
 msgid "gui.theme.pair.hint"
-msgstr "Синхронизируются только новые изменения размеров и шрифтов. Цвета независимы. При правке парной предустановки создаются две личные копии."
+msgstr "Синхронизируются только новые изменения размеров и шрифтов. Цвета независимы."
 
 msgid "gui.theme.pair.manual"
 msgstr "Если выбранная карта отличается от окна"

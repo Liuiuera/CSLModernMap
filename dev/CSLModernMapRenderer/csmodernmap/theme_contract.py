@@ -17,6 +17,19 @@ def field_default(path):
         value = value[key]
     return copy.deepcopy(value)
 
+def area_coverage(buildings: dict) -> str:
+    from .ribbon_schema import FIELDS
+    field = FIELDS["building.area_coverage"]
+    value = buildings.get("area_coverage", field.default)
+    if value not in field.choices:
+        raise ValueError(f"Invalid buildings.area_coverage: {value!r}")
+    return value
+
+
+def area_lighten(buildings: dict) -> float:
+    return buildings.get("area_lighten", _defaults()["buildings"]["area_lighten"])
+
+
 def building_inner_lighten(buildings: dict) -> float:
     """旧主题也可通过 load_style 直接渲染，缺省时沿用主题规格。"""
     if "inner_lighten" in buildings:
@@ -31,6 +44,15 @@ _POI_ICON_PROCESSING_KEYS = {
     "visual_merge_distance", "active_profile", "visibility_snapshot", "png_export",
     "target", "use_game_names",
 }
+
+def strip_retired_layer_fields(data: dict) -> None:
+    data.pop("land_use", None)
+    data.pop("procedural_objects", None)
+    for key in ("district", "zone"):
+        section = data.get(key)
+        if isinstance(section, dict) and "enabled" in section:
+            data[key] = {field: value for field, value in section.items() if field != "enabled"}
+
 
 def sanitize_theme_data(raw: object) -> dict:
     """只保留主题外观设置，移除临时状态。"""
@@ -49,12 +71,15 @@ def sanitize_theme_data(raw: object) -> dict:
             buildings.pop(key, None)
         buildings.setdefault("color_mode", "poi")
         buildings["inner_lighten"] = building_inner_lighten(buildings)
+        buildings["area_coverage"] = area_coverage(buildings)
+        buildings["area_lighten"] = area_lighten(buildings)
         buildings.setdefault("default", FIELDS["building.default"].default)
         tint = buildings.setdefault("poi_tint", {})
         if isinstance(tint, dict):
             for key in ("enabled", "mix_white", "categories"):
                 tint.pop(key, None)
             tint.setdefault("contrast", 0.30)
+    strip_retired_layer_fields(data)
     data.pop("poi_area", None)
     icons = data.setdefault("poi_icons", {})
     if isinstance(icons, dict):
@@ -104,6 +129,7 @@ def validate_theme_appearance(data: dict) -> None:
     validate_forest(data.get("forest", {}))
     buildings = data.get("buildings")
     if isinstance(buildings, dict):
+        area_coverage(buildings)
         validate_category_colors(buildings)
     roads = data.get("roads", {})
     if "opacity" in roads:

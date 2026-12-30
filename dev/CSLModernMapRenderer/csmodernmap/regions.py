@@ -137,10 +137,6 @@ def _feature_grid(mapdata: MapDocument, scene: str, grid: int,
                              lambda st: st.is_track or bool(st.track_kinds))
     if scene in ("transports", "poi"):
         xs, zs = [], []
-        if scene == "poi":
-            for po in mapdata.procedural_objects:
-                xs.append(po.pos.x)
-                zs.append(po.pos.z)
         native = mapdata.metadata.origin.game.casefold() == "cs2"
         for line in mapdata.transit_lines:
             if scene == "poi" and line.kind is not TransitKind.BUS:

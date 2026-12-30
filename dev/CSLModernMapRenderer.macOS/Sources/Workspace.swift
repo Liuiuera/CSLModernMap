@@ -50,11 +50,11 @@ func resourceImage(_ name: String, folder: String? = nil) -> NSImage? {
 }
 let layerGroups: [(String, [(String, String)])] = [
     ("底图", [("卫星影像", "globe.americas"), ("地形", "mountain.2"), ("水域", "water.waves"), ("林区", "leaf")]),
-    ("城市", [("道路", "road.lanes"), ("建筑", "building.2"), ("铁路", "tram"), ("建成区", "square.dashed"), ("区域上色", "paintpalette"), ("路况", "car")]),
+    ("城市", [("道路", "road.lanes"), ("建筑", "building.2"), ("自然景观", "mountain.2"), ("铁路", "tram"), ("建成区", "square.dashed"), ("功能片区", "paintpalette"), ("路况", "car")]),
     ("交通", [("公共交通", "bus")]),
     ("文字与图标", MapSymbolCategory.allCases.map { ($0.title, $0.symbolName) }),
-    ("区域与区划", [("行政区划", "map"), ("功能区划", "square.grid.2x2"), ("规划网格", "grid")]),
-    ("其他", [("PO对象", "cube"), ("水印", "signature")])
+    ("区域与区划", [("行政区划", "map"), ("功能区划", "square.grid.2x2")]),
+    ("其他", [("水印", "signature")])
 ]
 
 // Keep the split view background transparent.
@@ -511,8 +511,12 @@ let layerGroups: [(String, [(String, String)])] = [
             }
         }
     }
-    func outlineView(_ outlineView: NSOutlineView, numberOfChildrenOfItem item: Any?) -> Int { (item as? LayerNode)?.children.count ?? layerNodes.count }
-    func outlineView(_ outlineView: NSOutlineView, child index: Int, ofItem item: Any?) -> Any { ((item as? LayerNode)?.children ?? layerNodes)[index] }
+    private func visibleLayerNodes(for item: Any?) -> [LayerNode] {
+        guard let node = item as? LayerNode else { return layerNodes }
+        return node.children.filter { $0.id != "natural_landscape" || textValue(snapshot["sourceGame"]) == "cs1" }
+    }
+    func outlineView(_ outlineView: NSOutlineView, numberOfChildrenOfItem item: Any?) -> Int { visibleLayerNodes(for: item).count }
+    func outlineView(_ outlineView: NSOutlineView, child index: Int, ofItem item: Any?) -> Any { visibleLayerNodes(for: item)[index] }
     func outlineView(_ outlineView: NSOutlineView, isItemExpandable item: Any) -> Bool { !(item as! LayerNode).children.isEmpty }
     func outlineView(_ outlineView: NSOutlineView, isGroupItem item: Any) -> Bool { !(item as! LayerNode).children.isEmpty }
     func outlineView(_ outlineView: NSOutlineView, shouldSelectItem item: Any) -> Bool { (item as! LayerNode).children.isEmpty }
@@ -536,6 +540,22 @@ let layerGroups: [(String, [(String, String)])] = [
         visibility.setAccessibilityLabel(localized(node.title) + " — " + localized("显示图层"))
         visibility.toolTip = localized("显示图层")
         if node.id == "satellite" { visibility.isEnabled = snapshot["satelliteAvailable"] as? Bool == true }
+        if node.id == "natural_landscape" {
+            let cell = NSTableCellView()
+            let name = label(node.title, 13)
+            for view in [icon, name, visibility] {
+                view.translatesAutoresizingMaskIntoConstraints = false
+                cell.addSubview(view)
+                view.centerYAnchor.constraint(equalTo: cell.centerYAnchor).isActive = true
+            }
+            NSLayoutConstraint.activate([
+                icon.leadingAnchor.constraint(equalTo: cell.leadingAnchor),
+                name.leadingAnchor.constraint(equalTo: icon.trailingAnchor, constant: 4),
+                name.trailingAnchor.constraint(lessThanOrEqualTo: visibility.leadingAnchor, constant: -4),
+                visibility.trailingAnchor.constraint(equalTo: cell.trailingAnchor, constant: -29)
+            ])
+            return cell
+        }
         let open: () -> Void = { [weak self] in self?.showLayer(node.title) }
         let detailLabel = localized("打开图层设置") + " · " + localized(node.title)
         let name = ActionButton(node.title, open)
@@ -573,7 +593,8 @@ let layerGroups: [(String, [(String, String)])] = [
         return cell
     }
     @objc func selectLayer() {
-        guard let node = table.item(atRow: table.clickedRow) as? LayerNode, node.children.isEmpty else { return }
+        guard let node = table.item(atRow: table.clickedRow) as? LayerNode, node.children.isEmpty,
+              node.id != "natural_landscape" else { return }
         showLayer(node.title)
     }
 
@@ -716,7 +737,16 @@ let layerGroups: [(String, [(String, String)])] = [
         for group in ["light", "dark", "personal"] {
             let options = themes.filter { $0.group == group }
             guard !options.isEmpty else { continue }
-            rows.append(label(textValue(headings[group]), 12, .semibold))
+            let heading = label(textValue(headings[group]), 12, .semibold)
+            let pairing = textValue(snapshot["themePairingTitle"])
+            if group == "personal" && !pairing.isEmpty {
+                rows.append(row([heading, ActionButton(pairing) { [weak self] in
+                    self?.gallery?.close()
+                    self?.showThemePairing()
+                }]))
+            } else {
+                rows.append(heading)
+            }
             let cards: [NSView] = options.map { theme in
                 let selected = theme.id == currentTheme?.id
                 let b = NSButton(title: theme.galleryName + (selected ? "  ✓" : ""), target: self, action: #selector(selectTheme(_:)))

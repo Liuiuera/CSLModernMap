@@ -167,6 +167,20 @@ def test_legacy_font_paths_stay_out_of_shared_maps(engine, modern_style):
         bundle.close()
 
 
+def test_area_coverage_field(engine):
+    server, backend, *_ = engine
+    key = "building.area_coverage"
+    initial = server.snapshot()
+    assert initial["fields"][key] == "standard"
+    choices = server.dispatch("getThemeDraft", {})["fields"]["buildings.area_coverage"]["choices"]
+    assert [choice["value"] for choice in choices] == ["low", "standard", "high"]
+    server.dispatch("setField", {"key": key, "value": "high"})
+    assert backend.current_style_data()["buildings"]["area_coverage"] == "high"
+    assert server.snapshot()["fields"]["forest.coverage"] == initial["fields"]["forest.coverage"]
+    with pytest.raises(ValueError, match="buildings.area_coverage"):
+        server.dispatch("setField", {"key": key, "value": "invalid"})
+
+
 def test_forest_coverage_and_layer_visibility(engine):
     from csmodernmap.services.forest import THRESHOLDS
 

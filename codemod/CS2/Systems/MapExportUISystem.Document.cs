@@ -88,7 +88,7 @@ namespace CSLModernMap.Systems
                 ",\"transit_lines\":", transit.LinesJson,
                 ",\"routes\":", transit.RoutesJson,
                 ",\"derived\":{\"facility_groups\":[", areas.FacilityGroupsJson.ToString(), "]}",
-                ",\"forests\":[],\"procedural_objects\":[],\"traffic\":", traffic.SnapshotJson(),
+                ",\"forests\":[],\"traffic\":", traffic.SnapshotJson(),
                 ",\"issues\":", issues.ToJson(),
                 ",\"extensions\":{\"map_tile_grid\":", JsonConvert.SerializeObject(grid),
                 ",\"cs2\":{\"game_version\":", JsonConvert.ToString(Application.version),

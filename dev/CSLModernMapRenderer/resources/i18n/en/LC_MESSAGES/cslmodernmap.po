@@ -500,6 +500,12 @@ msgstr "Label details"
 msgid "gui.layer.forest"
 msgstr "Forests"
 
+msgid "style.building.area_coverage.label"
+msgstr "Functional area coverage"
+
+msgid "style.building.area_coverage.desc"
+msgstr "Higher settings connect buildings of the same type across wider gaps."
+
 msgid "style.forest.coverage.label"
 msgstr "Forest coverage"
 
@@ -520,6 +526,9 @@ msgstr "High"
 
 msgid "style.forest.coverage.value.maximal"
 msgstr "Very high"
+
+msgid "gui.layer.natural_landscape"
+msgstr "Natural Landscape"
 
 msgid "gui.layer.building"
 msgstr "Buildings"
@@ -552,12 +561,6 @@ msgstr ""
 "Road, district and place names on the map. If they get too dense, turn categories off in Label "
 "settings…."
 
-msgid "gui.layer.land_use"
-msgstr "Land use"
-
-msgid "gui.layer.land_use_desc"
-msgstr "Colored by area type (residential / commercial / industrial)"
-
 msgid "gui.layer.metro"
 msgstr "Metro"
 
@@ -566,12 +569,6 @@ msgstr ""
 "Draws bus, tram and metro lines and stops on the normal map. For a standalone line diagram, use "
 "Public transport view."
 
-msgid "gui.layer.po"
-msgstr "PO Objects"
-
-msgid "gui.layer.po_desc"
-msgstr "Custom objects from the Procedural Objects mod"
-
 msgid "gui.layer.poi"
 msgstr "POI Markers"
 
@@ -579,9 +576,6 @@ msgid "gui.layer.poi_desc"
 msgstr ""
 "Icons for hospitals, schools, stations and other places. The text on the icons is controlled "
 "separately under Text labels."
-
-msgid "gui.layer.procedural_objects"
-msgstr "PO Objects"
 
 msgid "gui.layer.railway"
 msgstr "Railways"
@@ -641,17 +635,11 @@ msgstr "Districts"
 msgid "gui.layer.title.label"
 msgstr "Text labels"
 
-msgid "gui.layer.title.land_use"
-msgstr "Zoning grid"
-
 msgid "gui.layer.title.metro"
 msgstr "Public transport"
 
 msgid "gui.layer.title.poi"
 msgstr "Place icons"
-
-msgid "gui.layer.title.procedural_objects"
-msgstr "Custom objects"
 
 msgid "gui.layer.title.railway"
 msgstr "Rail"
@@ -1043,7 +1031,7 @@ msgid "gui.progress.load.nodes"
 msgstr "Building nodes"
 
 msgid "gui.progress.load.props"
-msgstr "Building forests and procedural objects"
+msgstr "Building forests"
 
 msgid "gui.progress.load.road_types"
 msgstr "Building road types"
@@ -1409,9 +1397,6 @@ msgstr "District boundary colour"
 msgid "gui.style_editor.desc.district.border_width"
 msgstr "Thickness of the district boundary line."
 
-msgid "gui.style_editor.desc.district.enabled"
-msgstr "Whether to draw districts"
-
 msgid "gui.style_editor.desc.district.fill_alpha"
 msgstr "Opacity of district colors"
 
@@ -1445,18 +1430,6 @@ msgstr "How often a road name repeats"
 msgid "gui.style_editor.desc.labels.stop"
 msgstr "Text for stop names: font, size, colour and stroke."
 
-msgid "gui.style_editor.desc.land_use.alpha"
-msgstr "Opacity of the function colors"
-
-msgid "gui.style_editor.desc.land_use.colors"
-msgstr "Colours used for function zones"
-
-msgid "gui.style_editor.desc.land_use.detail"
-msgstr "How fine the function grouping is"
-
-msgid "gui.style_editor.desc.land_use.enabled"
-msgstr "Whether to color blocks by function"
-
 msgid "gui.style_editor.desc.poi_icons.bg_circle"
 msgstr "Whether to add a white circle under icons"
 
@@ -1488,12 +1461,6 @@ msgstr "Font size of the icon name, in pixels."
 
 msgid "gui.style_editor.desc.poi_icons.show_name"
 msgstr "Whether to show place names next to markers"
-
-msgid "gui.style_editor.desc.procedural_objects.border"
-msgstr "Outline colour of custom objects"
-
-msgid "gui.style_editor.desc.procedural_objects.custom_color_alpha"
-msgstr "Strength of the custom object tint"
 
 msgid "gui.style_editor.desc.roads.highway.fill"
 msgstr "Colour of highways and expressways"
@@ -1633,9 +1600,6 @@ msgstr "Zone boundary colour"
 
 msgid "gui.style_editor.desc.zone.border_width"
 msgstr "Thickness of the zone boundary line."
-
-msgid "gui.style_editor.desc.zone.enabled"
-msgstr "Whether to draw park and industry zones"
 
 msgid "gui.style_editor.desc.zone.fill"
 msgstr "Base fill colour for zones"
@@ -2201,14 +2165,8 @@ msgstr "Forest"
 msgid "gui.style_editor.section.labels"
 msgstr "Labels / Text"
 
-msgid "gui.style_editor.section.land_use"
-msgstr "Land Use"
-
 msgid "gui.style_editor.section.poi_icons"
 msgstr "POI Markers"
-
-msgid "gui.style_editor.section.procedural_objects"
-msgstr "Procedural Objects"
 
 msgid "gui.style_editor.section.railway"
 msgstr "Railway"
@@ -2894,12 +2852,6 @@ msgstr "Road text outline width"
 msgid "style.label.stroke_width.stop.label"
 msgstr "Stop text outline width"
 
-msgid "style.land_use.grid.label"
-msgstr "Show zoning grid"
-
-msgid "style.land_use.opacity.label"
-msgstr "Zoning opacity"
-
 msgid "style.poi.font.label"
 msgstr "Place name font"
 
@@ -2929,12 +2881,6 @@ msgstr "Simple icons"
 
 msgid "style.poi.size.label"
 msgstr "Icon size"
-
-msgid "style.procedural_objects.border.label"
-msgstr "Show outlines"
-
-msgid "style.procedural_objects.color.label"
-msgstr "Object fill"
 
 msgid "style.railway.color.label"
 msgstr "Track color"
@@ -3866,16 +3812,13 @@ msgid "style.road.game_names.label"
 msgstr "Use game-generated road names"
 
 msgid "gui.layer.poi_area"
-msgstr "POI footprint"
+msgstr "Functional areas"
 
 msgid "gui.layer.poi_area_desc"
-msgstr ""
-"Reuse building footprints and colours for interior fills without outlines. Works independently of"
-" the Buildings layer.Colours buildings by use (residential, commercial, industrial, office and so"
-" on). The Buildings layer must also be on, or the colours will not show."
+msgstr "Group nearby buildings by use into continuous areas independent of the Buildings layer."
 
 msgid "gui.layer.title.poi_area"
-msgstr "Building use colours"
+msgstr "Functional areas"
 
 msgid "gui.poi_shared.no_image"
 msgstr "No icon"
@@ -4188,7 +4131,7 @@ msgid "gui.satellite.guidance.title"
 msgstr "Satellite map display suggestions"
 
 msgid "gui.satellite.guidance.body"
-msgstr "Use the Satellite Warm theme with roads, icons, and text enabled.\n\nRailways, public transport, and traffic are optional. Applying the suggestions keeps their current selections.\n\nBuildings, terrain, water, built-up areas, land use, POI footprints, and PO objects may cover the satellite imagery and are not recommended. Applying the suggestions turns these layers off."
+msgstr "Use the Satellite Warm theme with roads, icons, and text enabled.\n\nRailways, public transport, and traffic are optional. Applying the suggestions keeps their current selections.\n\nBuildings, terrain, water, built-up areas, forest, and functional areas may cover the satellite imagery and are not recommended. Applying the suggestions turns these layers off."
 
 msgid "gui.satellite.guidance.apply"
 msgstr "Apply suggested settings"
@@ -4415,6 +4358,9 @@ msgstr "Place settings are from a newer version. Defaults are used for this sess
 msgid "gui.artwork.preferences_not_saved"
 msgstr "You can keep editing, but these editor preferences could not be saved. The previous settings may return next time."
 
+msgid "gui.style_editor.field.area_lighten"
+msgstr "Functional area color fade"
+
 msgid "gui.style_editor.field.inner_lighten"
 msgstr "Interior building lightening"
 
@@ -4434,7 +4380,7 @@ msgid "gui.theme.pair.sync"
 msgstr "Sync light and dark theme edits"
 
 msgid "gui.theme.pair.hint"
-msgstr "Only future size and font edits sync. Colors stay independent. Editing a paired preset creates two personal copies."
+msgstr "Only future size and font edits sync. Colors stay independent."
 
 msgid "gui.theme.pair.manual"
 msgstr "When I choose a map that differs from the window"

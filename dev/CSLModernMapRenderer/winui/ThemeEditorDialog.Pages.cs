@@ -13,8 +13,10 @@ internal sealed partial class ThemeEditorDialog
     {
         var buildings = _working["buildings"]!.AsObject();
         foreach (var (key, value) in buildings)
-            if (key != "category_colors" && value is not null && !Hidden(["buildings", key]))
+            if (key is not ("category_colors" or "area_lighten") && value is not null && !Hidden(["buildings", key]))
                 BuildNode(value, ["buildings", key], _fieldsPanel);
+        if (buildings["area_lighten"] is { } amount)
+            _fieldsPanel.Children.Add(SliderField(amount, ["buildings", "area_lighten"], Label(["buildings", "area_lighten"])));
         _fieldsPanel.Children.Add(new TextBlock { Text = Label(["buildings", "category_colors"]),
             FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
         foreach (var key in new[] { "BuildingCategory_Help", "BuildingCategory_Basis", "BuildingCategory_Priority" })
@@ -253,9 +255,8 @@ internal sealed partial class ThemeEditorDialog
             "satellite" => new[] { "quality", "preset", "intensity" },
             "canvas" => new[] { "background" }, "water" => new[] { "color", "border", "border_width" }, "forest" => new[] { "color", "coverage" },
             "built_area" => new[] { "enabled", "color" }, "buildings" => new[] { "color_mode", "default", "border", "border_width" },
-            "zone" => new[] { "enabled", "border", "border_width", "fill", "fill_alpha" },
-            "district" => new[] { "enabled", "border", "border_width", "fill_alpha", "fill_colors" },
-            "land_use" => new[] { "enabled", "detail", "alpha", "colors" }, "procedural_objects" => new[] { "colors", "border", "border_width" },
+            "zone" => new[] { "border", "border_width", "fill", "fill_alpha" },
+            "district" => new[] { "border", "border_width", "fill_alpha", "fill_colors" },
             "railway" => new[] { "line", "dash" }, "traffic" => new[] { "free", "slow", "busy" }, "transports" => new[] { "enabled", "auto_color", "width" },
             "poi_icons" => new[] { "appearance", "icon_size", "name_size", "bg_circle", "bg_circle_size", "font" },
             "watermark" => new[] { "enabled", "position", "content" }, _ => Array.Empty<string>(),

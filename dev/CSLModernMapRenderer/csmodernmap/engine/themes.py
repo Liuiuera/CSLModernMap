@@ -233,7 +233,7 @@ class Themes:
             "documentEpoch": self.epoch(), "settingsRevision": self.revision(current),
             "fields": describe_theme(data, host=self._editor_host),
             "scenes": {"__basic__": "overall", "canvas": "overall", "satellite": "satellite",
-                       "forest": "forest", "district": "zones", "zone": "zones", "land_use": "zones",
+                       "forest": "forest", "district": "zones", "zone": "zones",
                        "poi_icons": "buildings", "labels": "roads", "built_area": "built_area",
                        "watermark": "overall"},
         }

@@ -1541,53 +1541,6 @@ class Forest(_Serializable):
         return cls(data=list(value.get("data", [])))
 
 
-@dataclass
-class ProceduralObject(_Serializable):
-    """保存程序化对象的位置、有向边界框、旋转、比例、资源引用及可选玩家颜色。"""
-    id: int
-    pos: Vec3
-    center_x: float
-    center_z: float
-    extent_x: float
-    extent_z: float
-    rotation_y: float
-    scale: float
-    prefab_name: str
-    source_type: str
-    color_rgb: tuple[int, int, int] | None = None
-
-    def __post_init__(self) -> None:
-        self.id = int(self.id)
-        if not isinstance(self.pos, Vec3):
-            self.pos = Vec3.from_dict(self.pos)
-        self.center_x = float(self.center_x)
-        self.center_z = float(self.center_z)
-        self.extent_x = max(float(self.extent_x), 0.1)
-        self.extent_z = max(float(self.extent_z), 0.1)
-        self.rotation_y = float(self.rotation_y)
-        self.scale = max(float(self.scale), 0.01)
-        if self.color_rgb is not None:
-            self.color_rgb = tuple(int(v) for v in self.color_rgb)  # type: ignore[assignment]
-
-    @classmethod
-    def from_dict(cls, value: Mapping[str, Any]) -> "ProceduralObject":
-        value = value or {}
-        color = value.get("color_rgb")
-        return cls(
-            id=value.get("id", 0),
-            pos=Vec3.from_dict(value.get("pos", [0, 0, 0])),
-            center_x=value.get("center_x", 0),
-            center_z=value.get("center_z", 0),
-            extent_x=value.get("extent_x", 0.5),
-            extent_z=value.get("extent_z", 0.5),
-            rotation_y=value.get("rotation_y", 0),
-            scale=value.get("scale", 1.0),
-            prefab_name=value.get("prefab_name", ""),
-            source_type=value.get("source_type", ""),
-            color_rgb=(tuple(int(v) for v in color) if color else None),
-        )
-
-
 def _consume_records(rows):
     """仅用于刚解码的私有 JSON 数组。逐个交出记录，避免保留整套原始几何。"""
     for index, record in enumerate(rows):
@@ -1746,7 +1699,6 @@ class MapDocument(_Serializable):
     schema_version: str = "cmm-v1"
     derived: DerivedCatalog = field(default_factory=DerivedCatalog)
     forests: list[Forest] = field(default_factory=list)
-    procedural_objects: list[ProceduralObject] = field(default_factory=list)
     traffic: Any = None
     issues: list[MapIssue] = field(default_factory=list)
     # 尚未提升为独立 CMM 实体的源细节仍以可往返的 JSON 值保存，保证迁移期间无损。
@@ -1767,7 +1719,7 @@ class MapDocument(_Serializable):
     _collections = {
         "nodes": NetworkNode, "networks": NetworkSegment, "buildings": Building,
         "districts": District, "stops": Stop, "transit_lines": TransitLine, "routes": Route,
-        "forests": Forest, "procedural_objects": ProceduralObject, "issues": MapIssue,
+        "forests": Forest, "issues": MapIssue,
     }
 
     def __post_init__(self, _read_records) -> None:

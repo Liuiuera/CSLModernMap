@@ -12,7 +12,7 @@ CMM_VERSIONS = ("cmm-v1", *CMM_ARCHIVE_VERSIONS)
 CITY_KINDS = {
     "nodes": "node", "networks": "network", "buildings": "building",
     "districts": "district", "stops": "stop", "transit_lines": "line",
-    "routes": "route", "forests": "forest", "procedural_objects": "procedural_object",
+    "routes": "route", "forests": "forest",
     "issues": "issue",
 }
 DERIVED_KINDS = {

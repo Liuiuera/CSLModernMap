@@ -41,34 +41,6 @@ built_area:
   - Road
   - Beautification
   include_parks: false
-land_use:
-  enabled: true
-  detail: base
-  cell_meters: 16.0
-  smooth_blur: 1.5
-  smooth_iters: 3
-  contour_upscale: 2
-  alpha: 110
-  colors:
-    green: '#B8DCA0'
-    public: '#D8D0C8'
-    residential: '#F2C97E'
-    industrial: '#C9A7CC'
-    office: '#8FB8E0'
-    publictransport: '#A0D4B0'
-    commercial: '#F2A07E'
-  sub:
-    res_low: '#F5D9A8'
-    res_high: '#E8B65C'
-    com_low: '#F5B08C'
-    com_high: '#E88A5E'
-    off_generic: '#8FB8E0'
-    off_hightech: '#6FA0D0'
-    ind_generic: '#C9A7CC'
-    ind_ore: '#B89BC4'
-    ind_forestry: '#A8C49B'
-    ind_farming: '#C4D89B'
-    ind_oil: '#8FA8C4'
 water:
   color: '#80D4FE'
   border: '#60C0E8'
@@ -76,7 +48,6 @@ water:
 forest:
   color: '#B8DCA0'
 district:
-  enabled: true
   border: '#C9A45C'
   border_width: 1.5
   fill_alpha: 115
@@ -93,7 +64,6 @@ district:
   smooth_iters: 3
   contour_upscale: 2
 zone:
-  enabled: true
   border: '#B08A5C'
   border_width: 1.5
   fill_alpha: 100
@@ -430,18 +400,6 @@ buildings:
     unclassified:
       enabled: false
       color: '#D8D2C6'
-procedural_objects:
-  colors:
-    geometry: '#C9D1DD'
-    building: '#E4E6EC'
-    prop: '#D5D9E1'
-    tree: '#D2EBC8'
-    street_furn: '#CFD3DB'
-    sign: '#F5D58B'
-    unknown: '#D0D4DD'
-  border: '#C6CAD3'
-  border_width: 0.28
-  custom_color_alpha: 0.85
 railway:
   enabled: true
   train:

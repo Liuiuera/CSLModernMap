@@ -491,6 +491,12 @@ msgstr "레이블 세부 정보"
 msgid "gui.layer.forest"
 msgstr "숲"
 
+msgid "style.building.area_coverage.label"
+msgstr "용도별 구역 표시 범위"
+
+msgid "style.building.area_coverage.desc"
+msgstr "범위가 넓을수록 같은 용도의 건물이 멀리 떨어져 있어도 한 구역으로 묶입니다."
+
 msgid "style.forest.coverage.label"
 msgstr "숲 표시 범위"
 
@@ -511,6 +517,9 @@ msgstr "많이"
 
 msgid "style.forest.coverage.value.maximal"
 msgstr "매우 많이"
+
+msgid "gui.layer.natural_landscape"
+msgstr "자연 경관"
 
 msgid "gui.layer.building"
 msgstr "건물"
@@ -539,32 +548,17 @@ msgstr "구역 이름, 도로 이름"
 msgid "gui.layer.label_desc"
 msgstr "지도에 표시되는 도로, 구역 및 장소 이름 등의 텍스트입니다. 너무 빽빽하면 “라벨 세부 설정…”에서 유형별로 끄세요."
 
-msgid "gui.layer.land_use"
-msgstr "토지 이용"
-
-msgid "gui.layer.land_use_desc"
-msgstr "구역 유형별 색상(주거/상업/산업)"
-
 msgid "gui.layer.metro"
 msgstr "지하철"
 
 msgid "gui.layer.metro_desc"
 msgstr "일반 지도에 버스, 트램, 지하철 노선과 정류장을 표시합니다. 별도 노선도를 만들려면 “대중교통 보기”를 사용하세요."
 
-msgid "gui.layer.po"
-msgstr "PO 객체"
-
-msgid "gui.layer.po_desc"
-msgstr "Procedural Objects 모드의 사용자 지정 객체"
-
 msgid "gui.layer.poi"
 msgstr "장소 아이콘"
 
 msgid "gui.layer.poi_desc"
 msgstr "병원, 학교, 역 등의 아이콘입니다. 아이콘의 텍스트는 “텍스트 라벨”에서 별도로 설정합니다."
-
-msgid "gui.layer.procedural_objects"
-msgstr "PO 객체"
 
 msgid "gui.layer.railway"
 msgstr "철도"
@@ -620,17 +614,11 @@ msgstr "구역"
 msgid "gui.layer.title.label"
 msgstr "텍스트 레이블"
 
-msgid "gui.layer.title.land_use"
-msgstr "용도 지역 격자"
-
 msgid "gui.layer.title.metro"
 msgstr "대중교통"
 
 msgid "gui.layer.title.poi"
 msgstr "장소 아이콘"
-
-msgid "gui.layer.title.procedural_objects"
-msgstr "사용자 지정 개체"
 
 msgid "gui.layer.title.railway"
 msgstr "철도"
@@ -1360,9 +1348,6 @@ msgstr "구역 경계 색상"
 msgid "gui.style_editor.desc.district.border_width"
 msgstr "구역 경계선 두께입니다."
 
-msgid "gui.style_editor.desc.district.enabled"
-msgstr "구역을 그릴지 여부"
-
 msgid "gui.style_editor.desc.district.fill_alpha"
 msgstr "구역 채우기 불투명도"
 
@@ -1396,18 +1381,6 @@ msgstr "도로 이름 반복 간격"
 msgid "gui.style_editor.desc.labels.stop"
 msgstr "정류장 이름 글꼴, 크기, 색상 및 테두리입니다."
 
-msgid "gui.style_editor.desc.land_use.alpha"
-msgstr "기능 구역 색상의 불투명도"
-
-msgid "gui.style_editor.desc.land_use.colors"
-msgstr "용도지역 색상"
-
-msgid "gui.style_editor.desc.land_use.detail"
-msgstr "기능 분류 세밀도"
-
-msgid "gui.style_editor.desc.land_use.enabled"
-msgstr "용도에 따라 색상 블록을 표시할지 여부"
-
 msgid "gui.style_editor.desc.poi_icons.bg_circle"
 msgstr "아이콘 아래에 흰색 원을 추가할지 여부"
 
@@ -1437,12 +1410,6 @@ msgstr "아이콘 이름 글꼴 크기(픽셀)입니다."
 
 msgid "gui.style_editor.desc.poi_icons.show_name"
 msgstr "아이콘 옆에 장소 이름 표시"
-
-msgid "gui.style_editor.desc.procedural_objects.border"
-msgstr "사용자 지정 개체 테두리 색상"
-
-msgid "gui.style_editor.desc.procedural_objects.custom_color_alpha"
-msgstr "사용자 지정 객체 색조 강도"
 
 msgid "gui.style_editor.desc.roads.highway.fill"
 msgstr "고속도로 및 자동차 전용 도로 색상"
@@ -1578,9 +1545,6 @@ msgstr "용도지역 경계 색상"
 
 msgid "gui.style_editor.desc.zone.border_width"
 msgstr "용도지역 경계선 두께입니다."
-
-msgid "gui.style_editor.desc.zone.enabled"
-msgstr "공원 및 산업 구역을 그릴지 여부"
 
 msgid "gui.style_editor.desc.zone.fill"
 msgstr "구역 기본 채우기 색상"
@@ -2146,14 +2110,8 @@ msgstr "숲"
 msgid "gui.style_editor.section.labels"
 msgstr "라벨/텍스트"
 
-msgid "gui.style_editor.section.land_use"
-msgstr "토지 이용"
-
 msgid "gui.style_editor.section.poi_icons"
 msgstr "장소 아이콘"
-
-msgid "gui.style_editor.section.procedural_objects"
-msgstr "PO 객체"
 
 msgid "gui.style_editor.section.railway"
 msgstr "철도"
@@ -2820,12 +2778,6 @@ msgstr "도로 텍스트 테두리 너비"
 msgid "style.label.stroke_width.stop.label"
 msgstr "정류장 텍스트 윤곽선 너비"
 
-msgid "style.land_use.grid.label"
-msgstr "용도지역 격자 표시"
-
-msgid "style.land_use.opacity.label"
-msgstr "용도 지역 격자 불투명도"
-
 msgid "style.poi.font.label"
 msgstr "장소 이름 글꼴"
 
@@ -2855,12 +2807,6 @@ msgstr "간단한 아이콘"
 
 msgid "style.poi.size.label"
 msgstr "아이콘 크기"
-
-msgid "style.procedural_objects.border.label"
-msgstr "외곽선 표시"
-
-msgid "style.procedural_objects.color.label"
-msgstr "개체 채우기"
 
 msgid "style.railway.color.label"
 msgstr "선로 색상"
@@ -3777,13 +3723,13 @@ msgid "style.road.game_names.label"
 msgstr "게임에서 자동 생성한 도로명 사용"
 
 msgid "gui.layer.poi_area"
-msgstr "건물 영역 채우기"
+msgstr "용도별 구역"
 
 msgid "gui.layer.poi_area_desc"
-msgstr "건물 윤곽과 색상을 재사용해 테두리 없이 내부만 채웁니다. 건물 레이어와 독립적으로 표시할 수 있습니다."
+msgstr "가까운 건물을 용도별로 묶어 연속된 구역으로 표시합니다."
 
 msgid "gui.layer.title.poi_area"
-msgstr "건물 용도별 색상"
+msgstr "용도별 구역"
 
 msgid "style.poi.set.value.modern-dark"
 msgstr "어두움"
@@ -3918,7 +3864,7 @@ msgid "gui.satellite.guidance.title"
 msgstr "위성 지도 표시 권장 사항"
 
 msgid "gui.satellite.guidance.body"
-msgstr "따뜻한 위성 지도 테마를 사용하고 도로, 아이콘, 텍스트 레이어를 켜는 것을 권장합니다.\n\n철도, 대중교통, 교통 상황은 선택 사항입니다. 권장 설정을 적용해도 현재 선택이 유지됩니다.\n\n건물, 지형, 수역, 시가지, 토지 이용, POI 영역과 PO 객체는 위성 이미지를 가릴 수 있어 권장하지 않습니다. 권장 설정을 적용하면 이 레이어들이 꺼집니다."
+msgstr "따뜻한 위성 지도 테마를 사용하고 도로, 아이콘, 텍스트 레이어를 켜는 것을 권장합니다.\n\n철도, 대중교통, 교통 상황은 선택 사항입니다. 권장 설정을 적용해도 현재 선택이 유지됩니다.\n\n건물, 지형, 수역, 시가지, 산림과 용도별 구역은 위성 이미지를 가릴 수 있어 권장하지 않습니다. 권장 설정을 적용하면 이 레이어들이 꺼집니다."
 
 msgid "gui.satellite.guidance.apply"
 msgstr "권장 설정 적용"
@@ -4331,6 +4277,9 @@ msgstr "장소 설정이 더 최신 버전에서 생성되었습니다. 이번 �
 msgid "gui.artwork.preferences_not_saved"
 msgstr "편집을 계속할 수 있지만 이번 편집 환경설정을 저장하지 못했습니다. 다음에 열면 이전 설정으로 돌아갈 수 있습니다."
 
+msgid "gui.style_editor.field.area_lighten"
+msgstr "용도별 구역 색상 연하게"
+
 msgid "gui.style_editor.field.inner_lighten"
 msgstr "내부 건물 밝기"
 
@@ -4350,7 +4299,7 @@ msgid "gui.theme.pair.sync"
 msgstr "라이트 및 다크 테마 편집 동기화"
 
 msgid "gui.theme.pair.hint"
-msgstr "이후 변경한 크기와 글꼴만 동기화합니다. 색상은 별도로 유지합니다. 연결된 기본 테마를 편집하면 개인 사본이 두 개 생성됩니다."
+msgstr "이후 변경한 크기와 글꼴만 동기화합니다. 색상은 별도로 유지합니다."
 
 msgid "gui.theme.pair.manual"
 msgstr "창과 다른 모양의 지도를 선택할 때"

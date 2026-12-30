@@ -112,13 +112,12 @@ enum SidebarLayout {
             LayerSettingsGroup(id: "lines", title: "线路与站点", fields: ["transport.width", "transport.stations", "transport.station_names", "transport.diameter"]),
             LayerSettingsGroup(id: "merge", title: "站点合并", fields: ["transport.merge", "transport.distance"], expanded: false)]
         case "railway": return [LayerSettingsGroup(id: "appearance", title: "铁路外观", fields: ["railway.color", "railway.sleepers"])]
+        case "poi_area": return [LayerSettingsGroup(id: "appearance", title: "功能片区", fields: ["building.area_coverage"])]
         case "forest": return [LayerSettingsGroup(id: "appearance", title: "林区", fields: ["forest.coverage", "terrain.forest"])]
         case "built_area": return [LayerSettingsGroup(id: "appearance", title: "建成区外观", fields: ["built_area.color"])]
         case "traffic": return [LayerSettingsGroup(id: "appearance", title: "路况颜色", fields: ["traffic.free", "traffic.slow", "traffic.busy"])]
         case "district": return [LayerSettingsGroup(id: "appearance", title: "边界与填色", fields: ["district.color", "district.width", "district.opacity"])]
         case "zone": return [LayerSettingsGroup(id: "appearance", title: "区域外观", fields: ["zone.color", "zone.opacity"])]
-        case "land_use": return [LayerSettingsGroup(id: "appearance", title: "网格外观", fields: ["land_use.opacity"])]
-        case "procedural_objects": return [LayerSettingsGroup(id: "appearance", title: "对象外观", fields: ["procedural_objects.color", "procedural_objects.border"])]
         case "watermark": return [LayerSettingsGroup(id: "appearance", title: "水印内容与位置", fields: ["watermark.text", "watermark.position", "watermark.opacity"])]
         default: return []
         }

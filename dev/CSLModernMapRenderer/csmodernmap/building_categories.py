@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import re
 from collections import defaultdict
+from .natural_landscape import CS1_LANDSCAPE_IDS
 from .services.poi.mapping_registry import load_mapping_registry
 
 
@@ -18,11 +19,6 @@ NATIVE_ENTRIES = {
     'cs1': {
         'amusement': ('Amusement Park Side Gate', 'Amusement Park Main Gate',
             'Small Amusement Park Main Gate', 'Ferris Wheel', 'Rollercoaster', 'MagickaPark'),
-        'decoration': tuple(f'Boulder {n:02}' for n in range(1, 5))
-            + tuple(f'Rock Area {n:02}' for n in range(1, 5))
-            + tuple(f'Rock Formation {n:02}{suffix}' for n in range(1, 5) for suffix in ('', ' B', ' C'))
-            + tuple(f'Cliff {n:02}' for n in range(1, 13))
-            + tuple(f'Cave {n:02}' for n in range(1, 4)),
         'parking': ('Decoration Concrete Parking Lot 01', 'Decoration Concrete Parking Lot 02',
             'Decoration Concrete Parking Lot 03', 'ROJ Paid Parking Large', 'ROJ Paid Parking Small'),
         'deathcare': ('Cemetery', 'Crematory', 'Ancient Cemetery 01', 'Crematorium Memorial Park',
@@ -61,6 +57,7 @@ _NATIVE = {
     for game, groups in NATIVE_ENTRIES.items()
     for category, names in groups.items() for name in names
 }
+_NATIVE.update({('cs1', key): 'decoration' for key in CS1_LANDSCAPE_IDS})
 _KINDS = {
     'police': 'police', 'police_generic': 'police', 'police_bank': 'administration', 'prison': 'prison',
     'hospital': 'healthcare', 'clinic': 'healthcare', 'childcare': 'healthcare',

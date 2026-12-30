@@ -134,24 +134,15 @@ public sealed partial class MainWindow
                     b.Name == name && b.IsEnabled && b.ActualWidth > 0)) is not null);
                 return target!;
             }
-            async Task Settings(bool reset)
+            async Task Settings(bool enabled)
             {
                 var action = ShowThemeAppearanceAsync();
                 var target = await ButtonFor("PrimaryButton");
                 var sync = Controls().OfType<ToggleSwitch>().Single();
-                var policies = Controls().OfType<RadioButton>().ToArray();
-                if (policies.Length != 6 || policies.Count(b => b.IsChecked == true) != 2)
-                    throw new InvalidDataException("Missing prompt preferences");
-                if (reset)
-                {
-                    var menus = Controls().OfType<ComboBox>().ToArray();
-                    if (menus.Length != 2 || menus[1].SelectedIndex < 1) throw new InvalidDataException("Missing personal partner");
-                    var state = await _engine.RequestAsync("getThemeAppearance");
-                    var label = state.GetProperty("labels").GetProperty("reset").GetString();
-                    DualBay.Invoke(Controls().OfType<Button>().Single(b => b.Content?.ToString() == label));
-                    await Wait(() => !sync.IsOn && policies.Count(b => b.IsChecked == true && (string)b.Tag == "ask") == 2);
-                }
-                else sync.IsOn = true;
+                if (Controls().OfType<ComboBox>().Count() != 2)
+                    throw new InvalidDataException("Expected both theme switching policies in Map Appearance");
+                if (!sync.IsOn) throw new InvalidDataException("Expected sync to start enabled");
+                sync.IsOn = enabled;
                 DualBay.Invoke(target);
                 await action;
                 Record();
@@ -195,7 +186,7 @@ public sealed partial class MainWindow
             Record(new { count = presets.Length });
 
             stage = "theme-appearance-settings";
-            await Settings(false);
+            await Settings(true);
             var initial = WindowDark ? ElementTheme.Dark : ElementTheme.Light;
             var opposite = WindowDark ? ElementTheme.Light : ElementTheme.Dark;
             var match = WindowDark ? "bright_dark" : "bright";
@@ -240,12 +231,13 @@ public sealed partial class MainWindow
             await RefreshSnapshotAsync();
             if (_themeChoices.Count(t => t.Group == "personal") != 2)
                 throw new InvalidDataException("Expected two personal themes");
-            await Settings(true);
+            await Settings(false);
             settings = await _engine.RequestAsync("getThemeAppearance");
-            if (settings.GetProperty("manual").GetString() != "ask" || settings.GetProperty("system").GetString() != "ask"
+            if (settings.GetProperty("manual").GetString() != "keep" || settings.GetProperty("system").GetString() != "switch"
                 || settings.GetProperty("sync").GetBoolean() || string.IsNullOrEmpty(settings.GetProperty("partner").GetString()))
-                throw new InvalidDataException("Reset did not restore preferences or changed the personal pair");
+                throw new InvalidDataException("The sync toggle changed appearance preferences or the personal pair");
             stage = "theme-personal-previews";
+            await _engine.RequestAsync("setThemeAppearance", new { manual = "ask", documentEpoch = _engineDocumentEpoch });
             var personal = settings.GetProperty("theme").GetString()!;
             var partner = settings.GetProperty("partner").GetString()!;
             await SetMapThemeAsync(match);
@@ -254,6 +246,38 @@ public sealed partial class MainWindow
             await Answer("SecondaryButton", false, personal, partner);
             await action;
             await Applied(partner);
+
+            stage = "theme-pairing-choice";
+            async Task<string> SavePersonal(string preset, string name)
+            {
+                var epoch = _engineDocumentEpoch;
+                var draft = await _engine.RequestAsync("newThemeDraft", new { baseTheme = preset, documentEpoch = epoch });
+                var result = await _engine.RequestAsync("commitThemeDraft", new
+                {
+                    theme = draft.GetProperty("theme"), baseTheme = preset, data = draft.GetProperty("data"),
+                    settingsRevision = draft.GetProperty("settingsRevision"), name, documentEpoch = epoch, @new = true
+                });
+                return result.GetProperty("theme").GetString()!;
+            }
+            await SavePersonal("vintage_dark", "Night A");
+            var chosen = await SavePersonal("vintage_dark", "Night B");
+            await SavePersonal("vintage", "Day");
+            await RefreshSnapshotAsync();
+            if (!_themePairingButtons.Any(button => button.Visibility == Visibility.Visible))
+                throw new InvalidDataException("Missing the ambiguous pairing action");
+            action = ShowThemePairingAsync();
+            ComboBox? chooser = null;
+            await Wait(() => (chooser = Controls().OfType<ComboBox>().FirstOrDefault()) is not null);
+            if (chooser!.Items.Count != 2 || chooser.SelectedIndex >= 0)
+                throw new InvalidDataException("Expected an explicit choice between two matching themes");
+            chooser.SelectedItem = chooser.Items.OfType<ComboBoxItem>().Single(item => (string)item.Tag == chosen);
+            DualBay.Invoke(await ButtonFor("PrimaryButton"));
+            await action;
+            settings = await _engine.RequestAsync("getThemeAppearance");
+            if (settings.GetProperty("partner").GetString() != chosen
+                || _themePairingButtons.Any(button => button.Visibility == Visibility.Visible))
+                throw new InvalidDataException("The selected pair did not resolve the ambiguity");
+            Record();
         }
 
         async Task Inspect()

@@ -39,8 +39,8 @@ SECTION_TO_LAYER = {
 # 分组显示顺序（与旧版编辑器一致：画布 → … → 水印）。
 SECTION_ORDER = (
     "canvas", "satellite", "terrain", "water", "forest", "built_area",
-    "zone", "land_use", "district", "roads", "buildings",
-    "procedural_objects", "railway", "traffic", "transports", "poi_icons",
+    "zone", "district", "roads", "buildings",
+    "railway", "traffic", "transports", "poi_icons",
     "labels", "watermark",
 )
 
@@ -233,6 +233,7 @@ LABELS = {
     "custom_text": "gui.style_editor.field.custom_text",
     "poi_tint": "gui.style_editor.field.poi_tint",
     "inner_lighten": "gui.style_editor.field.inner_lighten",
+    "area_lighten": "gui.style_editor.field.area_lighten",
     "mix_white": "gui.style_editor.field.mix_white",
     "link_meters": "gui.style_editor.field.link_meters",
     "road_width_scale": "gui.style_editor.field.road_width_scale",
@@ -321,7 +322,6 @@ NUMERIC_FIELD_SPECS = {
     "terrain.hillshade.intensity": ((0.0, 1.0, 0.01), "ratio"),
     "district.fill_alpha": ((0, 255, 1), "alpha255"),
     "zone.fill_alpha": ((0, 255, 1), "alpha255"),
-    "land_use.alpha": ((0, 255, 1), "alpha255"),
     "built_area.cell_meters": ((4.0, 64.0, 1.0), "meter"),
     "built_area.contour_upscale": ((1, 8, 1), "count"),
     "built_area.smooth_iters": ((0, 16, 1), "count"),
@@ -329,7 +329,7 @@ NUMERIC_FIELD_SPECS = {
     "built_area.opacity": ((0.0, 1.0, 0.01), "ratio"),
     "buildings.poi_tint.contrast": ((0.0, 1.0, 0.01), "ratio"),
     "buildings.inner_lighten": ((0.0, 1.0, 0.01), "ratio"),
-    "procedural_objects.custom_color_alpha": ((0.0, 1.0, 0.01), "ratio"),
+    "buildings.area_lighten": ((0.0, 1.0, 0.01), "ratio"),
 
     "roads.*.line_width": ((0.01, 2000.0, 0.1), "px"),
     "roads.*.footprint_scale": ((0.0, 1e300, 0.05), "ratio"),
@@ -371,11 +371,11 @@ FIELD_KINDS = {
     "buildings.color_mode": "choice", "buildings.default": "color", "buildings.border": "color",
     "buildings.border_width": "size", "buildings.poi_tint.contrast": "number",
     "buildings.inner_lighten": "number",
+    "buildings.area_coverage": "choice",
+    "buildings.area_lighten": "number",
     "buildings.shadow.enabled": "toggle",
     "district.border": "color", "district.border_width": "size", "district.fill_colors": "colors",
     "zone.border": "color", "zone.fill": "color", "zone.border_width": "size",
-    "land_use.detail": "choice", "procedural_objects.border": "color",
-    "procedural_objects.border_width": "size", "procedural_objects.custom_color_alpha": "number",
     "railway.station_width": "size",
     "railway.*.continuous_core": "toggle",
     "railway.*.station_core": "toggle",
@@ -442,15 +442,9 @@ FIELD_DESC_FALLBACK = {
     "built_area.smooth_iters": "gui.style_editor.desc.built_area.smooth_iters",
     "built_area.include_parks": "gui.style_editor.desc.built_area.include_parks",
     "built_area.exclude_services": "gui.style_editor.desc.built_area.exclude_services",
-    "land_use.enabled": "gui.style_editor.desc.land_use.enabled",
-    "land_use.detail": "gui.style_editor.desc.land_use.detail",
-    "land_use.alpha": "gui.style_editor.desc.land_use.alpha",
-    "land_use.colors": "gui.style_editor.desc.land_use.colors",
-    "district.enabled": "gui.style_editor.desc.district.enabled",
     "district.border": "gui.style_editor.desc.district.border",
     "district.fill_alpha": "gui.style_editor.desc.district.fill_alpha",
     "district.fill_colors": "gui.style_editor.desc.district.fill_colors",
-    "zone.enabled": "gui.style_editor.desc.zone.enabled",
     "zone.border": "gui.style_editor.desc.zone.border",
     "zone.fill_alpha": "gui.style_editor.desc.zone.fill_alpha",
     "zone.fill": "gui.style_editor.desc.zone.fill",
@@ -487,8 +481,6 @@ FIELD_DESC_FALLBACK = {
     "watermark.mod_name": "gui.style_editor.desc.watermark.mod_name",
     "watermark.position": "gui.style_editor.desc.watermark.position",
     "watermark.content": "gui.style_editor.desc.watermark.content",
-    "procedural_objects.border": "gui.style_editor.desc.procedural_objects.border",
-    "procedural_objects.custom_color_alpha": "gui.style_editor.desc.procedural_objects.custom_color_alpha",
 
     # ---- 《03》G 组续补（2026-09-15 第二批）----
     # 挂在分组（dict）路径上时，由 theme_editor 的分组标题 tooltip 显示。
@@ -661,7 +653,6 @@ def describe_theme(data: dict, *, values=None, host=None) -> dict:
     options = {
         "terrain.elevation_mode": ("continuous", "stepped"),
         "watermark.position": ("left_top", "right_top", "left_bottom", "right_bottom"),
-        "land_use.detail": ("base", "detailed"),
         "buildings.color_mode": ("uniform", "poi", "category"),
     }
 
@@ -787,8 +778,6 @@ def ribbon_field_metadata(data, key):
         path = ('roads', road_level_style_key(data.get('roads', {}), level, attr), attr)
     elif key.startswith('label.outline.'):
         path = ('labels', key.rsplit('.', 1)[-1], 'stroke_width')
-    elif key == 'procedural_objects.border':
-        path = ('procedural_objects', 'border_width')
     elif key in ('transport.merge', 'transport.distance'):
         path = None
     elif key in ('watermark.position', 'watermark.opacity'):

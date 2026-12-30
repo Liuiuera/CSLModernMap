@@ -27,7 +27,7 @@ def values(field, old, fonts):
 def check_change(before, after, key, value):
     expected = {**before, key: value}
     # 区域的透明度保存为 8 位通道，功能区显示为百分比。
-    if key in {"district.opacity", "zone.opacity", "land_use.opacity"}:
+    if key in {"district.opacity", "zone.opacity"}:
         expected[key] = round(value / 100 * 255) / 255 * 100
     if key in ("road.names", "label.roads"):
         expected.update({"road.names": value, "label.roads": value})

@@ -34,7 +34,6 @@ class DetailPolicy:
     show_road_names: bool
     show_park_names: bool
     transit_types: Optional[FrozenSet[str]]
-    procedural_object_min_area: Optional[float]
 
 
 def normalize_detail_mode(value) -> DetailMode:
@@ -60,21 +59,21 @@ def automatic_abstract_level(zoom: float) -> int:
 def _policy_for_level(mode: DetailMode, level: int) -> DetailPolicy:
     if level <= 0:
         return DetailPolicy(
-            mode, 0, 0.0, None, None, 1.0, None, True, True, None, 0.0,
+            mode, 0, 0.0, None, None, 1.0, None, True, True, None,
         )
     if level == 1:
         return DetailPolicy(
             mode, 1, 200.0, 35, 35, 1.0, 2, True, True,
-            STANDARD_TRANSIT_TYPES, 1.0,
+            STANDARD_TRANSIT_TYPES,
         )
     if level == 2:
         return DetailPolicy(
             mode, 2, 800.0, 50, 50, 1.5, 1, True, False,
-            OVERVIEW_TRANSIT_TYPES, 25.0,
+            OVERVIEW_TRANSIT_TYPES,
         )
     return DetailPolicy(
         mode, 3, None, None, None, 1.0, 0, False, False,
-        frozenset(), None,
+        frozenset(),
     )
 
 
@@ -85,16 +84,16 @@ def _legacy_auto_policy(level: int) -> DetailPolicy:
     if level == 1:
         return DetailPolicy(
             DetailMode.AUTO, 1, 0.0, None, None, 1.0, None, False, False,
-            None, 0.0,
+            None,
         )
     if level == 2:
         return DetailPolicy(
             DetailMode.AUTO, 2, 800.0, None, None, 1.0, 0, False, False,
-            None, 1.0,
+            None,
         )
     return DetailPolicy(
         DetailMode.AUTO, 3, None, None, None, 1.0, 0, False, False,
-        None, None,
+        None,
     )
 
 

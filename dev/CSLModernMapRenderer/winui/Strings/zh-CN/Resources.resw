@@ -2179,7 +2179,7 @@ Esc  取消正在进行的框选</value>
     <comment>MainWindow.xaml.cs:195</comment>
   </data>
   <data name="MainWindow_xaml_BuildRibbon_62AEEB8B65" xml:space="preserve">
-    <value>区域与区划</value>
+    <value>区域区划</value>
     <comment>MainWindow.xaml.cs:165</comment>
   </data>
   <data name="MainWindow_xaml_BuildRibbon_694B1FB788" xml:space="preserve">
@@ -2221,10 +2221,6 @@ Esc  取消正在进行的框选</value>
   <data name="MainWindow_xaml_BuildRibbon_8592878D7E" xml:space="preserve">
     <value>功能区划</value>
     <comment>MainWindow.xaml.cs:165</comment>
-  </data>
-  <data name="MainWindow_xaml_BuildRibbon_87FC97C6B8" xml:space="preserve">
-    <value>PO对象</value>
-    <comment>MainWindow.xaml.cs:167</comment>
   </data>
   <data name="MainWindow_xaml_BuildRibbon_8A0BB16307" xml:space="preserve">
     <value>地图主题</value>
@@ -2271,7 +2267,7 @@ Esc  取消正在进行的框选</value>
     <comment>MainWindow.xaml.cs:190</comment>
   </data>
   <data name="MainWindow_xaml_BuildRibbon_AD68267D54" xml:space="preserve">
-    <value>区域上色</value>
+    <value>功能片区</value>
     <comment>MainWindow.xaml.cs:159</comment>
   </data>
   <data name="MainWindow_xaml_BuildRibbon_B2FD2E2A88" xml:space="preserve">
@@ -2313,10 +2309,6 @@ Esc  取消正在进行的框选</value>
   <data name="MainWindow_xaml_BuildRibbon_D2BB025A2E" xml:space="preserve">
     <value>开始</value>
     <comment>MainWindow.xaml.cs:128</comment>
-  </data>
-  <data name="MainWindow_xaml_BuildRibbon_D84EBADC9F" xml:space="preserve">
-    <value>规划网格</value>
-    <comment>MainWindow.xaml.cs:166</comment>
   </data>
   <data name="MainWindow_xaml_BuildRibbon_ED84A1665F" xml:space="preserve">
     <value>城市</value>
@@ -3083,10 +3075,6 @@ Esc  取消正在进行的框选</value>
     <value>功能区划</value>
     <comment>RibbonIcons.cs:42</comment>
   </data>
-  <data name="RibbonIcons_LayerTitle_87FC97C6B8" xml:space="preserve">
-    <value>PO对象</value>
-    <comment>RibbonIcons.cs:42</comment>
-  </data>
   <data name="RibbonIcons_LayerTitle_97492A0E5D" xml:space="preserve">
     <value>铁路</value>
     <comment>RibbonIcons.cs:40</comment>
@@ -3104,12 +3092,8 @@ Esc  取消正在进行的框选</value>
     <comment>RibbonIcons.cs:42</comment>
   </data>
   <data name="RibbonIcons_LayerTitle_AD68267D54" xml:space="preserve">
-    <value>区域上色</value>
+    <value>功能片区</value>
     <comment>RibbonIcons.cs:40</comment>
-  </data>
-  <data name="RibbonIcons_LayerTitle_D84EBADC9F" xml:space="preserve">
-    <value>规划网格</value>
-    <comment>RibbonIcons.cs:42</comment>
   </data>
   <data name="ThemeEditorDialog_Change_285A8966FE" xml:space="preserve">
     <value>修改尚未应用</value>
@@ -3747,10 +3731,6 @@ Esc  取消正在进行的框选</value>
     <value>功能区划</value>
     <comment>ThemeEditorDialog.cs:24</comment>
   </data>
-  <data name="ThemeEditorDialog_SectionNames_87FC97C6B8" xml:space="preserve">
-    <value>PO对象</value>
-    <comment>ThemeEditorDialog.cs:25</comment>
-  </data>
   <data name="ThemeEditorDialog_SectionNames_97492A0E5D" xml:space="preserve">
     <value>铁路</value>
     <comment>ThemeEditorDialog.cs:26</comment>
@@ -3766,10 +3746,6 @@ Esc  取消正在进行的框选</value>
   <data name="ThemeEditorDialog_SectionNames_AA9F217C81" xml:space="preserve">
     <value>水印</value>
     <comment>ThemeEditorDialog.cs:27</comment>
-  </data>
-  <data name="ThemeEditorDialog_SectionNames_D84EBADC9F" xml:space="preserve">
-    <value>规划网格</value>
-    <comment>ThemeEditorDialog.cs:24</comment>
   </data>
   <data name="ThemeEditorDialog_UpdateStatus_94B3E39B5C" xml:space="preserve">
     <value>输入无效，请修正标记的设置</value>
@@ -4372,7 +4348,7 @@ Esc  取消正在进行的框选</value>
   <data name="SatelliteGuidance_DisableLayers" xml:space="preserve"><value>建筑、地形、水域等覆盖图层</value></data>
   <data name="SatelliteGuidance_Preserve" xml:space="preserve"><value>保留当前选择</value></data>
   <data name="SatelliteGuidance_Details" xml:space="preserve"><value>查看调整详情</value></data>
-  <data name="SatelliteGuidance_DetailBody" xml:space="preserve"><value>建筑、地形、水域、建成区、用地类型、POI 足迹和 PO 对象可能遮挡卫星影像，不建议开启。应用推荐设置会关闭这些图层。</value></data>
+  <data name="SatelliteGuidance_DetailBody" xml:space="preserve"><value>建筑、地形、水域、建成区、林区和功能片区可能遮挡卫星影像。应用推荐设置会关闭这些图层。</value></data>
   <data name="Preview_Compatibility.Content" xml:space="preserve"><value>兼容预览</value></data>
   <data name="Preview_CompatibilityNotice.Text" xml:space="preserve"><value>兼容模式：使用图片预览，不支持全部功能。</value></data>
   <data name="Preview_Interactive.Content" xml:space="preserve"><value>切回交互预览</value></data>
@@ -4749,4 +4725,8 @@ Esc  取消正在进行的框选</value>
   <data name="Phone_Sent" xml:space="preserve"><value>地图已发出，请在手机上查看校验结果。</value></data>
   <data name="Phone_Expired" xml:space="preserve"><value>二维码已过期，请重新生成。</value></data>
   <data name="Phone_Failed" xml:space="preserve"><value>传输中断，请重新扫码。</value></data>
+  <data name="BuildingCategory_EditAreaColors" xml:space="preserve"><value>编辑建筑分类配色</value></data>
+  <data name="Layer_NaturalLandscape" xml:space="preserve">
+    <value>自然景观</value>
+  </data>
 </root>

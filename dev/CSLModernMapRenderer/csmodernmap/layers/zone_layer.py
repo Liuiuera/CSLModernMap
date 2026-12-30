@@ -41,8 +41,6 @@ class ZoneLayer(Layer):
     def render(self, ctx: RenderContext, document) -> None:
         """绘制功能区范围并保留源区域的边界语义。"""
         cfg = ctx.style.get("zone", {})
-        if not cfg or not cfg.get("enabled", True):
-            return
         parks = document.park_zones
         if self.show_ids is not None:
             parks = [p for p in parks if p.id in self.show_ids]

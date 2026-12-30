@@ -27,14 +27,6 @@
     "smooth_iters": 3,
     "contour_upscale": 2
   },
-  "land_use": {
-    "detail": "base",
-    "cell_meters": 16.0,
-    "smooth_blur": 1.5,
-    "smooth_iters": 3,
-    "contour_upscale": 2,
-    "alpha": 110
-  },
   "built_area": {
     "cell_meters": 8.0,
     "buffer_meters": 60.0,
@@ -42,6 +34,7 @@
   },
   "buildings": {
     "inner_lighten": 0.2,
+    "area_lighten": 0.7,
     "border": "#D7DAE1",
     "border_width": 0.35,
     "color_mode": "poi",
@@ -267,11 +260,6 @@
         "width": 2.4
       }
     }
-  },
-  "procedural_objects": {
-    "border": "#C6CAD3",
-    "border_width": 0.28,
-    "custom_color_alpha": 1.0
   },
   "watermark": {
     "font_size": 12,

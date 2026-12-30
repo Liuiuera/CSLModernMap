@@ -491,6 +491,12 @@ msgstr "ラベルの詳細設定"
 msgid "gui.layer.forest"
 msgstr "森林"
 
+msgid "style.building.area_coverage.label"
+msgstr "用途別エリアの表示範囲"
+
+msgid "style.building.area_coverage.desc"
+msgstr "範囲を広げると、同じ用途の建物が離れていても同じエリアにまとまります。"
+
 msgid "style.forest.coverage.label"
 msgstr "森林の表示範囲"
 
@@ -511,6 +517,9 @@ msgstr "多め"
 
 msgid "style.forest.coverage.value.maximal"
 msgstr "最大"
+
+msgid "gui.layer.natural_landscape"
+msgstr "自然景観"
 
 msgid "gui.layer.building"
 msgstr "建物"
@@ -539,32 +548,17 @@ msgstr "地区名・道路名"
 msgid "gui.layer.label_desc"
 msgstr "マップ上の道路名、地区名、場所名などのラベルです。混み合う場合は「ラベルの詳細設定…」で種類ごとにオフにできます。"
 
-msgid "gui.layer.land_use"
-msgstr "土地利用"
-
-msgid "gui.layer.land_use_desc"
-msgstr "地区タイプ（住宅／商業／工業）ごとに色分け"
-
 msgid "gui.layer.metro"
 msgstr "地下鉄"
 
 msgid "gui.layer.metro_desc"
 msgstr "通常のマップにバス、トラム、地下鉄の路線と停留所を表示します。独立した路線図を作成するには「公共交通ビュー」を使用してください。"
 
-msgid "gui.layer.po"
-msgstr "PO オブジェクト"
-
-msgid "gui.layer.po_desc"
-msgstr "Procedural Objects Mod のカスタムオブジェクト"
-
 msgid "gui.layer.poi"
 msgstr "施設アイコン"
 
 msgid "gui.layer.poi_desc"
 msgstr "病院、学校、駅などのアイコンです。アイコン上の文字は「テキストラベル」で個別に設定します。"
-
-msgid "gui.layer.procedural_objects"
-msgstr "PO のオブジェクト"
 
 msgid "gui.layer.railway"
 msgstr "鉄道"
@@ -620,17 +614,11 @@ msgstr "地区"
 msgid "gui.layer.title.label"
 msgstr "テキストラベル"
 
-msgid "gui.layer.title.land_use"
-msgstr "用途地域グリッド"
-
 msgid "gui.layer.title.metro"
 msgstr "公共交通"
 
 msgid "gui.layer.title.poi"
 msgstr "施設アイコン"
-
-msgid "gui.layer.title.procedural_objects"
-msgstr "カスタムオブジェクト"
 
 msgid "gui.layer.title.railway"
 msgstr "鉄道"
@@ -1358,9 +1346,6 @@ msgstr "行政区画の境界色"
 msgid "gui.style_editor.desc.district.border_width"
 msgstr "地区境界線の太さ。"
 
-msgid "gui.style_editor.desc.district.enabled"
-msgstr "行政区画を描画するかどうか"
-
 msgid "gui.style_editor.desc.district.fill_alpha"
 msgstr "地区の塗りの不透明度"
 
@@ -1394,18 +1379,6 @@ msgstr "道路名を繰り返す間隔"
 msgid "gui.style_editor.desc.labels.stop"
 msgstr "停留所名のフォント、サイズ、色、縁取りを設定します。"
 
-msgid "gui.style_editor.desc.land_use.alpha"
-msgstr "用途地域の色の不透明度"
-
-msgid "gui.style_editor.desc.land_use.colors"
-msgstr "用途地域の配色"
-
-msgid "gui.style_editor.desc.land_use.detail"
-msgstr "用途分類の細かさ"
-
-msgid "gui.style_editor.desc.land_use.enabled"
-msgstr "用途地域ごとに色付きのブロックを表示するかどうか"
-
 msgid "gui.style_editor.desc.poi_icons.bg_circle"
 msgstr "アイコンの下に白い円を付けるかどうか"
 
@@ -1435,12 +1408,6 @@ msgstr "アイコン名のフォントサイズ（ピクセル）。"
 
 msgid "gui.style_editor.desc.poi_icons.show_name"
 msgstr "アイコンの横に場所名を表示する"
-
-msgid "gui.style_editor.desc.procedural_objects.border"
-msgstr "カスタムオブジェクトの縁取り色"
-
-msgid "gui.style_editor.desc.procedural_objects.custom_color_alpha"
-msgstr "カスタムオブジェクトの色付けの強さ"
 
 msgid "gui.style_editor.desc.roads.highway.fill"
 msgstr "高速道路と自動車専用道路の色"
@@ -1576,9 +1543,6 @@ msgstr "用途地域の境界色"
 
 msgid "gui.style_editor.desc.zone.border_width"
 msgstr "地区境界線の太さ。"
-
-msgid "gui.style_editor.desc.zone.enabled"
-msgstr "公園や工業地区の用途地域を描画するかどうか"
 
 msgid "gui.style_editor.desc.zone.fill"
 msgstr "用途地域の基本塗りつぶし色"
@@ -2144,14 +2108,8 @@ msgstr "森林"
 msgid "gui.style_editor.section.labels"
 msgstr "ラベル／テキスト"
 
-msgid "gui.style_editor.section.land_use"
-msgstr "土地利用"
-
 msgid "gui.style_editor.section.poi_icons"
 msgstr "施設アイコン"
-
-msgid "gui.style_editor.section.procedural_objects"
-msgstr "PO オブジェクト"
 
 msgid "gui.style_editor.section.railway"
 msgstr "鉄道"
@@ -2816,12 +2774,6 @@ msgstr "道路ラベルの縁取り幅"
 msgid "style.label.stroke_width.stop.label"
 msgstr "停留所名のアウトライン幅"
 
-msgid "style.land_use.grid.label"
-msgstr "用途地域グリッドを表示"
-
-msgid "style.land_use.opacity.label"
-msgstr "用途地域グリッドの不透明度"
-
 msgid "style.poi.font.label"
 msgstr "場所名のフォント"
 
@@ -2851,12 +2803,6 @@ msgstr "シンプルなアイコン"
 
 msgid "style.poi.size.label"
 msgstr "アイコンサイズ"
-
-msgid "style.procedural_objects.border.label"
-msgstr "輪郭を表示"
-
-msgid "style.procedural_objects.color.label"
-msgstr "オブジェクトの塗り"
 
 msgid "style.railway.color.label"
 msgstr "線路の色"
@@ -3773,13 +3719,13 @@ msgid "style.road.game_names.label"
 msgstr "ゲームが自動生成した道路名を使用"
 
 msgid "gui.layer.poi_area"
-msgstr "建物の領域を塗る"
+msgstr "用途別エリア"
 
 msgid "gui.layer.poi_area_desc"
-msgstr "建物の形状と色を再利用し、輪郭線なしで内部のみを塗ります。建物レイヤーとは独立して表示できます。"
+msgstr "近くの建物を用途ごとにまとめ、連続したエリアを描画します。"
 
 msgid "gui.layer.title.poi_area"
-msgstr "建物用途別の色分け"
+msgstr "用途別エリア"
 
 msgid "style.poi.set.value.modern-dark"
 msgstr "ダーク"
@@ -3912,7 +3858,7 @@ msgid "gui.satellite.guidance.title"
 msgstr "衛星地図の表示設定"
 
 msgid "gui.satellite.guidance.body"
-msgstr "「衛星・暖色」テーマを使用し、道路、アイコン、文字のレイヤーを有効にすることをおすすめします。\n\n鉄道、公共交通、交通状況は任意です。推奨設定を適用しても、これらの現在の選択は維持されます。\n\n建物、地形、水域、市街地、土地利用、POI 領域、PO オブジェクトは衛星画像を覆うため、有効にしないことをおすすめします。推奨設定を適用すると、これらのレイヤーは無効になります。"
+msgstr "「衛星・暖色」テーマを使用し、道路、アイコン、文字のレイヤーを有効にすることをおすすめします。\n\n鉄道、公共交通、交通状況は任意です。推奨設定を適用しても、これらの現在の選択は維持されます。\n\n建物、地形、水域、市街地、森林、用途別エリアは衛星画像を覆うため、有効にしないことをおすすめします。推奨設定を適用すると、これらのレイヤーは無効になります。"
 
 msgid "gui.satellite.guidance.apply"
 msgstr "推奨設定を適用"
@@ -4325,6 +4271,9 @@ msgstr "地点設定は新しいバージョンのものです。このセッシ
 msgid "gui.artwork.preferences_not_saved"
 msgstr "編集は続けられますが、今回の編集設定を保存できませんでした。次回は以前の設定に戻る可能性があります。"
 
+msgid "gui.style_editor.field.area_lighten"
+msgstr "用途別エリアの色を薄くする"
+
 msgid "gui.style_editor.field.inner_lighten"
 msgstr "内部の建物の明るさ"
 
@@ -4344,7 +4293,7 @@ msgid "gui.theme.pair.sync"
 msgstr "ライトとダークの編集を同期"
 
 msgid "gui.theme.pair.hint"
-msgstr "今後変更するサイズとフォントのみ同期し、配色は個別に保持します。ペアのプリセットを編集すると個人用コピーが 2 つ作成されます。"
+msgstr "今後変更するサイズとフォントのみ同期し、配色は個別に保持します。"
 
 msgid "gui.theme.pair.manual"
 msgstr "ウィンドウと異なる外観の地図を選んだとき"

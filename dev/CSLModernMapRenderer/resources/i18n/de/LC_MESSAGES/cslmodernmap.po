@@ -502,6 +502,12 @@ msgstr "Beschriftungsdetails"
 msgid "gui.layer.forest"
 msgstr "Wälder"
 
+msgid "style.building.area_coverage.label"
+msgstr "Ausdehnung der Nutzungsgebiete"
+
+msgid "style.building.area_coverage.desc"
+msgstr "Höhere Stufen verbinden gleichartige Gebäude auch über größere Abstände hinweg."
+
 msgid "style.forest.coverage.label"
 msgstr "Waldabdeckung"
 
@@ -522,6 +528,9 @@ msgstr "Hoch"
 
 msgid "style.forest.coverage.value.maximal"
 msgstr "Sehr hoch"
+
+msgid "gui.layer.natural_landscape"
+msgstr "Naturlandschaft"
 
 msgid "gui.layer.building"
 msgstr "Gebäude"
@@ -554,12 +563,6 @@ msgstr ""
 "Straßen-, Bezirks- und Ortsnamen auf der Karte. Bei zu dichter Beschriftung Kategorien unter "
 "„Beschriftungseinstellungen…“ einzeln deaktivieren."
 
-msgid "gui.layer.land_use"
-msgstr "Zoning-Raster"
-
-msgid "gui.layer.land_use_desc"
-msgstr "Färbung nach Gebietstyp (Wohnen / Gewerbe / Industrie)"
-
 msgid "gui.layer.metro"
 msgstr "Metro"
 
@@ -568,12 +571,6 @@ msgstr ""
 "Bus-, Straßenbahn- und Metrolinien samt Haltestellen auf der normalen Karte zeichnen. Für einen "
 "eigenständigen Linienplan „ÖPNV-Ansicht“ verwenden."
 
-msgid "gui.layer.po"
-msgstr "PO-Objekte"
-
-msgid "gui.layer.po_desc"
-msgstr "Benutzerdefinierte Objekte aus dem Mod Procedural Objects"
-
 msgid "gui.layer.poi"
 msgstr "POI-Markierungen"
 
@@ -581,9 +578,6 @@ msgid "gui.layer.poi_desc"
 msgstr ""
 "Symbole für Krankenhäuser, Schulen, Bahnhöfe und andere Orte. Symboltext wird separat unter "
 "Textbeschriftungen gesteuert."
-
-msgid "gui.layer.procedural_objects"
-msgstr "PO-Objekte"
 
 msgid "gui.layer.railway"
 msgstr "Bahnen"
@@ -643,17 +637,11 @@ msgstr "Bezirke"
 msgid "gui.layer.title.label"
 msgstr "Textbeschriftungen"
 
-msgid "gui.layer.title.land_use"
-msgstr "Zoning-Raster"
-
 msgid "gui.layer.title.metro"
 msgstr "Öffentlicher Verkehr"
 
 msgid "gui.layer.title.poi"
 msgstr "Ortsmarkierungssymbole"
-
-msgid "gui.layer.title.procedural_objects"
-msgstr "Benutzerdefinierte Objekte"
 
 msgid "gui.layer.title.railway"
 msgstr "Schiene"
@@ -1429,9 +1417,6 @@ msgstr "Farbe der Bezirksgrenzen"
 msgid "gui.style_editor.desc.district.border_width"
 msgstr "Strichstärke der Bezirksgrenze."
 
-msgid "gui.style_editor.desc.district.enabled"
-msgstr "Bezirke zeichnen?"
-
 msgid "gui.style_editor.desc.district.fill_alpha"
 msgstr "Deckkraft der Bezirksfarben"
 
@@ -1464,18 +1449,6 @@ msgstr "In welchen Abständen Straßennamen wiederholt werden"
 
 msgid "gui.style_editor.desc.labels.stop"
 msgstr "Text für Haltestellennamen: Schriftart, Größe, Farbe und Kontur."
-
-msgid "gui.style_editor.desc.land_use.alpha"
-msgstr "Deckkraft der Funktionsflächen"
-
-msgid "gui.style_editor.desc.land_use.colors"
-msgstr "Farben der Funktionsbereiche"
-
-msgid "gui.style_editor.desc.land_use.detail"
-msgstr "Feinheit der Funktionsklassifizierung"
-
-msgid "gui.style_editor.desc.land_use.enabled"
-msgstr "Funktionsbereiche farbig darstellen?"
 
 msgid "gui.style_editor.desc.poi_icons.bg_circle"
 msgstr "Weißen Kreis unter Symbolen anzeigen?"
@@ -1510,12 +1483,6 @@ msgstr "Schriftgröße des Symbolnamens (Pixel)."
 
 msgid "gui.style_editor.desc.poi_icons.show_name"
 msgstr "Ortsnamen neben Symbolen anzeigen"
-
-msgid "gui.style_editor.desc.procedural_objects.border"
-msgstr "Konturfarbe benutzerdefinierter Objekte"
-
-msgid "gui.style_editor.desc.procedural_objects.custom_color_alpha"
-msgstr "Stärke der Objektfärbung"
 
 msgid "gui.style_editor.desc.roads.highway.fill"
 msgstr "Farbe der Autobahnen und Schnellstraßen"
@@ -1659,9 +1626,6 @@ msgstr "Farbe der Zonengrenze"
 
 msgid "gui.style_editor.desc.zone.border_width"
 msgstr "Strichstärke der Zonengrenze."
-
-msgid "gui.style_editor.desc.zone.enabled"
-msgstr "Parks und Industriegebiete zeichnen?"
 
 msgid "gui.style_editor.desc.zone.fill"
 msgstr "Grundfüllfarbe der Zonen"
@@ -2227,14 +2191,8 @@ msgstr "Wald"
 msgid "gui.style_editor.section.labels"
 msgstr "Beschriftungen / Text"
 
-msgid "gui.style_editor.section.land_use"
-msgstr "Landnutzung"
-
 msgid "gui.style_editor.section.poi_icons"
 msgstr "POI-Markierungen"
-
-msgid "gui.style_editor.section.procedural_objects"
-msgstr "PO-Objekte"
 
 msgid "gui.style_editor.section.railway"
 msgstr "Bahn"
@@ -2924,12 +2882,6 @@ msgstr "Textkonturbreite für Straßennamen"
 msgid "style.label.stroke_width.stop.label"
 msgstr "Konturbreite des Haltestellentexts"
 
-msgid "style.land_use.grid.label"
-msgstr "Zoning-Raster anzeigen"
-
-msgid "style.land_use.opacity.label"
-msgstr "Deckkraft des Zoning-Rasters"
-
 msgid "style.poi.font.label"
 msgstr "Schriftart der Ortsnamen"
 
@@ -2959,12 +2911,6 @@ msgstr "Einfache Symbole"
 
 msgid "style.poi.size.label"
 msgstr "Symbolgröße"
-
-msgid "style.procedural_objects.border.label"
-msgstr "Konturen anzeigen"
-
-msgid "style.procedural_objects.color.label"
-msgstr "Objektfüllung"
 
 msgid "style.railway.color.label"
 msgstr "Gleisfarbe"
@@ -3899,16 +3845,13 @@ msgid "style.road.game_names.label"
 msgstr "Automatische Straßennamen des Spiels verwenden"
 
 msgid "gui.layer.poi_area"
-msgstr "Gebäudefläche einfärben"
+msgstr "Nutzungsgebiete"
 
 msgid "gui.layer.poi_area_desc"
-msgstr ""
-"Nutzt Gebäudegrundrisse und -farben für Füllungen ohne Umrisse. Funktioniert unabhängig von der "
-"Gebäudeebene.Gebäude nach Nutzung einfärben (Wohnen, Gewerbe, Industrie, Büro usw.). Die Ebene "
-"„Gebäude“ muss ebenfalls aktiviert sein, sonst sind die Farben nicht sichtbar."
+msgstr "Fasst benachbarte Gebäude nach Nutzung zu zusammenhängenden Gebieten zusammen."
 
 msgid "gui.layer.title.poi_area"
-msgstr "Gebäudenutzung einfärben"
+msgstr "Nutzungsgebiete"
 
 msgid "style.poi.set.value.modern-dark"
 msgstr "Dunkel"
@@ -4044,7 +3987,7 @@ msgid "gui.satellite.guidance.title"
 msgstr "Empfehlungen zur Satellitenkarte"
 
 msgid "gui.satellite.guidance.body"
-msgstr "Verwende das Design „Satellit warm“ mit Straßen, Symbolen und Text.\n\nEisenbahn, öffentlicher Verkehr und Verkehrslage sind optional. Ihre aktuelle Auswahl bleibt beim Anwenden erhalten.\n\nGebäude, Gelände, Wasser, bebaute Flächen, Flächennutzung, POI-Flächen und PO-Objekte können das Satellitenbild verdecken und werden nicht empfohlen. Beim Anwenden werden diese Ebenen deaktiviert."
+msgstr "Verwende das Design „Satellit warm“ mit Straßen, Symbolen und Text.\n\nEisenbahn, öffentlicher Verkehr und Verkehrslage sind optional. Ihre aktuelle Auswahl bleibt beim Anwenden erhalten.\n\nGebäude, Gelände, Wasser, bebaute Flächen, Wald und Nutzungsgebiete können das Satellitenbild verdecken und werden nicht empfohlen. Beim Anwenden werden diese Ebenen deaktiviert."
 
 msgid "gui.satellite.guidance.apply"
 msgstr "Empfohlene Einstellungen anwenden"
@@ -4457,6 +4400,9 @@ msgstr "Die Orteinstellungen stammen aus einer neueren Version. Für diese Sitzu
 msgid "gui.artwork.preferences_not_saved"
 msgstr "Sie können weiter bearbeiten, aber diese Editor-Einstellungen konnten nicht gespeichert werden. Beim nächsten Öffnen gelten möglicherweise die vorherigen Einstellungen."
 
+msgid "gui.style_editor.field.area_lighten"
+msgstr "Nutzungsgebiete aufhellen"
+
 msgid "gui.style_editor.field.inner_lighten"
 msgstr "Aufhellung innen liegender Gebäude"
 
@@ -4476,7 +4422,7 @@ msgid "gui.theme.pair.sync"
 msgstr "Helle und dunkle Designs synchron bearbeiten"
 
 msgid "gui.theme.pair.hint"
-msgstr "Nur neue Größen- und Schriftänderungen werden synchronisiert. Farben bleiben getrennt. Beim Bearbeiten gekoppelter Vorlagen entstehen zwei eigene Kopien."
+msgstr "Nur neue Größen- und Schriftänderungen werden synchronisiert. Farben bleiben getrennt."
 
 msgid "gui.theme.pair.manual"
 msgstr "Bei abweichender manueller Kartenauswahl"

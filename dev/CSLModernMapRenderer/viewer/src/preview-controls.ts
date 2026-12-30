@@ -12,8 +12,8 @@ import './preview-controls.css';
 
 type TextKey = 'search' | 'searchHelp' | 'empty' | 'building' | 'road' | 'area' | 'layers' | 'fit' | 'help'
   | 'title' | 'move' | 'moveHelp' | 'view' | 'viewHelp' | 'find' | 'findHelp' | 'navigate' | 'navigateHelp'
-  | 'gotIt' | 'satellite' | 'terrain' | 'built_area' | 'forest' | 'land_use' | 'water' | 'railway' | 'traffic' | 'metro' | 'transit'
-  | 'poi' | 'label' | 'poi_text' | 'road_text' | 'district_text' | 'district' | 'zone' | 'watermark' | 'poi_area' | 'procedural_objects' | 'baseMap'
+  | 'gotIt' | 'satellite' | 'terrain' | 'built_area' | 'forest' | 'water' | 'railway' | 'traffic' | 'metro' | 'transit'
+  | 'poi' | 'label' | 'poi_text' | 'road_text' | 'district_text' | 'district' | 'zone' | 'watermark' | 'poi_area' | 'natural_landscape' | 'baseMap'
   | 'transportFacilities' | 'labelsOther' | 'layerPresets' | 'advancedLayers' | 'exportDefaults' | 'standardMap'
   | 'close' | 'zoomIn' | 'zoomOut' | 'collapse' | 'expand'
   | 'searchRoutes' | 'actions' | 'rotateCounterclockwise' | 'rotateClockwise';
@@ -27,14 +27,13 @@ export {text as previewControlText};
 
 type LayerGroup = {title: TextKey; items: Array<[TextKey, ControlIcon]>};
 const layerGroups: LayerGroup[] = [
-  {title: 'baseMap', items: [['satellite', 'map'], ['terrain', 'mountain'], ['built_area', 'building-community'], ['forest', 'trees'], ['land_use', 'map'],
-    ['water', 'droplet'], ['road', 'road'], ['building', 'building'], ['railway', 'track']]},
+  {title: 'baseMap', items: [['satellite', 'map'], ['terrain', 'mountain'], ['built_area', 'building-community'], ['forest', 'trees'],
+    ['water', 'droplet'], ['road', 'road'], ['building', 'building'], ['natural_landscape', 'mountain'], ['railway', 'track']]},
   {title: 'transportFacilities', items: [['traffic', 'traffic-lights'], ['metro', 'train'], ['transit', 'train'],
     ['poi_area', 'border-outer']]},
   {title: 'labelsOther', items: [['label', 'typography'], ['road_text', 'road'], ['district_text', 'border-outer'],
     ['poi', 'map-pin'], ['poi_text', 'typography'],
-    ['district', 'border-outer'], ['zone', 'border-all'],
-    ['procedural_objects', 'cube'], ['watermark', 'copyright']]},
+    ['district', 'border-outer'], ['zone', 'border-all'], ['watermark', 'copyright']]},
 ];
 
 const exportedLayerGroups: LayerGroup[] = [
@@ -42,10 +41,10 @@ const exportedLayerGroups: LayerGroup[] = [
   {title: 'transportFacilities', items: [['traffic', 'traffic-lights'], ['metro', 'train'], ['transit', 'train']]},
 ];
 const advancedLayerGroups: LayerGroup[] = [
-  {title: 'baseMap', items: [['water', 'droplet'], ['forest', 'trees'], ['road', 'road'], ['building', 'building'],
+  {title: 'baseMap', items: [['water', 'droplet'], ['forest', 'trees'], ['road', 'road'], ['building', 'building'], ['natural_landscape', 'mountain'],
     ['railway', 'track'], ['built_area', 'building-community'], ['poi_area', 'border-outer']]},
   {title: 'labelsOther', items: [['poi', 'map-pin'], ['poi_text', 'typography'], ['road_text', 'road'], ['district_text', 'border-outer'],
-    ['district', 'border-outer'], ['zone', 'border-all'], ['land_use', 'map'], ['procedural_objects', 'cube'], ['watermark', 'copyright']]},
+    ['district', 'border-outer'], ['zone', 'border-all'], ['watermark', 'copyright']]},
 ];
 const layerPresets = {standard: 'standardMap', satellite: 'satellite', traffic: 'traffic', transit: 'metro', default: 'exportDefaults'} as const;
 export type LayerPreset = keyof typeof layerPresets;
@@ -109,6 +108,7 @@ export class PreviewControls {
   private readonly layerToggle = document.createElement('button');
   private readonly layerClose = document.createElement('button');
   private readonly layerTitle = document.createElement('h2');
+  private translateThemeToggle?: () => void;
   private readonly advancedLayers = document.createElement('details');
   private readonly advancedTitle = document.createElement('summary');
   private readonly presetTitle = document.createElement('h3');
@@ -553,6 +553,7 @@ export class PreviewControls {
       caption.textContent = i18n.t('navigation_' + caption.dataset.navigationKey);
     setButtonContent(this.layerClose, text('close'), 'x');
     for (const action of [this.actions.zoomIn, this.actions.zoomOut, this.actions.help]) action.translate();
+    this.translateThemeToggle?.();
     this.layerToggle.title = text('layers');
     for (const {caption, key} of this.rotationButtons) caption.textContent = text(key);
     this.translateCollapse();
@@ -564,6 +565,26 @@ export class PreviewControls {
     for (const row of this.guideRows) { row.title.textContent = text(row.key); row.description.textContent = text(row.help); }
     for (const [key, {label}] of this.checks) label.textContent = text(this.applyLayerPreset && key === 'transit' ? 'metro' : key as TextKey);
     if (!this.categories.querySelector('[aria-pressed=true]') && (!this.results.hidden || !this.searchStatus.hidden)) this.search();
+  }
+
+  addMapThemeToggle(run: () => void): (dark: boolean, busy?: boolean) => void {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'map-toolbar-button';
+    button.dataset.command = 'map-theme';
+    button.onclick = run;
+    this.right.insertBefore(button, this.actions.help.toolbar);
+    this.translateThemeToggle = () => {
+      const label = i18n.t(button.dataset.theme === 'dark' ? 'controls_mapThemeLight' : 'controls_mapThemeDark');
+      setButtonContent(button, label, 'map');
+      button.title = label;
+      button.setAttribute('aria-label', label);
+    };
+    return (dark, busy = false) => {
+      button.dataset.theme = dark ? 'dark' : 'light';
+      button.disabled = busy;
+      this.translateThemeToggle!();
+    };
   }
 
   private renderCategories(): void {

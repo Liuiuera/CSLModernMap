@@ -31,11 +31,10 @@ def _directory() -> tuple[LayerRegistration, ...]:
     from .built_area_layer import BuiltAreaLayer
     from .district_layer import DistrictLayer
     from .forest_layer import ForestLayer
+    from .natural_landscape_layer import NaturalLandscapeLayer
     from .label_layer import LabelLayer
-    from .land_use_layer import LandUseLayer
     from .poi_area_layer import POIAreaLayer
     from .poi_icon_layer import POIIconLayer
-    from .po_layer import POLayer
     from .railway_layer import RailwayLayer
     from .road_layer import RoadLayer
     from .terrain_layer import TerrainLayer
@@ -51,15 +50,14 @@ def _directory() -> tuple[LayerRegistration, ...]:
         ("terrain", "gui.layer.terrain", "terrain", True, True, TerrainLayer, ("地形",)),
         ("built_area", "gui.layer.built_area", "built_area", True, True, BuiltAreaLayer, ("建成区",)),
         ("forest", "gui.layer.forest", "forest", True, True, ForestLayer, ("林区", "森林")),
-        ("poi_area", "gui.layer.poi_area", "poi_area", True, False, POIAreaLayer, ("POI足迹",)),
-        ("land_use", "gui.layer.land_use", "land_use", False, False, LandUseLayer, ("用地类型",)),
+        ("poi_area", "gui.layer.poi_area", "poi_area", False, False, POIAreaLayer, ("POI足迹", "区域上色", "功能片区")),
         ("water", "gui.layer.water", "water", True, True, WaterLayer, ("水域",)),
         ("zone", "gui.layer.zone", "zone", False, False, ZoneLayer, ("功能区",)),
         ("building", "gui.layer.building", "building", True, True, BuildingLayer, ("建筑",)),
+        ("natural_landscape", "gui.layer.natural_landscape", "natural_landscape", True, True, NaturalLandscapeLayer, ("自然景观",)),
         ("road", "gui.layer.road", "road", True, True, RoadLayer, ("道路",)),
         ("railway", "gui.layer.railway", "railway", True, False, RailwayLayer, ("铁路",)),
         ("traffic", "gui.layer.traffic", "traffic", True, False, TrafficLayer, ("交通",)),
-        ("procedural_objects", "gui.layer.procedural_objects", "procedural_objects", True, False, POLayer, ("PO魔物", "po")),
         ("transit", "gui.layer.transit", "transit", True, False, TransportLayer, ("公共交通", "交通线路", "地铁", "transport", "metro")),
         ("district", "gui.layer.district", "district", False, False, DistrictLayer, ("区划", "区划边界")),
         ("poi", "gui.layer.poi", "poi", True, True, POIIconLayer, ("POI图标", "兴趣点（POI）彩色图标", "poi_icons")),
@@ -116,7 +114,7 @@ def default_layer_keys(mode: str = "normal") -> tuple[str, ...]:
     mode = str(mode or "normal").lower()
     if mode == "transit":
         return ("terrain", "built_area", "forest", "water", "building", "road", "railway",
-                "traffic", "procedural_objects", "district", "zone")
+                "traffic", "district", "zone")
     if mode != "normal":
         raise ValueError(f"unknown layer mode: {mode!r}")
     return tuple(item.key for item in LAYER_DIRECTORY if item.default_on)

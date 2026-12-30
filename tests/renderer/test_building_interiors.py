@@ -3,6 +3,7 @@ import pytest
 
 from csmodernmap.cmm import MapDocument, DocumentSession
 from csmodernmap.layers.building_layer import BuildingLayer
+from csmodernmap.layers.poi_area_layer import POIAreaLayer
 from csmodernmap.building_names import BuildingNames
 from csmodernmap.poi_color import POIColorResolver
 from csmodernmap.preview_scene import _building_features, _order_building_interiors
@@ -178,4 +179,105 @@ def test_inner_lighten_theme(modern_style):
     for value in (-.01, 1.1, True, '0.5', None):
         data['buildings']['inner_lighten'] = value
         with pytest.raises(ValueError, match='buildings.inner_lighten'):
+            validate_theme_values(data)
+
+
+@pytest.mark.parametrize("building, area, expected", [
+    (True, False, (55, 105, 155)),
+    (False, True, (32, 128, 64)),
+    (True, True, (55, 105, 155)),
+])
+def test_area_switch_uses_building_category_color_independent_of_building_mode(
+    modern_style, building, area, expected,
+):
+    session = DocumentSession(MapDocument.from_dict({
+        "schema_version": "cmm-v1", "metadata": {"origin": {"game": "cs1"}},
+        "buildings": [square(1, -20, -20, 40, service="Residential")],
+    }))
+    modern_style.data["buildings"].update(
+        color_mode="uniform", default="#37699B", border_width=0, area_lighten=0,
+        category_colors={"residential": {"enabled": True, "color": "#208040"}},
+    )
+    renderer = Renderer(modern_style, 100, 100, detail_mode="detailed")
+    if area:
+        renderer.add_layer(POIAreaLayer())
+    if building:
+        renderer.add_layer(BuildingLayer())
+    image = renderer.render(session.document, session=session, region=(-50, -50, 50, 50))
+    assert image.convert("RGB").getpixel((50, 50)) == expected
+
+
+def test_functional_areas_share_edges_and_skip_isolated_buildings():
+    from shapely import Polygon, Point
+    buildings = [square(i, x, z, 30, service=service)
+                 for i, (x, z, service) in enumerate(
+                     ((x, z, "Residential" if x < 90 else "Commercial")
+                      for x in (0, 50, 100, 150) for z in (0, 50)), 1)]
+    buildings.append(square(9, 500, 500, 16, service="Residential"))
+    session = DocumentSession(MapDocument.from_dict({
+        "schema_version": "cmm-v1", "metadata": {"origin": {"game": "cs1"}}, "buildings": buildings,
+    }))
+    areas = session.functional_areas()
+    assert areas is session.functional_areas()
+    assert len(areas) == 2
+    polygons = {key: Polygon(r[0], r[1:]) for key, r, _ in areas}
+    homes, shops = polygons["residential"], polygons["commercial"]
+    assert homes.contains(Point(40, 40)) and shops.contains(Point(140, 40))
+    assert homes.intersection(shops).area == 0 and homes.touches(shops)
+    assert homes.bounds[2] < 100
+    sizes = []
+    for level in ("low", "standard", "high"):
+        regions = session.functional_areas(level)
+        assert len(regions) == 2
+        sizes.append(sum(Polygon(r[0], r[1:]).area for _, r, _ in regions))
+    assert sizes[0] < sizes[1] < sizes[2]
+    assert session.functional_areas("standard") is areas
+
+
+def test_area_coverage_changes_only_area_geometry(modern_style):
+    from csmodernmap.preview_scene import preview_source_signatures
+
+    data = sanitize_theme_data(modern_style.data)
+    cfg = data["buildings"]
+    assert cfg["area_lighten"] == .7 and cfg["area_coverage"] == "standard"
+    original = preview_source_signatures(data, {})
+    cfg["area_lighten"] = 0
+    assert preview_source_signatures(data, {}) == original
+    cfg["area_coverage"] = "high"
+    changed = preview_source_signatures(data, {})
+    assert {k for k in original if original[k] != changed[k]} == {"functionalAreas"}
+    cfg["area_coverage"] = "invalid"
+    with pytest.raises(ValueError, match="buildings.area_coverage"):
+        validate_theme_values(data)
+
+
+def test_area_uses_atlas_and_independent_lightening(modern_style, monkeypatch):
+    from csmodernmap.preview_server import poi_atlas
+    from csmodernmap.poi_color import mix_color
+    from csmodernmap.services.poi.direct_mapping import bundled_path
+    session = DocumentSession(MapDocument.from_dict({
+        "schema_version": "cmm-v1", "metadata": {"origin": {"game": "cs1"}},
+        "buildings": [square(1, -20, -20, 40, service="Commercial",
+                             category_id="ZONEDBUILDING_TITLE[CommercialLow]")],
+    }))
+    data = sanitize_theme_data(modern_style.data)
+    field = describe_theme(data, host="winui")["buildings.area_lighten"]
+    assert (field["low"], field["high"], field["step"]) == (0, 1, .01)
+    cfg = modern_style.data["buildings"]
+    cfg["category_colors"] = {}
+    modern_style.data["_poi_mapping_override"] = str(bundled_path())
+    resolver = POIColorResolver({"_poi_mapping_override": bundled_path()})
+    monkeypatch.setattr(type(resolver.icon_map), "render_icon", lambda *_: pytest.fail("unexpected icon raster"))
+    filename = resolver.mapping["cs1::ZONEDBUILDING_TITLE[CommercialLow]"]["icons"][resolver.icon_map.library]
+    color = poi_atlas("light")[1][filename]["color"]
+    for amount in (0, .5, 1):
+        cfg["area_lighten"] = amount
+        assert preview_theme(modern_style)["building"]["areaLighten"] == amount
+        renderer = Renderer(modern_style, 100, 100, detail_mode="detailed")
+        renderer.add_layer(POIAreaLayer())
+        image = renderer.render(session.document, session=session, region=(-50, -50, 50, 50))
+        assert image.convert("RGB").getpixel((50, 50)) == mix_color(color, amount)
+    for value in (-.01, 1.1, True, None):
+        data["buildings"]["area_lighten"] = value
+        with pytest.raises(ValueError, match="buildings.area_lighten"):
             validate_theme_values(data)

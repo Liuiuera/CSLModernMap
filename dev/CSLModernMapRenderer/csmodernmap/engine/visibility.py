@@ -6,6 +6,7 @@ from copy import deepcopy
 
 from ..fonts import FontPicker
 from ..i18n import tr
+from ..map_extent import document_game
 from ..poi_profiles import (
     POI_GROUPS, default_poi_profile, default_poi_visibility,
     normalize_poi_visibility_snapshot, policy_target, validate_poi_profile,
@@ -81,6 +82,8 @@ def apply_map_symbol_visibility(backend, visibility):
 
 def map_layer_visibility(backend):
     layers = backend.layer_visibility.copy()
+    if backend.has_document and document_game(backend.document) != "cs1":
+        layers.pop("natural_landscape", None)
     # 关闭总开关只影响显示，不改变各个类别的选择。
     layers["poi"] = layers["label"] and backend.map_symbol_visibility()["poi"] and any(
         backend._settings["values"]["poi_visibility"]["icons"].values())
@@ -251,7 +254,9 @@ class Visibility:
     def set_layer(self, params):
         backend = self.backend
         key = str(params["key"])
-        if key not in backend.layer_visibility:
+        if key not in backend.layer_visibility or (
+            key == "natural_landscape" and document_game(backend.document) != "cs1"
+        ):
             raise ValueError(f"unknown layer: {key}")
         enabled = bool(params["enabled"])
         if key == "satellite":
@@ -271,6 +276,8 @@ class Visibility:
 
     def _layers(self, visibility):
         layers = {**self.backend.layer_visibility, "poi": any(visibility["icons"].values())}
+        if document_game(self.backend.document) != "cs1":
+            layers.pop("natural_landscape", None)
         return {"layers": layers, "poiVisibility": visibility}
 
     def snapshot_fields(self, fields):

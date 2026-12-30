@@ -164,7 +164,7 @@ def assemble():
                       exported_at="2026-12-15T00:00:00+08:00", counters=counts,
                       crs="world-meters-y-up; rows=north", anonymized=True, source_path=""),
         sea_level=WATER, terrain=terrain, derived=dict(facility_groups=facilities),
-        forests=[], procedural_objects=[], issues=[],
+        forests=[], issues=[],
         extensions=dict(map_tile_grid=dict(columns=23, rows=23, tile_size_m=2 * HALF / 23, origin=ORIGIN, source="standard")),
         satellite=dict(world_bounds_xz=[-HALF, -HALF, HALF, HALF], output_size=SIDE),
     )

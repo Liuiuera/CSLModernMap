@@ -168,7 +168,6 @@ def anonymize(
     result.issues = []
     # 交通快照和程序化对象含绝对坐标及身份信息，匿名文档中予以丢弃。
     result.traffic = None
-    result.procedural_objects = []
 
     for node in result.nodes:
         node.pos = _v3(node.pos, dx, dz, quantize)

@@ -408,7 +408,7 @@ extension InterfaceController {
         let alert = NSAlert()
         alert.messageText = localized("卫星地图显示建议")
         var lines = ["推荐搭配卫星暖色主题，突出道路、图标和文字。", "建议开启：道路、图标、文字。",
-                     "按需开启：铁路、公共交通、路况，保留当前选择。", "建议关闭：建筑、地形、水域、建成区、用地类型、POI 足迹和 PO 对象。"]
+                     "按需开启：铁路、公共交通、路况，保留当前选择。", "建议关闭：建筑、地形、水域、建成区、林区和功能片区。"]
         if !available { lines.append("当前地图没有卫星影像") }
         alert.informativeText = lines.map(localized).joined(separator: "\n\n")
         alert.addButton(withTitle: localized("应用推荐设置")).isEnabled = available

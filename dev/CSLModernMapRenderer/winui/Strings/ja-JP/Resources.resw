@@ -2222,10 +2222,6 @@ Esc  範囲選択をキャンセル</value>
     <value>用途地域</value>
     <comment>MainWindow.xaml.cs:165</comment>
   </data>
-  <data name="MainWindow_xaml_BuildRibbon_87FC97C6B8" xml:space="preserve">
-    <value>PO オブジェクト</value>
-    <comment>MainWindow.xaml.cs:167</comment>
-  </data>
   <data name="MainWindow_xaml_BuildRibbon_8A0BB16307" xml:space="preserve">
     <value>地図テーマ</value>
     <comment>MainWindow.xaml.cs:181; MainWindow.xaml.cs:189</comment>
@@ -2271,7 +2267,7 @@ Esc  範囲選択をキャンセル</value>
     <comment>MainWindow.xaml.cs:190</comment>
   </data>
   <data name="MainWindow_xaml_BuildRibbon_AD68267D54" xml:space="preserve">
-    <value>地域を色分け</value>
+    <value>用途別エリア</value>
     <comment>MainWindow.xaml.cs:159</comment>
   </data>
   <data name="MainWindow_xaml_BuildRibbon_B2FD2E2A88" xml:space="preserve">
@@ -2313,10 +2309,6 @@ Esc  範囲選択をキャンセル</value>
   <data name="MainWindow_xaml_BuildRibbon_D2BB025A2E" xml:space="preserve">
     <value>ホーム</value>
     <comment>MainWindow.xaml.cs:128</comment>
-  </data>
-  <data name="MainWindow_xaml_BuildRibbon_D84EBADC9F" xml:space="preserve">
-    <value>用途地域グリッド</value>
-    <comment>MainWindow.xaml.cs:166</comment>
   </data>
   <data name="MainWindow_xaml_BuildRibbon_ED84A1665F" xml:space="preserve">
     <value>都市</value>
@@ -3083,10 +3075,6 @@ Esc  範囲選択をキャンセル</value>
     <value>用途地域</value>
     <comment>RibbonIcons.cs:42</comment>
   </data>
-  <data name="RibbonIcons_LayerTitle_87FC97C6B8" xml:space="preserve">
-    <value>PO オブジェクト</value>
-    <comment>RibbonIcons.cs:42</comment>
-  </data>
   <data name="RibbonIcons_LayerTitle_97492A0E5D" xml:space="preserve">
     <value>列車</value>
     <comment>RibbonIcons.cs:40</comment>
@@ -3104,12 +3092,8 @@ Esc  範囲選択をキャンセル</value>
     <comment>RibbonIcons.cs:42</comment>
   </data>
   <data name="RibbonIcons_LayerTitle_AD68267D54" xml:space="preserve">
-    <value>地域を色分け</value>
+    <value>用途別エリア</value>
     <comment>RibbonIcons.cs:40</comment>
-  </data>
-  <data name="RibbonIcons_LayerTitle_D84EBADC9F" xml:space="preserve">
-    <value>用途地域グリッド</value>
-    <comment>RibbonIcons.cs:42</comment>
   </data>
   <data name="ThemeEditorDialog_Change_285A8966FE" xml:space="preserve">
     <value>変更はまだ適用されていません</value>
@@ -3747,10 +3731,6 @@ Esc  範囲選択をキャンセル</value>
     <value>用途地域</value>
     <comment>ThemeEditorDialog.cs:24</comment>
   </data>
-  <data name="ThemeEditorDialog_SectionNames_87FC97C6B8" xml:space="preserve">
-    <value>PO オブジェクト</value>
-    <comment>ThemeEditorDialog.cs:25</comment>
-  </data>
   <data name="ThemeEditorDialog_SectionNames_97492A0E5D" xml:space="preserve">
     <value>列車</value>
     <comment>ThemeEditorDialog.cs:26</comment>
@@ -3766,10 +3746,6 @@ Esc  範囲選択をキャンセル</value>
   <data name="ThemeEditorDialog_SectionNames_AA9F217C81" xml:space="preserve">
     <value>透かし</value>
     <comment>ThemeEditorDialog.cs:27</comment>
-  </data>
-  <data name="ThemeEditorDialog_SectionNames_D84EBADC9F" xml:space="preserve">
-    <value>用途地域グリッド</value>
-    <comment>ThemeEditorDialog.cs:24</comment>
   </data>
   <data name="ThemeEditorDialog_UpdateStatus_94B3E39B5C" xml:space="preserve">
     <value>入力が無効です。マークされた設定を修正してください</value>
@@ -4314,7 +4290,7 @@ Esc  範囲選択をキャンセル</value>
   <data name="SatelliteGuidance_DisableLayers" xml:space="preserve"><value>建物・地形・水域などの重ね合わせレイヤー</value></data>
   <data name="SatelliteGuidance_Preserve" xml:space="preserve"><value>現在の選択を維持</value></data>
   <data name="SatelliteGuidance_Details" xml:space="preserve"><value>変更の詳細を見る</value></data>
-  <data name="SatelliteGuidance_DetailBody" xml:space="preserve"><value>建物、地形、水域、市街地、土地利用、POI 領域、PO オブジェクトは衛星画像を覆うため、有効にしないことをおすすめします。推奨設定を適用すると、これらのレイヤーは無効になります。</value></data>
+  <data name="SatelliteGuidance_DetailBody" xml:space="preserve"><value>建物、地形、水域、市街地、森林、用途別エリアは衛星画像を覆うため、有効にしないことをおすすめします。推奨設定を適用すると、これらのレイヤーは無効になります。</value></data>
   <data name="Preview_Compatibility.Content" xml:space="preserve"><value>互換プレビュー</value></data>
   <data name="Preview_CompatibilityNotice.Text" xml:space="preserve"><value>互換モード：画像プレビューのため、一部の機能は使用できません。</value></data>
   <data name="Preview_Interactive.Content" xml:space="preserve"><value>対話型プレビューに戻す</value></data>
@@ -4674,4 +4650,7 @@ Esc  範囲選択をキャンセル</value>
   <data name="Phone_Sent" xml:space="preserve"><value>送信しました。スマートフォンで結果を確認してください。</value></data>
   <data name="Phone_Expired" xml:space="preserve"><value>QR コードの有効期限が切れました。再作成してください。</value></data>
   <data name="Phone_Failed" xml:space="preserve"><value>転送が中断されました。再度読み取ってください。</value></data>
+  <data name="Layer_NaturalLandscape" xml:space="preserve">
+    <value>自然景観</value>
+  </data>
 </root>

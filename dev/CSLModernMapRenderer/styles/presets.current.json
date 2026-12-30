@@ -59,37 +59,6 @@
       ],
       "include_parks": false
     },
-    "land_use": {
-      "enabled": true,
-      "detail": "base",
-      "cell_meters": 16.0,
-      "smooth_blur": 1.5,
-      "smooth_iters": 3,
-      "contour_upscale": 2,
-      "alpha": 110,
-      "colors": {
-        "green": "#B8DCA0",
-        "public": "#D8D0C8",
-        "residential": "#F2C97E",
-        "industrial": "#C9A7CC",
-        "office": "#8FB8E0",
-        "publictransport": "#A0D4B0",
-        "commercial": "#F2A07E"
-      },
-      "sub": {
-        "res_low": "#F5D9A8",
-        "res_high": "#E8B65C",
-        "com_low": "#F5B08C",
-        "com_high": "#E88A5E",
-        "off_generic": "#8FB8E0",
-        "off_hightech": "#6FA0D0",
-        "ind_generic": "#C9A7CC",
-        "ind_ore": "#B89BC4",
-        "ind_forestry": "#A8C49B",
-        "ind_farming": "#C4D89B",
-        "ind_oil": "#8FA8C4"
-      }
-    },
     "water": {
       "color": "#80D4FE",
       "border": "#60C0E8",
@@ -99,7 +68,6 @@
       "color": "#B8DCA0"
     },
     "district": {
-      "enabled": true,
       "border": "#C9A45C",
       "border_width": 1.5,
       "fill_alpha": 115,
@@ -118,7 +86,6 @@
       "contour_upscale": 2
     },
     "zone": {
-      "enabled": true,
       "border": "#B08A5C",
       "border_width": 1.5,
       "fill_alpha": 100,
@@ -532,20 +499,6 @@
         }
       }
     },
-    "procedural_objects": {
-      "colors": {
-        "geometry": "#C9D1DD",
-        "building": "#E4E6EC",
-        "prop": "#D5D9E1",
-        "tree": "#D2EBC8",
-        "street_furn": "#CFD3DB",
-        "sign": "#F5D58B",
-        "unknown": "#D0D4DD"
-      },
-      "border": "#C6CAD3",
-      "border_width": 0.28,
-      "custom_color_alpha": 0.85
-    },
     "railway": {
       "enabled": true,
       "train": {
@@ -809,37 +762,6 @@
       "contour_upscale": 2,
       "edge_meters": 8.0
     },
-    "land_use": {
-      "enabled": true,
-      "detail": "base",
-      "cell_meters": 16.0,
-      "smooth_blur": 1.5,
-      "smooth_iters": 3,
-      "contour_upscale": 2,
-      "alpha": 110,
-      "colors": {
-        "green": "#21504C",
-        "public": "#5B5C76",
-        "residential": "#465D67",
-        "industrial": "#645E5B",
-        "office": "#4D617C",
-        "publictransport": "#43677C",
-        "commercial": "#60576B"
-      },
-      "sub": {
-        "res_low": "#F5D9A8",
-        "res_high": "#E8B65C",
-        "com_low": "#F5B08C",
-        "com_high": "#E88A5E",
-        "off_generic": "#8FB8E0",
-        "off_hightech": "#6FA0D0",
-        "ind_generic": "#C9A7CC",
-        "ind_ore": "#B89BC4",
-        "ind_forestry": "#A8C49B",
-        "ind_farming": "#C4D89B",
-        "ind_oil": "#8FA8C4"
-      }
-    },
     "water": {
       "color": "#174C69",
       "border": "#337292",
@@ -849,7 +771,6 @@
       "color": "#21504C"
     },
     "district": {
-      "enabled": true,
       "border": "#AEBED0",
       "border_width": 1.5,
       "fill_alpha": 90,
@@ -868,7 +789,6 @@
       "contour_upscale": 2
     },
     "zone": {
-      "enabled": true,
       "border": "#93A5BA",
       "border_width": 1.5,
       "fill_alpha": 180,
@@ -1300,20 +1220,6 @@
       },
       "inner_lighten": 0.045
     },
-    "procedural_objects": {
-      "colors": {
-        "geometry": "#2E3B4C",
-        "building": "#364457",
-        "prop": "#475467",
-        "tree": "#21504C",
-        "street_furn": "#46586D",
-        "sign": "#7B6C59",
-        "unknown": "#364457"
-      },
-      "border": "#2A3749",
-      "border_width": 0.28,
-      "custom_color_alpha": 0.85
-    },
     "railway": {
       "enabled": true,
       "train": {
@@ -1585,26 +1491,7 @@
     "forest": {
       "color": "#1E2E1E"
     },
-    "land_use": {
-      "enabled": true,
-      "detail": "base",
-      "cell_meters": 16.0,
-      "smooth_blur": 1.5,
-      "smooth_iters": 3,
-      "contour_upscale": 2,
-      "alpha": 90,
-      "colors": {
-        "green": "#243B24",
-        "public": "#3A3A3A",
-        "residential": "#5C4A26",
-        "industrial": "#46324E",
-        "office": "#2C4258",
-        "publictransport": "#27453A",
-        "commercial": "#5C3326"
-      }
-    },
     "district": {
-      "enabled": true,
       "border": "#8A8578",
       "border_width": 1.5,
       "fill_alpha": 85,
@@ -1623,7 +1510,6 @@
       "contour_upscale": 2
     },
     "zone": {
-      "enabled": true,
       "border": "#7A6A50",
       "border_width": 1.5,
       "fill_alpha": 80,
@@ -1784,20 +1670,6 @@
           "color": "#26282D"
         }
       }
-    },
-    "procedural_objects": {
-      "colors": {
-        "geometry": "#35383E",
-        "building": "#2E3136",
-        "prop": "#323439",
-        "tree": "#2A4838",
-        "street_furn": "#3A3C40",
-        "sign": "#8A7130",
-        "unknown": "#34363B"
-      },
-      "border": "#484B50",
-      "border_width": 0.8,
-      "custom_color_alpha": 0.85
     },
     "railway": {
       "enabled": true,
@@ -2171,26 +2043,7 @@
     "forest": {
       "color": "#BFE89D"
     },
-    "land_use": {
-      "enabled": false,
-      "detail": "base",
-      "cell_meters": 16.0,
-      "smooth_blur": 1.5,
-      "smooth_iters": 3,
-      "contour_upscale": 2,
-      "alpha": 110,
-      "colors": {
-        "green": "#D6ECB4",
-        "public": "#EAEAE6",
-        "residential": "#F1F0EB",
-        "industrial": "#E4E3E9",
-        "office": "#DFE6EF",
-        "publictransport": "#D6E8DE",
-        "commercial": "#EFE3D8"
-      }
-    },
     "district": {
-      "enabled": false,
       "border": "#A6A6AD",
       "border_width": 1.5,
       "fill_alpha": 115,
@@ -2209,7 +2062,6 @@
       "contour_upscale": 2
     },
     "zone": {
-      "enabled": true,
       "border": "#A89880",
       "border_width": 0.0,
       "fill_alpha": 255,
@@ -2373,20 +2225,6 @@
           "color": "#DADCD5"
         }
       }
-    },
-    "procedural_objects": {
-      "colors": {
-        "geometry": "#DEDED8",
-        "building": "#EAEAE5",
-        "prop": "#E0E0D9",
-        "tree": "#AFDC8C",
-        "street_furn": "#D8D8D1",
-        "sign": "#D9BE8A",
-        "unknown": "#DCDCD5"
-      },
-      "border": "#BDBDB5",
-      "border_width": 0.8999999999999999,
-      "custom_color_alpha": 0.85
     },
     "railway": {
       "train": {
@@ -2779,26 +2617,7 @@
     "forest": {
       "color": "#21504C"
     },
-    "land_use": {
-      "enabled": false,
-      "detail": "base",
-      "cell_meters": 16.0,
-      "smooth_blur": 1.5,
-      "smooth_iters": 3,
-      "contour_upscale": 2,
-      "alpha": 110,
-      "colors": {
-        "green": "#21504C",
-        "public": "#5B5C76",
-        "residential": "#465D67",
-        "industrial": "#645E5B",
-        "office": "#4D617C",
-        "publictransport": "#43677C",
-        "commercial": "#60576B"
-      }
-    },
     "district": {
-      "enabled": false,
       "border": "#A3B4C9",
       "border_width": 1.5,
       "fill_alpha": 90,
@@ -2817,7 +2636,6 @@
       "contour_upscale": 2
     },
     "zone": {
-      "enabled": true,
       "border": "#8699B0",
       "border_width": 0.0,
       "fill_alpha": 180,
@@ -2982,20 +2800,6 @@
         }
       },
       "inner_lighten": 0.045
-    },
-    "procedural_objects": {
-      "colors": {
-        "geometry": "#2E3B4C",
-        "building": "#364457",
-        "prop": "#465467",
-        "tree": "#21504C",
-        "street_furn": "#405268",
-        "sign": "#7B6C59",
-        "unknown": "#364457"
-      },
-      "border": "#2A3749",
-      "border_width": 0.8999999999999999,
-      "custom_color_alpha": 0.85
     },
     "railway": {
       "train": {
@@ -3387,26 +3191,7 @@
     "forest": {
       "color": "#CFE3B8"
     },
-    "land_use": {
-      "enabled": true,
-      "detail": "base",
-      "cell_meters": 16.0,
-      "smooth_blur": 1.5,
-      "smooth_iters": 3,
-      "contour_upscale": 2,
-      "alpha": 110,
-      "colors": {
-        "green": "#CFE3B8",
-        "public": "#E3DDD5",
-        "residential": "#F5D5A8",
-        "industrial": "#D5C3D8",
-        "office": "#A8C8E8",
-        "publictransport": "#A8D8C0",
-        "commercial": "#F5B8A0"
-      }
-    },
     "district": {
-      "enabled": true,
       "border": "#A5A5A5",
       "border_width": 1.5,
       "fill_alpha": 0,
@@ -3425,7 +3210,6 @@
       "contour_upscale": 2
     },
     "zone": {
-      "enabled": true,
       "border": "#B08A5C",
       "border_width": 1.5,
       "fill_alpha": 0,
@@ -3586,20 +3370,6 @@
           "color": "#EFECE3"
         }
       }
-    },
-    "procedural_objects": {
-      "colors": {
-        "geometry": "#D9D7CC",
-        "building": "#E6E2D4",
-        "prop": "#DCD9CA",
-        "tree": "#A7CD8F",
-        "street_furn": "#D3D0C2",
-        "sign": "#E8B865",
-        "unknown": "#D8D5C7"
-      },
-      "border": "#B8B4A4",
-      "border_width": 0.9,
-      "custom_color_alpha": 0.85
     },
     "railway": {
       "train": {
@@ -3921,26 +3691,7 @@
     "forest": {
       "color": "#ACD89B"
     },
-    "land_use": {
-      "enabled": false,
-      "detail": "base",
-      "cell_meters": 16.0,
-      "smooth_blur": 1.5,
-      "smooth_iters": 3,
-      "contour_upscale": 2,
-      "alpha": 110,
-      "colors": {
-        "green": "#ACD89B",
-        "public": "#FCFCFC",
-        "residential": "#FCFCFC",
-        "industrial": "#FCFCFC",
-        "office": "#FCFCFC",
-        "publictransport": "#FCFCFC",
-        "commercial": "#FCFCFC"
-      }
-    },
     "district": {
-      "enabled": false,
       "border": "#C9CCCF",
       "border_width": 1.5,
       "fill_alpha": 115,
@@ -3952,7 +3703,6 @@
       "contour_upscale": 2
     },
     "zone": {
-      "enabled": false,
       "border": "#C9CCCF",
       "border_width": 0.0,
       "fill_alpha": 255,
@@ -4116,20 +3866,6 @@
           "color": "#E1E4E2"
         }
       }
-    },
-    "procedural_objects": {
-      "colors": {
-        "geometry": "#F8F9F8",
-        "building": "#F8F9F8",
-        "prop": "#F8F9F8",
-        "tree": "#ACD89B",
-        "street_furn": "#F8F9F8",
-        "sign": "#F8F9F8",
-        "unknown": "#F8F9F8"
-      },
-      "border": "#C9CCCF",
-      "border_width": 0.8999999999999999,
-      "custom_color_alpha": 0.0
     },
     "railway": {
       "train": {
@@ -4501,26 +4237,7 @@
     "forest": {
       "color": "#263C32"
     },
-    "land_use": {
-      "enabled": false,
-      "detail": "base",
-      "cell_meters": 16.0,
-      "smooth_blur": 1.5,
-      "smooth_iters": 3,
-      "contour_upscale": 2,
-      "alpha": 110,
-      "colors": {
-        "green": "#263C32",
-        "public": "#524B5B",
-        "residential": "#3C4A48",
-        "industrial": "#5C4E40",
-        "office": "#445060",
-        "publictransport": "#3A5763",
-        "commercial": "#57464F"
-      }
-    },
     "district": {
-      "enabled": false,
       "border": "#B4BBC0",
       "border_width": 1.5,
       "fill_alpha": 90,
@@ -4539,7 +4256,6 @@
       "contour_upscale": 2
     },
     "zone": {
-      "enabled": false,
       "border": "#9EA6AD",
       "border_width": 0.0,
       "fill_alpha": 180,
@@ -4704,20 +4420,6 @@
         }
       },
       "inner_lighten": 0.045
-    },
-    "procedural_objects": {
-      "colors": {
-        "geometry": "#222428",
-        "building": "#292C30",
-        "prop": "#3B3E42",
-        "tree": "#263C32",
-        "street_furn": "#383E42",
-        "sign": "#746146",
-        "unknown": "#292C30"
-      },
-      "border": "#202327",
-      "border_width": 0.8999999999999999,
-      "custom_color_alpha": 0.0
     },
     "railway": {
       "train": {
@@ -5112,26 +4814,7 @@
     "forest": {
       "color": "#D3D9A8"
     },
-    "land_use": {
-      "enabled": true,
-      "detail": "base",
-      "cell_meters": 16.0,
-      "smooth_blur": 1.5,
-      "smooth_iters": 3,
-      "contour_upscale": 2,
-      "alpha": 90,
-      "colors": {
-        "green": "#D3D9A8",
-        "public": "#D8D2C0",
-        "residential": "#E8C98A",
-        "industrial": "#C8B0CC",
-        "office": "#A8C0D8",
-        "publictransport": "#A8CCB0",
-        "commercial": "#E0A88A"
-      }
-    },
     "district": {
-      "enabled": true,
       "border": "#9C8A62",
       "border_width": 1.5,
       "fill_alpha": 105,
@@ -5150,7 +4833,6 @@
       "contour_upscale": 2
     },
     "zone": {
-      "enabled": true,
       "border": "#9C8A62",
       "border_width": 1.5,
       "fill_alpha": 90,
@@ -5311,20 +4993,6 @@
           "color": "#E8DEC0"
         }
       }
-    },
-    "procedural_objects": {
-      "colors": {
-        "geometry": "#D8CB9F",
-        "building": "#E9DEB8",
-        "prop": "#DCD0A8",
-        "tree": "#C2CFA2",
-        "street_furn": "#CFBF90",
-        "sign": "#C79B4A",
-        "unknown": "#D8CBA0"
-      },
-      "border": "#9A8554",
-      "border_width": 0.9,
-      "custom_color_alpha": 0.85
     },
     "railway": {
       "train": {
@@ -5659,26 +5327,7 @@
     "forest": {
       "color": "#394131"
     },
-    "land_use": {
-      "enabled": true,
-      "detail": "base",
-      "cell_meters": 16.0,
-      "smooth_blur": 1.5,
-      "smooth_iters": 3,
-      "contour_upscale": 2,
-      "alpha": 90,
-      "colors": {
-        "green": "#394131",
-        "public": "#69545B",
-        "residential": "#575448",
-        "industrial": "#735640",
-        "office": "#5C5960",
-        "publictransport": "#516063",
-        "commercial": "#6F4F4F"
-      }
-    },
     "district": {
-      "enabled": true,
       "border": "#C2A078",
       "border_width": 1.5,
       "fill_alpha": 90,
@@ -5697,7 +5346,6 @@
       "contour_upscale": 2
     },
     "zone": {
-      "enabled": true,
       "border": "#A77D58",
       "border_width": 1.5,
       "fill_alpha": 180,
@@ -5862,20 +5510,6 @@
       "poi_tint": {
         "contrast": 0.3
       }
-    },
-    "procedural_objects": {
-      "colors": {
-        "geometry": "#3F312A",
-        "building": "#4B3930",
-        "prop": "#5C493C",
-        "tree": "#394131",
-        "street_furn": "#503B2F",
-        "sign": "#856746",
-        "unknown": "#4B3930"
-      },
-      "border": "#382B25",
-      "border_width": 0.9,
-      "custom_color_alpha": 0.85
     },
     "railway": {
       "train": {
@@ -6229,26 +5863,7 @@
     "forest": {
       "color": "#CFE3B8"
     },
-    "land_use": {
-      "enabled": true,
-      "detail": "base",
-      "cell_meters": 16.0,
-      "smooth_blur": 1.5,
-      "smooth_iters": 3,
-      "contour_upscale": 2,
-      "alpha": 110,
-      "colors": {
-        "green": "#CFE3B8",
-        "public": "#E3DDD5",
-        "residential": "#F5D5A8",
-        "industrial": "#D5C3D8",
-        "office": "#A8C8E8",
-        "publictransport": "#A8D8C0",
-        "commercial": "#F5B8A0"
-      }
-    },
     "district": {
-      "enabled": true,
       "border": "#A5A5A5",
       "border_width": 1.5,
       "fill_alpha": 115,
@@ -6267,7 +5882,6 @@
       "contour_upscale": 2
     },
     "zone": {
-      "enabled": true,
       "border": "#B08A5C",
       "border_width": 1.5,
       "fill_alpha": 100,
@@ -6428,20 +6042,6 @@
           "color": "#EFECE3"
         }
       }
-    },
-    "procedural_objects": {
-      "colors": {
-        "geometry": "#D9D7CC",
-        "building": "#E6E2D4",
-        "prop": "#DCD9CA",
-        "tree": "#A7CD8F",
-        "street_furn": "#D3D0C2",
-        "sign": "#E8B865",
-        "unknown": "#D8D5C7"
-      },
-      "border": "#B8B4A4",
-      "border_width": 0.9,
-      "custom_color_alpha": 0.85
     },
     "railway": {
       "train": {
@@ -6771,26 +6371,7 @@
     "forest": {
       "color": "#234239"
     },
-    "land_use": {
-      "enabled": true,
-      "detail": "base",
-      "cell_meters": 16.0,
-      "smooth_blur": 1.5,
-      "smooth_iters": 3,
-      "contour_upscale": 2,
-      "alpha": 110,
-      "colors": {
-        "green": "#234239",
-        "public": "#625A61",
-        "residential": "#4E5A4E",
-        "industrial": "#6B5C45",
-        "office": "#545F66",
-        "publictransport": "#4A6568",
-        "commercial": "#675555"
-      }
-    },
     "district": {
-      "enabled": true,
       "border": "#C5B290",
       "border_width": 1.5,
       "fill_alpha": 90,
@@ -6809,7 +6390,6 @@
       "contour_upscale": 2
     },
     "zone": {
-      "enabled": true,
       "border": "#AF9873",
       "border_width": 1.5,
       "fill_alpha": 180,
@@ -6974,20 +6554,6 @@
       "poi_tint": {
         "contrast": 0.3
       }
-    },
-    "procedural_objects": {
-      "colors": {
-        "geometry": "#353730",
-        "building": "#404138",
-        "prop": "#515145",
-        "tree": "#234239",
-        "street_furn": "#48473E",
-        "sign": "#806B4A",
-        "unknown": "#404138"
-      },
-      "border": "#30312B",
-      "border_width": 0.9,
-      "custom_color_alpha": 0.85
     },
     "railway": {
       "train": {

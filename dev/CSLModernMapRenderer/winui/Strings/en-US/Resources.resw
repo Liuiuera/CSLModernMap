@@ -2222,10 +2222,6 @@ Esc  Cancel area selection</value>
     <value>Zoning</value>
     <comment>MainWindow.xaml.cs:165</comment>
   </data>
-  <data name="MainWindow_xaml_BuildRibbon_87FC97C6B8" xml:space="preserve">
-    <value>Procedural Objects</value>
-    <comment>MainWindow.xaml.cs:167</comment>
-  </data>
   <data name="MainWindow_xaml_BuildRibbon_8A0BB16307" xml:space="preserve">
     <value>Map theme</value>
     <comment>MainWindow.xaml.cs:181; MainWindow.xaml.cs:189</comment>
@@ -2271,7 +2267,7 @@ Esc  Cancel area selection</value>
     <comment>MainWindow.xaml.cs:190</comment>
   </data>
   <data name="MainWindow_xaml_BuildRibbon_AD68267D54" xml:space="preserve">
-    <value>Area fill</value>
+    <value>Functional areas</value>
     <comment>MainWindow.xaml.cs:159</comment>
   </data>
   <data name="MainWindow_xaml_BuildRibbon_B2FD2E2A88" xml:space="preserve">
@@ -2313,10 +2309,6 @@ Esc  Cancel area selection</value>
   <data name="MainWindow_xaml_BuildRibbon_D2BB025A2E" xml:space="preserve">
     <value>Home</value>
     <comment>MainWindow.xaml.cs:128</comment>
-  </data>
-  <data name="MainWindow_xaml_BuildRibbon_D84EBADC9F" xml:space="preserve">
-    <value>Zoning grid</value>
-    <comment>MainWindow.xaml.cs:166</comment>
   </data>
   <data name="MainWindow_xaml_BuildRibbon_ED84A1665F" xml:space="preserve">
     <value>City</value>
@@ -3083,10 +3075,6 @@ Shaoyao Shaoxian Cao Codex</value>
     <value>Zoning</value>
     <comment>RibbonIcons.cs:42</comment>
   </data>
-  <data name="RibbonIcons_LayerTitle_87FC97C6B8" xml:space="preserve">
-    <value>Procedural Objects</value>
-    <comment>RibbonIcons.cs:42</comment>
-  </data>
   <data name="RibbonIcons_LayerTitle_97492A0E5D" xml:space="preserve">
     <value>Train</value>
     <comment>RibbonIcons.cs:40</comment>
@@ -3104,12 +3092,8 @@ Shaoyao Shaoxian Cao Codex</value>
     <comment>RibbonIcons.cs:42</comment>
   </data>
   <data name="RibbonIcons_LayerTitle_AD68267D54" xml:space="preserve">
-    <value>Area fill</value>
+    <value>Functional areas</value>
     <comment>RibbonIcons.cs:40</comment>
-  </data>
-  <data name="RibbonIcons_LayerTitle_D84EBADC9F" xml:space="preserve">
-    <value>Zoning grid</value>
-    <comment>RibbonIcons.cs:42</comment>
   </data>
   <data name="ThemeEditorDialog_Change_285A8966FE" xml:space="preserve">
     <value>Changes not applied</value>
@@ -3747,10 +3731,6 @@ Shaoyao Shaoxian Cao Codex</value>
     <value>Zoning</value>
     <comment>ThemeEditorDialog.cs:24</comment>
   </data>
-  <data name="ThemeEditorDialog_SectionNames_87FC97C6B8" xml:space="preserve">
-    <value>Procedural Objects</value>
-    <comment>ThemeEditorDialog.cs:25</comment>
-  </data>
   <data name="ThemeEditorDialog_SectionNames_97492A0E5D" xml:space="preserve">
     <value>Train</value>
     <comment>ThemeEditorDialog.cs:26</comment>
@@ -3766,10 +3746,6 @@ Shaoyao Shaoxian Cao Codex</value>
   <data name="ThemeEditorDialog_SectionNames_AA9F217C81" xml:space="preserve">
     <value>Watermark</value>
     <comment>ThemeEditorDialog.cs:27</comment>
-  </data>
-  <data name="ThemeEditorDialog_SectionNames_D84EBADC9F" xml:space="preserve">
-    <value>Zoning grid</value>
-    <comment>ThemeEditorDialog.cs:24</comment>
   </data>
   <data name="ThemeEditorDialog_UpdateStatus_94B3E39B5C" xml:space="preserve">
     <value>Invalid input. Correct the highlighted settings.</value>
@@ -4372,7 +4348,7 @@ Do you want to save your current changes?</value></data>
   <data name="SatelliteGuidance_DisableLayers" xml:space="preserve"><value>Buildings, terrain, water, and other covering layers</value></data>
   <data name="SatelliteGuidance_Preserve" xml:space="preserve"><value>Keep current selections</value></data>
   <data name="SatelliteGuidance_Details" xml:space="preserve"><value>View adjustment details</value></data>
-  <data name="SatelliteGuidance_DetailBody" xml:space="preserve"><value>Buildings, terrain, water, built-up areas, land use, POI footprints, and PO objects may cover the satellite imagery and are not recommended. Applying the suggestions turns these layers off.</value></data>
+  <data name="SatelliteGuidance_DetailBody" xml:space="preserve"><value>Buildings, terrain, water, built-up areas, forest, and functional areas may cover satellite imagery. Applying the suggestions turns off these layers.</value></data>
   <data name="Preview_Compatibility.Content" xml:space="preserve"><value>Compatibility preview</value></data>
   <data name="Preview_CompatibilityNotice.Text" xml:space="preserve"><value>Compatibility mode: image preview; some features are unavailable.</value></data>
   <data name="Preview_Interactive.Content" xml:space="preserve"><value>Switch to interactive preview</value></data>
@@ -4749,4 +4725,8 @@ Do you want to save your current changes?</value></data>
   <data name="Phone_Sent" xml:space="preserve"><value>Map sent. Check the result on your phone.</value></data>
   <data name="Phone_Expired" xml:space="preserve"><value>QR code expired. Create a new one.</value></data>
   <data name="Phone_Failed" xml:space="preserve"><value>Transfer interrupted. Scan again.</value></data>
+  <data name="BuildingCategory_EditAreaColors" xml:space="preserve"><value>Edit building category colors</value></data>
+  <data name="Layer_NaturalLandscape" xml:space="preserve">
+    <value>Natural Landscape</value>
+  </data>
 </root>

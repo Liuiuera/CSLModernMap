@@ -306,7 +306,7 @@ def build_city_artwork(job, document, *, document_epoch, revision,
 def required_sources(layers, terrain_mode='simple'):
     sources = {'road': 'roads', 'building': 'buildings', 'water': 'water',
                'terrain': 'forest', 'forest': 'forest', 'railway': 'railway', 'district': 'districts',
-               'zone': 'zones', 'land_use': 'buildings', 'poi_area': 'buildings', 'procedural_objects': 'proceduralObjects',
+               'zone': 'zones', 'poi_area': 'functionalAreas',
                'satellite': 'satellite', 'built_area': 'builtArea', 'traffic': 'traffic'}
     required = list(dict.fromkeys(source for layer, source in sources.items() if layer in layers))
     if 'terrain' in layers and terrain_mode != 'simple':

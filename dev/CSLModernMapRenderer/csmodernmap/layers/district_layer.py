@@ -5,7 +5,7 @@
 网格数据按采样点重建；只有导出边界时直接绘制游戏提供的多边形。
 两者均无时跳过区域面（区划名称仍由 LabelLayer 负责标注）。
 
-独立功能：默认关闭（与"用地类型"图层互不叠加），由界面显式启用。
+行政区划由独立图层开关控制。
 
 算法（对齐 built_area 平滑思路）：
 1. 把各区划的采样格点栅格化到统一掩膜（每格画 cell 大小方块，值=区划序号）
@@ -122,8 +122,6 @@ class DistrictLayer(Layer):
     def render(self, ctx: RenderContext, document) -> None:
         """绘制行政区填充与边界，并处理当前视图范围。"""
         cfg = ctx.style.get("district", {})
-        if not cfg or not cfg.get("enabled", True):
-            return
         districts = renderable_administrative_districts(document, self.show_ids)
         if not districts:
             return

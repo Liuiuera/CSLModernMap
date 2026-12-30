@@ -22,11 +22,12 @@ from ..cmm.surface_model import (
     WorldTransform,
 )
 from ..map_extent import hundred_tiles_bounds, layer_grid_bounds
+from ..natural_landscape import is_natural_landscape
 from ..ground_model import _chamfer_distance
 from .surface_cache import SurfaceCache
 
 
-BUILDING_RULES_VERSION = "building-rules-v2-parks-unbuffered"
+BUILDING_RULES_VERSION = "building-rules-v3-natural-landscape"
 DISTRICT_RULES_VERSION = "district-rules-v1"
 
 
@@ -79,9 +80,11 @@ def document_surface_fingerprint(document: MapDocument) -> str:
     digest.update(str(document.metadata.exported_at).encode("utf-8"))
     digest.update(np.asarray(layer_grid_bounds(document), dtype="<f8").tobytes())
     _update_array(digest, document.terrain.water_depth.values)
+    game = document.metadata.origin.game.lower()
     for building in document.buildings:
         digest.update(str(building.id).encode("ascii"))
         digest.update(str(building.service).encode("utf-8"))
+        digest.update(b"\x01" if is_natural_landscape(building, game) else b"\x00")
         for point in building.footprint.points:
             digest.update(np.asarray((point.x, point.z), dtype="<f8").tobytes())
     for district in document.districts:

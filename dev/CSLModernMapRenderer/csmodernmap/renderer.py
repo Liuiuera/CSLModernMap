@@ -53,11 +53,11 @@ _TILE_WORKER_BASE_ARRAY = None
 
 _LAYER_CN_NAMES = {
     "terrain": "地形", "water": "水面", "built_area": "建成区", "forest": "林区",
-    "poi_area": "POI足迹",
+    "poi_area": "功能片区",
     "road": "道路", "railway": "铁路", "traffic": "交通",
     "building": "建筑", "po": "PO魔物", "transport": "交通线路",
     "poi": "POI图标", "label": "文字", "watermark": "水印",
-    "district": "区划", "zone": "功能区", "land_use": "用地类型",
+    "district": "区划", "zone": "功能区",
 }
 
 
@@ -380,8 +380,9 @@ class Renderer:
         sampling = final if aa == 1 else _build_transform(internal_w, internal_h, final.region, self.rotation)
 
         station_pois = bool(self.style.get("transports.station.enabled", False))
+        layers = self._layers
         early, late = [], []
-        for layer in self._layers:
+        for layer in layers:
             if getattr(layer, "late", False) or (
                 station_pois and layer.name in {"poi", "poi_transit", "poi_building"}
             ):
@@ -391,7 +392,9 @@ class Renderer:
 
         # 全图预处理只执行一次；后续整图/瓦片/late 上下文共享结果。
         self.last_stats = {"disk_backing_active": False}
-        self._render_shared = {"city_growth": self.growth_frame} if self.growth_frame else {}
+        self._render_shared = {}
+        if self.growth_frame:
+            self._render_shared["city_growth"] = self.growth_frame
         session = self._active_session
         if session is not None:
             # prepare 钩子需要样式参数：经会话临时字段传递（见 Layer.prepare）。
@@ -399,7 +402,7 @@ class Renderer:
             from .detail import resolve_detail_policy
 
             session._prepare_detail_policy = resolve_detail_policy(self.detail_mode, final.zoom)
-        for layer in self._layers:
+        for layer in layers:
             self.cancel_check()
             if layer.supports(document):
                 prepare = getattr(layer, "prepare", None)

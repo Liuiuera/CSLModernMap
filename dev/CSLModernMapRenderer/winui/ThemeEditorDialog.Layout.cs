@@ -264,7 +264,7 @@ internal sealed partial class ThemeEditorDialog
             foreach (var (title, keys) in new[]
             {
                 (UiLanguage.Text("ThemeEditorDialog_Layout_RebuildNavigation_AA6507D6F0"), new[] { "canvas", "terrain", "water", "forest", "built_area" }),
-                (UiLanguage.Text("ThemeEditorDialog_Layout_RebuildNavigation_2BE8A26742"), new[] { "roads", "buildings", "zone", "land_use", "district", "procedural_objects" }),
+                (UiLanguage.Text("ThemeEditorDialog_Layout_RebuildNavigation_2BE8A26742"), new[] { "roads", "buildings", "zone", "district" }),
                 (UiLanguage.Text("ThemeEditorDialog_Layout_RebuildNavigation_57F78BA1F9"), new[] { "railway", "traffic", "transports" }),
                 (UiLanguage.Text("ThemeEditorDialog_Layout_RebuildNavigation_4F0C1E4BF0"), new[] { "labels", "poi_icons", "watermark" }),
                 (UiLanguage.Text("ThemeEditorDialog_Layout_RebuildNavigation_E2B12D8F0A"), sections.Where(key => !SectionNames.ContainsKey(key)).ToArray()),
@@ -327,7 +327,7 @@ internal sealed partial class ThemeEditorDialog
         "transports" => RibbonIcons.Create("layer.metro"),
         "labels" => RibbonIcons.Create("layer.label"),
         "poi_icons" => RibbonIcons.Create("layer.poi"),
-        "terrain" or "water" or "built_area" or "zone" or "land_use" or "district" or "procedural_objects"
+        "terrain" or "water" or "built_area" or "zone" or "district"
             or "railway" or "traffic" or "watermark" => RibbonIcons.Create("layer." + key),
         _ => RibbonIcons.Create("view.context.advanced"),
     };

@@ -19,7 +19,7 @@ const TILE_SIZE = 256;
 const DEM = 'preview-dem';
 export const SHADE = 'preview-relief';
 // 投影落到地面路和轨道上，立体桥面、建筑和文字仍在上方。
-export const BRIDGE_SHADOW_BEFORE = 'procedural-objects';
+export const BRIDGE_SHADOW_BEFORE = 'transit';
 
 function decodeTerrain({cols, rows, origin, cell, heights}: Preview3DData['terrain']) {
   const raw = atob(heights);
