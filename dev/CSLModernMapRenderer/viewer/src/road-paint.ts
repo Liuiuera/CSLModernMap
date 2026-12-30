@@ -13,19 +13,22 @@ export type RoadLayer = {id: string; role: string; rank: number; type: 'line' | 
 const roles = [
   ['road-surface', 'road-boundary', 'road-surface'],
   ['road', 'road-edge', 'road-edge'],
+  ['road-axis', 'road-axis', 'road-axis'],
   ['road-piece', 'road-piece', 'road-piece'],
   ['road-transition', 'road-transition', 'road-transition'],
 ] as const;
-export function buildRoadLayers(features: {properties?: any}[]): RoadLayer[] {
+export function buildRoadLayers(features: {properties?: any; lod?: {district?: unknown}}[]): RoadLayer[] {
   const ranks = new Map<number, Map<number | undefined, Set<string>>>();
-  for (const {properties: p} of features) {
+  for (const {properties: p, lod} of features) {
     const rank = Number(p?.rank ?? 0);
     if (!ranks.has(rank)) ranks.set(rank, new Map([[undefined, new Set()]]));
     const orders = ranks.get(rank)!;
     orders.get(undefined)!.add(p?.geometryRole);
+    if (lod?.district) orders.get(undefined)!.add('road-axis');
     if (p?.flatGroup === undefined) continue;
     if (!orders.has(p.sortKey)) orders.set(p.sortKey, new Set());
     orders.get(p.sortKey)!.add(p.geometryRole);
+    if (lod?.district) orders.get(p.sortKey)!.add('road-axis');
   }
   const layers: RoadLayer[] = [];
   for (const [rank, orders] of [...ranks].sort(([a], [b]) => a-b)) {
@@ -66,10 +69,19 @@ export function roadFilter(theme: Theme, layer: RoadLayer, bridgeIds?: number[])
   }
   return filter;
 }
-export function roadColor(theme: Theme, paint: RoadLayer['paint']): Expr {
+export function roadColor(theme: Theme, layer: RoadLayer): Expr {
+  const {paint} = layer;
+  if (layer.role === 'road-axis' && paint === 'fill') {
+    return ['case', ['==', ['get', 'level'], 'highway'], roadToken(theme, 'fill', '#A4ADBD'),
+      roadToken(theme, 'border', '#ADB6C2')];
+  }
   return roadToken(theme, paint, paint === 'border' ? '#c3c8d2' : '#fff');
 }
 export function roadWidth(theme: Theme, layer: RoadLayer): Expr {
+  if (layer.role === 'road-axis') {
+    return layer.paint === 'border' ? ['case', ['==', ['get', 'level'], 'highway'], 3.25, 0]
+      : ['match', ['get', 'level'], 'highway', 2.25, 'main', 1.5, 1.125];
+  }
   if (layer.role === 'road-boundary') return roadToken(theme, 'borderPx', 0);
   const width = roadToken(theme, 'lineWidth', 0);
   return layer.paint === 'border' ? ['+', width, roadToken(theme, 'borderPx', 0)] : width;

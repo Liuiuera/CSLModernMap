@@ -109,18 +109,6 @@ def payload_from_preview_bundle(bundle, *, theme: dict[str, Any] | None = None,
     # 图集需要预先检查裁剪后可见的 POI。其他图层可延迟到写入时逐个载入。
     eager_files = {bundle.manifest.get("sources", {}).get(key, "").split("?")[0]
                    for key in ("pois", "transitViewPois")}
-    road_detail = False
-    if quality == "smooth":
-        from .export_region import document_bounds, normalize_bounds
-
-        eager_files.add("buildings.geojson")
-        if navigation_enabled and bundle.manifest.get("navigation"):
-            # The CLI passes explicit bounds even for an entire city.
-            session = bundle.navigation_session
-            road_detail = region is None or (
-                session is not None and normalize_bounds(region) == tuple(document_bounds(session.document)))
-        if road_detail:
-            eager_files.update(("transit.geojson", "roads.geojson", "traffic.geojson"))
     if "traffic" in bundle.manifest.get("sources", {}):
         bundle.traffic_path()
     if "forest" in bundle.manifest.get("surfaceFields", {}):
@@ -188,10 +176,6 @@ def payload_from_preview_bundle(bundle, *, theme: dict[str, Any] | None = None,
     images.update((name, _data_uri(path)) for name, path in rasters.items())
     _embed_poi_atlas(bundle, manifest, embedded)
     manifest["htmlQuality"] = quality
-    if quality == "smooth":
-        from .display_distance import tag_detail
-        if tag_detail(sources, road_detail=road_detail):
-            manifest["distanceDetail"] = True
     if theme is not None:
         manifest["theme"] = theme
     manifest["rotation"] = output_rotation(str(rotation) if rotation is not None else 0)
@@ -333,6 +317,8 @@ def _html_parts(payload, viewer_dist, city, summary=None):
     for name, src in embedded["sources"].items():
         b64 = _encode_source_gzip_b64(src, geo)
         yield f'<script type="application/octet-stream" data-cmm-chunk="source:{escape(name, quote=True)}">{b64}</script>\n'
+    for index, b64 in enumerate(payload.get("tileBlocks", ())):
+        yield f'<script type="application/octet-stream" data-cmm-chunk="tile:{index}">{b64}</script>\n'
     for chunk_id, b64 in image_chunks:
         yield f'<script type="application/octet-stream" data-cmm-chunk="{escape(chunk_id, quote=True)}">{b64}</script>\n'
     if paired:
@@ -479,6 +465,11 @@ def export_preview_bundle(bundle, city: str, out_path, *, summary=None,
         else:
             variant = payload_from_preview_bundle(other, theme=variant_theme, **options)
         _add_paired_theme(payload, variant, dark)
+    if payload["manifest"]["htmlQuality"] == "smooth":
+        from .web_tiles import prepare_tiles
+
+        payload["tileBlocks"] = prepare_tiles(payload, bundle, alternative[0] if alternative else None,
+                                              _export_source, check_cancel)
     viewer_dist = resource_dir("viewer") / "dist"
     out = Path(out_path)
     out.parent.mkdir(parents=True, exist_ok=True)

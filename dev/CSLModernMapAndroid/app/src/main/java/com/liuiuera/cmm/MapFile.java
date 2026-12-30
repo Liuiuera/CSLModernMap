@@ -192,12 +192,15 @@ final class MapFile {
         try {
             Os.setxattr(file.getPath(), XATTR_CHUNKS, encoded, 0);
         } catch (ErrnoException e) {
-            throw new IOException("无法保存地图索引", e);
+            // Some filesystems limit attributes to one block. Open large maps
+            // by scanning once and sharing that index for the Viewer session.
+            if (e.errno != OsConstants.E2BIG && e.errno != OsConstants.ENOSPC && e.errno != OsConstants.ERANGE)
+                throw new IOException("无法保存地图索引", e);
         }
         return encoded;
     }
 
-    private static Map<String, long[]> index(File file) throws IOException {
+    static Map<String, long[]> index(File file) throws IOException {
         byte[] raw = null;
         try {
             raw = Os.getxattr(file.getPath(), XATTR_CHUNKS);
@@ -221,19 +224,32 @@ final class MapFile {
         return parsed;
     }
 
-    private static InputStream openSlice(File file, String key) throws IOException {
-        long[] range = index(file).get(key);
+    private static InputStream openSlice(File file, Map<String, long[]> index, String key,
+                                         long offset, Long length) throws IOException {
+        long[] range = index.get(key);
         if (range == null) throw new FileNotFoundException("Missing map entry: " + key);
+        long size = length == null ? range[1] : length;
+        if (offset < 0 || offset > range[1] || size < 0 || size > range[1] - offset)
+            throw new IOException("Invalid map entry range: " + key);
         ParcelFileDescriptor fd = ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY);
-        return new AssetFileDescriptor(fd, range[0], range[1]).createInputStream();
+        return new AssetFileDescriptor(fd, range[0] + offset, size).createInputStream();
     }
 
-    static InputStream openScene(File file) throws IOException {
-        return openSlice(file, SCENE_KEY);
+    static InputStream openScene(File file, Map<String, long[]> index) throws IOException {
+        return openSlice(file, index, SCENE_KEY, 0, null);
     }
 
-    static InputStream openChunk(File file, String chunkId, boolean gunzip) throws IOException {
-        InputStream b64 = new Base64InputStream(openSlice(file, chunkId), Base64.DEFAULT);
+    static InputStream openTile(File file, Map<String, long[]> index, String key,
+                                String start, String length) throws IOException {
+        try {
+            return openSlice(file, index, key, Long.parseLong(start), Long.parseLong(length));
+        } catch (NumberFormatException e) {
+            throw new IOException("Invalid tile range: " + key, e);
+        }
+    }
+
+    static InputStream openChunk(File file, Map<String, long[]> index, String chunkId, boolean gunzip) throws IOException {
+        InputStream b64 = new Base64InputStream(openSlice(file, index, chunkId, 0, null), Base64.DEFAULT);
         return gunzip ? new GZIPInputStream(b64, 16384) : b64;
     }
 

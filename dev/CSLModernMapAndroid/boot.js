@@ -20,7 +20,7 @@ window.webkit = {messageHandlers:{cslPreview:{postMessage(e) {
   if (["sceneLoaded","scenePresentationReady","renderError","sceneDetailError"].includes(e.type))
     note(e.type, e.message || e.performance?.totalMs);
   if (e.type === "renderError" && e.fatal) showError(e.message);
-  if (importing && e.type === "sceneLoaded") {
+  if (importing && e.type === "scenePresentationReady") {
     importing = false;
     read("./accept", {method: "POST"}).then(() => {
       activePrefix = "./current";
@@ -50,6 +50,8 @@ try {
         read(`${activePrefix}/chunks/${encodeURIComponent(chunkId)}`, {signal}).then(r => r.json()),
       readImageUrl: chunkId =>
         `${activePrefix}/chunks/${encodeURIComponent(chunkId)}`,
+      readBase64Slice: (chunkId, offset, length, signal) =>
+        read(`${activePrefix}/chunks/${encodeURIComponent(chunkId)}?offset=${offset}&length=${length}`, {signal}).then(r => r.text()),
     };
   }
   window.__CSL_SCENE_WORKER_SRC__ = w;

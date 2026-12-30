@@ -1,6 +1,7 @@
 import {metersScale} from './routing/geometry';
 import type {IControl, Map as MapLibreMap, ExpressionSpecification} from 'maplibre-gl';
 import {fadeByZoom} from './building-detail';
+import {BUILDING_TRANSITION, CITY_SOURCE} from './vector-tiles';
 import {i18n} from './i18n';
 import './preview-3d.css';
 
@@ -41,6 +42,7 @@ export class Preview3D implements IControl {
   private pending: PointerEvent | null = null;
   private frame = 0;
   private tilted = false;
+  private tileOpacity = 0;
   onToggle: (mode: ViewMode) => void = () => {};
   onOptionsChanged: () => void = () => {};
   onViewChanged: () => void = () => {};
@@ -148,13 +150,21 @@ export class Preview3D implements IControl {
     else this.onOptionsChanged();
   }
   setBuildings(features: Array<{properties?: Record<string, unknown>}>, sceneId: string): void {
-    if (sceneId !== this.buildingSceneId) this.noticeDismissed = false;
-    this.buildingSceneId = sceneId;
-    this.missing = features.length > 0 && !features.some(item => {
+    this.setBuildingHeight(features.length > 0, features.some(item => {
       const height = item.properties?.height_m;
       return typeof height === 'number' && Number.isFinite(height) && height > 0;
-    });
+    }), sceneId);
+  }
+  setBuildingHeight(present: boolean, measured: boolean, sceneId: string): void {
+    if (sceneId !== this.buildingSceneId) this.noticeDismissed = false;
+    this.buildingSceneId = sceneId;
+    this.missing = present && !measured;
     this.translate();
+  }
+  setTileOpacity(opacity: number): void {
+    this.tileOpacity = opacity;
+    if (this.map.getLayer(BUILDINGS_3D)?.source === CITY_SOURCE)
+      this.map.setPaintProperty(BUILDINGS_3D, 'fill-extrusion-opacity', opacity);
   }
   setRouting(routing: boolean): void {
     if (routing === (this.exploreView !== null)) return;
@@ -202,14 +212,19 @@ export class Preview3D implements IControl {
       && map.getLayoutProperty('buildings', 'visibility') !== 'none';
     if (!visible) { if (map.getLayer(BUILDINGS_3D)) map.removeLayer(BUILDINGS_3D); return; }
     const color = map.getPaintProperty('buildings', 'fill-color') as string | ExpressionSpecification;
+    const footprint = map.getLayer('buildings')!;
+    const vector = footprint.source === CITY_SOURCE;
     const top: ExpressionSpecification = ['coalesce', ['get', 'extrusionTop'], ['get', 'height_m'], 0];
     const filter = this.byDistance(['>', top, 0]);
     if (!map.getLayer(BUILDINGS_3D)) {
-      map.addLayer({id: BUILDINGS_3D, type: 'fill-extrusion', source: 'buildings',
-        minzoom: EXTRUSION_ZOOM[0], filter,
+      map.addLayer({id: BUILDINGS_3D, type: 'fill-extrusion', source: footprint.source,
+        ...(vector && {'source-layer': footprint.sourceLayer}),
+        minzoom: vector ? footprint.minzoom : EXTRUSION_ZOOM[0], filter,
         paint: {'fill-extrusion-height': ['*', top, metersScale],
           'fill-extrusion-base': ['*', ['coalesce', ['get', 'extrusionBase'], 0], metersScale],
-          'fill-extrusion-color': color, 'fill-extrusion-opacity': fadeByZoom(EXTRUSION_ZOOM, 0, 1)}});
+          'fill-extrusion-color': color,
+          ...(vector && {'fill-extrusion-opacity-transition': BUILDING_TRANSITION}),
+          'fill-extrusion-opacity': vector ? this.tileOpacity : fadeByZoom(EXTRUSION_ZOOM, 0, 1)}});
     }
     else {
       map.setFilter(BUILDINGS_3D, filter);

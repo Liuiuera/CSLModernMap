@@ -152,6 +152,14 @@ def clip_collection(source, geo):
         if not parts:
             continue
         feature["geometry"] = mapping(unary_union(parts))
+        for tier, raw_lod in list(feature.get("lod", {}).items()):
+            part = shape(raw_lod).intersection(clip)
+            family = "Polygon" if "Polygon" in raw_lod["type"] else "LineString"
+            parts = [g for g in getattr(part, "geoms", [part]) if family in g.geom_type and not g.is_empty]
+            if parts:
+                feature["lod"][tier] = mapping(unary_union(parts))
+            else:
+                del feature["lod"][tier]
         if line := feature.pop("searchLine", None):
             center = shape(line).intersection(clip)
             if not center.is_empty and center.geom_type in {"LineString", "MultiLineString"}:

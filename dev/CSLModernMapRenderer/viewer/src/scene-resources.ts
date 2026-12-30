@@ -4,6 +4,15 @@ import type {RoadTheme} from './road-paint';
 import type {SurfaceDistanceSpec} from './surface-distance-layer';
 
 export type FullTheme = Record<string, any> & { road: RoadTheme };
+export type VectorTiles = {
+  minZoom: number; maxZoom: number; buildingZoom: number;
+  roadKinds: {properties: Record<string, any>; lod?: {district: boolean}}[];
+  pairedRoadKinds?: VectorTiles['roadKinds'];
+  blocks: Record<string, [block: number, offset: number, length: number]>;
+  pairedLayers: Record<string, string>;
+  buildingHeight?: {present: boolean; measured: boolean};
+  pairedBuildingHeight?: VectorTiles['buildingHeight'];
+};
 export type SceneManifest = {
   trees3d?: {url: string};
   preview3d?: {url: string};
@@ -12,6 +21,7 @@ export type SceneManifest = {
   sceneId: string;
   revision: number;
   distanceDetail?: boolean;
+  vectorTiles?: VectorTiles;
   htmlQuality?: string;
   completion?: 'base' | 'complete';
   roadOrder?: {flatGroups?: unknown[]};
@@ -63,10 +73,12 @@ export type ChunkedSceneMeta = ChunkedThemeMeta & {
 export type ChunkTransport = {
   readJson(chunkId: string, signal?: AbortSignal): Promise<any>;
   readImageUrl(chunkId: string, mime: string, signal?: AbortSignal): Promise<string> | string;
+  readBase64Slice(chunkId: string, start: number, length: number, signal?: AbortSignal): Promise<string> | string;
 };
 
 export type ResourceProvider = {
   base: string;
+  usePaired?: boolean;
   json(url: URL, trace?: PreviewPerformance, signal?: AbortSignal): Promise<any>;
   image(url: string, trace?: PreviewPerformance, signal?: AbortSignal): Promise<ImageBitmap>;
   imageUrlFor(url: string): Promise<string> | string;
@@ -231,6 +243,9 @@ export function createDomChunkTransport(): ChunkTransport {
     readImageUrl(id, mime) {
       return 'data:' + mime + ';base64,' + element(id).textContent;
     },
+    readBase64Slice(id, start, length) {
+      return (element(id).textContent ?? '').slice(start, start + length);
+    },
   };
 }
 
@@ -259,6 +274,7 @@ export function chunkedProvider(
 
   return {
     base: 'embedded://scene/manifest.json',
+    usePaired,
     imageUrlFor: url => resolveImageUrl(url),
     async json(url, _trace, signal) {
       const key = filename(url.href);
