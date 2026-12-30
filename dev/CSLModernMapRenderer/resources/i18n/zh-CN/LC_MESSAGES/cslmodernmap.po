@@ -4615,3 +4615,45 @@ msgstr "以后自动跟随窗口外观"
 
 msgid "gui.theme.pair.unavailable"
 msgstr "暂无缩略图"
+
+msgid "ios.install.switch_apple"
+msgstr "使用 iPhone 或 iPad？"
+
+msgid "ios.install.choose_apple"
+msgstr "iPhone 或 iPad"
+
+msgid "ios.install.skip"
+msgstr "直接使用"
+
+msgid "ios.install.title"
+msgstr "安装 CMM"
+
+msgid "ios.install.heading"
+msgstr "将 CMM 添加到主屏幕"
+
+msgid "ios.install.intro"
+msgstr "在 Safari 中完成以下操作。"
+
+msgid "ios.install.menu"
+msgstr "轻点 Safari 地址栏左侧的菜单。"
+
+msgid "ios.install.share"
+msgstr "在 Safari 菜单中轻点「共享」。"
+
+msgid "ios.install.home_screen"
+msgstr "向上滑动共享菜单，轻点「添加到主屏幕」。"
+
+msgid "ios.install.add"
+msgstr "开启「作为网页 App 打开」，再轻点右上角的「添加」。"
+
+msgid "ios.install.launch"
+msgstr "从主屏幕打开 CMM"
+
+msgid "ios.install.connect"
+msgstr "输入电脑上的六位连接码，或轻点电脑名称接收地图。"
+
+msgid "ios.install.switch_android"
+msgstr "使用 Android？"
+
+msgid "ios.install.open_guide"
+msgstr "添加到主屏幕"

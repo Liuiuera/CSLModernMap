@@ -4482,3 +4482,45 @@ msgstr "В дальнейшем следовать оформлению окна
 
 msgid "gui.theme.pair.unavailable"
 msgstr "Нет миниатюры"
+
+msgid "ios.install.switch_apple"
+msgstr "Пользуетесь iPhone или iPad?"
+
+msgid "ios.install.choose_apple"
+msgstr "iPhone или iPad"
+
+msgid "ios.install.skip"
+msgstr "Продолжить без установки"
+
+msgid "ios.install.title"
+msgstr "Установить CMM"
+
+msgid "ios.install.heading"
+msgstr "Добавьте CMM на экран «Домой»"
+
+msgid "ios.install.intro"
+msgstr "Выполните эти действия в Safari."
+
+msgid "ios.install.menu"
+msgstr "Коснитесь меню слева в адресной строке Safari."
+
+msgid "ios.install.share"
+msgstr "Коснитесь «Поделиться» в меню Safari."
+
+msgid "ios.install.home_screen"
+msgstr "Смахните вверх в меню «Поделиться» и выберите «На экран “Домой”»."
+
+msgid "ios.install.add"
+msgstr "Включите «Открывать как веб‑приложение», затем коснитесь «Добавить» в правом верхнем углу."
+
+msgid "ios.install.launch"
+msgstr "Откройте CMM с экрана «Домой»"
+
+msgid "ios.install.connect"
+msgstr "Введите код из шести символов с компьютера или коснитесь имени компьютера, чтобы получить карту."
+
+msgid "ios.install.switch_android"
+msgstr "Пользуетесь Android?"
+
+msgid "ios.install.open_guide"
+msgstr "На экран «Домой»"

@@ -1432,5 +1432,19 @@
   "gui.theme.pair.selected": "Мой выбор ({mode})",
   "gui.theme.pair.matching": "Как у окна ({mode})",
   "gui.theme.pair.follow": "В дальнейшем следовать оформлению окна",
-  "gui.theme.pair.unavailable": "Нет миниатюры"
+  "gui.theme.pair.unavailable": "Нет миниатюры",
+  "ios.install.switch_apple": "Пользуетесь iPhone или iPad?",
+  "ios.install.choose_apple": "iPhone или iPad",
+  "ios.install.skip": "Продолжить без установки",
+  "ios.install.title": "Установить CMM",
+  "ios.install.heading": "Добавьте CMM на экран «Домой»",
+  "ios.install.intro": "Выполните эти действия в Safari.",
+  "ios.install.menu": "Коснитесь меню слева в адресной строке Safari.",
+  "ios.install.share": "Коснитесь «Поделиться» в меню Safari.",
+  "ios.install.home_screen": "Смахните вверх в меню «Поделиться» и выберите «На экран “Домой”».",
+  "ios.install.add": "Включите «Открывать как веб‑приложение», затем коснитесь «Добавить» в правом верхнем углу.",
+  "ios.install.launch": "Откройте CMM с экрана «Домой»",
+  "ios.install.connect": "Введите код из шести символов с компьютера или коснитесь имени компьютера, чтобы получить карту.",
+  "ios.install.switch_android": "Пользуетесь Android?",
+  "ios.install.open_guide": "На экран «Домой»"
 }

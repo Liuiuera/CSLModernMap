@@ -4491,3 +4491,45 @@ msgstr "Seguir a janela automaticamente daqui em diante"
 
 msgid "gui.theme.pair.unavailable"
 msgstr "Prévia indisponível"
+
+msgid "ios.install.switch_apple"
+msgstr "Usa um iPhone ou iPad?"
+
+msgid "ios.install.choose_apple"
+msgstr "iPhone ou iPad"
+
+msgid "ios.install.skip"
+msgstr "Continuar sem instalar"
+
+msgid "ios.install.title"
+msgstr "Instalar CMM"
+
+msgid "ios.install.heading"
+msgstr "Adicione o CMM à Tela de Início"
+
+msgid "ios.install.intro"
+msgstr "Siga estas etapas no Safari."
+
+msgid "ios.install.menu"
+msgstr "Toque no menu à esquerda da barra de endereços do Safari."
+
+msgid "ios.install.share"
+msgstr "Toque em “Compartilhar” no menu do Safari."
+
+msgid "ios.install.home_screen"
+msgstr "Deslize para cima no menu de compartilhamento e toque em “Adicionar à Tela de Início”."
+
+msgid "ios.install.add"
+msgstr "Ative “Abrir como App da Web” e toque em “Adicionar” no canto superior direito."
+
+msgid "ios.install.launch"
+msgstr "Abra o CMM pela Tela de Início"
+
+msgid "ios.install.connect"
+msgstr "Digite o código de seis caracteres exibido no computador ou toque no nome dele para receber um mapa."
+
+msgid "ios.install.switch_android"
+msgstr "Usa Android?"
+
+msgid "ios.install.open_guide"
+msgstr "Adicionar à Tela de Início"

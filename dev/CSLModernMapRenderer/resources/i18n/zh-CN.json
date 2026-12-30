@@ -1432,5 +1432,19 @@
   "gui.theme.pair.selected": "使用所选{mode}版",
   "gui.theme.pair.matching": "使用对应{mode}版",
   "gui.theme.pair.follow": "以后自动跟随窗口外观",
-  "gui.theme.pair.unavailable": "暂无缩略图"
+  "gui.theme.pair.unavailable": "暂无缩略图",
+  "ios.install.switch_apple": "使用 iPhone 或 iPad？",
+  "ios.install.choose_apple": "iPhone 或 iPad",
+  "ios.install.skip": "直接使用",
+  "ios.install.title": "安装 CMM",
+  "ios.install.heading": "将 CMM 添加到主屏幕",
+  "ios.install.intro": "在 Safari 中完成以下操作。",
+  "ios.install.menu": "轻点 Safari 地址栏左侧的菜单。",
+  "ios.install.share": "在 Safari 菜单中轻点「共享」。",
+  "ios.install.home_screen": "向上滑动共享菜单，轻点「添加到主屏幕」。",
+  "ios.install.add": "开启「作为网页 App 打开」，再轻点右上角的「添加」。",
+  "ios.install.launch": "从主屏幕打开 CMM",
+  "ios.install.connect": "输入电脑上的六位连接码，或轻点电脑名称接收地图。",
+  "ios.install.switch_android": "使用 Android？",
+  "ios.install.open_guide": "添加到主屏幕"
 }

@@ -4506,3 +4506,45 @@ msgstr "Segui automaticamente la finestra in futuro"
 
 msgid "gui.theme.pair.unavailable"
 msgstr "Anteprima non disponibile"
+
+msgid "ios.install.switch_apple"
+msgstr "Usi un iPhone o un iPad?"
+
+msgid "ios.install.choose_apple"
+msgstr "iPhone o iPad"
+
+msgid "ios.install.skip"
+msgstr "Continua senza installare"
+
+msgid "ios.install.title"
+msgstr "Installa CMM"
+
+msgid "ios.install.heading"
+msgstr "Aggiungi CMM alla schermata Home"
+
+msgid "ios.install.intro"
+msgstr "Segui questi passaggi in Safari."
+
+msgid "ios.install.menu"
+msgstr "Tocca il menu a sinistra della barra degli indirizzi di Safari."
+
+msgid "ios.install.share"
+msgstr "Tocca «Condividi» nel menu di Safari."
+
+msgid "ios.install.home_screen"
+msgstr "Scorri verso l’alto nel menu di condivisione e tocca «Aggiungi alla schermata Home»."
+
+msgid "ios.install.add"
+msgstr "Attiva «Apri come app web», poi tocca «Aggiungi» in alto a destra."
+
+msgid "ios.install.launch"
+msgstr "Apri CMM dalla schermata Home"
+
+msgid "ios.install.connect"
+msgstr "Inserisci il codice di sei caratteri mostrato sul computer o tocca il suo nome per ricevere una mappa."
+
+msgid "ios.install.switch_android"
+msgstr "Usi Android?"
+
+msgid "ios.install.open_guide"
+msgstr "Aggiungi alla schermata Home"

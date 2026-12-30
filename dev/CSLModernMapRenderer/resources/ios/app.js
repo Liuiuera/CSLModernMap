@@ -6,6 +6,16 @@ const apple = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
   (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const standalone = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
 const installing = location.pathname === '/install' && !standalone;
+const installText = '{{install-text}}';
+const installLanguage = (navigator.languages || [navigator.language]).map(language => {
+  const tag = language.toLowerCase();
+  if (/^zh(?:-|$)/.test(tag)) return /(?:^|-)(?:hant|tw|hk|mo)(?:-|$)/.test(tag) ? 'zh-TW' : 'zh-CN';
+  return Object.keys(installText).find(code => code.toLowerCase().split('-')[0] === tag.split('-')[0]);
+}).find(Boolean) || 'en';
+for (const element of document.querySelectorAll('[data-install-text]')) {
+  element.lang = installLanguage;
+  element.textContent = installText[installLanguage][element.dataset.installText];
+}
 const mb = n => (n / 1048576).toFixed(1) + ' MB';
 const timeFormat = new Intl.DateTimeFormat('zh-CN', {
   year:'numeric', month:'numeric', day:'numeric', hour:'2-digit', minute:'2-digit', hour12:false

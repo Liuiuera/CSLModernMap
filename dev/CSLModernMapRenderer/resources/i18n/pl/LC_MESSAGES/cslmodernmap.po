@@ -4479,3 +4479,45 @@ msgstr "Od teraz dopasowuj automatycznie do okna"
 
 msgid "gui.theme.pair.unavailable"
 msgstr "Brak podglądu"
+
+msgid "ios.install.switch_apple"
+msgstr "Używasz iPhone’a lub iPada?"
+
+msgid "ios.install.choose_apple"
+msgstr "iPhone lub iPad"
+
+msgid "ios.install.skip"
+msgstr "Kontynuuj bez instalacji"
+
+msgid "ios.install.title"
+msgstr "Zainstaluj CMM"
+
+msgid "ios.install.heading"
+msgstr "Dodaj CMM do ekranu początkowego"
+
+msgid "ios.install.intro"
+msgstr "Wykonaj te czynności w Safari."
+
+msgid "ios.install.menu"
+msgstr "Stuknij menu po lewej stronie paska adresu w Safari."
+
+msgid "ios.install.share"
+msgstr "Stuknij „Udostępnij” w menu Safari."
+
+msgid "ios.install.home_screen"
+msgstr "Przesuń w górę menu udostępniania i stuknij „Do ekranu początkowego”."
+
+msgid "ios.install.add"
+msgstr "Włącz „Otwórz jako aplikację internetową” i stuknij „Dodaj” w prawym górnym rogu."
+
+msgid "ios.install.launch"
+msgstr "Otwórz CMM z ekranu początkowego"
+
+msgid "ios.install.connect"
+msgstr "Wpisz sześciznakowy kod wyświetlony na komputerze lub stuknij nazwę komputera, aby odebrać mapę."
+
+msgid "ios.install.switch_android"
+msgstr "Używasz Androida?"
+
+msgid "ios.install.open_guide"
+msgstr "Do ekranu początkowego"

@@ -4498,3 +4498,45 @@ msgstr "Künftig automatisch dem Fenster folgen"
 
 msgid "gui.theme.pair.unavailable"
 msgstr "Keine Vorschau"
+
+msgid "ios.install.switch_apple"
+msgstr "Verwendest du ein iPhone oder iPad?"
+
+msgid "ios.install.choose_apple"
+msgstr "iPhone oder iPad"
+
+msgid "ios.install.skip"
+msgstr "Ohne Installation fortfahren"
+
+msgid "ios.install.title"
+msgstr "CMM installieren"
+
+msgid "ios.install.heading"
+msgstr "CMM zum Home-Bildschirm hinzufügen"
+
+msgid "ios.install.intro"
+msgstr "Führe diese Schritte in Safari aus."
+
+msgid "ios.install.menu"
+msgstr "Tippe links in der Safari-Adressleiste auf das Menü."
+
+msgid "ios.install.share"
+msgstr "Tippe im Safari-Menü auf „Teilen“."
+
+msgid "ios.install.home_screen"
+msgstr "Wische im Teilen-Menü nach oben und tippe auf „Zum Home-Bildschirm“."
+
+msgid "ios.install.add"
+msgstr "Aktiviere „Als Web-App öffnen“ und tippe oben rechts auf „Hinzufügen“."
+
+msgid "ios.install.launch"
+msgstr "CMM vom Home-Bildschirm öffnen"
+
+msgid "ios.install.connect"
+msgstr "Gib den sechsstelligen Code vom Computer ein oder tippe auf den Computernamen, um eine Karte zu empfangen."
+
+msgid "ios.install.switch_android"
+msgstr "Verwendest du Android?"
+
+msgid "ios.install.open_guide"
+msgstr "Zum Home-Bildschirm"

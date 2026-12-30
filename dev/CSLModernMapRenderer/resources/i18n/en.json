@@ -1432,5 +1432,19 @@
   "gui.theme.pair.selected": "Use selected ({mode})",
   "gui.theme.pair.matching": "Match window ({mode})",
   "gui.theme.pair.follow": "Automatically match the window from now on",
-  "gui.theme.pair.unavailable": "Preview unavailable"
+  "gui.theme.pair.unavailable": "Preview unavailable",
+  "ios.install.switch_apple": "Using an iPhone or iPad?",
+  "ios.install.choose_apple": "iPhone or iPad",
+  "ios.install.skip": "Continue without installing",
+  "ios.install.title": "Install CMM",
+  "ios.install.heading": "Add CMM to your Home Screen",
+  "ios.install.intro": "Follow these steps in Safari.",
+  "ios.install.menu": "Tap the menu on the left side of the Safari address bar.",
+  "ios.install.share": "Tap Share in the Safari menu.",
+  "ios.install.home_screen": "Swipe up in the share sheet and tap Add to Home Screen.",
+  "ios.install.add": "Turn on Open as Web App, then tap Add in the top-right corner.",
+  "ios.install.launch": "Open CMM from the Home Screen",
+  "ios.install.connect": "Enter the six-character code shown on your computer, or tap the computer’s name to receive a map.",
+  "ios.install.switch_android": "Using Android?",
+  "ios.install.open_guide": "Add to Home Screen"
 }

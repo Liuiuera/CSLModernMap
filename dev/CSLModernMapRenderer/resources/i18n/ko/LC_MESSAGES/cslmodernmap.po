@@ -4375,3 +4375,45 @@ msgstr "앞으로 자동으로 창 모양 따르기"
 
 msgid "gui.theme.pair.unavailable"
 msgstr "미리 보기 없음"
+
+msgid "ios.install.switch_apple"
+msgstr "iPhone 또는 iPad를 사용하시나요?"
+
+msgid "ios.install.choose_apple"
+msgstr "iPhone 또는 iPad"
+
+msgid "ios.install.skip"
+msgstr "설치하지 않고 계속"
+
+msgid "ios.install.title"
+msgstr "CMM 설치"
+
+msgid "ios.install.heading"
+msgstr "CMM을 홈 화면에 추가"
+
+msgid "ios.install.intro"
+msgstr "Safari에서 다음 단계를 따르세요."
+
+msgid "ios.install.menu"
+msgstr "Safari 주소 막대 왼쪽의 메뉴를 탭하세요."
+
+msgid "ios.install.share"
+msgstr "Safari 메뉴에서 ‘공유’를 탭하세요."
+
+msgid "ios.install.home_screen"
+msgstr "공유 메뉴를 위로 쓸어 올리고 ‘홈 화면에 추가’를 탭하세요."
+
+msgid "ios.install.add"
+msgstr "‘웹 앱으로 열기’를 켠 다음 오른쪽 상단의 ‘추가’를 탭하세요."
+
+msgid "ios.install.launch"
+msgstr "홈 화면에서 CMM 열기"
+
+msgid "ios.install.connect"
+msgstr "컴퓨터에 표시된 6자리 연결 코드를 입력하거나 컴퓨터 이름을 탭하여 지도를 받으세요."
+
+msgid "ios.install.switch_android"
+msgstr "Android를 사용하시나요?"
+
+msgid "ios.install.open_guide"
+msgstr "홈 화면에 추가"

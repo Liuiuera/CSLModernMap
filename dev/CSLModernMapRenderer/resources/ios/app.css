@@ -108,6 +108,8 @@ dialog{max-height:calc(96dvh - var(--t) - var(--b) - var(--keyboard,0px))}
 #welcome li+li{margin-top:14px}
 #welcome .primary{display:grid;place-items:center;text-decoration:none;margin:32px 0 12px}
 #installation{padding-inline:16px}
+#installation header{display:grid;grid-template-columns:1fr auto 1fr;gap:8px}
+#installation header button{position:static;justify-self:start;text-align:start;overflow-wrap:anywhere}
 #guide{padding:8px}
 #guide h1{font-size:1.45rem}
 #guide img{display:block}

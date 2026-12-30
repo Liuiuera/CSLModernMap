@@ -4369,3 +4369,45 @@ msgstr "以後自動跟隨視窗外觀"
 
 msgid "gui.theme.pair.unavailable"
 msgstr "尚無縮圖"
+
+msgid "ios.install.switch_apple"
+msgstr "使用 iPhone 或 iPad？"
+
+msgid "ios.install.choose_apple"
+msgstr "iPhone 或 iPad"
+
+msgid "ios.install.skip"
+msgstr "直接使用"
+
+msgid "ios.install.title"
+msgstr "安裝 CMM"
+
+msgid "ios.install.heading"
+msgstr "將 CMM 加入主畫面"
+
+msgid "ios.install.intro"
+msgstr "在 Safari 中完成以下步驟。"
+
+msgid "ios.install.menu"
+msgstr "點一下 Safari 網址列左側的選單。"
+
+msgid "ios.install.share"
+msgstr "在 Safari 選單中點一下「分享」。"
+
+msgid "ios.install.home_screen"
+msgstr "向上滑動分享選單，點一下「加入主畫面」。"
+
+msgid "ios.install.add"
+msgstr "開啟「打開為網頁 App」，再點一下右上角的「加入」。"
+
+msgid "ios.install.launch"
+msgstr "從主畫面打開 CMM"
+
+msgid "ios.install.connect"
+msgstr "輸入電腦上的六位連線代碼，或點一下電腦名稱以接收地圖。"
+
+msgid "ios.install.switch_android"
+msgstr "使用 Android？"
+
+msgid "ios.install.open_guide"
+msgstr "加入主畫面"

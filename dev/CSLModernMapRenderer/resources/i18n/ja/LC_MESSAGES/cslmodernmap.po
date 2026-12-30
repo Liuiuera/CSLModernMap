@@ -4369,3 +4369,45 @@ msgstr "今後は自動的にウィンドウに合わせる"
 
 msgid "gui.theme.pair.unavailable"
 msgstr "プレビューなし"
+
+msgid "ios.install.switch_apple"
+msgstr "iPhone または iPad をお使いですか？"
+
+msgid "ios.install.choose_apple"
+msgstr "iPhone または iPad"
+
+msgid "ios.install.skip"
+msgstr "インストールせずに続ける"
+
+msgid "ios.install.title"
+msgstr "CMM をインストール"
+
+msgid "ios.install.heading"
+msgstr "CMM をホーム画面に追加"
+
+msgid "ios.install.intro"
+msgstr "Safari で以下の手順を行います。"
+
+msgid "ios.install.menu"
+msgstr "Safari のアドレスバー左側にあるメニューをタップします。"
+
+msgid "ios.install.share"
+msgstr "Safari のメニューで「共有」をタップします。"
+
+msgid "ios.install.home_screen"
+msgstr "共有メニューを上にスワイプし、「ホーム画面に追加」をタップします。"
+
+msgid "ios.install.add"
+msgstr "「Webアプリとして開く」をオンにし、右上の「追加」をタップします。"
+
+msgid "ios.install.launch"
+msgstr "ホーム画面から CMM を開く"
+
+msgid "ios.install.connect"
+msgstr "パソコンに表示された6文字の接続コードを入力するか、パソコン名をタップしてマップを受信します。"
+
+msgid "ios.install.switch_android"
+msgstr "Android をお使いですか？"
+
+msgid "ios.install.open_guide"
+msgstr "ホーム画面に追加"

@@ -1432,5 +1432,19 @@
   "gui.theme.pair.selected": "Mój wybór ({mode})",
   "gui.theme.pair.matching": "Jak okno ({mode})",
   "gui.theme.pair.follow": "Od teraz dopasowuj automatycznie do okna",
-  "gui.theme.pair.unavailable": "Brak podglądu"
+  "gui.theme.pair.unavailable": "Brak podglądu",
+  "ios.install.switch_apple": "Używasz iPhone’a lub iPada?",
+  "ios.install.choose_apple": "iPhone lub iPad",
+  "ios.install.skip": "Kontynuuj bez instalacji",
+  "ios.install.title": "Zainstaluj CMM",
+  "ios.install.heading": "Dodaj CMM do ekranu początkowego",
+  "ios.install.intro": "Wykonaj te czynności w Safari.",
+  "ios.install.menu": "Stuknij menu po lewej stronie paska adresu w Safari.",
+  "ios.install.share": "Stuknij „Udostępnij” w menu Safari.",
+  "ios.install.home_screen": "Przesuń w górę menu udostępniania i stuknij „Do ekranu początkowego”.",
+  "ios.install.add": "Włącz „Otwórz jako aplikację internetową” i stuknij „Dodaj” w prawym górnym rogu.",
+  "ios.install.launch": "Otwórz CMM z ekranu początkowego",
+  "ios.install.connect": "Wpisz sześciznakowy kod wyświetlony na komputerze lub stuknij nazwę komputera, aby odebrać mapę.",
+  "ios.install.switch_android": "Używasz Androida?",
+  "ios.install.open_guide": "Do ekranu początkowego"
 }

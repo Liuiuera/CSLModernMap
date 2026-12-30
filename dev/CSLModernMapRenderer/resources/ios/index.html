@@ -29,36 +29,36 @@
       <li>按系统提示完成安装。</li>
       <li>打开 CMM，输入电脑上的六位连接码。</li>
     </ol>
-    <button id="switchApple">使用 iPhone 或 iPad？</button>
+    <button id="switchApple" data-install-text="ios.install.switch_apple"></button>
   </div>
   <div id="platform" hidden>
     <button class="primary" id="chooseAndroid">Android</button>
-    <button id="chooseApple">iPhone 或 iPad</button>
+    <button id="chooseApple" data-install-text="ios.install.choose_apple"></button>
   </div>
 </section>
 <dialog id="installation">
-<header><button class="close">直接使用</button><strong>安装 CMM</strong></header>
+<header><button class="close" data-install-text="ios.install.skip"></button><strong data-install-text="ios.install.title"></strong></header>
 <section id="guide">
-  <h1>将 CMM 添加到主屏幕</h1>
-  <p>在 Safari 中完成以下操作。</p>
+  <h1 data-install-text="ios.install.heading"></h1>
+  <p data-install-text="ios.install.intro"></p>
   <ol>
-    <li>轻点 Safari 地址栏左侧的菜单
-      <img src="/install-1.png" width="1179" height="257" alt="地址栏内的三条横线，位于返回键右侧">
+    <li><span data-install-text="ios.install.menu"></span>
+      <img src="/install-1.png" width="1179" height="257" alt="">
     </li>
-    <li>在 Safari 菜单中轻点「共享」
-      <img src="/install-2.png" width="1179" height="520" alt="共享图标是一个向上箭头穿出方框">
+    <li><span data-install-text="ios.install.share"></span>
+      <img src="/install-2.png?v=2" width="1179" height="520" alt="">
     </li>
-    <li>在系统共享菜单中选择「添加到主屏幕」
-      <img src="/install-3.png" width="1179" height="522" alt="向上滑动列表，找到带加号的添加到主屏幕">
+    <li><span data-install-text="ios.install.home_screen"></span>
+      <img src="/install-3.png?v=2" width="1179" height="522" alt="">
     </li>
-    <li>开启「作为网页 App 打开」，再轻点右上角的「添加」
-      <img src="/install-4.png" width="1179" height="963" alt="开关应为绿色，添加按钮在右上角">
+    <li><span data-install-text="ios.install.add"></span>
+      <img src="/install-4.png?v=2" width="1179" height="963" alt="">
     </li>
   </ol>
   <div class="next"><img src="/icon.png?v=2" width="50" height="50" alt="">
-    <div><strong>从主屏幕打开 CMM</strong><p>输入电脑上的六位连接码，或轻点电脑名称接收地图。</p></div>
+    <div><strong data-install-text="ios.install.launch"></strong><p data-install-text="ios.install.connect"></p></div>
   </div>
-  <button id="switchAndroid">使用 Android？</button>
+  <button id="switchAndroid" data-install-text="ios.install.switch_android"></button>
 </section>
 </dialog>
 <main hidden>
@@ -130,7 +130,7 @@
     <div id="homeActions">
       <input id="picker" type="file" accept=".html,.htm,text/html" hidden>
       <button class="action row" id="open">{{icon.library}}<span>从“文件”打开地图</span></button>
-      <button class="action row" id="installApp" hidden>{{icon.receive}}<span>添加到主屏幕</span></button>
+      <button class="action row" id="installApp" hidden>{{icon.receive}}<span data-install-text="ios.install.open_guide"></span></button>
       <p id="notice" role="alert"></p>
       <div id="session" hidden><span></span><button id="release">关闭地图</button></div>
       <button id="diagnose" data-open="diagnostics" hidden>启动诊断</button>

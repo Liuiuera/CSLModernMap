@@ -1432,5 +1432,19 @@
   "gui.theme.pair.selected": "선택한 {mode} 버전",
   "gui.theme.pair.matching": "창에 맞는 {mode} 버전",
   "gui.theme.pair.follow": "앞으로 자동으로 창 모양 따르기",
-  "gui.theme.pair.unavailable": "미리 보기 없음"
+  "gui.theme.pair.unavailable": "미리 보기 없음",
+  "ios.install.switch_apple": "iPhone 또는 iPad를 사용하시나요?",
+  "ios.install.choose_apple": "iPhone 또는 iPad",
+  "ios.install.skip": "설치하지 않고 계속",
+  "ios.install.title": "CMM 설치",
+  "ios.install.heading": "CMM을 홈 화면에 추가",
+  "ios.install.intro": "Safari에서 다음 단계를 따르세요.",
+  "ios.install.menu": "Safari 주소 막대 왼쪽의 메뉴를 탭하세요.",
+  "ios.install.share": "Safari 메뉴에서 ‘공유’를 탭하세요.",
+  "ios.install.home_screen": "공유 메뉴를 위로 쓸어 올리고 ‘홈 화면에 추가’를 탭하세요.",
+  "ios.install.add": "‘웹 앱으로 열기’를 켠 다음 오른쪽 상단의 ‘추가’를 탭하세요.",
+  "ios.install.launch": "홈 화면에서 CMM 열기",
+  "ios.install.connect": "컴퓨터에 표시된 6자리 연결 코드를 입력하거나 컴퓨터 이름을 탭하여 지도를 받으세요.",
+  "ios.install.switch_android": "Android를 사용하시나요?",
+  "ios.install.open_guide": "홈 화면에 추가"
 }
