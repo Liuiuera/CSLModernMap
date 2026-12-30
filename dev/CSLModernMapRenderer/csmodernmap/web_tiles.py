@@ -11,7 +11,7 @@ from shapely import STRtree
 from shapely.geometry import shape
 
 from .export_clip import clip_collection
-from .map_lod import compile_roads
+from .map_lod import compile_road_axes
 
 MIN_ZOOM, MAX_ZOOM, BUILDING_ZOOM = 8, 16, 14
 EXTENT = 8192
@@ -75,20 +75,11 @@ class _TileLayer:
 
 
 def _road_layer(features, tier):
-    axis = tier in ("overview", "district")
-    records = []
-    for feature in features:
-        if tier == "detail":
-            geometry = feature["geometry"]
-        else:
-            geometry = feature["lod"].get(tier, None if axis else feature["geometry"])
-        if geometry is None:
-            continue
-        props = _fields(feature["properties"], ROAD_PAINT)
-        if axis:
-            props.update(geometryRole="road-axis", styleKey=props.get("sourceStyleKey", props["styleKey"]))
-        records.append((geometry, props))
-    return _TileLayer(records, 40 if axis else 192)
+    if tier == "detail":
+        return _TileLayer([(f["geometry"], _fields(f["properties"], ROAD_PAINT)) for f in features], 192)
+    # Middle axes use meter widths and need more padding for wide roads at tile edges.
+    return _TileLayer([(f["geometry"], f["properties"]) for f in features],
+                      512 if tier == "middle" else 40)
 
 
 def _building_layer(features, alternate_colors):
@@ -123,15 +114,20 @@ def _interaction(features, roads=False):
 
 def _load_roads(source, bundle, geo, read_source):
     features = read_source(source, None)
-    if features["features"]:
-        session = bundle.navigation_session
-        if session is None:
-            raise ValueError("Road level of detail requires a document session")
-        compile_roads(session.road_scene(),
-                      session.road_order(accurate=bundle.road_intersections), features["features"])
-        if geo is not None:
-            clip_collection(features, geo)
-    return features["features"]
+    if not features["features"]:
+        return {}
+    session = bundle.navigation_session
+    if session is None:
+        raise ValueError("Road level of detail requires a document session")
+    if geo is not None:
+        clip_collection(features, geo)
+    tiers = compile_road_axes(session.road_scene(), features["features"])
+    if geo is not None:
+        for tier, roads in tiers.items():
+            collection = {"type": "FeatureCollection", "features": roads}
+            clip_collection(collection, geo)
+            tiers[tier] = collection["features"]
+    return dict(tiers, detail=features["features"])
 
 
 def _layer_kinds(features):
@@ -140,8 +136,7 @@ def _layer_kinds(features):
         props = _fields(feature["properties"], ("geometryRole", "rank", "flatGroup", "sortKey"))
         if "flatGroup" not in props:
             props.pop("sortKey", None)
-        axis = "district" in feature["lod"]
-        kinds[tuple(props.values()), axis] = {"properties": props, **({"lod": {"district": True}} if axis else {})}
+        kinds[tuple(props.items())] = {"properties": props}
     return list(kinds.values())
 
 
@@ -161,16 +156,18 @@ def prepare_tiles(payload, bundle, alternate_bundle, read_source, check_cancel):
     layers = {}
     road_sets = {}
     metadata = {"minZoom": MIN_ZOOM, "maxZoom": MAX_ZOOM, "buildingZoom": BUILDING_ZOOM,
-                "roadKinds": [], "blocks": {}, "pairedLayers": {}}
+                "continuousRoadAxes": True, "roadKinds": [], "blocks": {}, "pairedLayers": {}}
     for theme, scene in ((payload, bundle), (paired, alternate_bundle)):
         if theme is None:
             continue
         sources = theme["embedded"]["sources"]
         suffix = "" if theme is payload else "-paired"
         if "roads.geojson" in sources:
-            roads = _load_roads(sources["roads.geojson"], scene, clip, read_source)
-            road_sets[suffix] = roads
-            metadata["pairedRoadKinds" if suffix else "roadKinds"] = _layer_kinds(roads)
+            tiers = _load_roads(sources["roads.geojson"], scene, clip, read_source)
+            road_sets[suffix] = tiers
+            roads = tiers.get("detail", [])
+            kinds = _layer_kinds(roads)
+            metadata["pairedRoadKinds" if suffix else "roadKinds"] = kinds
             sources["roads.geojson"] = _interaction(roads, roads=True)
             if suffix:
                 metadata["pairedLayers"].update(roads="roads-paired", overview="overview-paired")
@@ -213,16 +210,17 @@ def prepare_tiles(payload, bundle, alternate_bundle, read_source, check_cancel):
 
     west, south = _mercator(*geo[0])
     east, north = _mercator(*geo[1])
-    previous_tier = None
+    road_layers = {}
     for z in range(MIN_ZOOM, MAX_ZOOM + 1):
-        tier = "overview" if z < 13 else "district" if z < 14 else "middle" if z < 16 else "detail"
-        if tier != previous_tier:
-            road_layers = {("overview" if tier == "overview" else "roads") + suffix: _road_layer(roads, tier)
-                           for suffix, roads in road_sets.items()}
-            previous_tier = tier
-        active = dict(road_layers)
-        if z == 12:
-            active.update({"roads" + suffix: _road_layer(roads, "district") for suffix, roads in road_sets.items()})
+        tiers = (("overview",) if z < 12 else ("overview", "district") if z == 12 else
+                 ("district",) if z == 13 else ("middle",) if z < 16 else ("detail",))
+        road_layers = {
+            tier: road_layers[tier] if tier in road_layers else {
+                ("overview" if tier == "overview" else "roads") + suffix: _road_layer(roads[tier], tier)
+                for suffix, roads in road_sets.items() if roads.get(tier)}
+            for tier in tiers
+        }
+        active = {name: layer for tier in tiers for name, layer in road_layers[tier].items()}
         if z >= BUILDING_ZOOM - 1:
             active.update(layers)
         scale = 2 ** z

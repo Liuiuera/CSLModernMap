@@ -571,6 +571,11 @@ function lineScaleAt(zoom: number): number {
 function scaledLine(width: NumericStyle): NumericStyle {
   return usesDistanceSizing() ? distanceExpression(z => ['*', lineScaleAt(z), width]) : width;
 }
+function roadLineWidth(theme: FullTheme['road'] | undefined, layer: RoadLayer): NumericStyle {
+  if (!layer.physicalAxis) return scaledLine(roadWidth(theme, layer));
+  return ['interpolate', ['linear'], ['zoom'], ...[11, 13, 14, 15, 16, 17].flatMap(
+    z => [z, ['*', lineScaleAt(z), roadWidth(theme, layer, z)]])] as ExpressionSpecification;
+}
 function previewFontSize(base: number, zoom: number): number {
   const middle = base * previewQuality.textPercent / 100 * (browsing ? .83 : 1);
   return usesDistanceSizing() ? distanceSize(middle, zoom, Math.min(middle * .5, 10)) : base;
@@ -605,8 +610,20 @@ function addRoads(): void {
   const road = currentTheme?.road;
   const kinds = cityTiles && (sceneProvider?.usePaired && cityTiles.pairedRoadKinds || cityTiles.roadKinds);
   roadLayers = buildRoadLayers(kinds ?? replay?.tracks.get('roads')?.geometry ?? sourceData.roads?.features ?? []);
-  if (cityTiles) roadLayers = roadLayers.flatMap(layer => layer.role === 'road-axis'
-    ? [{...layer, id: 'overview-' + layer.id}, layer] : [layer]);
+  if (cityTiles?.continuousRoadAxes || kinds && kinds.some(({properties}) =>
+    properties.geometryRole === 'road-axis' && properties.rank === undefined)) {
+    const axes: RoadLayer[] = [
+      {id: 'road-axis-casing', role: 'road-axis', type: 'line', paint: 'border'},
+      {id: 'road-axis-fill', role: 'road-axis', type: 'line', paint: 'fill'},
+    ];
+    if (cityTiles?.continuousRoadAxes) {
+      roadLayers.push(...axes.map(layer => ({...layer, physicalAxis: true})));
+    }
+    roadLayers.push(...axes.map(layer => ({...layer, id: 'overview-' + layer.id})));
+  } else if (cityTiles) {
+    roadLayers = roadLayers.flatMap(layer => layer.role === 'road-axis'
+      ? [{...layer, id: 'overview-' + layer.id}, layer] : [layer]);
+  }
   for (const layer of roadLayers) {
     const {id, role, type, paint} = layer;
     const color = roadColor(road, layer);
@@ -618,7 +635,7 @@ function addRoads(): void {
         'line-join': 'round', 'line-sort-key': ['get', 'sortKey']},
       // 人为多边形切口不能获得 MapLibre 隐式轮廓。
       paint: type === 'fill' ? {'fill-color': color, 'fill-opacity': roadOpacity(), 'fill-antialias': false}
-        : {'line-color': color, 'line-opacity': roadOpacity(), 'line-width': scaledLine(roadWidth(road, layer))}});
+        : {'line-color': color, 'line-opacity': roadOpacity(), 'line-width': roadLineWidth(road, layer)}});
     if (paint === 'fill') selectableObjects[id] = {objectType: 'road', styleLayer: 'road', priority: 75};
   }
   groups.road = renderGroups.road = roadLayers.map(layer => layer.id);
@@ -1286,8 +1303,7 @@ function applyTheme(theme: FullTheme, {deferContext = false} = {}): void {
   const filter = (id: string, value: any) => { if (map.getLayer(id)) map.setFilter(id, value); };
   for (const layer of roadLayers) {
     filter(layer.id, byDistance(roadFilter(theme.road, layer, bridgeIds)));
-    if (layer.type === 'line') set(layer.id, 'line-width',
-      scaledLine(roadWidth(theme.road, layer)));
+    if (layer.type === 'line') set(layer.id, 'line-width', roadLineWidth(theme.road, layer));
   }
   set('water-shore', 'line-width', token('water').width);
   syncRailways();

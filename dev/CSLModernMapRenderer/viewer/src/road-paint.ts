@@ -6,8 +6,8 @@ type RoadPaint = { fill: string; border: string; lineWidth: number; borderPx: nu
 export type RoadTheme = { background: string; sizeContract: 'pixel-v2'; opacity?: number; levels: Record<string, RoadPaint> };
 
 type Theme = RoadTheme | undefined;
-export type RoadLayer = {id: string; role: string; rank: number; type: 'line' | 'fill';
-  paint: 'border' | 'fill'; flatOrder?: number};
+export type RoadLayer = {id: string; role: string; rank?: number; type: 'line' | 'fill';
+  paint: 'border' | 'fill'; flatOrder?: number; physicalAxis?: boolean};
 
 // 每层级先画外沿再画路面。回退组按 sortKey 排序，保留原生路面与中心线的覆盖顺序。
 const roles = [
@@ -58,10 +58,12 @@ function roadToken(theme: Theme, field: keyof RoadPaint, fallback: string | numb
 }
 function enabled(theme: Theme): Expr { return ['==', roadToken(theme, 'enabled', true), true]; }
 export function roadFilter(theme: Theme, layer: RoadLayer, bridgeIds?: number[]): Expr {
-  const filter: Expr = ['all', ['all', enabled(theme), ['==', ['get', 'geometryRole'], layer.role]],
-    ['==', ['coalesce', ['get', 'rank'], 0], layer.rank],
-    layer.flatOrder === undefined ? ['!', ['has', 'flatGroup']]
-      : ['all', ['has', 'flatGroup'], ['==', ['get', 'sortKey'], layer.flatOrder]]];
+  const filter: Expr = ['all', enabled(theme), ['==', ['get', 'geometryRole'], layer.role]];
+  if (layer.rank !== undefined) {
+    filter.push(['==', ['coalesce', ['get', 'rank'], 0], layer.rank],
+      layer.flatOrder === undefined ? ['!', ['has', 'flatGroup']]
+        : ['all', ['has', 'flatGroup'], ['==', ['get', 'sortKey'], layer.flatOrder]]);
+  }
   if (bridgeIds) {
     filter.push(['!=', ['get', 'mode'], 'tunnel']);
     // 路口会借用相邻道路的颜色，按原始路段同时移除已立体化的面、边线和过渡片。
@@ -72,15 +74,21 @@ export function roadFilter(theme: Theme, layer: RoadLayer, bridgeIds?: number[])
 export function roadColor(theme: Theme, layer: RoadLayer): Expr {
   const {paint} = layer;
   if (layer.role === 'road-axis' && paint === 'fill') {
-    return ['case', ['==', ['get', 'level'], 'highway'], roadToken(theme, 'fill', '#A4ADBD'),
+    return ['case', ['any', ['has', 'physicalWidth'], ['==', ['get', 'level'], 'highway']],
+      roadToken(theme, 'fill', '#A4ADBD'),
       roadToken(theme, 'border', '#ADB6C2')];
   }
   return roadToken(theme, paint, paint === 'border' ? '#c3c8d2' : '#fff');
 }
-export function roadWidth(theme: Theme, layer: RoadLayer): Expr {
+export function roadWidth(theme: Theme, layer: RoadLayer, zoom?: number): Expr {
   if (layer.role === 'road-axis') {
-    return layer.paint === 'border' ? ['case', ['==', ['get', 'level'], 'highway'], 3.25, 0]
+    const width: Expr = layer.paint === 'border' ? ['case', ['==', ['get', 'level'], 'highway'], 3.25, 0]
       : ['match', ['get', 'level'], 'highway', 2.25, 'main', 1.5, 1.125];
+    if (zoom === undefined) return width;
+    const physical: Expr = ['max', 1, ['*', ['get', 'physicalWidth'], 2 * pixelsPerMeter(zoom)]];
+    return ['case', ['has', 'physicalWidth'],
+      layer.paint === 'border' ? ['+', physical, roadToken(theme, 'borderPx', 0)] : physical,
+      width];
   }
   if (layer.role === 'road-boundary') return roadToken(theme, 'borderPx', 0);
   const width = roadToken(theme, 'lineWidth', 0);

@@ -6,6 +6,7 @@ import type {SurfaceDistanceSpec} from './surface-distance-layer';
 export type FullTheme = Record<string, any> & { road: RoadTheme };
 export type VectorTiles = {
   minZoom: number; maxZoom: number; buildingZoom: number;
+  continuousRoadAxes?: boolean;
   roadKinds: {properties: Record<string, any>; lod?: {district: boolean}}[];
   pairedRoadKinds?: VectorTiles['roadKinds'];
   blocks: Record<string, [block: number, offset: number, length: number]>;

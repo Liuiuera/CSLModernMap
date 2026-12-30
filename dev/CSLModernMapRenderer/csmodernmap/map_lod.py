@@ -1,10 +1,10 @@
 """Compile display geometry from the full road graph, before any export clipping."""
 from collections import defaultdict
 
-from shapely.geometry import LineString, shape
+from shapely.geometry import LineString
 
-from .preview_geojson import METERS_PER_DEGREE, _line_geometry
-from .road_hierarchy import RoadLevel
+from .preview_geojson import METERS_PER_DEGREE, _line_geometry, _road_style_key
+from .road_hierarchy import ROAD_LEVEL_RANK, RoadLevel
 
 ARTERIAL = {RoadLevel.HIGHWAY, RoadLevel.MAIN}
 LOCAL = {RoadLevel.BRANCH, RoadLevel.SPECIAL}
@@ -56,87 +56,44 @@ def overview_roads(roads):
     return keep
 
 
-def _lines(geometry):
-    coords = geometry["coordinates"]
-    kind = geometry["type"]
-    if kind == "MultiPolygon":
-        return [ring for polygon in coords for ring in polygon]
-    return [coords] if kind == "LineString" else coords
-
-
-def _shared_paths(features, tolerance):
-    """Simplify in a canonical direction between fixed joins, including casing ends."""
-    adjacent = defaultdict(set)
-    fixed = set()
+def compile_road_axes(scene, features):
+    """Use whole source roads at each browsing scale and reuse their inspection IDs."""
+    keep = overview_roads(scene.roads)
+    feature_ids = {}
     for feature in features:
-        for line in _lines(feature["geometry"]):
-            points = list(map(tuple, line))
-            fixed.update((points[0], points[-1]))
-            for a, b in zip(points, points[1:]):
-                adjacent[a].add(b)
-                adjacent[b].add(a)
-    fixed.update(p for p, neighbours in adjacent.items() if len(neighbours) != 2)
-
-    def reduce_line(line):
-        points = list(map(tuple, line))
-        start = 0
-        result = [points[0]]
-        for end, point in enumerate(points[1:], 1):
-            if point not in fixed:
-                continue
-            if end == start + 1:
-                result.append(point)
-            else:
-                direction = 1 if points[start] <= point else -1
-                span = LineString(points[start:end + 1][::direction])
-                result.extend(list(span.simplify(tolerance).coords)[::direction][1:])
-            start = end
-        return result
-
-    for feature in features:
-        geometry = feature["geometry"]
-        kind = geometry["type"]
-        coords = geometry["coordinates"]
-        if kind == "MultiPolygon":
-            simple = [[reduce_line(ring) for ring in polygon] for polygon in coords]
-        elif kind == "LineString":
-            simple = reduce_line(coords)
-        else:
-            simple = [reduce_line(line) for line in coords]
-        candidate = {"type": kind, "coordinates": simple}
-        if sum(map(len, _lines(candidate))) >= sum(map(len, _lines(geometry))):
+        props = feature["properties"]
+        if props["geometryRole"] == "road-boundary":
             continue
-        if "Polygon" in kind:
-            rings = _lines(candidate)
-            if any(len(ring) < 4 for ring in rings) or not shape(candidate).is_valid:
-                continue
-        feature["lod"]["middle"] = candidate
+        for road_id in props.get("roadIds", (props["roadId"],)):
+            feature_ids.setdefault(road_id, props["featureId"])
 
-
-def compile_roads(scene, order, features):
-    overview = overview_roads(scene.roads)
-    seen = set()
-    for feature in features:
-        p = feature["properties"]
-        feature["lod"] = lod = {}
-        if p["geometryRole"] == "road-boundary":
+    tiers = {"overview": [], "district": [], "middle": []}
+    for road in scene.roads:
+        feature_id = feature_ids.get(road.id)
+        if road.id not in keep and feature_id is None:
             continue
-        road = scene.roads_by_id[p["roadId"]]
-        index = p.get("fragmentIndex", 0)
-        key = (road.id, index)
-        if key in seen or road.level not in STREETS:
+        axis = _line_geometry(road.points)
+        if axis is None:
             continue
-        seen.add(key)
-        # The same painted fragment may own several colours but only one axis.
-        if p["geometryRole"] == "road-surface":
-            pieces = order.pieces[road.id]
-            axis = _line_geometry(pieces[index].points if len(pieces) > 1 else road.points)
-        else:
-            axis = feature["geometry"]
         line = LineString(axis["coordinates"])
-        lod["district"] = {"type": "LineString", "coordinates":
-                           list(line.simplify(4 / METERS_PER_DEGREE).coords)}
-        if road.id in overview or any(i in overview for i in p.get("roadIds", ())):
-            lod["overview"] = {"type": "LineString", "coordinates":
-                               list(line.simplify(11 / METERS_PER_DEGREE).coords)}
-    _shared_paths(features, 3.4 / METERS_PER_DEGREE)
+        props = {
+            "featureId": feature_id or f"road-overview:{road.id}",
+            "roadId": road.id, "level": road.level.value, "mode": road.mode,
+            "geometryRole": "road-axis", "styleKey": _road_style_key(road),
+            "sortKey": ROAD_LEVEL_RANK[road.level],
+        }
+        enabled_tiers = {
+            "overview": road.id in keep,
+            "district": feature_id is not None and road.level in STREETS,
+            "middle": feature_id is not None,
+        }
+        for tier, tolerance in (("overview", 11), ("district", 4), ("middle", 1.5)):
+            if not enabled_tiers[tier]:
+                continue
+            geometry = {"type": "LineString",
+                        "coordinates": list(line.simplify(tolerance / METERS_PER_DEGREE).coords)}
+            tiers[tier].append({
+                "type": "Feature", "geometry": geometry,
+                "properties": dict(props, physicalWidth=float(road.width)) if tier == "middle" else props,
+            })
+    return tiers
