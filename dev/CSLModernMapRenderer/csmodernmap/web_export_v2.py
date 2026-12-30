@@ -107,9 +107,6 @@ def payload_from_preview_bundle(bundle, *, theme: dict[str, Any] | None = None,
                                 region=None, rotation: Any = None, view: dict | None = None,
                                 navigation_enabled=True, html_quality="standard", _defer=False) -> dict:
     """复用已发布的预览包，按范围裁剪导出副本并写入当前视图。"""
-    from .output_profiles import validate_html_quality
-
-    quality = validate_html_quality(html_quality)
     effective_layers = {**bundle.manifest.get("layers", {}), **(visibility or {})}
     if "naturalLandscape" not in bundle.manifest.get("sources", {}):
         effective_layers.pop("natural_landscape", None)
@@ -187,7 +184,7 @@ def payload_from_preview_bundle(bundle, *, theme: dict[str, Any] | None = None,
             sources[name] = data.decode("utf-8")
     images.update((name, _data_uri(path)) for name, path in rasters.items())
     _embed_poi_atlas(bundle, manifest, embedded)
-    manifest["htmlQuality"] = quality
+    manifest["htmlQuality"] = html_quality
     if theme is not None:
         manifest["theme"] = theme
     manifest["rotation"] = output_rotation(str(rotation) if rotation is not None else 0)
