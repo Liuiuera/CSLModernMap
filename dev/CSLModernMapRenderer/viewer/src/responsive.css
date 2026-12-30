@@ -217,7 +217,7 @@ body:has(.navigation-panel:not([hidden]),.preview-transit-details:not([hidden]))
   & .navigation-preference-chip, & .transit-mode-option { min-height:37px; }
   & .navigation-ride-segments { padding:3px 8px; }
   & .navigation-panel:not(:has(.navigation-transit-filter[aria-expanded=true])) .navigation-ride-segments { display:none; }
-  &:has(.navigation-place-results:not([hidden])) .navigation-panel { display:none; }
+  &:has(> .navigation-search .navigation-place-results:not([hidden])) .navigation-panel { display:none; }
   & .navigation-status { font-size:13px; color:var(--muted); }
   & .navigation-setup-actions { padding:3px 0; }
   & .navigation-routes { display:flex; gap:8px; overflow:auto; scroll-snap-type:x proximity; scrollbar-width:none; }
@@ -778,5 +778,48 @@ html:not(.ios) body:has(.navigation-simulation-active) .maplibregl-ctrl-bottom-r
     width: 100%;
     max-height: 100%;
     border-radius: var(--map-panel-radius);
+  }
+}
+
+
+.navigation-chosen-drive { display:flex; align-items:stretch; gap:8px; }
+.navigation-chosen-drive > .navigation-route-option { flex:1; min-width:0; }
+.navigation-chosen-drive > .navigation-simulate {
+  flex:none; border:0; border-radius:var(--map-card-radius); font-weight:600; padding:0 14px;
+}
+
+/* One native scrollport for both sheet movement and long itineraries. */
+.navigation-tray { display:contents; }
+.navigation-tray:has(.navigation-panel[hidden]), .navigation-tray .route-grip { display:none; }
+@media (orientation:portrait) and (max-width:739px) {
+  #preview-search-row .navigation-control:not(.navigation-simulation-active) .navigation-tray:not(:has(.navigation-panel[hidden])) {
+    position:relative; display:block; flex:1; min-height:0; max-height:65dvh; margin-top:auto; pointer-events:none;
+    overflow-y:auto; overscroll-behavior-y:contain; scrollbar-width:none; scroll-snap-type:y mandatory;
+    &::before {
+      content:''; display:block; height:calc(100% - 76px - var(--safe-bottom)); scroll-snap-align:start;
+    }
+    & .navigation-panel {
+      margin:0; max-height:none; overflow:visible; scroll-snap-align:start;
+      padding-block:28px var(--safe-bottom);
+    }
+    & .navigation-panel::before { display:none; }
+    & .route-grip {
+      display:grid; place-items:center; position:absolute; inset:0 0 auto; width:100%; min-height:0; height:28px;
+      padding:0; border:0; background:transparent; touch-action:pan-y;
+    }
+    & .route-grip::before {
+      content:''; width:36px; height:5px; border-radius:999px; background:var(--muted); opacity:.42;
+    }
+    & .navigation-panel:has(.route-grip[aria-expanded=false]) > :is(.navigation-search,.navigation-routes) {
+      opacity:0; pointer-events:none;
+    }
+    & .navigation-itinerary { overflow:visible; }
+    & .navigation-transit-details { flex:none; }
+  }
+  html.ios #preview-search-row .navigation-control:not(.navigation-simulation-active) .navigation-tray:not(:has(.navigation-panel[hidden])) {
+    position:fixed; inset:max(var(--safe-top),35dvh) 0 0; z-index:16;
+  }
+  @media (prefers-reduced-motion:no-preference) {
+    .navigation-tray { scroll-behavior:smooth; }
   }
 }

@@ -6,7 +6,7 @@ export function routePadding(map: MapLibreMap, header: HTMLElement, footer: HTML
   const head = header.getBoundingClientRect(), panel = footer.getBoundingClientRect();
   const side = getComputedStyle(footer).getPropertyValue('--route-side').trim() === '1';
   const left = side ? Math.max(head.right, panel.right) - frame.left : 0;
-  const top = side ? 0 : head.bottom - frame.top;
+  const top = side || footer.contains(header) ? 0 : head.bottom - frame.top;
   const bottom = side ? 0 : frame.bottom - panel.top;
   const tools = map.getContainer().querySelector<HTMLElement>('.preview-view-actions')!;
   const right = tools.getClientRects().length ? frame.right - tools.getBoundingClientRect().left : 0;

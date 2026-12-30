@@ -83,20 +83,11 @@ function wireSnapHandle(
   };
 }
 
-function setupRouteSheet(nav: HTMLElement, bottomSheet: MediaQueryList, reduced: MediaQueryList): void {
+function setupRouteSheet(nav: HTMLElement): void {
   const panel = nav.querySelector<HTMLElement>('.navigation-panel');
   const fields = nav.querySelector<HTMLElement>('.navigation-search');
   const modes = nav.querySelector<HTMLElement>('.navigation-modes');
-  const heading = panel?.querySelector<HTMLElement>('.navigation-heading');
-  if (!panel || !heading || !fields || !modes) return;
-
-  const title = document.createElement('button');
-  title.type = 'button';
-  title.className = 'route-grip';
-  const translateTitle = () => { title.textContent = i18n.t('navigation_title'); };
-  translateTitle();
-  i18n.on('languageChanged', translateTitle);
-  heading.prepend(title);
+  if (!panel || !fields || !modes) return;
 
   for (const key of ['car', 'bus'] as const) {
     const svg = modes.querySelector<SVGSVGElement>(`[data-preview-icon="${key}"] svg`);
@@ -107,106 +98,7 @@ function setupRouteSheet(nav: HTMLElement, bottomSheet: MediaQueryList, reduced:
   }
   modes.after(fields);
 
-  const tools = panel.querySelector<HTMLElement>('.navigation-tools');
-  const actions = panel.querySelector<HTMLElement>(':scope > .navigation-actions');
-  const simulate = actions?.querySelector<HTMLElement>('.navigation-simulate');
   const list = panel.querySelector<HTMLElement>('.navigation-routes');
-  if (tools && actions && simulate && list) {
-    tools.append(actions);
-    const attach = () => {
-      const selected = list.querySelector<HTMLElement>('.navigation-route-option[aria-pressed="true"]:enabled');
-      if (!selected || actions.hidden) {
-        if (simulate.parentElement !== actions) actions.append(simulate);
-        return;
-      }
-      if (selected.parentElement?.classList.contains('chosen-drive')) return;
-      const row = document.createElement('div');
-      row.className = 'chosen-drive';
-      selected.before(row);
-      row.append(selected, simulate);
-    };
-    const observer = new MutationObserver(attach);
-    observer.observe(list, {childList: true});
-    observer.observe(actions, {attributes: true, attributeFilter: ['hidden']});
-    attach();
-  }
-
-  // Native 3-stop CSS scroll-snap tray (peek / half / full) in portrait phone mode.
-  const routeTray = document.createElement('div');
-  routeTray.className = 'ios-route-tray';
-  const peekGap = document.createElement('div');
-  peekGap.className = 'ios-route-peek-gap';
-  const halfGap = document.createElement('div');
-  halfGap.className = 'ios-route-half-gap';
-  panel.before(routeTray);
-  routeTray.append(peekGap, halfGap, panel);
-
-  const stops = () => {
-    if (!bottomSheet.matches) return [0];
-    const max = Math.max(0, routeTray.scrollHeight - routeTray.clientHeight);
-    const half = Math.min(max, peekGap.offsetHeight);
-    return [0, half, max];
-  };
-
-  let level = 1;
-  const syncStopState = (next: number) => {
-    level = Math.max(0, Math.min(2, next));
-    title.setAttribute('aria-expanded', String(level > 0));
-    if (level === 0 && fields.contains(document.activeElement)) {
-      (document.activeElement as HTMLElement).blur();
-    }
-  };
-  const goTo = (next: number, instant = false) => {
-    syncStopState(next);
-    if (!bottomSheet.matches || panel.hidden) return;
-    const listStops = stops();
-    routeTray.scrollTo({
-      top: listStops[level] ?? 0,
-      behavior: instant || reduced.matches ? 'instant' : 'smooth',
-    });
-  };
-
-  routeTray.addEventListener('scroll', () => {
-    if (!bottomSheet.matches || panel.hidden) return;
-    const listStops = stops();
-    let best = level, dist = Infinity;
-    listStops.forEach((pos, idx) => {
-      const d = Math.abs(routeTray.scrollTop - pos);
-      if (d < dist) { dist = d; best = idx; }
-    });
-    if (dist <= 6) syncStopState(best);
-  }, {passive: true});
-
-  wireSnapHandle(
-    routeTray,
-    title,
-    stops,
-    () => level,
-    idx => goTo(idx),
-    () => goTo(level === 2 ? 1 : level + 1),
-    () => false,
-  );
-
-  panel.addEventListener('scroll', () => panel.classList.toggle('scrolled', panel.scrollTop > 3), {passive: true});
-  fields.addEventListener('focusin', () => { if (level === 0) goTo(1); });
-  new MutationObserver(() => {
-    if (!panel.hidden) requestAnimationFrame(() => goTo(1, true));
-  }).observe(panel, {attributes: true, attributeFilter: ['hidden']});
-  bottomSheet.addEventListener('change', () => {
-    if (!panel.hidden && bottomSheet.matches) requestAnimationFrame(() => goTo(level, true));
-  });
-  panel.addEventListener('click', e => {
-    const target = e.target as Element;
-    if (target.closest('.navigation-open-details,.navigation-steps summary')
-      || target.closest('.navigation-tools button[aria-expanded="true"]')) goTo(2);
-  });
-  panel.addEventListener('focusin', e => {
-    const target = e.target as Node;
-    if (level === 0 && !heading.contains(target) && !modes.contains(target)) goTo(1);
-  });
-  nav.addEventListener('click', e => {
-    if ((e.target as Element).closest('[data-navigation-key="fit"]') && level === 2) goTo(1);
-  }, true);
   list?.addEventListener('click', e => {
     if (!(e.target as Element).closest('.navigation-route-card')) return;
     requestAnimationFrame(() => {
@@ -271,7 +163,7 @@ export function installIosMaps(
   if (routeBtn && nav) {
     routeBtn.classList.add('ios-route');
     searchBar.append(routeBtn);
-    setupRouteSheet(nav, bottomSheet, reduced);
+    setupRouteSheet(nav);
   }
   body.append(categories, results, status);
   search.append(grab, searchBar, body);
