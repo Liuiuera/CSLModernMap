@@ -4375,3 +4375,549 @@ msgstr "앞으로 자동으로 창 모양 따르기"
 
 msgid "gui.theme.pair.unavailable"
 msgstr "미리 보기 없음"
+
+msgid "ios.install.switch_apple"
+msgstr "iPhone 또는 iPad를 사용하시나요?"
+
+msgid "ios.install.choose_apple"
+msgstr "iPhone 또는 iPad"
+
+msgid "ios.install.skip"
+msgstr "설치하지 않고 계속"
+
+msgid "ios.install.title"
+msgstr "CMM 설치"
+
+msgid "ios.install.heading"
+msgstr "CMM을 홈 화면에 추가"
+
+msgid "ios.install.intro"
+msgstr "Safari에서 다음 단계를 따르세요."
+
+msgid "ios.install.menu"
+msgstr "Safari 주소 막대 왼쪽의 메뉴를 탭하세요."
+
+msgid "ios.install.share"
+msgstr "Safari 메뉴에서 ‘공유’를 탭하세요."
+
+msgid "ios.install.home_screen"
+msgstr "공유 메뉴를 위로 쓸어 올리고 ‘홈 화면에 추가’를 탭하세요."
+
+msgid "ios.install.add"
+msgstr "‘웹 앱으로 열기’를 켠 다음 오른쪽 상단의 ‘추가’를 탭하세요."
+
+msgid "ios.install.launch"
+msgstr "홈 화면에서 CMM 열기"
+
+msgid "ios.install.connect"
+msgstr "컴퓨터에 표시된 6자리 연결 코드를 입력하거나 컴퓨터 이름을 탭하여 지도를 받으세요."
+
+msgid "ios.install.switch_android"
+msgstr "Android를 사용하시나요?"
+
+msgid "ios.install.open_guide"
+msgstr "홈 화면에 추가"
+
+msgid "ios.install.label_share"
+msgstr "공유"
+
+msgid "ios.install.label_add"
+msgstr "추가"
+
+msgid "ios.install.label_web_app"
+msgstr "웹 앱으로 열기"
+
+msgid "ios.phone.welcome"
+msgstr "어디에서나 도시를 둘러보세요"
+
+msgid "ios.phone.open_browser"
+msgstr "브라우저에서 열기"
+
+msgid "ios.phone.open_browser_hint"
+msgstr "오른쪽 상단의 ‘…’를 탭한 다음 ‘브라우저에서 열기’를 선택하세요."
+
+msgid "ios.phone.install_address"
+msgstr "설치 주소"
+
+msgid "ios.phone.copy_address"
+msgstr "설치 주소 복사"
+
+msgid "ios.phone.apk_download"
+msgstr "Android용 다운로드"
+
+msgid "ios.phone.apk_checking"
+msgstr "설치 파일을 확인하는 중…"
+
+msgid "ios.phone.apk_steps"
+msgstr "설치 방법"
+
+msgid "ios.phone.apk_open"
+msgstr "다운로드 목록에서 CMM.apk를 여세요."
+
+msgid "ios.phone.apk_install"
+msgstr "시스템 안내에 따라 설치하세요."
+
+msgid "ios.phone.apk_launch"
+msgstr "CMM을 열고 컴퓨터에 표시된 6자리 코드를 입력하세요."
+
+msgid "ios.phone.map_title"
+msgstr "대화형 지도"
+
+msgid "ios.phone.load_progress"
+msgstr "지도 로딩 진행률"
+
+msgid "ios.phone.back_files"
+msgstr "‘파일’로 돌아가기"
+
+msgid "ios.phone.view_diagnostics"
+msgstr "진단 보기"
+
+msgid "ios.phone.back_map"
+msgstr "지도로 돌아가기"
+
+msgid "ios.phone.map"
+msgstr "지도"
+
+msgid "ios.phone.settings"
+msgstr "설정"
+
+msgid "ios.phone.receive_map"
+msgstr "지도 받기"
+
+msgid "ios.phone.receive_hint"
+msgstr "컴퓨터의 ‘휴대폰으로 보내기’에 표시된 코드를 입력하세요."
+
+msgid "ios.phone.connection_code"
+msgstr "6자리 연결 코드"
+
+msgid "ios.phone.current_computer"
+msgstr "현재 컴퓨터"
+
+msgid "ios.phone.refresh"
+msgstr "새로 고침"
+
+msgid "ios.phone.manual_address"
+msgstr "컴퓨터 주소 직접 입력"
+
+msgid "ios.phone.local_maps"
+msgstr "이 기기의 지도"
+
+msgid "ios.phone.connecting"
+msgstr "컴퓨터에 연결하는 중…"
+
+msgid "ios.phone.cancel_receive"
+msgstr "전송 취소"
+
+msgid "ios.phone.open_map"
+msgstr "지도 열기"
+
+msgid "ios.phone.download_files"
+msgstr "‘파일’에 다운로드"
+
+msgid "ios.phone.share_file"
+msgstr "파일 공유"
+
+msgid "ios.phone.receive_another"
+msgstr "다른 지도 받기"
+
+msgid "ios.phone.receive_failed"
+msgstr "전송 실패"
+
+msgid "ios.phone.retry"
+msgstr "다시 시도"
+
+msgid "ios.phone.back"
+msgstr "뒤로"
+
+msgid "ios.phone.open_files"
+msgstr "‘파일’에서 지도 열기"
+
+msgid "ios.phone.close_map"
+msgstr "지도 닫기"
+
+msgid "ios.phone.diagnostics"
+msgstr "시작 진단"
+
+msgid "ios.phone.done"
+msgstr "완료"
+
+msgid "ios.phone.prefer_smoothness"
+msgstr "부드러운 표시 우선"
+
+msgid "ios.phone.smoothness_hint"
+msgstr "이번 세션에서만 렌더링 해상도를 낮춥니다. 끄면 내보낸 지도의 화질로 돌아갑니다."
+
+msgid "ios.phone.sample"
+msgstr "8초간 측정 · 지도를 이동하거나 확대/축소하세요"
+
+msgid "ios.phone.diagnostics_hint"
+msgstr "기록은 이 페이지에만 남습니다. 렌더링이 끝나기 전에 지도 조작이 가능할 수 있습니다."
+
+msgid "ios.phone.diagnostic_log"
+msgstr "진단 기록"
+
+msgid "ios.phone.no_map_opened"
+msgstr "CMM R7.1 · 아직 지도를 열지 않음"
+
+msgid "ios.phone.copy_diagnostics"
+msgstr "진단 복사"
+
+msgid "ios.phone.receive_settings"
+msgstr "받기 설정"
+
+msgid "ios.phone.connection"
+msgstr "연결"
+
+msgid "ios.phone.auto_find"
+msgstr "현재 컴퓨터 자동 검색"
+
+msgid "ios.phone.network_hint"
+msgstr "휴대폰과 컴퓨터를 같은 로컬 네트워크에 연결하세요. 다른 컴퓨터로 바꾸려면 해당 컴퓨터의 로컬 네트워크 주소를 확인하세요."
+
+msgid "ios.phone.after_receive"
+msgstr "지도를 받은 후"
+
+msgid "ios.phone.auto_open"
+msgstr "지도 자동으로 열기"
+
+msgid "ios.phone.auto_cache"
+msgstr "이 기기에 지도 저장"
+
+msgid "ios.phone.cache_hint"
+msgstr "저장된 지도는 홈 화면에서 오프라인으로 열 수 있습니다. 지도는 컴퓨터 주소별로 저장됩니다. 장기 보관하려면 ‘파일’에 다운로드하세요."
+
+msgid "ios.phone.cancel"
+msgstr "취소"
+
+msgid "ios.phone.connect_computer"
+msgstr "컴퓨터에 연결"
+
+msgid "ios.phone.address_hint"
+msgstr "컴퓨터의 공유 창에 표시된 로컬 네트워크 주소를 입력하세요."
+
+msgid "ios.phone.local_address"
+msgstr "로컬 네트워크 주소"
+
+msgid "ios.phone.remove_local_map"
+msgstr "저장된 지도 제거"
+
+msgid "ios.phone.remove"
+msgstr "제거"
+
+msgid "ios.phone.computer_error"
+msgstr "컴퓨터에 연결할 수 없습니다."
+
+msgid "ios.phone.apk_unavailable"
+msgstr "이 컴퓨터는 Android 설치 파일을 제공하지 않습니다."
+
+msgid "ios.phone.apk_info"
+msgstr "Android 10 이상 · {size}. 다운로드가 시작되지 않으면 위 버튼을 탭하세요."
+
+msgid "ios.phone.apk_error"
+msgstr "연결할 수 없습니다. 컴퓨터의 공유 창을 열어 둔 채 이 페이지를 새로 고치세요."
+
+msgid "ios.phone.copied"
+msgstr "복사됨"
+
+msgid "ios.phone.copy_address_fallback"
+msgstr "위 주소를 길게 눌러 복사하세요."
+
+msgid "ios.phone.sample_ready"
+msgstr "측정 완료 · 결과 보기"
+
+msgid "ios.phone.sampling"
+msgstr "측정 중 · 지도를 이동하거나 확대/축소하세요"
+
+msgid "ios.phone.sample_cancelled"
+msgstr "앱이 백그라운드로 전환되어 측정을 취소했습니다."
+
+msgid "ios.phone.map_open_failed"
+msgstr "지도를 열 수 없습니다"
+
+msgid "ios.phone.map_retry"
+msgstr "‘파일’로 돌아가 다시 시도하세요."
+
+msgid "ios.phone.map_still_loading"
+msgstr "지도를 계속 불러오는 중입니다. 잠시 기다려 주세요."
+
+msgid "ios.phone.map_preparing"
+msgstr "지도 준비 중…"
+
+msgid "ios.phone.map_finishing"
+msgstr "거의 완료…"
+
+msgid "ios.phone.map_detail_error"
+msgstr "일부 지도 리소스를 불러오지 못했습니다. 진단을 확인하세요."
+
+msgid "ios.phone.map_opening"
+msgstr "지도를 여는 중…"
+
+msgid "ios.phone.desktop"
+msgstr "데스크톱"
+
+msgid "ios.phone.standalone"
+msgstr "독립 실행"
+
+msgid "ios.phone.browser"
+msgstr "브라우저"
+
+msgid "ios.phone.copy_report_fallback"
+msgstr "위 텍스트를 길게 누른 뒤 모두 선택하여 복사하세요."
+
+msgid "ios.phone.invalid_map"
+msgstr "CMM에서 내보낸 HTML 지도를 선택하세요."
+
+msgid "ios.phone.files"
+msgstr "파일"
+
+msgid "ios.phone.download_error"
+msgstr "지도를 받을 수 없습니다. 컴퓨터에서 공유 창을 다시 여세요."
+
+msgid "ios.phone.download_metadata"
+msgstr "컴퓨터에서 지도 이름 또는 크기를 제공하지 않았습니다."
+
+msgid "ios.phone.download_incomplete"
+msgstr "전송이 중단되었습니다. 다시 시도하세요."
+
+msgid "ios.phone.saved_map"
+msgstr "이 기기에 저장됨"
+
+msgid "ios.phone.temporary_map"
+msgstr "임시로 열림"
+
+msgid "ios.phone.share_unavailable"
+msgstr "공유할 수 없습니다. 다운로드를 시도하세요."
+
+msgid "ios.phone.download_hint"
+msgstr "다운로드한 지도는 ‘파일’에서 확인하세요."
+
+msgid "ios.phone.remove_confirm"
+msgstr "저장된 지도 ‘{city}’을(를) 이 기기에서 제거할까요?"
+
+msgid "ios.phone.map_current"
+msgstr "현재 열려 있음"
+
+msgid "ios.phone.cache_read_error"
+msgstr "저장된 지도를 읽을 수 없습니다. 다시 받거나 ‘파일’에서 여세요."
+
+msgid "ios.phone.cache_remove_error"
+msgstr "저장된 지도를 제거할 수 없습니다."
+
+msgid "ios.phone.cache_list_error"
+msgstr "저장된 지도를 읽을 수 없습니다. ‘파일’에서 지도를 열 수 있습니다."
+
+msgid "ios.phone.invalid_address"
+msgstr "유효한 로컬 네트워크 주소를 입력하세요."
+
+msgid "ios.phone.finding_computer"
+msgstr "컴퓨터를 찾는 중…"
+
+msgid "ios.phone.computer_preparing"
+msgstr "컴퓨터에서 지도를 준비하는 중…"
+
+msgid "ios.phone.computer_missing"
+msgstr "컴퓨터를 찾지 못했습니다. 두 기기가 같은 네트워크에 있는지 확인하거나 연결 코드를 입력하세요."
+
+msgid "ios.phone.check_code"
+msgstr "컴퓨터에 표시된 6자리 코드를 확인하세요."
+
+msgid "ios.phone.switch_hint"
+msgstr "이 코드는 로컬 네트워크의 {host}을(를) 가리킵니다. 아래 버튼을 탭하여 연결을 전환하세요."
+
+msgid "ios.phone.connect_host"
+msgstr "{host}에 연결"
+
+msgid "ios.phone.code_mismatch"
+msgstr "코드가 일치하지 않습니다. 컴퓨터에 표시된 6자리 코드를 확인하세요."
+
+msgid "ios.phone.computer_wait"
+msgstr "컴퓨터에서 지도를 준비하는 중입니다. 잠시 후 다시 시도하세요."
+
+msgid "ios.phone.connect_error"
+msgstr "연결할 수 없습니다. 네트워크와 컴퓨터의 공유 창을 확인하세요."
+
+msgid "ios.phone.receiving_city"
+msgstr "{city} 받는 중"
+
+msgid "ios.phone.saving_map"
+msgstr "이 기기에 저장하는 중…"
+
+msgid "ios.phone.receipt_saved"
+msgstr "이 기기에 저장됨 · {size}"
+
+msgid "ios.phone.receipt_received"
+msgstr "받기 완료 · {size}"
+
+msgid "ios.phone.save_failed"
+msgstr "지도를 저장하지 못했습니다. 바로 열거나 ‘파일’에 다운로드할 수 있습니다."
+
+msgid "ios.phone.connection_lost"
+msgstr "연결이 끊겼습니다. 컴퓨터와 휴대폰의 네트워크를 확인하세요."
+
+msgid "ios.phone.population"
+msgstr "인구 {count}"
+
+msgid "ios.phone.buildings"
+msgstr "건물 {count}"
+
+msgid "ios.phone.canvas_stats"
+msgstr "DPR {ratio} · 캔버스 {width}×{height} · 렌더링 배율 {scale}"
+
+msgid "ios.phone.solid_tray"
+msgstr "불투명 도구 막대 배경"
+
+msgid "ios.phone.moving"
+msgstr "이동 중"
+
+msgid "ios.phone.idle"
+msgstr "정지"
+
+msgid "ios.phone.readiness"
+msgstr "지도/타일/스타일 준비 {states}"
+
+msgid "ios.phone.yes"
+msgstr "예"
+
+msgid "ios.phone.no"
+msgstr "아니요"
+
+msgid "ios.phone.sample_frames"
+msgstr "{seconds}초 · 지도 {fps} fps · 이동 프레임 {moving}개(확대/축소 {zoom}개)"
+
+msgid "ios.phone.sample_intervals"
+msgstr "지도 프레임 간격 P95 / 최대 {intervals}"
+
+msgid "ios.phone.sample_no_data"
+msgstr "표본 부족"
+
+msgid "ios.phone.sample_raf"
+msgstr "페이지 rAF 초당 {fps}회 · P95 / 최대 {p95} / {max} ms · 50 ms 초과 {long}회"
+
+msgid "ios.phone.sample_long"
+msgstr "{p95} / {max} ms · 50 ms 초과 {long}회"
+
+msgid "ios.phone.resource_metrics"
+msgstr "엔진 매니페스트 {manifest} ms · 초기 리소스 {resources} ms · 구성된 Worker {workers}개"
+
+msgid "ios.phone.map_count"
+msgstr "{count}개"
+
+msgid "ios.phone.stage.observing"
+msgstr "지도 엔진에 연결됨"
+
+msgid "ios.phone.stage.tile"
+msgstr "내용이 있는 지도 타일을 받음"
+
+msgid "ios.phone.stage.drawn"
+msgstr "타일을 받은 뒤 첫 프레임을 렌더링함"
+
+msgid "ios.phone.stage.detailError"
+msgstr "일부 장면 리소스를 불러오지 못함"
+
+msgid "ios.phone.stage.start"
+msgstr "지도 열기 준비 중"
+
+msgid "ios.phone.stage.navigating"
+msgstr "샌드박스를 여는 중"
+
+msgid "ios.phone.stage.bootstrap"
+msgstr "샌드박스가 시작됨"
+
+msgid "ios.phone.stage.probe"
+msgstr "지도 분석 시작"
+
+msgid "ios.phone.stage.parsed"
+msgstr "파일을 읽었습니다. 지도 모듈을 기다리는 중입니다."
+
+msgid "ios.phone.stage.applied"
+msgstr "초기 장면을 적용했습니다. 렌더링을 기다리는 중입니다."
+
+msgid "ios.phone.stage.presented"
+msgstr "장면 리소스 완료. 지도 엔진은 대기 중입니다."
+
+msgid "ios.phone.stage.noBridge"
+msgstr "이 환경에서는 지도 준비 완료를 알릴 수 없음"
+
+msgid "ios.phone.stage.skin"
+msgstr "호환 스크립트 시작"
+
+msgid "ios.phone.stage.mount"
+msgstr "도구 탑재 완료"
+
+msgid "ios.phone.stage.dom"
+msgstr "문서 분석 완료"
+
+msgid "ios.phone.stage.scene"
+msgstr "장면 데이터 로드 완료"
+
+msgid "ios.phone.stage.viewer"
+msgstr "지도 모듈 시작"
+
+msgid "ios.phone.stage.canvas"
+msgstr "지도 캔버스 생성"
+
+msgid "ios.phone.stage.load"
+msgstr "문서 load 이벤트"
+
+msgid "ios.phone.stage.frameLoad"
+msgstr "프레임 load 이벤트"
+
+msgid "ios.phone.stage.gl2"
+msgstr "WebGL 2 컨텍스트 생성"
+
+msgid "ios.phone.stage.gl1"
+msgstr "WebGL 1 컨텍스트 생성"
+
+msgid "ios.phone.stage.worker"
+msgstr "Worker 생성"
+
+msgid "ios.phone.stage.workerReply"
+msgstr "Worker 응답"
+
+msgid "ios.phone.stage.ready"
+msgstr "지도 조작 준비 완료"
+
+msgid "ios.phone.stage.slow"
+msgstr "10초가 지나도 조작이 준비되지 않음"
+
+msgid "ios.phone.stage.streamFail"
+msgstr "지도를 읽을 수 없습니다. ‘파일’에서 완전한 CMM 지도를 선택하세요."
+
+msgid "ios.phone.stage.frameFail"
+msgstr "프레임 로드 실패"
+
+msgid "ios.phone.stage.error"
+msgstr "스크립트 오류"
+
+msgid "ios.phone.stage.scriptFail"
+msgstr "스크립트 로드 실패"
+
+msgid "ios.phone.stage.resourceFail"
+msgstr "리소스 로드 실패"
+
+msgid "ios.phone.stage.rejection"
+msgstr "처리되지 않은 Promise 거부"
+
+msgid "ios.phone.stage.glFail"
+msgstr "WebGL 컨텍스트 생성 실패"
+
+msgid "ios.phone.stage.glLost"
+msgstr "WebGL 컨텍스트 손실"
+
+msgid "ios.phone.stage.glRestored"
+msgstr "WebGL 컨텍스트 복구"
+
+msgid "ios.phone.stage.noWorker"
+msgstr "Worker 사용 불가"
+
+msgid "ios.phone.stage.workerFail"
+msgstr "Worker 생성 실패"
+
+msgid "ios.phone.stage.workerError"
+msgstr "Worker 오류"
+
+msgid "ios.phone.stage.viewerError"
+msgstr "지도 엔진에서 오류를 보고함"
+
+msgid "ios.phone.stage.csp"
+msgstr "콘텐츠 보안 정책으로 차단됨"

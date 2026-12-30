@@ -1,125 +1,232 @@
-"""只在用户打开分享对话框期间提供本次导出的单个 HTML 文件。"""
+"""One LAN window serves the installation guide and its selected export."""
 import base64
-import gzip
-import hashlib
-import ipaddress
-import os
-import secrets
-import socket
-import sys
-import threading
-import time
 from contextlib import nullcontext
+import gzip
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from io import BytesIO
-from urllib.parse import urlencode
+import ipaddress
+import json
+import logging
+import os
+import random
+import shutil
+import socket
+import threading
+from urllib.parse import quote
+
+from .ios_share import _assets
 
 _LAN = tuple(map(ipaddress.ip_network, ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16")))
+
+
+# Pack the three RFC 1918 ranges in _LAN order, without the public gaps.
+# Five base-31 characters always start with a letter. The last digit varies
+# by share so clients can notice a changed map on the same computer.
+_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
+
+
+def _connection_code(ip):
+    offset = 0
+    for subnet in _LAN:
+        if ip in subnet:
+            value = offset + int(ip) - int(subnet.network_address)
+            code = random.choice("23456789")
+            for _ in range(5):
+                value, digit = divmod(value, len(_ALPHABET))
+                code = _ALPHABET[digit] + code
+            return code
+        offset += subnet.num_addresses
+    raise ValueError("Expected a private IPv4 address")
+
+
+def _broadcast_address(ip, prefix):
+    if prefix is None or ip.is_loopback or prefix > 30:
+        return None
+    subnet = ipaddress.IPv4Network((ip, prefix), strict=False)
+    if any(subnet.subnet_of(net) for net in _LAN):
+        return str(subnet.broadcast_address)
+    return None
 
 
 class _Download(BaseHTTPRequestHandler):
     timeout = 8
 
-    def log_message(self, format, *args):
+    def log_message(self, *args):
         pass
 
-    def do_GET(self):
-        session = self.server
-        auth = self.headers.get("Authorization", "")
-        if (self.path != "/map" or not auth.isascii()
-                or not secrets.compare_digest(auth, "Bearer " + session.token)):
-            self.send_error(404)
+    def handle_route(self):
+        s = self.server
+        if s.cancelled.is_set():
+            return self.send_error(410)
+        if self.headers.get("Host") not in s.hosts:
+            return self.send_error(404)
+        path = self.path.partition("?")[0]
+        if self.command == "POST":
+            if path != "/map" or self.headers.get("Origin") != s.origin:
+                return self.send_error(404)
+            return self.send_map()
+        if path == "/map" and self.command == "GET" and not self.headers.get("Origin"):
+            return self.send_map()
+        if path == "/CMM.apk" and s.apk_size:
+            with s.apk.open("rb") as file:
+                self.send_response(200)
+                self.send_header("Content-Disposition", 'attachment; filename="CMM.apk"')
+                self.headers_for("application/vnd.android.package-archive", s.apk_size)
+                if self.command == "GET":
+                    shutil.copyfileobj(file, self.wfile)
             return
-        if time.monotonic() >= session.deadline or session.cancelled.is_set():
-            self.send_error(410)
-            return
-        # HTTPServer 串行处理，领取后不再接受任何新连接。
-        session.state = "sending"
-        session.server_close()
-        compress = self.headers.get("Accept-Encoding") == "gzip"
-        self.send_response(200)
-        self.send_header("Content-Type", "application/octet-stream")
-        if compress:
-            self.send_header("Content-Encoding", "gzip")
+        if path == "/info":
+            body = json.dumps(s.status()).encode()
+            mime = "application/json"
+        elif path in s.assets:
+            mime, body = s.assets[path]
         else:
-            self.send_header("Content-Length", str(session.size))
-        self.send_header("Cache-Control", "no-store")
+            return self.send_error(404)
+        self.send_response(200)
+        self.send_header("Content-Security-Policy",
+                         "default-src 'none'; script-src 'unsafe-inline' blob:; style-src 'unsafe-inline'; "
+                         "img-src 'self' blob: data:; frame-src blob:; worker-src blob: data:; "
+                         "connect-src 'self' blob: data:; font-src data:; manifest-src 'self'; "
+                         "frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
+        self.headers_for(mime, len(body), cache=path in s.assets and path != "/install")
+        if self.command == "GET":
+            self.wfile.write(body)
+
+    do_GET = do_HEAD = do_POST = handle_route
+
+    def headers_for(self, mime, length, cache=False):
+        self.send_header("Content-Type", mime)
+        if length is not None:
+            self.send_header("Content-Length", str(length))
+        self.send_header("Cache-Control", "private, max-age=86400" if cache else "no-store")
+        self.send_header("Referrer-Policy", "no-referrer")
         self.end_headers()
-        # 进度和二维码中的大小均按原始 HTML 字节计。
-        stream = (gzip.GzipFile(fileobj=self.wfile, mode="wb", compresslevel=1)
-                  if compress else nullcontext(self.wfile))
-        with stream as output:
-            while session.sent < session.size and not session.cancelled.is_set():
-                chunk = session.file.read(min(256 * 1024, session.size - session.sent))
-                if not chunk:
-                    raise OSError("Export changed during transfer")
-                output.write(chunk)
-                session.sent += len(chunk)
-        session.state = "sent" if session.sent == session.size else "cancelled"
+
+    def send_map(self):
+        s = self.server
+        if s.file is None:
+            return self.send_error(404)
+        s.file.seek(0)
+        s.sent = 0
+        s.state = "sending"
+        compress = self.command == "GET" and self.headers.get("Accept-Encoding") == "gzip"
+        try:
+            self.send_response(200)
+            self.send_header("X-CMM-City", quote(s.city, safe=""))
+            if compress:
+                self.send_header("Content-Encoding", "gzip")
+            self.headers_for("application/octet-stream", None if compress else s.size)
+            stream = (gzip.GzipFile(fileobj=self.wfile, mode="wb", compresslevel=1)
+                      if compress else nullcontext(self.wfile))
+            with stream as output:
+                while s.sent < s.size and not s.cancelled.is_set():
+                    chunk = s.file.read(min(256 * 1024, s.size - s.sent))
+                    if not chunk:
+                        raise OSError("Export changed during transfer")
+                    output.write(chunk)
+                    s.sent += len(chunk)
+        except OSError:
+            s.state = "failed"
+        else:
+            s.state = "sent" if s.sent == s.size else "cancelled"
 
 
 class PhoneShare(HTTPServer):
-    allow_reuse_address = False
+    allow_reuse_address = os.name != "nt"
     timeout = .25
 
-    def __init__(self, path, city, address, *, lifetime=120):
+    def __init__(self, address, *, prefix=None, port=6868, apk=None):
         import segno
         ip = ipaddress.IPv4Address(address)
         if str(ip) != "127.0.0.1" and not any(ip in subnet for subnet in _LAN):
             raise ValueError("Expected a private IPv4 address")
-        self.token = secrets.token_urlsafe(24)
+        self.broadcast = _broadcast_address(ip, prefix)
+        self.assets = _assets()
+        self.apk = apk
+        self.apk_size = apk.stat().st_size if apk and apk.is_file() else 0
         self.cancelled = threading.Event()
+        self.state = "preparing"
+        self.sent = self.size = 0
+        self.city = self.code = None
+        self.summary = {}
+        self.client = self.file = None
+        self.computer = socket.gethostname()
+        super().__init__((str(ip), port), _Download)
+        self.host = f"{ip}:{self.server_port}"
+        self.origin = f"http://{self.host}"
+        self.hosts = {self.host}
+        if ip.is_loopback:
+            self.hosts.add(f"10.0.2.2:{self.server_port}")
+        self.url = self.origin + "/install"
+        png = BytesIO()
+        segno.make_qr(self.url, error="m").save(png, kind="png", scale=6)
+        self.qr = base64.b64encode(png.getvalue()).decode("ascii")
+        self.worker = threading.Thread(target=self._serve, name="phone-share", daemon=True)
+        self.worker.start()
+
+    def publish(self, path, city, *, summary=None):
+        if self.file is not None:
+            raise ValueError("A map is already being shared")
+        file = path.open("rb")
+        self.size = os.fstat(file.fileno()).st_size
+        if not self.size:
+            file.close()
+            raise ValueError("Empty CMM map")
+        self.city = (city or path.stem)[:80]
+        self.summary = summary or {}
+        address = self.server_address[0]
+        host = "10.0.2.2" if address == "127.0.0.1" else address
+        self.code = _connection_code(ipaddress.IPv4Address(host))
+        self.file = file
         self.state = "waiting"
-        self.sent = 0
-        self.client = None
-        self.file = path.open("rb")
-        try:
-            self.size = os.fstat(self.file.fileno()).st_size
-            digest = hashlib.file_digest(self.file, "sha256").hexdigest()
-            self.file.seek(0)
-            super().__init__((str(ip), 0), _Download)
-            host = "10.0.2.2" if ip.is_loopback else str(ip)
-            query = urlencode({"name": (city or path.stem)[:80], "size": self.size,
-                               "sha256": digest, "token": self.token})
-            code = segno.make_qr(f"cmm://{host}:{self.server_port}/map?{query}", error="m")
-            png = BytesIO()
-            code.save(png, kind="png", scale=6)
-            self.qr = base64.b64encode(png.getvalue()).decode("ascii")
-            self.deadline = time.monotonic() + lifetime
-            self.worker = threading.Thread(target=self._serve, name="phone-share", daemon=True)
-            self.worker.start()
-        except Exception:
-            self.file.close()
-            if hasattr(self, "socket"):
-                self.server_close()
-            raise
+        if self.server_address[0] != "127.0.0.1":
+            threading.Thread(target=self._announce, name="phone-discovery", daemon=True).start()
+
+    def _announce(self):
+        # Keep both packets on the selected link. Some access points filter multicast.
+        address = self.server_address[0]
+        payload = f"CMM/1 {self.code}".encode()
+        destinations = ["239.255.68.68"]
+        if self.broadcast:
+            destinations.append(self.broadcast)
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+            sock.bind((address, 0))
+            sock.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
+            sock.setsockopt(socket.IPPROTO_IP, socket.IP_MULTICAST_IF, socket.inet_aton(address))
+            sock.setsockopt(socket.IPPROTO_IP, socket.IP_MULTICAST_TTL, 1)
+            failed = set()
+            while not self.cancelled.is_set():
+                for destination in destinations:
+                    try:
+                        sock.sendto(payload, (destination, self.server_port))
+                        failed.discard(destination)
+                    except OSError as error:
+                        if destination not in failed:
+                            logging.getLogger(__name__).warning("CMM discovery to %s: %s", destination, error)
+                            failed.add(destination)
+                self.cancelled.wait(2)
 
     def process_request(self, request, client_address):
         self.client = request
         try:
-            super().process_request(request, client_address)
+            if not self.cancelled.is_set():
+                super().process_request(request, client_address)
+            else:
+                self.shutdown_request(request)
         finally:
             self.client = None
 
-    def handle_error(self, request, client_address):
-        if self.state == "sending":
-            self.state = "cancelled" if self.cancelled.is_set() else "failed"
-        if not isinstance(sys.exception(), OSError):
-            super().handle_error(request, client_address)
-
     def _serve(self):
-        with self.file, self:
-            while self.state == "waiting":
-                if self.cancelled.is_set():
-                    self.state = "cancelled"
-                elif time.monotonic() >= self.deadline:
-                    self.state = "expired"
-                else:
-                    self.handle_request()
+        with self:
+            while not self.cancelled.is_set():
+                self.handle_request()
+            if self.file:
+                self.file.close()
+            self.state = "cancelled"
 
     def status(self):
-        return {"state": self.state, "bytes": self.sent, "size": self.size,
-                "seconds": max(0, int(self.deadline - time.monotonic() + .999))}
+        return {"state": self.state, "bytes": self.sent, "size": self.size, "city": self.city, **self.summary,
+                "code": self.code, "computer": self.computer, "apkSize": self.apk_size}
 
     def cancel(self):
         self.cancelled.set()
@@ -128,5 +235,5 @@ class PhoneShare(HTTPServer):
             try:
                 client.shutdown(socket.SHUT_RDWR)
             except OSError:
-                pass  # 请求已关闭。
-        self.worker.join(timeout=1)
+                pass
+        self.worker.join()

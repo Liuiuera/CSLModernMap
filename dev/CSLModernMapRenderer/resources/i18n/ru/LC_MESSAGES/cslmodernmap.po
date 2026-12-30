@@ -4482,3 +4482,549 @@ msgstr "В дальнейшем следовать оформлению окна
 
 msgid "gui.theme.pair.unavailable"
 msgstr "Нет миниатюры"
+
+msgid "ios.install.switch_apple"
+msgstr "Пользуетесь iPhone или iPad?"
+
+msgid "ios.install.choose_apple"
+msgstr "iPhone или iPad"
+
+msgid "ios.install.skip"
+msgstr "Продолжить без установки"
+
+msgid "ios.install.title"
+msgstr "Установить CMM"
+
+msgid "ios.install.heading"
+msgstr "Добавьте CMM на экран «Домой»"
+
+msgid "ios.install.intro"
+msgstr "Выполните эти действия в Safari."
+
+msgid "ios.install.menu"
+msgstr "Коснитесь меню слева в адресной строке Safari."
+
+msgid "ios.install.share"
+msgstr "Коснитесь «Поделиться» в меню Safari."
+
+msgid "ios.install.home_screen"
+msgstr "Смахните вверх в меню «Поделиться» и выберите «На экран “Домой”»."
+
+msgid "ios.install.add"
+msgstr "Включите «Открывать как веб‑приложение», затем коснитесь «Добавить» в правом верхнем углу."
+
+msgid "ios.install.launch"
+msgstr "Откройте CMM с экрана «Домой»"
+
+msgid "ios.install.connect"
+msgstr "Введите код из шести символов с компьютера или коснитесь имени компьютера, чтобы получить карту."
+
+msgid "ios.install.switch_android"
+msgstr "Пользуетесь Android?"
+
+msgid "ios.install.open_guide"
+msgstr "На экран «Домой»"
+
+msgid "ios.install.label_share"
+msgstr "Поделиться"
+
+msgid "ios.install.label_add"
+msgstr "Добавить"
+
+msgid "ios.install.label_web_app"
+msgstr "Открывать как веб‑приложение"
+
+msgid "ios.phone.welcome"
+msgstr "Исследуйте свой город где угодно"
+
+msgid "ios.phone.open_browser"
+msgstr "Открыть в браузере"
+
+msgid "ios.phone.open_browser_hint"
+msgstr "Коснитесь многоточия (…) в правом верхнем углу и выберите «Открыть в браузере»."
+
+msgid "ios.phone.install_address"
+msgstr "Адрес установки"
+
+msgid "ios.phone.copy_address"
+msgstr "Скопировать адрес установки"
+
+msgid "ios.phone.apk_download"
+msgstr "Скачать для Android"
+
+msgid "ios.phone.apk_checking"
+msgstr "Проверка установщика…"
+
+msgid "ios.phone.apk_steps"
+msgstr "Установка"
+
+msgid "ios.phone.apk_open"
+msgstr "Откройте CMM.apk в списке загрузок."
+
+msgid "ios.phone.apk_install"
+msgstr "Следуйте указаниям системы."
+
+msgid "ios.phone.apk_launch"
+msgstr "Откройте CMM и введите код из шести символов, показанный на компьютере."
+
+msgid "ios.phone.map_title"
+msgstr "Интерактивная карта"
+
+msgid "ios.phone.load_progress"
+msgstr "Ход загрузки карты"
+
+msgid "ios.phone.back_files"
+msgstr "Вернуться в «Файлы»"
+
+msgid "ios.phone.view_diagnostics"
+msgstr "Открыть диагностику"
+
+msgid "ios.phone.back_map"
+msgstr "Вернуться к карте"
+
+msgid "ios.phone.map"
+msgstr "Карта"
+
+msgid "ios.phone.settings"
+msgstr "Настройки"
+
+msgid "ios.phone.receive_map"
+msgstr "Получить карту"
+
+msgid "ios.phone.receive_hint"
+msgstr "Введите код из окна «Отправить на телефон» на компьютере."
+
+msgid "ios.phone.connection_code"
+msgstr "Код подключения из шести символов"
+
+msgid "ios.phone.current_computer"
+msgstr "Текущий компьютер"
+
+msgid "ios.phone.refresh"
+msgstr "Обновить"
+
+msgid "ios.phone.manual_address"
+msgstr "Ввести адрес компьютера вручную"
+
+msgid "ios.phone.local_maps"
+msgstr "Карты на этом устройстве"
+
+msgid "ios.phone.connecting"
+msgstr "Подключение к компьютеру…"
+
+msgid "ios.phone.cancel_receive"
+msgstr "Отменить передачу"
+
+msgid "ios.phone.open_map"
+msgstr "Открыть карту"
+
+msgid "ios.phone.download_files"
+msgstr "Скачать в «Файлы»"
+
+msgid "ios.phone.share_file"
+msgstr "Поделиться файлом"
+
+msgid "ios.phone.receive_another"
+msgstr "Получить другую карту"
+
+msgid "ios.phone.receive_failed"
+msgstr "Не удалось передать карту"
+
+msgid "ios.phone.retry"
+msgstr "Повторить"
+
+msgid "ios.phone.back"
+msgstr "Назад"
+
+msgid "ios.phone.open_files"
+msgstr "Открыть карту из «Файлов»"
+
+msgid "ios.phone.close_map"
+msgstr "Закрыть карту"
+
+msgid "ios.phone.diagnostics"
+msgstr "Диагностика запуска"
+
+msgid "ios.phone.done"
+msgstr "Готово"
+
+msgid "ios.phone.prefer_smoothness"
+msgstr "Приоритет плавности"
+
+msgid "ios.phone.smoothness_hint"
+msgstr "Снижает разрешение на время сеанса. Отключите настройку, чтобы вернуть качество экспорта."
+
+msgid "ios.phone.sample"
+msgstr "Замер за 8 секунд · Перемещайте или масштабируйте карту"
+
+msgid "ios.phone.diagnostics_hint"
+msgstr "Журнал хранится только на этой странице. Управление может стать доступным до завершения отрисовки."
+
+msgid "ios.phone.diagnostic_log"
+msgstr "Журнал диагностики"
+
+msgid "ios.phone.no_map_opened"
+msgstr "CMM R7.1 · Карта ещё не открыта"
+
+msgid "ios.phone.copy_diagnostics"
+msgstr "Скопировать диагностику"
+
+msgid "ios.phone.receive_settings"
+msgstr "Настройки приёма"
+
+msgid "ios.phone.connection"
+msgstr "Подключение"
+
+msgid "ios.phone.auto_find"
+msgstr "Автоматически искать текущий компьютер"
+
+msgid "ios.phone.network_hint"
+msgstr "Подключите телефон и компьютер к одной локальной сети. Чтобы сменить компьютер, узнайте его адрес в локальной сети."
+
+msgid "ios.phone.after_receive"
+msgstr "После получения карты"
+
+msgid "ios.phone.auto_open"
+msgstr "Открывать карты автоматически"
+
+msgid "ios.phone.auto_cache"
+msgstr "Сохранять карты на этом устройстве"
+
+msgid "ios.phone.cache_hint"
+msgstr "Сохранённые карты можно открыть без сети с главной страницы. Они сгруппированы по адресам компьютеров. Для длительного хранения скачайте их в «Файлы»."
+
+msgid "ios.phone.cancel"
+msgstr "Отмена"
+
+msgid "ios.phone.connect_computer"
+msgstr "Подключиться к компьютеру"
+
+msgid "ios.phone.address_hint"
+msgstr "Введите адрес локальной сети из окна передачи на компьютере."
+
+msgid "ios.phone.local_address"
+msgstr "Адрес локальной сети"
+
+msgid "ios.phone.remove_local_map"
+msgstr "Удалить сохранённую карту"
+
+msgid "ios.phone.remove"
+msgstr "Удалить"
+
+msgid "ios.phone.computer_error"
+msgstr "Не удалось подключиться к компьютеру."
+
+msgid "ios.phone.apk_unavailable"
+msgstr "На этом компьютере нет установщика для Android."
+
+msgid "ios.phone.apk_info"
+msgstr "Android 10 или новее · {size}. Если скачивание не началось, коснитесь кнопки выше."
+
+msgid "ios.phone.apk_error"
+msgstr "Не удалось подключиться. Оставьте окно передачи открытым и обновите страницу."
+
+msgid "ios.phone.copied"
+msgstr "Скопировано"
+
+msgid "ios.phone.copy_address_fallback"
+msgstr "Нажмите и удерживайте адрес выше, чтобы скопировать его."
+
+msgid "ios.phone.sample_ready"
+msgstr "Замер завершён · Показать результаты"
+
+msgid "ios.phone.sampling"
+msgstr "Идёт замер · Перемещайте или масштабируйте карту"
+
+msgid "ios.phone.sample_cancelled"
+msgstr "Замер отменён, так как приложение перешло в фоновый режим."
+
+msgid "ios.phone.map_open_failed"
+msgstr "Не удалось открыть карту"
+
+msgid "ios.phone.map_retry"
+msgstr "Вернитесь в «Файлы» и попробуйте ещё раз."
+
+msgid "ios.phone.map_still_loading"
+msgstr "Карта ещё загружается. Подождите."
+
+msgid "ios.phone.map_preparing"
+msgstr "Подготовка карты…"
+
+msgid "ios.phone.map_finishing"
+msgstr "Почти готово…"
+
+msgid "ios.phone.map_detail_error"
+msgstr "Не удалось загрузить часть ресурсов карты. Откройте диагностику."
+
+msgid "ios.phone.map_opening"
+msgstr "Открытие карты…"
+
+msgid "ios.phone.desktop"
+msgstr "Компьютер"
+
+msgid "ios.phone.standalone"
+msgstr "Автономное приложение"
+
+msgid "ios.phone.browser"
+msgstr "Браузер"
+
+msgid "ios.phone.copy_report_fallback"
+msgstr "Нажмите и удерживайте текст выше, затем выделите всё и скопируйте."
+
+msgid "ios.phone.invalid_map"
+msgstr "Выберите карту HTML, экспортированную из CMM."
+
+msgid "ios.phone.files"
+msgstr "Файлы"
+
+msgid "ios.phone.download_error"
+msgstr "Не удалось получить карту. Снова откройте окно передачи на компьютере."
+
+msgid "ios.phone.download_metadata"
+msgstr "Компьютер не передал название или размер карты."
+
+msgid "ios.phone.download_incomplete"
+msgstr "Передача прервана. Попробуйте ещё раз."
+
+msgid "ios.phone.saved_map"
+msgstr "Сохранено на этом устройстве"
+
+msgid "ios.phone.temporary_map"
+msgstr "Открыто временно"
+
+msgid "ios.phone.share_unavailable"
+msgstr "Поделиться не удалось. Попробуйте скачать карту."
+
+msgid "ios.phone.download_hint"
+msgstr "Скачанную карту можно найти в приложении «Файлы»."
+
+msgid "ios.phone.remove_confirm"
+msgstr "Удалить сохранённую карту «{city}» с этого устройства?"
+
+msgid "ios.phone.map_current"
+msgstr "Сейчас открыта"
+
+msgid "ios.phone.cache_read_error"
+msgstr "Не удалось прочитать сохранённую карту. Получите её ещё раз или откройте из «Файлов»."
+
+msgid "ios.phone.cache_remove_error"
+msgstr "Не удалось удалить сохранённую карту."
+
+msgid "ios.phone.cache_list_error"
+msgstr "Не удалось прочитать сохранённые карты. Карту можно открыть из «Файлов»."
+
+msgid "ios.phone.invalid_address"
+msgstr "Введите действительный адрес локальной сети."
+
+msgid "ios.phone.finding_computer"
+msgstr "Поиск компьютера…"
+
+msgid "ios.phone.computer_preparing"
+msgstr "Компьютер подготавливает карту…"
+
+msgid "ios.phone.computer_missing"
+msgstr "Компьютер не найден. Убедитесь, что устройства в одной сети, или введите код подключения."
+
+msgid "ios.phone.check_code"
+msgstr "Проверьте код из шести символов на компьютере."
+
+msgid "ios.phone.switch_hint"
+msgstr "Этот код указывает на {host} в локальной сети. Коснитесь кнопки ниже, чтобы сменить подключение."
+
+msgid "ios.phone.connect_host"
+msgstr "Подключиться к {host}"
+
+msgid "ios.phone.code_mismatch"
+msgstr "Коды не совпадают. Проверьте код из шести символов на компьютере."
+
+msgid "ios.phone.computer_wait"
+msgstr "Компьютер подготавливает карту. Попробуйте чуть позже."
+
+msgid "ios.phone.connect_error"
+msgstr "Не удалось подключиться. Проверьте сеть и окно передачи на компьютере."
+
+msgid "ios.phone.receiving_city"
+msgstr "Получение карты {city}"
+
+msgid "ios.phone.saving_map"
+msgstr "Сохранение на этом устройстве…"
+
+msgid "ios.phone.receipt_saved"
+msgstr "Сохранено на этом устройстве · {size}"
+
+msgid "ios.phone.receipt_received"
+msgstr "Получено · {size}"
+
+msgid "ios.phone.save_failed"
+msgstr "Сохранить карту не удалось. Её можно открыть сейчас или скачать в «Файлы»."
+
+msgid "ios.phone.connection_lost"
+msgstr "Соединение прервано. Проверьте сеть на компьютере и телефоне."
+
+msgid "ios.phone.population"
+msgstr "Население {count}"
+
+msgid "ios.phone.buildings"
+msgstr "Здания {count}"
+
+msgid "ios.phone.canvas_stats"
+msgstr "DPR {ratio} · Холст {width}×{height} · Масштаб рендеринга {scale}"
+
+msgid "ios.phone.solid_tray"
+msgstr "Непрозрачный фон панели инструментов"
+
+msgid "ios.phone.moving"
+msgstr "В движении"
+
+msgid "ios.phone.idle"
+msgstr "Без движения"
+
+msgid "ios.phone.readiness"
+msgstr "Готовность карты/тайлов/стиля {states}"
+
+msgid "ios.phone.yes"
+msgstr "Да"
+
+msgid "ios.phone.no"
+msgstr "Нет"
+
+msgid "ios.phone.sample_frames"
+msgstr "{seconds} с · Карта {fps} кадр/с · Кадров с движением: {moving} (с масштабированием: {zoom})"
+
+msgid "ios.phone.sample_intervals"
+msgstr "Интервал между кадрами P95 / макс. {intervals}"
+
+msgid "ios.phone.sample_no_data"
+msgstr "Недостаточно данных"
+
+msgid "ios.phone.sample_raf"
+msgstr "rAF страницы {fps}/с · P95 / макс. {p95} / {max} мс · >50 мс: {long}"
+
+msgid "ios.phone.sample_long"
+msgstr "{p95} / {max} мс · >50 мс: {long}"
+
+msgid "ios.phone.resource_metrics"
+msgstr "Манифест движка {manifest} мс · Начальные ресурсы {resources} мс · Настроено потоков: {workers}"
+
+msgid "ios.phone.map_count"
+msgstr "{count}"
+
+msgid "ios.phone.stage.observing"
+msgstr "Подключено к движку карты"
+
+msgid "ios.phone.stage.tile"
+msgstr "Получен тайл с данными"
+
+msgid "ios.phone.stage.drawn"
+msgstr "Отрисован первый кадр после получения тайла"
+
+msgid "ios.phone.stage.detailError"
+msgstr "Не удалось загрузить часть ресурсов сцены"
+
+msgid "ios.phone.stage.start"
+msgstr "Подготовка к открытию карты"
+
+msgid "ios.phone.stage.navigating"
+msgstr "Открытие изолированной среды"
+
+msgid "ios.phone.stage.bootstrap"
+msgstr "Изолированная среда запущена"
+
+msgid "ios.phone.stage.probe"
+msgstr "Начат разбор карты"
+
+msgid "ios.phone.stage.parsed"
+msgstr "Файл прочитан. Ожидание модуля карты."
+
+msgid "ios.phone.stage.applied"
+msgstr "Начальная сцена применена. Ожидание отрисовки."
+
+msgid "ios.phone.stage.presented"
+msgstr "Ресурсы сцены загружены. Движок карты в ожидании."
+
+msgid "ios.phone.stage.noBridge"
+msgstr "Эта среда не сообщает о готовности карты"
+
+msgid "ios.phone.stage.skin"
+msgstr "Скрипт совместимости запущен"
+
+msgid "ios.phone.stage.mount"
+msgstr "Инструменты подключены"
+
+msgid "ios.phone.stage.dom"
+msgstr "Документ разобран"
+
+msgid "ios.phone.stage.scene"
+msgstr "Данные сцены загружены"
+
+msgid "ios.phone.stage.viewer"
+msgstr "Модуль карты запущен"
+
+msgid "ios.phone.stage.canvas"
+msgstr "Холст карты создан"
+
+msgid "ios.phone.stage.load"
+msgstr "Событие загрузки документа"
+
+msgid "ios.phone.stage.frameLoad"
+msgstr "Событие загрузки фрейма"
+
+msgid "ios.phone.stage.gl2"
+msgstr "Контекст WebGL 2 создан"
+
+msgid "ios.phone.stage.gl1"
+msgstr "Контекст WebGL 1 создан"
+
+msgid "ios.phone.stage.worker"
+msgstr "Создан поток Worker"
+
+msgid "ios.phone.stage.workerReply"
+msgstr "Поток Worker ответил"
+
+msgid "ios.phone.stage.ready"
+msgstr "Управление картой готово"
+
+msgid "ios.phone.stage.slow"
+msgstr "Управление ещё недоступно спустя 10 секунд"
+
+msgid "ios.phone.stage.streamFail"
+msgstr "Не удалось прочитать карту. Выберите полный файл карты CMM в «Файлах»."
+
+msgid "ios.phone.stage.frameFail"
+msgstr "Не удалось загрузить фрейм"
+
+msgid "ios.phone.stage.error"
+msgstr "Ошибка скрипта"
+
+msgid "ios.phone.stage.scriptFail"
+msgstr "Не удалось загрузить скрипт"
+
+msgid "ios.phone.stage.resourceFail"
+msgstr "Не удалось загрузить ресурс"
+
+msgid "ios.phone.stage.rejection"
+msgstr "Необработанное отклонение Promise"
+
+msgid "ios.phone.stage.glFail"
+msgstr "Не удалось создать контекст WebGL"
+
+msgid "ios.phone.stage.glLost"
+msgstr "Контекст WebGL потерян"
+
+msgid "ios.phone.stage.glRestored"
+msgstr "Контекст WebGL восстановлен"
+
+msgid "ios.phone.stage.noWorker"
+msgstr "Потоки Worker недоступны"
+
+msgid "ios.phone.stage.workerFail"
+msgstr "Не удалось создать поток Worker"
+
+msgid "ios.phone.stage.workerError"
+msgstr "Ошибка потока Worker"
+
+msgid "ios.phone.stage.viewerError"
+msgstr "Движок карты сообщил об ошибке"
+
+msgid "ios.phone.stage.csp"
+msgstr "Заблокировано политикой безопасности содержимого"

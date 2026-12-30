@@ -1,24 +1,107 @@
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
-    android:layout_width="match_parent" android:layout_height="match_parent"
-    android:background="#F7FAFC" android:fillViewport="true">
-    <LinearLayout android:orientation="vertical" android:gravity="center" android:padding="22dp"
-        android:layout_width="match_parent" android:layout_height="wrap_content">
-        <ImageView android:src="@drawable/map_mark" android:layout_width="72dp" android:layout_height="72dp" android:contentDescription="@null"/>
-        <TextView android:text="CSLModernMap" android:textSize="22sp" android:textStyle="bold" android:textColor="#25313A"
-            android:layout_marginTop="14dp" android:layout_width="wrap_content" android:layout_height="wrap_content"/>
-        <TextView android:id="@+id/status" android:text="打开电脑导出的 HTML 地图" android:gravity="center" android:textColor="#405B6B"
-            android:layout_marginTop="8dp" android:layout_marginBottom="24dp" android:layout_width="wrap_content" android:layout_height="wrap_content"
-            android:accessibilityLiveRegion="polite"/>
-        <LinearLayout android:id="@+id/actions" android:orientation="vertical" android:gravity="center"
+    android:id="@+id/root" android:layout_width="match_parent" android:layout_height="match_parent"
+    android:background="@color/cmm_bg" android:fillViewport="true">
+    <LinearLayout android:orientation="vertical" android:paddingHorizontal="20dp" android:paddingTop="8dp" android:paddingBottom="28dp"
+        android:gravity="center_horizontal" android:layout_width="match_parent" android:layout_height="wrap_content">
+        <LinearLayout android:id="@+id/topBar" android:orientation="horizontal" android:gravity="center_vertical"
             android:layout_width="match_parent" android:layout_height="wrap_content">
-            <Button android:id="@+id/scan" android:text="扫码连接电脑" android:background="@drawable/action" android:backgroundTint="#25688F"
-                android:textColor="#FFFFFF" android:minWidth="264dp" android:layout_width="wrap_content" android:layout_height="wrap_content"/>
-            <Button android:id="@+id/openFile" android:text="从手机选择文件" android:background="@drawable/action" android:textColor="#245F84"
-                android:minWidth="264dp" android:layout_marginTop="12dp" android:layout_width="wrap_content" android:layout_height="wrap_content"/>
+            <Button android:id="@+id/resume" style="@style/TextAction" android:text="返回地图"
+                android:drawableStart="@drawable/ic_back" android:drawablePadding="6dp" android:visibility="gone"/>
+            <View android:layout_width="0dp" android:layout_height="1dp" android:layout_weight="1"/>
+            <Button android:id="@+id/settings" style="@style/TextAction" android:text="接收设置"/>
         </LinearLayout>
-        <ProgressBar android:id="@+id/progress" style="?android:attr/progressBarStyleHorizontal" android:progressTint="#2F7FAF" android:indeterminateTint="#2F7FAF"
-            android:max="100" android:visibility="gone" android:layout_width="match_parent" android:layout_height="wrap_content"/>
-        <Button android:id="@+id/cancel" style="?android:attr/borderlessButtonStyle" android:text="取消" android:textColor="#25688F"
-            android:visibility="gone" android:layout_width="wrap_content" android:layout_height="wrap_content"/>
+
+        <LinearLayout android:id="@+id/actions" android:orientation="vertical" android:gravity="center_horizontal"
+            android:layout_width="match_parent" android:layout_height="wrap_content">
+            <ImageView android:src="@drawable/map_mark" android:layout_marginTop="14dp" android:contentDescription="CMM"
+                android:layout_width="64dp" android:layout_height="64dp"/>
+            <TextView android:id="@+id/homeTitle" android:text="接收地图" android:textSize="26sp" android:textStyle="bold"
+                android:textColor="@color/cmm_ink" android:layout_marginTop="14dp" android:gravity="center"
+                android:layout_width="match_parent" android:layout_height="wrap_content"/>
+            <TextView android:text="输入电脑「发送到手机」中的连接码" android:layout_marginTop="6dp" android:textSize="14sp"
+                android:textColor="@color/cmm_secondary" android:gravity="center"
+                android:layout_width="match_parent" android:layout_height="wrap_content"/>
+
+            <FrameLayout android:id="@+id/codeBox" android:layout_marginTop="24dp"
+                android:layout_width="match_parent" android:layout_height="64dp">
+                <LinearLayout android:id="@+id/digits" android:importantForAccessibility="noHideDescendants"
+                    android:orientation="horizontal" android:gravity="center"
+                    android:layout_width="match_parent" android:layout_height="match_parent"/>
+                <EditText android:id="@+id/code" android:saveEnabled="false" android:inputType="textCapCharacters|textNoSuggestions"
+                    android:imeOptions="actionDone" android:contentDescription="六位连接码" android:importantForAutofill="no"
+                    android:singleLine="true" android:gravity="center" android:background="@null" android:cursorVisible="false"
+                    android:textColor="@android:color/transparent" android:textColorHighlight="@android:color/transparent"
+                    android:layout_width="match_parent" android:layout_height="match_parent"/>
+            </FrameLayout>
+
+            <TextView android:id="@+id/codeError" android:gravity="center" android:textColor="@color/cmm_danger"
+                android:textSize="13sp" android:layout_marginTop="10dp" android:visibility="gone"
+                android:accessibilityLiveRegion="polite" android:layout_width="match_parent" android:layout_height="wrap_content"/>
+
+            <LinearLayout android:id="@+id/nearby" android:orientation="vertical" android:layout_marginTop="18dp"
+                android:layout_width="match_parent" android:layout_height="wrap_content">
+                <LinearLayout android:gravity="center_vertical" android:layout_width="match_parent" android:layout_height="wrap_content">
+                    <TextView android:text="附近的电脑" android:textColor="@color/cmm_secondary" android:textSize="14sp"
+                        android:textStyle="bold" android:paddingStart="4dp"
+                        android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"/>
+                    <Button android:id="@+id/refresh" android:text="刷新" style="@style/TextAction"/>
+                </LinearLayout>
+                <LinearLayout android:id="@+id/computers" android:orientation="vertical"
+                    android:layout_width="match_parent" android:layout_height="wrap_content"/>
+                <TextView android:id="@+id/discovery" android:gravity="center" android:paddingVertical="14dp"
+                    android:textColor="@color/cmm_secondary" android:textSize="14sp"
+                    android:layout_width="match_parent" android:layout_height="wrap_content"/>
+            </LinearLayout>
+
+            <Button android:id="@+id/manual" style="@style/TextAction" android:text="手动输入电脑地址" android:layout_marginTop="8dp"/>
+
+            <LinearLayout android:id="@+id/savedSection" android:orientation="vertical" android:layout_marginTop="14dp"
+                android:visibility="gone" android:layout_width="match_parent" android:layout_height="wrap_content">
+                <LinearLayout android:gravity="center_vertical" android:paddingHorizontal="4dp" android:layout_marginBottom="8dp"
+                    android:layout_width="match_parent" android:layout_height="wrap_content">
+                    <TextView android:text="本机地图" android:textColor="@color/cmm_secondary" android:textSize="14sp"
+                        android:textStyle="bold" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"/>
+                    <TextView android:id="@+id/savedCount" android:textColor="@color/cmm_muted" android:textSize="13sp"
+                        android:layout_width="wrap_content" android:layout_height="wrap_content"/>
+                </LinearLayout>
+                <LinearLayout android:id="@+id/saved" android:orientation="vertical"
+                    android:layout_width="match_parent" android:layout_height="wrap_content"/>
+            </LinearLayout>
+
+            <Button android:id="@+id/openFile" android:stateListAnimator="@null" android:text="从文件打开地图"
+                android:textAllCaps="false" android:textSize="15sp" android:textStyle="bold"
+                android:background="@drawable/btn_tonal" android:textColor="@color/cmm_tonal_text"
+                android:minHeight="52dp" android:layout_marginTop="18dp" android:paddingHorizontal="20dp"
+                android:layout_width="match_parent" android:layout_height="wrap_content"/>
+        </LinearLayout>
+
+        <LinearLayout android:id="@+id/statePanel" android:orientation="vertical" android:gravity="center_horizontal"
+            android:visibility="gone" android:paddingTop="32dp"
+            android:layout_width="match_parent" android:layout_height="wrap_content">
+            <FrameLayout android:id="@+id/statusBadge" android:background="@drawable/status_circle_transfer"
+                android:layout_width="68dp" android:layout_height="68dp">
+                <ImageView android:id="@+id/statusIcon" android:src="@drawable/ic_download"
+                    android:layout_gravity="center" android:contentDescription="@null"
+                    android:layout_width="34dp" android:layout_height="34dp"/>
+            </FrameLayout>
+            <TextView android:id="@+id/title" android:text="正在连接电脑…" android:textSize="24sp" android:textStyle="bold"
+                android:textColor="@color/cmm_ink" android:layout_marginTop="18dp" android:gravity="center"
+                android:layout_width="match_parent" android:layout_height="wrap_content"/>
+            <ProgressBar android:id="@+id/progress" style="?android:attr/progressBarStyleHorizontal" android:max="100"
+                android:progressTint="@color/cmm_primary" android:indeterminateTint="@color/cmm_primary"
+                android:visibility="gone" android:layout_marginTop="24dp"
+                android:layout_width="match_parent" android:layout_height="wrap_content"/>
+            <TextView android:id="@+id/status" android:gravity="center" android:textColor="@color/cmm_secondary"
+                android:textSize="15sp" android:lineSpacingExtra="4dp" android:paddingVertical="16dp"
+                android:accessibilityLiveRegion="polite"
+                android:layout_width="match_parent" android:layout_height="wrap_content"/>
+            <Button android:id="@+id/primary" android:stateListAnimator="@null" android:textAllCaps="false"
+                android:textSize="15sp" android:textStyle="bold"
+                android:background="@drawable/btn_primary" android:textColor="@color/cmm_on_primary"
+                android:visibility="gone" android:minHeight="52dp" android:layout_marginTop="8dp"
+                android:layout_width="match_parent" android:layout_height="wrap_content"/>
+            <Button android:id="@+id/cancel" style="@style/TextAction" android:text="取消接收"
+                android:layout_marginTop="6dp" android:visibility="gone"/>
+        </LinearLayout>
     </LinearLayout>
 </ScrollView>

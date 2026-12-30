@@ -4479,3 +4479,549 @@ msgstr "Od teraz dopasowuj automatycznie do okna"
 
 msgid "gui.theme.pair.unavailable"
 msgstr "Brak podglądu"
+
+msgid "ios.install.switch_apple"
+msgstr "Używasz iPhone’a lub iPada?"
+
+msgid "ios.install.choose_apple"
+msgstr "iPhone lub iPad"
+
+msgid "ios.install.skip"
+msgstr "Kontynuuj bez instalacji"
+
+msgid "ios.install.title"
+msgstr "Zainstaluj CMM"
+
+msgid "ios.install.heading"
+msgstr "Dodaj CMM do ekranu początkowego"
+
+msgid "ios.install.intro"
+msgstr "Wykonaj te czynności w Safari."
+
+msgid "ios.install.menu"
+msgstr "Stuknij menu po lewej stronie paska adresu w Safari."
+
+msgid "ios.install.share"
+msgstr "Stuknij „Udostępnij” w menu Safari."
+
+msgid "ios.install.home_screen"
+msgstr "Przesuń w górę menu udostępniania i stuknij „Do ekranu początkowego”."
+
+msgid "ios.install.add"
+msgstr "Włącz „Otwórz jako aplikację internetową” i stuknij „Dodaj” w prawym górnym rogu."
+
+msgid "ios.install.launch"
+msgstr "Otwórz CMM z ekranu początkowego"
+
+msgid "ios.install.connect"
+msgstr "Wpisz sześciznakowy kod wyświetlony na komputerze lub stuknij nazwę komputera, aby odebrać mapę."
+
+msgid "ios.install.switch_android"
+msgstr "Używasz Androida?"
+
+msgid "ios.install.open_guide"
+msgstr "Do ekranu początkowego"
+
+msgid "ios.install.label_share"
+msgstr "Udostępnij"
+
+msgid "ios.install.label_add"
+msgstr "Dodaj"
+
+msgid "ios.install.label_web_app"
+msgstr "Otwórz jako aplikację internetową"
+
+msgid "ios.phone.welcome"
+msgstr "Odkrywaj swoje miasto w dowolnym miejscu"
+
+msgid "ios.phone.open_browser"
+msgstr "Otwórz w przeglądarce"
+
+msgid "ios.phone.open_browser_hint"
+msgstr "Stuknij wielokropek (…) w prawym górnym rogu i wybierz „Otwórz w przeglądarce”."
+
+msgid "ios.phone.install_address"
+msgstr "Adres instalacji"
+
+msgid "ios.phone.copy_address"
+msgstr "Kopiuj adres instalacji"
+
+msgid "ios.phone.apk_download"
+msgstr "Pobierz na Androida"
+
+msgid "ios.phone.apk_checking"
+msgstr "Sprawdzanie instalatora…"
+
+msgid "ios.phone.apk_steps"
+msgstr "Instalacja"
+
+msgid "ios.phone.apk_open"
+msgstr "Otwórz CMM.apk z listy pobranych plików."
+
+msgid "ios.phone.apk_install"
+msgstr "Postępuj zgodnie ze wskazówkami systemu."
+
+msgid "ios.phone.apk_launch"
+msgstr "Otwórz CMM i wpisz sześcioznakowy kod wyświetlony na komputerze."
+
+msgid "ios.phone.map_title"
+msgstr "Mapa interaktywna"
+
+msgid "ios.phone.load_progress"
+msgstr "Postęp wczytywania mapy"
+
+msgid "ios.phone.back_files"
+msgstr "Wróć do Plików"
+
+msgid "ios.phone.view_diagnostics"
+msgstr "Pokaż diagnostykę"
+
+msgid "ios.phone.back_map"
+msgstr "Wróć do mapy"
+
+msgid "ios.phone.map"
+msgstr "Mapa"
+
+msgid "ios.phone.settings"
+msgstr "Ustawienia"
+
+msgid "ios.phone.receive_map"
+msgstr "Odbierz mapę"
+
+msgid "ios.phone.receive_hint"
+msgstr "Wpisz kod widoczny w oknie „Wyślij na telefon” na komputerze."
+
+msgid "ios.phone.connection_code"
+msgstr "Sześcioznakowy kod połączenia"
+
+msgid "ios.phone.current_computer"
+msgstr "Bieżący komputer"
+
+msgid "ios.phone.refresh"
+msgstr "Odśwież"
+
+msgid "ios.phone.manual_address"
+msgstr "Wpisz adres komputera"
+
+msgid "ios.phone.local_maps"
+msgstr "Mapy na tym urządzeniu"
+
+msgid "ios.phone.connecting"
+msgstr "Łączenie z komputerem…"
+
+msgid "ios.phone.cancel_receive"
+msgstr "Anuluj przesyłanie"
+
+msgid "ios.phone.open_map"
+msgstr "Otwórz mapę"
+
+msgid "ios.phone.download_files"
+msgstr "Pobierz do Plików"
+
+msgid "ios.phone.share_file"
+msgstr "Udostępnij plik"
+
+msgid "ios.phone.receive_another"
+msgstr "Odbierz inną mapę"
+
+msgid "ios.phone.receive_failed"
+msgstr "Przesyłanie nie powiodło się"
+
+msgid "ios.phone.retry"
+msgstr "Spróbuj ponownie"
+
+msgid "ios.phone.back"
+msgstr "Wstecz"
+
+msgid "ios.phone.open_files"
+msgstr "Otwórz mapę z Plików"
+
+msgid "ios.phone.close_map"
+msgstr "Zamknij mapę"
+
+msgid "ios.phone.diagnostics"
+msgstr "Diagnostyka uruchamiania"
+
+msgid "ios.phone.done"
+msgstr "Gotowe"
+
+msgid "ios.phone.prefer_smoothness"
+msgstr "Preferuj płynność"
+
+msgid "ios.phone.smoothness_hint"
+msgstr "Obniża rozdzielczość renderowania w bieżącej sesji. Wyłącz, aby przywrócić jakość eksportu."
+
+msgid "ios.phone.sample"
+msgstr "Mierz przez 8 sekund · Przesuń lub przybliż mapę"
+
+msgid "ios.phone.diagnostics_hint"
+msgstr "Dziennik jest przechowywany tylko na tej stronie. Sterowanie może działać przed zakończeniem renderowania."
+
+msgid "ios.phone.diagnostic_log"
+msgstr "Dziennik diagnostyki"
+
+msgid "ios.phone.no_map_opened"
+msgstr "CMM R7.1 · Nie otwarto jeszcze mapy"
+
+msgid "ios.phone.copy_diagnostics"
+msgstr "Kopiuj diagnostykę"
+
+msgid "ios.phone.receive_settings"
+msgstr "Ustawienia odbioru"
+
+msgid "ios.phone.connection"
+msgstr "Połączenie"
+
+msgid "ios.phone.auto_find"
+msgstr "Automatycznie szukaj bieżącego komputera"
+
+msgid "ios.phone.network_hint"
+msgstr "Połącz telefon i komputer z tą samą siecią lokalną. Aby zmienić komputer, sprawdź na nim adres sieci lokalnej."
+
+msgid "ios.phone.after_receive"
+msgstr "Po odebraniu mapy"
+
+msgid "ios.phone.auto_open"
+msgstr "Otwieraj mapy automatycznie"
+
+msgid "ios.phone.auto_cache"
+msgstr "Zapisuj mapy na tym urządzeniu"
+
+msgid "ios.phone.cache_hint"
+msgstr "Zapisane mapy możesz otwierać offline z ekranu głównego. Są pogrupowane według adresu komputera. Aby zachować je na dłużej, pobierz je do Plików."
+
+msgid "ios.phone.cancel"
+msgstr "Anuluj"
+
+msgid "ios.phone.connect_computer"
+msgstr "Połącz z komputerem"
+
+msgid "ios.phone.address_hint"
+msgstr "Wpisz adres sieci lokalnej z okna udostępniania na komputerze."
+
+msgid "ios.phone.local_address"
+msgstr "Adres sieci lokalnej"
+
+msgid "ios.phone.remove_local_map"
+msgstr "Usuń zapisaną mapę"
+
+msgid "ios.phone.remove"
+msgstr "Usuń"
+
+msgid "ios.phone.computer_error"
+msgstr "Nie udało się połączyć z komputerem."
+
+msgid "ios.phone.apk_unavailable"
+msgstr "Ten komputer nie udostępnia instalatora na Androida."
+
+msgid "ios.phone.apk_info"
+msgstr "Android 10 lub nowszy · {size}. Jeśli pobieranie się nie rozpocznie, stuknij przycisk powyżej."
+
+msgid "ios.phone.apk_error"
+msgstr "Nie udało się połączyć. Pozostaw okno udostępniania otwarte i odśwież stronę."
+
+msgid "ios.phone.copied"
+msgstr "Skopiowano"
+
+msgid "ios.phone.copy_address_fallback"
+msgstr "Naciśnij i przytrzymaj adres powyżej, aby go skopiować."
+
+msgid "ios.phone.sample_ready"
+msgstr "Pomiar zakończony · Pokaż wyniki"
+
+msgid "ios.phone.sampling"
+msgstr "Pomiar trwa · Przesuń lub przybliż mapę"
+
+msgid "ios.phone.sample_cancelled"
+msgstr "Pomiar anulowano, ponieważ aplikacja przeszła w tło."
+
+msgid "ios.phone.map_open_failed"
+msgstr "Nie udało się otworzyć mapy"
+
+msgid "ios.phone.map_retry"
+msgstr "Wróć do Plików i spróbuj ponownie."
+
+msgid "ios.phone.map_still_loading"
+msgstr "Mapa nadal się wczytuje. Poczekaj."
+
+msgid "ios.phone.map_preparing"
+msgstr "Przygotowywanie mapy…"
+
+msgid "ios.phone.map_finishing"
+msgstr "Prawie gotowe…"
+
+msgid "ios.phone.map_detail_error"
+msgstr "Nie udało się wczytać części zasobów mapy. Sprawdź diagnostykę."
+
+msgid "ios.phone.map_opening"
+msgstr "Otwieranie mapy…"
+
+msgid "ios.phone.desktop"
+msgstr "Komputer"
+
+msgid "ios.phone.standalone"
+msgstr "Aplikacja samodzielna"
+
+msgid "ios.phone.browser"
+msgstr "Przeglądarka"
+
+msgid "ios.phone.copy_report_fallback"
+msgstr "Przytrzymaj tekst powyżej, zaznacz całość i skopiuj."
+
+msgid "ios.phone.invalid_map"
+msgstr "Wybierz mapę HTML wyeksportowaną z CMM."
+
+msgid "ios.phone.files"
+msgstr "Pliki"
+
+msgid "ios.phone.download_error"
+msgstr "Nie udało się odebrać mapy. Otwórz ponownie okno udostępniania na komputerze."
+
+msgid "ios.phone.download_metadata"
+msgstr "Komputer nie podał nazwy lub rozmiaru mapy."
+
+msgid "ios.phone.download_incomplete"
+msgstr "Przesyłanie przerwane. Spróbuj ponownie."
+
+msgid "ios.phone.saved_map"
+msgstr "Zapisano na tym urządzeniu"
+
+msgid "ios.phone.temporary_map"
+msgstr "Otwarto tymczasowo"
+
+msgid "ios.phone.share_unavailable"
+msgstr "Udostępnianie niedostępne. Spróbuj pobrać mapę."
+
+msgid "ios.phone.download_hint"
+msgstr "Pobraną mapę znajdziesz w Plikach."
+
+msgid "ios.phone.remove_confirm"
+msgstr "Usunąć zapisaną mapę „{city}” z tego urządzenia?"
+
+msgid "ios.phone.map_current"
+msgstr "Aktualnie otwarta"
+
+msgid "ios.phone.cache_read_error"
+msgstr "Nie udało się odczytać zapisanej mapy. Odbierz ją ponownie lub otwórz z Plików."
+
+msgid "ios.phone.cache_remove_error"
+msgstr "Nie udało się usunąć zapisanej mapy."
+
+msgid "ios.phone.cache_list_error"
+msgstr "Nie udało się odczytać zapisanych map. Możesz otworzyć mapę z Plików."
+
+msgid "ios.phone.invalid_address"
+msgstr "Wpisz prawidłowy adres sieci lokalnej."
+
+msgid "ios.phone.finding_computer"
+msgstr "Szukanie komputera…"
+
+msgid "ios.phone.computer_preparing"
+msgstr "Komputer przygotowuje mapę…"
+
+msgid "ios.phone.computer_missing"
+msgstr "Nie znaleziono komputera. Sprawdź, czy oba urządzenia są w tej samej sieci, lub wpisz kod połączenia."
+
+msgid "ios.phone.check_code"
+msgstr "Sprawdź sześcioznakowy kod wyświetlony na komputerze."
+
+msgid "ios.phone.switch_hint"
+msgstr "Ten kod wskazuje {host} w sieci lokalnej. Stuknij poniżej, aby przełączyć połączenie."
+
+msgid "ios.phone.connect_host"
+msgstr "Połącz z {host}"
+
+msgid "ios.phone.code_mismatch"
+msgstr "Kody się nie zgadzają. Sprawdź sześcioznakowy kod na komputerze."
+
+msgid "ios.phone.computer_wait"
+msgstr "Komputer przygotowuje mapę. Spróbuj ponownie za chwilę."
+
+msgid "ios.phone.connect_error"
+msgstr "Nie udało się połączyć. Sprawdź sieć i okno udostępniania na komputerze."
+
+msgid "ios.phone.receiving_city"
+msgstr "Odbieranie mapy {city}"
+
+msgid "ios.phone.saving_map"
+msgstr "Zapisywanie na tym urządzeniu…"
+
+msgid "ios.phone.receipt_saved"
+msgstr "Zapisano na tym urządzeniu · {size}"
+
+msgid "ios.phone.receipt_received"
+msgstr "Odebrano · {size}"
+
+msgid "ios.phone.save_failed"
+msgstr "Nie udało się zapisać mapy. Możesz ją otworzyć lub pobrać do Plików."
+
+msgid "ios.phone.connection_lost"
+msgstr "Utracono połączenie. Sprawdź sieć na komputerze i telefonie."
+
+msgid "ios.phone.population"
+msgstr "Ludność {count}"
+
+msgid "ios.phone.buildings"
+msgstr "Budynki {count}"
+
+msgid "ios.phone.canvas_stats"
+msgstr "DPR {ratio} · Obszar rysowania {width}×{height} · Skala renderowania {scale}"
+
+msgid "ios.phone.solid_tray"
+msgstr "Nieprzezroczyste tło paska narzędzi"
+
+msgid "ios.phone.moving"
+msgstr "W ruchu"
+
+msgid "ios.phone.idle"
+msgstr "W spoczynku"
+
+msgid "ios.phone.readiness"
+msgstr "Gotowość mapy/kafelków/stylu {states}"
+
+msgid "ios.phone.yes"
+msgstr "Tak"
+
+msgid "ios.phone.no"
+msgstr "Nie"
+
+msgid "ios.phone.sample_frames"
+msgstr "{seconds} s · Mapa {fps} kl./s · Klatki z ruchem: {moving} (zmiana powiększenia: {zoom})"
+
+msgid "ios.phone.sample_intervals"
+msgstr "Odstępy między klatkami P95 / maks. {intervals}"
+
+msgid "ios.phone.sample_no_data"
+msgstr "Za mało próbek"
+
+msgid "ios.phone.sample_raf"
+msgstr "rAF strony {fps}/s · P95 / maks. {p95} / {max} ms · >50 ms: {long}"
+
+msgid "ios.phone.sample_long"
+msgstr "{p95} / {max} ms · >50 ms: {long}"
+
+msgid "ios.phone.resource_metrics"
+msgstr "Manifest silnika {manifest} ms · Zasoby początkowe {resources} ms · Skonfigurowane workery {workers}"
+
+msgid "ios.phone.map_count"
+msgstr "{count}"
+
+msgid "ios.phone.stage.observing"
+msgstr "Połączono z silnikiem mapy"
+
+msgid "ios.phone.stage.tile"
+msgstr "Odebrano kafelek z zawartością"
+
+msgid "ios.phone.stage.drawn"
+msgstr "Wyrenderowano pierwszą klatkę po odebraniu kafelka"
+
+msgid "ios.phone.stage.detailError"
+msgstr "Nie udało się wczytać części zasobów sceny"
+
+msgid "ios.phone.stage.start"
+msgstr "Przygotowanie do otwarcia mapy"
+
+msgid "ios.phone.stage.navigating"
+msgstr "Otwieranie środowiska izolowanego"
+
+msgid "ios.phone.stage.bootstrap"
+msgstr "Uruchomiono środowisko izolowane"
+
+msgid "ios.phone.stage.probe"
+msgstr "Rozpoczęto analizę mapy"
+
+msgid "ios.phone.stage.parsed"
+msgstr "Odczytano plik. Oczekiwanie na moduł mapy."
+
+msgid "ios.phone.stage.applied"
+msgstr "Zastosowano scenę początkową. Oczekiwanie na renderowanie."
+
+msgid "ios.phone.stage.presented"
+msgstr "Zasoby sceny wczytane. Silnik mapy jest bezczynny."
+
+msgid "ios.phone.stage.noBridge"
+msgstr "To środowisko nie może zgłosić gotowości mapy"
+
+msgid "ios.phone.stage.skin"
+msgstr "Uruchomiono skrypt dostosowujący"
+
+msgid "ios.phone.stage.mount"
+msgstr "Załadowano narzędzia"
+
+msgid "ios.phone.stage.dom"
+msgstr "Przeanalizowano dokument"
+
+msgid "ios.phone.stage.scene"
+msgstr "Wczytano dane sceny"
+
+msgid "ios.phone.stage.viewer"
+msgstr "Uruchomiono moduł mapy"
+
+msgid "ios.phone.stage.canvas"
+msgstr "Utworzono obszar rysowania mapy"
+
+msgid "ios.phone.stage.load"
+msgstr "Zdarzenie wczytania dokumentu"
+
+msgid "ios.phone.stage.frameLoad"
+msgstr "Zdarzenie wczytania ramki"
+
+msgid "ios.phone.stage.gl2"
+msgstr "Utworzono kontekst WebGL 2"
+
+msgid "ios.phone.stage.gl1"
+msgstr "Utworzono kontekst WebGL 1"
+
+msgid "ios.phone.stage.worker"
+msgstr "Utworzono worker"
+
+msgid "ios.phone.stage.workerReply"
+msgstr "Worker odpowiedział"
+
+msgid "ios.phone.stage.ready"
+msgstr "Sterowanie mapą gotowe"
+
+msgid "ios.phone.stage.slow"
+msgstr "Sterowanie nadal nie jest gotowe po 10 sekundach"
+
+msgid "ios.phone.stage.streamFail"
+msgstr "Nie udało się odczytać mapy. Wybierz kompletną mapę CMM z Plików."
+
+msgid "ios.phone.stage.frameFail"
+msgstr "Nie udało się wczytać ramki"
+
+msgid "ios.phone.stage.error"
+msgstr "Błąd skryptu"
+
+msgid "ios.phone.stage.scriptFail"
+msgstr "Nie udało się wczytać skryptu"
+
+msgid "ios.phone.stage.resourceFail"
+msgstr "Nie udało się wczytać zasobu"
+
+msgid "ios.phone.stage.rejection"
+msgstr "Nieobsłużone odrzucenie Promise"
+
+msgid "ios.phone.stage.glFail"
+msgstr "Nie udało się utworzyć kontekstu WebGL"
+
+msgid "ios.phone.stage.glLost"
+msgstr "Utracono kontekst WebGL"
+
+msgid "ios.phone.stage.glRestored"
+msgstr "Przywrócono kontekst WebGL"
+
+msgid "ios.phone.stage.noWorker"
+msgstr "Workery niedostępne"
+
+msgid "ios.phone.stage.workerFail"
+msgstr "Nie udało się utworzyć workera"
+
+msgid "ios.phone.stage.workerError"
+msgstr "Błąd workera"
+
+msgid "ios.phone.stage.viewerError"
+msgstr "Silnik mapy zgłosił błąd"
+
+msgid "ios.phone.stage.csp"
+msgstr "Zablokowane przez zasady bezpieczeństwa treści"

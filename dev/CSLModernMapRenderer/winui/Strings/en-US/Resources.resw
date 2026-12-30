@@ -4714,19 +4714,25 @@ Do you want to save your current changes?</value></data>
   <data name="Growth_GifDescription" xml:space="preserve"><value>Export the selected progress range</value></data>
   <data name="Growth_Limits" xml:space="preserve"><value>See surviving buildings, roads, and tracks appear in construction order. Rebuilt roads, terrain, and water use their state at export. Demolitions, rebuilding, and in-game dates cannot be recovered. In Cities: Skylines II, building order is estimated from current road connections.</value></data>
   <data name="Growth_DisplayFailed" xml:space="preserve"><value>The replay map could not be displayed. The normal map is available again.</value></data>
+  <data name="Phone_Install" xml:space="preserve"><value>Install CMM</value></data>
+  <data name="Phone_Network" xml:space="preserve"><value>Local network address</value></data>
   <data name="Phone_Send" xml:space="preserve"><value>Send to phone</value></data>
   <data name="Phone_NoNetwork" xml:space="preserve"><value>Connect to a local network before sending to your phone.</value></data>
   <data name="Phone_Emulator" xml:space="preserve"><value>Local Android emulator</value></data>
-  <data name="Phone_Create" xml:space="preserve"><value>Create QR code</value></data>
   <data name="Phone_Close" xml:space="preserve"><value>Close</value></data>
-  <data name="Phone_Hint" xml:space="preserve"><value>Scan with CMM on your phone. Use a trusted local network only. Transfers are unencrypted.</value></data>
   <data name="Phone_Preparing" xml:space="preserve"><value>Preparing map…</value></data>
-  <data name="Phone_Wait" xml:space="preserve"><value>{0:F1} MiB · Scan within {1} s</value></data>
-  <data name="Phone_Sent" xml:space="preserve"><value>Map sent. Check the result on your phone.</value></data>
-  <data name="Phone_Expired" xml:space="preserve"><value>QR code expired. Create a new one.</value></data>
-  <data name="Phone_Failed" xml:space="preserve"><value>Transfer interrupted. Scan again.</value></data>
   <data name="BuildingCategory_EditAreaColors" xml:space="preserve"><value>Edit building category colors</value></data>
   <data name="Layer_NaturalLandscape" xml:space="preserve">
     <value>Natural Landscape</value>
   </data>
+  <data name="Phone_InstallGuide" xml:space="preserve"><value>Scan with your phone camera to install CMM</value></data>
+  <data name="Phone_Hint" xml:space="preserve"><value>Keep this window open and both devices on the same network.</value></data>
+  <data name="Phone_Connect" xml:space="preserve"><value>Enter the code in CMM on your phone or select this computer.</value></data>
+  <data name="Phone_Waiting" xml:space="preserve"><value>Waiting for your phone</value></data>
+  <data name="Phone_Sent" xml:space="preserve"><value>Map sent</value></data>
+  <data name="Phone_Failed" xml:space="preserve"><value>Transfer interrupted. Retry on your phone.</value></data>
+  <data name="Phone_Retry" xml:space="preserve"><value>Retry</value></data>
+  <data name="Phone_Back" xml:space="preserve"><value>Back to map</value></data>
+  <data name="Phone_Generating" xml:space="preserve"><value>Generating map…</value></data>
+  <data name="Phone_Packing" xml:space="preserve"><value>Packaging map…</value></data>
 </root>

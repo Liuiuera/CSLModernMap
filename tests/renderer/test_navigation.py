@@ -238,7 +238,9 @@ def test_oneway_loop_uses_occurrence_distance_and_shared_endpoint(node_router):
 
 
 def test_export_embeds_navigation_and_escapes_road_names(tmp_path):
-    from html.parser import HTMLParser
+    import base64
+    import gzip
+    from tools.dualbay.export_html import read_export_html
     from csmodernmap.preview_scene import PreviewSceneBundle
     from csmodernmap.web_export_v2 import payload_from_preview_bundle, render_export_html
 
@@ -255,12 +257,14 @@ def test_export_embeds_navigation_and_escapes_road_names(tmp_path):
     for name in ("index-test.js", "index-test.css", "maplibre-gl-csp-worker.js"):
         (assets / name).write_text("", encoding="utf8")
     (viewer / "preview-errors.js").write_text("", encoding="utf8")
-    class Parser(HTMLParser):
-        count = 0
-        def handle_starttag(self, tag, attrs):
-            self.count += tag == "script"
-    parser = Parser(); parser.feed(render_export_html(payload, viewer))
-    assert parser.count == 4
+    payload["manifest"]["watermark"] = {"text": '</SCRIPT><script>alert("wm")</script>'}
+    html_out = render_export_html(payload, viewer, city='</SCRIPT><script>alert("city")</script>')
+    assert "<script>alert(" not in html_out
+    scene = read_export_html(html_out)
+    packed = scene["embedded"]["sources"]["navigation.json"]["gzip"]
+    navigation = json.loads(gzip.decompress(base64.b64decode(packed)))
+    assert navigation["edges"][0]["name"] == source.networks[0].display_name
+    assert scene["manifest"]["watermark"] == payload["manifest"]["watermark"]
 
 
 @pytest.mark.parametrize("region", [None, [30, -10, 90, 10]])

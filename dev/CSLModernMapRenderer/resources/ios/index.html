@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="CMM">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" sizes="180x180" href="/icon.png?v=2">
+<link rel="icon" href="/icon.png?v=2">
+<title>CMM</title>
+<style>{{app.css}}</style>
+<body>
+<section id="welcome" hidden>
+  <img class="app-icon" src="/icon.png?v=2" alt="" width="80" height="80">
+  <h1>CMM</h1>
+  <p id="intro" data-i18n="ios.phone.welcome"></p>
+  <div id="embedded" hidden>
+    <h2 data-i18n="ios.phone.open_browser"></h2>
+    <p data-i18n="ios.phone.open_browser_hint"></p>
+    <input readonly id="url" data-i18n-aria-label="ios.phone.install_address">
+    <button class="primary" id="copyUrl" data-i18n="ios.phone.copy_address"></button>
+  </div>
+  <div id="android" hidden>
+    <a class="primary" href="/CMM.apk" download id="apk" hidden data-i18n="ios.phone.apk_download"></a>
+    <p id="version" role="status" data-i18n="ios.phone.apk_checking"></p>
+    <h2 data-i18n="ios.phone.apk_steps"></h2>
+    <ol>
+      <li data-i18n="ios.phone.apk_open"></li>
+      <li data-i18n="ios.phone.apk_install"></li>
+      <li data-i18n="ios.phone.apk_launch"></li>
+    </ol>
+    <button id="switchApple" data-i18n="ios.install.switch_apple"></button>
+  </div>
+  <div id="platform" hidden>
+    <button class="primary" id="chooseAndroid">Android</button>
+    <button id="chooseApple" data-i18n="ios.install.choose_apple"></button>
+  </div>
+</section>
+<dialog id="installation">
+<header><button class="close" data-i18n="ios.install.skip"></button><strong data-i18n="ios.install.title"></strong></header>
+<section id="guide">
+  <h1 data-i18n="ios.install.heading"></h1>
+  <p data-i18n="ios.install.intro"></p>
+  <ol>
+    <li><span data-i18n="ios.install.menu"></span>
+      <img src="/install-1.png" width="1179" height="257" alt="">
+    </li>
+    <li><span data-i18n="ios.install.share"></span>
+      <div class="guide-shot" aria-hidden="true">
+        <img src="/install-2.png?v=2" width="1179" height="520" alt="">
+        <span class="guide-share" data-i18n="ios.install.label_share"></span>
+      </div>
+    </li>
+    <li><span data-i18n="ios.install.home_screen"></span>
+      <div class="guide-shot" aria-hidden="true">
+        <img src="/install-3.png?v=2" width="1179" height="522" alt="">
+        <span class="guide-home" data-i18n="ios.install.open_guide"></span>
+      </div>
+    </li>
+    <li><span data-i18n="ios.install.add"></span>
+      <div class="guide-shot" aria-hidden="true">
+        <img src="/install-4.png?v=2" width="1179" height="963" alt="">
+        <span class="guide-title" data-i18n="ios.install.open_guide"></span>
+        <span class="guide-add" data-i18n="ios.install.label_add"></span>
+        <span class="guide-web-app" data-i18n="ios.install.label_web_app"></span>
+      </div>
+    </li>
+  </ol>
+  <div class="next"><img src="/icon.png?v=2" width="50" height="50" alt="">
+    <div><strong data-i18n="ios.install.launch"></strong><p data-i18n="ios.install.connect"></p></div>
+  </div>
+  <button id="switchAndroid" data-i18n="ios.install.switch_android"></button>
+</section>
+</dialog>
+<main hidden>
+  <iframe data-i18n-title="ios.phone.map_title" sandbox="allow-scripts" hidden></iframe>
+  <section id="startup" hidden>
+    <p id="stage" role="status"></p>
+    <progress id="progress" data-i18n-aria-label="ios.phone.load_progress"></progress>
+    <p id="problem" role="alert"></p>
+    <button id="recovery" data-i18n="ios.phone.back_files"></button>
+    <button data-open="diagnostics" data-i18n="ios.phone.view_diagnostics"></button>
+  </section>
+  <button id="sampling" data-open="diagnostics" hidden></button>
+  <section id="home">
+    <header>
+      <button id="resume" hidden data-i18n-aria-label="ios.phone.back_map">{{icon.arrow-back-up}}<span data-i18n="ios.phone.map"></span></button>
+      <button data-open="settings" data-i18n-aria-label="ios.phone.settings">{{icon.settings}}</button>
+    </header>
+    <section id="receive">
+      <div id="connect">
+        <img class="app-icon" src="/icon.png?v=2" alt="" width="68" height="68">
+        <h1 data-i18n="ios.phone.receive_map"></h1>
+        <p data-i18n="ios.phone.receive_hint"></p>
+        <div id="codeBox">
+          <div id="digits" aria-hidden="true"><span>—</span><span>—</span><span>—</span><span>—</span><span>—</span><span>—</span></div>
+          <input id="code" autocapitalize="characters" autocorrect="off" spellcheck="false" autocomplete="off" data-i18n-aria-label="ios.phone.connection_code">
+        </div>
+        <p id="codeError" role="status"></p>
+        <div id="switchHostBox" hidden>
+          <p id="switchHostHint"></p>
+          <button id="switchHost" class="primary"></button>
+        </div>
+        <section id="nearby">
+          <div class="section-title"><span data-i18n="ios.phone.current_computer"></span><button id="refresh" data-i18n="ios.phone.refresh"></button></div>
+          <button id="computer" class="row" hidden>{{icon.receive}}<span><strong></strong><small></small></span></button>
+          <p id="discovery" role="status"></p>
+        </section>
+        <button id="manual" data-i18n="ios.phone.manual_address"></button>
+        <section id="cached" hidden>
+          <div class="section-title"><span data-i18n="ios.phone.local_maps"></span><span id="mapCount"></span></div>
+          <div id="maps" class="grouped-list"></div>
+        </section>
+      </div>
+      <div id="transfer" hidden>
+        <div class="status-badge transfer">{{icon.receive}}</div>
+        <h1 data-i18n="ios.phone.connecting"></h1>
+        <progress data-i18n-aria-label="ios.phone.receive_map"></progress>
+        <p id="transferDetail" role="status"></p>
+        <button id="cancel" data-i18n="ios.phone.cancel_receive"></button>
+      </div>
+      <div id="received" hidden>
+        <div class="status-badge success">{{icon.check}}</div>
+        <h1></h1>
+        <p id="size"></p>
+        <p id="receivedNote" role="status"></p>
+        <button id="temporary" class="primary" data-i18n="ios.phone.open_map"></button>
+        <a id="download" data-i18n="ios.phone.download_files"></a>
+        <button id="shareFile" hidden data-i18n="ios.phone.share_file"></button>
+        <button id="again" data-i18n="ios.phone.receive_another"></button>
+      </div>
+      <div id="failed" hidden>
+        <div class="status-badge error">{{icon.alert}}</div>
+        <h1 data-i18n="ios.phone.receive_failed"></h1>
+        <p id="failedReason" role="alert"></p>
+        <button id="retry" class="primary" data-i18n="ios.phone.retry"></button>
+        <button id="failedBack" data-i18n="ios.phone.back"></button>
+      </div>
+    </section>
+    <div id="homeActions">
+      <input id="picker" type="file" accept=".html,.htm,text/html" hidden>
+      <button class="action row" id="open">{{icon.library}}<span data-i18n="ios.phone.open_files"></span></button>
+      <button class="action row" id="installApp" hidden>{{icon.receive}}<span data-i18n="ios.install.open_guide"></span></button>
+      <p id="notice" role="alert"></p>
+      <div id="session" hidden><span></span><button id="release" data-i18n="ios.phone.close_map"></button></div>
+      <button id="diagnose" data-open="diagnostics" hidden data-i18n="ios.phone.diagnostics"></button>
+    </div>
+  </section>
+</main>
+<dialog id="diagnostics">
+  <header><button class="close" data-i18n="ios.phone.done"></button><strong data-i18n="ios.phone.diagnostics"></strong></header>
+  <p id="background" role="status"></p>
+  <section id="tools" hidden>
+    <p id="canvasInfo"></p>
+    <label><span data-i18n="ios.phone.prefer_smoothness"></span><input type="checkbox" id="smooth"></label>
+    <p data-i18n="ios.phone.smoothness_hint"></p>
+    <button class="primary" id="sample" data-i18n="ios.phone.sample"></button>
+    <p id="sampleResult"></p>
+  </section>
+  <p data-i18n="ios.phone.diagnostics_hint"></p>
+  <textarea data-i18n-aria-label="ios.phone.diagnostic_log" id="report" readonly data-i18n="ios.phone.no_map_opened"></textarea>
+  <button id="copy" class="primary" data-i18n="ios.phone.copy_diagnostics"></button>
+  <p id="copyResult" role="status"></p>
+</dialog>
+<dialog id="settings">
+  <header><button class="close" data-i18n="ios.phone.done"></button><strong data-i18n="ios.phone.receive_settings"></strong></header>
+  <h2 data-i18n="ios.phone.connection"></h2>
+  <label><span data-i18n="ios.phone.auto_find"></span><input type="checkbox" role="switch" id="autoFind" checked></label>
+  <button class="row" id="addressButton" data-i18n="ios.phone.manual_address"></button>
+  <p data-i18n="ios.phone.network_hint"></p>
+  <h2 data-i18n="ios.phone.after_receive"></h2>
+  <label><span data-i18n="ios.phone.auto_open"></span><input type="checkbox" role="switch" id="autoOpen"></label>
+  <label><span data-i18n="ios.phone.auto_cache"></span><input type="checkbox" role="switch" id="autoCache" checked></label>
+  <p data-i18n="ios.phone.cache_hint"></p>
+</dialog>
+<dialog id="address">
+  <header><button class="close" data-i18n="ios.phone.cancel"></button><strong data-i18n="ios.phone.connect_computer"></strong></header>
+  <p data-i18n="ios.phone.address_hint"></p>
+  <input id="ip" placeholder="192.168.0.104" inputmode="decimal" data-i18n-aria-label="ios.phone.local_address">
+  <p id="ipError" role="alert"></p>
+  <button id="visit" class="primary" data-i18n="ios.phone.connect_computer"></button>
+</dialog>
+<dialog id="confirmRemove">
+  <header><button class="close" data-i18n="ios.phone.cancel"></button><strong data-i18n="ios.phone.remove_local_map"></strong></header>
+  <p id="removeMessage"></p>
+  <button id="confirmRemoveBtn" class="primary destructive" data-i18n="ios.phone.remove"></button>
+</dialog>
+<script>{{app.js}}</script>
+</body></html>

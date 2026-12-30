@@ -19,12 +19,22 @@ from .export_region import output_rotation
 # Vite 哈希产物文件名（index-*.js / index-*.css / maplibre-gl-csp-worker.js）
 _JS_RE = re.compile(r'src="\./assets/(index-[^"]+\.js)"')
 _CSS_RE = re.compile(r'href="\./assets/(index-[^"]+\.css)"')
-_FEATURE_COLOR_FIELDS = {"buildings.geojson": "poiColor", "pois.geojson": "labelColor",
-                         "transitViewPois.geojson": "labelColor"}
+_FEATURE_COLOR_FIELDS = {
+    "buildings.geojson": ("poiColor", "outerPoiColor"),
+    "functionalAreas.geojson": ("poiColor",),
+    "pois.geojson": ("labelColor",),
+    "transitViewPois.geojson": ("labelColor",),
+}
+_SCENE_TAG_START = '<script type="application/json" id="cmm-scene">'
 
 
 def _json_text(value: Any) -> str:
     return json.dumps(value, ensure_ascii=False, separators=(",", ":"))
+
+
+def _safe_json_script(value: Any) -> str:
+    """生成合法 RFC 8259 JSON 并转义 '<'，既可安全内联于 <script type=application/json> 又可按原始字节流直读。"""
+    return _json_text(value).replace("<", "\\u003c")
 
 
 def _escape_script(text: str) -> str:
@@ -211,32 +221,6 @@ def render_export_html(payload: dict, viewer_dist: Path, city: str = "") -> str:
     return "".join(_html_parts(payload, viewer_dist, city))
 
 
-def _json_parts(value, sources=(), geo=None):
-    """仅在完整的 JSON 项之间切分，保留字典顺序和数字精度。"""
-    is_source_table = any(value is table for table in sources)
-    if isinstance(value, list) and len(value) > 512:
-        yield "["
-        for start in range(0, len(value), 512):
-            if start:
-                yield ","
-            yield _json_text(value[start:start+512])[1:-1]
-        yield "]"
-    elif isinstance(value, dict) and (is_source_table or (
-            len(value) <= 64 and all(isinstance(k, str) for k in value))):
-        yield "{"
-        for i, (key, item) in enumerate(value.items()):
-            if i:
-                yield ","
-            yield _json_text(key) + ":"
-            if is_source_table:
-                yield from _source_parts(key, item, geo)
-            else:
-                yield from _json_parts(item, sources, geo)
-        yield "}"
-    else:
-        yield _json_text(value)
-
-
 def _export_source(source, geo):
     if isinstance(source, Path):
         from .export_clip import clip_collection
@@ -246,15 +230,45 @@ def _export_source(source, geo):
     return source
 
 
-def _source_parts(name, source, geo):
+def _encode_source_gzip_b64(source: Any, geo) -> str:
     source = _export_source(source, geo)
-    # Compress each source independently. The viewer opens optional layers on demand.
     raw = source if isinstance(source, str) else _json_text(source)
     packed = gzip.compress(raw.encode("utf-8"), compresslevel=3, mtime=0)
-    yield '{"gzip":"' + base64.b64encode(packed).decode("ascii") + '"}'
+    return base64.b64encode(packed).decode("ascii")
 
 
-def _html_parts(payload, viewer_dist, city):
+def _strip_data_uri_b64(data_uri: str) -> tuple[str, str]:
+    if data_uri.startswith("data:") and ";base64," in data_uri:
+        header, b64 = data_uri.split(";base64,", 1)
+        return header[5:], b64
+    return "image/png", data_uri
+
+
+def city_summary(document):
+    counters = document.metadata.counters
+    buildings = document.buildings
+    values = {"population": counters.get("population"),
+              "buildings": len(buildings) if buildings else counters.get("buildings")}
+    return {key: value for key, value in values.items() if type(value) is int and value >= 0}
+
+
+_MAP_LOADING = {
+    "en": ("Opening the map…", "Preparing the map…", "Almost done…", "Could not open the map."),
+    "zh-CN": ("正在打开地图…", "正在准备地图…", "即将完成…", "无法打开地图。"),
+    "zh-TW": ("正在開啟地圖…", "正在準備地圖…", "即將完成…", "無法開啟地圖。"),
+    "de": ("Karte wird geöffnet…", "Karte wird vorbereitet…", "Fast fertig…", "Die Karte konnte nicht geöffnet werden."),
+    "es": ("Abriendo el mapa…", "Preparando el mapa…", "Ya casi está…", "No se pudo abrir el mapa."),
+    "fr": ("Ouverture de la carte…", "Préparation de la carte…", "Presque terminé…", "Impossible d’ouvrir la carte."),
+    "it": ("Apertura della mappa…", "Preparazione della mappa…", "Quasi fatto…", "Impossibile aprire la mappa."),
+    "ja": ("地図を開いています…", "地図を準備しています…", "まもなく完了します…", "地図を開けませんでした。"),
+    "ko": ("지도를 여는 중…", "지도를 준비하는 중…", "곧 완료됩니다…", "지도를 열 수 없습니다."),
+    "pl": ("Otwieranie mapy…", "Przygotowywanie mapy…", "Prawie gotowe…", "Nie udało się otworzyć mapy."),
+    "pt-BR": ("Abrindo o mapa…", "Preparando o mapa…", "Quase pronto…", "Não foi possível abrir o mapa."),
+    "ru": ("Открываем карту…", "Подготавливаем карту…", "Почти готово…", "Не удалось открыть карту."),
+}
+
+
+def _html_parts(payload, viewer_dist, city, summary=None):
     try:
         _, assets = viewer_assets(viewer_dist)
         js, css, worker, startup_errors = (p.read_text(encoding="utf-8") for p in assets)
@@ -270,11 +284,49 @@ def _html_parts(payload, viewer_dist, city):
         notice = path.read_text(encoding="utf-8") if path.is_file() else ""
         notices.append(f"<!-- {label}\n{notice}\n-->")
     licenses = "\n".join(notices)
+    # Keep the city details in the first block so a local library can read them without loading the scene.
+    details = _safe_json_script({"city": city, **(summary or {})})
+    opening, preparing, finishing, failed = map(escape, _MAP_LOADING.get(i18n.LANG, _MAP_LOADING["en"]))
+    manifest = payload["manifest"]
+    geo = manifest["world"]["geoBounds"] if "exportRegion" in manifest else None
+    embedded = payload["embedded"]
+    image_mimes: dict[str, str] = {}
+    image_chunks: list[tuple[str, str]] = []
+    for img_name, uri in embedded["images"].items():
+        mime, b64 = _strip_data_uri_b64(uri)
+        image_mimes[img_name] = mime
+        image_chunks.append((f"image:{img_name}", b64))
+
+    scene_meta: dict[str, Any] = {
+        "format": "cmm-chunks-v1",
+        "manifest": manifest,
+        "poiAtlasIndex": embedded["poiAtlasIndex"],
+        "sources": list(embedded["sources"].keys()),
+        "images": image_mimes,
+    }
+    paired = payload.get("pairedTheme")
+    paired_image_chunks: list[tuple[str, str]] = []
+    if paired:
+        p_emb = paired["embedded"]
+        p_img_mimes: dict[str, str] = {}
+        for img_name, uri in p_emb["images"].items():
+            mime, b64 = _strip_data_uri_b64(uri)
+            p_img_mimes[img_name] = mime
+            paired_image_chunks.append((f"paired-image:{img_name}", b64))
+        scene_meta["pairedTheme"] = {
+            "dark": paired["dark"],
+            "manifest": paired["manifest"],
+            "poiAtlasIndex": p_emb["poiAtlasIndex"],
+            "sources": list(p_emb["sources"].keys()),
+            "images": p_img_mimes,
+        }
+
     yield f"""<!DOCTYPE html>
 <html lang="{escape(i18n.LANG, quote=True)}">
 <head>
-{licenses}
 <meta charset="UTF-8">
+<script type="application/json" id="cmm-city">{details}</script>
+{licenses}
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>{escape(title)}</title>
 <style>
@@ -284,19 +336,24 @@ def _html_parts(payload, viewer_dist, city):
 <body>
 <div id="map"></div>
 <div id="selection" aria-hidden="true"></div>
-<div id="status" hidden></div>
+<div id="status" role="status" data-loading data-load-preparing="{preparing}"
+     data-load-finishing="{finishing}" data-load-failed="{failed}">{opening}</div>
 <script>{_escape_script(startup_errors)}</script>
 <script>window.__CSL_SCENE_WORKER_SRC__={worker_json};</script>
-<script>window.__CSL_SCENE__="""
-    manifest = payload["manifest"]
-    geo = manifest["world"]["geoBounds"] if "exportRegion" in manifest else None
-    sources = (payload["embedded"]["sources"],)
-    if paired := payload.get("pairedTheme"):
-        sources += (paired["embedded"]["sources"],)
-    for part in _json_parts(payload, sources, geo):
-        yield _escape_script(part)
-    yield f""";</script>
-<script type="module">{_escape_script(js)}</script>
+{_SCENE_TAG_START}{_safe_json_script(scene_meta)}</script>
+"""
+    for name, src in embedded["sources"].items():
+        b64 = _encode_source_gzip_b64(src, geo)
+        yield f'<script type="application/octet-stream" data-cmm-chunk="source:{escape(name, quote=True)}">{b64}</script>\n'
+    for chunk_id, b64 in image_chunks:
+        yield f'<script type="application/octet-stream" data-cmm-chunk="{escape(chunk_id, quote=True)}">{b64}</script>\n'
+    if paired:
+        for name, src in paired["embedded"]["sources"].items():
+            b64 = _encode_source_gzip_b64(src, geo)
+            yield f'<script type="application/octet-stream" data-cmm-chunk="paired-source:{escape(name, quote=True)}">{b64}</script>\n'
+        for chunk_id, b64 in paired_image_chunks:
+            yield f'<script type="application/octet-stream" data-cmm-chunk="{escape(chunk_id, quote=True)}">{b64}</script>\n'
+    yield f"""<script type="module">{_escape_script(js)}</script>
 </body>
 </html>
 """
@@ -308,7 +365,9 @@ def _same_resource(first, second):
     return first == second
 
 
-def _feature_color_override(shared, alternate, field, geo):
+def _feature_color_override(shared, alternate, fields, geo):
+    if isinstance(fields, str):
+        fields = (fields,)
     shared = _export_source(shared, geo)
     alternate = _export_source(alternate, geo)
     base_features = shared["features"]
@@ -318,17 +377,32 @@ def _feature_color_override(shared, alternate, field, geo):
     if {k: v for k, v in shared.items() if k != "features"} != {
             k: v for k, v in alternate.items() if k != "features"}:
         return alternate
-    colors = []
+    field_set = set(fields)
     for base, other in zip(base_features, other_features):
         if {k: v for k, v in base.items() if k != "properties"} != {
                 k: v for k, v in other.items() if k != "properties"}:
             return alternate
         base_props, other_props = base["properties"], other["properties"]
-        if base_props.keys() != other_props.keys() or any(
-                value != other_props[k] for k, value in base_props.items() if k != field):
+        if (base_props.keys() - field_set) != (other_props.keys() - field_set):
             return alternate
-        colors.append(other_props.get(field))
-    return {"featureColorField": field, "colors": colors}
+        if any(base_props[k] != other_props[k] for k in (base_props.keys() - field_set)):
+            return alternate
+    changed_fields = [
+        f for f in fields
+        if any(b["properties"].get(f) != o["properties"].get(f)
+               for b, o in zip(base_features, other_features))
+    ]
+    if not changed_fields:
+        return None
+    if len(changed_fields) == 1:
+        field = changed_fields[0]
+        return {"featureColorField": field, "colors": [o["properties"].get(field) for o in other_features]}
+    return {
+        "featureColorFields": {
+            field: [o["properties"].get(field) for o in other_features]
+            for field in changed_fields
+        }
+    }
 
 
 def _add_paired_theme(payload, alternate, dark):
@@ -344,12 +418,14 @@ def _add_paired_theme(payload, alternate, dark):
                     continue
                 if section == "sources" and name in _FEATURE_COLOR_FIELDS:
                     data = _feature_color_override(shared[name], data, _FEATURE_COLOR_FIELDS[name], geo)
+                    if data is None:
+                        continue
             differences[name] = data
         alternate["embedded"][section] = differences
     payload["pairedTheme"] = {"dark": dark, **alternate}
 
 
-def export_preview_bundle(bundle, city: str, out_path, *,
+def export_preview_bundle(bundle, city: str, out_path, *, summary=None,
                           theme: dict[str, Any] | None = None,
                           visibility: dict[str, bool] | None = None,
                           region=None, rotation: Any = None, view: dict | None = None,
@@ -376,7 +452,7 @@ def export_preview_bundle(bundle, city: str, out_path, *,
     temporary = Path(stream.name)
     try:
         with stream:
-            for part in _html_parts(payload, viewer_dist, city):
+            for part in _html_parts(payload, viewer_dist, city, summary):
                 check_cancel()
                 stream.write(part)
         temporary.replace(out)

@@ -24,8 +24,8 @@ import {SearchMap} from './search-map';
 import type {SearchFeature} from './preview-search';
 import { queryRenderedFeatures, queryRenderedFeaturesOnce, setFeatureQueryErrorHandler } from './rendered-features';
 import {ArtworkView, type ArtworkDelivery, type ArtworkTool, type ArtworkObserveAction, type ArtworkPick} from './artwork-view';
-import {embeddedProvider, httpProvider, type ResourceProvider,
-  type FullTheme, type SceneManifest, type EmbeddedPayload} from './scene-resources';
+import {chunkedProvider, embeddedProvider, httpProvider, resolveOfflineBoot, type ResourceProvider,
+  type FullTheme, type SceneManifest, type EmbeddedPayload, type ChunkedSceneMeta, type ChunkTransport, type ResolvedOfflineBoot} from './scene-resources';
 import {fromGeo, geoBounds, geoCorners} from './routing/geometry';
 import {buildRoadLayers, roadFilter, roadColor, roadWidth,
   navigationWidth, navigationWidthMeters, trafficLayers, prepareTrafficFeatures,
@@ -39,8 +39,6 @@ import {installMapControls, savedSizes} from './map-controls';
 import {browseCamera} from './browse-camera';
 import './responsive.css';
 
-// 单文件导出模式：整份场景（manifest + sources + 图片）已内联在
-// window.__CSL_SCENE__ 中，worker 源码由 __CSL_SCENE_WORKER_SRC__ 提供。
 const QUALITY_SAMPLE = new URLSearchParams(window.location.search).has('qualitySample');
 if (QUALITY_SAMPLE) {
   const read = async (path: string) => {
@@ -56,10 +54,11 @@ if (QUALITY_SAMPLE) {
   window.__CSL_SCENE_WORKER_SRC__ = worker;
   document.body.classList.add('quality-sample');
 }
-const EMBEDDED = !!window.__CSL_SCENE__;
+const offlineBoot = resolveOfflineBoot();
+const EMBEDDED = offlineBoot !== null;
 const browsing = EMBEDDED && !QUALITY_SAMPLE;
 // 导出时指定的初始区域有自己的取景和裁剪边界。
-const coverMap = browsing && !window.__CSL_SCENE__!.manifest.initialRegion;
+const coverMap = browsing && !offlineBoot!.manifest.initialRegion;
 void setLanguage(document.documentElement.lang || 'zh-CN');
 if (EMBEDDED) {
   try {
@@ -92,13 +91,18 @@ declare global { interface Window { cslPreview: { dispatch: (command: PreviewCom
   chrome?: { webview?: { postMessage: (message: string) => void;
     addEventListener: (name: string, listener: (event: MessageEvent) => void) => void } };
   webkit?: { messageHandlers?: { cslPreview?: { postMessage: (message: unknown) => void } } };
+  __cmmObserve?: (map: MapLibreMap) => void;
+  __CSL_CHUNK_SCENE__?: ChunkedSceneMeta; __CSL_CHUNK_TRANSPORT__?: ChunkTransport;
   __CSL_SCENE__?: EmbeddedPayload; __CSL_SCENE_WORKER_SRC__?: string;
   __CSL_PREVIEW_QUALITY__?: PreviewQuality;
   __CSL_NATIVE_CAMERA__?: () => {enabled: boolean; pitch: number; bearing: number; moving: boolean; extrusion: boolean} } }
 
 const status = document.querySelector<HTMLDivElement>('#status')!;
+let offlineStarting = EMBEDDED;
+let offlineFailed = false;
 
 function setError(text: string): void {
+  delete status.dataset.loading;
   status.textContent = text;
   status.hidden = text === '';
 }
@@ -113,7 +117,7 @@ const sourceIds: Record<string, string> = { roads: 'roads',
   inspectorSelection: 'inspector-selection', searchSelection: 'search-selection',
   buildingHighlight: 'building-highlight' };
 let initialQualityRecovery: string[] = [];
-let previewQuality = EMBEDDED ? savedSizes(htmlPreviewQuality(window.__CSL_SCENE__!.manifest.htmlQuality ?? 'standard'))
+let previewQuality = EMBEDDED ? savedSizes(htmlPreviewQuality(offlineBoot!.manifest.htmlQuality ?? 'standard'))
   : readPreviewQuality(window.__CSL_PREVIEW_QUALITY__ ?? DEFAULT_PREVIEW_QUALITY,
       DEFAULT_PREVIEW_QUALITY, fields => { initialQualityRecovery = fields; });
 const railwayLayers: string[] = [];
@@ -218,7 +222,11 @@ function errorDetails(error: unknown) {
 }
 function reportError(error: unknown, identity?: {sceneId?: string; revision?: number; stage?: string}, fatal = true): void {
   const failure = errorDetails(error);
-  if (fatal) setError(i18n.t("main_reportError_8a023d6da8", { p0: failure.message }));
+  if (fatal && offlineStarting) {
+    offlineFailed = true;
+    console.error(error);
+    setError(status.dataset.loadFailed ?? 'Could not open the map.');
+  } else if (fatal) setError(i18n.t("main_reportError_8a023d6da8", { p0: failure.message }));
   postEvent('renderError', {...failure, fatal, ...identity});
 }
 const queryNotice = document.createElement('div');
@@ -237,7 +245,7 @@ function reportQueryFailure(error: unknown): void {
 }
 setFeatureQueryErrorHandler(reportQueryFailure);
 i18n.on('languageChanged', () => { queryNotice.textContent = i18n.t('viewer_query_skipped'); });
-const smooth = browsing && window.__CSL_SCENE__!.manifest.htmlQuality === 'smooth';
+const smooth = browsing && offlineBoot!.manifest.htmlQuality === 'smooth';
 const transparentOutline = 'rgba(0,0,0,0)';
 const fastBuildingOutline = () => smooth && !artworkBrowseTheme;
 const mobileSmooth = smooth && matchMedia('(pointer: coarse)').matches;
@@ -257,7 +265,7 @@ else window.addEventListener('resize', () => {
   if (map.getPixelRatio() !== ratio) map.setPixelRatio(ratio);
 });
 let mapStarted = false;
-map.on('error', event => reportError(event.error, undefined, !mapStarted));
+map.on('error', event => reportError(event.error, undefined, !mapStarted || offlineStarting));
 map.on('webglcontextlost', () => postEvent('previewContextLost'));
 map.on('webglcontextrestored', () => postEvent('previewContextRestored'));
 const artworkView = new ArtworkView(map,
@@ -2398,6 +2406,7 @@ async function loadScene(provider: ResourceProvider, requestedRevision: number,
     };
   }
   currentManifest = manifest; currentTheme = manifest.theme; sceneProvider = provider;
+  if (offlineStarting && manifest.view) setContextMode(manifest.view.mode, manifest.view.options);
   preview3d.terrainAvailable = !!manifest.preview3d && !QUALITY_SAMPLE;
   preview3d.setAvailable(!preserveArtwork && (EMBEDDED || !manifest.exportRegion));
   labelLayoutKey = '';
@@ -2542,7 +2551,9 @@ async function loadScene(provider: ResourceProvider, requestedRevision: number,
     if (!needs(key)) return;
     schedule(key, async () => {
       const id = key + '-image';
-      const image = {url: provider.imageUrlFor(url), coordinates: corners as [[number,number],[number,number],[number,number],[number,number]]};
+      const resolvedUrl = await provider.imageUrlFor(url);
+      if (!current()) return;
+      const image = {url: resolvedUrl, coordinates: corners as [[number,number],[number,number],[number,number],[number,number]]};
       const source = map.getSource(id) as maplibregl.ImageSource | undefined;
       if (source) source.updateImage(image); else map.addSource(id, {type:'image', ...image});
       if (!map.getLayer(key)) {
@@ -2570,6 +2581,7 @@ async function loadScene(provider: ResourceProvider, requestedRevision: number,
     schedule('poi-atlas', () => applySceneIcons(provider, manifest, current, signal).then(refreshDetails));
   schedule('interchange-icon', () => applyInterchangeIcon(manifest, current));
   schedule('traffic', syncTraffic);
+  const presentationTasks = [...pending.values()];
   // 多个图层可共用一份几何。首屏结果决定该任务的失败是局部警告还是加载失败。
   for (const key of geometry) {
     const task = pending.get(key);
@@ -2595,19 +2607,39 @@ async function loadScene(provider: ResourceProvider, requestedRevision: number,
     resourcesMs: applied - manifestReady, totalMs: applied - trace.origin}});
 
   refreshDetails();
-  void Promise.allSettled(pending.values()).then(() => {
-    if (!current()) return;
-    presentationListener = () => {
-      if (!current()) return;
-      postEvent('scenePresentationReady', {...identity, performance: {
-        completion:'idle', presentationMs: performance.now() - applied, totalMs: performance.now() - trace.origin}});
+  void Promise.allSettled(presentationTasks).then(results => {
+    if (!current() || offlineFailed) return;
+    const failed = results.find(result => result.status === 'rejected');
+    if (offlineStarting && failed) {
+      reportError(failed.reason, {...identity, stage: 'resource'});
+      return;
+    }
+    if (offlineStarting && status.hasAttribute('data-loading'))
+      status.textContent = status.dataset.loadFinishing ?? 'Almost done…';
+    const onPresented = () => {
+      if (!current() || offlineFailed) return;
       if (coverMap && !browseView) {
+        // The opening camera move may request a different set of visible tiles.
         browseView = browseCamera(map, manifest.world.geoBounds, outputBearing(outputRotation));
         if (searchFocus) browseView.search(true);
         else browseView.open(!interacted && !navigation.isOpen && !preview3d.enabled);
+        map.once('idle', onPresented);
+        map.triggerRepaint();
+        return;
       }
+      if (offlineStarting) {
+        if (labelDirty && labelTimer) {
+          window.clearTimeout(labelTimer); labelTimer = 0; labelDirty = false;
+          layoutLabels();
+        }
+        offlineStarting = false;
+        if (status.hasAttribute('data-loading')) setError('');
+      }
+      postEvent('scenePresentationReady', {...identity, performance: {
+        completion:'idle', presentationMs: performance.now() - applied, totalMs: performance.now() - trace.origin}});
     };
-    map.once('idle', presentationListener); map.triggerRepaint();
+    presentationListener = onPresented;
+    map.once('idle', onPresented); map.triggerRepaint();
   });
 }
 function growthPainted(job: string, stage: number, event: string) {
@@ -3039,34 +3071,35 @@ window.addEventListener('keydown', event => {
     if (!event.repeat) { event.preventDefault(); postEvent('exitImmersive'); }
   } else clearInspectorSelection();
 });
-async function loadEmbeddedScene(payload: EmbeddedPayload): Promise<void> {
-  const baseManifest = payload.manifest;
+async function loadOfflineBoot(boot: ResolvedOfflineBoot): Promise<void> {
+  const baseManifest = boot.manifest;
   const revision = baseManifest.revision;
   currentRevision = Math.max(currentRevision, revision);
-  const paired = payload.pairedTheme;
-  let alternate = paired?.dark === prefersDark();
-  // Start with the matching resources so the first frame already has the requested colors.
-  const provider = (useAlternate: boolean, revision: number, layers: Record<string, boolean>) => {
-    const variant = useAlternate ? paired : undefined;
-    const manifest = {...(variant ?? payload).manifest, revision, layers: {...layers}};
-    return embeddedProvider({...payload, manifest}, variant);
+  outputRotation = ((Number(baseManifest.rotation) || 0) % 360 + 360) % 360;
+  const pairedDark = boot.kind === 'chunked' ? boot.meta.pairedTheme?.dark : boot.payload.pairedTheme?.dark;
+  const hasPaired = pairedDark !== undefined;
+  let alternate = hasPaired && pairedDark === prefersDark();
+  const provider = (useAlternate: boolean, rev: number, layers: Record<string, boolean>) => {
+    if (boot.kind === 'chunked') {
+      const target = useAlternate && boot.meta.pairedTheme ? boot.meta.pairedTheme : boot.meta;
+      const manifest = {...target.manifest, revision: rev, layers: {...layers}};
+      return chunkedProvider(boot.meta, boot.transport, useAlternate, manifest);
+    }
+    const variant = useAlternate ? boot.payload.pairedTheme : undefined;
+    const manifest = {...(variant ?? boot.payload).manifest, revision: rev, layers: {...layers}};
+    return embeddedProvider({...boot.payload, manifest}, variant);
   };
   const initialLayers = browsing ? {...baseManifest.layers, ...presetLayers('standard', baseManifest)} : baseManifest.layers;
   if (browsing && baseManifest.view?.mode === 'transit') initialLayers.transit = true;
+  map.setBearing(outputBearing(outputRotation));
   await loadScene(provider(alternate, revision, initialLayers), revision);
-  // 单文件导出：角度随 manifest 一起来（导出页没有宿主在旁边发命令）。
-  // 下面这次适配也带上朝向，否则刚设好的角度会被 fitBounds 按正北抹掉。
-  if (payload.manifest.view) setContextMode(payload.manifest.view.mode, payload.manifest.view.options);
-  applyOutputRotation(Number(payload.manifest.rotation ?? 0));
-  fitBounds();
-  if (!paired) return;
+  if (!hasPaired) return;
   let switching = false;
   observeMapAppearance(async () => {
     if (switching) return;
     switching = true;
     try {
-      // A second preference change can arrive while the previous scene is loading.
-      while (alternate !== (paired.dark === prefersDark())) {
+      while (alternate !== (pairedDark === prefersDark())) {
         const next = currentRevision + 1;
         await loadScene(provider(!alternate, next, currentManifest!.layers), next, undefined, false, '', true);
         alternate = !alternate;
@@ -3085,8 +3118,10 @@ function reportQualityRecovery(fields: string[]): void {
 }
 map.once('load', () => {
   mapStarted = true;
-  if (EMBEDDED && window.__CSL_SCENE__) {
-    void loadEmbeddedScene(window.__CSL_SCENE__).catch(reportError);
+  if (EMBEDDED && offlineBoot) {
+    if (status.hasAttribute('data-loading'))
+      status.textContent = status.dataset.loadPreparing ?? 'Preparing the map…';
+    void loadOfflineBoot(offlineBoot).catch(error => reportError(error));
   } else {
     setError('');
     postEvent('ready');
@@ -3094,3 +3129,5 @@ map.once('load', () => {
     initialQualityRecovery = [];
   }
 });
+// Hand the same map to the local iOS host before the embedded scene starts.
+if (EMBEDDED) window.__cmmObserve?.(map);

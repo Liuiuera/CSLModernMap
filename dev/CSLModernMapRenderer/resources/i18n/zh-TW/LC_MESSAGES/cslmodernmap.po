@@ -4369,3 +4369,549 @@ msgstr "以後自動跟隨視窗外觀"
 
 msgid "gui.theme.pair.unavailable"
 msgstr "尚無縮圖"
+
+msgid "ios.install.switch_apple"
+msgstr "使用 iPhone 或 iPad？"
+
+msgid "ios.install.choose_apple"
+msgstr "iPhone 或 iPad"
+
+msgid "ios.install.skip"
+msgstr "直接使用"
+
+msgid "ios.install.title"
+msgstr "安裝 CMM"
+
+msgid "ios.install.heading"
+msgstr "將 CMM 加入主畫面"
+
+msgid "ios.install.intro"
+msgstr "在 Safari 中完成以下步驟。"
+
+msgid "ios.install.menu"
+msgstr "點一下 Safari 網址列左側的選單。"
+
+msgid "ios.install.share"
+msgstr "在 Safari 選單中點一下「分享」。"
+
+msgid "ios.install.home_screen"
+msgstr "向上滑動分享選單，點一下「加入主畫面」。"
+
+msgid "ios.install.add"
+msgstr "開啟「打開為網頁 App」，再點一下右上角的「加入」。"
+
+msgid "ios.install.launch"
+msgstr "從主畫面打開 CMM"
+
+msgid "ios.install.connect"
+msgstr "輸入電腦上的六位連線代碼，或點一下電腦名稱以接收地圖。"
+
+msgid "ios.install.switch_android"
+msgstr "使用 Android？"
+
+msgid "ios.install.open_guide"
+msgstr "加入主畫面"
+
+msgid "ios.install.label_share"
+msgstr "分享"
+
+msgid "ios.install.label_add"
+msgstr "加入"
+
+msgid "ios.install.label_web_app"
+msgstr "打開為網頁 App"
+
+msgid "ios.phone.welcome"
+msgstr "隨時隨地瀏覽你的城市"
+
+msgid "ios.phone.open_browser"
+msgstr "請在瀏覽器中打開"
+
+msgid "ios.phone.open_browser_hint"
+msgstr "點一下右上角的「…」，再選擇「在瀏覽器中打開」。"
+
+msgid "ios.phone.install_address"
+msgstr "安裝網址"
+
+msgid "ios.phone.copy_address"
+msgstr "複製安裝網址"
+
+msgid "ios.phone.apk_download"
+msgstr "下載 Android 版"
+
+msgid "ios.phone.apk_checking"
+msgstr "正在檢查安裝檔…"
+
+msgid "ios.phone.apk_steps"
+msgstr "安裝方法"
+
+msgid "ios.phone.apk_open"
+msgstr "從下載清單中打開 CMM.apk。"
+
+msgid "ios.phone.apk_install"
+msgstr "按照系統提示完成安裝。"
+
+msgid "ios.phone.apk_launch"
+msgstr "打開 CMM，輸入電腦上顯示的六位連線代碼。"
+
+msgid "ios.phone.map_title"
+msgstr "互動地圖"
+
+msgid "ios.phone.load_progress"
+msgstr "地圖載入進度"
+
+msgid "ios.phone.back_files"
+msgstr "返回「檔案」"
+
+msgid "ios.phone.view_diagnostics"
+msgstr "查看診斷"
+
+msgid "ios.phone.back_map"
+msgstr "返回地圖"
+
+msgid "ios.phone.map"
+msgstr "地圖"
+
+msgid "ios.phone.settings"
+msgstr "設定"
+
+msgid "ios.phone.receive_map"
+msgstr "接收地圖"
+
+msgid "ios.phone.receive_hint"
+msgstr "輸入電腦上「傳送到手機」顯示的連線代碼。"
+
+msgid "ios.phone.connection_code"
+msgstr "六位連線代碼"
+
+msgid "ios.phone.current_computer"
+msgstr "目前的電腦"
+
+msgid "ios.phone.refresh"
+msgstr "重新整理"
+
+msgid "ios.phone.manual_address"
+msgstr "手動輸入電腦位址"
+
+msgid "ios.phone.local_maps"
+msgstr "此裝置上的地圖"
+
+msgid "ios.phone.connecting"
+msgstr "正在連線到電腦…"
+
+msgid "ios.phone.cancel_receive"
+msgstr "取消接收"
+
+msgid "ios.phone.open_map"
+msgstr "打開地圖"
+
+msgid "ios.phone.download_files"
+msgstr "下載到「檔案」"
+
+msgid "ios.phone.share_file"
+msgstr "分享檔案"
+
+msgid "ios.phone.receive_another"
+msgstr "接收其他地圖"
+
+msgid "ios.phone.receive_failed"
+msgstr "接收失敗"
+
+msgid "ios.phone.retry"
+msgstr "重試"
+
+msgid "ios.phone.back"
+msgstr "返回"
+
+msgid "ios.phone.open_files"
+msgstr "從「檔案」打開地圖"
+
+msgid "ios.phone.close_map"
+msgstr "關閉地圖"
+
+msgid "ios.phone.diagnostics"
+msgstr "啟動診斷"
+
+msgid "ios.phone.done"
+msgstr "完成"
+
+msgid "ios.phone.prefer_smoothness"
+msgstr "流暢度優先"
+
+msgid "ios.phone.smoothness_hint"
+msgstr "降低本次地圖的繪製解析度。關閉後即可恢復匯出畫質。"
+
+msgid "ios.phone.sample"
+msgstr "測量 8 秒 · 拖曳或縮放地圖"
+
+msgid "ios.phone.diagnostics_hint"
+msgstr "記錄只保留在本頁。地圖控制項可在畫面繪製完成前就緒。"
+
+msgid "ios.phone.diagnostic_log"
+msgstr "診斷記錄"
+
+msgid "ios.phone.no_map_opened"
+msgstr "CMM R7.1 · 尚未打開地圖"
+
+msgid "ios.phone.copy_diagnostics"
+msgstr "複製診斷"
+
+msgid "ios.phone.receive_settings"
+msgstr "接收設定"
+
+msgid "ios.phone.connection"
+msgstr "連線"
+
+msgid "ios.phone.auto_find"
+msgstr "自動搜尋目前的電腦"
+
+msgid "ios.phone.network_hint"
+msgstr "手機和電腦需要連上同一個區域網路。若要切換電腦，請查看另一部電腦的「區域網路位址」。"
+
+msgid "ios.phone.after_receive"
+msgstr "接收後"
+
+msgid "ios.phone.auto_open"
+msgstr "自動打開地圖"
+
+msgid "ios.phone.auto_cache"
+msgstr "將地圖儲存到此裝置"
+
+msgid "ios.phone.cache_hint"
+msgstr "可從首頁離線打開已儲存的地圖。地圖會依電腦位址分開儲存。若要長期保留，請下載到「檔案」。"
+
+msgid "ios.phone.cancel"
+msgstr "取消"
+
+msgid "ios.phone.connect_computer"
+msgstr "連線到電腦"
+
+msgid "ios.phone.address_hint"
+msgstr "輸入電腦分享視窗中顯示的區域網路位址。"
+
+msgid "ios.phone.local_address"
+msgstr "區域網路位址"
+
+msgid "ios.phone.remove_local_map"
+msgstr "移除已儲存的地圖"
+
+msgid "ios.phone.remove"
+msgstr "移除"
+
+msgid "ios.phone.computer_error"
+msgstr "無法連線到電腦。"
+
+msgid "ios.phone.apk_unavailable"
+msgstr "這部電腦未提供 Android 安裝檔。"
+
+msgid "ios.phone.apk_info"
+msgstr "Android 10 或更新版本 · {size}。如果未自動下載，請點一下上方按鈕。"
+
+msgid "ios.phone.apk_error"
+msgstr "無法連線到電腦。請保持分享視窗開啟，再重新整理本頁。"
+
+msgid "ios.phone.copied"
+msgstr "已複製"
+
+msgid "ios.phone.copy_address_fallback"
+msgstr "請長按上方網址以複製。"
+
+msgid "ios.phone.sample_ready"
+msgstr "測量完成 · 查看結果"
+
+msgid "ios.phone.sampling"
+msgstr "正在測量 · 請拖曳或縮放"
+
+msgid "ios.phone.sample_cancelled"
+msgstr "App 已切換到背景，因此取消測量。"
+
+msgid "ios.phone.map_open_failed"
+msgstr "無法打開地圖"
+
+msgid "ios.phone.map_retry"
+msgstr "請返回「檔案」後重試。"
+
+msgid "ios.phone.map_still_loading"
+msgstr "地圖仍在載入，請稍候。"
+
+msgid "ios.phone.map_preparing"
+msgstr "正在準備地圖…"
+
+msgid "ios.phone.map_finishing"
+msgstr "即將完成…"
+
+msgid "ios.phone.map_detail_error"
+msgstr "部分地圖資源載入失敗，請查看診斷。"
+
+msgid "ios.phone.map_opening"
+msgstr "正在打開地圖…"
+
+msgid "ios.phone.desktop"
+msgstr "桌面"
+
+msgid "ios.phone.standalone"
+msgstr "獨立 App"
+
+msgid "ios.phone.browser"
+msgstr "瀏覽器"
+
+msgid "ios.phone.copy_report_fallback"
+msgstr "請長按上方文字，選取全部後複製。"
+
+msgid "ios.phone.invalid_map"
+msgstr "請選擇用 CMM 匯出的 HTML 地圖。"
+
+msgid "ios.phone.files"
+msgstr "檔案"
+
+msgid "ios.phone.download_error"
+msgstr "無法接收地圖，請在電腦上重新開啟分享視窗。"
+
+msgid "ios.phone.download_metadata"
+msgstr "電腦未提供地圖名稱或大小。"
+
+msgid "ios.phone.download_incomplete"
+msgstr "接收中斷，請重試。"
+
+msgid "ios.phone.saved_map"
+msgstr "已儲存到此裝置"
+
+msgid "ios.phone.temporary_map"
+msgstr "暫時打開"
+
+msgid "ios.phone.share_unavailable"
+msgstr "無法分享，請試著下載地圖。"
+
+msgid "ios.phone.download_hint"
+msgstr "請在「檔案」中查看已下載的地圖。"
+
+msgid "ios.phone.remove_confirm"
+msgstr "要從此裝置移除已儲存的地圖「{city}」嗎？"
+
+msgid "ios.phone.map_current"
+msgstr "目前開啟"
+
+msgid "ios.phone.cache_read_error"
+msgstr "無法讀取已儲存的地圖。請重新接收或從「檔案」打開。"
+
+msgid "ios.phone.cache_remove_error"
+msgstr "無法移除已儲存的地圖。"
+
+msgid "ios.phone.cache_list_error"
+msgstr "無法讀取已儲存的地圖。你仍可從「檔案」打開地圖。"
+
+msgid "ios.phone.invalid_address"
+msgstr "請輸入有效的區域網路位址。"
+
+msgid "ios.phone.finding_computer"
+msgstr "正在搜尋電腦…"
+
+msgid "ios.phone.computer_preparing"
+msgstr "電腦正在準備地圖…"
+
+msgid "ios.phone.computer_missing"
+msgstr "找不到電腦。請確認兩部裝置連上同一網路，或輸入連線代碼。"
+
+msgid "ios.phone.check_code"
+msgstr "請檢查電腦上顯示的六位連線代碼。"
+
+msgid "ios.phone.switch_hint"
+msgstr "這個代碼指向區域網路上的 {host}。點一下下方按鈕即可切換連線。"
+
+msgid "ios.phone.connect_host"
+msgstr "連線到 {host}"
+
+msgid "ios.phone.code_mismatch"
+msgstr "連線代碼不相符。請檢查電腦上顯示的六位代碼。"
+
+msgid "ios.phone.computer_wait"
+msgstr "電腦正在準備地圖，請稍後重試。"
+
+msgid "ios.phone.connect_error"
+msgstr "無法連線到電腦。請檢查網路和電腦上的分享視窗。"
+
+msgid "ios.phone.receiving_city"
+msgstr "正在接收 {city}"
+
+msgid "ios.phone.saving_map"
+msgstr "正在儲存到此裝置…"
+
+msgid "ios.phone.receipt_saved"
+msgstr "已儲存到此裝置 · {size}"
+
+msgid "ios.phone.receipt_received"
+msgstr "已接收 · {size}"
+
+msgid "ios.phone.save_failed"
+msgstr "無法將地圖儲存到此裝置。你可以直接打開，或下載到「檔案」。"
+
+msgid "ios.phone.connection_lost"
+msgstr "連線已中斷，請檢查電腦和手機的網路。"
+
+msgid "ios.phone.population"
+msgstr "人口 {count}"
+
+msgid "ios.phone.buildings"
+msgstr "建築 {count}"
+
+msgid "ios.phone.canvas_stats"
+msgstr "DPR {ratio} · 畫布 {width}×{height} · 繪製倍率 {scale}"
+
+msgid "ios.phone.solid_tray"
+msgstr "不透明工具列背景"
+
+msgid "ios.phone.moving"
+msgstr "移動中"
+
+msgid "ios.phone.idle"
+msgstr "靜止"
+
+msgid "ios.phone.readiness"
+msgstr "地圖／圖磚／樣式就緒 {states}"
+
+msgid "ios.phone.yes"
+msgstr "是"
+
+msgid "ios.phone.no"
+msgstr "否"
+
+msgid "ios.phone.sample_frames"
+msgstr "{seconds} 秒 · 地圖 {fps} FPS · 移動 {moving} 幀（縮放 {zoom} 幀）"
+
+msgid "ios.phone.sample_intervals"
+msgstr "地圖的影格間隔 P95／最長 {intervals}"
+
+msgid "ios.phone.sample_no_data"
+msgstr "樣本不足"
+
+msgid "ios.phone.sample_raf"
+msgstr "頁面 rAF {fps} 次／秒 · P95／最長 {p95}／{max} ms · 超過 50 ms：{long} 次"
+
+msgid "ios.phone.sample_long"
+msgstr "{p95}／{max} ms · 超過 50 ms：{long} 次"
+
+msgid "ios.phone.resource_metrics"
+msgstr "引擎清單 {manifest} ms · 首批資源 {resources} ms · 已設定 Worker {workers}"
+
+msgid "ios.phone.map_count"
+msgstr "{count} 張"
+
+msgid "ios.phone.stage.observing"
+msgstr "已連上地圖引擎"
+
+msgid "ios.phone.stage.tile"
+msgstr "已收到含內容的地圖圖磚"
+
+msgid "ios.phone.stage.drawn"
+msgstr "收到圖磚後已繪製第一幀"
+
+msgid "ios.phone.stage.detailError"
+msgstr "部分場景資源載入失敗"
+
+msgid "ios.phone.stage.start"
+msgstr "準備打開地圖"
+
+msgid "ios.phone.stage.navigating"
+msgstr "正在打開沙箱頁面"
+
+msgid "ios.phone.stage.bootstrap"
+msgstr "沙箱頁面已啟動"
+
+msgid "ios.phone.stage.probe"
+msgstr "開始解析地圖"
+
+msgid "ios.phone.stage.parsed"
+msgstr "已讀取檔案，正在等待地圖模組。"
+
+msgid "ios.phone.stage.applied"
+msgstr "初始場景已套用，正在等待繪製。"
+
+msgid "ios.phone.stage.presented"
+msgstr "場景資源已載入，地圖引擎閒置中。"
+
+msgid "ios.phone.stage.noBridge"
+msgstr "目前環境無法通知地圖畫面就緒"
+
+msgid "ios.phone.stage.skin"
+msgstr "相容性指令碼已啟動"
+
+msgid "ios.phone.stage.mount"
+msgstr "工具已掛載"
+
+msgid "ios.phone.stage.dom"
+msgstr "文件解析完成"
+
+msgid "ios.phone.stage.scene"
+msgstr "場景資料已載入"
+
+msgid "ios.phone.stage.viewer"
+msgstr "地圖模組已啟動"
+
+msgid "ios.phone.stage.canvas"
+msgstr "地圖畫布已建立"
+
+msgid "ios.phone.stage.load"
+msgstr "文件載入事件"
+
+msgid "ios.phone.stage.frameLoad"
+msgstr "框架載入事件"
+
+msgid "ios.phone.stage.gl2"
+msgstr "WebGL 2 內容已建立"
+
+msgid "ios.phone.stage.gl1"
+msgstr "WebGL 1 內容已建立"
+
+msgid "ios.phone.stage.worker"
+msgstr "Worker 已建立"
+
+msgid "ios.phone.stage.workerReply"
+msgstr "Worker 已回應"
+
+msgid "ios.phone.stage.ready"
+msgstr "地圖控制項就緒"
+
+msgid "ios.phone.stage.slow"
+msgstr "10 秒後仍在等待控制項"
+
+msgid "ios.phone.stage.streamFail"
+msgstr "無法讀取地圖。請從「檔案」中選擇完整的 CMM 地圖。"
+
+msgid "ios.phone.stage.frameFail"
+msgstr "無法載入框架"
+
+msgid "ios.phone.stage.error"
+msgstr "指令碼錯誤"
+
+msgid "ios.phone.stage.scriptFail"
+msgstr "無法載入指令碼"
+
+msgid "ios.phone.stage.resourceFail"
+msgstr "無法載入資源"
+
+msgid "ios.phone.stage.rejection"
+msgstr "未處理的 Promise 拒絕"
+
+msgid "ios.phone.stage.glFail"
+msgstr "無法建立 WebGL 內容"
+
+msgid "ios.phone.stage.glLost"
+msgstr "WebGL 內容遺失"
+
+msgid "ios.phone.stage.glRestored"
+msgstr "WebGL 內容已恢復"
+
+msgid "ios.phone.stage.noWorker"
+msgstr "無法使用 Worker"
+
+msgid "ios.phone.stage.workerFail"
+msgstr "無法建立 Worker"
+
+msgid "ios.phone.stage.workerError"
+msgstr "Worker 執行錯誤"
+
+msgid "ios.phone.stage.viewerError"
+msgstr "地圖引擎回報錯誤"
+
+msgid "ios.phone.stage.csp"
+msgstr "遭內容安全政策封鎖"

@@ -119,7 +119,7 @@ class FileJob:
                 return
             # 文件已提交，通知失败不能再发出第二个终态。
             try:
-                self.callbacks["web_result" if web else "file_done"](str(self.target), result)
+                self.callbacks["file_done"](str(self.target), result)
             except Exception:
                 logging.getLogger(__name__).exception("Export completed but notification failed: %s", self.target)
         finally:
@@ -165,7 +165,7 @@ def image_job(job, target, session, post, callbacks, stop, finish, encode, *, pr
 def web_job(post, callbacks, stop, finish, *, bundle, compile_session, style, options, revision,
             document, region, target, theme, visibility, rotation, view, quality, alternative=None):
     def write(task):
-        from ..web_export_v2 import export_preview_bundle
+        from ..web_export_v2 import city_summary, export_preview_bundle
 
         scene = bundle
         if compile_session is not None:
@@ -187,12 +187,16 @@ def web_job(post, callbacks, stop, finish, *, bundle, compile_session, style, op
                 task.resources.callback(other.close)
             paired_scene = (other, variant_theme, dark)
             task.check_cancel()
-        city = getattr(document, "city_name", "") or ""
+        city = document.city_name
+        summary = city_summary(document)
+        if packing := task.callbacks.get("packing"):
+            post(packing)
         task.stage(target)
-        export_preview_bundle(scene, city, str(task.output), theme=theme, visibility=visibility,
+        export_preview_bundle(scene, city, str(task.output), summary=summary,
+                              theme=theme, visibility=visibility,
                               region=region, rotation=rotation, view=view, navigation_enabled=True,
                               html_quality=quality, alternative=paired_scene, check_cancel=task.check_cancel)
-        return scene.manifest.get("roadOrder", {})
+        return {"road_order": scene.manifest.get("roadOrder", {}), "city": city, "summary": summary}
 
     task = FileJob("html", write, post, callbacks, stop, finish)
     if hasattr(bundle, "retain"):

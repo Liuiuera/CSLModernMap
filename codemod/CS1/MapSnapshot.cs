@@ -20,6 +20,7 @@ namespace CSLModernMap.Exporter
         }
 
         public readonly Dictionary<int, NetworkFacts> Networks = new Dictionary<int, NetworkFacts>();
+        public uint Population;
         public float[] TerrainHeight;
         public float[] TerrainWater;
         internal void CaptureTerrain(ushort[] rawHeights, ushort[] blockHeights, WaterSimulation.Cell[] waterCells)

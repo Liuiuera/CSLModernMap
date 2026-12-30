@@ -4,11 +4,21 @@ import type {RoadTheme} from './road-paint';
 import type {SurfaceDistanceSpec} from './surface-distance-layer';
 
 export type FullTheme = Record<string, any> & { road: RoadTheme };
-export type SceneManifest = { trees3d?: {url: string}; preview3d?: {url: string}; performanceDiagnostics?: boolean; schemaVersion: number; sceneId: string; revision: number;
-  distanceDetail?: boolean; htmlQuality?: string; completion?: 'base' | 'complete';
+export type SceneManifest = {
+  trees3d?: {url: string};
+  preview3d?: {url: string};
+  performanceDiagnostics?: boolean;
+  schemaVersion: number;
+  sceneId: string;
+  revision: number;
+  distanceDetail?: boolean;
+  htmlQuality?: string;
+  completion?: 'base' | 'complete';
   roadOrder?: {flatGroups?: unknown[]};
-  world: { bounds?: [number, number, number, number]; geoBounds: [[number, number], [number, number]] }; sources: Record<string, string>;
-  sourceRevisions: Record<string, number>; poiAtlas?: { appearance?: 'light' | 'dark'; image: string; index: string };
+  world: { bounds?: [number, number, number, number]; geoBounds: [[number, number], [number, number]] };
+  sources: Record<string, string>;
+  sourceRevisions: Record<string, number>;
+  poiAtlas?: { appearance?: 'light' | 'dark'; image: string; index: string };
   navigation?: {schemaVersion: number; url: string};
   navigationIncomplete?: boolean;
   initialRegion?: [number, number, number, number];
@@ -24,23 +34,42 @@ export type SceneManifest = { trees3d?: {url: string}; preview3d?: {url: string}
     builtArea?: SurfaceDistanceSpec & { url: string; color?: string; bufferMeters?: number; edgeMeters?: number };
     forest?: SurfaceDistanceSpec & { url: string; edgeMeters: number; coverage: string };
   };
-  layers: Record<string, boolean>; renderStack?: string[]; theme: FullTheme };
-// 单文件导出：整份场景内联数据的结构（与 web_export_v2.py 的 payload 对应）
+  layers: Record<string, boolean>;
+  renderStack?: string[];
+  theme: FullTheme;
+};
+
 type EmbeddedScene = {
   manifest: SceneManifest;
   embedded: {
-    sources: Record<string, any>;          // 文件名(无查询串) -> FeatureCollection
-    images: Record<string, string>;        // 文件名 -> data URI
-    poiAtlasIndex: Record<string, any>;    // 文件名 -> 解析后的 atlas 索引
+    sources: Record<string, any>;
+    images: Record<string, string>;
+    poiAtlasIndex: Record<string, any>;
   };
 };
 export type EmbeddedPayload = EmbeddedScene & { pairedTheme?: EmbeddedScene & {dark: boolean} };
+
+export type ChunkedThemeMeta = {
+  manifest: SceneManifest;
+  poiAtlasIndex: Record<string, any>;
+  sources: string[];
+  images: Record<string, string>;
+};
+export type ChunkedSceneMeta = ChunkedThemeMeta & {
+  format: 'cmm-chunks-v1';
+  pairedTheme?: ChunkedThemeMeta & {dark: boolean};
+};
+
+export type ChunkTransport = {
+  readJson(chunkId: string, signal?: AbortSignal): Promise<any>;
+  readImageUrl(chunkId: string, mime: string, signal?: AbortSignal): Promise<string> | string;
+};
 
 export type ResourceProvider = {
   base: string;
   json(url: URL, trace?: PreviewPerformance, signal?: AbortSignal): Promise<any>;
   image(url: string, trace?: PreviewPerformance, signal?: AbortSignal): Promise<ImageBitmap>;
-  imageUrlFor(url: string): string;
+  imageUrlFor(url: string): Promise<string> | string;
 };
 
 export function httpProvider(base: string): ResourceProvider {
@@ -66,24 +95,66 @@ export function httpProvider(base: string): ResourceProvider {
   };
 }
 
-async function unpackSource(encoded: string) {
+function base64GzipStream(encoded: string): ReadableStream<Uint8Array<ArrayBuffer>> {
   if (typeof DecompressionStream !== 'function')
     throw new Error(i18n.t('main_gzipRequired'));
-  const binary = atob(encoded);
-  const bytes = new Uint8Array(binary.length);
-  for (let i = 0; i < bytes.length; i++) bytes[i] = binary.charCodeAt(i);
-  const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
-  return new Response(stream).json();
+  const cleaned = encoded.trim();
+  const fromB64 = (Uint8Array as unknown as {fromBase64?: (s: string) => Uint8Array<ArrayBuffer>}).fromBase64;
+  if (typeof fromB64 === 'function') {
+    const bytes = fromB64(cleaned);
+    return new Blob([bytes]).stream();
+  }
+  // Stream 1 MiB (divisible by 4) Base64 slices into DecompressionStream so large sources
+  // never allocate a full-file binary string or full compressed buffer on the JS heap.
+  const step = 1048576;
+  let offset = 0;
+  const rawStream = new ReadableStream<Uint8Array<ArrayBuffer>>({
+    pull(controller) {
+      if (offset >= cleaned.length) {
+        controller.close();
+        return;
+      }
+      const slice = cleaned.slice(offset, offset + step);
+      offset += step;
+      const binary = atob(slice);
+      const bytes = new Uint8Array(binary.length);
+      for (let i = 0; i < bytes.length; i++) bytes[i] = binary.charCodeAt(i);
+      controller.enqueue(bytes);
+    },
+  });
+  return rawStream;
+}
+
+export async function unpackGzipBase64Json(encoded: string): Promise<any> {
+  return new Response(base64GzipStream(encoded).pipeThrough(new DecompressionStream('gzip'))).json();
+}
+
+function applyColorOverride(base: any, variant: any): any {
+  const fields: Record<string, (string | null)[]> | null = variant.featureColorFields
+    ?? (variant.featureColorField ? {[variant.featureColorField]: variant.colors} : null);
+  if (!fields) return variant;
+  const entries = Object.entries(fields);
+  return {
+    ...base,
+    features: base.features.map((feature: GeoJSON.Feature, index: number) => {
+      if (!feature.properties) return feature;
+      const nextProps: Record<string, any> = {...feature.properties};
+      for (const [field, colors] of entries) {
+        const val = colors[index];
+        if (val == null) delete nextProps[field];
+        else nextProps[field] = val;
+      }
+      return {...feature, properties: nextProps};
+    }),
+  };
 }
 
 async function readEmbeddedSource(sources: EmbeddedScene['embedded']['sources'], key: string) {
   const value = sources[key];
-  if (typeof value.gzip !== 'string') return typeof value === 'string' ? JSON.parse(value) : await value;
-  // Share concurrent loads and release the encoded copy once decoded.
-  const pending = unpackSource(value.gzip);
-  sources[key] = pending;
-  try { return sources[key] = await pending; }
-  catch (error) { sources[key] = value; throw error; }
+  if (!value || typeof value.gzip !== 'string')
+    return typeof value === 'string' ? JSON.parse(value) : await value;
+  // Decode on demand without writing the expanded FeatureCollection back into embedded.sources.
+  return unpackGzipBase64Json(value.gzip);
 }
 
 export function embeddedProvider({manifest, embedded}: EmbeddedScene, alternative?: EmbeddedScene): ResourceProvider {
@@ -95,7 +166,6 @@ export function embeddedProvider({manifest, embedded}: EmbeddedScene, alternativ
     return data;
   }
   return {
-    // 清单也通过同一入口读取，基址必须包含文件名。
     base: 'embedded://scene/manifest.json', imageUrlFor,
     async json(url) {
       const key = filename(url.href);
@@ -103,14 +173,9 @@ export function embeddedProvider({manifest, embedded}: EmbeddedScene, alternativ
       const variantSources = alternative?.embedded.sources;
       if (variantSources && key in variantSources) {
         const variant = await readEmbeddedSource(variantSources, key);
-        if (!variant.featureColorField) return variant;
+        if (!variant.featureColorField && !variant.featureColorFields) return variant;
         const base = await readEmbeddedSource(embedded.sources, key);
-        const field: string = variant.featureColorField;
-        const colors: (string | null)[] = variant.colors;
-        return {...base, features: base.features.map((feature: GeoJSON.Feature, index: number) =>
-          feature.properties && field in feature.properties
-            ? {...feature, properties: {...feature.properties, [field]: colors[index]}}
-            : feature)};
+        return applyColorOverride(base, variant);
       }
       if (key in embedded.sources) return readEmbeddedSource(embedded.sources, key);
       const atlas = alternative?.embedded.poiAtlasIndex[key] ?? embedded.poiAtlasIndex[key];
@@ -124,4 +189,125 @@ export function embeddedProvider({manifest, embedded}: EmbeddedScene, alternativ
       return createImageBitmap(image);
     },
   };
+}
+
+export function createDomChunkTransport(): ChunkTransport {
+  const elements = new Map<string, HTMLScriptElement>();
+  for (const el of document.querySelectorAll<HTMLScriptElement>('script[data-cmm-chunk]')) {
+    const id = el.dataset.cmmChunk;
+    if (id) elements.set(id, el);
+  }
+  const inFlight = new Map<string, Promise<any>>();
+
+  // Themes, traffic, terrain and navigation can request the same resource again.
+  // Keep compressed bytes outside the DOM, never a second expanded scene.
+  const packed = new Map<string, Blob>();
+  function element(id: string) {
+    const el = elements.get(id);
+    if (!el) throw new Error(i18n.t("main_embeddedProvider_efba963919", {p0: id}));
+    return el;
+  }
+
+  async function decode(id: string) {
+    let blob = packed.get(id);
+    if (!blob) {
+      const el = element(id);
+      blob = await new Response(base64GzipStream(el.textContent ?? '')).blob();
+      packed.set(id, blob);
+      el.remove();
+      elements.delete(id);
+    }
+    return new Response(blob.stream().pipeThrough(new DecompressionStream('gzip'))).json();
+  }
+
+  return {
+    readJson(id) {
+      const pending = inFlight.get(id);
+      if (pending) return pending;
+      const task = decode(id).finally(() => inFlight.delete(id));
+      inFlight.set(id, task);
+      return task;
+    },
+    readImageUrl(id, mime) {
+      return 'data:' + mime + ';base64,' + element(id).textContent;
+    },
+  };
+}
+
+export function chunkedProvider(
+  meta: ChunkedSceneMeta,
+  transport: ChunkTransport,
+  usePaired = false,
+  manifestOverride?: SceneManifest,
+): ResourceProvider {
+  const filename = (url: string) => url.split('?')[0].split('/').pop()!;
+  const paired = usePaired ? meta.pairedTheme : undefined;
+  const activeManifest = manifestOverride ?? (paired ?? meta).manifest;
+  const pairedSourceSet = new Set(meta.pairedTheme?.sources ?? []);
+  const baseSourceSet = new Set(meta.sources);
+
+  async function resolveImageUrl(url: string, signal?: AbortSignal): Promise<string> {
+    const key = filename(url);
+    if (paired && key in paired.images) {
+      return transport.readImageUrl(`paired-image:${key}`, paired.images[key], signal);
+    }
+    if (key in meta.images) {
+      return transport.readImageUrl(`image:${key}`, meta.images[key], signal);
+    }
+    throw new Error(i18n.t("main_embeddedProvider_9985ab4875", {p0: url}));
+  }
+
+  return {
+    base: 'embedded://scene/manifest.json',
+    imageUrlFor: url => resolveImageUrl(url),
+    async json(url, _trace, signal) {
+      const key = filename(url.href);
+      if (key === 'manifest.json') return activeManifest;
+      if (paired && pairedSourceSet.has(key)) {
+        const variant = await transport.readJson(`paired-source:${key}`, signal);
+        if (!variant.featureColorField && !variant.featureColorFields) return variant;
+        const base = await transport.readJson(`source:${key}`, signal);
+        return applyColorOverride(base, variant);
+      }
+      if (baseSourceSet.has(key)) {
+        return transport.readJson("source:" + key, signal);
+      }
+      const atlas = paired?.poiAtlasIndex[key] ?? meta.poiAtlasIndex[key];
+      if (atlas !== undefined) return atlas;
+      throw new Error(i18n.t("main_embeddedProvider_efba963919", {p0: url.pathname}));
+    },
+    async image(url, _trace, signal) {
+      const src = await resolveImageUrl(url, signal);
+      if (src.startsWith('data:')) {
+        const image = new Image();
+        image.src = src;
+        await image.decode();
+        return createImageBitmap(image);
+      }
+      const response = await fetch(src, {signal});
+      if (!response.ok) throw new Error(`image HTTP ${response.status}`);
+      return createImageBitmap(await response.blob());
+    },
+  };
+}
+
+export type ResolvedOfflineBoot =
+  | { kind: 'legacy'; payload: EmbeddedPayload; manifest: SceneManifest }
+  | { kind: 'chunked'; meta: ChunkedSceneMeta; transport: ChunkTransport; manifest: SceneManifest };
+
+export function resolveOfflineBoot(): ResolvedOfflineBoot | null {
+  const g = globalThis as any;
+  const scene = g.__CSL_CHUNK_SCENE__ ? null : globalThis.document?.getElementById('cmm-scene');
+  if (scene || g.__CSL_CHUNK_SCENE__) {
+    const meta: ChunkedSceneMeta = scene ? JSON.parse(scene.textContent!) : g.__CSL_CHUNK_SCENE__;
+    if (meta.format !== 'cmm-chunks-v1') throw new Error('Unsupported map format');
+    const transport = scene ? createDomChunkTransport() : g.__CSL_CHUNK_TRANSPORT__;
+    if (!transport) throw new Error('Missing map chunk transport');
+    return {kind: 'chunked', meta, transport, manifest: meta.manifest};
+  }
+  if (g.__CSL_SCENE__) {
+    const payload = g.__CSL_SCENE__ as EmbeddedPayload;
+    return {kind: 'legacy', payload, manifest: payload.manifest};
+  }
+  return null;
 }

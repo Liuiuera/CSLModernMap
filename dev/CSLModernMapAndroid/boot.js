@@ -1,6 +1,19 @@
 const note = (what, data = "") => console.info("CMM", what, Math.round(performance.now()), data);
 let importing = location.search === "?import";
+let activePrefix = importing ? "./incoming" : "./current";
+const status = document.querySelector("#status");
+Object.assign(status.dataset, {
+  loading: "", loadPreparing: "正在准备地图…", loadFinishing: "即将完成…", loadFailed: "无法打开地图。",
+});
+status.setAttribute("role", "status");
+status.textContent = "正在打开地图…";
+status.hidden = false;
+let failed = false;
 async function showError(message, discard = importing) {
+  if (failed) return;
+  failed = true;
+  status.hidden = true;
+  delete status.dataset.loading;
   if (discard) {
     importing = false;
     try { await read("./discard", {method: "POST"}); }
@@ -18,25 +31,43 @@ async function showError(message, discard = importing) {
 window.webkit = {messageHandlers:{cslPreview:{postMessage(e) {
   if (["sceneLoaded","scenePresentationReady","renderError","sceneDetailError"].includes(e.type))
     note(e.type, e.message || e.performance?.totalMs);
-  if (e.type === "renderError" && e.fatal) showError(e.message);
-  if (importing && e.type === "sceneLoaded") {
+  if (e.type === "renderError" && e.fatal) showError("无法打开地图，请重新选择地图。");
+  if (!failed && importing && e.type === "scenePresentationReady") {
     importing = false;
-    read("./accept", {method: "POST"}).then(() => history.replaceState(null, "", "./index.html"))
-      .catch(() => showError("无法保存地图，请检查储存空间。", true));
+    read("./accept", {method: "POST"}).then(() => {
+      activePrefix = "./current";
+      history.replaceState(null, "", "./index.html");
+    }).catch(() => showError("无法保存地图，请检查储存空间。", true));
   }
 }}}};
 async function read(path, options) {
-  const r=await fetch(path, options);
-  if (!r.ok) throw Error(path+" HTTP "+r.status);
+  const r = await fetch(path, options);
+  if (!r.ok) throw Error(path + " HTTP " + r.status);
   return r;
 }
 note("viewport", [innerWidth,innerHeight,devicePixelRatio].join(" x "));
 try {
-  const [s,w] = await Promise.all([read(importing ? "./incoming.json" : "./map.json").then(r=>r.json()),read("./assets/maplibre-gl-csp-worker.js").then(r=>r.text())]);
-  note("parsed", s.manifest.sceneId);
-  window.__CSL_SCENE__=s;
-  window.__CSL_SCENE_WORKER_SRC__=w;
-  window.cmmOpenMap = () => location.assign("./import");
+  const [meta, w] = await Promise.all([
+    read(activePrefix + "/scene.json").then(r => r.json()),
+    read("./assets/maplibre-gl-csp-worker.js").then(r => r.text()),
+  ]);
+  note("parsed", meta.manifest.sceneId);
+  if (meta.embedded) {
+    window.__CSL_SCENE__ = meta;
+  } else {
+    window.__CSL_CHUNK_SCENE__ = meta;
+    window.__CSL_CHUNK_TRANSPORT__ = {
+      readJson: (chunkId, signal) =>
+        read(`${activePrefix}/chunks/${encodeURIComponent(chunkId)}`, {signal}).then(r => r.json()),
+      readImageUrl: chunkId =>
+        `${activePrefix}/chunks/${encodeURIComponent(chunkId)}`,
+    };
+  }
+  window.__CSL_SCENE_WORKER_SRC__ = w;
+  window.cmmOpenMap = () => {
+    if (window.CMM?.openMain) window.CMM.openMain();
+    else location.assign("./import");
+  };
   await import("./BUNDLE");
 } catch (error) {
   note("loadError", String(error));

@@ -190,8 +190,8 @@ def write(backend, request, overwrite, warnings, *, include_paired_theme=True):
         return write_image(backend, request.render_snapshot, request.target, overwrite, warnings)
     task = file_jobs.web_job(None, {}, threading.Event(), None,
                              **file_export.web_job_inputs(backend, request, include_paired_theme=include_paired_theme))
-    size, roads = task.run_sync(overwrite=overwrite)
-    warnings.extend(exports.result_warnings({}, road_order=roads))
+    size, stats = task.run_sync(overwrite=overwrite)
+    warnings.extend(exports.result_warnings(stats))
     return size
 
 

@@ -275,8 +275,8 @@ def offline(engine, browser):
     engine.close()
 
     # 文件中也只应包含选中线路，避免隐藏线路仍随网页分发。
-    payload = html.read_text(encoding="utf-8").split("<script>window.__CSL_SCENE__=", 1)[1]
-    scene, _ = json.JSONDecoder().raw_decode(payload)
+    from export_html import read_export_html
+    scene = read_export_html(html.read_text(encoding="utf-8"))
     packed = scene["embedded"]["sources"]["transit.geojson"]["gzip"]
     lines = json.loads(gzip.decompress(base64.b64decode(packed)))
     ids = {feature["properties"]["lineId"] for feature in lines["features"]}

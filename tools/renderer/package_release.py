@@ -18,7 +18,7 @@ def package(seven_zip: str) -> Path:
     source = DIST / "winui" / "CSLModernMapRenderer"
     for relative in (
         "CSLModernMapRenderer.exe", "CSLModernMapRenderer.pri",
-        "engine/CSLModernMapEngine.exe", "engine/viewer/dist/index.html",
+        "engine/CSLModernMapEngine.exe", "engine/viewer/dist/index.html", "engine/CMM.apk",
         "Assets/Rmp/embed.html",
     ):
         if not (source / relative).is_file():

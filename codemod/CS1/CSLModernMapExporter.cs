@@ -118,6 +118,7 @@ namespace CSLModernMap.Exporter
             bool hundredTilesEnabled = AlgernonCommons.AssemblyUtils.GetEnabledAssembly("HundredTiles.Runtime") != null;
             int terrainPatches = terrainManager.m_patches == null ? 0 : terrainManager.m_patches.Length;
             MapSnapshot xml = MapSnapshot.ForCity(hundredTilesEnabled, terrainPatches);
+            xml.Population = districtManager.m_districts.m_buffer[0].m_populationData.m_finalCount;
             xml.SimulationPaused = simulationPaused;
             xml.FileVersion = CSLExportXML.CURRENT_VERSION;
             xml.City = string.IsNullOrEmpty(cityName) ? "Unknown" : cityName;

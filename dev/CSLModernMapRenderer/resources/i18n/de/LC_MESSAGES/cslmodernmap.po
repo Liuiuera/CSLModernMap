@@ -4498,3 +4498,549 @@ msgstr "Künftig automatisch dem Fenster folgen"
 
 msgid "gui.theme.pair.unavailable"
 msgstr "Keine Vorschau"
+
+msgid "ios.install.switch_apple"
+msgstr "Verwendest du ein iPhone oder iPad?"
+
+msgid "ios.install.choose_apple"
+msgstr "iPhone oder iPad"
+
+msgid "ios.install.skip"
+msgstr "Ohne Installation fortfahren"
+
+msgid "ios.install.title"
+msgstr "CMM installieren"
+
+msgid "ios.install.heading"
+msgstr "CMM zum Home-Bildschirm hinzufügen"
+
+msgid "ios.install.intro"
+msgstr "Führe diese Schritte in Safari aus."
+
+msgid "ios.install.menu"
+msgstr "Tippe links in der Safari-Adressleiste auf das Menü."
+
+msgid "ios.install.share"
+msgstr "Tippe im Safari-Menü auf „Teilen“."
+
+msgid "ios.install.home_screen"
+msgstr "Wische im Teilen-Menü nach oben und tippe auf „Zum Home-Bildschirm“."
+
+msgid "ios.install.add"
+msgstr "Aktiviere „Als Web-App öffnen“ und tippe oben rechts auf „Hinzufügen“."
+
+msgid "ios.install.launch"
+msgstr "CMM vom Home-Bildschirm öffnen"
+
+msgid "ios.install.connect"
+msgstr "Gib den sechsstelligen Code vom Computer ein oder tippe auf den Computernamen, um eine Karte zu empfangen."
+
+msgid "ios.install.switch_android"
+msgstr "Verwendest du Android?"
+
+msgid "ios.install.open_guide"
+msgstr "Zum Home-Bildschirm"
+
+msgid "ios.install.label_share"
+msgstr "Teilen"
+
+msgid "ios.install.label_add"
+msgstr "Hinzufügen"
+
+msgid "ios.install.label_web_app"
+msgstr "Als Web-App öffnen"
+
+msgid "ios.phone.welcome"
+msgstr "Entdecken Sie Ihre Stadt von überall"
+
+msgid "ios.phone.open_browser"
+msgstr "Im Browser öffnen"
+
+msgid "ios.phone.open_browser_hint"
+msgstr "Tippen Sie rechts oben auf die drei Punkte (…) und wählen Sie „Im Browser öffnen“."
+
+msgid "ios.phone.install_address"
+msgstr "Installationsadresse"
+
+msgid "ios.phone.copy_address"
+msgstr "Installationsadresse kopieren"
+
+msgid "ios.phone.apk_download"
+msgstr "Für Android herunterladen"
+
+msgid "ios.phone.apk_checking"
+msgstr "Installationspaket wird gesucht …"
+
+msgid "ios.phone.apk_steps"
+msgstr "Installation"
+
+msgid "ios.phone.apk_open"
+msgstr "Öffnen Sie CMM.apk in Ihren Downloads."
+
+msgid "ios.phone.apk_install"
+msgstr "Folgen Sie den Anweisungen des Systems."
+
+msgid "ios.phone.apk_launch"
+msgstr "Öffnen Sie CMM und geben Sie den sechsstelligen Code vom Computer ein."
+
+msgid "ios.phone.map_title"
+msgstr "Interaktive Karte"
+
+msgid "ios.phone.load_progress"
+msgstr "Ladefortschritt der Karte"
+
+msgid "ios.phone.back_files"
+msgstr "Zurück zu „Dateien“"
+
+msgid "ios.phone.view_diagnostics"
+msgstr "Diagnose anzeigen"
+
+msgid "ios.phone.back_map"
+msgstr "Zurück zur Karte"
+
+msgid "ios.phone.map"
+msgstr "Karte"
+
+msgid "ios.phone.settings"
+msgstr "Einstellungen"
+
+msgid "ios.phone.receive_map"
+msgstr "Karte empfangen"
+
+msgid "ios.phone.receive_hint"
+msgstr "Geben Sie den Code ein, der am Computer unter „An Smartphone senden“ angezeigt wird."
+
+msgid "ios.phone.connection_code"
+msgstr "Sechsstelliger Verbindungscode"
+
+msgid "ios.phone.current_computer"
+msgstr "Aktueller Computer"
+
+msgid "ios.phone.refresh"
+msgstr "Aktualisieren"
+
+msgid "ios.phone.manual_address"
+msgstr "Computeradresse manuell eingeben"
+
+msgid "ios.phone.local_maps"
+msgstr "Karten auf diesem Gerät"
+
+msgid "ios.phone.connecting"
+msgstr "Verbindung zum Computer wird hergestellt …"
+
+msgid "ios.phone.cancel_receive"
+msgstr "Übertragung abbrechen"
+
+msgid "ios.phone.open_map"
+msgstr "Karte öffnen"
+
+msgid "ios.phone.download_files"
+msgstr "In „Dateien“ laden"
+
+msgid "ios.phone.share_file"
+msgstr "Datei teilen"
+
+msgid "ios.phone.receive_another"
+msgstr "Weitere Karte empfangen"
+
+msgid "ios.phone.receive_failed"
+msgstr "Übertragung fehlgeschlagen"
+
+msgid "ios.phone.retry"
+msgstr "Erneut versuchen"
+
+msgid "ios.phone.back"
+msgstr "Zurück"
+
+msgid "ios.phone.open_files"
+msgstr "Karte aus „Dateien“ öffnen"
+
+msgid "ios.phone.close_map"
+msgstr "Karte schließen"
+
+msgid "ios.phone.diagnostics"
+msgstr "Startdiagnose"
+
+msgid "ios.phone.done"
+msgstr "Fertig"
+
+msgid "ios.phone.prefer_smoothness"
+msgstr "Flüssige Darstellung bevorzugen"
+
+msgid "ios.phone.smoothness_hint"
+msgstr "Senkt die Auflösung für diese Kartensitzung. Deaktivieren Sie die Option, um die Exportqualität wiederherzustellen."
+
+msgid "ios.phone.sample"
+msgstr "8 Sekunden messen · Karte verschieben oder zoomen"
+
+msgid "ios.phone.diagnostics_hint"
+msgstr "Das Protokoll bleibt nur auf dieser Seite. Die Bedienelemente können vor der Karte bereit sein."
+
+msgid "ios.phone.diagnostic_log"
+msgstr "Diagnoseprotokoll"
+
+msgid "ios.phone.no_map_opened"
+msgstr "CMM R7.1 · Noch keine Karte geöffnet"
+
+msgid "ios.phone.copy_diagnostics"
+msgstr "Diagnose kopieren"
+
+msgid "ios.phone.receive_settings"
+msgstr "Empfangseinstellungen"
+
+msgid "ios.phone.connection"
+msgstr "Verbindung"
+
+msgid "ios.phone.auto_find"
+msgstr "Aktuellen Computer automatisch suchen"
+
+msgid "ios.phone.network_hint"
+msgstr "Verbinden Sie Smartphone und Computer mit demselben lokalen Netzwerk. Die Adresse eines anderen Computers finden Sie dort unter „Lokale Netzwerkadresse“."
+
+msgid "ios.phone.after_receive"
+msgstr "Nach dem Empfang"
+
+msgid "ios.phone.auto_open"
+msgstr "Karten automatisch öffnen"
+
+msgid "ios.phone.auto_cache"
+msgstr "Karten auf diesem Gerät speichern"
+
+msgid "ios.phone.cache_hint"
+msgstr "Gespeicherte Karten lassen sich auf der Startseite offline öffnen. Sie sind nach Computeradresse gruppiert. Zur dauerhaften Aufbewahrung laden Sie sie in „Dateien“."
+
+msgid "ios.phone.cancel"
+msgstr "Abbrechen"
+
+msgid "ios.phone.connect_computer"
+msgstr "Mit Computer verbinden"
+
+msgid "ios.phone.address_hint"
+msgstr "Geben Sie die lokale Netzwerkadresse aus dem Freigabefenster des Computers ein."
+
+msgid "ios.phone.local_address"
+msgstr "Lokale Netzwerkadresse"
+
+msgid "ios.phone.remove_local_map"
+msgstr "Gespeicherte Karte entfernen"
+
+msgid "ios.phone.remove"
+msgstr "Entfernen"
+
+msgid "ios.phone.computer_error"
+msgstr "Verbindung zum Computer fehlgeschlagen."
+
+msgid "ios.phone.apk_unavailable"
+msgstr "Dieser Computer bietet kein Android-Installationspaket an."
+
+msgid "ios.phone.apk_info"
+msgstr "Android 10 oder neuer · {size}. Falls der Download ausbleibt, tippen Sie auf die Schaltfläche oben."
+
+msgid "ios.phone.apk_error"
+msgstr "Verbindung fehlgeschlagen. Lassen Sie das Freigabefenster geöffnet und aktualisieren Sie diese Seite."
+
+msgid "ios.phone.copied"
+msgstr "Kopiert"
+
+msgid "ios.phone.copy_address_fallback"
+msgstr "Halten Sie die Adresse oben gedrückt, um sie zu kopieren."
+
+msgid "ios.phone.sample_ready"
+msgstr "Messung abgeschlossen · Ergebnisse anzeigen"
+
+msgid "ios.phone.sampling"
+msgstr "Messung läuft · Karte verschieben oder zoomen"
+
+msgid "ios.phone.sample_cancelled"
+msgstr "Die Messung wurde abgebrochen, da die App im Hintergrund war."
+
+msgid "ios.phone.map_open_failed"
+msgstr "Karte konnte nicht geöffnet werden"
+
+msgid "ios.phone.map_retry"
+msgstr "Kehren Sie zu „Dateien“ zurück und versuchen Sie es erneut."
+
+msgid "ios.phone.map_still_loading"
+msgstr "Die Karte wird noch geladen. Bitte warten."
+
+msgid "ios.phone.map_preparing"
+msgstr "Karte wird vorbereitet …"
+
+msgid "ios.phone.map_finishing"
+msgstr "Fast fertig …"
+
+msgid "ios.phone.map_detail_error"
+msgstr "Einige Kartenressourcen konnten nicht geladen werden. Sehen Sie in der Diagnose nach."
+
+msgid "ios.phone.map_opening"
+msgstr "Karte wird geöffnet …"
+
+msgid "ios.phone.desktop"
+msgstr "Desktop"
+
+msgid "ios.phone.standalone"
+msgstr "Eigenständige App"
+
+msgid "ios.phone.browser"
+msgstr "Browser"
+
+msgid "ios.phone.copy_report_fallback"
+msgstr "Halten Sie den Text oben gedrückt, wählen Sie alles aus und kopieren Sie ihn."
+
+msgid "ios.phone.invalid_map"
+msgstr "Wählen Sie eine mit CMM exportierte HTML-Karte."
+
+msgid "ios.phone.files"
+msgstr "Dateien"
+
+msgid "ios.phone.download_error"
+msgstr "Karte konnte nicht empfangen werden. Öffnen Sie das Freigabefenster am Computer erneut."
+
+msgid "ios.phone.download_metadata"
+msgstr "Der Computer hat keinen Kartennamen oder keine Dateigröße angegeben."
+
+msgid "ios.phone.download_incomplete"
+msgstr "Übertragung unterbrochen. Versuchen Sie es erneut."
+
+msgid "ios.phone.saved_map"
+msgstr "Auf diesem Gerät gespeichert"
+
+msgid "ios.phone.temporary_map"
+msgstr "Vorübergehend geöffnet"
+
+msgid "ios.phone.share_unavailable"
+msgstr "Teilen ist nicht verfügbar. Laden Sie die Karte stattdessen herunter."
+
+msgid "ios.phone.download_hint"
+msgstr "Die heruntergeladene Karte finden Sie in „Dateien“."
+
+msgid "ios.phone.remove_confirm"
+msgstr "Gespeicherte Karte „{city}“ von diesem Gerät entfernen?"
+
+msgid "ios.phone.map_current"
+msgstr "Derzeit geöffnet"
+
+msgid "ios.phone.cache_read_error"
+msgstr "Gespeicherte Karte konnte nicht gelesen werden. Empfangen Sie sie erneut oder öffnen Sie sie aus „Dateien“."
+
+msgid "ios.phone.cache_remove_error"
+msgstr "Gespeicherte Karte konnte nicht entfernt werden."
+
+msgid "ios.phone.cache_list_error"
+msgstr "Gespeicherte Karten konnten nicht gelesen werden. Sie können Karten aus „Dateien“ öffnen."
+
+msgid "ios.phone.invalid_address"
+msgstr "Geben Sie eine gültige lokale Netzwerkadresse ein."
+
+msgid "ios.phone.finding_computer"
+msgstr "Computer wird gesucht …"
+
+msgid "ios.phone.computer_preparing"
+msgstr "Der Computer bereitet die Karte vor …"
+
+msgid "ios.phone.computer_missing"
+msgstr "Computer nicht gefunden. Prüfen Sie das Netzwerk oder geben Sie den Verbindungscode ein."
+
+msgid "ios.phone.check_code"
+msgstr "Überprüfen Sie den sechsstelligen Code auf dem Computer."
+
+msgid "ios.phone.switch_hint"
+msgstr "Dieser Code verweist auf {host} im lokalen Netzwerk. Tippen Sie unten, um zu wechseln."
+
+msgid "ios.phone.connect_host"
+msgstr "Mit {host} verbinden"
+
+msgid "ios.phone.code_mismatch"
+msgstr "Die Codes stimmen nicht überein. Prüfen Sie den sechsstelligen Code am Computer."
+
+msgid "ios.phone.computer_wait"
+msgstr "Der Computer bereitet die Karte vor. Versuchen Sie es gleich erneut."
+
+msgid "ios.phone.connect_error"
+msgstr "Verbindung fehlgeschlagen. Prüfen Sie das Netzwerk und das Freigabefenster auf dem Computer."
+
+msgid "ios.phone.receiving_city"
+msgstr "{city} wird empfangen"
+
+msgid "ios.phone.saving_map"
+msgstr "Wird auf diesem Gerät gespeichert …"
+
+msgid "ios.phone.receipt_saved"
+msgstr "Auf diesem Gerät gespeichert · {size}"
+
+msgid "ios.phone.receipt_received"
+msgstr "Empfangen · {size}"
+
+msgid "ios.phone.save_failed"
+msgstr "Speichern fehlgeschlagen. Sie können die Karte sofort öffnen oder in „Dateien“ laden."
+
+msgid "ios.phone.connection_lost"
+msgstr "Verbindung unterbrochen. Prüfen Sie das Netzwerk auf Computer und Smartphone."
+
+msgid "ios.phone.population"
+msgstr "Einwohner {count}"
+
+msgid "ios.phone.buildings"
+msgstr "Gebäude {count}"
+
+msgid "ios.phone.canvas_stats"
+msgstr "DPR {ratio} · Zeichenfläche {width}×{height} · Renderskalierung {scale}"
+
+msgid "ios.phone.solid_tray"
+msgstr "Deckender Leistenhintergrund"
+
+msgid "ios.phone.moving"
+msgstr "In Bewegung"
+
+msgid "ios.phone.idle"
+msgstr "Im Stillstand"
+
+msgid "ios.phone.readiness"
+msgstr "Karte/Kacheln/Stil bereit {states}"
+
+msgid "ios.phone.yes"
+msgstr "Ja"
+
+msgid "ios.phone.no"
+msgstr "Nein"
+
+msgid "ios.phone.sample_frames"
+msgstr "{seconds} s · Karte {fps} FPS · {moving} Frames in Bewegung ({zoom} beim Zoomen)"
+
+msgid "ios.phone.sample_intervals"
+msgstr "Karten-Frameintervalle P95 / Maximum {intervals}"
+
+msgid "ios.phone.sample_no_data"
+msgstr "Zu wenige Messwerte"
+
+msgid "ios.phone.sample_raf"
+msgstr "Seiten-rAF {fps}/s · P95 / Maximum {p95} / {max} ms · >50 ms: {long}"
+
+msgid "ios.phone.sample_long"
+msgstr "{p95} / {max} ms · >50 ms: {long}"
+
+msgid "ios.phone.resource_metrics"
+msgstr "Engine-Manifest {manifest} ms · Erste Ressourcen {resources} ms · Konfigurierte Worker {workers}"
+
+msgid "ios.phone.map_count"
+msgstr "{count}"
+
+msgid "ios.phone.stage.observing"
+msgstr "Mit Karten-Engine verbunden"
+
+msgid "ios.phone.stage.tile"
+msgstr "Nicht leere Kartenkachel empfangen"
+
+msgid "ios.phone.stage.drawn"
+msgstr "Erstes Bild nach Kachelempfang gerendert"
+
+msgid "ios.phone.stage.detailError"
+msgstr "Einige Szenenressourcen konnten nicht geladen werden"
+
+msgid "ios.phone.stage.start"
+msgstr "Öffnen der Karte wird vorbereitet"
+
+msgid "ios.phone.stage.navigating"
+msgstr "Sandbox wird geöffnet"
+
+msgid "ios.phone.stage.bootstrap"
+msgstr "Sandbox gestartet"
+
+msgid "ios.phone.stage.probe"
+msgstr "Karte wird eingelesen"
+
+msgid "ios.phone.stage.parsed"
+msgstr "Datei gelesen. Warte auf das Kartenmodul."
+
+msgid "ios.phone.stage.applied"
+msgstr "Erste Szene angewendet. Warte auf die Darstellung."
+
+msgid "ios.phone.stage.presented"
+msgstr "Szenenressourcen vollständig. Karten-Engine im Leerlauf."
+
+msgid "ios.phone.stage.noBridge"
+msgstr "Diese Umgebung kann die Darstellungsbereitschaft nicht melden"
+
+msgid "ios.phone.stage.skin"
+msgstr "Adapterskript gestartet"
+
+msgid "ios.phone.stage.mount"
+msgstr "Werkzeuge eingebunden"
+
+msgid "ios.phone.stage.dom"
+msgstr "Dokument eingelesen"
+
+msgid "ios.phone.stage.scene"
+msgstr "Szenendaten geladen"
+
+msgid "ios.phone.stage.viewer"
+msgstr "Kartenmodul gestartet"
+
+msgid "ios.phone.stage.canvas"
+msgstr "Kartenzeichenfläche erstellt"
+
+msgid "ios.phone.stage.load"
+msgstr "Ladeereignis des Dokuments"
+
+msgid "ios.phone.stage.frameLoad"
+msgstr "Ladeereignis des Frames"
+
+msgid "ios.phone.stage.gl2"
+msgstr "WebGL-2-Kontext erstellt"
+
+msgid "ios.phone.stage.gl1"
+msgstr "WebGL-1-Kontext erstellt"
+
+msgid "ios.phone.stage.worker"
+msgstr "Worker erstellt"
+
+msgid "ios.phone.stage.workerReply"
+msgstr "Worker hat geantwortet"
+
+msgid "ios.phone.stage.ready"
+msgstr "Kartenbedienung bereit"
+
+msgid "ios.phone.stage.slow"
+msgstr "Bedienung nach 10 Sekunden noch nicht bereit"
+
+msgid "ios.phone.stage.streamFail"
+msgstr "Karte konnte nicht gelesen werden. Wählen Sie eine vollständige CMM-Karte aus „Dateien“."
+
+msgid "ios.phone.stage.frameFail"
+msgstr "Frame konnte nicht geladen werden"
+
+msgid "ios.phone.stage.error"
+msgstr "Skriptfehler"
+
+msgid "ios.phone.stage.scriptFail"
+msgstr "Skript konnte nicht geladen werden"
+
+msgid "ios.phone.stage.resourceFail"
+msgstr "Ressource konnte nicht geladen werden"
+
+msgid "ios.phone.stage.rejection"
+msgstr "Unbehandelter Promise-Fehler"
+
+msgid "ios.phone.stage.glFail"
+msgstr "WebGL-Kontext konnte nicht erstellt werden"
+
+msgid "ios.phone.stage.glLost"
+msgstr "WebGL-Kontext verloren"
+
+msgid "ios.phone.stage.glRestored"
+msgstr "WebGL-Kontext wiederhergestellt"
+
+msgid "ios.phone.stage.noWorker"
+msgstr "Worker nicht verfügbar"
+
+msgid "ios.phone.stage.workerFail"
+msgstr "Worker konnte nicht erstellt werden"
+
+msgid "ios.phone.stage.workerError"
+msgstr "Worker-Fehler"
+
+msgid "ios.phone.stage.viewerError"
+msgstr "Karten-Engine meldet einen Fehler"
+
+msgid "ios.phone.stage.csp"
+msgstr "Durch Inhaltssicherheitsrichtlinie blockiert"
