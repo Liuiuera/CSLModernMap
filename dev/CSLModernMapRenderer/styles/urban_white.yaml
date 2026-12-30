@@ -434,7 +434,9 @@ satellite:
   intensity: 100
   quality: original
 traffic:
-  free: '#61A96A'
-  slow: '#E6B54D'
-  busy: '#D85B4A'
+  free: '#6BA889'
+  slow: '#D8B05B'
+  busy: '#CE755E'
+  heavy: '#A8484B'
+  standstill: '#7D2E37'
 size_contract: pixel-v2

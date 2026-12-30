@@ -89,10 +89,12 @@ def parse_traffic_ramp(raw) -> list | None:
 def resolve_traffic_style(raw) -> dict:
     """返回 PNG 和预览共享的交通绘制参数。"""
     cfg = raw if isinstance(raw, dict) else {}
-    ramp = parse_traffic_ramp(cfg.get("ramp")) or list(DEFAULT_TRAFFIC_RAMP)
-    # 兼容现有功能区写入的三档颜色，最终仍交给同一条色带绘制。
-    ramp = [(value, cfg.get("free" if value < .3 else "slow" if value < .6 else "busy", color))
-            for value, color in ramp]
+    ramp = parse_traffic_ramp(cfg.get("ramp"))
+    if ramp is None:
+        # 旧主题只定义三档，最后两档继续使用其拥堵色。
+        keys = ("free", "slow", "busy", "heavy", "standstill")
+        ramp = [(value, cfg.get(key, cfg.get("busy", color) if value > .6 else color))
+                for (value, color), key in zip(DEFAULT_TRAFFIC_RAMP, keys)]
     return {
         "ramp": ramp,
         "no_data_color": cfg.get("no_data_color", DEFAULT_TRAFFIC_NO_DATA),

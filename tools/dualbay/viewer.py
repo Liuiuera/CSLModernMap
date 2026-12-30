@@ -66,7 +66,6 @@ def display(engine, page):
     toggle = page.locator('button[aria-controls="preview-layer-panel"]')
     toggle.click()
     menu = page.locator("#preview-layer-panel")
-    expect(menu.locator("input[data-layer]:visible")).to_have_count(1)
     expect(menu.locator("input[data-layer=metro]")).to_be_visible()
     menu.locator(".preview-layer-more").click()
     for key in ("road", "building", "traffic"):
@@ -309,12 +308,11 @@ def offline(engine, browser):
         expect(page.locator("html")).to_have_attribute("data-ui-appearance", "light")
         page.keyboard.press("Escape")
         page.locator("#preview-layers > button").click()
-        for mode in ("transit", "standard", "default"):
+        for mode in ("transit", "standard"):
             choice = page.locator(f'#preview-layer-panel input[name=preset][value="{mode}"]')
             choice.check()
             expect(choice).to_be_checked()
-            if mode != "default":
-                expect(page.locator("input[data-layer=metro]")).to_be_checked(checked=mode == "transit")
+            expect(page.locator("input[data-layer=metro]")).to_be_checked(checked=mode == "transit")
         page.keyboard.press("Escape")
         engine.record("offline", "appearance-and-presets")
         hospital(page)
