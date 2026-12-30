@@ -4420,3 +4420,513 @@ msgstr "追加"
 
 msgid "ios.install.label_web_app"
 msgstr "Webアプリとして開く"
+
+msgid "ios.phone.welcome"
+msgstr "どこからでも街を探索"
+
+msgid "ios.phone.open_browser"
+msgstr "ブラウザで開く"
+
+msgid "ios.phone.open_browser_hint"
+msgstr "右上の「…」をタップし、「ブラウザで開く」を選びます。"
+
+msgid "ios.phone.install_address"
+msgstr "インストール用アドレス"
+
+msgid "ios.phone.copy_address"
+msgstr "インストール用アドレスをコピー"
+
+msgid "ios.phone.apk_download"
+msgstr "Android 版をダウンロード"
+
+msgid "ios.phone.apk_checking"
+msgstr "インストーラを確認中…"
+
+msgid "ios.phone.apk_steps"
+msgstr "インストール方法"
+
+msgid "ios.phone.apk_open"
+msgstr "ダウンロード一覧から CMM.apk を開きます。"
+
+msgid "ios.phone.apk_install"
+msgstr "画面の案内に沿ってインストールします。"
+
+msgid "ios.phone.apk_launch"
+msgstr "CMM を開き、パソコンに表示された6文字のコードを入力します。"
+
+msgid "ios.phone.map_title"
+msgstr "インタラクティブマップ"
+
+msgid "ios.phone.load_progress"
+msgstr "マップの読み込み状況"
+
+msgid "ios.phone.back_files"
+msgstr "「ファイル」に戻る"
+
+msgid "ios.phone.view_diagnostics"
+msgstr "診断を表示"
+
+msgid "ios.phone.back_map"
+msgstr "マップに戻る"
+
+msgid "ios.phone.map"
+msgstr "マップ"
+
+msgid "ios.phone.settings"
+msgstr "設定"
+
+msgid "ios.phone.receive_map"
+msgstr "マップを受信"
+
+msgid "ios.phone.receive_hint"
+msgstr "パソコンの「スマートフォンに送信」に表示されたコードを入力します。"
+
+msgid "ios.phone.connection_code"
+msgstr "6文字の接続コード"
+
+msgid "ios.phone.current_computer"
+msgstr "現在のパソコン"
+
+msgid "ios.phone.refresh"
+msgstr "更新"
+
+msgid "ios.phone.manual_address"
+msgstr "パソコンのアドレスを手入力"
+
+msgid "ios.phone.local_maps"
+msgstr "このデバイスのマップ"
+
+msgid "ios.phone.connecting"
+msgstr "パソコンに接続中…"
+
+msgid "ios.phone.cancel_receive"
+msgstr "転送をキャンセル"
+
+msgid "ios.phone.open_map"
+msgstr "マップを開く"
+
+msgid "ios.phone.download_files"
+msgstr "「ファイル」にダウンロード"
+
+msgid "ios.phone.share_file"
+msgstr "ファイルを共有"
+
+msgid "ios.phone.receive_another"
+msgstr "別のマップを受信"
+
+msgid "ios.phone.receive_failed"
+msgstr "転送に失敗しました"
+
+msgid "ios.phone.retry"
+msgstr "再試行"
+
+msgid "ios.phone.back"
+msgstr "戻る"
+
+msgid "ios.phone.open_files"
+msgstr "「ファイル」からマップを開く"
+
+msgid "ios.phone.close_map"
+msgstr "マップを閉じる"
+
+msgid "ios.phone.diagnostics"
+msgstr "起動診断"
+
+msgid "ios.phone.done"
+msgstr "完了"
+
+msgid "ios.phone.prefer_smoothness"
+msgstr "滑らかさを優先"
+
+msgid "ios.phone.smoothness_hint"
+msgstr "このセッションだけ描画解像度を下げます。オフにすると書き出し時の画質に戻ります。"
+
+msgid "ios.phone.sample"
+msgstr "8秒間測定 · マップを移動またはズーム"
+
+msgid "ios.phone.diagnostics_hint"
+msgstr "記録はこのページにのみ残ります。描画が完了する前に操作できる場合があります。"
+
+msgid "ios.phone.diagnostic_log"
+msgstr "診断ログ"
+
+msgid "ios.phone.no_map_opened"
+msgstr "CMM R7.1 · マップはまだ開かれていません"
+
+msgid "ios.phone.copy_diagnostics"
+msgstr "診断をコピー"
+
+msgid "ios.phone.receive_settings"
+msgstr "受信設定"
+
+msgid "ios.phone.connection"
+msgstr "接続"
+
+msgid "ios.phone.auto_find"
+msgstr "現在のパソコンを自動検索"
+
+msgid "ios.phone.network_hint"
+msgstr "スマートフォンとパソコンを同じローカルネットワークに接続してください。別のパソコンに切り替えるには、そのパソコンのローカルネットワークアドレスを確認します。"
+
+msgid "ios.phone.after_receive"
+msgstr "受信後"
+
+msgid "ios.phone.auto_open"
+msgstr "マップを自動で開く"
+
+msgid "ios.phone.auto_cache"
+msgstr "マップをデバイスに保存"
+
+msgid "ios.phone.cache_hint"
+msgstr "保存したマップはホーム画面からオフラインで開けます。マップはパソコンのアドレスごとに保存されます。長期保存するには「ファイル」にダウンロードしてください。"
+
+msgid "ios.phone.cancel"
+msgstr "キャンセル"
+
+msgid "ios.phone.connect_computer"
+msgstr "パソコンに接続"
+
+msgid "ios.phone.address_hint"
+msgstr "パソコンの共有ウインドウに表示されたローカルネットワークアドレスを入力します。"
+
+msgid "ios.phone.local_address"
+msgstr "ローカルネットワークアドレス"
+
+msgid "ios.phone.remove_local_map"
+msgstr "保存したマップを削除"
+
+msgid "ios.phone.remove"
+msgstr "削除"
+
+msgid "ios.phone.computer_error"
+msgstr "パソコンに接続できませんでした。"
+
+msgid "ios.phone.apk_unavailable"
+msgstr "このパソコンでは Android 用インストーラを配布していません。"
+
+msgid "ios.phone.apk_info"
+msgstr "Android 10 以降 · {size}。ダウンロードが始まらない場合は上のボタンをタップします。"
+
+msgid "ios.phone.apk_error"
+msgstr "パソコンに接続できませんでした。共有ウインドウを開いたまま、このページを更新してください。"
+
+msgid "ios.phone.copied"
+msgstr "コピーしました"
+
+msgid "ios.phone.copy_address_fallback"
+msgstr "上のアドレスを長押ししてコピーしてください。"
+
+msgid "ios.phone.sample_ready"
+msgstr "測定完了 · 結果を表示"
+
+msgid "ios.phone.sampling"
+msgstr "測定中 · マップを移動またはズーム"
+
+msgid "ios.phone.sample_cancelled"
+msgstr "アプリがバックグラウンドに移ったため、測定をキャンセルしました。"
+
+msgid "ios.phone.map_open_failed"
+msgstr "マップを開けませんでした"
+
+msgid "ios.phone.map_retry"
+msgstr "「ファイル」に戻って再試行してください。"
+
+msgid "ios.phone.map_still_loading"
+msgstr "マップを読み込み中です。しばらくお待ちください。"
+
+msgid "ios.phone.map_preparing"
+msgstr "マップを準備中…"
+
+msgid "ios.phone.map_finishing"
+msgstr "まもなく完了…"
+
+msgid "ios.phone.map_detail_error"
+msgstr "一部のマップリソースを読み込めませんでした。診断を確認してください。"
+
+msgid "ios.phone.map_opening"
+msgstr "マップを開いています…"
+
+msgid "ios.phone.desktop"
+msgstr "デスクトップ"
+
+msgid "ios.phone.standalone"
+msgstr "スタンドアロン"
+
+msgid "ios.phone.browser"
+msgstr "ブラウザ"
+
+msgid "ios.phone.copy_report_fallback"
+msgstr "上のテキストを長押しして、すべて選択してコピーしてください。"
+
+msgid "ios.phone.invalid_map"
+msgstr "CMM で書き出した HTML マップを選んでください。"
+
+msgid "ios.phone.files"
+msgstr "ファイル"
+
+msgid "ios.phone.download_error"
+msgstr "マップを受信できませんでした。パソコンで共有ウインドウを開き直してください。"
+
+msgid "ios.phone.download_metadata"
+msgstr "パソコンからマップ名またはサイズが送られませんでした。"
+
+msgid "ios.phone.download_incomplete"
+msgstr "転送が中断されました。再試行してください。"
+
+msgid "ios.phone.saved_map"
+msgstr "このデバイスに保存済み"
+
+msgid "ios.phone.temporary_map"
+msgstr "一時的に開いたマップ"
+
+msgid "ios.phone.share_unavailable"
+msgstr "共有できません。ダウンロードをお試しください。"
+
+msgid "ios.phone.download_hint"
+msgstr "ダウンロードしたマップは「ファイル」で確認できます。"
+
+msgid "ios.phone.remove_confirm"
+msgstr "保存したマップ「{city}」をこのデバイスから削除しますか？"
+
+msgid "ios.phone.map_current"
+msgstr "表示中"
+
+msgid "ios.phone.cache_read_error"
+msgstr "保存したマップを読み込めませんでした。再受信するか「ファイル」から開いてください。"
+
+msgid "ios.phone.cache_remove_error"
+msgstr "保存したマップを削除できませんでした。"
+
+msgid "ios.phone.cache_list_error"
+msgstr "保存したマップを読み込めませんでした。「ファイル」からマップを開けます。"
+
+msgid "ios.phone.invalid_address"
+msgstr "有効なローカルネットワークアドレスを入力してください。"
+
+msgid "ios.phone.finding_computer"
+msgstr "パソコンを検索中…"
+
+msgid "ios.phone.computer_preparing"
+msgstr "パソコンがマップを準備中です…"
+
+msgid "ios.phone.computer_missing"
+msgstr "パソコンが見つかりません。同じネットワークに接続しているか確認するか、接続コードを入力してください。"
+
+msgid "ios.phone.check_code"
+msgstr "パソコンに表示された6文字のコードを確認してください。"
+
+msgid "ios.phone.switch_hint"
+msgstr "このコードはローカルネットワーク上の {host} を指しています。下のボタンで接続先を切り替えます。"
+
+msgid "ios.phone.connect_host"
+msgstr "{host} に接続"
+
+msgid "ios.phone.code_mismatch"
+msgstr "コードが一致しません。パソコンに表示された6文字のコードを確認してください。"
+
+msgid "ios.phone.computer_wait"
+msgstr "パソコンがマップを準備中です。少し待ってから再試行してください。"
+
+msgid "ios.phone.connect_error"
+msgstr "接続できませんでした。ネットワークとパソコンの共有ウインドウを確認してください。"
+
+msgid "ios.phone.receiving_city"
+msgstr "{city} を受信中"
+
+msgid "ios.phone.saving_map"
+msgstr "このデバイスに保存中…"
+
+msgid "ios.phone.receipt_saved"
+msgstr "このデバイスに保存済み · {size}"
+
+msgid "ios.phone.receipt_received"
+msgstr "受信済み · {size}"
+
+msgid "ios.phone.save_failed"
+msgstr "マップを保存できませんでした。すぐに開くか「ファイル」にダウンロードできます。"
+
+msgid "ios.phone.connection_lost"
+msgstr "接続が切れました。パソコンとスマートフォンのネットワークを確認してください。"
+
+msgid "ios.phone.population"
+msgstr "人口 {count}"
+
+msgid "ios.phone.buildings"
+msgstr "建物 {count}"
+
+msgid "ios.phone.canvas_stats"
+msgstr "DPR {ratio} · キャンバス {width}×{height} · 描画倍率 {scale}"
+
+msgid "ios.phone.solid_tray"
+msgstr "ツールバー背景：不透明"
+
+msgid "ios.phone.moving"
+msgstr "移動中"
+
+msgid "ios.phone.idle"
+msgstr "停止中"
+
+msgid "ios.phone.readiness"
+msgstr "マップ／タイル／スタイルの準備 {states}"
+
+msgid "ios.phone.yes"
+msgstr "はい"
+
+msgid "ios.phone.no"
+msgstr "いいえ"
+
+msgid "ios.phone.sample_frames"
+msgstr "{seconds} 秒 · マップ {fps} fps · 移動 {moving} フレーム（うちズーム {zoom}）"
+
+msgid "ios.phone.sample_intervals"
+msgstr "マップのフレーム間隔 P95／最大 {intervals}"
+
+msgid "ios.phone.sample_no_data"
+msgstr "サンプル不足"
+
+msgid "ios.phone.sample_raf"
+msgstr "ページ rAF {fps} 回/秒 · P95／最大 {p95}／{max} ms · 50 ms 超 {long} 回"
+
+msgid "ios.phone.sample_long"
+msgstr "{p95}／{max} ms · 50 ms 超 {long} 回"
+
+msgid "ios.phone.resource_metrics"
+msgstr "エンジンマニフェスト {manifest} ms · 初期リソース {resources} ms · 設定済み Worker {workers}"
+
+msgid "ios.phone.map_count"
+msgstr "{count} 枚"
+
+msgid "ios.phone.stage.observing"
+msgstr "マップエンジンに接続"
+
+msgid "ios.phone.stage.tile"
+msgstr "データを含むタイルを受信"
+
+msgid "ios.phone.stage.drawn"
+msgstr "タイル受信後に最初のフレームを描画"
+
+msgid "ios.phone.stage.detailError"
+msgstr "一部のシーンリソースを読み込めませんでした"
+
+msgid "ios.phone.stage.start"
+msgstr "マップを開く準備中"
+
+msgid "ios.phone.stage.navigating"
+msgstr "サンドボックスを開いています"
+
+msgid "ios.phone.stage.bootstrap"
+msgstr "サンドボックスを起動"
+
+msgid "ios.phone.stage.probe"
+msgstr "マップの解析を開始"
+
+msgid "ios.phone.stage.parsed"
+msgstr "ファイルを読み込みました。マップモジュールを待機中です。"
+
+msgid "ios.phone.stage.applied"
+msgstr "初期シーンを適用しました。描画を待機中です。"
+
+msgid "ios.phone.stage.presented"
+msgstr "シーンリソースの読み込みが完了し、エンジンは待機状態です。"
+
+msgid "ios.phone.stage.noBridge"
+msgstr "この環境ではマップの描画準備完了を通知できません"
+
+msgid "ios.phone.stage.skin"
+msgstr "互換スクリプトを起動"
+
+msgid "ios.phone.stage.mount"
+msgstr "ツールを取り付けました"
+
+msgid "ios.phone.stage.dom"
+msgstr "ドキュメントの解析が完了"
+
+msgid "ios.phone.stage.scene"
+msgstr "シーンデータを読み込み済み"
+
+msgid "ios.phone.stage.viewer"
+msgstr "マップモジュールを起動"
+
+msgid "ios.phone.stage.canvas"
+msgstr "マップキャンバスを作成"
+
+msgid "ios.phone.stage.load"
+msgstr "ドキュメントの load イベント"
+
+msgid "ios.phone.stage.frameLoad"
+msgstr "フレームの load イベント"
+
+msgid "ios.phone.stage.gl2"
+msgstr "WebGL 2 コンテキストを作成"
+
+msgid "ios.phone.stage.gl1"
+msgstr "WebGL 1 コンテキストを作成"
+
+msgid "ios.phone.stage.worker"
+msgstr "Worker を作成"
+
+msgid "ios.phone.stage.workerReply"
+msgstr "Worker から応答あり"
+
+msgid "ios.phone.stage.ready"
+msgstr "マップの操作準備完了"
+
+msgid "ios.phone.stage.slow"
+msgstr "10秒経過しても操作の準備ができていません"
+
+msgid "ios.phone.stage.streamFail"
+msgstr "マップを読み込めません。「ファイル」から完全な CMM マップを選んでください。"
+
+msgid "ios.phone.stage.frameFail"
+msgstr "フレームを読み込めませんでした"
+
+msgid "ios.phone.stage.error"
+msgstr "スクリプトエラー"
+
+msgid "ios.phone.stage.scriptFail"
+msgstr "スクリプトを読み込めませんでした"
+
+msgid "ios.phone.stage.resourceFail"
+msgstr "リソースを読み込めませんでした"
+
+msgid "ios.phone.stage.rejection"
+msgstr "未処理の Promise 拒否"
+
+msgid "ios.phone.stage.glFail"
+msgstr "WebGL コンテキストを作成できませんでした"
+
+msgid "ios.phone.stage.glLost"
+msgstr "WebGL コンテキストが失われました"
+
+msgid "ios.phone.stage.glRestored"
+msgstr "WebGL コンテキストが復元されました"
+
+msgid "ios.phone.stage.noWorker"
+msgstr "Worker を利用できません"
+
+msgid "ios.phone.stage.workerFail"
+msgstr "Worker を作成できませんでした"
+
+msgid "ios.phone.stage.workerError"
+msgstr "Worker エラー"
+
+msgid "ios.phone.stage.viewerError"
+msgstr "マップエンジンでエラーが発生しました"
+
+msgid "ios.phone.stage.csp"
+msgstr "コンテンツセキュリティポリシーによりブロックされました"
+
+msgid "ios.phone.stage.legacy"
+msgstr "この書き出し形式では描画済みのフレームを通知できません"
+
+msgid "ios.phone.map_usable"
+msgstr "マップは操作できます。エンジンの待機状態はまだ通知されていません。"
+
+msgid "ios.phone.legacy_ready"
+msgstr "操作コントロールと Worker が応答しました。この書き出し形式では最初のフレームを確認できません。"
+
+msgid "ios.phone.map_reading"
+msgstr "マップを読み込み中"
+
+msgid "ios.phone.dismiss"
+msgstr "閉じる"

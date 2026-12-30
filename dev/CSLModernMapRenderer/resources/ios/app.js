@@ -6,25 +6,45 @@ const apple = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
   (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const standalone = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
 const installing = location.pathname === '/install' && !standalone;
-const installText = '{{install-text}}';
-const installLanguage = (navigator.languages || [navigator.language]).map(language => {
+const catalogs = '{{phone-text}}';
+const language = (navigator.languages || [navigator.language]).map(language => {
   const tag = language.toLowerCase();
   if (/^zh(?:-|$)/.test(tag)) return /(?:^|-)(?:hant|tw|hk|mo)(?:-|$)/.test(tag) ? 'zh-TW' : 'zh-CN';
-  return Object.keys(installText).find(code => code.toLowerCase().split('-')[0] === tag.split('-')[0]);
+  return Object.keys(catalogs).find(code => code.toLowerCase().split('-')[0] === tag.split('-')[0]);
 }).find(Boolean) || 'en';
-for (const element of document.querySelectorAll('[data-install-text]')) {
-  element.lang = installLanguage;
-  element.textContent = installText[installLanguage][element.dataset.installText];
+const messages = catalogs[language];
+function t(key, values) {
+  const text = messages[key];
+  return values ? text.replace(/\{(\w+)\}/g, (_, name) => values[name]) : text;
 }
-const mb = n => (n / 1048576).toFixed(1) + ' MB';
-const timeFormat = new Intl.DateTimeFormat('zh-CN', {
+document.documentElement.lang = language;
+for (const element of document.querySelectorAll('[data-i18n]'))
+  element.textContent = t(element.dataset.i18n);
+for (const element of document.querySelectorAll('[data-i18n-aria-label]'))
+  element.setAttribute('aria-label', t(element.dataset.i18nAriaLabel));
+for (const element of document.querySelectorAll('[data-i18n-title]'))
+  element.title = t(element.dataset.i18nTitle);
+const number = new Intl.NumberFormat(language);
+const decimal = new Intl.NumberFormat(language, {minimumFractionDigits:1, maximumFractionDigits:1});
+const mb = n => decimal.format(n / 1048576) + ' MB';
+const timeFormat = new Intl.DateTimeFormat(language, {
   year:'numeric', month:'numeric', day:'numeric', hour:'2-digit', minute:'2-digit', hour12:false
 });
 function cityStats({population, buildings}) {
   const items = [];
-  if (Number.isSafeInteger(population) && population >= 0) items.push('人口 ' + population.toLocaleString('zh-CN'));
-  if (Number.isSafeInteger(buildings) && buildings >= 0) items.push('建筑 ' + buildings.toLocaleString('zh-CN'));
+  if (Number.isSafeInteger(population) && population >= 0) items.push(t('ios.phone.population', {count:number.format(population)}));
+  if (Number.isSafeInteger(buildings) && buildings >= 0) items.push(t('ios.phone.buildings', {count:number.format(buildings)}));
   return items.join(' · ');
+}
+
+function cachedCityStats(metadata) {
+  if (Array.isArray(metadata)) return cityStats({population:metadata[0], buildings:metadata[1]});
+  // Older cache keys contain the counts formatted in Simplified Chinese.
+  if (!metadata) return '';
+  const legacy = /^(?:人口 ([\d,]+))?(?: · )?(?:建筑 ([\d,]+))?$/.exec(metadata);
+  if (!legacy) return metadata;
+  const [, population, buildings] = legacy.map(value => value?.replaceAll(',', ''));
+  return cityStats({population:Number(population), buildings:Number(buildings)});
 }
 // Cancel browser zoom, leaving one-finger scrolling and the map's own
 // touch handlers in the separate viewer document intact.
@@ -47,7 +67,7 @@ async function info(outerSignal) {
   const timer = setTimeout(abort, 4000);
   try {
     const response = await fetch('/info', {cache:'no-store', redirect:'error', signal:controller.signal});
-    if (!response.ok) throw new Error('无法连接电脑');
+    if (!response.ok) throw new Error(t('ios.phone.computer_error'));
     return await response.json();
   } finally {
     clearTimeout(timer);
@@ -74,13 +94,13 @@ function welcome(manualAndroid = false) {
     try {
       const {apkSize} = await info();
       if (!apkSize) {
-        $('#version').textContent = '这台电脑没有提供 Android 安装包。';
+        $('#version').textContent = t('ios.phone.apk_unavailable');
         return;
       }
-      $('#version').textContent = 'Android 10 及以上 · ' + mb(apkSize) + '。若未自动下载，请点上方按钮。';
+      $('#version').textContent = t('ios.phone.apk_info', {size:mb(apkSize)});
       $('#apk').hidden = false;
       $('#apk').click();
-    } catch { $('#version').textContent = '无法连接电脑，请保持分享窗口打开并刷新。'; }
+    } catch { $('#version').textContent = t('ios.phone.apk_error'); }
   }
   $('#switchApple').onclick = $('#chooseApple').onclick = appleGuide;
   $('#chooseAndroid').onclick = android;
@@ -90,7 +110,7 @@ function welcome(manualAndroid = false) {
     $('#url').value = location.href;
     $('#copyUrl').onclick = () => {
       $('#url').select();
-      $('#copyUrl').textContent = document.execCommand('copy') ? '已复制' : '请长按上方地址复制';
+      $('#copyUrl').textContent = document.execCommand('copy') ? t('ios.phone.copied') : t('ios.phone.copy_address_fallback');
     };
   } else if (apple) appleGuide();
   else if (/Android/i.test(navigator.userAgent)) android();
@@ -475,20 +495,20 @@ function streamViewer() {
 const policy = `<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' blob:; style-src 'unsafe-inline'; font-src data:; worker-src blob: data:; connect-src data: blob:; img-src data: blob:; frame-src 'none'; object-src 'none'; form-action 'none'; base-uri 'none'">`;
 const sandboxHead = (fn, args = '') => '<!doctype html>' + policy + '<script>(' + lockPageZoom + ')();(' + fn + ')(' + args + ')<\/script>';
 const stages = new Map(Object.entries({
-  observing:'已连接原地图引擎', tile:'收到含内容的地图瓦片', drawn:'瓦片到达后已渲染首帧',
-  detailError:'部分场景资源加载失败', legacy:'此导出未提供帧观测入口',
-  start:'准备打开地图', navigating:'正在打开隔离页', bootstrap:'隔离页已启动', probe:'开始解析地图',
-  parsed:'已读完文件，等待地图模块', applied:'首批场景已应用，等待绘制',
-  presented:'场景资源任务已结束，地图引擎已空闲', noBridge:'当前环境无画面就绪通知',
-  skin:'适配脚本启动', mount:'挂载工具', dom:'文档解析完成', scene:'场景数据已加载',
-  viewer:'地图模块启动', canvas:'地图画布已创建', load:'文档 load', frameLoad:'子页面 load',
-  gl2:'WebGL 2 已创建', gl1:'WebGL 1 已创建', worker:'Worker 已创建',
-  workerReply:'Worker 已回应', ready:'地图控件就绪', slow:'10 秒仍在等待控件',
-  streamFail:'无法读取地图，请从“文件”选择完整的 CMM 地图。', frameFail:'子页面加载失败',
-  error:'脚本异常', scriptFail:'脚本加载失败', resourceFail:'资源加载失败', rejection:'Promise 未处理',
-  glFail:'WebGL 创建失败', glLost:'WebGL 上下文丢失', glRestored:'WebGL 已恢复',
-  noWorker:'无 Worker 支持', workerFail:'Worker 创建失败', workerError:'Worker 运行异常',
-  viewerError:'地图引擎显示错误', csp:'安全策略拦截'
+  observing:t('ios.phone.stage.observing'), tile:t('ios.phone.stage.tile'), drawn:t('ios.phone.stage.drawn'),
+  detailError:t('ios.phone.stage.detailError'), legacy:t('ios.phone.stage.legacy'),
+  start:t('ios.phone.stage.start'), navigating:t('ios.phone.stage.navigating'), bootstrap:t('ios.phone.stage.bootstrap'), probe:t('ios.phone.stage.probe'),
+  parsed:t('ios.phone.stage.parsed'), applied:t('ios.phone.stage.applied'),
+  presented:t('ios.phone.stage.presented'), noBridge:t('ios.phone.stage.noBridge'),
+  skin:t('ios.phone.stage.skin'), mount:t('ios.phone.stage.mount'), dom:t('ios.phone.stage.dom'), scene:t('ios.phone.stage.scene'),
+  viewer:t('ios.phone.stage.viewer'), canvas:t('ios.phone.stage.canvas'), load:t('ios.phone.stage.load'), frameLoad:t('ios.phone.stage.frameLoad'),
+  gl2:t('ios.phone.stage.gl2'), gl1:t('ios.phone.stage.gl1'), worker:t('ios.phone.stage.worker'),
+  workerReply:t('ios.phone.stage.workerReply'), ready:t('ios.phone.stage.ready'), slow:t('ios.phone.stage.slow'),
+  streamFail:t('ios.phone.stage.streamFail'), frameFail:t('ios.phone.stage.frameFail'),
+  error:t('ios.phone.stage.error'), scriptFail:t('ios.phone.stage.scriptFail'), resourceFail:t('ios.phone.stage.resourceFail'), rejection:t('ios.phone.stage.rejection'),
+  glFail:t('ios.phone.stage.glFail'), glLost:t('ios.phone.stage.glLost'), glRestored:t('ios.phone.stage.glRestored'),
+  noWorker:t('ios.phone.stage.noWorker'), workerFail:t('ios.phone.stage.workerFail'), workerError:t('ios.phone.stage.workerError'),
+  viewerError:t('ios.phone.stage.viewerError'), csp:t('ios.phone.stage.csp')
 }));
 for (const code of ['SyntaxError','SecurityError','TypeError','RangeError','ReferenceError',
                     'csp-script','csp-worker','csp-img','csp-connect','csp-frame']) stages.set(code,code);
@@ -499,22 +519,34 @@ function metrics(data) {
       !data.every(n=>Number.isSafeInteger(n) && n>=0 && n<=1000000)) return;
   if (data[0] === 0 && data.length === 10) {
     const [,ratio,w,h,moving,loaded,tiles,style,pixels,solid] = data;
-    const line = 'DPR '+ratio/100+' · 画布 '+w+'×'+h+' · 渲染倍率 '+pixels/100+
-      (solid ? ' · 实底托盘' : '')+'\n'+(moving?'移动中':'静止')+
-      ' · 地图/瓦片/样式就绪 '+[loaded,tiles,style].map(v=>v?'是':'否').join('/');
+    const canvas = t('ios.phone.canvas_stats', {
+      ratio:number.format(ratio / 100), width:number.format(w), height:number.format(h),
+      scale:number.format(pixels / 100)
+    });
+    const states = [loaded,tiles,style].map(v => v ? t('ios.phone.yes') : t('ios.phone.no')).join('/');
+    const line = [canvas, solid && t('ios.phone.solid_tray')].filter(Boolean).join(' · ') + '\n' +
+      (moving ? t('ios.phone.moving') : t('ios.phone.idle')) + ' · ' + t('ios.phone.readiness', {states});
     $('#canvasInfo').textContent = line;
   } else if (data[0] === 1 && data.length === 12 && data[1] > 0) {
     const [_,ms,raf,p95,max,long,n,p,m,l,moving,zooming] = data;
-    const fps = num => (num*1000/ms).toFixed(1);
-    const line = (ms/1000).toFixed(1)+' 秒 · 地图渲染 '+fps(n)+' 帧/秒 · 移动 '+moving+' 帧（含缩放 '+zooming+'）'+
-      '\n地图间隔 P95 / 最长 '+(n<2?'样本不足':p+' / '+m+' ms · >50 ms '+l+' 次')+
-      '\n页面 rAF '+fps(raf)+' 次/秒 · P95 / 最长 '+p95+' / '+max+' ms · >50 ms '+long+' 次';
+    const fps = num => decimal.format(num * 1000 / ms);
+    const intervals = n < 2 ? t('ios.phone.sample_no_data') :
+      t('ios.phone.sample_long', {p95:number.format(p), max:number.format(m), long:number.format(l)});
+    const line = [
+      t('ios.phone.sample_frames', {
+        seconds:decimal.format(ms / 1000), fps:fps(n), moving:number.format(moving), zoom:number.format(zooming)
+      }),
+      t('ios.phone.sample_intervals', {intervals}),
+      t('ios.phone.sample_raf', {fps:fps(raf), p95:number.format(p95), max:number.format(max), long:number.format(long)})
+    ].join('\n');
     $('#sampleResult').textContent = line;
     $('#report').value += '\n'+$('#canvasInfo').textContent+'\n'+line;
-    $('#sampling').textContent = '测量完成 · 查看';
+    $('#sampling').textContent = t('ios.phone.sample_ready');
     $('#sample').disabled = false;
   } else if (data[0] === 2 && data.length === 4) {
-    $('#report').value += '\n引擎清单 '+data[1]+' ms · 首批资源 '+data[2]+' ms · 配置 Worker '+data[3];
+    $('#report').value += '\n' + t('ios.phone.resource_metrics', {
+      manifest:number.format(data[1]), resources:number.format(data[2]), workers:number.format(data[3])
+    });
   }
 }
 function inspectMap() {
@@ -526,7 +558,7 @@ $('#sample').onclick = () => {
   $('#diagnostics').close();
   resume();
   $('#sample').disabled = true;
-  $('#sampling').textContent = '正在测量 · 请拖动或缩放';
+  $('#sampling').textContent = t('ios.phone.sampling');
   $('#sampling').hidden = false;
   frame.contentWindow.postMessage('cmm-sample','*');
 };
@@ -534,13 +566,16 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden && $('#sample').disabled) {
     $('#sample').disabled = false;
     $('#sampling').hidden = true;
-    $('#sampleResult').textContent = '切换到后台，已取消本轮测量。';
+    $('#sampleResult').textContent = t('ios.phone.sample_cancelled');
   }
 });
 let began, entries, pendingBlob, recoveryTimer, clock, totalBytes;
 let activeCacheKey = null;
+const seconds = new Intl.NumberFormat(language, {
+  style:'unit', unit:'second', minimumFractionDigits:1, maximumFractionDigits:1
+});
 function duration() {
-  $('#elapsed').textContent = ((performance.now()-began)/1000).toFixed(1) + ' 秒';
+  $('#elapsed').textContent = seconds.format((performance.now() - began) / 1000);
 }
 function bytes(progress, label, n, total, title) {
   progress.max = total;
@@ -577,10 +612,10 @@ function record(code) {
       $('#startup').hidden = true;
       frame.dataset.dismissed = 'true';
     }
-    $('#background').textContent = entries.has('detailError') ? '部分资源加载失败，请查看诊断。' :
-      entries.has('presented') ? '场景资源任务已结束，地图引擎已空闲。' :
-      entries.has('drawn') ? '地图可操作，后台尚未报告空闲。' :
-      '控件和 Worker 已响应，此导出暂时无法确认首帧。';
+    $('#background').textContent = entries.has('detailError') ? t('ios.phone.map_detail_error') :
+      entries.has('presented') ? t('ios.phone.stage.presented') :
+      entries.has('drawn') ? t('ios.phone.map_usable') :
+      t('ios.phone.legacy_ready');
   }
 }
 function begin(file,mode) {
@@ -592,7 +627,7 @@ function begin(file,mode) {
   duration();
   clock = setInterval(duration,250);
   entries = new Set();
-  $('#report').value = 'CMM R7.1 · ' + (apple ? 'iOS' : '桌面') + (standalone ? ' 独立' : ' 浏览器') +
+  $('#report').value = 'CMM R7.1 · ' + (apple ? 'iOS' : t('ios.phone.desktop')) + ' · ' + (standalone ? t('ios.phone.standalone') : t('ios.phone.browser')) +
     ' · ' + mode + ' · ' + mb(file.size);
   record('start');
   record('navigating');
@@ -609,7 +644,7 @@ $('#copy').onclick = async () => {
       copied = true;
     } else copied = document.execCommand('copy');
   } catch {}
-  $('#copyResult').textContent = copied ? '已复制' : '长按上方文字，全选并复制。';
+  $('#copyResult').textContent = copied ? t('ios.phone.copied') : t('ios.phone.copy_report_fallback');
 };
 $('#diagnostics').onclose = () => { $('#copyResult').textContent = ''; };
 
@@ -691,7 +726,7 @@ window.addEventListener('message', event => {
     metrics(event.data.cmmMetrics);
   } else if (Number.isSafeInteger(event.data?.cmmBytes)) {
     if (!frame.dataset.issue && event.data.cmmBytes > 0 && event.data.cmmBytes <= totalBytes) {
-      bytes($('#progress'),$('#stage'),event.data.cmmBytes,totalBytes,'读入地图');
+      bytes($('#progress'),$('#stage'),event.data.cmmBytes,totalBytes,t('ios.phone.map_reading'));
     }
   } else if (typeof event.data?.cmmStage === 'string') {
     record(event.data.cmmStage);
@@ -709,7 +744,7 @@ function replaceFrame(loading = false) {
   // messages from a previous file via the source check above.
   const next = document.createElement('iframe');
   next.setAttribute('sandbox','allow-scripts');
-  next.title = '互动地图';
+  next.title = t('ios.phone.map_title');
   next.hidden = true;
   // Start the initial navigation while detached. A subsequent change to
   // srcdoc can otherwise add a blank frame to joint session history.
@@ -739,10 +774,10 @@ $('#picker').onchange = event => {
   event.target.value = '';
   if (!file) return;
   if (!file.size || !/\.html?$/i.test(file.name)) {
-    $('#notice').textContent = '请选择 CMM 导出的 HTML 地图。';
+    $('#notice').textContent = t('ios.phone.invalid_map');
     return;
   }
-  showMap(file,'文件');
+  showMap(file,t('ios.phone.files'));
 };
 function showMap(blob,source,cacheKey = null) {
   resetReceive();
@@ -776,10 +811,10 @@ function showReceiveState(state) {
 
 async function download(signal) {
   const response = await fetch('/map', {method:'POST', redirect:'error', signal});
-  if (!response.ok) throw new Error('无法接收地图，请在电脑上重新打开分享窗口。');
+  if (!response.ok) throw new Error(t('ios.phone.download_error'));
   const size = Number(response.headers.get('Content-Length'));
   const city = decodeURIComponent(response.headers.get('X-CMM-City') || '');
-  if (!city || !size) throw new Error('电脑未提供地图名称或大小。');
+  if (!city || !size) throw new Error(t('ios.phone.download_metadata'));
   const reader = response.body.getReader();
   // Compact network chunks into Blob segments so the JS heap does not retain
   // the whole export as typed arrays while creating the final Blob.
@@ -804,22 +839,22 @@ async function download(signal) {
       $('#transferDetail').textContent = mb(received) + ' / ' + mb(size) + ' · ' + percent + '%';
     }
   }
-  if (received !== size) throw new Error('接收中断，请重试。');
+  if (received !== size) throw new Error(t('ios.phone.download_incomplete'));
   const blob = new Blob([...segments, ...parts], {type:'text/html;charset=utf-8'});
   return new File([blob],city.replace(/[\\/\u0000-\u001f\u202a-\u202e\u2066-\u2069]/g,'_')+'.html',{type:'text/html'});
 }
 let receivedFile, receivedCacheKey = null;
 const link = $('#download');
 $('#temporary').onclick = () => {
-  showMap(receivedFile, receivedCacheKey ? '本机缓存' : '临时打开', receivedCacheKey);
+  showMap(receivedFile, receivedCacheKey ? t('ios.phone.saved_map') : t('ios.phone.temporary_map'), receivedCacheKey);
 };
 $('#shareFile').onclick = async () => {
   try { await navigator.share({files:[receivedFile]}); }
   catch (error) {
-    if (error.name !== 'AbortError') $('#receivedNote').textContent = '分享不可用，请尝试下载。';
+    if (error.name !== 'AbortError') $('#receivedNote').textContent = t('ios.phone.share_unavailable');
   }
 };
-link.onclick = () => { $('#receivedNote').textContent = '请在“文件”中查看下载的地图。'; };
+link.onclick = () => { $('#receivedNote').textContent = t('ios.phone.download_hint'); };
 let pending;
 const code = $('#code');
 const codeBox = $('#codeBox');
@@ -889,7 +924,7 @@ $('#confirmRemoveBtn').onclick = async () => {
 $('#confirmRemove').onclose = () => { removeAction = null; };
 function promptRemove(city, action) {
   removeAction = action;
-  $('#removeMessage').textContent = '从本机移除「' + city + '」的缓存？';
+  $('#removeMessage').textContent = t('ios.phone.remove_confirm', {city});
   $('#confirmRemove').showModal();
 }
 
@@ -902,7 +937,8 @@ async function listMaps() {
     const keys = await mapCache('readonly', store => store.getAllKeys());
     list.replaceChildren();
     for (const key of keys.reverse()) {
-      const [time, name, size, stats] = key;
+      const [time, name, size, metadata] = key;
+      const stats = cachedCityStats(metadata);
       const keyId = JSON.stringify(key);
       const city = name.replace(/\.html$/i, '');
       const row = document.createElement('div');
@@ -920,7 +956,7 @@ async function listMaps() {
       if (!frame.hidden && activeCacheKey === keyId) {
         const pill = document.createElement('span');
         pill.className = 'active-pill';
-        pill.textContent = '当前打开';
+        pill.textContent = t('ios.phone.map_current');
         heading.append(pill);
       }
       infoBox.append(heading);
@@ -941,34 +977,34 @@ async function listMaps() {
           const bytes = await mapCache('readonly', store => store.get(key));
           if (!bytes || bytes.byteLength !== size) throw new Error();
           if ($('#connect').hidden || $('#home').hidden) return;
-          showMap({name, size, buffer:bytes}, '本机缓存', keyId);
+          showMap({name, size, buffer:bytes}, t('ios.phone.saved_map'), keyId);
         } catch {
-          $('#notice').textContent = '无法读取缓存，请重新接收或从“文件”打开。';
+          $('#notice').textContent = t('ios.phone.cache_read_error');
         } finally {
           open.disabled = false;
         }
       };
       const remove = document.createElement('button');
       remove.className = 'map-remove';
-      remove.textContent = '移除';
+      remove.textContent = t('ios.phone.remove');
       remove.onclick = () => promptRemove(city, async () => {
         try {
           await mapCache('readwrite', store => store.delete(key));
           row.remove();
           const count = list.children.length;
           $('#cached').hidden = !count;
-          $('#mapCount').textContent = count ? count + ' 张' : '';
+          $('#mapCount').textContent = count ? t('ios.phone.map_count', {count:number.format(count)}) : '';
         } catch {
-          $('#notice').textContent = '无法移除地图缓存。';
+          $('#notice').textContent = t('ios.phone.cache_remove_error');
         }
       });
       row.append(open, remove);
       list.append(row);
     }
     $('#cached').hidden = !keys.length;
-    $('#mapCount').textContent = keys.length ? keys.length + ' 张' : '';
+    $('#mapCount').textContent = keys.length ? t('ios.phone.map_count', {count:number.format(keys.length)}) : '';
   } catch {
-    $('#notice').textContent = '无法读取本机地图，可从“文件”打开。';
+    $('#notice').textContent = t('ios.phone.cache_list_error');
   }
 }
 
@@ -985,7 +1021,7 @@ function privateAddress(ip) {
 $('#visit').onclick = () => {
   const ip = $('#ip').value.trim();
   if (!privateAddress(ip)) {
-    $('#ipError').textContent = '请输入有效的局域网地址。';
+    $('#ipError').textContent = t('ios.phone.invalid_address');
     return;
   }
   location.assign('http://' + ip + ':6868/');
@@ -1018,20 +1054,20 @@ async function discover(manual = false) {
   if (manual) {
     current = null;
     computer.hidden = true;
-    $('#discovery').textContent = '正在查找电脑…';
+    $('#discovery').textContent = t('ios.phone.finding_computer');
   } else if (!current && !$('#discovery').textContent) {
-    $('#discovery').textContent = '正在查找电脑…';
+    $('#discovery').textContent = t('ios.phone.finding_computer');
   }
   try {
     current = await info();
     computer.hidden = !current.code;
     $('#computer strong').textContent = current.computer;
     $('#computer small').textContent = [current.city + ' · ' + mb(current.size), cityStats(current)].filter(Boolean).join('\n');
-    $('#discovery').textContent = current.code ? '' : '电脑正在准备地图…';
+    $('#discovery').textContent = current.code ? '' : t('ios.phone.computer_preparing');
   } catch {
     current = null;
     computer.hidden = true;
-    $('#discovery').textContent = '没有找到当前电脑，请确认已连接同一网络或输入连接码。';
+    $('#discovery').textContent = t('ios.phone.computer_missing');
   }
   clearTimeout(refreshTimer);
   refreshTimer = setTimeout(() => discover(false), current?.code ? 6000 : 2000);
@@ -1049,7 +1085,7 @@ code.oninput = () => {
   const expected = cleaned;
   const host = addressFromCode(expected);
   if (!host) {
-    setCode(expected, '请检查电脑上的六位连接码。');
+    setCode(expected, t('ios.phone.check_code'));
     code.select();
   } else if (host === location.hostname || location.hostname === '127.0.0.1') {
     connect(expected);
@@ -1057,8 +1093,8 @@ code.oninput = () => {
     // A different origin replaces this page. Let the user check the destination
     // before leaving the offline viewer, without waiting for the old host.
     code.blur();
-    $('#switchHostHint').textContent = '此连接码指向局域网地址 ' + host + '，轻点下方按钮切换连接。';
-    switchHost.textContent = '连接 ' + host;
+    $('#switchHostHint').textContent = t('ios.phone.switch_hint', {host});
+    switchHost.textContent = t('ios.phone.connect_host', {host});
     switchHost.onclick = () => location.assign('http://' + host + ':6868/#receive=' + expected);
     switchHostBox.hidden = false;
   }
@@ -1076,7 +1112,7 @@ async function connect(expected) {
   const controller = pending = new AbortController();
   code.blur();
   showReceiveState('transfer');
-  $('#transfer h1').textContent = '正在连接电脑…';
+  $('#transfer h1').textContent = t('ios.phone.connecting');
   $('#transfer progress').removeAttribute('value');
   $('#transferDetail').textContent = '';
   $('#cancel').hidden = false;
@@ -1086,7 +1122,7 @@ async function connect(expected) {
     if (!peer.code || peer.code !== expected) {
       if (pending === controller) pending = null;
       showFailure(
-        peer.code ? '连接码不匹配，请检查电脑上的六位连接码。' : '电脑正在准备地图，请稍后重试。',
+        peer.code ? t('ios.phone.code_mismatch') : t('ios.phone.computer_wait'),
         () => connect(expected)
       );
       return;
@@ -1095,7 +1131,7 @@ async function connect(expected) {
   } catch (error) {
     if (id !== attempt || controller.signal.aborted) return;
     if (pending === controller) pending = null;
-    showFailure('无法连接电脑，请检查网络和电脑上的发送窗口。', () => connect(expected));
+    showFailure(t('ios.phone.connect_error'), () => connect(expected));
   }
 }
 
@@ -1116,7 +1152,7 @@ function resetReceive() {
 $('#again').onclick = $('#cancel').onclick = $('#failedBack').onclick = resetReceive;
 
 async function receive(peer, controller, id) {
-  $('#transfer h1').textContent = '正在接收 ' + peer.city;
+  $('#transfer h1').textContent = t('ios.phone.receiving_city', {city:peer.city});
   $('#transfer progress').removeAttribute('value');
   $('#transferDetail').textContent = '';
   try {
@@ -1127,14 +1163,16 @@ async function receive(peer, controller, id) {
     let cacheFailed = false;
     let savedKey = null;
     if (autoCache.checked) {
-      $('#transfer h1').textContent = '正在保存到本机…';
+      $('#transfer h1').textContent = t('ios.phone.saving_map');
       $('#transfer progress').removeAttribute('value');
       $('#transferDetail').textContent = '';
       $('#cancel').hidden = true;
       try {
         // WebKit can reject Blob/File values in IndexedDB.
         const bytes = await file.arrayBuffer();
-        const key = [file.lastModified, file.name, file.size, stats];
+        const counts = [peer.population, peer.buildings].map(value =>
+          Number.isSafeInteger(value) && value >= 0 ? value : -1);
+        const key = [file.lastModified, file.name, file.size, counts];
         await mapCache('readwrite', store => store.put(bytes, key));
         saved = true;
         savedKey = JSON.stringify(key);
@@ -1151,17 +1189,17 @@ async function receive(peer, controller, id) {
     link.href = URL.createObjectURL(file.slice(0, file.size, 'application/octet-stream'));
     link.download = file.name;
     $('#received h1').textContent = peer.city;
-    const receipt = (saved ? '已缓存到本机 · ' : '已接收 · ') + mb(file.size);
+    const receipt = saved ? t('ios.phone.receipt_saved', {size:mb(file.size)}) : t('ios.phone.receipt_received', {size:mb(file.size)});
     $('#size').textContent = [stats, receipt].filter(Boolean).join('\n');
-    $('#receivedNote').textContent = cacheFailed ? '本机缓存失败，可直接打开或下载到“文件”。' : '';
+    $('#receivedNote').textContent = cacheFailed ? t('ios.phone.save_failed') : '';
     $('#shareFile').hidden = true;
     try { $('#shareFile').hidden = !(navigator.share && navigator.canShare?.({files:[file]})); } catch {}
     showReceiveState('received');
-    if (autoOpen.checked && !cacheFailed) showMap(file, saved ? '本机缓存' : '临时打开', savedKey);
+    if (autoOpen.checked && !cacheFailed) showMap(file, saved ? t('ios.phone.saved_map') : t('ios.phone.temporary_map'), savedKey);
   } catch (error) {
     if (id !== attempt || controller.signal.aborted) return;
     showFailure(
-      error instanceof TypeError ? '连接中断，请检查电脑和手机的网络。' : error.message,
+      error instanceof TypeError ? t('ios.phone.connection_lost') : error.message,
       () => connect(peer.code)
     );
   } finally {

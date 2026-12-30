@@ -4666,3 +4666,513 @@ msgstr "添加"
 
 msgid "ios.install.label_web_app"
 msgstr "作为网页 App 打开"
+
+msgid "ios.phone.welcome"
+msgstr "随时随地浏览你的城市"
+
+msgid "ios.phone.open_browser"
+msgstr "请在浏览器中打开"
+
+msgid "ios.phone.open_browser_hint"
+msgstr "轻点右上角的「…」，选择「在浏览器中打开」"
+
+msgid "ios.phone.install_address"
+msgstr "安装地址"
+
+msgid "ios.phone.copy_address"
+msgstr "复制安装地址"
+
+msgid "ios.phone.apk_download"
+msgstr "下载 Android 版"
+
+msgid "ios.phone.apk_checking"
+msgstr "正在获取安装包…"
+
+msgid "ios.phone.apk_steps"
+msgstr "安装方法"
+
+msgid "ios.phone.apk_open"
+msgstr "打开下载列表中的 CMM.apk。"
+
+msgid "ios.phone.apk_install"
+msgstr "按系统提示完成安装。"
+
+msgid "ios.phone.apk_launch"
+msgstr "打开 CMM，输入电脑上的六位连接码。"
+
+msgid "ios.phone.map_title"
+msgstr "互动地图"
+
+msgid "ios.phone.load_progress"
+msgstr "地图启动进度"
+
+msgid "ios.phone.back_files"
+msgstr "返回文件"
+
+msgid "ios.phone.view_diagnostics"
+msgstr "查看诊断"
+
+msgid "ios.phone.back_map"
+msgstr "返回地图"
+
+msgid "ios.phone.map"
+msgstr "地图"
+
+msgid "ios.phone.settings"
+msgstr "设置"
+
+msgid "ios.phone.receive_map"
+msgstr "接收地图"
+
+msgid "ios.phone.receive_hint"
+msgstr "输入电脑「发送到手机」中的连接码"
+
+msgid "ios.phone.connection_code"
+msgstr "六位连接码"
+
+msgid "ios.phone.current_computer"
+msgstr "当前电脑"
+
+msgid "ios.phone.refresh"
+msgstr "刷新"
+
+msgid "ios.phone.manual_address"
+msgstr "手动输入电脑地址"
+
+msgid "ios.phone.local_maps"
+msgstr "本机地图"
+
+msgid "ios.phone.connecting"
+msgstr "正在连接电脑…"
+
+msgid "ios.phone.cancel_receive"
+msgstr "取消接收"
+
+msgid "ios.phone.open_map"
+msgstr "打开地图"
+
+msgid "ios.phone.download_files"
+msgstr "下载到“文件”"
+
+msgid "ios.phone.share_file"
+msgstr "共享文件"
+
+msgid "ios.phone.receive_another"
+msgstr "接收其他地图"
+
+msgid "ios.phone.receive_failed"
+msgstr "接收失败"
+
+msgid "ios.phone.retry"
+msgstr "重试"
+
+msgid "ios.phone.back"
+msgstr "返回"
+
+msgid "ios.phone.open_files"
+msgstr "从“文件”打开地图"
+
+msgid "ios.phone.close_map"
+msgstr "关闭地图"
+
+msgid "ios.phone.diagnostics"
+msgstr "启动诊断"
+
+msgid "ios.phone.done"
+msgstr "完成"
+
+msgid "ios.phone.prefer_smoothness"
+msgstr "流畅优先"
+
+msgid "ios.phone.smoothness_hint"
+msgstr "仅本次地图降低渲染分辨率。关闭恢复导出画质。"
+
+msgid "ios.phone.sample"
+msgstr "测量 8 秒 · 拖动或缩放"
+
+msgid "ios.phone.diagnostics_hint"
+msgstr "记录只在本页保留。控件就绪不代表画面已完成。"
+
+msgid "ios.phone.diagnostic_log"
+msgstr "诊断记录"
+
+msgid "ios.phone.no_map_opened"
+msgstr "CMM R7.1 · 尚未打开地图"
+
+msgid "ios.phone.copy_diagnostics"
+msgstr "复制诊断"
+
+msgid "ios.phone.receive_settings"
+msgstr "接收设置"
+
+msgid "ios.phone.connection"
+msgstr "连接"
+
+msgid "ios.phone.auto_find"
+msgstr "自动查找当前电脑"
+
+msgid "ios.phone.network_hint"
+msgstr "手机和电脑需连接同一局域网。更换电脑时，可在电脑的「局域网地址」中查看地址。"
+
+msgid "ios.phone.after_receive"
+msgstr "接收后"
+
+msgid "ios.phone.auto_open"
+msgstr "自动打开地图"
+
+msgid "ios.phone.auto_cache"
+msgstr "缓存到本机"
+
+msgid "ios.phone.cache_hint"
+msgstr "缓存的地图可从首页离线打开。缓存按电脑地址分别保存，长期保留可下载到“文件”。"
+
+msgid "ios.phone.cancel"
+msgstr "取消"
+
+msgid "ios.phone.connect_computer"
+msgstr "连接电脑"
+
+msgid "ios.phone.address_hint"
+msgstr "输入电脑发送窗口中的局域网地址。"
+
+msgid "ios.phone.local_address"
+msgstr "局域网地址"
+
+msgid "ios.phone.remove_local_map"
+msgstr "移除本机地图"
+
+msgid "ios.phone.remove"
+msgstr "移除"
+
+msgid "ios.phone.computer_error"
+msgstr "无法连接电脑"
+
+msgid "ios.phone.apk_unavailable"
+msgstr "这台电脑没有提供 Android 安装包。"
+
+msgid "ios.phone.apk_info"
+msgstr "Android 10 及以上 · {size}。若未自动下载，请点上方按钮。"
+
+msgid "ios.phone.apk_error"
+msgstr "无法连接电脑，请保持分享窗口打开并刷新。"
+
+msgid "ios.phone.copied"
+msgstr "已复制"
+
+msgid "ios.phone.copy_address_fallback"
+msgstr "请长按上方地址复制"
+
+msgid "ios.phone.sample_ready"
+msgstr "测量完成 · 查看"
+
+msgid "ios.phone.sampling"
+msgstr "正在测量 · 请拖动或缩放"
+
+msgid "ios.phone.sample_cancelled"
+msgstr "切换到后台，已取消本轮测量。"
+
+msgid "ios.phone.map_open_failed"
+msgstr "无法打开地图"
+
+msgid "ios.phone.map_retry"
+msgstr "请返回文件后重试。"
+
+msgid "ios.phone.map_still_loading"
+msgstr "地图还在加载，请稍候。"
+
+msgid "ios.phone.map_preparing"
+msgstr "正在准备地图…"
+
+msgid "ios.phone.map_finishing"
+msgstr "即将完成…"
+
+msgid "ios.phone.map_detail_error"
+msgstr "部分资源加载失败，请查看诊断。"
+
+msgid "ios.phone.map_opening"
+msgstr "正在打开地图…"
+
+msgid "ios.phone.desktop"
+msgstr "桌面"
+
+msgid "ios.phone.standalone"
+msgstr "独立"
+
+msgid "ios.phone.browser"
+msgstr "浏览器"
+
+msgid "ios.phone.copy_report_fallback"
+msgstr "长按上方文字，全选并复制。"
+
+msgid "ios.phone.invalid_map"
+msgstr "请选择 CMM 导出的 HTML 地图。"
+
+msgid "ios.phone.files"
+msgstr "文件"
+
+msgid "ios.phone.download_error"
+msgstr "无法接收地图，请在电脑上重新打开分享窗口。"
+
+msgid "ios.phone.download_metadata"
+msgstr "电脑未提供地图名称或大小。"
+
+msgid "ios.phone.download_incomplete"
+msgstr "接收中断，请重试。"
+
+msgid "ios.phone.saved_map"
+msgstr "本机缓存"
+
+msgid "ios.phone.temporary_map"
+msgstr "临时打开"
+
+msgid "ios.phone.share_unavailable"
+msgstr "分享不可用，请尝试下载。"
+
+msgid "ios.phone.download_hint"
+msgstr "请在“文件”中查看下载的地图。"
+
+msgid "ios.phone.remove_confirm"
+msgstr "从本机移除「{city}」的缓存？"
+
+msgid "ios.phone.map_current"
+msgstr "当前打开"
+
+msgid "ios.phone.cache_read_error"
+msgstr "无法读取缓存，请重新接收或从“文件”打开。"
+
+msgid "ios.phone.cache_remove_error"
+msgstr "无法移除地图缓存。"
+
+msgid "ios.phone.cache_list_error"
+msgstr "无法读取本机地图，可从“文件”打开。"
+
+msgid "ios.phone.invalid_address"
+msgstr "请输入有效的局域网地址。"
+
+msgid "ios.phone.finding_computer"
+msgstr "正在查找电脑…"
+
+msgid "ios.phone.computer_preparing"
+msgstr "电脑正在准备地图…"
+
+msgid "ios.phone.computer_missing"
+msgstr "没有找到当前电脑，请确认已连接同一网络或输入连接码。"
+
+msgid "ios.phone.check_code"
+msgstr "请检查电脑上的六位连接码。"
+
+msgid "ios.phone.switch_hint"
+msgstr "此连接码指向局域网地址 {host}，轻点下方按钮切换连接。"
+
+msgid "ios.phone.connect_host"
+msgstr "连接 {host}"
+
+msgid "ios.phone.code_mismatch"
+msgstr "连接码不匹配，请检查电脑上的六位连接码。"
+
+msgid "ios.phone.computer_wait"
+msgstr "电脑正在准备地图，请稍后重试。"
+
+msgid "ios.phone.connect_error"
+msgstr "无法连接电脑，请检查网络和电脑上的发送窗口。"
+
+msgid "ios.phone.receiving_city"
+msgstr "正在接收 {city}"
+
+msgid "ios.phone.saving_map"
+msgstr "正在保存到本机…"
+
+msgid "ios.phone.receipt_saved"
+msgstr "已缓存到本机 · {size}"
+
+msgid "ios.phone.receipt_received"
+msgstr "已接收 · {size}"
+
+msgid "ios.phone.save_failed"
+msgstr "本机缓存失败，可直接打开或下载到“文件”。"
+
+msgid "ios.phone.connection_lost"
+msgstr "连接中断，请检查电脑和手机的网络。"
+
+msgid "ios.phone.population"
+msgstr "人口 {count}"
+
+msgid "ios.phone.buildings"
+msgstr "建筑 {count}"
+
+msgid "ios.phone.canvas_stats"
+msgstr "DPR {ratio} · 画布 {width}×{height} · 渲染倍率 {scale}"
+
+msgid "ios.phone.solid_tray"
+msgstr "实底托盘"
+
+msgid "ios.phone.moving"
+msgstr "移动中"
+
+msgid "ios.phone.idle"
+msgstr "静止"
+
+msgid "ios.phone.readiness"
+msgstr "地图/瓦片/样式就绪 {states}"
+
+msgid "ios.phone.yes"
+msgstr "是"
+
+msgid "ios.phone.no"
+msgstr "否"
+
+msgid "ios.phone.sample_frames"
+msgstr "{seconds} 秒 · 地图渲染 {fps} 帧/秒 · 移动 {moving} 帧（含缩放 {zoom}）"
+
+msgid "ios.phone.sample_intervals"
+msgstr "地图间隔 P95 / 最长 {intervals}"
+
+msgid "ios.phone.sample_no_data"
+msgstr "样本不足"
+
+msgid "ios.phone.sample_raf"
+msgstr "页面 rAF {fps} 次/秒 · P95 / 最长 {p95} / {max} ms · >50 ms {long} 次"
+
+msgid "ios.phone.sample_long"
+msgstr "{p95} / {max} ms · >50 ms {long} 次"
+
+msgid "ios.phone.resource_metrics"
+msgstr "引擎清单 {manifest} ms · 首批资源 {resources} ms · 配置 Worker {workers}"
+
+msgid "ios.phone.map_count"
+msgstr "{count} 张"
+
+msgid "ios.phone.stage.observing"
+msgstr "已连接原地图引擎"
+
+msgid "ios.phone.stage.tile"
+msgstr "收到含内容的地图瓦片"
+
+msgid "ios.phone.stage.drawn"
+msgstr "瓦片到达后已渲染首帧"
+
+msgid "ios.phone.stage.detailError"
+msgstr "部分场景资源加载失败"
+
+msgid "ios.phone.stage.start"
+msgstr "准备打开地图"
+
+msgid "ios.phone.stage.navigating"
+msgstr "正在打开隔离页"
+
+msgid "ios.phone.stage.bootstrap"
+msgstr "隔离页已启动"
+
+msgid "ios.phone.stage.probe"
+msgstr "开始解析地图"
+
+msgid "ios.phone.stage.parsed"
+msgstr "已读完文件，等待地图模块"
+
+msgid "ios.phone.stage.applied"
+msgstr "首批场景已应用，等待绘制"
+
+msgid "ios.phone.stage.presented"
+msgstr "场景资源任务已结束，地图引擎已空闲"
+
+msgid "ios.phone.stage.noBridge"
+msgstr "当前环境无画面就绪通知"
+
+msgid "ios.phone.stage.skin"
+msgstr "适配脚本启动"
+
+msgid "ios.phone.stage.mount"
+msgstr "挂载工具"
+
+msgid "ios.phone.stage.dom"
+msgstr "文档解析完成"
+
+msgid "ios.phone.stage.scene"
+msgstr "场景数据已加载"
+
+msgid "ios.phone.stage.viewer"
+msgstr "地图模块启动"
+
+msgid "ios.phone.stage.canvas"
+msgstr "地图画布已创建"
+
+msgid "ios.phone.stage.load"
+msgstr "文档 load"
+
+msgid "ios.phone.stage.frameLoad"
+msgstr "子页面 load"
+
+msgid "ios.phone.stage.gl2"
+msgstr "WebGL 2 已创建"
+
+msgid "ios.phone.stage.gl1"
+msgstr "WebGL 1 已创建"
+
+msgid "ios.phone.stage.worker"
+msgstr "Worker 已创建"
+
+msgid "ios.phone.stage.workerReply"
+msgstr "Worker 已回应"
+
+msgid "ios.phone.stage.ready"
+msgstr "地图控件就绪"
+
+msgid "ios.phone.stage.slow"
+msgstr "10 秒仍在等待控件"
+
+msgid "ios.phone.stage.streamFail"
+msgstr "无法读取地图，请从“文件”选择完整的 CMM 地图。"
+
+msgid "ios.phone.stage.frameFail"
+msgstr "子页面加载失败"
+
+msgid "ios.phone.stage.error"
+msgstr "脚本异常"
+
+msgid "ios.phone.stage.scriptFail"
+msgstr "脚本加载失败"
+
+msgid "ios.phone.stage.resourceFail"
+msgstr "资源加载失败"
+
+msgid "ios.phone.stage.rejection"
+msgstr "Promise 未处理"
+
+msgid "ios.phone.stage.glFail"
+msgstr "WebGL 创建失败"
+
+msgid "ios.phone.stage.glLost"
+msgstr "WebGL 上下文丢失"
+
+msgid "ios.phone.stage.glRestored"
+msgstr "WebGL 已恢复"
+
+msgid "ios.phone.stage.noWorker"
+msgstr "无 Worker 支持"
+
+msgid "ios.phone.stage.workerFail"
+msgstr "Worker 创建失败"
+
+msgid "ios.phone.stage.workerError"
+msgstr "Worker 运行异常"
+
+msgid "ios.phone.stage.viewerError"
+msgstr "地图引擎显示错误"
+
+msgid "ios.phone.stage.csp"
+msgstr "安全策略拦截"
+
+msgid "ios.phone.stage.legacy"
+msgstr "此导出未提供帧观测入口"
+
+msgid "ios.phone.map_usable"
+msgstr "地图可操作，后台尚未报告空闲。"
+
+msgid "ios.phone.legacy_ready"
+msgstr "控件和 Worker 已响应，此导出暂时无法确认首帧。"
+
+msgid "ios.phone.map_reading"
+msgstr "读入地图"
+
+msgid "ios.phone.dismiss"
+msgstr "收起"

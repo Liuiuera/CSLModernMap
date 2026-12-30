@@ -13,89 +13,89 @@
 <section id="welcome" hidden>
   <img class="app-icon" src="/icon.png?v=2" alt="" width="80" height="80">
   <h1>CMM</h1>
-  <p id="intro">随时随地浏览你的城市</p>
+  <p id="intro" data-i18n="ios.phone.welcome"></p>
   <div id="embedded" hidden>
-    <h2>请在浏览器中打开</h2>
-    <p>轻点右上角的「…」<br>选择「在浏览器中打开」</p>
-    <input readonly id="url" aria-label="安装地址">
-    <button class="primary" id="copyUrl">复制安装地址</button>
+    <h2 data-i18n="ios.phone.open_browser"></h2>
+    <p data-i18n="ios.phone.open_browser_hint"></p>
+    <input readonly id="url" data-i18n-aria-label="ios.phone.install_address">
+    <button class="primary" id="copyUrl" data-i18n="ios.phone.copy_address"></button>
   </div>
   <div id="android" hidden>
-    <a class="primary" href="/CMM.apk" download id="apk" hidden>下载 Android 版</a>
-    <p id="version" role="status">正在获取安装包…</p>
-    <h2>安装方法</h2>
+    <a class="primary" href="/CMM.apk" download id="apk" hidden data-i18n="ios.phone.apk_download"></a>
+    <p id="version" role="status" data-i18n="ios.phone.apk_checking"></p>
+    <h2 data-i18n="ios.phone.apk_steps"></h2>
     <ol>
-      <li>打开下载列表中的 <b>CMM.apk</b>。</li>
-      <li>按系统提示完成安装。</li>
-      <li>打开 CMM，输入电脑上的六位连接码。</li>
+      <li data-i18n="ios.phone.apk_open"></li>
+      <li data-i18n="ios.phone.apk_install"></li>
+      <li data-i18n="ios.phone.apk_launch"></li>
     </ol>
-    <button id="switchApple" data-install-text="ios.install.switch_apple"></button>
+    <button id="switchApple" data-i18n="ios.install.switch_apple"></button>
   </div>
   <div id="platform" hidden>
     <button class="primary" id="chooseAndroid">Android</button>
-    <button id="chooseApple" data-install-text="ios.install.choose_apple"></button>
+    <button id="chooseApple" data-i18n="ios.install.choose_apple"></button>
   </div>
 </section>
 <dialog id="installation">
-<header><button class="close" data-install-text="ios.install.skip"></button><strong data-install-text="ios.install.title"></strong></header>
+<header><button class="close" data-i18n="ios.install.skip"></button><strong data-i18n="ios.install.title"></strong></header>
 <section id="guide">
-  <h1 data-install-text="ios.install.heading"></h1>
-  <p data-install-text="ios.install.intro"></p>
+  <h1 data-i18n="ios.install.heading"></h1>
+  <p data-i18n="ios.install.intro"></p>
   <ol>
-    <li><span data-install-text="ios.install.menu"></span>
+    <li><span data-i18n="ios.install.menu"></span>
       <img src="/install-1.png" width="1179" height="257" alt="">
     </li>
-    <li><span data-install-text="ios.install.share"></span>
+    <li><span data-i18n="ios.install.share"></span>
       <div class="guide-shot" aria-hidden="true">
         <img src="/install-2.png?v=2" width="1179" height="520" alt="">
-        <span class="guide-share" data-install-text="ios.install.label_share"></span>
+        <span class="guide-share" data-i18n="ios.install.label_share"></span>
       </div>
     </li>
-    <li><span data-install-text="ios.install.home_screen"></span>
+    <li><span data-i18n="ios.install.home_screen"></span>
       <div class="guide-shot" aria-hidden="true">
         <img src="/install-3.png?v=2" width="1179" height="522" alt="">
-        <span class="guide-home" data-install-text="ios.install.open_guide"></span>
+        <span class="guide-home" data-i18n="ios.install.open_guide"></span>
       </div>
     </li>
-    <li><span data-install-text="ios.install.add"></span>
+    <li><span data-i18n="ios.install.add"></span>
       <div class="guide-shot" aria-hidden="true">
         <img src="/install-4.png?v=2" width="1179" height="963" alt="">
-        <span class="guide-title" data-install-text="ios.install.open_guide"></span>
-        <span class="guide-add" data-install-text="ios.install.label_add"></span>
-        <span class="guide-web-app" data-install-text="ios.install.label_web_app"></span>
+        <span class="guide-title" data-i18n="ios.install.open_guide"></span>
+        <span class="guide-add" data-i18n="ios.install.label_add"></span>
+        <span class="guide-web-app" data-i18n="ios.install.label_web_app"></span>
       </div>
     </li>
   </ol>
   <div class="next"><img src="/icon.png?v=2" width="50" height="50" alt="">
-    <div><strong data-install-text="ios.install.launch"></strong><p data-install-text="ios.install.connect"></p></div>
+    <div><strong data-i18n="ios.install.launch"></strong><p data-i18n="ios.install.connect"></p></div>
   </div>
-  <button id="switchAndroid" data-install-text="ios.install.switch_android"></button>
+  <button id="switchAndroid" data-i18n="ios.install.switch_android"></button>
 </section>
 </dialog>
 <main hidden>
-  <iframe title="互动地图" sandbox="allow-scripts" hidden></iframe>
+  <iframe data-i18n-title="ios.phone.map_title" sandbox="allow-scripts" hidden></iframe>
   <section id="startup" hidden>
     <p role="status"><span id="stage"></span> · <span id="elapsed"></span></p>
-    <progress id="progress" aria-label="地图启动进度"></progress>
+    <progress id="progress" data-i18n-aria-label="ios.phone.load_progress"></progress>
     <p id="problem" role="alert"></p>
-    <button id="recovery">返回文件</button>
-    <button data-open="diagnostics">查看诊断</button>
-    <button id="dismiss" hidden>收起</button>
+    <button id="recovery" data-i18n="ios.phone.back_files"></button>
+    <button data-open="diagnostics" data-i18n="ios.phone.view_diagnostics"></button>
+    <button id="dismiss" hidden data-i18n="ios.phone.dismiss"></button>
   </section>
   <button id="sampling" data-open="diagnostics" hidden></button>
   <section id="home">
     <header>
-      <button id="resume" hidden aria-label="返回地图">{{icon.arrow-back-up}}地图</button>
-      <button data-open="settings" aria-label="设置">{{icon.settings}}</button>
+      <button id="resume" hidden data-i18n-aria-label="ios.phone.back_map">{{icon.arrow-back-up}}<span data-i18n="ios.phone.map"></span></button>
+      <button data-open="settings" data-i18n-aria-label="ios.phone.settings">{{icon.settings}}</button>
     </header>
     <section id="receive">
       <div id="connect">
         <img class="app-icon" src="/icon.png?v=2" alt="" width="68" height="68">
-        <h1>接收地图</h1>
-        <p>输入电脑「发送到手机」中的连接码</p>
+        <h1 data-i18n="ios.phone.receive_map"></h1>
+        <p data-i18n="ios.phone.receive_hint"></p>
         <div id="codeBox">
           <div id="digits" aria-hidden="true"><span>—</span><span>—</span><span>—</span><span>—</span><span>—</span><span>—</span></div>
-          <input id="code" autocapitalize="characters" autocorrect="off" spellcheck="false" autocomplete="off" aria-label="六位连接码">
+          <input id="code" autocapitalize="characters" autocorrect="off" spellcheck="false" autocomplete="off" data-i18n-aria-label="ios.phone.connection_code">
         </div>
         <p id="codeError" role="status"></p>
         <div id="switchHostBox" hidden>
@@ -103,88 +103,88 @@
           <button id="switchHost" class="primary"></button>
         </div>
         <section id="nearby">
-          <div class="section-title"><span>当前电脑</span><button id="refresh">刷新</button></div>
+          <div class="section-title"><span data-i18n="ios.phone.current_computer"></span><button id="refresh" data-i18n="ios.phone.refresh"></button></div>
           <button id="computer" class="row" hidden>{{icon.receive}}<span><strong></strong><small></small></span></button>
           <p id="discovery" role="status"></p>
         </section>
-        <button id="manual">手动输入电脑地址</button>
+        <button id="manual" data-i18n="ios.phone.manual_address"></button>
         <section id="cached" hidden>
-          <div class="section-title"><span>本机地图</span><span id="mapCount"></span></div>
+          <div class="section-title"><span data-i18n="ios.phone.local_maps"></span><span id="mapCount"></span></div>
           <div id="maps" class="grouped-list"></div>
         </section>
       </div>
       <div id="transfer" hidden>
         <div class="status-badge transfer">{{icon.receive}}</div>
-        <h1>正在连接电脑…</h1>
-        <progress aria-label="接收地图"></progress>
+        <h1 data-i18n="ios.phone.connecting"></h1>
+        <progress data-i18n-aria-label="ios.phone.receive_map"></progress>
         <p id="transferDetail" role="status"></p>
-        <button id="cancel">取消接收</button>
+        <button id="cancel" data-i18n="ios.phone.cancel_receive"></button>
       </div>
       <div id="received" hidden>
         <div class="status-badge success">{{icon.check}}</div>
         <h1></h1>
         <p id="size"></p>
         <p id="receivedNote" role="status"></p>
-        <button id="temporary" class="primary">打开地图</button>
-        <a id="download">下载到“文件”</a>
-        <button id="shareFile" hidden>共享文件</button>
-        <button id="again">接收其他地图</button>
+        <button id="temporary" class="primary" data-i18n="ios.phone.open_map"></button>
+        <a id="download" data-i18n="ios.phone.download_files"></a>
+        <button id="shareFile" hidden data-i18n="ios.phone.share_file"></button>
+        <button id="again" data-i18n="ios.phone.receive_another"></button>
       </div>
       <div id="failed" hidden>
         <div class="status-badge error">{{icon.alert}}</div>
-        <h1>接收失败</h1>
+        <h1 data-i18n="ios.phone.receive_failed"></h1>
         <p id="failedReason" role="alert"></p>
-        <button id="retry" class="primary">重试</button>
-        <button id="failedBack">返回</button>
+        <button id="retry" class="primary" data-i18n="ios.phone.retry"></button>
+        <button id="failedBack" data-i18n="ios.phone.back"></button>
       </div>
     </section>
     <div id="homeActions">
       <input id="picker" type="file" accept=".html,.htm,text/html" hidden>
-      <button class="action row" id="open">{{icon.library}}<span>从“文件”打开地图</span></button>
-      <button class="action row" id="installApp" hidden>{{icon.receive}}<span data-install-text="ios.install.open_guide"></span></button>
+      <button class="action row" id="open">{{icon.library}}<span data-i18n="ios.phone.open_files"></span></button>
+      <button class="action row" id="installApp" hidden>{{icon.receive}}<span data-i18n="ios.install.open_guide"></span></button>
       <p id="notice" role="alert"></p>
-      <div id="session" hidden><span></span><button id="release">关闭地图</button></div>
-      <button id="diagnose" data-open="diagnostics" hidden>启动诊断</button>
+      <div id="session" hidden><span></span><button id="release" data-i18n="ios.phone.close_map"></button></div>
+      <button id="diagnose" data-open="diagnostics" hidden data-i18n="ios.phone.diagnostics"></button>
     </div>
   </section>
 </main>
 <dialog id="diagnostics">
-  <header><button class="close">完成</button><strong>启动诊断</strong></header>
+  <header><button class="close" data-i18n="ios.phone.done"></button><strong data-i18n="ios.phone.diagnostics"></strong></header>
   <p id="background" role="status"></p>
   <section id="tools" hidden>
     <p id="canvasInfo"></p>
-    <label>流畅优先<input type="checkbox" id="smooth"></label>
-    <p>仅本次地图降低渲染分辨率。关闭恢复导出画质。</p>
-    <button class="primary" id="sample">测量 8 秒 · 拖动或缩放</button>
+    <label><span data-i18n="ios.phone.prefer_smoothness"></span><input type="checkbox" id="smooth"></label>
+    <p data-i18n="ios.phone.smoothness_hint"></p>
+    <button class="primary" id="sample" data-i18n="ios.phone.sample"></button>
     <p id="sampleResult"></p>
   </section>
-  <p>记录只在本页保留。控件就绪不代表画面已完成。</p>
-  <textarea aria-label="诊断记录" id="report" readonly>CMM R7.1 · 尚未打开地图</textarea>
-  <button id="copy" class="primary">复制诊断</button>
+  <p data-i18n="ios.phone.diagnostics_hint"></p>
+  <textarea data-i18n-aria-label="ios.phone.diagnostic_log" id="report" readonly data-i18n="ios.phone.no_map_opened"></textarea>
+  <button id="copy" class="primary" data-i18n="ios.phone.copy_diagnostics"></button>
   <p id="copyResult" role="status"></p>
 </dialog>
 <dialog id="settings">
-  <header><button class="close">完成</button><strong>接收设置</strong></header>
-  <h2>连接</h2>
-  <label>自动查找当前电脑<input type="checkbox" role="switch" id="autoFind" checked></label>
-  <button class="row" id="addressButton">手动输入电脑地址</button>
-  <p>手机和电脑需连接同一局域网。更换电脑时，可在电脑的「局域网地址」中查看地址。</p>
-  <h2>接收后</h2>
-  <label>自动打开地图<input type="checkbox" role="switch" id="autoOpen"></label>
-  <label>缓存到本机<input type="checkbox" role="switch" id="autoCache" checked></label>
-  <p>缓存的地图可从首页离线打开。缓存按电脑地址分别保存，长期保留可下载到“文件”。</p>
+  <header><button class="close" data-i18n="ios.phone.done"></button><strong data-i18n="ios.phone.receive_settings"></strong></header>
+  <h2 data-i18n="ios.phone.connection"></h2>
+  <label><span data-i18n="ios.phone.auto_find"></span><input type="checkbox" role="switch" id="autoFind" checked></label>
+  <button class="row" id="addressButton" data-i18n="ios.phone.manual_address"></button>
+  <p data-i18n="ios.phone.network_hint"></p>
+  <h2 data-i18n="ios.phone.after_receive"></h2>
+  <label><span data-i18n="ios.phone.auto_open"></span><input type="checkbox" role="switch" id="autoOpen"></label>
+  <label><span data-i18n="ios.phone.auto_cache"></span><input type="checkbox" role="switch" id="autoCache" checked></label>
+  <p data-i18n="ios.phone.cache_hint"></p>
 </dialog>
 <dialog id="address">
-  <header><button class="close">取消</button><strong>连接电脑</strong></header>
-  <p>输入电脑发送窗口中的局域网地址。</p>
-  <input id="ip" placeholder="192.168.0.104" inputmode="decimal" aria-label="局域网地址">
+  <header><button class="close" data-i18n="ios.phone.cancel"></button><strong data-i18n="ios.phone.connect_computer"></strong></header>
+  <p data-i18n="ios.phone.address_hint"></p>
+  <input id="ip" placeholder="192.168.0.104" inputmode="decimal" data-i18n-aria-label="ios.phone.local_address">
   <p id="ipError" role="alert"></p>
-  <button id="visit" class="primary">连接电脑</button>
+  <button id="visit" class="primary" data-i18n="ios.phone.connect_computer"></button>
 </dialog>
 <dialog id="confirmRemove">
-  <header><button class="close">取消</button><strong>移除本机地图</strong></header>
+  <header><button class="close" data-i18n="ios.phone.cancel"></button><strong data-i18n="ios.phone.remove_local_map"></strong></header>
   <p id="removeMessage"></p>
-  <button id="confirmRemoveBtn" class="primary destructive">移除</button>
+  <button id="confirmRemoveBtn" class="primary destructive" data-i18n="ios.phone.remove"></button>
 </dialog>
 <script>{{app.js}}</script>
 </body></html>
