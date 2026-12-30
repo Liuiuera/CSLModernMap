@@ -1,0 +1,54 @@
+.cmm-whats-new {
+    width: calc(620rem * var(--fontScale));
+    max-width: 90vw;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    border-radius: var(--panelRadius);
+    background-color: var(--panelColorDark);
+    backdrop-filter: var(--panelBlur);
+    color: var(--normalTextColor);
+    text-align: left;
+}
+
+.cmm-whats-new .cmm-title {
+    padding: 20rem 24rem 0;
+    font-size: var(--fontSizeXXL);
+    font-weight: bold;
+}
+
+.cmm-whats-new .cmm-version {
+    margin: 14rem 24rem 6rem;
+    font-size: var(--fontSizeL);
+    font-weight: bold;
+}
+
+.cmm-whats-new .cmm-body {
+    max-height: 50vh;
+    font-size: var(--fontSizeM);
+    line-height: 1.5;
+}
+
+.cmm-whats-new .cmm-section { margin: 0 24rem; }
+.cmm-whats-new .cmm-section + .cmm-section { margin-top: 14rem; }
+
+.cmm-whats-new .cmm-actions {
+    display: flex;
+    justify-content: flex-end;
+    padding: 20rem 24rem;
+}
+
+.cmm-whats-new .cmm-button {
+    min-width: 108rem;
+    margin-left: 10rem;
+    padding: 9rem 18rem;
+    border-radius: var(--panelRadiusInner);
+    color: var(--normalTextColor);
+    font-size: var(--fontSizeM);
+    background-color: var(--hoverColor);
+}
+
+.cmm-whats-new .cmm-confirm { font-weight: bold; }
+.cmm-whats-new .cmm-button:hover,
+.cmm-whats-new .cmm-button.focused { background-color: var(--activeColor); }
+.cmm-whats-new .cmm-button:active { background-color: var(--activeColorBright); }

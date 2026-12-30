@@ -1,4 +1,11 @@
 {
+  "OptionLabel.ViewUpdateNotes": "檢視更新日誌",
+  "OptionDesc.ViewUpdateNotes": "查看目前版本的更新內容。",
+  "OptionLabel.ShowUpdateNotes": "自動顯示更新日誌",
+  "OptionDesc.ShowUpdateNotes": "更新後首次進入城市時顯示更新內容。",
+  "CSLModernMap.UI.WhatsNew.OK": "知道了",
+  "CSLModernMap.UI.WhatsNew.Later": "稍後查看",
+  "CSLModernMap.UI.WhatsNew.6.8.0": "",
   "CSLModernMap.UI.ExportProgress.Waiting": "等待開始…",
   "CSLModernMap.UI.ExportProgress.CapturingCity": "正在擷取城市資料…",
   "CSLModernMap.UI.ExportProgress.CapturingCityWithoutSatellite": "衛星圖擷取失敗，正在匯出一般地圖…",

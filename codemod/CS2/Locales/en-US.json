@@ -1,4 +1,11 @@
 {
+  "OptionLabel.ViewUpdateNotes": "View release notes",
+  "OptionDesc.ViewUpdateNotes": "See what’s new in this version.",
+  "OptionLabel.ShowUpdateNotes": "Show release notes automatically",
+  "OptionDesc.ShowUpdateNotes": "Show release notes the first time you open a city after an update.",
+  "CSLModernMap.UI.WhatsNew.OK": "Got it",
+  "CSLModernMap.UI.WhatsNew.Later": "Read later",
+  "CSLModernMap.UI.WhatsNew.6.8.0": "",
   "CSLModernMap.UI.ExportProgress.Waiting": "Waiting to start…",
   "CSLModernMap.UI.ExportProgress.CapturingCity": "Capturing city data…",
   "CSLModernMap.UI.ExportProgress.CapturingCityWithoutSatellite": "Satellite capture failed. Exporting the map without a satellite image…",
