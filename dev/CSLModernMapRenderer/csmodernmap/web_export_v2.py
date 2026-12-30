@@ -29,6 +29,18 @@ _CHUNK_RE = re.compile(
     r'<script\s+type="application/octet-stream"\s+data-cmm-chunk="([^"]+)">([A-Za-z0-9+/=]*)</script>'
 )
 _SCENE_TAG_START = '<script type="application/json" id="cmm-scene">'
+_BUILDING_DROP_PROPS = frozenset({
+    "height_source", "groupId", "parentPoiId", "groupMemberCount", "groupRootCount", "semanticLevel",
+})
+_POI_DROP_PROPS = frozenset({
+    "groupId", "parentPoiId", "groupMemberCount", "groupRootCount", "semanticLevel", "category", "kind",
+})
+_AREA_SIMPLIFY_METERS = {
+    "zones.geojson": 1.2,
+    "districts.geojson": 1.2,
+    "functionalAreas.geojson": 0.8,
+    "water.geojson": 0.8,
+}
 
 
 def _json_text(value: Any) -> str:
@@ -206,22 +218,143 @@ def viewer_assets(viewer_dist: Path) -> tuple[str, tuple[Path, Path, Path, Path]
     return text, paths
 
 
+def _round_coords(coords: Any, digits: int = 7) -> Any:
+    if not isinstance(coords, (list, tuple)):
+        return coords
+    if coords and isinstance(coords[0], (int, float)):
+        return [round(float(v), digits) for v in coords]
+    rounded = [_round_coords(item, digits) for item in coords]
+    # 保持闭合多边形环的有效顶点数，避免极小环退化。
+    if (len(coords) >= 4 and isinstance(coords[0], (list, tuple))
+            and coords[0] and isinstance(coords[0][0], (int, float))
+            and coords[0] == coords[-1]):
+        dedup = [rounded[0]]
+        for pt in rounded[1:]:
+            if pt != dedup[-1]:
+                dedup.append(pt)
+        if dedup[0] != dedup[-1]:
+            dedup.append(dedup[0])
+        if len(dedup) < 4:
+            return coords
+        return dedup
+    return rounded
+
+
+def _count_geom_vertices(geom: dict | None) -> int:
+    if not geom:
+        return 0
+    coords = geom.get("coordinates")
+    gtype = geom.get("type")
+    if gtype == "Point":
+        return 1 if coords else 0
+    if gtype in ("LineString", "MultiPoint"):
+        return len(coords or ())
+    if gtype in ("Polygon", "MultiLineString"):
+        return sum(len(ring) for ring in (coords or ()))
+    if gtype == "MultiPolygon":
+        return sum(len(ring) for poly in (coords or ()) for ring in poly)
+    return 0
+
+
+def _slim_properties(name: str, props: dict[str, Any]) -> dict[str, Any]:
+    if name == "buildings.geojson":
+        out = {}
+        for k, v in props.items():
+            if k in _BUILDING_DROP_PROPS:
+                continue
+            if v is None or v == "":
+                continue
+            if k == "navigationAnchor" and isinstance(v, list):
+                v = [round(float(x), 7) for x in v]
+            out[k] = v
+        return out
+    if name in ("pois.geojson", "transitViewPois.geojson"):
+        has_icon_image = bool(props.get("iconImage"))
+        keep_lines = bool(props.get("lineRelated")) or bool(props.get("servingLineIds"))
+        out = {}
+        for k, v in props.items():
+            if k in _POI_DROP_PROPS:
+                continue
+            if k == "iconKey" and has_icon_image:
+                continue
+            if k in ("lineRelated", "servingLineIds") and not keep_lines:
+                continue
+            if v is None or v == "":
+                continue
+            out[k] = v
+        return out
+    if "navigationAnchor" in props and isinstance(props["navigationAnchor"], list):
+        out = dict(props)
+        out["navigationAnchor"] = [round(float(x), 7) for x in out["navigationAnchor"]]
+        return out
+    return props
+
+
+def _slim_export_geojson(name: str, source: Any) -> Any:
+    """仅在离线导出写出前对非道路 GeoJSON 做保拓扑多边形抽稀、厘米级坐标舍入与无用属性裁剪。"""
+    if (name == "roads.geojson" or not isinstance(source, dict)
+            or source.get("type") != "FeatureCollection" or "features" not in source):
+        return source
+    features = source["features"]
+    if not features:
+        return source
+
+    geometries = [f.get("geometry") for f in features]
+    tol_m = _AREA_SIMPLIFY_METERS.get(name)
+    if tol_m is not None and sum(_count_geom_vertices(g) for g in geometries) > 4000:
+        import shapely
+        from shapely.geometry import mapping, shape
+        from .preview_geojson import METERS_PER_DEGREE
+
+        tol_deg = tol_m / METERS_PER_DEGREE
+        shapes = [shape(g) if g else None for g in geometries]
+        valid_idx = [i for i, s in enumerate(shapes) if s is not None and not s.is_empty]
+        if valid_idx:
+            sub = [shapes[i] for i in valid_idx]
+            simplified = None
+            if name in ("zones.geojson", "districts.geojson") and hasattr(shapely, "coverage_simplify"):
+                try:
+                    cand = list(shapely.coverage_simplify(sub, tol_deg))
+                    if all(g is not None and not g.is_empty and g.is_valid for g in cand):
+                        simplified = cand
+                except Exception:
+                    simplified = None
+            if simplified is None:
+                simplified = [g.simplify(tol_deg, preserve_topology=True) for g in sub]
+            geometries = list(geometries)
+            for idx, g in zip(valid_idx, simplified):
+                if g is not None and not g.is_empty:
+                    geometries[idx] = mapping(g)
+
+    slimmed_features = []
+    for f, geom in zip(features, geometries):
+        new_f = dict(f)
+        if geom and "coordinates" in geom:
+            new_f["geometry"] = {"type": geom["type"], "coordinates": _round_coords(geom["coordinates"], 7)}
+        if "properties" in f and isinstance(f["properties"], dict):
+            new_f["properties"] = _slim_properties(name, f["properties"])
+        slimmed_features.append(new_f)
+    return {**source, "features": slimmed_features}
+
+
 def render_export_html(payload: dict, viewer_dist: Path, city: str = "") -> str:
     """内存和文件导出共同使用一个模板。"""
     return "".join(_html_parts(payload, viewer_dist, city))
 
 
-def _export_source(source, geo):
+def _export_source(source, geo, name: str = ""):
     if isinstance(source, Path):
         from .export_clip import clip_collection
         source = _read_source(source)
         if geo is not None:
             clip_collection(source, geo)
+    if name:
+        source = _slim_export_geojson(name, source)
     return source
 
 
-def _encode_source_gzip_b64(source: Any, geo) -> str:
-    source = _export_source(source, geo)
+def _encode_source_gzip_b64(name: str, source: Any, geo) -> str:
+    source = _export_source(source, geo, name=name)
     raw = source if isinstance(source, str) else _json_text(source)
     packed = gzip.compress(raw.encode("utf-8"), compresslevel=3, mtime=0)
     return base64.b64encode(packed).decode("ascii")
@@ -333,7 +466,7 @@ def _html_parts(payload, viewer_dist, city, summary=None):
 {_SCENE_TAG_START}{_safe_json_script(scene_meta)}</script>
 """
     for name, src in embedded["sources"].items():
-        b64 = _encode_source_gzip_b64(src, geo)
+        b64 = _encode_source_gzip_b64(name, src, geo)
         yield f'<script type="application/octet-stream" data-cmm-chunk="source:{escape(name, quote=True)}">{b64}</script>\n'
     for index, b64 in enumerate(payload.get("tileBlocks", ())):
         yield f'<script type="application/octet-stream" data-cmm-chunk="tile:{index}">{b64}</script>\n'
@@ -341,7 +474,7 @@ def _html_parts(payload, viewer_dist, city, summary=None):
         yield f'<script type="application/octet-stream" data-cmm-chunk="{escape(chunk_id, quote=True)}">{b64}</script>\n'
     if paired:
         for name, src in paired["embedded"]["sources"].items():
-            b64 = _encode_source_gzip_b64(src, geo)
+            b64 = _encode_source_gzip_b64(name, src, geo)
             yield f'<script type="application/octet-stream" data-cmm-chunk="paired-source:{escape(name, quote=True)}">{b64}</script>\n'
         for chunk_id, b64 in paired_image_chunks:
             yield f'<script type="application/octet-stream" data-cmm-chunk="{escape(chunk_id, quote=True)}">{b64}</script>\n'
@@ -403,11 +536,11 @@ def _same_resource(first, second):
     return first == second
 
 
-def _feature_color_override(shared, alternate, fields, geo):
+def _feature_color_override(shared, alternate, fields, geo, name: str = ""):
     if isinstance(fields, str):
         fields = (fields,)
-    shared = _export_source(shared, geo)
-    alternate = _export_source(alternate, geo)
+    shared = _export_source(shared, geo, name=name)
+    alternate = _export_source(alternate, geo, name=name)
     base_features = shared["features"]
     other_features = alternate["features"]
     if len(base_features) != len(other_features):
@@ -455,7 +588,7 @@ def _add_paired_theme(payload, alternate, dark):
                 if _same_resource(data, shared[name]):
                     continue
                 if section == "sources" and name in _FEATURE_COLOR_FIELDS:
-                    data = _feature_color_override(shared[name], data, _FEATURE_COLOR_FIELDS[name], geo)
+                    data = _feature_color_override(shared[name], data, _FEATURE_COLOR_FIELDS[name], geo, name=name)
                     if data is None:
                         continue
             differences[name] = data
