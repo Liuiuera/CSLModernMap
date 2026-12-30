@@ -51,4 +51,11 @@ See the Steam Workshop change notes for details.
 新增城市成长回放，可将城市的发展过程导出为 GIF。修复百格城市导出后外圈地块被裁掉的问题。
 详细内容见 Steam 创意工坊更新日志。</value>
   </data>
+  <data name="Changes680" xml:space="preserve">
+    <value>Take your city maps with you on your phone. Added 3D terrain, forests, and dark map themes. Improved place search and browsing in large cities.
+See the Steam Workshop change notes for details.
+
+现在可以在手机上浏览城市地图。新增 3D 地形、树林和深色地图主题，改进了地点搜索和大型城市的浏览体验。
+详细内容见 Steam 创意工坊更新日志。</value>
+  </data>
 </root>
