@@ -5,7 +5,7 @@
   "OptionDesc.ShowUpdateNotes": "更新後首次進入城市時顯示更新內容。",
   "CSLModernMap.UI.WhatsNew.OK": "知道了",
   "CSLModernMap.UI.WhatsNew.Later": "稍後查看",
-  "CSLModernMap.UI.WhatsNew.6.8.0": "",
+  "CSLModernMap.UI.WhatsNew.6.8.0": "CMM6.8\n\n本次更新讓你能在手機上瀏覽城市地圖，新增 3D 地形、樹林和深色地圖主題，改進了地點搜尋、捷運路線圖和大型城市的瀏覽體驗，並修正了大眾運輸導航及地圖載入時的一些問題。",
   "CSLModernMap.UI.ExportProgress.Waiting": "等待開始…",
   "CSLModernMap.UI.ExportProgress.CapturingCity": "正在擷取城市資料…",
   "CSLModernMap.UI.ExportProgress.CapturingCityWithoutSatellite": "衛星圖擷取失敗，正在匯出一般地圖…",

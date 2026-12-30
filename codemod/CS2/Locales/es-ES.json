@@ -5,7 +5,6 @@
   "OptionDesc.ShowUpdateNotes": "Muestra las novedades al abrir una ciudad por primera vez tras una actualización.",
   "CSLModernMap.UI.WhatsNew.OK": "Entendido",
   "CSLModernMap.UI.WhatsNew.Later": "Leer más tarde",
-  "CSLModernMap.UI.WhatsNew.6.8.0": "",
   "CSLModernMap.UI.ExportProgress.Waiting": "Esperando para iniciar…",
   "CSLModernMap.UI.ExportProgress.CapturingCity": "Recopilando datos de la ciudad…",
   "CSLModernMap.UI.ExportProgress.CapturingCityWithoutSatellite": "No se pudo capturar la imagen satelital. Exportando el mapa sin la imagen…",

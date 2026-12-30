@@ -9,8 +9,8 @@ namespace CSLModernMap.Systems
     public sealed partial class WhatsNew : UISystemBase
     {
         private const string Group = "CSLModernMap";
-        // 只为需要提醒的版本填写对应语言的正文，避免补丁版重复显示旧内容。
-        private const string MessageKey = "CSLModernMap.UI.WhatsNew." + Mod.ModVersion;
+        // 版本号必须与日志匹配，避免补丁版重复显示旧内容。
+        internal const string MessageKey = "CSLModernMap.UI.WhatsNew." + Mod.ModVersion;
         private static bool s_CheckedThisSession;
         private static ValueBinding<string> s_Version;
 

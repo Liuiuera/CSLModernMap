@@ -5,7 +5,7 @@
   "OptionDesc.ShowUpdateNotes": "Show release notes the first time you open a city after an update.",
   "CSLModernMap.UI.WhatsNew.OK": "Got it",
   "CSLModernMap.UI.WhatsNew.Later": "Read later",
-  "CSLModernMap.UI.WhatsNew.6.8.0": "",
+  "CSLModernMap.UI.WhatsNew.6.8.0": "CMM6.8\n\nThis update lets you take your city maps with you on your phone, adds 3D terrain, forests, and dark map themes, improves place search, metro diagrams, and large-city browsing, and fixes issues with public transport directions and map loading.",
   "CSLModernMap.UI.ExportProgress.Waiting": "Waiting to start…",
   "CSLModernMap.UI.ExportProgress.CapturingCity": "Capturing city data…",
   "CSLModernMap.UI.ExportProgress.CapturingCityWithoutSatellite": "Satellite capture failed. Exporting the map without a satellite image…",
