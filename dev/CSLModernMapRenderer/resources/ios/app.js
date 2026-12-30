@@ -159,12 +159,15 @@ function monitorViewer(mapSizes) {
         const perf = event.performance;
         if (perf) parent.postMessage({cmmMetrics:[2,Math.round(perf.manifestMs),
           Math.round(perf.resourcesMs),perf.workerCount]},'*');
+        if (perf?.completion === 'idle') mark('presented');
       }
       if (event?.type === 'sceneDetailError') mark('detailError');
       if (event?.type === 'scenePresentationReady') mark('presented');
       if (event?.type === 'renderError' && event.fatal) mark('viewerError');
     }};
     if (!window.webkit) window.webkit = {messageHandlers:{cslPreview:listener}};
+    else if (window.webkit.messageHandlers && !window.webkit.messageHandlers.cslPreview)
+      window.webkit.messageHandlers.cslPreview = listener;
     if (window.webkit?.messageHandlers?.cslPreview !== listener) mark('noBridge');
   } catch { mark('noBridge'); }
   // The compatibility loader passes the existing MapLibre instance. It is
@@ -312,9 +315,12 @@ function monitorViewer(mapSizes) {
     if (window.cslPreview) mark('viewer');
     if (document.querySelector('.maplibregl-canvas')) mark('canvas');
     const status = document.getElementById('status');
+    if (!status?.hasAttribute('data-load-failed')) mark('legacy');
     if (status) {
-      const check = () => { if (!status.hidden && status.textContent.trim()) mark('viewerError'); };
-      new MutationObserver(check).observe(status,{childList:true,subtree:true,attributes:true,attributeFilter:['hidden']});
+      const check = () => {
+        if (!status.hidden && !status.hasAttribute('data-loading') && status.textContent.trim()) mark('viewerError');
+      };
+      new MutationObserver(check).observe(status,{childList:true,subtree:true,attributes:true,attributeFilter:['hidden','data-loading']});
       check();
     }
   });
@@ -496,7 +502,7 @@ const policy = `<meta charset="utf-8"><meta http-equiv="Content-Security-Policy"
 const sandboxHead = (fn, args = '') => '<!doctype html>' + policy + '<script>(' + lockPageZoom + ')();(' + fn + ')(' + args + ')<\/script>';
 const stages = new Map(Object.entries({
   observing:t('ios.phone.stage.observing'), tile:t('ios.phone.stage.tile'), drawn:t('ios.phone.stage.drawn'),
-  detailError:t('ios.phone.stage.detailError'), legacy:t('ios.phone.stage.legacy'),
+  detailError:t('ios.phone.stage.detailError'), legacy:t('ios.phone.stage.scene'),
   start:t('ios.phone.stage.start'), navigating:t('ios.phone.stage.navigating'), bootstrap:t('ios.phone.stage.bootstrap'), probe:t('ios.phone.stage.probe'),
   parsed:t('ios.phone.stage.parsed'), applied:t('ios.phone.stage.applied'),
   presented:t('ios.phone.stage.presented'), noBridge:t('ios.phone.stage.noBridge'),
@@ -569,14 +575,8 @@ document.addEventListener('visibilitychange', () => {
     $('#sampleResult').textContent = t('ios.phone.sample_cancelled');
   }
 });
-let began, entries, pendingBlob, recoveryTimer, clock, totalBytes;
+let began, entries, pendingBlob, recoveryTimer, totalBytes;
 let activeCacheKey = null;
-const seconds = new Intl.NumberFormat(language, {
-  style:'unit', unit:'second', minimumFractionDigits:1, maximumFractionDigits:1
-});
-function duration() {
-  $('#elapsed').textContent = seconds.format((performance.now() - began) / 1000);
-}
 function bytes(progress, label, n, total, title) {
   progress.max = total;
   progress.value = n;
@@ -590,42 +590,44 @@ function record(code) {
   const label = stages.get(code);
   $('#report').value += '\n' + Math.round(performance.now()-began) + ' ms  ' + label;
   const bad = failures.has(code);
-  if (bad || code === 'slow') {
-    if (!frame.dataset.issue) $('#problem').textContent = label;
-    if (bad) {
+  if (frame.dataset.dismissed !== 'true') {
+    if (bad && !frame.dataset.issue) {
       frame.dataset.issue = 'true';
-      clearInterval(clock);
-      duration();
+      clearTimeout(recoveryTimer);
+      $('#stage').textContent = t('ios.phone.map_open_failed');
+      $('#problem').textContent = t('ios.phone.map_retry');
       $('#progress').hidden = true;
+      if ($('#home').hidden) $('#startup').hidden = false;
+    } else if (!frame.dataset.issue) {
+      if (code === 'slow') $('#problem').textContent = t('ios.phone.map_still_loading');
+      if (code === 'parsed' || code === 'applied') {
+        $('#stage').textContent = code === 'parsed' ? t('ios.phone.map_preparing') : t('ios.phone.map_finishing');
+        $('#progress').removeAttribute('value');
+      }
     }
-    if ($('#home').hidden) $('#startup').hidden = false;
-  } else if (!frame.dataset.issue && !['frameLoad','load','dom','noBridge'].includes(code)) {
-    $('#stage').textContent = label;
-    $('#progress').removeAttribute('value');
   }
   if (code === 'observing') $('#tools').hidden = false;
-  if (entries.has('ready') && (entries.has('drawn') ||
-      (entries.has('legacy') && (entries.has('workerReply') || entries.has('presented')))) && !frame.dataset.issue) {
-    if (!frame.dataset.dismissed) {
-      clearInterval(clock);
-      duration();
-      $('#startup').hidden = true;
-      frame.dataset.dismissed = 'true';
-    }
+  const presented = entries.has('presented');
+  const ready = entries.has('ready');
+  const loaded = entries.has('legacy')
+    ? presented || entries.has('drawn') || (ready && entries.has('workerReply'))
+    : ready && presented;
+  if (loaded && !frame.dataset.issue) {
+    clearTimeout(recoveryTimer);
+    $('#startup').hidden = true;
+    frame.dataset.dismissed = 'true';
     $('#background').textContent = entries.has('detailError') ? t('ios.phone.map_detail_error') :
-      entries.has('presented') ? t('ios.phone.stage.presented') :
-      entries.has('drawn') ? t('ios.phone.map_usable') :
-      t('ios.phone.legacy_ready');
+      presented ? t('ios.phone.stage.presented') :
+      entries.has('drawn') ? t('ios.phone.stage.drawn') : t('ios.phone.stage.workerReply');
   }
 }
 function begin(file,mode) {
   began = performance.now();
   totalBytes = file.size;
+  $('#stage').textContent = t('ios.phone.map_opening');
   $('#problem').textContent = '';
   $('#progress').hidden = false;
-  clearInterval(clock);
-  duration();
-  clock = setInterval(duration,250);
+  $('#progress').removeAttribute('value');
   entries = new Set();
   $('#report').value = 'CMM R7.1 · ' + (apple ? 'iOS' : t('ios.phone.desktop')) + ' · ' + (standalone ? t('ios.phone.standalone') : t('ios.phone.browser')) +
     ' · ' + mode + ' · ' + mb(file.size);
@@ -686,11 +688,6 @@ function resume() {
 }
 $('#resume').onclick = resume;
 $('#recovery').onclick = showFiles;
-$('#dismiss').onclick = () => {
-  $('#startup').hidden = true;
-  frame.dataset.dismissed = 'true';
-  clearInterval(clock);
-};
 window.addEventListener('popstate', () => {
   if ($('#home').hidden && !history.state?.map) {
     const dialog = $('dialog[open]');
@@ -708,7 +705,8 @@ window.addEventListener('message', event => {
     pendingBlob = null;
     if ($('#home').hidden) resume();
     try {
-      const prefix = sandboxHead(monitorViewer, JSON.stringify(mapSizes));
+      const prefix = sandboxHead(monitorViewer, JSON.stringify(mapSizes)) +
+        '<style>#status[data-loading]{display:none}</style>';
       frame.contentWindow.postMessage({cmmFile:file, prefix, skin}, '*', file.buffer ? [file.buffer] : []);
     } catch { record('streamFail'); }
   } else if (event.data?.cmmMapSizes && frame.dataset.ready === 'true') {
@@ -725,17 +723,15 @@ window.addEventListener('message', event => {
   } else if (event.data?.cmmMetrics) {
     metrics(event.data.cmmMetrics);
   } else if (Number.isSafeInteger(event.data?.cmmBytes)) {
-    if (!frame.dataset.issue && event.data.cmmBytes > 0 && event.data.cmmBytes <= totalBytes) {
-      bytes($('#progress'),$('#stage'),event.data.cmmBytes,totalBytes,t('ios.phone.map_reading'));
+    if (!frame.dataset.issue && !entries.has('parsed') && event.data.cmmBytes > 0 && event.data.cmmBytes <= totalBytes) {
+      $('#progress').max = totalBytes;
+      $('#progress').value = event.data.cmmBytes;
     }
   } else if (typeof event.data?.cmmStage === 'string') {
     record(event.data.cmmStage);
   } else if (event.data === 'cmm-ready') {
     record('ready');
     frame.dataset.ready = 'true';
-    clearTimeout(recoveryTimer);
-    $('#dismiss').hidden = false;
-    if (!frame.dataset.issue) $('#problem').textContent = '';
     syncViewer();
   } else if (event.data === 'cmm-library') showFiles();
 });
@@ -755,7 +751,6 @@ function replaceFrame(loading = false) {
   $('#tools').hidden = $('#sampling').hidden = true;
   $('#smooth').checked = $('#sample').disabled = false;
   $('#canvasInfo').textContent = $('#background').textContent = $('#sampleResult').textContent = '';
-  clearInterval(clock);
   pendingBlob = null;
   clearTimeout(recoveryTimer);
 }
@@ -790,11 +785,10 @@ function showMap(blob,source,cacheKey = null) {
   frame.onload = () => record('frameLoad');
   frame.onerror = () => record('frameFail');
   frame.hidden = false;
-  $('#dismiss').hidden = true;
   resume();
   body.classList.add('viewing');
   recoveryTimer = setTimeout(() => {
-    if (frame.dataset.ready !== 'true') record('slow');
+    record('slow');
   }, 10000);
 }
 

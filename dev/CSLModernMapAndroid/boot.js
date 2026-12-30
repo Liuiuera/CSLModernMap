@@ -1,7 +1,19 @@
 const note = (what, data = "") => console.info("CMM", what, Math.round(performance.now()), data);
 let importing = location.search === "?import";
 let activePrefix = importing ? "./incoming" : "./current";
+const status = document.querySelector("#status");
+Object.assign(status.dataset, {
+  loading: "", loadPreparing: "正在准备地图…", loadFinishing: "即将完成…", loadFailed: "无法打开地图。",
+});
+status.setAttribute("role", "status");
+status.textContent = "正在打开地图…";
+status.hidden = false;
+let failed = false;
 async function showError(message, discard = importing) {
+  if (failed) return;
+  failed = true;
+  status.hidden = true;
+  delete status.dataset.loading;
   if (discard) {
     importing = false;
     try { await read("./discard", {method: "POST"}); }
@@ -19,8 +31,8 @@ async function showError(message, discard = importing) {
 window.webkit = {messageHandlers:{cslPreview:{postMessage(e) {
   if (["sceneLoaded","scenePresentationReady","renderError","sceneDetailError"].includes(e.type))
     note(e.type, e.message || e.performance?.totalMs);
-  if (e.type === "renderError" && e.fatal) showError(e.message);
-  if (importing && e.type === "sceneLoaded") {
+  if (e.type === "renderError" && e.fatal) showError("无法打开地图，请重新选择地图。");
+  if (!failed && importing && e.type === "scenePresentationReady") {
     importing = false;
     read("./accept", {method: "POST"}).then(() => {
       activePrefix = "./current";

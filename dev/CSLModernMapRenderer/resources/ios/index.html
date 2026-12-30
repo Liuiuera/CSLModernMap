@@ -75,12 +75,11 @@
 <main hidden>
   <iframe data-i18n-title="ios.phone.map_title" sandbox="allow-scripts" hidden></iframe>
   <section id="startup" hidden>
-    <p role="status"><span id="stage"></span> · <span id="elapsed"></span></p>
+    <p id="stage" role="status"></p>
     <progress id="progress" data-i18n-aria-label="ios.phone.load_progress"></progress>
     <p id="problem" role="alert"></p>
     <button id="recovery" data-i18n="ios.phone.back_files"></button>
     <button data-open="diagnostics" data-i18n="ios.phone.view_diagnostics"></button>
-    <button id="dismiss" hidden data-i18n="ios.phone.dismiss"></button>
   </section>
   <button id="sampling" data-open="diagnostics" hidden></button>
   <section id="home">
