@@ -73,18 +73,6 @@ def _web_theme(backend, frozen, data):
     return style, options, theme
 
 
-def _export_pair(backend, identity):
-    pair = theme_pairing.appearance_pair(backend, identity)
-    if pair:
-        return pair
-    pairs = theme_pairing.preferences(backend._settings["values"])["pairs"]
-    match = theme_pairing.unpaired_match(backend, pairs, identity)
-    if match and len(match[2]) == 1:
-        dark, _, (partner,) = match
-        return (partner, identity) if dark else (identity, partner)
-    return None
-
-
 def _web_scene(backend, request, include_paired_theme):
     """复用同一会话的完整场景，底图或来源发生变化时独立编译。"""
     bundle = backend._preview_bundle if backend._preview_bundle_session is backend.session else None
@@ -94,11 +82,10 @@ def _web_scene(backend, request, include_paired_theme):
                     or bundle.manifest["sourceSignatures"] != options["sourceSignatures"])
     alternative = None
     identity = request.theme_snapshot["name"]
-    pair = _export_pair(backend, identity) if include_paired_theme else None
-    if pair:
-        dark = identity == pair[0]
-        variant_style, variant_options, variant_theme = _web_theme(backend, frozen, backend.theme_data(pair[int(dark)]))
-        alternative = (variant_style, variant_options, variant_theme, dark)
+    if include_paired_theme:
+        match = theme_pairing.appearance_pair(backend, identity)
+        if match.partner:
+            alternative = (*_web_theme(backend, frozen, backend.theme_data(match.partner)), not match.dark)
     return {
         "bundle": bundle, "revision": bundle.revision if bundle is not None else backend._preview_revision,
         "style": style, "options": options, "theme": theme, "region": tuple(frozen["region"]),

@@ -39,14 +39,18 @@ def test_groups_and_switching(tmp_path, reason):
             assert call("resolveThemeAppearance", theme=source, dark=source == "satellite", reason=reason) == {"theme": source}
 
 
-def test_invalid_pair_on_disk_does_not_overwrite_preferences(tmp_path):
-    path = write_settings(tmp_path, {"theme_appearance": {
-        "sync": True, "manual": "keep", "system": "ask", "pairs": {"user_a": "user_b"}
-    }}, version=3.1)
+@pytest.mark.parametrize("appearance", [None, {}, {
+    "sync": True, "manual": "keep", "system": "ask", "pairs": {"user_a": "user_b"}
+}])
+def test_invalid_pair_on_disk_does_not_overwrite_preferences(tmp_path, appearance):
+    path = write_settings(tmp_path, {"theme_appearance": appearance}, version=3.1)
     before = path.read_bytes()
     with backend_at(tmp_path) as backend:
         assert backend._theme_migration_aborted
-        assert "Unknown or already paired" in " ".join(backend.theme_migration_issues)
+        call = protocol(backend)
+        snapshot = call("getSnapshot")
+        assert snapshot["themeLoadError"] and not snapshot["themePairingTitle"]
+        assert call("resolveThemeAppearance", theme="modern", dark=True, reason="system") == {"theme": "modern"}
     assert path.read_bytes() == before
 
 
@@ -98,7 +102,10 @@ def test_paired_commit_creates_two_copies_and_propagates_only_new_edits(tmp_path
     with backend_at(tmp_path) as backend:
         backend.set_theme(start)
         call = protocol(backend)
-        assert call("getThemeAppearance")["sync"]
+        appearance = call("getThemeAppearance")
+        assert appearance["sync"]
+        assert appearance["dark"] == (start == "modern_dark")
+        assert appearance["partner"] == ("modern" if appearance["dark"] else "modern_dark")
         draft = call("getThemeDraft")
         edit = deepcopy(draft["data"])
         edit["roads"]["main"]["line_width"] = 12.75
