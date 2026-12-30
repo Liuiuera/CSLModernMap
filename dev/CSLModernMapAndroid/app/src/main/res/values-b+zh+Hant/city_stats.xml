@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="city_population">人口 %1$s</string>
+    <string name="city_buildings">建築 %1$s</string>
+</resources>

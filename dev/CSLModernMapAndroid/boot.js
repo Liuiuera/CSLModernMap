@@ -55,7 +55,6 @@ try {
   if (meta.embedded) {
     window.__CSL_SCENE__ = meta;
   } else {
-    if (meta.format !== 'cmm-chunks-v1') throw Error("Unsupported map format");
     window.__CSL_CHUNK_SCENE__ = meta;
     window.__CSL_CHUNK_TRANSPORT__ = {
       readJson: (chunkId, signal) =>

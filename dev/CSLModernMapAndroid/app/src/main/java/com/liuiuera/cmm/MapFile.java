@@ -1,5 +1,6 @@
 package com.liuiuera.cmm;
 
+import android.content.Context;
 import android.content.res.AssetFileDescriptor;
 import android.os.ParcelFileDescriptor;
 import android.system.ErrnoException;
@@ -9,6 +10,7 @@ import android.util.Base64;
 import android.util.Base64InputStream;
 import java.io.*;
 import java.nio.charset.StandardCharsets;
+import java.text.NumberFormat;
 import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
@@ -237,13 +239,15 @@ final class MapFile {
         return gunzip ? new GZIPInputStream(b64, 16384) : b64;
     }
 
-    static String formatStats(JSONObject data) {
+    static String formatStats(Context context, JSONObject data) {
         if (data == null) return "";
         long population = data.isNull("population") ? -1 : data.optLong("population", -1);
         long buildings = data.isNull("buildings") ? -1 : data.optLong("buildings", -1);
         StringJoiner stats = new StringJoiner(" · ");
-        if (population >= 0) stats.add(String.format(Locale.CHINA, "人口 %,d", population));
-        if (buildings >= 0) stats.add(String.format(Locale.CHINA, "建筑 %,d", buildings));
+        Locale locale = context.getResources().getConfiguration().getLocales().get(0);
+        NumberFormat numbers = NumberFormat.getIntegerInstance(locale);
+        if (population >= 0) stats.add(context.getString(R.string.city_population, numbers.format(population)));
+        if (buildings >= 0) stats.add(context.getString(R.string.city_buildings, numbers.format(buildings)));
         return stats.toString();
     }
 
@@ -261,7 +265,7 @@ final class MapFile {
         }
     }
 
-    static Summary summary(File file, String fallback) {
+    static Summary summary(Context context, File file, String fallback) {
         Summary title = new Summary(fallback, "");
         try (InputStream in = new FileInputStream(file)) {
             byte[] head = new byte[8192];
@@ -279,7 +283,7 @@ final class MapFile {
             if (end < 0) return title;
             JSONObject data = new JSONObject(text.substring(start + CITY.length(), end));
             String city = data.isNull("city") ? "" : data.optString("city", "").trim();
-            return new Summary(city.isEmpty() ? fallback : city, formatStats(data));
+            return new Summary(city.isEmpty() ? fallback : city, formatStats(context, data));
         } catch (IOException | JSONException e) {
             return title;
         }

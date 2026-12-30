@@ -1,13 +1,15 @@
 package com.liuiuera.cmm;
 
 import android.net.InetAddresses;
+import android.content.Context;
 import java.io.IOException;
 import java.net.*;
 import java.nio.charset.StandardCharsets;
 import org.json.*;
 
 final class PhoneLink {
-    final String host, code, name, computer, stats;
+    final String host, code, name, computer;
+    private final JSONObject info;
     final long size;
 
     // Five base-31 characters index 10/8, 172.16/12 and 192.168/16 in order.
@@ -33,12 +35,13 @@ final class PhoneLink {
         name = info.isNull("city") ? "" : info.optString("city", "").trim();
         computer = info.isNull("computer") ? "" : info.optString("computer", "").trim();
         size = info.optLong("size", 0);
-        stats = MapFile.formatStats(info);
+        this.info = info;
         if (!host.equals(address(code)) || size <= 0 || name.isEmpty())
             throw new IOException("电脑正在准备地图，请稍后重试");
     }
 
-    String detail(String base) {
+    String detail(Context context, String base) {
+        String stats = MapFile.formatStats(context, info);
         return stats.isEmpty() ? base : stats + "\n" + base;
     }
 

@@ -276,7 +276,7 @@ def offline(engine, browser):
     engine.close()
 
     # 文件中也只应包含选中线路，避免隐藏线路仍随网页分发。
-    from csmodernmap.web_export_v2 import read_export_html
+    from export_html import read_export_html
     scene = read_export_html(html.read_text(encoding="utf-8"))
     packed = scene["embedded"]["sources"]["transit.geojson"]["gzip"]
     lines = json.loads(gzip.decompress(base64.b64decode(packed)))

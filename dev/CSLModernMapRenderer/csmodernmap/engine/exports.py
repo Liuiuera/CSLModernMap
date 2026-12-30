@@ -140,16 +140,14 @@ class Exports:
             finally:
                 self.finish(state)
 
-        def completed(path, stats=None, road_order=None):
+        def completed(path, stats):
             if state.finished:
                 return
             try:
-                warnings = result_warnings(stats or {}, road_order) + list(state.warnings)
+                warnings = result_warnings(stats or {}) + list(state.warnings)
                 warnings.extend(source_warnings(state.document))
                 if state.format == "HTML":
-                    from ..web_export_v2 import city_summary
-                    self.last_html = (str(path), getattr(state.document, "city_name", ""),
-                                      state.document_epoch, city_summary(state.document))
+                    self.last_html = (str(path), stats["city"], state.document_epoch, stats["summary"])
                 self.event("exportDone", {**metadata, "path": str(path), "warnings": warnings})
             finally:
                 self.finish(state)
@@ -159,7 +157,6 @@ class Exports:
             "cancelled": lambda: terminal("exportCancelled", metadata),
             "error": lambda exc: terminal("error", error_payload(exc, operation="export", stage="export", **metadata)),
             "file_done": completed,
-            "web_result": lambda path, report: completed(path, road_order=report),
         }
 
     def cancel(self, request_id):
@@ -234,8 +231,9 @@ class Exports:
         request = self.output.capture_request(replace(request, region=region), params, capability=capability,
                                               request_id=self.active.request_id)
         if request.format == "HTML":
-            if preview and self.phone is not None:
+            sending_to_phone = preview and self.phone is not None
+            if sending_to_phone:
                 metadata = self.active.metadata()
                 callbacks["packing"] = lambda: self.event("phonePacking", metadata)
-            return self.backend.export_web(request, callbacks, include_paired_theme=not preview)
+            return self.backend.export_web(request, callbacks, include_paired_theme=not preview or sending_to_phone)
         return self.backend.render_png_export(request, callbacks)

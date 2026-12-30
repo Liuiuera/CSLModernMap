@@ -69,7 +69,7 @@ def test_native_hundred_tiles_render(region, tmp_path, modern_style):
         export_preview_bundle(bundle, "HundredTiles fixture", html, region=region, navigation_enabled=False)
     finally:
         bundle.close()
-    from csmodernmap.web_export_v2 import read_export_html
+    from tools.dualbay.export_html import read_export_html
     payload = read_export_html(html.read_text(encoding="utf-8"))
     manifest = payload["manifest"]
     assert tuple(manifest["world"]["bounds"]) == tuple(manifest["initialRegion"]) == region
