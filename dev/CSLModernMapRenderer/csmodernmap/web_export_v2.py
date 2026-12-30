@@ -308,20 +308,17 @@ def _slim_export_geojson(name: str, source: Any) -> Any:
         valid_idx = [i for i, s in enumerate(shapes) if s is not None and not s.is_empty]
         if valid_idx:
             sub = [shapes[i] for i in valid_idx]
-            simplified = None
-            if name in ("zones.geojson", "districts.geojson") and hasattr(shapely, "coverage_simplify"):
-                try:
-                    cand = list(shapely.coverage_simplify(sub, tol_deg))
-                    if all(g is not None and not g.is_empty and g.is_valid for g in cand):
-                        simplified = cand
-                except Exception:
-                    simplified = None
-            if simplified is None:
-                simplified = [g.simplify(tol_deg, preserve_topology=True) for g in sub]
-            geometries = list(geometries)
+            try:
+                if name in ("zones.geojson", "districts.geojson"):
+                    simplified = shapely.coverage_simplify(sub, tol_deg)
+                else:
+                    simplified = shapely.simplify(sub, tol_deg, preserve_topology=True)
+            except shapely.errors.GEOSException as exc:
+                raise ValueError(f"Cannot simplify {name}: {exc}") from exc
             for idx, g in zip(valid_idx, simplified):
-                if g is not None and not g.is_empty:
-                    geometries[idx] = mapping(g)
+                if g.is_empty or not g.is_valid:
+                    raise ValueError(f"Invalid geometry after simplifying {name}, feature {idx}")
+                geometries[idx] = mapping(g)
 
     slimmed_features = []
     for f, geom in zip(features, geometries):
@@ -339,19 +336,19 @@ def render_export_html(payload: dict, viewer_dist: Path, city: str = "") -> str:
     return "".join(_html_parts(payload, viewer_dist, city))
 
 
-def _export_source(source, geo, name: str = ""):
+def _export_source(source, geo):
     if isinstance(source, Path):
         from .export_clip import clip_collection
         source = _read_source(source)
         if geo is not None:
             clip_collection(source, geo)
-    if name:
-        source = _slim_export_geojson(name, source)
     return source
 
 
-def _encode_source_gzip_b64(name: str, source: Any, geo) -> str:
-    source = _export_source(source, geo, name=name)
+def _encode_source_gzip_b64(name: str, source: Any, geo, slim: bool) -> str:
+    source = _export_source(source, geo)
+    if slim:
+        source = _slim_export_geojson(name, source)
     raw = source if isinstance(source, str) else _json_text(source)
     packed = gzip.compress(raw.encode("utf-8"), compresslevel=3, mtime=0)
     return base64.b64encode(packed).decode("ascii")
@@ -462,8 +459,9 @@ def _html_parts(payload, viewer_dist, city, summary=None):
 <script>window.__CSL_SCENE_WORKER_SRC__={worker_json};</script>
 {_SCENE_TAG_START}{_safe_json_script(scene_meta)}</script>
 """
+    slim = manifest["htmlQuality"] != "fine"
     for name, src in embedded["sources"].items():
-        b64 = _encode_source_gzip_b64(name, src, geo)
+        b64 = _encode_source_gzip_b64(name, src, geo, slim)
         yield f'<script type="application/octet-stream" data-cmm-chunk="source:{escape(name, quote=True)}">{b64}</script>\n'
     for index, b64 in enumerate(payload.get("tileBlocks", ())):
         yield f'<script type="application/octet-stream" data-cmm-chunk="tile:{index}">{b64}</script>\n'
@@ -471,7 +469,7 @@ def _html_parts(payload, viewer_dist, city, summary=None):
         yield f'<script type="application/octet-stream" data-cmm-chunk="{escape(chunk_id, quote=True)}">{b64}</script>\n'
     if paired:
         for name, src in paired["embedded"]["sources"].items():
-            b64 = _encode_source_gzip_b64(name, src, geo)
+            b64 = _encode_source_gzip_b64(name, src, geo, slim)
             yield f'<script type="application/octet-stream" data-cmm-chunk="paired-source:{escape(name, quote=True)}">{b64}</script>\n'
         for chunk_id, b64 in paired_image_chunks:
             yield f'<script type="application/octet-stream" data-cmm-chunk="{escape(chunk_id, quote=True)}">{b64}</script>\n'
@@ -533,11 +531,11 @@ def _same_resource(first, second):
     return first == second
 
 
-def _feature_color_override(shared, alternate, fields, geo, name: str = ""):
+def _feature_color_override(shared, alternate, fields, geo):
     if isinstance(fields, str):
         fields = (fields,)
-    shared = _export_source(shared, geo, name=name)
-    alternate = _export_source(alternate, geo, name=name)
+    shared = _export_source(shared, geo)
+    alternate = _export_source(alternate, geo)
     base_features = shared["features"]
     other_features = alternate["features"]
     if len(base_features) != len(other_features):
@@ -585,7 +583,7 @@ def _add_paired_theme(payload, alternate, dark):
                 if _same_resource(data, shared[name]):
                     continue
                 if section == "sources" and name in _FEATURE_COLOR_FIELDS:
-                    data = _feature_color_override(shared[name], data, _FEATURE_COLOR_FIELDS[name], geo, name=name)
+                    data = _feature_color_override(shared[name], data, _FEATURE_COLOR_FIELDS[name], geo)
                     if data is None:
                         continue
             differences[name] = data

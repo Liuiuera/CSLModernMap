@@ -156,7 +156,7 @@ def prepare_tiles(payload, bundle, alternate_bundle, read_source, check_cancel):
     layers = {}
     road_sets = {}
     metadata = {"minZoom": MIN_ZOOM, "maxZoom": MAX_ZOOM, "buildingZoom": BUILDING_ZOOM,
-                "continuousRoadAxes": True, "roadKinds": [], "blocks": {}, "pairedLayers": {}}
+                "roadKinds": [], "blocks": {}, "pairedLayers": {}}
     for theme, scene in ((payload, bundle), (paired, alternate_bundle)):
         if theme is None:
             continue

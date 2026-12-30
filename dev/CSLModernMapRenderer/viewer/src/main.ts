@@ -608,19 +608,13 @@ function addRoads(): void {
   const road = currentTheme?.road;
   const kinds = cityTiles && (sceneProvider?.usePaired && cityTiles.pairedRoadKinds || cityTiles.roadKinds);
   roadLayers = buildRoadLayers(kinds ?? replay?.tracks.get('roads')?.geometry ?? sourceData.roads?.features ?? []);
-  if (cityTiles?.continuousRoadAxes || kinds && kinds.some(({properties}) =>
-    properties.geometryRole === 'road-axis' && properties.rank === undefined)) {
+  if (cityTiles) {
     const axes: RoadLayer[] = [
       {id: 'road-axis-casing', role: 'road-axis', type: 'line', paint: 'border'},
       {id: 'road-axis-fill', role: 'road-axis', type: 'line', paint: 'fill'},
     ];
-    if (cityTiles?.continuousRoadAxes) {
-      roadLayers.push(...axes.map(layer => ({...layer, physicalAxis: true})));
-    }
+    roadLayers.push(...axes.map(layer => ({...layer, physicalAxis: true})));
     roadLayers.push(...axes.map(layer => ({...layer, id: 'overview-' + layer.id})));
-  } else if (cityTiles) {
-    roadLayers = roadLayers.flatMap(layer => layer.role === 'road-axis'
-      ? [{...layer, id: 'overview-' + layer.id}, layer] : [layer]);
   }
   for (const layer of roadLayers) {
     const {id, role, type, paint} = layer;
