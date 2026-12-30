@@ -4921,18 +4921,3 @@ msgstr "지도 엔진에서 오류를 보고함"
 
 msgid "ios.phone.stage.csp"
 msgstr "콘텐츠 보안 정책으로 차단됨"
-
-msgid "ios.phone.stage.legacy"
-msgstr "이 내보내기 파일은 렌더링된 프레임을 알릴 수 없음"
-
-msgid "ios.phone.map_usable"
-msgstr "지도를 조작할 수 있습니다. 엔진은 아직 대기 상태를 알리지 않았습니다."
-
-msgid "ios.phone.legacy_ready"
-msgstr "조작부와 Worker가 응답했습니다. 이 내보내기 파일은 첫 프레임을 확인할 수 없습니다."
-
-msgid "ios.phone.map_reading"
-msgstr "지도 읽는 중"
-
-msgid "ios.phone.dismiss"
-msgstr "숨기기"

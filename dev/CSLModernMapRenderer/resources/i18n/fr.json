@@ -1614,10 +1614,5 @@
   "ios.phone.stage.workerFail": "Échec de la création du worker",
   "ios.phone.stage.workerError": "Erreur du worker",
   "ios.phone.stage.viewerError": "Le moteur de carte a signalé une erreur",
-  "ios.phone.stage.csp": "Bloqué par la politique de sécurité du contenu",
-  "ios.phone.stage.legacy": "Cet export ne signale pas les images rendues",
-  "ios.phone.map_usable": "La carte est utilisable. Le moteur n’a pas encore signalé qu’il était inactif.",
-  "ios.phone.legacy_ready": "Les commandes et le worker ont répondu. Cet export ne peut pas confirmer le rendu de la première image.",
-  "ios.phone.map_reading": "Lecture de la carte",
-  "ios.phone.dismiss": "Masquer"
+  "ios.phone.stage.csp": "Bloqué par la politique de sécurité du contenu"
 }

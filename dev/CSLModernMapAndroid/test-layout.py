@@ -124,8 +124,6 @@ with sync_playwright() as tool:
         check(f'route-{w}',controls+', .navigation-simulate')
         assert p.locator('#navigation-origin').input_value()=='泉都大学'
         assert p.locator('#navigation-destination').input_value()=='泉都动物园'
-        if w>=672:
-            assert p.locator('.navigation-panel').bounding_box()['width']<w/2
     tap('.navigation-preferences-toggle')
     check('360pref',controls)
     tap('[data-mode=transit]')

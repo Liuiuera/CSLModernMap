@@ -2,8 +2,10 @@
 from math import cos, radians, sin
 from types import SimpleNamespace
 
+import aggdraw
 import pytest
 import shapely as sh
+from PIL import Image
 
 from csmodernmap.cmm import Polygon, Vec2
 from csmodernmap.preview_road_order import build_road_order, _centerline_surface, _split_surface
@@ -64,8 +66,6 @@ def test_local_cut_keeps_hole():
 
 
 def test_round_join_has_no_miter_spike_and_cut_has_no_cap():
-    import aggdraw
-    from PIL import Image
     from csmodernmap.layers.road_layer import RoadLayer
 
     image = Image.new("RGB", (120, 90), "white")
@@ -81,9 +81,12 @@ def test_round_join_has_no_miter_spike_and_cut_has_no_cap():
 def test_dash_phase_survives_bend():
     from csmodernmap.layers.road_layer import RoadLayer
 
+    image = Image.new("RGB", (32, 36), "white")
+    draw = aggdraw.Draw(image)
     layer = RoadLayer()
     layer._aa_k = 1
-    lines = []
-    draw = SimpleNamespace(line=lambda coords, pen: lines.append(coords))
-    layer._draw_fast_dashed(draw, [(0, 0), (3, 0), (3, 7)], "black", 1, (5, 2))
-    assert lines == [(0, 0, 3, 0), (3, 0, 3, 2), (3, 4, 3, 7)]
+    # 12 units before the turn leave 8 of the first dash, then a gap and the next dash.
+    layer._draw_fast_dashed(draw, [(4, 4), (16, 4), (16, 32)], "black", 3, (20, 12))
+    draw.flush()
+    assert image.getpixel((16, 8)) == image.getpixel((16, 28)) == (0, 0, 0)
+    assert image.getpixel((16, 18)) == (255, 255, 255)

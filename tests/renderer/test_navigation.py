@@ -238,7 +238,9 @@ def test_oneway_loop_uses_occurrence_distance_and_shared_endpoint(node_router):
 
 
 def test_export_embeds_navigation_and_escapes_road_names(tmp_path):
-    from html.parser import HTMLParser
+    import base64
+    import gzip
+    from tools.dualbay.export_html import read_export_html
     from csmodernmap.preview_scene import PreviewSceneBundle
     from csmodernmap.web_export_v2 import payload_from_preview_bundle, render_export_html
 
@@ -256,18 +258,13 @@ def test_export_embeds_navigation_and_escapes_road_names(tmp_path):
         (assets / name).write_text("", encoding="utf8")
     (viewer / "preview-errors.js").write_text("", encoding="utf8")
     payload["manifest"]["watermark"] = {"text": '</SCRIPT><script>alert("wm")</script>'}
-    class Parser(HTMLParser):
-        scripts = []
-        def handle_starttag(self, tag, attrs):
-            if tag == "script":
-                self.scripts.append(dict(attrs))
     html_out = render_export_html(payload, viewer, city='</SCRIPT><script>alert("city")</script>')
-    parser = Parser(); parser.feed(html_out)
     assert "<script>alert(" not in html_out
-    assert [s.get("type") for s in parser.scripts] == [
-        "application/json", None, None, "application/json", "application/octet-stream", "module",
-    ]
-    assert parser.scripts[4].get("data-cmm-chunk") == "source:navigation.json"
+    scene = read_export_html(html_out)
+    packed = scene["embedded"]["sources"]["navigation.json"]["gzip"]
+    navigation = json.loads(gzip.decompress(base64.b64decode(packed)))
+    assert navigation["edges"][0]["name"] == source.networks[0].display_name
+    assert scene["manifest"]["watermark"] == payload["manifest"]["watermark"]
 
 
 @pytest.mark.parametrize("region", [None, [30, -10, 90, 10]])

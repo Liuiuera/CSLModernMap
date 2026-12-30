@@ -312,18 +312,13 @@ export type ResolvedOfflineBoot =
 
 export function resolveOfflineBoot(): ResolvedOfflineBoot | null {
   const g = globalThis as any;
-  if (g.__CSL_CHUNK_SCENE__ && g.__CSL_CHUNK_TRANSPORT__) {
-    const meta = g.__CSL_CHUNK_SCENE__ as ChunkedSceneMeta;
+  const scene = g.__CSL_CHUNK_SCENE__ ? null : globalThis.document?.getElementById('cmm-scene');
+  if (scene || g.__CSL_CHUNK_SCENE__) {
+    const meta: ChunkedSceneMeta = scene ? JSON.parse(scene.textContent!) : g.__CSL_CHUNK_SCENE__;
     if (meta.format !== 'cmm-chunks-v1') throw new Error('Unsupported map format');
-    return {kind: 'chunked', meta, transport: g.__CSL_CHUNK_TRANSPORT__ as ChunkTransport, manifest: meta.manifest};
-  }
-  if (typeof document !== 'undefined') {
-    const el = document.getElementById('cmm-scene');
-    if (el?.textContent) {
-      const meta = JSON.parse(el.textContent) as ChunkedSceneMeta;
-      if (meta.format !== 'cmm-chunks-v1') throw new Error('Unsupported map format');
-      return {kind: 'chunked', meta, transport: createDomChunkTransport(), manifest: meta.manifest};
-    }
+    const transport = scene ? createDomChunkTransport() : g.__CSL_CHUNK_TRANSPORT__;
+    if (!transport) throw new Error('Missing map chunk transport');
+    return {kind: 'chunked', meta, transport, manifest: meta.manifest};
   }
   if (g.__CSL_SCENE__) {
     const payload = g.__CSL_SCENE__ as EmbeddedPayload;

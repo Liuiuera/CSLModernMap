@@ -4,12 +4,26 @@ from __future__ import annotations
 import argparse
 from io import BytesIO
 import json
+import re
 from pathlib import Path
 
 from babel.messages.mofile import write_mo
 from babel.messages.pofile import read_po
 
 ROOT = Path(__file__).resolve().parents[2] / "dev/CSLModernMapRenderer/resources/i18n"
+
+
+def check_phone_translations(manifest: dict[str, list[str]]) -> None:
+    folder = ROOT.parent / "ios"
+    html = (folder / "index.html").read_text(encoding="utf-8")
+    script = (folder / "app.js").read_text(encoding="utf-8")
+    keys = set(re.findall(r'data-i18n(?:-aria-label|-title)?="([^"]+)"', html))
+    keys.update(re.findall(r"\bt\('([^']+)'", script))
+    for option in json.loads((ROOT / "languages.json").read_text(encoding="utf-8")):
+        language = option["code"]
+        missing = keys.difference(manifest.get(language, ()))
+        if missing:
+            raise ValueError(f"Missing phone web translations for {language}: {', '.join(sorted(missing))}")
 
 
 def compile_catalogs(root: Path = ROOT, *, check: bool = False) -> None:
@@ -32,6 +46,7 @@ def compile_catalogs(root: Path = ROOT, *, check: bool = False) -> None:
         outputs[root / f"{language}.json"] = (json.dumps(entries, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
     if not manifest:
         raise ValueError(f"No PO catalogs in {root}")
+    check_phone_translations(manifest)
     outputs[root / "catalogs.json"] = (json.dumps(manifest, indent=2) + "\n").encode("utf-8")
     stale = []
     for path, content in outputs.items():

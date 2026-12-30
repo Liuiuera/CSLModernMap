@@ -5025,18 +5025,3 @@ msgstr "Silnik mapy zgłosił błąd"
 
 msgid "ios.phone.stage.csp"
 msgstr "Zablokowane przez zasady bezpieczeństwa treści"
-
-msgid "ios.phone.stage.legacy"
-msgstr "Ten eksport nie zgłasza wyrenderowanych klatek"
-
-msgid "ios.phone.map_usable"
-msgstr "Z mapy można korzystać. Silnik jeszcze nie zgłosił bezczynności."
-
-msgid "ios.phone.legacy_ready"
-msgstr "Sterowanie i worker odpowiedziały. Ten eksport nie może potwierdzić pierwszej klatki."
-
-msgid "ios.phone.map_reading"
-msgstr "Odczytywanie mapy"
-
-msgid "ios.phone.dismiss"
-msgstr "Ukryj"

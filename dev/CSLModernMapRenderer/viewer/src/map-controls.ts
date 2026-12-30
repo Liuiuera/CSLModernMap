@@ -57,7 +57,7 @@ function compassIcon(): SVGSVGElement {
   return svg;
 }
 
-function sizeEditor(quality: PreviewQuality, apply: (value: PreviewQuality) => void, back: () => void) {
+function sizeEditor(quality: PreviewQuality, apply: (value: Partial<PreviewQuality>) => void, back: () => void) {
   const panel = document.createElement('section');
   panel.className = 'map-sizes'; panel.hidden = true;
   const title = button(i18n.t('controls_back'), controlIcon('arrow-back-up'), back);
@@ -69,7 +69,8 @@ function sizeEditor(quality: PreviewQuality, apply: (value: PreviewQuality) => v
     const cell = document.createElement('span'); cell.dataset.sizeHeader = key; header.append(cell); return cell;
   });
   panel.append(title, header);
-  const values = {...quality};
+  const {textPercent, linePercent, iconPercent} = quality;
+  const values = {textPercent, linePercent, iconPercent};
   const reset = document.createElement('button');
   reset.type = 'button'; reset.className = 'map-sizes-reset';
   const sliders: Array<{input: HTMLInputElement; name: HTMLElement; label: string}> = [];
@@ -138,7 +139,7 @@ function appearanceCards(initial: string, change: (key: 'auto' | 'light' | 'dark
   return cards;
 }
 
-function qualityControls(initial: PreviewQuality, apply: (value: PreviewQuality) => void, back: () => void) {
+function qualityControls(initial: PreviewQuality, apply: (value: Partial<PreviewQuality>) => void, back: () => void) {
   const section = document.createElement('section'); section.className = 'map-quality'; section.hidden = true;
   const backBtn = button(i18n.t('controls_back'), controlIcon('arrow-back-up'), back);
   backBtn.className = 'map-submenu-back';
@@ -166,7 +167,10 @@ function qualityControls(initial: PreviewQuality, apply: (value: PreviewQuality)
     check.classList.add('map-quality-check');
     control.append(textWrap, check);
     control.onclick = () => {
-      current = previewQualityForPreset(preset, current); apply({...current}); render();
+      current = previewQualityForPreset(preset);
+      const {pixelScale, lineDetail, polygonDetail} = current;
+      apply({pixelScale, lineDetail, polygonDetail});
+      render();
     };
     options.set(preset, {control, title, desc});
     section.append(control);
@@ -197,7 +201,7 @@ type TreeToggle = {
 };
 
 export function installMapControls(map: MapLibreMap, preview3d: Preview3D, controls: PreviewControls,
-  quality: PreviewQuality | undefined, apply: (value: PreviewQuality) => void, back: () => boolean,
+  quality: PreviewQuality | undefined, apply: (value: Partial<PreviewQuality>) => void, back: () => boolean,
   trees: TreeToggle) {
   const {actions} = controls;
   const root = document.querySelector<HTMLElement>('.preview-controls')!;

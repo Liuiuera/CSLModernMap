@@ -5052,18 +5052,3 @@ msgstr "Il motore della mappa ha segnalato un errore"
 
 msgid "ios.phone.stage.csp"
 msgstr "Bloccato dai criteri di sicurezza dei contenuti"
-
-msgid "ios.phone.stage.legacy"
-msgstr "Questa esportazione non segnala i fotogrammi renderizzati"
-
-msgid "ios.phone.map_usable"
-msgstr "La mappa è utilizzabile. Il motore non ha ancora segnalato di essere inattivo."
-
-msgid "ios.phone.legacy_ready"
-msgstr "I comandi e il worker hanno risposto. Questa esportazione non può confermare il primo fotogramma."
-
-msgid "ios.phone.map_reading"
-msgstr "Lettura della mappa"
-
-msgid "ios.phone.dismiss"
-msgstr "Nascondi"

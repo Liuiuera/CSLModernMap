@@ -1,9 +1,9 @@
 import { defineConfig } from 'vite';
-import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { dirname, resolve } from 'node:path';
 
-import {buildWorker} from './build-worker.ts';
+const workerSource = resolve('node_modules/maplibre-gl/dist/maplibre-gl-worker.mjs');
 let dist: string;
 
 export default defineConfig({
@@ -26,10 +26,10 @@ export default defineConfig({
   }, {
     name: 'copy-maplibre-csp-worker',
     configResolved(config) { dist = config.build.outDir; },
-    async closeBundle() {
+    closeBundle() {
       const workerTarget = resolve(dist, 'assets/maplibre-gl-csp-worker.js');
       mkdirSync(dirname(workerTarget), { recursive: true });
-      await buildWorker(workerTarget);
+      copyFileSync(workerSource, workerTarget);
       const lock = JSON.parse(readFileSync('package-lock.json', 'utf8'));
       const notices: string[] = [];
       for (const [path, entry] of Object.entries(lock.packages) as [string, { dev?: boolean; version?: string; license?: string }][]) {

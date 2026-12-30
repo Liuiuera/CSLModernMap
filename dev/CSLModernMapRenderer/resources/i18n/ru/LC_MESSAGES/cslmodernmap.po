@@ -5028,18 +5028,3 @@ msgstr "Движок карты сообщил об ошибке"
 
 msgid "ios.phone.stage.csp"
 msgstr "Заблокировано политикой безопасности содержимого"
-
-msgid "ios.phone.stage.legacy"
-msgstr "Этот экспорт не сообщает об отрисованных кадрах"
-
-msgid "ios.phone.map_usable"
-msgstr "Картой можно пользоваться. Движок ещё не сообщил о переходе в режим ожидания."
-
-msgid "ios.phone.legacy_ready"
-msgstr "Управление и Worker ответили. Этот экспорт не может подтвердить первый кадр."
-
-msgid "ios.phone.map_reading"
-msgstr "Чтение карты"
-
-msgid "ios.phone.dismiss"
-msgstr "Скрыть"

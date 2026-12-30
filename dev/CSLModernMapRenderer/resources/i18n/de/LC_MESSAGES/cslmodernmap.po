@@ -5044,18 +5044,3 @@ msgstr "Karten-Engine meldet einen Fehler"
 
 msgid "ios.phone.stage.csp"
 msgstr "Durch Inhaltssicherheitsrichtlinie blockiert"
-
-msgid "ios.phone.stage.legacy"
-msgstr "Dieser Export kann gerenderte Frames nicht melden"
-
-msgid "ios.phone.map_usable"
-msgstr "Die Karte ist bedienbar. Die Engine hat noch keinen Leerlauf gemeldet."
-
-msgid "ios.phone.legacy_ready"
-msgstr "Bedienelemente und Worker haben geantwortet. Dieser Export kann den ersten Frame nicht bestätigen."
-
-msgid "ios.phone.map_reading"
-msgstr "Karte wird gelesen"
-
-msgid "ios.phone.dismiss"
-msgstr "Ausblenden"

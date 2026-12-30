@@ -529,6 +529,10 @@ def field_key_for(path: tuple) -> str | None:
 
 def field_label(key: str, path: tuple = ()) -> str:
     """字段显示名：schema 的字段键优先（style.<key>.label），回退到叶子名兜底表。"""
+    if path == ("traffic", "heavy"):
+        return tr("style.traffic.busy.label") + " (85%)"
+    if path == ("traffic", "standstill"):
+        return tr("style.traffic.busy.label") + " (100%)"
     if path == ('poi_icons', 'appearance'):
         return tr('gui.style_editor.field.icon_theme')
     if path[:2] == ('buildings', 'category_colors'):

@@ -63,7 +63,8 @@ def test_current_export_can_be_downloaded_repeatedly(tmp_path):
     welcome = commands["openPhoneShare"]({"address": "127.0.0.1"})
     assert json.loads(download(exports.phone, "/info")[1])["code"] is None
     exports._begin({}, "normal", "HTML", html)
-    exports.callbacks()["web_result"](html, None)
+    from csmodernmap.web_export_v2 import city_summary
+    exports.callbacks()["file_done"](html, {"city": document.city_name, "summary": city_summary(document)})
     with pytest.raises(ValueError):
         commands["startPhoneShare"]({**params, "path": str(tmp_path / "other.html")})
     try:

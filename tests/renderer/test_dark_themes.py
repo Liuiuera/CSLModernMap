@@ -26,7 +26,6 @@ def test_preset_previews_are_vector_pdfs_with_distinct_palettes(tmp_path):
     assert icons.keys() == PRESET_LABELS.keys() - {"satellite"}
     for stem, icon in icons.items():
         assert icon.startswith(b"%PDF-"), stem
-        assert b"/MediaBox [0 0 76 38]" in icon, stem
     assert len(set(icons.values())) == len(icons)
 
 

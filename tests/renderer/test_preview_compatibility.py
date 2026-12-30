@@ -258,7 +258,7 @@ def _set_opposite_overlap_policies(server):
 
 
 def _assert_html_preview_policies(path, *, paired=False):
-    from csmodernmap.web_export_v2 import read_export_html
+    from tools.dualbay.export_html import read_export_html
 
     html = path.read_text(encoding="utf-8")
     assert html.startswith("<!DOCTYPE html>")
@@ -320,21 +320,27 @@ def test_html_delivery_preserves_road_warning_and_honors_late_cancel(engine, tmp
     assert not backend.busy and not task.output.parent.exists()
 
 
-@pytest.mark.parametrize("context", ["normal", "transit"])
-def test_browser_preview_generates_snapshot_without_changing_export_directory(engine, tmp_path, context):
+@pytest.mark.parametrize("context,phone", [("normal", False), ("transit", False), ("normal", True)])
+def test_browser_preview_generates_snapshot_without_changing_export_directory(engine, context, phone):
     server, backend, scheduler, events = engine
     _set_opposite_overlap_policies(server)
     original = backend.output_dir
-    assert server.dispatch("openBrowserPreview", {
-        "documentEpoch": 0, "requestId": "browser", "context": context})["started"]
-    assert not backend.local_render_active
-    backend._file_job.thread.join(15)
-    scheduler.pump()
+    if phone:
+        server.dispatch("openPhoneShare", {"documentEpoch": 0, "address": "127.0.0.1"})
+    try:
+        assert server.dispatch("openBrowserPreview", {
+            "documentEpoch": 0, "requestId": "browser", "context": context})["started"]
+        assert not backend.local_render_active
+        backend._file_job.thread.join(15)
+        scheduler.pump()
+    finally:
+        if phone:
+            server.dispatch("stopPhoneShare", {"documentEpoch": 0})
     completed = [p for n, p in events if n == "exportDone" and p["requestId"] == "browser"]
     assert len(completed) == 1, events
     html = Path(completed[0]["path"])
     assert html.parent == Path(server._preview_files.name)
-    _assert_html_preview_policies(html)
+    _assert_html_preview_policies(html, paired=phone)
     assert backend.output_dir == original
     assert backend._preview_server._server is None
 

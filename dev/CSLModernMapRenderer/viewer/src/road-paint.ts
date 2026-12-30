@@ -1,6 +1,6 @@
 import {metersPerPixelAtZero} from './routing/geometry';
 import type {ExpressionSpecification as Expr} from 'maplibre-gl';
-import {resolveTrafficRamp, trafficRamp} from './traffic-paint';
+import {trafficRamp} from './traffic-paint';
 
 type RoadPaint = { fill: string; border: string; lineWidth: number; borderPx: number; dash?: number[] | null; enabled: boolean };
 export type RoadTheme = { background: string; sizeContract: 'pixel-v2'; opacity?: number; levels: Record<string, RoadPaint> };
@@ -121,7 +121,7 @@ export type TrafficLayer = {
   sortField?: 'trafficSortMax' | 'trafficSortForward' | 'trafficSortBackward';
 };
 
-// 方案 A（柔墨嵌线）：按道路多级 LOD 切换，远/区景单中线，中/近景零描边贴中线双带。
+// 远景按拥堵程度绘制中心线，近景按行车方向分带。
 export const trafficLayers: TrafficLayer[] = [
   {id: 'traffic-base', role: 'base', cap: 'round', join: 'round'},
   {id: 'traffic-overview', role: 'overview', maxzoom: 12.5, cap: 'round', join: 'round', sortField: 'trafficSortMax'},
@@ -130,12 +130,12 @@ export const trafficLayers: TrafficLayer[] = [
   {id: 'traffic-backward-fill', role: 'backward', minzoom: 14.5, cap: 'butt', join: 'bevel', sortField: 'trafficSortBackward'},
 ];
 
-const TRAFFIC_LEVEL_RANK: Record<string, number> = {highway: 3, main: 2, branch: 1, special: 0};
+const TRAFFIC_LEVEL_RANK = {highway: 3, main: 2, branch: 1, quay: 1, beautification: 1, special: 0};
 
 export type TrafficProperties = {
-  surface?: boolean; physicalWidth?: number; styleKey?: string; level?: string;
-  splitDirections?: boolean; forwardSide?: number;
-  forwardCongestion?: number; backwardCongestion?: number;
+  level: keyof typeof TRAFFIC_LEVEL_RANK;
+  splitDirections: boolean; forwardSide: number;
+  forwardCongestion: number; backwardCongestion: number;
   trafficMaxCongestion?: number; trafficArterial?: boolean;
   trafficSplit?: boolean; trafficDirSign?: number;
   trafficSortMax?: number; trafficSortForward?: number; trafficSortBackward?: number;
@@ -143,16 +143,14 @@ export type TrafficProperties = {
 
 export function prepareTrafficFeatures(features: {properties: TrafficProperties}[]): void {
   for (const {properties: p} of features) {
-    const fc = typeof p.forwardCongestion === 'number' ? p.forwardCongestion : -1;
-    const bc = typeof p.backwardCongestion === 'number' ? p.backwardCongestion : -1;
+    const {forwardCongestion: fc, backwardCongestion: bc, level} = p;
     const maxC = Math.max(fc, bc);
-    const level = p.level ?? p.styleKey?.split(':')[0] ?? 'branch';
-    const rank = TRAFFIC_LEVEL_RANK[level] ?? 1;
-    const split = Boolean(p.splitDirections && fc >= 0 && bc >= 0);
+    const rank = TRAFFIC_LEVEL_RANK[level];
+    const split = p.splitDirections && fc >= 0 && bc >= 0;
     p.trafficMaxCongestion = maxC;
     p.trafficArterial = level === 'highway' || level === 'main';
     p.trafficSplit = split;
-    p.trafficDirSign = split ? p.forwardSide ?? 1 : 0;
+    p.trafficDirSign = split ? p.forwardSide : 0;
     p.trafficSortMax = Math.round(Math.max(0, maxC) * 100) + rank * 18;
     p.trafficSortForward = Math.round(Math.max(0, fc) * 100) + rank * 18;
     p.trafficSortBackward = Math.round(Math.max(0, bc) * 100) + rank * 18;
@@ -161,10 +159,9 @@ export function prepareTrafficFeatures(features: {properties: TrafficProperties}
 
 export function trafficColor(layer: TrafficLayer, paint: Record<string, any>, dark = false): string | Expr {
   if (layer.role === 'base') return paint.noDataColor ?? (dark ? '#44556B' : '#DCDFD9');
-  const ramp = resolveTrafficRamp(paint.ramp, dark);
   const field = layer.role === 'forward' || layer.role === 'backward'
     ? `${layer.role}Congestion` : 'trafficMaxCongestion';
-  return trafficRamp(['get', field], ramp);
+  return trafficRamp(['get', field], paint.ramp);
 }
 
 export function trafficOpacity(layer: TrafficLayer, dark = false, fade = 1): number | Expr {
@@ -192,7 +189,7 @@ export function trafficStyles(theme: Theme, hideRoads: boolean, lineScaleAt: (z:
   const roadAt = (z: number): Expr => {
     const scale = lineScaleAt(z);
     const raw: Expr = ['case', ['==', ['get', 'surface'], true],
-      ['*', ['coalesce', ['get', 'physicalWidth'], 12], pixelsPerMeter(z) * 2],
+      ['*', ['get', 'physicalWidth'], pixelsPerMeter(z) * 2],
       ['*', scale, roadToken(theme, 'lineWidth', 4)]];
     return hideRoads ? ['min', 14 * scale, raw] : raw;
   };

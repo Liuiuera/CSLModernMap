@@ -1614,10 +1614,5 @@
   "ios.phone.stage.workerFail": "Worker を作成できませんでした",
   "ios.phone.stage.workerError": "Worker エラー",
   "ios.phone.stage.viewerError": "マップエンジンでエラーが発生しました",
-  "ios.phone.stage.csp": "コンテンツセキュリティポリシーによりブロックされました",
-  "ios.phone.stage.legacy": "この書き出し形式では描画済みのフレームを通知できません",
-  "ios.phone.map_usable": "マップは操作できます。エンジンの待機状態はまだ通知されていません。",
-  "ios.phone.legacy_ready": "操作コントロールと Worker が応答しました。この書き出し形式では最初のフレームを確認できません。",
-  "ios.phone.map_reading": "マップを読み込み中",
-  "ios.phone.dismiss": "閉じる"
+  "ios.phone.stage.csp": "コンテンツセキュリティポリシーによりブロックされました"
 }

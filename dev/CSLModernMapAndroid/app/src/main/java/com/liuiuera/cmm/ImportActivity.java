@@ -233,7 +233,7 @@ public final class ImportActivity extends Activity {
                 name.setTextColor(getColor(R.color.cmm_ink));
                 card.addView(name);
                 TextView detail = new TextView(this);
-                detail.setText(p.detail(p.name + " · " + size(p.size)));
+                detail.setText(p.detail(this, p.name + " · " + size(p.size)));
                 detail.setTextSize(13);
                 detail.setTextColor(getColor(R.color.cmm_secondary));
                 detail.setPadding(0, dp(3), 0, 0);
@@ -403,7 +403,7 @@ public final class ImportActivity extends Activity {
             int dash = name.indexOf('-', "download-".length());
             String fallback = name.equals("map.html") ? "上次导入的地图"
                 : name.substring(dash >= 0 ? dash + 1 : "download-".length(), name.length() - 5);
-            MapFile.Summary summary = MapFile.summary(file, fallback);
+            MapFile.Summary summary = MapFile.summary(this, file, fallback);
 
             LinearLayout card = new LinearLayout(this);
             card.setOrientation(LinearLayout.HORIZONTAL);
@@ -528,7 +528,7 @@ public final class ImportActivity extends Activity {
                     prefs.edit().putString("lastHost", link.host).apply();
                     if (prefs.getBoolean("open", true)) { openSaved(saved); return; }
                     title.setText(link.name);
-                    status.setText(link.detail("已保存到本机 · " + size(link.size)));
+                    status.setText(link.detail(this, "已保存到本机 · " + size(link.size)));
                     action("received", "打开地图", () -> openSaved(saved));
                 });
             } catch (IOException | SecurityException e) {

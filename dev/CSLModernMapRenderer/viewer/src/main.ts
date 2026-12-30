@@ -79,7 +79,7 @@ type PreviewCommand = { type: string; inspectorSession?: number; sceneId?: strin
   artwork?: ArtworkDelivery; documentEpoch?: number; artworkRevision?: number;
   observation?: {scale?: number; x?: number; y?: number};
   tool?: ArtworkTool; action?: ArtworkObserveAction;
-  quality?: PreviewQuality; requestId?: string;
+  quality?: Partial<PreviewQuality>; requestId?: string;
   theme?: FullTheme; layer?: string; visible?: boolean; mode?: string;
   options?: Record<string, any>; appearance?: 'light' | 'dark';
   language?: string; rotation?: number; worldBounds?: [number, number, number, number];

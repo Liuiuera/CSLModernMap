@@ -1614,10 +1614,5 @@
   "ios.phone.stage.workerFail": "Falha ao criar o worker",
   "ios.phone.stage.workerError": "Erro no worker",
   "ios.phone.stage.viewerError": "O motor do mapa relatou um erro",
-  "ios.phone.stage.csp": "Bloqueado pela política de segurança de conteúdo",
-  "ios.phone.stage.legacy": "Esta exportação não informa os quadros renderizados",
-  "ios.phone.map_usable": "O mapa pode ser usado. O motor ainda não informou que está ocioso.",
-  "ios.phone.legacy_ready": "Os controles e o worker responderam. Esta exportação não pode confirmar o primeiro quadro.",
-  "ios.phone.map_reading": "Lendo o mapa",
-  "ios.phone.dismiss": "Ocultar"
+  "ios.phone.stage.csp": "Bloqueado pela política de segurança de conteúdo"
 }

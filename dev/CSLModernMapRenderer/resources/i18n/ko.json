@@ -1614,10 +1614,5 @@
   "ios.phone.stage.workerFail": "Worker 생성 실패",
   "ios.phone.stage.workerError": "Worker 오류",
   "ios.phone.stage.viewerError": "지도 엔진에서 오류를 보고함",
-  "ios.phone.stage.csp": "콘텐츠 보안 정책으로 차단됨",
-  "ios.phone.stage.legacy": "이 내보내기 파일은 렌더링된 프레임을 알릴 수 없음",
-  "ios.phone.map_usable": "지도를 조작할 수 있습니다. 엔진은 아직 대기 상태를 알리지 않았습니다.",
-  "ios.phone.legacy_ready": "조작부와 Worker가 응답했습니다. 이 내보내기 파일은 첫 프레임을 확인할 수 없습니다.",
-  "ios.phone.map_reading": "지도 읽는 중",
-  "ios.phone.dismiss": "숨기기"
+  "ios.phone.stage.csp": "콘텐츠 보안 정책으로 차단됨"
 }
