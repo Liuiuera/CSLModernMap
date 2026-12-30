@@ -79,9 +79,6 @@ def payload_from_preview_bundle(bundle, *, theme: dict[str, Any] | None = None,
                                 region=None, rotation: Any = None, view: dict | None = None,
                                 navigation_enabled=True, html_quality="standard", _defer=False) -> dict:
     """复用已发布的预览包，按范围裁剪导出副本并写入当前视图。"""
-    from .output_profiles import validate_html_quality
-
-    quality = validate_html_quality(html_quality)
     effective_layers = {**bundle.manifest.get("layers", {}), **(visibility or {})}
     sources: dict[str, Any] = {}
     images: dict[str, str] = {}
@@ -92,7 +89,7 @@ def payload_from_preview_bundle(bundle, *, theme: dict[str, Any] | None = None,
     eager_files = {bundle.manifest.get("sources", {}).get(key, "").split("?")[0]
                    for key in ("pois", "transitViewPois")}
     road_detail = False
-    if quality == "smooth":
+    if html_quality == "smooth":
         from .export_region import document_bounds, normalize_bounds
 
         eager_files.add("buildings.geojson")
@@ -169,8 +166,8 @@ def payload_from_preview_bundle(bundle, *, theme: dict[str, Any] | None = None,
             sources[name] = data.decode("utf-8")
     images.update((name, _data_uri(path)) for name, path in rasters.items())
     _embed_poi_atlas(bundle, manifest, embedded)
-    manifest["htmlQuality"] = quality
-    if quality == "smooth":
+    manifest["htmlQuality"] = html_quality
+    if html_quality == "smooth":
         from .display_distance import tag_detail
         if tag_detail(sources, road_detail=road_detail):
             manifest["distanceDetail"] = True
