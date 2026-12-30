@@ -1277,7 +1277,7 @@ function presetLayers(preset: LayerPreset, manifest = currentManifest): Record<s
   const defaults: Record<string, boolean> = {
     terrain: true, built_area: true, forest: true, water: true, building: true,
     natural_landscape: true, road: true, railway: true, poi: true, label: true, district_text: true,
-    satellite: false, district: false, zone: false, poi_area: false,
+    satellite: false, district: false, zone: false, poi_area: preset === 'standard',
     traffic: preset === 'traffic', metro: false, transit: false, [transit]: preset === 'transit',
   };
   return Object.fromEntries(Object.entries(defaults).filter(([key]) => key in manifest.layers ||
