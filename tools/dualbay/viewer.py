@@ -1,5 +1,8 @@
 """接入正式预览服务，退出后用离线 Chromium 重开实际导出文件。"""
+import base64
+import gzip
 from io import BytesIO
+import json
 from time import monotonic
 
 from PIL import Image, ImageColor
@@ -156,11 +159,39 @@ def driving(engine, page):
     page.locator(".navigation-preferences-toggle").click()
 
 
+def phone_navigation_rotation(page):
+    viewport = page.viewport_size
+    portrait = {"width": 390, "height": 844}
+    zoom = page.locator('[data-simulation-label="zoom"]')
+    settings = page.locator(".navigation-simulation-settings-toggle")
+    page.set_viewport_size(portrait)
+    settings.click()
+    initial = zoom.input_value()
+    zoom.press("ArrowRight")
+    expect(zoom).not_to_have_value(initial)
+    selected = zoom.input_value()
+    settings.click()
+
+    page.set_viewport_size({"width": portrait["height"], "height": portrait["width"]})
+    expect(zoom).not_to_have_value(selected)
+    car = page.locator(".navigation-car").bounding_box()
+    instruction = page.locator(".navigation-simulation-instruction").bounding_box()
+    footer = page.locator(".navigation-simulation-footer").bounding_box()
+    assert instruction["y"] + instruction["height"] <= car["y"] <= footer["y"] - car["height"]
+    page.set_viewport_size(portrait)
+    expect(zoom).to_have_value(selected)
+    settings.click()
+    zoom.press("ArrowLeft")
+    settings.click()
+    page.set_viewport_size(viewport)
+
+
 def simulation(engine, page):
     page.locator(".navigation-simulate").click()
     progress = page.locator(".navigation-simulation-progress")
     page.wait_for_function("() => +document.querySelector('.navigation-simulation-progress').value > 0")
     page.locator(".navigation-simulation-play").click()
+    phone_navigation_rotation(page)
     page.locator(".navigation-simulation-settings-toggle").click()
     expect(page.locator(".navigation-simulation-options")).to_be_visible()
     speeds = {"slow": 150, "standard": 300, "fast": 600, "fastest": 1200}
@@ -178,17 +209,13 @@ def simulation(engine, page):
                 page.locator('[data-simulation-label="customSpeed"]').fill("88")
                 expect(page.locator(".map-speed output")).to_have_text("88 km/h")
         engine.record("simulation", key, values=values)
-    page.locator('[data-simulation-label="smooth"]').uncheck()
-    zoom = page.locator('[data-simulation-label="zoom"]')
-    zoom.press("Home")
-    expect(zoom).to_have_value("14")
     progress.press("End")
     expect(progress).to_have_attribute("aria-valuetext", "100%")
     page.locator('button[data-simulation-key="restart"]').click()
     expect(progress).to_have_value("0")
     page.locator('button[data-simulation-key="exit"]').click()
     expect(page.locator(".navigation-simulate")).to_be_visible()
-    engine.record("simulation", "controls", speed=88, zoom=14, smooth=False)
+    engine.record("simulation", "controls", speed=88)
 
 
 def transit(engine, page):
@@ -246,6 +273,14 @@ def offline(engine, browser):
     png = export("公交 2.png", "transit", size=1024, elementScale=2)
     engine.close()
 
+    # 文件中也只应包含选中线路，避免隐藏线路仍随网页分发。
+    payload = html.read_text(encoding="utf-8").split("<script>window.__CSL_SCENE__=", 1)[1]
+    scene, _ = json.JSONDecoder().raw_decode(payload)
+    packed = scene["embedded"]["sources"]["transit.geojson"]["gzip"]
+    lines = json.loads(gzip.decompress(base64.b64decode(packed)))
+    ids = {feature["properties"]["lineId"] for feature in lines["features"]}
+    assert ids == {4004}, ids
+
     def visible_lines(image):
         palette = {color for _, color in image.convert("RGB").getcolors(image.width * image.height)}
         return {key for key, color in colors.items() if color in palette}
@@ -267,12 +302,12 @@ def offline(engine, browser):
         cards = plan_route(page)
         cards.first.click()
         expect(page.locator(".navigation-steps")).to_contain_text("北湾高速")
+        page.locator(".navigation-simulate").click()
+        page.locator(".navigation-simulation-play").click()
+        phone_navigation_rotation(page)
         engine.record("offline", "map-html", search="双湾医院", route="北湾高速")
 
         page.goto(html.as_uri())
-        ids = page.evaluate("""() => window.__CSL_SCENE__.embedded.sources['transit.geojson']
-            .features.map(feature => feature.properties.lineId)""")
-        assert set(ids) == {4004}, ids
         canvas = page.locator(".maplibregl-canvas")
         until = monotonic() + 10
         while True:

@@ -37,7 +37,7 @@ def node_router(tmp_path_factory):
 const fs = require('node:fs'), path = require('node:path'), {pathToFileURL} = require('node:url');
 const viewer = process.argv[1], output = process.argv[2];
 const ts = require(path.join(viewer, 'node_modules/typescript'));
-const modules = {'polygon-clipping': 'polygon-clipping/dist/polygon-clipping.cjs.js', 'ngraph.graph': 'ngraph.graph/index.js', 'ngraph.path': 'ngraph.path/dist/ngraph.path.es.js', 'flatbush': 'flatbush/index.js', 'flatqueue': 'flatqueue/index.js'};
+const modules = {'@noble/hashes/sha2': '@noble/hashes/esm/sha2.js', 'polygon-clipping': 'polygon-clipping/dist/polygon-clipping.cjs.js', 'ngraph.graph': 'ngraph.graph/index.js', 'ngraph.path': 'ngraph.path/dist/ngraph.path.es.js', 'flatbush': 'flatbush/index.js', 'flatqueue': 'flatqueue/index.js'};
 for (const name of ['types', 'geometry', 'itinerary', 'candidates', 'line-timing', 'journey-timing', 'time-planner',
     'router', 'worker', 'line-inspection', 'turn-arrows', 'route-geometry', 'route-stroke', '../traffic-paint']) {
   const source = fs.readFileSync(path.join(viewer, 'src/routing', name+'.ts'), 'utf8');

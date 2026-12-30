@@ -14,6 +14,9 @@
   --map-floating-radius: 4px;
   --map-pill-radius: 8px;
   --map-card-radius: 8px;
+  --map-control-size: 40px;
+  --map-control-icon: 20px;
+  --map-control-gap: 6px;
   --map-control-radius: 4px;
   --map-panel: #fbfbfb;
   --map-edge: #cfcfcf;
@@ -182,36 +185,46 @@ html[data-interface-style="macos"][data-ui-appearance="dark"] {
 .navigation-control button, .navigation-endpoints, .navigation-place-results {
   border-radius: var(--map-control-radius);
 }
-.preview-layers > button, .preview-view-actions > button, .navigation-control > button:first-child,
-.maplibregl-ctrl-group .preview-3d-toggle {
+.preview-layers > button, .navigation-control > button:first-child {
   background: var(--map-panel); border: 1px solid var(--map-edge); color: var(--map-ink);
   box-shadow: var(--map-shadow); border-radius: var(--map-control-radius);
-  width: 40px; height: 40px; min-width: 40px; padding: 0;
+  width: var(--map-control-size); height: var(--map-control-size); min-width: var(--map-control-size); padding: 0;
 }
 .preview-layers > button .preview-button-label, .preview-view-actions button .preview-button-label,
 .navigation-control > button:first-child .preview-button-label, .preview-3d-toggle .preview-button-label {
   position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
 }
-.preview-view-actions { gap: 5px; align-items: end; }
-.preview-3d.maplibregl-ctrl-group { border-radius: var(--map-control-radius); box-shadow: none; }
-.preview-map-pill {
-  display: grid; gap: 1px; padding: 2px; box-sizing: border-box;
-  background: var(--map-panel); border: 1px solid var(--map-edge); border-radius: var(--map-pill-radius);
-  box-shadow: var(--map-shadow);
+.preview-view-actions { gap: var(--map-control-gap); align-items: end; }
+.preview-3d.maplibregl-ctrl-group { background: transparent; box-shadow: none; }
+:is(.preview-view-actions, .preview-3d.maplibregl-ctrl-group, .preview-controls) .map-toolbar-button {
+  box-sizing: border-box; display: grid; place-items: center; padding: 0;
+  width: var(--map-control-size); min-width: var(--map-control-size);
+  height: var(--map-control-size); min-height: var(--map-control-size);
+  border: 1px solid var(--map-edge); border-radius: var(--map-control-radius);
+  color: var(--map-ink); background: var(--map-control-bg); box-shadow: var(--map-shadow);
 }
-.preview-view-actions .preview-map-pill button {
-  display: grid; place-items: center; width: 34px; height: 34px; padding: 0; min-width: 0;
-  color: var(--map-ink); background: transparent; border: 0; border-radius: max(2px, calc(var(--map-pill-radius) - 3px));
+:is(.preview-view-actions, .preview-3d.maplibregl-ctrl-group, .preview-controls) .map-toolbar-button:hover:not(:disabled) {
+  background: var(--cmm-hover);
 }
-.preview-view-actions .preview-map-pill button:hover:not(:disabled) { background: var(--preview-hover); }
+:is(.preview-view-actions, .preview-3d.maplibregl-ctrl-group, .preview-controls)
+  .map-toolbar-button:is([aria-pressed="true"], [aria-expanded="true"], [data-active="true"], :active):not(:disabled) {
+  color: var(--cmm-toggle-text); background: var(--cmm-toggle);
+}
+.map-toolbar-button:focus-visible { outline: 2px solid var(--emphasis); outline-offset: 2px; }
+.map-toolbar-button:disabled { opacity: .5; cursor: default; }
+.preview-map-zoom {
+  display: grid; width: var(--map-control-size);
+  border-radius: var(--map-control-radius); box-shadow: var(--map-shadow);
+}
+.preview-view-actions .preview-map-zoom .map-toolbar-button { box-shadow: none; }
+.preview-view-actions .preview-map-zoom .map-toolbar-button:first-child { border-end-start-radius: 0; border-end-end-radius: 0; }
+.preview-view-actions .preview-map-zoom .map-toolbar-button:last-child {
+  border-start-start-radius: 0; border-start-end-radius: 0; border-block-start: 0;
+}
 .navigation-control .navigation-route-option { width: 100%; display: block; text-align: start; position: relative; padding: 10px 14px; }
 .navigation-control .navigation-route-card, .navigation-control .navigation-route-option { border-radius: var(--map-card-radius); }
 html[data-interface-style="macos"] :is(.navigation-route-option, .navigation-route-card) { border-color: transparent; background: var(--nav-hover); }
 html[data-interface-style="macos"] .navigation-control [data-profile][aria-pressed="true"] { background: var(--nav-selected); }
-html[data-interface-style="macos"] .navigation-route-card[aria-pressed="true"]::before { display: none; }
-html[data-interface-style="winui"] .navigation-route-option[aria-pressed="true"]::before {
-  content: ''; position: absolute; inset-inline-start: 0; top: 25%; height: 50%; width: 3px; border-radius: 2px; background: var(--nav-accent);
-}
 @media (min-width: 681px) and (min-height: 450px) {
   .maplibregl-ctrl-bottom-right { top: 10px; bottom: auto; }
 }
@@ -224,9 +237,13 @@ html[data-interface-style="winui"] .navigation-route-option[aria-pressed="true"]
   .preview-transit-details { max-height: min(45vh, calc(100vh - 110px)); }
 }
 @media (pointer: coarse) {
-  .preview-view-actions > button, .preview-layers > button,
-  .navigation-control > button:first-child, .maplibregl-ctrl-group .preview-3d-toggle { width: 44px; height: 44px; }
-  .preview-view-actions .preview-map-pill button { width: 44px; height: 44px; }
+  :root { --map-control-size: 44px; --map-control-icon: 22px; }
+}
+html[data-interface-style="android"], html[data-cmm-ios] {
+  --map-control-size: 48px; --map-control-icon: 24px; --map-control-gap: 8px;
+}
+.map-toolbar-button .preview-icon, #preview-layers > button .preview-icon {
+  width: var(--map-control-icon); height: var(--map-control-icon); flex-basis: var(--map-control-icon);
 }
 @media (prefers-reduced-transparency: reduce) {
   html[data-interface-style="macos"] { --map-blur: none; --map-panel: #fbfcf9; --map-control-bg: #f4f6f7; --tile-bg: #eef2f5; }

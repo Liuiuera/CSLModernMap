@@ -45,6 +45,7 @@ export class NavigationControl {
   private routeArrows: GeoJSON.Feature[] = [];
   private completedArrows = 0;
   private readonly root = navElement('section', 'control');
+  private readonly toggle: HTMLButtonElement;
   private readonly panel = navElement('div', 'panel');
   private panelOpened: () => void = () => {};
   onNavigationOpened: () => void = () => {};
@@ -79,9 +80,12 @@ export class NavigationControl {
   private transitSort: TransitPreference = 'balanced';
   private drivingSort: DrivingProfile = 'car-balanced';
   private noPath = false;
-  private pending: 'computing' | 'drawing' | null = null;
+  private readonly search = navElement('div', 'search');
+  private pending: 'preparing' | 'computing' | 'drawing' | null = null;
   private get busy(): boolean { return this.pending !== null; }
-  private setPending(stage: 'computing' | 'drawing' | null): void {
+  private setPending(stage: NavigationControl['pending']): void {
+    this.placeInputs.origin.disabled = this.placeInputs.destination.disabled = stage === 'preparing';
+    this.search.inert = this.modes.inert = stage === 'preparing';
     this.pending = stage;
     this.summary.setAttribute('aria-busy', String(this.busy));
     this.message.classList.toggle('is-busy', this.busy);
@@ -141,20 +145,29 @@ export class NavigationControl {
     private readonly selectionActive: () => boolean,
     private readonly placeAt: (point: {x: number; y: number}) => Endpoint['place'],
     private readonly roadStyle: NavigationRoadStyle, private readonly preview3d: Preview3D) {
-    this.root.hidden = true;
-    const toggle = this.button('title', () => {
+    this.toggle = this.button('title', () => {
       if (this.simulation.active) { this.simulation.stop(); return; }
       if (!this.panel.hidden) { this.hidePanel(); return; }
       this.showPanel(); this.popup?.remove();
       this.onNavigationOpened(); this.activateMissingEndpoint();
-      void this.withClient(client => client.initialize());
+      if (!this.client?.initialized) {
+        this.setPending('preparing');
+        this.cancelButton.hidden = false;
+        void this.withClient(async (client, current) => {
+          await client.initialize();
+          if (!current()) return;
+          this.setPending(null);
+          this.cancelButton.hidden = !this.origin && !this.destination;
+        });
+      }
       this.syncRouteOptions();
     });
-    toggle.setAttribute('aria-expanded', 'false');
-    toggle.addEventListener('click', () => toggle.setAttribute('aria-expanded', String(!this.panel.hidden)));
-    this.panel.hidden = true;
+    this.root.hidden = this.toggle.hidden = true;
+    this.panel.id = 'navigation-panel';
+    this.toggle.setAttribute('aria-controls', this.panel.id);
+    this.setPanelOpen(false);
     const heading = navElement('div', 'heading');
-    const close = this.button('close', () => { this.hidePanel(); toggle.focus(); }, 'close');
+    const close = this.button('close', () => { this.hidePanel(); this.toggle.focus(); }, 'close');
     const headingActions = navElement('div', 'heading-actions');
     this.sortSelect.dataset.navigationLabel = 'transitSort';
     this.sortControl.append(controlIcon('sort'), this.sortSelect);
@@ -223,14 +236,14 @@ export class NavigationControl {
     this.rideSegmentsOnly.addEventListener('change', () => this.updateDetailView());
     const caption = document.createElement('span'); caption.dataset.navigationKey = 'hideOtherTransitLines';
     this.rideSegmentsLabel.append(this.rideSegmentsOnly, caption);
-    const search = navElement('div', 'search');
+    const search = this.search;
     search.append(endpointButtons, this.placeResults, this.morePlaces);
     this.root.append(search);
     this.panel.append(heading, this.modes, tools, this.preferences, this.modeOptions, setupActions,
       this.rideSegmentsLabel, this.summary, this.transitDetails, this.resultActions, this.routeDetails);
     for (const name of ['click', 'dblclick', 'pointerdown', 'touchstart'] as const)
       this.panel.addEventListener(name, event => event.stopPropagation());
-    this.root.prepend(toggle);
+    this.root.prepend(this.toggle);
     heading.after(this.incompleteNotice);
     this.root.append(this.panel); document.body.append(this.root);
     this.translate(); i18n.on('languageChanged', this.languageChanged);
@@ -376,9 +389,14 @@ export class NavigationControl {
     container.append(this.root); this.panelOpened = opened;
   }
 
+  private setPanelOpen(open: boolean): void {
+    this.panel.hidden = !open;
+    this.toggle.setAttribute('aria-expanded', String(open));
+  }
+
   private showPanel(): void {
     if (!this.panel.hidden) return;
-    this.panel.hidden = false;
+    this.setPanelOpen(true);
     this.preview3d.setRouting(true);
     this.panelOpened();
   }
@@ -386,9 +404,8 @@ export class NavigationControl {
   hidePanel(): void {
     this.setPreferencesOpen(false); this.setTransitOptionsOpen(false);
     if (this.panel.hidden) { this.cancel(); return; }
-    this.panel.hidden = true; this.clearRoute();
+    this.setPanelOpen(false); this.clearRoute();
     this.preview3d.setRouting(false);
-    this.root.querySelector('button')?.setAttribute('aria-expanded', 'false');
   }
 
   private setTransitOptions(edges: readonly Edge[]): void {
@@ -485,7 +502,7 @@ export class NavigationControl {
     else if (this.busy || (keyboard && this.picking)) this.cancel();
     else {
       this.hidePanel();
-      if (keyboard) this.root.querySelector('button')?.focus();
+      if (keyboard) this.toggle.focus();
     }
     return true;
   }
@@ -509,7 +526,9 @@ export class NavigationControl {
 
 
   private translate(): void {
-    for (const element of this.root.querySelectorAll<HTMLElement>('[data-navigation-key]')) {
+    // The tray can host the same trigger outside the navigation section.
+    setButtonContent(this.toggle, text('title'), actionIcons.title);
+    for (const element of this.root.querySelectorAll<HTMLElement>('[data-navigation-key]:not([data-navigation-key="title"])')) {
       const key = element.dataset.navigationKey!;
       if (element instanceof HTMLButtonElement && actionIcons[key]) setButtonContent(element, text(key), actionIcons[key]);
       else element.textContent = text(key);
@@ -526,14 +545,8 @@ export class NavigationControl {
   }
 
   setScene(loader: ((signal: AbortSignal) => Promise<NavigationPackage>) | null, incomplete = false): void {
-    this.loader = loader; this.root.hidden = loader === null;
+    this.loader = loader; this.root.hidden = this.toggle.hidden = loader === null;
     this.incompleteNotice.hidden = !incomplete;
-  }
-
-  prewarm(): void {
-    if (this.loader) void this.ensureClient().then(client => {
-      if (client === this.client) return client.initialize();
-    }).catch(() => { /* 导航实际使用时才显示加载错误。 */ });
   }
 
   // 路网可跨操作共用，异步返回的选点和路线只能更新发起它们的操作。
@@ -547,7 +560,7 @@ export class NavigationControl {
   }
 
   clear(): void {
-    this.panel.hidden = true; this.clearRoute();
+    this.setPanelOpen(false); this.clearRoute();
     this.preview3d.setRouting(false);
     this.client?.stop();
     this.client = null; this.loading = null; this.loader = null; this.epoch++;
@@ -555,8 +568,7 @@ export class NavigationControl {
     this.excludedModes.clear();
     this.setDrivingPreferences({});
     this.modeOptions.replaceChildren();
-    this.root.hidden = true;
-    this.root.querySelector('button')?.setAttribute('aria-expanded', 'false');
+    this.root.hidden = this.toggle.hidden = true;
     this.profile = 'car-balanced';
     this.syncRouteOptions();
     if (this.map.getSource(drivingSource)) removeDrivingLayers(this.map);
@@ -566,7 +578,7 @@ export class NavigationControl {
 
   dispose(): void {
     this.panelSize.disconnect();
-    this.clear(); this.simulation.dispose(); this.root.remove(); i18n.off('languageChanged', this.languageChanged);
+    this.clear(); this.simulation.dispose(); this.toggle.remove(); this.root.remove(); i18n.off('languageChanged', this.languageChanged);
     window.removeEventListener('keydown', this.keydown); window.clearTimeout(this.longPress);
   }
 
@@ -611,7 +623,6 @@ export class NavigationControl {
     this.routePopup?.remove();
     this.startPicking(endpoint);
     this.updateDetailView();
-    this.root.querySelector('button')?.setAttribute('aria-expanded', 'true');
     this.cancelButton.hidden = !this.origin && !this.destination;
   }
 
@@ -625,6 +636,7 @@ export class NavigationControl {
   }
 
   handleClick(event: MapMouseEvent): boolean {
+    if (this.pending === 'preparing') return true;
     if (this.selectionActive()) return false;
     if (this.picking) {
       void this.choose(fromGeo(event.lngLat.toArray()), this.placeAt(event.point)); return true;

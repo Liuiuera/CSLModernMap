@@ -3,8 +3,7 @@ import { copyFileSync, mkdirSync, readFileSync, readdirSync, writeFileSync } fro
 import { createHash } from 'node:crypto';
 import { dirname, resolve } from 'node:path';
 
-const workerSource = resolve(
-  'node_modules/maplibre-gl/dist/maplibre-gl-worker.mjs');
+const workerSource = resolve('node_modules/maplibre-gl/dist/maplibre-gl-worker.mjs');
 let dist: string;
 
 export default defineConfig({
@@ -42,6 +41,8 @@ export default defineConfig({
           }
         }
       }
+      notices.push(readFileSync(resolve('MAP_ICONS_LICENSES.txt'), 'utf8'),
+        readFileSync(resolve('../resources/ios/IONICONS-LICENSE.txt'), 'utf8'));
       writeFileSync(resolve(dist, 'THIRD_PARTY_LICENSES.txt'), notices.join('\n\n'));
       writeFileSync(resolve(dist, 'NAVIGATION_LICENSES.txt'), notices.join('\n\n')
         + '\n\nPScript 0.8.1\n' + readFileSync(resolve('PScript-LICENSE.txt'), 'utf8')

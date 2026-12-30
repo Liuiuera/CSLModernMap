@@ -17,6 +17,7 @@ def test_session_snapshot_owns_its_entries_but_not_another_map_or_task(tmp_path)
     early = source.for_background_render()
     model = source.transit_model()
     facilities = source.facility_catalog()
+    navigation = source.navigation()
     params = POIJobParams()
     mapping = tmp_path / "mapping.json"
     mapping.write_bytes(bundled_path().read_bytes())
@@ -28,11 +29,14 @@ def test_session_snapshot_owns_its_entries_but_not_another_map_or_task(tmp_path)
     assert child.transit_model(JobParams(enabled_line_ids=())).lines == ()
     assert child.facility_catalog() is facilities
     assert child.facility_catalog().composites is facilities.composites
+    assert child.navigation() is navigation
     assert child.poi_catalog(params, override_path=bundled_path()) is pois
     assert child.poi_catalog(replace(params, transit_line_ids=()), override_path=mapping) is not pois
     assert early.poi_catalog(params, override_path=mapping) is not pois
+    assert early.navigation() is not navigation
     assert DocumentSession(native_document()).transit_model() is not model
     child.release()
+    assert source.navigation() is navigation
     assert source.poi_catalog(params, override_path=mapping) is pois
     later = source.for_background_render()
     source.release()

@@ -1,8 +1,9 @@
+import {mapSwitch, type PreviewControls} from './preview-controls';
 import type {Map as MapLibreMap} from 'maplibre-gl';
 import {i18n} from './i18n';
 import {optionCards} from './map-cards';
 import {CAMERA_TRANSITION_MS, type Preview3D, type ViewMode} from './preview-3d';
-import {controlIcon, type ControlIcon} from './control-icons';
+import {controlIcon} from './control-icons';
 import {readPreviewQuality, type PreviewQuality} from './preview-quality';
 
 declare global {
@@ -67,25 +68,6 @@ function sizeEditor(quality: PreviewQuality, apply: (value: PreviewQuality) => v
   return panel;
 }
 
-const glyphs = {
-  rail: 'M5 6Q5 3 12 3T19 6V16Q19 18 17 18H7Q5 18 5 16ZM5 12H19M12 6V12M8 18L5 21M16 18L19 21M8 15h.1M16 15h.1',
-  park: 'M12 3L5 12H8L3 18H21L16 12H19ZM12 18V22',
-  health: 'M9 3H15V9H21V15H15V21H9V15H3V9H9Z',
-  school: 'M2 9L12 4L22 9L12 14ZM6 11V17Q12 21 18 17V11M22 9V16',
-  shop: 'M5 8H19L21 21H3ZM9 10V6a3 3 0 016 0V10',
-  plane: 'M10 10L3 14V16L10 14V18L8 20V21L12 20L16 21V20L14 18V14L21 16V14L14 10V5Q12 0 10 5Z',
-  hotel: 'M3 19V5M3 16H21V19M7 10H10V13H7ZM13 16V9H18Q21 9 21 12V16',
-  settings: 'M9.5 4L10 2.4H14L14.5 4L17 5.5L19 5L21 8.5L19.5 10V14L21 15.5L19 19L17 18.5L14.5 20L14 21.6H10L9.5 20L7 18.5L5 19L3 15.5L4.5 14V10L3 8.5L5 5L7 5.5ZM15.5 12a3.5 3.5 0 1 1-7 0a3.5 3.5 0 1 1 7 0',
-  scale: 'M3 6V17H21V6M9 13V17M15 13V17',
-} as const;
-
-export function mapIcon(key: keyof typeof glyphs) {
-  const svg = document.createElementNS('http://www.w3.org/2000/svg','svg');
-  svg.setAttribute('viewBox', '0 0 24 24'); svg.setAttribute('aria-hidden', 'true');
-  svg.innerHTML = '<path fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round" d="'+glyphs[key]+'"/>';
-  return svg;
-}
-
 function button(label: string, icon: SVGSVGElement, action: () => void) {
   const b = document.createElement('button');
   b.type = 'button'; b.setAttribute('aria-label', label); b.onclick = action; b.append(icon);
@@ -100,19 +82,22 @@ export function openPreviewPanel(root: HTMLElement, panel: PreviewPanel): void {
 type TreeToggle = {
   available: () => boolean;
   enabled: () => boolean;
-  toggle: () => void;
+  setEnabled: (enabled: boolean) => void;
 };
 
-export function installMapControls(map: MapLibreMap, preview3d: Preview3D, fit: () => void,
-  quality: PreviewQuality | undefined, apply: (value: PreviewQuality) => void, back: () => boolean, showGuide: () => void,
+export function installMapControls(map: MapLibreMap, preview3d: Preview3D, actions: PreviewControls['actions'],
+  quality: PreviewQuality | undefined, apply: (value: PreviewQuality) => void, back: () => boolean,
   trees: TreeToggle) {
   const root = document.querySelector<HTMLElement>('.preview-controls')!;
   const search = root.querySelector<HTMLElement>('.preview-search')!;
-  const compass = document.createElement('button');
-  compass.className = 'map-compass'; compass.type = 'button';
-  compass.innerHTML = '<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 1 22 16H10Z" fill="#e44442"/><path d="M16 31 10 16H22Z" fill="#687889"/><circle cx="16" cy="16" r="2.5" fill="white"/></svg>';
-  compass.onclick = () => map.resetNorth();
-  const orient = () => { compass.querySelector('svg')!.style.transform = 'rotate('+(-map.getBearing())+'deg)'; };
+  const needle = controlIcon('navigation');
+  const diagonal = ['fluent', 'ionicons'].includes(document.documentElement.dataset.iconStyle ?? '');
+  const compass = button('', needle, () => map.resetNorth());
+  compass.className = 'map-compass map-toolbar-button';
+  const orient = () => {
+    needle.style.transform = `rotate(${-map.getBearing() - (diagonal ? 45 : 0)}deg)`;
+    compass.dataset.active = String(map.getBearing() !== 0);
+  };
   map.on('rotate', orient); orient();
   root.append(compass);
   if (quality) {
@@ -123,7 +108,7 @@ export function installMapControls(map: MapLibreMap, preview3d: Preview3D, fit: 
   const menu = document.createElement('section');
   const sizes = quality && sizeEditor(quality, apply);
   menu.className = 'map-menu'; menu.id = 'map-menu'; menu.hidden = true;
-  const trigger = button('', mapIcon('settings'), () => open(menu.hidden ? menu : null));
+  const trigger = button('', controlIcon('settings'), () => open(menu.hidden ? menu : null));
   trigger.className = 'map-settings'; trigger.setAttribute('aria-controls',menu.id);
   const threeD = document.querySelector<HTMLButtonElement>('.preview-3d-toggle')!;
   const popup = document.createElement('section');
@@ -139,58 +124,66 @@ export function installMapControls(map: MapLibreMap, preview3d: Preview3D, fit: 
     threeD.setAttribute('aria-expanded', String(!popup.hidden));
     if (target) {
       openPreviewPanel(root, 'settings');
-      // 两个入口共用同一组视图卡片。
-      target.prepend(views, treeRow);
-      refreshTrees();
-      views.hidden = threeD.disabled;
-      for (const input of views.querySelectorAll('input')) {
-        input.checked = input.value === preview3d.mode;
-        input.parentElement!.hidden = input.value === 'terrain' && !preview3d.canShowTerrain;
-      }
-      scale.setAttribute('aria-pressed',String(document.body.classList.contains('with-scale')));
+      placeViewOptions();
+      refreshViews();
     }
-  };
-  const item = (key: string, icon: ControlIcon | 'scale', action: () => void) => {
-    const b = button('', icon === 'scale' ? mapIcon('scale') : controlIcon(icon), () => { action(); open(null); });
-    b.dataset.menuKey = key; menu.append(b); return b;
   };
   const views = optionCards('explore', ['flat', 'buildings', 'terrain'], preview3d.mode, mode => {
     // 先退出导航跟随，避免停止入场动画时取消新的镜头过渡。
     preview3d.onToggle(mode as ViewMode);
     preview3d.setMode(mode as ViewMode, true, CAMERA_TRANSITION_MS);
-    open(null);
+    closeViewOptions();
   });
   views.dataset.simulationLabel = 'view';
   views.onclick = event => {
-    if (event.target instanceof HTMLInputElement && event.target.value === preview3d.mode) open(null);
+    if (event.target instanceof HTMLInputElement && event.target.value === preview3d.mode) closeViewOptions();
   };
-  const treeRow = document.createElement('label');
-  treeRow.className = 'preview-layer-row map-trees';
-  const treeLabel = document.createElement('span');
-  const treeSwitch = document.createElement('input');
-  treeSwitch.type = 'checkbox'; treeSwitch.setAttribute('role', 'switch');
-  treeSwitch.className = 'preview-layer-switch';
-  treeSwitch.onchange = () => trees.toggle();
-  treeRow.append(mapIcon('park'), treeLabel, treeSwitch);
-  const refreshTrees = () => {
+  const {row: treeRow, label: treeLabel, input: treeSwitch} = mapSwitch('trees', trees.setEnabled);
+  treeRow.classList.add('map-trees');
+  const placeViewOptions = () => {
+    const target = threeD.getClientRects().length ? popup : menu;
+    if (views.parentElement !== target) target.prepend(views, treeRow);
+  };
+  const closeViewOptions = () => {
+    const opener = popup.hidden ? trigger : threeD;
+    open(null);
+    opener.focus();
+  };
+  const refreshViews = () => {
+    views.hidden = threeD.disabled;
+    for (const input of views.querySelectorAll('input')) {
+      input.checked = input.value === preview3d.mode;
+      input.parentElement!.hidden = input.value === 'terrain' && !preview3d.canShowTerrain;
+    }
     treeRow.hidden = threeD.disabled || !trees.available();
     treeSwitch.checked = trees.enabled();
   };
-  if (window.cmmOpenMap) item('map_open', 'map', window.cmmOpenMap);
-  item(quality ? 'map_home' : 'controls_fit', 'zoom-scan', fit);
+  if (window.cmmOpenMap) {
+    const openMap = window.cmmOpenMap;
+    const entry = button('', controlIcon('map'), () => { open(null); openMap(); });
+    entry.dataset.menuKey = 'map_open';
+    menu.append(entry);
+  }
+  // In the iOS host the original toolbar is already inside the menu.
+  const ios = document.documentElement.hasAttribute('data-cmm-ios');
+  menu.append(actions.fit);
+  menu.addEventListener('click', e => {
+    if ((e.target as Element).closest('[data-command]')) open(null);
+  });
   if (sizes) {
     const edit = button(text('sizes'), controlIcon('adjustments'), () => { sizes.hidden = false; });
     edit.append(text('sizes')); menu.append(edit, sizes);
   }
-  const scale = item('map_scale', 'scale', () => document.body.classList.toggle('with-scale'));
-  document.body.classList.toggle('with-scale', !quality);
-  item('controls_zoomIn', 'zoom-in', () => map.zoomIn());
-  item('controls_zoomOut', 'zoom-out', () => map.zoomOut());
-  item('controls_help', 'help', showGuide);
+  const scale = mapSwitch('scale', checked => document.body.classList.toggle('with-scale', checked));
+  scale.input.checked = !quality;
+  document.body.classList.toggle('with-scale', scale.input.checked);
+  menu.append(scale.row);
+  if (!ios) menu.append(actions.zoomIn.menu, actions.zoomOut.menu, actions.help.menu);
   const translate = () => {
     treeLabel.textContent = text('trees3d');
     compass.setAttribute('aria-label', text('north'));
     trigger.setAttribute('aria-label', text('settings'));
+    scale.label.textContent = text('scale');
     views.setAttribute('aria-label', i18n.t('simulation_view'));
     for (const caption of views.querySelectorAll<HTMLElement>('[data-simulation-key]')) {
       caption.textContent = i18n.t('simulation_' + caption.dataset.simulationKey);
@@ -204,9 +197,11 @@ export function installMapControls(map: MapLibreMap, preview3d: Preview3D, fit: 
   search.parentElement!.append(trigger, menu); open(null);
   map.on('resize', () => {
     if (!popup.hidden && !threeD.getClientRects().length) open(null);
+    if (!menu.hidden) placeViewOptions();
   });
   root.addEventListener('previewpanelopen', event => {
-    if ((event as CustomEvent<PreviewPanel>).detail !== 'settings') open(null);
+    const panel = (event as CustomEvent<PreviewPanel>).detail;
+    if (panel !== 'settings') open(null);
   });
   const closeMenu = () => {
     if (sizes && !sizes.hidden) sizes.hidden = true;
@@ -220,7 +215,7 @@ export function installMapControls(map: MapLibreMap, preview3d: Preview3D, fit: 
       e.preventDefault(); e.stopPropagation(); opener.focus();
     }
   });
-  if (window.cmmOpenMap) window.cmmBack = () => {
+  if (window.cmmOpenMap || document.documentElement.hasAttribute('data-cmm-ios')) window.cmmBack = () => {
     if (closeMenu()) return true;
     const notice = document.querySelector<HTMLButtonElement>('.preview-3d-notice:not([hidden]) .preview-3d-notice-close');
     if (!notice) return back();
@@ -233,5 +228,5 @@ export function installMapControls(map: MapLibreMap, preview3d: Preview3D, fit: 
     if (!menu.hidden && !menu.contains(target) && !trigger.contains(target)) open(null);
     if (!popup.hidden && !popup.contains(target) && !threeD.contains(target)) open(null);
   }, true);
-  return refreshTrees;
+  return refreshViews;
 }

@@ -83,14 +83,17 @@ export class SearchMap {
     this.highlight(features);
     for (const {geometry} of features) if ('coordinates' in geometry) extend(bounds, geometry.coordinates);
     for (const {point} of pins) bounds.extend(point);
-    const rect = panel.getBoundingClientRect(), {clientWidth: w, clientHeight: h} = this.map.getCanvas();
+    // In the iOS shell results share the bottom sheet with the search field.
+    // Measure the entire sheet so pins remain visible above both.
+    const sheet = panel.closest('html.ios .preview-search');
+    const rect = (sheet ?? panel).getBoundingClientRect(), {clientWidth: w, clientHeight: h} = this.map.getCanvas();
     const rail = rect.right < w * .62;
-    const bottomSheet = !rail && panel !== this.panel;
+    const bottomSheet = !rail && (sheet !== null || panel !== this.panel);
     const left = rail ? rect.right : 0, top = rail ? 0 : bottomSheet ? Math.min(h * .23, 100) : rect.bottom;
     const padding = {
       left: left + 48, right: rail ? 90 : 48,
       top: Math.min(h * .75, top + (rail ? 78 : bottomSheet ? 12 : 64)),
-      bottom: bottomSheet ? Math.min(h * .5, h - rect.top + 12) : 38,
+      bottom: bottomSheet ? Math.min(h * (sheet ? .68 : .5), h - rect.top + 12) : 38,
     };
     // 取景时让出面板占用的空间，退出搜索时恢复原边界。
     const limit = this.map.getMaxBounds();

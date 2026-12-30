@@ -1,11 +1,15 @@
 import {metersScale} from './routing/geometry';
 import type {IControl, Map as MapLibreMap, ExpressionSpecification} from 'maplibre-gl';
+import {fadeByZoom} from './building-detail';
 import {i18n} from './i18n';
 import {setButtonContent} from './control-icons';
 import './preview-3d.css';
 
 export const BUILDINGS_3D = 'buildings-3d';
 export const CAMERA_TRANSITION_MS = 400;
+const EXTRUSION_ZOOM = [12.5, 12.75] as const;
+const EXTRUSION_ENTER_PITCH = 6;
+const EXTRUSION_LEAVE_PITCH = 2;
 export type ViewMode = 'flat' | 'buildings' | 'terrain';
 export type NavigationViewMode = 'flat' | 'tilt' | 'buildings';
 type DisplayMode = ViewMode | NavigationViewMode;
@@ -38,10 +42,12 @@ export class Preview3D implements IControl {
   private drag: {id: number; x: number; y: number; pitch: number; bearing: number} | null = null;
   private pending: PointerEvent | null = null;
   private frame = 0;
+  private tilted = false;
   onToggle: (mode: ViewMode) => void = () => {};
   onViewChanged: () => void = () => {};
 
-  constructor(private readonly outputBearing: () => number) {}
+  constructor(private readonly outputBearing: () => number,
+              private readonly byDistance: (filter: ExpressionSpecification) => ExpressionSpecification) {}
   get canShowTerrain(): boolean { return this.terrainAvailable && this.exploreView === null; }
   get mode(): DisplayMode { return this.view; }
   get enabled(): boolean { return this.view !== 'flat'; }
@@ -53,7 +59,7 @@ export class Preview3D implements IControl {
   onAdd(map: MapLibreMap): HTMLElement {
     this.map = map;
     this.root.className = 'maplibregl-ctrl maplibregl-ctrl-group preview-3d';
-    this.button.type = 'button'; this.button.className = 'preview-3d-toggle';
+    this.button.type = 'button'; this.button.className = 'preview-3d-toggle map-toolbar-button';
     this.notice.className = 'preview-3d-notice'; this.notice.setAttribute('role', 'status');
     this.closeNotice.type = 'button'; this.closeNotice.className = 'preview-3d-notice-close';
     this.closeNotice.textContent = '×';
@@ -90,14 +96,23 @@ export class Preview3D implements IControl {
     for (const name of ['mousedown', 'auxclick'] as const) canvas.addEventListener(name, event => {
       if (event.button === 1 && this.enabled && this.available) event.preventDefault();
     }, options);
+    map.on('pitch', this.updateTilt);
     i18n.on('languageChanged', this.translate); this.translate();
     return this.root;
   }
   onRemove(): void {
     this.endDrag(); this.abort.abort(); i18n.off('languageChanged', this.translate);
+    this.map.off('pitch', this.updateTilt);
     if (this.map.getLayer(BUILDINGS_3D)) this.map.removeLayer(BUILDINGS_3D);
     this.root.remove();
   }
+  private readonly updateTilt = (): void => {
+    const pitch = this.map.getPitch();
+    const tilted = this.tilted ? pitch > EXTRUSION_LEAVE_PITCH : pitch >= EXTRUSION_ENTER_PITCH;
+    if (tilted === this.tilted) return;
+    this.tilted = tilted;
+    if (this.showsBuildings) this.refresh();
+  };
   private flushDrag(): void {
     const event = this.pending, drag = this.drag; this.pending = null;
     if (!event || !drag) return;
@@ -187,17 +202,23 @@ export class Preview3D implements IControl {
   }
   refresh(): void {
     const map = this.map;
-    const visible = this.showsBuildings && map.getLayer('buildings')
+    const visible = this.showsBuildings && this.tilted && map.getLayer('buildings')
       && map.getLayoutProperty('buildings', 'visibility') !== 'none';
     if (!visible) { if (map.getLayer(BUILDINGS_3D)) map.removeLayer(BUILDINGS_3D); return; }
     const color = map.getPaintProperty('buildings', 'fill-color') as string | ExpressionSpecification;
     const top: ExpressionSpecification = ['coalesce', ['get', 'extrusionTop'], ['get', 'height_m'], 0];
-    if (!map.getLayer(BUILDINGS_3D)) map.addLayer({id: BUILDINGS_3D, type: 'fill-extrusion', source: 'buildings',
-      filter: ['>', top, 0],
-      paint: {'fill-extrusion-height': ['*', top, metersScale],
-        'fill-extrusion-base': ['*', ['coalesce', ['get', 'extrusionBase'], 0], metersScale],
-        'fill-extrusion-color': color, 'fill-extrusion-opacity': 1}});
-    else map.setPaintProperty(BUILDINGS_3D, 'fill-extrusion-color', color);
+    const filter = this.byDistance(['>', top, 0]);
+    if (!map.getLayer(BUILDINGS_3D)) {
+      map.addLayer({id: BUILDINGS_3D, type: 'fill-extrusion', source: 'buildings',
+        minzoom: EXTRUSION_ZOOM[0], filter,
+        paint: {'fill-extrusion-height': ['*', top, metersScale],
+          'fill-extrusion-base': ['*', ['coalesce', ['get', 'extrusionBase'], 0], metersScale],
+          'fill-extrusion-color': color, 'fill-extrusion-opacity': fadeByZoom(EXTRUSION_ZOOM, 0, 1)}});
+    }
+    else {
+      map.setFilter(BUILDINGS_3D, filter);
+      map.setPaintProperty(BUILDINGS_3D, 'fill-extrusion-color', color);
+    }
     map.moveLayer(BUILDINGS_3D);
     for (const layer of map.getStyle().layers) if (layer.type === 'symbol') map.moveLayer(layer.id);
   }
