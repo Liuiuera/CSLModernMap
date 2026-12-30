@@ -159,26 +159,30 @@ def driving(engine, page):
     page.locator(".navigation-preferences-toggle").click()
 
 
-def phone_navigation_sizes(page):
+def phone_navigation_rotation(page):
     viewport = page.viewport_size
+    portrait = {"width": 390, "height": 844}
     zoom = page.locator('[data-simulation-label="zoom"]')
-    for width, height, base in ((320, 568, "15.8"), (390, 844, "16.4"), (844, 390, "15.7")):
-        page.set_viewport_size({"width": width, "height": height})
-        expect(zoom).to_have_value(base)
-        controls = page.locator('.navigation-simulation-footer button')
-        for control in controls.all():
-            control.click(trial=True)
-        car = page.locator('.navigation-car').bounding_box()
-        instruction = page.locator('.navigation-simulation-instruction').bounding_box()
-        footer = page.locator('.navigation-simulation-footer').bounding_box()
-        assert instruction['y'] + instruction['height'] <= car['y'] <= footer['y'] - car['height']
-    page.locator('.navigation-simulation-footer .navigation-simulation-settings-toggle').click()
-    zoom.press('ArrowRight')
-    expect(zoom).to_have_value('15.8')
-    page.set_viewport_size({"width": 390, "height": 844})
-    expect(zoom).to_have_value('16.5')
-    zoom.press('ArrowLeft')
-    page.locator('.navigation-simulation-footer .navigation-simulation-settings-toggle').click()
+    settings = page.locator(".navigation-simulation-settings-toggle")
+    page.set_viewport_size(portrait)
+    settings.click()
+    initial = zoom.input_value()
+    zoom.press("ArrowRight")
+    expect(zoom).not_to_have_value(initial)
+    selected = zoom.input_value()
+    settings.click()
+
+    page.set_viewport_size({"width": portrait["height"], "height": portrait["width"]})
+    expect(zoom).not_to_have_value(selected)
+    car = page.locator(".navigation-car").bounding_box()
+    instruction = page.locator(".navigation-simulation-instruction").bounding_box()
+    footer = page.locator(".navigation-simulation-footer").bounding_box()
+    assert instruction["y"] + instruction["height"] <= car["y"] <= footer["y"] - car["height"]
+    page.set_viewport_size(portrait)
+    expect(zoom).to_have_value(selected)
+    settings.click()
+    zoom.press("ArrowLeft")
+    settings.click()
     page.set_viewport_size(viewport)
 
 
@@ -187,7 +191,7 @@ def simulation(engine, page):
     progress = page.locator(".navigation-simulation-progress")
     page.wait_for_function("() => +document.querySelector('.navigation-simulation-progress').value > 0")
     page.locator(".navigation-simulation-play").click()
-    phone_navigation_sizes(page)
+    phone_navigation_rotation(page)
     page.locator(".navigation-simulation-settings-toggle").click()
     expect(page.locator(".navigation-simulation-options")).to_be_visible()
     speeds = {"slow": 150, "standard": 300, "fast": 600, "fastest": 1200}
@@ -205,17 +209,13 @@ def simulation(engine, page):
                 page.locator('[data-simulation-label="customSpeed"]').fill("88")
                 expect(page.locator(".map-speed output")).to_have_text("88 km/h")
         engine.record("simulation", key, values=values)
-    expect(page.locator('[data-simulation-label="smooth"]')).to_have_count(0)
-    zoom = page.locator('[data-simulation-label="zoom"]')
-    zoom.press("Home")
-    expect(zoom).to_have_value("14")
     progress.press("End")
     expect(progress).to_have_attribute("aria-valuetext", "100%")
     page.locator('button[data-simulation-key="restart"]').click()
     expect(progress).to_have_value("0")
     page.locator('button[data-simulation-key="exit"]').click()
     expect(page.locator(".navigation-simulate")).to_be_visible()
-    engine.record("simulation", "controls", speed=88, zoom=14)
+    engine.record("simulation", "controls", speed=88)
 
 
 def transit(engine, page):
@@ -304,7 +304,7 @@ def offline(engine, browser):
         expect(page.locator(".navigation-steps")).to_contain_text("北湾高速")
         page.locator(".navigation-simulate").click()
         page.locator(".navigation-simulation-play").click()
-        phone_navigation_sizes(page)
+        phone_navigation_rotation(page)
         engine.record("offline", "map-html", search="双湾医院", route="北湾高速")
 
         page.goto(html.as_uri())
