@@ -24,7 +24,7 @@ type TextKey = 'search' | 'searchHelp' | 'empty' | 'building' | 'road' | 'area' 
   | 'title' | 'move' | 'moveHelp' | 'view' | 'viewHelp' | 'find' | 'findHelp' | 'navigate' | 'navigateHelp'
   | 'gotIt' | 'satellite' | 'terrain' | 'built_area' | 'forest' | 'water' | 'railway' | 'traffic' | 'metro' | 'transit'
   | 'poi' | 'label' | 'poi_text' | 'road_text' | 'district_text' | 'district' | 'zone' | 'watermark' | 'poi_area' | 'natural_landscape' | 'baseMap'
-  | 'transportFacilities' | 'labelsOther' | 'layerPresets' | 'advancedLayers' | 'exportDefaults' | 'standardMap'
+  | 'transportFacilities' | 'labelsOther' | 'layerPresets' | 'advancedLayers' | 'standardMap'
   | 'close' | 'zoomIn' | 'zoomOut' | 'collapse' | 'expand'
   | 'searchRoutes' | 'actions' | 'rotateCounterclockwise' | 'rotateClockwise';
 type EdgeGroup = 'search' | 'layers' | 'view';
@@ -48,7 +48,7 @@ const moreLayers: LayerGroup[] = [
     ['district', 'border-outer'], ['zone', 'border-all'], ['watermark', 'copyright']]},
 ];
 
-const layerPresets = {standard: 'standardMap', traffic: 'traffic', transit: 'metro', satellite: 'satellite', default: 'exportDefaults'} as const;
+const layerPresets = {standard: 'standardMap', traffic: 'traffic', transit: 'metro'} as const;
 export type LayerPreset = keyof typeof layerPresets;
 
 export function mapSwitch(icon: ControlIcon, onChange: (checked: boolean) => void) {
@@ -332,7 +332,7 @@ export class PreviewControls {
     }, {signal: this.abort.signal});
     if (this.applyLayerPreset) {
       this.presetTitle.id = 'preview-layer-presets';
-      const cards = optionCards('preset', Object.keys(layerPresets), 'default',
+      const cards = optionCards('preset', Object.keys(layerPresets), 'standard',
         key => this.applyLayerPreset!(key as LayerPreset));
       cards.setAttribute('aria-labelledby', this.presetTitle.id);
       for (const input of cards.querySelectorAll('input')) {
@@ -585,7 +585,7 @@ export class PreviewControls {
     const transit = available.has('transit') ? 'transit' : 'metro';
     for (const [key, input] of this.presetButtons) {
       const layer = key === 'transit' ? transit : key;
-      input.parentElement!.hidden = key !== 'default' && key !== 'standard' && (!available.has(layer) || !(layer in layers));
+      input.parentElement!.hidden = key !== 'standard' && (!available.has(layer) || !(layer in layers));
       input.disabled = !enabled;
       input.checked = key === preset;
     }
