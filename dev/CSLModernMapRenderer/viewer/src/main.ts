@@ -259,7 +259,7 @@ const map: MapLibreMap = new maplibregl.Map({ container: 'map', style: { version
   layers: [{ id: 'background', type: 'background', paint: { 'background-color': '#eef1f4' } }] },
   center: [0, 0], zoom: 12, minZoom: 8, maxZoom: 24, attributionControl: false,
   renderWorldCopies: false, pitchWithRotate: false, dragRotate: false, maxPitch: 60, fadeDuration: symbolFadeDuration,
-  localIdeographFontFamily: false, canvasContextAttributes: {antialias: !mobileSmooth},
+  localIdeographFontFamily: false, canvasContextAttributes: {antialias: !mobileSmooth || Boolean(cityTiles)},
   pixelRatio: pixelRatio() });
 const citySpec = cityTiles && offlineBoot?.kind === 'chunked' ? citySource(cityTiles, offlineBoot.transport) : undefined;
 let buildingsVisible = !cityTiles || map.getZoom() >= cityTiles.buildingZoom;
