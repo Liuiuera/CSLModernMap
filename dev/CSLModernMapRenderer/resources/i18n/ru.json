@@ -1446,5 +1446,8 @@
   "ios.install.launch": "Откройте CMM с экрана «Домой»",
   "ios.install.connect": "Введите код из шести символов с компьютера или коснитесь имени компьютера, чтобы получить карту.",
   "ios.install.switch_android": "Пользуетесь Android?",
-  "ios.install.open_guide": "На экран «Домой»"
+  "ios.install.open_guide": "На экран «Домой»",
+  "ios.install.label_share": "Поделиться",
+  "ios.install.label_add": "Добавить",
+  "ios.install.label_web_app": "Открывать как веб‑приложение"
 }

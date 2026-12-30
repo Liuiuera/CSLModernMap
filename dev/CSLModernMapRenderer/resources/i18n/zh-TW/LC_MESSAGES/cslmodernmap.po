@@ -4411,3 +4411,12 @@ msgstr "使用 Android？"
 
 msgid "ios.install.open_guide"
 msgstr "加入主畫面"
+
+msgid "ios.install.label_share"
+msgstr "分享"
+
+msgid "ios.install.label_add"
+msgstr "加入"
+
+msgid "ios.install.label_web_app"
+msgstr "打開為網頁 App"

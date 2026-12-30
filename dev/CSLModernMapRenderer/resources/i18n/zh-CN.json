@@ -1446,5 +1446,8 @@
   "ios.install.launch": "从主屏幕打开 CMM",
   "ios.install.connect": "输入电脑上的六位连接码，或轻点电脑名称接收地图。",
   "ios.install.switch_android": "使用 Android？",
-  "ios.install.open_guide": "添加到主屏幕"
+  "ios.install.open_guide": "添加到主屏幕",
+  "ios.install.label_share": "共享",
+  "ios.install.label_add": "添加",
+  "ios.install.label_web_app": "作为网页 App 打开"
 }

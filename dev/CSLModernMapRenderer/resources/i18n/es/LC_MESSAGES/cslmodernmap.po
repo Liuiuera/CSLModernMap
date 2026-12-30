@@ -4552,3 +4552,12 @@ msgstr "¿Usas Android?"
 
 msgid "ios.install.open_guide"
 msgstr "Añadir a pantalla de inicio"
+
+msgid "ios.install.label_share"
+msgstr "Compartir"
+
+msgid "ios.install.label_add"
+msgstr "Añadir"
+
+msgid "ios.install.label_web_app"
+msgstr "Abrir como app web"

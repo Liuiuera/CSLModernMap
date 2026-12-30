@@ -1446,5 +1446,8 @@
   "ios.install.launch": "Ouvrir CMM depuis l’écran d’accueil",
   "ios.install.connect": "Saisissez le code à six caractères affiché sur votre ordinateur ou touchez son nom pour recevoir une carte.",
   "ios.install.switch_android": "Vous utilisez Android ?",
-  "ios.install.open_guide": "Sur l’écran d’accueil"
+  "ios.install.open_guide": "Sur l’écran d’accueil",
+  "ios.install.label_share": "Partager",
+  "ios.install.label_add": "Ajouter",
+  "ios.install.label_web_app": "Ouvrir comme app web"
 }

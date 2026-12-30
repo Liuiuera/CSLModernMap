@@ -4657,3 +4657,12 @@ msgstr "使用 Android？"
 
 msgid "ios.install.open_guide"
 msgstr "添加到主屏幕"
+
+msgid "ios.install.label_share"
+msgstr "共享"
+
+msgid "ios.install.label_add"
+msgstr "添加"
+
+msgid "ios.install.label_web_app"
+msgstr "作为网页 App 打开"

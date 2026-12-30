@@ -1446,5 +1446,8 @@
   "ios.install.launch": "Apri CMM dalla schermata Home",
   "ios.install.connect": "Inserisci il codice di sei caratteri mostrato sul computer o tocca il suo nome per ricevere una mappa.",
   "ios.install.switch_android": "Usi Android?",
-  "ios.install.open_guide": "Aggiungi alla schermata Home"
+  "ios.install.open_guide": "Aggiungi alla schermata Home",
+  "ios.install.label_share": "Condividi",
+  "ios.install.label_add": "Aggiungi",
+  "ios.install.label_web_app": "Apri come app web"
 }

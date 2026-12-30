@@ -1446,5 +1446,8 @@
   "ios.install.launch": "CMM vom Home-Bildschirm öffnen",
   "ios.install.connect": "Gib den sechsstelligen Code vom Computer ein oder tippe auf den Computernamen, um eine Karte zu empfangen.",
   "ios.install.switch_android": "Verwendest du Android?",
-  "ios.install.open_guide": "Zum Home-Bildschirm"
+  "ios.install.open_guide": "Zum Home-Bildschirm",
+  "ios.install.label_share": "Teilen",
+  "ios.install.label_add": "Hinzufügen",
+  "ios.install.label_web_app": "Als Web-App öffnen"
 }

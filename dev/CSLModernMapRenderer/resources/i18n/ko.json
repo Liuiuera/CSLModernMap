@@ -1446,5 +1446,8 @@
   "ios.install.launch": "홈 화면에서 CMM 열기",
   "ios.install.connect": "컴퓨터에 표시된 6자리 연결 코드를 입력하거나 컴퓨터 이름을 탭하여 지도를 받으세요.",
   "ios.install.switch_android": "Android를 사용하시나요?",
-  "ios.install.open_guide": "홈 화면에 추가"
+  "ios.install.open_guide": "홈 화면에 추가",
+  "ios.install.label_share": "공유",
+  "ios.install.label_add": "추가",
+  "ios.install.label_web_app": "웹 앱으로 열기"
 }

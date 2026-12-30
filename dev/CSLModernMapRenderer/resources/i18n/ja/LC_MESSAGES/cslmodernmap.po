@@ -4411,3 +4411,12 @@ msgstr "Android をお使いですか？"
 
 msgid "ios.install.open_guide"
 msgstr "ホーム画面に追加"
+
+msgid "ios.install.label_share"
+msgstr "共有"
+
+msgid "ios.install.label_add"
+msgstr "追加"
+
+msgid "ios.install.label_web_app"
+msgstr "Webアプリとして開く"

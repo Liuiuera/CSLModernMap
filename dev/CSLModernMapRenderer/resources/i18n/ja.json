@@ -1446,5 +1446,8 @@
   "ios.install.launch": "ホーム画面から CMM を開く",
   "ios.install.connect": "パソコンに表示された6文字の接続コードを入力するか、パソコン名をタップしてマップを受信します。",
   "ios.install.switch_android": "Android をお使いですか？",
-  "ios.install.open_guide": "ホーム画面に追加"
+  "ios.install.open_guide": "ホーム画面に追加",
+  "ios.install.label_share": "共有",
+  "ios.install.label_add": "追加",
+  "ios.install.label_web_app": "Webアプリとして開く"
 }

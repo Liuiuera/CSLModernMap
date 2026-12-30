@@ -4524,3 +4524,12 @@ msgstr "Пользуетесь Android?"
 
 msgid "ios.install.open_guide"
 msgstr "На экран «Домой»"
+
+msgid "ios.install.label_share"
+msgstr "Поделиться"
+
+msgid "ios.install.label_add"
+msgstr "Добавить"
+
+msgid "ios.install.label_web_app"
+msgstr "Открывать как веб‑приложение"

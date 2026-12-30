@@ -4417,3 +4417,12 @@ msgstr "Android를 사용하시나요?"
 
 msgid "ios.install.open_guide"
 msgstr "홈 화면에 추가"
+
+msgid "ios.install.label_share"
+msgstr "공유"
+
+msgid "ios.install.label_add"
+msgstr "추가"
+
+msgid "ios.install.label_web_app"
+msgstr "웹 앱으로 열기"

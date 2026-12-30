@@ -4560,3 +4560,12 @@ msgstr "Vous utilisez Android ?"
 
 msgid "ios.install.open_guide"
 msgstr "Sur l’écran d’accueil"
+
+msgid "ios.install.label_share"
+msgstr "Partager"
+
+msgid "ios.install.label_add"
+msgstr "Ajouter"
+
+msgid "ios.install.label_web_app"
+msgstr "Ouvrir comme app web"

@@ -1446,5 +1446,8 @@
   "ios.install.launch": "Abre CMM desde la pantalla de inicio",
   "ios.install.connect": "Introduce el código de seis caracteres de tu ordenador o toca su nombre para recibir un mapa.",
   "ios.install.switch_android": "¿Usas Android?",
-  "ios.install.open_guide": "Añadir a pantalla de inicio"
+  "ios.install.open_guide": "Añadir a pantalla de inicio",
+  "ios.install.label_share": "Compartir",
+  "ios.install.label_add": "Añadir",
+  "ios.install.label_web_app": "Abrir como app web"
 }

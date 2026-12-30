@@ -4521,3 +4521,12 @@ msgstr "Używasz Androida?"
 
 msgid "ios.install.open_guide"
 msgstr "Do ekranu początkowego"
+
+msgid "ios.install.label_share"
+msgstr "Udostępnij"
+
+msgid "ios.install.label_add"
+msgstr "Dodaj"
+
+msgid "ios.install.label_web_app"
+msgstr "Otwórz jako aplikację internetową"

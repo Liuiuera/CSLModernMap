@@ -38,6 +38,13 @@ dialog::backdrop{background:#12162652}
 #guide li{counter-increment:step;display:grid;grid-template-columns:1.55em 1fr;gap:10px;align-items:center;margin-bottom:24px;font-weight:600;line-height:1.5}
 #guide li::before{content:counter(step);background:var(--blue);color:var(--bg);border-radius:50%;font-size:.88em;line-height:1.75;text-align:center}
 #guide li img{grid-column:1/-1;width:100%;height:auto;border-radius:15px;pointer-events:none}
+.guide-shot{grid-column:1/-1;position:relative;container-type:inline-size}
+.guide-shot span{position:absolute;transform:translateY(-50%);color:white;font-size:.8rem;font-size:4cqw;font-weight:500;line-height:1.1}
+.guide-share{left:39%;top:64%;width:40%}
+.guide-home{left:19%;top:43%;width:70%}
+.guide-title{left:18%;top:14.5%;width:64%;text-align:center}
+.guide-shot .guide-add{left:80%;top:14.5%;width:15%;text-align:center;font-size:.65rem;font-size:3cqw;overflow-wrap:anywhere}
+.guide-web-app{left:4%;top:79.5%;width:72%}
 .next{display:flex;align-items:center;gap:14px;border-top:1px solid var(--line);padding-top:22px}
 .next p{margin:3px 0 0}
 .next img,.app-icon{border-radius:23%}

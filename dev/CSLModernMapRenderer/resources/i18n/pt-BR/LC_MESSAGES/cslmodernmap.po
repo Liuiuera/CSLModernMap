@@ -4533,3 +4533,12 @@ msgstr "Usa Android?"
 
 msgid "ios.install.open_guide"
 msgstr "Adicionar à Tela de Início"
+
+msgid "ios.install.label_share"
+msgstr "Compartilhar"
+
+msgid "ios.install.label_add"
+msgstr "Adicionar"
+
+msgid "ios.install.label_web_app"
+msgstr "Abrir como App da Web"
