@@ -26,6 +26,18 @@ _FEATURE_COLOR_FIELDS = {
     "transitViewPois.geojson": ("labelColor",),
 }
 _SCENE_TAG_START = '<script type="application/json" id="cmm-scene">'
+_BUILDING_DROP_PROPS = frozenset({
+    "height_source", "groupId", "parentPoiId", "groupMemberCount", "groupRootCount", "semanticLevel",
+})
+_POI_DROP_PROPS = frozenset({
+    "groupId", "parentPoiId", "groupMemberCount", "groupRootCount", "semanticLevel", "category", "kind",
+})
+_AREA_SIMPLIFY_METERS = {
+    "zones.geojson": 1.2,
+    "districts.geojson": 1.2,
+    "functionalAreas.geojson": 0.8,
+    "water.geojson": 0.8,
+}
 
 
 def _json_text(value: Any) -> str:
@@ -103,18 +115,6 @@ def payload_from_preview_bundle(bundle, *, theme: dict[str, Any] | None = None,
     # 图集需要预先检查裁剪后可见的 POI。其他图层可延迟到写入时逐个载入。
     eager_files = {bundle.manifest.get("sources", {}).get(key, "").split("?")[0]
                    for key in ("pois", "transitViewPois")}
-    road_detail = False
-    if html_quality == "smooth":
-        from .export_region import document_bounds, normalize_bounds
-
-        eager_files.add("buildings.geojson")
-        if navigation_enabled and bundle.manifest.get("navigation"):
-            # The CLI passes explicit bounds even for an entire city.
-            session = bundle.navigation_session
-            road_detail = region is None or (
-                session is not None and normalize_bounds(region) == tuple(document_bounds(session.document)))
-        if road_detail:
-            eager_files.update(("transit.geojson", "roads.geojson", "traffic.geojson"))
     if "traffic" in bundle.manifest.get("sources", {}):
         bundle.traffic_path()
     if "forest" in bundle.manifest.get("surfaceFields", {}):
@@ -182,10 +182,6 @@ def payload_from_preview_bundle(bundle, *, theme: dict[str, Any] | None = None,
     images.update((name, _data_uri(path)) for name, path in rasters.items())
     _embed_poi_atlas(bundle, manifest, embedded)
     manifest["htmlQuality"] = html_quality
-    if html_quality == "smooth":
-        from .display_distance import tag_detail
-        if tag_detail(sources, road_detail=road_detail):
-            manifest["distanceDetail"] = True
     if theme is not None:
         manifest["theme"] = theme
     manifest["rotation"] = output_rotation(str(rotation) if rotation is not None else 0)
@@ -216,6 +212,122 @@ def viewer_assets(viewer_dist: Path) -> tuple[str, tuple[Path, Path, Path, Path]
     return text, paths
 
 
+def _round_coords(coords: Any, digits: int = 7) -> Any:
+    if not isinstance(coords, (list, tuple)):
+        return coords
+    if coords and isinstance(coords[0], (int, float)):
+        return [round(float(v), digits) for v in coords]
+    rounded = [_round_coords(item, digits) for item in coords]
+    # 保持闭合多边形环的有效顶点数，避免极小环退化。
+    if (len(coords) >= 4 and isinstance(coords[0], (list, tuple))
+            and coords[0] and isinstance(coords[0][0], (int, float))
+            and coords[0] == coords[-1]):
+        dedup = [rounded[0]]
+        for pt in rounded[1:]:
+            if pt != dedup[-1]:
+                dedup.append(pt)
+        if dedup[0] != dedup[-1]:
+            dedup.append(dedup[0])
+        if len(dedup) < 4:
+            return coords
+        return dedup
+    return rounded
+
+
+def _count_geom_vertices(geom: dict | None) -> int:
+    if not geom:
+        return 0
+    coords = geom.get("coordinates")
+    gtype = geom.get("type")
+    if gtype == "Point":
+        return 1 if coords else 0
+    if gtype in ("LineString", "MultiPoint"):
+        return len(coords or ())
+    if gtype in ("Polygon", "MultiLineString"):
+        return sum(len(ring) for ring in (coords or ()))
+    if gtype == "MultiPolygon":
+        return sum(len(ring) for poly in (coords or ()) for ring in poly)
+    return 0
+
+
+def _slim_properties(name: str, props: dict[str, Any]) -> dict[str, Any]:
+    if name == "buildings.geojson":
+        out = {}
+        for k, v in props.items():
+            if k in _BUILDING_DROP_PROPS:
+                continue
+            if v is None or v == "":
+                continue
+            if k == "navigationAnchor" and isinstance(v, list):
+                v = [round(float(x), 7) for x in v]
+            out[k] = v
+        return out
+    if name in ("pois.geojson", "transitViewPois.geojson"):
+        has_icon_image = bool(props.get("iconImage"))
+        keep_lines = bool(props.get("lineRelated")) or bool(props.get("servingLineIds"))
+        out = {}
+        for k, v in props.items():
+            if k in _POI_DROP_PROPS:
+                continue
+            if k == "iconKey" and has_icon_image:
+                continue
+            if k in ("lineRelated", "servingLineIds") and not keep_lines:
+                continue
+            if v is None or v == "":
+                continue
+            out[k] = v
+        return out
+    if "navigationAnchor" in props and isinstance(props["navigationAnchor"], list):
+        out = dict(props)
+        out["navigationAnchor"] = [round(float(x), 7) for x in out["navigationAnchor"]]
+        return out
+    return props
+
+
+def _slim_export_geojson(name: str, source: Any) -> Any:
+    """仅在离线导出写出前对非道路 GeoJSON 做保拓扑多边形抽稀、厘米级坐标舍入与无用属性裁剪。"""
+    if (name == "roads.geojson" or not isinstance(source, dict)
+            or source.get("type") != "FeatureCollection" or "features" not in source):
+        return source
+    features = source["features"]
+    if not features:
+        return source
+
+    geometries = [f.get("geometry") for f in features]
+    tol_m = _AREA_SIMPLIFY_METERS.get(name)
+    if tol_m is not None and sum(_count_geom_vertices(g) for g in geometries) > 4000:
+        import shapely
+        from shapely.geometry import mapping, shape
+        from .preview_geojson import METERS_PER_DEGREE
+
+        tol_deg = tol_m / METERS_PER_DEGREE
+        shapes = [shape(g) if g else None for g in geometries]
+        valid_idx = [i for i, s in enumerate(shapes) if s is not None and not s.is_empty]
+        if valid_idx:
+            sub = [shapes[i] for i in valid_idx]
+            try:
+                if name in ("zones.geojson", "districts.geojson"):
+                    simplified = shapely.coverage_simplify(sub, tol_deg)
+                else:
+                    simplified = shapely.simplify(sub, tol_deg, preserve_topology=True)
+            except shapely.errors.GEOSException as exc:
+                raise ValueError(f"Cannot simplify {name}: {exc}") from exc
+            for idx, g in zip(valid_idx, simplified):
+                if g.is_empty or not g.is_valid:
+                    raise ValueError(f"Invalid geometry after simplifying {name}, feature {idx}")
+                geometries[idx] = mapping(g)
+
+    slimmed_features = []
+    for f, geom in zip(features, geometries):
+        new_f = dict(f)
+        if geom and "coordinates" in geom:
+            new_f["geometry"] = {"type": geom["type"], "coordinates": _round_coords(geom["coordinates"], 7)}
+        if "properties" in f and isinstance(f["properties"], dict):
+            new_f["properties"] = _slim_properties(name, f["properties"])
+        slimmed_features.append(new_f)
+    return {**source, "features": slimmed_features}
+
+
 def render_export_html(payload: dict, viewer_dist: Path, city: str = "") -> str:
     """内存和文件导出共同使用一个模板。"""
     return "".join(_html_parts(payload, viewer_dist, city))
@@ -230,8 +342,10 @@ def _export_source(source, geo):
     return source
 
 
-def _encode_source_gzip_b64(source: Any, geo) -> str:
+def _encode_source_gzip_b64(name: str, source: Any, geo, slim: bool) -> str:
     source = _export_source(source, geo)
+    if slim:
+        source = _slim_export_geojson(name, source)
     raw = source if isinstance(source, str) else _json_text(source)
     packed = gzip.compress(raw.encode("utf-8"), compresslevel=3, mtime=0)
     return base64.b64encode(packed).decode("ascii")
@@ -342,14 +456,17 @@ def _html_parts(payload, viewer_dist, city, summary=None):
 <script>window.__CSL_SCENE_WORKER_SRC__={worker_json};</script>
 {_SCENE_TAG_START}{_safe_json_script(scene_meta)}</script>
 """
+    slim = manifest["htmlQuality"] != "fine"
     for name, src in embedded["sources"].items():
-        b64 = _encode_source_gzip_b64(src, geo)
+        b64 = _encode_source_gzip_b64(name, src, geo, slim)
         yield f'<script type="application/octet-stream" data-cmm-chunk="source:{escape(name, quote=True)}">{b64}</script>\n'
+    for index, b64 in enumerate(payload.get("tileBlocks", ())):
+        yield f'<script type="application/octet-stream" data-cmm-chunk="tile:{index}">{b64}</script>\n'
     for chunk_id, b64 in image_chunks:
         yield f'<script type="application/octet-stream" data-cmm-chunk="{escape(chunk_id, quote=True)}">{b64}</script>\n'
     if paired:
         for name, src in paired["embedded"]["sources"].items():
-            b64 = _encode_source_gzip_b64(src, geo)
+            b64 = _encode_source_gzip_b64(name, src, geo, slim)
             yield f'<script type="application/octet-stream" data-cmm-chunk="paired-source:{escape(name, quote=True)}">{b64}</script>\n'
         for chunk_id, b64 in paired_image_chunks:
             yield f'<script type="application/octet-stream" data-cmm-chunk="{escape(chunk_id, quote=True)}">{b64}</script>\n'
@@ -445,6 +562,11 @@ def export_preview_bundle(bundle, city: str, out_path, *, summary=None,
         else:
             variant = payload_from_preview_bundle(other, theme=variant_theme, **options)
         _add_paired_theme(payload, variant, dark)
+    if payload["manifest"]["htmlQuality"] == "smooth":
+        from .web_tiles import prepare_tiles
+
+        payload["tileBlocks"] = prepare_tiles(payload, bundle, alternative[0] if alternative else None,
+                                              _export_source, check_cancel)
     viewer_dist = resource_dir("viewer") / "dist"
     out = Path(out_path)
     out.parent.mkdir(parents=True, exist_ok=True)

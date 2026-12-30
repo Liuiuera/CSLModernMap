@@ -46,6 +46,7 @@ class PreviewSceneBundle:
     _readers: int = field(default=0, init=False, repr=False)
     _retired: bool = field(default=False, init=False, repr=False)
     navigation_session: Any = field(default=None, repr=False)
+    road_intersections: bool = True
     _navigation_lock: Any = field(default_factory=threading.Lock, repr=False)
     _traffic_lock: Any = field(default_factory=threading.Lock, repr=False)
 

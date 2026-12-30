@@ -213,7 +213,10 @@ function monitorViewer(mapSizes) {
           background = true;
         else return paint();
       }
-      if (background && geometry.every(([,key])=>map.getSource(key) && map.isSourceLoaded(key))) paint();
+      if (background && geometry.every(([,key])=>{
+        const source = manifest.vectorTiles && (key === 'roads' || key === 'buildings') ? 'city' : key;
+        return map.getSource(source) && map.isSourceLoaded(source);
+      })) paint();
     }
     function paint() {
       map.off('sourcedata',tile);
@@ -451,6 +454,11 @@ function streamViewer() {
             if (!range) throw new Error('Missing image chunk: ' + chunkId);
             const b64 = latin1.decode(await readBytes(range[0], range[1]));
             return 'data:' + mime + ';base64,' + b64;
+          },
+          async readBase64Slice(chunkId, offset, length) {
+            const range = chunkRanges.get(chunkId);
+            if (!range || range[0] + offset + length > range[1]) throw new Error('Invalid tile range: ' + chunkId);
+            return latin1.decode(await readBytes(range[0] + offset, range[0] + offset + length));
           }
         };
         return {sceneTagPos, modulePos, sceneMeta, transport};

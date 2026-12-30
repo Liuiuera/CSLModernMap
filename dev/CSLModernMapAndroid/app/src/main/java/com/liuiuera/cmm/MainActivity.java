@@ -22,6 +22,7 @@ import java.io.*;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
 import java.util.Collections;
+import java.util.Map;
 
 public final class MainActivity extends Activity {
     static final String BASE = "https://appassets.androidplatform.net/";
@@ -30,8 +31,23 @@ public final class MainActivity extends Activity {
     private WebView web;
 
     private volatile File selectedMap;
+    private File indexedFile;
+    private Map<String, long[]> mapIndex;
     private File importedMap() { return new File(getFilesDir(), "map.html"); }
     private File incoming() { return new File(getCacheDir(), "incoming.part"); }
+
+    private synchronized Map<String, long[]> index(File file) throws IOException {
+        if (!file.equals(indexedFile)) {
+            mapIndex = MapFile.index(file);
+            indexedFile = file;
+        }
+        return mapIndex;
+    }
+
+    private synchronized void selectMap(File file) {
+        selectedMap = file;
+        indexedFile = null;
+    }
 
     private void chooseMap() {
         startActivityForResult(new Intent(this, ImportActivity.class), 1);
@@ -51,7 +67,7 @@ public final class MainActivity extends Activity {
             return;
         }
         String saved = data == null ? null : data.getStringExtra("savedMap");
-        selectedMap = saved == null ? importedMap() : new File(getFilesDir(), saved);
+        selectMap(saved == null ? importedMap() : new File(getFilesDir(), saved));
         web.loadUrl(BASE + (saved == null ? "index.html?import" : "index.html"));
     }
 
@@ -153,8 +169,11 @@ public final class MainActivity extends Activity {
                         // Viewer 成功载入后才替换上次地图。
                         if (r.getMethod().equals("POST")) {
                             if (file.equals("accept")) {
-                                Files.move(incoming().toPath(), importedMap().toPath(),
-                                    StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+                                synchronized (MainActivity.this) {
+                                    Files.move(incoming().toPath(), importedMap().toPath(),
+                                        StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+                                    if (incoming().equals(indexedFile)) indexedFile = importedMap();
+                                }
                             } else if (file.equals("discard")) {
                                 Files.deleteIfExists(incoming().toPath());
                             } else return blocked();
@@ -163,15 +182,22 @@ public final class MainActivity extends Activity {
                         if (!r.getMethod().equals("GET")) return blocked();
                         if (file.equals("current/scene.json") || file.equals("incoming/scene.json")) {
                             File html = file.startsWith("incoming/") && incoming().isFile() ? incoming() : selectedMap;
-                            return response("application/json", MapFile.openScene(html));
+                            return response("application/json", MapFile.openScene(html, index(html)));
                         }
                         if (file.startsWith("current/chunks/") || file.startsWith("incoming/chunks/")) {
                             boolean fromIncoming = file.startsWith("incoming/");
-                            File html = fromIncoming && incoming().isFile() ? incoming() : selectedMap;
-                            String rawChunk = android.net.Uri.decode(file.substring(fromIncoming ? 16 : 15));
-                            boolean isImage = rawChunk.startsWith("image:") || rawChunk.startsWith("paired-image:");
-                            String mime = isImage ? "image/png" : "application/json";
-                            return response(mime, MapFile.openChunk(html, rawChunk, !isImage));
+                            synchronized (MainActivity.this) {
+                                File html = fromIncoming && incoming().isFile() ? incoming() : selectedMap;
+                                String chunk = r.getUrl().getLastPathSegment();
+                                var index = index(html);
+                                if (chunk.startsWith("tile:")) {
+                                    return response("text/plain", MapFile.openTile(html, index, chunk,
+                                        r.getUrl().getQueryParameter("offset"), r.getUrl().getQueryParameter("length")));
+                                }
+                                boolean isImage = chunk.startsWith("image:") || chunk.startsWith("paired-image:");
+                                String mime = isImage ? "image/png" : "application/json";
+                                return response(mime, MapFile.openChunk(html, index, chunk, !isImage));
+                            }
                         }
                         if (file.equals("index.html?import")) file = "index.html";
                         if (file.equals("index.html") || file.equals("boot.js") || file.equals("preview-errors.js")

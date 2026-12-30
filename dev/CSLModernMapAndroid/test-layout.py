@@ -4,7 +4,7 @@ import os
 from pathlib import Path
 import base64
 import gzip
-from urllib.parse import unquote, urlparse
+from urllib.parse import parse_qs, unquote, urlparse
 base = Path(__file__).resolve().parent
 out = base/'build/screenshots'
 out.mkdir(parents=True, exist_ok=True)
@@ -42,6 +42,10 @@ def local(r):
     if k.startswith(('current/chunks/', 'incoming/chunks/')):
         cid = unquote(k.split('/chunks/', 1)[1])
         if cid not in chunks: return r.abort()
+        if cid.startswith('tile:'):
+            query = parse_qs(u.query)
+            offset, length = (int(query[key][0]) for key in ('offset', 'length'))
+            return r.fulfill(content_type='text/plain', body=chunks[cid][offset:offset+length])
         raw = base64.b64decode(chunks[cid])
         if cid.startswith(('image:', 'paired-image:')):
             return r.fulfill(content_type='image/png', body=raw)

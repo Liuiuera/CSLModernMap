@@ -948,7 +948,8 @@ class PreviewSceneCompiler:
                 (root / "manifest.json").write_bytes(_json_bytes(manifest))
             report(94, tr("gui.progress.scene.ready"))
             return PreviewSceneBundle(root, scene_id, revision, manifest,
-                                      navigation_session=session)
+                                      navigation_session=session,
+                                      road_intersections=bool(options["style"]["roads"].get("accurate_intersections", True)))
         except Exception:
             shutil.rmtree(root, ignore_errors=True)
             raise
