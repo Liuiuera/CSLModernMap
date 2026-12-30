@@ -78,7 +78,7 @@ namespace CSLModernMap
         public string Description => Metadata("Description");
 
         // Version of the latest published notice.
-        private static readonly Version LatestNoticeVersion = new Version("6.7.5");
+        private static readonly Version LatestNoticeVersion = new Version("6.8.0");
 
         internal override void ShowUpdateNotice()
         {
@@ -88,7 +88,7 @@ namespace CSLModernMap
                 NotificationBase.ShowNotification<ListNotification>(dialog =>
                 {
                     dialog.Title = BaseName + " v" + LatestNoticeVersion;
-                    dialog.AddParas(UpdateNotes.GetString("Changes675"));
+                    dialog.AddParas(UpdateNotes.GetString("Changes680"));
                     dialog.CloseButton.text = AlgernonCommons.Translation.Translations.Translate("UPDATE_ACKNOWLEDGE");
                     dialog.CloseButton.eventClick += (component, click) =>
                     {
