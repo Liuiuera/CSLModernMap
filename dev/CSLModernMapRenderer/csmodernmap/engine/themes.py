@@ -167,10 +167,12 @@ class Themes:
         fields = {key: backend.field_value(key, field.default, style_data=style)
                   for key, field in FIELDS.items()}
         picker.fields(fields)
+        pairing = theme_pairing.appearance_pair(backend, backend.theme_stem)
         result = {
             "theme": backend.theme_stem, "themes": backend.theme_choices(),
             "themeRevision": self.revision(style),
             "themeAppearanceTitle": tr("gui.theme.pair.title"),
+            "themePairingTitle": tr("gui.theme.pair.partner") if pairing.needs_choice else "",
             "themeGroupLabels": {key: tr("gui.theme.pair." + key) for key in ("light", "dark")} | {"personal": tr("gui.theme.personal")},
             "themeLoadError": backend.theme_load_error, "themeUpdate": notice,
             "fields": fields, "fonts": picker.options,
@@ -243,7 +245,17 @@ class Themes:
             sections.extend(key for key in names if key not in SECTION_ORDER)
             result.update(sections=sections, sectionNames=names)
         else:
-            result.update(styleCategories=style_categories(data, defaults, host="winui"),
+            partner = ""
+            needs_choice = False
+            if not new and identity == backend.theme_stem:
+                match = theme_pairing.appearance_pair(backend, identity)
+                needs_choice = match.needs_choice
+                if match.partner:
+                    partner = next(choice["name"] for choice in choices if choice["id"] == match.partner)
+            result.update(themeAppearanceTitle=tr("gui.theme.pair.title"),
+                          themePairingTitle=tr("gui.theme.pair.partner") if partner or needs_choice else "",
+                          themePairingPartner=partner,
+                          styleCategories=style_categories(data, defaults, host="winui"),
                           canUndo=self.can_edit(False), canRedo=self.can_edit(True))
         return result
 

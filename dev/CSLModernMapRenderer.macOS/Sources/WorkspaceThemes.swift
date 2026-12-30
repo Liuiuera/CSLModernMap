@@ -468,6 +468,10 @@ extension InterfaceController {
         let result = try await engine.request("resolveThemeAppearance", [
             "theme": identity, "reason": reason, "dark": dark, "documentEpoch": generation])
         guard generation == epoch, dark == windowDark else { return identity }
+        if result["pairingChanged"] as? Bool == true, !textValue(snapshot["themePairingTitle"]).isEmpty {
+            try await refreshSnapshot()
+            guard generation == epoch, dark == windowDark else { return identity }
+        }
         let options = array(result["options"])
         guard !options.isEmpty else { return textValue(result["theme"]) }
         guard !appearanceDialog else { return identity }
@@ -532,71 +536,50 @@ extension InterfaceController {
             func title(_ key: String) -> String { textValue(labels[key]) }
             let alert = NSAlert()
             alert.messageText = title("title")
-            var views: [NSView] = []
-            func policy(_ key: String, _ actions: [String]) -> [NSButton] {
-                let buttons = actions.map { action -> NSButton in
-                    let button = NSButton(radioButtonWithTitle: title(key + "_" + action), target: nil, action: nil)
-                    button.identifier = NSUserInterfaceItemIdentifier(action)
-                    button.state = action == textValue(state[key]) ? .on : .off
-                    return button
-                }
-                views.append(label(title(key), 13, .semibold))
-                views.append(column(buttons, gap: 4))
-                return buttons
-            }
-            let system = policy("system", ["ask", "switch", "keep"])
-            let manual = policy("manual", ["ask", "keep", "switch"])
             let sync = NSSwitch()
             sync.setAccessibilityLabel(title("sync"))
             sync.state = state["sync"] as? Bool == true ? .on : .off
-            views.append(row([label(title("sync"), 13, .semibold), sync]))
             let hint = NSTextField(wrappingLabelWithString: title("hint"))
             hint.font = .systemFont(ofSize: 12)
             hint.textColor = .secondaryLabelColor
-            hint.preferredMaxLayoutWidth = 360
-            views.append(hint)
-            func menu(_ heading: String, _ items: [String], _ index: Int) -> NSPopUpButton {
-                let box = NSPopUpButton(frame: .zero, pullsDown: false)
-                box.addItems(withTitles: items)
-                box.selectItem(at: index)
-                box.widthAnchor.constraint(lessThanOrEqualToConstant: 360).isActive = true
-                views.append(label(heading))
-                views.append(box)
-                return box
-            }
-            let personal = state["personal"] as? Bool == true
-            let candidates = array(state["candidates"])
-            var role: NSPopUpButton?, partner: NSPopUpButton?
-            if personal {
-                role = menu(title("current") + " · " + textValue(state["name"]),
-                            [title("light"), title("dark")], state["dark"] as? Bool == true ? 1 : 0)
-                let index = candidates.firstIndex { textValue($0["id"]) == textValue(state["partner"]) }
-                partner = menu(title("partner"), [title("none")] + candidates.map { textValue($0["name"]) },
-                               (index ?? -1) + 1)
-            }
-            views.append(ActionButton(title("reset")) {
-                for group in [manual, system] {
-                    for (index, button) in group.enumerated() { button.state = index == 0 ? .on : .off }
-                }
-                sync.state = .off
-            })
-            let content = column(views, gap: 6)
+            hint.preferredMaxLayoutWidth = 320
+            let content = column([row([label(title("sync"), 13, .semibold), sync]), hint], gap: 6)
             content.frame.size = content.fittingSize
             alert.accessoryView = content
             alert.addButton(withTitle: title("save"))
             alert.addButton(withTitle: title("cancel"))
             guard await alert.beginSheetModal(for: window) == .alertFirstButtonReturn, generation == epoch else { return }
-            guard let manualAction = manual.first(where: { $0.state == .on })?.identifier?.rawValue,
-                  let systemAction = system.first(where: { $0.state == .on })?.identifier?.rawValue else { return }
-            var settings: JSON = ["documentEpoch": generation, "sync": sync.state == .on,
-                                  "manual": manualAction, "system": systemAction]
-            if let role, let partner {
-                settings["theme"] = state["theme"]
-                settings["dark"] = role.indexOfSelectedItem == 1
-                let index = partner.indexOfSelectedItem
-                settings["partner"] = index > 0 ? textValue(candidates[index - 1]["id"]) : ""
-            }
-            _ = try await engine.request("setThemeAppearance", settings)
+            _ = try await engine.request("setThemeAppearance", ["documentEpoch": generation, "sync": sync.state == .on])
+        }
+    }
+
+    func showThemePairing() {
+        guard !appearanceDialog else { return }
+        appearanceDialog = true
+        run { [self] in
+            defer { appearanceDialog = false }
+            let generation = epoch
+            let state = try await engine.request("getThemeAppearance")
+            guard generation == epoch else { return }
+            let candidates = array(state["candidates"])
+            guard candidates.count > 1 else { return }
+
+            let labels = object(state["labels"])
+            let alert = NSAlert()
+            alert.messageText = textValue(labels["partner"])
+            alert.informativeText = textValue(state["name"])
+            let choices = NSPopUpButton(frame: .zero, pullsDown: false)
+            choices.setAccessibilityLabel(textValue(labels["partner"]))
+            choices.addItems(withTitles: candidates.map { textValue($0["name"]) })
+            choices.frame.size = choices.fittingSize
+            alert.accessoryView = choices
+            alert.addButton(withTitle: textValue(labels["save"]))
+            alert.addButton(withTitle: textValue(labels["cancel"]))
+            guard await alert.beginSheetModal(for: window) == .alertFirstButtonReturn, generation == epoch,
+                  candidates.indices.contains(choices.indexOfSelectedItem) else { return }
+            _ = try await engine.request("setThemeAppearance", ["documentEpoch": generation,
+                "theme": textValue(state["theme"]), "partner": textValue(candidates[choices.indexOfSelectedItem]["id"])])
+            try await refreshSnapshot()
         }
     }
 }

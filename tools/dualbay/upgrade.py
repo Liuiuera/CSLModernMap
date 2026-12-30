@@ -68,6 +68,9 @@ def check_legacy(user, original, profile, theme, state):
 
 def public_profile(parent, key, profile, *, apply=False):
     folder = parent.folder / key
+    if key == "6.7.5-apply":
+        profile = deepcopy(profile)
+        profile["settings"]["values"].update(layer_district=True, layer_zone=True)
     user = seed(folder, profile)
     original = {p.name: p.read_bytes() for p in user.glob("*.json")}
     legacy = profile["settings"]["version"] == 3
@@ -80,6 +83,8 @@ def public_profile(parent, key, profile, *, apply=False):
         ids = {p["id"] for p in state["themes"] if not p["builtin"]}
         assert not state["themeLoadError"] and identity in ids and len(ids) == 1 + ("yaml" in profile)
         assert not state["layers"]["building"] and state["layers"]["water"]
+        if key == "6.7.5-apply":
+            assert not state["layers"]["district"] and state["layers"]["zone"]
         theme = engine.call("getThemeDraft")["data"]
         assert theme["water"]["color"] == "#125FAD"
         if legacy:
@@ -135,6 +140,10 @@ def public_profile(parent, key, profile, *, apply=False):
         if apply:
             assert yaml.safe_load(copies[0].read_bytes()) == old
             updated = deepcopy(old)
+            for field in ("land_use", "procedural_objects"):
+                updated.pop(field, None)
+            for field in ("district", "zone"):
+                updated.get(field, {}).pop("enabled", None)
             updated["poi_icons"]["bg_circle_size"] = 26
             if not latest:
                 updated["railway"] = expected["railway"]
@@ -150,6 +159,7 @@ def public_profile(parent, key, profile, *, apply=False):
         assert {p["id"] for p in again["themes"] if not p["builtin"]} == ids
         assert reopened.call("getThemeDraft")["data"] == expected
         assert not again["layers"]["building"] and again["transitOptions"] == state["transitOptions"]
+        assert all(again["layers"][layer] == state["layers"][layer] for layer in ("district", "zone"))
     assert backups(user) == preserved and not (user / JOURNAL).exists()
     assert read(user / "settings.json")["values"]["user_themes"] == settings["values"]["user_themes"]
     parent.record("upgrade", key, source=profile["source"], themes=len(ids), restarted=True,

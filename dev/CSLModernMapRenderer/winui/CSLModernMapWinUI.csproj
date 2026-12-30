@@ -35,6 +35,7 @@
     <EmbeddedResource Include="..\..\..\version.json" LogicalName="CSLModernMap.version.json" />
     <Content Include="..\resources\i18n\languages.json" Link="Assets\languages.json" CopyToOutputDirectory="PreserveNewest" />
     <PackageReference Include="Microsoft.WindowsAppSDK.WinUI" Version="1.8.260803003" />
+    <PackageReference Include="Microsoft.Graphics.Win2D" Version="1.4.0" />
     <PackageReference Include="RibbonSpace.WinUI" Version="1.1.0" />
     <!-- RibbonSpace 带入总元包；所需组件由上面的 WinUI 引用提供。 -->
     <PrunePackageReference Include="Microsoft.WindowsAppSDK" Version="1.8.260921001" />
@@ -62,6 +63,7 @@
     <RmpSource Include="..\..\third_party\rmp\RMP-IMAGE-TERMS.txt" />
     <RmpSource Include="..\..\third_party\rmp\public\station-previews\*.svg" />
     <Content Include="..\..\..\LICENSES\RibbonSpace-MIT.txt" Link="Assets\Licenses\RibbonSpace-MIT.txt" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\..\LICENSES\Win2D-MIT.txt" Link="Assets\Licenses\Win2D-MIT.txt" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\..\..\LICENSE" Link="Assets\Licenses\LICENSE" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\..\..\LICENSING.md" Link="Assets\Licenses\LICENSING.md" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\..\..\THIRD_PARTY_NOTICES.md" Link="Assets\Licenses\THIRD_PARTY_NOTICES.md" CopyToOutputDirectory="PreserveNewest" />

@@ -58,6 +58,7 @@ internal sealed partial class ThemeEditorDialog
         _saved = JsonNode.Parse(draft.GetProperty("savedData").GetRawText())!.AsObject();
         _undoStack.Clear(); _redoStack.Clear(); _inputRecoveryNotice = null;
         ReadHistory(draft); _operationStatus = ""; _pendingInput = _writeRejected = false;
+        UpdateThemePairingCommand();
         if (_focusPath is not null && !Categories.TryGetProperty(_focusPath, out _) && Node(_focusPath.Split('.')) is null)
             _focusPath = _roadLevel = null;
         UpdateThemeChoices(); RebuildNavigation(); RebuildFields(); UpdateHistoryButtons(); UpdateStatus();
@@ -70,7 +71,7 @@ internal sealed partial class ThemeEditorDialog
         if (value) _currentAction ??= new(TaskCreationOptions.RunContinuationsAsynchronously);
         else { _currentAction?.TrySetResult(); _currentAction = null; }
         _themeChoice.IsEnabled = _embeddedProperties.IsEnabled = _navigation.IsEnabled = !value && !_invalidated;
-        if (!IsEmbedded) _fieldsScroll.IsEnabled = !value && !_invalidated;
+        if (!IsEmbedded) _themeSettings.IsEnabled = _pairTheme.IsEnabled = _fieldsScroll.IsEnabled = !value && !_invalidated;
         foreach (var command in _commands.Children.OfType<Control>()) command.IsEnabled = !value;
         UpdateHistoryButtons(); UpdateStatus();
     }
@@ -290,6 +291,7 @@ internal sealed partial class ThemeEditorDialog
             var rebased = MergeInput(sent, _working, accepted);
             var redraw = !JsonNode.DeepEquals(rebased, _working);
             _working = rebased;
+            UpdateThemePairingCommand();
             ReadHistory(draft); UpdateThemeChoices(); UpdateHistoryButtons();
             if (redraw && !_pendingInput) RebuildFields();
             _writeRejected = false; _operationStatus = ""; UpdateStatus();

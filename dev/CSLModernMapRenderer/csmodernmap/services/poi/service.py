@@ -193,6 +193,8 @@ def _transport_stops(mapdata: Any, params: POIJobParams, *, session=None, statio
 
 
 def _collect_buildings(mapdata, zones, game, params, facility_catalog) -> list[POI]:
+    from ...natural_landscape import is_natural_landscape
+
     result: list[POI] = []
     area_owners = {
         owner for park_id, park in zones.items()
@@ -202,7 +204,7 @@ def _collect_buildings(mapdata, zones, game, params, facility_catalog) -> list[P
     for building in mapdata.buildings:
         building_id = building.id
         group = facility_catalog.group_for_building(building_id)
-        if building_id in area_owners:
+        if building_id in area_owners or is_natural_landscape(building, game):
             continue
         # 区域已代表主建筑时，明确的内部建筑仍保留各自 POI。
         if (group is not None

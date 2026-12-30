@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import threading
 
-from . import file_jobs, tasks
+from . import file_jobs, tasks, theme_pairing
 from ..preview_scene import preview_source_signatures
 from ..system_info import automatic_antialias
 
@@ -62,11 +62,7 @@ def render_interchanges(self, callbacks, *, request, target) -> bool:
     return self._submit_image_file_job(job, target, callbacks)
 
 
-def _web_scene(backend, request):
-    """复用同一会话的完整场景，底图或来源发生变化时独立编译。"""
-    bundle = backend._preview_bundle if backend._preview_bundle_session is backend.session else None
-    data = request.theme_snapshot["data"]
-    frozen = request.render_snapshot
+def _web_theme(backend, frozen, data):
     style = backend._preview_style(data, profiles=frozen["preview_profiles"],
                                    visibility=frozen["poi_visibility_snapshot"])
     bounds = tuple(frozen["region"])
@@ -74,28 +70,43 @@ def _web_scene(backend, request):
     symbols = frozen["view"]["mode"] == "map" if backend.split_map_symbols else None
     theme = backend._preview_theme(style, options, symbols)
     preview_source_signatures(style, options, prepare=True)
+    return style, options, theme
+
+
+def _web_scene(backend, request, include_paired_theme):
+    """复用同一会话的完整场景，底图或来源发生变化时独立编译。"""
+    bundle = backend._preview_bundle if backend._preview_bundle_session is backend.session else None
+    frozen = request.render_snapshot
+    style, options, theme = _web_theme(backend, frozen, request.theme_snapshot["data"])
     compile_full = (bundle is None or bundle.manifest.get("completion") == "base"
                     or bundle.manifest["sourceSignatures"] != options["sourceSignatures"])
+    alternative = None
+    identity = request.theme_snapshot["name"]
+    if include_paired_theme:
+        match = theme_pairing.appearance_pair(backend, identity)
+        if match.partner:
+            alternative = (*_web_theme(backend, frozen, backend.theme_data(match.partner)), not match.dark)
     return {
         "bundle": bundle, "revision": bundle.revision if bundle is not None else backend._preview_revision,
-        "style": style, "options": options, "theme": theme, "region": bounds,
+        "style": style, "options": options, "theme": theme, "region": tuple(frozen["region"]),
         "compile_session": backend.session.for_background_render() if compile_full else None,
+        "alternative": alternative,
     }
 
 
-def web_job_inputs(self, request):
+def web_job_inputs(self, request, *, include_paired_theme=True):
     frozen = request.render_snapshot
     output = frozen["output_profile"]
     return dict(document=self.session.document, target=request.target,
                 visibility=request.layer_snapshot, rotation=output["rotation"], view=frozen["view"],
-                quality=output["htmlQuality"], **_web_scene(self, request))
+                quality=output["htmlQuality"], **_web_scene(self, request, include_paired_theme))
 
 
-def export_web(self, request, callbacks) -> bool:
+def export_web(self, request, callbacks, *, include_paired_theme=True) -> bool:
     if self.session is None or self._busy:
         return False
     task = file_jobs.web_job(
         self._post, callbacks, threading.Event(), lambda: tasks.finish_render(self),
-        **web_job_inputs(self, request))
+        **web_job_inputs(self, request, include_paired_theme=include_paired_theme))
     tasks.begin_render(self, task.thread, file_job=task)
     return task.start()

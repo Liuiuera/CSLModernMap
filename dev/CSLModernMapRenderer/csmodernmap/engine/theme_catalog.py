@@ -329,8 +329,8 @@ def acknowledge_theme_update(backend, apply, identity, revision, source_digest, 
     record = records[identity] = records[identity].copy()
     if apply:
         import yaml
+        raw = yaml.safe_dump(record["data"], allow_unicode=True, sort_keys=False).encode("utf-8")
         record["data"] = theme_preset_update.apply_changes(data, notice["changes"])
-        raw = yaml.safe_dump(data, allow_unicode=True, sort_keys=False).encode("utf-8")
         backend._backup_theme(f"preset-{hashlib.sha256(raw).hexdigest()}.yaml", raw)
         record["base"] = None
     record.update(presetUpdateRevision=revision, presetUpdateDecision="applied" if apply else "kept",

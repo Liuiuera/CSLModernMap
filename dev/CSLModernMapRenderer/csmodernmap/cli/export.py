@@ -157,7 +157,7 @@ def plan(request, args):
     view = request.context.value
     data = dict(status="planned", target=request.target, format=request.format.lower(), view=view,
                 theme=args.theme, bounds=job["region"], rotation=profile["rotation"],
-                layers=[item.key for item in layers(view) if request.layer_snapshot[item.settings_key]])
+                layers=[item.key for item in layers(view) if request.layer_snapshot.get(item.settings_key, False)])
     if request.context == ContextMode.TRANSIT:
         opts = job["view"]["options"] if request.format == "HTML" else job["opts"]
         data.update(lineIds=opts.get("line_ids"), transitTypes=opts["types"], transitMask=opts["transit_mask"])
@@ -185,11 +185,11 @@ def write_image(backend, job, target, overwrite, warnings):
     return size
 
 
-def write(backend, request, overwrite, warnings):
+def write(backend, request, overwrite, warnings, *, include_paired_theme=True):
     if request.format in ("PNG", "GIF"):
         return write_image(backend, request.render_snapshot, request.target, overwrite, warnings)
     task = file_jobs.web_job(None, {}, threading.Event(), None,
-                             **file_export.web_job_inputs(backend, request))
+                             **file_export.web_job_inputs(backend, request, include_paired_theme=include_paired_theme))
     size, roads = task.run_sync(overwrite=overwrite)
     warnings.extend(exports.result_warnings({}, road_order=roads))
     return size
@@ -250,7 +250,8 @@ def export_map(args, warnings):
                 request = capture(backend, args, target, context, fmt, options, capability, warnings)
                 data = plan(request, args)
                 if not args.dry_run:
-                    data.update(status="written", bytes=write(backend, request, args.overwrite, warnings))
+                    data.update(status="written", bytes=write(backend, request, args.overwrite, warnings,
+                                                              include_paired_theme=args.theme in PRESET_LABELS))
             if changes:
                 data["themeOverrides"] = changes
             return data

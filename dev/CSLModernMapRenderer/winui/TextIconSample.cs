@@ -1,31 +1,37 @@
+using System.Numerics;
+using Microsoft.Graphics.Canvas;
+using Microsoft.Graphics.Canvas.Geometry;
+using Microsoft.Graphics.Canvas.Text;
+using Microsoft.UI.Composition;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
-using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Hosting;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Imaging;
 using Microsoft.UI.Xaml.Shapes;
 using Windows.Foundation;
+using Windows.UI;
 
 namespace CSLModernMapWinUI;
 
 internal sealed class TextIconSample : UserControl
 {
-    private static readonly (int X, int Y)[] HaloOffsets =
-        [(-1, -1), (0, -1), (1, -1), (-1, 0), (1, 0), (-1, 1), (0, 1), (1, 1)];
-
-    private readonly StackPanel _foreground = new()
-        { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
-            Spacing = 2, Padding = new Thickness(8, 0, 8, 0) };
-    private readonly Grid _label = new();
-    private readonly TextBlock _text;
-    private readonly TextBlock[] _halo;
+    private readonly record struct LabelStyle(string Font, float Size, Color Fill, float Stroke, Color Outline);
+    private readonly Canvas _foreground = new() { IsHitTestVisible = false };
+    private readonly string _kind;
+    private readonly string _name;
     private readonly FrameworkElement? _symbol;
     private readonly string? _asset;
+    private ShapeVisual? _labelVisual;
+    private LabelStyle? _label;
+    private float _symbolSize;
     private string? _iconSet;
 
     internal TextIconSample(string kind, string name)
     {
+        _kind = kind;
+        _name = name;
         Height = 74;
         HorizontalContentAlignment = HorizontalAlignment.Stretch;
         VerticalContentAlignment = VerticalAlignment.Stretch;
@@ -43,58 +49,126 @@ internal sealed class TextIconSample : UserControl
         {
             _symbol = new Ellipse { Fill = Brush("#FFFFFF"), Stroke = Brush("#317C9E"), StrokeThickness = 2,
                 HorizontalAlignment = HorizontalAlignment.Center };
-            _foreground.Orientation = Orientation.Horizontal;
-            _foreground.Spacing = 5;
         }
         if (_symbol is not null) _foreground.Children.Add(_symbol);
-        _foreground.Children.Add(_label);
-        TextBlock Text() => new() { Text = name, TextWrapping = TextWrapping.Wrap, MaxLines = 2,
-            TextTrimming = TextTrimming.CharacterEllipsis, TextAlignment = TextAlignment.Center,
-            VerticalAlignment = VerticalAlignment.Center };
-        _halo = HaloOffsets.Select(_ => Text()).ToArray();
-        foreach (var copy in _halo)
-        {
-            AutomationProperties.SetAccessibilityView(copy, AccessibilityView.Raw);
-            _label.Children.Add(copy);
-        }
-        _text = Text(); _label.Children.Add(_text);
-        if (kind == "road")
-        {
-            _label.RenderTransformOrigin = new Point(.5, .5);
-            _label.RenderTransform = new RotateTransform { Angle = -8 };
-        }
+        _foreground.SizeChanged += (_, _) => DrawForeground();
     }
 
     internal void Update(bool showSymbol, bool showName, string font, double size, string color,
         double stroke, string outline, double symbolSize, string iconSet)
     {
+        var visibleSymbolSize = _symbol is not null && showSymbol && symbolSize > 0
+            ? (float)Math.Clamp(symbolSize, 1, 42) : 0;
         if (_symbol is not null)
         {
-            _symbol.Visibility = showSymbol && symbolSize > 0 ? Visibility.Visible : Visibility.Collapsed;
-            _symbol.Width = _symbol.Height = Math.Clamp(symbolSize, 1, 42);
+            _symbol.Visibility = visibleSymbolSize > 0 ? Visibility.Visible : Visibility.Collapsed;
+            _symbol.Width = _symbol.Height = visibleSymbolSize;
             if (_symbol is Image image && _iconSet != iconSet)
             {
                 _iconSet = iconSet;
                 image.Source = new BitmapImage(new Uri($"ms-appx:///Assets/TextIconSamples/{iconSet}/mi-{_asset}.png"));
             }
         }
-        _label.Visibility = showName && size > 0 ? Visibility.Visible : Visibility.Collapsed;
-        var family = new FontFamily(font);
-        foreach (var copy in _halo.Append(_text))
+        LabelStyle? label = showName && size > 0
+            ? new(font, (float)Math.Clamp(size, 1, 36), AppearanceControls.ParseColor(color),
+                (float)Math.Clamp(stroke, 0, 5), AppearanceControls.ParseColor(outline))
+            : null;
+        if (_label == label && _symbolSize == visibleSymbolSize) return;
+        _label = label;
+        _symbolSize = visibleSymbolSize;
+        AutomationProperties.SetName(this, label is null ? "" : _name);
+        DrawForeground();
+    }
+
+    private void DrawForeground()
+    {
+        var size = new Vector2((float)_foreground.ActualWidth, (float)_foreground.ActualHeight);
+        if (size.X <= 0 || size.Y <= 0) return;
+
+        var horizontal = _kind == "station";
+        var axis = horizontal ? Vector2.UnitX : Vector2.UnitY;
+        var gap = horizontal ? 5f : 2f;
+        var symbolSpan = _symbolSize > 0 ? _symbolSize + gap : 0;
+        var labelSize = Vector2.Zero;
+        if (_label is { } label)
+            labelSize = DrawLabel(label, size, axis * symbolSpan);
+        else if (_labelVisual is not null)
+            _labelVisual.IsVisible = false;
+
+        if (_symbol is not null && _symbolSize > 0)
         {
-            copy.FontFamily = family;
-            copy.FontSize = Math.Clamp(size, 1, 36);
+            var labelSpan = horizontal ? labelSize.X : labelSize.Y;
+            var origin = (size - new Vector2(_symbolSize)) / 2;
+            if (labelSpan > 0) origin -= axis * ((labelSpan + gap) / 2);
+            Canvas.SetLeft(_symbol, origin.X);
+            Canvas.SetTop(_symbol, origin.Y);
         }
-        _text.Foreground = Brush(color);
-        var halo = Brush(outline);
-        var radius = Math.Min(stroke, 5);
-        for (var i = 0; i < _halo.Length; i++)
+    }
+
+    private Vector2 DrawLabel(LabelStyle label, Vector2 size, Vector2 symbolSpan)
+    {
+        var available = size - symbolSpan - new Vector2(16, 6);
+        if (available.X <= 0 || available.Y <= 0)
         {
-            _halo[i].Visibility = radius > 0 ? Visibility.Visible : Visibility.Collapsed;
-            _halo[i].Foreground = halo;
-            var (x, y) = HaloOffsets[i];
-            _halo[i].RenderTransform = new TranslateTransform { X = x * radius, Y = y * radius };
+            if (_labelVisual is not null) _labelVisual.IsVisible = false;
+            return Vector2.Zero;
         }
+        var textWidth = Math.Max(1, available.X - 2 * label.Stroke);
+        var textHeight = Math.Max(1, available.Y - 2 * label.Stroke);
+        using var format = new CanvasTextFormat
+        {
+            FontFamily = label.Font, FontSize = label.Size,
+            HorizontalAlignment = CanvasHorizontalAlignment.Center,
+            WordWrapping = CanvasWordWrapping.Wrap,
+            TrimmingGranularity = CanvasTextTrimmingGranularity.Character,
+            TrimmingSign = CanvasTrimmingSign.Ellipsis,
+        };
+        using var layout = new CanvasTextLayout(CanvasDevice.GetSharedDevice(), _name, format, textWidth, textHeight);
+        var lines = layout.LineMetrics;
+        if (lines.Length > 2)
+            layout.RequestedSize = new Size(textWidth, Math.Min(textHeight, lines[0].Height + lines[1].Height));
+
+        using var geometry = CanvasGeometry.CreateText(layout);
+        var bounds = geometry.ComputeBounds();
+        var inkSize = new Vector2((float)bounds.Width, (float)bounds.Height) + new Vector2(2 * label.Stroke);
+        if (bounds.Width <= 0 || bounds.Height <= 0)
+        {
+            if (_labelVisual is not null) _labelVisual.IsVisible = false;
+            return Vector2.Zero;
+        }
+
+        var compositor = ElementCompositionPreview.GetElementVisual(_foreground).Compositor;
+        var path = compositor.CreatePathGeometry(new CompositionPath(geometry));
+        var group = compositor.CreateContainerShape();
+        // Paint the outline underneath the fill so thin glyphs keep their original weight.
+        if (label.Stroke > 0)
+        {
+            var outline = compositor.CreateSpriteShape(path);
+            outline.StrokeBrush = compositor.CreateColorBrush(label.Outline);
+            outline.StrokeThickness = 2 * label.Stroke;
+            outline.StrokeLineJoin = CompositionStrokeLineJoin.Round;
+            group.Shapes.Add(outline);
+        }
+        var fill = compositor.CreateSpriteShape(path);
+        fill.FillBrush = compositor.CreateColorBrush(label.Fill);
+        group.Shapes.Add(fill);
+
+        var factor = Math.Min(1, Math.Min(available.X / inkSize.X, available.Y / inkSize.Y));
+        var center = new Vector2((float)(bounds.X + bounds.Width / 2), (float)(bounds.Y + bounds.Height / 2));
+        group.CenterPoint = center;
+        group.Offset = (size + symbolSpan) / 2 - center;
+        group.Scale = new Vector2(factor);
+        group.RotationAngleInDegrees = _kind == "road" ? -8 : 0;
+        if (_labelVisual is null)
+        {
+            _labelVisual = compositor.CreateShapeVisual();
+            ElementCompositionPreview.SetElementChildVisual(_foreground, _labelVisual);
+        }
+        _labelVisual.Size = size;
+        _labelVisual.Shapes.Clear();
+        _labelVisual.Shapes.Add(group);
+        _labelVisual.IsVisible = true;
+        return inkSize * factor;
     }
 
     private static Canvas MapBackground(string kind)

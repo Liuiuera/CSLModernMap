@@ -1,17 +1,18 @@
 """深浅主题配对、两类提示偏好及增量编辑。"""
 from copy import deepcopy
+from typing import NamedTuple
 
 from .. import pixel_sizes, theme_library
 from ..fonts import FontPicker
 from ..i18n import tr
 from ..theme_contract import validate_theme_values
 
-DEFAULTS = {"sync": False, "manual": "ask", "system": "ask", "pairs": {}}
+DEFAULTS = {"sync": True, "manual": "ask", "system": "ask", "pairs": {}}
 ACTIONS = ("ask", "switch", "keep")
 # “system” 沿用已存的偏好键。客户端传入的是当前窗口的实际外观。
-LABELS = ("title", "light", "dark", "sync", "hint", "manual", "system",
-          "system_ask", "system_switch", "system_keep", "manual_ask", "manual_keep", "manual_switch",
-          "reset", "none", "partner", "current", "save", "cancel")
+LABELS = ("title", "sync", "hint", "partner", "save", "cancel")
+SWITCH_LABELS = ("manual", "system", "reset", *(f"{reason}_{action}"
+                 for reason in ("manual", "system") for action in ACTIONS))
 
 
 def preferences(values):
@@ -46,22 +47,70 @@ def pair_for(pairs, identity):
     return next(((light, dark) for light, dark in pairs.items() if dark == identity), None)
 
 
+class Pairing(NamedTuple):
+    dark: bool = False
+    linked: str | None = None
+    candidates: tuple[str, ...] = ()
+    preset: str | None = None
+
+    @property
+    def partner(self):
+        return self.candidates[0] if len(self.candidates) == 1 else self.linked
+
+    @property
+    def needs_choice(self):
+        return len(self.candidates) > 1
+
+
+def preset_match(backend, pairs, source):
+    from .theme_catalog import BUILTIN_PAIRS
+
+    pair = pair_for(BUILTIN_PAIRS, source)
+    if not pair:
+        return Pairing(dark=source == "dark")
+    dark = source == pair[1]
+    preset = pair[0 if dark else 1]
+    occupied = set(pairs) | set(pairs.values())
+    candidates = tuple(key for key in backend.user_themes
+                       if key not in occupied and backend.theme_preset_origin(key) == preset)
+    return Pairing(dark, candidates=candidates, preset=preset)
+
+
+def appearance_pair(backend, identity):
+    """只查询配对关系。唯一候选在切换或编辑时才保存。"""
+    from .theme_catalog import BUILTIN_PAIRS, DARK_BASES, PRESET_LABELS
+
+    if backend._theme_migration_aborted:
+        return Pairing()
+    if identity in PRESET_LABELS:
+        return Pairing(identity == "dark" or identity in DARK_BASES,
+                       DARK_BASES.get(identity) or BUILTIN_PAIRS.get(identity))
+    pairs = preferences(backend._settings["values"])["pairs"]
+    pair = pair_for(pairs, identity)
+    if pair:
+        dark = identity == pair[1]
+        return Pairing(dark, pair[0 if dark else 1])
+    return preset_match(backend, pairs, backend.theme_preset_origin(identity))
+
+
+def remember_pair(values, identity, partner, is_dark):
+    settings = preferences(values)
+    light, dark = (partner, identity) if is_dark else (identity, partner)
+    values["theme_appearance"] = dict(settings, pairs=settings["pairs"] | {light: dark})
+
+
 def info(backend):
+    if backend._theme_migration_aborted:
+        raise ValueError(backend.theme_load_error)
     settings = preferences(backend._settings["values"])
     current = backend.theme_stem
-    pairs = settings["pairs"]
-    pair = pair_for(pairs, current)
-    occupied = (set(pairs) | set(pairs.values())).difference(pair or ())
-    candidates = [{"id": key, "name": record["name"]} for key, record in backend.user_themes.items()
-                  if key != current and key not in occupied]
-    dark = bool(pair and current == pair[1])
-    if not pair and current in backend.user_themes:
-        dark = backend.current_style_data().get("canvas", {}).get("dark_overlays", False)
+    match = appearance_pair(backend, current)
+    candidates = [{"id": key, "name": backend.user_themes[key]["name"]} for key in match.candidates]
     return {**{key: settings[key] for key in ("sync", "manual", "system")},
             "theme": current, "name": backend.theme_display(),
-            "personal": current in backend.user_themes, "dark": dark,
-            "partner": pair[0 if dark else 1] if pair else "", "candidates": candidates,
-            "labels": {key: tr("gui.theme.pair." + key) for key in LABELS}}
+            "dark": match.dark,
+            "partner": match.partner or "", "candidates": candidates,
+            "labels": {key: tr("gui.theme.pair." + key) for key in (*LABELS, *SWITCH_LABELS)}}
 
 
 def configure(backend, params):
@@ -70,21 +119,15 @@ def configure(backend, params):
     _validate_options(params)
     values = backend._collect_settings_values()
     settings = preferences(values) | {key: params[key] for key in ("sync", "manual", "system") if key in params}
-    if "partner" in params:
-        current, dark, partner = params["theme"], params["dark"], params["partner"]
-        if current != backend.theme_stem or current not in backend.user_themes or type(dark) is not bool:
-            raise ValueError("Expected the selected personal theme")
-        pairs = settings["pairs"] = settings["pairs"].copy()
-        old = pair_for(pairs, current)
-        if old:
-            del pairs[old[0]]
-        if partner != "":
-            if (not isinstance(partner, str) or partner not in backend.user_themes or partner == current
-                    or pair_for(pairs, partner)):
-                raise ValueError("Expected an unpaired personal theme")
-            light_id, dark_id = (partner, current) if dark else (current, partner)
-            pairs[light_id] = dark_id
     values["theme_appearance"] = settings
+    if "partner" in params:
+        current, partner = params.get("theme"), params["partner"]
+        if current != backend.theme_stem or current not in backend.user_themes:
+            raise ValueError("Expected the selected personal theme")
+        match = appearance_pair(backend, current)
+        if partner not in match.candidates:
+            raise ValueError("Expected an unpaired theme from the corresponding preset")
+        remember_pair(values, current, partner, match.dark)
     backend._save_theme_library(values, backend.theme_stem)
     return {"saved": True}
 
@@ -93,32 +136,39 @@ def resolve(backend, params):
     identity, dark, reason = params["theme"], params["dark"], params["reason"]
     if reason not in ("manual", "system") or type(dark) is not bool:
         raise ValueError("Invalid map appearance request")
-    settings = preferences(backend._settings["values"])
-    from .theme_catalog import BUILTIN_PAIRS, PRESET_LABELS, theme_choice
+    from .theme_catalog import PRESET_LABELS, theme_choice
     if not isinstance(identity, str) or (identity not in PRESET_LABELS and identity not in backend.user_themes):
         raise ValueError("Unknown theme")
-    pair = pair_for(BUILTIN_PAIRS if identity in PRESET_LABELS else settings["pairs"], identity)
-    action = settings[reason]
-    if not pair or pair[int(dark)] == identity or action == "keep":
-        return {"theme": identity}
-    target = pair[int(dark)]
+    result = {"theme": identity}
+    match = appearance_pair(backend, identity)
+    target = match.partner
+    if not target:
+        return result
+    if not match.linked:
+        values = backend._collect_settings_values()
+        remember_pair(values, identity, target, match.dark)
+        backend._save_theme_library(values, backend.theme_stem)
+        result["pairingChanged"] = True
+    action = preferences(backend._settings["values"])[reason]
+    if match.dark == dark or action == "keep":
+        return result
     if action == "switch":
-        return {"theme": target}
+        return {**result, "theme": target}
     manual = reason == "manual"
 
     def label(key, **fields):
         return tr("gui.theme.pair." + key, **fields)
 
-    def option(key, button):
+    def option(key, is_dark, button):
         theme = theme_choice(backend, key)
-        mode = label("dark" if key == pair[1] else "light")
+        mode = label("dark" if is_dark else "light")
         return {**theme, "mode": mode, "button": label(button, mode=mode),
                 "preference": "keep" if manual and key == identity else "switch"}
 
     # 窗口提示的勾选框始终表示以后自动跟随，手选提示才记忆本次按钮。
-    source = option(identity, "selected" if manual else "retain")
-    matching = option(target, "matching" if manual else "use")
-    return {"theme": identity, "alternative": target,
+    source = option(identity, match.dark, "selected" if manual else "retain")
+    matching = option(target, dark, "matching" if manual else "use")
+    return {**result, "alternative": target,
             "options": [source, matching] if manual else [matching, source],
             "title": label("manual_title", name=source["galleryName"]) if manual else label("system_title"),
             "message": (label("manual_message", mode=source["mode"], window=matching["mode"]) if manual else
@@ -187,16 +237,22 @@ def sync_edit(backend, values, identity, base_id, creating):
     if not settings["sync"]:
         return
     records = values["user_themes"]
-    from .theme_catalog import BUILTIN_PAIRS, PRESET_LABELS
+    from .theme_catalog import PRESET_LABELS
     original = base_id if creating else identity
-    pair = pair_for(BUILTIN_PAIRS if creating else settings["pairs"], original)
-    if not pair:
+    match = (preset_match(backend, settings["pairs"], base_id) if creating
+             else appearance_pair(backend, identity))
+    sibling = match.partner
+    create_other = creating and not sibling and not match.needs_choice
+    if create_other:
+        sibling = match.preset
+    if not sibling:
         return
-    sibling = pair[1] if original == pair[0] else pair[0]
+    if not create_other and not match.linked:
+        remember_pair(values, identity, sibling, match.dark)
     before = backend.theme_data(original)
     edited = records[identity]["data"]
     changes = dict(_changes(before, edited))
-    if not creating and not changes:
+    if not create_other and not changes:
         return
     data = backend.theme_data(sibling)
     # 同步同名分组的字段。个人主题可能没有某类道路，不能只凭一项宽度创建不完整的道路样式。
@@ -210,13 +266,11 @@ def sync_edit(backend, values, identity, base_id, creating):
         else:
             target[field] = value
     validate_theme_values(data)
-    if creating:
+    if create_other:
         name = theme_library.unique_name(tr(PRESET_LABELS[sibling]) + " · " + tr("gui.theme.personal"),
                                          [record["name"] for record in records.values()])
         other = theme_library.new_id()
         records[other] = backend._personal_record(name, data, sibling)
-        settings = values["theme_appearance"] = deepcopy(settings)
-        light, dark = (identity, other) if original == pair[0] else (other, identity)
-        settings["pairs"][light] = dark
+        remember_pair(values, identity, other, match.dark)
     else:
         records[sibling] = dict(records[sibling], data=data, base=None)

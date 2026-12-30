@@ -1,4 +1,4 @@
-import type {ExpressionSpecification, GeoJSONSource, GeoJSONFeatureDiff} from 'maplibre-gl';
+import type {ExpressionSpecification, GeoJSONSource} from 'maplibre-gl';
 
 type PointFeature = GeoJSON.Feature<GeoJSON.Point, Record<string, any>>;
 
@@ -17,17 +17,14 @@ export function syncPoiSource(source: GeoJSONSource | undefined, features: PoiFe
     source.setData({type: 'FeatureCollection', features});
     return;
   }
-  const add: PoiFeature[] = [], remove: string[] = [], update: GeoJSONFeatureDiff[] = [];
+  const add: PoiFeature[] = [], remove: string[] = [];
   for (const id of previous.keys()) if (!next.has(id)) remove.push(id);
   for (const [id, feature] of next) {
     const old = previous.get(id);
-    if (!old) add.push(feature);
-    else if (old !== feature && JSON.stringify(old) !== JSON.stringify(feature)) {
-      update.push({id, newGeometry: feature.geometry, removeAllProperties: true,
-        addOrUpdateProperties: Object.entries(feature.properties).map(([key, value]) => ({key, value}))});
-    }
+    // Adding the same promoted ID replaces the whole feature in the tile index.
+    if (!old || old !== feature && JSON.stringify(old) !== JSON.stringify(feature)) add.push(feature);
   }
-  if (add.length || remove.length || update.length) source.updateData({add, remove, update});
+  if (add.length || remove.length) source.updateData({add, remove});
 }
 
 export function featureIds(value: unknown): string[] {

@@ -398,12 +398,14 @@ def test_guide_line_selection_changes_the_image(invoke, tmp_path):
         assert pixels.intersection(colors.values()) == {colors[line]}
 
 
-@pytest.mark.parametrize("view", ["normal", "transit"])
-def test_html_scene(view, invoke, tmp_path):
+@pytest.mark.parametrize("view,theme,alternate_dark", [("normal", "modern_dark", False),
+                                                       ("transit", "modern", True),
+                                                       ("normal", "satellite", None)])
+def test_html_scene(view, theme, alternate_dark, invoke, tmp_path):
     if not (ROOT / "dev/CSLModernMapRenderer/viewer/dist/index.html").exists():
         pytest.skip("build viewer assets first")
     target = tmp_path / "离线.html"
-    args = ["export", LINES, "-o", target, "--view", view, "--quality", "fine", "--rotate", 270,
+    args = ["export", LINES, "-o", target, "--view", view, "--theme", theme, "--quality", "fine", "--rotate", 270,
             "--bounds", -5400, -4800, 5400, 4800, "--hide", "road", "--watermark-text", "示例城",
             "--set", "water.color=#00AA77", "--set", "labels.road.size=16"]
     if view == "transit":
@@ -420,6 +422,17 @@ def test_html_scene(view, invoke, tmp_path):
     assert manifest["layers"]["watermark"] and manifest["theme"]["watermark"]["text"] == "示例城"
     assert not manifest["layers"]["road"]
     assert manifest["view"]["mode"] == ("map" if view == "normal" else "transit")
+    if alternate_dark is None:
+        assert "pairedTheme" not in scene
+    else:
+        alternate = scene["pairedTheme"]
+        assert alternate["dark"] is alternate_dark
+        assert alternate["manifest"]["theme"]["water"]["fill"] != manifest["theme"]["water"]["fill"]
+        assert alternate["manifest"]["theme"]["watermark"]["text"] == "示例城"
+        assert alternate["manifest"]["view"] == manifest["view"]
+        assert alternate["manifest"]["sceneId"] == manifest["sceneId"]
+        for key in ("roads.geojson", "navigation.json"):
+            assert key in scene["embedded"]["sources"] and key not in alternate["embedded"]["sources"]
     if view == "transit":
         assert manifest["view"]["options"]["line_ids"] == [1]
         assert manifest["view"]["options"]["types"] == ["Bus"]
