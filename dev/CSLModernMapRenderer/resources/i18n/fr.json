@@ -1333,6 +1333,8 @@
   "gui.poi_shared.no_image": "Aucune icône",
   "ui.failure.internal": "Une erreur inattendue s’est produite. Vous pouvez la signaler à l’auteur.",
   "ui.failure.permission": "Impossible d’accéder à un fichier requis. Vérifiez les autorisations du fichier ou du dossier et réessayez.",
+  "ui.failure.phone_port_busy": "Le port {port} est déjà utilisé. Fermez l’application qui l’utilise et réessayez.",
+  "ui.failure.phone_port_denied": "Le port {port} est indisponible. Vérifiez si une application l’utilise ou si le système le bloque, puis réessayez.",
   "ui.failure.missing_file": "Un fichier requis est introuvable. Vérifiez qu’il se trouve toujours à son emplacement d’origine et réessayez.",
   "ui.failure.memory": "Échec de l’allocation de mémoire. Réduisez la taille de sortie ou fermez les applications gourmandes en mémoire et réessayez.",
   "ui.failure.operation.metro": "Échec de la génération du plan de métro",

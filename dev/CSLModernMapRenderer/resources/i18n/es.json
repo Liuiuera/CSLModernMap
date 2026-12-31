@@ -1333,6 +1333,8 @@
   "gui.poi_shared.no_image": "Sin icono",
   "ui.failure.internal": "Se produjo un error inesperado. Puedes informar al autor.",
   "ui.failure.permission": "No se pudo acceder a un archivo necesario. Comprueba los permisos del archivo o carpeta y vuelve a intentarlo.",
+  "ui.failure.phone_port_busy": "El puerto {port} está en uso. Cierra la aplicación que lo utiliza y vuelve a intentarlo.",
+  "ui.failure.phone_port_denied": "No se puede usar el puerto {port}. Comprueba si otra aplicación lo usa o si el sistema lo bloquea y vuelve a intentarlo.",
   "ui.failure.missing_file": "No se encontró un archivo necesario. Comprueba que sigue en su ubicación original y vuelve a intentarlo.",
   "ui.failure.memory": "No se pudo asignar memoria. Reduce el tamaño de salida o cierra aplicaciones que consuman mucha memoria y vuelve a intentarlo.",
   "ui.failure.operation.metro": "Error al generar el plano de metro",

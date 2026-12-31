@@ -4207,6 +4207,12 @@ msgstr "Si è verificato un errore imprevisto. Puoi segnalarlo all’autore."
 msgid "ui.failure.permission"
 msgstr "Impossibile accedere a un file necessario. Controlla le autorizzazioni del file o della cartella e riprova."
 
+msgid "ui.failure.phone_port_busy"
+msgstr "La porta {port} è già in uso. Chiudi l’app che la usa e riprova."
+
+msgid "ui.failure.phone_port_denied"
+msgstr "Impossibile usare la porta {port}. Verifica se è in uso o bloccata dal sistema e riprova."
+
 msgid "ui.failure.missing_file"
 msgstr "File necessario non trovato. Verifica che sia ancora nella posizione originale e riprova."
 

@@ -4003,6 +4003,12 @@ msgstr "程序发生异常，可以将此错误反馈给作者"
 msgid "ui.failure.permission"
 msgstr "无法访问所需文件，请检查文件或文件夹的访问权限后重试"
 
+msgid "ui.failure.phone_port_busy"
+msgstr "端口 {port} 已被占用。请关闭占用该端口的程序后重试。"
+
+msgid "ui.failure.phone_port_denied"
+msgstr "无法使用端口 {port}。请检查端口是否被占用或受系统限制后重试。"
+
 msgid "ui.failure.missing_file"
 msgstr "找不到所需文件，请确认文件仍在原位置后重试"
 

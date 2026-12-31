@@ -4219,6 +4219,12 @@ msgstr "Une erreur inattendue s’est produite. Vous pouvez la signaler à l’a
 msgid "ui.failure.permission"
 msgstr "Impossible d’accéder à un fichier requis. Vérifiez les autorisations du fichier ou du dossier et réessayez."
 
+msgid "ui.failure.phone_port_busy"
+msgstr "Le port {port} est déjà utilisé. Fermez l’application qui l’utilise et réessayez."
+
+msgid "ui.failure.phone_port_denied"
+msgstr "Le port {port} est indisponible. Vérifiez si une application l’utilise ou si le système le bloque, puis réessayez."
+
 msgid "ui.failure.missing_file"
 msgstr "Un fichier requis est introuvable. Vérifiez qu’il se trouve toujours à son emplacement d’origine et réessayez."
 

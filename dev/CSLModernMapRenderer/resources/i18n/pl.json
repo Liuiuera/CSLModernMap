@@ -1333,6 +1333,8 @@
   "gui.poi_shared.no_image": "Bez ikony",
   "ui.failure.internal": "Wystąpił nieoczekiwany błąd. Możesz zgłosić go autorowi.",
   "ui.failure.permission": "Nie można uzyskać dostępu do wymaganego pliku. Sprawdź uprawnienia pliku lub folderu i spróbuj ponownie.",
+  "ui.failure.phone_port_busy": "Port {port} jest już zajęty. Zamknij aplikację, która go używa, i spróbuj ponownie.",
+  "ui.failure.phone_port_denied": "Nie można użyć portu {port}. Sprawdź, czy używa go inna aplikacja lub blokuje go system, i spróbuj ponownie.",
   "ui.failure.missing_file": "Nie znaleziono wymaganego pliku. Sprawdź, czy nadal znajduje się w pierwotnej lokalizacji, i spróbuj ponownie.",
   "ui.failure.memory": "Nie udało się przydzielić pamięci. Zmniejsz rozmiar wyjściowy lub zamknij aplikacje zużywające dużo pamięci i spróbuj ponownie.",
   "ui.failure.operation.metro": "Nie udało się wygenerować mapy metra",

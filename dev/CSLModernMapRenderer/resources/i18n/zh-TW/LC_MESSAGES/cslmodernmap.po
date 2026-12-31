@@ -4202,6 +4202,12 @@ msgstr "發生未預期的錯誤。您可以向作者回報此錯誤。"
 msgid "ui.failure.permission"
 msgstr "無法存取必要的檔案。請檢查檔案或資料夾權限後重試。"
 
+msgid "ui.failure.phone_port_busy"
+msgstr "連接埠 {port} 已被占用。請關閉占用該連接埠的程式後重試。"
+
+msgid "ui.failure.phone_port_denied"
+msgstr "無法使用連接埠 {port}。請檢查連接埠是否被占用或受系統限制後重試。"
+
 msgid "ui.failure.missing_file"
 msgstr "找不到必要的檔案。請確認檔案仍在原本的位置後重試。"
 

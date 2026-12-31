@@ -15,6 +15,34 @@ import pytest
 
 from csmodernmap.engine.exports import Exports
 from csmodernmap.engine.phone_share import PhoneShare, _broadcast_address, _connection_code
+from csmodernmap.task_error import TaskFailure, error_payload
+
+
+def test_busy_port_shows_port_number_and_can_retry():
+    with socket.socket() as listener:
+        listener.bind(("127.0.0.1", 0))
+        listener.listen()
+        host, port = listener.getsockname()
+        with pytest.raises(TaskFailure) as failed:
+            PhoneShare(host, port=port)
+        payload = error_payload(failed.value)
+        assert payload["category"] == "phone_port_busy"
+        assert str(port) in payload["message"]
+    share = PhoneShare(host, port=port)
+    share.cancel()
+
+
+def test_phone_bind_denied_is_not_a_file_error(monkeypatch):
+    def denied(self):
+        raise PermissionError(10013, "bind denied")
+
+    monkeypatch.setattr(PhoneShare, "server_bind", denied)
+    with pytest.raises(TaskFailure) as failed:
+        PhoneShare("127.0.0.1")
+    payload = error_payload(failed.value)
+    assert payload["category"] == "phone_port_denied"
+    assert "6868" in payload["message"]
+    assert error_payload(PermissionError("file"))["category"] == "permission"
 
 
 def download(share, path="/map"):

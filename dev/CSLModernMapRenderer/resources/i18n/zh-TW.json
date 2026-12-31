@@ -1377,6 +1377,8 @@
   "gui.poi_shared.no_image": "不顯示圖示",
   "ui.failure.internal": "發生未預期的錯誤。您可以向作者回報此錯誤。",
   "ui.failure.permission": "無法存取必要的檔案。請檢查檔案或資料夾權限後重試。",
+  "ui.failure.phone_port_busy": "連接埠 {port} 已被占用。請關閉占用該連接埠的程式後重試。",
+  "ui.failure.phone_port_denied": "無法使用連接埠 {port}。請檢查連接埠是否被占用或受系統限制後重試。",
   "ui.failure.missing_file": "找不到必要的檔案。請確認檔案仍在原本的位置後重試。",
   "ui.failure.memory": "記憶體配置失敗。請縮小輸出尺寸，或關閉佔用大量記憶體的應用程式後重試。",
   "ui.failure.operation.metro": "地鐵路線圖產生失敗",

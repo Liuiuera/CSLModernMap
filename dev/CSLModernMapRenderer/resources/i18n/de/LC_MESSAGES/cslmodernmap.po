@@ -4199,6 +4199,12 @@ msgstr "Ein unerwarteter Fehler ist aufgetreten. Sie können diesen Fehler dem A
 msgid "ui.failure.permission"
 msgstr "Auf eine erforderliche Datei konnte nicht zugegriffen werden. Prüfen Sie die Datei- oder Ordnerberechtigungen und versuchen Sie es erneut."
 
+msgid "ui.failure.phone_port_busy"
+msgstr "Port {port} ist bereits belegt. Schließe die App, die ihn verwendet, und versuche es erneut."
+
+msgid "ui.failure.phone_port_denied"
+msgstr "Port {port} ist nicht verfügbar. Prüfe, ob eine andere App ihn verwendet oder das System ihn blockiert, und versuche es erneut."
+
 msgid "ui.failure.missing_file"
 msgstr "Eine erforderliche Datei wurde nicht gefunden. Prüfen Sie, ob sie sich noch am ursprünglichen Speicherort befindet, und versuchen Sie es erneut."
 

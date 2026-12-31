@@ -4211,6 +4211,12 @@ msgstr "Se produjo un error inesperado. Puedes informar al autor."
 msgid "ui.failure.permission"
 msgstr "No se pudo acceder a un archivo necesario. Comprueba los permisos del archivo o carpeta y vuelve a intentarlo."
 
+msgid "ui.failure.phone_port_busy"
+msgstr "El puerto {port} está en uso. Cierra la aplicación que lo utiliza y vuelve a intentarlo."
+
+msgid "ui.failure.phone_port_denied"
+msgstr "No se puede usar el puerto {port}. Comprueba si otra aplicación lo usa o si el sistema lo bloquea y vuelve a intentarlo."
+
 msgid "ui.failure.missing_file"
 msgstr "No se encontró un archivo necesario. Comprueba que sigue en su ubicación original y vuelve a intentarlo."
 

@@ -4180,6 +4180,12 @@ msgstr "Wystąpił nieoczekiwany błąd. Możesz zgłosić go autorowi."
 msgid "ui.failure.permission"
 msgstr "Nie można uzyskać dostępu do wymaganego pliku. Sprawdź uprawnienia pliku lub folderu i spróbuj ponownie."
 
+msgid "ui.failure.phone_port_busy"
+msgstr "Port {port} jest już zajęty. Zamknij aplikację, która go używa, i spróbuj ponownie."
+
+msgid "ui.failure.phone_port_denied"
+msgstr "Nie można użyć portu {port}. Sprawdź, czy używa go inna aplikacja lub blokuje go system, i spróbuj ponownie."
+
 msgid "ui.failure.missing_file"
 msgstr "Nie znaleziono wymaganego pliku. Sprawdź, czy nadal znajduje się w pierwotnej lokalizacji, i spróbuj ponownie."
 

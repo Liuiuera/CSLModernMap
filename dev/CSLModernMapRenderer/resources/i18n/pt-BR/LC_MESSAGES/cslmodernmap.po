@@ -4192,6 +4192,12 @@ msgstr "Ocorreu um erro inesperado. Você pode relatá-lo ao autor."
 msgid "ui.failure.permission"
 msgstr "Não foi possível acessar um arquivo necessário. Verifique as permissões do arquivo ou pasta e tente novamente."
 
+msgid "ui.failure.phone_port_busy"
+msgstr "A porta {port} já está em uso. Feche o aplicativo que a está usando e tente novamente."
+
+msgid "ui.failure.phone_port_denied"
+msgstr "Não foi possível usar a porta {port}. Verifique se outro aplicativo a está usando ou se o sistema a bloqueou e tente novamente."
+
 msgid "ui.failure.missing_file"
 msgstr "Um arquivo necessário não foi encontrado. Verifique se ele ainda está no local original e tente novamente."
 

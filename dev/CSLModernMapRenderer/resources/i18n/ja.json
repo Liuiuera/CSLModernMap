@@ -1333,6 +1333,8 @@
   "gui.poi_shared.no_image": "アイコンなし",
   "ui.failure.internal": "予期しないエラーが発生しました。作者に報告できます。",
   "ui.failure.permission": "必要なファイルにアクセスできませんでした。ファイルまたはフォルダーの権限を確認して、再試行してください。",
+  "ui.failure.phone_port_busy": "ポート {port} は使用中です。使用しているアプリを閉じてから再試行してください。",
+  "ui.failure.phone_port_denied": "ポート {port} を使用できません。他のアプリが使用中でないか、システムで制限されていないか確認してから再試行してください。",
   "ui.failure.missing_file": "必要なファイルが見つかりません。元の場所にあることを確認して、再試行してください。",
   "ui.failure.memory": "メモリを確保できませんでした。出力サイズを小さくするか、メモリを多く使うアプリを閉じて、再試行してください。",
   "ui.failure.operation.metro": "路線図の生成に失敗しました",

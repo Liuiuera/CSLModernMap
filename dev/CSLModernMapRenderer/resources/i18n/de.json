@@ -1333,6 +1333,8 @@
   "gui.poi_shared.no_image": "Kein Symbol",
   "ui.failure.internal": "Ein unerwarteter Fehler ist aufgetreten. Sie können diesen Fehler dem Autor melden.",
   "ui.failure.permission": "Auf eine erforderliche Datei konnte nicht zugegriffen werden. Prüfen Sie die Datei- oder Ordnerberechtigungen und versuchen Sie es erneut.",
+  "ui.failure.phone_port_busy": "Port {port} ist bereits belegt. Schließe die App, die ihn verwendet, und versuche es erneut.",
+  "ui.failure.phone_port_denied": "Port {port} ist nicht verfügbar. Prüfe, ob eine andere App ihn verwendet oder das System ihn blockiert, und versuche es erneut.",
   "ui.failure.missing_file": "Eine erforderliche Datei wurde nicht gefunden. Prüfen Sie, ob sie sich noch am ursprünglichen Speicherort befindet, und versuchen Sie es erneut.",
   "ui.failure.memory": "Speicher konnte nicht zugewiesen werden. Verringern Sie die Ausgabegröße oder schließen Sie speicherintensive Anwendungen und versuchen Sie es erneut.",
   "ui.failure.operation.metro": "Erstellen der Metrokarte fehlgeschlagen",

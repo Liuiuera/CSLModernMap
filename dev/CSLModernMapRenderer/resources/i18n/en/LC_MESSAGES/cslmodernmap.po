@@ -3844,6 +3844,12 @@ msgstr "An unexpected error occurred. You can report this error to the author."
 msgid "ui.failure.permission"
 msgstr "A required file could not be accessed. Check file or folder permissions and try again."
 
+msgid "ui.failure.phone_port_busy"
+msgstr "Port {port} is already in use. Close the app using it and try again."
+
+msgid "ui.failure.phone_port_denied"
+msgstr "Can’t use port {port}. Check whether another app is using it or the system is blocking it, then try again."
+
 msgid "ui.failure.missing_file"
 msgstr "A required file was not found. Check that it is still in its original location and try again."
 

@@ -1333,6 +1333,8 @@
   "gui.poi_shared.no_image": "Sem ícone",
   "ui.failure.internal": "Ocorreu um erro inesperado. Você pode relatá-lo ao autor.",
   "ui.failure.permission": "Não foi possível acessar um arquivo necessário. Verifique as permissões do arquivo ou pasta e tente novamente.",
+  "ui.failure.phone_port_busy": "A porta {port} já está em uso. Feche o aplicativo que a está usando e tente novamente.",
+  "ui.failure.phone_port_denied": "Não foi possível usar a porta {port}. Verifique se outro aplicativo a está usando ou se o sistema a bloqueou e tente novamente.",
   "ui.failure.missing_file": "Um arquivo necessário não foi encontrado. Verifique se ele ainda está no local original e tente novamente.",
   "ui.failure.memory": "Falha na alocação de memória. Reduza o tamanho da saída ou feche aplicativos que consomem muita memória e tente novamente.",
   "ui.failure.operation.metro": "Falha ao gerar o mapa de metrô",

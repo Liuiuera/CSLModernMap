@@ -1333,6 +1333,8 @@
   "gui.poi_shared.no_image": "Nessuna icona",
   "ui.failure.internal": "Si è verificato un errore imprevisto. Puoi segnalarlo all’autore.",
   "ui.failure.permission": "Impossibile accedere a un file necessario. Controlla le autorizzazioni del file o della cartella e riprova.",
+  "ui.failure.phone_port_busy": "La porta {port} è già in uso. Chiudi l’app che la usa e riprova.",
+  "ui.failure.phone_port_denied": "Impossibile usare la porta {port}. Verifica se è in uso o bloccata dal sistema e riprova.",
   "ui.failure.missing_file": "File necessario non trovato. Verifica che sia ancora nella posizione originale e riprova.",
   "ui.failure.memory": "Allocazione della memoria non riuscita. Riduci la dimensione dell’output o chiudi le applicazioni che consumano molta memoria e riprova.",
   "ui.failure.operation.metro": "Generazione della mappa della metropolitana non riuscita",

@@ -1,6 +1,7 @@
 """One LAN window serves the installation guide and its selected export."""
 import base64
 from contextlib import nullcontext
+import errno
 import gzip
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from io import BytesIO
@@ -14,6 +15,7 @@ import socket
 import threading
 from urllib.parse import quote
 
+from ..task_error import TaskFailure, capture_error
 from .ios_share import _assets, phone_release
 
 _LAN = tuple(map(ipaddress.ip_network, ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16")))
@@ -151,7 +153,19 @@ class PhoneShare(HTTPServer):
         self.summary = {}
         self.client = self.file = None
         self.computer = socket.gethostname()
-        super().__init__((str(ip), port), _Download)
+        try:
+            super().__init__((str(ip), port), _Download)
+        except OSError as error:
+            if error.errno in (errno.EADDRINUSE, 10048):
+                category = "phone_port_busy"
+            elif error.errno in (errno.EACCES, 10013):
+                # Windows can deny a bind for both exclusive use and reserved ports.
+                category = "phone_port_denied"
+            else:
+                raise
+            details = capture_error(error, stage="openPhoneShare")
+            details.update(category=category, port=port)
+            raise TaskFailure(details) from error
         self.host = f"{ip}:{self.server_port}"
         self.origin = f"http://{self.host}"
         self.hosts = {self.host}

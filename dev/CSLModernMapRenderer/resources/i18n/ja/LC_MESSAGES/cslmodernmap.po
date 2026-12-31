@@ -4070,6 +4070,12 @@ msgstr "予期しないエラーが発生しました。作者に報告できま
 msgid "ui.failure.permission"
 msgstr "必要なファイルにアクセスできませんでした。ファイルまたはフォルダーの権限を確認して、再試行してください。"
 
+msgid "ui.failure.phone_port_busy"
+msgstr "ポート {port} は使用中です。使用しているアプリを閉じてから再試行してください。"
+
+msgid "ui.failure.phone_port_denied"
+msgstr "ポート {port} を使用できません。他のアプリが使用中でないか、システムで制限されていないか確認してから再試行してください。"
+
 msgid "ui.failure.missing_file"
 msgstr "必要なファイルが見つかりません。元の場所にあることを確認して、再試行してください。"
 
