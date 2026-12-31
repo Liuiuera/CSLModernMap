@@ -196,8 +196,8 @@ public sealed partial class MainWindow : Window
         var output = OutputRibbonGroup.Create(UiLanguage.Text("MainWindow_xaml_BuildRibbon_FB04ADDB4C"));
         start.Groups.Add(output);
         AddButton(output, UiLanguage.Text("MainWindow_xaml_BuildRibbon_76420433F2"), ExportPngAsync, "map.save_png", true, key: VirtualKey.S);
-        AddButton(output, UiLanguage.Text("MainWindow_xaml_BuildRibbon_C4A846B549"), ExportHtmlAsync, "create.web_map");
         AddButton(output, UiLanguage.Text("Phone_Send"), ShowPhoneAsync, "map.send_phone", large: true);
+        AddButton(output, UiLanguage.Text("MainWindow_xaml_BuildRibbon_C4A846B549"), ExportHtmlAsync, "create.web_map");
         Ribbon.Tabs.Add(start);
 
         var layers = new RibbonTab { Header = UiLanguage.Text("MainWindow_xaml_BuildRibbon_F2926EB3BB") };
@@ -357,6 +357,7 @@ public sealed partial class MainWindow : Window
             button.MinWidth = 112;
             button.SimplifiedVisibility = RibbonSimplifiedVisibility.Pinned;
             button.Background = (Brush)Root.Resources["PhoneButtonBackground"];
+            button.Loaded += (_, _) => TryShowMapInteractionGuide();
         }
         RegisterRibbonColors(button, button.Icon, CommandDomain(id), large);
         RegisterCommand(id, run, requiresDocument, button, key);
@@ -1309,7 +1310,10 @@ public sealed partial class MainWindow : Window
             }
             if (name == "mapInteractionGuideClosed")
             {
-                _mapGuideOpen = false; TryShowSimplifiedRibbonIntro(); return;
+                _mapGuideOpen = false;
+                TryShowSimplifiedRibbonIntro();
+                Root.DispatcherQueue.TryEnqueue(TryShowMapInteractionGuide);
+                return;
             }
             if (name == "ready")
             {

@@ -75,12 +75,13 @@ public sealed partial class MainWindow
             _ = RunAsync(ShowDraftWelcomeAsync);
             return;
         }
-        if (OperationError.IsOpen || MapReadNotice.IsOpen) return;
-        if (_mapInteractionGuideSeen || _mapGuideOffered)
+        // 读图提示可能一直保留，手机导出仍然可用。
+        if (_mapInteractionGuideSeen || _mapGuideOffered || MapReadNotice.IsOpen)
         {
             TryShowPhoneTip();
             return;
         }
+        if (OperationError.IsOpen) return;
         _mapGuideOffered = _mapGuideOpen = true;
         SendViewer(new { type = "showMapInteractionGuide", sceneId = _sceneId, revision = _revision });
     }
@@ -110,7 +111,11 @@ public sealed partial class MainWindow
         finally
         {
             _draftWelcomeOpen = false;
-            if (!_closing) SendPreviewUiState();
+            if (!_closing)
+            {
+                SendPreviewUiState();
+                if (_draftWelcomeSeen) Root.DispatcherQueue.TryEnqueue(TryShowMapInteractionGuide);
+            }
         }
     }
 }
