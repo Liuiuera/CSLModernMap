@@ -4707,7 +4707,7 @@ msgid "ios.phone.auto_cache"
 msgstr "Karten auf diesem Gerät speichern"
 
 msgid "ios.phone.cache_hint"
-msgstr "Gespeicherte Karten lassen sich auf der Startseite offline öffnen. Sie sind nach Computeradresse gruppiert. Zur dauerhaften Aufbewahrung laden Sie sie in „Dateien“."
+msgstr "Zwischengespeicherte Karten sind offline verfügbar. Das System kann den Cache leeren. Lade wichtige Karten herunter und sichere sie in der App „Dateien“."
 
 msgid "ios.phone.cancel"
 msgstr "Abbrechen"
@@ -5044,3 +5044,21 @@ msgstr "Karten-Engine meldet einen Fehler"
 
 msgid "ios.phone.stage.csp"
 msgstr "Durch Inhaltssicherheitsrichtlinie blockiert"
+
+msgid "ios.about.description"
+msgstr "Stadtkarten aus Cities: Skylines und Cities: Skylines II offline ansehen, Orte suchen, Routen planen und Navigation simulieren."
+
+msgid "ios.about.credits"
+msgstr "Entwickelt von Liuiuera und den Mitwirkenden am Projekt"
+
+msgid "ios.about.license"
+msgstr "Open-Source-Lizenz · GPL-3.0-only"
+
+msgid "ios.about.updates"
+msgstr "Nach Updates suchen"
+
+msgid "ios.about.help"
+msgstr "Öffne die Mod-Seite deines Spiels. Wähle nach dem Mod-Update im Spiel „Kartenanzeige installieren / aktualisieren“."
+
+msgid "ios.about.notes"
+msgstr "Versionshinweise"

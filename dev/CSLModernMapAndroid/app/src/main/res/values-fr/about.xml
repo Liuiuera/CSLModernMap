@@ -1,5 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="about_title">À propos</string>
-    <string name="about_description">Explorez votre ville où que vous soyez</string>
+    <string name="about_description">Consultez les cartes de Cities: Skylines et Cities: Skylines II hors ligne, recherchez des lieux, planifiez des itinéraires et simulez la navigation.</string>
+    <string name="about_credits">Créé par Liuiuera et les contributeurs du projet</string>
+    <string name="about_license">Licence libre · GPL-3.0-only</string>
+    <string name="about_updates">Rechercher des mises à jour</string>
+    <string name="about_help">Consultez la page du mod de votre jeu. Après la mise à jour du mod, choisissez « Installer / mettre à jour la visionneuse » dans le jeu.</string>
+    <string name="about_notes">Notes de version</string>
 </resources>

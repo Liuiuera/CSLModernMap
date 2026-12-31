@@ -1,5 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="about_title">概要</string>
-    <string name="about_description">どこからでも街を探索</string>
+    <string name="about_description">Cities: Skylines と Cities: Skylines II の都市マップをオフラインで閲覧し、場所の検索、経路の計画、ナビのシミュレーションができます。</string>
+    <string name="about_credits">作者：Liuiuera およびプロジェクトへの貢献者</string>
+    <string name="about_license">オープンソースライセンス · GPL-3.0-only</string>
+    <string name="about_updates">更新を確認</string>
+    <string name="about_help">お使いのゲームの MOD ページを確認してください。MOD の更新後、ゲーム内の「ビューアーをインストール／更新」を選びます。</string>
+    <string name="about_notes">リリースノート</string>
 </resources>

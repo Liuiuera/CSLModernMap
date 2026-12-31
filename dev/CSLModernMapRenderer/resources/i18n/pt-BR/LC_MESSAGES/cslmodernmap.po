@@ -4700,7 +4700,7 @@ msgid "ios.phone.auto_cache"
 msgstr "Salvar mapas neste dispositivo"
 
 msgid "ios.phone.cache_hint"
-msgstr "Abra os mapas salvos offline na tela inicial. Eles são agrupados pelo endereço do computador. Para mantê-los, baixe-os em Arquivos."
+msgstr "Os mapas em cache funcionam offline, mas o sistema pode limpar o cache. Baixe os mapas importantes e salve-os no app Arquivos."
 
 msgid "ios.phone.cancel"
 msgstr "Cancelar"
@@ -5037,3 +5037,21 @@ msgstr "O motor do mapa relatou um erro"
 
 msgid "ios.phone.stage.csp"
 msgstr "Bloqueado pela política de segurança de conteúdo"
+
+msgid "ios.about.description"
+msgstr "Explore mapas de Cities: Skylines e Cities: Skylines II offline, pesquise locais, planeje rotas e simule a navegação."
+
+msgid "ios.about.credits"
+msgstr "Criado por Liuiuera e colaboradores do projeto"
+
+msgid "ios.about.license"
+msgstr "Licença de código aberto · GPL-3.0-only"
+
+msgid "ios.about.updates"
+msgstr "Verificar atualizações"
+
+msgid "ios.about.help"
+msgstr "Consulte a página do mod do seu jogo. Após atualizar o mod, selecione “Instalar / atualizar visualizador” no jogo."
+
+msgid "ios.about.notes"
+msgstr "Notas da versão"

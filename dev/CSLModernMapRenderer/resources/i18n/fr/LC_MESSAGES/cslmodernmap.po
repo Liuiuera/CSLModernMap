@@ -4727,7 +4727,7 @@ msgid "ios.phone.auto_cache"
 msgstr "Enregistrer les cartes sur cet appareil"
 
 msgid "ios.phone.cache_hint"
-msgstr "Ouvrez les cartes enregistrées hors ligne depuis l’accueil. Elles sont regroupées par adresse d’ordinateur. Pour les conserver, téléchargez-les dans Fichiers."
+msgstr "Les cartes en cache sont disponibles hors ligne, mais le système peut vider le cache. Téléchargez les cartes importantes et conservez-les dans Fichiers."
 
 msgid "ios.phone.cancel"
 msgstr "Annuler"
@@ -5064,3 +5064,21 @@ msgstr "Le moteur de carte a signalé une erreur"
 
 msgid "ios.phone.stage.csp"
 msgstr "Bloqué par la politique de sécurité du contenu"
+
+msgid "ios.about.description"
+msgstr "Consultez les cartes de Cities: Skylines et Cities: Skylines II hors ligne, recherchez des lieux, planifiez des itinéraires et simulez la navigation."
+
+msgid "ios.about.credits"
+msgstr "Créé par Liuiuera et les contributeurs du projet"
+
+msgid "ios.about.license"
+msgstr "Licence libre · GPL-3.0-only"
+
+msgid "ios.about.updates"
+msgstr "Rechercher des mises à jour"
+
+msgid "ios.about.help"
+msgstr "Consultez la page du mod de votre jeu. Après la mise à jour du mod, choisissez « Installer / mettre à jour la visionneuse » dans le jeu."
+
+msgid "ios.about.notes"
+msgstr "Notes de version"

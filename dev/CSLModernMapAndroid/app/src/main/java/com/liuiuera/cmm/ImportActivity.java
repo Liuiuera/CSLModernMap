@@ -184,12 +184,31 @@ public final class ImportActivity extends Activity {
     }
 
     private void about() {
-        new AlertDialog.Builder(this)
-            .setTitle(R.string.about_title)
-            .setIcon(getApplicationInfo().icon)
-            .setMessage("CSLModernMap  v" + BuildConfig.VERSION_NAME + "\n\n" + getString(R.string.about_description))
-            .setPositiveButton(android.R.string.ok, null)
-            .show();
+        View content = getLayoutInflater().inflate(R.layout.about, null);
+        TextView version = content.findViewById(R.id.about_version);
+        version.setText("v" + BuildConfig.VERSION_NAME + " (" + BuildConfig.VERSION_CODE + ")");
+        content.findViewById(R.id.about_notes).setOnClickListener(v -> {
+            Locale locale = getResources().getConfiguration().getLocales().get(0);
+            String notes = "zh".equals(locale.getLanguage()) ? BuildConfig.CMM_NOTES_ZH : BuildConfig.CMM_NOTES_EN;
+            new AlertDialog.Builder(this).setTitle("CMM · " + getString(R.string.about_notes))
+                .setMessage(notes).setPositiveButton(android.R.string.ok, null).show();
+        });
+        aboutLink(content, R.id.about_github, "https://github.com/Liuiuera/CSLModernMap");
+        aboutLink(content, R.id.about_license, "https://github.com/Liuiuera/CSLModernMap/blob/main/LICENSE");
+        aboutLink(content, R.id.about_steam, "https://steamcommunity.com/sharedfiles/filedetails/?id=3781187198");
+        aboutLink(content, R.id.about_paradox, "https://mods.paradoxplaza.com/mods/159550/Windows");
+        new AlertDialog.Builder(this).setTitle(R.string.about_title)
+            .setView(content).setPositiveButton(android.R.string.ok, null).show();
+    }
+
+    private void aboutLink(View content, int id, String url) {
+        content.findViewById(id).setOnClickListener(v -> {
+            try {
+                startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
+            } catch (android.content.ActivityNotFoundException e) {
+                new AlertDialog.Builder(this).setMessage(url).setPositiveButton(android.R.string.ok, null).show();
+            }
+        });
     }
 
     private void manual() {

@@ -2,6 +2,8 @@ plugins {
     id 'com.android.application'
 }
 
+def releaseInfo = new groovy.json.JsonSlurper().parse(rootProject.file('../../version.json'), 'UTF-8')
+
 android {
     namespace = 'com.liuiuera.cmm'
     compileSdk = 36
@@ -29,5 +31,9 @@ android {
         targetSdk = 36
         versionCode = 1
         versionName = '1.0'
+        ['zh', 'en'].each { lang ->
+            buildConfigField 'String', "CMM_NOTES_${lang.toUpperCase(Locale.ROOT)}",
+                groovy.json.JsonOutput.toJson(releaseInfo["changenote_${lang}"])
+        }
     }
 }

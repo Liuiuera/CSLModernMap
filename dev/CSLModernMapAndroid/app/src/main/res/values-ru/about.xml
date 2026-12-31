@@ -1,5 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="about_title">О программе</string>
-    <string name="about_description">Исследуйте свой город где угодно</string>
+    <string name="about_description">Просматривайте карты Cities: Skylines и Cities: Skylines II без интернета, ищите места, планируйте маршруты и моделируйте навигацию.</string>
+    <string name="about_credits">Авторы: Liuiuera и участники проекта</string>
+    <string name="about_license">Лицензия открытого ПО · GPL-3.0-only</string>
+    <string name="about_updates">Проверить обновления</string>
+    <string name="about_help">Откройте страницу мода для вашей игры. После обновления мода выберите в игре «Установить / обновить программу просмотра».</string>
+    <string name="about_notes">Примечания к версии</string>
 </resources>

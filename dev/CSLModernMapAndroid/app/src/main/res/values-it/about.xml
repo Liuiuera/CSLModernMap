@@ -1,5 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="about_title">Informazioni</string>
-    <string name="about_description">Esplora la tua città ovunque</string>
+    <string name="about_description">Consulta offline le mappe di Cities: Skylines e Cities: Skylines II, cerca luoghi, pianifica percorsi e simula la navigazione.</string>
+    <string name="about_credits">Creato da Liuiuera e dai collaboratori del progetto</string>
+    <string name="about_license">Licenza open source · GPL-3.0-only</string>
+    <string name="about_updates">Controlla aggiornamenti</string>
+    <string name="about_help">Consulta la pagina del mod del tuo gioco. Dopo aver aggiornato il mod, seleziona «Installa / aggiorna il visualizzatore» nel gioco.</string>
+    <string name="about_notes">Note di versione</string>
 </resources>

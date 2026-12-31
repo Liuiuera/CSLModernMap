@@ -4824,7 +4824,7 @@ msgid "ios.phone.auto_cache"
 msgstr "缓存到本机"
 
 msgid "ios.phone.cache_hint"
-msgstr "缓存的地图可从首页离线打开。缓存按电脑地址分别保存，长期保留可下载到“文件”。"
+msgstr "缓存地图可离线浏览，但系统可能自动清理缓存。重要地图请下载并保存到“文件”App，以便长期保留。"
 
 msgid "ios.phone.cancel"
 msgstr "取消"
@@ -5161,3 +5161,21 @@ msgstr "地图引擎显示错误"
 
 msgid "ios.phone.stage.csp"
 msgstr "安全策略拦截"
+
+msgid "ios.about.description"
+msgstr "离线浏览《城市：天际线》和《城市：天际线 II》的城市地图，搜索地点、规划路线并模拟导航。"
+
+msgid "ios.about.credits"
+msgstr "作者：Liuiuera（少糖烧仙草）及项目贡献者"
+
+msgid "ios.about.license"
+msgstr "开源协议 · GPL-3.0-only"
+
+msgid "ios.about.updates"
+msgstr "检查更新"
+
+msgid "ios.about.help"
+msgstr "前往对应游戏的模组页面查看更新。更新模组后，在游戏内选择“安装 / 更新查看器”。"
+
+msgid "ios.about.notes"
+msgstr "版本说明"

@@ -4578,7 +4578,7 @@ msgid "ios.phone.auto_cache"
 msgstr "將地圖儲存到此裝置"
 
 msgid "ios.phone.cache_hint"
-msgstr "可從首頁離線打開已儲存的地圖。地圖會依電腦位址分開儲存。若要長期保留，請下載到「檔案」。"
+msgstr "快取地圖可離線瀏覽，但系統可能自動清除快取。重要地圖請下載並儲存到「檔案」App，以便長期保留。"
 
 msgid "ios.phone.cancel"
 msgstr "取消"
@@ -4915,3 +4915,21 @@ msgstr "地圖引擎回報錯誤"
 
 msgid "ios.phone.stage.csp"
 msgstr "遭內容安全政策封鎖"
+
+msgid "ios.about.description"
+msgstr "離線瀏覽《Cities: Skylines》和《Cities: Skylines II》的城市地圖，搜尋地點、規劃路線並模擬導航。"
+
+msgid "ios.about.credits"
+msgstr "作者：Liuiuera（少糖燒仙草）及專案貢獻者"
+
+msgid "ios.about.license"
+msgstr "開放原始碼授權 · GPL-3.0-only"
+
+msgid "ios.about.updates"
+msgstr "檢查更新"
+
+msgid "ios.about.help"
+msgstr "前往對應遊戲的模組頁面查看更新。更新模組後，在遊戲內選擇「安裝／更新檢視器」。"
+
+msgid "ios.about.notes"
+msgstr "版本說明"

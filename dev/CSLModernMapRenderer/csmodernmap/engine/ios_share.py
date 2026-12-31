@@ -4,7 +4,7 @@ from io import BytesIO
 import json
 
 from .. import __version__
-from .._paths import bundle_root
+from .._paths import bundle_root, is_bundled
 from ..i18n import AVAILABLE_LANGS, catalog_keys, tr_for
 
 
@@ -19,6 +19,13 @@ def _assets():
     keys.append("gui.about.title")
     html = html.replace("{{version}}", __version__)
     phone_text = {language: {key: tr_for(language, key) for key in keys} for language in AVAILABLE_LANGS}
+    manifest_path = (bundle_root() if is_bundled() else bundle_root().parents[1]) / "version.json"
+    notes = {}
+    if manifest_path.is_file():
+        release = json.loads(manifest_path.read_text("utf-8"))
+        if release["version"] == __version__:
+            notes = {lang: release[f"changenote_{lang}"] for lang in ("zh", "en")}
+    script = script.replace("'{{release-notes}}'", json.dumps(notes, ensure_ascii=False).replace("</", "<\\/"))
     script = script.replace("'{{phone-text}}'", json.dumps(phone_text, ensure_ascii=False).replace("</", "<\\/"))
     html = html.replace("{{app.css}}", (folder / "app.css").read_text("utf-8")).replace("{{app.js}}", script)
     html = html.replace("<title>", "<!-- Ionicons 8.1.1\n" +

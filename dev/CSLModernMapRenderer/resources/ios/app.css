@@ -167,3 +167,17 @@ input:not([type=checkbox]){color:inherit;text-align:center;min-height:54px;borde
 #confirmRemove p{color:var(--ink);text-align:center;margin:16px 0 4px}
 #connect h1,#transfer h1,#received h1,#failed h1{margin-top:14px;overflow-wrap:anywhere}
 @media(max-height:530px){#receive{margin-top:0}#connect .app-icon,.status-badge{display:none}#digits{min-height:56px}}
+
+#about header{position:sticky;top:-14px;background:var(--bg);z-index:1}
+#about .identity{display:grid;justify-items:center;gap:3px;margin:12px 0 18px}
+#about img{border-radius:16px;margin-bottom:6px}
+#about .identity strong{font-size:1.3rem}
+#about .links{border-radius:16px;background:var(--row);padding:0 15px}
+#about .links>*+*{border-top:1px solid var(--line)}
+#about a,#about summary{display:flex;align-items:center;min-height:48px;color:var(--blue);text-decoration:none;cursor:pointer;gap:5px;padding:8px 0}
+#about a::after,#about summary::after{content:"↗";margin-left:auto;color:var(--secondary)}
+#about summary::after{content:"⌄"}
+#about summary::-webkit-details-marker{display:none}
+#about details[open] summary::after{transform:rotate(180deg)}
+#about details p{white-space:pre-wrap;padding-bottom:16px}
+#about>p:last-child{margin-bottom:0}

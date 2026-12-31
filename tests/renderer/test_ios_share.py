@@ -1,6 +1,7 @@
 """The installation and Home Screen pages use the same LAN origin."""
 import base64
 import gzip
+import json
 import shutil
 from http.client import HTTPConnection
 from io import BytesIO
@@ -74,11 +75,25 @@ document.body.dataset.city = await window.__CSL_CHUNK_TRANSPORT__.readJson("sour
             page.goto(share.origin)
             page.set_default_timeout(5000)
             page.click('[data-open="settings"]')
+            hint = page.inner_text('#settings [data-i18n="ios.phone.cache_hint"]')
+            assert "系统可能自动清理缓存" in hint
             page.click('[data-open="about"]')
             assert page.inner_text("#aboutTitle") == "关于"
             assert __version__ in page.inner_text("#about")
+            assert "Liuiuera" in page.inner_text("#about")
+            assert page.locator("#about a").count() == 4
+            page.click("#aboutNotes summary")
+            release = json.loads((Path(__file__).parents[2] / "version.json").read_text("utf-8"))
+            assert page.text_content("#aboutNotes p") == release["changenote_zh"]
             page.click("#about .close")
+            page.locator("#autoOpen").uncheck()
             page.click("#settings .close")
+            share.publish(path, "泉都")
+            page.fill("#code", share.code)
+            page.locator("#receivedNote").wait_for(state="visible")
+            assert page.inner_text("#receivedNote") == hint
+            assert page.locator("#download").get_attribute("href").startswith("blob:")
+            page.click("#again")
             page.set_input_files("#picker", path)
             page.frame_locator("iframe").locator('body[data-city="泉都"]').wait_for(state="attached", timeout=5000)
             browser.close()

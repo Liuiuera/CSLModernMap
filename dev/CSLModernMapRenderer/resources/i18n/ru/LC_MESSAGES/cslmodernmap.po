@@ -4691,7 +4691,7 @@ msgid "ios.phone.auto_cache"
 msgstr "Сохранять карты на этом устройстве"
 
 msgid "ios.phone.cache_hint"
-msgstr "Сохранённые карты можно открыть без сети с главной страницы. Они сгруппированы по адресам компьютеров. Для длительного хранения скачайте их в «Файлы»."
+msgstr "Карты в кеше доступны офлайн, но система может очистить кеш. Скачайте важные карты и сохраните их в приложении «Файлы»."
 
 msgid "ios.phone.cancel"
 msgstr "Отмена"
@@ -5028,3 +5028,21 @@ msgstr "Движок карты сообщил об ошибке"
 
 msgid "ios.phone.stage.csp"
 msgstr "Заблокировано политикой безопасности содержимого"
+
+msgid "ios.about.description"
+msgstr "Просматривайте карты Cities: Skylines и Cities: Skylines II без интернета, ищите места, планируйте маршруты и моделируйте навигацию."
+
+msgid "ios.about.credits"
+msgstr "Авторы: Liuiuera и участники проекта"
+
+msgid "ios.about.license"
+msgstr "Лицензия открытого ПО · GPL-3.0-only"
+
+msgid "ios.about.updates"
+msgstr "Проверить обновления"
+
+msgid "ios.about.help"
+msgstr "Откройте страницу мода для вашей игры. После обновления мода выберите в игре «Установить / обновить программу просмотра»."
+
+msgid "ios.about.notes"
+msgstr "Примечания к версии"

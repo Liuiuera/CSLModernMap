@@ -4578,7 +4578,7 @@ msgid "ios.phone.auto_cache"
 msgstr "マップをデバイスに保存"
 
 msgid "ios.phone.cache_hint"
-msgstr "保存したマップはホーム画面からオフラインで開けます。マップはパソコンのアドレスごとに保存されます。長期保存するには「ファイル」にダウンロードしてください。"
+msgstr "キャッシュした地図はオフラインで閲覧できますが、システムがキャッシュを削除することがあります。大切な地図はダウンロードして「ファイル」アプリに保存してください。"
 
 msgid "ios.phone.cancel"
 msgstr "キャンセル"
@@ -4915,3 +4915,21 @@ msgstr "マップエンジンでエラーが発生しました"
 
 msgid "ios.phone.stage.csp"
 msgstr "コンテンツセキュリティポリシーによりブロックされました"
+
+msgid "ios.about.description"
+msgstr "Cities: Skylines と Cities: Skylines II の都市マップをオフラインで閲覧し、場所の検索、経路の計画、ナビのシミュレーションができます。"
+
+msgid "ios.about.credits"
+msgstr "作者：Liuiuera およびプロジェクトへの貢献者"
+
+msgid "ios.about.license"
+msgstr "オープンソースライセンス · GPL-3.0-only"
+
+msgid "ios.about.updates"
+msgstr "更新を確認"
+
+msgid "ios.about.help"
+msgstr "お使いのゲームの MOD ページを確認してください。MOD の更新後、ゲーム内の「ビューアーをインストール／更新」を選びます。"
+
+msgid "ios.about.notes"
+msgstr "リリースノート"

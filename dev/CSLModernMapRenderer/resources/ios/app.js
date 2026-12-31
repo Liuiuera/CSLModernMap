@@ -24,6 +24,12 @@ for (const element of document.querySelectorAll('[data-i18n-aria-label]'))
   element.setAttribute('aria-label', t(element.dataset.i18nAriaLabel));
 for (const element of document.querySelectorAll('[data-i18n-title]'))
   element.title = t(element.dataset.i18nTitle);
+const notes = '{{release-notes}}';
+const releaseNotes = notes[language.startsWith('zh') ? 'zh' : 'en'];
+if (releaseNotes) {
+  $('#aboutNotes').hidden = false;
+  $('#aboutNotes p').textContent = releaseNotes;
+}
 const number = new Intl.NumberFormat(language);
 const decimal = new Intl.NumberFormat(language, {minimumFractionDigits:1, maximumFractionDigits:1});
 const mb = n => decimal.format(n / 1048576) + ' MB';
@@ -637,7 +643,7 @@ function begin(file,mode) {
   $('#progress').hidden = false;
   $('#progress').removeAttribute('value');
   entries = new Set();
-  $('#report').value = 'CMM R7.1 · ' + (apple ? 'iOS' : t('ios.phone.desktop')) + ' · ' + (standalone ? t('ios.phone.standalone') : t('ios.phone.browser')) +
+  $('#report').value = 'CMM ' + $('#aboutVersion').textContent + ' · ' + (apple ? 'iOS' : t('ios.phone.desktop')) + ' · ' + (standalone ? t('ios.phone.standalone') : t('ios.phone.browser')) +
     ' · ' + mode + ' · ' + mb(file.size);
   record('start');
   record('navigating');
@@ -1193,7 +1199,7 @@ async function receive(peer, controller, id) {
     $('#received h1').textContent = peer.city;
     const receipt = saved ? t('ios.phone.receipt_saved', {size:mb(file.size)}) : t('ios.phone.receipt_received', {size:mb(file.size)});
     $('#size').textContent = [stats, receipt].filter(Boolean).join('\n');
-    $('#receivedNote').textContent = cacheFailed ? t('ios.phone.save_failed') : '';
+    $('#receivedNote').textContent = cacheFailed ? t('ios.phone.save_failed') : saved ? t('ios.phone.cache_hint') : '';
     $('#shareFile').hidden = true;
     try { $('#shareFile').hidden = !(navigator.share && navigator.canShare?.({files:[file]})); } catch {}
     showReceiveState('received');

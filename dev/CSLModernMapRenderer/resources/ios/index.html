@@ -176,12 +176,26 @@
 </dialog>
 <dialog id="about" aria-labelledby="aboutTitle">
   <header><button class="close" data-i18n="ios.phone.done"></button><strong id="aboutTitle" data-i18n="gui.about.title"></strong></header>
-  <div class="row">
-    <img src="/icon.png?v=2" alt="" width="56" height="56" style="border-radius:13px">
-    <div><strong>CSLModernMap</strong><small>v{{version}}</small></div>
+  <div class="identity">
+    <img src="/icon.png?v=2" alt="" width="68" height="68">
+    <strong>CSLModernMap</strong><small id="aboutVersion">v{{version}}</small>
   </div>
-  <p data-i18n="ios.phone.welcome"></p>
-  <p data-i18n="ios.phone.cache_hint"></p>
+  <p data-i18n="ios.about.description"></p>
+  <p data-i18n="ios.about.credits"></p>
+  <div class="links">
+    <a href="https://github.com/Liuiuera/CSLModernMap" target="_blank" rel="noopener noreferrer">GitHub</a>
+    <a href="https://github.com/Liuiuera/CSLModernMap/blob/main/LICENSE" target="_blank" rel="noopener noreferrer" data-i18n="ios.about.license"></a>
+    <details id="aboutNotes" hidden>
+      <summary>CMM · <span data-i18n="ios.about.notes"></span></summary>
+      <p></p>
+    </details>
+  </div>
+  <h2 data-i18n="ios.about.updates"></h2>
+  <div class="links">
+    <a href="https://steamcommunity.com/sharedfiles/filedetails/?id=3781187198" target="_blank" rel="noopener noreferrer">Cities: Skylines · Steam</a>
+    <a href="https://mods.paradoxplaza.com/mods/159550/Windows" target="_blank" rel="noopener noreferrer">Cities: Skylines II · Paradox Mods</a>
+  </div>
+  <p data-i18n="ios.about.help"></p>
 </dialog>
 <dialog id="address">
   <header><button class="close" data-i18n="ios.phone.cancel"></button><strong data-i18n="ios.phone.connect_computer"></strong></header>

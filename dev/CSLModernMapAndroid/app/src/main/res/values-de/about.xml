@@ -1,5 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="about_title">Info</string>
-    <string name="about_description">Entdecken Sie Ihre Stadt von überall</string>
+    <string name="about_description">Stadtkarten aus Cities: Skylines und Cities: Skylines II offline ansehen, Orte suchen, Routen planen und Navigation simulieren.</string>
+    <string name="about_credits">Entwickelt von Liuiuera und den Mitwirkenden am Projekt</string>
+    <string name="about_license">Open-Source-Lizenz · GPL-3.0-only</string>
+    <string name="about_updates">Nach Updates suchen</string>
+    <string name="about_help">Öffne die Mod-Seite deines Spiels. Wähle nach dem Mod-Update im Spiel „Kartenanzeige installieren / aktualisieren“.</string>
+    <string name="about_notes">Versionshinweise</string>
 </resources>
