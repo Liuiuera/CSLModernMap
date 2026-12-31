@@ -9,6 +9,7 @@ import org.json.*;
 
 final class PhoneLink {
     final String host, code, name, computer;
+    final int port;
     private final JSONObject info;
     final long size;
 
@@ -29,8 +30,9 @@ final class PhoneLink {
         return prefix + "." + ((n >> 8) & 255) + "." + (n & 255);
     }
 
-    private PhoneLink(String host, JSONObject info) throws JSONException, IOException {
+    private PhoneLink(String host, int port, JSONObject info) throws JSONException, IOException {
         this.host = host;
+        this.port = port;
         code = info.isNull("code") ? "" : info.optString("code", "");
         name = info.isNull("city") ? "" : info.optString("city", "").trim();
         computer = info.isNull("computer") ? "" : info.optString("computer", "").trim();
@@ -45,11 +47,16 @@ final class PhoneLink {
         return stats.isEmpty() ? base : stats + "\n" + base;
     }
 
-    static PhoneLink read(String host) throws IOException {
-        if (!host.matches("[0-9.]+") || !InetAddresses.isNumericAddress(host)
+    static PhoneLink read(String endpoint) throws IOException {
+        String[] parts = endpoint.split(":", -1);
+        String host = parts[0];
+        if (parts.length > 2 || (parts.length == 2 && !parts[1].matches("[0-9]{1,5}"))
+                || !host.matches("[0-9.]+") || !InetAddresses.isNumericAddress(host)
                 || !InetAddresses.parseNumericAddress(host).isSiteLocalAddress())
-            throw new IOException("请输入电脑的局域网地址");
-        HttpURLConnection c = request(host, "/info");
+            throw new IOException("请输入电脑的局域网地址和端口");
+        int port = parts.length == 2 ? Integer.parseInt(parts[1]) : 6868;
+        if (port < 1 || port > 65535) throw new IOException("请输入有效的电脑端口");
+        HttpURLConnection c = request(host, port, "/info");
         try (var in = c.getInputStream()) {
             byte[] buf = new byte[4096];
             int length = 0;
@@ -58,20 +65,22 @@ final class PhoneLink {
                 if (n < 0) break;
                 length += n;
             }
-            return new PhoneLink(host, new JSONObject(new String(buf, 0, length, StandardCharsets.UTF_8)));
+            return new PhoneLink(host, port, new JSONObject(new String(buf, 0, length, StandardCharsets.UTF_8)));
         } catch (JSONException e) {
             throw new IOException("没有找到正在发送的 CMM");
         } finally { c.disconnect(); }
     }
 
-    HttpURLConnection connect() throws IOException { return request(host, "/map"); }
+    String endpoint() { return host + ":" + port; }
+
+    HttpURLConnection connect() throws IOException { return request(host, port, "/map"); }
 
     String androidVersion() { return info.optString("androidVersion", ""); }
     int androidVersionCode() { return info.optInt("androidVersionCode", 0); }
     boolean hasApk() { return info.optLong("apkSize", 0) > 0; }
 
-    private static HttpURLConnection request(String host, String path) throws IOException {
-        HttpURLConnection c = (HttpURLConnection)new URL("http", host, 6868, path).openConnection(Proxy.NO_PROXY);
+    private static HttpURLConnection request(String host, int port, String path) throws IOException {
+        HttpURLConnection c = (HttpURLConnection)new URL("http", host, port, path).openConnection(Proxy.NO_PROXY);
         c.setInstanceFollowRedirects(false);
         c.setUseCaches(false);
         c.setConnectTimeout(3000);

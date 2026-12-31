@@ -79,9 +79,7 @@
     <progress id="progress" data-i18n-aria-label="ios.phone.load_progress"></progress>
     <p id="problem" role="alert"></p>
     <button id="recovery" data-i18n="ios.phone.back_files"></button>
-    <button data-open="diagnostics" data-i18n="ios.phone.view_diagnostics"></button>
   </section>
-  <button id="sampling" data-open="diagnostics" hidden></button>
   <section id="home">
     <header>
       <button id="resume" hidden data-i18n-aria-label="ios.phone.back_map">{{icon.arrow-back-up}}<span data-i18n="ios.phone.map"></span></button>
@@ -144,30 +142,18 @@
       <button class="action row" id="installApp" hidden>{{icon.receive}}<span data-i18n="ios.install.open_guide"></span></button>
       <p id="notice" role="alert"></p>
       <div id="session" hidden><span></span><button id="release" data-i18n="ios.phone.close_map"></button></div>
-      <button id="diagnose" data-open="diagnostics" hidden data-i18n="ios.phone.diagnostics"></button>
     </div>
   </section>
 </main>
-<dialog id="diagnostics">
-  <header><button class="close" data-i18n="ios.phone.done"></button><strong data-i18n="ios.phone.diagnostics"></strong></header>
-  <p id="background" role="status"></p>
-  <section id="tools" hidden>
-    <p id="canvasInfo"></p>
-    <label><span data-i18n="ios.phone.prefer_smoothness"></span><input type="checkbox" id="smooth"></label>
-    <p data-i18n="ios.phone.smoothness_hint"></p>
-    <button class="primary" id="sample" data-i18n="ios.phone.sample"></button>
-    <p id="sampleResult"></p>
-  </section>
-  <p data-i18n="ios.phone.diagnostics_hint"></p>
-  <textarea data-i18n-aria-label="ios.phone.diagnostic_log" id="report" readonly data-i18n="ios.phone.no_map_opened"></textarea>
-  <button id="copy" class="primary" data-i18n="ios.phone.copy_diagnostics"></button>
-  <p id="copyResult" role="status"></p>
-</dialog>
 <dialog id="settings">
   <header><button class="close" data-i18n="ios.phone.done"></button><strong data-i18n="ios.phone.receive_settings"></strong></header>
   <h2 data-i18n="ios.phone.connection"></h2>
   <label><span data-i18n="ios.phone.auto_find"></span><input type="checkbox" role="switch" id="autoFind" checked></label>
   <button class="row" id="addressButton" data-i18n="ios.phone.manual_address"></button>
+  <section id="mapQuality" hidden>
+    <label><span data-i18n="ios.phone.prefer_smoothness"></span><input type="checkbox" role="switch" id="smooth"></label>
+    <p data-i18n="ios.phone.smoothness_hint"></p>
+  </section>
   <p data-i18n="ios.phone.network_hint"></p>
   <h2 data-i18n="ios.phone.after_receive"></h2>
   <label><span data-i18n="ios.phone.auto_open"></span><input type="checkbox" role="switch" id="autoOpen"></label>
@@ -201,7 +187,7 @@
 <dialog id="address">
   <header><button class="close" data-i18n="ios.phone.cancel"></button><strong data-i18n="ios.phone.connect_computer"></strong></header>
   <p data-i18n="ios.phone.address_hint"></p>
-  <input id="ip" placeholder="192.168.0.104" inputmode="decimal" data-i18n-aria-label="ios.phone.local_address">
+  <input id="ip" placeholder="192.168.0.104:6869" inputmode="url" data-i18n-aria-label="ios.phone.local_address">
   <p id="ipError" role="alert"></p>
   <button id="visit" class="primary" data-i18n="ios.phone.connect_computer"></button>
 </dialog>

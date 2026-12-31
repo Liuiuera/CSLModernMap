@@ -1884,55 +1884,6 @@
     <value>Случайное начальное значение (необязательно)</value>
     <comment>MainWindow.Workflows.cs:44</comment>
   </data>
-  <data name="MainWindow_Workflows_ShowFullDiagnosticsAsync_0BC1FB72AE" xml:space="preserve">
-    <value>Ошибка</value>
-    <comment>MainWindow.Workflows.cs:213</comment>
-  </data>
-  <data name="MainWindow_Workflows_ShowFullDiagnosticsAsync_1EB5F39D42" xml:space="preserve">
-    <value>Вид: {0}
-Предпросмотр: {1}</value>
-    <comment>MainWindow.Workflows.cs:202</comment>
-  </data>
-  <data name="MainWindow_Workflows_ShowFullDiagnosticsAsync_2E765B0E76" xml:space="preserve">
-    <value>Открыть папку журналов</value>
-    <comment>MainWindow.Workflows.cs:197</comment>
-  </data>
-  <data name="MainWindow_Workflows_ShowFullDiagnosticsAsync_3B1EF565E6" xml:space="preserve">
-    <value>Производительность</value>
-    <comment>MainWindow.Workflows.cs:213</comment>
-  </data>
-  <data name="MainWindow_Workflows_ShowFullDiagnosticsAsync_41AB2E0ECB" xml:space="preserve">
-    <value>Карта</value>
-    <comment>MainWindow.Workflows.cs:213</comment>
-  </data>
-  <data name="MainWindow_Workflows_ShowFullDiagnosticsAsync_51464DD5DC" xml:space="preserve">
-    <value>Диагностика производительности</value>
-    <comment>MainWindow.Workflows.cs:194</comment>
-  </data>
-  <data name="MainWindow_Workflows_ShowFullDiagnosticsAsync_6EDFD8773A" xml:space="preserve">
-    <value>Обновить предпросмотр</value>
-    <comment>MainWindow.Workflows.cs:205</comment>
-  </data>
-  <data name="MainWindow_Workflows_ShowFullDiagnosticsAsync_8E32E45D05" xml:space="preserve">
-    <value>Ошибок нет</value>
-    <comment>MainWindow.Workflows.cs:208; MainWindow.Workflows.cs:210</comment>
-  </data>
-  <data name="MainWindow_Workflows_ShowFullDiagnosticsAsync_B073DB9C0B" xml:space="preserve">
-    <value>Готово</value>
-    <comment>MainWindow.Workflows.cs:202</comment>
-  </data>
-  <data name="MainWindow_Workflows_ShowFullDiagnosticsAsync_C569EEBE8E" xml:space="preserve">
-    <value>Очистить журнал ошибок</value>
-    <comment>MainWindow.Workflows.cs:209</comment>
-  </data>
-  <data name="MainWindow_Workflows_ShowFullDiagnosticsAsync_D04FCBDA73" xml:space="preserve">
-    <value>Загрузка</value>
-    <comment>MainWindow.Workflows.cs:202</comment>
-  </data>
-  <data name="MainWindow_Workflows_ShowFullDiagnosticsAsync_E5C84C9AA7" xml:space="preserve">
-    <value>Не готово</value>
-    <comment>MainWindow.Workflows.cs:202</comment>
-  </data>
   <data name="MainWindow_Workflows_ShowHelpAsync_06D721E478" xml:space="preserve">
     <value>Откройте город, на странице слоёв выберите содержимое карты, а на странице стиля выберите или отредактируйте тему.</value>
     <comment>MainWindow.Workflows.cs:181</comment>
@@ -2233,10 +2184,6 @@ Esc  Отменить выделение области</value>
   <data name="MainWindow_xaml_BuildRibbon_8CA4689CF5" xml:space="preserve">
     <value>Сопоставление значков</value>
     <comment>MainWindow.xaml.cs:203; MainWindow.xaml.cs:222</comment>
-  </data>
-  <data name="MainWindow_xaml_BuildRibbon_9167EE8B67" xml:space="preserve">
-    <value>Диагностика</value>
-    <comment>MainWindow.xaml.cs:223</comment>
   </data>
   <data name="MainWindow_xaml_BuildRibbon_97492A0E5D" xml:space="preserve">
     <value>Поезд</value>
@@ -4661,4 +4608,8 @@ Shaotang Shaoxiancao Codex</value>
   <data name="Phone_Back" xml:space="preserve"><value>Назад</value></data>
   <data name="Phone_Generating" xml:space="preserve"><value>Создание карты…</value></data>
   <data name="Phone_Packing" xml:space="preserve"><value>Упаковка карты…</value></data>
+  <data name="Phone_SaveHtml" xml:space="preserve"><value>Сохранить HTML…</value></data>
+  <data name="Phone_ManualAddress" xml:space="preserve"><value>Адрес для ручного подключения  {0}</value></data>
+  <data name="Phone_FallbackAddress" xml:space="preserve"><value>Порт 6868 недоступен. Резервный адрес  {0}</value></data>
+  <data name="Phone_ManualConnect" xml:space="preserve"><value>В CMM на телефоне выберите ручной ввод адреса.</value></data>
 </root>

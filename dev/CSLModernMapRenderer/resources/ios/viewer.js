@@ -1,5 +1,4 @@
 (() => {
-  parent.postMessage({cmmStage: 'skin'}, '*');
   const root = document.documentElement;
   root.dataset.cmmIos = '';
   root.dataset.interfaceStyle = 'ios';
@@ -12,7 +11,6 @@
     iosApi = api;
     api.enableHome(openLibrary);
     if (city) api.setCity(city);
-    parent.postMessage({cmmStage: 'mount'}, '*');
     parent.postMessage('cmm-ready', '*');
   };
   window.__cmmIosReady = bind;

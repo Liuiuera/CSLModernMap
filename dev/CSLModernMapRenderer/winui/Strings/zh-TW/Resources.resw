@@ -1884,55 +1884,6 @@
     <value>隨機種子（可留空）</value>
     <comment>MainWindow.Workflows.cs:44</comment>
   </data>
-  <data name="MainWindow_Workflows_ShowFullDiagnosticsAsync_0BC1FB72AE" xml:space="preserve">
-    <value>錯誤</value>
-    <comment>MainWindow.Workflows.cs:213</comment>
-  </data>
-  <data name="MainWindow_Workflows_ShowFullDiagnosticsAsync_1EB5F39D42" xml:space="preserve">
-    <value>檢視：{0}
-預覽：{1}</value>
-    <comment>MainWindow.Workflows.cs:202</comment>
-  </data>
-  <data name="MainWindow_Workflows_ShowFullDiagnosticsAsync_2E765B0E76" xml:space="preserve">
-    <value>開啟記錄檔資料夾</value>
-    <comment>MainWindow.Workflows.cs:197</comment>
-  </data>
-  <data name="MainWindow_Workflows_ShowFullDiagnosticsAsync_3B1EF565E6" xml:space="preserve">
-    <value>效能</value>
-    <comment>MainWindow.Workflows.cs:213</comment>
-  </data>
-  <data name="MainWindow_Workflows_ShowFullDiagnosticsAsync_41AB2E0ECB" xml:space="preserve">
-    <value>地圖</value>
-    <comment>MainWindow.Workflows.cs:213</comment>
-  </data>
-  <data name="MainWindow_Workflows_ShowFullDiagnosticsAsync_51464DD5DC" xml:space="preserve">
-    <value>效能診斷</value>
-    <comment>MainWindow.Workflows.cs:194</comment>
-  </data>
-  <data name="MainWindow_Workflows_ShowFullDiagnosticsAsync_6EDFD8773A" xml:space="preserve">
-    <value>重新整理預覽</value>
-    <comment>MainWindow.Workflows.cs:205</comment>
-  </data>
-  <data name="MainWindow_Workflows_ShowFullDiagnosticsAsync_8E32E45D05" xml:space="preserve">
-    <value>沒有錯誤</value>
-    <comment>MainWindow.Workflows.cs:208; MainWindow.Workflows.cs:210</comment>
-  </data>
-  <data name="MainWindow_Workflows_ShowFullDiagnosticsAsync_B073DB9C0B" xml:space="preserve">
-    <value>就緒</value>
-    <comment>MainWindow.Workflows.cs:202</comment>
-  </data>
-  <data name="MainWindow_Workflows_ShowFullDiagnosticsAsync_C569EEBE8E" xml:space="preserve">
-    <value>清除錯誤記錄</value>
-    <comment>MainWindow.Workflows.cs:209</comment>
-  </data>
-  <data name="MainWindow_Workflows_ShowFullDiagnosticsAsync_D04FCBDA73" xml:space="preserve">
-    <value>載入中</value>
-    <comment>MainWindow.Workflows.cs:202</comment>
-  </data>
-  <data name="MainWindow_Workflows_ShowFullDiagnosticsAsync_E5C84C9AA7" xml:space="preserve">
-    <value>尚未就緒</value>
-    <comment>MainWindow.Workflows.cs:202</comment>
-  </data>
   <data name="MainWindow_Workflows_ShowHelpAsync_06D721E478" xml:space="preserve">
     <value>開啟城市後，請在圖層頁選擇地圖內容，並在樣式頁選擇或編輯主題。</value>
     <comment>MainWindow.Workflows.cs:181</comment>
@@ -2233,10 +2184,6 @@ Esc  取消正在進行的框選</value>
   <data name="MainWindow_xaml_BuildRibbon_8CA4689CF5" xml:space="preserve">
     <value>圖示對應</value>
     <comment>MainWindow.xaml.cs:203; MainWindow.xaml.cs:222</comment>
-  </data>
-  <data name="MainWindow_xaml_BuildRibbon_9167EE8B67" xml:space="preserve">
-    <value>診斷資訊</value>
-    <comment>MainWindow.xaml.cs:223</comment>
   </data>
   <data name="MainWindow_xaml_BuildRibbon_97492A0E5D" xml:space="preserve">
     <value>火車</value>
@@ -4679,4 +4626,8 @@ Esc  取消正在進行的框選</value>
   <data name="Phone_Back" xml:space="preserve"><value>返回傳送</value></data>
   <data name="Phone_Generating" xml:space="preserve"><value>正在產生地圖…</value></data>
   <data name="Phone_Packing" xml:space="preserve"><value>正在封裝地圖…</value></data>
+  <data name="Phone_SaveHtml" xml:space="preserve"><value>另存 HTML…</value></data>
+  <data name="Phone_ManualAddress" xml:space="preserve"><value>手動連線位址  {0}</value></data>
+  <data name="Phone_FallbackAddress" xml:space="preserve"><value>連接埠 6868 無法使用，已改用備用位址  {0}</value></data>
+  <data name="Phone_ManualConnect" xml:space="preserve"><value>請在手機 CMM 中選擇「手動輸入電腦位址」。</value></data>
 </root>

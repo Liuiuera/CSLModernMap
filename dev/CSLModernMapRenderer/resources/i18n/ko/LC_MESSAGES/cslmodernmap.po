@@ -4475,9 +4475,6 @@ msgstr "지도 로딩 진행률"
 msgid "ios.phone.back_files"
 msgstr "‘파일’로 돌아가기"
 
-msgid "ios.phone.view_diagnostics"
-msgstr "진단 보기"
-
 msgid "ios.phone.back_map"
 msgstr "지도로 돌아가기"
 
@@ -4541,9 +4538,6 @@ msgstr "‘파일’에서 지도 열기"
 msgid "ios.phone.close_map"
 msgstr "지도 닫기"
 
-msgid "ios.phone.diagnostics"
-msgstr "시작 진단"
-
 msgid "ios.phone.done"
 msgstr "완료"
 
@@ -4552,21 +4546,6 @@ msgstr "부드러운 표시 우선"
 
 msgid "ios.phone.smoothness_hint"
 msgstr "이번 세션에서만 렌더링 해상도를 낮춥니다. 끄면 내보낸 지도의 화질로 돌아갑니다."
-
-msgid "ios.phone.sample"
-msgstr "8초간 측정 · 지도를 이동하거나 확대/축소하세요"
-
-msgid "ios.phone.diagnostics_hint"
-msgstr "기록은 이 페이지에만 남습니다. 렌더링이 끝나기 전에 지도 조작이 가능할 수 있습니다."
-
-msgid "ios.phone.diagnostic_log"
-msgstr "진단 기록"
-
-msgid "ios.phone.no_map_opened"
-msgstr "CMM R7.1 · 아직 지도를 열지 않음"
-
-msgid "ios.phone.copy_diagnostics"
-msgstr "진단 복사"
 
 msgid "ios.phone.receive_settings"
 msgstr "받기 설정"
@@ -4628,15 +4607,6 @@ msgstr "복사됨"
 msgid "ios.phone.copy_address_fallback"
 msgstr "위 주소를 길게 눌러 복사하세요."
 
-msgid "ios.phone.sample_ready"
-msgstr "측정 완료 · 결과 보기"
-
-msgid "ios.phone.sampling"
-msgstr "측정 중 · 지도를 이동하거나 확대/축소하세요"
-
-msgid "ios.phone.sample_cancelled"
-msgstr "앱이 백그라운드로 전환되어 측정을 취소했습니다."
-
 msgid "ios.phone.map_open_failed"
 msgstr "지도를 열 수 없습니다"
 
@@ -4652,29 +4622,11 @@ msgstr "지도 준비 중…"
 msgid "ios.phone.map_finishing"
 msgstr "거의 완료…"
 
-msgid "ios.phone.map_detail_error"
-msgstr "일부 지도 리소스를 불러오지 못했습니다. 진단을 확인하세요."
-
 msgid "ios.phone.map_opening"
 msgstr "지도를 여는 중…"
 
-msgid "ios.phone.desktop"
-msgstr "데스크톱"
-
-msgid "ios.phone.standalone"
-msgstr "독립 실행"
-
-msgid "ios.phone.browser"
-msgstr "브라우저"
-
-msgid "ios.phone.copy_report_fallback"
-msgstr "위 텍스트를 길게 누른 뒤 모두 선택하여 복사하세요."
-
 msgid "ios.phone.invalid_map"
 msgstr "CMM에서 내보낸 HTML 지도를 선택하세요."
-
-msgid "ios.phone.files"
-msgstr "파일"
 
 msgid "ios.phone.download_error"
 msgstr "지도를 받을 수 없습니다. 컴퓨터에서 공유 창을 다시 여세요."
@@ -4684,12 +4636,6 @@ msgstr "컴퓨터에서 지도 이름 또는 크기를 제공하지 않았습니
 
 msgid "ios.phone.download_incomplete"
 msgstr "전송이 중단되었습니다. 다시 시도하세요."
-
-msgid "ios.phone.saved_map"
-msgstr "이 기기에 저장됨"
-
-msgid "ios.phone.temporary_map"
-msgstr "임시로 열림"
 
 msgid "ios.phone.share_unavailable"
 msgstr "공유할 수 없습니다. 다운로드를 시도하세요."
@@ -4766,167 +4712,8 @@ msgstr "인구 {count}"
 msgid "ios.phone.buildings"
 msgstr "건물 {count}"
 
-msgid "ios.phone.canvas_stats"
-msgstr "DPR {ratio} · 캔버스 {width}×{height} · 렌더링 배율 {scale}"
-
-msgid "ios.phone.solid_tray"
-msgstr "불투명 도구 막대 배경"
-
-msgid "ios.phone.moving"
-msgstr "이동 중"
-
-msgid "ios.phone.idle"
-msgstr "정지"
-
-msgid "ios.phone.readiness"
-msgstr "지도/타일/스타일 준비 {states}"
-
-msgid "ios.phone.yes"
-msgstr "예"
-
-msgid "ios.phone.no"
-msgstr "아니요"
-
-msgid "ios.phone.sample_frames"
-msgstr "{seconds}초 · 지도 {fps} fps · 이동 프레임 {moving}개(확대/축소 {zoom}개)"
-
-msgid "ios.phone.sample_intervals"
-msgstr "지도 프레임 간격 P95 / 최대 {intervals}"
-
-msgid "ios.phone.sample_no_data"
-msgstr "표본 부족"
-
-msgid "ios.phone.sample_raf"
-msgstr "페이지 rAF 초당 {fps}회 · P95 / 최대 {p95} / {max} ms · 50 ms 초과 {long}회"
-
-msgid "ios.phone.sample_long"
-msgstr "{p95} / {max} ms · 50 ms 초과 {long}회"
-
-msgid "ios.phone.resource_metrics"
-msgstr "엔진 매니페스트 {manifest} ms · 초기 리소스 {resources} ms · 구성된 Worker {workers}개"
-
 msgid "ios.phone.map_count"
 msgstr "{count}개"
-
-msgid "ios.phone.stage.observing"
-msgstr "지도 엔진에 연결됨"
-
-msgid "ios.phone.stage.tile"
-msgstr "내용이 있는 지도 타일을 받음"
-
-msgid "ios.phone.stage.drawn"
-msgstr "타일을 받은 뒤 첫 프레임을 렌더링함"
-
-msgid "ios.phone.stage.detailError"
-msgstr "일부 장면 리소스를 불러오지 못함"
-
-msgid "ios.phone.stage.start"
-msgstr "지도 열기 준비 중"
-
-msgid "ios.phone.stage.navigating"
-msgstr "샌드박스를 여는 중"
-
-msgid "ios.phone.stage.bootstrap"
-msgstr "샌드박스가 시작됨"
-
-msgid "ios.phone.stage.probe"
-msgstr "지도 분석 시작"
-
-msgid "ios.phone.stage.parsed"
-msgstr "파일을 읽었습니다. 지도 모듈을 기다리는 중입니다."
-
-msgid "ios.phone.stage.applied"
-msgstr "초기 장면을 적용했습니다. 렌더링을 기다리는 중입니다."
-
-msgid "ios.phone.stage.presented"
-msgstr "장면 리소스 완료. 지도 엔진은 대기 중입니다."
-
-msgid "ios.phone.stage.noBridge"
-msgstr "이 환경에서는 지도 준비 완료를 알릴 수 없음"
-
-msgid "ios.phone.stage.skin"
-msgstr "호환 스크립트 시작"
-
-msgid "ios.phone.stage.mount"
-msgstr "도구 탑재 완료"
-
-msgid "ios.phone.stage.dom"
-msgstr "문서 분석 완료"
-
-msgid "ios.phone.stage.scene"
-msgstr "장면 데이터 로드 완료"
-
-msgid "ios.phone.stage.viewer"
-msgstr "지도 모듈 시작"
-
-msgid "ios.phone.stage.canvas"
-msgstr "지도 캔버스 생성"
-
-msgid "ios.phone.stage.load"
-msgstr "문서 load 이벤트"
-
-msgid "ios.phone.stage.frameLoad"
-msgstr "프레임 load 이벤트"
-
-msgid "ios.phone.stage.gl2"
-msgstr "WebGL 2 컨텍스트 생성"
-
-msgid "ios.phone.stage.gl1"
-msgstr "WebGL 1 컨텍스트 생성"
-
-msgid "ios.phone.stage.worker"
-msgstr "Worker 생성"
-
-msgid "ios.phone.stage.workerReply"
-msgstr "Worker 응답"
-
-msgid "ios.phone.stage.ready"
-msgstr "지도 조작 준비 완료"
-
-msgid "ios.phone.stage.slow"
-msgstr "10초가 지나도 조작이 준비되지 않음"
-
-msgid "ios.phone.stage.streamFail"
-msgstr "지도를 읽을 수 없습니다. ‘파일’에서 완전한 CMM 지도를 선택하세요."
-
-msgid "ios.phone.stage.frameFail"
-msgstr "프레임 로드 실패"
-
-msgid "ios.phone.stage.error"
-msgstr "스크립트 오류"
-
-msgid "ios.phone.stage.scriptFail"
-msgstr "스크립트 로드 실패"
-
-msgid "ios.phone.stage.resourceFail"
-msgstr "리소스 로드 실패"
-
-msgid "ios.phone.stage.rejection"
-msgstr "처리되지 않은 Promise 거부"
-
-msgid "ios.phone.stage.glFail"
-msgstr "WebGL 컨텍스트 생성 실패"
-
-msgid "ios.phone.stage.glLost"
-msgstr "WebGL 컨텍스트 손실"
-
-msgid "ios.phone.stage.glRestored"
-msgstr "WebGL 컨텍스트 복구"
-
-msgid "ios.phone.stage.noWorker"
-msgstr "Worker 사용 불가"
-
-msgid "ios.phone.stage.workerFail"
-msgstr "Worker 생성 실패"
-
-msgid "ios.phone.stage.workerError"
-msgstr "Worker 오류"
-
-msgid "ios.phone.stage.viewerError"
-msgstr "지도 엔진에서 오류를 보고함"
-
-msgid "ios.phone.stage.csp"
-msgstr "콘텐츠 보안 정책으로 차단됨"
 
 msgid "ios.about.description"
 msgstr "Cities: Skylines 및 Cities: Skylines II 도시 지도를 오프라인에서 둘러보고 장소 검색, 경로 계획 및 모의 주행을 이용하세요."

@@ -4715,9 +4715,6 @@ msgstr "地图启动进度"
 msgid "ios.phone.back_files"
 msgstr "返回文件"
 
-msgid "ios.phone.view_diagnostics"
-msgstr "查看诊断"
-
 msgid "ios.phone.back_map"
 msgstr "返回地图"
 
@@ -4781,9 +4778,6 @@ msgstr "从“文件”打开地图"
 msgid "ios.phone.close_map"
 msgstr "关闭地图"
 
-msgid "ios.phone.diagnostics"
-msgstr "启动诊断"
-
 msgid "ios.phone.done"
 msgstr "完成"
 
@@ -4792,21 +4786,6 @@ msgstr "流畅优先"
 
 msgid "ios.phone.smoothness_hint"
 msgstr "仅本次地图降低渲染分辨率。关闭恢复导出画质。"
-
-msgid "ios.phone.sample"
-msgstr "测量 8 秒 · 拖动或缩放"
-
-msgid "ios.phone.diagnostics_hint"
-msgstr "记录只在本页保留。控件就绪不代表画面已完成。"
-
-msgid "ios.phone.diagnostic_log"
-msgstr "诊断记录"
-
-msgid "ios.phone.no_map_opened"
-msgstr "CMM R7.1 · 尚未打开地图"
-
-msgid "ios.phone.copy_diagnostics"
-msgstr "复制诊断"
 
 msgid "ios.phone.receive_settings"
 msgstr "接收设置"
@@ -4868,15 +4847,6 @@ msgstr "已复制"
 msgid "ios.phone.copy_address_fallback"
 msgstr "请长按上方地址复制"
 
-msgid "ios.phone.sample_ready"
-msgstr "测量完成 · 查看"
-
-msgid "ios.phone.sampling"
-msgstr "正在测量 · 请拖动或缩放"
-
-msgid "ios.phone.sample_cancelled"
-msgstr "切换到后台，已取消本轮测量。"
-
 msgid "ios.phone.map_open_failed"
 msgstr "无法打开地图"
 
@@ -4892,29 +4862,11 @@ msgstr "正在准备地图…"
 msgid "ios.phone.map_finishing"
 msgstr "即将完成…"
 
-msgid "ios.phone.map_detail_error"
-msgstr "部分资源加载失败，请查看诊断。"
-
 msgid "ios.phone.map_opening"
 msgstr "正在打开地图…"
 
-msgid "ios.phone.desktop"
-msgstr "桌面"
-
-msgid "ios.phone.standalone"
-msgstr "独立"
-
-msgid "ios.phone.browser"
-msgstr "浏览器"
-
-msgid "ios.phone.copy_report_fallback"
-msgstr "长按上方文字，全选并复制。"
-
 msgid "ios.phone.invalid_map"
 msgstr "请选择 CMM 导出的 HTML 地图。"
-
-msgid "ios.phone.files"
-msgstr "文件"
 
 msgid "ios.phone.download_error"
 msgstr "无法接收地图，请在电脑上重新打开分享窗口。"
@@ -4924,12 +4876,6 @@ msgstr "电脑未提供地图名称或大小。"
 
 msgid "ios.phone.download_incomplete"
 msgstr "接收中断，请重试。"
-
-msgid "ios.phone.saved_map"
-msgstr "本机缓存"
-
-msgid "ios.phone.temporary_map"
-msgstr "临时打开"
 
 msgid "ios.phone.share_unavailable"
 msgstr "分享不可用，请尝试下载。"
@@ -5006,167 +4952,8 @@ msgstr "人口 {count}"
 msgid "ios.phone.buildings"
 msgstr "建筑 {count}"
 
-msgid "ios.phone.canvas_stats"
-msgstr "DPR {ratio} · 画布 {width}×{height} · 渲染倍率 {scale}"
-
-msgid "ios.phone.solid_tray"
-msgstr "实底托盘"
-
-msgid "ios.phone.moving"
-msgstr "移动中"
-
-msgid "ios.phone.idle"
-msgstr "静止"
-
-msgid "ios.phone.readiness"
-msgstr "地图/瓦片/样式就绪 {states}"
-
-msgid "ios.phone.yes"
-msgstr "是"
-
-msgid "ios.phone.no"
-msgstr "否"
-
-msgid "ios.phone.sample_frames"
-msgstr "{seconds} 秒 · 地图渲染 {fps} 帧/秒 · 移动 {moving} 帧（含缩放 {zoom}）"
-
-msgid "ios.phone.sample_intervals"
-msgstr "地图间隔 P95 / 最长 {intervals}"
-
-msgid "ios.phone.sample_no_data"
-msgstr "样本不足"
-
-msgid "ios.phone.sample_raf"
-msgstr "页面 rAF {fps} 次/秒 · P95 / 最长 {p95} / {max} ms · >50 ms {long} 次"
-
-msgid "ios.phone.sample_long"
-msgstr "{p95} / {max} ms · >50 ms {long} 次"
-
-msgid "ios.phone.resource_metrics"
-msgstr "引擎清单 {manifest} ms · 首批资源 {resources} ms · 配置 Worker {workers}"
-
 msgid "ios.phone.map_count"
 msgstr "{count} 张"
-
-msgid "ios.phone.stage.observing"
-msgstr "已连接原地图引擎"
-
-msgid "ios.phone.stage.tile"
-msgstr "收到含内容的地图瓦片"
-
-msgid "ios.phone.stage.drawn"
-msgstr "瓦片到达后已渲染首帧"
-
-msgid "ios.phone.stage.detailError"
-msgstr "部分场景资源加载失败"
-
-msgid "ios.phone.stage.start"
-msgstr "准备打开地图"
-
-msgid "ios.phone.stage.navigating"
-msgstr "正在打开隔离页"
-
-msgid "ios.phone.stage.bootstrap"
-msgstr "隔离页已启动"
-
-msgid "ios.phone.stage.probe"
-msgstr "开始解析地图"
-
-msgid "ios.phone.stage.parsed"
-msgstr "已读完文件，等待地图模块"
-
-msgid "ios.phone.stage.applied"
-msgstr "首批场景已应用，等待绘制"
-
-msgid "ios.phone.stage.presented"
-msgstr "场景资源任务已结束，地图引擎已空闲"
-
-msgid "ios.phone.stage.noBridge"
-msgstr "当前环境无画面就绪通知"
-
-msgid "ios.phone.stage.skin"
-msgstr "适配脚本启动"
-
-msgid "ios.phone.stage.mount"
-msgstr "挂载工具"
-
-msgid "ios.phone.stage.dom"
-msgstr "文档解析完成"
-
-msgid "ios.phone.stage.scene"
-msgstr "场景数据已加载"
-
-msgid "ios.phone.stage.viewer"
-msgstr "地图模块启动"
-
-msgid "ios.phone.stage.canvas"
-msgstr "地图画布已创建"
-
-msgid "ios.phone.stage.load"
-msgstr "文档 load"
-
-msgid "ios.phone.stage.frameLoad"
-msgstr "子页面 load"
-
-msgid "ios.phone.stage.gl2"
-msgstr "WebGL 2 已创建"
-
-msgid "ios.phone.stage.gl1"
-msgstr "WebGL 1 已创建"
-
-msgid "ios.phone.stage.worker"
-msgstr "Worker 已创建"
-
-msgid "ios.phone.stage.workerReply"
-msgstr "Worker 已回应"
-
-msgid "ios.phone.stage.ready"
-msgstr "地图控件就绪"
-
-msgid "ios.phone.stage.slow"
-msgstr "10 秒仍在等待控件"
-
-msgid "ios.phone.stage.streamFail"
-msgstr "无法读取地图，请从“文件”选择完整的 CMM 地图。"
-
-msgid "ios.phone.stage.frameFail"
-msgstr "子页面加载失败"
-
-msgid "ios.phone.stage.error"
-msgstr "脚本异常"
-
-msgid "ios.phone.stage.scriptFail"
-msgstr "脚本加载失败"
-
-msgid "ios.phone.stage.resourceFail"
-msgstr "资源加载失败"
-
-msgid "ios.phone.stage.rejection"
-msgstr "Promise 未处理"
-
-msgid "ios.phone.stage.glFail"
-msgstr "WebGL 创建失败"
-
-msgid "ios.phone.stage.glLost"
-msgstr "WebGL 上下文丢失"
-
-msgid "ios.phone.stage.glRestored"
-msgstr "WebGL 已恢复"
-
-msgid "ios.phone.stage.noWorker"
-msgstr "无 Worker 支持"
-
-msgid "ios.phone.stage.workerFail"
-msgstr "Worker 创建失败"
-
-msgid "ios.phone.stage.workerError"
-msgstr "Worker 运行异常"
-
-msgid "ios.phone.stage.viewerError"
-msgstr "地图引擎显示错误"
-
-msgid "ios.phone.stage.csp"
-msgstr "安全策略拦截"
 
 msgid "ios.about.description"
 msgstr "离线浏览《城市：天际线》和《城市：天际线 II》的城市地图，搜索地点、规划路线并模拟导航。"

@@ -205,20 +205,19 @@ public final class ImportActivity extends Activity {
             if (host == null) requestCode(false);
             else {
                 updateOnly = true;
-                receive(null, host, paired);
+                receive(null, prefs.getString("lastEndpoint", host), paired);
             }
         });
     }
 
     private void requestCode(boolean retry) {
-        prefs.edit().remove("lastCode").apply();
+        prefs.edit().remove("lastCode").remove("lastEndpoint").apply();
         home();
         updateOnly = true;
         ((TextView)findViewById(R.id.homeTitle)).setText(R.string.about_updates);
         ((TextView)findViewById(R.id.homeHint)).setText(R.string.about_pair);
         settingsBtn.setVisibility(View.INVISIBLE);
         savedSection.setVisibility(View.GONE);
-        findViewById(R.id.manual).setVisibility(View.GONE);
         findViewById(R.id.openFile).setVisibility(View.GONE);
         findViewById(R.id.cancelUpdate).setVisibility(View.VISIBLE);
         if (retry) setCodeError(getString(R.string.about_reconnect));
@@ -236,7 +235,7 @@ public final class ImportActivity extends Activity {
         } else if (available) {
             dialog.setMessage(getString(R.string.about_available) + " · v" + BuildConfig.VERSION_NAME + " → v" + link.androidVersion());
             if (link.hasApk()) dialog.setNegativeButton(android.R.string.cancel, null)
-                .setPositiveButton(R.string.about_download, (d, i) -> openLink("http://" + link.host + ":6868/CMM.apk"));
+                .setPositiveButton(R.string.about_download, (d, i) -> openLink("http://" + link.endpoint() + "/CMM.apk"));
         } else {
             dialog.setMessage(getString(R.string.about_latest) + " · v" + BuildConfig.VERSION_NAME);
         }
@@ -259,13 +258,13 @@ public final class ImportActivity extends Activity {
     private void manual() {
         EditText input = new EditText(this);
         input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
-        input.setHint("192.168.0.104");
+        input.setHint("192.168.0.104:6869");
         input.setSingleLine();
         int margin = dp(24);
         FrameLayout box = new FrameLayout(this);
         box.setPadding(margin, dp(4), margin, 0);
         box.addView(input);
-        new AlertDialog.Builder(this).setTitle("连接电脑").setMessage("输入发送窗口中的局域网地址。")
+        new AlertDialog.Builder(this).setTitle("连接电脑").setMessage("输入发送窗口中的局域网地址和端口。")
             .setView(box).setNegativeButton("取消", null)
             .setPositiveButton("连接", (d, i) -> receive(null, input.getText().toString().trim(), null)).show();
     }
@@ -299,7 +298,7 @@ public final class ImportActivity extends Activity {
                 card.setPadding(dp(16), dp(12), dp(16), dp(12));
                 card.setClickable(true);
                 card.setFocusable(true);
-                card.setOnClickListener(v -> receive(null, p.host, p.code));
+                card.setOnClickListener(v -> receive(null, p.endpoint(), p.code));
                 TextView name = new TextView(this);
                 name.setText(p.computer);
                 name.setTextSize(15);
@@ -599,7 +598,8 @@ public final class ImportActivity extends Activity {
                 if (expected != null && !link.code.equals(expected)) throw new IOException("电脑已更换地图，请重新连接");
                 if (Thread.currentThread().isInterrupted()) return;
                 post(id, () -> {
-                    prefs.edit().putString("lastCode", link.code).putString("lastHost", link.host).apply();
+                    prefs.edit().putString("lastCode", link.code).putString("lastHost", link.host)
+                        .putString("lastEndpoint", link.endpoint()).apply();
                     if (checkOnly) { home(); showUpdate(link, null); }
                 });
                 if (checkOnly) return;

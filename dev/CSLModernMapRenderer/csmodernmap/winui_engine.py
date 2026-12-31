@@ -42,7 +42,7 @@ _REQUIRED_EPOCH = _OPEN_CITY | {
     "setTransitSettings", "saveDraftTransitOptions",
     "getObjectInspector", "undoEdit", "redoEdit", "deleteTheme",
     "acknowledgeThemeUpdate", "renderThemeTextSample", "setThemeAppearance", "resolveThemeAppearance",
-    "export", "openBrowserPreview",
+    "export", "openBrowserPreview", "preparePhoneHtml",
     "renderCompatibilityPreview", "setPreviewOutsideTerrain",
     "getCityGrowth", "prepareCityGrowth", "cityGrowthProgress", "cancelCityGrowth",
     "getCityArtworkGeometry", "getCityArtworkCloseup",
@@ -132,9 +132,6 @@ class EngineServer:
             "close": self._close,
             "getUiMetadata": lambda _: protocol.ui_metadata(),
             "setLanguage": self._language,
-            "getDiagnostics": lambda _: {"details": self.backend.last_diagnostics,
-                                         "enabled": self.backend.performance_diagnostics_enabled},
-            "setDiagnostics": self._diagnostics,
             "clearCache": self._clear_cache,
             "openDocument": self._open_document,
             "cancelDocumentOpen": lambda _: {"cancelled": self.backend.cancel_document_open()},
@@ -167,10 +164,6 @@ class EngineServer:
             raise RuntimeError(i18n.tr("ui.winui_workflows.dispatch.2712805913"))
         i18n.set_lang(params["language"])
         return protocol.ui_metadata()
-
-    def _diagnostics(self, params):
-        self.backend.set_performance_diagnostics(bool(params["enabled"]))
-        return {"enabled": self.backend.performance_diagnostics_enabled}
 
     def _clear_cache(self, params):
         self.backend.clear_cache()

@@ -19,6 +19,7 @@ from ..task_error import TaskFailure, capture_error
 from .ios_share import _assets, phone_release
 
 _LAN = tuple(map(ipaddress.ip_network, ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16")))
+PHONE_PORT, PHONE_FALLBACK_PORT = 6868, 6869
 
 
 # Pack the three RFC 1918 ranges in _LAN order, without the public gaps.
@@ -137,7 +138,7 @@ class PhoneShare(HTTPServer):
     allow_reuse_address = os.name != "nt"
     timeout = .25
 
-    def __init__(self, address, *, prefix=None, port=6868, apk=None):
+    def __init__(self, address, *, prefix=None, port=PHONE_PORT, apk=None):
         import segno
         ip = ipaddress.IPv4Address(address)
         if str(ip) != "127.0.0.1" and not any(ip in subnet for subnet in _LAN):
@@ -177,6 +178,15 @@ class PhoneShare(HTTPServer):
         self.qr = base64.b64encode(png.getvalue()).decode("ascii")
         self.worker = threading.Thread(target=self._serve, name="phone-share", daemon=True)
         self.worker.start()
+
+    @classmethod
+    def open(cls, address, *, prefix=None, apk=None):
+        try:
+            return cls(address, prefix=prefix, port=PHONE_PORT, apk=apk)
+        except TaskFailure as error:
+            if error.diagnostic["category"] not in {"phone_port_busy", "phone_port_denied"}:
+                raise
+            return cls(address, prefix=prefix, port=PHONE_FALLBACK_PORT, apk=apk)
 
     def publish(self, path, city, *, summary=None):
         if self.file is not None:

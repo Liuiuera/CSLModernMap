@@ -79,19 +79,21 @@ class Exports:
             "phoneShareStatus": self.phone_status,
             "stopPhoneShare": self.stop_phone,
             "openBrowserPreview": self.browser,
+            "preparePhoneHtml": self.prepare_phone,
             "renderInterchanges": self.interchanges,
         }
 
     def open_phone(self, params):
         from .._paths import bundle_root, is_bundled
-        from .phone_share import PhoneShare
+        from .phone_share import PHONE_PORT, PhoneShare
         root = bundle_root()
         variant = "debug/app-debug.apk" if params.get("debugApk") else "release/CMM.apk"
         apk = (root / "CMM.apk" if is_bundled() else
                root.parent / "CSLModernMapAndroid/app/build/outputs/apk" / variant)
         self.stop_phone()
-        self.phone = PhoneShare(params["address"], prefix=params.get("prefix"), apk=apk)
-        return {"qr": self.phone.qr, "url": self.phone.url}
+        self.phone = PhoneShare.open(params["address"], prefix=params.get("prefix"), apk=apk)
+        return {"qr": self.phone.qr, "url": self.phone.url, "address": self.phone.host,
+                "fallback": self.phone.server_port != PHONE_PORT}
 
     def start_phone(self, params):
         if self.last_html is None or self.last_html[0] != params["path"] or self.last_html[2] != self.epoch():
@@ -188,12 +190,16 @@ class Exports:
         return self._start(state, lambda callbacks: self.backend.render_interchanges(
             callbacks, request=options, target=target))
 
-    def browser(self, params):
+    def prepare_phone(self, params):
+        return self.browser(params, phone=True)
+
+    def browser(self, params, *, phone=False):
+        phone = phone or self.phone is not None
         context = params.get("context", "normal")
         if context not in {"normal", "transit"}:
             raise ValueError("Browser preview supports normal and transit maps")
         target = str(self.folder / f"map-{uuid4().hex}.html")
-        if self.phone is not None and params.get("sourcePath"):
+        if phone and params.get("sourcePath"):
             # 从导出结果发送时保留已导出的区域、图层和主题，另写临时文件。
             source = self.desktop_html
             if (source is None or source.target != params["sourcePath"]
@@ -205,11 +211,11 @@ class Exports:
             state = self._begin(params, source.context.value, "HTML", target)
             request = replace(source, target=target, render_snapshot={
                 **source.render_snapshot, "export_target": target, "request_id": state.request_id})
-            return self._start(state, lambda callbacks: self._web(request, callbacks, preview=True))
+            return self._start(state, lambda callbacks: self._web(request, callbacks, preview=True, phone=True))
         return self.submit({"context": context, "format": "HTML", "requestId": params.get("requestId"),
-                            "target": target}, preview=True)
+                            "target": target}, preview=True, phone=phone)
 
-    def submit(self, params, *, preview=False):
+    def submit(self, params, *, preview=False, phone=False):
         request = ExportRequest.from_dict(params)
         formats = format_capabilities(request.context, growth=params.get("growthStage") is not None)
         if request.format not in formats:
@@ -232,7 +238,7 @@ class Exports:
         if request.format == "RMG":
             return self._start(state, lambda callbacks: self.external.start(request, state, callbacks, self.finish))
         return self._start(state, lambda callbacks: self._render(request, params, formats[request.format], callbacks,
-                                                                 preview=preview))
+                                                                 preview=preview, phone=phone))
 
     def _start(self, state, launch):
         started = False
@@ -244,17 +250,16 @@ class Exports:
                 state.finished = True
                 self.active = ExportState()
 
-    def _render(self, request, params, capability, callbacks, *, preview=False):
+    def _render(self, request, params, capability, callbacks, *, preview=False, phone=False):
         region = self.output.normalize_region(request.region)
         request = self.output.capture_request(replace(request, region=region), params, capability=capability,
                                               request_id=self.active.request_id)
         if request.format == "HTML":
-            return self._web(request, callbacks, preview=preview)
+            return self._web(request, callbacks, preview=preview, phone=phone)
         return self.backend.render_png_export(request, callbacks)
 
-    def _web(self, request, callbacks, *, preview):
-        sending_to_phone = preview and self.phone is not None
-        if sending_to_phone:
+    def _web(self, request, callbacks, *, preview, phone=False):
+        if phone:
             snapshot = request.render_snapshot
             request = replace(request, render_snapshot={
                 **snapshot, "output_profile": {**snapshot["output_profile"], "htmlQuality": "smooth"}})
@@ -262,4 +267,4 @@ class Exports:
             callbacks["packing"] = lambda: self.event("phonePacking", metadata)
         elif not preview:
             self.active.desktop_html = request
-        return self.backend.export_web(request, callbacks, include_paired_theme=not preview or sending_to_phone)
+        return self.backend.export_web(request, callbacks, include_paired_theme=not preview or phone)

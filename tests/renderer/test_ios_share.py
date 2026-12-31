@@ -35,6 +35,7 @@ def test_scan_url_then_receive_repeatedly(tmp_path):
         status, headers, html = request("GET", "/")
         assert status == 200 and b'type="file"' in html and b'id="autoCache"' in html
         assert b"{{app." not in html and b"<!DOCTYPE html><html>" not in html
+        assert b'id="diagnostics"' not in html and b'cmmMetrics' not in html
         assert b"{{icon." not in html and b"{{ionicons}}" not in html
         assert "max-age" in headers["Cache-Control"]
         assert request("GET", "/", Host="other.example")[0] == 404

@@ -45,6 +45,27 @@ def test_phone_bind_denied_is_not_a_file_error(monkeypatch):
     assert error_payload(PermissionError("file"))["category"] == "permission"
 
 
+def test_open_phone_uses_backup_if_default_is_busy(monkeypatch, tmp_path):
+    from csmodernmap.engine import phone_share
+
+    path = tmp_path / "map.html"
+    path.write_bytes(b"<!DOCTYPE html><html></html>")
+    with socket.socket() as blocker:
+        blocker.bind(("127.0.0.1", 0))
+        blocker.listen()
+        default = blocker.getsockname()[1]
+        monkeypatch.setattr(phone_share, "PHONE_PORT", default)
+        monkeypatch.setattr(phone_share, "PHONE_FALLBACK_PORT", 0)
+        share = PhoneShare.open("127.0.0.1")
+        try:
+            share.publish(path, "Map")
+            assert share.server_port != default
+            assert f":{share.server_port}/install" in share.url
+            assert download(share)[1] == path.read_bytes()
+        finally:
+            share.cancel()
+
+
 def download(share, path="/map"):
     client = HTTPConnection(*share.server_address, timeout=3)
     try:

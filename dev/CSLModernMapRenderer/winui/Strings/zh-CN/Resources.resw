@@ -1884,55 +1884,6 @@
     <value>随机种子（可留空）</value>
     <comment>MainWindow.Workflows.cs:44</comment>
   </data>
-  <data name="MainWindow_Workflows_ShowFullDiagnosticsAsync_0BC1FB72AE" xml:space="preserve">
-    <value>错误</value>
-    <comment>MainWindow.Workflows.cs:213</comment>
-  </data>
-  <data name="MainWindow_Workflows_ShowFullDiagnosticsAsync_1EB5F39D42" xml:space="preserve">
-    <value>视图：{0}
-预览：{1}</value>
-    <comment>MainWindow.Workflows.cs:202</comment>
-  </data>
-  <data name="MainWindow_Workflows_ShowFullDiagnosticsAsync_2E765B0E76" xml:space="preserve">
-    <value>打开日志文件夹</value>
-    <comment>MainWindow.Workflows.cs:197</comment>
-  </data>
-  <data name="MainWindow_Workflows_ShowFullDiagnosticsAsync_3B1EF565E6" xml:space="preserve">
-    <value>性能</value>
-    <comment>MainWindow.Workflows.cs:213</comment>
-  </data>
-  <data name="MainWindow_Workflows_ShowFullDiagnosticsAsync_41AB2E0ECB" xml:space="preserve">
-    <value>地图</value>
-    <comment>MainWindow.Workflows.cs:213</comment>
-  </data>
-  <data name="MainWindow_Workflows_ShowFullDiagnosticsAsync_51464DD5DC" xml:space="preserve">
-    <value>性能诊断</value>
-    <comment>MainWindow.Workflows.cs:194</comment>
-  </data>
-  <data name="MainWindow_Workflows_ShowFullDiagnosticsAsync_6EDFD8773A" xml:space="preserve">
-    <value>刷新预览</value>
-    <comment>MainWindow.Workflows.cs:205</comment>
-  </data>
-  <data name="MainWindow_Workflows_ShowFullDiagnosticsAsync_8E32E45D05" xml:space="preserve">
-    <value>没有错误</value>
-    <comment>MainWindow.Workflows.cs:208; MainWindow.Workflows.cs:210</comment>
-  </data>
-  <data name="MainWindow_Workflows_ShowFullDiagnosticsAsync_B073DB9C0B" xml:space="preserve">
-    <value>就绪</value>
-    <comment>MainWindow.Workflows.cs:202</comment>
-  </data>
-  <data name="MainWindow_Workflows_ShowFullDiagnosticsAsync_C569EEBE8E" xml:space="preserve">
-    <value>清除错误记录</value>
-    <comment>MainWindow.Workflows.cs:209</comment>
-  </data>
-  <data name="MainWindow_Workflows_ShowFullDiagnosticsAsync_D04FCBDA73" xml:space="preserve">
-    <value>加载中</value>
-    <comment>MainWindow.Workflows.cs:202</comment>
-  </data>
-  <data name="MainWindow_Workflows_ShowFullDiagnosticsAsync_E5C84C9AA7" xml:space="preserve">
-    <value>未就绪</value>
-    <comment>MainWindow.Workflows.cs:202</comment>
-  </data>
   <data name="MainWindow_Workflows_ShowHelpAsync_06D721E478" xml:space="preserve">
     <value>打开城市后，在图层页选择地图内容，在样式页选择或编辑主题。</value>
     <comment>MainWindow.Workflows.cs:181</comment>
@@ -2233,10 +2184,6 @@ Esc  取消正在进行的框选</value>
   <data name="MainWindow_xaml_BuildRibbon_8CA4689CF5" xml:space="preserve">
     <value>图标映射</value>
     <comment>MainWindow.xaml.cs:203; MainWindow.xaml.cs:222</comment>
-  </data>
-  <data name="MainWindow_xaml_BuildRibbon_9167EE8B67" xml:space="preserve">
-    <value>诊断信息</value>
-    <comment>MainWindow.xaml.cs:223</comment>
   </data>
   <data name="MainWindow_xaml_BuildRibbon_97492A0E5D" xml:space="preserve">
     <value>铁路</value>
@@ -4736,4 +4683,8 @@ Esc  取消正在进行的框选</value>
   <data name="Phone_Back" xml:space="preserve"><value>返回发送</value></data>
   <data name="Phone_Generating" xml:space="preserve"><value>正在生成地图…</value></data>
   <data name="Phone_Packing" xml:space="preserve"><value>正在打包地图…</value></data>
+  <data name="Phone_SaveHtml" xml:space="preserve"><value>另存 HTML…</value></data>
+  <data name="Phone_ManualAddress" xml:space="preserve"><value>手动连接地址  {0}</value></data>
+  <data name="Phone_FallbackAddress" xml:space="preserve"><value>端口 6868 不可用，已使用备用地址  {0}</value></data>
+  <data name="Phone_ManualConnect" xml:space="preserve"><value>请在手机 CMM 中选择「手动输入电脑地址」。</value></data>
 </root>

@@ -113,7 +113,6 @@ public sealed partial class MainWindow
         _allowMainClose = true;
         Close();
     }
-    private readonly Queue<string> _recentErrors = new();
 
     private void ShowRegions(string group)
     {
@@ -180,33 +179,6 @@ public sealed partial class MainWindow
             UiLanguage.Text("MainWindow_Workflows_ShowHelpAsync_E96FF21AC3") })
             SettingsPanel.Children.Add(new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap });
         return Task.CompletedTask;
-    }
-    private async Task ShowFullDiagnosticsAsync()
-    {
-        var data = await _engine.RequestAsync("getDiagnostics");
-        ClearLayerPanel(SettingsPanel);
-        var enabled = AppearanceControls.Toggle(UiLanguage.Text("MainWindow_Workflows_ShowFullDiagnosticsAsync_51464DD5DC"), data.GetProperty("enabled").GetBoolean());
-        enabled.Toggled += async (_, _) => await RunAsync(async () => { await _engine.RequestAsync("setDiagnostics", new { enabled = enabled.IsOn }); });
-        var performance = new StackPanel { Spacing = 8 }; performance.Children.Add(enabled);
-        var logs = new Button { Content = UiLanguage.Text("MainWindow_Workflows_ShowFullDiagnosticsAsync_2E765B0E76") };
-        logs.Click += async (_, _) => await RunAsync(async () => { await Windows.System.Launcher.LaunchFolderPathAsync(System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "CSLModernMap", "logs")); });
-        performance.Children.Add(logs);
-        performance.Children.Add(new TextBlock { Text = JsonSerializer.Serialize(data.GetProperty("details"), new JsonSerializerOptions { WriteIndented = true }), TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true });
-        var map = new StackPanel { Spacing = 8 };
-        map.Children.Add(new TextBlock { Text = UiLanguage.Format("MainWindow_Workflows_ShowFullDiagnosticsAsync_1EB5F39D42", _context, (_awaitingScene ? UiLanguage.Text("MainWindow_Workflows_ShowFullDiagnosticsAsync_D04FCBDA73") : string.IsNullOrEmpty(_sceneId) ? UiLanguage.Text("MainWindow_Workflows_ShowFullDiagnosticsAsync_E5C84C9AA7") : UiLanguage.Text("MainWindow_Workflows_ShowFullDiagnosticsAsync_B073DB9C0B"))), TextWrapping = TextWrapping.Wrap });
-        if (_snapshot.ValueKind == JsonValueKind.Object)
-            map.Children.Add(new TextBlock { Text = JsonSerializer.Serialize(_snapshot.GetProperty("cityInfo")), TextWrapping = TextWrapping.Wrap });
-        var refresh = new Button { Content = UiLanguage.Text("MainWindow_Workflows_ShowFullDiagnosticsAsync_6EDFD8773A") };
-        refresh.Click += async (_, _) => await ExecuteCommandAsync("map.refresh_preview"); map.Children.Add(refresh);
-        var errors = new StackPanel { Spacing = 8 };
-        var errorText = new TextBlock { Text = _recentErrors.Count == 0 ? UiLanguage.Text("MainWindow_Workflows_ShowFullDiagnosticsAsync_8E32E45D05") : string.Join("\n", _recentErrors), TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true };
-        var clear = new Button { Content = UiLanguage.Text("MainWindow_Workflows_ShowFullDiagnosticsAsync_C569EEBE8E") };
-        clear.Click += (_, _) => { _recentErrors.Clear(); errorText.Text = UiLanguage.Text("MainWindow_Workflows_ShowFullDiagnosticsAsync_8E32E45D05"); };
-        errors.Children.Add(clear); errors.Children.Add(errorText);
-        var tabs = new TabView { IsAddTabButtonVisible = false, Height = Math.Max(280, Root.ActualHeight - 350) };
-        foreach (var (name, page) in new[] { (UiLanguage.Text("MainWindow_Workflows_ShowFullDiagnosticsAsync_41AB2E0ECB"), map), (UiLanguage.Text("MainWindow_Workflows_ShowFullDiagnosticsAsync_0BC1FB72AE"), errors), (UiLanguage.Text("MainWindow_Workflows_ShowFullDiagnosticsAsync_3B1EF565E6"), performance) })
-            tabs.TabItems.Add(new TabViewItem { Header = name, IsClosable = false, Content = new ScrollViewer { Content = page, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled } });
-        SettingsPanel.Children.Add(tabs);
     }
 
 }

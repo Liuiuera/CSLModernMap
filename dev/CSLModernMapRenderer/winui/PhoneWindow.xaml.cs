@@ -41,8 +41,10 @@ internal sealed partial class PhoneWindow : UserControl
     private readonly Button _close;
     private CancellationTokenSource? _transfer;
     private Task _active = Task.CompletedTask;
+    private readonly CancellationTokenSource _lifetime = new();
+    private Task<string>? _preparing;
     private readonly string? _sourcePath;
-    private string? _path;
+    private string? _savedPath;
     private bool _closing, _refreshing;
     private static string Label(string name) => UiLanguage.Text("Phone_" + name);
 
@@ -64,8 +66,15 @@ internal sealed partial class PhoneWindow : UserControl
         _window.CanCloseAsync = async () =>
         {
             _closing = true;
+            _lifetime.Cancel();
             _transfer?.Cancel();
             await _active;
+            if (_preparing is { } pending)
+            {
+                try { await pending; }
+                catch (Exception) { } // The save or transfer action handles export errors.
+            }
+            _lifetime.Dispose();
             return true;
         };
         Install.Content = InstallTitle.Text = Label("Install");
@@ -73,6 +82,14 @@ internal sealed partial class PhoneWindow : UserControl
         Install.Click += (_, _) => ShowInstall(true);
         Retry.Content = Label("Retry");
         Retry.Click += (_, _) => RefreshNetwork();
+        SaveHtml.Content = Label("SaveHtml");
+        SaveHtml.Click += async (_, _) => await SaveAsync();
+        OpenFolder.Content = UiLanguage.Text("Preview_OpenFolder");
+        OpenFolder.Click += async (_, _) =>
+        {
+            try { await Windows.System.Launcher.LaunchFolderPathAsync(Path.GetDirectoryName(_savedPath!)!); }
+            catch (Exception error) { SaveStatus.Text = error.Message; }
+        };
         Advanced.Header = Label("Network");
         AutomationProperties.SetName(Network, Label("Network"));
         var refresh = UiLanguage.Text("MainWindow_Commands_BuildWorkspaceCommands_AEE8874341");
@@ -136,6 +153,40 @@ internal sealed partial class PhoneWindow : UserControl
         Progress.Visibility = Visibility.Visible;
     }
 
+    private Task<string> GetHtmlAsync()
+    {
+        if (_preparing is null || _preparing.IsFaulted || _preparing.IsCanceled)
+            _preparing = PrepareAsync(_lifetime.Token);
+        return _preparing;
+    }
+
+    private async Task SaveAsync()
+    {
+        SaveHtml.IsEnabled = false;
+        SaveStatus.Text = "";
+        try
+        {
+            var picker = new Microsoft.Windows.Storage.Pickers.FileSavePicker(_window.AppWindow.Id)
+            {
+                SuggestedFileName = string.Concat(City.Text.Select(c => Path.GetInvalidFileNameChars().Contains(c) ? '_' : c)),
+                DefaultFileExtension = ".html",
+            };
+            picker.FileTypeChoices.Add("HTML", new List<string> { ".html" });
+            var file = await picker.PickSaveFileAsync();
+            if (file is null || _closing) return;
+            SaveStatus.Text = Label("Generating");
+            var path = await GetHtmlAsync();
+            if (_closing) return;
+            await Task.Run(() => File.Copy(path, file.Path, overwrite: true));
+            _savedPath = file.Path;
+            SaveStatus.Text = _savedPath;
+            OpenFolder.Visibility = Visibility.Visible;
+        }
+        catch (OperationCanceledException) when (_closing) { }
+        catch (Exception error) { if (!_closing) SaveStatus.Text = error.Message; }
+        finally { SaveHtml.IsEnabled = true; }
+    }
+
     // 复用浏览器预览的临时 HTML，只领取本次导出结果，不启动浏览器。
     private async Task<string> PrepareAsync(CancellationToken token)
     {
@@ -154,7 +205,7 @@ internal sealed partial class PhoneWindow : UserControl
                 case "phonePacking": queue.TryEnqueue(() =>
                 {
                     if (ready.Task.IsCompleted || token.IsCancellationRequested) return;
-                    Preparing("Packing");
+                    if (_transfer is not null) Preparing("Packing");
                 }); break;
             }
         }
@@ -163,8 +214,7 @@ internal sealed partial class PhoneWindow : UserControl
         _engine.Faulted += Failed;
         try
         {
-            Preparing("Generating");
-            var result = await _engine.RequestAsync("openBrowserPreview", new { requestId, documentEpoch = _epoch, context = "normal", sourcePath = _sourcePath });
+            var result = await _engine.RequestAsync("preparePhoneHtml", new { requestId, documentEpoch = _epoch, context = "normal", sourcePath = _sourcePath });
             if (!result.GetProperty("started").GetBoolean())
                 throw new InvalidOperationException(UiLanguage.Text("MainWindow_Status_CompilePreviewAsync_2A55669135"));
             return await ready.Task.WaitAsync(token);
@@ -190,6 +240,7 @@ internal sealed partial class PhoneWindow : UserControl
             Qr.Source = null;
             Starting.IsActive = true;
             Address.Text = "";
+            ManualAddress.Visibility = Visibility.Collapsed;
             Code.Visibility = Retry.Visibility = Visibility.Collapsed;
             Details.Text = Environment.MachineName;
             Instruction.Text = Label("Hint");
@@ -213,13 +264,18 @@ internal sealed partial class PhoneWindow : UserControl
             Starting.IsActive = false;
             Qr.Source = image;
             Address.Text = welcome.GetProperty("url").GetString();
-            if (_path is null)
+            var fallback = welcome.GetProperty("fallback").GetBoolean();
+            var address = welcome.GetProperty("address").GetString();
+            ManualAddress.Text = string.Format(Label(fallback ? "FallbackAddress" : "ManualAddress"), address);
+            ManualAddress.Visibility = Visibility.Visible;
+            if (_preparing?.IsCompletedSuccessfully != true)
             {
                 Network.IsEnabled = Refresh.IsEnabled = false;
-                _path = await PrepareAsync(token);
+                Preparing("Generating");
             }
+            var path = await GetHtmlAsync().WaitAsync(token);
             token.ThrowIfCancellationRequested();
-            var info = await _engine.RequestAsync("startPhoneShare", new { path = _path });
+            var info = await _engine.RequestAsync("startPhoneShare", new { path });
             token.ThrowIfCancellationRequested();
             City.Text = info.GetProperty("city").GetString();
             Code.Text = info.GetProperty("code").GetString()!.Insert(3, " ");
@@ -242,7 +298,7 @@ internal sealed partial class PhoneWindow : UserControl
                     "failed" => Label("Failed"),
                     _ => throw new InvalidOperationException(Label("NoNetwork"))
                 };
-                Instruction.Text = Label(sending ? "Hint" : "Connect");
+                Instruction.Text = Label(sending ? "Hint" : fallback ? "ManualConnect" : "Connect");
                 MapStatus.Text = sending ? Stage.Text : $"{City.Text}  ·  {Code.Text}";
                 await Task.Delay(500, token);
                 info = await _engine.RequestAsync("phoneShareStatus", cancellation: token);
@@ -257,6 +313,7 @@ internal sealed partial class PhoneWindow : UserControl
             Stage.Text = error.Message;
             Instruction.Text = "";
             Code.Visibility = Progress.Visibility = Visibility.Collapsed;
+            ManualAddress.Visibility = Visibility.Collapsed;
             Retry.Visibility = Visibility.Visible;
             Install.IsEnabled = false;
         }

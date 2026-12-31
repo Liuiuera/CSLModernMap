@@ -29,7 +29,7 @@ class Engine:
         self.inbox = queue.Queue()
         self.events = []
         env = {k: v for k, v in os.environ.items() if not k.startswith("CSLMM_")}
-        env.update(CSLMM_USER_DATA_DIR=str(folder / "UserData"), CSLMM_LANG="zh",
+        env.update(CSLMM_USER_DATA_DIR=str(folder / "UserData"), CSLMM_LANG="zh", CSLM_PERF="1",
                    XDG_CONFIG_HOME=str(folder / "config"))
         if sys.platform == "darwin":
             env.update(CSLMM_NATIVE_DATA_DIR=str(folder / "UserData"), HOME=str(folder))
@@ -134,7 +134,6 @@ class Engine:
         self.call("hello", protocolVersion=1.1)
         state = self.snapshot()
         assert not state["hasDocument"] and not state["busy"] and state["recentFiles"] == list(recent)
-        assert self.call("setDiagnostics", enabled=True)["enabled"]
         self.record("open", "empty", documentEpoch=state["documentEpoch"])
         self.open(self.city)
 

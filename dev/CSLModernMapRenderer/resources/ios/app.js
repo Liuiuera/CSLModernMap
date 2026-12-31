@@ -129,7 +129,6 @@ if (installing) welcome();
 function startApp() {
 for (const b of document.querySelectorAll('[data-open]')) {
   b.onclick = () => {
-    if (b.dataset.open === 'diagnostics') inspectMap();
     document.getElementById(b.dataset.open).showModal();
   };
 }
@@ -155,7 +154,6 @@ function monitorViewer(mapSizes) {
     sent.add(code);
     parent.postMessage({cmmStage:code}, '*');
   };
-  mark('probe');
   // Listen to the existing CMM presentation events when this is an ordinary
   // web document. Never override a real native message handler.
   try {
@@ -163,19 +161,15 @@ function monitorViewer(mapSizes) {
       if (event?.type === 'sceneLoaded') {
         mark('applied');
         const perf = event.performance;
-        if (perf) parent.postMessage({cmmMetrics:[2,Math.round(perf.manifestMs),
-          Math.round(perf.resourcesMs),perf.workerCount]},'*');
         if (perf?.completion === 'idle') mark('presented');
       }
-      if (event?.type === 'sceneDetailError') mark('detailError');
       if (event?.type === 'scenePresentationReady') mark('presented');
       if (event?.type === 'renderError' && event.fatal) mark('viewerError');
     }};
     if (!window.webkit) window.webkit = {messageHandlers:{cslPreview:listener}};
     else if (window.webkit.messageHandlers && !window.webkit.messageHandlers.cslPreview)
       window.webkit.messageHandlers.cslPreview = listener;
-    if (window.webkit?.messageHandlers?.cslPreview !== listener) mark('noBridge');
-  } catch { mark('noBridge'); }
+  } catch {}
   // The compatibility loader passes the existing MapLibre instance. It is
   // never posted to the outer page. Listen only until a tile has been drawn.
   window.__cmmObserve = map => {
@@ -200,12 +194,7 @@ function monitorViewer(mapSizes) {
       new MutationObserver(sync).observe(panel,{attributes:true,attributeFilter:['hidden']});
       sync();
     }
-    const canvas = map.getCanvas();
     const nativeScale = map.getPixelRatio() / devicePixelRatio;
-    const send = (...values) => parent.postMessage({cmmMetrics:values}, '*');
-    const snapshot = () => send(0, Math.round(devicePixelRatio*100), canvas.width, canvas.height,
-      +map.isMoving(), +map.loaded(), +map.areTilesLoaded(), +map.isStyleLoaded(),
-      Math.round(map.getPixelRatio()*100), +document.documentElement.hasAttribute('data-solid'));
     // A terrain image can precede all street geometry. Wait for a content
     // tile in that case. A terrain-only export can have empty vector tiles.
     const manifest = window.__CSL_CHUNK_SCENE__?.manifest ?? window.__CSL_SCENE__?.manifest;
@@ -226,74 +215,33 @@ function monitorViewer(mapSizes) {
     }
     function paint() {
       map.off('sourcedata',tile);
-      mark('tile');
-      map.once('render', () => requestAnimationFrame(() => {
-        mark('drawn');
-        snapshot();
-      }));
+      map.once('render', () => requestAnimationFrame(() => mark('drawn')));
     }
     map.on('sourcedata',tile);
     mark('observing');
-    let active = false;
-    function sample() {
-      if (active) return;
-      active = true;
-      const start = performance.now(), raf = [], frames = [];
-      let moving = 0, zooming = 0;
-      const render = () => {
-        frames.push(performance.now());
-        if (map.isMoving()) moving++;
-        if (map.isZooming()) zooming++;
-      };
-      const summary = times => {
-        const gaps = times.slice(1).map((t,i)=>t-times[i]).sort((a,b)=>a-b);
-        return [times.length, Math.round(gaps[Math.ceil(gaps.length*.95)-1] || 0),
-          Math.round(gaps.at(-1) || 0), gaps.filter(n=>n>50).length];
-      };
-      const stop = () => {
-        map.off('render',render);
-        document.removeEventListener('visibilitychange',stop);
-        active = false;
-      };
-      const tick = () => {
-        if (!active) return;
-        const now = performance.now();
-        raf.push(now);
-        if (now-start < 8000) return requestAnimationFrame(tick);
-        stop();
-        snapshot();
-        send(1,Math.round(now-start),...summary(raf),...summary(frames),moving,zooming);
-      };
-      map.on('render',render);
-      document.addEventListener('visibilitychange',stop);
-      requestAnimationFrame(tick);
-    }
     addEventListener('message', async e => {
       if (e.source !== parent) return;
-      if (e.data === 'cmm-stats') snapshot();
-      if (e.data === 'cmm-sample') sample();
       if (typeof e.data?.cmmSmooth === 'boolean') {
         // Only change the public pixelScale field. Keep source tolerances,
         // layer visibility, icon, line and text sizes from the original.
         const pixelScale = e.data.cmmSmooth ? Math.min(.75,nativeScale) : nativeScale;
         await window.cslPreview.dispatch({type:'setPreviewQuality',quality:{pixelScale}});
-        snapshot();
       }
     });
   };
   addEventListener('error', e => {
-    if (e.target !== window) return mark(e.target instanceof HTMLScriptElement ? 'scriptFail' : 'resourceFail');
+    if (e.target !== window) {
+      if (e.target instanceof HTMLScriptElement) mark('scriptFail');
+      return;
+    }
     mark('error');
-    const category = e.error?.name;
-    if (['SyntaxError','SecurityError','TypeError','RangeError','ReferenceError'].includes(category)) mark(category);
   }, true);
   addEventListener('unhandledrejection', () => mark('rejection'));
   addEventListener('securitypolicyviolation', e => {
     const key = e.effectiveDirective?.split('-')[0];
-    mark(['script','worker','img','connect','frame'].includes(key) ? 'csp-'+key : 'csp');
+    if (key === 'script' || key === 'worker') mark('csp-' + key);
   });
   document.addEventListener('webglcontextlost', () => mark('glLost'), true);
-  document.addEventListener('webglcontextrestored', () => mark('glRestored'), true);
   document.addEventListener('webglcontextcreationerror', () => mark('glFail'), true);
   const canvas = HTMLCanvasElement.prototype;
   const get = canvas.getContext;
@@ -302,7 +250,7 @@ function monitorViewer(mapSizes) {
     canvas.getContext = get;
     try {
       const gl = Reflect.apply(get,this,args);
-      mark(!gl ? 'glFail' : args[0] === 'webgl2' ? 'gl2' : 'gl1');
+      if (!gl) mark('glFail');
       return gl;
     } catch (e) { mark('glFail'); throw e; }
   };
@@ -311,7 +259,6 @@ function monitorViewer(mapSizes) {
     construct(target,args,newTarget) {
       try {
         const w = Reflect.construct(target,args,newTarget);
-        mark('worker');
         w.addEventListener('error', () => mark('workerError'));
         w.addEventListener('message', () => mark('workerReply'), {once:true});
         return w;
@@ -319,10 +266,6 @@ function monitorViewer(mapSizes) {
     }
   });
   document.addEventListener('DOMContentLoaded', () => {
-    mark('dom');
-    if (window.__CSL_CHUNK_SCENE__ || window.__CSL_SCENE__ || document.getElementById('cmm-scene')) mark('scene');
-    if (window.cslPreview) mark('viewer');
-    if (document.querySelector('.maplibregl-canvas')) mark('canvas');
     const status = document.getElementById('status');
     if (!status?.hasAttribute('data-load-failed')) mark('legacy');
     if (status) {
@@ -333,7 +276,6 @@ function monitorViewer(mapSizes) {
       check();
     }
   });
-  addEventListener('load', () => mark('load'));
 }
 
 // A trusted, tiny srcdoc bootstraps a *new* sandbox. WebKit can finish a
@@ -514,82 +456,13 @@ function streamViewer() {
 }
 const policy = `<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' blob:; style-src 'unsafe-inline'; font-src data:; worker-src blob: data:; connect-src data: blob:; img-src data: blob:; frame-src 'none'; object-src 'none'; form-action 'none'; base-uri 'none'">`;
 const sandboxHead = (fn, args = '') => '<!doctype html>' + policy + '<script>(' + lockPageZoom + ')();(' + fn + ')(' + args + ')<\/script>';
-const stages = new Map(Object.entries({
-  observing:t('ios.phone.stage.observing'), tile:t('ios.phone.stage.tile'), drawn:t('ios.phone.stage.drawn'),
-  detailError:t('ios.phone.stage.detailError'), legacy:t('ios.phone.stage.scene'),
-  start:t('ios.phone.stage.start'), navigating:t('ios.phone.stage.navigating'), bootstrap:t('ios.phone.stage.bootstrap'), probe:t('ios.phone.stage.probe'),
-  parsed:t('ios.phone.stage.parsed'), applied:t('ios.phone.stage.applied'),
-  presented:t('ios.phone.stage.presented'), noBridge:t('ios.phone.stage.noBridge'),
-  skin:t('ios.phone.stage.skin'), mount:t('ios.phone.stage.mount'), dom:t('ios.phone.stage.dom'), scene:t('ios.phone.stage.scene'),
-  viewer:t('ios.phone.stage.viewer'), canvas:t('ios.phone.stage.canvas'), load:t('ios.phone.stage.load'), frameLoad:t('ios.phone.stage.frameLoad'),
-  gl2:t('ios.phone.stage.gl2'), gl1:t('ios.phone.stage.gl1'), worker:t('ios.phone.stage.worker'),
-  workerReply:t('ios.phone.stage.workerReply'), ready:t('ios.phone.stage.ready'), slow:t('ios.phone.stage.slow'),
-  streamFail:t('ios.phone.stage.streamFail'), frameFail:t('ios.phone.stage.frameFail'),
-  error:t('ios.phone.stage.error'), scriptFail:t('ios.phone.stage.scriptFail'), resourceFail:t('ios.phone.stage.resourceFail'), rejection:t('ios.phone.stage.rejection'),
-  glFail:t('ios.phone.stage.glFail'), glLost:t('ios.phone.stage.glLost'), glRestored:t('ios.phone.stage.glRestored'),
-  noWorker:t('ios.phone.stage.noWorker'), workerFail:t('ios.phone.stage.workerFail'), workerError:t('ios.phone.stage.workerError'),
-  viewerError:t('ios.phone.stage.viewerError'), csp:t('ios.phone.stage.csp')
-}));
-for (const code of ['SyntaxError','SecurityError','TypeError','RangeError','ReferenceError',
-                    'csp-script','csp-worker','csp-img','csp-connect','csp-frame']) stages.set(code,code);
-// Only bounded integer counters may cross from an untrusted file. Do not
-// accept formatted diagnostic strings, feature data or names.
-function metrics(data) {
-  if (!Array.isArray(data) || data.length > 12 ||
-      !data.every(n=>Number.isSafeInteger(n) && n>=0 && n<=1000000)) return;
-  if (data[0] === 0 && data.length === 10) {
-    const [,ratio,w,h,moving,loaded,tiles,style,pixels,solid] = data;
-    const canvas = t('ios.phone.canvas_stats', {
-      ratio:number.format(ratio / 100), width:number.format(w), height:number.format(h),
-      scale:number.format(pixels / 100)
-    });
-    const states = [loaded,tiles,style].map(v => v ? t('ios.phone.yes') : t('ios.phone.no')).join('/');
-    const line = [canvas, solid && t('ios.phone.solid_tray')].filter(Boolean).join(' · ') + '\n' +
-      (moving ? t('ios.phone.moving') : t('ios.phone.idle')) + ' · ' + t('ios.phone.readiness', {states});
-    $('#canvasInfo').textContent = line;
-  } else if (data[0] === 1 && data.length === 12 && data[1] > 0) {
-    const [_,ms,raf,p95,max,long,n,p,m,l,moving,zooming] = data;
-    const fps = num => decimal.format(num * 1000 / ms);
-    const intervals = n < 2 ? t('ios.phone.sample_no_data') :
-      t('ios.phone.sample_long', {p95:number.format(p), max:number.format(m), long:number.format(l)});
-    const line = [
-      t('ios.phone.sample_frames', {
-        seconds:decimal.format(ms / 1000), fps:fps(n), moving:number.format(moving), zoom:number.format(zooming)
-      }),
-      t('ios.phone.sample_intervals', {intervals}),
-      t('ios.phone.sample_raf', {fps:fps(raf), p95:number.format(p95), max:number.format(max), long:number.format(long)})
-    ].join('\n');
-    $('#sampleResult').textContent = line;
-    $('#report').value += '\n'+$('#canvasInfo').textContent+'\n'+line;
-    $('#sampling').textContent = t('ios.phone.sample_ready');
-    $('#sample').disabled = false;
-  } else if (data[0] === 2 && data.length === 4) {
-    $('#report').value += '\n' + t('ios.phone.resource_metrics', {
-      manifest:number.format(data[1]), resources:number.format(data[2]), workers:number.format(data[3])
-    });
-  }
-}
-function inspectMap() {
-  if (!frame.hidden) frame.contentWindow.postMessage('cmm-stats','*');
-  $('#sampling').hidden = true;
-}
+const stages = new Set([
+  'observing','drawn','legacy','parsed','applied','presented','workerReply','ready','slow',
+  'streamFail','frameFail','error','scriptFail','rejection','glFail','glLost','noWorker',
+  'workerFail','workerError','viewerError','csp-script','csp-worker'
+]);
 $('#smooth').onchange = () => frame.contentWindow.postMessage({cmmSmooth:$('#smooth').checked},'*');
-$('#sample').onclick = () => {
-  $('#diagnostics').close();
-  resume();
-  $('#sample').disabled = true;
-  $('#sampling').textContent = t('ios.phone.sampling');
-  $('#sampling').hidden = false;
-  frame.contentWindow.postMessage('cmm-sample','*');
-};
-document.addEventListener('visibilitychange', () => {
-  if (document.hidden && $('#sample').disabled) {
-    $('#sample').disabled = false;
-    $('#sampling').hidden = true;
-    $('#sampleResult').textContent = t('ios.phone.sample_cancelled');
-  }
-});
-let began, entries, pendingBlob, recoveryTimer, totalBytes;
+let entries, pendingBlob, recoveryTimer, totalBytes;
 let activeCacheKey = null;
 function bytes(progress, label, n, total, title) {
   progress.max = total;
@@ -601,8 +474,6 @@ const failures = new Set(['error','rejection','glFail','glLost','workerFail','wo
 function record(code) {
   if (!entries || !stages.has(code) || entries.has(code)) return;
   entries.add(code);
-  const label = stages.get(code);
-  $('#report').value += '\n' + Math.round(performance.now()-began) + ' ms  ' + label;
   const bad = failures.has(code);
   if (frame.dataset.dismissed !== 'true') {
     if (bad && !frame.dataset.issue) {
@@ -620,7 +491,7 @@ function record(code) {
       }
     }
   }
-  if (code === 'observing') $('#tools').hidden = false;
+  if (code === 'observing') $('#mapQuality').hidden = false;
   const presented = entries.has('presented');
   const ready = entries.has('ready');
   const loaded = entries.has('legacy')
@@ -630,40 +501,16 @@ function record(code) {
     clearTimeout(recoveryTimer);
     $('#startup').hidden = true;
     frame.dataset.dismissed = 'true';
-    $('#background').textContent = entries.has('detailError') ? t('ios.phone.map_detail_error') :
-      presented ? t('ios.phone.stage.presented') :
-      entries.has('drawn') ? t('ios.phone.stage.drawn') : t('ios.phone.stage.workerReply');
   }
 }
-function begin(file,mode) {
-  began = performance.now();
+function begin(file) {
   totalBytes = file.size;
   $('#stage').textContent = t('ios.phone.map_opening');
   $('#problem').textContent = '';
   $('#progress').hidden = false;
   $('#progress').removeAttribute('value');
   entries = new Set();
-  $('#report').value = 'CMM ' + $('#aboutVersion').textContent + ' · ' + (apple ? 'iOS' : t('ios.phone.desktop')) + ' · ' + (standalone ? t('ios.phone.standalone') : t('ios.phone.browser')) +
-    ' · ' + mode + ' · ' + mb(file.size);
-  record('start');
-  record('navigating');
 }
-$('#copy').onclick = async () => {
-  const field = $('#report');
-  field.focus();
-  field.select();
-  field.setSelectionRange(0,field.value.length);
-  let copied = false;
-  try {
-    if (navigator.clipboard?.writeText) {
-      await navigator.clipboard.writeText(field.value);
-      copied = true;
-    } else copied = document.execCommand('copy');
-  } catch {}
-  $('#copyResult').textContent = copied ? t('ios.phone.copied') : t('ios.phone.copy_report_fallback');
-};
-$('#diagnostics').onclose = () => { $('#copyResult').textContent = ''; };
-
 function syncViewer() {
   if (!frame.hidden && frame.dataset.ready === 'true') frame.contentWindow.postMessage({
     cmmTheme:true, city:frame.title,
@@ -689,7 +536,7 @@ function showFiles() {
   listMaps();
   discover();
   frame.inert = true;
-  $('#diagnose').hidden = $('#session').hidden = $('#resume').hidden = frame.hidden;
+  $('#session').hidden = $('#resume').hidden = frame.hidden;
   $('#session span').textContent = frame.title;
   $('#startup').hidden = true;
   if (history.state?.map) history.back();
@@ -714,7 +561,6 @@ window.addEventListener('popstate', () => {
 window.addEventListener('message', event => {
   if (event.source !== frame.contentWindow || frame.hidden || event.origin !== 'null') return;
   if (event.data === 'cmm-bootstrap' && pendingBlob) {
-    record('bootstrap');
     const file = pendingBlob;
     pendingBlob = null;
     if ($('#home').hidden) resume();
@@ -734,8 +580,6 @@ window.addEventListener('message', event => {
         try { localStorage.setItem('cmm.' + key, value); } catch {}
       }
     }
-  } else if (event.data?.cmmMetrics) {
-    metrics(event.data.cmmMetrics);
   } else if (Number.isSafeInteger(event.data?.cmmBytes)) {
     if (!frame.dataset.issue && !entries.has('parsed') && event.data.cmmBytes > 0 && event.data.cmmBytes <= totalBytes) {
       $('#progress').max = totalBytes;
@@ -762,14 +606,13 @@ function replaceFrame(loading = false) {
   frame.replaceWith(next);
   frame = next;
   activeCacheKey = null;
-  $('#tools').hidden = $('#sampling').hidden = true;
-  $('#smooth').checked = $('#sample').disabled = false;
-  $('#canvasInfo').textContent = $('#background').textContent = $('#sampleResult').textContent = '';
+  $('#mapQuality').hidden = true;
+  $('#smooth').checked = false;
   pendingBlob = null;
   clearTimeout(recoveryTimer);
 }
 function unload() {
-  $('#diagnose').hidden = $('#session').hidden = true;
+  $('#session').hidden = true;
   replaceFrame();
   body.classList.remove('viewing');
   $('#resume').hidden = $('#startup').hidden = true;
@@ -786,17 +629,16 @@ $('#picker').onchange = event => {
     $('#notice').textContent = t('ios.phone.invalid_map');
     return;
   }
-  showMap(file,t('ios.phone.files'));
+  showMap(file);
 };
-function showMap(blob,source,cacheKey = null) {
+function showMap(blob,cacheKey = null) {
   resetReceive();
   replaceFrame(true);
   activeCacheKey = cacheKey;
-  begin(blob,source);
+  begin(blob);
   pendingBlob = blob;
   frame.title = blob.name.replace(/\.html?$/i,'');
   frame.dataset.ready = 'false';
-  frame.onload = () => record('frameLoad');
   frame.onerror = () => record('frameFail');
   frame.hidden = false;
   resume();
@@ -854,7 +696,7 @@ async function download(signal) {
 let receivedFile, receivedCacheKey = null;
 const link = $('#download');
 $('#temporary').onclick = () => {
-  showMap(receivedFile, receivedCacheKey ? t('ios.phone.saved_map') : t('ios.phone.temporary_map'), receivedCacheKey);
+  showMap(receivedFile, receivedCacheKey);
 };
 $('#shareFile').onclick = async () => {
   try { await navigator.share({files:[receivedFile]}); }
@@ -985,7 +827,7 @@ async function listMaps() {
           const bytes = await mapCache('readonly', store => store.get(key));
           if (!bytes || bytes.byteLength !== size) throw new Error();
           if ($('#connect').hidden || $('#home').hidden) return;
-          showMap({name, size, buffer:bytes}, t('ios.phone.saved_map'), keyId);
+          showMap({name, size, buffer:bytes}, keyId);
         } catch {
           $('#notice').textContent = t('ios.phone.cache_read_error');
         } finally {
@@ -1027,12 +869,25 @@ function privateAddress(ip) {
     ip.split('.').length === 4 && ip.split('.').every(x => /^(0|[1-9]\d{0,2})$/.test(x) && +x <= 255);
 }
 $('#visit').onclick = () => {
-  const ip = $('#ip').value.trim();
-  if (!privateAddress(ip)) {
+  const endpoint = /^(?:http:\/\/)?([\d.]+)(?::([0-9]{1,5}))?(?:\/install|\/)?$/.exec($('#ip').value.trim());
+  const port = Number(endpoint?.[2] || 6868);
+  if (!endpoint || !privateAddress(endpoint[1]) || port < 1 || port > 65535) {
     $('#ipError').textContent = t('ios.phone.invalid_address');
     return;
   }
-  location.assign('http://' + ip + ':6868/');
+  const origin = 'http://' + endpoint[1] + ':' + port;
+  const checking = !$('#cancelUpdate').hidden;
+  if (origin === location.origin) {
+    $('#address').close();
+    if (checking) code.focus();
+    else discover(true);
+    return;
+  }
+  const expected = code.value;
+  const entry = addressFromCode(expected) === endpoint[1]
+    ? '#' + (checking ? 'update' : 'receive') + '=' + expected
+    : checking ? '#pair-update' : '';
+  location.assign(origin + '/' + entry);
 };
 $('#ip').onkeydown = e => { if (e.key === 'Enter') $('#visit').click(); };
 // Five base-31 characters index 10/8, 172.16/12 and 192.168/16 in order.
@@ -1258,7 +1113,7 @@ async function receive(peer, controller, id) {
     $('#shareFile').hidden = true;
     try { $('#shareFile').hidden = !(navigator.share && navigator.canShare?.({files:[file]})); } catch {}
     showReceiveState('received');
-    if (autoOpen.checked && !cacheFailed) showMap(file, saved ? t('ios.phone.saved_map') : t('ios.phone.temporary_map'), savedKey);
+    if (autoOpen.checked && !cacheFailed) showMap(file, savedKey);
     showUpdate(peer, false);
   } catch (error) {
     if (id !== attempt || controller.signal.aborted) return;
@@ -1276,5 +1131,8 @@ if (entry && !installing && addressFromCode(entry[2]) === location.hostname) {
   history.replaceState(null, '', '/');
   setCode(entry[2]);
   connect(code.value, entry[1] === 'update');
+} else if (!installing && location.hash === '#pair-update') {
+  history.replaceState(null, '', '/');
+  promptForCode();
 } else discover(false);
 }

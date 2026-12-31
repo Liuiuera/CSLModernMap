@@ -4556,9 +4556,6 @@ msgstr "Map loading progress"
 msgid "ios.phone.back_files"
 msgstr "Back to files"
 
-msgid "ios.phone.view_diagnostics"
-msgstr "View diagnostics"
-
 msgid "ios.phone.back_map"
 msgstr "Back to map"
 
@@ -4622,9 +4619,6 @@ msgstr "Open map from Files"
 msgid "ios.phone.close_map"
 msgstr "Close map"
 
-msgid "ios.phone.diagnostics"
-msgstr "Startup diagnostics"
-
 msgid "ios.phone.done"
 msgstr "Done"
 
@@ -4633,21 +4627,6 @@ msgstr "Prioritize smoothness"
 
 msgid "ios.phone.smoothness_hint"
 msgstr "Lower the rendering resolution for this map session. Turn off to restore export quality."
-
-msgid "ios.phone.sample"
-msgstr "Measure for 8 seconds · Pan or zoom"
-
-msgid "ios.phone.diagnostics_hint"
-msgstr "The log is kept on this page only. The controls can be ready before the map finishes rendering."
-
-msgid "ios.phone.diagnostic_log"
-msgstr "Diagnostic log"
-
-msgid "ios.phone.no_map_opened"
-msgstr "CMM R7.1 · No map opened yet"
-
-msgid "ios.phone.copy_diagnostics"
-msgstr "Copy diagnostics"
 
 msgid "ios.phone.receive_settings"
 msgstr "Transfer settings"
@@ -4709,15 +4688,6 @@ msgstr "Copied"
 msgid "ios.phone.copy_address_fallback"
 msgstr "Touch and hold the address above to copy it."
 
-msgid "ios.phone.sample_ready"
-msgstr "Measurement complete · View results"
-
-msgid "ios.phone.sampling"
-msgstr "Measuring · Pan or zoom"
-
-msgid "ios.phone.sample_cancelled"
-msgstr "Measurement cancelled because the app moved to the background."
-
 msgid "ios.phone.map_open_failed"
 msgstr "Could not open the map"
 
@@ -4733,29 +4703,11 @@ msgstr "Preparing the map…"
 msgid "ios.phone.map_finishing"
 msgstr "Almost done…"
 
-msgid "ios.phone.map_detail_error"
-msgstr "Some map resources failed to load. Check the diagnostics."
-
 msgid "ios.phone.map_opening"
 msgstr "Opening the map…"
 
-msgid "ios.phone.desktop"
-msgstr "Desktop"
-
-msgid "ios.phone.standalone"
-msgstr "Standalone"
-
-msgid "ios.phone.browser"
-msgstr "Browser"
-
-msgid "ios.phone.copy_report_fallback"
-msgstr "Touch and hold the text above, then select all and copy."
-
 msgid "ios.phone.invalid_map"
 msgstr "Choose an HTML map exported by CMM."
-
-msgid "ios.phone.files"
-msgstr "Files"
 
 msgid "ios.phone.download_error"
 msgstr "Could not receive the map. Reopen the share window on your computer."
@@ -4765,12 +4717,6 @@ msgstr "The computer did not provide the map name or size."
 
 msgid "ios.phone.download_incomplete"
 msgstr "Transfer interrupted. Try again."
-
-msgid "ios.phone.saved_map"
-msgstr "Saved on this device"
-
-msgid "ios.phone.temporary_map"
-msgstr "Opened temporarily"
 
 msgid "ios.phone.share_unavailable"
 msgstr "Sharing is unavailable. Try downloading the map."
@@ -4847,167 +4793,8 @@ msgstr "Population {count}"
 msgid "ios.phone.buildings"
 msgstr "Buildings {count}"
 
-msgid "ios.phone.canvas_stats"
-msgstr "DPR {ratio} · Canvas {width}×{height} · Render scale {scale}"
-
-msgid "ios.phone.solid_tray"
-msgstr "Solid toolbar background"
-
-msgid "ios.phone.moving"
-msgstr "Moving"
-
-msgid "ios.phone.idle"
-msgstr "Idle"
-
-msgid "ios.phone.readiness"
-msgstr "Map/tiles/style ready {states}"
-
-msgid "ios.phone.yes"
-msgstr "Yes"
-
-msgid "ios.phone.no"
-msgstr "No"
-
-msgid "ios.phone.sample_frames"
-msgstr "{seconds} s · Map {fps} fps · {moving} frames in motion ({zoom} zooming)"
-
-msgid "ios.phone.sample_intervals"
-msgstr "Map frame intervals P95 / max {intervals}"
-
-msgid "ios.phone.sample_no_data"
-msgstr "Not enough samples"
-
-msgid "ios.phone.sample_raf"
-msgstr "Page rAF {fps}/s · P95 / max {p95} / {max} ms · >50 ms: {long}"
-
-msgid "ios.phone.sample_long"
-msgstr "{p95} / {max} ms · >50 ms: {long}"
-
-msgid "ios.phone.resource_metrics"
-msgstr "Engine manifest {manifest} ms · Initial resources {resources} ms · Configured workers {workers}"
-
 msgid "ios.phone.map_count"
 msgstr "{count}"
-
-msgid "ios.phone.stage.observing"
-msgstr "Connected to map engine"
-
-msgid "ios.phone.stage.tile"
-msgstr "Received a non-empty map tile"
-
-msgid "ios.phone.stage.drawn"
-msgstr "Rendered the first frame after receiving a tile"
-
-msgid "ios.phone.stage.detailError"
-msgstr "Some scene resources failed to load"
-
-msgid "ios.phone.stage.start"
-msgstr "Preparing to open the map"
-
-msgid "ios.phone.stage.navigating"
-msgstr "Opening the sandbox"
-
-msgid "ios.phone.stage.bootstrap"
-msgstr "Sandbox started"
-
-msgid "ios.phone.stage.probe"
-msgstr "Started parsing the map"
-
-msgid "ios.phone.stage.parsed"
-msgstr "Read the file. Waiting for the map module."
-
-msgid "ios.phone.stage.applied"
-msgstr "Applied the initial scene. Waiting for rendering."
-
-msgid "ios.phone.stage.presented"
-msgstr "Scene resources complete. Map engine idle."
-
-msgid "ios.phone.stage.noBridge"
-msgstr "This environment cannot report when the map is ready"
-
-msgid "ios.phone.stage.skin"
-msgstr "Adapter script started"
-
-msgid "ios.phone.stage.mount"
-msgstr "Mounted tools"
-
-msgid "ios.phone.stage.dom"
-msgstr "Document parsed"
-
-msgid "ios.phone.stage.scene"
-msgstr "Scene data loaded"
-
-msgid "ios.phone.stage.viewer"
-msgstr "Map module started"
-
-msgid "ios.phone.stage.canvas"
-msgstr "Map canvas created"
-
-msgid "ios.phone.stage.load"
-msgstr "Document load event"
-
-msgid "ios.phone.stage.frameLoad"
-msgstr "Frame load event"
-
-msgid "ios.phone.stage.gl2"
-msgstr "WebGL 2 context created"
-
-msgid "ios.phone.stage.gl1"
-msgstr "WebGL 1 context created"
-
-msgid "ios.phone.stage.worker"
-msgstr "Worker created"
-
-msgid "ios.phone.stage.workerReply"
-msgstr "Worker responded"
-
-msgid "ios.phone.stage.ready"
-msgstr "Map controls ready"
-
-msgid "ios.phone.stage.slow"
-msgstr "Still waiting for controls after 10 seconds"
-
-msgid "ios.phone.stage.streamFail"
-msgstr "Could not read the map. Choose a complete CMM map from Files."
-
-msgid "ios.phone.stage.frameFail"
-msgstr "Frame failed to load"
-
-msgid "ios.phone.stage.error"
-msgstr "Script error"
-
-msgid "ios.phone.stage.scriptFail"
-msgstr "Script failed to load"
-
-msgid "ios.phone.stage.resourceFail"
-msgstr "Resource failed to load"
-
-msgid "ios.phone.stage.rejection"
-msgstr "Unhandled promise rejection"
-
-msgid "ios.phone.stage.glFail"
-msgstr "WebGL context creation failed"
-
-msgid "ios.phone.stage.glLost"
-msgstr "WebGL context lost"
-
-msgid "ios.phone.stage.glRestored"
-msgstr "WebGL context restored"
-
-msgid "ios.phone.stage.noWorker"
-msgstr "Workers unavailable"
-
-msgid "ios.phone.stage.workerFail"
-msgstr "Worker creation failed"
-
-msgid "ios.phone.stage.workerError"
-msgstr "Worker error"
-
-msgid "ios.phone.stage.viewerError"
-msgstr "Map engine reported an error"
-
-msgid "ios.phone.stage.csp"
-msgstr "Blocked by the content security policy"
 
 msgid "ios.about.description"
 msgstr "Explore Cities: Skylines and Cities: Skylines II maps offline, search for places, plan routes and simulate navigation."
