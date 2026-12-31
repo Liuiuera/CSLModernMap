@@ -44,19 +44,20 @@ struct PhoneNetwork: Equatable {
     private let testNetworks: [PhoneNetwork]?
     private var networks: [PhoneNetwork] = []
     private var requestID: String?
+    private var saveDestination: URL?
     private var preparation: Task<Void, Never>?
     private var publishing: Task<Void, Never>?
     private var polling: Task<Void, Never>?
     private var hostOpen = false
     private var prepared: URL?
-    private var saved: URL?
     private(set) var closed = false
+    private(set) var saved: URL?
     private lazy var install = ActionButton("安装 CMM") { [weak self] in self?.showInstall(true) }
     private lazy var refresh = ActionButton("刷新") { [weak self] in
         self?.loadNetworks()
         self?.prepare()
     }
-    private lazy var save = ActionButton("保存手机 HTML…") { [weak self] in self?.saveHTML() }
+    lazy var save = ActionButton("保存手机 HTML…") { [weak self] in self?.saveHTML() }
     private lazy var reveal = ActionButton("打开文件所在目录") { [weak self] in
         if let saved = self?.saved { NSWorkspace.shared.activateFileViewerSelecting([saved]) }
     }
@@ -91,7 +92,9 @@ struct PhoneNetwork: Equatable {
         for (column, views) in [(main, [city, code, status, hint, progress] as [NSView]), (guide, [qr, installAddress] as [NSView])] {
             for view in views { view.widthAnchor.constraint(equalTo: column.widthAnchor).isActive = true }
         }
-        let content = column([main, guide, NSView(), row([install, send, save, reveal, NSView(), close])], gap: 14)
+        let actions = row([install, send, NSView(), close])
+        let files = row([save, reveal, NSView()])
+        let content = column([main, guide, NSView(), files, actions], gap: 14)
         for child in content.arrangedSubviews { child.widthAnchor.constraint(equalTo: content.widthAnchor).isActive = true }
         pin(content, in: window.surface, inset: 20)
         installPage = guide
@@ -129,7 +132,7 @@ struct PhoneNetwork: Equatable {
         refresh.isEnabled = !busy
         send.isEnabled = !busy
         install.isEnabled = qr.image != nil
-        save.isEnabled = !busy && prepared != nil
+        save.isEnabled = !busy
         reveal.isEnabled = saved != nil
     }
 
@@ -187,12 +190,20 @@ struct PhoneNetwork: Equatable {
         switch name {
         case "exportDone":
             self.requestID = nil
+            let destination = saveDestination
+            saveDestination = nil
             guard let path = frame["path"] as? String else {
                 stage("操作未完成")
                 updateButtons()
                 return
             }
             let file = URL(fileURLWithPath: path)
+            if destination != nil {
+                saved = file
+                stage(String(format: localized("已完成：%@"), file.lastPathComponent))
+                updateButtons()
+                return
+            }
             prepared = file
             publishing = Task { [self] in
                 await publish(file)
@@ -202,6 +213,7 @@ struct PhoneNetwork: Equatable {
             updateButtons()
         case "error", "exportCancelled":
             self.requestID = nil
+            saveDestination = nil
             stage(name == "error" ? AppFailure(payload: frame).localizedDescription : "导出已取消")
             updateButtons()
         case "phonePacking": stage("正在打包地图…", working: true)
@@ -230,7 +242,12 @@ struct PhoneNetwork: Equatable {
                     }
                 }
             }
-        } catch { if current { stage(error.localizedDescription) } }
+        } catch {
+            if current {
+                prepared = nil
+                stage(error.localizedDescription)
+            }
+        }
     }
 
     private func apply(_ state: JSON) {
@@ -240,7 +257,8 @@ struct PhoneNetwork: Equatable {
         switch textValue(state["state"]) {
         case "waiting":
             stage("等待手机连接")
-            hint.stringValue = localized("在手机 CMM 中输入连接码，或选择这台电脑。")
+            hint.stringValue = localized("在手机 CMM 中输入连接码，或选择这台电脑。") + "\n" +
+                localized("手动输入电脑地址") + " · " + (selectedNetwork?.address ?? "")
         case "sending":
             let sent = (state["bytes"] as? NSNumber)?.doubleValue ?? 0
             let total = (state["size"] as? NSNumber)?.doubleValue ?? 0
@@ -260,20 +278,53 @@ struct PhoneNetwork: Equatable {
     }
 
     private func saveHTML() {
-        guard let prepared, window.attachedSheet == nil else { return }
+        guard save.isEnabled, window.attachedSheet == nil else { return }
         let panel = NSSavePanel()
         panel.allowedContentTypes = [.html]
         panel.nameFieldStringValue = ExportNaming.filename(city: city.stringValue, context: "map", format: "HTML")
         panel.beginSheetModal(for: window) { [weak self] reply in
             guard let self, current, reply == .OK, let destination = panel.url else { return }
+            saveHTML(to: destination)
+        }
+    }
+
+    func saveHTML(to destination: URL) {
+        guard current, save.isEnabled else { return }
+        if let source = prepared ?? sourcePath.map({ URL(fileURLWithPath: $0) }) {
             do {
-                try saveFile(prepared, to: destination)
+                if source.standardizedFileURL != destination.standardizedFileURL {
+                    try saveFile(source, to: destination)
+                }
                 saved = destination
                 updateButtons()
+            } catch { stage(error.localizedDescription) }
+            return
+        }
+        let id = UUID().uuidString
+        preparation = Task { [self] in
+            defer { preparation = nil; updateButtons() }
+            do {
+                try await owner.flushFieldWrites()
+                guard current else { return }
+                stage("正在生成地图…", working: true)
+                requestID = id
+                saveDestination = destination
+                let result = try await owner.engine.request("export", [
+                    "context": "normal", "format": "HTML", "documentEpoch": epoch, "requestId": id,
+                    "target": destination.path, "output": ["htmlQuality": "smooth"], "auto_open": false
+                ])
+                guard current, requestID == id else { return }
+                guard result["started"] as? Bool == true else {
+                    throw AppFailure(message: "当前不能开始导出，请等待其他任务完成")
+                }
             } catch {
-                owner.showError(error)
+                guard current else { return }
+                requestID = nil
+                saveDestination = nil
+                stage(error.localizedDescription)
             }
         }
+        updateButtons()
     }
 
     private func saveFile(_ source: URL, to destination: URL) throws {
