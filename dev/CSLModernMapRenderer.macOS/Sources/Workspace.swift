@@ -448,9 +448,9 @@ let layerGroups: [(String, [(String, String)])] = [
         if page == 0 {
             groups = [
                 group("城市", [largeButton("打开城市…", "folder"), menuButton(localized("城市"), entries: [("最近打开", nil), ("城市概览与建筑列表", nil)])]),
+                group("输出", [largeButton("发送到手机", "iphone.and.arrow.forward"), largeButton("导出…", "square.and.arrow.up"), largeButton("导出网页…", "globe", #selector(showWebExport))]),
                 group("快速创建", createButtons()),
-                group("地图主题", [currentThemeButton(), largeButton("编辑主题", "paintpalette"), largeButton("创建地图草稿", "pencil.and.outline")]),
-                group("输出", [largeButton("发送到手机", "iphone.and.arrow.forward"), largeButton("导出…", "square.and.arrow.up"), largeButton("导出网页…", "globe", #selector(showWebExport))])]
+                group("地图主题", [currentThemeButton(), largeButton("编辑主题", "paintpalette"), largeButton("创建地图草稿", "pencil.and.outline")])]
         } else if page == 1 {
             groups = [group("地图主题", [currentThemeButton()]), group("主题设置", [largeButton("编辑主题", "paintpalette")]),
                 group("兴趣点设置", [largeButton("地点图标样式", "mappin.and.ellipse", #selector(showPoiStyles(_:))), largeButton("图标映射", "square.grid.3x3")]),
