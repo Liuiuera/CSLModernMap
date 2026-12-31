@@ -157,6 +157,32 @@ public sealed partial class MainWindow
     }
 
     private UserData.RibbonLayout _ribbonLayout = null!;
+    private TeachingTip? _phoneTip;
+
+    private void TryShowPhoneTip()
+    {
+        if (_phoneTip is not null || _immersive || _immersiveTip?.IsOpen == true || _context != "map" ||
+            Root.XamlRoot is null || !_commands.TryGetValue("map.send_phone", out var command) ||
+            command.Controls.OfType<RibbonButton>().FirstOrDefault() is not { IsLoaded: true, IsEnabled: true,
+                Visibility: Visibility.Visible, ActualWidth: > 0 } target) return;
+        var tip = _phoneTip = new TeachingTip
+        {
+            Target = target,
+            Title = UiLanguage.Text("Phone_Try"),
+            ActionButtonContent = UiLanguage.Text("Phone_Send"),
+            CloseButtonContent = UiLanguage.Text("Ribbon_IntroLater"),
+            IsLightDismissEnabled = true,
+            PreferredPlacement = TeachingTipPlacementMode.Bottom,
+        };
+        tip.ActionButtonClick += async (_, _) =>
+        {
+            tip.IsOpen = false;
+            await ExecuteCommandAsync("map.send_phone");
+        };
+        Root.Children.Add(tip);
+        tip.IsOpen = true;
+    }
+
     private bool _simplifiedIntroPending;
     private TeachingTip? _simplifiedRibbonIntro;
 

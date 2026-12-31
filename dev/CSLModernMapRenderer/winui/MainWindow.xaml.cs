@@ -197,7 +197,7 @@ public sealed partial class MainWindow : Window
         start.Groups.Add(output);
         AddButton(output, UiLanguage.Text("MainWindow_xaml_BuildRibbon_76420433F2"), ExportPngAsync, "map.save_png", true, key: VirtualKey.S);
         AddButton(output, UiLanguage.Text("MainWindow_xaml_BuildRibbon_C4A846B549"), ExportHtmlAsync, "create.web_map");
-        AddButton(output, UiLanguage.Text("Phone_Send"), ShowPhoneAsync, "map.send_phone");
+        AddButton(output, UiLanguage.Text("Phone_Send"), ShowPhoneAsync, "map.send_phone", large: true);
         Ribbon.Tabs.Add(start);
 
         var layers = new RibbonTab { Header = UiLanguage.Text("MainWindow_xaml_BuildRibbon_F2926EB3BB") };
@@ -353,7 +353,11 @@ public sealed partial class MainWindow : Window
             button.SimplifiedVisibility = RibbonSimplifiedVisibility.Pinned;
         }
         if (id == "map.send_phone")
+        {
+            button.MinWidth = 112;
+            button.SimplifiedVisibility = RibbonSimplifiedVisibility.Pinned;
             button.Background = (Brush)Root.Resources["PhoneButtonBackground"];
+        }
         RegisterRibbonColors(button, button.Icon, CommandDomain(id), large);
         RegisterCommand(id, run, requiresDocument, button, key);
         button.Click += async (_, _) => await ExecuteCommandAsync(id);

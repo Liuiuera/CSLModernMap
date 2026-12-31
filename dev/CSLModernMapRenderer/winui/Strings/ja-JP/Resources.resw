@@ -4641,6 +4641,7 @@ Esc  範囲選択をキャンセル</value>
   <data name="Growth_DisplayFailed" xml:space="preserve"><value>リプレイの地図を表示できませんでした。通常の地図に戻りました。</value></data>
   <data name="Phone_Install" xml:space="preserve"><value>CMM をインストール</value></data>
   <data name="Phone_Network" xml:space="preserve"><value>ローカルネットワークアドレス</value></data>
+  <data name="Phone_Try" xml:space="preserve"><value>スマートフォンへの書き出しを試す</value></data>
   <data name="Phone_Send" xml:space="preserve"><value>スマートフォンに送信</value></data>
   <data name="Phone_NoNetwork" xml:space="preserve"><value>スマートフォンに送信する前に、ローカルネットワークに接続してください。</value></data>
   <data name="Phone_Emulator" xml:space="preserve"><value>ローカル Android エミュレーター</value></data>

@@ -4641,6 +4641,7 @@ Codex di Shao Tang, dessert d'erba</value>
   <data name="Growth_DisplayFailed" xml:space="preserve"><value>Impossibile visualizzare la mappa della riproduzione. La mappa normale è di nuovo disponibile.</value></data>
   <data name="Phone_Install" xml:space="preserve"><value>Installa CMM</value></data>
   <data name="Phone_Network" xml:space="preserve"><value>Indirizzo di rete locale</value></data>
+  <data name="Phone_Try" xml:space="preserve"><value>Prova a esportare sul telefono</value></data>
   <data name="Phone_Send" xml:space="preserve"><value>Invia al telefono</value></data>
   <data name="Phone_NoNetwork" xml:space="preserve"><value>Connettiti a una rete locale prima di inviare la mappa al telefono.</value></data>
   <data name="Phone_Emulator" xml:space="preserve"><value>Emulatore Android locale</value></data>

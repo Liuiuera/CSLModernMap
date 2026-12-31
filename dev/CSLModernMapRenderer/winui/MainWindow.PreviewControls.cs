@@ -75,7 +75,12 @@ public sealed partial class MainWindow
             _ = RunAsync(ShowDraftWelcomeAsync);
             return;
         }
-        if (_mapInteractionGuideSeen || _mapGuideOffered || OperationError.IsOpen || MapReadNotice.IsOpen) return;
+        if (OperationError.IsOpen || MapReadNotice.IsOpen) return;
+        if (_mapInteractionGuideSeen || _mapGuideOffered)
+        {
+            TryShowPhoneTip();
+            return;
+        }
         _mapGuideOffered = _mapGuideOpen = true;
         SendViewer(new { type = "showMapInteractionGuide", sceneId = _sceneId, revision = _revision });
     }

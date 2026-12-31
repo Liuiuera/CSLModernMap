@@ -4641,6 +4641,7 @@ Shaotang Shaoxiancao Codex</value>
   <data name="Growth_DisplayFailed" xml:space="preserve"><value>Не удалось отобразить карту воспроизведения. Обычная карта снова доступна.</value></data>
   <data name="Phone_Install" xml:space="preserve"><value>Установка CMM</value></data>
   <data name="Phone_Network" xml:space="preserve"><value>Адрес в локальной сети</value></data>
+  <data name="Phone_Try" xml:space="preserve"><value>Попробуйте экспорт на телефон</value></data>
   <data name="Phone_Send" xml:space="preserve"><value>Отправить на телефон</value></data>
   <data name="Phone_NoNetwork" xml:space="preserve"><value>Перед отправкой на телефон подключитесь к локальной сети.</value></data>
   <data name="Phone_Emulator" xml:space="preserve"><value>Локальный эмулятор Android</value></data>

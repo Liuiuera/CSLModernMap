@@ -4716,6 +4716,7 @@ Esc  取消正在进行的框选</value>
   <data name="Growth_DisplayFailed" xml:space="preserve"><value>无法显示城市生长回放，已返回普通地图。</value></data>
   <data name="Phone_Install" xml:space="preserve"><value>安装 CMM</value></data>
   <data name="Phone_Network" xml:space="preserve"><value>局域网地址</value></data>
+  <data name="Phone_Try" xml:space="preserve"><value>尝试导出到手机</value></data>
   <data name="Phone_Send" xml:space="preserve"><value>发送到手机</value></data>
   <data name="Phone_NoNetwork" xml:space="preserve"><value>请先连接局域网，再发送到手机。</value></data>
   <data name="Phone_Emulator" xml:space="preserve"><value>本机安卓模拟器</value></data>

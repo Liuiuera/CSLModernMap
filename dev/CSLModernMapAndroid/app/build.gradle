@@ -5,6 +5,7 @@ plugins {
 android {
     namespace = 'com.liuiuera.cmm'
     compileSdk = 36
+    buildFeatures { buildConfig = true }
     sourceSets.main {
         assets.srcDir rootProject.file('build/phone/assets')
     }

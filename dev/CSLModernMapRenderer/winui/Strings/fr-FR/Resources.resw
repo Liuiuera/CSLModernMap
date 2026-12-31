@@ -4641,6 +4641,7 @@ Shaotang Shaoxiancao Codex</value>
   <data name="Growth_DisplayFailed" xml:space="preserve"><value>La carte de la relecture n’a pas pu s’afficher. La carte normale est de nouveau disponible.</value></data>
   <data name="Phone_Install" xml:space="preserve"><value>Installer CMM</value></data>
   <data name="Phone_Network" xml:space="preserve"><value>Adresse réseau locale</value></data>
+  <data name="Phone_Try" xml:space="preserve"><value>Essayez d’exporter vers votre téléphone</value></data>
   <data name="Phone_Send" xml:space="preserve"><value>Envoyer au téléphone</value></data>
   <data name="Phone_NoNetwork" xml:space="preserve"><value>Connectez-vous à un réseau local avant l’envoi au téléphone.</value></data>
   <data name="Phone_Emulator" xml:space="preserve"><value>Émulateur Android local</value></data>

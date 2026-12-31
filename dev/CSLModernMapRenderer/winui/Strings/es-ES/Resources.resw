@@ -4641,6 +4641,7 @@ Mapa de la ciudad, mapa de transporte público y esquema de metro.
   <data name="Growth_DisplayFailed" xml:space="preserve"><value>No se pudo mostrar el mapa de la reproducción. El mapa normal vuelve a estar disponible.</value></data>
   <data name="Phone_Install" xml:space="preserve"><value>Instalar CMM</value></data>
   <data name="Phone_Network" xml:space="preserve"><value>Dirección de red local</value></data>
+  <data name="Phone_Try" xml:space="preserve"><value>Prueba a exportar al móvil</value></data>
   <data name="Phone_Send" xml:space="preserve"><value>Enviar al móvil</value></data>
   <data name="Phone_NoNetwork" xml:space="preserve"><value>Conéctate a una red local antes de enviar el mapa al móvil.</value></data>
   <data name="Phone_Emulator" xml:space="preserve"><value>Emulador de Android local</value></data>

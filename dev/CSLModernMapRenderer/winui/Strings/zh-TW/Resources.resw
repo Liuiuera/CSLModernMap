@@ -4659,6 +4659,7 @@ Esc  取消正在進行的框選</value>
   <data name="Growth_DisplayFailed" xml:space="preserve"><value>無法顯示城市生長回放，已返回一般地圖。</value></data>
   <data name="Phone_Install" xml:space="preserve"><value>安裝 CMM</value></data>
   <data name="Phone_Network" xml:space="preserve"><value>區域網路位址</value></data>
+  <data name="Phone_Try" xml:space="preserve"><value>嘗試匯出到手機</value></data>
   <data name="Phone_Send" xml:space="preserve"><value>傳送到手機</value></data>
   <data name="Phone_NoNetwork" xml:space="preserve"><value>請先連線至區域網路，再傳送到手機。</value></data>
   <data name="Phone_Emulator" xml:space="preserve"><value>本機 Android 模擬器</value></data>

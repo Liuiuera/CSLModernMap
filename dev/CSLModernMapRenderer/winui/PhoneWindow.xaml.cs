@@ -41,6 +41,7 @@ internal sealed partial class PhoneWindow : UserControl
     private readonly Button _close;
     private CancellationTokenSource? _transfer;
     private Task _active = Task.CompletedTask;
+    private readonly string? _sourcePath;
     private string? _path;
     private bool _closing, _refreshing;
     private static string Label(string name) => UiLanguage.Text("Phone_" + name);
@@ -50,7 +51,7 @@ internal sealed partial class PhoneWindow : UserControl
         InitializeComponent();
         _engine = engine;
         _epoch = epoch;
-        _path = path;
+        _sourcePath = path;
         City.Text = city ?? Path.GetFileNameWithoutExtension(path) ?? "";
         _window = new(Label("Send"), "file-export", 504, 476, translucent: true, owner: owner, modal: true)
             { ActionsRightAligned = true };
@@ -163,7 +164,7 @@ internal sealed partial class PhoneWindow : UserControl
         try
         {
             Preparing("Generating");
-            var result = await _engine.RequestAsync("openBrowserPreview", new { requestId, documentEpoch = _epoch, context = "normal" });
+            var result = await _engine.RequestAsync("openBrowserPreview", new { requestId, documentEpoch = _epoch, context = "normal", sourcePath = _sourcePath });
             if (!result.GetProperty("started").GetBoolean())
                 throw new InvalidOperationException(UiLanguage.Text("MainWindow_Status_CompilePreviewAsync_2A55669135"));
             return await ready.Task.WaitAsync(token);
@@ -277,6 +278,7 @@ public sealed partial class MainWindow
 {
     private async Task ShowPhoneAsync()
     {
+        if (_phoneTip is not null) _phoneTip.IsOpen = false;
         await FlushContextWritesAsync();
         await new PhoneWindow(this, _engine, _engineDocumentEpoch,
             city: _snapshot.GetProperty("cityInfo").GetProperty("name").GetString()).ShowAsync();

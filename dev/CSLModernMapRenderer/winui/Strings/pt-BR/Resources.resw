@@ -4641,6 +4641,7 @@ Shaotang Shaoxiancao Codex</value>
   <data name="Growth_DisplayFailed" xml:space="preserve"><value>Não foi possível mostrar o mapa da reprodução. O mapa normal está disponível novamente.</value></data>
   <data name="Phone_Install" xml:space="preserve"><value>Instalar o CMM</value></data>
   <data name="Phone_Network" xml:space="preserve"><value>Endereço de rede local</value></data>
+  <data name="Phone_Try" xml:space="preserve"><value>Experimente exportar para o celular</value></data>
   <data name="Phone_Send" xml:space="preserve"><value>Enviar para o celular</value></data>
   <data name="Phone_NoNetwork" xml:space="preserve"><value>Conecte-se a uma rede local antes de enviar o mapa para o celular.</value></data>
   <data name="Phone_Emulator" xml:space="preserve"><value>Emulador Android local</value></data>

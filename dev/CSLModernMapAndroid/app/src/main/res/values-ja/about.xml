@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="about_title">概要</string>
+    <string name="about_description">どこからでも街を探索</string>
+</resources>

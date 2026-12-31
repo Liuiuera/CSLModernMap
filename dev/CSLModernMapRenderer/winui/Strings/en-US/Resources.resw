@@ -4716,6 +4716,7 @@ Do you want to save your current changes?</value></data>
   <data name="Growth_DisplayFailed" xml:space="preserve"><value>The replay map could not be displayed. The normal map is available again.</value></data>
   <data name="Phone_Install" xml:space="preserve"><value>Install CMM</value></data>
   <data name="Phone_Network" xml:space="preserve"><value>Local network address</value></data>
+  <data name="Phone_Try" xml:space="preserve"><value>Try exporting to your phone</value></data>
   <data name="Phone_Send" xml:space="preserve"><value>Send to phone</value></data>
   <data name="Phone_NoNetwork" xml:space="preserve"><value>Connect to a local network before sending to your phone.</value></data>
   <data name="Phone_Emulator" xml:space="preserve"><value>Local Android emulator</value></data>

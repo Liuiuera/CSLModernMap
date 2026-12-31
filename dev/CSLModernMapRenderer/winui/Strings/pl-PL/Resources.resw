@@ -4641,6 +4641,7 @@ Mapy miast, mapy transportu publicznego i schematy metra.
   <data name="Growth_DisplayFailed" xml:space="preserve"><value>Nie udało się wyświetlić mapy odtwarzania. Zwykła mapa jest znów dostępna.</value></data>
   <data name="Phone_Install" xml:space="preserve"><value>Zainstaluj CMM</value></data>
   <data name="Phone_Network" xml:space="preserve"><value>Adres w sieci lokalnej</value></data>
+  <data name="Phone_Try" xml:space="preserve"><value>Wypróbuj eksport na telefon</value></data>
   <data name="Phone_Send" xml:space="preserve"><value>Wyślij na telefon</value></data>
   <data name="Phone_NoNetwork" xml:space="preserve"><value>Przed wysłaniem mapy na telefon połącz się z siecią lokalną.</value></data>
   <data name="Phone_Emulator" xml:space="preserve"><value>Lokalny emulator Androida</value></data>

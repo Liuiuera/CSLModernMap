@@ -4641,6 +4641,7 @@ Stadtkarten, ÖPNV-Karten und Metropläne.
   <data name="Growth_DisplayFailed" xml:space="preserve"><value>Die Wiedergabekarte konnte nicht angezeigt werden. Die normale Karte ist wieder verfügbar.</value></data>
   <data name="Phone_Install" xml:space="preserve"><value>CMM installieren</value></data>
   <data name="Phone_Network" xml:space="preserve"><value>Lokale Netzwerkadresse</value></data>
+  <data name="Phone_Try" xml:space="preserve"><value>Karte aufs Smartphone exportieren</value></data>
   <data name="Phone_Send" xml:space="preserve"><value>An Smartphone senden</value></data>
   <data name="Phone_NoNetwork" xml:space="preserve"><value>Stelle vor dem Senden an dein Smartphone eine Verbindung mit einem lokalen Netzwerk her.</value></data>
   <data name="Phone_Emulator" xml:space="preserve"><value>Lokaler Android-Emulator</value></data>

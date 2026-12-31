@@ -34,6 +34,7 @@ public sealed partial class MainWindow
         if (immersive) _panelsBeforeImmersive = (_settingsOpen, _inspectorOpen);
         else (_settingsOpen, _inspectorOpen) = _panelsBeforeImmersive;
         _immersive = immersive;
+        if (_phoneTip is not null) _phoneTip.IsOpen = false;
         if (_immersiveTip is not null) _immersiveTip.IsOpen = false;
         if (_simplifiedRibbonIntro is not null) _simplifiedRibbonIntro.IsOpen = false;
         Ribbon.Visibility = MapToolbarHeader.Visibility = StatusBar.Visibility = LanguageButton.Visibility =

@@ -178,8 +178,18 @@ public final class ImportActivity extends Activity {
         for (int i = 0; i < labels.length; i++) checked[i] = prefs.getBoolean(keys[i], true);
         new AlertDialog.Builder(this).setTitle("接收设置")
             .setMultiChoiceItems(labels, checked, (d, i, value) -> prefs.edit().putBoolean(keys[i], value).apply())
+            .setNegativeButton(R.string.about_title, (d, i) -> about())
             .setNeutralButton("手动输入电脑地址", (d, i) -> manual())
             .setPositiveButton("完成", null).setOnDismissListener(d -> discover(false)).show();
+    }
+
+    private void about() {
+        new AlertDialog.Builder(this)
+            .setTitle(R.string.about_title)
+            .setIcon(getApplicationInfo().icon)
+            .setMessage("CSLModernMap  v" + BuildConfig.VERSION_NAME + "\n\n" + getString(R.string.about_description))
+            .setPositiveButton(android.R.string.ok, null)
+            .show();
     }
 
     private void manual() {

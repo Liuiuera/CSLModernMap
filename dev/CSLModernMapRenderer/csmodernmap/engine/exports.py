@@ -50,6 +50,7 @@ class ExportState:
     document: object = None
     warnings: tuple = ()
     finished: bool = False
+    desktop_html: ExportRequest | None = None
 
     def metadata(self):
         return {"requestId": self.request_id, "documentEpoch": self.document_epoch,
@@ -67,6 +68,7 @@ class Exports:
         self.check_target = check_target
         self.active = ExportState()
         self.last_html = None
+        self.desktop_html = None
         self.phone = None
 
     def commands(self):
@@ -147,6 +149,8 @@ class Exports:
                 warnings = result_warnings(stats or {}) + list(state.warnings)
                 warnings.extend(source_warnings(state.document))
                 if state.format == "HTML":
+                    if state.desktop_html is not None:
+                        self.desktop_html = state.desktop_html
                     self.last_html = (str(path), stats["city"], state.document_epoch, stats["summary"])
                 self.event("exportDone", {**metadata, "path": str(path), "warnings": warnings})
             finally:
@@ -188,8 +192,22 @@ class Exports:
         context = params.get("context", "normal")
         if context not in {"normal", "transit"}:
             raise ValueError("Browser preview supports normal and transit maps")
+        target = str(self.folder / f"map-{uuid4().hex}.html")
+        if self.phone is not None and params.get("sourcePath"):
+            # 从导出结果发送时保留已导出的区域、图层和主题，另写临时文件。
+            source = self.desktop_html
+            if (source is None or source.target != params["sourcePath"]
+                    or source.render_snapshot["document_epoch"] != self.epoch()):
+                raise ValueError("Export the current map as HTML first.")
+            if not self._available():
+                return {"started": False}
+            self.check_target(target)
+            state = self._begin(params, source.context.value, "HTML", target)
+            request = replace(source, target=target, render_snapshot={
+                **source.render_snapshot, "export_target": target, "request_id": state.request_id})
+            return self._start(state, lambda callbacks: self._web(request, callbacks, preview=True))
         return self.submit({"context": context, "format": "HTML", "requestId": params.get("requestId"),
-                            "target": str(self.folder / f"map-{uuid4().hex}.html")}, preview=True)
+                            "target": target}, preview=True)
 
     def submit(self, params, *, preview=False):
         request = ExportRequest.from_dict(params)
@@ -231,9 +249,17 @@ class Exports:
         request = self.output.capture_request(replace(request, region=region), params, capability=capability,
                                               request_id=self.active.request_id)
         if request.format == "HTML":
-            sending_to_phone = preview and self.phone is not None
-            if sending_to_phone:
-                metadata = self.active.metadata()
-                callbacks["packing"] = lambda: self.event("phonePacking", metadata)
-            return self.backend.export_web(request, callbacks, include_paired_theme=not preview or sending_to_phone)
+            return self._web(request, callbacks, preview=preview)
         return self.backend.render_png_export(request, callbacks)
+
+    def _web(self, request, callbacks, *, preview):
+        sending_to_phone = preview and self.phone is not None
+        if sending_to_phone:
+            snapshot = request.render_snapshot
+            request = replace(request, render_snapshot={
+                **snapshot, "output_profile": {**snapshot["output_profile"], "htmlQuality": "smooth"}})
+            metadata = self.active.metadata()
+            callbacks["packing"] = lambda: self.event("phonePacking", metadata)
+        elif not preview:
+            self.active.desktop_html = request
+        return self.backend.export_web(request, callbacks, include_paired_theme=not preview or sending_to_phone)
