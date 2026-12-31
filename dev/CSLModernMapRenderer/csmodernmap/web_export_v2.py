@@ -562,11 +562,10 @@ def export_preview_bundle(bundle, city: str, out_path, *, summary=None,
         else:
             variant = payload_from_preview_bundle(other, theme=variant_theme, **options)
         _add_paired_theme(payload, variant, dark)
-    if payload["manifest"]["htmlQuality"] == "smooth":
-        from .web_tiles import prepare_tiles
+    from .web_tiles import prepare_tiles
 
-        payload["tileBlocks"] = prepare_tiles(payload, bundle, alternative[0] if alternative else None,
-                                              _export_source, check_cancel)
+    payload["tileBlocks"] = prepare_tiles(payload, bundle, alternative[0] if alternative else None,
+                                          _export_source, check_cancel)
     viewer_dist = resource_dir("viewer") / "dist"
     out = Path(out_path)
     out.parent.mkdir(parents=True, exist_ok=True)

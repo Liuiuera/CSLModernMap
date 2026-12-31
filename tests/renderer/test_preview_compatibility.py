@@ -273,18 +273,21 @@ def _assert_html_preview_policies(path, *, paired=False):
 
 
 @pytest.mark.parametrize("context", ["normal", "transit"])
-def test_html_exports_without_preview_server_or_bundle(engine, tmp_path, context):
+@pytest.mark.parametrize("quality", ["standard", "smooth", "fine"])
+def test_html_exports_without_preview_server_or_bundle(engine, tmp_path, context, quality):
     server, backend, scheduler, events = engine
     _set_opposite_overlap_policies(server)
     target = tmp_path / "map.html"
     assert server.dispatch("export", {"documentEpoch": 0, "requestId": "html-no-viewer",
-        "context": context, "format": "HTML", "target": str(target)})["started"]
+        "context": context, "format": "HTML", "target": str(target),
+        "output": {"htmlQuality": quality}})["started"]
     assert not backend.local_render_active
     backend._file_job.thread.join(15)
     scheduler.pump()
     assert not backend._preview_server._server
     assert getattr(backend, "_preview_bundle", None) is None
     _assert_html_preview_policies(target, paired=True)
+    _assert_mobile_tiles(target, quality=quality)
     assert not backend.busy
     assert any(name == "exportDone" for name, _ in events)
 
@@ -348,16 +351,13 @@ def test_browser_preview_generates_snapshot_without_changing_export_directory(en
     assert backend._preview_server._server is None
 
 
-def _assert_mobile_tiles(path, phone):
+def _assert_mobile_tiles(path, phone=False, *, quality=None):
     import mapbox_vector_tile
     from tools.dualbay.export_html import read_export_html
 
     html = path.read_text("utf-8")
     manifest = read_export_html(html)["manifest"]
-    assert manifest["htmlQuality"] == ("smooth" if phone else "standard")
-    if not phone:
-        assert "vectorTiles" not in manifest
-        return
+    assert manifest["htmlQuality"] == (quality or ("smooth" if phone else "standard"))
     chunks = [base64.b64decode(data) for data in re.findall(r'data-cmm-chunk="tile:[0-9]+">([^<]+)', html)]
     road_zooms = set()
     for key, (index, offset, size) in manifest["vectorTiles"]["blocks"].items():
