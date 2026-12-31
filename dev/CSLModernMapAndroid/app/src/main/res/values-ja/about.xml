@@ -4,7 +4,13 @@
     <string name="about_description">Cities: Skylines と Cities: Skylines II の都市マップをオフラインで閲覧し、場所の検索、経路の計画、ナビのシミュレーションができます。</string>
     <string name="about_credits">作者：Liuiuera およびプロジェクトへの貢献者</string>
     <string name="about_license">オープンソースライセンス · GPL-3.0-only</string>
-    <string name="about_updates">更新を確認</string>
-    <string name="about_help">お使いのゲームの MOD ページを確認してください。MOD の更新後、ゲーム内の「ビューアーをインストール／更新」を選びます。</string>
+    <string name="about_updates">パソコンに接続して更新を確認</string>
+    <string name="about_pair">パソコンの「スマートフォンに送信」に表示される6桁の接続コードを入力してください。</string>
+    <string name="about_latest">最新バージョンです</string>
+    <string name="about_available">新しいバージョンがあります</string>
+    <string name="about_unavailable">このパソコンから更新情報を取得できません。</string>
+    <string name="about_download">APK をダウンロード</string>
+    <string name="about_checking">更新を確認中…</string>
+    <string name="about_reconnect">コードが無効かパソコンに接続できません。再入力してください。</string>
     <string name="about_notes">リリースノート</string>
 </resources>

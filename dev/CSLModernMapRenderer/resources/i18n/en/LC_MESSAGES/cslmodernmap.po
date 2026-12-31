@@ -5013,10 +5013,25 @@ msgid "ios.about.license"
 msgstr "Open-source license · GPL-3.0-only"
 
 msgid "ios.about.updates"
-msgstr "Check for updates"
+msgstr "Connect to a computer to check for updates"
 
-msgid "ios.about.help"
-msgstr "Check the mod page for your game. After updating the mod, select Install / Update Viewer in-game."
+msgid "ios.about.pair"
+msgstr "Enter the six-character code from Send to Phone on your computer."
+
+msgid "ios.about.latest"
+msgstr "You’re up to date"
+
+msgid "ios.about.available"
+msgstr "Update available"
+
+msgid "ios.about.unavailable"
+msgstr "This computer did not provide update information."
+
+msgid "ios.about.reload"
+msgstr "Update and reopen"
+
+msgid "ios.about.checking"
+msgstr "Checking for updates…"
 
 msgid "ios.about.notes"
 msgstr "Release notes"

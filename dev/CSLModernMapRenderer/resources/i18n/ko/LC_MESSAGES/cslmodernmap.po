@@ -4932,10 +4932,25 @@ msgid "ios.about.license"
 msgstr "오픈 소스 라이선스 · GPL-3.0-only"
 
 msgid "ios.about.updates"
-msgstr "업데이트 확인"
+msgstr "컴퓨터에 연결하여 업데이트 확인"
 
-msgid "ios.about.help"
-msgstr "게임에 맞는 모드 페이지에서 업데이트를 확인하세요. 모드를 업데이트한 후 게임에서 ‘뷰어 설치 / 업데이트’를 선택하세요."
+msgid "ios.about.pair"
+msgstr "컴퓨터의 ‘휴대폰으로 보내기’ 창에 표시된 6자리 연결 코드를 입력하세요."
+
+msgid "ios.about.latest"
+msgstr "최신 버전입니다"
+
+msgid "ios.about.available"
+msgstr "새 버전이 있습니다"
+
+msgid "ios.about.unavailable"
+msgstr "이 컴퓨터에서 업데이트 정보를 제공하지 않습니다."
+
+msgid "ios.about.reload"
+msgstr "업데이트 후 다시 열기"
+
+msgid "ios.about.checking"
+msgstr "업데이트 확인 중…"
 
 msgid "ios.about.notes"
 msgstr "릴리스 노트"

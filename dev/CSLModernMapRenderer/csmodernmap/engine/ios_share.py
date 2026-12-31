@@ -9,6 +9,12 @@ from ..i18n import AVAILABLE_LANGS, catalog_keys, tr_for
 
 
 @cache
+def phone_release():
+    root = bundle_root() if is_bundled() else bundle_root().parents[1]
+    return json.loads((root / "version.json").read_text("utf-8"))
+
+
+@cache
 def _assets():
     from PIL import Image
     root = bundle_root() / "resources"
@@ -17,14 +23,12 @@ def _assets():
     script = (folder / "app.js").read_text("utf-8")
     keys = sorted(key for key in catalog_keys() if key.startswith("ios."))
     keys.append("gui.about.title")
-    html = html.replace("{{version}}", __version__)
+    release = phone_release()
+    html = html.replace("{{version}}", release["ios_version"])
     phone_text = {language: {key: tr_for(language, key) for key in keys} for language in AVAILABLE_LANGS}
-    manifest_path = (bundle_root() if is_bundled() else bundle_root().parents[1]) / "version.json"
     notes = {}
-    if manifest_path.is_file():
-        release = json.loads(manifest_path.read_text("utf-8"))
-        if release["version"] == __version__:
-            notes = {lang: release[f"changenote_{lang}"] for lang in ("zh", "en")}
+    if release["version"] == __version__:
+        notes = {lang: release[f"changenote_{lang}"] for lang in ("zh", "en")}
     script = script.replace("'{{release-notes}}'", json.dumps(notes, ensure_ascii=False).replace("</", "<\\/"))
     script = script.replace("'{{phone-text}}'", json.dumps(phone_text, ensure_ascii=False).replace("</", "<\\/"))
     html = html.replace("{{app.css}}", (folder / "app.css").read_text("utf-8")).replace("{{app.js}}", script)

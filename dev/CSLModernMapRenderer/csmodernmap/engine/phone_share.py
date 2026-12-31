@@ -14,7 +14,7 @@ import socket
 import threading
 from urllib.parse import quote
 
-from .ios_share import _assets
+from .ios_share import _assets, phone_release
 
 _LAN = tuple(map(ipaddress.ip_network, ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16")))
 
@@ -225,7 +225,10 @@ class PhoneShare(HTTPServer):
             self.state = "cancelled"
 
     def status(self):
+        release = phone_release()
         return {"state": self.state, "bytes": self.sent, "size": self.size, "city": self.city, **self.summary,
+                "androidVersion": release["android_version"], "androidVersionCode": release["android_version_code"],
+                "iosVersion": release["ios_version"],
                 "code": self.code, "computer": self.computer, "apkSize": self.apk_size}
 
     def cancel(self):

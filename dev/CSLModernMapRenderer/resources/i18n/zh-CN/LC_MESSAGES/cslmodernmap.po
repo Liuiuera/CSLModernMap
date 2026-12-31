@@ -5172,10 +5172,25 @@ msgid "ios.about.license"
 msgstr "开源协议 · GPL-3.0-only"
 
 msgid "ios.about.updates"
-msgstr "检查更新"
+msgstr "连接电脑检查更新"
 
-msgid "ios.about.help"
-msgstr "前往对应游戏的模组页面查看更新。更新模组后，在游戏内选择“安装 / 更新查看器”。"
+msgid "ios.about.pair"
+msgstr "请输入电脑“发送到手机”窗口中的六位连接码。"
+
+msgid "ios.about.latest"
+msgstr "已是最新版本"
+
+msgid "ios.about.available"
+msgstr "发现新版本"
+
+msgid "ios.about.unavailable"
+msgstr "这台电脑未提供更新信息。"
+
+msgid "ios.about.reload"
+msgstr "更新并重新打开"
+
+msgid "ios.about.checking"
+msgstr "正在检查更新…"
 
 msgid "ios.about.notes"
 msgstr "版本说明"

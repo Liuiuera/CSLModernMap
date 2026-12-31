@@ -1053,7 +1053,50 @@ function addressFromCode(value) {
 }
 const switchHostBox = $('#switchHostBox');
 const switchHost = $('#switchHost');
-let refreshTimer, current, attempt = 0;
+let refreshTimer, current, pairedCode, attempt = 0;
+const installed = $('#aboutVersion').textContent.slice(1);
+function updateMode(enabled) {
+  $('#connect').classList.toggle('checking', enabled);
+  $('#connect h1').textContent = enabled ? t('ios.about.updates') : t('ios.phone.receive_map');
+  $('#connect > p').textContent = enabled ? t('ios.about.pair') : t('ios.phone.receive_hint');
+  $('#cancelUpdate').hidden = !enabled;
+  $('#homeActions').hidden = $('[data-open="settings"]').hidden = enabled;
+}
+function promptForCode(message = '') {
+  pairedCode = null;
+  resetReceive();
+  updateMode(true);
+  setCode('', message);
+  code.focus();
+}
+$('#checkUpdate').onclick = () => {
+  $('#about').close();
+  $('#settings').close();
+  if (pairedCode) connect(pairedCode, true);
+  else promptForCode();
+};
+$('#cancelUpdate').onclick = resetReceive;
+
+function showUpdate(peer, requested) {
+  const version = peer.iosVersion;
+  const valid = typeof version === 'string' && /^\d+(\.\d+)+$/.test(version);
+  const newer = valid && version.replace(/(\.0)+$/, '').localeCompare(
+    installed.replace(/(\.0)+$/, ''), 'en', {numeric:true}) > 0;
+  if (!requested && !newer) return;
+  $('#updateStatus').textContent = !valid ? t('ios.about.unavailable') : newer
+    ? t('ios.about.available') + ' · v' + installed + ' → v' + version
+    : t('ios.about.latest') + ' · v' + installed;
+  $('#reloadApp').hidden = !newer;
+  $('#update').showModal();
+}
+$('#reloadApp').onclick = async () => {
+  try {
+    const response = await fetch('/', {cache:'reload', redirect:'error'});
+    if (!response.ok) throw new Error();
+    await response.text();
+    location.reload();
+  } catch { $('#updateStatus').textContent = t('ios.phone.connect_error'); }
+};
 async function discover(manual = false) {
   clearTimeout(refreshTimer);
   $('#nearby').hidden = !autoFind.checked;
@@ -1096,14 +1139,15 @@ code.oninput = () => {
     setCode(expected, t('ios.phone.check_code'));
     code.select();
   } else if (host === location.hostname || location.hostname === '127.0.0.1') {
-    connect(expected);
+    connect(expected, !$('#cancelUpdate').hidden);
   } else {
     // A different origin replaces this page. Let the user check the destination
     // before leaving the offline viewer, without waiting for the old host.
     code.blur();
     $('#switchHostHint').textContent = t('ios.phone.switch_hint', {host});
     switchHost.textContent = t('ios.phone.connect_host', {host});
-    switchHost.onclick = () => location.assign('http://' + host + ':6868/#receive=' + expected);
+    const action = $('#cancelUpdate').hidden ? 'receive' : 'update';
+    switchHost.onclick = () => location.assign('http://' + host + ':6868/#' + action + '=' + expected);
     switchHostBox.hidden = false;
   }
 };
@@ -1114,13 +1158,14 @@ function showFailure(reason, retryAction) {
   showReceiveState('failed');
 }
 
-async function connect(expected) {
+async function connect(expected, checkOnly = false) {
   const id = ++attempt;
   pending?.abort();
   const controller = pending = new AbortController();
   code.blur();
   showReceiveState('transfer');
-  $('#transfer h1').textContent = t('ios.phone.connecting');
+  $('#transfer h1').textContent = checkOnly ? t('ios.about.checking') : t('ios.phone.connecting');
+  $('#cancel').textContent = checkOnly ? t('ios.phone.cancel') : t('ios.phone.cancel_receive');
   $('#transfer progress').removeAttribute('value');
   $('#transferDetail').textContent = '';
   $('#cancel').hidden = false;
@@ -1129,16 +1174,25 @@ async function connect(expected) {
     if (id !== attempt || controller.signal.aborted) return;
     if (!peer.code || peer.code !== expected) {
       if (pending === controller) pending = null;
+      if (checkOnly) return promptForCode(peer.code ? t('ios.phone.code_mismatch') : t('ios.phone.computer_wait'));
       showFailure(
         peer.code ? t('ios.phone.code_mismatch') : t('ios.phone.computer_wait'),
         () => connect(expected)
       );
       return;
     }
+    pairedCode = peer.code;
+    if (checkOnly) {
+      pending = null;
+      resetReceive();
+      showUpdate(peer, true);
+      return;
+    }
     await receive(peer, controller, id);
   } catch (error) {
     if (id !== attempt || controller.signal.aborted) return;
     if (pending === controller) pending = null;
+    if (checkOnly) return promptForCode(t('ios.phone.connect_error'));
     showFailure(t('ios.phone.connect_error'), () => connect(expected));
   }
 }
@@ -1153,6 +1207,7 @@ function resetReceive() {
   receivedCacheKey = null;
   switchHostBox.hidden = true;
   showReceiveState('connect');
+  updateMode(false);
   setCode('');
   $('#transferDetail').textContent = $('#receivedNote').textContent = $('#failedReason').textContent = $('#notice').textContent = '';
   discover(false);
@@ -1204,6 +1259,7 @@ async function receive(peer, controller, id) {
     try { $('#shareFile').hidden = !(navigator.share && navigator.canShare?.({files:[file]})); } catch {}
     showReceiveState('received');
     if (autoOpen.checked && !cacheFailed) showMap(file, saved ? t('ios.phone.saved_map') : t('ios.phone.temporary_map'), savedKey);
+    showUpdate(peer, false);
   } catch (error) {
     if (id !== attempt || controller.signal.aborted) return;
     showFailure(
@@ -1215,10 +1271,10 @@ async function receive(peer, controller, id) {
   }
 }
 if (!installing || apple) listMaps();
-const entry = /^#receive=([A-Z0-9]{6})$/.exec(location.hash);
-if (entry && !installing && addressFromCode(entry[1]) === location.hostname) {
+const entry = /^#(receive|update)=([A-Z0-9]{6})$/.exec(location.hash);
+if (entry && !installing && addressFromCode(entry[2]) === location.hostname) {
   history.replaceState(null, '', '/');
-  setCode(entry[1]);
-  connect(code.value);
+  setCode(entry[2]);
+  connect(code.value, entry[1] === 'update');
 } else discover(false);
 }

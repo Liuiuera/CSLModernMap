@@ -5036,10 +5036,25 @@ msgid "ios.about.license"
 msgstr "Licencja open source · GPL-3.0-only"
 
 msgid "ios.about.updates"
-msgstr "Sprawdź aktualizacje"
+msgstr "Połącz z komputerem, aby sprawdzić aktualizacje"
 
-msgid "ios.about.help"
-msgstr "Sprawdź stronę moda dla swojej gry. Po aktualizacji moda wybierz w grze „Zainstaluj / zaktualizuj przeglądarkę map”."
+msgid "ios.about.pair"
+msgstr "Wpisz sześcioznakowy kod z okna „Wyślij na telefon” na komputerze."
+
+msgid "ios.about.latest"
+msgstr "Masz najnowszą wersję"
+
+msgid "ios.about.available"
+msgstr "Dostępna jest aktualizacja"
+
+msgid "ios.about.unavailable"
+msgstr "Ten komputer nie udostępnia informacji o aktualizacjach."
+
+msgid "ios.about.reload"
+msgstr "Zaktualizuj i otwórz ponownie"
+
+msgid "ios.about.checking"
+msgstr "Sprawdzanie aktualizacji…"
 
 msgid "ios.about.notes"
 msgstr "Informacje o wersji"

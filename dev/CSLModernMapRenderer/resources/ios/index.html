@@ -92,6 +92,7 @@
         <img class="app-icon" src="/icon.png?v=2" alt="" width="68" height="68">
         <h1 data-i18n="ios.phone.receive_map"></h1>
         <p data-i18n="ios.phone.receive_hint"></p>
+        <button id="cancelUpdate" hidden data-i18n="ios.phone.cancel"></button>
         <div id="codeBox">
           <div id="digits" aria-hidden="true"><span>—</span><span>—</span><span>—</span><span>—</span><span>—</span><span>—</span></div>
           <input id="code" autocapitalize="characters" autocorrect="off" spellcheck="false" autocomplete="off" data-i18n-aria-label="ios.phone.connection_code">
@@ -190,12 +191,12 @@
       <p></p>
     </details>
   </div>
-  <h2 data-i18n="ios.about.updates"></h2>
-  <div class="links">
-    <a href="https://steamcommunity.com/sharedfiles/filedetails/?id=3781187198" target="_blank" rel="noopener noreferrer">Cities: Skylines · Steam</a>
-    <a href="https://mods.paradoxplaza.com/mods/159550/Windows" target="_blank" rel="noopener noreferrer">Cities: Skylines II · Paradox Mods</a>
-  </div>
-  <p data-i18n="ios.about.help"></p>
+  <button id="checkUpdate" class="primary" data-i18n="ios.about.updates"></button>
+</dialog>
+<dialog id="update">
+  <header><button class="close" data-i18n="ios.phone.done"></button><strong>CMM</strong></header>
+  <p id="updateStatus" role="status"></p>
+  <button id="reloadApp" class="primary" data-i18n="ios.about.reload" hidden></button>
 </dialog>
 <dialog id="address">
   <header><button class="close" data-i18n="ios.phone.cancel"></button><strong data-i18n="ios.phone.connect_computer"></strong></header>

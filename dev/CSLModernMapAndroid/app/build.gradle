@@ -29,8 +29,8 @@ android {
         applicationId = 'com.liuiuera.cmm'
         minSdk = 29
         targetSdk = 36
-        versionCode = 1
-        versionName = '1.0'
+        versionCode = releaseInfo.android_version_code
+        versionName = releaseInfo.android_version
         ['zh', 'en'].each { lang ->
             buildConfigField 'String', "CMM_NOTES_${lang.toUpperCase(Locale.ROOT)}",
                 groovy.json.JsonOutput.toJson(releaseInfo["changenote_${lang}"])

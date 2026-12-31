@@ -4,7 +4,13 @@
     <string name="about_description">Przeglądaj mapy Cities: Skylines i Cities: Skylines II offline, wyszukuj miejsca, planuj trasy i symuluj nawigację.</string>
     <string name="about_credits">Autorzy: Liuiuera i współtwórcy projektu</string>
     <string name="about_license">Licencja open source · GPL-3.0-only</string>
-    <string name="about_updates">Sprawdź aktualizacje</string>
-    <string name="about_help">Sprawdź stronę moda dla swojej gry. Po aktualizacji moda wybierz w grze „Zainstaluj / zaktualizuj przeglądarkę map”.</string>
+    <string name="about_updates">Połącz z komputerem, aby sprawdzić aktualizacje</string>
+    <string name="about_pair">Wpisz sześcioznakowy kod z okna „Wyślij na telefon” na komputerze.</string>
+    <string name="about_latest">Masz najnowszą wersję</string>
+    <string name="about_available">Dostępna jest aktualizacja</string>
+    <string name="about_unavailable">Ten komputer nie udostępnia informacji o aktualizacjach.</string>
+    <string name="about_download">Pobierz APK</string>
+    <string name="about_checking">Sprawdzanie aktualizacji…</string>
+    <string name="about_reconnect">Nieprawidłowy kod lub komputer niedostępny. Wpisz kod ponownie.</string>
     <string name="about_notes">Informacje o wersji</string>
 </resources>

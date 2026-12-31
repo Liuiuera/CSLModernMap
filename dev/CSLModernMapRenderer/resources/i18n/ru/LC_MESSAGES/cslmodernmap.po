@@ -5039,10 +5039,25 @@ msgid "ios.about.license"
 msgstr "Лицензия открытого ПО · GPL-3.0-only"
 
 msgid "ios.about.updates"
-msgstr "Проверить обновления"
+msgstr "Подключиться к компьютеру для проверки обновлений"
 
-msgid "ios.about.help"
-msgstr "Откройте страницу мода для вашей игры. После обновления мода выберите в игре «Установить / обновить программу просмотра»."
+msgid "ios.about.pair"
+msgstr "Введите шестизначный код из окна «Отправить на телефон» на компьютере."
+
+msgid "ios.about.latest"
+msgstr "Установлена последняя версия"
+
+msgid "ios.about.available"
+msgstr "Доступна новая версия"
+
+msgid "ios.about.unavailable"
+msgstr "Компьютер не предоставил информацию об обновлениях."
+
+msgid "ios.about.reload"
+msgstr "Обновить и открыть снова"
+
+msgid "ios.about.checking"
+msgstr "Проверка обновлений…"
 
 msgid "ios.about.notes"
 msgstr "Примечания к версии"

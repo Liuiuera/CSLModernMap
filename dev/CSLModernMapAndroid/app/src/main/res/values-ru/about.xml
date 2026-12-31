@@ -4,7 +4,13 @@
     <string name="about_description">Просматривайте карты Cities: Skylines и Cities: Skylines II без интернета, ищите места, планируйте маршруты и моделируйте навигацию.</string>
     <string name="about_credits">Авторы: Liuiuera и участники проекта</string>
     <string name="about_license">Лицензия открытого ПО · GPL-3.0-only</string>
-    <string name="about_updates">Проверить обновления</string>
-    <string name="about_help">Откройте страницу мода для вашей игры. После обновления мода выберите в игре «Установить / обновить программу просмотра».</string>
+    <string name="about_updates">Подключиться к компьютеру для проверки обновлений</string>
+    <string name="about_pair">Введите шестизначный код из окна «Отправить на телефон» на компьютере.</string>
+    <string name="about_latest">Установлена последняя версия</string>
+    <string name="about_available">Доступна новая версия</string>
+    <string name="about_unavailable">Компьютер не предоставил информацию об обновлениях.</string>
+    <string name="about_download">Скачать APK</string>
+    <string name="about_checking">Проверка обновлений…</string>
+    <string name="about_reconnect">Неверный код или компьютер недоступен. Введите код ещё раз.</string>
     <string name="about_notes">Примечания к версии</string>
 </resources>

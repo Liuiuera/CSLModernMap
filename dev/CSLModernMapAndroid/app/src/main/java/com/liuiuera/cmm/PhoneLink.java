@@ -66,6 +66,10 @@ final class PhoneLink {
 
     HttpURLConnection connect() throws IOException { return request(host, "/map"); }
 
+    String androidVersion() { return info.optString("androidVersion", ""); }
+    int androidVersionCode() { return info.optInt("androidVersionCode", 0); }
+    boolean hasApk() { return info.optLong("apkSize", 0) > 0; }
+
     private static HttpURLConnection request(String host, String path) throws IOException {
         HttpURLConnection c = (HttpURLConnection)new URL("http", host, 6868, path).openConnection(Proxy.NO_PROXY);
         c.setInstanceFollowRedirects(false);

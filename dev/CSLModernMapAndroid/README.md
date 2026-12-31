@@ -37,7 +37,7 @@ python .\load.py --build-only
 - `cmm.p12` 是正式 PKCS12 密钥库，别名为 `cmm`。
 - `password.dpapi` 是同一 Windows 账户通过 `ConvertFrom-SecureString` 保护的密钥库口令，单行保存。换机前需单独安全备份密钥库和原始口令，DPAPI 文件不能代替口令备份。
 
-运行 `python .\load.py --release` 构建 R8 裁剪包，自动签名并核对证书 SHA-256，成功后输出 `app/build/outputs/apk/release/CMM.apk`。每次发布新的 Android 版本时，在 `app/build.gradle` 递增 `versionCode` 并更新 `versionName`，沿用原密钥。无密钥时可用 `--unsigned` 检查 Release 构建，生成的 `app-release-unsigned.apk` 不用于分发。
+运行 `python .\load.py --release` 构建 R8 裁剪包，自动签名并核对证书 SHA-256，成功后输出 `app/build/outputs/apk/release/CMM.apk`。每次发布新的 Android 版本时，在仓库根目录的 `version.json` 递增 `android_version_code` 并更新 `android_version`（iOS 单独使用 `ios_version`），沿用原密钥。无密钥时可用 `--unsigned` 检查 Release 构建，生成的 `app-release-unsigned.apk` 不用于分发。
 
 ## 模拟器验证
 

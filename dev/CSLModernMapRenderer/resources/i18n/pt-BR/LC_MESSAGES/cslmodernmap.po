@@ -5048,10 +5048,25 @@ msgid "ios.about.license"
 msgstr "Licença de código aberto · GPL-3.0-only"
 
 msgid "ios.about.updates"
-msgstr "Verificar atualizações"
+msgstr "Conectar ao computador para buscar atualizações"
 
-msgid "ios.about.help"
-msgstr "Consulte a página do mod do seu jogo. Após atualizar o mod, selecione “Instalar / atualizar visualizador” no jogo."
+msgid "ios.about.pair"
+msgstr "Digite o código de seis caracteres exibido em “Enviar para o celular” no computador."
+
+msgid "ios.about.latest"
+msgstr "Você está usando a versão mais recente"
+
+msgid "ios.about.available"
+msgstr "Atualização disponível"
+
+msgid "ios.about.unavailable"
+msgstr "Este computador não fornece informações de atualização."
+
+msgid "ios.about.reload"
+msgstr "Atualizar e reabrir"
+
+msgid "ios.about.checking"
+msgstr "Buscando atualizações…"
 
 msgid "ios.about.notes"
 msgstr "Notas da versão"

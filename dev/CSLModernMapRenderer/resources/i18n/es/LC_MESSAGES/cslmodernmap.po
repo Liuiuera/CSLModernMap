@@ -5067,10 +5067,25 @@ msgid "ios.about.license"
 msgstr "Licencia de código abierto · GPL-3.0-only"
 
 msgid "ios.about.updates"
-msgstr "Buscar actualizaciones"
+msgstr "Conectar al ordenador para buscar actualizaciones"
 
-msgid "ios.about.help"
-msgstr "Consulta la página del mod de tu juego. Después de actualizar el mod, selecciona «Instalar / actualizar visor» en el juego."
+msgid "ios.about.pair"
+msgstr "Introduce el código de seis caracteres de «Enviar al móvil» en el ordenador."
+
+msgid "ios.about.latest"
+msgstr "Tienes la última versión"
+
+msgid "ios.about.available"
+msgstr "Actualización disponible"
+
+msgid "ios.about.unavailable"
+msgstr "El ordenador no ofrece información de actualización."
+
+msgid "ios.about.reload"
+msgstr "Actualizar y volver a abrir"
+
+msgid "ios.about.checking"
+msgstr "Buscando actualizaciones…"
 
 msgid "ios.about.notes"
 msgstr "Notas de la versión"

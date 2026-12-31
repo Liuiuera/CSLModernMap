@@ -4,6 +4,7 @@ import base64
 import gzip
 import ipaddress
 import json
+from pathlib import Path
 import socket
 import struct
 import sys
@@ -74,6 +75,10 @@ def test_current_export_can_be_downloaded_repeatedly(tmp_path):
         # Android emulator reaches the loopback server through 10.0.2.2.
         assert state["code"][:5] == "AAATV" and state["code"][5] in "23456789"
         info = json.loads(download(exports.phone, "/info")[1])
+        release = json.loads((Path(__file__).parents[2] / "version.json").read_text("utf-8"))
+        assert info["androidVersion"] == release["android_version"]
+        assert info["androidVersionCode"] == release["android_version_code"]
+        assert info["iosVersion"] == release["ios_version"]
         assert info["code"] == state["code"]
         assert (info["city"], info["population"], info["buildings"]) == ("泉都", 0, 2)
         share = exports.phone

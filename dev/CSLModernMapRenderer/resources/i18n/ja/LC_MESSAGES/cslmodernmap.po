@@ -4926,10 +4926,25 @@ msgid "ios.about.license"
 msgstr "オープンソースライセンス · GPL-3.0-only"
 
 msgid "ios.about.updates"
-msgstr "更新を確認"
+msgstr "パソコンに接続して更新を確認"
 
-msgid "ios.about.help"
-msgstr "お使いのゲームの MOD ページを確認してください。MOD の更新後、ゲーム内の「ビューアーをインストール／更新」を選びます。"
+msgid "ios.about.pair"
+msgstr "パソコンの「スマートフォンに送信」に表示される6桁の接続コードを入力してください。"
+
+msgid "ios.about.latest"
+msgstr "最新バージョンです"
+
+msgid "ios.about.available"
+msgstr "新しいバージョンがあります"
+
+msgid "ios.about.unavailable"
+msgstr "このパソコンから更新情報を取得できません。"
+
+msgid "ios.about.reload"
+msgstr "更新して開き直す"
+
+msgid "ios.about.checking"
+msgstr "更新を確認中…"
 
 msgid "ios.about.notes"
 msgstr "リリースノート"

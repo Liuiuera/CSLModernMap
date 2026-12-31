@@ -180,4 +180,6 @@ input:not([type=checkbox]){color:inherit;text-align:center;min-height:54px;borde
 #about summary::-webkit-details-marker{display:none}
 #about details[open] summary::after{transform:rotate(180deg)}
 #about details p{white-space:pre-wrap;padding-bottom:16px}
-#about>p:last-child{margin-bottom:0}
+#checkUpdate{margin-top:18px}
+#cancelUpdate{color:var(--blue);min-height:40px}
+#connect.checking :is(#nearby,#manual,#cached){display:none}

@@ -4926,10 +4926,25 @@ msgid "ios.about.license"
 msgstr "開放原始碼授權 · GPL-3.0-only"
 
 msgid "ios.about.updates"
-msgstr "檢查更新"
+msgstr "連線至電腦檢查更新"
 
-msgid "ios.about.help"
-msgstr "前往對應遊戲的模組頁面查看更新。更新模組後，在遊戲內選擇「安裝／更新檢視器」。"
+msgid "ios.about.pair"
+msgstr "請輸入電腦「傳送到手機」視窗中的六位連線碼。"
+
+msgid "ios.about.latest"
+msgstr "已是最新版本"
+
+msgid "ios.about.available"
+msgstr "有新版本可用"
+
+msgid "ios.about.unavailable"
+msgstr "這台電腦未提供更新資訊。"
+
+msgid "ios.about.reload"
+msgstr "更新並重新開啟"
+
+msgid "ios.about.checking"
+msgstr "正在檢查更新…"
 
 msgid "ios.about.notes"
 msgstr "版本說明"

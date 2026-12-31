@@ -5055,10 +5055,25 @@ msgid "ios.about.license"
 msgstr "Open-Source-Lizenz · GPL-3.0-only"
 
 msgid "ios.about.updates"
-msgstr "Nach Updates suchen"
+msgstr "Am Computer nach Updates suchen"
 
-msgid "ios.about.help"
-msgstr "Öffne die Mod-Seite deines Spiels. Wähle nach dem Mod-Update im Spiel „Kartenanzeige installieren / aktualisieren“."
+msgid "ios.about.pair"
+msgstr "Gib den sechsstelligen Code aus „An Smartphone senden“ auf dem Computer ein."
+
+msgid "ios.about.latest"
+msgstr "Du hast die neueste Version"
+
+msgid "ios.about.available"
+msgstr "Update verfügbar"
+
+msgid "ios.about.unavailable"
+msgstr "Dieser Computer liefert keine Updateinformationen."
+
+msgid "ios.about.reload"
+msgstr "Aktualisieren und neu öffnen"
+
+msgid "ios.about.checking"
+msgstr "Updates werden gesucht…"
 
 msgid "ios.about.notes"
 msgstr "Versionshinweise"

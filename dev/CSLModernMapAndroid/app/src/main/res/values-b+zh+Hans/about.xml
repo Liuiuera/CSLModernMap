@@ -4,7 +4,13 @@
     <string name="about_description">离线浏览《城市：天际线》和《城市：天际线 II》的城市地图，搜索地点、规划路线并模拟导航。</string>
     <string name="about_credits">作者：Liuiuera（少糖烧仙草）及项目贡献者</string>
     <string name="about_license">开源协议 · GPL-3.0-only</string>
-    <string name="about_updates">检查更新</string>
-    <string name="about_help">前往对应游戏的模组页面查看更新。更新模组后，在游戏内选择“安装 / 更新查看器”。</string>
+    <string name="about_updates">连接电脑检查更新</string>
+    <string name="about_pair">请输入电脑“发送到手机”窗口中的六位连接码。</string>
+    <string name="about_latest">已是最新版本</string>
+    <string name="about_available">发现新版本</string>
+    <string name="about_unavailable">这台电脑未提供更新信息。</string>
+    <string name="about_download">下载 APK</string>
+    <string name="about_checking">正在检查更新…</string>
+    <string name="about_reconnect">连接码无效或电脑未连接，请重新输入。</string>
     <string name="about_notes">版本说明</string>
 </resources>

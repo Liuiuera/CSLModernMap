@@ -18,7 +18,7 @@
             <TextView android:id="@+id/homeTitle" android:text="接收地图" android:textSize="26sp" android:textStyle="bold"
                 android:textColor="@color/cmm_ink" android:layout_marginTop="14dp" android:gravity="center"
                 android:layout_width="match_parent" android:layout_height="wrap_content"/>
-            <TextView android:text="输入电脑「发送到手机」中的连接码" android:layout_marginTop="6dp" android:textSize="14sp"
+            <TextView android:id="@+id/homeHint" android:text="输入电脑「发送到手机」中的连接码" android:layout_marginTop="6dp" android:textSize="14sp"
                 android:textColor="@color/cmm_secondary" android:gravity="center"
                 android:layout_width="match_parent" android:layout_height="wrap_content"/>
 
@@ -54,6 +54,7 @@
             </LinearLayout>
 
             <Button android:id="@+id/manual" style="@style/TextAction" android:text="手动输入电脑地址" android:layout_marginTop="8dp"/>
+            <Button android:id="@+id/cancelUpdate" style="@style/TextAction" android:text="@android:string/cancel" android:visibility="gone"/>
 
             <LinearLayout android:id="@+id/savedSection" android:orientation="vertical" android:layout_marginTop="14dp"
                 android:visibility="gone" android:layout_width="match_parent" android:layout_height="wrap_content">

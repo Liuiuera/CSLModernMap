@@ -17,10 +17,6 @@
         <Button style="@style/AboutLink" android:id="@+id/about_github" android:text="GitHub"/>
         <Button style="@style/AboutLink" android:id="@+id/about_license" android:text="@string/about_license"/>
         <Button style="@style/AboutLink" android:id="@+id/about_notes" android:text="@string/about_notes"/>
-        <TextView style="@style/AboutBody" android:textColor="@color/cmm_ink" android:textStyle="bold"
-            android:layout_marginTop="14dp" android:text="@string/about_updates"/>
-        <Button style="@style/AboutLink" android:id="@+id/about_steam" android:text="Cities: Skylines · Steam"/>
-        <Button style="@style/AboutLink" android:id="@+id/about_paradox" android:text="Cities: Skylines II · Paradox Mods"/>
-        <TextView style="@style/AboutBody" android:text="@string/about_help"/>
+        <Button style="@style/AboutLink" android:id="@+id/about_updates" android:text="@string/about_updates"/>
     </LinearLayout>
 </ScrollView>
