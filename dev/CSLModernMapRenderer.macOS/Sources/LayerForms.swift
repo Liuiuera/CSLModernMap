@@ -216,7 +216,7 @@ extension InterfaceController {
         let model=try await engine.request("getObjectInspector",["object":selection,"context":context,"documentEpoch":epoch])
         renderObject(selection, model: model, generation: generation)
     }
-    private func renderObject(_ selection: JSON, model: JSON, generation: Int) {
+    func renderObject(_ selection: JSON, model: JSON, generation: Int) {
         guard epoch==generation, textValue(selectedObject?["featureId"])==textValue(selection["featureId"]), textValue(selectedObject?["objectType"])==textValue(selection["objectType"]) else{return}
         rightContent.subviews.forEach{$0.removeFromSuperview()};let form=FormView();form.sectionState=sectionState;inspectorForm=form;pin(form,in:rightContent)
         panelHeader(rightHeader,title:"对象属性",inspector:true)

@@ -49,6 +49,7 @@ enum ExportNaming {
     private var draftEdge: FieldControl?
     private let isCityRMG: Bool
     private var rmgCompletion: JSON?
+    private var exportedHTML: String?
     private let entryRegion: JSON?
     private var customRegion: JSON?
     private var rangeMode = "city"
@@ -85,6 +86,10 @@ enum ExportNaming {
     private var resetting = false { didSet { updateControls() } }
     private var editable: Bool { !exporting && !resetting }
     private lazy var cancelButton = ActionButton("取消任务") { [weak self] in self?.cancel() }
+    private lazy var sendPhoneButton = ActionButton("发送到手机") { [weak self] in
+        guard let self, editable, isCurrent, let exportedHTML else { return }
+        owner.showPhoneShare(sourcePath: exportedHTML)
+    }
     private lazy var detailsButton = ActionButton("查看详情") { [weak self] in
         guard let self, let details = self.details else { return }
         self.owner.showTextWindow(self.detailsTitle, details)
@@ -104,6 +109,8 @@ enum ExportNaming {
         exportButton.isEnabled = editable && owner.engineReady
         cancelButton.isHidden = !exporting || !supportsCancel
         cancelButton.isEnabled = canCancel
+        sendPhoneButton.isHidden = exportedHTML == nil || format != "HTML"
+        sendPhoneButton.isEnabled = editable && owner.engineReady
         choose.isEnabled = editable
         poiButton.isEnabled = editable
         resetButton.isEnabled = editable
@@ -126,7 +133,6 @@ enum ExportNaming {
 
     private func showFailure(_ error: Error) {
         let detail = (error as? AppFailure)?.details ?? error.localizedDescription
-        owner.recordDiagnosticError(detail)
         feedback(error.localizedDescription, details: detail, error: true)
     }
 
@@ -179,7 +185,7 @@ enum ExportNaming {
         indicator.minValue = 0
         indicator.maxValue = 100
         detailsButton.isHidden = true
-        let message = row([progress, detailsButton])
+        let message = row([progress, detailsButton, sendPhoneButton])
         let layout = column([body, indicator, message, divider, footer], gap: 10)
         for view in [body, indicator, message, divider, footer] { view.widthAnchor.constraint(equalTo: layout.widthAnchor).isActive = true }
         pin(layout, in: host, inset: 18)
@@ -227,6 +233,7 @@ enum ExportNaming {
     func changeFormat(_ selection: String) {
         guard editable, format != selection else { return }
         format = selection
+        exportedHTML = nil
         applyFormatSize()
         target = nil
         feedback("")
@@ -546,6 +553,7 @@ enum ExportNaming {
                 throw AppFailure(message: "城市已经改变，请重新打开导出窗口")
             }
             if rmgCompletion != nil { rmgCompletion = nil; rebuild() }
+            exportedHTML = nil
             requestID = id
             phase = .submitting
             indicator.isIndeterminate = true
@@ -664,6 +672,7 @@ enum ExportNaming {
     }
 
     private func complete(_ path: String, warnings: [String] = []) {
+        if format == "HTML" && draft == nil && !rmpExport { exportedHTML = path }
         finish()
         let message = String(format: localized("已完成：%@"), path)
         let detail = warnings.isEmpty ? nil : ([message] + warnings).joined(separator: "\n\n")
