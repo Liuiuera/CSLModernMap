@@ -35,6 +35,8 @@ struct PhoneNetwork: Equatable {
     let qr = NSImageView()
     let code = label("", 32, .semibold)
     let status = NSTextField(wrappingLabelWithString: "")
+    let manualAddress = NSTextField(wrappingLabelWithString: "")
+    private let saveStatus = NSTextField(wrappingLabelWithString: "")
     private let city = label("", 18, .semibold)
     private let hint = NSTextField(wrappingLabelWithString: localized("让手机和电脑连接同一局域网，并保持此窗口打开。"))
     private let installAddress = label("", 12, .regular, .secondaryLabelColor)
@@ -49,6 +51,8 @@ struct PhoneNetwork: Equatable {
     private var publishing: Task<Void, Never>?
     private var polling: Task<Void, Never>?
     private var hostOpen = false
+    private var fallback = false
+    private(set) var installURL: URL?
     private var prepared: URL?
     private(set) var closed = false
     private(set) var saved: URL?
@@ -58,7 +62,7 @@ struct PhoneNetwork: Equatable {
         self?.prepare()
     }
     lazy var save = ActionButton("保存手机 HTML…") { [weak self] in self?.saveHTML() }
-    private lazy var reveal = ActionButton("打开文件所在目录") { [weak self] in
+    lazy var reveal = ActionButton("打开文件所在目录") { [weak self] in
         if let saved = self?.saved { NSWorkspace.shared.activateFileViewerSelecting([saved]) }
     }
     lazy var send = ActionButton("重试") { [weak self] in self?.prepare() }
@@ -80,21 +84,24 @@ struct PhoneNetwork: Equatable {
         qr.setAccessibilityLabel(localized("用手机相机扫码安装 CMM"))
         qr.heightAnchor.constraint(equalToConstant: 168).isActive = true
         installAddress.isSelectable = true
-        for field in [city, code, status, hint, installAddress] { field.alignment = .center }
+        manualAddress.isSelectable = true
+        saveStatus.isSelectable = true
+        saveStatus.isHidden = true
+        for field in [city, code, status, hint, installAddress, manualAddress] { field.alignment = .center }
         hint.textColor = .secondaryLabelColor
         progress.minValue = 0
         progress.maxValue = 100
         let close = ActionButton("关闭") { [weak self] in self?.window.close() }
         close.keyEquivalent = "\u{1b}"
         let back = ActionButton("返回发送") { [weak self] in self?.showInstall(false) }
-        let main = column([city, code, status, hint, progress, row([label("局域网地址"), network, refresh])])
+        let main = column([city, code, status, hint, manualAddress, progress, row([label("局域网地址"), network, refresh])])
         let guide = column([label("用手机相机扫码安装 CMM"), qr, installAddress, back])
-        for (column, views) in [(main, [city, code, status, hint, progress] as [NSView]), (guide, [qr, installAddress] as [NSView])] {
+        for (column, views) in [(main, [city, code, status, hint, manualAddress, progress] as [NSView]), (guide, [qr, installAddress] as [NSView])] {
             for view in views { view.widthAnchor.constraint(equalTo: column.widthAnchor).isActive = true }
         }
         let actions = row([install, send, NSView(), close])
         let files = row([save, reveal, NSView()])
-        let content = column([main, guide, NSView(), files, actions], gap: 14)
+        let content = column([main, guide, NSView(), saveStatus, files, actions], gap: 14)
         for child in content.arrangedSubviews { child.widthAnchor.constraint(equalTo: content.widthAnchor).isActive = true }
         pin(content, in: window.surface, inset: 20)
         installPage = guide
@@ -142,8 +149,12 @@ struct PhoneNetwork: Equatable {
         guard current, requestID == nil, preparation == nil, publishing == nil else { return }
         polling?.cancel()
         code.stringValue = ""
+        code.isHidden = true
         qr.image = nil
+        installURL = nil
         installAddress.stringValue = ""
+        manualAddress.isHidden = true
+        hint.stringValue = localized("让手机和电脑连接同一局域网，并保持此窗口打开。")
         showInstall(false)
         stage("正在准备地图…", working: true)
         preparation = Task { [self] in
@@ -165,16 +176,15 @@ struct PhoneNetwork: Equatable {
                 hostOpen = true
                 guard current else { return }
                 installAddress.stringValue = textValue(reply["url"])
+                installURL = URL(string: installAddress.stringValue)
+                fallback = reply["fallback"] as? Bool == true
+                let address = textValue(reply["address"])
+                let text = fallback ? "端口 6868 不可用，已使用备用地址  {0}" : "手动连接地址  {0}"
+                manualAddress.stringValue = localized(text).replacingOccurrences(of: "{0}", with: address)
+                manualAddress.isHidden = address.isEmpty
                 qr.image = Data(base64Encoded: textValue(reply["qr"])).flatMap(NSImage.init(data:))
                 if let prepared { await publish(prepared); return }
-                let id = UUID().uuidString
-                requestID = id
-                stage("正在生成地图…", working: true)
-                var params: JSON = ["context": "normal", "documentEpoch": epoch, "requestId": id]
-                params["sourcePath"] = sourcePath
-                let submitted = try await owner.engine.request("openBrowserPreview", params)
-                guard current, requestID == id else { return }
-                if submitted["started"] as? Bool != true { throw AppFailure(message: "当前无法启动浏览器预览") }
+                try await prepareHTML()
             } catch {
                 if current {
                     requestID = nil
@@ -185,6 +195,19 @@ struct PhoneNetwork: Equatable {
         updateButtons()
     }
 
+    private func prepareHTML() async throws {
+        let id = UUID().uuidString
+        requestID = id
+        htmlProgress("正在生成地图…")
+        var params: JSON = ["context": "normal", "documentEpoch": epoch, "requestId": id]
+        params["sourcePath"] = sourcePath
+        let submitted = try await owner.engine.request("preparePhoneHtml", params)
+        guard current, requestID == id else { return }
+        if submitted["started"] as? Bool != true {
+            throw AppFailure(message: "当前不能开始导出，请等待其他任务完成")
+        }
+    }
+
     func event(_ name: String, _ frame: JSON) {
         guard current, let requestID, frame["requestId"] as? String == requestID else { return }
         switch name {
@@ -193,18 +216,18 @@ struct PhoneNetwork: Equatable {
             let destination = saveDestination
             saveDestination = nil
             guard let path = frame["path"] as? String else {
-                stage("操作未完成")
+                if destination == nil { stage("操作未完成") }
+                else { showSaveStatus(localized("操作未完成")) }
                 updateButtons()
                 return
             }
             let file = URL(fileURLWithPath: path)
-            if destination != nil {
-                saved = file
-                stage(String(format: localized("已完成：%@"), file.lastPathComponent))
+            prepared = file
+            if let destination {
+                finishSave(file, to: destination)
                 updateButtons()
                 return
             }
-            prepared = file
             publishing = Task { [self] in
                 await publish(file)
                 publishing = nil
@@ -213,11 +236,13 @@ struct PhoneNetwork: Equatable {
             updateButtons()
         case "error", "exportCancelled":
             self.requestID = nil
+            let text = name == "error" ? AppFailure(payload: frame).localizedDescription : localized("导出已取消")
+            if saveDestination == nil { stage(text) }
+            else { showSaveStatus(text) }
             saveDestination = nil
-            stage(name == "error" ? AppFailure(payload: frame).localizedDescription : "导出已取消")
             updateButtons()
-        case "phonePacking": stage("正在打包地图…", working: true)
-        case "progress": stage(textValue(frame["message"]), working: true)
+        case "phonePacking": htmlProgress("正在打包地图…")
+        case "progress": htmlProgress(textValue(frame["message"]))
         default: break
         }
     }
@@ -253,12 +278,12 @@ struct PhoneNetwork: Equatable {
     private func apply(_ state: JSON) {
         let name = textValue(state["city"])
         if !name.isEmpty { city.stringValue = name }
-        code.stringValue = textValue(state["code"])
+        code.stringValue = fallback ? "" : textValue(state["code"])
+        code.isHidden = code.stringValue.isEmpty
         switch textValue(state["state"]) {
         case "waiting":
             stage("等待手机连接")
-            hint.stringValue = localized("在手机 CMM 中输入连接码，或选择这台电脑。") + "\n" +
-                localized("手动输入电脑地址") + " · " + (selectedNetwork?.address ?? "")
+            hint.stringValue = localized(fallback ? "请在手机 CMM 中选择「手动输入电脑地址」。" : "在手机 CMM 中输入连接码，或选择这台电脑。")
         case "sending":
             let sent = (state["bytes"] as? NSNumber)?.doubleValue ?? 0
             let total = (state["size"] as? NSNumber)?.doubleValue ?? 0
@@ -267,6 +292,16 @@ struct PhoneNetwork: Equatable {
         case "failed": stage("传输中断，请在手机上重试")
         default: break
         }
+    }
+
+    private func htmlProgress(_ text: String) {
+        if saveDestination == nil { stage(text, working: true) }
+        else { showSaveStatus(localized(text)) }
+    }
+
+    private func showSaveStatus(_ text: String) {
+        saveStatus.stringValue = text
+        saveStatus.isHidden = text.isEmpty
     }
 
     private func stage(_ text: String, working: Bool = false, percent: Double? = nil) {
@@ -290,41 +325,34 @@ struct PhoneNetwork: Equatable {
 
     func saveHTML(to destination: URL) {
         guard current, save.isEnabled else { return }
-        if let source = prepared ?? sourcePath.map({ URL(fileURLWithPath: $0) }) {
-            do {
-                if source.standardizedFileURL != destination.standardizedFileURL {
-                    try saveFile(source, to: destination)
-                }
-                saved = destination
-                updateButtons()
-            } catch { stage(error.localizedDescription) }
+        if let prepared {
+            finishSave(prepared, to: destination)
+            updateButtons()
             return
         }
-        let id = UUID().uuidString
         preparation = Task { [self] in
             defer { preparation = nil; updateButtons() }
             do {
                 try await owner.flushFieldWrites()
                 guard current else { return }
-                stage("正在生成地图…", working: true)
-                requestID = id
                 saveDestination = destination
-                let result = try await owner.engine.request("export", [
-                    "context": "normal", "format": "HTML", "documentEpoch": epoch, "requestId": id,
-                    "target": destination.path, "output": ["htmlQuality": "smooth"], "auto_open": false
-                ])
-                guard current, requestID == id else { return }
-                guard result["started"] as? Bool == true else {
-                    throw AppFailure(message: "当前不能开始导出，请等待其他任务完成")
-                }
+                try await prepareHTML()
             } catch {
                 guard current else { return }
                 requestID = nil
                 saveDestination = nil
-                stage(error.localizedDescription)
+                showSaveStatus(error.localizedDescription)
             }
         }
         updateButtons()
+    }
+
+    private func finishSave(_ source: URL, to destination: URL) {
+        do {
+            try saveFile(source, to: destination)
+            saved = destination
+            showSaveStatus(destination.path)
+        } catch { showSaveStatus(error.localizedDescription) }
     }
 
     private func saveFile(_ source: URL, to destination: URL) throws {

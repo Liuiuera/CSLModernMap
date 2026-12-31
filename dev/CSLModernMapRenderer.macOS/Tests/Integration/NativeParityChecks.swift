@@ -113,43 +113,7 @@ import AppKit
         owner.context = "map"
         owner.rebuildBand()
         try await settleSettingsWrites()
-        owner.showPhoneShare(networks: [])
-        guard let offline = owner.phoneShare else { throw AppFailure(message:"Missing offline phone window") }
-        try await awaitSettings("Phone window did not offer offline save") { offline.save.isEnabled }
-        let offlineFile = output.appendingPathComponent("phone-offline.html")
-        offline.saveHTML(to: offlineFile)
-        try await awaitSettings("Offline phone export did not complete", timeout:120) { offline.saved != nil || offline.save.isEnabled }
-        try requireLayout(offline.saved == offlineFile, "Phone HTML saved offline " + offline.status.stringValue)
-        try requireLayout(try String(contentsOf: offlineFile, encoding: .utf8).contains("data-cmm-chunk=\"tile:0\""),
-                          "Offline phone save contains MVT")
-        offline.window.close()
-        try await awaitSettings("Offline phone window did not close") { self.owner.phoneShare == nil }
-        checks.append("phone-html-saves-without-a-network")
-        let address = ProcessInfo.processInfo.environment["CSLMM_TEST_PHONE_ADDRESS"] ?? "127.0.0.1"
-        owner.showPhoneShare(networks:[PhoneNetwork(address:address,prefix:address == "127.0.0.1" ? 8 : 24,name:"test")])
-        guard let share = owner.phoneShare else { throw AppFailure(message:"Missing phone window") }
-        try await awaitSettings("Phone map generation timed out",timeout:120) { !share.code.stringValue.isEmpty || share.send.isEnabled }
-        try requireLayout(share.qr.image != nil && share.code.stringValue.count == 6,
-                          "Phone handshake " + share.status.stringValue)
-        let client = URLSession(configuration: .ephemeral)
-        defer { client.invalidateAndCancel() }
-        let endpoint = URL(string: "http://\(address):6868")!
-        let (info, _) = try await client.data(from: endpoint.appendingPathComponent("info"))
-        let mapInfo = object(try JSONSerialization.jsonObject(with: info))
-        try requireLayout(mapInfo["androidVersion"] as? String == "1.0" && mapInfo["iosVersion"] as? String == "1.0",
-                          "Phone release metadata")
-        let (payload, response) = try await client.data(from: endpoint.appendingPathComponent("map"))
-        let html = String(decoding: payload, as: UTF8.self)
-        try requireLayout((response as? HTTPURLResponse)?.statusCode == 200 &&
-                          html.contains("data-cmm-chunk=\"tile:0\"") && html.contains("\"htmlQuality\":\"smooth\""),
-                          "Phone download is a standalone smooth MVT map")
-        try payload.write(to: output.appendingPathComponent("phone-map.html"))
-        checks.append("phone-html-http-download-and-mvt")
-        share.window.close()
-        try await awaitSettings("Phone window did not close") { self.owner.phoneShare == nil }
-        let stopped = try await owner.engine.request("phoneShareStatus")
-        try requireLayout(stopped["state"] as? String == "cancelled", "Phone share stops on close")
-        checks.append("phone-share-stops-on-close")
+        try await inspectPhoneSharing()
         try await settleSettingsWrites()
         owner.showThemeEditor()
         try await awaitSettings("Theme editor did not open") { self.owner.themeEditor != nil }
