@@ -1884,55 +1884,6 @@ Nie można otworzyć strony:</value>
     <value>Ziarno losowe (opcjonalne)</value>
     <comment>MainWindow.Workflows.cs:44</comment>
   </data>
-  <data name="MainWindow_Workflows_ShowFullDiagnosticsAsync_0BC1FB72AE" xml:space="preserve">
-    <value>Błąd</value>
-    <comment>MainWindow.Workflows.cs:213</comment>
-  </data>
-  <data name="MainWindow_Workflows_ShowFullDiagnosticsAsync_1EB5F39D42" xml:space="preserve">
-    <value>Widok: {0}
-Podgląd: {1}</value>
-    <comment>MainWindow.Workflows.cs:202</comment>
-  </data>
-  <data name="MainWindow_Workflows_ShowFullDiagnosticsAsync_2E765B0E76" xml:space="preserve">
-    <value>Otwórz folder dzienników</value>
-    <comment>MainWindow.Workflows.cs:197</comment>
-  </data>
-  <data name="MainWindow_Workflows_ShowFullDiagnosticsAsync_3B1EF565E6" xml:space="preserve">
-    <value>Wydajność</value>
-    <comment>MainWindow.Workflows.cs:213</comment>
-  </data>
-  <data name="MainWindow_Workflows_ShowFullDiagnosticsAsync_41AB2E0ECB" xml:space="preserve">
-    <value>Mapa</value>
-    <comment>MainWindow.Workflows.cs:213</comment>
-  </data>
-  <data name="MainWindow_Workflows_ShowFullDiagnosticsAsync_51464DD5DC" xml:space="preserve">
-    <value>Diagnostyka wydajności</value>
-    <comment>MainWindow.Workflows.cs:194</comment>
-  </data>
-  <data name="MainWindow_Workflows_ShowFullDiagnosticsAsync_6EDFD8773A" xml:space="preserve">
-    <value>Odśwież podgląd</value>
-    <comment>MainWindow.Workflows.cs:205</comment>
-  </data>
-  <data name="MainWindow_Workflows_ShowFullDiagnosticsAsync_8E32E45D05" xml:space="preserve">
-    <value>Brak błędów</value>
-    <comment>MainWindow.Workflows.cs:208; MainWindow.Workflows.cs:210</comment>
-  </data>
-  <data name="MainWindow_Workflows_ShowFullDiagnosticsAsync_B073DB9C0B" xml:space="preserve">
-    <value>Gotowe</value>
-    <comment>MainWindow.Workflows.cs:202</comment>
-  </data>
-  <data name="MainWindow_Workflows_ShowFullDiagnosticsAsync_C569EEBE8E" xml:space="preserve">
-    <value>Wyczyść historię błędów</value>
-    <comment>MainWindow.Workflows.cs:209</comment>
-  </data>
-  <data name="MainWindow_Workflows_ShowFullDiagnosticsAsync_D04FCBDA73" xml:space="preserve">
-    <value>Wczytywanie</value>
-    <comment>MainWindow.Workflows.cs:202</comment>
-  </data>
-  <data name="MainWindow_Workflows_ShowFullDiagnosticsAsync_E5C84C9AA7" xml:space="preserve">
-    <value>Niegotowe</value>
-    <comment>MainWindow.Workflows.cs:202</comment>
-  </data>
   <data name="MainWindow_Workflows_ShowHelpAsync_06D721E478" xml:space="preserve">
     <value>Otwórz miasto, a następnie na stronie Warstwy wybierz zawartość mapy, zaś na stronie Styl wybierz lub edytuj motyw.</value>
     <comment>MainWindow.Workflows.cs:181</comment>
@@ -2233,10 +2184,6 @@ Esc  Anuluj zaznaczanie obszaru</value>
   <data name="MainWindow_xaml_BuildRibbon_8CA4689CF5" xml:space="preserve">
     <value>Mapowanie ikon</value>
     <comment>MainWindow.xaml.cs:203; MainWindow.xaml.cs:222</comment>
-  </data>
-  <data name="MainWindow_xaml_BuildRibbon_9167EE8B67" xml:space="preserve">
-    <value>Informacje diagnostyczne</value>
-    <comment>MainWindow.xaml.cs:223</comment>
   </data>
   <data name="MainWindow_xaml_BuildRibbon_97492A0E5D" xml:space="preserve">
     <value>Kolej</value>
@@ -4641,6 +4588,7 @@ Mapy miast, mapy transportu publicznego i schematy metra.
   <data name="Growth_DisplayFailed" xml:space="preserve"><value>Nie udało się wyświetlić mapy odtwarzania. Zwykła mapa jest znów dostępna.</value></data>
   <data name="Phone_Install" xml:space="preserve"><value>Zainstaluj CMM</value></data>
   <data name="Phone_Network" xml:space="preserve"><value>Adres w sieci lokalnej</value></data>
+  <data name="Phone_Try" xml:space="preserve"><value>Wypróbuj eksport na telefon</value></data>
   <data name="Phone_Send" xml:space="preserve"><value>Wyślij na telefon</value></data>
   <data name="Phone_NoNetwork" xml:space="preserve"><value>Przed wysłaniem mapy na telefon połącz się z siecią lokalną.</value></data>
   <data name="Phone_Emulator" xml:space="preserve"><value>Lokalny emulator Androida</value></data>
@@ -4660,4 +4608,8 @@ Mapy miast, mapy transportu publicznego i schematy metra.
   <data name="Phone_Back" xml:space="preserve"><value>Wróć</value></data>
   <data name="Phone_Generating" xml:space="preserve"><value>Tworzenie mapy…</value></data>
   <data name="Phone_Packing" xml:space="preserve"><value>Pakowanie mapy…</value></data>
+  <data name="Phone_SaveHtml" xml:space="preserve"><value>Zapisz HTML…</value></data>
+  <data name="Phone_ManualAddress" xml:space="preserve"><value>Adres do połączenia ręcznego  {0}</value></data>
+  <data name="Phone_FallbackAddress" xml:space="preserve"><value>Port 6868 jest niedostępny. Adres zapasowy  {0}</value></data>
+  <data name="Phone_ManualConnect" xml:space="preserve"><value>W CMM na telefonie wybierz ręczne wpisanie adresu.</value></data>
 </root>

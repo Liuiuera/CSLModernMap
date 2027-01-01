@@ -1,6 +1,8 @@
 """The installation and Home Screen pages use the same LAN origin."""
 import base64
 import gzip
+import json
+import shutil
 from http.client import HTTPConnection
 from io import BytesIO
 
@@ -33,6 +35,7 @@ def test_scan_url_then_receive_repeatedly(tmp_path):
         status, headers, html = request("GET", "/")
         assert status == 200 and b'type="file"' in html and b'id="autoCache"' in html
         assert b"{{app." not in html and b"<!DOCTYPE html><html>" not in html
+        assert b'id="diagnostics"' not in html and b'cmmMetrics' not in html
         assert b"{{icon." not in html and b"{{ionicons}}" not in html
         assert "max-age" in headers["Cache-Control"]
         assert request("GET", "/", Host="other.example")[0] == 404
@@ -62,13 +65,53 @@ def test_file_picker_reads_chunk_in_sandbox(tmp_path):
 document.body.dataset.city = await window.__CSL_CHUNK_TRANSPORT__.readJson("source:city");
 </script></body></html>""", encoding="utf8")
     with playwright.sync_playwright() as pw:
-        if not Path(pw.chromium.executable_path).exists():
+        executable = pw.chromium.executable_path
+        if not Path(executable).exists() and not (executable := shutil.which("chromium")):
             pytest.skip("Chromium is required for the iOS file picker")
         share = PhoneShare("127.0.0.1", port=0)
         try:
-            browser = pw.chromium.launch(headless=True)
-            page = browser.new_page()
+            browser = pw.chromium.launch(headless=True, executable_path=executable)
+            page = browser.new_page(locale="zh-CN", viewport={"width": 390, "height": 844})
             page.goto(share.origin)
+            page.set_default_timeout(5000)
+            page.click('[data-open="settings"]')
+            hint = page.inner_text('#settings [data-i18n="ios.phone.cache_hint"]')
+            assert "系统可能自动清理缓存" in hint
+            page.click('[data-open="about"]')
+            assert page.inner_text("#aboutTitle") == "关于"
+            release = json.loads((Path(__file__).parents[2] / "version.json").read_text("utf-8"))
+            assert page.inner_text("#aboutVersion") == "v" + release["ios_version"]
+            assert "Liuiuera" in page.inner_text("#about")
+            assert page.locator("#about a").count() == 2
+            page.click("#aboutNotes summary")
+            assert page.text_content("#aboutNotes p") == release["changenote_zh"]
+            page.click("#checkUpdate")
+            assert page.is_visible("#cancelUpdate")
+            share.publish(path, "泉都")
+            page.fill("#code", share.code)
+            page.wait_for_selector("#update[open]")
+            assert "已是最新版本" in page.inner_text("#updateStatus")
+            assert share.sent == 0
+            page.click("#update .close")
+            page.click('[data-open="settings"]')
+            page.click('[data-open="about"]')
+            status = share.status()
+            share.status = lambda: {**status, "iosVersion": "10.0"}
+            page.click("#checkUpdate")
+            page.wait_for_selector("#reloadApp")
+            assert "→ v10.0" in page.inner_text("#updateStatus")
+            assert share.sent == 0
+            page.click("#update .close")
+            page.click('[data-open="settings"]')
+            page.locator("#autoOpen").uncheck()
+            page.click("#settings .close")
+            page.fill("#code", share.code)
+            page.wait_for_selector("#reloadApp")
+            page.click("#update .close")
+            page.locator("#receivedNote").wait_for(state="visible")
+            assert page.inner_text("#receivedNote") == hint
+            assert page.locator("#download").get_attribute("href").startswith("blob:")
+            page.click("#again")
             page.set_input_files("#picker", path)
             page.frame_locator("iframe").locator('body[data-city="泉都"]').wait_for(state="attached", timeout=5000)
             browser.close()

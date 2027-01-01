@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="about_title">關於</string>
+    <string name="about_description">離線瀏覽《Cities: Skylines》和《Cities: Skylines II》的城市地圖，搜尋地點、規劃路線並模擬導航。</string>
+    <string name="about_credits">作者：Liuiuera（少糖燒仙草）及專案貢獻者</string>
+    <string name="about_license">開放原始碼授權 · GPL-3.0-only</string>
+    <string name="about_updates">連線至電腦檢查更新</string>
+    <string name="about_pair">請輸入電腦「傳送到手機」視窗中的六位連線碼。</string>
+    <string name="about_latest">已是最新版本</string>
+    <string name="about_available">有新版本可用</string>
+    <string name="about_unavailable">這台電腦未提供更新資訊。</string>
+    <string name="about_download">下載 APK</string>
+    <string name="about_checking">正在檢查更新…</string>
+    <string name="about_reconnect">連線碼無效或無法連線至電腦，請重新輸入。</string>
+    <string name="about_notes">版本說明</string>
+</resources>

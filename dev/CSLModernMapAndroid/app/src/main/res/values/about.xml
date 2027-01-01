@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="about_title">About</string>
+    <string name="about_description">Explore Cities: Skylines and Cities: Skylines II maps offline, search for places, plan routes and simulate navigation.</string>
+    <string name="about_credits">Created by Liuiuera and project contributors</string>
+    <string name="about_license">Open-source license · GPL-3.0-only</string>
+    <string name="about_updates">Connect to a computer to check for updates</string>
+    <string name="about_pair">Enter the six-character code from Send to Phone on your computer.</string>
+    <string name="about_latest">You’re up to date</string>
+    <string name="about_available">Update available</string>
+    <string name="about_unavailable">This computer did not provide update information.</string>
+    <string name="about_download">Download APK</string>
+    <string name="about_checking">Checking for updates…</string>
+    <string name="about_reconnect">Invalid code or computer unavailable. Enter the code again.</string>
+    <string name="about_notes">Release notes</string>
+</resources>

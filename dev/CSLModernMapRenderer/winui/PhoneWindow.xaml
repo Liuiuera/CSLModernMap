@@ -25,8 +25,15 @@
                     </StackPanel>
                 </Grid>
                 <TextBlock x:Name="Instruction" Style="{StaticResource Note}"/>
+                <TextBlock x:Name="ManualAddress" IsTextSelectionEnabled="True"
+                           Style="{StaticResource Note}" Visibility="Collapsed"/>
                 <Button x:Name="Retry" HorizontalAlignment="Center" Visibility="Collapsed"/>
                 <HyperlinkButton x:Name="Install" HorizontalAlignment="Center" Margin="0,6,0,0"/>
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Spacing="8">
+                    <Button x:Name="SaveHtml"/>
+                    <Button x:Name="OpenFolder" Visibility="Collapsed"/>
+                </StackPanel>
+                <TextBlock x:Name="SaveStatus" Style="{StaticResource Note}" AutomationProperties.LiveSetting="Polite"/>
                 <Expander x:Name="Advanced" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
                     <Grid ColumnSpacing="8">
                         <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>

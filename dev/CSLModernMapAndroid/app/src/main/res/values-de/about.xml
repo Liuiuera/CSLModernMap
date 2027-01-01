@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="about_title">Info</string>
+    <string name="about_description">Stadtkarten aus Cities: Skylines und Cities: Skylines II offline ansehen, Orte suchen, Routen planen und Navigation simulieren.</string>
+    <string name="about_credits">Entwickelt von Liuiuera und den Mitwirkenden am Projekt</string>
+    <string name="about_license">Open-Source-Lizenz · GPL-3.0-only</string>
+    <string name="about_updates">Am Computer nach Updates suchen</string>
+    <string name="about_pair">Gib den sechsstelligen Code aus „An Smartphone senden“ auf dem Computer ein.</string>
+    <string name="about_latest">Du hast die neueste Version</string>
+    <string name="about_available">Update verfügbar</string>
+    <string name="about_unavailable">Dieser Computer liefert keine Updateinformationen.</string>
+    <string name="about_download">APK herunterladen</string>
+    <string name="about_checking">Updates werden gesucht…</string>
+    <string name="about_reconnect">Code ungültig oder Computer nicht erreichbar. Gib den Code erneut ein.</string>
+    <string name="about_notes">Versionshinweise</string>
+</resources>

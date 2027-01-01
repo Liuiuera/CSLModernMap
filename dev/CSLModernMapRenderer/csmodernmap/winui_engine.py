@@ -42,7 +42,7 @@ _REQUIRED_EPOCH = _OPEN_CITY | {
     "setTransitSettings", "saveDraftTransitOptions",
     "getObjectInspector", "undoEdit", "redoEdit", "deleteTheme",
     "acknowledgeThemeUpdate", "renderThemeTextSample", "setThemeAppearance", "resolveThemeAppearance",
-    "export", "openBrowserPreview",
+    "export", "openBrowserPreview", "preparePhoneHtml",
     "renderCompatibilityPreview", "setPreviewOutsideTerrain",
     "getCityGrowth", "prepareCityGrowth", "cityGrowthProgress", "cancelCityGrowth",
     "getCityArtworkGeometry", "getCityArtworkCloseup",

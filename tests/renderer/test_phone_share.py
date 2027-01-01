@@ -4,6 +4,7 @@ import base64
 import gzip
 import ipaddress
 import json
+from pathlib import Path
 import socket
 import struct
 import sys
@@ -14,6 +15,55 @@ import pytest
 
 from csmodernmap.engine.exports import Exports
 from csmodernmap.engine.phone_share import PhoneShare, _broadcast_address, _connection_code
+from csmodernmap.task_error import TaskFailure, error_payload
+
+
+def test_busy_port_shows_port_number_and_can_retry():
+    with socket.socket() as listener:
+        listener.bind(("127.0.0.1", 0))
+        listener.listen()
+        host, port = listener.getsockname()
+        with pytest.raises(TaskFailure) as failed:
+            PhoneShare(host, port=port)
+        payload = error_payload(failed.value)
+        assert payload["category"] == "phone_port_busy"
+        assert str(port) in payload["message"]
+    share = PhoneShare(host, port=port)
+    share.cancel()
+
+
+def test_phone_bind_denied_is_not_a_file_error(monkeypatch):
+    def denied(self):
+        raise PermissionError(10013, "bind denied")
+
+    monkeypatch.setattr(PhoneShare, "server_bind", denied)
+    with pytest.raises(TaskFailure) as failed:
+        PhoneShare("127.0.0.1")
+    payload = error_payload(failed.value)
+    assert payload["category"] == "phone_port_denied"
+    assert "6868" in payload["message"]
+    assert error_payload(PermissionError("file"))["category"] == "permission"
+
+
+def test_open_phone_uses_backup_if_default_is_busy(monkeypatch, tmp_path):
+    from csmodernmap.engine import phone_share
+
+    path = tmp_path / "map.html"
+    path.write_bytes(b"<!DOCTYPE html><html></html>")
+    with socket.socket() as blocker:
+        blocker.bind(("127.0.0.1", 0))
+        blocker.listen()
+        default = blocker.getsockname()[1]
+        monkeypatch.setattr(phone_share, "PHONE_PORT", default)
+        monkeypatch.setattr(phone_share, "PHONE_FALLBACK_PORT", 0)
+        share = PhoneShare.open("127.0.0.1")
+        try:
+            share.publish(path, "Map")
+            assert share.server_port != default
+            assert f":{share.server_port}/install" in share.url
+            assert download(share)[1] == path.read_bytes()
+        finally:
+            share.cancel()
 
 
 def download(share, path="/map"):
@@ -74,6 +124,10 @@ def test_current_export_can_be_downloaded_repeatedly(tmp_path):
         # Android emulator reaches the loopback server through 10.0.2.2.
         assert state["code"][:5] == "AAATV" and state["code"][5] in "23456789"
         info = json.loads(download(exports.phone, "/info")[1])
+        release = json.loads((Path(__file__).parents[2] / "version.json").read_text("utf-8"))
+        assert info["androidVersion"] == release["android_version"]
+        assert info["androidVersionCode"] == release["android_version_code"]
+        assert info["iosVersion"] == release["ios_version"]
         assert info["code"] == state["code"]
         assert (info["city"], info["population"], info["buildings"]) == ("泉都", 0, 2)
         share = exports.phone

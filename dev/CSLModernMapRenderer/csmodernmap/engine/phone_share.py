@@ -1,6 +1,7 @@
 """One LAN window serves the installation guide and its selected export."""
 import base64
 from contextlib import nullcontext
+import errno
 import gzip
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from io import BytesIO
@@ -14,9 +15,11 @@ import socket
 import threading
 from urllib.parse import quote
 
-from .ios_share import _assets
+from ..task_error import TaskFailure, capture_error
+from .ios_share import _assets, phone_release
 
 _LAN = tuple(map(ipaddress.ip_network, ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16")))
+PHONE_PORT, PHONE_FALLBACK_PORT = 6868, 6869
 
 
 # Pack the three RFC 1918 ranges in _LAN order, without the public gaps.
@@ -135,7 +138,7 @@ class PhoneShare(HTTPServer):
     allow_reuse_address = os.name != "nt"
     timeout = .25
 
-    def __init__(self, address, *, prefix=None, port=6868, apk=None):
+    def __init__(self, address, *, prefix=None, port=PHONE_PORT, apk=None):
         import segno
         ip = ipaddress.IPv4Address(address)
         if str(ip) != "127.0.0.1" and not any(ip in subnet for subnet in _LAN):
@@ -151,7 +154,19 @@ class PhoneShare(HTTPServer):
         self.summary = {}
         self.client = self.file = None
         self.computer = socket.gethostname()
-        super().__init__((str(ip), port), _Download)
+        try:
+            super().__init__((str(ip), port), _Download)
+        except OSError as error:
+            if error.errno in (errno.EADDRINUSE, 10048):
+                category = "phone_port_busy"
+            elif error.errno in (errno.EACCES, 10013):
+                # Windows can deny a bind for both exclusive use and reserved ports.
+                category = "phone_port_denied"
+            else:
+                raise
+            details = capture_error(error, stage="openPhoneShare")
+            details.update(category=category, port=port)
+            raise TaskFailure(details) from error
         self.host = f"{ip}:{self.server_port}"
         self.origin = f"http://{self.host}"
         self.hosts = {self.host}
@@ -163,6 +178,15 @@ class PhoneShare(HTTPServer):
         self.qr = base64.b64encode(png.getvalue()).decode("ascii")
         self.worker = threading.Thread(target=self._serve, name="phone-share", daemon=True)
         self.worker.start()
+
+    @classmethod
+    def open(cls, address, *, prefix=None, apk=None):
+        try:
+            return cls(address, prefix=prefix, port=PHONE_PORT, apk=apk)
+        except TaskFailure as error:
+            if error.diagnostic["category"] not in {"phone_port_busy", "phone_port_denied"}:
+                raise
+            return cls(address, prefix=prefix, port=PHONE_FALLBACK_PORT, apk=apk)
 
     def publish(self, path, city, *, summary=None):
         if self.file is not None:
@@ -225,7 +249,10 @@ class PhoneShare(HTTPServer):
             self.state = "cancelled"
 
     def status(self):
+        release = phone_release()
         return {"state": self.state, "bytes": self.sent, "size": self.size, "city": self.city, **self.summary,
+                "androidVersion": release["android_version"], "androidVersionCode": release["android_version_code"],
+                "iosVersion": release["ios_version"],
                 "code": self.code, "computer": self.computer, "apkSize": self.apk_size}
 
     def cancel(self):

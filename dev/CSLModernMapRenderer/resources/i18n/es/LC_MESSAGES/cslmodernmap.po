@@ -4211,6 +4211,12 @@ msgstr "Se produjo un error inesperado. Puedes informar al autor."
 msgid "ui.failure.permission"
 msgstr "No se pudo acceder a un archivo necesario. Comprueba los permisos del archivo o carpeta y vuelve a intentarlo."
 
+msgid "ui.failure.phone_port_busy"
+msgstr "El puerto {port} está en uso. Cierra la aplicación que lo utiliza y vuelve a intentarlo."
+
+msgid "ui.failure.phone_port_denied"
+msgstr "No se puede usar el puerto {port}. Comprueba si otra aplicación lo usa o si el sistema lo bloquea y vuelve a intentarlo."
+
 msgid "ui.failure.missing_file"
 msgstr "No se encontró un archivo necesario. Comprueba que sigue en su ubicación original y vuelve a intentarlo."
 
@@ -4604,9 +4610,6 @@ msgstr "Progreso de carga del mapa"
 msgid "ios.phone.back_files"
 msgstr "Volver a Archivos"
 
-msgid "ios.phone.view_diagnostics"
-msgstr "Ver diagnóstico"
-
 msgid "ios.phone.back_map"
 msgstr "Volver al mapa"
 
@@ -4670,9 +4673,6 @@ msgstr "Abrir mapa desde Archivos"
 msgid "ios.phone.close_map"
 msgstr "Cerrar mapa"
 
-msgid "ios.phone.diagnostics"
-msgstr "Diagnóstico de inicio"
-
 msgid "ios.phone.done"
 msgstr "Listo"
 
@@ -4681,21 +4681,6 @@ msgstr "Priorizar la fluidez"
 
 msgid "ios.phone.smoothness_hint"
 msgstr "Reduce la resolución para esta sesión. Desactiva esta opción para recuperar la calidad de exportación."
-
-msgid "ios.phone.sample"
-msgstr "Medir durante 8 segundos · Desplaza el mapa o cambia el zoom"
-
-msgid "ios.phone.diagnostics_hint"
-msgstr "El registro solo se conserva en esta página. Los controles pueden estar listos antes de que termine el renderizado."
-
-msgid "ios.phone.diagnostic_log"
-msgstr "Registro de diagnóstico"
-
-msgid "ios.phone.no_map_opened"
-msgstr "CMM R7.1 · Aún no se ha abierto un mapa"
-
-msgid "ios.phone.copy_diagnostics"
-msgstr "Copiar diagnóstico"
 
 msgid "ios.phone.receive_settings"
 msgstr "Ajustes de recepción"
@@ -4719,7 +4704,7 @@ msgid "ios.phone.auto_cache"
 msgstr "Guardar mapas en este dispositivo"
 
 msgid "ios.phone.cache_hint"
-msgstr "Abre los mapas guardados sin conexión desde la página de inicio. Se agrupan por dirección del ordenador. Para conservarlos, descárgalos en Archivos."
+msgstr "Los mapas en caché funcionan sin conexión, pero el sistema puede borrar la caché. Descarga los mapas importantes y guárdalos en Archivos."
 
 msgid "ios.phone.cancel"
 msgstr "Cancelar"
@@ -4757,15 +4742,6 @@ msgstr "Copiado"
 msgid "ios.phone.copy_address_fallback"
 msgstr "Mantén pulsada la dirección de arriba para copiarla."
 
-msgid "ios.phone.sample_ready"
-msgstr "Medición completada · Ver resultados"
-
-msgid "ios.phone.sampling"
-msgstr "Midiendo · Desplaza el mapa o cambia el zoom"
-
-msgid "ios.phone.sample_cancelled"
-msgstr "Se canceló la medición porque la app pasó a segundo plano."
-
 msgid "ios.phone.map_open_failed"
 msgstr "No se pudo abrir el mapa"
 
@@ -4781,29 +4757,11 @@ msgstr "Preparando el mapa…"
 msgid "ios.phone.map_finishing"
 msgstr "Casi listo…"
 
-msgid "ios.phone.map_detail_error"
-msgstr "No se pudieron cargar algunos recursos del mapa. Consulta el diagnóstico."
-
 msgid "ios.phone.map_opening"
 msgstr "Abriendo el mapa…"
 
-msgid "ios.phone.desktop"
-msgstr "Escritorio"
-
-msgid "ios.phone.standalone"
-msgstr "App independiente"
-
-msgid "ios.phone.browser"
-msgstr "Navegador"
-
-msgid "ios.phone.copy_report_fallback"
-msgstr "Mantén pulsado el texto de arriba, selecciona todo y cópialo."
-
 msgid "ios.phone.invalid_map"
 msgstr "Elige un mapa HTML exportado con CMM."
-
-msgid "ios.phone.files"
-msgstr "Archivos"
 
 msgid "ios.phone.download_error"
 msgstr "No se pudo recibir el mapa. Vuelve a abrir la ventana de uso compartido en el ordenador."
@@ -4813,12 +4771,6 @@ msgstr "El ordenador no proporcionó el nombre o el tamaño del mapa."
 
 msgid "ios.phone.download_incomplete"
 msgstr "Se interrumpió la transferencia. Inténtalo de nuevo."
-
-msgid "ios.phone.saved_map"
-msgstr "Guardado en este dispositivo"
-
-msgid "ios.phone.temporary_map"
-msgstr "Abierto temporalmente"
 
 msgid "ios.phone.share_unavailable"
 msgstr "No se puede compartir. Prueba a descargar el mapa."
@@ -4895,164 +4847,38 @@ msgstr "Población {count}"
 msgid "ios.phone.buildings"
 msgstr "Edificios {count}"
 
-msgid "ios.phone.canvas_stats"
-msgstr "DPR {ratio} · Lienzo {width}×{height} · Escala de renderizado {scale}"
-
-msgid "ios.phone.solid_tray"
-msgstr "Fondo opaco de la barra de herramientas"
-
-msgid "ios.phone.moving"
-msgstr "En movimiento"
-
-msgid "ios.phone.idle"
-msgstr "En reposo"
-
-msgid "ios.phone.readiness"
-msgstr "Mapa/teselas/estilo listos {states}"
-
-msgid "ios.phone.yes"
-msgstr "Sí"
-
-msgid "ios.phone.no"
-msgstr "No"
-
-msgid "ios.phone.sample_frames"
-msgstr "{seconds} s · Mapa {fps} fps · {moving} fotogramas en movimiento ({zoom} con zoom)"
-
-msgid "ios.phone.sample_intervals"
-msgstr "Intervalos entre fotogramas P95 / máx. {intervals}"
-
-msgid "ios.phone.sample_no_data"
-msgstr "No hay suficientes muestras"
-
-msgid "ios.phone.sample_raf"
-msgstr "rAF de la página {fps}/s · P95 / máx. {p95} / {max} ms · >50 ms: {long}"
-
-msgid "ios.phone.sample_long"
-msgstr "{p95} / {max} ms · >50 ms: {long}"
-
-msgid "ios.phone.resource_metrics"
-msgstr "Manifiesto del motor {manifest} ms · Recursos iniciales {resources} ms · Workers configurados {workers}"
-
 msgid "ios.phone.map_count"
 msgstr "{count}"
 
-msgid "ios.phone.stage.observing"
-msgstr "Conectado al motor de mapas"
+msgid "ios.about.description"
+msgstr "Consulta mapas de Cities: Skylines y Cities: Skylines II sin conexión, busca lugares, planifica rutas y simula la navegación."
 
-msgid "ios.phone.stage.tile"
-msgstr "Se recibió una tesela con contenido"
+msgid "ios.about.credits"
+msgstr "Creado por Liuiuera y los colaboradores del proyecto"
 
-msgid "ios.phone.stage.drawn"
-msgstr "Se renderizó el primer fotograma tras recibir una tesela"
+msgid "ios.about.license"
+msgstr "Licencia de código abierto · GPL-3.0-only"
 
-msgid "ios.phone.stage.detailError"
-msgstr "No se cargaron algunos recursos de la escena"
+msgid "ios.about.updates"
+msgstr "Conectar al ordenador para buscar actualizaciones"
 
-msgid "ios.phone.stage.start"
-msgstr "Preparando la apertura del mapa"
+msgid "ios.about.pair"
+msgstr "Introduce el código de seis caracteres de «Enviar al móvil» en el ordenador."
 
-msgid "ios.phone.stage.navigating"
-msgstr "Abriendo el entorno aislado"
+msgid "ios.about.latest"
+msgstr "Tienes la última versión"
 
-msgid "ios.phone.stage.bootstrap"
-msgstr "Entorno aislado iniciado"
+msgid "ios.about.available"
+msgstr "Actualización disponible"
 
-msgid "ios.phone.stage.probe"
-msgstr "Se inició el análisis del mapa"
+msgid "ios.about.unavailable"
+msgstr "El ordenador no ofrece información de actualización."
 
-msgid "ios.phone.stage.parsed"
-msgstr "Archivo leído. Esperando al módulo de mapas."
+msgid "ios.about.reload"
+msgstr "Actualizar y volver a abrir"
 
-msgid "ios.phone.stage.applied"
-msgstr "Escena inicial aplicada. Esperando el renderizado."
+msgid "ios.about.checking"
+msgstr "Buscando actualizaciones…"
 
-msgid "ios.phone.stage.presented"
-msgstr "Recursos de la escena completos. Motor de mapas en reposo."
-
-msgid "ios.phone.stage.noBridge"
-msgstr "Este entorno no puede notificar cuándo está listo el mapa"
-
-msgid "ios.phone.stage.skin"
-msgstr "Script de adaptación iniciado"
-
-msgid "ios.phone.stage.mount"
-msgstr "Herramientas montadas"
-
-msgid "ios.phone.stage.dom"
-msgstr "Documento analizado"
-
-msgid "ios.phone.stage.scene"
-msgstr "Datos de escena cargados"
-
-msgid "ios.phone.stage.viewer"
-msgstr "Módulo de mapas iniciado"
-
-msgid "ios.phone.stage.canvas"
-msgstr "Lienzo del mapa creado"
-
-msgid "ios.phone.stage.load"
-msgstr "Evento de carga del documento"
-
-msgid "ios.phone.stage.frameLoad"
-msgstr "Evento de carga del marco"
-
-msgid "ios.phone.stage.gl2"
-msgstr "Contexto WebGL 2 creado"
-
-msgid "ios.phone.stage.gl1"
-msgstr "Contexto WebGL 1 creado"
-
-msgid "ios.phone.stage.worker"
-msgstr "Worker creado"
-
-msgid "ios.phone.stage.workerReply"
-msgstr "El worker respondió"
-
-msgid "ios.phone.stage.ready"
-msgstr "Controles del mapa listos"
-
-msgid "ios.phone.stage.slow"
-msgstr "Los controles siguen sin estar listos tras 10 segundos"
-
-msgid "ios.phone.stage.streamFail"
-msgstr "No se pudo leer el mapa. Elige un mapa CMM completo en Archivos."
-
-msgid "ios.phone.stage.frameFail"
-msgstr "No se pudo cargar el marco"
-
-msgid "ios.phone.stage.error"
-msgstr "Error de script"
-
-msgid "ios.phone.stage.scriptFail"
-msgstr "No se pudo cargar el script"
-
-msgid "ios.phone.stage.resourceFail"
-msgstr "No se pudo cargar un recurso"
-
-msgid "ios.phone.stage.rejection"
-msgstr "Rechazo de promesa sin gestionar"
-
-msgid "ios.phone.stage.glFail"
-msgstr "No se pudo crear el contexto WebGL"
-
-msgid "ios.phone.stage.glLost"
-msgstr "Se perdió el contexto WebGL"
-
-msgid "ios.phone.stage.glRestored"
-msgstr "Contexto WebGL restaurado"
-
-msgid "ios.phone.stage.noWorker"
-msgstr "Workers no disponibles"
-
-msgid "ios.phone.stage.workerFail"
-msgstr "No se pudo crear el worker"
-
-msgid "ios.phone.stage.workerError"
-msgstr "Error del worker"
-
-msgid "ios.phone.stage.viewerError"
-msgstr "El motor de mapas notificó un error"
-
-msgid "ios.phone.stage.csp"
-msgstr "Bloqueado por la política de seguridad del contenido"
+msgid "ios.about.notes"
+msgstr "Notas de la versión"

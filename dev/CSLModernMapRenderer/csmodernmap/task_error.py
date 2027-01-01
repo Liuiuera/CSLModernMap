@@ -40,9 +40,13 @@ def error_payload(error, *, operation="operation", stage="", **metadata) -> dict
     if not diagnostic["stage"]:
         diagnostic["stage"] = stage
     category = diagnostic["category"]
-    reason = diagnostic["exceptionMessage"] if category == "input" else i18n.tr("ui.failure." + category)
-    title = i18n.tr("ui.failure.operation." + operation) if operation in {
-        "metro", "preview", "export", "open", "operation"} else i18n.tr("ui.failure.operation.operation")
-    payload = {**diagnostic, **metadata, "message": title + ("。" if i18n.LANG.startswith("zh") else ". ") + reason}
+    if category in {"phone_port_busy", "phone_port_denied"}:
+        message = i18n.tr("ui.failure." + category, port=diagnostic["port"])
+    else:
+        reason = diagnostic["exceptionMessage"] if category == "input" else i18n.tr("ui.failure." + category)
+        title = i18n.tr("ui.failure.operation." + operation) if operation in {
+            "metro", "preview", "export", "open", "operation"} else i18n.tr("ui.failure.operation.operation")
+        message = title + ("。" if i18n.LANG.startswith("zh") else ". ") + reason
+    payload = {**diagnostic, **metadata, "message": message}
     print("\n".join(f"{key}: {value}" for key, value in payload.items()), file=sys.stderr)
     return payload

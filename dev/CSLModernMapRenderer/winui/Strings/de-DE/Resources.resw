@@ -1884,55 +1884,6 @@ Webseite kann nicht geöffnet werden:</value>
     <value>Zufallswert (optional)</value>
     <comment>MainWindow.Workflows.cs:44</comment>
   </data>
-  <data name="MainWindow_Workflows_ShowFullDiagnosticsAsync_0BC1FB72AE" xml:space="preserve">
-    <value>Fehler</value>
-    <comment>MainWindow.Workflows.cs:213</comment>
-  </data>
-  <data name="MainWindow_Workflows_ShowFullDiagnosticsAsync_1EB5F39D42" xml:space="preserve">
-    <value>Ansicht: {0}
-Vorschau: {1}</value>
-    <comment>MainWindow.Workflows.cs:202</comment>
-  </data>
-  <data name="MainWindow_Workflows_ShowFullDiagnosticsAsync_2E765B0E76" xml:space="preserve">
-    <value>Protokollordner öffnen</value>
-    <comment>MainWindow.Workflows.cs:197</comment>
-  </data>
-  <data name="MainWindow_Workflows_ShowFullDiagnosticsAsync_3B1EF565E6" xml:space="preserve">
-    <value>Leistung</value>
-    <comment>MainWindow.Workflows.cs:213</comment>
-  </data>
-  <data name="MainWindow_Workflows_ShowFullDiagnosticsAsync_41AB2E0ECB" xml:space="preserve">
-    <value>Karte</value>
-    <comment>MainWindow.Workflows.cs:213</comment>
-  </data>
-  <data name="MainWindow_Workflows_ShowFullDiagnosticsAsync_51464DD5DC" xml:space="preserve">
-    <value>Leistungsdiagnose</value>
-    <comment>MainWindow.Workflows.cs:194</comment>
-  </data>
-  <data name="MainWindow_Workflows_ShowFullDiagnosticsAsync_6EDFD8773A" xml:space="preserve">
-    <value>Vorschau aktualisieren</value>
-    <comment>MainWindow.Workflows.cs:205</comment>
-  </data>
-  <data name="MainWindow_Workflows_ShowFullDiagnosticsAsync_8E32E45D05" xml:space="preserve">
-    <value>Keine Fehler</value>
-    <comment>MainWindow.Workflows.cs:208; MainWindow.Workflows.cs:210</comment>
-  </data>
-  <data name="MainWindow_Workflows_ShowFullDiagnosticsAsync_B073DB9C0B" xml:space="preserve">
-    <value>Bereit</value>
-    <comment>MainWindow.Workflows.cs:202</comment>
-  </data>
-  <data name="MainWindow_Workflows_ShowFullDiagnosticsAsync_C569EEBE8E" xml:space="preserve">
-    <value>Fehlerprotokoll leeren</value>
-    <comment>MainWindow.Workflows.cs:209</comment>
-  </data>
-  <data name="MainWindow_Workflows_ShowFullDiagnosticsAsync_D04FCBDA73" xml:space="preserve">
-    <value>Wird geladen</value>
-    <comment>MainWindow.Workflows.cs:202</comment>
-  </data>
-  <data name="MainWindow_Workflows_ShowFullDiagnosticsAsync_E5C84C9AA7" xml:space="preserve">
-    <value>Nicht bereit</value>
-    <comment>MainWindow.Workflows.cs:202</comment>
-  </data>
   <data name="MainWindow_Workflows_ShowHelpAsync_06D721E478" xml:space="preserve">
     <value>Öffne eine Stadt. Auf der Ebenenseite Karteninhalte und auf der Stilseite Motiv auswählen oder bearbeiten.</value>
     <comment>MainWindow.Workflows.cs:181</comment>
@@ -2233,10 +2184,6 @@ Esc  Bereichsauswahl abbrechen</value>
   <data name="MainWindow_xaml_BuildRibbon_8CA4689CF5" xml:space="preserve">
     <value>Symbolzuordnung</value>
     <comment>MainWindow.xaml.cs:203; MainWindow.xaml.cs:222</comment>
-  </data>
-  <data name="MainWindow_xaml_BuildRibbon_9167EE8B67" xml:space="preserve">
-    <value>Diagnoseinformationen</value>
-    <comment>MainWindow.xaml.cs:223</comment>
   </data>
   <data name="MainWindow_xaml_BuildRibbon_97492A0E5D" xml:space="preserve">
     <value>Zug</value>
@@ -4641,6 +4588,7 @@ Stadtkarten, ÖPNV-Karten und Metropläne.
   <data name="Growth_DisplayFailed" xml:space="preserve"><value>Die Wiedergabekarte konnte nicht angezeigt werden. Die normale Karte ist wieder verfügbar.</value></data>
   <data name="Phone_Install" xml:space="preserve"><value>CMM installieren</value></data>
   <data name="Phone_Network" xml:space="preserve"><value>Lokale Netzwerkadresse</value></data>
+  <data name="Phone_Try" xml:space="preserve"><value>Karte aufs Smartphone exportieren</value></data>
   <data name="Phone_Send" xml:space="preserve"><value>An Smartphone senden</value></data>
   <data name="Phone_NoNetwork" xml:space="preserve"><value>Stelle vor dem Senden an dein Smartphone eine Verbindung mit einem lokalen Netzwerk her.</value></data>
   <data name="Phone_Emulator" xml:space="preserve"><value>Lokaler Android-Emulator</value></data>
@@ -4660,4 +4608,8 @@ Stadtkarten, ÖPNV-Karten und Metropläne.
   <data name="Phone_Back" xml:space="preserve"><value>Zurück</value></data>
   <data name="Phone_Generating" xml:space="preserve"><value>Karte wird erstellt…</value></data>
   <data name="Phone_Packing" xml:space="preserve"><value>Karte wird verpackt…</value></data>
+  <data name="Phone_SaveHtml" xml:space="preserve"><value>HTML speichern…</value></data>
+  <data name="Phone_ManualAddress" xml:space="preserve"><value>Adresse für manuelle Verbindung  {0}</value></data>
+  <data name="Phone_FallbackAddress" xml:space="preserve"><value>Port 6868 ist nicht verfügbar. Ersatzadresse  {0}</value></data>
+  <data name="Phone_ManualConnect" xml:space="preserve"><value>Wähle in CMM auf dem Handy die manuelle Adresseingabe.</value></data>
 </root>

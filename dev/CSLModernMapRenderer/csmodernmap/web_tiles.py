@@ -1,4 +1,4 @@
-"""Prepare the native vector source and interaction records for smooth HTML."""
+"""Prepare the shared native vector source and interaction records for HTML."""
 import base64
 import gzip
 import math

@@ -1,0 +1,22 @@
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="wrap_content">
+    <LinearLayout android:orientation="vertical" android:paddingHorizontal="24dp" android:paddingVertical="12dp"
+        android:layout_width="match_parent" android:layout_height="wrap_content">
+        <LinearLayout android:gravity="center_vertical" android:layout_width="match_parent" android:layout_height="wrap_content">
+            <ImageView android:src="@drawable/map_mark" android:importantForAccessibility="no"
+                android:layout_width="56dp" android:layout_height="56dp"/>
+            <LinearLayout android:layout_marginStart="14dp" android:orientation="vertical"
+                android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content">
+                <TextView android:text="CSLModernMap" android:textColor="@color/cmm_ink" android:textStyle="bold"
+                    android:textSize="20sp" android:layout_width="match_parent" android:layout_height="wrap_content"/>
+                <TextView android:id="@+id/about_version" style="@style/AboutBody"/>
+            </LinearLayout>
+        </LinearLayout>
+        <TextView style="@style/AboutBody" android:layout_marginTop="16dp" android:text="@string/about_description"/>
+        <TextView style="@style/AboutBody" android:layout_marginTop="8dp" android:text="@string/about_credits"/>
+        <Button style="@style/AboutLink" android:id="@+id/about_github" android:text="GitHub"/>
+        <Button style="@style/AboutLink" android:id="@+id/about_license" android:text="@string/about_license"/>
+        <Button style="@style/AboutLink" android:id="@+id/about_notes" android:text="@string/about_notes"/>
+        <Button style="@style/AboutLink" android:id="@+id/about_updates" android:text="@string/about_updates"/>
+    </LinearLayout>
+</ScrollView>

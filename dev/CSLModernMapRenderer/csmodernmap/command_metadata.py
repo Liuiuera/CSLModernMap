@@ -22,6 +22,5 @@ COMMANDS = {
     "app.about": {"label_key": "gui.action.about", "shortcut": None},
     "app.quit": {"label_key": "gui.menu.quit", "shortcut": "Ctrl+Q"},
     "tools.poi_mapping": {"label_key": "gui.tools.poi_editor", "shortcut": None},
-    "tools.diagnostics": {"label_key": "gui.diagnostics.title", "shortcut": None},
     "tools.clear_cache": {"label_key": "gui.tools.clear_cache", "shortcut": None},
 }

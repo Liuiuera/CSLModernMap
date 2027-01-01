@@ -4070,6 +4070,12 @@ msgstr "予期しないエラーが発生しました。作者に報告できま
 msgid "ui.failure.permission"
 msgstr "必要なファイルにアクセスできませんでした。ファイルまたはフォルダーの権限を確認して、再試行してください。"
 
+msgid "ui.failure.phone_port_busy"
+msgstr "ポート {port} は使用中です。使用しているアプリを閉じてから再試行してください。"
+
+msgid "ui.failure.phone_port_denied"
+msgstr "ポート {port} を使用できません。他のアプリが使用中でないか、システムで制限されていないか確認してから再試行してください。"
+
 msgid "ui.failure.missing_file"
 msgstr "必要なファイルが見つかりません。元の場所にあることを確認して、再試行してください。"
 
@@ -4463,9 +4469,6 @@ msgstr "マップの読み込み状況"
 msgid "ios.phone.back_files"
 msgstr "「ファイル」に戻る"
 
-msgid "ios.phone.view_diagnostics"
-msgstr "診断を表示"
-
 msgid "ios.phone.back_map"
 msgstr "マップに戻る"
 
@@ -4529,9 +4532,6 @@ msgstr "「ファイル」からマップを開く"
 msgid "ios.phone.close_map"
 msgstr "マップを閉じる"
 
-msgid "ios.phone.diagnostics"
-msgstr "起動診断"
-
 msgid "ios.phone.done"
 msgstr "完了"
 
@@ -4540,21 +4540,6 @@ msgstr "滑らかさを優先"
 
 msgid "ios.phone.smoothness_hint"
 msgstr "このセッションだけ描画解像度を下げます。オフにすると書き出し時の画質に戻ります。"
-
-msgid "ios.phone.sample"
-msgstr "8秒間測定 · マップを移動またはズーム"
-
-msgid "ios.phone.diagnostics_hint"
-msgstr "記録はこのページにのみ残ります。描画が完了する前に操作できる場合があります。"
-
-msgid "ios.phone.diagnostic_log"
-msgstr "診断ログ"
-
-msgid "ios.phone.no_map_opened"
-msgstr "CMM R7.1 · マップはまだ開かれていません"
-
-msgid "ios.phone.copy_diagnostics"
-msgstr "診断をコピー"
 
 msgid "ios.phone.receive_settings"
 msgstr "受信設定"
@@ -4578,7 +4563,7 @@ msgid "ios.phone.auto_cache"
 msgstr "マップをデバイスに保存"
 
 msgid "ios.phone.cache_hint"
-msgstr "保存したマップはホーム画面からオフラインで開けます。マップはパソコンのアドレスごとに保存されます。長期保存するには「ファイル」にダウンロードしてください。"
+msgstr "キャッシュした地図はオフラインで閲覧できますが、システムがキャッシュを削除することがあります。大切な地図はダウンロードして「ファイル」アプリに保存してください。"
 
 msgid "ios.phone.cancel"
 msgstr "キャンセル"
@@ -4616,15 +4601,6 @@ msgstr "コピーしました"
 msgid "ios.phone.copy_address_fallback"
 msgstr "上のアドレスを長押ししてコピーしてください。"
 
-msgid "ios.phone.sample_ready"
-msgstr "測定完了 · 結果を表示"
-
-msgid "ios.phone.sampling"
-msgstr "測定中 · マップを移動またはズーム"
-
-msgid "ios.phone.sample_cancelled"
-msgstr "アプリがバックグラウンドに移ったため、測定をキャンセルしました。"
-
 msgid "ios.phone.map_open_failed"
 msgstr "マップを開けませんでした"
 
@@ -4640,29 +4616,11 @@ msgstr "マップを準備中…"
 msgid "ios.phone.map_finishing"
 msgstr "まもなく完了…"
 
-msgid "ios.phone.map_detail_error"
-msgstr "一部のマップリソースを読み込めませんでした。診断を確認してください。"
-
 msgid "ios.phone.map_opening"
 msgstr "マップを開いています…"
 
-msgid "ios.phone.desktop"
-msgstr "デスクトップ"
-
-msgid "ios.phone.standalone"
-msgstr "スタンドアロン"
-
-msgid "ios.phone.browser"
-msgstr "ブラウザ"
-
-msgid "ios.phone.copy_report_fallback"
-msgstr "上のテキストを長押しして、すべて選択してコピーしてください。"
-
 msgid "ios.phone.invalid_map"
 msgstr "CMM で書き出した HTML マップを選んでください。"
-
-msgid "ios.phone.files"
-msgstr "ファイル"
 
 msgid "ios.phone.download_error"
 msgstr "マップを受信できませんでした。パソコンで共有ウインドウを開き直してください。"
@@ -4672,12 +4630,6 @@ msgstr "パソコンからマップ名またはサイズが送られませんで
 
 msgid "ios.phone.download_incomplete"
 msgstr "転送が中断されました。再試行してください。"
-
-msgid "ios.phone.saved_map"
-msgstr "このデバイスに保存済み"
-
-msgid "ios.phone.temporary_map"
-msgstr "一時的に開いたマップ"
 
 msgid "ios.phone.share_unavailable"
 msgstr "共有できません。ダウンロードをお試しください。"
@@ -4754,164 +4706,38 @@ msgstr "人口 {count}"
 msgid "ios.phone.buildings"
 msgstr "建物 {count}"
 
-msgid "ios.phone.canvas_stats"
-msgstr "DPR {ratio} · キャンバス {width}×{height} · 描画倍率 {scale}"
-
-msgid "ios.phone.solid_tray"
-msgstr "ツールバー背景：不透明"
-
-msgid "ios.phone.moving"
-msgstr "移動中"
-
-msgid "ios.phone.idle"
-msgstr "停止中"
-
-msgid "ios.phone.readiness"
-msgstr "マップ／タイル／スタイルの準備 {states}"
-
-msgid "ios.phone.yes"
-msgstr "はい"
-
-msgid "ios.phone.no"
-msgstr "いいえ"
-
-msgid "ios.phone.sample_frames"
-msgstr "{seconds} 秒 · マップ {fps} fps · 移動 {moving} フレーム（うちズーム {zoom}）"
-
-msgid "ios.phone.sample_intervals"
-msgstr "マップのフレーム間隔 P95／最大 {intervals}"
-
-msgid "ios.phone.sample_no_data"
-msgstr "サンプル不足"
-
-msgid "ios.phone.sample_raf"
-msgstr "ページ rAF {fps} 回/秒 · P95／最大 {p95}／{max} ms · 50 ms 超 {long} 回"
-
-msgid "ios.phone.sample_long"
-msgstr "{p95}／{max} ms · 50 ms 超 {long} 回"
-
-msgid "ios.phone.resource_metrics"
-msgstr "エンジンマニフェスト {manifest} ms · 初期リソース {resources} ms · 設定済み Worker {workers}"
-
 msgid "ios.phone.map_count"
 msgstr "{count} 枚"
 
-msgid "ios.phone.stage.observing"
-msgstr "マップエンジンに接続"
+msgid "ios.about.description"
+msgstr "Cities: Skylines と Cities: Skylines II の都市マップをオフラインで閲覧し、場所の検索、経路の計画、ナビのシミュレーションができます。"
 
-msgid "ios.phone.stage.tile"
-msgstr "データを含むタイルを受信"
+msgid "ios.about.credits"
+msgstr "作者：Liuiuera およびプロジェクトへの貢献者"
 
-msgid "ios.phone.stage.drawn"
-msgstr "タイル受信後に最初のフレームを描画"
+msgid "ios.about.license"
+msgstr "オープンソースライセンス · GPL-3.0-only"
 
-msgid "ios.phone.stage.detailError"
-msgstr "一部のシーンリソースを読み込めませんでした"
+msgid "ios.about.updates"
+msgstr "パソコンに接続して更新を確認"
 
-msgid "ios.phone.stage.start"
-msgstr "マップを開く準備中"
+msgid "ios.about.pair"
+msgstr "パソコンの「スマートフォンに送信」に表示される6桁の接続コードを入力してください。"
 
-msgid "ios.phone.stage.navigating"
-msgstr "サンドボックスを開いています"
+msgid "ios.about.latest"
+msgstr "最新バージョンです"
 
-msgid "ios.phone.stage.bootstrap"
-msgstr "サンドボックスを起動"
+msgid "ios.about.available"
+msgstr "新しいバージョンがあります"
 
-msgid "ios.phone.stage.probe"
-msgstr "マップの解析を開始"
+msgid "ios.about.unavailable"
+msgstr "このパソコンから更新情報を取得できません。"
 
-msgid "ios.phone.stage.parsed"
-msgstr "ファイルを読み込みました。マップモジュールを待機中です。"
+msgid "ios.about.reload"
+msgstr "更新して開き直す"
 
-msgid "ios.phone.stage.applied"
-msgstr "初期シーンを適用しました。描画を待機中です。"
+msgid "ios.about.checking"
+msgstr "更新を確認中…"
 
-msgid "ios.phone.stage.presented"
-msgstr "シーンリソースの読み込みが完了し、エンジンは待機状態です。"
-
-msgid "ios.phone.stage.noBridge"
-msgstr "この環境ではマップの描画準備完了を通知できません"
-
-msgid "ios.phone.stage.skin"
-msgstr "互換スクリプトを起動"
-
-msgid "ios.phone.stage.mount"
-msgstr "ツールを取り付けました"
-
-msgid "ios.phone.stage.dom"
-msgstr "ドキュメントの解析が完了"
-
-msgid "ios.phone.stage.scene"
-msgstr "シーンデータを読み込み済み"
-
-msgid "ios.phone.stage.viewer"
-msgstr "マップモジュールを起動"
-
-msgid "ios.phone.stage.canvas"
-msgstr "マップキャンバスを作成"
-
-msgid "ios.phone.stage.load"
-msgstr "ドキュメントの load イベント"
-
-msgid "ios.phone.stage.frameLoad"
-msgstr "フレームの load イベント"
-
-msgid "ios.phone.stage.gl2"
-msgstr "WebGL 2 コンテキストを作成"
-
-msgid "ios.phone.stage.gl1"
-msgstr "WebGL 1 コンテキストを作成"
-
-msgid "ios.phone.stage.worker"
-msgstr "Worker を作成"
-
-msgid "ios.phone.stage.workerReply"
-msgstr "Worker から応答あり"
-
-msgid "ios.phone.stage.ready"
-msgstr "マップの操作準備完了"
-
-msgid "ios.phone.stage.slow"
-msgstr "10秒経過しても操作の準備ができていません"
-
-msgid "ios.phone.stage.streamFail"
-msgstr "マップを読み込めません。「ファイル」から完全な CMM マップを選んでください。"
-
-msgid "ios.phone.stage.frameFail"
-msgstr "フレームを読み込めませんでした"
-
-msgid "ios.phone.stage.error"
-msgstr "スクリプトエラー"
-
-msgid "ios.phone.stage.scriptFail"
-msgstr "スクリプトを読み込めませんでした"
-
-msgid "ios.phone.stage.resourceFail"
-msgstr "リソースを読み込めませんでした"
-
-msgid "ios.phone.stage.rejection"
-msgstr "未処理の Promise 拒否"
-
-msgid "ios.phone.stage.glFail"
-msgstr "WebGL コンテキストを作成できませんでした"
-
-msgid "ios.phone.stage.glLost"
-msgstr "WebGL コンテキストが失われました"
-
-msgid "ios.phone.stage.glRestored"
-msgstr "WebGL コンテキストが復元されました"
-
-msgid "ios.phone.stage.noWorker"
-msgstr "Worker を利用できません"
-
-msgid "ios.phone.stage.workerFail"
-msgstr "Worker を作成できませんでした"
-
-msgid "ios.phone.stage.workerError"
-msgstr "Worker エラー"
-
-msgid "ios.phone.stage.viewerError"
-msgstr "マップエンジンでエラーが発生しました"
-
-msgid "ios.phone.stage.csp"
-msgstr "コンテンツセキュリティポリシーによりブロックされました"
+msgid "ios.about.notes"
+msgstr "リリースノート"

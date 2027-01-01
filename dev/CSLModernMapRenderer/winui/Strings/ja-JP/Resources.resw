@@ -1884,55 +1884,6 @@
     <value>ランダムシード（空欄可）</value>
     <comment>MainWindow.Workflows.cs:44</comment>
   </data>
-  <data name="MainWindow_Workflows_ShowFullDiagnosticsAsync_0BC1FB72AE" xml:space="preserve">
-    <value>エラー</value>
-    <comment>MainWindow.Workflows.cs:213</comment>
-  </data>
-  <data name="MainWindow_Workflows_ShowFullDiagnosticsAsync_1EB5F39D42" xml:space="preserve">
-    <value>ビュー：{0}
-プレビュー：{1}</value>
-    <comment>MainWindow.Workflows.cs:202</comment>
-  </data>
-  <data name="MainWindow_Workflows_ShowFullDiagnosticsAsync_2E765B0E76" xml:space="preserve">
-    <value>ログフォルダーを開く</value>
-    <comment>MainWindow.Workflows.cs:197</comment>
-  </data>
-  <data name="MainWindow_Workflows_ShowFullDiagnosticsAsync_3B1EF565E6" xml:space="preserve">
-    <value>パフォーマンス</value>
-    <comment>MainWindow.Workflows.cs:213</comment>
-  </data>
-  <data name="MainWindow_Workflows_ShowFullDiagnosticsAsync_41AB2E0ECB" xml:space="preserve">
-    <value>地図</value>
-    <comment>MainWindow.Workflows.cs:213</comment>
-  </data>
-  <data name="MainWindow_Workflows_ShowFullDiagnosticsAsync_51464DD5DC" xml:space="preserve">
-    <value>パフォーマンス診断</value>
-    <comment>MainWindow.Workflows.cs:194</comment>
-  </data>
-  <data name="MainWindow_Workflows_ShowFullDiagnosticsAsync_6EDFD8773A" xml:space="preserve">
-    <value>プレビューを更新</value>
-    <comment>MainWindow.Workflows.cs:205</comment>
-  </data>
-  <data name="MainWindow_Workflows_ShowFullDiagnosticsAsync_8E32E45D05" xml:space="preserve">
-    <value>エラーなし</value>
-    <comment>MainWindow.Workflows.cs:208; MainWindow.Workflows.cs:210</comment>
-  </data>
-  <data name="MainWindow_Workflows_ShowFullDiagnosticsAsync_B073DB9C0B" xml:space="preserve">
-    <value>準備完了</value>
-    <comment>MainWindow.Workflows.cs:202</comment>
-  </data>
-  <data name="MainWindow_Workflows_ShowFullDiagnosticsAsync_C569EEBE8E" xml:space="preserve">
-    <value>エラーログをクリア</value>
-    <comment>MainWindow.Workflows.cs:209</comment>
-  </data>
-  <data name="MainWindow_Workflows_ShowFullDiagnosticsAsync_D04FCBDA73" xml:space="preserve">
-    <value>読み込み中</value>
-    <comment>MainWindow.Workflows.cs:202</comment>
-  </data>
-  <data name="MainWindow_Workflows_ShowFullDiagnosticsAsync_E5C84C9AA7" xml:space="preserve">
-    <value>準備未完了</value>
-    <comment>MainWindow.Workflows.cs:202</comment>
-  </data>
   <data name="MainWindow_Workflows_ShowHelpAsync_06D721E478" xml:space="preserve">
     <value>都市を開いた後、レイヤーページでマップの内容を、スタイルページでテーマを選択または編集してください。</value>
     <comment>MainWindow.Workflows.cs:181</comment>
@@ -2233,10 +2184,6 @@ Esc  範囲選択をキャンセル</value>
   <data name="MainWindow_xaml_BuildRibbon_8CA4689CF5" xml:space="preserve">
     <value>アイコンマッピング</value>
     <comment>MainWindow.xaml.cs:203; MainWindow.xaml.cs:222</comment>
-  </data>
-  <data name="MainWindow_xaml_BuildRibbon_9167EE8B67" xml:space="preserve">
-    <value>診断情報</value>
-    <comment>MainWindow.xaml.cs:223</comment>
   </data>
   <data name="MainWindow_xaml_BuildRibbon_97492A0E5D" xml:space="preserve">
     <value>列車</value>
@@ -4641,6 +4588,7 @@ Esc  範囲選択をキャンセル</value>
   <data name="Growth_DisplayFailed" xml:space="preserve"><value>リプレイの地図を表示できませんでした。通常の地図に戻りました。</value></data>
   <data name="Phone_Install" xml:space="preserve"><value>CMM をインストール</value></data>
   <data name="Phone_Network" xml:space="preserve"><value>ローカルネットワークアドレス</value></data>
+  <data name="Phone_Try" xml:space="preserve"><value>スマートフォンへの書き出しを試す</value></data>
   <data name="Phone_Send" xml:space="preserve"><value>スマートフォンに送信</value></data>
   <data name="Phone_NoNetwork" xml:space="preserve"><value>スマートフォンに送信する前に、ローカルネットワークに接続してください。</value></data>
   <data name="Phone_Emulator" xml:space="preserve"><value>ローカル Android エミュレーター</value></data>
@@ -4660,4 +4608,8 @@ Esc  範囲選択をキャンセル</value>
   <data name="Phone_Back" xml:space="preserve"><value>地図に戻る</value></data>
   <data name="Phone_Generating" xml:space="preserve"><value>地図を生成中…</value></data>
   <data name="Phone_Packing" xml:space="preserve"><value>地図をパッケージ化中…</value></data>
+  <data name="Phone_SaveHtml" xml:space="preserve"><value>HTML を保存…</value></data>
+  <data name="Phone_ManualAddress" xml:space="preserve"><value>手動接続先  {0}</value></data>
+  <data name="Phone_FallbackAddress" xml:space="preserve"><value>ポート 6868 を使用できないため、代替アドレスを使用しています  {0}</value></data>
+  <data name="Phone_ManualConnect" xml:space="preserve"><value>スマートフォンの CMM でアドレスの手動入力を選択してください。</value></data>
 </root>

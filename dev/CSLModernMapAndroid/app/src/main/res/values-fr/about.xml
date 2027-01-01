@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="about_title">À propos</string>
+    <string name="about_description">Consultez les cartes de Cities: Skylines et Cities: Skylines II hors ligne, recherchez des lieux, planifiez des itinéraires et simulez la navigation.</string>
+    <string name="about_credits">Créé par Liuiuera et les contributeurs du projet</string>
+    <string name="about_license">Licence libre · GPL-3.0-only</string>
+    <string name="about_updates">Se connecter à un ordinateur pour vérifier les mises à jour</string>
+    <string name="about_pair">Saisissez le code à six caractères affiché dans « Envoyer au téléphone » sur votre ordinateur.</string>
+    <string name="about_latest">Vous avez la dernière version</string>
+    <string name="about_available">Mise à jour disponible</string>
+    <string name="about_unavailable">Cet ordinateur ne fournit aucune information de mise à jour.</string>
+    <string name="about_download">Télécharger l’APK</string>
+    <string name="about_checking">Recherche de mises à jour…</string>
+    <string name="about_reconnect">Code incorrect ou ordinateur inaccessible. Saisissez à nouveau le code.</string>
+    <string name="about_notes">Notes de version</string>
+</resources>

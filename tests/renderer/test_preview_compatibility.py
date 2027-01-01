@@ -1,7 +1,9 @@
 """Place policies passed to compatibility images and standalone HTML."""
 import base64
+import gzip
+import re
 from urllib.parse import urljoin
-from urllib.request import urlopen
+from urllib.request import Request, urlopen
 import io
 import json
 import shutil
@@ -271,18 +273,21 @@ def _assert_html_preview_policies(path, *, paired=False):
 
 
 @pytest.mark.parametrize("context", ["normal", "transit"])
-def test_html_exports_without_preview_server_or_bundle(engine, tmp_path, context):
+@pytest.mark.parametrize("quality", ["standard", "smooth", "fine"])
+def test_html_exports_without_preview_server_or_bundle(engine, tmp_path, context, quality):
     server, backend, scheduler, events = engine
     _set_opposite_overlap_policies(server)
     target = tmp_path / "map.html"
     assert server.dispatch("export", {"documentEpoch": 0, "requestId": "html-no-viewer",
-        "context": context, "format": "HTML", "target": str(target)})["started"]
+        "context": context, "format": "HTML", "target": str(target),
+        "output": {"htmlQuality": quality}})["started"]
     assert not backend.local_render_active
     backend._file_job.thread.join(15)
     scheduler.pump()
     assert not backend._preview_server._server
     assert getattr(backend, "_preview_bundle", None) is None
     _assert_html_preview_policies(target, paired=True)
+    _assert_mobile_tiles(target, quality=quality)
     assert not backend.busy
     assert any(name == "exportDone" for name, _ in events)
 
@@ -341,8 +346,53 @@ def test_browser_preview_generates_snapshot_without_changing_export_directory(en
     html = Path(completed[0]["path"])
     assert html.parent == Path(server._preview_files.name)
     _assert_html_preview_policies(html, paired=phone)
+    _assert_mobile_tiles(html, phone)
     assert backend.output_dir == original
     assert backend._preview_server._server is None
+
+
+def _assert_mobile_tiles(path, phone=False, *, quality=None):
+    import mapbox_vector_tile
+    from tools.dualbay.export_html import read_export_html
+
+    html = path.read_text("utf-8")
+    manifest = read_export_html(html)["manifest"]
+    assert manifest["htmlQuality"] == (quality or ("smooth" if phone else "standard"))
+    chunks = [base64.b64decode(data) for data in re.findall(r'data-cmm-chunk="tile:[0-9]+">([^<]+)', html)]
+    road_zooms = set()
+    for key, (index, offset, size) in manifest["vectorTiles"]["blocks"].items():
+        tile = gzip.decompress(chunks[index][offset:offset + size])
+        if mapbox_vector_tile.decode(tile).get("roads", {}).get("features"):
+            road_zooms.add(int(key.split("/")[0]))
+    assert min(road_zooms) < 16 <= max(road_zooms)
+
+
+def test_phone_from_export_result_keeps_desktop_file(engine, tmp_path):
+    server, backend, scheduler, events = engine
+    target = tmp_path / "desktop.html"
+    assert server.dispatch("export", {"documentEpoch": 0, "requestId": "desktop",
+        "context": "transit", "format": "HTML", "target": str(target)})["started"]
+    backend._file_job.thread.join(15)
+    scheduler.pump()
+    original = target.read_bytes()
+    _assert_mobile_tiles(target, False)
+    welcome = server.dispatch("openPhoneShare", {"documentEpoch": 0, "address": "127.0.0.1"})
+    try:
+        assert server.dispatch("openBrowserPreview", {"documentEpoch": 0, "requestId": "mobile",
+            "context": "normal", "sourcePath": str(target)})["started"]
+        backend._file_job.thread.join(15)
+        scheduler.pump()
+        result, = [p for n, p in events if n == "exportDone" and p["requestId"] == "mobile"]
+        assert result["context"] == "transit"
+        _assert_mobile_tiles(Path(result["path"]), True)
+        state = server.dispatch("startPhoneShare", {"documentEpoch": 0, "path": result["path"]})
+        assert len(state["code"]) == 6
+        origin = welcome["url"].removesuffix("/install")
+        with urlopen(Request(origin + "/map", method="POST", headers={"Origin": origin}), timeout=5) as response:
+            assert response.read() == Path(result["path"]).read_bytes()
+        assert target.read_bytes() == original
+    finally:
+        server.dispatch("stopPhoneShare", {"documentEpoch": 0})
 
 
 @pytest.mark.parametrize("context,worker", [("normal", "run_render_task"), ("transit", "run_transit_task")])

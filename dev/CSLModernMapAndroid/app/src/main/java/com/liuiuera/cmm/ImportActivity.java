@@ -37,7 +37,7 @@ public final class ImportActivity extends Activity {
     private volatile HttpURLConnection download;
     private Future<?> job;
     private int generation, search;
-    private boolean visible, codeInvalid;
+    private boolean visible, codeInvalid, updateOnly;
     private String activeMap;
     private long exitUntil;
     private Toast exitHint;
@@ -83,6 +83,7 @@ public final class ImportActivity extends Activity {
         findViewById(R.id.openFile).setOnClickListener(v -> startActivityForResult(
             new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("text/html"), 1));
         cancel.setOnClickListener(v -> home());
+        findViewById(R.id.cancelUpdate).setOnClickListener(v -> home());
 
         setupDigits();
         code.setFilters(new InputFilter[]{
@@ -101,7 +102,7 @@ public final class ImportActivity extends Activity {
                     String expected = s.toString();
                     String host = PhoneLink.address(expected);
                     if (host == null) {
-                        setCodeError("请检查电脑上的六位连接码");
+                        setCodeError(updateOnly ? getString(R.string.about_reconnect) : "请检查电脑上的六位连接码");
                         code.selectAll();
                         return;
                     }
@@ -178,20 +179,92 @@ public final class ImportActivity extends Activity {
         for (int i = 0; i < labels.length; i++) checked[i] = prefs.getBoolean(keys[i], true);
         new AlertDialog.Builder(this).setTitle("接收设置")
             .setMultiChoiceItems(labels, checked, (d, i, value) -> prefs.edit().putBoolean(keys[i], value).apply())
+            .setNegativeButton(R.string.about_title, (d, i) -> about())
             .setNeutralButton("手动输入电脑地址", (d, i) -> manual())
             .setPositiveButton("完成", null).setOnDismissListener(d -> discover(false)).show();
+    }
+
+    private void about() {
+        View content = getLayoutInflater().inflate(R.layout.about, null);
+        TextView version = content.findViewById(R.id.about_version);
+        version.setText("v" + BuildConfig.VERSION_NAME);
+        content.findViewById(R.id.about_notes).setOnClickListener(v -> {
+            Locale locale = getResources().getConfiguration().getLocales().get(0);
+            String notes = "zh".equals(locale.getLanguage()) ? BuildConfig.CMM_NOTES_ZH : BuildConfig.CMM_NOTES_EN;
+            new AlertDialog.Builder(this).setTitle("CMM · " + getString(R.string.about_notes))
+                .setMessage(notes).setPositiveButton(android.R.string.ok, null).show();
+        });
+        aboutLink(content, R.id.about_github, "https://github.com/Liuiuera/CSLModernMap");
+        aboutLink(content, R.id.about_license, "https://github.com/Liuiuera/CSLModernMap/blob/main/LICENSE");
+        AlertDialog dialog = new AlertDialog.Builder(this).setTitle(R.string.about_title)
+            .setView(content).setPositiveButton(android.R.string.ok, null).show();
+        content.findViewById(R.id.about_updates).setOnClickListener(v -> {
+            dialog.dismiss();
+            String paired = prefs.getString("lastCode", "");
+            String host = PhoneLink.address(paired);
+            if (host == null) requestCode(false);
+            else {
+                updateOnly = true;
+                receive(null, prefs.getString("lastEndpoint", host), paired);
+            }
+        });
+    }
+
+    private void requestCode(boolean retry) {
+        prefs.edit().remove("lastCode").remove("lastEndpoint").apply();
+        home();
+        updateOnly = true;
+        ((TextView)findViewById(R.id.homeTitle)).setText(R.string.about_updates);
+        ((TextView)findViewById(R.id.homeHint)).setText(R.string.about_pair);
+        settingsBtn.setVisibility(View.INVISIBLE);
+        savedSection.setVisibility(View.GONE);
+        findViewById(R.id.openFile).setVisibility(View.GONE);
+        findViewById(R.id.cancelUpdate).setVisibility(View.VISIBLE);
+        if (retry) setCodeError(getString(R.string.about_reconnect));
+        code.requestFocus();
+        code.post(() -> getSystemService(InputMethodManager.class).showSoftInput(code, 0));
+    }
+
+    private void showUpdate(PhoneLink link, Runnable after) {
+        boolean available = link.androidVersionCode() > BuildConfig.VERSION_CODE && !link.androidVersion().isEmpty();
+        if (!available && after != null) { after.run(); return; }
+        AlertDialog.Builder dialog = new AlertDialog.Builder(this).setTitle("CMM")
+            .setPositiveButton(android.R.string.ok, null);
+        if (link.androidVersionCode() <= 0 || link.androidVersion().isEmpty()) {
+            dialog.setMessage(R.string.about_unavailable);
+        } else if (available) {
+            dialog.setMessage(getString(R.string.about_available) + " · v" + BuildConfig.VERSION_NAME + " → v" + link.androidVersion());
+            if (link.hasApk()) dialog.setNegativeButton(android.R.string.cancel, null)
+                .setPositiveButton(R.string.about_download, (d, i) -> openLink("http://" + link.endpoint() + "/CMM.apk"));
+        } else {
+            dialog.setMessage(getString(R.string.about_latest) + " · v" + BuildConfig.VERSION_NAME);
+        }
+        if (after != null) dialog.setOnDismissListener(d -> after.run());
+        dialog.show();
+    }
+
+    private void aboutLink(View content, int id, String url) {
+        content.findViewById(id).setOnClickListener(v -> openLink(url));
+    }
+
+    private void openLink(String url) {
+        try {
+            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
+        } catch (android.content.ActivityNotFoundException e) {
+            new AlertDialog.Builder(this).setMessage(url).setPositiveButton(android.R.string.ok, null).show();
+        }
     }
 
     private void manual() {
         EditText input = new EditText(this);
         input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
-        input.setHint("192.168.0.104");
+        input.setHint("192.168.0.104:6869");
         input.setSingleLine();
         int margin = dp(24);
         FrameLayout box = new FrameLayout(this);
         box.setPadding(margin, dp(4), margin, 0);
         box.addView(input);
-        new AlertDialog.Builder(this).setTitle("连接电脑").setMessage("输入发送窗口中的局域网地址。")
+        new AlertDialog.Builder(this).setTitle("连接电脑").setMessage("输入发送窗口中的局域网地址和端口。")
             .setView(box).setNegativeButton("取消", null)
             .setPositiveButton("连接", (d, i) -> receive(null, input.getText().toString().trim(), null)).show();
     }
@@ -225,7 +298,7 @@ public final class ImportActivity extends Activity {
                 card.setPadding(dp(16), dp(12), dp(16), dp(12));
                 card.setClickable(true);
                 card.setFocusable(true);
-                card.setOnClickListener(v -> receive(null, p.host, p.code));
+                card.setOnClickListener(v -> receive(null, p.endpoint(), p.code));
                 TextView name = new TextView(this);
                 name.setText(p.computer);
                 name.setTextSize(15);
@@ -280,7 +353,7 @@ public final class ImportActivity extends Activity {
     @Override public void onBackPressed() { back(); }
 
     private void back() {
-        if (statePanel.getVisibility() == View.VISIBLE) {
+        if (updateOnly || statePanel.getVisibility() == View.VISIBLE) {
             home();
             return;
         }
@@ -353,6 +426,14 @@ public final class ImportActivity extends Activity {
 
     private void home() {
         cancelJob();
+        if (updateOnly) {
+            updateOnly = false;
+            ((TextView)findViewById(R.id.homeTitle)).setText("接收地图");
+            ((TextView)findViewById(R.id.homeHint)).setText("输入电脑「发送到手机」中的连接码");
+            findViewById(R.id.manual).setVisibility(View.VISIBLE);
+            findViewById(R.id.openFile).setVisibility(View.VISIBLE);
+            findViewById(R.id.cancelUpdate).setVisibility(View.GONE);
+        }
         listMaps();
         status.setText("");
         code.setText("");
@@ -381,6 +462,7 @@ public final class ImportActivity extends Activity {
     }
 
     private void listMaps() {
+        if (updateOnly) return;
         savedList.removeAllViews();
         File[] maps = getFilesDir().listFiles((dir, name) ->
             name.equals("map.html") || (name.startsWith("download-") && name.endsWith(".html")));
@@ -488,11 +570,16 @@ public final class ImportActivity extends Activity {
     }
 
     private void receive(Uri uri, String host, String expected) {
+        boolean checkOnly = updateOnly;
         stopDiscovery();
         setCodeError("");
         showState("transfer");
         progress.setIndeterminate(true);
         title.setText(uri == null ? "正在连接电脑…" : "正在读取地图…");
+        if (checkOnly) {
+            title.setText(R.string.about_checking);
+            cancel.setText(android.R.string.cancel);
+        }
         status.setText("");
         int id = ++generation;
         job = worker.submit(() -> {
@@ -510,6 +597,12 @@ public final class ImportActivity extends Activity {
                 PhoneLink link = PhoneLink.read(host);
                 if (expected != null && !link.code.equals(expected)) throw new IOException("电脑已更换地图，请重新连接");
                 if (Thread.currentThread().isInterrupted()) return;
+                post(id, () -> {
+                    prefs.edit().putString("lastCode", link.code).putString("lastHost", link.host)
+                        .putString("lastEndpoint", link.endpoint()).apply();
+                    if (checkOnly) { home(); showUpdate(link, null); }
+                });
+                if (checkOnly) return;
                 if (link.size > getFilesDir().getUsableSpace()) throw new IOException("手机储存空间不足");
                 post(id, () -> title.setText("正在接收 " + link.name));
                 temp = File.createTempFile("download-", ".part", getCacheDir());
@@ -524,16 +617,16 @@ public final class ImportActivity extends Activity {
                 File saved = new File(getFilesDir(), name);
                 if (Thread.currentThread().isInterrupted()) throw new InterruptedIOException();
                 Files.move(temp.toPath(), saved.toPath(), StandardCopyOption.ATOMIC_MOVE);
-                post(id, () -> {
-                    prefs.edit().putString("lastHost", link.host).apply();
+                post(id, () -> showUpdate(link, () -> {
                     if (prefs.getBoolean("open", true)) { openSaved(saved); return; }
                     title.setText(link.name);
                     status.setText(link.detail(this, "已保存到本机 · " + size(link.size)));
                     action("received", "打开地图", () -> openSaved(saved));
-                });
+                }));
             } catch (IOException | SecurityException e) {
                 if (temp != null) temp.delete();
                 post(id, () -> {
+                    if (checkOnly) { requestCode(true); return; }
                     title.setText("接收失败");
                     status.setText(e instanceof java.net.SocketException || e instanceof java.net.SocketTimeoutException
                         ? "无法连接电脑，请检查网络和电脑上的发送窗口。" : e.getMessage());

@@ -1884,55 +1884,6 @@ Não foi possível abrir a página: </value>
     <value>Semente aleatória (opcional)</value>
     <comment>MainWindow.Workflows.cs:44</comment>
   </data>
-  <data name="MainWindow_Workflows_ShowFullDiagnosticsAsync_0BC1FB72AE" xml:space="preserve">
-    <value>Erro</value>
-    <comment>MainWindow.Workflows.cs:213</comment>
-  </data>
-  <data name="MainWindow_Workflows_ShowFullDiagnosticsAsync_1EB5F39D42" xml:space="preserve">
-    <value>Visualização: {0}
-Prévia: {1}</value>
-    <comment>MainWindow.Workflows.cs:202</comment>
-  </data>
-  <data name="MainWindow_Workflows_ShowFullDiagnosticsAsync_2E765B0E76" xml:space="preserve">
-    <value>Abrir pasta de registros</value>
-    <comment>MainWindow.Workflows.cs:197</comment>
-  </data>
-  <data name="MainWindow_Workflows_ShowFullDiagnosticsAsync_3B1EF565E6" xml:space="preserve">
-    <value>Desempenho</value>
-    <comment>MainWindow.Workflows.cs:213</comment>
-  </data>
-  <data name="MainWindow_Workflows_ShowFullDiagnosticsAsync_41AB2E0ECB" xml:space="preserve">
-    <value>Mapa</value>
-    <comment>MainWindow.Workflows.cs:213</comment>
-  </data>
-  <data name="MainWindow_Workflows_ShowFullDiagnosticsAsync_51464DD5DC" xml:space="preserve">
-    <value>Diagnóstico de desempenho</value>
-    <comment>MainWindow.Workflows.cs:194</comment>
-  </data>
-  <data name="MainWindow_Workflows_ShowFullDiagnosticsAsync_6EDFD8773A" xml:space="preserve">
-    <value>Atualizar prévia</value>
-    <comment>MainWindow.Workflows.cs:205</comment>
-  </data>
-  <data name="MainWindow_Workflows_ShowFullDiagnosticsAsync_8E32E45D05" xml:space="preserve">
-    <value>Nenhum erro</value>
-    <comment>MainWindow.Workflows.cs:208; MainWindow.Workflows.cs:210</comment>
-  </data>
-  <data name="MainWindow_Workflows_ShowFullDiagnosticsAsync_B073DB9C0B" xml:space="preserve">
-    <value>Pronto</value>
-    <comment>MainWindow.Workflows.cs:202</comment>
-  </data>
-  <data name="MainWindow_Workflows_ShowFullDiagnosticsAsync_C569EEBE8E" xml:space="preserve">
-    <value>Limpar registros de erros</value>
-    <comment>MainWindow.Workflows.cs:209</comment>
-  </data>
-  <data name="MainWindow_Workflows_ShowFullDiagnosticsAsync_D04FCBDA73" xml:space="preserve">
-    <value>Carregando</value>
-    <comment>MainWindow.Workflows.cs:202</comment>
-  </data>
-  <data name="MainWindow_Workflows_ShowFullDiagnosticsAsync_E5C84C9AA7" xml:space="preserve">
-    <value>Não está pronto</value>
-    <comment>MainWindow.Workflows.cs:202</comment>
-  </data>
   <data name="MainWindow_Workflows_ShowHelpAsync_06D721E478" xml:space="preserve">
     <value>Após abrir uma cidade, escolha o conteúdo do mapa na página Camadas e selecione ou edite um tema na página Estilo.</value>
     <comment>MainWindow.Workflows.cs:181</comment>
@@ -2233,10 +2184,6 @@ Esc  Cancelar a seleção de área</value>
   <data name="MainWindow_xaml_BuildRibbon_8CA4689CF5" xml:space="preserve">
     <value>Mapeamento de ícones</value>
     <comment>MainWindow.xaml.cs:203; MainWindow.xaml.cs:222</comment>
-  </data>
-  <data name="MainWindow_xaml_BuildRibbon_9167EE8B67" xml:space="preserve">
-    <value>Informações de diagnóstico</value>
-    <comment>MainWindow.xaml.cs:223</comment>
   </data>
   <data name="MainWindow_xaml_BuildRibbon_97492A0E5D" xml:space="preserve">
     <value>Trem</value>
@@ -4641,6 +4588,7 @@ Shaotang Shaoxiancao Codex</value>
   <data name="Growth_DisplayFailed" xml:space="preserve"><value>Não foi possível mostrar o mapa da reprodução. O mapa normal está disponível novamente.</value></data>
   <data name="Phone_Install" xml:space="preserve"><value>Instalar o CMM</value></data>
   <data name="Phone_Network" xml:space="preserve"><value>Endereço de rede local</value></data>
+  <data name="Phone_Try" xml:space="preserve"><value>Experimente exportar para o celular</value></data>
   <data name="Phone_Send" xml:space="preserve"><value>Enviar para o celular</value></data>
   <data name="Phone_NoNetwork" xml:space="preserve"><value>Conecte-se a uma rede local antes de enviar o mapa para o celular.</value></data>
   <data name="Phone_Emulator" xml:space="preserve"><value>Emulador Android local</value></data>
@@ -4660,4 +4608,8 @@ Shaotang Shaoxiancao Codex</value>
   <data name="Phone_Back" xml:space="preserve"><value>Voltar</value></data>
   <data name="Phone_Generating" xml:space="preserve"><value>Gerando mapa…</value></data>
   <data name="Phone_Packing" xml:space="preserve"><value>Empacotando mapa…</value></data>
+  <data name="Phone_SaveHtml" xml:space="preserve"><value>Salvar HTML…</value></data>
+  <data name="Phone_ManualAddress" xml:space="preserve"><value>Endereço para conexão manual  {0}</value></data>
+  <data name="Phone_FallbackAddress" xml:space="preserve"><value>Porta 6868 indisponível. Endereço alternativo  {0}</value></data>
+  <data name="Phone_ManualConnect" xml:space="preserve"><value>No CMM no celular, escolha inserir o endereço manualmente.</value></data>
 </root>
