@@ -61,10 +61,48 @@ private final class OccupiedPhonePort {
             return install.deletingLastPathComponent()
         }
 
+        func capture(_ share: PhoneShare, _ name: String, views: [NSView]) async throws {
+            guard let content = share.window.contentView else { throw AppFailure(message: "Missing phone content") }
+            content.layoutSubtreeIfNeeded()
+            for view in views {
+                let rect = view.convert(view.bounds, to: content)
+                try requireLayout(!view.isHiddenOrHasHiddenAncestor && !rect.isEmpty &&
+                                  content.bounds.insetBy(dx: 8, dy: 8).contains(rect),
+                                  "Phone control fits in \(name): \(view)")
+            }
+            try await Task.sleep(nanoseconds: 150_000_000)
+            share.window.displayIfNeeded()
+            if let image = CGWindowListCreateImage(.null, .optionIncludingWindow, CGWindowID(share.window.windowNumber),
+                                                  [.boundsIgnoreFraming, .bestResolution]) {
+                try NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])?
+                    .write(to: output.appendingPathComponent("phone-" + name + ".png"))
+            }
+        }
+        func button(_ id: String, in view: NSView?) -> NSButton? {
+            guard let view else { return nil }
+            if let button = view as? NSButton, button.identifier?.rawValue == id { return button }
+            return view.subviews.lazy.compactMap { button(id, in: $0) }.first
+        }
+
         let normal = try show()
+        normal.window.appearance = NSAppearance(named: .aqua)
+        try requireLayout(!normal.save.isEnabled && !normal.send.isEnabled, "Preparation disables conflicting actions")
         try await awaitSettings("Primary phone map generation timed out", timeout: 120) { normal.send.isEnabled }
         _ = try endpoint(normal, port: 6868)
-        try requireLayout(normal.code.stringValue.count == 6, "Primary port generates a connection code")
+        try requireLayout(normal.code.stringValue.count == 6 && normal.code.isSelectable && normal.manualAddress.isSelectable,
+                          "Primary port displays a selectable code and address")
+        try await capture(normal, "waiting-light", views: [normal.code, normal.manualAddress, normal.network, normal.save, normal.send])
+        guard let install = button("安装 CMM", in: normal.window.contentView), install.isEnabled else {
+            throw AppFailure(message: "Missing install button")
+        }
+        install.performClick(nil)
+        try requireLayout(normal.code.isHiddenOrHasHiddenAncestor, "Install page replaces the connection card")
+        try await capture(normal, "install-light", views: [normal.qr, normal.save, normal.send])
+        guard let back = button("返回发送", in: normal.window.contentView), !back.isHiddenOrHasHiddenAncestor else {
+            throw AppFailure(message: "Missing return button")
+        }
+        back.performClick(nil)
+        try requireLayout(normal.qr.isHiddenOrHasHiddenAncestor && !normal.code.isHiddenOrHasHiddenAncestor, "Return restores connection details")
         try await close(normal)
         checks.append("phone-primary-code-and-qr")
 
@@ -76,20 +114,30 @@ private final class OccupiedPhonePort {
         try await awaitSettings("Phone window did not offer offline save") { offline.save.isEnabled }
         try requireLayout(offline.installURL == nil && offline.status.stringValue.contains("6869"),
                           "Both occupied ports are reported")
+        try await capture(offline, "ports-busy", views: [offline.status, offline.save, offline.send])
         let local = output.appendingPathComponent("phone-offline.html")
         offline.saveHTML(to: local)
         try await awaitSettings("Offline phone export did not complete", timeout: 120) { offline.saved != nil || offline.save.isEnabled }
         try requireLayout(offline.saved == local && offline.reveal.isEnabled, "Phone HTML saved with both ports occupied")
         try requireLayout(try isSmoothPhoneMap(Data(contentsOf: local)), "Offline save contains smooth MVT")
         try requireLayout(offline.status.stringValue.contains("6869"), "Saving preserves the connection error")
+        try await capture(offline, "saved", views: [offline.status, offline.save, offline.reveal])
         try await close(offline)
         checks.append("phone-both-ports-busy-save-and-reveal")
         reserve.release()
 
+        let language = NativeStrings.language
+        defer { NativeStrings.language = language }
+        if let testLanguage = environment["CSLMM_TEST_PHONE_FALLBACK_LANGUAGE"] {
+            NativeStrings.language = testLanguage
+        }
         let fallback = try show()
+        fallback.window.appearance = NSAppearance(named: .darkAqua)
         try await awaitSettings("Fallback phone map generation timed out", timeout: 120) { fallback.send.isEnabled }
         let base = try endpoint(fallback, port: 6869)
-        try requireLayout(fallback.code.isHidden, "Fallback shows manual connection instead of the default-port code")
+        try requireLayout(fallback.code.isHiddenOrHasHiddenAncestor, "Fallback shows manual connection instead of the default-port code")
+        try await capture(fallback, "backup-dark", views: [fallback.status, fallback.manualAddress, fallback.network, fallback.save, fallback.send])
+        checks.append("phone-window-layout-light-dark-and-install")
         let (guide, guideResponse) = try await client.data(from: base.appendingPathComponent("install"))
         try requireLayout((guideResponse as? HTTPURLResponse)?.statusCode == 200 &&
                           String(decoding: guide, as: UTF8.self).contains("/CMM.apk"), "Fallback installation guide")
@@ -107,6 +155,10 @@ private final class OccupiedPhonePort {
         try requireLayout((response as? HTTPURLResponse)?.statusCode == 200 &&
                           isSmoothPhoneMap(payload), "Fallback downloads the smooth MVT map")
         try payload.write(to: output.appendingPathComponent("phone-fallback.html"))
+        try await awaitSettings("Completed transfer is not reflected in the window") {
+            fallback.status.stringValue == localized("地图已发出")
+        }
+        try await capture(fallback, "sent", views: [fallback.status, fallback.manualAddress, fallback.save])
         try await close(fallback)
         checks.append("phone-port-6869-manual-address-and-download")
     }
