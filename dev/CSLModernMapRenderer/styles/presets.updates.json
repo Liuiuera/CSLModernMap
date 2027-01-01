@@ -45,6 +45,56 @@
         "afterExists": true,
         "before": "shade",
         "after": "simple"
+      },
+      {
+        "path": [
+          "traffic",
+          "busy"
+        ],
+        "beforeExists": true,
+        "afterExists": true,
+        "before": "#D85B4A",
+        "after": "#CE755E"
+      },
+      {
+        "path": [
+          "traffic",
+          "free"
+        ],
+        "beforeExists": true,
+        "afterExists": true,
+        "before": "#61A96A",
+        "after": "#6BA889"
+      },
+      {
+        "path": [
+          "traffic",
+          "heavy"
+        ],
+        "beforeExists": false,
+        "afterExists": true,
+        "before": null,
+        "after": "#A8484B"
+      },
+      {
+        "path": [
+          "traffic",
+          "slow"
+        ],
+        "beforeExists": true,
+        "afterExists": true,
+        "before": "#E6B54D",
+        "after": "#D8B05B"
+      },
+      {
+        "path": [
+          "traffic",
+          "standstill"
+        ],
+        "beforeExists": false,
+        "afterExists": true,
+        "before": null,
+        "after": "#7D2E37"
       }
     ],
     "modern": [
@@ -548,6 +598,56 @@
         "afterExists": true,
         "before": "continuous",
         "after": "simple"
+      },
+      {
+        "path": [
+          "traffic",
+          "busy"
+        ],
+        "beforeExists": true,
+        "afterExists": true,
+        "before": "#D85B4A",
+        "after": "#CE755E"
+      },
+      {
+        "path": [
+          "traffic",
+          "free"
+        ],
+        "beforeExists": true,
+        "afterExists": true,
+        "before": "#61A96A",
+        "after": "#6BA889"
+      },
+      {
+        "path": [
+          "traffic",
+          "heavy"
+        ],
+        "beforeExists": false,
+        "afterExists": true,
+        "before": null,
+        "after": "#A8484B"
+      },
+      {
+        "path": [
+          "traffic",
+          "slow"
+        ],
+        "beforeExists": true,
+        "afterExists": true,
+        "before": "#E6B54D",
+        "after": "#D8B05B"
+      },
+      {
+        "path": [
+          "traffic",
+          "standstill"
+        ],
+        "beforeExists": false,
+        "afterExists": true,
+        "before": null,
+        "after": "#7D2E37"
       }
     ],
     "dark": [
@@ -990,6 +1090,56 @@
         "afterExists": true,
         "before": "shade",
         "after": "simple"
+      },
+      {
+        "path": [
+          "traffic",
+          "busy"
+        ],
+        "beforeExists": true,
+        "afterExists": true,
+        "before": "#D85B4A",
+        "after": "#CE755E"
+      },
+      {
+        "path": [
+          "traffic",
+          "free"
+        ],
+        "beforeExists": true,
+        "afterExists": true,
+        "before": "#61A96A",
+        "after": "#6BA889"
+      },
+      {
+        "path": [
+          "traffic",
+          "heavy"
+        ],
+        "beforeExists": false,
+        "afterExists": true,
+        "before": null,
+        "after": "#A8484B"
+      },
+      {
+        "path": [
+          "traffic",
+          "slow"
+        ],
+        "beforeExists": true,
+        "afterExists": true,
+        "before": "#E6B54D",
+        "after": "#D8B05B"
+      },
+      {
+        "path": [
+          "traffic",
+          "standstill"
+        ],
+        "beforeExists": false,
+        "afterExists": true,
+        "before": null,
+        "after": "#7D2E37"
       }
     ],
     "warm_natural": [
@@ -1033,6 +1183,56 @@
         "afterExists": true,
         "before": "shade",
         "after": "simple"
+      },
+      {
+        "path": [
+          "traffic",
+          "busy"
+        ],
+        "beforeExists": true,
+        "afterExists": true,
+        "before": "#D85B4A",
+        "after": "#CE755E"
+      },
+      {
+        "path": [
+          "traffic",
+          "free"
+        ],
+        "beforeExists": true,
+        "afterExists": true,
+        "before": "#61A96A",
+        "after": "#6BA889"
+      },
+      {
+        "path": [
+          "traffic",
+          "heavy"
+        ],
+        "beforeExists": false,
+        "afterExists": true,
+        "before": null,
+        "after": "#A8484B"
+      },
+      {
+        "path": [
+          "traffic",
+          "slow"
+        ],
+        "beforeExists": true,
+        "afterExists": true,
+        "before": "#E6B54D",
+        "after": "#D8B05B"
+      },
+      {
+        "path": [
+          "traffic",
+          "standstill"
+        ],
+        "beforeExists": false,
+        "afterExists": true,
+        "before": null,
+        "after": "#7D2E37"
       }
     ],
     "vintage": [
@@ -1076,6 +1276,56 @@
         "afterExists": true,
         "before": "shade",
         "after": "simple"
+      },
+      {
+        "path": [
+          "traffic",
+          "busy"
+        ],
+        "beforeExists": true,
+        "afterExists": true,
+        "before": "#D85B4A",
+        "after": "#CE755E"
+      },
+      {
+        "path": [
+          "traffic",
+          "free"
+        ],
+        "beforeExists": true,
+        "afterExists": true,
+        "before": "#61A96A",
+        "after": "#6BA889"
+      },
+      {
+        "path": [
+          "traffic",
+          "heavy"
+        ],
+        "beforeExists": false,
+        "afterExists": true,
+        "before": null,
+        "after": "#A8484B"
+      },
+      {
+        "path": [
+          "traffic",
+          "slow"
+        ],
+        "beforeExists": true,
+        "afterExists": true,
+        "before": "#E6B54D",
+        "after": "#D8B05B"
+      },
+      {
+        "path": [
+          "traffic",
+          "standstill"
+        ],
+        "beforeExists": false,
+        "afterExists": true,
+        "before": null,
+        "after": "#7D2E37"
       }
     ]
   },
@@ -1093,6 +1343,56 @@
             "afterExists": true,
             "before": 34.0,
             "after": 26.0
+          },
+          {
+            "path": [
+              "traffic",
+              "busy"
+            ],
+            "beforeExists": true,
+            "afterExists": true,
+            "before": "#D85B4A",
+            "after": "#CE755E"
+          },
+          {
+            "path": [
+              "traffic",
+              "free"
+            ],
+            "beforeExists": true,
+            "afterExists": true,
+            "before": "#61A96A",
+            "after": "#6BA889"
+          },
+          {
+            "path": [
+              "traffic",
+              "heavy"
+            ],
+            "beforeExists": false,
+            "afterExists": true,
+            "before": null,
+            "after": "#A8484B"
+          },
+          {
+            "path": [
+              "traffic",
+              "slow"
+            ],
+            "beforeExists": true,
+            "afterExists": true,
+            "before": "#E6B54D",
+            "after": "#D8B05B"
+          },
+          {
+            "path": [
+              "traffic",
+              "standstill"
+            ],
+            "beforeExists": false,
+            "afterExists": true,
+            "before": null,
+            "after": "#7D2E37"
           }
         ],
         "dark": [
@@ -1504,6 +1804,56 @@
             "afterExists": true,
             "before": 3.2,
             "after": 1.1
+          },
+          {
+            "path": [
+              "traffic",
+              "busy"
+            ],
+            "beforeExists": true,
+            "afterExists": true,
+            "before": "#D85B4A",
+            "after": "#CE755E"
+          },
+          {
+            "path": [
+              "traffic",
+              "free"
+            ],
+            "beforeExists": true,
+            "afterExists": true,
+            "before": "#61A96A",
+            "after": "#6BA889"
+          },
+          {
+            "path": [
+              "traffic",
+              "heavy"
+            ],
+            "beforeExists": false,
+            "afterExists": true,
+            "before": null,
+            "after": "#A8484B"
+          },
+          {
+            "path": [
+              "traffic",
+              "slow"
+            ],
+            "beforeExists": true,
+            "afterExists": true,
+            "before": "#E6B54D",
+            "after": "#D8B05B"
+          },
+          {
+            "path": [
+              "traffic",
+              "standstill"
+            ],
+            "beforeExists": false,
+            "afterExists": true,
+            "before": null,
+            "after": "#7D2E37"
           }
         ],
         "modern": [
@@ -1899,6 +2249,56 @@
             "afterExists": true,
             "before": 3.2,
             "after": 1.1
+          },
+          {
+            "path": [
+              "traffic",
+              "busy"
+            ],
+            "beforeExists": true,
+            "afterExists": true,
+            "before": "#D85B4A",
+            "after": "#CE755E"
+          },
+          {
+            "path": [
+              "traffic",
+              "free"
+            ],
+            "beforeExists": true,
+            "afterExists": true,
+            "before": "#61A96A",
+            "after": "#6BA889"
+          },
+          {
+            "path": [
+              "traffic",
+              "heavy"
+            ],
+            "beforeExists": false,
+            "afterExists": true,
+            "before": null,
+            "after": "#A8484B"
+          },
+          {
+            "path": [
+              "traffic",
+              "slow"
+            ],
+            "beforeExists": true,
+            "afterExists": true,
+            "before": "#E6B54D",
+            "after": "#D8B05B"
+          },
+          {
+            "path": [
+              "traffic",
+              "standstill"
+            ],
+            "beforeExists": false,
+            "afterExists": true,
+            "before": null,
+            "after": "#7D2E37"
           }
         ],
         "satellite": [
@@ -1911,6 +2311,56 @@
             "afterExists": true,
             "before": 30.0,
             "after": 24.0
+          },
+          {
+            "path": [
+              "traffic",
+              "busy"
+            ],
+            "beforeExists": true,
+            "afterExists": true,
+            "before": "#D85B4A",
+            "after": "#CE755E"
+          },
+          {
+            "path": [
+              "traffic",
+              "free"
+            ],
+            "beforeExists": true,
+            "afterExists": true,
+            "before": "#61A96A",
+            "after": "#6BA889"
+          },
+          {
+            "path": [
+              "traffic",
+              "heavy"
+            ],
+            "beforeExists": false,
+            "afterExists": true,
+            "before": null,
+            "after": "#A8484B"
+          },
+          {
+            "path": [
+              "traffic",
+              "slow"
+            ],
+            "beforeExists": true,
+            "afterExists": true,
+            "before": "#E6B54D",
+            "after": "#D8B05B"
+          },
+          {
+            "path": [
+              "traffic",
+              "standstill"
+            ],
+            "beforeExists": false,
+            "afterExists": true,
+            "before": null,
+            "after": "#7D2E37"
           }
         ],
         "urban_white": [
@@ -2329,6 +2779,56 @@
             "afterExists": true,
             "before": 3.2,
             "after": 1.1
+          },
+          {
+            "path": [
+              "traffic",
+              "busy"
+            ],
+            "beforeExists": true,
+            "afterExists": true,
+            "before": "#D85B4A",
+            "after": "#CE755E"
+          },
+          {
+            "path": [
+              "traffic",
+              "free"
+            ],
+            "beforeExists": true,
+            "afterExists": true,
+            "before": "#61A96A",
+            "after": "#6BA889"
+          },
+          {
+            "path": [
+              "traffic",
+              "heavy"
+            ],
+            "beforeExists": false,
+            "afterExists": true,
+            "before": null,
+            "after": "#A8484B"
+          },
+          {
+            "path": [
+              "traffic",
+              "slow"
+            ],
+            "beforeExists": true,
+            "afterExists": true,
+            "before": "#E6B54D",
+            "after": "#D8B05B"
+          },
+          {
+            "path": [
+              "traffic",
+              "standstill"
+            ],
+            "beforeExists": false,
+            "afterExists": true,
+            "before": null,
+            "after": "#7D2E37"
           }
         ],
         "vintage": [
@@ -2341,6 +2841,56 @@
             "afterExists": true,
             "before": 30.0,
             "after": 24.0
+          },
+          {
+            "path": [
+              "traffic",
+              "busy"
+            ],
+            "beforeExists": true,
+            "afterExists": true,
+            "before": "#D85B4A",
+            "after": "#CE755E"
+          },
+          {
+            "path": [
+              "traffic",
+              "free"
+            ],
+            "beforeExists": true,
+            "afterExists": true,
+            "before": "#61A96A",
+            "after": "#6BA889"
+          },
+          {
+            "path": [
+              "traffic",
+              "heavy"
+            ],
+            "beforeExists": false,
+            "afterExists": true,
+            "before": null,
+            "after": "#A8484B"
+          },
+          {
+            "path": [
+              "traffic",
+              "slow"
+            ],
+            "beforeExists": true,
+            "afterExists": true,
+            "before": "#E6B54D",
+            "after": "#D8B05B"
+          },
+          {
+            "path": [
+              "traffic",
+              "standstill"
+            ],
+            "beforeExists": false,
+            "afterExists": true,
+            "before": null,
+            "after": "#7D2E37"
           }
         ],
         "warm_natural": [
@@ -2353,6 +2903,56 @@
             "afterExists": true,
             "before": 30.0,
             "after": 24.0
+          },
+          {
+            "path": [
+              "traffic",
+              "busy"
+            ],
+            "beforeExists": true,
+            "afterExists": true,
+            "before": "#D85B4A",
+            "after": "#CE755E"
+          },
+          {
+            "path": [
+              "traffic",
+              "free"
+            ],
+            "beforeExists": true,
+            "afterExists": true,
+            "before": "#61A96A",
+            "after": "#6BA889"
+          },
+          {
+            "path": [
+              "traffic",
+              "heavy"
+            ],
+            "beforeExists": false,
+            "afterExists": true,
+            "before": null,
+            "after": "#A8484B"
+          },
+          {
+            "path": [
+              "traffic",
+              "slow"
+            ],
+            "beforeExists": true,
+            "afterExists": true,
+            "before": "#E6B54D",
+            "after": "#D8B05B"
+          },
+          {
+            "path": [
+              "traffic",
+              "standstill"
+            ],
+            "beforeExists": false,
+            "afterExists": true,
+            "before": null,
+            "after": "#7D2E37"
           }
         ]
       }
@@ -2370,6 +2970,56 @@
             "afterExists": true,
             "before": 34.0,
             "after": 26.0
+          },
+          {
+            "path": [
+              "traffic",
+              "busy"
+            ],
+            "beforeExists": true,
+            "afterExists": true,
+            "before": "#D85B4A",
+            "after": "#CE755E"
+          },
+          {
+            "path": [
+              "traffic",
+              "free"
+            ],
+            "beforeExists": true,
+            "afterExists": true,
+            "before": "#61A96A",
+            "after": "#6BA889"
+          },
+          {
+            "path": [
+              "traffic",
+              "heavy"
+            ],
+            "beforeExists": false,
+            "afterExists": true,
+            "before": null,
+            "after": "#A8484B"
+          },
+          {
+            "path": [
+              "traffic",
+              "slow"
+            ],
+            "beforeExists": true,
+            "afterExists": true,
+            "before": "#E6B54D",
+            "after": "#D8B05B"
+          },
+          {
+            "path": [
+              "traffic",
+              "standstill"
+            ],
+            "beforeExists": false,
+            "afterExists": true,
+            "before": null,
+            "after": "#7D2E37"
           }
         ],
         "dark": [
@@ -2382,6 +3032,56 @@
             "afterExists": true,
             "before": 30.0,
             "after": 24.0
+          },
+          {
+            "path": [
+              "traffic",
+              "busy"
+            ],
+            "beforeExists": true,
+            "afterExists": true,
+            "before": "#D85B4A",
+            "after": "#CE755E"
+          },
+          {
+            "path": [
+              "traffic",
+              "free"
+            ],
+            "beforeExists": true,
+            "afterExists": true,
+            "before": "#61A96A",
+            "after": "#6BA889"
+          },
+          {
+            "path": [
+              "traffic",
+              "heavy"
+            ],
+            "beforeExists": false,
+            "afterExists": true,
+            "before": null,
+            "after": "#A8484B"
+          },
+          {
+            "path": [
+              "traffic",
+              "slow"
+            ],
+            "beforeExists": true,
+            "afterExists": true,
+            "before": "#E6B54D",
+            "after": "#D8B05B"
+          },
+          {
+            "path": [
+              "traffic",
+              "standstill"
+            ],
+            "beforeExists": false,
+            "afterExists": true,
+            "before": null,
+            "after": "#7D2E37"
           }
         ],
         "modern": [
@@ -2394,6 +3094,56 @@
             "afterExists": true,
             "before": 34.0,
             "after": 26.0
+          },
+          {
+            "path": [
+              "traffic",
+              "busy"
+            ],
+            "beforeExists": true,
+            "afterExists": true,
+            "before": "#D85B4A",
+            "after": "#CE755E"
+          },
+          {
+            "path": [
+              "traffic",
+              "free"
+            ],
+            "beforeExists": true,
+            "afterExists": true,
+            "before": "#61A96A",
+            "after": "#6BA889"
+          },
+          {
+            "path": [
+              "traffic",
+              "heavy"
+            ],
+            "beforeExists": false,
+            "afterExists": true,
+            "before": null,
+            "after": "#A8484B"
+          },
+          {
+            "path": [
+              "traffic",
+              "slow"
+            ],
+            "beforeExists": true,
+            "afterExists": true,
+            "before": "#E6B54D",
+            "after": "#D8B05B"
+          },
+          {
+            "path": [
+              "traffic",
+              "standstill"
+            ],
+            "beforeExists": false,
+            "afterExists": true,
+            "before": null,
+            "after": "#7D2E37"
           }
         ],
         "satellite": [
@@ -2406,6 +3156,56 @@
             "afterExists": true,
             "before": 30.0,
             "after": 24.0
+          },
+          {
+            "path": [
+              "traffic",
+              "busy"
+            ],
+            "beforeExists": true,
+            "afterExists": true,
+            "before": "#D85B4A",
+            "after": "#CE755E"
+          },
+          {
+            "path": [
+              "traffic",
+              "free"
+            ],
+            "beforeExists": true,
+            "afterExists": true,
+            "before": "#61A96A",
+            "after": "#6BA889"
+          },
+          {
+            "path": [
+              "traffic",
+              "heavy"
+            ],
+            "beforeExists": false,
+            "afterExists": true,
+            "before": null,
+            "after": "#A8484B"
+          },
+          {
+            "path": [
+              "traffic",
+              "slow"
+            ],
+            "beforeExists": true,
+            "afterExists": true,
+            "before": "#E6B54D",
+            "after": "#D8B05B"
+          },
+          {
+            "path": [
+              "traffic",
+              "standstill"
+            ],
+            "beforeExists": false,
+            "afterExists": true,
+            "before": null,
+            "after": "#7D2E37"
           }
         ],
         "urban_white": [
@@ -2428,6 +3228,56 @@
             "afterExists": true,
             "before": 34.0,
             "after": 26.0
+          },
+          {
+            "path": [
+              "traffic",
+              "busy"
+            ],
+            "beforeExists": true,
+            "afterExists": true,
+            "before": "#D85B4A",
+            "after": "#CE755E"
+          },
+          {
+            "path": [
+              "traffic",
+              "free"
+            ],
+            "beforeExists": true,
+            "afterExists": true,
+            "before": "#61A96A",
+            "after": "#6BA889"
+          },
+          {
+            "path": [
+              "traffic",
+              "heavy"
+            ],
+            "beforeExists": false,
+            "afterExists": true,
+            "before": null,
+            "after": "#A8484B"
+          },
+          {
+            "path": [
+              "traffic",
+              "slow"
+            ],
+            "beforeExists": true,
+            "afterExists": true,
+            "before": "#E6B54D",
+            "after": "#D8B05B"
+          },
+          {
+            "path": [
+              "traffic",
+              "standstill"
+            ],
+            "beforeExists": false,
+            "afterExists": true,
+            "before": null,
+            "after": "#7D2E37"
           }
         ],
         "vintage": [
@@ -2440,6 +3290,56 @@
             "afterExists": true,
             "before": 30.0,
             "after": 24.0
+          },
+          {
+            "path": [
+              "traffic",
+              "busy"
+            ],
+            "beforeExists": true,
+            "afterExists": true,
+            "before": "#D85B4A",
+            "after": "#CE755E"
+          },
+          {
+            "path": [
+              "traffic",
+              "free"
+            ],
+            "beforeExists": true,
+            "afterExists": true,
+            "before": "#61A96A",
+            "after": "#6BA889"
+          },
+          {
+            "path": [
+              "traffic",
+              "heavy"
+            ],
+            "beforeExists": false,
+            "afterExists": true,
+            "before": null,
+            "after": "#A8484B"
+          },
+          {
+            "path": [
+              "traffic",
+              "slow"
+            ],
+            "beforeExists": true,
+            "afterExists": true,
+            "before": "#E6B54D",
+            "after": "#D8B05B"
+          },
+          {
+            "path": [
+              "traffic",
+              "standstill"
+            ],
+            "beforeExists": false,
+            "afterExists": true,
+            "before": null,
+            "after": "#7D2E37"
           }
         ],
         "warm_natural": [
@@ -2452,10 +3352,60 @@
             "afterExists": true,
             "before": 30.0,
             "after": 24.0
+          },
+          {
+            "path": [
+              "traffic",
+              "busy"
+            ],
+            "beforeExists": true,
+            "afterExists": true,
+            "before": "#D85B4A",
+            "after": "#CE755E"
+          },
+          {
+            "path": [
+              "traffic",
+              "free"
+            ],
+            "beforeExists": true,
+            "afterExists": true,
+            "before": "#61A96A",
+            "after": "#6BA889"
+          },
+          {
+            "path": [
+              "traffic",
+              "heavy"
+            ],
+            "beforeExists": false,
+            "afterExists": true,
+            "before": null,
+            "after": "#A8484B"
+          },
+          {
+            "path": [
+              "traffic",
+              "slow"
+            ],
+            "beforeExists": true,
+            "afterExists": true,
+            "before": "#E6B54D",
+            "after": "#D8B05B"
+          },
+          {
+            "path": [
+              "traffic",
+              "standstill"
+            ],
+            "beforeExists": false,
+            "afterExists": true,
+            "before": null,
+            "after": "#7D2E37"
           }
         ]
       }
     }
   },
-  "revision": "2c2078e1a4d1a4b582f56a6de352b2b9410630f32b330686eab1eb0f92e204d3"
+  "revision": "8541a2f29c642a7e73ea0ff26931a9d3bde8b2b421463f508acc43f198d9a29c"
 }
