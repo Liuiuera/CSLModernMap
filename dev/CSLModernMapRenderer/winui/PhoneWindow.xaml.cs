@@ -266,8 +266,6 @@ internal sealed partial class PhoneWindow : UserControl
             Address.Text = welcome.GetProperty("url").GetString();
             var fallback = welcome.GetProperty("fallback").GetBoolean();
             var address = welcome.GetProperty("address").GetString();
-            ManualAddress.Text = string.Format(Label(fallback ? "FallbackAddress" : "ManualAddress"), address);
-            ManualAddress.Visibility = Visibility.Visible;
             if (_preparing?.IsCompletedSuccessfully != true)
             {
                 Network.IsEnabled = Refresh.IsEnabled = false;
@@ -279,6 +277,8 @@ internal sealed partial class PhoneWindow : UserControl
             token.ThrowIfCancellationRequested();
             City.Text = info.GetProperty("city").GetString();
             Code.Text = info.GetProperty("code").GetString()!.Insert(3, " ");
+            ManualAddress.Text = string.Format(Label(fallback ? "FallbackAddress" : "ManualAddress"), address);
+            ManualAddress.Visibility = Visibility.Visible;
             var size = info.GetProperty("size").GetInt64() / 1048576d;
             Details.Text = $"{Environment.MachineName}  ·  {size:N1} MB";
             Progress.IsIndeterminate = false;
