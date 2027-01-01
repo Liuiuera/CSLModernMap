@@ -11,7 +11,7 @@ extension InterfaceController {
         execute(title)
     }
     func commandEnabled(_ title: String) -> Bool {
-        if ["关于 CSLModernMap","帮助","诊断信息","打开配置文件夹"].contains(title) { return true }
+        if ["关于 CSLModernMap","帮助","打开配置文件夹"].contains(title) { return true }
         if ["打开城市…", "最近打开"].contains(title) { return engineReady && cityDraft == nil && activeExport?.exporting != true }
         guard pendingCityEditors == nil, !draftSettingsOpen else { return false }
         if title == "重置主题编辑和导出方式" { return engineReady && !draftWorkflowOpen }
@@ -32,6 +32,10 @@ extension InterfaceController {
         if cityGrowth.isActive {
             if title == "导出…" || title == "导出" { return cityGrowth.canExport }
             if title == "导出网页…" { return false }
+        }
+        if title == "发送到手机" {
+            return engineReady && !busy && !fieldWriting && !cityGrowth.isActive && cityDraft == nil &&
+                context == "map" && snapshot["hasDocument"] as? Bool == true
         }
         if title == "预览质量…" { return engineReady && !busy && !fieldWriting && pendingQuality == nil && context != "metro" }
         if title == "重新启动交互预览" { return engineReady && pendingQuality == nil && context != "metro" }
@@ -110,13 +114,14 @@ extension InterfaceController {
                 owner.buildingList = nil
             }
             catalog.window.center(); catalog.window.makeKeyAndOrderFront(nil); catalog.reload()
-        case "预览质量…": previewSettings()
+        case "预览质量…": run { try await self.previewSettings() }
         case "重新启动交互预览":
             run {
                 do { try await self.startInteractivePreview() }
                 catch is CancellationError { return }
                 catch { self.showPreviewError(error, forceUnavailable: true) }
             }
+        case "发送到手机": showPhoneShare()
         case "在浏览器预览": openBrowserPreview()
         case "兼容图像预览": run { try await self.renderStaticPreview() }
         case "创建地图草稿": beginDraft()
@@ -161,7 +166,6 @@ extension InterfaceController {
                 showStatus(localized("缓存已清理"))
                 try await refreshSnapshot()
             }
-        case "诊断信息": showDiagnostics()
         case "打开配置文件夹": openFolder(engine.dataDirectory, failure: "无法打开配置文件夹")
         case "界面语言…": showLanguage()
         case "关于 CSLModernMap": NSApp.orderFrontStandardAboutPanel(options: [.applicationName:"CSLModernMap", .applicationVersion:Self.displayVersion])
@@ -182,7 +186,6 @@ extension InterfaceController {
                     alert.alertStyle = .warning
                     alert.messageText = localized("找不到最近打开的城市文件")
                     alert.informativeText = path
-                    self.recordDiagnosticError(alert.messageText + "\n" + path)
                     alert.addButton(withTitle: localized("关闭"))
                     alert.beginSheetModal(for: self.window)
                     return
@@ -208,7 +211,7 @@ extension InterfaceController {
         add("CSLModernMap",[("关于 CSLModernMap",""),("界面语言…",""),("","")])
         main.items[0].submenu?.addItem(withTitle:localized("隐藏 CSLModernMap"),action:#selector(NSApplication.hide(_:)),keyEquivalent:"h")
         main.items[0].submenu?.addItem(withTitle:localized("退出 CSLModernMap"),action:#selector(NSApplication.terminate(_:)),keyEquivalent:"q")
-        let file = add("文件",[("打开项目…",""),("打开城市…",""),("最近打开",""),("保存项目","s"),("另存项目…","S"),("导出…","e"),("导出网页…",""),("",""),("重置主题编辑和导出方式",""),("打开配置文件夹","")])
+        let file = add("文件",[("打开项目…",""),("打开城市…",""),("最近打开",""),("保存项目","s"),("另存项目…","S"),("导出…","e"),("导出网页…",""),("发送到手机",""),("",""),("重置主题编辑和导出方式",""),("打开配置文件夹","")])
         openProjectMenuItem = file.items.first { $0.identifier?.rawValue == "打开项目…" }
         openCityMenuItem = file.items.first { $0.identifier?.rawValue == "打开城市…" }
         updateFileOpenMenu()
@@ -235,7 +238,7 @@ extension InterfaceController {
         rmpMenuItem?.isHidden = context != "metro"
         let windows=NSMenu(title:localized("窗口"));windows.addItem(withTitle:localized("最小化"),action:#selector(NSWindow.performMiniaturize(_:)),keyEquivalent:"m")
         let wp=NSMenuItem();wp.submenu=windows;main.addItem(wp);NSApp.windowsMenu=windows
-        add("帮助",[("帮助",""),("诊断信息","")]);NSApp.mainMenu=main
+        add("帮助",[("帮助","")]);NSApp.mainMenu=main
     }
     func updateFileOpenMenu() {
         let metro = context == "metro"

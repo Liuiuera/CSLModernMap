@@ -12,7 +12,8 @@ import AppKit
             guard payload["completion"] as? String == "complete", !testing else { return }
             testing = true
             checks.append("settings-real-engine-open-without-webgl")
-            if CommandLine.arguments.contains("--export-probe") { try await inspectExportLifecycle() }
+            if CommandLine.arguments.contains("--parity-probe") { try await inspectMacParity() }
+            else if CommandLine.arguments.contains("--export-probe") { try await inspectExportLifecycle() }
             else if CommandLine.arguments.contains("--fgh-probe") { try await inspectTransitWorkflow() }
             else if CommandLine.arguments.contains("--terrain-settings-probe") { try await inspectTerrainSettings() }
             else if CommandLine.arguments.contains("--text-icons-settings-probe") { try await inspectTextIconSettings() }
@@ -43,6 +44,11 @@ import AppKit
         if let grid = view as? TransitTypeChoices {
             for case let row as NSStackView in grid.arrangedSubviews {
                 try requireLayout(row.orientation == (horizontal ? .horizontal : .vertical), "transport types reflow with sidebar width")
+                if row.arrangedSubviews.count == 1 {
+                    let button = row.arrangedSubviews[0]
+                    let width = button.alignmentRect(forFrame:button.frame).width
+                    try requireLayout(abs(width - row.bounds.width) < 2, "single type fills the last row (\(width) / \(row.bounds.width))")
+                }
                 if horizontal, row.arrangedSubviews.count == 2 {
                     try requireLayout(abs(row.arrangedSubviews[0].bounds.width - row.arrangedSubviews[1].bounds.width) < 2, "transport type columns have equal widths")
                 }
@@ -91,7 +97,14 @@ import AppKit
             try requireLayout(expected.allSatisfy { field in visible.contains(field) || visible.contains(field + ".fixed") || visible.contains(field + ".scaled") }, "layer fields remain accessible: " + key)
         }
         owner.sidebarNavigation.textPages[.iconText] = "style"; owner.showLayer("图标文字")
-        try requireLayout(try settingsSection(owner.sidebarForm!, "layer.poi_text.scaling").body.isHidden, "label scaling initially folded")
+        let fields = object(owner.snapshot["fields"])
+        let sizeKeys = ["poi.name_size","label.size.building","label.size.park","label.size.stop"]
+        for key in sizeKeys where fields[key] != nil { _ = try setting(owner.sidebarForm!, key) }
+        if sizeKeys.contains(where: { fields[$0] is JSON }) {
+            try requireLayout(try settingsSection(owner.sidebarForm!, "layer.poi_text.scaling").body.isHidden, "label scaling initially folded")
+        } else {
+            try requireLayout(!owner.sidebarForm!.sections.contains { $0.key == "layer.poi_text.scaling" }, "scalar text sizes omit split controls")
+        }
         let model = try await owner.engine.request("getTextIconSettings", ["target": "normal"])
         let editor = TextIconEditor(owner: owner, model: model, target: "normal", category: .icons); editor.show()
         let draft = try jsonString(editor.model)
@@ -160,8 +173,9 @@ import AppKit
         checks.append("settings-metro-patch-reset-pending-and-empty-selection")
 
         for mode in ["map", "transit", "metro"] {
-            owner.context = mode; owner.rebuildBand()
-            owner.rmp.host.view.isHidden = mode != "metro"; owner.viewer.view.isHidden = mode == "metro"
+            owner.context = mode
+            if mode == "metro" { owner.rmp.show() }
+            else { owner.rmp.hide(); owner.viewer.view.isHidden = false; owner.rebuildBand() }
             if mode == "map" { owner.restoreMapSidebar() } else { try await owner.loadTransitSettings() }
             for width in [1340, 1100] {
                 owner.window.setContentSize(NSSize(width: width, height: 790))

@@ -315,11 +315,6 @@ class GuirBackend:
     cancel_export = tasks.cancel_export
     close = tasks.close
 
-    def set_performance_diagnostics(self, enabled: bool) -> None:
-        """为后续界面预览启用结构化诊断。"""
-        self.performance_diagnostics_enabled = bool(enabled)
-        self._schedule_settings_save()
-
     def clear_cache(self):
         """释放当前地图可重建的几何和布局，不删除正在使用的卫星图文件。"""
         if self.session is not None:

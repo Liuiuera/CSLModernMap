@@ -8,6 +8,7 @@ import AppKit
     let preview = NSImageView()
     let placeholder = PreviewPlaceholder()
     let themeChoice = NSPopUpButton(frame: .zero, pullsDown: false)
+    lazy var deleteItem = ActionMenuItem("删除主题") { [weak self] in self?.confirmDeleteTheme() }
     lazy var libraryButton = libraryMenu()
     let section = NSPopUpButton(frame: .zero, pullsDown: false)
     let search = NSSearchField()
@@ -256,6 +257,7 @@ import AppKit
             cancelPreview(); setPreviewStatus("引擎未就绪，请稍后重试。")
         }
         let enabled = editable
+        deleteItem.isHidden = !canDeleteTheme
         for control in [themeChoice, libraryButton, section, search, automatic, previewButton, retryButton, applyButton, restoreButton, restoreAllButton] as [NSControl] {
             control.isEnabled = enabled
         }

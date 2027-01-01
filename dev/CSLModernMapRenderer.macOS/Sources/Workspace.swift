@@ -85,7 +85,7 @@ let layerGroups: [(String, [(String, String)])] = [
     var lastPreviewUiState: JSON?
     var context = "map" {
         didSet {
-            if context != oldValue { cityGrowth.close() }
+            if context != oldValue { cityGrowth.close(); phoneShare?.window.close(); phoneTip?.close() }
             if (context == "metro") != (oldValue == "metro") { updateFileOpenMenu() }
         }
     }
@@ -93,6 +93,7 @@ let layerGroups: [(String, [(String, String)])] = [
     var engineBusy = false
     var pendingCityEditors: [EditorWindow]?
     var busy: Bool { engineBusy || pendingCityEditors != nil }
+    var transitEditDeadline: TimeInterval = 0
     var fieldWriting = false
     var fieldQueue: ArraySlice<FieldUpdate> = []
     var fieldWriteTask: Task<Void, Error>?
@@ -108,6 +109,9 @@ let layerGroups: [(String, [(String, String)])] = [
     var staticMode = false
     var staticRefreshPending = false
     var staticPreviewID: String?
+    var phoneShare: PhoneShare?
+    var phoneTip: NSPopover?
+    var phoneTipShown = false
     var browserPreviewID: String?
     let staticPreview = NSImageView()
     var buildingList: BuildingList?
@@ -165,8 +169,6 @@ let layerGroups: [(String, [(String, String)])] = [
     var restoringOutline = false
     var mapInspectorCollapsed: Bool?
     var lastFailureDetails: String?
-    var recentErrors: [String] = []
-    var diagnosticsPanel: DiagnosticsPanel?
     private lazy var statusDetails = ActionButton("查看报错") { [weak self] in
         guard let self, let details = self.lastFailureDetails else { return }
         self.showTextWindow("报错详情", details)
@@ -245,7 +247,7 @@ let layerGroups: [(String, [(String, String)])] = [
         b.imageHugsTitle = true
         b.font = .systemFont(ofSize: 13)
         b.attributedTitle = NSAttributedString(string: "\u{2002}" + localized(title), attributes: [.font: NSFont.systemFont(ofSize: 13)])
-        b.contentTintColor = title == "导出…" ? .controlAccentColor : .labelColor
+        b.contentTintColor = ["发送到手机", "导出…"].contains(title) ? .controlAccentColor : .labelColor
         b.setAccessibilityLabel(title)
         b.toolTip = title
         NSLayoutConstraint.activate([b.heightAnchor.constraint(equalToConstant: 32), b.widthAnchor.constraint(equalToConstant: ceil(b.fittingSize.width))])
@@ -446,9 +448,9 @@ let layerGroups: [(String, [(String, String)])] = [
         if page == 0 {
             groups = [
                 group("城市", [largeButton("打开城市…", "folder"), menuButton(localized("城市"), entries: [("最近打开", nil), ("城市概览与建筑列表", nil)])]),
+                group("输出", [largeButton("发送到手机", "iphone.and.arrow.forward"), largeButton("导出…", "square.and.arrow.up"), largeButton("导出网页…", "globe", #selector(showWebExport))]),
                 group("快速创建", createButtons()),
-                group("地图主题", [currentThemeButton(), largeButton("编辑主题", "paintpalette"), largeButton("创建地图草稿", "pencil.and.outline")]),
-                group("输出", [largeButton("导出…", "square.and.arrow.up"), largeButton("导出网页…", "globe", #selector(showWebExport))])]
+                group("地图主题", [currentThemeButton(), largeButton("编辑主题", "paintpalette"), largeButton("创建地图草稿", "pencil.and.outline")])]
         } else if page == 1 {
             groups = [group("地图主题", [currentThemeButton()]), group("主题设置", [largeButton("编辑主题", "paintpalette")]),
                 group("兴趣点设置", [largeButton("地点图标样式", "mappin.and.ellipse", #selector(showPoiStyles(_:))), largeButton("图标映射", "square.grid.3x3")]),
@@ -456,7 +458,7 @@ let layerGroups: [(String, [(String, String)])] = [
         } else {
             groups = [group("创建", createButtons()), group("地图作品", [largeButton("立交合集", "point.topleft.down.curvedto.point.bottomright.up")]),
                 group("外部编辑", [bandTextButton("从城市数据生成 RMG…")]),
-                group("维护", [largeButton("图标映射…", "square.grid.3x3"), largeButton("诊断信息", "stethoscope"), largeButton("清理缓存", "trash")])]
+                group("维护", [largeButton("图标映射…", "square.grid.3x3"), largeButton("清理缓存", "trash")])]
         }
         var content: [NSView] = []
         for (i, group) in groups.enumerated() {
@@ -696,7 +698,6 @@ let layerGroups: [(String, [(String, String)])] = [
             if showSpinner { statusSpinner.startAnimation(nil) }
             else { statusSpinner.stopAnimation(nil) }
         }
-        diagnosticsPanel?.refreshMapStatus()
     }
 
     func dismissStatus() {
@@ -723,6 +724,7 @@ let layerGroups: [(String, [(String, String)])] = [
         mapPlaceholder.isHidden = context == "metro" || state == .ready
         refreshStatusVisibility()
         if readinessChanged { sendPreviewUiState() }
+        if reveal { DispatchQueue.main.async { [weak self] in self?.showPhoneTipIfNeeded() } }
     }
 
     @objc func showThemes(_ sender: NSButton) {

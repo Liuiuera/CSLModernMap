@@ -15,7 +15,7 @@ import AppKit
         }
     }
 
-    private func awaitSettings(_ failure: String, timeout: TimeInterval = 90, until condition: () -> Bool) async throws {
+    func awaitSettings(_ failure: String, timeout: TimeInterval = 90, until condition: () -> Bool) async throws {
         let deadline = ProcessInfo.processInfo.systemUptime + timeout
         while !condition() {
             guard ProcessInfo.processInfo.systemUptime < deadline else { throw AppFailure(message: failure) }
@@ -32,7 +32,7 @@ import AppKit
         return nil
     }
 
-    private func clickSheetButton(_ title: String, parent: NSWindow) async throws {
+    func clickSheetButton(_ title: String, parent: NSWindow) async throws {
         func matches(_ button: NSButton) -> Bool {
             button.title == localized(title) && button.isEnabled
         }
@@ -47,7 +47,7 @@ import AppKit
         button?.performClick(nil)
     }
 
-    private func poiPolicy(_ side: String, _ view: String) async throws -> JSON {
+    func poiPolicy(_ side: String, _ view: String) async throws -> JSON {
         let settings = try await owner.engine.request("getPoiPolicy", ["side": side, "view": view, "documentEpoch": owner.epoch])
         return object(settings["profile"])
     }

@@ -7,7 +7,17 @@ import WebKit
 }
 
 extension InterfaceController {
-    func previewSettings() {
+    func previewSettings() async throws {
+        let generation = epoch, target = context, draft = cityDraft
+        let request: JSON = ["side":"preview","view":target == "transit" ? "transit":"normal","documentEpoch":generation]
+        let state = draft == nil ? try await engine.request("getPoiPolicy", request) : nil
+        guard epoch == generation, context == target, draft === cityDraft, commandEnabled("预览质量…") else { return }
+        let places = state.map { PoiPolicyForm(profile:object($0["profile"]), defaults:object($0["defaults"]), scope:.preview) }
+        let terrain = NSButton(checkboxWithTitle:localized("显示外围地形（拓展地图）"), target:nil, action:nil)
+        let available = draft == nil && snapshot["outsideTerrainAvailable"] as? Bool == true
+        let enabled = snapshot["previewOutsideTerrain"] as? Bool == true
+        terrain.state = enabled ? .on : .off
+        terrain.toolTip = localized("此地图包含外围地形。如需查看外围地形，或使用了地块拓展模组，可以开启此选项。")
         let alert = NSAlert()
         alert.messageText = localized("预览质量")
         let pixels = NSPopUpButton(), lines = NSPopUpButton(), polygons = NSPopUpButton()
@@ -87,6 +97,7 @@ extension InterfaceController {
         }
         let distance = column([distanceTitle,guide] as [NSView] + scaleRows + [caps], gap:7)
         let form = column([presets, grid, distance], gap: 14)
+        if available { form.addArrangedSubview(terrain) }
         let width: CGFloat = 530
         form.widthAnchor.constraint(equalToConstant: width).isActive = true
         for view in [presets, grid, distance] as [NSView] { view.widthAnchor.constraint(equalTo: form.widthAnchor).isActive = true }
@@ -112,14 +123,46 @@ extension InterfaceController {
             }
             form.addArrangedSubview(box)
             box.widthAnchor.constraint(equalTo: form.widthAnchor).isActive = true
-            box.heightAnchor.constraint(equalToConstant: 220).isActive = true
+            let height = min(220, max(95, (window.screen?.visibleFrame.height ?? 800) - 610))
+            box.heightAnchor.constraint(equalToConstant: height).isActive = true
         }
         form.setFrameSize(form.fittingSize)
-        alert.accessoryView = form
+        if let places {
+            let tabs = NSTabView(frame:NSRect(x:0,y:0,width:width,height:form.fittingSize.height))
+            let qualityTab = NSTabViewItem(identifier:"quality")
+            qualityTab.label = localized("预览质量")
+            let qualityPage = NSView()
+            pin(form, in:qualityPage, inset:10)
+            qualityTab.view = qualityPage
+            tabs.addTabViewItem(qualityTab)
+            let poiTab = NSTabViewItem(identifier:"places")
+            poiTab.label = localized("地点显示")
+            let reset = ActionButton("恢复默认") { places.reset() }
+            let page = column([places.form,reset])
+            places.form.widthAnchor.constraint(equalTo:page.widthAnchor).isActive = true
+            let poiPage = NSView()
+            pin(page, in:poiPage, inset:10)
+            poiTab.view = poiPage
+            tabs.addTabViewItem(poiTab)
+            tabs.setFrameSize(NSSize(width:width + 20 + tabs.frame.width - tabs.contentRect.width,
+                                     height:form.fittingSize.height + 20 + tabs.frame.height - tabs.contentRect.height))
+            alert.accessoryView = tabs
+        } else {
+            alert.accessoryView = form
+        }
         alert.addButton(withTitle:localized("应用")); alert.addButton(withTitle:localized("取消"))
         guard alert.runModal() == .alertFirstButtonReturn else { return }
-        do { try applyPreviewQuality(selected()) }
-        catch { showError(error) }
+        guard epoch == generation, context == target, draft === cityDraft else { return }
+        let changes = try places?.changes() ?? [:]
+        try applyPreviewQuality(selected())
+        if available && (terrain.state == .on) != enabled {
+            update("setPreviewOutsideTerrain", ["enabled":terrain.state == .on])
+        }
+        if !changes.isEmpty {
+            var params = request
+            params["changes"] = changes
+            update("setPoiPolicy", params)
+        }
     }
 
     func applyPreviewQuality(_ quality: PreviewQuality) throws {

@@ -2,29 +2,21 @@ import AppKit
 
 @MainActor final class PngPoiSettings {
     let window = EditorWindow("地点显示", width: 520, height: 610)
-    let form = FormView()
+    private let editor: PoiPolicyForm
+    var form: FormView { editor.form }
     private let status = NSTextField(wrappingLabelWithString: "")
-    private let original: JSON
-    private let defaults: JSON
-    private var profile: JSON
-    private var fields: [(path: [String], control: FieldControl)] = []
     private weak var parent: NSWindow?
-    private let draft: Bool
     private let save: (JSON) async throws -> Void
     private lazy var applyButton = ActionButton("应用") { [weak self] in self?.apply() }
     private lazy var cancelButton = ActionButton("取消") { [weak self] in self?.end(.cancel) }
     private lazy var resetButton = ActionButton("恢复默认") { [weak self] in
         guard let self else { return }
-        self.profile = self.defaults
+        self.editor.reset()
         self.status.stringValue = ""
-        self.rebuild()
     }
 
     init(profile: JSON, defaults: JSON, draft: Bool, save: @escaping (JSON) async throws -> Void) {
-        self.original = profile
-        self.profile = profile
-        self.defaults = defaults
-        self.draft = draft
+        self.editor = PoiPolicyForm(profile:profile, defaults:defaults, scope:draft ? .draft : .png)
         self.save = save
     }
 
@@ -42,7 +34,6 @@ import AppKit
         pin(layout, in: window.surface, inset: 12)
         applyButton.keyEquivalent = "\r"
         cancelButton.keyEquivalent = "\u{1b}"
-        rebuild()
         parent.beginSheet(window) { [window] _ in
             window.orderOut(nil)
             completion()
@@ -57,18 +48,7 @@ import AppKit
     private func apply() {
         guard !window.saving else { return }
         do {
-            for (path, control) in fields where (control.view as? NSControl)?.isEnabled == true {
-                if let value = try control.pendingInputValue() {
-                    profile = object(replacingPath(profile, path, value))
-                }
-            }
-            let changes = try fields.reduce(into: JSON()) { changes, entry in
-                let path = entry.path
-                if let value = pathValue(profile, path), let baseline = pathValue(original, path),
-                   try jsonString(value) != jsonString(baseline) {
-                    changes[path.joined(separator: ".")] = value
-                }
-            }
+            let changes = try editor.changes()
             guard !changes.isEmpty else { end(.OK); return }
             setSaving(true)
             Task { [self] in
@@ -89,14 +69,66 @@ import AppKit
     private func setSaving(_ saving: Bool) {
         window.saving = saving
         for button in [applyButton, cancelButton, resetButton] { button.isEnabled = !saving }
+        editor.setSaving(saving)
+    }
+
+}
+
+@MainActor final class PoiPolicyForm {
+    enum Scope { case png, draft, preview }
+    let form = FormView()
+    let scope: Scope
+    private var saving = false
+    private let original: JSON
+    private let defaults: JSON
+    private var profile: JSON
+    private var fields: [(path: [String], control: FieldControl)] = []
+
+    init(profile: JSON, defaults: JSON, scope: Scope) {
+        self.original = profile
+        self.profile = profile
+        self.defaults = defaults
+        self.scope = scope
+        rebuild()
+    }
+
+    func reset() {
+        profile = defaults
+        rebuild()
+    }
+
+    func setSaving(_ value: Bool) {
+        saving = value
         for (_, control) in fields { control.refresh(enabled: !saving, synchronize: false) }
     }
 
-    private func rebuild() {
+    func changes() throws -> JSON {
+        for (path, control) in fields where (control.view as? NSControl)?.isEnabled == true {
+            if let value = try control.pendingInputValue() {
+                profile = object(replacingPath(profile, path, value))
+            }
+        }
+        return try fields.reduce(into: JSON()) { changes, entry in
+            let path = entry.path
+            if let value = pathValue(profile, path), let baseline = pathValue(original, path),
+               try jsonString(value) != jsonString(baseline) {
+                changes[path.joined(separator: ".")] = value
+            }
+        }
+    }
+
+    func rebuild() {
         form.reset()
         fields.removeAll()
-        let scope = draft ? "应用后重新排版当前草图。" : "用于此地图视图的 PNG 导出。新草图会继承这里的设置。"
-        form.add(label(scope, 12, .regular, .secondaryLabelColor))
+        let hint: String
+        switch scope {
+        case .preview: hint = "用于当前视图的交互预览、兼容图片预览和 HTML 地图。PNG 的地点显示在导出窗口中设置。"
+        case .png: hint = "用于此地图视图的 PNG 导出。新草图会继承这里的设置。"
+        case .draft: hint = "应用后重新排版当前草图。"
+        }
+        let description = NSTextField(wrappingLabelWithString:localized(hint))
+        description.font = .systemFont(ofSize:12); description.textColor = .secondaryLabelColor
+        form.add(description)
         let toggle: JSON = ["kind": "toggle"]
         let distance: JSON = ["kind": "number", "low": 0, "high": 500]
         form.section("地点显示", key: "png.poi.display")
@@ -106,7 +138,11 @@ import AppKit
         add("density_tier", "内容密度", ["kind": "choice", "choices": tiers.map { ["value": $0.0, "label": $0.1] }],
             when: { $0["density_enabled"] as? Bool == true })
         add("overlap_avoidance", "避免重叠", toggle)
-        add("png_internal_buildings", "PNG 显示功能区内部建筑图标", toggle)
+        if scope == .preview {
+            add("children_min_zoom", "内部设施显示阈值", ["kind":"number","low":0,"high":2])
+        } else {
+            add("png_internal_buildings", "PNG 显示功能区内部建筑图标", toggle)
+        }
 
         form.section("合并兴趣点", key: "png.poi.merge", expanded: false)
         add("merge_enabled", "合并兴趣点", toggle)
@@ -119,12 +155,14 @@ import AppKit
                     && pathValue($0, ["groups", group, "merge_enabled"]) as? Bool == true
             })
         }
+        let preview = scope == .preview
         add("allow_different_station_names", "允许不同站名合并", toggle, when: {
-            pathValue($0, ["distance_filters", "transit", "distance_filter_enabled"]) as? Bool == true
+            (!preview && pathValue($0, ["distance_filters", "transit", "distance_filter_enabled"]) as? Bool == true)
                 || ($0["merge_enabled"] as? Bool == true
                     && pathValue($0, ["groups", "transit", "merge_enabled"]) as? Bool == true)
         })
 
+        guard !preview else { return }
         form.section("相近同类图标只显示一个", key: "png.poi.distance", expanded: false)
         for (group, title) in groups where group != "area" {
             let enabled = "distance_filters.\(group).distance_filter_enabled"
@@ -141,7 +179,7 @@ import AppKit
         let control = form.field(title, schema, value) { [weak self] value in
             guard let self else { return }
             self.profile = object(replacingPath(self.profile, path, value))
-            for (_, field) in self.fields { field.refresh(enabled: !self.window.saving, synchronize: false) }
+            for (_, field) in self.fields { field.refresh(enabled: !self.saving, synchronize: false) }
         }
         control.view.identifier = NSUserInterfaceItemIdentifier(key)
         control.readValue = { [weak self] in self.flatMap { pathValue($0.profile, path) } }

@@ -8,6 +8,7 @@ import os
 import plistlib
 import shutil
 import subprocess
+import zipfile
 
 from install_launchers import install_launchers, install_version
 
@@ -17,9 +18,19 @@ workspace = Path(os.environ.get('CSLMM_WORKSPACE_DIR', repo)).resolve()
 parser = argparse.ArgumentParser()
 parser.add_argument('--runtime', type=Path, required=True)
 parser.add_argument('--site-packages', type=Path, required=True)
+parser.add_argument('--android-apk', type=Path, help='Signed Android release APK served by the phone installation guide')
 parser.add_argument('--skip-native-build', action='store_true')
 parser.add_argument('--app-dir', type=Path, help='Output bundle; defaults to the integration candidate')
 args = parser.parse_args()
+renderer_source = repo / 'dev/CSLModernMapRenderer'
+apk_relative = Path('CSLModernMapAndroid/app/build/outputs/apk/release/CMM.apk')
+apk = args.android_apk or renderer_source.parent / apk_relative
+if not apk.is_file():
+    if args.android_apk is not None:
+        parser.error(f'Android release APK not found: {apk}')
+    apk = None
+if apk is not None and not zipfile.is_zipfile(apk):
+    parser.error(f'Invalid Android release APK: {apk}')
 viewer_assets = repo / 'dev/CSLModernMapRenderer/viewer/dist/assets'
 if any(b'__CSL_NATIVE_CAMERA__' in path.read_bytes() for path in viewer_assets.glob('*.js')):
     parser.error('Rebuild the viewer without VITE_CSLMM_NATIVE_CHECKS before packaging.')
@@ -62,7 +73,6 @@ for item in args.site_packages.resolve().iterdir():
         shutil.copy2(item, dest)
 renderer = engine / 'project/dev/CSLModernMapRenderer'
 renderer.mkdir(parents=True, exist_ok=True)
-renderer_source = repo / 'dev/CSLModernMapRenderer'
 copy_tree(renderer_source / 'csmodernmap', renderer / 'csmodernmap')
 copy_tree(renderer_source / 'styles', renderer / 'styles',
           skip_root=('presets.current.json', 'presets.previous.json', 'presets.sha256.json'))
@@ -72,6 +82,11 @@ copy_tree(repo / 'dev/third_party/rmp/dist-embed', renderer / 'viewer/dist/rmp')
 copy_tree(repo / 'assets/cn_icons', engine / 'project/assets/cn_icons')
 shutil.copy2(renderer_source / 'main.py', renderer / 'main.py')
 shutil.copy2(repo / 'version.json', engine / 'project/version.json')
+packaged_apk = renderer.parent / apk_relative
+packaged_apk.unlink(missing_ok=True)
+if apk is not None:
+    packaged_apk.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(apk, packaged_apk)
 install_launchers(app, repo)
 license_dir = resources / 'Licenses'
 license_dir.mkdir(exist_ok=True)

@@ -149,6 +149,8 @@ extension ThemeEditor {
                 return true
             }
         })
+        deleteItem.isHidden = !canDeleteTheme
+        menu.menu?.addItem(deleteItem)
         menu.menu?.addItem(ActionMenuItem(localized("导入主题…")) { [weak self] in
             guard let self, editable else { return }
             let chooser = NSOpenPanel()
@@ -163,6 +165,48 @@ extension ThemeEditor {
         })
         menu.menu?.addItem(ActionMenuItem(localized("导出主题…")) { [weak self] in self?.saveAs() })
         return menu
+    }
+
+    var canDeleteTheme: Bool {
+        !isEmbedded && !isNew && !isBuiltin && array(draft["themes"]).contains {
+            $0["builtin"] as? Bool == false && textValue($0["id"]) == textValue(draft["theme"])
+        }
+    }
+
+    func confirmDeleteTheme() {
+        guard editable, canDeleteTheme, window.permitClose() else { return }
+        let base = draft["baseTheme"] as? String ?? "modern"
+        let themes = array(draft["themes"])
+        let fallback = themes.first { textValue($0["id"]) == base }
+        let name = textValue(object(draft["savedData"])["name"])
+        let alert = NSAlert()
+        alert.alertStyle = .warning
+        alert.messageText = localized("删除主题")
+        alert.informativeText = localized("删除“{0}”？删除后切换到“{1}”。")
+            .replacingOccurrences(of:"{1}", with:textValue(fallback?["name"] ?? base))
+            .replacingOccurrences(of:"{0}", with:name)
+        alert.addButton(withTitle:localized("取消"))
+        alert.addButton(withTitle:localized("删除主题")).hasDestructiveAction = true
+        let identity = textValue(draft["theme"])
+        let revision = textValue(draft["settingsRevision"])
+        alert.beginSheetModal(for:window) { [weak self] response in
+            if response == .alertSecondButtonReturn { self?.deleteSavedTheme(identity, revision:revision) }
+        }
+    }
+
+    @discardableResult func deleteSavedTheme(_ identity: String, revision: String) -> Task<Bool,Never>? {
+        guard editable, canDeleteTheme, identity == textValue(draft["theme"]),
+              revision == textValue(draft["settingsRevision"]) else { return nil }
+        return runThemeAction { [self] in
+            let result = try await owner.engine.request("deleteTheme", [
+                "theme":identity, "settingsRevision":revision, "documentEpoch":owner.epoch])
+            guard documentCurrent, let next = result["draft"] as? JSON,
+                  next["documentEpoch"] as? Int == owner.epoch else { return false }
+            loadStandaloneDraft(next)
+            needsMapRefresh = true
+            await refreshCommittedTheme()
+            return true
+        }
     }
 
     func promptValidatedThemeName(_ suggested: String, creating: Bool = false) async -> String? {

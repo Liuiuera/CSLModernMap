@@ -16,8 +16,8 @@ enum TransitSettingsLayout {
 
 @MainActor final class TransitTypeChoices: NSStackView {
     private var fullWidths: [NSLayoutConstraint] = []
-    private var halfWidths: [NSLayoutConstraint] = []
-    private var heights: [(NSButton, NSLayoutConstraint)] = []
+    private var rowWidths: [NSLayoutConstraint] = []
+    private var heights: [(NSButton, NSLayoutConstraint, CGFloat)] = []
     func addPair(_ controls: [NSView]) {
         let pair = row(controls, gap: 8)
         addArrangedSubview(pair); pair.widthAnchor.constraint(equalTo: widthAnchor).isActive = true
@@ -26,10 +26,13 @@ enum TransitSettingsLayout {
             let full = control.widthAnchor.constraint(equalTo: pair.widthAnchor)
             full.priority = NSLayoutConstraint.Priority(999)
             fullWidths.append(full)
-            halfWidths.append(control.widthAnchor.constraint(equalTo: pair.widthAnchor, multiplier: 0.5, constant: -4))
+            // A single trailing type must fill its row, even in the two-column layout.
+            let columns = CGFloat(controls.count)
+            rowWidths.append(control.widthAnchor.constraint(equalTo:pair.widthAnchor,
+                multiplier:1 / columns, constant:-pair.spacing * (columns - 1) / columns))
             if let button = control as? NSButton {
                 let height = button.heightAnchor.constraint(greaterThanOrEqualToConstant: 22); height.isActive = true
-                heights.append((button, height))
+                heights.append((button, height, columns))
                 button.cell?.wraps = true; button.cell?.lineBreakMode = .byWordWrapping; button.alignment = .left
             }
         }
@@ -40,9 +43,9 @@ enum TransitSettingsLayout {
         let longest = heights.map { ($0.0.title as NSString).size(withAttributes: [.font: $0.0.font ?? NSFont.systemFont(ofSize: 13)]).width + 28 }.max() ?? 0
         let vertical = width < max(230, longest * 2 + 8)
         // Change the stack axis before giving each button the full row width.
-        let widths = vertical ? fullWidths : halfWidths
+        let widths = vertical ? fullWidths : rowWidths
         if widths.first?.isActive != true {
-            NSLayoutConstraint.deactivate(vertical ? halfWidths : fullWidths)
+            NSLayoutConstraint.deactivate(vertical ? rowWidths : fullWidths)
             for case let pair as NSStackView in arrangedSubviews {
                 pair.orientation = vertical ? .vertical : .horizontal
                 pair.alignment = vertical ? .leading : .centerY
@@ -50,8 +53,8 @@ enum TransitSettingsLayout {
             }
             NSLayoutConstraint.activate(widths)
         }
-        for (button, height) in heights {
-            let textWidth = max(30, (vertical ? width : (width - 8) / 2) - 28)
+        for (button, height, columns) in heights {
+            let textWidth = max(30, (vertical || columns == 1 ? width : (width - 8) / 2) - 28)
             let rect = (button.title as NSString).boundingRect(with: NSSize(width: textWidth, height: .greatestFiniteMagnitude),
                 options: [.usesLineFragmentOrigin, .usesFontLeading], attributes: [.font: button.font ?? NSFont.systemFont(ofSize: 13)])
             let desired = max(22, ceil(rect.height) + 6)
@@ -62,6 +65,41 @@ enum TransitSettingsLayout {
 }
 
 extension InterfaceController {
+    // Keep the pending edits in the normal field queue so a document switch or
+    // export can flush them, and never combine edits across a view or draft.
+    func nextFieldUpdate(snapshot state: JSON) async throws -> FieldUpdate? {
+        guard let first = fieldQueue.first, first.method == "setTransitSettings" else {
+            return fieldQueue.popFirst()
+        }
+        while !fieldQueue.isEmpty {
+            let delay = transitEditDeadline - ProcessInfo.processInfo.systemUptime
+            guard delay > 0 else { break }
+            try await Task.sleep(nanoseconds:UInt64(min(delay, 0.3) * 1_000_000_000))
+        }
+        guard !fieldQueue.isEmpty else { return nil }
+        let draft = first.params["draft"] as? Bool == true
+        let options = object(state[first.context == "metro" ? "metroOptions" : "transitOptions"])
+        var types = Set(options["types"] as? [String] ?? [])
+        var edits: [JSON] = []
+        while let edit = fieldQueue.first, edit.method == first.method, edit.context == first.context,
+              edit.epoch == first.epoch, (edit.params["draft"] as? Bool == true) == draft {
+            fieldQueue.removeFirst()
+            var params = edit.params
+            params.removeValue(forKey:"draft")
+            if let enabled = params["enabled"] as? Bool {
+                let key = textValue(params["key"])
+                if enabled { types.insert(key) } else { types.remove(key) }
+                params = ["key":"types", "value":types.sorted()]
+            }
+            if let last = edits.last, textValue(last["key"]) == textValue(params["key"]),
+               textValue(last["child"]) == textValue(params["child"]) { edits.removeLast() }
+            edits.append(params)
+        }
+        let request: JSON = ["context":first.context, "draft":draft, "edits":edits]
+        return FieldUpdate(method:first.method, params:request, refresh:first.refresh,
+                           epoch:first.epoch, previewScene:nil, context:first.context)
+    }
+
     func loadTransitSettings() async throws {
         guard ["transit", "metro"].contains(context) else { return }
         let target = context, generation = epoch, request = UUID()
@@ -111,9 +149,9 @@ extension InterfaceController {
             guard let self = self, let form = form, self.context == target, self.epoch == generation, self.transitForm === form,
                   self.engineReady, !self.busy, !metro || !self.rmp.busy else { return }
             let value: Any = multiplier != 1 ? (changed as? Double ?? 0) / multiplier : changed
-            var edit: JSON = ["context": target, "draft": self.cityDraft != nil, "key": key, "value": value]
+            var edit: JSON = ["draft": self.cityDraft != nil, "key": key, "value": value]
             if let child { edit["child"] = child }
-            self.update("setTransitOption", edit, refresh: !metro)
+            self.update("setTransitSettings", edit, refresh: !metro)
         }
         field.view.identifier = NSUserInterfaceItemIdentifier((metro ? "metro." : "transit.") + key + (child.map { "." + $0 } ?? ""))
         if key == "line_label_style", let popup = field.popup {
@@ -147,7 +185,7 @@ extension InterfaceController {
                 let field = FieldControl(title, schema: ["kind": "toggle"], value: (currentTransitOptions(metro)["types"] as? [String] ?? []).contains(key)) { [weak self, weak form] value in
                     guard let self = self, let form = form, self.context == target, self.epoch == generation, self.transitForm === form,
                           self.engineReady, !self.busy, !metro || !self.rmp.busy else { return }
-                    self.update("setTransitType", ["key": key, "enabled": value, "context": target, "draft": self.cityDraft != nil], refresh: !metro)
+                    self.update("setTransitSettings", ["key": key, "enabled": value, "draft": self.cityDraft != nil], refresh: !metro)
                 }
                 field.view.identifier = NSUserInterfaceItemIdentifier((metro ? "metro.type." : "transit.type.") + key)
                 field.readValue = { [weak self] in (self?.currentTransitOptions(metro)["types"] as? [String] ?? []).contains(key) }
