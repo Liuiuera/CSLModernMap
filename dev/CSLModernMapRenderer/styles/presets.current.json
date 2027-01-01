@@ -693,9 +693,11 @@
       "quality": "original"
     },
     "traffic": {
-      "free": "#61A96A",
-      "slow": "#E6B54D",
-      "busy": "#D85B4A"
+      "free": "#6BA889",
+      "slow": "#D8B05B",
+      "busy": "#CE755E",
+      "heavy": "#A8484B",
+      "standstill": "#7D2E37"
     },
     "size_contract": "pixel-v2"
   },
@@ -1412,9 +1414,11 @@
       "quality": "original"
     },
     "traffic": {
-      "free": "#49C58A",
-      "slow": "#F0C252",
-      "busy": "#F5685F",
+      "free": "#4C9978",
+      "slow": "#C8A04F",
+      "busy": "#C86A54",
+      "heavy": "#B2464D",
+      "standstill": "#8F2D3A",
       "no_data_color": "#4B5E74"
     },
     "size_contract": "pixel-v2"
@@ -1954,9 +1958,11 @@
       "quality": "original"
     },
     "traffic": {
-      "free": "#61A96A",
-      "slow": "#E6B54D",
-      "busy": "#D85B4A"
+      "free": "#6BA889",
+      "slow": "#D8B05B",
+      "busy": "#CE755E",
+      "heavy": "#A8484B",
+      "standstill": "#7D2E37"
     },
     "poi_icons": {
       "appearance": "light",
@@ -2540,9 +2546,11 @@
       "quality": "original"
     },
     "traffic": {
-      "free": "#61A96A",
-      "slow": "#E6B54D",
-      "busy": "#D85B4A"
+      "free": "#6BA889",
+      "slow": "#D8B05B",
+      "busy": "#CE755E",
+      "heavy": "#A8484B",
+      "standstill": "#7D2E37"
     },
     "size_contract": "pixel-v2"
   },
@@ -3128,9 +3136,11 @@
       "quality": "original"
     },
     "traffic": {
-      "free": "#49C58A",
-      "slow": "#F0C252",
-      "busy": "#F5685F",
+      "free": "#4C9978",
+      "slow": "#C8A04F",
+      "busy": "#C86A54",
+      "heavy": "#B2464D",
+      "standstill": "#8F2D3A",
       "no_data_color": "#465870"
     },
     "size_contract": "pixel-v2"
@@ -3639,9 +3649,11 @@
       "quality": "original"
     },
     "traffic": {
-      "free": "#61A96A",
-      "slow": "#E6B54D",
-      "busy": "#D85B4A"
+      "free": "#6BA889",
+      "slow": "#D8B05B",
+      "busy": "#CE755E",
+      "heavy": "#A8484B",
+      "standstill": "#7D2E37"
     },
     "size_contract": "pixel-v2"
   },
@@ -4184,9 +4196,11 @@
       "quality": "original"
     },
     "traffic": {
-      "free": "#61A96A",
-      "slow": "#E6B54D",
-      "busy": "#D85B4A"
+      "free": "#6BA889",
+      "slow": "#D8B05B",
+      "busy": "#CE755E",
+      "heavy": "#A8484B",
+      "standstill": "#7D2E37"
     },
     "size_contract": "pixel-v2"
   },
@@ -4751,9 +4765,11 @@
       "quality": "original"
     },
     "traffic": {
-      "free": "#49C58A",
-      "slow": "#F0C252",
-      "busy": "#F5685F",
+      "free": "#4C9978",
+      "slow": "#C8A04F",
+      "busy": "#C86A54",
+      "heavy": "#B2464D",
+      "standstill": "#8F2D3A",
       "no_data_color": "#3C4247"
     },
     "size_contract": "pixel-v2"
@@ -5251,9 +5267,11 @@
       "quality": "original"
     },
     "traffic": {
-      "free": "#61A96A",
-      "slow": "#E6B54D",
-      "busy": "#D85B4A"
+      "free": "#6BA889",
+      "slow": "#D8B05B",
+      "busy": "#CE755E",
+      "heavy": "#A8484B",
+      "standstill": "#7D2E37"
     },
     "poi_icons": {
       "appearance": "light",
@@ -5783,9 +5801,11 @@
       "quality": "original"
     },
     "traffic": {
-      "free": "#49C58A",
-      "slow": "#F0C252",
-      "busy": "#F5685F",
+      "free": "#4C9978",
+      "slow": "#C8A04F",
+      "busy": "#C86A54",
+      "heavy": "#B2464D",
+      "standstill": "#8F2D3A",
       "no_data_color": "#5A4234"
     },
     "poi_icons": {
@@ -6295,9 +6315,11 @@
       "quality": "original"
     },
     "traffic": {
-      "free": "#61A96A",
-      "slow": "#E6B54D",
-      "busy": "#D85B4A"
+      "free": "#6BA889",
+      "slow": "#D8B05B",
+      "busy": "#CE755E",
+      "heavy": "#A8484B",
+      "standstill": "#7D2E37"
     },
     "poi_icons": {
       "appearance": "light",
@@ -6822,9 +6844,11 @@
       "quality": "original"
     },
     "traffic": {
-      "free": "#49C58A",
-      "slow": "#F0C252",
-      "busy": "#F5685F",
+      "free": "#4C9978",
+      "slow": "#C8A04F",
+      "busy": "#C86A54",
+      "heavy": "#B2464D",
+      "standstill": "#8F2D3A",
       "no_data_color": "#505044"
     },
     "poi_icons": {

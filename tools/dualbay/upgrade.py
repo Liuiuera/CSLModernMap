@@ -113,6 +113,12 @@ def public_profile(parent, key, profile, *, apply=False):
         if not legacy:
             circle = changes["poi_icons", "bg_circle_size"]
             assert circle["after"] == 26 and circle["conflict"] == chained
+        if apply:
+            traffic = engine.call("getThemeDraft", theme="modern")["data"]["traffic"]
+            traffic_changes = {path[1]: row for path, row in changes.items() if path[0] == "traffic"}
+            assert set(traffic_changes) == {"free", "slow", "busy", "heavy", "standstill"}
+            assert all(row["after"] == traffic[field] for field, row in traffic_changes.items())
+            assert not any(row["conflict"] for row in traffic_changes.values())
         engine.call("acknowledgeThemeUpdate", apply=apply, theme=identity,
                     revision=notice["revision"], sourceDigest=notice["sourceDigest"])
         assert engine.snapshot()["themeUpdate"] is None
@@ -120,6 +126,7 @@ def public_profile(parent, key, profile, *, apply=False):
         expected = deepcopy(theme)
         if apply:
             expected["poi_icons"]["bg_circle_size"] = 26
+            expected["traffic"] = traffic
             if not latest:
                 expected["railway"] = engine.call("getThemeDraft", theme="modern")["data"]["railway"]
                 assert expected["railway"]["train"]["width"] == 2.7
@@ -145,6 +152,7 @@ def public_profile(parent, key, profile, *, apply=False):
             for field in ("district", "zone"):
                 updated.get(field, {}).pop("enabled", None)
             updated["poi_icons"]["bg_circle_size"] = 26
+            updated["traffic"] = traffic
             if not latest:
                 updated["railway"] = expected["railway"]
             assert saved["data"] == updated

@@ -1,50 +1,50 @@
 {
   "bright.yaml": {
-    "sha256": "f5cb51ad036a5ac96e7917c57e340326029f26d59129f13a74167f6e6a66a2a8",
-    "content": "5be49ae20967dbf6d1c4d67d1632a2fdf26d3d2198490ab83f34c2c5611f6862"
+    "sha256": "64a8958200f17a9e4bbfa0897a71f8a04f643498152876d5abaa45d2c7f5b1ff",
+    "content": "e48b204a7869fa0890c2aed2a56ccbb7f5ab3a0b45d3c00a81374f54aeb8ac24"
   },
   "bright_dark.yaml": {
-    "sha256": "e760f415fb1378bc4ac77dad2f0600be5d1e6299e870964a774dec8765fe47d3",
-    "content": "122c76b63bdf570d4346c3c24aaed60aaf48738ea3edfcbd269f86543c682f63"
+    "sha256": "b70fbf51bdaa846b184ab3c0ebf425444fb678cde003cfce414ee71c27a615e7",
+    "content": "f546c9c9ff091f73caf5574a52e4e03d29286bdc07b76e72cc799ca80b2eb1e3"
   },
   "dark.yaml": {
-    "sha256": "8d02f18f27190d5190a5858804cb6c3d07d2f9925f9af273303123f2d9f9e1b2",
-    "content": "1b512f4de1920ede4529e34fc0766c67c9b64e67760019c80a0a9ecb38324854"
+    "sha256": "44122004160ed52dd392452d63da100d33181f51b078426dedd4e88fdaf0a5c8",
+    "content": "20935e5866fa3dd29f024d0b848173cfeb3a50fb6232ca66e0a4e6d2c3725cee"
   },
   "modern.yaml": {
-    "sha256": "4cd97fd4595c939580bf5ae878a68233e819d1224ae787c69c863455a353a392",
-    "content": "d9f2c21016f43c50264f78d4891bce0b066dd1a3ff7efeebec1f5c3bd29418d5"
+    "sha256": "94285a90c4b9cd3e1d692ca86dbed120e5ca889915e4a6b2da60c574b94f90e1",
+    "content": "aa9b2c1ac4f23429ce286a83b89bf0769bf67ffd34b58da6cec7cb4d6ebf72e8"
   },
   "modern_dark.yaml": {
-    "sha256": "6a1c83185c81e845636c105c29a10941f14f6dd4de545192d76f3dd16e6a7b29",
-    "content": "c3dfce2adcf0b8ca74abdaebd84083a18dc069ce042f7427d6581e81a6128ec3"
+    "sha256": "1e009a8ab4be3b7d3f616e00e19859902af3c0e4b8ff2eb8699a1a7ab0e0a544",
+    "content": "adb5794dec52b840aa1f94f16c34def5a9d4f6923cc50d1e5a6dbedf7f2d5f73"
   },
   "satellite.yaml": {
-    "sha256": "1625d290cf5123630582d217f17144fed7c79e56127a1b3e35c6666ea5ae2b6c",
-    "content": "a07c28af12c21776b5b8a6e31ec59fdc9ba8f45faa42f35d70a839b2af20410e"
+    "sha256": "f520fec970b6c27939c52eaaf1473fb179dc749d2b0403c3870e3cf21c95e053",
+    "content": "9afe7a74bde25a267904ece8adb8e1784fd32a6d229a8f4e365b8cc95af61faa"
   },
   "urban_white.yaml": {
-    "sha256": "b84a6a97a14e69a71e87af0dd54d31fed34b0fc50ef8721b4d78675deb0b8b3b",
-    "content": "7b42c7cb99016f5d90c5cb6f81fc229340b311b2ea3b36e24306904eca8c6615"
+    "sha256": "130606f3f76eaeb7ce2dc9a216c3c43afac4432802697b08165ebb00130e5138",
+    "content": "e4f0b77b1a1fca1412172d8298b77fcc9a4b5626c84f848ed45d5b28fd679bd2"
   },
   "urban_white_dark.yaml": {
-    "sha256": "31c54eb756d32e1ba036e52cce1874f16c48a5b6385af428baa4c35e0bcd05a4",
-    "content": "780c7fa99d71fa2f5b8c3cc5302f482a4e91f8015843f1969710eab0d3276543"
+    "sha256": "1918f8a7b5d0c542916857c4b8bc210ddac7cc5aac392bd9200cdddbf0146efe",
+    "content": "1a6a4c14be8c4a87d3601c6a5f5ecdc3d6a5e4d84b42557d0abb9f756fd1272a"
   },
   "vintage.yaml": {
-    "sha256": "554b12757de3c6d2bc79d917092e4bd9a5198058fd2b1da7f1309225125ddfd2",
-    "content": "7a461387b5dceddd0fee6229ade8c67bbb917c1d71992dbe6cf0be0fa9dd3378"
+    "sha256": "dd46e8335d24ef0f1d3e7603e2a18de6e41cfda32e0990421a53a45824db37cc",
+    "content": "f22b59dbdf93568b82b81b14b4f4d0efaf1aa4b8c444a4365b4b31ad5479100d"
   },
   "vintage_dark.yaml": {
-    "sha256": "bb2b89269cc4eac68f0681c0c7606582a337e68cc83388493dab16b184e39aa7",
-    "content": "557c82f76888fae2ca27dc72e7fa73e8f3b06537a6bd5afea443b422a5412cd6"
+    "sha256": "1eb66c8fc7e5d22152b001b65f5de732c23319568b976c4b1b93ed25a8e3bf1d",
+    "content": "8733c6b1f417ff3b73cbddf4452616e8121576cf8da0a252f72c10190bc0f7d1"
   },
   "warm_natural.yaml": {
-    "sha256": "e571706547bed145fd1ef6845e4948b7a95910c2b630320a04bc816d5bfa926e",
-    "content": "84ae334c19d24a4adf624caa3bdddd29b8309b34aeb3c2a8c468ddf2eff20452"
+    "sha256": "b6468c6f26086789dddc2d986bb991bd27a39c377ff73dad3b66f275941ad84c",
+    "content": "e6694a018d07b1a508f5cce9b8e15c926c68cb1c4b566b3ccc7988c85ac6955c"
   },
   "warm_natural_dark.yaml": {
-    "sha256": "0af20802b469c9b2606d47af9777e7b988842afc445f9a6e158e1810f4b59ae7",
-    "content": "7fbf8874518be56d781a540e29ace7e29d93be6c1e0d7e01421fd3d88e042038"
+    "sha256": "51828281cbd325fbcdb23fb6829aef99d9c25adb8e329e851fc85d09f35ed7ad",
+    "content": "e06364287d6be7ced6124f99a39984f70a96abdce02eb40dda20f99215c0f09b"
   }
 }
