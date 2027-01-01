@@ -99,7 +99,6 @@ struct PhoneNetwork: Equatable {
         code.font = .monospacedSystemFont(ofSize: 30, weight: .semibold)
         code.setAccessibilityLabel(localized("连接码"))
         manualAddress.isSelectable = true
-        manualAddress.font = .monospacedSystemFont(ofSize: 17, weight: .medium)
         statusIcon.setAccessibilityElement(false)
         statusIcon.contentTintColor = .secondaryLabelColor
         statusIcon.widthAnchor.constraint(equalToConstant: 16).isActive = true
@@ -114,7 +113,7 @@ struct PhoneNetwork: Equatable {
         let main = makeSharePage()
         let guide = makeInstallPage()
         let files = makeFileSection()
-        let footer = row([install, back, NSView(), send, close], gap: 8)
+        let footer = row([back, NSView(), send, close], gap: 8)
         let content = column([main, guide, rule(), files, rule(), footer], gap: 16)
         fill(content.arrangedSubviews, in: content)
         window.contentView?.addSubview(content)
@@ -169,7 +168,12 @@ struct PhoneNetwork: Equatable {
 
         let cardInset: CGFloat = 14
         let cardWidth = width - 2 * cardInset
-        style(status, width: cardWidth - 24, size: 14, weight: .semibold, color: .labelColor)
+        install.bezelColor = .controlAccentColor
+        install.setContentHuggingPriority(.required, for: .horizontal)
+        install.setContentCompressionResistancePriority(.required, for: .horizontal)
+        let headline = row([statusIcon, status, NSView(), install], gap: 8)
+        let statusWidth = cardWidth - 16 - 3 * headline.spacing - ceil(install.fittingSize.width)
+        style(status, width: statusWidth, size: 14, weight: .semibold, color: .labelColor)
         style(hint, width: cardWidth)
         let caption = label("连接码", 11, .medium, .secondaryLabelColor)
         codeGroup.addArrangedSubview(caption)
@@ -184,7 +188,6 @@ struct PhoneNetwork: Equatable {
         connectionDetails.alignment = .top
         connectionDetails.addArrangedSubview(codeGroup)
         connectionDetails.addArrangedSubview(address)
-        let headline = row([statusIcon, status], gap: 8)
         let connection = column([headline, hint, progress, connectionDetails], gap: 8)
         connection.setCustomSpacing(13, after: hint)
         fill(connection.arrangedSubviews, in: connection)
@@ -245,7 +248,6 @@ struct PhoneNetwork: Equatable {
         sharePage?.isHidden = visible
         installPage?.isHidden = !visible
         back.isHidden = !visible
-        install.isHidden = visible
         fitWindow()
         window.recalculateKeyViewLoop()
         if moveFocus { window.makeFirstResponder(visible ? back : install) }
@@ -332,7 +334,9 @@ struct PhoneNetwork: Equatable {
                 addressCaption.stringValue = localized(caption)
                 manualAddress.setAccessibilityLabel(localized(caption))
                 manualAddress.stringValue = address
-                manualAddress.isHidden = address.isEmpty
+                manualAddress.font = .monospacedSystemFont(ofSize: fallback ? 17 : 12,
+                                                           weight: fallback ? .medium : .regular)
+                manualAddress.textColor = fallback ? .labelColor : .secondaryLabelColor
                 qr.image = Data(base64Encoded: textValue(reply["qr"])).flatMap(NSImage.init(data:))
                 if let prepared { await publish(prepared); return }
                 try await prepareHTML()
@@ -432,6 +436,7 @@ struct PhoneNetwork: Equatable {
         let connectionCode = fallback ? "" : textValue(state["code"])
         if code.stringValue != connectionCode { code.stringValue = connectionCode }
         code.isHidden = connectionCode.isEmpty
+        manualAddress.isHidden = manualAddress.stringValue.isEmpty || (!fallback && connectionCode.isEmpty)
         switch textValue(state["state"]) {
         case "waiting":
             let instructions = localized(fallback ? "请在手机 CMM 中选择「手动输入电脑地址」。" : "在手机 CMM 中输入连接码，或选择这台电脑。")

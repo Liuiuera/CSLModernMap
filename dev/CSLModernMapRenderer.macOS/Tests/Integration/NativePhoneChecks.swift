@@ -87,22 +87,40 @@ private final class OccupiedPhonePort {
         let normal = try show()
         normal.window.appearance = NSAppearance(named: .aqua)
         try requireLayout(!normal.save.isEnabled && !normal.send.isEnabled, "Preparation disables conflicting actions")
-        try await awaitSettings("Primary phone map generation timed out", timeout: 120) { normal.send.isEnabled }
+        var addressShownBeforeCode = false
+        try await awaitSettings("Primary phone map generation timed out", timeout: 120) {
+            if !normal.manualAddress.isHiddenOrHasHiddenAncestor && normal.code.isHiddenOrHasHiddenAncestor {
+                addressShownBeforeCode = true
+            }
+            return normal.send.isEnabled
+        }
+        try requireLayout(!addressShownBeforeCode, "Manual address stays hidden until the connection code is visible")
         _ = try endpoint(normal, port: 6868)
         try requireLayout(normal.code.stringValue.count == 6 && normal.code.isSelectable && normal.manualAddress.isSelectable,
                           "Primary port displays a selectable code and address")
-        try await capture(normal, "waiting-light", views: [normal.code, normal.manualAddress, normal.network, normal.save, normal.send])
         guard let install = button("安装 CMM", in: normal.window.contentView), install.isEnabled else {
             throw AppFailure(message: "Missing install button")
         }
+        try await capture(normal, "waiting-light", views: [normal.status, install, normal.code, normal.manualAddress, normal.network, normal.save, normal.send])
+        if let body = normal.window.contentView {
+            let statusFrame = normal.status.convert(normal.status.bounds, to: body)
+            let installFrame = install.convert(install.bounds, to: body)
+            try requireLayout(installFrame.maxX >= body.bounds.maxX - 45 &&
+                              abs(installFrame.midY - statusFrame.midY) < 4 && install.bezelColor != nil,
+                              "Install is emphasized to the right of the connection status")
+        }
+        try requireLayout((normal.manualAddress.font?.pointSize ?? 0) < (normal.code.font?.pointSize ?? 0),
+                          "Manual connection is visually secondary to the code")
         install.performClick(nil)
-        try requireLayout(normal.code.isHiddenOrHasHiddenAncestor, "Install page replaces the connection card")
+        try requireLayout(normal.code.isHiddenOrHasHiddenAncestor && install.isHiddenOrHasHiddenAncestor,
+                          "Install page replaces the connection card")
         try await capture(normal, "install-light", views: [normal.qr, normal.save, normal.send])
         guard let back = button("返回发送", in: normal.window.contentView), !back.isHiddenOrHasHiddenAncestor else {
             throw AppFailure(message: "Missing return button")
         }
         back.performClick(nil)
-        try requireLayout(normal.qr.isHiddenOrHasHiddenAncestor && !normal.code.isHiddenOrHasHiddenAncestor, "Return restores connection details")
+        try requireLayout(normal.qr.isHiddenOrHasHiddenAncestor && !normal.code.isHiddenOrHasHiddenAncestor &&
+                          !install.isHiddenOrHasHiddenAncestor, "Return restores connection details and install action")
         try await close(normal)
         checks.append("phone-primary-code-and-qr")
 
@@ -114,7 +132,10 @@ private final class OccupiedPhonePort {
         try await awaitSettings("Phone window did not offer offline save") { offline.save.isEnabled }
         try requireLayout(offline.installURL == nil && offline.status.stringValue.contains("6869"),
                           "Both occupied ports are reported")
-        try await capture(offline, "ports-busy", views: [offline.status, offline.save, offline.send])
+        guard let offlineInstall = button("安装 CMM", in: offline.window.contentView), !offlineInstall.isEnabled else {
+            throw AppFailure(message: "Install should be unavailable while both ports are occupied")
+        }
+        try await capture(offline, "ports-busy", views: [offline.status, offlineInstall, offline.save, offline.send])
         let local = output.appendingPathComponent("phone-offline.html")
         offline.saveHTML(to: local)
         try await awaitSettings("Offline phone export did not complete", timeout: 120) { offline.saved != nil || offline.save.isEnabled }
@@ -135,8 +156,13 @@ private final class OccupiedPhonePort {
         fallback.window.appearance = NSAppearance(named: .darkAqua)
         try await awaitSettings("Fallback phone map generation timed out", timeout: 120) { fallback.send.isEnabled }
         let base = try endpoint(fallback, port: 6869)
-        try requireLayout(fallback.code.isHiddenOrHasHiddenAncestor, "Fallback shows manual connection instead of the default-port code")
-        try await capture(fallback, "backup-dark", views: [fallback.status, fallback.manualAddress, fallback.network, fallback.save, fallback.send])
+        try requireLayout(fallback.code.isHiddenOrHasHiddenAncestor && !fallback.manualAddress.isHiddenOrHasHiddenAncestor &&
+                          (fallback.manualAddress.font?.pointSize ?? 0) > (normal.manualAddress.font?.pointSize ?? 0),
+                          "Fallback emphasizes the manual address without showing a connection code")
+        guard let fallbackInstall = button("安装 CMM", in: fallback.window.contentView), fallbackInstall.isEnabled else {
+            throw AppFailure(message: "Missing install button on the backup port")
+        }
+        try await capture(fallback, "backup-dark", views: [fallback.status, fallbackInstall, fallback.manualAddress, fallback.network, fallback.save, fallback.send])
         checks.append("phone-window-layout-light-dark-and-install")
         let (guide, guideResponse) = try await client.data(from: base.appendingPathComponent("install"))
         try requireLayout((guideResponse as? HTTPURLResponse)?.statusCode == 200 &&
